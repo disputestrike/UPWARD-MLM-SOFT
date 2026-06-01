@@ -3,7 +3,7 @@
 session_start();
 error_reporting(E_ALL & ~E_NOTICE);
 error_reporting(E_ERROR | E_WARNING | E_PARSE);
-@ini_set('display_errors','ON');
+@ini_set('display_errors', in_array(($_SERVER['HTTP_HOST'] ?? ''), array('localhost','localhost:8080','127.0.0.1','127.0.0.1:8080')) ? 'On' : 'Off'); // verbose on localhost, silent for visitors in production
 @ini_set('error_reporting',1);
 define('HOSTNAME','db'); // local Docker dev; was 'localhost:9045'
 

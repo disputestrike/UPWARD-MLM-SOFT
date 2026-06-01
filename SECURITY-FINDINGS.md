@@ -50,7 +50,9 @@ Because these sat in plaintext on a hacked server, assume they are public:
 
 ## 3. Code-level issues to fix BEFORE going live
 
-1. **Admin passwords are stored in plaintext.** `cmsadmin/check-point.php` compares `$_POST['password']` directly to the DB column (the hashing line is commented out), and even `echo`s the password on submit. Hash with `password_hash()` / `password_verify()`.
+1. **Passwords were stored in plaintext.**
+   - ✅ **Admin — FIXED:** `cmsadmin/check-point.php` now verifies with `password_verify()` and transparently upgrades each admin password to a **bcrypt** hash on first successful login (backward-compatible, no lockout). The debug line that echoed the submitted password was removed.
+   - ⏳ **Members / customers / franchise — TODO (coordinated change):** their logins in `post-action.php` use the same plaintext pattern, but the "forgot password" features (`_ForgotPasswordPOC`, etc.) currently **email the user their plaintext password**. Hashing these safely requires first replacing that with a password-reset-link / OTP flow (needs SMTP). Must be done together so ~1,700 members don't lose password recovery.
 2. **Unrestricted file upload** (the cause of the breach). Validate file type/extension server-side, store uploads outside the web root, and block PHP execution in upload dirs.
 3. **SQL built by string concatenation** throughout (e.g. `"... where user_id='".$id."'"`). SQL-injection risk; move to parameterized queries over time.
 4. **`display_errors` is ON** in `lib/config.php`/`.user.ini` — leaks paths and query errors to visitors. Turn off in any public environment.

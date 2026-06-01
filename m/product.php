@@ -12,7 +12,8 @@ $related = products(" where product_id<>".(int)$p['product_id']." and price>0 an
       <div class="clab">Upward · Premium Formula</div>
       <h1><?= esc($p['product_name']) ?></h1>
       <div class="rate">★★★★★ <span>4.8 (1,204 reviews)</span></div>
-      <div class="price"><?= money($p['price']) ?> <small>· earns <?= $pts ?> pts</small></div>
+      <div class="price"><?= money($p['price']) ?></div>
+      <div style="margin-top:.5rem;font-size:.85rem;color:var(--green);font-weight:700">↻ Subscribe &amp; save 20% — cancel anytime</div>
       <div class="desc"><?php $d = trim(strip_tags($p['description'] ?? '')); echo $d !== '' ? nl2br(esc($d)) : 'A premium, third-party-tested Upward formula — clean ingredients, made in the USA. Honest wellness you can actually feel.'; ?></div>
       <form action="/m/add.php" method="get" class="qty"><input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>"><label style="font-weight:700">Qty</label><input type="number" name="qty" value="1" min="1" max="20"><button class="btn btn-teal" type="submit">Add to Bag</button></form>
       <div class="trustrow"><span>✓ Third-party tested</span><span>✓ 30-day money-back</span><span>✓ Made in USA (GMP)</span></div>

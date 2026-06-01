@@ -31,7 +31,7 @@ $ship = ($sub >= 99 || $sub == 0) ? 0 : 6.95;
       <h3 style="text-transform:uppercase;font-weight:900;margin-bottom:1rem">Summary</h3>
       <div class="line"><span>Subtotal</span><b><?= money($sub) ?></b></div>
       <div class="line"><span>Shipping</span><b><?= $ship==0 ? 'FREE' : money($ship) ?></b></div>
-      <div class="line"><span>Points you'll earn</span><b><?= (int)$pts ?> pts</b></div>
+      <div class="line" style="color:var(--green)"><span>Subscribe &amp; save</span><b>−20% on reorders</b></div>
       <div class="tot"><span>Total</span><span><?= money($sub + $ship) ?></span></div>
       <a class="btn btn-teal" style="width:100%;justify-content:center;margin-top:1.1rem" href="/checkout.php">Checkout</a>
       <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.5rem" href="/m/shop.php">Continue shopping</a>

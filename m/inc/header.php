@@ -26,7 +26,7 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $img
   echo '<div class="pcard"><a class="pic" href="/m/product.php?id='.$id.'">'.$pic.'</a>'
      .'<div class="pb"><a href="/m/product.php?id='.$id.'"><h3>'.$nm.'</h3></a>'
      .'<div class="rate"><span class="s">★★★★★</span> 4.8</div>'
-     .'<div class="price">'.money($p['price']).' <small>· '.$pts.' pts</small></div>'
+     .'<div class="price">'.money($p['price']).'</div>'
      .'<a class="btn btn-teal add" href="/m/add.php?id='.$id.'">Add to Bag</a></div></div>'; }
 
 $GOAL_LABELS=['weight'=>'Weight Loss','energy'=>'Energy','gut'=>'Gut Health','sleep'=>'Sleep & Stress','joints'=>'Joints & Mobility','immunity'=>'Immunity','focus'=>'Focus','reset'=>'Bundles & Resets'];
@@ -64,5 +64,5 @@ $PTITLE = $PTITLE ?? '';
       <button class="hamb"><svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h18M4 13h18M4 19h18"/></svg></button>
     </div>
   </div>
-  <div class="subbar"><div class="wrap"><span><a href="/login.php">Sign In</a> &nbsp;|&nbsp; <a href="/register.php">Register</a></span><span><a href="/register.php">Become a Preferred Customer &amp; Save <span class="amber">20%</span> →</a></span></div></div>
+  <div class="subbar"><div class="wrap"><span><a href="/login.php">Sign In</a> &nbsp;|&nbsp; <a href="/register.php">Register</a></span><span><a href="/register.php">Subscribe &amp; Save <span class="amber">20%</span> on every order →</a></span></div></div>
 </header>

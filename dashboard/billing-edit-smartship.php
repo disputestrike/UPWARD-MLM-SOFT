@@ -1,0 +1,800 @@
+<?php include("includes/header.php");
+
+ //print_r($_SESSION["scart_products"]);die;
+ 
+//  print_r($_SESSION);
+//  exit;
+
+$inv = $_GET['inv'];
+$sub_id = $_GET['sub'];
+
+$address = mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELECT * FROM `smartship_shipping_billing_address` where invoiceno='$inv'"));   
+
+   
+?>
+
+
+<!DOCTYPE html>
+<html>
+    <head>
+        
+        <meta charset="utf-8" />
+        <?php include("includes/tittle.php");?>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+        <meta content="A fully featured admin theme which can be used to build CRM, CMS, etc." name="description" />
+        <meta content="Coderthemes" name="author" />
+        <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+
+        
+
+        <!-- App css -->
+       <link href="css/jquery.dataTables.min.css" rel="stylesheet" type="text/css"/>
+        <link href="css/buttons.bootstrap.min.css" rel="stylesheet" type="text/css"/>
+        <link href="css/fixedHeader.bootstrap.min.css" rel="stylesheet" type="text/css"/>
+        <link href="css/responsive.bootstrap.min.css" rel="stylesheet" type="text/css"/>
+        <link href="css/scroller.bootstrap.min.css" rel="stylesheet" type="text/css"/>
+       <!--  <link href="css/dataTables.colVis.css" rel="stylesheet" type="text/css"/> -->
+        <link href="css/dataTables.bootstrap.min.css" rel="stylesheet" type="text/css"/>
+        <link href="css/fixedColumns.dataTables.min.css" rel="stylesheet" type="text/css"/>
+
+        <!-- App css -->
+        <link href="css/bootstrap.min.css" rel="stylesheet" type="text/css" />
+        <link href="css/core.css" rel="stylesheet" type="text/css" />
+        <link href="css/components.css" rel="stylesheet" type="text/css" />
+        <link href="css/icons.css" rel="stylesheet" type="text/css" />
+        <link href="css/pages.css" rel="stylesheet" type="text/css" />
+        <link href="css/menu.css" rel="stylesheet" type="text/css" />
+        <link href="css/responsive.css" rel="stylesheet" type="text/css" />
+
+        <script src="js/modernizr.min.js"></script>
+
+    </head>
+    
+    <style>
+        table, th, td {
+    border: 1px solid #dddddd;
+    
+    
+    
+}
+
+.preloader {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #fff; /* Change the background color if needed */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    display: none; /* Initially hide the preloader */
+}
+
+.loader {
+    border: 8px solid #f3f3f3;
+    border-top: 8px solid #3498db; /* Change the border color if needed */
+    border-radius: 50%;
+    width: 50px;
+    height: 50px;
+    animation: spin 1s linear infinite;
+}
+.smartAdd{
+    display:none;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+    </style>
+    
+     <script>
+     var amttt = 0;
+     var statuuss = 0;
+    var ship_typee = 0;
+ </script>
+
+
+    <body>
+
+        <div id="wrapper">
+  <div class="preloader">
+        <div class="loader"></div>
+        </div>
+            <!-- Top Bar Start -->
+            <?php  include("includes/topbar.php"); ?>
+
+            <!-- Top Bar End -->
+
+
+            <!-- ========== Left Sidebar Start ========== -->
+           <?php  include("includes/sidebar.php"); ?>
+            <!-- Left Sidebar End -->
+            <!-- Left Sidebar End -->
+
+
+
+            <!-- ============================================================== -->
+            <!-- Start right Content here -->
+            <!-- ============================================================== -->
+             <div class="content-page">
+                <!-- Start content -->
+                <div class="content">
+                  <div class="container">
+                    <div class="row">
+                        
+
+                        <div class="col-sm-12">
+                            <div class="card-box table-responsive">
+
+                                 <section id="page-title" class="row">
+
+          <div class="col-md-8">
+            <h1>Address</h1>
+            <p><div align="center" style="color:#900;font-weight:bold;"><?php echo @$_GET['msg'];?></div></p>
+          </div>
+
+             
+             
+          <div class="col-md-4">
+
+            <ol class="breadcrumb pull-right no-margin-bottom">
+              <li><a href="#">Home</a></li>
+              <li><a href="#">Your Cart</a></li>
+            </ol>
+
+          </div>
+        </section> 
+
+
+        <div class="">
+          <div class="row">
+            <div class="col-md-12">
+                      <section class="">
+                           <!-- Cart View Detail-->
+                        <div class="table-responsive">
+                                    <?php
+                                    error_reporting(0);
+                                    if($_REQUEST['msg']!='')
+                                    {
+                                    
+                                    ?>
+                                    <div class="" style="margin-top:20px; margin-bottom:20px; text-align:center; ">
+                                        <h3 style="color:green;"><?=$_REQUEST['msg']?></h3>
+                                    </div>
+                                    <?php
+                                    }
+                                    ?>
+                            <div class="">
+
+                                    <!--<form action="shopping-payment.php" method="post">-->
+                            <form action="update-smartship.php" method="post" id="myFrommm">
+                                
+                                <input type="hidden" name="invoice_no" value="<?= $inv ?>">
+                                <input type="hidden" name="subs" value="<?= $sub_id ?>">
+
+                                <div class="col-md-6 col-sm-6 col-xs-12">
+                                        <h3 class="text-center">Billing Address</h3>
+                         
+                                        <hr>
+                                            <div class="col-xs-12 col-sm-6 col-md-6">
+                                            <div class="form-group">
+                                                <input type="text" name="first_name" id="first_name" class="form-control input-sm" placeholder="First Name" value="<?php echo $address['FirstName']; ?>" required="required">
+                                            </div>
+                                            </div>
+                                            
+                                            <div class="col-xs-12 col-sm-6 col-md-6">
+                                            <div class="form-group">
+                                                <input type="text" name="last_name" id="last_name" class="form-control input-sm" placeholder="Last Name" value="<?php echo $address['LastName']; ?>" required="required">
+                                            </div>
+                                            </div>
+                              
+                                    <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                            <input type="text" name="email" id="email" value="<?php echo $address['EmailID'];?>" class="form-control input-sm" placeholder="Email id" required="required">
+                                    </div>
+                                </div>
+                                <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                                        <input type="text" name="telephone" value="<?php echo $address['MobileNumber'];?>" id="telephone" class="form-control input-sm" placeholder="Mobile no" required="required">
+                                    </div>
+                                </div>
+                                
+                                  <div class="col-xs-12 col-sm-12 col-md-12">
+                                    <div class="form-group">
+                                  <input type="text" name="address" id="address" value="<?php echo $address['Line1']; ?>" class="form-control input-sm" placeholder="Enter Complete Address" required="required">
+                                  </div>
+                                  </div>
+   
+                                <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                            <input type="text" name="city" id="city" value="<?php echo $address['City'];?>"  class="form-control input-sm" placeholder="Town / City" required="required">
+                                    </div>
+                                </div>
+                                
+                                <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                            <input type="text" name="state" id="state" value="<?php echo $address['state'];?>"  class="form-control input-sm" placeholder="Enter state" required="required">
+                                    </div>
+                                </div>
+                                
+                                <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                            <input type="text" name="country" id="country" value="<?php echo $address['Country'];?>"  class="form-control input-sm" placeholder="Enter Country" required="required">
+                                    </div>
+                                </div>
+                                
+                                <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                                        <input type="text" name="zipcode" id="zipcode" value="<?php echo $address['Pincode'];?>"  class="form-control input-sm" placeholder="Postcode / ZIP" required="required">
+                                    </div>
+                                </div>
+                                          
+
+
+                                  </div>
+                                  
+                                  
+                                  <div class="col-md-6 shipping col-sm-6 col-xs-12">
+                                        <h3 class="text-center">Shipping Address</h3>
+
+                                        <hr>
+
+                                    <div class="col-xs-12 col-sm-12 col-md-12">
+                                    <div class="form-group">
+                                    
+                                  <input type="checkbox"  name="billingtoo" onclick="FillBilling(this.form)">
+                                  <label for="inputEmail1" class="control-label" required>Click here if same as billing address </label>
+
+                                  </div>
+                                  </div>
+                                  
+                              
+                                    
+                                     
+                               
+
+                                <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                                        <input type="text" required="required" name="first_nameb" id="first_nameb" class="form-control input-sm" value="<?= $address['FirstNameB'] ?>" placeholder="First Name">
+                                    </div>
+                                </div>
+                                
+                                <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                                        <input type="text" required="required" name="last_nameb" id="last_nameb" value="<?= $address['LastNameB'] ?>" class="form-control input-sm" placeholder="Last Name">
+                                    </div>
+                                </div>
+                               
+
+                             <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                            <input type="text" name="emailb" required="required" id="emailb" class="form-control input-sm" value="<?= $address['EmailIDB'] ?>" placeholder="Email id">
+                                    </div>
+                                </div>
+                                <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                                        <input type="text"  required="required" name="telephoneb" id="telephoneb" value="<?= $address['MobileNumberB'] ?>" class="form-control input-sm" placeholder="Mobile no">
+                                    </div>
+                                </div>
+                                  <div class="col-xs-12 col-sm-12 col-md-12">
+                                    <div class="form-group">
+                                        <input type="text" required="required" name="addressb" id="addressb" value="<?= $address['Line1B'] ?>" class="form-control input-sm" placeholder="Enter Complete Address">
+                                    </div>
+                                </div>
+                               
+                                   <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                                      <input type="text" required="required" name="cityb" id="cityb" value="<?= $address['CityB'] ?>" class="form-control input-sm" placeholder="Town / City">
+                                    </div>
+                                </div>
+                                
+                                <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                                      <input type="text" required="required" name="stateb" id="stateb" value="<?= $address['stateB'] ?>" class="form-control input-sm" placeholder="Enter State">
+                                    </div>
+                                </div>
+                                
+                                <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                                      <input type="text" required="required" name="countryb" id="countryb" value="<?= $address['CountryB'] ?>" class="form-control input-sm" placeholder="Enter country">
+                                    </div>
+                                </div>
+
+                                <div class="col-xs-12 col-sm-6 col-md-6">
+                                    <div class="form-group">
+                                        <input required="required" type="text" name="zipcodeb" id="zipcodeb" value="<?= $address['PinCodeB'] ?>" class="form-control input-sm" placeholder="Postcode / ZIPCODE">
+                                    </div>
+                                   
+                                </div>
+                                
+                                
+
+   
+        </div>
+<div class="col-md-6 shipping col-sm-6 col-xs-12">
+    
+    </div>
+       
+                               <div id="continue"  class="col-md-6 col-sm-6 col-xs-12">
+                                    
+                 
+                                              
+                                              
+<div class="payment-method" style="padding:10px 0px">
+                                                  
+
+
+<?php
+                                             
+                                           
+                                             if($_SESSION["scart_products"]){ ?>
+                                                 <div class="col-sm-12 mar-t-b">
+                                                      <h4>Smartship Products</h4>
+                                                  <table class="table">
+                                                  <tr>
+                                                    <th style="width:70px; text-align:center">SR. NO.</th>
+                                                    <th style="width:150px; text-align:center">Product Name</th>
+                                                    <th style="width:70px; text-align:center">Quantity</th>
+                                                    <th style="width:70px; text-align:center">PV</th>
+                                                    <th style="width:70px; text-align:center">Amount</th>
+                                                  </tr>
+                                               <?php
+                                               
+                                               //echo $_SESSION["cart_products"][1]['pack_id'];
+                                               
+                                                    $noooo = 1;
+                                                    foreach($_SESSION["scart_products"] as $key => $val1){
+                                                    ?>
+                                                  <tr>
+                                                    <td style="text-align:center;"><?= $noooo ?></td>
+                                                    <td style="text-align:center;"><?= $val1['sproduct_name'] ?></td>
+                                                    <td style="text-align:center;"><?= $val1['sproduct_qty'] ?></td>
+                                                    <td style="text-align:center;"><?= $val1['sproduct_pv'] ?></td>
+                                                    <td style="text-align:center;"><?= $val1['sproduct_dp'] ?></td>
+                                                  </tr>
+                                                        <!--echo '<b>Product</b> - ' .$val['product_name'] . ' - ' . $val['product_qty'];-->
+                                                        <!--echo '<br>';-->
+                                                    <?php 
+                                                    
+                                                    $pac_pv +=  $val1['sproduct_pv'] * $val1['sproduct_qty'];
+                                                    $amount +=  $val1['sproduct_dp'] * $val1['sproduct_qty'];
+                                                    $tax = $val1['sproduct_gst'];
+                                                    $noooo++;
+                                                    
+                                                    
+                                                        
+                                                    } 
+                                                    
+                                                    $TaxsAmount = (($amount * $tax)/100);
+                                               
+                                               ?>
+                                                <tfoot>
+                                                <tr>
+                                              
+                                                  <td colspan="3">Total</td>
+                                                  <td style="text-align:center;"><?= $pac_pv ?></td>
+                                                  <td style="text-align:center;"><?= CURRENCY.number_format($amount,2) ?></td>
+                                                </tr>
+                                                <tr>
+                                                
+                                                  <td colspan="4">Tax</td>
+                                                 
+                                                  <td style="text-align:center;"><?= CURRENCY.number_format($TaxsAmount,2) ?></td>
+                                                </tr>
+                                                <tr>
+                                                
+                                                  <td colspan="4">Smartship Amount</td>
+                                                  
+                                                  <td style="text-align:center;"><?= CURRENCY.number_format($amount + $TaxsAmount,2) ?></td>
+                                                </tr>
+                                              </tfoot>
+                                                 </table>
+                                                 
+                                               
+                                                 
+                                                 </div>
+                                             <?php }
+                                             
+                                             ?>
+
+                  <input type="hidden" name="amount" value="<?php echo $amount; ?>">
+                  <input type="hidden" name="tax" value="<?php echo $TaxsAmount; ?>">
+                  <input type="hidden" name="pay_pb" value="<?php echo $pac_pv; ?>">
+                   <input type="hidden" name="stripeToken" id="stripeToken">
+                  
+
+                    <div class="row">
+                        
+                        
+                        
+                        
+                        
+						 
+                       <!--        <div class="col-sm-4 ">
+                                   
+                                     <select class="form-control" name="country" id="main_country" required>
+                                         <option value="">--Select Country--</option>
+                                        <?php
+                                           $q1=mysqli_query($GLOBALS["___mysqli_ston"], "SELECT DISTINCT(country) FROM `poc_registration` where user_status=0");       
+                                          
+                                           while($st=mysqli_fetch_array($q1)){
+                                               
+                                          $countryr= mysqli_fetch_array(mysqli_query($GLOBALS["___mysqli_ston"], "SELECT name FROM `country_management` where id='".$st['country']."'"));          
+                                      ?>
+                                      <option value="<?php echo $st['country'];?>"><?php echo $countryr['name'];?></option>
+                                    <?php }?>
+                                    </select>
+                                    
+                           </div>-->
+                           
+       <!--                     <div class="col-sm-4 ">-->
+                                
+       <!--                         <select class="form-control" name="state" id="main_state" required>-->
+       <!--                             <option value="">--select state--</option>-->
+                                    
+       <!--                         </select>-->
+       <!--                    </div> -->
+                        
+       <!--                    <div class="col-sm-4 mar-t-b">-->
+                                
+       <!--                         <select class="form-control" name="city" id="main_city" required>-->
+       <!--                             <option value="">--select city--</option>-->
+                                    
+       <!--                         </select>-->
+       <!--                    </div>  -->
+                           
+       <!--                    <div class="col-md-12">-->
+							<!--    <label for="exampleInputUrl"></label>-->
+							<!--	<strong>Select Franchise :</strong>-->
+							<!--</div>-->
+							<!--<div class="col-md-12">-->
+						
+							<!--	<select  name="puc" id='extra1' class="form-control" required>-->
+       <!--                           <option value="">--Please select--</option>-->
+								
+							<!--	</select> -->
+							<!--</div>-->
+                           
+                           
+                        </div>
+						<br />
+
+        </div>
+        
+       
+                <div class="">
+            <input type="checkbox"  name="smart_check" id="smart_check" value="" class="" required>
+             <label class="" for="customRadio1">I have read and agree to the Smartship Credit Card Auto Charging</label>
+             <p>By submitting an Smartship order I understand my credit cart will be charged for the Selected Smartship Products every twenty eight(28) days, and will continue to be charged until UPWARD receives my written or verbal notification requesting cancellation. </p>
+            </div>
+          
+        
+        <div class="row">
+						 <div class="col-md-12">
+							    <label for="exampleInputUrl"></label>
+								 <h6>Shipping Type:</h6>
+							</div>
+							<div class="col-md-12">
+							
+								<select name="shiptype" id="shiptype" class="form-control" required onchange="toggleDivVisibility()">
+                                <!--  <option value="">--Please select--</option>-->
+								 	 <!--<option value="1">Office Pickup</option>-->
+                                 <option value="2">Shipping</option>
+								</select> 
+							</div>
+                        </div>
+                        
+                        <div class="row" id="shipping_type">
+						 <div class="col-md-12">
+                         <tr class="cart-subtotal">
+                                    <td>Select Shipping Type:</td><br>
+                                    <td></td>
+                                 </tr>
+                              
+                                 <tr>
+                                     <td>
+                                          <?php 
+                                               $qs1=mysqli_query($GLOBALS["___mysqli_ston"], "SELECT * FROM shipping_type WHERE status='0'");
+                                               while($sst=mysqli_fetch_array($qs1)){
+                                          ?>
+                                        <input type="radio"  name="delivery_charge" required  onclick="changeShippingAmount('<?php echo $sst['amount'];?>', this)" 
+                                        
+                                        
+                                    
+                                        
+                                        value="<?php echo $_SESSION['delivery_charge']=$sst['amount'];?>">
+                                       <!-- <input type="radio" id="html" name="delivery_charge" onclick="changeShippingAmount('<?php echo $_SESSION['delivery_charge']=$sst['amount'];?>', this)" value="<?php echo $_SESSION['delivery_charge']=$sst['amount'];?>">-->
+                                            <label for="html" style="font-size: 14px;font-weight: 500;"><?php echo $sst['name'];?> (<?php echo CURRENCY.' '.$sst['amount'];?>)</label><br>
+                                        <?php }?>
+                                      <td>
+                                 </tr>
+    </div>
+    </div>
+
+        <b><p id="smart_payable_amt" style="text-align:right;"></p></b>
+        
+        
+       
+        </div>
+
+           
+            <input type="submit" name="place_with_card" id="place_with_card" value="Update Smartship" class="btn btn-primary pull-right"/>
+            </div>
+        </div>
+        </form>
+
+     <div class="vc_row-full-width vc_clearfix"></div>
+    </section>
+    <div class="vc_row-full-width vc_clearfix"></div>
+    </div>
+                            <!-- .entry-content -->
+    </article>
+                        <!-- #post-2964 -->
+</div>
+                     
+                        <!-- Cart View Detail ends-->
+              </section>
+                            </div>  
+                        </div>
+                   
+                    </div><!-- end row -->
+                  </div><!-- container -->
+                </div> 
+
+            </div>
+            <!-- content -->
+            <!-- ============================================================== -->
+            <!-- End Right content here -->
+            <!-- ============================================================== -->
+              <?php  include("includes/footer.php"); ?>
+
+
+        </div>
+        <!-- END wrapper -->
+
+
+
+        <!-- jQuery  -->
+        <script src="js/jquery.min.js"></script>
+        <script src="js/bootstrap.min.js"></script>
+        <script src="js/metisMenu.min.js"></script>
+        <script src="js/waves.js"></script>
+        <script src="js/jquery.slimscroll.js"></script>
+
+        <script src="js/jquery.dataTables.min.js"></script>
+        <script src="js/dataTables.bootstrap.js"></script>
+
+        <script src="js/dataTables.buttons.min.js"></script>
+        <script src="js/buttons.bootstrap.min.js"></script>
+        <script src="js/jszip.min.js"></script>
+        <script src="js/pdfmake.min.js"></script>
+        <script src="js/vfs_fonts.js"></script>
+        <!--<script src="js/buttons.php5.min.js"></script>-->
+        <script src="js/buttons.print.min.js"></script>
+        <script src="js/dataTables.fixedHeader.min.js"></script>
+        <script src="js/dataTables.keyTable.min.js"></script>
+        <script src="js/dataTables.responsive.min.js"></script>
+        <script src="js/responsive.bootstrap.min.js"></script>
+        <script src="js/dataTables.scroller.min.js"></script>
+        <script src="js/dataTables.colVis.js"></script>
+        <script src="js/dataTables.fixedColumns.min.js"></script>
+
+        <!-- init -->
+        <!--<script src="js/jquery.datatables.init.js"></script>-->
+
+        <!-- App js -->
+        <script src="js/jquery.core.js"></script>
+        <script src="js/jquery.app.js"></script>
+        
+        
+
+        <script type="text/javascript">
+            $(document).ready(function () {
+                $('#datatable').dataTable();
+                $('#datatable-keytable').DataTable({keys: true});
+                $('#datatable-responsive').DataTable();
+                $('#datatable-colvid').DataTable({
+                    "dom": 'C<"clear">lfrtip',
+                    "colVis": {
+                        "buttonText": "Change columns"
+                    }
+                });
+                $('#datatable-scroller').DataTable({
+                    ajax: "",
+                    deferRender: true,
+                    scrollY: 380,
+                    scrollCollapse: true,
+                    scroller: true
+                });
+                var table = $('#datatable-fixed-header').DataTable({fixedHeader: true});
+                var table = $('#datatable-fixed-col').DataTable({
+                    scrollY: "300px",
+                    scrollX: true,
+                    scrollCollapse: true,
+                    paging: false,
+                    fixedColumns: {
+                        leftColumns: 1,
+                        rightColumns: 1
+                    }
+                });
+            });
+            //TableManageButtons.init();
+
+        </script>
+        
+        <script language="javascript" type="text/javascript">
+
+            function FillBilling(f) {
+                
+              if(f.billingtoo.checked == true){
+                f.first_nameb.value = f.first_name.value;
+                f.last_nameb.value = f.last_name.value;
+                f.emailb.value = f.email.value;
+                f.telephoneb.value = f.telephone.value;
+                f.addressb.value = f.address.value;
+                f.cityb.value = f.city.value;
+                f.stateb.value = f.state.value;
+                f.countryb.value = f.country.value;
+                f.zipcodeb.value = f.zipcode.value;
+                }else{
+                    f.first_nameb.value = '';
+                    f.last_nameb.value = '';
+                    f.emailb.value = '';
+                    f.telephoneb.value = '';
+                    f.addressb.value = '';
+                    f.cityb.value = '';
+                    f.stateb.value = '';
+                    f.countryb.value = '';
+                    f.zipcodeb.value = '';
+                }
+              
+            }
+            
+            
+        </script>
+        
+         <script>
+              function show2(){
+             document.getElementById('div1').style.display = 'block';
+                document.getElementById('place_order').style.display = 'block';
+                $("#myFrommm").attr("action","lifejacket_buy_code.php");
+                document.getElementById('place_with_card').style.display = 'none';
+              }
+            
+            function show1(){
+
+             $('#transactionpass').removeAttr('required');
+              document.getElementById('div1').style.display = 'none';
+                document.getElementById('place_order').style.display = 'none';
+                 document.getElementById('place_with_card').style.display = 'block';
+              $("#myFrommm").attr("action","lifejacket_buy_online-bk.php");
+         }
+          </script>
+          
+<script>
+$(document).ready(function() {
+   $('#main_country').on('change', function() {
+      var state_id = this.value;
+      $.ajax({
+         url: "../state-by-country-id.php",
+         type: "POST",
+         data: {
+            state_id: state_id
+         },
+         cache: false,
+         success: function(result){
+            $("#main_state").html(result);
+         }
+      });
+   });    
+
+});
+</script>
+
+<script>
+$(document).ready(function() {
+   $('#main_state').on('change', function() {
+      var state_id = this.value;
+      $.ajax({
+         url: "../city-by-state.php",
+         type: "POST",
+         data: {
+            state_id: state_id
+         },
+         cache: false,
+         success: function(result){
+            $("#main_city").html(result);
+         }
+      });
+   });    
+
+});
+</script>
+
+<script type="text/javascript">
+ $(document).ready(function(){
+       $('#main_city').on('change',function(){
+           
+           var s_id=$('option:selected',this).attr('value');
+          $.ajax({
+               url : '../poc_resp.php',
+               type : 'POST',
+               data :{'s_id':s_id},
+               success:function(data){
+                // console.log(data);
+                    $('#extra1').html(data);
+               }
+          });
+
+
+       })
+ });
+  
+  
+   $(document).ready(function(){
+       $('#main_city').on('change',function(){
+        var s_id=$('option:selected',this).attr('value');
+        $.ajax({
+          url : '../poc_resp2.php',
+               type : 'POST',
+               data :{'s_id':s_id},
+               success:function(data){
+                // console.log(data);
+                    $('#extra2').html(data);
+               }
+          });
+
+
+       })
+ });
+  
+</script>
+
+
+<script>
+        function toggleDivVisibility() {
+            // Get the select element
+            var selectElement = document.getElementById("shiptype");
+
+            // Get the value selected in the dropdown
+            var selectedValue = selectElement.value;
+
+            // Get the target div
+            var targetDiv = document.getElementById("shipping_type");
+
+            // Toggle the display property based on the selected value
+            if (selectedValue === "2") {
+                targetDiv.style.display = "block";  // Show the div
+                ship_typee = 1;
+            } else {
+                targetDiv.style.display = "none";   // Hide the div
+                ship_typee = 0;
+                
+                amttt = '<?= $amount * 100 ?>';
+            }
+        }
+        
+        
+        function changeShippingAmount(typ, event) {
+            var postamt = <?= $amount + $TaxsAmount ?>;
+            
+            // Take the absolute value of typ to ensure it's positive
+            var absoluteTyp = Math.abs(typ);
+            
+            var amttt1 = parseFloat(postamt) + parseFloat(absoluteTyp);
+            
+            result = amttt1.toFixed(2);
+            
+            amttt = result * 100;
+       
+           $('#smart_payable_amt').html('Total Smartship Future Amount : $'+result);
+        }
+           </script>
+
+
+    </body>
+</html>

@@ -1,0 +1,470 @@
+<?php  
+include("includes/header.php");
+
+ $regf=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select * from manage_bv_history where income_id='".$user1['user_id']."' and position='left'")); 
+
+
+  $regf1=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select * from manage_bv_history where income_id='".$user1['user_id']."' and position='right'")); 
+
+
+if ($regf>=25 && $regf1>=25 && $f['designation']=='Associate') {
+ mysqli_query($GLOBALS["___mysqli_ston"], "update user_registration set designation='Pearl Associate' where user_id='".$f['user_id']."'");
+}
+
+
+if ($f['designation']=='Pearl Associate') {
+ $left_perl=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select manage_bv_history.downline_id from manage_bv_history left join user_registration on user_registration.user_id=manage_bv_history.downline_id where user_registration.designation='Pearl Associate' and manage_bv_history.income_id='".$user1['user_id']."' and manage_bv_history.position='left'")); 
+
+
+  $right_perl=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select manage_bv_history.downline_id from manage_bv_history left join user_registration on user_registration.user_id=manage_bv_history.downline_id where user_registration.designation='Pearl Associate' and manage_bv_history.income_id='".$user1['user_id']."' and manage_bv_history.position='right'"));
+
+if ($left_perl>=1 && $right_perl>=1 && $f['designation']=='Pearl Associate') {
+ mysqli_query($GLOBALS["___mysqli_ston"], "update user_registration set designation='Sapphire Associate' where user_id='".$f['user_id']."'");
+}
+}
+
+
+
+
+if ($f['designation']=='Sapphire Associate') {
+
+ $left_sapphire=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select manage_bv_history.downline_id from manage_bv_history left join user_registration on user_registration.user_id=manage_bv_history.downline_id where user_registration.designation='Sapphire Associate' and manage_bv_history.income_id='".$user1['user_id']."' and manage_bv_history.position='left'")); 
+
+
+  $right_sapphire=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select manage_bv_history.downline_id from manage_bv_history left join user_registration on user_registration.user_id=manage_bv_history.downline_id where user_registration.designation='Sapphire Associate' and manage_bv_history.income_id='".$user1['user_id']."' and manage_bv_history.position='right'"));
+
+if ($left_sapphire>=1 && $right_sapphire>=1 && $f['designation']=='Sapphire Associate') {
+ mysqli_query($GLOBALS["___mysqli_ston"], "update user_registration set designation='Star Associate' where user_id='".$f['user_id']."'");
+}
+}
+
+
+if ($f['designation']=='Star Associate') {
+
+ $left_emerald=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select manage_bv_history.downline_id from manage_bv_history left join user_registration on user_registration.user_id=manage_bv_history.downline_id where user_registration.designation='Star Associate' and manage_bv_history.income_id='".$user1['user_id']."' and manage_bv_history.position='left'")); 
+
+
+  $right_emerald=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select manage_bv_history.downline_id from manage_bv_history left join user_registration on user_registration.user_id=manage_bv_history.downline_id where user_registration.designation='Star Associate' and manage_bv_history.income_id='".$user1['user_id']."' and manage_bv_history.position='right'"));
+
+if ($left_emerald>=1 && $right_emerald>=1 && $f['designation']=='Star Associate') {
+ mysqli_query($GLOBALS["___mysqli_ston"], "update user_registration set designation='Emerald Leader' where user_id='".$f['user_id']."'");
+}
+}
+
+
+
+
+
+
+if ($f['designation']=='Emerald Leader') {
+
+$left_platinum=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select manage_bv_history.downline_id from manage_bv_history left join user_registration on user_registration.user_id=manage_bv_history.downline_id where user_registration.designation='Emerald Leader' and manage_bv_history.income_id='".$user1['user_id']."' and manage_bv_history.position='left'")); 
+
+
+  $right_platinum=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select manage_bv_history.downline_id from manage_bv_history left join user_registration on user_registration.user_id=manage_bv_history.downline_id where user_registration.designation='Emerald Leader' and manage_bv_history.income_id='".$user1['user_id']."' and manage_bv_history.position='right'"));
+
+if ($left_platinum>=1 && $right_platinum>=1 && $f['designation']=='Emerald Leader') {
+ mysqli_query($GLOBALS["___mysqli_ston"], "update user_registration set designation='Platinum Leader' where user_id='".$f['user_id']."'");
+}
+}
+
+
+
+
+if ($f['designation']=='Platinum Leader') {
+
+$left_mbassador=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select manage_bv_history.downline_id from manage_bv_history left join user_registration on user_registration.user_id=manage_bv_history.downline_id where user_registration.designation='Platinum Leader' and manage_bv_history.income_id='".$user1['user_id']."' and manage_bv_history.position='left'")); 
+
+
+  $right_mbassador=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select manage_bv_history.downline_id from manage_bv_history left join user_registration on user_registration.user_id=manage_bv_history.downline_id where user_registration.designation='Platinum Leader' and manage_bv_history.income_id='".$user1['user_id']."' and manage_bv_history.position='right'"));
+
+if ($left_mbassador>=1 && $right_mbassador>=1 && $f['designation']=='Platinum Leader') {
+ mysqli_query($GLOBALS["___mysqli_ston"], "update user_registration set designation='Ambassador' where user_id='".$f['user_id']."'");
+}
+
+}
+
+
+
+if ($f['designation']=='Ambassador') {
+
+$left_crownmbassador=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select manage_bv_history.downline_id from manage_bv_history left join user_registration on user_registration.user_id=manage_bv_history.downline_id where user_registration.designation='Ambassador' and manage_bv_history.income_id='".$user1['user_id']."' and manage_bv_history.position='left'")); 
+
+
+  $right_crownmbassador=mysqli_num_rows(mysqli_query($GLOBALS["___mysqli_ston"], "select manage_bv_history.downline_id from manage_bv_history left join user_registration on user_registration.user_id=manage_bv_history.downline_id where user_registration.designation='Ambassador' and manage_bv_history.income_id='".$user1['user_id']."' and manage_bv_history.position='right'"));
+
+if ($left_crownmbassador>=1 && $right_crownmbassador>=1 && $f['designation']=='Ambassador') {
+ mysqli_query($GLOBALS["___mysqli_ston"], "update user_registration set designation='Crown Ambassador' where user_id='".$f['user_id']."'");
+}
+
+}
+ ?>
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <?php include("includes/tittle.php");?>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+        <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+
+    
+
+        <!-- C3 charts css -->
+        <link href="css/c3.min.css" rel="stylesheet" type="text/css"  />
+        <link href="css/flaticon.css" rel="stylesheet" type="text/css"  />
+        <!-- App css -->
+        <link href="css/bootstrap.min.css" rel="stylesheet" type="text/css" />
+        <link href="css/core.css" rel="stylesheet" type="text/css" />
+        <link href="css/components.css" rel="stylesheet" type="text/css" />
+        <link href="css/icons.css" rel="stylesheet" type="text/css" />
+        <link href="css/pages.css" rel="stylesheet" type="text/css" />
+        <link href="css/menu.css" rel="stylesheet" type="text/css" />
+        <link href="css/responsive.css" rel="stylesheet" type="text/css" />
+
+      <!--   <script src="js/modernizr.min.js"></script> -->
+
+    </head>
+
+
+    <body>
+
+        <!-- Begin page -->
+        <div id="wrapper">
+
+            <!-- Top Bar Start -->
+              <?php  include("includes/topbar.php"); ?>
+
+            <!-- Top Bar End -->
+
+
+            <!-- ========== Left Sidebar Start ========== -->
+           <?php  include("includes/sidebar.php"); ?>
+            <!-- Left Sidebar End -->
+
+
+
+            <!-- ============================================================== -->
+            <!-- Start right Content here -->
+            <!-- ============================================================== -->
+            <div class="content-page">
+                <!-- Start content -->
+                <div class="content">
+                    <div class="container">
+                        <div class="row">
+							<div class="col-xs-12">
+								<div class="page-title-box">
+                                    <div class="row">
+                                        <div class="col-md-6 col-sm-6">
+                                            <h4 class="page-title">Dashboard ( Distributor Id : <?php echo $f['user_id'];?> )</h4>
+                                        </div>
+                                        <div class="col-md-6 col-sm-6">
+                                          <ol class="breadcrumb p-0 m-0">
+                                                <li>
+                                                     <a href="#" style="color:#fff;font-size: 15px;font-weight: bold;">Designation : <?php 
+                                                   if($f['designation']=='Free User')
+                                                    {
+                                                       echo "Retailer";
+                                                    }
+                                                    else
+                                                    {
+                                                       echo $f['designation'];
+                                                    }
+
+                                                    ?></a>
+                                                </li>
+                                            </ol>
+                                        </div>
+                                    </div>
+                                    <div class="clearfix"></div>
+                                </div>
+							</div>
+						</div>
+                        <!-- end row -->
+
+                        <div class="row">
+
+                            <div class="col-sm-3">
+                                <a href="extras-profile.php?url=index.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-document"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Reports</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+                             <div class="col-sm-3">
+                                <a href="official-announcement.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-shout"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Official Announcement</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+                            <div class="col-sm-3">
+                                <a href="eshop.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-supermarket"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Shop Now</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+                            <div class="col-sm-3">
+                                <a href="direct-sponsor-member-report.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-team"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Direct Sponsor</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+                            <div class="col-sm-3">
+                                <a href="downline-member-report.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-man"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Downline</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+                            <div class="col-sm-3">
+                                <a href="direct-member-tree.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-user"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Sponsor Genealogy View</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+                            <div class="col-sm-3">
+                                <a href="binary-tree.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-user"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Total Genealogy View</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+                            <div class="col-sm-3">
+                                <a href="binary-tree-sponsor.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-internet"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Registration</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+                            <!-- <div class="col-sm-3">
+                                <a href="extras-profile.php?url=mywallets.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-wallet"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Wallet</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div> --><!-- end col -->
+
+
+                            <div class="col-sm-3">
+                                <a href="extras-profile.php?url=sponsor-income.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-retail"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Retail Incentive</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+                            <div class="col-sm-3">
+                                <a href="extras-profile.php?url=cashback-income.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-money"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Cashback Income</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+                            <div class="col-sm-3">
+                                <a href="extras-profile.php?url=binary_income.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-money"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Binary Income</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+
+                            <div class="col-sm-3">
+                                <a href="extras-profile.php?url=update-profile.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-user-1"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Update Profile</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+                            <!-- <div class="col-sm-3">
+                                <a href="extras-profile.php?url=update-bank-info.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Update Bank Info</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div> --><!-- end col -->
+                           
+                            <div class="col-sm-3">
+                                <a href="extras-profile.php?url=update-beneficiary.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-growth"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Update Beneficiary</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+                            <div class="col-sm-3">
+                                <a href="extras-profile.php?url=update-password.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-password"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Update Password</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+                            <div class="col-sm-3">
+                                <a href="extras-profile.php?url=kyc_status.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-document"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Update KYC</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+
+                            <div class="col-sm-3">
+                                <a href="extras-profile.php?url=fresh-epin.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-report"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">My Fresh Pin History</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+                            <div class="col-sm-3">
+                                <a href="extras-profile.php?url=used-epin.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-report"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">My Used Pin History</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+                            <div class="col-sm-3">
+                                <a href="extras-profile.php?url=purchaseinvoice-report.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-like"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Purchase Invoice</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+
+                            <div class="col-sm-3">
+                                <a href="extras-profile.php?url=plan.php">
+                                <div class="card-box widget-box-two widget-two-custom">
+                                    <div class="wigdet-two-content text-center">
+                                        <p><i class="dash flaticon-bill"></i></p>
+                                        <p class="m-0 text-uppercase font-bold font-secondary text-overflow" title="Statistics">Our Plan</p>
+                                       </div>
+                                </div>
+                                </a>
+                            </div><!-- end col -->
+
+                            
+
+                        </div>
+
+                       
+
+
+
+
+                    </div> <!-- container -->
+
+                </div> <!-- content -->
+
+               <?php  include("includes/footer.php"); ?>
+
+            </div>
+
+
+            <!-- ============================================================== -->
+            <!-- End Right content here -->
+            <!-- ============================================================== -->
+
+
+        </div>
+        <!-- END wrapper -->
+
+
+
+        <!-- jQuery  -->
+        <script src="js/jquery.min.js"></script>
+        <script src="js/bootstrap.min.js"></script>
+        <script src="js/metisMenu.min.js"></script>
+        <script src="js/waves.js"></script>
+        <script src="js/jquery.slimscroll.js"></script>
+
+        <!-- Counter js  -->
+        <script src="js/jquery.waypoints.min.js"></script>
+        <script src="js/jquery.counterup.min.js"></script>
+
+        <!--C3 Chart-->
+        <script type="text/javascript" src="js/d3.min.js"></script>
+        <script type="text/javascript" src="js/c3.min.js"></script>
+
+        <!--Echart Chart-->
+		<script src="js/echarts-all.js"></script>
+
+        <!-- Dashboard init -->
+        <script src="js/jquery.dashboard.js"></script>
+
+        <!-- App js -->
+        <script src="js/jquery.core.js"></script>
+        <script src="js/jquery.app.js"></script>
+
+    </body>
+</html>

@@ -1,0 +1,241 @@
+
+
+
+#Faq-sec {
+    /* background-image: url(../images/shadow_1.png)!important; 
+    background-repeat: no-repeat!important;
+    background-position: top right!important;*/
+    border-top: 1px solid #D6D6D6;
+    background: linear-gradient(180deg, #F0FAFB 0%, rgba(240, 250, 251, 0) 100%);
+	position:relative;
+}
+
+#Faq-sec .accordion{padding: 25px 0;} 
+
+#Faq-sec .accordion {
+  border-bottom: 1px solid #D2D2D2;
+  padding-bottom: 40px;
+  padding-top: 40px;
+}
+
+
+#Faq-sec .group{margin-top: -10px;}
+
+#Faq-sec .group a{display: block;}
+
+#Faq-sec .group .body-part {
+  display: none;
+  padding: 19px 100px 0 0;
+  font-family: 'Questrial';
+  font-style: normal;
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 140%;
+  color: #22263A;
+}
+section#Faq-sec:after {
+    background-image: url(../images/shadow_1.html)!important;
+    background-repeat: no-repeat!important;
+    background-position: top right!important;
+    content: "";
+    position: absolute;
+    width: 35%;
+    top: 0;
+    right: 0;
+    height: 500px;
+}
+section#Faq-sec .container {
+    position: relative;
+    z-index: 1;
+}
+
+#Faq-sec {
+	clear: both;
+	margin: 80px 0;
+}
+
+#Faq-sec .faq_heading_ques {
+  padding-top: 140px;
+  padding-bottom: 66px;
+}
+
+#Faq-sec .head_nvisi {
+  font-family: 'Questrial';
+  font-style: normal;
+  font-weight: 400;
+  font-size: 36px;
+  line-height: 37px;
+  color: #22263A;
+}
+
+#Faq-sec .faq_heading_ques h2 {
+    /* font-family: 'Futura'; */
+    font-style: normal;
+    font-weight: 300;
+    font-size: 66px;
+    line-height: 110%;
+    letter-spacing: -0.05em;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, #26255E 0%, #6BCAD2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-family: 'Futura Md BT';
+}
+/*
+#Faq-sec .group a::after {
+  content: "+";
+  float: right;
+  padding-right: -5px;
+  cursor: pointer;
+  border: 2px solid #A0A0A0;
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #000;
+}
+
+#Faq-sec .active .group a::after {
+  content: "-";
+  width: 46px;
+  height: 46px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding-bottom: 10px;
+  font-size: 58px;
+  padding-left: 2px;
+}*/
+
+#Faq-sec .brand_darker_color{
+	color: #3BA3AC;
+}
+
+#Faq-sec .head_nvisi:hover {
+  color: #22263A;
+}
+
+
+#Faq-sec .load_more a {
+  font-family: 'Questrial';
+  font-style: normal;
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 140%;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #3BA3AC;
+  border: 1px solid #3BA3AC;
+  padding: 14px;
+  margin-left: auto;
+  margin-right: auto;
+  display: flex;
+  justify-content: center;
+  align-content: center;
+  width: 276px;
+  text-align: center;
+}
+
+#Faq-sec .load_more {
+  margin: 115px 0;
+}
+#Faq-sec .head_nvisi {
+    position: relative;
+    padding-right: 70px;
+}
+span.icns-img img.mns {
+    display: none;
+}
+
+#Faq-sec .accordion.active span.icns-img img.mns {
+    display: block;
+}
+#Faq-sec .accordion.active span.icns-img  img.plss {
+    display: none;
+}
+span.icns-img {
+    width: 62px;
+    top: -14px;
+    position: absolute;
+    right: 0;
+    cursor: pointer;
+}
+
+.faq-page header {
+    background: #f1fafb;
+}
+span.icns-img img {
+    width: 100%;
+}
+/*******************/
+
+
+@media only screen and (max-width: 767px) {
+section#Faq-sec:after {
+    width: 100%;
+    height: 300px;
+    background-size: contain;
+}
+span.icns-img {
+    width: 40px;
+    top: -7px;
+    position: absolute;
+    right: 0;
+    cursor: pointer;
+}
+#Faq-sec .faq_heading_ques {
+  padding-top: 60px;
+  padding-bottom: 6px;
+}
+
+#Faq-sec .faq_heading_ques h2 {
+	font-size: 34px;
+	line-height: 150%;
+}
+#Faq-sec .head_nvisi {
+	font-size: 20px;
+}
+
+#Faq-sec .accordion {
+	padding-bottom: 25px;
+	padding-top: 25px;
+	position: relative;
+}
+#Faq-sec .group a::after, #Faq-sec .active .group a::after {
+	width: 30px;
+	height: 30px;
+	position: absolute;
+	top: 14px;
+	right: 0;
+}
+#Faq-sec .load_more a:hover {
+    background: #3ba3ac;
+    color: #fff;
+}
+#Faq-sec .active .group a::after {
+	font-size: 25px;
+	padding-bottom: 4px;
+}
+#Faq-sec .group .body-part {
+	padding: 19px 0 0 0;
+	font-size: 16px;
+}
+
+
+#Faq-sec .group a {
+	display: block;
+	padding-right: 40px;
+	line-height: normal;
+
+}
+#Faq-sec .load_more {
+	margin: 45px 0;
+}
+
+#Faq-sec {
+	margin: 50px 0;
+}
+
+}

@@ -1,0 +1,68 @@
+<?php
+@ob_start();
+session_start();
+error_reporting(E_ALL & ~E_NOTICE);
+error_reporting(E_ERROR | E_WARNING | E_PARSE);
+@ini_set('display_errors','ON');
+@ini_set('error_reporting',1);
+define('HOSTNAME','localhost:9045');
+
+define('DB_USERNAME','root');
+define('DB_PASSWORD','root@max05');
+define('DB_DATABASE','upwardint24_upward');
+
+
+define('WEBSITE','Upward Biotechnology International');
+define('ADDRESS','13030 Strike Gold Boulevard Frisco TX 75035 United States.');
+define('MOBILE','1- (855) 2UP-WARD (855 - 287- 9273) or 1- (833) 748-4242');
+define('EMAIL','support@upwardint.com');
+define('SITE_URL','https://upwardint.com/');
+define('EMAIL','info@maxtratechnologies.net');
+define('TABLE_PREFIX','');
+define('FRONTEND_PATH','admin/action_control/');
+define('ADMIN_PATH','action_control/');
+define('CURRENCY','$');
+define('PER_PAGE_ADMIN','100');
+
+// Eastern Standard Time (EST) // Eastern Standard Time (EST)
+date_default_timezone_set("America/New_York");
+
+/* 
+ * Stripe API configuration 
+ * Remember to switch to your live publishable and secret key in production! 
+ * See your keys here: https://dashboard.stripe.com/account/apikeys 
+ */ 
+define('SSTRIPE_API_KEY', '***STRIPE_TEST_SECRET_REMOVED_SET_YOUR_OWN***'); 
+define('SSTRIPE_PUBLISHABLE_KEY', '***STRIPE_TEST_PUBLISHABLE_REMOVED***'); 
+
+
+
+define('STRIPE_API_KEY', '***STRIPE_LIVE_SECRET_REMOVED_SET_YOUR_OWN***'); 
+define('STRIPE_PUBLISHABLE_KEY', '***STRIPE_LIVE_PUBLISHABLE_REMOVED***'); 
+
+define('STRIPE_SUCCESS_URL', 'https://upwardint.com/stripe-success.php');
+define('STRIPE_SUCCESS_URL1', 'https://upwardint.com/stripe-success1.php');
+define('STRIPE_SUCCESS_URL2', 'https://upwardint.com/stripe-success2.php');
+define('STRIPE_SUCCESS_URL3', 'https://upwardint.com/dashboard/lifejacket_buy_online.php');
+define('STRIPE_SUCCESS_URL4', 'https://upwardint.com/dashboard/lifejacket_buy_online1.php');
+define('STRIPE_SUCCESS_URL_SMART', 'https://upwardint.com/dashboard/create-smartship-payment.php');
+define('STRIPE_SUCCESS_URL_CSMART', 'https://upwardint.com/customer/create-smartship-payment.php');
+define('STRIPE_CANCEL_URL', 'https://upwardint.com/stripe-cancel.php'); 
+
+
+// define('CURRENCY', 'USD');
+// define('AMOUNT', '10');
+// define('DESCRIPTION', 'Laptop Bag');
+
+include('autoload.inc.php');
+//echo "Ok"; die;
+date_default_timezone_set("Asia/Calcutta"); 
+
+function globaldate($date){
+    $stdata = date('Y-m-d', strtotime($date));
+    
+    return $stdata;
+}
+
+?>
+

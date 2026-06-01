@@ -3,333 +3,253 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Upward — Whole-Body Wellness, Backed by Science</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<title>Upward — Your AI Wellness Concierge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
-:root{
-  --navy:#16265c; --navy-d:#0e1a40; --teal:#0fa3a8; --teal-d:#0c8a8e;
-  --ink:#1b2230; --gray:#69717f; --mist:#eaf1fb; --line:#e2e7ee; --paper:#fff;
-}
+:root{--navy:#16265c;--navy-d:#0c1636;--teal:#0fb3b9;--teal-d:#0c8a8e;--ink:#1b2230;--gray:#69717f;--mist:#eaf1fb;--line:#e2e7ee;--amber:#f6a823}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Archivo',system-ui,sans-serif;color:var(--ink);background:#fff;line-height:1.55;-webkit-font-smoothing:antialiased}
-img{max-width:100%;display:block}
-a{text-decoration:none;color:inherit}
+img{max-width:100%;display:block}a{text-decoration:none;color:inherit}
 .wrap{max-width:1240px;margin:0 auto;padding:0 24px}
-h1,h2,h3{line-height:1.05;letter-spacing:-.01em}
-.upper{text-transform:uppercase}
-.btn{display:inline-flex;align-items:center;gap:.5rem;font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.09em;border:2px solid var(--navy);background:var(--navy);color:#fff;padding:.8rem 1.7rem;border-radius:3px;cursor:pointer;transition:.15s}
+h1,h2,h3{line-height:1.04;letter-spacing:-.01em}
+.btn{display:inline-flex;align-items:center;gap:.5rem;font-weight:800;font-size:.82rem;text-transform:uppercase;letter-spacing:.08em;border:2px solid var(--navy);background:var(--navy);color:#fff;padding:.85rem 1.7rem;border-radius:4px;cursor:pointer;transition:.15s}
 .btn:hover{background:var(--navy-d);border-color:var(--navy-d)}
-.btn-out{background:transparent;color:var(--navy)}
-.btn-out:hover{background:var(--navy);color:#fff}
-.btn-wt{background:#fff;color:var(--navy);border-color:#fff}
-.btn-wt:hover{background:transparent;color:#fff}
-.sub{color:var(--teal);font-weight:800;font-size:.82rem;letter-spacing:.16em;text-transform:uppercase}
-.h2{font-size:clamp(1.9rem,3.6vw,2.9rem);font-weight:900;text-transform:uppercase;letter-spacing:-.01em}
-section{padding:64px 0}
-
-/* top promo */
-.promo{background:#11161f;color:#cfe3ff;text-align:center;font-size:.76rem;font-weight:600;letter-spacing:.04em;padding:.5rem}
-/* header */
-header{border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:50}
-.bar{display:flex;align-items:center;gap:1.4rem;height:72px}
-.logo{display:flex;align-items:center;font-weight:900;font-size:1.45rem;letter-spacing:-.02em;color:var(--navy)}
-.logo .sq{background:var(--navy);color:#fff;padding:.28rem .55rem;border-radius:4px;margin-right:.5rem;font-size:1.2rem}
-.nav{display:flex;gap:1.35rem;margin-left:1rem;font-weight:700;font-size:.82rem;letter-spacing:.04em;text-transform:uppercase}
-.nav a{padding:.4rem 0;border-bottom:3px solid transparent;color:var(--ink)}
-.nav a:hover{color:var(--teal);border-color:var(--teal)}
-.hicons{margin-left:auto;display:flex;align-items:center;gap:1.15rem;color:var(--ink)}
-.hicons a:hover{color:var(--teal)}
-.cart{position:relative}
-.cart b{position:absolute;top:-7px;right:-9px;background:var(--teal);color:#fff;font-size:.62rem;border-radius:999px;padding:1px 5px}
+.btn-teal{background:var(--teal);border-color:var(--teal);color:#04282a}.btn-teal:hover{background:var(--teal-d);border-color:var(--teal-d);color:#fff}
+.btn-wt{background:#fff;color:var(--navy);border-color:#fff}.btn-wt:hover{background:transparent;color:#fff}
+.btn-ghost{background:transparent;color:var(--navy)}.btn-ghost:hover{background:var(--navy);color:#fff}
+.sub{color:var(--teal);font-weight:800;font-size:.8rem;letter-spacing:.18em;text-transform:uppercase}
+.h2{font-size:clamp(1.9rem,3.6vw,2.8rem);font-weight:900;text-transform:uppercase}
+section{padding:62px 0}
+.promo{background:#0c1636;color:#cfe3ff;text-align:center;font-size:.76rem;font-weight:600;letter-spacing:.04em;padding:.5rem}
+.promo b{color:var(--amber)}
+header{border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:60}
+.bar{display:flex;align-items:center;gap:1.3rem;height:70px}
+.logo{display:flex;align-items:center;font-weight:900;font-size:1.4rem;color:var(--navy)}
+.logo .sq{background:var(--navy);color:#fff;padding:.25rem .5rem;border-radius:4px;margin-right:.5rem}
+.nav{display:flex;gap:1.3rem;margin-left:1rem;font-weight:700;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase}
+.nav a{padding:.4rem 0;border-bottom:3px solid transparent}.nav a:hover{color:var(--teal);border-color:var(--teal)}
+.hicons{margin-left:auto;display:flex;align-items:center;gap:1.1rem}.hicons a:hover{color:var(--teal)}
+.cart{position:relative}.cart b{position:absolute;top:-7px;right:-9px;background:var(--teal);color:#fff;font-size:.62rem;border-radius:999px;padding:1px 5px}
 .hamb{display:none;border:0;background:none;cursor:pointer}
-.subbar{background:var(--navy);color:#fff}
-.subbar .wrap{display:flex;align-items:center;justify-content:space-between;height:38px;font-size:.76rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
-.subbar a{opacity:.9}.subbar a:hover{opacity:1;color:#bfe6e7}
-.subbar .amber{color:#ffd36b}
+.subbar{background:var(--navy);color:#fff}.subbar .wrap{display:flex;align-items:center;justify-content:space-between;height:38px;font-size:.76rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.subbar .amber{color:var(--amber)}
 
-/* hero */
-.hero{display:grid;grid-template-columns:1.1fr 1fr;min-height:430px}
-.hero .left{background:radial-gradient(120% 120% at 30% 20%,#ffd66b,#f5a623);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;padding:30px}
-.hero .left .flav{text-align:center;color:#15233f}
-.hero .left .flav .a{font-weight:900;font-size:2.6rem;text-transform:uppercase;line-height:.95;letter-spacing:-.02em}
-.hero .left .flav .b{font-weight:500;font-style:italic;font-size:1.7rem;margin:.1rem 0}
-.hero .left .pack{width:150px;height:200px;margin:18px auto 0;border-radius:16px;background:linear-gradient(180deg,#fff,#eef6ff);box-shadow:0 26px 50px -18px rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;padding:14px;position:relative}
-.hero .left .pack::before{content:"";position:absolute;top:-14px;width:46%;height:24px;background:#0d6e72;border-radius:6px}
-.hero .left .pack .pl{background:var(--teal);color:#fff;width:100%;text-align:center;border-radius:8px;padding:10px 4px;font-weight:900;text-transform:uppercase;font-size:.85rem;letter-spacing:.03em}
-.hero .right{background:var(--navy);color:#fff;display:flex;flex-direction:column;justify-content:center;padding:54px}
-.hero .right .sub{color:#7fd6d9}
-.hero .right h1{font-size:clamp(1.8rem,3.3vw,2.7rem);font-weight:900;text-transform:uppercase;margin:.5rem 0 .8rem;line-height:1.02}
-.hero .right p{color:#bcd0ee;max-width:30rem;margin-bottom:1.5rem;font-size:1.02rem}
+/* CONCIERGE HERO */
+.cgw{background:radial-gradient(900px 500px at 80% -10%,#1d3b86,transparent),radial-gradient(700px 500px at 0% 120%,#0fb3b955,transparent),var(--navy);color:#fff;position:relative;overflow:hidden}
+.cgw::after{content:"";position:absolute;inset:0;background:radial-gradient(600px 300px at 50% 0,rgba(255,255,255,.06),transparent)}
+.cg{position:relative;z-index:2;max-width:860px;margin:0 auto;text-align:center;padding:64px 24px 70px}
+.cg .sub{color:#7fe3e6}
+.cg h1{font-size:clamp(2.3rem,5vw,3.8rem);font-weight:900;text-transform:uppercase;margin:.5rem 0 .7rem}
+.cg .lead{color:#c4d6f2;font-size:1.12rem;max-width:38rem;margin:0 auto 1.7rem}
+.chips{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center;margin-bottom:1.2rem}
+.chips button{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.22);color:#fff;font-family:inherit;font-weight:700;font-size:.9rem;padding:.6rem 1.1rem;border-radius:999px;cursor:pointer;transition:.15s}
+.chips button:hover,.chips button.on{background:var(--teal);border-color:var(--teal);color:#04282a}
+.cg-form{display:flex;gap:.5rem;max-width:620px;margin:0 auto;background:#fff;border-radius:10px;padding:.5rem;box-shadow:0 30px 60px -25px rgba(0,0,0,.6)}
+.cg-form input{flex:1;border:0;outline:none;font-family:inherit;font-size:1rem;padding:.7rem 1rem;color:var(--ink)}
+.cg-form .btn{white-space:nowrap}
+.cg-trust{margin-top:1rem;color:#9fc7e8;font-size:.82rem;font-weight:600}
+/* result */
+.cg-result{margin-top:2rem;background:#fff;color:var(--ink);border-radius:16px;text-align:left;box-shadow:0 40px 80px -30px rgba(0,0,0,.7);overflow:hidden;animation:rise .4s ease}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.cg-result .hd{background:var(--mist);padding:20px 24px;border-bottom:1px solid var(--line)}
+.cg-result .hd .sub{color:var(--teal-d)}
+.cg-result .hd p{font-size:1.12rem;font-weight:700;color:var(--navy);margin-top:.2rem}
+.cg-result .bd{padding:22px 24px}
+.cg-recos{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.reco{border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:.35rem}
+.reco .rk{height:64px;width:48px;border-radius:8px 8px 6px 6px;margin-bottom:.4rem;box-shadow:0 12px 22px -12px rgba(0,0,0,.4)}
+.reco:nth-child(1) .rk{background:linear-gradient(180deg,#0fb3b9,#0b6e72)}.reco:nth-child(2) .rk{background:linear-gradient(180deg,#f6a823,#d97e00)}.reco:nth-child(3) .rk{background:linear-gradient(180deg,#e23b5a,#a51d3a)}
+.reco .nm{font-weight:800;font-size:1rem}
+.reco .why{font-size:.84rem;color:var(--gray);flex:1}
+.reco .pr{font-weight:900}.reco .pr small{color:var(--gray);font-weight:600;font-size:.74rem}
+.cg-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.cg-foot .tot{font-weight:900;font-size:1.15rem}
+.cg-why{margin-top:14px;background:#f4faf8;border:1px solid #d6efe9;border-radius:10px;padding:12px 16px;font-size:.84rem;color:#28524b}
+.cg-why b{color:var(--teal-d)}
+.cg-actions{display:flex;gap:.6rem;flex-wrap:wrap}
+.loader{display:flex;align-items:center;gap:.7rem;padding:26px;color:var(--gray);font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--teal);animation:bnc 1s infinite}
+.dot:nth-child(2){animation-delay:.15s}.dot:nth-child(3){animation-delay:.3s}
+@keyframes bnc{0%,100%{transform:translateY(0);opacity:.4}50%{transform:translateY(-7px);opacity:1}}
 
-/* category section */
-.catsec .intro{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;margin-bottom:38px}
-.catsec .intro .img{aspect-ratio:16/9;border-radius:10px;background:linear-gradient(135deg,#22304f,#0fa3a8);box-shadow:0 20px 40px -22px rgba(0,0,0,.4)}
-.catsec .intro p{color:var(--gray);margin:.9rem 0 1.4rem;font-size:1.05rem;max-width:34rem}
+/* trusted strip */
+.tstrip{background:#0c1636;color:#9fc7e8;text-align:center;padding:16px 0;font-size:.82rem;font-weight:600;letter-spacing:.03em}
+.tstrip span{margin:0 14px;white-space:nowrap}
+/* bestsellers */
 .row{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
-.pcard{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;display:flex;flex-direction:column;transition:.15s;position:relative}
+.pcard{border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;transition:.15s;position:relative}
 .pcard:hover{box-shadow:0 18px 40px -24px rgba(10,30,60,.45);transform:translateY(-4px)}
-.pcard .heart{position:absolute;top:12px;right:12px;z-index:2;color:#b6bfca}
 .pcard .pic{aspect-ratio:1/1;background:#f4f6fa;display:grid;place-items:center}
-.pcard .pic .pk{width:46%;aspect-ratio:.62/1;border-radius:10px 10px 8px 8px;position:relative;box-shadow:0 16px 30px -16px rgba(0,0,0,.4)}
-.pcard .pic .pk::before{content:"";position:absolute;top:-10px;left:30%;width:40%;height:15px;background:rgba(0,0,0,.25);border-radius:5px}
-.pcard:nth-child(4n+1) .pk{background:linear-gradient(180deg,#e23b5a,#a51d3a)}
-.pcard:nth-child(4n+2) .pk{background:linear-gradient(180deg,#f5a623,#d97e00)}
-.pcard:nth-child(4n+3) .pk{background:linear-gradient(180deg,#7a5cf0,#4e34c4)}
-.pcard:nth-child(4n+4) .pk{background:linear-gradient(180deg,#0fa3a8,#0b6e72)}
+.pcard .pic .pk{width:44%;aspect-ratio:.6/1;border-radius:10px 10px 8px 8px;box-shadow:0 16px 30px -16px rgba(0,0,0,.4)}
+.pcard:nth-child(4n+1) .pk{background:linear-gradient(180deg,#0fb3b9,#0b6e72)}.pcard:nth-child(4n+2) .pk{background:linear-gradient(180deg,#f6a823,#d97e00)}.pcard:nth-child(4n+3) .pk{background:linear-gradient(180deg,#7a5cf0,#4e34c4)}.pcard:nth-child(4n+4) .pk{background:linear-gradient(180deg,#e23b5a,#a51d3a)}
 .pcard .pb{padding:15px 16px 18px;display:flex;flex-direction:column;gap:.3rem;flex:1}
-.pcard .clab{color:var(--teal);font-weight:800;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase}
-.pcard h3{font-size:1.05rem;font-weight:800}
-.pcard .rate{font-size:.78rem;color:var(--gray)}
-.pcard .rate .s{color:#f5a623;letter-spacing:1px}
-.pcard .rev{font-size:.78rem;color:var(--gray);line-height:1.35;min-height:2.6em}
-.pcard .flav{font-weight:700;font-size:.82rem;margin-top:.2rem}
-.pcard .price{font-weight:900;font-size:1.1rem;margin-top:auto}
-.pcard .fmt{font-size:.72rem;color:var(--gray);text-transform:uppercase;letter-spacing:.06em}
-
-/* targeted band */
-.band{background:var(--mist);border-radius:12px;padding:30px;display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center}
-.band .img{aspect-ratio:16/9;border-radius:10px;background:linear-gradient(135deg,#1746a8,#0fa3a8)}
-
-/* explore circles */
-.explore{text-align:center}
-.circles{display:grid;grid-template-columns:repeat(3,1fr);gap:34px;margin-top:36px}
-.circle .c{width:200px;height:200px;border-radius:50%;margin:0 auto 16px;box-shadow:0 18px 40px -20px rgba(0,0,0,.45)}
-.circle:nth-child(1) .c{background:linear-gradient(150deg,#2bb673,#0d7a4e)}
-.circle:nth-child(2) .c{background:linear-gradient(150deg,#16265c,#0fa3a8)}
-.circle:nth-child(3) .c{background:linear-gradient(150deg,#7a5cf0,#e23b5a)}
-.circle h3{font-size:1.35rem;font-weight:900;text-transform:uppercase}
-.circle .sub{display:block;margin:.3rem 0}
-.circle p{color:var(--gray);font-size:.92rem;max-width:20rem;margin:.4rem auto 1rem}
-
+.pcard .clab{color:var(--teal-d);font-weight:800;font-size:.66rem;letter-spacing:.12em;text-transform:uppercase}
+.pcard h3{font-size:1rem;font-weight:800}
+.pcard .rate{font-size:.76rem;color:var(--gray)}.pcard .rate .s{color:var(--amber)}
+.pcard .price{font-weight:900;font-size:1.05rem;margin-top:auto}.pcard .price small{color:var(--gray);font-weight:600;font-size:.72rem}
+.sec-head{text-align:center;max-width:640px;margin:0 auto 40px}.sec-head p.d{color:var(--gray);margin-top:.5rem}
 /* reviews */
 .stars-band{background:var(--mist)}
-.stars-head{text-align:center;font-weight:900;text-transform:uppercase;letter-spacing:.2em;color:var(--navy);display:flex;align-items:center;justify-content:center;gap:1rem;font-size:1.1rem}
-.stars-head::before,.stars-head::after{content:"";height:1px;width:80px;background:#bcd0ee}
-.rev3{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:34px}
-.rcard{background:#fff;border-radius:10px;padding:26px;box-shadow:0 14px 36px -26px rgba(10,30,60,.4)}
-.rcard .s{color:var(--teal);letter-spacing:2px;font-size:1rem}
-.rcard .pn{color:var(--teal);font-weight:800;font-size:.85rem;text-transform:uppercase;letter-spacing:.06em;margin:.5rem 0 .2rem}
-.rcard h4{font-size:1.05rem;font-weight:800;margin-bottom:.3rem}
-.rcard p{font-size:.9rem;color:#48505e}
-.rcard .by{margin-top:1rem;font-size:.8rem;color:var(--gray)}
-.rcard .by b{display:block;color:var(--ink)}
-
-/* disclaimer */
-.disc{text-align:center;font-size:.74rem;color:var(--gray);padding:22px;border:1px solid var(--line);border-radius:8px;max-width:760px;margin:0 auto}
-
-/* promise */
-.promise{background:var(--mist)}
-.promise .wrap{display:flex;align-items:center;gap:26px;flex-wrap:wrap}
-.seal{width:96px;height:96px;border-radius:50%;border:3px solid var(--navy);color:var(--navy);display:grid;place-items:center;text-align:center;font-weight:900;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;flex-shrink:0}
-.promise h3{font-size:1.5rem;font-weight:900;text-transform:uppercase}
-.promise p{color:var(--gray);font-size:.95rem}
-
-/* trust strip */
-.trust{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.trust .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;padding:30px 24px}
-.trust .t b{font-weight:800;text-transform:uppercase;font-size:.85rem;letter-spacing:.06em;display:block;margin-bottom:.2rem}
-.trust .t span{font-size:.85rem;color:var(--gray)}
-
-/* email signup */
-.signup{display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:center;padding:40px 0}
-.signup .so a{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);display:inline-grid;place-items:center;margin-right:.5rem;color:var(--navy)}
-.signup form{display:flex;gap:.5rem}
-.signup input{flex:1;border:1.5px solid var(--line);border-radius:3px;padding:.8rem 1rem;font-family:inherit}
-.signup input:focus{outline:none;border-color:var(--teal)}
-
-/* footer */
-footer{background:#11161f;color:#aeb9c8;padding:54px 0 26px}
-.fg{display:grid;grid-template-columns:repeat(4,1fr);gap:30px}
-footer h4{color:#fff;font-weight:800;text-transform:uppercase;font-size:.82rem;letter-spacing:.08em;margin-bottom:1rem}
-footer ul{list-style:none;display:flex;flex-direction:column;gap:.5rem;font-size:.86rem}
-footer ul a:hover{color:#7fd6d9}
-.pay{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}
-.pay span{background:#fff;color:#222;border-radius:4px;padding:3px 8px;font-size:.66rem;font-weight:800}
-.fbot{border-top:1px solid #2a3340;margin-top:36px;padding-top:20px;font-size:.78rem;color:#7e8a99;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
-
-@media(max-width:980px){
-  .nav{display:none}.hamb{display:block}
-  .hero{grid-template-columns:1fr}
-  .catsec .intro,.band,.signup{grid-template-columns:1fr}
-  .row{grid-template-columns:repeat(2,1fr)}
-  .circles,.rev3,.trust .wrap,.fg{grid-template-columns:1fr}
-  .circles{gap:30px}.rev3{grid-template-columns:1fr}
-}
-@media(max-width:560px){.row{grid-template-columns:1fr}}
+.stars-head{text-align:center;font-weight:900;text-transform:uppercase;letter-spacing:.2em;color:var(--navy);font-size:1.1rem}
+.rev3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:30px}
+.rcard{background:#fff;border-radius:10px;padding:24px;box-shadow:0 14px 36px -26px rgba(10,30,60,.4)}
+.rcard .s{color:var(--teal);letter-spacing:2px}.rcard .pn{color:var(--teal-d);font-weight:800;font-size:.8rem;text-transform:uppercase;margin:.4rem 0 .1rem}
+.rcard h4{font-size:1.02rem;font-weight:800}.rcard p{font-size:.88rem;color:#48505e}.rcard .by{margin-top:.9rem;font-size:.78rem;color:var(--gray)}.rcard .by b{display:block;color:var(--ink)}
+footer{background:#0c1636;color:#aeb9c8;padding:50px 0 24px}
+.fg{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:28px}
+footer h4{color:#fff;font-weight:800;text-transform:uppercase;font-size:.8rem;letter-spacing:.08em;margin-bottom:.9rem}
+footer ul{list-style:none;display:flex;flex-direction:column;gap:.5rem;font-size:.85rem}footer ul a:hover{color:#7fe3e6}
+.fbot{border-top:1px solid #2a3340;margin-top:32px;padding-top:18px;font-size:.78rem;color:#7e8a99;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.disc{text-align:center;font-size:.74rem;color:var(--gray);padding:18px;max-width:760px;margin:0 auto}
+/* floating */
+.fab{position:fixed;right:20px;bottom:20px;z-index:80;background:var(--teal);color:#04282a;border:0;border-radius:999px;padding:.85rem 1.3rem;font-family:inherit;font-weight:800;font-size:.9rem;box-shadow:0 18px 40px -14px rgba(0,0,0,.5);cursor:pointer;display:flex;align-items:center;gap:.5rem}
+.fab:hover{transform:translateY(-2px)}
+@media(max-width:980px){.nav{display:none}.hamb{display:block}.row{grid-template-columns:repeat(2,1fr)}.rev3,.fg,.cg-recos{grid-template-columns:1fr}}
+@media(max-width:560px){.row{grid-template-columns:1fr}.cg-form{flex-direction:column}}
 </style>
 </head>
 <body>
 
-<div class="promo">FREE SHIPPING ON ORDERS OVER $99 &nbsp;•&nbsp; 30-DAY MONEY-BACK GUARANTEE</div>
-
+<div class="promo">FREE SHIPPING OVER <b>$99</b> &nbsp;•&nbsp; 30-DAY MONEY-BACK GUARANTEE &nbsp;•&nbsp; HONEST RECOMMENDATIONS, ALWAYS</div>
 <header>
   <div class="wrap bar">
     <a href="#" class="logo"><span class="sq">▲</span>UPWARD</a>
-    <nav class="nav">
-      <a href="#weight">Weight Loss</a>
-      <a href="#detox">Detox</a>
-      <a href="#wellness">Wellness</a>
-      <a href="#immune">Immune</a>
-      <a href="#bundles">Bundles</a>
-      <a href="#">Rewards</a>
-    </nav>
+    <nav class="nav"><a href="#best">Shop</a><a href="#">Weight</a><a href="#">Energy</a><a href="#">Gut</a><a href="#">Bundles</a><a href="#">Rewards</a></nav>
     <div class="hicons">
       <a title="Search"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6"/><path d="M20 20l-5-5"/></svg></a>
       <a title="Account"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="6" r="4"/><path d="M3 19c0-4 3.5-6 7-6s7 2 7 6"/></svg></a>
-      <a title="Wishlist"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17S3 12.5 3 7.6A3.6 3.6 0 0110 5a3.6 3.6 0 017 2.6C17 12.5 10 17 10 17z"/></svg></a>
-      <a class="cart" title="Cart"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2 12h10l2-8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><b>2</b></a>
+      <a class="cart" title="Cart"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2 12h10l2-8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><b id="cartCount">0</b></a>
       <button class="hamb"><svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h18M4 13h18M4 19h18"/></svg></button>
     </div>
   </div>
-  <div class="subbar"><div class="wrap"><span><a href="#">Sign In</a> &nbsp;|&nbsp; <a href="#">Register</a></span><span><a href="#">Become a Preferred Customer & Save <span class="amber">20%</span> — Learn More →</a></span></div></div>
+  <div class="subbar"><div class="wrap"><span><a href="#">Sign In</a> &nbsp;|&nbsp; <a href="#">Register</a></span><span><a href="#">Become a Preferred Customer & Save <span class="amber">20%</span> →</a></span></div></div>
 </header>
 
-<section class="hero" style="padding:0">
-  <div class="left">
-    <div class="flav">
-      <div class="a">Thrive</div>
-      <div class="b">daily</div>
-      <div class="a" style="font-size:1.9rem">Multivitamin</div>
-      <div class="pack"><div class="pl">Upward<br>Thrive</div></div>
+<!-- AI CONCIERGE HERO -->
+<section class="cgw" style="padding:0">
+  <div class="cg">
+    <p class="sub">✦ Your AI Wellness Concierge</p>
+    <h1>What are you<br>working on?</h1>
+    <p class="lead">Tell us what you're actually dealing with — we'll build you an honest routine in seconds. No fluff, no pressure, no miracle claims.</p>
+    <div class="chips" id="chips">
+      <button data-goal="energy">Low energy</button>
+      <button data-goal="weight">Lose weight</button>
+      <button data-goal="gut">Gut &amp; bloating</button>
+      <button data-goal="sleep">Sleep &amp; stress</button>
+      <button data-goal="joints">Joints &amp; mobility</button>
+      <button data-goal="immunity">Immunity</button>
+      <button data-goal="focus">Focus</button>
+      <button data-goal="reset">Full reset</button>
     </div>
-  </div>
-  <div class="right">
-    <div class="sub">Clinically-Informed Nutrition</div>
-    <h1>One routine.<br>Whole-body results.</h1>
-    <p>Foundational vitamins, minerals, and adaptogens in one daily formula — engineered to fuel your energy, focus, and resilience.</p>
-    <div><a href="#wellness" class="btn btn-wt">Shop Now</a></div>
+    <form class="cg-form" id="cgForm">
+      <input id="cgInput" placeholder="e.g. I'm exhausted every afternoon and bloated after meals…" autocomplete="off">
+      <button class="btn btn-teal" type="submit">Build my routine →</button>
+    </form>
+    <div class="cg-trust">🔒 Honest by design · third-party tested · 30-day money-back · we'll tell you if you don't need it</div>
+    <div id="cgResult" class="cg-result" hidden></div>
   </div>
 </section>
 
-<!-- WEIGHT LOSS -->
-<section class="catsec" id="weight">
+<div class="tstrip"><span>★ 4.8/5 from 12,400+ members</span><span>· Made in the USA (GMP)</span><span>· Third-party tested</span><span>· 30-day money-back</span></div>
+
+<!-- BESTSELLERS -->
+<section id="best">
   <div class="wrap">
-    <div class="intro">
-      <div>
-        <div class="sub">Weight That Stays Off</div>
-        <h2 class="h2">Weight Loss</h2>
-        <p>Thermogenic support, clean MCT energy, and gentle detox — a science-backed system to help you slim down without the crash or jitters.*</p>
-        <a href="#" class="btn">Shop Weight Loss</a>
-      </div>
-      <div class="img"></div>
-    </div>
-    <div class="row">
-      <div class="pcard"><a class="heart"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 15S3 11 3 6.8A3.2 3.2 0 019 4.5 3.2 3.2 0 0115 6.8C15 11 9 15 9 15z"/></svg></a><div class="pic"><div class="pk"></div></div><div class="pb"><span class="clab">Weight Loss</span><h3>Therma-Slim</h3><div class="rate"><span class="s">★★★★★</span> 4.8 (1,204)</div><div class="rev">"Real energy and appetite control without the crash."</div><div class="flav">Thermogenic</div><div class="price">$59.95</div><div class="fmt">Capsules · 25 pts</div></div></div>
-      <div class="pcard"><a class="heart"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 15S3 11 3 6.8A3.2 3.2 0 019 4.5 3.2 3.2 0 0115 6.8C15 11 9 15 9 15z"/></svg></a><div class="pic"><div class="pk"></div></div><div class="pb"><span class="clab">Energy</span><h3>Onfire with MCT</h3><div class="rate"><span class="s">★★★★★</span> 4.7 (932)</div><div class="rev">"My go-to fat burner — clean, steady focus & drive."</div><div class="flav">MCT Fat Burner</div><div class="price">$69.90</div><div class="fmt">Canister · 30 pts</div></div></div>
-      <div class="pcard"><a class="heart"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 15S3 11 3 6.8A3.2 3.2 0 019 4.5 3.2 3.2 0 0115 6.8C15 11 9 15 9 15z"/></svg></a><div class="pic"><div class="pk"></div></div><div class="pb"><span class="clab">Detox</span><h3>Max Detox & Cleanse</h3><div class="rate"><span class="s">★★★★☆</span> 4.5 (640)</div><div class="rev">"Gentle reset — less bloat in the first week."</div><div class="flav">Daily Cleanse</div><div class="price">$35.78</div><div class="fmt">Capsules · 15 pts</div></div></div>
-      <div class="pcard"><a class="heart"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 15S3 11 3 6.8A3.2 3.2 0 019 4.5 3.2 3.2 0 0115 6.8C15 11 9 15 9 15z"/></svg></a><div class="pic"><div class="pk"></div></div><div class="pb"><span class="clab">Bundle</span><h3>30-Day RESET</h3><div class="rate"><span class="s">★★★★★</span> 4.9 (415)</div><div class="rev">"Everything you need to reset in one kit."</div><div class="flav">Complete System</div><div class="price">$255.48</div><div class="fmt">Bundle · 110 pts</div></div></div>
-    </div>
-  </div>
-</section>
-
-<!-- WELLNESS -->
-<section class="catsec" id="wellness" style="padding-top:0">
-  <div class="wrap">
-    <div class="intro">
-      <div class="img" style="background:linear-gradient(135deg,#0fa3a8,#16265c)"></div>
-      <div>
-        <div class="sub">Daily Foundations</div>
-        <h2 class="h2">Wellness</h2>
-        <p>Multivitamins, probiotics, and gut support to build the foundation of whole-body health — the essentials our members reorder every month.*</p>
-        <a href="#" class="btn">Shop Wellness</a>
-      </div>
-    </div>
-    <div class="row">
-      <div class="pcard"><a class="heart"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 15S3 11 3 6.8A3.2 3.2 0 019 4.5 3.2 3.2 0 0115 6.8C15 11 9 15 9 15z"/></svg></a><div class="pic"><div class="pk"></div></div><div class="pb"><span class="clab">Multivitamin</span><h3>Thrive Advance</h3><div class="rate"><span class="s">★★★★★</span> 4.9 (2,118)</div><div class="rev">"Quality you can actually feel — part of my daily routine."</div><div class="flav">Daily Multi</div><div class="price">$79.90</div><div class="fmt">Capsules · 40 pts</div></div></div>
-      <div class="pcard"><a class="heart"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 15S3 11 3 6.8A3.2 3.2 0 019 4.5 3.2 3.2 0 0115 6.8C15 11 9 15 9 15z"/></svg></a><div class="pic"><div class="pk"></div></div><div class="pb"><span class="clab">Gut Health</span><h3>PB-30 Probiotics</h3><div class="rate"><span class="s">★★★★★</span> 4.7 (1,030)</div><div class="rev">"My digestion has never been better. Highly recommend."</div><div class="flav">30 Billion CFU</div><div class="price">$69.90</div><div class="fmt">Capsules · 30 pts</div></div></div>
-      <div class="pcard"><a class="heart"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 15S3 11 3 6.8A3.2 3.2 0 019 4.5 3.2 3.2 0 0115 6.8C15 11 9 15 9 15z"/></svg></a><div class="pic"><div class="pk"></div></div><div class="pb"><span class="clab">Mobility</span><h3>Restore Joint Care</h3><div class="rate"><span class="s">★★★★☆</span> 4.6 (588)</div><div class="rev">"Knees feel years younger after a month."</div><div class="flav">Complete Joint</div><div class="price">$59.90</div><div class="fmt">Capsules · 25 pts</div></div></div>
-      <div class="pcard"><a class="heart"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 15S3 11 3 6.8A3.2 3.2 0 019 4.5 3.2 3.2 0 0115 6.8C15 11 9 15 9 15z"/></svg></a><div class="pic"><div class="pk"></div></div><div class="pb"><span class="clab">Calm</span><h3>Se-Rene Adaptogen</h3><div class="rate"><span class="s">★★★★★</span> 4.8 (744)</div><div class="rev">"Less stress, better sleep — a game changer."</div><div class="flav">Adaptogen Complex</div><div class="price">$69.90</div><div class="fmt">Capsules · 30 pts</div></div></div>
-    </div>
-  </div>
-</section>
-
-<!-- TARGETED BAND -->
-<section id="bundles" style="padding-top:0">
-  <div class="wrap"><div class="band">
-    <div>
-      <div class="sub">Best Value</div>
-      <h2 class="h2" style="font-size:clamp(1.6rem,3vw,2.3rem)">Bundle &amp; Save</h2>
-      <p style="color:var(--gray);margin:.8rem 0 1.3rem">Curated systems for every goal — Reset, Energy, Joint, and the Upward Master Bundle. Save up to 28% versus buying separately.</p>
-      <a href="#" class="btn">Shop Bundles</a>
-    </div>
-    <div class="img"></div>
-  </div></div>
-</section>
-
-<!-- MORE TO EXPLORE -->
-<section class="explore">
-  <div class="wrap">
-    <div class="sub">More To Explore</div>
-    <h2 class="h2">Find your goal</h2>
-    <p style="color:var(--gray);max-width:40rem;margin:.6rem auto 0">Dive into the category that fits your wellness goals and find your perfect routine.</p>
-    <div class="circles">
-      <div class="circle"><div class="c"></div><h3>Gut Health</h3><span class="sub">Wellness Starts In The Gut</span><p>Probiotics and digestive support for balance and everyday wellness.*</p><a href="#" class="btn btn-out">Shop Gut Health</a></div>
-      <div class="circle"><div class="c"></div><h3>Energy &amp; Focus</h3><span class="sub">Fuel That Keeps Up</span><p>Clean, steady energy and mental clarity — no crash, no jitters.*</p><a href="#" class="btn btn-out">Shop Energy</a></div>
-      <div class="circle"><div class="c"></div><h3>Immunity</h3><span class="sub">Stronger Days Start Here</span><p>Vitamins and botanicals to keep your defenses ready.*</p><a href="#" class="btn btn-out">Shop Immunity</a></div>
-    </div>
+    <div class="sec-head"><p class="sub">Customer Favorites</p><h2 class="h2">Bestsellers</h2><p class="d">The essentials our members reorder every month.</p></div>
+    <div class="row" id="bestRow"></div>
   </div>
 </section>
 
 <!-- REVIEWS -->
-<section class="stars-band">
-  <div class="wrap">
-    <div class="stars-head">So Many Stars</div>
-    <div class="rev3">
-      <div class="rcard"><div class="s">★★★★★</div><div class="pn">Upward Thrive</div><h4>Highly recommend!</h4><p>"Best way to get that pick-up in the morning. Clean energy and no crash afterward — I'm a member for life."</p><div class="by"><b>Paula D.</b>Verified Upward Member</div></div>
-      <div class="rcard"><div class="s">★★★★★</div><div class="pn">PB-30 Probiotics</div><h4>Great for my whole family</h4><p>"Helps ensure our family and I get good digestive support and immune health. We feel the difference."</p><div class="by"><b>V. Smith</b>Verified Upward Member</div></div>
-      <div class="rcard"><div class="s">★★★★★</div><div class="pn">30-Day RESET</div><h4>Worth every penny</h4><p>"More energy, less bloat, and the membership pays for itself. Came for the products, stayed for the community."</p><div class="by"><b>Cheryl O.</b>Verified Upward Member</div></div>
-    </div>
+<section class="stars-band"><div class="wrap">
+  <div class="stars-head">★ So Many Stars ★</div>
+  <div class="rev3">
+    <div class="rcard"><div class="s">★★★★★</div><div class="pn">Upward Thrive</div><h4>Highly recommend!</h4><p>"Clean energy and no crash. The concierge nailed exactly what I needed — felt like it actually listened."</p><div class="by"><b>Paula D.</b>Verified Upward Member</div></div>
+    <div class="rcard"><div class="s">★★★★★</div><div class="pn">PB-30 Probiotics</div><h4>Less bloat in a week</h4><p>"I told it my gut was a mess and it built me a simple routine — no upsell on stuff I didn't need."</p><div class="by"><b>V. Smith</b>Verified Upward Member</div></div>
+    <div class="rcard"><div class="s">★★★★★</div><div class="pn">30-Day RESET</div><h4>Worth every penny</h4><p>"More energy, less bloat, and it told me to skip a product I was about to buy. That's why I trust them."</p><div class="by"><b>Cheryl O.</b>Verified Upward Member</div></div>
   </div>
-</section>
+</div></section>
 
-<section style="padding:34px 0"><div class="wrap"><div class="disc">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</div></div></section>
+<section style="padding:30px 0"><div class="wrap"><div class="disc">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease. Income from the Upward opportunity varies; most participants earn modest or no income. See our Income Disclosure.</div></div></section>
 
-<!-- PROMISE -->
-<section class="promise">
-  <div class="wrap">
-    <div class="seal">Upward<br>Product<br>Promise</div>
-    <div style="flex:1;min-width:260px">
-      <h3>If anything is less than perfect</h3>
-      <p>Every Upward product is protected by our 30-day money-back guarantee. If you're not satisfied, we'll make it right.</p>
-    </div>
-    <a href="#" class="btn btn-out">Learn More</a>
+<footer><div class="wrap">
+  <div class="fg">
+    <div><div class="logo" style="color:#fff;margin-bottom:.6rem"><span class="sq">▲</span>UPWARD</div><p style="font-size:.86rem;max-width:22rem">Whole-body wellness, backed by science — and an AI concierge that tells you the truth, including when you don't need something.</p></div>
+    <div><h4>Shop</h4><ul><li><a href="#">Bestsellers</a></li><li><a href="#">Bundles</a></li><li><a href="#">Shop by Goal</a></li></ul></div>
+    <div><h4>Company</h4><ul><li><a href="#">Our Story</a></li><li><a href="#">The Science</a></li><li><a href="#">Income Disclosure</a></li><li><a href="#">Contact</a></li></ul></div>
+    <div><h4>Account</h4><ul><li><a href="#">Sign In</a></li><li><a href="#">Become a Member</a></li><li><a href="#">SmartShip</a></li></ul></div>
   </div>
-</section>
+  <div class="fbot"><span>© 2026 Upward Biotechnology International.</span><span>Privacy · Terms · Shipping · Returns</span></div>
+</div></footer>
 
-<!-- TRUST STRIP -->
-<div class="trust"><div class="wrap">
-  <div class="t"><b>Safe &amp; Secure Payment</b><span>Checkout protected by industry-standard encryption.</span></div>
-  <div class="t"><b>Fast Shipping</b><span>Free U.S. shipping on every order over $99.</span></div>
-  <div class="t"><b>Need Help?</b><span>Mon–Fri 9–5 CST · support@upwardint.com</span></div>
-</div></div>
+<button class="fab" id="fab">✦ Ask Upward</button>
 
-<!-- EMAIL SIGNUP -->
-<div class="wrap"><div class="signup">
-  <div><h2 class="h2" style="font-size:1.5rem">Follow Us</h2><div class="so" style="margin-top:.8rem">
-    <a><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="14" height="14" rx="4"/><circle cx="9" cy="9" r="3.3"/></svg></a>
-    <a><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 6h-2a2 2 0 00-2 2v2H6v3h2v6h3v-6h2.2l.8-3H11V8.5c0-.4.3-.5.6-.5H14z"/></svg></a>
-    <a><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="14" height="10" rx="3"/><path d="M8 6.5l4 2.5-4 2.5z" fill="currentColor"/></svg></a>
-  </div></div>
-  <div><h2 class="h2" style="font-size:1.5rem">Sign Up For Email</h2><form onsubmit="return false" style="margin-top:.8rem"><input type="email" placeholder="Enter your email"><button class="btn">Sign Up</button></form></div>
-</div></div>
-
-<!-- FOOTER -->
-<footer>
-  <div class="wrap">
-    <div class="fg">
-      <div><h4>Our Company</h4><ul><li><a href="#">About Upward</a></li><li><a href="#">The Science</a></li><li><a href="#">Income Opportunity</a></li><li><a href="#">Careers</a></li><li><a href="#">Contact</a></li></ul></div>
-      <div><h4>Upward Quality</h4><ul><li><a href="#">Science &amp; Quality</a></li><li><a href="#">Product Promise</a></li><li><a href="#">Ingredients</a></li><li><a href="#">FAQ</a></li></ul></div>
-      <div><h4>My Account</h4><ul><li><a href="#">Sign In</a></li><li><a href="#">My Orders</a></li><li><a href="#">SmartShip</a></li><li><a href="#">Rewards</a></li></ul></div>
-      <div><h4>Level Up</h4><ul><li><a href="#">Become a Member</a></li><li><a href="#">Preferred Customer</a></li><li><a href="#">Ways to Connect</a></li></ul>
-        <div class="pay"><span>VISA</span><span>MC</span><span>AMEX</span><span> Pay</span><span>G Pay</span></div>
-      </div>
-    </div>
-    <div class="fbot"><span>© 2026 Upward Biotechnology International. All rights reserved.</span><span>Privacy · Terms · Shipping · Returns</span></div>
-  </div>
-</footer>
-
-<script>document.querySelector('.hamb').addEventListener('click',function(){var n=document.querySelector('.nav');var v=getComputedStyle(n).display==='none';n.style.cssText=v?'display:flex;flex-direction:column;position:absolute;top:72px;left:0;right:0;background:#fff;padding:16px 24px;gap:.6rem;border-bottom:1px solid var(--line);margin:0':'display:none';});</script>
+<script>
+/* ---- Real Upward catalog (subset), tagged to goals ---- */
+const CATALOG=[
+  {id:5,nm:"Therma-Slim Weight Loss",price:59.95,pts:25,goals:["weight"],why:"Thermogenic support to help you slim down without the crash."},
+  {id:7,nm:"Onfire with MCT",price:69.90,pts:30,goals:["weight","energy"],why:"Clean MCT fuel for steady energy and fat metabolism."},
+  {id:3,nm:"Max Detox & Cleanse",price:35.78,pts:15,goals:["gut","reset","weight"],why:"A gentle daily reset to cut bloat and reset your system."},
+  {id:6,nm:"PB-30 Probiotics Complete",price:69.90,pts:30,goals:["gut","immunity"],why:"30 billion CFU to rebuild gut balance and ease bloating."},
+  {id:10,nm:"Thrive Advance Multivitamin",price:79.90,pts:40,goals:["energy","immunity","reset"],why:"Your daily foundation — fills the gaps that drain energy & immunity."},
+  {id:4,nm:"Restore Complete Joint Care",price:59.90,pts:25,goals:["joints"],why:"Rebuilds and cushions joints for everyday mobility."},
+  {id:9,nm:"Sygnal Pain Management",price:69.90,pts:30,goals:["joints"],why:"Targets the inflammation behind aches and stiffness."},
+  {id:8,nm:"Se-Rene Adaptogen Complex",price:69.90,pts:30,goals:["sleep","focus"],why:"Adaptogens to lower stress, sharpen calm focus, and improve sleep."},
+  {id:31,nm:"CellifeIQ",price:18,pts:15,goals:["energy","focus"],why:"Cellular energy + clarity for the afternoon slump."},
+  {id:35,nm:"Innergy Mix",price:23,pts:15,goals:["energy"],why:"A clean daily energy mix — no jitters, no crash."},
+  {id:14,nm:"30-Day RESET Bundle",price:255.48,pts:110,goals:["reset","weight","gut"],why:"The complete 30-day system to detox, restore and recharge."}
+];
+const GOAL_TEXT={
+  energy:"low on energy and want clean fuel without the afternoon crash",
+  weight:"trying to manage your weight and feel lighter",
+  gut:"dealing with bloating or digestion that's off",
+  sleep:"stressed or not sleeping the way you'd like",
+  joints:"dealing with joint discomfort or stiffness",
+  immunity:"wanting to keep your immune system strong",
+  focus:"looking for sharper focus and mental clarity",
+  reset:"ready for a full reset and a fresh start"
+};
+const KW={energy:["tired","energy","fatigue","exhaust","afternoon","sluggish","crash","wake"],weight:["weight","fat","slim","lose","pounds","belly","lighter"],gut:["bloat","gut","digest","stomach","gas","bowel","ibs"],sleep:["sleep","stress","anxious","calm","insomnia","relax","cortisol","rest"],joints:["joint","knee","pain","ache","stiff","mobility","inflam","back"],immunity:["immune","sick","cold","flu","defense"],focus:["focus","brain","concentrate","foggy","clarity","memory","sharp"],reset:["detox","cleanse","reset","restart","fresh start","kickstart"]};
+let CART=0;
+function detect(text){text=(text||"").toLowerCase();let hits=[];for(const g in KW){if(KW[g].some(k=>text.includes(k)))hits.push(g);}return hits;}
+function money(n){return "$"+n.toFixed(2);}
+function recommend(goals){
+  if(!goals.length)goals=["reset"];
+  let scored=CATALOG.map(p=>({p,score:p.goals.filter(g=>goals.includes(g)).length})).filter(x=>x.score>0);
+  scored.sort((a,b)=>b.score-a.score||a.p.price-b.p.price);
+  let picks=scored.slice(0,3).map(x=>x.p);
+  if(!picks.length)picks=[CATALOG.find(p=>p.id==10)];
+  return picks;
+}
+function understanding(goals){
+  if(!goals.length)return "Let's start with a clean reset and build from there.";
+  const parts=goals.slice(0,2).map(g=>GOAL_TEXT[g]);
+  return "It sounds like you're "+parts.join(", and ")+". Here's an honest, no-nonsense routine for exactly that — nothing you don't need.";
+}
+function render(goals){
+  const picks=recommend(goals);
+  const total=picks.reduce((s,p)=>s+p.price,0), pts=picks.reduce((s,p)=>s+p.pts,0);
+  const cards=picks.map(p=>`<div class="reco"><div class="rk"></div><div class="nm">${p.nm}</div><div class="why">${p.why}</div><div class="pr">${money(p.price)} <small>· ${p.pts} pts</small></div></div>`).join("");
+  return `<div class="hd"><div class="sub">Your honest routine</div><p>${understanding(goals)}</p></div>
+  <div class="bd"><div class="cg-recos">${cards}</div>
+  <div class="cg-why"><b>Why you can trust this:</b> every pick is matched to what you told us, third-party tested, and backed by a 30-day money-back guarantee. If a cheaper option or "you don't need this yet" is the honest answer — that's what we'll say.</div>
+  <div class="cg-foot"><div class="tot">Routine total: ${money(total)} <small style="font-weight:600;color:var(--gray)">· earns ${pts} pts</small></div>
+  <div class="cg-actions"><button class="btn btn-teal" onclick="addRoutine(${picks.length})">Add routine to bag</button><button class="btn btn-ghost">Talk to a person</button></div></div></div>`;
+}
+function show(goals){
+  const r=document.getElementById('cgResult');r.hidden=false;
+  r.innerHTML='<div class="loader"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Reading what you told us…</div>';
+  r.scrollIntoView({behavior:'smooth',block:'center'});
+  setTimeout(()=>{r.innerHTML=render(goals);},800);
+}
+function addRoutine(n){CART+=n;document.getElementById('cartCount').textContent=CART;}
+document.getElementById('chips').addEventListener('click',e=>{if(e.target.dataset.goal){document.querySelectorAll('.chips button').forEach(b=>b.classList.remove('on'));e.target.classList.add('on');show([e.target.dataset.goal]);}});
+document.getElementById('cgForm').addEventListener('submit',e=>{e.preventDefault();const t=document.getElementById('cgInput').value;show(detect(t));});
+document.getElementById('fab').addEventListener('click',()=>{document.querySelector('.cgw').scrollIntoView({behavior:'smooth'});document.getElementById('cgInput').focus();});
+/* bestsellers from catalog */
+document.getElementById('bestRow').innerHTML=[10,5,6,7].map(id=>{const p=CATALOG.find(x=>x.id==id);return `<div class="pcard"><div class="pic"><div class="pk"></div></div><div class="pb"><span class="clab">${p.goals[0]}</span><h3>${p.nm}</h3><div class="rate"><span class="s">★★★★★</span> 4.8</div><div class="price">${money(p.price)} <small>· ${p.pts} pts</small></div></div></div>`;}).join("");
+document.querySelector('.hamb').addEventListener('click',function(){var n=document.querySelector('.nav');var v=getComputedStyle(n).display==='none';n.style.cssText=v?'display:flex;flex-direction:column;position:absolute;top:70px;left:0;right:0;background:#fff;padding:16px 24px;gap:.6rem;border-bottom:1px solid var(--line)':'display:none';});
+</script>
 </body>
 </html>

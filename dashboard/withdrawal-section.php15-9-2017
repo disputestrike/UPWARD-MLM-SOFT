@@ -1,0 +1,150 @@
+<?php include("includes/header.php");?>
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+      <?php include("includes/title.php");?>
+
+    <!-- C3 charts css -->
+        <link href="css/c3.min.css" rel="stylesheet" type="text/css"  />
+
+        <!-- App css -->
+        <link href="css/bootstrap.min.css" rel="stylesheet" type="text/css" />
+        <link href="css/core.css" rel="stylesheet" type="text/css" />
+        <link href="css/components.css" rel="stylesheet" type="text/css" />
+        <link href="css/icons.css" rel="stylesheet" type="text/css" />
+        <link href="css/pages.css" rel="stylesheet" type="text/css" />
+        <link href="css/menu.css" rel="stylesheet" type="text/css" />
+        <link href="css/responsive.css" rel="stylesheet" type="text/css" />
+
+        <script src="js/modernizr.min.js"></script>
+  </head>
+
+  <body class="">
+    <div class="animsition">  
+    
+    <?php include("includes/sidebar.php");?>
+      <main id="playground">
+ 
+      
+         <?php include("includes/topbar.php");?>
+        <!-- PAGE TITLE -->
+        <section id="page-title" class="row">
+
+          <div class="col-md-8">
+            <!--<h1>My Withdrawal Request</h1>-->
+            <!--<p><a href="#" target="_blank" class="btn btn-danger btn-sm">DataTables documentation</a></p>-->
+          </div>
+
+          <div class="col-md-4" style="float:right;">
+
+             <a href="withdraw-request.php"><input type="submit" name="update" value="New Request Click Here" class="btn btn-primary"></a>   
+
+          </div>
+        </section> <!-- / PAGE TITLE -->
+
+        <div class="container">
+          <div class="row">
+
+            <div class="col-md-12">
+
+              <section class="panel panel-primary">
+                <header class="panel-heading">
+                  <h4 class="panel-title">Withdrawal Request</h4>
+                </header>
+                <div class="panel-body">
+
+                  <table class="table datatable">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Transaction No</th>
+                        <th>Requested Amount</th>
+                        <th>Transaction Charge</th>
+                        <th>Request date </th>
+                        <th>Admin Response </th>
+                        <th>Response Date</th>
+                        <th>Status</th>
+                      
+                      </tr>
+                    </thead>
+                    <tbody>
+                     
+                     <?php
+                      $i=1;
+                      $data=mysql_query("select * from withdraw_request where user_id='$userid' order by id desc");
+                      while($data1=mysql_fetch_array($data))
+                      {
+                     ?>
+
+                      <tr>
+                        <th scope="row"><?php echo $i;?></th>
+                        <td><?php echo $data1['transaction_number'];?></td>
+                         <td><?php echo $data1['request_amount'];?></td>
+                                <td><?php echo $data1['transaction_charge'];?> %</td>
+                          <td><?php echo $data1['posted_date'];?></td>
+                        <td><?php echo $data1['admin_remark'];?></td>
+                          <td><?php echo $data1['admin_response_date'];?></td>
+                          <td><?php if($data1['status']==0){ echo "Pending"; } else { echo "Paid";}?></td>
+                      </tr>
+
+                      <?php $i++;} ?>
+                     
+                    </tbody>
+                  </table>
+
+
+                </div>
+              </section>
+            
+
+            </div> <!-- /col-md-6 -->
+
+  
+
+          </div>
+
+      
+        </div> <!-- / container-fluid -->
+
+         <div class="col-md-12 text-center">
+
+ <a href="bh_export_withdral_section.php?userid=<?=$userid;?>"><input type="submit" name="update" value="Export in CSV" class="btn btn-primary"></a>   
+
+
+          </div>
+
+
+
+     <?php include("includes/footer.php");?>
+
+
+    </main> <!-- /playground -->
+
+
+    <!-- - - - - - - - - - - - - -->
+    <!-- start of NOTIFICATIONS  -->
+    <!-- - - - - - - - - - - - - -->
+     <?php include("includes/rightside-panel.php");?>
+    <!-- - - - - - - - - - - - - -->
+    <!-- start of NOTIFICATIONS  -->
+    <!-- - - - - - - - - - - - - -->
+
+    <div class="scroll-top">
+      <i class="ti-angle-up"></i>
+    </div>
+  </div> <!-- /animsition -->
+
+  <!-- jQuery (necessary for Bootstrap's JavaScript plugins) -->
+  <script src="js/raphael-min.js"></script>
+  <script src="js/jquery-1.11.2.min.js"></script>
+  <script src="js/jquery-ui.min.js"></script>
+  <script src="js/bootstrap.min.js"></script>
+  <!-- Include all compiled plugins (below), or include individual files as needed -->
+  <script src="js/jquery.animsition.min.js"></script>
+  <script src="js/jquery.dataTables.min.js"></script>
+
+  <script src="js/includes.js"></script>
+  <script src="js/sugarrush.js"></script>
+  <script src="js/sugarrush.tables.js"></script>
+  </body>
+</html>

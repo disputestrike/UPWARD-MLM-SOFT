@@ -1,0 +1,96 @@
+# === MAXTRA SECURITY START ===
+# Auto-deployed security rules  do not remove
+
+# 1. Disable directory listing
+Options -Indexes
+
+# 2. Block access to hidden files (dot files like .htaccess, .git, .env)
+<FilesMatch "^\.">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# 3. Block access to sensitive file types
+<FilesMatch "\.(htaccess|htpasswd|ini|log|sh|sql|bak|backup|conf|config|env|git|svn|DS_Store)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# 4. Block PHP files with double extensions (shell.php.jpg etc)
+<FilesMatch "\.php\.[a-zA-Z0-9]+$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# 5. Block malicious query strings (webshell signatures)
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteCond %{QUERY_STRING} (eval\(|base64_decode|base64_encode|shell_exec|passthru|system\(|exec\(|phpinfo\(|proc_open|popen|assert\s*\() [NC,OR]
+RewriteCond %{QUERY_STRING} (\.\./|\.\.\\|%2e%2e%2f|%2e%2e\/|\.\.%2f|%2e\.%2f) [NC,OR]
+RewriteCond %{QUERY_STRING} (union.*select|select.*from|insert.*into|drop.*table|update.*set) [NC,OR]
+RewriteCond %{QUERY_STRING} (script|javascript|vbscript|onload|onerror|onclick).*= [NC]
+RewriteRule .* - [F,L]
+</IfModule>
+
+# 6. Block POST requests with webshell signatures in body (basic protection)
+<IfModule mod_rewrite.c>
+RewriteCond %{REQUEST_METHOD} POST
+RewriteCond %{THE_REQUEST} (eval\(|shell_exec|passthru|base64_decode) [NC]
+RewriteRule .* - [F,L]
+</IfModule>
+
+# 7. Block suspicious user agents (scanners, exploit tools)
+<IfModule mod_rewrite.c>
+RewriteCond %{HTTP_USER_AGENT} (havij|sqlmap|nikto|nessus|metasploit|masscan|zgrab|dirbuster|hydra|acunetix|nmap|openvas|w3af|skipfish) [NC]
+RewriteRule .* - [F,L]
+</IfModule>
+
+# 8. Prevent script injection via HTTP headers
+<IfModule mod_headers.c>
+Header always set X-Content-Type-Options "nosniff"
+Header always set X-Frame-Options "SAMEORIGIN"
+Header always set X-XSS-Protection "1; mode=block"
+</IfModule>
+
+# 9. Limit file upload size (10MB)
+LimitRequestBody 10485760
+# === MAXTRA SECURITY END ===
+
+
+
+# BEGIN cPanel-generated php ini directives, do not edit
+# Manual editing of this file may result in unexpected behavior.
+# To make changes to this file, use the cPanel MultiPHP INI Editor (Home >> Software >> MultiPHP INI Editor)
+# For more information, read our documentation (https://go.cpanel.net/EA4ModifyINI)
+<IfModule php7_module>
+   php_flag display_errors On
+   php_value max_execution_time 30
+   php_value max_input_time 60
+   php_value max_input_vars 1000
+   php_value memory_limit 128M
+   php_value post_max_size 200M
+   php_value session.gc_maxlifetime 1440
+   php_value session.save_path "/var/cpanel/php/sessions/ea-php74"
+   php_value upload_max_filesize 120M
+   php_flag zlib.output_compression On
+</IfModule>
+<IfModule lsapi_module>
+   php_flag display_errors On
+   php_value max_execution_time 30
+   php_value max_input_time 60
+   php_value max_input_vars 1000
+   php_value memory_limit 128M
+   php_value post_max_size 200M
+   php_value session.gc_maxlifetime 1440
+   php_value session.save_path "/var/cpanel/php/sessions/ea-php74"
+   php_value upload_max_filesize 120M
+   php_flag zlib.output_compression On
+</IfModule>
+# END cPanel-generated php ini directives, do not edit
+
+# php -- BEGIN cPanel-generated handler, do not edit
+# Set the “ea-php74” package as the default “PHP” programming language.
+<IfModule mime_module>
+  AddHandler application/x-httpd-ea-php74 .php .php7 .phtml
+</IfModule>
+# php -- END cPanel-generated handler, do not edit

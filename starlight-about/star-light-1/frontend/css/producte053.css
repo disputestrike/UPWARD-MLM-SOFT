@@ -1,0 +1,4176 @@
+.product_buy, .product_slider_main, .product_tabs div.nav {
+    display: -webkit-box;
+    display: -moz-box;
+    display: -ms-flexbox;
+    display: -webkit-flex
+}
+
+.product_content h1, .product_content h4, .product_tabs div.nav button.nav-link {
+    letter-spacing: -.05em;
+    text-transform: uppercase
+}
+.product_content h1 {
+    letter-spacing: -.0001em;
+}
+.frequently_asked_questions_bg, .key_ingredients_bg-color {
+    background-image: linear-gradient(180deg, #27265f 0, #3ba3ac 100%)
+}
+
+.digital_mastry_outer, .monthly_sub_left input[type=checkbox]:checked + p:after, .why_love_digital, .why_you_will_love {
+    background-repeat: no-repeat;
+    background-position: center
+}
+
+.did_you_content h2, .key_ingredients_list_para h3, .what_is_it h2, .why_digital_heading h2, .why_you_will_love h2 {
+    -webkit-text-fill-color: transparent;
+    text-fill-color: transparent
+}
+
+.digital_mastry_outer, .drawer_btn a, .what_is_it, body.cart-drawer-opened {
+    overflow: hidden
+}
+
+.cart-lds, .drawer_btn a:hover:after, .drawer_btn a:last-child:after {
+    opacity: 1
+}
+
+div.product_nav_slider {
+    float: left;
+    width: 108px
+}
+
+div.product_slider {
+    float: right;
+    width: calc(100% - 108px);
+    padding: 0 0 0 20px
+}
+
+.product_nav_img img, .product_slider_img img {
+    width: 100%;
+    object-fit: cover;
+    border-radius: 12px;
+    float: left
+}
+
+.product_nav_img img {
+    height: 150px
+}
+
+.product_slider_img img {
+    height: 100%
+}
+
+div.product_nav_slider .slick-slide {
+    border: none;
+    padding: 0 0 20px
+}
+
+.product_once_tab .product_buy p, .product_once_tab p, div.product_nav_slider .slick-slide:last-child {
+    padding: 0
+}
+
+.product_slider_main {
+    display: flex;
+    -webkit-box-direction: reverse;
+    -moz-box-direction: reverse;
+    -webkit-box-orient: horizontal;
+    -moz-box-orient: horizontal;
+    -webkit-flex-direction: row-reverse;
+    -ms-flex-direction: row-reverse;
+    flex-direction: row-reverse;
+    height: 100%;
+    padding-right: 25px
+}
+
+.product_slider_img, div.product_slider .slick-list .slick-track {
+    height: 100%
+}
+
+div.product_slider .slick-slide {
+    height: 100%;
+    min-height: initial
+}
+
+.product_main {
+    padding: 70px 0 114px
+}
+
+.product_content > img {
+    float: left;
+    width: 105px
+}
+
+.product_content h1 {
+    float: left;
+    width: 100%;
+    margin: 15px 0 20px;
+    font-family: Generica;
+    font-style: normal;
+    font-weight: 700;
+    font-size: 45px;
+    line-height: 60px;
+    color: #37027d
+}
+
+.digital_product .product_content h1 {
+    color: #22263a
+}
+
+.product_content h4 {
+    float: left;
+    width: 100%;
+    margin: 0 0 20px;
+    padding: 0;
+    font-family: Futura;
+    font-style: normal;
+    font-weight: 500;
+    font-size: 24px;
+    line-height: 24px;
+    color: #22263a
+}
+
+.product_content p {
+    float: left;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: Questrial;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 140%;
+    color: #22263a
+}
+
+.product_buy p, .product_buy > span {
+    font-size: 24px;
+    line-height: 34px;
+    word-break: break-all;
+    color: #22263a;
+    float: left;
+    font-family: Questrial;
+    font-style: normal;
+    font-weight: 400
+}
+
+div.product_content_outer {
+    padding-left: 45px
+}
+
+.buy_btn, .product_tabs {
+    margin: 30px 0 0
+}
+
+.product_tabs div.nav {
+    display: flex;
+    -webkit-box-pack: justify;
+    -moz-box-pack: justify;
+    -webkit-justify-content: space-between;
+    -ms-flex-pack: justify;
+    justify-content: space-between;
+    margin: 0 0 -10px;
+    position: relative
+}
+
+.product_tabs div.nav button.nav-link {
+    float: left;
+    width: calc(50% - 7px);
+    margin: 0;
+    padding: 19px 0;
+    border: none;
+    background: #fafafa;
+    border-radius: 14px 14px 0 0;
+    font-family: Futura;
+    font-style: normal;
+    font-weight: 500;
+    font-size: 19px;
+    line-height: 90%;
+    text-align: center;
+    color: #a0a0a0;
+    cursor: pointer
+}
+
+.product_tabs div.nav button.nav-link.active {
+    background-color: #3ba3ac;
+    color: #fff
+}
+
+.product_tabs div.tab-content {
+    border: 10px solid #fafafa;
+    border-radius: 0 0 15px 15px;
+    padding: 10px 15px
+}
+
+.product_buy {
+    padding: 20px 0;
+    border-bottom: 1px solid #d6d6d6;
+    position: relative;
+    display: flex;
+    -webkit-box-align: center;
+    -moz-box-align: center;
+    -webkit-align-items: center;
+    -ms-flex-align: center;
+    align-items: center
+}
+
+.monthly_check, .monthly_sub {
+    display: -webkit-box;
+    display: -moz-box;
+    display: -ms-flexbox;
+    display: -webkit-flex
+}
+
+.product_buy input[type=radio] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 9
+}
+
+.product_buy:last-child {
+    border: none
+}
+
+/* .product_buy p { width: 90%; margin: 0; padding: 0 5px 0 39px ; position: relative } */
+.product_buy p {
+    width: 90%;
+    margin: 0;
+    padding: 0 5px 0 39px ;
+    position: relative
+}
+
+.drawer_btn a:hover span, .drawer_btn a:last-child span, .product_buy p span {
+    background: linear-gradient(90deg, #26255e 0, #6bcad2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-fill-color: transparent
+}
+
+/* .product_buy > span { width: calc(50% - 88px); margin: 0; padding: 0 4px 0 0 } */
+.product_buy > span {
+    width: calc(50% - 88px);
+    margin: 0;
+    padding: 0 10px 0 10px
+}
+
+.product_buy strong {
+    float: left;
+    width: 88px;
+    height: 40px;
+    text-align: center;
+    font-family: Questrial;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 14px;
+    line-height: 40px;
+    color: #fff;
+    background: linear-gradient(242.75deg, #402619 6.49%, #e99746 48.17%, #835337 91.63%);
+    border-radius: 4px
+}
+
+.product_buy strong.silver {
+    background: linear-gradient(244.23deg, #9a9c9f 6.63%, #e6e6e8 46.99%, #9a9c9f 100%);
+    color: #22263a
+}
+
+.product_buy strong.gold {
+    background: linear-gradient(236.21deg, #bb7534 5.89%, #e4c640 41.4%, #bb6534 103.3%)
+}
+
+.product_buy p:after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    -webkit-transform: translateY(-50%);
+    -moz-transform: translateY(-50%);
+    -ms-transform: translateY(-50%);
+    -o-transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background-color: #fff;
+    border: 1px solid #d6d6d6
+}
+
+.product_buy input[type=radio]:checked + p:after, div#radio_pack input[type=radio]:checked + p::before {
+    border-width: 6px;
+    border-color: #6bcad2
+}
+
+.buy_btn > a {
+    float: left;
+    width: auto;
+    margin: 0;
+    padding: 25px 63px;
+    background-color: #22263a;
+    border-radius: 4px;
+	font-family: Questrial;
+    font-style: normal;
+    font-weight: 500;
+    font-size: 24px;
+    line-height: 36px;
+    text-align: center;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: #fff
+}
+
+.buy_btn > a:hover {
+    background-color: #3ba3ac
+}
+
+.drawer_qty, .monthly_buy_outer {
+    margin: 35px 0 0
+}
+
+.monthly_sub {
+    padding: 7px 15px;
+    background-color: #fafafa;
+    border-radius: 4px;
+    display: flex;
+    -webkit-box-align: center;
+    -moz-box-align: center;
+    -webkit-align-items: center;
+    -ms-flex-align: center;
+    align-items: center;
+    margin: 0 0 10px
+}
+
+.did_you_content p:last-child, .drawer_btn a:last-child, .drawer_tax:last-child, .how_to_use_spray:last-child, .monthly_sub:last-child, .remove_parent div.drawer_qty, .spray_ul_outer ul li:last-child, .total_includes ul li:last-child, .what_is_it.digital_what_sec p:last-child {
+    margin: 0
+}
+
+.monthly_sub_left {
+    float: left;
+    width: 60%;
+    position: relative;
+    padding: 0 0 0 28px
+}
+
+.monthly_sub_right {
+    float: left;
+    width: 40%
+}
+
+.monthly_sub_left input[type=checkbox] {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    -webkit-transform: translateY(-50%);
+    -moz-transform: translateY(-50%);
+    -ms-transform: translateY(-50%);
+    -o-transform: translateY(-50%);
+    width: 18px;
+    height: 18px;
+    opacity: 0;
+    z-index: 9;
+    cursor: pointer
+}
+
+.monthly_sub_left p {
+    float: left;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: Questrial;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 29px;
+    color: #22263a
+}
+
+.monthly_sub_right span, .monthly_sub_right > span {
+    font-size: 18px;
+    line-height: 25px;
+    font-style: normal;
+    font-weight: 400;
+    font-family: Questrial;
+    color: #22263a
+}
+
+.monthly_sub_right > span {
+    float: right;
+    width: auto;
+    margin: 0
+}
+
+.monthly_sub_right span sup {
+    font-family: Questrial;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 12px;
+    line-height: 17px;
+    color: #a0a0a0;
+    top: -4px
+}
+
+.monthly_sub_left p:after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    -webkit-transform: translateY(-50%);
+    -moz-transform: translateY(-50%);
+    -ms-transform: translateY(-50%);
+    -o-transform: translateY(-50%);
+    width: 18px;
+    height: 18px;
+    background: #fff;
+    border: 1px solid #d6d6d6;
+    border-radius: 3px
+}
+
+.monthly_sub_left input[type=checkbox]:checked + p:after {
+    background-color: #6bcad2;
+    border-color: #6bcad2;
+    background-image: url(../images/product/checkbox-select.svg);
+    background-size: 13px
+}
+
+.monthly_check {
+    display: flex;
+    -webkit-flex-wrap: wrap;
+    -ms-flex-wrap: wrap;
+    flex-wrap: wrap;
+    margin: 10px 0 15px
+}
+
+.key_ingredients_list ul li, .spray_how_main, .spray_ul_outer ul li {
+    display: -webkit-box;
+    display: -moz-box;
+    display: -ms-flexbox;
+    display: -webkit-flex
+}
+
+.monthly_checkbox {
+    float: left;
+    width: auto;
+    position: relative;
+    margin: 0 8px 8px 0
+}
+
+.monthly_checkbox p {
+    float: left;
+    width: auto;
+    margin: 0;
+    padding: 10px 18px;
+    background-color: #fafafa;
+    border-radius: 32px;
+    font-family: Questrial;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 17px;
+    line-height: 27px;
+    color: #22263a
+}
+
+.did_you_content h2, .key_ingredients h2, .product_round p, .what_is_it h2, .what_is_it p {
+    padding: 0;
+    font-style: normal;
+    font-weight: 400
+}
+
+.monthly_checkbox input[type=checkbox]:checked + p {
+    background: linear-gradient(90deg, #26255e 0, #6bcad2 100%);
+    color: #fff
+}
+
+.monthly_checkbox input[type=checkbox] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    z-index: 9;
+    cursor: pointer
+}
+/* .product_buy span { width: calc(50% - 109px) } */
+
+.product_buy span {
+    width: auto;
+    min-width: max-content;
+}
+.product_buy .drawer_qty {
+    margin: 0;
+    position: relative;
+    z-index: 99
+}
+
+.key_ingredients_bg-color .container, .trouble_content, .why_love_digital .container {
+    z-index: 9;
+    position: relative
+}
+
+.cart-lds.hidden, .digital_mastry_inner ul li:last-child:after, .key_ingredients_list ul li:last-child .key_ingredients_list_para:after, .key_ingredients_list ul li:last-child::after, .product_once_tab p:after {
+    display: none
+}
+
+.product_round_boxes .container {
+    max-width: 1440px
+}
+
+.product_round {
+    float: left;
+    width: 20%;
+    text-align: center
+}
+
+.product_round img {
+    float: none;
+    display: inline-block;
+    width: 110px
+}
+
+.drawer_img img, .how_1_main img, .key_ingredients h2, .product-description, .product_round p, .what_is_it img, .what_is_it p, .why_digi_boxes_new, div#cm_soon {
+    float: left;
+    width: 100%
+}
+
+.product_round p {
+    margin: 15px 0 0;
+    font-family: Questrial;
+    font-size: 24px;
+    line-height: 150%;
+    text-align: center;
+    color: #22263a
+}
+
+.product_round_boxes {
+    margin: 0 0 90px 0;
+}
+
+.what_is_it {
+    padding: 0 0 90px 0;
+}
+
+.what_is_it img {
+    min-width: 930px;
+    position: relative;
+    left: 40px
+}
+
+.what_is_it .row {
+    -webkit-box-align: center;
+    -moz-box-align: center;
+    -webkit-align-items: center;
+    -ms-flex-align: center;
+    align-items: center;
+    align-items: center
+}
+
+.did_you_content h2, .what_is_it h2 {
+    float: left;
+    width: 100%;
+    margin: 0 0 35px;
+    font-family: Generica;
+    font-size: 96px;
+    line-height: 96px;
+    letter-spacing: -.03em;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, #26255e 0, #6bcad2 100%);
+    -webkit-background-clip: text;
+    background-clip: text
+}
+
+.what_is_it p {
+    margin: 0 0 30px;
+    font-family: Questrial;
+    font-size: 24px;
+    line-height: 36px;
+    color: #22263a
+}
+
+.key_ingredients h2, .key_ingredients_list_para h3 {
+    font-family: Generica;
+    text-transform: uppercase;
+    letter-spacing: -.05em
+}
+
+.what_is_it p:last-child {
+    margin: 0 0 80px
+}
+
+.trouble_content {
+    min-width: 622px
+}
+
+.key_ingredients_bg-color {
+    padding-top: 19px;
+    position: relative;
+    overflow: hidden
+}
+
+.key_ingredients_bg-color::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    background-image: url('../images/key_bg.html');
+    width: 100%;
+    height: 100%;
+    background-size: cover
+}
+
+.key_ingredients .container {
+    position: relative;
+    z-index: 5
+}
+
+.key_ingredients h2 {
+    margin: 0 0 76px;
+    font-size: 96px;
+    line-height: 92px;
+    color: #fff
+}
+
+.key_ingredients_list_para h3, .key_ingredients_list_para p {
+    width: 100%;
+    padding: 0;
+    line-height: 150%;
+    float: left;
+    font-style: normal
+}
+
+.key_ingredients {
+    position: relative;
+    padding: 0 20px
+}
+
+.key_ingredients_shape_left {
+    position: absolute;
+    top: 0
+}
+
+.key_ingredients_shape_right {
+    position: absolute;
+    right: 0;
+    bottom: 0
+}
+
+.key_ingredients_list_image {
+    float: left;
+    width: 100px;
+    text-align: center
+}
+
+.key_ingredients_list ul li {
+    float: left;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    position: relative
+}
+
+.key_ingredients_list ul li img {
+    margin-top: 17px;
+    float: none;
+    display: inline-block;
+    width: auto
+}
+
+.key_ingredients_list_para h3 {
+    margin: 0 0 14px;
+    font-weight: 700;
+    font-size: 40px;
+    background: linear-gradient(180deg, #c3fdfe 0, #85aff9 82.61%);
+    -webkit-background-clip: text;
+    background-clip: text
+}
+
+.key_ingredients_list_para:after, .why_you_will_love h2 {
+    background: linear-gradient(180deg, #c3fdfe 0, #85aff9 82.61%)
+}
+
+.key_ingredients_list_para p {
+    margin: 0;
+    font-family: Questrial;
+    font-weight: 400;
+    font-size: 20px;
+    color: #fff;
+    max-width: 608px
+}
+
+.key_ingredients_list_para {
+    width: calc(100% - 100px);
+    padding: 0 0 40px 27px;
+    float: left;
+    margin: 0 0 40px;
+    position: relative
+}
+
+.key_ingredients_list_para:after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: calc(100% - 27px);
+    height: 1px;
+    opacity: .4
+}
+
+div.key_ingred_left {
+    padding-right: 0;
+    padding-top: 30px;
+    padding-bottom: 50px;
+}
+
+.key_ingred_right img {
+    float: left;
+    width: 557px;
+    margin: 0 0 0 85px
+}
+
+.did_you_content p, .key_ingredients_list ul {
+    width: 100%;
+    float: left;
+    padding: 0
+}
+
+.key_ingredients_list ul li:last-child .key_ingredients_list_para {
+    padding-bottom: 0;
+    margin: 0
+}
+
+.digital_mastry_outer .row, .key_ingredients_bg-color .row {
+    -webkit-box-align: center;
+    -moz-box-align: center;
+    -webkit-align-items: center;
+    -ms-flex-align: center;
+    align-items: center
+}
+
+.did_you_know {
+    padding: 90px 0
+}
+
+.did_you_right {
+    padding-left: 70px
+}
+
+.did_you_content p {
+    max-width: 622px;
+    margin: 0 0 30px;
+    font-family: Questrial;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 24px;
+    line-height: 36px;
+    color: #22263a
+}
+.did_you_left img {
+    width: 100%;     
+	max-width:100%;
+}
+
+div.did_you_know .row {
+    align-items: center
+}
+
+.did_you_left img, .digital_new_img img.mastry-img {
+    float: left;
+    width: auto
+}
+
+.did_you_know_div, div#radio_pack p {
+    padding-left: 60px
+}
+
+.why_you_will_love {
+    padding: 123px 0 84px;
+    background-size: cover
+}
+
+.why_you_will_love h2 {
+    float: left;
+    width: 100%;
+    margin: 0 0 100px;
+    padding: 0;
+    font-family: Generica;
+    font-style: normal;
+    font-weight: 700;
+    font-size: 96px;
+    line-height: 96px;
+    text-align: center;
+    letter-spacing: -.05em;
+    text-transform: uppercase;
+    -webkit-background-clip: text;
+    background-clip: text
+}
+
+.why_digital_heading h2 span, .why_you_will_love h2 span {
+    font-weight: 400
+}
+
+.why_you_will_love_main {
+    position: relative;
+    width: 100%;
+    margin: auto;
+    text-align: center
+}
+
+.why_bottle_main {
+    width: 100%;
+    float: none;
+    max-width: 1242px;
+    margin: 0 auto;
+    position: relative;
+    text-align: center
+}
+
+.why_bottle_main > img {
+    float: none;
+    display: inline-block;
+    width: 100%;
+    max-width: 1147px;
+    margin: 0 auto
+}
+
+ul.why_bottle_main_ul {
+    float: left;
+    width: 100%;
+    text-align: center;
+    margin: 0;
+    padding: 0
+}
+
+ul.why_bottle_main_ul li {
+    float: left;
+    width: 25%;
+    text-align: center;
+    margin: 0;
+    position: relative
+}
+
+ul.why_bottle_main_ul li p {
+    float: left;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: Futura;
+    font-style: normal;
+    font-weight: 500;
+    font-size: 24px;
+    line-height: 29px;
+    text-align: center;
+    letter-spacing: -.05em;
+    text-transform: uppercase;
+    color: #fff
+}
+
+.how_to_use_spray_1 p, .how_to_use_spray_2 p, .spray_ul_outer ul li span {
+    font-family: Questrial;
+    font-weight: 400;
+    font-size: 24px
+}
+
+.bottle_ul_top li {
+    padding: 0 0 120px
+}
+
+.bottle_ul_bottom li {
+    padding: 120px 0 0
+}
+
+ul.why_bottle_main_ul.bottle_ul_top {
+    margin: 0 0 -16px
+}
+
+ul.why_bottle_main_ul.bottle_ul_bottom {
+    margin: -16px 0 0
+}
+
+ul.why_bottle_main_ul li:before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    -webkit-transform: translateX(-50%);
+    -moz-transform: translateX(-50%);
+    -ms-transform: translateX(-50%);
+    -o-transform: translateX(-50%);
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #26255e;
+    background: -moz-linear-gradient(left, #26255e 0, #6bcad2 100%);
+    background: -webkit-linear-gradient(left, #26255e 0, #6bcad2 100%);
+    background: linear-gradient(to right, #26255e 0, #6bcad2 100%);
+    border: 7px solid #fff;
+    z-index: 1
+}
+
+ul.why_bottle_main_ul.bottle_ul_bottom li:before {
+    bottom: initial;
+    top: 0
+}
+
+ul.why_bottle_main_ul li:after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    transform: translateX(-50%);
+    -webkit-transform: translateX(-50%);
+    -moz-transform: translateX(-50%);
+    -ms-transform: translateX(-50%);
+    -o-transform: translateX(-50%);
+    height: 88px;
+    width: 2px;
+    background-color: #fff
+}
+
+.digital_mastry_inner ul li:after, .why_digital_heading h2 {
+    background: linear-gradient(180deg, #c3fdfe 0, #85aff9 82.61%)
+}
+
+ul.why_bottle_main_ul.bottle_ul_bottom li:after {
+    bottom: initial;
+    top: 2px
+}
+
+.how_to_use_spray {
+    border: 1px solid #d6d6d6;
+    border-radius: 8px;
+    width: auto;
+    position: relative;
+    float: left;
+    margin: 0 25px 0 0
+}
+
+.spray_how_main {
+    margin: 50px 0 0;
+    display: flex
+}
+
+.digital_mastry_inner ul li:last-child, .how_to_use_spray p {
+    margin: 0;
+    padding: 0
+}
+
+.how_to_use_spray_1 p {
+    font-style: normal;
+    line-height: 150%;
+    color: #a0a0a0
+}
+
+.how_to_use_spray_2 p {
+    font-style: normal;
+    line-height: 150%;
+    color: #22263a
+}
+
+.faq_heading h2, .how_1_main b {
+    font-family: Generica;
+    font-weight: 700;
+    color: #fff;
+    float: left;
+    text-align: center;
+    font-style: normal
+}
+
+.how_to_use_spray_2 {
+    float: left;
+    width: auto;
+    padding: 14.5px 20px;
+    border-left: 1px solid #d6d6d6
+}
+
+.how_to_use_spray_1 {
+    float: left;
+    width: auto;
+    padding: 14.5px 20px
+}
+
+.spray_ul_outer ul {
+    float: left;
+    width: 100%;
+    margin: 0;
+    padding: 0
+}
+
+.spray_ul_outer ul li {
+    float: left;
+    width: 100%;
+    margin: 0 0 35px;
+    padding: 0;
+    display: flex;
+    -webkit-box-align: center;
+    -moz-box-align: center;
+    -webkit-align-items: center;
+    -ms-flex-align: center;
+    align-items: center
+}
+
+.how_1_main {
+    float: left;
+    width: 86px;
+    position: relative
+}
+
+.spray_ul_outer ul li span {
+    float: left;
+    width: calc(100% - 86px);
+    padding: 0 0 0 39px;
+    margin: 0;
+    font-style: normal;
+    line-height: 36px;
+    color: #22263a
+}
+
+.how_1_main b {
+    position: absolute;
+    width: 30px;
+    height: 30px;
+    line-height: 31px;
+    background-color: #3ba3ac;
+    border-radius: 50%;
+    font-size: 19px;
+    left: -2px;
+    top: -4px
+}
+
+.faq_heading, .how_to_use .did_you_content h2 {
+    margin: 0 0 50px
+}
+
+.frequently_asked_questions {
+    padding: 0 20px 35px
+}
+
+.frequently_asked_questions_bg {
+    position: relative;
+    padding: 109px 0 92px
+}
+
+.faq_heading h2 {
+    width: 100%;
+    margin: 0;
+    font-size: 96px;
+    line-height: 96px;
+    letter-spacing: -.05em;
+    text-transform: uppercase
+}
+
+.faq_heading h2 span {
+    float: left;
+    width: 100%;
+    margin: 0;
+    font-weight: 400
+}
+
+.frequently_asked_questions .card {
+    background-color: transparent
+}
+
+.buy_btn .comg_son p, .drawer-subscrption-right p, .why_love_digital:before, div#cm_soon p {
+    background: linear-gradient(90deg, #26255e 0, #6bcad2 100%)
+}
+
+.accordion-outer {
+    text-align: center
+}
+
+.accordion-outer div.accordion {
+    position: relative;
+    float: none;
+    display: inline-block;
+    width: 100%;
+    max-width: 1090px
+}
+
+.frequently_asked_questions #faq .card {
+    margin-bottom: 25px;
+    border: 0;
+    display: inline-block;
+    width: 100%;
+    background-color: #fff;
+    box-shadow: 0 12px 25px rgba(0, 0, 0, .15);
+    border-radius: 12px;
+    padding: 0
+}
+
+.frequently_asked_questions #faq .card > .card-header {
+    float: left;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    background-color: transparent
+}
+
+.frequently_asked_questions #faq .card > .card-header a.btn {
+    float: left;
+    width: 100%;
+    padding: 35px 60px 35px 25px;
+    margin: 0;
+    font-family: Futura;
+    font-style: normal;
+    font-weight: 500;
+    font-size: 24px;
+    line-height: 100%;
+    letter-spacing: -.03em;
+    text-transform: uppercase;
+    color: #22263a;
+    text-align: left;
+    border: none;
+    border-radius: 0;
+    position: relative
+}
+
+.frequently_asked_questions #faq .card .card-header .btn-header-link:after {
+    content: '';
+    background-image: url('../images/product/accodion_negative.svg');
+    background-size: cover;
+    position: absolute;
+    top: 50%;
+    right: 25px;
+    width: 23px;
+    height: 23px;
+    transform: translateY(-50%);
+    -webkit-transform: translateY(-50%);
+    -moz-transform: translateY(-50%);
+    -ms-transform: translateY(-50%);
+    -o-transform: translateY(-50%)
+}
+
+.frequently_asked_questions #faq .card .card-header .btn-header-link.collapsed:after {
+    content: '';
+    background-image: url('../images/product/accodion_plus.svg');
+    background-size: 100%;
+    position: absolute;
+    top: 50%;
+    right: 25px;
+    width: 23px;
+    height: 23px;
+    transform: translateY(-50%);
+    -webkit-transform: translateY(-50%);
+    -moz-transform: translateY(-50%);
+    -ms-transform: translateY(-50%);
+    -o-transform: translateY(-50%)
+}
+
+div.card_content .card-body {
+    float: left;
+    width: 100%;
+    margin: 0;
+    flex: none;
+    min-height: initial;
+    padding: 0
+}
+
+div.card_content .card-body p {
+    float: left;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: Questrial;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 22px;
+    line-height: 32px;
+    color: #22263a
+}
+
+div.card_content {
+    float: left;
+    width: 100%;
+    text-align: left;
+    margin: 0;
+    padding: 0 25px 35px
+}
+
+.card-header a sup {
+    top: -2px;
+    font-size: 14px
+}
+
+.key_ingredients .col-md-5 img {
+    margin-top: 50px
+}
+
+.love_it_circle_main_div_bottom span, .love_it_circle_main_div_top span {
+    width: 30px;
+    height: 30px;
+    border-radius: 20px;
+    background: linear-gradient(90deg, #26255e 0, #6bcad2 100%);
+    border: 7px solid #fff
+}
+
+.purchased_product_outer p {
+    float: left;
+    width: 100%;
+    padding: 20px 15px;
+    border-radius: 4px;
+    background-color: #f0fafb;
+    margin: 0;
+    font-family: Questrial;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 20px;
+    line-height: 34px;
+    color: #21273c
+}
+
+.drawer_content a:hover, .purchased_product_outer p a {
+    color: #3ba3ac
+}
+
+.purchased_product_outer p a:hover {
+    color: #21273c
+}
+
+.what_is_it.digital_what_sec .trouble_right img {
+    left: initial;
+    width: auto;
+    min-width: auto;
+    float: right
+}
+
+.what_is_it.digital_what_sec {
+    padding: 0 0 90px
+}
+
+.product_round_boxes.product_digi_boxes {
+    margin: 0 0 110px
+}
+
+.digital_mastry_main {
+    padding: 0 20px
+}
+
+.digital_mastry_outer {
+    padding: 123px 0 92px;
+    background-size: cover;
+    background-image: url(../images/product/mastry-bg.png);
+    position: relative
+}
+
+.digital_mastry_inner {
+    float: left;
+    width: 800px
+}
+
+.digital_new_img {
+    float: left;
+    width: calc(100% - 800px)
+}
+
+.digital_mastry_inner h2 {
+    float: left;
+    width: 100%;
+    margin: 0 0 35px;
+    padding: 0;
+    font-family: Generica;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 96px;
+    line-height: 95.5%;
+    letter-spacing: -.05em;
+    text-transform: uppercase;
+    color: #fff
+}
+
+.digital_mastry_inner ul li p, .digital_mastry_inner > p {
+    font-family: Questrial;
+    font-weight: 400;
+    float: left;
+    font-style: normal;
+    color: #fff
+}
+
+.digital_mastry_inner > p {
+    width: 100%;
+    max-width: 620px;
+    margin: 0;
+    padding: 0;
+    font-size: 24px;
+    line-height: 140%
+}
+
+.digital_mastry_inner ul {
+    float: left;
+    width: 100%;
+    margin: 50px 0 0;
+    padding: 0
+}
+
+.digital_mastry_inner ul li {
+    float: left;
+    width: 100%;
+    max-width: 700px;
+    padding: 0 0 29px;
+    margin: 0 0 29px;
+    display: -webkit-box;
+    display: -moz-box;
+    display: -ms-flexbox;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-box-align: center;
+    -moz-box-align: center;
+    -webkit-align-items: center;
+    -ms-flex-align: center;
+    align-items: center;
+    position: relative
+}
+
+.digital_mastry_inner ul li img {
+    float: left;
+    width: 32px
+}
+
+.digital_mastry_inner ul li p {
+    width: calc(100% - 32px);
+    padding: 0 0 0 19px;
+    margin: 0;
+    font-size: 18px;
+    line-height: 25px;
+    letter-spacing: .03em
+}
+
+.digital_mastry_inner ul li:after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 1px;
+    opacity: .3
+}
+
+.why_love_digital {
+    padding: 163px 0 158px;
+    background-size: cover;
+    position: relative;
+    background-image: url(../images/product/digital_love_bg.png)
+}
+
+.why_love_digital:before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    mix-blend-mode: multiply;
+    transform: matrix(-1, 0, 0, 1, 0, 0)
+}
+
+.why_digital_heading {
+    margin: 0 0 90px
+}
+
+.why_digital_heading h2 {
+    float: left;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: Generica;
+    font-style: normal;
+    font-weight: 700;
+    font-size: 96px;
+    line-height: 96px;
+    text-align: center;
+    letter-spacing: -.05em;
+    text-transform: uppercase;
+    -webkit-background-clip: text;
+    background-clip: text
+}
+
+.why_new_digi_box {
+    float: left;
+    width: 16.667%;
+    text-align: center
+}
+
+.why_new_digi_box img {
+    float: none;
+    display: inline-block;
+    width: 140px;
+    margin: 0 auto
+}
+
+.cart_drawer_heading, .cart_drawer_heading a, .drawer_product {
+    display: -webkit-box;
+    display: -moz-box;
+    display: -ms-flexbox;
+    display: -webkit-flex
+}
+
+.why_new_digi_box p {
+    float: left;
+    width: 100%;
+    margin: 40px 0 0;
+    padding: 0;
+    font-family: Futura;
+    font-style: normal;
+    font-weight: 500;
+    font-size: 24px;
+    line-height: 120%;
+    text-align: center;
+    letter-spacing: -.05em;
+    text-transform: uppercase;
+    background: linear-gradient(180deg, #c3fdfe 0, #85aff9 82.61%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-fill-color: transparent
+}
+
+.drawer-subscrption-right p, .drawer_content .drawer_price p {
+    text-align: left;
+    -webkit-text-fill-color: transparent;
+    text-fill-color: transparent;
+    word-break: break-all
+}
+
+.cart_drawer_heading h4, .drawer-subscrption-right p, .drawer_content h5 {
+    font-style: normal;
+    font-weight: 400;
+    letter-spacing: -.03em;
+    text-transform: uppercase
+}
+
+.navi-educator.digital-navi-educator {
+    padding: 90px 0 70px
+}
+
+div#cm_soon p {
+    float: left;
+    width: auto;
+    margin: 0;
+    font-size: 18px;
+    border-radius: 4px;
+    padding: 5px 18px;
+    font-family: Generica;
+    font-style: normal;
+    font-weight: 700;
+    color: #fff;
+    text-transform: uppercase
+}
+
+.buy_btn .comg_son {
+    float: left;
+    width: 100%;
+    margin: 0
+}
+
+.buy_btn .comg_son p {
+    margin: 0;
+    color: #fff;
+    font-family: Generica;
+    font-style: normal;
+    font-weight: 600;
+    text-transform: uppercase;
+    float: left;
+    width: auto;
+    padding: 7px 15px;
+    border-radius: 4px;
+    font-size: 16px
+}
+
+.cart_drawer {
+    position: fixed;
+    right: -100%;
+    top: 0;
+    width: 585px;
+    height: 100%;
+    float: left;
+    background-color: #fff;
+    padding: 52px 50px 37px;
+    box-shadow: -55px 4px 75px rgba(0, 0, 0, .1);
+    border-radius: 4px;
+    z-index: 9999;
+    transition: .5s;
+    -ms-transition: .5s;
+    -moz-transition: .5s;
+    -o-transition: .5s;
+    -webkit-transition: .5s;
+    overflow-y: scroll
+}
+
+.cart-drawer-opened .cart_drawer {
+    right: 0
+}
+
+.cart_drawer_heading {
+    display: flex;
+    -webkit-box-align: center;
+    -moz-box-align: center;
+    -webkit-align-items: center;
+    -ms-flex-align: center;
+    align-items: center;
+    margin: 0 0 38px
+}
+
+.cart_drawer_heading h4 {
+    float: left;
+    width: calc(100% - 52px);
+    margin: 0;
+    padding: 0 10px 0 0;
+    font-family: Futura;
+    font-size: 30px;
+    line-height: 36px;
+    color: #1f263c
+}
+
+.cart_drawer_heading a {
+    float: left;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background-color: #fff;
+    border: 5px solid #f0fafb;
+    display: flex;
+    -webkit-box-align: center;
+    -moz-box-align: center;
+    -webkit-align-items: center;
+    -ms-flex-align: center;
+    align-items: center;
+    -webkit-box-pack: center;
+    -moz-box-pack: center;
+    -webkit-justify-content: center;
+    -ms-flex-pack: center;
+    justify-content: center
+}
+
+.cart_drawer_heading a:hover {
+    background-color: #3ba3ac;
+    border-color: #3ba3ac
+}
+
+.cart_drawer_heading a img {
+    float: left;
+    width: 22px;
+    transition: .4s;
+    -webkit-transition: .4s;
+    -moz-transition: .4s;
+    -o-transition: .4s
+}
+
+.cart_drawer_heading a:hover img {
+    filter: brightness(0) invert(1);
+    -webkit-filter: brightness(0) invert(1);
+    -o-filter: brightness(0) invert(1);
+    -ms-filter: brightness(0) invert(1);
+    -moz-filter: brightness(0) invert(1)
+}
+
+.drawer_product {
+    padding: 30px 0;
+    border-bottom: 1px solid #d6d6d6;
+    display: flex;
+    -webkit-flex-wrap: wrap;
+    -ms-flex-wrap: wrap;
+    flex-wrap: wrap
+}
+
+.drawer-subscrption-outer, .drawer-subscrption-text {
+    display: -webkit-box;
+    display: -moz-box;
+    display: -ms-flexbox;
+    display: -webkit-flex;
+    -webkit-box-align: center
+}
+
+.drawer-subscrption-outer {
+    background: #f0fafb;
+    border-radius: 4px;
+    padding: 5px;
+    margin: 10px 0 0;
+    display: flex;
+    -moz-box-align: center;
+    -webkit-align-items: center;
+    -ms-flex-align: center;
+    align-items: center
+}
+
+.drawer-subscrption-text {
+    float: left;
+    width: 75%;
+    display: flex;
+    -moz-box-align: center;
+    -webkit-align-items: center;
+    -ms-flex-align: center;
+    align-items: center
+}
+
+.drawer_left, .remove_parent {
+    display: -webkit-box;
+    display: -moz-box;
+    display: -ms-flexbox;
+    display: -webkit-flex;
+    -webkit-box-align: center
+}
+
+.drawer-subscrption-right {
+    float: left;
+    width: 25%;
+    white-space: nowrap;
+}
+
+.drawer-subscrption-right p {
+    float: right;
+    width: auto;
+    margin: 0;
+    font-family: Futura;
+    font-size: 18px;
+    line-height: 22px;
+    -webkit-background-clip: text;
+    background-clip: text
+}
+
+.drawer-subscrption-right p span, .drawer_content .drawer_price p, .drawer_price p span, .drawer_tax span, .drawer_total p {
+    background: linear-gradient(90deg, #26255e 0, #6bcad2 100%)
+}
+
+.drawer-subscrption-right p span, .drawer_price p span {
+    float: left;
+    width: auto;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-fill-color: transparent
+}
+
+.drawer-subscrption-text p {
+    float: left;
+    width: calc(100% - 30px);
+    margin: 0;
+    font-family: Questrial;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 24px;
+    color: #22263a;
+    padding: 0 0 0 6px
+}
+
+.drawer-subscrption-text img {
+    float: left;
+    width: 30px
+}
+
+.drawer_left {
+    float: left;
+    width: 100%;
+    display: flex;
+    -moz-box-align: center;
+    -webkit-align-items: center;
+    -ms-flex-align: center;
+    align-items: center
+}
+
+.drawer_right {
+    float: left;
+    width: 160px
+}
+
+.drawer_img {
+    float: left;
+    width: 133px
+}
+
+.drawer_content {
+    float: left;
+    width: calc(100% - 133px);
+    padding: 0 0 0 15px
+}
+
+.drawer_content h5 {
+    float: left;
+    width: 100%;
+    margin: 0 0 5px;
+    padding: 0;
+    font-family: Futura;
+    font-size: 24px;
+    line-height: 29px;
+    color: #1f263c
+}
+
+.drawer_content a, .drawer_content p {
+    padding: 0;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 16px;
+    color: #a0a0a0;
+    float: left;
+    text-transform: uppercase
+}
+
+.remove_parent {
+    display: flex;
+    -moz-box-align: center;
+    -webkit-align-items: center;
+    -ms-flex-align: center;
+    align-items: center;
+    -webkit-box-pack: justify;
+    -moz-box-pack: justify;
+    -webkit-justify-content: space-between;
+    -ms-flex-pack: justify;
+    justify-content: space-between
+}
+
+.drawer_heading {
+    margin: 0 0 15px
+}
+
+.drawer_content p {
+    width: 100%;
+    margin: 0 0 10px;
+    font-family: Questrial;
+    line-height: 18px;
+    letter-spacing: .15em;
+    word-break: break-all
+}
+
+.drawer_content a {
+    width: auto;
+    margin: 0;
+    font-family: Futura;
+    line-height: 19px;
+    text-decoration-line: underline
+}
+
+.drawer_tax p, .drawer_tax span {
+    width: auto;
+    margin: 0;
+    padding: 0;
+    font-family: Futura;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 24px;
+    line-height: 31px
+}
+
+.drawer_content .drawer_price p {
+    margin: 0;
+    float: left;
+    width: auto;
+    padding: 0;
+    font-family: Futura;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 20px;
+    line-height: 24px;
+    letter-spacing: -.03em;
+    text-transform: uppercase;
+    -webkit-background-clip: text;
+    background-clip: text
+}
+
+/* .drawer_qty .checkout { float: right; width: auto; position: relative } */
+.drawer_qty .checkout {
+    float: right;
+    width: auto;
+    position: relative;
+	max-width: 120px
+}
+
+    
+
+.drawer_qty .checkout input.quantity {
+    float: left;
+    width: 100%;
+    background: #fff;
+    border: 1px solid #d6d6d6;
+    border-radius: 2px;
+    height: 38px;
+    padding: 0 25px;
+    font-family: Futura;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 22px;
+    text-align: center;
+    text-transform: uppercase;
+    color: #1f263c
+}
+
+.drawer_qty .checkout button.qty-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    -webkit-transform: translateY(-50%);
+    -moz-transform: translateY(-50%);
+    -ms-transform: translateY(-50%);
+    -o-transform: translateY(-50%);
+    width: 20px;
+    height: 20px;
+    font-size: 0;
+    border: 0;
+    background-repeat: no-repeat;
+    background-size: 12px;
+    background-position: center;
+    background-color: transparent
+}
+
+.drawer_qty .checkout button.qty-btn.decrease-btn {
+    background-image: url('../images/cart-drawer/grey-minus.svg');
+    left: 8px
+}
+
+.drawer_qty .checkout button.qty-btn.decrease-btn:hover {
+    background-image: url('../images/cart-drawer/green-minus.svg')
+}
+
+.drawer_qty .checkout button.qty-btn.increase-btn {
+    background-image: url('../images/cart-drawer/grey-plus.svg');
+    right: 8px
+}
+
+.drawer_qty .checkout button.qty-btn.increase-btn:hover {
+    background-image: url('../images/cart-drawer/green-plus.svg')
+}
+
+.drawer_tax_outer {
+    padding: 30px 0;
+    border-bottom: 1px solid #d6d6d6
+}
+
+.drawer_tax {
+    margin: 0 0 20px
+}
+
+.drawer_tax p {
+    float: left;
+    letter-spacing: -.03em;
+    color: #1f263c
+}
+
+.drawer_tax span {
+    float: right;
+    text-align: right;
+    letter-spacing: -.03em;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-fill-color: transparent
+}
+
+.drawer_total p, .drawer_total span {
+    font-style: normal;
+    font-size: 30px;
+    line-height: 36px;
+    letter-spacing: -.03em;
+    -webkit-text-fill-color: transparent;
+    text-fill-color: transparent;
+    margin: 0;
+    padding: 0;
+    width: auto;
+    font-family: Futura;
+    font-weight: 400
+}
+
+.drawer_total p {
+    float: left;
+    text-transform: uppercase;
+    -webkit-background-clip: text;
+    background-clip: text
+}
+
+.drawer_btn a:before, .drawer_total span, .total_includes ul li.gradient-li {
+    background: linear-gradient(90deg, #26255e 0, #6bcad2 100%)
+}
+
+.drawer_total span {
+    float: right;
+    text-align: right;
+    text-transform: uppercase;
+    -webkit-background-clip: text;
+    background-clip: text
+}
+
+.drawer_btn a, .total_includes p {
+    font-size: 24px;
+    text-transform: uppercase
+}
+
+.drawer_btn a, .total_includes ul li {
+    float: left;
+    font-style: normal;
+    text-align: center
+}
+
+.total_includes {
+    display: -webkit-box;
+    display: -moz-box;
+    display: -ms-flexbox;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-box-align: center;
+    -moz-box-align: center;
+    -webkit-align-items: center;
+    -ms-flex-align: center;
+    align-items: center
+}
+
+.total_includes p {
+    float: left;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    font-family: Futura;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 34px;
+    color: #1f263c
+}
+
+.total_includes ul {
+    float: left;
+    width: auto;
+    padding: 0 0 0 25px
+}
+
+.total_includes ul li {
+    width: auto;
+    margin: 0 5px 0 0;
+    padding: 10px 15px;
+    background: #1f263c;
+    border-radius: 40px;
+    font-family: Futura;
+    font-weight: 400;
+    font-size: 14px;
+    line-height: 115%;
+    color: #fff
+}
+
+.drawer_btn {
+    margin: 32px 0 0
+}
+
+.drawer_btn a {
+    width: 100%;
+    margin: 0 0 20px;
+    position: relative;
+    height: 84px;
+    font-family: Generica;
+    font-weight: 700;
+    line-height: 84px;
+    letter-spacing: .03em;
+    color: #fff;
+    border-radius: 4px
+}
+
+.drawer_btn a:before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 4px
+}
+
+.drawer_btn a:after {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    width: calc(100% - 6px);
+    height: calc(100% - 6px);
+    background-color: #fff;
+    transition: .4s;
+    -webkit-transition: .4s;
+    -moz-transition: .4s;
+    -o-transition: .4s;
+    opacity: 0;
+    z-index: 1
+}
+
+.drawer_btn a:last-child:hover:after {
+    opacity: 0;
+    color: #fff
+}
+
+.drawer_btn a:last-child:hover span {
+    color: #fff;
+    background: padding-box initial initial;
+    -webkit-text-fill-color: initial;
+    text-fill-color: initial
+}
+
+.cart_drawer_bottom {
+    background-color: #fff;
+    padding: 20px 0 0
+}
+
+.drawer_product_outer {
+    min-height: calc(100vh - 455px);
+    padding: 0 5px 0 0
+}
+
+.drawer_btn a span {
+    position: relative;
+    z-index: 2
+}
+
+.cart-drawer-opened::after {
+    content: '';
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, .5);
+    z-index: 99;
+}
+
+body.cart-drawer-opened .product_main, body.cart-drawer-opened footer, body.cart-drawer-opened header {
+    pointer-events: none
+}
+
+.lds-dual-new {
+    z-index: 9999
+}
+
+.cart-lds {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(255, 255, 255, .8);
+    z-index: 999;
+    transition: .5s;
+    border-radius: 0
+}
+
+.lds-dual-new:after {
+    content: " ";
+    display: block;
+    width: 62px;
+    height: 62px;
+    margin: 6% auto;
+    border-radius: 50%;
+    border: 6px solid #fff;
+    border-color: #fff transparent;
+    animation: 1.2s linear infinite lds-dual-new
+}
+
+.lds-dual-new, div#radio_pack p::before {
+    position: absolute;
+    top: 50%;
+    border-radius: 50%
+}
+
+@keyframes lds-dual-new {
+    0% {
+        transform: rotate(0)
+    }
+    100% {
+        transform: rotate(360deg)
+    }
+}
+
+@-webkit-keyframes lds-dual-new {
+    0% {
+        transform: rotate(0)
+    }
+    100% {
+        transform: rotate(360deg)
+    }
+}
+
+.lds-dual-new {
+    width: 70px;
+    height: 70px;
+    transform: translate(-50%, -50%);
+    left: 50%;
+    background-color: #3ba3ac
+}
+
+
+div.card_content .card-body p {
+    margin: 0 0 10px;
+}
+div.card_content .card-body p:last-child {
+    margin: 0;
+}
+
+
+
+@media (max-width: 1800px) {
+    div.product_content_outer {
+        padding-left: 25px
+    }
+
+    .product_tabs div.tab-content {
+        padding: 10px 20px
+    }
+
+    .buy_btn > a {
+        font-size: 22px;
+        line-height: 32px;
+        padding: 20px 45px
+    }
+
+    .digital_mastry_inner h2, .faq_heading h2, .key_ingredients h2, .why_digital_heading h2, .why_you_will_love h2 {
+        font-size: 80px;
+        line-height: 85px
+    }
+
+    .product_main {
+        padding: 70px 0 100px
+    }
+
+    .what_is_it img {
+        min-width: initial;
+        left: 0
+    }
+
+    .did_you_content h2, .what_is_it h2 {
+        font-size: 80px;
+        line-height: 85px;
+        margin: 0 0 30px
+    }
+
+    .key_ingredients h2 {
+        margin: 0 0 60px
+    }
+
+    .why_you_will_love h2 {
+        margin: 0 0 90px
+    }
+
+    .did_you_right {
+        padding-left: 50px
+    }
+
+    .why_you_will_love {
+        padding: 100px 0 84px
+    }
+
+    .frequently_asked_questions_bg {
+        padding: 90px 0 80px
+    }
+
+    .what_is_it.digital_what_sec .trouble_right img {
+        width: 100%;
+        min-width: initial
+    }
+
+    .digital_new_img img.mastry-img {
+        width: 100%
+    }
+
+    .digital_mastry_inner {
+        width: 815px;
+        padding: 0 0 0 15px
+    }
+
+    .digital_new_img {
+        width: calc(100% - 815px);
+        padding: 0 0 0 20px
+    }
+
+    .cart_drawer {
+        padding: 30px
+    }
+
+    .cart_drawer_heading h4 {
+        font-size: 26px;
+        line-height: 32px
+    }
+
+    .cart_drawer_heading a {
+        width: 48px;
+        height: 48px
+    }
+
+    .drawer_product, .drawer_tax_outer {
+        padding: 15px 0
+    }
+
+    .drawer_img {
+        width: 110px
+    }
+
+    .drawer_content {
+        width: calc(100% - 110px)
+    }
+
+    .drawer_content h5 {
+        font-size: 20px;
+        line-height: 28px
+    }
+
+    .drawer_content .drawer_price p {
+        font-size: 18px;
+        line-height: 22px
+    }
+
+    .drawer_btn {
+        margin: 25px 0 0
+    }
+
+    .drawer_tax p, .drawer_tax span {
+        font-size: 18px;
+        line-height: 24px
+    }
+
+    .drawer_tax {
+        margin: 0 0 12px
+    }
+
+    .drawer_btn a {
+        font-size: 18px;
+        line-height: 55px;
+        height: 55px;
+        margin: 0 0 15px
+    }
+
+    .cart_drawer_heading {
+        margin: 0 0 10px
+    }
+
+    .drawer_total p, .drawer_total span {
+        font-size: 24px;
+        line-height: 30px
+    }
+
+    .drawer_product_outer {
+        min-height: calc(100vh - 318px)
+    }
+
+    .cart_drawer_heading h4 {
+        width: calc(100% - 48px)
+    }
+}
+
+@media (max-width: 1600px) {
+    .product_slider_main {
+        padding-right: 15px
+    }
+
+    div.product_content_outer {
+        padding-left: 15px
+    }
+
+    .product_main {
+        padding: 60px 0 90px
+    }
+
+    .product_content h4 {
+        font-size: 22px;
+        line-height: 22px
+    }
+
+    .product_buy p, .product_buy > span, .product_round p {
+        font-size: 22px;
+        line-height: 32px
+    }
+
+    .product_buy {
+        padding: 15px 0
+    }
+
+    .monthly_checkbox p {
+        font-size: 15px;
+        line-height: 25px
+    }
+
+    .buy_btn > a {
+        font-size: 20px;
+        line-height: 28px;
+        padding: 18px 40px
+    }
+
+    .faq_heading h2, .key_ingredients h2, .why_digital_heading h2, .why_you_will_love h2 {
+        font-size: 65px;
+        line-height: 75px
+    }
+
+    .product_round_inner {
+        padding: 0 15px
+    }
+
+    .did_you_content h2, .what_is_it h2 {
+        font-size: 65px;
+        line-height: 75px;
+        margin: 0 0 20px
+    }
+
+    .key_ingredients h2 {
+        margin: 0 0 50px
+    }
+
+    .why_you_will_love h2 {
+        margin: 0 0 80px
+    }
+
+    .did_you_content p, .what_is_it p {
+        font-size: 20px;
+        line-height: 32px;
+        margin: 0 0 20px
+    }
+
+    .key_ingred_right img {
+        margin: 0 0 0 40px;
+        width: 500px
+    }
+
+    .key_ingredients_list ul li img {
+        height: 70px;
+        margin-top: 9px
+    }
+
+    .key_ingredients_list_image {
+        width: 80px
+    }
+
+    .key_ingredients_list_para {
+        width: calc(100% - 80px);
+        padding: 0 0 30px 20px;
+        margin: 0 0 30px
+    }
+
+    .key_ingredients_list_para h3 {
+        font-size: 35px;
+        line-height: 50px
+    }
+
+    .did_you_left img {
+        width: 100%;max-width:100%;
+    }
+
+    .did_you_right {
+        padding-left: 25px
+    }
+
+    .what_is_it p:last-child {
+        margin: 0 0 60px
+    }
+
+    .did_you_know {
+        padding: 70px 0
+    }
+
+    .why_you_will_love {
+        padding: 80px 0 70px
+    }
+
+    ul.why_bottle_main_ul li p {
+        font-size: 20px;
+        line-height: 24px
+    }
+
+    .why_bottle_main > img {
+        max-width: 1000px
+    }
+
+    .why_bottle_main {
+        max-width: 1100px
+    }
+
+    .bottle_ul_top li {
+        padding: 0 0 100px
+    }
+
+    .bottle_ul_bottom li {
+        padding: 100px 0 0
+    }
+
+    ul.why_bottle_main_ul li:after {
+        height: 75px
+    }
+
+    .how_1_main {
+        width: 70px
+    }
+
+    .spray_ul_outer ul li span {
+        width: calc(100% - 70px);
+        padding: 0 0 0 20px;
+        font-size: 20px;
+        line-height: 32px
+    }
+
+    .spray_ul_outer ul li {
+        margin: 0 0 30px
+    }
+
+    .spray_how_main {
+        margin: 40px 0 0
+    }
+
+    .how_to_use_spray {
+        margin: 0 15px 0 0
+    }
+
+    .frequently_asked_questions #faq .card > .card-header a.btn {
+        padding: 30px 60px 30px 20px;
+        font-size: 22px;
+        line-height: 22px
+    }
+
+    div.card_content {
+        padding: 0 20px 30px
+    }
+
+    div.card_content .card-body p {
+        font-size: 20px;
+        line-height: 30px
+    }
+
+    .frequently_asked_questions #faq .card .card-header .btn-header-link.collapsed:after, .frequently_asked_questions #faq .card .card-header .btn-header-link:after {
+        right: 20px
+    }
+
+    .frequently_asked_questions_bg {
+        padding: 70px 0 60px
+    }
+
+    .trouble_content {
+        min-width: initial
+    }
+
+    .key_ingredients_list_para:after {
+        width: calc(100% - 20px)
+    }
+
+    .digital_mastry_inner h2 {
+        font-size: 65px;
+        line-height: 75px;
+        margin: 0 0 25px
+    }
+
+    .digital_mastry_inner > p {
+        font-size: 22px;
+        line-height: 32px;
+        max-width: 580px
+    }
+
+    .digital_mastry_inner {
+        width: 715px
+    }
+
+    .digital_mastry_inner ul li {
+        padding: 0 0 22px;
+        margin: 0 0 22px
+    }
+
+    .digital_mastry_outer {
+        padding: 80px 0
+    }
+
+    .why_love_digital {
+        padding: 120px 0
+    }
+
+    .why_new_digi_box p {
+        margin: 30px 0 0;
+        font-size: 22px;
+        line-height: 32px
+    }
+
+    .why_digital_heading {
+        margin: 0 0 70px
+    }
+
+    .why_new_digi_box img {
+        width: 120px
+    }
+
+    .product_round_boxes.product_digi_boxes {
+        margin: 0 0 90px
+    }
+
+    .digital_new_img {
+        width: calc(100% - 715px)
+    }
+
+    .cart_drawer {
+        padding: 20px
+    }
+
+    .cart_drawer_heading h4 {
+        font-size: 24px;
+        line-height: 30px
+    }
+
+    .cart_drawer_heading a {
+        width: 42px;
+        height: 42px;
+        border-width: 4px
+    }
+
+    .cart_drawer_heading a img {
+        width: 18px
+    }
+
+    .drawer_img {
+        width: 90px
+    }
+
+    .drawer_content h5 {
+        font-size: 18px;
+        line-height: 26px
+    }
+
+    .drawer_content p {
+        font-size: 14px;
+        line-height: 16px;
+        margin: 0 0 8px
+    }
+
+    .drawer_content a {
+        font-size: 14px;
+        line-height: 18px
+    }
+
+    .drawer_qty .checkout input.quantity {
+        padding: 0 19px
+    }
+
+    .drawer_qty .checkout button.qty-btn.increase-btn {
+        right: 3px
+    }
+
+    .drawer_qty .checkout button.qty-btn.decrease-btn {
+        left: 3px
+    }
+
+    .drawer_tax p, .drawer_tax span {
+        font-size: 16px;
+        line-height: 22px
+    }
+
+    .drawer_total p, .drawer_total span {
+        font-size: 20px;
+        line-height: 26px
+    }
+
+    .drawer_btn a {
+        font-size: 16px;
+        line-height: 50px;
+        height: 50px
+    }
+
+    .drawer_btn a:after {
+        left: 2px;
+        top: 2px;
+        width: calc(100% - 4px);
+        height: calc(100% - 4px)
+    }
+
+    .cart_drawer_heading h4 {
+        width: calc(100% - 42px)
+    }
+
+    .drawer_product_outer {
+        min-height: calc(100vh - 273px)
+    }
+
+    .drawer_tax {
+        margin: 0 0 10px
+    }
+
+    .drawer_content {
+        width: calc(100% - 90px)
+    }
+
+    .drawer-subscrption-right p {
+        font-size: 16px;
+        line-height: 20px;
+        float: left
+    }
+
+    .drawer-subscrption-outer {
+        background: #f0fafb;
+        border-radius: 4px;
+        padding: 5px;
+        margin: 10px 0 0;
+        display: -webkit-box;
+        display: -moz-box;
+        display: -ms-flexbox;
+        display: -webkit-flex;
+        display: flex;
+        -webkit-box-align: center;
+        -moz-box-align: center;
+        -webkit-align-items: center;
+        -ms-flex-align: center;
+        align-items: center;
+        align-items: flex-start;
+        flex-direction: column
+    }
+
+    .drawer-subscrption-text p {
+        font-size: 14px;
+        line-height: 22px;
+        width: calc(100% - 25px);
+        padding: 0 0 0 5px
+    }
+
+    .drawer-subscrption-text img {
+        width: 25px
+    }
+
+    .drawer-subscrption-right {
+        padding-left: 30px;
+        text-align: left;
+        width: 25%;
+        white-space: nowrap;
+    }
+
+    .cart_drawer_bottom {
+        padding: 15px 0 0
+    }
+	
+	/* New */
+	.product_round_boxes {     margin: 0 0 70px 0; }
+	.what_is_it {     padding: 0 0 70px 0; }
+}
+
+@media (max-width: 1400px) {
+    .product_content > img, .product_round img {
+        width: 90px
+    }
+
+    .product_content h1 {
+        margin: 10px 0 15px
+    }
+
+    .product_content h4 {
+        font-size: 20px;
+        line-height: 20px;
+        margin: 0 0 15px
+    }
+
+    .monthly_sub_left p, .product_buy p, .product_buy > span {
+        line-height: 26px;
+        font-size: 16px
+    }
+
+    .product_tabs div.nav button.nav-link {
+        padding: 15px 0;
+        font-size: 18px;
+        line-height: 18px
+    }
+
+    .product_tabs div.tab-content {
+        padding: 10px 15px;
+        border-width: 8px
+    }
+
+    .product_buy p {
+        padding: 0 0 0 30px
+    }
+
+    .product_buy > span {
+        width: auto
+    }
+
+    .product_buy p:after {
+        width: 20px;
+        height: 20px
+    }
+
+    .product_buy input[type=radio]:checked + p:after {
+        border-width: 5px
+    }
+
+    .product_buy strong {
+        width: 80px
+    }
+
+    .product_buy {
+        padding: 13px 0
+    }
+
+    .monthly_sub_right span {
+        font-size: 16px
+    }
+
+    .monthly_checkbox p {
+        font-size: 14px;
+        line-height: 23px;
+        padding: 10px 18px
+    }
+
+    .buy_btn > a {
+        font-size: 18px;
+        line-height: 26px;
+        padding: 15px 30px
+    }
+
+    .product_main {
+        padding: 50px 0 70px
+    }
+
+    .product_round p {
+        font-size: 20px;
+        line-height: 30px
+    }
+
+    .faq_heading h2, .key_ingredients h2, .why_digital_heading h2, .why_you_will_love h2 {
+        font-size: 60px;
+        line-height: 65px
+    }
+
+    .did_you_content h2, .digital_mastry_inner h2, .what_is_it h2 {
+        font-size: 60px;
+        line-height: 65px;
+        margin: 0 0 15px
+    }
+
+    .key_ingredients h2 {
+        margin: 0 0 35px
+    }
+
+    .why_you_will_love h2 {
+        margin: 0 0 70px
+    }
+
+    .did_you_content p, .what_is_it p {
+        font-size: 18px;
+        line-height: 28px;
+        margin: 0 0 15px
+    }
+
+    .key_ingred_right img {
+        width: 450px
+    }
+
+    .key_ingredients_list_para {
+        padding: 0 0 20px 15px;
+        margin: 0 0 20px
+    }
+
+    .key_ingredients_list_para h3 {
+        font-size: 30px;
+        line-height: 40px;
+        margin: 0 0 10px
+    }
+
+    .key_ingredients_list_para p, div.card_content .card-body p {
+        font-size: 18px;
+        line-height: 28px
+    }
+
+    .key_ingredients_list_para:after {
+        width: calc(100% - 15px)
+    }
+
+    .did_you_right {
+        padding-left: 15px
+    }
+
+    .digital_mastry_outer, .navi-educator.digital-navi-educator, .why_you_will_love {
+        padding: 70px 0
+    }
+
+    .how_to_use .did_you_content h2 {
+        margin: 0 0 30px
+    }
+
+    .how_to_use_spray_2 {
+        padding: 13px 15px
+    }
+
+    .how_1_main b {
+        width: 28px;
+        height: 28px;
+        line-height: 29px;
+        font-size: 17px;
+        left: -5px;
+        top: -8px
+    }
+
+    .how_1_main {
+        width: 60px
+    }
+
+    .spray_ul_outer ul li span {
+        width: calc(100% - 60px);
+        padding: 0 0 0 15px;
+        font-size: 18px;
+        line-height: 28px
+    }
+
+    .frequently_asked_questions #faq .card > .card-header a.btn {
+        padding: 25px 50px 25px 15px;
+        font-size: 20px;
+        line-height: 20px
+    }
+
+    div.card_content {
+        padding: 0 15px 25px
+    }
+
+    .frequently_asked_questions #faq .card .card-header .btn-header-link.collapsed:after, .frequently_asked_questions #faq .card .card-header .btn-header-link:after {
+        right: 15px
+    }
+
+    .purchased_product_outer p {
+        font-size: 18px;
+        line-height: 30px;
+        padding: 15px
+    }
+
+    .product_round_boxes.product_digi_boxes {
+        margin: 0 0 70px
+    }
+
+    .what_is_it.digital_what_sec {
+        padding: 0 0 70px
+    }
+
+    .digital_mastry_inner > p {
+        font-size: 18px;
+        line-height: 28px;
+        max-width: 520px
+    }
+
+    .digital_mastry_inner ul {
+        float: left;
+        width: 100%;
+        margin: 30px 0 0;
+        padding: 0
+    }
+
+    .digital_mastry_inner ul li p {
+        padding: 0 0 0 12px;
+        font-size: 16px;
+        line-height: 22px;
+        width: calc(100% - 28px)
+    }
+
+    .digital_mastry_inner ul li img {
+        width: 28px
+    }
+
+    .digital_mastry_inner ul li {
+        padding: 0 0 18px;
+        margin: 0 0 18px;
+        max-width: 600px
+    }
+
+    img.mastry-img {
+        width: 520px
+    }
+
+    .why_love_digital {
+        padding: 90px 0
+    }
+
+    .why_new_digi_box p {
+        margin: 20px 0 0;
+        font-size: 18px;
+        line-height: 28px
+    }
+
+    .why_digital_heading {
+        margin: 0 0 50px
+    }
+
+    .why_new_digi_box img {
+        width: 100px
+    }
+
+    div#cm_soon p {
+        padding: 5px 15px;
+        font-size: 16px
+    }
+
+    .drawer_content .drawer_price p {
+        font-size: 18px;
+        line-height: 24px
+    }
+}
+
+@media (min-width: 1200px) {
+    div.product_slider .slick-list {
+        height: calc(100% - 20px) !important
+    }
+}
+
+@media (max-width: 1199px) and (min-width: 768px) {
+    div.product_slider .slick-list {
+        height: calc(100% - 15px) !important
+    }
+
+    .drawer-subscrption-outer {
+        background: #f0fafb;
+        border-radius: 4px;
+        padding: 5px;
+        margin: 10px 0 0;
+        display: -webkit-box;
+        display: -moz-box;
+        display: -ms-flexbox;
+        display: -webkit-flex;
+        display: flex;
+        -webkit-box-align: center;
+        -moz-box-align: center;
+        -webkit-align-items: center;
+        -ms-flex-align: center;
+        align-items: center;
+        align-items: flex-start;
+        flex-direction: column
+    }
+
+    .drawer-subscrption-text {
+        width: 100%
+    }
+
+    .drawer-subscrption-right {
+        padding-left: 30px;
+        text-align: left;
+        width: 100%
+    }
+
+    .drawer-subscrption-right p {
+        float: left
+    }
+}
+
+@media (max-width: 1199px) {
+    .product_nav_img img {
+        height: 110px;
+        border-radius: 10px
+    }
+
+    div.product_nav_slider .slick-slide {
+        padding: 0 0 15px
+    }
+
+    div.product_slider {
+        float: right;
+        width: calc(100% - 108px);
+        padding: 0 0 0 15px
+    }
+
+    .product_slider_img img {
+        border-radius: 10px
+    }
+
+    .product_content > img, .why_new_digi_box img {
+        width: 80px
+    }
+
+    .product_content h1 {
+        margin: 10px 0
+    }
+
+    .product_content h4 {
+        font-size: 18px;
+        line-height: 18px;
+        margin: 0 0 12px
+    }
+
+    .digital_mastry_inner > p, .key_ingredients_list_para p, .product_buy p, .product_buy > span, .product_content p, div.card_content .card-body p {
+        font-size: 16px;
+        line-height: 26px
+    }
+
+    .drawer_qty, .product_tabs {
+        margin: 25px 0 0
+    }
+
+    .product_tabs div.nav {
+        margin: 0 0 -8px
+    }
+
+    .product_tabs div.nav button.nav-link {
+        padding: 12px 0;
+        font-size: 16px;
+        line-height: 16px
+    }
+
+    .monthly_sub {
+        padding: 7px 10px
+    }
+
+    .monthly_sub_left p {
+        font-size: 14px;
+        line-height: 22px
+    }
+
+    .buy_btn > a {
+        font-size: 16px;
+        line-height: 24px;
+        padding: 12px 25px
+    }
+
+    .monthly_checkbox p {
+        padding: 10px 18px
+    }
+
+    .monthly_check {
+        margin: 10px 0 0;
+        -webkit-flex-wrap: wrap;
+        -ms-flex-wrap: wrap;
+        flex-wrap: wrap
+    }
+
+    .monthly_checkbox {
+        margin: 0 0 10px
+    }
+
+    .product_main {
+        padding: 40px 0 70px
+    }
+
+    .product_round img {
+        width: 70px
+    }
+
+    .product_round p {
+        font-size: 18px;
+        line-height: 28px
+    }
+
+    .did_you_content h2, .faq_heading h2, .key_ingredients h2, .why_digital_heading h2, .why_you_will_love h2 {
+        font-size: 45px;
+        line-height: 50px
+    }
+
+    .digital_mastry_inner h2, .what_is_it h2 {
+        font-size: 45px;
+        line-height: 50px;
+        margin: 0 0 10px
+    }
+
+    .did_you_content h2 {
+        margin: 0 0 15px
+    }
+
+    .key_ingredients h2 {
+        margin: 0 0 25px
+    }
+
+    .why_you_will_love h2 {
+        margin: 0 0 60px
+    }
+
+    .did_you_content p, .what_is_it p {
+        font-size: 16px;
+        line-height: 26px;
+        margin: 0 0 10px
+    }
+
+    .key_ingred_right img {
+        width: 350px;
+        margin: 0 auto;
+        float: none
+    }
+
+    .buy_btn .comg_son, div.key_ingred_right {
+        text-align: center
+    }
+
+    .key_ingredients_list ul li img {
+        height: 55px;
+        margin-top: 9px
+    }
+
+    .key_ingredients_list_image {
+        width: 65px
+    }
+
+    .key_ingredients_list_para {
+        padding: 0 0 15px 10px;
+        margin: 0 0 15px;
+        width: calc(100% - 65px)
+    }
+
+    .key_ingredients_list_para h3 {
+        font-size: 25px;
+        line-height: 32px;
+        margin: 0 0 5px
+    }
+
+    .key_ingredients_list_para:after {
+        width: calc(100% - 10px)
+    }
+
+    .did_you_know, .digital_mastry_outer, .why_you_will_love {
+        padding: 60px 0
+    }
+
+    .why_bottle_main > img {
+        max-width: 650px
+    }
+
+    .why_bottle_main {
+        max-width: 710px
+    }
+
+    ul.why_bottle_main_ul li p {
+        font-size: 16px;
+        line-height: 20px
+    }
+
+    ul.why_bottle_main_ul li:before {
+        width: 25px;
+        height: 25px;
+        border-width: 6px
+    }
+
+    .bottle_ul_top li {
+        padding: 0 0 80px
+    }
+
+    .bottle_ul_bottom li {
+        padding: 80px 0 0
+    }
+
+    ul.why_bottle_main_ul li:after {
+        height: 60px
+    }
+
+    ul.why_bottle_main_ul.bottle_ul_top {
+        margin: 0 0 -12px
+    }
+
+    ul.why_bottle_main_ul.bottle_ul_bottom {
+        margin: -12px 0 0
+    }
+
+    .how_to_use .did_you_content h2, .spray_ul_outer ul li {
+        margin: 0 0 20px
+    }
+
+    .how_1_main {
+        width: 50px
+    }
+
+    .how_1_main b {
+        width: 22px;
+        height: 22px;
+        line-height: 24px;
+        font-size: 14px
+    }
+
+    .spray_ul_outer ul li span {
+        width: calc(100% - 50px);
+        font-size: 16px;
+        line-height: 26px
+    }
+
+    .spray_how_main {
+        margin: 30px 0 0
+    }
+
+    .how_to_use_spray {
+        margin: 0 10px 0 0
+    }
+
+    .how_to_use_spray_1 {
+        padding: 10px
+    }
+
+    .frequently_asked_questions_bg {
+        padding: 60px 0 50px
+    }
+
+    .frequently_asked_questions #faq .card > .card-header a.btn {
+        padding: 20px 50px 20px 15px;
+        font-size: 18px;
+        line-height: 18px
+    }
+
+    div.card_content {
+        padding: 0 15px 20px
+    }
+
+    .frequently_asked_questions #faq .card {
+        margin-bottom: 15px
+    }
+
+    .digital_mastry_inner {
+        max-width: 55%;
+        padding: 0 10px
+    }
+
+    .digital_new_img {
+        width: 45%;
+        padding: 0 0 0 10px
+    }
+
+    .digital_mastry_inner ul li {
+        padding: 0 0 12px;
+        margin: 0 0 12px;
+        max-width: 500px
+    }
+
+    .digital_mastry_inner ul, .drawer_btn {
+        margin: 20px 0 0
+    }
+
+    img.mastry-img {
+        width: 42%
+    }
+
+    .why_love_digital {
+        padding: 70px 0
+    }
+
+    .why_new_digi_box p {
+        margin: 15px 0 0;
+        font-size: 16px;
+        line-height: 26px
+    }
+
+    .product_round_boxes.product_digi_boxes {
+        margin: 0 0 60px
+    }
+
+    .what_is_it.digital_what_sec {
+        padding: 0 0 60px
+    }
+
+    .navi-educator.digital-navi-educator {
+        padding: 60px 0 40px
+    }
+
+    .buy_btn .comg_son p {
+        float: none;
+        display: inline-block;
+        font-size: 14px
+    }
+
+    .drawer_qty .checkout input.quantity {
+        padding: 0 18px;
+        font-size: 16px;
+        line-height: 20px
+    }
+
+    .drawer_qty .checkout button.qty-btn.decrease-btn {
+        left: 2px
+    }
+
+    .drawer_qty .checkout button.qty-btn.increase-btn {
+        right: 2px
+    }
+
+    .cart_drawer {
+        width: 450px
+    }
+
+    .drawer-subscrption-text p, .drawer_content h5 {
+        font-size: 16px;
+        line-height: 24px
+    }
+
+    .drawer_img {
+        width: 60px;
+        margin: 0
+    }
+
+    .drawer_content {
+        width: calc(100% - 60px);
+        padding: 0 0 0 10px
+    }
+
+    .drawer_left {
+        -webkit-box-align: start;
+        -moz-box-align: start;
+        -webkit-align-items: flex-start;
+        -ms-flex-align: start;
+        align-items: flex-start
+    }
+
+    .drawer_product {
+        padding: 12px 0
+    }
+
+    .cart_drawer_heading h4 {
+        font-size: 22px;
+        line-height: 28px;
+        width: calc(100% - 35px)
+    }
+
+    .cart_drawer_heading a {
+        width: 35px;
+        height: 35px;
+        border-width: 3px
+    }
+
+    .cart_drawer_heading a img {
+        width: 16px
+    }
+
+    .drawer_content p {
+        font-size: 12px;
+        line-height: 16px
+    }
+
+    .cart_drawer {
+        padding: 15px;
+        overflow-y: scroll
+    }
+
+    .drawer_total p, .drawer_total span {
+        font-size: 18px;
+        line-height: 24px
+    }
+
+    .drawer_btn a {
+        font-size: 14px;
+        line-height: 45px;
+        height: 45px;
+        margin: 0 0 10px
+    }
+
+    .drawer_product_outer {
+        min-height: calc(100vh - 234px)
+    }
+
+    .drawer-subscrption-outer {
+        background: #f0fafb;
+        border-radius: 4px;
+        padding: 5px;
+        margin: 10px 0 0;
+        display: -webkit-box;
+        display: -moz-box;
+        display: -ms-flexbox;
+        display: -webkit-flex;
+        display: flex;
+        -webkit-box-align: center;
+        -moz-box-align: center;
+        -webkit-align-items: center;
+        -ms-flex-align: center;
+        align-items: center;
+        align-items: flex-start;
+        flex-direction: column
+    }
+
+    .drawer-subscrption-text {
+        width: 100%
+    }
+
+    .drawer-subscrption-right {
+        padding-left: 30px;
+        text-align: left;
+        width: 100%
+    }
+
+    .drawer-subscrption-right p {
+        float: left
+    }
+	
+	/* New */
+	.product_round_boxes {     margin: 0 0 55px 0; }
+	.what_is_it {     padding: 0 0 55px 0; }
+}
+
+@media (max-width: 991px) {
+    .product_nav_img img {
+        height: 150px
+    }
+	.product_buy p {
+		width: 80%;
+	}
+    .product_slider_main {
+        float: left;
+        width: 100%;
+        max-width: 100%;
+        flex: none
+    }
+
+    div.product_content_outer {
+        float: left;
+        width: 100%;
+        max-width: 100%;
+        flex: none;
+        margin: 35px 0 0
+    }
+
+    .monthly_check {
+        justify-content: initial
+    }
+
+    .monthly_checkbox {
+        margin: 0 10px 10px 0
+    }
+
+    .monthly_checkbox:last-child {
+        margin: 0 0 10px
+    }
+
+    .product_round img {
+        width: 60px
+    }
+
+    .product_round p {
+        font-size: 16px;
+        line-height: 26px
+    }
+
+    div.trouble_left, div.trouble_right {
+        max-width: 50%;
+        width: 50%;
+        flex: none;
+        float: left
+    }
+
+    .what_is_it p:last-child {
+        margin: 0
+    }
+
+    .what_is_it {
+        padding: 0 0 50px
+    }
+
+    .key_ingred_right img {
+        width: 320px
+    }
+
+    .key_ingredients_list_para h3 {
+        font-size: 20px;
+        line-height: 26px
+    }
+
+    .key_ingredients_list_para p {
+        line-height: 24px
+    }
+
+    .did_you_right {
+        padding-left: 5px
+    }
+
+    .did_you_content .how_to_use_spray_1 p, .did_you_content .how_to_use_spray_2 p {
+        font-size: 14px
+    }
+
+    .how_to_use_spray_1 {
+        padding: 10px 5px;
+        display: -webkit-box;
+        display: -moz-box;
+        display: -ms-flexbox;
+        display: -webkit-flex;
+        display: flex
+    }
+
+    .how_to_use_spray, .how_to_use_spray_2 {
+        display: -webkit-box;
+        display: -moz-box;
+        display: -ms-flexbox;
+        display: -webkit-flex
+    }
+
+    .how_to_use_spray_2 {
+        padding: 10px 5px;
+        display: flex;
+        align-items: center
+    }
+
+    .how_to_use_spray {
+        display: flex
+    }
+
+    .purchased_product_outer {
+        text-align: center
+    }
+
+    .product_round_boxes.product_digi_boxes {
+        margin: 0 0 50px
+    }
+
+    .digital_mastry_inner ul li {
+        padding: 0 0 10px;
+        margin: 0 0 10px;
+        max-width: 100%
+    }
+
+    .why_love_digital {
+        padding: 55px 0 25px
+    }
+
+    .why_new_digi_box img {
+        width: 70px
+    }
+
+    .why_digital_heading {
+        margin: 0 0 30px
+    }
+
+    .why_new_digi_box p {
+        margin: 15px 0 0;
+        font-size: 14px;
+        line-height: 22px
+    }
+
+    .did_you_know {
+        padding: 55px 0
+    }
+
+    .why_new_digi_box {
+        width: 33.33%;
+        margin: 0 0 30px
+    }
+
+    .why_digi_boxes_new {
+        display: -webkit-box;
+        display: -moz-box;
+        display: -ms-flexbox;
+        display: -webkit-flex;
+        display: flex;
+        -webkit-flex-wrap: wrap;
+        -ms-flex-wrap: wrap;
+        flex-wrap: wrap
+    }
+
+    .why_love_digital:before {
+        opacity: .8
+    }
+
+    .digital_new_img {
+        padding: 0
+    }
+
+    .drawer_left, .drawer_right {
+        width: 100%
+    }
+
+    .drawer_product {
+        display: block
+    }
+
+    .drawer_qty {
+        margin: 0;
+        width: auto
+    }
+
+    .drawer_right {
+        margin: 10px 0 0;
+        display: -webkit-box;
+        display: -moz-box;
+        display: -ms-flexbox;
+        display: -webkit-flex;
+        display: flex;
+        -webkit-box-align: center;
+        -moz-box-align: center;
+        -webkit-align-items: center;
+        -ms-flex-align: center;
+        align-items: center;
+        -webkit-box-pack: justify;
+        -moz-box-pack: justify;
+        -webkit-justify-content: space-between;
+        -ms-flex-pack: justify;
+        justify-content: space-between
+    }
+
+    .cart_drawer {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .drawer_tax p, .drawer_tax span {
+        font-size: 14px;
+        line-height: 20px
+    }
+
+    .drawer_img {
+        width: 55px;
+        margin: 0
+    }
+
+    .drawer_content {
+        width: calc(100% - 55px)
+    }
+		
+	/* New	 */
+	.product_round_boxes {     margin: 0 0 50px 0; }
+}
+
+@media (max-width: 767px) {
+    .product_once_tab .product_buy#radio_pack p {
+        width: 50%;
+        padding: 0 0 0 28px;
+    }
+	.trouble_content {
+		margin-top: 30px;
+	}
+	.did_you_content p, .what_is_it p {
+		max-width: 100%;
+	}
+
+    div.product_buy#radio_pack p::before {
+        width: 18px;
+        height: 18px;
+    }
+
+    .product_buy input[type=radio]:checked + p:after, div#radio_pack input[type=radio]:checked + p::before {
+        border-width: 5px;
+    }
+
+    .product_once_tab .product_buy#radio_pack span {
+        width: calc(50% - 65px);
+    }
+
+    div.product_nav_slider, div.product_slider {
+        float: left;
+        width: 100%
+    }
+
+    .buy_btn, .product_content, div.did_you_right, div.trouble_left {
+        text-align: center
+    }
+
+    .what_is_it .row, .why_bottle_main {
+        -webkit-box-orient: vertical;
+        -moz-box-orient: vertical
+    }
+
+    div.product_slider {
+        padding: 0 0 15px
+    }
+
+    .product_slider_main {
+        display: block;
+        padding: 0 5px
+    }
+
+    .product_round_inner, .what_is_it .row, .why_bottle_main, div#product_slid_nav .slick-track {
+        display: -webkit-box;
+        display: -moz-box;
+        display: -ms-flexbox;
+        display: -webkit-flex
+    }
+
+    div.product_nav_slider .slick-slide {
+        padding: 0 15px 0 0
+    }
+
+    div#product_slid_nav .slick-track {
+        display: flex
+    }
+
+    .buy_btn > a, .product_content > img {
+        float: none;
+        display: inline-block
+    }
+
+    .what_is_it {
+        padding: 0 0 45px
+    }
+
+    .what_is_it .row {
+        display: flex;
+        -webkit-box-direction: reverse;
+        -moz-box-direction: reverse;
+        -webkit-flex-direction: column-reverse;
+        -ms-flex-direction: column-reverse;
+        flex-direction: column-reverse
+    }
+
+    div.did_you_left, div.key_ingred_left, div.key_ingred_right {
+        width: 100%;
+        flex: none;
+        float: left;
+        max-width: 100%
+    }
+
+    div.trouble_right {
+        max-width: 100%;
+        width: 100%;
+        padding: 0 5px
+    }
+
+    div.trouble_left {
+        max-width: 100%;
+        width: 100%
+    }
+
+    div.key_ingred_left {
+        padding-right: 15px;
+        padding-top: 10px;
+        padding-bottom: 40px
+    }
+
+    .what_is_it.digital_what_sec .trouble_left, div.did_you_right {
+        padding: 35px 5px 0
+    }
+
+    .key_ingred_right img {
+        width: 220px
+    }
+
+    div.did_you_right {
+        float: left;
+        width: 100%;
+        max-width: 100%;
+        flex: none
+    }
+
+    .did_you_know, .digital_mastry_outer, .why_you_will_love {
+        padding: 50px 0
+    }
+
+    ul.why_bottle_main_ul li p {
+        font-size: 14px;
+        line-height: 18px
+    }
+
+    ul.why_bottle_main_ul li:before {
+        width: 22px;
+        height: 22px;
+        border-width: 5px
+    }
+
+    .spray_ul_outer ul li span {
+        text-align: left
+    }
+
+    .spray_ul_outer ul li span br, ul.why_bottle_main_ul li:after, ul.why_bottle_main_ul li:before {
+        display: none
+    }
+
+    .digital_mastry_outer .row, .spray_how_main {
+        -webkit-box-pack: center;
+        -moz-box-pack: center;
+        -webkit-justify-content: center;
+        -ms-flex-pack: center;
+        justify-content: center
+    }
+
+    .product_round_inner {
+        display: flex;
+        -webkit-box-pack: center;
+        -moz-box-pack: center;
+        -webkit-justify-content: center;
+        -ms-flex-pack: center;
+        justify-content: center;
+        -webkit-flex-wrap: wrap;
+        -ms-flex-wrap: wrap;
+        flex-wrap: wrap
+    }
+
+    .product_round {
+        width: 33.33%;
+        margin: 0 0 30px
+    }
+
+    .product_round_boxes, ul.why_bottle_main_ul.bottle_ul_bottom, ul.why_bottle_main_ul.bottle_ul_top {
+        margin: 0
+    }
+
+    .product_slider_img img, div.product_slider .slick-list .slick-track {
+        height: auto
+    }
+
+    .product_content > img {
+        width: 70px
+    }
+
+    .product_content h1 {
+        font-size: 40px;
+        line-height: 52px
+    }
+
+    .product_buy p, .product_content h4 {
+        font-size: 16px
+    }
+
+    .product_tabs div.tab-content {
+        padding: 10px;
+        border-width: 8px
+    }
+
+    .product_buy {
+        padding: 10px 0
+    }
+
+    .product_buy p {
+        line-height: 26px;
+        padding: 0 0 0 20px
+    }
+
+    .product_buy > span {
+        font-size: 16px;
+        line-height: 26px;
+        width: calc(50% - 65px)
+    }
+
+    .did_you_content h2, .digital_mastry_inner h2, .faq_heading h2, .key_ingredients h2, .what_is_it h2, .why_digital_heading h2, .why_you_will_love h2 {
+        font-size: 35px;
+        line-height: 40px
+    }
+
+    .product_buy p:after {
+        width: 16px;
+        height: 16px
+    }
+
+    .product_buy input[type=radio]:checked + p:after {
+        border-width: 4px
+    }
+
+    .monthly_sub, .product_once_tab .product_buy {
+        -webkit-flex-wrap: wrap;
+        -ms-flex-wrap: wrap;
+        flex-wrap: wrap
+    }
+
+    .product_once_tab .product_buy p {
+        width: 100%;
+        padding: 0 0 5px
+    }
+
+    .product_once_tab .product_buy span {
+        width: calc(100% - 90px)
+    }
+	.drawer_qty .checkout{max-width:90px;}
+	.product_buy > span {
+    padding: 0 0px 0 0px;
+}
+    .monthly_buy_outer {
+        margin: 25px 0 0
+    }
+
+    .key_ingredients h2 {
+        text-align: center;
+        margin: 0 0 15px
+    }
+
+    .why_you_will_love h2 {
+        margin: 0 0 35px
+    }
+
+    .key_ingredients_bg-color {
+        padding-top: 35px
+    }
+
+    .key_ingredients_list ul li img {
+        height: 45px
+    }
+
+    .key_ingredients_list_image {
+        width: 52px
+    }
+
+    .key_ingredients_list_para {
+        width: calc(100% - 52px)
+    }
+
+    .why_bottle_main {
+        max-width: 100%;
+        display: flex;
+        -webkit-box-direction: normal;
+        -moz-box-direction: normal;
+        -webkit-flex-direction: column;
+        -ms-flex-direction: column;
+        flex-direction: column
+    }
+
+    .why_bottle_main > img {
+        max-width: 100%;
+        order: 1;
+        display: block
+    }
+
+    ul.bottle_ul_top {
+        order: 2
+    }
+
+    ul.bottle_ul_bottom {
+        order: 3
+    }
+
+    ul.why_bottle_main_ul li {
+        width: 50%
+    }
+
+    .bottle_ul_bottom li, .bottle_ul_top li {
+        padding: 25px 0 0
+    }
+
+    .product_nav_img img {
+        height: 100px
+    }
+
+    .frequently_asked_questions {
+        padding: 0 15px 30px
+    }
+
+    .key_ingredients {
+        position: relative;
+        padding: 0 15px
+    }
+
+    .product_buy strong {
+        width: 65px;
+        height: 35px;
+        line-height: 35px;
+        font-size: 12px
+    }
+
+    .monthly_sub_right {
+        margin: 10px 0 0;
+        width: 100%
+    }
+
+    .drawer-subscrption-text, .monthly_sub_left {
+        width: 100%
+    }
+
+    .drawer-subscrption-right p, .monthly_sub_right > span {
+        float: left
+    }
+
+    .frequently_asked_questions #faq .card > .card-header a.btn {
+        padding: 15px 50px 15px 15px;
+        font-size: 16px;
+        line-height: 24px
+    } 
+
+    div.card_content {
+        padding: 0 15px 15px
+    }
+
+    div.did_you_left, div.product_content_outer {
+        padding: 0 5px
+    }
+
+    .faq_heading {
+        margin: 0 0 40px
+    }
+
+    .frequently_asked_questions_bg {
+        padding: 50px 0 40px
+    }
+
+    .purchased_product_outer p {
+        font-size: 16px;
+        line-height: 30px
+    }
+
+    .digital_mastry_inner {
+        max-width: 100%
+    }
+
+    img.mastry-img {
+        width: 200px
+    }
+
+    .what_is_it.digital_what_sec {
+        padding: 0 0 50px
+    }
+
+    .product_round_boxes.product_digi_boxes {
+        margin: 0 0 20px
+    }
+
+    .digital_mastry_inner ul li img {
+        width: 24px
+    }
+
+    .digital_mastry_inner ul li p {
+        width: calc(100% - 22px);
+        padding: 0 0 0 10px
+    }
+
+    .digital_new_img {
+        width: 100%;
+        padding: 30px 0 0;
+        max-width: 400px
+    }
+
+    .drawer-subscrption-outer {
+        background: #f0fafb;
+        border-radius: 4px;
+        padding: 5px;
+        margin: 10px 0 0;
+        display: -webkit-box;
+        display: -moz-box;
+        display: -ms-flexbox;
+        display: -webkit-flex;
+        display: flex;
+        -webkit-box-align: center;
+        -moz-box-align: center;
+        -webkit-align-items: center;
+        -ms-flex-align: center;
+        align-items: center;
+        align-items: flex-start;
+        flex-direction: column
+    }
+
+    .drawer-subscrption-right {
+        padding-left: 30px;
+        text-align: left;
+        width: 100%
+    }
+}
+
+@media (max-width: 480px) {
+    .spray_how_main {
+        -webkit-flex-wrap: wrap;
+        -ms-flex-wrap: wrap;
+        flex-wrap: wrap
+    }
+
+    .how_to_use_spray {
+        margin: 0 0 10px;
+        width: 100%
+    }
+
+    .how_to_use_spray_1 {
+        text-align: left;
+        width: 50%
+    }
+
+    .how_to_use_spray_2 {
+        text-align: right;
+        width: 50%
+    }
+
+    .key_ingred_right img {
+        width: 150px
+    }
+
+    .digital_mastry_outer {
+        padding: 35px 0
+    }
+
+    .product_buy p, .product_buy > span {
+        font-size: 14px;
+        line-height: 24px
+    }
+
+    .product_content h1 {
+        font-size: 35px;
+        line-height: 48px
+    }
+
+    .why_new_digi_box {
+        width: 50%;
+        margin: 0 0 25px
+    }
+
+    .drawer-subscrption-outer {
+        background: #f0fafb;
+        border-radius: 4px;
+        padding: 5px;
+        margin: 10px 0 0;
+        display: -webkit-box;
+        display: -moz-box;
+        display: -ms-flexbox;
+        display: -webkit-flex;
+        display: flex;
+        -webkit-box-align: center;
+        -moz-box-align: center;
+        -webkit-align-items: center;
+        -ms-flex-align: center;
+        align-items: center;
+        align-items: flex-start;
+        flex-direction: column
+    }
+
+    .drawer-subscrption-text {
+        width: 100%
+    }
+
+    .drawer-subscrption-right {
+        padding-left: 30px;
+        text-align: left;
+        width: 100%
+    }
+
+    .drawer-subscrption-right p {
+        float: left
+    }
+}
+
+@media (max-width: 370px) {
+    .product_once_tab .product_buy#radio_pack span {
+        width: calc(50% - 60px);
+    }
+
+    .product_buy > span {
+        font-size: 14px;
+        line-height: 24px;
+        width: calc(50% - 60px)
+    }
+
+    .product_buy p {
+        font-size: 14px;
+        line-height: 24px;
+        padding: 0 0 0 20px
+    }
+
+    .product_buy strong {
+        width: 60px
+    }
+
+    .monthly_checkbox p {
+        font-size: 12px;
+        line-height: 21px
+    }
+
+    .did_you_content h2, .digital_mastry_inner h2, .faq_heading h2, .key_ingredients h2, .what_is_it h2, .why_digital_heading h2, .why_you_will_love h2 {
+        font-size: 30px;
+        line-height: 35px
+    }
+
+    .product_round {
+        width: 50%
+    }
+
+    .why_you_will_love h2 {
+        margin: 0 0 25px
+    }
+
+    .drawer-subscrption-outer {
+        background: #f0fafb;
+        border-radius: 4px;
+        padding: 5px;
+        margin: 10px 0 0;
+        display: -webkit-box;
+        display: -moz-box;
+        display: -ms-flexbox;
+        display: -webkit-flex;
+        display: flex;
+        -webkit-box-align: center;
+        -moz-box-align: center;
+        -webkit-align-items: center;
+        -ms-flex-align: center;
+        align-items: center;
+        align-items: flex-start;
+        flex-direction: column
+    }
+
+    .drawer-subscrption-text {
+        width: 100%
+    }
+
+    .drawer-subscrption-right {
+        padding-left: 30px;
+        text-align: left;
+        width: 100%
+    }
+
+    .drawer-subscrption-right p {
+        float: left
+    }
+}
+
+div#radio_pack p::before {
+    content: "Read this -";
+    content: '';
+    left: 0;
+    transform: translateY(-50%);
+    -webkit-transform: translateY(-50%);
+    -moz-transform: translateY(-50%);
+    -ms-transform: translateY(-50%);
+    -o-transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    background-color: #fff;
+    border: 1px solid #d6d6d6
+}

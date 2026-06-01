@@ -1,0 +1,1199 @@
+
+
+<div class="container-fluid position-relative" style="z-index: 99999;">
+	<div class="row">
+		<div class="col-md-12 shadow-sm">
+			<div class="container">
+				<div class="row mb-4">
+					<div class="col-md-8">
+						<ul class="nav">
+							<li class="nav-item">
+								<a class="nav-link" href="#">Home</a>
+							</li>
+							<li class="nav-item">
+								<a class="nav-link" href="#">Company Profile</a>
+							</li>
+							<li class="nav-item">
+								<a class="nav-link" href="#">Contact us</a>
+							</li>
+						</ul>
+					</div>
+					<div class="col-md-1">
+						<ul class="nav">
+							<li class="nav-item dropdown">
+								<a class="nav-link dropdown-toggle" data-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">
+									<i class="fas fa-globe"></i>
+								</a>
+								<div class="dropdown-menu dropdown-menu-right">
+									<a class="dropdown-item" href="#">English</a>
+									<a class="dropdown-item" href="#">Türkçe</a>
+								</div>
+							</li>
+						</ul>
+					</div>
+					<div class="col-md-1">
+						<ul class="nav">
+							<li class="nav-item dropdown">
+								<a class="nav-link dropdown-toggle" data-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">
+									<i class="fas fa-coins"></i>
+								</a>
+								<div class="dropdown-menu dropdown-menu-right">
+									<a class="dropdown-item" href="#">Dollar</a>
+									<a class="dropdown-item" href="#">Euro</a>
+									<a class="dropdown-item" href="#">Türk Lirası</a>
+								</div>
+							</li>
+						</ul>
+					</div>
+					<div class="col-md-2">
+						<ul class="nav">
+							<li class="nav-item dropdown">
+								<a class="nav-link dropdown-toggle" data-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">
+									<i class="fas fa-user"></i>
+									<span>Membership</span>
+								</a>
+								<div class="dropdown-menu dropdown-menu-right">
+									<a class="dropdown-item" href="#">Sign In</a>
+									<a class="dropdown-item" href="#">Sign up</a>
+								</div>
+							</li>
+						</ul>
+					</div>
+				</div>
+				<div class="row mb-4">
+					<div class="col-md-2">
+				  <a href="#"><img src="" class="img-thumbnail p-0 border-0" /></a>
+				</div>
+					<div class="col-md-6">
+						<div class="input-group input-group-lg">
+							<input type="text" id="" name="" class="form-control" placeholder="What search?" />
+							<select class="form-control form-control-lg rounded-0">
+								<option>Categories</option>
+								<option>Electronics</option>
+								<option>Decoration</option>
+								<option>Computers</option>
+								<option>Sports</option>
+							</select>
+							<div class="input-group-append">
+								<button class="btn btn-outline-secondary" type="button"><i class="fas fa-search"></i></button>
+							</div>
+						</div>
+					</div>
+					<div class="col-md-1">
+						<button class="btn btn-outline-secondary btn-block btn-lg" type="button">
+							<i class="fas fa-sync-alt"></i>
+						</button>
+					</div>
+					<div class="col-md-1">
+						<button class="btn btn-outline-secondary btn-block btn-lg" type="button">
+							<i class="fas fa-heart"></i>
+						</button>
+					</div>
+					<div class="col-md-2">
+						<div class="dropdown">
+							<button class="btn btn-outline-secondary btn-block btn-lg dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+								<i class="fas fa-shopping-bag"></i>
+								<span>Cart</span>
+							</button>
+							<div class="dropdown-menu dropdown-menu-right p-3" style="width:500px;">
+								<table class="table table-sm table-striped table-bordered m-0">
+									<tbody>
+										<tr>
+											<td class="text-center">
+												<img src="https://via.placeholder.com/30x30" class="img-thumbnail p-0" alt="" />
+											</td>
+											<td class="text-left">
+												<p class="m-0">
+													<a href="#">
+														<i class="fas fa-times"></i>
+													</a>
+													<span>iPhone 11 Plus</span>
+												</p>
+											</td>
+											<td class="text-center">1x</td>
+											<td class="text-right">$123.20</td>
+										</tr>
+										<tr>
+											<td class="text-center">
+												<img src="https://via.placeholder.com/30x30" class="img-thumbnail p-0" alt="" />
+											</td>
+											<td class="text-left">
+												<p class="m-0">
+													<a href="#">
+														<i class="fas fa-times"></i>
+													</a>
+													<span>iPhone 11 Plus</span>
+												</p>
+											</td>
+											<td class="text-center">1x</td>
+											<td class="text-right">$123.20</td>
+										</tr>
+										<tr>
+											<td class="text-center">
+												<img src="https://via.placeholder.com/30x30" class="img-thumbnail p-0" alt="" />
+											</td>
+											<td class="text-left">
+												<p class="m-0">
+													<a href="#">
+														<i class="fas fa-times"></i>
+													</a>
+													<span>iPhone 11 Plus</span>
+												</p>
+											</td>
+											<td class="text-center">1x</td>
+											<td class="text-right">$123.20</td>
+										</tr>
+										<tr>
+											<td class="text-right" colspan="3">Sub-Total</td>
+											<td class="text-right">$601.00</td>
+										</tr>
+										<tr>
+											<td class="text-right" colspan="3">Eco Tax (-2.00)</td>
+											<td class="text-right">$4.00</td>
+										</tr>
+										<tr>
+											<td class="text-right" colspan="3">VAT (20%)</td>
+											<td class="text-right">$120.20</td>
+										</tr>
+										<tr>
+											<td class="text-right" colspan="3">Total</td>
+											<td class="text-right">$725.20</td>
+										</tr>
+										<tr>
+											<td class="text-right" colspan="4">
+												<a class="btn btn-secondary" href="#" role="button">
+													<i class="fas fa-shopping-cart"></i>
+													<span>View Cart</span>
+												</a>
+												<a class="btn btn-primary" href="#" role="button">
+													<i class="fas fa-share"></i>
+													<span>Checkout</span>
+												</a>
+											</td>
+										</tr>
+									</tbody>
+								</table>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="row">
+					<div class="col-md-12">
+						<nav class="navbar navbar-expand-lg navbar-light bg-white">
+							<button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+								<span class="navbar-toggler-icon"></span>
+							</button>
+							<div class="collapse navbar-collapse" id="navbarSupportedContent">
+								<ul class="navbar-nav mr-auto">
+									<li class="nav-item active">
+										<a class="nav-link" href="#">Electronics, Computers</a>
+									</li>
+									<li class="nav-item">
+										<a class="nav-link" href="#">Clothing, Jewelry</a>
+									</li>
+									<li class="nav-item dropdown">
+										<a class="nav-link dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Home, Living</a>
+										<div class="dropdown-menu">
+											<a class="dropdown-item" href="#">Decoration</a>
+											<a class="dropdown-item" href="#">Furniture</a>
+											<a class="dropdown-item" href="#">Textile</a>
+											<a class="dropdown-item" href="#">Lighting</a>
+											<a class="dropdown-item" href="#">Kitchenware</a>
+										</div>
+									</li>
+									<li class="nav-item">
+										<a class="nav-link" href="#">Stationery, Office</a>
+									</li>
+									<li class="nav-item">
+										<a class="nav-link" href="#">Auto, Garden, Building</a>
+									</li>
+									<li class="nav-item">
+										<a class="nav-link" href="#">Sports, Sightseeing</a>
+									</li>
+									<li class="nav-item">
+										<a class="nav-link" href="#">Cosmetics, Care</a>
+									</li>
+									<li class="nav-item">
+										<a class="nav-link" href="#">Hobby, Film, Music, Books</a>
+									</li>
+								</ul>
+							</div>
+						</nav>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+<div class="container-fluid mb-3">
+	<div class="row">
+		<div class="col-md-12 bg-light border-bottom pt-5 pb-5">
+			<div class="container">
+				<div class="row">
+					<div class="col-md-12">
+						<h2>Laptops & Notebooks</h2>
+						<ol class="breadcrumb p-0 m-0 bg-transparent">
+							<li class="breadcrumb-item"><a href="#">Home</a></li>
+							<li class="breadcrumb-item"><a href="#">Electronics, Computers</a></li>
+							<li class="breadcrumb-item active">Laptops & Notebooks</li>
+						</ol>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+<div class="container">
+	<div class="row mb-5">
+		<div class="col-md-3">
+			<div class="card mb-4">
+				<div class="card-header">Categories</div>
+				<div class="list-group list-group-flush">
+					<a href="#" class="list-group-item list-group-item-action">Desktops (13)</a>
+					<a href="#" class="list-group-item list-group-item-action active">Laptops &amp; Notebooks (5)</a>
+					<a href="#" class="list-group-item list-group-item-action">&nbsp;&nbsp;&nbsp;- Macs (0)</a>
+					<a href="#" class="list-group-item list-group-item-action">&nbsp;&nbsp;&nbsp;- Windows (0)</a>
+					<a href="#" class="list-group-item list-group-item-action">Components (2)</a>
+					<a href="#" class="list-group-item list-group-item-action">Tablets (1)</a>
+					<a href="#" class="list-group-item list-group-item-action">Software (0)</a>
+					<a href="#" class="list-group-item list-group-item-action">Phones &amp; PDAs (3)</a>
+					<a href="#" class="list-group-item list-group-item-action">Cameras (2)</a>
+					<a href="#" class="list-group-item list-group-item-action">MP3 Players (4)</a>
+				</div>
+			</div>
+			<div class="card">
+				<div class="card-header">Filter</div>
+				<div class="card-body p-1">
+					<div class="card border-0 b-3">
+						<div class="card-header p-2 bg-white" data-toggle="collapse" data-target="#collapseExample1" aria-expanded="false">
+							<p class="m-0 h6">Brand</p>
+						</div>
+						<div class="card-body p-0 collapse show" id="collapseExample1">
+							<ul class="list-group list-group-flush" style="height:200px;overflow:auto;">
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">Google</label>
+									</div>
+									<span class="badge badge-secondary badge-pill">14</span>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">Microsoft</label>
+									</div>
+									<span class="badge badge-secondary badge-pill">14</span>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">Apple</label>
+									</div>
+									<span class="badge badge-secondary badge-pill">14</span>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">Samsung</label>
+									</div>
+									<span class="badge badge-secondary badge-pill">14</span>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">Amazon</label>
+									</div>
+									<span class="badge badge-secondary badge-pill">14</span>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">Asus</label>
+									</div>
+									<span class="badge badge-secondary badge-pill">14</span>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">LG</label>
+									</div>
+									<span class="badge badge-secondary badge-pill">14</span>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">Sony</label>
+									</div>
+									<span class="badge badge-secondary badge-pill">14</span>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">MSI</label>
+									</div>
+									<span class="badge badge-secondary badge-pill">14</span>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">HP</label>
+									</div>
+									<span class="badge badge-secondary badge-pill">14</span>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">Compact</label>
+									</div>
+									<span class="badge badge-secondary badge-pill">14</span>
+								</li>
+							</ul>
+						</div>
+					</div>
+					<div class="card border-0 b-3">
+						<div class="card-header p-2 bg-white" data-toggle="collapse" data-target="#collapseExample2" aria-expanded="false">
+							<p class="m-0 h6">Size</p>
+						</div>
+						<div class="card-body p-0 collapse show" id="collapseExample2">
+							<ul class="list-group list-group-flush" style="height:200px;overflow:auto;">
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">XXS</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">XS</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">S</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">M</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">L</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">XL</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">XXL</label>
+									</div>
+								</li>
+							</ul>
+						</div>
+					</div>
+					<div class="card border-0 b-3">
+						<div class="card-header p-2 bg-white" data-toggle="collapse" data-target="#collapseExample3" aria-expanded="false">
+							<p class="m-0 h6">Color</p>
+						</div>
+						<div class="card-body p-0 collapse show" id="collapseExample3">
+							<ul class="list-group list-group-flush" style="height:200px;overflow:auto;">
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox w-100">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">
+											<div class="float-left p-2 mt-1 mr-1" style="background-color:#E52B50"></div>
+											<span>Amaranth</span>
+										</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox w-100">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">
+											<div class="float-left p-2 mt-1 mr-1" style="background-color:#FFBF00"></div>
+											<span>Amber</span>
+										</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">
+											<div class="float-left p-2 mt-1 mr-1" style="background-color:#007FFF"></div>
+											<span>Azure</span>
+										</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">
+											<div class="float-left p-2 mt-1 mr-1" style="background-color:#007BA7"></div>
+											<span>Cerulean</span>
+										</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">
+											<div class="float-left p-2 mt-1 mr-1" style="background-color:#B87333"></div>
+											<span>Copper</span>
+										</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">
+											<div class="float-left p-2 mt-1 mr-1" style="background-color:#DC143C"></div>
+											<span>Crimson</span>
+										</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">
+											<div class="float-left p-2 mt-1 mr-1" style="background-color:#008000"></div>
+											<span>Green</span>
+										</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">
+											<div class="float-left p-2 mt-1 mr-1" style="background-color:#808080"></div>
+											<span>Gray</span>
+										</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">
+											<div class="float-left p-2 mt-1 mr-1" style="background-color:#FFD700"></div>
+											<span>Gold</span>
+										</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">
+											<div class="float-left p-2 mt-1 mr-1" style="background-color:#D1E231"></div>
+											<span>Pear</span>
+										</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">
+											<div class="float-left p-2 mt-1 mr-1" style="background-color:#800080"></div>
+											<span>Purple</span>
+										</label>
+									</div>
+								</li>
+								<li class="list-group-item p-2 d-flex justify-content-between align-items-center">
+									<div class="custom-control custom-checkbox">
+										<input type="checkbox" class="custom-control-input" id="customCheck1">
+										<label class="custom-control-label" for="customCheck1">
+											<div class="float-left p-2 mt-1 mr-1" style="background-color:#C0C0C0"></div>
+											<span>Silver</span>
+										</label>
+									</div>
+								</li>
+							</ul>
+						</div>
+					</div>
+					<div class="card border-0 b-3">
+						<div class="card-header p-2 bg-white" data-toggle="collapse" data-target="#collapseExample4" aria-expanded="false">
+							<p class="m-0 h6">Price</p>
+						</div>
+						<div class="card-body p collapse show" id="collapseExample4">
+							<div class="form-row">
+								<div class="form-group col-md-6">
+									<label>Min</label>
+									<input class="form-control" placeholder="$0" type="number">
+								</div>
+								<div class="form-group text-right col-md-6">
+									<label>Max</label>
+									<input class="form-control" placeholder="$1,0000" type="number">
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="card-footer">
+					<button type="button" class="btn btn-block btn-primary">Filter</button>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-9">
+			<div class="card">
+				<div class="card-header">
+					<div class="row">
+						<div class="col-md-5">
+							<div class="btn-group" role="group">
+								<button type="button" class="btn btn-secondary active"><i class="fas fa-th"></i></button>
+								<button type="button" class="btn btn-secondary"><i class="fas fa-th-list"></i></button>
+								<button type="button" class="btn btn-secondary">
+									<i class="fas fa-sync-alt"></i>
+									<span>Product Compare (0)</span>
+								</button>
+							</div>
+						</div>
+						<div class="col-md-4">
+							<div class="input-group">
+								<div class="input-group-prepend">
+									<span class="input-group-text">Sort By:</span>
+								</div>
+								<select class="form-control" id="" name="">
+									<option value="">Default</option>
+									<option value="">Name (A - Z)</option>
+									<option value="">Name (Z - A)</option>
+									<option value="">Price (Low &gt; High)</option>
+									<option value="">Price (High &gt; Low)</option>
+									<option value="">Rating (Highest)</option>
+									<option value="">Rating (Lowest)</option>
+									<option value="">Model (A - Z)</option>
+									<option value="">Model (Z - A)</option>
+								</select>
+							</div>
+						</div>
+						<div class="col-md-3">
+							<div class="input-group">
+								<div class="input-group-prepend">
+									<span class="input-group-text">Show:</span>
+								</div>
+								<select class="form-control" id="" name="">
+									<option value="">15</option>
+									<option value="">25</option>
+									<option value="">50</option>
+									<option value="">75</option>
+									<option value="">100</option>
+								</select>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="card-body">
+	<div class="row">
+		<div class="col-md-4 mb-4">
+			<div class="card">
+				<img class="card-img-top" src="https://via.placeholder.com/200x200" alt="" />
+				<div class="card-body">
+					<p class="h6"><small class="text-muted">Apple</small></br>Butterflies Hand composite</p>
+					<p class="m-0">
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+					</p>
+					<p class="h5 m-0">$782.00</p>
+				</div>
+				<div class="card-footer p-0">
+					<div class="btn-group" role="group">
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-cart-plus"></i>
+							<span>Add Cart</span>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-shopping-cart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-heart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-sync-alt"></i>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4 mb-4">
+			<div class="card">
+				<img class="card-img-top" src="https://via.placeholder.com/200x200" alt="" />
+				<div class="card-body">
+					<p class="h6"><small class="text-muted">Apple</small></br>Butterflies Hand composite</p>
+					<p class="m-0">
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+					</p>
+					<p class="h5 m-0">$782.00</p>
+				</div>
+				<div class="card-footer p-0">
+					<div class="btn-group" role="group">
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-cart-plus"></i>
+							<span>Add Cart</span>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-shopping-cart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-heart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-sync-alt"></i>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4 mb-4">
+			<div class="card">
+				<img class="card-img-top" src="https://via.placeholder.com/200x200" alt="" />
+				<div class="card-body">
+					<p class="h6"><small class="text-muted">Apple</small></br>Butterflies Hand composite</p>
+					<p class="m-0">
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+					</p>
+					<p class="h5 m-0">$782.00 <s class="lead text-muted">$943.00</s></p>
+				</div>
+				<div class="card-footer p-0">
+					<div class="btn-group" role="group">
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-cart-plus"></i>
+							<span>Add Cart</span>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-shopping-cart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-heart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-sync-alt"></i>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4 mb-4">
+			<div class="card">
+				<img class="card-img-top" src="https://via.placeholder.com/200x200" alt="" />
+				<div class="card-body">
+					<p class="h6"><small class="text-muted">Apple</small></br>Butterflies Hand composite</p>
+					<p class="m-0">
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+					</p>
+					<p class="h5 m-0">$782.00</p>
+				</div>
+				<div class="card-footer p-0">
+					<div class="btn-group" role="group">
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-cart-plus"></i>
+							<span>Add Cart</span>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-shopping-cart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-heart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-sync-alt"></i>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4 mb-4">
+			<div class="card">
+				<img class="card-img-top" src="https://via.placeholder.com/200x200" alt="" />
+				<div class="card-body">
+					<p class="h6"><small class="text-muted">Apple</small></br>Butterflies Hand composite</p>
+					<p class="m-0">
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+					</p>
+					<p class="h5 m-0">$782.00</p>
+				</div>
+				<div class="card-footer p-0">
+					<div class="btn-group" role="group">
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-cart-plus"></i>
+							<span>Add Cart</span>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-shopping-cart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-heart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-sync-alt"></i>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4 mb-4">
+			<div class="card">
+				<img class="card-img-top" src="https://via.placeholder.com/200x200" alt="" />
+				<div class="card-body">
+					<p class="h6"><small class="text-muted">Apple</small></br>Butterflies Hand composite</p>
+					<p class="m-0">
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+					</p>
+					<p class="h5 m-0">$782.00 <s class="lead text-muted">$943.00</s></p>
+				</div>
+				<div class="card-footer p-0">
+					<div class="btn-group" role="group">
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-cart-plus"></i>
+							<span>Add Cart</span>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-shopping-cart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-heart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-sync-alt"></i>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4 mb-4">
+			<div class="card">
+				<img class="card-img-top" src="https://via.placeholder.com/200x200" alt="" />
+				<div class="card-body">
+					<p class="h6"><small class="text-muted">Apple</small></br>Butterflies Hand composite</p>
+					<p class="m-0">
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+					</p>
+					<p class="h5 m-0">$782.00</p>
+				</div>
+				<div class="card-footer p-0">
+					<div class="btn-group" role="group">
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-cart-plus"></i>
+							<span>Add Cart</span>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-shopping-cart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-heart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-sync-alt"></i>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4 mb-4">
+			<div class="card">
+				<img class="card-img-top" src="https://via.placeholder.com/200x200" alt="" />
+				<div class="card-body">
+					<p class="h6"><small class="text-muted">Apple</small></br>Butterflies Hand composite</p>
+					<p class="m-0">
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+					</p>
+					<p class="h5 m-0">$782.00</p>
+				</div>
+				<div class="card-footer p-0">
+					<div class="btn-group" role="group">
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-cart-plus"></i>
+							<span>Add Cart</span>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-shopping-cart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-heart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-sync-alt"></i>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4 mb-4">
+			<div class="card">
+				<img class="card-img-top" src="https://via.placeholder.com/200x200" alt="" />
+				<div class="card-body">
+					<p class="h6"><small class="text-muted">Apple</small></br>Butterflies Hand composite</p>
+					<p class="m-0">
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+					</p>
+					<p class="h5 m-0">$782.00 <s class="lead text-muted">$943.00</s></p>
+				</div>
+				<div class="card-footer p-0">
+					<div class="btn-group" role="group">
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-cart-plus"></i>
+							<span>Add Cart</span>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-shopping-cart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-heart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-sync-alt"></i>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4 mb-4">
+			<div class="card">
+				<img class="card-img-top" src="https://via.placeholder.com/200x200" alt="" />
+				<div class="card-body">
+					<p class="h6"><small class="text-muted">Apple</small></br>Butterflies Hand composite</p>
+					<p class="m-0">
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+					</p>
+					<p class="h5 m-0">$782.00</p>
+				</div>
+				<div class="card-footer p-0">
+					<div class="btn-group" role="group">
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-cart-plus"></i>
+							<span>Add Cart</span>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-shopping-cart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-heart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-sync-alt"></i>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4 mb-4">
+			<div class="card">
+				<img class="card-img-top" src="https://via.placeholder.com/200x200" alt="" />
+				<div class="card-body">
+					<p class="h6"><small class="text-muted">Apple</small></br>Butterflies Hand composite</p>
+					<p class="m-0">
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+					</p>
+					<p class="h5 m-0">$782.00</p>
+				</div>
+				<div class="card-footer p-0">
+					<div class="btn-group" role="group">
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-cart-plus"></i>
+							<span>Add Cart</span>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-shopping-cart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-heart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-sync-alt"></i>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4 mb-4">
+			<div class="card">
+				<img class="card-img-top" src="https://via.placeholder.com/200x200" alt="" />
+				<div class="card-body">
+					<p class="h6"><small class="text-muted">Apple</small></br>Butterflies Hand composite</p>
+					<p class="m-0">
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+						<i class="fa-xs far fa-star"></i>
+					</p>
+					<p class="h5 m-0">$782.00 <s class="lead text-muted">$943.00</s></p>
+				</div>
+				<div class="card-footer p-0">
+					<div class="btn-group" role="group">
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-cart-plus"></i>
+							<span>Add Cart</span>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-shopping-cart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-heart"></i>
+						</button>
+						<button type="button" class="btn btn-light">
+							<i class="fas fa-sync-alt"></i>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+				</div>
+				<div class="card-footer p-3">
+					<div class="row">
+						<div class="col-md-6">
+							<ul class="pagination m-0">
+								<li class="page-item disabled">
+									<a class="page-link" href="#" tabindex="-1" aria-disabled="true">Previous</a>
+								</li>
+								<li class="page-item"><a class="page-link" href="#">1</a></li>
+								<li class="page-item"><a class="page-link" href="#">2</a></li>
+								<li class="page-item"><a class="page-link" href="#">3</a></li>
+								<li class="page-item">
+									<a class="page-link" href="#">Next</a>
+								</li>
+							</ul>
+						</div>
+						<div class="col-md-6">
+							<p class="text-right mb-0 mt-1">Showing 1 to 12 of 12 (1 Pages)</p>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+	<div class="row"></div>
+	<div class="row"></div>
+	<div class="row"></div>
+	<div class="row"></div>
+	<div class="row"></div>
+	<div class="row"></div>
+	<div class="row"></div>
+	<div class="row"></div>
+	<div class="row mb-5">
+		<div class="col-md-12">
+			<div class="card">
+				<div class="card-body">
+					<div class="row">
+						<div class="col-md-3">
+							<i class="float-left mr-3 fa-3x fas fa-shipping-fast"></i>
+							<p class="h6">Free shipping & Return <br/><small class="text-muted">For all orders over $500</small></p>
+						</div>
+						<div class="col-md-3">
+							<i class="float-left mr-3 fa-3x fas fa-thumbs-up"></i>
+							<p class="h6">Customer Protection <br/><small class="text-muted">From click to delivery.</small></p>
+						</div>
+						<div class="col-md-3">
+							<i class="float-left mr-3 fa-3x fas fa-umbrella"></i>
+							<p class="h6">Safe Payment <br/><small class="text-muted">Use world’s most secure payment methods.</small></p>
+						</div>
+						<div class="col-md-3">
+							<i class="float-left mr-3 fa-3x fas fa-life-ring"></i>
+							<p class="h6">Support 24/7 <br/><small class="text-muted">We answer for question all time</small></p>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+	<div class="row mb-5">
+		<div class="col-md-12">
+			<div class="card">
+				<div class="card-body">
+					<p class="lead">We’ll never share your email address with a third-party.</p>
+					<div class="input-group input-group-lg">
+						<div class="input-group-prepend">
+							<span class="input-group-text">Sign Up For Newsletter</span>
+						</div>
+						<input type="text" id="" name="" class="form-control" placeholder="Your email address" />
+						<div class="input-group-append">
+							<button class="btn btn-outline-secondary" type="button">Subscribe</button>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+<div class="container">
+	<div class="row mb-5">
+		<div class="col-md-2">
+			<div class="card">
+				<div class="card-header">Corporate</div>
+				<ul class="list-group list-group-flush">
+					<li class="list-group-item p-2">About Us</li>
+					<li class="list-group-item p-2">Company Profile</li>
+					<li class="list-group-item p-2">Blog</li>
+					<li class="list-group-item p-2">Site Maps</li>
+					<li class="list-group-item p-2">Contact Us</li>
+				</ul>
+			</div>
+		</div>
+		<div class="col-md-2">
+			<div class="card">
+				<div class="card-header">Services</div>
+				<ul class="list-group list-group-flush">
+					<li class="list-group-item p-2">Discounts</li>
+					<li class="list-group-item p-2">Campaigns</li>
+					<li class="list-group-item p-2">Brands</li>
+					<li class="list-group-item p-2">Gift Certificates</li>
+					<li class="list-group-item p-2">Returns</li>
+				</ul>
+			</div>
+		</div>
+		<div class="col-md-2">
+			<div class="card">
+				<div class="card-header">Account</div>
+				<ul class="list-group list-group-flush">
+					<li class="list-group-item p-2">Sign In</li>
+					<li class="list-group-item p-2">Sign up</li>
+					<li class="list-group-item p-2">My Account</li>
+					<li class="list-group-item p-2">Order History</li>
+					<li class="list-group-item p-2">Wish List</li>
+				</ul>
+			</div>
+		</div>
+		<div class="col-md-2">
+			<div class="card">
+				<div class="card-header">Support</div>
+				<ul class="list-group list-group-flush">
+					<li class="list-group-item p-2">FAQ</li>
+					<li class="list-group-item p-2">Ticket</li>
+					<li class="list-group-item p-2">Feedback</li>
+				</ul>
+			</div>
+		</div>
+		<div class="col-md-4">
+			<div class="card">
+				<div class="card-header">Contact Us</div>
+				<div class="card-body">
+					<p>We are a team of designers and developers that create high quality Magento, Prestashop, Opencart.</p>
+					<p class="m-0"><strong>Address</strong></p>
+					<p>4710-4890 Breckinridge St, UK Burlington, VT 05401</p>
+					<p class="m-0"><strong>Need Help?</strong></p>
+					<p>Call: 1-800-345-6789</p>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-12 mt-5 mb-5">
+			<div class="card">
+				<div class="card-body">
+					<ul class="nav justify-content-center">
+						<li class="nav-item">
+							<a class="nav-link" href="#"><i class="fa-2x fab fa-facebook-f"></i></a>
+						</li>
+						<li class="nav-item">
+							<a class="nav-link" href="#"><i class="fa-2x fab fa-twitter"></i></a>
+						</li>
+						<li class="nav-item">
+							<a class="nav-link" href="#"><i class="fa-2x fab fa-instagram"></i></a>
+						</li>
+						<li class="nav-item">
+							<a class="nav-link" href="#"><i class="fa-2x fab fa-google-plus-g"></i></a>
+						</li>
+						<li class="nav-item">
+							<a class="nav-link" href="#"><i class="fa-2x fab fa-youtube"></i></a>
+						</li>
+						<li class="nav-item">
+							<a class="nav-link" href="#"><i class="fa-2x fab fa-pinterest"></i></a>
+						</li>
+						<li class="nav-item">
+							<a class="nav-link" href="#"><i class="fa-2x fab fa-linkedin-in"></i></a>
+						</li>
+					</ul>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4">
+			<ul class="nav">
+				<li class="nav-item">
+					<a class="nav-link" href="#">Privacy Policy</a>
+				</li>
+				<li class="nav-item">
+					<a class="nav-link" href="#">Terms & Conditions</a>
+				</li>
+				<li class="nav-item">
+					<a class="nav-link" href="#">Site Map</a>
+				</li>
+			</ul>
+		</div>
+		<div class="col-md-4">
+			<p class="text-center">Copyright © 2019 Your Store All Right Reserved.</p>
+		</div>
+		<div class="col-md-4">
+			<ul class="nav justify-content-end">
+				<li class="nav-item">
+					<a class="nav-link" href="#"><i class="fab fa-cc-diners-club"></i></a>
+				</li>
+				<li class="nav-item">
+					<a class="nav-link" href="#"><i class="fab fa-cc-amex"></i></a>
+				</li>
+				<li class="nav-item">
+					<a class="nav-link" href="#"><i class="fab fa-cc-discover"></i></a>
+				</li>
+				<li class="nav-item">
+					<a class="nav-link" href="#"><i class="fab fa-cc-jcb"></i></a>
+				</li>
+				<li class="nav-item">
+					<a class="nav-link" href="#"><i class="fab fa-cc-mastercard"></i></a>
+				</li>
+				<li class="nav-item">
+					<a class="nav-link" href="#"><i class="fab fa-cc-paypal"></i></a>
+				</li>
+				<li class="nav-item">
+					<a class="nav-link" href="#"><i class="fab fa-cc-visa"></i></a>
+				</li>
+			</ul>
+		</div>
+	</div>
+</div>

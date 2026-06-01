@@ -1,0 +1,3698 @@
+* {
+    margin: 0;
+    padding: 0;
+}
+
+.define_float {
+    float: left;
+    width: 100%;
+}
+
+ul,
+li,
+a {
+    list-style-type: none;
+    text-decoration: none;
+}
+
+body {
+    font-family: 'Museo Sans Cyrl';
+    overflow-x: hidden;
+    background: #F0FAFB;
+}
+
+body .no_pad {
+    padding: 0;
+}
+
+a:hover {
+    text-decoration: none;
+}
+
+a:focus {
+    outline: none;
+}
+
+.no_pad {
+    padding: 0;
+}
+
+a {
+    transition: ease all 0.4s;
+    -webkit-transition: ease all 0.4s;
+    -moz-transition: ease all 0.4s;
+    -o-transition: ease all 0.4s;
+}
+
+@font-face {
+    font-family: 'Generica';
+    src: url('fonts/Generica.eot');
+    src: url('fonts/Genericad41d.eot?#iefix') format('embedded-opentype'),
+        url('fonts/Generica.woff2') format('woff2'),
+        url('fonts/Generica.woff') format('woff'),
+        url('fonts/Generica.ttf') format('truetype'),
+        url('fonts/Generica.svg#Generica') format('svg');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Generica';
+    src: url('fonts/Generica-Bold.eot');
+    src: url('fonts/Generica-Boldd41d.eot?#iefix') format('embedded-opentype'),
+        url('fonts/Generica-Bold.woff2') format('woff2'),
+        url('fonts/Generica-Bold.woff') format('woff'),
+        url('fonts/Generica-Bold.ttf') format('truetype'),
+        url('fonts/Generica-Bold.svg#Generica-Bold') format('svg');
+    font-weight: bold;
+    font-style: normal;
+    font-display: swap;
+}
+
+
+
+@font-face {
+    font-family: 'Questrial';
+    src: url('fonts/Questrial-Regular.eot');
+    src: url('fonts/Questrial-Regulard41d.eot?#iefix') format('embedded-opentype'),
+        url('fonts/Questrial-Regular.woff2') format('woff2'),
+        url('fonts/Questrial-Regular.woff') format('woff'),
+        url('fonts/Questrial-Regular.ttf') format('truetype'),
+        url('fonts/Questrial-Regular.svg#Questrial-Regular') format('svg');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Museo Sans Cyrl';
+    src: url('fonts/MuseoSansCyrl-700.eot');
+    src: url('fonts/MuseoSansCyrl-700d41d.eot?#iefix') format('embedded-opentype'),
+        url('fonts/MuseoSansCyrl-700.woff2') format('woff2'),
+        url('fonts/MuseoSansCyrl-700.woff') format('woff'),
+        url('fonts/MuseoSansCyrl-700.ttf') format('truetype'),
+        url('fonts/MuseoSansCyrl-700.svg#MuseoSansCyrl-700') format('svg');
+    font-weight: bold;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Museo Sans Cyrl';
+    src: url('fonts/MuseoSansCyrl-300.eot');
+    src: url('fonts/MuseoSansCyrl-300d41d.eot?#iefix') format('embedded-opentype'),
+        url('fonts/MuseoSansCyrl-300.woff2') format('woff2'),
+        url('fonts/MuseoSansCyrl-300.woff') format('woff'),
+        url('fonts/MuseoSansCyrl-300.ttf') format('truetype'),
+        url('fonts/MuseoSansCyrl-300.svg#MuseoSansCyrl-300') format('svg');
+    font-weight: 300;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Museo Sans Cyrl';
+    src: url('fonts/MuseoSansCyrl-500.eot');
+    src: url('fonts/MuseoSansCyrl-500d41d.eot?#iefix') format('embedded-opentype'),
+        url('fonts/MuseoSansCyrl-500.woff2') format('woff2'),
+        url('fonts/MuseoSansCyrl-500.woff') format('woff'),
+        url('fonts/MuseoSansCyrl-500.ttf') format('truetype'),
+        url('fonts/MuseoSansCyrl-500.svg#MuseoSansCyrl-500') format('svg');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Museo Sans Cyrl';
+    src: url('fonts/MuseoSansCyrl-900.eot');
+    src: url('fonts/MuseoSansCyrl-900d41d.eot?#iefix') format('embedded-opentype'),
+        url('fonts/MuseoSansCyrl-900.woff2') format('woff2'),
+        url('fonts/MuseoSansCyrl-900.woff') format('woff'),
+        url('fonts/MuseoSansCyrl-900.ttf') format('truetype'),
+        url('fonts/MuseoSansCyrl-900.svg#MuseoSansCyrl-900') format('svg');
+    font-weight: 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Futura Bk BT';
+    src: url('fonts/FuturaBT-Book.eot');
+    src: url('fonts/FuturaBT-Bookd41d.eot?#iefix') format('embedded-opentype'),
+        url('fonts/FuturaBT-Book.woff2') format('woff2'),
+        url('fonts/FuturaBT-Book.woff') format('woff'),
+        url('fonts/FuturaBT-Book.ttf') format('truetype'),
+        url('fonts/FuturaBT-Book.svg#FuturaBT-Book') format('svg');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Futura Lt BT';
+    src: url('fonts/FuturaBT-Light.eot');
+    src: url('fonts/FuturaBT-Lightd41d.eot?#iefix') format('embedded-opentype'),
+        url('fonts/FuturaBT-Light.woff2') format('woff2'),
+        url('fonts/FuturaBT-Light.woff') format('woff'),
+        url('fonts/FuturaBT-Light.ttf') format('truetype'),
+        url('fonts/FuturaBT-Light.svg#FuturaBT-Light') format('svg');
+    font-weight: 300;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Futura PT';
+    src: url('fonts/FuturaPT-Light.eot');
+    src: url('fonts/FuturaPT-Lightd41d.eot?#iefix') format('embedded-opentype'),
+        url('fonts/FuturaPT-Light.woff2') format('woff2'),
+        url('fonts/FuturaPT-Light.woff') format('woff'),
+        url('fonts/FuturaPT-Light.ttf') format('truetype'),
+        url('fonts/FuturaPT-Light.svg#FuturaPT-Light') format('svg');
+    font-weight: 300;
+    font-style: normal;
+    font-display: swap;
+}
+
+
+@font-face {
+    font-family: 'Futura XBlk BT';
+    src: url('fonts/FuturaBT-ExtraBlack.eot');
+    src: url('fonts/FuturaBT-ExtraBlackd41d.eot?#iefix') format('embedded-opentype'),
+        url('fonts/FuturaBT-ExtraBlack.woff2') format('woff2'),
+        url('fonts/FuturaBT-ExtraBlack.woff') format('woff'),
+        url('fonts/FuturaBT-ExtraBlack.ttf') format('truetype'),
+        url('fonts/FuturaBT-ExtraBlack.svg#FuturaBT-ExtraBlack') format('svg');
+    font-weight: 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+/*.login-custom-header{
+    display: none;
+}*/
+
+.active_sub_text {
+    padding: 0 15px;
+    margin: 0 0 20px 0;
+}
+.active_sub_text p {
+    float: left;
+    width: 100%;
+    margin: 0;
+    font-size: 18px;
+    line-height: 28px;
+    color: #22263A;
+}
+.active_sub_text p a {
+    color: #3BA3AC;
+}
+.active_sub_text p a:hover {
+    color: #22263A;
+}
+
+.login-custom-header {
+    background-color: transparent !important;
+    border-bottom: 1px solid #D6D6D6;
+    padding: 10px 0px;
+}
+
+.login-custom-header .nav-item .nav-link {
+    font-family: 'Museo Sans Cyrl';
+    font-style: normal;
+    font-weight: 700 !important;
+    font-size: 24px !important;
+    line-height: 140%;
+    text-align: center;
+    text-transform: uppercase !important;
+    color: #6BCAD2 !important;
+    align-items: center;
+    display: flex;
+    justify-content: end;
+}
+
+.login-custom-header .nav-item .nav-link img {
+    margin-right: 10px;
+}
+
+.login-custom-header ul.navbar-nav {
+    width: 100%;
+    max-width: 100%;
+}
+
+
+/*forget password page design 7-9-2022*/
+.securecheckout-form-main {
+    position: relative;
+}
+
+.img-wrap {
+    position: absolute;
+    right: 0;
+    width: 50%;
+    top: 0;
+}
+
+.img-wrap img {
+    width: 100%;
+    height: 100%;
+}
+
+.securecheckout-form-main .login_form_outer {
+    background-image: none;
+}
+
+#nv-securecheckout-main .forget-ps-wrap h4 {
+    font-family: 'Museo Sans Cyrl';
+    font-style: normal;
+    font-weight: 800;
+    font-size: 54px;
+    line-height: 130%;
+    text-align: center;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    color: #22263A;
+    margin-bottom: 40px;
+    max-width: 589px;
+    width: 100%;
+}
+
+#nv-securecheckout-main .forget-ps-wrap h3 {
+    max-width: 351px;
+    width: 100%;
+    font-family: 'Museo Sans Cyrl';
+    font-style: normal;
+    font-weight: 700;
+    font-size: 30px;
+    line-height: 140%;
+    text-align: center;
+    text-transform: uppercase;
+    color: #22263A;
+    margin-bottom: 25px;
+}
+
+#nv-securecheckout-main .forget-ps-innerwrap {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 75px 55px;
+    max-width: 610px;
+    height: 641px;
+    width: 100%;
+    left: calc(50% - 610px/2 - 317px);
+    top: 306px;
+    border: 15px solid #F0FAFB;
+    border-radius: 42px;
+    background: #fff;
+}
+
+#nv-securecheckout-main .forget-ps-innerwrap p {
+    max-width: 451px;
+    width: 100%;
+    font-family: 'Museo Sans Cyrl';
+    font-style: normal;
+    font-weight: 600;
+    font-size: 20px;
+    line-height: 140%;
+    text-align: center;
+    color: #22263A;
+    flex: none;
+    order: 0;
+    flex-grow: 0;
+}
+
+#nv-securecheckout-main .forget-ps-innerwrap .form-control {
+    width: 100%;
+    max-width: 500px;
+    height: 65px;
+    background: #FFFFFF;
+    border: 1px solid #D6D6D6;
+    border-radius: 8px;
+    background-image: url(../images/mail-sign-line.svg);
+    background-repeat: no-repeat;
+    background-position: 4% 47%;
+    padding-left: 75px;
+}
+
+#nv-securecheckout-main .forget-ps-innerwrap .form-control1 {
+    color: #495057;
+    width: 100%;
+    max-width: 500px;
+    height: 65px;
+    background: #FFFFFF;
+    border: 1px solid #D6D6D6;
+    border-radius: 8px;
+    background-image: url(../images/key-line.svg);
+    background-repeat: no-repeat;
+    background-position: 4% 47%;
+    padding-left: 75px;
+    position: relative;
+}
+
+#nv-securecheckout-main .forget-ps-innerwrap ::placeholder {
+    opacity: 1;
+    font-family: 'Museo Sans Cyrl';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 170%;
+    color: #A0A0A0;
+}
+
+#nv-securecheckout-main .submitbtn .submitbtnclick {
+    border: none;
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    padding: 20px 10px;
+    max-width: 499px;
+    width: 100%;
+    height: 65px;
+    background: #3BA3AC;
+    border-radius: 4px;
+    font-family: 'Generica';
+    font-style: normal;
+    font-weight: 700;
+    font-size: 18px;
+    line-height: 140%;
+    text-align: center;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #FFFFFF;
+}
+
+#nv-securecheckout-main .submitbtn {
+    width: 100%;
+    margin-bottom: 22px;
+}
+
+#nv-securecheckout-main .backbtn a {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 120%;
+    text-align: center;
+    color: #6BCAD2;
+}
+
+#nv-securecheckout-main .backbtn img {
+    padding-left: 10px;
+}
+
+#nv-securecheckout-main .forgotpslink {
+    max-width: 132px;
+    font-family: 'Museo Sans Cyrl';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 150%;
+    text-align: center;
+    color: #3BA3AC;
+}
+
+#nv-securecheckout-main .forget-ps-innerwrap .input-group {
+    margin-bottom: 30px;
+}
+
+#nv-securecheckout-main .registerbackbtn {
+    max-width: 499px;
+    width: 100%;
+}
+
+#nv-securecheckout-main .registerbackbtn a {
+    font-family: 'Generica';
+    font-style: normal;
+    font-weight: 700;
+    font-size: 18px;
+    line-height: 140%;
+    text-align: center;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #3BA3AC;
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    padding: 20px 0;
+    gap: 10px;
+    height: 65px;
+    border: 3px solid #3BA3AC;
+    border-radius: 4px;
+}
+
+#nv-securecheckout-main .form-control:focus {
+    box-shadow: none;
+}
+
+#nv-securecheckout-main input:focus-visible {
+    outline: none;
+}
+
+.forget-ps-innerwrap .input-group-text {
+    position: absolute;
+    right: 0;
+    background: #fff;
+    border: none;
+    top: 0;
+    bottom: 0;
+    padding: 15px 20px;
+    border: 1px solid #D6D6D6;
+    border-left-color: rgb(214, 214, 214);
+    border-left-style: solid;
+    border-left-width: 1px;
+    border-left: none;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+.password-view-icon {
+    cursor: pointer;
+}
+.upload_popup .modal-content .boxwrap {margin:0 auto}
+.drop-box ul li a:hover {
+    cursor: pointer;
+}
+.upload_popup button.edit_btn {
+    background-color: #3BA3AC;
+    color: #fff;
+    border: 1px solid #3BA3AC;
+    padding: 12px 15px;
+    border-radius: 12px;
+    margin-top: 12px;
+    font-size: 16px;
+    text-transform: uppercase;
+    transition:0.4s linear;
+    width:100%;
+    text-align: center;
+}
+.upload_popup button.edit_btn:hover {
+    background-color: #ffffff;
+    border:1px solid #ffffff;
+    color:#323232;
+}
+.upload_popup .modal-content select:focus-visible {
+    border: none;
+    outline: none;
+}
+.view-imgside img {
+    width: 80px;
+    height: 80px;
+    object-fit: cover;
+}
+.upload_popup .modal-content select {
+   width: 100%;
+    padding: 12px 14px;
+    font-family: 'Questrial';
+    font-size: 16px;
+    border-radius: 4px;
+    height: 48px;
+}
+
+.account_rimg.builder_kit img {
+    width: 180px;
+    height: auto;
+    top: initial;
+    bottom: 0;
+    right: 0;
+    left: initial;
+}
+span.mob-nav {
+    display: none;
+}
+svg.mob-icon {
+    display: none;
+}
+a.nav-link.alias-link-common.get_start_mob {
+    display: none;
+}
+.current_subbox_parent {
+    width: 100%;
+    float: left;
+    position: relative;
+    height: 100%;
+}
+.current_subbox_parent .dot_icon {
+    display: block !important;
+    position: absolute;
+    z-index: 99;
+    right: 20px;
+    top: 20px;
+}
+body.account_body.secure.test.rtrt.other_pages {
+    width: 100%;
+    float: left;
+    background: rgb(240,250,251);
+    background: -moz-linear-gradient(top, rgba(240,250,251,1) 0%, rgba(255,255,255,1) 40%);
+    background: -webkit-linear-gradient(top, rgba(240,250,251,1) 0%,rgba(255,255,255,1) 40%);
+    background: linear-gradient(to bottom, rgba(240,250,251,1) 0%,rgba(255,255,255,1) 40%);
+    filter: progid:DXImageTransform.Microsoft.gradient( startColorstr='#f0fafb', endColorstr='#ffffff',GradientType=0 );
+}
+body.bugsiframe {
+    background: none;
+}
+.account_content .account_form.account_divider form .form-row {
+    margin-left: -10px;
+    margin-right: -10px;
+}
+
+
+@media (max-width: 1500px) {
+    .img-wrap img {
+        width: 100%;
+        height: 1376px;
+        object-fit: cover;
+        max-width: 662px;
+    }
+}
+
+@media (max-width: 1366px) {
+    .img-wrap img {
+        height: 1090px;
+    }
+
+    .img-wrap {
+        position: absolute;
+        right: 0;
+        width: 44%;
+        top: 0;
+    }
+}
+
+@media (max-width: 1200px) {
+    #nv-securecheckout-main .forget-ps-wrap h4 {
+        font-size: 34px;
+    }
+
+    #nv-securecheckout-main .forget-ps-wrap h3 {
+        font-size: 22px;
+    }
+
+    #nv-securecheckout-main .forget-ps-innerwrap {
+        padding: 40px 25px;
+    }
+
+    .img-wrap img {
+        height: 1000px;
+    }
+  
+}
+
+@media (max-width: 991px) {
+    .login-custom-header ul.navbar-nav {
+        margin: 0 !important;
+    }
+
+    .img-wrap {
+        position: relative;
+        right: 0;
+        width: 100%;
+        top: 0;
+    }
+
+    #nv-securecheckout-main .forget-ps-wrap h4 {
+        max-width: 100%;
+        font-size: 46px;
+    }
+
+    #nv-securecheckout-main .forget-ps-innerwrap {
+        margin: 0 auto;
+        margin-bottom: 30px;
+    }
+
+    .login_form_outer {
+        padding: 60px 0 20px 0;
+    }
+
+    .img-wrap img {
+        width: 100%;
+        height: auto;
+        max-width: 100%;
+    }
+
+    #nv-securecheckout-main .forget-ps-innerwrap {
+        margin: 0 auto;
+        padding: 18px 20px;
+        margin-bottom: 32px;
+    }
+
+    #nv-securecheckout-main .forget-ps-innerwrap .form-control {
+        max-width: 100%;
+    }
+
+    #nv-securecheckout-main .forget-ps-innerwrap .form-control1 {
+        max-width: 100%;
+    }
+
+    #nv-securecheckout-main .submitbtn a {
+        max-width: 100%;
+    }
+
+    #nv-securecheckout-main .submitbtn .submitbtnclick {
+        max-width: 100%;
+    }
+
+    #nv-securecheckout-main .registerbackbtn {
+        max-width: 100%;
+    }
+    .account_tab .account-button  button.nav-link {
+        padding: 6px 17px;
+        font-size: 14px;
+        
+    }
+	
+	div.upload_popup .modal-dialog { margin-bottom: 90px; margin-top: 30px; }
+}
+
+@media (max-width: 767px) {
+    .login-custom-header .nav-item .nav-link {
+        font-size: 19px !important;
+    }
+
+    #nv-securecheckout-main .forget-ps-wrap h4 {
+        font-size: 39px;
+    }
+    .current_subbox h2 {
+        font-size: 18px;
+        line-height: 28px;
+    }
+	
+	#nv-securecheckout-main .forget-ps-innerwrap{border-width:10px;}
+}
+
+@media (max-width: 575px) {
+    .login-custom-header .navbar-brand {
+        justify-content: center;
+        text-align: center;
+        width: 100%;
+    }
+
+    .login-custom-header .navbar-brand img {
+        width: 170px;
+        margin-bottom: 12px;
+    }
+
+    .login-custom-header .nav-item .nav-link {
+        justify-content: center;
+    }
+
+    #nv-securecheckout-main .forget-ps-wrap h4 {
+        font-size: 32px;
+    }
+
+    #nv-securecheckout-main .forget-ps-wrap h3 {
+        font-size: 22px;
+    }
+}
+
+@media (max-width: 480px) {
+    #nv-securecheckout-main .forget-ps-innerwrap .form-control {
+        padding-left: 60px;
+    }
+
+    #nv-securecheckout-main .forget-ps-innerwrap .form-control1 {
+        padding-left: 60px;
+    }
+
+    #nv-securecheckout-main .forget-ps-wrap h4 {
+        font-size: 22px;
+    }
+
+    #nv-securecheckout-main .forget-ps-wrap h3 {
+        font-size: 17px;
+    }
+
+    #nv-securecheckout-main .forget-ps-innerwrap p {
+        font-size: 17px;
+    }
+
+    #nv-securecheckout-main .submitbtn a {
+        height: 50px;
+        font-size: 16px;
+    }
+
+    #nv-securecheckout-main .registerbackbtn a {
+        font-size: 16px;
+    }
+	#nv-securecheckout-main .submitbtn .submitbtnclick{
+		font-size: 16px;
+	}
+
+    #nv-securecheckout-main .forget-ps-innerwrap {
+        height: 565px;
+    }
+}
+
+/*END forget password page design 7-9-2022*/
+
+/*login page design 7-9-2022*/
+.forget-form-main .login_form_outer {
+    background-image: none;
+}
+
+#nv-login-main {
+    background-image: url(../images/forget-password-bg2.png);
+    width: 100%;
+    background-size: auto;
+    background-position: 100% 0px;
+    min-height: 1326px;
+}
+
+#nv-login-main .forget-ps-wrap h4 {
+    font-family: 'Museo Sans Cyrl';
+    font-style: normal;
+    font-weight: 800;
+    font-size: 54px;
+    line-height: 130%;
+    text-align: center;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    color: #22263A;
+    margin-bottom: 40px
+}
+
+#nv-login-main .forget-ps-innerwrap {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 75px 55px;
+    max-width: 610px;
+    height: 405px;
+    width: 100%;
+    left: calc(50% - 610px/2 - 317px);
+    top: 306px;
+    border: 15px solid #F0FAFB;
+    border-radius: 42px;
+    background: #fff;
+    margin: 0 auto;
+}
+
+#nv-login-main .forget-ps-innerwrap p {
+    max-width: 451px;
+    width: 100%;
+    font-family: 'Museo Sans Cyrl';
+    font-style: normal;
+    font-weight: 600;
+    font-size: 20px;
+    line-height: 140%;
+    text-align: center;
+    color: #22263A;
+    flex: none;
+    order: 0;
+    flex-grow: 0;
+}
+
+#nv-login-main .forget-ps-innerwrap .form-control {
+    width: 100%;
+    max-width: 500px;
+    height: 65px;
+    background: #FFFFFF;
+    border: 1px solid #D6D6D6;
+    border-radius: 8px;
+    background-image: url(../images/email-sign.svg);
+    background-repeat: no-repeat;
+    background-position: 4% 47%;
+    padding-left: 58px;
+}
+
+#nv-login-main .forget-ps-innerwrap ::placeholder {
+    opacity: 1;
+    font-family: 'Museo Sans Cyrl';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 170%;
+    color: #A0A0A0;
+}
+
+#nv-login-main .submitbtn .submitbtnclick {
+    border: none;
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    padding: 20px 25px;
+    max-width: 499px;
+    width: 100%;
+    height: 65px;
+    background: #3BA3AC;
+    border-radius: 4px;
+    font-family: 'Generica';
+    font-style: normal;
+    font-weight: 700;
+    font-size: 18px;
+    line-height: 140%;
+    text-align: center;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #FFFFFF;
+}
+
+#nv-login-main .submitbtn {
+    width: 100%;
+    margin-bottom: 22px;
+}
+
+#nv-login-main .backbtn a {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 120%;
+    text-align: center;
+    color: #6BCAD2;
+}
+
+#nv-login-main .backbtn img {
+    padding-left: 10px;
+}
+
+#nv-login-main .forget-ps-innerwrap .input-group {
+    margin-bottom: 30px;
+}
+
+#nv-login-main .form-control:focus {
+    box-shadow: none;
+}
+
+#nv-login-main input:focus-visible {
+    outline: none;
+}
+
+.error {
+	color: red !important;
+    font-size: 13px !important;
+}
+.forget-ps-innerwrap .error-field {
+    color: #f00 !important;
+    font-size: 15px !important;
+    padding-top: 4px;
+    font-weight: 400 !important;
+    text-align: left !important;
+}
+
+.viemeyeimg {
+    display: none;
+}
+.dot_icon {
+    position: absolute;
+    display: block !important;
+    z-index: 222;
+    right: 20px;
+    top: 20px;
+	z-index:99;
+}
+
+@media (max-width: 1600px) {
+    #nv-login-main {
+        background-position: 136% 0px;
+    }
+}
+
+@media (max-width: 1448px) {
+    #nv-login-main {
+        background-position: 183% 0px;
+    }
+}
+
+@media (max-width: 1366px) {
+    #nv-login-main {
+        background-position: 255% 0px;
+    }
+
+    #nv-login-main .forget-ps-innerwrap p {
+        font-size: 16px !important;
+    }
+}
+
+@media (max-width: 1300px) {
+    #nv-login-main {
+        background-position: 106% 0px;
+    }
+}
+
+@media (max-width: 1199px) {
+    #nv-login-main {
+        background-position: 0% 0px;
+    }
+
+    #nv-login-main .forget-ps-wrap h4 {
+        font-size: 37px;
+    }
+
+    .account_rimg.builder_kit img{width: 150px;}
+}
+
+@media (max-width: 1024px) {
+    #nv-login-main {
+        background-position: 45% 0px;
+    }
+
+    #nv-login-main .forget-ps-wrap h4 {
+        font-size: 35px;
+    }
+}
+
+@media (max-width: 991px) {
+    #nv-login-main {
+        background-position: 31% 0px;
+    }
+    .billing_box {
+      margin-bottom: 20px;
+    }
+    
+    .account_rimg.builder_kit img{width: 95px;}
+}
+
+@media (max-width: 767px) {
+    #nv-login-main {
+        background-position: -9% -258px;
+        min-height: auto;
+    }
+
+    #nv-login-main .forget-ps-wrap h4 {
+        font-size: 39px;
+    }
+  
+    
+ }
+
+@media (max-width: 575px) {
+    #nv-login-main .forget-ps-wrap h4 {
+        font-size: 28px;
+    }
+
+    #nv-login-main .forget-ps-innerwrap .form-control {
+        background-position: 9% 47%;
+        padding-left: 56px;
+    }
+
+    #nv-login-main .forget-ps-innerwrap {
+        padding: 18px 20px;
+    }
+
+    #nv-login-main {
+        background-position: 12% -296px;
+        min-height: auto;
+    }
+}
+
+@media (max-width: 480px) {
+    #nv-login-main .forget-ps-wrap h4 {
+        font-size: 22px;
+    }
+
+    #nv-login-main .forget-ps-innerwrap p {
+        font-size: 17px;
+    }
+
+    #nv-login-main .submitbtn a {
+        height: 50px;
+        font-size: 16px;
+    }
+}
+
+@media(max-width:370px){
+	 #nv-securecheckout-main .registerbackbtn a {
+        font-size: 14px;
+    }
+	#nv-securecheckout-main .submitbtn .submitbtnclick{
+		font-size: 14px;
+	}
+}
+
+/*END login page design 7-9-2022*/
+
+/*Start Account Management*/
+
+.account_box {
+    padding: 38px 0 0 0;
+}
+
+.account_tab {
+    float: left;
+    width: 100%;
+}
+
+.account_tab .nav-tabs li {
+    margin-right: 0;
+    position: relative;
+}
+
+.account_tab li .nav-link svg {
+    margin-right: 9px;
+}
+
+.account_tab .nav-tabs li:last-child {
+    margin-right: 0px;
+}
+
+.account_tab li .nav-link {
+    padding: 0px;
+    background-color: transparent;
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 24px;
+    line-height: 41px;
+    color: #22263A;
+    margin-bottom: 30px;
+}
+
+.account_tab ul.nav-tabs {
+    border-bottom: 1px solid #D6D6D6;
+	-webkit-box-pack: justify;
+    -moz-box-pack: justify;
+    -webkit-justify-content: space-between;
+    -ms-flex-pack: justify;
+    justify-content: space-between;
+}
+
+.account_tab .nav-tabs .nav-link.active,
+.account_tab .nav-tabs .nav-item.show .nav-link {
+    color: #3BA3AC;
+    background-color: transparent;
+    border-color: transparent;
+}
+
+.account_tab .nav-tabs .nav-link.active svg path {
+    fill: #3BA3AC;
+}
+
+.account_tab .nav-tabs .nav-link:hover,
+.account_tab .nav-tabs .nav-link:focus {
+    border-color: transparent;
+}
+
+.account_tab .nav-tabs .nav-link.active:after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-bottom: 4px solid #6BCAD2;
+    bottom: 0;
+}
+
+.account_tab .nav-tabs .dashboard_btn .nav-link.active:after {
+    display: none;
+}
+
+.nav-tabs .dashboard_btn .nav-link {
+    padding: 12px 15px;
+    gap: 10px;
+    width: 196px;
+    height: 58px;
+    border: 1px solid #3BA3AC !important;
+    border-radius: 4px;
+    line-height: 32px;
+    color: #3BA3AC;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.nav-tabs .dashboard_btn .nav-link:hover {
+    border: 1px solid #3BA3AC;
+}
+
+.account_content {
+    padding-top: 80px;
+}
+
+.account-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+}
+
+.account-heading h2 {
+    font-family: 'Generica';
+    font-style: normal;
+    font-weight: 700;
+    font-size: 48px;
+    line-height: 67px;
+    text-transform: uppercase;
+    color: #22263A;
+}
+
+.account_tab .account-button  button.nav-link {
+    padding: 10px 20px;
+    color: #A0A0A0;
+    border: 1px solid #A0A0A0;
+    border-radius: 45px;
+    font-family: 'Museo Sans Cyrl';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 27px;
+   transition: 0.3s linear;
+}
+
+.account_tab .account-button .nav-tabs .nav-link.active, .account_tab .nav-tabs .nav-item.show .nav-link{
+    background: #22263A;
+    color:#ffffff;
+}
+.account_tab .account-button .nav-tabs li {
+    margin-right: 10px;
+    position: relative;
+}
+
+.account_tab .account-button .nav-tabs .nav-link:hover, .account_tab .account-button .nav-tabs .nav-link:focus{
+    border: 1px solid #A0A0A0;
+}
+
+
+.current_subbox {
+    float: left;
+    width: 100%;
+    height: 100%;
+    background-color: #323232;
+    border-radius: 12px;
+    padding: 95px 20px 60px 65px;
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
+}
+
+.bg_account {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 100%;
+    width: 100%;
+    z-index: -1;
+    border-radius: 20px;
+}
+
+.current_subbox h2 {
+    font-family: 'Generica';
+    font-style: normal;
+    font-weight: 700;
+    font-size: 48px;
+    line-height: 58px;
+    min-height: 116px;
+    text-transform: uppercase;
+    color: #FFFFFF;
+}
+
+.current_subbox h5 {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 23px;
+    min-height: 23px;
+    color: #FFFFFF;
+}
+
+.Price h4 {
+    font-family: 'Generica';
+    font-style: normal;
+    font-weight: 700;
+    font-size: 24px;
+    line-height: 120%;
+    text-transform: uppercase;
+    color: #FFC700;
+    margin-top: 27px;
+}
+
+.cancel-btn {
+    max-width: 100%;
+    margin-top: 160px;
+}
+
+.cancel-btn p {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 14px;
+    line-height: 24px;
+    color: #FFFFFF;
+    text-align: left;
+    margin: 8px 0 0 0;
+	width:100%;
+}
+
+.cancel-btn a {
+    padding: 16px 25px;
+    max-width: 122px;
+    height: 65px;
+    border: 3px solid #FFFFFF;
+    border-radius: 4px;
+    display: inline-block;
+    width: 100%;
+    font-family: 'Generica';
+    font-style: normal;
+    font-weight: 700;
+    font-size: 18px;
+    text-align: center;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #FFFFFF;
+}
+
+.dot_icon {
+    text-align: right;
+    margin-bottom: 22px;
+}
+
+.dot_icon a {
+    width: 40px;
+    height: 40px;
+    background-color: #ffffff;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 40px;
+    display: inline-block
+}
+
+.unstyled li a {
+	height: 30px !important;	
+}
+
+.account_rimg {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+}
+.account_rimg img {
+    width: 220px;
+}
+
+.box-space {
+    padding-right: 10px;
+    padding-left: 10px;
+    margin-bottom: 20px;
+}
+
+.old_subscription .current_subbox {
+    opacity: 0.1;
+	pointer-events:none;
+} 
+
+.account_uploadbox {
+    border: 15px solid #F0FAFB;
+    border-radius: 12px;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    padding:40px;
+}
+
+.upload_img {
+    background-color: #F0FAFB;
+    width: 130px;
+    height: 130px;
+    border-radius: 50%;
+    line-height: 130px;
+    margin-bottom: 20px;
+}
+
+.account_uploadbox p {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 30px;
+    color: #3BA3AC;
+}
+
+.account_form {
+    margin-top: 50px;
+}
+.account_form .form-group select.form-control {
+    appearance: none;
+   -moz-appearance: none;
+   -webkit-appearance: none;
+}
+.account_form .form-group input[type="number"]::-webkit-outer-spin-button,
+.account_form .form-group input[type="number"]::-webkit-inner-spin-button {
+ -webkit-appearance: none;
+ appearance: none;
+ -moz-appearance: none;
+ -webkit-appearance: none;
+ 
+} 
+.account_form .form-group input[type="date"]::-webkit-calendar-picker-indicator {
+    background: transparent;
+    bottom: 0;
+    color: transparent;
+    cursor: pointer;
+    height: auto;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: auto;
+} 
+
+
+
+
+/* Firefox */
+/* .account_form .form-group input[type="date"]::-webkit-inner-spin-button,
+.account_form .form-group input[type="date"]::-webkit-calendar-picker-indicator {
+    display: none;
+    -webkit-appearance: none;
+} */
+.account_form .form-group input[type=number] {
+ -moz-appearance: textfield;
+}
+.account_form .form-group .form-control {
+    background: #FFFFFF;
+    border: 1px solid #D6D6D6;
+    border-radius: 8px;
+    height: 65px;
+    color: #A0A0A0;
+    padding: 17px 26px 17px 74px;
+    font-size: 18px;
+}
+
+.account_form .form-group .form-control::placeholder {
+    color: #A0A0A0;
+}
+
+.account_form .form-row>.col,
+.account_form .form-row>[class*="col-"] {
+    padding-right: 10px;
+    padding-left: 10px;
+}
+
+.account_form .form-control:focus {
+    box-shadow: none;
+}
+
+.account_form .form-group {
+    margin-bottom: 20px;
+    position: relative;
+}
+
+.form-righticon {
+    position: absolute;
+    right: 39px;
+    top: 19px;
+    pointer-events: none;
+    
+}
+
+.form-lefticon {
+    position: absolute;
+    top: 18px;
+    left: 35px;
+}
+
+.account_form .form-group:after {
+    content: "";
+    position: absolute;
+    border-right: 1px solid #D6D6D6;
+    top: 16px;
+    left: 70px;
+    height: 30px;
+}
+
+.account_form label.custom-control-label {
+    font-family: 'Museo Sans Cyrl';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 29px;
+    text-align: right;
+    color: #22263A;
+    padding-left: 10px;
+}
+
+.form-groups-check .custom-checkbox {
+    margin-right: 30px;
+}
+
+.form-groups-check .custom-control-input:checked~.custom-control-label::before {
+    border-color: #6BCAD2;
+    background-color: #6BCAD2;
+}
+
+.form-groups-check .custom-control-label::after {
+    width: 24px;
+    height: 24px;
+    top: 1px;
+}
+
+.form-groups-check {
+    margin-top: 20px;
+}
+
+.form-groups-check .custom-control-label::before {
+    width: 24px;
+    height: 24px;
+    top: 1px;
+}
+
+.form-groups-check .custom-checkbox .custom-control-input:checked~.custom-control-label::after {
+    background-image: url("../images/chek-icon.svg");
+}
+
+.custom-control-input:focus~.custom-control-label::before {
+    box-shadow: none;
+}
+
+.account_divider {
+    border-bottom: 1px solid #D6D6D6;
+    padding-bottom: 75px;
+}
+
+.address_box {
+    padding-top: 75px;
+}
+
+.account_form.address_form {
+    margin-top: 40px;
+}
+
+.cstm-radiobtn .custom-control {
+    margin-right: 40px;
+}
+
+.cstm-radiobtn label {
+    font-family: 'Museo Sans Cyrl';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 29px;
+    color: #22263A;
+}
+
+.cstm-radiobtn .custom-control-label::before {
+    width: 24px;
+    height: 24px;
+
+}
+
+.cstm-radiobtn {
+    margin-left: 50px;
+}
+
+.cstm-radiobtn .custom-control-input:checked~.custom-control-label::before {
+    color: #fff;
+    border-color: #6BCAD2;
+    background-color: #6BCAD2;
+}
+
+.cstm-radiobtn .custom-control-label::after {
+    width: 24px;
+    height: 24px;
+}
+
+.add_newbtn {
+    margin-top: 40px;
+}
+
+.add_newbtn .btn {
+    font-family: 'Generica';
+    font-style: normal;
+    font-weight: 700;
+    font-size: 18px;
+    line-height: 25px;
+    text-align: center;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #3BA3AC;
+    padding: 17px 23px;
+    border: 3px solid #3BA3AC;
+    border-radius: 4px;
+    background-color: transparent;
+}
+
+.add_newbtn .btn:hover {
+    background-color: #3BA3AC;
+    color: #ffffff;
+    border: 3px solid #3BA3AC;
+}
+
+.shipping-list {
+    justify-content: space-between;
+}
+
+.save_ship_box h4 {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 30px;
+    line-height: 42px;
+    text-transform: uppercase;
+    color: #22263A;
+}
+
+.save_ship_box {
+    max-width: 750px;
+    background: #F0FAFB;
+    border-radius: 12px;
+    width: 100%;
+    padding: 40px 40px 30px;
+    margin-left: auto;
+}
+
+.ship_lbox p {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 31px;
+    color: #22263A;
+    margin-bottom: 0px;
+}
+
+.ship-bgbtn {
+    background: #3BA3AC;
+    border-radius: 4px;
+    font-family: 'Generica';
+    font-style: normal;
+    font-weight: 700;
+    font-size: 12px;
+    line-height: 17px;
+    text-align: center;
+    text-transform: uppercase;
+    color: #FFFFFF;
+    padding: 12px;
+    display: inline-block;
+    letter-spacing: 0.5px;
+}
+
+.ship_common_btn {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 12px;
+    line-height: 17px;
+    text-align: center;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    padding: 12px;
+    gap: 10px;
+    max-width: 75px;
+    height: 41px;
+    border-radius: 4px;
+}
+
+.ship_rbox button {
+    margin-right: 10px;
+}
+
+.ship-delbtn {
+    color: #BD3D44;
+    border: 1px solid #BD3D44;
+}
+
+.save_ship_box h4 {
+    margin-bottom: 30px;
+}
+
+.shipping-list {
+    border-bottom: 1px solid rgb(107 202 209 / 20%);
+    margin-bottom: 15px;
+    padding-bottom: 15px;
+}
+
+.ship-editbtn {
+    color: #3BA3AC;
+    border: 1px solid #3BA3AC;
+}
+
+.ship_common_btn.ship-editbtn:hover {
+    background-color: #3BA3AC;
+    ;
+    color: #ffffff;
+    border: 1px solid #3BA3AC;
+}
+
+.ship_common_btn.ship-delbtn:hover {
+    background-color: #BD3D44;
+    color: #ffffff;
+    border: 1px solid #BD3D44;
+}
+
+.ship-bgbtn:hover {
+    background: #22263A;
+    color: #ffffff;
+}
+
+.billing_method {
+    padding-top: 75px;
+    padding-bottom: 100px;
+}
+
+.billing_method .col-md-4 {
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
+.billing_method .account-heading {
+    margin-bottom: 40px;
+}
+
+.billing_box {
+    position: relative;
+    z-index: 1;
+    padding: 50px 44px 35px 35px;
+    margin-bottom: 20px;
+	min-height:310px;
+}
+
+.billing-rside h4 {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 25px;
+    text-transform: uppercase;
+    color: #ffffff;
+    margin-bottom: 16px;
+}
+
+.billing-rside p {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 24px;
+    line-height: 41px;
+    color: #FFFFFF;
+}
+
+.billing-info {
+    display: flex;
+    justify-content: space-between;
+}
+
+.billing-infobtn .btn {
+    padding: 16px 12px;
+    background: #3BA3AC;
+    border-radius: 4px;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 14px;
+    line-height: 17px;
+    font-family: 'Generica';
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+
+.billing-infobtn .btn:hover {
+    background: #ffffff;
+    color: #323232;
+}
+
+.billing-infobtn {
+    margin-top: 91px;
+}
+
+.billing-delete a {
+    position: absolute;
+    right: -6px;
+    top: -10px;
+    width: 30px;
+    height: 30px;
+    background: #D80B04;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 30px;
+}
+
+.billing_upbox {
+    background: #FFFFFF;
+    border: 15px solid #F0FAFB;
+    border-radius: 20px;
+    height: calc(100% - 20px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+}
+
+.billing_upbox a {
+    width: 130px;
+    height: 130px;
+    left: 0px;
+    top: 0px;
+    background-color: #F0FAFB;
+    text-align: center;
+    line-height: 130px;
+    border-radius: 50%;
+}
+
+.billing_upbox p {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 31px;
+    color: #3BA3AC;
+    margin-bottom: 0px;
+    margin-top: 20px;
+}
+
+.history_box {
+    padding: 60px 0 100px 0;
+}
+
+.total_box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.account_table .table th,
+.account_table .table td {
+    vertical-align: middle;
+}
+
+.account_table .table {
+    border-top: 4px solid #3BA3AC;
+    background-color: #f0fafb;
+    margin-top: 40px;
+    margin-bottom: 0px;
+}
+
+.account_table .table th {
+    padding: 40px 30px 0px;
+    border-bottom: 0px;
+}
+
+.account_table .table td {
+    padding: 18px 30px 18px;
+}
+
+
+.account_table .view-btn {
+    width: 51px;
+    height: 51px;
+    border: 1px solid #D6D6D6;
+    border-radius: 4px;
+    padding: 15px;
+    line-height: 11px;
+    text-align: center;
+    margin-left: 10px;
+}
+
+.account_table .view-btn.active {
+    background: #3BA3AC;
+    border: 1px solid #3BA3AC;
+}
+
+.account_table .view-btn.active svg path {
+    fill: #ffffff;
+}
+
+.account_tablebtn {
+    display: flex;
+}
+
+.account_tablebtn .btn-track {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 14px;
+    line-height: 140%;
+    text-align: center;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #3BA3AC;
+    border: 1px solid #3BA3AC;
+    border-radius: 4px;
+    padding: 15px;
+}
+
+.account_table .table thead tr th {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 27px;
+    color: #A0A0A0;
+}
+
+.account_table .table thead tr td {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 20px;
+    line-height: 34px;
+    color: #22263A;
+}
+
+.ship_color {
+    color: #3BA3AC;
+}
+
+.delivr_color {
+    color: #00A96C;
+}
+
+.cancel_color {
+    color: #D80B04;
+}
+
+.proceed_color {
+    color: #FFA800;
+}
+
+.acount_addressbox {
+    background: #F0FAFB;
+    padding: 50px;
+    border-radius: 12px;
+    margin-top: 40px;
+}
+
+.acount_addressbox h4 {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 32px;
+    line-height: 42px;
+    text-transform: uppercase;
+    color: #22263A;
+}
+
+.acount_addressbox p {
+    font-size: 22px;
+    font-family: 'Questrial';
+    font-weight: 400;
+    line-height: 36px;
+}
+
+.account_addbtn .edit_btn {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 140%;
+    text-align: center;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #ffffff;
+    border: 1px solid #3BA3AC;
+    border-radius: 4px;
+    padding: 13px 23px;
+    background-color: #3BA3AC;
+}
+.account_addbtn .edit_btn:disabled{
+	opacity: .5;
+    cursor: no-drop;
+	 background-color: #3BA3AC !important;
+}
+.account_addbtn .edit_btn:hover {
+    background-color: #22263a;
+    border: 1px solid #22263a;
+}
+
+.account_addbtn {
+    margin-top: 30px;
+}
+
+.table_fullwidth {
+    width: 100%;
+}
+
+.view-table tr td {
+    background: #FAFAFA;
+    padding: 25px 70px !important;
+}
+
+td.price-viewbox {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 20px;
+    line-height: 28px;
+    color: #3BA3AC;
+}
+
+.view-textside h4 {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 20px;
+    line-height: 21px;
+    text-transform: uppercase;
+    color: #22263A;
+}
+
+.view-tablebox {
+    display: flex;
+    align-items: center;
+}
+
+.view-textside p {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 14px;
+    line-height: 14px;
+    color: #A0A0A0;
+    margin-bottom: 0px;
+}
+
+.view-textside {
+    margin-left: 15px;
+}
+
+.view-table.table_fullwidth {
+    width: 100%;
+    border-bottom: 1px solid #D6D6D6;
+    border-top: 1px solid #D6D6D6;
+    }
+
+table.table_fullwidth {
+    border-bottom: 1px solid #F0FAFB;
+    }
+table.table_fullwidth tr td {
+    padding: 8px 30px;
+}
+.account_table .table thead tr th:nth-child(1) {
+    width: 244px;
+}
+
+.account_table .table thead tr th:nth-child(2) {
+    width: 185px;
+}
+.account_table .table thead tr th:nth-child(3) {
+    width: 648px;
+    text-align: center;
+}
+table.view-table.table_fullwidth td:nth-child(2) {
+    color: #A0A0A0;
+}
+table.table_fullwidth tr td:nth-child(3) {
+    text-align: center;
+}
+.drop-box {
+    position: absolute;
+    width: 190px;
+   /* height: 195px;*/
+    top: 75px;
+    background: #FFFFFF;
+    box-shadow: 0px 55px 75px rgba(0, 0, 0, 0.75);
+    border-radius: 16px;
+    right: 15px;
+    z-index: 999;
+    left: auto;
+}
+.dot_icon.drop-active .dropdown-custom {
+    opacity: 0.5;
+}
+
+.drop-box ul li a {
+    text-align: left;
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 15px;
+    line-height: 20px;
+    color: #22263A;
+    position: initial !important;
+    width: 100%;
+}
+
+.drop-box ul {
+    padding: 15px 20px;
+    margin:0px;
+}
+
+.drop-box ul li a.cancel_sub {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 18px;
+    color: #D80B04;
+    border-top: 1px solid #D6D6D6;
+    border-radius: 0px;
+    padding-top: 10px;
+}
+.dot_icon.drop-active .drop-box {
+    display: block;
+}
+.drop-box {
+    display: none;
+}
+.old_subscription {
+    padding-bottom: 60px;
+}
+.account_tab .account-button .nav-tabs .nav-link.active:after{
+    display:none;
+}
+.account_tab .account-button ul.nav-tabs {
+    border-bottom: 0px solid #D6D6D6;
+}
+.account_tab .account-button ul li button {
+    margin-bottom: 0px;
+}
+.view-table tr:first-child td {
+    padding-top: 25px !important;
+}
+.view-table tr:last-child td {
+    padding-bottom: 25px !important;
+}
+.boxwrap{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 35px;
+    gap: 0px;
+    max-width: 381px;
+    width: 100%;
+    background: linear-gradient(180deg, #1C1B1B 0%, rgba(34, 34, 34, 0.62) 100%);
+    box-shadow: 3px 55px 125px rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(25px);
+    border-radius: 32px;
+    border: 1px solid #eeeeee30;
+    margin-bottom: 20px;
+	position: relative;
+    }*/
+    .boxwrap{
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 25px;
+        gap: 0px;
+        max-width: 381px;
+        width: 100%;
+        background:rgba(34, 34, 34, 0.62);
+        box-shadow: 3px 55px 125px rgba(0, 0, 0, 0.1);
+        backdrop-filter: blur(25px);
+        border-radius: 32px;
+        border: 1px solid #eeeeee30;
+        margin-bottom: 20px;
+		position: relative;
+    }
+    
+    .boxwrap h5 {
+      margin-bottom: 15px;
+      margin-top: 0;
+      padding: 15px 0;
+      width: 100%;
+      min-height: 66px;
+      border: 3px solid #F0FAFB;
+      border-radius: 14px;
+      font-family: 'Generica';
+      font-style: normal;
+      font-weight: 700;
+      font-size: 28px;
+      line-height: 36px;
+      color: #F0FAFB;
+      text-align: center;
+    }
+    
+    .boxwrap .control-group {
+      display: inline-block;
+      vertical-align: top;
+      background: #fff;
+      text-align: left;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+      padding: 30px;
+      width: 200px;
+      min-height: 210px;
+      margin: 10px;
+    }
+   
+    .boxwrap .control {
+        display: block;
+        position: relative;
+       /* padding-left: 30px;*/
+        cursor: pointer;
+        font-family: 'Questrial';
+        font-style: normal;
+        font-weight: 400;
+        font-size: 18px;
+        line-height: 160%;
+        color: #F0FAFB;
+         text-align:center;
+    }
+    .boxwrap .control input {
+      position: absolute;
+      z-index: -1;
+      opacity: 0;
+    
+    }
+    .boxwrap .control__indicator {
+      position: absolute;
+      top: 6px;
+      left: 0;
+      height: 20px;
+      width: 20px;
+      background: #fff;
+      border-radius: 4px;
+    }
+    
+    .boxwrap .control:hover input ~ .control__indicator, .boxwrap .control input:focus ~ .control__indicator {
+      background: #fff;
+    }
+    .boxwrap .control input:checked ~ .control__indicator {
+      background: #6BCAD2;
+    }
+    .boxwrap .control:hover input:not([disabled]):checked ~ .control__indicator,
+    .boxwrap .control input:checked:focus ~ .control__indicator {
+      background: #6BCAD2;
+    }
+    .boxwrap .control input:disabled ~ .control__indicator {
+      background: #e6e6e6;
+      opacity: 0.6;
+      /*pointer-events: none;*/
+    }
+    .boxwrap .control__indicator:after {
+      content: '';
+      position: absolute;
+      display: none;
+    }
+    .boxwrap .control input:checked ~ .control__indicator:after {
+      display: block;
+    }
+    .boxwrap .control--checkbox .control__indicator::after {
+      left: 7px;
+      top: 3px;
+      width: 4px;
+      height: 9px;
+      border: solid #fff;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    .boxwrap .control--checkbox input:disabled ~ .control__indicator:after {
+      border-color: #7b7b7b;
+    }
+    
+    
+    .boxwrap p{
+            font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 500;
+    font-size: 15px;
+    line-height: 20px;
+    text-transform: uppercase;
+    color: #F0FAFB;
+    margin-top: 0;
+    margin-bottom: 3px;
+    }
+    
+    .boxwrap p span{
+        font-family: 'Questrial';
+        font-style: normal;
+        font-weight: 700;
+        font-size: 15px;
+        line-height: 20px;
+        color: #3BA3AC;
+    }
+    .boxwrap .control.control--radio {
+    padding-left: 30px;
+    text-align: left;
+}
+.subscription-cancel-text {
+    text-align: center;
+    color: #ffff;
+    font-size: 16px;
+    line-height: 20px;
+    font-family: 'Questrial';
+}
+.subscription-cancel-confirmation {
+    text-align: center;
+}
+.subscription-cancel-confirmation a {
+    background-color: #3ba3ac;
+    color: #ffffff;
+    padding: 7px 32px;
+    display: inline-block;
+    margin-top: 15px;
+    border-radius: 250px;
+    font-size: 14px;
+    transition: 0.3s linear;
+}
+.subscription-cancel-confirmation a:hover {
+    background-color: #ffffff;
+    color: #323232;
+}
+.subscription-cancel-confirmation #csubs-declined:hover {
+    color: #ffffff !important;
+    background-color: #eb2735;
+}
+.subscription-cancel-confirmation #csubs-declined {
+    background-color: #c90815;
+}
+    
+    .boxwrap .check_wrap .control {
+        display: block;
+        position: relative;
+        padding-left: 30px;
+        cursor: pointer;
+       font-family: 'Museo Sans Cyrl 500';
+        font-style: normal;
+        font-weight: 400;
+        font-size: 20px;
+        line-height: 160%;
+        color: #FFFFFF;
+        margin-bottom: 0px;
+    }
+    
+    .rotateboximg {
+        display: flex;
+        justify-content: center;
+    }
+    .rotateboximg img {
+        width: 100%;
+        margin-top: 0px;
+        height: auto;
+        object-fit: contain;
+    }
+    .boxinnertext h4 {
+      margin-bottom: 15px;
+      margin-top: 0;
+      font-family: 'Museo Sans Cyrl 700';
+      font-style: normal;
+      font-weight: 700;
+      font-size: 20px;
+      line-height: 170%;
+      color: #F0FAFB;
+      margin: 0;
+    }
+    .boxinnertext p{
+        font-family: 'Museo Sans Cyrl 500';
+        font-style: normal;
+        font-weight: 400;
+        font-size: 14px;
+        line-height: 170%;
+        color: #F0FAFB;
+    }
+    
+    /*.boxleftwrap {
+      padding-top: 70px;
+    }
+    
+    .boxrightwrap {
+      padding-top: 70px;
+    }*/
+    .boxbtnwrap {
+      margin-top: 40px;
+    }
+    .avocustumwidth {
+        padding-top: 150px;
+    }
+    .check_wrap img {
+        margin-bottom: 5px;
+        height: 20px;
+        margin-left: 4px;
+    }
+    
+    .boxbtnwrap .button-s{
+        display: flex;
+        flex-direction: row;
+        justify-content: center;
+        align-items: center;
+        padding: 25px;
+        max-width: 238px;
+        height: 84px;
+        background: #3BA3AC;
+        border-radius: 4px;
+        font-family: 'Museo Sans Cyrl 700';
+        font-style: normal;
+        font-weight: 700;
+        font-size: 24px;
+        line-height: 140%;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: #FFFFFF;
+        width: 100%;
+        border: none;
+        cursor: pointer;
+    }
+    .boxbtnwrap .button-s:hover {
+      opacity: 0.5;
+    }
+    .boxbtnwrap{
+        display: flex;
+    }
+    
+    .boxbtnwrap a{
+        font-family: 'Museo Sans Cyrl 500';
+        font-style: normal;
+        font-weight: 600;
+        font-size: 24px;
+        line-height: 120%;
+        text-align: center;
+        color: #FFFFFF;
+        padding-left: 20px;
+        cursor: pointer;
+        position: relative;
+    }
+    .dottedline img {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      margin-top: auto;
+      margin-bottom: auto;
+      padding-left: 10px;
+    }
+    .boxbtnwrap p img{
+        padding-left: 9px;
+        margin-bottom: 6px;
+    }
+    /*.dottedline {
+      position: relative;
+    }*/
+    .dottedline::after {
+      position: absolute;
+      content: "";
+      border-bottom: 1px dashed #fff;
+      width: 70px;
+      left: 22px;
+      bottom: 0;
+      right: 0;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .avo-productbgwrap-sec {
+      background-image: url(../en-us/images.html);
+      width: 100%;
+      background-repeat: no-repeat;
+      background-position: center;
+      min-height: 1070px;
+      background-size: cover;
+    }
+    .annual-2_second_wrp {
+        padding-top: 100px;
+    }
+    /*.pro-rotateboximg.pro-rotateboximg_second_img img {
+      width: 90%;
+    }*/
+    img#product-image-none {
+        width: 45%;
+    }
+    .sub-options-common .modfirstbtn .select-option {
+        width: 100%;
+        font-size: 18px;
+        height: auto;
+        padding: 11px;
+        margin: 10px 0;
+        text-align: left;
+        background-position: 98% center;
+        font-family: 'Questrial';
+    }
+    .modfirstbtn #select-option, #select-option1, .select-option {
+        width: auto;
+        height: 65px;
+        background: #FFFFFF;
+        border: 1px solid #D6D6D6;
+        border-radius: 8px;
+        text-align: center;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-family: 'Questrial';
+        font-style: normal;
+        font-weight: 400;
+        font-size: 24px;
+        line-height: 170%;
+        color: #A0A0A0;
+        appearance: none;
+        background: url(../images/6_down_arrow.png) no-repeat;
+        background-position: 90% center;
+        padding: 3px 10px 0 0;
+    }
+    .supoptions-monthly-subs-options {
+        float: left;
+        width: 100%;
+    }
+    .supoptions-monthly-subs-options .boxwrap {
+        max-width: 100%;
+        border-radius: 8px;
+        padding: 15px;
+        background: none;
+        border: 1px solid #D6D6D6;
+        box-shadow: none;
+    }
+    .sc_sp_cont {
+        padding: 3px 0px;
+        float: left;
+        width: 100%;
+    }
+    
+
+    .boxwrap  select::placeholder {
+      font-family: 'Questrial';
+    }
+    .sub-options-common {
+        float: left;
+        width: 100%;
+    }
+    .modfirstbtn #select-option1{
+        width: 90px;
+    }
+    .modfirstbtn #select-option{
+        background: none;
+    }
+    .boxwrap .close:not(:disabled):not(.disabled):hover, .boxwrap .close:not(:disabled):not(.disabled):focus {
+        opacity: 1;
+    }
+    
+    .modfirstbtn #select-option{
+        background: none;
+    
+        width: 90px;
+    }
+    .red_circle .control--radio .control__indicator {
+      border-radius: 50%;
+    }
+    
+    .red_circle .control--radio .control__indicator::after {
+      left: 50%;
+      top: 50%;
+      height: 8px;
+      width: 8px;
+      border-radius: 50%;
+      background: #fff;
+      transform: translate(-50%, -50%);
+    }
+    .red_circle .control--radio input:disabled ~ .control__indicator:after {
+      background: #7b7b7b;
+    }
+    
+    .red_circle .control input:checked:focus ~ .control__indicator {
+      background: #6BCAD2;
+    }
+    .supoptions-monthly-subs-options .boxwrap .check_wrap .control {
+        position: relative;
+        padding-left: 30px;
+        cursor: pointer;
+        font-family: 'Questrial';
+        font-style: normal;
+        font-weight: 400;
+        font-size: 16px;
+        line-height: 160%;
+        color: #A0A0A0;
+        margin-bottom: 0px;
+        display: flex;
+        align-items: center;
+    }
+    .upload_popup .modal-content {
+        background-color: transparent;
+        border: none;
+    }
+   
+    .close-popup {
+        position: absolute;
+        color: #fff;
+        opacity: 1;
+        right: 0;
+        top: 0;
+    }
+    .close-popup span {
+        width: 30px;
+        height: 30px;
+        background-color: #3BA3AC;
+        border-radius: 50%;
+        display: inline-block;
+        line-height: 28px;
+        font-size: 20px;
+    }
+    .close.close-popup:hover {
+        color: #ffffff;
+        text-decoration: none;
+        opacity: 1;
+    }
+    .sub-options-common .modfirstbtn .select-option:focus {
+        width: 100%;
+        font-size: 18px;
+        height: auto;
+        padding: 11px;
+        margin: 10px 0;
+        text-align: left;
+        background-position: 98% center;
+        font-family: 'Questrial';
+        background-color: transparent;
+        border: 1px solid #D6D6D6;
+        color: #A0A0A0;
+        box-shadow: none;
+    }
+
+
+.old_subscription .current_subbox_parent .dot_icon {     display: none !important; }
+.old_subscription .cancel-btn a {     display: none; }
+.old_subscription .current_subbox {     padding: 20px 20px 60px 60px; }
+
+div#iframe-display-setion iframe {
+    width: 100%;
+    height: 665px;
+    border: none;
+}
+.account_content form#myForm {
+    display: inline-block;
+    width: 100%;
+    text-align: center;
+    margin: 0 0 30px 0;
+}
+.account_content button.iframe-submit {
+    float: none;
+    display: inline-block;
+    width: auto;
+    background: #3BA3AC;
+    color: #fff;
+    padding: 15px 18px;
+    border-radius: 4px;
+    border: 2px solid #3BA3AC;
+}
+.account_content button.iframe-submit:hover {
+    color: #3BA3AC;
+    background-color: transparent;
+}
+
+#payment-message{opacity: 1;} 
+div.loading-modal .modal-body {
+    padding: 30px 10px;
+}
+.process-modal p {
+    float: left;
+    width: 100%;
+    margin: 0;
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 22px;
+    line-height: 32px;
+    text-align: center;
+    color: #22263A;
+}
+
+@media(max-width:1700px){
+    .form-righticon{right:25px;}
+    .account_form .form-group .form-control{padding: 17px 20px 17px 50px;}
+    .form-lefticon{    left: 22px;}
+    .account_form .form-group:after{left: 50px;}
+    .account_tab .nav-tabs li {
+        margin-right: 0;
+    }
+    .account_rimg img {
+        width: 148px;
+    }
+    .account_content {
+        padding-top: 30px;
+    }
+    .address_box {
+        padding-top: 30px;
+    }
+    .current_subbox {
+        padding: 75px 20px 60px 45px;
+    }
+	.old_subscription .current_subbox {     padding: 20px 20px 30px 40px; }
+    .account-heading h2 {
+        font-size: 36px;
+        line-height: 45px;
+    }
+    .current_subbox h2 {
+        font-size: 36px;
+        line-height: 38px;
+		min-height: 76px;
+		
+    }
+    .cancel-btn {
+       margin-top: 20px;
+    }
+    .Price h4 {
+        font-size: 20px;
+        line-height: 24px;
+    }
+    .cancel-btn a {
+        padding: 12px 20px;
+        height:55px;
+    }
+    .account_tab li .nav-link {
+        font-size: 22px;
+    }
+    .history_box {
+        padding: 30px 0 100px 0;
+    }
+    .account_form {
+        margin-top: 30px;
+    }
+    .account_divider {
+      padding-bottom: 40px;
+    }
+    .acount_addressbox {
+        padding: 40px;
+    }
+    .acount_addressbox h4 {
+        font-size: 28px;
+        line-height: 34px;
+    }
+    .acount_addressbox p {
+        font-size: 18px;
+       line-height: 28px;
+    }
+    .account_addbtn .edit_btn {
+        padding: 9px 20px;
+    }
+    .billing-infobtn {
+        margin-top: 52px;
+    }
+    .account_table .view-btn {
+        width: 46px;
+        height: 46px;
+        padding: 13px;
+        line-height: 11px;
+    }
+    .account_tablebtn .btn-track {
+        padding: 12px;
+    }
+    .account_table .table thead tr th:nth-child(1) {
+        width: 217px;
+    }
+    .account_table .table thead tr th:nth-child(2) {
+        width: 82px;
+    }
+    .view-table tr td {
+        background: #FAFAFA;
+        padding: 14px 50px !important;
+    }
+}
+
+@media(max-width:1400px){
+    .account_tab .nav-tabs li {
+        margin-right: 0;
+    }
+    .account_rimg img {
+        width: 173px;
+    }
+    .account_content {
+        padding-top: 30px;
+    }
+    .address_box {
+        padding-top: 30px;
+    }
+    .current_subbox {
+        padding: 75px 20px 60px 45px;
+    }
+    .account-heading h2 {
+        font-size: 32px;
+        line-height: 40px;
+    }
+    .current_subbox h2 {
+        font-size: 32px;
+        line-height: 37px;
+        margin-bottom: 5px;
+        position: relative;
+        z-index: 9;
+    }
+    .cancel-btn {
+       margin-top: 20px;
+    }
+    .Price h4 {
+        font-size: 20px;
+        line-height: 24px;
+    }
+    .cancel-btn a {
+        padding: 12px 20px;
+        height:55px;
+    }
+    .account_tab li .nav-link {
+        font-size: 20px;
+    }
+    .history_box {
+        padding: 30px 0 60px 0;
+    }
+    .account_form {
+        margin-top: 30px;
+    }
+    .account_divider {
+      padding-bottom: 40px;
+    }
+    .acount_addressbox {
+        padding: 40px;
+    }
+    .acount_addressbox h4 {
+        font-size: 28px;
+        line-height: 34px;
+    }
+    .acount_addressbox p {
+        font-size: 18px;
+       line-height: 28px;
+    }
+    .account_addbtn .edit_btn {
+        padding: 9px 20px;
+    }
+    .account_tab li .nav-link {
+        margin-bottom: 20px;
+    }
+    .billing-rside p {
+        font-size: 20px;
+    }
+    .billing-rside h4 {
+       font-size: 15px;
+    }
+    .billing-infobtn {
+        margin-top: 28px;
+    }
+    .billing-rside h4 {
+        margin-bottom: 0;
+    }
+    .billing_method {
+        padding-top: 40px;
+        padding-bottom: 70px;
+    }
+    .view-textside h4 {
+       font-size: 18px;
+        line-height: 16px;
+    }
+    .account_table .view-btn {
+        width: 36px;
+        height: 36px;
+        padding: 8px;
+    }
+    .account_tablebtn .btn-track {
+        padding: 7px 10px;
+        font-size: 14px;
+    }
+    .account_table .table thead tr th:nth-child(1) {
+        width: 188px;
+    }
+    td.price-viewbox {
+       font-size: 15px;
+        line-height: 18px;
+    }
+    .account_table .table {
+        margin-top: 20px;
+    }
+    .account_table .table th {
+        padding: 20px 30px 0px;
+    }
+	
+	.billing_box{min-height:270px;}
+}
+@media(max-width:1199px){
+    .current_subbox h2 {
+        font-size: 30px;
+        line-height: 35px;
+    }
+    .current_subbox h5 {
+        font-size: 16px;
+        line-height: 20px;
+		min-height:20px;
+   }
+   .account_tab li .nav-link {
+    font-size: 16px;
+    }
+.nav-tabs .dashboard_btn .nav-link{width:160px;}
+   .cancel-btn a {
+    padding: 15px 20px;
+    height: 49px;
+    font-size: 16px;
+}
+.account_tab .nav-tabs li {
+    margin-right: 0;
+}
+.account_tab li .nav-link {
+    margin-bottom: 18px;
+}
+.account-heading h2 {
+    font-size: 30px;
+    line-height: 38px;
+}
+.current_subbox {
+    padding: 70px 20px 43px 20px;
+}
+.account_rimg img {
+    width: 138px;
+}
+.cancel-btn a {
+    padding: 7px 12px;
+    height: auto;
+    font-size: 15px;
+    width: 100%;
+    max-width: 104px;
+}
+.cancel-btn {
+   width: 100%;
+}
+.Price h4 {
+  margin-top: 24px;
+}
+
+.account_form .form-group .form-control {
+    padding: 10px 20px 10px 47px;
+    height: 52px;
+    font-size: 16px;
+}
+.form-righticon {
+    right: 25px;
+    top: 0;
+    bottom: 0;
+    margin: auto;
+    height: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.form-lefticon {
+    position: absolute;
+    top: 0px;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    }
+    .account_form .form-group:after {
+       top: 9px;
+    }
+    .billing_box {
+        padding: 20px;
+    }
+    .billing-rside h4 {
+        font-size: 13px;
+    }
+    .billing-rside p {
+        font-size: 16px;
+    }
+    .billing-infobtn {
+        margin-top: 10px;
+    }
+    .billing-infobtn .btn {
+        padding: 13px 12px;
+        font-size: 12px;
+    }
+    .billing_upbox a {
+        width: 80px;
+        height: 80px;
+       line-height: 80px;
+    }
+    .billing_upbox a img {
+        width: 30px;
+    }
+    .billing_method {
+       padding-bottom: 40px;
+    }
+    table.table_fullwidth tr td {
+        padding: 10px 30px;
+    }
+    .current_subbox {
+        min-height: 290px;
+    }
+	.old_subscription .current_subbox {     padding: 20px 20px 30px 30px; }
+    
+}
+@media(max-width:991px){
+    .account_tab .nav-tabs li {
+        margin-right: 0;
+    }
+	.account_tab li.nav-item.desktopmenu {
+		display: none;
+	}
+	.new_menu-desk {
+		display: block;
+	}
+    .account_tab li .nav-link {
+        margin-bottom: 2px;
+    }
+    .nav-tabs .dashboard_btn .nav-link {
+        padding: 8px 11px;
+       width: 151px;
+        height: 48px;
+    }
+    .account_tab .nav-tabs {
+        justify-content: center;
+    }
+    .account_tab li .nav-link svg {
+        margin: 0;
+        margin-bottom: 4px;
+        height: 21px;
+        margin-top: 0;
+    }
+    .account-heading h2 {
+        font-size: 22px;
+        line-height: 34px;
+    }
+    .account-button a {
+        padding: 12px 15px;
+        font-size: 14px;
+    }
+    .current_subbox {
+        padding: 60px 20px 43px 20px;
+    }
+    .current_subbox h2 {
+        font-size: 30px;
+        line-height: 36px;
+    }
+    .current_subbox h5 {
+        font-size: 14px;
+        line-height: 19px;
+    }
+    .Price h4 {
+        margin-top: 22px;
+    }
+    .cancel-btn {
+        margin-top: 20px;
+    }
+    .account_rimg img {
+        width: 184px;
+    }
+    .cancel-btn {
+        width: 100%;
+    }
+    .dot_icon a {
+        width: 32px;
+        height: 32px;
+        line-height: 32px;
+    }
+    .drop-box ul {
+        padding: 15px 20px;
+        margin:0px;
+    }
+    .drop-box {
+        height: auto;
+    }
+    .upload_img {
+        width: 100px;
+        height: 100px;
+        line-height:100px;
+    }
+    .account_tab .account-button  button.nav-link {
+        padding: 7px 20px;
+        font-size: 14px;
+       
+    }
+   
+    .account_tabscroll {
+        overflow: auto;
+    }
+    .account_tab ul.nav-tabs.manage_sub {
+        flex-wrap: nowrap;
+        width: 940px;
+    }
+    .acount_addressbox {
+        padding: 25px;
+    }
+    .acount_addressbox h4 {
+        font-size: 24px;
+        line-height: 30px;
+    }
+    .acount_addressbox p {
+        font-size: 16px;
+        line-height: 27px;
+    }
+    .account_addbtn {
+        margin-top: 18px;
+    }
+    .billing-infobtn {
+        margin-top: 32px;
+    }
+    .billing_upbox {
+        padding: 30px;
+    }
+    .account_table .table th {
+        padding: 15px 15px 0px;
+    }
+    .account_table .table thead tr th {
+        font-size: 15px;
+        
+    }
+    table.table_fullwidth tr td {
+        padding: 8px 15px;
+        font-size: 14px;
+    }
+    .account_table .table {
+       margin-top: 0px;
+      
+    }
+    .account_table .table thead tr th:nth-child(1) {
+        width: 111px;
+    }
+    .account_table .table thead tr th:nth-child(3) {
+        width: 346px;
+        text-align: center;
+    }
+    .account_tablebtn .btn-track {
+        padding: 7px 6px;
+        font-size: 12px;
+        
+    }
+    .account_table .view-btn {
+        width: 32px;
+        height: 32px;
+        padding: 7px;
+    }
+    .account_table .view-btn svg {
+        width: 17px;
+    }
+    .view-table tr td {
+        background: #FAFAFA;
+        padding: 8px 25px !important;
+    }
+    .view-textside h4 {
+        font-size: 16px;
+        line-height: 16px;
+    }
+    .view-table tr td:nth-child(1) {
+        width: 365px;
+    }
+    .history_box {
+        padding: 30px 0 30px 0;
+    }
+    .account_box .account_tab .account_tabscroll ul li span.mob-nav {
+        display: block;
+        line-height: 20px;
+        font-size: 12px;
+        text-transform: uppercase;
+        width: 100%;
+    }
+    .account_box .account_tab .account_tabscroll ul li.nav-item.mob_none {
+        display: none;
+    }
+    .account_box > .container {
+        max-width: 100%;
+        width: 100%;
+        padding: 0 15px;
+        float: left;
+    }
+    .account_tab .nav-tabs .nav-link.active:after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        border-bottom: 4px solid #6BCAD2;
+        bottom: 0;
+        bottom: initial;
+        top: 0;
+    }
+    .account_divider {
+        border-bottom: 0;
+    }
+    .account_box .account_tab .account_tabscroll {
+        width: 100%;
+        overflow: visible;
+        position: fixed;
+        right: 0;
+        background: rgb(220 239 241);
+        padding: 0px 24px;
+        bottom: 0;
+        margin-left: 0;
+        z-index: 9999;
+        padding-bottom: 10px;
+    }
+    .account_box .account_tab .account_tabscroll ul li button {
+        width: auto;
+        height: auto;
+        margin: 0;
+    }
+    .account_box .account_tab .account_tabscroll ul {
+        width: 100%;
+        border: 0;
+    }
+    .account_box .account_tab .account_tabscroll ul {
+        width: 100%;
+    }
+    .account_divider {
+        border-bottom: 0;
+    }
+    .account_tab ul.nav-tabs.manage_sub {
+        flex-wrap: nowrap;
+        width: 100%;
+    }
+    .account_box .account_tab {
+        display: flex;
+        flex-direction: column-reverse;
+    }
+    .account_box .account_tab .account_tabscroll ul li span {
+        display: none;
+    }
+    svg.mob-icon {
+        display: block;
+    }
+    svg.desk-icon {
+        display: none;
+    }
+    .account_box .account_tab .account_tabscroll ul li button {
+        padding-top: 15px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+    .account_box .account_tab .account_tabscroll ul li button#dashboard-tab {
+        background-color: #2d9199;
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        align-items: center;
+    }
+    .account_box .account_tab .account_tabscroll ul li.nav-item.dashboard_btn {
+        display: flex;
+        align-items: center;
+        padding-top: 10px;
+    }
+    .account_box {
+        padding: 0px 0 70px 0;
+    }
+    .account_table .table {
+        border-top: 2px solid #3BA3AC;
+    }
+    header.nvisionu_head nav.navbar.navbar-expand-lg {
+        padding-top: 48px;
+    }
+    a.nav-link.alias-link-common.get_start_mob {
+        background: #3BA3AC;
+        color: #fff;
+        padding: 12px 10px;
+        border-radius: 4px;
+        border: 2px solid #3BA3AC;
+        display: block;
+        position: absolute;
+        top: 42px;
+        right: 0;
+        font-family: 'Generica';
+        text-transform: uppercase;
+        font-weight: 700;
+        font-size: 14px;
+        line-height: 16px;
+    }
+    header.define_float.sectionShow.i-am-header.nvisionu_head button.navbar-toggler {
+        position: absolute;
+        left: 0;
+        right: initial;
+        top: 40px;
+        background-image: initial;
+        width: auto;
+        max-width: initial;
+        padding-left: 0;
+    }
+    header.define_float.sectionShow.i-am-header.nvisionu_head button.navbar-toggler span.navbar-toggler-icon {
+        display: inline-block;
+        width: auto;
+        font-family: 'Generica';
+        text-transform: uppercase;
+        font-size: 14px;
+        line-height: 16px;
+        font-weight: 700;
+        padding: 12px 29px;
+        height: auto;
+        color: #3BA3AC;
+        border: 2px solid #3BA3AC;
+        border-radius: 4px;
+    }
+    .account_tab .account-button  button.nav-link {
+        padding: 7px 20px;
+        font-size: 16px;
+        line-height: 27px;
+    }
+    .old_subscription {
+        padding: 0 0px;
+        padding-bottom: 20px;
+    }
+    .account_tab .account_content .account-topbar .account-button ul {
+        justify-content: center;
+    }
+    .account_tab .account-button .nav-tabs li {
+        margin: 0 5px;
+        position: relative;
+    }
+    .account_box .account_tab .account_tabscroll ul li button#dashboard-tab svg {
+        margin: 0;
+        height: 25px;
+    }
+    .current_subbox h2, .current_subbox h5, .Price, .cancel-btn {
+        position: relative;
+        z-index: 9;
+    }
+    header .container {
+        max-width: 100%;
+    }
+    body.other_pages header {
+        position: relative;
+        background-color: #F0FAFB;
+    }
+    header.nvisionu_head .container {
+        max-width: 100%;
+    }
+    header.nvisionu_head .container {
+        max-width: 100%;
+    }
+    header.define_float.sectionShow.i-am-header.nvisionu_head {
+        padding: 0 15px;
+    }
+    header.define_float.sectionShow.i-am-header.nvisionu_head {
+        padding: 0 15px;
+    }
+    .account_body header.define_float.sectionShow.i-am-header.nvisionu_head {
+        background-color: transparent;
+    }
+    .account_body header.nvisionu_head div.navbar-collapse {
+        background-color: transparent;
+    }
+	
+	.old_subscription .current_subbox {     padding: 20px; }
+   
+}
+@media(max-width:767px){
+/*     .account_tab ul.nav-tabs.manage_sub {
+        flex-wrap: nowrap;
+        width: 800px;
+    }
+    .account_tab .nav-tabs li {
+        margin-right: 18px;
+    } */
+    .account_tab li .nav-link svg {
+        margin-right: 0px;
+    }
+    .account-topbar {
+       flex-direction: column;
+        width: 100%;
+    }
+    .account-heading h2 {
+        font-size: 28px;
+        line-height: 34px;
+        margin-bottom: 27px;
+    }
+    .account_uploadbox {
+        padding: 40px 15px;
+    }
+    .account-heading h2 {
+        margin-bottom: 0;
+    }
+    .account-topbar {
+        margin-bottom: 40px;
+    }
+    .old_subscription .account-topbar {
+        margin-bottom: 0px;
+    }
+    .old_subscription {
+        padding-bottom: 20px;
+    }
+    .account-button {
+        margin-top: 30px;
+        display: inline-block;
+    }
+    .old_subscription .row {
+        margin-top: 30px;
+    }
+    .account_tab li .nav-link {
+        margin-bottom: 12px;
+    }
+    .form-groups-check .custom-checkbox {
+        margin-right: 3px;
+    }
+    .account_form label.custom-control-label {
+        font-size: 14px;
+     }
+     .account_form label.custom-control-label {
+        padding-left: 3px;
+    }
+    .form-groups-check {
+        margin-top: 0;
+    }
+    .account_divider {
+        padding-bottom: 30px;
+    }
+    .acount_addressbox {
+        margin-top: 20px;
+    }
+   .cstm-radiobtn {
+        margin-left: 0px;
+    }
+    .add_newbtn .btn {
+        font-size: 16px;
+       padding: 13px 14px;
+    }
+    .billing_method .account-heading {
+        margin-bottom: 30px;
+    }
+    .acount_addressbox h4 {
+        font-size: 20px;
+        line-height: 25px;
+    }
+    .acount_addressbox p {
+        font-size: 14px;
+        line-height: 24px;
+    }
+    .view-table tr td {
+       padding: 3px 8px !important;
+    }
+    .view-textside h4 {
+        font-size: 14px;
+        margin:0;
+    }
+    .view-textside p{margin:5px 0 0 0;}
+    .account_table .table thead tr th:nth-child(3) {
+        width: 424px;
+    }
+    .history_box {
+        padding: 30px 0 0px 0;
+    }
+    .view-textside {
+        margin-left: 10px;
+		width: calc(100% - 50px); 
+    }
+    .account_table .table th {
+        padding: 8px 15px 0px;
+    }
+    table.table_fullwidth tr td {
+        padding: 8px 8px;
+    }
+    .view-table tr td:nth-child(1) {
+        width: 400px;
+    }
+    .boxwrap {
+       max-width: 353px;
+        width: 100%;
+    }
+    .drop-box {
+        top: 55px;
+    }
+    .boxwrap h5 {
+        font-size: 24px;
+        line-height: 30px;
+    }
+    .account_box .account_tab .account_tabscroll ul li span.mob-nav {
+        display: block;
+        line-height: 20px;
+        font-size: 12px;
+        text-transform: uppercase;
+    }
+    .account-heading h2 {
+        font-size: 40px;
+        line-height: 56px;
+        text-align: center;
+    }
+    header.define_float.sectionShow.i-am-header.nvisionu_head .mobile_logo img {
+        width: 125px;
+    }
+    .account-button {
+        margin-top: 15px;
+        display: inline-block;
+        width: calc(100% + 48px);
+    }
+    .old_subscription .account_content {
+        padding-top: 0;
+    }
+    .account_content .account_form.account_divider .form-groups-check .custom-control.custom-checkbox:first-child {
+        margin-right: 20px;
+    }
+
+    .history_box .table-responsive thead { display: none; }
+    div#history .account-heading h2 { margin-bottom: 30px; }
+    .history_box .account_table { float: left; width: 100%; background: #FFFFFF; border-top: 3px solid #3BA3AC; }
+    table.order_maintable { display: block; }
+    table.order_maintable tr { float: left; width: 100%; display: -webkit-box; display: -moz-box; display: -ms-flexbox; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; -ms-flex-wrap: wrap; flex-wrap: wrap; padding: 4px 0 12px 0; }
+    table.table_fullwidth tr td.order_td { float: left; width: 40% !important; order:1;}
+    table.table_fullwidth tr td.status_td { float: left; width: 30% !important;  order: 3; text-align: right;}
+    table.table_fullwidth tr  td.ship_td { float: left; width: 50% !important; order: 4; text-align: left;}
+    table.table_fullwidth tr td.total_td { float: left; width: 30% !important; order: 2; text-align: left; }
+    table.table_fullwidth tr td.view_td { float: left; width: 50% !important; order: 5; text-align: right; display: -webkit-box; display: -moz-box; display: -ms-flexbox; display: -webkit-flex; display: flex; -webkit-box-align: end; -moz-box-align: end; -webkit-align-items: flex-end; -ms-flex-align: end; align-items: flex-end; padding-bottom: 17px; }
+    table.table_fullwidth tr td.view_td .total_box {float: right; }
+    table.table_fullwidth tr td:before { content: attr(data-label); position: relative; float: left; width: 100%; margin: 0; font-family: 'Questrial'; font-style: normal; font-weight: 400; font-size: 14px; line-height: 24px; color: #A0A0A0; }
+    .account_table .view-btn{margin-left: 5px;}
+    .view-imgside img{width:50px; height:50px;}
+    .view-table tr:first-child td { padding-top: 12px !important; }
+    .view-table tr:last-child td { padding-bottom: 12px !important; }
+}
+
+@media(max-width:575px){
+.cstm-radiobtn {
+    margin-top: 15px;
+ }
+ a.nav-link.alias-link-common.get_start_mob {
+    font-size: 12px;
+}
+header.define_float.sectionShow.i-am-header.nvisionu_head button.navbar-toggler span.navbar-toggler-icon {
+    font-size: 12px;
+}
+a.nav-link.alias-link-common.get_start_mob {
+    padding: 9px 10px;
+}
+header.define_float.sectionShow.i-am-header.nvisionu_head button.navbar-toggler span.navbar-toggler-icon {
+    padding: 9px 29px;
+}
+footer.footer_section.define_float.sectionShow .top_footer_sec.define_float .row {
+    width: 100%;
+    float: left;
+    margin: auto;
+}
+}
+
+
+@media(max-width:480px){
+
+    .account-button a {
+        padding: 9px 9px;
+        font-size: 11px;
+    }
+    .account-button a {
+        padding: 12px 17px;
+        font-size: 12px;
+    }
+    .account_tab .account-button  button.nav-link {
+        padding: 5px 14px;
+        font-size: 16px;
+        line-height: 27px;
+    }
+
+    #payment-message .modal-dialog {
+        max-width: 95%;
+    }
+    
+}
+@media only screen and (max-width: 400px) {
+    .account_tab .account-button .nav-tabs li {
+        margin-bottom: 15px;
+    }
+    .account_rimg img {
+        width: 174px;
+        height: auto;
+    }
+    .account_content .account_form.account_divider .form-groups-check .d-flex.align-items-center {
+        flex-wrap: wrap;
+    }
+    .account_content .account_form.account_divider .form-groups-check .d-flex.align-items-center .custom-control.custom-checkbox {
+        width: 100%;
+        margin-bottom: 10px;
+    }
+	
+	header.define_float.sectionShow.i-am-header.nvisionu_head button.navbar-toggler span.navbar-toggler-icon { font-size:11px;    padding: 9px 0;     width: 80px; }
+	a.nav-link.alias-link-common.get_start_mob {     padding: 9px 0;     width: 80px;     text-align: center; font-size:11px;}
+	.account_tab .account-button button.nav-link{    font-size: 14px;    padding: 5px 10px;}
+}
+@media(max-width:374px){
+
+    .account-button a {
+        padding: 9px 9px;
+        font-size: 11px;
+    }
+    .account_tab .account-button .nav-tabs li {
+        margin-right: 0px;
+      margin-bottom: 10px;
+    }
+    header.define_float.sectionShow.i-am-header.nvisionu_head button.navbar-toggler {
+        padding: 0;
+    }
+    a.nav-link.alias-link-common.get_start_mob {
+        right: 0;
+    }
+    header.define_float.sectionShow.i-am-header.nvisionu_head button.navbar-toggler span.navbar-toggler-icon {
+		padding: 9px 0;
+		width: 75px;
+	}
+    a.nav-link.alias-link-common.get_start_mob {
+		padding: 9px 0;
+		width: 75px;
+	}
+    header.define_float.sectionShow.i-am-header.nvisionu_head .mobile_logo img {
+        width: 105px;
+    }
+    .account_box .account_tab .account_tabscroll {
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+    .account_box .account_tab .account_tabscroll ul li span.mob-nav {
+        font-size: 10px;
+    }
+    .account_box .account_tab .account_tabscroll ul li button#dashboard-tab {
+        width: 46px;
+        height: 46px;
+    }
+    .account-heading h2 {
+        font-size: 34px;
+        line-height: 50px;
+        text-align: center;
+    }
+	.account_tab .account-button button.nav-link{font-size:13px;}
+
+    
+}
+
+button.autoship-edit.btn.edit {
+    background: #005995;
+    color: white;
+    border: 1px solid #005995;
+    margin: 6px 0px 4px 0px;
+    padding: 6px 11px 4px 11px;
+    border-radius: 5px;
+    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.data-info-btns .btn.cancel {
+    background: #cf2e3f;
+    color: #fff;
+    transition: 0.4s ease all;
+    border: 1px solid #cf2e3f;
+    font-size: 13px;
+    text-transform: uppercase;
+    font-weight: 800;
+    width: 90px;
+	padding: 6px 11px 4px 11px;
+}
+input.autoship-update-btn, button.autoship-edit.btn.edit {
+    background: #005995;
+    color: white;
+    border: 1px solid #005995;
+    margin: 6px 0px 4px 0px;
+    padding: 6px 11px 4px 11px;
+    border-radius: 5px;
+    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 800;
+    width: 90px;
+}
+
+td#accordion1 .active {
+    transform: rotate(180deg);
+    -webskit-transform: rotate(180deg);
+    -moz-transform: rotate(180deg);
+    -o-transform: rotate(180deg);
+} 
+
+.table-list-outer .data-info-table {
+    justify-content: space-between;
+}
+.data-info-table {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    padding: 15px;
+}
+.table-list-outer .product-img-phy {
+    justify-content: unset;
+}
+.product-img-phy {
+    float: left;
+    width: 15%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.product-img-phy img {
+    float: left;
+    max-width: 100%;
+    display: inline-block;
+}
+
+.product-img-phy h5 {
+    font-size: 18px;
+    margin: 0;
+    font-weight: 900;
+    font-family: 'Circe Extra';
+    margin-left: 20px;
+}
+
+.autoship-item-input-value, .autoship-item-input-value1 {
+    width: 100px;
+    height: 32px;
+    background: rgba(6, 61, 40, 0.03);
+    border: 1px solid rgba(6, 61, 40, 0.04);
+    border-radius: 2px;
+    display: flex;
+    justify-content: space-between;
+}
+.autoship-item-input-value1 {
+    margin: 4px 17px 4px;
+}
+
+span.autoship-items-decrement {
+    color: #005890;
+    font-size: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 8px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.autoship-item-input-value1 input {
+    font-style: normal;
+    font-weight: 500;
+    font-size: 16px;
+    line-height: 21px;
+    text-align: center;
+    text-transform: uppercase;
+    color: #212121;
+    width: 40px;
+    padding: 6px 8px;
+    height: auto;
+    background: transparent;
+    border: 0;
+    font-family: 'Circe';
+}
+
+span.autoship-items-increment {
+    color: #005890;
+    font-size: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 8px;
+    font-weight: 800;
+    cursor: pointer;
+}
+a.remove-item {
+    background: #cf2e3f;
+    color: #ffff;
+    padding: 7px 11px 6px 11px;
+    border-radius: 5px;
+    border: 1px solid #cf2e3f;
+    text-transform: uppercase;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+
+@media (max-width:767px){
+	.subscription-table-new tr.accordion-toggle td { display: block; text-align: right; padding: 8px; font-size: 15px; } 
+	.subscription-table-new tr.accordion-toggle td::before { content: attr(data-label); float: left; font-weight: bold; text-transform: uppercase;padding-right: 15px; } 
+	.data-info-btns .btn.cancel { margin: 0px 0 0 5px; float: left; }
+	input.autoship-update-btn, button.autoship-edit.btn.edit { margin: 0px 0 0; float: left; }
+	.data-info-btns { float: left; width: 100%;}
+	.subscription-table-new tr.accordion-toggle td.butns_edit-cancel { 	float: left; 	width: 80%; }
+	.subscription-table-new tr.accordion-toggle td.expand-button { position: relative; float: left; width:20%; }
+	/* .subscription-table-new tr.accordion-toggle td.expand-button img { display: none; } */
+	/* .subscription-table-new tr.accordion-toggle td.expand-button::after { content: 'View Product'; position: relative; top: 50%; background: #3ba3ac; color: #fff; transition: 0.4s ease all; border: 1px solid #3ba3ac; font-size: 13px; text-transform: uppercase; font-weight: 800; width: max-content; padding: 6px 11px 4px 11px; border-radius: 4px; left: 0; right: 0; margin: 0 auto; display: inline-block; } */
+	.data-info-table{padding:0px;}
+	.product-img-phy h5 { width: calc(100% - 70px); }
+	.product-img-phy img { width: 70px; }
+	.product-img-phy { width: 100%; }
+	.butns_edit-cancel a.btn.cancel.update-autoship-cancel { display: none; }
+	.butns_edit-cancel .data-info-btns a.btn.cancel.update-autoship-cancel { display: inline-block; }
+	.update-autoship input.form-control { margin: 0 0 5px; }
+	.subscription-table-new .table th, .subscription-table-new .table td{padding:8px;}
+}
+
+@media (max-width:414px){
+	.product-img-phy h5 { width: calc(100% - 50px); }
+	.product-img-phy img { width: 50px; }
+	.data-info-btns { float: left; width: 100%; text-align: center; }
+	input.autoship-update-btn, button.autoship-edit.btn.edit { margin: 0px 0 0; }
+	.data-info-btns .btn.cancel { margin: 0px 0 0 5px; }	
+}
+/*End Account Management*/

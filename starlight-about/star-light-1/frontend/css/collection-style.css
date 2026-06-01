@@ -1,0 +1,412 @@
+.accordion-btn button.filter-button:hover {
+    color: #3ba3ac;
+    background-image: url(../images/plus-new.svg);
+}
+.collection-pack li a:hover {
+    color: #3ba3ac;
+}
+.collection-page{
+	padding-top:70px;
+	padding-bottom:140px;
+	border-top: 1px solid #D6D6D6;
+}
+.collection-page-outer h1{
+	font-family: 'Generica';
+	font-style: normal;
+	font-weight: 400;
+	font-size: 92px;
+	line-height:110px;
+   letter-spacing: -0.03em;
+   text-transform: uppercase;
+   color: #22263A;
+   text-align: center;
+}
+.collection-pack {
+	display: flex;
+	justify-content: center;
+	padding-top:30px;
+	width:100%;
+	float: left;
+}
+.collection-pack li {
+	font-family: 'Questrial';
+	font-style: normal;
+	font-weight: 400;
+	font-size: 16px;
+	line-height:24px;
+	color: #22263A;
+	margin-right:15px;
+}
+.collection-pack li a{
+	color: #22263A;
+}
+
+.collection-page-outer .accordion ul li label{
+	font-size:18px;
+	line-height:28px;
+	color:#22263A;
+	padding: 10px;
+	font-weight:400; 
+	font-family: 'Questrial';
+	font-style: normal;
+	margin: 0
+}
+.collection-page-outer .accordion ul li {
+	display: flex;
+}
+.collection-page-outer .accordion ul li{
+	border-bottom:1px solid #D6D6D6;
+}
+.collection-page-outer .accordion .card-body {
+    padding: 0;
+}
+ 
+.collection-page-outer button.btn.btn-link.btn-block.text-left {
+    font-family: 'Generica';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 30px;
+    line-height:36px;
+    letter-spacing: -0.03em;
+    text-transform: uppercase;
+    color: #22263A;
+    border-bottom:2px solid #D6D6D6;
+    padding: 30px 0px;
+
+}
+span.card-body-outer {
+    position: relative;
+    top: 16px;
+}
+.check{
+	background: red;
+    opacity: 0;
+    position: absolute;
+    width: 15px;
+    height: 15px;
+    z-index: 22;
+}
+span.card-body-inner {
+    display: block;
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+     border: 1px solid #6bcad2;
+}
+span.card-body-inner svg{
+	position: absolute;
+    top: 0px;
+    left: -1px;
+}
+span.card-body-outer input:checked ~ span.card-body-inner {
+    background-color:#6bcad2;
+}
+.collection-page-outer button.btn.btn-link.btn-block.text-left.collapsed.text {
+    border-bottom: 1px solid transparent;
+}
+.collection-page-outer button.btn.btn-link.btn-block.text-left:hover{
+	text-decoration: none;
+}
+.btn-link:focus, .btn-link.focus {
+     text-decoration:none;
+     outline: none;
+     box-shadow: none;
+}
+.card-header{
+	background-color: #fff;
+	border: none;
+	padding: 0;
+}
+.price-range-slider {
+  width: 100%;
+  float: left;
+  padding: 10px 0px;
+}
+.price-range-slider .range-value {
+  margin: 0;
+}
+.price-range-slider .range-value input {
+  width: 100%;
+  background: none;
+  color: #000;
+  font-size: 16px;
+  font-weight: initial;
+  box-shadow: none;
+  border: none;
+  margin: 15px 0 18px 0;
+}
+.price-range-slider .range-bar {
+  border: none;
+  background: #000;
+  height: 3px;
+  width: 100%;
+  margin-left:0px;
+}
+.price-range-slider .range-bar .ui-slider-range {
+  background: #06b9c0;
+}
+.price-range-slider .range-bar .ui-slider-handle {
+  border: none;
+  border-radius: 25px;
+  background: #fff;
+  border: 2px solid #06b9c0;
+  height: 17px;
+  width: 17px;
+  top: -0.52em;
+  cursor: pointer;
+  margin-left: 0;
+}
+.price-range-slider .range-bar .ui-slider-handle + span {
+  background: #06b9c0;
+}
+.collection-page button.btn.btn-link.btn-block::after{
+    position:absolute;
+    content: ' ';
+    width: 40px;
+    height:40px;
+    background-image: url(../images/plus.svg);
+   background-repeat: no-repeat;
+    right:0;
+    background-position: center;
+    background-size:24px;
+}
+.collection-page .accordion{
+	width:347px;
+	margin: initial;
+	padding-top:70px;
+	float: left;
+}
+.collection-page .card{
+	border: none;
+}
+.package-box img{
+	width:100%;
+	border-radius:4px;
+}
+.package-box-outer {
+    width: calc(100% - 347px);
+    float: left;
+    padding: 0 0 0 30px;
+}
+.package-box {
+    padding-top: 70px;
+}
+.package-box h5{
+	font-family: 'Questrial';
+	font-style: normal;
+	font-weight: 400;
+	font-size: 24px;
+	line-height:36px;
+    text-align: center;
+    color: #22263A;
+    text-align: center;
+    margin-top:25px;
+    margin-bottom:0;
+}
+.package-box h4{
+	font-family: 'Questrial';
+	font-style: normal;
+	font-weight: 400;
+	font-size: 30px;
+	line-height:45px;
+	text-align: center;
+	background: linear-gradient(90deg, #26255E 0%, #6BCAD2 100%);
+	-webkit-background-clip: text;
+	-webkit-text-fill-color: transparent;
+	background-clip: text;
+	text-fill-color: transparent;
+	margin-top:10px;
+	margin-bottom:5px;
+}
+.package-box .package-btn{
+   width: 156px;
+   height: 52px;
+   background: linear-gradient(90deg, #26255E 0%, #6BCAD2 100%);
+   border-radius: 4px;
+   font-family: 'Generica';
+   font-style: normal;
+   font-weight: 700;
+   font-size: 16px;
+   line-height:22px;
+   text-align: center;
+   letter-spacing: 0.03em;
+   text-transform: uppercase;
+	color: #FFFFFF;
+	padding:15px 25px;
+    display: flex;
+    margin: 0 auto;
+    margin-top:30px;
+    margin-bottom:10px;
+    transition: all ease 0.3s;
+}
+.package-box .package-btn:hover{
+	 background: linear-gradient(90deg, #6BCAD2 0%, #26255E 100%);
+}
+.package-box ul li img{
+	width: 15px;
+	height: 15px;
+}
+.package-box ul{
+	display: flex;
+	justify-content: center;
+}
+.package-box .more-pack {
+    font-family: 'Questrial';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 14px;
+    line-height: 21px;
+    text-align: center;
+    background: linear-gradient(90deg, #26255E 0%, #6BCAD2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-fill-color: transparent;
+    display: flex;
+    justify-content: center;
+    margin: 20px 0 0 0;
+}
+.accordion-btn button.filter-button {     float: left;     width: 100%;     margin: 0;     text-align: left;     padding: 0;     font-family: 'Generica';     font-style: normal;     font-weight: 400;     font-size: 30px;     line-height: 36px;     letter-spacing: -0.03em;     text-transform: uppercase;     color: #22263A;     background-repeat: no-repeat;     background-position: right center;     background-size: 25px;     background-image: url(../images/plus.svg);     border: none;     cursor: pointer; }
+.accordion-btn {     margin: 0 0 30px 0;     padding: 0 0 30px 0;     border-bottom: 1px solid #D6D6D6; }
+.accordion-btn:last-child {     margin: 0;     padding: 0;     border-bottom: none; }
+.package-box-inner {     position: relative; }
+a.full-div-pack {     position: absolute;     left: 0;     top: 0;     width: 100%;     height: calc(100% - 20px);     font-size: 0;     cursor: pointer; }
+.package-box .more-pack:hover {
+    color: #00165A;
+    background: inherit;
+    -webkit-text-fill-color: inherit;
+}
+.package-box-inner:hover .more-pack {
+    color: #00165A;
+    background: inherit;
+    -webkit-text-fill-color: inherit;
+}
+.package-box-inner:hover h5 {
+    color: #3ba3ac;
+}
+.accordion-btn 
+ button.actives.filter-button {
+    color: #3ba3ac;
+    background-image: url('https://uat-ecommerce.nvu-dev.com/frontend/images/plus-new.svg');
+}
+
+div.comg_son {     position: absolute;     left: 0;     top: 0;     color: #fff;     background: linear-gradient(90deg, #26255E 0%, #6BCAD2 100%);     border-radius: 4px;     padding: 3px 10px;     float: left;     width: auto; }
+div.comg_son p {     margin: 0;     color: #fff;     font-family: 'Generica';     font-style: normal;     font-weight: 600;     text-transform: uppercase;     float: left;     width: auto; }
+
+
+@media only screen and (max-width:1600px){
+.package-box h5{ 	font-size:22px; 	line-height:34px; }
+div.comg_son p{font-size:14px;}
+}
+@media only screen and (max-width:1400px){
+ .package-box h5 {     font-size: 20px;     line-height: 32px; }
+ .collection-page-outer h1{    font-size: 70px;     line-height: 90px;}
+ .accordion-btn button.filter-button{font-size: 26px;     line-height: 30px; background-size: 22px;}
+ .collection-page .accordion{width: 280px;}
+ .package-box-outer{    width: calc(100% - 280px);  padding: 0 0 0 25px;}
+ .accordion-btn {     margin: 0 0 25px 0;  padding: 0 0 25px 0;}
+ .package-box h4{font-size: 24px;     line-height: 36px;}
+}
+@media only screen and (max-width:1199px){
+.collection-page-outer h1 {     font-size: 60px;     line-height: 70px; }
+.package-box {     padding-top: 50px;  }
+.collection-page-outer button.btn.btn-link.btn-block.text-left {     font-size: 26px;     line-height: 32px;     padding: 20px 0px; }
+.collection-page {     padding-bottom: 100px; }
+.package-box h5 {     font-size: 18px;     line-height: 28px;     margin-top:20px;  }
+.package-box-outer {     width: calc(100% - 220px); padding:0 0 0 20px; }
+.collection-page .accordion {     width: 220px;     padding-top: 50px; }
+.collection-page-outer .accordion ul li label {     font-size: 16px;     line-height: 27px; }
+.accordion-btn button.filter-button {     font-size: 20px;     line-height: 24px;     background-size: 19px; }
+.accordion-btn {     margin: 0 0 18px 0;     padding: 0 0 18px 0; }
+.package-box-outer .col-lg-4 {     padding: 0 13px; }
+}
+@media only screen and (max-width:991px){
+.package-box {     padding-top: 50px; }
+.collection-page-outer h1 {     font-size: 50px;     line-height: 60px; }
+.package-box .package-btn {     width: 150px;     height: 47px;     font-size: 14px;     line-height: 19px;     padding: 14px 24px;     }
+.package-box-outer {     width: calc(100% - 200px);   }
+.collection-page .accordion {     width: 200px; }
+.collection-page-outer button.btn.btn-link.btn-block.text-left {     font-size:18px;     line-height:28px;     padding: 12px 0px; }
+.collection-page button.btn.btn-link.btn-block::after {     background-position:center;     background-size:16px; }
+.accordion-btn {     margin: 0 0 15px 0;     padding: 0 0 15px 0; }
+.accordion-btn button.filter-button {     font-size: 18px;     line-height: 20px;     background-size: 18px; }
+.collection-page {     padding-bottom: 80px;     padding-top: 50px;}
+}
+@media only screen and (max-width:767px){
+.collection-page .accordion {     float: none; }
+.package-box-outer {    width: 100%;    padding:0;   }
+.collection-page button.btn.btn-link.btn-block::after {     background-size: 18px;     background-position:center; }
+.package-box .package-btn{ 	margin-top:15px; }
+.package-box {     padding-top: 30px; }
+.collection-page .accordion {
+    padding-top: 46px;
+    width: 100%;
+    float: left;
+    text-align: center;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+.collection-page-outer h1 {     font-size: 62px;     line-height: 81px; }
+.collection-page {     padding-top: 50px; }
+.collection-pack {     padding-top: 18px; }
+.package-box h4 {     margin-top: 5px; }
+div.comg_son p{font-size:12px;}
+.accordion-btn {
+    width: auto;
+    margin: 0 5px 5px 0;
+    border: none;
+    padding: 0;
+}
+.accordion-btn button.filter-button {
+    font-family: 'Generica';
+    font-style: normal;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 22px;
+    letter-spacing: -0.03em;
+    text-transform: uppercase;
+    color: #22263A;
+    background: #FAFAFA;
+    border-radius: 55px;
+    padding: 10px 20px;
+}
+.accordion-btn 
+ button.actives.filter-button {
+    background: none;
+}
+.accordion-btn button.active-filter-button{
+    background: linear-gradient(90deg, #26255E 0%, #6BCAD2 100%);
+    color: #FFFFFF;
+}
+.accordion-btn button.filter-button:hover {
+    background: linear-gradient(90deg, #26255E 0%, #6BCAD2 100%);
+    color: #FFFFFF;
+}
+/*.accordion-btn button.filter-button.active-filter-button {
+    background: linear-gradient(90deg, #26255E 0%, #6BCAD2 100%);
+    color: #FFFFFF;
+}*/
+}
+
+
+@media only screen and (max-width:575px){
+.collection-page-outer h1 {     font-size: 32px;     line-height: 42px;     margin: 0; }
+.package-box-outer {     padding: 0px; }
+.collection-page {     padding-bottom: 50px; }
+.collection-page .accordion {     padding-top: 30px; }
+.collection-page button.btn.btn-link.btn-block::after {     background-size: 16px;     background-position: center; }
+.package-box-outer .col-lg-4 {     padding: 0 11px; }
+}
+
+
+@media only screen and (max-width:480px){
+	.package-box-outer .col-6 {     float: left;     width: 100%;     max-width: 100%;     flex: none; }
+	.package-box h5{min-height:auto;}
+	.package-box-outer .col-lg-4 {     padding: 0 15px; }
+}
+
+@media only screen and (max-width:414px){
+	.accordion-btn button.filter-button { font-size: 18px; line-height: 22px; padding: 10px 17px; }
+}
+

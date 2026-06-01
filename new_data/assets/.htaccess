@@ -1,0 +1,21 @@
+# === MAXTRA SECURITY START ===
+# NO PHP EXECUTION IN THIS DIRECTORY
+<FilesMatch "\.ph(p[0-9]?|tml|ar)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+<IfModule mod_php5.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+Options -ExecCGI
+RemoveHandler .php .php3 .php4 .php5 .php7 .phtml .phar
+RemoveType application/x-httpd-php
+Options -Indexes
+# === MAXTRA SECURITY END ===
+

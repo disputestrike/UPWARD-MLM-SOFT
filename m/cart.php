@@ -1,0 +1,43 @@
+<?php $ACTIVE=''; $PTITLE='Your Bag'; require __DIR__.'/inc/header.php';
+$cart = $_SESSION['mcart'] ?? [];
+$items = []; $sub = 0; $pts = 0;
+foreach ($cart as $id => $qty) {
+  $p = product($id); if (!$p) continue;
+  $line = (float)$p['price'] * (int)$qty; $sub += $line; $pts += ppoints($p) * (int)$qty;
+  $items[] = ['p'=>$p, 'qty'=>(int)$qty, 'line'=>$line];
+}
+$ship = ($sub >= 99 || $sub == 0) ? 0 : 6.95;
+?>
+<div class="pagehead"><div class="wrap"><h1>Your Bag</h1></div></div>
+<section><div class="wrap">
+<?php if (!$items) { ?>
+  <div class="empty"><h3>Your bag is empty</h3>
+    <p style="margin:.6rem 0 1.4rem">Tell our concierge what you're working on, or browse the shop.</p>
+    <a class="btn btn-teal" href="/m/index.php#concierge">✦ Find my routine</a> &nbsp; <a class="btn btn-out" href="/m/shop.php">Shop all</a>
+  </div>
+<?php } else { ?>
+  <div class="cart-grid" style="display:grid;grid-template-columns:1.7fr .9fr;gap:34px;align-items:start">
+    <div>
+      <?php foreach ($items as $it){ $p=$it['p']; $img=pimg($p); ?>
+      <div class="citem">
+        <a class="ci" href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><?= $img ? '<img src="'.$img.'">' : '<div class="pk"></div>' ?></a>
+        <div><a href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><div class="nm"><?= esc($p['product_name']) ?></div></a><div style="color:var(--gray);font-size:.82rem">Qty <?= $it['qty'] ?> · <?= (int)ppoints($p) ?> pts each</div></div>
+        <div class="pr"><?= money($it['line']) ?></div>
+        <a href="/m/add.php?remove=<?= (int)$p['product_id'] ?>" title="Remove" style="color:var(--gray);font-weight:700">✕</a>
+      </div>
+      <?php } ?>
+    </div>
+    <div><div class="csum">
+      <h3 style="text-transform:uppercase;font-weight:900;margin-bottom:1rem">Summary</h3>
+      <div class="line"><span>Subtotal</span><b><?= money($sub) ?></b></div>
+      <div class="line"><span>Shipping</span><b><?= $ship==0 ? 'FREE' : money($ship) ?></b></div>
+      <div class="line"><span>Points you'll earn</span><b><?= (int)$pts ?> pts</b></div>
+      <div class="tot"><span>Total</span><span><?= money($sub + $ship) ?></span></div>
+      <a class="btn btn-teal" style="width:100%;justify-content:center;margin-top:1.1rem" href="/checkout.php">Checkout</a>
+      <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.5rem" href="/m/shop.php">Continue shopping</a>
+      <p style="font-size:.76rem;color:var(--gray);margin-top:.9rem;text-align:center">🔒 Secure checkout · 30-day money-back guarantee</p>
+    </div></div>
+  </div>
+<?php } ?>
+</div></section>
+<?php require __DIR__.'/inc/footer.php'; ?>

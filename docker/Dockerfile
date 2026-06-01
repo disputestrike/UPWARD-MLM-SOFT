@@ -13,12 +13,20 @@ RUN set -eux; \
 # The app's .htaccess files (incl. the MAXTRA security rules) rely on overrides + mod_rewrite
 RUN sed -ri 's!AllowOverride None!AllowOverride All!g' /etc/apache2/apache2.conf
 
+# Provide a proper main php.ini. Without one, PHP falls back to the app's doc-root
+# php.ini, which hard-codes a cPanel session path that doesn't exist here -> every
+# session_start() fails and logins break. Also create that legacy path as a safety net.
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+ && mkdir -p /var/cpanel/php/sessions/ea-php74 \
+ && chmod 1777 /var/cpanel/php/sessions/ea-php74
+
 # Legacy-friendly PHP runtime: large media uploads, quiet deprecation noise from PHP 7.4
 RUN { \
       echo 'upload_max_filesize=200M'; \
       echo 'post_max_size=210M'; \
       echo 'memory_limit=512M'; \
       echo 'max_execution_time=300'; \
+      echo 'session.save_path=/tmp'; \
       echo 'display_errors=On'; \
       echo 'error_reporting=E_ALL & ~E_NOTICE & ~E_DEPRECATED'; \
     } > /usr/local/etc/php/conf.d/zz-upward.ini

@@ -19,18 +19,26 @@ if( isset($_POST['username']) && isset($_POST['password']) && isset($_POST['acti
 			// check user credential
 			$username = mysqli_real_escape_string($GLOBALS["___mysqli_ston"], $_POST['username']);
 			$password = mysqli_real_escape_string($GLOBALS["___mysqli_ston"], $_POST['password']);
-			echo $password.'<br>';
+			/* security: removed debug echo of the submitted password */
 // $password1= hash("sha256",$password);
 $password1= $password;
 // echo $password1;die;
 //echo $username; print_r("<br/>");echo $password;print_r("<br/>");echo $password1;exit();
-			$condition = " where username ='".$username."' and password ='".$password1."'";
+			$condition = " where username ='".$username."'"; // fetch by username; verify password in PHP
 			$args_user = $mxDb->get_information('admin', '*', $condition,true, 'assoc');
 		
 			if($args_user['username']){
 				
-				// check password
-				if( $password1 == $args_user['password']){
+				// check password: bcrypt hash if migrated, else legacy plaintext (auto-upgraded on login)
+				$stored = (string)$args_user['password'];
+				$ok = false;
+				if( password_get_info($stored)['algo'] ){
+					$ok = password_verify($password1, $stored);
+				} else if( hash_equals($stored, (string)$password1) ){
+					$ok = true;
+					$mxDb->update_record('admin', array('password'=>password_hash($password1, PASSWORD_DEFAULT)), " username ='".$username."'");
+				}
+				if( $ok ){
 					
 					unset($_SESSION['salt']);
 					unset($_SESSION['rand_no']);

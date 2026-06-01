@@ -1,0 +1,15 @@
+# OS / editor cruft
+Thumbs.db
+ehthumbs.db
+.DS_Store
+*.swp
+*~
+
+# Runtime logs (production error_log files were stripped in the cleanup commit;
+# don't let new ones creep back into version control)
+error_log
+*.log
+
+# Local-only Docker overrides
+docker-compose.override.yml
+docker/initdb/*.local.sql

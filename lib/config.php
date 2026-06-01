@@ -5,7 +5,7 @@ error_reporting(E_ALL & ~E_NOTICE);
 error_reporting(E_ERROR | E_WARNING | E_PARSE);
 @ini_set('display_errors','ON');
 @ini_set('error_reporting',1);
-define('HOSTNAME','localhost:9045');
+define('HOSTNAME','db'); // local Docker dev; was 'localhost:9045'
 
 define('DB_USERNAME','root');
 define('DB_PASSWORD','root@max05');
@@ -16,7 +16,7 @@ define('WEBSITE','Upward Biotechnology International');
 define('ADDRESS','13030 Strike Gold Boulevard Frisco TX 75035 United States.');
 define('MOBILE','1- (855) 2UP-WARD (855 - 287- 9273) or 1- (833) 748-4242');
 define('EMAIL','support@upwardint.com');
-define('SITE_URL','https://upwardint.com/');
+define('SITE_URL','http://localhost:8080/'); // local Docker dev; was 'https://upwardint.com/'
 define('EMAIL','info@maxtratechnologies.net');
 define('TABLE_PREFIX','');
 define('FRONTEND_PATH','admin/action_control/');

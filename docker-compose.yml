@@ -1,0 +1,43 @@
+# Local development stack for the Upward PHP/MySQL app.
+# Usage:  docker compose up -d --build      (first run imports the DB; ~1-2 min)
+#         http://localhost:8080/            frontend / store
+#         http://localhost:8080/cmsadmin/   admin panel
+#         DB reachable from host tools at   127.0.0.1:9045  (user root / root@max05)
+#
+# These mirror the credentials hard-coded in lib/config.php. Reset everything with:
+#         docker compose down -v && docker compose up -d --build
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: upward-db
+    command: --default-authentication-plugin=mysql_native_password --max_allowed_packet=256M
+    environment:
+      MYSQL_ROOT_PASSWORD: "root@max05"
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: "upwardint24_upward"
+    volumes:
+      - ./docker/initdb/00-init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+      - "./databse/upwardint24_upward__mysqldump.sql:/docker-entrypoint-initdb.d/01-upward.sql:ro"
+      - upward_dbdata:/var/lib/mysql
+    ports:
+      - "9045:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot@max05"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  web:
+    build: ./docker
+    container_name: upward-web
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www/html
+
+volumes:
+  upward_dbdata:

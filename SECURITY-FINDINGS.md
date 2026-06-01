@@ -33,7 +33,7 @@ git checkout pristine-delivery -- "<path/to/file>"
 | `shellllalfa32.php` | site root | Neutralized "ALFA" shell stub — the file itself notes a prior malicious infection. |
 | 93 × `.{foldername}.php` | every directory | **All exactly 0 bytes.** Mass-injection footprint (a hidden PHP planted in every folder). Harmless now, but a clear sign of a tree-wide infection. |
 | 57 scanner artifacts | `cmsadmin/images/` | Web-vuln-scanner debris: `acunetix.txt`, `/etc/passwd` & `win.ini` traversal probes, `ZZZTest*.php/.asp/.jsp/.phtml` upload-bypass tests, code-injection filenames. |
-| 23 scanner payloads | `_quarantine_attack_uploads/` | Same family, but their filenames are illegal on Windows so they were quarantined (bytes preserved) instead — see `SECURITY-QUARANTINE.md`. |
+| 23 scanner payloads | (filenames illegal on Windows) | Same attack-scanner family; their filenames can't be written to NTFS, so they were deleted outright. They survive only inside the `pristine-delivery` git commit. |
 
 **Root cause:** the admin image-upload form accepted arbitrary file types and
 let them be written into web-served folders. That is how the shells and scanner

@@ -20,7 +20,7 @@ $ship = ($sub >= 99 || $sub == 0) ? 0 : 6.95;
     <div>
       <?php foreach ($items as $it){ $p=$it['p']; $img=pimg($p); ?>
       <div class="citem">
-        <a class="ci" href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><?= $img ? '<img src="'.$img.'">' : '<div class="pk"></div>' ?></a>
+        <a class="ci" href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><?= $img ? '<img src="'.$img.'">' : pbottle($p['product_name'], ptint($p['product_id'])) ?></a>
         <div><a href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><div class="nm"><?= esc($p['product_name']) ?></div></a><div style="color:var(--gray);font-size:.82rem">Qty <?= $it['qty'] ?> · <?= (int)ppoints($p) ?> pts each</div></div>
         <div class="pr"><?= money($it['line']) ?></div>
         <a href="/m/add.php?remove=<?= (int)$p['product_id'] ?>" title="Remove" style="color:var(--gray);font-weight:700">✕</a>

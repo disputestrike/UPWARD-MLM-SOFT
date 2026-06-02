@@ -21,8 +21,10 @@ function product($id){ $l=db(); if(!$l) return null; $id=(int)$id;
   $q=@mysqli_query($l, "select * from eshop_products where product_id=$id limit 1"); return $q?mysqli_fetch_assoc($q):null; }
 function pimg($row){ $f=trim($row['image']??''); if($f!=='' && strtoupper($f)!=='N/A') return '/cmsadmin/product_images/'.rawurlencode($f); return ''; }
 function ppoints($row){ $p=(float)($row['points']??0); return $p>0?$p:(float)($row['bv']??0); }
-function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $img=pimg($p); $pts=(int)ppoints($p);
-  $pic = $img ? '<img src="'.$img.'" alt="'.$nm.'" loading="lazy">' : '<div class="pk"></div>';
+function ptint($id){ return 'tint'.((((int)$id)%6)+1); }
+function pbottle($nm,$tint){ return '<div class="bottle '.$tint.'"><div class="cap"></div><div class="jar"></div><div class="label"><div class="t">Upward</div><div class="b">'.esc($nm).'</div><div class="r"></div></div></div>'; }
+function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $img=pimg($p);
+  $pic = $img ? '<img src="'.$img.'" alt="'.$nm.'" loading="lazy">' : pbottle($p['product_name'], ptint($id));
   echo '<div class="pcard"><a class="pic" href="/m/product.php?id='.$id.'">'.$pic.'</a>'
      .'<div class="pb"><a href="/m/product.php?id='.$id.'"><h3>'.$nm.'</h3></a>'
      .'<div class="rate"><span class="s">★★★★★</span> 4.8</div>'
@@ -41,7 +43,7 @@ $PTITLE = $PTITLE ?? '';
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= $PTITLE ? esc($PTITLE).' · ' : '' ?>Upward Biotechnology International</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/m/inc/theme.css">
 </head>
 <body>

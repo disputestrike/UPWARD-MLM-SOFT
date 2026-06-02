@@ -7,7 +7,7 @@ $related = products(" where product_id<>".(int)$p['product_id']." and price>0 an
 <section><div class="wrap">
   <div style="font-size:.8rem;color:var(--gray);text-transform:uppercase;letter-spacing:.06em;margin-bottom:20px"><a href="/m/index.php">Home</a> / <a href="/m/shop.php">Shop</a> / <?= esc($p['product_name']) ?></div>
   <div class="pd">
-    <div class="gal"><?= $img ? '<img src="'.$img.'" alt="'.esc($p['product_name']).'">' : '<div class="pk"></div>' ?></div>
+    <div class="gal"><?= $img ? '<img src="'.$img.'" alt="'.esc($p['product_name']).'">' : pbottle($p['product_name'], ptint($p['product_id'])) ?></div>
     <div>
       <div class="clab">Upward · Premium Formula</div>
       <h1><?= esc($p['product_name']) ?></h1>

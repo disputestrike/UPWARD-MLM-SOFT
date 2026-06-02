@@ -3,6 +3,15 @@
 if (session_status() !== PHP_SESSION_ACTIVE) { @session_start(); }
 $cart = $_SESSION['mcart'] ?? [];
 
+$VALID_CODES = ['WELCOME10','UPWARD10','SAVE15','FREESHIP'];
+if (isset($_GET['code'])) {
+  $c = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $_GET['code']));
+  if (in_array($c, $VALID_CODES, true)) { $_SESSION['mcode'] = $c; unset($_SESSION['mcode_err']); }
+  else { $_SESSION['mcode_err'] = $c ?: '1'; unset($_SESSION['mcode']); }
+  header('Location: /m/cart.php'); exit;
+}
+if (isset($_GET['clearcode'])) { unset($_SESSION['mcode'], $_SESSION['mcode_err']); header('Location: /m/cart.php'); exit; }
+
 if (isset($_GET['remove'])) {
   unset($cart[(int)$_GET['remove']]);
 } elseif (isset($_GET['ids'])) {                       // concierge "add routine" (comma list)

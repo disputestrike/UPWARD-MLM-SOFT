@@ -1,6 +1,7 @@
 <?php
 /* Add / remove items in the modern store's session cart, then redirect. */
-if (session_status() !== PHP_SESSION_ACTIVE) { @session_start(); }
+require __DIR__.'/inc/auth.php';          // session + current_user (for abandoned-cart snapshots)
+@include __DIR__.'/inc/mailer.php';
 $cart = $_SESSION['mcart'] ?? [];
 
 $VALID_CODES = ['WELCOME10','UPWARD10','SAVE15','FREESHIP'];
@@ -22,5 +23,6 @@ if (isset($_GET['remove'])) {
 }
 
 $_SESSION['mcart'] = $cart;
+if (function_exists('snapshot_cart_if_known')) @snapshot_cart_if_known();
 header('Location: /m/cart.php');
 exit;

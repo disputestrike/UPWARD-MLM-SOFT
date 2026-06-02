@@ -1,0 +1,57 @@
+<?php
+$PTITLE = 'Reset Password';
+require __DIR__.'/inc/auth.php';
+require __DIR__.'/inc/mailer.php';
+$done = false; $err = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  if (!csrf_ok($_POST['csrf'] ?? '')) { $err = 'Your session expired. Please try again.'; }
+  else {
+    $email = strtolower(trim($_POST['email'] ?? ''));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $err = 'Please enter a valid email address.'; }
+    else {
+      $l = mailer_db();
+      $st = mysqli_prepare($l, "select first_name from guest_registration where email=? limit 1");
+      mysqli_stmt_bind_param($st, 's', $email); mysqli_stmt_execute($st);
+      $row = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
+      if ($row) {
+        $token = bin2hex(random_bytes(32));
+        $exp = date('Y-m-d H:i:s', time() + 3600);
+        $ins = mysqli_prepare($l, "insert into m_pw_resets (email,token,expires_at) values (?,?,?)");
+        mysqli_stmt_bind_param($ins, 'sss', $email, $token, $exp); @mysqli_stmt_execute($ins);
+        queue_password_reset($email, $row['first_name'], app_url().'/m/reset.php?t='.$token);
+      }
+      $done = true; // always succeed (do not reveal whether the email exists)
+    }
+  }
+}
+require __DIR__.'/inc/header.php';
+?>
+<section><div class="auth-wrap">
+  <div class="auth-card">
+    <?php if ($done): ?>
+      <h1>Check your inbox</h1>
+      <p class="sub">If an account exists for that email, we just sent a link to reset your password. It expires in one hour.</p>
+      <a class="btn" style="width:100%;justify-content:center" href="/m/login.php">Back to sign in</a>
+    <?php else: ?>
+      <h1>Reset your password</h1>
+      <p class="sub">Enter your email and we will send you a secure link to choose a new one.</p>
+      <?php if ($err): ?><div class="auth-alert"><?= esc($err) ?></div><?php endif; ?>
+      <form method="post" action="/m/forgot.php">
+        <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
+        <div class="field"><label>Email</label><input name="email" type="email" autocomplete="email" required autofocus></div>
+        <button class="btn" type="submit">Send reset link</button>
+      </form>
+      <p class="auth-meta"><a href="/m/login.php">Back to sign in</a></p>
+    <?php endif; ?>
+  </div>
+  <aside class="auth-aside">
+    <div class="eyebrow">Secure by design</div>
+    <h2>We will never email your password.</h2>
+    <ul>
+      <li><span class="ck">&#10003;</span> Reset links are single-use and expire in 1 hour</li>
+      <li><span class="ck">&#10003;</span> Passwords are stored hashed with bcrypt &mdash; never in plain text</li>
+      <li><span class="ck">&#10003;</span> We never reveal whether an email is registered</li>
+    </ul>
+  </aside>
+</div></section>
+<?php require __DIR__.'/inc/footer.php'; ?>

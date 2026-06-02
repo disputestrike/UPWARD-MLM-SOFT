@@ -2,6 +2,7 @@
 /* Email capture endpoint — saves a lead to m_leads and returns a welcome code. */
 header('Content-Type: application/json; charset=utf-8');
 @ini_set('display_errors', 0);
+require_once __DIR__.'/inc/mailer.php';
 $l = @mysqli_connect(getenv('DB_HOST') ?: 'db', getenv('DB_USER') ?: 'root', getenv('DB_PASS') ?: 'root@max05', getenv('DB_NAME') ?: 'upwardint24_upward');
 if ($l) {
   @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_leads (
@@ -27,4 +28,6 @@ if ($l) {
   @mysqli_query($l, "INSERT INTO m_leads (email, source, code) VALUES ('$em', '$sc', '$code')
                      ON DUPLICATE KEY UPDATE source = VALUES(source)");
 }
+$_SESSION['m_lead_email'] = strtolower($email);
+@queue_welcome($email, '', $source);
 echo json_encode(['ok' => true, 'code' => $code, 'message' => "You're in! Use code $code for 10% off your first order."]);

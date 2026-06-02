@@ -205,3 +205,21 @@ footer ul{list-style:none;display:flex;flex-direction:column;gap:.55rem;font-siz
 .reflink{display:flex;gap:.5rem;margin-top:.7rem}
 .reflink input{flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;padding:.6rem .8rem;font-family:inherit;font-size:.82rem;background:#fff;color:var(--ink)}
 .reflink button{border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:9px;padding:.6rem 1rem;font-weight:600;cursor:pointer;font-size:.82rem;white-space:nowrap}
+
+/* ---------- squeeze landing ---------- */
+.squeeze{background:linear-gradient(180deg,var(--t-sage),var(--paper))}
+.squeeze-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:50px;align-items:center}
+@media(max-width:820px){.squeeze-grid{grid-template-columns:1fr;gap:24px}.squeeze-art{display:none}}
+.squeeze-copy h1{font-family:'Fraunces';font-weight:500;font-size:clamp(2.1rem,4.6vw,3.2rem);line-height:1.05;color:var(--ink);margin:.4rem 0}
+.squeeze-list{list-style:none;padding:0;margin:0 0 1.6rem;display:grid;gap:.75rem}
+.squeeze-list li{display:flex;gap:.7rem;align-items:flex-start;color:var(--ink);font-size:.98rem;line-height:1.4}
+.squeeze-list li .ck{flex-shrink:0;width:22px;height:22px;border-radius:50%;background:#fff;color:var(--forest);display:grid;place-items:center;font-size:.7rem;font-weight:800;margin-top:1px;border:1px solid var(--line)}
+.squeeze-form{display:flex;gap:.5rem;max-width:430px}
+@media(max-width:480px){.squeeze-form{flex-direction:column}}
+.squeeze-form input{flex:1;border:1px solid var(--line);border-radius:999px;padding:.95rem 1.3rem;font-family:inherit;font-size:1rem;background:#fff;color:var(--ink)}
+.squeeze-form input:focus{outline:none;border-color:var(--forest);box-shadow:0 0 0 3px rgba(23,92,67,.1)}
+.squeeze-form .btn{white-space:nowrap}
+.squeeze-ok{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px 24px;max-width:430px}
+.squeeze-ok b{color:var(--ink);font-size:1.05rem}
+.squeeze-art{display:flex;justify-content:center}
+.squeeze-art .bottle{transform:scale(1.5)}

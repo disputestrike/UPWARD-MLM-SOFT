@@ -70,5 +70,58 @@
   document.getElementById('cgForm').addEventListener('submit',function(e){e.preventDefault();show(detect(document.getElementById('cgInput').value));});
 })();
 </script>
+
+<!-- Email-capture popup -->
+<div class="modal" id="leadModal" hidden>
+  <div class="modal-card">
+    <button class="modal-x" id="leadX" type="button" aria-label="Close">&times;</button>
+    <div class="modal-eyebrow">Welcome to Upward</div>
+    <h3 class="modal-h">Get 10% off your first order</h3>
+    <p class="modal-p">Join our list for honest wellness tips, new drops, and member-only deals. No spam — promise.</p>
+    <form id="leadForm" class="modal-form"><input id="leadEmail" type="email" placeholder="Enter your email" required><button class="btn btn-clay" type="submit">Claim my 10% off</button></form>
+    <div id="leadMsg" class="modal-msg"></div>
+    <button class="modal-no" id="leadNo" type="button">No thanks, I'll pay full price</button>
+  </div>
+</div>
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+(function(){
+  /* email capture popup — timed + exit-intent, once per ~7 days */
+  var m=document.getElementById('leadModal');
+  if(m){
+    var KEY='upw_lead_seen';
+    function seen(){try{var t=+localStorage.getItem(KEY);return t&&(Date.now()-t)<6048e5;}catch(e){return false;}}
+    function mark(){try{localStorage.setItem(KEY,Date.now());}catch(e){}}
+    function open(){ if(seen()) return; m.hidden=false; requestAnimationFrame(function(){m.classList.add('in');}); }
+    function close(){ m.classList.remove('in'); setTimeout(function(){m.hidden=true;},250); mark(); }
+    var t=setTimeout(open,6500);
+    document.addEventListener('mouseout',function(e){ if(e.clientY<=0 && !e.relatedTarget && !seen()){ clearTimeout(t); open(); } });
+    document.getElementById('leadX').onclick=close;
+    document.getElementById('leadNo').onclick=close;
+    m.addEventListener('click',function(e){ if(e.target===m) close(); });
+    document.getElementById('leadForm').addEventListener('submit',function(e){ e.preventDefault();
+      var em=document.getElementById('leadEmail').value, msg=document.getElementById('leadMsg');
+      msg.textContent='…'; msg.className='modal-msg';
+      fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'popup'})})
+        .then(function(r){return r.json();})
+        .then(function(d){ if(d.ok){ msg.innerHTML='✓ '+d.message; msg.className='modal-msg ok'; mark(); setTimeout(close,2400);} else { msg.textContent=d.error||'Something went wrong.'; msg.className='modal-msg err'; } })
+        .catch(function(){ msg.textContent='Network error — please try again.'; msg.className='modal-msg err'; });
+    });
+  }
+  /* social-proof toasts */
+  var wrap=document.getElementById('toastWrap');
+  if(wrap){
+    var people=['Sarah in TX','Marcus in FL','Aisha in NY','Diego in CA','Emma in WA','Joel in GA','Priya in NJ','Ben in CO','Lena in IL'];
+    var prods=['Thrive Advance Multivitamin','PB-30 Probiotics','Therma-Slim','Onfire with MCT','30-Day RESET Bundle','Restore Joint Care','Se-Rene Adaptogen'];
+    function r(a){return a[Math.floor(Math.random()*a.length)];}
+    function pop(){ var el=document.createElement('div'); el.className='toast';
+      el.innerHTML='<div class="t-ic">🛒</div><div><b>'+r(people)+'</b> just ordered<br><span>'+r(prods)+' · '+(Math.floor(Math.random()*40)+2)+' min ago</span></div>';
+      wrap.appendChild(el); requestAnimationFrame(function(){el.classList.add('in');});
+      setTimeout(function(){el.classList.remove('in'); setTimeout(function(){el.remove();},420);},4800); }
+    setTimeout(function(){ pop(); setInterval(pop,13000); }, 9000);
+  }
+})();
+</script>
 </body>
 </html>

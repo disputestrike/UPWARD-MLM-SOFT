@@ -1,3 +1,10 @@
+<?php
+/* Front door now points to the modern storefront (/m/).
+   Reversible: delete this block to restore the legacy home page. */
+$qs = $_SERVER['QUERY_STRING'] ?? '';
+header('Location: /m/index.php'.($qs ? ('?'.$qs) : ''), true, 302);
+exit;
+?>
 <?php include "webAssets/common/header.php" ?>
 
 <!--------- Hero ---Section ------------>

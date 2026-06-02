@@ -53,9 +53,9 @@ $PTITLE = $PTITLE ?? '';
       <a href="/m/shop.php" class="<?= $ACTIVE==='shop'?'on':'' ?>">Shop</a>
       <a href="/m/shop.php?goal=weight">Weight Loss</a>
       <a href="/m/shop.php?goal=energy">Energy</a>
-      <a href="/m/shop.php?goal=gut">Gut Health</a>
       <a href="/m/bundles.php" class="<?= $ACTIVE==='bundles'?'on':'' ?>">Bundles</a>
-      <a href="/m/index.php#concierge">Find My Routine</a>
+      <a href="/m/story.php" class="<?= $ACTIVE==='story'?'on':'' ?>">Our Story</a>
+      <a href="/m/refer.php" class="<?= $ACTIVE==='refer'?'on':'' ?>">Refer &amp; Earn</a>
     </nav>
     <div class="hicons">
       <a href="/m/shop.php" title="Search"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6"/><path d="M20 20l-5-5"/></svg></a>

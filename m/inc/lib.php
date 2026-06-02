@@ -8,8 +8,9 @@ if (session_status() !== PHP_SESSION_ACTIVE) { @session_start(); }
 function db() {
   static $l = null;
   if ($l === null) {
+    $port = getenv('DB_PORT'); $port = ($port !== false && $port !== '') ? (int)$port : 3306;
     $l = @mysqli_connect(getenv('DB_HOST') ?: 'db', getenv('DB_USER') ?: 'root',
-                         getenv('DB_PASS') ?: 'root@max05', getenv('DB_NAME') ?: 'upwardint24_upward');
+                         getenv('DB_PASS') ?: 'root@max05', getenv('DB_NAME') ?: 'upwardint24_upward', $port);
     if ($l) @mysqli_set_charset($l, 'utf8mb4');
   }
   return $l;

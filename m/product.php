@@ -13,9 +13,23 @@ $related = products(" where product_id<>".(int)$p['product_id']." and price>0 an
       <h1><?= esc($p['product_name']) ?></h1>
       <div class="rate">★★★★★ <span>4.8 (1,204 reviews)</span></div>
       <div class="price"><?= money($p['price']) ?></div>
-      <div style="margin-top:.5rem;font-size:.85rem;color:var(--green);font-weight:700">↻ Subscribe &amp; save 20% — cancel anytime</div>
       <div class="desc"><?php $d = trim(strip_tags($p['description'] ?? '')); echo $d !== '' ? nl2br(esc($d)) : 'A premium, third-party-tested Upward formula — clean ingredients, made in the USA. Honest wellness you can actually feel.'; ?></div>
-      <form action="/m/add.php" method="get" class="qty"><input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>"><label style="font-weight:700">Qty</label><input type="number" name="qty" value="1" min="1" max="20"><button class="btn btn-teal" type="submit">Add to Bag</button></form>
+      <form action="/m/add.php" method="get" class="buybox" id="buyForm">
+        <input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>">
+        <div class="popt">
+          <label class="popt-row">
+            <input type="radio" name="sub" value="0" checked>
+            <span class="popt-main"><b>One-time purchase</b><span class="popt-note">Ships once</span></span>
+            <span class="popt-price"><?= money($p['price']) ?></span>
+          </label>
+          <label class="popt-row popt-best">
+            <input type="radio" name="sub" value="1">
+            <span class="popt-main"><b>Subscribe &amp; Save <span class="badge20">20% OFF</span></b><span class="popt-note">Delivered every 30 days · skip or cancel anytime</span></span>
+            <span class="popt-price"><span class="was"><?= money($p['price']) ?></span><?= money($p['price']*0.8) ?></span>
+          </label>
+        </div>
+        <div class="qty"><label style="font-weight:700">Qty</label><input type="number" name="qty" value="1" min="1" max="20"><button class="btn btn-teal" type="submit" id="addBtn">Add to Bag</button></div>
+      </form>
       <div class="trustrow"><span>✓ Third-party tested</span><span>✓ 30-day money-back</span><span>✓ Made in USA (GMP)</span></div>
       <p style="margin-top:1.2rem;font-size:.78rem;color:var(--gray)">*This statement has not been evaluated by the FDA. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
     </div>
@@ -26,4 +40,23 @@ $related = products(" where product_id<>".(int)$p['product_id']." and price>0 an
   <div class="sec-head"><p class="sub">You May Also Like</p><h2 class="h2">More from Upward</h2></div>
   <div class="row"><?php foreach ($related as $rp) pcard($rp); ?></div>
 </div></section>
-<?php } require __DIR__.'/inc/footer.php'; ?>
+<?php } ?>
+<div class="stickybar" id="stickyBar"><div class="wrap">
+  <div class="sb-info"><b><?= esc($p['product_name']) ?></b><span id="sbPrice"><?= money($p['price']) ?></span></div>
+  <button class="btn btn-teal" type="button" id="sbAdd">Add to Bag</button>
+</div></div>
+<script>
+(function(){
+  var f=document.getElementById('buyForm'); if(!f) return;
+  var bar=document.getElementById('stickyBar'), sbP=document.getElementById('sbPrice'), sbA=document.getElementById('sbAdd');
+  var pOne=<?= json_encode(money($p['price'])) ?>, pSub=<?= json_encode(money($p['price']*0.8)) ?>;
+  function isSub(){var r=f.querySelector('input[name=sub]:checked');return r&&r.value==='1';}
+  function sync(){ if(sbP) sbP.textContent=isSub()?pSub:pOne; }
+  f.addEventListener('change',sync); sync();
+  if(sbA) sbA.addEventListener('click',function(){ f.submit(); });
+  if(bar && 'IntersectionObserver' in window){
+    new IntersectionObserver(function(es){es.forEach(function(e){bar.classList.toggle('show',!e.isIntersecting);});},{threshold:0}).observe(f);
+  }
+})();
+</script>
+<?php require __DIR__.'/inc/footer.php'; ?>

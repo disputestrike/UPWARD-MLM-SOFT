@@ -14,12 +14,15 @@ if (isset($_GET['code'])) {
 if (isset($_GET['clearcode'])) { unset($_SESSION['mcode'], $_SESSION['mcode_err']); header('Location: /m/cart.php'); exit; }
 
 if (isset($_GET['remove'])) {
-  unset($cart[(int)$_GET['remove']]);
+  $rid = (int)$_GET['remove']; unset($cart[$rid]); unset($_SESSION['msub'][$rid]);
 } elseif (isset($_GET['ids'])) {                       // concierge "add routine" (comma list)
   foreach (explode(',', $_GET['ids']) as $i) { $i=(int)$i; if ($i>0) $cart[$i] = ($cart[$i] ?? 0) + 1; }
 } elseif (isset($_GET['id'])) {
   $i = (int)$_GET['id']; $q = max(1, (int)($_GET['qty'] ?? 1));
-  if ($i > 0) $cart[$i] = ($cart[$i] ?? 0) + $q;
+  if ($i > 0) {
+    $cart[$i] = ($cart[$i] ?? 0) + $q;
+    if (isset($_GET['sub'])) { if ($_GET['sub'] === '1') $_SESSION['msub'][$i] = 1; else unset($_SESSION['msub'][$i]); }
+  }
 }
 
 $_SESSION['mcart'] = $cart;

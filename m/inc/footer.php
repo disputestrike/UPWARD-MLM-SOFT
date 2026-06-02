@@ -13,10 +13,10 @@
         <li><a href="/m/bundles.php">Bundles</a></li>
       </ul></div>
       <div><h4>Company</h4><ul>
+        <li><a href="/m/story.php">Our Story</a></li>
+        <li><a href="/m/refer.php">Refer &amp; Earn</a></li>
         <li><a href="/m/index.php#concierge">Find My Routine</a></li>
-        <li><a href="#">Our Story</a></li>
         <li><a href="#">The Science</a></li>
-        <li><a href="#">Income Disclosure</a></li>
         <li><a href="#">Contact</a></li>
       </ul></div>
       <div><h4>Account</h4><ul>

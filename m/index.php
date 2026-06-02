@@ -1,24 +1,62 @@
 <?php $ACTIVE='home'; $PTITLE='Whole-Body Wellness, Backed by Science'; require __DIR__.'/inc/header.php';
 $best = products(" where product_id in (10,5,6,7) ");
 ?>
+<?php
+/* Adaptive hero: rotates through real featured products, each with its own bottle, benefit copy, price + link. */
+$heroCopy = [
+  10 => ['eb'=>'Daily foundation',      'h'=>'Feel the <em>difference</em>, daily.', 'b'=>'All-day clean energy and whole-body support — real doses, third-party tested.',           'tint'=>'tint1'],
+  5  => ['eb'=>'Weight &amp; metabolism','h'=>'Lighter, <em>brighter</em> days.',     'b'=>'Support your metabolism and beat the afternoon crash — honestly formulated, no jitters.', 'tint'=>'tint5'],
+  6  => ['eb'=>'Gut &amp; digestion',    'h'=>'Calm gut, <em>clear</em> mind.',       'b'=>'Targeted probiotics that actually settle bloating — no fairy dust, no hype.',            'tint'=>'tint2'],
+  7  => ['eb'=>'Energy &amp; focus',     'h'=>'Focus that <em>lasts</em>.',           'b'=>'Smooth, jitter-free focus for the work that matters most.',                              'tint'=>'tint3'],
+];
+$slides = [];
+foreach ([10,5,6,7] as $hid) {
+  $hp = product($hid);
+  if ($hp) { $c = $heroCopy[$hid] ?? ['eb'=>'Premium formula','h'=>esc($hp['product_name']),'b'=>'Clean, third-party-tested wellness you can actually feel.','tint'=>ptint($hid)]; $slides[] = ['p'=>$hp,'c'=>$c]; }
+}
+if (!$slides) { $slides[] = ['p'=>['product_id'=>0,'product_name'=>'Thrive Advance','price'=>0], 'c'=>$heroCopy[10]]; }
+?>
 <section class="hero">
   <span class="blob a"></span><span class="blob b"></span>
-  <div class="wrap grid">
-    <div>
-      <p class="eyebrow">Clinically-informed · Honest by design</p>
-      <h1>Feel the<br><em>difference</em>, daily.</h1>
-      <p class="lead">Premium supplements and daily rituals — real doses, third-party tested, and matched to you by an AI concierge that recommends only what you actually need.</p>
-      <div class="cta2"><a href="/m/shop.php" class="btn">Shop the collection</a><a href="#concierge" class="btn btn-out">✦ Find my routine</a></div>
-      <div class="rated"><span class="s">★★★★★</span> 4.8 from 12,400+ members</div>
+  <div class="wrap hero-slider">
+    <?php foreach ($slides as $i=>$s): $p=$s['p']; $c=$s['c']; $pid=(int)$p['product_id']; ?>
+    <div class="hslide<?= $i===0?' on':'' ?>">
+      <div class="hs-copy">
+        <p class="eyebrow"><?= $c['eb'] ?></p>
+        <h1><?= $c['h'] ?></h1>
+        <p class="lead"><?= esc($c['b']) ?></p>
+        <div class="cta2"><a href="<?= $pid ? ('/m/product.php?id='.$pid) : '/m/shop.php' ?>" class="btn">Shop <?= esc($p['product_name']) ?></a><a href="#concierge" class="btn btn-out">✦ Find my routine</a></div>
+        <div class="rated"><span class="s">★★★★★</span> 4.8 from 12,400+ members</div>
+      </div>
+      <div class="hero-art">
+        <div class="ring"></div>
+        <?= pbottle($p['product_name'], $c['tint']) ?>
+        <div class="chip c1"><span class="d">★</span> <?= $p['price']>0 ? money($p['price']).' · ' : '' ?>Bestseller</div>
+        <div class="chip c2">🌿 Third-party tested</div>
+      </div>
     </div>
-    <div class="hero-art">
-      <div class="ring"></div>
-      <div class="bottle tint1"><div class="cap"></div><div class="jar"></div><div class="label"><div class="t">Daily Multi</div><div class="b">Thrive Advance</div><div class="r"></div></div></div>
-      <div class="chip c1"><span class="d">★</span> 4.9 · Bestseller</div>
-      <div class="chip c2">🌿 Third-party tested</div>
-    </div>
+    <?php endforeach; ?>
+    <?php if (count($slides) > 1): ?>
+    <div class="hdots"><?php foreach ($slides as $i=>$s): ?><button class="<?= $i===0?'on':'' ?>" data-i="<?= $i ?>" aria-label="Featured product <?= $i+1 ?>"></button><?php endforeach; ?></div>
+    <?php endif; ?>
   </div>
 </section>
+<?php if (count($slides) > 1): ?>
+<script>
+(function(){
+  var slides=[].slice.call(document.querySelectorAll('.hero .hslide'));
+  var dots=[].slice.call(document.querySelectorAll('.hero .hdots button'));
+  if(slides.length<2) return;
+  var i=0,t=null;
+  function go(n){ slides[i].classList.remove('on'); if(dots[i])dots[i].classList.remove('on'); i=(n+slides.length)%slides.length; slides[i].classList.add('on'); if(dots[i])dots[i].classList.add('on'); }
+  function start(){ stop(); t=setInterval(function(){ go(i+1); },5200); }
+  function stop(){ if(t){ clearInterval(t); t=null; } }
+  dots.forEach(function(d){ d.addEventListener('click',function(){ go(+d.getAttribute('data-i')); start(); }); });
+  var hero=document.querySelector('.hero'); if(hero){ hero.addEventListener('mouseenter',stop); hero.addEventListener('mouseleave',start); }
+  start();
+})();
+</script>
+<?php endif; ?>
 
 <div class="marq"><div class="track">
   <span>FREE SHIPPING OVER <b>$99</b></span><span>·</span><span>THIRD-PARTY TESTED</span><span>·</span><span>MADE IN THE USA</span><span>·</span><span>30-DAY MONEY-BACK</span><span>·</span><span>SUBSCRIBE &amp; SAVE <b>20%</b></span><span>·</span>

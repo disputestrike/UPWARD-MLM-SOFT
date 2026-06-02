@@ -223,3 +223,23 @@ footer ul{list-style:none;display:flex;flex-direction:column;gap:.55rem;font-siz
 .squeeze-ok b{color:var(--ink);font-size:1.05rem}
 .squeeze-art{display:flex;justify-content:center}
 .squeeze-art .bottle{transform:scale(1.5)}
+
+/* ---------- product purchase options + sticky bar ---------- */
+.buybox{margin:1.3rem 0 .4rem}
+.popt{display:grid;gap:.6rem;margin-bottom:1rem}
+.popt-row{display:flex;align-items:center;gap:.8rem;border:1.5px solid var(--line);border-radius:14px;padding:.95rem 1.1rem;cursor:pointer;transition:border-color .15s,background .15s}
+.popt-row:hover{border-color:var(--sage)}
+.popt-row input{accent-color:var(--forest);width:18px;height:18px;flex-shrink:0}
+.popt-row:has(input:checked){border-color:var(--forest);background:var(--t-sage)}
+.popt-main{display:flex;flex-direction:column;flex:1}
+.popt-main b{font-size:.96rem;color:var(--ink);display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.popt-note{font-size:.78rem;color:var(--muted);margin-top:.15rem}
+.popt-price{font-weight:700;color:var(--ink);white-space:nowrap}
+.popt-price .was{text-decoration:line-through;color:var(--muted);font-weight:400;font-size:.82rem;margin-right:.3rem}
+.badge20{background:var(--forest);color:#fff;font-size:.62rem;font-weight:800;padding:.14rem .5rem;border-radius:999px;letter-spacing:.04em}
+.subtag{display:inline-block;background:var(--t-sage);color:var(--forest);font-size:.7rem;font-weight:700;padding:.16rem .55rem;border-radius:999px}
+.stickybar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,253,248,.96);backdrop-filter:saturate(1.4) blur(12px);border-top:1px solid var(--line);transform:translateY(110%);transition:transform .3s;z-index:80;box-shadow:0 -10px 40px -20px rgba(20,28,23,.4)}
+.stickybar.show{transform:none}
+.stickybar .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.7rem 26px}
+.sb-info{display:flex;flex-direction:column}.sb-info b{font-size:.95rem;color:var(--ink);line-height:1.2}.sb-info #sbPrice{color:var(--forest);font-weight:700;font-size:.9rem}
+@media(max-width:560px){.sb-info b{font-size:.82rem}.stickybar .btn{padding:.7rem 1.2rem}}

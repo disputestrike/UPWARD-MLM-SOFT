@@ -3,7 +3,7 @@
     <div class="fg">
       <div>
         <div class="logo" style="color:#fff;margin-bottom:.6rem"><span class="sq" style="background:var(--teal)">▲</span>UPWARD</div>
-        <p style="font-size:.86rem;max-width:22rem">Whole-body wellness, backed by science — and an AI concierge that gives honest recommendations, including when you don't need something.</p>
+        <p class="footer-tag">Whole-body wellness, crafted with real doses and an honest AI concierge — because you deserve to know exactly what you're taking, and why.</p>
       </div>
       <div><h4>Shop</h4><ul>
         <li><a href="/m/shop.php">All Products</a></li>
@@ -36,6 +36,9 @@
 (function(){
   var h=document.querySelector('.hamb');
   if(h) h.addEventListener('click',function(){var n=document.querySelector('.nav');var v=getComputedStyle(n).display==='none';n.style.cssText=v?'display:flex;flex-direction:column;position:absolute;top:70px;left:0;right:0;background:#fff;padding:16px 24px;gap:.6rem;border-bottom:1px solid var(--line)':'display:none';});
+
+  /* scroll-reveal animations */
+  if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});},{threshold:.12,rootMargin:'0px 0px -40px 0px'});document.querySelectorAll('.reveal').forEach(function(el){io.observe(el);});}else{document.querySelectorAll('.reveal').forEach(function(el){el.classList.add('in');});}
 
   /* ----- AI concierge engine: only runs on pages that have the concierge section ----- */
   if(!document.getElementById('chips')) return;

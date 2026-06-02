@@ -1,0 +1,15 @@
+# Keep the production image small & safe. Excludes build-only, local-only, and bulky files.
+.git
+.gitignore
+.github
+docker
+docker-compose.yml
+databse
+**/*.sql
+redesign
+*.md
+node_modules
+.DS_Store
+Thumbs.db
+.idea
+.vscode

@@ -4,10 +4,10 @@ $best = products(" where product_id in (10,5,6,7) ");
 <?php
 /* Adaptive hero: rotates through real featured products, each with its own bottle, benefit copy, price + link. */
 $heroCopy = [
-  10 => ['eb'=>'Daily foundation',      'h'=>'Feel the <em>difference</em>, daily.', 'b'=>'All-day clean energy and whole-body support — real doses, third-party tested.',           'tint'=>'tint1'],
-  5  => ['eb'=>'Weight &amp; metabolism','h'=>'Lighter, <em>brighter</em> days.',     'b'=>'Support your metabolism and beat the afternoon crash — honestly formulated, no jitters.', 'tint'=>'tint5'],
-  6  => ['eb'=>'Gut &amp; digestion',    'h'=>'Calm gut, <em>clear</em> mind.',       'b'=>'Targeted probiotics that actually settle bloating — no fairy dust, no hype.',            'tint'=>'tint2'],
-  7  => ['eb'=>'Energy &amp; focus',     'h'=>'Focus that <em>lasts</em>.',           'b'=>'Smooth, jitter-free focus for the work that matters most.',                              'tint'=>'tint3'],
+  10 => ['eb'=>'Your daily foundation',   'h'=>'Energy that <em>lasts</em> all day.',    'b'=>'Fill the small gaps that quietly drain you — and show up with more for the people and the work you love.',       'tint'=>'tint1'],
+  5  => ['eb'=>'Weight &amp; metabolism', 'h'=>'Feel <em>lighter</em> — like you again.','b'=>'Gentle, steady metabolism support. No jitters, no crash, no crash diets — just feeling good in your own skin.',    'tint'=>'tint5'],
+  6  => ['eb'=>'Gut &amp; digestion',     'h'=>'A calmer gut, a <em>clearer</em> you.',  'b'=>'Ease the bloat that hijacks your day, so you can stop thinking about your stomach and start enjoying your meals.', 'tint'=>'tint2'],
+  7  => ['eb'=>'Energy &amp; focus',      'h'=>'Beat the <em>2 p.m.</em> wall.',         'b'=>'Clean, steady fuel for hours of focus — the afternoon slump doesn\'t get to win today.',                         'tint'=>'tint3'],
 ];
 $slides = [];
 foreach ([10,5,6,7] as $hid) {
@@ -32,7 +32,7 @@ if (!$slides) { $slides[] = ['p'=>['product_id'=>0,'product_name'=>'Thrive Advan
         <div class="ring"></div>
         <?= pbottle($p['product_name'], $c['tint']) ?>
         <div class="chip c1"><span class="d">★</span> <?= $p['price']>0 ? money($p['price']).' · ' : '' ?>Bestseller</div>
-        <div class="chip c2">🌿 Third-party tested</div>
+        <div class="chip c2">🌿 No jitters &middot; no junk</div>
       </div>
     </div>
     <?php endforeach; ?>
@@ -49,7 +49,7 @@ if (!$slides) { $slides[] = ['p'=>['product_id'=>0,'product_name'=>'Thrive Advan
   if(slides.length<2) return;
   var i=0,t=null;
   function go(n){ slides[i].classList.remove('on'); if(dots[i])dots[i].classList.remove('on'); i=(n+slides.length)%slides.length; slides[i].classList.add('on'); if(dots[i])dots[i].classList.add('on'); }
-  function start(){ stop(); t=setInterval(function(){ go(i+1); },5200); }
+  function start(){ stop(); t=setInterval(function(){ go(i+1); },7800); }
   function stop(){ if(t){ clearInterval(t); t=null; } }
   dots.forEach(function(d){ d.addEventListener('click',function(){ go(+d.getAttribute('data-i')); start(); }); });
   var hero=document.querySelector('.hero'); if(hero){ hero.addEventListener('mouseenter',stop); hero.addEventListener('mouseleave',start); }

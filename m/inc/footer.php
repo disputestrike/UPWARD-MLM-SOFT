@@ -16,14 +16,14 @@
         <li><a href="/m/story.php">Our Story</a></li>
         <li><a href="/m/refer.php">Refer &amp; Earn</a></li>
         <li><a href="/m/index.php#concierge">Find My Routine</a></li>
-        <li><a href="#">The Science</a></li>
-        <li><a href="#">Contact</a></li>
+        <li><a href="/m/story.php">The Science</a></li>
+        <li><a href="/m/story.php">Contact</a></li>
       </ul></div>
       <div><h4>Account</h4><ul>
-        <li><a href="/login.php">Sign In</a></li>
-        <li><a href="/register.php">Become a Member</a></li>
+        <li><a href="/m/login.php">Sign In</a></li>
+        <li><a href="/m/register.php">Become a Member</a></li>
         <li><a href="/m/cart.php">Cart</a></li>
-        <li><a href="#">SmartShip</a></li>
+        <li><a href="/m/account.php">SmartShip</a></li>
       </ul></div>
     </div>
     <div class="fbot"><span>© <?= date('Y') ?> Upward Biotechnology International. All rights reserved.</span><span>Privacy · Terms · Shipping · Returns</span></div>

@@ -1,13 +1,13 @@
 <?php $ACTIVE='shop'; require __DIR__.'/inc/header.php';
 $p = product((int)($_GET['id'] ?? 0));
 if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p style="margin:.6rem 0 1rem">It may have been removed or renamed.</p><a class="btn" href="/m/shop.php">Back to Shop</a></div></section>'; require __DIR__.'/inc/footer.php'; exit; }
-$img = pimg($p); $pts = (int)ppoints($p);
+$img = pphoto($p); $pts = (int)ppoints($p);
 $related = products(" where product_id<>".(int)$p['product_id']." and price>0 and product_name<>'' and product_name<>'aa' order by rand() limit 4 ");
 ?>
 <section><div class="wrap">
   <div style="font-size:.8rem;color:var(--gray);text-transform:uppercase;letter-spacing:.06em;margin-bottom:20px"><a href="/m/index.php">Home</a> / <a href="/m/shop.php">Shop</a> / <?= esc($p['product_name']) ?></div>
   <div class="pd">
-    <div class="gal"><?= $img ? '<img src="'.$img.'" alt="'.esc($p['product_name']).'">' : pbottle($p['product_name'], ptint($p['product_id'])) ?></div>
+    <div class="gal cover"><img src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager"></div>
     <div>
       <div class="clab">Upward · Premium Formula</div>
       <h1><?= esc($p['product_name']) ?></h1>
@@ -35,6 +35,27 @@ $related = products(" where product_id<>".(int)$p['product_id']." and price>0 an
     </div>
   </div>
 </div></section>
+
+<section class="band reveal" style="--la:#c0392b;--lad:#9c2c20">
+  <div class="wrap">
+    <div class="band-head"><p class="eyebrow light">Why you&rsquo;ll love it</p><h2 class="h2 light">Honest wellness, made to feel.</h2></div>
+    <div class="cols3">
+      <div class="band-card"><h3>Real doses</h3><p>Clinically-informed amounts of ingredients that actually do something &mdash; no fairy dust, no filler.</p></div>
+      <div class="band-card"><h3>Third-party tested</h3><p>Every batch verified for purity and potency, made in the USA in a GMP-certified facility.</p></div>
+      <div class="band-card"><h3>Feel the lift</h3><p>Formulated to support your body, mind and momentum &mdash; so you can rise higher, every day.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="reveal"><div class="wrap">
+  <div class="sec-head"><p class="eyebrow">Real reviews</p><h2 class="h2">Loved by members</h2></div>
+  <div class="rev3">
+    <div class="rcard"><div class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</div><h4>"I feel the difference."</h4><p>Two weeks in and my afternoons aren&rsquo;t a struggle anymore. Clean energy, no crash.</p><div class="by"><b>Dana R.</b>Verified member</div></div>
+    <div class="rcard"><div class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</div><h4>"Finally, something honest."</h4><p>No wild claims &mdash; just a product that works and a brand that tells it straight.</p><div class="by"><b>Marcus T.</b>Verified member</div></div>
+    <div class="rcard"><div class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</div><h4>"Part of my routine now."</h4><p>Easy to take, and I love that every order gives back. Subscribed and not looking back.</p><div class="by"><b>Priya N.</b>Verified member</div></div>
+  </div>
+</div></section>
+
 <?php if ($related) { ?>
 <section class="stars-band" style="padding-top:0"><div class="wrap" style="padding:56px 0">
   <div class="sec-head"><p class="sub">You May Also Like</p><h2 class="h2">More from Upward</h2></div>

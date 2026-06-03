@@ -6,17 +6,17 @@
         <p class="footer-tag">Whole-body wellness, crafted with real doses and an honest AI concierge — because you deserve to know exactly what you're taking, and why.</p>
       </div>
       <div><h4>Shop</h4><ul>
-        <li><a href="/m/shop.php">All Products</a></li>
-        <li><a href="/m/shop.php?goal=weight">Weight Loss</a></li>
-        <li><a href="/m/shop.php?goal=energy">Energy</a></li>
-        <li><a href="/m/shop.php?goal=gut">Gut Health</a></li>
+        <li><a href="/m/collection.php?line=capsules">Capsules</a></li>
+        <li><a href="/m/collection.php?line=gummies">Gummies</a></li>
+        <li><a href="/m/collection.php?line=skincare">Skincare</a></li>
+        <li><a href="/m/collection.php?line=shysh">SHYSH Bodywear</a></li>
         <li><a href="/m/bundles.php">Bundles</a></li>
       </ul></div>
       <div><h4>Company</h4><ul>
         <li><a href="/m/story.php">Our Story</a></li>
         <li><a href="/m/refer.php">Refer &amp; Earn</a></li>
         <li><a href="/m/index.php#concierge">Find My Routine</a></li>
-        <li><a href="/m/story.php">The Science</a></li>
+        <li><a href="/m/revive.php">Upward Revive</a></li>
         <li><a href="/m/story.php">Contact</a></li>
       </ul></div>
       <div><h4>Account</h4><ul>

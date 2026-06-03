@@ -1,0 +1,48 @@
+<?php
+/* PayPal Smart Buttons backend: create + capture an order, then persist it and fire the confirmation email. */
+require __DIR__.'/inc/auth.php';     // session + lib
+require __DIR__.'/inc/pay.php';
+require __DIR__.'/inc/orders.php';
+header('Content-Type: application/json; charset=utf-8');
+@ini_set('display_errors', 0);
+
+$action = $_GET['action'] ?? '';
+if (!paypal_ready()) { echo json_encode(['ok'=>false,'error'=>'PayPal is not configured yet.']); exit; }
+
+$t = cart_compute();
+if (!$t['items']) { echo json_encode(['ok'=>false,'error'=>'Your bag is empty.']); exit; }
+
+if ($action === 'create') {
+  $ref = 'PP-'.strtoupper(bin2hex(random_bytes(3)));
+  $id = paypal_create_order($t['total'], $ref);
+  echo json_encode($id ? ['id'=>$id] : ['ok'=>false,'error'=>'Could not start PayPal checkout.']);
+  exit;
+}
+
+if ($action === 'capture') {
+  list($ok, $d) = paypal_capture_order($_GET['order'] ?? '');
+  if (!$ok) { echo json_encode(['ok'=>false,'error'=>'Payment could not be completed.']); exit; }
+  $cu = current_user();
+  $payer = is_array($d) ? ($d['payer'] ?? []) : [];
+  $email = strtolower($payer['email_address'] ?? ($cu['email'] ?? ($_SESSION['m_lead_email'] ?? '')));
+  $name = trim(($payer['name']['given_name'] ?? '').' '.($payer['name']['surname'] ?? '')) ?: trim(($cu['first_name'] ?? '').' '.($cu['last_name'] ?? ''));
+  $addr = '';
+  $ship = $d['purchase_units'][0]['shipping']['address'] ?? [];
+  if ($ship) $addr = trim(($ship['address_line_1'] ?? '').' '.($ship['admin_area_2'] ?? '').' '.($ship['admin_area_1'] ?? '').' '.($ship['postal_code'] ?? ''));
+
+  $o = create_order(['email'=>$email,'name'=>$name,'address'=>$addr,'user_id'=>$cu['user_id'] ?? '',
+    'items'=>$t['items'],'subtotal'=>$t['subtotal'],'discount'=>$t['discount']+$t['savings'],
+    'shipping'=>$t['shipping'],'total'=>$t['total'],'code'=>$t['code'],'is_subscription'=>$t['is_subscription'],'source'=>'paypal']);
+  if (!$o) { echo json_encode(['ok'=>false,'error'=>'Order could not be saved.']); exit; }
+
+  $l = orders_db(); if ($l) { $st = mysqli_prepare($l, "update m_orders set status='paid' where ref=?"); mysqli_stmt_bind_param($st,'s',$o['ref']); @mysqli_stmt_execute($st); }
+  if ($email && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    @queue_order_confirmation($email, $name, $o['ref'], $t['items'], $t);
+    $_SESSION['m_lead_email'] = $email;
+    $l2 = mailer_db(); if ($l2) { $st2 = mysqli_prepare($l2, "update m_carts set status='recovered' where email=?"); mysqli_stmt_bind_param($st2,'s',$email); @mysqli_stmt_execute($st2); }
+  }
+  unset($_SESSION['mcart'], $_SESSION['msub'], $_SESSION['mcode']);
+  echo json_encode(['ok'=>true,'ref'=>$o['ref']]);
+  exit;
+}
+echo json_encode(['ok'=>false,'error'=>'Unknown action.']);

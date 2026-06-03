@@ -24,7 +24,7 @@ function products($where=''){ $r=[]; $l=db(); if(!$l) return $r;
   if($q) while($x=mysqli_fetch_assoc($q)) $r[]=$x; return $r; }
 function product($id){ $l=db(); if(!$l) return null; $id=(int)$id;
   $q=@mysqli_query($l, "select * from eshop_products where product_id=$id limit 1"); return $q?mysqli_fetch_assoc($q):null; }
-function pimg($row){ $f=trim($row['image']??''); if($f!=='' && strtoupper($f)!=='N/A') return '/cmsadmin/product_images/'.rawurlencode($f); return ''; }
+function pimg($row){ $f=trim($row['image']??''); if($f!=='' && strtoupper($f)!=='N/A') return '/m/img.php?f='.rawurlencode($f); return ''; }
 function ppoints($row){ $p=(float)($row['points']??0); return $p>0?$p:(float)($row['bv']??0); }
 function ptint($id){ return 'tint'.((((int)$id)%6)+1); }
 function pbottle($nm,$tint){ return '<div class="bottle '.$tint.'"><div class="cap"></div><div class="jar"></div><div class="label"><div class="t">Upward</div><div class="b">'.esc($nm).'</div><div class="r"></div></div></div>'; }

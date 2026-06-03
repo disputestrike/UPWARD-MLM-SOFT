@@ -299,3 +299,9 @@ section{padding:96px 0}
 /* hairline rhythm between major bands + gold nav underline */
 .hero,.cgband,.stars-band{border-bottom:1px solid var(--line)}
 .nav a::after{background:var(--gold)}
+
+/* real product photography (served via /m/img.php) — white-bg shots blend onto the warm canvas */
+.hero-art .hero-photo{position:relative;z-index:2;max-height:420px;max-width:82%;width:auto;object-fit:contain;filter:drop-shadow(0 34px 46px rgba(34,28,21,.32));mix-blend-mode:multiply}
+.pcard .pic img{mix-blend-mode:multiply;padding:16px}
+.pd .gal img{mix-blend-mode:multiply}
+.citem .ci img{mix-blend-mode:multiply}

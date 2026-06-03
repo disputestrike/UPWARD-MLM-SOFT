@@ -30,7 +30,7 @@ if (!$slides) { $slides[] = ['p'=>['product_id'=>0,'product_name'=>'Thrive Advan
       </div>
       <div class="hero-art">
         <div class="ring"></div>
-        <?= pbottle($p['product_name'], $c['tint']) ?>
+        <?php $hImg = pimg($p); echo $hImg ? '<img class="hero-photo" src="'.esc($hImg).'" alt="'.esc($p['product_name']).'" loading="eager">' : pbottle($p['product_name'], $c['tint']); ?>
         <div class="chip c1"><span class="d">★</span> <?= $p['price']>0 ? money($p['price']).' · ' : '' ?>Bestseller</div>
         <div class="chip c2">No jitters &middot; no junk</div>
       </div>

@@ -325,3 +325,37 @@ footer{color:#c8bca8}.footer-tag{color:#b4aa94}footer ul a:hover{color:var(--gol
 .hero-photo-frame{position:relative;z-index:2;width:100%;max-width:470px;margin:0 auto;aspect-ratio:4/5;border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 46px 84px -46px rgba(42,32,24,.55)}
 .hero-photo-frame img{width:100%;height:100%;object-fit:cover;display:block}
 @media(max-width:980px){.hero-photo-frame{max-width:360px;aspect-ratio:1/1}}
+
+/* ===== page-load choreography (staggered hero reveal — fires on each slide) ===== */
+@keyframes heroUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+@keyframes heroReveal{from{opacity:0;transform:scale(.95) translateY(14px)}to{opacity:1;transform:none}}
+.hslide.on{animation:none}
+.hslide.on .hs-copy>*{animation:heroUp .7s both cubic-bezier(.2,.7,.2,1)}
+.hslide.on .hs-copy>*:nth-child(1){animation-delay:.06s}
+.hslide.on .hs-copy>*:nth-child(2){animation-delay:.15s}
+.hslide.on .hs-copy>*:nth-child(3){animation-delay:.24s}
+.hslide.on .hs-copy>*:nth-child(4){animation-delay:.33s}
+.hslide.on .hs-copy>*:nth-child(5){animation-delay:.42s}
+.hslide.on .hero-photo-frame{animation:heroReveal .9s .12s both cubic-bezier(.2,.7,.2,1)}
+
+/* ===== "Shop by line" — editorial category band, one accent per line ===== */
+.line-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+@media(max-width:980px){.line-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.line-grid{grid-template-columns:1fr}}
+.line-card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--paper);color:var(--ink);position:relative;transition:transform .38s cubic-bezier(.2,.7,.2,1),box-shadow .38s}
+.line-card:hover{transform:translateY(-7px);box-shadow:0 34px 64px -38px rgba(42,32,24,.5)}
+.lc-photo{aspect-ratio:4/5;overflow:hidden;position:relative;background:var(--bone)}
+.lc-photo img{width:100%;height:100%;object-fit:cover;transition:transform .65s cubic-bezier(.2,.7,.2,1)}
+.line-card:hover .lc-photo img{transform:scale(1.07)}
+.lc-body{padding:18px 18px 22px;display:flex;flex-direction:column;gap:.22rem;border-top:3px solid var(--lc,var(--forest))}
+.lc-kicker{font-size:.63rem;letter-spacing:.24em;text-transform:uppercase;font-weight:700;color:var(--lc,var(--clay))}
+.lc-body h3{font-family:'Fraunces';font-weight:600;font-size:1.5rem;color:var(--ink);letter-spacing:-.015em;line-height:1.05}
+.lc-body p{color:var(--muted);font-size:.86rem;line-height:1.4}
+.lc-go{margin-top:.55rem;font-size:.79rem;font-weight:700;color:var(--lc,var(--forest));letter-spacing:.01em}
+.soon-tag{color:var(--muted);font-weight:600}
+.lc-clinical{display:grid;place-items:center;background:linear-gradient(160deg,#eef3f6,#d9e4ec)}
+.lc-clinical .lc-mark{font-family:'Fraunces';font-weight:500;font-size:2.3rem;letter-spacing:.18em;color:#3c5667;padding-left:.18em}
+.clinical .lc-body{border-top-color:#5b7a8c}.clinical .lc-kicker,.clinical .lc-go{color:#5b7a8c}
+.lc-shysh{display:grid;place-items:center;background:linear-gradient(155deg,#2c2723,#141110)}
+.lc-shysh .lc-mark{font-family:'Fraunces';font-weight:500;font-size:1.85rem;letter-spacing:.32em;color:#e7d9c8;padding-left:.32em}
+.shysh .lc-body{border-top-color:#b79b82}.shysh .lc-kicker{color:#9a8268}.shysh .lc-go{color:#9a8268}

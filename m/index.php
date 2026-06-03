@@ -69,12 +69,24 @@ $slides = [
 
 <section class="reveal" style="background:var(--bone)">
   <div class="wrap">
-    <div class="sec-head"><p class="eyebrow">Find your fit</p><h2 class="h2">Shop by goal</h2></div>
-    <div class="row">
-      <a class="pcard" href="/m/shop.php?goal=weight"><div class="pic"><?= pbottle('Weight Loss','tint5') ?></div><div class="pb"><h3 style="min-height:auto">Weight Loss</h3><div style="color:var(--muted);font-size:.88rem">Slim down, clean energy</div></div></a>
-      <a class="pcard" href="/m/shop.php?goal=energy"><div class="pic"><?= pbottle('Energy & Focus','tint2') ?></div><div class="pb"><h3 style="min-height:auto">Energy &amp; Focus</h3><div style="color:var(--muted);font-size:.88rem">Fuel that keeps up</div></div></a>
-      <a class="pcard" href="/m/shop.php?goal=gut"><div class="pic"><?= pbottle('Gut Health','tint1') ?></div><div class="pb"><h3 style="min-height:auto">Gut Health</h3><div style="color:var(--muted);font-size:.88rem">Probiotics &amp; cleanse</div></div></a>
-      <a class="pcard" href="/m/bundles.php"><div class="pic"><?= pbottle('Bundles','tint3') ?></div><div class="pb"><h3 style="min-height:auto">Bundles</h3><div style="color:var(--muted);font-size:.88rem">Curated, save up to 28%</div></div></a>
+    <div class="sec-head"><p class="eyebrow">The Upward family</p><h2 class="h2">Shop by line</h2><p class="d">One mission &mdash; feel the lift &mdash; across every way you take care of yourself.</p></div>
+    <div class="line-grid">
+      <a class="line-card" href="/m/shop.php" style="--lc:var(--forest)">
+        <div class="lc-photo"><img src="/m/assets/thrive.jpg" alt="Upward capsules" loading="lazy"></div>
+        <div class="lc-body"><span class="lc-kicker">Upward</span><h3>Capsules</h3><p>Adaptogenic daily essentials</p><span class="lc-go">Shop capsules &rarr;</span></div>
+      </a>
+      <a class="line-card" href="/m/shop.php?goal=gut" style="--lc:var(--clay)">
+        <div class="lc-photo"><img src="/m/assets/acv.jpg" alt="Upward gummies" loading="lazy"></div>
+        <div class="lc-body"><span class="lc-kicker">Upward</span><h3>Gummies</h3><p>Daily wellness, made delicious</p><span class="lc-go">Shop gummies &rarr;</span></div>
+      </a>
+      <div class="line-card soon clinical">
+        <div class="lc-photo lc-clinical"><span class="lc-mark">SK&middot;N</span></div>
+        <div class="lc-body"><span class="lc-kicker">New line</span><h3>Skincare</h3><p>Clinical, ingredient-first</p><span class="lc-go soon-tag">Coming soon</span></div>
+      </div>
+      <div class="line-card soon shysh">
+        <div class="lc-photo lc-shysh"><span class="lc-mark">SHYSH</span></div>
+        <div class="lc-body"><span class="lc-kicker">Bodywear</span><h3>SHYSH</h3><p>Snatchware that makes them say it</p><span class="lc-go soon-tag">Coming soon</span></div>
+      </div>
     </div>
   </div>
 </section>

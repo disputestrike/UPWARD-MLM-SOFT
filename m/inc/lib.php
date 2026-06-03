@@ -3,6 +3,8 @@
    Extracted from header.php so auth/mailer/cron can reuse these WITHOUT emitting HTML. */
 if (session_status() !== PHP_SESSION_ACTIVE) { @session_start(); }
 @ini_set('display_errors', 0);
+/* Dev: never let the browser serve a stale page (root cause of "I see no changes") */
+if (PHP_SAPI !== 'cli' && !headers_sent()) { header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0'); }
 
 /* --- self-contained DB layer (env-aware for Railway, Docker defaults) --- */
 function db() {

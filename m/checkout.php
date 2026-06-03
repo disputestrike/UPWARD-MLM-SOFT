@@ -1,0 +1,98 @@
+<?php
+$PTITLE = 'Checkout';
+require __DIR__.'/inc/auth.php';
+require __DIR__.'/inc/orders.php';
+
+$cart = $_SESSION['mcart'] ?? [];
+if (!$cart) { header('Location: /m/cart.php'); exit; }
+$subs = $_SESSION['msub'] ?? [];
+
+$items = []; $sub = 0; $subSavings = 0;
+foreach ($cart as $id => $qty) {
+  $p = product($id); if (!$p) continue;
+  $isSub = isset($subs[$id]); $line = (float)$p['price'] * (int)$qty;
+  if ($isSub) $subSavings += round($line * 0.20, 2);
+  $sub += $line;
+  $items[] = ['product_id'=>(int)$id,'name'=>$p['product_name'],'qty'=>(int)$qty,'price'=>(float)$p['price'],'sub'=>$isSub?1:0,'line'=>$line];
+}
+$net = $sub - $subSavings;
+$VALID = ['WELCOME10'=>10,'UPWARD10'=>10,'SAVE15'=>15,'FREESHIP'=>0];
+$code = $_SESSION['mcode'] ?? ''; $disc = 0; $ship = ($net >= 99 || $net == 0) ? 0 : 6.95;
+if ($code === 'FREESHIP') $ship = 0; elseif (isset($VALID[$code])) $disc = round($net * $VALID[$code] / 100, 2);
+$grand = max(0, $net - $disc) + $ship;
+$isSubOrder = !empty($subs);
+$cu = current_user();
+$err = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  if (!csrf_ok($_POST['csrf'] ?? '')) { $err = 'Your session expired. Please try again.'; }
+  else {
+    $email = strtolower(trim($_POST['email'] ?? ($cu['email'] ?? '')));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $err = 'Please enter a valid email address.'; }
+    else {
+      $name = trim(($_POST['fname'] ?? '').' '.($_POST['lname'] ?? ''));
+      $address = trim(($_POST['address'] ?? '').', '.($_POST['city'] ?? '').' '.($_POST['state'] ?? '').' '.($_POST['zip'] ?? ''), ', ');
+      $o = create_order(['email'=>$email,'name'=>$name,'phone'=>trim($_POST['phone'] ?? ''),'address'=>$address,
+        'user_id'=>$cu['user_id'] ?? '','items'=>$items,'subtotal'=>$sub,'discount'=>$disc + $subSavings,
+        'shipping'=>$ship,'total'=>$grand,'code'=>$code,'is_subscription'=>$isSubOrder?1:0,'source'=>'web']);
+      if ($o) {
+        @queue_order_confirmation($email, $name, $o['ref'], $items, ['subtotal'=>$sub,'savings'=>$subSavings,'discount'=>$disc,'shipping'=>$ship,'total'=>$grand]);
+        $_SESSION['m_lead_email'] = $email;
+        $l = mailer_db(); if ($l) { $st = mysqli_prepare($l, "update m_carts set status='recovered' where email=?"); mysqli_stmt_bind_param($st, 's', $email); @mysqli_stmt_execute($st); }
+        if (function_exists('queue_welcome')) @queue_welcome($email, $name, 'checkout');
+        unset($_SESSION['mcart'], $_SESSION['msub'], $_SESSION['mcode']);
+        header('Location: /m/thankyou.php?ref='.urlencode($o['ref'])); exit;
+      } else { $err = 'We could not place your order. Please try again.'; }
+    }
+  }
+}
+require __DIR__.'/inc/header.php';
+?>
+<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/cart.php">Bag</a> / Checkout</div><h1>Checkout</h1></div></div>
+<section><div class="wrap">
+  <?php if ($err): ?><div class="auth-alert" style="max-width:none;margin-bottom:1rem"><?= esc($err) ?></div><?php endif; ?>
+  <form method="post" action="/m/checkout.php" class="co-grid">
+    <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
+    <div class="co-main">
+      <div class="co-block">
+        <h3>Contact</h3>
+        <div class="field"><label>Email (for your receipt &amp; tracking)</label><input name="email" type="email" autocomplete="email" value="<?= esc($cu['email'] ?? '') ?>" required></div>
+      </div>
+      <div class="co-block">
+        <h3>Shipping address</h3>
+        <div class="field-row">
+          <div class="field"><label>First name</label><input name="fname" autocomplete="given-name" value="<?= esc($cu['first_name'] ?? '') ?>" required></div>
+          <div class="field"><label>Last name</label><input name="lname" autocomplete="family-name" value="<?= esc($cu['last_name'] ?? '') ?>" required></div>
+        </div>
+        <div class="field"><label>Address</label><input name="address" autocomplete="street-address" required></div>
+        <div class="field-row">
+          <div class="field"><label>City</label><input name="city" autocomplete="address-level2" required></div>
+          <div class="field"><label>State</label><input name="state" autocomplete="address-level1" required></div>
+          <div class="field"><label>ZIP</label><input name="zip" autocomplete="postal-code" required></div>
+        </div>
+        <div class="field"><label>Phone <span style="color:var(--muted);font-weight:400">(for delivery updates)</span></label><input name="phone" type="tel" autocomplete="tel" value="<?= esc($cu['telephone'] ?? '') ?>"></div>
+      </div>
+      <div class="co-block co-pay">
+        <h3>Payment</h3>
+        <p class="co-paynote">&#128274; Secure card payment via <b>Stripe</b> activates the moment your Stripe key is connected. Place your order now to reserve it at this price &mdash; you&rsquo;ll get an instant confirmation email, and we&rsquo;ll complete payment securely.</p>
+        <button class="btn btn-teal" type="submit" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem">Place order &mdash; <?= money($grand) ?></button>
+        <p class="auth-fine">By placing your order you agree to our Terms &amp; Privacy Policy. These statements have not been evaluated by the FDA.</p>
+      </div>
+    </div>
+    <aside class="co-side">
+      <div class="csum">
+        <h3 style="font-family:'Fraunces';font-weight:600;font-size:1.3rem;margin-bottom:1rem">Your order</h3>
+        <?php foreach ($items as $it): ?>
+          <div class="acct-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= $it['sub']?' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>':'' ?></span><b><?= money($it['line']) ?></b></div>
+        <?php endforeach; ?>
+        <div class="line" style="margin-top:.8rem"><span>Subtotal</span><b><?= money($sub) ?></b></div>
+        <?php if ($subSavings>0): ?><div class="line" style="color:var(--forest)"><span>Subscribe &amp; Save</span><b>&minus;<?= money($subSavings) ?></b></div><?php endif; ?>
+        <?php if ($disc>0): ?><div class="line" style="color:var(--clay)"><span>Discount (<?= esc($code) ?>)</span><b>&minus;<?= money($disc) ?></b></div><?php endif; ?>
+        <div class="line"><span>Shipping</span><b><?= $ship==0?'FREE':money($ship) ?></b></div>
+        <div class="tot"><span>Total</span><span><?= money($grand) ?></span></div>
+        <p style="font-size:.78rem;color:var(--muted);margin-top:.9rem">&#128274; Secure checkout &middot; 30-day money-back &middot; every order gives back via Upward Revive.</p>
+      </div>
+    </aside>
+  </form>
+</div></section>
+<?php require __DIR__.'/inc/footer.php'; ?>

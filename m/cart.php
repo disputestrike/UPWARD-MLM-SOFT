@@ -52,7 +52,7 @@ $grand = max(0, $net - $disc) + $ship;
       <?php if($disc>0): ?><div class="line" style="color:var(--clay)"><span>Discount (<?= esc($code) ?>)</span><b>−<?= money($disc) ?></b></div><?php endif; ?>
       <div class="line"><span>Shipping</span><b><?= $ship==0 ? 'FREE' : money($ship) ?></b></div>
       <div class="tot"><span>Total</span><span><?= money($grand) ?></span></div>
-      <a class="btn btn-teal" style="width:100%;justify-content:center;margin-top:1.1rem" href="/checkout.php">Checkout</a>
+      <a class="btn btn-teal" style="width:100%;justify-content:center;margin-top:1.1rem" href="/m/checkout.php">Checkout</a>
       <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.5rem" href="/m/shop.php">Continue shopping</a>
       <p style="font-size:.76rem;color:var(--gray);margin-top:.9rem;text-align:center">🔒 Secure checkout · 30-day money-back guarantee</p>
     </div></div>

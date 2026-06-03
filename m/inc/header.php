@@ -17,7 +17,20 @@ $PTITLE = $PTITLE ?? '';
 <div class="promo">FREE SHIPPING OVER <b>$99</b> &nbsp;&#8226;&nbsp; 30-DAY MONEY-BACK GUARANTEE &nbsp;&#8226;&nbsp; HONEST RECOMMENDATIONS, ALWAYS</div>
 <header>
   <div class="wrap bar">
-    <a href="/m/index.php" class="logo"><span class="sq">&#9650;</span>UPWARD</a>
+    <a href="/m/index.php" class="logo">
+      <svg class="sunburst" viewBox="0 0 40 40" aria-hidden="true">
+        <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <line x1="20" y1="3.5" x2="20" y2="9"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(30 20 20)"/>
+          <line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(60 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(90 20 20)"/>
+          <line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(120 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(150 20 20)"/>
+          <line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(180 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(210 20 20)"/>
+          <line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(240 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(270 20 20)"/>
+          <line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(300 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(330 20 20)"/>
+        </g>
+        <circle cx="20" cy="20" r="5.4" fill="currentColor"/>
+      </svg>
+      <span class="wordmark">UPWARD<small>FEEL THE LIFT</small></span>
+    </a>
     <nav class="nav">
       <a href="/m/shop.php" class="<?= $ACTIVE==='shop'?'on':'' ?>">Shop</a>
       <a href="/m/shop.php?goal=weight">Weight Loss</a>

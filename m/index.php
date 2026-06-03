@@ -2,43 +2,27 @@
 $best = products(" where product_id in (10,5,6,7) ");
 ?>
 <?php
-/* Adaptive hero: rotates through real featured products, each with its own bottle, benefit copy, price + link. */
-$heroCopy = [
-  10 => ['eb'=>'Your daily foundation',   'h'=>'Energy that <em>lasts</em> all day.',    'b'=>'Fill the small gaps that quietly drain you — and show up with more for the people and the work you love.',       'tint'=>'tint1'],
-  5  => ['eb'=>'Weight &amp; metabolism', 'h'=>'Feel <em>lighter</em> — like you again.','b'=>'Gentle, steady metabolism support. No jitters, no crash, no crash diets — just feeling good in your own skin.',    'tint'=>'tint5'],
-  6  => ['eb'=>'Gut &amp; digestion',     'h'=>'A calmer gut, a <em>clearer</em> you.',  'b'=>'Ease the bloat that hijacks your day, so you can stop thinking about your stomach and start enjoying your meals.', 'tint'=>'tint2'],
-  7  => ['eb'=>'Energy &amp; focus',      'h'=>'Beat the <em>2 p.m.</em> wall.',         'b'=>'Clean, steady fuel for hours of focus — the afternoon slump doesn\'t get to win today.',                         'tint'=>'tint3'],
+/* Hero — REAL product photography (UPWARD flagship lines): rotates Capsules + Gummies. */
+$slides = [
+  ['img'=>'/m/assets/thrive.jpg','eb'=>'Capsules &middot; Daily foundation','h'=>'Energy that <em>lasts</em> all day.','b'=>'THRIVE — adaptogenic daily support for steady energy, immunity and calm. Science-backed essentials, so you rise higher every day.','url'=>'/m/product.php?id=10','label'=>'Shop Thrive'],
+  ['img'=>'/m/assets/acv.jpg','eb'=>'Gummies &middot; Digestion','h'=>'Digestion, made <em>easy</em>.','b'=>'Apple Cider Vinegar gummies — all the benefits, none of the bite. Clean, vegan and third-party tested. Feel the lift.','url'=>'/m/shop.php?goal=gut','label'=>'Shop the Gummies'],
 ];
-$slides = [];
-foreach ([10,5,6,7] as $hid) {
-  $hp = product($hid);
-  if ($hp) { $c = $heroCopy[$hid] ?? ['eb'=>'Premium formula','h'=>esc($hp['product_name']),'b'=>'Clean, third-party-tested wellness you can actually feel.','tint'=>ptint($hid)]; $slides[] = ['p'=>$hp,'c'=>$c]; }
-}
-if (!$slides) { $slides[] = ['p'=>['product_id'=>0,'product_name'=>'Thrive Advance','price'=>0], 'c'=>$heroCopy[10]]; }
 ?>
 <section class="hero">
-  <span class="blob a"></span><span class="blob b"></span>
   <div class="wrap hero-slider">
-    <?php foreach ($slides as $i=>$s): $p=$s['p']; $c=$s['c']; $pid=(int)$p['product_id']; ?>
+    <?php foreach ($slides as $i=>$s): ?>
     <div class="hslide<?= $i===0?' on':'' ?>">
       <div class="hs-copy">
-        <p class="eyebrow"><?= $c['eb'] ?></p>
-        <h1><?= $c['h'] ?></h1>
-        <p class="lead"><?= esc($c['b']) ?></p>
-        <div class="cta2"><a href="<?= $pid ? ('/m/product.php?id='.$pid) : '/m/shop.php' ?>" class="btn">Shop <?= esc($p['product_name']) ?></a><a href="#concierge" class="btn btn-out">✦ Find my routine</a></div>
-        <div class="rated"><span class="s">★★★★★</span> 4.8 from 12,400+ members</div>
+        <p class="eyebrow"><?= $s['eb'] ?></p>
+        <h1><?= $s['h'] ?></h1>
+        <p class="lead"><?= esc($s['b']) ?></p>
+        <div class="cta2"><a href="<?= $s['url'] ?>" class="btn"><?= esc($s['label']) ?></a><a href="#concierge" class="btn btn-out">&#10038; Find my routine</a></div>
+        <div class="rated"><span class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</span> 4.8 from 12,400+ members</div>
       </div>
-      <div class="hero-art">
-        <div class="ring"></div>
-        <?php $hImg = pimg($p); echo $hImg ? '<img class="hero-photo" src="'.esc($hImg).'" alt="'.esc($p['product_name']).'" loading="eager">' : pbottle($p['product_name'], $c['tint']); ?>
-        <div class="chip c1"><span class="d">★</span> <?= $p['price']>0 ? money($p['price']).' · ' : '' ?>Bestseller</div>
-        <div class="chip c2">No jitters &middot; no junk</div>
-      </div>
+      <div class="hero-art"><div class="hero-photo-frame"><img src="<?= $s['img'] ?>" alt="<?= esc($s['label']) ?>" loading="eager"></div></div>
     </div>
     <?php endforeach; ?>
-    <?php if (count($slides) > 1): ?>
-    <div class="hdots"><?php foreach ($slides as $i=>$s): ?><button class="<?= $i===0?'on':'' ?>" data-i="<?= $i ?>" aria-label="Featured product <?= $i+1 ?>"></button><?php endforeach; ?></div>
-    <?php endif; ?>
+    <div class="hdots"><?php foreach ($slides as $i=>$s): ?><button class="<?= $i===0?'on':'' ?>" data-i="<?= $i ?>" aria-label="Featured <?= $i+1 ?>"></button><?php endforeach; ?></div>
   </div>
 </section>
 <?php if (count($slides) > 1): ?>

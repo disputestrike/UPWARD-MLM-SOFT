@@ -309,8 +309,8 @@ section{padding:96px 0}
 /* ============ UPWARD brand re-skin — sunrise identity (matches real packaging) ============ */
 .logo{gap:.62rem;font-size:1.5rem}
 .logo .sunburst{width:34px;height:34px;color:var(--gold);flex:0 0 auto}
-.logo .wordmark{display:inline-flex;flex-direction:column;line-height:.9;font-family:'Fraunces';font-weight:600;letter-spacing:.05em;color:var(--ink)}
-.logo .wordmark small{font-family:'Inter';font-weight:700;font-size:.45rem;letter-spacing:.34em;color:var(--clay);margin-top:3px}
+.logo .wordmark{display:inline-flex;flex-direction:column;line-height:.86;font-family:'Inter';font-weight:800;font-size:1.34rem;letter-spacing:.17em;text-transform:uppercase;color:var(--ink)}
+.logo .wordmark small{font-family:'Inter';font-weight:700;font-size:.43rem;letter-spacing:.36em;color:var(--clay);margin-top:4px;padding-left:.04em}
 /* warm up the leftover green-gray text from the old palette */
 .promo{color:#f5ead9}.promo b{color:var(--gold)}
 .marq{color:#efe3cd}.marq b{color:var(--gold)}
@@ -320,3 +320,8 @@ footer{color:#c8bca8}.footer-tag{color:#b4aa94}footer ul a:hover{color:var(--gol
 .tint1,.tint2,.tint3,.tint4,.tint5,.tint6{--jc1:#f1e8d9;--jc2:#ddcfb6}
 .bottle .cap{background:linear-gradient(180deg,#c0392b,#9c2c20)}
 .bottle .label .t{color:var(--clay)}.bottle .label .r{background:var(--clay)}
+
+/* hero: real lifestyle product photography in a framed panel (warm-bg shots, shown full — no blend) */
+.hero-photo-frame{position:relative;z-index:2;width:100%;max-width:470px;margin:0 auto;aspect-ratio:4/5;border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 46px 84px -46px rgba(42,32,24,.55)}
+.hero-photo-frame img{width:100%;height:100%;object-fit:cover;display:block}
+@media(max-width:980px){.hero-photo-frame{max-width:360px;aspect-ratio:1/1}}

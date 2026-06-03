@@ -116,7 +116,7 @@
     var prods=['Thrive Advance Multivitamin','PB-30 Probiotics','Therma-Slim','Onfire with MCT','30-Day RESET Bundle','Restore Joint Care','Se-Rene Adaptogen'];
     function r(a){return a[Math.floor(Math.random()*a.length)];}
     function pop(){ var el=document.createElement('div'); el.className='toast';
-      el.innerHTML='<div class="t-ic">🛒</div><div><b>'+r(people)+'</b> just ordered<br><span>'+r(prods)+' · '+(Math.floor(Math.random()*40)+2)+' min ago</span></div>';
+      el.innerHTML='<div class="t-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#15573e" stroke-width="2"><path d="M3 4h2l2 12h10l2-8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></div><div><b>'+r(people)+'</b> just ordered<br><span>'+r(prods)+' · '+(Math.floor(Math.random()*40)+2)+' min ago</span></div>';
       wrap.appendChild(el); requestAnimationFrame(function(){el.classList.add('in');});
       setTimeout(function(){el.classList.remove('in'); setTimeout(function(){el.remove();},420);},4800); }
     setTimeout(function(){ pop(); setInterval(pop,13000); }, 9000);

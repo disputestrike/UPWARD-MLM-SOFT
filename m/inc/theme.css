@@ -1,10 +1,11 @@
 :root{
-  --paper:#fffdf8;--bone:#f4eee2;--bone2:#efe7d6;--ink:#1d2a23;--muted:#6e776e;--line:#e8e0d0;
-  --forest:#175c43;--forest-d:#0f4030;--sage:#8aa492;--clay:#c06a4e;--clay-d:#a4553b;--gold:#c39a44;
-  --t-sage:#eef3ed;--t-clay:#fbeee7;--t-gold:#f8f0dc;--t-stone:#f4eee2;
-  /* legacy aliases so older classes inherit the luxe palette */
-  --green:#175c43;--green-d:#0f4030;--cream:#f4eee2;--coral:#c06a4e;--amber:#c39a44;--indigo:#5f6f63;--berry:#b5654d;--sky:#7c968a;--navy:#1d2a23;--gray:#6e776e;--teal:#175c43;--teal-d:#0f4030;
-  --t-mint:#eef3ed;--t-peach:#fbeee7;--t-lav:#f6f0e4;--t-sky:#eef3ed;--t-butter:#f8f0dc;--t-rose:#fbeee7;--mist:#f4eee2;
+  /* Warm-luxury apothecary: ink + warm stone neutrals + a single ochre-gold accent, botanical green as the brand mark */
+  --paper:#fffdf8;--bone:#efe6d4;--bone2:#e7dcc6;--ink:#221c15;--muted:#75695a;--line:#e4dac7;
+  --forest:#15573e;--forest-d:#0e3c2b;--sage:#8a9a82;--clay:#a8623f;--clay-d:#8c4f31;--gold:#a9772f;
+  --t-sage:#eef0e7;--t-clay:#f3ebe0;--t-gold:#f4ecd8;--t-stone:#efe7d6;
+  /* legacy aliases so older classes inherit the refined palette */
+  --green:#15573e;--green-d:#0e3c2b;--cream:#efe6d4;--coral:#a8623f;--amber:#a9772f;--indigo:#5f6f63;--berry:#9a5238;--sky:#7c968a;--navy:#221c15;--gray:#75695a;--teal:#15573e;--teal-d:#0e3c2b;
+  --t-mint:#eef0e7;--t-peach:#f3ebe0;--t-lav:#efe7d6;--t-sky:#eef0e7;--t-butter:#f4ecd8;--t-rose:#f3ebe0;--mist:#efe6d4;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Inter',system-ui,sans-serif;color:var(--ink);background:var(--paper);line-height:1.6;-webkit-font-smoothing:antialiased;letter-spacing:-.005em}
@@ -253,3 +254,48 @@ footer ul{list-style:none;display:flex;flex-direction:column;gap:.55rem;font-siz
 .hdots button{width:9px;height:9px;padding:0;border:0;border-radius:999px;background:var(--line);cursor:pointer;transition:.25s}
 .hdots button.on{background:var(--forest);width:26px}
 @media(max-width:980px){.hslide{grid-template-columns:1fr}.hero .hero-slider{padding:52px 0 58px}.hdots{bottom:8px}}
+
+/* ============ EDITORIAL UPGRADE — "Nature Distilled × Editorial" (UI/UX Pro Max design system) ============ */
+/* tactile paper grain — the single biggest "made by a studio" signal; pointer-events:none so it never blocks clicks */
+body::after{content:"";position:fixed;inset:0;z-index:9998;pointer-events:none;opacity:.045;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+
+/* editorial type discipline: wide-tracked labels, tighter confident headlines, more air */
+.eyebrow,.sub{letter-spacing:.26em;font-size:.7rem;font-weight:600}
+.h2{letter-spacing:-.025em;font-weight:400}
+h1,h2,h3{letter-spacing:-.02em}
+.hero h1{letter-spacing:-.038em;line-height:1;font-weight:400}
+.lead{font-size:1.12rem;line-height:1.65}
+section{padding:96px 0}
+.sec-head{margin-bottom:54px}
+.price,.csum .tot,.pd .price,.popt-price{font-variant-numeric:tabular-nums}
+
+/* one botanical bottle family — not a six-color rainbow */
+.tint1{--jc1:#1f6b50;--jc2:#2f8a69}.tint2{--jc1:#1a6149;--jc2:#2b8062}.tint3{--jc1:#24705a;--jc2:#379079}
+.tint4{--jc1:#185640;--jc2:#27755b}.tint5{--jc1:#205f4a;--jc2:#338a6d}.tint6{--jc1:#16604a;--jc2:#2a8567}
+
+/* product cards: hairline frame, ONE warm canvas (kills the rainbow), crisp considered lift */
+.pcard{border-radius:13px;box-shadow:none;transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s,border-color .35s}
+.pcard:hover{transform:translateY(-5px);box-shadow:0 26px 52px -34px rgba(34,28,21,.45);border-color:#d8ccb5}
+.pcard .pic,.pcard:nth-child(6n+2) .pic,.pcard:nth-child(6n+3) .pic,.pcard:nth-child(6n+4) .pic,.pcard:nth-child(6n+5) .pic,.pcard:nth-child(6n+6) .pic{background:#ece2cf}
+.pcard .pic .bottle{transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+.pcard:hover .pic .bottle{transform:translateY(-5px) scale(1.05)}
+.pcard h3{font-weight:500}
+
+/* calmer, more editorial hero — drop the blurry blobs, warm the halo */
+.hero .blob{display:none}
+.hero-art .ring{background:radial-gradient(circle at 50% 38%,#fffdf8,#e7dcc4);box-shadow:inset 0 -30px 60px -30px rgba(34,28,21,.16),0 50px 80px -46px rgba(34,28,21,.36)}
+
+/* unify accent blocks (no nth-child rainbow), warm the bands */
+.feat .ic,.feat:nth-child(2) .ic,.feat:nth-child(3) .ic{background:var(--forest)}
+.step,.step:nth-child(2),.step:nth-child(3){background:var(--t-stone)}
+.stars-band{background:var(--bone)}
+.cgband,.cg-result .hd{background:linear-gradient(180deg,var(--t-sage),var(--paper))}
+
+/* buttons: editorial restraint — small radius, medium weight */
+.btn{border-radius:8px;font-weight:500;letter-spacing:.005em;padding:.95rem 1.75rem}
+.btn-out{background:transparent;border-color:var(--ink);color:var(--ink)}
+
+/* hairline rhythm between major bands + gold nav underline */
+.hero,.cgband,.stars-band{border-bottom:1px solid var(--line)}
+.nav a::after{background:var(--gold)}

@@ -21,6 +21,19 @@ function orders_db(){
 }
 function order_ref(){ return 'UP-'.strtoupper(bin2hex(random_bytes(4))); }
 
+/* Single source of truth for cart math — used by checkout, PayPal, and (future) cart. */
+function cart_compute(){
+  $cart=$_SESSION['mcart']??[]; $subs=$_SESSION['msub']??[];
+  $items=[]; $sub=0; $sav=0;
+  foreach($cart as $id=>$qty){ $p=product($id); if(!$p) continue; $isSub=isset($subs[$id]); $line=(float)$p['price']*(int)$qty;
+    if($isSub) $sav+=round($line*0.20,2); $sub+=$line;
+    $items[]=['product_id'=>(int)$id,'name'=>$p['product_name'],'qty'=>(int)$qty,'price'=>(float)$p['price'],'sub'=>$isSub?1:0,'line'=>$line]; }
+  $net=$sub-$sav; $V=['WELCOME10'=>10,'UPWARD10'=>10,'SAVE15'=>15,'FREESHIP'=>0]; $code=$_SESSION['mcode']??''; $disc=0; $ship=($net>=99||$net==0)?0:6.95;
+  if($code==='FREESHIP') $ship=0; elseif(isset($V[$code])) $disc=round($net*$V[$code]/100,2);
+  $grand=max(0,$net-$disc)+$ship;
+  return ['items'=>$items,'subtotal'=>$sub,'savings'=>$sav,'discount'=>$disc,'shipping'=>$ship,'total'=>$grand,'is_subscription'=>!empty($subs)?1:0,'code'=>$code];
+}
+
 /* $o: email,name,phone,address,user_id,items[{product_id,name,qty,price,sub,line}],subtotal,discount,shipping,total,code,is_subscription,source */
 function create_order($o){
   $l = orders_db(); if (!$l) return null;

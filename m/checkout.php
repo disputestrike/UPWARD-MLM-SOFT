@@ -2,6 +2,7 @@
 $PTITLE = 'Checkout';
 require __DIR__.'/inc/auth.php';
 require __DIR__.'/inc/orders.php';
+require __DIR__.'/inc/pay.php';
 
 $cart = $_SESSION['mcart'] ?? [];
 if (!$cart) { header('Location: /m/cart.php'); exit; }
@@ -74,8 +75,15 @@ require __DIR__.'/inc/header.php';
       </div>
       <div class="co-block co-pay">
         <h3>Payment</h3>
-        <p class="co-paynote">&#128274; Secure card payment via <b>Stripe</b> activates the moment your Stripe key is connected. Place your order now to reserve it at this price &mdash; you&rsquo;ll get an instant confirmation email, and we&rsquo;ll complete payment securely.</p>
-        <button class="btn btn-teal" type="submit" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem">Place order &mdash; <?= money($grand) ?></button>
+        <?php if (paypal_ready()): ?>
+          <p class="co-paynote">Pay securely with <b>PayPal</b> or any major card &mdash; no account required.</p>
+          <div id="paypal-buttons"></div>
+          <div id="pp-err" class="auth-alert" style="display:none;margin-top:.7rem"></div>
+          <p style="margin-top:.9rem;font-size:.82rem;color:var(--muted)">Prefer to reserve and pay later? <button type="submit" name="reserve" value="1" style="background:none;border:0;color:var(--forest);font-weight:700;cursor:pointer;text-decoration:underline;padding:0;font-family:inherit">Reserve this order</button></p>
+        <?php else: ?>
+          <p class="co-paynote">&#128274; <b>PayPal</b> checkout activates the moment your PayPal keys are connected. Place your order now to reserve it at this price &mdash; you&rsquo;ll get an instant confirmation email.</p>
+          <button class="btn btn-teal" type="submit" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem">Place order &mdash; <?= money($grand) ?></button>
+        <?php endif; ?>
         <p class="auth-fine">By placing your order you agree to our Terms &amp; Privacy Policy. These statements have not been evaluated by the FDA.</p>
       </div>
     </div>
@@ -95,4 +103,15 @@ require __DIR__.'/inc/header.php';
     </aside>
   </form>
 </div></section>
+<?php if (paypal_ready()): ?>
+<script src="https://www.paypal.com/sdk/js?client-id=<?= esc(paypal_client_id()) ?>&currency=USD"></script>
+<script>
+if(window.paypal){paypal.Buttons({
+  style:{color:'gold',shape:'pill',label:'paypal',height:48},
+  createOrder:function(){return fetch('/m/paypal.php?action=create',{method:'POST'}).then(function(r){return r.json();}).then(function(d){return d.id;});},
+  onApprove:function(data){return fetch('/m/paypal.php?action=capture&order='+encodeURIComponent(data.orderID),{method:'POST'}).then(function(r){return r.json();}).then(function(d){if(d.ok){if(window.upwTrack)upwTrack('Purchase',{});location.href='/m/thankyou.php?ref='+encodeURIComponent(d.ref);}else{var e=document.getElementById('pp-err');e.style.display='block';e.textContent=d.error||'Payment could not be completed.';}});},
+  onError:function(){var e=document.getElementById('pp-err');if(e){e.style.display='block';e.textContent='Payment error — please try again.';}}
+}).render('#paypal-buttons');}
+</script>
+<?php endif; ?>
 <?php require __DIR__.'/inc/footer.php'; ?>

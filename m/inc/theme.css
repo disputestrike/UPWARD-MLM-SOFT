@@ -421,3 +421,7 @@ footer{color:#c8bca8}.footer-tag{color:#b4aa94}footer ul a:hover{color:var(--gol
 .revive-cta h2{font-family:'Fraunces';font-weight:500;font-size:clamp(2rem,4vw,3rem);color:#fff8f0}.revive-cta p{color:rgba(255,248,240,.82);margin:.6rem 0 1.6rem}
 .revive-steps .step{background:rgba(255,255,255,.1);color:#fff8f0}.revive-steps .step h3{color:#fff8f0}.revive-steps .step p{color:rgba(255,248,240,.88)}.revive-steps .step .n{background:#fff8f0;color:var(--lad,#9c2c20)}
 @media(max-width:780px){.impact3,.partners3{grid-template-columns:1fr}.revive-in{flex-direction:column;text-align:center}.revive-copy{max-width:none}}
+
+/* product detail: real lifestyle photo (cover) */
+.pd .gal.cover{background:none;border:1px solid var(--line)}
+.pd .gal.cover img{width:100%;height:100%;object-fit:cover;padding:0;mix-blend-mode:normal}

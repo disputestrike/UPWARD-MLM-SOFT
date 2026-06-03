@@ -29,7 +29,7 @@ $grand = max(0, $net - $disc) + $ship;
   <div class="cart-grid" style="display:grid;grid-template-columns:1.7fr .9fr;gap:34px;align-items:start">
     <div>
       <?php if($net < 99): ?><div class="ship-bar">You're <b><?= money(99-$net) ?></b> away from FREE shipping<div class="track"><div class="fill" style="width:<?= min(100,(int)round($net/99*100)) ?>%"></div></div></div>
-      <?php else: ?><div class="ship-bar">🎉 You've unlocked <b>FREE shipping!</b><div class="track"><div class="fill" style="width:100%"></div></div></div><?php endif; ?>
+      <?php else: ?><div class="ship-bar">You've unlocked <b>FREE shipping</b><div class="track"><div class="fill" style="width:100%"></div></div></div><?php endif; ?>
       <?php foreach ($items as $it){ $p=$it['p']; $img=pimg($p); ?>
       <div class="citem">
         <a class="ci" href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><?= $img ? '<img src="'.$img.'">' : pbottle($p['product_name'], ptint($p['product_id'])) ?></a>

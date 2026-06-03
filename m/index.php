@@ -32,7 +32,7 @@ if (!$slides) { $slides[] = ['p'=>['product_id'=>0,'product_name'=>'Thrive Advan
         <div class="ring"></div>
         <?= pbottle($p['product_name'], $c['tint']) ?>
         <div class="chip c1"><span class="d">★</span> <?= $p['price']>0 ? money($p['price']).' · ' : '' ?>Bestseller</div>
-        <div class="chip c2">🌿 No jitters &middot; no junk</div>
+        <div class="chip c2">No jitters &middot; no junk</div>
       </div>
     </div>
     <?php endforeach; ?>
@@ -70,7 +70,7 @@ if (!$slides) { $slides[] = ['p'=>['product_id'=>0,'product_name'=>'Thrive Advan
     <p style="max-width:40rem;margin:.7rem auto 0">Tell us what you're actually dealing with — we'll craft an honest routine from our real products in seconds. No pressure, no miracle claims.</p>
     <div class="chips" id="chips"><button data-goal="energy">Low energy</button><button data-goal="weight">Lose weight</button><button data-goal="gut">Gut &amp; bloating</button><button data-goal="sleep">Sleep &amp; stress</button><button data-goal="joints">Joints &amp; mobility</button><button data-goal="immunity">Immunity</button><button data-goal="focus">Focus</button><button data-goal="reset">Full reset</button></div>
     <form class="cg-form" id="cgForm"><input id="cgInput" placeholder="e.g. I'm exhausted every afternoon and bloated after meals…" autocomplete="off"><button class="btn" type="submit" style="white-space:nowrap">Build my routine →</button></form>
-    <div class="cg-trust">🔒 Honest by design · third-party tested · 30-day money-back · we'll tell you if you don't need it</div>
+    <div class="cg-trust">Honest by design · third-party tested · 30-day money-back · we'll tell you if you don't need it</div>
     <div id="cgResult" class="cg-result" hidden></div>
   </div>
 </section>

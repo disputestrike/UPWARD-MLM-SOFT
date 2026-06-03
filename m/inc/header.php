@@ -32,12 +32,12 @@ $PTITLE = $PTITLE ?? '';
       <span class="wordmark">UPWARD<small>FEEL THE LIFT</small></span>
     </a>
     <nav class="nav">
-      <a href="/m/shop.php" class="<?= $ACTIVE==='shop'?'on':'' ?>">Shop</a>
-      <a href="/m/shop.php?goal=weight">Weight Loss</a>
-      <a href="/m/shop.php?goal=energy">Energy</a>
+      <a href="/m/collection.php?line=capsules" class="<?= $ACTIVE==='capsules'?'on':'' ?>">Capsules</a>
+      <a href="/m/collection.php?line=gummies" class="<?= $ACTIVE==='gummies'?'on':'' ?>">Gummies</a>
+      <a href="/m/collection.php?line=skincare" class="<?= $ACTIVE==='skincare'?'on':'' ?>">Skincare</a>
+      <a href="/m/collection.php?line=shysh" class="<?= $ACTIVE==='shysh'?'on':'' ?>">SHYSH</a>
       <a href="/m/bundles.php" class="<?= $ACTIVE==='bundles'?'on':'' ?>">Bundles</a>
-      <a href="/m/story.php" class="<?= $ACTIVE==='story'?'on':'' ?>">Our Story</a>
-      <a href="/m/refer.php" class="<?= $ACTIVE==='refer'?'on':'' ?>">Refer &amp; Earn</a>
+      <a href="/m/revive.php" class="revive-link <?= $ACTIVE==='revive'?'on':'' ?>">Upward Revive</a>
     </nav>
     <div class="hicons">
       <a href="/m/shop.php" title="Search"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6"/><path d="M20 20l-5-5"/></svg></a>

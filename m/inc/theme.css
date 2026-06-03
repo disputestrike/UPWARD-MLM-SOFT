@@ -425,3 +425,21 @@ footer{color:#c8bca8}.footer-tag{color:#b4aa94}footer ul a:hover{color:var(--gol
 /* product detail: real lifestyle photo (cover) */
 .pd .gal.cover{background:none;border:1px solid var(--line)}
 .pd .gal.cover img{width:100%;height:100%;object-fit:cover;padding:0;mix-blend-mode:normal}
+
+/* ===== checkout + thank-you ===== */
+.co-grid{display:grid;grid-template-columns:1.5fr .9fr;gap:34px;align-items:start}
+@media(max-width:880px){.co-grid{grid-template-columns:1fr}}
+.co-block{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:24px 24px 26px;margin-bottom:18px}
+.co-block h3{font-family:'Fraunces';font-weight:600;font-size:1.15rem;margin-bottom:1rem;color:var(--ink)}
+.co-paynote{color:var(--muted);font-size:.9rem;line-height:1.55;margin-bottom:1.1rem}
+.co-pay{border-color:var(--forest)}
+.co-side .csum{position:sticky;top:92px}
+.ty-hero{text-align:center;padding:72px 0 30px;background:linear-gradient(180deg,var(--t-sage),var(--paper));border-bottom:1px solid var(--line)}
+.ty-check{width:62px;height:62px;border-radius:50%;background:var(--forest);color:#fff;display:grid;place-items:center;font-size:1.9rem;margin:0 auto 18px}
+.ty-hero h1{font-family:'Fraunces';font-weight:500;font-size:clamp(2.2rem,5vw,3.4rem);color:var(--ink);margin:.3rem 0 .6rem}
+.ty-hero .lead{max-width:40rem;margin:0 auto}
+.ty-grid{display:grid;grid-template-columns:.9fr 1.4fr;gap:34px;align-items:start}
+@media(max-width:880px){.ty-grid{grid-template-columns:1fr}}
+.ty-card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:24px;margin-bottom:18px}
+.ty-card h3{font-family:'Fraunces';font-weight:600;font-size:1.2rem;margin-bottom:.5rem;color:var(--ink)}
+.ty-card>p{color:var(--muted);font-size:.92rem;margin-bottom:.4rem}

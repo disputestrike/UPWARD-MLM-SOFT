@@ -1,0 +1,57 @@
+<?php
+/* Orders: persistence + confirmation email. The spine that connects cart -> order -> first-party data -> lifecycle email. */
+require_once __DIR__.'/mailer.php';   // pulls lib (db/esc) + mailer (email_layout, mail_enqueue, app_url)
+
+function orders_db(){
+  static $ready = false; $l = db(); if (!$l) return null;
+  if ($ready) return $l;
+  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_orders (
+    id INT AUTO_INCREMENT PRIMARY KEY, ref VARCHAR(24) NOT NULL, user_id VARCHAR(110) DEFAULT '',
+    email VARCHAR(190) NOT NULL, name VARCHAR(190) DEFAULT '', phone VARCHAR(60) DEFAULT '', address TEXT,
+    subtotal DECIMAL(10,2) DEFAULT 0, discount DECIMAL(10,2) DEFAULT 0, shipping DECIMAL(10,2) DEFAULT 0,
+    total DECIMAL(10,2) DEFAULT 0, code VARCHAR(40) DEFAULT '', is_subscription TINYINT DEFAULT 0,
+    source VARCHAR(60) DEFAULT 'web', status VARCHAR(20) DEFAULT 'reserved',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP, KEY k_email(email), KEY k_ref(ref)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_order_items (
+    id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, product_id INT, name VARCHAR(190),
+    qty INT DEFAULT 1, price DECIMAL(10,2) DEFAULT 0, is_sub TINYINT DEFAULT 0, KEY k_order(order_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $ready = true; return $l;
+}
+function order_ref(){ return 'UP-'.strtoupper(bin2hex(random_bytes(4))); }
+
+/* $o: email,name,phone,address,user_id,items[{product_id,name,qty,price,sub,line}],subtotal,discount,shipping,total,code,is_subscription,source */
+function create_order($o){
+  $l = orders_db(); if (!$l) return null;
+  $ref = order_ref();
+  $uid=(string)($o['user_id']??''); $em=strtolower(trim($o['email'])); $nm=(string)($o['name']??''); $ph=(string)($o['phone']??''); $ad=(string)($o['address']??'');
+  $sub=(float)$o['subtotal']; $dis=(float)($o['discount']??0); $shp=(float)($o['shipping']??0); $tot=(float)$o['total'];
+  $code=(string)($o['code']??''); $isSub=(int)($o['is_subscription']??0); $src=(string)($o['source']??'web');
+  $st=mysqli_prepare($l,"insert into m_orders (ref,user_id,email,name,phone,address,subtotal,discount,shipping,total,code,is_subscription,source) values (?,?,?,?,?,?,?,?,?,?,?,?,?)");
+  mysqli_stmt_bind_param($st,'ssssssddddsis',$ref,$uid,$em,$nm,$ph,$ad,$sub,$dis,$shp,$tot,$code,$isSub,$src);
+  if(!mysqli_stmt_execute($st)) return null;
+  $oid=mysqli_insert_id($l);
+  foreach(($o['items']??[]) as $it){
+    $pid=(int)($it['product_id']??0); $inm=(string)($it['name']??''); $q=(int)($it['qty']??1); $pr=(float)($it['price']??0); $is=(int)($it['sub']??0);
+    $is2=mysqli_prepare($l,"insert into m_order_items (order_id,product_id,name,qty,price,is_sub) values (?,?,?,?,?,?)");
+    mysqli_stmt_bind_param($is2,'iisidi',$oid,$pid,$inm,$q,$pr,$is); @mysqli_stmt_execute($is2);
+  }
+  return ['id'=>$oid,'ref'=>$ref];
+}
+
+function queue_order_confirmation($email,$name,$ref,$items,$t){
+  $li='';
+  foreach($items as $it){ $li.='<tr><td style="padding:7px 0;border-bottom:1px solid #efe7d6;font-family:Arial;font-size:14px;color:#3a463d">'.esc($it['name']).' &times; '.(int)$it['qty'].(!empty($it['sub'])?' <span style="color:#15573e">&middot; Subscribe &amp; Save</span>':'').'</td><td align="right" style="padding:7px 0;border-bottom:1px solid #efe7d6;font-family:Arial;font-size:14px;color:#1d2a23">$'.number_format($it['line'],2).'</td></tr>'; }
+  $body='<p style="margin:0 0 14px">Thanks'.($name?(', '.esc($name)):'').'! Your Upward order <b>'.esc($ref).'</b> is confirmed.</p>'
+    .'<table role="presentation" width="100%" style="margin:6px 0 14px">'.$li.'</table>'
+    .'<p style="margin:0 0 5px;font-size:14px">Subtotal: $'.number_format($t['subtotal'],2).'</p>'
+    .(($t['savings']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#15573e">Subscribe &amp; Save: &minus;$'.number_format($t['savings'],2).'</p>':'')
+    .(($t['discount']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#a8623f">Discount: &minus;$'.number_format($t['discount'],2).'</p>':'')
+    .'<p style="margin:0 0 5px;font-size:14px">Shipping: '.($t['shipping']==0?'FREE':'$'.number_format($t['shipping'],2)).'</p>'
+    .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1d2a23">Total: $'.number_format($t['total'],2).'</p>'
+    .'<p style="margin:0 0 14px">We&rsquo;ll email tracking as soon as it ships. And remember &mdash; every order funds a meal and plants a tree through <b>Upward Revive</b>. Feel the lift, pass it on.</p>';
+  $subj='Your Upward order '.$ref.' is confirmed';
+  $html=email_layout('Order confirmed &mdash; feel the lift.', $body, ['label'=>'View your account', 'url'=>app_url().'/m/account.php']);
+  return mail_enqueue($email, $name, 'order_confirmation', $subj, $html, 'oc:'.$ref);
+}

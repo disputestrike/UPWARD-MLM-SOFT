@@ -28,9 +28,12 @@ function pimg($row){ $f=trim($row['image']??''); if($f!=='' && strtoupper($f)!==
 function ppoints($row){ $p=(float)($row['points']??0); return $p>0?$p:(float)($row['bv']??0); }
 function ptint($id){ return 'tint'.((((int)$id)%6)+1); }
 function pbottle($nm,$tint){ return '<div class="bottle '.$tint.'"><div class="cap"></div><div class="jar"></div><div class="label"><div class="t">Upward</div><div class="b">'.esc($nm).'</div><div class="r"></div></div></div>'; }
-function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $img=pimg($p);
-  $pic = $img ? '<img src="'.$img.'" alt="'.$nm.'" loading="lazy">' : pbottle($p['product_name'], ptint($id));
-  echo '<div class="pcard"><a class="pic" href="/m/product.php?id='.$id.'">'.$pic.'</a>'
+/* Real lifestyle photo as placeholder for every product (gummy-type -> ACV, else capsules -> Thrive). */
+function pphoto($p){ $nm=strtolower($p['product_name']??'');
+  if(strpos($nm,'gumm')!==false||strpos($nm,'vinegar')!==false||strpos($nm,'acv')!==false||strpos($nm,'innergy')!==false||strpos($nm,'infuze')!==false) return '/m/assets/acv.jpg';
+  return '/m/assets/thrive.jpg'; }
+function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']);
+  echo '<div class="pcard"><a class="pic cover" href="/m/product.php?id='.$id.'"><img src="'.pphoto($p).'" alt="'.$nm.'" loading="lazy"></a>'
      .'<div class="pb"><a href="/m/product.php?id='.$id.'"><h3>'.$nm.'</h3></a>'
      .'<div class="rate"><span class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</span> 4.8</div>'
      .'<div class="price">'.money($p['price']).'</div>'
@@ -38,3 +41,11 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $img
 
 $GOAL_LABELS=['weight'=>'Weight Loss','energy'=>'Energy','gut'=>'Gut Health','sleep'=>'Sleep & Stress','joints'=>'Joints & Mobility','immunity'=>'Immunity','focus'=>'Focus','reset'=>'Bundles & Resets'];
 $GOAL_KW=['weight'=>['therma','slim','weight','fat'],'energy'=>['onfire','innergy','cellife','thrive','mct','infuze','energy'],'gut'=>['probiotic','pb-30','detox','gut','cleanse'],'sleep'=>['rene','adaptogen','serene'],'joints'=>['joint','restore','sygnal','pain'],'immunity'=>['thrive','probiotic','immune'],'focus'=>['cellife','rene','focus','mind'],'reset'=>['bundle','reset','master','recharge','pack','hydrate']];
+
+/* Product LINES — the new Upward family. Each line is a collection page (m/collection.php?line=key). */
+$LINES = [
+  'capsules' => ['key'=>'capsules','name'=>'Capsules','brand'=>'Upward','tag'=>'Adaptogenic daily essentials for steady energy, immunity &amp; calm.','accent'=>'#c0392b','accentd'=>'#9c2c20','tint'=>'#fbe7e2','img'=>'/m/assets/thrive.jpg','where'=>" where price>0 and product_name<>'' and product_name<>'aa' and lower(product_name) not like '%gumm%' ",'soon'=>false],
+  'gummies'  => ['key'=>'gummies','name'=>'Gummies','brand'=>'Upward','tag'=>'Daily wellness, made delicious. All the benefits, none of the bite.','accent'=>'#d56a26','accentd'=>'#b1531a','tint'=>'#fbe9d8','img'=>'/m/assets/acv.jpg','where'=>" where price>0 and (lower(product_name) like '%gumm%' or lower(product_name) like '%vinegar%') ",'soon'=>false],
+  'skincare' => ['key'=>'skincare','name'=>'Skincare','brand'=>'Upward','tag'=>'Clinical, ingredient-first skincare. Backed by science, kind to skin.','accent'=>'#41607080','accentd'=>'#3c5667','tint'=>'#e9f0f4','img'=>'','soon'=>true],
+  'shysh'    => ['key'=>'shysh','name'=>'SHYSH','brand'=>'Snatchware','tag'=>'Sculpting bodywear that makes them say it. Confidence you can wear.','accent'=>'#9a8268','accentd'=>'#6b5a49','tint'=>'#efe7dd','img'=>'','soon'=>true],
+];

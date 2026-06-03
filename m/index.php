@@ -5,7 +5,7 @@ $best = products(" where product_id in (10,5,6,7) ");
 /* Hero — REAL product photography (UPWARD flagship lines): rotates Capsules + Gummies. */
 $slides = [
   ['img'=>'/m/assets/thrive.jpg','eb'=>'Capsules &middot; Daily foundation','h'=>'Energy that <em>lasts</em> all day.','b'=>'THRIVE — adaptogenic daily support for steady energy, immunity and calm. Science-backed essentials, so you rise higher every day.','url'=>'/m/product.php?id=10','label'=>'Shop Thrive'],
-  ['img'=>'/m/assets/acv.jpg','eb'=>'Gummies &middot; Digestion','h'=>'Digestion, made <em>easy</em>.','b'=>'Apple Cider Vinegar gummies — all the benefits, none of the bite. Clean, vegan and third-party tested. Feel the lift.','url'=>'/m/shop.php?goal=gut','label'=>'Shop the Gummies'],
+  ['img'=>'/m/assets/acv.jpg','eb'=>'Gummies &middot; Digestion','h'=>'Digestion, made <em>easy</em>.','b'=>'Apple Cider Vinegar gummies — all the benefits, none of the bite. Clean, vegan and third-party tested. Feel the lift.','url'=>'/m/collection.php?line=gummies','label'=>'Shop the Gummies'],
 ];
 ?>
 <section class="hero">
@@ -71,22 +71,22 @@ $slides = [
   <div class="wrap">
     <div class="sec-head"><p class="eyebrow">The Upward family</p><h2 class="h2">Shop by line</h2><p class="d">One mission &mdash; feel the lift &mdash; across every way you take care of yourself.</p></div>
     <div class="line-grid">
-      <a class="line-card" href="/m/shop.php" style="--lc:var(--forest)">
+      <a class="line-card" href="/m/collection.php?line=capsules" style="--lc:var(--forest)">
         <div class="lc-photo"><img src="/m/assets/thrive.jpg" alt="Upward capsules" loading="lazy"></div>
         <div class="lc-body"><span class="lc-kicker">Upward</span><h3>Capsules</h3><p>Adaptogenic daily essentials</p><span class="lc-go">Shop capsules &rarr;</span></div>
       </a>
-      <a class="line-card" href="/m/shop.php?goal=gut" style="--lc:var(--clay)">
+      <a class="line-card" href="/m/collection.php?line=gummies" style="--lc:var(--clay)">
         <div class="lc-photo"><img src="/m/assets/acv.jpg" alt="Upward gummies" loading="lazy"></div>
         <div class="lc-body"><span class="lc-kicker">Upward</span><h3>Gummies</h3><p>Daily wellness, made delicious</p><span class="lc-go">Shop gummies &rarr;</span></div>
       </a>
-      <div class="line-card soon clinical">
+      <a class="line-card soon clinical" href="/m/collection.php?line=skincare">
         <div class="lc-photo lc-clinical"><span class="lc-mark">SK&middot;N</span></div>
-        <div class="lc-body"><span class="lc-kicker">New line</span><h3>Skincare</h3><p>Clinical, ingredient-first</p><span class="lc-go soon-tag">Coming soon</span></div>
-      </div>
-      <div class="line-card soon shysh">
+        <div class="lc-body"><span class="lc-kicker">New line</span><h3>Skincare</h3><p>Clinical, ingredient-first</p><span class="lc-go soon-tag">Coming soon &rarr;</span></div>
+      </a>
+      <a class="line-card soon shysh" href="/m/collection.php?line=shysh">
         <div class="lc-photo lc-shysh"><span class="lc-mark">SHYSH</span></div>
-        <div class="lc-body"><span class="lc-kicker">Bodywear</span><h3>SHYSH</h3><p>Snatchware that makes them say it</p><span class="lc-go soon-tag">Coming soon</span></div>
-      </div>
+        <div class="lc-body"><span class="lc-kicker">Bodywear</span><h3>SHYSH</h3><p>Snatchware that makes them say it</p><span class="lc-go soon-tag">Coming soon &rarr;</span></div>
+      </a>
     </div>
   </div>
 </section>
@@ -98,6 +98,11 @@ $slides = [
     <div class="rcard"><div class="s">★★★★★</div><div class="pn">PB-30 Probiotics</div><h4>"Less bloat in a week."</h4><p>Honest recommendations, no upsell on stuff I didn't need. That's why I keep coming back.</p><div class="by"><b>V. Smith</b>Verified member</div></div>
     <div class="rcard"><div class="s">★★★★★</div><div class="pn">30-Day RESET</div><h4>"Worth every penny."</h4><p>More energy, less bloat — and it even told me to skip a product I was about to buy.</p><div class="by"><b>Cheryl O.</b>Verified member</div></div>
   </div>
+</div></section>
+
+<section class="revive-band reveal"><div class="wrap revive-in">
+  <div class="revive-copy"><p class="eyebrow">Upward Revive</p><h2 class="h2">Every order lifts someone else.</h2><p>For every purchase, we fund a nutritious meal and plant a tree through our giving partners. Wellness that lifts you &mdash; and others.</p><a class="btn btn-wt" href="/m/revive.php">See our impact &rarr;</a></div>
+  <div class="revive-stat"><b>1&nbsp;+&nbsp;1</b><span>a meal &amp; a tree<br>with every order</span></div>
 </div></section>
 
 <section class="reveal" style="padding:34px 0"><div class="wrap"><div class="disc">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</div></div></section>

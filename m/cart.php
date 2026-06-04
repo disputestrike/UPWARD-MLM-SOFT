@@ -1,5 +1,6 @@
 <?php $ACTIVE=''; $PTITLE='Your Bag'; require __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/offers.php';
+require_once __DIR__.'/inc/orders.php';
 $cart = $_SESSION['mcart'] ?? [];
 $subs = $_SESSION['msub'] ?? [];
 $items = []; $sub = 0; $pts = 0; $subSavings = 0;
@@ -14,10 +15,10 @@ foreach ($cart as $id => $qty) {
 $net = $sub - $subSavings;                       // subtotal after Subscribe & Save
 $ship = ($net >= 99 || $net == 0) ? 0 : 6.95;
 $VALID_CODES = ['WELCOME10'=>10,'UPWARD10'=>10,'SAVE15'=>15,'FREESHIP'=>0];
-$code = $_SESSION['mcode'] ?? ''; $disc = 0;
-if ($code === 'FREESHIP') { $ship = 0; }
-elseif (isset($VALID_CODES[$code])) { $disc = round($net * $VALID_CODES[$code] / 100, 2); }
-$grand = max(0, $net - $disc) + $ship;
+/* Pull discount/shipping/total from the single source of truth (cart_compute) so the
+   ambassador "FRIEND" welcome discount — set when arriving via a ?ref= link or code — applies here too. */
+$t = cart_compute();
+$code = $t['code']; $disc = $t['discount']; $ship = $t['shipping']; $grand = $t['total'];
 ?>
 <div class="pagehead"><div class="wrap"><h1>Your Bag</h1></div></div>
 <section><div class="wrap">

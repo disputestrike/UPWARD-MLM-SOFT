@@ -17,10 +17,9 @@ foreach ($cart as $id => $qty) {
   $items[] = ['product_id'=>(int)$id,'name'=>$p['product_name'],'qty'=>(int)$qty,'price'=>(float)$p['price'],'sub'=>$isSub?1:0,'line'=>$line];
 }
 $net = $sub - $subSavings;
-$VALID = ['WELCOME10'=>10,'UPWARD10'=>10,'SAVE15'=>15,'FREESHIP'=>0];
-$code = $_SESSION['mcode'] ?? ''; $disc = 0; $ship = ($net >= 99 || $net == 0) ? 0 : 6.95;
-if ($code === 'FREESHIP') $ship = 0; elseif (isset($VALID[$code])) $disc = round($net * $VALID[$code] / 100, 2);
-$grand = max(0, $net - $disc) + $ship;
+/* Single source of truth for discount/shipping/total — includes the ambassador welcome discount. */
+$t = cart_compute();
+$code = $t['code']; $disc = $t['discount']; $ship = $t['shipping']; $grand = $t['total'];
 $isSubOrder = !empty($subs);
 $cu = current_user();
 $err = '';

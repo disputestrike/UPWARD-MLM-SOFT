@@ -1,8 +1,25 @@
 <?php
 $PTITLE = 'My Account';
 require __DIR__.'/inc/auth.php';
+require __DIR__.'/inc/orders.php';
 require_login('/m/account.php');
 $cu = current_user();
+
+/* Recent orders for this member: match on user_id, fall back to email. Prepared statements. */
+$recentOrders = [];
+$ol = orders_db();
+if ($ol) {
+  $uid = (string)($cu['user_id'] ?? '');
+  if ($uid !== '') {
+    $st = mysqli_prepare($ol, "select ref,total,status,created_at,is_subscription from m_orders where user_id=? order by id desc limit 8");
+    if ($st) { mysqli_stmt_bind_param($st, 's', $uid); mysqli_stmt_execute($st); $res = mysqli_stmt_get_result($st); while ($r = mysqli_fetch_assoc($res)) $recentOrders[] = $r; }
+  }
+  if (!$recentOrders && !empty($cu['email'])) {
+    $em = (string)$cu['email'];
+    $st = mysqli_prepare($ol, "select ref,total,status,created_at,is_subscription from m_orders where email=? order by id desc limit 8");
+    if ($st) { mysqli_stmt_bind_param($st, 's', $em); mysqli_stmt_execute($st); $res = mysqli_stmt_get_result($st); while ($r = mysqli_fetch_assoc($res)) $recentOrders[] = $r; }
+  }
+}
 
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
@@ -33,7 +50,8 @@ require __DIR__.'/inc/header.php';
     <div class="acct-card">
       <h3>Subscribe &amp; Save</h3>
       <p style="color:var(--muted);font-size:.92rem;margin-bottom:.4rem">Put your essentials on autopilot and save <b style="color:var(--forest)">20%</b> on every order. Skip, swap, or cancel anytime &mdash; no commitment.</p>
-      <a class="btn" style="width:100%;justify-content:center;margin-top:.6rem" href="/m/shop.php">Start a subscription</a>
+      <a class="btn" style="width:100%;justify-content:center;margin-top:.6rem" href="/m/subscription.php">Manage subscriptions</a>
+      <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.5rem" href="/m/shop.php">Start a subscription</a>
     </div>
 
     <div class="acct-card">
@@ -48,8 +66,17 @@ require __DIR__.'/inc/header.php';
 
     <div class="acct-card">
       <h3>Recent orders</h3>
-      <p style="color:var(--muted);font-size:.92rem">You have no orders yet.</p>
-      <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.8rem" href="/m/shop.php">Browse the shop</a>
+      <?php if ($recentOrders): ?>
+        <?php foreach ($recentOrders as $o):
+          $when = ''; if (!empty($o['created_at'])) { $t = strtotime($o['created_at']); if ($t) $when = date('M j, Y', $t); }
+        ?>
+          <div class="acct-row"><span><b><?= esc($o['ref']) ?></b><?= $when ? ' &middot; <span style="color:var(--muted)">'.esc($when).'</span>' : '' ?><?= !empty($o['is_subscription']) ? ' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>' : '' ?></span><b><?= money($o['total']) ?></b></div>
+        <?php endforeach; ?>
+        <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.8rem" href="/m/shop.php">Order again</a>
+      <?php else: ?>
+        <p style="color:var(--muted);font-size:.92rem">You have no orders yet.</p>
+        <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.8rem" href="/m/shop.php">Browse the shop</a>
+      <?php endif; ?>
     </div>
 
   </div>

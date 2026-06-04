@@ -114,4 +114,5 @@ if(window.paypal){paypal.Buttons({
 }).render('#paypal-buttons');}
 </script>
 <?php endif; ?>
+<script>if(window.upwEvent) window.upwEvent('BeginCheckout',{value:<?= (float)$grand ?>});</script>
 <?php require __DIR__.'/inc/footer.php'; ?>

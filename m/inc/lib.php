@@ -35,7 +35,7 @@ function pphoto($p){ $nm=strtolower($p['product_name']??'');
 function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']);
   echo '<div class="pcard"><a class="pic cover" href="/m/product.php?id='.$id.'"><img src="'.pphoto($p).'" alt="'.$nm.'" loading="lazy"></a>'
      .'<div class="pb"><a href="/m/product.php?id='.$id.'"><h3>'.$nm.'</h3></a>'
-     .'<div class="rate"><span class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</span> 4.8</div>'
+     .'<div class="rate"><span class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</span> Member-rated</div>'
      .'<div class="price">'.money($p['price']).'</div>'
      .'<a class="btn btn-teal add" href="/m/add.php?id='.$id.'">Add to Bag</a></div></div>'; }
 

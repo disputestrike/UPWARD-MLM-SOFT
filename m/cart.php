@@ -1,4 +1,5 @@
 <?php $ACTIVE=''; $PTITLE='Your Bag'; require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/offers.php';
 $cart = $_SESSION['mcart'] ?? [];
 $subs = $_SESSION['msub'] ?? [];
 $items = []; $sub = 0; $pts = 0; $subSavings = 0;
@@ -39,7 +40,7 @@ $grand = max(0, $net - $disc) + $ship;
       </div>
       <?php } ?>
     </div>
-    <div><div class="csum">
+    <div><?= render_cart_upsell(array_keys($cart)) ?><div class="csum">
       <h3 style="font-family:'Fraunces';font-weight:600;font-size:1.3rem;margin-bottom:1rem">Summary</h3>
       <?php if($code && isset($VALID_CODES[$code])): ?>
         <div class="code-applied"><span>✓ Code <?= esc($code) ?> applied</span><a href="/m/add.php?clearcode=1">remove</a></div>
@@ -59,4 +60,5 @@ $grand = max(0, $net - $disc) + $ship;
   </div>
 <?php } ?>
 </div></section>
+<script>if(window.upwEvent) window.upwEvent('ViewCart');</script>
 <?php require __DIR__.'/inc/footer.php'; ?>

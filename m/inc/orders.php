@@ -50,6 +50,10 @@ function create_order($o){
     $is2=mysqli_prepare($l,"insert into m_order_items (order_id,product_id,name,qty,price,is_sub) values (?,?,?,?,?,?)");
     mysqli_stmt_bind_param($is2,'iisidi',$oid,$pid,$inm,$q,$pr,$is); @mysqli_stmt_execute($is2);
   }
+  /* Connect to the MLM commission engine: record (pending) referral commission for this
+     order. Credited to the referrer's real e-wallet on payment capture. Never breaks the order. */
+  @include_once __DIR__.'/commission.php';
+  if (function_exists('commission_record')) @commission_record(['ref'=>$ref,'user_id'=>$uid,'email'=>$em,'subtotal'=>$sub], false);
   return ['id'=>$oid,'ref'=>$ref];
 }
 

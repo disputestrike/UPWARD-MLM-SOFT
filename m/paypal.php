@@ -36,6 +36,8 @@ if ($action === 'capture') {
   if (!$o) { echo json_encode(['ok'=>false,'error'=>'Order could not be saved.']); exit; }
 
   $l = orders_db(); if ($l) { $st = mysqli_prepare($l, "update m_orders set status='paid' where ref=?"); mysqli_stmt_bind_param($st,'s',$o['ref']); @mysqli_stmt_execute($st); }
+  /* Payment confirmed -> credit the referrer's real e-wallet (flips pending commission to earned). */
+  if (function_exists('commission_capture')) @commission_capture($o['ref']);
   if ($email && filter_var($email, FILTER_VALIDATE_EMAIL)) {
     @queue_order_confirmation($email, $name, $o['ref'], $t['items'], $t);
     $_SESSION['m_lead_email'] = $email;

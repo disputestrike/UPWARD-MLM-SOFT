@@ -75,7 +75,10 @@ if ($msg) echo '<div class="auth-alert '.($msgClass==='ok'?'adm-ok':'').'">'.esc
 <div class="adm-panel adm-form">
   <div class="adm-panel-bar">
     <h2 class="adm-panel-h"><?= ((int)$row['id']) ? 'Edit page #'.(int)$row['id'] : 'Create a landing page' ?></h2>
-    <?php if ((int)$row['id']): ?><a class="adm-link" href="/m/admin/landing.php">+ New page</a><?php endif; ?>
+    <span>
+      <?php if ((int)$row['id'] && $row['slug']): ?><a class="btn btn-teal" style="padding:.4rem .9rem;font-size:.82rem" href="/m/l.php?slug=<?= urlencode($row['slug']) ?>" target="_blank" rel="noopener">View live page &#8599;</a> &nbsp;<?php endif; ?>
+      <?php if ((int)$row['id']): ?><a class="adm-link" href="/m/admin/landing.php">+ New page</a><?php endif; ?>
+    </span>
   </div>
   <form method="post" action="/m/admin/landing.php<?= ((int)$row['id'])?'?id='.(int)$row['id']:'' ?>">
     <input type="hidden" name="csrf" value="<?= esc($csrf) ?>">
@@ -127,7 +130,7 @@ $pages = a_rows("SELECT id,slug,title,headline,product_id,status,created_at FROM
         <td class="adm-muted"><?= esc(mb_strimwidth((string)$pg['headline'], 0, 60, '…')) ?></td>
         <td class="r adm-muted"><?= (int)$pg['product_id'] ? '#'.(int)$pg['product_id'] : '—' ?></td>
         <td><?= a_pill($pg['status']) ?></td>
-        <td class="r"><a class="adm-link" href="/m/admin/landing.php?id=<?= (int)$pg['id'] ?>">Edit</a></td>
+        <td class="r"><a class="adm-link" href="/m/l.php?slug=<?= urlencode($pg['slug']) ?>" target="_blank" rel="noopener">View &#8599;</a> &nbsp; <a class="adm-link" href="/m/admin/landing.php?id=<?= (int)$pg['id'] ?>">Edit</a></td>
       </tr>
     <?php endforeach; endif; ?>
     </tbody>

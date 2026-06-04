@@ -32,6 +32,8 @@ function a_pill($status){
 function a_nav(){
   return [
     'Dashboard'     => ['/m/admin/dashboard.php',     'dashboard'],
+    'Customers'     => ['/m/admin/customers.php',     'customers'],
+    'Affiliates'    => ['/m/admin/affiliates.php',    'affiliates'],
     'Orders'        => ['/m/admin/orders.php',        'orders'],
     'Products'      => ['/m/admin/products.php',       'products'],
     'Reviews'       => ['/m/admin/reviews.php',        'reviews'],
@@ -53,6 +55,23 @@ function admin_head($title, $active=''){
      . '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
      . '<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">'
      . '<link rel="stylesheet" href="/m/inc/theme.css?v='.@filemtime(__DIR__.'/../inc/theme.css').'">'
+     . '<style>'
+     . '.dsec-label{font-size:.7rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:1.4rem 0 .7rem}'
+     . '.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}'
+     . '.dstat{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px}'
+     . '.dlab{font-size:.72rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}'
+     . '.dval{font-family:Fraunces,serif;font-weight:600;font-size:1.85rem;color:var(--ink);line-height:1.1;margin-top:.2rem}'
+     . '.dsub{font-size:.74rem;color:var(--muted);margin-top:.2rem}'
+     . '.dcols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:1.6rem}@media(max-width:900px){.dcols{grid-template-columns:1fr}}'
+     . '.dpanel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px}'
+     . '.dpanel h3{font-family:Fraunces,serif;font-weight:600;font-size:1.1rem;margin-bottom:.8rem;color:var(--ink)}'
+     . '.dtable{width:100%;border-collapse:collapse;font-size:.85rem}'
+     . '.dtable th{text-align:left;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;padding:.4rem .5rem;border-bottom:1px solid var(--line)}'
+     . '.dtable td{padding:.5rem .5rem;border-bottom:1px solid var(--line);color:var(--ink);vertical-align:top}'
+     . '.dtable tr:last-child td{border-bottom:0}.dtable a{color:var(--forest);font-weight:600}'
+     . '.asearch{display:flex;gap:.5rem;margin-bottom:1rem;max-width:460px;align-items:center}'
+     . '.asearch input{flex:1;border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;font-family:inherit}'
+     . '</style>'
      . '</head><body class="adm">';
   echo '<div class="adm-shell">';
   /* sidebar */

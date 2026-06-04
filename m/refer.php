@@ -17,6 +17,7 @@ require __DIR__.'/inc/header.php';
     <p class="lead" style="max-width:42rem">You already tell friends about Upward. Now get paid for it. Earn <b><?= $rate ?>% commission</b> on every order your friends place through your link &mdash; for as long as they keep ordering. No inventory, no quotas, no catch.</p>
     <?php if ($cu): ?>
       <div class="reflink" style="max-width:30rem;margin-top:1rem"><input id="refLink" value="<?= esc($link) ?>" readonly><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('refLink').value);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy your link',1600)">Copy your link</button></div>
+      <p style="margin-top:.6rem;font-size:.88rem;color:var(--muted)">Prefer a code? Friends can enter <b style="color:var(--ink);letter-spacing:.03em"><?= esc($cu['user_id']) ?></b> at checkout for their welcome discount &mdash; you still earn.</p>
     <?php else: ?>
       <div class="cta2" style="margin-top:1rem"><a class="btn" href="/m/register.php">Create your free account &rarr;</a><a class="btn btn-out" href="/m/login.php?next=%2Fm%2Frefer.php">Sign in</a></div>
     <?php endif; ?>

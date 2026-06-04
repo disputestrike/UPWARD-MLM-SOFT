@@ -2,6 +2,7 @@
 $PTITLE = 'My Account';
 require __DIR__.'/inc/auth.php';
 require __DIR__.'/inc/orders.php';
+require_once __DIR__.'/inc/commission.php';
 require_login('/m/account.php');
 $cu = current_user();
 
@@ -24,6 +25,7 @@ if ($ol) {
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
 $refLink = $scheme.'://'.$host.'/m/register.php?ref='.rawurlencode($cu['user_id']);
+$amb = commission_customer_stats($cu['user_id'] ?? '', $cu['email'] ?? '');
 
 $name = trim(($cu['first_name'] ?? '').' '.($cu['last_name'] ?? '')) ?: ($cu['username'] ?? 'there');
 $since = '';
@@ -56,7 +58,12 @@ require __DIR__.'/inc/header.php';
 
     <div class="acct-card">
       <h3>Refer &amp; Earn</h3>
-      <p style="color:var(--muted);font-size:.92rem;margin-bottom:.2rem">Share your link. Friends get a welcome offer, you earn points toward credit.</p>
+      <p style="color:var(--muted);font-size:.92rem;margin-bottom:.6rem">Share your link &mdash; you earn <b style="color:var(--forest)"><?= round(commission_rate()*100) ?>%</b> commission every time a friend orders.</p>
+      <div style="display:flex;gap:.5rem;margin-bottom:.7rem">
+        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.2rem;color:var(--ink)"><?= (int)$amb['referred'] ?></b><span style="font-size:.7rem;color:var(--muted)">referred</span></div>
+        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.2rem;color:var(--forest)"><?= money($amb['earned']) ?></b><span style="font-size:.7rem;color:var(--muted)">earned</span></div>
+        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.2rem;color:var(--clay)"><?= money($amb['pending']) ?></b><span style="font-size:.7rem;color:var(--muted)">pending</span></div>
+      </div>
       <div class="reflink">
         <input id="refLink" value="<?= esc($refLink) ?>" readonly>
         <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('refLink').value);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1600)">Copy</button>

@@ -17,6 +17,8 @@ $newRevenue = (float)a_scalar("SELECT IFNULL(SUM(total),0) FROM m_orders");
 $leads      = (int)a_scalar("SELECT COUNT(*) FROM m_leads");
 $revPending = (int)a_scalar("SELECT COUNT(*) FROM m_reviews WHERE status='pending'");
 $claimsPend = (int)a_scalar("SELECT COUNT(*) FROM m_claims WHERE status='pending'");
+$commEarned = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='earned'");
+$commPend   = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='pending'");
 $emailQ     = a_rows("SELECT status, COUNT(*) c FROM m_email_queue GROUP BY status");
 
 $topRef = a_rows("SELECT g.ref_id, COUNT(*) n,
@@ -43,6 +45,7 @@ admin_pagehead('Dashboard','One business: your existing members + the new direct
 <div class="dgrid">
   <?php dcard('New orders', number_format($newOrders)); ?>
   <?php dcard('New revenue', money($newRevenue)); ?>
+  <?php dcard('Referral commission', money($commEarned), money($commPend).' pending'); ?>
   <?php dcard('Email leads', number_format($leads)); ?>
   <?php dcard('Reviews pending', number_format($revPending)); ?>
   <?php dcard('Claims pending', number_format($claimsPend)); ?>

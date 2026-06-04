@@ -1,6 +1,8 @@
 <?php $ACTIVE='shop'; require __DIR__.'/inc/header.php';
 $p = product((int)($_GET['id'] ?? 0));
 if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p style="margin:.6rem 0 1rem">It may have been removed or renamed.</p><a class="btn" href="/m/shop.php">Back to Shop</a></div></section>'; require __DIR__.'/inc/footer.php'; exit; }
+require_once __DIR__.'/inc/reviews.php';
+require_once __DIR__.'/inc/offers.php';
 $img = pphoto($p); $pts = (int)ppoints($p);
 $related = products(" where product_id<>".(int)$p['product_id']." and price>0 and product_name<>'' and product_name<>'aa' order by rand() limit 4 ");
 ?>
@@ -11,7 +13,7 @@ $related = products(" where product_id<>".(int)$p['product_id']." and price>0 an
     <div>
       <div class="clab">Upward · Premium Formula</div>
       <h1><?= esc($p['product_name']) ?></h1>
-      <div class="rate">★★★★★ <span>4.8 (1,204 reviews)</span></div>
+      <?= render_summary($p['product_id']) ?>
       <div class="price"><?= money($p['price']) ?></div>
       <div class="desc"><?php $d = trim(strip_tags($p['description'] ?? '')); echo $d !== '' ? nl2br(esc($d)) : 'A premium, third-party-tested Upward formula — clean ingredients, made in the USA. Honest wellness you can actually feel.'; ?></div>
       <form action="/m/add.php" method="get" class="buybox" id="buyForm">
@@ -49,11 +51,7 @@ $related = products(" where product_id<>".(int)$p['product_id']." and price>0 an
 
 <section class="reveal"><div class="wrap">
   <div class="sec-head"><p class="eyebrow">Real reviews</p><h2 class="h2">Loved by members</h2></div>
-  <div class="rev3">
-    <div class="rcard"><div class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</div><h4>"I feel the difference."</h4><p>Two weeks in and my afternoons aren&rsquo;t a struggle anymore. Clean energy, no crash.</p><div class="by"><b>Dana R.</b>Verified member</div></div>
-    <div class="rcard"><div class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</div><h4>"Finally, something honest."</h4><p>No wild claims &mdash; just a product that works and a brand that tells it straight.</p><div class="by"><b>Marcus T.</b>Verified member</div></div>
-    <div class="rcard"><div class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</div><h4>"Part of my routine now."</h4><p>Easy to take, and I love that every order gives back. Subscribed and not looking back.</p><div class="by"><b>Priya N.</b>Verified member</div></div>
-  </div>
+  <?= render_reviews($p['product_id']) ?>
 </div></section>
 
 <?php if ($related) { ?>
@@ -62,6 +60,7 @@ $related = products(" where product_id<>".(int)$p['product_id']." and price>0 an
   <div class="row"><?php foreach ($related as $rp) pcard($rp); ?></div>
 </div></section>
 <?php } ?>
+<?= render_cross_sell($p['product_id']) ?>
 <div class="stickybar" id="stickyBar"><div class="wrap">
   <div class="sb-info"><b><?= esc($p['product_name']) ?></b><span id="sbPrice"><?= money($p['price']) ?></span></div>
   <button class="btn btn-teal" type="button" id="sbAdd">Add to Bag</button>
@@ -78,6 +77,7 @@ $related = products(" where product_id<>".(int)$p['product_id']." and price>0 an
   if(bar && 'IntersectionObserver' in window){
     new IntersectionObserver(function(es){es.forEach(function(e){bar.classList.toggle('show',!e.isIntersecting);});},{threshold:0}).observe(f);
   }
+  if(window.upwEvent) window.upwEvent('ViewContent',{product_id:<?= (int)$p['product_id'] ?>,value:<?= (float)$p['price'] ?>});
 })();
 </script>
 <?php require __DIR__.'/inc/footer.php'; ?>

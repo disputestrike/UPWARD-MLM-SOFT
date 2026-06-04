@@ -2,6 +2,8 @@
 $PTITLE = 'Thank You';
 require __DIR__.'/inc/auth.php';
 require __DIR__.'/inc/orders.php';
+require_once __DIR__.'/inc/offers.php';
+require_once __DIR__.'/inc/track_php.php';
 $ref = $_GET['ref'] ?? '';
 $l = orders_db(); $order = null; $items = [];
 if ($ref && $l) {
@@ -13,7 +15,14 @@ if ($ref && $l) {
 if (!$order) { require __DIR__.'/inc/header.php'; echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">We couldn\'t find that order.</p><a class="btn" href="/m/shop.php">Continue shopping</a></div></section>'; require __DIR__.'/inc/footer.php'; exit; }
 $cu = current_user();
 $refLink = ((!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off')?'https':'http').'://'.($_SERVER['HTTP_HOST']??'localhost').'/m/register.php?ref='.rawurlencode($cu['user_id'] ?? $order['email']);
-$cross = products(" where price>0 and product_name<>'' and product_name<>'aa' order by rand() limit 3 ");
+/* Server-side Purchase (Meta CAPI + first-party m_events). event_id keyed to the order ref
+   so a page refresh de-dups instead of double-counting. Never breaks the page. */
+@track_server('Purchase', [
+  'event_id'       => 'Purchase-'.$order['ref'],
+  'value'          => (float)$order['total'],
+  'email'          => $order['email'],
+  'transaction_id' => $order['ref'],
+]);
 require __DIR__.'/inc/header.php';
 ?>
 <section class="ty-hero"><div class="wrap">
@@ -42,12 +51,18 @@ require __DIR__.'/inc/header.php';
       <div class="reflink"><input id="refLink" value="<?= esc($refLink) ?>" readonly><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('refLink').value);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1600)">Copy</button></div>
     </div>
     <div class="ty-card">
-      <h3>Complete your routine</h3>
-      <div class="row" style="grid-template-columns:repeat(3,1fr)"><?php foreach ($cross as $p) pcard($p); ?></div>
+      <h3>Tell us how it goes</h3>
+      <p>Leave a quick review to help other members &mdash; and put your essentials on autopilot to save 20% every order.</p>
+      <div class="cta2" style="margin-top:.4rem">
+        <?php $firstPid = (int)($items[0]['product_id'] ?? 0); ?>
+        <a class="btn btn-out" href="<?= $firstPid ? '/m/review.php?id='.$firstPid : '/m/account.php' ?>">Leave a review</a>
+        <a class="btn btn-teal" href="/m/subscription.php">Start a subscription</a>
+      </div>
     </div>
+    <?= render_post_purchase($order) ?>
   </div>
 </div></div></section>
 <script>
-  if (window.upwTrack) upwTrack('Purchase', { value: <?= (float)$order['total'] ?>, currency: 'USD', transaction_id: <?= json_encode($order['ref']) ?>, num_items: <?= count($items) ?> });
+  if (window.upwEvent) upwEvent('Purchase', { value: <?= (float)$order['total'] ?>, currency: 'USD', transaction_id: <?= json_encode($order['ref']) ?>, num_items: <?= count($items) ?> });
 </script>
 <?php require __DIR__.'/inc/footer.php'; ?>

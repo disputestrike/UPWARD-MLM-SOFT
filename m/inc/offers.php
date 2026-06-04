@@ -1,0 +1,269 @@
+<?php
+/* AOV Offer Engine — read-only helpers over m_offers + eshop_products.
+   Drives average-order-value lifts: "Pairs well with" (cross-sell), "Add to your
+   order" (cart upsell), quantity breaks, and post-purchase cross-sell.
+
+   Design rules:
+   - SAFE WHEN EMPTY: every helper falls back to sensible related/random products
+     so pages never error and never render a blank strip when m_offers has no rows.
+   - READ-ONLY: nothing here mutates the cart, the order, or m_offers. Quantity-break
+     discounts are *surfaced* (qty_break returns the rule); applying them to totals is
+     left to checkout/cart math so this module stays a pure recommender.
+   - Reuses the existing product helpers (product(), products(), pphoto(), money(), esc()). */
+
+require_once __DIR__.'/lib.php';   // db(), esc(), money(), products(), product(), pphoto()
+
+/* Does the m_offers table exist? Cached per request so an empty/missing table is cheap
+   and never fatal. We never CREATE it here — the Foundation step owns the schema. */
+function offers_table_ready(){
+  static $ok = null;
+  if ($ok !== null) return $ok;
+  $l = db(); if (!$l) { $ok = false; return $ok; }
+  $q = @mysqli_query($l, "SHOW TABLES LIKE 'm_offers'");
+  $ok = ($q && mysqli_num_rows($q) > 0);
+  return $ok;
+}
+
+/* Fetch active offer rows of a given type (optionally filtered by trigger product).
+   Always returns an array; [] when the table is missing/empty. Prepared statement. */
+function _offers_rows($type, $trigger = null){
+  if (!offers_table_ready()) return [];
+  $l = db(); if (!$l) return [];
+  $type = (string)$type;
+  if ($trigger === null) {
+    $st = mysqli_prepare($l, "select * from m_offers where active=1 and type=? order by id");
+    if (!$st) return [];
+    mysqli_stmt_bind_param($st, 's', $type);
+  } else {
+    $st = mysqli_prepare($l, "select * from m_offers where active=1 and type=? and trigger_product=? order by id");
+    if (!$st) return [];
+    $tp = (int)$trigger;
+    mysqli_stmt_bind_param($st, 'si', $type, $tp);
+  }
+  if (!mysqli_stmt_execute($st)) return [];
+  $res = mysqli_stmt_get_result($st);
+  $out = [];
+  if ($res) while ($r = mysqli_fetch_assoc($res)) $out[] = $r;
+  return $out;
+}
+
+/* A pool of "real" sellable products, optionally excluding some IDs and/or limited
+   to a different category than $notCategory. Used as the universal fallback. */
+function _offer_pool($exclude = [], $limit = 3, $notCategory = null){
+  $exclude = array_map('intval', (array)$exclude);
+  $where = " where price>0 and product_name<>'' and product_name<>'aa' ";
+  if ($exclude) $where .= " and product_id not in (".implode(',', $exclude).") ";
+  if ($notCategory !== null && $notCategory !== '') {
+    // numeric category column — keep it parameter-free but integer-safe
+    $where .= " and category <> '".intval($notCategory)."' ";
+  }
+  $where .= " order by rand() limit ".max(1, (int)$limit);
+  return products($where);
+}
+
+/* ---- CROSS-SELL (product page): products that pair with $pid ---------------- */
+/* Returns up to 3 product rows. Configured cross_sell offers win; otherwise we
+   suggest products from a *different* category (a sensible "pairs with" default). */
+function cross_sell_for($pid){
+  $pid = (int)$pid;
+  $base = $pid ? product($pid) : null;
+  $picked = [];           // product_id => row
+  $exclude = $pid ? [$pid] : [];
+
+  foreach (_offers_rows('cross_sell', $pid) as $row) {
+    $tid = (int)$row['target_product'];
+    if ($tid && $tid !== $pid && !isset($picked[$tid])) {
+      $tp = product($tid);
+      if ($tp && (float)$tp['price'] > 0) { $picked[$tid] = $tp; $exclude[] = $tid; }
+    }
+    if (count($picked) >= 3) break;
+  }
+
+  // Top up to 3 with related-but-different-category products (or random as last resort).
+  if (count($picked) < 3) {
+    $cat = $base['category'] ?? null;
+    $need = 3 - count($picked);
+    $pool = _offer_pool($exclude, $need, $cat);
+    if (count($pool) < $need) {                    // category filter too tight? widen it.
+      $pool = array_merge($pool, _offer_pool(array_merge($exclude, array_map(fn($p)=>(int)$p['product_id'],$pool)), $need - count($pool)));
+    }
+    foreach ($pool as $p) {
+      $id = (int)$p['product_id'];
+      if ($id !== $pid && !isset($picked[$id])) { $picked[$id] = $p; }
+      if (count($picked) >= 3) break;
+    }
+  }
+  return array_slice(array_values($picked), 0, 3);
+}
+
+/* ---- CART UPSELL: add-ons not already in the bag --------------------------- */
+/* $cartItemIds: array of product IDs currently in the cart. Returns up to 2 rows
+   that are NOT already in the cart. Prefers products configured as cross-sells of
+   anything in the cart; falls back to popular/random non-cart products. */
+function cart_upsells($cartItemIds){
+  $inCart = array_values(array_unique(array_map('intval', (array)$cartItemIds)));
+  $picked = [];           // product_id => row
+  $exclude = $inCart;
+
+  // 1) Cross-sell targets for items already in the cart (great "complete the set" picks).
+  foreach ($inCart as $cid) {
+    foreach (_offers_rows('cross_sell', $cid) as $row) {
+      $tid = (int)$row['target_product'];
+      if ($tid && !in_array($tid, $inCart, true) && !isset($picked[$tid])) {
+        $tp = product($tid);
+        if ($tp && (float)$tp['price'] > 0) { $picked[$tid] = $tp; $exclude[] = $tid; }
+      }
+      if (count($picked) >= 2) break 2;
+    }
+  }
+
+  // 2) Top up with non-cart products.
+  if (count($picked) < 2) {
+    foreach (_offer_pool($exclude, 2 - count($picked)) as $p) {
+      $id = (int)$p['product_id'];
+      if (!in_array($id, $inCart, true) && !isset($picked[$id])) $picked[$id] = $p;
+      if (count($picked) >= 2) break;
+    }
+  }
+  return array_slice(array_values($picked), 0, 2);
+}
+
+/* ---- QUANTITY BREAK: bulk discount for a product --------------------------- */
+/* Given a product and the qty the customer is considering, return the best-applying
+   qty_break rule as ['min_qty'=>M,'discount_pct'=>D], or null if none applies.
+   A rule with trigger_product=0 is a global break (applies to any product);
+   a rule with trigger_product=$pid is product-specific (takes precedence). */
+function qty_break($pid, $qty){
+  if (!offers_table_ready()) return null;
+  $pid = (int)$pid; $qty = (int)$qty;
+  if ($qty < 1) return null;
+  $best = null;
+  foreach (_offers_rows('qty_break') as $row) {
+    $trig = (int)$row['trigger_product'];
+    if ($trig !== 0 && $trig !== $pid) continue;          // not for this product
+    $min = (int)$row['min_qty']; $disc = (int)$row['discount_pct'];
+    if ($min < 1 || $disc <= 0 || $qty < $min) continue;  // threshold not met
+    // Choose the strongest discount; tie-break on the higher min_qty (more specific).
+    // Product-specific rule always beats a global one at equal discount.
+    if ($best === null
+        || $disc > $best['discount_pct']
+        || ($disc === $best['discount_pct'] && $trig !== 0 && $best['_trigger'] === 0)
+        || ($disc === $best['discount_pct'] && $min > $best['min_qty'])) {
+      $best = ['min_qty'=>$min, 'discount_pct'=>$disc, '_trigger'=>$trig];
+    }
+  }
+  if ($best === null) return null;
+  unset($best['_trigger']);
+  return $best;
+}
+
+/* The next quantity break a shopper could reach for this product (the smallest min_qty
+   rule that applies to it), regardless of current qty. Used to nudge: "Buy N, save D%".
+   Returns ['min_qty'=>M,'discount_pct'=>D] or null. */
+function qty_break_next($pid){
+  if (!offers_table_ready()) return null;
+  $pid = (int)$pid;
+  $best = null;
+  foreach (_offers_rows('qty_break') as $row) {
+    $trig = (int)$row['trigger_product'];
+    if ($trig !== 0 && $trig !== $pid) continue;
+    $min = (int)$row['min_qty']; $disc = (int)$row['discount_pct'];
+    if ($min < 1 || $disc <= 0) continue;
+    if ($best === null || $min < $best['min_qty'] || ($min === $best['min_qty'] && $disc > $best['discount_pct'])) {
+      $best = ['min_qty'=>$min, 'discount_pct'=>$disc];
+    }
+  }
+  return $best;
+}
+
+/* ---- Shared card renderer -------------------------------------------------- */
+/* A compact, pcard-flavoured offer card. Mirrors lib.php pcard() markup/classes so it
+   inherits all existing .pcard styling, but the CTA preserves the current page context. */
+function _offer_card($p){
+  $id = (int)$p['product_id'];
+  $nm = esc($p['product_name']);
+  return '<div class="pcard"><a class="pic cover" href="/m/product.php?id='.$id.'"><img src="'.esc(pphoto($p)).'" alt="'.$nm.'" loading="lazy"></a>'
+       . '<div class="pb"><a href="/m/product.php?id='.$id.'"><h3>'.$nm.'</h3></a>'
+       . '<div class="rate"><span class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</span> Member-rated</div>'
+       . '<div class="price">'.money($p['price']).'</div>'
+       . '<a class="btn btn-teal add" href="/m/add.php?id='.$id.'">Add to Bag</a></div></div>';
+}
+
+/* ---- RENDER: cross-sell block for the product page ------------------------- */
+/* "Pairs well with" — a sec-head + .row grid of up to 3 cards. Empty string if there
+   is genuinely nothing to show (only when the catalog itself is empty). */
+function render_cross_sell($pid){
+  $rows = cross_sell_for($pid);
+  if (!$rows) return '';
+  $cards = '';
+  foreach ($rows as $p) $cards .= _offer_card($p);
+  $cols = count($rows);
+  return '<section class="stars-band offer-xsell" style="padding-top:0"><div class="wrap" style="padding:56px 0">'
+       . '<div class="sec-head"><p class="sub">Pairs well with</p><h2 class="h2">Complete your routine</h2></div>'
+       . '<div class="row offer-row" style="grid-template-columns:repeat('.$cols.',minmax(0,1fr))">'.$cards.'</div>'
+       . '</div></section>';
+}
+
+/* ---- RENDER: cart upsell strip --------------------------------------------- */
+/* "Add to your order" — a slim strip of up to 2 add-on cards for the cart page.
+   $cartItemIds: the IDs already in the bag (so we never re-suggest them). */
+function render_cart_upsell($cartItemIds){
+  $rows = cart_upsells($cartItemIds);
+  if (!$rows) return '';
+  $cards = '';
+  foreach ($rows as $p) {
+    $id = (int)$p['product_id']; $nm = esc($p['product_name']);
+    $cards .= '<div class="upsell-item">'
+            . '<a class="upsell-pic cover" href="/m/product.php?id='.$id.'"><img src="'.esc(pphoto($p)).'" alt="'.$nm.'" loading="lazy"></a>'
+            . '<div class="upsell-info"><a href="/m/product.php?id='.$id.'"><div class="upsell-nm">'.$nm.'</div></a>'
+            . '<div class="upsell-price">'.money($p['price']).'</div></div>'
+            . '<a class="btn btn-out upsell-add" href="/m/add.php?id='.$id.'">Add</a>'
+            . '</div>';
+  }
+  return '<div class="cart-upsell">'
+       . '<div class="cart-upsell-head"><span class="sub">Add to your order</span><span class="cart-upsell-note">Members often pair these</span></div>'
+       . '<div class="cart-upsell-strip">'.$cards.'</div>'
+       . '</div>';
+}
+
+/* ---- RENDER: post-purchase cross-sell (thank-you page) --------------------- */
+/* "Complete your routine" cross-sell for the order just placed. $order may be the
+   m_orders row (has id/email) — we exclude items already purchased when we can. */
+function render_post_purchase($order){
+  $bought = [];
+  $l = db();
+  $oid = (int)($order['id'] ?? 0);
+  if ($oid && $l) {
+    $q = @mysqli_query($l, "select product_id from m_order_items where order_id=".$oid);
+    if ($q) while ($r = mysqli_fetch_assoc($q)) { $b = (int)$r['product_id']; if ($b) $bought[] = $b; }
+  }
+
+  // Prefer cross-sell targets of what they bought; fall back to fresh picks.
+  $picked = [];
+  foreach ($bought as $bid) {
+    foreach (_offers_rows('cross_sell', $bid) as $row) {
+      $tid = (int)$row['target_product'];
+      if ($tid && !in_array($tid, $bought, true) && !isset($picked[$tid])) {
+        $tp = product($tid);
+        if ($tp && (float)$tp['price'] > 0) $picked[$tid] = $tp;
+      }
+      if (count($picked) >= 3) break 2;
+    }
+  }
+  if (count($picked) < 3) {
+    foreach (_offer_pool(array_merge($bought, array_keys($picked)), 3 - count($picked)) as $p) {
+      $picked[(int)$p['product_id']] = $p;
+      if (count($picked) >= 3) break;
+    }
+  }
+  $rows = array_slice(array_values($picked), 0, 3);
+  if (!$rows) return '';
+
+  $cards = '';
+  foreach ($rows as $p) $cards .= _offer_card($p);
+  $cols = count($rows);
+  return '<div class="ty-card offer-postpurchase">'
+       . '<h3>Complete your routine</h3>'
+       . '<div class="row offer-row" style="grid-template-columns:repeat('.$cols.',minmax(0,1fr))">'.$cards.'</div>'
+       . '</div>';
+}

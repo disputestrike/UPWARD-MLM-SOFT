@@ -41,7 +41,7 @@ require __DIR__.'/inc/header.php';
         <input name="email" type="email" placeholder="you@email.com" required>
         <button class="btn" type="submit">Send me the guide</button>
       </form>
-      <p style="font-size:.76rem;color:var(--muted);margin-top:.7rem">Join 12,000+ readers. Unsubscribe anytime. We never sell your data.</p>
+      <p style="font-size:.76rem;color:var(--muted);margin-top:.7rem">Join our readers. Unsubscribe anytime. We never sell your data.</p>
     <?php endif; ?>
   </div>
   <div class="squeeze-art">

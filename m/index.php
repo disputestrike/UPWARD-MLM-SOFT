@@ -17,7 +17,7 @@ $slides = [
         <h1><?= $s['h'] ?></h1>
         <p class="lead"><?= esc($s['b']) ?></p>
         <div class="cta2"><a href="<?= $s['url'] ?>" class="btn"><?= esc($s['label']) ?></a><a href="#concierge" class="btn btn-out">&#10038; Find my routine</a></div>
-        <div class="rated"><span class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</span> 4.8 from 12,400+ members</div>
+        <div class="rated"><span class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</span> Loved by our members</div>
       </div>
       <div class="hero-art"><div class="hero-photo-frame"><img src="<?= $s['img'] ?>" alt="<?= esc($s['label']) ?>" loading="eager"></div></div>
     </div>
@@ -54,6 +54,7 @@ $slides = [
     <p style="max-width:40rem;margin:.7rem auto 0">Tell us what you're actually dealing with — we'll craft an honest routine from our real products in seconds. No pressure, no miracle claims.</p>
     <div class="chips" id="chips"><button data-goal="energy">Low energy</button><button data-goal="weight">Lose weight</button><button data-goal="gut">Gut &amp; bloating</button><button data-goal="sleep">Sleep &amp; stress</button><button data-goal="joints">Joints &amp; mobility</button><button data-goal="immunity">Immunity</button><button data-goal="focus">Focus</button><button data-goal="reset">Full reset</button></div>
     <form class="cg-form" id="cgForm"><input id="cgInput" placeholder="e.g. I'm exhausted every afternoon and bloated after meals…" autocomplete="off"><button class="btn" type="submit" style="white-space:nowrap">Build my routine →</button></form>
+    <div style="margin-top:.9rem"><a class="btn btn-out" href="/m/quiz.php">Take the 60-second quiz</a></div>
     <div class="cg-trust">Honest by design · third-party tested · 30-day money-back · we'll tell you if you don't need it</div>
     <div id="cgResult" class="cg-result" hidden></div>
   </div>

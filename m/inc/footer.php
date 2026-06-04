@@ -15,6 +15,7 @@
       <div><h4>Company</h4><ul>
         <li><a href="/m/story.php">Our Story</a></li>
         <li><a href="/m/refer.php">Refer &amp; Earn</a></li>
+        <li><a href="/m/quiz.php">Find your product</a></li>
         <li><a href="/m/index.php#concierge">Find My Routine</a></li>
         <li><a href="/m/revive.php">Upward Revive</a></li>
         <li><a href="/m/story.php">Contact</a></li>
@@ -26,7 +27,7 @@
         <li><a href="/m/account.php">SmartShip</a></li>
       </ul></div>
     </div>
-    <div class="fbot"><span>© <?= date('Y') ?> Upward Biotechnology International. All rights reserved.</span><span>Privacy · Terms · Shipping · Returns</span></div>
+    <div class="fbot"><span>© <?= date('Y') ?> Upward Biotechnology International. All rights reserved.</span><span>Privacy · Terms · Shipping · Returns · <a href="/m/admin/" style="color:inherit;opacity:.65">Admin</a></span></div>
   </div>
 </footer>
 
@@ -109,9 +110,9 @@
         .catch(function(){ msg.textContent='Network error — please try again.'; msg.className='modal-msg err'; });
     });
   }
-  /* social-proof toasts */
+  /* social-proof toasts — OFF by default; opt-in only via window.UPW_SOCIALPROOF===true (these names/orders are illustrative, not real transactions) */
   var wrap=document.getElementById('toastWrap');
-  if(wrap){
+  if(wrap && window.UPW_SOCIALPROOF===true){
     var people=['Sarah in TX','Marcus in FL','Aisha in NY','Diego in CA','Emma in WA','Joel in GA','Priya in NJ','Ben in CO','Lena in IL'];
     var prods=['Thrive Advance Multivitamin','PB-30 Probiotics','Therma-Slim','Onfire with MCT','30-Day RESET Bundle','Restore Joint Care','Se-Rene Adaptogen'];
     function r(a){return a[Math.floor(Math.random()*a.length)];}

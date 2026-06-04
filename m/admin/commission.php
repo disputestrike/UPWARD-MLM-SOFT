@@ -18,12 +18,17 @@ $earned  = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHER
 $pending = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='pending'");
 $attrib  = (int)a_scalar("SELECT COUNT(*) FROM m_commissions WHERE referrer_id<>''");
 $rate    = commission_rate();
-$rows = a_rows("SELECT c.*,
-  COALESCE(
-    (SELECT CONCAT(first_name,' ',last_name) FROM guest_registration g WHERE g.user_id=c.referrer_id COLLATE utf8mb3_general_ci LIMIT 1),
-    (SELECT CONCAT(first_name,' ',last_name) FROM user_registration  u WHERE u.user_id=c.referrer_id COLLATE utf8mb3_general_ci LIMIT 1)
-  ) rname
-  FROM m_commissions c ORDER BY c.id DESC LIMIT 200");
+$rows = a_rows("SELECT * FROM m_commissions ORDER BY id DESC LIMIT 200");
+/* Resolve referrer names in PHP (avoids a utf8mb4<->utf8mb3 collation clash in SQL). */
+$names = [];
+$ids = array_values(array_unique(array_filter(array_map(function($r){ return $r['referrer_id']; }, $rows))));
+if ($ids) { $l=db(); $in=implode(',', array_map(function($x) use($l){ return "'".mysqli_real_escape_string($l,$x)."'"; }, $ids));
+  foreach (['guest_registration','user_registration'] as $tbl) {
+    if ($q=@mysqli_query($l, "SELECT user_id, TRIM(CONCAT(first_name,' ',last_name)) nm FROM $tbl WHERE user_id IN ($in)")) {
+      while ($x=mysqli_fetch_assoc($q)) { if (empty($names[$x['user_id']]) && trim($x['nm'])!=='') $names[$x['user_id']]=$x['nm']; }
+    }
+  }
+}
 $csrf = csrf_token();
 
 admin_head('Commission','commission');
@@ -44,7 +49,7 @@ if ($msg) echo '<div class="auth-alert" style="margin-bottom:1rem;'.($msgOk?'bac
       <tr>
         <td><?= esc($c['order_ref']) ?></td>
         <td><?= esc($c['buyer_email'] ?: $c['buyer_id'] ?: '—') ?></td>
-        <td><?= $c['referrer_id'] ? '<a href="/m/admin/customers.php?id='.urlencode($c['referrer_id']).'">'.esc(trim($c['rname']) ?: $c['referrer_id']).'</a> <span style="color:var(--muted);font-size:.78rem">'.esc($c['referrer_type']).'</span>' : '<span style="color:var(--muted)">no referrer</span>' ?></td>
+        <td><?= $c['referrer_id'] ? '<a href="/m/admin/customers.php?id='.urlencode($c['referrer_id']).'">'.esc(($names[$c['referrer_id']] ?? '') ?: $c['referrer_id']).'</a> <span style="color:var(--muted);font-size:.78rem">'.esc($c['referrer_type']).'</span>' : '<span style="color:var(--muted)">no referrer</span>' ?></td>
         <td><?= money($c['base']) ?></td>
         <td><?= round($c['rate']*100) ?>%</td>
         <td><b><?= money($c['amount']) ?></b></td>

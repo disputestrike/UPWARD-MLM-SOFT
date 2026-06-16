@@ -34,4 +34,8 @@ RUN { \
 COPY . /var/www/html
 RUN chown -R www-data:www-data /var/www/html
 
-# Railway injects $PORT; railway.json's startCommand rebinds Apache to it.
+# Robust runtime port binding: rebind Apache to Railway's injected $PORT, then run.
+COPY start.sh /usr/local/bin/start.sh
+RUN chmod +x /usr/local/bin/start.sh
+EXPOSE 8080
+CMD ["start.sh"]

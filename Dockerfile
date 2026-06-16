@@ -9,6 +9,8 @@ RUN set -eux; \
     docker-php-ext-configure gd --with-freetype --with-jpeg; \
     docker-php-ext-install -j"$(nproc)" mysqli pdo_mysql gd zip mbstring bcmath exif; \
     a2enmod rewrite headers; \
+    a2dismod mpm_event mpm_worker 2>/dev/null || true; \
+    a2enmod mpm_prefork; \
     rm -rf /var/lib/apt/lists/*
 
 # .htaccess overrides + mod_rewrite

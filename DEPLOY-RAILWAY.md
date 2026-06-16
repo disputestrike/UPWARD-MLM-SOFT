@@ -41,11 +41,14 @@ On the **web** service → Variables, add these. Use Railway **reference variabl
 
 | Variable | Value |
 |---|---|
-| `DB_HOST` | `${{MySQL.MYSQLHOST}}` |
-| `DB_PORT` | `${{MySQL.MYSQLPORT}}` |
+| `DB_HOST` | `mysql.railway.internal` — **private networking**. The legacy code connects port-less, so use the internal host on 3306, NOT the public proxy (`MYSQLHOST`) which uses a random port. (If your DB service isn't named "MySQL", it's `<service-name>.railway.internal`.) |
+| `DB_PORT` | `3306` |
 | `DB_USER` | `${{MySQL.MYSQLUSER}}` |
 | `DB_PASS` | `${{MySQL.MYSQLPASSWORD}}` |
 | `DB_NAME` | `${{MySQL.MYSQLDATABASE}}` |
+| `ADMIN_PASS` | a strong password for the new `/m/admin` (defaults to `upward-admin-2026`) |
+| `PAYPAL_CLIENT_ID` / `PAYPAL_SECRET` / `PAYPAL_ENV` | live checkout (`PAYPAL_ENV` = `live` or `sandbox`) |
+| `COMMISSION_RATE` | ambassador commission, e.g. `0.15` (default 15%) |
 | `APP_URL` | `https://your-domain.com` (full URL, used in email links) |
 | `APP_SECRET` | a long random string (signs unsubscribe links) |
 | `RESEND_API_KEY` | `re_...` from Resend |

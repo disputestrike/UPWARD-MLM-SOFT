@@ -5,18 +5,18 @@ error_reporting(E_ALL & ~E_NOTICE);
 error_reporting(E_ERROR | E_WARNING | E_PARSE);
 @ini_set('display_errors', in_array(($_SERVER['HTTP_HOST'] ?? ''), array('localhost','localhost:8080','127.0.0.1','127.0.0.1:8080')) ? 'On' : 'Off'); // verbose on localhost, silent for visitors in production
 @ini_set('error_reporting',1);
-define('HOSTNAME','db'); // local Docker dev; was 'localhost:9045'
+define('HOSTNAME', getenv('DB_HOST') ?: 'db'); // env-aware for Railway; falls back to local Docker service
 
-define('DB_USERNAME','root');
-define('DB_PASSWORD','root@max05');
-define('DB_DATABASE','upwardint24_upward');
+define('DB_USERNAME', getenv('DB_USER') ?: 'root');
+define('DB_PASSWORD', getenv('DB_PASS') ?: 'root@max05');
+define('DB_DATABASE', getenv('DB_NAME') ?: 'upwardint24_upward');
 
 
 define('WEBSITE','Upward Biotechnology International');
 define('ADDRESS','13030 Strike Gold Boulevard Frisco TX 75035 United States.');
 define('MOBILE','1- (855) 2UP-WARD (855 - 287- 9273) or 1- (833) 748-4242');
 define('EMAIL','support@upwardint.com');
-define('SITE_URL','http://localhost:8080/'); // local Docker dev; was 'https://upwardint.com/'
+define('SITE_URL', rtrim(getenv('APP_URL') ?: 'http://localhost:8080', '/').'/'); // env-aware for Railway; falls back to local
 define('EMAIL','info@maxtratechnologies.net');
 define('TABLE_PREFIX','');
 define('FRONTEND_PATH','admin/action_control/');

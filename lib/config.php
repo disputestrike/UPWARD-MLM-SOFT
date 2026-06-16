@@ -5,11 +5,15 @@ error_reporting(E_ALL & ~E_NOTICE);
 error_reporting(E_ERROR | E_WARNING | E_PARSE);
 @ini_set('display_errors', in_array(($_SERVER['HTTP_HOST'] ?? ''), array('localhost','localhost:8080','127.0.0.1','127.0.0.1:8080')) ? 'On' : 'Off'); // verbose on localhost, silent for visitors in production
 @ini_set('error_reporting',1);
-define('HOSTNAME', getenv('DB_HOST') ?: 'db'); // env-aware for Railway; falls back to local Docker service
-
-define('DB_USERNAME', getenv('DB_USER') ?: 'root');
-define('DB_PASSWORD', getenv('DB_PASS') ?: 'root@max05');
-define('DB_DATABASE', getenv('DB_NAME') ?: 'upwardint24_upward');
+// Resolve DB settings from any common env scheme: our DB_*, Railway's MYSQL*/MYSQL_*,
+// or a connection URL (DATABASE_URL / MYSQL_URL). Falls back to the local Docker defaults.
+$__first = function() { foreach (func_get_args() as $k) { $v = getenv($k); if ($v !== false && $v !== '') return $v; } return null; };
+$__url = $__first('DB_URL', 'MYSQL_URL', 'DATABASE_URL');
+$__u = $__url ? @parse_url($__url) : false; if (!is_array($__u)) $__u = [];
+define('HOSTNAME',    $__first('DB_HOST','MYSQLHOST','MYSQL_HOST') ?: ($__u['host'] ?? null) ?: 'db');
+define('DB_USERNAME', $__first('DB_USER','MYSQLUSER','MYSQL_USER') ?: ($__u['user'] ?? null) ?: 'root');
+define('DB_PASSWORD', $__first('DB_PASS','DB_PASSWORD','MYSQLPASSWORD','MYSQL_PASSWORD') ?: ($__u['pass'] ?? null) ?: 'root@max05');
+define('DB_DATABASE', $__first('DB_NAME','MYSQLDATABASE','MYSQL_DATABASE') ?: (isset($__u['path']) ? ltrim($__u['path'],'/') : null) ?: 'upwardint24_upward');
 
 
 define('WEBSITE','Upward Biotechnology International');

@@ -9,12 +9,28 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) { header('Cache-Control: no-store, no
 if (PHP_SAPI !== 'cli' && !empty($_GET['ref'])) { $mref = preg_replace('~[^A-Za-z0-9_-]~', '', (string)$_GET['ref']); if ($mref !== '') $_SESSION['mref'] = substr($mref, 0, 40); }
 
 /* --- self-contained DB layer (env-aware for Railway, Docker defaults) --- */
+/* Resolve DB settings from ANY common env scheme: our DB_*, Railway's MYSQL*/MYSQL_*,
+   or a connection URL (DATABASE_URL / MYSQL_URL). Falls back to the local Docker defaults. */
+function db_config() {
+  static $c = null;
+  if ($c !== null) return $c;
+  $first = function() { foreach (func_get_args() as $k) { $v = getenv($k); if ($v !== false && $v !== '') return $v; } return null; };
+  $url = $first('DB_URL', 'MYSQL_URL', 'DATABASE_URL');
+  $u = $url ? @parse_url($url) : false; if (!is_array($u)) $u = [];
+  $c = [
+    'host' => $first('DB_HOST','MYSQLHOST','MYSQL_HOST') ?: ($u['host'] ?? null) ?: 'db',
+    'user' => $first('DB_USER','MYSQLUSER','MYSQL_USER') ?: ($u['user'] ?? null) ?: 'root',
+    'pass' => $first('DB_PASS','DB_PASSWORD','MYSQLPASSWORD','MYSQL_PASSWORD') ?: ($u['pass'] ?? null) ?: 'root@max05',
+    'name' => $first('DB_NAME','MYSQLDATABASE','MYSQL_DATABASE') ?: (isset($u['path']) ? ltrim($u['path'],'/') : null) ?: 'upwardint24_upward',
+    'port' => (int)($first('DB_PORT','MYSQLPORT','MYSQL_PORT') ?: ($u['port'] ?? null) ?: 3306),
+  ];
+  return $c;
+}
 function db() {
   static $l = null;
   if ($l === null) {
-    $port = getenv('DB_PORT'); $port = ($port !== false && $port !== '') ? (int)$port : 3306;
-    $l = @mysqli_connect(getenv('DB_HOST') ?: 'db', getenv('DB_USER') ?: 'root',
-                         getenv('DB_PASS') ?: 'root@max05', getenv('DB_NAME') ?: 'upwardint24_upward', $port);
+    $c = db_config();
+    $l = @mysqli_connect($c['host'], $c['user'], $c['pass'], $c['name'], $c['port']);
     if ($l) @mysqli_set_charset($l, 'utf8mb4');
   }
   return $l;

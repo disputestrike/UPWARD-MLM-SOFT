@@ -48,6 +48,12 @@ require __DIR__.'/inc/header.php';
 <section id="shop-<?= esc($key) ?>"><div class="wrap">
   <div class="sec-head"><p class="eyebrow">The collection</p><h2 class="h2">Shop <?= esc($L['name']) ?></h2><p class="d">Use the concierge if you&rsquo;re not sure where to start — it only recommends what you actually need.</p></div>
   <div class="row"><?php foreach ($items as $p) pcard($p); ?></div>
+  <div style="text-align:center;margin-top:36px"><a class="btn btn-out" href="/m/shop.php">Shop all products &rarr;</a></div>
+</div></section>
+<?php elseif (!$L['soon']): ?>
+<section id="shop-<?= esc($key) ?>"><div class="wrap" style="text-align:center;padding:34px 0">
+  <div class="sec-head"><p class="eyebrow">The collection</p><h2 class="h2">New <?= esc($L['name']) ?> drops landing soon</h2><p class="d">We&rsquo;re curating this line. Meanwhile, explore everything Upward has to offer.</p></div>
+  <a class="btn" href="/m/shop.php">Shop all products &rarr;</a>
 </div></section>
 <?php endif; ?>
 

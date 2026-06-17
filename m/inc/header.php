@@ -33,6 +33,7 @@ $PTITLE = $PTITLE ?? '';
       <span class="wordmark">UPWARD<small>FEEL THE LIFT</small></span>
     </a>
     <nav class="nav">
+      <a href="/m/shop.php" class="<?= $ACTIVE==='shop'?'on':'' ?>">Shop All</a>
       <a href="/m/collection.php?line=capsules" class="<?= $ACTIVE==='capsules'?'on':'' ?>">Capsules</a>
       <a href="/m/collection.php?line=gummies" class="<?= $ACTIVE==='gummies'?'on':'' ?>">Gummies</a>
       <a href="/m/collection.php?line=skincare" class="<?= $ACTIVE==='skincare'?'on':'' ?>">Skincare</a>

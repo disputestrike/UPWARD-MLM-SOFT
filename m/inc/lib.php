@@ -50,8 +50,12 @@ function pbottle($nm,$tint){ return '<div class="bottle '.$tint.'"><div class="c
 function pphoto($p){ $nm=strtolower($p['product_name']??'');
   if(strpos($nm,'gumm')!==false||strpos($nm,'vinegar')!==false||strpos($nm,'acv')!==false||strpos($nm,'innergy')!==false||strpos($nm,'infuze')!==false) return '/m/assets/acv.jpg';
   return '/m/assets/thrive.jpg'; }
-function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']);
-  echo '<div class="pcard"><a class="pic cover" href="/m/product.php?id='.$id.'"><img src="'.pphoto($p).'" alt="'.$nm.'" loading="lazy"></a>'
+/* Per-product brand colour (matches the real bottle line-up) for branded accents. */
+function pcolor($p){ $n=strtolower(is_array($p)?($p['product_name']??''):(string)$p);
+  $map=['thrive'=>'#c0392b','onfire'=>'#e0a021','max detox'=>'#5a8a3c','detox'=>'#5a8a3c','therma'=>'#e8772e','pb-30'=>'#5b3b8c','probiotic'=>'#5b3b8c','serene'=>'#2c2c2c','rene'=>'#2c2c2c','apple cider'=>'#e8772e','vinegar'=>'#e8772e','digestion'=>'#e8772e','acv'=>'#e8772e','daily nutrition'=>'#c0392b','multivitamin'=>'#c0392b','boost'=>'#6b4a2b','recovery'=>'#6b4a2b','calm'=>'#dca63f','ashwagandha'=>'#dca63f','balance'=>'#dca63f','sleep'=>'#5b3b8c','melatonin'=>'#5b3b8c','immunity'=>'#4e8b3a','elderberry'=>'#4e8b3a','women'=>'#d6608f','energy'=>'#2f6fb0','caffeine'=>'#2f6fb0','blood pressure'=>'#c0392b','glucose'=>'#2f8f7f','cholesterol'=>'#e8772e','infuze'=>'#d56a26','innergy'=>'#2f6fb0','livevital'=>'#4e8b3a','cellife'=>'#2f8f7f','focus'=>'#5b3b8c','sygnal'=>'#5b3b8c','restore'=>'#2f8f7f','joint'=>'#2f8f7f'];
+  foreach($map as $k=>$v) if(strpos($n,$k)!==false) return $v; return '#c0392b'; }
+function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=pcolor($p);
+  echo '<div class="pcard" style="border-top:4px solid '.$pc.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img src="'.pphoto($p).'" alt="'.$nm.'" loading="lazy"></a>'
      .'<div class="pb"><a href="/m/product.php?id='.$id.'"><h3>'.$nm.'</h3></a>'
      .'<div class="rate"><span class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</span> Member-rated</div>'
      .'<div class="price">'.money($p['price']).'</div>'

@@ -4,8 +4,8 @@
 .github
 docker
 docker-compose.yml
-databse
-**/*.sql
+databse/*
+!databse/upwardint24_upward__mysqldump.sql
 redesign
 *.md
 node_modules

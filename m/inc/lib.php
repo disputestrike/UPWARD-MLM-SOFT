@@ -9,7 +9,7 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) { header('Cache-Control: no-store, no
 if (PHP_SAPI !== 'cli' && !empty($_GET['ref'])) { $mref = preg_replace('~[^A-Za-z0-9_-]~', '', (string)$_GET['ref']); if ($mref !== '') $_SESSION['mref'] = substr($mref, 0, 40); }
 
 /* --- self-contained DB layer (env-aware for Railway, Docker defaults) --- */
-/* Resolve DB settings from ANY common env scheme: our DB_*, Railway's MYSQL*/MYSQL_*,
+/* Resolve DB settings from ANY common env scheme: our DB_ vars, Railway's MYSQL_ vars,
    or a connection URL (DATABASE_URL / MYSQL_URL). Falls back to the local Docker defaults. */
 function db_config() {
   static $c = null;

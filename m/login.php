@@ -11,6 +11,8 @@ $nextQ = $nextOk ? ('?next='.urlencode($nextOk)) : '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok($_POST['csrf'] ?? '')) {
     $err = 'Your session expired. Please try again.';
+  } elseif (!rate_limit(rate_key('login'), 12, 900)) {
+    $err = 'Too many attempts. Please wait a few minutes, then try again.';
   } else {
     list($ok, $msg) = auth_login($_POST['login'] ?? '', $_POST['password'] ?? '');
     if ($ok) {

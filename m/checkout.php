@@ -26,6 +26,7 @@ $err = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok($_POST['csrf'] ?? '')) { $err = 'Your session expired. Please try again.'; }
+  elseif (!rate_limit(rate_key('checkout'), 25, 3600)) { $err = 'Too many attempts. Please wait a moment and try again.'; }
   else {
     $email = strtolower(trim($_POST['email'] ?? ($cu['email'] ?? '')));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $err = 'Please enter a valid email address.'; }

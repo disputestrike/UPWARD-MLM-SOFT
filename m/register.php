@@ -14,6 +14,8 @@ $nextQ = $nextOk ? ('?next='.urlencode($nextOk)) : '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok($_POST['csrf'] ?? '')) {
     $err = 'Your session expired. Please try again.';
+  } elseif (!rate_limit(rate_key('register'), 8, 3600)) {
+    $err = 'Too many sign-up attempts. Please wait a bit and try again.';
   } else {
     $d = [
       'first_name' => $_POST['first_name'] ?? '',

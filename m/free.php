@@ -7,6 +7,7 @@ $done = false; $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $email = strtolower(trim($_POST['email'] ?? ''));
   if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $err = 'Please enter a valid email address.'; }
+  elseif (!rate_limit(rate_key('lead'), 15, 3600)) { $err = 'Too many requests. Please try again later.'; }
   else {
     @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_leads (id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(190) NOT NULL, source VARCHAR(60) DEFAULT 'popup', code VARCHAR(40) DEFAULT 'WELCOME10', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_email(email)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $src = 'squeeze';

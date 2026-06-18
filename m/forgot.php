@@ -8,6 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   else {
     $email = strtolower(trim($_POST['email'] ?? ''));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $err = 'Please enter a valid email address.'; }
+    elseif (!rate_limit(rate_key('forgot'), 5, 3600)) { $err = 'Too many requests. Please wait a while, then try again.'; }
     else {
       $l = mailer_db();
       $st = mysqli_prepare($l, "select first_name from guest_registration where email=? limit 1");

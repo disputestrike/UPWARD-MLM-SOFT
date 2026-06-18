@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     mysqli_stmt_bind_param($st, 'ss', $email, $src); @mysqli_stmt_execute($st);
     $_SESSION['m_lead_email'] = $email;
     queue_welcome($email, '', 'squeeze');
+    if (function_exists('consent_record')) @consent_record($email, true, 'squeeze');  // signing up for the guide = opt-in
     $done = true;
   }
 }

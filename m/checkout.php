@@ -45,6 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'city'=>trim($_POST['city'] ?? ''),'state'=>trim($_POST['state'] ?? ''),'zip'=>trim($_POST['zip'] ?? ''),
             'phone'=>trim($_POST['phone'] ?? ''),'is_default'=> $addr ? 0 : 1]);
         }
+        if (function_exists('consent_record')) @consent_record($email, !empty($_POST['marketing']), 'checkout');
         @queue_order_confirmation($email, $name, $o['ref'], $items, ['subtotal'=>$sub,'savings'=>$subSavings,'discount'=>$disc,'shipping'=>$ship,'total'=>$grand]);
         $_SESSION['m_lead_email'] = $email;
         $l = mailer_db(); if ($l) { $st = mysqli_prepare($l, "update m_carts set status='recovered' where email=?"); mysqli_stmt_bind_param($st, 's', $email); @mysqli_stmt_execute($st); }
@@ -66,6 +67,8 @@ require __DIR__.'/inc/header.php';
       <div class="co-block">
         <h3>Contact</h3>
         <div class="field"><label>Email (for your receipt &amp; tracking)</label><input name="email" type="email" autocomplete="email" value="<?= esc($cu['email'] ?? '') ?>" required></div>
+        <label style="display:flex;align-items:flex-start;gap:.5rem;margin:.2rem 0 0;font-size:.84rem;color:var(--muted);cursor:pointer">
+          <input type="checkbox" name="marketing" value="1" checked style="margin-top:.2rem"> Email me offers, wellness tips &amp; replenishment reminders. Unsubscribe anytime.</label>
       </div>
       <div class="co-block">
         <h3>Shipping address</h3>

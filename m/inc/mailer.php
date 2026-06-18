@@ -53,6 +53,34 @@ function suppress_email($email){
   $l = mailer_db(); if (!$l) return; $e = strtolower(trim($email));
   $st = mysqli_prepare($l, "insert ignore into m_suppress (email) values (?)"); mysqli_stmt_bind_param($st, 's', $e); @mysqli_stmt_execute($st);
 }
+function unsuppress_email($email){
+  $l = mailer_db(); if (!$l) return; $e = strtolower(trim($email));
+  $st = mysqli_prepare($l, "delete from m_suppress where email=?"); mysqli_stmt_bind_param($st, 's', $e); @mysqli_stmt_execute($st);
+}
+
+/* ---------------- marketing consent (GDPR/CCPA audit trail) ----------------
+   Append-only ledger of every opt-in / opt-out, with source + IP + timestamp.
+   Reflects the latest choice into m_suppress so sends honour it automatically. */
+function consent_record($email, $granted, $source=''){
+  $l = mailer_db(); if (!$l) return false;
+  $e = strtolower(trim((string)$email)); if ($e === '' || strpos($e, '@') === false) return false;
+  /* Shares the m_consent ledger already used by the quiz (email, channel, source, consented). */
+  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_consent (
+    id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(190) NULL, channel VARCHAR(10) NULL,
+    source VARCHAR(80) NULL, consented TINYINT DEFAULT 1, created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $have = []; if (($c = @mysqli_query($l, "SHOW COLUMNS FROM m_consent"))) while ($r = mysqli_fetch_assoc($c)) $have[$r['Field']] = 1;
+  if (!isset($have['ip'])) @mysqli_query($l, "ALTER TABLE m_consent ADD COLUMN ip VARCHAR(45) DEFAULT ''");
+  $g = $granted ? 1 : 0; $src = substr((string)$source, 0, 80);
+  $ip = $_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
+  if (strpos($ip, ',') !== false) $ip = trim(explode(',', $ip)[0]); $ip = substr($ip, 0, 45);
+  $st = mysqli_prepare($l, "insert into m_consent (email,channel,source,consented,ip) values (?,'email',?,?,?)");
+  if ($st) { mysqli_stmt_bind_param($st, 'ssis', $e, $src, $g, $ip); @mysqli_stmt_execute($st); }
+  if ($g) unsuppress_email($e); else suppress_email($e);   // honour the latest choice on future sends
+  return true;
+}
+/* May we send marketing to this address? (US opt-out model: yes unless explicitly suppressed.) */
+function consent_ok($email){ return !is_suppressed($email); }
 
 /* Low-level Resend send. Returns [bool ok, string id-or-error]. 'NO_KEY' => caller should hold the message. */
 function resend_send($to, $name, $subject, $html){

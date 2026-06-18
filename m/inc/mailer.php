@@ -145,6 +145,12 @@ function tpl_replenishment($name, $what){
     .'<p style="margin:0 0 14px">Put it on <b>Subscribe &amp; Save</b> and take 20% off every future order &mdash; skip or cancel anytime.</p>';
   return ['Time to restock '.$what.'?', email_layout('Running low?', $body, ['label'=>'Reorder now', 'url'=>app_url().'/m/shop.php'])];
 }
+function tpl_review_request($name, $what, $pid){
+  $body = '<p style="margin:0 0 14px">Hi'.($name?(' '.esc($name)):'').' &mdash; how are you liking your <b>'.esc($what).'</b>?</p>'
+    .'<p style="margin:0 0 12px">A quick, honest review helps other people find what actually works &mdash; it takes about 30 seconds, and it means the world to a small team like ours.</p>'
+    .'<p style="margin:0 0 16px;font-size:22px;letter-spacing:4px;color:#d9a441">&#9733; &#9733; &#9733; &#9733; &#9733;</p>';
+  return ['How are you liking '.$what.'?', email_layout('Mind sharing a quick review?', $body, ['label'=>'Write a review', 'url'=>app_url().'/m/review.php?id='.(int)$pid])];
+}
 function tpl_winback($name){
   $body = '<p style="margin:0 0 14px">We have missed you'.($name?(', '.esc($name)):'').'. A lot has changed at Upward &mdash; new formulas, honest guidance, and a smarter way to stock up.</p>'
     .'<p style="margin:0 0 8px">Come back with <b>15% off</b>:</p>'
@@ -177,6 +183,10 @@ function queue_replenishment($email, $name, $what, $key){
 function queue_winback($email, $name){
   list($subj,$html) = tpl_winback($name);
   return mail_enqueue($email, $name, 'winback', $subj, $html, 'wb:'.strtolower($email).':'.date('Ym'));
+}
+function queue_review_request($email, $name, $what, $pid, $ref){
+  list($subj,$html) = tpl_review_request($name, $what, $pid);
+  return mail_enqueue($email, $name, 'review_request', $subj, $html, 'rev:'.$ref);
 }
 /* Double opt-in: store a token + send a "confirm your email" message. verify.php confirms it. */
 function queue_verify($email, $name=''){
@@ -226,6 +236,22 @@ function lifecycle_generate(&$log){
     mysqli_stmt_bind_param($up, 'i', $c['id']); @mysqli_stmt_execute($up);
   }
   $log[] = "abandoned-cart queued: $n";
+
+  // Post-purchase review requests: orders shipped 5-21 days ago (likely delivered).
+  // One ask per order (deduped on ref). D2C orders only, so safe to run always.
+  $rv = 0;
+  $q = @mysqli_query($l, "select o.id, o.ref, o.email, o.name,
+        (select oi.name from m_order_items oi where oi.order_id=o.id and oi.name<>'' order by oi.price desc limit 1) item,
+        (select oi.product_id from m_order_items oi where oi.order_id=o.id and oi.name<>'' order by oi.price desc limit 1) pid
+        from m_orders o
+        where o.email like '%@%' and o.shipped_at is not null
+          and o.shipped_at between (now() - interval 21 day) and (now() - interval 5 day)
+        order by o.shipped_at desc limit 50");
+  if ($q) while ($row = mysqli_fetch_assoc($q)) {
+    $what = ($row['item'] !== null && $row['item'] !== '') ? $row['item'] : 'your Upward order';
+    if (queue_review_request($row['email'], $row['name'], $what, (int)$row['pid'], $row['ref'])) $rv++;
+  }
+  $log[] = "review-request queued: $rv";
 
   if (getenv('LIFECYCLE_SCANS') !== '1') { $log[] = "scan flows (replenishment/win-back): OFF (set LIFECYCLE_SCANS=1 to enable)"; return; }
   // Win-back: customers inactive (no login) and registered > 60d ago. Capped, deduped per month.

@@ -208,8 +208,22 @@ function lifecycle_generate(&$log){
         and registration_date < (now() - interval 60 day) limit 25");
   if ($q) while ($r = mysqli_fetch_assoc($q)) { if (queue_winback($r['email'], $r['first_name'])) $w++; }
   $log[] = "win-back queued: $w";
-  // Replenishment: requires an orders/autoship source — wired when confirmed. (No-op placeholder.)
-  $log[] = "replenishment: needs confirmed orders source (skipped)";
+  // Replenishment: one-time buyers ~30 days out from their LATEST order (a typical 30-day
+  // supply) who haven't reordered and aren't on Subscribe & Save (those auto-ship already).
+  // 28–45d window gives a generous catch range; deduped to one reminder per order ref.
+  $r = 0;
+  $q = @mysqli_query($l, "select o.id, o.ref, o.email, o.name,
+        (select oi.name from m_order_items oi where oi.order_id=o.id and oi.name<>'' order by oi.price desc limit 1) as item
+        from m_orders o
+        where o.email like '%@%' and o.is_subscription=0
+          and o.created_at between (now() - interval 45 day) and (now() - interval 28 day)
+          and not exists (select 1 from m_orders o2 where o2.email=o.email and o2.created_at > o.created_at)
+        order by o.created_at desc limit 50");
+  if ($q) while ($row = mysqli_fetch_assoc($q)) {
+    $what = ($row['item'] !== null && $row['item'] !== '') ? $row['item'] : 'your Upward routine';
+    if (queue_replenishment($row['email'], $row['name'], $what, $row['ref'])) $r++;
+  }
+  $log[] = "replenishment queued: $r";
 }
 
 function mail_process_queue($limit=50, &$log=null){

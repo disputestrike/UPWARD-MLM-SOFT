@@ -3,8 +3,11 @@ $PTITLE = 'My Account';
 require __DIR__.'/inc/auth.php';
 require __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/commission.php';
+require_once __DIR__.'/inc/addresses.php';
 require_login('/m/account.php');
 $cu = current_user();
+$addrList = addresses_for($cu['user_id'] ?? '', $cu['email'] ?? '');
+$addrDefault = $addrList ? $addrList[0] : null;
 
 /* Recent orders for this member: match on user_id, fall back to email. Prepared statements. */
 $recentOrders = [];
@@ -47,6 +50,23 @@ require __DIR__.'/inc/header.php';
       <?php if (!empty($cu['telephone'])): ?><div class="acct-row"><span>Phone</span><b><?= esc($cu['telephone']) ?></b></div><?php endif; ?>
       <?php if ($since): ?><div class="acct-row"><span>Member since</span><b><?= esc($since) ?></b></div><?php endif; ?>
       <div class="acct-row"><span>Customer ID</span><b><?= esc($cu['user_id']) ?></b></div>
+    </div>
+
+    <div class="acct-card">
+      <h3>Addresses</h3>
+      <?php if ($addrDefault): ?>
+        <p style="color:var(--muted);font-size:.85rem;margin-bottom:.3rem">Default shipping address</p>
+        <div style="line-height:1.5;font-size:.92rem">
+          <b><?= esc($addrDefault['name'] ?: ($addrDefault['label'] ?: 'Address')) ?></b><br>
+          <?= esc($addrDefault['line1']) ?><?= $addrDefault['line2'] !== '' ? ', '.esc($addrDefault['line2']) : '' ?><br>
+          <?= esc(trim($addrDefault['city'].', '.$addrDefault['state'].' '.$addrDefault['zip'], ', ')) ?>
+        </div>
+        <p style="color:var(--muted);font-size:.82rem;margin-top:.5rem"><?= count($addrList) ?> saved address<?= count($addrList) === 1 ? '' : 'es' ?></p>
+        <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.6rem" href="/m/addresses.php">Manage addresses</a>
+      <?php else: ?>
+        <p style="color:var(--muted);font-size:.92rem;margin-bottom:.4rem">Save a shipping address for faster, one-tap checkout next time.</p>
+        <a class="btn" style="width:100%;justify-content:center;margin-top:.6rem" href="/m/addresses.php">Add an address</a>
+      <?php endif; ?>
     </div>
 
     <div class="acct-card">

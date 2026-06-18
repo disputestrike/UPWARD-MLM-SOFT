@@ -53,6 +53,14 @@ function create_order($o){
     $is2=mysqli_prepare($l,"insert into m_order_items (order_id,product_id,name,qty,price,is_sub) values (?,?,?,?,?,?)");
     mysqli_stmt_bind_param($is2,'iisidi',$oid,$pid,$inm,$q,$pr,$is); @mysqli_stmt_execute($is2);
   }
+  /* Subscribe & Save -> create real recurring subscription records (one per sub item).
+     The reusable payment token + scheduled re-bill are attached on payment capture / by the biller. */
+  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_subscriptions (id INT AUTO_INCREMENT PRIMARY KEY, user_id VARCHAR(110) DEFAULT '', email VARCHAR(190), product_id INT, qty INT DEFAULT 1, interval_days INT DEFAULT 30, price DECIMAL(10,2) DEFAULT 0, status VARCHAR(20) DEFAULT 'active', next_ship DATE, provider VARCHAR(40) DEFAULT '', provider_ref VARCHAR(120) DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, cancel_reason VARCHAR(190), canceled_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  foreach (($o['items']??[]) as $it) { if (empty($it['sub'])) continue;
+    $sp=(int)($it['product_id']??0); $sq=(int)($it['qty']??1); $spr=(float)($it['price']??0);
+    $ss=mysqli_prepare($l,"INSERT INTO m_subscriptions (user_id,email,product_id,qty,interval_days,price,status,next_ship,provider) VALUES (?,?,?,?,30,?,'active',DATE_ADD(CURDATE(),INTERVAL 30 DAY),?)");
+    if($ss){ mysqli_stmt_bind_param($ss,'ssiids',$uid,$em,$sp,$sq,$spr,$src); @mysqli_stmt_execute($ss); } }
+
   /* Connect to the MLM commission engine: record (pending) referral commission for this
      order. Credited to the referrer's real e-wallet on payment capture. Never breaks the order. */
   @include_once __DIR__.'/commission.php';

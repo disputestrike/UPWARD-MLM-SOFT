@@ -4,6 +4,14 @@ require_once __DIR__.'/inc.php';
 admin_guard();
 
 $id = trim($_GET['id'] ?? '');
+$msg = '';
+if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['act']??'')==='status') {
+  if (csrf_ok($_POST['csrf']??'')) {
+    $allowed=['reserved','processing','paid','shipped','delivered','cancelled','refunded'];
+    $ns=in_array(($_POST['status']??''),$allowed,true)?$_POST['status']:''; $oid=(int)($_POST['oid']??0);
+    if($ns!=='' && $oid>0){ $l=db(); $st=mysqli_prepare($l,"UPDATE m_orders SET status=? WHERE id=?"); mysqli_stmt_bind_param($st,'si',$ns,$oid); @mysqli_stmt_execute($st); $msg='Status updated to "'.$ns.'".'; }
+  } else { $msg='Session expired — please retry.'; }
+}
 
 admin_head('Orders', 'orders');
 
@@ -60,6 +68,19 @@ if ($id !== '') {
         <tr class="grand"><td>Total</td><td class="r"><?= money($order['total']) ?></td></tr>
       </table>
     </div>
+  </div>
+
+  <div class="adm-panel">
+    <h2 class="adm-panel-h">Fulfilment</h2>
+    <?php if($msg) echo '<div class="auth-alert adm-ok" style="margin-bottom:.8rem">'.esc($msg).'</div>'; ?>
+    <form method="post" action="/m/admin/orders.php?id=<?= esc($order['ref']) ?>" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
+      <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="act" value="status"><input type="hidden" name="oid" value="<?= (int)$order['id'] ?>">
+      <label style="font-weight:600">Order status</label>
+      <select name="status" style="padding:.55rem .8rem;border:1px solid var(--line);border-radius:8px;font-family:inherit">
+        <?php foreach(['reserved','processing','paid','shipped','delivered','cancelled','refunded'] as $s){ echo '<option value="'.$s.'"'.(($order['status']===$s)?' selected':'').'>'.ucfirst($s).'</option>'; } ?>
+      </select>
+      <button class="btn btn-teal" type="submit">Update status</button>
+    </form>
   </div>
 
   <div class="adm-panel">

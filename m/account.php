@@ -9,6 +9,24 @@ $cu = current_user();
 $addrList = addresses_for($cu['user_id'] ?? '', $cu['email'] ?? '');
 $addrDefault = $addrList ? $addrList[0] : null;
 
+/* Birthday: load it, and let the customer add/update it for a birthday gift. */
+$bdayMsg = ''; $dob = '';
+if ($bl = db()) {
+  if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'bday' && csrf_ok($_POST['csrf'] ?? '')) {
+    $raw = trim($_POST['dob'] ?? ''); $ts = $raw ? strtotime($raw) : 0;
+    if ($ts) {
+      $bd = date('Y-m-d', $ts);
+      $st = mysqli_prepare($bl, "update guest_registration set dob=? where user_id=?");
+      mysqli_stmt_bind_param($st, 'ss', $bd, $cu['user_id']); @mysqli_stmt_execute($st);
+      $bdayMsg = 'Birthday saved — watch for a gift! 🎁';
+    }
+  }
+  $st = mysqli_prepare($bl, "select dob from guest_registration where user_id=? limit 1");
+  if ($st) { mysqli_stmt_bind_param($st, 's', $cu['user_id']); mysqli_stmt_execute($st);
+    $r = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
+    $dob = ($r && !empty($r['dob']) && $r['dob'] !== '0000-00-00') ? $r['dob'] : ''; }
+}
+
 /* Recent orders for this member: match on user_id, fall back to email. Prepared statements. */
 $recentOrders = [];
 $ol = orders_db();
@@ -50,6 +68,16 @@ require __DIR__.'/inc/header.php';
       <?php if (!empty($cu['telephone'])): ?><div class="acct-row"><span>Phone</span><b><?= esc($cu['telephone']) ?></b></div><?php endif; ?>
       <?php if ($since): ?><div class="acct-row"><span>Member since</span><b><?= esc($since) ?></b></div><?php endif; ?>
       <div class="acct-row"><span>Customer ID</span><b><?= esc($cu['user_id']) ?></b></div>
+      <?php if ($bdayMsg): ?><div style="margin-top:.6rem;font-size:.85rem;color:var(--forest);font-weight:600"><?= esc($bdayMsg) ?></div><?php endif; ?>
+      <?php if ($dob): ?>
+        <div class="acct-row"><span>Birthday</span><b><?= esc(date('M j', strtotime($dob))) ?></b></div>
+      <?php else: ?>
+        <form method="post" action="/m/account.php" style="margin-top:.7rem">
+          <input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="do" value="bday">
+          <label style="font-size:.82rem;color:var(--muted)">🎂 Add your birthday for a gift</label>
+          <div style="display:flex;gap:.4rem;margin-top:.3rem"><input type="date" name="dob" max="2025-12-31" required style="flex:1;padding:.5rem;border:1px solid var(--line,#e7e0d2);border-radius:8px"><button class="btn btn-out" type="submit">Save</button></div>
+        </form>
+      <?php endif; ?>
     </div>
 
     <div class="acct-card">

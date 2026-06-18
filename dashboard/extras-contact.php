@@ -466,9 +466,13 @@
                                     <div class="row">
                                         <div class="col-sm-12">
                                             <div class="contact-map">
-                                                <iframe src="https://www.google.com/maps/embed/v1/place?q=New+York+University&key=AIzaSyBSFRN6WWGYwmFi498qXXsD2UwkbmD74v4"
+                                                <?php $gmk = getenv('GOOGLE_MAPS_KEY') ?: ''; if ($gmk !== ''): ?>
+                                                <iframe src="https://www.google.com/maps/embed/v1/place?q=New+York+University&amp;key=<?php echo htmlspecialchars($gmk, ENT_QUOTES); ?>"
                                                         frameborder="0" scrolling="no" marginheight="0" marginwidth="0"
                                                         style="width: 100%; height: 360px;"></iframe>
+                                                <?php else: ?>
+                                                <div style="width:100%;height:360px;display:flex;align-items:center;justify-content:center;background:#f3f3f3;color:#888;border-radius:6px">Map unavailable &mdash; set GOOGLE_MAPS_KEY to enable.</div>
+                                                <?php endif; ?>
                                             </div>
                                         </div>
                                     </div>

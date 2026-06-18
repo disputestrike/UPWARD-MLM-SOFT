@@ -70,6 +70,9 @@ $updated = 0;
 foreach ($fills as $name => $desc) { $e=mysqli_real_escape_string($l,$name); $d=mysqli_real_escape_string($l,$desc.$DISC);
   if (@mysqli_query($l, "UPDATE eshop_products SET description='$d' WHERE product_name='$e' AND (description='' OR CHAR_LENGTH(description)<60)")) $updated += mysqli_affected_rows($l); }
 
+/* Normalize legacy mojibake product name (SE-middledot-Rene -> clean ASCII "Serene"). Idempotent. */
+@mysqli_query($l, "UPDATE eshop_products SET product_name='Serene Adaptogen Complex' WHERE product_id=8 AND product_name <> 'Serene Adaptogen Complex'");
+
 /* Quantity-break ladder (bulk AOV lever): buy more of any item, save more.
    Global rules (trigger_product=0). Idempotent — only inserts a rung that's missing. */
 @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_offers (

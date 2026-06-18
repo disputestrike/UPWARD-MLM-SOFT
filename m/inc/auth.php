@@ -88,6 +88,7 @@ function auth_register($d){
   $fn    = trim($d['first_name'] ?? '');
   $ln    = trim($d['last_name'] ?? '');
   if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return [false, 'Please enter a valid email address.'];
+  if (function_exists('disposable_email') && disposable_email($email)) return [false, 'Please use a permanent (non-disposable) email address.'];
   if (strlen($pw) < 8) return [false, 'Please use at least 8 characters for your password.'];
 
   $st = mysqli_prepare($l, "select id from guest_registration where email=? limit 1");

@@ -150,6 +150,17 @@ function queue_winback($email, $name){
   list($subj,$html) = tpl_winback($name);
   return mail_enqueue($email, $name, 'winback', $subj, $html, 'wb:'.strtolower($email).':'.date('Ym'));
 }
+/* Double opt-in: store a token + send a "confirm your email" message. verify.php confirms it. */
+function queue_verify($email, $name=''){
+  $l = db(); if (!$l) return false;
+  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_email_verify (id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(190), token VARCHAR(64), verified TINYINT DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, verified_at DATETIME NULL, UNIQUE KEY uq_email(email)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $token = bin2hex(random_bytes(16)); $e = mysqli_real_escape_string($l, strtolower($email)); $t = mysqli_real_escape_string($l, $token);
+  @mysqli_query($l, "INSERT INTO m_email_verify (email,token,verified) VALUES ('$e','$t',0) ON DUPLICATE KEY UPDATE token='$t', verified=0, created_at=NOW()");
+  $link = app_url().'/m/verify.php?e='.rawurlencode(strtolower($email)).'&t='.$token;
+  $body = '<p style="margin:0 0 14px">Welcome to Upward'.($name?(', '.htmlspecialchars($name, ENT_QUOTES)):'').'! Tap below to confirm your email &mdash; it activates your account, secures your rewards, and makes sure your order updates reach you.</p>';
+  $html = email_layout('Confirm your email', $body, ['label'=>'Verify my email', 'url'=>$link]);
+  return mail_enqueue($email, $name, 'verify', 'Confirm your Upward email', $html, 'verify:'.$e.':'.substr($token,0,6));
+}
 
 /* ---------------- cart snapshot (abandoned-cart source) ---------------- */
 function known_email(){

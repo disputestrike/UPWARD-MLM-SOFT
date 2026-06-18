@@ -21,6 +21,10 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
   echo json_encode(['ok' => false, 'error' => 'Please enter a valid email address.']);
   exit;
 }
+if (function_exists('disposable_email') && disposable_email($email)) {
+  echo json_encode(['ok' => false, 'error' => 'Please use a permanent email address.']);
+  exit;
+}
 $code = 'WELCOME10';
 if ($l) {
   $em = mysqli_real_escape_string($l, $email);

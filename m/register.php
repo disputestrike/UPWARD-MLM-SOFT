@@ -26,6 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     list($ok, $msg) = auth_register($d);
     if ($ok) {
       if (function_exists('queue_welcome')) @queue_welcome($d['email'], $d['first_name'], 'register');
+      if (function_exists('queue_verify'))  @queue_verify($d['email'], $d['first_name']);
       $to = !empty($_SESSION['mcart']) ? '/m/cart.php' : ($nextOk ?: '/m/account.php?welcome=1');
       header('Location: '.$to); exit;
     }

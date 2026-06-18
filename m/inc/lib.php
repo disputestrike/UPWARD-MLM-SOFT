@@ -40,6 +40,13 @@ function db() {
 }
 function esc($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function money($n){ return '$'.number_format((float)$n, 2); }
+/* Block throwaway/disposable email domains at signup + capture (anti-fraud, list hygiene). */
+function disposable_email($email){
+  $at = strrchr((string)$email, '@'); if ($at === false) return false;
+  $d = strtolower(substr($at, 1)); if ($d === '') return false;
+  static $bad = ['mailinator.com','guerrillamail.com','guerrillamail.info','sharklasers.com','grr.la','10minutemail.com','10minutemail.net','tempmail.com','temp-mail.org','throwawaymail.com','yopmail.com','trashmail.com','getnada.com','nada.email','dispostable.com','fakeinbox.com','maildrop.cc','mailnesia.com','mintemail.com','mailcatch.com','spambox.us','tempinbox.com','emailondeck.com','mohmal.com','tempr.email','discard.email','spam4.me','mvrht.net','minuteinbox.com','1secmail.com','1secmail.org','wegwerfmail.de','einrot.com','fakemail.net','tmpmail.org','inboxkitten.com','luxusmail.org','tmpeml.com','mailtemp.io','burnermail.io','trbvm.com'];
+  return in_array($d, $bad, true);
+}
 function products($where=''){ $r=[]; $l=db(); if(!$l) return $r;
   $q=@mysqli_query($l, "select product_id,product_name,price,points,bv,image,description,category from eshop_products ".$where);
   if($q) while($x=mysqli_fetch_assoc($q)) $r[]=$x; return $r; }

@@ -18,7 +18,7 @@ $VALID_CODES = ['WELCOME10'=>10,'UPWARD10'=>10,'SAVE15'=>15,'FREESHIP'=>0];
 /* Pull discount/shipping/total from the single source of truth (cart_compute) so the
    ambassador "FRIEND" welcome discount — set when arriving via a ?ref= link or code — applies here too. */
 $t = cart_compute();
-$code = $t['code']; $disc = $t['discount']; $ship = $t['shipping']; $grand = $t['total'];
+$code = $t['code']; $disc = $t['discount']; $ship = $t['shipping']; $grand = $t['total']; $qsav = $t['qty_savings'] ?? 0;
 ?>
 <div class="pagehead"><div class="wrap"><h1>Your Bag</h1></div></div>
 <section><div class="wrap">
@@ -51,6 +51,7 @@ $code = $t['code']; $disc = $t['discount']; $ship = $t['shipping']; $grand = $t[
       <?php endif; ?>
       <div class="line"><span>Subtotal</span><b><?= money($sub) ?></b></div>
       <?php if($subSavings>0): ?><div class="line" style="color:var(--forest)"><span>Subscribe &amp; Save (20%)</span><b>−<?= money($subSavings) ?></b></div><?php endif; ?>
+      <?php if($qsav>0): ?><div class="line" style="color:var(--forest)"><span>Bulk savings</span><b>−<?= money($qsav) ?></b></div><?php endif; ?>
       <?php if($disc>0): ?><div class="line" style="color:var(--clay)"><span>Discount (<?= esc($code) ?>)</span><b>−<?= money($disc) ?></b></div><?php endif; ?>
       <div class="line"><span>Shipping</span><b><?= $ship==0 ? 'FREE' : money($ship) ?></b></div>
       <div class="tot"><span>Total</span><span><?= money($grand) ?></span></div>

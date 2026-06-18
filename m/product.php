@@ -30,6 +30,7 @@ $related = products(" where product_id<>".(int)$p['product_id']." and price>0 an
             <span class="popt-price"><span class="was"><?= money($p['price']) ?></span><?= money($p['price']*0.8) ?></span>
           </label>
         </div>
+        <?php if(function_exists('qty_break_next')){ $qn=qty_break_next($p['product_id']); if($qn) echo '<p style="margin:.1rem 0 .7rem;font-size:.86rem;color:var(--forest);font-weight:600">&#128230; Buy '.(int)$qn['min_qty'].'+ and save '.(int)$qn['discount_pct'].'% &mdash; automatically at checkout.</p>'; } ?>
         <div class="qty"><label style="font-weight:700">Qty</label><input type="number" name="qty" value="1" min="1" max="20"><button class="btn btn-teal" type="submit" id="addBtn">Add to Bag</button></div>
       </form>
       <div class="trustrow"><span>✓ Third-party tested</span><span>✓ 30-day money-back</span><span>✓ Made in USA (GMP)</span></div>

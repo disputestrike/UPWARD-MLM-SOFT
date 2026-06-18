@@ -97,15 +97,17 @@ function resend_send($to, $name, $subject, $html){
   return [false, 'http'.$code.':'.substr((string)$res, 0, 180)];
 }
 
-/* Queue a message (idempotent on dedupe_key). Returns true if newly queued. */
-function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null){
+/* Queue a message (idempotent on dedupe_key). Returns true if newly queued.
+   $delayDays > 0 schedules the send for the future (multi-touch sequences). */
+function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDays=0){
   $l = mailer_db(); if (!$l) return false;
   $to = strtolower(trim($to));
   if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
   if (is_suppressed($to)) return false;
   $html = str_replace('{{UNSUB}}', unsub_url($to), $html);
-  $st = mysqli_prepare($l, "insert ignore into m_email_queue (to_email,to_name,flow,subject,html,dedupe_key) values (?,?,?,?,?,?)");
-  mysqli_stmt_bind_param($st, 'ssssss', $to, $name, $flow, $subject, $html, $dedupe);
+  $delayDays = max(0, (int)$delayDays);
+  $st = mysqli_prepare($l, "insert ignore into m_email_queue (to_email,to_name,flow,subject,html,dedupe_key,scheduled_at) values (?,?,?,?,?,?, DATE_ADD(NOW(), INTERVAL ? DAY))");
+  mysqli_stmt_bind_param($st, 'ssssssi', $to, $name, $flow, $subject, $html, $dedupe, $delayDays);
   @mysqli_stmt_execute($st);
   return mysqli_stmt_affected_rows($st) > 0;
 }
@@ -131,6 +133,21 @@ function tpl_welcome($name){
     .'<p style="margin:0 0 8px">Here is <b>10% off</b> your first order to get started:</p>'
     .'<p style="margin:0 0 16px;font-family:Georgia,serif;font-size:24px;color:#175c43;font-weight:bold;letter-spacing:3px">WELCOME10</p>';
   return ['Welcome to Upward &mdash; here is 10% off', email_layout('Feel the difference, daily.', $body, ['label'=>'Shop the collection', 'url'=>app_url().'/m/shop.php'])];
+}
+function tpl_welcome2($name){   // day 2 — the brand story / why it works
+  $n = $name ? (' '.esc($name)) : '';
+  $body = '<p style="margin:0 0 14px">Hi'.$n.' &mdash; a quick note on what makes Upward different.</p>'
+    .'<p style="margin:0 0 12px"><b>Real doses.</b> Clinically-informed amounts &mdash; no fairy-dust sprinkles just to list an ingredient.</p>'
+    .'<p style="margin:0 0 12px"><b>Third-party tested.</b> Every batch verified for purity and potency, made in a GMP-certified US facility.</p>'
+    .'<p style="margin:0 0 14px"><b>Only what you need.</b> Our concierge helps you build a routine around your goals &mdash; not our margins.</p>';
+  return ['What makes Upward different', email_layout('Honest wellness, made to feel.', $body, ['label'=>'Find my routine', 'url'=>app_url().'/m/index.php#concierge'])];
+}
+function tpl_welcome3($name){   // day 5 — gentle nudge + Subscribe & Save
+  $n = $name ? (' '.esc($name)) : '';
+  $body = '<p style="margin:0 0 14px">Still thinking it over'.$n.'? Your <b>10% off</b> is waiting &mdash; and there is an easy way to save even more.</p>'
+    .'<p style="margin:0 0 12px">Put your essentials on <b>Subscribe &amp; Save</b> for <b>20% off every order</b>, on your schedule. Skip, swap, or cancel anytime &mdash; no commitment.</p>'
+    .'<p style="margin:0 0 16px;font-family:Georgia,serif;font-size:24px;color:#175c43;font-weight:bold;letter-spacing:3px">WELCOME10</p>';
+  return ['Your 10% off is still waiting', email_layout('Ready when you are.', $body, ['label'=>'Shop &amp; save', 'url'=>app_url().'/m/shop.php'])];
 }
 function tpl_abandoned($name, $items, $subtotal){
   $li = '';
@@ -172,8 +189,15 @@ function tpl_password_reset($name, $link){
 
 /* ---------------- flow triggers ---------------- */
 function queue_welcome($email, $name='', $source=''){
-  list($subj,$html) = tpl_welcome($name);
-  return mail_enqueue($email, $name, 'welcome', $subj, $html, 'welcome:'.strtolower($email));
+  $e = strtolower($email);
+  /* 3-touch onboarding series: day 0 welcome, day 2 brand story, day 5 nudge. */
+  list($s1,$h1) = tpl_welcome($name);
+  $first = mail_enqueue($email, $name, 'welcome',  $s1, $h1, 'welcome:'.$e,  0);
+  list($s2,$h2) = tpl_welcome2($name);
+  mail_enqueue($email, $name, 'welcome2', $s2, $h2, 'welcome2:'.$e, 2);
+  list($s3,$h3) = tpl_welcome3($name);
+  mail_enqueue($email, $name, 'welcome3', $s3, $h3, 'welcome3:'.$e, 5);
+  return $first;
 }
 function queue_password_reset($email, $name, $link){
   list($subj,$html) = tpl_password_reset($name, $link);
@@ -308,7 +332,7 @@ function lifecycle_generate(&$log){
 function mail_process_queue($limit=50, &$log=null){
   $l = mailer_db(); if (!$l) { if(is_array($log)) $log[]='no DB'; return [0,0,0]; }
   $sent=0; $fail=0; $held=0;
-  $q = @mysqli_query($l, "select * from m_email_queue where status='queued' order by id asc limit ".(int)$limit);
+  $q = @mysqli_query($l, "select * from m_email_queue where status='queued' and (scheduled_at is null or scheduled_at <= now()) order by id asc limit ".(int)$limit);
   if (!$q) return [0,0,0];
   while ($m = mysqli_fetch_assoc($q)) {
     list($ok, $idOrErr) = resend_send($m['to_email'], $m['to_name'], $m['subject'], $m['html']);

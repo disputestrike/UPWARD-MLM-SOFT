@@ -26,6 +26,8 @@ $topRef = a_rows("SELECT g.ref_id, COUNT(*) n,
   (SELECT CONCAT(first_name,' ',last_name) FROM user_registration u WHERE u.user_id=g.ref_id COLLATE utf8mb3_general_ci LIMIT 1) dnm
   FROM guest_registration g WHERE g.ref_id<>'' AND g.ref_id IS NOT NULL GROUP BY g.ref_id ORDER BY n DESC LIMIT 8");
 $recent = a_rows("SELECT ref,email,total,status FROM m_orders ORDER BY id DESC LIMIT 8");
+$channels = a_rows("SELECT CASE WHEN utm_source IS NULL OR utm_source='' THEN 'direct' ELSE utm_source END src,
+  COUNT(*) n, IFNULL(SUM(total),0) rev FROM m_orders GROUP BY src ORDER BY rev DESC LIMIT 8");
 
 function dcard($label,$val,$sub=''){ echo '<div class="dstat"><div class="dlab">'.esc($label).'</div><div class="dval">'.$val.'</div>'.($sub!==''?'<div class="dsub">'.esc($sub).'</div>':'').'</div>'; }
 
@@ -68,6 +70,15 @@ admin_pagehead('Dashboard','One business: your existing members + the new direct
       <tr><td><?= esc($o['ref']) ?></td><td><?= esc($o['email']) ?></td><td><?= money($o['total']) ?></td><td><?= a_pill($o['status']) ?></td></tr>
     <?php endforeach; else: ?><tr><td colspan="4">No new orders yet — D2C orders land here as the store sells.</td></tr><?php endif; ?>
     </table>
+  </div>
+  <div class="dpanel">
+    <h3>Top marketing channels</h3>
+    <table class="dtable"><tr><th>Source</th><th>Orders</th><th>Revenue</th></tr>
+    <?php if($channels): foreach($channels as $c): ?>
+      <tr><td><?= esc($c['src']) ?></td><td><?= (int)$c['n'] ?></td><td><?= money($c['rev']) ?></td></tr>
+    <?php endforeach; else: ?><tr><td colspan="3">No channel data yet — orders from UTM-tagged links appear here.</td></tr><?php endif; ?>
+    </table>
+    <p style="margin-top:.7rem;font-size:.8rem;color:#8a8275">Tag ad links with <code>?utm_source=facebook&amp;utm_campaign=spring</code> to see what drives revenue.</p>
   </div>
 </div>
 <?php admin_foot(); ?>

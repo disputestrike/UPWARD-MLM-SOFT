@@ -338,6 +338,15 @@ footer{color:#c8bca8}.footer-tag{color:#b4aa94}footer ul a:hover{color:var(--gol
 .hslide.on .hs-copy>*:nth-child(5){animation-delay:.42s}
 .hslide.on .hero-photo-frame{animation:heroReveal .9s .12s both cubic-bezier(.2,.7,.2,1)}
 
+/* ===== per-product brand colour: tinted card + matching button (real branding) ===== */
+.pcard{--pc:#c0392b;--pct:#f6ece4}
+.pcard .pic{background:var(--pct) !important}
+.pcard .add.btn{background:var(--pc);border:1px solid var(--pc);color:#fff}
+.pcard .add.btn:hover{filter:brightness(.93);background:var(--pc);color:#fff}
+.pcard:hover{box-shadow:0 28px 56px -32px rgba(40,30,22,.5)}
+/* floating "Ask Upward" button — white ring so it always pops, even over red bands */
+.fab{box-shadow:0 0 0 3px rgba(255,255,255,.92), 0 16px 40px -14px rgba(0,0,0,.55) !important;border:0}
+
 /* ===== "Shop by line" — editorial category band, one accent per line ===== */
 .line-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
 @media(max-width:980px){.line-grid{grid-template-columns:repeat(2,1fr)}}

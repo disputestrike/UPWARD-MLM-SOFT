@@ -2,12 +2,14 @@
 /* Add / remove items in the modern store's session cart, then redirect. */
 require __DIR__.'/inc/auth.php';          // session + current_user (for abandoned-cart snapshots)
 @include __DIR__.'/inc/mailer.php';
+@include_once __DIR__.'/inc/offers.php';  // promo_lookup() for admin-managed codes
 $cart = $_SESSION['mcart'] ?? [];
 
 $VALID_CODES = ['WELCOME10','UPWARD10','SAVE15','FREESHIP'];
 if (isset($_GET['code'])) {
   $c = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $_GET['code']));
   if (in_array($c, $VALID_CODES, true)) { $_SESSION['mcode'] = $c; unset($_SESSION['mcode_err']); }
+  elseif ($c !== '' && function_exists('promo_lookup') && promo_lookup($c)) { $_SESSION['mcode'] = $c; unset($_SESSION['mcode_err']); }
   else {
     /* An ambassador's member ID doubles as a promo code: it attributes the sale's
        commission to them AND gives the friend an automatic welcome discount (cart_compute). */

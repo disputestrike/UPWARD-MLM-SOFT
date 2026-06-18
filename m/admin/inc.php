@@ -40,6 +40,7 @@ function a_nav(){
     'Reviews'       => ['/m/admin/reviews.php',        'reviews'],
     'Claims'        => ['/m/admin/claims.php',         'claims'],
     'Offers'        => ['/m/admin/offers.php',         'offers'],
+    'Promos'        => ['/m/admin/promos.php',          'promos'],
     'Subscriptions' => ['/m/admin/subscriptions.php',  'subscriptions'],
     'Leads'         => ['/m/admin/leads.php',          'leads'],
     'Landing'       => ['/m/admin/landing.php',        'landing'],

@@ -43,8 +43,10 @@ $code = $t['code']; $disc = $t['discount']; $ship = $t['shipping']; $grand = $t[
     </div>
     <div><?= render_cart_upsell(array_keys($cart)) ?><div class="csum">
       <h3 style="font-family:'Fraunces';font-weight:600;font-size:1.3rem;margin-bottom:1rem">Summary</h3>
-      <?php if($code && isset($VALID_CODES[$code])): ?>
-        <div class="code-applied"><span>✓ Code <?= esc($code) ?> applied</span><a href="/m/add.php?clearcode=1">remove</a></div>
+      <?php $sessCode = $_SESSION['mcode'] ?? '';
+      $codeApplied = $sessCode !== '' && (isset($VALID_CODES[$sessCode]) || (function_exists('promo_lookup') && promo_lookup($sessCode)));
+      if($codeApplied): ?>
+        <div class="code-applied"><span>✓ Code <?= esc($sessCode) ?> applied</span><a href="/m/add.php?clearcode=1">remove</a></div>
       <?php else: ?>
         <form class="code-form" action="/m/add.php" method="get"><input name="code" placeholder="Discount code"><button type="submit">Apply</button></form>
         <?php if(isset($_SESSION['mcode_err'])){ echo '<div style="color:var(--clay);font-size:.8rem;margin:-.5rem 0 .9rem">That code isn\'t valid — try WELCOME10.</div>'; unset($_SESSION['mcode_err']); } ?>

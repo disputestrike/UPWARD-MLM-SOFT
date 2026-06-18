@@ -22,7 +22,12 @@ $PTITLE = $PTITLE ?? '';
 <?php @include __DIR__.'/analytics.php'; /* GA4 + Meta Pixel (gated on consent + env) */ ?>
 </head>
 <body>
+<?php @include_once __DIR__.'/offers.php'; $__promo = function_exists('active_promo') ? active_promo() : null; ?>
+<?php if ($__promo): ?>
+<div class="promo">&#10024; <?= esc($__promo['label']) ?> &nbsp;&#8226;&nbsp; USE CODE <b><?= esc(strtoupper($__promo['code'])) ?></b> AT CHECKOUT</div>
+<?php else: ?>
 <div class="promo">FREE SHIPPING OVER <b>$99</b> &nbsp;&#8226;&nbsp; 30-DAY MONEY-BACK GUARANTEE &nbsp;&#8226;&nbsp; HONEST RECOMMENDATIONS, ALWAYS</div>
+<?php endif; ?>
 <header>
   <div class="wrap bar">
     <a href="/m/index.php" class="logo">

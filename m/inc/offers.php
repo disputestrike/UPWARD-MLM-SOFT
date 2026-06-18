@@ -176,6 +176,36 @@ function qty_break_next($pid){
   return $best;
 }
 
+/* ---- PROMO CODES: admin-managed sitewide discount codes (m_promos) ---------
+   kind: 'percent' (value = % off the discountable subtotal) or 'freeship'.
+   Optional window (starts_at/ends_at) and min_subtotal gate. label = banner text. */
+function promos_table_ready(){
+  static $ok = null; if ($ok !== null) return $ok; $l = db(); if (!$l) return $ok = false;
+  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_promos (
+    id INT AUTO_INCREMENT PRIMARY KEY, code VARCHAR(40) NOT NULL, kind VARCHAR(12) DEFAULT 'percent',
+    value INT DEFAULT 0, label VARCHAR(160) DEFAULT '', min_subtotal DECIMAL(10,2) DEFAULT 0,
+    active TINYINT DEFAULT 1, starts_at DATETIME NULL, ends_at DATETIME NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_code(code)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  return $ok = true;
+}
+/* A valid promo by code (active + within any window), or null. Case-insensitive. */
+function promo_lookup($code){
+  if (!promos_table_ready()) return null; $l = db(); if (!$l) return null;
+  $code = strtoupper(trim((string)$code)); if ($code === '') return null;
+  $st = mysqli_prepare($l, "select * from m_promos where code=? and active=1
+        and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>=now()) limit 1");
+  if (!$st) return null; mysqli_stmt_bind_param($st, 's', $code); mysqli_stmt_execute($st);
+  return mysqli_fetch_assoc(mysqli_stmt_get_result($st)) ?: null;
+}
+/* The promo to advertise in the sitewide banner (newest active, in-window, with a label). */
+function active_promo(){
+  if (!promos_table_ready()) return null; $l = db(); if (!$l) return null;
+  $q = @mysqli_query($l, "select * from m_promos where active=1 and label<>''
+        and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>=now()) order by id desc limit 1");
+  return ($q && ($r = mysqli_fetch_assoc($q))) ? $r : null;
+}
+
 /* ---- Shared card renderer -------------------------------------------------- */
 /* A compact, pcard-flavoured offer card. Mirrors lib.php pcard() markup/classes so it
    inherits all existing .pcard styling, but the CTA preserves the current page context. */

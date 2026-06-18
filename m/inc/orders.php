@@ -36,7 +36,13 @@ function cart_compute(){
     $sub+=$line;
     $items[]=['product_id'=>(int)$id,'name'=>$p['product_name'],'qty'=>(int)$qty,'price'=>(float)$p['price'],'sub'=>$isSub?1:0,'line'=>$line]; }
   $net=$sub-$sav-$qsav; $V=['WELCOME10'=>10,'UPWARD10'=>10,'SAVE15'=>15,'FREESHIP'=>0]; $code=$_SESSION['mcode']??''; $disc=0; $ship=($net>=99||$net==0)?0:6.95;
-  if($code==='FREESHIP') $ship=0; elseif(isset($V[$code])) $disc=round($net*$V[$code]/100,2);
+  if($code==='FREESHIP') $ship=0;
+  elseif(isset($V[$code])) $disc=round($net*$V[$code]/100,2);
+  elseif($code!=='' && function_exists('promo_lookup') && ($pr=promo_lookup($code))){           // admin-managed promo code
+    if((float)$pr['min_subtotal']<=0 || $net>=(float)$pr['min_subtotal']){
+      if($pr['kind']==='freeship') $ship=0; else $disc=round($net*max(0,(int)$pr['value'])/100,2);
+    }
+  }
   /* Ambassador-referred friend (arrived via a ?ref= link or an ambassador code) gets an automatic welcome discount. */
   if(!empty($_SESSION['mref'])){ $ambPct=(int)(getenv('AMBASSADOR_WELCOME')?:10); $ambDisc=round($net*$ambPct/100,2);
     if($ambDisc>$disc){ $disc=$ambDisc; if(!isset($V[$code])) $code='FRIEND'.$ambPct; } }

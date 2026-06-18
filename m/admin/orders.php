@@ -9,7 +9,24 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['act']??'')==='status') {
   if (csrf_ok($_POST['csrf']??'')) {
     $allowed=['reserved','processing','paid','shipped','delivered','cancelled','refunded'];
     $ns=in_array(($_POST['status']??''),$allowed,true)?$_POST['status']:''; $oid=(int)($_POST['oid']??0);
-    if($ns!=='' && $oid>0){ $l=db(); $st=mysqli_prepare($l,"UPDATE m_orders SET status=? WHERE id=?"); mysqli_stmt_bind_param($st,'si',$ns,$oid); @mysqli_stmt_execute($st); $msg='Status updated to "'.$ns.'".'; }
+    $tn=trim($_POST['tracking_number']??''); $car=trim($_POST['carrier']??'');
+    if($ns!=='' && $oid>0){ $l=db();
+      $shipd = ($ns==='shipped') ? date('Y-m-d H:i:s') : null;
+      $st=mysqli_prepare($l,"UPDATE m_orders SET status=?, tracking_number=?, carrier=?, shipped_at=COALESCE(shipped_at,?) WHERE id=?");
+      mysqli_stmt_bind_param($st,'ssssi',$ns,$tn,$car,$shipd,$oid); @mysqli_stmt_execute($st); $msg='Order updated to "'.$ns.'".';
+      if($ns==='shipped' && $tn!==''){ @include_once __DIR__.'/../inc/mailer.php';
+        if(function_exists('mail_enqueue') && function_exists('email_layout')){
+          $oq=mysqli_query($l,"SELECT ref,email,name FROM m_orders WHERE id=".(int)$oid." LIMIT 1"); $od=$oq?mysqli_fetch_assoc($oq):null;
+          if($od && filter_var($od['email'],FILTER_VALIDATE_EMAIL)){
+            $u=function_exists('app_url')?app_url():'';
+            $body='<p>Great news'.($od['name']?(', '.esc(explode(' ',$od['name'])[0])):'').' &mdash; your Upward order <b>'.esc($od['ref']).'</b> is on its way!</p><p style="margin:10px 0"><b>Carrier:</b> '.esc($car).'<br><b>Tracking:</b> '.esc($tn).'</p>';
+            $html=email_layout('Your order shipped &#128230;', $body, ['label'=>'Track your order','url'=>$u.'/m/order.php?ref='.rawurlencode($od['ref'])]);
+            @mail_enqueue($od['email'],$od['name'],'shipping','Your Upward order '.$od['ref'].' has shipped',$html,'ship:'.$od['ref'].':'.substr(md5($tn),0,6));
+            $msg.=' Shipping email queued.';
+          }
+        }
+      }
+    }
   } else { $msg='Session expired — please retry.'; }
 }
 
@@ -75,11 +92,13 @@ if ($id !== '') {
     <?php if($msg) echo '<div class="auth-alert adm-ok" style="margin-bottom:.8rem">'.esc($msg).'</div>'; ?>
     <form method="post" action="/m/admin/orders.php?id=<?= esc($order['ref']) ?>" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
       <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="act" value="status"><input type="hidden" name="oid" value="<?= (int)$order['id'] ?>">
-      <label style="font-weight:600">Order status</label>
+      <label style="font-weight:600">Status</label>
       <select name="status" style="padding:.55rem .8rem;border:1px solid var(--line);border-radius:8px;font-family:inherit">
         <?php foreach(['reserved','processing','paid','shipped','delivered','cancelled','refunded'] as $s){ echo '<option value="'.$s.'"'.(($order['status']===$s)?' selected':'').'>'.ucfirst($s).'</option>'; } ?>
       </select>
-      <button class="btn btn-teal" type="submit">Update status</button>
+      <input type="text" name="carrier" value="<?= esc($order['carrier']??'') ?>" placeholder="Carrier (UPS/USPS/FedEx)" style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit;width:170px">
+      <input type="text" name="tracking_number" value="<?= esc($order['tracking_number']??'') ?>" placeholder="Tracking #" style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit;width:160px">
+      <button class="btn btn-teal" type="submit">Update &amp; notify</button>
     </form>
   </div>
 

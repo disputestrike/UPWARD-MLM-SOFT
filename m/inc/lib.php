@@ -1,7 +1,10 @@
 <?php
 /* Shared library for the modern storefront (/m/): session, DB layer, product helpers.
    Extracted from header.php so auth/mailer/cron can reuse these WITHOUT emitting HTML. */
-if (session_status() !== PHP_SESSION_ACTIVE) { @session_start(); }
+if (session_status() !== PHP_SESSION_ACTIVE) {
+  if (!headers_sent()) { $__sec = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'); @session_set_cookie_params(['lifetime'=>0,'path'=>'/','httponly'=>true,'secure'=>$__sec,'samesite'=>'Lax']); }
+  @session_start();
+}
 @ini_set('display_errors', 0);
 /* Dev: never let the browser serve a stale page (root cause of "I see no changes") */
 if (PHP_SAPI !== 'cli' && !headers_sent()) { header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0'); }
@@ -60,7 +63,7 @@ function ptint_hex($hex,$amt=0.12){ $hex=ltrim((string)$hex,'#'); if(strlen($hex
 function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=pcolor($p); $pt=ptint_hex($pc);
   echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img src="'.pphoto($p).'" alt="'.$nm.'" loading="lazy"></a>'
      .'<div class="pb"><a href="/m/product.php?id='.$id.'"><h3>'.$nm.'</h3></a>'
-     .'<div class="rate"><span class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</span> Member-rated</div>'
+     .'<div class="rate"><span style="color:var(--gold)">&#10003;</span> Third-party tested</div>'
      .'<div class="price">'.money($p['price']).'</div>'
      .'<a class="btn add" href="/m/add.php?id='.$id.'">Add to Bag</a></div></div>'; }
 

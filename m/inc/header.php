@@ -8,11 +8,18 @@ $PTITLE = $PTITLE ?? '';
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= $PTITLE ? esc($PTITLE).' · ' : '' ?>Upward Biotechnology International</title>
+<?php $__host=($_SERVER['HTTP_HOST']??'upwardint.com'); $__scheme=((!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off')?'https':'http'); $__url=$__scheme.'://'.$__host.($_SERVER['REQUEST_URI']??'/'); $__desc=isset($PDESC)?$PDESC:'Science-backed supplements with real doses and an honest AI concierge. Capsules, gummies & bundles — third-party tested, made in the USA, 30-day money-back.'; ?>
+<meta name="description" content="<?= esc($__desc) ?>">
+<link rel="canonical" href="<?= esc(strtok($__url,'?')) ?>">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward — Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__url) ?>"><meta property="og:image" content="<?= esc($__scheme.'://'.$__host.'/m/assets/thrive.jpg') ?>">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/m/inc/theme.css?v=<?= @filemtime(__DIR__.'/theme.css') ?>">
 <script defer src="/m/inc/events.js?v=1"></script>
-<?php @include __DIR__.'/analytics.php'; /* GA4 + Meta Pixel (no-op if env unset) */ ?>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Upward Biotechnology International","alternateName":"Upward","url":"<?= esc($__scheme.'://'.$__host.'/') ?>","logo":"<?= esc($__scheme.'://'.$__host.'/m/assets/thrive.jpg') ?>","slogan":"Feel the Lift"}</script>
+<?php @include __DIR__.'/analytics.php'; /* GA4 + Meta Pixel (gated on consent + env) */ ?>
 </head>
 <body>
 <div class="promo">FREE SHIPPING OVER <b>$99</b> &nbsp;&#8226;&nbsp; 30-DAY MONEY-BACK GUARANTEE &nbsp;&#8226;&nbsp; HONEST RECOMMENDATIONS, ALWAYS</div>

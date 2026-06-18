@@ -47,6 +47,38 @@ function disposable_email($email){
   static $bad = ['mailinator.com','guerrillamail.com','guerrillamail.info','sharklasers.com','grr.la','10minutemail.com','10minutemail.net','tempmail.com','temp-mail.org','throwawaymail.com','yopmail.com','trashmail.com','getnada.com','nada.email','dispostable.com','fakeinbox.com','maildrop.cc','mailnesia.com','mintemail.com','mailcatch.com','spambox.us','tempinbox.com','emailondeck.com','mohmal.com','tempr.email','discard.email','spam4.me','mvrht.net','minuteinbox.com','1secmail.com','1secmail.org','wegwerfmail.de','einrot.com','fakemail.net','tmpmail.org','inboxkitten.com','luxusmail.org','tmpeml.com','mailtemp.io','burnermail.io','trbvm.com'];
   return in_array($d, $bad, true);
 }
+
+/* ---- Rate limiting (anti-abuse / anti-fraud) ------------------------------
+   Fixed-window counter in MySQL. rate_limit() returns true while UNDER the
+   limit and false once the window's hits exceed $max. Fails OPEN (returns
+   true) if the DB is unavailable, so a DB blip never locks out real users. */
+function rate_key($scope){
+  $ip = $_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '0';
+  if (strpos($ip, ',') !== false) $ip = trim(explode(',', $ip)[0]);   // first hop of XFF chain
+  return substr($scope.':'.$ip, 0, 160);
+}
+function rate_limit($key, $max=10, $window=900){
+  $l = db(); if (!$l) return true;                                    // fail open
+  static $ready = false;
+  if (!$ready) { @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_rate (
+      rkey VARCHAR(160) NOT NULL PRIMARY KEY, hits INT DEFAULT 0, reset_at DATETIME,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"); $ready = true; }
+  $k = substr((string)$key, 0, 160); $window = max(1,(int)$window);
+  // Reset the counter when the window has elapsed, otherwise increment it.
+  $st = mysqli_prepare($l, "INSERT INTO m_rate (rkey,hits,reset_at) VALUES (?,1, NOW()+INTERVAL ? SECOND)
+        ON DUPLICATE KEY UPDATE
+          hits     = IF(reset_at < NOW(), 1, hits+1),
+          reset_at = IF(reset_at < NOW(), NOW()+INTERVAL ? SECOND, reset_at)");
+  if (!$st) return true;
+  mysqli_stmt_bind_param($st, 'sii', $k, $window, $window);
+  if (!mysqli_stmt_execute($st)) return true;                         // fail open
+  $e = mysqli_real_escape_string($l, $k);
+  $q = mysqli_query($l, "SELECT hits FROM m_rate WHERE rkey='$e'");
+  $hits = ($q && ($r = mysqli_fetch_row($q))) ? (int)$r[0] : 0;
+  return $hits <= (int)$max;
+}
+
 function products($where=''){ $r=[]; $l=db(); if(!$l) return $r;
   $q=@mysqli_query($l, "select product_id,product_name,price,points,bv,image,description,category from eshop_products ".$where);
   if($q) while($x=mysqli_fetch_assoc($q)) $r[]=$x; return $r; }

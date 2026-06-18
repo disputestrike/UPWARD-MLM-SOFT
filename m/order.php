@@ -1,0 +1,108 @@
+<?php
+$PTITLE = 'Your Order';
+require __DIR__.'/inc/auth.php';
+require __DIR__.'/inc/orders.php';
+require_login('/m/account.php');
+$cu = current_user();
+$ref = $_GET['ref'] ?? '';
+
+$l = orders_db(); $order = null; $items = [];
+if ($ref && $l) {
+  $st = mysqli_prepare($l, "select * from m_orders where ref=? limit 1");
+  mysqli_stmt_bind_param($st, 's', $ref); mysqli_stmt_execute($st);
+  $order = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
+}
+$own = $order && ((string)$order['user_id'] === (string)($cu['user_id'] ?? '') || strcasecmp((string)$order['email'], (string)($cu['email'] ?? '')) === 0);
+if (!$order || !$own) {
+  require __DIR__.'/inc/header.php';
+  echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">We couldn\'t find that order on your account.</p><a class="btn" href="/m/account.php">Back to account</a></div></section>';
+  require __DIR__.'/inc/footer.php'; exit;
+}
+$q = mysqli_query($l, "select * from m_order_items where order_id=".(int)$order['id']); while ($r = mysqli_fetch_assoc($q)) $items[] = $r;
+
+/* status timeline */
+$status = strtolower(trim($order['status']));
+$cancelled = in_array($status, ['cancelled','canceled','refunded'], true);
+$nodes = ['Placed','Processing','Shipped','Delivered'];
+$idx = 0;
+if (in_array($status, ['processing','paid'], true)) $idx = 1;
+elseif ($status === 'shipped') $idx = 2;
+elseif ($status === 'delivered') $idx = 3;
+elseif ($status === 'reserved') $idx = 0;
+
+/* carrier tracking link */
+function track_url($carrier, $num){ $c=strtolower(trim($carrier)); $n=rawurlencode($num);
+  if(strpos($c,'usps')!==false) return "https://tools.usps.com/go/TrackConfirmAction?tLabels=$n";
+  if(strpos($c,'ups')!==false)  return "https://www.ups.com/track?tracknum=$n";
+  if(strpos($c,'fedex')!==false) return "https://www.fedex.com/fedextrack/?trknbr=$n";
+  if(strpos($c,'dhl')!==false)  return "https://www.dhl.com/us-en/home/tracking.html?tracking-id=$n";
+  return "https://www.google.com/search?q=".rawurlencode($carrier.' tracking '.$num); }
+$when = !empty($order['created_at']) ? date('M j, Y', strtotime($order['created_at'])) : '';
+require __DIR__.'/inc/header.php';
+?>
+<style>
+.ord-wrap{max-width:880px;margin:0 auto;padding:30px 20px 70px}
+.ord-head{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;margin-bottom:6px}
+.ord-time{display:flex;justify-content:space-between;margin:24px 0 30px;position:relative}
+.ord-time::before{content:"";position:absolute;top:13px;left:7%;right:7%;height:3px;background:var(--line)}
+.ord-time .n{position:relative;text-align:center;flex:1;font-size:.78rem;color:var(--muted)}
+.ord-time .n .dot{width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid var(--line);margin:0 auto 8px;display:grid;place-items:center;color:#fff;font-size:.8rem}
+.ord-time .n.done .dot{background:var(--forest);border-color:var(--forest)}
+.ord-time .n.done{color:var(--ink);font-weight:600}
+.ord-panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:24px;margin-bottom:18px}
+.ord-row{display:flex;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid var(--line);font-size:.94rem}.ord-row:last-child{border-bottom:0}
+@media print{header,footer,.promo,.subbar,.marq,.fab,.ord-actions{display:none!important}.ord-panel{break-inside:avoid}}
+</style>
+<section><div class="ord-wrap">
+  <div class="ord-head">
+    <div>
+      <p class="eyebrow">Order <?= esc($order['ref']) ?></p>
+      <h1 style="font-family:'Fraunces';font-weight:500;font-size:2rem;color:var(--ink)">Order details</h1>
+      <p style="color:var(--muted)"><?= $when ? 'Placed '.esc($when) : '' ?> &middot; <?= esc(ucfirst($status)) ?></p>
+    </div>
+    <div class="ord-actions" style="display:flex;gap:.5rem;flex-wrap:wrap">
+      <a class="btn btn-out" href="/m/account.php">&larr; Account</a>
+      <a class="btn btn-out" href="/m/reorder.php?ref=<?= rawurlencode($order['ref']) ?>">Reorder</a>
+      <button class="btn btn-teal" type="button" onclick="window.print()">Print / save receipt</button>
+    </div>
+  </div>
+
+  <?php if ($cancelled): ?>
+    <div class="ord-panel" style="text-align:center;color:var(--clay)"><b>This order was <?= esc($status) ?>.</b></div>
+  <?php else: ?>
+    <div class="ord-time">
+      <?php foreach ($nodes as $i=>$n): ?>
+        <div class="n <?= $i<=$idx?'done':'' ?>"><div class="dot"><?= $i<=$idx?'&#10003;':'' ?></div><?= esc($n) ?></div>
+      <?php endforeach; ?>
+    </div>
+  <?php endif; ?>
+
+  <?php if (!empty($order['tracking_number'])): ?>
+    <div class="ord-panel">
+      <h3 style="font-family:'Fraunces';margin-bottom:.6rem">Tracking</h3>
+      <div class="ord-row"><span>Carrier</span><b><?= esc($order['carrier'] ?: '—') ?></b></div>
+      <div class="ord-row"><span>Tracking number</span><b><?= esc($order['tracking_number']) ?></b></div>
+      <div style="margin-top:.9rem"><a class="btn btn-teal" href="<?= esc(track_url($order['carrier'],$order['tracking_number'])) ?>" target="_blank" rel="noopener">Track shipment &#8599;</a></div>
+    </div>
+  <?php elseif (!$cancelled): ?>
+    <div class="ord-panel" style="color:var(--muted)">A tracking number will appear here as soon as your order ships — we'll email it to you too.</div>
+  <?php endif; ?>
+
+  <div class="ord-panel">
+    <h3 style="font-family:'Fraunces';margin-bottom:.8rem">Items</h3>
+    <?php foreach ($items as $it): ?>
+      <div class="ord-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= !empty($it['is_sub'])?' <span class="subtag" style="font-size:.6rem">&#8635; Subscription</span>':'' ?></span><b><?= money((float)$it['price']*(int)$it['qty']) ?></b></div>
+    <?php endforeach; ?>
+    <div class="ord-row" style="margin-top:.6rem"><span>Subtotal</span><b><?= money($order['subtotal']) ?></b></div>
+    <?php if((float)$order['discount']>0): ?><div class="ord-row" style="color:var(--clay)"><span>Discount<?= $order['code']?' ('.esc($order['code']).')':'' ?></span><b>&minus;<?= money($order['discount']) ?></b></div><?php endif; ?>
+    <div class="ord-row"><span>Shipping</span><b><?= ((float)$order['shipping']==0)?'FREE':money($order['shipping']) ?></b></div>
+    <div class="ord-row" style="font-family:'Fraunces';font-weight:600;font-size:1.1rem;color:var(--ink)"><span>Total</span><b><?= money($order['total']) ?></b></div>
+  </div>
+
+  <div class="ord-panel">
+    <h3 style="font-family:'Fraunces';margin-bottom:.6rem">Shipping to</h3>
+    <p style="color:var(--ink)"><?= esc($order['name'] ?: $cu['first_name']) ?><br><?= nl2br(esc($order['address'] ?: '—')) ?></p>
+    <p style="color:var(--muted);font-size:.88rem;margin-top:.6rem">Receipt for <?= esc($order['email']) ?>. Questions? Reply to your confirmation email or visit support.</p>
+  </div>
+</div></section>
+<?php require __DIR__.'/inc/footer.php'; ?>

@@ -1,0 +1,25 @@
+<?php
+/* One-click reorder — rebuild the cart from a past order's items, then go to the cart. */
+require __DIR__.'/inc/auth.php';
+require __DIR__.'/inc/orders.php';
+require_login('/m/account.php');
+$cu = current_user();
+$ref = $_GET['ref'] ?? '';
+
+$l = orders_db(); $order = null;
+if ($ref && $l) {
+  $st = mysqli_prepare($l, "select id,user_id,email from m_orders where ref=? limit 1");
+  mysqli_stmt_bind_param($st, 's', $ref); mysqli_stmt_execute($st);
+  $order = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
+}
+$own = $order && ((string)$order['user_id'] === (string)($cu['user_id'] ?? '') || strcasecmp((string)$order['email'], (string)($cu['email'] ?? '')) === 0);
+if ($own) {
+  $q = mysqli_query($l, "select product_id,qty,is_sub from m_order_items where order_id=".(int)$order['id']);
+  while ($r = mysqli_fetch_assoc($q)) {
+    $pid = (int)$r['product_id']; if ($pid <= 0) continue;
+    if (!product($pid)) continue;                       /* skip retired products */
+    $_SESSION['mcart'][$pid] = ($_SESSION['mcart'][$pid] ?? 0) + max(1, (int)$r['qty']);
+    if ((int)$r['is_sub']) $_SESSION['msub'][$pid] = 1;
+  }
+}
+header('Location: /m/cart.php'); exit;

@@ -17,6 +17,9 @@ function orders_db(){
     id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, product_id INT, name VARCHAR(190),
     qty INT DEFAULT 1, price DECIMAL(10,2) DEFAULT 0, is_sub TINYINT DEFAULT 0, KEY k_order(order_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  /* tracking columns (added once; MySQL 8 has no ADD COLUMN IF NOT EXISTS) */
+  $have=[]; if(($q=@mysqli_query($l,"SHOW COLUMNS FROM m_orders"))) while($r=mysqli_fetch_assoc($q)) $have[$r['Field']]=1;
+  if(!isset($have['tracking_number'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN tracking_number VARCHAR(120) DEFAULT '', ADD COLUMN carrier VARCHAR(60) DEFAULT '', ADD COLUMN shipped_at DATETIME NULL");
   $ready = true; return $l;
 }
 function order_ref(){ return 'UP-'.strtoupper(bin2hex(random_bytes(4))); }

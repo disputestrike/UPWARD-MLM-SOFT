@@ -3,6 +3,7 @@ $PTITLE = 'Checkout';
 require __DIR__.'/inc/auth.php';
 require __DIR__.'/inc/orders.php';
 require __DIR__.'/inc/pay.php';
+require_once __DIR__.'/inc/addresses.php';
 
 $cart = $_SESSION['mcart'] ?? [];
 if (!$cart) { header('Location: /m/cart.php'); exit; }
@@ -22,6 +23,7 @@ $t = cart_compute();
 $code = $t['code']; $disc = $t['discount']; $ship = $t['shipping']; $grand = $t['total']; $qsav = $t['qty_savings'] ?? 0;
 $isSubOrder = !empty($subs);
 $cu = current_user();
+$addr = $cu ? address_default($cu['user_id'] ?? '', $cu['email'] ?? '') : null;
 $err = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -37,6 +39,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'user_id'=>$cu['user_id'] ?? '','items'=>$items,'subtotal'=>$sub,'discount'=>$disc + $subSavings + $qsav,
         'shipping'=>$ship,'total'=>$grand,'code'=>$code,'is_subscription'=>$isSubOrder?1:0,'source'=>'web']);
       if ($o) {
+        /* Logged-in buyers: remember this shipping address for one-tap next time (deduped). */
+        if ($cu && function_exists('address_save')) {
+          @address_save($cu['user_id'] ?? '', $email, ['name'=>$name,'line1'=>trim($_POST['address'] ?? ''),
+            'city'=>trim($_POST['city'] ?? ''),'state'=>trim($_POST['state'] ?? ''),'zip'=>trim($_POST['zip'] ?? ''),
+            'phone'=>trim($_POST['phone'] ?? ''),'is_default'=> $addr ? 0 : 1]);
+        }
         @queue_order_confirmation($email, $name, $o['ref'], $items, ['subtotal'=>$sub,'savings'=>$subSavings,'discount'=>$disc,'shipping'=>$ship,'total'=>$grand]);
         $_SESSION['m_lead_email'] = $email;
         $l = mailer_db(); if ($l) { $st = mysqli_prepare($l, "update m_carts set status='recovered' where email=?"); mysqli_stmt_bind_param($st, 's', $email); @mysqli_stmt_execute($st); }
@@ -61,17 +69,18 @@ require __DIR__.'/inc/header.php';
       </div>
       <div class="co-block">
         <h3>Shipping address</h3>
+        <?php if ($addr): ?><p style="font-size:.84rem;color:var(--forest);margin:-.3rem 0 .8rem">&#10003; Prefilled from your saved address &mdash; <a href="/m/addresses.php" style="color:var(--forest);font-weight:600;text-decoration:underline">change</a>.</p><?php endif; ?>
         <div class="field-row">
           <div class="field"><label>First name</label><input name="fname" autocomplete="given-name" value="<?= esc($cu['first_name'] ?? '') ?>" required></div>
           <div class="field"><label>Last name</label><input name="lname" autocomplete="family-name" value="<?= esc($cu['last_name'] ?? '') ?>" required></div>
         </div>
-        <div class="field"><label>Address</label><input name="address" autocomplete="street-address" required></div>
+        <div class="field"><label>Address</label><input name="address" autocomplete="street-address" value="<?= esc(trim(($addr['line1'] ?? '').(($addr['line2'] ?? '') !== '' ? ', '.$addr['line2'] : ''))) ?>" required></div>
         <div class="field-row">
-          <div class="field"><label>City</label><input name="city" autocomplete="address-level2" required></div>
-          <div class="field"><label>State</label><input name="state" autocomplete="address-level1" required></div>
-          <div class="field"><label>ZIP</label><input name="zip" autocomplete="postal-code" required></div>
+          <div class="field"><label>City</label><input name="city" autocomplete="address-level2" value="<?= esc($addr['city'] ?? '') ?>" required></div>
+          <div class="field"><label>State</label><input name="state" autocomplete="address-level1" value="<?= esc($addr['state'] ?? '') ?>" required></div>
+          <div class="field"><label>ZIP</label><input name="zip" autocomplete="postal-code" value="<?= esc($addr['zip'] ?? '') ?>" required></div>
         </div>
-        <div class="field"><label>Phone <span style="color:var(--muted);font-weight:400">(for delivery updates)</span></label><input name="phone" type="tel" autocomplete="tel" value="<?= esc($cu['telephone'] ?? '') ?>"></div>
+        <div class="field"><label>Phone <span style="color:var(--muted);font-weight:400">(for delivery updates)</span></label><input name="phone" type="tel" autocomplete="tel" value="<?= esc($cu['telephone'] ?? ($addr['phone'] ?? '')) ?>"></div>
       </div>
       <div class="co-block co-pay">
         <h3>Payment</h3>

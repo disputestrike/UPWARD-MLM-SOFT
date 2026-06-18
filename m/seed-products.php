@@ -70,8 +70,24 @@ $updated = 0;
 foreach ($fills as $name => $desc) { $e=mysqli_real_escape_string($l,$name); $d=mysqli_real_escape_string($l,$desc.$DISC);
   if (@mysqli_query($l, "UPDATE eshop_products SET description='$d' WHERE product_name='$e' AND (description='' OR CHAR_LENGTH(description)<60)")) $updated += mysqli_affected_rows($l); }
 
+/* Quantity-break ladder (bulk AOV lever): buy more of any item, save more.
+   Global rules (trigger_product=0). Idempotent — only inserts a rung that's missing. */
+@mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_offers (
+  id INT NOT NULL AUTO_INCREMENT, type VARCHAR(30) DEFAULT NULL, name VARCHAR(120) DEFAULT NULL,
+  trigger_product INT DEFAULT 0, target_product INT DEFAULT 0, discount_pct INT DEFAULT 0,
+  min_qty INT DEFAULT 0, active TINYINT DEFAULT 1, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$ladder = [[2,5,'Bulk 2+ save 5%'],[3,10,'Stock up 3+'],[6,15,'Bulk 6+ save 15%']];
+$breaks = 0;
+foreach ($ladder as $rung) { list($mq,$dp,$nm) = $rung; $en=mysqli_real_escape_string($l,$nm);
+  if (@mysqli_query($l, "INSERT INTO m_offers (name,type,trigger_product,target_product,min_qty,discount_pct,active,created_at)
+       SELECT '$en','qty_break',0,0,$mq,$dp,1,NOW() FROM DUAL
+       WHERE NOT EXISTS (SELECT 1 FROM m_offers WHERE type='qty_break' AND trigger_product=0 AND min_qty=$mq)"))
+    $breaks += mysqli_affected_rows($l); }
+
 $total   = ($q=mysqli_query($l,"SELECT COUNT(*) FROM eshop_products WHERE price>0 AND product_name<>'' AND product_name<>'aa'")) ? mysqli_fetch_row($q)[0] : '?';
 $gummies = ($q=mysqli_query($l,"SELECT COUNT(*) FROM eshop_products WHERE price>0 AND LOWER(product_name) LIKE '%gumm%'")) ? mysqli_fetch_row($q)[0] : '?';
 echo "\n==== DONE ====\n";
 echo "Removed placeholders: $removed   Added: $added   Skipped(existing): $skipped   Descriptions filled: $updated\n";
 echo "Shoppable products: $total   (gummies: $gummies)\n";
+echo "Bulk qty-break rungs added: $breaks  (ladder: 2+ -> 5%, 3+ -> 10%, 6+ -> 15%)\n";

@@ -19,7 +19,7 @@ foreach ($cart as $id => $qty) {
 $net = $sub - $subSavings;
 /* Single source of truth for discount/shipping/total — includes the ambassador welcome discount. */
 $t = cart_compute();
-$code = $t['code']; $disc = $t['discount']; $ship = $t['shipping']; $grand = $t['total'];
+$code = $t['code']; $disc = $t['discount']; $ship = $t['shipping']; $grand = $t['total']; $qsav = $t['qty_savings'] ?? 0;
 $isSubOrder = !empty($subs);
 $cu = current_user();
 $err = '';
@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $name = trim(($_POST['fname'] ?? '').' '.($_POST['lname'] ?? ''));
       $address = trim(($_POST['address'] ?? '').', '.($_POST['city'] ?? '').' '.($_POST['state'] ?? '').' '.($_POST['zip'] ?? ''), ', ');
       $o = create_order(['email'=>$email,'name'=>$name,'phone'=>trim($_POST['phone'] ?? ''),'address'=>$address,
-        'user_id'=>$cu['user_id'] ?? '','items'=>$items,'subtotal'=>$sub,'discount'=>$disc + $subSavings,
+        'user_id'=>$cu['user_id'] ?? '','items'=>$items,'subtotal'=>$sub,'discount'=>$disc + $subSavings + $qsav,
         'shipping'=>$ship,'total'=>$grand,'code'=>$code,'is_subscription'=>$isSubOrder?1:0,'source'=>'web']);
       if ($o) {
         @queue_order_confirmation($email, $name, $o['ref'], $items, ['subtotal'=>$sub,'savings'=>$subSavings,'discount'=>$disc,'shipping'=>$ship,'total'=>$grand]);
@@ -94,6 +94,7 @@ require __DIR__.'/inc/header.php';
         <?php endforeach; ?>
         <div class="line" style="margin-top:.8rem"><span>Subtotal</span><b><?= money($sub) ?></b></div>
         <?php if ($subSavings>0): ?><div class="line" style="color:var(--forest)"><span>Subscribe &amp; Save</span><b>&minus;<?= money($subSavings) ?></b></div><?php endif; ?>
+        <?php if ($qsav>0): ?><div class="line" style="color:var(--forest)"><span>Bulk savings</span><b>&minus;<?= money($qsav) ?></b></div><?php endif; ?>
         <?php if ($disc>0): ?><div class="line" style="color:var(--clay)"><span>Discount (<?= esc($code) ?>)</span><b>&minus;<?= money($disc) ?></b></div><?php endif; ?>
         <div class="line"><span>Shipping</span><b><?= $ship==0?'FREE':money($ship) ?></b></div>
         <div class="tot"><span>Total</span><span><?= money($grand) ?></span></div>

@@ -27,7 +27,7 @@
         <li><a href="/m/account.php">SmartShip</a></li>
       </ul></div>
     </div>
-    <div class="fbot"><span>© <?= date('Y') ?> Upward Biotechnology International. All rights reserved.</span><span>Privacy · Terms · Shipping · Returns · <a href="/m/admin/" style="color:inherit;opacity:.65">Admin</a></span></div>
+    <div class="fbot"><span>© <?= date('Y') ?> Upward Biotechnology International. All rights reserved. <span style="opacity:.7">*Not evaluated by the FDA.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping</a> · <a href="/m/legal.php?doc=returns" style="color:inherit">Returns</a> · <a href="#" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();return false;" style="color:inherit;opacity:.85">Cookie preferences</a></span></div>
   </div>
 </footer>
 
@@ -122,6 +122,29 @@
       setTimeout(function(){el.classList.remove('in'); setTimeout(function(){el.remove();},420);},4800); }
     setTimeout(function(){ pop(); setInterval(pop,13000); }, 9000);
   }
+})();
+</script>
+
+<!-- Cookie consent — gates analytics/ads until accepted (GDPR/CCPA) -->
+<div id="cookieBar" hidden style="position:fixed;left:0;right:0;bottom:0;z-index:300;background:var(--ink,#2a2018);color:#eee;padding:14px 18px;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:.84rem;box-shadow:0 -8px 30px rgba(0,0,0,.28)">
+  <span style="max-width:660px">We use essential cookies to run the store and — only with your consent — analytics &amp; ads. See our <a href="/m/legal.php?doc=privacy" style="color:var(--gold,#dca63f);font-weight:600">Privacy Policy</a>.</span>
+  <span style="display:flex;gap:.5rem;flex-shrink:0">
+    <button type="button" id="ckDecline" class="btn btn-out" style="border-color:#777;color:#eee;padding:.5rem 1rem">Decline</button>
+    <button type="button" id="ckAccept" class="btn btn-teal" style="padding:.5rem 1.1rem">Accept all</button>
+  </span>
+</div>
+<script>
+(function(){
+  function getC(n){return (document.cookie.match('(^|;)\\s*'+n+'\\s*=\\s*([^;]+)')||[])[2];}
+  function setC(n,v){document.cookie=n+'='+v+';path=/;max-age=31536000;samesite=lax';}
+  var bar=document.getElementById('cookieBar');
+  if(bar && !getC('upw_consent')) bar.hidden=false;
+  function done(v){ setC('upw_consent',v); if(bar) bar.hidden=true; if(v==='accepted') location.reload(); }
+  var a=document.getElementById('ckAccept'), d=document.getElementById('ckDecline');
+  if(a) a.onclick=function(){done('accepted');};
+  if(d) d.onclick=function(){done('declined');};
+  /* AddToCart analytics event — fire when an add-to-bag link is clicked */
+  document.addEventListener('click',function(e){ var el=e.target.closest&&e.target.closest('a[href*="/m/add.php?id="]'); if(el){ try{ if(window.upwTrack) upwTrack('AddToCart',{}); if(window.upwEvent) upwEvent('AddToCart',{}); }catch(_){ } } });
 })();
 </script>
 </body>

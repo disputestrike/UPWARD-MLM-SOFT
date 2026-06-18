@@ -11,6 +11,30 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) { header('Cache-Control: no-store, no
 /* Ambassador attribution: remember a ?ref= link visit so the eventual sale pays the right referrer. */
 if (PHP_SAPI !== 'cli' && !empty($_GET['ref'])) { $mref = preg_replace('~[^A-Za-z0-9_-]~', '', (string)$_GET['ref']); if ($mref !== '') $_SESSION['mref'] = substr($mref, 0, 40); }
 
+/* First-touch marketing attribution: remember HOW a visitor first arrived (UTM tags +
+   external referrer + landing page) so every order/lead can be credited to the channel
+   that drove it. First meaningful touch wins — never overwritten once set this session. */
+if (PHP_SAPI !== 'cli' && empty($_SESSION['m_attr'])) {
+  $clean = function($v){ return substr(preg_replace('~[^\w .,\-/+|@:]~u', '', (string)$v), 0, 120); };
+  $utm = [];
+  foreach (['utm_source','utm_medium','utm_campaign','utm_content','utm_term'] as $k) { if (!empty($_GET[$k])) $utm[$k] = $clean($_GET[$k]); }
+  $extRef = substr((string)($_SERVER['HTTP_REFERER'] ?? ''), 0, 300);
+  $host = $_SERVER['HTTP_HOST'] ?? '';
+  if ($extRef !== '' && $host !== '' && stripos($extRef, $host) !== false) $extRef = ''; // ignore same-site
+  if ($utm || $extRef !== '') {
+    $_SESSION['m_attr'] = [
+      'source'   => $utm['utm_source']   ?? ($extRef !== '' ? 'referral' : ''),
+      'medium'   => $utm['utm_medium']   ?? '',
+      'campaign' => $utm['utm_campaign'] ?? '',
+      'content'  => $utm['utm_content']  ?? '',
+      'term'     => $utm['utm_term']     ?? '',
+      'referrer' => $extRef,
+      'landing'  => substr((string)($_SERVER['REQUEST_URI'] ?? ''), 0, 200),
+    ];
+  }
+}
+function attribution(){ return $_SESSION['m_attr'] ?? []; }
+
 /* --- self-contained DB layer (env-aware for Railway, Docker defaults) --- */
 /* Resolve DB settings from ANY common env scheme: our DB_ vars, Railway's MYSQL_ vars,
    or a connection URL (DATABASE_URL / MYSQL_URL). Falls back to the local Docker defaults. */

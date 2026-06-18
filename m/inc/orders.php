@@ -20,6 +20,7 @@ function orders_db(){
   /* tracking columns (added once; MySQL 8 has no ADD COLUMN IF NOT EXISTS) */
   $have=[]; if(($q=@mysqli_query($l,"SHOW COLUMNS FROM m_orders"))) while($r=mysqli_fetch_assoc($q)) $have[$r['Field']]=1;
   if(!isset($have['tracking_number'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN tracking_number VARCHAR(120) DEFAULT '', ADD COLUMN carrier VARCHAR(60) DEFAULT '', ADD COLUMN shipped_at DATETIME NULL");
+  if(!isset($have['utm_source'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN utm_source VARCHAR(120) DEFAULT '', ADD COLUMN utm_medium VARCHAR(120) DEFAULT '', ADD COLUMN utm_campaign VARCHAR(120) DEFAULT '', ADD COLUMN utm_content VARCHAR(120) DEFAULT '', ADD COLUMN utm_term VARCHAR(120) DEFAULT '', ADD COLUMN referrer VARCHAR(300) DEFAULT '', ADD COLUMN landing VARCHAR(200) DEFAULT ''");
   $ready = true; return $l;
 }
 function order_ref(){ return 'UP-'.strtoupper(bin2hex(random_bytes(4))); }
@@ -58,6 +59,14 @@ function create_order($o){
     $pid=(int)($it['product_id']??0); $inm=(string)($it['name']??''); $q=(int)($it['qty']??1); $pr=(float)($it['price']??0); $is=(int)($it['sub']??0);
     $is2=mysqli_prepare($l,"insert into m_order_items (order_id,product_id,name,qty,price,is_sub) values (?,?,?,?,?,?)");
     mysqli_stmt_bind_param($is2,'iisidi',$oid,$pid,$inm,$q,$pr,$is); @mysqli_stmt_execute($is2);
+  }
+  /* Persist first-touch marketing attribution onto the order (which channel earned this sale). */
+  $a = function_exists('attribution') ? attribution() : [];
+  if ($a) {
+    $us=(string)($a['source']??''); $um=(string)($a['medium']??''); $uc=(string)($a['campaign']??'');
+    $uco=(string)($a['content']??''); $ut=(string)($a['term']??''); $rf=(string)($a['referrer']??''); $ld=(string)($a['landing']??'');
+    $ua=mysqli_prepare($l,"update m_orders set utm_source=?,utm_medium=?,utm_campaign=?,utm_content=?,utm_term=?,referrer=?,landing=? where id=?");
+    if($ua){ mysqli_stmt_bind_param($ua,'sssssssi',$us,$um,$uc,$uco,$ut,$rf,$ld,$oid); @mysqli_stmt_execute($ua); }
   }
   /* Subscribe & Save -> create real recurring subscription records (one per sub item).
      The reusable payment token + scheduled re-bill are attached on payment capture / by the biller. */

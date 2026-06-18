@@ -47,7 +47,8 @@ function ppoints($row){ $p=(float)($row['points']??0); return $p>0?$p:(float)($r
 function ptint($id){ return 'tint'.((((int)$id)%6)+1); }
 function pbottle($nm,$tint){ return '<div class="bottle '.$tint.'"><div class="cap"></div><div class="jar"></div><div class="label"><div class="t">Upward</div><div class="b">'.esc($nm).'</div><div class="r"></div></div></div>'; }
 /* Real lifestyle photo as placeholder for every product (gummy-type -> ACV, else capsules -> Thrive). */
-function pphoto($p){ $nm=strtolower($p['product_name']??'');
+function pphoto($p){ $img=pimg($p); if($img!=='') return $img;   /* real product photo from DB (img.php proxy) when present */
+  $nm=strtolower($p['product_name']??'');
   if(strpos($nm,'gumm')!==false||strpos($nm,'vinegar')!==false||strpos($nm,'acv')!==false||strpos($nm,'innergy')!==false||strpos($nm,'infuze')!==false) return '/m/assets/acv.jpg';
   return '/m/assets/thrive.jpg'; }
 /* Per-product brand colour (matches the real bottle line-up) for branded accents. */

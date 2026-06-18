@@ -100,6 +100,7 @@ function auth_register($d){
   foreach (_guest_required_cols($l) as $c => $t) $vals[$c] = _col_blank($t);
   $uid = 'UP'.strtoupper(substr(md5($email.microtime(true).mt_rand()), 0, 10));
   $now = date('Y-m-d H:i:s');
+  $bd = ''; $bdRaw = trim($d['dob'] ?? ''); if ($bdRaw !== '') { $ts = strtotime($bdRaw); if ($ts) $bd = date('Y-m-d', $ts); }
   $vals = array_merge($vals, [
     'user_id'           => $uid,
     'ref_id'            => trim($d['ref'] ?? ''),   // single-level affiliate referrer
@@ -110,6 +111,7 @@ function auth_register($d){
     'last_name'         => $ln,
     'email'             => $email,
     'telephone'         => trim($d['phone'] ?? ''),
+    'dob'               => $bd,   // birthday (optional) -> powers the birthday-gift email
     'admin_status'      => '0',   // 0 = approved
     'user_status'       => '0',   // 0 = active
     'registration_date' => $now,

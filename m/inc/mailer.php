@@ -145,6 +145,13 @@ function tpl_replenishment($name, $what){
     .'<p style="margin:0 0 14px">Put it on <b>Subscribe &amp; Save</b> and take 20% off every future order &mdash; skip or cancel anytime.</p>';
   return ['Time to restock '.$what.'?', email_layout('Running low?', $body, ['label'=>'Reorder now', 'url'=>app_url().'/m/shop.php'])];
 }
+function tpl_birthday($name, $code){
+  $body = '<p style="margin:0 0 14px">Happy birthday'.($name?(', '.esc($name)):'').'! &#127881;</p>'
+    .'<p style="margin:0 0 12px">From all of us at Upward &mdash; here&rsquo;s a little gift to celebrate you. Enjoy <b>15% off</b> anything in the shop, on us:</p>'
+    .'<p style="margin:0 0 16px;font-family:Georgia,serif;font-size:24px;color:#c06a4e;font-weight:bold;letter-spacing:3px">'.esc($code).'</p>'
+    .'<p style="margin:0 0 8px;font-size:13px;color:#6e776e">Just enter it at checkout. Have the best day.</p>';
+  return ['A birthday gift from Upward &#127873;', email_layout('Happy birthday!', $body, ['label'=>'Treat yourself', 'url'=>app_url().'/m/shop.php'])];
+}
 function tpl_review_request($name, $what, $pid){
   $body = '<p style="margin:0 0 14px">Hi'.($name?(' '.esc($name)):'').' &mdash; how are you liking your <b>'.esc($what).'</b>?</p>'
     .'<p style="margin:0 0 12px">A quick, honest review helps other people find what actually works &mdash; it takes about 30 seconds, and it means the world to a small team like ours.</p>'
@@ -187,6 +194,10 @@ function queue_winback($email, $name){
 function queue_review_request($email, $name, $what, $pid, $ref){
   list($subj,$html) = tpl_review_request($name, $what, $pid);
   return mail_enqueue($email, $name, 'review_request', $subj, $html, 'rev:'.$ref);
+}
+function queue_birthday($email, $name, $code, $year){
+  list($subj,$html) = tpl_birthday($name, $code);
+  return mail_enqueue($email, $name, 'birthday', $subj, $html, 'bday:'.strtolower($email).':'.$year);
 }
 /* Double opt-in: store a token + send a "confirm your email" message. verify.php confirms it. */
 function queue_verify($email, $name=''){
@@ -278,6 +289,20 @@ function lifecycle_generate(&$log){
     if (queue_replenishment($row['email'], $row['name'], $what, $row['ref'])) $r++;
   }
   $log[] = "replenishment queued: $r";
+
+  // Birthdays: customers whose dob (month+day) lands 5 days from now get a gift code.
+  // Deduped per email per year. Self-seeds the BIRTHDAY15 promo so the code always works.
+  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_promos (id INT AUTO_INCREMENT PRIMARY KEY, code VARCHAR(40) NOT NULL, kind VARCHAR(12) DEFAULT 'percent', value INT DEFAULT 0, label VARCHAR(160) DEFAULT '', min_subtotal DECIMAL(10,2) DEFAULT 0, active TINYINT DEFAULT 1, starts_at DATETIME NULL, ends_at DATETIME NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_code(code)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  @mysqli_query($l, "INSERT IGNORE INTO m_promos (code,kind,value,label,active) VALUES ('BIRTHDAY15','percent',15,'',1)");
+  $b = 0; $yr = date('Y');
+  $q = @mysqli_query($l, "select email, first_name from guest_registration
+        where email like '%@%' and dob is not null and dob<>'' and dob<>'0000-00-00'
+          and STR_TO_DATE(dob,'%Y-%m-%d') is not null
+          and MONTH(STR_TO_DATE(dob,'%Y-%m-%d')) = MONTH(CURDATE() + INTERVAL 5 DAY)
+          and DAY(STR_TO_DATE(dob,'%Y-%m-%d'))   = DAY(CURDATE() + INTERVAL 5 DAY)
+        limit 200");
+  if ($q) while ($row = mysqli_fetch_assoc($q)) { if (queue_birthday($row['email'], $row['first_name'], 'BIRTHDAY15', $yr)) $b++; }
+  $log[] = "birthday queued: $b";
 }
 
 function mail_process_queue($limit=50, &$log=null){

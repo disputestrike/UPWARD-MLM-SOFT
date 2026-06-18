@@ -23,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       'email'      => $_POST['email'] ?? '',
       'phone'      => $_POST['phone'] ?? '',
       'password'   => $_POST['password'] ?? '',
+      'dob'        => $_POST['dob'] ?? '',
       'ref'        => $ref,
     ];
     list($ok, $msg) = auth_register($d);
@@ -54,6 +55,7 @@ require __DIR__.'/inc/header.php';
       <div class="field"><label>Phone <span style="color:var(--muted);font-weight:400">(optional)</span></label><input name="phone" type="tel" autocomplete="tel" value="<?= esc($d['phone']) ?>"></div>
       <div class="field"><label>Password</label><input name="password" type="password" autocomplete="new-password" minlength="8" required>
         <span style="font-size:.76rem;color:var(--muted)">At least 8 characters.</span></div>
+      <div class="field"><label>Birthday <span style="color:var(--muted);font-weight:400">(optional — we&rsquo;ll send a gift)</span></label><input name="dob" type="date" max="2025-12-31"></div>
       <label style="display:flex;align-items:flex-start;gap:.5rem;margin:.2rem 0 1rem;font-size:.85rem;color:var(--muted);cursor:pointer">
         <input type="checkbox" name="marketing" value="1" checked style="margin-top:.2rem"> Email me wellness tips &amp; exclusive offers. You can unsubscribe anytime.</label>
       <button class="btn" type="submit">Create account</button>

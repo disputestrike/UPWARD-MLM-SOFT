@@ -89,18 +89,27 @@ function create_order($o){
   return ['id'=>$oid,'ref'=>$ref];
 }
 
-function queue_order_confirmation($email,$name,$ref,$items,$t){
+/* $paid=true => a real confirmed/paid order. $paid=false => a reserved (not-yet-charged)
+   order, e.g. the pre-PayPal reserve path — never call it "confirmed" or a "receipt". */
+function queue_order_confirmation($email,$name,$ref,$items,$t,$paid=true){
   $li='';
   foreach($items as $it){ $li.='<tr><td style="padding:7px 0;border-bottom:1px solid #efe7d6;font-family:Arial;font-size:14px;color:#3a463d">'.esc($it['name']).' &times; '.(int)$it['qty'].(!empty($it['sub'])?' <span style="color:#15573e">&middot; Subscribe &amp; Save</span>':'').'</td><td align="right" style="padding:7px 0;border-bottom:1px solid #efe7d6;font-family:Arial;font-size:14px;color:#1d2a23">$'.number_format($it['line'],2).'</td></tr>'; }
-  $body='<p style="margin:0 0 14px">Thanks'.($name?(', '.esc($name)):'').'! Your Upward order <b>'.esc($ref).'</b> is confirmed.</p>'
+  $lead = $paid
+    ? 'Thanks'.($name?(', '.esc($name)):'').'! Your Upward order <b>'.esc($ref).'</b> is confirmed and paid.'
+    : 'Thanks'.($name?(', '.esc($name)):'').'! Your Upward order <b>'.esc($ref).'</b> is <b>reserved</b> at this price &mdash; you have not been charged yet. We&rsquo;ll send a secure link to complete payment, then it ships.';
+  $body='<p style="margin:0 0 14px">'.$lead.'</p>'
     .'<table role="presentation" width="100%" style="margin:6px 0 14px">'.$li.'</table>'
     .'<p style="margin:0 0 5px;font-size:14px">Subtotal: $'.number_format($t['subtotal'],2).'</p>'
     .(($t['savings']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#15573e">Subscribe &amp; Save: &minus;$'.number_format($t['savings'],2).'</p>':'')
     .(($t['discount']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#a8623f">Discount: &minus;$'.number_format($t['discount'],2).'</p>':'')
     .'<p style="margin:0 0 5px;font-size:14px">Shipping: '.($t['shipping']==0?'FREE':'$'.number_format($t['shipping'],2)).'</p>'
     .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1d2a23">Total: $'.number_format($t['total'],2).'</p>'
-    .'<p style="margin:0 0 14px">We&rsquo;ll email tracking as soon as it ships. And remember &mdash; every order funds a meal and plants a tree through <b>Upward Revive</b>. Feel the lift, pass it on.</p>';
-  $subj='Your Upward order '.$ref.' is confirmed';
-  $html=email_layout('Order confirmed &mdash; feel the lift.', $body, ['label'=>'View your account', 'url'=>app_url().'/m/account.php']);
-  return mail_enqueue($email, $name, 'order_confirmation', $subj, $html, 'oc:'.$ref);
+    .($paid
+      ? '<p style="margin:0 0 14px">We&rsquo;ll email tracking as soon as it ships. And remember &mdash; every order funds a meal and plants a tree through <b>Upward Revive</b>. Feel the lift, pass it on.</p>'
+      : '<p style="margin:0 0 14px">No payment has been taken. We&rsquo;ll be in touch shortly with a secure way to complete your order at this reserved price.</p>');
+  $subj = $paid ? ('Your Upward order '.$ref.' is confirmed') : ('We reserved your Upward order '.$ref);
+  $head = $paid ? 'Order confirmed &mdash; feel the lift.' : 'Order reserved &mdash; not yet charged.';
+  $cta  = $paid ? ['label'=>'View your account', 'url'=>app_url().'/m/account.php'] : ['label'=>'View your order', 'url'=>app_url().'/m/account.php'];
+  $html=email_layout($head, $body, $cta);
+  return mail_enqueue($email, $name, $paid?'order_confirmation':'order_reserved', $subj, $html, 'oc:'.$ref);
 }

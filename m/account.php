@@ -107,6 +107,10 @@ require __DIR__.'/inc/header.php';
     <div class="acct-card">
       <h3>Refer &amp; Earn</h3>
       <p style="color:var(--muted);font-size:.92rem;margin-bottom:.6rem">Share your link &mdash; you earn <b style="color:var(--forest)"><?= round(commission_rate()*100) ?>%</b> commission every time a friend orders.</p>
+      <div style="display:flex;align-items:center;justify-content:space-between;background:var(--forest);color:#fff;border-radius:12px;padding:.7rem 1rem;margin-bottom:.7rem">
+        <span style="font-size:.82rem;opacity:.92">Wallet balance</span>
+        <b style="font-family:Fraunces,serif;font-size:1.4rem"><?= money($amb['wallet'] ?? 0) ?></b>
+      </div>
       <div style="display:flex;gap:.5rem;margin-bottom:.7rem">
         <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.2rem;color:var(--ink)"><?= (int)$amb['referred'] ?></b><span style="font-size:.7rem;color:var(--muted)">referred</span></div>
         <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.2rem;color:var(--forest)"><?= money($amb['earned']) ?></b><span style="font-size:.7rem;color:var(--muted)">earned</span></div>
@@ -116,7 +120,7 @@ require __DIR__.'/inc/header.php';
         <input id="refLink" value="<?= esc($refLink) ?>" readonly>
         <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('refLink').value);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1600)">Copy</button>
       </div>
-      <p style="margin-top:.7rem;font-size:.85rem"><a href="/m/refer.php" style="color:var(--forest);font-weight:600">How rewards work &rarr;</a></p>
+      <p style="margin-top:.7rem;font-size:.85rem;display:flex;justify-content:space-between"><a href="/m/refer.php" style="color:var(--forest);font-weight:600">How rewards work &rarr;</a><?php if (($amb['wallet'] ?? 0) > 0): ?><a href="/m/payout.php" style="color:var(--clay-d);font-weight:600">Cash out &rarr;</a><?php endif; ?></p>
     </div>
 
     <div class="acct-card">

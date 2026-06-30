@@ -31,6 +31,17 @@ function reviews_summary($pid){
   return ['count'=>$c, 'avg'=>round((float)$row['a'], 1)];
 }
 
+/* Recent APPROVED reviews across the whole catalog — for homepage social proof.
+   Returns [] when there are none, so the homepage can fall back to honest copy. */
+function recent_reviews($limit=3){
+  $out = []; $l = db(); if (!$l) return $out; $limit = max(1, (int)$limit);
+  $q = @mysqli_query($l, "select r.name, r.rating, r.title, r.body, r.product_id,
+        (select product_name from eshop_products p where p.product_id=r.product_id limit 1) pname
+        from m_reviews r where r.status='approved' order by r.created_at desc, r.id desc limit ".$limit);
+  if ($q) while ($x = mysqli_fetch_assoc($q)) $out[] = $x;
+  return $out;
+}
+
 /* Render N filled + empty stars (out of 5) for an average. */
 function _rev_stars($avg){
   $full = (int)floor($avg + 0.5); if ($full < 0) $full = 0; if ($full > 5) $full = 5;

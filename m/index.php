@@ -1,5 +1,7 @@
 <?php $ACTIVE='home'; $PTITLE='Whole-Body Wellness, Backed by Science'; require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/reviews.php';
 $best = products(" where product_id in (10,5,6,7) ");
+$homeReviews = function_exists('recent_reviews') ? recent_reviews(3) : [];
 ?>
 <?php
 /* Hero — REAL product photography (UPWARD flagship lines): rotates Capsules + Gummies. */
@@ -17,7 +19,7 @@ $slides = [
         <h1><?= $s['h'] ?></h1>
         <p class="lead"><?= esc($s['b']) ?></p>
         <div class="cta2"><a href="<?= $s['url'] ?>" class="btn"><?= esc($s['label']) ?></a><a href="#concierge" class="btn btn-out">&#10038; Find my routine</a></div>
-        <div class="rated"><span class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</span> Loved by our members</div>
+        <div class="rated"><span class="s">&#10003;</span> Third-party tested &middot; Made in USA &middot; 30-day money-back</div>
       </div>
       <div class="hero-art"><div class="hero-photo-frame"><img src="<?= $s['img'] ?>" alt="<?= esc($s['label']) ?>" loading="eager"></div></div>
     </div>
@@ -92,14 +94,25 @@ $slides = [
   </div>
 </section>
 
+<?php if (count($homeReviews) >= 3): ?>
 <section class="stars-band reveal"><div class="wrap">
-  <div class="stars-head">Loved by thousands</div>
+  <div class="stars-head">What members are saying</div>
   <div class="rev3">
-    <div class="rcard"><div class="s">★★★★★</div><div class="pn">Upward Thrive</div><h4>"Clean energy, no crash."</h4><p>The concierge nailed exactly what I needed — it felt like it actually listened. Member for life.</p><div class="by"><b>Paula D.</b>Verified member</div></div>
-    <div class="rcard"><div class="s">★★★★★</div><div class="pn">PB-30 Probiotics</div><h4>"Less bloat in a week."</h4><p>Honest recommendations, no upsell on stuff I didn't need. That's why I keep coming back.</p><div class="by"><b>V. Smith</b>Verified member</div></div>
-    <div class="rcard"><div class="s">★★★★★</div><div class="pn">30-Day RESET</div><h4>"Worth every penny."</h4><p>More energy, less bloat — and it even told me to skip a product I was about to buy.</p><div class="by"><b>Cheryl O.</b>Verified member</div></div>
+    <?php foreach ($homeReviews as $rv): $st = max(1, min(5, (int)round($rv['rating']))); ?>
+    <div class="rcard"><div class="s"><?= str_repeat('&#9733;', $st).str_repeat('&#9734;', 5-$st) ?></div><?php if (!empty($rv['pname'])): ?><div class="pn"><?= esc($rv['pname']) ?></div><?php endif; ?><?php if (!empty($rv['title'])): ?><h4>&ldquo;<?= esc($rv['title']) ?>&rdquo;</h4><?php endif; ?><p><?= esc(mb_strimwidth((string)$rv['body'], 0, 160, '…')) ?></p><div class="by"><b><?= esc($rv['name'] ?: 'Verified member') ?></b>Verified buyer</div></div>
+    <?php endforeach; ?>
   </div>
 </div></section>
+<?php else: ?>
+<section class="stars-band reveal"><div class="wrap">
+  <div class="stars-head">Why you can trust Upward</div>
+  <div class="rev3">
+    <div class="rcard"><div class="s" style="font-size:1.6rem">&#10003;</div><h4>Third-party tested</h4><p>Every batch is independently verified for purity and potency &mdash; not just our word for it.</p><div class="by"><b>Clinically-informed doses</b>No fairy dust, no filler</div></div>
+    <div class="rcard"><div class="s" style="font-size:1.6rem">&#127482;&#127480;</div><h4>Made in the USA</h4><p>Produced in a GMP-certified facility to strict quality and safety standards.</p><div class="by"><b>GMP-certified</b>Quality you can verify</div></div>
+    <div class="rcard"><div class="s" style="font-size:1.6rem">&#128176;</div><h4>30-day money-back</h4><p>Try it risk-free. If you don&rsquo;t feel the lift, we&rsquo;ll make it right &mdash; no hassle.</p><div class="by"><b>Honest guarantee</b>Cancel anytime on subscriptions</div></div>
+  </div>
+</div></section>
+<?php endif; ?>
 
 <section class="revive-band reveal"><div class="wrap revive-in">
   <div class="revive-copy"><p class="eyebrow">Upward Revive</p><h2 class="h2">Every order lifts someone else.</h2><p>For every purchase, we fund a nutritious meal and plant a tree through our giving partners. Wellness that lifts you &mdash; and others.</p><a class="btn btn-wt" href="/m/revive.php">See our impact &rarr;</a></div>

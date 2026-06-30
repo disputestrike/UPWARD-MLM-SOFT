@@ -14,6 +14,17 @@ if ($ref && $l) {
 }
 if (!$order) { require __DIR__.'/inc/header.php'; echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">We couldn\'t find that order.</p><a class="btn" href="/m/shop.php">Continue shopping</a></div></section>'; require __DIR__.'/inc/footer.php'; exit; }
 $cu = current_user();
+/* Only reveal full order PII to the person who placed it (just-checked-out session) or the
+   logged-in owner — order refs are short and must not leak email/name/items to anyone. */
+$owns = (!empty($_SESSION['mlast_ref']) && $_SESSION['mlast_ref'] === $order['ref'])
+     || ($cu && (string)($cu['user_id'] ?? '') !== '' && (string)$order['user_id'] === (string)($cu['user_id'] ?? ''))
+     || ($cu && !empty($cu['email']) && strtolower($cu['email']) === strtolower($order['email']));
+$paid = in_array(($order['status'] ?? ''), ['paid','processing','shipped','delivered'], true);
+if (!$owns) {
+  require __DIR__.'/inc/header.php';
+  echo '<section class="ty-hero"><div class="wrap"><div class="ty-check">&#10003;</div><p class="eyebrow">Order '.esc($order['ref']).'</p><h1>Order received.</h1><p class="lead">'.($paid?'This order is confirmed.':'This order is reserved and awaiting payment.').' <a href="/m/login.php">Sign in</a> to view the full details.</p></div></section>';
+  require __DIR__.'/inc/footer.php'; exit;
+}
 $refLink = ((!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off')?'https':'http').'://'.($_SERVER['HTTP_HOST']??'localhost').'/m/register.php?ref='.rawurlencode($cu['user_id'] ?? $order['email']);
 /* Server-side Purchase (Meta CAPI + first-party m_events). event_id keyed to the order ref
    so a page refresh de-dups instead of double-counting. Never breaks the page. */
@@ -29,7 +40,11 @@ require __DIR__.'/inc/header.php';
   <div class="ty-check">&#10003;</div>
   <p class="eyebrow">Order <?= esc($order['ref']) ?></p>
   <h1>Thank you<?= $order['name'] ? ', '.esc(explode(' ', $order['name'])[0]) : '' ?>.</h1>
+  <?php if ($paid): ?>
   <p class="lead">Your order is confirmed and a receipt is on its way to <b><?= esc($order['email']) ?></b>. You just funded a meal and planted a tree, too. &#127807;</p>
+  <?php else: ?>
+  <p class="lead">Your order is <b>reserved</b> at this price &mdash; you haven&rsquo;t been charged yet. We&rsquo;ll email <b><?= esc($order['email']) ?></b> a secure link to complete payment, and your order ships as soon as it&rsquo;s paid.</p>
+  <?php endif; ?>
 </div></section>
 
 <section style="padding-top:0"><div class="wrap"><div class="ty-grid">
@@ -47,7 +62,7 @@ require __DIR__.'/inc/header.php';
   <div class="ty-next">
     <div class="ty-card">
       <h3>Refer a friend, earn rewards</h3>
-      <p>Share your link &mdash; they get a welcome offer, you earn points toward credit.</p>
+      <p>Share your link &mdash; your friend gets a welcome discount, and you earn cash commission to your wallet on every order they make.</p>
       <div class="reflink"><input id="refLink" value="<?= esc($refLink) ?>" readonly><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('refLink').value);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1600)">Copy</button></div>
     </div>
     <div class="ty-card">

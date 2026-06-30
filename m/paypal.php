@@ -31,9 +31,10 @@ if ($action === 'capture') {
   if ($ship) $addr = trim(($ship['address_line_1'] ?? '').' '.($ship['admin_area_2'] ?? '').' '.($ship['admin_area_1'] ?? '').' '.($ship['postal_code'] ?? ''));
 
   $o = create_order(['email'=>$email,'name'=>$name,'address'=>$addr,'user_id'=>$cu['user_id'] ?? '',
-    'items'=>$t['items'],'subtotal'=>$t['subtotal'],'discount'=>$t['discount']+$t['savings'],
+    'items'=>$t['items'],'subtotal'=>$t['subtotal'],'discount'=>$t['discount']+$t['savings']+($t['qty_savings']??0),
     'shipping'=>$t['shipping'],'total'=>$t['total'],'code'=>$t['code'],'is_subscription'=>$t['is_subscription'],'source'=>'paypal']);
   if (!$o) { echo json_encode(['ok'=>false,'error'=>'Order could not be saved.']); exit; }
+  $_SESSION['mlast_ref'] = $o['ref'];
 
   $l = orders_db(); if ($l) { $st = mysqli_prepare($l, "update m_orders set status='paid' where ref=?"); mysqli_stmt_bind_param($st,'s',$o['ref']); @mysqli_stmt_execute($st); }
   /* Payment confirmed -> credit the referrer's real e-wallet (flips pending commission to earned). */

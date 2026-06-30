@@ -3,6 +3,24 @@
 require __DIR__.'/inc.php'; admin_guard();
 function sq($s){ return mysqli_real_escape_string(db(), (string)$s); }
 $id = trim($_GET['id'] ?? '');
+
+/* Edit / delete a customer — must run before admin_head() emits HTML (we redirect). */
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  $L = db();
+  if (csrf_ok($_POST['csrf'] ?? '')) {
+    $do = $_POST['do'] ?? ''; $uid = trim($_POST['user_id'] ?? '');
+    if ($do === 'edit' && $uid !== '') {
+      $fn=trim($_POST['first_name']??''); $ln=trim($_POST['last_name']??''); $em=trim($_POST['email']??''); $ph=trim($_POST['telephone']??''); $sp=trim($_POST['ref_id']??'');
+      $st = mysqli_prepare($L, "UPDATE guest_registration SET first_name=?,last_name=?,email=?,telephone=?,ref_id=? WHERE user_id=?");
+      mysqli_stmt_bind_param($st, 'ssssss', $fn,$ln,$em,$ph,$sp,$uid); @mysqli_stmt_execute($st);
+      header('Location: /m/admin/customers.php?id='.urlencode($uid).'&saved=1'); exit;
+    } elseif ($do === 'delete' && $uid !== '') {
+      $st = mysqli_prepare($L, "DELETE FROM guest_registration WHERE user_id=?");
+      mysqli_stmt_bind_param($st, 's', $uid); @mysqli_stmt_execute($st);
+      header('Location: /m/admin/customers.php?deleted=1'); exit;
+    }
+  }
+}
 admin_head('Customers','customers');
 
 if ($id !== '') {
@@ -31,6 +49,22 @@ if ($id !== '') {
         <tr><th>Joined</th><td><?= esc($c['registration_date']) ?></td></tr>
         <tr><th>E-wallet</th><td><b><?= money($wallet) ?></b></td></tr>
       </table>
+      <?php if(isset($_GET['saved'])): ?><p style="color:#15573e;font-size:.85rem;margin-top:.5rem">&#10003; Saved.</p><?php endif; ?>
+      <details style="margin-top:.8rem"><summary style="cursor:pointer;font-weight:600;font-size:.88rem;color:var(--forest)">Edit customer</summary>
+        <form method="post" action="/m/admin/customers.php?id=<?= urlencode($c['user_id']) ?>" style="margin-top:.6rem;display:grid;gap:.5rem;max-width:320px">
+          <input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="do" value="edit"><input type="hidden" name="user_id" value="<?= esc($c['user_id']) ?>">
+          <input name="first_name" value="<?= esc($c['first_name']) ?>" placeholder="First name">
+          <input name="last_name" value="<?= esc($c['last_name']) ?>" placeholder="Last name">
+          <input name="email" value="<?= esc($c['email']) ?>" placeholder="Email">
+          <input name="telephone" value="<?= esc($c['telephone']) ?>" placeholder="Phone">
+          <input name="ref_id" value="<?= esc($c['ref_id']) ?>" placeholder="Sponsor ID (ref_id)">
+          <button class="btn" type="submit">Save changes</button>
+        </form>
+        <form method="post" action="/m/admin/customers.php" style="margin-top:.6rem" onsubmit="return confirm('Delete this customer permanently? This cannot be undone.')">
+          <input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="do" value="delete"><input type="hidden" name="user_id" value="<?= esc($c['user_id']) ?>">
+          <button class="btn" type="submit" style="background:#a3382b;border-color:#a3382b">Delete customer</button>
+        </form>
+      </details>
     </div>
     <div class="dpanel"><h3>Referrals — sponsored (<?= count($down) ?>)</h3>
       <table class="dtable"><tr><th>Name</th><th>Email</th><th>Joined</th></tr>

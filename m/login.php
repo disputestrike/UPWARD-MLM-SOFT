@@ -48,7 +48,7 @@ require __DIR__.'/inc/header.php';
     <ul>
       <li><span class="ck">&#10003;</span> Subscribe &amp; Save 20% on every order &mdash; skip or cancel anytime</li>
       <li><span class="ck">&#10003;</span> Free shipping over $99 and a 30-day money-back guarantee</li>
-      <li><span class="ck">&#10003;</span> Earn points and refer friends for credit</li>
+      <li><span class="ck">&#10003;</span> Refer friends &mdash; earn real cash commission</li>
       <li><span class="ck">&#10003;</span> Your AI concierge remembers what actually works for you</li>
     </ul>
   </aside>

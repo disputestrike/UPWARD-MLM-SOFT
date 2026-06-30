@@ -29,6 +29,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($do === 'toggle') {
       $oid = (int)($_POST['id'] ?? 0);
       if ($oid > 0) { @mysqli_query($l, "UPDATE m_offers SET active = 1 - active WHERE id = ".$oid); }
+    } elseif ($do === 'edit') {
+      $oid = (int)($_POST['id'] ?? 0);
+      $name = trim($_POST['name'] ?? ''); $pct = max(0, min(100, (int)($_POST['discount_pct'] ?? 0))); $minq = max(0, (int)($_POST['min_qty'] ?? 0));
+      $trig = (int)($_POST['trigger_product'] ?? 0); $targ = (int)($_POST['target_product'] ?? 0);
+      if ($oid > 0 && $name !== '') {
+        $st = mysqli_prepare($l, "UPDATE m_offers SET name=?,trigger_product=?,target_product=?,discount_pct=?,min_qty=? WHERE id=?");
+        mysqli_stmt_bind_param($st, 'siiiii', $name, $trig, $targ, $pct, $minq, $oid);
+        if (mysqli_stmt_execute($st)) $msg = 'Offer updated.'; else { $msg = 'Could not update.'; $msgClass = 'bad'; }
+      }
+    } elseif ($do === 'delete') {
+      $oid = (int)($_POST['id'] ?? 0);
+      if ($oid > 0) { @mysqli_query($l, "DELETE FROM m_offers WHERE id = ".$oid); }
     }
   }
   if ($msg === '') { header('Location: /m/admin/offers.php'); exit; }
@@ -98,7 +110,8 @@ if ($msg) echo '<div class="auth-alert '.($msgClass==='ok'?'adm-ok':'').'">'.esc
         <td class="r"><?= (int)$o['min_qty'] ?: '—' ?></td>
         <td><?= ((int)$o['active']) ? '<span class="apill ok">active</span>' : '<span class="apill neu">off</span>' ?></td>
         <td class="r adm-actions">
-          <form method="post" action="/m/admin/offers.php"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="do" value="toggle"><input type="hidden" name="id" value="<?= (int)$o['id'] ?>"><button class="abtn" type="submit"><?= ((int)$o['active'])?'Disable':'Enable' ?></button></form>
+          <form method="post" action="/m/admin/offers.php" style="display:inline"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="do" value="toggle"><input type="hidden" name="id" value="<?= (int)$o['id'] ?>"><button class="abtn" type="submit"><?= ((int)$o['active'])?'Disable':'Enable' ?></button></form>
+          <form method="post" action="/m/admin/offers.php" style="display:inline" onsubmit="return confirm('Delete this offer permanently?')"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int)$o['id'] ?>"><button class="abtn" type="submit">Delete</button></form>
         </td>
       </tr>
     <?php endforeach; endif; ?>

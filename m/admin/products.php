@@ -14,6 +14,26 @@ $msg  = ''; $msgClass = 'ok';
 function eshop_required_cols($l){ $c=[]; $q=@mysqli_query($l,"SELECT COLUMN_NAME,DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='eshop_products' AND IS_NULLABLE='NO' AND COLUMN_DEFAULT IS NULL AND EXTRA NOT LIKE '%auto_increment%'"); if($q) while($r=mysqli_fetch_assoc($q)) $c[$r['COLUMN_NAME']]=strtolower($r['DATA_TYPE']); return $c; }
 function eshop_blank($t){ if(in_array($t,['int','bigint','tinyint','smallint','double','decimal','float'],true))return '0'; if($t==='date')return date('Y-m-d'); if($t==='datetime'||$t==='timestamp')return date('Y-m-d H:i:s'); return ''; }
 
+/* Handle a product image upload -> validated, moved into cmsadmin/product_images (where img.php serves from),
+   returns the stored basename or null. Validates real mime via finfo, caps size, randomises the name. */
+function product_image_upload($field='image_file'){
+  if (empty($_FILES[$field]) || (($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK)) return null;
+  $f = $_FILES[$field];
+  if ($f['size'] <= 0 || $f['size'] > 6*1024*1024) return null;                 // 0–6 MB
+  $mime = '';
+  if (function_exists('finfo_open')) { $fi = finfo_open(FILEINFO_MIME_TYPE); $mime = finfo_file($fi, $f['tmp_name']); finfo_close($fi); }
+  $extByMime = ['image/jpeg'=>'jpg','image/pjpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','image/gif'=>'gif'];
+  $ext = $extByMime[$mime] ?? null;
+  if (!$ext) return null;                                                       // not an allowed image type
+  $dir = realpath(__DIR__.'/../..') ?: dirname(__DIR__, 2);
+  $dir .= '/cmsadmin/product_images';
+  if (!is_dir($dir)) @mkdir($dir, 0775, true);
+  if (!is_dir($dir) || !is_writable($dir)) return null;
+  $name = 'upw_'.bin2hex(random_bytes(6)).'.'.$ext;
+  if (!@move_uploaded_file($f['tmp_name'], $dir.'/'.$name)) return null;
+  return $name;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $l = db();
   if (!csrf_ok($_POST['csrf'] ?? '')) { $msg='Session expired — please retry.'; $msgClass='bad'; }
@@ -28,6 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       else {
         $vals=[]; foreach(eshop_required_cols($l) as $col=>$t) $vals[$col]=eshop_blank($t);
         $vals=array_merge($vals,['product_name'=>$name,'product_brand'=>'Upward','price'=>(string)$price,'points'=>(string)$price,'bv'=>(string)$price,'rp'=>(string)$price,'dp'=>(string)$price,'wholesale_price'=>(string)$price,'discount'=>'0','qty'=>'999','product_type'=>'0','status'=>'1','category'=>$cat,'description'=>$desc,'image'=>'','date'=>date('Y-m-d'),'add_date_time'=>date('Y-m-d H:i:s'),'sku'=>($sku?:'UPW-'.strtoupper(substr(md5($name),0,5)))]);
+        $im=product_image_upload(); if($im) $vals['image']=$im;
         $cols=array_keys($vals); $ph=implode(',',array_fill(0,count($cols),'?')); $ty=str_repeat('s',count($cols));
         $st=mysqli_prepare($l,"INSERT INTO eshop_products (`".implode('`,`',$cols)."`) VALUES ($ph)");
         if($st){ mysqli_stmt_bind_param($st,$ty,...array_values($vals)); if(@mysqli_stmt_execute($st)){ header('Location: /m/admin/products.php?id='.mysqli_insert_id($l).'&added=1'); exit; } }
@@ -36,7 +57,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
       $pid=(int)($_POST['product_id']??0);
       if($pid>0){ $name=trim($_POST['product_name']??''); $price=(float)($_POST['price']??0); $sku=trim($_POST['sku']??''); $desc=(string)($_POST['description']??''); $cat=trim($_POST['category']??'');
-        $st=mysqli_prepare($l,"UPDATE eshop_products SET product_name=?,price=?,sku=?,description=?,category=? WHERE product_id=?"); mysqli_stmt_bind_param($st,'sdsssi',$name,$price,$sku,$desc,$cat,$pid);
+        $im=product_image_upload();
+        if($im){ $st=mysqli_prepare($l,"UPDATE eshop_products SET product_name=?,price=?,sku=?,description=?,category=?,image=? WHERE product_id=?"); mysqli_stmt_bind_param($st,'ssssssi',$name,$price,$sku,$desc,$cat,$im,$pid); }
+        else    { $st=mysqli_prepare($l,"UPDATE eshop_products SET product_name=?,price=?,sku=?,description=?,category=? WHERE product_id=?"); mysqli_stmt_bind_param($st,'sdsssi',$name,$price,$sku,$desc,$cat,$pid); }
         if(@mysqli_stmt_execute($st)) $msg='Saved.'; else { $msg='Could not save — please try again.'; $msgClass='bad'; } $id=$pid; }
     }
   }
@@ -53,7 +76,7 @@ if ($new) {
   echo '<p style="margin:-8px 0 22px"><a class="adm-link" href="/m/admin/products.php">&larr; All products</a></p>';
   if($msg) echo '<div class="auth-alert '.($msgClass==='ok'?'adm-ok':'').'">'.esc($msg).'</div>';
   ?>
-  <div class="adm-panel adm-form"><form method="post" action="/m/admin/products.php">
+  <div class="adm-panel adm-form"><form method="post" action="/m/admin/products.php" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="add">
     <label class="field"><span>Product name</span><input type="text" name="product_name" required></label>
     <div class="field-row">
@@ -62,6 +85,7 @@ if ($new) {
       <label class="field"><span>Category</span><input type="text" name="category" value="capsules" placeholder="capsules / gummies"></label>
     </div>
     <label class="field"><span>Description</span><textarea name="description" rows="7" placeholder="Benefit-focused, FDA-compliant copy…"></textarea></label>
+    <label class="field"><span>Product image <span class="adm-muted">(JPG/PNG/WebP, up to 6&nbsp;MB)</span></span><input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"></label>
     <div class="adm-form-actions"><button class="btn" type="submit">Add product</button> <a class="btn btn-out" href="/m/admin/products.php">Cancel</a></div>
   </form></div>
   <?php admin_foot(); exit;
@@ -78,7 +102,7 @@ if ($id > 0) {
   if ($msg) echo '<div class="auth-alert '.($msgClass==='ok'?'adm-ok':'').'">'.esc($msg).'</div>';
   ?>
   <div class="adm-panel adm-form">
-    <form method="post" action="/m/admin/products.php?id=<?= (int)$p['product_id'] ?>">
+    <form method="post" action="/m/admin/products.php?id=<?= (int)$p['product_id'] ?>" enctype="multipart/form-data">
       <input type="hidden" name="csrf" value="<?= esc($csrf) ?>">
       <input type="hidden" name="product_id" value="<?= (int)$p['product_id'] ?>">
       <label class="field"><span>Product name</span><input type="text" name="product_name" value="<?= esc($p['product_name']) ?>" required></label>
@@ -88,6 +112,9 @@ if ($id > 0) {
         <label class="field"><span>Category</span><input type="text" name="category" value="<?= esc($p['category'] ?? '') ?>"></label>
       </div>
       <label class="field"><span>Description</span><textarea name="description" rows="8"><?= esc($p['description']) ?></textarea></label>
+      <label class="field"><span>Product image <span class="adm-muted">(JPG/PNG/WebP, up to 6&nbsp;MB — leave blank to keep current)</span></span>
+        <?php $curImg = pimg($p); if ($curImg !== ''): ?><img src="<?= esc($curImg) ?>" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line);margin-bottom:8px"><?php endif; ?>
+        <input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"></label>
       <div class="adm-form-actions">
         <button class="btn" type="submit">Save changes</button>
         <a class="btn btn-out" href="/m/product.php?id=<?= (int)$p['product_id'] ?>" target="_blank" rel="noopener">View on storefront &#8599;</a>

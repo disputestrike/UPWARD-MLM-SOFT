@@ -69,7 +69,7 @@ require __DIR__.'/inc/header.php';
     <ul>
       <li><span class="ck">&#10003;</span> Subscribe &amp; Save 20% &mdash; never run out, skip or cancel anytime</li>
       <li><span class="ck">&#10003;</span> Reorder in one tap &amp; track every shipment</li>
-      <li><span class="ck">&#10003;</span> Earn points on every purchase and referral</li>
+      <li><span class="ck">&#10003;</span> Earn real cash commission on every friend you refer</li>
       <li><span class="ck">&#10003;</span> Honest, personalized guidance from your AI concierge</li>
     </ul>
   </aside>

@@ -1,10 +1,11 @@
 <?php $ACTIVE='shop'; require __DIR__.'/inc/header.php';
 $p = product((int)($_GET['id'] ?? 0));
+if ($p && (($p['status'] ?? '1') === '0' || (float)$p['price'] <= 0 || strtolower(trim($p['product_name'])) === 'aa')) $p = null; // hidden/junk/unpriced -> treat as missing
 if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p style="margin:.6rem 0 1rem">It may have been removed or renamed.</p><a class="btn" href="/m/shop.php">Back to Shop</a></div></section>'; require __DIR__.'/inc/footer.php'; exit; }
 require_once __DIR__.'/inc/reviews.php';
 require_once __DIR__.'/inc/offers.php';
 $img = pphoto($p); $pts = (int)ppoints($p);
-$related = products(" where product_id<>".(int)$p['product_id']." and price>0 and product_name<>'' and product_name<>'aa' order by rand() limit 4 ");
+$related = products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by rand() limit 4 ");
 ?>
 <section><div class="wrap">
   <div style="font-size:.8rem;color:var(--gray);text-transform:uppercase;letter-spacing:.06em;margin-bottom:20px"><a href="/m/index.php">Home</a> / <a href="/m/shop.php">Shop</a> / <?= esc($p['product_name']) ?></div>

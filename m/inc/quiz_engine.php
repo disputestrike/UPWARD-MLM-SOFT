@@ -57,7 +57,7 @@ function quiz_recommend($answers, $GOAL_KW, $GOAL_LABELS){
   if (!isset($GOAL_KW[$goal])) $goal = 'reset';
   $format = $answers['format'] ?? 'either';
 
-  $all = products(" where price>0 and product_name<>'' and product_name<>'aa' ");
+  $all = products(" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' ");
 
   // Score every product for this goal.
   $scored = [];

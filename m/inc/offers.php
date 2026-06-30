@@ -51,7 +51,7 @@ function _offers_rows($type, $trigger = null){
    to a different category than $notCategory. Used as the universal fallback. */
 function _offer_pool($exclude = [], $limit = 3, $notCategory = null){
   $exclude = array_map('intval', (array)$exclude);
-  $where = " where price>0 and product_name<>'' and product_name<>'aa' ";
+  $where = " where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' ";
   if ($exclude) $where .= " and product_id not in (".implode(',', $exclude).") ";
   if ($notCategory !== null && $notCategory !== '') {
     // numeric category column — keep it parameter-free but integer-safe

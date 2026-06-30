@@ -135,8 +135,8 @@ $GOAL_KW=['weight'=>['therma','slim','weight','fat'],'energy'=>['onfire','innerg
 
 /* Product LINES — the new Upward family. Each line is a collection page (m/collection.php?line=key). */
 $LINES = [
-  'capsules' => ['key'=>'capsules','name'=>'Capsules','brand'=>'Upward','tag'=>'Adaptogenic daily essentials for steady energy, immunity &amp; calm.','accent'=>'#c0392b','accentd'=>'#9c2c20','tint'=>'#fbe7e2','img'=>'/m/assets/thrive.jpg','where'=>" where price>0 and product_name<>'' and product_name<>'aa' and lower(product_name) not like '%gumm%' ",'soon'=>false],
-  'gummies'  => ['key'=>'gummies','name'=>'Gummies','brand'=>'Upward','tag'=>'Daily wellness, made delicious. All the benefits, none of the bite.','accent'=>'#d56a26','accentd'=>'#b1531a','tint'=>'#fbe9d8','img'=>'/m/assets/acv.jpg','where'=>" where price>0 and (lower(product_name) like '%gumm%' or lower(product_name) like '%vinegar%') ",'soon'=>false],
+  'capsules' => ['key'=>'capsules','name'=>'Capsules','brand'=>'Upward','tag'=>'Adaptogenic daily essentials for steady energy, immunity &amp; calm.','accent'=>'#c0392b','accentd'=>'#9c2c20','tint'=>'#fbe7e2','img'=>'/m/assets/thrive.jpg','where'=>" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' and lower(product_name) not like '%gumm%' ",'soon'=>false],
+  'gummies'  => ['key'=>'gummies','name'=>'Gummies','brand'=>'Upward','tag'=>'Daily wellness, made delicious. All the benefits, none of the bite.','accent'=>'#d56a26','accentd'=>'#b1531a','tint'=>'#fbe9d8','img'=>'/m/assets/acv.jpg','where'=>" where price>0 and status<>'0' and (lower(product_name) like '%gumm%' or lower(product_name) like '%vinegar%') ",'soon'=>false],
   'skincare' => ['key'=>'skincare','name'=>'Skincare','brand'=>'Upward','tag'=>'Clinical, ingredient-first skincare. Backed by science, kind to skin.','accent'=>'#41607080','accentd'=>'#3c5667','tint'=>'#e9f0f4','img'=>'','soon'=>true],
   'shysh'    => ['key'=>'shysh','name'=>'SHYSH','brand'=>'Snatchware','tag'=>'Sculpting bodywear that makes them say it. Confidence you can wear.','accent'=>'#9a8268','accentd'=>'#6b5a49','tint'=>'#efe7dd','img'=>'','soon'=>true],
 ];

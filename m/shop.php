@@ -3,7 +3,7 @@ $ACTIVE='shop';
 $goal = preg_replace('/[^a-z]/','', strtolower($_GET['goal'] ?? ''));
 require __DIR__.'/inc/header.php';
 $PTITLE = isset($GOAL_LABELS[$goal]) ? $GOAL_LABELS[$goal] : 'Shop All';
-$all = products(" where product_name<>'' and product_name<>'aa' and price>0 order by price desc ");
+$all = products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by price desc ");
 $items = $all;
 if (isset($GOAL_KW[$goal])) {
   $kw = $GOAL_KW[$goal];

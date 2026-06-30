@@ -1,5 +1,5 @@
 <?php $ACTIVE='bundles'; $PTITLE='Bundles & Resets'; require __DIR__.'/inc/header.php';
-$all = products(" where product_name<>'' and price>0 order by price desc ");
+$all = products(" where product_name<>'' and status<>'0' and price>0 order by price desc ");
 $kw = ['bundle','reset','master','recharge','pack','hydrate','starter','club'];
 $items = array_values(array_filter($all, function($p) use ($kw){ $n=strtolower($p['product_name']); foreach($kw as $k) if(strpos($n,$k)!==false) return true; return false; }));
 ?>

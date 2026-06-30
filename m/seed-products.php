@@ -8,6 +8,11 @@ header('Content-Type: text/plain; charset=utf-8');
 if (!hash_equals(getenv('IMPORT_KEY') ?: 'upward-load-2026', (string)($_GET['key'] ?? ''))) { http_response_code(403); echo "forbidden\n"; exit; }
 $l = db(); if (!$l) { echo "no DB\n"; exit; }
 
+/* Ensure the optional `sku` column exists (admin/products.php + this seeder write it).
+   Without this, a fresh deploy whose dump lacks the column fails every product INSERT. */
+$ecols = []; if (($c = @mysqli_query($l, "SHOW COLUMNS FROM eshop_products"))) while ($r = mysqli_fetch_assoc($c)) $ecols[$r['Field']] = 1;
+if (!isset($ecols['sku'])) { @mysqli_query($l, "ALTER TABLE eshop_products ADD COLUMN sku VARCHAR(64) DEFAULT NULL"); echo "added sku column\n"; }
+
 $DISC = '<p><em>*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</em></p>';
 
 /* placeholder gummies from the first pass — remove so the REAL 8 replace them cleanly */
@@ -34,6 +39,15 @@ $NEW = [
   ['name'=>'Cholesterol Control','cat'=>'capsules','desc'=>'<p>Plant sterols, niacin, garlic and soluble fiber to help support healthy cholesterol levels already within the normal range.* Heart-smart daily support, third-party tested.</p>'],
 ];
 
+/* Real retail prices (USD) — a $20–$90 market; never the $6 placeholder. */
+$PRICE = [
+  'Apple Cider Vinegar Gummies'=>24.95, 'Daily Nutrition Multivitamin Gummies'=>27.95,
+  'Boost & Recovery Gummies'=>29.95, 'Calm & Balance Ashwagandha Gummies'=>29.95,
+  'Sleep Melatonin Gummies'=>24.95, 'Immunity Elderberry Gummies'=>26.95,
+  "Women's Health B12 Gummies"=>26.95, 'Energy Caffeine + B12 Gummies'=>24.95,
+  'Blood Pressure Support'=>39.95, 'Blood Glucose Support'=>39.95, 'Cholesterol Control'=>39.95,
+];
+
 /* required NOT NULL / no-default columns -> safe blank-fill */
 $req = [];
 $q = mysqli_query($l, "SELECT COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='eshop_products' AND IS_NULLABLE='NO' AND COLUMN_DEFAULT IS NULL AND EXTRA NOT LIKE '%auto_increment%'");
@@ -46,9 +60,11 @@ foreach ($NEW as $p) {
   if (($c = mysqli_query($l, "SELECT product_id FROM eshop_products WHERE product_name='$e' LIMIT 1")) && mysqli_num_rows($c)) { $skipped++; echo "skip (exists): {$p['name']}\n"; continue; }
   $vals = [];
   foreach ($req as $col => $t) $vals[$col] = $blank($t);
+  $price = $PRICE[$p['name']] ?? ($p['cat']==='gummies' ? 24.95 : 39.95);
+  $ps = (string)$price; $bv = (string)round($price*0.5, 2);
   $vals = array_merge($vals, [
-    'product_name'=>$p['name'], 'product_brand'=>'Upward', 'price'=>'6', 'points'=>'6', 'bv'=>'6', 'rp'=>'6', 'dp'=>'6',
-    'wholesale_price'=>'6', 'discount'=>'0', 'qty'=>'999', 'product_type'=>'0', 'status'=>'1',
+    'product_name'=>$p['name'], 'product_brand'=>'Upward', 'price'=>$ps, 'points'=>$bv, 'bv'=>$bv, 'rp'=>$ps, 'dp'=>$ps,
+    'wholesale_price'=>(string)round($price*0.6,2), 'discount'=>'0', 'qty'=>'999', 'product_type'=>'0', 'status'=>'1',
     'category'=>$p['cat'], 'description'=>$p['desc'].$DISC, 'image'=>'', 'date'=>date('Y-m-d'), 'add_date_time'=>date('Y-m-d H:i:s'),
     'sku'=>'UPW-'.strtoupper(substr(md5($p['name']),0,5)),
   ]);
@@ -59,6 +75,17 @@ foreach ($NEW as $p) {
     else echo "ERROR {$p['name']}: ".mysqli_error($l)."\n";
   }
 }
+
+/* Reprice the 11 DTC products even if they pre-existed at the $6 placeholder (insert above skips existing). */
+$repriced = 0;
+foreach ($PRICE as $pname => $pp) { $e=mysqli_real_escape_string($l,$pname); $bvv=round($pp*0.5,2); $wp=round($pp*0.6,2);
+  if (@mysqli_query($l, "UPDATE eshop_products SET price='$pp',rp='$pp',dp='$pp',points='$bvv',bv='$bvv',wholesale_price='$wp' WHERE product_name='$e' AND price<=6")) $repriced += mysqli_affected_rows($l); }
+echo "repriced from placeholder: $repriced\n";
+
+/* Catalog hygiene: hide off-brand legacy SKUs from the storefront (status=0), purge the 'aa' test row. */
+@mysqli_query($l, "UPDATE eshop_products SET status='0' WHERE product_id IN (21,22,27)");
+@mysqli_query($l, "DELETE FROM eshop_products WHERE product_name='aa' OR (product_name='' )");
+echo "hid off-brand legacy ids 21,22,27; removed test rows\n";
 
 /* fill thin descriptions on a few existing items */
 $fills = [

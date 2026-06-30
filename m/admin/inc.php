@@ -43,6 +43,7 @@ function a_nav(){
     'Promos'        => ['/m/admin/promos.php',          'promos'],
     'Subscriptions' => ['/m/admin/subscriptions.php',  'subscriptions'],
     'Leads'         => ['/m/admin/leads.php',          'leads'],
+    'Broadcast'     => ['/m/admin/broadcast.php',       'broadcast'],
     'Landing'       => ['/m/admin/landing.php',        'landing'],
   ];
 }

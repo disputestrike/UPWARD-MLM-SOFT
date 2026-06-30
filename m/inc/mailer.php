@@ -223,6 +223,36 @@ function queue_birthday($email, $name, $code, $year){
   list($subj,$html) = tpl_birthday($name, $code);
   return mail_enqueue($email, $name, 'birthday', $subj, $html, 'bday:'.strtolower($email).':'.$year);
 }
+
+/* ---------------- broadcast / blast (admin one-off sends) ---------------- */
+/* Distinct, non-suppressed recipients for an audience: customers | leads | subscribers | all.
+   Returns [email => name]. Honours the suppression list so opt-outs never get a blast. */
+function broadcast_audience($which){
+  $l = mailer_db(); if (!$l) return [];
+  $emails = [];
+  $add = function($sql) use ($l, &$emails){
+    if (($r = @mysqli_query($l, $sql))) while ($x = mysqli_fetch_row($r)) {
+      $e = strtolower(trim((string)$x[0]));
+      if ($e !== '' && strpos($e, '@') !== false && !isset($emails[$e])) $emails[$e] = trim((string)($x[1] ?? ''));
+    }
+  };
+  if ($which === 'customers' || $which === 'all')   $add("SELECT email, first_name FROM guest_registration WHERE email LIKE '%@%'");
+  if ($which === 'leads' || $which === 'all')        $add("SELECT email, '' FROM m_leads WHERE email LIKE '%@%'");
+  if ($which === 'subscribers' || $which === 'all')  $add("SELECT email, '' FROM m_subscriptions WHERE email LIKE '%@%' AND status='active'");
+  $out = [];
+  foreach ($emails as $e => $n) { if (!is_suppressed($e)) $out[$e] = $n; }
+  return $out;
+}
+function broadcast_count($which){ return count(broadcast_audience($which)); }
+
+/* Enqueue a broadcast to an audience. $tag makes it idempotent (no double-send). Returns [queued,total]. */
+function mail_broadcast($which, $subject, $bodyHtml, $tag){
+  $rcpts = broadcast_audience($which);
+  $html = email_layout($subject, $bodyHtml, null);
+  $queued = 0;
+  foreach ($rcpts as $e => $n) { if (mail_enqueue($e, $n, 'broadcast', $subject, $html, 'bc:'.$tag.':'.$e)) $queued++; }
+  return [$queued, count($rcpts)];
+}
 /* Double opt-in: store a token + send a "confirm your email" message. verify.php confirms it. */
 function queue_verify($email, $name=''){
   $l = db(); if (!$l) return false;

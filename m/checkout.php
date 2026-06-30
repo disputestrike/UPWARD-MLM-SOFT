@@ -39,6 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'user_id'=>$cu['user_id'] ?? '','items'=>$items,'subtotal'=>$sub,'discount'=>$disc + $subSavings + $qsav,
         'shipping'=>$ship,'total'=>$grand,'code'=>$code,'is_subscription'=>$isSubOrder?1:0,'source'=>'web']);
       if ($o) {
+        $_SESSION['mlast_ref'] = $o['ref'];   // lets the buyer view their own order on thankyou.php
         /* Logged-in buyers: remember this shipping address for one-tap next time (deduped). */
         if ($cu && function_exists('address_save')) {
           @address_save($cu['user_id'] ?? '', $email, ['name'=>$name,'line1'=>trim($_POST['address'] ?? ''),
@@ -46,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'phone'=>trim($_POST['phone'] ?? ''),'is_default'=> $addr ? 0 : 1]);
         }
         if (function_exists('consent_record')) @consent_record($email, !empty($_POST['marketing']), 'checkout');
-        @queue_order_confirmation($email, $name, $o['ref'], $items, ['subtotal'=>$sub,'savings'=>$subSavings,'discount'=>$disc,'shipping'=>$ship,'total'=>$grand]);
+        @queue_order_confirmation($email, $name, $o['ref'], $items, ['subtotal'=>$sub,'savings'=>$subSavings,'discount'=>$disc + $qsav,'shipping'=>$ship,'total'=>$grand], false);
         $_SESSION['m_lead_email'] = $email;
         $l = mailer_db(); if ($l) { $st = mysqli_prepare($l, "update m_carts set status='recovered' where email=?"); mysqli_stmt_bind_param($st, 's', $email); @mysqli_stmt_execute($st); }
         if (function_exists('queue_welcome')) @queue_welcome($email, $name, 'checkout');
@@ -93,8 +94,8 @@ require __DIR__.'/inc/header.php';
           <div id="pp-err" class="auth-alert" style="display:none;margin-top:.7rem"></div>
           <p style="margin-top:.9rem;font-size:.82rem;color:var(--muted)">Prefer to reserve and pay later? <button type="submit" name="reserve" value="1" style="background:none;border:0;color:var(--forest);font-weight:700;cursor:pointer;text-decoration:underline;padding:0;font-family:inherit">Reserve this order</button></p>
         <?php else: ?>
-          <p class="co-paynote">&#128274; <b>PayPal</b> checkout activates the moment your PayPal keys are connected. Place your order now to reserve it at this price &mdash; you&rsquo;ll get an instant confirmation email.</p>
-          <button class="btn btn-teal" type="submit" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem">Place order &mdash; <?= money($grand) ?></button>
+          <p class="co-paynote">&#128274; Card &amp; <b>PayPal</b> checkout is opening shortly. Reserve your order now at this price &mdash; <b>you won&rsquo;t be charged yet</b>. We&rsquo;ll email you a secure link to complete payment, then it ships.</p>
+          <button class="btn btn-teal" type="submit" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem">Reserve my order &mdash; <?= money($grand) ?></button>
         <?php endif; ?>
         <p class="auth-fine">By placing your order you agree to our Terms &amp; Privacy Policy. These statements have not been evaluated by the FDA.</p>
       </div>

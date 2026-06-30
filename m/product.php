@@ -19,15 +19,15 @@ $related = products(" where product_id<>".(int)$p['product_id']." and price>0 an
       <form action="/m/add.php" method="get" class="buybox" id="buyForm">
         <input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>">
         <div class="popt">
+          <label class="popt-row popt-best">
+            <input type="radio" name="sub" value="1" checked>
+            <span class="popt-main"><b>Subscribe &amp; Save <span class="badge20">20% OFF</span> &middot; <span style="color:var(--forest)">Most popular</span></b><span class="popt-note">Delivered every 30 days · skip or cancel anytime</span></span>
+            <span class="popt-price"><span class="was"><?= money($p['price']) ?></span><?= money($p['price']*0.8) ?></span>
+          </label>
           <label class="popt-row">
-            <input type="radio" name="sub" value="0" checked>
+            <input type="radio" name="sub" value="0">
             <span class="popt-main"><b>One-time purchase</b><span class="popt-note">Ships once</span></span>
             <span class="popt-price"><?= money($p['price']) ?></span>
-          </label>
-          <label class="popt-row popt-best">
-            <input type="radio" name="sub" value="1">
-            <span class="popt-main"><b>Subscribe &amp; Save <span class="badge20">20% OFF</span></b><span class="popt-note">Delivered every 30 days · skip or cancel anytime</span></span>
-            <span class="popt-price"><span class="was"><?= money($p['price']) ?></span><?= money($p['price']*0.8) ?></span>
           </label>
         </div>
         <?php if(function_exists('qty_break_next')){ $qn=qty_break_next($p['product_id']); if($qn) echo '<p style="margin:.1rem 0 .7rem;font-size:.86rem;color:var(--forest);font-weight:600">&#128230; Buy '.(int)$qn['min_qty'].'+ and save '.(int)$qn['discount_pct'].'% &mdash; automatically at checkout.</p>'; } ?>

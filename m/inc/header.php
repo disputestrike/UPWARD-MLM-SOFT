@@ -28,6 +28,9 @@ $PTITLE = $PTITLE ?? '';
 <?php else: ?>
 <div class="promo">FREE SHIPPING OVER <b>$99</b> &nbsp;&#8226;&nbsp; 30-DAY MONEY-BACK GUARANTEE &nbsp;&#8226;&nbsp; HONEST RECOMMENDATIONS, ALWAYS</div>
 <?php endif; ?>
+<?php if (!empty($_SESSION['mref'])): $__amb = (int)(getenv('AMBASSADOR_WELCOME') ?: 10); ?>
+<div class="promo" style="background:var(--forest);color:#fff">&#127873; A friend sent you &mdash; your <b><?= $__amb ?>% welcome discount</b> applies automatically at checkout.</div>
+<?php endif; ?>
 <header>
   <div class="wrap bar">
     <a href="/m/index.php" class="logo">

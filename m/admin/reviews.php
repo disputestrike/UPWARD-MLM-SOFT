@@ -13,6 +13,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $l = db();
       $st = mysqli_prepare($l, "UPDATE m_reviews SET status=? WHERE id=?");
       mysqli_stmt_bind_param($st, 'si', $new, $rid); @mysqli_stmt_execute($st);
+    } elseif ($rid > 0 && $act === 'delete') {
+      $l = db();
+      $st = mysqli_prepare($l, "DELETE FROM m_reviews WHERE id=?");
+      mysqli_stmt_bind_param($st, 'i', $rid); @mysqli_stmt_execute($st);
     }
   }
   $f = isset($_GET['f']) ? '?f='.urlencode($_GET['f']) : '';
@@ -71,8 +75,9 @@ admin_pagehead('Reviews', $pending.' awaiting moderation. Approved reviews are e
           <form method="post" action="/m/admin/reviews.php?f=<?= esc($filter) ?>"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="id" value="<?= (int)$rv['id'] ?>"><button class="abtn ok" name="action" value="approve">Approve</button></form>
           <?php endif; ?>
           <?php if ($rv['status'] !== 'rejected'): ?>
-          <form method="post" action="/m/admin/reviews.php?f=<?= esc($filter) ?>"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="id" value="<?= (int)$rv['id'] ?>"><button class="abtn bad" name="action" value="reject">Reject</button></form>
+          <form method="post" action="/m/admin/reviews.php?f=<?= esc($filter) ?>" style="display:inline"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="id" value="<?= (int)$rv['id'] ?>"><button class="abtn bad" name="action" value="reject">Reject</button></form>
           <?php endif; ?>
+          <form method="post" action="/m/admin/reviews.php?f=<?= esc($filter) ?>" style="display:inline" onsubmit="return confirm('Delete this review permanently?')"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="id" value="<?= (int)$rv['id'] ?>"><button class="abtn" name="action" value="delete">Delete</button></form>
         </td>
       </tr>
     <?php endforeach; endif; ?>

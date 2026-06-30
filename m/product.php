@@ -6,7 +6,23 @@ require_once __DIR__.'/inc/reviews.php';
 require_once __DIR__.'/inc/offers.php';
 $img = pphoto($p); $pts = (int)ppoints($p);
 $related = products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by rand() limit 4 ");
+
+/* Product structured data (Google rich results): price + availability, and an aggregateRating
+   ONLY when real approved reviews exist (never fabricated). */
+$__base = ((!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off')?'https':'http').'://'.($_SERVER['HTTP_HOST']??'localhost');
+$__ld = [
+  '@context'=>'https://schema.org','@type'=>'Product',
+  'name'=>$p['product_name'],
+  'image'=>$__base.(strpos($img,'http')===0?'':'').$img,
+  'description'=>trim(mb_strimwidth(strip_tags($p['description'] ?? ''), 0, 300, '…')) ?: ('Premium third-party-tested '.$p['product_name'].' from Upward.'),
+  'brand'=>['@type'=>'Brand','name'=>'Upward'],
+  'offers'=>['@type'=>'Offer','priceCurrency'=>'USD','price'=>number_format((float)$p['price'],2,'.',''),
+    'availability'=>'https://schema.org/InStock','url'=>$__base.'/m/product.php?id='.(int)$p['product_id']],
+];
+$__sum = function_exists('reviews_summary') ? reviews_summary($p['product_id']) : null;
+if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'=>(string)$__sum['avg'],'reviewCount'=>(string)$__sum['count']];
 ?>
+<script type="application/ld+json"><?= json_encode($__ld, JSON_UNESCAPED_SLASHES) ?></script>
 <section><div class="wrap">
   <div style="font-size:.8rem;color:var(--gray);text-transform:uppercase;letter-spacing:.06em;margin-bottom:20px"><a href="/m/index.php">Home</a> / <a href="/m/shop.php">Shop</a> / <?= esc($p['product_name']) ?></div>
   <div class="pd">

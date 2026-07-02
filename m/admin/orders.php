@@ -19,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['act']??'')==='status') {
       $rq=mysqli_query($l,"SELECT ref FROM m_orders WHERE id=".(int)$oid." LIMIT 1"); $rref=($rq&&($rw=mysqli_fetch_assoc($rq)))?$rw['ref']:'';
       if($rref!==''){ @include_once __DIR__.'/../inc/commission.php';
         if($ns==='paid' && function_exists('commission_capture')){ $cr=@commission_capture($rref); if($cr && ($cr['status']??'')==='earned' && (float)$cr['amount']>0) $msg.=' Commission of '.money($cr['amount']).' credited to '.esc($cr['referrer_id']).'.'; }
+        if($ns==='paid' && function_exists('inventory_apply')){ if(@inventory_apply($rref)) $msg.=' Stock decremented.'; }
         if(($ns==='refunded'||$ns==='cancelled') && function_exists('commission_reverse')){ $cv=@commission_reverse($rref); if($cv && ($cv['status']??'')==='reversed' && (float)$cv['amount']>0) $msg.=' Commission of '.money($cv['amount']).' reversed for '.esc($cv['referrer_id']).'.'; }
       }
       if($ns==='shipped' && $tn!==''){ @include_once __DIR__.'/../inc/mailer.php';

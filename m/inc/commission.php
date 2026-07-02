@@ -166,6 +166,43 @@ function commission_capture($ref){
   } catch (\Throwable $e) { return null; }
 }
 
+/* Reverse a commission when its order is refunded or cancelled (the Terms promise this).
+ * pending -> just mark 'reversed' (nothing was credited); earned -> debit the wallet,
+ * write a reversal ledger row, mark 'reversed'. Idempotent via m_commissions.status. */
+function commission_reverse($ref){
+  try {
+    $l = commission_db(); if (!$l) return null;
+    $ref = trim((string)$ref); if ($ref === '') return null;
+    $eRef = mysqli_real_escape_string($l, $ref);
+    $q = @mysqli_query($l, "SELECT * FROM m_commissions WHERE order_ref='$eRef' LIMIT 1");
+    if (!$q || !($row=mysqli_fetch_assoc($q))) return null;
+    if ($row['status'] === 'pending') {
+      @mysqli_query($l, "UPDATE m_commissions SET status='reversed' WHERE order_ref='$eRef'");
+      $row['status'] = 'reversed'; return $row;
+    }
+    if ($row['status'] !== 'earned') return $row;            // none / already reversed
+    $rid = trim((string)$row['referrer_id']); $amt = (float)$row['amount'];
+    if ($rid === '' || $amt <= 0) return $row;
+    $w  = commission_wallet_for($row['referrer_type'] ?: commission_user_type($rid));
+    $eR = mysqli_real_escape_string($l, $rid);
+    @mysqli_query($l, "UPDATE {$w['wallet']} SET amount=amount-$amt WHERE user_id='$eR'");
+    /* reversal ledger row (debit) — mirrors commission_credit's insert */
+    $txn  = 'RV'.strtoupper(substr(md5($row['order_ref'].$rid), 0, 10));
+    $buy  = mysqli_real_escape_string($l, (string)$row['buyer_id']);
+    $oref = mysqli_real_escape_string($l, (string)$row['order_ref']);
+    $amtS = mysqli_real_escape_string($l, (string)$amt);
+    $desc = mysqli_real_escape_string($l, 'Commission reversed — order '.$row['order_ref'].' refunded/cancelled');
+    $today= date('Y-m-d');
+    $cols = "transaction_no,user_id,credit_amt,debit_amt,admin_charge,receiver_id,sender_id,receive_date,ttype,TranDescription,Cause,Remark,invoice_no,product_name,status,ewallet_used_by,current_url";
+    $vals = "'$txn','$eR','0','$amtS','0','$eR','$buy','$today','Commission Reversal','$desc','D2C refund','','$oref','Upward order','0','{$w['label']}','/m/'";
+    if ($w['ledger'] === 'credit_debit') { $cols = str_replace('admin_charge,', 'admin_charge,tds,', $cols); $vals = str_replace("'0','$eR'", "'0','','$eR'", $vals); }
+    @mysqli_query($l, "INSERT INTO {$w['ledger']} ($cols) VALUES ($vals)");
+    @mysqli_query($l, "UPDATE m_commissions SET status='reversed' WHERE order_ref='$eRef'");
+    $row['status'] = 'reversed';
+    return $row;
+  } catch (\Throwable $e) { return null; }
+}
+
 /* Stats for a customer/ambassador's own account view. */
 function commission_customer_stats($uid, $email=''){
   $out = ['referred'=>0,'earned'=>0.0,'pending'=>0.0,'wallet'=>0.0];

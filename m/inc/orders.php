@@ -21,6 +21,8 @@ function orders_db(){
   $have=[]; if(($q=@mysqli_query($l,"SHOW COLUMNS FROM m_orders"))) while($r=mysqli_fetch_assoc($q)) $have[$r['Field']]=1;
   if(!isset($have['tracking_number'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN tracking_number VARCHAR(120) DEFAULT '', ADD COLUMN carrier VARCHAR(60) DEFAULT '', ADD COLUMN shipped_at DATETIME NULL");
   if(!isset($have['utm_source'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN utm_source VARCHAR(120) DEFAULT '', ADD COLUMN utm_medium VARCHAR(120) DEFAULT '', ADD COLUMN utm_campaign VARCHAR(120) DEFAULT '', ADD COLUMN utm_content VARCHAR(120) DEFAULT '', ADD COLUMN utm_term VARCHAR(120) DEFAULT '', ADD COLUMN referrer VARCHAR(300) DEFAULT '', ADD COLUMN landing VARCHAR(200) DEFAULT ''");
+  if(!isset($have['paypal_order_id'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN paypal_order_id VARCHAR(64) DEFAULT '', ADD COLUMN paypal_capture_id VARCHAR(64) DEFAULT '', ADD KEY k_ppoid(paypal_order_id)");
+  if(!isset($have['stock_applied'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN stock_applied TINYINT DEFAULT 0");
   $ready = true; return $l;
 }
 function order_ref(){ return 'UP-'.strtoupper(bin2hex(random_bytes(4))); }
@@ -91,6 +93,22 @@ function create_order($o){
 
 /* $paid=true => a real confirmed/paid order. $paid=false => a reserved (not-yet-charged)
    order, e.g. the pre-PayPal reserve path — never call it "confirmed" or a "receipt". */
+/* Decrement product stock for a PAID order — exactly once (m_orders.stock_applied guard).
+   Never lets qty go below 0. Call whenever an order transitions to paid. */
+function inventory_apply($ref){
+  $l = orders_db(); if (!$l) return false;
+  $eRef = mysqli_real_escape_string($l, trim((string)$ref)); if ($eRef === '') return false;
+  /* atomically claim the flag; a second call finds 0 affected rows and stops */
+  @mysqli_query($l, "UPDATE m_orders SET stock_applied=1 WHERE ref='$eRef' AND stock_applied=0");
+  if (mysqli_affected_rows($l) < 1) return false;   // already applied (or no such order)
+  $q = @mysqli_query($l, "SELECT oi.product_id, oi.qty FROM m_order_items oi JOIN m_orders o ON o.id=oi.order_id WHERE o.ref='$eRef'");
+  if ($q) while ($r = mysqli_fetch_assoc($q)) {
+    $pid=(int)$r['product_id']; $n=max(0,(int)$r['qty']); if ($pid<=0 || $n<1) continue;
+    @mysqli_query($l, "UPDATE eshop_products SET qty = GREATEST(0, CAST(qty AS SIGNED) - $n) WHERE product_id=$pid");
+  }
+  return true;
+}
+
 function queue_order_confirmation($email,$name,$ref,$items,$t,$paid=true){
   $li='';
   foreach($items as $it){ $li.='<tr><td style="padding:7px 0;border-bottom:1px solid #efe7d6;font-family:Arial;font-size:14px;color:#3a463d">'.esc($it['name']).' &times; '.(int)$it['qty'].(!empty($it['sub'])?' <span style="color:#15573e">&middot; Subscribe &amp; Save</span>':'').'</td><td align="right" style="padding:7px 0;border-bottom:1px solid #efe7d6;font-family:Arial;font-size:14px;color:#1d2a23">$'.number_format($it['line'],2).'</td></tr>'; }

@@ -56,10 +56,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
     } else {
       $pid=(int)($_POST['product_id']??0);
-      if($pid>0){ $name=trim($_POST['product_name']??''); $price=(float)($_POST['price']??0); $sku=trim($_POST['sku']??''); $desc=(string)($_POST['description']??''); $cat=trim($_POST['category']??'');
+      if($pid>0){ $name=trim($_POST['product_name']??''); $price=(float)($_POST['price']??0); $sku=trim($_POST['sku']??''); $desc=(string)($_POST['description']??''); $cat=trim($_POST['category']??''); $stk=max(0,(int)($_POST['qty']??0));
         $im=product_image_upload();
-        if($im){ $st=mysqli_prepare($l,"UPDATE eshop_products SET product_name=?,price=?,sku=?,description=?,category=?,image=? WHERE product_id=?"); mysqli_stmt_bind_param($st,'ssssssi',$name,$price,$sku,$desc,$cat,$im,$pid); }
-        else    { $st=mysqli_prepare($l,"UPDATE eshop_products SET product_name=?,price=?,sku=?,description=?,category=? WHERE product_id=?"); mysqli_stmt_bind_param($st,'sdsssi',$name,$price,$sku,$desc,$cat,$pid); }
+        if($im){ $st=mysqli_prepare($l,"UPDATE eshop_products SET product_name=?,price=?,sku=?,description=?,category=?,qty=?,image=? WHERE product_id=?"); mysqli_stmt_bind_param($st,'sssssssi',$name,$price,$sku,$desc,$cat,$stk,$im,$pid); }
+        else    { $st=mysqli_prepare($l,"UPDATE eshop_products SET product_name=?,price=?,sku=?,description=?,category=?,qty=? WHERE product_id=?"); mysqli_stmt_bind_param($st,'sdsssii',$name,$price,$sku,$desc,$cat,$stk,$pid); }
         if(@mysqli_stmt_execute($st)) $msg='Saved.'; else { $msg='Could not save — please try again.'; $msgClass='bad'; } $id=$pid; }
     }
   }
@@ -94,7 +94,7 @@ if ($new) {
 /* ---------- EDIT one product (+ delete) ---------- */
 if ($id > 0) {
   $l = db(); $p = null;
-  if ($l) { $st = mysqli_prepare($l, "SELECT product_id,product_name,price,sku,category,description FROM eshop_products WHERE product_id=? LIMIT 1");
+  if ($l) { $st = mysqli_prepare($l, "SELECT product_id,product_name,price,sku,category,description,qty FROM eshop_products WHERE product_id=? LIMIT 1");
     mysqli_stmt_bind_param($st,'i',$id); mysqli_stmt_execute($st); $p = mysqli_fetch_assoc(mysqli_stmt_get_result($st)) ?: null; }
   if (!$p) { admin_pagehead('Product not found'); echo '<div class="adm-panel"><p class="adm-empty">No product with ID '.(int)$id.'.</p><p style="margin-top:12px"><a class="btn btn-out" href="/m/admin/products.php">&larr; Back</a></p></div>'; admin_foot(); exit; }
   admin_pagehead('Edit product #'.(int)$p['product_id'], 'Update the storefront name, price, SKU, category and description.');
@@ -110,6 +110,7 @@ if ($id > 0) {
         <label class="field"><span>Price (USD)</span><input type="number" name="price" step="0.01" min="0" value="<?= esc(number_format((float)$p['price'],2,'.','')) ?>" required></label>
         <label class="field"><span>SKU</span><input type="text" name="sku" value="<?= esc($p['sku'] ?? '') ?>"></label>
         <label class="field"><span>Category</span><input type="text" name="category" value="<?= esc($p['category'] ?? '') ?>"></label>
+        <label class="field"><span>Stock <span class="adm-muted">(0 = out of stock)</span></span><input type="number" name="qty" min="0" value="<?= (int)($p['qty'] ?? 0) ?>"></label>
       </div>
       <label class="field"><span>Description</span><textarea name="description" rows="8"><?= esc($p['description']) ?></textarea></label>
       <label class="field"><span>Product image <span class="adm-muted">(JPG/PNG/WebP, up to 6&nbsp;MB — leave blank to keep current)</span></span>

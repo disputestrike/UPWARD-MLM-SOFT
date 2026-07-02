@@ -32,6 +32,7 @@ function a_pill($status){
 function a_nav(){
   return [
     'Dashboard'     => ['/m/admin/dashboard.php',     'dashboard'],
+    'Finance'       => ['/m/admin/finance.php',        'finance'],
     'Customers'     => ['/m/admin/customers.php',     'customers'],
     'Affiliates'    => ['/m/admin/affiliates.php',    'affiliates'],
     'Commission'    => ['/m/admin/commission.php',     'commission'],

@@ -98,12 +98,16 @@ function resend_send($to, $name, $subject, $html){
 }
 
 /* Queue a message (idempotent on dedupe_key). Returns true if newly queued.
-   $delayDays > 0 schedules the send for the future (multi-touch sequences). */
+   $delayDays > 0 schedules the send for the future (multi-touch sequences).
+   TRANSACTIONAL flows (receipts, order/shipping updates, password reset, verify)
+   always send — a marketing opt-out must never block them. Suppression applies
+   to marketing flows only (welcome, winback, broadcast, etc.). */
 function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDays=0){
   $l = mailer_db(); if (!$l) return false;
   $to = strtolower(trim($to));
   if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
-  if (is_suppressed($to)) return false;
+  static $transactional = ['order_confirmation'=>1,'order_reserved'=>1,'shipping'=>1,'password_reset'=>1,'verify'=>1,'payout'=>1];
+  if (!isset($transactional[$flow]) && is_suppressed($to)) return false;
   $html = str_replace('{{UNSUB}}', unsub_url($to), $html);
   $delayDays = max(0, (int)$delayDays);
   $st = mysqli_prepare($l, "insert ignore into m_email_queue (to_email,to_name,flow,subject,html,dedupe_key,scheduled_at) values (?,?,?,?,?,?, DATE_ADD(NOW(), INTERVAL ? DAY))");

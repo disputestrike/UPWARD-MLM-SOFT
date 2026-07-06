@@ -18,6 +18,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $st = mysqli_prepare($L, "DELETE FROM guest_registration WHERE user_id=?");
       mysqli_stmt_bind_param($st, 's', $uid); @mysqli_stmt_execute($st);
       header('Location: /m/admin/customers.php?deleted=1'); exit;
+    } elseif ($do === 'wallet' && $uid !== '') {
+      /* Manual wallet credit/debit with an audited ledger row (goodwill credit, correction). */
+      $amt = round((float)($_POST['amount'] ?? 0), 2);
+      $note = trim((string)($_POST['note'] ?? ''));
+      if ($amt != 0.0 && abs($amt) <= 10000) {
+        $eU = mysqli_real_escape_string($L, $uid);
+        $q = @mysqli_query($L, "SELECT id FROM guest_e_wallet WHERE user_id='$eU' LIMIT 1");
+        if ($q && mysqli_num_rows($q)) @mysqli_query($L, "UPDATE guest_e_wallet SET amount=amount+($amt) WHERE user_id='$eU'");
+        else @mysqli_query($L, "INSERT INTO guest_e_wallet (user_id,amount,status) VALUES ('$eU',$amt,0)");
+        $txn = 'AD'.strtoupper(substr(md5($uid.microtime(true)), 0, 10));
+        $desc = mysqli_real_escape_string($L, 'Admin adjustment: '.($note !== '' ? $note : ($amt > 0 ? 'manual credit' : 'manual debit')));
+        $cr = $amt > 0 ? $amt : 0; $db = $amt < 0 ? abs($amt) : 0; $today = date('Y-m-d');
+        @mysqli_query($L, "INSERT INTO guest_credit_debit (transaction_no,user_id,credit_amt,debit_amt,admin_charge,receiver_id,sender_id,receive_date,ttype,TranDescription,Cause,Remark,invoice_no,product_name,status,ewallet_used_by,current_url)
+          VALUES ('$txn','$eU','$cr','$db','0','$eU','ADMIN','$today','Admin Adjustment','$desc','manual','','','','0','Income Wallet','/m/admin/')");
+        header('Location: /m/admin/customers.php?id='.urlencode($uid).'&saved=1'); exit;
+      }
+      header('Location: /m/admin/customers.php?id='.urlencode($uid)); exit;
     }
   }
 }
@@ -63,6 +80,14 @@ if ($id !== '') {
         <form method="post" action="/m/admin/customers.php" style="margin-top:.6rem" onsubmit="return confirm('Delete this customer permanently? This cannot be undone.')">
           <input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="do" value="delete"><input type="hidden" name="user_id" value="<?= esc($c['user_id']) ?>">
           <button class="btn" type="submit" style="background:#a3382b;border-color:#a3382b">Delete customer</button>
+        </form>
+      </details>
+      <details style="margin-top:.6rem"><summary style="cursor:pointer;font-weight:600;font-size:.88rem;color:var(--forest)">Adjust wallet</summary>
+        <form method="post" action="/m/admin/customers.php?id=<?= urlencode($c['user_id']) ?>" style="margin-top:.6rem;display:grid;gap:.5rem;max-width:320px" onsubmit="return confirm('Apply this wallet adjustment?')">
+          <input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="do" value="wallet"><input type="hidden" name="user_id" value="<?= esc($c['user_id']) ?>">
+          <input name="amount" type="number" step="0.01" placeholder="Amount (+credit / -debit)" required>
+          <input name="note" placeholder="Reason (goes on the ledger)">
+          <button class="btn" type="submit">Apply adjustment</button>
         </form>
       </details>
     </div>

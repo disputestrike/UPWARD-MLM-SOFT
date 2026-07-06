@@ -36,6 +36,7 @@ function a_nav(){
     'Customers'     => ['/m/admin/customers.php',     'customers'],
     'Affiliates'    => ['/m/admin/affiliates.php',    'affiliates'],
     'Commission'    => ['/m/admin/commission.php',     'commission'],
+    'Payouts'       => ['/m/admin/payouts.php',         'payouts'],
     'Orders'        => ['/m/admin/orders.php',        'orders'],
     'Products'      => ['/m/admin/products.php',       'products'],
     'Reviews'       => ['/m/admin/reviews.php',        'reviews'],

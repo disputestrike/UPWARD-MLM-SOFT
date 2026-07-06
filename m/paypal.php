@@ -9,7 +9,10 @@ header('Content-Type: application/json; charset=utf-8');
 $action = $_GET['action'] ?? '';
 if (!paypal_ready()) { echo json_encode(['ok'=>false,'error'=>'PayPal is not configured yet.']); exit; }
 
-$t = cart_compute();
+/* Destination state for home-state sales tax: captured at create (from the checkout form),
+   reused at capture so the charged and stored amounts always match. */
+if ($action === 'create') $_SESSION['mtax_state'] = substr(strtoupper(trim((string)($_POST['state'] ?? ''))), 0, 8);
+$t = cart_compute($_SESSION['mtax_state'] ?? '');
 if (!$t['items']) { echo json_encode(['ok'=>false,'error'=>'Your bag is empty.']); exit; }
 
 if ($action === 'create') {
@@ -45,7 +48,7 @@ if ($action === 'capture') {
 
   $o = create_order(['email'=>$email,'name'=>$name,'address'=>$addr,'user_id'=>$cu['user_id'] ?? '',
     'items'=>$t['items'],'subtotal'=>$t['subtotal'],'discount'=>$t['discount']+$t['savings']+($t['qty_savings']??0),
-    'shipping'=>$t['shipping'],'total'=>$capturedAmt,'code'=>$t['code'],'is_subscription'=>$t['is_subscription'],'source'=>'paypal']);
+    'shipping'=>$t['shipping'],'tax'=>$t['tax']??0,'tax_state'=>$t['tax_state']??'','total'=>$capturedAmt,'code'=>$t['code'],'is_subscription'=>$t['is_subscription'],'source'=>'paypal']);
   if (!$o) { echo json_encode(['ok'=>false,'error'=>'Order could not be saved.']); exit; }
   $_SESSION['mlast_ref'] = $o['ref'];
 

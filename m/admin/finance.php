@@ -22,6 +22,8 @@ $commRev    = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions W
 $payoutReq  = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_payout_requests WHERE status IN ('requested','approved')");
 $nPayoutReq = (int)  a_scalar("SELECT COUNT(*) FROM m_payout_requests WHERE status IN ('requested','approved')");
 
+$taxCollected = (float)a_scalar("SELECT IFNULL(SUM(tax),0) FROM m_orders WHERE status IN $PAID");
+$errors7d = (int)a_scalar("SELECT COUNT(*) FROM m_errors WHERE created_at >= (NOW() - INTERVAL 7 DAY)");
 $subActive  = (int)  a_scalar("SELECT COUNT(*) FROM m_subscriptions WHERE status='active'");
 $subRunRate = (float)a_scalar("SELECT IFNULL(SUM(price*qty*0.8),0) FROM m_subscriptions WHERE status='active'"); // 20% S&S price
 
@@ -50,6 +52,8 @@ admin_pagehead('Finance','Real collected revenue, liabilities, and what drives t
   <?php fcard('Commission pending', money($commPend), 'earns when orders are paid'); ?>
   <?php fcard('Commission reversed', money($commRev)); ?>
   <?php fcard('Payout requests open', money($payoutReq), $nPayoutReq.' requests to fulfil'); ?>
+  <?php fcard('Sales tax collected', money($taxCollected), (getenv('TAX_RATE') ? strtoupper((string)getenv('TAX_STATE')).' @ '.getenv('TAX_RATE').'%' : 'tax engine dormant — set TAX_STATE/TAX_RATE')); ?>
+  <?php fcard('Fatal errors (7d)', $errors7d === 0 ? '0 ✓' : (string)$errors7d, $errors7d === 0 ? 'no fatals recorded' : 'investigate m_errors'); ?>
   <?php fcard('Subscription run-rate', money($subRunRate).'/mo', $subActive.' active subscriptions'); ?>
 </div>
 

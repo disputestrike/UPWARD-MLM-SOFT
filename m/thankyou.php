@@ -56,6 +56,7 @@ require __DIR__.'/inc/header.php';
     <div class="line" style="margin-top:.7rem"><span>Subtotal</span><b><?= money($order['subtotal']) ?></b></div>
     <?php if ($order['discount']>0): ?><div class="line" style="color:var(--forest)"><span>Savings</span><b>&minus;<?= money($order['discount']) ?></b></div><?php endif; ?>
     <div class="line"><span>Shipping</span><b><?= $order['shipping']==0?'FREE':money($order['shipping']) ?></b></div>
+    <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="line"><span>Sales tax<?= !empty($order['tax_state'])?' ('.esc($order['tax_state']).')':'' ?></span><b><?= money($order['tax']) ?></b></div><?php endif; ?>
     <div class="tot"><span>Total</span><span><?= money($order['total']) ?></span></div>
     <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:1rem" href="/m/account.php">View in my account</a>
   </div>

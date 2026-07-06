@@ -96,6 +96,7 @@ require __DIR__.'/inc/header.php';
     <div class="ord-row" style="margin-top:.6rem"><span>Subtotal</span><b><?= money($order['subtotal']) ?></b></div>
     <?php if((float)$order['discount']>0): ?><div class="ord-row" style="color:var(--clay)"><span>Discount<?= $order['code']?' ('.esc($order['code']).')':'' ?></span><b>&minus;<?= money($order['discount']) ?></b></div><?php endif; ?>
     <div class="ord-row"><span>Shipping</span><b><?= ((float)$order['shipping']==0)?'FREE':money($order['shipping']) ?></b></div>
+    <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="ord-row"><span>Sales tax<?= !empty($order['tax_state'])?' ('.esc($order['tax_state']).')':'' ?></span><b><?= money($order['tax']) ?></b></div><?php endif; ?>
     <div class="ord-row" style="font-family:'Fraunces';font-weight:600;font-size:1.1rem;color:var(--ink)"><span>Total</span><b><?= money($order['total']) ?></b></div>
   </div>
 

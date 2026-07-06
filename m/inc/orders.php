@@ -23,12 +23,26 @@ function orders_db(){
   if(!isset($have['utm_source'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN utm_source VARCHAR(120) DEFAULT '', ADD COLUMN utm_medium VARCHAR(120) DEFAULT '', ADD COLUMN utm_campaign VARCHAR(120) DEFAULT '', ADD COLUMN utm_content VARCHAR(120) DEFAULT '', ADD COLUMN utm_term VARCHAR(120) DEFAULT '', ADD COLUMN referrer VARCHAR(300) DEFAULT '', ADD COLUMN landing VARCHAR(200) DEFAULT ''");
   if(!isset($have['paypal_order_id'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN paypal_order_id VARCHAR(64) DEFAULT '', ADD COLUMN paypal_capture_id VARCHAR(64) DEFAULT '', ADD KEY k_ppoid(paypal_order_id)");
   if(!isset($have['stock_applied'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN stock_applied TINYINT DEFAULT 0");
+  if(!isset($have['tax'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN tax DECIMAL(10,2) DEFAULT 0, ADD COLUMN tax_state VARCHAR(8) DEFAULT ''");
+  /* subscriptions table lives here (NOT inside create_order) so DDL never breaks the order transaction */
+  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_subscriptions (id INT AUTO_INCREMENT PRIMARY KEY, user_id VARCHAR(110) DEFAULT '', email VARCHAR(190), product_id INT, qty INT DEFAULT 1, interval_days INT DEFAULT 30, price DECIMAL(10,2) DEFAULT 0, status VARCHAR(20) DEFAULT 'active', next_ship DATE, provider VARCHAR(40) DEFAULT '', provider_ref VARCHAR(120) DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, cancel_reason VARCHAR(190), canceled_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $ready = true; return $l;
 }
 function order_ref(){ return 'UP-'.strtoupper(bin2hex(random_bytes(4))); }
 
-/* Single source of truth for cart math — used by checkout, PayPal, and (future) cart. */
-function cart_compute(){
+/* Sales tax: home-state nexus model. Set TAX_STATE (e.g. "TX") + TAX_RATE (e.g. "8.25")
+   and orders shipping to that state get taxed on the discounted product total (not shipping).
+   Both unset (the default) => 0 tax everywhere: identical behavior to before. */
+function tax_rate_for($state){
+  $cfgState = strtoupper(trim((string)getenv('TAX_STATE')));
+  $rate = (float)getenv('TAX_RATE');
+  if ($cfgState === '' || $rate <= 0) return 0.0;
+  return (strtoupper(trim((string)$state)) === $cfgState) ? $rate : 0.0;
+}
+
+/* Single source of truth for cart math — used by checkout, PayPal, and (future) cart.
+   $state = destination state (2-letter) when known; '' computes without tax. */
+function cart_compute($state=''){
   @include_once __DIR__.'/offers.php';
   $cart=$_SESSION['mcart']??[]; $subs=$_SESSION['msub']??[];
   $items=[]; $sub=0; $sav=0; $qsav=0;
@@ -48,8 +62,10 @@ function cart_compute(){
   /* Ambassador-referred friend (arrived via a ?ref= link or an ambassador code) gets an automatic welcome discount. */
   if(!empty($_SESSION['mref'])){ $ambPct=(int)(getenv('AMBASSADOR_WELCOME')?:10); $ambDisc=round($net*$ambPct/100,2);
     if($ambDisc>$disc){ $disc=$ambDisc; if(!isset($V[$code])) $code='FRIEND'.$ambPct; } }
-  $grand=max(0,$net-$disc)+$ship;
-  return ['items'=>$items,'subtotal'=>$sub,'savings'=>$sav,'qty_savings'=>$qsav,'discount'=>$disc,'shipping'=>$ship,'total'=>$grand,'is_subscription'=>!empty($subs)?1:0,'code'=>$code];
+  $taxRate=tax_rate_for($state);
+  $tax=$taxRate>0 ? round(max(0,$net-$disc)*$taxRate/100,2) : 0.0;
+  $grand=max(0,$net-$disc)+$ship+$tax;
+  return ['items'=>$items,'subtotal'=>$sub,'savings'=>$sav,'qty_savings'=>$qsav,'discount'=>$disc,'shipping'=>$ship,'tax'=>$tax,'tax_state'=>($tax>0?strtoupper(trim((string)$state)):''),'total'=>$grand,'is_subscription'=>!empty($subs)?1:0,'code'=>$code];
 }
 
 /* $o: email,name,phone,address,user_id,items[{product_id,name,qty,price,sub,line}],subtotal,discount,shipping,total,code,is_subscription,source */
@@ -57,17 +73,21 @@ function create_order($o){
   $l = orders_db(); if (!$l) return null;
   $ref = order_ref();
   $uid=(string)($o['user_id']??''); $em=strtolower(trim($o['email'])); $nm=(string)($o['name']??''); $ph=(string)($o['phone']??''); $ad=(string)($o['address']??'');
-  $sub=(float)$o['subtotal']; $dis=(float)($o['discount']??0); $shp=(float)($o['shipping']??0); $tot=(float)$o['total'];
+  $sub=(float)$o['subtotal']; $dis=(float)($o['discount']??0); $shp=(float)($o['shipping']??0); $tax=(float)($o['tax']??0); $txs=(string)($o['tax_state']??''); $tot=(float)$o['total'];
   $code=(string)($o['code']??''); $isSub=(int)($o['is_subscription']??0); $src=(string)($o['source']??'web');
-  $st=mysqli_prepare($l,"insert into m_orders (ref,user_id,email,name,phone,address,subtotal,discount,shipping,total,code,is_subscription,source) values (?,?,?,?,?,?,?,?,?,?,?,?,?)");
-  mysqli_stmt_bind_param($st,'ssssssddddsis',$ref,$uid,$em,$nm,$ph,$ad,$sub,$dis,$shp,$tot,$code,$isSub,$src);
-  if(!mysqli_stmt_execute($st)) return null;
+  /* Atomic: the order header + its line items land together or not at all. */
+  @mysqli_begin_transaction($l);
+  $st=mysqli_prepare($l,"insert into m_orders (ref,user_id,email,name,phone,address,subtotal,discount,shipping,tax,tax_state,total,code,is_subscription,source) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+  mysqli_stmt_bind_param($st,'ssssssddddsdsis',$ref,$uid,$em,$nm,$ph,$ad,$sub,$dis,$shp,$tax,$txs,$tot,$code,$isSub,$src);
+  if(!mysqli_stmt_execute($st)){ @mysqli_rollback($l); return null; }
   $oid=mysqli_insert_id($l);
   foreach(($o['items']??[]) as $it){
     $pid=(int)($it['product_id']??0); $inm=(string)($it['name']??''); $q=(int)($it['qty']??1); $pr=(float)($it['price']??0); $is=(int)($it['sub']??0);
     $is2=mysqli_prepare($l,"insert into m_order_items (order_id,product_id,name,qty,price,is_sub) values (?,?,?,?,?,?)");
-    mysqli_stmt_bind_param($is2,'iisidi',$oid,$pid,$inm,$q,$pr,$is); @mysqli_stmt_execute($is2);
+    mysqli_stmt_bind_param($is2,'iisidi',$oid,$pid,$inm,$q,$pr,$is);
+    if(!@mysqli_stmt_execute($is2)){ @mysqli_rollback($l); return null; }
   }
+  @mysqli_commit($l);
   /* Persist first-touch marketing attribution onto the order (which channel earned this sale). */
   $a = function_exists('attribution') ? attribution() : [];
   if ($a) {
@@ -77,8 +97,7 @@ function create_order($o){
     if($ua){ mysqli_stmt_bind_param($ua,'sssssssi',$us,$um,$uc,$uco,$ut,$rf,$ld,$oid); @mysqli_stmt_execute($ua); }
   }
   /* Subscribe & Save -> create real recurring subscription records (one per sub item).
-     The reusable payment token + scheduled re-bill are attached on payment capture / by the biller. */
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_subscriptions (id INT AUTO_INCREMENT PRIMARY KEY, user_id VARCHAR(110) DEFAULT '', email VARCHAR(190), product_id INT, qty INT DEFAULT 1, interval_days INT DEFAULT 30, price DECIMAL(10,2) DEFAULT 0, status VARCHAR(20) DEFAULT 'active', next_ship DATE, provider VARCHAR(40) DEFAULT '', provider_ref VARCHAR(120) DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, cancel_reason VARCHAR(190), canceled_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+     Table is ensured in orders_db(); the reusable payment token attaches on capture. */
   foreach (($o['items']??[]) as $it) { if (empty($it['sub'])) continue;
     $sp=(int)($it['product_id']??0); $sq=(int)($it['qty']??1); $spr=(float)($it['price']??0);
     $ss=mysqli_prepare($l,"INSERT INTO m_subscriptions (user_id,email,product_id,qty,interval_days,price,status,next_ship,provider) VALUES (?,?,?,?,30,?,'active',DATE_ADD(CURDATE(),INTERVAL 30 DAY),?)");
@@ -121,6 +140,7 @@ function queue_order_confirmation($email,$name,$ref,$items,$t,$paid=true){
     .(($t['savings']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#15573e">Subscribe &amp; Save: &minus;$'.number_format($t['savings'],2).'</p>':'')
     .(($t['discount']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#a8623f">Discount: &minus;$'.number_format($t['discount'],2).'</p>':'')
     .'<p style="margin:0 0 5px;font-size:14px">Shipping: '.($t['shipping']==0?'FREE':'$'.number_format($t['shipping'],2)).'</p>'
+    .(($t['tax']??0)>0?'<p style="margin:0 0 5px;font-size:14px">Sales tax'.(!empty($t['tax_state'])?' ('.esc($t['tax_state']).')':'').': $'.number_format($t['tax'],2).'</p>':'')
     .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1d2a23">Total: $'.number_format($t['total'],2).'</p>'
     .($paid
       ? '<p style="margin:0 0 14px">We&rsquo;ll email tracking as soon as it ships. And remember &mdash; every order funds a meal and plants a tree through <b>Upward Revive</b>. Feel the lift, pass it on.</p>'

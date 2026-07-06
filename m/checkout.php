@@ -35,9 +35,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     else {
       $name = trim(($_POST['fname'] ?? '').' '.($_POST['lname'] ?? ''));
       $address = trim(($_POST['address'] ?? '').', '.($_POST['city'] ?? '').' '.($_POST['state'] ?? '').' '.($_POST['zip'] ?? ''), ', ');
+      /* recompute WITH the destination state so home-state sales tax applies (no-op when TAX_RATE unset) */
+      $tx = cart_compute(trim($_POST['state'] ?? ''));
+      $disc=$tx['discount']; $ship=$tx['shipping']; $grand=$tx['total']; $qsav=$tx['qty_savings'];
       $o = create_order(['email'=>$email,'name'=>$name,'phone'=>trim($_POST['phone'] ?? ''),'address'=>$address,
         'user_id'=>$cu['user_id'] ?? '','items'=>$items,'subtotal'=>$sub,'discount'=>$disc + $subSavings + $qsav,
-        'shipping'=>$ship,'total'=>$grand,'code'=>$code,'is_subscription'=>$isSubOrder?1:0,'source'=>'web']);
+        'shipping'=>$ship,'tax'=>$tx['tax'],'tax_state'=>$tx['tax_state'],'total'=>$grand,'code'=>$code,'is_subscription'=>$isSubOrder?1:0,'source'=>'web']);
       if ($o) {
         $_SESSION['mlast_ref'] = $o['ref'];   // lets the buyer view their own order on thankyou.php
         /* Logged-in buyers: remember this shipping address for one-tap next time (deduped). */
@@ -47,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'phone'=>trim($_POST['phone'] ?? ''),'is_default'=> $addr ? 0 : 1]);
         }
         if (function_exists('consent_record')) @consent_record($email, !empty($_POST['marketing']), 'checkout');
-        @queue_order_confirmation($email, $name, $o['ref'], $items, ['subtotal'=>$sub,'savings'=>$subSavings,'discount'=>$disc + $qsav,'shipping'=>$ship,'total'=>$grand], false);
+        @queue_order_confirmation($email, $name, $o['ref'], $items, ['subtotal'=>$sub,'savings'=>$subSavings,'discount'=>$disc + $qsav,'shipping'=>$ship,'tax'=>$tx['tax'],'tax_state'=>$tx['tax_state'],'total'=>$grand], false);
         $_SESSION['m_lead_email'] = $email;
         $l = mailer_db(); if ($l) { $st = mysqli_prepare($l, "update m_carts set status='recovered' where email=?"); mysqli_stmt_bind_param($st, 's', $email); @mysqli_stmt_execute($st); }
         if (function_exists('queue_welcome')) @queue_welcome($email, $name, 'checkout');
@@ -111,6 +114,7 @@ require __DIR__.'/inc/header.php';
         <?php if ($qsav>0): ?><div class="line" style="color:var(--forest)"><span>Bulk savings</span><b>&minus;<?= money($qsav) ?></b></div><?php endif; ?>
         <?php if ($disc>0): ?><div class="line" style="color:var(--clay)"><span>Discount (<?= esc($code) ?>)</span><b>&minus;<?= money($disc) ?></b></div><?php endif; ?>
         <div class="line"><span>Shipping</span><b><?= $ship==0?'FREE':money($ship) ?></b></div>
+        <?php if (function_exists('tax_rate_for') && (float)getenv('TAX_RATE') > 0): ?><div class="line" style="color:var(--muted);font-size:.85rem"><span>Sales tax (<?= esc(strtoupper((string)getenv('TAX_STATE'))) ?> addresses)</span><b>added at confirmation</b></div><?php endif; ?>
         <div class="tot"><span>Total</span><span><?= money($grand) ?></span></div>
         <p style="font-size:.78rem;color:var(--muted);margin-top:.9rem">&#128274; Secure checkout &middot; 30-day money-back &middot; every order gives back via Upward Revive.</p>
       </div>
@@ -122,7 +126,7 @@ require __DIR__.'/inc/header.php';
 <script>
 if(window.paypal){paypal.Buttons({
   style:{color:'gold',shape:'pill',label:'paypal',height:48},
-  createOrder:function(){return fetch('/m/paypal.php?action=create',{method:'POST'}).then(function(r){return r.json();}).then(function(d){return d.id;});},
+  createOrder:function(){var st=(document.querySelector('input[name=state]')||{}).value||'';return fetch('/m/paypal.php?action=create',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'state='+encodeURIComponent(st)}).then(function(r){return r.json();}).then(function(d){return d.id;});},
   onApprove:function(data){return fetch('/m/paypal.php?action=capture&order='+encodeURIComponent(data.orderID),{method:'POST'}).then(function(r){return r.json();}).then(function(d){if(d.ok){if(window.upwTrack)upwTrack('Purchase',{});location.href='/m/thankyou.php?ref='+encodeURIComponent(d.ref);}else{var e=document.getElementById('pp-err');e.style.display='block';e.textContent=d.error||'Payment could not be completed.';}});},
   onError:function(){var e=document.getElementById('pp-err');if(e){e.style.display='block';e.textContent='Payment error — please try again.';}}
 }).render('#paypal-buttons');}

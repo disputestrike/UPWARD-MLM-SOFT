@@ -1,7 +1,19 @@
 # 07 — PROOF OF WORK (Phase 5; all evidence gathered live this run)
 
+## 0. Apex-100 wave (post-docs push toward GO — all proven live)
+| Proof | Result |
+|---|---|
+| Unit suite (`php tests/unit_test.php`) | **11/11 PASS** (tax dormancy/matching/math contract, commission rate default+override) |
+| Smoke suite (`sh tests/smoke.sh`) | **17/17 PASS** (public 200s, gated 302s, seeder 403, content truth, healthcheck) |
+| Tax E2E | CA order tax $0; TX order tax **$3.91 = 8.25% of the DISCOUNTED $47.40** (bulk 5% applied first — correct base); stored on order (tax=3.91, state=TX, total=58.26); email shows "Sales tax (TX): $3.91"; env cleared → $0 (dormant) |
+| Payout fulfilment E2E (admin HTTP) | wallet $50 → mark-paid $30 → wallet $20, status=paid + paid_at, ledger "Payout debit=30"; **double-pay blocked ("Already paid"), wallet unchanged** |
+| Password-reset K2 (was PARTIAL) | **PASS** — register → forgot → token → reset → login with NEW password (account 200); old password rejected; used token rejected |
+| Load sanity (ab, in-container, Windows VM) | homepage 300req c=10: **0 errors, p95 1.97s, 9 rps**; PDP: p95 0.91s, 14 rps ("failures"=Length variance from rand(), Connect/Receive/Exceptions all 0) |
+| Fatal-error tracker | shutdown handler → m_errors + finance tile (code-verified; no fatals to capture — every page clean) |
+| health.php?deep=1 | env-presence ✓/✗ report + launch warnings + app/db ping (no values printed) |
+
 ## 1. Static
-- `php -l` across ALL 70 storefront files (single-exec sweep at HEAD 5671f61): **70 files, 0 failures** (exit 0).
+- `php -l` across ALL 70+ storefront files (single-exec sweep, re-run after Apex-100 wave): **0 failures** (exit 0).
 - display_errors off in prod path (m/inc/lib.php:8); page-source error grep on index/product/cart = **0 leaked warnings**.
 
 ## 2. Unit + integration

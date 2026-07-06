@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-unit:
+    runs-on: ubuntu-latest
+    container: php:7.4-cli
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lint every storefront + root PHP file
+        run: |
+          set -e
+          FAIL=0
+          for f in $(find m lib razorpay -name '*.php' 2>/dev/null; ls *.php 2>/dev/null); do
+            php -l "$f" > /dev/null 2>&1 || { echo "LINT FAIL: $f"; php -l "$f" || true; FAIL=$((FAIL+1)); }
+          done
+          echo "lint failures: $FAIL"
+          [ "$FAIL" -eq 0 ]
+
+      - name: Unit tests (money math, no DB)
+        run: php tests/unit_test.php

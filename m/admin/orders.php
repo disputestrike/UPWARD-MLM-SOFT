@@ -3,6 +3,19 @@
 require_once __DIR__.'/inc.php';
 admin_guard();
 
+/* CSV export — stream before any HTML */
+if (($_GET['export'] ?? '') === 'csv') {
+  $l = db();
+  header('Content-Type: text/csv; charset=utf-8');
+  header('Content-Disposition: attachment; filename="upward-orders-'.date('Ymd').'.csv"');
+  $out = fopen('php://output', 'w');
+  fputcsv($out, ['ref','status','email','name','subtotal','discount','shipping','tax','total','code','subscription','source','utm_source','utm_campaign','created_at']);
+  if ($l && ($q = @mysqli_query($l, "SELECT ref,status,email,name,subtotal,discount,shipping,tax,total,code,is_subscription,source,utm_source,utm_campaign,created_at FROM m_orders ORDER BY id DESC"))) {
+    while ($r = mysqli_fetch_assoc($q)) fputcsv($out, [$r['ref'],$r['status'],$r['email'],$r['name'],$r['subtotal'],$r['discount'],$r['shipping'],$r['tax'],$r['total'],$r['code'],$r['is_subscription'],$r['source'],$r['utm_source'],$r['utm_campaign'],$r['created_at']]);
+  }
+  fclose($out); exit;
+}
+
 $id = trim($_GET['id'] ?? '');
 $msg = '';
 if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['act']??'')==='status') {

@@ -35,6 +35,23 @@ if (PHP_SAPI !== 'cli' && empty($_SESSION['m_attr'])) {
 }
 function attribution(){ return $_SESSION['m_attr'] ?? []; }
 
+/* Fatal-error tracker: any fatal on any page is recorded to m_errors so the operator
+   SEES breakage instead of hearing about it from customers. Never throws, never blocks. */
+if (PHP_SAPI !== 'cli') register_shutdown_function(function(){
+  $e = error_get_last();
+  if (!$e || !in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) return;
+  try {
+    $l = db(); if (!$l) return;
+    @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_errors (id INT AUTO_INCREMENT PRIMARY KEY, url VARCHAR(300), message VARCHAR(500), file VARCHAR(300), line INT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, KEY k_created(created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $st = @mysqli_prepare($l, "INSERT INTO m_errors (url,message,file,line) VALUES (?,?,?,?)");
+    if ($st) {
+      $u = substr((string)($_SERVER['REQUEST_URI'] ?? 'cli'), 0, 300);
+      $m = substr((string)$e['message'], 0, 500); $f = substr((string)$e['file'], 0, 300); $ln = (int)$e['line'];
+      mysqli_stmt_bind_param($st, 'sssi', $u, $m, $f, $ln); @mysqli_stmt_execute($st);
+    }
+  } catch (\Throwable $t) { /* never break the page over logging */ }
+});
+
 /* --- self-contained DB layer (env-aware for Railway, Docker defaults) --- */
 /* Resolve DB settings from ANY common env scheme: our DB_ vars, Railway's MYSQL_ vars,
    or a connection URL (DATABASE_URL / MYSQL_URL). Falls back to the local Docker defaults. */

@@ -9,6 +9,21 @@ $cu = current_user();
 $addrList = addresses_for($cu['user_id'] ?? '', $cu['email'] ?? '');
 $addrDefault = $addrList ? $addrList[0] : null;
 
+/* Email verification: show status; let the customer resend the link (verify.php promises this). */
+$verifyMsg = ''; $isVerified = false;
+if ($vl = db()) {
+  if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'resendverify' && csrf_ok($_POST['csrf'] ?? '')) {
+    if (rate_limit(rate_key('resendverify'), 3, 3600)) {
+      @include_once __DIR__.'/inc/mailer.php';
+      if (function_exists('queue_verify') && @queue_verify($cu['email'], $cu['first_name'] ?? '')) $verifyMsg = 'Verification email sent — check your inbox.';
+      else $verifyMsg = 'Could not send right now — try again shortly.';
+    } else { $verifyMsg = 'Too many requests — please wait a while.'; }
+  }
+  $st = mysqli_prepare($vl, "select verified from m_email_verify where email=? limit 1");
+  if ($st) { $ve = strtolower((string)($cu['email'] ?? '')); mysqli_stmt_bind_param($st, 's', $ve); @mysqli_stmt_execute($st);
+    $r = @mysqli_fetch_assoc(@mysqli_stmt_get_result($st)); $isVerified = $r ? ((int)$r['verified'] === 1) : false; }
+}
+
 /* Birthday: load it, and let the customer add/update it for a birthday gift. */
 $bdayMsg = ''; $dob = '';
 if ($bl = db()) {
@@ -64,7 +79,14 @@ require __DIR__.'/inc/header.php';
     <div class="acct-card">
       <h3>Profile</h3>
       <div class="acct-row"><span>Name</span><b><?= esc($name) ?></b></div>
-      <div class="acct-row"><span>Email</span><b><?= esc($cu['email']) ?></b></div>
+      <div class="acct-row"><span>Email</span><b><?= esc($cu['email']) ?> <?= $isVerified ? '<span style="color:var(--forest);font-size:.78rem">&#10003; verified</span>' : '' ?></b></div>
+      <?php if ($verifyMsg): ?><div style="margin:.4rem 0;font-size:.85rem;color:var(--forest);font-weight:600"><?= esc($verifyMsg) ?></div><?php endif; ?>
+      <?php if (!$isVerified): ?>
+        <form method="post" action="/m/account.php" style="margin:.3rem 0 .5rem">
+          <input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="do" value="resendverify">
+          <button type="submit" style="background:none;border:0;color:var(--forest);font-weight:600;font-size:.84rem;cursor:pointer;padding:0;text-decoration:underline">Verify your email &mdash; resend the link</button>
+        </form>
+      <?php endif; ?>
       <?php if (!empty($cu['telephone'])): ?><div class="acct-row"><span>Phone</span><b><?= esc($cu['telephone']) ?></b></div><?php endif; ?>
       <?php if ($since): ?><div class="acct-row"><span>Member since</span><b><?= esc($since) ?></b></div><?php endif; ?>
       <div class="acct-row"><span>Customer ID</span><b><?= esc($cu['user_id']) ?></b></div>

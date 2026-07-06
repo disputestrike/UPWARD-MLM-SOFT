@@ -70,6 +70,21 @@ if ($l && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $st = mysqli_prepare($l, "update m_subscriptions set status='canceled', cancel_reason=?, canceled_at=NOW(), updated_at=NOW() where id=?");
         mysqli_stmt_bind_param($st, 'si', $reason, $sid); mysqli_stmt_execute($st);
         $flash = 'Your subscription has been canceled. You can start a new one anytime.';
+      } elseif ($action === 'edit') {
+        /* customer-editable: quantity, cadence, next shipment date */
+        $q  = max(1, min(10, (int)($_POST['qty'] ?? 1)));
+        $ivN = (int)($_POST['interval_days'] ?? 30); if (!in_array($ivN, [30,45,60,90], true)) $ivN = 30;
+        $nsRaw = trim((string)($_POST['next_ship'] ?? '')); $ns = null;
+        if ($nsRaw !== '') { $t = strtotime($nsRaw); if ($t && $t >= strtotime('today')) $ns = date('Y-m-d', $t); }
+        if ($ns !== null) {
+          $st = mysqli_prepare($l, "update m_subscriptions set qty=?, interval_days=?, next_ship=?, updated_at=NOW() where id=?");
+          mysqli_stmt_bind_param($st, 'iisi', $q, $ivN, $ns, $sid);
+        } else {
+          $st = mysqli_prepare($l, "update m_subscriptions set qty=?, interval_days=?, updated_at=NOW() where id=?");
+          mysqli_stmt_bind_param($st, 'iii', $q, $ivN, $sid);
+        }
+        mysqli_stmt_execute($st);
+        $flash = 'Subscription updated &mdash; '.$q.'&times; every '.$ivN.' days'.($ns ? ', next shipment '.esc(date('M j, Y', strtotime($ns))) : '').'.';
       } else {
         $flash = 'Unknown action.'; $flashType = 'err';
       }
@@ -169,8 +184,28 @@ require __DIR__.'/inc/header.php';
               <button class="btn btn-teal" type="submit">Resume</button>
             </form>
           <?php endif; ?>
+          <button class="btn btn-out" type="button" data-edit="<?= $sid ?>">Edit</button>
           <button class="btn btn-out sub-cancel-btn" type="button" data-cancel="<?= $sid ?>">Cancel</button>
         </div>
+        <form method="post" action="/m/subscription.php" class="sub-cancel-box" id="edit<?= $sid ?>" hidden>
+          <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
+          <input type="hidden" name="id" value="<?= $sid ?>">
+          <input type="hidden" name="action" value="edit">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin:.4rem 0">
+            <label style="font-size:.82rem;color:var(--muted)">Quantity
+              <input type="number" name="qty" min="1" max="10" value="<?= (int)$qty ?>" style="width:100%;padding:.5rem;border:1px solid var(--line);border-radius:8px"></label>
+            <label style="font-size:.82rem;color:var(--muted)">Ships every
+              <select name="interval_days" style="width:100%;padding:.5rem;border:1px solid var(--line);border-radius:8px">
+                <?php foreach ([30,45,60,90] as $opt): ?><option value="<?= $opt ?>" <?= $iv===$opt?'selected':'' ?>><?= $opt ?> days</option><?php endforeach; ?>
+              </select></label>
+          </div>
+          <label style="font-size:.82rem;color:var(--muted)">Next shipment <span class="opt">(optional — leave to keep <?= $next !== '' ? esc($next) : 'current' ?>)</span>
+            <input type="date" name="next_ship" min="<?= date('Y-m-d') ?>" style="width:100%;padding:.5rem;border:1px solid var(--line);border-radius:8px"></label>
+          <div class="sub-cancel-actions" style="margin-top:.6rem">
+            <button class="btn btn-teal" type="submit">Save changes</button>
+            <button class="btn btn-out" type="button" data-edit-close="<?= $sid ?>">Never mind</button>
+          </div>
+        </form>
         <form method="post" action="/m/subscription.php" class="sub-cancel-box" id="cancel<?= $sid ?>" hidden>
           <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
           <input type="hidden" name="id" value="<?= $sid ?>">
@@ -202,6 +237,12 @@ require __DIR__.'/inc/header.php';
   });
   document.querySelectorAll('[data-cancel-close]').forEach(function(b){
     b.addEventListener('click',function(){ var id=b.getAttribute('data-cancel-close'); var f=document.getElementById('cancel'+id); if(f) f.hidden=true; var ob=document.querySelector('[data-cancel="'+id+'"]'); if(ob) ob.style.display=''; });
+  });
+  document.querySelectorAll('[data-edit]').forEach(function(b){
+    b.addEventListener('click',function(){ var f=document.getElementById('edit'+b.getAttribute('data-edit')); if(f){ f.hidden=!f.hidden; } });
+  });
+  document.querySelectorAll('[data-edit-close]').forEach(function(b){
+    b.addEventListener('click',function(){ var f=document.getElementById('edit'+b.getAttribute('data-edit-close')); if(f) f.hidden=true; });
   });
 })();
 </script>

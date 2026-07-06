@@ -20,6 +20,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   } else {
     $l = db();
     $rid      = (int)($_POST['id'] ?? 0);
+    if (($_POST['do'] ?? '') === 'delete' && $rid > 0) {
+      $st = mysqli_prepare($l, "DELETE FROM m_landing WHERE id=?");
+      mysqli_stmt_bind_param($st, 'i', $rid); @mysqli_stmt_execute($st);
+      header('Location: /m/admin/landing.php?deleted=1'); exit;
+    }
     $slug     = l_slug($_POST['slug'] ?? '');
     $title    = trim($_POST['title'] ?? '');
     $headline = trim($_POST['headline'] ?? '');
@@ -53,6 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
 }
 if (isset($_GET['saved'])) $msg = 'Saved.';
+if (isset($_GET['deleted'])) $msg = 'Landing page deleted.';
 
 $prods = a_rows("SELECT product_id,product_name FROM eshop_products WHERE product_name<>'' AND product_name<>'aa' ORDER BY product_name ASC");
 
@@ -130,7 +136,8 @@ $pages = a_rows("SELECT id,slug,title,headline,product_id,status,created_at FROM
         <td class="adm-muted"><?= esc(mb_strimwidth((string)$pg['headline'], 0, 60, '…')) ?></td>
         <td class="r adm-muted"><?= (int)$pg['product_id'] ? '#'.(int)$pg['product_id'] : '—' ?></td>
         <td><?= a_pill($pg['status']) ?></td>
-        <td class="r"><a class="adm-link" href="/m/l.php?slug=<?= urlencode($pg['slug']) ?>" target="_blank" rel="noopener">View &#8599;</a> &nbsp; <a class="adm-link" href="/m/admin/landing.php?id=<?= (int)$pg['id'] ?>">Edit</a></td>
+        <td class="r"><a class="adm-link" href="/m/l.php?slug=<?= urlencode($pg['slug']) ?>" target="_blank" rel="noopener">View &#8599;</a> &nbsp; <a class="adm-link" href="/m/admin/landing.php?id=<?= (int)$pg['id'] ?>">Edit</a>
+          <form method="post" action="/m/admin/landing.php" style="display:inline" onsubmit="return confirm('Delete this landing page?')"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int)$pg['id'] ?>"><button class="abtn" type="submit">Delete</button></form></td>
       </tr>
     <?php endforeach; endif; ?>
     </tbody>

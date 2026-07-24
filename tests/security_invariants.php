@@ -22,10 +22,14 @@ $events = contents($root, 'm/inc/events.js');
 $tracking = contents($root, 'm/inc/track_php.php');
 $admin = contents($root, 'm/admin/inc.php');
 $ignore = contents($root, '.dockerignore');
+$payments = contents($root, 'm/inc/payments.php');
+$paymentIntegrity = contents($root, 'm/inc/payment_integrity.php');
+$railway = contents($root, 'railway.json');
 
 invariant('production uses a supported PHP 8 runtime', (bool)preg_match('/^FROM php:8\.[2-9]-apache$/m', $docker));
 invariant('production image does not copy the whole repository', strpos($docker, 'COPY . /var/www/html') === false);
 invariant('production image copies the modern storefront explicitly', strpos($docker, 'COPY m ./m') !== false);
+invariant('production image includes migrations outside the web root', strpos($docker, 'COPY database /opt/upward/database') !== false && strpos($docker, 'COPY bin /opt/upward/bin') !== false);
 invariant('database exports are excluded from Docker', strpos($ignore, "\ndatabse\n") !== false);
 invariant('web database importer is absent', !is_file($root.'/m/setup-db.php'));
 invariant('web catalog seeder is absent', !is_file($root.'/m/seed-products.php'));
@@ -50,6 +54,10 @@ foreach ($forbidden as $label => $needle) invariant($label.' is removed', strpos
 invariant('production database configuration fails closed', strpos($lib, "\$c['configured']") !== false);
 invariant('storefront is disabled by default in production', strpos($lib, "function storefront_enabled()") !== false);
 invariant('checkout is controlled by an explicit release flag', strpos($lib, "function checkout_enabled()") !== false);
+invariant('Railway blocks deployment on migration failure', strpos($railway, 'php /opt/upward/bin/migrate.php') !== false);
+invariant('checkout requires immutable payment intents', strpos($payments, 'm_payment_intents') !== false && strpos($payments, 'payment_intent_create') !== false);
+invariant('capture validates amount, currency, and merchant', strpos($paymentIntegrity, 'amount_mismatch') !== false && strpos($paymentIntegrity, 'currency_mismatch') !== false && strpos($paymentIntegrity, 'merchant_mismatch') !== false);
+invariant('unmatched captures require manual review', strpos($payments, 'payment_record_unmatched_event') !== false);
 invariant('admin requires a password hash', strpos($admin, 'ADMIN_PASSWORD_HASH') !== false && strpos($admin, 'password_verify') !== false);
 invariant('legacy plaintext and MD5 login acceptance is removed', strpos($auth, 'md5($password)') === false && strpos($auth, 'hash_equals($stored, $password)') === false);
 invariant('password reset and signed links have no secret fallback', strpos($mailer, 'upward-default-secret') === false);

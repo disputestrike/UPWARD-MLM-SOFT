@@ -1,6 +1,7 @@
 <?php
 $PTITLE = 'My Account';
 require __DIR__.'/inc/auth.php';
+public_storefront_guard();
 require __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/commission.php';
 require_once __DIR__.'/inc/addresses.php';
@@ -58,9 +59,7 @@ if ($ol) {
   }
 }
 
-$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-$host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
-$refLink = $scheme.'://'.$host.'/m/register.php?ref='.rawurlencode($cu['user_id']);
+$refLink = canonical_base_url().'/m/register.php?ref='.rawurlencode($cu['user_id']);
 $amb = commission_customer_stats($cu['user_id'] ?? '', $cu['email'] ?? '');
 
 $name = trim(($cu['first_name'] ?? '').' '.($cu['last_name'] ?? '')) ?: ($cu['username'] ?? 'there');
@@ -76,7 +75,7 @@ require __DIR__.'/inc/header.php';
 <section><div class="wrap">
   <div class="acct-grid">
 
-    <div class="acct-card">
+    <?php if (subscriptions_enabled()): ?><div class="acct-card">
       <h3>Profile</h3>
       <div class="acct-row"><span>Name</span><b><?= esc($name) ?></b></div>
       <div class="acct-row"><span>Email</span><b><?= esc($cu['email']) ?> <?= $isVerified ? '<span style="color:var(--forest);font-size:.78rem">&#10003; verified</span>' : '' ?></b></div>
@@ -100,7 +99,7 @@ require __DIR__.'/inc/header.php';
           <div style="display:flex;gap:.4rem;margin-top:.3rem"><input type="date" name="dob" max="2025-12-31" required style="flex:1;padding:.5rem;border:1px solid var(--line,#e7e0d2);border-radius:8px"><button class="btn btn-out" type="submit">Save</button></div>
         </form>
       <?php endif; ?>
-    </div>
+    </div><?php endif; ?>
 
     <div class="acct-card">
       <h3>Addresses</h3>

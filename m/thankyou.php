@@ -25,7 +25,7 @@ if (!$owns) {
   echo '<section class="ty-hero"><div class="wrap"><div class="ty-check">&#10003;</div><p class="eyebrow">Order '.esc($order['ref']).'</p><h1>Order received.</h1><p class="lead">'.($paid?'This order is confirmed.':'This order is reserved and awaiting payment.').' <a href="/m/login.php">Sign in</a> to view the full details.</p></div></section>';
   require __DIR__.'/inc/footer.php'; exit;
 }
-$refLink = ((!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off')?'https':'http').'://'.($_SERVER['HTTP_HOST']??'localhost').'/m/register.php?ref='.rawurlencode($cu['user_id'] ?? $order['email']);
+$refLink = canonical_base_url().'/m/register.php?ref='.rawurlencode($cu['user_id'] ?? $order['email']);
 /* Server-side Purchase (Meta CAPI + first-party m_events). event_id keyed to the order ref
    so a page refresh de-dups instead of double-counting. Never breaks the page. */
 @track_server('Purchase', [

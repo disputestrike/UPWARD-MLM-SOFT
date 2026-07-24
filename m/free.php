@@ -1,6 +1,7 @@
 <?php
 $PTITLE = 'The Honest Supplement Guide';
 require __DIR__.'/inc/auth.php';
+public_storefront_guard();
 require __DIR__.'/inc/mailer.php';
 $l = mailer_db();
 $done = false; $err = '';
@@ -14,8 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $st = mysqli_prepare($l, "insert into m_leads (email,source,code) values (?,?, 'WELCOME10') on duplicate key update source=values(source)");
     mysqli_stmt_bind_param($st, 'ss', $email, $src); @mysqli_stmt_execute($st);
     $_SESSION['m_lead_email'] = $email;
+    if (function_exists('consent_record')) @consent_record($email, true, 'squeeze');
     queue_welcome($email, '', 'squeeze');
-    if (function_exists('consent_record')) @consent_record($email, true, 'squeeze');  // signing up for the guide = opt-in
     $done = true;
   }
 }

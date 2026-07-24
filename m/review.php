@@ -2,6 +2,7 @@
 $ACTIVE = 'shop';
 $PTITLE = 'Write a Review';
 require __DIR__.'/inc/auth.php';
+public_storefront_guard();
 require_once __DIR__.'/inc/reviews.php';
 
 $pid = (int)($_GET['id'] ?? 0);

@@ -30,7 +30,7 @@ require __DIR__.'/inc/header.php';
         </form>
         <p class="lh-fine">Be first in line. No spam — just the drop.</p>
       <?php else: ?>
-        <div class="cta2"><a class="btn" href="#shop-<?= esc($key) ?>">Shop <?= esc($L['name']) ?></a><a class="btn btn-out" href="/m/index.php#concierge">&#10038; Find my routine</a></div>
+        <div class="cta2"><a class="btn" href="#shop-<?= esc($key) ?>">Shop <?= esc($L['name']) ?></a><a class="btn btn-out" href="/m/quiz.php">Take the routine quiz</a></div>
         <ul class="lh-icons"><li>Third-party tested</li><li>Made in the USA</li><li>Clean ingredients</li></ul>
       <?php endif; ?>
     </div>
@@ -46,7 +46,7 @@ require __DIR__.'/inc/header.php';
 
 <?php if (!$L['soon'] && $items): ?>
 <section id="shop-<?= esc($key) ?>"><div class="wrap">
-  <div class="sec-head"><p class="eyebrow">The collection</p><h2 class="h2">Shop <?= esc($L['name']) ?></h2><p class="d">Use the concierge if you&rsquo;re not sure where to start — it only recommends what you actually need.</p></div>
+  <div class="sec-head"><p class="eyebrow">The collection</p><h2 class="h2">Shop <?= esc($L['name']) ?></h2><p class="d">Use the routine quiz if you are not sure where to start, then review the label and ask a health professional when appropriate.</p></div>
   <div class="row"><?php foreach ($items as $p) pcard($p); ?></div>
   <div style="text-align:center;margin-top:36px"><a class="btn btn-out" href="/m/shop.php">Shop all products &rarr;</a></div>
 </div></section>

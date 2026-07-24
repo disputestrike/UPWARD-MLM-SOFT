@@ -8,6 +8,15 @@ require_once __DIR__.'/lib.php';
 function current_user(){
   static $u = false;
   if ($u !== false) return $u;
+  $now = time();
+  $last = (int)($_SESSION['m_last_seen'] ?? 0);
+  $born = (int)($_SESSION['login_time'] ?? 0);
+  if (($last && $last < $now - 1800) || ($born && $born < $now - 43200)) {
+    auth_logout();
+    $u = null;
+    return $u;
+  }
+  if ($born) $_SESSION['m_last_seen'] = $now;
   $id = $_SESSION['m_uid'] ?? ($_SESSION['customerr_id'] ?? '');
   if ($id === '' || $id === null) { $u = null; return $u; }
   $l = db(); if (!$l) { $u = null; return $u; }
@@ -22,6 +31,7 @@ function require_login($next=''){ if(!logged_in()){ $q=$next?('?next='.urlencode
 /* Mirror both the new (m_*) and legacy session keys so the rest of the app
    continues to recognise the session. */
 function _auth_set_session($row){
+  if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
   $_SESSION['m_uid']         = $row['user_id'];
   $_SESSION['m_user']        = $row['username'] ?: ($row['email'] ?? '');
   $_SESSION['m_name']        = trim(($row['first_name']??'').' '.($row['last_name']??'')) ?: ($row['username'] ?? '');
@@ -31,6 +41,7 @@ function _auth_set_session($row){
   $_SESSION['currency']      = 'USD';
   $_SESSION['rates']         = 1;
   $_SESSION['login_time']    = time();
+  $_SESSION['m_last_seen']   = time();
 }
 
 /* Authenticate by email / username / user_id + password. Returns [bool ok, string msg]. */
@@ -41,24 +52,17 @@ function auth_login($login, $password){
   $st = mysqli_prepare($l, "select * from guest_registration where (email=? or username=? or user_id=?) order by id asc limit 1");
   mysqli_stmt_bind_param($st, 'sss', $login, $login, $login); mysqli_stmt_execute($st);
   $row = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
-  if (!$row) return [false, 'We couldn\'t find an account with those details.'];
-  if ((string)($row['user_status'] ?? '0') !== '0') return [false, 'This account is inactive. Please contact support.'];
+  if (!$row) return [false, 'The email or password is incorrect.'];
+  if ((string)($row['user_status'] ?? '0') !== '0') return [false, 'The email or password is incorrect.'];
 
   $stored = (string)$row['password']; $ok = false;
   $info = password_get_info($stored);
   if (!empty($info['algo'])) {
     $ok = password_verify($password, $stored);
-  } else {
-    // legacy: plaintext, or md5() — verify then upgrade to bcrypt
-    if (hash_equals($stored, $password)) $ok = true;
-    elseif (strlen($stored) === 32 && hash_equals(strtolower($stored), md5($password))) $ok = true;
-    if ($ok) {
-      $h = password_hash($password, PASSWORD_DEFAULT);
-      $up = mysqli_prepare($l, "update guest_registration set password=? where id=?");
-      mysqli_stmt_bind_param($up, 'si', $h, $row['id']); @mysqli_stmt_execute($up);
-    }
   }
-  if (!$ok) return [false, 'That password doesn\'t match. Please try again.'];
+  /* Exposed legacy plaintext/MD5 credentials are never accepted. Those users
+     must complete the password-reset flow. */
+  if (!$ok) return [false, 'The email or password is incorrect.'];
   _auth_set_session($row);
   return [true, $row['user_id']];
 }
@@ -89,7 +93,7 @@ function auth_register($d){
   $ln    = trim($d['last_name'] ?? '');
   if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return [false, 'Please enter a valid email address.'];
   if (function_exists('disposable_email') && disposable_email($email)) return [false, 'Please use a permanent (non-disposable) email address.'];
-  if (strlen($pw) < 8) return [false, 'Please use at least 8 characters for your password.'];
+  if (strlen($pw) < 12) return [false, 'Please use at least 12 characters for your password.'];
 
   $st = mysqli_prepare($l, "select id from guest_registration where email=? limit 1");
   mysqli_stmt_bind_param($st, 's', $email); mysqli_stmt_execute($st);
@@ -132,7 +136,13 @@ function auth_register($d){
 
 function auth_logout(){
   $_SESSION = [];
-  if (session_status() === PHP_SESSION_ACTIVE) { @session_destroy(); }
+  if (session_status() === PHP_SESSION_ACTIVE) {
+    if (ini_get('session.use_cookies')) {
+      $p = session_get_cookie_params();
+      @setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'] ?? '', $p['secure'], $p['httponly']);
+    }
+    @session_destroy();
+  }
 }
 
 /* CSRF */

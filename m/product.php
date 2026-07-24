@@ -9,7 +9,7 @@ $related = products(" where product_id<>".(int)$p['product_id']." and price>0 an
 
 /* Product structured data (Google rich results): price + availability, and an aggregateRating
    ONLY when real approved reviews exist (never fabricated). */
-$__base = ((!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off')?'https':'http').'://'.($_SERVER['HTTP_HOST']??'localhost');
+$__base = canonical_base_url();
 $__ld = [
   '@context'=>'https://schema.org','@type'=>'Product',
   'name'=>$p['product_name'],
@@ -36,6 +36,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <form action="/m/add.php" method="get" class="buybox" id="buyForm">
         <input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>">
         <div class="popt">
+          <?php if (subscriptions_enabled()): ?>
           <label class="popt-row popt-best">
             <input type="radio" name="sub" value="1" checked>
             <span class="popt-main"><b>Subscribe &amp; Save <span class="badge20">20% OFF</span> &middot; <span style="color:var(--forest)">Most popular</span></b><span class="popt-note">Delivered every 30 days · skip or cancel anytime</span></span>
@@ -46,6 +47,13 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
             <span class="popt-main"><b>One-time purchase</b><span class="popt-note">Ships once</span></span>
             <span class="popt-price"><?= money($p['price']) ?></span>
           </label>
+          <?php else: ?>
+          <label class="popt-row popt-best">
+            <input type="radio" name="sub" value="0" checked>
+            <span class="popt-main"><b>One-time purchase</b><span class="popt-note">Secure one-time checkout</span></span>
+            <span class="popt-price"><?= money($p['price']) ?></span>
+          </label>
+          <?php endif; ?>
         </div>
         <?php if(function_exists('qty_break_next')){ $qn=qty_break_next($p['product_id']); if($qn) echo '<p style="margin:.1rem 0 .7rem;font-size:.86rem;color:var(--forest);font-weight:600">&#128230; Buy '.(int)$qn['min_qty'].'+ and save '.(int)$qn['discount_pct'].'% &mdash; automatically at checkout.</p>'; } ?>
         <?php $stk=(int)($p['qty'] ?? 999); ?>

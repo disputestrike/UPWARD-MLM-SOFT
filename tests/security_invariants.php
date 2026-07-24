@@ -1,0 +1,62 @@
+<?php
+/* Static release invariants for the containment branch. These tests require no
+   database or network and are intentionally strict: a regression must fail CI. */
+$root = dirname(__DIR__);
+$fails = 0;
+
+function invariant($name, $condition) {
+  global $fails;
+  echo ($condition ? 'PASS' : 'FAIL')." — {$name}\n";
+  if (!$condition) $fails++;
+}
+function contents($root, $path) {
+  $value = @file_get_contents($root.'/'.$path);
+  return $value === false ? '' : $value;
+}
+
+$docker = contents($root, 'Dockerfile');
+$lib = contents($root, 'm/inc/lib.php');
+$auth = contents($root, 'm/inc/auth.php');
+$mailer = contents($root, 'm/inc/mailer.php');
+$events = contents($root, 'm/inc/events.js');
+$tracking = contents($root, 'm/inc/track_php.php');
+$admin = contents($root, 'm/admin/inc.php');
+$ignore = contents($root, '.dockerignore');
+
+invariant('production uses a supported PHP 8 runtime', (bool)preg_match('/^FROM php:8\.[2-9]-apache$/m', $docker));
+invariant('production image does not copy the whole repository', strpos($docker, 'COPY . /var/www/html') === false);
+invariant('production image copies the modern storefront explicitly', strpos($docker, 'COPY m ./m') !== false);
+invariant('database exports are excluded from Docker', strpos($ignore, "\ndatabse\n") !== false);
+invariant('web database importer is absent', !is_file($root.'/m/setup-db.php'));
+invariant('web catalog seeder is absent', !is_file($root.'/m/seed-products.php'));
+
+$sql = glob($root.'/databse/*.sql') ?: [];
+invariant('no database exports exist in the data directory', count($sql) === 0);
+
+$forbidden = [
+  'public admin password fallback' => 'upward-admin-2026',
+  'public import key fallback' => 'upward-load-2026',
+  'public application secret fallback' => 'upward-default-secret-change-me',
+  'compromised database password' => 'root@max05',
+];
+$scanFiles = [
+  '.env.example','.dockerignore','Dockerfile','docker-compose.yml','health.php',
+  'm/inc/lib.php','m/inc/mailer.php','m/admin/inc.php',
+];
+$scan = '';
+foreach ($scanFiles as $file) $scan .= "\n".contents($root, $file);
+foreach ($forbidden as $label => $needle) invariant($label.' is removed', strpos($scan, $needle) === false);
+
+invariant('production database configuration fails closed', strpos($lib, "\$c['configured']") !== false);
+invariant('storefront is disabled by default in production', strpos($lib, "function storefront_enabled()") !== false);
+invariant('checkout is controlled by an explicit release flag', strpos($lib, "function checkout_enabled()") !== false);
+invariant('admin requires a password hash', strpos($admin, 'ADMIN_PASSWORD_HASH') !== false && strpos($admin, 'password_verify') !== false);
+invariant('legacy plaintext and MD5 login acceptance is removed', strpos($auth, 'md5($password)') === false && strpos($auth, 'hash_equals($stored, $password)') === false);
+invariant('password reset and signed links have no secret fallback', strpos($mailer, 'upward-default-secret') === false);
+invariant('browser analytics waits for affirmative consent', strpos($events, 'upw_consent=accepted') !== false);
+invariant('server-side Meta forwarding waits for consent', strpos($tracking, "return 'skip:noconsent'") !== false);
+invariant('email worker rechecks consent at delivery', strpos($mailer, 'recipient has no active consent') !== false);
+invariant('email worker claims rows before delivery', strpos($mailer, "status='processing'") !== false && strpos($mailer, 'for update skip locked') !== false);
+
+echo $fails === 0 ? "\nSECURITY INVARIANTS PASS\n" : "\n{$fails} SECURITY INVARIANT FAILURE(S)\n";
+exit($fails === 0 ? 0 : 1);

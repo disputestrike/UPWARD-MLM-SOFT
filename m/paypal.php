@@ -3,8 +3,15 @@
 require __DIR__.'/inc/auth.php';     // session + lib
 require __DIR__.'/inc/pay.php';
 require __DIR__.'/inc/orders.php';
+public_storefront_guard();
 header('Content-Type: application/json; charset=utf-8');
 @ini_set('display_errors', 0);
+
+if (!checkout_enabled()) {
+  http_response_code(503);
+  echo json_encode(['ok'=>false,'error'=>'Checkout is temporarily unavailable.']);
+  exit;
+}
 
 $action = $_GET['action'] ?? '';
 if (!paypal_ready()) { echo json_encode(['ok'=>false,'error'=>'PayPal is not configured yet.']); exit; }

@@ -3,6 +3,7 @@
 header('Content-Type: application/json; charset=utf-8');
 @ini_set('display_errors', 0);
 require_once __DIR__.'/inc/mailer.php';
+public_storefront_guard();
 $l = db();
 if ($l) {
   @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_leads (

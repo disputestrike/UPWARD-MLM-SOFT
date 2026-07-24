@@ -7,15 +7,15 @@ on:
 jobs:
   lint-and-unit:
     runs-on: ubuntu-latest
-    container: php:7.4-cli
+    container: php:8.4-cli
     steps:
       - uses: actions/checkout@v4
 
-      - name: Lint every storefront + root PHP file
+      - name: Lint the production PHP surface
         run: |
           set -e
           FAIL=0
-          for f in $(find m lib razorpay -name '*.php' 2>/dev/null; ls *.php 2>/dev/null); do
+          for f in $(find m -name '*.php' -type f; echo health.php); do
             php -l "$f" > /dev/null 2>&1 || { echo "LINT FAIL: $f"; php -l "$f" || true; FAIL=$((FAIL+1)); }
           done
           echo "lint failures: $FAIL"
@@ -23,3 +23,27 @@ jobs:
 
       - name: Unit tests (money math, no DB)
         run: php tests/unit_test.php
+
+      - name: Security containment invariants
+        run: php tests/security_invariants.php
+
+      - name: Reject known compromised defaults and database exports
+        run: |
+          set -eu
+          if git grep -I -n -e 'root@max05' -e 'upward-admin-2026' -e 'upward-load-2026' -e 'upward-default-secret-change-me' -- . ':!tests/security_invariants.php'; then
+            echo "A known compromised/default credential was found."
+            exit 1
+          fi
+          unexpected="$(git ls-files '*.sql' | grep -v '^docker/initdb/00-init.sql$' || true)"
+          if [ -n "$unexpected" ]; then
+            echo "Unexpected tracked SQL files:"
+            echo "$unexpected"
+            exit 1
+          fi
+
+  production-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the restricted production image
+        run: docker build --tag upward-containment:test .

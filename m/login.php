@@ -1,6 +1,7 @@
 <?php
 $PTITLE = 'Sign In';
 require __DIR__.'/inc/auth.php';
+public_storefront_guard();
 if (logged_in()) { header('Location: /m/account.php'); exit; }
 
 $err = ''; $login = $_GET['e'] ?? '';

@@ -15,14 +15,16 @@ jobs:
         run: |
           set -e
           FAIL=0
-          for f in $(find m -name '*.php' -type f; echo health.php); do
+          for f in $(find m bin database/migrations -name '*.php' -type f; echo health.php); do
             php -l "$f" > /dev/null 2>&1 || { echo "LINT FAIL: $f"; php -l "$f" || true; FAIL=$((FAIL+1)); }
           done
           echo "lint failures: $FAIL"
           [ "$FAIL" -eq 0 ]
 
       - name: Unit tests (money math, no DB)
-        run: php tests/unit_test.php
+        run: |
+          php tests/unit_test.php
+          php tests/payment_integrity_test.php
 
       - name: Security containment invariants
         run: php tests/security_invariants.php
@@ -47,3 +49,29 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the restricted production image
         run: docker build --tag upward-containment:test .
+      - name: Prove migrations are repeatable against clean MySQL
+        run: |
+          set -eu
+          docker network create upward-ci
+          docker run -d --name upward-ci-mysql --network upward-ci \
+            -e MYSQL_ROOT_PASSWORD=upward-ci-only \
+            -e MYSQL_DATABASE=upward_ci \
+            mysql:8.0
+          trap 'docker rm -f upward-ci-mysql >/dev/null 2>&1 || true; docker network rm upward-ci >/dev/null 2>&1 || true' EXIT
+          for n in $(seq 1 40); do
+            if docker exec upward-ci-mysql mysqladmin ping -h 127.0.0.1 -uroot -pupward-ci-only --silent; then break; fi
+            sleep 2
+          done
+          docker exec upward-ci-mysql mysqladmin ping -h 127.0.0.1 -uroot -pupward-ci-only --silent
+          for n in 1 2; do
+            docker run --rm --network upward-ci \
+              -e APP_ENV=test \
+              -e DB_HOST=upward-ci-mysql \
+              -e DB_USER=root \
+              -e DB_PASS=upward-ci-only \
+              -e DB_NAME=upward_ci \
+              upward-containment:test php /opt/upward/bin/migrate.php
+          done
+          docker exec upward-ci-mysql mysql -uroot -pupward-ci-only upward_ci -Nse \
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='upward_ci' AND table_name IN ('m_payment_intents','m_payment_events','m_order_state_events');" \
+            | grep -qx '3'

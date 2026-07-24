@@ -3,30 +3,9 @@
 require_once __DIR__.'/mailer.php';   // pulls lib (db/esc) + mailer (email_layout, mail_enqueue, app_url)
 
 function orders_db(){
-  static $ready = false; $l = db(); if (!$l) return null;
-  if ($ready) return $l;
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_orders (
-    id INT AUTO_INCREMENT PRIMARY KEY, ref VARCHAR(24) NOT NULL, user_id VARCHAR(110) DEFAULT '',
-    email VARCHAR(190) NOT NULL, name VARCHAR(190) DEFAULT '', phone VARCHAR(60) DEFAULT '', address TEXT,
-    subtotal DECIMAL(10,2) DEFAULT 0, discount DECIMAL(10,2) DEFAULT 0, shipping DECIMAL(10,2) DEFAULT 0,
-    total DECIMAL(10,2) DEFAULT 0, code VARCHAR(40) DEFAULT '', is_subscription TINYINT DEFAULT 0,
-    source VARCHAR(60) DEFAULT 'web', status VARCHAR(20) DEFAULT 'reserved',
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP, KEY k_email(email), KEY k_ref(ref)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_order_items (
-    id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, product_id INT, name VARCHAR(190),
-    qty INT DEFAULT 1, price DECIMAL(10,2) DEFAULT 0, is_sub TINYINT DEFAULT 0, KEY k_order(order_id)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  /* tracking columns (added once; MySQL 8 has no ADD COLUMN IF NOT EXISTS) */
-  $have=[]; if(($q=@mysqli_query($l,"SHOW COLUMNS FROM m_orders"))) while($r=mysqli_fetch_assoc($q)) $have[$r['Field']]=1;
-  if(!isset($have['tracking_number'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN tracking_number VARCHAR(120) DEFAULT '', ADD COLUMN carrier VARCHAR(60) DEFAULT '', ADD COLUMN shipped_at DATETIME NULL");
-  if(!isset($have['utm_source'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN utm_source VARCHAR(120) DEFAULT '', ADD COLUMN utm_medium VARCHAR(120) DEFAULT '', ADD COLUMN utm_campaign VARCHAR(120) DEFAULT '', ADD COLUMN utm_content VARCHAR(120) DEFAULT '', ADD COLUMN utm_term VARCHAR(120) DEFAULT '', ADD COLUMN referrer VARCHAR(300) DEFAULT '', ADD COLUMN landing VARCHAR(200) DEFAULT ''");
-  if(!isset($have['paypal_order_id'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN paypal_order_id VARCHAR(64) DEFAULT '', ADD COLUMN paypal_capture_id VARCHAR(64) DEFAULT '', ADD KEY k_ppoid(paypal_order_id)");
-  if(!isset($have['stock_applied'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN stock_applied TINYINT DEFAULT 0");
-  if(!isset($have['tax'])) @mysqli_query($l,"ALTER TABLE m_orders ADD COLUMN tax DECIMAL(10,2) DEFAULT 0, ADD COLUMN tax_state VARCHAR(8) DEFAULT ''");
-  /* subscriptions table lives here (NOT inside create_order) so DDL never breaks the order transaction */
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_subscriptions (id INT AUTO_INCREMENT PRIMARY KEY, user_id VARCHAR(110) DEFAULT '', email VARCHAR(190), product_id INT, qty INT DEFAULT 1, interval_days INT DEFAULT 30, price DECIMAL(10,2) DEFAULT 0, status VARCHAR(20) DEFAULT 'active', next_ship DATE, provider VARCHAR(40) DEFAULT '', provider_ref VARCHAR(120) DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, cancel_reason VARCHAR(190), canceled_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  $ready = true; return $l;
+  /* Schema changes belong to versioned pre-deploy migrations. Request traffic
+     must never acquire DDL locks or silently mutate production. */
+  return db();
 }
 function order_ref(){ return 'UP-'.strtoupper(bin2hex(random_bytes(4))); }
 
@@ -68,28 +47,34 @@ function cart_compute($state=''){
   return ['items'=>$items,'subtotal'=>$sub,'savings'=>$sav,'qty_savings'=>$qsav,'discount'=>$disc,'shipping'=>$ship,'tax'=>$tax,'tax_state'=>($tax>0?strtoupper(trim((string)$state)):''),'total'=>$grand,'is_subscription'=>!empty($subs)?1:0,'code'=>$code];
 }
 
-/* $o: email,name,phone,address,user_id,items[{product_id,name,qty,price,sub,line}],subtotal,discount,shipping,total,code,is_subscription,source */
-function create_order($o){
-  $l = orders_db(); if (!$l) return null;
-  $ref = order_ref();
+/* Insert an order inside an existing transaction. No external side effects. */
+function order_insert($l, $o, $ref){
+  if (!$l || !is_array($o)) return null;
+  $ref = strtoupper(trim((string)$ref));
+  if (!preg_match('/^UP-[A-F0-9]{8}$/', $ref)) return null;
   $uid=(string)($o['user_id']??''); $em=strtolower(trim($o['email'])); $nm=(string)($o['name']??''); $ph=(string)($o['phone']??''); $ad=(string)($o['address']??'');
+  if (!filter_var($em, FILTER_VALIDATE_EMAIL)) return null;
   $sub=(float)$o['subtotal']; $dis=(float)($o['discount']??0); $shp=(float)($o['shipping']??0); $tax=(float)($o['tax']??0); $txs=(string)($o['tax_state']??''); $tot=(float)$o['total'];
   $code=(string)($o['code']??''); $isSub=(int)($o['is_subscription']??0); $src=(string)($o['source']??'web');
-  /* Atomic: the order header + its line items land together or not at all. */
-  @mysqli_begin_transaction($l);
-  $st=mysqli_prepare($l,"insert into m_orders (ref,user_id,email,name,phone,address,subtotal,discount,shipping,tax,tax_state,total,code,is_subscription,source) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
-  mysqli_stmt_bind_param($st,'ssssssddddsdsis',$ref,$uid,$em,$nm,$ph,$ad,$sub,$dis,$shp,$tax,$txs,$tot,$code,$isSub,$src);
-  if(!mysqli_stmt_execute($st)){ @mysqli_rollback($l); return null; }
+  $status=(string)($o['status']??'reserved');
+  if (!in_array($status, ['reserved','paid'], true)) return null;
+  $st=mysqli_prepare($l,"insert into m_orders (ref,user_id,email,name,phone,address,subtotal,discount,shipping,tax,tax_state,total,code,is_subscription,source,status) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+  if (!$st) return null;
+  mysqli_stmt_bind_param($st,'ssssssddddsdsiss',$ref,$uid,$em,$nm,$ph,$ad,$sub,$dis,$shp,$tax,$txs,$tot,$code,$isSub,$src,$status);
+  if(!mysqli_stmt_execute($st)) return null;
   $oid=mysqli_insert_id($l);
   foreach(($o['items']??[]) as $it){
     $pid=(int)($it['product_id']??0); $inm=(string)($it['name']??''); $q=(int)($it['qty']??1); $pr=(float)($it['price']??0); $is=(int)($it['sub']??0);
+    if ($pid <= 0 || $q <= 0 || $q > 100 || $pr < 0) return null;
     $is2=mysqli_prepare($l,"insert into m_order_items (order_id,product_id,name,qty,price,is_sub) values (?,?,?,?,?,?)");
+    if (!$is2) return null;
     mysqli_stmt_bind_param($is2,'iisidi',$oid,$pid,$inm,$q,$pr,$is);
-    if(!@mysqli_stmt_execute($is2)){ @mysqli_rollback($l); return null; }
+    if(!mysqli_stmt_execute($is2)) return null;
   }
-  @mysqli_commit($l);
   /* Persist first-touch marketing attribution onto the order (which channel earned this sale). */
-  $a = function_exists('attribution') ? attribution() : [];
+  $a = is_array($o['attribution']??null)
+    ? $o['attribution']
+    : (function_exists('attribution') ? attribution() : []);
   if ($a) {
     $us=(string)($a['source']??''); $um=(string)($a['medium']??''); $uc=(string)($a['campaign']??'');
     $uco=(string)($a['content']??''); $ut=(string)($a['term']??''); $rf=(string)($a['referrer']??''); $ld=(string)($a['landing']??'');
@@ -103,11 +88,40 @@ function create_order($o){
     $ss=mysqli_prepare($l,"INSERT INTO m_subscriptions (user_id,email,product_id,qty,interval_days,price,status,next_ship,provider) VALUES (?,?,?,?,30,?,'active',DATE_ADD(CURDATE(),INTERVAL 30 DAY),?)");
     if($ss){ mysqli_stmt_bind_param($ss,'ssiids',$uid,$em,$sp,$sq,$spr,$src); @mysqli_stmt_execute($ss); } }
 
-  /* Connect to the MLM commission engine: record (pending) referral commission for this
-     order. Credited to the referrer's real e-wallet on payment capture. Never breaks the order. */
-  @include_once __DIR__.'/commission.php';
-  if (function_exists('commission_record')) @commission_record(['ref'=>$ref,'user_id'=>$uid,'email'=>$em,'subtotal'=>$sub], false);
   return ['id'=>$oid,'ref'=>$ref];
+}
+
+function order_post_create($o, $order){
+  if (!$order || empty($order['ref'])) return;
+  /* Record the pending entitlement only after the order transaction commits. */
+  @include_once __DIR__.'/commission.php';
+  if (function_exists('commission_record')) {
+    @commission_record([
+      'ref'=>$order['ref'],
+      'user_id'=>(string)($o['user_id']??''),
+      'email'=>strtolower(trim((string)($o['email']??''))),
+      'subtotal'=>(float)($o['subtotal']??0),
+      'referrer_id'=>(string)($o['ambassador_ref']??''),
+    ], false);
+  }
+}
+
+/* $o: email,name,phone,address,user_id,items[{product_id,name,qty,price,sub,line}],
+   subtotal,discount,shipping,total,code,is_subscription,source */
+function create_order($o){
+  $l = orders_db(); if (!$l) return null;
+  $ref = (string)($o['ref']??order_ref());
+  if (!mysqli_begin_transaction($l)) return null;
+  try {
+    $order = order_insert($l, $o, $ref);
+    if (!$order) throw new RuntimeException('order_insert_failed');
+    if (!mysqli_commit($l)) throw new RuntimeException('order_commit_failed');
+  } catch (Throwable $error) {
+    @mysqli_rollback($l);
+    return null;
+  }
+  order_post_create($o, $order);
+  return $order;
 }
 
 /* $paid=true => a real confirmed/paid order. $paid=false => a reserved (not-yet-charged)
@@ -116,16 +130,43 @@ function create_order($o){
    Never lets qty go below 0. Call whenever an order transitions to paid. */
 function inventory_apply($ref){
   $l = orders_db(); if (!$l) return false;
-  $eRef = mysqli_real_escape_string($l, trim((string)$ref)); if ($eRef === '') return false;
-  /* atomically claim the flag; a second call finds 0 affected rows and stops */
-  @mysqli_query($l, "UPDATE m_orders SET stock_applied=1 WHERE ref='$eRef' AND stock_applied=0");
-  if (mysqli_affected_rows($l) < 1) return false;   // already applied (or no such order)
-  $q = @mysqli_query($l, "SELECT oi.product_id, oi.qty FROM m_order_items oi JOIN m_orders o ON o.id=oi.order_id WHERE o.ref='$eRef'");
-  if ($q) while ($r = mysqli_fetch_assoc($q)) {
-    $pid=(int)$r['product_id']; $n=max(0,(int)$r['qty']); if ($pid<=0 || $n<1) continue;
-    @mysqli_query($l, "UPDATE eshop_products SET qty = GREATEST(0, CAST(qty AS SIGNED) - $n) WHERE product_id=$pid");
+  $ref = trim((string)$ref); if ($ref === '') return false;
+  if (!mysqli_begin_transaction($l)) return false;
+  try {
+    $lock = mysqli_prepare($l, "SELECT id,status,stock_applied FROM m_orders WHERE ref=? LIMIT 1 FOR UPDATE");
+    if (!$lock) throw new RuntimeException('inventory_order_prepare');
+    mysqli_stmt_bind_param($lock, 's', $ref);
+    if (!mysqli_stmt_execute($lock)) throw new RuntimeException('inventory_order_lock');
+    $order = mysqli_fetch_assoc(mysqli_stmt_get_result($lock));
+    if (!$order || !in_array($order['status'], ['paid','processing','shipped','delivered'], true) || (int)$order['stock_applied'] === 1) {
+      mysqli_rollback($l);
+      return false;
+    }
+    $items = mysqli_prepare($l, "SELECT product_id,qty FROM m_order_items WHERE order_id=? ORDER BY id FOR UPDATE");
+    $oid = (int)$order['id'];
+    mysqli_stmt_bind_param($items, 'i', $oid);
+    if (!mysqli_stmt_execute($items)) throw new RuntimeException('inventory_items_lock');
+    $result = mysqli_stmt_get_result($items);
+    while ($row = mysqli_fetch_assoc($result)) {
+      $pid=(int)$row['product_id']; $qty=(int)$row['qty'];
+      if ($pid <= 0 || $qty <= 0) throw new RuntimeException('inventory_item_invalid');
+      $update = mysqli_prepare($l, "UPDATE eshop_products SET qty=GREATEST(0,CAST(qty AS SIGNED)-?) WHERE product_id=?");
+      mysqli_stmt_bind_param($update, 'ii', $qty, $pid);
+      if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) < 1) {
+        throw new RuntimeException('inventory_product_missing');
+      }
+    }
+    $claim = mysqli_prepare($l, "UPDATE m_orders SET stock_applied=1,row_version=row_version+1 WHERE id=? AND stock_applied=0");
+    mysqli_stmt_bind_param($claim, 'i', $oid);
+    if (!mysqli_stmt_execute($claim) || mysqli_stmt_affected_rows($claim) !== 1) {
+      throw new RuntimeException('inventory_claim_failed');
+    }
+    mysqli_commit($l);
+    return true;
+  } catch (Throwable $error) {
+    @mysqli_rollback($l);
+    return false;
   }
-  return true;
 }
 
 function queue_order_confirmation($email,$name,$ref,$items,$t,$paid=true){

@@ -4,6 +4,7 @@ require __DIR__.'/inc/auth.php';
 public_storefront_guard();
 require __DIR__.'/inc/orders.php';
 require __DIR__.'/inc/pay.php';
+require __DIR__.'/inc/payments.php';
 require_once __DIR__.'/inc/addresses.php';
 
 if (!checkout_enabled()) {
@@ -100,7 +101,7 @@ require __DIR__.'/inc/header.php';
       </div>
       <div class="co-block co-pay">
         <h3>Payment</h3>
-        <?php if (paypal_ready()): ?>
+        <?php if (payment_release_ready()): ?>
           <p class="co-paynote">Pay securely with <b>PayPal</b> or any major card &mdash; no account required.</p>
           <div id="paypal-buttons"></div>
           <div id="pp-err" class="auth-alert" style="display:none;margin-top:.7rem"></div>
@@ -130,13 +131,27 @@ require __DIR__.'/inc/header.php';
     </aside>
   </form>
 </div></section>
-<?php if (paypal_ready()): ?>
-<script src="https://www.paypal.com/sdk/js?client-id=<?= esc(paypal_client_id()) ?>&currency=USD"></script>
+<?php if (payment_release_ready()): ?>
+<script src="https://www.paypal.com/sdk/js?client-id=<?= esc(paypal_client_id()) ?>&currency=<?= esc(paypal_currency()) ?>"></script>
 <script>
 if(window.paypal){paypal.Buttons({
   style:{color:'gold',shape:'pill',label:'paypal',height:48},
-  createOrder:function(){var st=(document.querySelector('input[name=state]')||{}).value||'';return fetch('/m/paypal.php?action=create',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'state='+encodeURIComponent(st)}).then(function(r){return r.json();}).then(function(d){return d.id;});},
-  onApprove:function(data){return fetch('/m/paypal.php?action=capture&order='+encodeURIComponent(data.orderID),{method:'POST'}).then(function(r){return r.json();}).then(function(d){if(d.ok){if(window.upwTrack)upwTrack('Purchase',{});location.href='/m/thankyou.php?ref='+encodeURIComponent(d.ref);}else{var e=document.getElementById('pp-err');e.style.display='block';e.textContent=d.error||'Payment could not be completed.';}});},
+  createOrder:function(){
+    var form=document.querySelector('.co-grid'), body=new FormData(form);
+    return fetch('/m/paypal.php?action=create',{method:'POST',body:body,credentials:'same-origin'})
+      .then(function(r){return r.json().then(function(d){if(!r.ok||!d.id)throw new Error(d.error||'Could not start payment.');return d.id;});});
+  },
+  onApprove:function(data){
+    var body=new FormData();
+    body.append('csrf',(document.querySelector('input[name=csrf]')||{}).value||'');
+    body.append('order',data.orderID||'');
+    return fetch('/m/paypal.php?action=capture',{method:'POST',body:body,credentials:'same-origin'})
+      .then(function(r){return r.json();})
+      .then(function(d){
+        if(d.ok){if(window.upwTrack)upwTrack('Purchase',{});location.href='/m/thankyou.php?ref='+encodeURIComponent(d.ref);}
+        else{var e=document.getElementById('pp-err');e.style.display='block';e.textContent=d.error||'Payment could not be completed.';}
+      });
+  },
   onError:function(){var e=document.getElementById('pp-err');if(e){e.style.display='block';e.textContent='Payment error — please try again.';}}
 }).render('#paypal-buttons');}
 </script>

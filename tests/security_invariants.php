@@ -37,7 +37,7 @@ $railway = contents($root, 'railway.json');
 invariant('production uses a supported PHP 8 runtime', (bool)preg_match('/^FROM php:8\.[2-9]-apache\r?$/m', $docker));
 invariant('production image does not copy the whole repository', strpos($docker, 'COPY . /var/www/html') === false);
 invariant('production image copies the modern storefront explicitly', strpos($docker, 'COPY m ./m') !== false);
-invariant('production image copies the public founding-pilot entry point', strpos($docker, 'COPY index.php launch.css favicon.svg ./') !== false);
+invariant('production image copies the canonical public entry point', strpos($docker, 'COPY index.php launch.css favicon.svg ./') !== false);
 invariant('production image includes migrations outside the web root', strpos($docker, 'COPY database /opt/upward/database') !== false && strpos($docker, 'COPY bin /opt/upward/bin') !== false);
 invariant('database exports are excluded from Docker', in_array('databse', preg_split('/\R/', trim($ignore)), true));
 invariant('web database importer is absent', !is_file($root.'/m/setup-db.php'));
@@ -90,7 +90,9 @@ invariant('email worker rechecks consent at delivery', strpos($mailer, 'recipien
 invariant('email worker claims rows before delivery', strpos($mailer, "status='processing'") !== false && strpos($mailer, 'for update skip locked') !== false);
 invariant('launch waitlist is deployed through a versioned migration', strpos($migration003, 'm_launch_waitlist') !== false && strpos($migration003, 'm_marketing_consent_events') !== false);
 invariant('launch consent evidence stores a one-way IP hash', strpos($launch, "hash_hmac('sha256', client_ip()") !== false && strpos($migration003, 'ip_hash CHAR(64)') !== false);
-invariant('launch form requires affirmative email consent', strpos($publicIndex, 'name="marketing_consent"') !== false && strpos($launch, "marketing_consent") !== false);
+invariant('canonical root loads the complete modern storefront', strpos($publicIndex, "require __DIR__.'/m/index.php'") !== false);
+invariant('public homepage contains no pilot positioning', stripos($publicIndex, 'pilot') === false && stripos(contents($root, 'm/index.php'), 'pilot') === false);
+invariant('legacy launch intake still requires affirmative email consent if reused', strpos($launch, "marketing_consent") !== false);
 
 echo $fails === 0 ? "\nSECURITY INVARIANTS PASS\n" : "\n{$fails} SECURITY INVARIANT FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

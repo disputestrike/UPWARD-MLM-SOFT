@@ -1,8 +1,9 @@
 # Upward
 
-Upward is being rebuilt as a focused, consent-first wellness brand. The public
-root is a founding-pilot experience. The historical `/m` storefront and every
-revenue feature remain closed until their evidence gates pass.
+Upward is being rebuilt as a focused, consent-first wellness brand. The complete
+modern brand and storefront experience is public at `/`; catalog, checkout,
+subscriptions, commissions, and other revenue capabilities retain independent
+evidence gates.
 
 The restricted production image deliberately excludes the compromised legacy
 application, historical gateways, database exports, legacy upload trees, and
@@ -12,8 +13,9 @@ commission cron scripts.
 
 - PHP 8.4 and managed MySQL 9.4.
 - Production configuration fails closed.
-- Storefront and revenue features are disabled by default, and production
-  catalog access also requires an explicit `PUBLIC_PRODUCT_IDS` allowlist.
+- The public site is independent from revenue activation. Saleable production
+  catalog access requires an explicit `PUBLIC_PRODUCT_IDS` allowlist, and
+  checkout remains disabled until its separate payment gate passes.
 - Production data is prohibited from Git, Docker, local fixtures, and CI.
 - Customer credentials using exposed plaintext/MD5 storage are rejected and
   require reset.

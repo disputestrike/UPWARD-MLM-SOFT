@@ -29,6 +29,11 @@
   function upwEvent(name, props) {
     props = props || {};
     var eventId = newEventId(name);
+    /* Analytics and advertising are optional. Do not persist or forward any
+       event until the visitor has affirmatively accepted the cookie banner. */
+    if (!/(?:^|;\s*)upw_consent=accepted(?:;|$)/.test(document.cookie || '')) {
+      return eventId;
+    }
 
     /* (a) hand the pixel/GA the SAME event_id so it de-dups with the server copy. */
     try {

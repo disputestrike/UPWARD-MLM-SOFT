@@ -14,7 +14,7 @@ $msg  = ''; $msgClass = 'ok';
 function eshop_required_cols($l){ $c=[]; $q=@mysqli_query($l,"SELECT COLUMN_NAME,DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='eshop_products' AND IS_NULLABLE='NO' AND COLUMN_DEFAULT IS NULL AND EXTRA NOT LIKE '%auto_increment%'"); if($q) while($r=mysqli_fetch_assoc($q)) $c[$r['COLUMN_NAME']]=strtolower($r['DATA_TYPE']); return $c; }
 function eshop_blank($t){ if(in_array($t,['int','bigint','tinyint','smallint','double','decimal','float'],true))return '0'; if($t==='date')return date('Y-m-d'); if($t==='datetime'||$t==='timestamp')return date('Y-m-d H:i:s'); return ''; }
 
-/* Handle a product image upload -> validated, moved into cmsadmin/product_images (where img.php serves from),
+/* Handle a product image upload -> validated, moved outside the public code tree,
    returns the stored basename or null. Validates real mime via finfo, caps size, randomises the name. */
 function product_image_upload($field='image_file'){
   if (empty($_FILES[$field]) || (($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK)) return null;
@@ -25,8 +25,8 @@ function product_image_upload($field='image_file'){
   $extByMime = ['image/jpeg'=>'jpg','image/pjpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','image/gif'=>'gif'];
   $ext = $extByMime[$mime] ?? null;
   if (!$ext) return null;                                                       // not an allowed image type
-  $dir = realpath(__DIR__.'/../..') ?: dirname(__DIR__, 2);
-  $dir .= '/cmsadmin/product_images';
+  $dir = rtrim((string)(getenv('UPLOAD_DIR') ?: ''), '/\\');
+  if ($dir === '' && !app_is_production()) $dir = sys_get_temp_dir().'/upward-product-images';
   if (!is_dir($dir)) @mkdir($dir, 0775, true);
   if (!is_dir($dir) || !is_writable($dir)) return null;
   $name = 'upw_'.bin2hex(random_bytes(6)).'.'.$ext;

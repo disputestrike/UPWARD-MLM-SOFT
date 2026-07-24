@@ -1,7 +1,14 @@
 <?php
 $PTITLE = 'Cash Out';
 require __DIR__.'/inc/auth.php';
+public_storefront_guard();
 require_once __DIR__.'/inc/commission.php';
+if (!payouts_enabled()) {
+  http_response_code(503);
+  header('Content-Type: text/plain; charset=utf-8');
+  echo 'Affiliate payouts are temporarily unavailable while payout verification is being upgraded.';
+  exit;
+}
 require_login('/m/payout.php');
 $cu = current_user();
 $uid = (string)($cu['user_id'] ?? ''); $email = (string)($cu['email'] ?? '');

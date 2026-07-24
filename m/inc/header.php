@@ -1,4 +1,5 @@
 <?php require_once __DIR__.'/auth.php';   /* pulls lib.php (db/esc/product helpers) + auth (current_user, csrf) */
+public_storefront_guard();
 $cu = current_user();
 $cartCount = array_sum(array_map('intval', $_SESSION['mcart'] ?? []));
 $ACTIVE = $ACTIVE ?? '';
@@ -8,7 +9,16 @@ $PTITLE = $PTITLE ?? '';
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= $PTITLE ? esc($PTITLE).' · ' : '' ?>Upward Biotechnology International</title>
-<?php $__host=($_SERVER['HTTP_HOST']??'upwardint.com'); $__scheme=((!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off')?'https':'http'); $__url=$__scheme.'://'.$__host.($_SERVER['REQUEST_URI']??'/'); $__desc=isset($PDESC)?$PDESC:'Science-backed supplements with real doses and an honest AI concierge. Capsules, gummies & bundles — third-party tested, made in the USA, 30-day money-back.'; ?>
+<?php
+$__base = rtrim(trim((string)(getenv('APP_URL') ?: '')), '/');
+if ($__base === '' && !app_is_production()) $__base = 'http://localhost:8080';
+$__parts = $__base === '' ? [] : (@parse_url($__base) ?: []);
+$__scheme = (string)($__parts['scheme'] ?? 'https');
+$__host = (string)($__parts['host'] ?? 'upward.invalid');
+$__path = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+$__url = $__base !== '' ? $__base.$__path : 'https://upward.invalid'.$__path;
+$__desc = isset($PDESC) ? $PDESC : 'Straightforward daily wellness routines with clear ingredients, practical guidance, and customer support.';
+?>
 <meta name="description" content="<?= esc($__desc) ?>">
 <link rel="canonical" href="<?= esc(strtok($__url,'?')) ?>">
 <meta name="robots" content="index,follow">
@@ -69,6 +79,6 @@ $PTITLE = $PTITLE ?? '';
     <?php else: ?>
       <span><a href="/m/login.php">Sign In</a> &nbsp;|&nbsp; <a href="/m/register.php">Register</a></span>
     <?php endif; ?>
-    <span><a href="/m/register.php">Subscribe &amp; Save <span class="amber">20%</span> on every order &rarr;</a></span>
+    <?php if (subscriptions_enabled()): ?><span><a href="/m/register.php">Subscribe &amp; Save <span class="amber">20%</span> on every order &rarr;</a></span><?php endif; ?>
   </div></div>
 </header>

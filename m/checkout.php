@@ -1,13 +1,22 @@
 <?php
 $PTITLE = 'Checkout';
 require __DIR__.'/inc/auth.php';
+public_storefront_guard();
 require __DIR__.'/inc/orders.php';
 require __DIR__.'/inc/pay.php';
 require_once __DIR__.'/inc/addresses.php';
 
+if (!checkout_enabled()) {
+  http_response_code(503);
+  header('Retry-After: 3600');
+  header('Content-Type: text/plain; charset=utf-8');
+  echo 'Checkout is temporarily unavailable while payment verification is being upgraded.';
+  exit;
+}
+
 $cart = $_SESSION['mcart'] ?? [];
 if (!$cart) { header('Location: /m/cart.php'); exit; }
-$subs = $_SESSION['msub'] ?? [];
+$subs = subscriptions_enabled() ? ($_SESSION['msub'] ?? []) : [];
 
 $items = []; $sub = 0; $subSavings = 0;
 foreach ($cart as $id => $qty) {
@@ -72,7 +81,7 @@ require __DIR__.'/inc/header.php';
         <h3>Contact</h3>
         <div class="field"><label>Email (for your receipt &amp; tracking)</label><input name="email" type="email" autocomplete="email" value="<?= esc($cu['email'] ?? '') ?>" required></div>
         <label style="display:flex;align-items:flex-start;gap:.5rem;margin:.2rem 0 0;font-size:.84rem;color:var(--muted);cursor:pointer">
-          <input type="checkbox" name="marketing" value="1" checked style="margin-top:.2rem"> Email me offers, wellness tips &amp; replenishment reminders. Unsubscribe anytime.</label>
+          <input type="checkbox" name="marketing" value="1" style="margin-top:.2rem"> Email me offers, wellness tips &amp; replenishment reminders. Unsubscribe anytime.</label>
       </div>
       <div class="co-block">
         <h3>Shipping address</h3>

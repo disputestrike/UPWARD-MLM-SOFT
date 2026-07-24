@@ -25,7 +25,7 @@ $code = $t['code']; $disc = $t['discount']; $ship = $t['shipping']; $grand = $t[
 <?php if (!$items) { ?>
   <div class="empty"><h3>Your bag is empty</h3>
     <p style="margin:.6rem 0 1.4rem">Tell our concierge what you're working on, or browse the shop.</p>
-    <a class="btn btn-teal" href="/m/index.php#concierge">✦ Find my routine</a> &nbsp; <a class="btn btn-out" href="/m/shop.php">Shop all</a>
+    <a class="btn btn-teal" href="/m/quiz.php">Take the routine quiz</a> &nbsp; <a class="btn btn-out" href="/m/shop.php">Shop all</a>
   </div>
 <?php } else { ?>
   <div class="cart-grid" style="display:grid;grid-template-columns:1.7fr .9fr;gap:34px;align-items:start">

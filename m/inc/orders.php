@@ -44,7 +44,7 @@ function tax_rate_for($state){
    $state = destination state (2-letter) when known; '' computes without tax. */
 function cart_compute($state=''){
   @include_once __DIR__.'/offers.php';
-  $cart=$_SESSION['mcart']??[]; $subs=$_SESSION['msub']??[];
+  $cart=$_SESSION['mcart']??[]; $subs=subscriptions_enabled() ? ($_SESSION['msub']??[]) : [];
   $items=[]; $sub=0; $sav=0; $qsav=0;
   foreach($cart as $id=>$qty){ $p=product($id); if(!$p) continue; $isSub=isset($subs[$id]); $line=(float)$p['price']*(int)$qty;
     if($isSub){ $sav+=round($line*0.20,2); }                       // Subscribe & Save 20%
@@ -98,7 +98,7 @@ function create_order($o){
   }
   /* Subscribe & Save -> create real recurring subscription records (one per sub item).
      Table is ensured in orders_db(); the reusable payment token attaches on capture. */
-  foreach (($o['items']??[]) as $it) { if (empty($it['sub'])) continue;
+  foreach (($o['items']??[]) as $it) { if (!subscriptions_enabled() || empty($it['sub'])) continue;
     $sp=(int)($it['product_id']??0); $sq=(int)($it['qty']??1); $spr=(float)($it['price']??0);
     $ss=mysqli_prepare($l,"INSERT INTO m_subscriptions (user_id,email,product_id,qty,interval_days,price,status,next_ship,provider) VALUES (?,?,?,?,30,?,'active',DATE_ADD(CURDATE(),INTERVAL 30 DAY),?)");
     if($ss){ mysqli_stmt_bind_param($ss,'ssiids',$uid,$em,$sp,$sq,$spr,$src); @mysqli_stmt_execute($ss); } }

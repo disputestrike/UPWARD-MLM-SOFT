@@ -2,6 +2,13 @@
 $ACTIVE = 'account';
 $PTITLE = 'My Subscriptions';
 require __DIR__.'/inc/auth.php';
+public_storefront_guard();
+if (!subscriptions_enabled()) {
+  http_response_code(404);
+  header('Content-Type: text/plain; charset=utf-8');
+  echo 'Subscriptions are not currently offered.';
+  exit;
+}
 require_login('/m/subscription.php');
 $cu = current_user();
 

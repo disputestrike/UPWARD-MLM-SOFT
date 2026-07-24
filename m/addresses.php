@@ -1,6 +1,7 @@
 <?php
 $PTITLE = 'My Addresses';
 require __DIR__.'/inc/auth.php';
+public_storefront_guard();
 require __DIR__.'/inc/addresses.php';
 require_login('/m/addresses.php');
 $cu = current_user();

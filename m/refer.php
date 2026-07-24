@@ -4,9 +4,7 @@ require __DIR__.'/inc/auth.php';
 require_once __DIR__.'/inc/commission.php';
 $cu = current_user();
 $rate = round(commission_rate()*100);
-$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-$link = $cu ? $scheme.'://'.$host.'/m/register.php?ref='.rawurlencode($cu['user_id']) : '';
+$link = $cu ? canonical_base_url().'/m/register.php?ref='.rawurlencode($cu['user_id']) : '';
 $amb  = $cu ? commission_customer_stats($cu['user_id'], $cu['email'] ?? '') : ['referred'=>0,'earned'=>0,'pending'=>0,'wallet'=>0];
 require __DIR__.'/inc/header.php';
 ?>

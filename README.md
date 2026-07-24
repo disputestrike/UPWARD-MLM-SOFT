@@ -1,42 +1,45 @@
-# UPWARD
+# Upward
 
-**Feel the lift.** A direct-to-consumer (D2C) wellness storefront sitting on top of a real, owned **MLM / affiliate engine** — customers buy direct *and* refer for commission (the Goli model, but we own the distribution engine instead of renting one).
+Upward is in security containment and is **not approved for public launch,
+advertising, payments, subscriptions, payouts, affiliate recruitment, or
+historical-customer marketing**.
 
-The system is **one business, two engines**:
-- **Commerce** — multi-line storefront (capsules / gummies / skincare), cart, discount codes, orders, lifecycle email, PayPal checkout.
-- **Distribution** — the existing MLM engine (187 tables: referral tree, commissions, e-wallets, ranks, autoship). Every D2C sale flows referral commission into a real e-wallet + ledger.
+The modern application is under `/m`. The production Docker image deliberately
+excludes the compromised legacy application, historical gateways, database
+exports, and legacy upload trees.
 
-> ⚠️ **Status: pre-launch.** Core commerce + the commission engine are verified working; **payments and lifecycle email are BLOCKED pending API keys** (PayPal, Resend). See **[UPWARD-STATUS.md](UPWARD-STATUS.md)** for the strict, evidence-based capability matrix before any launch. Review **[SECURITY-FINDINGS.md](SECURITY-FINDINGS.md)** first — this repo has documented security caveats.
+## Current safety posture
 
-## Quick start (local Docker)
+- PHP 8.4 and MySQL 8.
+- Production configuration fails closed.
+- Storefront and revenue features are disabled by default.
+- Production data is prohibited from Git, Docker, local fixtures, and CI.
+- Customer credentials using exposed plaintext/MD5 storage are rejected and
+  require reset.
+- Advertising analytics requires affirmative consent.
+
+See [the incident-response runbook](docs/INCIDENT-RESPONSE-2026-07-24.md) for
+the owner actions and release gates.
+
+## Local verification
 
 ```bash
-# PHP 7.4 + MySQL 8 via Docker
-docker compose up -d
-# then open the modern storefront at /m/  (see RUNNING-LOCALLY.md for ports, DB import, env)
+docker compose up -d --build
+php tests/unit_test.php
+php tests/security_invariants.php
 ```
 
-Full setup (env vars, database import, seed data) is in **[RUNNING-LOCALLY.md](RUNNING-LOCALLY.md)**. Deployment is in **[DEPLOY-RAILWAY.md](DEPLOY-RAILWAY.md)**.
+Docker starts an empty database. Use only reviewed schema migrations and
+synthetic fixtures. See [RUNNING-LOCALLY.md](RUNNING-LOCALLY.md).
 
 ## Documentation
 
-| Doc | What it covers |
+| Document | Purpose |
 |---|---|
-| [UPWARD-STATUS.md](UPWARD-STATUS.md) | Current build status & crosswalk (strict WORKING/PARTIAL/BLOCKED statuses) |
-| [RUNNING-LOCALLY.md](RUNNING-LOCALLY.md) | Local Docker dev environment + run instructions |
-| [DEPLOY-RAILWAY.md](DEPLOY-RAILWAY.md) | Production deployment (Railway) |
-| [SECURITY-FINDINGS.md](SECURITY-FINDINGS.md) | Security review findings & remediation status |
-| [UPWARD-REVENUE-SYSTEM.md](UPWARD-REVENUE-SYSTEM.md) | Revenue system directive & decision register |
-| [UPWARD-FORENSIC-AUDIT.md](UPWARD-FORENSIC-AUDIT.md) | Evidence-based build/integration/readiness audit |
-| [UPWARD-GAP-ANALYSIS.md](UPWARD-GAP-ANALYSIS.md) | Honest gap analysis & variance report (DMAIC) |
-| [UPWARD-CROSSWALK.md](UPWARD-CROSSWALK.md) | Engineering crosswalk & pre-release gates |
-| [THE-UPWARD-INTERROGATION.md](THE-UPWARD-INTERROGATION.md) | Benjamin-Framework, first-principles interrogation of the build |
-| [CHANGELOG.md](CHANGELOG.md) | Notable changes |
+| [Incident response](docs/INCIDENT-RESPONSE-2026-07-24.md) | Active containment actions and release gates |
+| [Security findings](SECURITY-FINDINGS.md) | Historical compromise findings |
+| [Local setup](RUNNING-LOCALLY.md) | Safe local environment |
+| [Deployment hold](DEPLOY-RAILWAY.md) | Containment-aware deployment configuration |
 
-## Stack
-
-PHP (7.4) · MySQL 8 · Docker · PayPal (Stripe in reserve) · Resend (email) · provider-agnostic LLM endpoint (AI Wellness Concierge). The storefront lives under `/m/` (real PHP, DB-backed); the MLM engine and admin/CMS sit alongside it.
-
-## Repository
-
-Private — [`disputestrike/UPWARD-MLM-SOFT`](https://github.com/disputestrike/UPWARD-MLM-SOFT).
+Older product and revenue documents are historical inputs, not evidence that a
+feature is safe, compliant, tested, or approved for release.

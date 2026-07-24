@@ -1,4 +1,7 @@
 # UPWARD — Forensic Build, Integration & Readiness Audit
+> **HISTORICAL SNAPSHOT.** Retained for forensic context only. Current
+> architecture and release state are in [`docs/README.md`](docs/README.md).
+
 *Evidence-based. Inspected: 31 PHP files in `m/`, MySQL schema, runtime env, payment gate, e2e workflow. No values from memory; statuses per the strict definitions.*
 
 ## A. Executive Summary (blunt)

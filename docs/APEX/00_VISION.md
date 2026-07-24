@@ -1,4 +1,6 @@
 # 00 — VISION (Apex Protocol, run 2026-07-06)
+> **SUPERSEDED.** Current strategy: [`../PLAN-A-BRAND-GTM.md`](../PLAN-A-BRAND-GTM.md).
+
 
 ## The irreducible job (one sentence, no category jargon)
 

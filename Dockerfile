@@ -41,6 +41,7 @@ RUN { \
 # the production runtime.
 WORKDIR /var/www/html
 COPY m ./m
+COPY index.php launch.css favicon.svg ./
 COPY health.php ./
 COPY .htaccess ./
 COPY robots.txt ./
@@ -56,6 +57,7 @@ ENV UPLOAD_DIR=/var/www/data/product-images
 
 # Robust runtime port binding: rebind Apache to Railway's injected $PORT, then run.
 COPY start.sh /usr/local/bin/start.sh
-RUN chmod +x /usr/local/bin/start.sh
+RUN sed -i 's/\r$//' /usr/local/bin/start.sh \
+ && chmod +x /usr/local/bin/start.sh
 EXPOSE 8080
-CMD ["start.sh"]
+CMD ["/usr/local/bin/start.sh"]

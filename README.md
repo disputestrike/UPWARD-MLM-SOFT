@@ -1,18 +1,19 @@
 # Upward
 
-Upward is in security containment and is **not approved for public launch,
-advertising, payments, subscriptions, payouts, affiliate recruitment, or
-historical-customer marketing**.
+Upward is being rebuilt as a focused, consent-first wellness brand. The public
+root is a founding-pilot experience. The historical `/m` storefront and every
+revenue feature remain closed until their evidence gates pass.
 
-The modern application is under `/m`. The production Docker image deliberately
-excludes the compromised legacy application, historical gateways, database
-exports, and legacy upload trees.
+The restricted production image deliberately excludes the compromised legacy
+application, historical gateways, database exports, legacy upload trees, and
+commission cron scripts.
 
 ## Current safety posture
 
-- PHP 8.4 and MySQL 8.
+- PHP 8.4 and managed MySQL 9.4.
 - Production configuration fails closed.
-- Storefront and revenue features are disabled by default.
+- Storefront and revenue features are disabled by default, and production
+  catalog access also requires an explicit `PUBLIC_PRODUCT_IDS` allowlist.
 - Production data is prohibited from Git, Docker, local fixtures, and CI.
 - Customer credentials using exposed plaintext/MD5 storage are rejected and
   require reset.
@@ -26,9 +27,12 @@ the owner actions and release gates.
 ```bash
 docker compose up -d --build
 docker compose exec web php bin/migrate.php
-php tests/unit_test.php
-php tests/payment_integrity_test.php
-php tests/security_invariants.php
+docker compose exec web php tests/lint_test.php
+docker compose exec web php tests/unit_test.php
+docker compose exec web php tests/payment_integrity_test.php
+docker compose exec web php tests/admin_access_test.php
+docker compose exec web php tests/launch_test.php
+docker compose exec web php tests/security_invariants.php
 ```
 
 Docker starts an empty database. The migration runner is repeatable and records
@@ -39,11 +43,16 @@ synthetic fixtures. See [RUNNING-LOCALLY.md](RUNNING-LOCALLY.md).
 
 | Document | Purpose |
 |---|---|
+| [Documentation index](docs/README.md) | Current sources of truth vs. historical inputs |
+| [Current system](docs/CURRENT-SYSTEM.md) | What is deployed, closed, and externally blocked |
+| [Modern target architecture](docs/MODERN-TARGET-ARCHITECTURE.md) | TypeScript replacement architecture and migration sequence |
+| [Plan A brand and GTM](docs/PLAN-A-BRAND-GTM.md) | Wedge, pricing hypothesis, KPI, and 90-day route |
 | [Incident response](docs/INCIDENT-RESPONSE-2026-07-24.md) | Active containment actions and release gates |
 | [Secure checkout](docs/SECURE-CHECKOUT.md) | Payment invariants, architecture, and activation gates |
 | [Security findings](SECURITY-FINDINGS.md) | Historical compromise findings |
 | [Local setup](RUNNING-LOCALLY.md) | Safe local environment |
 | [Deployment hold](DEPLOY-RAILWAY.md) | Containment-aware deployment configuration |
 
-Older product and revenue documents are historical inputs, not evidence that a
-feature is safe, compliant, tested, or approved for release.
+Older `UPWARD-*`, `THE-UPWARD-INTERROGATION.md`, and `docs/APEX/*` documents are
+historical inputs, not evidence that a feature is safe, compliant, tested, or
+approved for release.

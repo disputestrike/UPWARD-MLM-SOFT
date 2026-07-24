@@ -1,4 +1,6 @@
 # 02 — FEATURE MATRIX (vs. the Phase-0 vision) — HEAD 5671f61
+> **SUPERSEDED.** Current state: [`../CURRENT-SYSTEM.md`](../CURRENT-SYSTEM.md).
+
 
 **LIVE** = working now, proven this run. **LIVE\*** = working code, dormant until an env key is set. **PARTIAL** = works with a named gap. **MISSING** = not built (see Gap Ledger).
 

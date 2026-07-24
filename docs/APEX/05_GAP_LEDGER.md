@@ -1,4 +1,6 @@
 # 05 — GAP LEDGER (complete; everything found in Phases 0–3)
+> **SUPERSEDED.** Current blockers: [`../CURRENT-SYSTEM.md`](../CURRENT-SYSTEM.md).
+
 
 Status: OPEN = not done · OWNER = only the owner can do it · DONE-THIS-RUN = closed with evidence (see 06).
 

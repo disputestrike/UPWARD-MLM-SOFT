@@ -1,4 +1,8 @@
 # UPWARD — Revenue System (build directive, internalized)
+> **SUPERSEDED 2026-07-24.** This broad multi-engine directive is not the
+> current strategy or a go-live authorization. Use
+> [`docs/PLAN-A-BRAND-GTM.md`](docs/PLAN-A-BRAND-GTM.md).
+
 
 **The lesson, restated:** UPWARD is not a website. It is an *adaptive e-commerce revenue system* — three engines wired into one compounding loop:
 

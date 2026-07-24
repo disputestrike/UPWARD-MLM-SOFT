@@ -1,598 +1,189 @@
 <?php
-/* Front door now points to the modern storefront (/m/).
-   Reversible: delete this block to restore the legacy home page. */
-$qs = $_SERVER['QUERY_STRING'] ?? '';
-header('Location: /m/index.php'.($qs ? ('?'.$qs) : ''), true, 302);
-exit;
-?>
-<?php include "webAssets/common/header.php" ?>
+declare(strict_types=1);
 
-<!--------- Hero ---Section ------------>
+require_once __DIR__.'/m/inc/launch.php';
 
-<!--<section class="top-banner">-->
-<!--    <img src="webAssets/img/top-banner.jpg" />-->
-<!--</section>-->
-<style>
-.top-banner-section .carousel-indicators{
-    opacity:0;
-}
+header('X-Robots-Tag: index, follow');
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; object-src 'none'");
 
-.banner-para p{
-    margin-bottom:0px;
-    text-align: justify;
-}
-
-@media (max-width:600px){
-    .banner-para p{
-        font-size:15px;
-        line-height:24px;
+$error = '';
+$status = 200;
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    if (!launch_csrf_ok($_POST['csrf'] ?? null)) {
+        $error = 'Your session expired. Refresh the page and try again.';
+        $status = 419;
+    } else {
+        [$ok, $message, $status] = launch_waitlist_submit($_POST);
+        if ($ok) {
+            header('Location: /?joined=1#join', true, 303);
+            exit;
+        }
+        $error = $message;
     }
+    http_response_code($status);
 }
 
+$joined = (string)($_GET['joined'] ?? '') === '1' && !empty($_SESSION['launch_joined']);
+$cohortOptions = launch_cohort_options();
+$frictionOptions = launch_friction_options();
+$old = static function (string $key): string {
+    return esc((string)($_POST[$key] ?? ''));
+};
+?>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Join Upward's private founding pilot for a simpler, more transparent daily wellness routine.">
+  <title>Upward — One routine. Full clarity.</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/launch.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="wordmark" href="/" aria-label="Upward home">
+      <span class="sunmark" aria-hidden="true">↑</span>
+      <span>UPWARD<small>FEEL THE LIFT.</small></span>
+    </a>
+    <a class="header-cta" href="#join">Join the pilot</a>
+  </header>
 
-/*    .carousel .carousel-item {*/
-/*  height: 600px;*/
-/*}*/
-
-/*.carousel-item img {*/
-/*    position: absolute;*/
-/*    object-fit: fill;*/
-/*    top: 0;*/
-/*    left: 0;*/
-/*    min-height: 600px;*/
-/*}*/
-
-/*  .carousel .carousel-item {*/
-/*    height: 80vh;*/
-/*  }*/
-/*  .carousel-item img {*/
-/*    position: absolute;*/
-/*    object-fit: cover;*/
-/*    background-position: center center;*/
-/*    filter: brightness(60%);*/
-/*    top: 0;*/
-/*    left: 0;*/
-/*    min-height: 80vh;*/
-/*}*/
-/*.top-banner-section .carousel-indicators{*/
-/*    display:none;*/
-/*}*/
-
-
-/*@media (max-width:500px){*/
-/*    .carousel-item img{*/
-/*        position: absolute;*/
-/*    object-fit: cover;*/
-/*    width: 100%;*/
-/*    height: 100%;*/
-/*    background-position: center center;*/
-/*    filter: brightness(40%);*/
-/*    top: 0;*/
-/*    left: 0;*/
-/*    min-height: 90vh;*/
-/*    }*/
-
-</style>
-<section class="top-banner-section">
-   <!-- Carousel -->
-<div id="demo" class="carousel slide" data-bs-ride="carousel">
-
-  <!-- Indicators/dots -->
-  <div class="carousel-indicators">
-    <button type="button" data-bs-target="#demo" data-bs-slide-to="0" class="active"></button>
-    <button type="button" data-bs-target="#demo" data-bs-slide-to="1"></button>
-    <!--<button type="button" data-bs-target="#demo" data-bs-slide-to="2"></button>-->
-  </div>
-  
-  <!-- The slideshow/carousel -->
-  <div class="carousel-inner">
-    <div class="carousel-item active">
-      <img src="frontAssets/img/bannerBg-01.jpg" alt="banner" class="d-block" class="img-fluid" >
-      <div class="carousel-caption">
-        <!--<p>We had such a great time in LA!</p>-->
-        <!--<h3>LIVE HEALTHY</h3>-->
+  <main id="main">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="kicker">Private founding pilot · Dallas–Fort Worth</p>
+        <h1>Your daily routine should not feel like <em>homework.</em></h1>
+        <p class="hero-lead">We are preparing one simple 30-day capsule routine for women 40–54 who want less guesswork and more consistency.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#join">Request founding access <span aria-hidden="true">→</span></a>
+          <a class="text-link" href="#principles">See what makes this different</a>
+        </div>
+        <ul class="truth-row" aria-label="Founding pilot principles">
+          <li>No miracle language</li>
+          <li>No endless catalog</li>
+          <li>No surprise renewal</li>
+        </ul>
       </div>
-    </div>
-    
-    <div class="carousel-item">
-     <img src="frontAssets/img/bannerBg-02.jpg" alt="banner" class="d-block" class="img-fluid">
-      <div class="carousel-caption">
-        <!--<p>Thank you, Chicago!</p>-->
-        <!--<a href="#">More Details</a>-->
-        <!--<h3>LIVE HEALTHY</h3>-->
-      </div> 
-    </div>
-   
-  </div>
-  
-  <!-- Left and right controls/icons -->
-  <button class="carousel-control-prev" type="button" data-bs-target="#demo" data-bs-slide="prev">
-    <span class="carousel-control-prev-icon"></span>
-  </button>
-  <button class="carousel-control-next" type="button" data-bs-target="#demo" data-bs-slide="next">
-    <span class="carousel-control-next-icon"></span>
-  </button>
-</div>
-
-</section>
-
-<div class="banner-para">
-    <div class="container">
-        <p>Discover the <strong>NEW YOU</strong>, Empower <strong>YOUR LIFE</strong>, and <strong>LIVE EXTRAORDINARILY</strong> with Upward. We offer more than just <strong>PRODUCTS</strong>; we provide life-altering <strong>TRANSFORMATIONS</strong>.<br> At <strong>UPWARD</strong>, our mission is nothing short of revolutionary. We aim to impact the lives of <strong>1 BILLION</strong> individuals by catalyzing profound change. How do we do this? By delivering products that enhance well-being, create opportunities for wealth, and spread goodwill in our communities and around the globe.</p>
-    </div>
-</div>
-
-<!--dowload video on pop up-->
-<!--
-<div class="modal-video">
- <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#staticBackdrop">
- Download Video
-</button>
-
-<div class="modal fade" id="staticBackdrop" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
-  <div class="modal-dialog modal-lg">
-    <div class="modal-content">
-      <div class="modal-header">
-        
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      <div class="hero-visual" aria-label="Upward concept packaging">
+        <div class="sun-orbit" aria-hidden="true"></div>
+        <div class="photo-card">
+          <img src="/m/assets/thrive.jpg" alt="Upward Thrive concept bottle on a warm neutral background">
+        </div>
+        <p class="concept-note">Concept packaging shown. Final formula, label, claims, and offer remain subject to quality and compliance verification.</p>
       </div>
-      
-      <div class="modal-body">
-       
-       <video class="main-video" autoplay muted controls>
-           <source src="webAssets/video/VID-20231216-WA0003.mp4" type="video/mp4">
-       </video>
-       
+    </section>
+
+    <section class="signal-strip" aria-label="Pilot promise">
+      <p><span>01</span> One clearly explained routine</p>
+      <p><span>02</span> A small, accountable pilot</p>
+      <p><span>03</span> Your feedback before scale</p>
+    </section>
+
+    <section class="principles" id="principles">
+      <div class="section-intro">
+        <p class="kicker">Built for consistency</p>
+        <h2>Restraint is the feature.</h2>
+        <p>We are starting narrow so every part of the experience can earn trust before the brand expands.</p>
       </div>
-     <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-        <button type="button" class="btn btn-primary">Understood</button>
+      <div class="principle-grid">
+        <article>
+          <span class="card-number">01</span>
+          <h3>One place to begin</h3>
+          <p>A focused daily routine instead of a wall of products and competing promises.</p>
+        </article>
+        <article>
+          <span class="card-number">02</span>
+          <h3>Clarity before claims</h3>
+          <p>Ingredients, use directions, evidence, and limitations must be understandable before launch.</p>
+        </article>
+        <article>
+          <span class="card-number">03</span>
+          <h3>Pilot before promotion</h3>
+          <p>We will measure whether real people understand and sustain the routine—not whether hype gets clicks.</p>
+        </article>
       </div>
-    </div>
-  </div>
-</div>
-</div>
--->
-
-<div class="welcome-video">
-    <div class="container">
-<video class="main-video" autoplay muted controls>
-           <source src="webAssets/video/new-video.mp4" type="video/mp4">
-</video>
-</div>
-</div>
-
-
-<!--<section id="hero" class="hero">
-    <div class="container position-relative">
-        <div class="row gy-5" data-aos="fade-in">
-            <div class="col-lg-6 order-2 order-lg-1 d-flex flex-column justify-content-center text-center text-lg-start text-content">
-                <h2> Welcome to the Upward Biotechnology International Community of the united people working and achieving real dream
- </h2>
-                <p>The Upward Way is more than just a philosophy; it&#39;s our way of life. We wholeheartedly believe that by
-                    cleansing our bodies, minds, and spirits, we create the foundation for transformation. Embracing this
-                    journey of change, we understand that true vitality and well-being are the ultimate outcomes.</p>
-                <div class="d-flex justify-content-center justify-content-lg-start">
-                    <a href="#" class="btn-get-started">More Details</a>
-                </div>
-            </div>
-            <div class="col-lg-6 order-1 order-lg-2">
-                <img src="webAssets/img/slider.png" class="img-fluid" alt="" data-aos="zoom-out" data-aos-delay="100">
-            </div>
-        </div>
-    </div>
-</section>-->
-<!-- ----------Start-Health-Section----------- -->
-
-<main id="main">
-    <section class="hero health-section">
-        <div class="icon-boxes position-relative">
-            <div class="container position-relative">
-                <div class="row gy-4">
-
-                    <div class="col-xl-4 col-md-6" data-aos="fade-up" data-aos-delay="100">
-                        <div class="icon-box">
-                            <div class="icon">
-                                <img src="webAssets/img/thrive3.jpg" class="img-fluid">
-                            </div>
-                            <h5 class=""><a href="" class="stretched-link">Shop</a></h5>
-                            <h4 class="title"><a href="products.php?type=guest" class="stretched-link">CELLIFEIQ </a></h4>
-                        </div>
-                    </div>
-                    <div class="col-xl-4 col-md-6" data-aos="fade-up" data-aos-delay="200">
-                        <div class="icon-box">
-                            <div class="icon">
-                                <img src="webAssets/img/thrive2.jpg" class="img-fluid">
-                            </div>
-                             <h5 class=""><a href="" class="stretched-link">Shop</a></h5>
-                            <h4 class="title"><a href="products.php?type=guest" class="stretched-link">LIVEVITAL TEA</a></h4>
-                        </div>
-                    </div>
-                    <div class="col-xl-4 col-md-6" data-aos="fade-up" data-aos-delay="300">
-                        <div class="icon-box">
-                            <div class="icon">
-                                <img src="webAssets/img/k.jpg" class="img-fluid">
-                            </div>
-                             <h5 class=""><a href="" class="stretched-link">Shop</a></h5>
-                            <h4 class="title"><a href="products.php?type=guest" class="stretched-link">INFUZE</a></h4>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-        </div>
-    </section>
-    <section id="call-to-action" class="call-to-action">
-        <div class="container text-center" data-aos="zoom-out">
-        </div>
-    </section>
-    <section id="services" class="services sections-bg">
-        <div class="container" data-aos="fade-up">
-            <div class="row gy-4" data-aos="fade-up" data-aos-delay="100">
-                <div class="col-lg-4 col-md-6 text-center">
-                    <div class="service-item  position-relative">
-                        <div class="icon">
-                            <img src="webAssets/img/help-health.png">
-                        </div>
-                        <h3>Revitalize Your Health</h3>
-                        <p>Transform your total health with our naturally formulated products, enriched with functional ingredients that promote overall well-being. Rediscover a younger, revitalized you as our products are guaranteed to yield the most positive results. Nature made, and approved by science! Explore the secret to a healthier and more youthful life.</p>
-                        <!--<a href="#" class="readmore stretched-link">Read more <i class="bi bi-arrow-right"></i></a>-->
-                    </div>
-                </div><!-- End Service Item -->
-
-                <div class="col-lg-4 col-md-6 text-center">
-                    <div class="service-item position-relative">
-                        <div class="icon">
-                            <img src="webAssets/img/help-health1.png">
-                        </div>
-                        <h3>Enhance Your Immunity</h3>
-                        <p>Strengthen your defenses and fortify your body with a potent blend of natural ingredients. Genuine vitality transcends basic well-being; it involves optimizing every cell in your body for peak performance. This transformation cultivates robust health and enhances your overall quality of life. Our formulas are expertly crafted to guide you on a transformative path toward comprehensive well-being and unwavering resilience</p>
-                        <!--<a href="#" class="readmore stretched-link">Read more <i class="bi bi-arrow-right"></i></a>-->
-                    </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6 text-center">
-                    <div class="service-item position-relative">
-                        <div class="icon">
-                            <img src="webAssets/img/help-health2.png">
-                        </div>
-                        <h3>Embrace the Upward life</h3>
-                        <p>Don't hold back, as working towards your desires and having the opportunity to enjoy the rewards is well within your reach. Experience the freedom of managing your time and potential financial success, working alongside friends and at your own pace. Take control of your time to work towards enhancing your earnings. Live with Fulfillment! Live with Happiness! Live in Health and Live in Wealth! Get Started.</p>
-                    </div>
-                </div>
-            </div>
-        </div>
     </section>
 
-    <!--<section id="about" class="about">-->
-    <!--    <div class="container" data-aos="fade-up">-->
-    <!--        <div class="row gy-4">-->
-    <!--            <div class="col-lg-6">-->
-    <!--                <div class="content ps-0 ps-lg-5">-->
-    <!--                    <h3>Stem cell and Immune Booster</h3>-->
-    <!--                    <p class="fst-italic">-->
-    <!--                       Your health heralds the realization of your dreams and visions. Our stem cell-->
-    <!--                        and immune booster are functional products that offer anti -aging benefits,-->
-    <!--                        vitality and ultimate immune system support.-->
-    <!--                        Control the way you age. Be ageless with Stemaxii!-->
-    <!--                    </p>-->
-    <!--                    <ul>-->
-    <!--                        <li><i class="bi bi-check-circle-fill"></i> 1. Prepare: This first step is designed to gently detoxify your body, by removing dead cells and improving the circulation in the body.</li>-->
-    <!--                        <li><i class="bi bi-check-circle-fill"></i> 2. Renew: Once your body is detoxified, its able to absorb the rich nutrients of the products in the Renew Step. Stem cells begin to multiply, telomeres begin to strengthen and organs feel nourished and renewed.</li>-->
-    <!--                        <li><i class="bi bi-check-circle-fill"></i> 3. Nourish: In the Nourish Step, the recommended products are providing health and protection to all major organs, keeping cells healthy and nourished.</li>-->
-    <!--                    </ul>-->
-    <!--                </div>-->
-    <!--            </div>-->
-    <!--            <div class="col-lg-6">-->
-    <!--                <img src="webAssets/img/girl-fit-health.jpg" class="img-fluid roun   GAded-4 mb-4" alt="">-->
-    <!--            </div>-->
-    <!--        </div>-->
-    <!--    </div>-->
-    <!--</section>-->
+    <section class="validation">
+      <div>
+        <p class="kicker">What we are validating</p>
+        <h2>A routine people choose again.</h2>
+      </div>
+      <ol>
+        <li><span>Day 01</span><strong>Is the routine instantly understandable?</strong></li>
+        <li><span>Day 30</span><strong>Was it simple enough to follow consistently?</strong></li>
+        <li><span>Day 60</span><strong>Did it earn a second purchase without pressure?</strong></li>
+      </ol>
+    </section>
 
-    <section class="immunity-section">
-        <div class="container">
-            <div class="row">
-                <div class="col-md-12">
-                    <div class="section-heading">
-                        <h3 id="boost">TRANSFORM YOUR HEALTH NATURALLY!</h3>
-                    </div>
-                </div>
-                <!--first product-->
-                <div class="col-md-6 mt-5">
-                    <div class="card">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-md-5">
-                                    <div class="left-img-part product">
-                                        <img src="webAssets/img/product/product121.png">
-                                    </div>
-                                </div>
-                                <div class="col-md-7">
-                                    <div class="left-img-part new-icon">
-                                        <img src="webAssets/img/product icons/product-icon1.png" class="rounded-circle">
-                                    </div>
-                                    <div class="content-part">
-                                        <h3>ONFIRE WITH MCT</h3>
-                                        <p>Lipotropic Formula, Antioxidant Vitamin C, Botanical Complex</p>
-                                    </div>
-                                    <div class="content-part">
-                                        <h3>Benefits and What It Supports</h3>
-                                        <p>Calorie burning and appetite suppression Enhanced cognitive function and physical performance. Gradual release for all-day energy Antioxidant and anti-inflammatory support</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <!--second product-->
-                <div class="col-md-6 mt-5">
-                    <div class="card">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-md-5">
-                                    <div class="left-img-part product">
-                                        <img src="webAssets/img/product/product2.png">
-                                    </div>
-                                </div>
-                                <div class="col-md-7">
-                                    <div class="left-img-part new-icon">
-                                        <img src="webAssets/img/product icons/product-icon2.png" class="rounded-circle">
-                                    </div>
-                                     <div class="content-part">
-                                        <h3>THERMA SLIM</h3>
-                                        <p><span class="font-style">Powerful Blend Of Natural Ingredients:</span>
-                                        <br>
-                                        including Cha de Bugre, Maca, Caralluma Fimbriata, L-Theanine, Banaba Leaf, Pomegranate, Guggul Gum, Chromium, and Caffeine Anhydrous.
-                                        </p>
-                                    </div>
-                                    <div class="content-part">
-                                        <h3>Benefits and What It Supports:</h3>
-                                        <p>Calorie burning and appetite suppression
-Enhance cognitive function and physical performance. Gradual release for all-day energy
-Antioxidant and anti-inflammatory support</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!--third product-->
-                <div class="col-md-6 mt-5">
-                    <div class="card">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-md-5">
-                                    <div class="left-img-part product">
-                                        <img src="webAssets/img/product/product3.png">
-                                    </div>
-                                </div>
-                                 <div class="col-md-7">
-                                    <div class="left-img-part new-icon">
-                                        <img src="webAssets/img/product icons/product-icon3.png" class="rounded-circle">
-                                    </div>
-                                     <div class="content-part">
-                                        <h3>RESTORE</h3>
-                                        <p>
-                                     Contains Chondroitin Sulfate Complex, Glucosamine Sulfate, and MSM (Methylsulfonylmethane)
-                                        </p>
-                                    </div>
-                                    <div class="content-part">
-                                        <h3>Benefits and What It Supports:</h3>
-                                        <p>Joint health and comfort.
-Improved flexibility and reduced inflammation. Relief from joint discomfort.
-Consultation with a healthcare provider for suitability.</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!--fourth product-->
-                <div class="col-md-6 mt-5">
-                    <div class="card">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-md-5">
-                                    <div class="left-img-part product">
-                                        <img src="webAssets/img/product/product4.png">
-                                    </div>
-                                </div>
-                               <div class="col-md-7">
-                                    <div class="left-img-part new-icon">
-                                        <img src="webAssets/img/product icons/product-icon4.png" class="rounded-circle">
-                                    </div>
-                                     <div class="content-part">
-                                        <h3>MAX DETOX</h3>
-                                        <p><span class="font-style">Cleansing The 7 Elimination Pathways:</span>
-                                            <br>
-                                   Liver, Lungs, Blood, Skin, Colon, Kidney, Lymphatic System.
-                                        </p>
-                                    </div>
-                                    <div class="content-part">
-                                        <h3>Benefits and What It Supports:</h3>
-                                        <p>Gentle and natural body cleansing. Relief from occasional constipation.
-Promotion of digestive health and colon function. Elimination of harmful toxins and waste</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!--fifth product-->
-                <div class="col-md-6 mt-5">
-                    <div class="card">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-md-5">
-                                    <div class="left-img-part product">
-                                        <img src="webAssets/img/product/product5.png">
-                                    </div>
-                                </div>
-                                <div class="col-md-7">
-                                    <div class="left-img-part new-icon">
-                                        <img src="webAssets/img/product icons/product-icon5.png" class="rounded-circle">
-                                    </div>
-                                     <div class="content-part">
-                                        <h3>THRIVE</h3>
-                                        <p><span class="font-style">Broad Spectrum Multivitamin with 42 Fruits And Vegetables Proprietary Blend </span>
-                                            
-                                        </p>
-                                    </div>
-                                    <div class="content-part">
-                                        <h3>Benefits and What It Supports:</h3>
-                                        <p> Comprehensive nutritional support Heart, brain, and nerve health Antioxidant protection. Immunity and inflammation support Bio available vitamins and minerals. </p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!--sixth product-->
-                <div class="col-md-6 mt-5">
-                    <div class="card">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-md-5">
-                                    <div class="left-img-part product">
-                                        <img src="webAssets/img/product/product6.png">
-                                    </div>
-                                </div>
-                                <div class="col-md-7">
-                                    <div class="left-img-part new-icon">
-                                        <img src="webAssets/img/product icons/product-icon6.png" class="rounded-circle">
-                                    </div>
-                                     <div class="content-part">
-                                        <h3>SE.RENE ADAPTOGEN</h3>
-                                        <p>Contains Nine Adaptogenic Herbs</p>
-                                    </div>
-                                    <div class="content-part">
-                                        <h3>Benefits and What It Supports:</h3>
-                                        <p> Stress management and mood enhancement Cognitive and physical performance improvement. Neuroprotective, anti-inflammatory,
-and antioxidant effects.</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!--seventh product-->
-                <div class="col-md-6 mt-5">
-                    <div class="card">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-md-5">
-                                    <div class="left-img-part product">
-                                        <img src="webAssets/img/product/product7.png">
-                                    </div>
-                                </div>
-                                <div class="col-md-7">
-                                    <div class="left-img-part new-icon">
-                                        <img src="webAssets/img/product icons/product-icon7.png" class="rounded-circle">
-                                    </div>
-                                     <div class="content-part">
-                                        <h3>SYGNAL</h3>
-                                        <p>Herbal Extracts Tumeric and Ginger, Formulated with Bromelain</p>
-                                    </div>
-                                    <div class="content-part">
-                                        <h3>Benefits and What It Supports:</h3>
-                                        <p>  Reduced Inflammation
-                                        <br>
-                                        Improved Circulation
-                                        <br>
-                                       Improved Flexibility
-                                       <br>
-                                       Relief from Body aches and Pain
-                                        
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <!--eight product-->
-                <div class="col-md-6 mt-5">
-                    <div class="card">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-md-5">
-                                    <div class="left-img-part product">
-                                        <img src="webAssets/img/product/product8.png">
-                                    </div>
-                                </div>
-                               <div class="col-md-7">
-                                    <div class="left-img-part new-icon">
-                                        <img src="webAssets/img/product icons/product-icon8.png" class="rounded-circle">
-                                    </div>
-                                     <div class="content-part">
-                                        <h3>PB-30</h3>
-                                        <p><span class="font-style">Probiotics with 30 Billion Colony Forming Units (cfu) From 10 Beneficial Bacterial Strains </span></p>
-                                    </div>
-                                    <div class="content-part">
-                                        <h3>Benefits and What It Supports:</h3>
-                                        <p>Gut health and microbiome balance Digestive wellness Immune system enhancement. High probiotic count for maximum effectiveness. 
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                
+    <section class="join" id="join">
+      <div class="join-copy">
+        <p class="kicker">Founding list</p>
+        <h2>Help shape the first 100-customer pilot.</h2>
+        <p>Founding members will be the first invited when—and only when—the formula, label, quality evidence, economics, and fulfillment checks are complete.</p>
+        <p class="no-charge">Joining is free. It does not place an order or start a subscription.</p>
+      </div>
+      <div class="form-card">
+        <?php if ($joined): ?>
+          <div class="success" role="status">
+            <span aria-hidden="true">✓</span>
+            <h3>You are on the founding list.</h3>
+            <p>We recorded your pilot interest and email consent. No purchase or subscription was created.</p>
+          </div>
+        <?php else: ?>
+          <?php if ($error !== ''): ?><div class="form-error" role="alert"><?= esc($error) ?></div><?php endif; ?>
+          <form method="post" action="/#join">
+            <input type="hidden" name="csrf" value="<?= esc(launch_csrf_token()) ?>">
+            <div class="trap" aria-hidden="true">
+              <label>Company <input type="text" name="company" tabindex="-1" autocomplete="off"></label>
             </div>
-        </div>
+            <label class="field">
+              <span>Email address</span>
+              <input type="email" name="email" value="<?= $old('email') ?>" autocomplete="email" inputmode="email" required maxlength="190" placeholder="you@example.com">
+            </label>
+            <label class="field">
+              <span>Which best describes you?</span>
+              <select name="cohort_fit" required>
+                <option value="">Choose one</option>
+                <?php foreach ($cohortOptions as $value => $label): ?>
+                  <option value="<?= esc($value) ?>"<?= $old('cohort_fit') === esc($value) ? ' selected' : '' ?>><?= esc($label) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </label>
+            <label class="field">
+              <span>What gets in the way most?</span>
+              <select name="routine_friction" required>
+                <option value="">Choose one</option>
+                <?php foreach ($frictionOptions as $value => $label): ?>
+                  <option value="<?= esc($value) ?>"<?= $old('routine_friction') === esc($value) ? ' selected' : '' ?>><?= esc($label) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </label>
+            <label class="consent">
+              <input type="checkbox" name="marketing_consent" value="1" required<?= (string)($_POST['marketing_consent'] ?? '') === '1' ? ' checked' : '' ?>>
+              <span>Email me founding-pilot updates and invitations. I can unsubscribe at any time. See the <a href="#privacy">privacy note</a>.</span>
+            </label>
+            <button class="button button-primary submit" type="submit">Request founding access <span aria-hidden="true">→</span></button>
+          </form>
+        <?php endif; ?>
+      </div>
     </section>
-    
-    <section class="philosophy-info">
-    <div class="container">
-        <div class="main-info">
-            <h3>The Upward Way</h3>
-            <h5>Cleanse Transform Thrive</h5>
-            <p>The Upward Way is more than just a philosophy; it's our way of life. We wholeheartedly believe that by cleansing our bodies, minds, and spirits, we create the foundation for transformation. Embracing this journey of change, we understand that true vitality and well-being are the ultimate outcomes. At UPWARD, we are dedicated to guiding you through this process, assisting you in achieving a life where thriving in health, happiness, and abundance is not merely a goal but a tangible reality.</p>
-        </div>
-    </div>        
-    </section>
-    
-    
-    
-    <section id="about2" class="about mission-section">
-        <div class="container" data-aos="fade-up">
-            <div class="row gy-4">
-                <div class="col-lg-6">
-                    <img src="webAssets/img/mission-left1.jpg" class="img-fluid rounded-4 mb-4" alt="">
-                </div>
-                <div class="col-lg-6 text-center">
-                    <div class="content ps-0 ps-lg-5 content-part">
-                        <h3>Preferred Customers</h3>
-                        <p>Unlock an exclusive savings of 25% or more off the regular retail prices for all our exceptional products. Gain access to a diverse range of bundles, special promotions, and exclusive perks that are not available to the general public. Additionally, participate in our Loyalty Program to earn complimentary products as a token of our appreciation for your loyalty and support!</p>
-                        <!--<a href="#" class="link-para">Learn more about the Preferred Customer Program here. </a>-->
-                        <a class="btn btn-primary" href="https://upwardint.com/dashboard/register-2.php">Join as a Preferred Customer</a>
-                    </div>
-                </div>
-            </div>
-            <div class="row gy-4 mt-5">
-                <div class="col-lg-6">
-                    <div class="content ps-0 ps-lg-5 content-part">
-                        <h3>Brand Partner</h3>
-                        <p>Open the door to a realm of boundless opportunities! We equip you with the necessary tools and training to kickstart your business, allowing you the freedom to work from any location, at any time, and begin your journey to earning. Become a part of our supportive community, driven by a shared passion for health and wellness, and a collective vision to introduce life-changing products to the world!</p>
-                        <!--<a href="#" class="link-para">Learn more about IBO rewards here.</a>-->
-                        <a class="btn btn-primary" href="https://upwardint.com/dashboard/register-1.php">Become a Brand Partner</a>
-                    </div>
-                </div>
-                <div class="col-lg-6">
-                    <img src="webAssets/img/mission-left2.jpg" class="img-fluid rounded-4 mb-4" alt="">
-                </div>
-            </div>
 
-        </div>
+    <section class="privacy-note" id="privacy">
+      <h2>Privacy note</h2>
+      <p>We use the information above to evaluate pilot fit and send the updates you requested. We record the source, consent wording version, timestamp, and a one-way hash of the submitting IP address for abuse prevention and consent evidence. We do not create an order, activate tracking pixels, or sell this information. Every marketing email must include an unsubscribe path.</p>
     </section>
-</main>
-<?php include "webAssets/common/footer.php" ?>
+  </main>
+
+  <footer>
+    <a class="wordmark wordmark-footer" href="/">
+      <span class="sunmark" aria-hidden="true">↑</span>
+      <span>UPWARD<small>FEEL THE LIFT.</small></span>
+    </a>
+    <p>Founding pilot · Not yet for sale</p>
+    <p>© <?= date('Y') ?> Upward. All rights reserved.</p>
+  </footer>
+</body>
+</html>

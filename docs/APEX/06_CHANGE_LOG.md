@@ -1,4 +1,7 @@
 # 06 — CHANGE LOG (Phase 4 executions, this Apex run + the audit run feeding it)
+> **HISTORICAL SNAPSHOT.** Git, CI, and Railway deployment records are the
+> current evidence.
+
 
 Format: [item] — [files] — [proof] — [result]. All commits on `main`, deployed to Railway.
 

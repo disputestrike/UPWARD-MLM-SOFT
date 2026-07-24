@@ -1,22 +1,22 @@
 <?php $ACTIVE='story'; $PTITLE='Our Story'; require __DIR__.'/inc/header.php'; ?>
-<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1>Whole-body wellness, made honest</h1></div></div>
+<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1>Whole-person wellness, made clearer</h1></div></div>
 <section><div class="wrap" style="text-align:center">
   <p class="sub">Why Upward</p>
-  <h2 class="h2">Supplements you can actually trust</h2>
-  <p class="lead" style="margin-top:1rem">The supplement aisle is full of hype, fillers, and fine print. We built Upward to do the opposite — clinically-informed formulas, transparent labels, third-party testing, and an AI concierge that will tell you when you <em>don't</em> need something.</p>
+  <h2 class="h2">Less overwhelm. More momentum.</h2>
+  <p class="lead" style="margin-top:1rem">The wellness aisle can feel like a wall of competing promises. Upward exists to make the experience easier to navigate: clearer information, more practical routines, and support that keeps the customer in control.</p>
   <div class="cols3" style="margin-top:42px">
-    <div class="feat"><div class="ic">🔬</div><h3>Science-Backed</h3><p>Research-driven formulas with doses that actually do something — no proprietary-blend hand-waving.</p></div>
-    <div class="feat"><div class="ic">🌿</div><h3>Made in the USA</h3><p>Manufactured in GMP-certified facilities and third-party tested for purity and potency.</p></div>
-    <div class="feat"><div class="ic">💬</div><h3>Honest by Design</h3><p>Our concierge recommends what fits your goals — including the cheaper option, or nothing at all.</p></div>
+    <div class="feat"><div class="ic">&#128269;</div><h3>Clarity First</h3><p>Product information, directions, and limitations should be understandable before anyone makes a decision.</p></div>
+    <div class="feat"><div class="ic">&#8635;</div><h3>Built for Consistency</h3><p>We organize the experience around routines people can realistically understand, remember, and keep.</p></div>
+    <div class="feat"><div class="ic">&#128172;</div><h3>Support Without Pressure</h3><p>Customers should be able to explore their options without artificial urgency or surprise renewals.</p></div>
   </div>
 </div></section>
 <section class="stars-band"><div class="wrap" style="text-align:center">
-  <p class="sub">Our Philosophy</p><h2 class="h2">Cleanse · Balance · Build</h2>
+  <p class="sub">Our Philosophy</p><h2 class="h2">Understand &middot; Choose &middot; Keep Going</h2>
   <div class="steps" style="margin-top:36px">
-    <div class="step"><div class="n">1</div><h3>Cleanse</h3><p>Gently reset your system and clear out what's weighing you down.</p></div>
-    <div class="step"><div class="n">2</div><h3>Balance</h3><p>Restore gut health, energy and focus with smart daily foundations.</p></div>
-    <div class="step"><div class="n">3</div><h3>Build</h3><p>Strengthen immunity, joints and resilience for the long run.</p></div>
+    <div class="step"><div class="n">1</div><h3>Understand</h3><p>Start with clear information and an honest view of what fits your routine.</p></div>
+    <div class="step"><div class="n">2</div><h3>Choose</h3><p>Compare formats without a maze of promotions, ranks, or hidden complexity.</p></div>
+    <div class="step"><div class="n">3</div><h3>Keep Going</h3><p>Build a practical rhythm that supports consistency in everyday life.</p></div>
   </div>
-  <div style="margin-top:42px"><a class="btn" href="/m/shop.php">Shop the routine</a> &nbsp; <a class="btn btn-out" href="/m/quiz.php">Take the routine quiz</a></div>
+  <div style="margin-top:42px"><a class="btn" href="/m/shop.php">Explore the collection</a> &nbsp; <a class="btn btn-out" href="/m/index.php">Back to home</a></div>
 </div></section>
 <?php require __DIR__.'/inc/footer.php'; ?>

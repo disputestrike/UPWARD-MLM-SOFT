@@ -15,7 +15,7 @@
       <div><h4>Company</h4><ul>
         <li><a href="/m/story.php">Our Story</a></li>
         <?php if (commissions_enabled()): ?><li><a href="/m/refer.php">Refer &amp; Earn</a></li><?php endif; ?>
-        <li><a href="/m/quiz.php">Find your product</a></li>
+        <?php if (storefront_enabled()): ?><li><a href="/m/quiz.php">Find your product</a></li><?php endif; ?>
         <?php if (concierge_enabled()): ?><li><a href="/m/index.php#concierge">Find My Routine</a></li><?php endif; ?>
         <li><a href="/m/story.php">Contact</a></li>
       </ul></div>
@@ -27,7 +27,7 @@
       </ul></div><?php else: ?><div><h4>Explore</h4><ul>
         <li><a href="/m/shop.php">All Products</a></li>
         <li><a href="/m/story.php">Our Story</a></li>
-        <li><a href="/m/quiz.php">Find your product</a></li>
+        <li><a href="/m/collection.php?line=capsules">Explore Capsules</a></li>
       </ul></div><?php endif; ?>
     </div>
     <div class="fbot"><span>© <?= date('Y') ?> Upward Biotechnology International. All rights reserved. <span style="opacity:.7">*Not evaluated by the FDA.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping</a> · <a href="/m/legal.php?doc=returns" style="color:inherit">Returns</a> · <a href="#" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();return false;" style="color:inherit;opacity:.85">Cookie preferences</a></span></div>
@@ -75,7 +75,8 @@
 })();
 </script>
 
-<!-- Email-capture popup -->
+<?php if (storefront_enabled() && checkout_enabled() && promotions_enabled()): ?>
+<!-- Email-capture popup: shown only when commerce and promotions are approved. -->
 <div class="modal" id="leadModal" hidden>
   <div class="modal-card">
     <button class="modal-x" id="leadX" type="button" aria-label="Close">&times;</button>
@@ -127,6 +128,7 @@
   }
 })();
 </script>
+<?php endif; ?>
 
 <!-- Cookie consent — gates analytics/ads until accepted (GDPR/CCPA) -->
 <div id="cookieBar" hidden style="position:fixed;left:0;right:0;bottom:0;z-index:300;background:var(--ink,#2a2018);color:#eee;padding:14px 18px;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:.84rem;box-shadow:0 -8px 30px rgba(0,0,0,.28)">

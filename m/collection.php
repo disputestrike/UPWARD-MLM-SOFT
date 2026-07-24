@@ -8,12 +8,12 @@ $ACTIVE = $key; $PTITLE = $L['brand'].' '.$L['name'];
 $items = (!$L['soon'] && !empty($L['where'])) ? products($L['where']." order by rand() limit 8") : [];
 
 $BEN = [
-  'capsules' => [['Adaptogenic core','Ashwagandha, rhodiola, ginseng &amp; eleuthero — the herbs that help your body handle stress and find steady energy.'],['Real, honest doses','No fairy dust. Clinically-informed amounts, third-party tested, made in the USA.'],['Easy to live with','Two small capsules a day. Easy to take, easy to keep — so the results actually compound.']],
-  'gummies'  => [['All the benefit, none of the bite','Apple Cider Vinegar without the harsh taste — a daily ritual you&rsquo;ll actually look forward to.'],['Clean &amp; vegan','Non-GMO, gelatin-free, gluten-free. Organic where it counts, third-party lab tested.'],['Digestion &amp; vitality','Crafted to support digestion, metabolism and everyday energy — the gentle way.']],
-  'skincare' => [['Ingredient-first','Clinical actives at concentrations that matter — named on the front, nothing to hide.'],['Kind to skin','Fragrance-free, barrier-respecting formulas designed for daily use on every skin type.'],['Backed by science','Formulated with dermatology in mind and tested for real, visible results.']],
-  'shysh'    => [['Sculpt &amp; smooth','Second-skin bodywear engineered to shape, support and disappear under anything.'],['All-day comfort','Breathable, seamless and soft enough to forget you&rsquo;re wearing it.'],['Confidence, on','The kind of fit that changes how you carry yourself — bodywear that makes them say it.']],
+  'capsules' => [['Straightforward format','A familiar format for people who prefer a simple, repeatable daily step.'],['Clear presentation','Review the product label, directions, and limitations before you decide.'],['Easy to organize','A focused collection designed to make comparison less overwhelming.']],
+  'gummies'  => [['Approachable format','A different way to build a daily ritual when capsules are not your preference.'],['Clear presentation','Review the product label, directions, and limitations before you decide.'],['Built for real life','A focused collection designed around simplicity and consistency.']],
+  'skincare' => [['A considered extension','We are exploring how Upward clarity can translate to everyday skincare.'],['Customer in control','Any future offer must make its use, limitations, and terms easy to understand.'],['No launch shortcuts','Products become saleable only after their quality and content evidence is approved.']],
+  'shysh'    => [['A considered extension','We are exploring a future bodywear line within the broader Upward family.'],['Comfort matters','Fit, material, sizing, and care information must be clear before launch.'],['No launch shortcuts','Products become saleable only after their quality and content evidence is approved.']],
 ];
-$bens = $BEN[$key] ?? [['Real ingredients','Honest formulas, third-party tested.'],['Made with care','Premium quality, made in the USA.'],['Feel the lift','Wellness you can actually feel.']];
+$bens = $BEN[$key] ?? [['Clear choices','Straightforward information.'],['Made for routines','A practical everyday experience.'],['Feel the lift','Less overwhelm, more momentum.']];
 require __DIR__.'/inc/header.php';
 ?>
 <section class="line-hero<?= $L['soon']?' is-soon':'' ?>" style="--la:<?= esc($L['accent']) ?>;--lad:<?= esc($L['accentd']) ?>;--lt:<?= esc($L['tint']) ?>">
@@ -23,15 +23,11 @@ require __DIR__.'/inc/header.php';
       <h1><?= esc($L['name']) ?></h1>
       <p class="lead"><?= $L['tag'] ?></p>
       <?php if ($L['soon']): ?>
-        <form class="lh-capture" method="post" action="/m/free.php">
-          <input type="hidden" name="source" value="line-<?= esc($key) ?>">
-          <input name="email" type="email" placeholder="Email me when it launches" required>
-          <button class="btn" type="submit">Notify me</button>
-        </form>
-        <p class="lh-fine">Be first in line. No spam — just the drop.</p>
+        <a class="btn" href="/m/story.php">Learn about Upward</a>
+        <p class="lh-fine">This line is not currently for sale.</p>
       <?php else: ?>
-        <div class="cta2"><a class="btn" href="#shop-<?= esc($key) ?>">Shop <?= esc($L['name']) ?></a><a class="btn btn-out" href="/m/quiz.php">Take the routine quiz</a></div>
-        <ul class="lh-icons"><li>Third-party tested</li><li>Made in the USA</li><li>Clean ingredients</li></ul>
+        <div class="cta2"><a class="btn" href="#shop-<?= esc($key) ?>">Explore <?= esc($L['name']) ?></a><a class="btn btn-out" href="/m/story.php">Why Upward</a></div>
+        <ul class="lh-icons"><li>Clear information</li><li>Practical formats</li><li>No surprise renewal</li></ul>
       <?php endif; ?>
     </div>
     <div class="lh-art">
@@ -70,11 +66,11 @@ require __DIR__.'/inc/header.php';
 
 <section class="revive-band reveal"><div class="wrap revive-in">
   <div class="revive-copy">
-    <p class="eyebrow">Upward Revive</p>
-    <h2 class="h2">Every order lifts someone else.</h2>
-    <p>For every purchase, we fund a nutritious meal and plant a tree through our giving partners. Feel the lift — and pass it on.</p>
-    <a class="btn btn-wt" href="/m/revive.php">See our impact &rarr;</a>
+    <p class="eyebrow">Why Upward</p>
+    <h2 class="h2">Wellness should move life forward.</h2>
+    <p>We are building around clarity, consistency, and support without pressure.</p>
+    <a class="btn btn-wt" href="/m/story.php">Read our story &rarr;</a>
   </div>
-  <div class="revive-stat"><b>1</b><span>meal + 1 tree<br>with every order</span></div>
+  <div class="revive-stat"><b>FEEL<br>THE LIFT</b><span>clearer choices<br>stronger routines</span></div>
 </div></section>
 <?php require __DIR__.'/inc/footer.php'; ?>

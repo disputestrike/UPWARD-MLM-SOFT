@@ -8,7 +8,7 @@
  * exception mode, which can otherwise turn a missing optional table into a
  * truncated HTTP 200 response before our fail-safe branches run.
  */
-mysqli_report(MYSQLI_REPORT_OFF);
+if (function_exists('mysqli_report')) mysqli_report(MYSQLI_REPORT_OFF);
 
 function app_env(){
   $v = strtolower(trim((string)(getenv('APP_ENV') ?: 'production')));

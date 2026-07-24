@@ -44,8 +44,12 @@ COPY m ./m
 COPY health.php ./
 COPY .htaccess ./
 COPY robots.txt ./
+COPY bin /opt/upward/bin
+COPY database /opt/upward/database
 RUN chown -R root:root /var/www/html \
  && chmod -R a-w /var/www/html \
+ && chown -R root:root /opt/upward \
+ && chmod -R a-w /opt/upward \
  && mkdir -p /var/www/data/product-images \
  && chown -R www-data:www-data /var/www/data
 ENV UPLOAD_DIR=/var/www/data/product-images

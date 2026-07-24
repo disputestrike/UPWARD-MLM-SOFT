@@ -25,11 +25,14 @@ the owner actions and release gates.
 
 ```bash
 docker compose up -d --build
+docker compose exec web php bin/migrate.php
 php tests/unit_test.php
+php tests/payment_integrity_test.php
 php tests/security_invariants.php
 ```
 
-Docker starts an empty database. Use only reviewed schema migrations and
+Docker starts an empty database. The migration runner is repeatable and records
+immutable checksums in `schema_migrations`. Use only reviewed migrations and
 synthetic fixtures. See [RUNNING-LOCALLY.md](RUNNING-LOCALLY.md).
 
 ## Documentation
@@ -37,6 +40,7 @@ synthetic fixtures. See [RUNNING-LOCALLY.md](RUNNING-LOCALLY.md).
 | Document | Purpose |
 |---|---|
 | [Incident response](docs/INCIDENT-RESPONSE-2026-07-24.md) | Active containment actions and release gates |
+| [Secure checkout](docs/SECURE-CHECKOUT.md) | Payment invariants, architecture, and activation gates |
 | [Security findings](SECURITY-FINDINGS.md) | Historical compromise findings |
 | [Local setup](RUNNING-LOCALLY.md) | Safe local environment |
 | [Deployment hold](DEPLOY-RAILWAY.md) | Containment-aware deployment configuration |

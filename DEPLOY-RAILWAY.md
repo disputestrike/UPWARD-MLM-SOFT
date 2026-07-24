@@ -30,6 +30,7 @@ patch. Database exports containing customer data are prohibited.
 | `RESEND_API_KEY`, `RESEND_FROM` | Verified transactional-email sender |
 | `CRON_SECRET` | At least 32 random bytes |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `PAYPAL_ENV`, `PAYPAL_WEBHOOK_ID` | Required before the payment gate can be tested |
+| `PAYPAL_MERCHANT_ID`, `PAYMENT_CURRENCY` | Exact capture recipient and currency validation |
 
 Optional analytics variables are `GA4_ID`, `META_PIXEL_ID`, and
 `META_CAPI_TOKEN`. Analytics remains dormant until a visitor affirmatively
@@ -52,6 +53,10 @@ only after its named gate passes:
 `/health.php` returns HTTP 503 until database connectivity, canonical URL,
 application secret, and hashed admin authentication are configured. A deployment
 must not be routed to public traffic while readiness is failing.
+
+Railway runs `php /opt/upward/bin/migrate.php` as a pre-deploy command. A
+migration failure blocks the release. Applied migration files are immutable:
+changing an applied checksum is an error; add a new migration version instead.
 
 Run CI and an independent security review on the exact commit to be deployed.
 Do not enable revenue features without payment, webhook, concurrency, refund,

@@ -1,6 +1,7 @@
 <?php
 $PTITLE = 'Create Account';
 require __DIR__.'/inc/auth.php';
+public_storefront_guard();
 @include __DIR__.'/inc/mailer.php';   // for queue_welcome() once the mailer exists
 if (logged_in()) { header('Location: /m/account.php'); exit; }
 
@@ -28,9 +29,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ];
     list($ok, $msg) = auth_register($d);
     if ($ok) {
-      if (function_exists('queue_welcome')) @queue_welcome($d['email'], $d['first_name'], 'register');
-      if (function_exists('queue_verify'))  @queue_verify($d['email'], $d['first_name']);
-      if (function_exists('consent_record')) @consent_record($d['email'], !empty($_POST['marketing']), 'register');
+      $marketing = !empty($_POST['marketing']);
+      if (function_exists('consent_record')) @consent_record($d['email'], $marketing, 'register');
+      if ($marketing && function_exists('queue_welcome')) @queue_welcome($d['email'], $d['first_name'], 'register');
+      if (function_exists('queue_verify')) @queue_verify($d['email'], $d['first_name']);
       $to = !empty($_SESSION['mcart']) ? '/m/cart.php' : ($nextOk ?: '/m/account.php?welcome=1');
       header('Location: '.$to); exit;
     }
@@ -53,11 +55,11 @@ require __DIR__.'/inc/header.php';
       </div>
       <div class="field"><label>Email</label><input name="email" type="email" autocomplete="email" value="<?= esc($d['email']) ?>" required></div>
       <div class="field"><label>Phone <span style="color:var(--muted);font-weight:400">(optional)</span></label><input name="phone" type="tel" autocomplete="tel" value="<?= esc($d['phone']) ?>"></div>
-      <div class="field"><label>Password</label><input name="password" type="password" autocomplete="new-password" minlength="8" required>
+      <div class="field"><label>Password</label><input name="password" type="password" autocomplete="new-password" minlength="12" required>
         <span style="font-size:.76rem;color:var(--muted)">At least 8 characters.</span></div>
       <div class="field"><label>Birthday <span style="color:var(--muted);font-weight:400">(optional — we&rsquo;ll send a gift)</span></label><input name="dob" type="date" max="2025-12-31"></div>
       <label style="display:flex;align-items:flex-start;gap:.5rem;margin:.2rem 0 1rem;font-size:.85rem;color:var(--muted);cursor:pointer">
-        <input type="checkbox" name="marketing" value="1" checked style="margin-top:.2rem"> Email me wellness tips &amp; exclusive offers. You can unsubscribe anytime.</label>
+        <input type="checkbox" name="marketing" value="1" style="margin-top:.2rem"> Email me wellness tips &amp; exclusive offers. You can unsubscribe anytime.</label>
       <button class="btn" type="submit">Create account</button>
     </form>
     <p class="auth-meta">Already have an account? <a href="/m/login.php<?= $nextQ ?>">Sign in &rarr;</a></p>

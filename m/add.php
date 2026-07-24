@@ -1,6 +1,7 @@
 <?php
 /* Add / remove items in the modern store's session cart, then redirect. */
 require __DIR__.'/inc/auth.php';          // session + current_user (for abandoned-cart snapshots)
+public_storefront_guard();
 @include __DIR__.'/inc/mailer.php';
 @include_once __DIR__.'/inc/offers.php';  // promo_lookup() for admin-managed codes
 $cart = $_SESSION['mcart'] ?? [];
@@ -30,7 +31,8 @@ if (isset($_GET['remove'])) {
   $i = (int)$_GET['id']; $q = max(1, (int)($_GET['qty'] ?? 1));
   if ($i > 0) {
     $cart[$i] = ($cart[$i] ?? 0) + $q;
-    if (isset($_GET['sub'])) { if ($_GET['sub'] === '1') $_SESSION['msub'][$i] = 1; else unset($_SESSION['msub'][$i]); }
+    if (subscriptions_enabled() && isset($_GET['sub'])) { if ($_GET['sub'] === '1') $_SESSION['msub'][$i] = 1; else unset($_SESSION['msub'][$i]); }
+    else unset($_SESSION['msub'][$i]);
   }
 }
 

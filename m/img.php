@@ -3,7 +3,9 @@
    Apache mis-serves those as text/x-pascal; this serves them with the real, sniffed image type.
    Path-safe: basename() strips any directory traversal. */
 $f = isset($_GET['f']) ? basename((string)$_GET['f']) : '';
-$path = __DIR__.'/../cmsadmin/product_images/'.$f;
+$dir = rtrim((string)(getenv('UPLOAD_DIR') ?: ''), '/\\');
+if ($dir === '' && !app_is_production()) $dir = sys_get_temp_dir().'/upward-product-images';
+$path = $dir === '' ? '' : $dir.'/'.$f;
 if ($f === '' || !is_file($path)) { http_response_code(404); exit; }
 
 $mime = 'image/jpeg';

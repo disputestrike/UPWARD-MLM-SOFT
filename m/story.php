@@ -17,6 +17,6 @@
     <div class="step"><div class="n">2</div><h3>Balance</h3><p>Restore gut health, energy and focus with smart daily foundations.</p></div>
     <div class="step"><div class="n">3</div><h3>Build</h3><p>Strengthen immunity, joints and resilience for the long run.</p></div>
   </div>
-  <div style="margin-top:42px"><a class="btn" href="/m/shop.php">Shop the routine</a> &nbsp; <a class="btn btn-out" href="/m/index.php#concierge">✦ Find my routine</a></div>
+  <div style="margin-top:42px"><a class="btn" href="/m/shop.php">Shop the routine</a> &nbsp; <a class="btn btn-out" href="/m/quiz.php">Take the routine quiz</a></div>
 </div></section>
 <?php require __DIR__.'/inc/footer.php'; ?>

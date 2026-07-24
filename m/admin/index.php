@@ -1,6 +1,5 @@
 <?php
-/* Admin login. Already authenticated -> straight to dashboard.
-   POST 'pass' compared with hash_equals against ADMIN_PASS (env) or dev default. */
+/* Admin login. ADMIN_PASSWORD_HASH must contain a password_hash() output. */
 require_once __DIR__.'/inc.php';
 
 if (!empty($_SESSION['m_admin'])) { header('Location: /m/admin/dashboard.php'); exit; }
@@ -9,17 +8,29 @@ $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok($_POST['csrf'] ?? '')) {
     $err = 'Your session expired. Please try again.';
+  } elseif (!admin_password_configured()) {
+    http_response_code(503);
+    $err = 'Admin access is not configured.';
+  } elseif (!rate_limit(rate_key('admin-login'), 5, 900)) {
+    http_response_code(429);
+    $err = 'Too many attempts. Please wait and try again.';
   } else {
     $pass = (string)($_POST['pass'] ?? '');
-    if ($pass !== '' && hash_equals(admin_pass(), $pass)) {
+    if ($pass !== '' && admin_password_verify($pass)) {
       session_regenerate_id(true);
       $_SESSION['m_admin'] = true;
+      $_SESSION['m_admin_authenticated_at'] = time();
+      $_SESSION['m_admin_last_seen'] = time();
       header('Location: /m/admin/dashboard.php'); exit;
     }
     $err = 'Incorrect password.';
   }
 }
 $csrf = csrf_token();
+if (!admin_password_configured() && $err === '') {
+  http_response_code(503);
+  $err = 'Admin access is not configured.';
+}
 ?><!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in · Upward Admin</title>

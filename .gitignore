@@ -13,3 +13,12 @@ error_log
 # Local-only Docker overrides
 docker-compose.override.yml
 docker/initdb/*.local.sql
+
+# Never commit database exports or environment secrets
+*.sql
+*.sql.gz
+*.dump
+*.env
+!.env.example
+databse/*
+!databse/README.md

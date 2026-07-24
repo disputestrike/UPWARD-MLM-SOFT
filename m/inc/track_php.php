@@ -41,10 +41,14 @@ function _capi_hash_email($email){
   if ($e === '') return null;
   return hash('sha256', $e);
 }
+function analytics_consent_granted(){
+  return (string)($_COOKIE['upw_consent'] ?? '') === 'accepted';
+}
 
 /* Forward one event to Meta CAPI. Returns a short status string ('sent','skip:noenv','http<code>','curl:<e>').
    $event_source_url is the page URL the action happened on (optional). */
 function capi_forward($name, $event_id, $email, $value, $currency, $event_source_url=''){
+  if (!analytics_consent_granted()) return 'skip:noconsent';
   $pixel = getenv('META_PIXEL_ID'); $token = getenv('META_CAPI_TOKEN');
   if (!$pixel || !$token) return 'skip:noenv';
 
@@ -52,7 +56,7 @@ function capi_forward($name, $event_id, $email, $value, $currency, $event_source
   $emHash = _capi_hash_email($email);
   if ($emHash) $user_data['em'] = [$emHash];   // Meta expects an array of hashes
   /* Best-effort additional match signals (improve match quality; all optional). */
-  if (!empty($_SERVER['REMOTE_ADDR']))     $user_data['client_ip_address']  = $_SERVER['REMOTE_ADDR'];
+  if (function_exists('client_ip'))        $user_data['client_ip_address']  = client_ip();
   if (!empty($_SERVER['HTTP_USER_AGENT'])) $user_data['client_user_agent']  = $_SERVER['HTTP_USER_AGENT'];
   if (!empty($_COOKIE['_fbp']))            $user_data['fbp']                = $_COOKIE['_fbp'];
   if (!empty($_COOKIE['_fbc']))            $user_data['fbc']                = $_COOKIE['_fbc'];
@@ -64,7 +68,8 @@ function capi_forward($name, $event_id, $email, $value, $currency, $event_source
     'action_source' => 'website',
     'user_data'     => $user_data ?: (object)[],
   ];
-  if ($event_source_url !== '') $event['event_source_url'] = $event_source_url;
+  $base = function_exists('app_url') ? app_url() : '';
+  if ($event_source_url !== '' && ($base === '' || strpos($event_source_url, $base) === 0)) $event['event_source_url'] = $event_source_url;
   $custom = [];
   if ($value !== null && $value !== '') { $custom['value'] = (float)$value; $custom['currency'] = $currency ?: 'USD'; }
   if ($custom) $event['custom_data'] = $custom;

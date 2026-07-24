@@ -1,10 +1,10 @@
 # Local development stack for the Upward PHP/MySQL app.
-# Usage:  docker compose up -d --build      (first run imports the DB; ~1-2 min)
+# Usage:  docker compose up -d --build
 #         http://localhost:8080/            frontend / store
 #         http://localhost:8080/cmsadmin/   admin panel
-#         DB reachable from host tools at   127.0.0.1:9045  (user root / root@max05)
-#
-# These mirror the credentials hard-coded in lib/config.php. Reset everything with:
+#         DB reachable from host tools at   127.0.0.1:9045
+# The database starts empty. Apply schema-only migrations and synthetic fixtures;
+# production exports must never be mounted into this stack. Reset everything with:
 #         docker compose down -v && docker compose up -d --build
 
 services:
@@ -13,17 +13,16 @@ services:
     container_name: upward-db
     command: --default-authentication-plugin=mysql_native_password --max_allowed_packet=256M
     environment:
-      MYSQL_ROOT_PASSWORD: "root@max05"
+      MYSQL_ROOT_PASSWORD: "${UPWARD_DEV_DB_PASSWORD:-upward-local-only}"
       MYSQL_ROOT_HOST: "%"
-      MYSQL_DATABASE: "upwardint24_upward"
+      MYSQL_DATABASE: "upward_local"
     volumes:
       - ./docker/initdb/00-init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
-      - "./databse/upwardint24_upward__mysqldump.sql:/docker-entrypoint-initdb.d/01-upward.sql:ro"
       - upward_dbdata:/var/lib/mysql
     ports:
-      - "9045:3306"
+      - "127.0.0.1:9045:3306"
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot@max05"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -36,8 +35,21 @@ services:
         condition: service_healthy
     ports:
       - "8080:80"
+    environment:
+      APP_ENV: "local"
+      APP_URL: "http://localhost:8080"
+      DB_HOST: "db"
+      DB_USER: "root"
+      DB_PASS: "${UPWARD_DEV_DB_PASSWORD:-upward-local-only}"
+      DB_NAME: "upward_local"
+      DB_PORT: "3306"
+      ADMIN_PASSWORD_HASH: "${ADMIN_PASSWORD_HASH:-}"
+      APP_SECRET: "${APP_SECRET:-}"
+      UPLOAD_DIR: "/var/www/data/product-images"
     volumes:
       - ./:/var/www/html
+      - upward_uploads:/var/www/data
 
 volumes:
   upward_dbdata:
+  upward_uploads:

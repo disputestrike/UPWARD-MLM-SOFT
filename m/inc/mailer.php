@@ -7,14 +7,23 @@
 require_once __DIR__.'/lib.php';
 
 function app_url(){
-  $u = getenv('APP_URL');
-  if ($u) return rtrim($u, '/');
-  if (!empty($_SERVER['HTTP_HOST'])) return ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off')?'https':'http').'://'.$_SERVER['HTTP_HOST'];
-  return 'http://localhost:8080';
+  return canonical_base_url();
 }
-function _app_secret(){ return getenv('APP_SECRET') ?: 'upward-default-secret-change-me'; }
-function unsub_token($email){ return substr(hash_hmac('sha256', strtolower($email), _app_secret()), 0, 20); }
-function unsub_url($email){ return app_url().'/m/unsub.php?e='.rawurlencode($email).'&t='.unsub_token($email); }
+function _app_secret(){
+  $secret = (string)(getenv('APP_SECRET') ?: '');
+  return strlen($secret) >= 32 ? $secret : '';
+}
+function unsub_token($email){
+  $secret = _app_secret();
+  return $secret === '' ? '' : substr(hash_hmac('sha256', strtolower($email), $secret), 0, 20);
+}
+function unsub_url($email){
+  $base = app_url(); $token = unsub_token($email);
+  return ($base === '' || $token === '') ? '' : $base.'/m/unsub.php?e='.rawurlencode($email).'&t='.$token;
+}
+function mail_is_transactional($flow){
+  return in_array((string)$flow, ['order_confirmation','order_reserved','shipping','password_reset','verify','payout'], true);
+}
 
 function mailer_db(){
   static $ready = false; $l = db(); if (!$l) return null;
@@ -23,10 +32,12 @@ function mailer_db(){
     id INT AUTO_INCREMENT PRIMARY KEY, to_email VARCHAR(190) NOT NULL, to_name VARCHAR(190) DEFAULT '',
     flow VARCHAR(40) NOT NULL, subject VARCHAR(255) NOT NULL, html MEDIUMTEXT NOT NULL,
     status VARCHAR(20) DEFAULT 'queued', attempts INT DEFAULT 0, dedupe_key VARCHAR(190) DEFAULT NULL,
-    provider_id VARCHAR(190) DEFAULT NULL, error VARCHAR(500) DEFAULT NULL,
+    provider_id VARCHAR(190) DEFAULT NULL, error VARCHAR(500) DEFAULT NULL, claimed_at DATETIME DEFAULT NULL,
     scheduled_at DATETIME DEFAULT CURRENT_TIMESTAMP, sent_at DATETIME DEFAULT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_dedupe (dedupe_key), KEY k_status (status)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $queueCols = []; if (($qc = @mysqli_query($l, "SHOW COLUMNS FROM m_email_queue"))) while ($qr = mysqli_fetch_assoc($qc)) $queueCols[$qr['Field']] = 1;
+  if (!isset($queueCols['claimed_at'])) @mysqli_query($l, "ALTER TABLE m_email_queue ADD COLUMN claimed_at DATETIME DEFAULT NULL");
   @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_carts (
     id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(190) NOT NULL, name VARCHAR(190) DEFAULT '',
     items_json TEXT NOT NULL, subtotal DECIMAL(10,2) DEFAULT 0, status VARCHAR(20) DEFAULT 'active', reminded TINYINT DEFAULT 0,
@@ -52,6 +63,9 @@ function is_suppressed($email){
 function suppress_email($email){
   $l = mailer_db(); if (!$l) return; $e = strtolower(trim($email));
   $st = mysqli_prepare($l, "insert ignore into m_suppress (email) values (?)"); mysqli_stmt_bind_param($st, 's', $e); @mysqli_stmt_execute($st);
+  $flows = "'order_confirmation','order_reserved','shipping','password_reset','verify','payout'";
+  $cancel = mysqli_prepare($l, "update m_email_queue set status='suppressed', error='recipient opted out' where to_email=? and status in ('queued','processing') and flow not in ($flows)");
+  if ($cancel) { mysqli_stmt_bind_param($cancel, 's', $e); @mysqli_stmt_execute($cancel); }
 }
 function unsuppress_email($email){
   $l = mailer_db(); if (!$l) return; $e = strtolower(trim($email));
@@ -72,20 +86,28 @@ function consent_record($email, $granted, $source=''){
   $have = []; if (($c = @mysqli_query($l, "SHOW COLUMNS FROM m_consent"))) while ($r = mysqli_fetch_assoc($c)) $have[$r['Field']] = 1;
   if (!isset($have['ip'])) @mysqli_query($l, "ALTER TABLE m_consent ADD COLUMN ip VARCHAR(45) DEFAULT ''");
   $g = $granted ? 1 : 0; $src = substr((string)$source, 0, 80);
-  $ip = $_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
-  if (strpos($ip, ',') !== false) $ip = trim(explode(',', $ip)[0]); $ip = substr($ip, 0, 45);
+  $ip = substr(client_ip(), 0, 45);
   $st = mysqli_prepare($l, "insert into m_consent (email,channel,source,consented,ip) values (?,'email',?,?,?)");
   if ($st) { mysqli_stmt_bind_param($st, 'ssis', $e, $src, $g, $ip); @mysqli_stmt_execute($st); }
   if ($g) unsuppress_email($e); else suppress_email($e);   // honour the latest choice on future sends
   return true;
 }
-/* May we send marketing to this address? (US opt-out model: yes unless explicitly suppressed.) */
-function consent_ok($email){ return !is_suppressed($email); }
+/* Marketing requires an affirmative latest consent record and no suppression. */
+function consent_ok($email){
+  $l = mailer_db(); if (!$l || is_suppressed($email)) return false;
+  $e = strtolower(trim((string)$email));
+  $st = mysqli_prepare($l, "select consented from m_consent where email=? and channel='email' order by id desc limit 1");
+  if (!$st) return false;
+  mysqli_stmt_bind_param($st, 's', $e); @mysqli_stmt_execute($st);
+  $row = mysqli_fetch_row(mysqli_stmt_get_result($st));
+  return $row && (int)$row[0] === 1;
+}
 
 /* Low-level Resend send. Returns [bool ok, string id-or-error]. 'NO_KEY' => caller should hold the message. */
 function resend_send($to, $name, $subject, $html){
   $key = getenv('RESEND_API_KEY'); if (!$key) return [false, 'NO_KEY'];
-  $from = getenv('RESEND_FROM') ?: 'Upward <onboarding@resend.dev>';
+  $from = trim((string)(getenv('RESEND_FROM') ?: ''));
+  if ($from === '') return [false, 'NO_KEY'];
   $payload = json_encode(['from'=>$from, 'to'=>[$to], 'subject'=>$subject, 'html'=>$html]);
   $ch = curl_init('https://api.resend.com/emails');
   curl_setopt_array($ch, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>20,
@@ -104,11 +126,13 @@ function resend_send($to, $name, $subject, $html){
    to marketing flows only (welcome, winback, broadcast, etc.). */
 function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDays=0){
   $l = mailer_db(); if (!$l) return false;
+  if (app_url() === '') return false;
   $to = strtolower(trim($to));
   if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
-  static $transactional = ['order_confirmation'=>1,'order_reserved'=>1,'shipping'=>1,'password_reset'=>1,'verify'=>1,'payout'=>1];
-  if (!isset($transactional[$flow]) && is_suppressed($to)) return false;
-  $html = str_replace('{{UNSUB}}', unsub_url($to), $html);
+  if (!mail_is_transactional($flow) && !consent_ok($to)) return false;
+  $unsub = unsub_url($to);
+  if (!mail_is_transactional($flow) && $unsub === '') return false;
+  $html = str_replace('{{UNSUB}}', $unsub ?: '#', $html);
   $delayDays = max(0, (int)$delayDays);
   $st = mysqli_prepare($l, "insert ignore into m_email_queue (to_email,to_name,flow,subject,html,dedupe_key,scheduled_at) values (?,?,?,?,?,?, DATE_ADD(NOW(), INTERVAL ? DAY))");
   mysqli_stmt_bind_param($st, 'ssssssi', $to, $name, $flow, $subject, $html, $dedupe, $delayDays);
@@ -366,19 +390,41 @@ function lifecycle_generate(&$log){
 function mail_process_queue($limit=50, &$log=null){
   $l = mailer_db(); if (!$l) { if(is_array($log)) $log[]='no DB'; return [0,0,0]; }
   $sent=0; $fail=0; $held=0;
-  $q = @mysqli_query($l, "select * from m_email_queue where status='queued' and (scheduled_at is null or scheduled_at <= now()) order by id asc limit ".(int)$limit);
-  if (!$q) return [0,0,0];
-  while ($m = mysqli_fetch_assoc($q)) {
+  $limit = max(1, min(100, (int)$limit));
+  @mysqli_query($l, "update m_email_queue set status='queued', claimed_at=null where status='processing' and claimed_at < now() - interval 15 minute");
+  for ($i=0; $i<$limit; $i++) {
+    @mysqli_begin_transaction($l);
+    $q = @mysqli_query($l, "select * from m_email_queue where status='queued' and (scheduled_at is null or scheduled_at <= now()) order by id asc limit 1 for update skip locked");
+    $m = $q ? mysqli_fetch_assoc($q) : null;
+    if (!$m) { @mysqli_commit($l); break; }
+    $claim = mysqli_prepare($l, "update m_email_queue set status='processing', claimed_at=now() where id=? and status='queued'");
+    mysqli_stmt_bind_param($claim, 'i', $m['id']); @mysqli_stmt_execute($claim);
+    if (mysqli_stmt_affected_rows($claim) !== 1) { @mysqli_rollback($l); continue; }
+    @mysqli_commit($l);
+
+    /* Consent is rechecked at delivery time so an opt-out cancels already
+       queued marketing. Transactional messages remain deliverable. */
+    if (!mail_is_transactional($m['flow']) && !consent_ok($m['to_email'])) {
+      $st = mysqli_prepare($l, "update m_email_queue set status='suppressed', error='recipient has no active consent', claimed_at=null where id=? and status='processing'");
+      mysqli_stmt_bind_param($st, 'i', $m['id']); @mysqli_stmt_execute($st);
+      $held++;
+      continue;
+    }
+
     list($ok, $idOrErr) = resend_send($m['to_email'], $m['to_name'], $m['subject'], $m['html']);
     if ($ok) {
-      $st = mysqli_prepare($l, "update m_email_queue set status='sent', provider_id=?, sent_at=now(), attempts=attempts+1 where id=?");
+      $st = mysqli_prepare($l, "update m_email_queue set status='sent', provider_id=?, sent_at=now(), attempts=attempts+1, claimed_at=null where id=? and status='processing'");
       mysqli_stmt_bind_param($st, 'si', $idOrErr, $m['id']); @mysqli_stmt_execute($st); $sent++;
     } elseif ($idOrErr === 'NO_KEY') {
-      $held++; // leave queued; nothing sends until a key exists
+      $st = mysqli_prepare($l, "update m_email_queue set status='queued', claimed_at=null where id=? and status='processing'");
+      mysqli_stmt_bind_param($st, 'i', $m['id']); @mysqli_stmt_execute($st);
+      $held++;
+      break;
     } else {
       $att = (int)$m['attempts'] + 1; $status = $att >= 4 ? 'failed' : 'queued';
-      $st = mysqli_prepare($l, "update m_email_queue set status=?, attempts=?, error=? where id=?");
-      mysqli_stmt_bind_param($st, 'sisi', $status, $att, $idOrErr, $m['id']); @mysqli_stmt_execute($st); $fail++;
+      $delay = min(360, 5 * (2 ** max(0, $att - 1)));
+      $st = mysqli_prepare($l, "update m_email_queue set status=?, attempts=?, error=?, scheduled_at=date_add(now(), interval ? minute), claimed_at=null where id=? and status='processing'");
+      mysqli_stmt_bind_param($st, 'sisii', $status, $att, $idOrErr, $delay, $m['id']); @mysqli_stmt_execute($st); $fail++;
     }
   }
   if (is_array($log)) $log[] = "queue: sent=$sent failed=$fail held(no key)=$held";

@@ -1,8 +1,52 @@
 <?php
 /* Shared library for the modern storefront (/m/): session, DB layer, product helpers.
    Extracted from header.php so auth/mailer/cron can reuse these WITHOUT emitting HTML. */
+
+function app_env(){
+  $v = strtolower(trim((string)(getenv('APP_ENV') ?: 'production')));
+  return in_array($v, ['local','development','test','production'], true) ? $v : 'production';
+}
+function app_is_production(){ return app_env() === 'production'; }
+function subscriptions_enabled(){ return (string)(getenv('SUBSCRIPTIONS_ENABLED') ?: '') === '1'; }
+function concierge_enabled(){ return (string)(getenv('CONCIERGE_ENABLED') ?: '') === '1'; }
+function checkout_enabled(){ return (string)(getenv('CHECKOUT_ENABLED') ?: '') === '1'; }
+function payouts_enabled(){ return (string)(getenv('PAYOUTS_ENABLED') ?: '') === '1'; }
+function storefront_enabled(){ return !app_is_production() || (string)(getenv('STOREFRONT_ENABLED') ?: '') === '1'; }
+function public_storefront_guard(){
+  if (storefront_enabled()) return;
+  http_response_code(503);
+  header('Retry-After: 3600');
+  header('Content-Type: text/plain; charset=utf-8');
+  echo 'Upward is temporarily unavailable while we complete security and compliance upgrades.';
+  exit;
+}
+function canonical_base_url(){
+  $base = rtrim(trim((string)(getenv('APP_URL') ?: '')), '/');
+  $parts = $base === '' ? false : @parse_url($base);
+  if (is_array($parts) && !empty($parts['host']) && in_array(strtolower((string)($parts['scheme'] ?? '')), ['http','https'], true)) return $base;
+  return app_is_production() ? '' : 'http://localhost:8080';
+}
+function request_is_https(){
+  if (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') return true;
+  return strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+}
+function client_ip(){
+  $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+  if ((getenv('TRUST_PROXY_HEADERS') ?: '') === '1') {
+    $forwarded = (string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
+    if (strpos($forwarded, ',') !== false) $forwarded = trim(explode(',', $forwarded)[0]);
+    if (filter_var($forwarded, FILTER_VALIDATE_IP)) $ip = $forwarded;
+  }
+  return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '0.0.0.0';
+}
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
-  if (!headers_sent()) { $__sec = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'); @session_set_cookie_params(['lifetime'=>0,'path'=>'/','httponly'=>true,'secure'=>$__sec,'samesite'=>'Lax']); }
+  @ini_set('session.use_strict_mode', '1');
+  @ini_set('session.use_only_cookies', '1');
+  if (!headers_sent()) {
+    @session_name('upward_session');
+    @session_set_cookie_params(['lifetime'=>0,'path'=>'/','httponly'=>true,'secure'=>request_is_https(),'samesite'=>'Lax']);
+  }
   @session_start();
 }
 @ini_set('display_errors', 0);
@@ -53,31 +97,34 @@ if (PHP_SAPI !== 'cli') register_shutdown_function(function(){
 });
 
 /* --- self-contained DB layer (env-aware for Railway, Docker defaults) --- */
-/* Resolve DB settings from ANY common env scheme: our DB_ vars, Railway's MYSQL_ vars,
-   or a connection URL (DATABASE_URL / MYSQL_URL). Falls back to the local Docker defaults. */
+/* Resolve DB settings from common env schemes. Production has no credential
+   defaults: a missing connection setting makes db() return null. */
 function db_config() {
   static $c = null;
   if ($c !== null) return $c;
   $first = function() { foreach (func_get_args() as $k) { $v = getenv($k); if ($v !== false && $v !== '') return $v; } return null; };
   $url = $first('DB_URL', 'MYSQL_URL', 'DATABASE_URL');
   $u = $url ? @parse_url($url) : false; if (!is_array($u)) $u = [];
+  $local = !app_is_production();
   $c = [
-    'host' => $first('DB_HOST','MYSQLHOST','MYSQL_HOST') ?: ($u['host'] ?? null) ?: 'db',
-    'user' => $first('DB_USER','MYSQLUSER','MYSQL_USER') ?: ($u['user'] ?? null) ?: 'root',
-    'pass' => $first('DB_PASS','DB_PASSWORD','MYSQLPASSWORD','MYSQL_PASSWORD') ?: ($u['pass'] ?? null) ?: 'root@max05',
-    'name' => $first('DB_NAME','MYSQLDATABASE','MYSQL_DATABASE') ?: (isset($u['path']) ? ltrim($u['path'],'/') : null) ?: 'upwardint24_upward',
+    'host' => $first('DB_HOST','MYSQLHOST','MYSQL_HOST') ?: ($u['host'] ?? null) ?: ($local ? 'db' : ''),
+    'user' => $first('DB_USER','MYSQLUSER','MYSQL_USER') ?: ($u['user'] ?? null) ?: ($local ? 'root' : ''),
+    'pass' => $first('DB_PASS','DB_PASSWORD','MYSQLPASSWORD','MYSQL_PASSWORD') ?: ($u['pass'] ?? null) ?: ($local ? 'upward-local-only' : ''),
+    'name' => $first('DB_NAME','MYSQLDATABASE','MYSQL_DATABASE') ?: (isset($u['path']) ? ltrim($u['path'],'/') : null) ?: ($local ? 'upward_local' : ''),
     'port' => (int)($first('DB_PORT','MYSQLPORT','MYSQL_PORT') ?: ($u['port'] ?? null) ?: 3306),
   ];
+  $c['configured'] = $c['host'] !== '' && $c['user'] !== '' && $c['pass'] !== '' && $c['name'] !== '';
   return $c;
 }
 function db() {
   static $l = null;
   if ($l === null) {
     $c = db_config();
+    if (empty($c['configured'])) { $l = false; return null; }
     $l = @mysqli_connect($c['host'], $c['user'], $c['pass'], $c['name'], $c['port']);
     if ($l) @mysqli_set_charset($l, 'utf8mb4');
   }
-  return $l;
+  return $l ?: null;
 }
 function esc($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function money($n){ return '$'.number_format((float)$n, 2); }
@@ -94,12 +141,10 @@ function disposable_email($email){
    limit and false once the window's hits exceed $max. Fails OPEN (returns
    true) if the DB is unavailable, so a DB blip never locks out real users. */
 function rate_key($scope){
-  $ip = $_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '0';
-  if (strpos($ip, ',') !== false) $ip = trim(explode(',', $ip)[0]);   // first hop of XFF chain
-  return substr($scope.':'.$ip, 0, 160);
+  return substr($scope.':'.client_ip(), 0, 160);
 }
 function rate_limit($key, $max=10, $window=900){
-  $l = db(); if (!$l) return true;                                    // fail open
+  $l = db(); if (!$l) return !app_is_production();
   static $ready = false;
   if (!$ready) { @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_rate (
       rkey VARCHAR(160) NOT NULL PRIMARY KEY, hits INT DEFAULT 0, reset_at DATETIME,
@@ -111,9 +156,9 @@ function rate_limit($key, $max=10, $window=900){
         ON DUPLICATE KEY UPDATE
           hits     = IF(reset_at < NOW(), 1, hits+1),
           reset_at = IF(reset_at < NOW(), NOW()+INTERVAL ? SECOND, reset_at)");
-  if (!$st) return true;
+  if (!$st) return !app_is_production();
   mysqli_stmt_bind_param($st, 'sii', $k, $window, $window);
-  if (!mysqli_stmt_execute($st)) return true;                         // fail open
+  if (!mysqli_stmt_execute($st)) return !app_is_production();
   $e = mysqli_real_escape_string($l, $k);
   $q = mysqli_query($l, "SELECT hits FROM m_rate WHERE rkey='$e'");
   $hits = ($q && ($r = mysqli_fetch_row($q))) ? (int)$r[0] : 0;

@@ -12,13 +12,11 @@ scans, and an injected-file footprint across the whole tree. None of this
 stops the app from running — but the site **must not be put back online** until
 the items in "Must fix before going live" below are done.
 
-Everything described here was removed from the working tree in the **cleanup
-commit**. Nothing is lost — the originals are preserved forever in the
-`pristine-delivery` tag. To recover any single file:
-
-```
-git checkout pristine-delivery -- "<path/to/file>"
-```
+The historical `pristine-delivery` tag preserved the compromised delivery and
+must be removed from every public or production-accessible Git ref. Preserve
+forensic evidence only in a restricted, access-logged incident archive under
+counsel and incident-owner direction. Do not restore files from that tag into
+an application tree.
 
 ---
 
@@ -44,7 +42,7 @@ files got there. See "unrestricted file upload" below.
 Because these sat in plaintext on a hacked server, assume they are public:
 
 - **Stripe LIVE keys** — hardcoded in `lib/config.php` (`sk_live_…`, `pk_live_…`). Roll them in the Stripe dashboard.
-- **Database password** — `root@max05` (`lib/config.php`).
+- **Database password** — a plaintext credential in `lib/config.php` (redacted and removed).
 - A Stripe **test** key and a second DB password also appear in `stripe/constants.php`.
 - Any SMTP / Razorpay / CCAvenue / Paytm credentials in `mailer/`, `razorpay/`, `stripe/`, and the `ccavenuegateway` DB table.
 

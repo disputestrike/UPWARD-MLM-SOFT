@@ -7,10 +7,28 @@ require_once __DIR__.'/../inc/auth.php';
 /* Gate: only a logged-in admin (separate session flag, NOT a customer login) may proceed. */
 function admin_guard(){
   if (empty($_SESSION['m_admin'])) { header('Location: /m/admin/index.php'); exit; }
+  $now = time();
+  $last = (int)($_SESSION['m_admin_last_seen'] ?? 0);
+  $born = (int)($_SESSION['m_admin_authenticated_at'] ?? 0);
+  if ($last < $now - 1800 || $born < $now - 43200) {
+    unset($_SESSION['m_admin'], $_SESSION['m_admin_last_seen'], $_SESSION['m_admin_authenticated_at']);
+    header('Location: /m/admin/index.php?expired=1'); exit;
+  }
+  $_SESSION['m_admin_last_seen'] = $now;
 }
 
-/* The shared admin password (env override; safe default for local dev). */
-function admin_pass(){ $p = getenv('ADMIN_PASS'); return ($p !== false && $p !== '') ? $p : 'upward-admin-2026'; }
+/* Admin access is configured with a password_hash() value. There is no
+   plaintext or development fallback. */
+function admin_password_hash(){
+  $hash = trim((string)(getenv('ADMIN_PASSWORD_HASH') ?: ''));
+  $info = $hash === '' ? [] : password_get_info($hash);
+  return !empty($info['algo']) ? $hash : '';
+}
+function admin_password_configured(){ return admin_password_hash() !== ''; }
+function admin_password_verify($candidate){
+  $hash = admin_password_hash();
+  return $hash !== '' && is_string($candidate) && password_verify($candidate, $hash);
+}
 
 /* Tiny query helpers (read-only; all writes use prepared statements in the pages). */
 function a_scalar($sql, $def=0){ $l=db(); if(!$l) return $def; $q=@mysqli_query($l,$sql); if(!$q) return $def; $r=mysqli_fetch_row($q); return ($r && $r[0]!==null)?$r[0]:$def; }
@@ -87,7 +105,10 @@ function admin_head($title, $active=''){
     $on = ($active === $meta[1]) ? ' class="on"' : '';
     echo '<a href="'.esc($meta[0]).'"'.$on.'>'.esc($label).'</a>';
   }
-  echo '<a class="adm-logout" href="/m/admin/logout.php">Logout</a>';
+  echo '<form method="post" action="/m/admin/logout.php" style="margin:0">'
+     . '<input type="hidden" name="csrf" value="'.esc(csrf_token()).'">'
+     . '<button class="adm-logout" type="submit" style="border:0;background:transparent;width:100%;text-align:left;cursor:pointer">Logout</button>'
+     . '</form>';
   echo '</nav>';
   echo '<a class="adm-store" href="/m/index.php" target="_blank" rel="noopener">View storefront ↗</a>';
   echo '</aside>';

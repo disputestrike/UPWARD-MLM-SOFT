@@ -18,7 +18,7 @@ $slides = [
         <p class="eyebrow"><?= $s['eb'] ?></p>
         <h1><?= $s['h'] ?></h1>
         <p class="lead"><?= esc($s['b']) ?></p>
-        <div class="cta2"><a href="<?= $s['url'] ?>" class="btn"><?= esc($s['label']) ?></a><a href="#concierge" class="btn btn-out">&#10038; Find my routine</a></div>
+        <div class="cta2"><a href="<?= $s['url'] ?>" class="btn"><?= esc($s['label']) ?></a><a href="/m/quiz.php" class="btn btn-out">Take the routine quiz</a></div>
         <div class="rated"><span class="s">&#10003;</span> Third-party tested &middot; Made in USA &middot; 30-day money-back</div>
       </div>
       <div class="hero-art"><div class="hero-photo-frame"><img src="<?= $s['img'] ?>" alt="<?= esc($s['label']) ?>" loading="eager"></div></div>
@@ -45,10 +45,11 @@ $slides = [
 <?php endif; ?>
 
 <div class="marq"><div class="track">
-  <span>FREE SHIPPING OVER <b>$99</b></span><span>·</span><span>THIRD-PARTY TESTED</span><span>·</span><span>MADE IN THE USA</span><span>·</span><span>30-DAY MONEY-BACK</span><span>·</span><span>SUBSCRIBE &amp; SAVE <b>20%</b></span><span>·</span>
-  <span>FREE SHIPPING OVER <b>$99</b></span><span>·</span><span>THIRD-PARTY TESTED</span><span>·</span><span>MADE IN THE USA</span><span>·</span><span>30-DAY MONEY-BACK</span><span>·</span><span>SUBSCRIBE &amp; SAVE <b>20%</b></span><span>·</span>
+  <span>FREE SHIPPING OVER <b>$99</b></span><span>·</span><span>CLEAR INGREDIENT LABELS</span><span>·</span><span>CUSTOMER SUPPORT</span><span>·</span><span>30-DAY MONEY-BACK</span><span>·</span>
+  <span>FREE SHIPPING OVER <b>$99</b></span><span>·</span><span>CLEAR INGREDIENT LABELS</span><span>·</span><span>CUSTOMER SUPPORT</span><span>·</span><span>30-DAY MONEY-BACK</span><span>·</span>
 </div></div>
 
+<?php if (concierge_enabled()): ?>
 <section class="cgband reveal" id="concierge">
   <div class="wrap">
     <p class="eyebrow">✦ Your AI Wellness Concierge</p>
@@ -61,6 +62,7 @@ $slides = [
     <div id="cgResult" class="cg-result" hidden></div>
   </div>
 </section>
+<?php endif; ?>
 
 <section class="reveal">
   <div class="wrap">

@@ -52,7 +52,7 @@ jobs:
             -e MYSQL_ROOT_PASSWORD=upward-ci-only \
             -e MYSQL_DATABASE=upward_ci \
             mysql:9.4
-          trap 'docker rm -f upward-ci-mysql >/dev/null 2>&1 || true; docker network rm upward-ci >/dev/null 2>&1 || true' EXIT
+          trap 'docker rm -f upward-ci-web upward-ci-mysql >/dev/null 2>&1 || true; docker network rm upward-ci >/dev/null 2>&1 || true' EXIT
           for n in $(seq 1 40); do
             if docker exec upward-ci-mysql mysqladmin ping -h 127.0.0.1 -uroot -pupward-ci-only --silent; then break; fi
             sleep 2
@@ -75,6 +75,26 @@ jobs:
             -e DB_NAME=upward_ci \
             -v "$PWD:/workspace:ro" \
             upward-containment:test php /workspace/tests/reconciliation_integration_test.php
+          docker run -d --name upward-ci-web --network upward-ci -p 127.0.0.1:18080:8080 \
+            -e PORT=8080 \
+            -e APP_ENV=production \
+            -e APP_URL=http://127.0.0.1:18080 \
+            -e APP_SECRET=ci-only-app-secret-at-least-32-characters \
+            -e DB_HOST=upward-ci-mysql \
+            -e DB_USER=root \
+            -e DB_PASS=upward-ci-only \
+            -e DB_NAME=upward_ci \
+            upward-containment:test
+          for n in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18080/ > /tmp/upward-home.html; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:18080/ > /tmp/upward-home.html
+          grep -q 'A clearer way to' /tmp/upward-home.html
+          if grep -Eiq 'founding list|not yet for sale|join the pilot' /tmp/upward-home.html; then
+            echo "Public root regressed to pilot positioning."
+            exit 1
+          fi
           docker exec upward-ci-mysql mysql -uroot -pupward-ci-only upward_ci -Nse \
             "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='upward_ci' AND table_name IN ('m_payment_intents','m_payment_events','m_order_state_events','m_inventory_reservations','m_payment_adjustments','m_financial_actions','m_rate','m_launch_waitlist','m_marketing_consent_events');" \
             | grep -qx '9'

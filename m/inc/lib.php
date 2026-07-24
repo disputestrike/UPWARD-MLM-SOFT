@@ -2,6 +2,14 @@
 /* Shared library for the modern storefront (/m/): session, DB layer, product helpers.
    Extracted from header.php so auth/mailer/cron can reuse these WITHOUT emitting HTML. */
 
+/*
+ * The application consistently checks mysqli return values and handles
+ * optional read models as unavailable. PHP 8.1+ changed mysqli's default to
+ * exception mode, which can otherwise turn a missing optional table into a
+ * truncated HTTP 200 response before our fail-safe branches run.
+ */
+mysqli_report(MYSQLI_REPORT_OFF);
+
 function app_env(){
   $v = strtolower(trim((string)(getenv('APP_ENV') ?: 'production')));
   return in_array($v, ['local','development','test','production'], true) ? $v : 'production';

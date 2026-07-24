@@ -61,6 +61,7 @@ foreach ($scanFiles as $file) $scan .= "\n".contents($root, $file);
 foreach ($forbidden as $label => $needle) invariant($label.' is removed', strpos($scan, $needle) === false);
 
 invariant('production database configuration fails closed', strpos($lib, "\$c['configured']") !== false);
+invariant('optional legacy read models fail closed instead of truncating public pages', strpos($lib, 'mysqli_report(MYSQLI_REPORT_OFF)') !== false);
 invariant('storefront is disabled by default in production', strpos($lib, "function storefront_enabled()") !== false);
 invariant('production catalog requires an explicit product allowlist', strpos($lib, 'PUBLIC_PRODUCT_IDS') !== false && strpos($lib, 'catalog_gate_ready()') !== false);
 invariant('public catalog helpers enforce allowlist and sale readiness', substr_count($lib, 'catalog_product_allowed(') >= 3 && strpos($lib, 'catalog_product_row_available') !== false);

@@ -120,9 +120,30 @@ if ($eventType === 'PAYMENT.CAPTURE.COMPLETED') {
   ]);
 }
 
-/* Refunds, reversals, and disputes are durably recorded but require the later
-   maker-checker refund workflow before they mutate orders, inventory, or pay. */
 $resource = $event['resource'] ?? [];
+if ($eventType === 'PAYMENT.CAPTURE.REFUNDED') {
+  $result = payment_reconcile_refund($eventId, $eventType, $resource, $payloadHash);
+  webhook_json(
+    ['ok'=>!empty($result['ok']),'action'=>$result['action']??'retry','ref'=>$result['ref']??null],
+    ($result['action']??'') === 'retry' ? 500 : (($result['action']??'') === 'manual_review' ? 202 : 200)
+  );
+}
+
+$disputeTypes = [
+  'CUSTOMER.DISPUTE.CREATED',
+  'CUSTOMER.DISPUTE.UPDATED',
+  'CUSTOMER.DISPUTE.RESOLVED',
+];
+if (in_array($eventType, $disputeTypes, true)) {
+  $result = payment_reconcile_dispute($eventId, $eventType, $resource, $payloadHash);
+  webhook_json(
+    ['ok'=>!empty($result['ok']),'action'=>$result['action']??'retry','ref'=>$result['ref']??null],
+    ($result['action']??'') === 'retry' ? 500 : 202
+  );
+}
+
+/* Other financial events are durably recorded for operator review and do not
+   mutate orders, inventory, commissions, or payouts automatically. */
 $details = [
   'order_id'=>(string)($resource['supplementary_data']['related_ids']['order_id'] ?? ''),
   'capture_id'=>(string)($resource['supplementary_data']['related_ids']['capture_id'] ?? $resource['id'] ?? ''),
@@ -130,11 +151,7 @@ $details = [
   'currency'=>(string)($resource['amount']['currency_code'] ?? ''),
 ];
 $reviewTypes = [
-  'PAYMENT.CAPTURE.REFUNDED',
   'PAYMENT.CAPTURE.REVERSED',
-  'CUSTOMER.DISPUTE.CREATED',
-  'CUSTOMER.DISPUTE.UPDATED',
-  'CUSTOMER.DISPUTE.RESOLVED',
 ];
 $manual = in_array($eventType, $reviewTypes, true);
 payment_record_unmatched_event(

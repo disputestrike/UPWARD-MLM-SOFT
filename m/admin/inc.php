@@ -11,8 +11,24 @@ function admin_guard(){
   $last = (int)($_SESSION['m_admin_last_seen'] ?? 0);
   $born = (int)($_SESSION['m_admin_authenticated_at'] ?? 0);
   if ($last < $now - 1800 || $born < $now - 43200) {
-    unset($_SESSION['m_admin'], $_SESSION['m_admin_last_seen'], $_SESSION['m_admin_authenticated_at']);
+    unset($_SESSION['m_admin'], $_SESSION['m_admin_last_seen'], $_SESSION['m_admin_authenticated_at'], $_SESSION['m_admin_operator_id'], $_SESSION['m_admin_role'], $_SESSION['m_admin_email']);
     header('Location: /m/admin/index.php?expired=1'); exit;
+  }
+  if (admin_operator_auth_requested()) {
+    $operator = admin_operator_by_id((string)($_SESSION['m_admin_operator_id'] ?? ''));
+    if (!$operator ||
+        !hash_equals($operator['role'], (string)($_SESSION['m_admin_role'] ?? '')) ||
+        !hash_equals($operator['email'], (string)($_SESSION['m_admin_email'] ?? ''))) {
+      unset($_SESSION['m_admin'], $_SESSION['m_admin_last_seen'], $_SESSION['m_admin_authenticated_at'], $_SESSION['m_admin_operator_id'], $_SESSION['m_admin_role'], $_SESSION['m_admin_email']);
+      header('Location: /m/admin/index.php?revoked=1'); exit;
+    }
+    $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? $_SERVER['PHP_SELF'] ?? ''));
+    if ($script !== '' && !admin_operator_route_allowed($script, $operator['role'])) {
+      http_response_code(403);
+      header('Content-Type: text/plain; charset=utf-8');
+      echo 'Your operator role does not permit this admin route.';
+      exit;
+    }
   }
   $_SESSION['m_admin_last_seen'] = $now;
 }
@@ -28,6 +44,79 @@ function admin_password_configured(){ return admin_password_hash() !== ''; }
 function admin_password_verify($candidate){
   $hash = admin_password_hash();
   return $hash !== '' && is_string($candidate) && password_verify($candidate, $hash);
+}
+
+function admin_operators_parse($raw){
+  $operators = [];
+  $decoded = json_decode((string)$raw, true);
+  if (!is_array($decoded)) return $operators;
+  $seenIds = [];
+  $seenEmails = [];
+  foreach ($decoded as $operator) {
+    if (!is_array($operator)) return [];
+    $id = substr(preg_replace('/[^A-Za-z0-9_.-]/', '', (string)($operator['id']??'')), 0, 110);
+    $email = strtolower(trim((string)($operator['email']??'')));
+    $hash = trim((string)($operator['password_hash']??''));
+    $role = strtolower(trim((string)($operator['role']??'viewer')));
+    $info = $hash === '' ? [] : password_get_info($hash);
+    if ($id === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || empty($info['algo'])) return [];
+    if (isset($seenIds[$id]) || isset($seenEmails[$email])) return [];
+    if (!in_array($role, ['viewer','support','fulfilment','finance','admin'], true)) return [];
+    $operators[] = ['id'=>$id,'email'=>$email,'password_hash'=>$hash,'role'=>$role];
+    $seenIds[$id] = true;
+    $seenEmails[$email] = true;
+  }
+  return $operators;
+}
+function admin_operators(){
+  static $operators = null;
+  if ($operators === null) {
+    $operators = admin_operators_parse((string)(getenv('ADMIN_OPERATORS_JSON') ?: ''));
+  }
+  return $operators;
+}
+function admin_operator_auth_requested(){
+  return trim((string)(getenv('ADMIN_OPERATORS_JSON') ?: '')) !== '';
+}
+function admin_operator_auth_configured(){ return count(admin_operators()) > 0; }
+function admin_operator_by_id($id){
+  $id = (string)$id;
+  foreach (admin_operators() as $operator) {
+    if (hash_equals($operator['id'], $id)) {
+      unset($operator['password_hash']);
+      return $operator;
+    }
+  }
+  return null;
+}
+function admin_operator_verify($email,$candidate){
+  $email = strtolower(trim((string)$email));
+  if (!is_string($candidate) || $candidate === '') return null;
+  foreach (admin_operators() as $operator) {
+    if (hash_equals($operator['email'], $email) && password_verify($candidate, $operator['password_hash'])) {
+      unset($operator['password_hash']);
+      return $operator;
+    }
+  }
+  return null;
+}
+function admin_operator_id(){ return (string)($_SESSION['m_admin_operator_id']??''); }
+function admin_operator_role(){ return (string)($_SESSION['m_admin_role']??'legacy'); }
+function admin_role_allows($roles){
+  $roles = is_array($roles) ? $roles : [$roles];
+  return admin_operator_id() !== '' && in_array(admin_operator_role(), $roles, true);
+}
+function admin_operator_route_allowed($script, $role){
+  $script = basename((string)$script);
+  $role = strtolower((string)$role);
+  if ($role === 'admin') return true;
+  $routes = [
+    'viewer'=>['dashboard.php'],
+    'support'=>['dashboard.php','orders.php'],
+    'fulfilment'=>['dashboard.php','orders.php'],
+    'finance'=>['dashboard.php','finance.php','financial-actions.php','orders.php'],
+  ];
+  return in_array($script, $routes[$role]??[], true);
 }
 
 /* Tiny query helpers (read-only; all writes use prepared statements in the pages). */
@@ -48,9 +137,10 @@ function a_pill($status){
 
 /* The admin nav — label => [href, active-key]. */
 function a_nav(){
-  return [
+  $items = [
     'Dashboard'     => ['/m/admin/dashboard.php',     'dashboard'],
     'Finance'       => ['/m/admin/finance.php',        'finance'],
+    'Financial actions' => ['/m/admin/financial-actions.php', 'financial-actions'],
     'Customers'     => ['/m/admin/customers.php',     'customers'],
     'Affiliates'    => ['/m/admin/affiliates.php',    'affiliates'],
     'Commission'    => ['/m/admin/commission.php',     'commission'],
@@ -66,6 +156,10 @@ function a_nav(){
     'Broadcast'     => ['/m/admin/broadcast.php',       'broadcast'],
     'Landing'       => ['/m/admin/landing.php',        'landing'],
   ];
+  if (!admin_operator_auth_requested() || admin_operator_role() === 'admin') return $items;
+  return array_filter($items, static function($meta){
+    return admin_operator_route_allowed(basename($meta[0]), admin_operator_role());
+  });
 }
 
 /* Render <html><head> + left sidebar, then OPEN the <main> content region.

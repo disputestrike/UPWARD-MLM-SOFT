@@ -4,6 +4,9 @@
    (abandoned-cart always; replenishment/win-back when LIFECYCLE_SCANS=1) and
    sends everything queued via Resend. Safe to run repeatedly (idempotent). */
 require __DIR__.'/inc/mailer.php';
+require_once __DIR__.'/inc/pay.php';
+require_once __DIR__.'/inc/orders.php';
+require_once __DIR__.'/inc/payments.php';
 
 $cli = (php_sapi_name() === 'cli');
 if (!$cli) {
@@ -16,6 +19,8 @@ if (!$cli) {
 }
 
 $log = ['Upward lifecycle cron @ '.date('c')];
+$released = payment_release_expired_intents(100);
+$log[] = 'Expired payment intents released: '.$released;
 lifecycle_generate($log);
 mail_process_queue(50, $log);
 echo implode("\n", $log)."\n";

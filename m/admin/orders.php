@@ -2,6 +2,7 @@
 /* Admin orders — list newest first; ?id=<ref or numeric id> shows the line items. */
 require_once __DIR__.'/inc.php';
 admin_guard();
+require_once __DIR__.'/../inc/orders.php';
 
 /* CSV export — stream before any HTML */
 if (($_GET['export'] ?? '') === 'csv') {
@@ -19,23 +20,40 @@ if (($_GET['export'] ?? '') === 'csv') {
 $id = trim($_GET['id'] ?? '');
 $msg = '';
 if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['act']??'')==='status') {
-  if (csrf_ok($_POST['csrf']??'')) {
+  $canFulfil = admin_role_allows(['fulfilment','admin']) || !admin_operator_auth_requested();
+  if (!$canFulfil) {
+    http_response_code(403);
+    $msg='Your operator role is read-only for fulfilment.';
+  } elseif (csrf_ok($_POST['csrf']??'')) {
     $allowed=['reserved','processing','paid','shipped','delivered','cancelled','refunded'];
     $ns=in_array(($_POST['status']??''),$allowed,true)?$_POST['status']:''; $oid=(int)($_POST['oid']??0);
     $tn=trim($_POST['tracking_number']??''); $car=trim($_POST['carrier']??'');
+    $statusUpdated=false;
     if($ns!=='' && $oid>0){ $l=db();
-      $shipd = ($ns==='shipped') ? date('Y-m-d H:i:s') : null;
-      $st=mysqli_prepare($l,"UPDATE m_orders SET status=?, tracking_number=?, carrier=?, shipped_at=COALESCE(shipped_at,?) WHERE id=?");
-      mysqli_stmt_bind_param($st,'ssssi',$ns,$tn,$car,$shipd,$oid); @mysqli_stmt_execute($st); $msg='Order updated to "'.$ns.'".';
-      /* Money integrity: mark-paid credits the referrer's commission; refund/cancel reverses it
-         (debits the wallet if already credited). Both idempotent via m_commissions.status. */
-      $rq=mysqli_query($l,"SELECT ref FROM m_orders WHERE id=".(int)$oid." LIMIT 1"); $rref=($rq&&($rw=mysqli_fetch_assoc($rq)))?$rw['ref']:'';
-      if($rref!==''){ @include_once __DIR__.'/../inc/commission.php';
-        if($ns==='paid' && function_exists('commission_capture')){ $cr=@commission_capture($rref); if($cr && ($cr['status']??'')==='earned' && (float)$cr['amount']>0) $msg.=' Commission of '.money($cr['amount']).' credited to '.esc($cr['referrer_id']).'.'; }
-        if($ns==='paid' && function_exists('inventory_apply')){ if(@inventory_apply($rref)) $msg.=' Stock decremented.'; }
-        if(($ns==='refunded'||$ns==='cancelled') && function_exists('commission_reverse')){ $cv=@commission_reverse($rref); if($cv && ($cv['status']??'')==='reversed' && (float)$cv['amount']>0) $msg.=' Commission of '.money($cv['amount']).' reversed for '.esc($cv['referrer_id']).'.'; }
+      $lock=mysqli_prepare($l,"SELECT ref,status FROM m_orders WHERE id=? LIMIT 1");
+      mysqli_stmt_bind_param($lock,'i',$oid); mysqli_stmt_execute($lock);
+      $existing=mysqli_fetch_assoc(mysqli_stmt_get_result($lock));
+      if(!$existing){
+        $msg='Order not found.';
+      } elseif(!order_transition_allowed($existing['status'],$ns)){
+        $msg='Blocked: financial states are provider-controlled and fulfilment states cannot move backward.';
+      } else {
+        $shipd = ($ns==='shipped') ? date('Y-m-d H:i:s') : null;
+        $st=mysqli_prepare($l,"UPDATE m_orders SET status=?,tracking_number=?,carrier=?,shipped_at=COALESCE(shipped_at,?),row_version=row_version+1 WHERE id=?");
+        mysqli_stmt_bind_param($st,'ssssi',$ns,$tn,$car,$shipd,$oid);
+        @mysqli_stmt_execute($st);
+        $statusUpdated=true;
+        $msg='Order updated to "'.$ns.'".';
+        if($existing['status']!==$ns){
+          $actorId=admin_operator_id() ?: 'legacy-admin';
+          $audit=mysqli_prepare($l,"INSERT INTO m_order_state_events
+            (order_ref,from_status,to_status,reason,actor_type,actor_id)
+            VALUES (?,?,?,'fulfilment_update','admin',?)");
+          mysqli_stmt_bind_param($audit,'ssss',$existing['ref'],$existing['status'],$ns,$actorId);
+          @mysqli_stmt_execute($audit);
+        }
       }
-      if($ns==='shipped' && $tn!==''){ @include_once __DIR__.'/../inc/mailer.php';
+      if($statusUpdated && $ns==='shipped' && $tn!==''){ @include_once __DIR__.'/../inc/mailer.php';
         if(function_exists('mail_enqueue') && function_exists('email_layout')){
           $oq=mysqli_query($l,"SELECT ref,email,name FROM m_orders WHERE id=".(int)$oid." LIMIT 1"); $od=$oq?mysqli_fetch_assoc($oq):null;
           if($od && filter_var($od['email'],FILTER_VALIDATE_EMAIL)){
@@ -111,16 +129,21 @@ if ($id !== '') {
   <div class="adm-panel">
     <h2 class="adm-panel-h">Fulfilment</h2>
     <?php if($msg) echo '<div class="auth-alert adm-ok" style="margin-bottom:.8rem">'.esc($msg).'</div>'; ?>
+    <?php $canFulfil = admin_role_allows(['fulfilment','admin']) || !admin_operator_auth_requested(); ?>
+    <?php if ($canFulfil): ?>
     <form method="post" action="/m/admin/orders.php?id=<?= esc($order['ref']) ?>" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
       <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="act" value="status"><input type="hidden" name="oid" value="<?= (int)$order['id'] ?>">
       <label style="font-weight:600">Status</label>
       <select name="status" style="padding:.55rem .8rem;border:1px solid var(--line);border-radius:8px;font-family:inherit">
-        <?php foreach(['reserved','processing','paid','shipped','delivered','cancelled','refunded'] as $s){ echo '<option value="'.$s.'"'.(($order['status']===$s)?' selected':'').'>'.ucfirst($s).'</option>'; } ?>
+        <?php foreach(['reserved','processing','paid','shipped','delivered','cancelled','refunded'] as $s){ if($s===$order['status']||order_transition_allowed($order['status'],$s)) echo '<option value="'.$s.'"'.(($order['status']===$s)?' selected':'').'>'.ucfirst($s).'</option>'; } ?>
       </select>
       <input type="text" name="carrier" value="<?= esc($order['carrier']??'') ?>" placeholder="Carrier (UPS/USPS/FedEx)" style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit;width:170px">
       <input type="text" name="tracking_number" value="<?= esc($order['tracking_number']??'') ?>" placeholder="Tracking #" style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit;width:160px">
       <button class="btn btn-teal" type="submit">Update &amp; notify</button>
     </form>
+    <?php else: ?>
+      <p class="adm-empty">Your operator role has read-only order access.</p>
+    <?php endif; ?>
   </div>
 
   <div class="adm-panel">

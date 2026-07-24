@@ -1,0 +1,218 @@
+<?php
+declare(strict_types=1);
+
+putenv('APP_ENV=test');
+putenv('APP_URL=http://upward.test');
+putenv('APP_SECRET=integration-test-secret-at-least-32-bytes');
+putenv('PAYPAL_MERCHANT_ID=MERCHANT-TEST');
+putenv('COMMISSIONS_ENABLED=0');
+
+require_once __DIR__.'/../m/inc/pay.php';
+require_once __DIR__.'/../m/inc/payments.php';
+
+$failures = 0;
+function reconciliation_check(string $name, bool $condition): void {
+    global $failures;
+    echo ($condition ? 'PASS' : 'FAIL')." — {$name}\n";
+    if (!$condition) $failures++;
+}
+function reconciliation_scalar(mysqli $db, string $sql) {
+    $result = mysqli_query($db, $sql);
+    if (!$result) throw new RuntimeException('Fixture query failed: '.$db->error);
+    $row = mysqli_fetch_row($result);
+    return $row[0] ?? null;
+}
+function reconciliation_hash(array $payload): string {
+    return hash('sha256', (string)json_encode($payload, JSON_UNESCAPED_SLASHES));
+}
+function reconciliation_capture_payload(string $providerOrderId, string $captureId, string $amount): array {
+    return [
+        'id'=>$providerOrderId,
+        'status'=>'COMPLETED',
+        'purchase_units'=>[[
+            'payee'=>['merchant_id'=>'MERCHANT-TEST'],
+            'payments'=>['captures'=>[[
+                'id'=>$captureId,
+                'status'=>'COMPLETED',
+                'amount'=>['value'=>$amount,'currency_code'=>'USD'],
+                'final_capture'=>true,
+            ]]],
+        ]],
+    ];
+}
+function reconciliation_refund_resource(
+    string $refundId,
+    string $providerOrderId,
+    string $captureId,
+    string $amount
+): array {
+    return [
+        'id'=>$refundId,
+        'amount'=>['value'=>$amount,'currency_code'=>'USD'],
+        'supplementary_data'=>['related_ids'=>[
+            'order_id'=>$providerOrderId,
+            'capture_id'=>$captureId,
+        ]],
+    ];
+}
+
+$db = orders_db();
+if (!$db) {
+    fwrite(STDERR, "FAIL — integration database unavailable\n");
+    exit(1);
+}
+if (!mysqli_query($db, "CREATE TABLE IF NOT EXISTS eshop_products (
+    product_id INT NOT NULL PRIMARY KEY,
+    product_name VARCHAR(190) NOT NULL DEFAULT '',
+    qty INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")) {
+    throw new RuntimeException('Could not create inventory fixture.');
+}
+mysqli_query($db, "INSERT INTO eshop_products (product_id,product_name,qty)
+    VALUES (900001,'Integration product',5)
+    ON DUPLICATE KEY UPDATE product_name=VALUES(product_name),qty=5");
+
+$customer = [
+    'email'=>'integration@example.test',
+    'name'=>'Integration Test',
+    'phone'=>'',
+    'address'=>'1 Test Way',
+    'user_id'=>'',
+];
+$totals = [
+    'items'=>[[
+        'product_id'=>900001,
+        'name'=>'Integration product',
+        'qty'=>2,
+        'price'=>9.99,
+        'sub'=>0,
+        'line'=>19.98,
+    ]],
+    'subtotal'=>19.98,
+    'savings'=>0,
+    'qty_savings'=>0,
+    'discount'=>0,
+    'shipping'=>0,
+    'tax'=>0,
+    'tax_state'=>'',
+    'total'=>19.98,
+    'is_subscription'=>0,
+    'code'=>'',
+];
+
+$failedIntent = payment_intent_create($totals, $customer);
+reconciliation_check('intent creation reserves inventory', is_array($failedIntent));
+reconciliation_check(
+    'inventory drops while intent is held',
+    (int)reconciliation_scalar($db, 'SELECT qty FROM eshop_products WHERE product_id=900001') === 3
+);
+payment_intent_fail((string)$failedIntent['intent_ref'], 'integration_cancel');
+reconciliation_check(
+    'failed intent releases inventory exactly once',
+    (int)reconciliation_scalar($db, 'SELECT qty FROM eshop_products WHERE product_id=900001') === 5
+);
+payment_intent_fail((string)$failedIntent['intent_ref'], 'integration_cancel_replay');
+reconciliation_check(
+    'failed-intent replay does not double-release stock',
+    (int)reconciliation_scalar($db, 'SELECT qty FROM eshop_products WHERE product_id=900001') === 5
+);
+
+$intent = payment_intent_create($totals, $customer);
+$providerOrderId = 'PAYPAL-ORDER-0001';
+$captureId = 'PAYPAL-CAPTURE-0001';
+reconciliation_check(
+    'provider order attaches to immutable intent once',
+    is_array($intent) && payment_intent_attach_provider_order((string)$intent['intent_ref'], $providerOrderId)
+);
+$capturePayload = reconciliation_capture_payload($providerOrderId, $captureId, '19.98');
+$captureResult = payment_finalize_capture(
+    $providerOrderId,
+    $capturePayload,
+    'browser:'.$captureId,
+    'BROWSER.CAPTURE.COMPLETED',
+    reconciliation_hash($capturePayload)
+);
+reconciliation_check('verified capture creates the paid order', !empty($captureResult['ok']));
+$orderRef = (string)($captureResult['ref'] ?? '');
+reconciliation_check(
+    'captured reservation is consumed without another stock decrement',
+    (int)reconciliation_scalar($db, 'SELECT qty FROM eshop_products WHERE product_id=900001') === 3
+);
+reconciliation_check(
+    'captured order has immutable payment state',
+    reconciliation_scalar($db, "SELECT CONCAT(payment_status,':',stock_applied) FROM m_orders WHERE ref='".mysqli_real_escape_string($db, $orderRef)."'") === 'captured:1'
+);
+
+$partial = reconciliation_refund_resource('PAYPAL-REFUND-0001', $providerOrderId, $captureId, '10.00');
+$partialResult = payment_reconcile_refund(
+    'WEBHOOK-REFUND-0001',
+    'PAYMENT.CAPTURE.REFUNDED',
+    $partial,
+    reconciliation_hash($partial)
+);
+reconciliation_check('partial refund reconciles', ($partialResult['action'] ?? '') === 'refund_partial');
+reconciliation_check(
+    'partial refund does not restock a retained order',
+    (int)reconciliation_scalar($db, 'SELECT qty FROM eshop_products WHERE product_id=900001') === 3
+);
+
+$full = reconciliation_refund_resource('PAYPAL-REFUND-0002', $providerOrderId, $captureId, '9.98');
+$fullHash = reconciliation_hash($full);
+$fullResult = payment_reconcile_refund(
+    'WEBHOOK-REFUND-0002',
+    'PAYMENT.CAPTURE.REFUNDED',
+    $full,
+    $fullHash
+);
+reconciliation_check('cumulative exact refund becomes full', ($fullResult['action'] ?? '') === 'refund_full');
+reconciliation_check(
+    'full refund restores inventory in the reconciliation transaction',
+    (int)reconciliation_scalar($db, 'SELECT qty FROM eshop_products WHERE product_id=900001') === 5
+);
+reconciliation_check(
+    'full refund records exact cumulative state',
+    reconciliation_scalar($db, "SELECT CONCAT(payment_status,':',amount_refunded,':',stock_reversed) FROM m_orders WHERE ref='".mysqli_real_escape_string($db, $orderRef)."'") === 'refunded:19.98:1'
+);
+
+$duplicateResult = payment_reconcile_refund(
+    'WEBHOOK-REFUND-0002',
+    'PAYMENT.CAPTURE.REFUNDED',
+    $full,
+    $fullHash
+);
+reconciliation_check('refund webhook replay is idempotent', ($duplicateResult['action'] ?? '') === 'duplicate');
+reconciliation_check(
+    'refund replay does not double-restock',
+    (int)reconciliation_scalar($db, 'SELECT qty FROM eshop_products WHERE product_id=900001') === 5
+);
+$conflictResult = payment_reconcile_refund(
+    'WEBHOOK-REFUND-0002',
+    'PAYMENT.CAPTURE.REFUNDED',
+    $full,
+    hash('sha256', 'conflicting-payload')
+);
+reconciliation_check(
+    'same provider event ID with different payload is quarantined',
+    ($conflictResult['action'] ?? '') === 'manual_review'
+);
+
+$disputeResource = [
+    'disputed_transactions'=>[['seller_transaction_id'=>$captureId]],
+    'dispute_amount'=>['value'=>'19.98','currency_code'=>'USD'],
+];
+$disputeResult = payment_reconcile_dispute(
+    'WEBHOOK-DISPUTE-0001',
+    'CUSTOMER.DISPUTE.CREATED',
+    $disputeResource,
+    reconciliation_hash($disputeResource)
+);
+reconciliation_check('dispute event is linked for manual review', ($disputeResult['action'] ?? '') === 'manual_review');
+reconciliation_check(
+    'dispute moves payment into quarantined state',
+    reconciliation_scalar($db, "SELECT payment_status FROM m_orders WHERE ref='".mysqli_real_escape_string($db, $orderRef)."'") === 'disputed'
+);
+
+echo $failures === 0
+    ? "\nRECONCILIATION INTEGRATION PASS\n"
+    : "\n{$failures} RECONCILIATION INTEGRATION FAILURE(S)\n";
+exit($failures === 0 ? 0 : 1);

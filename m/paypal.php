@@ -97,6 +97,13 @@ if ($action === 'capture') {
   if ($intent['status'] === 'captured') {
     payment_json(['ok'=>true,'ref'=>$intent['order_ref'],'duplicate'=>true]);
   }
+  if ($intent['status'] === 'manual_review') {
+    payment_json(['ok'=>false,'pending'=>true,'error'=>'This payment requires support review. Do not retry.'], 202);
+  }
+  if ($intent['status'] === 'failed' || strtotime((string)$intent['expires_at']) < time()) {
+    payment_intent_fail((string)$intent['intent_ref'], 'intent_expired_before_capture');
+    payment_json(['ok'=>false,'error'=>'This checkout session expired. Return to your bag and try again.'], 409);
+  }
 
   [$captured, $providerPayload] = paypal_capture_order(
     $providerOrderId,

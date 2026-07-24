@@ -26,9 +26,35 @@ $checks['app_url'] = is_array($parts)
 
 $checks['app_secret'] = strlen((string)(getenv('APP_SECRET') ?: '')) >= 32;
 
-$adminHash = trim((string)(getenv('ADMIN_PASSWORD_HASH') ?: ''));
-$hashInfo = $adminHash === '' ? [] : password_get_info($adminHash);
-$checks['admin_auth'] = !empty($hashInfo['algo']);
+$operatorRaw = trim((string)(getenv('ADMIN_OPERATORS_JSON') ?: ''));
+if ($operatorRaw !== '') {
+  $decoded = json_decode($operatorRaw, true);
+  $valid = is_array($decoded) && count($decoded) > 0;
+  $seenIds = [];
+  $seenEmails = [];
+  foreach ($valid ? $decoded : [] as $operator) {
+    $id = is_array($operator)
+      ? substr(preg_replace('/[^A-Za-z0-9_.-]/', '', (string)($operator['id']??'')), 0, 110)
+      : '';
+    $email = is_array($operator) ? strtolower(trim((string)($operator['email']??''))) : '';
+    $hash = is_array($operator) ? trim((string)($operator['password_hash']??'')) : '';
+    $role = is_array($operator) ? strtolower(trim((string)($operator['role']??''))) : '';
+    $hashInfo = $hash === '' ? [] : password_get_info($hash);
+    if ($id === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || empty($hashInfo['algo']) ||
+        !in_array($role, ['viewer','support','fulfilment','finance','admin'], true) ||
+        isset($seenIds[$id]) || isset($seenEmails[$email])) {
+      $valid = false;
+      break;
+    }
+    $seenIds[$id] = true;
+    $seenEmails[$email] = true;
+  }
+  $checks['admin_auth'] = $valid;
+} else {
+  $adminHash = trim((string)(getenv('ADMIN_PASSWORD_HASH') ?: ''));
+  $hashInfo = $adminHash === '' ? [] : password_get_info($adminHash);
+  $checks['admin_auth'] = !empty($hashInfo['algo']);
+}
 
 $ok = !in_array(false, $checks, true);
 http_response_code($ok ? 200 : 503);

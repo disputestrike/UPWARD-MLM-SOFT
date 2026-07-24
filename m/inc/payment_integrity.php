@@ -71,3 +71,53 @@ function payment_capture_validate(
 
     return [true, 'verified'];
 }
+
+function payment_refund_validate(
+    $capturedAmount,
+    $alreadyRefunded,
+    $newRefund,
+    string $orderCurrency,
+    string $refundCurrency
+): array {
+    $captured = payment_minor_units($capturedAmount);
+    $refunded = payment_minor_units($alreadyRefunded);
+    $incoming = payment_minor_units($newRefund);
+    if ($captured === null || $refunded === null || $incoming === null || $incoming <= 0) {
+        return [false, 'refund_amount_invalid', false];
+    }
+    if (strtoupper(trim($orderCurrency)) !== strtoupper(trim($refundCurrency))) {
+        return [false, 'refund_currency_mismatch', false];
+    }
+    if ($refunded + $incoming > $captured) {
+        return [false, 'refund_exceeds_capture', false];
+    }
+    return [true, 'verified', $refunded + $incoming === $captured];
+}
+
+function financial_refund_request_validate(
+    $capturedAmount,
+    $alreadyRefunded,
+    $openRequests,
+    $requestedAmount
+): array {
+    $captured = payment_minor_units($capturedAmount);
+    $refunded = payment_minor_units($alreadyRefunded);
+    $open = payment_minor_units($openRequests);
+    $requested = payment_minor_units($requestedAmount);
+    if ($captured === null || $refunded === null || $open === null ||
+        $requested === null || $requested <= 0) {
+        return [false, 'financial_amount_invalid'];
+    }
+    if ($requested > ($captured - $refunded - $open)) {
+        return [false, 'financial_amount_exceeds_available'];
+    }
+    return [true, 'verified'];
+}
+
+function financial_maker_checker_validate(string $requestedBy, string $decidedBy): array {
+    $requestedBy = trim($requestedBy);
+    $decidedBy = trim($decidedBy);
+    if ($requestedBy === '' || $decidedBy === '') return [false, 'operator_identity_missing'];
+    if (hash_equals($requestedBy, $decidedBy)) return [false, 'maker_checker_same_operator'];
+    return [true, 'verified'];
+}

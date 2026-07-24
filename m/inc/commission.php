@@ -110,6 +110,7 @@ function commission_credit($c){
  * $paid=true credits the wallet immediately (use on confirmed payment); otherwise it stays pending.
  * Idempotent on order_ref. Returns the m_commissions row (array) or null. */
 function commission_record($order, $paid=false){
+  if (!function_exists('commissions_enabled') || !commissions_enabled()) return null;
   try {
     $l = commission_db(); if (!$l) return null;
     $ref = trim((string)($order['ref'] ?? $order['order_ref'] ?? '')); if ($ref === '') return null;
@@ -141,6 +142,7 @@ function commission_record($order, $paid=false){
 
 /* Confirm payment for an already-recorded order: flip pending -> earned and credit the wallet. */
 function commission_capture($ref){
+  if (!function_exists('commissions_enabled') || !commissions_enabled()) return null;
   try {
     $l = commission_db(); if (!$l) return null;
     $ref = trim((string)$ref); if ($ref === '') return null;
@@ -160,6 +162,7 @@ function commission_capture($ref){
  * pending -> just mark 'reversed' (nothing was credited); earned -> debit the wallet,
  * write a reversal ledger row, mark 'reversed'. Idempotent via m_commissions.status. */
 function commission_reverse($ref){
+  if (!function_exists('commissions_enabled') || !commissions_enabled()) return null;
   try {
     $l = commission_db(); if (!$l) return null;
     $ref = trim((string)$ref); if ($ref === '') return null;

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__.'/../m/inc/payment_integrity.php';
+require_once __DIR__.'/../m/inc/orders.php';
 
 $fails = 0;
 function payment_check(string $name, bool $condition): void {
@@ -58,6 +59,36 @@ $notComplete = $details;
 $notComplete['status'] = 'PENDING';
 [, $statusCode] = payment_capture_validate($notComplete, '49.95', 'USD', 'MERCHANT-123');
 payment_check('pending capture is rejected', $statusCode === 'capture_not_completed');
+
+[$refundOk, $refundCode, $refundFull] = payment_refund_validate('49.95', '0.00', '10.00', 'USD', 'USD');
+payment_check('partial refund inside captured amount passes', $refundOk && $refundCode === 'verified' && !$refundFull);
+
+[$fullOk, , $isFull] = payment_refund_validate('49.95', '10.00', '39.95', 'USD', 'USD');
+payment_check('cumulative exact refund is marked full', $fullOk && $isFull);
+
+[, $overCode] = payment_refund_validate('49.95', '10.00', '40.00', 'USD', 'USD');
+payment_check('refund above captured amount is rejected', $overCode === 'refund_exceeds_capture');
+
+[, $refundCurrencyCode] = payment_refund_validate('49.95', '0.00', '10.00', 'USD', 'CAD');
+payment_check('refund currency mismatch is rejected', $refundCurrencyCode === 'refund_currency_mismatch');
+
+[$requestValid] = financial_refund_request_validate('49.95', '10.00', '5.00', '34.95');
+payment_check('financial request may use exact available balance', $requestValid);
+
+[, $requestOverCode] = financial_refund_request_validate('49.95', '10.00', '5.00', '34.96');
+payment_check('financial request accounts for other open approvals', $requestOverCode === 'financial_amount_exceeds_available');
+
+[$differentOperators] = financial_maker_checker_validate('finance-1', 'finance-2');
+payment_check('different maker and checker pass', $differentOperators);
+
+[, $sameOperatorCode] = financial_maker_checker_validate('finance-1', 'finance-1');
+payment_check('same maker and checker are rejected', $sameOperatorCode === 'maker_checker_same_operator');
+
+payment_check('fulfillment may move paid to processing', order_transition_allowed('paid', 'processing'));
+payment_check('fulfillment may move processing to shipped', order_transition_allowed('processing', 'shipped'));
+payment_check('manual paid transition is blocked', !order_transition_allowed('reserved', 'paid'));
+payment_check('manual refund transition is blocked', !order_transition_allowed('paid', 'refunded'));
+payment_check('delivered order cannot move backward', !order_transition_allowed('delivered', 'processing'));
 
 echo $fails === 0 ? "\nPAYMENT INTEGRITY PASS\n" : "\n{$fails} PAYMENT INTEGRITY FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

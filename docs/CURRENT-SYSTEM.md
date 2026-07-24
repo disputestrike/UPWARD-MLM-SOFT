@@ -16,25 +16,26 @@ Status date: 2026-07-24
 
 ## Public state
 
-The full `/m` storefront is closed. Checkout, subscriptions, commissions,
-payouts, concierge, and lifecycle scans are all disabled. A founding-pilot
-landing page is the only public experience in the current release candidate.
-It creates no order and captures no payment.
+The complete modern brand/storefront surface is public at `/` and `/m`. Checkout,
+subscriptions, commissions, payouts, concierge, and lifecycle scans remain
+disabled. Public browsing is intentionally separate from permission to create
+orders or capture payments.
 
-Production catalog access is fail-closed twice:
+Saleable production catalog access is fail-closed twice:
 
 1. `STOREFRONT_ENABLED=1` must be explicit.
 2. `PUBLIC_PRODUCT_IDS` must contain an explicit approved allowlist.
 
-An empty allowlist keeps the storefront unavailable even if someone toggles the
-storefront flag by mistake.
+An empty allowlist keeps products out of the commerce path even if someone
+toggles the storefront flag by mistake. The public brand experience remains
+available.
 
 ## System boundary
 
 The production image contains only:
 
-- the public founding-pilot page;
-- the `/m` application;
+- the canonical public entry point;
+- the complete modern `/m` brand/storefront application;
 - health and security configuration;
 - the migration runner and reviewed migrations.
 

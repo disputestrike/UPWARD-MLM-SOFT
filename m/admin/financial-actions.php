@@ -1,0 +1,248 @@
+<?php
+/* Maker-checker queue for financial actions. Approval is an internal control
+   only: this page never calls a payment provider or moves money. */
+require_once __DIR__.'/inc.php';
+admin_guard();
+require_once __DIR__.'/../inc/payment_integrity.php';
+
+$operatorId = admin_operator_id();
+$canDecide = admin_role_allows(['finance','admin']);
+if ($operatorId === '' || !$canDecide) {
+  http_response_code(403);
+  admin_head('Financial actions', 'financial-actions');
+  admin_pagehead('Financial actions', 'Named finance or admin operator access is required.');
+  echo '<div class="adm-panel"><p class="adm-empty">Shared or lower-privilege admin sessions cannot request or approve refunds.</p></div>';
+  admin_foot();
+  exit;
+}
+
+$db = db();
+$msg = '';
+$error = '';
+
+function financial_action_ref(): string {
+  return 'FA-'.strtoupper(bin2hex(random_bytes(10)));
+}
+
+function financial_action_order(mysqli $db, string $orderRef, bool $forUpdate=false): ?array {
+  $sql = "SELECT id,ref,email,total,currency,amount_captured,amount_refunded,payment_status
+          FROM m_orders WHERE ref=? LIMIT 1".($forUpdate ? ' FOR UPDATE' : '');
+  $stmt = mysqli_prepare($db, $sql);
+  if (!$stmt) return null;
+  mysqli_stmt_bind_param($stmt, 's', $orderRef);
+  if (!mysqli_stmt_execute($stmt)) return null;
+  return mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)) ?: null;
+}
+
+function financial_action_open_minor(mysqli $db, string $orderRef, int $excludeId=0): int {
+  $sql = "SELECT COALESCE(SUM(requested_amount),0) amount
+          FROM m_financial_actions
+          WHERE order_ref=? AND action_type='refund_request'
+            AND status IN ('requested','approved')";
+  if ($excludeId > 0) $sql .= ' AND id<>?';
+  $stmt = mysqli_prepare($db, $sql);
+  if (!$stmt) return PHP_INT_MAX;
+  if ($excludeId > 0) {
+    mysqli_stmt_bind_param($stmt, 'si', $orderRef, $excludeId);
+  } else {
+    mysqli_stmt_bind_param($stmt, 's', $orderRef);
+  }
+  if (!mysqli_stmt_execute($stmt)) return PHP_INT_MAX;
+  $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+  return payment_minor_units((string)($row['amount'] ?? '0')) ?? 0;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  if (!csrf_ok($_POST['csrf'] ?? '')) {
+    $error = 'Session expired. Please retry.';
+  } elseif (!$db) {
+    $error = 'Database unavailable.';
+  } else {
+    $action = (string)($_POST['act'] ?? '');
+    if ($action === 'request') {
+      $orderRef = strtoupper(trim((string)($_POST['order_ref'] ?? '')));
+      $amountRaw = trim((string)($_POST['amount'] ?? ''));
+      $reason = trim((string)($_POST['reason'] ?? ''));
+      $amountMinor = payment_minor_units($amountRaw);
+      if (!preg_match('/^[A-Z0-9-]{4,24}$/', $orderRef)) {
+        $error = 'Enter a valid order reference.';
+      } elseif ($amountMinor === null || $amountMinor <= 0) {
+        $error = 'Refund amount must be greater than zero with no more than two decimals.';
+      } elseif (strlen($reason) < 10 || strlen($reason) > 500) {
+        $error = 'Reason must be between 10 and 500 characters.';
+      } elseif (!mysqli_begin_transaction($db)) {
+        $error = 'Could not start the request transaction.';
+      } else {
+        try {
+          $order = financial_action_order($db, $orderRef, true);
+          if (!$order) throw new RuntimeException('Order not found.');
+          if (!in_array($order['payment_status'], ['captured','partially_refunded','disputed'], true)) {
+            throw new RuntimeException('Only captured, partially refunded, or disputed orders are eligible.');
+          }
+          $capturedMinor = payment_minor_units((string)$order['amount_captured']);
+          $refundedMinor = payment_minor_units((string)$order['amount_refunded']);
+          if ($capturedMinor === null || $refundedMinor === null) {
+            throw new RuntimeException('Order financial totals are invalid.');
+          }
+          [$financialValid] = financial_refund_request_validate(
+            (string)$order['amount_captured'],
+            (string)$order['amount_refunded'],
+            number_format(financial_action_open_minor($db, $orderRef) / 100, 2, '.', ''),
+            $amountRaw
+          );
+          if (!$financialValid) {
+            throw new RuntimeException('Requested amount exceeds the unrefunded, unreserved capture balance.');
+          }
+          $amount = $amountMinor / 100;
+          $currency = strtoupper((string)$order['currency']);
+          $actionRef = financial_action_ref();
+          $stmt = mysqli_prepare($db, "INSERT INTO m_financial_actions
+            (action_ref,order_ref,action_type,requested_amount,currency,reason,status,requested_by)
+            VALUES (?,?,'refund_request',?,?,?,'requested',?)");
+          mysqli_stmt_bind_param($stmt, 'ssdsss', $actionRef, $orderRef, $amount, $currency, $reason, $operatorId);
+          if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Could not record the request.');
+          if (!mysqli_commit($db)) throw new RuntimeException('Could not commit the request.');
+          $msg = 'Refund request '.$actionRef.' recorded. A different finance/admin operator must approve it.';
+        } catch (Throwable $e) {
+          @mysqli_rollback($db);
+          $error = $e->getMessage();
+        }
+      }
+    } elseif (in_array($action, ['approve','reject'], true)) {
+      $actionId = (int)($_POST['action_id'] ?? 0);
+      $decisionNote = trim((string)($_POST['decision_note'] ?? ''));
+      if ($actionId <= 0) {
+        $error = 'Financial action not found.';
+      } elseif ($action === 'reject' && (strlen($decisionNote) < 5 || strlen($decisionNote) > 500)) {
+        $error = 'A rejection note between 5 and 500 characters is required.';
+      } elseif (!mysqli_begin_transaction($db)) {
+        $error = 'Could not start the decision transaction.';
+      } else {
+        try {
+          $stmt = mysqli_prepare($db, 'SELECT * FROM m_financial_actions WHERE id=? LIMIT 1 FOR UPDATE');
+          mysqli_stmt_bind_param($stmt, 'i', $actionId);
+          if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Could not lock the action.');
+          $financialAction = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+          if (!$financialAction || $financialAction['status'] !== 'requested') {
+            throw new RuntimeException('Only a requested action can be decided.');
+          }
+          [$makerCheckerValid] = financial_maker_checker_validate(
+            (string)$financialAction['requested_by'],
+            $operatorId
+          );
+          if (!$makerCheckerValid) {
+            throw new RuntimeException('Maker-checker blocked: the requester cannot decide the same action.');
+          }
+
+          if ($action === 'approve') {
+            $order = financial_action_order($db, (string)$financialAction['order_ref'], true);
+            if (!$order) throw new RuntimeException('Order not found.');
+            if (!in_array($order['payment_status'], ['captured','partially_refunded','disputed'], true)) {
+              throw new RuntimeException('The order is no longer eligible for a refund.');
+            }
+            $capturedMinor = payment_minor_units((string)$order['amount_captured']);
+            $refundedMinor = payment_minor_units((string)$order['amount_refunded']);
+            $requestedMinor = payment_minor_units((string)$financialAction['requested_amount']);
+            $otherOpenMinor = financial_action_open_minor($db, (string)$order['ref'], $actionId);
+            [$approvalValid] = financial_refund_request_validate(
+              (string)$order['amount_captured'],
+              (string)$order['amount_refunded'],
+              number_format($otherOpenMinor / 100, 2, '.', ''),
+              (string)$financialAction['requested_amount']
+            );
+            if ($capturedMinor === null || $refundedMinor === null || $requestedMinor === null || !$approvalValid) {
+              throw new RuntimeException('Approval blocked because the available capture balance changed.');
+            }
+            $update = mysqli_prepare($db, "UPDATE m_financial_actions
+              SET status='approved',approved_by=?,decision_note=?,approved_at=NOW()
+              WHERE id=? AND status='requested'");
+            mysqli_stmt_bind_param($update, 'ssi', $operatorId, $decisionNote, $actionId);
+            if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) {
+              throw new RuntimeException('The approval was not recorded.');
+            }
+            $msg = 'Action approved. No money moved: provider refund execution remains disabled.';
+          } else {
+            $update = mysqli_prepare($db, "UPDATE m_financial_actions
+              SET status='rejected',rejected_by=?,decision_note=?,rejected_at=NOW()
+              WHERE id=? AND status='requested'");
+            mysqli_stmt_bind_param($update, 'ssi', $operatorId, $decisionNote, $actionId);
+            if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) {
+              throw new RuntimeException('The rejection was not recorded.');
+            }
+            $msg = 'Action rejected. No money moved.';
+          }
+          if (!mysqli_commit($db)) throw new RuntimeException('Could not commit the decision.');
+        } catch (Throwable $e) {
+          @mysqli_rollback($db);
+          $error = $e->getMessage();
+        }
+      }
+    }
+  }
+}
+
+$actions = [];
+if ($db) {
+  $query = mysqli_query($db, "SELECT f.*,o.email,o.amount_captured,o.amount_refunded,o.payment_status
+    FROM m_financial_actions f
+    LEFT JOIN m_orders o ON o.ref=f.order_ref
+    ORDER BY FIELD(f.status,'requested','approved','rejected','executed'),f.id DESC
+    LIMIT 250");
+  if ($query) while ($row = mysqli_fetch_assoc($query)) $actions[] = $row;
+}
+
+admin_head('Financial actions', 'financial-actions');
+admin_pagehead('Financial actions', 'Two-person control for refunds. Approval records authorization only; it never contacts PayPal.');
+if ($msg) echo '<div class="auth-alert adm-ok" style="margin-bottom:1rem">'.esc($msg).'</div>';
+if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($error).'</div>';
+?>
+<div class="adm-panel">
+  <h2 class="adm-panel-h">Request a refund</h2>
+  <form method="post" action="/m/admin/financial-actions.php" style="display:grid;grid-template-columns:1fr 160px 2fr auto;gap:.7rem;align-items:end">
+    <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
+    <input type="hidden" name="act" value="request">
+    <label class="field"><span>Order reference</span><input name="order_ref" maxlength="24" required></label>
+    <label class="field"><span>Amount</span><input name="amount" inputmode="decimal" placeholder="0.00" required></label>
+    <label class="field"><span>Reason</span><input name="reason" minlength="10" maxlength="500" required></label>
+    <button class="btn btn-teal" type="submit">Request</button>
+  </form>
+</div>
+
+<div class="adm-panel">
+  <h2 class="adm-panel-h">Decision queue</h2>
+  <table class="adm-table">
+    <thead><tr><th>Action</th><th>Order</th><th>Status</th><th>Amount</th><th>Maker</th><th>Reason / decision</th><th>Checker action</th></tr></thead>
+    <tbody>
+    <?php if (!$actions): ?>
+      <tr><td colspan="7" class="adm-empty">No financial actions recorded.</td></tr>
+    <?php else: foreach ($actions as $item): ?>
+      <tr>
+        <td><?= esc($item['action_ref']) ?><br><span class="adm-muted"><?= esc($item['requested_at']) ?></span></td>
+        <td><a class="adm-link" href="/m/admin/orders.php?id=<?= rawurlencode($item['order_ref']) ?>"><?= esc($item['order_ref']) ?></a><br><span class="adm-muted"><?= esc($item['payment_status'] ?? 'missing') ?></span></td>
+        <td><?= a_pill($item['status']) ?></td>
+        <td><?= esc($item['currency']).' '.number_format((float)$item['requested_amount'], 2) ?></td>
+        <td><?= esc($item['requested_by']) ?></td>
+        <td><?= esc($item['reason']) ?><?php if($item['decision_note']!==''): ?><br><span class="adm-muted">Decision: <?= esc($item['decision_note']) ?></span><?php endif; ?></td>
+        <td>
+          <?php if ($item['status']==='requested' && !hash_equals((string)$item['requested_by'], $operatorId)): ?>
+          <form method="post" action="/m/admin/financial-actions.php" style="display:grid;gap:.4rem;min-width:190px">
+            <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
+            <input type="hidden" name="action_id" value="<?= (int)$item['id'] ?>">
+            <input name="decision_note" maxlength="500" placeholder="Decision note">
+            <div style="display:flex;gap:.35rem">
+              <button class="btn btn-teal" name="act" value="approve" type="submit">Approve</button>
+              <button class="btn btn-out" name="act" value="reject" type="submit">Reject</button>
+            </div>
+          </form>
+          <?php elseif ($item['status']==='requested'): ?>
+            <span class="adm-muted">Different operator required</span>
+          <?php else: ?>
+            <span class="adm-muted"><?= esc($item['approved_by'] ?: $item['rejected_by']) ?></span>
+          <?php endif; ?>
+        </td>
+      </tr>
+    <?php endforeach; endif; ?>
+    </tbody>
+  </table>
+</div>
+<?php admin_foot(); ?>

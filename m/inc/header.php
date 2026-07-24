@@ -43,7 +43,8 @@ $__desc = isset($PDESC) ? $PDESC : 'Straightforward daily wellness routines with
 <?php else: ?>
 <div class="promo">CLEARER ROUTINES &nbsp;&#8226;&nbsp; PLAIN-LANGUAGE PRODUCT INFORMATION &nbsp;&#8226;&nbsp; NO SURPRISE RENEWALS</div>
 <?php endif; ?>
-<?php if (storefront_enabled() && !empty($_SESSION['mref']) && (float)(getenv('AMBASSADOR_WELCOME') ?: 0) > 0): $__amb = (int)getenv('AMBASSADOR_WELCOME'); ?>
+<?php @include_once __DIR__.'/partners.php'; $__amb = function_exists('partner_friend_discount_percent') ? partner_friend_discount_percent() : 0;
+if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_profile_for_candidate($_SESSION['mref'])): ?>
 <div class="promo" style="background:var(--forest);color:#fff">&#127873; A friend sent you &mdash; your <b><?= $__amb ?>% welcome discount</b> applies automatically at checkout.</div>
 <?php endif; ?>
 <header>

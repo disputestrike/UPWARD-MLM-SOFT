@@ -97,10 +97,10 @@ require __DIR__.'/inc/header.php';
 <!-- ======================= TRUST ROW ======================= -->
 <section class="lp-trust"><div class="wrap">
   <div class="lp-trustrow">
-    <div class="lp-trust-i"><b>40k+</b><span>members feeling the lift</span></div>
-    <div class="lp-trust-i"><b>★ 4.8</b><span>average member rating</span></div>
-    <div class="lp-trust-i"><b>3rd-party</b><span>tested every batch</span></div>
-    <div class="lp-trust-i"><b>USA</b><span>made in a GMP facility</span></div>
+    <div class="lp-trust-i"><b>Clear</b><span>plain-language information</span></div>
+    <div class="lp-trust-i"><b>Current</b><span>price and availability</span></div>
+    <div class="lp-trust-i"><b>Reviewed</b><span>approved product language only</span></div>
+    <div class="lp-trust-i"><b>Direct</b><span>customer support</span></div>
   </div>
 </div></section>
 
@@ -118,7 +118,7 @@ require __DIR__.'/inc/header.php';
       <div class="price"><?= money($prod['price']) ?></div>
       <p class="lp-offer-desc">
         <?php $d = trim(strip_tags($prod['description'] ?? ''));
-              echo $d !== '' ? esc(mb_substr($d, 0, 240)) : 'A premium, third-party-tested Upward formula &mdash; clean ingredients, honest doses, made in the USA. Wellness you can actually feel.'; ?>
+              echo $d !== '' ? esc(mb_substr($d, 0, 240)) : 'Review the current product label, price, availability, and warnings before choosing this item.'; ?>
       </p>
       <div class="cta2"><a class="btn" href="<?= esc($ctaHref) ?>" data-lp-cta><?= esc($ctaText) ?></a></div>
     </div>
@@ -129,11 +129,11 @@ require __DIR__.'/inc/header.php';
 <!-- ======================= BENEFIT BAND ======================= -->
 <section class="band reveal" style="--la:var(--forest);--lad:var(--forest-d)">
   <div class="wrap">
-    <div class="band-head"><p class="eyebrow light">Why Upward</p><h2 class="h2 light">Honest wellness, made to feel.</h2></div>
+    <div class="band-head"><p class="eyebrow light">Why Upward</p><h2 class="h2 light">Clarity before claims.</h2></div>
     <div class="cols3">
-      <div class="band-card"><h3>Real doses</h3><p>Clinically-informed amounts of ingredients that actually do something &mdash; no fairy dust, no filler.</p></div>
-      <div class="band-card"><h3>Third-party tested</h3><p>Every batch verified for purity and potency, made in the USA in a GMP-certified facility.</p></div>
-      <div class="band-card"><h3>Feel the lift</h3><p>Formulated to support your body, mind and momentum &mdash; so you can rise higher, every day.</p></div>
+      <div class="band-card"><h3>Read the label</h3><p>Use the current serving information, ingredients, warnings, and directions.</p></div>
+      <div class="band-card"><h3>Check the evidence</h3><p>Rely only on quality and product claims approved for the exact item and batch.</p></div>
+      <div class="band-card"><h3>Ask when unsure</h3><p>Talk with a qualified health professional when you have questions about suitability.</p></div>
     </div>
   </div>
 </section>

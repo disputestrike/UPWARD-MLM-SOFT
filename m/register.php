@@ -3,11 +3,15 @@ $PTITLE = 'Create Account';
 require __DIR__.'/inc/auth.php';
 public_storefront_guard();
 @include __DIR__.'/inc/mailer.php';   // for queue_welcome() once the mailer exists
+require_once __DIR__.'/inc/partners.php';
 if (logged_in()) { header('Location: /m/account.php'); exit; }
 
 $err = '';
 $d = ['first_name'=>'', 'last_name'=>'', 'email'=>'', 'phone'=>''];
-$ref  = $_GET['ref'] ?? ($_POST['ref'] ?? '');
+$refCandidate = $_GET['ref'] ?? ($_POST['ref'] ?? '');
+$refProfile = partner_profile_for_candidate($refCandidate);
+$ref = '';
+if ($refProfile && partner_capture_referral($refCandidate)) $ref = $refProfile['user_id'];
 $next = $_GET['next'] ?? '';
 $nextOk = preg_match('~^/m/[A-Za-z0-9_./?=&%-]*$~', $next) ? $next : '';
 $nextQ = $nextOk ? ('?next='.urlencode($nextOk)) : '';
@@ -44,7 +48,7 @@ require __DIR__.'/inc/header.php';
 <section><div class="auth-wrap">
   <div class="auth-card">
     <h1>Create your account</h1>
-    <p class="sub">Join Upward &mdash; unlock Subscribe &amp; Save, rewards, and your personal concierge.</p>
+    <p class="sub">Create an Upward account to save your details and manage eligible orders.</p>
     <?php if ($err): ?><div class="auth-alert"><?= esc($err) ?></div><?php endif; ?>
     <form method="post" action="/m/register.php<?= $nextQ ?>">
       <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
@@ -57,22 +61,22 @@ require __DIR__.'/inc/header.php';
       <div class="field"><label>Phone <span style="color:var(--muted);font-weight:400">(optional)</span></label><input name="phone" type="tel" autocomplete="tel" value="<?= esc($d['phone']) ?>"></div>
       <div class="field"><label>Password</label><input name="password" type="password" autocomplete="new-password" minlength="12" required>
         <span style="font-size:.76rem;color:var(--muted)">At least 8 characters.</span></div>
-      <div class="field"><label>Birthday <span style="color:var(--muted);font-weight:400">(optional — we&rsquo;ll send a gift)</span></label><input name="dob" type="date" max="2025-12-31"></div>
+      <div class="field"><label>Birthday <span style="color:var(--muted);font-weight:400">(optional)</span></label><input name="dob" type="date" max="<?= date('Y-m-d') ?>"></div>
       <label style="display:flex;align-items:flex-start;gap:.5rem;margin:.2rem 0 1rem;font-size:.85rem;color:var(--muted);cursor:pointer">
-        <input type="checkbox" name="marketing" value="1" style="margin-top:.2rem"> Email me wellness tips &amp; exclusive offers. You can unsubscribe anytime.</label>
+        <input type="checkbox" name="marketing" value="1" style="margin-top:.2rem"> Email me Upward news and routine guidance. I can unsubscribe anytime.</label>
       <button class="btn" type="submit">Create account</button>
     </form>
     <p class="auth-meta">Already have an account? <a href="/m/login.php<?= $nextQ ?>">Sign in &rarr;</a></p>
     <p class="auth-fine">By creating an account you agree to our Terms &amp; Privacy Policy. These statements have not been evaluated by the FDA. Products are not intended to diagnose, treat, cure, or prevent any disease.</p>
   </div>
   <aside class="auth-aside">
-    <div class="eyebrow"><?= $ref ? 'You were referred by a friend' : 'Why create an account' ?></div>
-    <h2><?= $ref ? 'Welcome &mdash; your perks are waiting.' : 'A smarter way to feel your best.' ?></h2>
+    <div class="eyebrow"><?= $ref ? 'You were referred by an approved partner' : 'Why create an account' ?></div>
+    <h2><?= $ref ? 'Welcome to Upward.' : 'Keep your Upward details together.' ?></h2>
     <ul>
-      <li><span class="ck">&#10003;</span> Subscribe &amp; Save 20% &mdash; never run out, skip or cancel anytime</li>
-      <li><span class="ck">&#10003;</span> Reorder in one tap &amp; track every shipment</li>
-      <li><span class="ck">&#10003;</span> Earn real cash commission on every friend you refer</li>
-      <li><span class="ck">&#10003;</span> Honest, personalized guidance from your AI concierge</li>
+      <li><span class="ck">&#10003;</span> Save account and contact details</li>
+      <li><span class="ck">&#10003;</span> Review eligible order history</li>
+      <li><span class="ck">&#10003;</span> Receive essential account updates</li>
+      <li><span class="ck">&#10003;</span> Choose marketing email separately</li>
     </ul>
   </aside>
 </div></section>

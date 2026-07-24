@@ -11,7 +11,8 @@ $f = ['audience'=>'customers','subject'=>'','body'=>'','test_email'=>''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   foreach ($f as $k=>$v) $f[$k] = trim($_POST[$k] ?? $v);
-  if (!csrf_ok($_POST['csrf'] ?? '')) { $msg = 'Session expired — please retry.'; $msgClass = 'bad'; }
+  if (getenv('BROADCASTS_ENABLED') !== '1' || !marketing_program_approved('broadcast', 'v1')) { $msg = 'Broadcasts are disabled. Approve broadcast_v1 and enable the broadcast gate first.'; $msgClass = 'bad'; }
+  elseif (!csrf_ok($_POST['csrf'] ?? '')) { $msg = 'Session expired — please retry.'; $msgClass = 'bad'; }
   elseif ($f['subject'] === '' || $f['body'] === '') { $msg = 'Add a subject and a message.'; $msgClass = 'bad'; }
   else {
     $which = isset($audiences[$f['audience']]) ? $f['audience'] : 'customers';
@@ -23,8 +24,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       if (!filter_var($te, FILTER_VALIDATE_EMAIL)) { $msg = 'Enter a valid test email.'; $msgClass = 'bad'; }
       else {
         $html = email_layout($f['subject'], $bodyHtml, null);
-        mail_enqueue($te, 'Test', 'broadcast', '[TEST] '.$f['subject'], $html, 'bctest:'.$te.':'.substr(md5($f['subject'].$f['body']), 0, 8));
-        $msg = 'Test email queued to '.esc($te).'. It sends when the email worker next runs.';
+        $queued = mail_enqueue($te, 'Test', 'broadcast', '[TEST] '.$f['subject'], $html, 'bctest:'.$te.':'.substr(hash('sha256', $f['subject'].$f['body']), 0, 12));
+        $msg = $queued
+          ? 'Test email queued. It sends when the independently enabled email worker runs.'
+          : 'Test not queued. The address must have active marketing consent and all email gates must be approved.';
+        if (!$queued) $msgClass = 'bad';
       }
     } else {
       $tag = date('Ymd').'-'.substr(md5($f['subject'].$f['body']), 0, 8);

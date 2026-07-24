@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__.'/lib.php';
 
-const LAUNCH_SOURCE = 'founding-pilot-v1';
-const LAUNCH_LEGAL_VERSION = 'founding-pilot-2026-07-24';
+const LAUNCH_SOURCE = 'brand-interest-v1';
+const LAUNCH_LEGAL_VERSION = 'brand-interest-2026-07-24';
 
 function launch_cohort_options(): array {
     return [
@@ -56,7 +56,7 @@ function launch_validate(array $input): array {
         return [false, 'Choose the biggest obstacle to your routine.'];
     }
     if ((string)($input['marketing_consent'] ?? '') !== '1') {
-        return [false, 'Confirm that you want founding-pilot email updates.'];
+        return [false, 'Confirm that you want Upward marketing email.'];
     }
     if (trim((string)($input['company'] ?? '')) !== '') {
         return [false, 'We could not accept that submission.'];
@@ -89,7 +89,7 @@ function launch_waitlist_submit(array $input): array {
 
     $ipHash = launch_ip_hash();
     if ($ipHash === '' && app_is_production()) {
-        return [false, 'The founding list is temporarily unavailable. Please try again later.', 503];
+        return [false, 'Email signup is temporarily unavailable. Please try again later.', 503];
     }
     if (!rate_limit('launch:'.$ipHash, 5, 3600)) {
         return [false, 'Too many attempts. Please wait before trying again.', 429];
@@ -97,7 +97,7 @@ function launch_waitlist_submit(array $input): array {
 
     $db = db();
     if (!$db) {
-        return [false, 'The founding list is temporarily unavailable. Please try again later.', 503];
+        return [false, 'Email signup is temporarily unavailable. Please try again later.', 503];
     }
 
     $attribution = attribution();
@@ -167,9 +167,9 @@ SQL);
     } catch (Throwable $error) {
         mysqli_rollback($db);
         error_log('Launch waitlist write failed: '.$error->getMessage());
-        return [false, 'The founding list is temporarily unavailable. Please try again later.', 503];
+        return [false, 'Email signup is temporarily unavailable. Please try again later.', 503];
     }
 
     $_SESSION['launch_joined'] = true;
-    return [true, 'You are on the founding list.', 200];
+    return [true, 'Your Upward email preference is saved.', 200];
 }

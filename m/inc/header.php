@@ -24,6 +24,7 @@ $__url = $__base !== '' ? $__base.$__path : 'https://upward.invalid'.$__path;
 $__desc = isset($PDESC) ? $PDESC : 'Straightforward daily wellness routines with clear ingredients, practical guidance, and customer support.';
 ?>
 <meta name="description" content="<?= esc($__desc) ?>">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="<?= esc(strtok($__url,'?')) ?>">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward — Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__url) ?>"><meta property="og:image" content="<?= esc($__scheme.'://'.$__host.'/m/assets/thrive.jpg') ?>">

@@ -1,4 +1,8 @@
 # UPWARD — Current Build Status & Crosswalk
+> **SUPERSEDED 2026-07-24.** This file contains pre-containment claims that are
+> not release evidence. Use [`docs/CURRENT-SYSTEM.md`](docs/CURRENT-SYSTEM.md)
+> and [`docs/README.md`](docs/README.md). Revenue remains disabled.
+
 _Updated this session. Status definitions are strict: **WORKING** = verified end-to-end with evidence; **PARTIAL** = built but a real dependency is stubbed/unproven; **BLOCKED** = built, waiting on an external key/credential; **NOT BUILT** = not started._
 
 The system is **one business**: a direct-to-consumer (D2C) storefront sitting on top of the **existing MLM/affiliate engine** (187 tables — referral tree, commission, e-wallets, ranks, autoship). The strategy mirrors **Goli**: customers buy direct AND refer for commission. The difference: Goli rents an external ambassador platform; **we own the engine.**

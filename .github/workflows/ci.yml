@@ -12,20 +12,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Lint the production PHP surface
-        run: |
-          set -e
-          FAIL=0
-          for f in $(find m bin database/migrations -name '*.php' -type f; echo health.php); do
-            php -l "$f" > /dev/null 2>&1 || { echo "LINT FAIL: $f"; php -l "$f" || true; FAIL=$((FAIL+1)); }
-          done
-          echo "lint failures: $FAIL"
-          [ "$FAIL" -eq 0 ]
+        run: php tests/lint_test.php
 
       - name: Unit tests (money math, no DB)
         run: |
           php tests/unit_test.php
           php tests/payment_integrity_test.php
           php tests/admin_access_test.php
+          php tests/launch_test.php
 
       - name: Security containment invariants
         run: php tests/security_invariants.php
@@ -82,5 +76,5 @@ jobs:
             -v "$PWD:/workspace:ro" \
             upward-containment:test php /workspace/tests/reconciliation_integration_test.php
           docker exec upward-ci-mysql mysql -uroot -pupward-ci-only upward_ci -Nse \
-            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='upward_ci' AND table_name IN ('m_payment_intents','m_payment_events','m_order_state_events','m_inventory_reservations','m_payment_adjustments','m_financial_actions');" \
-            | grep -qx '6'
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='upward_ci' AND table_name IN ('m_payment_intents','m_payment_events','m_order_state_events','m_inventory_reservations','m_payment_adjustments','m_financial_actions','m_rate','m_launch_waitlist','m_marketing_consent_events');" \
+            | grep -qx '9'

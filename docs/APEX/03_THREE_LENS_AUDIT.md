@@ -1,4 +1,7 @@
 # 03 — THREE-LENS AUDIT (evidence-based verdicts)
+> **HISTORICAL SNAPSHOT.** It is not a release verdict. See
+> [`../CURRENT-SYSTEM.md`](../CURRENT-SYSTEM.md).
+
 
 ## Lens 1 — The Builder
 1. **Serving the job?** The 70-file `m/` storefront serves it end-to-end. The 1,698-file legacy `dashboard/` does NOT serve the D2C job — it's the inherited MLM back office (distributor logins). Kept for the 1,701 distributors; explicitly out of the D2C surface. *Delete-candidate at the repo level, deferred: G-13.*

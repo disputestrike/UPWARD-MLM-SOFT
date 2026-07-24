@@ -95,6 +95,10 @@ jobs:
             echo "Public root regressed to pilot positioning."
             exit 1
           fi
+          if grep -Eiq '10% off|WELCOME10|take the routine quiz' /tmp/upward-home.html; then
+            echo "A gated promotion or quiz leaked into the public non-commerce state."
+            exit 1
+          fi
           docker exec upward-ci-mysql mysql -uroot -pupward-ci-only upward_ci -Nse \
             "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='upward_ci' AND table_name IN ('m_payment_intents','m_payment_events','m_order_state_events','m_inventory_reservations','m_payment_adjustments','m_financial_actions','m_rate','m_launch_waitlist','m_marketing_consent_events');" \
             | grep -qx '9'

@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /m/
 Disallow: /cmsadmin/
 Disallow: /m/admin/
 Disallow: /dashboard/
@@ -7,5 +8,3 @@ Disallow: /customer/
 Disallow: /m/setup-db.php
 Disallow: /m/seed-products.php
 Disallow: /razorpay/
-
-Sitemap: https://upwardint.com/m/sitemap.php

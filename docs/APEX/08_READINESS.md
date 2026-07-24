@@ -1,4 +1,8 @@
 # 08 — READINESS VERDICT (no softening) — updated after the Apex-100 wave
+> **REVOKED 2026-07-24.** The prior “GO” verdict is invalid. Current gates are
+> in [`../CURRENT-SYSTEM.md`](../CURRENT-SYSTEM.md) and
+> [`../SECURE-CHECKOUT.md`](../SECURE-CHECKOUT.md).
+
 
 ## Verdict: **GO — READY FOR CONTROLLED BETA the moment the five OWNER actions land.** Paid-traffic scale additionally wants a Railway load re-run and the P2 growth items.
 

@@ -1,6 +1,6 @@
 # Running Upward locally
 
-The containment stack uses PHP 8.4, Apache, and MySQL 8.
+The containment stack uses PHP 8.4, Apache, and MySQL 9.4.
 
 ## Prerequisites
 
@@ -33,7 +33,8 @@ docker compose exec web php bin/migrate.php
 Run the same command twice when validating a new migration: the second pass
 must report every version as `SKIP` and finish with `MIGRATIONS OK`.
 
-The modern storefront is available at `http://localhost:8080/m/`. Legacy
+The founding-pilot page is available at `http://localhost:8080/`, and the
+development storefront is at `http://localhost:8080/m/`. Legacy
 member, franchise, gateway, and CMS applications are not part of the production
 runtime and should not be used for new development.
 
@@ -54,9 +55,12 @@ that can safely be recreated.
 ## Verification
 
 ```powershell
-php tests/unit_test.php
-php tests/payment_integrity_test.php
-php tests/security_invariants.php
+docker compose exec web php tests/lint_test.php
+docker compose exec web php tests/unit_test.php
+docker compose exec web php tests/payment_integrity_test.php
+docker compose exec web php tests/admin_access_test.php
+docker compose exec web php tests/launch_test.php
+docker compose exec web php tests/security_invariants.php
 ```
 
 Run `tests/smoke.sh` from a shell with `curl` after migrations complete. Do not

@@ -1,4 +1,7 @@
 # 09 — THE COMPOUNDING ROADMAP
+> **SUPERSEDED.** Use [`../MODERN-TARGET-ARCHITECTURE.md`](../MODERN-TARGET-ARCHITECTURE.md)
+> and [`../PLAN-A-BRAND-GTM.md`](../PLAN-A-BRAND-GTM.md).
+
 
 ## The three highest-leverage next builds
 1. **Sales-tax engine (G-02)** — Lens: Strategist · Gate G12 · Cast: Owner ("am I accruing liability on every sale?"). Home-state table week 1, TaxJar when >200 orders/mo. *Measured by: $0 untracked tax liability.*

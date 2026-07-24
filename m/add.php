@@ -26,10 +26,10 @@ if (isset($_GET['clearcode'])) { unset($_SESSION['mcode'], $_SESSION['mcode_err'
 if (isset($_GET['remove'])) {
   $rid = (int)$_GET['remove']; unset($cart[$rid]); unset($_SESSION['msub'][$rid]);
 } elseif (isset($_GET['ids'])) {                       // concierge "add routine" (comma list)
-  foreach (explode(',', $_GET['ids']) as $i) { $i=(int)$i; if ($i>0) $cart[$i] = ($cart[$i] ?? 0) + 1; }
+  foreach (explode(',', $_GET['ids']) as $i) { $i=(int)$i; if ($i>0 && product($i)) $cart[$i] = ($cart[$i] ?? 0) + 1; }
 } elseif (isset($_GET['id'])) {
   $i = (int)$_GET['id']; $q = max(1, (int)($_GET['qty'] ?? 1));
-  if ($i > 0) {
+  if ($i > 0 && product($i)) {
     $cart[$i] = ($cart[$i] ?? 0) + $q;
     if (subscriptions_enabled() && isset($_GET['sub'])) { if ($_GET['sub'] === '1') $_SESSION['msub'][$i] = 1; else unset($_SESSION['msub'][$i]); }
     else unset($_SESSION['msub'][$i]);

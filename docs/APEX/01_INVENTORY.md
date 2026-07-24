@@ -1,4 +1,6 @@
 # 01 — INVENTORY OF REALITY (evidence sweep, 2026-07-06, HEAD 5671f61)
+> **HISTORICAL SNAPSHOT.** Current state: [`../CURRENT-SYSTEM.md`](../CURRENT-SYSTEM.md).
+
 
 ## Identity & state
 - Repo: `disputestrike/UPWARD-MLM-SOFT` (private), branch `main`, clean tree at audit time.

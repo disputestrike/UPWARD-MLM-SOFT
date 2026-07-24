@@ -35,6 +35,7 @@ docker compose exec web php tests/payment_integrity_test.php
 docker compose exec web php tests/admin_access_test.php
 docker compose exec web php tests/launch_test.php
 docker compose exec web php tests/security_invariants.php
+docker compose exec web php tests/lifecycle_partner_integration_test.php
 ```
 
 Docker starts an empty database. The migration runner is repeatable and records
@@ -49,6 +50,7 @@ synthetic fixtures. See [RUNNING-LOCALLY.md](RUNNING-LOCALLY.md).
 | [Current system](docs/CURRENT-SYSTEM.md) | What is deployed, closed, and externally blocked |
 | [Modern target architecture](docs/MODERN-TARGET-ARCHITECTURE.md) | TypeScript replacement architecture and migration sequence |
 | [Plan A brand and GTM](docs/PLAN-A-BRAND-GTM.md) | Wedge, pricing hypothesis, KPI, and 90-day route |
+| [Lifecycle CRM and partners](docs/LIFECYCLE-CRM-PARTNERS.md) | Consent-safe email, CRM, and approved-partner controls |
 | [Incident response](docs/INCIDENT-RESPONSE-2026-07-24.md) | Active containment actions and release gates |
 | [Secure checkout](docs/SECURE-CHECKOUT.md) | Payment invariants, architecture, and activation gates |
 | [Security findings](SECURITY-FINDINGS.md) | Historical compromise findings |

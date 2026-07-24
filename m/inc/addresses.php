@@ -5,20 +5,7 @@
 require_once __DIR__.'/lib.php';
 
 function addresses_db(){
-  static $ready = false; $l = db(); if (!$l) return null;
-  if ($ready) return $l;
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_addresses (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id VARCHAR(110) DEFAULT '', email VARCHAR(190) DEFAULT '',
-    label VARCHAR(60) DEFAULT '', name VARCHAR(190) DEFAULT '',
-    line1 VARCHAR(190) DEFAULT '', line2 VARCHAR(120) DEFAULT '',
-    city VARCHAR(120) DEFAULT '', state VARCHAR(80) DEFAULT '',
-    zip VARCHAR(30) DEFAULT '', country VARCHAR(60) DEFAULT 'US',
-    phone VARCHAR(60) DEFAULT '', is_default TINYINT DEFAULT 0,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    KEY k_user(user_id), KEY k_email(email)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  $ready = true; return $l;
+  return db();
 }
 
 /* All saved addresses for a user, default first, then newest. */

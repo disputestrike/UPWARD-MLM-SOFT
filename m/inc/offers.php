@@ -180,14 +180,14 @@ function qty_break_next($pid){
    kind: 'percent' (value = % off the discountable subtotal) or 'freeship'.
    Optional window (starts_at/ends_at) and min_subtotal gate. label = banner text. */
 function promos_table_ready(){
-  static $ok = null; if ($ok !== null) return $ok; $l = db(); if (!$l) return $ok = false;
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_promos (
-    id INT AUTO_INCREMENT PRIMARY KEY, code VARCHAR(40) NOT NULL, kind VARCHAR(12) DEFAULT 'percent',
-    value INT DEFAULT 0, label VARCHAR(160) DEFAULT '', min_subtotal DECIMAL(10,2) DEFAULT 0,
-    active TINYINT DEFAULT 1, starts_at DATETIME NULL, ends_at DATETIME NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_code(code)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  return $ok = true;
+  static $ok = null;
+  if ($ok !== null) return $ok;
+  if (!promotions_enabled()) return $ok = false;
+  $l = db();
+  if (!$l) return $ok = false;
+  $query = mysqli_query($l, "SELECT 1 FROM information_schema.tables
+    WHERE table_schema=DATABASE() AND table_name='m_promos' LIMIT 1");
+  return $ok = (bool)($query && mysqli_fetch_row($query));
 }
 /* A valid promo by code (active + within any window), or null. Case-insensitive. */
 function promo_lookup($code){

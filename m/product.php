@@ -14,7 +14,7 @@ $__ld = [
   '@context'=>'https://schema.org','@type'=>'Product',
   'name'=>$p['product_name'],
   'image'=>$__base.(strpos($img,'http')===0?'':'').$img,
-  'description'=>trim(mb_strimwidth(strip_tags($p['description'] ?? ''), 0, 300, '…')) ?: ('Premium third-party-tested '.$p['product_name'].' from Upward.'),
+  'description'=>trim(mb_strimwidth(strip_tags($p['description'] ?? ''), 0, 300, '…')) ?: ($p['product_name'].' product information from Upward.'),
   'brand'=>['@type'=>'Brand','name'=>'Upward'],
   'offers'=>['@type'=>'Offer','priceCurrency'=>'USD','price'=>number_format((float)$p['price'],2,'.',''),
     'availability'=>'https://schema.org/InStock','url'=>$__base.'/m/product.php?id='.(int)$p['product_id']],
@@ -28,11 +28,11 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
   <div class="pd">
     <div class="gal cover"><img src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager"></div>
     <div>
-      <div class="clab">Upward · Premium Formula</div>
+      <div class="clab">Upward · Product information</div>
       <h1><?= esc($p['product_name']) ?></h1>
       <?= render_summary($p['product_id']) ?>
       <div class="price"><?= money($p['price']) ?></div>
-      <div class="desc"><?php $d = trim(strip_tags($p['description'] ?? '')); echo $d !== '' ? nl2br(esc($d)) : 'A premium, third-party-tested Upward formula — clean ingredients, made in the USA. Honest wellness you can actually feel.'; ?></div>
+      <div class="desc"><?php $d = trim(strip_tags($p['description'] ?? '')); echo $d !== '' ? nl2br(esc($d)) : 'Detailed product information will be published after Upward completes its label and claims review.'; ?></div>
       <form action="/m/add.php" method="get" class="buybox" id="buyForm">
         <input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>">
         <div class="popt">
@@ -65,7 +65,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
         <div class="qty"><label style="font-weight:700">Qty</label><input type="number" name="qty" value="1" min="1" max="<?= min(20,$stk) ?>"><button class="btn btn-teal" type="submit" id="addBtn">Add to Bag</button></div>
         <?php endif; ?>
       </form>
-      <div class="trustrow"><span>✓ Third-party tested</span><span>✓ 30-day money-back</span><span>✓ Made in USA (GMP)</span></div>
+      <div class="trustrow"><span>✓ Clear price</span><span>✓ Current label required</span><span>✓ No hidden renewal</span></div>
       <p style="margin-top:1.2rem;font-size:.78rem;color:var(--gray)">*This statement has not been evaluated by the FDA. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
     </div>
   </div>
@@ -73,11 +73,11 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 
 <section class="band reveal" style="--la:#c0392b;--lad:#9c2c20">
   <div class="wrap">
-    <div class="band-head"><p class="eyebrow light">Why you&rsquo;ll love it</p><h2 class="h2 light">Honest wellness, made to feel.</h2></div>
+    <div class="band-head"><p class="eyebrow light">Before you choose</p><h2 class="h2 light">Review the current facts.</h2></div>
     <div class="cols3">
-      <div class="band-card"><h3>Real doses</h3><p>Clinically-informed amounts of ingredients that actually do something &mdash; no fairy dust, no filler.</p></div>
-      <div class="band-card"><h3>Third-party tested</h3><p>Every batch verified for purity and potency, made in the USA in a GMP-certified facility.</p></div>
-      <div class="band-card"><h3>Feel the lift</h3><p>Formulated to support your body, mind and momentum &mdash; so you can rise higher, every day.</p></div>
+      <div class="band-card"><h3>Read the label</h3><p>Confirm the current ingredients, serving size, warnings, and directions on the product label.</p></div>
+      <div class="band-card"><h3>Check the evidence</h3><p>Use only claims and quality evidence that Upward has reviewed for this exact product and batch.</p></div>
+      <div class="band-card"><h3>Ask when unsure</h3><p>Talk with a qualified health professional when you have a condition, take medication, or have questions.</p></div>
     </div>
   </div>
 </section>

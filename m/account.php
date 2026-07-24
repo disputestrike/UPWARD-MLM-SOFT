@@ -59,7 +59,8 @@ if ($ol) {
   }
 }
 
-$refLink = canonical_base_url().'/m/register.php?ref='.rawurlencode($cu['user_id']);
+$partnerProfile = partner_profile_for_user($cu['user_id'] ?? '');
+$refLink = $partnerProfile ? canonical_base_url().'/m/register.php?ref='.rawurlencode($partnerProfile['partner_ref']) : '';
 $amb = commission_customer_stats($cu['user_id'] ?? '', $cu['email'] ?? '');
 
 $name = trim(($cu['first_name'] ?? '').' '.($cu['last_name'] ?? '')) ?: ($cu['username'] ?? 'there');
@@ -118,16 +119,16 @@ require __DIR__.'/inc/header.php';
       <?php endif; ?>
     </div>
 
-    <div class="acct-card">
+    <?php if (subscriptions_enabled()): ?><div class="acct-card">
       <h3>Subscribe &amp; Save</h3>
       <p style="color:var(--muted);font-size:.92rem;margin-bottom:.4rem">Put your essentials on autopilot and save <b style="color:var(--forest)">20%</b> on every order. Skip, swap, or cancel anytime &mdash; no commitment.</p>
       <a class="btn" style="width:100%;justify-content:center;margin-top:.6rem" href="/m/subscription.php">Manage subscriptions</a>
       <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.5rem" href="/m/shop.php">Start a subscription</a>
-    </div>
+    </div><?php endif; ?>
 
-    <div class="acct-card">
+    <?php if ($partnerProfile): ?><div class="acct-card">
       <h3>Refer &amp; Earn</h3>
-      <p style="color:var(--muted);font-size:.92rem;margin-bottom:.6rem">Share your link &mdash; you earn <b style="color:var(--forest)"><?= round(commission_rate()*100) ?>%</b> commission every time a friend orders.</p>
+      <p style="color:var(--muted);font-size:.92rem;margin-bottom:.6rem">Your approved partner profile is active at a <b style="color:var(--forest)"><?= round(commission_rate()*100) ?>%</b> configured commission rate, subject to the current partner terms.</p>
       <div style="display:flex;align-items:center;justify-content:space-between;background:var(--forest);color:#fff;border-radius:12px;padding:.7rem 1rem;margin-bottom:.7rem">
         <span style="font-size:.82rem;opacity:.92">Wallet balance</span>
         <b style="font-family:Fraunces,serif;font-size:1.4rem"><?= money($amb['wallet'] ?? 0) ?></b>
@@ -142,7 +143,7 @@ require __DIR__.'/inc/header.php';
         <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('refLink').value);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1600)">Copy</button>
       </div>
       <p style="margin-top:.7rem;font-size:.85rem;display:flex;justify-content:space-between"><a href="/m/refer.php" style="color:var(--forest);font-weight:600">How rewards work &rarr;</a><?php if (($amb['wallet'] ?? 0) > 0): ?><a href="/m/payout.php" style="color:var(--clay-d);font-weight:600">Cash out &rarr;</a><?php endif; ?></p>
-    </div>
+    </div><?php endif; ?>
 
     <div class="acct-card">
       <h3>Recent orders</h3>

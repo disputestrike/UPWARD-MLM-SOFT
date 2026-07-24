@@ -27,13 +27,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $l = db();
   if ($l) {
     /* Lead capture — same shape/code as lead.php so the welcome flow + dashboards stay consistent. */
-    @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_leads (
-      id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(190) NOT NULL,
-      source VARCHAR(60) DEFAULT 'popup', code VARCHAR(40) DEFAULT 'WELCOME10',
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_email (email)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-    $st = mysqli_prepare($l, "INSERT INTO m_leads (email, source, code) VALUES (?, 'quiz', 'WELCOME10')
-                              ON DUPLICATE KEY UPDATE source = VALUES(source)");
+    $st = mysqli_prepare($l, "INSERT INTO m_leads (email,source,code,created_at,updated_at)
+      VALUES (?,'quiz','',NOW(),NOW())
+      ON DUPLICATE KEY UPDATE source=VALUES(source),updated_at=NOW()");
     if ($st) { mysqli_stmt_bind_param($st, 's', $email); @mysqli_stmt_execute($st); }
   }
 
@@ -81,7 +77,7 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
   <div class="wrap">
     <div class="eyebrow light">The 60-second routine finder</div>
     <h1 class="h2 light">Tell us your goal.<br>Get an honest, personal routine.</h1>
-    <p class="quiz-sub">No hype, no guesswork — just a couple of quick questions, then one focused pick (and a complete-routine alternative) matched to what you actually need. Plus <b>10% off</b> your first order.</p>
+    <p class="quiz-sub">Answer a few questions to organize the catalog around what you told us. Review every product label and ask a qualified professional when appropriate.</p>
   </div>
 </section>
 
@@ -146,7 +142,7 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
 
       <!-- STEP 5 — email gate (captured BEFORE results) -->
       <div class="qstep" data-step="5" data-key="email">
-        <div class="qstep-head"><span class="qkicker">Last step</span><h2 class="qq">Where should we send your routine?</h2><p class="qhelp">Enter your email to unlock your personalized match — and we will drop <b>10% off</b> your first order in there too.</p></div>
+        <div class="qstep-head"><span class="qkicker">Last step</span><h2 class="qq">Where should we save your result?</h2><p class="qhelp">Enter your email to view the catalog match. Marketing email remains optional.</p></div>
         <div class="qemail-card">
           <label class="qemail-label" for="qEmail">Your email address</label>
           <div class="qemail-row">
@@ -174,7 +170,7 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
         <div class="eyebrow">Your honest match</div>
         <h2 class="qr-title" id="qrTitle">Here is your routine</h2>
         <p class="qr-lede" id="qrLede"></p>
-        <div class="qr-code">Your code: <b>WELCOME10</b> &middot; 10% off your first order</div>
+        <div class="qr-code">Review the current label and availability before choosing a product.</div>
       </div>
 
       <div class="qr-grid">
@@ -207,7 +203,7 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
         <a class="btn btn-clay qr-add" id="qrAdd" href="#">Add my routine to bag</a>
         <a class="btn btn-out" href="/m/shop.php">Browse everything</a>
       </div>
-      <p class="qr-trust">Every pick is matched only to what you told us, third-party tested, and backed by a 30-day money-back guarantee. If the honest answer is "start small," that is exactly what we will say.</p>
+      <p class="qr-trust">Every result is based only on the answers you provided and is not medical advice. If the honest answer is “start small,” that is exactly what we will say.</p>
     </div>
 
     <p class="quiz-disc">&dagger; These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease. This quiz is for general wellness only and is not medical advice.</p>

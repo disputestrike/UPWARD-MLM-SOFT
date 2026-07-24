@@ -13,6 +13,7 @@ do not prove that a feature exists, works, is compliant, or is approved.
 | [Current system](CURRENT-SYSTEM.md) | Deployed architecture, controls, flags, and known gaps |
 | [Modern target architecture](MODERN-TARGET-ARCHITECTURE.md) | Approved replacement architecture and migration sequence |
 | [Plan A brand and GTM](PLAN-A-BRAND-GTM.md) | Wedge, positioning, pricing hypothesis, KPI, and 90-day route |
+| [Lifecycle CRM and approved partners](LIFECYCLE-CRM-PARTNERS.md) | Consent, email journeys, provider safety, CRM, and affiliate gates |
 | [Secure checkout](SECURE-CHECKOUT.md) | Financial invariants and activation gate |
 | [Incident response](INCIDENT-RESPONSE-2026-07-24.md) | Containment evidence and owner actions |
 | [Railway deployment](../DEPLOY-RAILWAY.md) | Production deployment and environment controls |

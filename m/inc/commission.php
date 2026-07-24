@@ -14,12 +14,11 @@
  * Everything here is defensive: a commission failure must NEVER break an order.
  */
 require_once __DIR__.'/lib.php';
+require_once __DIR__.'/partners.php';
 
-/* Commission rate (fraction of order subtotal). Env override, Goli-style default 15%. */
+/* No default entitlement: an exact approved program rate is mandatory. */
 function commission_rate(){
-  $r = getenv('COMMISSION_RATE');
-  if ($r !== false && is_numeric($r)) { $r = (float)$r; if ($r > 1) $r = $r/100; if ($r >= 0 && $r <= 1) return $r; }
-  return 0.15;
+  return partner_program_enabled() ? partner_commission_rate() : 0.0;
 }
 
 /* Ensure the D2C commission ledger table exists. Returns the connection or null. */
@@ -30,12 +29,7 @@ function commission_db(){
 
 /* Does this id exist as a customer (guest) or distributor? Returns 'guest'|'distributor'|''. */
 function commission_user_type($id){
-  $id = trim((string)$id); if ($id === '') return '';
-  $l = db(); if (!$l) return '';
-  $e = mysqli_real_escape_string($l, $id);
-  if (($r=@mysqli_query($l,"SELECT 1 FROM guest_registration WHERE user_id='$e' LIMIT 1")) && mysqli_num_rows($r)) return 'guest';
-  if (($r=@mysqli_query($l,"SELECT 1 FROM user_registration  WHERE user_id='$e' LIMIT 1")) && mysqli_num_rows($r)) return 'distributor';
-  return '';
+  return partner_user_type($id);
 }
 
 /* Which wallet + ledger does a referrer get paid into? */
@@ -44,35 +38,18 @@ function commission_wallet_for($type){
   return                              ['wallet'=>'guest_e_wallet', 'ledger'=>'guest_credit_debit', 'label'=>'Income Wallet'];
 }
 
-/* Resolve who earns commission on this order.
- * Priority: the ambassador link/code captured this session (mref),
- *           else the buyer's own sponsor (their ref_id). Returns [id,type] or ['',''. */
+/* Resolve a currently approved partner. Legacy sponsor trees grant no entitlement. */
 function commission_referrer($order){
-  $l = db(); if (!$l) return ['',''];
+  if (!partner_program_enabled()) return ['','',''];
   $buyer = trim((string)($order['buyer_id'] ?? $order['user_id'] ?? ''));
-  $email = strtolower(trim((string)($order['buyer_email'] ?? $order['email'] ?? '')));
-
-  // 1) immutable attribution captured with the payment intent, then live session
   $cand = trim((string)($order['referrer_id'] ?? ''));
   if ($cand === '') $cand = trim((string)($_SESSION['mref'] ?? ''));
-
-  // 2) otherwise the buyer's sponsor
-  if ($cand === '' && $buyer !== '') {
-    $e = mysqli_real_escape_string($l, $buyer);
-    $row = @mysqli_query($l, "SELECT ref_id FROM guest_registration WHERE user_id='$e' LIMIT 1");
-    if ($row && ($x=mysqli_fetch_assoc($row))) $cand = trim((string)$x['ref_id']);
-  }
-  if ($cand === '' && $email !== '') {
-    $e = mysqli_real_escape_string($l, $email);
-    $row = @mysqli_query($l, "SELECT ref_id FROM guest_registration WHERE email='$e' ORDER BY id ASC LIMIT 1");
-    if ($row && ($x=mysqli_fetch_assoc($row))) $cand = trim((string)$x['ref_id']);
-  }
-  if ($cand === '') return ['',''];
-  // never pay the buyer for their own purchase
-  if ($buyer !== '' && strcasecmp($cand, $buyer) === 0) return ['',''];
-  $type = commission_user_type($cand);
-  if ($type === '') return ['',''];
-  return [$cand, $type];
+  $profile = partner_profile_for_candidate($cand);
+  if (!$profile) return ['','',''];
+  if ($buyer !== '' && strcasecmp($profile['user_id'], $buyer) === 0) return ['','',''];
+  $type = partner_user_type($profile['user_id']);
+  if ($type === '') return ['','',''];
+  return [$profile['user_id'], $type, $profile['partner_ref']];
 }
 
 /* Credit a referrer's real wallet + write the real ledger row. Idempotency is the
@@ -110,7 +87,7 @@ function commission_credit($c){
  * $paid=true credits the wallet immediately (use on confirmed payment); otherwise it stays pending.
  * Idempotent on order_ref. Returns the m_commissions row (array) or null. */
 function commission_record($order, $paid=false){
-  if (!function_exists('commissions_enabled') || !commissions_enabled()) return null;
+  if (!partner_program_enabled() || commission_rate() <= 0) return null;
   try {
     $l = commission_db(); if (!$l) return null;
     $ref = trim((string)($order['ref'] ?? $order['order_ref'] ?? '')); if ($ref === '') return null;
@@ -125,16 +102,19 @@ function commission_record($order, $paid=false){
     $buyer = trim((string)($order['buyer_id'] ?? $order['user_id'] ?? ''));
     $email = strtolower(trim((string)($order['buyer_email'] ?? $order['email'] ?? '')));
     $base  = (float)($order['base'] ?? $order['subtotal'] ?? $order['total'] ?? 0);
-    list($rid, $rtype) = commission_referrer($order);
+    list($rid, $rtype, $partnerRef) = commission_referrer($order);
     $rate  = commission_rate();
     $amt   = $rid !== '' ? round($base * $rate, 2) : 0;
     $status= $rid === '' ? 'none' : ($paid ? 'earned' : 'pending');
 
-    $st = mysqli_prepare($l, "INSERT INTO m_commissions (order_ref,buyer_id,buyer_email,referrer_id,referrer_type,base,rate,amount,status,paid_at) VALUES (?,?,?,?,?,?,?,?,?, ".($status==='earned'?'NOW()':'NULL').")");
-    mysqli_stmt_bind_param($st, 'sssssddds', $ref,$buyer,$email,$rid,$rtype,$base,$rate,$amt,$status);
+    $terms = partner_terms_version();
+    $st = mysqli_prepare($l, "INSERT INTO m_commissions
+      (order_ref,buyer_id,buyer_email,referrer_id,referrer_type,partner_ref,terms_version,base,rate,amount,status,paid_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?, ".($status==='earned'?'NOW()':'NULL').")");
+    mysqli_stmt_bind_param($st, 'sssssssddds', $ref,$buyer,$email,$rid,$rtype,$partnerRef,$terms,$base,$rate,$amt,$status);
     if (!mysqli_stmt_execute($st)) return null;
 
-    $rowArr = ['order_ref'=>$ref,'buyer_id'=>$buyer,'buyer_email'=>$email,'referrer_id'=>$rid,'referrer_type'=>$rtype,'base'=>$base,'rate'=>$rate,'amount'=>$amt,'status'=>$status];
+    $rowArr = ['order_ref'=>$ref,'buyer_id'=>$buyer,'buyer_email'=>$email,'referrer_id'=>$rid,'referrer_type'=>$rtype,'partner_ref'=>$partnerRef,'terms_version'=>$terms,'base'=>$base,'rate'=>$rate,'amount'=>$amt,'status'=>$status];
     if ($status === 'earned') commission_credit($rowArr);
     return $rowArr;
   } catch (\Throwable $e) { return null; }
@@ -142,7 +122,7 @@ function commission_record($order, $paid=false){
 
 /* Confirm payment for an already-recorded order: flip pending -> earned and credit the wallet. */
 function commission_capture($ref){
-  if (!function_exists('commissions_enabled') || !commissions_enabled()) return null;
+  if (!partner_program_enabled()) return null;
   try {
     $l = commission_db(); if (!$l) return null;
     $ref = trim((string)$ref); if ($ref === '') return null;
@@ -150,6 +130,8 @@ function commission_capture($ref){
     $q = @mysqli_query($l, "SELECT * FROM m_commissions WHERE order_ref='$eRef' LIMIT 1");
     if (!$q || !($row=mysqli_fetch_assoc($q))) return null;
     if ($row['status'] !== 'pending') return $row;           // none or already earned
+    $profile = partner_profile_for_candidate($row['partner_ref'] ?: $row['referrer_id']);
+    if (!$profile || !hash_equals((string)$row['terms_version'], partner_terms_version())) return $row;
     if (commission_credit($row)) {
       @mysqli_query($l, "UPDATE m_commissions SET status='earned', paid_at=NOW() WHERE order_ref='$eRef'");
       $row['status'] = 'earned';
@@ -162,7 +144,7 @@ function commission_capture($ref){
  * pending -> just mark 'reversed' (nothing was credited); earned -> debit the wallet,
  * write a reversal ledger row, mark 'reversed'. Idempotent via m_commissions.status. */
 function commission_reverse($ref){
-  if (!function_exists('commissions_enabled') || !commissions_enabled()) return null;
+  /* Reversals remain available after a program is paused. */
   try {
     $l = commission_db(); if (!$l) return null;
     $ref = trim((string)$ref); if ($ref === '') return null;
@@ -199,6 +181,7 @@ function commission_reverse($ref){
 /* Stats for a customer/ambassador's own account view. */
 function commission_customer_stats($uid, $email=''){
   $out = ['referred'=>0,'earned'=>0.0,'pending'=>0.0,'wallet'=>0.0];
+  if (!partner_profile_for_user($uid)) return $out;
   $l = db(); if (!$l) return $out;
   $uid = trim((string)$uid); if ($uid === '') return $out;
   $e = mysqli_real_escape_string($l, $uid);

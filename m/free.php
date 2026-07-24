@@ -8,11 +8,11 @@ $done = false; $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $email = strtolower(trim($_POST['email'] ?? ''));
   if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $err = 'Please enter a valid email address.'; }
+  elseif (empty($_POST['marketing_consent'])) { $err = 'Please confirm that you want Upward email.'; }
   elseif (!rate_limit(rate_key('lead'), 15, 3600)) { $err = 'Too many requests. Please try again later.'; }
   else {
-    @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_leads (id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(190) NOT NULL, source VARCHAR(60) DEFAULT 'popup', code VARCHAR(40) DEFAULT 'WELCOME10', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_email(email)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $src = 'squeeze';
-    $st = mysqli_prepare($l, "insert into m_leads (email,source,code) values (?,?, 'WELCOME10') on duplicate key update source=values(source)");
+    $st = mysqli_prepare($l, "insert into m_leads (email,source,code,created_at,updated_at) values (?,?,'',NOW(),NOW()) on duplicate key update source=values(source),updated_at=NOW()");
     mysqli_stmt_bind_param($st, 'ss', $email, $src); @mysqli_stmt_execute($st);
     $_SESSION['m_lead_email'] = $email;
     if (function_exists('consent_record')) @consent_record($email, true, 'squeeze');
@@ -35,13 +35,14 @@ require __DIR__.'/inc/header.php';
     <?php if ($done): ?>
       <div class="squeeze-ok">
         <b>Check your inbox &mdash; it is on the way.</b>
-        <p style="margin:.4rem 0 0">We also dropped <b>WELCOME10</b> in there for 10% off your first order.</p>
+        <p style="margin:.4rem 0 0">We recorded your email preference. You can unsubscribe at any time.</p>
         <a class="btn" style="margin-top:1rem" href="/m/shop.php">Start shopping</a>
       </div>
     <?php else: ?>
       <form class="squeeze-form" method="post" action="/m/free.php">
         <?php if ($err): ?><div class="auth-alert" style="margin-bottom:.7rem"><?= esc($err) ?></div><?php endif; ?>
         <input name="email" type="email" placeholder="you@email.com" required>
+        <label style="display:flex;gap:.5rem;align-items:flex-start;font-size:.8rem;color:var(--muted)"><input type="checkbox" name="marketing_consent" value="1" required> I agree to receive Upward marketing email and understand I can unsubscribe anytime.</label>
         <button class="btn" type="submit">Send me the guide</button>
       </form>
       <p style="font-size:.76rem;color:var(--muted);margin-top:.7rem">Join our readers. Unsubscribe anytime. We never sell your data.</p>

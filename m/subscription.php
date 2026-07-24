@@ -17,17 +17,6 @@ $email = strtolower((string)($cu['email'] ?? ''));
 
 /* Ensure the optional columns this page writes exist (idempotent no-op if present).
    Additive only — never alters columns owned by the Foundation/other modules. */
-function subs_ensure_cols($l){
-  static $done = false; if ($done || !$l) return; $done = true;
-  $have = [];
-  $q = @mysqli_query($l, "SELECT COLUMN_NAME FROM information_schema.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME='m_subscriptions'");
-  if ($q) while ($r = mysqli_fetch_assoc($q)) $have[strtolower($r['COLUMN_NAME'])] = 1;
-  if (!isset($have['cancel_reason'])) @mysqli_query($l, "ALTER TABLE m_subscriptions ADD COLUMN cancel_reason VARCHAR(500) DEFAULT NULL");
-  if (!isset($have['canceled_at']))   @mysqli_query($l, "ALTER TABLE m_subscriptions ADD COLUMN canceled_at DATETIME DEFAULT NULL");
-  if (!isset($have['updated_at']))    @mysqli_query($l, "ALTER TABLE m_subscriptions ADD COLUMN updated_at DATETIME DEFAULT NULL");
-}
-
 /* Fetch one of THIS customer's subscriptions by id (ownership-checked). */
 function subs_owned($l, $id, $uid, $email){
   $id = (int)$id; if ($id <= 0) return null;
@@ -39,7 +28,6 @@ function subs_owned($l, $id, $uid, $email){
 
 $flash = ''; $flashType = 'ok';
 $l = db();
-if ($l) subs_ensure_cols($l);
 
 if ($l && $_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok($_POST['csrf'] ?? '')) {

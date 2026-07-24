@@ -61,7 +61,7 @@ function admin_operators_parse($raw){
     $info = $hash === '' ? [] : password_get_info($hash);
     if ($id === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || empty($info['algo'])) return [];
     if (isset($seenIds[$id]) || isset($seenEmails[$email])) return [];
-    if (!in_array($role, ['viewer','support','fulfilment','finance','admin'], true)) return [];
+    if (!in_array($role, ['viewer','support','fulfilment','finance','marketing','admin'], true)) return [];
     $operators[] = ['id'=>$id,'email'=>$email,'password_hash'=>$hash,'role'=>$role];
     $seenIds[$id] = true;
     $seenEmails[$email] = true;
@@ -115,6 +115,7 @@ function admin_operator_route_allowed($script, $role){
     'support'=>['dashboard.php','orders.php'],
     'fulfilment'=>['dashboard.php','orders.php'],
     'finance'=>['dashboard.php','finance.php','financial-actions.php','orders.php'],
+    'marketing'=>['dashboard.php','crm.php'],
   ];
   return in_array($script, $routes[$role]??[], true);
 }
@@ -153,6 +154,7 @@ function a_nav(){
     'Promos'        => ['/m/admin/promos.php',          'promos'],
     'Subscriptions' => ['/m/admin/subscriptions.php',  'subscriptions'],
     'Leads'         => ['/m/admin/leads.php',          'leads'],
+    'CRM & lifecycle' => ['/m/admin/crm.php',          'crm'],
     'Broadcast'     => ['/m/admin/broadcast.php',       'broadcast'],
     'Landing'       => ['/m/admin/landing.php',        'landing'],
   ];

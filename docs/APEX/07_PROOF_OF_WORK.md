@@ -1,4 +1,7 @@
 # 07 — PROOF OF WORK (Phase 5; all evidence gathered live this run)
+> **HISTORICAL SNAPSHOT.** This evidence predates containment and cannot
+> authorize a release.
+
 
 ## 0. Apex-100 wave (post-docs push toward GO — all proven live)
 | Proof | Result |

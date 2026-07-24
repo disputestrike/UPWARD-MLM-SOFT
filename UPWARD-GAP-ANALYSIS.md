@@ -1,4 +1,7 @@
 # UPWARD — Gap Analysis & Variance Report (honest, Six Sigma / DMAIC)
+> **SUPERSEDED 2026-07-24.** Current gaps and external blockers are maintained
+> in [`docs/CURRENT-SYSTEM.md`](docs/CURRENT-SYSTEM.md).
+
 
 > Define → Measure → Analyze → Improve → Control. "Done" is redefined: a feature is done only when a **customer can complete the action end-to-end** (real payment, real email delivered, verified by sight) — NOT when the server returns HTTP 200.
 

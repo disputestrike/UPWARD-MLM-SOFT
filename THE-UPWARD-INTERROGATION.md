@@ -1,4 +1,7 @@
 # Upward × The Benjamin Framework
+> **SUPERSEDED 2026-07-24.** Use the answered Plan A decision record at
+> [`docs/PLAN-A-BRAND-GTM.md`](docs/PLAN-A-BRAND-GTM.md).
+
 ### An AI-native interrogation of the storefront & funnel — reasoned from first principles
 
 > Verdict up front: the **visual** (AdvoCare-grade) is fine and we keep it. But a pretty static

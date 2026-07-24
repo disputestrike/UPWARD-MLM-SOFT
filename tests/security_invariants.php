@@ -29,13 +29,17 @@ $commission = contents($root, 'm/inc/commission.php');
 $ordersAdmin = contents($root, 'm/admin/orders.php');
 $financialActions = contents($root, 'm/admin/financial-actions.php');
 $migration002 = contents($root, 'database/migrations/20260724_002_reconciliation.php');
+$migration003 = contents($root, 'database/migrations/20260724_003_launch_waitlist.php');
+$launch = contents($root, 'm/inc/launch.php');
+$publicIndex = contents($root, 'index.php');
 $railway = contents($root, 'railway.json');
 
-invariant('production uses a supported PHP 8 runtime', (bool)preg_match('/^FROM php:8\.[2-9]-apache$/m', $docker));
+invariant('production uses a supported PHP 8 runtime', (bool)preg_match('/^FROM php:8\.[2-9]-apache\r?$/m', $docker));
 invariant('production image does not copy the whole repository', strpos($docker, 'COPY . /var/www/html') === false);
 invariant('production image copies the modern storefront explicitly', strpos($docker, 'COPY m ./m') !== false);
+invariant('production image copies the public founding-pilot entry point', strpos($docker, 'COPY index.php launch.css favicon.svg ./') !== false);
 invariant('production image includes migrations outside the web root', strpos($docker, 'COPY database /opt/upward/database') !== false && strpos($docker, 'COPY bin /opt/upward/bin') !== false);
-invariant('database exports are excluded from Docker', strpos($ignore, "\ndatabse\n") !== false);
+invariant('database exports are excluded from Docker', in_array('databse', preg_split('/\R/', trim($ignore)), true));
 invariant('web database importer is absent', !is_file($root.'/m/setup-db.php'));
 invariant('web catalog seeder is absent', !is_file($root.'/m/seed-products.php'));
 
@@ -58,6 +62,8 @@ foreach ($forbidden as $label => $needle) invariant($label.' is removed', strpos
 
 invariant('production database configuration fails closed', strpos($lib, "\$c['configured']") !== false);
 invariant('storefront is disabled by default in production', strpos($lib, "function storefront_enabled()") !== false);
+invariant('production catalog requires an explicit product allowlist', strpos($lib, 'PUBLIC_PRODUCT_IDS') !== false && strpos($lib, 'catalog_gate_ready()') !== false);
+invariant('public catalog helpers enforce allowlist and sale readiness', substr_count($lib, 'catalog_product_allowed(') >= 3 && strpos($lib, 'catalog_product_row_available') !== false);
 invariant('checkout is controlled by an explicit release flag', strpos($lib, "function checkout_enabled()") !== false);
 invariant('Railway blocks deployment on migration failure', strpos($railway, 'php /opt/upward/bin/migrate.php') !== false);
 invariant('checkout requires immutable payment intents', strpos($payments, 'm_payment_intents') !== false && strpos($payments, 'payment_intent_create') !== false);
@@ -82,6 +88,9 @@ invariant('browser analytics waits for affirmative consent', strpos($events, 'up
 invariant('server-side Meta forwarding waits for consent', strpos($tracking, "return 'skip:noconsent'") !== false);
 invariant('email worker rechecks consent at delivery', strpos($mailer, 'recipient has no active consent') !== false);
 invariant('email worker claims rows before delivery', strpos($mailer, "status='processing'") !== false && strpos($mailer, 'for update skip locked') !== false);
+invariant('launch waitlist is deployed through a versioned migration', strpos($migration003, 'm_launch_waitlist') !== false && strpos($migration003, 'm_marketing_consent_events') !== false);
+invariant('launch consent evidence stores a one-way IP hash', strpos($launch, "hash_hmac('sha256', client_ip()") !== false && strpos($migration003, 'ip_hash CHAR(64)') !== false);
+invariant('launch form requires affirmative email consent', strpos($publicIndex, 'name="marketing_consent"') !== false && strpos($launch, "marketing_consent") !== false);
 
 echo $fails === 0 ? "\nSECURITY INVARIANTS PASS\n" : "\n{$fails} SECURITY INVARIANT FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

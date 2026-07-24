@@ -1,4 +1,7 @@
 # UPWARD — Feature/Function Crosswalk & Verification (North Star)
+> **SUPERSEDED 2026-07-24.** This predates the containment rebuild. Current
+> release truth is [`docs/CURRENT-SYSTEM.md`](docs/CURRENT-SYSTEM.md).
+
 
 **Discipline:** every feature is engineered, located, specified, and **verified**. The operating loop is **Monitor → Correct → Measure → Adjust**. No feature is "done" because a page renders — it is done when it passes the gates below and has an owner of any blocked decision. New work gets a row here and must re-pass the gates.
 

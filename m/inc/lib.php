@@ -12,7 +12,31 @@ function concierge_enabled(){ return (string)(getenv('CONCIERGE_ENABLED') ?: '')
 function checkout_enabled(){ return (string)(getenv('CHECKOUT_ENABLED') ?: '') === '1'; }
 function payouts_enabled(){ return (string)(getenv('PAYOUTS_ENABLED') ?: '') === '1'; }
 function commissions_enabled(){ return (string)(getenv('COMMISSIONS_ENABLED') ?: '') === '1'; }
-function storefront_enabled(){ return !app_is_production() || (string)(getenv('STOREFRONT_ENABLED') ?: '') === '1'; }
+function public_product_ids(){
+  $raw = trim((string)(getenv('PUBLIC_PRODUCT_IDS') ?: ''));
+  if ($raw === '') return [];
+  $ids = [];
+  foreach (explode(',', $raw) as $value) {
+    $value = trim($value);
+    if ($value !== '' && ctype_digit($value) && (int)$value > 0) $ids[(int)$value] = true;
+  }
+  return array_keys($ids);
+}
+function catalog_product_allowed($id){
+  $ids = public_product_ids();
+  if (!$ids && !app_is_production()) return true;
+  return in_array((int)$id, $ids, true);
+}
+function catalog_product_row_available($row){
+  if (!is_array($row) || !catalog_product_allowed($row['product_id']??0)) return false;
+  $name = strtolower(trim((string)($row['product_name']??'')));
+  return (string)($row['status']??'0') !== '0' && (float)($row['price']??0) > 0 && $name !== '' && $name !== 'aa';
+}
+function catalog_gate_ready(){ return count(public_product_ids()) > 0; }
+function storefront_enabled(){
+  if (!app_is_production()) return true;
+  return (string)(getenv('STOREFRONT_ENABLED') ?: '') === '1' && catalog_gate_ready();
+}
 function public_storefront_guard(){
   if (storefront_enabled()) return;
   http_response_code(503);
@@ -146,11 +170,6 @@ function rate_key($scope){
 }
 function rate_limit($key, $max=10, $window=900){
   $l = db(); if (!$l) return !app_is_production();
-  static $ready = false;
-  if (!$ready) { @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_rate (
-      rkey VARCHAR(160) NOT NULL PRIMARY KEY, hits INT DEFAULT 0, reset_at DATETIME,
-      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"); $ready = true; }
   $k = substr((string)$key, 0, 160); $window = max(1,(int)$window);
   // Reset the counter when the window has elapsed, otherwise increment it.
   $st = mysqli_prepare($l, "INSERT INTO m_rate (rkey,hits,reset_at) VALUES (?,1, NOW()+INTERVAL ? SECOND)
@@ -167,10 +186,12 @@ function rate_limit($key, $max=10, $window=900){
 }
 
 function products($where=''){ $r=[]; $l=db(); if(!$l) return $r;
-  $q=@mysqli_query($l, "select product_id,product_name,price,points,bv,image,description,category from eshop_products ".$where);
-  if($q) while($x=mysqli_fetch_assoc($q)) $r[]=$x; return $r; }
+  $q=@mysqli_query($l, "select product_id,product_name,price,points,bv,image,description,category,status from eshop_products ".$where);
+  if($q) while($x=mysqli_fetch_assoc($q)) if(catalog_product_row_available($x)) $r[]=$x; return $r; }
 function product($id){ $l=db(); if(!$l) return null; $id=(int)$id;
-  $q=@mysqli_query($l, "select * from eshop_products where product_id=$id limit 1"); return $q?mysqli_fetch_assoc($q):null; }
+  if(!catalog_product_allowed($id)) return null;
+  $q=@mysqli_query($l, "select * from eshop_products where product_id=$id limit 1");
+  $row=$q?mysqli_fetch_assoc($q):null; return catalog_product_row_available($row)?$row:null; }
 function pimg($row){ $f=trim($row['image']??''); if($f!=='' && strtoupper($f)!=='N/A') return '/m/img.php?f='.rawurlencode($f); return ''; }
 function ppoints($row){ $p=(float)($row['points']??0); return $p>0?$p:(float)($row['bv']??0); }
 function ptint($id){ return 'tint'.((((int)$id)%6)+1); }

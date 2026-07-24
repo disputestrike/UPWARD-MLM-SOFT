@@ -1,0 +1,30 @@
+# Upward documentation source of truth
+
+Last reviewed: 2026-07-24
+
+Only the documents in the **Current** table are release inputs. Older strategy,
+revenue, and APEX documents are retained as historical discovery material; they
+do not prove that a feature exists, works, is compliant, or is approved.
+
+## Current
+
+| Document | Authority |
+|---|---|
+| [Current system](CURRENT-SYSTEM.md) | Deployed architecture, controls, flags, and known gaps |
+| [Modern target architecture](MODERN-TARGET-ARCHITECTURE.md) | Approved replacement architecture and migration sequence |
+| [Plan A brand and GTM](PLAN-A-BRAND-GTM.md) | Wedge, positioning, pricing hypothesis, KPI, and 90-day route |
+| [Secure checkout](SECURE-CHECKOUT.md) | Financial invariants and activation gate |
+| [Incident response](INCIDENT-RESPONSE-2026-07-24.md) | Containment evidence and owner actions |
+| [Railway deployment](../DEPLOY-RAILWAY.md) | Production deployment and environment controls |
+| [Local setup](../RUNNING-LOCALLY.md) | Safe local development |
+
+## Historical only
+
+The root-level `UPWARD-*`, `THE-UPWARD-INTERROGATION.md`, and `docs/APEX/*`
+files predate the containment rebuild. Some contain unsafe or disproven claims,
+including live-wallet writes, placeholder pricing, broad-catalog positioning,
+runtime DDL, and unverified launch readiness. They are evidence of prior
+thinking—not instructions.
+
+When a historical document conflicts with a Current document, the Current
+document wins.

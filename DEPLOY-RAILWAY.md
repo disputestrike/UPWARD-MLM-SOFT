@@ -6,9 +6,9 @@
 
 ## Services
 
-- Web: built from the root `Dockerfile`. The image contains only the modern
-  `/m` application and readiness endpoint.
-- MySQL 8: managed database with private networking.
+- Web: built from the root `Dockerfile`. The image contains the public founding
+  pilot, the closed `/m` application, and the readiness endpoint.
+- MySQL 9.4: managed database with private networking.
 - Cron: invokes `php m/cron.php` inside the application service. HTTP cron calls,
   if unavoidable, must be POST requests with the secret in `X-Cron-Secret`.
 
@@ -26,6 +26,7 @@ patch. Database exports containing customer data are prohibited.
 | `APP_URL` | Canonical HTTPS origin |
 | `APP_SECRET` | At least 32 random bytes |
 | `ADMIN_PASSWORD_HASH` | Output from PHP `password_hash()` |
+| `ADMIN_OPERATORS_JSON` | At least two distinct named operators before financial action execution |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME` | Managed MySQL credentials |
 | `RESEND_API_KEY`, `RESEND_FROM` | Verified transactional-email sender |
 | `CRON_SECRET` | At least 32 random bytes |
@@ -47,6 +48,10 @@ only after its named gate passes:
 - `PAYOUTS_ENABLED`
 - `CONCIERGE_ENABLED`
 - `LIFECYCLE_SCANS`
+
+`STOREFRONT_ENABLED=1` is also insufficient by itself. Production requires a
+non-empty `PUBLIC_PRODUCT_IDS` allowlist, and each ID needs product, claim,
+inventory, pricing, and fulfillment approval.
 
 ## Readiness
 

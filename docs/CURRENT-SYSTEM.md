@@ -49,6 +49,7 @@ These remain off until their individual evidence gates pass:
 
 - `STOREFRONT_ENABLED`
 - `CHECKOUT_ENABLED`
+- `PROMOTIONS_ENABLED`
 - `SUBSCRIPTIONS_ENABLED`
 - `COMMISSIONS_ENABLED`
 - `PAYOUTS_ENABLED`

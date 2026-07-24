@@ -79,7 +79,6 @@ CREATE TABLE IF NOT EXISTS m_suppress (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
 SQL);
-        migration_add_column($db, 'm_leads', 'updated_at', 'DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at');
         migration_add_column($db, 'm_suppress', 'reason', "VARCHAR(80) NOT NULL DEFAULT 'recipient_request' AFTER email");
         migration_add_column($db, 'm_suppress', 'source', "VARCHAR(80) NOT NULL DEFAULT '' AFTER reason");
         migration_add_column($db, 'm_suppress', 'updated_at', 'DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at');
@@ -121,6 +120,7 @@ CREATE TABLE IF NOT EXISTS m_leads (
   UNIQUE KEY uq_lead_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
 SQL);
+        migration_add_column($db, 'm_leads', 'updated_at', 'DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at');
 
         migration_exec($db, <<<'SQL'
 CREATE TABLE IF NOT EXISTS m_promos (

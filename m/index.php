@@ -1,13 +1,13 @@
-<?php $ACTIVE='home'; $PTITLE='Whole-Body Wellness, Backed by Science'; require __DIR__.'/inc/header.php';
+<?php $ACTIVE='home'; $PTITLE='Daily Wellness, Made Clear'; require __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/reviews.php';
 $best = products(" where product_id in (10,5,6,7) ");
 $homeReviews = function_exists('recent_reviews') ? recent_reviews(3) : [];
 ?>
 <?php
-/* Hero — REAL product photography (UPWARD flagship lines): rotates Capsules + Gummies. */
+/* Full brand hero: rotates the two established Upward product lines. */
 $slides = [
-  ['img'=>'/m/assets/thrive.jpg','eb'=>'Capsules &middot; Daily foundation','h'=>'Energy that <em>lasts</em> all day.','b'=>'THRIVE — adaptogenic daily support for steady energy, immunity and calm. Science-backed essentials, so you rise higher every day.','url'=>'/m/product.php?id=10','label'=>'Shop Thrive'],
-  ['img'=>'/m/assets/acv.jpg','eb'=>'Gummies &middot; Digestion','h'=>'Digestion, made <em>easy</em>.','b'=>'Apple Cider Vinegar gummies — all the benefits, none of the bite. Clean, vegan and third-party tested. Feel the lift.','url'=>'/m/collection.php?line=gummies','label'=>'Shop the Gummies'],
+  ['img'=>'/m/assets/thrive.jpg','eb'=>'Capsules &middot; Daily foundation','h'=>'A clearer way to <em>feel your best.</em>','b'=>'Straightforward daily wellness, clear product information, and routines designed to be easier to understand and easier to keep.','url'=>'/m/collection.php?line=capsules','label'=>'Explore Capsules'],
+  ['img'=>'/m/assets/acv.jpg','eb'=>'Gummies &middot; Everyday ritual','h'=>'Wellness you will <em>look forward to.</em>','b'=>'Explore a more approachable format for building a consistent daily routine—without an overwhelming wall of choices.','url'=>'/m/collection.php?line=gummies','label'=>'Explore Gummies'],
 ];
 ?>
 <section class="hero">
@@ -19,7 +19,7 @@ $slides = [
         <h1><?= $s['h'] ?></h1>
         <p class="lead"><?= esc($s['b']) ?></p>
         <div class="cta2"><a href="<?= $s['url'] ?>" class="btn"><?= esc($s['label']) ?></a><a href="/m/quiz.php" class="btn btn-out">Take the routine quiz</a></div>
-        <div class="rated"><span class="s">&#10003;</span> Third-party tested &middot; Made in USA &middot; 30-day money-back</div>
+        <div class="rated"><span class="s">&#10003;</span> Clear information &middot; Practical routines &middot; No surprise renewals</div>
       </div>
       <div class="hero-art"><div class="hero-photo-frame"><img src="<?= $s['img'] ?>" alt="<?= esc($s['label']) ?>" loading="eager"></div></div>
     </div>
@@ -45,8 +45,8 @@ $slides = [
 <?php endif; ?>
 
 <div class="marq"><div class="track">
-  <span>FREE SHIPPING OVER <b>$99</b></span><span>·</span><span>CLEAR INGREDIENT LABELS</span><span>·</span><span>CUSTOMER SUPPORT</span><span>·</span><span>30-DAY MONEY-BACK</span><span>·</span>
-  <span>FREE SHIPPING OVER <b>$99</b></span><span>·</span><span>CLEAR INGREDIENT LABELS</span><span>·</span><span>CUSTOMER SUPPORT</span><span>·</span><span>30-DAY MONEY-BACK</span><span>·</span>
+  <span>DAILY WELLNESS, <b>MADE CLEAR</b></span><span>·</span><span>STRAIGHTFORWARD PRODUCT INFORMATION</span><span>·</span><span>CUSTOMER SUPPORT</span><span>·</span><span>ROUTINES BUILT FOR CONSISTENCY</span><span>·</span>
+  <span>DAILY WELLNESS, <b>MADE CLEAR</b></span><span>·</span><span>STRAIGHTFORWARD PRODUCT INFORMATION</span><span>·</span><span>CUSTOMER SUPPORT</span><span>·</span><span>ROUTINES BUILT FOR CONSISTENCY</span><span>·</span>
 </div></div>
 
 <?php if (concierge_enabled()): ?>
@@ -58,7 +58,7 @@ $slides = [
     <div class="chips" id="chips"><button data-goal="energy">Low energy</button><button data-goal="weight">Lose weight</button><button data-goal="gut">Gut &amp; bloating</button><button data-goal="sleep">Sleep &amp; stress</button><button data-goal="joints">Joints &amp; mobility</button><button data-goal="immunity">Immunity</button><button data-goal="focus">Focus</button><button data-goal="reset">Full reset</button></div>
     <form class="cg-form" id="cgForm"><input id="cgInput" placeholder="e.g. I'm exhausted every afternoon and bloated after meals…" autocomplete="off"><button class="btn" type="submit" style="white-space:nowrap">Build my routine →</button></form>
     <div style="margin-top:.9rem"><a class="btn btn-out" href="/m/quiz.php">Take the 60-second quiz</a></div>
-    <div class="cg-trust">Honest by design · third-party tested · 30-day money-back · we'll tell you if you don't need it</div>
+    <div class="cg-trust">Honest by design · clear product information · practical guidance · we'll tell you if you don't need it</div>
     <div id="cgResult" class="cg-result" hidden></div>
   </div>
 </section>
@@ -66,9 +66,22 @@ $slides = [
 
 <section class="reveal">
   <div class="wrap">
-    <div class="sec-head"><p class="eyebrow">Customer favorites</p><h2 class="h2">Bestsellers</h2><p class="d">The daily essentials our members reorder, month after month.</p></div>
-    <div class="row"><?php foreach ($best as $p) pcard($p); ?></div>
-    <div style="text-align:center;margin-top:42px"><a href="/m/shop.php" class="btn btn-out">Shop all products</a></div>
+    <div class="sec-head"><p class="eyebrow">Start with your format</p><h2 class="h2">Meet the collection</h2><p class="d">Browse the full Upward family and choose the format that fits your routine.</p></div>
+    <?php if ($best): ?>
+      <div class="row"><?php foreach ($best as $p) pcard($p); ?></div>
+      <div style="text-align:center;margin-top:42px"><a href="/m/shop.php" class="btn btn-out">Shop all products</a></div>
+    <?php else: ?>
+      <div class="line-grid">
+        <a class="line-card" href="/m/collection.php?line=capsules" style="--lc:var(--forest)">
+          <div class="lc-photo"><img src="/m/assets/thrive.jpg" alt="Explore Upward capsules" loading="lazy"></div>
+          <div class="lc-body"><span class="lc-kicker">Daily essentials</span><h3>Capsules</h3><p>A focused format for a consistent routine</p><span class="lc-go">Explore capsules &rarr;</span></div>
+        </a>
+        <a class="line-card" href="/m/collection.php?line=gummies" style="--lc:var(--clay)">
+          <div class="lc-photo"><img src="/m/assets/acv.jpg" alt="Explore Upward gummies" loading="lazy"></div>
+          <div class="lc-body"><span class="lc-kicker">Easy everyday format</span><h3>Gummies</h3><p>A simple, approachable daily ritual</p><span class="lc-go">Explore gummies &rarr;</span></div>
+        </a>
+      </div>
+    <?php endif; ?>
   </div>
 </section>
 
@@ -107,18 +120,18 @@ $slides = [
 </div></section>
 <?php else: ?>
 <section class="stars-band reveal"><div class="wrap">
-  <div class="stars-head">Why you can trust Upward</div>
+  <div class="stars-head">The Upward standard</div>
   <div class="rev3">
-    <div class="rcard"><div class="s" style="font-size:1.6rem">&#10003;</div><h4>Third-party tested</h4><p>Every batch is independently verified for purity and potency &mdash; not just our word for it.</p><div class="by"><b>Clinically-informed doses</b>No fairy dust, no filler</div></div>
-    <div class="rcard"><div class="s" style="font-size:1.6rem">&#127482;&#127480;</div><h4>Made in the USA</h4><p>Produced in a GMP-certified facility to strict quality and safety standards.</p><div class="by"><b>GMP-certified</b>Quality you can verify</div></div>
-    <div class="rcard"><div class="s" style="font-size:1.6rem">&#128176;</div><h4>30-day money-back</h4><p>Try it risk-free. If you don&rsquo;t feel the lift, we&rsquo;ll make it right &mdash; no hassle.</p><div class="by"><b>Honest guarantee</b>Cancel anytime on subscriptions</div></div>
+    <div class="rcard"><div class="s" style="font-size:1.6rem">&#10003;</div><h4>Clarity first</h4><p>We want product information, directions, and limitations to be understandable before you make a decision.</p><div class="by"><b>Plain language</b>Less guesswork</div></div>
+    <div class="rcard"><div class="s" style="font-size:1.6rem">&#8635;</div><h4>Built for consistency</h4><p>The best routine is one you can understand, remember, and realistically keep.</p><div class="by"><b>Practical by design</b>Made for real life</div></div>
+    <div class="rcard"><div class="s" style="font-size:1.6rem">&#9825;</div><h4>Support without pressure</h4><p>Get help navigating the collection without surprise subscriptions or artificial urgency.</p><div class="by"><b>You stay in control</b>Always</div></div>
   </div>
 </div></section>
 <?php endif; ?>
 
 <section class="revive-band reveal"><div class="wrap revive-in">
-  <div class="revive-copy"><p class="eyebrow">Upward Revive</p><h2 class="h2">Every order lifts someone else.</h2><p>For every purchase, we fund a nutritious meal and plant a tree through our giving partners. Wellness that lifts you &mdash; and others.</p><a class="btn btn-wt" href="/m/revive.php">See our impact &rarr;</a></div>
-  <div class="revive-stat"><b>1&nbsp;+&nbsp;1</b><span>a meal &amp; a tree<br>with every order</span></div>
+  <div class="revive-copy"><p class="eyebrow">Why Upward</p><h2 class="h2">Wellness should move life forward.</h2><p>We are building a brand around clarity, consistency, and the belief that taking care of yourself should feel empowering—not overwhelming.</p><a class="btn btn-wt" href="/m/story.php">Read our story &rarr;</a></div>
+  <div class="revive-stat"><b>FEEL<br>THE LIFT</b><span>clearer choices<br>stronger routines</span></div>
 </div></section>
 
 <section class="reveal" style="padding:34px 0"><div class="wrap"><div class="disc">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</div></div></section>

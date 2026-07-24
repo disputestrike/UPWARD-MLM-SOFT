@@ -1,5 +1,6 @@
 <?php
 require __DIR__.'/inc/auth.php';                 // session + db/esc/money + csrf + $GOAL_*
+public_storefront_guard();
 require_once __DIR__.'/inc/quiz_engine.php';      // quiz_recommend()
 @include_once __DIR__.'/inc/mailer.php';          // queue_welcome() (optional)
 
@@ -31,22 +32,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       source VARCHAR(60) DEFAULT 'popup', code VARCHAR(40) DEFAULT 'WELCOME10',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_email (email)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-    @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_consent (
-      id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(190) NULL, channel VARCHAR(10) NULL,
-      source VARCHAR(80) NULL, consented TINYINT DEFAULT 1, created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
     $st = mysqli_prepare($l, "INSERT INTO m_leads (email, source, code) VALUES (?, 'quiz', 'WELCOME10')
                               ON DUPLICATE KEY UPDATE source = VALUES(source)");
     if ($st) { mysqli_stmt_bind_param($st, 's', $email); @mysqli_stmt_execute($st); }
-
-    $ch = 'email'; $src = 'quiz';
-    $st = mysqli_prepare($l, "INSERT INTO m_consent (email, channel, source, consented) VALUES (?, ?, ?, 1)");
-    if ($st) { mysqli_stmt_bind_param($st, 'sss', $email, $ch, $src); @mysqli_stmt_execute($st); }
   }
 
   $_SESSION['m_lead_email'] = $email;                 // powers abandoned-cart + known_email()
-  if (function_exists('queue_welcome')) @queue_welcome($email, '', 'quiz');
+  $marketing = !empty($_POST['marketing']);
+  if (function_exists('consent_record')) @consent_record($email, $marketing, 'quiz');
+  if ($marketing && function_exists('queue_welcome')) @queue_welcome($email, '', 'quiz');
 
   /* Compute recommendation and stash it (so a refresh of the results URL still works). */
   $rec = quiz_recommend($answers, $GOAL_KW, $GOAL_LABELS);
@@ -160,7 +154,10 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
             <button type="submit" class="btn btn-clay" id="qSubmit">Reveal my routine &rarr;</button>
           </div>
           <div id="qErr" class="qemail-err" role="alert" hidden></div>
-          <p class="qemail-fine">By continuing you agree to receive helpful emails from Upward. No spam — unsubscribe anytime.</p>
+          <label class="qemail-fine" style="display:flex;gap:.5rem;align-items:flex-start">
+            <input type="checkbox" name="marketing" value="1" style="margin-top:.15rem">
+            <span>Email me the routine, wellness education, and occasional offers. Unsubscribe anytime.</span>
+          </label>
         </div>
       </div>
 

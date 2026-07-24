@@ -1,6 +1,6 @@
 # Production image for Railway. Unlike local dev (docker/Dockerfile + a volume mount),
 # production has NO volume — so the application code is COPIED into the image here.
-FROM php:7.4-apache
+FROM php:8.4-apache
 
 RUN set -eux; \
     apt-get update; \
@@ -17,25 +17,38 @@ RUN set -eux; \
 # .htaccess overrides + mod_rewrite
 RUN sed -ri 's!AllowOverride None!AllowOverride All!g' /etc/apache2/apache2.conf
 
-# Real php.ini (the app's doc-root php.ini hard-codes a cPanel session path that breaks logins)
-RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
- && mkdir -p /var/cpanel/php/sessions/ea-php74 && chmod 1777 /var/cpanel/php/sessions/ea-php74
+# Start from production PHP settings without host-specific cPanel paths.
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
 # Runtime config — production-safe (errors off, php signature hidden)
 RUN { \
-      echo 'upload_max_filesize=200M'; \
-      echo 'post_max_size=210M'; \
-      echo 'memory_limit=512M'; \
-      echo 'max_execution_time=300'; \
+      echo 'upload_max_filesize=10M'; \
+      echo 'post_max_size=12M'; \
+      echo 'memory_limit=256M'; \
+      echo 'max_execution_time=60'; \
       echo 'session.save_path=/tmp'; \
+      echo 'session.use_strict_mode=1'; \
+      echo 'session.use_only_cookies=1'; \
       echo 'display_errors=Off'; \
+      echo 'log_errors=On'; \
       echo 'expose_php=Off'; \
-      echo 'error_reporting=E_ALL & ~E_NOTICE & ~E_DEPRECATED'; \
+      echo 'allow_url_include=Off'; \
+      echo 'error_reporting=E_ALL'; \
     } > /usr/local/etc/php/conf.d/zz-upward.ini
 
-# Bake the application in (see .dockerignore for what is excluded)
-COPY . /var/www/html
-RUN chown -R www-data:www-data /var/www/html
+# Ship only the modern storefront and its health endpoint. The compromised legacy
+# application, historical gateways, exports, and admin upload tree are not part of
+# the production runtime.
+WORKDIR /var/www/html
+COPY m ./m
+COPY health.php ./
+COPY .htaccess ./
+COPY robots.txt ./
+RUN chown -R root:root /var/www/html \
+ && chmod -R a-w /var/www/html \
+ && mkdir -p /var/www/data/product-images \
+ && chown -R www-data:www-data /var/www/data
+ENV UPLOAD_DIR=/var/www/data/product-images
 
 # Robust runtime port binding: rebind Apache to Railway's injected $PORT, then run.
 COPY start.sh /usr/local/bin/start.sh

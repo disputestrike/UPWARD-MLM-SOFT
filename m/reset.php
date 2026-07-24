@@ -1,14 +1,16 @@
 <?php
 $PTITLE = 'Set a New Password';
 require __DIR__.'/inc/auth.php';
+public_storefront_guard();
 require __DIR__.'/inc/mailer.php';
 $l = mailer_db();
-$token = $_GET['t'] ?? ($_POST['t'] ?? '');
+$token = (string)($_GET['t'] ?? ($_POST['t'] ?? ''));
 $err = ''; $ok = false; $valid = false; $email = '';
 
-if ($token) {
+if (preg_match('/^[a-f0-9]{64}$/', $token)) {
+  $tokenHash = hash('sha256', $token);
   $st = mysqli_prepare($l, "select email, expires_at, used from m_pw_resets where token=? order by id desc limit 1");
-  mysqli_stmt_bind_param($st, 's', $token); mysqli_stmt_execute($st);
+  mysqli_stmt_bind_param($st, 's', $tokenHash); mysqli_stmt_execute($st);
   $r = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
   if ($r && !$r['used'] && strtotime($r['expires_at']) > time()) { $valid = true; $email = $r['email']; }
 }
@@ -16,13 +18,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $valid) {
   if (!csrf_ok($_POST['csrf'] ?? '')) { $err = 'Your session expired. Please try again.'; }
   else {
     $pw = (string)($_POST['password'] ?? '');
-    if (strlen($pw) < 8) { $err = 'Please use at least 8 characters.'; }
+    if (strlen($pw) < 12) { $err = 'Please use at least 12 characters.'; }
     else {
       $h = password_hash($pw, PASSWORD_DEFAULT);
       $up = mysqli_prepare($l, "update guest_registration set password=? where email=?");
       mysqli_stmt_bind_param($up, 'ss', $h, $email); @mysqli_stmt_execute($up);
-      $us = mysqli_prepare($l, "update m_pw_resets set used=1 where token=?");
-      mysqli_stmt_bind_param($us, 's', $token); @mysqli_stmt_execute($us);
+      $us = mysqli_prepare($l, "update m_pw_resets set used=1 where email=?");
+      mysqli_stmt_bind_param($us, 's', $email); @mysqli_stmt_execute($us);
+      auth_logout();
       $ok = true;
     }
   }
@@ -41,12 +44,12 @@ require __DIR__.'/inc/header.php';
       <a class="btn" style="width:100%;justify-content:center" href="/m/forgot.php">Request a new link</a>
     <?php else: ?>
       <h1>Choose a new password</h1>
-      <p class="sub">For <b><?= esc($email) ?></b>. Make it at least 8 characters.</p>
+      <p class="sub">For <b><?= esc($email) ?></b>. Make it at least 12 characters.</p>
       <?php if ($err): ?><div class="auth-alert"><?= esc($err) ?></div><?php endif; ?>
       <form method="post" action="/m/reset.php">
         <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
         <input type="hidden" name="t" value="<?= esc($token) ?>">
-        <div class="field"><label>New password</label><input name="password" type="password" autocomplete="new-password" minlength="8" required autofocus></div>
+        <div class="field"><label>New password</label><input name="password" type="password" autocomplete="new-password" minlength="12" required autofocus></div>
         <button class="btn" type="submit">Update password</button>
       </form>
     <?php endif; ?>

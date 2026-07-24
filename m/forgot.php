@@ -1,6 +1,7 @@
 <?php
 $PTITLE = 'Reset Password';
 require __DIR__.'/inc/auth.php';
+public_storefront_guard();
 require __DIR__.'/inc/mailer.php';
 $done = false; $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -16,9 +17,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $row = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
       if ($row) {
         $token = bin2hex(random_bytes(32));
+        $tokenHash = hash('sha256', $token);
         $exp = date('Y-m-d H:i:s', time() + 3600);
+        $invalidate = mysqli_prepare($l, "update m_pw_resets set used=1 where email=? and used=0");
+        if ($invalidate) { mysqli_stmt_bind_param($invalidate, 's', $email); @mysqli_stmt_execute($invalidate); }
         $ins = mysqli_prepare($l, "insert into m_pw_resets (email,token,expires_at) values (?,?,?)");
-        mysqli_stmt_bind_param($ins, 'sss', $email, $token, $exp); @mysqli_stmt_execute($ins);
+        mysqli_stmt_bind_param($ins, 'sss', $email, $tokenHash, $exp); @mysqli_stmt_execute($ins);
         queue_password_reset($email, $row['first_name'], app_url().'/m/reset.php?t='.$token);
       }
       $done = true; // always succeed (do not reveal whether the email exists)

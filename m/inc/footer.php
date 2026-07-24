@@ -3,7 +3,7 @@
     <div class="fg">
       <div>
         <div class="logo" style="color:#fff;margin-bottom:.6rem"><span class="sq" style="background:var(--teal)">▲</span>UPWARD</div>
-        <p class="footer-tag">Whole-body wellness, crafted with real doses and an honest AI concierge — because you deserve to know exactly what you're taking, and why.</p>
+        <p class="footer-tag">Straightforward daily wellness with clear ingredients, practical guidance, and customer support.</p>
       </div>
       <div><h4>Shop</h4><ul>
         <li><a href="/m/collection.php?line=capsules">Capsules</a></li>
@@ -16,7 +16,7 @@
         <li><a href="/m/story.php">Our Story</a></li>
         <li><a href="/m/refer.php">Refer &amp; Earn</a></li>
         <li><a href="/m/quiz.php">Find your product</a></li>
-        <li><a href="/m/index.php#concierge">Find My Routine</a></li>
+        <?php if (concierge_enabled()): ?><li><a href="/m/index.php#concierge">Find My Routine</a></li><?php endif; ?>
         <li><a href="/m/revive.php">Upward Revive</a></li>
         <li><a href="/m/story.php">Contact</a></li>
       </ul></div>
@@ -24,14 +24,14 @@
         <li><a href="/m/login.php">Sign In</a></li>
         <li><a href="/m/register.php">Become a Member</a></li>
         <li><a href="/m/cart.php">Cart</a></li>
-        <li><a href="/m/account.php">SmartShip</a></li>
+        <?php if (subscriptions_enabled()): ?><li><a href="/m/subscription.php">Subscriptions</a></li><?php endif; ?>
       </ul></div>
     </div>
     <div class="fbot"><span>© <?= date('Y') ?> Upward Biotechnology International. All rights reserved. <span style="opacity:.7">*Not evaluated by the FDA.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping</a> · <a href="/m/legal.php?doc=returns" style="color:inherit">Returns</a> · <a href="#" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();return false;" style="color:inherit;opacity:.85">Cookie preferences</a></span></div>
   </div>
 </footer>
 
-<a class="fab" href="/m/index.php#concierge">✦ Ask Upward</a>
+<?php if (concierge_enabled()): ?><a class="fab" href="/m/index.php#concierge">✦ Ask Upward</a><?php endif; ?>
 
 <script>
 (function(){

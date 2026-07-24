@@ -66,6 +66,7 @@ invariant('storefront is disabled by default in production', strpos($lib, "funct
 invariant('production catalog requires an explicit product allowlist', strpos($lib, 'PUBLIC_PRODUCT_IDS') !== false && strpos($lib, 'catalog_gate_ready()') !== false);
 invariant('public catalog helpers enforce allowlist and sale readiness', substr_count($lib, 'catalog_product_allowed(') >= 3 && strpos($lib, 'catalog_product_row_available') !== false);
 invariant('checkout is controlled by an explicit release flag', strpos($lib, "function checkout_enabled()") !== false);
+invariant('promotions require an independent explicit release flag', strpos($lib, "function promotions_enabled()") !== false && strpos(contents($root, 'm/inc/footer.php'), 'checkout_enabled() && promotions_enabled()') !== false);
 invariant('Railway blocks deployment on migration failure', strpos($railway, 'php /opt/upward/bin/migrate.php') !== false);
 invariant('checkout requires immutable payment intents', strpos($payments, 'm_payment_intents') !== false && strpos($payments, 'payment_intent_create') !== false);
 invariant('capture validates amount, currency, and merchant', strpos($paymentIntegrity, 'amount_mismatch') !== false && strpos($paymentIntegrity, 'currency_mismatch') !== false && strpos($paymentIntegrity, 'merchant_mismatch') !== false);

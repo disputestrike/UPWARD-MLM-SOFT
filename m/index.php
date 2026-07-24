@@ -2,6 +2,8 @@
 require_once __DIR__.'/inc/reviews.php';
 $best = products(" where product_id in (10,5,6,7) ");
 $homeReviews = function_exists('recent_reviews') ? recent_reviews(3) : [];
+$routineHref = storefront_enabled() ? '/m/quiz.php' : '/m/story.php';
+$routineLabel = storefront_enabled() ? 'Take the routine quiz' : 'Why Upward';
 ?>
 <?php
 /* Full brand hero: rotates the two established Upward product lines. */
@@ -18,7 +20,7 @@ $slides = [
         <p class="eyebrow"><?= $s['eb'] ?></p>
         <h1><?= $s['h'] ?></h1>
         <p class="lead"><?= esc($s['b']) ?></p>
-        <div class="cta2"><a href="<?= $s['url'] ?>" class="btn"><?= esc($s['label']) ?></a><a href="/m/quiz.php" class="btn btn-out">Take the routine quiz</a></div>
+        <div class="cta2"><a href="<?= $s['url'] ?>" class="btn"><?= esc($s['label']) ?></a><a href="<?= $routineHref ?>" class="btn btn-out"><?= $routineLabel ?></a></div>
         <div class="rated"><span class="s">&#10003;</span> Clear information &middot; Practical routines &middot; No surprise renewals</div>
       </div>
       <div class="hero-art"><div class="hero-photo-frame"><img src="<?= $s['img'] ?>" alt="<?= esc($s['label']) ?>" loading="eager"></div></div>
@@ -91,19 +93,19 @@ $slides = [
     <div class="line-grid">
       <a class="line-card" href="/m/collection.php?line=capsules" style="--lc:var(--forest)">
         <div class="lc-photo"><img src="/m/assets/thrive.jpg" alt="Upward capsules" loading="lazy"></div>
-        <div class="lc-body"><span class="lc-kicker">Upward</span><h3>Capsules</h3><p>Adaptogenic daily essentials</p><span class="lc-go">Shop capsules &rarr;</span></div>
+        <div class="lc-body"><span class="lc-kicker">Upward</span><h3>Capsules</h3><p>A focused everyday format</p><span class="lc-go">Explore capsules &rarr;</span></div>
       </a>
       <a class="line-card" href="/m/collection.php?line=gummies" style="--lc:var(--clay)">
         <div class="lc-photo"><img src="/m/assets/acv.jpg" alt="Upward gummies" loading="lazy"></div>
-        <div class="lc-body"><span class="lc-kicker">Upward</span><h3>Gummies</h3><p>Daily wellness, made delicious</p><span class="lc-go">Shop gummies &rarr;</span></div>
+        <div class="lc-body"><span class="lc-kicker">Upward</span><h3>Gummies</h3><p>An approachable everyday format</p><span class="lc-go">Explore gummies &rarr;</span></div>
       </a>
       <a class="line-card soon clinical" href="/m/collection.php?line=skincare">
         <div class="lc-photo lc-clinical"><span class="lc-mark">SK&middot;N</span></div>
-        <div class="lc-body"><span class="lc-kicker">New line</span><h3>Skincare</h3><p>Clinical, ingredient-first</p><span class="lc-go soon-tag">Coming soon &rarr;</span></div>
+        <div class="lc-body"><span class="lc-kicker">Future line</span><h3>Skincare</h3><p>A considered Upward extension</p><span class="lc-go soon-tag">Explore the vision &rarr;</span></div>
       </a>
       <a class="line-card soon shysh" href="/m/collection.php?line=shysh">
         <div class="lc-photo lc-shysh"><span class="lc-mark">SHYSH</span></div>
-        <div class="lc-body"><span class="lc-kicker">Bodywear</span><h3>SHYSH</h3><p>Snatchware that makes them say it</p><span class="lc-go soon-tag">Coming soon &rarr;</span></div>
+        <div class="lc-body"><span class="lc-kicker">Future line</span><h3>SHYSH</h3><p>A bodywear extension</p><span class="lc-go soon-tag">Explore the vision &rarr;</span></div>
       </a>
     </div>
   </div>

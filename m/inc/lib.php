@@ -20,6 +20,7 @@ function concierge_enabled(){ return (string)(getenv('CONCIERGE_ENABLED') ?: '')
 function checkout_enabled(){ return (string)(getenv('CHECKOUT_ENABLED') ?: '') === '1'; }
 function payouts_enabled(){ return (string)(getenv('PAYOUTS_ENABLED') ?: '') === '1'; }
 function commissions_enabled(){ return (string)(getenv('COMMISSIONS_ENABLED') ?: '') === '1'; }
+function promotions_enabled(){ return (string)(getenv('PROMOTIONS_ENABLED') ?: '') === '1'; }
 function public_product_ids(){
   $raw = trim((string)(getenv('PUBLIC_PRODUCT_IDS') ?: ''));
   if ($raw === '') return [];
@@ -218,7 +219,7 @@ function ptint_hex($hex,$amt=0.12){ $hex=ltrim((string)$hex,'#'); if(strlen($hex
 function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=pcolor($p); $pt=ptint_hex($pc);
   echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img src="'.pphoto($p).'" alt="'.$nm.'" loading="lazy"></a>'
      .'<div class="pb"><a href="/m/product.php?id='.$id.'"><h3>'.$nm.'</h3></a>'
-     .'<div class="rate"><span style="color:var(--gold-d)">&#10003;</span> Third-party tested</div>'
+     .'<div class="rate"><span style="color:var(--gold-d)">&#10003;</span> Review product details</div>'
      .'<div class="price">'.money($p['price']).'</div>'
      .'<a class="btn add" href="/m/add.php?id='.$id.'">Add to Bag</a></div></div>'; }
 
@@ -227,8 +228,8 @@ $GOAL_KW=['weight'=>['therma','slim','weight','fat'],'energy'=>['onfire','innerg
 
 /* Product LINES — the new Upward family. Each line is a collection page (m/collection.php?line=key). */
 $LINES = [
-  'capsules' => ['key'=>'capsules','name'=>'Capsules','brand'=>'Upward','tag'=>'Adaptogenic daily essentials for steady energy, immunity &amp; calm.','accent'=>'#c0392b','accentd'=>'#9c2c20','tint'=>'#fbe7e2','img'=>'/m/assets/thrive.jpg','where'=>" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' and lower(product_name) not like '%gumm%' ",'soon'=>false],
-  'gummies'  => ['key'=>'gummies','name'=>'Gummies','brand'=>'Upward','tag'=>'Daily wellness, made delicious. All the benefits, none of the bite.','accent'=>'#d56a26','accentd'=>'#b1531a','tint'=>'#fbe9d8','img'=>'/m/assets/acv.jpg','where'=>" where price>0 and status<>'0' and (lower(product_name) like '%gumm%' or lower(product_name) like '%vinegar%') ",'soon'=>false],
-  'skincare' => ['key'=>'skincare','name'=>'Skincare','brand'=>'Upward','tag'=>'Clinical, ingredient-first skincare. Backed by science, kind to skin.','accent'=>'#41607080','accentd'=>'#3c5667','tint'=>'#e9f0f4','img'=>'','soon'=>true],
-  'shysh'    => ['key'=>'shysh','name'=>'SHYSH','brand'=>'Snatchware','tag'=>'Sculpting bodywear that makes them say it. Confidence you can wear.','accent'=>'#9a8268','accentd'=>'#6b5a49','tint'=>'#efe7dd','img'=>'','soon'=>true],
+  'capsules' => ['key'=>'capsules','name'=>'Capsules','brand'=>'Upward','tag'=>'A focused, familiar format for building an everyday routine.','accent'=>'#c0392b','accentd'=>'#9c2c20','tint'=>'#fbe7e2','img'=>'/m/assets/thrive.jpg','where'=>" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' and lower(product_name) not like '%gumm%' ",'soon'=>false],
+  'gummies'  => ['key'=>'gummies','name'=>'Gummies','brand'=>'Upward','tag'=>'An approachable format for building an everyday routine.','accent'=>'#d56a26','accentd'=>'#b1531a','tint'=>'#fbe9d8','img'=>'/m/assets/acv.jpg','where'=>" where price>0 and status<>'0' and (lower(product_name) like '%gumm%' or lower(product_name) like '%vinegar%') ",'soon'=>false],
+  'skincare' => ['key'=>'skincare','name'=>'Skincare','brand'=>'Upward','tag'=>'A future extension of the Upward approach to clarity and consistency.','accent'=>'#41607080','accentd'=>'#3c5667','tint'=>'#e9f0f4','img'=>'','soon'=>true],
+  'shysh'    => ['key'=>'shysh','name'=>'SHYSH','brand'=>'Snatchware','tag'=>'A future bodywear extension within the Upward family.','accent'=>'#9a8268','accentd'=>'#6b5a49','tint'=>'#efe7dd','img'=>'','soon'=>true],
 ];

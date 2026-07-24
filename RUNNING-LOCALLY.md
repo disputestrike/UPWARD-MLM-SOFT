@@ -26,6 +26,13 @@ docker compose up -d --build
 The database starts empty. Apply reviewed schema-only migrations and synthetic
 fixtures. Production exports and real customer identities are prohibited.
 
+```powershell
+docker compose exec web php bin/migrate.php
+```
+
+Run the same command twice when validating a new migration: the second pass
+must report every version as `SKIP` and finish with `MIGRATIONS OK`.
+
 The modern storefront is available at `http://localhost:8080/m/`. Legacy
 member, franchise, gateway, and CMS applications are not part of the production
 runtime and should not be used for new development.
@@ -48,8 +55,9 @@ that can safely be recreated.
 
 ```powershell
 php tests/unit_test.php
+php tests/payment_integrity_test.php
 php tests/security_invariants.php
 ```
 
-Run `tests/smoke.sh` from a shell with `curl` after the schema-only migration
-package is available. Do not expose a local stack to the public internet.
+Run `tests/smoke.sh` from a shell with `curl` after migrations complete. Do not
+expose a local stack to the public internet.

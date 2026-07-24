@@ -24,19 +24,8 @@ function commission_rate(){
 
 /* Ensure the D2C commission ledger table exists. Returns the connection or null. */
 function commission_db(){
-  static $ready = false; $l = db(); if (!$l) return null;
-  if ($ready) return $l;
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_commissions (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    order_ref VARCHAR(24) NOT NULL UNIQUE,
-    buyer_id VARCHAR(110) DEFAULT '', buyer_email VARCHAR(190) DEFAULT '',
-    referrer_id VARCHAR(110) DEFAULT '', referrer_type VARCHAR(20) DEFAULT '',
-    base DECIMAL(10,2) DEFAULT 0, rate DECIMAL(6,4) DEFAULT 0, amount DECIMAL(10,2) DEFAULT 0,
-    status VARCHAR(16) DEFAULT 'none',
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP, paid_at DATETIME NULL,
-    KEY k_ref(referrer_id), KEY k_status(status)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  $ready = true; return $l;
+  /* Provisioned by the versioned pre-deploy migration runner. */
+  return db();
 }
 
 /* Does this id exist as a customer (guest) or distributor? Returns 'guest'|'distributor'|''. */
@@ -63,8 +52,9 @@ function commission_referrer($order){
   $buyer = trim((string)($order['buyer_id'] ?? $order['user_id'] ?? ''));
   $email = strtolower(trim((string)($order['buyer_email'] ?? $order['email'] ?? '')));
 
-  // 1) explicit ambassador attribution captured from a ?ref= link visit
-  $cand = trim((string)($_SESSION['mref'] ?? ''));
+  // 1) immutable attribution captured with the payment intent, then live session
+  $cand = trim((string)($order['referrer_id'] ?? ''));
+  if ($cand === '') $cand = trim((string)($_SESSION['mref'] ?? ''));
 
   // 2) otherwise the buyer's sponsor
   if ($cand === '' && $buyer !== '') {

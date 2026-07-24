@@ -1,73 +1,147 @@
 <?php
-/* PayPal webhook — server-side safety net so a captured payment NEVER goes untracked,
-   even if the buyer's browser dies between capture and our redirect.
-   Configure in PayPal developer dashboard: event PAYMENT.CAPTURE.COMPLETED -> this URL,
-   then set PAYPAL_WEBHOOK_ID in the environment. Without that env this endpoint refuses
-   everything (secure default). Every event is signature-verified against PayPal's API. */
+declare(strict_types=1);
+
+/* Signature-verified, idempotent PayPal reconciliation endpoint. Captures are
+   finalized only against an immutable internal intent. Unmatched money is
+   recorded for manual review; it never creates an incomplete paid order. */
 require __DIR__.'/inc/lib.php';
 require __DIR__.'/inc/pay.php';
 require __DIR__.'/inc/orders.php';
+require __DIR__.'/inc/payments.php';
+
 header('Content-Type: application/json; charset=utf-8');
-@ini_set('display_errors', 0);
+header('Cache-Control: no-store');
+@ini_set('display_errors', '0');
 
-$webhookId = getenv('PAYPAL_WEBHOOK_ID') ?: '';
-if ($webhookId === '' || !paypal_ready()) { http_response_code(503); echo json_encode(['ok'=>false,'error'=>'webhook not configured']); exit; }
+function webhook_json(array $payload, int $status=200): void {
+  http_response_code($status);
+  echo json_encode($payload, JSON_UNESCAPED_SLASHES);
+  exit;
+}
 
-$raw = file_get_contents('php://input');
-$event = json_decode((string)$raw, true);
-if (!$event || empty($event['event_type'])) { http_response_code(400); echo json_encode(['ok'=>false]); exit; }
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') webhook_json(['ok'=>false], 405);
+if (paypal_webhook_id() === '' || !paypal_ready()) {
+  webhook_json(['ok'=>false,'error'=>'webhook not configured'], 503);
+}
+$length = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
+if ($length <= 0 || $length > 262144) webhook_json(['ok'=>false,'error'=>'invalid body'], 413);
 
-/* Verify the signature with PayPal (never trust the payload alone). */
-function paypal_verify_webhook($webhookId, $raw, $event){
-  $t = paypal_token(); if (!$t) return false;
-  $h = function($k){ foreach ($_SERVER as $sk=>$sv){ if (strcasecmp($sk, 'HTTP_'.str_replace('-','_',$k)) === 0) return $sv; } return ''; };
+$raw = (string)file_get_contents('php://input');
+$event = json_decode($raw, true);
+if (!is_array($event) || empty($event['id']) || empty($event['event_type'])) {
+  webhook_json(['ok'=>false,'error'=>'invalid event'], 400);
+}
+
+function paypal_verify_webhook(string $webhookId, array $event): bool {
+  $token = paypal_token();
+  if ($token === '') return false;
+  $header = static function (string $name): string {
+    $serverKey = 'HTTP_'.str_replace('-', '_', strtoupper($name));
+    return substr(trim((string)($_SERVER[$serverKey] ?? '')), 0, 2048);
+  };
   $payload = json_encode([
-    'auth_algo'         => $h('PAYPAL-AUTH-ALGO'),
-    'cert_url'          => $h('PAYPAL-CERT-URL'),
-    'transmission_id'   => $h('PAYPAL-TRANSMISSION-ID'),
-    'transmission_sig'  => $h('PAYPAL-TRANSMISSION-SIG'),
-    'transmission_time' => $h('PAYPAL-TRANSMISSION-TIME'),
-    'webhook_id'        => $webhookId,
-    'webhook_event'     => $event,
-  ]);
-  $ch = curl_init(paypal_api_base().'/v1/notifications/verify-webhook-signature');
-  curl_setopt_array($ch, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>20,
-    CURLOPT_HTTPHEADER=>['Content-Type: application/json','Authorization: Bearer '.$t], CURLOPT_POSTFIELDS=>$payload]);
-  $r = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
-  $j = json_decode((string)$r, true);
-  return $code < 300 && (($j['verification_status'] ?? '') === 'SUCCESS');
-}
-if (!paypal_verify_webhook($webhookId, $raw, $event)) { http_response_code(401); echo json_encode(['ok'=>false,'error'=>'signature']); exit; }
+    'auth_algo'=>$header('PAYPAL-AUTH-ALGO'),
+    'cert_url'=>$header('PAYPAL-CERT-URL'),
+    'transmission_id'=>$header('PAYPAL-TRANSMISSION-ID'),
+    'transmission_sig'=>$header('PAYPAL-TRANSMISSION-SIG'),
+    'transmission_time'=>$header('PAYPAL-TRANSMISSION-TIME'),
+    'webhook_id'=>$webhookId,
+    'webhook_event'=>$event,
+  ], JSON_UNESCAPED_SLASHES);
+  if ($payload === false) return false;
 
-if ($event['event_type'] === 'PAYMENT.CAPTURE.COMPLETED') {
-  $res = $event['resource'] ?? [];
-  $ppOid = (string)($res['supplementary_data']['related_ids']['order_id'] ?? '');
-  $capId = (string)($res['id'] ?? '');
-  $amt   = (float)($res['amount']['value'] ?? 0);
-  $l = orders_db();
-  if ($l && $ppOid !== '') {
-    $st = mysqli_prepare($l, "SELECT ref, status FROM m_orders WHERE paypal_order_id=? LIMIT 1");
-    mysqli_stmt_bind_param($st, 's', $ppOid); mysqli_stmt_execute($st);
-    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
-    if ($row) {
-      /* Order exists — make sure it's fully settled (all idempotent). */
-      if (!in_array($row['status'], ['paid','processing','shipped','delivered'], true)) {
-        $st2 = mysqli_prepare($l, "UPDATE m_orders SET status='paid' WHERE paypal_order_id=?");
-        mysqli_stmt_bind_param($st2, 's', $ppOid); @mysqli_stmt_execute($st2);
-      }
-      @include_once __DIR__.'/inc/commission.php';
-      if (function_exists('commission_capture')) @commission_capture($row['ref']);
-      if (function_exists('inventory_apply'))   @inventory_apply($row['ref']);
-      echo json_encode(['ok'=>true,'ref'=>$row['ref'],'action'=>'settled']); exit;
-    }
-    /* No order row — the browser died mid-capture. Record the money so it is NEVER untracked. */
-    $ref = 'PPW-'.strtoupper(substr(md5($ppOid), 0, 8));
-    $email = strtolower((string)($event['resource']['payee']['email_address'] ?? ''));  // payee, not payer — keep '' if absent
-    $st3 = mysqli_prepare($l, "INSERT IGNORE INTO m_orders (ref,email,total,status,source,paypal_order_id,paypal_capture_id) VALUES (?,?,?,?,'paypal-webhook',?,?)");
-    $status = 'paid';
-    mysqli_stmt_bind_param($st3, 'ssdsss', $ref, $email, $amt, $status, $ppOid, $capId);
-    @mysqli_stmt_execute($st3);
-    echo json_encode(['ok'=>true,'ref'=>$ref,'action'=>'recovered']); exit;
-  }
+  $ch = curl_init(paypal_api_base().'/v1/notifications/verify-webhook-signature');
+  curl_setopt_array($ch, [
+    CURLOPT_POST=>true,
+    CURLOPT_RETURNTRANSFER=>true,
+    CURLOPT_TIMEOUT=>20,
+    CURLOPT_CONNECTTIMEOUT=>5,
+    CURLOPT_HTTPHEADER=>['Content-Type: application/json','Authorization: Bearer '.$token],
+    CURLOPT_POSTFIELDS=>$payload,
+  ]);
+  $response = curl_exec($ch);
+  $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+  curl_close($ch);
+  $body = json_decode((string)$response, true);
+  return $status >= 200 && $status < 300 && (($body['verification_status'] ?? '') === 'SUCCESS');
 }
-echo json_encode(['ok'=>true,'action'=>'ignored']);
+
+if (!paypal_verify_webhook(paypal_webhook_id(), $event)) {
+  webhook_json(['ok'=>false,'error'=>'signature'], 401);
+}
+
+$eventId = substr((string)$event['id'], 0, 127);
+$eventType = substr((string)$event['event_type'], 0, 80);
+$payloadHash = hash('sha256', $raw);
+
+if ($eventType === 'PAYMENT.CAPTURE.COMPLETED') {
+  $details = paypal_webhook_capture_details($event);
+  $providerOrderId = (string)$details['order_id'];
+  $db = orders_db();
+  $intent = ($db && $providerOrderId !== '')
+    ? payment_intent_load($db, $providerOrderId, false)
+    : null;
+  if (!$intent) {
+    payment_record_unmatched_event(
+      $eventId,
+      $eventType,
+      $details,
+      $payloadHash,
+      'intent_not_found'
+    );
+    webhook_json(['ok'=>true,'action'=>'manual_review'], 202);
+  }
+
+  /* Normalize the webhook capture into the same structure used by browser
+     capture finalization, keeping one validation and transaction path. */
+  $resource = $event['resource'] ?? [];
+  $normalized = [
+    'id'=>$providerOrderId,
+    'status'=>'COMPLETED',
+    'purchase_units'=>[[
+      'payee'=>['merchant_id'=>(string)($resource['payee']['merchant_id'] ?? '')],
+      'payments'=>['captures'=>[$resource]],
+    ]],
+  ];
+  $result = payment_finalize_capture(
+    $providerOrderId,
+    $normalized,
+    $eventId,
+    $eventType,
+    $payloadHash
+  );
+  if (empty($result['ok'])) {
+    webhook_json(['ok'=>true,'action'=>'manual_review'], 202);
+  }
+  webhook_json([
+    'ok'=>true,
+    'action'=>!empty($result['duplicate']) ? 'duplicate' : 'settled',
+    'ref'=>$result['ref'],
+  ]);
+}
+
+/* Refunds, reversals, and disputes are durably recorded but require the later
+   maker-checker refund workflow before they mutate orders, inventory, or pay. */
+$resource = $event['resource'] ?? [];
+$details = [
+  'order_id'=>(string)($resource['supplementary_data']['related_ids']['order_id'] ?? ''),
+  'capture_id'=>(string)($resource['supplementary_data']['related_ids']['capture_id'] ?? $resource['id'] ?? ''),
+  'amount'=>(string)($resource['amount']['value'] ?? ''),
+  'currency'=>(string)($resource['amount']['currency_code'] ?? ''),
+];
+$reviewTypes = [
+  'PAYMENT.CAPTURE.REFUNDED',
+  'PAYMENT.CAPTURE.REVERSED',
+  'CUSTOMER.DISPUTE.CREATED',
+  'CUSTOMER.DISPUTE.UPDATED',
+  'CUSTOMER.DISPUTE.RESOLVED',
+];
+$manual = in_array($eventType, $reviewTypes, true);
+payment_record_unmatched_event(
+  $eventId,
+  $eventType,
+  $details,
+  $payloadHash,
+  $manual ? 'financial_review_required' : 'event_not_actionable'
+);
+webhook_json(['ok'=>true,'action'=>$manual ? 'manual_review' : 'ignored'], $manual ? 202 : 200);

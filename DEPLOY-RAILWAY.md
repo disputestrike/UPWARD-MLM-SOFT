@@ -6,8 +6,9 @@
 
 ## Services
 
-- Web: built from the root `Dockerfile`. The image contains the public founding
-  pilot, the closed `/m` application, and the readiness endpoint.
+- Web: built from the root `Dockerfile`. The image contains the complete public
+  brand/storefront application and the readiness endpoint. Transactional
+  commerce remains controlled by separate release flags.
 - MySQL 9.4: managed database with private networking.
 - Cron: invokes `php m/cron.php` inside the application service. HTTP cron calls,
   if unavoidable, must be POST requests with the secret in `X-Cron-Secret`.

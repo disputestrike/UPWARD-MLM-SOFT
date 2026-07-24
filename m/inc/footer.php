@@ -14,18 +14,21 @@
       </ul></div>
       <div><h4>Company</h4><ul>
         <li><a href="/m/story.php">Our Story</a></li>
-        <li><a href="/m/refer.php">Refer &amp; Earn</a></li>
+        <?php if (commissions_enabled()): ?><li><a href="/m/refer.php">Refer &amp; Earn</a></li><?php endif; ?>
         <li><a href="/m/quiz.php">Find your product</a></li>
         <?php if (concierge_enabled()): ?><li><a href="/m/index.php#concierge">Find My Routine</a></li><?php endif; ?>
-        <li><a href="/m/revive.php">Upward Revive</a></li>
         <li><a href="/m/story.php">Contact</a></li>
       </ul></div>
-      <div><h4>Account</h4><ul>
+      <?php if (storefront_enabled()): ?><div><h4>Account</h4><ul>
         <li><a href="/m/login.php">Sign In</a></li>
         <li><a href="/m/register.php">Become a Member</a></li>
         <li><a href="/m/cart.php">Cart</a></li>
         <?php if (subscriptions_enabled()): ?><li><a href="/m/subscription.php">Subscriptions</a></li><?php endif; ?>
-      </ul></div>
+      </ul></div><?php else: ?><div><h4>Explore</h4><ul>
+        <li><a href="/m/shop.php">All Products</a></li>
+        <li><a href="/m/story.php">Our Story</a></li>
+        <li><a href="/m/quiz.php">Find your product</a></li>
+      </ul></div><?php endif; ?>
     </div>
     <div class="fbot"><span>© <?= date('Y') ?> Upward Biotechnology International. All rights reserved. <span style="opacity:.7">*Not evaluated by the FDA.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping</a> · <a href="/m/legal.php?doc=returns" style="color:inherit">Returns</a> · <a href="#" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();return false;" style="color:inherit;opacity:.85">Cookie preferences</a></span></div>
   </div>
@@ -65,7 +68,7 @@
   function render(goals){var picks=recommend(goals);var tot=picks.reduce(function(s,p){return s+p.price;},0),pts=picks.reduce(function(s,p){return s+p.pts;},0);
    var cards=picks.map(function(p){return '<a class="reco" href="/m/product.php?id='+p.id+'"><div class="rk"></div><div class="nm">'+p.nm+'</div><div class="why">'+p.why+'</div><div class="pr">'+money(p.price)+' <small>· '+p.pts+' pts</small></div></a>';}).join("");
    var ids=picks.map(function(p){return p.id;}).join(",");
-   return '<div class="hd"><div class="sub">Your honest routine</div><p>'+understanding(goals)+'</p></div><div class="bd"><div class="cg-recos">'+cards+'</div><div class="cg-why"><b>Why you can trust this:</b> every pick is matched to what you told us, third-party tested, and backed by a 30-day money-back guarantee. If a cheaper option or "you don\'t need this yet" is the honest answer — that\'s what we\'ll say.</div><div class="cg-foot"><div class="tot">Routine total: '+money(tot)+' <small style="font-weight:600;color:var(--gray)">· earns '+pts+' pts</small></div><div class="cg-actions"><a class="btn btn-teal" href="/m/add.php?ids='+ids+'">Add routine to bag</a><a class="btn btn-out" href="/m/shop.php">Browse all</a></div></div></div>';}
+   return '<div class="hd"><div class="sub">Your honest routine</div><p>'+understanding(goals)+'</p></div><div class="bd"><div class="cg-recos">'+cards+'</div><div class="cg-why"><b>How this was selected:</b> every pick is matched to what you told us. Review each product label and ask a health professional when appropriate. If a cheaper option or "you don\'t need this yet" is the honest answer — that\'s what we\'ll say.</div><div class="cg-foot"><div class="tot">Routine total: '+money(tot)+' <small style="font-weight:600;color:var(--gray)">· earns '+pts+' pts</small></div><div class="cg-actions"><a class="btn btn-teal" href="/m/add.php?ids='+ids+'">Add routine to bag</a><a class="btn btn-out" href="/m/shop.php">Browse all</a></div></div></div>';}
   function show(goals){var r=document.getElementById('cgResult');r.hidden=false;r.innerHTML='<div class="loader"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Reading what you told us…</div>';r.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){r.innerHTML=render(goals);},800);}
   document.getElementById('chips').addEventListener('click',function(e){var g=e.target.getAttribute('data-goal');if(g){var bs=document.querySelectorAll('.chips button');for(var i=0;i<bs.length;i++)bs[i].classList.remove('on');e.target.classList.add('on');show([g]);}});
   document.getElementById('cgForm').addEventListener('submit',function(e){e.preventDefault();show(detect(document.getElementById('cgInput').value));});

@@ -1,5 +1,9 @@
 <?php require_once __DIR__.'/auth.php';   /* pulls lib.php (db/esc/product helpers) + auth (current_user, csrf) */
-public_storefront_guard();
+/*
+ * Public brand and catalog pages stay available even while transactional
+ * commerce is paused. Mutation routes such as add-to-cart and checkout keep
+ * their own storefront/payment guards.
+ */
 $cu = current_user();
 $cartCount = array_sum(array_map('intval', $_SESSION['mcart'] ?? []));
 $ACTIVE = $ACTIVE ?? '';
@@ -33,12 +37,12 @@ $__desc = isset($PDESC) ? $PDESC : 'Straightforward daily wellness routines with
 </head>
 <body>
 <?php @include_once __DIR__.'/offers.php'; $__promo = function_exists('active_promo') ? active_promo() : null; ?>
-<?php if ($__promo): ?>
+<?php if ($__promo && storefront_enabled()): ?>
 <div class="promo">&#10024; <?= esc($__promo['label']) ?> &nbsp;&#8226;&nbsp; USE CODE <b><?= esc(strtoupper($__promo['code'])) ?></b> AT CHECKOUT</div>
 <?php else: ?>
-<div class="promo">FREE SHIPPING OVER <b>$99</b> &nbsp;&#8226;&nbsp; 30-DAY MONEY-BACK GUARANTEE &nbsp;&#8226;&nbsp; HONEST RECOMMENDATIONS, ALWAYS</div>
+<div class="promo">CLEARER ROUTINES &nbsp;&#8226;&nbsp; PLAIN-LANGUAGE PRODUCT INFORMATION &nbsp;&#8226;&nbsp; NO SURPRISE RENEWALS</div>
 <?php endif; ?>
-<?php if (!empty($_SESSION['mref'])): $__amb = (int)(getenv('AMBASSADOR_WELCOME') ?: 10); ?>
+<?php if (storefront_enabled() && !empty($_SESSION['mref']) && (float)(getenv('AMBASSADOR_WELCOME') ?: 0) > 0): $__amb = (int)getenv('AMBASSADOR_WELCOME'); ?>
 <div class="promo" style="background:var(--forest);color:#fff">&#127873; A friend sent you &mdash; your <b><?= $__amb ?>% welcome discount</b> applies automatically at checkout.</div>
 <?php endif; ?>
 <header>
@@ -64,20 +68,24 @@ $__desc = isset($PDESC) ? $PDESC : 'Straightforward daily wellness routines with
       <a href="/m/collection.php?line=skincare" class="<?= $ACTIVE==='skincare'?'on':'' ?>">Skincare</a>
       <a href="/m/collection.php?line=shysh" class="<?= $ACTIVE==='shysh'?'on':'' ?>">SHYSH</a>
       <a href="/m/bundles.php" class="<?= $ACTIVE==='bundles'?'on':'' ?>">Bundles</a>
-      <a href="/m/revive.php" class="revive-link <?= $ACTIVE==='revive'?'on':'' ?>">Upward Revive</a>
+      <a href="/m/story.php" class="<?= $ACTIVE==='story'?'on':'' ?>">Our Story</a>
     </nav>
     <div class="hicons">
       <a href="/m/shop.php" title="Search"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6"/><path d="M20 20l-5-5"/></svg></a>
-      <a href="<?= $cu ? '/m/account.php' : '/m/login.php' ?>" title="<?= $cu ? 'My account' : 'Sign in' ?>"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="6" r="4"/><path d="M3 19c0-4 3.5-6 7-6s7 2 7 6"/></svg></a>
-      <a href="/m/cart.php" class="cart" title="Cart"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2 12h10l2-8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><b id="cartCount"><?= (int)$cartCount ?></b></a>
+      <?php if (storefront_enabled()): ?>
+        <a href="<?= $cu ? '/m/account.php' : '/m/login.php' ?>" title="<?= $cu ? 'My account' : 'Sign in' ?>"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="6" r="4"/><path d="M3 19c0-4 3.5-6 7-6s7 2 7 6"/></svg></a>
+        <a href="/m/cart.php" class="cart" title="Cart"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2 12h10l2-8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><b id="cartCount"><?= (int)$cartCount ?></b></a>
+      <?php endif; ?>
       <button class="hamb"><svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h18M4 13h18M4 19h18"/></svg></button>
     </div>
   </div>
   <div class="subbar"><div class="wrap">
-    <?php if ($cu): ?>
+    <?php if (storefront_enabled() && $cu): ?>
       <span>Hi, <?= esc($cu['first_name'] ?: $cu['username']) ?> &nbsp;&#183;&nbsp; <a href="/m/account.php">My Account</a> &nbsp;|&nbsp; <a href="/m/logout.php">Sign out</a></span>
-    <?php else: ?>
+    <?php elseif (storefront_enabled()): ?>
       <span><a href="/m/login.php">Sign In</a> &nbsp;|&nbsp; <a href="/m/register.php">Register</a></span>
+    <?php else: ?>
+      <span>Explore the complete Upward wellness collection</span>
     <?php endif; ?>
     <?php if (subscriptions_enabled()): ?><span><a href="/m/register.php">Subscribe &amp; Save <span class="amber">20%</span> on every order &rarr;</a></span><?php endif; ?>
   </div></div>

@@ -56,11 +56,11 @@ points, BV, ranks, or a discount ladder.
 
 Pick one path: **founder-led direct cohort recruitment**.
 
-Target: 100 qualified founding-list members in 90 days, then invite a maximum
-of 30 into the first paid pilot after every product and commerce gate passes.
+Target: 100 qualified launch prospects in 90 days, then earn the first 30 paid
+orders after every product and commerce gate passes.
 Recruit through direct conversations and small local gatherings in one metro.
 Do not split effort across paid ads, affiliates, associations, creators, and
-national ecommerce during the pilot.
+national ecommerce before the initial conversion and retention signals exist.
 
 ### 6. The ruthless MVP cut
 
@@ -68,8 +68,8 @@ Keep:
 
 - one audience;
 - one product/routine hypothesis;
-- one landing page;
-- one consented waitlist;
+- one complete brand/storefront experience;
+- one consented launch list;
 - one clear offer after evidence gates pass;
 - one payment method;
 - one fulfillment route;
@@ -96,13 +96,13 @@ Cut for now:
 The primary customer/business KPI is **60-day second-purchase rate** for the
 first-purchase cohort.
 
-Before payments open, the leading KPI is qualified waitlist conversion, split
-by cohort fit and routine friction. During the pilot, also record 30-day routine
+Before payments open, the leading KPI is qualified launch-list conversion, split
+by cohort fit and routine friction. During the first launch cohort, also record 30-day routine
 adherence, refunds, adverse-event reports, support burden, and contribution
 margin, but do not replace the primary KPI with traffic or social engagement.
 
 Initial internal decision threshold: do not scale acquisition unless at least
-35% of eligible pilot customers make a second purchase by day 60. This is a
+35% of eligible launch customers make a second purchase by day 60. This is a
 management target, not a market benchmark or public claim.
 
 ### 8. The strategic fork
@@ -129,7 +129,7 @@ contrarian belief.
 - Category: daily wellness routine
 - Promise: one understandable place to begin
 - Brand line: **One routine. Full clarity.**
-- Public posture: founding pilot, not yet for sale
+- Public posture: full brand launch; only approved products become saleable
 - Enemy: overwhelm, hype, and hidden complexity
 
 Voice: calm, exact, warm, never clinical theater
@@ -158,7 +158,7 @@ Sources:
 Provisional price test after economics are verified:
 
 - one-time 30-day routine: **$44**;
-- controlled refill offer: **$39**, no automatic renewal in the first pilot;
+- controlled refill offer: **$39**, no automatic renewal in the initial launch;
 - customer-paid shipping below a provisional **$75** threshold.
 
 These are test cells, not approved public prices. Do not publish them until the
@@ -167,7 +167,7 @@ following equation is populated with evidence:
 `net revenue - landed COGS - pick/pack - shipping subsidy - payment fees -
 expected returns/refunds - compliance/quality allocation = contribution`
 
-Required pilot economics:
+Required launch economics:
 
 - non-promotional contribution margin target of at least 55% before acquisition;
 - no discount that makes the first order contribution-negative;
@@ -179,7 +179,7 @@ Required pilot economics:
 
 ### Days 1–15: evidence and list
 
-- deploy the founding-pilot page;
+- deploy the complete public brand/storefront experience;
 - gather 25 qualified interviews/signups;
 - obtain formula, label, COA, manufacturing, insurance, COGS, freight, and
   fulfillment evidence;
@@ -187,12 +187,12 @@ Required pilot economics:
 
 ### Days 16–45: cohort design
 
-- reach 100 qualified founding-list members;
+- reach 100 qualified launch-list members;
 - lock one lot, one fulfillment SOP, one support SOP, and one incident path;
 - run sandbox payment and refund scenarios;
 - approve onboarding, consent, adverse-event, and refund communications.
 
-### Days 46–90: controlled pilot
+### Days 46–90: controlled launch
 
 - invite at most 30 paid customers;
 - manually observe onboarding and weekly adherence;

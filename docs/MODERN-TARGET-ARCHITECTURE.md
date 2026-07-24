@@ -65,9 +65,11 @@ before any order state changes.
 
 ### 0. Public replacement shell
 
-Serve a new focused founding-pilot experience at `/`. Keep `/m` closed. Capture
-only explicit email consent and wedge-validation answers. This removes the
-Apache error without reopening the legacy business.
+Serve the complete modern brand/storefront experience at `/` and keep public
+browsing independent from transactional flags. Catalog saleability, cart
+mutation, checkout, subscriptions, and commissions stay fail-closed until each
+evidence gate passes. This replaces the Apache error without reopening the
+compromised legacy application.
 
 ### 1. Contract extraction
 

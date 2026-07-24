@@ -25,6 +25,7 @@ jobs:
         run: |
           php tests/unit_test.php
           php tests/payment_integrity_test.php
+          php tests/admin_access_test.php
 
       - name: Security containment invariants
         run: php tests/security_invariants.php
@@ -56,7 +57,7 @@ jobs:
           docker run -d --name upward-ci-mysql --network upward-ci \
             -e MYSQL_ROOT_PASSWORD=upward-ci-only \
             -e MYSQL_DATABASE=upward_ci \
-            mysql:8.0
+            mysql:9.4
           trap 'docker rm -f upward-ci-mysql >/dev/null 2>&1 || true; docker network rm upward-ci >/dev/null 2>&1 || true' EXIT
           for n in $(seq 1 40); do
             if docker exec upward-ci-mysql mysqladmin ping -h 127.0.0.1 -uroot -pupward-ci-only --silent; then break; fi
@@ -72,6 +73,14 @@ jobs:
               -e DB_NAME=upward_ci \
               upward-containment:test php /opt/upward/bin/migrate.php
           done
+          docker run --rm --network upward-ci \
+            -e APP_ENV=test \
+            -e DB_HOST=upward-ci-mysql \
+            -e DB_USER=root \
+            -e DB_PASS=upward-ci-only \
+            -e DB_NAME=upward_ci \
+            -v "$PWD:/workspace:ro" \
+            upward-containment:test php /workspace/tests/reconciliation_integration_test.php
           docker exec upward-ci-mysql mysql -uroot -pupward-ci-only upward_ci -Nse \
-            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='upward_ci' AND table_name IN ('m_payment_intents','m_payment_events','m_order_state_events');" \
-            | grep -qx '3'
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='upward_ci' AND table_name IN ('m_payment_intents','m_payment_events','m_order_state_events','m_inventory_reservations','m_payment_adjustments','m_financial_actions');" \
+            | grep -qx '6'

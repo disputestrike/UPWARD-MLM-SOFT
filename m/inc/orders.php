@@ -9,6 +9,22 @@ function orders_db(){
 }
 function order_ref(){ return 'UP-'.strtoupper(bin2hex(random_bytes(4))); }
 
+function order_transition_allowed($current, $next){
+  $current = strtolower(trim((string)$current));
+  $next = strtolower(trim((string)$next));
+  if ($current === $next) return true;
+  $allowed = [
+    'reserved'=>['cancelled'],
+    'paid'=>['processing'],
+    'processing'=>['shipped'],
+    'shipped'=>['delivered'],
+    'delivered'=>[],
+    'cancelled'=>[],
+    'refunded'=>[],
+  ];
+  return in_array($next, $allowed[$current]??[], true);
+}
+
 /* Sales tax: home-state nexus model. Set TAX_STATE (e.g. "TX") + TAX_RATE (e.g. "8.25")
    and orders shipping to that state get taxed on the discounted product total (not shipping).
    Both unset (the default) => 0 tax everywhere: identical behavior to before. */
@@ -162,6 +178,67 @@ function inventory_apply($ref){
       throw new RuntimeException('inventory_claim_failed');
     }
     mysqli_commit($l);
+    return true;
+  } catch (Throwable $error) {
+    @mysqli_rollback($l);
+    return false;
+  }
+}
+
+/* Restore inventory inside the caller's transaction. The order row must already
+   be locked when this is called from payment reconciliation. */
+function inventory_restock_tx(mysqli $l, array $order): void {
+  if ((int)($order['stock_applied'] ?? 0) !== 1) {
+    throw new RuntimeException('restock_stock_not_applied');
+  }
+  if ((int)($order['stock_reversed'] ?? 0) === 1) return;
+
+  $oid = (int)($order['id'] ?? 0);
+  if ($oid <= 0) throw new RuntimeException('restock_order_invalid');
+  $items = mysqli_prepare($l, 'SELECT product_id,qty FROM m_order_items WHERE order_id=? ORDER BY id FOR UPDATE');
+  if (!$items) throw new RuntimeException('restock_items_prepare');
+  mysqli_stmt_bind_param($items, 'i', $oid);
+  if (!mysqli_stmt_execute($items)) throw new RuntimeException('restock_items_lock');
+  $rows = mysqli_stmt_get_result($items);
+  $itemCount = 0;
+  while ($row = mysqli_fetch_assoc($rows)) {
+    $productId = (int)$row['product_id'];
+    $qty = (int)$row['qty'];
+    if ($productId <= 0 || $qty <= 0) throw new RuntimeException('restock_item_invalid');
+    $restore = mysqli_prepare($l, 'UPDATE eshop_products SET qty=CAST(qty AS SIGNED)+? WHERE product_id=?');
+    if (!$restore) throw new RuntimeException('restock_product_prepare');
+    mysqli_stmt_bind_param($restore, 'ii', $qty, $productId);
+    if (!mysqli_stmt_execute($restore) || mysqli_stmt_affected_rows($restore) !== 1) {
+      throw new RuntimeException('restock_product_missing');
+    }
+    $itemCount++;
+  }
+  if ($itemCount < 1) throw new RuntimeException('restock_items_missing');
+  $mark = mysqli_prepare($l, 'UPDATE m_orders SET stock_reversed=1,row_version=row_version+1 WHERE id=? AND stock_reversed=0');
+  if (!$mark) throw new RuntimeException('restock_mark_prepare');
+  mysqli_stmt_bind_param($mark, 'i', $oid);
+  if (!mysqli_stmt_execute($mark) || mysqli_stmt_affected_rows($mark) !== 1) {
+    throw new RuntimeException('restock_mark_failed');
+  }
+}
+
+/* Restore inventory exactly once after a fully refunded/reversed paid order. */
+function inventory_restock($ref){
+  $l = orders_db(); if (!$l) return false;
+  $ref = trim((string)$ref); if ($ref === '') return false;
+  if (!mysqli_begin_transaction($l)) return false;
+  try {
+    $lock = mysqli_prepare($l, "SELECT id,stock_applied,stock_reversed FROM m_orders WHERE ref=? LIMIT 1 FOR UPDATE");
+    if (!$lock) throw new RuntimeException('restock_order_prepare');
+    mysqli_stmt_bind_param($lock, 's', $ref);
+    if (!mysqli_stmt_execute($lock)) throw new RuntimeException('restock_order_lock');
+    $order = mysqli_fetch_assoc(mysqli_stmt_get_result($lock));
+    if (!$order || (int)$order['stock_applied'] !== 1 || (int)$order['stock_reversed'] === 1) {
+      mysqli_rollback($l);
+      return false;
+    }
+    inventory_restock_tx($l, $order);
+    if (!mysqli_commit($l)) throw new RuntimeException('restock_commit_failed');
     return true;
   } catch (Throwable $error) {
     @mysqli_rollback($l);

@@ -11,6 +11,7 @@ function subscriptions_enabled(){ return (string)(getenv('SUBSCRIPTIONS_ENABLED'
 function concierge_enabled(){ return (string)(getenv('CONCIERGE_ENABLED') ?: '') === '1'; }
 function checkout_enabled(){ return (string)(getenv('CHECKOUT_ENABLED') ?: '') === '1'; }
 function payouts_enabled(){ return (string)(getenv('PAYOUTS_ENABLED') ?: '') === '1'; }
+function commissions_enabled(){ return (string)(getenv('COMMISSIONS_ENABLED') ?: '') === '1'; }
 function storefront_enabled(){ return !app_is_production() || (string)(getenv('STOREFRONT_ENABLED') ?: '') === '1'; }
 function public_storefront_guard(){
   if (storefront_enabled()) return;

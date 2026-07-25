@@ -42,8 +42,9 @@ admin_access_check(
     admin_operators_parse((string)$duplicates) === []
 );
 admin_access_check(
-    'viewer is limited to dashboard',
+    'viewer is limited to read-only dashboard and readiness',
     admin_operator_route_allowed('dashboard.php', 'viewer')
+    && admin_operator_route_allowed('readiness.php', 'viewer')
     && !admin_operator_route_allowed('orders.php', 'viewer')
 );
 admin_access_check(
@@ -59,14 +60,17 @@ admin_access_check(
 admin_access_check(
     'finance can use maker-checker but cannot mutate catalog',
     admin_operator_route_allowed('financial-actions.php', 'finance')
+    && admin_operator_route_allowed('payouts.php', 'finance')
     && !admin_operator_route_allowed('products.php', 'finance')
 );
 admin_access_check(
     'marketing is limited to aggregate CRM and dashboard',
     admin_operator_route_allowed('crm.php', 'marketing')
     && admin_operator_route_allowed('dashboard.php', 'marketing')
+    && admin_operator_route_allowed('readiness.php', 'marketing')
     && !admin_operator_route_allowed('broadcast.php', 'marketing')
     && !admin_operator_route_allowed('leads.php', 'marketing')
+    && !admin_operator_route_allowed('payouts.php', 'marketing')
 );
 admin_access_check(
     'admin can access all admin routes',

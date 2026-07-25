@@ -6,11 +6,9 @@ public_storefront_guard();
 @include_once __DIR__.'/inc/offers.php';  // promo_lookup() for admin-managed codes
 $cart = $_SESSION['mcart'] ?? [];
 
-$VALID_CODES = ['WELCOME10','UPWARD10','SAVE15','FREESHIP'];
 if (isset($_GET['code'])) {
   $c = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $_GET['code']));
-  if (in_array($c, $VALID_CODES, true)) { $_SESSION['mcode'] = $c; unset($_SESSION['mcode_err']); }
-  elseif ($c !== '' && function_exists('promo_lookup') && promo_lookup($c)) { $_SESSION['mcode'] = $c; unset($_SESSION['mcode_err']); }
+  if (promotions_enabled() && $c !== '' && function_exists('promo_lookup') && promo_lookup($c)) { $_SESSION['mcode'] = $c; unset($_SESSION['mcode_err']); }
   else {
     /* Only a currently approved partner code can create attribution. */
     require_once __DIR__.'/inc/partners.php';

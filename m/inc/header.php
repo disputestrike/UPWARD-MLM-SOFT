@@ -89,6 +89,6 @@ if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_p
     <?php else: ?>
       <span>Explore the complete Upward wellness collection</span>
     <?php endif; ?>
-    <?php if (subscriptions_enabled()): ?><span><a href="/m/register.php">Subscribe &amp; Save <span class="amber">20%</span> on every order &rarr;</a></span><?php endif; ?>
+    <?php if (subscriptions_enabled()): ?><span><a href="/m/register.php">Subscription access<?= (subscription_discount_percent() ?? 0) > 0 ? ' · save <span class="amber">'.esc(number_format(subscription_discount_percent(), 0)).'%</span>' : '' ?> &rarr;</a></span><?php endif; ?>
   </div></div>
 </header>

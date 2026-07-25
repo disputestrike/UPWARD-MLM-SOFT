@@ -44,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       if($name===''){ $msg='Product name is required.'; $msgClass='bad'; $new=true; }
       else {
         $vals=[]; foreach(eshop_required_cols($l) as $col=>$t) $vals[$col]=eshop_blank($t);
-        $vals=array_merge($vals,['product_name'=>$name,'product_brand'=>'Upward','price'=>(string)$price,'points'=>(string)$price,'bv'=>(string)$price,'rp'=>(string)$price,'dp'=>(string)$price,'wholesale_price'=>(string)$price,'discount'=>'0','qty'=>'999','product_type'=>'0','status'=>'1','category'=>$cat,'description'=>$desc,'image'=>'','date'=>date('Y-m-d'),'add_date_time'=>date('Y-m-d H:i:s'),'sku'=>($sku?:'UPW-'.strtoupper(substr(md5($name),0,5)))]);
+        $vals=array_merge($vals,['product_name'=>$name,'product_brand'=>'Upward','price'=>(string)$price,'points'=>'0','bv'=>'0','rp'=>(string)$price,'dp'=>(string)$price,'wholesale_price'=>(string)$price,'discount'=>'0','qty'=>'0','product_type'=>'0','status'=>'0','category'=>$cat,'description'=>$desc,'image'=>'','date'=>date('Y-m-d'),'add_date_time'=>date('Y-m-d H:i:s'),'sku'=>($sku?:'UPW-'.strtoupper(substr(md5($name),0,5)))]);
         $im=product_image_upload(); if($im) $vals['image']=$im;
         $cols=array_keys($vals); $ph=implode(',',array_fill(0,count($cols),'?')); $ty=str_repeat('s',count($cols));
         $st=mysqli_prepare($l,"INSERT INTO eshop_products (`".implode('`,`',$cols)."`) VALUES ($ph)");

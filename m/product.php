@@ -5,6 +5,8 @@ if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p s
 require_once __DIR__.'/inc/reviews.php';
 require_once __DIR__.'/inc/offers.php';
 $img = pphoto($p); $pts = (int)ppoints($p);
+$subscriptionPercent = subscription_discount_percent() ?? 0;
+$subscriptionPrice = round((float)$p['price'] * (1 - subscription_discount_rate()), 2);
 $related = products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by rand() limit 4 ");
 
 /* Product structured data (Google rich results): price + availability, and an aggregateRating
@@ -39,8 +41,8 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
           <?php if (subscriptions_enabled()): ?>
           <label class="popt-row popt-best">
             <input type="radio" name="sub" value="1" checked>
-            <span class="popt-main"><b>Subscribe &amp; Save <span class="badge20">20% OFF</span> &middot; <span style="color:var(--forest)">Most popular</span></b><span class="popt-note">Delivered every 30 days · skip or cancel anytime</span></span>
-            <span class="popt-price"><span class="was"><?= money($p['price']) ?></span><?= money($p['price']*0.8) ?></span>
+            <span class="popt-main"><b>Subscription<?= $subscriptionPercent > 0 ? ' <span class="badge20">'.esc(number_format($subscriptionPercent, 0)).'% OFF</span>' : '' ?></b><span class="popt-note">The approved renewal interval, notice, and cancellation terms apply.</span></span>
+            <span class="popt-price"><span class="was"><?= $subscriptionPercent > 0 ? money($p['price']) : '' ?></span><?= money($subscriptionPrice) ?></span>
           </label>
           <label class="popt-row">
             <input type="radio" name="sub" value="0">
@@ -56,7 +58,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
           <?php endif; ?>
         </div>
         <?php if(function_exists('qty_break_next')){ $qn=qty_break_next($p['product_id']); if($qn) echo '<p style="margin:.1rem 0 .7rem;font-size:.86rem;color:var(--forest);font-weight:600">&#128230; Buy '.(int)$qn['min_qty'].'+ and save '.(int)$qn['discount_pct'].'% &mdash; automatically at checkout.</p>'; } ?>
-        <?php $stk=(int)($p['qty'] ?? 999); ?>
+        <?php $stk=(int)($p['qty'] ?? 0); ?>
         <?php if($stk<=0): ?>
         <p style="margin:.1rem 0 .7rem;font-size:.9rem;color:var(--clay-d);font-weight:700">Out of stock &mdash; back soon.</p>
         <div class="qty"><button class="btn btn-out" type="button" disabled style="opacity:.55;cursor:not-allowed">Out of stock</button></div>
@@ -102,7 +104,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 (function(){
   var f=document.getElementById('buyForm'); if(!f) return;
   var bar=document.getElementById('stickyBar'), sbP=document.getElementById('sbPrice'), sbA=document.getElementById('sbAdd');
-  var pOne=<?= json_encode(money($p['price'])) ?>, pSub=<?= json_encode(money($p['price']*0.8)) ?>;
+  var pOne=<?= json_encode(money($p['price'])) ?>, pSub=<?= json_encode(money($subscriptionPrice)) ?>;
   function isSub(){var r=f.querySelector('input[name=sub]:checked');return r&&r.value==='1';}
   function sync(){ if(sbP) sbP.textContent=isSub()?pSub:pOne; }
   f.addEventListener('change',sync); sync();

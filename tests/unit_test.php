@@ -30,6 +30,40 @@ check('tax math: 8.25% of $90 = $7.43', abs($tax - 7.43) < 0.001);
 $total = max(0, $net - $disc) + $ship + $tax;
 check('tax math: total = net-disc+ship+tax', abs($total - 104.38) < 0.001);
 
+putenv('CHECKOUT_ENABLED=1');
+putenv('SHIPPING_FLAT_RATE');
+putenv('FREE_SHIPPING_THRESHOLD');
+putenv('FULFILLMENT_APPROVAL_REF');
+putenv('PRICING_APPROVAL_REF');
+check('commerce: checkout flag alone cannot activate without approved shipping and pricing', !checkout_enabled());
+check('commerce: missing shipping config has no hidden default', shipping_flat_rate() === null && shipping_for_subtotal(50) === 0.0);
+putenv('SHIPPING_FLAT_RATE=6.50');
+putenv('FREE_SHIPPING_THRESHOLD=75');
+putenv('FULFILLMENT_APPROVAL_REF=fulfillment-test');
+putenv('PRICING_APPROVAL_REF=pricing-test');
+check('commerce: complete explicit pricing configuration can satisfy the checkout helper', checkout_enabled());
+check('commerce: explicit flat shipping is applied below threshold', abs(shipping_for_subtotal(44) - 6.50) < 0.001);
+check('commerce: explicit threshold removes shipping at threshold', shipping_for_subtotal(75) === 0.0);
+putenv('CHECKOUT_ENABLED');
+putenv('SHIPPING_FLAT_RATE');
+putenv('FREE_SHIPPING_THRESHOLD');
+putenv('FULFILLMENT_APPROVAL_REF');
+putenv('PRICING_APPROVAL_REF');
+
+putenv('SUBSCRIPTIONS_ENABLED=1');
+putenv('SUBSCRIPTION_DISCOUNT_PERCENT');
+putenv('SUBSCRIPTION_APPROVAL_REF');
+putenv('SUBSCRIPTION_PRICING_APPROVAL_REF');
+check('subscription: flag alone cannot activate and has no discount default', !subscriptions_enabled() && subscription_discount_percent() === null);
+putenv('SUBSCRIPTION_DISCOUNT_PERCENT=12.5');
+putenv('SUBSCRIPTION_APPROVAL_REF=subscription-controls-test');
+putenv('SUBSCRIPTION_PRICING_APPROVAL_REF=subscription-pricing-test');
+check('subscription: explicit approved 12.5% price is used', subscriptions_enabled() && abs(subscription_discount_rate() - 0.125) < 0.0001);
+putenv('SUBSCRIPTIONS_ENABLED');
+putenv('SUBSCRIPTION_DISCOUNT_PERCENT');
+putenv('SUBSCRIPTION_APPROVAL_REF');
+putenv('SUBSCRIPTION_PRICING_APPROVAL_REF');
+
 /* Commission/partner program fails closed without every explicit gate. */
 if (function_exists('commission_rate') || @include_once __DIR__.'/../m/inc/commission.php') {
   putenv('COMMISSION_RATE');

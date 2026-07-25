@@ -32,12 +32,20 @@ $migration002 = contents($root, 'database/migrations/20260724_002_reconciliation
 $migration003 = contents($root, 'database/migrations/20260724_003_launch_waitlist.php');
 $migration004 = contents($root, 'database/migrations/20260724_004_lifecycle_crm.php');
 $migration005 = contents($root, 'database/migrations/20260724_005_runtime_schema_cleanup.php');
+$migration006 = contents($root, 'database/migrations/20260724_006_partner_ledger.php');
 $launch = contents($root, 'm/inc/launch.php');
 $publicIndex = contents($root, 'index.php');
 $railway = contents($root, 'railway.json');
 $partners = contents($root, 'm/inc/partners.php');
 $resendWebhook = contents($root, 'm/resend-webhook.php');
 $unsubscribe = contents($root, 'unsubscribe.php');
+$payoutsAdmin = contents($root, 'm/admin/payouts.php');
+$readinessAdmin = contents($root, 'm/admin/readiness.php');
+$customersAdmin = contents($root, 'm/admin/customers.php');
+$partnerApplication = contents($root, 'm/partner-apply.php');
+$orders = contents($root, 'm/inc/orders.php');
+$addToCart = contents($root, 'm/add.php');
+$productPage = contents($root, 'm/product.php');
 
 invariant('production uses a supported PHP 8 runtime', (bool)preg_match('/^FROM php:8\.[2-9]-apache\r?$/m', $docker));
 invariant('production image does not copy the whole repository', strpos($docker, 'COPY . /var/www/html') === false);
@@ -88,6 +96,15 @@ invariant('full-refund inventory reversal is in the reconciliation transaction',
 invariant('provider event ID payload conflicts require manual review', strpos($payments, 'provider_event_conflict') !== false && strpos($payments, "'conflict'=>\$conflict") !== false);
 invariant('capture finalization rejects unexpected intent states', strpos($payments, "status'] !== 'awaiting_capture'") !== false && strpos($payments, 'unexpected_capture_state') !== false);
 invariant('partner commission has no default rate or legacy sponsor entitlement', strpos($commission, 'return 0.15') === false && strpos($commission, "SELECT ref_id FROM guest_registration") === false && strpos($commission, 'partner_program_enabled()') !== false);
+invariant('partner earnings never mutate inherited MLM wallets', strpos($commission, 'guest_e_wallet') === false && strpos($commission, 'final_e_wallet') === false && strpos($commission, 'guest_credit_debit') === false && strpos($commission, 'credit_debit') === false);
+invariant('partner earnings use immutable events and atomic balance projection', strpos($migration006, 'm_partner_ledger') !== false && strpos($migration006, 'm_partner_balances') !== false && strpos($commission, 'FOR UPDATE') !== false && strpos($commission, 'liability_delta') !== false);
+invariant('payout completion requires two named operators and provider evidence', strpos($commission, 'payout_maker_checker_blocked') !== false && strpos($commission, 'payout_provider_reference_required') !== false && strpos($payoutsAdmin, "admin_role_allows(['finance','admin'])") !== false);
+invariant('release readiness is read-only and separates evidence from activation', strpos($readinessAdmin, "REQUEST_METHOD") === false && strpos($readinessAdmin, 'Evidence and activation are separate') !== false);
+invariant('modern customer admin cannot mutate legacy wallets or genealogy', strpos($customersAdmin, "REQUEST_METHOD") === false && strpos($customersAdmin, 'guest_e_wallet') === false && strpos($customersAdmin, 'ref_id') === false);
+invariant('partner applications require exact self-acceptance and never auto-approve', strpos($partnerApplication, 'terms_accept') !== false && strpos($partnerApplication, 'disclosure_accept') !== false && strpos($partners, "status='applied'") !== false && strpos($partners, 'PARTNER_APPROVAL_REF') !== false);
+invariant('subscription pricing and shipping have no hard-coded commercial defaults', strpos($orders, '0.20') === false && strpos($orders, '6.95') === false && strpos($orders, 'subscription_discount_rate()') !== false && strpos($orders, 'shipping_for_subtotal') !== false);
+invariant('legacy canned promo codes are removed from cart mutation and math', strpos($orders, 'WELCOME10') === false && strpos($addToCart, 'WELCOME10') === false && strpos($orders, 'promotions_enabled()') !== false);
+invariant('missing product inventory fails closed', strpos($productPage, "\$p['qty'] ?? 0") !== false);
 invariant('admin requires a password hash', strpos($admin, 'ADMIN_PASSWORD_HASH') !== false && strpos($admin, 'password_verify') !== false);
 invariant('legacy plaintext and MD5 login acceptance is removed', strpos($auth, 'md5($password)') === false && strpos($auth, 'hash_equals($stored, $password)') === false);
 invariant('password reset and signed links have no secret fallback', strpos($mailer, 'upward-default-secret') === false);

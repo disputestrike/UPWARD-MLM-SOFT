@@ -15,9 +15,45 @@ function app_env(){
   return in_array($v, ['local','development','test','production'], true) ? $v : 'production';
 }
 function app_is_production(){ return app_env() === 'production'; }
-function subscriptions_enabled(){ return (string)(getenv('SUBSCRIPTIONS_ENABLED') ?: '') === '1'; }
+function env_decimal($name, $minimum=0.0, $maximum=null){
+  $raw = trim((string)(getenv($name) ?: ''));
+  if ($raw === '' || !is_numeric($raw)) return null;
+  $value = (float)$raw;
+  if ($value < (float)$minimum || ($maximum !== null && $value > (float)$maximum)) return null;
+  return $value;
+}
+function subscription_discount_percent(){ return env_decimal('SUBSCRIPTION_DISCOUNT_PERCENT', 0, 30); }
+function subscription_discount_rate(){
+  $percent = subscription_discount_percent();
+  return $percent === null ? 0.0 : $percent / 100;
+}
+function shipping_flat_rate(){ return env_decimal('SHIPPING_FLAT_RATE', 0, 500); }
+function free_shipping_threshold(){ return env_decimal('FREE_SHIPPING_THRESHOLD', 0, 10000); }
+function shipping_config_ready(){
+  return shipping_flat_rate() !== null
+    && trim((string)(getenv('FULFILLMENT_APPROVAL_REF') ?: '')) !== '';
+}
+function shipping_for_subtotal($subtotal){
+  $subtotal = max(0.0, (float)$subtotal);
+  if ($subtotal <= 0) return 0.0;
+  $flat = shipping_flat_rate();
+  if ($flat === null) return 0.0;
+  $threshold = free_shipping_threshold();
+  if ($threshold !== null && $threshold > 0 && $subtotal >= $threshold) return 0.0;
+  return round($flat, 2);
+}
+function subscriptions_enabled(){
+  return (string)(getenv('SUBSCRIPTIONS_ENABLED') ?: '') === '1'
+    && subscription_discount_percent() !== null
+    && trim((string)(getenv('SUBSCRIPTION_APPROVAL_REF') ?: '')) !== ''
+    && trim((string)(getenv('SUBSCRIPTION_PRICING_APPROVAL_REF') ?: '')) !== '';
+}
 function concierge_enabled(){ return (string)(getenv('CONCIERGE_ENABLED') ?: '') === '1'; }
-function checkout_enabled(){ return (string)(getenv('CHECKOUT_ENABLED') ?: '') === '1'; }
+function checkout_enabled(){
+  return (string)(getenv('CHECKOUT_ENABLED') ?: '') === '1'
+    && shipping_config_ready()
+    && trim((string)(getenv('PRICING_APPROVAL_REF') ?: '')) !== '';
+}
 function payouts_enabled(){ return (string)(getenv('PAYOUTS_ENABLED') ?: '') === '1'; }
 function commissions_enabled(){ return (string)(getenv('COMMISSIONS_ENABLED') ?: '') === '1'; }
 function promotions_enabled(){ return (string)(getenv('PROMOTIONS_ENABLED') ?: '') === '1'; }

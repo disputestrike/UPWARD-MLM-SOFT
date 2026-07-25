@@ -51,6 +51,8 @@ synthetic fixtures. See [RUNNING-LOCALLY.md](RUNNING-LOCALLY.md).
 | [Modern target architecture](docs/MODERN-TARGET-ARCHITECTURE.md) | TypeScript replacement architecture and migration sequence |
 | [Plan A brand and GTM](docs/PLAN-A-BRAND-GTM.md) | Wedge, pricing hypothesis, KPI, and 90-day route |
 | [Lifecycle CRM and partners](docs/LIFECYCLE-CRM-PARTNERS.md) | Consent-safe email, CRM, and approved-partner controls |
+| [Brand and growth operating system](docs/BRAND-GROWTH-OPERATING-SYSTEM.md) | Marketing, pricing, email, win-back, CRM, partners, PR, KPIs, and owner questions |
+| [Production evidence](docs/PRODUCTION-EVIDENCE-2026-07-24.md) | Same-commit CI, Railway, database, HTTP, and browser proof |
 | [Incident response](docs/INCIDENT-RESPONSE-2026-07-24.md) | Active containment actions and release gates |
 | [Secure checkout](docs/SECURE-CHECKOUT.md) | Payment invariants, architecture, and activation gates |
 | [Security findings](SECURITY-FINDINGS.md) | Historical compromise findings |

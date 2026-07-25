@@ -63,6 +63,11 @@ order messages remain separate.
 No customer, distributor, sponsor, or legacy genealogy record receives an
 automatic entitlement.
 
+Applications are independently gated by `PARTNER_APPLICATIONS_ENABLED=1`,
+current terms/disclosure versions, and `PARTNER_APPROVAL_REF`. A signed-in
+applicant records exact-version acceptance and remains `applied` until a named
+admin operator approves the profile.
+
 A referral is eligible only when all of the following are true:
 
 - `PARTNER_PROGRAM_ENABLED=1`;
@@ -79,6 +84,13 @@ discount additionally requires `PROMOTIONS_ENABLED=1` and an explicit
 `AMBASSADOR_WELCOME` value. Eligibility is checked at attribution and again at
 payment capture. Pausing the program prevents new earnings but does not prevent
 required refund reversals.
+
+Captured earnings and refund reversals are immutable events in
+`m_partner_ledger`. `m_partner_balances` is an atomic projection; new commerce
+never writes the inherited MLM wallets or genealogy ledgers. Payout requests
+move available funds into reserve in the same transaction. One named
+finance/admin operator approves, and a different named finance/admin operator
+records payment with the provider reference.
 
 ## Activation checklist
 

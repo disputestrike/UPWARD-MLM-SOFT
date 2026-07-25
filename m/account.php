@@ -121,7 +121,7 @@ require __DIR__.'/inc/header.php';
 
     <?php if (subscriptions_enabled()): ?><div class="acct-card">
       <h3>Subscribe &amp; Save</h3>
-      <p style="color:var(--muted);font-size:.92rem;margin-bottom:.4rem">Put your essentials on autopilot and save <b style="color:var(--forest)">20%</b> on every order. Skip, swap, or cancel anytime &mdash; no commitment.</p>
+      <p style="color:var(--muted);font-size:.92rem;margin-bottom:.4rem">Review your approved recurring price, next date, notices, and cancellation controls<?= (subscription_discount_percent() ?? 0) > 0 ? ' · current savings <b style="color:var(--forest)">'.esc(number_format(subscription_discount_percent(),0)).'%</b>' : '' ?>.</p>
       <a class="btn" style="width:100%;justify-content:center;margin-top:.6rem" href="/m/subscription.php">Manage subscriptions</a>
       <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.5rem" href="/m/shop.php">Start a subscription</a>
     </div><?php endif; ?>
@@ -131,7 +131,7 @@ require __DIR__.'/inc/header.php';
       <p style="color:var(--muted);font-size:.92rem;margin-bottom:.6rem">Your approved partner profile is active at a <b style="color:var(--forest)"><?= round(commission_rate()*100) ?>%</b> configured commission rate, subject to the current partner terms.</p>
       <div style="display:flex;align-items:center;justify-content:space-between;background:var(--forest);color:#fff;border-radius:12px;padding:.7rem 1rem;margin-bottom:.7rem">
         <span style="font-size:.82rem;opacity:.92">Wallet balance</span>
-        <b style="font-family:Fraunces,serif;font-size:1.4rem"><?= money($amb['wallet'] ?? 0) ?></b>
+        <b style="font-family:Fraunces,serif;font-size:1.4rem"><?= money($amb['available'] ?? 0) ?></b>
       </div>
       <div style="display:flex;gap:.5rem;margin-bottom:.7rem">
         <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.2rem;color:var(--ink)"><?= (int)$amb['referred'] ?></b><span style="font-size:.7rem;color:var(--muted)">referred</span></div>
@@ -142,7 +142,7 @@ require __DIR__.'/inc/header.php';
         <input id="refLink" value="<?= esc($refLink) ?>" readonly>
         <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('refLink').value);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1600)">Copy</button>
       </div>
-      <p style="margin-top:.7rem;font-size:.85rem;display:flex;justify-content:space-between"><a href="/m/refer.php" style="color:var(--forest);font-weight:600">How rewards work &rarr;</a><?php if (($amb['wallet'] ?? 0) > 0): ?><a href="/m/payout.php" style="color:var(--clay-d);font-weight:600">Cash out &rarr;</a><?php endif; ?></p>
+      <p style="margin-top:.7rem;font-size:.85rem;display:flex;justify-content:space-between"><a href="/m/refer.php" style="color:var(--forest);font-weight:600">How partner earnings work &rarr;</a><?php if (($amb['available'] ?? 0) > 0 && payouts_enabled()): ?><a href="/m/payout.php" style="color:var(--clay-d);font-weight:600">Request payout &rarr;</a><?php endif; ?></p>
     </div><?php endif; ?>
 
     <div class="acct-card">

@@ -43,14 +43,12 @@ function cart_compute($state=''){
   $cart=$_SESSION['mcart']??[]; $subs=subscriptions_enabled() ? ($_SESSION['msub']??[]) : [];
   $items=[]; $sub=0; $sav=0; $qsav=0;
   foreach($cart as $id=>$qty){ $p=product($id); if(!$p) continue; $isSub=isset($subs[$id]); $line=(float)$p['price']*(int)$qty;
-    if($isSub){ $sav+=round($line*0.20,2); }                       // Subscribe & Save 20%
+    if($isSub){ $sav+=round($line*subscription_discount_rate(),2); }
     elseif(function_exists('qty_break')){ $qb=qty_break($id,$qty); if($qb){ $qsav+=round($line*$qb['discount_pct']/100,2); } }  // bulk qty-break (doesn't stack with S&S)
     $sub+=$line;
     $items[]=['product_id'=>(int)$id,'name'=>$p['product_name'],'qty'=>(int)$qty,'price'=>(float)$p['price'],'sub'=>$isSub?1:0,'line'=>$line]; }
-  $net=$sub-$sav-$qsav; $V=['WELCOME10'=>10,'UPWARD10'=>10,'SAVE15'=>15,'FREESHIP'=>0]; $code=$_SESSION['mcode']??''; $disc=0; $ship=($net>=99||$net==0)?0:6.95;
-  if($code==='FREESHIP') $ship=0;
-  elseif(isset($V[$code])) $disc=round($net*$V[$code]/100,2);
-  elseif($code!=='' && function_exists('promo_lookup') && ($pr=promo_lookup($code))){           // admin-managed promo code
+  $net=$sub-$sav-$qsav; $code=promotions_enabled() ? ($_SESSION['mcode']??'') : ''; $disc=0; $ship=shipping_for_subtotal($net);
+  if($code!=='' && promotions_enabled() && function_exists('promo_lookup') && ($pr=promo_lookup($code))){
     if((float)$pr['min_subtotal']<=0 || $net>=(float)$pr['min_subtotal']){
       if($pr['kind']==='freeship') $ship=0; else $disc=round($net*max(0,(int)$pr['value'])/100,2);
     }
@@ -58,7 +56,7 @@ function cart_compute($state=''){
   /* Approved partner discount: explicit, capped, and separately promotion-gated. */
   $ambPct=function_exists('partner_friend_discount_percent') ? partner_friend_discount_percent() : 0;
   if(!empty($_SESSION['mref']) && $ambPct>0 && function_exists('partner_profile_for_candidate') && partner_profile_for_candidate($_SESSION['mref'])){ $ambDisc=round($net*$ambPct/100,2);
-    if($ambDisc>$disc){ $disc=$ambDisc; if(!isset($V[$code])) $code='FRIEND'.$ambPct; } }
+    if($ambDisc>$disc){ $disc=$ambDisc; $code='FRIEND'.$ambPct; } }
   $taxRate=tax_rate_for($state);
   $tax=$taxRate>0 ? round(max(0,$net-$disc)*$taxRate/100,2) : 0.0;
   $grand=max(0,$net-$disc)+$ship+$tax;

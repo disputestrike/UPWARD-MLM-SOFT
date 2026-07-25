@@ -12,6 +12,7 @@ putenv('LIFECYCLE_SCANS');
 
 require_once __DIR__.'/../m/inc/mailer.php';
 require_once __DIR__.'/../m/inc/partners.php';
+require_once __DIR__.'/../m/inc/commission.php';
 
 $db = db();
 if (!$db) {
@@ -33,6 +34,10 @@ function scalar(mysqli $db, string $sql) {
 }
 
 foreach ([
+    'm_partner_ledger',
+    'm_partner_balances',
+    'm_payout_requests',
+    'm_commissions',
     'm_email_provider_events',
     'm_lifecycle_events',
     'm_lifecycle_enrollments',
@@ -87,19 +92,97 @@ integration_check('provider webhook replay is idempotent', $duplicate && $duplic
 
 putenv('COMMISSIONS_ENABLED=1');
 putenv('PARTNER_PROGRAM_ENABLED=1');
+putenv('PARTNER_APPLICATIONS_ENABLED=1');
 putenv('PARTNER_TERMS_VERSION=partner-test-v1');
 putenv('PARTNER_DISCLOSURE_VERSION=disclosure-test-v1');
 putenv('COMMISSION_RATE=0.15');
-$stmt = mysqli_prepare($db, "INSERT INTO m_partner_profiles
-  (partner_ref,user_id,partner_type,status,terms_version,disclosure_version,
-   terms_accepted_at,disclosure_accepted_at,approved_by,approved_at)
-  VALUES ('PARTNER1','user-partner-1','affiliate','approved','partner-test-v1','disclosure-test-v1',
-          NOW(),NOW(),'operator-2',NOW())");
-mysqli_stmt_execute($stmt);
-$profile = partner_profile_for_candidate('partner1');
-integration_check('exact current partner approvals are eligible', is_array($profile) && $profile['user_id'] === 'user-partner-1');
+putenv('PARTNER_APPROVAL_REF=partner-program-test-approval');
+$application = partner_apply('user-partner-1', 'partner@example.test');
+integration_check(
+    'partner application records exact acceptance without granting entitlement',
+    is_array($application) && $application['status'] === 'applied'
+    && partner_profile_for_candidate($application['partner_ref']) === null
+);
+$approved = partner_admin_decide((int)$application['id'], 'operator-2', 'approve');
+$profile = partner_profile_for_candidate($application['partner_ref']);
+integration_check('exact current partner approvals are eligible', is_array($approved) && is_array($profile) && $profile['user_id'] === 'user-partner-1');
 putenv('PARTNER_TERMS_VERSION=partner-test-v2');
-integration_check('a terms-version change immediately invalidates old eligibility', partner_profile_for_candidate('PARTNER1') === null);
+integration_check('a terms-version change immediately invalidates old eligibility', partner_profile_for_candidate($application['partner_ref']) === null);
+putenv('PARTNER_TERMS_VERSION=partner-test-v1');
+
+$commission = commission_record([
+    'ref' => 'ORDER-PARTNER-1',
+    'buyer_id' => 'buyer-1',
+    'buyer_email' => 'buyer@example.test',
+    'referrer_id' => $application['partner_ref'],
+    'subtotal' => 100.00,
+], true);
+integration_check(
+    'captured approved referral creates an earned commission',
+    is_array($commission) && $commission['status'] === 'earned' && abs((float)$commission['amount'] - 15.00) < 0.001
+);
+integration_check(
+    'earning is one immutable ledger event with an atomic balance projection',
+    (int)scalar($db, "SELECT COUNT(*) FROM m_partner_ledger WHERE order_ref='ORDER-PARTNER-1' AND event_type='commission_earned'") === 1
+    && abs((float)scalar($db, "SELECT available FROM m_partner_balances WHERE partner_ref='".mysqli_real_escape_string($db, $application['partner_ref'])."'") - 15.00) < 0.001
+);
+commission_capture('ORDER-PARTNER-1');
+integration_check(
+    'replayed capture cannot duplicate earnings',
+    (int)scalar($db, "SELECT COUNT(*) FROM m_partner_ledger WHERE order_ref='ORDER-PARTNER-1'") === 1
+);
+$reversed = commission_reverse('ORDER-PARTNER-1');
+integration_check(
+    'refund creates one immutable reversal and returns the projected liability to zero',
+    is_array($reversed) && $reversed['status'] === 'reversed'
+    && (int)scalar($db, "SELECT COUNT(*) FROM m_partner_ledger WHERE order_ref='ORDER-PARTNER-1'") === 2
+    && abs((float)scalar($db, "SELECT available FROM m_partner_balances WHERE partner_ref='".mysqli_real_escape_string($db, $application['partner_ref'])."'")) < 0.001
+);
+commission_reverse('ORDER-PARTNER-1');
+integration_check(
+    'replayed reversal cannot duplicate the ledger event',
+    (int)scalar($db, "SELECT COUNT(*) FROM m_partner_ledger WHERE order_ref='ORDER-PARTNER-1'") === 2
+);
+
+$payoutSource = commission_record([
+    'ref' => 'ORDER-PARTNER-2',
+    'buyer_id' => 'buyer-2',
+    'buyer_email' => 'buyer2@example.test',
+    'referrer_id' => $application['partner_ref'],
+    'subtotal' => 100.00,
+], true);
+$payout = partner_payout_request('user-partner-1', 'partner@example.test', 'partner-paypal@example.test', 10.00);
+integration_check(
+    'payout request atomically moves available funds into reserve',
+    is_array($payout)
+    && abs((float)scalar($db, "SELECT available FROM m_partner_balances WHERE partner_ref='".mysqli_real_escape_string($db, $application['partner_ref'])."'") - 5.00) < 0.001
+    && abs((float)scalar($db, "SELECT reserved FROM m_partner_balances WHERE partner_ref='".mysqli_real_escape_string($db, $application['partner_ref'])."'") - 10.00) < 0.001
+);
+$approvedPayout = partner_payout_decide((int)$payout['id'], 'finance-operator-1', 'approve', 'Verified payout request.');
+integration_check(
+    'named finance operator can approve a reserved payout',
+    is_array($approvedPayout) && $approvedPayout['status'] === 'approved'
+);
+integration_check(
+    'same operator cannot both approve and record provider payment',
+    partner_payout_decide((int)$payout['id'], 'finance-operator-1', 'paid', 'Attempted same-operator payment.', 'PAYPAL-TEST-001') === null
+    && scalar($db, "SELECT status FROM m_payout_requests WHERE id=".(int)$payout['id']) === 'approved'
+);
+$paidPayout = partner_payout_decide((int)$payout['id'], 'finance-operator-2', 'paid', 'Provider payment verified.', 'PAYPAL-TEST-001');
+integration_check(
+    'different operator records payment with provider evidence',
+    is_array($paidPayout) && $paidPayout['status'] === 'paid'
+    && scalar($db, "SELECT paid_by FROM m_payout_requests WHERE id=".(int)$payout['id']) === 'finance-operator-2'
+    && abs((float)scalar($db, "SELECT reserved FROM m_partner_balances WHERE partner_ref='".mysqli_real_escape_string($db, $application['partner_ref'])."'")) < 0.001
+    && abs((float)scalar($db, "SELECT lifetime_paid FROM m_partner_balances WHERE partner_ref='".mysqli_real_escape_string($db, $application['partner_ref'])."'") - 10.00) < 0.001
+);
+integration_check(
+    'immutable liability ledger reconciles to the partner balance projection',
+    abs(
+        (float)scalar($db, "SELECT COALESCE(SUM(liability_delta),0) FROM m_partner_ledger")
+        - (float)scalar($db, "SELECT COALESCE(SUM(available+reserved),0) FROM m_partner_balances")
+    ) < 0.001
+);
 
 echo $failures === 0 ? "\nLIFECYCLE/PARTNER INTEGRATION PASS\n" : "\n{$failures} LIFECYCLE/PARTNER FAILURE(S)\n";
 exit($failures === 0 ? 0 : 1);

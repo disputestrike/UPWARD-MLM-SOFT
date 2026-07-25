@@ -24,6 +24,13 @@ function partner_program_enabled(){
     && partner_commission_rate() > 0;
 }
 
+function partner_applications_enabled(){
+  return getenv('PARTNER_APPLICATIONS_ENABLED') === '1'
+    && partner_terms_version() !== ''
+    && partner_disclosure_version() !== ''
+    && trim((string)(getenv('PARTNER_APPROVAL_REF') ?: '')) !== '';
+}
+
 function partner_commission_rate(){
   $raw = trim((string)(getenv('COMMISSION_RATE') ?: ''));
   if ($raw === '' || !is_numeric($raw)) return 0.0;
@@ -48,7 +55,7 @@ function partner_profile_for_candidate($candidate){
   if (!$l) return null;
   $terms = partner_terms_version();
   $disclosure = partner_disclosure_version();
-  $stmt = mysqli_prepare($l, "SELECT partner_ref,user_id,partner_type,status,terms_version,disclosure_version
+  $stmt = mysqli_prepare($l, "SELECT id,partner_ref,user_id,partner_type,status,terms_version,disclosure_version
     FROM m_partner_profiles
     WHERE (partner_ref=? OR user_id=?)
       AND status='approved'
@@ -69,6 +76,8 @@ function partner_profile_for_candidate($candidate){
 function partner_user_type($userId){
   $userId = substr(preg_replace('/[^A-Za-z0-9_.-]/', '', (string)$userId), 0, 110);
   if ($userId === '') return '';
+  $profile = partner_profile_for_candidate($userId);
+  if ($profile) return trim((string)$profile['partner_type']) ?: 'affiliate';
   $l = db();
   if (!$l) return '';
   $stmt = mysqli_prepare($l, "SELECT
@@ -86,8 +95,6 @@ function partner_user_type($userId){
 function partner_capture_referral($candidate){
   $profile = partner_profile_for_candidate($candidate);
   if (!$profile) return false;
-  $type = partner_user_type($profile['user_id']);
-  if ($type === '') return false;
   $_SESSION['mref'] = $profile['partner_ref'];
   $secret = (string)(getenv('APP_SECRET') ?: '');
   if (strlen($secret) < 32) return true;
@@ -123,4 +130,151 @@ function partner_attach_order($orderRef){
 
 function partner_profile_for_user($userId){
   return partner_profile_for_candidate($userId);
+}
+
+function partner_application_for_user($userId){
+  $userId = substr(preg_replace('/[^A-Za-z0-9_.-]/', '', (string)$userId), 0, 110);
+  $db = db();
+  if ($userId === '' || !$db) return null;
+  $stmt = mysqli_prepare($db, "SELECT id,partner_ref,user_id,partner_type,status,terms_version,disclosure_version,
+      terms_accepted_at,disclosure_accepted_at,approved_by,approved_at,suspended_at,created_at,updated_at
+    FROM m_partner_profiles WHERE user_id=? LIMIT 1");
+  if (!$stmt) return null;
+  mysqli_stmt_bind_param($stmt, 's', $userId);
+  if (!mysqli_stmt_execute($stmt)) return null;
+  return mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)) ?: null;
+}
+
+function partner_reference_for_user($userId){
+  $userId = substr(preg_replace('/[^A-Za-z0-9_.-]/', '', (string)$userId), 0, 110);
+  $secret = (string)(getenv('APP_SECRET') ?: '');
+  if ($userId === '' || strlen($secret) < 32) return '';
+  return 'UP'.strtoupper(substr(hash_hmac('sha256', $userId, $secret), 0, 12));
+}
+
+function partner_apply($userId, $email){
+  if (!partner_applications_enabled()) return null;
+  $userId = substr(preg_replace('/[^A-Za-z0-9_.-]/', '', (string)$userId), 0, 110);
+  $email = strtolower(trim((string)$email));
+  if ($userId === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return null;
+  $db = db();
+  if (!$db || !mysqli_begin_transaction($db)) return null;
+  try {
+    $stmt = mysqli_prepare($db, "SELECT * FROM m_partner_profiles WHERE user_id=? LIMIT 1 FOR UPDATE");
+    mysqli_stmt_bind_param($stmt, 's', $userId);
+    if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('partner_application_lock_failed');
+    $existing = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    if ($existing && $existing['status'] === 'suspended') {
+      mysqli_commit($db);
+      return $existing;
+    }
+    $terms = partner_terms_version();
+    $disclosure = partner_disclosure_version();
+    if ($existing && $existing['status'] === 'approved'
+        && hash_equals((string)$existing['terms_version'], $terms)
+        && hash_equals((string)$existing['disclosure_version'], $disclosure)) {
+      mysqli_commit($db);
+      return $existing;
+    }
+    $partnerRef = $existing ? (string)$existing['partner_ref'] : partner_reference_for_user($userId);
+    if ($partnerRef === '') throw new RuntimeException('partner_reference_failed');
+    if ($existing) {
+      $profileId = (int)$existing['id'];
+      $update = mysqli_prepare($db, "UPDATE m_partner_profiles
+        SET partner_type='affiliate',status='applied',terms_version=?,disclosure_version=?,
+            terms_accepted_at=NOW(),disclosure_accepted_at=NOW(),
+            approved_by='',approved_at=NULL,suspended_at=NULL,updated_at=NOW()
+        WHERE id=?");
+      mysqli_stmt_bind_param($update, 'ssi', $terms, $disclosure, $profileId);
+      if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) {
+        throw new RuntimeException('partner_reapplication_failed');
+      }
+    } else {
+      $insert = mysqli_prepare($db, "INSERT INTO m_partner_profiles
+        (partner_ref,user_id,partner_type,status,terms_version,disclosure_version,
+         terms_accepted_at,disclosure_accepted_at,created_at,updated_at)
+        VALUES (?,?,'affiliate','applied',?,?,NOW(),NOW(),NOW(),NOW())");
+      mysqli_stmt_bind_param($insert, 'ssss', $partnerRef, $userId, $terms, $disclosure);
+      if (!mysqli_stmt_execute($insert)) throw new RuntimeException('partner_application_failed');
+      $profileId = (int)mysqli_insert_id($db);
+    }
+    $ipHash = hash_hmac('sha256', client_ip(), (string)getenv('APP_SECRET'));
+    $event = mysqli_prepare($db, "INSERT INTO m_partner_terms_events
+      (partner_ref,event_type,terms_version,disclosure_version,actor_id,ip_hash,created_at)
+      VALUES (?,'accepted',?,?,?,?,NOW())");
+    mysqli_stmt_bind_param($event, 'sssss', $partnerRef, $terms, $disclosure, $userId, $ipHash);
+    if (!mysqli_stmt_execute($event)) throw new RuntimeException('partner_acceptance_event_failed');
+    if (!mysqli_commit($db)) throw new RuntimeException('partner_application_commit_failed');
+    return [
+      'id'=>$profileId,
+      'partner_ref'=>$partnerRef,
+      'user_id'=>$userId,
+      'partner_type'=>'affiliate',
+      'status'=>'applied',
+      'terms_version'=>$terms,
+      'disclosure_version'=>$disclosure,
+    ];
+  } catch (Throwable $error) {
+    @mysqli_rollback($db);
+    return null;
+  }
+}
+
+function partner_admin_decide($profileId, $operatorId, $decision){
+  $db = db();
+  $profileId = (int)$profileId;
+  $operatorId = substr(preg_replace('/[^A-Za-z0-9_.-]/', '', (string)$operatorId), 0, 110);
+  $decision = strtolower(trim((string)$decision));
+  if (!$db || $profileId <= 0 || $operatorId === '' || !in_array($decision, ['approve','reject','suspend'], true)) return null;
+  if (!mysqli_begin_transaction($db)) return null;
+  try {
+    $stmt = mysqli_prepare($db, "SELECT * FROM m_partner_profiles WHERE id=? LIMIT 1 FOR UPDATE");
+    mysqli_stmt_bind_param($stmt, 'i', $profileId);
+    if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('partner_decision_lock_failed');
+    $profile = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    if (!$profile) throw new RuntimeException('partner_profile_missing');
+    if ($decision === 'approve') {
+      if (trim((string)(getenv('PARTNER_APPROVAL_REF') ?: '')) === ''
+          || $profile['status'] !== 'applied'
+          || $profile['terms_accepted_at'] === null
+          || $profile['disclosure_accepted_at'] === null
+          || !hash_equals((string)$profile['terms_version'], partner_terms_version())
+          || !hash_equals((string)$profile['disclosure_version'], partner_disclosure_version())) {
+        throw new RuntimeException('partner_approval_evidence_missing');
+      }
+      $update = mysqli_prepare($db, "UPDATE m_partner_profiles
+        SET status='approved',approved_by=?,approved_at=NOW(),suspended_at=NULL,updated_at=NOW()
+        WHERE id=? AND status='applied'");
+      mysqli_stmt_bind_param($update, 'si', $operatorId, $profileId);
+      $eventType = 'approved';
+    } elseif ($decision === 'reject') {
+      if ($profile['status'] !== 'applied') throw new RuntimeException('partner_reject_state_invalid');
+      $update = mysqli_prepare($db, "UPDATE m_partner_profiles
+        SET status='rejected',approved_by='',approved_at=NULL,updated_at=NOW()
+        WHERE id=? AND status='applied'");
+      mysqli_stmt_bind_param($update, 'i', $profileId);
+      $eventType = 'rejected';
+    } else {
+      if ($profile['status'] !== 'approved') throw new RuntimeException('partner_suspend_state_invalid');
+      $update = mysqli_prepare($db, "UPDATE m_partner_profiles
+        SET status='suspended',suspended_at=NOW(),updated_at=NOW()
+        WHERE id=? AND status='approved'");
+      mysqli_stmt_bind_param($update, 'i', $profileId);
+      $eventType = 'suspended';
+    }
+    if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) {
+      throw new RuntimeException('partner_decision_failed');
+    }
+    $event = mysqli_prepare($db, "INSERT INTO m_partner_terms_events
+      (partner_ref,event_type,terms_version,disclosure_version,actor_id,created_at)
+      VALUES (?,?,?,?,?,NOW())");
+    mysqli_stmt_bind_param($event, 'sssss', $profile['partner_ref'], $eventType, $profile['terms_version'], $profile['disclosure_version'], $operatorId);
+    if (!mysqli_stmt_execute($event)) throw new RuntimeException('partner_decision_event_failed');
+    if (!mysqli_commit($db)) throw new RuntimeException('partner_decision_commit_failed');
+    $profile['status'] = $decision === 'approve' ? 'approved' : ($decision === 'suspend' ? 'suspended' : 'rejected');
+    return $profile;
+  } catch (Throwable $error) {
+    @mysqli_rollback($db);
+    return null;
+  }
 }

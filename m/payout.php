@@ -13,21 +13,26 @@ require_login('/m/payout.php');
 $cu = current_user();
 $uid = (string)($cu['user_id'] ?? ''); $email = (string)($cu['email'] ?? '');
 
-$MIN = (float)(getenv('PAYOUT_MIN') ?: 20);
+$MIN = partner_payout_min();
+if ($MIN <= 0) {
+  http_response_code(503);
+  header('Content-Type: text/plain; charset=utf-8');
+  echo 'Affiliate payouts are unavailable until an approved minimum is configured.';
+  exit;
+}
 $l = db();
 
-$amb = commission_customer_stats($uid, $email);
-$wallet = (float)($amb['wallet'] ?? 0);
-
-/* amount already requested but not yet paid is held against the balance */
-function payout_pending_total($l, $uid) {
-  if (!$l) return 0.0; $uid = (string)$uid;
-  $st = mysqli_prepare($l, "SELECT IFNULL(SUM(amount),0) FROM m_payout_requests WHERE user_id=? AND status IN ('requested','approved')");
-  if (!$st) return 0.0; mysqli_stmt_bind_param($st, 's', $uid); mysqli_stmt_execute($st);
-  $r = mysqli_fetch_row(mysqli_stmt_get_result($st)); return $r ? (float)$r[0] : 0.0;
+$partnerProfile = partner_profile_for_user($uid);
+if (!$partnerProfile) {
+  http_response_code(403);
+  header('Content-Type: text/plain; charset=utf-8');
+  echo 'An approved partner profile is required.';
+  exit;
 }
-$pending = payout_pending_total($l, $uid);
-$available = max(0, round($wallet - $pending, 2));
+$amb = commission_customer_stats($uid, $email);
+$wallet = (float)($amb['lifetime_earned'] ?? $amb['earned'] ?? 0);
+$pending = (float)($amb['reserved'] ?? 0);
+$available = (float)($amb['available'] ?? 0);
 
 $msg = ''; $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -40,9 +45,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif ($amt < $MIN) { $err = 'Minimum cash-out is '.money($MIN).'.'; }
     elseif ($amt > $available) { $err = 'That is more than your available balance ('.money($available).').'; }
     else {
-      $st = mysqli_prepare($l, "INSERT INTO m_payout_requests (user_id,email,paypal_email,amount,status) VALUES (?,?,?,?,'requested')");
-      mysqli_stmt_bind_param($st, 'sssd', $uid, $email, $pp, $amt);
-      if (@mysqli_stmt_execute($st)) { $msg = 'Cash-out request received for '.money($amt).'. We&rsquo;ll send it to '.esc($pp).' within 3&ndash;5 business days.'; $pending += $amt; $available = max(0, round($wallet - $pending, 2)); }
+      $request = partner_payout_request($uid, $email, $pp, $amt);
+      if ($request) { $msg = 'Cash-out request received for '.money($amt).'. It is reserved until two-person review is complete.'; $pending += $amt; $available = max(0, round($available - $amt, 2)); }
       else { $err = 'Could not submit your request. Please try again.'; }
     }
   }
@@ -79,7 +83,7 @@ require __DIR__.'/inc/header.php';
         <p style="color:var(--muted);font-size:.92rem">You need at least <b><?= money($MIN) ?></b> available to cash out. Keep sharing your link &mdash; you&rsquo;re at <?= money($available) ?>.</p>
         <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.6rem" href="/m/refer.php">Share &amp; earn</a>
       <?php endif; ?>
-      <p style="font-size:.78rem;color:var(--muted);margin-top:.8rem">Payouts are sent to PayPal within 3&ndash;5 business days. You can also use your balance as store credit at checkout.</p>
+      <p style="font-size:.78rem;color:var(--muted);margin-top:.8rem">Payout requests are reserved immediately, reviewed by two different named operators, and marked paid only with a provider reference.</p>
     </div>
     <div class="acct-card">
       <h3>Payout history</h3>

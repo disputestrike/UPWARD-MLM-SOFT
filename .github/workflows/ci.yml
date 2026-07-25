@@ -108,5 +108,5 @@ jobs:
             exit 1
           fi
           docker exec upward-ci-mysql mysql -uroot -pupward-ci-only upward_ci -Nse \
-            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='upward_ci' AND table_name IN ('m_payment_intents','m_payment_events','m_order_state_events','m_inventory_reservations','m_payment_adjustments','m_financial_actions','m_rate','m_launch_waitlist','m_marketing_consent_events','m_email_queue','m_carts','m_suppress','m_pw_resets','m_email_verify','m_leads','m_promos','m_crm_contacts','m_lifecycle_enrollments','m_lifecycle_events','m_email_provider_events','m_partner_profiles','m_partner_terms_events','m_referral_attributions','m_addresses','m_payout_requests','m_events','m_errors');" \
-            | grep -qx '27'
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='upward_ci' AND table_name IN ('m_payment_intents','m_payment_events','m_order_state_events','m_inventory_reservations','m_payment_adjustments','m_financial_actions','m_rate','m_launch_waitlist','m_marketing_consent_events','m_email_queue','m_carts','m_suppress','m_pw_resets','m_email_verify','m_leads','m_promos','m_crm_contacts','m_lifecycle_enrollments','m_lifecycle_events','m_email_provider_events','m_partner_profiles','m_partner_terms_events','m_referral_attributions','m_partner_ledger','m_partner_balances','m_addresses','m_payout_requests','m_events','m_errors');" \
+            | grep -qx '29'

@@ -127,7 +127,7 @@ require __DIR__.'/inc/header.php';
   <?php if (!$subs): ?>
     <div class="acct-card" style="max-width:560px">
       <h3>No active subscriptions</h3>
-      <p style="color:var(--muted);font-size:.92rem;margin-bottom:.3rem">You don&rsquo;t have any subscriptions yet. Put your essentials on autopilot and save <b style="color:var(--forest)">20%</b> on every order &mdash; skip or cancel anytime.</p>
+      <p style="color:var(--muted);font-size:.92rem;margin-bottom:.3rem">You do not have any recurring orders. Any available option must show the approved price, renewal interval, notice, and cancellation method before enrollment<?= (subscription_discount_percent() ?? 0) > 0 ? ' · current approved savings '.esc(number_format(subscription_discount_percent(),0)).'%' : '' ?>.</p>
       <a class="btn" style="width:100%;justify-content:center;margin-top:.8rem" href="/m/shop.php">Start a subscription</a>
     </div>
   <?php else: ?>

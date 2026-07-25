@@ -1,7 +1,7 @@
 <?php
-/* Parameterized legal pages: /m/legal.php?doc=privacy|terms|returns|shipping
+/* Parameterized legal pages: /m/legal.php?doc=privacy|terms|partner-disclosure|returns|shipping
    Standard DTC baseline — have counsel review before launch. */
-$docs = ['privacy'=>'Privacy Policy','terms'=>'Terms of Service','returns'=>'Returns &amp; Refunds','shipping'=>'Shipping Policy'];
+$docs = ['privacy'=>'Privacy Policy','terms'=>'Terms of Service','partner-disclosure'=>'Partner Disclosure Policy','returns'=>'Returns &amp; Refunds','shipping'=>'Shipping Policy'];
 $d = $_GET['doc'] ?? 'privacy';
 if (!isset($docs[$d])) $d = 'privacy';
 $PTITLE = strip_tags($docs[$d]);
@@ -52,6 +52,18 @@ $EMAIL = 'support@upwardint.com';
     <p>To the extent permitted by law, Upward is not liable for indirect or consequential damages. Nothing here limits rights you have under applicable consumer law.</p>
     <h2>Contact</h2>
     <p><a href="mailto:<?= $EMAIL ?>"><?= $EMAIL ?></a> · <?= $ADDR ?>.</p>
+<?php elseif ($d==='partner-disclosure'): ?>
+    <p>Approved Upward partners must make their relationship clear before or with every endorsement, recommendation, referral link, or other promotional communication.</p>
+    <h2>Clear and conspicuous disclosure</h2>
+    <p>Use plain language a reasonable customer will notice and understand, such as “I may earn a commission if you buy through this link.” Place it with the recommendation—not behind a profile, at the end of a long caption, or only on another page.</p>
+    <h2>Approved statements only</h2>
+    <p>Partners may use only current Upward-approved product, price, availability, quality, and company language. Do not make disease, treatment, guaranteed-outcome, unsupported manufacturing, environmental, or income claims. Do not alter or hide required product notices.</p>
+    <h2>Honest experience</h2>
+    <p>Endorsements must reflect the partner’s honest experience. Material connections, free product, discounts, gifts, commissions, and other incentives must be disclosed. Reviews and testimonials may not be fabricated, purchased, or presented as typical without approved evidence.</p>
+    <h2>Program controls</h2>
+    <p>Self-referrals, cookie stuffing, impersonation, spam, misleading urgency, trademark bidding without written permission, and recruiting claims are prohibited. Upward may suspend attribution while investigating a violation. Refunds, fraud, and disqualified transactions reverse related commission.</p>
+    <h2>Version and contact</h2>
+    <p>The version shown in the application controls acceptance. Questions or potential violations should be sent to <a href="mailto:<?= $EMAIL ?>"><?= $EMAIL ?></a>.</p>
 <?php elseif ($d==='returns'): ?>
     <h2>Return eligibility</h2>
     <p>The return window, product eligibility, and any condition requirements shown at checkout and in the order confirmation control the purchase. Contact support with the order reference before sending an item back. This policy does not limit rights that cannot be waived under applicable law.</p>

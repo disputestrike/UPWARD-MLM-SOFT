@@ -1,84 +1,102 @@
 <?php
-/* Admin dashboard — the WHOLE business: the existing MLM engine + the new D2C store. Real COUNT/SUM only. */
-require __DIR__.'/inc.php'; admin_guard();
+/* Plan A operating dashboard: modern DTC, retention, consent, and liabilities. */
+require_once __DIR__.'/inc.php';
+admin_guard();
 
-$customers    = (int)a_scalar("SELECT COUNT(*) FROM guest_registration");
-$affiliates   = (int)a_scalar("SELECT COUNT(*) FROM user_registration");
-$referred     = (int)a_scalar("SELECT COUNT(*) FROM guest_registration WHERE ref_id<>'' AND ref_id IS NOT NULL");
-$referrers    = (int)a_scalar("SELECT COUNT(DISTINCT ref_id) FROM guest_registration WHERE ref_id<>'' AND ref_id IS NOT NULL");
-$autoships    = (int)a_scalar("SELECT COUNT(*) FROM cart_autoship WHERE status='1'");
-$legacyOrders = (int)a_scalar("SELECT COUNT(*) FROM guest_eshop_purchase_detail");
-$legacySales  = (float)a_scalar("SELECT IFNULL(SUM(price),0) FROM guest_eshop_purchase_detail");
-$custWallet   = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM guest_e_wallet");
-$commRecords  = (int)a_scalar("SELECT COUNT(*) FROM level_income_binary");
+$capturedOrders = (int)a_scalar("SELECT COUNT(*) FROM m_orders WHERE payment_status='captured' AND amount_captured>0");
+$capturedRevenue = (float)a_scalar("SELECT COALESCE(SUM(amount_captured),0) FROM m_orders WHERE payment_status='captured'");
+$refunds = (float)a_scalar("SELECT COALESCE(SUM(amount_refunded),0) FROM m_orders");
+$marketable = (int)a_scalar("SELECT COUNT(*) FROM m_crm_contacts WHERE consent_status='granted' AND suppressed=0");
+$customers = (int)a_scalar("SELECT COUNT(*) FROM m_crm_contacts WHERE paid_order_count>0");
+$emailQueued = (int)a_scalar("SELECT COUNT(*) FROM m_email_queue WHERE status IN ('queued','processing')");
+$emailFailed = (int)a_scalar("SELECT COUNT(*) FROM m_email_queue WHERE status='failed'");
+$partnerLiability = (float)a_scalar("SELECT COALESCE(SUM(available+reserved),0) FROM m_partner_balances");
+$openPayouts = (float)a_scalar("SELECT COALESCE(SUM(amount),0) FROM m_payout_requests WHERE status IN ('requested','approved')");
+$fatalErrors = (int)a_scalar("SELECT COUNT(*) FROM m_errors WHERE created_at>=NOW()-INTERVAL 24 HOUR");
 
-$newOrders  = (int)a_scalar("SELECT COUNT(*) FROM m_orders");
-$newRevenue = (float)a_scalar("SELECT IFNULL(SUM(total),0) FROM m_orders");
-$leads      = (int)a_scalar("SELECT COUNT(*) FROM m_leads");
-$revPending = (int)a_scalar("SELECT COUNT(*) FROM m_reviews WHERE status='pending'");
-$claimsPend = (int)a_scalar("SELECT COUNT(*) FROM m_claims WHERE status='pending'");
-$commEarned = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='earned'");
-$commPend   = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='pending'");
-$emailQ     = a_rows("SELECT status, COUNT(*) c FROM m_email_queue GROUP BY status");
+$cohort = a_rows("SELECT COUNT(*) eligible,
+    COALESCE(SUM(EXISTS(
+      SELECT 1 FROM m_orders second_order
+      WHERE second_order.email=first_order.email
+        AND second_order.payment_status='captured'
+        AND second_order.amount_captured>0
+        AND COALESCE(second_order.paid_at,second_order.created_at)>first_order.first_paid_at
+        AND COALESCE(second_order.paid_at,second_order.created_at)<=DATE_ADD(first_order.first_paid_at,INTERVAL 60 DAY)
+    )),0) repeated
+  FROM (
+    SELECT LOWER(email) email,MIN(COALESCE(paid_at,created_at)) first_paid_at
+    FROM m_orders
+    WHERE payment_status='captured' AND amount_captured>0 AND email LIKE '%@%'
+    GROUP BY LOWER(email)
+  ) first_order
+  WHERE first_order.first_paid_at<=NOW()-INTERVAL 60 DAY");
+$eligible = (int)($cohort[0]['eligible'] ?? 0);
+$repeated = (int)($cohort[0]['repeated'] ?? 0);
+$secondPurchaseRate = $eligible > 0 ? 100 * $repeated / $eligible : 0.0;
 
-$topRef = a_rows("SELECT g.ref_id, COUNT(*) n,
-  (SELECT CONCAT(first_name,' ',last_name) FROM guest_registration r WHERE r.user_id=g.ref_id COLLATE utf8mb3_general_ci LIMIT 1) cnm,
-  (SELECT CONCAT(first_name,' ',last_name) FROM user_registration u WHERE u.user_id=g.ref_id COLLATE utf8mb3_general_ci LIMIT 1) dnm
-  FROM guest_registration g WHERE g.ref_id<>'' AND g.ref_id IS NOT NULL GROUP BY g.ref_id ORDER BY n DESC LIMIT 8");
-$recent = a_rows("SELECT ref,email,total,status FROM m_orders ORDER BY id DESC LIMIT 8");
-$channels = a_rows("SELECT CASE WHEN utm_source IS NULL OR utm_source='' THEN 'direct' ELSE utm_source END src,
-  COUNT(*) n, IFNULL(SUM(total),0) rev FROM m_orders GROUP BY src ORDER BY rev DESC LIMIT 8");
+$recent = a_rows("SELECT ref,total,currency,payment_status,status,created_at
+  FROM m_orders ORDER BY id DESC LIMIT 8");
+$channels = a_rows("SELECT COALESCE(NULLIF(utm_source,''),'direct') source,
+    COUNT(*) orders,COALESCE(SUM(amount_captured),0) revenue
+  FROM m_orders WHERE payment_status='captured'
+  GROUP BY COALESCE(NULLIF(utm_source,''),'direct') ORDER BY revenue DESC LIMIT 8");
+$journeys = a_rows("SELECT program_key,program_version,status,COUNT(*) contacts
+  FROM m_lifecycle_enrollments GROUP BY program_key,program_version,status
+  ORDER BY program_key,program_version,status");
 
-function dcard($label,$val,$sub=''){ echo '<div class="dstat"><div class="dlab">'.esc($label).'</div><div class="dval">'.$val.'</div>'.($sub!==''?'<div class="dsub">'.esc($sub).'</div>':'').'</div>'; }
+function dcard($label,$value,$sub=''){
+  echo '<div class="dstat"><div class="dlab">'.esc($label).'</div><div class="dval">'.$value.'</div>'
+    .($sub!==''?'<div class="dsub">'.esc($sub).'</div>':'').'</div>';
+}
 
 admin_head('Dashboard','dashboard');
-admin_pagehead('Dashboard','One business: your existing members + the new direct-to-consumer store.');
+admin_pagehead('Plan A dashboard','One audience, one evidence gate, one primary KPI: 60-day second purchase.');
 ?>
-<div class="dsec-label">Your network (existing MLM engine)</div>
+<div class="dsec-label">North-star scorecard</div>
 <div class="dgrid">
-  <?php dcard('Customers', number_format($customers), $referred.' referred · '.$referrers.' sponsors'); ?>
-  <?php dcard('Affiliates / Distributors', number_format($affiliates)); ?>
-  <?php dcard('Active autoship subs', number_format($autoships)); ?>
-  <?php dcard('Legacy order lines', number_format($legacyOrders), money($legacySales).' lifetime'); ?>
-  <?php dcard('Customer e-wallet', money($custWallet)); ?>
-  <?php dcard('Commission records', number_format($commRecords)); ?>
+  <?php dcard('60-day second purchase', number_format($secondPurchaseRate,1).'%', $repeated.' of '.$eligible.' eligible customers · internal scale gate 35%'); ?>
+  <?php dcard('Captured orders', number_format($capturedOrders)); ?>
+  <?php dcard('Captured revenue', money($capturedRevenue)); ?>
+  <?php dcard('Refunded', money($refunds)); ?>
+  <?php dcard('Marketable contacts', number_format($marketable), $customers.' captured-order customers'); ?>
+  <?php dcard('Email outbox', number_format($emailQueued), $emailFailed.' terminal failures'); ?>
+  <?php dcard('Partner liability', money($partnerLiability), money($openPayouts).' reserved/open payouts'); ?>
+  <?php dcard('Fatal errors · 24h', number_format($fatalErrors)); ?>
 </div>
-<div class="dsec-label">New direct-to-consumer store</div>
-<div class="dgrid">
-  <?php dcard('New orders', number_format($newOrders)); ?>
-  <?php dcard('New revenue', money($newRevenue)); ?>
-  <?php dcard('Referral commission', money($commEarned), money($commPend).' pending'); ?>
-  <?php dcard('Email leads', number_format($leads)); ?>
-  <?php dcard('Reviews pending', number_format($revPending)); ?>
-  <?php dcard('Claims pending', number_format($claimsPend)); ?>
-  <?php $eq=[]; foreach($emailQ as $r) $eq[]=$r['status'].':'.$r['c']; dcard('Email queue', $eq?implode(' / ',$eq):'0'); ?>
+
+<div class="dpanel" style="margin-top:1.4rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+  <div><h3 style="margin-bottom:.2rem">Release control</h3><p class="adm-muted">Evidence and activation are tracked separately. No dashboard action can enable revenue or messaging.</p></div>
+  <a class="btn btn-teal" href="/m/admin/readiness.php">Open readiness matrix</a>
 </div>
+
 <div class="dcols">
   <div class="dpanel">
-    <h3>Top referrers — your affiliate leaders</h3>
-    <table class="dtable"><tr><th>Sponsor</th><th>Name</th><th>Referred</th></tr>
-    <?php if($topRef): foreach($topRef as $r): ?>
-      <tr><td><a href="/m/admin/customers.php?id=<?= urlencode($r['ref_id']) ?>"><?= esc($r['ref_id']) ?></a></td><td><?= esc(trim($r['cnm']) ?: trim($r['dnm']) ?: '—') ?></td><td><b><?= (int)$r['n'] ?></b></td></tr>
-    <?php endforeach; else: ?><tr><td colspan="3">No referral data.</td></tr><?php endif; ?>
-    </table>
-    <a class="btn btn-out" href="/m/admin/customers.php" style="margin-top:.9rem">All customers &rarr;</a>
-  </div>
-  <div class="dpanel">
-    <h3>Recent new (D2C) orders</h3>
-    <table class="dtable"><tr><th>Ref</th><th>Email</th><th>Total</th><th>Status</th></tr>
-    <?php if($recent): foreach($recent as $o): ?>
-      <tr><td><?= esc($o['ref']) ?></td><td><?= esc($o['email']) ?></td><td><?= money($o['total']) ?></td><td><?= a_pill($o['status']) ?></td></tr>
-    <?php endforeach; else: ?><tr><td colspan="4">No new orders yet — D2C orders land here as the store sells.</td></tr><?php endif; ?>
+    <h3>Recent DTC orders</h3>
+    <table class="dtable"><tr><th>Reference</th><th>Total</th><th>Payment</th><th>Created</th></tr>
+      <?php if ($recent): foreach ($recent as $order): ?><tr>
+        <td><a href="/m/admin/orders.php?id=<?= rawurlencode($order['ref']) ?>"><?= esc($order['ref']) ?></a></td>
+        <td><?= esc($order['currency']).' '.number_format((float)$order['total'],2) ?></td>
+        <td><?= a_pill($order['payment_status']) ?></td><td><?= esc($order['created_at']) ?></td>
+      </tr><?php endforeach; else: ?><tr><td colspan="4">No DTC orders.</td></tr><?php endif; ?>
     </table>
   </div>
   <div class="dpanel">
-    <h3>Top marketing channels</h3>
-    <table class="dtable"><tr><th>Source</th><th>Orders</th><th>Revenue</th></tr>
-    <?php if($channels): foreach($channels as $c): ?>
-      <tr><td><?= esc($c['src']) ?></td><td><?= (int)$c['n'] ?></td><td><?= money($c['rev']) ?></td></tr>
-    <?php endforeach; else: ?><tr><td colspan="3">No channel data yet — orders from UTM-tagged links appear here.</td></tr><?php endif; ?>
+    <h3>Captured acquisition channels</h3>
+    <table class="dtable"><tr><th>Source</th><th>Orders</th><th>Captured revenue</th></tr>
+      <?php if ($channels): foreach ($channels as $channel): ?><tr>
+        <td><?= esc($channel['source']) ?></td><td><?= number_format((int)$channel['orders']) ?></td><td><?= money($channel['revenue']) ?></td>
+      </tr><?php endforeach; else: ?><tr><td colspan="3">No captured channel data.</td></tr><?php endif; ?>
     </table>
-    <p style="margin-top:.7rem;font-size:.8rem;color:#8a8275">Tag ad links with <code>?utm_source=facebook&amp;utm_campaign=spring</code> to see what drives revenue.</p>
   </div>
+</div>
+
+<div class="dpanel" style="margin-top:1.4rem">
+  <h3>Lifecycle enrollments</h3>
+  <table class="dtable"><tr><th>Program</th><th>Status</th><th>Contacts</th></tr>
+    <?php if ($journeys): foreach ($journeys as $journey): ?><tr>
+      <td><?= esc($journey['program_key'].'_'.$journey['program_version']) ?></td>
+      <td><?= a_pill($journey['status']) ?></td><td><?= number_format((int)$journey['contacts']) ?></td>
+    </tr><?php endforeach; else: ?><tr><td colspan="3">No lifecycle enrollments.</td></tr><?php endif; ?>
+  </table>
 </div>
 <?php admin_foot(); ?>

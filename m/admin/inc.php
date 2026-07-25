@@ -111,11 +111,11 @@ function admin_operator_route_allowed($script, $role){
   $role = strtolower((string)$role);
   if ($role === 'admin') return true;
   $routes = [
-    'viewer'=>['dashboard.php'],
-    'support'=>['dashboard.php','orders.php'],
-    'fulfilment'=>['dashboard.php','orders.php'],
-    'finance'=>['dashboard.php','finance.php','financial-actions.php','orders.php'],
-    'marketing'=>['dashboard.php','crm.php'],
+    'viewer'=>['dashboard.php','readiness.php'],
+    'support'=>['dashboard.php','readiness.php','orders.php'],
+    'fulfilment'=>['dashboard.php','readiness.php','orders.php'],
+    'finance'=>['dashboard.php','readiness.php','finance.php','financial-actions.php','payouts.php','orders.php'],
+    'marketing'=>['dashboard.php','readiness.php','crm.php'],
   ];
   return in_array($script, $routes[$role]??[], true);
 }
@@ -128,9 +128,9 @@ function a_rows($sql){ $out=[]; $l=db(); if(!$l) return $out; $q=@mysqli_query($
 function a_pill($status){
   $s = strtolower(trim((string)$status));
   $map = [
-    'approved'=>'ok','active'=>'ok','sent'=>'ok','published'=>'ok','paid'=>'ok','resumed'=>'ok',
-    'pending'=>'warn','queued'=>'warn','reserved'=>'warn','draft'=>'warn','paused'=>'warn','processing'=>'warn',
-    'rejected'=>'bad','failed'=>'bad','cancelled'=>'bad','canceled'=>'bad','error'=>'bad','suppressed'=>'bad',
+    'approved'=>'ok','active'=>'ok','ready'=>'ok','healthy'=>'ok','pass'=>'ok','sent'=>'ok','published'=>'ok','paid'=>'ok','resumed'=>'ok',
+    'pending'=>'warn','queued'=>'warn','reserved'=>'warn','draft'=>'warn','paused'=>'warn','processing'=>'warn','blocked'=>'warn','disabled'=>'warn',
+    'rejected'=>'bad','failed'=>'bad','fail'=>'bad','cancelled'=>'bad','canceled'=>'bad','error'=>'bad','suppressed'=>'bad',
   ];
   $cls = $map[$s] ?? 'neu';
   return '<span class="apill '.$cls.'">'.esc($status===''?'—':$status).'</span>';
@@ -140,11 +140,12 @@ function a_pill($status){
 function a_nav(){
   $items = [
     'Dashboard'     => ['/m/admin/dashboard.php',     'dashboard'],
+    'Release readiness' => ['/m/admin/readiness.php',  'readiness'],
     'Finance'       => ['/m/admin/finance.php',        'finance'],
     'Financial actions' => ['/m/admin/financial-actions.php', 'financial-actions'],
     'Customers'     => ['/m/admin/customers.php',     'customers'],
-    'Affiliates'    => ['/m/admin/affiliates.php',    'affiliates'],
-    'Commission'    => ['/m/admin/commission.php',     'commission'],
+    'Partners'      => ['/m/admin/affiliates.php',    'affiliates'],
+    'Partner earnings' => ['/m/admin/commission.php',  'commission'],
     'Payouts'       => ['/m/admin/payouts.php',         'payouts'],
     'Orders'        => ['/m/admin/orders.php',        'orders'],
     'Products'      => ['/m/admin/products.php',       'products'],

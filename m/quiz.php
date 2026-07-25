@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
   $ids = array_values(array_filter([$primaryId, $bundleId]));
 
-  $payload = ['ok'=>true, 'code'=>'WELCOME10', 'goal'=>$rec['goal'], 'label'=>$rec['label'],
+  $payload = ['ok'=>true, 'goal'=>$rec['goal'], 'label'=>$rec['label'],
               'addIds'=>implode(',', $ids), 'primary'=>null, 'bundle'=>null];
 
   if ($rec['primary']) {

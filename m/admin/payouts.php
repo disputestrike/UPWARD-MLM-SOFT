@@ -1,74 +1,108 @@
 <?php
-/* Admin payouts — fulfil ambassador cash-out requests (m_payout_requests).
-   "Mark paid" debits the member's real wallet + writes a Payout ledger row (audited),
-   then records paid_at. "Reject" releases the hold (payout.php only holds requested/approved). */
+/*
+ * Approved-partner payout control.
+ *
+ * Customer requests reserve funds atomically. One named finance/admin operator
+ * approves; a different named finance/admin operator records an externally
+ * verified provider payment. Rejection releases the reservation.
+ */
 require_once __DIR__.'/inc.php';
-require_once __DIR__.'/../inc/commission.php';   // commission_user_type / commission_wallet_for
+require_once __DIR__.'/../inc/commission.php';
 admin_guard();
 
-$msg = ''; $msgClass = 'ok';
+$operatorId = admin_operator_id();
+if (!payouts_enabled() || $operatorId === '' || !admin_role_allows(['finance','admin'])) {
+  http_response_code(403);
+  admin_head('Payouts', 'payouts');
+  admin_pagehead('Payouts', 'Named finance/admin access and the payout release gate are required.');
+  echo '<div class="adm-panel"><p class="adm-empty">Payout processing is disabled.</p></div>';
+  admin_foot();
+  exit;
+}
+
+$msg = '';
+$error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  $l = db();
-  if (!csrf_ok($_POST['csrf'] ?? '')) { $msg = 'Session expired — please retry.'; $msgClass = 'bad'; }
-  else {
-    $do = $_POST['do'] ?? ''; $id = (int)($_POST['id'] ?? 0);
-    $st = mysqli_prepare($l, "SELECT * FROM m_payout_requests WHERE id=? LIMIT 1");
-    $req = null; if ($st) { mysqli_stmt_bind_param($st, 'i', $id); mysqli_stmt_execute($st); $req = mysqli_fetch_assoc(mysqli_stmt_get_result($st)); }
-    if (!$req) { $msg = 'Request not found.'; $msgClass = 'bad'; }
-    elseif (!in_array($req['status'], ['requested','approved'], true)) { $msg = 'Already '.$req['status'].'.'; $msgClass = 'bad'; }
-    elseif ($do === 'reject') {
-      $st = mysqli_prepare($l, "UPDATE m_payout_requests SET status='rejected' WHERE id=?");
-      mysqli_stmt_bind_param($st, 'i', $id); @mysqli_stmt_execute($st);
-      $msg = 'Request rejected — the amount is back in their available balance.';
-    } elseif ($do === 'paid') {
-      $uid = (string)$req['user_id']; $amt = (float)$req['amount'];
-      $w = commission_wallet_for(commission_user_type($uid) ?: 'guest');
-      $eU = mysqli_real_escape_string($l, $uid);
-      $bal = 0.0; if (($q = @mysqli_query($l, "SELECT IFNULL(SUM(amount),0) FROM {$w['wallet']} WHERE user_id='$eU'")) && ($r = mysqli_fetch_row($q))) $bal = (float)$r[0];
-      if ($bal + 0.001 < $amt) { $msg = 'Wallet balance ('.money($bal).') is below the requested '.money($amt).' — reject or wait.'; $msgClass = 'bad'; }
-      else {
-        @mysqli_query($l, "UPDATE {$w['wallet']} SET amount=amount-$amt WHERE user_id='$eU'");
-        $txn = 'PO'.strtoupper(substr(md5($uid.$id.$amt), 0, 10));
-        $pp  = mysqli_real_escape_string($l, (string)$req['paypal_email']);
-        $desc= mysqli_real_escape_string($l, 'Payout to PayPal '.$req['paypal_email'].' (request #'.$id.')');
-        $today = date('Y-m-d');
-        $cols = "transaction_no,user_id,credit_amt,debit_amt,admin_charge,receiver_id,sender_id,receive_date,ttype,TranDescription,Cause,Remark,invoice_no,product_name,status,ewallet_used_by,current_url";
-        $vals = "'$txn','$eU','0','$amt','0','$eU','ADMIN','$today','Payout','$desc','cash-out','$pp','PO-$id','','0','{$w['label']}','/m/admin/'";
-        if ($w['ledger'] === 'credit_debit') { $cols = str_replace('admin_charge,', 'admin_charge,tds,', $cols); $vals = str_replace("'0','$eU'", "'0','','$eU'", $vals); }
-        @mysqli_query($l, "INSERT INTO {$w['ledger']} ($cols) VALUES ($vals)");
-        $st = mysqli_prepare($l, "UPDATE m_payout_requests SET status='paid', paid_at=NOW() WHERE id=?");
-        mysqli_stmt_bind_param($st, 'i', $id); @mysqli_stmt_execute($st);
-        $msg = 'Marked paid: '.money($amt).' debited from '.esc($uid).'\'s wallet. Now send the money via PayPal to '.esc($req['paypal_email']).'.';
+  if (!csrf_ok($_POST['csrf'] ?? '')) {
+    $error = 'Session expired. Please retry.';
+  } else {
+    $decision = strtolower(trim((string)($_POST['decision'] ?? '')));
+    $requestId = (int)($_POST['id'] ?? 0);
+    $note = trim((string)($_POST['note'] ?? ''));
+    $providerRef = trim((string)($_POST['provider_ref'] ?? ''));
+    if (!in_array($decision, ['approve','reject','paid'], true) || $requestId <= 0) {
+      $error = 'Choose a valid payout action.';
+    } elseif ($decision === 'reject' && ($note === '' || strlen($note) > 500)) {
+      $error = 'A rejection note is required.';
+    } elseif ($decision === 'paid' && (strlen($providerRef) < 6 || strlen($providerRef) > 120)) {
+      $error = 'Enter the provider payment reference.';
+    } else {
+      $result = partner_payout_decide($requestId, $operatorId, $decision, $note, $providerRef);
+      if (!$result) {
+        $error = 'The payout action was blocked. Check its status, balance, and two-person control.';
+      } else {
+        $msg = 'Payout '.$result['request_ref'].' is now '.$result['status'].'.';
       }
     }
   }
 }
 
-$rows = a_rows("SELECT * FROM m_payout_requests ORDER BY FIELD(status,'requested','approved','paid','rejected'), id DESC LIMIT 200");
-$csrf = csrf_token();
+$rows = a_rows("SELECT p.*,b.available,b.reserved
+  FROM m_payout_requests p
+  LEFT JOIN m_partner_balances b ON b.partner_profile_id=p.partner_profile_id
+  ORDER BY FIELD(p.status,'requested','approved','paid','rejected'),p.id DESC LIMIT 200");
+
 admin_head('Payouts', 'payouts');
-admin_pagehead('Payout requests', count($rows).' on file. Mark paid AFTER sending the PayPal payment — it debits the wallet and writes the ledger row.');
-if ($msg) echo '<div class="auth-alert '.($msgClass==='ok'?'adm-ok':'').'">'.$msg.'</div>';
+admin_pagehead('Partner payouts', 'Reserved balances, two-person approval, and provider-reference evidence.');
+if ($msg) echo '<div class="auth-alert adm-ok" style="margin-bottom:1rem">'.esc($msg).'</div>';
+if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($error).'</div>';
 ?>
 <div class="adm-panel">
   <table class="adm-table">
-    <thead><tr><th>#</th><th>Member</th><th>PayPal email</th><th class="r">Amount</th><th>Requested</th><th>Status</th><th class="r">Actions</th></tr></thead>
+    <thead><tr><th>Request</th><th>Partner</th><th>Destination</th><th class="r">Amount</th><th>Status</th><th>Controls</th></tr></thead>
     <tbody>
     <?php if (!$rows): ?>
-      <tr><td colspan="7" class="adm-empty">No payout requests yet. They appear when members cash out from /m/payout.php.</td></tr>
-    <?php else: foreach ($rows as $r): ?>
+      <tr><td colspan="6" class="adm-empty">No payout requests.</td></tr>
+    <?php else: foreach ($rows as $row): ?>
       <tr>
-        <td class="adm-muted">#<?= (int)$r['id'] ?></td>
-        <td><a href="/m/admin/customers.php?id=<?= urlencode($r['user_id']) ?>"><?= esc($r['user_id']) ?></a><br><span class="adm-muted"><?= esc($r['email']) ?></span></td>
-        <td><?= esc($r['paypal_email']) ?></td>
-        <td class="r"><b><?= money($r['amount']) ?></b></td>
-        <td class="adm-muted"><?= esc(date('M j, Y', strtotime($r['created_at']))) ?></td>
-        <td><?= a_pill($r['status']) ?></td>
-        <td class="r adm-actions">
-          <?php if (in_array($r['status'], ['requested','approved'], true)): ?>
-          <form method="post" action="/m/admin/payouts.php" style="display:inline" onsubmit="return confirm('Confirm you have SENT <?= money($r['amount']) ?> to <?= esc($r['paypal_email']) ?> — this debits their wallet.')"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="do" value="paid"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="abtn ok" type="submit">Mark paid</button></form>
-          <form method="post" action="/m/admin/payouts.php" style="display:inline" onsubmit="return confirm('Reject this request?')"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="do" value="reject"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="abtn bad" type="submit">Reject</button></form>
-          <?php elseif ($r['status'] === 'paid' && $r['paid_at']): ?><span class="adm-muted">paid <?= esc(date('M j', strtotime($r['paid_at']))) ?></span><?php endif; ?>
+        <td><?= esc($row['request_ref'] ?: '#'.$row['id']) ?><br><span class="adm-muted"><?= esc($row['created_at']) ?></span></td>
+        <td><?= esc($row['user_id']) ?><br><span class="adm-muted">available <?= money($row['available'] ?? 0) ?> · reserved <?= money($row['reserved'] ?? 0) ?></span></td>
+        <td><?= esc($row['paypal_email']) ?></td>
+        <td class="r"><b><?= esc($row['currency']).' '.number_format((float)$row['amount'], 2) ?></b></td>
+        <td><?= a_pill($row['status']) ?>
+          <?php if ($row['approved_by'] !== ''): ?><br><span class="adm-muted">approved by <?= esc($row['approved_by']) ?></span><?php endif; ?>
+          <?php if ($row['paid_by'] !== ''): ?><br><span class="adm-muted">paid by <?= esc($row['paid_by']) ?></span><?php endif; ?>
+          <?php if ($row['provider_ref'] !== ''): ?><br><span class="adm-muted">provider <?= esc($row['provider_ref']) ?></span><?php endif; ?>
+        </td>
+        <td>
+          <?php if ($row['status'] === 'requested'): ?>
+            <form method="post" action="/m/admin/payouts.php" style="display:grid;gap:.35rem;min-width:210px">
+              <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
+              <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
+              <input name="note" maxlength="500" placeholder="Decision note">
+              <div style="display:flex;gap:.35rem">
+                <button class="abtn ok" name="decision" value="approve" type="submit">Approve reserve</button>
+                <button class="abtn bad" name="decision" value="reject" type="submit">Reject</button>
+              </div>
+            </form>
+          <?php elseif ($row['status'] === 'approved'): ?>
+            <?php if (!hash_equals((string)$row['approved_by'], $operatorId)): ?>
+              <form method="post" action="/m/admin/payouts.php" style="display:grid;gap:.35rem;min-width:210px">
+                <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
+                <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
+                <input name="provider_ref" maxlength="120" placeholder="Provider payment reference" required>
+                <input name="note" maxlength="500" placeholder="Optional payment note">
+                <div style="display:flex;gap:.35rem">
+                  <button class="abtn ok" name="decision" value="paid" type="submit">Record paid</button>
+                  <button class="abtn bad" name="decision" value="reject" type="submit">Release</button>
+                </div>
+              </form>
+            <?php else: ?>
+              <span class="adm-muted">A different finance/admin operator must record payment.</span>
+            <?php endif; ?>
+          <?php else: ?>
+            <span class="adm-muted"><?= esc($row['decision_note'] ?: 'Complete') ?></span>
+          <?php endif; ?>
         </td>
       </tr>
     <?php endforeach; endif; ?>

@@ -5,15 +5,13 @@
 require_once __DIR__.'/inc.php';
 admin_guard();
 
-$PAID = "('paid','processing','shipped','delivered')";
-
-$revPaid    = (float)a_scalar("SELECT IFNULL(SUM(total),0) FROM m_orders WHERE status IN $PAID");
-$nPaid      = (int)  a_scalar("SELECT COUNT(*) FROM m_orders WHERE status IN $PAID");
+$revPaid    = (float)a_scalar("SELECT COALESCE(SUM(amount_captured),0) FROM m_orders WHERE amount_captured>0");
+$nPaid      = (int)  a_scalar("SELECT COUNT(*) FROM m_orders WHERE amount_captured>0");
 $revReserved= (float)a_scalar("SELECT IFNULL(SUM(total),0) FROM m_orders WHERE status IN ('reserved','awaiting_payment')");
 $nReserved  = (int)  a_scalar("SELECT COUNT(*) FROM m_orders WHERE status IN ('reserved','awaiting_payment')");
-$revRefund  = (float)a_scalar("SELECT IFNULL(SUM(total),0) FROM m_orders WHERE status IN ('refunded','cancelled')");
+$revRefund  = (float)a_scalar("SELECT COALESCE(SUM(amount_refunded),0) FROM m_orders");
 $aov        = $nPaid > 0 ? $revPaid / $nPaid : 0;
-$rev30      = (float)a_scalar("SELECT IFNULL(SUM(total),0) FROM m_orders WHERE status IN $PAID AND created_at >= (NOW() - INTERVAL 30 DAY)");
+$rev30      = (float)a_scalar("SELECT COALESCE(SUM(amount_captured),0) FROM m_orders WHERE amount_captured>0 AND COALESCE(paid_at,created_at) >= (NOW() - INTERVAL 30 DAY)");
 
 $commPend   = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='pending'");
 $commEarn   = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='earned'");
@@ -22,33 +20,33 @@ $commRev    = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions W
 $payoutReq  = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_payout_requests WHERE status IN ('requested','approved')");
 $nPayoutReq = (int)  a_scalar("SELECT COUNT(*) FROM m_payout_requests WHERE status IN ('requested','approved')");
 
-$taxCollected = (float)a_scalar("SELECT IFNULL(SUM(tax),0) FROM m_orders WHERE status IN $PAID");
+$taxCollected = (float)a_scalar("SELECT COALESCE(SUM(tax),0) FROM m_orders WHERE amount_captured>0");
 $errors7d = (int)a_scalar("SELECT COUNT(*) FROM m_errors WHERE created_at >= (NOW() - INTERVAL 7 DAY)");
 $subActive  = (int)  a_scalar("SELECT COUNT(*) FROM m_subscriptions WHERE status='active'");
-$subRunRate = (float)a_scalar("SELECT IFNULL(SUM(price*qty*0.8),0) FROM m_subscriptions WHERE status='active'"); // 20% S&S price
+$subRunRate = (float)a_scalar("SELECT COALESCE(SUM(price*qty),0) FROM m_subscriptions WHERE status='active'");
 
-$byDay = a_rows("SELECT DATE(created_at) d, COUNT(*) n, IFNULL(SUM(total),0) rev FROM m_orders
-  WHERE status IN $PAID AND created_at >= (NOW() - INTERVAL 30 DAY) GROUP BY DATE(created_at) ORDER BY d DESC LIMIT 30");
+$byDay = a_rows("SELECT DATE(COALESCE(paid_at,created_at)) d, COUNT(*) n, COALESCE(SUM(amount_captured),0) rev FROM m_orders
+  WHERE amount_captured>0 AND COALESCE(paid_at,created_at) >= (NOW() - INTERVAL 30 DAY) GROUP BY DATE(COALESCE(paid_at,created_at)) ORDER BY d DESC LIMIT 30");
 $byChan = a_rows("SELECT CASE WHEN utm_source IS NULL OR utm_source='' THEN 'direct' ELSE utm_source END src,
-  COUNT(*) n, IFNULL(SUM(total),0) rev FROM m_orders WHERE status IN $PAID GROUP BY src ORDER BY rev DESC LIMIT 10");
+  COUNT(*) n, COALESCE(SUM(amount_captured),0) rev FROM m_orders WHERE amount_captured>0 GROUP BY src ORDER BY rev DESC LIMIT 10");
 $topProducts = a_rows("SELECT oi.name, SUM(oi.qty) qty, IFNULL(SUM(oi.qty*oi.price),0) rev
-  FROM m_order_items oi JOIN m_orders o ON o.id=oi.order_id AND o.status IN $PAID
+  FROM m_order_items oi JOIN m_orders o ON o.id=oi.order_id AND o.amount_captured>0
   GROUP BY oi.name ORDER BY rev DESC LIMIT 10");
 
 function fcard($label,$val,$sub=''){ echo '<div class="dstat"><div class="dlab">'.esc($label).'</div><div class="dval">'.$val.'</div>'.($sub!==''?'<div class="dsub">'.esc($sub).'</div>':'').'</div>'; }
 
 admin_head('Finance','finance');
-admin_pagehead('Finance','Real collected revenue, liabilities, and what drives them. Paid = paid/processing/shipped/delivered.');
+admin_pagehead('Finance','Provider-captured amounts, recorded refunds, liabilities, and the channels that drive them.');
 ?>
 <div class="dstats">
-  <?php fcard('Revenue (paid)', money($revPaid), $nPaid.' paid orders'); ?>
+  <?php fcard('Gross captured', money($revPaid), $nPaid.' captured orders'); ?>
   <?php fcard('Last 30 days', money($rev30)); ?>
   <?php fcard('Avg order value', money($aov)); ?>
   <?php fcard('Reserved (unpaid)', money($revReserved), $nReserved.' orders — not collected'); ?>
-  <?php fcard('Refunded/cancelled', money($revRefund)); ?>
+  <?php fcard('Provider refunds', money($revRefund)); ?>
 </div>
 <div class="dstats" style="margin-top:14px">
-  <?php fcard('Commission owed (earned)', money($commEarn), 'credited to wallets'); ?>
+  <?php fcard('Partner commission liability', money($commEarn), 'immutable ledger · atomic balance projection'); ?>
   <?php fcard('Commission pending', money($commPend), 'earns when orders are paid'); ?>
   <?php fcard('Commission reversed', money($commRev)); ?>
   <?php fcard('Payout requests open', money($payoutReq), $nPayoutReq.' requests to fulfil'); ?>
@@ -59,7 +57,7 @@ admin_pagehead('Finance','Real collected revenue, liabilities, and what drives t
 
 <div class="dcols" style="margin-top:1.4rem">
   <div class="dpanel">
-    <h3>Revenue by channel (paid orders)</h3>
+    <h3>Captured revenue by channel</h3>
     <table class="dtable"><tr><th>Source</th><th class="r">Orders</th><th class="r">Revenue</th></tr>
     <?php if($byChan): foreach($byChan as $c): ?>
       <tr><td><?= esc($c['src']) ?></td><td class="r"><?= (int)$c['n'] ?></td><td class="r"><?= money($c['rev']) ?></td></tr>
@@ -76,7 +74,7 @@ admin_pagehead('Finance','Real collected revenue, liabilities, and what drives t
   </div>
 </div>
 <div class="dpanel" style="margin-top:1.4rem">
-  <h3>Paid revenue by day (last 30)</h3>
+  <h3>Captured revenue by day (last 30)</h3>
   <table class="dtable"><tr><th>Date</th><th class="r">Orders</th><th class="r">Revenue</th></tr>
   <?php if($byDay): foreach($byDay as $d): ?>
     <tr><td><?= esc($d['d']) ?></td><td class="r"><?= (int)$d['n'] ?></td><td class="r"><?= money($d['rev']) ?></td></tr>

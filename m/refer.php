@@ -5,6 +5,7 @@ public_storefront_guard();
 require_once __DIR__.'/inc/commission.php';
 $user = current_user();
 $profile = $user ? partner_profile_for_user($user['user_id'] ?? '') : null;
+$application = $user ? partner_application_for_user($user['user_id'] ?? '') : null;
 $rate = $profile ? round(commission_rate() * 100, 2) : 0;
 $link = $profile ? canonical_base_url().'/m/register.php?ref='.rawurlencode($profile['partner_ref']) : '';
 $stats = $profile
@@ -22,7 +23,11 @@ require __DIR__.'/inc/header.php';
     <?php else: ?>
       <h1>Partner access is approval-only.</h1>
       <p class="lead" style="max-width:44rem">Creating a customer account does not create a commission entitlement. Partner links become active only after application review, acceptance of the current terms and disclosure policy, and written approval by Upward.</p>
-      <?php if (!$user): ?><div class="cta2" style="margin-top:1rem"><a class="btn btn-out" href="/m/login.php?next=%2Fm%2Frefer.php">Sign in</a></div><?php endif; ?>
+      <div class="cta2" style="margin-top:1rem">
+        <?php if (!$user): ?><a class="btn btn-out" href="/m/login.php?next=%2Fm%2Frefer.php">Sign in</a>
+        <?php elseif ($application): ?><a class="btn btn-out" href="/m/partner-apply.php">Application: <?= esc(ucfirst((string)$application['status'])) ?></a>
+        <?php elseif (partner_applications_enabled()): ?><a class="btn btn-out" href="/m/partner-apply.php">Apply for review</a><?php endif; ?>
+      </div>
     <?php endif; ?>
   </div>
 </section>
@@ -32,7 +37,7 @@ require __DIR__.'/inc/header.php';
     <div class="amb-cell"><b><?= (int)$stats['referred'] ?></b><span>attributed customers</span></div>
     <div class="amb-cell"><b><?= money($stats['earned']) ?></b><span>earned ledger</span></div>
     <div class="amb-cell"><b><?= money($stats['pending']) ?></b><span>pending review</span></div>
-    <div class="amb-cell"><b><?= money($stats['wallet']) ?></b><span>wallet balance</span></div>
+    <div class="amb-cell"><b><?= money($stats['available']) ?></b><span>available balance</span></div>
   </div>
   <p style="text-align:center;color:var(--muted);font-size:.86rem;margin-top:.8rem">Eligibility is checked again at payment capture. Refunds and disqualified transactions reverse related commission.</p>
 </div></section>

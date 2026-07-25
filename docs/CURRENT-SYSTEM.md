@@ -18,6 +18,10 @@ Status date: 2026-07-24
   operations dashboard.
 - Approval-only partner profiles with exact terms/disclosure version matching,
   first-party attribution, and no default rate or discount.
+- Immutable partner earnings/reversal events, atomic balance projection,
+  reserved payout requests, and two-person provider-payment completion.
+- A read-only admin release matrix that separates evidence readiness from
+  feature activation.
 - All modern support-table DDL moved to blocking pre-deploy migrations; web
   requests perform no `CREATE TABLE` or `ALTER TABLE`.
 
@@ -60,6 +64,7 @@ These remain off until their individual evidence gates pass:
 - `IMPACT_PROGRAM_ENABLED`
 - `SUBSCRIPTIONS_ENABLED`
 - `COMMISSIONS_ENABLED`
+- `PARTNER_APPLICATIONS_ENABLED`
 - `PARTNER_PROGRAM_ENABLED`
 - `PAYOUTS_ENABLED`
 - `CONCIERGE_ENABLED`
@@ -70,6 +75,10 @@ These remain off until their individual evidence gates pass:
 Marketing also requires an exact `APPROVED_MARKETING_PROGRAMS` allowlist.
 Partner eligibility also requires exact current terms/disclosure versions and
 an explicit `COMMISSION_RATE`.
+
+The admin readiness matrix additionally expects stable evidence references for
+product, claims, pricing, fulfillment, legal, tax, support, payment sandbox,
+email, partners, payouts, and subscriptions. A reference never enables a flag.
 
 ## External blockers
 

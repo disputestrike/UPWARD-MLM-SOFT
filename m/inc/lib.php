@@ -21,6 +21,7 @@ function checkout_enabled(){ return (string)(getenv('CHECKOUT_ENABLED') ?: '') =
 function payouts_enabled(){ return (string)(getenv('PAYOUTS_ENABLED') ?: '') === '1'; }
 function commissions_enabled(){ return (string)(getenv('COMMISSIONS_ENABLED') ?: '') === '1'; }
 function promotions_enabled(){ return (string)(getenv('PROMOTIONS_ENABLED') ?: '') === '1'; }
+function impact_program_enabled(){ return (string)(getenv('IMPACT_PROGRAM_ENABLED') ?: '') === '1'; }
 function public_product_ids(){
   $raw = trim((string)(getenv('PUBLIC_PRODUCT_IDS') ?: ''));
   if ($raw === '') return [];
@@ -120,7 +121,6 @@ if (PHP_SAPI !== 'cli') register_shutdown_function(function(){
   if (!$e || !in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) return;
   try {
     $l = db(); if (!$l) return;
-    @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_errors (id INT AUTO_INCREMENT PRIMARY KEY, url VARCHAR(300), message VARCHAR(500), file VARCHAR(300), line INT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, KEY k_created(created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $st = @mysqli_prepare($l, "INSERT INTO m_errors (url,message,file,line) VALUES (?,?,?,?)");
     if ($st) {
       $u = substr((string)($_SERVER['REQUEST_URI'] ?? 'cli'), 0, 300);

@@ -12,11 +12,10 @@ if (isset($_GET['code'])) {
   if (in_array($c, $VALID_CODES, true)) { $_SESSION['mcode'] = $c; unset($_SESSION['mcode_err']); }
   elseif ($c !== '' && function_exists('promo_lookup') && promo_lookup($c)) { $_SESSION['mcode'] = $c; unset($_SESSION['mcode_err']); }
   else {
-    /* An ambassador's member ID doubles as a promo code: it attributes the sale's
-       commission to them AND gives the friend an automatic welcome discount (cart_compute). */
-    require_once __DIR__.'/inc/commission.php';
-    if ($c !== '' && commission_user_type($c) !== '' && strcasecmp($c, (string)($_SESSION['m_uid'] ?? '')) !== 0) {
-      $_SESSION['mref'] = $c; unset($_SESSION['mcode_err'], $_SESSION['mcode']);
+    /* Only a currently approved partner code can create attribution. */
+    require_once __DIR__.'/inc/partners.php';
+    if ($c !== '' && partner_capture_referral($c)) {
+      unset($_SESSION['mcode_err'], $_SESSION['mcode']);
     } else { $_SESSION['mcode_err'] = $c ?: '1'; unset($_SESSION['mcode']); }
   }
   header('Location: /m/cart.php'); exit;

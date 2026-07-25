@@ -62,6 +62,13 @@ admin_access_check(
     && !admin_operator_route_allowed('products.php', 'finance')
 );
 admin_access_check(
+    'marketing is limited to aggregate CRM and dashboard',
+    admin_operator_route_allowed('crm.php', 'marketing')
+    && admin_operator_route_allowed('dashboard.php', 'marketing')
+    && !admin_operator_route_allowed('broadcast.php', 'marketing')
+    && !admin_operator_route_allowed('leads.php', 'marketing')
+);
+admin_access_check(
     'admin can access all admin routes',
     admin_operator_route_allowed('products.php', 'admin')
     && admin_operator_route_allowed('financial-actions.php', 'admin')

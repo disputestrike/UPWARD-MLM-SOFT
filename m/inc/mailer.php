@@ -1,432 +1,850 @@
 <?php
-/* Upward lifecycle email engine.
-   - Sends via Resend (env RESEND_API_KEY + RESEND_FROM). No key => emails stay queued (held), nothing lost.
-   - MySQL-backed outbox (m_email_queue) + cart snapshots (m_carts) + suppression (m_suppress) + resets (m_pw_resets).
-   - Always-on flows: welcome, abandoned-cart, password reset.
-   - Scan flows (replenishment, win-back) run only when env LIFECYCLE_SCANS=1, so we never blast the legacy test accounts by accident. */
+/*
+ * Consent-first lifecycle email and CRM foundation.
+ *
+ * Safety model:
+ * - Tables are provisioned only by versioned migrations.
+ * - Marketing requires a latest affirmative consent event, no suppression,
+ *   LIFECYCLE_SCANS for scanned journeys, and an explicitly approved program.
+ * - External delivery requires EMAIL_SENDING_ENABLED=1 plus valid Resend config.
+ * - Transactional messages bypass marketing consent, but not the master send gate.
+ * - Provider idempotency and webhook replay protection are durable in MySQL.
+ */
 require_once __DIR__.'/lib.php';
 
 function app_url(){
   return canonical_base_url();
 }
+
 function _app_secret(){
   $secret = (string)(getenv('APP_SECRET') ?: '');
   return strlen($secret) >= 32 ? $secret : '';
 }
+
+function email_normalize($email){
+  $email = strtolower(trim((string)$email));
+  return filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '';
+}
+
 function unsub_token($email){
   $secret = _app_secret();
-  return $secret === '' ? '' : substr(hash_hmac('sha256', strtolower($email), $secret), 0, 20);
+  $email = email_normalize($email);
+  return ($secret === '' || $email === '') ? '' : hash_hmac('sha256', 'unsubscribe|'.$email, $secret);
 }
+
 function unsub_url($email){
-  $base = app_url(); $token = unsub_token($email);
-  return ($base === '' || $token === '') ? '' : $base.'/m/unsub.php?e='.rawurlencode($email).'&t='.$token;
-}
-function mail_is_transactional($flow){
-  return in_array((string)$flow, ['order_confirmation','order_reserved','shipping','password_reset','verify','payout'], true);
+  $base = app_url();
+  $email = email_normalize($email);
+  $token = unsub_token($email);
+  return ($base === '' || $email === '' || $token === '')
+    ? ''
+    : $base.'/unsubscribe.php?e='.rawurlencode($email).'&t='.rawurlencode($token);
 }
 
 function mailer_db(){
-  static $ready = false; $l = db(); if (!$l) return null;
-  if ($ready) return $l;
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_email_queue (
-    id INT AUTO_INCREMENT PRIMARY KEY, to_email VARCHAR(190) NOT NULL, to_name VARCHAR(190) DEFAULT '',
-    flow VARCHAR(40) NOT NULL, subject VARCHAR(255) NOT NULL, html MEDIUMTEXT NOT NULL,
-    status VARCHAR(20) DEFAULT 'queued', attempts INT DEFAULT 0, dedupe_key VARCHAR(190) DEFAULT NULL,
-    provider_id VARCHAR(190) DEFAULT NULL, error VARCHAR(500) DEFAULT NULL, claimed_at DATETIME DEFAULT NULL,
-    scheduled_at DATETIME DEFAULT CURRENT_TIMESTAMP, sent_at DATETIME DEFAULT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_dedupe (dedupe_key), KEY k_status (status)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  $queueCols = []; if (($qc = @mysqli_query($l, "SHOW COLUMNS FROM m_email_queue"))) while ($qr = mysqli_fetch_assoc($qc)) $queueCols[$qr['Field']] = 1;
-  if (!isset($queueCols['claimed_at'])) @mysqli_query($l, "ALTER TABLE m_email_queue ADD COLUMN claimed_at DATETIME DEFAULT NULL");
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_carts (
-    id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(190) NOT NULL, name VARCHAR(190) DEFAULT '',
-    items_json TEXT NOT NULL, subtotal DECIMAL(10,2) DEFAULT 0, status VARCHAR(20) DEFAULT 'active', reminded TINYINT DEFAULT 0,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_email (email)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_suppress (
-    email VARCHAR(190) NOT NULL PRIMARY KEY, created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_pw_resets (
-    id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(190) NOT NULL, token CHAR(64) NOT NULL,
-    used TINYINT DEFAULT 0, expires_at DATETIME NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, KEY k_token (token)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  $ready = true; return $l;
+  /* All schema is owned by database/migrations. Request traffic performs no DDL. */
+  return db();
+}
+
+function mail_is_transactional($flow){
+  return in_array((string)$flow, [
+    'order_confirmation',
+    'order_reserved',
+    'shipping',
+    'password_reset',
+    'verify',
+    'payout',
+  ], true);
+}
+
+function mail_program($flow){
+  $programs = [
+    'welcome' => ['brand_welcome','v1','day_0'],
+    'welcome2' => ['brand_welcome','v1','day_3'],
+    'welcome3' => ['brand_welcome','v1','day_10'],
+    'abandoned_cart' => ['abandoned_cart','v1','reminder_1'],
+    'replenishment' => ['replenishment','v1','reminder_1'],
+    'winback' => ['winback','v1','return_1'],
+    'review_request' => ['review_request','v1','request_1'],
+    'birthday' => ['birthday','v1','note_1'],
+    'broadcast' => ['broadcast','v1','one_off'],
+  ];
+  return $programs[(string)$flow] ?? ['transactional','v1',(string)$flow];
+}
+
+function mail_program_identifier($programKey, $programVersion){
+  return strtolower(trim((string)$programKey)).'_'.strtolower(trim((string)$programVersion));
+}
+
+function approved_marketing_programs(){
+  $raw = strtolower((string)(getenv('APPROVED_MARKETING_PROGRAMS') ?: ''));
+  $out = [];
+  foreach (preg_split('/[\s,]+/', $raw, -1, PREG_SPLIT_NO_EMPTY) as $item) {
+    $item = preg_replace('/[^a-z0-9_:-]/', '', $item);
+    if ($item !== '') $out[$item] = true;
+  }
+  return $out;
+}
+
+function marketing_program_approved($programKey, $programVersion='v1'){
+  $approved = approved_marketing_programs();
+  $key = strtolower(trim((string)$programKey));
+  $version = strtolower(trim((string)$programVersion));
+  return isset($approved[$key.'_'.$version])
+    || isset($approved[$key.':'.$version]);
+}
+
+function email_sending_enabled(){
+  return getenv('EMAIL_SENDING_ENABLED') === '1';
+}
+
+function crm_sync_contact($email, $name='', $source='', $stage='lead'){
+  $l = mailer_db();
+  $email = email_normalize($email);
+  if (!$l || $email === '') return false;
+  $name = trim((string)$name);
+  $parts = preg_split('/\s+/', $name, 2);
+  $first = substr((string)($parts[0] ?? ''), 0, 120);
+  $last = substr((string)($parts[1] ?? ''), 0, 120);
+  $source = substr(trim((string)$source), 0, 80);
+  $stage = in_array($stage, ['lead','customer','subscriber','lapsed'], true) ? $stage : 'lead';
+  $stmt = mysqli_prepare($l, "INSERT INTO m_crm_contacts
+    (email,first_name,last_name,source,stage,first_seen_at,last_seen_at)
+    VALUES (?,?,?,?,?,NOW(),NOW())
+    ON DUPLICATE KEY UPDATE
+      first_name=IF(VALUES(first_name)<>'',VALUES(first_name),first_name),
+      last_name=IF(VALUES(last_name)<>'',VALUES(last_name),last_name),
+      source=IF(source='',VALUES(source),source),
+      stage=CASE
+        WHEN stage IN ('customer','subscriber') THEN stage
+        WHEN VALUES(stage) IN ('customer','subscriber') THEN VALUES(stage)
+        ELSE stage
+      END,
+      last_seen_at=NOW()");
+  if (!$stmt) return false;
+  mysqli_stmt_bind_param($stmt, 'sssss', $email, $first, $last, $source, $stage);
+  return (bool)mysqli_stmt_execute($stmt);
+}
+
+function crm_set_consent($email, $status){
+  $l = mailer_db();
+  $email = email_normalize($email);
+  $status = in_array($status, ['granted','withdrawn','suppressed','complained'], true) ? $status : 'unknown';
+  if (!$l || $email === '') return false;
+  crm_sync_contact($email);
+  $suppressed = $status === 'granted' ? 0 : 1;
+  $stmt = mysqli_prepare($l, "UPDATE m_crm_contacts
+    SET consent_status=?, consent_updated_at=NOW(), suppressed=?, last_seen_at=NOW()
+    WHERE email=?");
+  if (!$stmt) return false;
+  mysqli_stmt_bind_param($stmt, 'sis', $status, $suppressed, $email);
+  return (bool)mysqli_stmt_execute($stmt);
 }
 
 function is_suppressed($email){
-  $l = mailer_db(); if (!$l) return false;
-  $st = mysqli_prepare($l, "select 1 from m_suppress where email=? limit 1");
-  $e = strtolower(trim($email)); mysqli_stmt_bind_param($st, 's', $e); mysqli_stmt_execute($st);
-  return (bool)mysqli_fetch_row(mysqli_stmt_get_result($st));
-}
-function suppress_email($email){
-  $l = mailer_db(); if (!$l) return; $e = strtolower(trim($email));
-  $st = mysqli_prepare($l, "insert ignore into m_suppress (email) values (?)"); mysqli_stmt_bind_param($st, 's', $e); @mysqli_stmt_execute($st);
-  $flows = "'order_confirmation','order_reserved','shipping','password_reset','verify','payout'";
-  $cancel = mysqli_prepare($l, "update m_email_queue set status='suppressed', error='recipient opted out' where to_email=? and status in ('queued','processing') and flow not in ($flows)");
-  if ($cancel) { mysqli_stmt_bind_param($cancel, 's', $e); @mysqli_stmt_execute($cancel); }
-}
-function unsuppress_email($email){
-  $l = mailer_db(); if (!$l) return; $e = strtolower(trim($email));
-  $st = mysqli_prepare($l, "delete from m_suppress where email=?"); mysqli_stmt_bind_param($st, 's', $e); @mysqli_stmt_execute($st);
+  $l = mailer_db();
+  $email = email_normalize($email);
+  if (!$l || $email === '') return true;
+  $stmt = mysqli_prepare($l, "SELECT 1 FROM m_suppress WHERE email=? LIMIT 1");
+  if (!$stmt) return true;
+  mysqli_stmt_bind_param($stmt, 's', $email);
+  if (!mysqli_stmt_execute($stmt)) return true;
+  return (bool)mysqli_fetch_row(mysqli_stmt_get_result($stmt));
 }
 
-/* ---------------- marketing consent (GDPR/CCPA audit trail) ----------------
-   Append-only ledger of every opt-in / opt-out, with source + IP + timestamp.
-   Reflects the latest choice into m_suppress so sends honour it automatically. */
+function suppress_email($email, $reason='recipient_request', $source=''){
+  $l = mailer_db();
+  $email = email_normalize($email);
+  if (!$l || $email === '') return false;
+  $reason = substr(preg_replace('/[^a-z0-9_.-]/', '_', strtolower((string)$reason)), 0, 80);
+  $source = substr(preg_replace('/[^a-zA-Z0-9_.:-]/', '_', (string)$source), 0, 80);
+  if ($reason === '') $reason = 'recipient_request';
+  $stmt = mysqli_prepare($l, "INSERT INTO m_suppress (email,reason,source,created_at,updated_at)
+    VALUES (?,?,?,NOW(),NOW())
+    ON DUPLICATE KEY UPDATE reason=VALUES(reason),source=VALUES(source),updated_at=NOW()");
+  if (!$stmt) return false;
+  mysqli_stmt_bind_param($stmt, 'sss', $email, $reason, $source);
+  $ok = (bool)mysqli_stmt_execute($stmt);
+  $cancel = mysqli_prepare($l, "UPDATE m_email_queue
+    SET status='suppressed',delivery_status='suppressed',error='marketing suppressed',claimed_at=NULL
+    WHERE to_email=? AND message_kind='marketing' AND status IN ('queued','processing')");
+  if ($cancel) {
+    mysqli_stmt_bind_param($cancel, 's', $email);
+    mysqli_stmt_execute($cancel);
+  }
+  crm_set_consent($email, in_array($reason, ['complaint','complained'], true) ? 'complained' : 'suppressed');
+  return $ok;
+}
+
+function unsuppress_email($email){
+  $l = mailer_db();
+  $email = email_normalize($email);
+  if (!$l || $email === '') return false;
+  /*
+   * A new opt-in may reverse a recipient-request suppression. Provider safety
+   * suppressions (bounce/complaint) require an operator/provider resolution.
+   */
+  $stmt = mysqli_prepare($l, "DELETE FROM m_suppress
+    WHERE email=? AND reason IN ('recipient_request','withdrawn','legacy_opt_out')");
+  if (!$stmt) return false;
+  mysqli_stmt_bind_param($stmt, 's', $email);
+  return (bool)mysqli_stmt_execute($stmt);
+}
+
 function consent_record($email, $granted, $source=''){
-  $l = mailer_db(); if (!$l) return false;
-  $e = strtolower(trim((string)$email)); if ($e === '' || strpos($e, '@') === false) return false;
-  /* Shares the m_consent ledger already used by the quiz (email, channel, source, consented). */
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_consent (
-    id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(190) NULL, channel VARCHAR(10) NULL,
-    source VARCHAR(80) NULL, consented TINYINT DEFAULT 1, created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  $have = []; if (($c = @mysqli_query($l, "SHOW COLUMNS FROM m_consent"))) while ($r = mysqli_fetch_assoc($c)) $have[$r['Field']] = 1;
-  if (!isset($have['ip'])) @mysqli_query($l, "ALTER TABLE m_consent ADD COLUMN ip VARCHAR(45) DEFAULT ''");
-  $g = $granted ? 1 : 0; $src = substr((string)$source, 0, 80);
-  $ip = substr(client_ip(), 0, 45);
-  $st = mysqli_prepare($l, "insert into m_consent (email,channel,source,consented,ip) values (?,'email',?,?,?)");
-  if ($st) { mysqli_stmt_bind_param($st, 'ssis', $e, $src, $g, $ip); @mysqli_stmt_execute($st); }
-  if ($g) unsuppress_email($e); else suppress_email($e);   // honour the latest choice on future sends
+  $l = mailer_db();
+  $email = email_normalize($email);
+  $secret = _app_secret();
+  if (!$l || $email === '' || $secret === '') return false;
+  $source = substr(preg_replace('/[^a-zA-Z0-9_.:-]/', '_', (string)$source), 0, 80);
+  if ($source === '') $source = 'unspecified';
+  $action = $granted ? 'granted' : 'withdrawn';
+  $legal = substr(trim((string)(getenv('MARKETING_LEGAL_VERSION') ?: 'privacy-2026-07')), 0, 40);
+  $ipHash = hash_hmac('sha256', client_ip(), $secret);
+  $stmt = mysqli_prepare($l, "INSERT INTO m_marketing_consent_events
+    (email,channel,action,source,legal_version,ip_hash,created_at)
+    VALUES (?,'email',?,?,?,?,NOW())");
+  if (!$stmt) return false;
+  mysqli_stmt_bind_param($stmt, 'sssss', $email, $action, $source, $legal, $ipHash);
+  if (!mysqli_stmt_execute($stmt)) return false;
+  crm_sync_contact($email, '', $source);
+  if ($granted) {
+    unsuppress_email($email);
+    crm_set_consent($email, is_suppressed($email) ? 'suppressed' : 'granted');
+  } else {
+    suppress_email($email, 'withdrawn', $source);
+    crm_set_consent($email, 'withdrawn');
+  }
   return true;
 }
-/* Marketing requires an affirmative latest consent record and no suppression. */
+
 function consent_ok($email){
-  $l = mailer_db(); if (!$l || is_suppressed($email)) return false;
-  $e = strtolower(trim((string)$email));
-  $st = mysqli_prepare($l, "select consented from m_consent where email=? and channel='email' order by id desc limit 1");
-  if (!$st) return false;
-  mysqli_stmt_bind_param($st, 's', $e); @mysqli_stmt_execute($st);
-  $row = mysqli_fetch_row(mysqli_stmt_get_result($st));
-  return $row && (int)$row[0] === 1;
+  $l = mailer_db();
+  $email = email_normalize($email);
+  if (!$l || $email === '' || is_suppressed($email)) return false;
+  $stmt = mysqli_prepare($l, "SELECT action FROM m_marketing_consent_events
+    WHERE email=? AND channel='email' ORDER BY id DESC LIMIT 1");
+  if (!$stmt) return false;
+  mysqli_stmt_bind_param($stmt, 's', $email);
+  if (!mysqli_stmt_execute($stmt)) return false;
+  $row = mysqli_fetch_row(mysqli_stmt_get_result($stmt));
+  return $row && hash_equals('granted', (string)$row[0]);
 }
 
-/* Low-level Resend send. Returns [bool ok, string id-or-error]. 'NO_KEY' => caller should hold the message. */
-function resend_send($to, $name, $subject, $html){
-  $key = getenv('RESEND_API_KEY'); if (!$key) return [false, 'NO_KEY'];
+function lifecycle_event($email, $programKey, $programVersion, $stepKey, $type, $eventRef, $detail=''){
+  $l = mailer_db();
+  $email = email_normalize($email);
+  if (!$l || $email === '' || $eventRef === '') return false;
+  $stmt = mysqli_prepare($l, "INSERT IGNORE INTO m_lifecycle_events
+    (email,program_key,program_version,step_key,event_type,event_ref,detail_code,occurred_at)
+    VALUES (?,?,?,?,?,?,?,NOW())");
+  if (!$stmt) return false;
+  mysqli_stmt_bind_param($stmt, 'sssssss', $email, $programKey, $programVersion, $stepKey, $type, $eventRef, $detail);
+  return (bool)mysqli_stmt_execute($stmt);
+}
+
+function lifecycle_enroll($email, $programKey, $programVersion, $anchorRef=''){
+  $l = mailer_db();
+  $email = email_normalize($email);
+  if (!$l || $email === '' || !consent_ok($email)) return false;
+  $anchorRef = substr((string)$anchorRef, 0, 80);
+  $stmt = mysqli_prepare($l, "INSERT IGNORE INTO m_lifecycle_enrollments
+    (email,program_key,program_version,anchor_ref,status,enrolled_at)
+    VALUES (?,?,?,?,'active',NOW())");
+  if (!$stmt) return false;
+  mysqli_stmt_bind_param($stmt, 'ssss', $email, $programKey, $programVersion, $anchorRef);
+  $ok = (bool)mysqli_stmt_execute($stmt);
+  lifecycle_event(
+    $email,
+    $programKey,
+    $programVersion,
+    '',
+    'enrolled',
+    'enroll:'.hash('sha256', $email.'|'.$programKey.'|'.$programVersion.'|'.$anchorRef)
+  );
+  return $ok;
+}
+
+function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUrl=''){
+  if (!email_sending_enabled()) return [false, 'SENDING_DISABLED'];
+  $key = trim((string)(getenv('RESEND_API_KEY') ?: ''));
   $from = trim((string)(getenv('RESEND_FROM') ?: ''));
-  if ($from === '') return [false, 'NO_KEY'];
-  $payload = json_encode(['from'=>$from, 'to'=>[$to], 'subject'=>$subject, 'html'=>$html]);
+  if ($key === '' || $from === '') return [false, 'NO_KEY'];
+  $payload = [
+    'from' => $from,
+    'to' => [$to],
+    'subject' => $subject,
+    'html' => $html,
+  ];
+  if ($unsubscribeUrl !== '') {
+    $payload['headers'] = [
+      'List-Unsubscribe' => '<'.$unsubscribeUrl.'>',
+      'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
+    ];
+  }
+  $headers = [
+    'Authorization: Bearer '.$key,
+    'Content-Type: application/json',
+  ];
+  if ($messageRef !== '') $headers[] = 'Idempotency-Key: '.$messageRef;
   $ch = curl_init('https://api.resend.com/emails');
-  curl_setopt_array($ch, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>20,
-    CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$key, 'Content-Type: application/json'], CURLOPT_POSTFIELDS=>$payload]);
-  $res = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); $cerr = curl_error($ch); curl_close($ch);
-  if ($res === false) return [false, 'curl:'.$cerr];
-  $j = json_decode($res, true);
-  if ($code >= 200 && $code < 300 && !empty($j['id'])) return [true, $j['id']];
-  return [false, 'http'.$code.':'.substr((string)$res, 0, 180)];
+  curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_TIMEOUT => 20,
+    CURLOPT_HTTPHEADER => $headers,
+    CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_SLASHES),
+  ]);
+  $response = curl_exec($ch);
+  $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+  $curlError = curl_error($ch);
+  curl_close($ch);
+  if ($response === false) return [false, 'curl:'.substr($curlError, 0, 120)];
+  $decoded = json_decode((string)$response, true);
+  if ($code >= 200 && $code < 300 && !empty($decoded['id'])) return [true, (string)$decoded['id']];
+  return [false, 'http'.$code];
 }
 
-/* Queue a message (idempotent on dedupe_key). Returns true if newly queued.
-   $delayDays > 0 schedules the send for the future (multi-touch sequences).
-   TRANSACTIONAL flows (receipts, order/shipping updates, password reset, verify)
-   always send — a marketing opt-out must never block them. Suppression applies
-   to marketing flows only (welcome, winback, broadcast, etc.). */
 function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDays=0){
-  $l = mailer_db(); if (!$l) return false;
-  if (app_url() === '') return false;
-  $to = strtolower(trim($to));
-  if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
-  if (!mail_is_transactional($flow) && !consent_ok($to)) return false;
-  $unsub = unsub_url($to);
-  if (!mail_is_transactional($flow) && $unsub === '') return false;
-  $html = str_replace('{{UNSUB}}', $unsub ?: '#', $html);
-  $delayDays = max(0, (int)$delayDays);
-  $st = mysqli_prepare($l, "insert ignore into m_email_queue (to_email,to_name,flow,subject,html,dedupe_key,scheduled_at) values (?,?,?,?,?,?, DATE_ADD(NOW(), INTERVAL ? DAY))");
-  mysqli_stmt_bind_param($st, 'ssssssi', $to, $name, $flow, $subject, $html, $dedupe, $delayDays);
-  @mysqli_stmt_execute($st);
-  return mysqli_stmt_affected_rows($st) > 0;
+  $l = mailer_db();
+  $to = email_normalize($to);
+  $flow = substr(preg_replace('/[^a-z0-9_]/', '', strtolower((string)$flow)), 0, 40);
+  if (!$l || $to === '' || $flow === '' || app_url() === '') return false;
+  list($programKey, $programVersion, $stepKey) = mail_program($flow);
+  $transactional = mail_is_transactional($flow);
+  if (!$transactional) {
+    if (!consent_ok($to) || !marketing_program_approved($programKey, $programVersion)) return false;
+  }
+  $unsubscribe = $transactional ? '' : unsub_url($to);
+  if (!$transactional && $unsubscribe === '') return false;
+  $html = str_replace('{{UNSUB}}', $unsubscribe, (string)$html);
+  $notice = $transactional
+    ? 'You are receiving this essential account or order message because you used Upward.'
+    : 'You opted in to Upward email. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.';
+  $html = str_replace('{{FOOTER_NOTICE}}', $notice, $html);
+  $messageKind = $transactional ? 'transactional' : 'marketing';
+  $delayDays = max(0, min(365, (int)$delayDays));
+  $dedupe = $dedupe === null ? null : substr((string)$dedupe, 0, 190);
+  $messageRef = $dedupe === null
+    ? 'em_'.bin2hex(random_bytes(16))
+    : 'em_'.substr(hash('sha256', $dedupe), 0, 32);
+  $payloadHash = hash('sha256', (string)$subject."\0".$html);
+  $stmt = mysqli_prepare($l, "INSERT IGNORE INTO m_email_queue
+    (message_ref,to_email,to_name,flow,program_key,program_version,step_key,message_kind,
+     subject,html,payload_sha256,status,delivery_status,dedupe_key,scheduled_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,'queued','pending',?,DATE_ADD(NOW(),INTERVAL ? DAY))");
+  if (!$stmt) return false;
+  $name = substr(trim((string)$name), 0, 190);
+  $subject = substr(trim((string)$subject), 0, 255);
+  mysqli_stmt_bind_param(
+    $stmt,
+    'ssssssssssssi',
+    $messageRef,
+    $to,
+    $name,
+    $flow,
+    $programKey,
+    $programVersion,
+    $stepKey,
+    $messageKind,
+    $subject,
+    $html,
+    $payloadHash,
+    $dedupe,
+    $delayDays
+  );
+  if (!mysqli_stmt_execute($stmt) || mysqli_stmt_affected_rows($stmt) !== 1) return false;
+  lifecycle_event($to, $programKey, $programVersion, $stepKey, 'queued', 'queue:'.$messageRef);
+  return true;
 }
 
-/* ---------------- templates (inline CSS for email clients) ---------------- */
 function email_layout($heading, $bodyHtml, $cta=null){
-  $ctaHtml = $cta ? '<a href="'.$cta['url'].'" style="display:inline-block;background:#175c43;color:#fffdf8;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 32px;border-radius:999px;font-family:Arial,Helvetica,sans-serif">'.$cta['label'].'</a>' : '';
+  $ctaHtml = '';
+  if (is_array($cta) && !empty($cta['url']) && !empty($cta['label'])) {
+    $ctaHtml = '<a href="'.esc($cta['url']).'" style="display:inline-block;background:#175c43;color:#fffdf8;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 32px;border-radius:999px;font-family:Arial,Helvetica,sans-serif">'.esc($cta['label']).'</a>';
+  }
   return '<!doctype html><html><body style="margin:0;background:#f4eee2"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4eee2"><tr><td align="center" style="padding:30px 14px">'
     .'<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fffdf8;border-radius:18px;overflow:hidden;border:1px solid #e8e0d0">'
     .'<tr><td style="padding:26px 36px 6px"><span style="font-family:Georgia,serif;font-size:22px;font-weight:bold;color:#1d2a23;letter-spacing:.5px">&#9650; UPWARD</span></td></tr>'
-    .'<tr><td style="padding:6px 36px 0"><h1 style="font-family:Georgia,serif;font-weight:normal;font-size:27px;line-height:1.15;color:#1d2a23;margin:0 0 14px">'.$heading.'</h1></td></tr>'
+    .'<tr><td style="padding:6px 36px 0"><h1 style="font-family:Georgia,serif;font-weight:normal;font-size:27px;line-height:1.15;color:#1d2a23;margin:0 0 14px">'.esc($heading).'</h1></td></tr>'
     .'<tr><td style="padding:0 36px 6px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.65;color:#3a463d">'.$bodyHtml.'</td></tr>'
-    .($ctaHtml ? '<tr><td style="padding:6px 36px 30px">'.$ctaHtml.'</td></tr>' : '<tr><td style="height:18px"></td></tr>')
+    .($ctaHtml !== '' ? '<tr><td style="padding:6px 36px 30px">'.$ctaHtml.'</td></tr>' : '<tr><td style="height:18px"></td></tr>')
     .'<tr><td style="padding:20px 36px;background:#f4eee2;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#6e776e">'
-    .'Upward Biotechnology International<br>You are receiving this because you have an account or joined our list. <a href="{{UNSUB}}" style="color:#6e776e">Unsubscribe</a>.<br>'
-    .'These statements have not been evaluated by the FDA. Products are not intended to diagnose, treat, cure, or prevent any disease.'
+    .'Upward Biotechnology International<br>{{FOOTER_NOTICE}}'
     .'</td></tr></table></td></tr></table></body></html>';
 }
+
 function tpl_welcome($name){
-  $n = $name ? (' '.esc($name)) : '';
-  $body = '<p style="margin:0 0 14px">Welcome to Upward'.$n.' &mdash; we are so glad you are here.</p>'
-    .'<p style="margin:0 0 14px">We make clinically-informed supplements with real doses and third-party testing &mdash; and we only ever recommend what you actually need. No hype.</p>'
-    .'<p style="margin:0 0 8px">Here is <b>10% off</b> your first order to get started:</p>'
-    .'<p style="margin:0 0 16px;font-family:Georgia,serif;font-size:24px;color:#175c43;font-weight:bold;letter-spacing:3px">WELCOME10</p>';
-  return ['Welcome to Upward &mdash; here is 10% off', email_layout('Feel the difference, daily.', $body, ['label'=>'Shop the collection', 'url'=>app_url().'/m/shop.php'])];
-}
-function tpl_welcome2($name){   // day 2 — the brand story / why it works
-  $n = $name ? (' '.esc($name)) : '';
-  $body = '<p style="margin:0 0 14px">Hi'.$n.' &mdash; a quick note on what makes Upward different.</p>'
-    .'<p style="margin:0 0 12px"><b>Real doses.</b> Clinically-informed amounts &mdash; no fairy-dust sprinkles just to list an ingredient.</p>'
-    .'<p style="margin:0 0 12px"><b>Third-party tested.</b> Every batch verified for purity and potency, made in a GMP-certified US facility.</p>'
-    .'<p style="margin:0 0 14px"><b>Only what you need.</b> Our concierge helps you build a routine around your goals &mdash; not our margins.</p>';
-  return ['What makes Upward different', email_layout('Honest wellness, made to feel.', $body, ['label'=>'Find my routine', 'url'=>app_url().'/m/index.php#concierge'])];
-}
-function tpl_welcome3($name){   // day 5 — gentle nudge + Subscribe & Save
-  $n = $name ? (' '.esc($name)) : '';
-  $body = '<p style="margin:0 0 14px">Still thinking it over'.$n.'? Your <b>10% off</b> is waiting &mdash; and there is an easy way to save even more.</p>'
-    .'<p style="margin:0 0 12px">Put your essentials on <b>Subscribe &amp; Save</b> for <b>20% off every order</b>, on your schedule. Skip, swap, or cancel anytime &mdash; no commitment.</p>'
-    .'<p style="margin:0 0 16px;font-family:Georgia,serif;font-size:24px;color:#175c43;font-weight:bold;letter-spacing:3px">WELCOME10</p>';
-  return ['Your 10% off is still waiting', email_layout('Ready when you are.', $body, ['label'=>'Shop &amp; save', 'url'=>app_url().'/m/shop.php'])];
-}
-function tpl_abandoned($name, $items, $subtotal){
-  $li = '';
-  foreach ($items as $it) $li .= '<tr><td style="padding:7px 0;border-bottom:1px solid #efe7d6;font-family:Arial;font-size:14px;color:#3a463d">'.esc($it['name']).' &times; '.(int)$it['qty'].'</td><td align="right" style="padding:7px 0;border-bottom:1px solid #efe7d6;font-family:Arial;font-size:14px;color:#1d2a23">$'.number_format($it['line'],2).'</td></tr>';
-  $body = '<p style="margin:0 0 14px">You left something behind'.($name?(', '.esc($name)):'').'. Good news &mdash; your bag is saved, so you can pick up right where you left off.</p>'
-    .'<table role="presentation" width="100%" style="margin:6px 0 12px">'.$li.'</table>'
-    .'<p style="margin:0 0 14px">Subtotal: <b>$'.number_format($subtotal,2).'</b> &middot; Free shipping over $99.</p>';
-  return ['You left something in your bag', email_layout('Still thinking it over?', $body, ['label'=>'Return to your bag', 'url'=>app_url().'/m/cart.php'])];
-}
-function tpl_replenishment($name, $what){
-  $body = '<p style="margin:0 0 14px">Hi'.($name?(' '.esc($name)):'').' &mdash; you are probably running low on <b>'.esc($what).'</b>. Reorder in one tap so you never miss a day.</p>'
-    .'<p style="margin:0 0 14px">Put it on <b>Subscribe &amp; Save</b> and take 20% off every future order &mdash; skip or cancel anytime.</p>';
-  return ['Time to restock '.$what.'?', email_layout('Running low?', $body, ['label'=>'Reorder now', 'url'=>app_url().'/m/shop.php'])];
-}
-function tpl_birthday($name, $code){
-  $body = '<p style="margin:0 0 14px">Happy birthday'.($name?(', '.esc($name)):'').'! &#127881;</p>'
-    .'<p style="margin:0 0 12px">From all of us at Upward &mdash; here&rsquo;s a little gift to celebrate you. Enjoy <b>15% off</b> anything in the shop, on us:</p>'
-    .'<p style="margin:0 0 16px;font-family:Georgia,serif;font-size:24px;color:#c06a4e;font-weight:bold;letter-spacing:3px">'.esc($code).'</p>'
-    .'<p style="margin:0 0 8px;font-size:13px;color:#6e776e">Just enter it at checkout. Have the best day.</p>';
-  return ['A birthday gift from Upward &#127873;', email_layout('Happy birthday!', $body, ['label'=>'Treat yourself', 'url'=>app_url().'/m/shop.php'])];
-}
-function tpl_review_request($name, $what, $pid){
-  $body = '<p style="margin:0 0 14px">Hi'.($name?(' '.esc($name)):'').' &mdash; how are you liking your <b>'.esc($what).'</b>?</p>'
-    .'<p style="margin:0 0 12px">A quick, honest review helps other people find what actually works &mdash; it takes about 30 seconds, and it means the world to a small team like ours.</p>'
-    .'<p style="margin:0 0 16px;font-size:22px;letter-spacing:4px;color:#d9a441">&#9733; &#9733; &#9733; &#9733; &#9733;</p>';
-  return ['How are you liking '.$what.'?', email_layout('Mind sharing a quick review?', $body, ['label'=>'Write a review', 'url'=>app_url().'/m/review.php?id='.(int)$pid])];
-}
-function tpl_winback($name){
-  $body = '<p style="margin:0 0 14px">We have missed you'.($name?(', '.esc($name)):'').'. A lot has changed at Upward &mdash; new formulas, honest guidance, and a smarter way to stock up.</p>'
-    .'<p style="margin:0 0 8px">Come back with <b>15% off</b>:</p>'
-    .'<p style="margin:0 0 16px;font-family:Georgia,serif;font-size:24px;color:#c06a4e;font-weight:bold;letter-spacing:3px">COMEBACK15</p>';
-  return ['We saved your spot &mdash; 15% off', email_layout('It has been a while.', $body, ['label'=>'See what is new', 'url'=>app_url().'/m/shop.php'])];
-}
-function tpl_password_reset($name, $link){
-  $body = '<p style="margin:0 0 14px">Hi'.($name?(' '.esc($name)):'').', we received a request to reset your password. Click below &mdash; this link expires in 1 hour.</p>'
-    .'<p style="margin:0 0 14px;font-size:13px;color:#6e776e">If you did not request this, you can safely ignore this email.</p>';
-  return ['Reset your Upward password', email_layout('Reset your password', $body, ['label'=>'Choose a new password', 'url'=>$link])];
+  $hello = $name ? ' '.esc($name) : '';
+  $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. We are building a clearer, calmer way to understand daily wellness.</p>'
+    .'<p style="margin:0 0 14px">We will share how the routine works, what evidence we use, and what we still need to prove. No pressure and no invented promises.</p>';
+  return ['You are part of Upward', email_layout('A clearer routine starts here.', $body, ['label'=>'Explore Upward','url'=>app_url().'/m/index.php'])];
 }
 
-/* ---------------- flow triggers ---------------- */
+function tpl_welcome2($name){
+  $hello = $name ? ' '.esc($name) : '';
+  $body = '<p style="margin:0 0 14px">Hi'.$hello.'. Most wellness routines become hard to follow because they ask people to manage too many decisions at once.</p>'
+    .'<p style="margin:0 0 14px">Upward is designed around one useful idea: make the next step easy to understand, then earn trust with clear labels and honest limits.</p>';
+  return ['Why one clear routine matters', email_layout('Less confusion. Better follow-through.', $body, ['label'=>'See the Upward approach','url'=>app_url().'/m/story.php'])];
+}
+
+function tpl_welcome3($name){
+  $hello = $name ? ' '.esc($name) : '';
+  $body = '<p style="margin:0 0 14px">Hi'.$hello.'. Trust is not a slogan. It is the result of showing what is known, what is uncertain, and what evidence supports each decision.</p>'
+    .'<p style="margin:0 0 14px">As Upward prepares products for purchase, we will publish only the details and claims that have passed our review.</p>';
+  return ['How Upward earns trust', email_layout('Proof before promises.', $body, ['label'=>'Read our story','url'=>app_url().'/m/story.php'])];
+}
+
+function tpl_abandoned($name, $items, $subtotal){
+  $lines = '';
+  foreach ((array)$items as $item) {
+    $lines .= '<tr><td style="padding:7px 0;border-bottom:1px solid #efe7d6">'.esc($item['name'] ?? 'Item').' &times; '.max(1, (int)($item['qty'] ?? 1)).'</td></tr>';
+  }
+  $body = '<p style="margin:0 0 14px">Your Upward bag is still available'.($name ? ', '.esc($name) : '').'.</p>'
+    .'<table role="presentation" width="100%" style="margin:6px 0 12px">'.$lines.'</table>'
+    .'<p style="margin:0 0 14px">Review current product details, price, and availability before continuing.</p>';
+  return ['Your Upward bag is waiting', email_layout('Pick up where you left off.', $body, ['label'=>'Review your bag','url'=>app_url().'/m/cart.php'])];
+}
+
+function tpl_replenishment($name, $what){
+  $body = '<p style="margin:0 0 14px">Hi'.($name ? ' '.esc($name) : '').'. It may be time to review your supply of <b>'.esc($what).'</b>.</p>'
+    .'<p style="margin:0 0 14px">Check the current label and your routine before deciding whether to reorder.</p>';
+  return ['Time to review your Upward routine?', email_layout('A simple routine check-in.', $body, ['label'=>'Review the collection','url'=>app_url().'/m/shop.php'])];
+}
+
+function tpl_winback($name){
+  $body = '<p style="margin:0 0 14px">Hi'.($name ? ' '.esc($name) : '').'. It has been a while since your last Upward order.</p>'
+    .'<p style="margin:0 0 14px">If your needs have changed, review the current collection and product information before choosing your next step.</p>';
+  return ['A check-in from Upward', email_layout('Your routine may have changed.', $body, ['label'=>'See what is current','url'=>app_url().'/m/shop.php'])];
+}
+
+function tpl_review_request($name, $what, $pid){
+  $body = '<p style="margin:0 0 14px">Hi'.($name ? ' '.esc($name) : '').'. How was your experience with <b>'.esc($what).'</b>?</p>'
+    .'<p style="margin:0 0 14px">An honest review helps us improve. Please describe your own experience and avoid medical or treatment claims.</p>';
+  return ['How was your Upward experience?', email_layout('Share an honest review.', $body, ['label'=>'Write a review','url'=>app_url().'/m/review.php?id='.(int)$pid])];
+}
+
+function tpl_birthday($name, $code=''){
+  $body = '<p style="margin:0 0 14px">Happy birthday'.($name ? ', '.esc($name) : '').'. We hope the year ahead brings more clarity and more good days.</p>';
+  return ['A birthday note from Upward', email_layout('Happy birthday.', $body, ['label'=>'Visit Upward','url'=>app_url().'/m/index.php'])];
+}
+
+function tpl_password_reset($name, $link){
+  $body = '<p style="margin:0 0 14px">Hi'.($name ? ' '.esc($name) : '').'. We received a request to reset your password. This link expires in one hour.</p>'
+    .'<p style="margin:0 0 14px">If you did not request this, you can ignore this email.</p>';
+  return ['Reset your Upward password', email_layout('Reset your password.', $body, ['label'=>'Choose a new password','url'=>$link])];
+}
+
 function queue_welcome($email, $name='', $source=''){
-  $e = strtolower($email);
-  /* 3-touch onboarding series: day 0 welcome, day 2 brand story, day 5 nudge. */
-  list($s1,$h1) = tpl_welcome($name);
-  $first = mail_enqueue($email, $name, 'welcome',  $s1, $h1, 'welcome:'.$e,  0);
-  list($s2,$h2) = tpl_welcome2($name);
-  mail_enqueue($email, $name, 'welcome2', $s2, $h2, 'welcome2:'.$e, 2);
-  list($s3,$h3) = tpl_welcome3($name);
-  mail_enqueue($email, $name, 'welcome3', $s3, $h3, 'welcome3:'.$e, 5);
+  $email = email_normalize($email);
+  if ($email === '' || !consent_ok($email) || !marketing_program_approved('brand_welcome', 'v1')) return false;
+  crm_sync_contact($email, $name, $source);
+  lifecycle_enroll($email, 'brand_welcome', 'v1', substr((string)$source, 0, 80));
+  list($subject1, $html1) = tpl_welcome($name);
+  $first = mail_enqueue($email, $name, 'welcome', $subject1, $html1, 'brand-welcome-v1:day0:'.$email, 0);
+  list($subject2, $html2) = tpl_welcome2($name);
+  mail_enqueue($email, $name, 'welcome2', $subject2, $html2, 'brand-welcome-v1:day3:'.$email, 3);
+  list($subject3, $html3) = tpl_welcome3($name);
+  mail_enqueue($email, $name, 'welcome3', $subject3, $html3, 'brand-welcome-v1:day10:'.$email, 10);
   return $first;
 }
+
 function queue_password_reset($email, $name, $link){
-  list($subj,$html) = tpl_password_reset($name, $link);
-  return mail_enqueue($email, $name, 'password_reset', $subj, $html, null); // allow multiple resets
-}
-function queue_abandoned($email, $name, $items, $subtotal, $cartId){
-  list($subj,$html) = tpl_abandoned($name, $items, $subtotal);
-  return mail_enqueue($email, $name, 'abandoned_cart', $subj, $html, 'ab:'.$cartId.':'.date('Ymd'));
-}
-function queue_replenishment($email, $name, $what, $key){
-  list($subj,$html) = tpl_replenishment($name, $what);
-  return mail_enqueue($email, $name, 'replenishment', $subj, $html, 'rep:'.$key);
-}
-function queue_winback($email, $name){
-  list($subj,$html) = tpl_winback($name);
-  return mail_enqueue($email, $name, 'winback', $subj, $html, 'wb:'.strtolower($email).':'.date('Ym'));
-}
-function queue_review_request($email, $name, $what, $pid, $ref){
-  list($subj,$html) = tpl_review_request($name, $what, $pid);
-  return mail_enqueue($email, $name, 'review_request', $subj, $html, 'rev:'.$ref);
-}
-function queue_birthday($email, $name, $code, $year){
-  list($subj,$html) = tpl_birthday($name, $code);
-  return mail_enqueue($email, $name, 'birthday', $subj, $html, 'bday:'.strtolower($email).':'.$year);
+  list($subject, $html) = tpl_password_reset($name, $link);
+  return mail_enqueue($email, $name, 'password_reset', $subject, $html, null);
 }
 
-/* ---------------- broadcast / blast (admin one-off sends) ---------------- */
-/* Distinct, non-suppressed recipients for an audience: customers | leads | subscribers | all.
-   Returns [email => name]. Honours the suppression list so opt-outs never get a blast. */
+function queue_abandoned($email, $name, $items, $subtotal, $cartId){
+  list($subject, $html) = tpl_abandoned($name, $items, $subtotal);
+  return mail_enqueue($email, $name, 'abandoned_cart', $subject, $html, 'abandoned-v1:'.$cartId);
+}
+
+function queue_replenishment($email, $name, $what, $key){
+  list($subject, $html) = tpl_replenishment($name, $what);
+  return mail_enqueue($email, $name, 'replenishment', $subject, $html, 'replenishment-v1:'.$key);
+}
+
+function queue_winback($email, $name){
+  list($subject, $html) = tpl_winback($name);
+  return mail_enqueue($email, $name, 'winback', $subject, $html, 'winback-v1:'.strtolower($email).':'.date('Ym'));
+}
+
+function queue_review_request($email, $name, $what, $pid, $ref){
+  list($subject, $html) = tpl_review_request($name, $what, $pid);
+  return mail_enqueue($email, $name, 'review_request', $subject, $html, 'review-v1:'.$ref);
+}
+
+function queue_birthday($email, $name, $code, $year){
+  list($subject, $html) = tpl_birthday($name, $code);
+  return mail_enqueue($email, $name, 'birthday', $subject, $html, 'birthday-v1:'.strtolower($email).':'.$year);
+}
+
 function broadcast_audience($which){
-  $l = mailer_db(); if (!$l) return [];
-  $emails = [];
-  $add = function($sql) use ($l, &$emails){
-    if (($r = @mysqli_query($l, $sql))) while ($x = mysqli_fetch_row($r)) {
-      $e = strtolower(trim((string)$x[0]));
-      if ($e !== '' && strpos($e, '@') !== false && !isset($emails[$e])) $emails[$e] = trim((string)($x[1] ?? ''));
-    }
-  };
-  if ($which === 'customers' || $which === 'all')   $add("SELECT email, first_name FROM guest_registration WHERE email LIKE '%@%'");
-  if ($which === 'leads' || $which === 'all')        $add("SELECT email, '' FROM m_leads WHERE email LIKE '%@%'");
-  if ($which === 'subscribers' || $which === 'all')  $add("SELECT email, '' FROM m_subscriptions WHERE email LIKE '%@%' AND status='active'");
+  $l = mailer_db();
+  if (!$l || getenv('BROADCASTS_ENABLED') !== '1' || !marketing_program_approved('broadcast', 'v1')) return [];
+  $which = in_array($which, ['all','customers','leads','subscribers'], true) ? $which : 'all';
+  $where = "consent_status='granted' AND suppressed=0";
+  if ($which === 'customers') $where .= ' AND paid_order_count>0';
+  if ($which === 'leads') $where .= ' AND paid_order_count=0';
+  if ($which === 'subscribers') $where .= " AND stage='subscriber'";
+  $query = mysqli_query($l, "SELECT email,TRIM(CONCAT(first_name,' ',last_name)) name
+    FROM m_crm_contacts WHERE $where ORDER BY email LIMIT 10000");
   $out = [];
-  foreach ($emails as $e => $n) { if (!is_suppressed($e)) $out[$e] = $n; }
+  if ($query) while ($row = mysqli_fetch_assoc($query)) {
+    if (consent_ok($row['email'])) $out[$row['email']] = $row['name'];
+  }
   return $out;
 }
-function broadcast_count($which){ return count(broadcast_audience($which)); }
 
-/* Enqueue a broadcast to an audience. $tag makes it idempotent (no double-send). Returns [queued,total]. */
+function broadcast_count($which){
+  return count(broadcast_audience($which));
+}
+
 function mail_broadcast($which, $subject, $bodyHtml, $tag){
-  $rcpts = broadcast_audience($which);
+  if (getenv('BROADCASTS_ENABLED') !== '1' || !marketing_program_approved('broadcast', 'v1')) return [0,0];
+  $recipients = broadcast_audience($which);
   $html = email_layout($subject, $bodyHtml, null);
   $queued = 0;
-  foreach ($rcpts as $e => $n) { if (mail_enqueue($e, $n, 'broadcast', $subject, $html, 'bc:'.$tag.':'.$e)) $queued++; }
-  return [$queued, count($rcpts)];
-}
-/* Double opt-in: store a token + send a "confirm your email" message. verify.php confirms it. */
-function queue_verify($email, $name=''){
-  $l = db(); if (!$l) return false;
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_email_verify (id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(190), token VARCHAR(64), verified TINYINT DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, verified_at DATETIME NULL, UNIQUE KEY uq_email(email)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  $token = bin2hex(random_bytes(16)); $e = mysqli_real_escape_string($l, strtolower($email)); $t = mysqli_real_escape_string($l, $token);
-  @mysqli_query($l, "INSERT INTO m_email_verify (email,token,verified) VALUES ('$e','$t',0) ON DUPLICATE KEY UPDATE token='$t', verified=0, created_at=NOW()");
-  $link = app_url().'/m/verify.php?e='.rawurlencode(strtolower($email)).'&t='.$token;
-  $body = '<p style="margin:0 0 14px">Welcome to Upward'.($name?(', '.htmlspecialchars($name, ENT_QUOTES)):'').'! Tap below to confirm your email &mdash; it activates your account, secures your rewards, and makes sure your order updates reach you.</p>';
-  $html = email_layout('Confirm your email', $body, ['label'=>'Verify my email', 'url'=>$link]);
-  return mail_enqueue($email, $name, 'verify', 'Confirm your Upward email', $html, 'verify:'.$e.':'.substr($token,0,6));
+  foreach ($recipients as $email => $name) {
+    if (mail_enqueue($email, $name, 'broadcast', $subject, $html, 'broadcast-v1:'.$tag.':'.$email)) $queued++;
+  }
+  return [$queued, count($recipients)];
 }
 
-/* ---------------- cart snapshot (abandoned-cart source) ---------------- */
+function queue_verify($email, $name=''){
+  $l = mailer_db();
+  $email = email_normalize($email);
+  if (!$l || $email === '' || app_url() === '') return false;
+  $token = bin2hex(random_bytes(24));
+  $stmt = mysqli_prepare($l, "INSERT INTO m_email_verify (email,token,verified,created_at,verified_at)
+    VALUES (?,?,0,NOW(),NULL)
+    ON DUPLICATE KEY UPDATE token=VALUES(token),verified=0,created_at=NOW(),verified_at=NULL");
+  if (!$stmt) return false;
+  mysqli_stmt_bind_param($stmt, 'ss', $email, $token);
+  if (!mysqli_stmt_execute($stmt)) return false;
+  $link = app_url().'/m/verify.php?e='.rawurlencode($email).'&t='.rawurlencode($token);
+  $body = '<p style="margin:0 0 14px">Confirm this email address to finish securing your Upward account.</p>';
+  $html = email_layout('Confirm your email.', $body, ['label'=>'Confirm email','url'=>$link]);
+  return mail_enqueue($email, $name, 'verify', 'Confirm your Upward email', $html, 'verify:'.hash('sha256', $email.'|'.$token));
+}
+
 function known_email(){
-  if (function_exists('current_user')) { $u = current_user(); if ($u && !empty($u['email'])) return [$u['email'], ($u['first_name'] ?? '')]; }
+  if (function_exists('current_user')) {
+    $user = current_user();
+    if ($user && !empty($user['email'])) return [$user['email'], (string)($user['first_name'] ?? '')];
+  }
   if (!empty($_SESSION['m_lead_email'])) return [$_SESSION['m_lead_email'], ''];
   return [null, null];
 }
+
 function snapshot_cart_if_known(){
-  $l = mailer_db(); if (!$l) return;
-  list($email, $name) = known_email(); if (!$email) return;
+  $l = mailer_db();
+  if (!$l) return false;
+  list($email, $name) = known_email();
+  $email = email_normalize($email);
+  if ($email === '') return false;
   $cart = $_SESSION['mcart'] ?? [];
   if (!$cart) {
-    $st = mysqli_prepare($l, "update m_carts set status='recovered' where email=?");
-    mysqli_stmt_bind_param($st, 's', $email); @mysqli_stmt_execute($st); return;
+    $stmt = mysqli_prepare($l, "UPDATE m_carts SET status='recovered' WHERE email=?");
+    if (!$stmt) return false;
+    mysqli_stmt_bind_param($stmt, 's', $email);
+    return (bool)mysqli_stmt_execute($stmt);
   }
-  $items = []; $sub = 0;
-  foreach ($cart as $id=>$q) { $p = product($id); if (!$p) continue; $line = (float)$p['price']*(int)$q; $sub += $line; $items[] = ['id'=>(int)$id,'name'=>$p['product_name'],'qty'=>(int)$q,'line'=>$line]; }
-  if (!$items) return;
-  $json = json_encode($items);
-  $st = mysqli_prepare($l, "insert into m_carts (email,name,items_json,subtotal,status,reminded) values (?,?,?,?,'active',0)
-        on duplicate key update name=values(name),items_json=values(items_json),subtotal=values(subtotal),status='active',reminded=0,updated_at=current_timestamp");
-  mysqli_stmt_bind_param($st, 'sssd', $email, $name, $json, $sub); @mysqli_stmt_execute($st);
+  $items = [];
+  $subtotal = 0.0;
+  foreach ($cart as $id => $quantity) {
+    $product = product($id);
+    if (!$product) continue;
+    $line = (float)$product['price'] * (int)$quantity;
+    $subtotal += $line;
+    $items[] = ['id'=>(int)$id,'name'=>$product['product_name'],'qty'=>(int)$quantity,'line'=>$line];
+  }
+  if (!$items) return false;
+  $json = json_encode($items, JSON_UNESCAPED_SLASHES);
+  $stmt = mysqli_prepare($l, "INSERT INTO m_carts
+    (email,name,items_json,subtotal,status,reminded,updated_at,created_at)
+    VALUES (?,?,?,?,'active',0,NOW(),NOW())
+    ON DUPLICATE KEY UPDATE
+      name=VALUES(name),items_json=VALUES(items_json),subtotal=VALUES(subtotal),
+      status='active',reminded=0,updated_at=NOW()");
+  if (!$stmt) return false;
+  mysqli_stmt_bind_param($stmt, 'sssd', $email, $name, $json, $subtotal);
+  return (bool)mysqli_stmt_execute($stmt);
 }
 
-/* ---------------- cron: generation + sending ---------------- */
+function crm_refresh_purchase_summaries(){
+  $l = mailer_db();
+  if (!$l) return false;
+  return (bool)mysqli_query($l, "INSERT INTO m_crm_contacts
+    (email,first_name,source,stage,first_seen_at,last_seen_at,first_paid_at,last_paid_at,
+     last_order_ref,paid_order_count,lifetime_value)
+    SELECT LOWER(o.email),
+      SUBSTRING_INDEX(MAX(o.name),' ',1),
+      'store_order',
+      'customer',
+      MIN(o.created_at),
+      MAX(o.created_at),
+      MIN(COALESCE(o.paid_at,o.created_at)),
+      MAX(COALESCE(o.paid_at,o.created_at)),
+      SUBSTRING_INDEX(GROUP_CONCAT(o.ref ORDER BY COALESCE(o.paid_at,o.created_at) DESC),',',1),
+      COUNT(*),
+      SUM(o.amount_captured)
+    FROM m_orders o
+    WHERE o.email LIKE '%@%'
+      AND o.payment_status='captured'
+      AND o.amount_captured>0
+    GROUP BY LOWER(o.email)
+    ON DUPLICATE KEY UPDATE
+      first_name=IF(first_name='',VALUES(first_name),first_name),
+      stage=IF(stage='subscriber','subscriber','customer'),
+      last_seen_at=GREATEST(last_seen_at,VALUES(last_seen_at)),
+      first_paid_at=VALUES(first_paid_at),
+      last_paid_at=VALUES(last_paid_at),
+      last_order_ref=VALUES(last_order_ref),
+      paid_order_count=VALUES(paid_order_count),
+      lifetime_value=VALUES(lifetime_value)");
+}
+
 function lifecycle_generate(&$log){
-  $l = mailer_db(); if (!$l) return;
-  // Abandoned carts: active, not yet reminded, idle > 2h
-  $n = 0;
-  $q = @mysqli_query($l, "select * from m_carts where status='active' and reminded=0 and updated_at < (now() - interval 2 hour) limit 100");
-  if ($q) while ($c = mysqli_fetch_assoc($q)) {
-    $items = json_decode($c['items_json'], true) ?: [];
-    if (queue_abandoned($c['email'], $c['name'], $items, (float)$c['subtotal'], $c['id'])) $n++;
-    $up = mysqli_prepare($l, "update m_carts set reminded=1, status='emailed' where id=?");
-    mysqli_stmt_bind_param($up, 'i', $c['id']); @mysqli_stmt_execute($up);
+  $l = mailer_db();
+  if (!$l) {
+    $log[] = 'lifecycle: database unavailable';
+    return;
   }
-  $log[] = "abandoned-cart queued: $n";
-
-  // Post-purchase review requests: orders shipped 5-21 days ago (likely delivered).
-  // One ask per order (deduped on ref). D2C orders only, so safe to run always.
-  $rv = 0;
-  $q = @mysqli_query($l, "select o.id, o.ref, o.email, o.name,
-        (select oi.name from m_order_items oi where oi.order_id=o.id and oi.name<>'' order by oi.price desc limit 1) item,
-        (select oi.product_id from m_order_items oi where oi.order_id=o.id and oi.name<>'' order by oi.price desc limit 1) pid
-        from m_orders o
-        where o.email like '%@%' and o.shipped_at is not null
-          and o.shipped_at between (now() - interval 21 day) and (now() - interval 5 day)
-        order by o.shipped_at desc limit 50");
-  if ($q) while ($row = mysqli_fetch_assoc($q)) {
-    $what = ($row['item'] !== null && $row['item'] !== '') ? $row['item'] : 'your Upward order';
-    if (queue_review_request($row['email'], $row['name'], $what, (int)$row['pid'], $row['ref'])) $rv++;
+  crm_refresh_purchase_summaries();
+  if (getenv('LIFECYCLE_SCANS') !== '1') {
+    $log[] = 'lifecycle scans: OFF';
+    return;
   }
-  $log[] = "review-request queued: $rv";
 
-  if (getenv('LIFECYCLE_SCANS') !== '1') { $log[] = "scan flows (replenishment/win-back): OFF (set LIFECYCLE_SCANS=1 to enable)"; return; }
-  // Win-back: customers inactive (no login) and registered > 60d ago. Capped, deduped per month.
-  $w = 0;
-  $q = @mysqli_query($l, "select email, first_name from guest_registration
-        where email like '%@%' and user_status='0'
-        and (current_login_date='' or current_login_date is null)
-        and registration_date < (now() - interval 60 day) limit 25");
-  if ($q) while ($r = mysqli_fetch_assoc($q)) { if (queue_winback($r['email'], $r['first_name'])) $w++; }
-  $log[] = "win-back queued: $w";
-  // Replenishment: one-time buyers ~30 days out from their LATEST order (a typical 30-day
-  // supply) who haven't reordered and aren't on Subscribe & Save (those auto-ship already).
-  // 28–45d window gives a generous catch range; deduped to one reminder per order ref.
-  $r = 0;
-  $q = @mysqli_query($l, "select o.id, o.ref, o.email, o.name,
-        (select oi.name from m_order_items oi where oi.order_id=o.id and oi.name<>'' order by oi.price desc limit 1) as item
-        from m_orders o
-        where o.email like '%@%' and o.is_subscription=0
-          and o.created_at between (now() - interval 45 day) and (now() - interval 28 day)
-          and not exists (select 1 from m_orders o2 where o2.email=o.email and o2.created_at > o.created_at)
-        order by o.created_at desc limit 50");
-  if ($q) while ($row = mysqli_fetch_assoc($q)) {
-    $what = ($row['item'] !== null && $row['item'] !== '') ? $row['item'] : 'your Upward routine';
-    if (queue_replenishment($row['email'], $row['name'], $what, $row['ref'])) $r++;
+  $abandoned = 0;
+  $query = mysqli_query($l, "SELECT * FROM m_carts
+    WHERE status='active' AND reminded=0 AND updated_at<NOW()-INTERVAL 2 HOUR
+    ORDER BY id LIMIT 100");
+  if ($query) while ($cart = mysqli_fetch_assoc($query)) {
+    $items = json_decode((string)$cart['items_json'], true) ?: [];
+    if (queue_abandoned($cart['email'], $cart['name'], $items, (float)$cart['subtotal'], $cart['id'])) {
+      $stmt = mysqli_prepare($l, "UPDATE m_carts SET reminded=1,status='emailed' WHERE id=? AND reminded=0");
+      mysqli_stmt_bind_param($stmt, 'i', $cart['id']);
+      mysqli_stmt_execute($stmt);
+      $abandoned++;
+    }
   }
-  $log[] = "replenishment queued: $r";
+  $log[] = 'abandoned-cart queued: '.$abandoned;
 
-  // Birthdays: customers whose dob (month+day) lands 5 days from now get a gift code.
-  // Deduped per email per year. Self-seeds the BIRTHDAY15 promo so the code always works.
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_promos (id INT AUTO_INCREMENT PRIMARY KEY, code VARCHAR(40) NOT NULL, kind VARCHAR(12) DEFAULT 'percent', value INT DEFAULT 0, label VARCHAR(160) DEFAULT '', min_subtotal DECIMAL(10,2) DEFAULT 0, active TINYINT DEFAULT 1, starts_at DATETIME NULL, ends_at DATETIME NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_code(code)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  @mysqli_query($l, "INSERT IGNORE INTO m_promos (code,kind,value,label,active) VALUES ('BIRTHDAY15','percent',15,'',1)");
-  $b = 0; $yr = date('Y');
-  $q = @mysqli_query($l, "select email, first_name from guest_registration
-        where email like '%@%' and dob is not null and dob<>'' and dob<>'0000-00-00'
-          and STR_TO_DATE(dob,'%Y-%m-%d') is not null
-          and MONTH(STR_TO_DATE(dob,'%Y-%m-%d')) = MONTH(CURDATE() + INTERVAL 5 DAY)
-          and DAY(STR_TO_DATE(dob,'%Y-%m-%d'))   = DAY(CURDATE() + INTERVAL 5 DAY)
-        limit 200");
-  if ($q) while ($row = mysqli_fetch_assoc($q)) { if (queue_birthday($row['email'], $row['first_name'], 'BIRTHDAY15', $yr)) $b++; }
-  $log[] = "birthday queued: $b";
+  $reviews = 0;
+  $query = mysqli_query($l, "SELECT o.ref,o.email,o.name,
+      (SELECT oi.name FROM m_order_items oi WHERE oi.order_id=o.id ORDER BY oi.price DESC LIMIT 1) item,
+      (SELECT oi.product_id FROM m_order_items oi WHERE oi.order_id=o.id ORDER BY oi.price DESC LIMIT 1) pid
+    FROM m_orders o
+    WHERE o.payment_status='captured' AND o.amount_captured>0
+      AND o.shipped_at BETWEEN NOW()-INTERVAL 21 DAY AND NOW()-INTERVAL 5 DAY
+    ORDER BY o.shipped_at DESC LIMIT 50");
+  if ($query) while ($order = mysqli_fetch_assoc($query)) {
+    $what = $order['item'] ?: 'your Upward order';
+    if (queue_review_request($order['email'], $order['name'], $what, (int)$order['pid'], $order['ref'])) $reviews++;
+  }
+  $log[] = 'review-request queued: '.$reviews;
+
+  $replenishment = 0;
+  $query = mysqli_query($l, "SELECT o.ref,o.email,o.name,
+      (SELECT oi.name FROM m_order_items oi WHERE oi.order_id=o.id ORDER BY oi.price DESC LIMIT 1) item
+    FROM m_orders o
+    WHERE o.payment_status='captured' AND o.amount_captured>0 AND o.is_subscription=0
+      AND COALESCE(o.paid_at,o.created_at) BETWEEN NOW()-INTERVAL 45 DAY AND NOW()-INTERVAL 28 DAY
+      AND NOT EXISTS (
+        SELECT 1 FROM m_orders newer
+        WHERE newer.email=o.email AND newer.payment_status='captured' AND newer.amount_captured>0
+          AND COALESCE(newer.paid_at,newer.created_at)>COALESCE(o.paid_at,o.created_at)
+      )
+    ORDER BY COALESCE(o.paid_at,o.created_at) DESC LIMIT 50");
+  if ($query) while ($order = mysqli_fetch_assoc($query)) {
+    if (queue_replenishment($order['email'], $order['name'], $order['item'] ?: 'your Upward routine', $order['ref'])) $replenishment++;
+  }
+  $log[] = 'replenishment queued: '.$replenishment;
+
+  $winback = 0;
+  $query = mysqli_query($l, "SELECT c.email,c.first_name
+    FROM m_crm_contacts c
+    WHERE c.paid_order_count>0
+      AND c.last_paid_at BETWEEN NOW()-INTERVAL 180 DAY AND NOW()-INTERVAL 90 DAY
+      AND c.consent_status='granted' AND c.suppressed=0
+    ORDER BY c.last_paid_at ASC LIMIT 25");
+  if ($query) while ($contact = mysqli_fetch_assoc($query)) {
+    if (queue_winback($contact['email'], $contact['first_name'])) $winback++;
+  }
+  $log[] = 'win-back queued: '.$winback;
 }
 
 function mail_process_queue($limit=50, &$log=null){
-  $l = mailer_db(); if (!$l) { if(is_array($log)) $log[]='no DB'; return [0,0,0]; }
-  $sent=0; $fail=0; $held=0;
+  $l = mailer_db();
+  if (!$l) {
+    if (is_array($log)) $log[] = 'email queue: database unavailable';
+    return [0,0,0];
+  }
+  if (!email_sending_enabled()) {
+    if (is_array($log)) $log[] = 'email delivery: OFF';
+    return [0,0,0];
+  }
   $limit = max(1, min(100, (int)$limit));
-  @mysqli_query($l, "update m_email_queue set status='queued', claimed_at=null where status='processing' and claimed_at < now() - interval 15 minute");
-  for ($i=0; $i<$limit; $i++) {
-    @mysqli_begin_transaction($l);
-    $q = @mysqli_query($l, "select * from m_email_queue where status='queued' and (scheduled_at is null or scheduled_at <= now()) order by id asc limit 1 for update skip locked");
-    $m = $q ? mysqli_fetch_assoc($q) : null;
-    if (!$m) { @mysqli_commit($l); break; }
-    $claim = mysqli_prepare($l, "update m_email_queue set status='processing', claimed_at=now() where id=? and status='queued'");
-    mysqli_stmt_bind_param($claim, 'i', $m['id']); @mysqli_stmt_execute($claim);
-    if (mysqli_stmt_affected_rows($claim) !== 1) { @mysqli_rollback($l); continue; }
-    @mysqli_commit($l);
-
-    /* Consent is rechecked at delivery time so an opt-out cancels already
-       queued marketing. Transactional messages remain deliverable. */
-    if (!mail_is_transactional($m['flow']) && !consent_ok($m['to_email'])) {
-      $st = mysqli_prepare($l, "update m_email_queue set status='suppressed', error='recipient has no active consent', claimed_at=null where id=? and status='processing'");
-      mysqli_stmt_bind_param($st, 'i', $m['id']); @mysqli_stmt_execute($st);
-      $held++;
+  $sent = 0;
+  $failed = 0;
+  $held = 0;
+  mysqli_query($l, "UPDATE m_email_queue SET status='queued',claimed_at=NULL
+    WHERE status='processing' AND claimed_at<NOW()-INTERVAL 15 MINUTE");
+  for ($i = 0; $i < $limit; $i++) {
+    mysqli_begin_transaction($l);
+    $query = mysqli_query($l, "SELECT * FROM m_email_queue
+      WHERE status='queued' AND scheduled_at<=NOW()
+      ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED");
+    $message = $query ? mysqli_fetch_assoc($query) : null;
+    if (!$message) {
+      mysqli_commit($l);
+      break;
+    }
+    $stmt = mysqli_prepare($l, "UPDATE m_email_queue
+      SET status='processing',claimed_at=NOW() WHERE id=? AND status='queued'");
+    mysqli_stmt_bind_param($stmt, 'i', $message['id']);
+    mysqli_stmt_execute($stmt);
+    if (mysqli_stmt_affected_rows($stmt) !== 1) {
+      mysqli_rollback($l);
       continue;
     }
+    mysqli_commit($l);
 
-    list($ok, $idOrErr) = resend_send($m['to_email'], $m['to_name'], $m['subject'], $m['html']);
+    if ($message['message_kind'] === 'marketing') {
+      if (!consent_ok($message['to_email'])
+          || !marketing_program_approved($message['program_key'], $message['program_version'])) {
+        $stmt = mysqli_prepare($l, "UPDATE m_email_queue
+          SET status='suppressed',delivery_status='suppressed',
+              error='consent or program approval missing',claimed_at=NULL
+          WHERE id=? AND status='processing'");
+        mysqli_stmt_bind_param($stmt, 'i', $message['id']);
+        mysqli_stmt_execute($stmt);
+        $held++;
+        continue;
+      }
+    }
+    $unsubscribe = $message['message_kind'] === 'marketing' ? unsub_url($message['to_email']) : '';
+    list($ok, $result) = resend_send(
+      $message['to_email'],
+      $message['to_name'],
+      $message['subject'],
+      $message['html'],
+      $message['message_ref'],
+      $unsubscribe
+    );
     if ($ok) {
-      $st = mysqli_prepare($l, "update m_email_queue set status='sent', provider_id=?, sent_at=now(), attempts=attempts+1, claimed_at=null where id=? and status='processing'");
-      mysqli_stmt_bind_param($st, 'si', $idOrErr, $m['id']); @mysqli_stmt_execute($st); $sent++;
-    } elseif ($idOrErr === 'NO_KEY') {
-      $st = mysqli_prepare($l, "update m_email_queue set status='queued', claimed_at=null where id=? and status='processing'");
-      mysqli_stmt_bind_param($st, 'i', $m['id']); @mysqli_stmt_execute($st);
+      $stmt = mysqli_prepare($l, "UPDATE m_email_queue
+        SET status='sent',delivery_status='submitted',provider_id=?,sent_at=NOW(),
+            attempts=attempts+1,error=NULL,claimed_at=NULL
+        WHERE id=? AND status='processing'");
+      mysqli_stmt_bind_param($stmt, 'si', $result, $message['id']);
+      mysqli_stmt_execute($stmt);
+      lifecycle_event(
+        $message['to_email'],
+        $message['program_key'],
+        $message['program_version'],
+        $message['step_key'],
+        'submitted',
+        'submitted:'.$message['message_ref']
+      );
+      $sent++;
+      continue;
+    }
+    if (in_array($result, ['NO_KEY','SENDING_DISABLED'], true)) {
+      $stmt = mysqli_prepare($l, "UPDATE m_email_queue
+        SET status='queued',claimed_at=NULL,error=? WHERE id=? AND status='processing'");
+      mysqli_stmt_bind_param($stmt, 'si', $result, $message['id']);
+      mysqli_stmt_execute($stmt);
       $held++;
       break;
-    } else {
-      $att = (int)$m['attempts'] + 1; $status = $att >= 4 ? 'failed' : 'queued';
-      $delay = min(360, 5 * (2 ** max(0, $att - 1)));
-      $st = mysqli_prepare($l, "update m_email_queue set status=?, attempts=?, error=?, scheduled_at=date_add(now(), interval ? minute), claimed_at=null where id=? and status='processing'");
-      mysqli_stmt_bind_param($st, 'sisii', $status, $att, $idOrErr, $delay, $m['id']); @mysqli_stmt_execute($st); $fail++;
+    }
+    $attempts = (int)$message['attempts'] + 1;
+    $status = $attempts >= 4 ? 'failed' : 'queued';
+    $delay = min(360, 5 * (2 ** max(0, $attempts - 1)));
+    $stmt = mysqli_prepare($l, "UPDATE m_email_queue
+      SET status=?,delivery_status='failed',attempts=?,error=?,
+          scheduled_at=DATE_ADD(NOW(),INTERVAL ? MINUTE),claimed_at=NULL
+      WHERE id=? AND status='processing'");
+    mysqli_stmt_bind_param($stmt, 'sisii', $status, $attempts, $result, $delay, $message['id']);
+    mysqli_stmt_execute($stmt);
+    $failed++;
+  }
+  if (is_array($log)) $log[] = "email queue: sent=$sent failed=$failed held=$held";
+  return [$sent,$failed,$held];
+}
+
+function resend_webhook_signature_valid($body, $svixId, $svixTimestamp, $svixSignature, $now=null){
+  $secret = trim((string)(getenv('RESEND_WEBHOOK_SECRET') ?: ''));
+  if ($secret === '' || $svixId === '' || !ctype_digit((string)$svixTimestamp) || $svixSignature === '') return false;
+  $now = $now === null ? time() : (int)$now;
+  if (abs($now - (int)$svixTimestamp) > 300) return false;
+  if (strpos($secret, 'whsec_') === 0) $secret = substr($secret, 6);
+  $key = base64_decode($secret, true);
+  if ($key === false || $key === '') return false;
+  $expected = base64_encode(hash_hmac('sha256', $svixId.'.'.$svixTimestamp.'.'.$body, $key, true));
+  foreach (preg_split('/\s+/', trim((string)$svixSignature)) as $candidate) {
+    $parts = explode(',', $candidate, 2);
+    if (count($parts) === 2 && $parts[0] === 'v1' && hash_equals($expected, $parts[1])) return true;
+  }
+  return false;
+}
+
+function resend_webhook_process($body, $svixId){
+  $l = mailer_db();
+  $event = json_decode((string)$body, true);
+  if (!$l || !is_array($event) || empty($event['type']) || empty($svixId)) return [false, 'invalid_event'];
+  $type = substr((string)$event['type'], 0, 80);
+  $providerId = substr((string)($event['data']['email_id'] ?? $event['data']['id'] ?? ''), 0, 190);
+  $occurredAt = trim((string)($event['created_at'] ?? ''));
+  $occurredSql = $occurredAt !== '' ? date('Y-m-d H:i:s', strtotime($occurredAt) ?: time()) : null;
+  $hash = hash('sha256', (string)$body);
+  $stmt = mysqli_prepare($l, "INSERT IGNORE INTO m_email_provider_events
+    (svix_id,provider_message_id,event_type,payload_sha256,outcome,occurred_at,received_at)
+    VALUES (?,?,?,?,'received',?,NOW())");
+  if (!$stmt) return [false, 'event_prepare_failed'];
+  mysqli_stmt_bind_param($stmt, 'sssss', $svixId, $providerId, $type, $hash, $occurredSql);
+  if (!mysqli_stmt_execute($stmt)) return [false, 'event_store_failed'];
+  if (mysqli_stmt_affected_rows($stmt) !== 1) return [true, 'duplicate'];
+
+  $statusMap = [
+    'email.sent' => 'sent',
+    'email.delivered' => 'delivered',
+    'email.delivery_delayed' => 'delayed',
+    'email.bounced' => 'bounced',
+    'email.complained' => 'complained',
+    'email.failed' => 'failed',
+    'email.suppressed' => 'suppressed',
+  ];
+  $deliveryStatus = $statusMap[$type] ?? 'received';
+  $queue = null;
+  if ($providerId !== '') {
+    $find = mysqli_prepare($l, "SELECT * FROM m_email_queue WHERE provider_id=? LIMIT 1");
+    mysqli_stmt_bind_param($find, 's', $providerId);
+    mysqli_stmt_execute($find);
+    $queue = mysqli_fetch_assoc(mysqli_stmt_get_result($find));
+    $update = mysqli_prepare($l, "UPDATE m_email_queue SET delivery_status=? WHERE provider_id=?");
+    mysqli_stmt_bind_param($update, 'ss', $deliveryStatus, $providerId);
+    mysqli_stmt_execute($update);
+  }
+  if ($queue) {
+    lifecycle_event(
+      $queue['to_email'],
+      $queue['program_key'],
+      $queue['program_version'],
+      $queue['step_key'],
+      $deliveryStatus,
+      'provider:'.$svixId
+    );
+    if (in_array($deliveryStatus, ['bounced','complained','suppressed'], true)) {
+      suppress_email($queue['to_email'], $deliveryStatus, 'resend_webhook');
     }
   }
-  if (is_array($log)) $log[] = "queue: sent=$sent failed=$fail held(no key)=$held";
-  return [$sent, $fail, $held];
+  $outcome = $queue ? 'processed' : 'unmatched';
+  $finish = mysqli_prepare($l, "UPDATE m_email_provider_events
+    SET outcome=?,processed_at=NOW() WHERE svix_id=?");
+  mysqli_stmt_bind_param($finish, 'ss', $outcome, $svixId);
+  mysqli_stmt_execute($finish);
+  return [true, $outcome];
 }

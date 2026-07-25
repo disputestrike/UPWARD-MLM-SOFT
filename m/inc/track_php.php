@@ -11,22 +11,7 @@ require_once __DIR__.'/lib.php';   // db(), esc() — session already started by
    this CREATE IF NOT EXISTS only fires on a fresh install (e.g. Railway) and mirrors that
    exact schema so behavior is identical everywhere (mirrors mailer_db/orders_db pattern). */
 function events_db(){
-  static $ready = false; $l = db(); if (!$l) return null;
-  if ($ready) return $l;
-  @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_events (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(60) DEFAULT NULL,
-    event_id VARCHAR(64) DEFAULT NULL,
-    email VARCHAR(190) DEFAULT '',
-    product_id INT DEFAULT 0,
-    value DECIMAL(10,2) DEFAULT 0.00,
-    currency VARCHAR(8) DEFAULT 'USD',
-    props_json TEXT,
-    source VARCHAR(10) DEFAULT 'web',
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    KEY k_n (name), KEY k_e (email)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  $ready = true; return $l;
+  return db();
 }
 
 /* Generate a server event_id when the caller doesn't supply one. Kept <=64 chars

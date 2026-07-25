@@ -15,12 +15,6 @@ $uid = (string)($cu['user_id'] ?? ''); $email = (string)($cu['email'] ?? '');
 
 $MIN = (float)(getenv('PAYOUT_MIN') ?: 20);
 $l = db();
-/* request ledger */
-if ($l) @mysqli_query($l, "CREATE TABLE IF NOT EXISTS m_payout_requests (
-  id INT AUTO_INCREMENT PRIMARY KEY, user_id VARCHAR(110) DEFAULT '', email VARCHAR(190) DEFAULT '',
-  paypal_email VARCHAR(190) DEFAULT '', amount DECIMAL(10,2) DEFAULT 0, status VARCHAR(20) DEFAULT 'requested',
-  note VARCHAR(190) DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, paid_at DATETIME NULL,
-  KEY k_user(user_id), KEY k_status(status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
 $amb = commission_customer_stats($uid, $email);
 $wallet = (float)($amb['wallet'] ?? 0);

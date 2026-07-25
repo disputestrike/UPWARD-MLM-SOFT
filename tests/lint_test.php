@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
-$files = [$root.'/health.php', $root.'/index.php'];
+$files = [$root.'/health.php', $root.'/index.php', $root.'/unsubscribe.php'];
 
 foreach (['m', 'bin', 'database/migrations'] as $directory) {
     $iterator = new RecursiveIteratorIterator(

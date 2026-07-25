@@ -59,7 +59,7 @@ $code = $t['code']; $disc = $t['discount']; $ship = $t['shipping']; $grand = $t[
       <div class="tot"><span>Total</span><span><?= money($grand) ?></span></div>
       <a class="btn btn-teal" style="width:100%;justify-content:center;margin-top:1.1rem" href="/m/checkout.php">Checkout</a>
       <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.5rem" href="/m/shop.php">Continue shopping</a>
-      <p style="font-size:.76rem;color:var(--gray);margin-top:.9rem;text-align:center">🔒 Secure checkout · 30-day money-back guarantee</p>
+      <p style="font-size:.76rem;color:var(--gray);margin-top:.9rem;text-align:center">&#128274; Payment is accepted only through the verified checkout flow.</p>
     </div></div>
   </div>
 <?php } ?>

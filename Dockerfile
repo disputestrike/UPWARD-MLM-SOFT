@@ -41,7 +41,7 @@ RUN { \
 # the production runtime.
 WORKDIR /var/www/html
 COPY m ./m
-COPY index.php launch.css favicon.svg ./
+COPY index.php launch.css favicon.svg unsubscribe.php ./
 COPY health.php ./
 COPY .htaccess ./
 COPY robots.txt ./

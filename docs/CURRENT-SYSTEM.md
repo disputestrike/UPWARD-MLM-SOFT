@@ -13,6 +13,13 @@ Status date: 2026-07-24
 - Immutable payment intents, verified-capture reconciliation, inventory
   reservations, refund/dispute reconciliation, and maker-checker authorization.
 - Named least-privilege operator roles when `ADMIN_OPERATORS_JSON` is valid.
+- Versioned lifecycle outbox, canonical CRM projection, suppression ledger,
+  signed unsubscribe, verified Resend webhook processing, and aggregate CRM
+  operations dashboard.
+- Approval-only partner profiles with exact terms/disclosure version matching,
+  first-party attribution, and no default rate or discount.
+- All modern support-table DDL moved to blocking pre-deploy migrations; web
+  requests perform no `CREATE TABLE` or `ALTER TABLE`.
 
 ## Public state
 
@@ -50,11 +57,19 @@ These remain off until their individual evidence gates pass:
 - `STOREFRONT_ENABLED`
 - `CHECKOUT_ENABLED`
 - `PROMOTIONS_ENABLED`
+- `IMPACT_PROGRAM_ENABLED`
 - `SUBSCRIPTIONS_ENABLED`
 - `COMMISSIONS_ENABLED`
+- `PARTNER_PROGRAM_ENABLED`
 - `PAYOUTS_ENABLED`
 - `CONCIERGE_ENABLED`
 - `LIFECYCLE_SCANS`
+- `EMAIL_SENDING_ENABLED`
+- `BROADCASTS_ENABLED`
+
+Marketing also requires an exact `APPROVED_MARKETING_PROGRAMS` allowlist.
+Partner eligibility also requires exact current terms/disclosure versions and
+an explicit `COMMISSION_RATE`.
 
 ## External blockers
 
@@ -64,6 +79,8 @@ These remain off until their individual evidence gates pass:
 - Landed COGS, pick/pack, shipping, return, and spoilage economics.
 - PayPal live credentials, merchant ID, webhook ID, and sandbox evidence.
 - Verified sending domain, Resend credentials, and approved email copy.
+- Resend webhook signing secret plus seed-list delivery, unsubscribe,
+  bounce/complaint, and replay evidence.
 - Legal review of supplement, privacy, returns, subscription, affiliate, and
   income-disclosure materials.
 

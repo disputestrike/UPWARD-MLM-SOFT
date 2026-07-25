@@ -14,8 +14,8 @@
       </ul></div>
       <div><h4>Company</h4><ul>
         <li><a href="/m/story.php">Our Story</a></li>
-        <?php if (commissions_enabled()): ?><li><a href="/m/refer.php">Refer &amp; Earn</a></li><?php endif; ?>
-        <?php if (storefront_enabled()): ?><li><a href="/m/quiz.php">Find your product</a></li><?php endif; ?>
+        <?php @include_once __DIR__.'/partners.php'; if (function_exists('partner_program_enabled') && partner_program_enabled()): ?><li><a href="/m/refer.php">Approved partners</a></li><?php endif; ?>
+        <?php if (concierge_enabled()): ?><li><a href="/m/quiz.php">Find your product</a></li><?php endif; ?>
         <?php if (concierge_enabled()): ?><li><a href="/m/index.php#concierge">Find My Routine</a></li><?php endif; ?>
         <li><a href="/m/story.php">Contact</a></li>
       </ul></div>
@@ -81,11 +81,11 @@
   <div class="modal-card">
     <button class="modal-x" id="leadX" type="button" aria-label="Close">&times;</button>
     <div class="modal-eyebrow">Welcome to Upward</div>
-    <h3 class="modal-h">Get 10% off your first order</h3>
-    <p class="modal-p">Join our list for honest wellness tips, new drops, and member-only deals. No spam — promise.</p>
-    <form id="leadForm" class="modal-form"><input id="leadEmail" type="email" placeholder="Enter your email" required><button class="btn btn-clay" type="submit">Claim my 10% off</button></form>
+    <h3 class="modal-h">Get Upward email</h3>
+    <p class="modal-p">Choose occasional Upward news, routine guidance, and approved offers. Unsubscribe anytime.</p>
+    <form id="leadForm" class="modal-form"><input id="leadEmail" type="email" placeholder="Enter your email" required><label style="display:flex;gap:.45rem;align-items:flex-start;font-size:.75rem;color:var(--gray)"><input id="leadConsent" type="checkbox" required> I agree to receive Upward marketing email.</label><button class="btn btn-clay" type="submit">Subscribe</button></form>
     <div id="leadMsg" class="modal-msg"></div>
-    <button class="modal-no" id="leadNo" type="button">No thanks, I'll pay full price</button>
+    <button class="modal-no" id="leadNo" type="button">No thanks</button>
   </div>
 </div>
 <div class="toast-wrap" id="toastWrap"></div>
@@ -108,7 +108,7 @@
     document.getElementById('leadForm').addEventListener('submit',function(e){ e.preventDefault();
       var em=document.getElementById('leadEmail').value, msg=document.getElementById('leadMsg');
       msg.textContent='…'; msg.className='modal-msg';
-      fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'popup'})})
+      fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'popup',marketing_consent:document.getElementById('leadConsent').checked?1:0})})
         .then(function(r){return r.json();})
         .then(function(d){ if(d.ok){ msg.innerHTML='✓ '+d.message; msg.className='modal-msg ok'; mark(); setTimeout(close,2400);} else { msg.textContent=d.error||'Something went wrong.'; msg.className='modal-msg err'; } })
         .catch(function(){ msg.textContent='Network error — please try again.'; msg.className='modal-msg err'; });

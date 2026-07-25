@@ -2,8 +2,8 @@
 require_once __DIR__.'/inc/reviews.php';
 $best = products(" where product_id in (10,5,6,7) ");
 $homeReviews = function_exists('recent_reviews') ? recent_reviews(3) : [];
-$routineHref = storefront_enabled() ? '/m/quiz.php' : '/m/story.php';
-$routineLabel = storefront_enabled() ? 'Take the routine quiz' : 'Why Upward';
+$routineHref = concierge_enabled() ? '/m/quiz.php' : '/m/story.php';
+$routineLabel = concierge_enabled() ? 'Take the routine quiz' : 'Why Upward';
 ?>
 <?php
 /* Full brand hero: rotates the two established Upward product lines. */

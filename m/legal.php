@@ -6,7 +6,7 @@ $d = $_GET['doc'] ?? 'privacy';
 if (!isset($docs[$d])) $d = 'privacy';
 $PTITLE = strip_tags($docs[$d]);
 require __DIR__.'/inc/header.php';
-$UPDATED = 'June 2026';
+$UPDATED = 'July 24, 2026';
 $CO = 'Upward Biotechnology International';
 $ADDR = '13030 Strike Gold Boulevard, Frisco, TX 75035, USA';
 $EMAIL = 'support@upwardint.com';
@@ -40,10 +40,10 @@ $EMAIL = 'support@upwardint.com';
     <p>By using this store you agree to these Terms. Please read them with our Privacy Policy.</p>
     <h2>Orders &amp; pricing</h2>
     <p>All orders are subject to acceptance and availability. Prices are in USD and may change. We may cancel or refuse any order (e.g., suspected fraud or pricing errors).</p>
-    <h2>Subscriptions (Subscribe &amp; Save)</h2>
-    <p>Subscriptions renew automatically at the interval shown until you skip, pause, or cancel from your account. You can manage or cancel anytime before the next ship date; changes apply to future orders.</p>
-    <h2>Referral / Ambassador program</h2>
-    <p>Commissions are earned on qualifying paid orders attributed to your link or code. Refunded or fraudulent orders reverse their commission. We may adjust rates or terms with notice.</p>
+    <h2>Subscriptions</h2>
+    <p>Subscriptions are offered only when the subscription feature is active. Before enrollment, the checkout must show the exact price, renewal interval, cancellation method, and any applicable savings. Changes apply to future orders.</p>
+    <h2>Approved partner program</h2>
+    <p>Customer or distributor status does not create a commission entitlement. Only a separately approved partner who accepted the current partner terms and disclosure policy may receive attribution. Refunds, fraud, self-referrals, and disqualified transactions do not earn commission.</p>
     <h2>Dietary-supplement notice</h2>
     <p><b>*These statements have not been evaluated by the Food and Drug Administration. Our products are not intended to diagnose, treat, cure, or prevent any disease.</b> Consult your healthcare provider before use, especially if pregnant, nursing, taking medication, or managing a medical condition.</p>
     <h2>Intellectual property &amp; acceptable use</h2>
@@ -53,21 +53,21 @@ $EMAIL = 'support@upwardint.com';
     <h2>Contact</h2>
     <p><a href="mailto:<?= $EMAIL ?>"><?= $EMAIL ?></a> · <?= $ADDR ?>.</p>
 <?php elseif ($d==='returns'): ?>
-    <h2>30-day money-back guarantee</h2>
-    <p>Love it or your money back. If you're not satisfied, contact us within <b>30 days</b> of delivery for a refund of the product price — even if the bottle is opened. One guarantee claim per household on first purchase.</p>
+    <h2>Return eligibility</h2>
+    <p>The return window, product eligibility, and any condition requirements shown at checkout and in the order confirmation control the purchase. Contact support with the order reference before sending an item back. This policy does not limit rights that cannot be waived under applicable law.</p>
     <h2>How to start a return</h2>
-    <ul><li>Email <a href="mailto:<?= $EMAIL ?>"><?= $EMAIL ?></a> with your order number (e.g., UP-XXXXXXXX).</li><li>We'll reply with instructions; you don't always need to ship the product back.</li><li>Refunds are issued to your original payment method within 5–10 business days of approval.</li></ul>
+    <ul><li>Email <a href="mailto:<?= $EMAIL ?>"><?= $EMAIL ?></a> with your order reference.</li><li>Wait for return instructions before shipping anything.</li><li>Approved refunds are sent to the original payment method; provider processing time may vary.</li></ul>
     <h2>Subscriptions</h2>
-    <p>You can skip, pause, or cancel anytime from your account before the next ship date. Already-shipped subscription orders follow the same 30-day guarantee.</p>
+    <p>When subscriptions are offered, future renewals can be managed from the account before the next charge. A cancellation does not automatically refund an order already processed.</p>
     <h2>Damaged or wrong items</h2>
-    <p>If anything arrives damaged or incorrect, email us within 14 days with a photo and we'll replace it free.</p>
+    <p>If an order arrives damaged or incorrect, contact support promptly with the order reference and photos when available so the team can review it.</p>
 <?php else: ?>
     <h2>Where we ship</h2>
-    <p>We currently ship across the United States. Contact us about international options.</p>
-    <h2>Rates &amp; free shipping</h2>
-    <ul><li><b>FREE shipping</b> on orders over <b>$99</b> (and on all active subscriptions).</li><li>Flat <b>$6.95</b> standard shipping under $99.</li></ul>
+    <p>Available destinations are shown during an enabled checkout. Do not assume an order can be shipped until the destination and rate are accepted at checkout.</p>
+    <h2>Rates</h2>
+    <p>The exact shipping charge and any active, approved shipping promotion are shown before payment.</p>
     <h2>Processing &amp; delivery</h2>
-    <p>Orders are processed within 1–2 business days. Standard delivery is typically 3–7 business days after dispatch. You'll get a <b>shipping confirmation email with a tracking link</b>, and can track anytime from your <a href="/m/account.php">account</a>.</p>
+    <p>Processing and carrier estimates are displayed with the order when available. Delivery estimates are not guarantees. A tracking link is provided after shipment when the carrier supports tracking.</p>
     <h2>Tracking your order</h2>
     <p>Open any order in <a href="/m/account.php">your account</a> to see a live status timeline (placed → processing → shipped → delivered) and your carrier tracking number.</p>
 <?php endif; ?>

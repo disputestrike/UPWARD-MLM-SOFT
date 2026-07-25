@@ -3,9 +3,6 @@
 require_once __DIR__.'/inc.php';
 admin_guard();
 
-/* Self-heal: ensure the optional `sku` column exists so add/edit/list don't error on a deploy whose dump lacks it. */
-if (($__l = db())) { $__ec = []; if (($__c = @mysqli_query($__l, "SHOW COLUMNS FROM eshop_products"))) while ($__r = mysqli_fetch_assoc($__c)) $__ec[$__r['Field']] = 1; if (!isset($__ec['sku'])) @mysqli_query($__l, "ALTER TABLE eshop_products ADD COLUMN sku VARCHAR(64) DEFAULT NULL"); }
-
 $id   = (int)($_GET['id'] ?? 0);
 $new  = isset($_GET['new']);
 $msg  = ''; $msgClass = 'ok';

@@ -18,7 +18,7 @@ function launch_assert(string $name, bool $condition): void {
     'marketing_consent' => '1',
     'company' => '',
 ]);
-launch_assert('qualified consented pilot request validates', $ok);
+launch_assert('qualified consented brand-interest request validates', $ok);
 
 [$ok] = launch_validate([
     'email' => 'founder@example.com',
@@ -49,13 +49,13 @@ launch_assert('catalog allowlist accepts the second approved ID', catalog_produc
 launch_assert('catalog allowlist rejects an unapproved ID', !catalog_product_allowed(5));
 launch_assert('catalog parser deduplicates and rejects malformed IDs', public_product_ids() === [10, 6]);
 launch_assert('approved active priced product is sale-ready', catalog_product_row_available([
-    'product_id' => 10, 'product_name' => 'Pilot Routine', 'status' => '1', 'price' => '44.00',
+    'product_id' => 10, 'product_name' => 'Routine', 'status' => '1', 'price' => '44.00',
 ]));
 launch_assert('approved but inactive product remains unavailable', !catalog_product_row_available([
-    'product_id' => 10, 'product_name' => 'Pilot Routine', 'status' => '0', 'price' => '44.00',
+    'product_id' => 10, 'product_name' => 'Routine', 'status' => '0', 'price' => '44.00',
 ]));
 launch_assert('approved but unpriced product remains unavailable', !catalog_product_row_available([
-    'product_id' => 10, 'product_name' => 'Pilot Routine', 'status' => '1', 'price' => '0.00',
+    'product_id' => 10, 'product_name' => 'Routine', 'status' => '1', 'price' => '0.00',
 ]));
 
 echo $failures === 0 ? "\nLAUNCH TESTS PASS\n" : "\n{$failures} LAUNCH TEST FAILURE(S)\n";

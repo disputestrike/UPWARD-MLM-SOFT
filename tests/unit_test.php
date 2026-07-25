@@ -30,14 +30,44 @@ check('tax math: 8.25% of $90 = $7.43', abs($tax - 7.43) < 0.001);
 $total = max(0, $net - $disc) + $ship + $tax;
 check('tax math: total = net-disc+ship+tax', abs($total - 104.38) < 0.001);
 
-/* commission rate default contract */
+/* Commission/partner program fails closed without every explicit gate. */
 if (function_exists('commission_rate') || @include_once __DIR__.'/../m/inc/commission.php') {
   putenv('COMMISSION_RATE');
-  check('commission: default 15%', abs(commission_rate() - 0.15) < 0.0001);
+  putenv('COMMISSIONS_ENABLED');
+  putenv('PARTNER_PROGRAM_ENABLED');
+  putenv('PARTNER_TERMS_VERSION');
+  putenv('PARTNER_DISCLOSURE_VERSION');
+  check('commission: default is zero', commission_rate() === 0.0);
   putenv('COMMISSION_RATE=0.2');
-  check('commission: env override 20%', abs(commission_rate() - 0.2) < 0.0001);
+  check('commission: rate alone grants no entitlement', commission_rate() === 0.0);
+  putenv('COMMISSIONS_ENABLED=1');
+  putenv('PARTNER_PROGRAM_ENABLED=1');
+  putenv('PARTNER_TERMS_VERSION=partner-2026-07');
+  putenv('PARTNER_DISCLOSURE_VERSION=disclosure-2026-07');
+  check('commission: fully gated configured rate is 20%', abs(commission_rate() - 0.2) < 0.0001);
   putenv('COMMISSION_RATE');
+  putenv('COMMISSIONS_ENABLED');
+  putenv('PARTNER_PROGRAM_ENABLED');
+  putenv('PARTNER_TERMS_VERSION');
+  putenv('PARTNER_DISCLOSURE_VERSION');
 }
+
+putenv('APP_SECRET=unit-test-secret-that-is-at-least-32-bytes');
+$tokenA = unsub_token('Person@Example.com');
+$tokenB = unsub_token('person@example.com');
+check('unsubscribe token is full-length and email-normalized', strlen($tokenA) === 64 && hash_equals($tokenA, $tokenB));
+
+$webhookKey = random_bytes(32);
+putenv('RESEND_WEBHOOK_SECRET=whsec_'.base64_encode($webhookKey));
+$webhookBody = '{"type":"email.delivered","data":{"email_id":"email_123"}}';
+$webhookId = 'msg_unit_1';
+$webhookTime = (string)time();
+$webhookSig = base64_encode(hash_hmac('sha256', $webhookId.'.'.$webhookTime.'.'.$webhookBody, $webhookKey, true));
+check('Resend webhook accepts a valid Svix signature', resend_webhook_signature_valid($webhookBody, $webhookId, $webhookTime, 'v1,'.$webhookSig, (int)$webhookTime));
+check('Resend webhook rejects a changed payload', !resend_webhook_signature_valid($webhookBody.'x', $webhookId, $webhookTime, 'v1,'.$webhookSig, (int)$webhookTime));
+check('Resend webhook rejects stale timestamps', !resend_webhook_signature_valid($webhookBody, $webhookId, $webhookTime, 'v1,'.$webhookSig, (int)$webhookTime + 301));
+putenv('RESEND_WEBHOOK_SECRET');
+putenv('APP_SECRET');
 
 echo $FAILS === 0 ? "\nALL PASS\n" : "\n$FAILS FAILURE(S)\n";
 exit($FAILS === 0 ? 0 : 1);

@@ -1,4 +1,11 @@
 <?php
+require_once __DIR__.'/inc/lib.php';
+if (!impact_program_enabled()) {
+  http_response_code(404);
+  header('Content-Type: text/plain; charset=utf-8');
+  echo 'Impact program information is not currently published.';
+  exit;
+}
 $ACTIVE = 'revive'; $PTITLE = 'Upward Revive — Every Order Gives Back';
 require __DIR__.'/inc/header.php';
 ?>

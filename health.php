@@ -41,7 +41,7 @@ if ($operatorRaw !== '') {
     $role = is_array($operator) ? strtolower(trim((string)($operator['role']??''))) : '';
     $hashInfo = $hash === '' ? [] : password_get_info($hash);
     if ($id === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || empty($hashInfo['algo']) ||
-        !in_array($role, ['viewer','support','fulfilment','finance','admin'], true) ||
+        !in_array($role, ['viewer','support','fulfilment','finance','marketing','admin'], true) ||
         isset($seenIds[$id]) || isset($seenEmails[$email])) {
       $valid = false;
       break;

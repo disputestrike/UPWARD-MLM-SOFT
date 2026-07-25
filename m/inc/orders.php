@@ -39,6 +39,7 @@ function tax_rate_for($state){
    $state = destination state (2-letter) when known; '' computes without tax. */
 function cart_compute($state=''){
   @include_once __DIR__.'/offers.php';
+  @include_once __DIR__.'/partners.php';
   $cart=$_SESSION['mcart']??[]; $subs=subscriptions_enabled() ? ($_SESSION['msub']??[]) : [];
   $items=[]; $sub=0; $sav=0; $qsav=0;
   foreach($cart as $id=>$qty){ $p=product($id); if(!$p) continue; $isSub=isset($subs[$id]); $line=(float)$p['price']*(int)$qty;
@@ -54,8 +55,9 @@ function cart_compute($state=''){
       if($pr['kind']==='freeship') $ship=0; else $disc=round($net*max(0,(int)$pr['value'])/100,2);
     }
   }
-  /* Ambassador-referred friend (arrived via a ?ref= link or an ambassador code) gets an automatic welcome discount. */
-  if(!empty($_SESSION['mref'])){ $ambPct=(int)(getenv('AMBASSADOR_WELCOME')?:10); $ambDisc=round($net*$ambPct/100,2);
+  /* Approved partner discount: explicit, capped, and separately promotion-gated. */
+  $ambPct=function_exists('partner_friend_discount_percent') ? partner_friend_discount_percent() : 0;
+  if(!empty($_SESSION['mref']) && $ambPct>0 && function_exists('partner_profile_for_candidate') && partner_profile_for_candidate($_SESSION['mref'])){ $ambDisc=round($net*$ambPct/100,2);
     if($ambDisc>$disc){ $disc=$ambDisc; if(!isset($V[$code])) $code='FRIEND'.$ambPct; } }
   $taxRate=tax_rate_for($state);
   $tax=$taxRate>0 ? round(max(0,$net-$disc)*$taxRate/100,2) : 0.0;
@@ -120,6 +122,8 @@ function order_post_create($o, $order){
       'referrer_id'=>(string)($o['ambassador_ref']??''),
     ], false);
   }
+  @include_once __DIR__.'/partners.php';
+  if (function_exists('partner_attach_order')) @partner_attach_order($order['ref']);
 }
 
 /* $o: email,name,phone,address,user_id,items[{product_id,name,qty,price,sub,line}],
@@ -261,7 +265,7 @@ function queue_order_confirmation($email,$name,$ref,$items,$t,$paid=true){
     .(($t['tax']??0)>0?'<p style="margin:0 0 5px;font-size:14px">Sales tax'.(!empty($t['tax_state'])?' ('.esc($t['tax_state']).')':'').': $'.number_format($t['tax'],2).'</p>':'')
     .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1d2a23">Total: $'.number_format($t['total'],2).'</p>'
     .($paid
-      ? '<p style="margin:0 0 14px">We&rsquo;ll email tracking as soon as it ships. And remember &mdash; every order funds a meal and plants a tree through <b>Upward Revive</b>. Feel the lift, pass it on.</p>'
+      ? '<p style="margin:0 0 14px">We&rsquo;ll email tracking as soon as the order ships.</p>'
       : '<p style="margin:0 0 14px">No payment has been taken. We&rsquo;ll be in touch shortly with a secure way to complete your order at this reserved price.</p>');
   $subj = $paid ? ('Your Upward order '.$ref.' is confirmed') : ('We reserved your Upward order '.$ref);
   $head = $paid ? 'Order confirmed &mdash; feel the lift.' : 'Order reserved &mdash; not yet charged.';

@@ -57,7 +57,7 @@ if ($msg) echo '<div class="auth-alert '.($msgClass==='ok'?'adm-ok':'').'">'.esc
       <label class="field"><span>Min subtotal <span class="adm-muted">(0 = none)</span></span><input type="number" name="min_subtotal" min="0" step="1" value="0"></label>
     </div>
     <div class="field-row">
-      <label class="field"><span>Banner message <span class="adm-muted">(shows site-wide; blank = no banner)</span></span><input type="text" name="label" placeholder="Summer Sale — 20% off everything"></label>
+      <label class="field"><span>Banner message <span class="adm-muted">(shows site-wide; blank = no banner)</span></span><input type="text" name="label" placeholder="Approved offer message"></label>
       <label class="field"><span>Ends <span class="adm-muted">(optional)</span></span><input type="date" name="ends_at"></label>
     </div>
     <div class="adm-form-actions"><button class="btn" type="submit">Save promo</button></div>

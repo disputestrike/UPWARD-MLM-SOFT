@@ -1,8 +1,9 @@
 # Deploying Upward to Railway
 
-> **CONTAINMENT HOLD:** This is not a go-live authorization. Complete and sign
-> off every gate in `docs/INCIDENT-RESPONSE-2026-07-24.md` first. Never deploy
-> from the affected historical refs or import a production database export.
+> The complete public brand experience may remain live. Revenue, messaging,
+> partner, payout, subscription, promotion, and concierge capabilities require
+> their independent evidence and activation gates. Never deploy from affected
+> historical refs or import a production database export.
 
 ## Services
 
@@ -30,9 +31,12 @@ patch. Database exports containing customer data are prohibited.
 | `ADMIN_OPERATORS_JSON` | At least two distinct named operators before financial action execution |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME` | Managed MySQL credentials |
 | `RESEND_API_KEY`, `RESEND_FROM` | Verified transactional-email sender |
+| `RESEND_WEBHOOK_SECRET` | Svix signing secret for provider events |
 | `CRON_SECRET` | At least 32 random bytes |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `PAYPAL_ENV`, `PAYPAL_WEBHOOK_ID` | Required before the payment gate can be tested |
 | `PAYPAL_MERCHANT_ID`, `PAYMENT_CURRENCY` | Exact capture recipient and currency validation |
+| `PUBLIC_PRODUCT_IDS` | Exact evidence-approved production catalog allowlist |
+| `SHIPPING_FLAT_RATE`, `FREE_SHIPPING_THRESHOLD` | Explicit approved shipping price; threshold optional |
 
 Optional analytics variables are `GA4_ID`, `META_PIXEL_ID`, and
 `META_CAPI_TOKEN`. Analytics remains dormant until a visitor affirmatively
@@ -40,20 +44,54 @@ accepts the cookie banner.
 
 ## Release flags
 
-All flags below must remain unset during containment. Each may be set to `1`
-only after its named gate passes:
+Every flag defaults off. Each may be set to `1` only after its named gate
+passes and the same commit is smoke-tested:
 
 - `STOREFRONT_ENABLED`
 - `CHECKOUT_ENABLED`
 - `PROMOTIONS_ENABLED`
+- `IMPACT_PROGRAM_ENABLED`
 - `SUBSCRIPTIONS_ENABLED`
+- `COMMISSIONS_ENABLED`
+- `PARTNER_APPLICATIONS_ENABLED`
+- `PARTNER_PROGRAM_ENABLED`
 - `PAYOUTS_ENABLED`
 - `CONCIERGE_ENABLED`
 - `LIFECYCLE_SCANS`
+- `EMAIL_SENDING_ENABLED`
+- `BROADCASTS_ENABLED`
 
 `STOREFRONT_ENABLED=1` is also insufficient by itself. Production requires a
 non-empty `PUBLIC_PRODUCT_IDS` allowlist, and each ID needs product, claim,
 inventory, pricing, and fulfillment approval.
+
+Marketing requires exact `program_version` entries in
+`APPROVED_MARKETING_PROGRAMS`; credentials alone cannot send. Partner earnings
+also require current `PARTNER_TERMS_VERSION`,
+`PARTNER_DISCLOSURE_VERSION`, and an explicit `COMMISSION_RATE`. Payouts require
+an explicit `PAYOUT_MIN` and two different named finance/admin operators.
+
+## Evidence references
+
+The read-only admin readiness matrix treats these values as stable references
+to reviewed internal evidence:
+
+- `PRODUCT_APPROVAL_REF`
+- `CLAIMS_APPROVAL_REF`
+- `PRICING_APPROVAL_REF`
+- `FULFILLMENT_APPROVAL_REF`
+- `LEGAL_APPROVAL_REF`
+- `TAX_APPROVAL_REF`
+- `SUPPORT_APPROVAL_REF`
+- `PAYMENT_SANDBOX_APPROVAL_REF`
+- `EMAIL_APPROVAL_REF`
+- `PARTNER_APPROVAL_REF`
+- `PAYOUT_APPROVAL_REF`
+- `SUBSCRIPTION_APPROVAL_REF`
+- `SUBSCRIPTION_PRICING_APPROVAL_REF`
+
+They are not secrets, do not replace the underlying records, and never activate
+a feature.
 
 ## Readiness
 

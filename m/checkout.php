@@ -19,17 +19,8 @@ $cart = $_SESSION['mcart'] ?? [];
 if (!$cart) { header('Location: /m/cart.php'); exit; }
 $subs = subscriptions_enabled() ? ($_SESSION['msub'] ?? []) : [];
 
-$items = []; $sub = 0; $subSavings = 0;
-foreach ($cart as $id => $qty) {
-  $p = product($id); if (!$p) continue;
-  $isSub = isset($subs[$id]); $line = (float)$p['price'] * (int)$qty;
-  if ($isSub) $subSavings += round($line * 0.20, 2);
-  $sub += $line;
-  $items[] = ['product_id'=>(int)$id,'name'=>$p['product_name'],'qty'=>(int)$qty,'price'=>(float)$p['price'],'sub'=>$isSub?1:0,'line'=>$line];
-}
-$net = $sub - $subSavings;
-/* Single source of truth for discount/shipping/total — includes the ambassador welcome discount. */
 $t = cart_compute();
+$items = $t['items']; $sub = $t['subtotal']; $subSavings = $t['savings']; $net = $sub - $subSavings;
 $code = $t['code']; $disc = $t['discount']; $ship = $t['shipping']; $grand = $t['total']; $qsav = $t['qty_savings'] ?? 0;
 $isSubOrder = !empty($subs);
 $cu = current_user();

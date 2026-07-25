@@ -1,199 +1,539 @@
 <?php
-/* Commission bridge — connects the NEW D2C store to the EXISTING MLM engine.
+/*
+ * Approved-partner commission ledger.
  *
- * Model (Goli-style ambassador, running on YOUR own engine):
- *   When a referred customer buys, their referrer earns a flat % commission,
- *   credited to the referrer's REAL e-wallet (guest_e_wallet / final_e_wallet)
- *   and logged to the REAL ledger (guest_credit_debit / credit_debit) — the same
- *   tables the legacy distributor dashboard already reads.
- *
- * A clean D2C view lives in m_commissions (one row per order) so the admin can
- * see attribution + pending/earned at a glance, while the wallet credit makes it
- * real inside the engine.
- *
- * Everything here is defensive: a commission failure must NEVER break an order.
+ * New commerce never writes the inherited MLM wallet or genealogy ledgers.
+ * Every earning and reversal is an immutable, uniquely referenced event in
+ * m_partner_ledger. m_partner_balances is only a transactionally maintained
+ * projection of those events.
  */
 require_once __DIR__.'/lib.php';
 require_once __DIR__.'/partners.php';
 
-/* No default entitlement: an exact approved program rate is mandatory. */
 function commission_rate(){
   return partner_program_enabled() ? partner_commission_rate() : 0.0;
 }
 
-/* Ensure the D2C commission ledger table exists. Returns the connection or null. */
 function commission_db(){
-  /* Provisioned by the versioned pre-deploy migration runner. */
   return db();
 }
 
-/* Does this id exist as a customer (guest) or distributor? Returns 'guest'|'distributor'|''. */
 function commission_user_type($id){
   return partner_user_type($id);
 }
 
-/* Which wallet + ledger does a referrer get paid into? */
-function commission_wallet_for($type){
-  if ($type === 'distributor') return ['wallet'=>'final_e_wallet', 'ledger'=>'credit_debit',       'label'=>'Income Wallet'];
-  return                              ['wallet'=>'guest_e_wallet', 'ledger'=>'guest_credit_debit', 'label'=>'Income Wallet'];
+function commission_currency(){
+  $currency = strtoupper(trim((string)(getenv('PAYMENT_CURRENCY') ?: 'USD')));
+  return preg_match('/^[A-Z]{3}$/', $currency) ? $currency : 'USD';
 }
 
-/* Resolve a currently approved partner. Legacy sponsor trees grant no entitlement. */
+function partner_payout_min(){
+  $raw = trim((string)(getenv('PAYOUT_MIN') ?: ''));
+  if ($raw === '' || !is_numeric($raw)) return 0.0;
+  $amount = round((float)$raw, 2);
+  return $amount > 0 ? $amount : 0.0;
+}
+
+function commission_entry_ref($eventType, $orderRef, $partnerRef){
+  $kind = $eventType === 'commission_reversed' ? 'reverse' : 'earn';
+  return 'pl_'.$kind.'_'.substr(hash('sha256', $orderRef.'|'.$partnerRef), 0, 48);
+}
+
+/* Resolve a currently approved partner. A legacy sponsor relationship grants
+ * no entitlement and is never used as an identity or balance source. */
 function commission_referrer($order){
-  if (!partner_program_enabled()) return ['','',''];
+  if (!partner_program_enabled()) return ['','','',0];
   $buyer = trim((string)($order['buyer_id'] ?? $order['user_id'] ?? ''));
-  $cand = trim((string)($order['referrer_id'] ?? ''));
-  if ($cand === '') $cand = trim((string)($_SESSION['mref'] ?? ''));
-  $profile = partner_profile_for_candidate($cand);
-  if (!$profile) return ['','',''];
-  if ($buyer !== '' && strcasecmp($profile['user_id'], $buyer) === 0) return ['','',''];
-  $type = partner_user_type($profile['user_id']);
-  if ($type === '') return ['','',''];
-  return [$profile['user_id'], $type, $profile['partner_ref']];
+  $candidate = trim((string)($order['referrer_id'] ?? ''));
+  if ($candidate === '') $candidate = trim((string)($_SESSION['mref'] ?? ''));
+  $profile = partner_profile_for_candidate($candidate);
+  if (!$profile) return ['','','',0];
+  if ($buyer !== '' && strcasecmp((string)$profile['user_id'], $buyer) === 0) return ['','','',0];
+  return [
+    (string)$profile['user_id'],
+    trim((string)$profile['partner_type']) ?: 'affiliate',
+    (string)$profile['partner_ref'],
+    (int)$profile['id'],
+  ];
 }
 
-/* Credit a referrer's real wallet + write the real ledger row. Idempotency is the
- * caller's job (m_commissions.status). Returns true on a successful wallet update. */
-function commission_credit($c){
-  $l = db(); if (!$l) return false;
-  $rid = trim((string)$c['referrer_id']); if ($rid === '') return false;
-  $amt = (float)$c['amount']; if ($amt <= 0) return false;
-  $w   = commission_wallet_for($c['referrer_type']);
-  $eR  = mysqli_real_escape_string($l, $rid);
-
-  /* wallet: update existing balance, else create the row */
-  $q = @mysqli_query($l, "SELECT id FROM {$w['wallet']} WHERE user_id='$eR' LIMIT 1");
-  if ($q && mysqli_num_rows($q)) {
-    @mysqli_query($l, "UPDATE {$w['wallet']} SET amount=amount+$amt WHERE user_id='$eR'");
-  } else {
-    @mysqli_query($l, "INSERT INTO {$w['wallet']} (user_id,amount,status) VALUES ('$eR',$amt,0)");
-  }
-
-  /* ledger: real credit_debit / guest_credit_debit row (named columns; guest table has no `tds`) */
-  $txn  = 'RC'.strtoupper(substr(md5($c['order_ref'].$rid), 0, 10));
-  $buy  = mysqli_real_escape_string($l, (string)$c['buyer_id']);
-  $ref  = mysqli_real_escape_string($l, (string)$c['order_ref']);
-  $amtS = mysqli_real_escape_string($l, (string)$amt);
-  $desc = mysqli_real_escape_string($l, 'Referral commission ('.round($c['rate']*100).'%) on order '.$c['order_ref']);
-  $today= date('Y-m-d');
-  $cols = "transaction_no,user_id,credit_amt,debit_amt,admin_charge,receiver_id,sender_id,receive_date,ttype,TranDescription,Cause,Remark,invoice_no,product_name,status,ewallet_used_by,current_url";
-  $vals = "'$txn','$eR','$amtS','0','0','$eR','$buy','$today','Referral Commission','$desc','D2C referral','','$ref','Upward order','0','{$w['label']}','/m/'";
-  if ($w['ledger'] === 'credit_debit') { $cols = str_replace('admin_charge,', 'admin_charge,tds,', $cols); $vals = str_replace("'0','$eR'", "'0','','$eR'", $vals); }
-  @mysqli_query($l, "INSERT INTO {$w['ledger']} ($cols) VALUES ($vals)");
-  return true;
+function commission_lock_approved_profile($db, $commission){
+  $profileId = (int)($commission['partner_profile_id'] ?? 0);
+  $partnerRef = trim((string)($commission['partner_ref'] ?? ''));
+  if ($profileId <= 0 || $partnerRef === '') return null;
+  $terms = partner_terms_version();
+  $disclosure = partner_disclosure_version();
+  $stmt = mysqli_prepare($db, "SELECT id,partner_ref,user_id,partner_type
+    FROM m_partner_profiles
+    WHERE id=? AND partner_ref=?
+      AND status='approved'
+      AND terms_version=? AND disclosure_version=?
+      AND terms_accepted_at IS NOT NULL
+      AND disclosure_accepted_at IS NOT NULL
+      AND approved_at IS NOT NULL
+      AND suspended_at IS NULL
+    LIMIT 1 FOR UPDATE");
+  if (!$stmt) return null;
+  mysqli_stmt_bind_param($stmt, 'isss', $profileId, $partnerRef, $terms, $disclosure);
+  if (!mysqli_stmt_execute($stmt)) return null;
+  return mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)) ?: null;
 }
 
-/* Record commission for an order. $order needs: ref, user_id/buyer_id, email/buyer_email, subtotal/base.
- * $paid=true credits the wallet immediately (use on confirmed payment); otherwise it stays pending.
- * Idempotent on order_ref. Returns the m_commissions row (array) or null. */
+function commission_balance_row($profileId){
+  $db = commission_db();
+  $profileId = (int)$profileId;
+  if (!$db || $profileId <= 0) return null;
+  $stmt = mysqli_prepare($db, "SELECT partner_profile_id,partner_ref,available,reserved,lifetime_earned,lifetime_reversed,lifetime_paid
+    FROM m_partner_balances WHERE partner_profile_id=? LIMIT 1");
+  if (!$stmt) return null;
+  mysqli_stmt_bind_param($stmt, 'i', $profileId);
+  if (!mysqli_stmt_execute($stmt)) return null;
+  return mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)) ?: null;
+}
+
+/* Record the commission calculation for an order. Payment capture performs the
+ * separate, atomic transition from pending to earned. */
 function commission_record($order, $paid=false){
   if (!partner_program_enabled() || commission_rate() <= 0) return null;
+  $db = commission_db();
+  if (!$db) return null;
   try {
-    $l = commission_db(); if (!$l) return null;
-    $ref = trim((string)($order['ref'] ?? $order['order_ref'] ?? '')); if ($ref === '') return null;
+    $orderRef = trim((string)($order['ref'] ?? $order['order_ref'] ?? ''));
+    if ($orderRef === '') return null;
 
-    $eRef = mysqli_real_escape_string($l, $ref);
-    $ex = @mysqli_query($l, "SELECT * FROM m_commissions WHERE order_ref='$eRef' LIMIT 1");
-    if ($ex && ($row=mysqli_fetch_assoc($ex))) {            // already recorded
-      if ($paid && $row['status'] === 'pending') return commission_capture($ref);
-      return $row;
+    $stmt = mysqli_prepare($db, "SELECT * FROM m_commissions WHERE order_ref=? LIMIT 1");
+    mysqli_stmt_bind_param($stmt, 's', $orderRef);
+    if (!mysqli_stmt_execute($stmt)) return null;
+    $existing = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    if ($existing) {
+      if ($paid && $existing['status'] === 'pending') return commission_capture($orderRef);
+      return $existing;
     }
 
     $buyer = trim((string)($order['buyer_id'] ?? $order['user_id'] ?? ''));
     $email = strtolower(trim((string)($order['buyer_email'] ?? $order['email'] ?? '')));
-    $base  = (float)($order['base'] ?? $order['subtotal'] ?? $order['total'] ?? 0);
-    list($rid, $rtype, $partnerRef) = commission_referrer($order);
-    $rate  = commission_rate();
-    $amt   = $rid !== '' ? round($base * $rate, 2) : 0;
-    $status= $rid === '' ? 'none' : ($paid ? 'earned' : 'pending');
-
+    $base = round((float)($order['base'] ?? $order['subtotal'] ?? $order['total'] ?? 0), 2);
+    [$referrerId, $referrerType, $partnerRef, $profileId] = commission_referrer($order);
+    $rate = commission_rate();
+    $amount = $referrerId !== '' ? round($base * $rate, 2) : 0.0;
+    $status = $referrerId === '' ? 'none' : 'pending';
     $terms = partner_terms_version();
-    $st = mysqli_prepare($l, "INSERT INTO m_commissions
-      (order_ref,buyer_id,buyer_email,referrer_id,referrer_type,partner_ref,terms_version,base,rate,amount,status,paid_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?, ".($status==='earned'?'NOW()':'NULL').")");
-    mysqli_stmt_bind_param($st, 'sssssssddds', $ref,$buyer,$email,$rid,$rtype,$partnerRef,$terms,$base,$rate,$amt,$status);
-    if (!mysqli_stmt_execute($st)) return null;
+    $currency = commission_currency();
 
-    $rowArr = ['order_ref'=>$ref,'buyer_id'=>$buyer,'buyer_email'=>$email,'referrer_id'=>$rid,'referrer_type'=>$rtype,'partner_ref'=>$partnerRef,'terms_version'=>$terms,'base'=>$base,'rate'=>$rate,'amount'=>$amt,'status'=>$status];
-    if ($status === 'earned') commission_credit($rowArr);
-    return $rowArr;
-  } catch (\Throwable $e) { return null; }
+    $stmt = mysqli_prepare($db, "INSERT INTO m_commissions
+      (partner_profile_id,order_ref,buyer_id,buyer_email,referrer_id,referrer_type,
+       partner_ref,terms_version,base,rate,amount,currency,status)
+      VALUES (NULLIF(?,0),?,?,?,?,?,?,?,?,?,?,?,?)");
+    if (!$stmt) return null;
+    mysqli_stmt_bind_param(
+      $stmt,
+      'isssssssdddss',
+      $profileId,
+      $orderRef,
+      $buyer,
+      $email,
+      $referrerId,
+      $referrerType,
+      $partnerRef,
+      $terms,
+      $base,
+      $rate,
+      $amount,
+      $currency,
+      $status
+    );
+    if (!mysqli_stmt_execute($stmt)) {
+      $retry = mysqli_prepare($db, "SELECT * FROM m_commissions WHERE order_ref=? LIMIT 1");
+      mysqli_stmt_bind_param($retry, 's', $orderRef);
+      if (!mysqli_stmt_execute($retry)) return null;
+      $row = mysqli_fetch_assoc(mysqli_stmt_get_result($retry));
+      if ($paid && $row && $row['status'] === 'pending') return commission_capture($orderRef);
+      return $row ?: null;
+    }
+
+    if ($paid && $status === 'pending') return commission_capture($orderRef);
+    $stmt = mysqli_prepare($db, "SELECT * FROM m_commissions WHERE order_ref=? LIMIT 1");
+    mysqli_stmt_bind_param($stmt, 's', $orderRef);
+    mysqli_stmt_execute($stmt);
+    return mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)) ?: null;
+  } catch (Throwable $error) {
+    return null;
+  }
 }
 
-/* Confirm payment for an already-recorded order: flip pending -> earned and credit the wallet. */
-function commission_capture($ref){
+/* Atomically earn a pending commission. The immutable ledger insert, balance
+ * projection, and commission state transition commit or roll back together. */
+function commission_capture($orderRef){
   if (!partner_program_enabled()) return null;
+  $db = commission_db();
+  $orderRef = trim((string)$orderRef);
+  if (!$db || $orderRef === '' || !mysqli_begin_transaction($db)) return null;
   try {
-    $l = commission_db(); if (!$l) return null;
-    $ref = trim((string)$ref); if ($ref === '') return null;
-    $eRef = mysqli_real_escape_string($l, $ref);
-    $q = @mysqli_query($l, "SELECT * FROM m_commissions WHERE order_ref='$eRef' LIMIT 1");
-    if (!$q || !($row=mysqli_fetch_assoc($q))) return null;
-    if ($row['status'] !== 'pending') return $row;           // none or already earned
-    $profile = partner_profile_for_candidate($row['partner_ref'] ?: $row['referrer_id']);
-    if (!$profile || !hash_equals((string)$row['terms_version'], partner_terms_version())) return $row;
-    if (commission_credit($row)) {
-      @mysqli_query($l, "UPDATE m_commissions SET status='earned', paid_at=NOW() WHERE order_ref='$eRef'");
-      $row['status'] = 'earned';
+    $stmt = mysqli_prepare($db, "SELECT * FROM m_commissions WHERE order_ref=? LIMIT 1 FOR UPDATE");
+    mysqli_stmt_bind_param($stmt, 's', $orderRef);
+    if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('commission_lock_failed');
+    $commission = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    if (!$commission || $commission['status'] !== 'pending') {
+      mysqli_commit($db);
+      return $commission ?: null;
     }
-    return $row;
-  } catch (\Throwable $e) { return null; }
+    $profile = commission_lock_approved_profile($db, $commission);
+    if (!$profile || !hash_equals((string)$commission['terms_version'], partner_terms_version())) {
+      mysqli_commit($db);
+      return $commission;
+    }
+    if ((string)$commission['buyer_id'] !== '' &&
+        strcasecmp((string)$commission['buyer_id'], (string)$profile['user_id']) === 0) {
+      throw new RuntimeException('self_referral_blocked');
+    }
+    $amount = round((float)$commission['amount'], 2);
+    if ($amount <= 0) throw new RuntimeException('invalid_commission_amount');
+    $profileId = (int)$profile['id'];
+    $partnerRef = (string)$profile['partner_ref'];
+    $currency = strtoupper((string)$commission['currency']);
+    $entryRef = commission_entry_ref('commission_earned', $orderRef, $partnerRef);
+
+    $ledger = mysqli_prepare($db, "INSERT INTO m_partner_ledger
+      (entry_ref,partner_profile_id,partner_ref,order_ref,event_type,amount,
+       available_delta,reserved_delta,liability_delta,currency,occurred_at)
+      VALUES (?,?,?,?,'commission_earned',?,?,0,?,?,NOW())");
+    if (!$ledger) throw new RuntimeException('ledger_prepare_failed');
+    mysqli_stmt_bind_param($ledger, 'sissddds', $entryRef, $profileId, $partnerRef, $orderRef, $amount, $amount, $amount, $currency);
+    if (!mysqli_stmt_execute($ledger)) throw new RuntimeException('ledger_insert_failed');
+
+    $balance = mysqli_prepare($db, "INSERT INTO m_partner_balances
+      (partner_profile_id,partner_ref,available,reserved,lifetime_earned,lifetime_reversed)
+      VALUES (?,?,?,0,?,0)
+      ON DUPLICATE KEY UPDATE
+        partner_ref=VALUES(partner_ref),
+        available=available+VALUES(available),
+        lifetime_earned=lifetime_earned+VALUES(lifetime_earned)");
+    if (!$balance) throw new RuntimeException('balance_prepare_failed');
+    mysqli_stmt_bind_param($balance, 'isdd', $profileId, $partnerRef, $amount, $amount);
+    if (!mysqli_stmt_execute($balance)) throw new RuntimeException('balance_update_failed');
+
+    $update = mysqli_prepare($db, "UPDATE m_commissions
+      SET status='earned',ledger_entry_ref=?,paid_at=NOW()
+      WHERE id=? AND status='pending'");
+    if (!$update) throw new RuntimeException('commission_update_prepare_failed');
+    $commissionId = (int)$commission['id'];
+    mysqli_stmt_bind_param($update, 'si', $entryRef, $commissionId);
+    if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) {
+      throw new RuntimeException('commission_update_failed');
+    }
+    if (!mysqli_commit($db)) throw new RuntimeException('commission_commit_failed');
+    $commission['status'] = 'earned';
+    $commission['ledger_entry_ref'] = $entryRef;
+    return $commission;
+  } catch (Throwable $error) {
+    @mysqli_rollback($db);
+    return null;
+  }
 }
 
-/* Reverse a commission when its order is refunded or cancelled (the Terms promise this).
- * pending -> just mark 'reversed' (nothing was credited); earned -> debit the wallet,
- * write a reversal ledger row, mark 'reversed'. Idempotent via m_commissions.status. */
-function commission_reverse($ref){
-  /* Reversals remain available after a program is paused. */
+/* Reverse a pending or earned commission. Reversals remain available after the
+ * acquisition program is paused because refunds must always unwind liability. */
+function commission_reverse($orderRef){
+  $db = commission_db();
+  $orderRef = trim((string)$orderRef);
+  if (!$db || $orderRef === '' || !mysqli_begin_transaction($db)) return null;
   try {
-    $l = commission_db(); if (!$l) return null;
-    $ref = trim((string)$ref); if ($ref === '') return null;
-    $eRef = mysqli_real_escape_string($l, $ref);
-    $q = @mysqli_query($l, "SELECT * FROM m_commissions WHERE order_ref='$eRef' LIMIT 1");
-    if (!$q || !($row=mysqli_fetch_assoc($q))) return null;
-    if ($row['status'] === 'pending') {
-      @mysqli_query($l, "UPDATE m_commissions SET status='reversed' WHERE order_ref='$eRef'");
-      $row['status'] = 'reversed'; return $row;
+    $stmt = mysqli_prepare($db, "SELECT * FROM m_commissions WHERE order_ref=? LIMIT 1 FOR UPDATE");
+    mysqli_stmt_bind_param($stmt, 's', $orderRef);
+    if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('commission_lock_failed');
+    $commission = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    if (!$commission) {
+      mysqli_commit($db);
+      return null;
     }
-    if ($row['status'] !== 'earned') return $row;            // none / already reversed
-    $rid = trim((string)$row['referrer_id']); $amt = (float)$row['amount'];
-    if ($rid === '' || $amt <= 0) return $row;
-    $w  = commission_wallet_for($row['referrer_type'] ?: commission_user_type($rid));
-    $eR = mysqli_real_escape_string($l, $rid);
-    @mysqli_query($l, "UPDATE {$w['wallet']} SET amount=amount-$amt WHERE user_id='$eR'");
-    /* reversal ledger row (debit) — mirrors commission_credit's insert */
-    $txn  = 'RV'.strtoupper(substr(md5($row['order_ref'].$rid), 0, 10));
-    $buy  = mysqli_real_escape_string($l, (string)$row['buyer_id']);
-    $oref = mysqli_real_escape_string($l, (string)$row['order_ref']);
-    $amtS = mysqli_real_escape_string($l, (string)$amt);
-    $desc = mysqli_real_escape_string($l, 'Commission reversed — order '.$row['order_ref'].' refunded/cancelled');
-    $today= date('Y-m-d');
-    $cols = "transaction_no,user_id,credit_amt,debit_amt,admin_charge,receiver_id,sender_id,receive_date,ttype,TranDescription,Cause,Remark,invoice_no,product_name,status,ewallet_used_by,current_url";
-    $vals = "'$txn','$eR','0','$amtS','0','$eR','$buy','$today','Commission Reversal','$desc','D2C refund','','$oref','Upward order','0','{$w['label']}','/m/'";
-    if ($w['ledger'] === 'credit_debit') { $cols = str_replace('admin_charge,', 'admin_charge,tds,', $cols); $vals = str_replace("'0','$eR'", "'0','','$eR'", $vals); }
-    @mysqli_query($l, "INSERT INTO {$w['ledger']} ($cols) VALUES ($vals)");
-    @mysqli_query($l, "UPDATE m_commissions SET status='reversed' WHERE order_ref='$eRef'");
-    $row['status'] = 'reversed';
-    return $row;
-  } catch (\Throwable $e) { return null; }
+    if ($commission['status'] === 'pending') {
+      $update = mysqli_prepare($db, "UPDATE m_commissions
+        SET status='reversed',reversed_at=NOW() WHERE id=? AND status='pending'");
+      $commissionId = (int)$commission['id'];
+      mysqli_stmt_bind_param($update, 'i', $commissionId);
+      if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) {
+        throw new RuntimeException('pending_reverse_failed');
+      }
+      if (!mysqli_commit($db)) throw new RuntimeException('reverse_commit_failed');
+      $commission['status'] = 'reversed';
+      return $commission;
+    }
+    if ($commission['status'] !== 'earned') {
+      mysqli_commit($db);
+      return $commission;
+    }
+
+    $profileId = (int)($commission['partner_profile_id'] ?? 0);
+    $partnerRef = trim((string)($commission['partner_ref'] ?? ''));
+    $amount = round((float)$commission['amount'], 2);
+    if ($profileId <= 0 || $partnerRef === '' || $amount <= 0) {
+      throw new RuntimeException('invalid_reverse_source');
+    }
+    $currency = strtoupper((string)$commission['currency']);
+    $entryRef = commission_entry_ref('commission_reversed', $orderRef, $partnerRef);
+    $related = (string)$commission['ledger_entry_ref'];
+    $ledger = mysqli_prepare($db, "INSERT INTO m_partner_ledger
+      (entry_ref,partner_profile_id,partner_ref,order_ref,event_type,amount,
+       available_delta,reserved_delta,liability_delta,currency,related_entry_ref,occurred_at)
+      VALUES (?,?,?,?,'commission_reversed',?,?,0,?,?,?,NOW())");
+    if (!$ledger) throw new RuntimeException('reverse_ledger_prepare_failed');
+    $negative = -$amount;
+    mysqli_stmt_bind_param($ledger, 'sissdddss', $entryRef, $profileId, $partnerRef, $orderRef, $amount, $negative, $negative, $currency, $related);
+    if (!mysqli_stmt_execute($ledger)) throw new RuntimeException('reverse_ledger_insert_failed');
+
+    $balance = mysqli_prepare($db, "INSERT INTO m_partner_balances
+      (partner_profile_id,partner_ref,available,reserved,lifetime_earned,lifetime_reversed)
+      VALUES (?,?,?,0,0,?)
+      ON DUPLICATE KEY UPDATE
+        partner_ref=VALUES(partner_ref),
+        available=available+VALUES(available),
+        lifetime_reversed=lifetime_reversed+VALUES(lifetime_reversed)");
+    if (!$balance) throw new RuntimeException('reverse_balance_prepare_failed');
+    mysqli_stmt_bind_param($balance, 'isdd', $profileId, $partnerRef, $negative, $amount);
+    if (!mysqli_stmt_execute($balance)) throw new RuntimeException('reverse_balance_update_failed');
+
+    $update = mysqli_prepare($db, "UPDATE m_commissions
+      SET status='reversed',reversal_entry_ref=?,reversed_at=NOW()
+      WHERE id=? AND status='earned'");
+    if (!$update) throw new RuntimeException('reverse_update_prepare_failed');
+    $commissionId = (int)$commission['id'];
+    mysqli_stmt_bind_param($update, 'si', $entryRef, $commissionId);
+    if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) {
+      throw new RuntimeException('reverse_update_failed');
+    }
+    if (!mysqli_commit($db)) throw new RuntimeException('reverse_commit_failed');
+    $commission['status'] = 'reversed';
+    $commission['reversal_entry_ref'] = $entryRef;
+    return $commission;
+  } catch (Throwable $error) {
+    @mysqli_rollback($db);
+    return null;
+  }
 }
 
-/* Stats for a customer/ambassador's own account view. */
-function commission_customer_stats($uid, $email=''){
-  $out = ['referred'=>0,'earned'=>0.0,'pending'=>0.0,'wallet'=>0.0];
-  if (!partner_profile_for_user($uid)) return $out;
-  $l = db(); if (!$l) return $out;
-  $uid = trim((string)$uid); if ($uid === '') return $out;
-  $e = mysqli_real_escape_string($l, $uid);
-  if ($r=@mysqli_query($l, "SELECT COUNT(*) c FROM guest_registration WHERE ref_id='$e'")) { $out['referred'] = (int)(mysqli_fetch_row($r)[0] ?? 0); }
-  if (commission_db()) {
-    if ($r=@mysqli_query($l, "SELECT status, IFNULL(SUM(amount),0) s FROM m_commissions WHERE referrer_id='$e' GROUP BY status")) {
-      while ($x=mysqli_fetch_assoc($r)) { if ($x['status']==='earned') $out['earned']=(float)$x['s']; elseif ($x['status']==='pending') $out['pending']=(float)$x['s']; }
+function partner_payout_request($userId, $email, $paypalEmail, $amount){
+  $profile = partner_profile_for_user($userId);
+  $db = commission_db();
+  $amount = round((float)$amount, 2);
+  $paypalEmail = strtolower(trim((string)$paypalEmail));
+  if (!$profile || !$db || $amount <= 0 || !filter_var($paypalEmail, FILTER_VALIDATE_EMAIL)) return null;
+  if (!mysqli_begin_transaction($db)) return null;
+  try {
+    $profileId = (int)$profile['id'];
+    $partnerRef = (string)$profile['partner_ref'];
+    $balanceStmt = mysqli_prepare($db, "SELECT available,reserved FROM m_partner_balances
+      WHERE partner_profile_id=? LIMIT 1 FOR UPDATE");
+    mysqli_stmt_bind_param($balanceStmt, 'i', $profileId);
+    if (!mysqli_stmt_execute($balanceStmt)) throw new RuntimeException('payout_balance_lock_failed');
+    $balance = mysqli_fetch_assoc(mysqli_stmt_get_result($balanceStmt));
+    if (!$balance || (float)$balance['available'] + 0.001 < $amount) {
+      throw new RuntimeException('payout_balance_insufficient');
+    }
+    $requestRef = 'po_'.bin2hex(random_bytes(20));
+    $requester = 'partner:'.$profileId;
+    $currency = commission_currency();
+    $request = mysqli_prepare($db, "INSERT INTO m_payout_requests
+      (partner_profile_id,request_ref,user_id,email,paypal_email,amount,currency,status,requested_by,created_at)
+      VALUES (?,?,?,?,?,?,?,'requested',?,NOW())");
+    if (!$request) throw new RuntimeException('payout_request_prepare_failed');
+    $userId = (string)$userId;
+    $email = strtolower(trim((string)$email));
+    mysqli_stmt_bind_param($request, 'issssdss', $profileId, $requestRef, $userId, $email, $paypalEmail, $amount, $currency, $requester);
+    if (!mysqli_stmt_execute($request)) throw new RuntimeException('payout_request_insert_failed');
+    $requestId = (int)mysqli_insert_id($db);
+
+    $entryRef = 'pl_reserve_'.substr(hash('sha256', $requestRef), 0, 48);
+    $availableDelta = -$amount;
+    $reservedDelta = $amount;
+    $ledger = mysqli_prepare($db, "INSERT INTO m_partner_ledger
+      (entry_ref,partner_profile_id,partner_ref,event_type,amount,available_delta,
+       reserved_delta,liability_delta,currency,related_entry_ref,occurred_at)
+      VALUES (?,?,?,'payout_reserved',?,?,?,0,?,?,NOW())");
+    if (!$ledger) throw new RuntimeException('payout_ledger_prepare_failed');
+    mysqli_stmt_bind_param($ledger, 'sisdddss', $entryRef, $profileId, $partnerRef, $amount, $availableDelta, $reservedDelta, $currency, $requestRef);
+    if (!mysqli_stmt_execute($ledger)) throw new RuntimeException('payout_ledger_insert_failed');
+
+    $update = mysqli_prepare($db, "UPDATE m_partner_balances
+      SET available=available-?,reserved=reserved+?
+      WHERE partner_profile_id=? AND available>=?");
+    if (!$update) throw new RuntimeException('payout_balance_prepare_failed');
+    mysqli_stmt_bind_param($update, 'ddid', $amount, $amount, $profileId, $amount);
+    if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) {
+      throw new RuntimeException('payout_balance_update_failed');
+    }
+    if (!mysqli_commit($db)) throw new RuntimeException('payout_request_commit_failed');
+    return [
+      'id'=>$requestId,
+      'request_ref'=>$requestRef,
+      'partner_profile_id'=>$profileId,
+      'amount'=>$amount,
+      'currency'=>$currency,
+      'status'=>'requested',
+    ];
+  } catch (Throwable $error) {
+    @mysqli_rollback($db);
+    return null;
+  }
+}
+
+/* Customer requests reserve funds atomically. A named finance/admin operator
+ * approves; a different named finance/admin operator records provider payment.
+ * Rejecting at either open stage releases the reservation. */
+function partner_payout_decide($requestId, $operatorId, $decision, $note='', $providerRef=''){
+  $db = commission_db();
+  $requestId = (int)$requestId;
+  $operatorId = trim((string)$operatorId);
+  $decision = strtolower(trim((string)$decision));
+  $note = trim((string)$note);
+  $providerRef = trim((string)$providerRef);
+  if (!$db || $requestId <= 0 || $operatorId === '' || !in_array($decision, ['approve','reject','paid'], true)) return null;
+  if (!mysqli_begin_transaction($db)) return null;
+  try {
+    $stmt = mysqli_prepare($db, "SELECT * FROM m_payout_requests WHERE id=? LIMIT 1 FOR UPDATE");
+    mysqli_stmt_bind_param($stmt, 'i', $requestId);
+    if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('payout_lock_failed');
+    $request = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    if (!$request) throw new RuntimeException('payout_missing');
+    if (!in_array($request['status'], ['requested','approved'], true)) {
+      mysqli_commit($db);
+      return $request;
+    }
+    $profileId = (int)$request['partner_profile_id'];
+    $amount = round((float)$request['amount'], 2);
+    $currency = strtoupper((string)$request['currency']);
+    $profileStmt = mysqli_prepare($db, "SELECT partner_ref FROM m_partner_profiles WHERE id=? LIMIT 1 FOR UPDATE");
+    mysqli_stmt_bind_param($profileStmt, 'i', $profileId);
+    if (!mysqli_stmt_execute($profileStmt)) throw new RuntimeException('payout_profile_lock_failed');
+    $profile = mysqli_fetch_assoc(mysqli_stmt_get_result($profileStmt));
+    if (!$profile || $amount <= 0) throw new RuntimeException('payout_profile_invalid');
+    $partnerRef = (string)$profile['partner_ref'];
+
+    if ($decision === 'approve') {
+      if ($request['status'] !== 'requested') throw new RuntimeException('payout_not_requestable');
+      $update = mysqli_prepare($db, "UPDATE m_payout_requests
+        SET status='approved',approved_by=?,decision_note=?,approved_at=NOW()
+        WHERE id=? AND status='requested'");
+      mysqli_stmt_bind_param($update, 'ssi', $operatorId, $note, $requestId);
+      if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) {
+        throw new RuntimeException('payout_approval_failed');
+      }
+      if (!mysqli_commit($db)) throw new RuntimeException('payout_approval_commit_failed');
+      $request['status'] = 'approved';
+      $request['approved_by'] = $operatorId;
+      return $request;
+    }
+
+    if ($decision === 'paid') {
+      if ($request['status'] !== 'approved') throw new RuntimeException('payout_not_approved');
+      if ((string)$request['approved_by'] === '' || hash_equals((string)$request['approved_by'], $operatorId)) {
+        throw new RuntimeException('payout_maker_checker_blocked');
+      }
+      if (strlen($providerRef) < 6 || strlen($providerRef) > 120) {
+        throw new RuntimeException('payout_provider_reference_required');
+      }
+      $entryRef = 'pl_paid_'.substr(hash('sha256', (string)$request['request_ref']), 0, 48);
+      $reservedDelta = -$amount;
+      $liabilityDelta = -$amount;
+      $ledger = mysqli_prepare($db, "INSERT INTO m_partner_ledger
+        (entry_ref,partner_profile_id,partner_ref,event_type,amount,available_delta,
+         reserved_delta,liability_delta,currency,related_entry_ref,operator_id,occurred_at)
+        VALUES (?,?,?,'payout_paid',?,0,?,?,?,?,?,NOW())");
+      mysqli_stmt_bind_param($ledger, 'sisdddsss', $entryRef, $profileId, $partnerRef, $amount, $reservedDelta, $liabilityDelta, $currency, $request['request_ref'], $operatorId);
+      if (!mysqli_stmt_execute($ledger)) throw new RuntimeException('payout_paid_ledger_failed');
+      $balance = mysqli_prepare($db, "UPDATE m_partner_balances
+        SET reserved=reserved-?,lifetime_paid=lifetime_paid+?
+        WHERE partner_profile_id=? AND reserved>=?");
+      mysqli_stmt_bind_param($balance, 'ddid', $amount, $amount, $profileId, $amount);
+      if (!mysqli_stmt_execute($balance) || mysqli_stmt_affected_rows($balance) !== 1) {
+        throw new RuntimeException('payout_paid_balance_failed');
+      }
+      $update = mysqli_prepare($db, "UPDATE m_payout_requests
+        SET status='paid',paid_by=?,provider_ref=?,decision_note=?,paid_at=NOW()
+        WHERE id=? AND status='approved'");
+      mysqli_stmt_bind_param($update, 'sssi', $operatorId, $providerRef, $note, $requestId);
+      if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) {
+        throw new RuntimeException('payout_paid_update_failed');
+      }
+      if (!mysqli_commit($db)) throw new RuntimeException('payout_paid_commit_failed');
+      $request['status'] = 'paid';
+      $request['provider_ref'] = $providerRef;
+      return $request;
+    }
+
+    if ($note === '' || strlen($note) > 500) throw new RuntimeException('payout_rejection_note_required');
+    $entryRef = 'pl_release_'.substr(hash('sha256', (string)$request['request_ref']), 0, 48);
+    $availableDelta = $amount;
+    $reservedDelta = -$amount;
+    $ledger = mysqli_prepare($db, "INSERT INTO m_partner_ledger
+      (entry_ref,partner_profile_id,partner_ref,event_type,amount,available_delta,
+       reserved_delta,liability_delta,currency,related_entry_ref,operator_id,occurred_at)
+      VALUES (?,?,?,'payout_released',?,?,?,0,?,?,?,NOW())");
+    mysqli_stmt_bind_param($ledger, 'sisdddsss', $entryRef, $profileId, $partnerRef, $amount, $availableDelta, $reservedDelta, $currency, $request['request_ref'], $operatorId);
+    if (!mysqli_stmt_execute($ledger)) throw new RuntimeException('payout_release_ledger_failed');
+    $balance = mysqli_prepare($db, "UPDATE m_partner_balances
+      SET available=available+?,reserved=reserved-?
+      WHERE partner_profile_id=? AND reserved>=?");
+    mysqli_stmt_bind_param($balance, 'ddid', $amount, $amount, $profileId, $amount);
+    if (!mysqli_stmt_execute($balance) || mysqli_stmt_affected_rows($balance) !== 1) {
+      throw new RuntimeException('payout_release_balance_failed');
+    }
+    $update = mysqli_prepare($db, "UPDATE m_payout_requests
+      SET status='rejected',rejected_by=?,decision_note=?,rejected_at=NOW()
+      WHERE id=? AND status IN ('requested','approved')");
+    mysqli_stmt_bind_param($update, 'ssi', $operatorId, $note, $requestId);
+    if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) {
+      throw new RuntimeException('payout_reject_update_failed');
+    }
+    if (!mysqli_commit($db)) throw new RuntimeException('payout_reject_commit_failed');
+    $request['status'] = 'rejected';
+    return $request;
+  } catch (Throwable $error) {
+    @mysqli_rollback($db);
+    return null;
+  }
+}
+
+function commission_customer_stats($userId, $email=''){
+  $out = [
+    'referred'=>0,
+    'earned'=>0.0,
+    'pending'=>0.0,
+    'wallet'=>0.0,
+    'available'=>0.0,
+    'reserved'=>0.0,
+    'lifetime_earned'=>0.0,
+    'lifetime_reversed'=>0.0,
+    'lifetime_paid'=>0.0,
+  ];
+  $profile = partner_profile_for_user($userId);
+  if (!$profile) return $out;
+  $db = commission_db();
+  if (!$db) return $out;
+  $profileId = (int)$profile['id'];
+  $stmt = mysqli_prepare($db, "SELECT status,COUNT(*) entries,COALESCE(SUM(amount),0) amount
+    FROM m_commissions WHERE partner_profile_id=? GROUP BY status");
+  if ($stmt) {
+    mysqli_stmt_bind_param($stmt, 'i', $profileId);
+    if (mysqli_stmt_execute($stmt)) {
+      $result = mysqli_stmt_get_result($stmt);
+      while ($row = mysqli_fetch_assoc($result)) {
+        if ($row['status'] === 'earned') {
+          $out['earned'] = (float)$row['amount'];
+          $out['referred'] = (int)$row['entries'];
+        } elseif ($row['status'] === 'pending') {
+          $out['pending'] = (float)$row['amount'];
+        }
+      }
     }
   }
-  $wb = 0.0;
-  if ($r=@mysqli_query($l, "SELECT IFNULL(SUM(amount),0) FROM guest_e_wallet WHERE user_id='$e'")) $wb += (float)(mysqli_fetch_row($r)[0] ?? 0);
-  if ($r=@mysqli_query($l, "SELECT IFNULL(SUM(amount),0) FROM final_e_wallet WHERE user_id='$e'")) $wb += (float)(mysqli_fetch_row($r)[0] ?? 0);
-  $out['wallet'] = $wb;
+  $balance = commission_balance_row($profileId);
+  if ($balance) {
+    $out['available'] = (float)$balance['available'];
+    $out['reserved'] = (float)$balance['reserved'];
+    $out['lifetime_earned'] = (float)$balance['lifetime_earned'];
+    $out['lifetime_reversed'] = (float)$balance['lifetime_reversed'];
+    $out['lifetime_paid'] = (float)($balance['lifetime_paid'] ?? 0);
+    $out['wallet'] = $out['available'];
+  }
   return $out;
 }

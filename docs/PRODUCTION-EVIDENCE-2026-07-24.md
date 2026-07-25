@@ -65,8 +65,71 @@ commissions, partner acquisition, payouts, concierge, lifecycle scans,
 external email, and broadcasts remain disabled. No product, price, message,
 partner rate, commission, or payout was activated by this release.
 
-Release 11 adds the immutable partner ledger, atomic balance projection,
-two-person payout completion, current operating specification, and read-only
-admin readiness matrix. Its production evidence must be appended only after
-its own CI, merge, migration, deployment, database, route, and browser checks
-pass.
+## Release 11: Plan A launch operating system and partner ledger
+
+| Item | Evidence |
+|---|---|
+| Pull request | `#11` — merged |
+| Source commit | `07fc79b7e2bab54c1b5445e01fd47ead7047ea96` |
+| Merge commit | `b3b085a48a68620b853efb8e57b0d4cafd3953c1` |
+| GitHub Actions | run `30136908450`; lint/unit and production-image jobs passed |
+| Railway deployment | `14886cbb-5b64-4416-85c5-eade112196d8` — SUCCESS |
+| Runtime | root `Dockerfile`, PHP 8.4/Apache |
+| Pre-deploy | `php /opt/upward/bin/migrate.php` |
+| Health check | `/health.php`; HTTP 200 |
+| Image digest | `sha256:fc41fc70ff84bfe53665704c1dc2f61758c43167f512838ed49c57cbf59000e1` |
+
+The deployment metadata identified the exact merge commit, Dockerfile builder,
+health-check path, and pre-deploy command. The pre-deploy log skipped migrations
+001–005, applied migration 006, and ended with `MIGRATIONS OK`. The replacement
+container then returned HTTP 200 to Railway's health check.
+
+CI linted 89 PHP files and passed unit, security-invariant, admin-access,
+reconciliation, lifecycle/partner, MySQL migration-replay, and production-image
+checks. The integration suite proved application-without-entitlement, named
+approval, idempotent earn/reversal events, atomic payout reserve, two-person
+payout completion with provider evidence, and immutable-liability
+reconciliation.
+
+### Release 11 production database proof
+
+A read-only query from the deployed container confirmed:
+
+- schema migrations `20260724_001` through `20260724_006`;
+- the immutable `m_partner_ledger` and atomic `m_partner_balances` projection;
+- zero rows in partner ledger, balance, profile, terms, attribution, commission,
+  and payout tables;
+- zero rows in CRM contact, lifecycle enrollment/event, email queue, and email
+  provider-event tables.
+
+All activation flags remained off: storefront catalog, checkout, subscriptions,
+commissions, payouts, concierge, lifecycle scans, promotions, email sends,
+broadcasts, partner applications, partner program, and impact program. The
+production catalog allowlist, PayPal credentials, Resend credentials, and
+pricing, fulfillment, partner, and payout approval references remained absent.
+The public brand does not depend on those revenue and messaging gates.
+
+### Release 11 live and browser proof
+
+The same route matrix above was re-run after deployment with the same expected
+results: homepage, health, shop, and story returned 200; collection redirected
+to shop; removed legacy surfaces returned 404; and add-to-cart and checkout
+remained fail-closed with 503.
+
+The live title remained `Daily Wellness, Made Clear · Upward Biotechnology
+International`; the page contained no pilot/founding/not-for-sale or Apache
+Forbidden text. Fresh Playwright runs produced:
+
+| Viewport | Document width | Console | Pilot/Forbidden | Result |
+|---|---:|---|---|---|
+| Desktop 1440 px | 1440 px | 0 errors, 0 warnings | absent | PASS |
+| Mobile 393 px | 393 px | 0 errors, 0 warnings | absent | PASS |
+
+Local visual evidence artifacts:
+
+- `output/playwright/release-11-live-desktop.png`
+- `output/playwright/release-11-live-mobile.png`
+
+Visual inspection confirmed the complete branded homepage, responsive
+navigation, collection imagery, standards section, story, legal disclaimer,
+footer, and consent banner on both layouts.

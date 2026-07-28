@@ -104,7 +104,8 @@ function auth_register($d){
   foreach (_guest_required_cols($l) as $c => $t) $vals[$c] = _col_blank($t);
   $uid = 'UP'.strtoupper(substr(md5($email.microtime(true).mt_rand()), 0, 10));
   $now = date('Y-m-d H:i:s');
-  $bd = ''; $bdRaw = trim($d['dob'] ?? ''); if ($bdRaw !== '') { $ts = strtotime($bdRaw); if ($ts) $bd = date('Y-m-d', $ts); }
+  $bd = null; $bdRaw = trim($d['dob'] ?? ''); if ($bdRaw !== '') { $ts = strtotime($bdRaw); if ($ts) $bd = date('Y-m-d', $ts); }
+  $regFrom = in_array(($d['source'] ?? ''), ['challenge','storefront'], true) ? $d['source'] : 'storefront';
   $vals = array_merge($vals, [
     'user_id'           => $uid,
     'ref_id'            => trim($d['ref'] ?? ''),   // single-level affiliate referrer
@@ -115,12 +116,15 @@ function auth_register($d){
     'last_name'         => $ln,
     'email'             => $email,
     'telephone'         => trim($d['phone'] ?? ''),
-    'dob'               => $bd,   // birthday (optional) -> powers the birthday-gift email
     'admin_status'      => '0',   // 0 = approved
     'user_status'       => '0',   // 0 = active
     'registration_date' => $now,
-    'reg_from'          => 'storefront',
+    'reg_from'          => $regFrom,
   ]);
+  /* Keep the schema-derived fallback for legacy NOT NULL date columns. For a
+     nullable/defaulted column, omit an empty birthday instead of inserting an
+     invalid empty date under strict MySQL mode. */
+  if ($bd !== null) $vals['dob'] = $bd;
   $cols  = array_keys($vals);
   $place = implode(',', array_fill(0, count($cols), '?'));
   $types = str_repeat('s', count($cols));

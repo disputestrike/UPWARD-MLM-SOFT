@@ -1,6 +1,15 @@
 User-agent: *
 Allow: /
 Disallow: /m/
+Allow: /m/index.php
+Allow: /m/shop.php
+Allow: /m/story.php
+Allow: /m/collection.php
+Allow: /m/bundles.php
+Allow: /m/challenges.php
+Allow: /m/challenge-results.php
+Allow: /m/legal.php
+Allow: /m/sitemap.php
 Disallow: /cmsadmin/
 Disallow: /m/admin/
 Disallow: /dashboard/
@@ -8,3 +17,5 @@ Disallow: /customer/
 Disallow: /m/setup-db.php
 Disallow: /m/seed-products.php
 Disallow: /razorpay/
+
+Sitemap: https://upward-mlm-soft-production.up.railway.app/m/sitemap.php

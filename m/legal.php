@@ -1,7 +1,7 @@
 <?php
 /* Parameterized legal pages: /m/legal.php?doc=privacy|terms|partner-disclosure|returns|shipping
    Standard DTC baseline — have counsel review before launch. */
-$docs = ['privacy'=>'Privacy Policy','terms'=>'Terms of Service','partner-disclosure'=>'Partner Disclosure Policy','returns'=>'Returns &amp; Refunds','shipping'=>'Shipping Policy'];
+$docs = ['privacy'=>'Privacy Policy','terms'=>'Terms of Service','challenge-privacy'=>'Challenge Privacy','challenge-terms'=>'Challenge &amp; Community Terms','partner-disclosure'=>'Partner Disclosure Policy','returns'=>'Returns &amp; Refunds','shipping'=>'Shipping Policy'];
 $d = $_GET['doc'] ?? 'privacy';
 if (!isset($docs[$d])) $d = 'privacy';
 $PTITLE = strip_tags($docs[$d]);
@@ -34,6 +34,8 @@ $EMAIL = 'support@upwardint.com';
     <p>Depending on where you live (GDPR/UK GDPR, CCPA/CPRA), you may access, correct, delete, or port your data, and opt out of sale/sharing. To exercise any right, email <a href="mailto:<?= $EMAIL ?>"><?= $EMAIL ?></a>. We do not sell your personal information.</p>
     <h2>Data retention &amp; security</h2>
     <p>We keep order records as required for tax/legal purposes and otherwise only as long as needed. Passwords are hashed (bcrypt); data is transmitted over HTTPS.</p>
+    <h2>Challenge information</h2>
+    <p>If you use Upward Challenges, we process your check-ins, optional measurements, cohort posts, reactions, reports, and result-publication choices to operate the program. Measurements are private by default. Approved partners do not receive your challenge health or measurement data.</p>
     <h2>Contact</h2>
     <p><?= $CO ?>, <?= $ADDR ?> — <a href="mailto:<?= $EMAIL ?>"><?= $EMAIL ?></a>.</p>
 <?php elseif ($d==='terms'): ?>
@@ -44,6 +46,8 @@ $EMAIL = 'support@upwardint.com';
     <p>Subscriptions are offered only when the subscription feature is active. Before enrollment, the checkout must show the exact price, renewal interval, cancellation method, and any applicable savings. Changes apply to future orders.</p>
     <h2>Approved partner program</h2>
     <p>Customer or distributor status does not create a commission entitlement. Only a separately approved partner who accepted the current partner terms and disclosure policy may receive attribution. Refunds, fraud, self-referrals, and disqualified transactions do not earn commission.</p>
+    <h2>Challenges</h2>
+    <p>Challenge participation is available without a purchase. Participation, posting, inviting, or reporting a result never creates a commission. Challenge content is educational and motivational, not medical care or a promise of results.</p>
     <h2>Dietary-supplement notice</h2>
     <p><b>*These statements have not been evaluated by the Food and Drug Administration. Our products are not intended to diagnose, treat, cure, or prevent any disease.</b> Consult your healthcare provider before use, especially if pregnant, nursing, taking medication, or managing a medical condition.</p>
     <h2>Intellectual property &amp; acceptable use</h2>
@@ -52,6 +56,30 @@ $EMAIL = 'support@upwardint.com';
     <p>To the extent permitted by law, Upward is not liable for indirect or consequential damages. Nothing here limits rights you have under applicable consumer law.</p>
     <h2>Contact</h2>
     <p><a href="mailto:<?= $EMAIL ?>"><?= $EMAIL ?></a> · <?= $ADDR ?>.</p>
+<?php elseif ($d==='challenge-privacy'): ?>
+    <p>This notice adds to our general Privacy Policy and explains the information used by Upward Challenges.</p>
+    <h2>What you choose to record</h2>
+    <p>You may record meals, water check-ins, movement, steps, personal development, gratitude, routine adherence, weight, body fat, clothing size, and body measurements. Measurements are optional and private by default.</p>
+    <h2>Community information</h2>
+    <p>Your challenge display name, cohort posts, comments, and reactions are visible to other enrolled members of that cohort. Your email, private measurements, order information, and commission status are not shown to the cohort. Use report, mute, and block controls to manage interactions.</p>
+    <h2>Public Results Leaderboard</h2>
+    <p>A result is public only when you affirmatively opt in and a moderator approves it. The board may show your chosen display name, challenge, participant-reported weight change, percentage change, and days completed. It does not show product use. You can withdraw a public result from your progress page.</p>
+    <h2>Partners and product sales</h2>
+    <p>An approved partner referral may be recorded as attribution if you arrived through a partner link, but partners cannot access your challenge health, measurement, post-report, or private progress data. Challenge participation alone never creates commission.</p>
+    <h2>Retention and requests</h2>
+    <p>We retain challenge records while your account or the operational and safety need remains active, subject to legal requirements. Request access, correction, deletion, or withdrawal by emailing <a href="mailto:<?= $EMAIL ?>"><?= $EMAIL ?></a>.</p>
+<?php elseif ($d==='challenge-terms'): ?>
+    <p>Upward Challenges are free educational and accountability experiences for adults 18 and older. No purchase or product use is required.</p>
+    <h2>Not medical care</h2>
+    <p>The challenge, food guide, trackers, leaderboard, and community are not medical advice, diagnosis, treatment, or a substitute for a qualified professional. Choose food, water, movement, and products appropriate for you. Stop and seek qualified care if you feel unwell.</p>
+    <h2>Community rules</h2>
+    <ul><li>Be respectful, supportive, and honest.</li><li>Do not harass, shame, threaten, spam, or pressure anyone to buy or join.</li><li>Do not post medical instructions, guaranteed results, fabricated testimonials, disease claims, product-causation claims, or another person’s private information.</li><li>Use report, mute, and block controls when needed. Upward may review, limit, or remove content and accounts to protect the community.</li></ul>
+    <h2>Results and leaderboard</h2>
+    <p>Measurements and results must be your own, accurately reported, and may be reviewed. Public display is opt-in. Publication is not endorsement, verification by a clinician, evidence that a product caused the result, or a promise that others will obtain the same result. You may withdraw your result.</p>
+    <h2>Accountability and safety</h2>
+    <p>Buddies and cohort members are peers, not medical professionals or crisis monitors. Do not use the community for emergency help. Contact local emergency services when immediate help is needed.</p>
+    <h2>No commission for participation</h2>
+    <p>Joining, posting, inviting someone, completing check-ins, or reporting a result does not create cash commission. A later eligible product order may be attributed only under the separately approved partner program and its terms.</p>
 <?php elseif ($d==='partner-disclosure'): ?>
     <p>Approved Upward partners must make their relationship clear before or with every endorsement, recommendation, referral link, or other promotional communication.</p>
     <h2>Clear and conspicuous disclosure</h2>

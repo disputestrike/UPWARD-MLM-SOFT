@@ -5,6 +5,7 @@ public_storefront_guard();
 require __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/commission.php';
 require_once __DIR__.'/inc/addresses.php';
+require_once __DIR__.'/inc/challenges.php';
 require_login('/m/account.php');
 $cu = current_user();
 $addrList = addresses_for($cu['user_id'] ?? '', $cu['email'] ?? '');
@@ -67,6 +68,7 @@ $name = trim(($cu['first_name'] ?? '').' '.($cu['last_name'] ?? '')) ?: ($cu['us
 $since = '';
 if (!empty($cu['registration_date'])) { $t = strtotime($cu['registration_date']); if ($t) $since = date('M Y', $t); }
 $welcome = isset($_GET['welcome']);
+$challengeEnrollment = challenges_enabled() ? challenge_current_enrollment($cu['user_id'] ?? '') : null;
 require __DIR__.'/inc/header.php';
 ?>
 <div class="wrap acct-head">
@@ -75,6 +77,17 @@ require __DIR__.'/inc/header.php';
 </div>
 <section><div class="wrap">
   <div class="acct-grid">
+
+    <?php if (challenges_enabled()): ?><div class="acct-card">
+      <h3>Upward Challenges</h3>
+      <?php if ($challengeEnrollment): ?>
+        <p style="color:var(--muted);font-size:.92rem;margin-bottom:.5rem"><b style="color:var(--forest)"><?= esc($challengeEnrollment['title']) ?></b><br>Day <?= challenge_day_number($challengeEnrollment) ?> of <?= (int)$challengeEnrollment['duration_days'] ?> · your tracker and cohort are ready.</p>
+        <a class="btn" style="width:100%;justify-content:center;margin-top:.6rem" href="/m/challenge.php?e=<?= rawurlencode($challengeEnrollment['enrollment_ref']) ?>">Continue challenge</a>
+      <?php else: ?>
+        <p style="color:var(--muted);font-size:.92rem;margin-bottom:.5rem">Join a free guided challenge for food awareness, movement, reflection, and accountability. No purchase required.</p>
+        <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.6rem" href="/m/challenges.php">Explore challenges</a>
+      <?php endif; ?>
+    </div><?php endif; ?>
 
     <?php if (subscriptions_enabled()): ?><div class="acct-card">
       <h3>Profile</h3>

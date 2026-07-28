@@ -112,10 +112,10 @@ function admin_operator_route_allowed($script, $role){
   if ($role === 'admin') return true;
   $routes = [
     'viewer'=>['dashboard.php','readiness.php'],
-    'support'=>['dashboard.php','readiness.php','orders.php'],
+    'support'=>['dashboard.php','readiness.php','orders.php','challenges.php'],
     'fulfilment'=>['dashboard.php','readiness.php','orders.php'],
     'finance'=>['dashboard.php','readiness.php','finance.php','financial-actions.php','payouts.php','orders.php'],
-    'marketing'=>['dashboard.php','readiness.php','crm.php'],
+    'marketing'=>['dashboard.php','readiness.php','crm.php','challenges.php'],
   ];
   return in_array($script, $routes[$role]??[], true);
 }
@@ -156,6 +156,7 @@ function a_nav(){
     'Subscriptions' => ['/m/admin/subscriptions.php',  'subscriptions'],
     'Leads'         => ['/m/admin/leads.php',          'leads'],
     'CRM & lifecycle' => ['/m/admin/crm.php',          'crm'],
+    'Challenges'     => ['/m/admin/challenges.php',   'challenges'],
     'Broadcast'     => ['/m/admin/broadcast.php',       'broadcast'],
     'Landing'       => ['/m/admin/landing.php',        'landing'],
   ];

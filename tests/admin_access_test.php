@@ -48,8 +48,9 @@ admin_access_check(
     && !admin_operator_route_allowed('orders.php', 'viewer')
 );
 admin_access_check(
-    'support can inspect orders but cannot open customer mutation routes',
+    'support can inspect orders and challenge safety queues but cannot open customer mutation routes',
     admin_operator_route_allowed('orders.php', 'support')
+    && admin_operator_route_allowed('challenges.php', 'support')
     && !admin_operator_route_allowed('customers.php', 'support')
 );
 admin_access_check(
@@ -64,8 +65,9 @@ admin_access_check(
     && !admin_operator_route_allowed('products.php', 'finance')
 );
 admin_access_check(
-    'marketing is limited to aggregate CRM and dashboard',
+    'marketing is limited to aggregate CRM, challenge moderation, and readiness',
     admin_operator_route_allowed('crm.php', 'marketing')
+    && admin_operator_route_allowed('challenges.php', 'marketing')
     && admin_operator_route_allowed('dashboard.php', 'marketing')
     && admin_operator_route_allowed('readiness.php', 'marketing')
     && !admin_operator_route_allowed('broadcast.php', 'marketing')

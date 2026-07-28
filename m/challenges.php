@@ -2,12 +2,12 @@
 $PTITLE='Upward Challenges';
 $PDESC='Free Upward wellness challenges with daily tracking, accountability, supportive community, and participant-reported results.';
 $ACTIVE='challenges';
-$EXTRA_CSS='/m/inc/challenge.css?v=1';
+$EXTRA_CSS='/m/inc/challenge.css?v=2';
 require_once __DIR__.'/inc/challenges.php';
 $templates=challenge_templates();
 if(!$templates)$templates=[
-  ['slug'=>'reset-transformation-30','title'=>'Upward 30-Day Reset & Transformation Challenge','summary'=>'Thirty days of food awareness, movement, water, personal development, gratitude, and accountability.','duration_days'=>30],
-  ['slug'=>'move-nourish-14','title'=>'Upward 14-Day Move & Nourish Kickstart','summary'=>'A welcoming two-week challenge built around meals, hydration, daily movement, and a supportive group.','duration_days'=>14],
+  ['slug'=>'reset-transformation-30','title'=>'Upward 30-Day Weight & Habit Reset','summary'=>'A practical 30-day challenge that supports weight goals through meal awareness, daily movement, simple tracking, and real accountability.','duration_days'=>30],
+  ['slug'=>'move-nourish-14','title'=>'Upward 14-Day Meal & Movement Kickstart','summary'=>'A focused two-week start for people who want to make meal tracking and daily movement easier to repeat.','duration_days'=>14],
 ];
 $results=challenge_public_results(3);
 require __DIR__.'/inc/header.php';
@@ -17,10 +17,11 @@ require __DIR__.'/inc/header.php';
     <div class="ch-wrap ch-hero-grid">
       <div>
         <div class="ch-eyebrow">Upward Together</div>
-        <h1>Small actions.<br><em>Visible progress.</em></h1>
-        <p class="ch-lede">Join a free, guided challenge built around everyday meals, movement, water, reflection, and real accountability. You do not need to be an Upward customer and buying products is never required.</p>
+        <h1>A clearer path to<br><em>your weight goals.</em></h1>
+        <p class="ch-lede">Build a routine you can repeat: notice your meals, move daily, track progress, and stay accountable for 14 or 30 days. Free to join, with no product purchase required and no guaranteed outcome.</p>
         <div class="ch-actions">
           <a class="ch-btn primary" href="#programs">Choose your challenge <span aria-hidden="true">→</span></a>
+          <a class="ch-btn outline" href="/m/challenge-preview.php">See inside first</a>
           <a class="ch-btn outline" href="/m/challenge-results.php">See participant results</a>
         </div>
       </div>
@@ -61,6 +62,7 @@ require __DIR__.'/inc/header.php';
           <?php else: ?>
             <span class="ch-btn <?= $i===0?'primary':'dark' ?>" aria-disabled="true">Enrollment opening soon</span>
           <?php endif; ?>
+          <a class="ch-btn outline" href="/m/challenge-preview.php?challenge=<?= rawurlencode($t['slug']) ?>">Preview inside</a>
           <a class="ch-btn outline" href="/m/challenge-results.php">View results</a>
         </div>
       </article>

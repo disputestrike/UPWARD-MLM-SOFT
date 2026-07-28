@@ -1,4 +1,5 @@
 <?php require_once __DIR__.'/auth.php';   /* pulls lib.php (db/esc/product helpers) + auth (current_user, csrf) */
+@include_once __DIR__.'/challenges.php';
 /*
  * Public brand and catalog pages stay available even while transactional
  * commerce is paused. Mutation routes such as add-to-cart and checkout keep
@@ -32,6 +33,7 @@ $__desc = isset($PDESC) ? $PDESC : 'Straightforward daily wellness routines with
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/m/inc/theme.css?v=<?= @filemtime(__DIR__.'/theme.css') ?>">
+<?php if (!empty($EXTRA_CSS)): ?><link rel="stylesheet" href="<?= esc($EXTRA_CSS) ?>"><?php endif; ?>
 <script defer src="/m/inc/events.js?v=1"></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Upward Biotechnology International","alternateName":"Upward","url":"<?= esc($__scheme.'://'.$__host.'/') ?>","logo":"<?= esc($__scheme.'://'.$__host.'/m/assets/thrive.jpg') ?>","slogan":"Feel the Lift"}</script>
 <?php @include __DIR__.'/analytics.php'; /* GA4 + Meta Pixel (gated on consent + env) */ ?>
@@ -70,12 +72,15 @@ if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_p
       <a href="/m/collection.php?line=skincare" class="<?= $ACTIVE==='skincare'?'on':'' ?>">Skincare</a>
       <a href="/m/collection.php?line=shysh" class="<?= $ACTIVE==='shysh'?'on':'' ?>">SHYSH</a>
       <a href="/m/bundles.php" class="<?= $ACTIVE==='bundles'?'on':'' ?>">Bundles</a>
+      <a href="/m/challenges.php" class="<?= $ACTIVE==='challenges'?'on':'' ?>">Challenges</a>
       <a href="/m/story.php" class="<?= $ACTIVE==='story'?'on':'' ?>">Our Story</a>
     </nav>
     <div class="hicons">
       <a href="/m/shop.php" title="Search"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6"/><path d="M20 20l-5-5"/></svg></a>
+      <?php if (storefront_enabled() || function_exists('challenges_enabled')): ?>
+        <a href="<?= $cu ? (storefront_enabled()?'/m/account.php':'/m/challenge.php') : (storefront_enabled()?'/m/login.php':'/m/challenge-access.php') ?>" title="<?= $cu ? 'My account' : 'Sign in' ?>"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="6" r="4"/><path d="M3 19c0-4 3.5-6 7-6s7 2 7 6"/></svg></a>
+      <?php endif; ?>
       <?php if (storefront_enabled()): ?>
-        <a href="<?= $cu ? '/m/account.php' : '/m/login.php' ?>" title="<?= $cu ? 'My account' : 'Sign in' ?>"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="6" r="4"/><path d="M3 19c0-4 3.5-6 7-6s7 2 7 6"/></svg></a>
         <a href="/m/cart.php" class="cart" title="Cart"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2 12h10l2-8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><b id="cartCount"><?= (int)$cartCount ?></b></a>
       <?php endif; ?>
       <button class="hamb"><svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h18M4 13h18M4 19h18"/></svg></button>
@@ -86,6 +91,10 @@ if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_p
       <span>Hi, <?= esc($cu['first_name'] ?: $cu['username']) ?> &nbsp;&#183;&nbsp; <a href="/m/account.php">My Account</a> &nbsp;|&nbsp; <a href="/m/logout.php">Sign out</a></span>
     <?php elseif (storefront_enabled()): ?>
       <span><a href="/m/login.php">Sign In</a> &nbsp;|&nbsp; <a href="/m/register.php">Register</a></span>
+    <?php elseif (function_exists('challenges_enabled') && challenges_enabled() && $cu): ?>
+      <span>Hi, <?= esc($cu['first_name'] ?: $cu['username']) ?> &nbsp;&#183;&nbsp; <a href="/m/challenge.php">My Challenge</a> &nbsp;|&nbsp; <a href="/m/logout.php">Sign out</a></span>
+    <?php elseif (function_exists('challenges_enabled') && challenges_enabled()): ?>
+      <span><a href="/m/challenge-access.php">Free Challenge Pass</a> &nbsp;|&nbsp; <a href="/m/challenge-results.php">Results leaderboard</a></span>
     <?php else: ?>
       <span>Explore the complete Upward wellness collection</span>
     <?php endif; ?>

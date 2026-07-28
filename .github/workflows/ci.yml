@@ -83,6 +83,14 @@ jobs:
             -e DB_NAME=upward_ci \
             -v "$PWD:/workspace:ro" \
             upward-containment:test php /workspace/tests/lifecycle_partner_integration_test.php
+          docker run --rm --network upward-ci \
+            -e APP_ENV=test \
+            -e DB_HOST=upward-ci-mysql \
+            -e DB_USER=root \
+            -e DB_PASS=upward-ci-only \
+            -e DB_NAME=upward_ci \
+            -v "$PWD:/workspace:ro" \
+            upward-containment:test php /workspace/tests/challenge_integration_test.php
           docker run -d --name upward-ci-web --network upward-ci -p 127.0.0.1:18080:8080 \
             -e PORT=8080 \
             -e APP_ENV=production \
@@ -92,13 +100,29 @@ jobs:
             -e DB_USER=root \
             -e DB_PASS=upward-ci-only \
             -e DB_NAME=upward_ci \
+            -e CHALLENGES_ENABLED=1 \
+            -e CHALLENGE_ENROLLMENT_ENABLED=1 \
+            -e CHALLENGE_COMMUNITY_ENABLED=1 \
+            -e CHALLENGE_PHOTOS_ENABLED=1 \
+            -e CHALLENGE_PUBLIC_RESULTS_ENABLED=1 \
+            -e CHALLENGE_APPROVAL_REF=OWNER-APPROVED-2026-07-28 \
+            -e CHALLENGE_PRIVACY_REF=challenge-privacy-2026-07-28 \
+            -e CHALLENGE_COMMUNITY_APPROVAL_REF=community-2026-07-28 \
+            -e CHALLENGE_PUBLIC_RESULTS_APPROVAL_REF=results-2026-07-28 \
             upward-containment:test
           for n in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:18080/ > /tmp/upward-home.html; then break; fi
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:18080/ > /tmp/upward-home.html
+          curl --fail --silent http://127.0.0.1:18080/m/challenges.php > /tmp/upward-challenges.html
+          curl --fail --silent http://127.0.0.1:18080/m/challenge-access.php > /tmp/upward-challenge-access.html
+          curl --fail --silent http://127.0.0.1:18080/m/challenge-results.php > /tmp/upward-challenge-results.html
           grep -q 'A clearer way to' /tmp/upward-home.html
+          grep -q 'Upward 30-Day Reset' /tmp/upward-challenges.html
+          grep -q 'Upward 14-Day Move' /tmp/upward-challenges.html
+          grep -q 'Create free Challenge Pass' /tmp/upward-challenge-access.html
+          grep -qi 'Results leaderboard' /tmp/upward-challenge-results.html
           if grep -Eiq 'founding list|not yet for sale|join the pilot' /tmp/upward-home.html; then
             echo "Public root regressed to pilot positioning."
             exit 1
@@ -108,5 +132,5 @@ jobs:
             exit 1
           fi
           docker exec upward-ci-mysql mysql -uroot -pupward-ci-only upward_ci -Nse \
-            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='upward_ci' AND table_name IN ('m_payment_intents','m_payment_events','m_order_state_events','m_inventory_reservations','m_payment_adjustments','m_financial_actions','m_rate','m_launch_waitlist','m_marketing_consent_events','m_email_queue','m_carts','m_suppress','m_pw_resets','m_email_verify','m_leads','m_promos','m_crm_contacts','m_lifecycle_enrollments','m_lifecycle_events','m_email_provider_events','m_partner_profiles','m_partner_terms_events','m_referral_attributions','m_partner_ledger','m_partner_balances','m_addresses','m_payout_requests','m_events','m_errors');" \
-            | grep -qx '29'
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='upward_ci' AND table_name IN ('m_payment_intents','m_payment_events','m_order_state_events','m_inventory_reservations','m_payment_adjustments','m_financial_actions','m_rate','m_launch_waitlist','m_marketing_consent_events','m_email_queue','m_carts','m_suppress','m_pw_resets','m_email_verify','m_leads','m_promos','m_crm_contacts','m_lifecycle_enrollments','m_lifecycle_events','m_email_provider_events','m_partner_profiles','m_partner_terms_events','m_referral_attributions','m_partner_ledger','m_partner_balances','m_addresses','m_payout_requests','m_events','m_errors','m_challenge_templates','m_challenge_cohorts','m_challenge_enrollments','m_challenge_checkins','m_challenge_measurements','m_challenge_media','m_challenge_posts','m_challenge_comments','m_challenge_reactions','m_challenge_reports','m_challenge_relationships','m_challenge_buddies','m_challenge_results','m_challenge_events');" \
+            | grep -qx '43'

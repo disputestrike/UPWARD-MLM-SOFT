@@ -733,3 +733,5 @@ body.adm-login{display:grid;place-items:center;min-height:100vh;background:linea
   .adm-store{margin:0 0 0 auto;border:0;padding:.4rem}
   .adm-main{padding:22px 18px 50px}
 }
+/* The hidden attribute must win over component display declarations. */
+[hidden]{display:none!important}

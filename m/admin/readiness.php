@@ -3,6 +3,7 @@
 require_once __DIR__.'/inc.php';
 require_once __DIR__.'/../inc/mailer.php';
 require_once __DIR__.'/../inc/commission.php';
+require_once __DIR__.'/../inc/challenges.php';
 admin_guard();
 
 function readiness_present($name){
@@ -91,6 +92,14 @@ $subscriptionChecks = [
   readiness_check('Explicit subscription discount', subscription_discount_percent() !== null, 'SUBSCRIPTION_DISCOUNT_PERCENT; 0–30, no default'),
   readiness_check('Commerce prerequisite', readiness_all($commerceChecks), 'DTC commerce ready first'),
 ];
+$challengeChecks = [
+  readiness_check('Versioned challenge schema', (int)a_scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'm_challenge_%'") === 14, '14 challenge tables migrated'),
+  readiness_check('Two published programs', (int)a_scalar("SELECT COUNT(*) FROM m_challenge_templates WHERE status='published'") >= 2, '30-day flagship + 14-day kickstart'),
+  readiness_check('Program approval', readiness_present('CHALLENGE_APPROVAL_REF'), 'CHALLENGE_APPROVAL_REF'),
+  readiness_check('Privacy notice version', readiness_present('CHALLENGE_PRIVACY_REF'), 'CHALLENGE_PRIVACY_REF'),
+  readiness_check('Community rules and moderation', readiness_present('CHALLENGE_COMMUNITY_APPROVAL_REF'), 'CHALLENGE_COMMUNITY_APPROVAL_REF'),
+  readiness_check('Public results publication standard', readiness_present('CHALLENGE_PUBLIC_RESULTS_APPROVAL_REF'), 'CHALLENGE_PUBLIC_RESULTS_APPROVAL_REF'),
+];
 
 $capabilities = [
   ['name'=>'Full public brand', 'ready'=>readiness_all($publicChecks), 'active'=>true, 'flags'=>'always public'],
@@ -100,12 +109,16 @@ $capabilities = [
   ['name'=>'Approved partners', 'ready'=>readiness_all($partnerChecks), 'active'=>readiness_flag('PARTNER_PROGRAM_ENABLED') && readiness_flag('COMMISSIONS_ENABLED'), 'flags'=>'PARTNER_PROGRAM_ENABLED + COMMISSIONS_ENABLED'],
   ['name'=>'Partner payouts', 'ready'=>readiness_all($payoutChecks), 'active'=>readiness_flag('PAYOUTS_ENABLED'), 'flags'=>'PAYOUTS_ENABLED'],
   ['name'=>'Subscriptions', 'ready'=>readiness_all($subscriptionChecks), 'active'=>readiness_flag('SUBSCRIPTIONS_ENABLED'), 'flags'=>'SUBSCRIPTIONS_ENABLED'],
+  ['name'=>'Free challenges', 'ready'=>readiness_all($challengeChecks), 'active'=>challenges_enabled() && challenge_enrollment_enabled(), 'flags'=>'CHALLENGES_ENABLED + CHALLENGE_ENROLLMENT_ENABLED'],
+  ['name'=>'Challenge community', 'ready'=>readiness_all($challengeChecks), 'active'=>challenge_community_enabled(), 'flags'=>'CHALLENGE_COMMUNITY_ENABLED'],
+  ['name'=>'Public results leaderboard', 'ready'=>readiness_all($challengeChecks), 'active'=>challenge_public_results_enabled(), 'flags'=>'CHALLENGE_PUBLIC_RESULTS_ENABLED'],
 ];
 
 $flags = [
   'STOREFRONT_ENABLED','CHECKOUT_ENABLED','PROMOTIONS_ENABLED','IMPACT_PROGRAM_ENABLED',
   'SUBSCRIPTIONS_ENABLED','COMMISSIONS_ENABLED','PARTNER_APPLICATIONS_ENABLED','PARTNER_PROGRAM_ENABLED','PAYOUTS_ENABLED',
   'CONCIERGE_ENABLED','LIFECYCLE_SCANS','EMAIL_SENDING_ENABLED','BROADCASTS_ENABLED',
+  'CHALLENGES_ENABLED','CHALLENGE_ENROLLMENT_ENABLED','CHALLENGE_COMMUNITY_ENABLED','CHALLENGE_PHOTOS_ENABLED','CHALLENGE_PUBLIC_RESULTS_ENABLED',
 ];
 
 admin_head('Release readiness', 'readiness');
@@ -130,6 +143,7 @@ admin_pagehead('Release readiness', 'Evidence and activation are separate. This 
   <?php readiness_render_checks('Approved partners', $partnerChecks); ?>
   <?php readiness_render_checks('Partner payouts', $payoutChecks); ?>
   <?php readiness_render_checks('Subscriptions', $subscriptionChecks); ?>
+  <?php readiness_render_checks('Challenges', $challengeChecks); ?>
 </div>
 
 <div class="dpanel" style="margin-top:1.4rem">

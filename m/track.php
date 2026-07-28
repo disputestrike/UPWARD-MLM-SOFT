@@ -6,7 +6,9 @@
    Always returns JSON {ok,event_id}; never errors the page (200 even on bad input). */
 require __DIR__.'/inc/auth.php';        // db(), current_user(), session
 require __DIR__.'/inc/track_php.php';   // events_db(), capi_forward(), track_insert(), track_event_id()
-public_storefront_guard();
+/* Brand, story, and challenge pages remain public while transactional commerce
+   is paused, so consented first-party analytics cannot depend on the storefront
+   checkout gate. This endpoint is still consent-, rate-, origin-, and size-gated. */
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');

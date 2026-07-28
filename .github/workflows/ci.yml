@@ -116,11 +116,16 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:18080/ > /tmp/upward-home.html
           curl --fail --silent http://127.0.0.1:18080/m/challenges.php > /tmp/upward-challenges.html
+          curl --fail --silent http://127.0.0.1:18080/m/challenge-preview.php > /tmp/upward-challenge-preview.html
           curl --fail --silent http://127.0.0.1:18080/m/challenge-access.php > /tmp/upward-challenge-access.html
           curl --fail --silent http://127.0.0.1:18080/m/challenge-results.php > /tmp/upward-challenge-results.html
           grep -q 'A clearer way to' /tmp/upward-home.html
-          grep -q 'Upward 30-Day Reset' /tmp/upward-challenges.html
-          grep -q 'Upward 14-Day Move' /tmp/upward-challenges.html
+          grep -q 'Upward 30-Day Weight' /tmp/upward-challenges.html
+          grep -q 'Upward 14-Day Meal' /tmp/upward-challenges.html
+          grep -q 'Build the routine behind' /tmp/upward-challenge-preview.html
+          grep -q 'What did you eat' /tmp/upward-challenge-preview.html
+          grep -q 'Accountability buddy' /tmp/upward-challenge-preview.html
+          grep -q 'Public weight-change leaderboard' /tmp/upward-challenge-preview.html
           grep -q 'Create free Challenge Pass' /tmp/upward-challenge-access.html
           grep -qi 'Results leaderboard' /tmp/upward-challenge-results.html
           if grep -Eiq 'founding list|not yet for sale|join the pilot' /tmp/upward-home.html; then

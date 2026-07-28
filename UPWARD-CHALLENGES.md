@@ -8,8 +8,8 @@ Products are optional. Challenge enrollment, invitations, posts, check-ins, and 
 
 ## Launch programs
 
-- **Upward 30-Day Reset & Transformation Challenge:** the flagship program.
-- **Upward 14-Day Move & Nourish Kickstart:** the lower-friction acquisition program.
+- **Upward 30-Day Weight & Habit Reset:** the flagship program, positioned around supporting weight goals through repeatable habits.
+- **Upward 14-Day Meal & Movement Kickstart:** the lower-friction acquisition program.
 
 Both use the digitized paper-guide structure: meals and food categories, water check-ins, movement/workout/walk/steps, optional label-based product routine, personal development, gratitude, private start/finish measurements, and accountability.
 

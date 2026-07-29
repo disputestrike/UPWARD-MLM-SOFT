@@ -8,6 +8,9 @@ $img = pphoto($p); $pts = (int)ppoints($p);
 $subscriptionPercent = subscription_discount_percent() ?? 0;
 $subscriptionPrice = round((float)$p['price'] * (1 - subscription_discount_rate()), 2);
 $related = products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by rand() limit 4 ");
+$productNameLower = strtolower((string)$p['product_name']);
+$productFormat = (strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : 'Capsule format';
+$productCategory = trim((string)($p['category'] ?? ''));
 
 /* Product structured data (Google rich results): price + availability, and an aggregateRating
    ONLY when real approved reviews exist (never fabricated). */
@@ -25,14 +28,15 @@ $__sum = function_exists('reviews_summary') ? reviews_summary($p['product_id']) 
 if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'=>(string)$__sum['avg'],'reviewCount'=>(string)$__sum['count']];
 ?>
 <script type="application/ld+json"><?= json_encode($__ld, JSON_UNESCAPED_SLASHES) ?></script>
-<section><div class="wrap">
+<section class="v2-product-detail"><div class="wrap">
   <div style="font-size:.8rem;color:var(--gray);text-transform:uppercase;letter-spacing:.06em;margin-bottom:20px"><a href="/m/index.php">Home</a> / <a href="/m/shop.php">Shop</a> / <?= esc($p['product_name']) ?></div>
   <div class="pd">
     <div class="gal cover"><img src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager"></div>
-    <div>
-      <div class="clab">Upward · Product information</div>
+    <div class="v2-product-copy">
+      <div class="clab">Upward · Current product information</div>
       <h1><?= esc($p['product_name']) ?></h1>
       <?= render_summary($p['product_id']) ?>
+      <div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php if($productCategory!==''): ?><span><?= esc($productCategory) ?></span><?php endif; ?><span>Evidence-gated listing</span></div>
       <div class="price"><?= money($p['price']) ?></div>
       <div class="desc"><?php $d = trim(strip_tags($p['description'] ?? '')); echo $d !== '' ? nl2br(esc($d)) : 'Detailed product information will be published after Upward completes its label and claims review.'; ?></div>
       <form action="/m/add.php" method="get" class="buybox" id="buyForm">
@@ -41,7 +45,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
           <?php if (subscriptions_enabled()): ?>
           <label class="popt-row popt-best">
             <input type="radio" name="sub" value="1" checked>
-            <span class="popt-main"><b>Subscription<?= $subscriptionPercent > 0 ? ' <span class="badge20">'.esc(number_format($subscriptionPercent, 0)).'% OFF</span>' : '' ?></b><span class="popt-note">The approved renewal interval, notice, and cancellation terms apply.</span></span>
+            <span class="popt-main"><b>Subscribe with full control<?= $subscriptionPercent > 0 ? ' <span class="badge20">'.esc(number_format($subscriptionPercent, 0)).'% OFF</span>' : '' ?></b><span class="popt-note">Review the interval and terms. Pause, skip, or cancel from your account.</span></span>
             <span class="popt-price"><span class="was"><?= $subscriptionPercent > 0 ? money($p['price']) : '' ?></span><?= money($subscriptionPrice) ?></span>
           </label>
           <label class="popt-row">
@@ -52,7 +56,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
           <?php else: ?>
           <label class="popt-row popt-best">
             <input type="radio" name="sub" value="0" checked>
-            <span class="popt-main"><b>One-time purchase</b><span class="popt-note">Secure one-time checkout</span></span>
+            <span class="popt-main"><b>One-time purchase</b><span class="popt-note">Ships once. No automatic renewal.</span></span>
             <span class="popt-price"><?= money($p['price']) ?></span>
           </label>
           <?php endif; ?>
@@ -67,19 +71,23 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
         <div class="qty"><label style="font-weight:700">Qty</label><input type="number" name="qty" value="1" min="1" max="<?= min(20,$stk) ?>"><button class="btn btn-teal" type="submit" id="addBtn">Add to Bag</button></div>
         <?php endif; ?>
       </form>
-      <div class="trustrow"><span>✓ Clear price</span><span>✓ Current label required</span><span>✓ No hidden renewal</span></div>
+      <div class="trustrow"><span>✓ Clear price</span><span>✓ Current label required</span><span>✓ You control renewal</span></div>
       <p style="margin-top:1.2rem;font-size:.78rem;color:var(--gray)">*This statement has not been evaluated by the FDA. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
     </div>
   </div>
 </div></section>
 
-<section class="band reveal" style="--la:#c0392b;--lad:#9c2c20">
+<section class="v2-product-guide">
   <div class="wrap">
-    <div class="band-head"><p class="eyebrow light">Before you choose</p><h2 class="h2 light">Review the current facts.</h2></div>
-    <div class="cols3">
-      <div class="band-card"><h3>Read the label</h3><p>Confirm the current ingredients, serving size, warnings, and directions on the product label.</p></div>
-      <div class="band-card"><h3>Check the evidence</h3><p>Use only claims and quality evidence that Upward has reviewed for this exact product and batch.</p></div>
-      <div class="band-card"><h3>Ask when unsure</h3><p>Talk with a qualified health professional when you have a condition, take medication, or have questions.</p></div>
+    <div class="v2-section-head">
+      <div><p class="v2-kicker light"><span></span> Before you choose</p><h2>Every important question deserves a clear answer.</h2></div>
+      <p>Upward product pages are designed to separate current product information from assumptions. The package label remains the source for ingredients, serving size, warnings, and directions.</p>
+    </div>
+    <div class="v2-product-guide-grid">
+      <article><span>01</span><h3>What am I choosing?</h3><p><?= esc($productFormat) ?> with the current product name, price, availability, and public description shown above.</p></article>
+      <article><span>02</span><h3>How do I use it?</h3><p>Follow the current physical label. Do not rely on an old guide, testimonial, or another product’s directions.</p></article>
+      <article><span>03</span><h3>What should I verify?</h3><p>Review ingredients, serving size, allergens, warnings, and any questions with a qualified health professional.</p></article>
+      <article><span>04</span><h3>What happens after purchase?</h3><p>Review <a href="/m/legal.php?doc=shipping">shipping</a> and <a href="/m/legal.php?doc=returns">returns</a>. Recurring delivery appears only when separately approved and selected.</p></article>
     </div>
   </div>
 </section>

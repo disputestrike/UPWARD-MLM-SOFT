@@ -50,6 +50,7 @@ synthetic fixtures. See [RUNNING-LOCALLY.md](RUNNING-LOCALLY.md).
 | [Current system](docs/CURRENT-SYSTEM.md) | What is deployed, closed, and externally blocked |
 | [Modern target architecture](docs/MODERN-TARGET-ARCHITECTURE.md) | TypeScript replacement architecture and migration sequence |
 | [Plan A brand and GTM](docs/PLAN-A-BRAND-GTM.md) | Wedge, pricing hypothesis, KPI, and 90-day route |
+| [Consumer brand system V2](docs/CONSUMER-BRAND-V2.md) | Outcome-led storefront, challenge acquisition, proof policy, and commerce boundary |
 | [Lifecycle CRM and partners](docs/LIFECYCLE-CRM-PARTNERS.md) | Consent-safe email, CRM, and approved-partner controls |
 | [Brand and growth operating system](docs/BRAND-GROWTH-OPERATING-SYSTEM.md) | Marketing, pricing, email, win-back, CRM, partners, PR, KPIs, and owner questions |
 | [Production evidence](docs/PRODUCTION-EVIDENCE-2026-07-24.md) | Same-commit CI, Railway, database, HTTP, and browser proof |

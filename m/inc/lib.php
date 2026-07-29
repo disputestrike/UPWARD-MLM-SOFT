@@ -259,7 +259,7 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
      .'<div class="price">'.money($p['price']).'</div>'
      .'<a class="btn add" href="/m/add.php?id='.$id.'">Add to Bag</a></div></div>'; }
 
-$GOAL_LABELS=['weight'=>'Weight Loss','energy'=>'Energy','gut'=>'Gut Health','sleep'=>'Sleep & Stress','joints'=>'Joints & Mobility','immunity'=>'Immunity','focus'=>'Focus','reset'=>'Bundles & Resets'];
+$GOAL_LABELS=['weight'=>'Weight & Habits','energy'=>'Energy','gut'=>'Digestion & Gut','sleep'=>'Sleep & Stress','joints'=>'Joints & Mobility','immunity'=>'Immune Support','focus'=>'Focus','reset'=>'Daily Foundations'];
 $GOAL_KW=['weight'=>['therma','slim','weight','fat'],'energy'=>['onfire','innergy','cellife','thrive','mct','infuze','energy'],'gut'=>['probiotic','pb-30','detox','gut','cleanse'],'sleep'=>['rene','adaptogen','serene'],'joints'=>['joint','restore','sygnal','pain'],'immunity'=>['thrive','probiotic','immune'],'focus'=>['cellife','rene','focus','mind'],'reset'=>['bundle','reset','master','recharge','pack','hydrate']];
 
 /* Product LINES — the new Upward family. Each line is a collection page (m/collection.php?line=key). */

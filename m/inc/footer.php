@@ -2,36 +2,31 @@
   <div class="wrap">
     <div class="fg">
       <div>
-        <div class="logo" style="color:#fff;margin-bottom:.6rem"><span class="sq" style="background:var(--teal)">▲</span>UPWARD</div>
-        <p class="footer-tag">Straightforward daily wellness with clear ingredients, practical guidance, and customer support.</p>
+        <div class="logo" style="color:#fff;margin-bottom:.6rem"><span class="sq" style="background:var(--clay)">▲</span>UPWARD</div>
+        <p class="footer-tag">Build healthier routines, track measurable progress, and stay accountable—one day at a time.</p>
+        <a class="footer-start" href="/m/challenge-preview.php">Preview the free challenge <span aria-hidden="true">→</span></a>
       </div>
-      <div><h4>Shop</h4><ul>
-        <li><a href="/m/collection.php?line=capsules">Capsules</a></li>
-        <li><a href="/m/collection.php?line=gummies">Gummies</a></li>
-        <li><a href="/m/collection.php?line=skincare">Skincare</a></li>
-        <li><a href="/m/collection.php?line=shysh">SHYSH Bodywear</a></li>
-        <li><a href="/m/bundles.php">Bundles</a></li>
+      <div><h4>Start here</h4><ul>
+        <li><a href="/m/challenges.php">30-Day Weight &amp; Habit Reset</a></li>
+        <li><a href="/m/challenges.php#programs">14-Day Meal &amp; Movement Kickstart</a></li>
+        <li><a href="/m/challenge-preview.php">See every challenge screen</a></li>
+        <li><a href="/m/challenge-results.php">Results leaderboard</a></li>
       </ul></div>
-      <div><h4>Company</h4><ul>
+      <div><h4>Shop by goal</h4><ul>
+        <li><a href="/m/shop.php">All approved products</a></li>
+        <li><a href="/m/shop.php?goal=reset">Daily foundations</a></li>
+        <li><a href="/m/shop.php?goal=gut">Digestion &amp; gut</a></li>
+        <li><a href="/m/shop.php?goal=energy">Energy &amp; focus</a></li>
+        <li><a href="/m/bundles.php">Reset routines</a></li>
+      </ul></div>
+      <div><h4>Upward</h4><ul>
         <li><a href="/m/story.php">Our Story</a></li>
         <?php @include_once __DIR__.'/partners.php'; if (function_exists('partner_program_enabled') && partner_program_enabled()): ?><li><a href="/m/refer.php">Approved partners</a></li><?php endif; ?>
-        <li><a href="/m/challenges.php">Challenges</a></li>
-        <li><a href="/m/challenge-results.php">Results leaderboard</a></li>
-        <?php if (concierge_enabled()): ?><li><a href="/m/quiz.php">Find your product</a></li><?php endif; ?>
-        <?php if (concierge_enabled()): ?><li><a href="/m/index.php#concierge">Find My Routine</a></li><?php endif; ?>
-        <li><a href="/m/story.php">Contact</a></li>
+        <?php if ($cu): ?><li><a href="<?= storefront_enabled()?'/m/account.php':'/m/challenge.php' ?>">My account</a></li><?php else: ?><li><a href="/m/challenge-access.php">Create free account</a></li><?php endif; ?>
+        <?php if (storefront_enabled()): ?><li><a href="/m/cart.php">Cart</a></li><?php endif; ?>
+        <li><a href="/m/legal.php?doc=shipping">Shipping</a></li>
+        <li><a href="/m/legal.php?doc=returns">Returns</a></li>
       </ul></div>
-      <?php if (storefront_enabled()): ?><div><h4>Account</h4><ul>
-        <li><a href="/m/login.php">Sign In</a></li>
-        <li><a href="/m/register.php">Become a Member</a></li>
-        <li><a href="/m/cart.php">Cart</a></li>
-        <?php if (subscriptions_enabled()): ?><li><a href="/m/subscription.php">Subscriptions</a></li><?php endif; ?>
-      </ul></div><?php else: ?><div><h4>Explore</h4><ul>
-        <li><a href="/m/shop.php">All Products</a></li>
-        <?php if (function_exists('challenges_enabled') && challenges_enabled()): ?><li><a href="<?= logged_in()?'/m/challenge.php':'/m/challenge-access.php' ?>"><?= logged_in()?'My Challenge':'Free Challenge Pass' ?></a></li><?php endif; ?>
-        <li><a href="/m/story.php">Our Story</a></li>
-        <li><a href="/m/collection.php?line=capsules">Explore Capsules</a></li>
-      </ul></div><?php endif; ?>
     </div>
     <div class="fbot"><span>© <?= date('Y') ?> Upward Biotechnology International. All rights reserved. <span style="opacity:.7">*Not evaluated by the FDA.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping</a> · <a href="/m/legal.php?doc=returns" style="color:inherit">Returns</a> · <a href="#" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();return false;" style="color:inherit;opacity:.85">Cookie preferences</a></span></div>
   </div>
@@ -42,7 +37,11 @@
 <script>
 (function(){
   var h=document.querySelector('.hamb');
-  if(h) h.addEventListener('click',function(){var n=document.querySelector('.nav');var v=getComputedStyle(n).display==='none';n.style.cssText=v?'display:flex;flex-direction:column;position:absolute;top:70px;left:0;right:0;background:#fff;padding:16px 24px;gap:.6rem;border-bottom:1px solid var(--line)':'display:none';});
+  if(h) h.addEventListener('click',function(){
+    var n=document.querySelector('.nav'); if(!n)return;
+    var open=n.classList.toggle('nav-open');
+    h.setAttribute('aria-expanded',open?'true':'false');
+  });
 
   /* scroll-reveal animations */
   if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});},{threshold:.12,rootMargin:'0px 0px -40px 0px'});document.querySelectorAll('.reveal').forEach(function(el){io.observe(el);});}else{document.querySelectorAll('.reveal').forEach(function(el){el.classList.add('in');});}

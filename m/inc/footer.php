@@ -2,28 +2,29 @@
   <div class="wrap">
     <div class="fg">
       <div>
-        <div class="logo" style="color:#fff;margin-bottom:.6rem"><span class="sq" style="background:var(--clay)">▲</span>UPWARD</div>
-        <p class="footer-tag">Build healthier routines, track measurable progress, and stay accountable—one day at a time.</p>
-        <a class="footer-start" href="/m/challenge-preview.php">Preview the free challenge <span aria-hidden="true">→</span></a>
+        <div class="logo" style="color:#fff;margin-bottom:.6rem"><span class="sq" style="background:var(--clay)">&#9650;</span>UPWARD</div>
+        <p class="footer-tag">A full supplement collection designed to make everyday wellness easier to choose and easier to keep.</p>
+        <a class="footer-start" href="/m/index.php#bestsellers">Shop the product range <span aria-hidden="true">&rarr;</span></a>
       </div>
-      <div><h4>Start here</h4><ul>
-        <li><a href="/m/challenges.php">30-Day Weight &amp; Habit Reset</a></li>
-        <li><a href="/m/challenges.php#programs">14-Day Meal &amp; Movement Kickstart</a></li>
-        <li><a href="/m/challenge-preview.php">See every challenge screen</a></li>
-        <li><a href="/m/challenge-results.php">Results leaderboard</a></li>
+      <div><h4>Shop</h4><ul>
+        <li><a href="/m/shop.php">All products</a></li>
+        <li><a href="/m/index.php#bestsellers">Bestsellers</a></li>
+        <li><a href="/m/bundles.php">Targeted bundles</a></li>
+        <li><a href="/m/index.php#formats">Capsules, gummies &amp; powders</a></li>
       </ul></div>
       <div><h4>Shop by goal</h4><ul>
-        <li><a href="/m/shop.php">All approved products</a></li>
-        <li><a href="/m/shop.php?goal=reset">Daily foundations</a></li>
-        <li><a href="/m/shop.php?goal=gut">Digestion &amp; gut</a></li>
-        <li><a href="/m/shop.php?goal=energy">Energy &amp; focus</a></li>
-        <li><a href="/m/bundles.php">Reset routines</a></li>
+        <li><a href="/m/index.php#goals">Daily foundations</a></li>
+        <li><a href="/m/index.php#goals">Energy &amp; hydration</a></li>
+        <li><a href="/m/index.php#goals">Focus</a></li>
+        <li><a href="/m/index.php#goals">Joints &amp; mobility</a></li>
+        <li><a href="/m/index.php#goals">Weight &amp; habits</a></li>
       </ul></div>
-      <div><h4>Upward</h4><ul>
+      <div><h4>Programs &amp; brand</h4><ul>
+        <li><a href="/m/challenges.php">Free accountability challenge</a></li>
+        <li><a href="/m/challenge-results.php">Community results</a></li>
         <li><a href="/m/story.php">Our Story</a></li>
         <?php @include_once __DIR__.'/partners.php'; if (function_exists('partner_program_enabled') && partner_program_enabled()): ?><li><a href="/m/refer.php">Approved partners</a></li><?php endif; ?>
         <?php if ($cu): ?><li><a href="<?= storefront_enabled()?'/m/account.php':'/m/challenge.php' ?>">My account</a></li><?php else: ?><li><a href="/m/challenge-access.php">Create free account</a></li><?php endif; ?>
-        <?php if (storefront_enabled()): ?><li><a href="/m/cart.php">Cart</a></li><?php endif; ?>
         <li><a href="/m/legal.php?doc=shipping">Shipping</a></li>
         <li><a href="/m/legal.php?doc=returns">Returns</a></li>
       </ul></div>

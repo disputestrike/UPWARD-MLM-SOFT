@@ -22,18 +22,19 @@ $__scheme = (string)($__parts['scheme'] ?? 'https');
 $__host = (string)($__parts['host'] ?? 'upward.invalid');
 $__path = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
 $__url = $__base !== '' ? $__base.$__path : 'https://upward.invalid'.$__path;
-$__desc = isset($PDESC) ? $PDESC : 'Build healthier routines, track measurable progress, and stay accountable with Upward products and free guided challenges.';
+$__desc = isset($PDESC) ? $PDESC : 'Explore Upward supplements for everyday wellness, including capsules, gummies, powders, and targeted product bundles.';
 ?>
 <meta name="description" content="<?= esc($__desc) ?>">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="<?= esc(strtok($__url,'?')) ?>">
 <meta name="robots" content="index,follow">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward — Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__url) ?>"><meta property="og:image" content="<?= esc($__scheme.'://'.$__host.'/m/assets/challenge-accountability-hero.webp') ?>">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward — Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__url) ?>"><meta property="og:image" content="<?= esc($__scheme.'://'.$__host.'/m/assets/catalog/master-bundle.png') ?>">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/m/inc/theme.css?v=<?= @filemtime(__DIR__.'/theme.css') ?>">
 <link rel="stylesheet" href="/m/inc/storefront-v2.css?v=<?= @filemtime(__DIR__.'/storefront-v2.css') ?>">
+<link rel="stylesheet" href="/m/inc/storefront-v3.css?v=<?= @filemtime(__DIR__.'/storefront-v3.css') ?>">
 <?php if (!empty($EXTRA_CSS)): ?><link rel="stylesheet" href="<?= esc($EXTRA_CSS) ?>"><?php endif; ?>
 <script defer src="/m/inc/events.js?v=1"></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Upward Biotechnology International","alternateName":"Upward","url":"<?= esc($__scheme.'://'.$__host.'/') ?>","logo":"<?= esc($__scheme.'://'.$__host.'/favicon.svg') ?>","slogan":"Feel the Lift"}</script>
@@ -44,7 +45,7 @@ $__desc = isset($PDESC) ? $PDESC : 'Build healthier routines, track measurable p
 <?php if ($__promo && storefront_enabled()): ?>
 <div class="promo">&#10024; <?= esc($__promo['label']) ?> &nbsp;&#8226;&nbsp; USE CODE <b><?= esc(strtoupper($__promo['code'])) ?></b> AT CHECKOUT</div>
 <?php else: ?>
-<div class="promo">FREE GUIDED CHALLENGES &nbsp;&#8226;&nbsp; NO PRODUCT PURCHASE REQUIRED &nbsp;&#8226;&nbsp; PRIVATE BY DEFAULT</div>
+<div class="promo">SUPPLEMENTS FOR REAL LIFE &nbsp;&#8226;&nbsp; SHOP BY GOAL &nbsp;&#8226;&nbsp; FREE CHALLENGE OPTIONAL</div>
 <?php endif; ?>
 <?php @include_once __DIR__.'/partners.php'; $__amb = function_exists('partner_friend_discount_percent') ? partner_friend_discount_percent() : 0;
 if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_profile_for_candidate($_SESSION['mref'])): ?>
@@ -67,10 +68,11 @@ if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_p
       <span class="wordmark">UPWARD<small>FEEL THE LIFT</small></span>
     </a>
     <nav class="nav">
-      <a href="/m/challenges.php" class="<?= $ACTIVE==='challenges'?'on':'' ?>">30-Day Reset</a>
+      <a href="/m/shop.php" class="<?= $ACTIVE==='shop'?'on':'' ?>">Shop All</a>
+      <a href="/m/index.php#bestsellers">Bestsellers</a>
       <a href="/m/index.php#goals">Shop by Goal</a>
-      <a href="/m/shop.php" class="<?= $ACTIVE==='shop'?'on':'' ?>">Products</a>
-      <a href="/m/challenge-results.php">Results</a>
+      <a href="/m/bundles.php" class="<?= $ACTIVE==='bundles'?'on':'' ?>">Bundles</a>
+      <a href="/m/challenges.php" class="<?= $ACTIVE==='challenges'?'on':'' ?>">Challenge</a>
       <a href="/m/story.php" class="<?= $ACTIVE==='story'?'on':'' ?>">Our Story</a>
     </nav>
     <div class="hicons">
@@ -85,15 +87,15 @@ if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_p
     </div>
   </div>
   <div class="subbar"><div class="wrap">
-    <span><a href="/m/challenge-preview.php">See inside the challenge</a> &nbsp;&#183;&nbsp; <a href="/m/challenge-results.php">Community results</a></span>
+    <span><a href="/m/index.php#formats">Capsules &middot; Gummies &middot; Powders &middot; Targeted bundles</a></span>
     <?php if ($cu): ?>
       <span>Hi, <?= esc($cu['first_name'] ?: $cu['username']) ?> &nbsp;&#183;&nbsp; <a href="<?= storefront_enabled()?'/m/account.php':'/m/challenge.php' ?>">My account</a> &nbsp;|&nbsp; <a href="/m/logout.php">Sign out</a></span>
     <?php elseif (function_exists('challenges_enabled') && challenges_enabled()): ?>
-      <span><a href="/m/challenge-access.php">Create a free Challenge Pass &rarr;</a></span>
+      <span><a href="/m/challenge-preview.php">Free accountability challenge available &rarr;</a></span>
     <?php elseif (storefront_enabled()): ?>
       <span><a href="/m/login.php">Sign in</a> &nbsp;|&nbsp; <a href="/m/register.php">Create account</a></span>
     <?php else: ?>
-      <span>Clear guidance. Measurable routines. Your data stays yours.</span>
+      <span><a href="/m/index.php#bestsellers">Explore the Upward range &rarr;</a></span>
     <?php endif; ?>
   </div></div>
 </header>

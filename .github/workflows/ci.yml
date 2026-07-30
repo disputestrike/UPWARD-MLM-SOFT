@@ -120,11 +120,12 @@ jobs:
           curl --fail --silent http://127.0.0.1:18080/m/challenge-preview.php > /tmp/upward-challenge-preview.html
           curl --fail --silent http://127.0.0.1:18080/m/challenge-access.php > /tmp/upward-challenge-access.html
           curl --fail --silent http://127.0.0.1:18080/m/challenge-results.php > /tmp/upward-challenge-results.html
-          grep -q 'Build better habits' /tmp/upward-home.html
-          grep -q 'Track real progress' /tmp/upward-home.html
-          grep -q 'See inside the challenge' /tmp/upward-home.html
-          grep -q 'No product purchase required' /tmp/upward-home.html
-          grep -q 'Shop by Goal' /tmp/upward-home.html
+          grep -q 'Daily wellness' /tmp/upward-home.html
+          grep -q 'made easier' /tmp/upward-home.html
+          grep -q 'Shop the lineup' /tmp/upward-home.html
+          grep -q 'Explore Upward routines' /tmp/upward-home.html
+          grep -q 'Targeted bundles' /tmp/upward-home.html
+          grep -q 'The free challenge adds accountability' /tmp/upward-home.html
           grep -q 'Upward 30-Day Weight' /tmp/upward-challenges.html
           grep -q 'Upward 14-Day Meal' /tmp/upward-challenges.html
           grep -q 'Build the routine behind' /tmp/upward-challenge-preview.html

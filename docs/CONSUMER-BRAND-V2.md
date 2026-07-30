@@ -1,63 +1,76 @@
-# Upward consumer brand system V2
+# Upward product-first consumer brand system V3
 
 Decision date: 2026-07-29  
 Status: approved for implementation
 
-## Positioning
+## Brand hierarchy
 
-Upward leads with a concrete experience instead of a broad supplement promise:
+Upward is a full supplement brand. The public experience leads with the product
+collection, not a challenge and not a single weight-loss outcome.
 
-> Build better habits. Track real progress. Feel the lift.
+The homepage promise is:
 
-The primary acquisition offer is the free **30-Day Weight & Habit Reset**.
-Participation does not require a product purchase. The system combines meal
-awareness, movement, private progress tracking, reflection, cohort community,
-an accountability buddy, and optional moderated public results.
+> Daily wellness, made easier to choose.
 
-## Consumer journey
+The merchandise system covers multiple customer starting points:
 
-1. See the result area and 30-day structure on the homepage.
-2. Preview every challenge screen without signing in.
-3. Create a free Challenge Pass and enroll when enrollment gates are active.
-4. Track food, water, movement, reflection, gratitude, and optional product
-   routines.
-5. Use cohort and buddy accountability.
-6. Decide whether to submit an eligible result for moderation and public
-   display.
-7. Review optional approved products by goal.
-8. Purchase only when catalog, pricing, inventory, fulfillment, checkout, and
-   claims gates are independently active.
+- daily foundations;
+- energy and hydration;
+- focus;
+- joints and mobility;
+- weight and habit routines.
 
-## Information architecture
+Capsules, gummies, powders, and targeted bundles are visible as product formats.
+Weight management is one category within the brand, not the brand identity.
 
-Primary navigation is now outcome-led:
+## Homepage journey
 
-- 30-Day Reset
-- Shop by Goal
-- Products
-- Results
-- Our Story
+1. Meet the Upward supplement collection in a product-led hero.
+2. Choose a fast path: bestsellers, wellness goal, format, or optional
+   accountability.
+3. Browse real Upward product and bundle photography.
+4. Filter products by goal without reloading the page.
+5. Compare formats and understand how to build a routine.
+6. Add an approved live product directly to the bag in one click.
+7. Review label, availability, price, and terms before checkout.
+8. Discover the free challenge later as an optional engagement program.
 
-Capsules and gummies remain available as secondary collection paths. Future
-skincare and bodywear concepts no longer occupy the launch navigation.
+This borrows useful ecommerce patterns found in leading supplement
+storefronts—dense product merchandising, collection tiles, editorial campaigns,
+and low-friction shopping—without copying competitor creative, claims, proof, or
+customer counts.
 
-## Proof policy
+## Challenge role
 
-Upward does not import competitor reviews, customer counts, awards, studies,
-stockists, testimonials, or claims. Public proof comes only from:
+The 30-Day Weight & Habit Reset remains a valuable product-adjacent program for
+members and non-members. It supports acquisition, accountability, retention,
+community, customer insight, and repeat routine formation. It does not replace
+the supplement brand and it never requires a product purchase.
 
-- approved catalog and claim records;
-- real verified-purchaser reviews;
-- opted-in, moderated, participant-reported challenge results;
-- exact current program controls and disclosures.
+## Product and proof policy
 
-An empty proof state remains visibly honest instead of being replaced with
-illustrative transactions or fabricated counters.
+The public templates use real Upward bundle photography. Upward does not import
+competitor reviews, awards, customer counts, stockists, testimonials, studies,
+or claims. Public proof comes only from approved Upward records.
+
+Product copy is intentionally descriptive. Current labels, directions,
+ingredients, warnings, substantiated claims, price, inventory, fulfillment, and
+purchase terms remain part of the buying decision.
 
 ## Commerce boundary
 
-This presentation release does not bypass or activate financial capabilities.
-The existing independent release controls remain authoritative:
+The presentation is live independently from financial activation. A product
+receives a price and direct **Add to bag** action only when:
+
+- the storefront gate is active;
+- its ID is in `PUBLIC_PRODUCT_IDS`;
+- its database record is active and priced.
+
+Checkout still requires its independent shipping, fulfillment, pricing, and
+payment approvals. The homepage and shop show an honest collection preview when
+those controls are closed.
+
+The authoritative controls remain:
 
 - `STOREFRONT_ENABLED`
 - `PUBLIC_PRODUCT_IDS`
@@ -71,10 +84,10 @@ Challenge participation creates no order, commission, or partner-ledger event.
 
 ## Verification
 
-`tests/brand_v2_test.php` statically verifies the outcome-led homepage,
-challenge/no-purchase messaging, goal-led navigation, removal of future lines
-from primary navigation, product decision guidance, retained commerce gates,
-responsive stylesheet, and absence of competitor/fabricated proof.
+`tests/brand_v2_test.php` now verifies the V3 product-first hierarchy, six real
+Upward product routines, product formats and wellness goals, direct add-to-bag
+path, optional challenge position, responsive UI, retained commerce gates, and
+absence of competitor or fabricated proof.
 
-The production-image smoke test verifies the rendered public homepage and
-challenge walkthrough on the same image built for deployment.
+The production-image smoke test verifies the rendered product-first homepage
+and the challenge walkthrough using the exact image built for deployment.

@@ -1,0 +1,421 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * Additive legacy preservation helpers.
+ *
+ * The original tables remain the source of record during the shadow phase.
+ * This importer never UPDATEs or DELETEs them. It copies versioned, redacted
+ * source rows and builds typed read models that can be reconciled before any
+ * traffic is cut over.
+ */
+
+function legacy_preservation_tables(): array
+{
+    return [
+        'user_registration' => ['pk' => 'id', 'subject' => 'user_id', 'typed' => 'distributor'],
+        'guest_registration' => ['pk' => 'id', 'subject' => 'user_id', 'typed' => 'retail_customer'],
+        'customer_registration' => ['pk' => 'id', 'subject' => 'user_id', 'typed' => 'preferred_customer'],
+        'matrix_downline' => ['pk' => 'id', 'subject' => 'down_id', 'typed' => 'sponsor_closure'],
+        'level_income_binary' => ['pk' => 'id', 'subject' => 'down_id', 'typed' => 'binary_closure'],
+        'manage_bv_history' => ['pk' => 'id', 'subject' => 'income_id'],
+        'manage_bv_history_direct' => ['pk' => 'id', 'subject' => 'income_id'],
+        'self_bv_history' => ['pk' => 'id', 'subject' => 'user_id'],
+        'rank_achiever' => ['pk' => 'id', 'subject' => 'user_id'],
+        'credit_debit' => ['pk' => 'id', 'subject' => 'user_id', 'typed' => 'financial'],
+        'credit_debit_leps' => ['pk' => 'id', 'subject' => 'user_id', 'typed' => 'financial'],
+        'closing_credit_debit' => ['pk' => 'id', 'subject' => 'user_id', 'typed' => 'weekly_close'],
+        'final_e_wallet' => ['pk' => 'id', 'subject' => 'user_id', 'typed' => 'balance_payout'],
+        'guest_e_wallet' => ['pk' => 'id', 'subject' => 'user_id', 'typed' => 'balance_guest'],
+        'shopping_e_wallet' => ['pk' => 'id', 'subject' => 'user_id', 'typed' => 'balance_shopping'],
+        'register_e_wallet' => ['pk' => 'id', 'subject' => 'user_id', 'typed' => 'balance_registration'],
+        'amount_detail' => ['pk' => 'am_id', 'subject' => 'user_id', 'typed' => 'order_distributor'],
+        'guest_amount_detail' => ['pk' => 'am_id', 'subject' => 'user_id', 'typed' => 'order_retail_customer'],
+        'customer_amount_detail' => ['pk' => 'am_id', 'subject' => 'user_id', 'typed' => 'order_preferred_customer'],
+        'eshop_purchase_detail' => ['pk' => 'pd_id', 'subject' => 'user_id', 'typed' => 'item_distributor'],
+        'guest_eshop_purchase_detail' => ['pk' => 'pd_id', 'subject' => 'user_id', 'typed' => 'item_retail_customer'],
+        'customer_eshop_purchase_detail' => ['pk' => 'pd_id', 'subject' => 'user_id', 'typed' => 'item_preferred_customer'],
+        'manage_deliver_order' => ['pk' => 'mid', 'subject' => 'user_id', 'typed' => 'shipment'],
+        'product_shipping_billing_address' => ['pk' => 'ID', 'subject' => 'userid'],
+        'guest_shipping_billing_address' => ['pk' => 'ID', 'subject' => 'userid'],
+        'customer_shipping_billing_address' => ['pk' => 'ID', 'subject' => 'userid'],
+    ];
+}
+
+function legacy_preservation_identifier(string $identifier): string
+{
+    if (!preg_match('/^[A-Za-z0-9_]+$/', $identifier)) {
+        throw new InvalidArgumentException('Unsafe legacy identifier.');
+    }
+    return '`'.$identifier.'`';
+}
+
+function legacy_preservation_redact(array $row): array
+{
+    $blocked = [
+        'password', 't_code', 'tx_pin', 'transaction_pin', 'acc_name', 'ac_no',
+        'bank_nm', 'branch_nm', 'swift_code', 'id_card', 'id_no', 'device_id',
+        'gtb_wallet_address', 'ben_nric', 'pay_slip', 'seder_otp', 'receiver_otp',
+    ];
+    foreach (array_keys($row) as $column) {
+        if (in_array(strtolower((string)$column), $blocked, true)) {
+            unset($row[$column]);
+        }
+    }
+    ksort($row, SORT_STRING);
+    return $row;
+}
+
+function legacy_preservation_json(array $row): string
+{
+    $json = json_encode(
+        legacy_preservation_redact($row),
+        JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+    if (!is_string($json)) throw new RuntimeException('Could not encode legacy record.');
+    return $json;
+}
+
+function legacy_preservation_digest(array $row): string
+{
+    return hash('sha256', legacy_preservation_json($row));
+}
+
+function legacy_person_ref(string $sourceKind, string $legacyId): string
+{
+    return 'UPP-'.strtoupper(substr(hash('sha256', $sourceKind."\0".$legacyId), 0, 24));
+}
+
+function legacy_order_ref(string $channel, string $invoice): string
+{
+    return 'LEG-'.strtoupper(substr(hash('sha256', $channel."\0".$invoice), 0, 24));
+}
+
+function legacy_item_ref(string $sourceTable, string $sourcePk): string
+{
+    return 'LEI-'.strtoupper(substr(hash('sha256', $sourceTable."\0".$sourcePk), 0, 24));
+}
+
+function legacy_shipment_ref(string $sourcePk): string
+{
+    return 'LES-'.strtoupper(substr(hash('sha256', 'manage_deliver_order'."\0".$sourcePk), 0, 24));
+}
+
+function legacy_decimal(mixed $value): float
+{
+    return is_numeric($value) ? (float)$value : 0.0;
+}
+
+function legacy_datetime(array $row, array $candidates): ?string
+{
+    foreach ($candidates as $column) {
+        $raw = trim((string)($row[$column] ?? ''));
+        if ($raw === '' || $raw === '0000-00-00' || str_starts_with($raw, '0000-00-00')) continue;
+        $stamp = strtotime($raw);
+        if ($stamp !== false && $stamp > 0) return date('Y-m-d H:i:s', $stamp);
+    }
+    return null;
+}
+
+function legacy_payment_status(array $row): string
+{
+    $status = strtolower(trim((string)($row['status'] ?? '')));
+    $payment = strtolower(trim((string)($row['payment_status'] ?? '')));
+    if (in_array($status, ['1', 'paid', 'success', 'completed'], true)
+        || in_array($payment, ['1', 'paid', 'success', 'completed'], true)) return 'captured';
+    if (in_array($status, ['2', 'refunded'], true) || $payment === 'refunded') return 'refunded';
+    if (in_array($status, ['0', 'pending'], true) || in_array($payment, ['0', 'pending'], true)) return 'legacy_pending';
+    return 'legacy_unknown';
+}
+
+function legacy_fulfillment_status(array $row): string
+{
+    $status = strtolower(trim((string)($row['delst'] ?? $row['deliver_status'] ?? '')));
+    return match ($status) {
+        '0', 'new', 'pending' => 'pending',
+        '1', 'processed', 'processing' => 'processing',
+        '2', 'delivered' => 'delivered',
+        '3', 'cancelled', 'canceled' => 'cancelled',
+        'shipped', 'dispatched' => 'shipped',
+        default => 'legacy_unknown',
+    };
+}
+
+function legacy_channel_for_typed(string $typed): string
+{
+    if (str_contains($typed, 'preferred_customer')) return 'preferred_customer';
+    if (str_contains($typed, 'retail_customer')) return 'retail_customer';
+    return 'distributor';
+}
+
+function legacy_table_exists(mysqli $db, string $table): bool
+{
+    $stmt = $db->prepare('SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=? LIMIT 1');
+    $stmt->bind_param('s', $table);
+    $stmt->execute();
+    return (bool)$stmt->get_result()->fetch_row();
+}
+
+function legacy_source_counts(mysqli $db): array
+{
+    $counts = [];
+    foreach (legacy_preservation_tables() as $table => $config) {
+        if (!legacy_table_exists($db, $table)) {
+            $counts[$table] = null;
+            continue;
+        }
+        $result = $db->query('SELECT COUNT(*) FROM '.legacy_preservation_identifier($table));
+        $counts[$table] = $result ? (int)$result->fetch_row()[0] : null;
+    }
+    return $counts;
+}
+
+function legacy_import_person(mysqli $db, string $typed, string $sourcePk, array $row, string $digest): void
+{
+    $legacyId = trim((string)($row['user_id'] ?? ''));
+    if ($legacyId === '') throw new RuntimeException('Legacy identity has no user_id.');
+    $sourceKind = $typed === 'distributor' ? 'distributor' : 'customer';
+    $personRef = legacy_person_ref($typed, $legacyId);
+    $email = strtolower(trim((string)($row['email'] ?? '')));
+    $emailHash = $email !== '' ? hash('sha256', $email) : '';
+    $displayName = trim(implode(' ', array_filter([
+        trim((string)($row['first_name'] ?? '')),
+        trim((string)($row['middle_name'] ?? '')),
+        trim((string)($row['last_name'] ?? '')),
+    ])));
+    $phone = trim((string)($row['telephone'] ?? ''));
+    $status = ((string)($row['user_status'] ?? '0') === '0') ? 'active' : 'inactive';
+    $currentRank = max(0, min(14, (int)($row['rank'] ?? 0)));
+    $commissionEligible = $typed === 'distributor' && $status === 'active' ? 1 : 0;
+    $distributorId = $typed === 'distributor' ? $legacyId : null;
+    $customerSource = $typed === 'distributor' ? null : $typed;
+    $customerId = $typed === 'distributor' ? null : $legacyId;
+
+    $stmt = $db->prepare(<<<'SQL'
+INSERT INTO m_people
+  (person_ref,account_kind,legacy_distributor_id,legacy_customer_source,legacy_customer_id,canonical_email,email_sha256,display_name,phone,current_rank,commission_eligible,status,source_record_sha256)
+VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+ON DUPLICATE KEY UPDATE
+  canonical_email=VALUES(canonical_email),email_sha256=VALUES(email_sha256),display_name=VALUES(display_name),
+  phone=VALUES(phone),current_rank=VALUES(current_rank),commission_eligible=VALUES(commission_eligible),
+  status=VALUES(status),source_record_sha256=VALUES(source_record_sha256)
+SQL);
+    $stmt->bind_param('sssssssssiiss', $personRef, $typed, $distributorId, $customerSource, $customerId, $email, $emailHash, $displayName, $phone, $currentRank, $commissionEligible, $status, $digest);
+    if (!$stmt->execute()) throw new RuntimeException('Could not import legacy identity.');
+
+    if ($typed === 'distributor') {
+        $sponsor = trim((string)($row['ref_id'] ?? ''));
+        $effective = legacy_datetime($row, ['activation_date', 'registration_datetyme', 'registration_date', 'ts']);
+        $relationshipStatus = $status;
+        $sourceRow = 'user_registration:'.$sourcePk;
+        $rel = $db->prepare(<<<'SQL'
+INSERT INTO m_sponsor_relationships
+  (member_id,sponsor_id,source_row_id,source_record_sha256,relationship_status,effective_at)
+VALUES (?,?,?,?,?,?)
+ON DUPLICATE KEY UPDATE sponsor_id=VALUES(sponsor_id),source_record_sha256=VALUES(source_record_sha256),
+  relationship_status=VALUES(relationship_status),effective_at=VALUES(effective_at)
+SQL);
+        $rel->bind_param('ssssss', $legacyId, $sponsor, $sourceRow, $digest, $relationshipStatus, $effective);
+        if (!$rel->execute()) throw new RuntimeException('Could not import sponsor relationship.');
+
+        $parent = trim((string)($row['nom_id'] ?? ''));
+        $legRaw = strtolower(trim((string)($row['binary_pos'] ?? $row['ref_leg'] ?? '')));
+        $leg = str_starts_with($legRaw, 'l') ? 'L' : (str_starts_with($legRaw, 'r') ? 'R' : '');
+        $position = $db->prepare(<<<'SQL'
+INSERT INTO m_binary_positions
+  (member_id,parent_id,leg,source_row_id,source_record_sha256,position_status,effective_at)
+VALUES (?,?,?,?,?,?,?)
+ON DUPLICATE KEY UPDATE parent_id=VALUES(parent_id),leg=VALUES(leg),source_record_sha256=VALUES(source_record_sha256),
+  position_status=VALUES(position_status),effective_at=VALUES(effective_at)
+SQL);
+        $position->bind_param('sssssss', $legacyId, $parent, $leg, $sourceRow, $digest, $relationshipStatus, $effective);
+        if (!$position->execute()) throw new RuntimeException('Could not import binary position.');
+    }
+}
+
+function legacy_import_closure(mysqli $db, string $typed, string $sourcePk, array $row, string $digest): void
+{
+    $member = trim((string)($row['down_id'] ?? ''));
+    $ancestor = trim((string)($row['income_id'] ?? ''));
+    $depth = max(0, (int)($row['level'] ?? 0));
+    if ($member === '' || $ancestor === '') throw new RuntimeException('Legacy closure row has no member or ancestor.');
+    $sourceRow = ($typed === 'sponsor_closure' ? 'matrix_downline:' : 'level_income_binary:').$sourcePk;
+    if ($typed === 'sponsor_closure') {
+        $leg = trim((string)($row['leg'] ?? ''));
+        $stmt = $db->prepare(<<<'SQL'
+INSERT INTO m_sponsor_closure (source_row_id,member_id,ancestor_id,depth,legacy_leg,source_record_sha256)
+VALUES (?,?,?,?,?,?)
+ON DUPLICATE KEY UPDATE member_id=VALUES(member_id),ancestor_id=VALUES(ancestor_id),depth=VALUES(depth),
+  legacy_leg=VALUES(legacy_leg),source_record_sha256=VALUES(source_record_sha256)
+SQL);
+        $stmt->bind_param('sssiss', $sourceRow, $member, $ancestor, $depth, $leg, $digest);
+    } else {
+        $legRaw = strtolower(trim((string)($row['leg'] ?? '')));
+        $leg = str_starts_with($legRaw, 'l') ? 'L' : (str_starts_with($legRaw, 'r') ? 'R' : '');
+        $stmt = $db->prepare(<<<'SQL'
+INSERT INTO m_binary_closure (source_row_id,member_id,ancestor_id,leg,depth,source_record_sha256)
+VALUES (?,?,?,?,?,?)
+ON DUPLICATE KEY UPDATE member_id=VALUES(member_id),ancestor_id=VALUES(ancestor_id),leg=VALUES(leg),
+  depth=VALUES(depth),source_record_sha256=VALUES(source_record_sha256)
+SQL);
+        $stmt->bind_param('ssssis', $sourceRow, $member, $ancestor, $leg, $depth, $digest);
+    }
+    if (!$stmt->execute()) throw new RuntimeException('Could not import genealogy closure.');
+}
+
+function legacy_import_order(mysqli $db, string $sourceTable, string $typed, string $sourcePk, array $row, string $digest): void
+{
+    $channel = legacy_channel_for_typed($typed);
+    $invoice = trim((string)($row['invoice_no'] ?? ''));
+    if ($invoice === '') $invoice = $sourceTable.'-'.$sourcePk;
+    $orderRef = legacy_order_ref($channel, $invoice);
+    $purchaser = trim((string)($row['user_id'] ?? ''));
+    $kind = $channel === 'distributor' ? 'distributor' : ($channel === 'preferred_customer' ? 'preferred_customer' : 'retail_customer');
+    $personRef = $purchaser !== '' ? legacy_person_ref($kind, $purchaser) : '';
+    $merchandise = legacy_decimal($row['net_amount'] ?? $row['total_invoice_cv'] ?? 0);
+    $discount = legacy_decimal($row['discount'] ?? 0);
+    $shipping = legacy_decimal($row['shipping_charge'] ?? $row['delivery_charge'] ?? 0);
+    $tax = legacy_decimal($row['tax'] ?? 0);
+    $total = legacy_decimal($row['total_amount'] ?? 0);
+    $bv = legacy_decimal($row['bv'] ?? $row['total_invoice_cv'] ?? 0);
+    $currency = strtoupper(trim((string)($row['currency'] ?? 'USD')));
+    if (!preg_match('/^[A-Z]{3}$/', $currency)) $currency = 'USD';
+    $paymentStatus = legacy_payment_status($row);
+    $fulfillment = legacy_fulfillment_status($row);
+    $tracking = trim((string)($row['dtdcno'] ?? ''));
+    $purchased = legacy_datetime($row, ['payment_date', 'purchase_date', 'date', 'ts']);
+    $sourceRow = $sourceTable.':'.$sourcePk;
+
+    $stmt = $db->prepare(<<<'SQL'
+INSERT INTO m_legacy_orders
+  (order_ref,source_table,source_row_id,legacy_invoice_no,purchaser_id,person_ref,channel,merchandise_amount,
+   discount_amount,shipping_amount,tax_amount,total_amount,total_bv,currency,payment_status,fulfillment_status,
+   tracking_number,purchased_at,source_record_sha256)
+VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+ON DUPLICATE KEY UPDATE purchaser_id=VALUES(purchaser_id),person_ref=VALUES(person_ref),
+  merchandise_amount=VALUES(merchandise_amount),discount_amount=VALUES(discount_amount),shipping_amount=VALUES(shipping_amount),
+  tax_amount=VALUES(tax_amount),total_amount=VALUES(total_amount),total_bv=VALUES(total_bv),currency=VALUES(currency),
+  payment_status=VALUES(payment_status),fulfillment_status=VALUES(fulfillment_status),tracking_number=VALUES(tracking_number),
+  purchased_at=VALUES(purchased_at),source_record_sha256=VALUES(source_record_sha256)
+SQL);
+    $stmt->bind_param(
+        'sssssssddddddssssss',
+        $orderRef, $sourceTable, $sourceRow, $invoice, $purchaser, $personRef, $channel,
+        $merchandise, $discount, $shipping, $tax, $total, $bv, $currency, $paymentStatus,
+        $fulfillment, $tracking, $purchased, $digest
+    );
+    if (!$stmt->execute()) throw new RuntimeException('Could not import legacy order.');
+}
+
+function legacy_import_item(mysqli $db, string $sourceTable, string $typed, string $sourcePk, array $row, string $digest): void
+{
+    $channel = legacy_channel_for_typed($typed);
+    $invoice = trim((string)($row['invoice_no'] ?? ''));
+    if ($invoice === '') $invoice = $sourceTable.'-'.$sourcePk;
+    $orderRef = legacy_order_ref($channel, $invoice);
+    $itemRef = legacy_item_ref($sourceTable, $sourcePk);
+    $sourceRow = $sourceTable.':'.$sourcePk;
+    $productId = trim((string)($row['p_id'] ?? ''));
+    $name = trim((string)($row['product_name'] ?? ''));
+    $quantity = max(0.0, legacy_decimal($row['quantity'] ?? 0));
+    $unitPrice = legacy_decimal($row['price'] ?? $row['net_price'] ?? 0);
+    $lineAmount = legacy_decimal($row['net_price'] ?? 0);
+    if ($lineAmount <= 0 && $unitPrice > 0) $lineAmount = $unitPrice * $quantity;
+    $lineBv = legacy_decimal($row['bv'] ?? $row['tbv'] ?? 0);
+
+    $stmt = $db->prepare(<<<'SQL'
+INSERT INTO m_legacy_order_items
+  (item_ref,order_ref,source_table,source_row_id,product_id,product_name,quantity,unit_price,line_amount,line_bv,source_record_sha256)
+VALUES (?,?,?,?,?,?,?,?,?,?,?)
+ON DUPLICATE KEY UPDATE order_ref=VALUES(order_ref),product_id=VALUES(product_id),product_name=VALUES(product_name),
+  quantity=VALUES(quantity),unit_price=VALUES(unit_price),line_amount=VALUES(line_amount),line_bv=VALUES(line_bv),
+  source_record_sha256=VALUES(source_record_sha256)
+SQL);
+    $stmt->bind_param('ssssssdddds', $itemRef, $orderRef, $sourceTable, $sourceRow, $productId, $name, $quantity, $unitPrice, $lineAmount, $lineBv, $digest);
+    if (!$stmt->execute()) throw new RuntimeException('Could not import legacy order item.');
+}
+
+function legacy_import_shipment(mysqli $db, string $sourcePk, array $row, string $digest): void
+{
+    $shipmentRef = legacy_shipment_ref($sourcePk);
+    $sourceRow = 'manage_deliver_order:'.$sourcePk;
+    $invoice = trim((string)($row['invoice_no'] ?? ''));
+    $purchaser = trim((string)($row['user_id'] ?? ''));
+    $carrier = trim((string)($row['co_name'] ?? ''));
+    $tracking = trim((string)($row['awb_number'] ?? ''));
+    $url = trim((string)($row['track_url'] ?? ''));
+    if ($url !== '' && !filter_var($url, FILTER_VALIDATE_URL)) $url = '';
+    $status = legacy_fulfillment_status($row);
+    $statusAt = legacy_datetime($row, ['deliver_date']);
+    $stmt = $db->prepare(<<<'SQL'
+INSERT INTO m_legacy_shipments
+  (shipment_ref,source_row_id,legacy_invoice_no,purchaser_id,carrier,tracking_number,tracking_url,fulfillment_status,status_at,source_record_sha256)
+VALUES (?,?,?,?,?,?,?,?,?,?)
+ON DUPLICATE KEY UPDATE carrier=VALUES(carrier),tracking_number=VALUES(tracking_number),tracking_url=VALUES(tracking_url),
+  fulfillment_status=VALUES(fulfillment_status),status_at=VALUES(status_at),source_record_sha256=VALUES(source_record_sha256)
+SQL);
+    $stmt->bind_param('ssssssssss', $shipmentRef, $sourceRow, $invoice, $purchaser, $carrier, $tracking, $url, $status, $statusAt, $digest);
+    if (!$stmt->execute()) throw new RuntimeException('Could not import legacy shipment.');
+}
+
+function legacy_import_financial(mysqli $db, string $sourceTable, string $typed, string $sourcePk, array $row, string $digest): void
+{
+    $eventRef = 'LEF-'.strtoupper(substr(hash('sha256', $sourceTable."\0".$sourcePk), 0, 24));
+    $sourceRow = $sourceTable.':'.$sourcePk;
+    $participant = trim((string)($row['user_id'] ?? ''));
+    $transaction = trim((string)($row['transaction_no'] ?? ''));
+    $entryType = $typed === 'weekly_close' ? 'weekly_close' : trim((string)($row['ttype'] ?? $row['TranDescription'] ?? 'ledger'));
+    $credit = legacy_decimal($row['credit_amt'] ?? 0);
+    $debit = legacy_decimal($row['debit_amt'] ?? 0);
+    $status = trim((string)($row['status'] ?? ''));
+    $occurredAt = legacy_datetime($row, ['receive_date', 'trans_date', 'ts']);
+    $stmt = $db->prepare(<<<'SQL'
+INSERT INTO m_legacy_financial_entries
+  (event_ref,source_table,source_row_id,participant_id,transaction_no,entry_type,credit_amount,debit_amount,legacy_status,occurred_at,source_record_sha256)
+VALUES (?,?,?,?,?,?,?,?,?,?,?)
+ON DUPLICATE KEY UPDATE participant_id=VALUES(participant_id),transaction_no=VALUES(transaction_no),entry_type=VALUES(entry_type),
+  credit_amount=VALUES(credit_amount),debit_amount=VALUES(debit_amount),legacy_status=VALUES(legacy_status),
+  occurred_at=VALUES(occurred_at),source_record_sha256=VALUES(source_record_sha256)
+SQL);
+    $stmt->bind_param('ssssssddsss', $eventRef, $sourceTable, $sourceRow, $participant, $transaction, $entryType, $credit, $debit, $status, $occurredAt, $digest);
+    if (!$stmt->execute()) throw new RuntimeException('Could not import legacy financial entry.');
+}
+
+function legacy_import_balance(mysqli $db, string $sourceTable, string $typed, string $sourcePk, array $row, string $digest): void
+{
+    $balanceRef = 'LEB-'.strtoupper(substr(hash('sha256', $sourceTable."\0".$sourcePk), 0, 24));
+    $sourceRow = $sourceTable.':'.$sourcePk;
+    $participant = trim((string)($row['user_id'] ?? ''));
+    $balanceType = substr(str_replace('balance_', '', $typed), 0, 40);
+    $amount = legacy_decimal($row['amount'] ?? 0);
+    $status = trim((string)($row['status'] ?? ''));
+    $stmt = $db->prepare(<<<'SQL'
+INSERT INTO m_legacy_balances
+  (balance_ref,source_table,source_row_id,participant_id,balance_type,amount,legacy_status,source_record_sha256)
+VALUES (?,?,?,?,?,?,?,?)
+ON DUPLICATE KEY UPDATE participant_id=VALUES(participant_id),balance_type=VALUES(balance_type),amount=VALUES(amount),
+  legacy_status=VALUES(legacy_status),source_record_sha256=VALUES(source_record_sha256)
+SQL);
+    $stmt->bind_param('sssssdss', $balanceRef, $sourceTable, $sourceRow, $participant, $balanceType, $amount, $status, $digest);
+    if (!$stmt->execute()) throw new RuntimeException('Could not import legacy balance.');
+}
+
+function legacy_import_typed(mysqli $db, string $table, array $config, string $sourcePk, array $row, string $digest): void
+{
+    $typed = (string)($config['typed'] ?? '');
+    if (in_array($typed, ['distributor', 'retail_customer', 'preferred_customer'], true)) {
+        legacy_import_person($db, $typed, $sourcePk, $row, $digest);
+    } elseif (in_array($typed, ['sponsor_closure', 'binary_closure'], true)) {
+        legacy_import_closure($db, $typed, $sourcePk, $row, $digest);
+    } elseif (str_starts_with($typed, 'order_')) {
+        legacy_import_order($db, $table, $typed, $sourcePk, $row, $digest);
+    } elseif (str_starts_with($typed, 'item_')) {
+        legacy_import_item($db, $table, $typed, $sourcePk, $row, $digest);
+    } elseif ($typed === 'shipment') {
+        legacy_import_shipment($db, $sourcePk, $row, $digest);
+    } elseif (in_array($typed, ['financial', 'weekly_close'], true)) {
+        legacy_import_financial($db, $table, $typed, $sourcePk, $row, $digest);
+    } elseif (str_starts_with($typed, 'balance_')) {
+        legacy_import_balance($db, $table, $typed, $sourcePk, $row, $digest);
+    }
+}

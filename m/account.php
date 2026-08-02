@@ -46,6 +46,7 @@ if ($bl = db()) {
 
 /* Recent orders for this member: match on user_id, fall back to email. Prepared statements. */
 $recentOrders = [];
+$legacyOrders = [];
 $ol = orders_db();
 if ($ol) {
   $uid = (string)($cu['user_id'] ?? '');
@@ -57,6 +58,11 @@ if ($ol) {
     $em = (string)$cu['email'];
     $st = mysqli_prepare($ol, "select ref,total,status,created_at,is_subscription from m_orders where email=? order by id desc limit 8");
     if ($st) { mysqli_stmt_bind_param($st, 's', $em); mysqli_stmt_execute($st); $res = mysqli_stmt_get_result($st); while ($r = mysqli_fetch_assoc($res)) $recentOrders[] = $r; }
+  }
+  if ($uid !== '') {
+    $st = mysqli_prepare($ol, "SELECT legacy_invoice_no,total_amount,total_bv,payment_status,fulfillment_status,tracking_number,purchased_at
+      FROM m_legacy_orders WHERE purchaser_id=? ORDER BY purchased_at DESC,id DESC LIMIT 8");
+    if ($st) { mysqli_stmt_bind_param($st, 's', $uid); mysqli_stmt_execute($st); $res=mysqli_stmt_get_result($st); while($r=mysqli_fetch_assoc($res))$legacyOrders[]=$r; }
   }
 }
 
@@ -168,8 +174,11 @@ require __DIR__.'/inc/header.php';
         <?php endforeach; ?>
         <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.8rem" href="/m/reorder.php?ref=<?= rawurlencode($recentOrders[0]['ref']) ?>">Reorder last order</a>
       <?php else: ?>
-        <p style="color:var(--muted);font-size:.92rem">You have no orders yet.</p>
+        <?php if(!$legacyOrders): ?><p style="color:var(--muted);font-size:.92rem">You have no orders yet.</p><?php endif; ?>
         <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.8rem" href="/m/shop.php">Browse the shop</a>
+      <?php endif; ?>
+      <?php if($legacyOrders): ?><h4 style="margin:1rem 0 .45rem;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">Preserved order history</h4>
+        <?php foreach($legacyOrders as $o): ?><div class="acct-row"><span><b style="color:var(--forest)"><?= esc($o['legacy_invoice_no']) ?></b><?php if($o['purchased_at']): ?> &middot; <span style="color:var(--muted)"><?= esc(date('M j, Y',strtotime($o['purchased_at']))) ?></span><?php endif; ?><br><small><?= esc(ucwords(str_replace('_',' ',$o['fulfillment_status']))) ?><?= $o['tracking_number']?' &middot; Tracking '.esc($o['tracking_number']):'' ?> &middot; <?= number_format((float)$o['total_bv'],2) ?> BV</small></span><b><?= money($o['total_amount']) ?></b></div><?php endforeach; ?>
       <?php endif; ?>
     </div>
 

@@ -6,6 +6,8 @@
  * their own storefront/payment guards.
  */
 $cu = current_user();
+@include_once __DIR__.'/person_auth.php';
+$businessPerson = function_exists('business_current_person') ? business_current_person() : null;
 $cartCount = array_sum(array_map('intval', $_SESSION['mcart'] ?? []));
 $ACTIVE = $ACTIVE ?? '';
 $PTITLE = $PTITLE ?? '';
@@ -78,7 +80,7 @@ if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_p
     <div class="hicons">
       <a href="/m/shop.php" title="Search"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6"/><path d="M20 20l-5-5"/></svg></a>
       <?php if (storefront_enabled() || function_exists('challenges_enabled')): ?>
-        <a href="<?= $cu ? (storefront_enabled()?'/m/account.php':'/m/challenge.php') : (storefront_enabled()?'/m/login.php':'/m/challenge-access.php') ?>" title="<?= $cu ? 'My account' : 'Sign in' ?>"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="6" r="4"/><path d="M3 19c0-4 3.5-6 7-6s7 2 7 6"/></svg></a>
+        <a href="<?= $businessPerson?'/m/distributor.php':($ACTIVE==='business'?'/m/business-login.php':($cu ? (storefront_enabled()?'/m/account.php':'/m/challenge.php') : (storefront_enabled()?'/m/login.php':'/m/challenge-access.php'))) ?>" title="<?= ($cu||$businessPerson) ? 'My account' : 'Sign in' ?>"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="6" r="4"/><path d="M3 19c0-4 3.5-6 7-6s7 2 7 6"/></svg></a>
       <?php endif; ?>
       <?php if (storefront_enabled()): ?>
         <a href="/m/cart.php" class="cart" title="Cart"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2 12h10l2-8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><b id="cartCount"><?= (int)$cartCount ?></b></a>
@@ -88,7 +90,9 @@ if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_p
   </div>
   <div class="subbar"><div class="wrap">
     <span><a href="/m/index.php#formats">Capsules &middot; Gummies &middot; Powders &middot; Targeted bundles</a></span>
-    <?php if ($cu): ?>
+    <?php if ($businessPerson): ?>
+      <span>Business Center &nbsp;&#183;&nbsp; <a href="/m/distributor.php"><?= esc($businessPerson['legacy_distributor_id']) ?></a> &nbsp;|&nbsp; <a href="/m/logout.php">Sign out</a></span>
+    <?php elseif ($cu): ?>
       <span>Hi, <?= esc($cu['first_name'] ?: $cu['username']) ?> &nbsp;&#183;&nbsp; <a href="<?= storefront_enabled()?'/m/account.php':'/m/challenge.php' ?>">My account</a> &nbsp;|&nbsp; <a href="/m/logout.php">Sign out</a></span>
     <?php elseif (function_exists('challenges_enabled') && challenges_enabled()): ?>
       <span><a href="/m/challenge-preview.php">Free accountability challenge available &rarr;</a></span>

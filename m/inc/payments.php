@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__.'/orders.php';
 require_once __DIR__.'/payment_integrity.php';
+require_once __DIR__.'/compensation.php';
 
 function payment_currency(): string {
   return function_exists('paypal_currency') ? paypal_currency() : 'USD';
@@ -400,6 +401,8 @@ function payment_finalize_capture(
       'ambassador_ref'=>(string)($customer['ambassador_ref']??''),
       'items'=>$cart['items']??[],
       'subtotal'=>(float)($cart['subtotal']??0),
+      'commissionable_subtotal'=>(float)($cart['commissionable_subtotal']??0),
+      'commissionable_bv'=>(float)($cart['commissionable_bv']??0),
       'discount'=>(float)($cart['discount']??0)+(float)($cart['savings']??0)+(float)($cart['qty_savings']??0),
       'shipping'=>(float)($cart['shipping']??0),
       'tax'=>(float)($cart['tax']??0),
@@ -437,6 +440,7 @@ function payment_finalize_capture(
       $orderId
     );
     if (!mysqli_stmt_execute($orderUpdate)) throw new RuntimeException('order_payment_update_failed');
+    compensation_capture_order_tx($db, (string)$order['ref']);
 
     $intentUpdate = mysqli_prepare($db, "UPDATE m_payment_intents SET
       provider_capture_id=?,captured_amount=?,status='captured',failure_code='',captured_at=NOW()
@@ -594,6 +598,7 @@ function payment_reconcile_refund(
     mysqli_stmt_bind_param($state, 'sssi', $orderRef, $fromStatus, $orderStatus, $paymentEventId);
     if (!mysqli_stmt_execute($state)) throw new RuntimeException('refund_state_event_failed');
     if ($isFull) inventory_restock_tx($db, $order);
+    compensation_reverse_order_tx($db, $order, $refund, $adjustmentId, $isFull);
     payment_event_finish($db, $paymentEventId, 'processed', $kind);
     if (!mysqli_commit($db)) throw new RuntimeException('refund_commit_failed');
   } catch (Throwable $error) {

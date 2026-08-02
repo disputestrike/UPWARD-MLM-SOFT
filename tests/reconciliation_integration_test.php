@@ -87,8 +87,13 @@ $totals = [
         'price'=>9.99,
         'sub'=>0,
         'line'=>19.98,
+        'unit_bv'=>35.0,
+        'line_bv'=>70.0,
+        'net_line_sales'=>19.98,
     ]],
     'subtotal'=>19.98,
+    'commissionable_subtotal'=>19.98,
+    'commissionable_bv'=>70.0,
     'savings'=>0,
     'qty_savings'=>0,
     'discount'=>0,
@@ -142,8 +147,16 @@ reconciliation_check(
     'captured order has immutable payment state',
     reconciliation_scalar($db, "SELECT CONCAT(payment_status,':',stock_applied) FROM m_orders WHERE ref='".mysqli_real_escape_string($db, $orderRef)."'") === 'captured:1'
 );
+reconciliation_check(
+    'verified capture records commissionable sales and BV snapshots',
+    reconciliation_scalar($db, "SELECT CONCAT(commissionable_subtotal,':',commissionable_bv) FROM m_orders WHERE ref='".mysqli_real_escape_string($db, $orderRef)."'") === '19.98:70.0000'
+);
+reconciliation_check(
+    'verified capture creates one deterministic compensation fact',
+    reconciliation_scalar($db, "SELECT CONCAT(COUNT(*),':',SUM(commissionable_sales),':',SUM(commissionable_bv)) FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."'") === '1:19.98:70.0000'
+);
 
-$partial = reconciliation_refund_resource('PAYPAL-REFUND-0001', $providerOrderId, $captureId, '10.00');
+$partial = reconciliation_refund_resource('PAYPAL-REFUND-0001', $providerOrderId, $captureId, '5.00');
 $partialResult = payment_reconcile_refund(
     'WEBHOOK-REFUND-0001',
     'PAYMENT.CAPTURE.REFUNDED',
@@ -152,14 +165,33 @@ $partialResult = payment_reconcile_refund(
 );
 reconciliation_check('partial refund reconciles', ($partialResult['action'] ?? '') === 'refund_partial');
 reconciliation_check(
+    'partial refund records proportional commission and volume reversals',
+    abs((float)reconciliation_scalar($db, "SELECT SUM(commissionable_sales) FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."'") - 14.98) < 0.001
+      && abs((float)reconciliation_scalar($db, "SELECT SUM(bv) FROM m_volume_events WHERE source_participant_id LIKE 'EMAIL-%'") - 52.4825) < 0.0001
+);
+reconciliation_check(
     'partial refund does not restock a retained order',
     (int)reconciliation_scalar($db, 'SELECT qty FROM eshop_products WHERE product_id=900001') === 3
 );
 
-$full = reconciliation_refund_resource('PAYPAL-REFUND-0002', $providerOrderId, $captureId, '9.98');
+$secondPartial = reconciliation_refund_resource('PAYPAL-REFUND-0002', $providerOrderId, $captureId, '5.00');
+$secondPartialResult = payment_reconcile_refund(
+    'WEBHOOK-REFUND-0002',
+    'PAYMENT.CAPTURE.REFUNDED',
+    $secondPartial,
+    reconciliation_hash($secondPartial)
+);
+reconciliation_check('a second partial refund remains partial', ($secondPartialResult['action'] ?? '') === 'refund_partial');
+reconciliation_check(
+    'sequential partial refunds reverse original proportional BV without geometric under-reversal',
+    abs((float)reconciliation_scalar($db, "SELECT SUM(commissionable_sales) FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."'") - 9.98) < 0.001
+      && abs((float)reconciliation_scalar($db, "SELECT SUM(bv) FROM m_volume_events WHERE source_participant_id LIKE 'EMAIL-%'") - 34.9650) < 0.0001
+);
+
+$full = reconciliation_refund_resource('PAYPAL-REFUND-0003', $providerOrderId, $captureId, '9.98');
 $fullHash = reconciliation_hash($full);
 $fullResult = payment_reconcile_refund(
-    'WEBHOOK-REFUND-0002',
+    'WEBHOOK-REFUND-0003',
     'PAYMENT.CAPTURE.REFUNDED',
     $full,
     $fullHash
@@ -173,9 +205,14 @@ reconciliation_check(
     'full refund records exact cumulative state',
     reconciliation_scalar($db, "SELECT CONCAT(payment_status,':',amount_refunded,':',stock_reversed) FROM m_orders WHERE ref='".mysqli_real_escape_string($db, $orderRef)."'") === 'refunded:19.98:1'
 );
+reconciliation_check(
+    'full refund leaves zero commissionable sales and zero volume',
+    abs((float)reconciliation_scalar($db, "SELECT SUM(commissionable_sales) FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."'")) < 0.001
+      && abs((float)reconciliation_scalar($db, "SELECT SUM(bv) FROM m_volume_events WHERE source_participant_id LIKE 'EMAIL-%'")) < 0.001
+);
 
 $duplicateResult = payment_reconcile_refund(
-    'WEBHOOK-REFUND-0002',
+    'WEBHOOK-REFUND-0003',
     'PAYMENT.CAPTURE.REFUNDED',
     $full,
     $fullHash
@@ -186,7 +223,7 @@ reconciliation_check(
     (int)reconciliation_scalar($db, 'SELECT qty FROM eshop_products WHERE product_id=900001') === 5
 );
 $conflictResult = payment_reconcile_refund(
-    'WEBHOOK-REFUND-0002',
+    'WEBHOOK-REFUND-0003',
     'PAYMENT.CAPTURE.REFUNDED',
     $full,
     hash('sha256', 'conflicting-payload')

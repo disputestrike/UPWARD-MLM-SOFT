@@ -1,0 +1,155 @@
+<?php
+declare(strict_types=1);
+
+$appRoot = is_dir(dirname(__DIR__).'/m') ? dirname(__DIR__) : '/var/www/html';
+require_once $appRoot.'/m/inc/lib.php';
+require_once $appRoot.'/m/inc/legacy_preservation.php';
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+$apply = in_array('--apply', $argv, true);
+if ($apply && (string)(getenv('LEGACY_IMPORT_ENABLED') ?: '') !== '1') {
+    fwrite(STDERR, "Apply mode requires LEGACY_IMPORT_ENABLED=1.\n");
+    exit(2);
+}
+
+$db = db();
+if (!$db) {
+    fwrite(STDERR, "Database is unavailable.\n");
+    exit(3);
+}
+$db->set_charset('utf8mb4');
+
+$schemaRow = $db->query('SELECT DATABASE()')->fetch_row();
+$schema = (string)($schemaRow[0] ?? '');
+$counts = legacy_source_counts($db);
+$runRef = 'LEGACY-'.gmdate('Ymd-His').'-'.strtoupper(bin2hex(random_bytes(4)));
+$mode = $apply ? 'apply' : 'dry-run';
+$startedBy = substr(trim((string)(getenv('LEGACY_IMPORT_OPERATOR') ?: 'cli')), 0, 110);
+$sourceCountsJson = json_encode($counts, JSON_UNESCAPED_SLASHES);
+if (!is_string($sourceCountsJson)) throw new RuntimeException('Could not encode source counts.');
+
+if ($apply) {
+    $run = $db->prepare('INSERT INTO m_legacy_import_runs (run_ref,mode,status,source_schema_name,source_counts,started_by) VALUES (?,?,\'running\',?,?,?)');
+    $run->bind_param('sssss', $runRef, $mode, $schema, $sourceCountsJson, $startedBy);
+    if (!$run->execute()) {
+        fwrite(STDERR, "Could not start import run. Run migrations first.\n");
+        exit(4);
+    }
+}
+
+$hash = hash_init('sha256');
+$targetHash = hash_init('sha256');
+$coverage = [];
+$targetCoverage = [];
+$exceptions = [];
+$snapshot = null;
+if ($apply) {
+    $snapshot = $db->prepare(<<<'SQL'
+INSERT IGNORE INTO m_legacy_record_versions
+  (run_ref,source_table,source_pk,subject_id,record_sha256,payload_json)
+VALUES (?,?,?,?,?,?)
+SQL);
+    $snapshotExists = $db->prepare(<<<'SQL'
+SELECT 1 FROM m_legacy_record_versions
+WHERE source_table=? AND source_pk=? AND record_sha256=?
+LIMIT 1
+SQL);
+}
+
+try {
+    foreach (legacy_preservation_tables() as $table => $config) {
+        if (($counts[$table] ?? null) === null) {
+            $coverage[$table] = null;
+            continue;
+        }
+        $pk = (string)$config['pk'];
+        $subjectColumn = (string)($config['subject'] ?? '');
+        $safeTable = legacy_preservation_identifier($table);
+        $safePk = legacy_preservation_identifier($pk);
+        $result = $db->query("SELECT * FROM {$safeTable} ORDER BY {$safePk}");
+        if (!$result) throw new RuntimeException('Could not read '.$table.'.');
+        $covered = 0;
+        $persisted = 0;
+        while ($row = $result->fetch_assoc()) {
+            $sourcePk = trim((string)($row[$pk] ?? ''));
+            if ($sourcePk === '') throw new RuntimeException($table.' contains a row without its primary key.');
+            $subject = $subjectColumn !== '' ? trim((string)($row[$subjectColumn] ?? '')) : '';
+            $json = legacy_preservation_json($row);
+            $digest = hash('sha256', $json);
+            hash_update($hash, $table."\0".$sourcePk."\0".$digest."\n");
+            if ($apply) {
+                $snapshot->bind_param('ssssss', $runRef, $table, $sourcePk, $subject, $digest, $json);
+                if (!$snapshot->execute()) throw new RuntimeException('Could not preserve '.$table.' row '.$sourcePk.'.');
+                if ($snapshot->affected_rows !== 1) {
+                    $snapshotExists->bind_param('sss', $table, $sourcePk, $digest);
+                    if (!$snapshotExists->execute() || !$snapshotExists->get_result()->fetch_row()) {
+                        throw new RuntimeException('Could not verify preserved '.$table.' row '.$sourcePk.'.');
+                    }
+                }
+                hash_update($targetHash, $table."\0".$sourcePk."\0".$digest."\n");
+                $persisted++;
+                legacy_import_typed($db, $table, $config, $sourcePk, $row, $digest);
+            }
+            $covered++;
+        }
+        $coverage[$table] = $covered;
+        $targetCoverage[$table] = $apply ? $persisted : null;
+        echo json_encode(['table' => $table, 'source' => $counts[$table], 'covered' => $covered, 'mode' => $mode]), "\n";
+    }
+
+    $sourceDigest = hash_final($hash);
+    $targetDigest = $apply ? hash_final($targetHash) : '';
+    $allCovered = true;
+    foreach ($counts as $table => $count) {
+        if ($count !== null && ($coverage[$table] ?? -1) !== $count) {
+            $allCovered = false;
+            $exceptions[] = $table.':count_mismatch';
+        }
+        if ($apply && $count !== null && ($targetCoverage[$table] ?? -1) !== $count) {
+            $allCovered = false;
+            $exceptions[] = $table.':persisted_count_mismatch';
+        }
+    }
+    if ($apply && !hash_equals($sourceDigest, $targetDigest)) {
+        $allCovered = false;
+        $exceptions[] = 'source_target_digest_mismatch';
+    }
+    $status = $allCovered ? ($apply ? 'reconciled' : 'dry_run_ok') : 'exceptions';
+    if ($apply) {
+        $targetCountsJson = json_encode($targetCoverage, JSON_UNESCAPED_SLASHES);
+        $exceptionCount = count($exceptions);
+        $finish = $db->prepare(<<<'SQL'
+UPDATE m_legacy_import_runs
+SET status=?,target_counts=?,source_digest=?,target_digest=?,exception_count=?,completed_at=NOW()
+WHERE run_ref=?
+SQL);
+        $finish->bind_param('ssssis', $status, $targetCountsJson, $sourceDigest, $targetDigest, $exceptionCount, $runRef);
+        if (!$finish->execute()) throw new RuntimeException('Could not finalize import run.');
+    }
+    echo json_encode([
+        'run_ref' => $runRef,
+        'mode' => $mode,
+        'status' => $status,
+        'source_digest' => $sourceDigest,
+        'source_counts' => $counts,
+        'covered_counts' => $coverage,
+        'persisted_counts' => $targetCoverage,
+        'target_digest' => $targetDigest,
+        'exceptions' => $exceptions,
+    ], JSON_UNESCAPED_SLASHES), "\n";
+    exit($allCovered ? 0 : 5);
+} catch (Throwable $error) {
+    if ($apply) {
+        $failed = $db->prepare("UPDATE m_legacy_import_runs SET status='failed',exception_count=exception_count+1,completed_at=NOW() WHERE run_ref=?");
+        if ($failed) {
+            $failed->bind_param('s', $runRef);
+            @$failed->execute();
+        }
+    }
+    fwrite(STDERR, 'Legacy preservation failed: '.$error->getMessage()."\n");
+    exit(6);
+}

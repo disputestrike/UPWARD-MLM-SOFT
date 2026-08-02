@@ -1,0 +1,40 @@
+<?php
+declare(strict_types=1);
+$PTITLE = 'Activate Business Access';
+$ACTIVE = 'business';
+require_once __DIR__.'/inc/person_auth.php';
+$token = strtolower(trim((string)($_GET['t'] ?? $_POST['t'] ?? '')));
+$sent = false; $done = false; $error = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $token !== '') {
+  if (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Your session expired. Please retry.';
+  elseif ((string)($_POST['password'] ?? '') !== (string)($_POST['confirm'] ?? '')) $error = 'The passwords do not match.';
+  else { [$done,$error] = business_claim_complete($token, (string)($_POST['password'] ?? '')); if($done){header('Location: /m/distributor.php?welcome=1');exit;} }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  if (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Your session expired. Please retry.';
+  elseif (!rate_limit(rate_key('business-claim'), 4, 3600)) $error = 'Too many requests. Please wait before retrying.';
+  else { business_claim_request((string)($_POST['member_id'] ?? ''), (string)($_POST['email'] ?? '')); $sent = true; }
+}
+require __DIR__.'/inc/header.php';
+?>
+<section class="auth-section"><div class="auth-wrap"><div class="auth-card">
+<?php if($token!==''): ?>
+  <div class="eyebrow">Verified activation</div><h1>Create secure access</h1><p class="sub">Choose a new password. Your legacy password is never copied or accepted.</p>
+  <?php if($error): ?><div class="auth-alert"><?= esc($error) ?></div><?php endif; ?>
+  <form method="post"><input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="t" value="<?= esc($token) ?>">
+    <div class="field"><label for="claim-password">New password</label><input id="claim-password" name="password" type="password" minlength="12" autocomplete="new-password" required></div>
+    <div class="field"><label for="claim-confirm">Confirm password</label><input id="claim-confirm" name="confirm" type="password" minlength="12" autocomplete="new-password" required></div>
+    <button class="btn" type="submit">Activate Business Center</button>
+  </form>
+<?php elseif($sent): ?>
+  <h1>Check your inbox</h1><p class="sub">If the member ID and email match an existing distributor, a one-hour activation link is on its way.</p><a class="btn" href="/m/business-login.php">Back to sign in</a>
+<?php else: ?>
+  <div class="eyebrow">Existing distributors</div><h1>Activate Business Center</h1><p class="sub">Match your original member ID to its email. We will verify ownership before creating modern access.</p>
+  <?php if($error): ?><div class="auth-alert"><?= esc($error) ?></div><?php endif; ?>
+  <form method="post"><input type="hidden" name="csrf" value="<?= csrf_token() ?>">
+    <div class="field"><label for="claim-member-id">Original member ID</label><input id="claim-member-id" name="member_id" required autofocus></div>
+    <div class="field"><label for="claim-email">Email on the account</label><input id="claim-email" name="email" type="email" autocomplete="email" required></div>
+    <button class="btn" type="submit">Send secure activation link</button>
+  </form>
+<?php endif; ?>
+</div><aside class="auth-aside"><div class="eyebrow">No destructive merge</div><h2>Your account stays yours.</h2><ul><li><span class="ck">&#10003;</span> Email ownership is verified</li><li><span class="ck">&#10003;</span> Duplicate customer/distributor profiles are not silently combined</li><li><span class="ck">&#10003;</span> Original member ID and tree position remain unchanged</li></ul></aside></div></section>
+<?php require __DIR__.'/inc/footer.php'; ?>

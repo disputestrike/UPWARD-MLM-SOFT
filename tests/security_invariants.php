@@ -33,6 +33,12 @@ $migration003 = contents($root, 'database/migrations/20260724_003_launch_waitlis
 $migration004 = contents($root, 'database/migrations/20260724_004_lifecycle_crm.php');
 $migration005 = contents($root, 'database/migrations/20260724_005_runtime_schema_cleanup.php');
 $migration006 = contents($root, 'database/migrations/20260724_006_partner_ledger.php');
+$migration009 = contents($root, 'database/migrations/20260802_009_compensation_core.php');
+$legacyPreservation = contents($root, 'm/inc/legacy_preservation.php');
+$legacyPreservationCli = contents($root, 'bin/legacy-preservation.php');
+$compensationBridge = contents($root, 'm/inc/compensation.php');
+$compensationClose = contents($root, 'm/inc/compensation_close.php');
+$personAuth = contents($root, 'm/inc/person_auth.php');
 $launch = contents($root, 'm/inc/launch.php');
 $publicIndex = contents($root, 'index.php');
 $railway = contents($root, 'railway.json');
@@ -107,6 +113,13 @@ invariant('legacy canned promo codes are removed from cart mutation and math', s
 invariant('missing product inventory fails closed', strpos($productPage, "\$p['qty'] ?? 0") !== false);
 invariant('admin requires a password hash', strpos($admin, 'ADMIN_PASSWORD_HASH') !== false && strpos($admin, 'password_verify') !== false);
 invariant('legacy plaintext and MD5 login acceptance is removed', strpos($auth, 'md5($password)') === false && strpos($auth, 'hash_equals($stored, $password)') === false);
+invariant('legacy preservation is additive and cannot delete source data', stripos($migration009, 'DROP TABLE') === false && stripos($migration009, 'TRUNCATE') === false && stripos($legacyPreservation, 'DELETE FROM') === false);
+invariant('legacy preservation apply requires an explicit release switch', strpos($legacyPreservationCli, "getenv('LEGACY_IMPORT_ENABLED')") !== false && strpos($legacyPreservationCli, '--apply') !== false);
+invariant('legacy preservation confirms persisted counts and target digest', strpos($legacyPreservationCli, 'persisted_count_mismatch') !== false && strpos($legacyPreservationCli, 'source_target_digest_mismatch') !== false);
+invariant('legacy credentials PINs and bank details are excluded from snapshots', strpos($legacyPreservation, "'password', 't_code', 'tx_pin'") !== false && strpos($legacyPreservation, "'bank_nm', 'branch_nm', 'swift_code'") !== false);
+invariant('business activation never accepts legacy passwords or a secret fallback', strpos($personAuth, 'password_hash(') !== false && strpos($personAuth, 'local-claim-audit') === false && strpos($personAuth, 'm_account_claim_tokens') !== false);
+invariant('verified capture and refund write compensation facts inside reconciliation', strpos($payments, 'compensation_capture_order_tx($db') !== false && strpos($payments, 'compensation_reverse_order_tx($db') !== false && strpos($compensationBridge, 'm_volume_events') !== false);
+invariant('weekly compensation enforces calculator approver separation', strpos($compensationClose, 'approve_separation_of_duties_failed') !== false && strpos($compensationClose, "status='approved'") !== false && strpos($compensationClose, "status='posted'") !== false);
 invariant('password reset and signed links have no secret fallback', strpos($mailer, 'upward-default-secret') === false);
 invariant('browser analytics waits for affirmative consent', strpos($events, 'upw_consent=accepted') !== false);
 invariant('server-side Meta forwarding waits for consent', strpos($tracking, "return 'skip:noconsent'") !== false);

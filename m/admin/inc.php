@@ -111,10 +111,10 @@ function admin_operator_route_allowed($script, $role){
   $role = strtolower((string)$role);
   if ($role === 'admin') return true;
   $routes = [
-    'viewer'=>['dashboard.php','readiness.php'],
-    'support'=>['dashboard.php','readiness.php','orders.php','challenges.php'],
-    'fulfilment'=>['dashboard.php','readiness.php','orders.php'],
-    'finance'=>['dashboard.php','readiness.php','finance.php','financial-actions.php','payouts.php','orders.php'],
+    'viewer'=>['dashboard.php','readiness.php','operations.php'],
+    'support'=>['dashboard.php','readiness.php','orders.php','challenges.php','operations.php'],
+    'fulfilment'=>['dashboard.php','readiness.php','orders.php','order-entry.php','operations.php'],
+    'finance'=>['dashboard.php','readiness.php','finance.php','financial-actions.php','payouts.php','orders.php','operations.php'],
     'marketing'=>['dashboard.php','readiness.php','crm.php','challenges.php'],
   ];
   return in_array($script, $routes[$role]??[], true);
@@ -148,6 +148,9 @@ function a_nav(){
     'Partner earnings' => ['/m/admin/commission.php',  'commission'],
     'Payouts'       => ['/m/admin/payouts.php',         'payouts'],
     'Orders'        => ['/m/admin/orders.php',        'orders'],
+    'Network & migration' => ['/m/admin/operations.php', 'operations'],
+    'Enter order'   => ['/m/admin/order-entry.php',    'order-entry'],
+    'Add distributor' => ['/m/admin/distributor-entry.php', 'distributor-entry'],
     'Products'      => ['/m/admin/products.php',       'products'],
     'Reviews'       => ['/m/admin/reviews.php',        'reviews'],
     'Claims'        => ['/m/admin/claims.php',         'claims'],

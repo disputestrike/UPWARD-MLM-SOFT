@@ -21,6 +21,7 @@ jobs:
           php tests/admin_access_test.php
           php tests/launch_test.php
           php tests/brand_v2_test.php
+          php tests/original_compensation_weekly_simulation.php
 
       - name: Security containment invariants
         run: php tests/security_invariants.php
@@ -92,6 +93,32 @@ jobs:
             -e DB_NAME=upward_ci \
             -v "$PWD:/workspace:ro" \
             upward-containment:test php /workspace/tests/challenge_integration_test.php
+          docker run --rm --network upward-ci \
+            -e APP_ENV=test \
+            -e DB_HOST=upward-ci-mysql \
+            -e DB_USER=root \
+            -e DB_PASS=upward-ci-only \
+            -e DB_NAME=upward_ci \
+            -v "$PWD:/workspace:ro" \
+            upward-containment:test php /workspace/tests/legacy_preservation_integration_test.php
+          docker run --rm --network upward-ci \
+            -e APP_ENV=test \
+            -e DB_HOST=upward-ci-mysql \
+            -e DB_USER=root \
+            -e DB_PASS=upward-ci-only \
+            -e DB_NAME=upward_ci \
+            -v "$PWD:/workspace:ro" \
+            upward-containment:test php /workspace/tests/compensation_close_integration_test.php
+          docker run --rm --network upward-ci \
+            -e APP_ENV=test \
+            -e APP_URL=http://upward.test \
+            -e APP_SECRET=business-center-ci-secret-at-least-32-characters \
+            -e DB_HOST=upward-ci-mysql \
+            -e DB_USER=root \
+            -e DB_PASS=upward-ci-only \
+            -e DB_NAME=upward_ci \
+            -v "$PWD:/workspace:ro" \
+            upward-containment:test php /workspace/tests/business_center_integration_test.php
           docker run -d --name upward-ci-web --network upward-ci -p 127.0.0.1:18080:8080 \
             -e PORT=8080 \
             -e APP_ENV=production \
@@ -145,3 +172,6 @@ jobs:
           docker exec upward-ci-mysql mysql -uroot -pupward-ci-only upward_ci -Nse \
             "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='upward_ci' AND table_name IN ('m_payment_intents','m_payment_events','m_order_state_events','m_inventory_reservations','m_payment_adjustments','m_financial_actions','m_rate','m_launch_waitlist','m_marketing_consent_events','m_email_queue','m_carts','m_suppress','m_pw_resets','m_email_verify','m_leads','m_promos','m_crm_contacts','m_lifecycle_enrollments','m_lifecycle_events','m_email_provider_events','m_partner_profiles','m_partner_terms_events','m_referral_attributions','m_partner_ledger','m_partner_balances','m_addresses','m_payout_requests','m_events','m_errors','m_challenge_templates','m_challenge_cohorts','m_challenge_enrollments','m_challenge_checkins','m_challenge_measurements','m_challenge_media','m_challenge_posts','m_challenge_comments','m_challenge_reactions','m_challenge_reports','m_challenge_relationships','m_challenge_buddies','m_challenge_results','m_challenge_events');" \
             | grep -qx '43'
+          docker exec upward-ci-mysql mysql -uroot -pupward-ci-only upward_ci -Nse \
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='upward_ci' AND table_name IN ('m_legacy_import_runs','m_legacy_record_versions','m_people','m_account_credentials','m_account_claim_tokens','m_sponsor_relationships','m_sponsor_closure','m_binary_positions','m_binary_closure','m_legacy_orders','m_legacy_order_items','m_legacy_shipments','m_legacy_financial_entries','m_legacy_balances','m_compensation_periods','m_rank_events','m_compensation_events','m_compensation_awards','m_compensation_ledger','m_compensation_balances','m_binary_carry','m_volume_events','m_compensation_payout_requests');" \
+            | grep -qx '23'

@@ -46,6 +46,9 @@ $targetHash = hash_init('sha256');
 $coverage = [];
 $targetCoverage = [];
 $exceptions = [];
+$batchRaw = (int)(getenv('LEGACY_IMPORT_BATCH_SIZE') ?: 1000);
+$batchSize = max(100, min(5000, $batchRaw));
+$transactionOpen = false;
 $snapshot = null;
 if ($apply) {
     $snapshot = $db->prepare(<<<'SQL'
@@ -74,6 +77,11 @@ try {
         if (!$result) throw new RuntimeException('Could not read '.$table.'.');
         $covered = 0;
         $persisted = 0;
+        $batchCount = 0;
+        if ($apply) {
+            if (!$db->begin_transaction()) throw new RuntimeException('Could not start preservation batch for '.$table.'.');
+            $transactionOpen = true;
+        }
         while ($row = $result->fetch_assoc()) {
             $sourcePk = trim((string)($row[$pk] ?? ''));
             if ($sourcePk === '') throw new RuntimeException($table.' contains a row without its primary key.');
@@ -93,8 +101,20 @@ try {
                 hash_update($targetHash, $table."\0".$sourcePk."\0".$digest."\n");
                 $persisted++;
                 legacy_import_typed($db, $table, $config, $sourcePk, $row, $digest);
+                $batchCount++;
+                if ($batchCount >= $batchSize) {
+                    if (!$db->commit()) throw new RuntimeException('Could not commit preservation batch for '.$table.'.');
+                    $transactionOpen = false;
+                    if (!$db->begin_transaction()) throw new RuntimeException('Could not continue preservation batch for '.$table.'.');
+                    $transactionOpen = true;
+                    $batchCount = 0;
+                }
             }
             $covered++;
+        }
+        if ($apply && $transactionOpen) {
+            if (!$db->commit()) throw new RuntimeException('Could not commit final preservation batch for '.$table.'.');
+            $transactionOpen = false;
         }
         $coverage[$table] = $covered;
         $targetCoverage[$table] = $apply ? $persisted : null;
@@ -144,6 +164,10 @@ SQL);
     exit($allCovered ? 0 : 5);
 } catch (Throwable $error) {
     if ($apply) {
+        if ($transactionOpen) {
+            @$db->rollback();
+            $transactionOpen = false;
+        }
         $failed = $db->prepare("UPDATE m_legacy_import_runs SET status='failed',exception_count=exception_count+1,completed_at=NOW() WHERE run_ref=?");
         if ($failed) {
             $failed->bind_param('s', $runRef);

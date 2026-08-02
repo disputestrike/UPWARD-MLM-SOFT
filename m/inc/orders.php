@@ -43,10 +43,11 @@ function cart_compute($state=''){
   $cart=$_SESSION['mcart']??[]; $subs=subscriptions_enabled() ? ($_SESSION['msub']??[]) : [];
   $items=[]; $sub=0; $sav=0; $qsav=0;
   foreach($cart as $id=>$qty){ $p=product($id); if(!$p) continue; $isSub=isset($subs[$id]); $line=(float)$p['price']*(int)$qty;
+    $unitBv=max(0,(float)($p['bv']??0)); $lineBv=round($unitBv*(int)$qty,4);
     if($isSub){ $sav+=round($line*subscription_discount_rate(),2); }
     elseif(function_exists('qty_break')){ $qb=qty_break($id,$qty); if($qb){ $qsav+=round($line*$qb['discount_pct']/100,2); } }  // bulk qty-break (doesn't stack with S&S)
     $sub+=$line;
-    $items[]=['product_id'=>(int)$id,'name'=>$p['product_name'],'qty'=>(int)$qty,'price'=>(float)$p['price'],'sub'=>$isSub?1:0,'line'=>$line]; }
+    $items[]=['product_id'=>(int)$id,'name'=>$p['product_name'],'qty'=>(int)$qty,'price'=>(float)$p['price'],'sub'=>$isSub?1:0,'line'=>$line,'unit_bv'=>$unitBv,'line_bv'=>$lineBv]; }
   $net=$sub-$sav-$qsav; $code=promotions_enabled() ? ($_SESSION['mcode']??'') : ''; $disc=0; $ship=shipping_for_subtotal($net);
   if($code!=='' && promotions_enabled() && function_exists('promo_lookup') && ($pr=promo_lookup($code))){
     if((float)$pr['min_subtotal']<=0 || $net>=(float)$pr['min_subtotal']){
@@ -60,7 +61,16 @@ function cart_compute($state=''){
   $taxRate=tax_rate_for($state);
   $tax=$taxRate>0 ? round(max(0,$net-$disc)*$taxRate/100,2) : 0.0;
   $grand=max(0,$net-$disc)+$ship+$tax;
-  return ['items'=>$items,'subtotal'=>$sub,'savings'=>$sav,'qty_savings'=>$qsav,'discount'=>$disc,'shipping'=>$ship,'tax'=>$tax,'tax_state'=>($tax>0?strtoupper(trim((string)$state)):''),'total'=>$grand,'is_subscription'=>!empty($subs)?1:0,'code'=>$code];
+  $commissionable=round(max(0,$net-$disc),2); $allocated=0.0; $itemCount=count($items);
+  foreach($items as $index=>&$item){
+    $itemNet=$index===$itemCount-1
+      ? round($commissionable-$allocated,2)
+      : round($sub>0 ? $commissionable*((float)$item['line']/$sub) : 0,2);
+    $item['net_line_sales']=max(0,$itemNet); $allocated+=max(0,$itemNet);
+  }
+  unset($item);
+  $commissionableBv=round(array_sum(array_column($items,'line_bv')),4);
+  return ['items'=>$items,'subtotal'=>$sub,'commissionable_subtotal'=>$commissionable,'commissionable_bv'=>$commissionableBv,'savings'=>$sav,'qty_savings'=>$qsav,'discount'=>$disc,'shipping'=>$ship,'tax'=>$tax,'tax_state'=>($tax>0?strtoupper(trim((string)$state)):''),'total'=>$grand,'is_subscription'=>!empty($subs)?1:0,'code'=>$code];
 }
 
 /* Insert an order inside an existing transaction. No external side effects. */
@@ -70,21 +80,25 @@ function order_insert($l, $o, $ref){
   if (!preg_match('/^UP-[A-F0-9]{8}$/', $ref)) return null;
   $uid=(string)($o['user_id']??''); $em=strtolower(trim($o['email'])); $nm=(string)($o['name']??''); $ph=(string)($o['phone']??''); $ad=(string)($o['address']??'');
   if (!filter_var($em, FILTER_VALIDATE_EMAIL)) return null;
-  $sub=(float)$o['subtotal']; $dis=(float)($o['discount']??0); $shp=(float)($o['shipping']??0); $tax=(float)($o['tax']??0); $txs=(string)($o['tax_state']??''); $tot=(float)$o['total'];
+  $sub=(float)$o['subtotal']; $commissionable=max(0,(float)($o['commissionable_subtotal']??($sub-(float)($o['discount']??0))));
+  $commissionableBv=max(0,(float)($o['commissionable_bv']??0));
+  $personRef=(string)($o['purchaser_person_ref']??''); $sponsorId=(string)($o['ambassador_ref']??$o['compensation_sponsor_id']??'');
+  $dis=(float)($o['discount']??0); $shp=(float)($o['shipping']??0); $tax=(float)($o['tax']??0); $txs=(string)($o['tax_state']??''); $tot=(float)$o['total'];
   $code=(string)($o['code']??''); $isSub=(int)($o['is_subscription']??0); $src=(string)($o['source']??'web');
   $status=(string)($o['status']??'reserved');
   if (!in_array($status, ['reserved','paid'], true)) return null;
-  $st=mysqli_prepare($l,"insert into m_orders (ref,user_id,email,name,phone,address,subtotal,discount,shipping,tax,tax_state,total,code,is_subscription,source,status) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+  $st=mysqli_prepare($l,"insert into m_orders (ref,user_id,purchaser_person_ref,compensation_sponsor_id,email,name,phone,address,subtotal,commissionable_subtotal,commissionable_bv,discount,shipping,tax,tax_state,total,code,is_subscription,source,status) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
   if (!$st) return null;
-  mysqli_stmt_bind_param($st,'ssssssddddsdsiss',$ref,$uid,$em,$nm,$ph,$ad,$sub,$dis,$shp,$tax,$txs,$tot,$code,$isSub,$src,$status);
+  mysqli_stmt_bind_param($st,'ssssssssddddddsdsiss',$ref,$uid,$personRef,$sponsorId,$em,$nm,$ph,$ad,$sub,$commissionable,$commissionableBv,$dis,$shp,$tax,$txs,$tot,$code,$isSub,$src,$status);
   if(!mysqli_stmt_execute($st)) return null;
   $oid=mysqli_insert_id($l);
   foreach(($o['items']??[]) as $it){
     $pid=(int)($it['product_id']??0); $inm=(string)($it['name']??''); $q=(int)($it['qty']??1); $pr=(float)($it['price']??0); $is=(int)($it['sub']??0);
+    $unitBv=max(0,(float)($it['unit_bv']??0)); $lineBv=max(0,(float)($it['line_bv']??($unitBv*$q))); $netLine=max(0,(float)($it['net_line_sales']??($pr*$q)));
     if ($pid <= 0 || $q <= 0 || $q > 100 || $pr < 0) return null;
-    $is2=mysqli_prepare($l,"insert into m_order_items (order_id,product_id,name,qty,price,is_sub) values (?,?,?,?,?,?)");
+    $is2=mysqli_prepare($l,"insert into m_order_items (order_id,product_id,name,qty,price,unit_bv,line_bv,net_line_sales,is_sub) values (?,?,?,?,?,?,?,?,?)");
     if (!$is2) return null;
-    mysqli_stmt_bind_param($is2,'iisidi',$oid,$pid,$inm,$q,$pr,$is);
+    mysqli_stmt_bind_param($is2,'iisiddddi',$oid,$pid,$inm,$q,$pr,$unitBv,$lineBv,$netLine,$is);
     if(!mysqli_stmt_execute($is2)) return null;
   }
   /* Persist first-touch marketing attribution onto the order (which channel earned this sale). */

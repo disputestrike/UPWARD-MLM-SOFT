@@ -15,7 +15,7 @@ if git grep -I -n \
   -e 'upward-admin-2026' \
   -e 'upward-load-2026' \
   -e 'upward-default-secret-change-me' \
-  -- . ':!tests/security_invariants.php'; then
+  -- . ':!tests/security_invariants.php' ':!tests/ci_static.sh'; then
   echo 'A known compromised/default credential was found.'
   exit 1
 fi

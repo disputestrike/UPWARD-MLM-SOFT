@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 putenv('APP_ENV=test');
 putenv('COMPENSATION_HOLD_DAYS=0');
+putenv('COMPENSATION_PAYOUT_MIN=10');
 require_once __DIR__.'/../m/inc/lib.php';
 require_once __DIR__.'/../m/inc/legacy_preservation.php';
 require_once __DIR__.'/../m/inc/compensation_close.php';

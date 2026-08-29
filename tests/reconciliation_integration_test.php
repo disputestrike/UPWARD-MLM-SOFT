@@ -64,13 +64,21 @@ if (!$db) {
 if (!mysqli_query($db, "CREATE TABLE IF NOT EXISTS eshop_products (
     product_id INT NOT NULL PRIMARY KEY,
     product_name VARCHAR(190) NOT NULL DEFAULT '',
-    qty INT NOT NULL DEFAULT 0
+    price DECIMAL(14,2) NOT NULL DEFAULT 0,
+    points DECIMAL(14,4) NOT NULL DEFAULT 0,
+    bv DECIMAL(14,4) NOT NULL DEFAULT 0,
+    qty INT NOT NULL DEFAULT 0,
+    status VARCHAR(8) NOT NULL DEFAULT '1',
+    sku VARCHAR(80) NOT NULL DEFAULT '',
+    category VARCHAR(80) NOT NULL DEFAULT '',
+    description TEXT NOT NULL,
+    image VARCHAR(255) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")) {
     throw new RuntimeException('Could not create inventory fixture.');
 }
-mysqli_query($db, "INSERT INTO eshop_products (product_id,product_name,qty)
-    VALUES (900001,'Integration product',5)
-    ON DUPLICATE KEY UPDATE product_name=VALUES(product_name),qty=5");
+mysqli_query($db, "INSERT INTO eshop_products (product_id,product_name,price,points,bv,qty,status,sku,category,description,image)
+    VALUES (900001,'Integration product',9.99,35,35,5,'1','INTEGRATION-900001','test','Integration fixture','')
+    ON DUPLICATE KEY UPDATE product_name=VALUES(product_name),price=VALUES(price),points=VALUES(points),bv=VALUES(bv),qty=5,status='1'");
 
 $customer = [
     'email'=>'integration@example.test',

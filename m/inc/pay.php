@@ -59,6 +59,36 @@ function paypal_capture_order($orderId, $requestId=''){
   return [false, (string)$r];
 }
 
+/* Execute a capture refund. PayPal-Request-Id makes a retry of the same
+   approved financial action idempotent. Returns [ok, decoded response|code]. */
+function paypal_refund_capture($captureId, $amount, $currency, $requestId=''){
+  if (!preg_match('/^[A-Za-z0-9_-]{8,80}$/', (string)$captureId)) return [false, 'invalid_capture_id'];
+  $minor = function_exists('payment_minor_units') ? payment_minor_units((string)$amount) : null;
+  $currency = strtoupper(trim((string)$currency));
+  if ($minor === null || $minor <= 0 || !preg_match('/^[A-Z]{3}$/', $currency)) return [false, 'invalid_refund_amount'];
+  $token = paypal_token();
+  if (!$token) return [false, 'no_token'];
+  $payload = json_encode(['amount'=>[
+    'value'=>number_format($minor / 100, 2, '.', ''),
+    'currency_code'=>$currency,
+  ]], JSON_UNESCAPED_SLASHES);
+  $headers = ['Content-Type: application/json','Authorization: Bearer '.$token];
+  if ($requestId !== '') $headers[] = 'PayPal-Request-Id: '.substr((string)$requestId, 0, 108);
+  $ch = curl_init(paypal_api_base().'/v2/payments/captures/'.rawurlencode((string)$captureId).'/refund');
+  curl_setopt_array($ch, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>30,
+    CURLOPT_HTTPHEADER=>$headers, CURLOPT_POSTFIELDS=>$payload]);
+  $response = curl_exec($ch);
+  $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+  $curlError = curl_error($ch);
+  curl_close($ch);
+  if ($response === false) return [false, $curlError !== '' ? 'provider_transport_error' : 'provider_empty_response'];
+  $decoded = json_decode((string)$response, true);
+  if ($http < 300 && is_array($decoded) && !empty($decoded['id']) && in_array((string)($decoded['status']??''), ['COMPLETED','PENDING'], true)) {
+    return [true, $decoded];
+  }
+  return [false, is_array($decoded) ? ($decoded['name']??'provider_refund_failed') : 'provider_refund_failed'];
+}
+
 /* ---------------- Stripe — RESERVE (future). Kept on purpose; not the active provider. ----------------
    Activate later by setting STRIPE_SECRET_KEY and switching PAYMENT_PROVIDER=stripe. */
 function stripe_secret(){ return getenv('STRIPE_SECRET_KEY') ?: ''; }

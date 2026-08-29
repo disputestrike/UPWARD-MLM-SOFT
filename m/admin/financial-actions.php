@@ -1,9 +1,10 @@
 <?php
-/* Maker-checker queue for financial actions. Approval is an internal control
-   only: this page never calls a payment provider or moves money. */
+/* Maker-checker queue and idempotent PayPal refund execution. */
 require_once __DIR__.'/inc.php';
 admin_guard();
 require_once __DIR__.'/../inc/payment_integrity.php';
+require_once __DIR__.'/../inc/pay.php';
+require_once __DIR__.'/../inc/payments.php';
 
 $operatorId = admin_operator_id();
 $canDecide = admin_role_allows(['finance','admin']);
@@ -38,7 +39,7 @@ function financial_action_open_minor(mysqli $db, string $orderRef, int $excludeI
   $sql = "SELECT COALESCE(SUM(requested_amount),0) amount
           FROM m_financial_actions
           WHERE order_ref=? AND action_type='refund_request'
-            AND status IN ('requested','approved')";
+            AND status IN ('requested','approved','executing','manual_review')";
   if ($excludeId > 0) $sql .= ' AND id<>?';
   $stmt = mysqli_prepare($db, $sql);
   if (!$stmt) return PHP_INT_MAX;
@@ -160,7 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) {
               throw new RuntimeException('The approval was not recorded.');
             }
-            $msg = 'Action approved. No money moved: provider refund execution remains disabled.';
+            $msg = 'Action approved. A finance/admin operator may now execute the idempotent provider refund.';
           } else {
             $update = mysqli_prepare($db, "UPDATE m_financial_actions
               SET status='rejected',rejected_by=?,decision_note=?,rejected_at=NOW()
@@ -177,6 +178,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           $error = $e->getMessage();
         }
       }
+    } elseif ($action === 'execute') {
+      $actionId = (int)($_POST['action_id'] ?? 0);
+      $financialAction = null; $order = null;
+      if ($actionId <= 0 || !paypal_ready()) {
+        $error = 'PayPal credentials are required before execution.';
+      } elseif (!mysqli_begin_transaction($db)) {
+        $error = 'Could not start refund execution.';
+      } else {
+        try {
+          $stmt = mysqli_prepare($db, "SELECT * FROM m_financial_actions WHERE id=? AND status='approved' LIMIT 1 FOR UPDATE");
+          mysqli_stmt_bind_param($stmt, 'i', $actionId); mysqli_stmt_execute($stmt); $financialAction=mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+          if(!$financialAction) throw new RuntimeException('Only an approved action can be executed.');
+          if(hash_equals((string)$financialAction['requested_by'],$operatorId)) throw new RuntimeException('Maker-checker blocked: the requester cannot execute the refund.');
+          $order = financial_action_order($db,(string)$financialAction['order_ref'],true);
+          if(!$order) throw new RuntimeException('Order not found.');
+          $captureStmt=mysqli_prepare($db,'SELECT paypal_order_id,paypal_capture_id FROM m_orders WHERE ref=? LIMIT 1 FOR UPDATE');$captureStmt->bind_param('s',$financialAction['order_ref']);$captureStmt->execute();$capture=mysqli_fetch_assoc($captureStmt->get_result());
+          if(!preg_match('/^[A-Za-z0-9_-]{8,80}$/',(string)($capture['paypal_capture_id']??''))) throw new RuntimeException('Order has no executable PayPal capture.');
+          $financialAction['paypal_order_id']=$capture['paypal_order_id'];$financialAction['paypal_capture_id']=$capture['paypal_capture_id'];
+          $claim=mysqli_prepare($db,"UPDATE m_financial_actions SET status='executing',executed_by=?,execution_attempts=execution_attempts+1,execution_error='',row_version=row_version+1 WHERE id=? AND status='approved'");$claim->bind_param('si',$operatorId,$actionId);$claim->execute();if($claim->affected_rows!==1)throw new RuntimeException('Refund execution was already claimed.');
+          $db->commit();
+        } catch(Throwable $e){@$db->rollback();$error=$e->getMessage();}
+      }
+      if($error===''&&$financialAction&&$order){
+        [$providerOk,$providerResult]=paypal_refund_capture((string)$financialAction['paypal_capture_id'],(string)$financialAction['requested_amount'],(string)$financialAction['currency'],(string)$financialAction['action_ref']);
+        if(!$providerOk){$detail=substr(is_string($providerResult)?$providerResult:'provider_refund_failed',0,500);$restore=mysqli_prepare($db,"UPDATE m_financial_actions SET status='approved',execution_error=?,row_version=row_version+1 WHERE id=? AND status='executing'");$restore->bind_param('si',$detail,$actionId);$restore->execute();$error='Provider refund failed safely: '.$detail;}
+        elseif((string)($providerResult['status']??'')==='PENDING'){$providerRef=(string)$providerResult['id'];$pending=mysqli_prepare($db,"UPDATE m_financial_actions SET provider_ref=?,execution_error='provider_pending',row_version=row_version+1 WHERE id=? AND status='executing'");$pending->bind_param('si',$providerRef,$actionId);$pending->execute();$msg='PayPal accepted the refund and reports PENDING. The signed webhook will reconcile settlement.';}
+        else{
+          $providerRef=(string)$providerResult['id'];$resource=['id'=>$providerRef,'amount'=>['value'=>(string)$financialAction['requested_amount'],'currency_code'=>(string)$financialAction['currency']],'supplementary_data'=>['related_ids'=>['order_id'=>(string)$financialAction['paypal_order_id'],'capture_id'=>(string)$financialAction['paypal_capture_id']]]];
+          $payloadHash=hash('sha256',(string)json_encode($providerResult,JSON_UNESCAPED_SLASHES));$result=payment_reconcile_refund('execute:'.(string)$financialAction['action_ref'],'PAYMENT.CAPTURE.REFUNDED',$resource,$payloadHash);
+          if(in_array((string)($result['action']??''),['refund_full','refund_partial','duplicate'],true)){$done=mysqli_prepare($db,"UPDATE m_financial_actions SET status='executed',provider_ref=?,executed_at=NOW(),execution_error='',row_version=row_version+1 WHERE id=? AND status='executing'");$done->bind_param('si',$providerRef,$actionId);$done->execute();$msg='PayPal refund executed and reconciled into order, inventory, and compensation records.';}else{$review=mysqli_prepare($db,"UPDATE m_financial_actions SET status='manual_review',provider_ref=?,execution_error='provider_succeeded_reconciliation_failed',row_version=row_version+1 WHERE id=? AND status='executing'");$review->bind_param('si',$providerRef,$actionId);$review->execute();$error='PayPal moved money, but local reconciliation requires manual review. Do not retry.';}
+        }
+      }
     }
   }
 }
@@ -186,13 +219,13 @@ if ($db) {
   $query = mysqli_query($db, "SELECT f.*,o.email,o.amount_captured,o.amount_refunded,o.payment_status
     FROM m_financial_actions f
     LEFT JOIN m_orders o ON o.ref=f.order_ref
-    ORDER BY FIELD(f.status,'requested','approved','rejected','executed'),f.id DESC
+    ORDER BY FIELD(f.status,'requested','approved','executing','manual_review','rejected','executed'),f.id DESC
     LIMIT 250");
   if ($query) while ($row = mysqli_fetch_assoc($query)) $actions[] = $row;
 }
 
 admin_head('Financial actions', 'financial-actions');
-admin_pagehead('Financial actions', 'Two-person control for refunds. Approval records authorization only; it never contacts PayPal.');
+admin_pagehead('Financial actions', 'Two-person refund control with idempotent PayPal execution and immediate ledger reconciliation.');
 if ($msg) echo '<div class="auth-alert adm-ok" style="margin-bottom:1rem">'.esc($msg).'</div>';
 if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($error).'</div>';
 ?>
@@ -236,8 +269,15 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
           </form>
           <?php elseif ($item['status']==='requested'): ?>
             <span class="adm-muted">Different operator required</span>
+          <?php elseif ($item['status']==='approved' && !hash_equals((string)$item['requested_by'], $operatorId)): ?>
+            <form method="post" action="/m/admin/financial-actions.php">
+              <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
+              <input type="hidden" name="action_id" value="<?= (int)$item['id'] ?>">
+              <button class="btn btn-teal" name="act" value="execute" type="submit"<?= paypal_ready() ? '' : ' disabled' ?>>Execute PayPal refund</button>
+            </form>
           <?php else: ?>
-            <span class="adm-muted"><?= esc($item['approved_by'] ?: $item['rejected_by']) ?></span>
+            <span class="adm-muted"><?= esc($item['executed_by'] ?: ($item['approved_by'] ?: $item['rejected_by'])) ?></span>
+            <?php if(($item['execution_error']??'')!==''): ?><br><span class="adm-muted"><?= esc($item['execution_error']) ?></span><?php endif; ?>
           <?php endif; ?>
         </td>
       </tr>

@@ -299,6 +299,18 @@ reconciliation_check('paid order preserves distributor and person identity', rec
 reconciliation_check('paid distributor order resolves its preserved sponsor', reconciliation_scalar($db, "SELECT sponsor_id FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $distributorOrderRef)."'") === 'PAY-SPONSOR');
 reconciliation_check('paid distributor order creates personal and binary volume', reconciliation_scalar($db, "SELECT CONCAT(COUNT(*),':',SUM(bv)) FROM m_volume_events WHERE source_event_ref='".mysqli_real_escape_string($db, compensation_ref('SALE', $distributorOrderRef))."'") === '2:70.0000');
 
+/* A capture ID cannot be replayed onto a second provider order. The second
+ * intent must remain visible in manual review even though its financial
+ * transaction is rolled back. */
+$reusedIntent = payment_intent_create($distributorTotals, ['email'=>'capture-reuse@example.test','name'=>'Capture Reuse','phone'=>'','address'=>'3 Test Way','user_id'=>'']);
+$reusedProviderOrder = 'PAYPAL-ORDER-REUSED-CAPTURE-0001';
+payment_intent_attach_provider_order((string)$reusedIntent['intent_ref'], $reusedProviderOrder);
+$reusedPayload = reconciliation_capture_payload($reusedProviderOrder, $distributorCapture, '9.99');
+$reusedResult = payment_finalize_capture($reusedProviderOrder, $reusedPayload, 'browser:reused-capture-0001', 'BROWSER.CAPTURE.COMPLETED', reconciliation_hash($reusedPayload));
+reconciliation_check('reused provider capture is rejected', empty($reusedResult['ok']) && ($reusedResult['code']??'') === 'provider_capture_reused');
+reconciliation_check('reused provider capture quarantines the second intent', reconciliation_scalar($db, "SELECT CONCAT(status,':',failure_code) FROM m_payment_intents WHERE intent_ref='".mysqli_real_escape_string($db, (string)$reusedIntent['intent_ref'])."'") === 'manual_review:provider_capture_reused');
+reconciliation_check('reused provider capture cannot create a second order', (int)reconciliation_scalar($db, "SELECT COUNT(*) FROM m_orders WHERE ref='".mysqli_real_escape_string($db, (string)$reusedIntent['order_ref'])."'") === 0);
+
 echo $failures === 0
     ? "\nRECONCILIATION INTEGRATION PASS\n"
     : "\n{$failures} RECONCILIATION INTEGRATION FAILURE(S)\n";

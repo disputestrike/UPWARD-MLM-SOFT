@@ -7,6 +7,7 @@ require __DIR__.'/inc/mailer.php';
 require_once __DIR__.'/inc/pay.php';
 require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/payments.php';
+require_once __DIR__.'/inc/reconciliation.php';
 
 $cli = (php_sapi_name() === 'cli');
 if (!$cli) {
@@ -21,6 +22,8 @@ if (!$cli) {
 $log = ['Upward lifecycle cron @ '.date('c')];
 $released = payment_release_expired_intents(100);
 $log[] = 'Expired payment intents released: '.$released;
+$reconciliation = reconciliation_run();
+$log[] = 'Daily reconciliation: '.($reconciliation['status']??'failed').' (critical '.(int)($reconciliation['critical_count']??0).')';
 lifecycle_generate($log);
 mail_process_queue(50, $log);
 echo implode("\n", $log)."\n";

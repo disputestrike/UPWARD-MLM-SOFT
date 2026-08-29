@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   } else {
     $pass = (string)($_POST['pass'] ?? '');
     $operator = admin_operator_auth_requested()
-      ? admin_operator_verify($_POST['email']??'', $pass)
+      ? admin_operator_verify($_POST['email']??'', $pass, $_POST['mfa_code']??'')
       : null;
     $legacy = !admin_operator_auth_requested() && $pass !== '' && admin_password_verify($pass);
     if ($operator || $legacy) {
@@ -32,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['m_admin_operator_id'] = $operator['id'];
         $_SESSION['m_admin_role'] = $operator['role'];
         $_SESSION['m_admin_email'] = $operator['email'];
+        $_SESSION['m_admin_session_version'] = (int)($operator['session_version']??1);
       } else {
         unset($_SESSION['m_admin_operator_id'], $_SESSION['m_admin_email']);
         $_SESSION['m_admin_role'] = 'legacy';
@@ -68,6 +69,10 @@ if (admin_operator_auth_requested() && !admin_operator_auth_configured() && $err
       <label class="field">
         <span>Operator email</span>
         <input type="email" name="email" autocomplete="username" required>
+      </label>
+      <label class="field">
+        <span>Authenticator code <small>(named database users)</small></span>
+        <input type="text" name="mfa_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
       </label>
       <?php endif; ?>
       <label class="field">

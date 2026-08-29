@@ -62,6 +62,7 @@ admin_access_check(
     'finance can use maker-checker but cannot mutate catalog',
     admin_operator_route_allowed('financial-actions.php', 'finance')
     && admin_operator_route_allowed('payouts.php', 'finance')
+    && admin_operator_route_allowed('compensation.php', 'finance')
     && !admin_operator_route_allowed('products.php', 'finance')
 );
 admin_access_check(

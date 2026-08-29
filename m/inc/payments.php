@@ -398,6 +398,7 @@ function payment_finalize_capture(
       'phone'=>(string)($customer['phone']??''),
       'address'=>(string)($customer['address']??''),
       'user_id'=>(string)($customer['user_id']??''),
+      'purchaser_person_ref'=>(string)($customer['purchaser_person_ref']??''),
       'ambassador_ref'=>(string)($customer['ambassador_ref']??''),
       'items'=>$cart['items']??[],
       'subtotal'=>(float)($cart['subtotal']??0),

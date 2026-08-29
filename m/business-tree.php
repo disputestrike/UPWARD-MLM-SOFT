@@ -1,0 +1,17 @@
+<?php
+declare(strict_types=1);
+$PTITLE='My organization';
+require_once __DIR__.'/inc/person_auth.php';
+business_require_login();
+$person=business_current_person();$db=db();$memberId=(string)$person['legacy_distributor_id'];$view=(string)($_GET['view']??'binary');if(!in_array($view,['binary','sponsor'],true))$view='binary';
+if($view==='binary'){$stmt=$db->prepare("SELECT closure.depth,closure.leg,closure.member_id,person.display_name,person.current_rank,person.status,position.parent_id,'' sponsor_id FROM m_binary_closure closure LEFT JOIN m_people person ON person.legacy_distributor_id=closure.member_id LEFT JOIN m_binary_positions position ON position.member_id=closure.member_id WHERE closure.ancestor_id=? ORDER BY closure.depth,closure.leg,closure.member_id LIMIT 5000");}
+else{$stmt=$db->prepare("SELECT closure.depth,closure.legacy_leg leg,closure.member_id,person.display_name,person.current_rank,person.status,'' parent_id,relationship.sponsor_id FROM m_sponsor_closure closure LEFT JOIN m_people person ON person.legacy_distributor_id=closure.member_id LEFT JOIN m_sponsor_relationships relationship ON relationship.member_id=closure.member_id WHERE closure.ancestor_id=? ORDER BY closure.depth,closure.member_id LIMIT 5000");}
+$stmt->bind_param('s',$memberId);$stmt->execute();$rows=[];$depths=[];$result=$stmt->get_result();while($row=$result->fetch_assoc()){$rows[]=$row;$depth=(int)$row['depth'];$depths[$depth]=($depths[$depth]??0)+1;}
+$ACTIVE='business';require __DIR__.'/inc/header.php';
+?>
+<style>.tree-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.tree-depths{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.tree-depths span{background:var(--bone);padding:.35rem .65rem;border-radius:999px;font-size:.75rem}</style>
+<main class="biz"><div class="wrap"><div class="biz-hero"><div><div class="eyebrow">Upward Business Center</div><h1>My organization</h1><p>Every preserved and newly enrolled member below you, organized by depth.</p></div><a class="btn btn-out" href="/m/distributor.php">Back to dashboard</a></div>
+<div class="tree-toolbar"><a class="btn <?= $view==='binary'?'btn-teal':'btn-out' ?>" href="?view=binary">Binary placement tree</a><a class="btn <?= $view==='sponsor'?'btn-teal':'btn-out' ?>" href="?view=sponsor">Sponsor organization</a></div>
+<div class="biz-panel"><h2><?= $view==='binary'?'Binary placement':'Sponsor genealogy' ?> · <?= number_format(count($rows)) ?> descendants</h2><div class="tree-depths"><?php foreach($depths as $depth=>$count):?><span>Level <?= $depth ?> · <?= number_format($count) ?></span><?php endforeach;?></div>
+<table class="biz-table"><thead><tr><th>Level</th><?php if($view==='binary'):?><th>Leg</th><?php endif;?><th>Member</th><th>Name</th><th>Rank</th><th><?= $view==='binary'?'Parent':'Sponsor' ?></th><th>Status</th></tr></thead><tbody><?php if(!$rows):?><tr><td colspan="7" class="biz-empty">No descendants are recorded below this account.</td></tr><?php else:foreach($rows as $row):?><tr><td><?= (int)$row['depth'] ?></td><?php if($view==='binary'):?><td><span class="biz-pill"><?= esc($row['leg']?:'—') ?></span></td><?php endif;?><td><?= esc($row['member_id']) ?></td><td><?= esc($row['display_name']?:'Member') ?></td><td><?= (int)$row['current_rank'] ?></td><td><?= esc($view==='binary'?$row['parent_id']:$row['sponsor_id']) ?></td><td><span class="biz-pill"><?= esc($row['status']?:'preserved') ?></span></td></tr><?php endforeach;endif;?></tbody></table></div></div></main>
+<?php require __DIR__.'/inc/footer.php'; ?>

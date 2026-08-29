@@ -83,16 +83,121 @@ function compensation_plan_rules(): array
     ];
 }
 
-function compensation_fast_start(float $commissionableVolume): float
+function compensation_plan_validate(array $rules): array
 {
-    if ($commissionableVolume <= 0) return 0.0;
-    return compensation_money($commissionableVolume * compensation_plan_rules()['fast_start_rate']);
+    $base = compensation_plan_rules();
+    $required = [
+        'fast_start_rate','fast_mentorship_rates','retail_rate','binary_personal_volume_rates',
+        'binary_caps','unilevel','leadership_match','rank_awards','global_leadership_pool_rate',
+        'global_leadership_weights',
+    ];
+    foreach ($required as $key) {
+        if (!array_key_exists($key, $rules)) throw new InvalidArgumentException('Missing plan rule: '.$key);
+    }
+    $rate = static function (mixed $value, string $name, float $max = 0.50): float {
+        if (!is_numeric($value)) throw new InvalidArgumentException($name.' must be numeric.');
+        $number = (float)$value;
+        if ($number < 0 || $number > $max) throw new InvalidArgumentException($name.' is outside the approved range.');
+        return $number;
+    };
+    $money = static function (mixed $value, string $name): float {
+        if ($value === null) return 0.0;
+        if (!is_numeric($value)) throw new InvalidArgumentException($name.' must be numeric.');
+        $number = (float)$value;
+        if ($number < 0 || $number > 1000000) throw new InvalidArgumentException($name.' is outside the approved range.');
+        return $number;
+    };
+
+    $normalized = $base;
+    $normalized['fast_start_rate'] = $rate($rules['fast_start_rate'], 'Fast-start rate');
+    $normalized['retail_rate'] = $rate($rules['retail_rate'], 'Retail rate');
+    $normalized['global_leadership_pool_rate'] = $rate($rules['global_leadership_pool_rate'], 'Global pool rate', 0.10);
+
+    foreach ($base['fast_mentorship_rates'] as $level => $_) {
+        $normalized['fast_mentorship_rates'][$level] = $rate($rules['fast_mentorship_rates'][$level] ?? null, 'Mentorship level '.$level);
+    }
+    foreach ($base['binary_personal_volume_rates'] as $index => $tier) {
+        $input = $rules['binary_personal_volume_rates'][$index] ?? null;
+        if (!is_array($input) || (float)($input['min'] ?? -1) !== (float)$tier['min']) {
+            throw new InvalidArgumentException('Binary tier thresholds cannot be removed or reordered.');
+        }
+        $normalized['binary_personal_volume_rates'][$index] = [
+            'min' => (float)$tier['min'],
+            'max' => $tier['max'] === null ? null : (float)$tier['max'],
+            'rate' => $rate($input['rate'] ?? null, 'Binary tier rate'),
+        ];
+    }
+    foreach ($base['binary_caps'] as $rank => $_) {
+        if (!array_key_exists($rank, $rules['binary_caps'])) throw new InvalidArgumentException('Missing binary cap for rank '.$rank.'.');
+        $value = $rules['binary_caps'][$rank];
+        $normalized['binary_caps'][$rank] = $value === null ? null : $money($value, 'Binary cap '.$rank);
+    }
+    foreach ($base['unilevel'] as $level => $_) {
+        $input = $rules['unilevel'][$level] ?? null;
+        if (!is_array($input)) throw new InvalidArgumentException('Missing unilevel rule '.$level.'.');
+        $rank = (int)($input['minimum_rank'] ?? -1);
+        if ($rank < 0 || $rank > 14) throw new InvalidArgumentException('Invalid unilevel minimum rank.');
+        $normalized['unilevel'][$level] = ['minimum_rank'=>$rank, 'rate'=>$rate($input['rate'] ?? null, 'Unilevel rate '.$level)];
+    }
+    foreach ($base['leadership_match'] as $level => $_) {
+        $input = $rules['leadership_match'][$level] ?? null;
+        if (!is_array($input)) throw new InvalidArgumentException('Missing leadership-match rule '.$level.'.');
+        $rank = (int)($input['minimum_rank'] ?? -1);
+        if ($rank < 0 || $rank > 14) throw new InvalidArgumentException('Invalid leadership-match minimum rank.');
+        $normalized['leadership_match'][$level] = ['minimum_rank'=>$rank, 'rate'=>$rate($input['rate'] ?? null, 'Leadership-match rate '.$level)];
+    }
+    foreach ($base['rank_awards'] as $rank => $default) {
+        $input = $rules['rank_awards'][$rank] ?? null;
+        if (!is_array($input)) throw new InvalidArgumentException('Missing rank award '.$rank.'.');
+        $name = substr(trim((string)($input['name'] ?? $default['name'])), 0, 80);
+        if ($name === '') throw new InvalidArgumentException('Rank award name is required.');
+        $normalized['rank_awards'][$rank] = ['name'=>$name, 'amount'=>$money($input['amount'] ?? null, 'Rank award '.$rank)];
+    }
+    foreach ($base['global_leadership_weights'] as $rank => $_) {
+        $weight = (int)($rules['global_leadership_weights'][$rank] ?? 0);
+        if ($weight < 1 || $weight > 100) throw new InvalidArgumentException('Invalid global-pool weight for rank '.$rank.'.');
+        $normalized['global_leadership_weights'][$rank] = $weight;
+    }
+    unset($normalized['version']);
+    return $normalized;
 }
 
-function compensation_fast_mentorship(float $fastStartAward): array
+function compensation_plan_rules_for_period(mysqli $db, string $startsAt): array
 {
+    $fallback = compensation_plan_rules();
+    try {
+        $stmt = $db->prepare("SELECT plan_version,rules_json,rules_sha256 FROM m_compensation_plan_versions WHERE status='active' AND effective_from<=? ORDER BY effective_from DESC,id DESC LIMIT 1");
+        if (!$stmt) return $fallback;
+        $stmt->bind_param('s', $startsAt);
+        if (!$stmt->execute()) return $fallback;
+        $row = $stmt->get_result()->fetch_assoc();
+        if (!$row) return $fallback;
+        $json = (string)$row['rules_json'];
+        $decoded = json_decode($json, true, 64, JSON_THROW_ON_ERROR);
+        if (!is_array($decoded)) throw new RuntimeException('compensation_plan_invalid');
+        $rules = compensation_plan_validate($decoded);
+        $canonical = json_encode($rules, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        if (!hash_equals((string)$row['rules_sha256'], hash('sha256', $canonical))) throw new RuntimeException('compensation_plan_digest_mismatch');
+        $rules['version'] = (string)$row['plan_version'];
+        return $rules;
+    } catch (Throwable $error) {
+        if ($error instanceof RuntimeException && str_starts_with($error->getMessage(), 'compensation_plan_')) throw $error;
+        return $fallback;
+    }
+}
+
+function compensation_fast_start(float $commissionableVolume, ?array $rules = null): float
+{
+    if ($commissionableVolume <= 0) return 0.0;
+    $rules ??= compensation_plan_rules();
+    return compensation_money($commissionableVolume * $rules['fast_start_rate']);
+}
+
+function compensation_fast_mentorship(float $fastStartAward, ?array $rules = null): array
+{
+    $rules ??= compensation_plan_rules();
     $awards = [];
-    foreach (compensation_plan_rules()['fast_mentorship_rates'] as $level => $rate) {
+    foreach ($rules['fast_mentorship_rates'] as $level => $rate) {
         $awards[$level] = $fastStartAward > 0
             ? compensation_money($fastStartAward * $rate)
             : 0.0;
@@ -100,15 +205,17 @@ function compensation_fast_mentorship(float $fastStartAward): array
     return $awards;
 }
 
-function compensation_retail(float $netMerchandiseSales): float
+function compensation_retail(float $netMerchandiseSales, ?array $rules = null): float
 {
     if ($netMerchandiseSales <= 0) return 0.0;
-    return compensation_money($netMerchandiseSales * compensation_plan_rules()['retail_rate']);
+    $rules ??= compensation_plan_rules();
+    return compensation_money($netMerchandiseSales * $rules['retail_rate']);
 }
 
-function compensation_binary_rate(float $personalVolume): float
+function compensation_binary_rate(float $personalVolume, ?array $rules = null): float
 {
-    foreach (compensation_plan_rules()['binary_personal_volume_rates'] as $tier) {
+    $rules ??= compensation_plan_rules();
+    foreach ($rules['binary_personal_volume_rates'] as $tier) {
         if ($personalVolume < $tier['min']) continue;
         if ($tier['max'] !== null && $personalVolume > $tier['max']) continue;
         return (float)$tier['rate'];
@@ -116,14 +223,16 @@ function compensation_binary_rate(float $personalVolume): float
     return 0.0;
 }
 
-function compensation_binary_cap(int $rank): ?float
+function compensation_binary_cap(int $rank, ?array $rules = null): ?float
 {
-    $caps = compensation_plan_rules()['binary_caps'];
+    $rules ??= compensation_plan_rules();
+    $caps = $rules['binary_caps'];
     return array_key_exists($rank, $caps) ? $caps[$rank] : 0.0;
 }
 
 function compensation_binary(array $input): array
 {
+    $rules = is_array($input['rules'] ?? null) ? $input['rules'] : compensation_plan_rules();
     $left = max(0.0, (float)($input['left_volume'] ?? 0));
     $right = max(0.0, (float)($input['right_volume'] ?? 0));
     $personal = max(0.0, (float)($input['personal_volume'] ?? 0));
@@ -133,7 +242,7 @@ function compensation_binary(array $input): array
     $qualified = $left >= 250.0 && $right >= 250.0 && $hasLeft && $hasRight;
     $rate = array_key_exists('rate_override', $input)
         ? max(0.0, min(0.50, (float)$input['rate_override']))
-        : compensation_binary_rate($personal);
+        : compensation_binary_rate($personal, $rules);
 
     if (!$qualified || $rate <= 0) {
         return [
@@ -150,7 +259,7 @@ function compensation_binary(array $input): array
 
     $matched = min($left, $right);
     $gross = compensation_money($matched * $rate);
-    $cap = compensation_binary_cap($rank);
+    $cap = compensation_binary_cap($rank, $rules);
     $award = $cap === null ? $gross : min($gross, $cap);
 
     return [
@@ -165,9 +274,10 @@ function compensation_binary(array $input): array
     ];
 }
 
-function compensation_unilevel(float $volume, int $level, int $rank): array
+function compensation_unilevel(float $volume, int $level, int $rank, ?array $rules = null): array
 {
-    $rule = compensation_plan_rules()['unilevel'][$level] ?? null;
+    $rules ??= compensation_plan_rules();
+    $rule = $rules['unilevel'][$level] ?? null;
     $qualified = $rule !== null && $rank >= (int)$rule['minimum_rank'] && $volume > 0;
     $rate = $rule === null ? 0.0 : (float)$rule['rate'];
     return [
@@ -177,9 +287,10 @@ function compensation_unilevel(float $volume, int $level, int $rank): array
     ];
 }
 
-function compensation_leadership_match(float $sourceAward, int $uplineLevel, int $uplineRank): array
+function compensation_leadership_match(float $sourceAward, int $uplineLevel, int $uplineRank, ?array $rules = null): array
 {
-    $rule = compensation_plan_rules()['leadership_match'][$uplineLevel] ?? null;
+    $rules ??= compensation_plan_rules();
+    $rule = $rules['leadership_match'][$uplineLevel] ?? null;
     $qualified = $rule !== null && $uplineRank >= (int)$rule['minimum_rank'] && $sourceAward > 0;
     $rate = $rule === null ? 0.0 : (float)$rule['rate'];
     return [
@@ -189,9 +300,10 @@ function compensation_leadership_match(float $sourceAward, int $uplineLevel, int
     ];
 }
 
-function compensation_rank_award(int $rank): array
+function compensation_rank_award(int $rank, ?array $rules = null): array
 {
-    $award = compensation_plan_rules()['rank_awards'][$rank] ?? null;
+    $rules ??= compensation_plan_rules();
+    $award = $rules['rank_awards'][$rank] ?? null;
     return $award === null
         ? ['qualified' => false, 'rank' => $rank, 'name' => '', 'award' => 0.0]
         : ['qualified' => true, 'rank' => $rank, 'name' => $award['name'], 'award' => (float)$award['amount']];
@@ -199,9 +311,9 @@ function compensation_rank_award(int $rank): array
 
 /* Allocate the two-percent monthly pool by rank shares and reconcile every
  * cent. $qualifiedRanks is rank_id => number of qualified members. */
-function compensation_global_leadership_pool(float $businessVolume, array $qualifiedRanks): array
+function compensation_global_leadership_pool(float $businessVolume, array $qualifiedRanks, ?array $rules = null): array
 {
-    $rules = compensation_plan_rules();
+    $rules ??= compensation_plan_rules();
     $poolCents = (int)round(max(0.0, $businessVolume) * $rules['global_leadership_pool_rate'] * 100);
     $units = 0;
     foreach ($rules['global_leadership_weights'] as $rank => $weight) {

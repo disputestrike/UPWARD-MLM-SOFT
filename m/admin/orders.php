@@ -18,44 +18,22 @@ if (($_GET['export'] ?? '') === 'csv') {
 }
 
 $id = trim($_GET['id'] ?? '');
-$msg = '';
+$msg = '';$msgOk=true;
 if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['act']??'')==='status') {
   $canFulfil = admin_role_allows(['fulfilment','admin']) || !admin_operator_auth_requested();
   if (!$canFulfil) {
     http_response_code(403);
-    $msg='Your operator role is read-only for fulfilment.';
+    $msg='Your operator role is read-only for fulfilment.';$msgOk=false;
   } elseif (csrf_ok($_POST['csrf']??'')) {
     $allowed=['reserved','processing','paid','shipped','delivered','cancelled','refunded'];
     $ns=in_array(($_POST['status']??''),$allowed,true)?$_POST['status']:''; $oid=(int)($_POST['oid']??0);
     $tn=trim($_POST['tracking_number']??''); $car=trim($_POST['carrier']??'');
-    $statusUpdated=false;
     if($ns!=='' && $oid>0){ $l=db();
-      $lock=mysqli_prepare($l,"SELECT ref,status FROM m_orders WHERE id=? LIMIT 1");
-      mysqli_stmt_bind_param($lock,'i',$oid); mysqli_stmt_execute($lock);
-      $existing=mysqli_fetch_assoc(mysqli_stmt_get_result($lock));
-      if(!$existing){
-        $msg='Order not found.';
-      } elseif(!order_transition_allowed($existing['status'],$ns)){
-        $msg='Blocked: financial states are provider-controlled and fulfilment states cannot move backward.';
-      } else {
-        $shipd = ($ns==='shipped') ? date('Y-m-d H:i:s') : null;
-        $st=mysqli_prepare($l,"UPDATE m_orders SET status=?,tracking_number=?,carrier=?,shipped_at=COALESCE(shipped_at,?),row_version=row_version+1 WHERE id=?");
-        mysqli_stmt_bind_param($st,'ssssi',$ns,$tn,$car,$shipd,$oid);
-        @mysqli_stmt_execute($st);
-        $statusUpdated=true;
-        $msg='Order updated to "'.$ns.'".';
-        if($existing['status']!==$ns){
-          $actorId=admin_operator_id() ?: 'legacy-admin';
-          $audit=mysqli_prepare($l,"INSERT INTO m_order_state_events
-            (order_ref,from_status,to_status,reason,actor_type,actor_id)
-            VALUES (?,?,?,'fulfilment_update','admin',?)");
-          mysqli_stmt_bind_param($audit,'ssss',$existing['ref'],$existing['status'],$ns,$actorId);
-          @mysqli_stmt_execute($audit);
-        }
-      }
-      if($statusUpdated && $ns==='shipped' && $tn!==''){ @include_once __DIR__.'/../inc/mailer.php';
+      $result=$l?order_fulfillment_update($l,$oid,$ns,$car,$tn,admin_operator_id() ?: 'legacy-admin'):['ok'=>false,'message'=>'Database unavailable.'];
+      $msg=(string)$result['message'];$msgOk=!empty($result['ok']);
+      if(!empty($result['ok']) && !empty($result['status_changed']) && $ns==='shipped'){ @include_once __DIR__.'/../inc/mailer.php';
         if(function_exists('mail_enqueue') && function_exists('email_layout')){
-          $oq=mysqli_query($l,"SELECT ref,email,name FROM m_orders WHERE id=".(int)$oid." LIMIT 1"); $od=$oq?mysqli_fetch_assoc($oq):null;
+          $od=$result['order']??null;
           if($od && filter_var($od['email'],FILTER_VALIDATE_EMAIL)){
             $u=function_exists('app_url')?app_url():'';
             $body='<p>Great news'.($od['name']?(', '.esc(explode(' ',$od['name'])[0])):'').' &mdash; your Upward order <b>'.esc($od['ref']).'</b> is on its way!</p><p style="margin:10px 0"><b>Carrier:</b> '.esc($car).'<br><b>Tracking:</b> '.esc($tn).'</p>';
@@ -66,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['act']??'')==='status') {
         }
       }
     }
-  } else { $msg='Session expired — please retry.'; }
+  } else { $msg='Session expired — please retry.';$msgOk=false; }
 }
 
 admin_head('Orders', 'orders');
@@ -132,7 +110,7 @@ if ($id !== '') {
 
   <div class="adm-panel">
     <h2 class="adm-panel-h">Fulfilment</h2>
-    <?php if($msg) echo '<div class="auth-alert adm-ok" style="margin-bottom:.8rem">'.esc($msg).'</div>'; ?>
+    <?php if($msg) echo '<div class="auth-alert'.($msgOk?' adm-ok':'').'" style="margin-bottom:.8rem">'.esc($msg).'</div>'; ?>
     <?php $canFulfil = admin_role_allows(['fulfilment','admin']) || !admin_operator_auth_requested(); ?>
     <?php if ($canFulfil): ?>
     <form method="post" action="/m/admin/orders.php?id=<?= esc($order['ref']) ?>" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">

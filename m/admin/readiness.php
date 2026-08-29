@@ -4,6 +4,8 @@ require_once __DIR__.'/inc.php';
 require_once __DIR__.'/../inc/mailer.php';
 require_once __DIR__.'/../inc/commission.php';
 require_once __DIR__.'/../inc/challenges.php';
+require_once __DIR__.'/../inc/compensation_plan.php';
+require_once __DIR__.'/../inc/compensation_operations.php';
 admin_guard();
 
 function readiness_present($name){
@@ -38,6 +40,15 @@ $marketingOperators = count(array_filter($operators, static function($operator){
 }));
 $publicIds = public_product_ids();
 $availableProducts = $publicIds ? products('WHERE product_id IN ('.implode(',', array_map('intval', $publicIds)).')') : [];
+$publishedProducts = array_filter(catalog_publications(true), static function($publication){
+  return (string)($publication['publication_status'] ?? '') === 'published';
+});
+$publishedCatalogValid = count($publishedProducts) > 0;
+foreach (array_keys($publishedProducts) as $productId) {
+  $rows = products('WHERE product_id='.(int)$productId);
+  if (count($rows) !== 1) { $publishedCatalogValid = false; break; }
+}
+$catalogReady = $publishedCatalogValid || (count($publicIds) > 0 && count($availableProducts) === count($publicIds));
 $appUrl = canonical_base_url();
 $appParts = $appUrl === '' ? false : parse_url($appUrl);
 $appHttps = is_array($appParts) && strtolower((string)($appParts['scheme'] ?? '')) === 'https';
@@ -45,6 +56,19 @@ $appSecretReady = strlen((string)(getenv('APP_SECRET') ?: '')) >= 32;
 $ledgerLiability = (float)a_scalar("SELECT COALESCE(SUM(liability_delta),0) FROM m_partner_ledger");
 $projectionLiability = (float)a_scalar("SELECT COALESCE(SUM(available+reserved),0) FROM m_partner_balances");
 $ledgerReconciled = abs($ledgerLiability - $projectionLiability) < 0.005;
+$mlmLedgerLiability = (float)a_scalar("SELECT COALESCE(SUM(liability_delta),0) FROM m_compensation_ledger");
+$mlmProjectionLiability = (float)a_scalar("SELECT COALESCE(SUM(held+available+reserved),0) FROM m_compensation_balances");
+$mlmLedgerReconciled = abs($mlmLedgerLiability - $mlmProjectionLiability) < 0.005;
+$legacyRun = a_rows("SELECT status,source_digest,target_digest,exception_count FROM m_legacy_import_runs ORDER BY id DESC LIMIT 1");
+$legacyReconciled = !empty($legacyRun)
+  && (string)$legacyRun[0]['status'] === 'reconciled'
+  && (int)$legacyRun[0]['exception_count'] === 0
+  && hash_equals((string)$legacyRun[0]['source_digest'], (string)$legacyRun[0]['target_digest']);
+$builtInPlanValid = false;
+try {
+  compensation_plan_validate(compensation_plan_rules());
+  $builtInPlanValid = true;
+} catch (Throwable $ignored) {}
 
 $publicChecks = [
   readiness_check('Managed database', $db && @mysqli_ping($db), 'reachable'),
@@ -54,7 +78,7 @@ $publicChecks = [
 ];
 $commerceChecks = [
   readiness_check('Named operator control', count($operators) >= 2 && $financeOperators >= 2, '2+ finance/admin-capable named operators'),
-  readiness_check('Approved catalog allowlist', count($publicIds) > 0 && count($availableProducts) === count($publicIds), 'every allowlisted product is active and priced'),
+  readiness_check('Approved published catalog', $catalogReady, 'at least one valid publication snapshot or complete legacy allowlist'),
   readiness_check('Product evidence', readiness_present('PRODUCT_APPROVAL_REF'), 'PRODUCT_APPROVAL_REF'),
   readiness_check('Claims approval', readiness_present('CLAIMS_APPROVAL_REF'), 'CLAIMS_APPROVAL_REF'),
   readiness_check('Unit economics', readiness_present('PRICING_APPROVAL_REF'), 'PRICING_APPROVAL_REF'),
@@ -86,6 +110,14 @@ $payoutChecks = [
   readiness_check('Payout provider and tax approval', readiness_present('PAYOUT_APPROVAL_REF'), 'PAYOUT_APPROVAL_REF'),
   readiness_check('Immutable ledger reconciliation', $ledgerReconciled, 'ledger liability equals balance projection'),
 ];
+$mlmChecks = [
+  readiness_check('Preserved people and genealogy', $legacyReconciled, 'latest import reconciled; source digest equals target digest; zero exceptions'),
+  readiness_check('Validated compensation plan', $builtInPlanValid, 'versioned rules pass structural and rate validation'),
+  readiness_check('Two-person finance control', $financeOperators >= 2, '2+ finance/admin-capable named operators'),
+  readiness_check('Compensation ledger reconciliation', $mlmLedgerReconciled, 'MLM ledger liability equals held + available + reserved balances'),
+  readiness_check('Payout minimum', compensation_payout_min() > 0, 'COMPENSATION_PAYOUT_MIN; defaults to 50'),
+  readiness_check('Payout provider and tax approval', readiness_present('PAYOUT_APPROVAL_REF'), 'PAYOUT_APPROVAL_REF'),
+];
 $subscriptionChecks = [
   readiness_check('Recurring-billing approval', readiness_present('SUBSCRIPTION_APPROVAL_REF'), 'cancellation, notices, provider, and support evidence'),
   readiness_check('Approved recurring price', readiness_present('SUBSCRIPTION_PRICING_APPROVAL_REF'), 'SUBSCRIPTION_PRICING_APPROVAL_REF'),
@@ -108,6 +140,8 @@ $capabilities = [
   ['name'=>'Partner applications', 'ready'=>readiness_all($partnerChecks), 'active'=>readiness_flag('PARTNER_APPLICATIONS_ENABLED'), 'flags'=>'PARTNER_APPLICATIONS_ENABLED'],
   ['name'=>'Approved partners', 'ready'=>readiness_all($partnerChecks), 'active'=>readiness_flag('PARTNER_PROGRAM_ENABLED') && readiness_flag('COMMISSIONS_ENABLED'), 'flags'=>'PARTNER_PROGRAM_ENABLED + COMMISSIONS_ENABLED'],
   ['name'=>'Partner payouts', 'ready'=>readiness_all($payoutChecks), 'active'=>readiness_flag('PAYOUTS_ENABLED'), 'flags'=>'PAYOUTS_ENABLED'],
+  ['name'=>'MLM weekly compensation', 'ready'=>readiness_all($mlmChecks), 'active'=>readiness_flag('COMMISSIONS_ENABLED'), 'flags'=>'COMMISSIONS_ENABLED'],
+  ['name'=>'MLM payout operations', 'ready'=>readiness_all($mlmChecks), 'active'=>readiness_flag('COMMISSIONS_ENABLED') && readiness_flag('PAYOUTS_ENABLED'), 'flags'=>'COMMISSIONS_ENABLED + PAYOUTS_ENABLED'],
   ['name'=>'Subscriptions', 'ready'=>readiness_all($subscriptionChecks), 'active'=>readiness_flag('SUBSCRIPTIONS_ENABLED'), 'flags'=>'SUBSCRIPTIONS_ENABLED'],
   ['name'=>'Free challenges', 'ready'=>readiness_all($challengeChecks), 'active'=>challenges_enabled() && challenge_enrollment_enabled(), 'flags'=>'CHALLENGES_ENABLED + CHALLENGE_ENROLLMENT_ENABLED'],
   ['name'=>'Challenge community', 'ready'=>readiness_all($challengeChecks), 'active'=>challenge_community_enabled(), 'flags'=>'CHALLENGE_COMMUNITY_ENABLED'],
@@ -142,6 +176,7 @@ admin_pagehead('Release readiness', 'Evidence and activation are separate. This 
   <?php readiness_render_checks('Lifecycle email', $emailChecks); ?>
   <?php readiness_render_checks('Approved partners', $partnerChecks); ?>
   <?php readiness_render_checks('Partner payouts', $payoutChecks); ?>
+  <?php readiness_render_checks('MLM compensation and payouts', $mlmChecks); ?>
   <?php readiness_render_checks('Subscriptions', $subscriptionChecks); ?>
   <?php readiness_render_checks('Challenges', $challengeChecks); ?>
 </div>

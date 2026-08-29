@@ -8,6 +8,7 @@ require __DIR__.'/inc/auth.php';
 require __DIR__.'/inc/pay.php';
 require __DIR__.'/inc/orders.php';
 require __DIR__.'/inc/payments.php';
+require_once __DIR__.'/inc/person_auth.php';
 
 public_storefront_guard();
 header('Content-Type: application/json; charset=utf-8');
@@ -37,7 +38,8 @@ $action = (string)($_GET['action'] ?? '');
 
 if ($action === 'create') {
   $current = current_user();
-  $email = strtolower(trim((string)($_POST['email'] ?? ($current['email'] ?? ''))));
+  $businessPerson = business_current_person();
+  $email = strtolower(trim((string)($_POST['email'] ?? ($businessPerson['canonical_email'] ?? ($current['email'] ?? '')))));
   $name = trim((string)($_POST['fname'] ?? '').' '.(string)($_POST['lname'] ?? ''));
   $line1 = trim((string)($_POST['address'] ?? ''));
   $city = trim((string)($_POST['city'] ?? ''));
@@ -63,7 +65,8 @@ if ($action === 'create') {
     'city'=>substr($city, 0, 120),
     'state'=>$state,
     'zip'=>$zip,
-    'user_id'=>(string)($current['user_id'] ?? ''),
+    'user_id'=>$businessPerson ? (string)$businessPerson['legacy_distributor_id'] : (string)($current['user_id'] ?? ''),
+    'purchaser_person_ref'=>$businessPerson ? (string)$businessPerson['person_ref'] : '',
     'marketing'=>!empty($_POST['marketing']),
   ];
   $intent = payment_intent_create($totals, $customer);

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+php tests/lint_test.php
+php tests/unit_test.php
+php tests/payment_integrity_test.php
+php tests/admin_access_test.php
+php tests/launch_test.php
+php tests/brand_v2_test.php
+php tests/original_compensation_weekly_simulation.php
+php tests/security_invariants.php
+
+if git grep -I -n \
+  -e 'root@max05' \
+  -e 'upward-admin-2026' \
+  -e 'upward-load-2026' \
+  -e 'upward-default-secret-change-me' \
+  -- . ':!tests/security_invariants.php' ':!tests/ci_static.sh'; then
+  echo 'A known compromised/default credential was found.'
+  exit 1
+fi
+
+unexpected="$(git ls-files '*.sql' | grep -v '^docker/initdb/00-init.sql$' || true)"
+if [ -n "${unexpected}" ]; then
+  echo 'Unexpected tracked SQL files:'
+  echo "${unexpected}"
+  exit 1
+fi

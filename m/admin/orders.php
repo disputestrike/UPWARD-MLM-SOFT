@@ -10,9 +10,9 @@ if (($_GET['export'] ?? '') === 'csv') {
   header('Content-Type: text/csv; charset=utf-8');
   header('Content-Disposition: attachment; filename="upward-orders-'.date('Ymd').'.csv"');
   $out = fopen('php://output', 'w');
-  fputcsv($out, ['ref','status','email','name','subtotal','discount','shipping','tax','total','code','subscription','source','utm_source','utm_campaign','created_at']);
-  if ($l && ($q = @mysqli_query($l, "SELECT ref,status,email,name,subtotal,discount,shipping,tax,total,code,is_subscription,source,utm_source,utm_campaign,created_at FROM m_orders ORDER BY id DESC"))) {
-    while ($r = mysqli_fetch_assoc($q)) fputcsv($out, [$r['ref'],$r['status'],$r['email'],$r['name'],$r['subtotal'],$r['discount'],$r['shipping'],$r['tax'],$r['total'],$r['code'],$r['is_subscription'],$r['source'],$r['utm_source'],$r['utm_campaign'],$r['created_at']]);
+  fputcsv($out, ['ref','status','payment_status','email','name','member_id','subtotal','commissionable_sales','commissionable_bv','discount','shipping','tax','total','currency','provider','capture_id','carrier','tracking_number','subscription','source','utm_source','utm_campaign','paid_at','created_at']);
+  if ($l && ($q = @mysqli_query($l, "SELECT ref,status,payment_status,email,name,user_id,subtotal,commissionable_subtotal,commissionable_bv,discount,shipping,tax,total,currency,payment_provider,paypal_capture_id,carrier,tracking_number,is_subscription,source,utm_source,utm_campaign,paid_at,created_at FROM m_orders ORDER BY id DESC"))) {
+    while ($r = mysqli_fetch_assoc($q)) fputcsv($out, array_values($r));
   }
   fclose($out); exit;
 }
@@ -94,7 +94,7 @@ if ($id !== '') {
   }
 
   $items = [];
-  $st = mysqli_prepare($l, "SELECT product_id,name,qty,price,is_sub FROM m_order_items WHERE order_id=? ORDER BY id ASC");
+  $st = mysqli_prepare($l, "SELECT product_id,name,qty,price,unit_bv,line_bv,net_line_sales,is_sub FROM m_order_items WHERE order_id=? ORDER BY id ASC");
   $oid = (int)$order['id']; mysqli_stmt_bind_param($st, 'i', $oid); mysqli_stmt_execute($st);
   $res = mysqli_stmt_get_result($st); while ($x = mysqli_fetch_assoc($res)) $items[] = $x;
 
@@ -116,9 +116,13 @@ if ($id !== '') {
       <h2 class="adm-panel-h">Summary</h2>
       <table class="adm-table kv">
         <tr><td>Status</td><td class="r"><?= a_pill($order['status']) ?></td></tr>
+        <tr><td>Payment</td><td class="r"><?= a_pill($order['payment_status']) ?></td></tr>
+        <tr><td>Provider capture</td><td class="r"><?= esc($order['paypal_capture_id']?:'—') ?></td></tr>
         <tr><td>Source</td><td class="r"><?= esc($order['source']) ?></td></tr>
         <tr><td>Subscription</td><td class="r"><?= ((int)$order['is_subscription'])? 'Yes' : 'No' ?></td></tr>
         <tr><td>Subtotal</td><td class="r"><?= money($order['subtotal']) ?></td></tr>
+        <tr><td>Commissionable sales</td><td class="r"><?= money($order['commissionable_subtotal']) ?></td></tr>
+        <tr><td>Commissionable BV</td><td class="r"><?= number_format((float)$order['commissionable_bv'],4) ?></td></tr>
         <tr><td>Discount<?= $order['code']? ' ('.esc($order['code']).')' : '' ?></td><td class="r">−<?= money($order['discount']) ?></td></tr>
         <tr><td>Shipping</td><td class="r"><?= ((float)$order['shipping']==0)? 'FREE' : money($order['shipping']) ?></td></tr>
         <tr class="grand"><td>Total</td><td class="r"><?= money($order['total']) ?></td></tr>
@@ -149,15 +153,16 @@ if ($id !== '') {
   <div class="adm-panel">
     <h2 class="adm-panel-h">Items</h2>
     <table class="adm-table">
-      <thead><tr><th>Product</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Line</th></tr></thead>
+      <thead><tr><th>Product</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Unit BV</th><th class="r">Line BV</th><th class="r">Net sales</th><th class="r">Line</th></tr></thead>
       <tbody>
       <?php if (!$items): ?>
-        <tr><td colspan="4" class="adm-empty">No line items recorded for this order.</td></tr>
+        <tr><td colspan="7" class="adm-empty">No line items recorded for this order.</td></tr>
       <?php else: foreach ($items as $it): ?>
         <tr>
           <td><?= esc($it['name']) ?><?= ((int)$it['is_sub'])? ' <span class="apill ok">Subscribe &amp; Save</span>' : '' ?> <span class="adm-muted">#<?= (int)$it['product_id'] ?></span></td>
           <td class="r"><?= (int)$it['qty'] ?></td>
           <td class="r"><?= money($it['price']) ?></td>
+          <td class="r"><?= number_format((float)$it['unit_bv'],4) ?></td><td class="r"><?= number_format((float)$it['line_bv'],4) ?></td><td class="r"><?= money($it['net_line_sales']) ?></td>
           <td class="r"><?= money((float)$it['price'] * (int)$it['qty']) ?></td>
         </tr>
       <?php endforeach; endif; ?>
@@ -172,6 +177,7 @@ if ($id !== '') {
 $orders = a_rows("SELECT id,ref,email,name,total,status,source,is_subscription,created_at FROM m_orders ORDER BY id DESC LIMIT 300");
 admin_pagehead('Orders', count($orders).' most recent (newest first).');
 ?>
+<p style="margin:-6px 0 16px"><a class="btn btn-out" href="?export=csv">Download operational order CSV</a> <a class="btn btn-teal" href="/m/admin/order-entry.php">Enter support order</a></p>
 <div class="adm-panel">
   <table class="adm-table">
     <thead><tr><th>Ref</th><th>Customer</th><th>Source</th><th>Sub</th><th>Status</th><th class="r">Total</th><th class="r">When</th></tr></thead>

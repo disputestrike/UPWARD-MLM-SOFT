@@ -48,6 +48,7 @@ for test in \
   compensation_close_integration_test.php \
   business_center_integration_test.php \
   catalog_publication_integration_test.php \
+  fulfillment_integration_test.php \
   customer_account_integration_test.php; do
   run_app php "/workspace/tests/${test}"
 done

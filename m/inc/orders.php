@@ -25,6 +25,50 @@ function order_transition_allowed($current, $next){
   return in_array($next, $allowed[$current]??[], true);
 }
 
+/* Atomically update fulfilment state, shipment metadata, and its audit event.
+   Payment/refund states remain provider-controlled through the transition map. */
+function order_fulfillment_update(mysqli $db, int $orderId, string $nextStatus, string $carrier, string $trackingNumber, string $operatorId): array {
+  $nextStatus=strtolower(trim($nextStatus));
+  $carrier=trim($carrier); $trackingNumber=trim($trackingNumber); $operatorId=trim($operatorId);
+  $statuses=['reserved','processing','paid','shipped','delivered','cancelled','refunded'];
+  if($orderId<=0 || !in_array($nextStatus,$statuses,true))return['ok'=>false,'message'=>'Invalid order or status.'];
+  if($operatorId==='')$operatorId='legacy-admin';
+  if(strlen($carrier)>60 || strlen($trackingNumber)>120 || strlen($operatorId)>110)return['ok'=>false,'message'=>'Carrier, tracking number, or operator ID is too long.'];
+  if($nextStatus==='shipped' && ($carrier==='' || $trackingNumber===''))return['ok'=>false,'message'=>'Carrier and tracking number are required before an order can be marked shipped.'];
+  if(!$db->begin_transaction())return['ok'=>false,'message'=>'Could not start the fulfilment update.'];
+  try{
+    $lock=$db->prepare('SELECT id,ref,status,email,name,carrier,tracking_number,shipped_at FROM m_orders WHERE id=? LIMIT 1 FOR UPDATE');
+    if(!$lock)throw new RuntimeException('fulfilment_prepare_failed');
+    $lock->bind_param('i',$orderId);
+    if(!$lock->execute())throw new RuntimeException('fulfilment_lock_failed');
+    $order=$lock->get_result()->fetch_assoc();
+    if(!$order)throw new RuntimeException('fulfilment_order_missing');
+    $current=(string)$order['status'];
+    if(!order_transition_allowed($current,$nextStatus))throw new RuntimeException('fulfilment_transition_blocked');
+    $changed=$current!==$nextStatus;
+    $update=$db->prepare("UPDATE m_orders SET status=?,tracking_number=?,carrier=?,shipped_at=CASE WHEN ?='shipped' THEN COALESCE(shipped_at,NOW()) ELSE shipped_at END,row_version=row_version+1 WHERE id=?");
+    if(!$update)throw new RuntimeException('fulfilment_update_prepare_failed');
+    $update->bind_param('ssssi',$nextStatus,$trackingNumber,$carrier,$nextStatus,$orderId);
+    if(!$update->execute() || $update->affected_rows!==1)throw new RuntimeException('fulfilment_update_failed');
+    if($changed){
+      $audit=$db->prepare("INSERT INTO m_order_state_events (order_ref,from_status,to_status,reason,actor_type,actor_id) VALUES (?,?,?,'fulfilment_update','admin',?)");
+      if(!$audit)throw new RuntimeException('fulfilment_audit_prepare_failed');
+      $audit->bind_param('ssss',$order['ref'],$current,$nextStatus,$operatorId);
+      if(!$audit->execute())throw new RuntimeException('fulfilment_audit_failed');
+    }
+    if(!$db->commit())throw new RuntimeException('fulfilment_commit_failed');
+    $order['status']=$nextStatus; $order['carrier']=$carrier; $order['tracking_number']=$trackingNumber;
+    return['ok'=>true,'message'=>'Order updated to "'.$nextStatus.'".','order'=>$order,'status_changed'=>$changed];
+  }catch(Throwable $error){
+    @$db->rollback();
+    $messages=[
+      'fulfilment_order_missing'=>'Order not found.',
+      'fulfilment_transition_blocked'=>'Blocked: financial states are provider-controlled and fulfilment states cannot move backward.',
+    ];
+    return['ok'=>false,'message'=>$messages[$error->getMessage()]??'The fulfilment update could not be saved. Nothing was changed.'];
+  }
+}
+
 /* Sales tax: home-state nexus model. Set TAX_STATE (e.g. "TX") + TAX_RATE (e.g. "8.25")
    and orders shipping to that state get taxed on the discounted product total (not shipping).
    Both unset (the default) => 0 tax everywhere: identical behavior to before. */

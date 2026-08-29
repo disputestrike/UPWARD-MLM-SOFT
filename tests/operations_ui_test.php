@@ -1,0 +1,21 @@
+<?php
+declare(strict_types=1);
+
+$failures=0;
+function operations_check(string $name,bool $condition):void{global$failures;echo($condition?'PASS':'FAIL')." — {$name}\n";if(!$condition)$failures++;}
+
+$products=(string)file_get_contents(__DIR__.'/../m/admin/products.php');
+$orders=(string)file_get_contents(__DIR__.'/../m/admin/orders.php');
+$orderCore=(string)file_get_contents(__DIR__.'/../m/inc/orders.php');
+
+operations_check('admin can add draft products',str_contains($products,'Add draft product')&&str_contains($products,'name="image_file"'));
+operations_check('admin can preview, replace, or remove a product image',str_contains($products,'Current product image')&&str_contains($products,'name="remove_image"')&&str_contains($products,'Replacement image'));
+operations_check('admin publishes catalog changes to website and ordering',str_contains($products,'Publish to website &amp; ordering')&&str_contains($products,"publication_status='published'"));
+operations_check('admin retires products while retaining history',str_contains($products,'Historical orders stay intact')&&str_contains($products,"publication_status='retired'"));
+operations_check('orders expose carrier and tracking controls',str_contains($orders,'name="carrier"')&&str_contains($orders,'name="tracking_number"'));
+operations_check('orders support operational CSV export',str_contains($orders,'upward-orders-')&&str_contains($orders,"(\$_GET['export'] ?? '') === 'csv'"));
+operations_check('admin uses the atomic fulfillment service',str_contains($orders,'order_fulfillment_update(')&&str_contains($orderCore,'FOR UPDATE')&&str_contains($orderCore,"fulfilment_audit_failed"));
+operations_check('shipment notifications only follow a committed state change',str_contains($orders,"!empty(\$result['status_changed'])")&&str_contains($orders,"\$ns==='shipped'"));
+
+echo$failures===0?"\nOPERATIONS UI PASS\n":"\n{$failures} OPERATIONS UI FAILURE(S)\n";
+exit($failures===0?0:1);

@@ -52,9 +52,10 @@ RUN chown -R root:root /var/www/html \
  && chmod -R a-w /var/www/html \
  && chown -R root:root /opt/upward \
  && chmod -R a-w /opt/upward \
- && mkdir -p /var/www/data/product-images \
+ && mkdir -p /var/www/data/product-images /var/www/data/manual-payments \
  && chown -R www-data:www-data /var/www/data
 ENV UPLOAD_DIR=/var/www/data/product-images
+ENV MANUAL_PAYMENT_UPLOAD_DIR=/var/www/data/manual-payments
 
 # Robust runtime port binding: rebind Apache to Railway's injected $PORT, then run.
 COPY start.sh /usr/local/bin/start.sh

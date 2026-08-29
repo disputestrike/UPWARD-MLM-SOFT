@@ -3,6 +3,7 @@
    Pulls the storefront auth layer (session, db(), esc(), money(), csrf_token/csrf_ok).
    Every NON-LOGIN admin page must call admin_guard() as its first statement. */
 require_once __DIR__.'/../inc/auth.php';
+require_once __DIR__.'/../inc/totp.php';
 
 /* Gate: only a logged-in admin (separate session flag, NOT a customer login) may proceed. */
 function admin_guard(){
@@ -11,15 +12,16 @@ function admin_guard(){
   $last = (int)($_SESSION['m_admin_last_seen'] ?? 0);
   $born = (int)($_SESSION['m_admin_authenticated_at'] ?? 0);
   if ($last < $now - 1800 || $born < $now - 43200) {
-    unset($_SESSION['m_admin'], $_SESSION['m_admin_last_seen'], $_SESSION['m_admin_authenticated_at'], $_SESSION['m_admin_operator_id'], $_SESSION['m_admin_role'], $_SESSION['m_admin_email']);
+    unset($_SESSION['m_admin'], $_SESSION['m_admin_last_seen'], $_SESSION['m_admin_authenticated_at'], $_SESSION['m_admin_operator_id'], $_SESSION['m_admin_role'], $_SESSION['m_admin_email'], $_SESSION['m_admin_session_version']);
     header('Location: /m/admin/index.php?expired=1'); exit;
   }
   if (admin_operator_auth_requested()) {
     $operator = admin_operator_by_id((string)($_SESSION['m_admin_operator_id'] ?? ''));
     if (!$operator ||
         !hash_equals($operator['role'], (string)($_SESSION['m_admin_role'] ?? '')) ||
-        !hash_equals($operator['email'], (string)($_SESSION['m_admin_email'] ?? ''))) {
-      unset($_SESSION['m_admin'], $_SESSION['m_admin_last_seen'], $_SESSION['m_admin_authenticated_at'], $_SESSION['m_admin_operator_id'], $_SESSION['m_admin_role'], $_SESSION['m_admin_email']);
+        !hash_equals($operator['email'], (string)($_SESSION['m_admin_email'] ?? '')) ||
+        (int)($operator['session_version']??1) !== (int)($_SESSION['m_admin_session_version']??1)) {
+      unset($_SESSION['m_admin'], $_SESSION['m_admin_last_seen'], $_SESSION['m_admin_authenticated_at'], $_SESSION['m_admin_operator_id'], $_SESSION['m_admin_role'], $_SESSION['m_admin_email'], $_SESSION['m_admin_session_version']);
       header('Location: /m/admin/index.php?revoked=1'); exit;
     }
     $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? $_SERVER['PHP_SELF'] ?? ''));
@@ -61,22 +63,32 @@ function admin_operators_parse($raw){
     $info = $hash === '' ? [] : password_get_info($hash);
     if ($id === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || empty($info['algo'])) return [];
     if (isset($seenIds[$id]) || isset($seenEmails[$email])) return [];
-    if (!in_array($role, ['viewer','support','fulfilment','finance','marketing','admin'], true)) return [];
-    $operators[] = ['id'=>$id,'email'=>$email,'password_hash'=>$hash,'role'=>$role];
+    if (!in_array($role, ['viewer','support','fulfilment','stockist','finance','marketing','admin'], true)) return [];
+    $operators[] = ['id'=>$id,'email'=>$email,'password_hash'=>$hash,'role'=>$role,'warehouse_scope'=>(string)($operator['warehouse_scope']??''),'session_version'=>1,'source'=>'environment'];
     $seenIds[$id] = true;
     $seenEmails[$email] = true;
   }
   return $operators;
 }
+function admin_operator_table_ready(){
+  if(!class_exists('mysqli'))return false;
+  $db=db(); if(!$db)return false;
+  $q=@mysqli_query($db,"SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='m_admin_operators' LIMIT 1");
+  return $q && (bool)mysqli_fetch_row($q);
+}
+function admin_db_operators(){
+  if(!admin_operator_table_ready())return [];
+  $rows=[]; $db=db();
+  $q=@mysqli_query($db,"SELECT operator_id id,email,role,warehouse_scope,session_version,status FROM m_admin_operators WHERE status='active' ORDER BY id");
+  if($q)while($row=mysqli_fetch_assoc($q)){$row['source']='database';$rows[]=$row;}
+  return $rows;
+}
 function admin_operators(){
-  static $operators = null;
-  if ($operators === null) {
-    $operators = admin_operators_parse((string)(getenv('ADMIN_OPERATORS_JSON') ?: ''));
-  }
-  return $operators;
+  return array_merge(admin_operators_parse((string)(getenv('ADMIN_OPERATORS_JSON') ?: '')),admin_db_operators());
 }
 function admin_operator_auth_requested(){
-  return trim((string)(getenv('ADMIN_OPERATORS_JSON') ?: '')) !== '';
+  if(trim((string)(getenv('ADMIN_OPERATORS_JSON') ?: ''))!=='')return true;
+  return count(admin_db_operators())>0;
 }
 function admin_operator_auth_configured(){ return count(admin_operators()) > 0; }
 function admin_operator_by_id($id){
@@ -89,19 +101,33 @@ function admin_operator_by_id($id){
   }
   return null;
 }
-function admin_operator_verify($email,$candidate){
+function admin_operator_verify($email,$candidate,$otp=''){
   $email = strtolower(trim((string)$email));
   if (!is_string($candidate) || $candidate === '') return null;
-  foreach (admin_operators() as $operator) {
+  foreach (admin_operators_parse((string)(getenv('ADMIN_OPERATORS_JSON') ?: '')) as $operator) {
     if (hash_equals($operator['email'], $email) && password_verify($candidate, $operator['password_hash'])) {
       unset($operator['password_hash']);
       return $operator;
+    }
+  }
+  if(admin_operator_table_ready()){
+    $db=db(); $stmt=mysqli_prepare($db,"SELECT operator_id id,email,password_hash,role,warehouse_scope,mfa_secret_encrypted,session_version FROM m_admin_operators WHERE email=? AND status='active' LIMIT 1");
+    mysqli_stmt_bind_param($stmt,'s',$email); @mysqli_stmt_execute($stmt);
+    $operator=mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    if($operator && password_verify($candidate,(string)$operator['password_hash'])){
+      $secret=totp_secret_decrypt((string)$operator['mfa_secret_encrypted']);
+      if($secret!=='' && totp_verify($secret,$otp)){
+        $touch=mysqli_prepare($db,'UPDATE m_admin_operators SET last_login_at=NOW() WHERE operator_id=?');
+        mysqli_stmt_bind_param($touch,'s',$operator['id']); @mysqli_stmt_execute($touch);
+        unset($operator['password_hash'],$operator['mfa_secret_encrypted']); $operator['source']='database'; return $operator;
+      }
     }
   }
   return null;
 }
 function admin_operator_id(){ return (string)($_SESSION['m_admin_operator_id']??''); }
 function admin_operator_role(){ return (string)($_SESSION['m_admin_role']??'legacy'); }
+function admin_operator_warehouse_scope(){ $op=admin_operator_by_id(admin_operator_id()); return (string)($op['warehouse_scope']??''); }
 function admin_role_allows($roles){
   $roles = is_array($roles) ? $roles : [$roles];
   return admin_operator_id() !== '' && in_array(admin_operator_role(), $roles, true);
@@ -112,9 +138,10 @@ function admin_operator_route_allowed($script, $role){
   if ($role === 'admin') return true;
   $routes = [
     'viewer'=>['dashboard.php','readiness.php','operations.php'],
-    'support'=>['dashboard.php','readiness.php','orders.php','challenges.php','operations.php'],
-    'fulfilment'=>['dashboard.php','readiness.php','orders.php','order-entry.php','operations.php'],
-    'finance'=>['dashboard.php','readiness.php','finance.php','financial-actions.php','compensation.php','payouts.php','orders.php','operations.php'],
+    'support'=>['dashboard.php','readiness.php','orders.php','returns.php','challenges.php','operations.php'],
+    'fulfilment'=>['dashboard.php','readiness.php','orders.php','order-entry.php','warehouse.php','returns.php','operations.php'],
+    'stockist'=>['dashboard.php','readiness.php','orders.php','warehouse.php','operations.php'],
+    'finance'=>['dashboard.php','readiness.php','finance.php','financial-actions.php','manual-payments.php','manual-proof.php','returns.php','reconciliation.php','compensation.php','payouts.php','orders.php','operations.php'],
     'marketing'=>['dashboard.php','readiness.php','crm.php','challenges.php'],
   ];
   return in_array($script, $routes[$role]??[], true);
@@ -149,6 +176,11 @@ function a_nav(){
     'Partner earnings' => ['/m/admin/commission.php',  'commission'],
     'Payouts'       => ['/m/admin/payouts.php',         'payouts'],
     'Orders'        => ['/m/admin/orders.php',        'orders'],
+    'Warehouse'     => ['/m/admin/warehouse.php',     'warehouse'],
+    'Returns / RMA' => ['/m/admin/returns.php',       'returns'],
+    'Manual payments' => ['/m/admin/manual-payments.php', 'manual-payments'],
+    'Reconciliation' => ['/m/admin/reconciliation.php', 'reconciliation'],
+    'Admin users'   => ['/m/admin/admin-users.php',   'admin-users'],
     'Network & migration' => ['/m/admin/operations.php', 'operations'],
     'Enter order'   => ['/m/admin/order-entry.php',    'order-entry'],
     'Add distributor' => ['/m/admin/distributor-entry.php', 'distributor-entry'],

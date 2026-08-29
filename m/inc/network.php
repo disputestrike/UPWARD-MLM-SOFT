@@ -18,6 +18,9 @@ function network_enroll_distributor(mysqli $db, array $input, string $operator):
     if ($sponsor === '' || $parent === '' || !in_array($leg, ['L','R'], true)) return [false, 'Sponsor, binary parent, and L/R leg are required.'];
     if (!$db->begin_transaction()) return [false, 'Could not start enrollment.'];
     try {
+        $emailCheck = $db->prepare("SELECT 1 FROM m_people WHERE account_kind='distributor' AND canonical_email=? AND status='active' LIMIT 1 FOR UPDATE");
+        $emailCheck->bind_param('s', $email);$emailCheck->execute();
+        if ($emailCheck->get_result()->fetch_row()) throw new RuntimeException('That email already has an active distributor account.');
         foreach ([$sponsor, $parent] as $requiredId) {
             $check = $db->prepare("SELECT 1 FROM m_people WHERE legacy_distributor_id=? AND account_kind='distributor' AND status='active' LIMIT 1 FOR UPDATE");
             $check->bind_param('s', $requiredId);

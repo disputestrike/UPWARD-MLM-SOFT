@@ -10,14 +10,14 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   if(!(admin_role_allows(['fulfilment','admin'])||!admin_operator_auth_requested()))$error='Your role cannot enter orders.';
   elseif(!csrf_ok($_POST['csrf']??''))$error='Your session expired. Please retry.';
   else{
-    $memberId=trim((string)($_POST['member_id']??''));$email=strtolower(trim((string)($_POST['email']??'')));$name=trim((string)($_POST['name']??''));
-    if($memberId!==''){$lookup=$db->prepare("SELECT person_ref,canonical_email,display_name FROM m_people WHERE legacy_distributor_id=? OR legacy_customer_id=? LIMIT 1");$lookup->bind_param('ss',$memberId,$memberId);$lookup->execute();$person=$lookup->get_result()->fetch_assoc();if($person){$email=$person['canonical_email']?:$email;$name=$person['display_name']?:$name;}}
+    $memberId=trim((string)($_POST['member_id']??''));$email=strtolower(trim((string)($_POST['email']??'')));$name=trim((string)($_POST['name']??''));$personRef='';
+    if($memberId!==''){$lookup=$db->prepare("SELECT person_ref,canonical_email,display_name FROM m_people WHERE legacy_distributor_id=? OR legacy_customer_id=? LIMIT 1");$lookup->bind_param('ss',$memberId,$memberId);$lookup->execute();$person=$lookup->get_result()->fetch_assoc();if($person){$personRef=(string)$person['person_ref'];$email=$person['canonical_email']?:$email;$name=$person['display_name']?:$name;}}
     $productId=(int)($_POST['product_id']??0);$qty=max(1,min(20,(int)($_POST['qty']??1)));$product=product($productId);
     if(!$product||!catalog_product_row_available($product))$error='Choose an approved active product.';
     elseif(!filter_var($email,FILTER_VALIDATE_EMAIL))$error='A valid customer email is required.';
     else{
       $price=(float)$product['price'];$unitBv=max(0,(float)($product['bv']??0));$subtotal=round($price*$qty,2);$bv=round($unitBv*$qty,4);$shipping=shipping_for_subtotal($subtotal);
-      $input=['email'=>$email,'name'=>$name,'phone'=>'','address'=>'','user_id'=>$memberId,'items'=>[['product_id'=>$productId,'name'=>$product['product_name'],'qty'=>$qty,'price'=>$price,'sub'=>0,'line'=>$subtotal,'unit_bv'=>$unitBv,'line_bv'=>$bv,'net_line_sales'=>$subtotal]],'subtotal'=>$subtotal,'commissionable_subtotal'=>$subtotal,'commissionable_bv'=>$bv,'discount'=>0,'shipping'=>$shipping,'tax'=>0,'tax_state'=>'','total'=>$subtotal+$shipping,'code'=>'','is_subscription'=>0,'source'=>'admin_reserved','status'=>'reserved'];
+      $input=['email'=>$email,'name'=>$name,'phone'=>'','address'=>'','user_id'=>$memberId,'purchaser_person_ref'=>$personRef,'items'=>[['product_id'=>$productId,'name'=>$product['product_name'],'qty'=>$qty,'price'=>$price,'sub'=>0,'line'=>$subtotal,'unit_bv'=>$unitBv,'line_bv'=>$bv,'net_line_sales'=>$subtotal]],'subtotal'=>$subtotal,'commissionable_subtotal'=>$subtotal,'commissionable_bv'=>$bv,'discount'=>0,'shipping'=>$shipping,'tax'=>0,'tax_state'=>'','total'=>$subtotal+$shipping,'code'=>'','is_subscription'=>0,'source'=>'admin_reserved','status'=>'reserved'];
       $order=create_order($input);if($order){queue_order_confirmation($email,$name,$order['ref'],$input['items'],$input,false);$message='Reserved order '.$order['ref'].' entered. No payment was captured and no commission was created.';}else $error='The order could not be entered.';
     }
   }

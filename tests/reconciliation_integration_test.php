@@ -64,13 +64,21 @@ if (!$db) {
 if (!mysqli_query($db, "CREATE TABLE IF NOT EXISTS eshop_products (
     product_id INT NOT NULL PRIMARY KEY,
     product_name VARCHAR(190) NOT NULL DEFAULT '',
-    qty INT NOT NULL DEFAULT 0
+    price DECIMAL(14,2) NOT NULL DEFAULT 0,
+    points DECIMAL(14,4) NOT NULL DEFAULT 0,
+    bv DECIMAL(14,4) NOT NULL DEFAULT 0,
+    qty INT NOT NULL DEFAULT 0,
+    status VARCHAR(8) NOT NULL DEFAULT '1',
+    sku VARCHAR(80) NOT NULL DEFAULT '',
+    category VARCHAR(80) NOT NULL DEFAULT '',
+    description TEXT NOT NULL,
+    image VARCHAR(255) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")) {
     throw new RuntimeException('Could not create inventory fixture.');
 }
-mysqli_query($db, "INSERT INTO eshop_products (product_id,product_name,qty)
-    VALUES (900001,'Integration product',5)
-    ON DUPLICATE KEY UPDATE product_name=VALUES(product_name),qty=5");
+mysqli_query($db, "INSERT INTO eshop_products (product_id,product_name,price,points,bv,qty,status,sku,category,description,image)
+    VALUES (900001,'Integration product',9.99,35,35,5,'1','INTEGRATION-900001','test','Integration fixture','')
+    ON DUPLICATE KEY UPDATE product_name=VALUES(product_name),price=VALUES(price),points=VALUES(points),bv=VALUES(bv),qty=5,status='1'");
 
 $customer = [
     'email'=>'integration@example.test',
@@ -248,6 +256,48 @@ reconciliation_check(
     'dispute moves payment into quarantined state',
     reconciliation_scalar($db, "SELECT payment_status FROM m_orders WHERE ref='".mysqli_real_escape_string($db, $orderRef)."'") === 'disputed'
 );
+
+/* Prove the complete distributor path: paid order identity -> sponsor -> personal
+ * and binary volume facts. Weekly close consumes these same immutable facts. */
+$networkDigest = hash('sha256', 'payment-network-integration');
+mysqli_query($db, "DELETE FROM m_binary_closure WHERE member_id='PAY-BUYER'");
+mysqli_query($db, "DELETE FROM m_sponsor_relationships WHERE member_id='PAY-BUYER'");
+mysqli_query($db, "DELETE FROM m_people WHERE legacy_distributor_id IN ('PAY-BUYER','PAY-SPONSOR')");
+foreach ([['PAY-BUYER','Buyer'],['PAY-SPONSOR','Sponsor']] as [$memberId,$displayName]) {
+    $personRef = 'dist-'.substr(hash('sha256', $memberId), 0, 32);
+    $email = strtolower($memberId).'@example.test';
+    $emailHash = hash('sha256', $email);
+    $stmt = $db->prepare("INSERT INTO m_people (person_ref,account_kind,legacy_distributor_id,canonical_email,email_sha256,display_name,commission_eligible,status,source_record_sha256) VALUES (?,'distributor',?,?,?,?,1,'active',?)");
+    $stmt->bind_param('ssssss', $personRef, $memberId, $email, $emailHash, $displayName, $networkDigest);
+    $stmt->execute();
+}
+mysqli_query($db, "INSERT INTO m_sponsor_relationships (member_id,sponsor_id,source_row_id,source_record_sha256,relationship_status) VALUES ('PAY-BUYER','PAY-SPONSOR','payment-integration-sponsor','{$networkDigest}','active')");
+mysqli_query($db, "INSERT INTO m_binary_closure (source_row_id,member_id,ancestor_id,leg,depth,source_record_sha256) VALUES ('payment-integration-binary','PAY-BUYER','PAY-SPONSOR','L',1,'{$networkDigest}')");
+$buyerPersonRef = (string)reconciliation_scalar($db, "SELECT person_ref FROM m_people WHERE legacy_distributor_id='PAY-BUYER'");
+$distributorCustomer = [
+    'email'=>'pay-buyer@example.test','name'=>'Distributor Buyer','phone'=>'','address'=>'2 Test Way',
+    'user_id'=>'PAY-BUYER','purchaser_person_ref'=>$buyerPersonRef,
+];
+$distributorTotals = $totals;
+$distributorTotals['items'][0]['qty'] = 1;
+$distributorTotals['items'][0]['line'] = 9.99;
+$distributorTotals['items'][0]['line_bv'] = 35.0;
+$distributorTotals['items'][0]['net_line_sales'] = 9.99;
+$distributorTotals['subtotal'] = 9.99;
+$distributorTotals['commissionable_subtotal'] = 9.99;
+$distributorTotals['commissionable_bv'] = 35.0;
+$distributorTotals['total'] = 9.99;
+$distributorIntent = payment_intent_create($distributorTotals, $distributorCustomer);
+$distributorProviderOrder = 'PAYPAL-ORDER-DISTRIBUTOR-0001';
+$distributorCapture = 'PAYPAL-CAPTURE-DISTRIBUTOR-0001';
+payment_intent_attach_provider_order((string)$distributorIntent['intent_ref'], $distributorProviderOrder);
+$distributorPayload = reconciliation_capture_payload($distributorProviderOrder, $distributorCapture, '9.99');
+$distributorResult = payment_finalize_capture($distributorProviderOrder, $distributorPayload, 'browser:'.$distributorCapture, 'BROWSER.CAPTURE.COMPLETED', reconciliation_hash($distributorPayload));
+$distributorOrderRef = (string)($distributorResult['ref'] ?? '');
+reconciliation_check('distributor can place a verified paid order', !empty($distributorResult['ok']));
+reconciliation_check('paid order preserves distributor and person identity', reconciliation_scalar($db, "SELECT CONCAT(user_id,':',purchaser_person_ref) FROM m_orders WHERE ref='".mysqli_real_escape_string($db, $distributorOrderRef)."'") === 'PAY-BUYER:'.$buyerPersonRef);
+reconciliation_check('paid distributor order resolves its preserved sponsor', reconciliation_scalar($db, "SELECT sponsor_id FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $distributorOrderRef)."'") === 'PAY-SPONSOR');
+reconciliation_check('paid distributor order creates personal and binary volume', reconciliation_scalar($db, "SELECT CONCAT(COUNT(*),':',SUM(bv)) FROM m_volume_events WHERE source_event_ref='".mysqli_real_escape_string($db, compensation_ref('SALE', $distributorOrderRef))."'") === '2:70.0000');
 
 echo $failures === 0
     ? "\nRECONCILIATION INTEGRATION PASS\n"

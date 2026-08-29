@@ -68,17 +68,44 @@ function public_product_ids(){
   }
   return array_keys($ids);
 }
+function catalog_product_digest($row){
+  if(!is_array($row)) return '';
+  $snapshot=[
+    'product_id'=>(int)($row['product_id']??0),'product_name'=>trim((string)($row['product_name']??'')),
+    'price'=>number_format((float)($row['price']??0),2,'.',''),'points'=>number_format((float)($row['points']??0),4,'.',''),
+    'bv'=>number_format((float)($row['bv']??0),4,'.',''),'qty'=>(int)($row['qty']??0),
+    'status'=>(string)($row['status']??'0'),'sku'=>trim((string)($row['sku']??'')),
+    'category'=>trim((string)($row['category']??'')),'description'=>(string)($row['description']??''),'image'=>trim((string)($row['image']??'')),
+  ];
+  return hash('sha256',json_encode($snapshot,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+}
+function catalog_publications($refresh=false){
+  if($refresh||!isset($GLOBALS['upward_catalog_publications'])){
+    $GLOBALS['upward_catalog_publications']=[];$l=db();
+    if($l){$q=@mysqli_query($l,"SELECT product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256 FROM m_catalog_publications");if($q)while($row=mysqli_fetch_assoc($q))$GLOBALS['upward_catalog_publications'][(int)$row['product_id']]=$row;}
+  }
+  return $GLOBALS['upward_catalog_publications'];
+}
+function catalog_publication($id){$rows=catalog_publications();return $rows[(int)$id]??null;}
 function catalog_product_allowed($id){
   $ids = public_product_ids();
+  $publication=catalog_publication((int)$id);
+  if($publication)return $publication['publication_status']==='published';
   if (!$ids && !app_is_production()) return true;
   return in_array((int)$id, $ids, true);
 }
 function catalog_product_row_available($row){
   if (!is_array($row) || !catalog_product_allowed($row['product_id']??0)) return false;
   $name = strtolower(trim((string)($row['product_name']??'')));
-  return (string)($row['status']??'0') !== '0' && (float)($row['price']??0) > 0 && $name !== '' && $name !== 'aa';
+  $publication=catalog_publication((int)($row['product_id']??0));
+  $publishedValid=!$publication||$publication['publication_status']!=='published'||hash_equals((string)$publication['product_sha256'],catalog_product_digest($row));
+  return $publishedValid&&(string)($row['status']??'0') !== '0' && (float)($row['price']??0) > 0 && $name !== '' && $name !== 'aa';
 }
-function catalog_gate_ready(){ return count(public_product_ids()) > 0; }
+function catalog_gate_ready(){
+  if(count(public_product_ids())>0)return true;
+  foreach(catalog_publications() as $row)if($row['publication_status']==='published')return true;
+  return false;
+}
 function storefront_enabled(){
   if (!app_is_production()) return true;
   return (string)(getenv('STOREFRONT_ENABLED') ?: '') === '1' && catalog_gate_ready();

@@ -6,6 +6,7 @@ require __DIR__.'/inc/orders.php';
 require __DIR__.'/inc/pay.php';
 require __DIR__.'/inc/payments.php';
 require_once __DIR__.'/inc/addresses.php';
+require_once __DIR__.'/inc/person_auth.php';
 
 if (!checkout_enabled()) {
   http_response_code(503);
@@ -24,6 +25,9 @@ $items = $t['items']; $sub = $t['subtotal']; $subSavings = $t['savings']; $net =
 $code = $t['code']; $disc = $t['discount']; $ship = $t['shipping']; $grand = $t['total']; $qsav = $t['qty_savings'] ?? 0;
 $isSubOrder = !empty($subs);
 $cu = current_user();
+$businessPerson = business_current_person();
+$buyerId = $businessPerson ? (string)$businessPerson['legacy_distributor_id'] : (string)($cu['user_id'] ?? '');
+$buyerPersonRef = $businessPerson ? (string)$businessPerson['person_ref'] : '';
 $addr = $cu ? address_default($cu['user_id'] ?? '', $cu['email'] ?? '') : null;
 $err = '';
 
@@ -31,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok($_POST['csrf'] ?? '')) { $err = 'Your session expired. Please try again.'; }
   elseif (!rate_limit(rate_key('checkout'), 25, 3600)) { $err = 'Too many attempts. Please wait a moment and try again.'; }
   else {
-    $email = strtolower(trim($_POST['email'] ?? ($cu['email'] ?? '')));
+    $email = strtolower(trim($_POST['email'] ?? ($businessPerson['canonical_email'] ?? ($cu['email'] ?? ''))));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $err = 'Please enter a valid email address.'; }
     else {
       $name = trim(($_POST['fname'] ?? '').' '.($_POST['lname'] ?? ''));
@@ -40,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $tx = cart_compute(trim($_POST['state'] ?? ''));
       $disc=$tx['discount']; $ship=$tx['shipping']; $grand=$tx['total']; $qsav=$tx['qty_savings'];
       $o = create_order(['email'=>$email,'name'=>$name,'phone'=>trim($_POST['phone'] ?? ''),'address'=>$address,
-        'user_id'=>$cu['user_id'] ?? '','items'=>$items,'subtotal'=>$sub,'discount'=>$disc + $subSavings + $qsav,
+        'user_id'=>$buyerId,'purchaser_person_ref'=>$buyerPersonRef,'items'=>$tx['items'],'subtotal'=>$tx['subtotal'],'commissionable_subtotal'=>$tx['commissionable_subtotal'],'commissionable_bv'=>$tx['commissionable_bv'],'discount'=>$disc + $subSavings + $qsav,
         'shipping'=>$ship,'tax'=>$tx['tax'],'tax_state'=>$tx['tax_state'],'total'=>$grand,'code'=>$code,'is_subscription'=>$isSubOrder?1:0,'source'=>'web']);
       if ($o) {
         $_SESSION['mlast_ref'] = $o['ref'];   // lets the buyer view their own order on thankyou.php
@@ -71,7 +75,7 @@ require __DIR__.'/inc/header.php';
     <div class="co-main">
       <div class="co-block">
         <h3>Contact</h3>
-        <div class="field"><label>Email (for your receipt &amp; tracking)</label><input name="email" type="email" autocomplete="email" value="<?= esc($cu['email'] ?? '') ?>" required></div>
+        <div class="field"><label>Email (for your receipt &amp; tracking)</label><input name="email" type="email" autocomplete="email" value="<?= esc($businessPerson['canonical_email'] ?? ($cu['email'] ?? '')) ?>" required></div>
         <label style="display:flex;align-items:flex-start;gap:.5rem;margin:.2rem 0 0;font-size:.84rem;color:var(--muted);cursor:pointer">
           <input type="checkbox" name="marketing" value="1" style="margin-top:.2rem"> Email me offers, wellness tips &amp; replenishment reminders. Unsubscribe anytime.</label>
       </div>

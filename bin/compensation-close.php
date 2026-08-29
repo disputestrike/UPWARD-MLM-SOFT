@@ -11,6 +11,9 @@ $operator = substr(trim((string)($args['operator'] ?? getenv('COMPENSATION_OPERA
 $db = db();
 if (!$db || $operator === '') { fwrite(STDERR, "Database and --operator are required.\n"); exit(2); }
 try {
+    if ((isset($args['post']) || isset($args['mature'])) && !commissions_enabled()) {
+        throw new RuntimeException('COMMISSIONS_ENABLED=1 is required to post or mature compensation.');
+    }
     if (isset($args['calculate'])) {
         $result = compensation_close_calculate($db, (string)($args['start'] ?? ''), (string)($args['end'] ?? ''), $operator);
         echo json_encode($result, JSON_UNESCAPED_SLASHES), "\n";

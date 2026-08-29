@@ -116,7 +116,7 @@ require __DIR__.'/inc/header.php';
         <form method="post" action="/m/account.php" style="margin-top:.7rem">
           <input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="do" value="bday">
           <label style="font-size:.82rem;color:var(--muted)">🎂 Add your birthday for a gift</label>
-          <div style="display:flex;gap:.4rem;margin-top:.3rem"><input type="date" name="dob" max="2025-12-31" required style="flex:1;padding:.5rem;border:1px solid var(--line,#e7e0d2);border-radius:8px"><button class="btn btn-out" type="submit">Save</button></div>
+          <div style="display:flex;gap:.4rem;margin-top:.3rem"><input type="date" name="dob" max="<?= date('Y-m-d') ?>" required style="flex:1;padding:.5rem;border:1px solid var(--line,#e7e0d2);border-radius:8px"><button class="btn btn-out" type="submit">Save</button></div>
         </form>
       <?php endif; ?>
     </div><?php endif; ?>

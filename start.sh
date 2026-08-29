@@ -7,6 +7,15 @@
 # 2) Bind Apache to Railway's injected $PORT, then run.
 set -e
 : "${PORT:=8080}"
+: "${UPLOAD_DIR:=/var/www/data/product-images}"
+
+# Keep legacy catalog photography available while preserving every image uploaded
+# through the modern product editor on the persistent Railway media volume.
+mkdir -p "${UPLOAD_DIR}"
+if [ -d /opt/upward/product-images ]; then
+  cp -a -n /opt/upward/product-images/. "${UPLOAD_DIR}/"
+fi
+chown -R www-data:www-data "${UPLOAD_DIR}"
 
 echo "[start] Forcing single MPM (prefork)..."
 rm -f /etc/apache2/mods-enabled/mpm_event.load  /etc/apache2/mods-enabled/mpm_event.conf  2>/dev/null || true

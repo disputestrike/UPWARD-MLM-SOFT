@@ -1,159 +1,42 @@
 <?php
-/* Admin products — full catalog CRUD: list, ADD, edit (name/price/sku/category/description), DELETE. */
+declare(strict_types=1);
 require_once __DIR__.'/inc.php';
 admin_guard();
 
-$id   = (int)($_GET['id'] ?? 0);
-$new  = isset($_GET['new']);
-$msg  = ''; $msgClass = 'ok';
+$db=db();$id=(int)($_GET['id']??0);$new=isset($_GET['new']);$message='';$error='';
+function product_required_columns(mysqli $db):array{$columns=[];$q=$db->query("SELECT COLUMN_NAME,DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='eshop_products' AND IS_NULLABLE='NO' AND COLUMN_DEFAULT IS NULL AND EXTRA NOT LIKE '%auto_increment%'");if($q)while($row=$q->fetch_assoc())$columns[$row['COLUMN_NAME']]=strtolower($row['DATA_TYPE']);return $columns;}
+function product_blank_value(string $type):string{if(in_array($type,['int','bigint','tinyint','smallint','double','decimal','float'],true))return'0';if($type==='date')return date('Y-m-d');if(in_array($type,['datetime','timestamp'],true))return date('Y-m-d H:i:s');return'';}
+function product_upload_image(string $field='image_file'):?string{if(empty($_FILES[$field])||($_FILES[$field]['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK)return null;$file=$_FILES[$field];if((int)$file['size']<=0||(int)$file['size']>6*1024*1024)return null;$finfo=finfo_open(FILEINFO_MIME_TYPE);$mime=$finfo?finfo_file($finfo,$file['tmp_name']):'';if($finfo)finfo_close($finfo);$extensions=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];$extension=$extensions[$mime]??null;if(!$extension)return null;$directory=rtrim((string)(getenv('UPLOAD_DIR')?:''),'/\\');if($directory===''&&!app_is_production())$directory=sys_get_temp_dir().'/upward-product-images';if(!is_dir($directory))@mkdir($directory,0775,true);if(!is_dir($directory)||!is_writable($directory))return null;$name='upw_'.bin2hex(random_bytes(8)).'.'.$extension;return @move_uploaded_file($file['tmp_name'],$directory.'/'.$name)?$name:null;}
+function product_admin_find(mysqli $db,int $id):?array{$stmt=$db->prepare('SELECT product_id,product_name,price,points,bv,image,description,category,status,qty,sku FROM eshop_products WHERE product_id=? LIMIT 1');$stmt->bind_param('i',$id);$stmt->execute();return $stmt->get_result()->fetch_assoc()?:null;}
+function product_release_evidence_ready():bool{if(!app_is_production())return true;foreach(['PRODUCT_APPROVAL_REF','CLAIMS_APPROVAL_REF','PRICING_APPROVAL_REF','FULFILLMENT_APPROVAL_REF']as$key)if(trim((string)(getenv($key)?:''))==='')return false;return true;}
+function product_input():array{return['name'=>trim((string)($_POST['product_name']??'')),'price'=>(float)($_POST['price']??0),'points'=>max(0,(float)($_POST['points']??0)),'bv'=>max(0,(float)($_POST['bv']??0)),'stock'=>max(0,(int)($_POST['qty']??0)),'sku'=>substr(trim((string)($_POST['sku']??'')),0,80),'category'=>substr(trim((string)($_POST['category']??'')),0,80),'description'=>substr(trim((string)($_POST['description']??'')),0,10000)];}
+function product_validate(array $input):string{if($input['name']==='')return'Product name is required.';if($input['price']<=0)return'Price must be greater than zero.';if($input['bv']<=0)return'BV must be greater than zero.';return'';}
 
-/* Legacy eshop_products has ~50 NOT NULL / no-default columns — blank-fill them for an INSERT. */
-function eshop_required_cols($l){ $c=[]; $q=@mysqli_query($l,"SELECT COLUMN_NAME,DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='eshop_products' AND IS_NULLABLE='NO' AND COLUMN_DEFAULT IS NULL AND EXTRA NOT LIKE '%auto_increment%'"); if($q) while($r=mysqli_fetch_assoc($q)) $c[$r['COLUMN_NAME']]=strtolower($r['DATA_TYPE']); return $c; }
-function eshop_blank($t){ if(in_array($t,['int','bigint','tinyint','smallint','double','decimal','float'],true))return '0'; if($t==='date')return date('Y-m-d'); if($t==='datetime'||$t==='timestamp')return date('Y-m-d H:i:s'); return ''; }
-
-/* Handle a product image upload -> validated, moved outside the public code tree,
-   returns the stored basename or null. Validates real mime via finfo, caps size, randomises the name. */
-function product_image_upload($field='image_file'){
-  if (empty($_FILES[$field]) || (($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK)) return null;
-  $f = $_FILES[$field];
-  if ($f['size'] <= 0 || $f['size'] > 6*1024*1024) return null;                 // 0–6 MB
-  $mime = '';
-  if (function_exists('finfo_open')) { $fi = finfo_open(FILEINFO_MIME_TYPE); $mime = finfo_file($fi, $f['tmp_name']); finfo_close($fi); }
-  $extByMime = ['image/jpeg'=>'jpg','image/pjpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','image/gif'=>'gif'];
-  $ext = $extByMime[$mime] ?? null;
-  if (!$ext) return null;                                                       // not an allowed image type
-  $dir = rtrim((string)(getenv('UPLOAD_DIR') ?: ''), '/\\');
-  if ($dir === '' && !app_is_production()) $dir = sys_get_temp_dir().'/upward-product-images';
-  if (!is_dir($dir)) @mkdir($dir, 0775, true);
-  if (!is_dir($dir) || !is_writable($dir)) return null;
-  $name = 'upw_'.bin2hex(random_bytes(6)).'.'.$ext;
-  if (!@move_uploaded_file($f['tmp_name'], $dir.'/'.$name)) return null;
-  return $name;
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ if(!csrf_ok($_POST['csrf']??''))$error='Your session expired. Please retry.';
+ else{$action=(string)($_POST['act']??'save');$productId=(int)($_POST['product_id']??0);
+  try{
+   if($action==='add'){
+    $input=product_input();if($problem=product_validate($input))throw new RuntimeException($problem);$values=[];foreach(product_required_columns($db)as$column=>$type)$values[$column]=product_blank_value($type);$values=array_merge($values,['product_name'=>$input['name'],'product_brand'=>'Upward','price'=>(string)$input['price'],'points'=>(string)$input['points'],'bv'=>(string)$input['bv'],'rp'=>(string)$input['price'],'dp'=>(string)$input['price'],'wholesale_price'=>(string)$input['price'],'discount'=>'0','qty'=>(string)$input['stock'],'product_type'=>'0','status'=>'0','category'=>$input['category'],'description'=>$input['description'],'image'=>'','date'=>date('Y-m-d'),'add_date_time'=>date('Y-m-d H:i:s'),'sku'=>$input['sku']?:'UPW-'.strtoupper(substr(hash('sha256',$input['name']),0,8))]);$image=product_upload_image();if($image)$values['image']=$image;$columns=array_keys($values);$stmt=$db->prepare("INSERT INTO eshop_products (`".implode('`,`',$columns)."`) VALUES (".implode(',',array_fill(0,count($columns),'?')).")");$types=str_repeat('s',count($columns));$params=array_values($values);$stmt->bind_param($types,...$params);if(!$stmt->execute())throw new RuntimeException('Product could not be added.');header('Location: /m/admin/products.php?id='.$stmt->insert_id.'&added=1');exit;
+   }
+   if($action==='save'){
+    if($productId<=0)throw new RuntimeException('Product not found.');$input=product_input();if($problem=product_validate($input))throw new RuntimeException($problem);$image=product_upload_image();if($image){$stmt=$db->prepare('UPDATE eshop_products SET product_name=?,price=?,points=?,bv=?,sku=?,description=?,category=?,qty=?,image=? WHERE product_id=?');$stmt->bind_param('sdddsssisi',$input['name'],$input['price'],$input['points'],$input['bv'],$input['sku'],$input['description'],$input['category'],$input['stock'],$image,$productId);}else{$stmt=$db->prepare('UPDATE eshop_products SET product_name=?,price=?,points=?,bv=?,sku=?,description=?,category=?,qty=? WHERE product_id=?');$stmt->bind_param('sdddsssii',$input['name'],$input['price'],$input['points'],$input['bv'],$input['sku'],$input['description'],$input['category'],$input['stock'],$productId);}if(!$stmt->execute())throw new RuntimeException('Product could not be saved.');$operator=admin_operator_id()?:'legacy-admin';$saved=product_admin_find($db,$productId);$digest=catalog_product_digest($saved);$price=(float)$saved['price'];$points=(float)$saved['points'];$bv=(float)$saved['bv'];$stock=(int)$saved['qty'];$draft=$db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256,retired_by,retired_at) VALUES (?,'draft',?,?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE publication_status='draft',approved_price=VALUES(approved_price),approved_points=VALUES(approved_points),approved_bv=VALUES(approved_bv),approved_stock=VALUES(approved_stock),product_sha256=VALUES(product_sha256),retired_by=VALUES(retired_by),retired_at=NOW()");$draft->bind_param('idddiss',$productId,$price,$points,$bv,$stock,$digest,$operator);if(!$draft->execute())throw new RuntimeException('Draft publication could not be saved.');catalog_publications(true);$message='Saved as draft. Review and publish to update the website and ordering engine.';$id=$productId;
+   }elseif($action==='publish'){
+    $row=product_admin_find($db,$productId);if(!$row)throw new RuntimeException('Product not found.');if(!product_release_evidence_ready())throw new RuntimeException('Production publication requires product, claims, pricing, and fulfillment approval references.');if((float)$row['price']<=0||(float)$row['bv']<=0||(int)$row['qty']<=0)throw new RuntimeException('Publishing requires positive price, BV, and stock.');$row['status']='1';$digest=catalog_product_digest($row);$operator=admin_operator_id()?:'legacy-admin';$price=(float)$row['price'];$points=(float)$row['points'];$bv=(float)$row['bv'];$stock=(int)$row['qty'];if(!$db->begin_transaction())throw new RuntimeException('Could not start publication.');try{$active=$db->prepare("UPDATE eshop_products SET status='1' WHERE product_id=?");$active->bind_param('i',$productId);if(!$active->execute())throw new RuntimeException('Activation failed.');$pub=$db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256,published_by,published_at) VALUES (?,'published',?,?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE publication_status='published',approved_price=VALUES(approved_price),approved_points=VALUES(approved_points),approved_bv=VALUES(approved_bv),approved_stock=VALUES(approved_stock),product_sha256=VALUES(product_sha256),published_by=VALUES(published_by),published_at=NOW(),retired_by='',retired_at=NULL");$pub->bind_param('idddiss',$productId,$price,$points,$bv,$stock,$digest,$operator);if(!$pub->execute())throw new RuntimeException('Publication failed.');$db->commit();catalog_publications(true);header('Location: /m/admin/products.php?id='.$productId.'&published=1');exit;}catch(Throwable $failure){$db->rollback();throw$failure;}
+   }elseif($action==='retire'){
+    if(!$db->begin_transaction())throw new RuntimeException('Could not start retirement.');try{$retire=$db->prepare("UPDATE eshop_products SET status='0',qty=0 WHERE product_id=?");$retire->bind_param('i',$productId);if(!$retire->execute())throw new RuntimeException('Product retirement failed.');$operator=admin_operator_id()?:'legacy-admin';$digest=hash('sha256','retired|'.$productId.'|'.$operator);$pub=$db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,product_sha256,retired_by,retired_at) VALUES (?,'retired',?,?,NOW()) ON DUPLICATE KEY UPDATE publication_status='retired',product_sha256=VALUES(product_sha256),retired_by=VALUES(retired_by),retired_at=NOW()");$pub->bind_param('iss',$productId,$digest,$operator);if(!$pub->execute())throw new RuntimeException('Publication retirement failed.');$db->commit();catalog_publications(true);header('Location: /m/admin/products.php?retired=1');exit;}catch(Throwable $failure){$db->rollback();throw$failure;}
+   }
+  }catch(Throwable $failure){$error=$failure->getMessage();$id=$productId?:$id;$new=$action==='add';}
+ }
 }
+if(isset($_GET['added']))$message='Product added as a draft.';if(isset($_GET['published']))$message='Product published. Approved price, PV, BV, stock, copy, and image now drive the website and orders.';if(isset($_GET['retired']))$message='Product removed from the website. Historical order lines remain intact.';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  $l = db();
-  if (!csrf_ok($_POST['csrf'] ?? '')) { $msg='Session expired — please retry.'; $msgClass='bad'; }
-  else {
-    $act = $_POST['act'] ?? '';
-    if ($act === 'delete') {
-      $pid=(int)($_POST['product_id']??0);
-      if($pid>0){ $st=mysqli_prepare($l,"DELETE FROM eshop_products WHERE product_id=?"); mysqli_stmt_bind_param($st,'i',$pid); @mysqli_stmt_execute($st); header('Location: /m/admin/products.php?deleted=1'); exit; }
-    } elseif ($act === 'add') {
-      $name=trim($_POST['product_name']??''); $price=(float)($_POST['price']??0); $sku=trim($_POST['sku']??''); $desc=(string)($_POST['description']??''); $cat=trim($_POST['category']??'capsules');
-      if($name===''){ $msg='Product name is required.'; $msgClass='bad'; $new=true; }
-      else {
-        $vals=[]; foreach(eshop_required_cols($l) as $col=>$t) $vals[$col]=eshop_blank($t);
-        $vals=array_merge($vals,['product_name'=>$name,'product_brand'=>'Upward','price'=>(string)$price,'points'=>'0','bv'=>'0','rp'=>(string)$price,'dp'=>(string)$price,'wholesale_price'=>(string)$price,'discount'=>'0','qty'=>'0','product_type'=>'0','status'=>'0','category'=>$cat,'description'=>$desc,'image'=>'','date'=>date('Y-m-d'),'add_date_time'=>date('Y-m-d H:i:s'),'sku'=>($sku?:'UPW-'.strtoupper(substr(md5($name),0,5)))]);
-        $im=product_image_upload(); if($im) $vals['image']=$im;
-        $cols=array_keys($vals); $ph=implode(',',array_fill(0,count($cols),'?')); $ty=str_repeat('s',count($cols));
-        $st=mysqli_prepare($l,"INSERT INTO eshop_products (`".implode('`,`',$cols)."`) VALUES ($ph)");
-        if($st){ mysqli_stmt_bind_param($st,$ty,...array_values($vals)); if(@mysqli_stmt_execute($st)){ header('Location: /m/admin/products.php?id='.mysqli_insert_id($l).'&added=1'); exit; } }
-        $msg='Could not add the product: '.mysqli_error($l); $msgClass='bad'; $new=true;
-      }
-    } else {
-      $pid=(int)($_POST['product_id']??0);
-      if($pid>0){ $name=trim($_POST['product_name']??''); $price=(float)($_POST['price']??0); $sku=trim($_POST['sku']??''); $desc=(string)($_POST['description']??''); $cat=trim($_POST['category']??''); $stk=max(0,(int)($_POST['qty']??0));
-        $im=product_image_upload();
-        if($im){ $st=mysqli_prepare($l,"UPDATE eshop_products SET product_name=?,price=?,sku=?,description=?,category=?,qty=?,image=? WHERE product_id=?"); mysqli_stmt_bind_param($st,'sssssssi',$name,$price,$sku,$desc,$cat,$stk,$im,$pid); }
-        else    { $st=mysqli_prepare($l,"UPDATE eshop_products SET product_name=?,price=?,sku=?,description=?,category=?,qty=? WHERE product_id=?"); mysqli_stmt_bind_param($st,'sdsssii',$name,$price,$sku,$desc,$cat,$stk,$pid); }
-        if(@mysqli_stmt_execute($st)) $msg='Saved.'; else { $msg='Could not save — please try again.'; $msgClass='bad'; } $id=$pid; }
-    }
-  }
-}
-if(isset($_GET['added']))   { $msg='Product added.'; }
-if(isset($_GET['deleted'])) { $msg='Product deleted.'; }
-
-admin_head('Products','products');
-$csrf=csrf_token();
-
-/* ---------- ADD form ---------- */
-if ($new) {
-  admin_pagehead('Add a product','New catalog item — appears on the storefront immediately. Price in USD.');
-  echo '<p style="margin:-8px 0 22px"><a class="adm-link" href="/m/admin/products.php">&larr; All products</a></p>';
-  if($msg) echo '<div class="auth-alert '.($msgClass==='ok'?'adm-ok':'').'">'.esc($msg).'</div>';
-  ?>
-  <div class="adm-panel adm-form"><form method="post" action="/m/admin/products.php" enctype="multipart/form-data">
-    <input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="add">
-    <label class="field"><span>Product name</span><input type="text" name="product_name" required></label>
-    <div class="field-row">
-      <label class="field"><span>Price (USD)</span><input type="number" name="price" step="0.01" min="0" value="6.00" required></label>
-      <label class="field"><span>SKU</span><input type="text" name="sku" placeholder="auto if blank"></label>
-      <label class="field"><span>Category</span><input type="text" name="category" value="capsules" placeholder="capsules / gummies"></label>
-    </div>
-    <label class="field"><span>Description</span><textarea name="description" rows="7" placeholder="Benefit-focused, FDA-compliant copy…"></textarea></label>
-    <label class="field"><span>Product image <span class="adm-muted">(JPG/PNG/WebP, up to 6&nbsp;MB)</span></span><input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"></label>
-    <div class="adm-form-actions"><button class="btn" type="submit">Add product</button> <a class="btn btn-out" href="/m/admin/products.php">Cancel</a></div>
-  </form></div>
-  <?php admin_foot(); exit;
-}
-
-/* ---------- EDIT one product (+ delete) ---------- */
-if ($id > 0) {
-  $l = db(); $p = null;
-  if ($l) { $st = mysqli_prepare($l, "SELECT product_id,product_name,price,sku,category,description,qty FROM eshop_products WHERE product_id=? LIMIT 1");
-    mysqli_stmt_bind_param($st,'i',$id); mysqli_stmt_execute($st); $p = mysqli_fetch_assoc(mysqli_stmt_get_result($st)) ?: null; }
-  if (!$p) { admin_pagehead('Product not found'); echo '<div class="adm-panel"><p class="adm-empty">No product with ID '.(int)$id.'.</p><p style="margin-top:12px"><a class="btn btn-out" href="/m/admin/products.php">&larr; Back</a></p></div>'; admin_foot(); exit; }
-  admin_pagehead('Edit product #'.(int)$p['product_id'], 'Update the storefront name, price, SKU, category and description.');
-  echo '<p style="margin:-8px 0 22px"><a class="adm-link" href="/m/admin/products.php">&larr; All products</a></p>';
-  if ($msg) echo '<div class="auth-alert '.($msgClass==='ok'?'adm-ok':'').'">'.esc($msg).'</div>';
-  ?>
-  <div class="adm-panel adm-form">
-    <form method="post" action="/m/admin/products.php?id=<?= (int)$p['product_id'] ?>" enctype="multipart/form-data">
-      <input type="hidden" name="csrf" value="<?= esc($csrf) ?>">
-      <input type="hidden" name="product_id" value="<?= (int)$p['product_id'] ?>">
-      <label class="field"><span>Product name</span><input type="text" name="product_name" value="<?= esc($p['product_name']) ?>" required></label>
-      <div class="field-row">
-        <label class="field"><span>Price (USD)</span><input type="number" name="price" step="0.01" min="0" value="<?= esc(number_format((float)$p['price'],2,'.','')) ?>" required></label>
-        <label class="field"><span>SKU</span><input type="text" name="sku" value="<?= esc($p['sku'] ?? '') ?>"></label>
-        <label class="field"><span>Category</span><input type="text" name="category" value="<?= esc($p['category'] ?? '') ?>"></label>
-        <label class="field"><span>Stock <span class="adm-muted">(0 = out of stock)</span></span><input type="number" name="qty" min="0" value="<?= (int)($p['qty'] ?? 0) ?>"></label>
-      </div>
-      <label class="field"><span>Description</span><textarea name="description" rows="8"><?= esc($p['description']) ?></textarea></label>
-      <label class="field"><span>Product image <span class="adm-muted">(JPG/PNG/WebP, up to 6&nbsp;MB — leave blank to keep current)</span></span>
-        <?php $curImg = pimg($p); if ($curImg !== ''): ?><img src="<?= esc($curImg) ?>" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line);margin-bottom:8px"><?php endif; ?>
-        <input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"></label>
-      <div class="adm-form-actions">
-        <button class="btn" type="submit">Save changes</button>
-        <a class="btn btn-out" href="/m/product.php?id=<?= (int)$p['product_id'] ?>" target="_blank" rel="noopener">View on storefront &#8599;</a>
-      </div>
-    </form>
-    <form method="post" action="/m/admin/products.php" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px" onsubmit="return confirm('Delete this product permanently? This cannot be undone.');">
-      <input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="delete"><input type="hidden" name="product_id" value="<?= (int)$p['product_id'] ?>">
-      <button class="btn" type="submit" style="background:#a3382b;border-color:#a3382b">Delete product</button>
-    </form>
-  </div>
-  <?php admin_foot(); exit;
-}
-
-/* ---------- LIST (+ Add button, + per-row delete) ---------- */
-$products = a_rows("SELECT product_id,product_name,price,sku FROM eshop_products WHERE product_name<>'' AND product_name<>'aa' ORDER BY product_id ASC");
-admin_pagehead('Products', count($products).' items in the catalog. Click a row to edit, or add a new product.');
-if ($msg) echo '<div class="auth-alert adm-ok" style="margin-bottom:1rem">'.esc($msg).'</div>';
-?>
-<p style="margin:-6px 0 16px"><a class="btn btn-teal" href="/m/admin/products.php?new=1">+ Add product</a></p>
-<div class="adm-panel">
-  <table class="adm-table">
-    <thead><tr><th>ID</th><th>Name</th><th>SKU</th><th class="r">Price</th><th class="r">Actions</th></tr></thead>
-    <tbody>
-    <?php if (!$products): ?>
-      <tr><td colspan="5" class="adm-empty">No products found.</td></tr>
-    <?php else: foreach ($products as $p): ?>
-      <tr>
-        <td class="adm-muted"><?= (int)$p['product_id'] ?></td>
-        <td><a class="adm-link" href="/m/admin/products.php?id=<?= (int)$p['product_id'] ?>"><?= esc($p['product_name']) ?></a></td>
-        <td><?= $p['sku']!==null && $p['sku']!=='' ? esc($p['sku']) : '<span class="adm-muted">—</span>' ?></td>
-        <td class="r"><?= money($p['price']) ?></td>
-        <td class="r" style="white-space:nowrap">
-          <a class="adm-link" href="/m/admin/products.php?id=<?= (int)$p['product_id'] ?>">Edit</a>
-          <form method="post" action="/m/admin/products.php" style="display:inline" onsubmit="return confirm('Delete &quot;<?= esc(addslashes($p['product_name'])) ?>&quot; permanently?');">
-            <input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="delete"><input type="hidden" name="product_id" value="<?= (int)$p['product_id'] ?>">
-            <button type="submit" class="adm-link" style="background:none;border:0;cursor:pointer;color:#a3382b;font:inherit;padding:0 0 0 .6rem">Delete</button>
-          </form>
-        </td>
-      </tr>
-    <?php endforeach; endif; ?>
-    </tbody>
-  </table>
-</div>
-<?php admin_foot(); ?>
+admin_head('Products','products');$csrf=csrf_token();
+if($new){admin_pagehead('Add product','Create a draft with its server-priced PV, BV, inventory, copy, and image.');if($error)echo'<div class="auth-alert">'.esc($error).'</div>';?>
+<div class="adm-panel adm-form"><form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="add"><label class="field"><span>Product name</span><input name="product_name" required></label><div class="field-row"><label class="field"><span>Price (USD)</span><input type="number" name="price" step="0.01" min="0.01" required></label><label class="field"><span>PV / points</span><input type="number" name="points" step="0.0001" min="0" value="0" required></label><label class="field"><span>BV</span><input type="number" name="bv" step="0.0001" min="0.0001" required></label><label class="field"><span>Stock</span><input type="number" name="qty" min="0" value="0" required></label></div><div class="field-row"><label class="field"><span>SKU</span><input name="sku"></label><label class="field"><span>Category</span><input name="category" value="capsules"></label></div><label class="field"><span>Description</span><textarea name="description" rows="7"></textarea></label><label class="field"><span>Image</span><input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"></label><button class="btn btn-teal">Add draft product</button> <a class="btn btn-out" href="/m/admin/products.php">Cancel</a></form></div><?php admin_foot();exit;}
+if($id>0){$product=product_admin_find($db,$id);if(!$product){http_response_code(404);admin_pagehead('Product not found');echo'<div class="adm-panel">No product found.</div>';admin_foot();exit;}$publication=catalog_publication($id);admin_pagehead('Edit product #'.$id,'Save changes as a draft, then publish the reviewed server-side price, PV, BV, stock, copy, and image.');if($message)echo'<div class="auth-alert adm-ok">'.esc($message).'</div>';if($error)echo'<div class="auth-alert">'.esc($error).'</div>';?>
+<div class="dgrid" style="margin-bottom:16px"><div class="dstat"><div class="dlab">Website status</div><div class="dval"><?= esc($publication['publication_status']??'draft') ?></div></div><div class="dstat"><div class="dlab">Price</div><div class="dval"><?= money($product['price']) ?></div></div><div class="dstat"><div class="dlab">PV / BV</div><div class="dval"><?= number_format((float)$product['points'],2) ?> / <?= number_format((float)$product['bv'],2) ?></div></div><div class="dstat"><div class="dlab">Stock</div><div class="dval"><?= number_format((int)$product['qty']) ?></div></div></div>
+<div class="adm-panel adm-form"><form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="save"><input type="hidden" name="product_id" value="<?= $id ?>"><label class="field"><span>Product name</span><input name="product_name" value="<?= esc($product['product_name']) ?>" required></label><div class="field-row"><label class="field"><span>Price (USD)</span><input type="number" name="price" step="0.01" min="0.01" value="<?= esc((string)$product['price']) ?>" required></label><label class="field"><span>PV / points</span><input type="number" name="points" step="0.0001" min="0" value="<?= esc((string)$product['points']) ?>" required></label><label class="field"><span>BV</span><input type="number" name="bv" step="0.0001" min="0.0001" value="<?= esc((string)$product['bv']) ?>" required></label><label class="field"><span>Stock</span><input type="number" name="qty" min="0" value="<?= (int)$product['qty'] ?>" required></label></div><div class="field-row"><label class="field"><span>SKU</span><input name="sku" value="<?= esc($product['sku']) ?>"></label><label class="field"><span>Category</span><input name="category" value="<?= esc($product['category']) ?>"></label></div><label class="field"><span>Description</span><textarea name="description" rows="8"><?= esc($product['description']) ?></textarea></label><label class="field"><span>Replacement image</span><input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"></label><button class="btn">Save draft</button></form>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)"><form method="post"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="publish"><input type="hidden" name="product_id" value="<?= $id ?>"><button class="btn btn-teal">Publish to website &amp; ordering</button></form><form method="post" onsubmit="return confirm('Remove this product from the website? Historical orders stay intact.');"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="retire"><input type="hidden" name="product_id" value="<?= $id ?>"><button class="btn" style="background:#a3382b;border-color:#a3382b">Retire product</button></form></div></div><?php admin_foot();exit;}
+$products=a_rows("SELECT product.product_id,product.product_name,product.price,product.points,product.bv,product.qty,product.sku,COALESCE(publication.publication_status,'draft') publication_status FROM eshop_products product LEFT JOIN m_catalog_publications publication ON publication.product_id=product.product_id WHERE product.product_name<>'' AND product.product_name<>'aa' ORDER BY product.product_id");admin_pagehead('Products',count($products).' products. Published snapshots drive the website, cart, orders, PV, and BV.');if($message)echo'<div class="auth-alert adm-ok">'.esc($message).'</div>';?>
+<p><a class="btn btn-teal" href="?new=1">Add product</a></p><div class="adm-panel"><table class="adm-table"><thead><tr><th>ID</th><th>Product</th><th>SKU</th><th class="r">Price</th><th class="r">PV / BV</th><th class="r">Stock</th><th>Status</th><th></th></tr></thead><tbody><?php if(!$products):?><tr><td colspan="8">No products.</td></tr><?php else:foreach($products as$product):?><tr><td><?= (int)$product['product_id'] ?></td><td><?= esc($product['product_name']) ?></td><td><?= esc($product['sku']) ?></td><td class="r"><?= money($product['price']) ?></td><td class="r"><?= number_format((float)$product['points'],2) ?> / <?= number_format((float)$product['bv'],2) ?></td><td class="r"><?= number_format((int)$product['qty']) ?></td><td><?= a_pill($product['publication_status']) ?></td><td><a class="adm-link" href="?id=<?= (int)$product['product_id'] ?>">Edit</a></td></tr><?php endforeach;endif;?></tbody></table></div><?php admin_foot(); ?>

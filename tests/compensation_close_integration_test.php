@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 putenv('APP_ENV=test');
 putenv('COMPENSATION_HOLD_DAYS=0');
+putenv('COMPENSATION_PAYOUT_MIN=10');
 require_once __DIR__.'/../m/inc/lib.php';
 require_once __DIR__.'/../m/inc/legacy_preservation.php';
 require_once __DIR__.'/../m/inc/compensation_close.php';
+require_once __DIR__.'/../m/inc/compensation_operations.php';
 
 $db = db();
 if (!$db) { fwrite(STDERR, "FAIL - integration database unavailable\n"); exit(1); }
@@ -129,6 +131,26 @@ close_check('posted held balances reconcile to period gross', abs((float)close_s
 close_check('hold-complete awards mature to available', compensation_mature_awards($db, 'maturity:test') === $awardCount);
 close_check('available balances reconcile to period gross', abs((float)close_scalar($db, "SELECT COALESCE(SUM(available),0) FROM m_compensation_balances WHERE participant_id IN ({$quoted})") - $gross) < 0.001);
 close_check('each award has held and availability ledger evidence', (int)close_scalar($db, "SELECT COUNT(*) FROM m_compensation_ledger WHERE period_ref='".$db->real_escape_string($periodRef)."'") === $awardCount * 2);
+
+close_exec($db, "DELETE FROM m_compensation_payout_requests WHERE participant_id='CLOSE-SPONSOR'");
+[$payoutCreated,$payoutRef]=compensation_payout_request($db,'CLOSE-SPONSOR',10.00,'close-sponsor@example.test','CLOSE-SPONSOR');
+close_check('distributor payout request reserves available balance',$payoutCreated&&str_starts_with($payoutRef,'PAYREQ-'));
+$payoutId=(int)close_scalar($db,"SELECT id FROM m_compensation_payout_requests WHERE request_ref='".$db->real_escape_string($payoutRef)."'");
+close_check('requester cannot approve own payout',!compensation_payout_decide($db,$payoutId,'CLOSE-SPONSOR','approve')[0]);
+close_check('independent finance operator approves payout',compensation_payout_decide($db,$payoutId,'finance:test','approve','Reviewed')[0]);
+close_check('approver cannot record own payment',!compensation_payout_decide($db,$payoutId,'finance:test','paid','Paid','PROVIDER-TEST-1')[0]);
+close_check('second finance operator records provider payment',compensation_payout_decide($db,$payoutId,'poster:test','paid','Paid','PROVIDER-TEST-1')[0]);
+close_check('paid payout clears reservation and records lifetime paid',(float)close_scalar($db,"SELECT lifetime_paid FROM m_compensation_balances WHERE participant_id='CLOSE-SPONSOR'")===10.0&&(float)close_scalar($db,"SELECT reserved FROM m_compensation_balances WHERE participant_id='CLOSE-SPONSOR'")===0.0);
+close_check('payout ledger carries reservation and payment evidence',(int)close_scalar($db,"SELECT COUNT(*) FROM m_compensation_ledger WHERE participant_id='CLOSE-SPONSOR' AND event_type IN ('payout_reserved','payout_paid')")===2);
+
+$planVersion='close-plan-'.strtolower(bin2hex(random_bytes(4)));$effective=date('Y-m-d H:i:s',time()+7200);$rulesJson=json_encode(compensation_plan_rules(),JSON_UNESCAPED_SLASHES);
+[$planCreated,$planResult]=compensation_plan_create_draft($db,$planVersion,$effective,$rulesJson,'plan-maker:test');
+close_check('future compensation plan can be drafted',$planCreated&&$planResult===$planVersion);
+$planId=(int)close_scalar($db,"SELECT id FROM m_compensation_plan_versions WHERE plan_version='".$db->real_escape_string($planVersion)."'");
+close_check('plan maker cannot approve own version',!compensation_plan_approve($db,$planId,'plan-maker:test'));
+close_check('different operator activates future plan',compensation_plan_approve($db,$planId,'plan-checker:test'));
+$planRow=$db->query("SELECT status,rules_json,rules_sha256 FROM m_compensation_plan_versions WHERE id={$planId}")->fetch_assoc();$storedRules=compensation_plan_validate(json_decode((string)$planRow['rules_json'],true));$storedCanonical=json_encode($storedRules,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+close_check('plan version stores tamper-evident digest',$planRow['status']==='active'&&hash_equals((string)$planRow['rules_sha256'],hash('sha256',$storedCanonical)));
 
 echo $failures === 0 ? "\nCOMPENSATION CLOSE INTEGRATION PASS\n" : "\n{$failures} COMPENSATION CLOSE FAILURE(S)\n";
 exit($failures === 0 ? 0 : 1);

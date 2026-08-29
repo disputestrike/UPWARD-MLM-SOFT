@@ -47,6 +47,7 @@ COPY .htaccess ./
 COPY robots.txt ./
 COPY bin /opt/upward/bin
 COPY database /opt/upward/database
+COPY cmsadmin/product_images /opt/upward/product-images
 RUN chown -R root:root /var/www/html \
  && chmod -R a-w /var/www/html \
  && chown -R root:root /opt/upward \

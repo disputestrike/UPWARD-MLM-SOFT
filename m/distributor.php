@@ -52,7 +52,7 @@ require __DIR__.'/inc/header.php';
 </style>
 <main class="biz"><div class="wrap">
   <?php if(isset($_GET['welcome'])): ?><div class="biz-welcome">Business Center access is active. Your original member ID and structure are preserved.</div><?php endif; ?>
-  <div class="biz-hero"><div><div class="eyebrow">Upward Business Center</div><h1>Welcome, <?= esc($person['display_name']?:$memberId) ?></h1><div class="biz-id">Member <?= esc($memberId) ?> &nbsp;&middot;&nbsp; Sponsor <?= esc($sponsor['sponsor_id']??'Company') ?></div></div><a class="btn btn-out" href="/m/shop.php">Enter a personal order</a></div>
+  <div class="biz-hero"><div><div class="eyebrow">Upward Business Center</div><h1>Welcome, <?= esc($person['display_name']?:$memberId) ?></h1><div class="biz-id">Member <?= esc($memberId) ?> &nbsp;&middot;&nbsp; Sponsor <?= esc($sponsor['sponsor_id']??'Company') ?></div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-teal" href="/m/shop.php">Enter a personal order</a><a class="btn btn-out" href="/m/business-enroll.php">Enroll distributor</a><a class="btn btn-out" href="/m/business-tree.php">View full trees</a><a class="btn btn-out" href="/m/business-payout.php">Payouts</a></div></div>
   <div class="biz-grid">
     <div class="biz-stat"><span>Current rank</span><b>Rank <?= (int)$person['current_rank'] ?></b></div>
     <div class="biz-stat"><span>Available balance</span><b><?= money($balance['available']) ?></b></div>

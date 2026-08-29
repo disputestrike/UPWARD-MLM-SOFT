@@ -4,9 +4,9 @@ declare(strict_types=1);
 require_once __DIR__.'/compensation_plan.php';
 require_once __DIR__.'/compensation.php';
 
-function compensation_close_period_ref(string $startsAt, string $endsAt): string
+function compensation_close_period_ref(string $startsAt, string $endsAt, string $planVersion = UPWARD_COMPENSATION_PLAN_VERSION): string
 {
-    return compensation_ref('WEEK', UPWARD_COMPENSATION_PLAN_VERSION, $startsAt, $endsAt);
+    return compensation_ref('WEEK', $planVersion, $startsAt, $endsAt);
 }
 
 function compensation_close_profile(mysqli $db, string $participantId, array &$cache): ?array
@@ -98,7 +98,9 @@ function compensation_close_calculate(mysqli $db, string $startsAt, string $ends
     $endsAt = date('Y-m-d H:i:s', $endTs);
     $operator = substr(trim($operator), 0, 110);
     if ($operator === '') throw new InvalidArgumentException('Calculator identity is required.');
-    $periodRef = compensation_close_period_ref($startsAt, $endsAt);
+    $rules = compensation_plan_rules_for_period($db, $startsAt);
+    $planVersion = (string)($rules['version'] ?? UPWARD_COMPENSATION_PLAN_VERSION);
+    $periodRef = compensation_close_period_ref($startsAt, $endsAt, $planVersion);
     $profileCache = [];
     $awards = [];
     $sourceParts = [];
@@ -129,8 +131,8 @@ SQL);
         $purchaserProfile = compensation_close_profile($db, $purchaser, $profileCache);
         $purchaserKind = (string)($purchaserProfile['account_kind'] ?? 'retail_customer');
         if ($purchaserKind !== 'distributor' && compensation_close_eligible($db, $sponsor, $profileCache)) {
-            $retail = compensation_retail($netSales);
-            compensation_close_add_award($awards, $periodRef, $sponsor, $eventRef, $purchaser, 'retail', 0, $netSales, 0.20, $retail);
+            $retail = compensation_retail($netSales, $rules);
+            compensation_close_add_award($awards, $periodRef, $sponsor, $eventRef, $purchaser, 'retail', 0, $netSales, (float)$rules['retail_rate'], $retail);
         }
 
         if ($purchaserKind === 'distributor' && compensation_close_eligible($db, $sponsor, $profileCache)) {
@@ -140,13 +142,13 @@ SQL);
             if (!$prior->execute()) throw new RuntimeException('close_first_sale_lookup_failed');
             $isFirst = (int)$prior->get_result()->fetch_row()[0] === 0;
             if ($isFirst) {
-                $fastStart = compensation_fast_start($netBv);
-                compensation_close_add_award($awards, $periodRef, $sponsor, $eventRef, $purchaser, 'fast_start', 0, $netBv, 0.2223, $fastStart);
+                $fastStart = compensation_fast_start($netBv, $rules);
+                compensation_close_add_award($awards, $periodRef, $sponsor, $eventRef, $purchaser, 'fast_start', 0, $netBv, (float)$rules['fast_start_rate'], $fastStart);
                 $mentors = compensation_close_uplines($db, $sponsor, 3);
-                foreach (compensation_fast_mentorship($fastStart) as $level => $amount) {
+                foreach (compensation_fast_mentorship($fastStart, $rules) as $level => $amount) {
                     $mentor = (string)($mentors[$level] ?? '');
                     if (compensation_close_eligible($db, $mentor, $profileCache)) {
-                        $rates = compensation_plan_rules()['fast_mentorship_rates'];
+                        $rates = $rules['fast_mentorship_rates'];
                         compensation_close_add_award($awards, $periodRef, $mentor, $eventRef, $sponsor, 'fast_mentorship', (int)$level, $fastStart, (float)$rates[$level], $amount);
                     }
                 }
@@ -157,7 +159,7 @@ SQL);
         foreach ($uplines as $level => $upline) {
             if (!compensation_close_eligible($db, $upline, $profileCache)) continue;
             $rank = compensation_close_rank($db, $upline, $profileCache);
-            $unilevel = compensation_unilevel($netBv, (int)$level, $rank);
+            $unilevel = compensation_unilevel($netBv, (int)$level, $rank, $rules);
             if (!$unilevel['qualified']) continue;
             compensation_close_add_award(
                 $awards, $periodRef, $upline, $eventRef, $purchaser, 'unilevel', (int)$level,
@@ -167,7 +169,7 @@ SQL);
             foreach ($leaders as $leaderLevel => $leader) {
                 if (!compensation_close_eligible($db, $leader, $profileCache)) continue;
                 $leaderRank = compensation_close_rank($db, $leader, $profileCache);
-                $match = compensation_leadership_match((float)$unilevel['award'], (int)$leaderLevel, $leaderRank);
+                $match = compensation_leadership_match((float)$unilevel['award'], (int)$leaderLevel, $leaderRank, $rules);
                 if ($match['qualified']) {
                     compensation_close_add_award(
                         $awards, $periodRef, $leader, $eventRef, $upline, 'leadership_match', (int)$leaderLevel,
@@ -234,6 +236,7 @@ SQL);
             'rank' => $rank,
             'has_active_left_direct' => $hasLeft,
             'has_active_right_direct' => $hasRight,
+            'rules' => $rules,
         ]);
         if ((float)$binary['award'] > 0) {
             compensation_close_add_award(
@@ -260,7 +263,7 @@ SQL);
         $participant = (string)$rankRow['participant_id'];
         if (!compensation_close_eligible($db, $participant, $profileCache)) continue;
         $rank = (int)$rankRow['achieved_rank'];
-        $award = compensation_rank_award($rank);
+        $award = compensation_rank_award($rank, $rules);
         if ($award['qualified']) {
             compensation_close_add_award(
                 $awards, $periodRef, $participant, (string)$rankRow['rank_event_ref'], $participant,
@@ -298,7 +301,7 @@ INSERT INTO m_compensation_periods
 VALUES (?,'weekly',?,?,?,'calculated',?,?,?,?,?,NOW())
 SQL);
         $count = count($awards);
-        $version = UPWARD_COMPENSATION_PLAN_VERSION;
+        $version = $planVersion;
         $insertPeriod->bind_param('ssssssdis', $periodRef, $startsAt, $endsAt, $version, $sourceDigest, $awardDigest, $gross, $count, $operator);
         if (!$insertPeriod->execute()) throw new RuntimeException('close_period_insert_failed');
 

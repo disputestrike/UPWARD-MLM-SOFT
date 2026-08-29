@@ -60,7 +60,7 @@ require __DIR__.'/inc/header.php';
       <div class="field"><label>Email</label><input name="email" type="email" autocomplete="email" value="<?= esc($d['email']) ?>" required></div>
       <div class="field"><label>Phone <span style="color:var(--muted);font-weight:400">(optional)</span></label><input name="phone" type="tel" autocomplete="tel" value="<?= esc($d['phone']) ?>"></div>
       <div class="field"><label>Password</label><input name="password" type="password" autocomplete="new-password" minlength="12" required>
-        <span style="font-size:.76rem;color:var(--muted)">At least 8 characters.</span></div>
+        <span style="font-size:.76rem;color:var(--muted)">At least 12 characters.</span></div>
       <div class="field"><label>Birthday <span style="color:var(--muted);font-weight:400">(optional)</span></label><input name="dob" type="date" max="<?= date('Y-m-d') ?>"></div>
       <label style="display:flex;align-items:flex-start;gap:.5rem;margin:.2rem 0 1rem;font-size:.85rem;color:var(--muted);cursor:pointer">
         <input type="checkbox" name="marketing" value="1" style="margin-top:.2rem"> Email me Upward news and routine guidance. I can unsubscribe anytime.</label>

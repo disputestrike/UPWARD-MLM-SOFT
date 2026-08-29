@@ -41,7 +41,7 @@ if ($operatorRaw !== '') {
     $role = is_array($operator) ? strtolower(trim((string)($operator['role']??''))) : '';
     $hashInfo = $hash === '' ? [] : password_get_info($hash);
     if ($id === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || empty($hashInfo['algo']) ||
-        !in_array($role, ['viewer','support','fulfilment','finance','marketing','admin'], true) ||
+        !in_array($role, ['viewer','support','fulfilment','stockist','finance','marketing','admin'], true) ||
         isset($seenIds[$id]) || isset($seenEmails[$email])) {
       $valid = false;
       break;
@@ -51,9 +51,18 @@ if ($operatorRaw !== '') {
   }
   $checks['admin_auth'] = $valid;
 } else {
-  $adminHash = trim((string)(getenv('ADMIN_PASSWORD_HASH') ?: ''));
-  $hashInfo = $adminHash === '' ? [] : password_get_info($adminHash);
-  $checks['admin_auth'] = !empty($hashInfo['algo']);
+  $dbOperators = 0;
+  if ($l) {
+    $query = @mysqli_query($l, "SELECT COUNT(*) FROM m_admin_operators WHERE status='active'");
+    $row = $query ? mysqli_fetch_row($query) : null;
+    $dbOperators = (int)($row[0]??0);
+  }
+  if ($dbOperators > 0) $checks['admin_auth'] = true;
+  else {
+    $adminHash = trim((string)(getenv('ADMIN_PASSWORD_HASH') ?: ''));
+    $hashInfo = $adminHash === '' ? [] : password_get_info($adminHash);
+    $checks['admin_auth'] = !empty($hashInfo['algo']);
+  }
 }
 
 $ok = !in_array(false, $checks, true);

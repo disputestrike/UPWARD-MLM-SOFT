@@ -56,13 +56,23 @@ admin_access_check(
 admin_access_check(
     'fulfilment cannot open finance',
     admin_operator_route_allowed('orders.php', 'fulfilment')
+    && admin_operator_route_allowed('warehouse.php', 'fulfilment')
     && !admin_operator_route_allowed('finance.php', 'fulfilment')
+);
+admin_access_check(
+    'stockist is warehouse-operational without finance or catalog access',
+    admin_operator_route_allowed('warehouse.php', 'stockist')
+    && admin_operator_route_allowed('orders.php', 'stockist')
+    && !admin_operator_route_allowed('financial-actions.php', 'stockist')
+    && !admin_operator_route_allowed('products.php', 'stockist')
 );
 admin_access_check(
     'finance can use maker-checker but cannot mutate catalog',
     admin_operator_route_allowed('financial-actions.php', 'finance')
     && admin_operator_route_allowed('payouts.php', 'finance')
     && admin_operator_route_allowed('compensation.php', 'finance')
+    && admin_operator_route_allowed('manual-payments.php', 'finance')
+    && admin_operator_route_allowed('reconciliation.php', 'finance')
     && !admin_operator_route_allowed('products.php', 'finance')
 );
 admin_access_check(

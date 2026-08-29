@@ -123,6 +123,14 @@ if ($eventType === 'PAYMENT.CAPTURE.COMPLETED') {
 $resource = $event['resource'] ?? [];
 if ($eventType === 'PAYMENT.CAPTURE.REFUNDED') {
   $result = payment_reconcile_refund($eventId, $eventType, $resource, $payloadHash);
+  if (!empty($result['ok']) && in_array((string)($result['action']??''), ['refund_full','refund_partial','duplicate'], true)) {
+    $refundId = substr((string)($resource['id']??''), 0, 127);
+    $refundDb = orders_db();
+    if ($refundDb && $refundId !== '') {
+      $complete = mysqli_prepare($refundDb, "UPDATE m_financial_actions SET status='executed',executed_at=COALESCE(executed_at,NOW()),execution_error='',row_version=row_version+1 WHERE provider_ref=? AND status='executing'");
+      if ($complete) { mysqli_stmt_bind_param($complete, 's', $refundId); @mysqli_stmt_execute($complete); }
+    }
+  }
   webhook_json(
     ['ok'=>!empty($result['ok']),'action'=>$result['action']??'retry','ref'=>$result['ref']??null],
     ($result['action']??'') === 'retry' ? 500 : (($result['action']??'') === 'manual_review' ? 202 : 200)

@@ -357,6 +357,27 @@ function payment_finalize_capture(
       mysqli_commit($db);
       return ['ok'=>false,'code'=>'unexpected_capture_state'];
     }
+
+    /* A provider capture is globally single-use. Check ownership before any
+       order, inventory, or compensation writes. Without this preflight the
+       unique-key failure occurred late and the transaction rollback also
+       rolled back the second intent's manual-review status. */
+    $captureId = (string)$details['capture_id'];
+    $captureOwner = mysqli_prepare($db, "SELECT id,order_ref FROM m_payment_intents WHERE provider='paypal' AND provider_capture_id=? AND id<>? LIMIT 1 FOR UPDATE");
+    if (!$captureOwner) throw new RuntimeException('capture_owner_prepare_failed');
+    $intentId = (int)$intent['id'];
+    mysqli_stmt_bind_param($captureOwner, 'si', $captureId, $intentId);
+    if (!mysqli_stmt_execute($captureOwner)) throw new RuntimeException('capture_owner_lookup_failed');
+    $existingCapture = mysqli_fetch_assoc(mysqli_stmt_get_result($captureOwner));
+    if ($existingCapture) {
+      $quarantine = mysqli_prepare($db, "UPDATE m_payment_intents SET status='manual_review',failure_code='provider_capture_reused' WHERE id=?");
+      if (!$quarantine) throw new RuntimeException('capture_reuse_quarantine_prepare_failed');
+      mysqli_stmt_bind_param($quarantine, 'i', $intentId);
+      if (!mysqli_stmt_execute($quarantine)) throw new RuntimeException('capture_reuse_quarantine_failed');
+      payment_event_finish($db, (int)$event['id'], 'manual_review', 'provider_capture_reused');
+      if (!mysqli_commit($db)) throw new RuntimeException('capture_reuse_quarantine_commit_failed');
+      return ['ok'=>false,'code'=>'provider_capture_reused'];
+    }
     if (strtotime((string)$intent['expires_at']) < time()) {
       /* Provider money already moved. Preserve the inventory hold and quarantine
          the event; never release stock or pretend the charge did not happen. */
@@ -422,7 +443,6 @@ function payment_finalize_capture(
 
     $capturedMinor = payment_minor_units($details['amount']);
     $captured = ($capturedMinor ?? 0) / 100;
-    $captureId = (string)$details['capture_id'];
     $currency = (string)$intent['currency'];
     $orderUpdate = mysqli_prepare($db, "UPDATE m_orders SET
       currency=?,amount_expected=?,amount_captured=?,payment_provider='paypal',
@@ -460,6 +480,17 @@ function payment_finalize_capture(
     if (!mysqli_commit($db)) throw new RuntimeException('capture_commit_failed');
   } catch (Throwable $error) {
     @mysqli_rollback($db);
+    /* Defensive recovery for any future late unique-key conflict. This update
+       intentionally runs after rollback so quarantine cannot disappear with
+       the failed financial transaction. */
+    if (isset($intent['id']) && in_array($error->getMessage(), ['order_payment_update_failed','intent_capture_update_failed'], true)) {
+      $recover = mysqli_prepare($db, "UPDATE m_payment_intents SET status='manual_review',failure_code='provider_capture_conflict' WHERE id=? AND status='awaiting_capture'");
+      if ($recover) {
+        $recoverId = (int)$intent['id'];
+        mysqli_stmt_bind_param($recover, 'i', $recoverId);
+        @mysqli_stmt_execute($recover);
+      }
+    }
     return ['ok'=>false,'code'=>$error->getMessage()];
   }
 
@@ -548,6 +579,18 @@ function payment_reconcile_refund(
       payment_event_finish($db, (int)$event['id'], 'manual_review', 'refund_order_not_found');
       mysqli_commit($db);
       return ['ok'=>false,'action'=>'manual_review'];
+    }
+
+    /* The synchronous refund response and the later signed webhook carry
+       different event IDs but the same provider refund ID. Treat the provider
+       adjustment as the immutable idempotency key so money is projected once. */
+    $appliedStmt = mysqli_prepare($db, "SELECT id FROM m_payment_adjustments WHERE provider='paypal' AND provider_adjustment_id=? LIMIT 1 FOR UPDATE");
+    mysqli_stmt_bind_param($appliedStmt, 's', $adjustmentId);
+    if (!mysqli_stmt_execute($appliedStmt)) throw new RuntimeException('refund_adjustment_lookup_failed');
+    if (mysqli_fetch_assoc(mysqli_stmt_get_result($appliedStmt))) {
+      payment_event_finish($db, (int)$event['id'], 'duplicate', 'refund_adjustment_already_applied');
+      mysqli_commit($db);
+      return ['ok'=>true,'action'=>'duplicate','ref'=>(string)$order['ref']];
     }
 
     [$valid, $code, $isFull] = payment_refund_validate(

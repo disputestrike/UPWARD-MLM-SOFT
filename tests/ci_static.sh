@@ -5,6 +5,7 @@ php tests/lint_test.php
 php tests/unit_test.php
 php tests/payment_integrity_test.php
 php tests/admin_access_test.php
+php tests/operations_ui_test.php
 php tests/launch_test.php
 php tests/brand_v2_test.php
 php tests/original_compensation_weekly_simulation.php

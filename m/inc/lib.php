@@ -216,6 +216,11 @@ function db_config() {
 function db() {
   static $l = null;
   if ($l === null) {
+    // A misbuilt PHP runtime must fail closed instead of throwing a fatal error
+    // on a public request or deterministic test before database readiness can be
+    // reported. The production image installs mysqli; this protects every other
+    // environment that does not.
+    if (!function_exists('mysqli_connect')) { $l = false; return null; }
     $c = db_config();
     if (empty($c['configured'])) { $l = false; return null; }
     $l = @mysqli_connect($c['host'], $c['user'], $c['pass'], $c['name'], $c['port']);

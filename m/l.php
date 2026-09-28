@@ -79,8 +79,8 @@ require __DIR__.'/inc/header.php';
         <a class="btn" href="<?= esc($ctaHref) ?>" data-lp-cta><?= esc($ctaText) ?></a>
       </div>
       <ul class="lh-icons">
-        <li>Third-party tested</li>
-        <li>Made in the USA</li>
+        <li>Full label on every product page</li>
+        <li>One standard in every country</li>
         <li>30-day money-back</li>
       </ul>
     </div>
@@ -114,7 +114,6 @@ require __DIR__.'/inc/header.php';
     <div class="lp-offer-copy">
       <p class="eyebrow">The one to start with</p>
       <h2 class="h2"><?= esc($prod['product_name']) ?></h2>
-      <div class="rate" style="margin:.5rem 0"><span class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</span> Member-rated</div>
       <div class="price"><?= money($prod['price']) ?></div>
       <p class="lp-offer-desc">
         <?php $d = trim(strip_tags($prod['description'] ?? ''));

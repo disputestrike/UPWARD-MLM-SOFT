@@ -24,13 +24,13 @@ $__scheme = (string)($__parts['scheme'] ?? 'https');
 $__host = (string)($__parts['host'] ?? 'upward.invalid');
 $__path = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
 $__url = $__base !== '' ? $__base.$__path : 'https://upward.invalid'.$__path;
-$__desc = isset($PDESC) ? $PDESC : 'Explore Upward supplements for everyday wellness, including capsules, gummies, powders, and targeted product bundles.';
+$__desc = isset($PDESC) ? $PDESC : 'Upward makes six focused supplements, one outcome each, to one standard in every country.';
 ?>
 <meta name="description" content="<?= esc($__desc) ?>">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="<?= esc(strtok($__url,'?')) ?>">
 <meta name="robots" content="index,follow">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward — Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__url) ?>"><meta property="og:image" content="<?= esc($__scheme.'://'.$__host.'/m/assets/catalog/master-bundle.png') ?>">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward — Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__url) ?>"><meta property="og:image" content="<?= esc($__scheme.'://'.$__host.'/m/assets/challenge-accountability-hero.webp') ?>">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -71,9 +71,9 @@ if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_p
     </a>
     <nav class="nav">
       <a href="/m/shop.php" class="<?= $ACTIVE==='shop'?'on':'' ?>">Shop All</a>
-      <a href="/m/index.php#bestsellers">Bestsellers</a>
+      <a href="/m/index.php#bestsellers">The Line</a>
       <a href="/m/index.php#goals">Shop by Goal</a>
-      <a href="/m/bundles.php" class="<?= $ACTIVE==='bundles'?'on':'' ?>">Bundles</a>
+      <a href="/m/bundles.php" class="<?= $ACTIVE==='bundles'?'on':'' ?>">Packs</a>
       <a href="/m/challenges.php" class="<?= $ACTIVE==='challenges'?'on':'' ?>">Challenge</a>
       <a href="/m/story.php" class="<?= $ACTIVE==='story'?'on':'' ?>">Our Story</a>
     </nav>
@@ -89,7 +89,7 @@ if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_p
     </div>
   </div>
   <div class="subbar"><div class="wrap">
-    <span><a href="/m/index.php#formats">Capsules &middot; Gummies &middot; Powders &middot; Targeted bundles</a></span>
+    <span><a href="/m/index.php#bestsellers">PressBalance &middot; GlucoseMax &middot; CardioFlow &middot; CellifeIQ &middot; UroBalance &middot; PrimeMax</a></span>
     <?php if ($businessPerson): ?>
       <span>Business Center &nbsp;&#183;&nbsp; <a href="/m/distributor.php"><?= esc($businessPerson['legacy_distributor_id']) ?></a> &nbsp;|&nbsp; <a href="/m/logout.php">Sign out</a></span>
     <?php elseif ($cu): ?>

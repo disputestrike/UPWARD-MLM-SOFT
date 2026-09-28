@@ -214,7 +214,7 @@ function _offer_card($p){
   $nm = esc($p['product_name']);
   return '<div class="pcard"><a class="pic cover" href="/m/product.php?id='.$id.'"><img src="'.esc(pphoto($p)).'" alt="'.$nm.'" loading="lazy"></a>'
        . '<div class="pb"><a href="/m/product.php?id='.$id.'"><h3>'.$nm.'</h3></a>'
-       . '<div class="rate"><span style="color:var(--gold)">&#10003;</span> Third-party tested</div>'
+       . '<div class="rate"><span style="color:var(--gold)">&#10003;</span> Review product details</div>'
        . '<div class="price">'.money($p['price']).'</div>'
        . '<a class="btn btn-teal add" href="/m/add.php?id='.$id.'">Add to Bag</a></div></div>';
 }

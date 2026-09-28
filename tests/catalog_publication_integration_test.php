@@ -14,6 +14,11 @@ $db->query("INSERT INTO eshop_products (product_id,product_name,price,points,bv,
 $row=$db->query('SELECT * FROM eshop_products WHERE product_id=900002')->fetch_assoc();$digest=catalog_product_digest($row);
 $stmt=$db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256,published_by,published_at) VALUES (900002,'published',49.95,40,35,25,?,'catalog:test',NOW())");$stmt->bind_param('s',$digest);$stmt->execute();catalog_publications(true);
 catalog_check('published snapshot is visible to catalog and ordering',catalog_product_row_available($row));
+catalog_check('published product appears in the storefront list query',count(products(' where product_id=900002 '))===1);
+$added=array_values(array_filter(storefront_cards(products(' where product_id=900002 ')),function($card){return $card['entry']===null&&(int)($card['row']['product_id']??0)===900002;}));
+catalog_check('a product published in admin gets its own homepage card with no code change',count($added)===1&&count(storefront_cards([]))===6);
+$db->query('UPDATE eshop_products SET qty=qty-1 WHERE product_id=900002');$sold=$db->query('SELECT * FROM eshop_products WHERE product_id=900002')->fetch_assoc();
+catalog_check('a sale that reduces stock keeps the published product on the site',catalog_product_row_available($sold)&&product(900002)!==null&&count(products(' where product_id=900002 '))===1);
 $db->query('UPDATE eshop_products SET price=59.95 WHERE product_id=900002');$changed=$db->query('SELECT * FROM eshop_products WHERE product_id=900002')->fetch_assoc();
 catalog_check('editing an approved price invalidates the published snapshot',!catalog_product_row_available($changed));
 $newDigest=catalog_product_digest($changed);$stmt=$db->prepare("UPDATE m_catalog_publications SET approved_price=59.95,product_sha256=? WHERE product_id=900002");$stmt->bind_param('s',$newDigest);$stmt->execute();catalog_publications(true);

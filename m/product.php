@@ -18,12 +18,14 @@ $__base = canonical_base_url();
 $__ld = [
   '@context'=>'https://schema.org','@type'=>'Product',
   'name'=>$p['product_name'],
-  'image'=>$__base.(strpos($img,'http')===0?'':'').$img,
   'description'=>trim(mb_strimwidth(strip_tags($p['description'] ?? ''), 0, 300, '…')) ?: ($p['product_name'].' product information from Upward.'),
   'brand'=>['@type'=>'Brand','name'=>'Upward'],
   'offers'=>['@type'=>'Offer','priceCurrency'=>'USD','price'=>number_format((float)$p['price'],2,'.',''),
     'availability'=>'https://schema.org/InStock','url'=>$__base.'/m/product.php?id='.(int)$p['product_id']],
 ];
+/* Only a real, crawlable photo goes into structured data; the drawn label used before a
+   photo is uploaded is an inline data: URI and is left out. */
+if (strpos($img, 'data:') !== 0) $__ld['image'] = (strpos($img, 'http') === 0 ? '' : $__base).$img;
 $__sum = function_exists('reviews_summary') ? reviews_summary($p['product_id']) : null;
 if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'=>(string)$__sum['avg'],'reviewCount'=>(string)$__sum['count']];
 ?>

@@ -5,7 +5,9 @@ require_once __DIR__.'/../m/inc/operations_control.php';require_once __DIR__.'/.
 $failures=0;function operations_check(string $name,bool $condition):void{global $failures;echo($condition?'PASS':'FAIL')." — {$name}\n";if(!$condition)$failures++;}
 function operations_scalar(mysqli $db,string $sql){$result=$db->query($sql);if(!$result)throw new RuntimeException($db->error);$row=$result->fetch_row();return$row[0]??null;}
 $db=db();if(!$db){fwrite(STDERR,"FAIL — database unavailable\n");exit(1);}
-$db->query("UPDATE eshop_products SET qty=20 WHERE product_id=900001");
+/* Own inventory fixture, so this test does not depend on another test having run first. */
+$db->query("CREATE TABLE IF NOT EXISTS eshop_products (product_id INT NOT NULL PRIMARY KEY,product_name VARCHAR(190) NOT NULL DEFAULT '',price DECIMAL(14,2) NOT NULL DEFAULT 0,points DECIMAL(14,4) NOT NULL DEFAULT 0,bv DECIMAL(14,4) NOT NULL DEFAULT 0,qty INT NOT NULL DEFAULT 0,status VARCHAR(8) NOT NULL DEFAULT '1',sku VARCHAR(80) NOT NULL DEFAULT '',category VARCHAR(80) NOT NULL DEFAULT '',description TEXT NOT NULL,image VARCHAR(255) NOT NULL DEFAULT '') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$db->query("INSERT INTO eshop_products (product_id,product_name,price,points,bv,qty,status,sku,category,description,image) VALUES (900001,'Integration product',9.99,35,35,20,'1','INTEGRATION-900001','test','Integration fixture','') ON DUPLICATE KEY UPDATE qty=20");
 $product=['product_id'=>900001,'name'=>'Integration product','qty'=>1,'price'=>9.99,'sub'=>0,'line'=>9.99,'unit_bv'=>35.0,'line_bv'=>35.0,'net_line_sales'=>9.99];
 $input=['email'=>'manual@example.test','name'=>'Manual Buyer','phone'=>'','address'=>'1 Test Way','user_id'=>'','items'=>[$product],'subtotal'=>9.99,'commissionable_subtotal'=>9.99,'commissionable_bv'=>35.0,'discount'=>0,'shipping'=>0,'tax'=>0,'tax_state'=>'','total'=>9.99,'code'=>'','is_subscription'=>0,'source'=>'admin_reserved','status'=>'reserved'];
 $order=create_order($input);operations_check('reserved order fixture created',is_array($order));$orderRef=(string)($order['ref']??'');

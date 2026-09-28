@@ -1,16 +1,14 @@
 <?php
 $ACTIVE = 'home';
 $PTITLE = 'Supplements for Everyday Wellness';
-$PDESC = 'Explore Upward supplements, targeted bundles, capsules, gummies, and goal-based routines for everyday wellness. The free challenge is available as an optional support program.';
+$PDESC = 'Upward makes six focused supplements: PressBalance, GlucoseMax, CardioFlow, CellifeIQ, UroBalance and PrimeMax. One outcome each, one standard in every country.';
 require __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/reviews.php';
 
-$merchandise = merchandising_catalog();
-$merchandiseIds = array_map(function($item){ return (int)$item['id']; }, $merchandise);
-$catalogRows = products(" where product_id in (".implode(',', $merchandiseIds).") order by field(product_id,".implode(',', $merchandiseIds).") ");
-$catalogById = [];
-foreach ($catalogRows as $catalogRow) $catalogById[(int)$catalogRow['product_id']] = $catalogRow;
+/* The grid: the launch line in order, then any other published product (see storefront_cards). */
 $storeActive = storefront_enabled();
+$liveProducts = products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by product_id desc ");
+$cards = storefront_cards($liveProducts);
 $homeReviews = function_exists('recent_reviews') ? recent_reviews(3) : [];
 $challengeJoin = challenge_enrollment_enabled()
   ? (logged_in() ? '/m/challenge-enroll.php?challenge=reset-transformation-30' : '/m/challenge-access.php?next='.urlencode('/m/challenge-enroll.php?challenge=reset-transformation-30'))
@@ -21,28 +19,34 @@ $challengeJoin = challenge_enrollment_enabled()
   <section class="v3-hero">
     <div class="wrap v3-hero-grid">
       <div class="v3-hero-copy">
-        <div class="v3-kicker">The Upward supplement collection</div>
-        <h1>Daily wellness,<br><em>made easier</em><br>to choose.</h1>
-        <p>Explore capsules, gummies, hydration support, and targeted bundles across energy, digestion, daily foundations, joints, focus, and weight-management routines.</p>
+        <div class="v3-kicker">Feel the lift</div>
+        <h1>Six formulas.<br><em>One outcome</em><br>each.</h1>
+        <p>PressBalance, GlucoseMax, CardioFlow, CellifeIQ, UroBalance and PrimeMax. Each one does one job, so choosing takes a sentence.</p>
         <div class="v3-actions">
-          <a class="btn v3-btn-primary" href="#bestsellers">Shop the lineup <span aria-hidden="true">&rarr;</span></a>
+          <a class="btn v3-btn-primary" href="#bestsellers">Shop the line <span aria-hidden="true">&rarr;</span></a>
           <a class="btn v3-btn-secondary" href="#goals">Shop by goal</a>
         </div>
-        <div class="v3-hero-categories" aria-label="Product formats">
-          <span>Capsules</span><span>Gummies</span><span>Powders</span><span>Bundles</span>
+        <div class="v3-hero-categories" aria-label="Product goals">
+          <?php foreach ($GOAL_LABELS as $label): ?><span><?= esc($label) ?></span><?php endforeach; ?>
         </div>
       </div>
       <div class="v3-hero-product">
         <div class="v3-hero-orbit" aria-hidden="true"></div>
-        <img src="/m/assets/catalog/master-bundle.png" alt="A selection of Upward supplement bottles" width="466" height="748" loading="eager">
-        <div class="v3-product-note v3-product-note-top"><b>One brand</b><small>Multiple wellness goals</small></div>
-        <div class="v3-product-note v3-product-note-bottom"><b>Clearer routines</b><small>Products, bundles, and guidance</small></div>
+        <div style="position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:466px">
+          <?php foreach (product_lineup() as $entry): ?><img src="<?= esc(product_label_svg($entry['name'], $entry['color'], '60 capsules')) ?>" alt="<?= esc($entry['name']) ?>" width="150" height="188" loading="eager" style="width:100%;height:auto;border-radius:12px"><?php endforeach; ?>
+        </div>
+        <div class="v3-product-note v3-product-note-top"><b>One standard</b><small>Every country</small></div>
+        <div class="v3-product-note v3-product-note-bottom"><b>One outcome each</b><small>Six products, no overlap</small></div>
       </div>
     </div>
     <div class="wrap v3-fast-paths" aria-label="Fast shopping paths">
-      <a href="#bestsellers"><span>01</span><b>Shop bestsellers</b><small>See the product range first</small></a>
-      <a href="#goals"><span>02</span><b>Choose a goal</b><small>Filter the lineup instantly</small></a>
-      <a href="#formats"><span>03</span><b>Browse formats</b><small>Capsules, gummies, and bundles</small></a>
+      <a href="#bestsellers"><span>01</span><b>See the line</b><small>All six products first</small></a>
+      <a href="#goals"><span>02</span><b>Choose a goal</b><small>Filter the line instantly</small></a>
+      <?php if ($storeActive): ?>
+      <a href="/m/quiz.php"><span>03</span><b>Take the quiz</b><small>Four questions, one match</small></a>
+      <?php else: ?>
+      <a href="#availability"><span>03</span><b>Check availability</b><small>When ordering opens</small></a>
+      <?php endif; ?>
       <a href="/m/challenge-preview.php"><span>04</span><b>Add accountability</b><small>The free challenge is optional</small></a>
     </div>
   </section>
@@ -50,40 +54,41 @@ $challengeJoin = challenge_enrollment_enabled()
   <section class="v3-bestsellers" id="bestsellers">
     <div class="wrap">
       <div class="v3-section-head">
-        <div><p class="v3-kicker">Start with the products</p><h2>Explore Upward routines.</h2></div>
-        <div class="v3-head-side"><p>Use the goal filters to narrow the range. When a product passes the live catalog and checkout gates, its action becomes a direct one-click add to bag.</p><a href="/m/shop.php">View full shop &rarr;</a></div>
+        <div><p class="v3-kicker">Start with the products</p><h2>The Upward line.</h2></div>
+        <div class="v3-head-side"><p>Use the goal filters to narrow the line. When a product passes the live catalog and checkout gates, its action becomes a direct one-click add to bag.</p><a href="/m/shop.php">View full shop &rarr;</a></div>
       </div>
 
       <div class="v3-filter-row" id="goals" role="group" aria-label="Filter products by wellness goal">
-        <button class="on" type="button" data-product-filter="all" aria-pressed="true">All routines</button>
-        <button type="button" data-product-filter="foundations" aria-pressed="false">Daily foundations</button>
-        <button type="button" data-product-filter="energy" aria-pressed="false">Energy &amp; hydration</button>
-        <button type="button" data-product-filter="focus" aria-pressed="false">Focus</button>
-        <button type="button" data-product-filter="joints" aria-pressed="false">Joints &amp; mobility</button>
-        <button type="button" data-product-filter="weight" aria-pressed="false">Weight &amp; habits</button>
+        <button class="on" type="button" data-product-filter="all" aria-pressed="true">All products</button>
+        <?php foreach ($GOAL_LABELS as $goalKey => $goalLabel): ?>
+        <button type="button" data-product-filter="<?= esc($goalKey) ?>" aria-pressed="false"><?= esc($goalLabel) ?></button>
+        <?php endforeach; ?>
       </div>
 
       <div class="v3-product-grid" data-product-grid>
-        <?php foreach ($merchandise as $item):
-          $productId = (int)$item['id'];
-          $liveProduct = $catalogById[$productId] ?? null;
+        <?php foreach ($cards as $cardIndex => $card):
+          $entry = $card['entry'];
+          $liveProduct = $card['row'];
+          $productId = $liveProduct ? (int)$liveProduct['product_id'] : 0;
           $available = $storeActive && is_array($liveProduct);
-          $productName = $available ? (string)$liveProduct['product_name'] : (string)$item['name'];
+          $productName = $liveProduct ? (string)$liveProduct['product_name'] : (string)$entry['name'];
           $detailsHref = $available ? '/m/product.php?id='.$productId : '#availability';
-          $goalData = implode(' ', $item['goals']);
+          $goal = $liveProduct ? product_goal($liveProduct) : $entry['goal'];
+          $summary = $liveProduct ? product_summary($liveProduct) : 'Coming soon. The full label and details appear here when it goes on sale.';
+          $image = $liveProduct ? pphoto($liveProduct) : product_label_svg($entry['name'], $entry['color'], '60 capsules');
         ?>
-        <article class="v3-product-card" data-product-card data-goals="<?= esc($goalData) ?>">
+        <article class="v3-product-card" data-product-card data-goals="<?= esc(trim('all '.$goal)) ?>">
           <a class="v3-product-image" href="<?= esc($detailsHref) ?>" aria-label="View <?= esc($productName) ?>">
-            <img src="<?= esc($item['image']) ?>" alt="<?= esc($productName) ?>" loading="<?= $productId===13?'eager':'lazy' ?>">
-            <span><?= esc($item['eyebrow']) ?></span>
+            <img src="<?= esc($image) ?>" alt="<?= esc($productName) ?>" loading="<?= $cardIndex<3?'eager':'lazy' ?>">
+            <span><?= esc($GOAL_LABELS[$goal] ?? 'Upward') ?></span>
           </a>
           <div class="v3-product-body">
             <div class="v3-product-meta">
-              <span><?= $available ? 'Available now' : 'Product preview' ?></span>
+              <span><?= $available ? 'Available now' : 'Coming soon' ?></span>
               <?php if ($available): ?><strong><?= money($liveProduct['price']) ?></strong><?php endif; ?>
             </div>
             <h3><a href="<?= esc($detailsHref) ?>"><?= esc($productName) ?></a></h3>
-            <p><?= esc($item['summary']) ?></p>
+            <p><?= esc($summary) ?></p>
             <div class="v3-product-actions">
               <?php if ($available): ?>
                 <a class="v3-quick-add" href="/m/add.php?id=<?= $productId ?>">Add to bag <span aria-hidden="true">&rarr;</span></a>
@@ -96,50 +101,29 @@ $challengeJoin = challenge_enrollment_enabled()
         </article>
         <?php endforeach; ?>
       </div>
-      <p class="v3-filter-empty" data-filter-empty hidden>No routines match this filter yet. Choose another goal or view all routines.</p>
-    </div>
-  </section>
-
-  <section class="v3-collections" id="formats">
-    <div class="wrap">
-      <div class="v3-section-head compact">
-        <div><p class="v3-kicker">Shop your way</p><h2>Formats for different routines.</h2></div>
-        <p>Start with the format you prefer, then review current labels, directions, warnings, price, and availability before adding anything to your bag.</p>
-      </div>
-      <div class="v3-collection-grid">
-        <a class="v3-collection-card light" href="#bestsellers">
-          <div><span>Daily format</span><h3>Capsules</h3><p>Familiar, measured formats across several Upward categories.</p><b>Explore capsule routines &rarr;</b></div>
-          <img src="/m/assets/thrive.jpg" alt="Upward capsule product presentation" loading="lazy">
-        </a>
-        <a class="v3-collection-card orange" href="#bestsellers">
-          <div><span>Approachable format</span><h3>Gummies</h3><p>A visual, easy-to-recognize format for selected everyday routines.</p><b>Explore gummy formats &rarr;</b></div>
-          <img src="/m/assets/acv.jpg" alt="Upward gummy product presentation" loading="lazy">
-        </a>
-        <a class="v3-collection-card green" href="/m/bundles.php">
-          <div><span>Fewer decisions</span><h3>Targeted bundles</h3><p>Multi-product groupings organized around a clearer starting point.</p><b>Explore Upward bundles &rarr;</b></div>
-          <img src="/m/assets/catalog/reset-recharge-bundle.png" alt="Upward supplement bundle" loading="lazy">
-        </a>
-      </div>
+      <p class="v3-filter-empty" data-filter-empty hidden>No products match this filter yet. Choose another goal or view all products.</p>
     </div>
   </section>
 
   <section class="v3-editorial">
     <div class="wrap v3-editorial-grid">
       <div class="v3-editorial-image">
-        <img src="/m/assets/catalog/weight-reset-bundle.png" alt="Four-product Upward routine" loading="lazy">
-        <span>Products shown for routine discovery. Always review the current label.</span>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <?php foreach (array_slice(product_lineup(), 0, 2) as $entry): ?><img src="<?= esc(product_label_svg($entry['name'], $entry['color'], '60 capsules')) ?>" alt="<?= esc($entry['name']) ?>" loading="lazy" style="width:100%;height:auto;border-radius:12px"><?php endforeach; ?>
+        </div>
+        <span>Always read the current label before you buy.</span>
       </div>
       <div class="v3-editorial-copy">
-        <p class="v3-kicker">Build a routine, not a shelf</p>
-        <h2>A clearer path from product discovery to daily use.</h2>
-        <p>Upward should help customers understand what they are choosing, how the pieces fit together, and what to verify before purchase—without an overwhelming catalog wall.</p>
+        <p class="v3-kicker">One product, one promise</p>
+        <h2>A short line you can explain in a sentence.</h2>
+        <p>No two Upward products compete for the same job. Pick the outcome that matters to you, read that product's label, and add it to your bag.</p>
         <div class="v3-editorial-steps">
           <span><b>01</b><i>Choose a wellness goal</i></span>
-          <span><b>02</b><i>Compare product formats</i></span>
-          <span><b>03</b><i>Review labels and availability</i></span>
+          <span><b>02</b><i>Read the label</i></span>
+          <span><b>03</b><i>Check availability</i></span>
           <span><b>04</b><i>Add directly to your bag</i></span>
         </div>
-        <a class="btn v3-btn-light" href="#bestsellers">Browse routines</a>
+        <a class="btn v3-btn-light" href="#bestsellers">See the line</a>
       </div>
     </div>
   </section>

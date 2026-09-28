@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { echo json_encode(['ok'=>false,'error'=>'Please enter a valid email address.']); exit; }
 
   $answers = [
-    'goal'   => preg_replace('/[^a-z]/', '', strtolower($_POST['goal']   ?? 'reset')),
+    'goal'   => preg_replace('/[^a-z]/', '', strtolower($_POST['goal']   ?? '')),
     'format' => preg_replace('/[^a-z]/', '', strtolower($_POST['format'] ?? 'either')),
     'pace'   => preg_replace('/[^a-z]/', '', strtolower($_POST['pace']   ?? '')),
     'commit' => preg_replace('/[^a-z]/', '', strtolower($_POST['commit'] ?? '')),
@@ -113,9 +113,8 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
       <!-- STEP 2 — format preference -->
       <div class="qstep" data-step="2" data-key="format">
         <div class="qstep-head"><span class="qkicker">Question 2 of 4</span><h2 class="qq">How do you like to take your daily wellness?</h2><p class="qhelp">We will favor the format you actually enjoy — consistency is what works.</p></div>
-        <div class="qopts qopts-3">
+        <div class="qopts qopts-grid">
           <button type="button" class="qopt" data-val="capsules"><span class="qopt-ic">&#128138;</span><span class="qopt-t">Capsules</span><span class="qopt-d">Simple, no taste, fast.</span></button>
-          <button type="button" class="qopt" data-val="gummies"><span class="qopt-ic">&#127811;</span><span class="qopt-t">Gummies &amp; mixes</span><span class="qopt-d">Tasty, easy to remember.</span></button>
           <button type="button" class="qopt" data-val="either"><span class="qopt-ic">&#129309;</span><span class="qopt-t">Either is fine</span><span class="qopt-d">Just give me what works.</span></button>
         </div>
       </div>

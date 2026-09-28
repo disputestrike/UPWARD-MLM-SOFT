@@ -18,7 +18,7 @@ function reconciliation_run(?mysqli $db=null,?string $businessDate=null,bool $fo
     ['paid_inventory_not_applied','critical',"SELECT COUNT(*) FROM m_orders WHERE payment_status='captured' AND stock_applied<>1"],
     ['refund_projection_mismatch','critical',"SELECT COUNT(*) FROM m_orders o WHERE ABS(o.amount_refunded-COALESCE((SELECT SUM(a.amount) FROM m_payment_adjustments a WHERE a.order_ref=o.ref),0))>0.004"],
     ['captured_intent_missing_order','critical',"SELECT COUNT(*) FROM m_payment_intents i LEFT JOIN m_orders o ON o.ref=i.order_ref WHERE i.status='captured' AND o.id IS NULL"],
-    ['duplicate_compensation_capture','critical',"SELECT COUNT(*) FROM (SELECT order_ref FROM m_compensation_events WHERE event_type='order_capture' GROUP BY order_ref HAVING COUNT(*)>1) x"],
+    ['duplicate_compensation_capture','critical',"SELECT COUNT(*) FROM (SELECT order_ref FROM m_compensation_events WHERE event_type='product_sale' GROUP BY order_ref HAVING COUNT(*)>1) x"],
     ['expired_inventory_hold','warning',"SELECT COUNT(*) FROM m_inventory_reservations WHERE status='held' AND expires_at<NOW()"],
     ['shipment_missing_tracking','critical',"SELECT COUNT(*) FROM m_orders WHERE status='shipped' AND (carrier='' OR tracking_number='')"],
     ['manual_payment_review_backlog','warning',"SELECT COUNT(*) FROM m_manual_payment_submissions WHERE status IN ('submitted','verified') AND submitted_at<DATE_SUB(NOW(),INTERVAL 24 HOUR)"],

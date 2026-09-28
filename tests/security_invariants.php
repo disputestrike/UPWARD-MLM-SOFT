@@ -161,6 +161,11 @@ invariant('launch consent evidence stores a one-way IP hash', strpos($launch, "h
 invariant('canonical root loads the complete modern storefront', strpos($publicIndex, "require __DIR__.'/m/index.php'") !== false);
 invariant('public homepage contains no pilot positioning', stripos($publicIndex, 'pilot') === false && stripos(contents($root, 'm/index.php'), 'pilot') === false);
 invariant('legacy launch intake still requires affirmative email consent if reused', strpos($launch, "marketing_consent") !== false);
+$mailerSource = contents($root, 'm/inc/mailer.php');
+$transactionalList = substr($mailerSource, (int)strpos($mailerSource, 'function mail_is_transactional'), 900);
+invariant('Business Center activation email is transactional, not marketing', strpos($transactionalList, "'business_claim'") !== false);
+invariant('duplicate compensation check looks for the sale event the engine writes', strpos(contents($root, 'm/inc/reconciliation.php'), "event_type='product_sale' GROUP BY order_ref") !== false && strpos(contents($root, 'm/inc/compensation.php'), "'product_sale'") !== false);
+invariant('catalog digest excludes live stock so a sale never unpublishes a product', strpos(substr(contents($root, 'm/inc/lib.php'), (int)strpos(contents($root, 'm/inc/lib.php'), 'function catalog_product_digest'), 700), "'qty'") === false);
 
 echo $fails === 0 ? "\nSECURITY INVARIANTS PASS\n" : "\n{$fails} SECURITY INVARIANT FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

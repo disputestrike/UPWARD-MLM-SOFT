@@ -10,6 +10,7 @@ function business_current_person(): ?array
     if ($cache !== false) return $cache;
     $personRef = trim((string)($_SESSION['m_person_ref'] ?? ''));
     if ($personRef === '') return $cache = null;
+    if (!session_activity_ok()) { auth_logout(); return $cache = null; }
     $db = db();
     if (!$db) return $cache = null;
     $stmt = $db->prepare("SELECT person.* FROM m_people person JOIN m_account_credentials credentials ON credentials.person_ref=person.person_ref

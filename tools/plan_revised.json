@@ -1,0 +1,159 @@
+{
+ "name": "Upward 40 revised (owner's list)",
+ "fast_start_rate": 0.2,
+ "mentorship_rates": [
+  0.2
+ ],
+ "binary_tiers": [
+  [
+   50,
+   0.05
+  ],
+  [
+   75,
+   0.08
+  ],
+  [
+   100,
+   0.1
+  ]
+ ],
+ "binary_leg_min": 150,
+ "binary_caps_weekly": {
+  "0": 7.5,
+  "1": 7.5,
+  "2": 22.5,
+  "3": 75.0,
+  "4": 225.0,
+  "5": 600.0,
+  "6": 1500.0,
+  "7": 3750.0,
+  "8": 9375.0
+ },
+ "unilevel": [
+  [
+   1,
+   0.05
+  ],
+  [
+   1,
+   0.05
+  ],
+  [
+   2,
+   0.07
+  ],
+  [
+   3,
+   0.05
+  ],
+  [
+   4,
+   0.05
+  ]
+ ],
+ "leadership_match": [
+  [
+   4,
+   0.1
+  ],
+  [
+   5,
+   0.05
+  ]
+ ],
+ "rank_ladder": [
+  [
+   1,
+   "Qualified Brand Partner",
+   100,
+   200,
+   100,
+   100
+  ],
+  [
+   2,
+   "Star",
+   300,
+   600,
+   300,
+   300
+  ],
+  [
+   3,
+   "Manager",
+   1000,
+   2000,
+   1000,
+   1000
+  ],
+  [
+   4,
+   "Director",
+   3000,
+   6000,
+   3000,
+   3000
+  ],
+  [
+   5,
+   "Executive",
+   8000,
+   16000,
+   8000,
+   8000
+  ],
+  [
+   6,
+   "Diamond",
+   20000,
+   40000,
+   20000,
+   20000
+  ],
+  [
+   7,
+   "Crown Diamond",
+   50000,
+   100000,
+   50000,
+   50000
+  ],
+  [
+   8,
+   "Upward Crown Ambassador",
+   120000,
+   250000,
+   125000,
+   125000
+  ]
+ ],
+ "rank_awards": {
+  "2": 25,
+  "3": 100,
+  "4": 500,
+  "5": 1200,
+  "6": 3000,
+  "7": 7500,
+  "8": 18750
+ },
+ "awards_accumulate": false,
+ "awards_hold_periods": 3,
+ "lifestyle": {
+  "2": 25,
+  "3": 100,
+  "4": 250,
+  "5": 750
+ },
+ "lifestyle_payments_per_month": 1,
+ "lifestyle_payments_per_year": 12,
+ "rank_award_reserve_rate": null,
+ "pool_rate": 0.02,
+ "pool_min_rank": 6,
+ "rank_window_months": 1,
+ "rank_window_scope": "all",
+ "active_months": 1,
+ "active_min_pv": 50,
+ "aggregate_cap_all": 0.6,
+ "cap_mode": "defer_awards"
+}

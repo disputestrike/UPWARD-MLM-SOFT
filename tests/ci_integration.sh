@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-network='upward-ci'
-database='upward-ci-mysql'
-web='upward-ci-web'
-image='upward-containment:test'
+prefix="${CI_PREFIX:-upward-ci}"
+network="${prefix}"
+database="${prefix}-mysql"
+web="${prefix}-web"
+image="${CI_IMAGE:-upward-containment:test}"
+web_port="${CI_WEB_PORT:-18080}"
+workspace="${CI_WORKSPACE:-${PWD}}"
+
 
 cleanup() {
   docker rm -f "${web}" "${database}" >/dev/null 2>&1 || true
@@ -34,30 +38,21 @@ run_app() {
     -e DB_USER=root \
     -e DB_PASS=upward-ci-only \
     -e DB_NAME=upward_ci \
-    -v "${PWD}:/workspace:ro" \
+    -v "${workspace}:/workspace:ro" \
     "${image}" "$@"
 }
 
 run_app php /opt/upward/bin/migrate.php
 run_app php /opt/upward/bin/migrate.php
-for test in \
-  reconciliation_integration_test.php \
-  lifecycle_partner_integration_test.php \
-  challenge_integration_test.php \
-  legacy_preservation_integration_test.php \
-  compensation_close_integration_test.php \
-  business_center_integration_test.php \
-  catalog_publication_integration_test.php \
-  fulfillment_integration_test.php \
-  customer_account_integration_test.php \
-  operations_control_integration_test.php; do
-  run_app php "/workspace/tests/${test}"
+# Every tests/*_integration_test.php runs, in name order, against the migrated database.
+for test_path in tests/*_integration_test.php; do
+  run_app php "/workspace/${test_path}"
 done
 
-docker run -d --name "${web}" --network "${network}" -p 127.0.0.1:18080:8080 \
+docker run -d --name "${web}" --network "${network}" -p 127.0.0.1:${web_port}:8080 \
   -e PORT=8080 \
   -e APP_ENV=production \
-  -e APP_URL=http://127.0.0.1:18080 \
+  -e APP_URL=http://127.0.0.1:${web_port} \
   -e APP_SECRET=ci-only-app-secret-at-least-32-characters \
   -e DB_HOST="${database}" \
   -e DB_USER=root \
@@ -75,21 +70,24 @@ docker run -d --name "${web}" --network "${network}" -p 127.0.0.1:18080:8080 \
   "${image}"
 
 for n in $(seq 1 30); do
-  if curl --fail --silent http://127.0.0.1:18080/ > /tmp/upward-home.html; then break; fi
+  if curl --fail --silent http://127.0.0.1:${web_port}/ > /tmp/upward-home.html; then break; fi
   sleep 1
 done
-curl --fail --silent http://127.0.0.1:18080/ > /tmp/upward-home.html
-curl --fail --silent http://127.0.0.1:18080/m/challenges.php > /tmp/upward-challenges.html
-curl --fail --silent http://127.0.0.1:18080/m/challenge-preview.php > /tmp/upward-challenge-preview.html
-curl --fail --silent http://127.0.0.1:18080/m/challenge-access.php > /tmp/upward-challenge-access.html
-curl --fail --silent http://127.0.0.1:18080/m/challenge-results.php > /tmp/upward-challenge-results.html
-curl --fail --silent 'http://127.0.0.1:18080/m/img.php?f=6554fe092810e.P' > /tmp/upward-product-image
+curl --fail --silent http://127.0.0.1:${web_port}/ > /tmp/upward-home.html
+curl --fail --silent http://127.0.0.1:${web_port}/m/challenges.php > /tmp/upward-challenges.html
+curl --fail --silent http://127.0.0.1:${web_port}/m/challenge-preview.php > /tmp/upward-challenge-preview.html
+curl --fail --silent http://127.0.0.1:${web_port}/m/challenge-access.php > /tmp/upward-challenge-access.html
+curl --fail --silent http://127.0.0.1:${web_port}/m/challenge-results.php > /tmp/upward-challenge-results.html
+curl --fail --silent "http://127.0.0.1:${web_port}/m/img.php?f=6554fe092810e.P" > /tmp/upward-product-image
 
-grep -q 'Daily wellness' /tmp/upward-home.html
-grep -q 'made easier' /tmp/upward-home.html
-grep -q 'Shop the lineup' /tmp/upward-home.html
-grep -q 'Explore Upward routines' /tmp/upward-home.html
-grep -q 'Targeted bundles' /tmp/upward-home.html
+grep -q 'Six formulas.' /tmp/upward-home.html
+grep -q 'One outcome' /tmp/upward-home.html
+grep -q 'Shop the line' /tmp/upward-home.html
+grep -q 'The Upward line.' /tmp/upward-home.html
+test "$(grep -c 'data-product-card' /tmp/upward-home.html)" -ge 6
+for product in PressBalance GlucoseMax CardioFlow CellifeIQ UroBalance PrimeMax; do
+  grep -q "<h3><a href=\"#availability\">${product}</a></h3>" /tmp/upward-home.html
+done
 grep -q 'The free challenge adds accountability' /tmp/upward-home.html
 grep -q 'Upward 30-Day Weight' /tmp/upward-challenges.html
 grep -q 'Upward 14-Day Meal' /tmp/upward-challenges.html
@@ -105,7 +103,7 @@ if grep -Eiq 'founding list|not yet for sale|join the pilot' /tmp/upward-home.ht
   echo 'Public root regressed to pilot positioning.'
   exit 1
 fi
-if grep -Eiq '10% off|WELCOME10|take the routine quiz' /tmp/upward-home.html; then
+if grep -Eiq '10% off|WELCOME10|take the routine quiz|take the quiz|/m/quiz\.php' /tmp/upward-home.html; then
   echo 'A gated promotion or quiz leaked into the public non-commerce state.'
   exit 1
 fi

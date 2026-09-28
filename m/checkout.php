@@ -121,7 +121,7 @@ require __DIR__.'/inc/header.php';
         <div class="line"><span>Shipping</span><b><?= $ship==0?'FREE':money($ship) ?></b></div>
         <?php if (function_exists('tax_rate_for') && (float)getenv('TAX_RATE') > 0): ?><div class="line" style="color:var(--muted);font-size:.85rem"><span>Sales tax (<?= esc(strtoupper((string)getenv('TAX_STATE'))) ?> addresses)</span><b>added at confirmation</b></div><?php endif; ?>
         <div class="tot"><span>Total</span><span><?= money($grand) ?></span></div>
-        <p style="font-size:.78rem;color:var(--muted);margin-top:.9rem">&#128274; Secure checkout &middot; 30-day money-back &middot; every order gives back via Upward Revive.</p>
+        <p style="font-size:.78rem;color:var(--muted);margin-top:.9rem">&#128274; Secure checkout &middot; 30-day money-back<?= impact_program_enabled() ? ' &middot; every order gives back via Upward Revive' : '' ?>.</p>
       </div>
     </aside>
   </form>

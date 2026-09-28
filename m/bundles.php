@@ -1,7 +1,7 @@
 <?php
 $ACTIVE='bundles';
-$PTITLE='Supplement Bundles';
-$PDESC='Explore targeted Upward supplement bundles for daily foundations, focus, hydration, movement, and habit-based goals.';
+$PTITLE='Packs';
+$PDESC='Upward packs combine products from the line in one order.';
 require __DIR__.'/inc/header.php';
 $all=products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by price desc ");
 $keywords=['bundle','reset','master','recharge','pack','hydrate','starter','club'];
@@ -13,43 +13,26 @@ $items=array_values(array_filter($all,function($product)use($keywords){
 $joinUrl=challenge_enrollment_enabled()
   ? (logged_in()?'/m/challenge-enroll.php?challenge=reset-transformation-30':'/m/challenge-access.php?next='.urlencode('/m/challenge-enroll.php?challenge=reset-transformation-30'))
   : '/m/challenges.php';
-$showcase=array_values(array_filter(merchandising_catalog(),function($item){
-  return in_array((int)$item['id'],[11,12,13,14,18,25],true);
-}));
 ?>
 
 <main>
   <section class="v2-pagehead">
     <div class="wrap v2-pagehead-grid">
-      <div><p class="v2-kicker"><span></span> More of your routine, in one place.</p><h1>Targeted supplement bundles.</h1></div>
-      <p>Explore curated combinations across daily foundations, focus, hydration, movement, and habit-based goals. Review every included product before purchase.</p>
+      <div><p class="v2-kicker"><span></span> More of the line, in one order.</p><h1>Packs.</h1></div>
+      <p>A pack combines products from the Upward line in one order. Review every included product before purchase.</p>
     </div>
   </section>
 
   <section class="v2-catalog"><div class="wrap">
     <div class="v2-section-head">
-      <div><p class="v2-kicker"><span></span> The Upward bundle collection</p><h2><?= $items?'Current bundle options.':'Preview the collection.' ?></h2></div>
-      <p><?= $items?'Review current price, product information, and purchase terms for every available routine.':'These are real Upward product combinations. Purchasing appears only after pricing, inventory, fulfillment, and payment approvals are live.' ?></p>
+      <div><p class="v2-kicker"><span></span> Upward packs</p><h2><?= $items?'Current packs.':'Coming soon.' ?></h2></div>
+      <p><?= $items?'Review current price, product information, and purchase terms for every pack.':'Packs go on sale once their pricing, inventory, fulfillment, and payment approvals are live.' ?></p>
     </div>
 
     <?php if($items): ?>
       <div class="row v2-product-row"><?php foreach($items as $product)pcard($product); ?></div>
     <?php else: ?>
-      <div class="v3-product-grid">
-        <?php foreach($showcase as $item): ?>
-          <article class="v3-product-card">
-            <a class="v3-product-image" href="/m/index.php#availability" aria-label="Check availability for <?= esc($item['name']) ?>">
-              <img src="<?= esc($item['image']) ?>" alt="<?= esc($item['name']) ?>" loading="lazy">
-            </a>
-            <div class="v3-product-body">
-              <p class="v3-product-meta"><span><?= esc($item['eyebrow']) ?></span></p>
-              <h3><?= esc($item['name']) ?></h3>
-              <p><?= esc($item['summary']) ?></p>
-              <div class="v3-product-actions"><span>Product preview</span><a class="v3-details-link" href="/m/index.php#availability">Check availability &rarr;</a></div>
-            </div>
-          </article>
-        <?php endforeach; ?>
-      </div>
+      <div class="v2-catalog-empty"><div><h2>No packs are on sale yet.</h2><p>Packs appear here as soon as they are published. Each product in the line can be bought on its own today.</p></div><a class="btn v2-btn-primary" href="/m/shop.php">Shop the line</a></div>
     <?php endif; ?>
 
     <article class="v2-reset-intro" style="margin-top:clamp(3rem,7vw,6rem)">

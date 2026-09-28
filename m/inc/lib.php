@@ -68,12 +68,15 @@ function public_product_ids(){
   }
   return array_keys($ids);
 }
+/* Live stock (qty) is deliberately NOT in the snapshot: it moves with every sale, and a
+   digest that included it hid each product from the site after its first order. The
+   stock level approved at publication is kept in m_catalog_publications.approved_stock. */
 function catalog_product_digest($row){
   if(!is_array($row)) return '';
   $snapshot=[
     'product_id'=>(int)($row['product_id']??0),'product_name'=>trim((string)($row['product_name']??'')),
     'price'=>number_format((float)($row['price']??0),2,'.',''),'points'=>number_format((float)($row['points']??0),4,'.',''),
-    'bv'=>number_format((float)($row['bv']??0),4,'.',''),'qty'=>(int)($row['qty']??0),
+    'bv'=>number_format((float)($row['bv']??0),4,'.',''),
     'status'=>(string)($row['status']??'0'),'sku'=>trim((string)($row['sku']??'')),
     'category'=>trim((string)($row['category']??'')),'description'=>(string)($row['description']??''),'image'=>trim((string)($row['image']??'')),
   ];
@@ -263,7 +266,7 @@ function rate_limit($key, $max=10, $window=900){
 }
 
 function products($where=''){ $r=[]; $l=db(); if(!$l) return $r;
-  $q=@mysqli_query($l, "select product_id,product_name,price,points,bv,image,description,category,status from eshop_products ".$where);
+  $q=@mysqli_query($l, "select product_id,product_name,price,points,bv,image,description,category,status,qty,sku from eshop_products ".$where);
   if($q) while($x=mysqli_fetch_assoc($q)) if(catalog_product_row_available($x)) $r[]=$x; return $r; }
 function product($id){ $l=db(); if(!$l) return null; $id=(int)$id;
   if(!catalog_product_allowed($id)) return null;
@@ -273,37 +276,80 @@ function pimg($row){ $f=trim($row['image']??''); if($f!=='' && strtoupper($f)!==
 function ppoints($row){ $p=(float)($row['points']??0); return $p>0?$p:(float)($row['bv']??0); }
 function ptint($id){ return 'tint'.((((int)$id)%6)+1); }
 function pbottle($nm,$tint){ return '<div class="bottle '.$tint.'"><div class="cap"></div><div class="jar"></div><div class="label"><div class="t">Upward</div><div class="b">'.esc($nm).'</div><div class="r"></div></div></div>'; }
-/* Real lifestyle photo as placeholder for every product (gummy-type -> ACV, else capsules -> Thrive). */
-function public_product_asset($id){
-  $assets=[
-    11=>'/m/assets/catalog/focus-bundle.png',
-    12=>'/m/assets/catalog/reset-recharge-bundle.png',
-    13=>'/m/assets/catalog/master-bundle.png',
-    14=>'/m/assets/catalog/weight-reset-bundle.png',
-    18=>'/m/assets/catalog/joint-bundle.png',
-    25=>'/m/assets/catalog/hydrate-bundle.png',
-  ];
-  return $assets[(int)$id]??'';
-}
-function merchandising_catalog(){
+/* The launch line: the six Shandong capsules, in the order the site presents them.
+   Each owns one outcome (brand platform rule: one product, one promise). This list holds
+   identity, goal and colour only. Live price, stock, availability and every word of product
+   copy come from the catalogue, so no health claim is written in code: a product says what
+   its approved description says, and nothing before it is published. A product added later
+   in admin needs no code change: once published it appears in the shop, and its goal comes
+   from its Category field. */
+function product_lineup(){
   return [
-    ['id'=>13,'name'=>'Upward Master Bundle','eyebrow'=>'Complete routine','summary'=>'The broadest Upward bundle for customers who prefer several supplement categories in one organized purchase.','goals'=>['all','foundations'],'image'=>public_product_asset(13)],
-    ['id'=>12,'name'=>'Reset & Recharge Bundle','eyebrow'=>'Four-piece routine','summary'=>'A multi-product routine designed to make a full-day supplement selection easier to understand.','goals'=>['all','foundations','energy'],'image'=>public_product_asset(12)],
-    ['id'=>11,'name'=>'Focus Bundle','eyebrow'=>'Two-product routine','summary'=>'A focused two-product option for customers browsing daily foundations and focus-oriented routines.','goals'=>['all','focus','foundations'],'image'=>public_product_asset(11)],
-    ['id'=>14,'name'=>'30-Day Reset Bundle','eyebrow'=>'Challenge companion','summary'=>'A four-product option that can accompany the free challenge but is never required for participation.','goals'=>['all','weight','foundations'],'image'=>public_product_asset(14)],
-    ['id'=>18,'name'=>'Joint Bundle','eyebrow'=>'Two-product routine','summary'=>'A paired option for customers exploring the joints and mobility category.','goals'=>['all','joints'],'image'=>public_product_asset(18)],
-    ['id'=>25,'name'=>'Hydrate Bundle','eyebrow'=>'Hydration routine','summary'=>'An electrolyte-led bundle for customers looking to simplify a hydration-focused routine.','goals'=>['all','energy'],'image'=>public_product_asset(25)],
+    ['sku'=>'UPW-PRESSBALANCE-60','name'=>'PressBalance','goal'=>'pressure','color'=>'#1f6fb2'],
+    ['sku'=>'UPW-GLUCOSEMAX-60','name'=>'GlucoseMax','goal'=>'sugar','color'=>'#b7791f'],
+    ['sku'=>'UPW-CARDIOFLOW-60','name'=>'CardioFlow','goal'=>'heart','color'=>'#b3312a'],
+    ['sku'=>'UPW-CELLIFEIQ-60','name'=>'CellifeIQ','goal'=>'cellular','color'=>'#5b4a9e'],
+    ['sku'=>'UPW-UROBALANCE-60','name'=>'UroBalance','goal'=>'urinary','color'=>'#23897d'],
+    ['sku'=>'UPW-PRIMEMAX-60','name'=>'PrimeMax','goal'=>'men','color'=>'#243b53'],
   ];
 }
-function pphoto($p){ $asset=public_product_asset($p['product_id']??0); if($asset!=='') return $asset;
+function product_lineup_entry($p){
+  $sku=trim((string)(is_array($p)?($p['sku']??''):''));$name=strtolower(trim((string)(is_array($p)?($p['product_name']??''):$p)));
+  foreach(product_lineup() as $entry){
+    if($sku!==''&&strcasecmp($sku,$entry['sku'])===0) return $entry;
+    if($name!==''&&$name===strtolower($entry['name'])) return $entry;
+  }
+  return null;
+}
+/* A product's one goal: the admin Category field first (a goal key or label), then the
+   launch line, then keywords in its name. '' when it fits none of the goals. */
+function product_goal($p){
+  global $GOAL_LABELS,$GOAL_KW;
+  $category=strtolower(trim((string)($p['category']??'')));
+  foreach($GOAL_LABELS as $key=>$label) if($category!==''&&($category===$key||$category===strtolower($label))) return $key;
+  $entry=product_lineup_entry($p); if($entry) return $entry['goal'];
+  $haystack=strtolower((string)($p['product_name']??'').' '.$category);
+  foreach($GOAL_KW as $key=>$keywords) foreach($keywords as $keyword)
+    if($keyword!==''&&preg_match('/(?<![a-z])'.preg_quote($keyword,'/').'(?![a-z])/',$haystack)) return $key;
+  return '';
+}
+/* First sentence of the product's own approved description, for cards. */
+function product_summary($p){
+  $text=trim(preg_replace('/\s+/',' ',html_entity_decode(strip_tags((string)($p['description']??'')),ENT_QUOTES,'UTF-8')));
+  if($text==='') return '';
+  if(preg_match('/^(.{20,200}?[.!?])(\s|$)/u',$text,$m)) return $m[1];
+  return mb_strimwidth($text,0,160,'…');
+}
+/* The homepage grid: the launch line in order, then any other published product. A launch
+   product that is not yet published is a preview (row null); a product added later in admin
+   appears by itself once it is published (entry null). */
+function storefront_cards(array $liveProducts){
+  $cards=[];$shown=[];
+  foreach(product_lineup() as $entry){
+    $row=null;
+    foreach($liveProducts as $candidate){ $match=product_lineup_entry($candidate); if($match&&$match['sku']===$entry['sku']){ $row=$candidate; break; } }
+    if($row) $shown[(int)$row['product_id']]=true;
+    $cards[]=['entry'=>$entry,'row'=>$row];
+  }
+  foreach($liveProducts as $candidate) if(!isset($shown[(int)$candidate['product_id']])) $cards[]=['entry'=>null,'row'=>$candidate];
+  return $cards;
+}
+/* A labelled bottle drawn in the product's colour. Used until a real photo is uploaded, so
+   no product is ever shown with another product's picture. */
+function product_label_svg($name,$color,$detail=''){
+  $color=preg_match('/^#[0-9a-fA-F]{6}$/',(string)$color)?$color:'#0b8fd6';$name=htmlspecialchars((string)$name,ENT_QUOTES|ENT_XML1,'UTF-8');
+  $svg="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 600'><rect width='480' height='600' fill='".ptint_hex($color,0.10)."'/>"
+     ."<rect x='178' y='92' width='124' height='56' rx='10' fill='#1d2730'/><rect x='140' y='140' width='200' height='360' rx='34' fill='#ffffff' stroke='".$color."' stroke-width='4'/>"
+     ."<rect x='140' y='238' width='200' height='168' fill='".$color."'/><text x='240' y='292' text-anchor='middle' font-family='Arial,sans-serif' font-size='18' letter-spacing='4' fill='#ffffff'>UPWARD</text>"
+     ."<text x='240' y='340' text-anchor='middle' font-family='Arial,sans-serif' font-size='26' font-weight='700' fill='#ffffff'>".$name."</text>"
+     .($detail!==''?"<text x='240' y='376' text-anchor='middle' font-family='Arial,sans-serif' font-size='15' fill='#ffffff'>".htmlspecialchars((string)$detail,ENT_QUOTES|ENT_XML1,'UTF-8')."</text>":'')."</svg>";
+  return 'data:image/svg+xml;charset=utf-8,'.rawurlencode($svg);
+}
+function pphoto($p){
   $img=pimg($p); if($img!=='') return $img;   /* real product photo from DB (img.php proxy) when present */
-  $nm=strtolower($p['product_name']??'');
-  if(strpos($nm,'gumm')!==false||strpos($nm,'vinegar')!==false||strpos($nm,'acv')!==false||strpos($nm,'innergy')!==false||strpos($nm,'infuze')!==false) return '/m/assets/acv.jpg';
-  return '/m/assets/thrive.jpg'; }
-/* Per-product brand colour (matches the real bottle line-up) for branded accents. */
-function pcolor($p){ $n=strtolower(is_array($p)?($p['product_name']??''):(string)$p);
-  $map=['thrive'=>'#c0392b','onfire'=>'#e0a021','max detox'=>'#5a8a3c','detox'=>'#5a8a3c','therma'=>'#e8772e','pb-30'=>'#5b3b8c','probiotic'=>'#5b3b8c','serene'=>'#2c2c2c','rene'=>'#2c2c2c','apple cider'=>'#e8772e','vinegar'=>'#e8772e','digestion'=>'#e8772e','acv'=>'#e8772e','daily nutrition'=>'#c0392b','multivitamin'=>'#c0392b','boost'=>'#6b4a2b','recovery'=>'#6b4a2b','calm'=>'#dca63f','ashwagandha'=>'#dca63f','balance'=>'#dca63f','sleep'=>'#5b3b8c','melatonin'=>'#5b3b8c','immunity'=>'#4e8b3a','elderberry'=>'#4e8b3a','women'=>'#d6608f','energy'=>'#2f6fb0','caffeine'=>'#2f6fb0','blood pressure'=>'#c0392b','glucose'=>'#2f8f7f','cholesterol'=>'#e8772e','infuze'=>'#d56a26','innergy'=>'#2f6fb0','livevital'=>'#4e8b3a','cellife'=>'#2f8f7f','focus'=>'#5b3b8c','sygnal'=>'#5b3b8c','restore'=>'#2f8f7f','joint'=>'#2f8f7f'];
-  foreach($map as $k=>$v) if(strpos($n,$k)!==false) return $v; return '#c0392b'; }
+  return product_label_svg($p['product_name']??'Upward',pcolor($p),product_lineup_entry($p)?'60 capsules':''); }
+/* Per-product brand colour for branded accents: the launch line's colour, else a default. */
+function pcolor($p){ $entry=product_lineup_entry($p); return $entry?$entry['color']:'#0b8fd6'; }
 function ptint_hex($hex,$amt=0.12){ $hex=ltrim((string)$hex,'#'); if(strlen($hex)<6)$hex='c0392b'; $r=hexdec(substr($hex,0,2));$g=hexdec(substr($hex,2,2));$b=hexdec(substr($hex,4,2));
   $r=round($r*$amt+255*(1-$amt));$g=round($g*$amt+255*(1-$amt));$b=round($b*$amt+255*(1-$amt)); return sprintf('#%02x%02x%02x',$r,$g,$b); }
 function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=pcolor($p); $pt=ptint_hex($pc);
@@ -313,13 +359,18 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
      .'<div class="price">'.money($p['price']).'</div>'
      .'<a class="btn add" href="/m/add.php?id='.$id.'">Add to Bag</a></div></div>'; }
 
-$GOAL_LABELS=['weight'=>'Weight & Habits','energy'=>'Energy','gut'=>'Digestion & Gut','sleep'=>'Sleep & Stress','joints'=>'Joints & Mobility','immunity'=>'Immune Support','focus'=>'Focus','reset'=>'Daily Foundations'];
-$GOAL_KW=['weight'=>['therma','slim','weight','fat'],'energy'=>['onfire','innergy','cellife','thrive','mct','infuze','energy'],'gut'=>['probiotic','pb-30','detox','gut','cleanse'],'sleep'=>['rene','adaptogen','serene'],'joints'=>['joint','restore','sygnal','pain'],'immunity'=>['thrive','probiotic','immune'],'focus'=>['cellife','rene','focus','mind'],'reset'=>['bundle','reset','master','recharge','pack','hydrate']];
+$GOAL_LABELS=['pressure'=>'Healthy Blood Pressure','sugar'=>'Healthy Blood Sugar','heart'=>'Heart & Circulation','cellular'=>'Antioxidant Support','urinary'=>'Urinary Comfort','men'=>"Men's Vitality"];
+$GOAL_KW=['pressure'=>['pressbalance','blood pressure'],'sugar'=>['glucosemax','glucose','blood sugar'],'heart'=>['cardioflow','cardio','heart','circulation'],'cellular'=>['cellifeiq','cellife','antioxidant'],'urinary'=>['urobalance','urinary','bladder'],'men'=>['primemax',"men's"]];
 
-/* Product LINES — the new Upward family. Each line is a collection page (m/collection.php?line=key). */
+/* Product LINES. Each line is a collection page (m/collection.php?line=key). */
 $LINES = [
-  'capsules' => ['key'=>'capsules','name'=>'Capsules','brand'=>'Upward','tag'=>'A focused, familiar format for building an everyday routine.','accent'=>'#c0392b','accentd'=>'#9c2c20','tint'=>'#fbe7e2','img'=>'/m/assets/thrive.jpg','where'=>" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' and lower(product_name) not like '%gumm%' ",'soon'=>false],
-  'gummies'  => ['key'=>'gummies','name'=>'Gummies','brand'=>'Upward','tag'=>'An approachable format for building an everyday routine.','accent'=>'#d56a26','accentd'=>'#b1531a','tint'=>'#fbe9d8','img'=>'/m/assets/acv.jpg','where'=>" where price>0 and status<>'0' and (lower(product_name) like '%gumm%' or lower(product_name) like '%vinegar%') ",'soon'=>false],
+  'capsules' => ['key'=>'capsules','name'=>'Capsules','brand'=>'Upward','tag'=>'Six focused formulas. One outcome each, 60 capsules a bottle.','accent'=>'#0b8fd6','accentd'=>'#0a4f73','tint'=>'#e6f2fa','img'=>product_label_svg('The Upward line','#0b8fd6'),'where'=>" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' and lower(product_name) not like '%gumm%' ",'soon'=>false],
+  'gummies'  => ['key'=>'gummies','name'=>'Gummies','brand'=>'Upward','tag'=>'An approachable format for building an everyday routine.','accent'=>'#d56a26','accentd'=>'#b1531a','tint'=>'#fbe9d8','img'=>'','soon'=>true],
   'skincare' => ['key'=>'skincare','name'=>'Skincare','brand'=>'Upward','tag'=>'A future extension of the Upward approach to clarity and consistency.','accent'=>'#41607080','accentd'=>'#3c5667','tint'=>'#e9f0f4','img'=>'','soon'=>true],
   'shysh'    => ['key'=>'shysh','name'=>'SHYSH','brand'=>'Snatchware','tag'=>'A future bodywear extension within the Upward family.','accent'=>'#9a8268','accentd'=>'#6b5a49','tint'=>'#efe7dd','img'=>'','soon'=>true],
 ];
+
+/* Admin-editable settings and Country Management. New shared modules are required here. */
+require_once __DIR__.'/settings.php';
+require_once __DIR__.'/countries.php';
+/* MODULE REQUIRES — add one line per new shared library below this marker. */

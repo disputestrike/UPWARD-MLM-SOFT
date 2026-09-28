@@ -47,6 +47,9 @@ function mailer_db(){
 }
 
 function mail_is_transactional($flow){
+  /* Account service messages (statements, payout status, activity reminders, ticket replies,
+     verification results) are named 'account_*' and are always transactional. */
+  if (strncmp((string)$flow, 'account_', 8) === 0) return true;
   return in_array((string)$flow, [
     'order_confirmation',
     'order_reserved',
@@ -54,6 +57,7 @@ function mail_is_transactional($flow){
     'password_reset',
     'verify',
     'payout',
+    'business_claim',
   ], true);
 }
 

@@ -6,24 +6,15 @@ $PTITLE = isset($GOAL_LABELS[$goal]) ? $GOAL_LABELS[$goal].' Supplements' : 'Sho
 $PDESC = 'Explore the Upward supplement collection by goal, with current pricing and direct add-to-bag actions when ordering is available.';
 $all = products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by price desc ");
 $items = $all;
-if(isset($GOAL_KW[$goal])){
-  $keywords=$GOAL_KW[$goal];
-  $items=array_values(array_filter($all,function($product)use($keywords){
-    $name=strtolower((string)$product['product_name']);
-    foreach($keywords as $keyword)if(strpos($name,$keyword)!==false)return true;
-    return false;
-  }));
+if(isset($GOAL_LABELS[$goal])){
+  $items=array_values(array_filter($all,function($product)use($goal){ return product_goal($product)===$goal; }));
 }
-$previewItems=merchandising_catalog();
-$previewGoalMap=['reset'=>'foundations','energy'=>'energy','focus'=>'focus','joints'=>'joints','weight'=>'weight'];
-if(isset($previewGoalMap[$goal])){
-  $previewGoal=$previewGoalMap[$goal];
-  $previewItems=array_values(array_filter($previewItems,function($item)use($previewGoal){
-    return in_array($previewGoal,$item['goals'],true);
-  }));
-}elseif($goal!==''){
-  $previewItems=[];
-}
+/* Launch products not yet on sale are shown as previews, so the line is always visible. */
+$liveSkus=[];
+foreach($all as $product){ $entry=product_lineup_entry($product); if($entry)$liveSkus[$entry['sku']]=true; }
+$previewItems=array_values(array_filter(product_lineup(),function($entry)use($goal,$liveSkus){
+  return !isset($liveSkus[$entry['sku']]) && ($goal===''||$entry['goal']===$goal);
+}));
 require __DIR__.'/inc/header.php';
 ?>
 
@@ -32,7 +23,7 @@ require __DIR__.'/inc/header.php';
     <div class="wrap">
       <div class="v2-pagehead-grid">
         <div>
-          <p class="v2-kicker"><span></span> The Upward supplement collection</p>
+          <p class="v2-kicker"><span></span> The Upward line</p>
           <h1><?= esc(isset($GOAL_LABELS[$goal]) ? $GOAL_LABELS[$goal] : 'Shop supplements') ?></h1>
         </div>
         <p>Compare only the products currently approved for public sale. Every product page separates current information from what still needs evidence.</p>
@@ -48,30 +39,31 @@ require __DIR__.'/inc/header.php';
 
   <section class="v2-catalog"><div class="wrap">
     <div class="v2-catalog-meta">
-      <span><?= $items ? count($items).' '.(count($items)===1?'product':'products').' available in this view' : 'Collection preview &middot; ordering opens after verification' ?></span>
-      <a href="/m/bundles.php">Explore targeted bundles &rarr;</a>
+      <span><?= $items ? count($items).' '.(count($items)===1?'product':'products').' available in this view' : 'Line preview &middot; ordering opens after verification' ?></span>
+      <a href="/m/bundles.php">See packs &rarr;</a>
     </div>
     <?php if($items): ?>
       <div class="row v2-product-row"><?php foreach($items as $product)pcard($product); ?></div>
-    <?php else: ?>
-      <div class="v3-product-grid">
+    <?php endif; ?>
+    <?php if($previewItems): ?>
+      <div class="v3-product-grid"<?= $items?' style="margin-top:2rem"':'' ?>>
         <?php foreach($previewItems as $item): ?>
           <article class="v3-product-card">
             <a class="v3-product-image" href="/m/index.php#availability" aria-label="Check availability for <?= esc($item['name']) ?>">
-              <img src="<?= esc($item['image']) ?>" alt="<?= esc($item['name']) ?>" loading="lazy">
-              <span><?= esc($item['eyebrow']) ?></span>
+              <img src="<?= esc(product_label_svg($item['name'],$item['color'],'60 capsules')) ?>" alt="<?= esc($item['name']) ?>" loading="lazy">
+              <span><?= esc($GOAL_LABELS[$item['goal']] ?? 'Upward') ?></span>
             </a>
             <div class="v3-product-body">
-              <div class="v3-product-meta"><span>Product preview</span></div>
+              <div class="v3-product-meta"><span>Coming soon</span></div>
               <h3><a href="/m/index.php#availability"><?= esc($item['name']) ?></a></h3>
-              <p><?= esc($item['summary']) ?></p>
+              <p>Coming soon. The full label and details appear here when it goes on sale.</p>
               <div class="v3-product-actions"><a class="v3-details-link" href="/m/index.php#availability">Check availability &rarr;</a></div>
             </div>
           </article>
         <?php endforeach; ?>
       </div>
-      <?php if(!$previewItems): ?><div class="v2-catalog-empty"><div><h2>No products match this goal yet.</h2><p>Choose another goal to explore the Upward collection.</p></div><a class="btn v2-btn-primary" href="/m/shop.php">View all products</a></div><?php endif; ?>
     <?php endif; ?>
+    <?php if(!$items && !$previewItems): ?><div class="v2-catalog-empty"><div><h2>No products match this goal yet.</h2><p>Choose another goal to explore the Upward line.</p></div><a class="btn v2-btn-primary" href="/m/shop.php">View all products</a></div><?php endif; ?>
   </div></section>
 </main>
 

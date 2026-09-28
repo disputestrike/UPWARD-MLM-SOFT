@@ -4,19 +4,34 @@
    of the legacy plaintext passwords on first successful login). */
 require_once __DIR__.'/lib.php';
 
+/* Session lifetime for customers and Business Center partners alike: stay signed in while
+   active, sign out after a period of inactivity (customers 30 minutes, partners 60) and
+   always after 12 hours. Every page view refreshes the activity clock. Returns false when
+   the session has expired. */
+function session_activity_ok(): bool {
+  static $checked = null;
+  if ($checked !== null) return $checked;
+  $now = time();
+  $last = (int)($_SESSION['m_last_seen'] ?? 0);
+  $customerBorn = (int)($_SESSION['login_time'] ?? 0);
+  $businessBorn = (int)($_SESSION['m_business_login_at'] ?? 0);
+  $born = max($customerBorn, $businessBorn);
+  if ($born === 0) return $checked = true;               /* not signed in: nothing to expire */
+  $idleLimit = $businessBorn > 0 ? 3600 : 1800;
+  if (($last && $last < $now - $idleLimit) || $born < $now - 43200) return $checked = false;
+  $_SESSION['m_last_seen'] = $now;
+  return $checked = true;
+}
+
 /* The logged-in customer row, or null. Cached per request. */
 function current_user(){
   static $u = false;
   if ($u !== false) return $u;
-  $now = time();
-  $last = (int)($_SESSION['m_last_seen'] ?? 0);
-  $born = (int)($_SESSION['login_time'] ?? 0);
-  if (($last && $last < $now - 1800) || ($born && $born < $now - 43200)) {
+  if (!session_activity_ok()) {
     auth_logout();
     $u = null;
     return $u;
   }
-  if ($born) $_SESSION['m_last_seen'] = $now;
   $id = $_SESSION['m_uid'] ?? ($_SESSION['customerr_id'] ?? '');
   if ($id === '' || $id === null) { $u = null; return $u; }
   $l = db(); if (!$l) { $u = null; return $u; }

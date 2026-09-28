@@ -69,8 +69,8 @@ require __DIR__.'/inc/header.php';
       <?php endforeach; ?>
     </div>
     <div class="ch-card" style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:24px;background:#fffaf1">
-      <div><div class="ch-eyebrow" style="color:var(--ch-orange)">Challenge first. Products optional.</div><h3 style="font-size:1.45rem;margin-top:9px">Already have an Upward routine—or want to review one?</h3><p class="ch-muted" style="margin:5px 0 0">You can follow the challenge without buying anything. If you choose products, review the current label, price, and bundle details separately.</p></div>
-      <a class="ch-btn dark" style="flex-shrink:0" href="/m/bundles.php">Review bundles</a>
+      <div><div class="ch-eyebrow" style="color:var(--ch-orange)">Challenge first. Products optional.</div><h3 style="font-size:1.45rem;margin-top:9px">Already have an Upward routine—or want to review one?</h3><p class="ch-muted" style="margin:5px 0 0">You can follow the challenge without buying anything. If you choose products, review each product's current label and price separately.</p></div>
+      <a class="ch-btn dark" style="flex-shrink:0" href="/m/index.php#bestsellers">See the line</a>
     </div>
   </div></section>
 

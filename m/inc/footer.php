@@ -3,21 +3,18 @@
     <div class="fg">
       <div>
         <div class="logo" style="color:#fff;margin-bottom:.6rem"><span class="sq" style="background:var(--clay)">&#9650;</span>UPWARD</div>
-        <p class="footer-tag">A full supplement collection designed to make everyday wellness easier to choose and easier to keep.</p>
-        <a class="footer-start" href="/m/index.php#bestsellers">Shop the product range <span aria-hidden="true">&rarr;</span></a>
+        <p class="footer-tag">Six focused supplements. One outcome each, one standard in every country.</p>
+        <a class="footer-start" href="/m/index.php#bestsellers">Shop the line <span aria-hidden="true">&rarr;</span></a>
       </div>
       <div><h4>Shop</h4><ul>
         <li><a href="/m/shop.php">All products</a></li>
-        <li><a href="/m/index.php#bestsellers">Bestsellers</a></li>
-        <li><a href="/m/bundles.php">Targeted bundles</a></li>
-        <li><a href="/m/index.php#formats">Capsules, gummies &amp; powders</a></li>
+        <li><a href="/m/index.php#bestsellers">The line</a></li>
+        <li><a href="/m/bundles.php">Packs</a></li>
       </ul></div>
       <div><h4>Shop by goal</h4><ul>
-        <li><a href="/m/index.php#goals">Daily foundations</a></li>
-        <li><a href="/m/index.php#goals">Energy &amp; hydration</a></li>
-        <li><a href="/m/index.php#goals">Focus</a></li>
-        <li><a href="/m/index.php#goals">Joints &amp; mobility</a></li>
-        <li><a href="/m/index.php#goals">Weight &amp; habits</a></li>
+        <?php foreach ($GLOBALS['GOAL_LABELS'] ?? [] as $__goalKey => $__goalLabel): ?>
+        <li><a href="/m/shop.php?goal=<?= esc($__goalKey) ?>"><?= esc($__goalLabel) ?></a></li>
+        <?php endforeach; ?>
       </ul></div>
       <div><h4>Programs &amp; brand</h4><ul>
         <li><a href="/m/challenges.php">Free accountability challenge</a></li>
@@ -30,7 +27,7 @@
         <li><a href="/m/legal.php?doc=returns">Returns</a></li>
       </ul></div>
     </div>
-    <div class="fbot"><span>© <?= date('Y') ?> Upward Biotechnology International. All rights reserved. <span style="opacity:.7">*Not evaluated by the FDA.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping</a> · <a href="/m/legal.php?doc=returns" style="color:inherit">Returns</a> · <a href="#" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();return false;" style="color:inherit;opacity:.85">Cookie preferences</a></span></div>
+    <div class="fbot"><span>© <?= date('Y') ?> Upward Biotechnology International. All rights reserved. <span style="opacity:.7">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping</a> · <a href="/m/legal.php?doc=returns" style="color:inherit">Returns</a> · <a href="#" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();return false;" style="color:inherit;opacity:.85">Cookie preferences</a></span></div>
   </div>
 </footer>
 
@@ -91,18 +88,6 @@
         .then(function(d){ if(d.ok){ msg.innerHTML='✓ '+d.message; msg.className='modal-msg ok'; mark(); setTimeout(close,2400);} else { msg.textContent=d.error||'Something went wrong.'; msg.className='modal-msg err'; } })
         .catch(function(){ msg.textContent='Network error — please try again.'; msg.className='modal-msg err'; });
     });
-  }
-  /* social-proof toasts — OFF by default; opt-in only via window.UPW_SOCIALPROOF===true (these names/orders are illustrative, not real transactions) */
-  var wrap=document.getElementById('toastWrap');
-  if(wrap && window.UPW_SOCIALPROOF===true){
-    var people=['Sarah in TX','Marcus in FL','Aisha in NY','Diego in CA','Emma in WA','Joel in GA','Priya in NJ','Ben in CO','Lena in IL'];
-    var prods=['Thrive Advance Multivitamin','PB-30 Probiotics','Therma-Slim','Onfire with MCT','30-Day RESET Bundle','Restore Joint Care','Se-Rene Adaptogen'];
-    function r(a){return a[Math.floor(Math.random()*a.length)];}
-    function pop(){ var el=document.createElement('div'); el.className='toast';
-      el.innerHTML='<div class="t-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#15573e" stroke-width="2"><path d="M3 4h2l2 12h10l2-8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></div><div><b>'+r(people)+'</b> just ordered<br><span>'+r(prods)+' · '+(Math.floor(Math.random()*40)+2)+' min ago</span></div>';
-      wrap.appendChild(el); requestAnimationFrame(function(){el.classList.add('in');});
-      setTimeout(function(){el.classList.remove('in'); setTimeout(function(){el.remove();},420);},4800); }
-    setTimeout(function(){ pop(); setInterval(pop,13000); }, 9000);
   }
 })();
 </script>

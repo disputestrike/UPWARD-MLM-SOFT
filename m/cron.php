@@ -25,5 +25,18 @@ $log[] = 'Expired payment intents released: '.$released;
 $reconciliation = reconciliation_run();
 $log[] = 'Daily reconciliation: '.($reconciliation['status']??'failed').' (critical '.(int)($reconciliation['critical_count']??0).')';
 lifecycle_generate($log);
+/* Scheduled jobs: every m/cron.d/*.php returns a callable(array &$log): void. Each job is
+   isolated, so one failing job never stops the others or the email queue. */
+$cronJobs = glob(__DIR__.'/cron.d/*.php') ?: [];
+sort($cronJobs, SORT_STRING);
+foreach ($cronJobs as $cronJobFile) {
+  try {
+    $cronJob = require $cronJobFile;
+    if (is_callable($cronJob)) $cronJob($log);
+  } catch (Throwable $cronError) {
+    $log[] = 'Job '.basename($cronJobFile).' failed: '.$cronError->getMessage();
+    if (function_exists('log_error')) @log_error('cron_job_failed', basename($cronJobFile).': '.$cronError->getMessage());
+  }
+}
 mail_process_queue(50, $log);
 echo implode("\n", $log)."\n";

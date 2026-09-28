@@ -87,13 +87,18 @@ function inventory_consume_intent(mysqli $db, int $intentId): void {
   }
 }
 
-function payment_intent_create(array $totals, array $customer): ?array {
+/* $provider is 'paypal' (default, USD) or 'paystack'; $currency overrides the PayPal
+   currency for providers that charge the order's own currency. */
+function payment_intent_create(array $totals, array $customer, string $provider='paypal', string $currency=''): ?array {
   $db = orders_db();
   if (!$db || empty($totals['items']) || !is_array($totals['items'])) return null;
+  if (!in_array($provider, ['paypal','paystack'], true)) return null;
 
   $expectedMinor = payment_minor_units($totals['total'] ?? null);
   if ($expectedMinor === null || $expectedMinor <= 0) return null;
-  $currency = payment_currency();
+  $currency = strtoupper(trim($currency));
+  if ($currency === '') $currency = payment_currency();
+  if (!preg_match('/^[A-Z]{3}$/', $currency)) return null;
   $email = strtolower(trim((string)($customer['email'] ?? '')));
   if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return null;
 
@@ -111,7 +116,6 @@ function payment_intent_create(array $totals, array $customer): ?array {
   );
   if ($cartJson === false || $customerJson === false || $attributionJson === false) return null;
 
-  $provider = 'paypal';
   $expected = $expectedMinor / 100;
   if (!mysqli_begin_transaction($db)) return null;
   try {
@@ -461,6 +465,7 @@ function payment_finalize_capture(
       $orderId
     );
     if (!mysqli_stmt_execute($orderUpdate)) throw new RuntimeException('order_payment_update_failed');
+    payment_order_apply_checkout_fields_tx($db, $orderId, $customer);
     compensation_capture_order_tx($db, (string)$order['ref']);
 
     $intentUpdate = mysqli_prepare($db, "UPDATE m_payment_intents SET

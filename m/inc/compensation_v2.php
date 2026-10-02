@@ -252,12 +252,11 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
     foreach ($late as $r) $addLegs((string)$r['owner'], (float)$r['rbv']);           /* rbv is negative */
 
     $openCarry = [];
+    /* Every partner holding carry gets a carry row every week, so the latest posted week has them all. */
     $st = $db->prepare("SELECT c.participant_id,c.closing_left_bv,c.closing_right_bv,c.closing_buckets_json,p.ends_at FROM m_binary_carry c
         JOIN m_compensation_periods p ON p.period_ref=c.period_ref
-        WHERE p.ends_at<=? AND p.status IN ('posted','closed') AND c.id IN (
-          SELECT MAX(c2.id) FROM m_binary_carry c2 JOIN m_compensation_periods p2 ON p2.period_ref=c2.period_ref
-          WHERE p2.ends_at<=? AND p2.status IN ('posted','closed') GROUP BY c2.participant_id)");
-    $st->bind_param('ss', $startsAt, $startsAt);
+        WHERE p.period_ref=(SELECT p2.period_ref FROM m_compensation_periods p2 WHERE p2.ends_at<=? AND p2.status IN ('posted','closed') ORDER BY p2.ends_at DESC LIMIT 1)");
+    $st->bind_param('s', $startsAt);
     $st->execute();
     $res = $st->get_result();
     while ($r = $res->fetch_assoc()) {

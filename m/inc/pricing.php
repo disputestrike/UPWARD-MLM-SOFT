@@ -1,0 +1,567 @@
+<?php
+/*
+ * Pricing: what a shopper pays, in their own currency, by price channel.
+ *
+ * Catalogue prices are US dollars (eshop_products.price = retail, dp = member price).
+ * A line's dollar price depends on the channel:
+ *   retail              retail price (or the member price when the owner allows it)
+ *   customer_smartship  the retail-customer price less pricing.customer_smartship_discount_percent
+ *   member_placed       dp, placed for a Brand Partner by the office, a stockist or by phone
+ *   member_online       dp less pricing.online_discount_percent (a partner ordering online)
+ *   member_smartship    dp less pricing.smartship_discount_percent
+ * The local amount is that dollar price times the country's sales rate (countries.php).
+ * Packs (is_pack=1) carry their own PV in pack_pv.
+ *
+ * Retail-customer ownership: a referral link (/m/r.php?u=<member id>, or ?ref=<member id> on
+ * any page) remembers the Brand Partner in the session. When that customer orders, the first
+ * referral recorded for their email owns them (m_customer_sponsors) and the ownership is locked
+ * by their first paid order. Retail orders carry that member ID in m_orders.compensation_sponsor_id.
+ */
+
+/* ---------- channels and the owner's percentages ---------- */
+
+function pricing_channels(): array
+{
+    return ['retail', 'customer_smartship', 'member_placed', 'member_online', 'member_smartship'];
+}
+
+function pricing_channel_label(string $channel): string
+{
+    $labels = [
+        'retail' => 'Retail',
+        'customer_smartship' => 'Customer Smartship',
+        'member_placed' => 'Brand Partner, placed for them',
+        'member_online' => 'Brand Partner, online',
+        'member_smartship' => 'Brand Partner Smartship',
+    ];
+    return $labels[$channel] ?? $channel;
+}
+
+function pricing_is_member_channel(string $channel): bool
+{
+    return in_array($channel, ['member_placed', 'member_online', 'member_smartship'], true);
+}
+
+/* The setting key, default and bounds for every owner-editable percentage. */
+function pricing_percent_settings(): array
+{
+    return [
+        'pricing.online_discount_percent' => ['label' => 'Brand Partner online discount', 'default' => 5.0, 'channel' => 'member_online',
+            'help' => 'Taken off the member price when a signed-in Brand Partner orders online.'],
+        'pricing.smartship_discount_percent' => ['label' => 'Brand Partner Smartship discount', 'default' => 10.0, 'channel' => 'member_smartship',
+            'help' => 'Taken off the member price on a Brand Partner\'s Smartship order.'],
+        'pricing.customer_smartship_discount_percent' => ['label' => 'Customer Smartship discount', 'default' => 10.0, 'channel' => 'customer_smartship',
+            'help' => 'Taken off the retail price on a retail customer\'s Smartship order.'],
+    ];
+}
+
+function pricing_discount_percent(string $channel): float
+{
+    foreach (pricing_percent_settings() as $key => $meta) {
+        if ($meta['channel'] === $channel) return round(setting_float($key, (float)$meta['default'], 0.0, 50.0), 2);
+    }
+    return 0.0;
+}
+
+/* Whether retail customers buy at the member price. Off unless the owner switches it on. */
+function pricing_retail_member_price_allowed(): bool
+{
+    return setting('pricing.retail_member_price_allowed', false) === true;
+}
+
+/* ---------- product facts ---------- */
+
+function pricing_product_retail_usd(array $product): float
+{
+    $price = (float)($product['price'] ?? 0);
+    if ($price <= 0) $price = (float)($product['rp'] ?? 0);
+    return max(0.0, $price);
+}
+
+/* The member price: dp, else the legacy wholesale price, else retail (never below zero). */
+function pricing_product_member_usd(array $product): float
+{
+    $dp = (float)($product['dp'] ?? 0);
+    if ($dp > 0) return $dp;
+    $wholesale = (float)($product['wholesale_price'] ?? 0);
+    if ($wholesale > 0) return $wholesale;
+    return pricing_product_retail_usd($product);
+}
+
+function product_is_pack(array $product): bool
+{
+    return (int)($product['is_pack'] ?? 0) === 1;
+}
+
+function product_pack_pv(array $product): float
+{
+    return product_is_pack($product) ? max(0.0, (float)($product['pack_pv'] ?? 0)) : 0.0;
+}
+
+/* PV carried by one unit: a pack's pack PV, else the product's BV. */
+function pricing_product_bv(array $product): float
+{
+    $packPv = product_pack_pv($product);
+    if ($packPv > 0) return $packPv;
+    return max(0.0, (float)($product['bv'] ?? 0));
+}
+
+/* ---------- prices ---------- */
+
+/* One unit of $product on $channel in $country (the shopper's country when null). */
+function price_unit(array $product, string $channel, ?array $country = null): array
+{
+    $country = $country ?: country_current();
+    if (!in_array($channel, pricing_channels(), true)) $channel = 'retail';
+    $retailBase = pricing_retail_member_price_allowed() ? pricing_product_member_usd($product) : pricing_product_retail_usd($product);
+    $member = pricing_product_member_usd($product);
+    switch ($channel) {
+        case 'customer_smartship': $usd = $retailBase * (1 - pricing_discount_percent('customer_smartship') / 100); break;
+        case 'member_placed':      $usd = $member; break;
+        case 'member_online':      $usd = $member * (1 - pricing_discount_percent('member_online') / 100); break;
+        case 'member_smartship':   $usd = $member * (1 - pricing_discount_percent('member_smartship') / 100); break;
+        default:                   $usd = $retailBase;
+    }
+    $usd = round(max(0.0, $usd), 2);
+    return [
+        'usd' => $usd,
+        'local' => price_usd_to_local($usd, $country),
+        'currency' => strtoupper((string)$country['currency']),
+        'bv' => pricing_product_bv($product),
+        'channel' => $channel,
+    ];
+}
+
+/* The signed-in Business Center partner (same checks as business_current_person()). */
+function pricing_partner_person(): ?array
+{
+    static $cache = [];
+    $ref = trim((string)($_SESSION['m_person_ref'] ?? ''));
+    if ($ref === '') return null;
+    if (function_exists('session_activity_ok') && !session_activity_ok()) return null;
+    if (array_key_exists($ref, $cache)) return $cache[$ref];
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return null;
+    $stmt = $db->prepare("SELECT person.person_ref,person.legacy_distributor_id,person.canonical_email
+        FROM m_people person JOIN m_account_credentials credentials ON credentials.person_ref=person.person_ref
+        WHERE person.person_ref=? AND person.account_kind='distributor' AND person.status='active' AND credentials.status='active' LIMIT 1");
+    if (!$stmt) return null;
+    $stmt->bind_param('s', $ref);
+    if (!$stmt->execute()) return null;
+    $row = $stmt->get_result()->fetch_assoc();
+    return $cache[$ref] = ($row ?: null);
+}
+
+function price_channel_current(bool $subscription = false): string
+{
+    if (pricing_partner_person()) return $subscription ? 'member_smartship' : 'member_online';
+    return $subscription ? 'customer_smartship' : 'retail';
+}
+
+/* Round an amount in a currency: cents for every currency (whole units come from the rates). */
+function pricing_round(float $amount): float
+{
+    return round($amount, 2);
+}
+
+function money_local(float $usd, ?array $country = null): string
+{
+    $country = $country ?: country_current();
+    return money_in(price_usd_to_local($usd, $country), (string)$country['currency']);
+}
+
+/* The price a shopper sees on a product card or page, on their channel. */
+function pricing_display_price(array $product, bool $subscription = false, ?array $country = null): string
+{
+    $country = $country ?: country_current();
+    $unit = price_unit($product, price_channel_current($subscription), $country);
+    return money_in($unit['local'], $unit['currency']);
+}
+
+/* ---------- country shipping and VAT ---------- */
+
+/* A country uses its own shipping once the owner has set either number. A US-dollar country
+   at par with neither set keeps the SHIPPING_FLAT_RATE / FREE_SHIPPING_THRESHOLD environment
+   values, so an existing dollar deployment charges the same shipping as before. */
+function pricing_country_shipping_configured(array $country): bool
+{
+    return (float)($country['shipping_flat_local'] ?? 0) > 0 || (float)($country['free_shipping_threshold_local'] ?? 0) > 0;
+}
+
+function pricing_country_uses_env_shipping(array $country): bool
+{
+    return !pricing_country_shipping_configured($country)
+        && strtoupper((string)($country['currency'] ?? '')) === 'USD'
+        && abs((float)($country['sales_rate'] ?? 0) - 1.0) < 0.00001;
+}
+
+function pricing_shipping_for(array $country, float $netLocal): float
+{
+    if ($netLocal <= 0) return 0.0;
+    if (pricing_country_shipping_configured($country)) {
+        $free = (float)$country['free_shipping_threshold_local'];
+        if ($free > 0 && $netLocal >= $free) return 0.0;
+        return pricing_round(max(0.0, (float)$country['shipping_flat_local']));
+    }
+    if (pricing_country_uses_env_shipping($country)) return shipping_for_subtotal($netLocal);
+    return 0.0;
+}
+
+function pricing_free_shipping_threshold(array $country): ?float
+{
+    if (pricing_country_shipping_configured($country)) {
+        $free = (float)$country['free_shipping_threshold_local'];
+        return ($free > 0 && (float)$country['shipping_flat_local'] > 0) ? $free : null;
+    }
+    if (pricing_country_uses_env_shipping($country)) return free_shipping_threshold();
+    return null;
+}
+
+/* VAT percent added to the discounted product total (never to shipping). */
+function pricing_vat_rate(array $country): float
+{
+    return max(0.0, min(100.0, (float)($country['vat_rate'] ?? 0)));
+}
+
+/* The frozen pricing context for an order: currency, country, both rates and the channel.
+   Cart orders carry it on every line (cart_compute); explicit values win; an order built
+   from plain dollar catalogue prices (no context) is a US-dollar order at par. */
+function pricing_order_context(array $order): array
+{
+    $items = is_array($order['items'] ?? null) ? array_values($order['items']) : [];
+    $first = is_array($items[0] ?? null) ? $items[0] : [];
+    $code = strtoupper(trim((string)($order['country_code'] ?? ($first['country_code'] ?? ''))));
+    $currency = strtoupper(trim((string)($order['currency'] ?? ($first['currency'] ?? ''))));
+    $country = $code !== '' ? country_get($code) : null;
+    if ($currency === '') $currency = $country ? strtoupper((string)$country['currency']) : 'USD';
+    if (!$country) {
+        foreach (countries_all() as $row) {
+            if (strtoupper((string)$row['currency']) === $currency && ($currency !== 'USD' || abs((float)$row['sales_rate'] - 1.0) < 0.00001)) { $country = $row; break; }
+        }
+    }
+    if (!$country && $currency === 'USD') $country = country_fallback();
+    if (!$country) throw new RuntimeException('pricing_country_unknown');
+    if ($code === '') $code = strtoupper((string)$country['country_code']);
+    $salesRate = (float)($order['sales_rate'] ?? ($first['sales_rate'] ?? $country['sales_rate']));
+    $commissionRate = (float)($order['commission_rate'] ?? ($first['commission_rate'] ?? $country['commission_rate']));
+    $channel = (string)($order['price_channel'] ?? '');
+    if ($channel === '') {
+        foreach ($items as $item) if (is_array($item) && empty($item['sub']) && !empty($item['price_channel'])) { $channel = (string)$item['price_channel']; break; }
+    }
+    if ($channel === '' && !empty($first['price_channel'])) $channel = (string)$first['price_channel'];
+    if ($channel === '') $channel = 'retail';
+    if (!preg_match('/^[A-Z]{2}$/', $code) || !preg_match('/^[A-Z]{3}$/', $currency)) throw new RuntimeException('pricing_context_invalid');
+    if ($salesRate <= 0 || $commissionRate <= 0) throw new RuntimeException('pricing_rate_invalid');
+    if (!in_array($channel, pricing_channels(), true)) throw new RuntimeException('pricing_channel_invalid');
+    return ['country_code' => $code, 'currency' => $currency, 'sales_rate' => $salesRate, 'commission_rate' => $commissionRate, 'price_channel' => $channel];
+}
+
+/* ---------- referral links and retail-customer ownership ---------- */
+
+function pricing_clean_member_id(string $candidate): string
+{
+    return substr(preg_replace('/[^A-Za-z0-9_.-]/', '', $candidate), 0, 110);
+}
+
+/* An active Brand Partner's member ID exactly as stored, or null. */
+function pricing_member_lookup(string $candidate): ?string
+{
+    $candidate = pricing_clean_member_id($candidate);
+    $db = function_exists('db') ? db() : null;
+    if ($candidate === '' || !$db) return null;
+    $stmt = $db->prepare("SELECT legacy_distributor_id FROM m_people WHERE legacy_distributor_id=? AND account_kind='distributor' AND status='active' LIMIT 1");
+    if (!$stmt) return null;
+    $stmt->bind_param('s', $candidate);
+    if (!$stmt->execute()) return null;
+    $row = $stmt->get_result()->fetch_assoc();
+    return $row ? (string)$row['legacy_distributor_id'] : null;
+}
+
+/* Remember a referral in the session. The first valid referral of the session is kept. */
+function customer_sponsor_capture(string $candidate): bool
+{
+    $memberId = pricing_member_lookup($candidate);
+    if ($memberId === null) return false;
+    if (empty($_SESSION['m_sponsor_ref'])) {
+        $_SESSION['m_sponsor_ref'] = $memberId;
+        $_SESSION['m_sponsor_ref_at'] = time();
+    }
+    return true;
+}
+
+function customer_sponsor_session(): string
+{
+    return pricing_clean_member_id((string)($_SESSION['m_sponsor_ref'] ?? ''));
+}
+
+/* True when the email or user ID belongs to a Brand Partner (a partner is never a retail customer). */
+function pricing_identity_is_partner(string $email, string $userId = ''): bool
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return false;
+    $email = strtolower(trim($email));
+    $userId = pricing_clean_member_id($userId);
+    $stmt = $db->prepare("SELECT 1 FROM m_people WHERE account_kind='distributor' AND ((canonical_email<>'' AND canonical_email=?) OR (?<>'' AND legacy_distributor_id=?)) LIMIT 1");
+    if (!$stmt) return false;
+    $stmt->bind_param('sss', $email, $userId, $userId);
+    if (!$stmt->execute()) return false;
+    return (bool)$stmt->get_result()->fetch_row();
+}
+
+/* Record the session referral as this customer's owner (first touch: never overwritten). */
+function customer_sponsor_attach(string $email, string $userId = ''): void
+{
+    $email = strtolower(trim($email));
+    $userId = pricing_clean_member_id($userId);
+    $sponsor = customer_sponsor_session();
+    $db = function_exists('db') ? db() : null;
+    if ($sponsor === '' || !$db || !filter_var($email, FILTER_VALIDATE_EMAIL)) return;
+    if (strcasecmp($sponsor, $userId) === 0 || pricing_identity_is_partner($email, $userId)) return;
+    if (pricing_member_lookup($sponsor) === null) return;
+    $stmt = $db->prepare("INSERT INTO m_customer_sponsors (email,user_id,sponsor_member_id,source) VALUES (?,?,?,'referral_link')
+        ON DUPLICATE KEY UPDATE user_id=IF(user_id='',VALUES(user_id),user_id)");
+    if (!$stmt) return;
+    $stmt->bind_param('sss', $email, $userId, $sponsor);
+    $stmt->execute();
+}
+
+/* Lock ownership at the customer's first paid order credited to the owner. */
+function customer_sponsor_lock(mysqli $db, string $email, string $orderRef): void
+{
+    $email = strtolower(trim($email));
+    $stmt = $db->prepare('UPDATE m_customer_sponsors SET locked_at=NOW(),locked_order_ref=? WHERE email=? AND locked_at IS NULL');
+    if (!$stmt) throw new RuntimeException('customer_sponsor_lock_prepare');
+    $stmt->bind_param('ss', $orderRef, $email);
+    if (!$stmt->execute()) throw new RuntimeException('customer_sponsor_lock_failed');
+}
+
+function customer_sponsor_record(string $email, string $userId = ''): ?array
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return null;
+    $email = strtolower(trim($email));
+    $userId = pricing_clean_member_id($userId);
+    if ($email !== '') {
+        $stmt = $db->prepare('SELECT * FROM m_customer_sponsors WHERE email=? LIMIT 1');
+        if ($stmt) {
+            $stmt->bind_param('s', $email);
+            if ($stmt->execute() && ($row = $stmt->get_result()->fetch_assoc())) return $row;
+        }
+    }
+    if ($userId !== '') {
+        $stmt = $db->prepare('SELECT * FROM m_customer_sponsors WHERE user_id=? ORDER BY id LIMIT 1');
+        if ($stmt) {
+            $stmt->bind_param('s', $userId);
+            if ($stmt->execute() && ($row = $stmt->get_result()->fetch_assoc())) return $row;
+        }
+    }
+    return null;
+}
+
+/* The Brand Partner who owns this retail customer: the recorded owner, else this session's
+   referral. Null for a partner's own purchases and when nobody referred the customer. */
+function customer_sponsor_for(string $email, string $userId = ''): ?string
+{
+    $email = strtolower(trim($email));
+    $userId = pricing_clean_member_id($userId);
+    $row = customer_sponsor_record($email, $userId);
+    if ($row) {
+        $sponsor = (string)$row['sponsor_member_id'];
+        if (strcasecmp($sponsor, $userId) === 0) return null;
+        if ($row['locked_at'] === null && ($db = db())) {
+            /* A paid order credited to the owner locks the ownership, even one finalised
+               outside this request (a payment webhook or an operator applying a payment). */
+            $stmt = $db->prepare("SELECT ref FROM m_orders WHERE LOWER(email)=? AND compensation_sponsor_id=? AND (payment_status IN ('captured','paid') OR status IN ('paid','processing','shipped','delivered')) ORDER BY id LIMIT 1");
+            if ($stmt) {
+                $owner = (string)$row['email'];
+                $stmt->bind_param('ss', $owner, $sponsor);
+                if ($stmt->execute() && ($paid = $stmt->get_result()->fetch_assoc())) {
+                    try { customer_sponsor_lock($db, $owner, (string)$paid['ref']); } catch (Throwable $error) { /* the next lookup retries */ }
+                }
+            }
+        }
+        return $sponsor;
+    }
+    $sponsor = customer_sponsor_session();
+    if ($sponsor === '' || strcasecmp($sponsor, $userId) === 0) return null;
+    if ($email !== '' && pricing_identity_is_partner($email, $userId)) return null;
+    return pricing_member_lookup($sponsor);
+}
+
+/* The referral link a Brand Partner shares. */
+function pricing_referral_link(string $memberId): string
+{
+    $base = function_exists('canonical_base_url') ? canonical_base_url() : '';
+    return $base.'/m/r.php?u='.rawurlencode(pricing_clean_member_id($memberId));
+}
+
+/* ---------- admin writes (validated, audited) ---------- */
+
+/* Save the Pricing page. Every change goes through setting_save() (audited with the reason). */
+function pricing_settings_save(mysqli $db, array $input, string $operator, string $reason): array
+{
+    $operator = trim($operator);
+    $reason = trim($reason);
+    if ($operator === '') return ['ok' => false, 'message' => 'A named operator is required to change prices.'];
+    if (strlen($reason) < 3) return ['ok' => false, 'message' => 'Give a reason for the change (at least 3 characters).'];
+    $values = [];
+    foreach (pricing_percent_settings() as $key => $meta) {
+        $raw = trim((string)($input[$key] ?? ''));
+        if ($raw === '' || !is_numeric($raw)) return ['ok' => false, 'message' => $meta['label'].' must be a number.'];
+        $value = round((float)$raw, 2);
+        if ($value < 0 || $value > 50) return ['ok' => false, 'message' => $meta['label'].' must be between 0 and 50 percent.'];
+        $values[$key] = $value;
+    }
+    $values['pricing.retail_member_price_allowed'] = !empty($input['pricing.retail_member_price_allowed']);
+    $changed = [];
+    foreach ($values as $key => $value) {
+        $current = $key === 'pricing.retail_member_price_allowed'
+            ? pricing_retail_member_price_allowed()
+            : round(setting_float($key, (float)pricing_percent_settings()[$key]['default'], 0.0, 50.0), 2);
+        if ($current !== $value || !array_key_exists($key, settings_all())) $changed[$key] = $value;
+    }
+    $changed = array_filter($changed, static function ($value, $key) {
+        $all = settings_all();
+        return !array_key_exists($key, $all) || $all[$key] !== $value;
+    }, ARRAY_FILTER_USE_BOTH);
+    if (!$changed) return ['ok' => true, 'message' => 'No changes to save.', 'changed' => []];
+    if (!$db->begin_transaction()) return ['ok' => false, 'message' => 'Could not start the change.'];
+    try {
+        foreach ($changed as $key => $value) setting_save($db, $key, $value, $operator, $reason);
+        if (!$db->commit()) throw new RuntimeException('pricing_settings_commit_failed');
+    } catch (Throwable $error) {
+        @$db->rollback();
+        settings_all(true);
+        return ['ok' => false, 'message' => 'The prices could not be saved. Nothing was changed.'];
+    }
+    settings_all(true);
+    return ['ok' => true, 'message' => 'Pricing saved.', 'changed' => array_keys($changed)];
+}
+
+/* Add or edit a country. Any change needs a reason and writes m_country_rate_history with
+   the rates now in force, the previous rates and every changed field. */
+function pricing_country_save(mysqli $db, array $input, string $operator, string $reason, bool $isNew): array
+{
+    $operator = trim($operator);
+    $reason = trim($reason);
+    $code = strtoupper(trim((string)($input['country_code'] ?? '')));
+    if ($operator === '') return ['ok' => false, 'message' => 'A named operator is required to change a country.'];
+    if (!preg_match('/^[A-Z]{2}$/', $code)) return ['ok' => false, 'message' => 'Country code must be two letters (ISO 3166), for example NG.'];
+    $name = trim((string)($input['name'] ?? ''));
+    $currency = strtoupper(trim((string)($input['currency'] ?? '')));
+    $symbol = trim((string)($input['currency_symbol'] ?? ''));
+    if ($name === '' || mb_strlen($name) > 80) return ['ok' => false, 'message' => 'Country name is required (up to 80 characters).'];
+    if (!preg_match('/^[A-Z]{3}$/', $currency)) return ['ok' => false, 'message' => 'Currency must be a three-letter code, for example NGN.'];
+    if (mb_strlen($symbol) > 8) return ['ok' => false, 'message' => 'Currency symbol can be at most 8 characters.'];
+    $numbers = [
+        'sales_rate' => ['Sales rate', 0.0001, 1000000],
+        'commission_rate' => ['Commission rate', 0.0001, 1000000],
+        'payout_minimum_local' => ['Payout minimum', 0, 1000000000],
+        'shipping_flat_local' => ['Flat shipping', 0, 1000000000],
+        'free_shipping_threshold_local' => ['Free-shipping threshold', 0, 1000000000],
+        'vat_rate' => ['VAT', 0, 100],
+    ];
+    $values = ['name' => $name, 'currency' => $currency, 'currency_symbol' => $symbol];
+    foreach ($numbers as $field => [$label, $min, $max]) {
+        $raw = trim((string)($input[$field] ?? ''));
+        if ($raw === '' || !is_numeric($raw)) return ['ok' => false, 'message' => $label.' must be a number.'];
+        $value = (float)$raw;
+        if ($value < $min || $value > $max) return ['ok' => false, 'message' => $label.' must be between '.$min.' and '.number_format((float)$max, 0, '.', ',').'.'];
+        $values[$field] = $value;
+    }
+    $values['enabled'] = !empty($input['enabled']) ? 1 : 0;
+    $values['sort_order'] = max(0, min(100000, (int)($input['sort_order'] ?? 100)));
+    $makeDefault = !empty($input['is_default']);
+    $currentDefault = strtoupper((string)setting('default_country', 'US'));
+    if ($makeDefault && $values['enabled'] !== 1) return ['ok' => false, 'message' => 'The default country must be enabled.'];
+    if (!$makeDefault && $currentDefault === $code && $values['enabled'] !== 1) return ['ok' => false, 'message' => 'This is the default country. Choose another default before disabling it.'];
+    if (strlen($reason) < 3) return ['ok' => false, 'message' => 'Give a reason for the change (at least 3 characters).'];
+
+    if (!$db->begin_transaction()) return ['ok' => false, 'message' => 'Could not start the change.'];
+    try {
+        $lock = $db->prepare('SELECT * FROM m_countries WHERE country_code=? LIMIT 1 FOR UPDATE');
+        if (!$lock) throw new RuntimeException('country_lock_prepare');
+        $lock->bind_param('s', $code);
+        if (!$lock->execute()) throw new RuntimeException('country_lock_failed');
+        $existing = $lock->get_result()->fetch_assoc();
+        if ($isNew && $existing) throw new DomainException('A country with code '.$code.' already exists. Edit it instead.');
+        if (!$isNew && !$existing) throw new DomainException('Country '.$code.' was not found.');
+
+        $changes = [];
+        foreach ($values as $field => $value) {
+            $old = $existing[$field] ?? null;
+            $same = $old !== null && (is_float($value) ? abs((float)$old - $value) < 0.00005 : (string)$old === (string)$value);
+            if (!$same) $changes[$field] = ['old' => $old, 'new' => $value];
+        }
+        $defaultChanged = $makeDefault && $currentDefault !== $code;
+        if ($defaultChanged) $changes['default_country'] = ['old' => $currentDefault, 'new' => $code];
+        if (!$changes) { $db->rollback(); return ['ok' => true, 'message' => 'No changes to save.', 'changes' => []]; }
+
+        if ($existing) {
+            $update = $db->prepare('UPDATE m_countries SET name=?,currency=?,currency_symbol=?,sales_rate=?,commission_rate=?,payout_minimum_local=?,
+                shipping_flat_local=?,free_shipping_threshold_local=?,vat_rate=?,enabled=?,sort_order=?,updated_by=? WHERE country_code=?');
+            if (!$update) throw new RuntimeException('country_update_prepare');
+            $update->bind_param('sssddddddiiss', $values['name'], $values['currency'], $values['currency_symbol'], $values['sales_rate'], $values['commission_rate'],
+                $values['payout_minimum_local'], $values['shipping_flat_local'], $values['free_shipping_threshold_local'], $values['vat_rate'],
+                $values['enabled'], $values['sort_order'], $operator, $code);
+            if (!$update->execute()) throw new RuntimeException('country_update_failed');
+        } else {
+            $insert = $db->prepare('INSERT INTO m_countries (country_code,name,currency,currency_symbol,sales_rate,commission_rate,payout_minimum_local,
+                shipping_flat_local,free_shipping_threshold_local,vat_rate,enabled,sort_order,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+            if (!$insert) throw new RuntimeException('country_insert_prepare');
+            $insert->bind_param('ssssddddddiis', $code, $values['name'], $values['currency'], $values['currency_symbol'], $values['sales_rate'], $values['commission_rate'],
+                $values['payout_minimum_local'], $values['shipping_flat_local'], $values['free_shipping_threshold_local'], $values['vat_rate'],
+                $values['enabled'], $values['sort_order'], $operator);
+            if (!$insert->execute()) throw new RuntimeException('country_insert_failed');
+        }
+
+        $json = json_encode($changes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($json === false) throw new RuntimeException('country_changes_encode');
+        $oldSales = $existing ? (float)$existing['sales_rate'] : null;
+        $oldCommission = $existing ? (float)$existing['commission_rate'] : null;
+        $history = $db->prepare('INSERT INTO m_country_rate_history (country_code,sales_rate,commission_rate,old_sales_rate,old_commission_rate,changes_json,changed_by,reason) VALUES (?,?,?,?,?,?,?,?)');
+        if (!$history) throw new RuntimeException('country_history_prepare');
+        $shortReason = substr($reason, 0, 255);
+        $history->bind_param('sddddsss', $code, $values['sales_rate'], $values['commission_rate'], $oldSales, $oldCommission, $json, $operator, $shortReason);
+        if (!$history->execute()) throw new RuntimeException('country_history_failed');
+
+        if ($defaultChanged) setting_save($db, 'default_country', $code, $operator, $reason);
+        if (!$db->commit()) throw new RuntimeException('country_commit_failed');
+    } catch (DomainException $error) {
+        @$db->rollback();
+        return ['ok' => false, 'message' => $error->getMessage()];
+    } catch (Throwable $error) {
+        @$db->rollback();
+        settings_all(true);
+        return ['ok' => false, 'message' => 'The country could not be saved. Nothing was changed.'];
+    }
+    countries_all(false, true);
+    settings_all(true);
+    return ['ok' => true, 'message' => ($isNew ? 'Country '.$code.' added.' : 'Country '.$code.' saved.'), 'changes' => $changes];
+}
+
+function pricing_country_history(string $code = '', int $limit = 50): array
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return [];
+    $limit = max(1, min(500, $limit));
+    $rows = [];
+    if ($code !== '') {
+        $stmt = $db->prepare("SELECT * FROM m_country_rate_history WHERE country_code=? ORDER BY id DESC LIMIT {$limit}");
+        if (!$stmt) return [];
+        $stmt->bind_param('s', $code);
+        if (!$stmt->execute()) return [];
+        $result = $stmt->get_result();
+    } else {
+        $result = @mysqli_query($db, "SELECT * FROM m_country_rate_history ORDER BY id DESC LIMIT {$limit}");
+    }
+    if ($result) while ($row = mysqli_fetch_assoc($result)) $rows[] = $row;
+    return $rows;
+}
+
+/* ---------- request hooks: country choice and referral links ---------- */
+
+if (PHP_SAPI !== 'cli') {
+    if (isset($_GET['shop_country']) && is_string($_GET['shop_country'])) country_set_current($_GET['shop_country']);
+    if (!empty($_GET['ref']) && is_string($_GET['ref']) && !preg_match('/^UP-[A-F0-9]{8}$/i', $_GET['ref'])) customer_sponsor_capture($_GET['ref']);
+}

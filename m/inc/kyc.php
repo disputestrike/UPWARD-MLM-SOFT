@@ -9,7 +9,7 @@ declare(strict_types=1);
  * other identity number is collected.
  *
  *   kyc_status($db, $personRef)            none|pending|approved|rejected   (interface §4)
- *   kyc_submit_document(), kyc_review(), kyc_documents_for(), kyc_queue()
+ *   kyc_submit_document(), kyc_review(), kyc_documents_for(), kyc_queue(), kyc_counts(), kyc_type_statuses()
  *
  * Payout profile: the bank account commission is paid into. It must be in the partner's own
  * name, the bank is chosen from the admin-managed list for the country (free text only where no
@@ -18,13 +18,13 @@ declare(strict_types=1);
  * different operator verifies it. A verified profile stays in force until a newer one is verified.
  *
  *   payout_profile_verified($db, $personRef)  verified bank account or null  (interface §4)
- *   payout_profile_submit(), payout_profile_review(), payout_profile_history(), payout_profile_queue()
- *   payout_banks_for(), payout_bank_save()
+ *   payout_profile_submit(), payout_profile_review(), payout_profile_revoke(), payout_profile_history(),
+ *   payout_profile_queue(), payout_profile_counts(), payout_banks_for(), payout_banks_all(), payout_bank_save()
  */
 
 const KYC_DOC_TYPES = [
-    'id_document' => ['label' => 'Photo ID', 'subtypes' => ['passport' => 'International passport', 'national_id' => 'National ID card', 'drivers_licence' => "Driver's licence", 'voters_card' => "Voter's card", 'residence_permit' => 'Residence permit']],
-    'proof_of_address' => ['label' => 'Proof of address', 'subtypes' => ['utility_bill' => 'Utility bill (last 3 months)', 'bank_statement' => 'Bank statement (last 3 months)', 'tenancy' => 'Tenancy agreement', 'government_letter' => 'Government letter']],
+    'id_document' => ['label' => 'Photo ID', 'inline' => 'photo ID', 'subtypes' => ['passport' => 'International passport', 'national_id' => 'National ID card', 'drivers_licence' => "Driver's licence", 'voters_card' => "Voter's card", 'residence_permit' => 'Residence permit']],
+    'proof_of_address' => ['label' => 'Proof of address', 'inline' => 'proof of address', 'subtypes' => ['utility_bill' => 'Utility bill (last 3 months)', 'bank_statement' => 'Bank statement (last 3 months)', 'tenancy' => 'Tenancy agreement', 'government_letter' => 'Government letter']],
 ];
 
 /* ---------- KYC ---------- */
@@ -82,7 +82,7 @@ function kyc_submit_document(mysqli $db, string $personRef, string $docType, str
     if (!isset(KYC_DOC_TYPES[$docType]['subtypes'][$subtype])) return ['ok' => false, 'message' => 'Choose which document you are uploading.'];
     if ($file['purpose'] !== 'kyc' || !hash_equals((string)$file['person_ref'], $personRef)) return ['ok' => false, 'message' => 'The file does not belong to this account.'];
     $person = support_person($db, $personRef);
-    if (!$person || $person['account_kind'] !== 'distributor') return ['ok' => false, 'message' => 'Only a Brand Partner can submit verification documents.'];
+    if (!$person || $person['account_kind'] !== 'distributor' || $person['status'] !== 'active') return ['ok' => false, 'message' => 'Only an active Brand Partner can submit verification documents.'];
     if (!$db->begin_transaction()) return ['ok' => false, 'message' => 'Could not submit the document.'];
     try {
         /* A new upload replaces earlier pending or rejected uploads of the same type; an approved one stays until this is decided. */
@@ -138,29 +138,56 @@ function kyc_review(mysqli $db, int $documentId, string $decision, string $reaso
         $db->rollback();
         return ['ok' => false, 'message' => 'Could not record the decision.'];
     }
-    $label = KYC_DOC_TYPES[(string)$document['doc_type']]['label'] ?? 'document';
+    $label = KYC_DOC_TYPES[(string)$document['doc_type']]['label'] ?? 'Document';
+    $inline = KYC_DOC_TYPES[(string)$document['doc_type']]['inline'] ?? 'document';
     $body = $decision === 'approved'
-        ? 'Your '.esc(strtolower($label)).' has been approved.'
-        : 'Your '.esc(strtolower($label)).' could not be approved: '.esc($reason).' Please upload a new copy.';
-    support_notify_member($db, (string)$document['person_ref'], 'account_kyc_result', 'Verification update: '.$label.' '.$decision, $body,
+        ? 'Your '.esc($inline).' has been approved.'.(kyc_status($db, (string)$document['person_ref']) === 'approved' ? ' Your verification is complete.' : '')
+        : 'Your '.esc($inline).' could not be approved: '.esc($reason).' Please upload a new copy in your Business Center.';
+    support_notify_member($db, (string)$document['person_ref'], 'account_kyc_status', 'Verification update: '.$label.' '.$decision, $body,
         ['label' => 'Open verification', 'path' => '/m/business-kyc.php'], 'kyc-result:'.$documentId.':'.$decision);
     return ['ok' => true, 'message' => $label.' '.$decision.'.'];
 }
 
-function kyc_queue(mysqli $db, string $status = 'pending', int $limit = 100): array
+/** Admin KYC queue. $status: pending|approved|rejected|superseded; $q matches member ID, name or person ref. */
+function kyc_queue(mysqli $db, string $status = 'pending', int $limit = 100, string $q = ''): array
 {
     $limit = max(1, min(500, $limit));
     if (!in_array($status, ['pending', 'approved', 'rejected', 'superseded'], true)) $status = 'pending';
-    $order = $status === 'pending' ? 'document.submitted_at ASC' : 'document.reviewed_at DESC';
+    $order = $status === 'pending' ? 'document.submitted_at ASC,document.id ASC' : 'document.reviewed_at DESC,document.id DESC';
+    $where = 'document.status=?';
+    $types = 's';
+    $params = [$status];
+    $q = trim($q);
+    if ($q !== '') {
+        $like = '%'.addcslashes($q, '%_\\').'%';
+        $where .= ' AND (person.legacy_distributor_id=? OR document.person_ref=? OR person.display_name LIKE ?)';
+        $types .= 'sss';
+        array_push($params, $q, $q, $like);
+    }
     $stmt = $db->prepare("SELECT document.*,person.legacy_distributor_id,person.display_name,file.file_ref,file.mime FROM m_kyc_documents document
         LEFT JOIN m_people person ON person.person_ref=document.person_ref LEFT JOIN m_support_files file ON file.id=document.file_id
-        WHERE document.status=? ORDER BY {$order} LIMIT {$limit}");
-    $stmt->bind_param('s', $status);
+        WHERE {$where} ORDER BY {$order} LIMIT {$limit}");
+    $stmt->bind_param($types, ...$params);
     $stmt->execute();
     return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 }
 
+function kyc_counts(mysqli $db): array
+{
+    $counts = ['pending' => 0, 'approved' => 0, 'rejected' => 0];
+    $result = $db->query("SELECT status,COUNT(*) n FROM m_kyc_documents WHERE status IN ('pending','approved','rejected') GROUP BY status");
+    if ($result) while ($row = $result->fetch_assoc()) $counts[(string)$row['status']] = (int)$row['n'];
+    return $counts;
+}
+
 /* ---------- payout banks ---------- */
+
+/** Every bank on every country list, for the admin editor. */
+function payout_banks_all(mysqli $db): array
+{
+    $result = $db->query('SELECT * FROM m_payout_banks ORDER BY country_code,bank_name');
+    return $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+}
 
 function payout_banks_for(mysqli $db, string $countryCode, bool $enabledOnly = true): array
 {
@@ -339,11 +366,48 @@ function payout_profile_review(mysqli $db, int $profileId, string $action, strin
     return ['ok' => true, 'message' => $action === 'check' ? 'Checked. A second operator must now verify it.' : ($action === 'verify' ? 'Payout account verified.' : 'Payout account rejected.')];
 }
 
+/**
+ * Withdraws a verified payout account (for example the partner reports it closed or compromised).
+ * Payouts stop until a new account is verified. Needs a reason; audited and emailed.
+ */
+function payout_profile_revoke(mysqli $db, int $profileId, string $operatorId, string $reason): array
+{
+    if ($operatorId === '') return ['ok' => false, 'message' => 'Named operator sign-in is required.'];
+    $reason = support_text($reason, 255);
+    if (mb_strlen($reason) < 5) return ['ok' => false, 'message' => 'Give a reason for withdrawing the account (at least 5 characters).'];
+    if (!$db->begin_transaction()) return ['ok' => false, 'message' => 'Could not withdraw the payout account.'];
+    try {
+        $stmt = $db->prepare('SELECT * FROM m_payout_profiles WHERE id=? LIMIT 1 FOR UPDATE');
+        $stmt->bind_param('i', $profileId);
+        $stmt->execute();
+        $profile = $stmt->get_result()->fetch_assoc();
+        if (!$profile) throw new DomainException('Payout account not found.');
+        if ($profile['status'] !== 'verified') throw new DomainException('Only a verified payout account can be withdrawn.');
+        $update = $db->prepare("UPDATE m_payout_profiles SET status='revoked',rejected_by=?,rejected_at=NOW(),reason=? WHERE id=? AND status='verified'");
+        $update->bind_param('ssi', $operatorId, $reason, $profileId);
+        $update->execute();
+        if ($update->affected_rows !== 1) throw new RuntimeException('payout_profile_race');
+        support_audit($db, 'payout_profile', $profileId, (string)$profile['person_ref'], 'revoked', 'staff', $operatorId, $reason);
+        if (!$db->commit()) throw new RuntimeException('payout_profile_commit_failed');
+    } catch (DomainException $error) {
+        $db->rollback();
+        return ['ok' => false, 'message' => $error->getMessage()];
+    } catch (Throwable $error) {
+        $db->rollback();
+        return ['ok' => false, 'message' => 'Could not withdraw the payout account.'];
+    }
+    $masked = esc((string)$profile['bank_name']).' account ending '.esc(substr((string)$profile['account_number'], -4));
+    support_notify_member($db, (string)$profile['person_ref'], 'account_payout_profile', 'Payout account withdrawn',
+        'Your payout account ('.$masked.') can no longer be used for payouts: '.esc($reason).' Please add a new payout account in your Business Center.',
+        ['label' => 'Open payout account', 'path' => '/m/business-profile.php'], 'payout-profile:'.$profileId.':revoke');
+    return ['ok' => true, 'message' => 'Payout account withdrawn. Payouts stop until a new account is verified.'];
+}
+
 /** Interface §4: the verified bank account in the partner's own name, or null. */
 function payout_profile_verified(mysqli $db, string $personRef): ?array
 {
     if ($personRef === '') return null;
-    $stmt = $db->prepare("SELECT account_name,account_number,bank_name,bank_code,country_code,verified_at,profile_ref,nominee_name,nominee_relationship
+    $stmt = $db->prepare("SELECT account_name,account_number,bank_name,bank_code,country_code,verified_at
         FROM m_payout_profiles WHERE person_ref=? AND status='verified' ORDER BY verified_at DESC,id DESC LIMIT 1");
     $stmt->bind_param('s', $personRef);
     $stmt->execute();
@@ -359,17 +423,34 @@ function payout_profile_history(mysqli $db, string $personRef, int $limit = 20):
     return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 }
 
-function payout_profile_queue(mysqli $db, string $status = 'open', int $limit = 100): array
+/** Admin payout-account queue. $status: open (pending + checked) or one status; $q matches member ID, name or person ref. */
+function payout_profile_queue(mysqli $db, string $status = 'open', int $limit = 100, string $q = ''): array
 {
     $limit = max(1, min(500, $limit));
-    $statuses = $status === 'open' ? ['pending', 'checked'] : [in_array($status, ['pending', 'checked', 'verified', 'rejected', 'superseded'], true) ? $status : 'pending'];
+    $statuses = $status === 'open' ? ['pending', 'checked'] : [in_array($status, ['pending', 'checked', 'verified', 'rejected', 'superseded', 'revoked'], true) ? $status : 'pending'];
     $placeholders = implode(',', array_fill(0, count($statuses), '?'));
+    $where = "profile.status IN ({$placeholders})";
+    $params = $statuses;
+    $q = trim($q);
+    if ($q !== '') {
+        $like = '%'.addcslashes($q, '%_\\').'%';
+        $where .= ' AND (person.legacy_distributor_id=? OR profile.person_ref=? OR person.display_name LIKE ?)';
+        array_push($params, $q, $q, $like);
+    }
     $stmt = $db->prepare("SELECT profile.*,person.legacy_distributor_id,person.display_name FROM m_payout_profiles profile
-        LEFT JOIN m_people person ON person.person_ref=profile.person_ref WHERE profile.status IN ({$placeholders})
-        ORDER BY profile.submitted_at ".($status === 'open' ? 'ASC' : 'DESC')." LIMIT {$limit}");
-    $stmt->bind_param(str_repeat('s', count($statuses)), ...$statuses);
+        LEFT JOIN m_people person ON person.person_ref=profile.person_ref WHERE {$where}
+        ORDER BY profile.submitted_at ".($status === 'open' ? 'ASC' : 'DESC').",profile.id LIMIT {$limit}");
+    $stmt->bind_param(str_repeat('s', count($params)), ...$params);
     $stmt->execute();
     return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}
+
+function payout_profile_counts(mysqli $db): array
+{
+    $counts = ['pending' => 0, 'checked' => 0, 'verified' => 0];
+    $result = $db->query("SELECT status,COUNT(*) n FROM m_payout_profiles WHERE status IN ('pending','checked','verified') GROUP BY status");
+    if ($result) while ($row = $result->fetch_assoc()) $counts[(string)$row['status']] = (int)$row['n'];
+    return $counts;
 }
 
 function payout_mask(string $accountNumber): string

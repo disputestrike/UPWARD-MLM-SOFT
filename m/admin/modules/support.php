@@ -1,17 +1,16 @@
 <?php
-/* SUPPORT package: tickets, KYC, payout-account verification, partner announcements.
-   support-settings.php has no role route on purpose: only the admin role may change it. */
+/* SUPPORT package: Brand Partner support tickets, KYC review + payout-account verification,
+   partner announcements. The admin role opens every page; settings sections inside
+   tickets.php and kyc.php are shown and saved for the admin role only. */
 return [
   'items' => [
     ['section' => 'People', 'label' => 'Support tickets', 'href' => '/m/admin/tickets.php', 'key' => 'tickets'],
-    ['section' => 'People', 'label' => 'KYC review', 'href' => '/m/admin/kyc.php', 'key' => 'kyc'],
-    ['section' => 'Money', 'label' => 'Payout accounts', 'href' => '/m/admin/payout-profiles.php', 'key' => 'payout-profiles'],
+    ['section' => 'People', 'label' => 'KYC & payout accounts', 'href' => '/m/admin/kyc.php', 'key' => 'kyc'],
     ['section' => 'Marketing', 'label' => 'Partner announcements', 'href' => '/m/admin/announcements.php', 'key' => 'announcements'],
-    ['section' => 'Settings', 'label' => 'Support settings', 'href' => '/m/admin/support-settings.php', 'key' => 'support-settings'],
   ],
   'routes' => [
-    'support' => ['tickets.php', 'kyc.php', 'support-file.php', 'announcements.php'],
-    'finance' => ['payout-profiles.php', 'kyc.php', 'support-file.php'],
+    'support' => ['tickets.php'],
+    'finance' => ['kyc.php'],
     'marketing' => ['announcements.php'],
   ],
 ];

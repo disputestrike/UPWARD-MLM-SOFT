@@ -120,6 +120,42 @@ CREATE TABLE IF NOT EXISTS m_earnings_payments (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
 SQL);
 
+        /* Reusable Paystack card authorisations, kept so a later Smartship order can be
+           charged without the customer re-entering the card. authorization_code is only
+           usable together with the merchant's secret key and is never shown in any page. */
+        migration_exec($db, <<<'SQL'
+CREATE TABLE IF NOT EXISTS m_payment_authorizations (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  provider VARCHAR(24) NOT NULL,
+  email VARCHAR(190) NOT NULL,
+  user_id VARCHAR(110) NOT NULL DEFAULT '',
+  person_ref VARCHAR(40) NOT NULL DEFAULT '',
+  authorization_code VARCHAR(120) NOT NULL,
+  signature VARCHAR(120) NOT NULL DEFAULT '',
+  card_type VARCHAR(40) NOT NULL DEFAULT '',
+  bank VARCHAR(120) NOT NULL DEFAULT '',
+  last4 CHAR(4) NOT NULL DEFAULT '',
+  exp_month CHAR(2) NOT NULL DEFAULT '',
+  exp_year CHAR(4) NOT NULL DEFAULT '',
+  channel VARCHAR(40) NOT NULL DEFAULT '',
+  currency CHAR(3) NOT NULL DEFAULT '',
+  reusable TINYINT(1) NOT NULL DEFAULT 0,
+  status VARCHAR(24) NOT NULL DEFAULT 'active',
+  source_order_ref VARCHAR(24) NOT NULL DEFAULT '',
+  last_used_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_payment_authorization (provider,email,signature,authorization_code),
+  KEY k_payment_authorization_owner (provider,email,status),
+  KEY k_payment_authorization_user (provider,user_id,status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+SQL);
+
+        if (migration_table_exists($db, 'm_bank_transfer_orders')) {
+            migration_add_column($db, 'm_bank_transfer_orders', 'payment_intent_id', 'BIGINT UNSIGNED NULL');
+            migration_add_column($db, 'm_bank_transfer_orders', 'country_code', "CHAR(2) NOT NULL DEFAULT ''");
+        }
+
         if (migration_table_exists($db, 'm_financial_actions')) {
             migration_add_column($db, 'm_financial_actions', 'refund_channel', "VARCHAR(24) NOT NULL DEFAULT ''");
             migration_add_column($db, 'm_financial_actions', 'manual_refund_reference', "VARCHAR(190) NOT NULL DEFAULT ''");
@@ -128,6 +164,10 @@ SQL);
         if (migration_table_exists($db, 'm_orders')) {
             migration_add_column($db, 'm_orders', 'ship_country', "CHAR(2) NOT NULL DEFAULT ''");
             migration_add_column($db, 'm_orders', 'ship_state', "VARCHAR(80) NOT NULL DEFAULT ''");
+            /* The provider's own transaction id (Paystack transaction id). NULL for providers
+               that keep theirs elsewhere, so the unique key only binds real ids. */
+            migration_add_column($db, 'm_orders', 'provider_transaction_id', 'VARCHAR(80) NULL');
+            migration_add_index($db, 'm_orders', 'uq_order_provider_transaction', 'UNIQUE KEY uq_order_provider_transaction (payment_provider,provider_transaction_id)');
         }
     },
 ];

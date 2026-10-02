@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__.'/compensation_plan.php';
 require_once __DIR__.'/compensation.php';
+require_once __DIR__.'/compensation_v2.php';
 
 function compensation_close_period_ref(string $startsAt, string $endsAt, string $planVersion = UPWARD_COMPENSATION_PLAN_VERSION): string
 {
@@ -87,7 +88,14 @@ function compensation_close_add_award(
     ];
 }
 
+/* Weekly close entry point: the Upward 40 engine (m/inc/compensation_v2.php). */
 function compensation_close_calculate(mysqli $db, string $startsAt, string $endsAt, string $operator): array
+{
+    return compensation_v2_calculate($db, $startsAt, $endsAt, $operator);
+}
+
+/* The original plan's calculator, kept for reference and for replaying pre-launch periods. */
+function compensation_close_calculate_v1(mysqli $db, string $startsAt, string $endsAt, string $operator): array
 {
     $startTs = strtotime($startsAt);
     $endTs = strtotime($endsAt);
@@ -380,9 +388,16 @@ function compensation_close_post(mysqli $db, string $periodRef, string $operator
         if (!$awards->execute()) throw new RuntimeException('post_awards_lookup_failed');
         $rows = $awards->get_result();
         while ($award = $rows->fetch_assoc()) {
-            $amount = (float)$award['gross_amount'];
+            $amount = compensation_money((float)$award['gross_amount'] - (float)$award['reversed_amount']);
             $participant = (string)$award['participant_id'];
             $awardRef = (string)$award['award_ref'];
+            if ($amount <= 0) {
+                $mark = $db->prepare("UPDATE m_compensation_awards SET status='held' WHERE id=? AND status='calculated'");
+                $awardId = (int)$award['id'];
+                $mark->bind_param('i', $awardId);
+                if (!$mark->execute() || $mark->affected_rows !== 1) throw new RuntimeException('post_award_update_failed');
+                continue;
+            }
             $entryRef = compensation_ref('LEDGER', $awardRef, 'held');
             $currency = 'USD';
             $ledger = $db->prepare(<<<'SQL'
@@ -404,6 +419,7 @@ SQL);
             $mark->bind_param('i', $awardId);
             if (!$mark->execute() || $mark->affected_rows !== 1) throw new RuntimeException('post_award_update_failed');
         }
+        compensation_v2_apply_effects($db, $periodRef, $operator);
         $update = $db->prepare("UPDATE m_compensation_periods SET status='posted',posted_by=?,posted_at=NOW() WHERE period_ref=? AND status='approved'");
         $update->bind_param('ss', $operator, $periodRef);
         if (!$update->execute() || $update->affected_rows !== 1) throw new RuntimeException('post_period_update_failed');

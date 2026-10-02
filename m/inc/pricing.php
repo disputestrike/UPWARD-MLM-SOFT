@@ -195,16 +195,15 @@ function pricing_country_uses_env_shipping(array $country): bool
         && abs((float)($country['sales_rate'] ?? 0) - 1.0) < 0.00001;
 }
 
-function pricing_shipping_for(array $country, float $netLocal): float
+/* The country's shipping for a cart worth $netLocal, or null when the country has no
+   shipping set (cart_compute() then applies the environment rate to a dollar country at par). */
+function pricing_shipping_for(array $country, float $netLocal): ?float
 {
+    if (!pricing_country_shipping_configured($country)) return null;
     if ($netLocal <= 0) return 0.0;
-    if (pricing_country_shipping_configured($country)) {
-        $free = (float)$country['free_shipping_threshold_local'];
-        if ($free > 0 && $netLocal >= $free) return 0.0;
-        return pricing_round(max(0.0, (float)$country['shipping_flat_local']));
-    }
-    if (pricing_country_uses_env_shipping($country)) return shipping_for_subtotal($netLocal);
-    return 0.0;
+    $free = (float)$country['free_shipping_threshold_local'];
+    if ($free > 0 && $netLocal >= $free) return 0.0;
+    return pricing_round(max(0.0, (float)$country['shipping_flat_local']));
 }
 
 function pricing_free_shipping_threshold(array $country): ?float

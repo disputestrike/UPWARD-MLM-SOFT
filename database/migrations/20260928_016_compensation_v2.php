@@ -183,6 +183,23 @@ CREATE TABLE IF NOT EXISTS m_comp_delivery_fees (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
 SQL);
 
+        /* What posting a week will change. Calculating writes these; posting applies them in
+           order; discarding a calculated week deletes them. Live state never changes at
+           calculate time, so a discarded or recalculated week leaves no trace. */
+        migration_exec($db, <<<'SQL'
+CREATE TABLE IF NOT EXISTS m_comp_period_effects (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  period_ref VARCHAR(80) NOT NULL,
+  seq INT UNSIGNED NOT NULL,
+  effect_type VARCHAR(40) NOT NULL,
+  target_ref VARCHAR(120) NOT NULL DEFAULT '',
+  payload_json JSON NOT NULL,
+  applied_at DATETIME NULL,
+  UNIQUE KEY uq_comp_effect (period_ref, seq),
+  KEY k_comp_effect_type (effect_type, target_ref)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+SQL);
+
         migration_add_column($db, 'm_compensation_periods', 'sales_points', 'DECIMAL(14,2) NOT NULL DEFAULT 0');
         migration_add_column($db, 'm_compensation_periods', 'volume_points', 'DECIMAL(14,2) NOT NULL DEFAULT 0');
         migration_add_column($db, 'm_compensation_periods', 'cap_points', 'DECIMAL(14,2) NOT NULL DEFAULT 0');

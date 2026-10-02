@@ -413,17 +413,13 @@ function pricing_settings_save(mysqli $db, array $input, string $operator, strin
         $values[$key] = $value;
     }
     $values['pricing.retail_member_price_allowed'] = !empty($input['pricing.retail_member_price_allowed']);
+    /* A value is a change when it differs from what is stored; a default never saved before
+       is written the first time the owner confirms it, so the audit shows who set it. */
+    $stored = settings_all(true);
     $changed = [];
     foreach ($values as $key => $value) {
-        $current = $key === 'pricing.retail_member_price_allowed'
-            ? pricing_retail_member_price_allowed()
-            : round(setting_float($key, (float)pricing_percent_settings()[$key]['default'], 0.0, 50.0), 2);
-        if ($current !== $value || !array_key_exists($key, settings_all())) $changed[$key] = $value;
+        if (!array_key_exists($key, $stored) || json_encode($stored[$key]) !== json_encode($value)) $changed[$key] = $value;
     }
-    $changed = array_filter($changed, static function ($value, $key) {
-        $all = settings_all();
-        return !array_key_exists($key, $all) || $all[$key] !== $value;
-    }, ARRAY_FILTER_USE_BOTH);
     if (!$changed) return ['ok' => true, 'message' => 'No changes to save.', 'changed' => []];
     if (!$db->begin_transaction()) return ['ok' => false, 'message' => 'Could not start the change.'];
     try {

@@ -4,20 +4,24 @@ declare(strict_types=1);
 /*
  * Admin members, genealogy and staff access (package ADMIN-MEMBERS).
  *
- * m_member_profiles        admin-maintained profile details for a Brand Partner (address, country,
- *                          date of birth, nominee) and the reason for the latest status change.
- * m_member_audit           every admin change to a member, customer or operator: who, when, what
- *                          changed (before/after) and why. Nothing here is ever deleted.
- * m_network_change_requests  sponsor and placement changes. One operator requests, a different
- *                          named operator approves; the closure tables are rebuilt on approval.
- * m_customer_admin_profiles  admin notes and phone for retail customers (keyed by email).
- * m_admin_operators        gains optional per-page permissions and a country scope, like the
- *                          original sub-admin screen.
+ * m_member_profiles         admin-maintained profile details for a Brand Partner (address, country,
+ *                           date of birth, nominee) and the reason for the latest status change.
+ * m_member_audit            every admin change to a member, customer or operator: who, when, what
+ *                           changed (before/after) and why. Nothing here is ever deleted.
+ * m_member_change_requests  two-person changes: sponsor moves, placement moves and terminations
+ *                           (status changes to or from "terminated"). One named operator requests,
+ *                           a different named operator approves; tree moves rebuild the closure
+ *                           tables in the approving transaction. pending_key allows only one
+ *                           pending request per member and change type.
+ * m_customer_admin_profiles admin notes and phone for retail customers (keyed by email).
+ * m_admin_operators         gains optional per-page permissions and a country scope, like the
+ *                           original sub-admin screen.
+ * m_admin_operator_invites  gains cancelled_at so an invitation can be withdrawn or replaced.
  */
 
 return [
     'version' => '20260928_019',
-    'description' => 'admin members: profiles, audit, two-person network changes, operator page permissions and country scope',
+    'description' => 'admin members: profiles, audit, two-person member changes, customer notes, operator page permissions and country scope',
     'up' => static function (mysqli $db): void {
         migration_exec($db, <<<'SQL'
 CREATE TABLE IF NOT EXISTS m_member_profiles (
@@ -57,7 +61,7 @@ CREATE TABLE IF NOT EXISTS m_member_audit (
 SQL);
 
         migration_exec($db, <<<'SQL'
-CREATE TABLE IF NOT EXISTS m_network_change_requests (
+CREATE TABLE IF NOT EXISTS m_member_change_requests (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   request_ref VARCHAR(80) NOT NULL,
   member_id VARCHAR(110) NOT NULL,
@@ -65,9 +69,11 @@ CREATE TABLE IF NOT EXISTS m_network_change_requests (
   from_sponsor_id VARCHAR(110) NOT NULL DEFAULT '',
   from_parent_id VARCHAR(110) NOT NULL DEFAULT '',
   from_leg VARCHAR(8) NOT NULL DEFAULT '',
+  from_status VARCHAR(24) NOT NULL DEFAULT '',
   to_sponsor_id VARCHAR(110) NOT NULL DEFAULT '',
   to_parent_id VARCHAR(110) NOT NULL DEFAULT '',
   to_leg VARCHAR(8) NOT NULL DEFAULT '',
+  to_status VARCHAR(24) NOT NULL DEFAULT '',
   reason VARCHAR(500) NOT NULL,
   status VARCHAR(24) NOT NULL DEFAULT 'pending',
   requested_by VARCHAR(110) NOT NULL,
@@ -76,9 +82,11 @@ CREATE TABLE IF NOT EXISTS m_network_change_requests (
   result_json TEXT NULL,
   requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   decided_at DATETIME NULL,
-  UNIQUE KEY uq_network_change_ref (request_ref),
-  KEY k_network_change_status (status, requested_at),
-  KEY k_network_change_member (member_id, status)
+  pending_key VARCHAR(140) GENERATED ALWAYS AS (CASE WHEN status='pending' THEN CONCAT(member_id,':',change_type) ELSE NULL END) STORED,
+  UNIQUE KEY uq_member_change_ref (request_ref),
+  UNIQUE KEY uq_member_change_pending (pending_key),
+  KEY k_member_change_status (status, requested_at),
+  KEY k_member_change_member (member_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
 SQL);
 

@@ -80,7 +80,22 @@ function catalog_product_digest($row){
     'status'=>(string)($row['status']??'0'),'sku'=>trim((string)($row['sku']??'')),
     'category'=>trim((string)($row['category']??'')),'description'=>(string)($row['description']??''),'image'=>trim((string)($row['image']??'')),
   ];
+  /* The member price and pack PV are reviewed with the rest wherever the catalogue has them. */
+  if(array_key_exists('dp',$row)) $snapshot['dp']=number_format((float)$row['dp'],2,'.','');
+  if(array_key_exists('is_pack',$row)) $snapshot['is_pack']=(string)(int)$row['is_pack'];
+  if(array_key_exists('pack_pv',$row)) $snapshot['pack_pv']=number_format((float)$row['pack_pv'],4,'.','');
   return hash('sha256',json_encode($snapshot,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+}
+/* Publications approved before member prices and packs joined the snapshot keep their
+   original digest until the product is next saved and republished. */
+function catalog_product_digest_legacy($row){
+  if(!is_array($row)) return '';
+  unset($row['dp'],$row['is_pack'],$row['pack_pv']);
+  return catalog_product_digest($row);
+}
+function catalog_publication_digest_matches($publication,$row){
+  $stored=(string)($publication['product_sha256']??'');
+  return $stored!==''&&(hash_equals($stored,catalog_product_digest($row))||hash_equals($stored,catalog_product_digest_legacy($row)));
 }
 function catalog_publications($refresh=false){
   if($refresh||!isset($GLOBALS['upward_catalog_publications'])){
@@ -101,7 +116,7 @@ function catalog_product_row_available($row){
   if (!is_array($row) || !catalog_product_allowed($row['product_id']??0)) return false;
   $name = strtolower(trim((string)($row['product_name']??'')));
   $publication=catalog_publication((int)($row['product_id']??0));
-  $publishedValid=!$publication||$publication['publication_status']!=='published'||hash_equals((string)$publication['product_sha256'],catalog_product_digest($row));
+  $publishedValid=!$publication||$publication['publication_status']!=='published'||catalog_publication_digest_matches($publication,$row);
   return $publishedValid&&(string)($row['status']??'0') !== '0' && (float)($row['price']??0) > 0 && $name !== '' && $name !== 'aa';
 }
 function catalog_gate_ready(){
@@ -266,7 +281,8 @@ function rate_limit($key, $max=10, $window=900){
 }
 
 function products($where=''){ $r=[]; $l=db(); if(!$l) return $r;
-  $q=@mysqli_query($l, "select product_id,product_name,price,points,bv,image,description,category,status,qty,sku from eshop_products ".$where);
+  /* Every column: member price, pack and photo columns exist only where the catalogue has them. */
+  $q=@mysqli_query($l, "select * from eshop_products ".$where);
   if($q) while($x=mysqli_fetch_assoc($q)) if(catalog_product_row_available($x)) $r[]=$x; return $r; }
 function product($id){ $l=db(); if(!$l) return null; $id=(int)$id;
   if(!catalog_product_allowed($id)) return null;
@@ -352,11 +368,13 @@ function pphoto($p){
 function pcolor($p){ $entry=product_lineup_entry($p); return $entry?$entry['color']:'#0b8fd6'; }
 function ptint_hex($hex,$amt=0.12){ $hex=ltrim((string)$hex,'#'); if(strlen($hex)<6)$hex='c0392b'; $r=hexdec(substr($hex,0,2));$g=hexdec(substr($hex,2,2));$b=hexdec(substr($hex,4,2));
   $r=round($r*$amt+255*(1-$amt));$g=round($g*$amt+255*(1-$amt));$b=round($b*$amt+255*(1-$amt)); return sprintf('#%02x%02x%02x',$r,$g,$b); }
+/* A product card at the shopper's price: their country's currency, their price channel. */
 function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=pcolor($p); $pt=ptint_hex($pc);
+  $unit=price_unit($p,price_channel_current());
   echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img src="'.pphoto($p).'" alt="'.$nm.'" loading="lazy"></a>'
      .'<div class="pb"><a href="/m/product.php?id='.$id.'"><h3>'.$nm.'</h3></a>'
      .'<div class="rate"><span style="color:var(--gold-d)">&#10003;</span> Review product details</div>'
-     .'<div class="price">'.money($p['price']).'</div>'
+     .'<div class="price">'.esc(money_in($unit['local'],$unit['currency'])).(pricing_is_member_channel($unit['channel'])?' <small style="font-size:.7rem;font-weight:600;color:var(--forest)">Member price</small>':'').'</div>'
      .'<a class="btn add" href="/m/add.php?id='.$id.'">Add to Bag</a></div></div>'; }
 
 $GOAL_LABELS=['pressure'=>'Healthy Blood Pressure','sugar'=>'Healthy Blood Sugar','heart'=>'Heart & Circulation','cellular'=>'Antioxidant Support','urinary'=>'Urinary Comfort','men'=>"Men's Vitality"];
@@ -374,3 +392,4 @@ $LINES = [
 require_once __DIR__.'/settings.php';
 require_once __DIR__.'/countries.php';
 /* MODULE REQUIRES — add one line per new shared library below this marker. */
+require_once __DIR__.'/pricing.php';

@@ -22,14 +22,15 @@ function c2(string $name, bool $ok, string $detail = ''): void { global $failure
 function c2q(mysqli $db, string $sql) { $r = $db->query($sql); if (!$r) throw new RuntimeException($db->error.' :: '.$sql); $row = $r->fetch_row(); return $row[0] ?? null; }
 function c2near($a, float $b): bool { return abs((float)$a - $b) < 0.005; }
 
-$ids = ['T40A', 'T40B', 'T40C', 'T40D'];
+$ids = ['T40A', 'T40B', 'T40C', 'T40D', 'T41P', 'T41Q', 'T41R', 'T41S', 'T41P2', 'T41P3'];
 $weeks = [['2026-03-02 00:00:00','2026-03-09 00:00:00'], ['2026-03-09 00:00:00','2026-03-16 00:00:00'], ['2026-03-16 00:00:00','2026-03-23 00:00:00'],
-          ['2026-03-23 00:00:00','2026-03-30 00:00:00'], ['2026-03-30 00:00:00','2026-04-06 00:00:00']];
+          ['2026-03-23 00:00:00','2026-03-30 00:00:00'], ['2026-03-30 00:00:00','2026-04-06 00:00:00'],
+          ['2026-04-06 00:00:00','2026-04-13 00:00:00'], ['2026-04-13 00:00:00','2026-04-20 00:00:00'], ['2026-04-20 00:00:00','2026-04-27 00:00:00']];
 
 /* ---- clean any earlier run ---- */
 $in = "'".implode("','", $ids)."'";
 $periods = [];
-$res = $db->query("SELECT period_ref FROM m_compensation_periods WHERE period_ref LIKE 'WEEK2-%' AND starts_at>='2026-03-02' AND starts_at<'2026-04-07'");
+$res = $db->query("SELECT period_ref FROM m_compensation_periods WHERE period_ref LIKE 'WEEK2-%' AND starts_at>='2026-03-02' AND starts_at<'2026-05-01'");
 while ($r = $res->fetch_row()) $periods[] = "'".$db->real_escape_string($r[0])."'";
 if ($periods) {
     $pin = implode(',', $periods);
@@ -38,6 +39,8 @@ if ($periods) {
 foreach (['m_rank_status','m_comp_award_installments','m_comp_deferrals','m_comp_clawbacks','m_rank_overrides','m_rank_events','m_compensation_balances'] as $t) $db->query("DELETE FROM {$t} WHERE participant_id IN ({$in})");
 $db->query("DELETE FROM m_compensation_ledger WHERE participant_id IN ({$in})");
 $db->query("DELETE FROM m_compensation_events WHERE order_ref LIKE 'UP-C2%'");
+$db->query("DELETE FROM m_fulfillment_actions WHERE order_ref LIKE 'UP-C2%'");
+$db->query("DELETE FROM m_comp_delivery_fees WHERE order_ref LIKE 'UP-C2%'");
 $db->query("DELETE i FROM m_order_items i JOIN m_orders o ON o.id=i.order_id WHERE o.ref LIKE 'UP-C2%'");
 $db->query("DELETE FROM m_orders WHERE ref LIKE 'UP-C2%'");
 foreach (['m_binary_closure','m_sponsor_closure','m_binary_positions','m_sponsor_relationships'] as $t) $db->query("DELETE FROM {$t} WHERE member_id IN ({$in})");
@@ -214,6 +217,68 @@ try {
     c2('the requester cannot approve their own rank override', $okReq && !rank_override_decide($db, $ovrId, 'OP-RANK-1', 'approve')[0]);
     c2('a different admin approves; the rank becomes a floor', rank_override_decide($db, $ovrId, 'OP-RANK-2', 'approve')[0] && rank_status($db, 'T40C')['paid_as_rank'] === 3);
     c2('rank override needs a real reason', !rank_override_request($db, 'T40C', 2, 'short', 'OP-RANK-1')[0]);
+
+    /* ================= second network: Lifestyle, Leadership Match, pool, trim order, promotion, delivery fee =================
+       P (Diamond by override) sponsors Q (Director, left) and R (Star, right); Q sponsors S (Q's left).
+       P2 and P3 are Diamonds on their own, so three people share the pool. All moved-over partners. */
+    foreach (['T41P' => 'COMPANY', 'T41Q' => 'T41P', 'T41R' => 'T41P', 'T41S' => 'T41Q', 'T41P2' => 'COMPANY', 'T41P3' => 'COMPANY'] as $id => $sp) {
+        $ref = 'PR-'.$id; $email = strtolower($id).'@example.test'; $eh = hash('sha256', $email);
+        $st = $db->prepare("INSERT INTO m_people (person_ref,account_kind,legacy_distributor_id,canonical_email,email_sha256,display_name,phone,current_rank,commission_eligible,status,source_record_sha256) VALUES (?,'distributor',?,?,?,?,'',0,1,'active',?)");
+        $st->bind_param('ssssss', $ref, $id, $email, $eh, $id, $h); $st->execute();
+        $rel($id, $sp, 'legacy-user:'.$id, '2025-06-01 00:00:00');
+    }
+    $pos('T41Q', 'T41P', 'L'); $pos('T41R', 'T41P', 'R'); $pos('T41S', 'T41Q', 'L');
+    $clo('T41Q', 'T41P', 'L', 1); $clo('T41R', 'T41P', 'R', 1); $clo('T41S', 'T41Q', 'L', 1); $clo('T41S', 'T41P', 'L', 2);
+    foreach (['T41P' => 6, 'T41Q' => 4, 'T41R' => 2, 'T41P2' => 6, 'T41P3' => 6] as $id => $rank) {
+        $db->query("INSERT INTO m_rank_status (participant_id,paid_as_rank,title_rank,trail_json,override_rank) VALUES ('{$id}',0,0,'[]',{$rank})");
+    }
+
+    /* week 6 */
+    $sale('T41S', 'T41Q', 100, false, 150000, '2026-04-07 10:00:00');
+    $sale('T41Q', 'T41P', 50, false, 75000, '2026-04-07 11:00:00');
+    $sale('T41R', 'T41P', 200, false, 300000, '2026-04-07 12:00:00');
+    $sale('T41P', 'COMPANY', 50, false, 75000, '2026-04-07 13:00:00');
+    $sale('T41P2', 'COMPANY', 50, false, 75000, '2026-04-07 14:00:00');
+    $sale('T41P3', 'COMPANY', 50, false, 75000, '2026-04-07 15:00:00');
+    $w6 = $close(5);
+    $a6 = $awardsOf($w6['period_ref']);
+    c2('week 6: unilevel Q 10% of S; P 10% of Q and R (generation 1) and of S (generation 2)', ($a6['T41Q:unilevel'][0] ?? 0) == 10.00 && ($a6['T41P:unilevel'][0] ?? 0) == 35.00);
+    c2('week 6: Leadership Match 10% of the Director-level sponsor chain unilevel to P', ($a6['T41P:leadership_match'][0] ?? 0) == 1.00);
+    c2('week 6: Lifestyle is differential (Q 13.5% of S and own; P only the rate above whoever was paid below)', ($a6['T41Q:lifestyle'][0] ?? 0) == 20.25 && ($a6['T41P:lifestyle'][0] ?? 0) == 54.75);
+    c2('week 6: Lifestyle capped at the rank weekly max (R 9.00 -> 6.75)', ($a6['T41R:lifestyle'][0] ?? 0) == 6.75);
+    c2('week 6: P binary 5% of 150 matched (P has 50 PV this cycle)', ($a6['T41P:binary'][0] ?? 0) == 7.50);
+    c2('week 6: Diamond pool 2% of 500 PV shared by three Diamonds', ($a6['T41P:diamond_pool'][0] ?? 0) == 3.33 && ($a6['T41P2:diamond_pool'][0] ?? 0) == 3.33 && ($a6['T41P3:diamond_pool'][0] ?? 0) == 3.33);
+    c2('week 6 posts', $approvePost($w6['period_ref']));
+
+    /* week 7: limit set so the pool is trimmed away first, then half of P's binary */
+    $sale('T41S', 'T41Q', 100, false, 150000, '2026-04-14 10:00:00');
+    $sale('T41R', 'T41P', 100, false, 38750, '2026-04-14 11:00:00');
+    $w7 = $close(6);
+    $a7 = $awardsOf($w7['period_ref']);
+    $p7 = $db->query("SELECT cap_points,trimmed_points FROM m_compensation_periods WHERE period_ref='{$w7['period_ref']}'")->fetch_assoc();
+    c2('week 7: the 40% rule trims the Diamond pool first', !isset($a7['T41P:diamond_pool']) && !isset($a7['T41P2:diamond_pool']));
+    c2('week 7: then binary at Director and above (P 5.00 -> 2.50); everything else untouched', ($a7['T41P:binary'][0] ?? 0) == 2.50 && ($a7['T41Q:unilevel'][0] ?? 0) == 10.00 && ($a7['T41R:lifestyle'][0] ?? 0) == 4.50);
+    c2('week 7: trimmed 6.50 to land exactly on the 75.50 limit', c2near($p7['trimmed_points'], 6.50) && c2near($p7['cap_points'], 75.50), json_encode($p7));
+    c2('week 7 posts', $approvePost($w7['period_ref']));
+
+    /* week 8: P has qualified as Star 11 weeks running; the 12th promotes and pays the first of 3 instalments.
+       S's order is handed over by stockist Q: 2 bottles x 1 point. */
+    $db->query("UPDATE m_rank_status SET trail_json='[2,2,2,2,2,2,2,2,2,2,2]',title_rank=0 WHERE participant_id='T41P'");
+    $sale('T41P', 'COMPANY', 50, false, 75000, '2026-04-21 10:00:00');
+    $handed = $sale('T41S', 'T41Q', 50, false, 75000, '2026-04-21 11:00:00');
+    $db->query("UPDATE m_orders SET fulfillment_stockist_id='T41Q' WHERE ref='{$handed}'");
+    $db->query("INSERT INTO m_fulfillment_actions (action_ref,order_ref,action_type,actor_id,created_at) VALUES ('FA-C2-1','{$handed}','deliver','T41Q','2026-04-22 09:00:00')");
+    $w8 = $close(7);
+    $a8 = $awardsOf($w8['period_ref']);
+    c2('week 8: promotion to Star after 12 weeks pays the first third of the 36-point award', ($a8['T41P:rank_award'][0] ?? 0) == 12.00);
+    c2('week 8: stockist delivery fee 1 point per bottle handed over', ($a8['T41Q:delivery_fee'][0] ?? 0) == 2.00);
+    c2('week 8 posts', $approvePost($w8['period_ref']));
+    $inst = $db->query("SELECT GROUP_CONCAT(CONCAT(installment_no,':',status,':',amount) ORDER BY installment_no) FROM m_comp_award_installments WHERE participant_id='T41P' AND award_rank=2")->fetch_row()[0];
+    c2('three instalments of 12.00: the first paid, two scheduled', $inst === '1:paid:12.00,2:scheduled:12.00,3:scheduled:12.00', (string)$inst);
+    c2('the promotion is recorded as a rank event', (int)c2q($db, "SELECT COUNT(*) FROM m_rank_events WHERE participant_id='T41P' AND achieved_rank=2") === 1);
+    c2('the delivery fee is recorded once for the order', (int)c2q($db, "SELECT COUNT(*) FROM m_comp_delivery_fees WHERE order_ref='{$handed}'") === 1);
+    $statement = compensation_member_statement($db, 'T41P', 12);
+    c2('the partner statement lists weeks and streams, newest first', count($statement) === 3 && ($statement[0]['streams']['rank_award'] ?? 0) == 12.00);
 } catch (Throwable $e) {
     c2('engine scenario ran: '.$e->getMessage().' @ '.basename($e->getFile()).':'.$e->getLine(), false);
 }

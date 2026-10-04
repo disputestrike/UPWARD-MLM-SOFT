@@ -40,7 +40,7 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
       <label class="field"><span><?= esc($meta['label']) ?> (%) <span class="adm-muted"><?= esc($meta['help']) ?> Default <?= esc(number_format((float)$meta['default'], 0)) ?>.</span></span>
         <input type="number" name="<?= esc(str_replace('.', '_', $key)) ?>" min="0" max="50" step="0.01" value="<?= esc((string)pricing_discount_percent($meta['channel'])) ?>" required<?= $canEdit ? '' : ' disabled' ?>></label>
     <?php endforeach; ?>
-    <label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="pricing_retail_member_price_allowed" value="1"<?= pricing_retail_member_price_allowed() ? ' checked' : '' ?><?= $canEdit ? '' : ' disabled' ?>> <span>Retail customers buy at the member price (off by default)</span></label>
+    <label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="pricing_retail_member_price_allowed" value="1" style="width:auto"<?= pricing_retail_member_price_allowed() ? ' checked' : '' ?><?= $canEdit ? '' : ' disabled' ?>> <span>Retail customers buy at the member price (off by default)</span></label>
     <label class="field"><span>Reason for the change (kept in the audit log)</span><input name="reason" maxlength="255" required<?= $canEdit ? '' : ' disabled' ?>></label>
     <?php if ($canEdit): ?><button class="btn btn-teal" type="submit">Save pricing</button><?php else: ?><p class="adm-muted">Your role can view prices but not change them.</p><?php endif; ?>
   </form>

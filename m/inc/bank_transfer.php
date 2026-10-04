@@ -626,12 +626,15 @@ function bank_transfer_release_expired(mysqli $db, int $limit=100): int {
         /* The order left the reserved state some other way; close the reservation to match. */
         $status = ($order && $order['payment_status'] === 'captured') ? 'paid' : 'cancelled';
         $reason = 'order_'.(string)($order['status'] ?? 'missing');
-        if ($status === 'cancelled' && $intent && $intent['status'] === 'awaiting_transfer') {
+        /* Paid or cancelled some other way while the hold was still in place: whatever settled
+           the order took its own stock, so the hold and any reserved earnings go back. */
+        if ($intent && $intent['status'] === 'awaiting_transfer') {
           inventory_release_intent($db, $intentId);
-          $fail = mysqli_prepare($db, "UPDATE m_payment_intents SET status='failed',failure_code='bank_transfer_closed' WHERE id=? AND status='awaiting_transfer'");
-          mysqli_stmt_bind_param($fail, 'i', $intentId);
-          mysqli_stmt_execute($fail);
-          earnings_release_tx($db, $orderRef, 'bank_transfer_closed');
+          $code = $status === 'paid' ? 'paid_outside_bank_transfer' : 'bank_transfer_closed';
+          $fail = mysqli_prepare($db, "UPDATE m_payment_intents SET status='failed',failure_code=? WHERE id=? AND status='awaiting_transfer'");
+          mysqli_stmt_bind_param($fail, 'si', $code, $intentId);
+          if (!mysqli_stmt_execute($fail)) throw new RuntimeException('intent_close_failed');
+          earnings_release_tx($db, $orderRef, $code);
         }
       }
       $close = mysqli_prepare($db, "UPDATE m_bank_transfer_orders SET status=?,closed_reason=?,closed_by='cron:bank-transfer-expiry',closed_at=NOW() WHERE id=? AND status='awaiting_payment'");

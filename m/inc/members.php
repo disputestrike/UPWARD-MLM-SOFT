@@ -1201,38 +1201,38 @@ function members_operator_cancel_invite(mysqli $db, string $operatorId, string $
     return [true, 'Invitation cancelled. The link no longer works.'];
 }
 
-/* Disable an operator (all sessions end) or end all their sessions. */
-function members_operator_disable(mysqli $db, string $operatorId, bool $disable, string $actor): array
+/* Checks before disabling an operator or ending their sessions (the writes themselves live in
+   m/admin/admin-users.php): never yourself, and never the last active admin.
+   Returns [ok, message, operatorRow]. */
+function members_operator_disable_check(mysqli $db, string $operatorId, bool $disable, string $actor): array
 {
-    if ($operatorId === '' || hash_equals($operatorId, $actor)) return [false, 'You cannot modify your own active session here.'];
+    if ($operatorId === '' || hash_equals($operatorId, $actor)) return [false, 'You cannot modify your own active session here.', null];
     $row = members_operator_row($db, $operatorId, true);
-    if (!$row) return [false, 'Operator not found.'];
+    if (!$row) return [false, 'Operator not found.', null];
+    if ($disable && !in_array((string)$row['status'], ['active', 'invited'], true)) return [false, 'Operator is already '.$row['status'].'.', $row];
+    if (!$disable && (string)$row['status'] !== 'active') return [false, 'Only active operators have sessions to revoke.', $row];
     if ($disable && (string)$row['role'] === 'admin' && (string)$row['status'] === 'active' && members_active_admin_count($db) <= 1) {
-        return [false, 'This is the last active admin and cannot be disabled.'];
+        return [false, 'This is the last active admin and cannot be disabled.', $row];
     }
-    $db->begin_transaction();
-    try {
-        if ($disable) {
-            $stmt = $db->prepare("UPDATE m_admin_operators SET status='disabled',disabled_at=NOW(),session_version=session_version+1 WHERE operator_id=? AND status IN ('active','invited')");
-        } else {
-            $stmt = $db->prepare("UPDATE m_admin_operators SET session_version=session_version+1 WHERE operator_id=? AND status='active'");
+    return [true, '', $row];
+}
+
+/* Admin pages an operator's page list can name, grouped like the sidebar, plus the members
+   sub-pages reached from the list. Pages every operator keeps are left out. */
+function members_operator_selectable_pages(array $navSections): array
+{
+    $out = [];
+    foreach ($navSections as $section => $items) {
+        foreach ($items as $label => $meta) {
+            $script = basename((string)($meta[0] ?? ''));
+            if (!preg_match('/^[a-z0-9_-]+\.php$/', $script) || in_array($script, MEMBERS_ALWAYS_ALLOWED_PAGES, true)) continue;
+            $out[(string)$section][$script] = (string)$label;
         }
-        $stmt->bind_param('s', $operatorId);
-        $stmt->execute();
-        if ($stmt->affected_rows !== 1) throw new RuntimeException('Operator was not changed.');
-        if ($disable) {
-            $cancel = $db->prepare('UPDATE m_admin_operator_invites SET cancelled_at=NOW() WHERE operator_id=? AND used_at IS NULL AND cancelled_at IS NULL');
-            $cancel->bind_param('s', $operatorId);
-            $cancel->execute();
-        }
-        members_audit($db, 'operator', $operatorId, $disable ? 'disabled' : 'sessions_revoked', ['previous_status' => (string)$row['status']], $disable ? 'Operator disabled' : 'Sessions revoked', $actor);
-        $db->commit();
-    } catch (Throwable $e) {
-        $db->rollback();
-        return [false, $e->getMessage()];
     }
-    members_operator_row($db, $operatorId, true);
-    return [true, $disable ? 'Operator disabled and all sessions revoked.' : 'All operator sessions revoked.'];
+    foreach (['member.php' => 'Brand Partner detail', 'view-as.php' => 'View as (read-only)', 'id-card.php' => 'Member ID card'] as $script => $label) {
+        $out['People'][$script] = $label;
+    }
+    return $out;
 }
 
 /* ---------------------------------------------------------------- page helpers */

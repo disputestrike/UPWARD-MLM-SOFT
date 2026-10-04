@@ -1282,3 +1282,69 @@ function members_flash(?array $message = null): ?array
     unset($_SESSION['m_members_flash']);
     return is_array($out) ? $out : null;
 }
+
+/* Shared look for the members pages (filter grid, tree nodes, small pills). */
+function members_admin_styles(): string
+{
+    return '<style>'
+        .'.mf{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;align-items:end;margin-bottom:1rem}'
+        .'.mf label{display:flex;flex-direction:column;font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;gap:.3rem}'
+        .'.mf input,.mf select,.mform input,.mform select,.mform textarea{border:1px solid var(--line);border-radius:8px;padding:.55rem .65rem;font-family:inherit;font-size:.9rem;background:#fff;color:var(--ink);text-transform:none;letter-spacing:0;font-weight:400}'
+        .'.mform{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.7rem;align-items:end}'
+        .'.mform label{display:flex;flex-direction:column;gap:.3rem;font-size:.78rem;font-weight:600;color:var(--ink)}'
+        .'.mform .wide{grid-column:1/-1}'
+        .'.mpager{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;margin-top:1rem;font-size:.85rem}'
+        .'.mpager a,.mpager span{padding:.35rem .7rem;border:1px solid var(--line);border-radius:8px;color:var(--ink)}'
+        .'.mpager span.on{background:var(--forest);color:#fff;border-color:var(--forest)}'
+        .'.mkv{display:grid;grid-template-columns:150px 1fr;gap:.35rem .8rem;font-size:.88rem}.mkv dt{color:var(--muted)}.mkv dd{margin:0;color:var(--ink)}'
+        .'.mnote{font-size:.8rem;color:var(--muted);margin:.4rem 0 0}'
+        .'.mtree{overflow-x:auto;padding-bottom:1rem}.mtree table{border-collapse:separate;border-spacing:10px 0;margin:0 auto}'
+        .'.mtree td{vertical-align:top;text-align:center}'
+        .'.mnode{display:inline-block;min-width:150px;max-width:190px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:.55rem .6rem;font-size:.76rem;line-height:1.35;margin-bottom:.8rem}'
+        .'.mnode b{display:block;font-size:.84rem;color:var(--ink)}.mnode a{color:var(--forest);font-weight:600}'
+        .'.mnode.root{border-color:var(--forest);box-shadow:0 0 0 2px rgba(10,90,60,.12)}'
+        .'.mnode.off{opacity:.65}.mnode.open{border-style:dashed;color:var(--muted);background:transparent}'
+        .'.mnode .ms{display:grid;grid-template-columns:1fr 1fr;gap:.1rem .4rem;margin-top:.3rem;text-align:left;color:var(--muted)}'
+        .'.mcard{width:86mm;height:54mm;border:1px solid #1d3b2f;border-radius:4mm;padding:5mm;box-sizing:border-box;font-family:Inter,Arial,sans-serif;color:#13261e;background:#fff;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}'
+        .'@media print{.adm-side,.adm-head,.mnoprint{display:none!important}.adm-main{padding:0!important;margin:0!important}body{background:#fff}}'
+        .'</style>';
+}
+
+/* Page links for a paginated list; $query is the current GET filters. */
+function members_pager(array $query, int $page, int $pages, string $path): string
+{
+    if ($pages <= 1) return '';
+    $html = '<nav class="mpager" aria-label="Pages">';
+    $link = static function (int $p) use ($query, $path): string {
+        $query['page'] = $p;
+        return esc($path.'?'.http_build_query($query));
+    };
+    if ($page > 1) $html .= '<a href="'.$link($page - 1).'">&larr; Previous</a>';
+    $start = max(1, $page - 3);
+    $end = min($pages, $page + 3);
+    if ($start > 1) $html .= '<a href="'.$link(1).'">1</a>'.($start > 2 ? '<span>…</span>' : '');
+    for ($p = $start; $p <= $end; $p++) $html .= $p === $page ? '<span class="on">'.$p.'</span>' : '<a href="'.$link($p).'">'.$p.'</a>';
+    if ($end < $pages) $html .= ($end < $pages - 1 ? '<span>…</span>' : '').'<a href="'.$link($pages).'">'.$pages.'</a>';
+    if ($page < $pages) $html .= '<a href="'.$link($page + 1).'">Next &rarr;</a>';
+    return $html.'</nav>';
+}
+
+/* Scoped operators may only open Brand Partners in their countries. */
+function members_require_visible(?array $member): array
+{
+    if (!$member) {
+        http_response_code(404);
+        admin_head('Brand Partner not found', 'members');
+        admin_pagehead('Brand Partner not found');
+        echo '<p><a href="/m/admin/members.php">&larr; Back to Brand Partners</a></p>';
+        admin_foot();
+        exit;
+    }
+    if (!member_visible($member, members_current_scope())) {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'This Brand Partner is outside the countries your operator account may see.';
+        exit;
+    }
+    return $member;
+}

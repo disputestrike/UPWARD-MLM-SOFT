@@ -444,6 +444,7 @@ support_check('support assigns through the admin page', support_ticket_get($db, 
 $out = support_page('m/admin/tickets.php', $supportA, [], ['csrf' => 'wrong', 'act' => 'close', 'ref' => $pageTicket]);
 support_check('admin ticket actions need a valid CSRF token', str_contains($out, 'Session expired') && support_ticket_get($db, $pageTicket)['status'] === 'answered');
 $out = support_page('m/admin/tickets.php', $supportA, [], ['csrf' => $csrf, 'act' => 'settings', 'reason' => 'trying', 'attachment_max_mb' => '2', 'ticket_categories' => 'Other', 'ticket_reopen_days' => '1', 'ticket_auto_close_days' => '1']);
+settings_all(true);
 support_check('support role cannot change support settings', str_contains($out, 'Only the admin role') && support_settings()['attachment_max_mb'] === 8);
 $out = support_page('m/admin/tickets.php', $supportA, ['file' => (string)$idFile['file_ref']]);
 support_check('support role cannot open KYC documents through the ticket page', trim($out) === 'File not found.');
@@ -467,8 +468,13 @@ $out = support_page('m/admin/kyc.php', $financeA, ['tab' => 'settings']);
 support_check('finance does not see the settings tab', !str_contains($out, 'KYC and payout-account settings'));
 $out = support_page('m/admin/kyc.php', $adminA, ['tab' => 'banks']);
 support_check('admin sees the bank lists', str_contains($out, 'Zenith Bank') && str_contains($out, 'Add a bank'));
-support_page('m/admin/kyc.php', $adminA, [], ['csrf' => $csrf, 'act' => 'settings', 'reason' => 'test: page settings', 'kyc_require_address' => '1', 'payout_profile_requires_kyc' => '1', 'payout_profile_two_person' => '1']);
-support_check('admin saves KYC settings through the page (audited)', (int)support_scalar($db, "SELECT COUNT(*) FROM m_settings_audit WHERE reason='test: page settings'") === 0 || support_settings()['kyc_require_address'] === true);
+$out = support_page('m/admin/kyc.php', $financeA, [], ['csrf' => $csrf, 'act' => 'settings', 'reason' => 'test: finance tries', 'kyc_require_address' => '0', 'payout_profile_requires_kyc' => '1', 'payout_profile_two_person' => '1']);
+support_check('finance cannot change KYC settings', str_contains($out, 'Only the admin role') && (int)support_scalar($db, "SELECT COUNT(*) FROM m_settings_audit WHERE reason='test: finance tries'") === 0);
+support_page('m/admin/kyc.php', $adminA, [], ['csrf' => $csrf, 'act' => 'settings', 'reason' => 'test: page settings', 'kyc_require_address' => '0', 'payout_profile_requires_kyc' => '1', 'payout_profile_two_person' => '1']);
+settings_all(true);
+support_check('admin saves KYC settings through the page (audited)', support_settings()['kyc_require_address'] === false
+    && (int)support_scalar($db, "SELECT COUNT(*) FROM m_settings_audit WHERE reason='test: page settings' AND setting_key='support.kyc_require_address' AND changed_by='adm-op-a'") === 1);
+support_settings_save($db, ['kyc_require_address' => '1'], 'adm-op-a', 'test: restore');
 $out = support_page('m/admin/announcements.php', $marketing);
 support_check('marketing sees the announcements page', str_contains($out, 'Partner announcements') && str_contains($out, 'SUPTEST Manager call'));
 support_page('m/admin/announcements.php', $marketing, [], ['csrf' => $csrf, 'act' => 'save', 'id' => '0', 'title' => 'SUPTEST Page draft', 'body' => 'Written through the admin page.', 'min_rank' => '0']);

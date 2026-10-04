@@ -38,6 +38,42 @@ function payment_setting_flag(string $key): bool {
   return $value === true || $value === 1 || $value === '1';
 }
 
+/* The currency a cart's totals are expressed in. Carts priced per country carry 'currency';
+   carts without it are in US dollars (catalogue prices). */
+function payment_totals_currency(array $totals): string {
+  $currency = strtoupper(trim((string)($totals['currency'] ?? '')));
+  return preg_match('/^[A-Z]{3}$/', $currency) ? $currency : 'USD';
+}
+
+/* The country an order is placed in, as an m_countries row whose currency is the totals'
+   currency: the cart's own country when it names one, else the shopper's country when its
+   currency matches, else the first enabled country using that currency. */
+function payment_order_country(array $totals): array {
+  $currency = payment_totals_currency($totals);
+  $named = strtoupper(trim((string)($totals['country_code'] ?? '')));
+  if ($named !== '' && function_exists('country_get')) {
+    $country = country_get($named);
+    if ($country && strtoupper((string)$country['currency']) === $currency) return $country;
+  }
+  $current = function_exists('country_current') ? country_current() : null;
+  if ($current && strtoupper((string)$current['currency']) === $currency) return $current;
+  if (function_exists('countries_all')) {
+    foreach (countries_all(true) as $country) if (strtoupper((string)$country['currency']) === $currency) return $country;
+  }
+  $fallback = function_exists('country_fallback') ? country_fallback() : ['country_code'=>'US','currency'=>'USD','commission_rate'=>'1','sales_rate'=>'1'];
+  $fallback['currency'] = $currency;
+  return $fallback;
+}
+
+/* States offered as a list at checkout. Nigeria: the 36 states and the FCT. Other countries
+   type their state or region. */
+function checkout_states_for(string $countryCode): array {
+  if (strtoupper($countryCode) !== 'NG') return [];
+  return ['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu',
+    'Federal Capital Territory','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo',
+    'Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara'];
+}
+
 /* ---- Payment methods offered at checkout ------------------------------------------------
    $country is the order country (an m_countries row); its currency is the order currency.
    Returns the methods that can take this order right now, in display order. */

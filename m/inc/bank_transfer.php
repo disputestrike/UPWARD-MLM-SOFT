@@ -215,7 +215,7 @@ function bank_account_decide(mysqli $db, int $changeId, string $decision, string
 }
 
 function bank_transfer_order(mysqli $db, string $orderRef, bool $forUpdate=false): ?array {
-  $stmt = mysqli_prepare($db, 'SELECT * FROM m_bank_transfer_orders WHERE order_ref=? LIMIT 1'.($forUpdate ? ' FOR UPDATE' : ''));
+  $stmt = mysqli_prepare($db, 'SELECT *,UNIX_TIMESTAMP(hold_expires_at) hold_expires_ts,(hold_expires_at<NOW()) hold_passed FROM m_bank_transfer_orders WHERE order_ref=? LIMIT 1'.($forUpdate ? ' FOR UPDATE' : ''));
   if (!$stmt) return null;
   mysqli_stmt_bind_param($stmt, 's', $orderRef);
   if (!mysqli_stmt_execute($stmt)) return null;
@@ -348,7 +348,7 @@ function bank_transfer_instructions(array $order): array {
   if (!$bt) return ['available'=>false, 'order_ref'=>$ref];
   $snapshot = json_decode((string)$bt['bank_snapshot_json'], true);
   if (!is_array($snapshot)) $snapshot = [];
-  $expires = strtotime((string)$bt['hold_expires_at'] . ' ') ?: 0;
+  $expires = (int)$bt['hold_expires_ts'];
   $open = in_array($bt['status'], ['awaiting_payment','proof_submitted'], true);
   $earningsApplied = 0.0;
   if ($db) {
@@ -591,7 +591,7 @@ function bank_transfer_release_expired(mysqli $db, int $limit=100): int {
     $notify = false;
     try {
       $bt = bank_transfer_order($db, $orderRef, true);
-      if (!$bt || $bt['status'] !== 'awaiting_payment' || strtotime((string)$bt['hold_expires_at']) >= time()) { mysqli_rollback($db); continue; }
+      if (!$bt || $bt['status'] !== 'awaiting_payment' || (int)$bt['hold_passed'] !== 1) { mysqli_rollback($db); continue; }
       $open = mysqli_prepare($db, "SELECT COUNT(*) n FROM m_manual_payment_submissions WHERE order_ref=? AND status IN ('submitted','verified')");
       mysqli_stmt_bind_param($open, 's', $orderRef);
       mysqli_stmt_execute($open);

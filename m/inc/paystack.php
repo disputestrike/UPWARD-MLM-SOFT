@@ -39,7 +39,8 @@ function paystack_unavailable_reason(): string
     if ($mode === 'test' && function_exists('app_is_production') && app_is_production()) {
         return 'Test keys are refused on the production site. Set live keys to take real payments.';
     }
-    if (!function_exists('setting') || !setting('payments.paystack_enabled', false)) return 'Paystack is switched off in Payment settings.';
+    $enabled = function_exists('setting') ? setting('payments.paystack_enabled', false) : false;
+    if ($enabled !== true && $enabled !== 1 && $enabled !== '1') return 'Paystack is switched off in Payment settings.';
     return '';
 }
 
@@ -219,4 +220,318 @@ function paystack_webhook_url(): string
 {
     $base = function_exists('canonical_base_url') ? canonical_base_url() : '';
     return $base === '' ? '' : $base.'/m/paystack-webhook.php';
+}
+
+/* ---- Checkout, settlement and saved cards --------------------------------------------------
+   These need the order pipeline (m/inc/payments.php), loaded on first use so pages that only
+   show Paystack's status do not pull it in. */
+
+function paystack_order_pipeline(): void
+{
+    require_once __DIR__.'/payments.php';
+}
+
+/* Hold the stock, store the immutable intent (reference = intent ref) and start a Paystack
+   transaction for the amount the provider must collect (total less any earnings part).
+   Returns ['ok'=>true,'authorization_url','order_ref','reference'] or ['ok'=>false,'code']. */
+function paystack_checkout_start(array $totals, array $customer, string $currency, ?array $earnings = null): array
+{
+    paystack_order_pipeline();
+    if (!paystack_ready()) return ['ok'=>false, 'code'=>'paystack_unavailable'];
+    $currency = strtoupper(trim($currency));
+    if (!in_array($currency, paystack_currencies(), true)) return ['ok'=>false, 'code'=>'paystack_currency_unsupported'];
+    $callback = paystack_callback_url();
+    if ($callback === '') return ['ok'=>false, 'code'=>'paystack_callback_unavailable'];
+    $options = $earnings ? ['earnings'=>$earnings] : [];
+    $intent = payment_intent_create($totals, $customer, 'paystack', $currency, $options);
+    if (!$intent) return ['ok'=>false, 'code'=>'intent_create_failed'];
+    $reference = (string)$intent['intent_ref'];
+    $metadata = [
+        'order_ref' => (string)$intent['order_ref'],
+        'intent_ref' => $reference,
+        'earnings_applied' => number_format((float)($intent['earnings_amount'] ?? 0), 2, '.', ''),
+        'cancel_action' => $callback.'?reference='.rawurlencode($reference),
+    ];
+    $started = paystack_initialize((string)$customer['email'], number_format((float)$intent['expected_amount'], 2, '.', ''), $currency, $reference, $callback, $metadata);
+    if (!$started['ok']) {
+        payment_intent_fail($reference, 'paystack_initialize_failed');
+        return ['ok'=>false, 'code'=>(string)$started['message']];
+    }
+    if (!paystack_intent_attach($reference)) {
+        payment_intent_fail($reference, 'paystack_attach_failed');
+        return ['ok'=>false, 'code'=>'paystack_attach_failed'];
+    }
+    return ['ok'=>true, 'authorization_url'=>(string)$started['authorization_url'], 'order_ref'=>(string)$intent['order_ref'], 'reference'=>$reference];
+}
+
+/* The Paystack reference is the intent ref; record it and wait for the charge. */
+function paystack_intent_attach(string $reference): bool
+{
+    $db = orders_db();
+    if (!$db || !preg_match('/^PI-[A-F0-9]{24}$/', $reference)) return false;
+    $attach = mysqli_prepare($db, "UPDATE m_payment_intents SET provider_order_id=?,status='awaiting_capture' WHERE intent_ref=? AND provider='paystack' AND status='initiating' AND provider_order_id IS NULL");
+    if (!$attach) return false;
+    mysqli_stmt_bind_param($attach, 'ss', $reference, $reference);
+    return mysqli_stmt_execute($attach) && mysqli_stmt_affected_rows($attach) === 1;
+}
+
+/* Mark the intent of a reference as failed (stock and earnings go back) when Paystack reports
+   the transaction as failed. Abandoned or pending transactions are left to expire. */
+function paystack_checkout_failed(string $reference, string $code): void
+{
+    paystack_order_pipeline();
+    if (preg_match('/^PI-[A-F0-9]{24}$/', $reference)) payment_intent_fail($reference, substr($code, 0, 80));
+}
+
+/* Settle a successful Paystack transaction into the paid-order pipeline, exactly once.
+   $data is the transaction object from /transaction/verify or a charge.success webhook.
+   Returns ['ok'=>true,'ref','duplicate'] or ['ok'=>false,'code']. */
+function payment_finalize_paystack(string $reference, array $data, string $eventId, string $eventType, string $payloadHash): array
+{
+    paystack_order_pipeline();
+    $db = orders_db();
+    if (!$db || !preg_match('/^[A-Za-z0-9.=-]{6,100}$/', $reference)) return ['ok'=>false, 'code'=>'invalid_reference'];
+    $details = paystack_transaction_details($data);
+    $eventDetails = [
+        'order_id' => $reference,
+        'capture_id' => $details['id'],
+        'amount' => $details['amount_minor'] === null ? '' : number_format($details['amount_minor'] / 100, 2, '.', ''),
+        'currency' => $details['currency'],
+    ];
+    if (!mysqli_begin_transaction($db)) return ['ok'=>false, 'code'=>'transaction_start_failed'];
+    try {
+        $intent = payment_intent_load($db, $reference, true, 'paystack');
+        if (!$intent) {
+            mysqli_rollback($db);
+            payment_record_unmatched_event($eventId, $eventType, $eventDetails, $payloadHash, 'intent_not_found', 'paystack');
+            return ['ok'=>false, 'code'=>'intent_not_found'];
+        }
+        $intentId = (int)$intent['id'];
+        $event = payment_event_insert_safe($db, $eventId, $eventType, $eventDetails, $payloadHash, 'paystack');
+        if ($intent['status'] === 'captured') {
+            if ($event['inserted']) payment_event_finish($db, (int)$event['id'], 'duplicate', 'already_captured');
+            mysqli_commit($db);
+            return ['ok'=>true, 'ref'=>(string)$intent['order_ref'], 'duplicate'=>true];
+        }
+        $quarantine = static function (string $code) use ($db, $intentId, $event): array {
+            $stmt = mysqli_prepare($db, "UPDATE m_payment_intents SET status='manual_review',failure_code=? WHERE id=? AND status<>'captured'");
+            mysqli_stmt_bind_param($stmt, 'si', $code, $intentId);
+            if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('paystack_quarantine_failed');
+            if ($event['inserted']) payment_event_finish($db, (int)$event['id'], 'manual_review', $code);
+            if (!mysqli_commit($db)) throw new RuntimeException('paystack_quarantine_commit_failed');
+            return ['ok'=>false, 'code'=>$code];
+        };
+        if ($event['conflict']) return $quarantine('provider_event_conflict');
+        if (!$event['inserted']) {
+            mysqli_commit($db);
+            return ['ok'=>false, 'code'=>'event_already_recorded'];
+        }
+        if ($intent['status'] === 'manual_review') {
+            payment_event_finish($db, (int)$event['id'], 'manual_review', 'intent_already_quarantined');
+            mysqli_commit($db);
+            return ['ok'=>false, 'code'=>'intent_already_quarantined'];
+        }
+        /* A failed or expired intent no longer holds stock: the money moved but the order
+           cannot be completed automatically. */
+        if ($intent['status'] !== 'awaiting_capture') return $quarantine('paid_after_intent_closed');
+        [$valid, $code] = paystack_transaction_validate($details, $reference, (string)$intent['expected_amount'], (string)$intent['currency']);
+        if (!$valid) return $quarantine($code);
+        $owner = mysqli_prepare($db, "SELECT id FROM m_payment_intents WHERE provider='paystack' AND provider_capture_id=? AND id<>? LIMIT 1 FOR UPDATE");
+        mysqli_stmt_bind_param($owner, 'si', $details['id'], $intentId);
+        if (!mysqli_stmt_execute($owner)) throw new RuntimeException('paystack_capture_owner_lookup_failed');
+        if (mysqli_fetch_assoc(mysqli_stmt_get_result($owner))) return $quarantine('provider_capture_reused');
+
+        $paymentEventId = (int)$event['id'];
+        $settled = payment_intent_settle_tx($db, $intent, [
+            'provider' => 'paystack',
+            'captured' => number_format($details['amount_minor'] / 100, 2, '.', ''),
+            'capture_id' => $details['id'],
+            'provider_transaction_id' => $details['id'],
+            'payment_reference' => $reference,
+            'payment_event_id' => $paymentEventId,
+            'state_reason' => 'verified_paystack',
+        ]);
+        payment_event_finish($db, $paymentEventId, 'processed', 'verified_paystack');
+        if (!mysqli_commit($db)) throw new RuntimeException('paystack_commit_failed');
+    } catch (Throwable $error) {
+        @mysqli_rollback($db);
+        return ['ok'=>false, 'code'=>$error->getMessage()];
+    }
+    $customer = $settled['customer'];
+    paystack_store_authorization($db, $data, (string)($customer['email'] ?? ''), (string)($customer['user_id'] ?? ''), (string)($customer['purchaser_person_ref'] ?? ''), (string)$settled['order']['ref']);
+    payment_after_settle($settled['order_input'], $settled['order'], $settled['cart']);
+    return ['ok'=>true, 'ref'=>(string)$settled['order']['ref'], 'duplicate'=>false];
+}
+
+/* Keep a reusable card authorisation for later Smartship charges. Only reusable card
+   authorisations are kept; the code itself is never shown anywhere. */
+function paystack_store_authorization(mysqli $db, array $data, string $email, string $userId, string $personRef, string $orderRef): bool
+{
+    $auth = is_array($data['authorization'] ?? null) ? $data['authorization'] : [];
+    $code = (string)($auth['authorization_code'] ?? '');
+    $email = strtolower(trim($email));
+    if ($code === '' || !preg_match('/^AUTH_[A-Za-z0-9]{4,110}$/', $code) || empty($auth['reusable']) || !filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
+    $signature = substr((string)preg_replace('/[^A-Za-z0-9_]/', '', (string)($auth['signature'] ?? '')), 0, 120);
+    $cardType = substr(trim((string)($auth['card_type'] ?? $auth['brand'] ?? '')), 0, 40);
+    $bank = substr(trim((string)($auth['bank'] ?? '')), 0, 120);
+    $last4 = substr((string)preg_replace('/[^0-9]/', '', (string)($auth['last4'] ?? '')), 0, 4);
+    $expMonth = substr((string)preg_replace('/[^0-9]/', '', (string)($auth['exp_month'] ?? '')), 0, 2);
+    $expYear = substr((string)preg_replace('/[^0-9]/', '', (string)($auth['exp_year'] ?? '')), 0, 4);
+    $channel = substr(trim((string)($auth['channel'] ?? $data['channel'] ?? '')), 0, 40);
+    $currency = strtoupper(substr((string)($data['currency'] ?? ''), 0, 3));
+    $userId = substr($userId, 0, 110);
+    $personRef = substr($personRef, 0, 40);
+    $stmt = mysqli_prepare($db, "INSERT INTO m_payment_authorizations
+        (provider,email,user_id,person_ref,authorization_code,signature,card_type,bank,last4,exp_month,exp_year,channel,currency,reusable,status,source_order_ref,last_used_at)
+        VALUES ('paystack',?,?,?,?,?,?,?,?,?,?,?,?,1,'active',?,NOW())
+        ON DUPLICATE KEY UPDATE user_id=IF(VALUES(user_id)<>'',VALUES(user_id),user_id),person_ref=IF(VALUES(person_ref)<>'',VALUES(person_ref),person_ref),
+          status='active',reusable=1,last_used_at=NOW()");
+    if (!$stmt) return false;
+    mysqli_stmt_bind_param($stmt, 'sssssssssssss', $email, $userId, $personRef, $code, $signature, $cardType, $bank, $last4, $expMonth, $expYear, $channel, $currency, $orderRef);
+    return mysqli_stmt_execute($stmt);
+}
+
+/* The newest active reusable authorisation for a customer (by user id when given, else by
+   email). The code is never shown; card_type/last4/expiry are safe to display. */
+function paystack_authorization_for(mysqli $db, string $email, string $userId = ''): ?array
+{
+    $email = strtolower(trim($email));
+    if ($userId !== '') {
+        $stmt = mysqli_prepare($db, "SELECT * FROM m_payment_authorizations WHERE provider='paystack' AND user_id=? AND status='active' AND reusable=1 ORDER BY last_used_at DESC,id DESC LIMIT 1");
+        if ($stmt) mysqli_stmt_bind_param($stmt, 's', $userId);
+    } else {
+        $stmt = mysqli_prepare($db, "SELECT * FROM m_payment_authorizations WHERE provider='paystack' AND email=? AND status='active' AND reusable=1 ORDER BY last_used_at DESC,id DESC LIMIT 1");
+        if ($stmt) mysqli_stmt_bind_param($stmt, 's', $email);
+    }
+    if (!$stmt || !mysqli_stmt_execute($stmt)) return null;
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)) ?: null;
+    if ($row && $row['exp_year'] !== '' && $row['exp_month'] !== '' && (int)$row['exp_year'] * 100 + (int)$row['exp_month'] < (int)date('Ym')) return null;
+    return $row;
+}
+
+/* Charge a stored authorisation (Paystack /transaction/charge_authorization). $amount is in
+   major units; $reference must be new and unique. Returns ['ok'=>bool,'status'=>string,
+   'data'=>array|null,'message'=>string]; ok means Paystack reports the charge successful. */
+function paystack_charge_authorization(string $authorizationCode, string $email, $amount, string $currency, string $reference, array $metadata = []): array
+{
+    $minor = paystack_minor_units($amount);
+    $currency = strtoupper(trim($currency));
+    if (!paystack_ready()) return ['ok'=>false, 'status'=>'unavailable', 'data'=>null, 'message'=>paystack_unavailable_reason(), 'http_status'=>0];
+    if ($minor === null || $minor <= 0 || !preg_match('/^AUTH_[A-Za-z0-9]{4,110}$/', $authorizationCode) || !filter_var($email, FILTER_VALIDATE_EMAIL) || !preg_match('/^[A-Za-z0-9.=-]{6,100}$/', $reference)) {
+        return ['ok'=>false, 'status'=>'invalid', 'data'=>null, 'message'=>'paystack_charge_invalid', 'http_status'=>0];
+    }
+    $response = paystack_request('POST', '/transaction/charge_authorization', [
+        'authorization_code' => $authorizationCode,
+        'email' => strtolower($email),
+        'amount' => $minor,
+        'currency' => $currency,
+        'reference' => $reference,
+        'metadata' => $metadata,
+    ]);
+    $status = strtolower((string)($response['data']['status'] ?? ''));
+    return ['ok'=>$response['ok'] && $status === 'success', 'status'=>$status !== '' ? $status : 'failed', 'data'=>$response['data'], 'message'=>$response['message'], 'http_status'=>$response['status']];
+}
+
+/* A complete order paid with the customer's saved card (Smartship and repeat orders): hold
+   stock, charge the stored authorisation, settle through the paid-order pipeline.
+   Returns ['ok'=>true,'ref'] or ['ok'=>false,'code','order_ref']. */
+function paystack_pay_with_saved_authorization(array $totals, array $customer, string $currency): array
+{
+    paystack_order_pipeline();
+    $db = orders_db();
+    if (!$db || !paystack_ready()) return ['ok'=>false, 'code'=>'paystack_unavailable', 'order_ref'=>''];
+    $authorization = paystack_authorization_for($db, (string)($customer['email'] ?? ''), (string)($customer['user_id'] ?? ''));
+    if (!$authorization) return ['ok'=>false, 'code'=>'no_saved_card', 'order_ref'=>''];
+    $intent = payment_intent_create($totals, $customer, 'paystack', $currency);
+    if (!$intent) return ['ok'=>false, 'code'=>'intent_create_failed', 'order_ref'=>''];
+    $reference = (string)$intent['intent_ref'];
+    if (!paystack_intent_attach($reference)) {
+        payment_intent_fail($reference, 'paystack_attach_failed');
+        return ['ok'=>false, 'code'=>'paystack_attach_failed', 'order_ref'=>(string)$intent['order_ref']];
+    }
+    $charge = paystack_charge_authorization((string)$authorization['authorization_code'], (string)$authorization['email'], number_format((float)$intent['expected_amount'], 2, '.', ''), (string)$intent['currency'], $reference, ['order_ref'=>(string)$intent['order_ref'], 'intent_ref'=>$reference, 'saved_card'=>true]);
+    if (!$charge['ok'] || !is_array($charge['data'])) {
+        $status = (string)$charge['status'];
+        $http = (int)($charge['http_status'] ?? 0);
+        /* A definite decline releases the stock now; an unknown outcome waits for the webhook
+           or the intent's expiry so a charge that did go through can still settle. */
+        if (in_array($status, ['failed','invalid','unavailable'], true) || ($http >= 400 && $http < 500)) payment_intent_fail($reference, 'paystack_charge_'.$status);
+        return ['ok'=>false, 'code'=>'paystack_charge_'.$status, 'order_ref'=>(string)$intent['order_ref']];
+    }
+    $hash = hash('sha256', (string)json_encode($charge['data'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    $result = payment_finalize_paystack($reference, $charge['data'], 'charge:'.(string)($charge['data']['id'] ?? $reference), 'PAYSTACK.CHARGE_AUTHORIZATION.SUCCESS', $hash);
+    $mark = mysqli_prepare($db, 'UPDATE m_payment_authorizations SET last_used_at=NOW() WHERE id=?');
+    if ($mark) {
+        $authId = (int)$authorization['id'];
+        mysqli_stmt_bind_param($mark, 'i', $authId);
+        @mysqli_stmt_execute($mark);
+    }
+    return $result['ok'] ? ['ok'=>true, 'ref'=>(string)$result['ref']] : ['ok'=>false, 'code'=>(string)$result['code'], 'order_ref'=>(string)$intent['order_ref']];
+}
+
+/* Paystack refund webhooks. A refund is projected onto the order when Paystack accepts it
+   (the money leaves the Paystack balance then). These events confirm or contradict that: a
+   processed refund matching an executed refund is noted; a failed one, or a refund made
+   outside the two-person flow (for example from the Paystack dashboard), goes to manual review. */
+function paystack_reconcile_refund_event(string $event, array $data, string $payloadHash): array
+{
+    paystack_order_pipeline();
+    $db = orders_db();
+    if (!$db) return ['ok'=>false, 'action'=>'retry'];
+    $reference = substr((string)($data['transaction_reference'] ?? ($data['transaction']['reference'] ?? '')), 0, 100);
+    $refundId = substr((string)($data['id'] ?? ''), 0, 40);
+    $amountMinor = is_numeric($data['amount'] ?? null) ? (int)$data['amount'] : null;
+    $currency = strtoupper(substr((string)($data['currency'] ?? ''), 0, 3));
+    $amount = $amountMinor === null ? '' : number_format($amountMinor / 100, 2, '.', '');
+    $eventId = substr($event.':'.($refundId !== '' ? $refundId : $reference.':'.$amount).':'.substr($payloadHash, 0, 16), 0, 127);
+    $details = ['order_id'=>$reference, 'capture_id'=>$refundId, 'amount'=>$amount, 'currency'=>$currency];
+    if (!mysqli_begin_transaction($db)) return ['ok'=>false, 'action'=>'retry'];
+    try {
+        $recorded = payment_event_insert_safe($db, $eventId, strtoupper('PAYSTACK.'.$event), $details, $payloadHash, 'paystack');
+        if ($recorded['conflict'] || !$recorded['inserted']) {
+            mysqli_commit($db);
+            return ['ok'=>true, 'action'=>'duplicate'];
+        }
+        $orderStmt = mysqli_prepare($db, "SELECT ref FROM m_orders WHERE payment_provider='paystack' AND payment_reference=? LIMIT 1");
+        mysqli_stmt_bind_param($orderStmt, 's', $reference);
+        mysqli_stmt_execute($orderStmt);
+        $order = mysqli_fetch_assoc(mysqli_stmt_get_result($orderStmt));
+        if (!$order) {
+            payment_event_finish($db, (int)$recorded['id'], 'manual_review', 'refund_order_not_found');
+            mysqli_commit($db);
+            return ['ok'=>true, 'action'=>'manual_review'];
+        }
+        $orderRef = (string)$order['ref'];
+        $match = null;
+        $actions = mysqli_prepare($db, "SELECT id,provider_ref,provider_amount,status FROM m_financial_actions WHERE order_ref=? AND refund_channel='paystack' AND status IN ('executed','executing','manual_review') ORDER BY id FOR UPDATE");
+        mysqli_stmt_bind_param($actions, 's', $orderRef);
+        mysqli_stmt_execute($actions);
+        $rows = mysqli_stmt_get_result($actions);
+        while ($row = mysqli_fetch_assoc($rows)) {
+            if ($refundId !== '' && hash_equals((string)$row['provider_ref'], $refundId)) { $match = $row; break; }
+            if ($match === null && $amountMinor !== null && payment_minor_units((string)$row['provider_amount']) === $amountMinor) $match = $row;
+        }
+        if ($event === 'refund.failed') {
+            if ($match) {
+                $matchId = (int)$match['id'];
+                $flag = mysqli_prepare($db, "UPDATE m_financial_actions SET status='manual_review',execution_error='paystack_refund_failed: Paystack reports this refund failed after the order was reconciled as refunded.',row_version=row_version+1 WHERE id=?");
+                mysqli_stmt_bind_param($flag, 'i', $matchId);
+                mysqli_stmt_execute($flag);
+            }
+            payment_event_finish($db, (int)$recorded['id'], 'manual_review', 'paystack_refund_failed');
+            mysqli_commit($db);
+            return ['ok'=>true, 'action'=>'manual_review', 'ref'=>$orderRef];
+        }
+        if (!$match) {
+            payment_event_finish($db, (int)$recorded['id'], 'manual_review', 'refund_outside_two_person_flow');
+            mysqli_commit($db);
+            return ['ok'=>true, 'action'=>'manual_review', 'ref'=>$orderRef];
+        }
+        payment_event_finish($db, (int)$recorded['id'], 'processed', $event === 'refund.processed' ? 'refund_settled' : 'refund_in_progress');
+        mysqli_commit($db);
+        return ['ok'=>true, 'action'=>'noted', 'ref'=>$orderRef];
+    } catch (Throwable $error) {
+        @mysqli_rollback($db);
+        return ['ok'=>false, 'action'=>'retry'];
+    }
 }

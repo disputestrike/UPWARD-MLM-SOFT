@@ -355,7 +355,8 @@ function payment_finalize_paystack(string $reference, array $data, string $event
         if (!mysqli_commit($db)) throw new RuntimeException('paystack_commit_failed');
     } catch (Throwable $error) {
         @mysqli_rollback($db);
-        return ['ok'=>false, 'code'=>$error->getMessage()];
+        /* Nothing was written; the same event may be processed again. */
+        return ['ok'=>false, 'code'=>$error->getMessage(), 'retry'=>true];
     }
     $customer = $settled['customer'];
     paystack_store_authorization($db, $data, (string)($customer['email'] ?? ''), (string)($customer['user_id'] ?? ''), (string)($customer['purchaser_person_ref'] ?? ''), (string)$settled['order']['ref']);

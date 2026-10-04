@@ -72,7 +72,7 @@ echo support_business_styles();
           <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="doc_type" value="<?= esc($type) ?>">
           <label class="field"><span>Document</span><select name="doc_subtype" required><option value="">Choose one</option><?php foreach ($meta['subtypes'] as $key => $label): ?><option value="<?= esc($key) ?>"><?= esc($label) ?></option><?php endforeach; ?></select></label>
           <label class="field"><span>File</span><input type="file" name="document" accept="image/jpeg,image/png,image/webp,application/pdf" required><small>JPEG, PNG, WebP or PDF, up to <?= (int)$settings['attachment_max_mb'] ?> MB. All four corners visible, nothing covered.</small></label>
-          <button class="btn btn-teal">Upload <?= esc(strtolower($meta['label'])) ?></button>
+          <button class="btn btn-teal">Upload <?= esc($meta['inline']) ?></button>
         </form>
         <?php if ($state === 'approved'): ?></details><?php endif; ?>
       </section>

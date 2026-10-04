@@ -374,3 +374,5 @@ $LINES = [
 require_once __DIR__.'/settings.php';
 require_once __DIR__.'/countries.php';
 /* MODULE REQUIRES — add one line per new shared library below this marker. */
+require_once __DIR__.'/paystack.php';
+require_once __DIR__.'/bank_transfer.php';

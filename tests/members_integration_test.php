@@ -430,9 +430,14 @@ try {
     $op3 = (string)(members_q($db, 'SELECT operator_id FROM m_admin_operators WHERE email=?', 's', [$opEmails[2]])[0]['operator_id'] ?? '');
     members_x($db, "UPDATE m_admin_operators SET status='active',password_hash='set' WHERE operator_id='".$db->real_escape_string($op3)."'");
     members_operator_access_save($db, $op3, ['members.php'], ['US'], $selectable, $op2);
-    members_check('you cannot disable yourself', members_operator_disable($db, $op2, true, $op2)[0] === false);
-    [$okDisable] = members_operator_disable($db, $op3, true, $op2);
-    members_check('disable ends access', $okInv3 && $okDisable && members_operator_row($db, $op3, true)['status'] === 'disabled');
+    members_check('you cannot disable yourself', members_operator_disable_check($db, $op2, true, $op2)[0] === false);
+    members_check('the last active admin cannot be disabled', members_active_admin_count($db) > 1 || members_operator_disable_check($db, $op2, true, $op3)[0] === false);
+    members_check('only active operators have sessions to revoke', members_operator_disable_check($db, $op1, false, $op2)[0] === true);
+    [$okCheck3] = members_operator_disable_check($db, $op3, true, $op2);
+    /* the same write m/admin/admin-users.php performs after the check */
+    members_q($db, "UPDATE m_admin_operators SET status='disabled',disabled_at=NOW(),session_version=session_version+1 WHERE operator_id=? AND status IN ('active','invited')", 's', [$op3]);
+    members_check('disable ends access', $okInv3 && $okCheck3 && members_operator_row($db, $op3, true)['status'] === 'disabled');
+    members_check('a disabled operator cannot be disabled again', members_operator_disable_check($db, $op3, true, $op2)[0] === false);
     $versionDisabled = (int)members_operator_row($db, $op3, true)['session_version'];
     [$okRe3, $msgRe3, $urlRe3] = members_operator_invite($db, $opEmails[2], 'support', '', $op2);
     $op3Row = members_operator_row($db, $op3, true);

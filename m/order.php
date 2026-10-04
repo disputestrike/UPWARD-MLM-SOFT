@@ -1,10 +1,11 @@
 <?php
 $PTITLE = 'Your Order';
 require __DIR__.'/inc/auth.php';
-require __DIR__.'/inc/orders.php';
+require_once __DIR__.'/inc/orders.php';
+require_once __DIR__.'/inc/bank_transfer.php';
 require_login('/m/account.php');
 $cu = current_user();
-$ref = $_GET['ref'] ?? '';
+$ref = strtoupper(trim((string)($_GET['ref'] ?? '')));
 
 $l = orders_db(); $order = null; $items = [];
 if ($ref && $l) {
@@ -19,6 +20,10 @@ if (!$order || !$own) {
   require __DIR__.'/inc/footer.php'; exit;
 }
 $q = mysqli_query($l, "select * from m_order_items where order_id=".(int)$order['id']); while ($r = mysqli_fetch_assoc($q)) $items[] = $r;
+$cur = (string)($order['currency'] ?: 'USD');
+$fmt = static function ($amount) use ($cur) { return money_in((float)$amount, $cur); };
+$bankTransfer = bank_transfer_instructions($order);
+$payLabels = ['paypal'=>'PayPal','paystack'=>'Paystack','bank_transfer'=>'Bank transfer','manual_verified'=>'Verified manual payment','earnings'=>'Earnings balance'];
 
 /* status timeline */
 $status = strtolower(trim($order['status']));
@@ -67,6 +72,9 @@ require __DIR__.'/inc/header.php';
     </div>
   </div>
 
+  <?php if (!empty($bankTransfer['available']) && $status === 'reserved'): ?>
+    <?= bank_transfer_instructions_html($bankTransfer) ?>
+  <?php endif; ?>
   <?php if ($cancelled): ?>
     <div class="ord-panel" style="text-align:center;color:var(--clay)"><b>This order was <?= esc($status) ?>.</b></div>
   <?php else: ?>
@@ -91,13 +99,15 @@ require __DIR__.'/inc/header.php';
   <div class="ord-panel">
     <h3 style="font-family:'Fraunces';margin-bottom:.8rem">Items</h3>
     <?php foreach ($items as $it): ?>
-      <div class="ord-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= !empty($it['is_sub'])?' <span class="subtag" style="font-size:.6rem">&#8635; Subscription</span>':'' ?></span><b><?= money((float)$it['price']*(int)$it['qty']) ?></b></div>
+      <div class="ord-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= !empty($it['is_sub'])?' <span class="subtag" style="font-size:.6rem">&#8635; Subscription</span>':'' ?></span><b><?= esc($fmt((float)$it['price']*(int)$it['qty'])) ?></b></div>
     <?php endforeach; ?>
-    <div class="ord-row" style="margin-top:.6rem"><span>Subtotal</span><b><?= money($order['subtotal']) ?></b></div>
-    <?php if((float)$order['discount']>0): ?><div class="ord-row" style="color:var(--clay)"><span>Discount<?= $order['code']?' ('.esc($order['code']).')':'' ?></span><b>&minus;<?= money($order['discount']) ?></b></div><?php endif; ?>
-    <div class="ord-row"><span>Shipping</span><b><?= ((float)$order['shipping']==0)?'FREE':money($order['shipping']) ?></b></div>
-    <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="ord-row"><span>Sales tax<?= !empty($order['tax_state'])?' ('.esc($order['tax_state']).')':'' ?></span><b><?= money($order['tax']) ?></b></div><?php endif; ?>
-    <div class="ord-row" style="font-family:'Fraunces';font-weight:600;font-size:1.1rem;color:var(--ink)"><span>Total</span><b><?= money($order['total']) ?></b></div>
+    <div class="ord-row" style="margin-top:.6rem"><span>Subtotal</span><b><?= esc($fmt($order['subtotal'])) ?></b></div>
+    <?php if((float)$order['discount']>0): ?><div class="ord-row" style="color:var(--clay)"><span>Discount<?= $order['code']?' ('.esc($order['code']).')':'' ?></span><b>&minus;<?= esc($fmt($order['discount'])) ?></b></div><?php endif; ?>
+    <div class="ord-row"><span>Shipping</span><b><?= ((float)$order['shipping']==0)?'FREE':esc($fmt($order['shipping'])) ?></b></div>
+    <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="ord-row"><span>Sales tax<?= !empty($order['tax_state'])?' ('.esc($order['tax_state']).')':'' ?></span><b><?= esc($fmt($order['tax'])) ?></b></div><?php endif; ?>
+    <div class="ord-row" style="font-family:'Fraunces';font-weight:600;font-size:1.1rem;color:var(--ink)"><span>Total</span><b><?= esc($fmt($order['total'])) ?></b></div>
+    <?php if (!empty($order['payment_provider'])): ?><div class="ord-row"><span>Paid by</span><b><?= esc($payLabels[$order['payment_provider']] ?? $order['payment_provider']) ?></b></div><?php endif; ?>
+    <?php if ((float)($order['amount_refunded'] ?? 0) > 0): ?><div class="ord-row" style="color:var(--clay)"><span>Refunded</span><b><?= esc($fmt($order['amount_refunded'])) ?></b></div><?php endif; ?>
   </div>
 
   <div class="ord-panel">

@@ -764,3 +764,36 @@ function bank_transfer_queue_expired_email(mysqli $db, string $orderRef): bool {
   $html = email_layout('Reservation released', $body, ['label'=>'Shop again', 'url'=>app_url().'/m/shop.php']);
   return (bool)mail_enqueue((string)$order['email'], $name, 'order_reserved', 'Your reserved Upward order '.$orderRef.' was released', $html, 'bt-expired:'.$orderRef);
 }
+
+/* The account, amount and reference block shown on the thank-you, order and proof pages.
+   $info is bank_transfer_instructions(). $showProofLink adds the upload button. */
+function bank_transfer_instructions_html(array $info, bool $showProofLink = true): string {
+  if (empty($info['available'])) return '';
+  if (!$info['open']) {
+    $closed = ['paid'=>'Your bank transfer was received and the order is paid.', 'expired'=>'This reservation was released because no transfer arrived in time. Nothing was charged.', 'cancelled'=>'This reservation was cancelled. Nothing was charged.'];
+    return '<div class="ord-panel bt-panel"><p style="margin:0">'.esc($closed[$info['status']] ?? 'This reservation is closed.').'</p></div>';
+  }
+  $rows = [['Bank', $info['bank_name']], ['Account name', $info['account_name']], ['Account number', $info['account_number']]];
+  if ($info['bank_code'] !== '') $rows[] = ['Bank code', $info['bank_code']];
+  $rows[] = ['Amount to transfer', $info['amount_display']];
+  $rows[] = ['Payment reference', $info['payment_reference']];
+  $html = '<div class="ord-panel bt-panel" style="border:2px solid var(--forest);border-radius:16px;padding:22px;margin:0 0 18px;background:var(--paper)">'
+    .'<h3 style="font-family:\'Fraunces\';margin:0 0 .4rem">Pay by bank transfer</h3>';
+  if ($info['status'] === 'proof_submitted') {
+    $html .= '<p style="margin:0 0 .8rem;color:var(--forest)"><b>We have your proof of payment.</b> We are checking it with the bank and will email you when the order is confirmed.</p>';
+  } else {
+    $html .= '<p style="margin:0 0 .8rem;color:var(--muted)">Transfer the exact amount to the account below and write the payment reference in the transfer narration. Pay by <b>'.esc(date('j M Y, H:i', (int)$info['hold_expires_ts'])).'</b>; after that the reservation is released.</p>';
+  }
+  $html .= '<table style="width:100%;border-collapse:collapse;margin:0 0 .8rem">';
+  foreach ($rows as [$label, $value]) {
+    $html .= '<tr><td style="padding:.45rem 0;border-bottom:1px solid var(--line);color:var(--muted)">'.esc($label).'</td><td style="padding:.45rem 0;border-bottom:1px solid var(--line);text-align:right;font-weight:700;color:var(--ink)">'.esc($value).'</td></tr>';
+  }
+  $html .= '</table>';
+  if ((float)$info['earnings_applied'] > 0) $html .= '<p style="margin:0 0 .6rem;font-size:.9rem;color:var(--forest)">'.esc(money_in((float)$info['earnings_applied'], (string)$info['currency'])).' of this order is paid from your earnings balance.</p>';
+  if ($info['instructions'] !== '') $html .= '<p style="margin:0 0 .8rem;font-size:.9rem">'.nl2br(esc($info['instructions'])).'</p>';
+  if ($showProofLink && $info['status'] === 'awaiting_payment') {
+    $url = $info['proof_url'] !== '' ? $info['proof_url'] : '/m/payment-proof.php';
+    $html .= '<a class="btn btn-teal" href="'.esc($url).'">I have paid &mdash; upload proof</a>';
+  }
+  return $html.'</div>';
+}

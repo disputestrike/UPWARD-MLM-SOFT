@@ -90,6 +90,18 @@ if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_p
   </div>
   <div class="subbar"><div class="wrap">
     <span><a href="/m/index.php#bestsellers">PressBalance &middot; GlucoseMax &middot; CardioFlow &middot; CellifeIQ &middot; UroBalance &middot; PrimeMax</a></span>
+    <?php $__countries = countries_all(true); $__shopCountry = country_current();
+    if (count($__countries) > 1): /* Shopper's country: prices and the bag show in its currency. */ ?>
+      <form class="country-pick" method="get" action="<?= esc($__path) ?>" style="display:inline-flex;align-items:center;gap:.35rem;margin:0">
+        <?php foreach ($_GET as $__k => $__v) { if (!is_string($__k) || !is_string($__v) || in_array($__k, ['shop_country','ref'], true)) continue; ?><input type="hidden" name="<?= esc($__k) ?>" value="<?= esc($__v) ?>"><?php } ?>
+        <label for="shopCountry" style="font-size:.78rem">Prices in</label>
+        <select id="shopCountry" name="shop_country" onchange="this.form.submit()" style="font:inherit;font-size:.78rem;padding:.1rem .3rem;border-radius:6px">
+          <?php foreach ($__countries as $__c): ?><option value="<?= esc($__c['country_code']) ?>"<?= $__c['country_code'] === $__shopCountry['country_code'] ? ' selected' : '' ?>><?= esc($__c['name'].' ('.$__c['currency'].')') ?></option><?php endforeach; ?>
+        </select>
+        <noscript><button type="submit" style="font-size:.75rem">Go</button></noscript>
+      </form>
+    <?php endif; ?>
+    <?php if (pricing_partner_person()): ?><span style="font-size:.78rem">Brand Partner prices shown</span><?php endif; ?>
     <?php if ($businessPerson): ?>
       <span>Business Center &nbsp;&#183;&nbsp; <a href="/m/distributor.php"><?= esc($businessPerson['legacy_distributor_id']) ?></a> &nbsp;|&nbsp; <a href="/m/logout.php">Sign out</a></span>
     <?php elseif ($cu): ?>

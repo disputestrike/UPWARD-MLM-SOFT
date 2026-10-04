@@ -111,7 +111,7 @@ foreach ($volumes as [$ref,$source,$participant,$from,$type,$leg,$depth,$bv]) {
     $stmt->execute();
 }
 
-$result = compensation_close_calculate($db, $start, $end, 'calculator:test');
+$result = compensation_close_calculate_v1($db, $start, $end, 'calculator:test');
 close_check('weekly close calculates deterministic awards', $result['status'] === 'calculated' && $result['award_count'] > 0 && $result['gross_awards'] > 0);
 close_check('fast-start award is created', (int)close_scalar($db, "SELECT COUNT(*) FROM m_compensation_awards WHERE period_ref='".$db->real_escape_string($periodRef)."' AND bonus_type='fast_start'") === 1);
 close_check('three-level fast mentorship is created', (int)close_scalar($db, "SELECT COUNT(*) FROM m_compensation_awards WHERE period_ref='".$db->real_escape_string($periodRef)."' AND bonus_type='fast_mentorship'") === 3);
@@ -121,7 +121,7 @@ close_check('unilevel and leadership awards are present', (int)close_scalar($db,
 close_check('binary carry preserves unmatched right volume', close_scalar($db, "SELECT CONCAT(closing_left_bv,':',closing_right_bv) FROM m_binary_carry WHERE period_ref='".$db->real_escape_string($periodRef)."' AND participant_id='CLOSE-SPONSOR'") === '0.0000:100.0000');
 
 $awardCount = (int)close_scalar($db, "SELECT COUNT(*) FROM m_compensation_awards WHERE period_ref='".$db->real_escape_string($periodRef)."'");
-$replay = compensation_close_calculate($db, $start, $end, 'calculator:test');
+$replay = compensation_close_calculate_v1($db, $start, $end, 'calculator:test');
 close_check('weekly close replay is idempotent', !empty($replay['replay']) && (int)close_scalar($db, "SELECT COUNT(*) FROM m_compensation_awards WHERE period_ref='".$db->real_escape_string($periodRef)."'") === $awardCount);
 close_check('calculator cannot approve own period', !compensation_close_approve($db, $periodRef, 'calculator:test'));
 close_check('separate finance operator can approve', compensation_close_approve($db, $periodRef, 'finance:test'));

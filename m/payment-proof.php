@@ -1,16 +1,112 @@
 <?php
-$PTITLE='Submit payment proof';require_once __DIR__.'/inc/auth.php';require_login('/m/payment-proof.php');require_once __DIR__.'/inc/operations_control.php';
-$db=db();$user=current_user();$uid=(string)($user['user_id']??'');$email=strtolower((string)($user['email']??''));$msg='';$error='';
-if($_SERVER['REQUEST_METHOD']==='POST'){
- if(!csrf_ok($_POST['csrf']??''))$error='Session expired. Please retry.';
- elseif(!rate_limit(rate_key('payment-proof'),5,3600))$error='Too many submissions. Please wait before trying again.';
- else{
-  $orderRef=strtoupper(trim((string)($_POST['order_ref']??'')));$provider=strtolower(trim((string)($_POST['provider']??'')));$transaction=trim((string)($_POST['transaction_ref']??''));$normalized=manual_payment_normalize_reference($transaction);$amountRaw=trim((string)($_POST['amount']??''));$minor=payment_minor_units($amountRaw);$payer=substr(trim((string)($_POST['payer_name']??'')),0,190);
-  $stmt=$db->prepare("SELECT ref,total,currency FROM m_orders WHERE ref=? AND status='reserved' AND payment_status='unpaid' AND (user_id=? OR LOWER(email)=?) LIMIT 1");$stmt->bind_param('sss',$orderRef,$uid,$email);$stmt->execute();$order=$stmt->get_result()->fetch_assoc();
-  if(!$order)$error='Choose one of your reserved unpaid orders.';elseif(!in_array($provider,['bank_transfer','mobile_money','cash_deposit'],true))$error='Choose a supported payment method.';elseif(strlen($normalized)<6)$error='Enter a complete transaction reference.';elseif($minor===null||$minor!==payment_minor_units((string)$order['total']))$error='The submitted amount must exactly match the order total.';
-  else{[$stored,$proof]=manual_payment_store_upload($_FILES['proof']??[]);if(!$stored)$error=(string)$proof;else{try{$ref='MP-'.strtoupper(bin2hex(random_bytes(8)));$amount=$minor/100;$currency=(string)$order['currency'];$file=$proof['file'];$sha=$proof['sha256'];$mime=$proof['mime'];$size=$proof['size'];$submitter=$uid!==''?$uid:$email;$insert=$db->prepare("INSERT INTO m_manual_payment_submissions (submission_ref,order_ref,submitted_by,provider,transaction_ref,transaction_ref_normalized,amount,currency,payer_name,proof_file,proof_sha256,proof_mime,proof_size) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");$insert->bind_param('ssssssdsssssi',$ref,$orderRef,$submitter,$provider,$transaction,$normalized,$amount,$currency,$payer,$file,$sha,$mime,$size);if(!$insert->execute())throw new RuntimeException('duplicate_payment_evidence');$msg='Proof submitted as '.$ref.'. Payment remains unconfirmed until two operators verify and apply it.';}catch(Throwable $e){@unlink(manual_payment_upload_dir().DIRECTORY_SEPARATOR.($proof['file']??''));$error=$e instanceof mysqli_sql_exception||$e->getMessage()==='duplicate_payment_evidence'?'That transaction reference or proof file was already submitted.':'Could not submit proof.';}}}
- }
+/* Proof of payment for a reserved order. Two ways in:
+     - the signed, expiring link from the order email or thank-you page (no sign-in needed;
+       the link names one order and stops working when the reservation's hold ends), or
+     - signed in, choosing one of your own reserved unpaid orders.
+   A receipt image alone never confirms payment: one operator checks the bank, a different
+   operator applies it. */
+$PTITLE = 'Submit payment proof';
+require_once __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/operations_control.php';
+require_once __DIR__.'/inc/bank_transfer.php';
+
+$db = db();
+$linkOrder = strtoupper(trim((string)($_REQUEST['o'] ?? '')));
+$linkExpires = trim((string)($_REQUEST['x'] ?? ''));
+$linkSignature = strtolower(trim((string)($_REQUEST['s'] ?? '')));
+$viaLink = $linkOrder !== '' || $linkSignature !== '';
+$linkValid = $viaLink && bank_transfer_proof_link_valid($linkOrder, $linkExpires, $linkSignature);
+if (!$viaLink) require_login('/m/payment-proof.php');
+$user = current_user();
+$uid = (string)($user['user_id'] ?? '');
+$email = strtolower((string)($user['email'] ?? ''));
+$msg = ''; $error = '';
+
+/* The orders this visitor may submit proof for. */
+$orders = [];
+if ($linkValid && $db) {
+  $stmt = $db->prepare("SELECT ref,total,currency,email,created_at FROM m_orders WHERE ref=? AND status='reserved' AND payment_status='unpaid' LIMIT 1");
+  $stmt->bind_param('s', $linkOrder);
+  $stmt->execute();
+  if ($row = $stmt->get_result()->fetch_assoc()) $orders[] = $row;
+} elseif (!$viaLink && $db) {
+  $stmt = $db->prepare("SELECT ref,total,currency,email,created_at FROM m_orders WHERE status='reserved' AND payment_status='unpaid' AND (user_id=? OR LOWER(email)=?) ORDER BY id DESC");
+  $stmt->bind_param('ss', $uid, $email);
+  $stmt->execute();
+  $res = $stmt->get_result();
+  while ($row = $res->fetch_assoc()) $orders[] = $row;
 }
-$orders=[];$stmt=$db->prepare("SELECT ref,total,currency,created_at FROM m_orders WHERE status='reserved' AND payment_status='unpaid' AND (user_id=? OR LOWER(email)=?) ORDER BY id DESC");$stmt->bind_param('ss',$uid,$email);$stmt->execute();$res=$stmt->get_result();while($row=$res->fetch_assoc())$orders[]=$row;
-require __DIR__.'/inc/header.php';?><section><div class="wrap" style="max-width:760px"><h1>Submit payment proof</h1><p>For a bank transfer, mobile-money payment, or cash deposit. A receipt image alone never confirms payment.</p><?php if($msg):?><div class="auth-alert adm-ok"><?=esc($msg)?></div><?php endif;if($error):?><div class="auth-alert"><?=esc($error)?></div><?php endif;?>
-<form method="post" enctype="multipart/form-data" class="acct-card"><input type="hidden" name="csrf" value="<?=esc(csrf_token())?>"><label class="field"><span>Reserved order</span><select name="order_ref" required><?php foreach($orders as $o):?><option value="<?=esc($o['ref'])?>"><?=esc($o['ref'].' · '.$o['currency'].' '.number_format((float)$o['total'],2))?></option><?php endforeach;?></select></label><label class="field"><span>Payment method</span><select name="provider"><option value="bank_transfer">Bank transfer</option><option value="mobile_money">Mobile money</option><option value="cash_deposit">Cash deposit</option></select></label><label class="field"><span>Transaction reference</span><input name="transaction_ref" minlength="6" maxlength="190" required></label><label class="field"><span>Exact amount</span><input name="amount" inputmode="decimal" required></label><label class="field"><span>Name on payment</span><input name="payer_name" maxlength="190" required></label><label class="field"><span>Receipt/proof (JPEG, PNG, WebP or PDF; max 8 MB)</span><input type="file" name="proof" accept="image/jpeg,image/png,image/webp,application/pdf" required></label><button class="btn btn-teal"<?=$orders?'':' disabled'?>>Submit securely</button></form></div></section><?php require __DIR__.'/inc/footer.php';
+$allowed = array_column($orders, null, 'ref');
+foreach ($allowed as $ref => $row) {
+  $info = bank_transfer_instructions($row);
+  $allowed[$ref]['bt'] = $info;
+  $allowed[$ref]['due'] = !empty($info['available']) ? (float)$info['amount'] : (float)$row['total'];
+  $allowed[$ref]['due_currency'] = !empty($info['available']) ? (string)$info['currency'] : (string)$row['currency'];
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  if (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Session expired. Please retry.';
+  elseif ($viaLink && !$linkValid) $error = 'This payment link has expired or is not valid.';
+  elseif (!rate_limit(rate_key('payment-proof'), 5, 3600)) $error = 'Too many submissions. Please wait before trying again.';
+  else {
+    $orderRef = $linkValid ? $linkOrder : strtoupper(trim((string)($_POST['order_ref'] ?? '')));
+    if (!isset($allowed[$orderRef])) $error = 'Choose one of your reserved unpaid orders.';
+    else {
+      [$stored, $proof] = manual_payment_store_upload($_FILES['proof'] ?? []);
+      if (!$stored) $error = (string)$proof;
+      else {
+        $provider = !empty($allowed[$orderRef]['bt']['available']) ? 'bank_transfer' : strtolower(trim((string)($_POST['provider'] ?? '')));
+        $submitter = $uid !== '' ? $uid : ($email !== '' ? $email : 'guest:'.strtolower((string)$allowed[$orderRef]['email']));
+        [$ok, $result] = payment_proof_record($db, $orderRef, $submitter, $provider, (string)($_POST['transaction_ref'] ?? ''), (string)($_POST['amount'] ?? ''), (string)($_POST['payer_name'] ?? ''), $proof);
+        if ($ok) {
+          $msg = 'Proof submitted as '.$result.'. Your payment is confirmed once two members of our team have checked it with the bank. We will email you.';
+          $allowed[$orderRef]['bt'] = bank_transfer_instructions($allowed[$orderRef]);
+        } else {
+          @unlink(manual_payment_upload_dir().DIRECTORY_SEPARATOR.basename((string)($proof['file'] ?? '')));
+          $error = (string)$result;
+        }
+      }
+    }
+  }
+}
+
+$single = count($allowed) === 1 ? reset($allowed) : null;
+require __DIR__.'/inc/header.php';
+?>
+<section><div class="wrap" style="max-width:760px">
+  <h1>Submit payment proof</h1>
+  <p>Upload the receipt for your bank transfer. A receipt alone never confirms payment: we check every transfer with the bank before the order ships.</p>
+  <?php if ($msg): ?><div class="auth-alert adm-ok"><?= esc($msg) ?></div><?php endif; ?>
+  <?php if ($error): ?><div class="auth-alert"><?= esc($error) ?></div><?php endif; ?>
+  <?php if ($viaLink && !$linkValid): ?>
+    <div class="auth-alert">This payment link has expired or is not valid. If you still need to pay, <a href="/m/login.php?next=<?= rawurlencode('/m/payment-proof.php') ?>">sign in</a> or contact support with your order number.</div>
+  <?php elseif (!$allowed): ?>
+    <p class="acct-card">There is no reserved order waiting for payment<?= $viaLink ? ' on this link' : ' on your account' ?>.</p>
+  <?php else: ?>
+    <?php if ($single && !empty($single['bt']['available'])): ?>
+      <p style="margin:1rem 0 .4rem"><b>Order <?= esc($single['ref']) ?></b></p>
+      <?= bank_transfer_instructions_html($single['bt'], false) ?>
+    <?php endif; ?>
+    <?php if (!$single || empty($single['bt']['available']) || $single['bt']['status'] === 'awaiting_payment'): ?>
+    <form method="post" enctype="multipart/form-data" class="acct-card">
+      <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
+      <?php if ($linkValid): ?>
+        <input type="hidden" name="o" value="<?= esc($linkOrder) ?>"><input type="hidden" name="x" value="<?= esc($linkExpires) ?>"><input type="hidden" name="s" value="<?= esc($linkSignature) ?>">
+      <?php else: ?>
+        <label class="field"><span>Reserved order</span><select name="order_ref" required>
+          <?php foreach ($allowed as $o): ?><option value="<?= esc($o['ref']) ?>"><?= esc($o['ref'].' · amount due '.money_in((float)$o['due'], (string)$o['due_currency'])) ?></option><?php endforeach; ?>
+        </select></label>
+      <?php endif; ?>
+      <?php if (!$single || empty($single['bt']['available'])): ?>
+        <label class="field"><span>Payment method</span><select name="provider"><option value="bank_transfer">Bank transfer</option><option value="mobile_money">Mobile money</option><option value="cash_deposit">Cash deposit</option></select></label>
+      <?php endif; ?>
+      <label class="field"><span>Transaction reference from your bank</span><input name="transaction_ref" minlength="6" maxlength="190" required></label>
+      <label class="field"><span>Exact amount paid</span><input name="amount" inputmode="decimal" required value="<?= $single ? esc(number_format((float)$single['due'], 2, '.', '')) : '' ?>"></label>
+      <label class="field"><span>Name on the payment</span><input name="payer_name" maxlength="190" required></label>
+      <label class="field"><span>Receipt or proof (JPEG, PNG, WebP or PDF; max 8 MB)</span><input type="file" name="proof" accept="image/jpeg,image/png,image/webp,application/pdf" required></label>
+      <button class="btn btn-teal">Submit securely</button>
+    </form>
+    <?php endif; ?>
+  <?php endif; ?>
+</div></section>
+<?php require __DIR__.'/inc/footer.php';

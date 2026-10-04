@@ -5,16 +5,61 @@ require_once __DIR__.'/orders.php';
 require_once __DIR__.'/payment_integrity.php';
 require_once __DIR__.'/compensation.php';
 
+/*
+ * The paid-order pipeline shared by every payment method.
+ *
+ *   PayPal         payment_intent_create -> provider order -> payment_finalize_capture
+ *   Paystack       payment_intent_create -> paystack_checkout_start -> payment_finalize_paystack
+ *   Bank transfer  bank_transfer_reserve (order + stock hold) -> proof -> two-person apply
+ *   Earnings       earnings_pay_order_in_full, or a partial amount reserved alongside one of
+ *                  the methods above and consumed when that method settles
+ *
+ * A provider payment settles through payment_intent_settle_tx(): one transaction that
+ * writes the order, consumes the stock hold, records compensation facts and the audit
+ * events. Refunds project through payment_refund_project_tx() the same way for every method.
+ */
+
 function payment_currency(): string {
   return function_exists('paypal_currency') ? paypal_currency() : 'USD';
 }
 
 function payment_release_ready(): bool {
-  if (!checkout_enabled() || !paypal_ready()) return false;
+  if (!checkout_enabled() || !function_exists('paypal_ready') || !paypal_ready()) return false;
   if (trim((string)(getenv('PAYPAL_WEBHOOK_ID') ?: '')) === '') return false;
   if (trim((string)(getenv('PAYPAL_MERCHANT_ID') ?: '')) === '') return false;
   if (app_is_production() && paypal_env() !== 'live') return false;
   return true;
+}
+
+/* Owner switches in Payment settings. Stored as JSON booleans; anything else is off. */
+function payment_setting_flag(string $key): bool {
+  if (!function_exists('setting')) return false;
+  $value = setting($key, false);
+  return $value === true || $value === 1 || $value === '1';
+}
+
+/* ---- Payment methods offered at checkout ------------------------------------------------
+   $country is the order country (an m_countries row); its currency is the order currency.
+   Returns the methods that can take this order right now, in display order. */
+function payment_methods_for(array $country, float $total, bool $isPartner): array {
+  $currency = strtoupper(trim((string)($country['currency'] ?? '')));
+  $countryCode = strtoupper(trim((string)($country['country_code'] ?? '')));
+  if ($total <= 0 || !preg_match('/^[A-Z]{3}$/', $currency)) return [];
+  $methods = [];
+  if (function_exists('paystack_ready') && paystack_ready() && in_array($currency, paystack_currencies(), true)) {
+    $methods[] = ['method'=>'paystack','label'=>'Pay with card, bank or USSD','description'=>'Secure payment through Paystack. You are sent to Paystack to pay and brought straight back.','currency'=>$currency];
+  }
+  if ($currency === 'USD' && strtoupper(payment_currency()) === 'USD' && payment_release_ready()) {
+    $methods[] = ['method'=>'paypal','label'=>'PayPal or card','description'=>'Pay with PayPal or any major card. No PayPal account needed.','currency'=>$currency];
+  }
+  if (function_exists('bank_transfer_enabled') && bank_transfer_enabled() && function_exists('bank_account_for') && bank_account_for($countryCode, $currency)) {
+    $hours = function_exists('bank_transfer_hold_hours') ? bank_transfer_hold_hours() : 72;
+    $methods[] = ['method'=>'bank_transfer','label'=>'Pay by bank transfer','description'=>'We reserve your order and show the account and a payment reference. Transfer within '.$hours.' hours and upload your proof of payment.','currency'=>$currency];
+  }
+  if ($isPartner && earnings_checkout_enabled()) {
+    $methods[] = ['method'=>'earnings','label'=>'Pay from my earnings','description'=>'Use your available Brand Partner earnings balance for all or part of this order.','currency'=>$currency];
+  }
+  return $methods;
 }
 
 function inventory_hold_for_intent(mysqli $db, int $intentId, array $items): void {
@@ -87,63 +132,49 @@ function inventory_consume_intent(mysqli $db, int $intentId): void {
   }
 }
 
-/* $provider is 'paypal' (default, USD) or 'paystack'; $currency overrides the PayPal
-   currency for providers that charge the order's own currency. */
-function payment_intent_create(array $totals, array $customer, string $provider='paypal', string $currency=''): ?array {
-  $db = orders_db();
-  if (!$db || empty($totals['items']) || !is_array($totals['items'])) return null;
-  if (!in_array($provider, ['paypal','paystack'], true)) return null;
-
-  $expectedMinor = payment_minor_units($totals['total'] ?? null);
-  if ($expectedMinor === null || $expectedMinor <= 0) return null;
+/* Store an immutable intent and hold its stock inside the caller's transaction.
+   $options: expected_amount (the amount the provider must collect; default the cart total),
+   order_ref, status (default 'initiating'), expires_hours (default 3), earnings (a quote from
+   earnings_checkout_quote() plus participant_id/person_ref; that part is reserved here). */
+function payment_intent_insert_tx(mysqli $db, array $totals, array $customer, string $provider, string $currency, array $options=[]): array {
+  if (empty($totals['items']) || !is_array($totals['items'])) throw new RuntimeException('intent_items_missing');
+  if (!in_array($provider, ['paypal','paystack','bank_transfer'], true)) throw new RuntimeException('intent_provider_invalid');
+  $totalMinor = payment_minor_units($totals['total'] ?? null);
+  if ($totalMinor === null || $totalMinor <= 0) throw new RuntimeException('intent_total_invalid');
+  $earnings = is_array($options['earnings'] ?? null) ? $options['earnings'] : null;
+  $earningsMinor = $earnings ? (payment_minor_units($earnings['apply_local'] ?? null) ?? -1) : 0;
+  if ($earningsMinor < 0 || $earningsMinor >= $totalMinor) throw new RuntimeException('intent_earnings_invalid');
+  $expectedMinor = array_key_exists('expected_amount', $options) ? payment_minor_units($options['expected_amount']) : $totalMinor - $earningsMinor;
+  if ($expectedMinor === null || $expectedMinor <= 0 || $expectedMinor + $earningsMinor !== $totalMinor) throw new RuntimeException('intent_expected_invalid');
   $currency = strtoupper(trim($currency));
-  if ($currency === '') $currency = payment_currency();
-  if (!preg_match('/^[A-Z]{3}$/', $currency)) return null;
+  if (!preg_match('/^[A-Z]{3}$/', $currency)) throw new RuntimeException('intent_currency_invalid');
   $email = strtolower(trim((string)($customer['email'] ?? '')));
-  if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return null;
+  if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('intent_email_invalid');
 
   $intentRef = 'PI-'.strtoupper(bin2hex(random_bytes(12)));
-  $orderRef = order_ref();
+  $orderRef = strtoupper(trim((string)($options['order_ref'] ?? ''))) ?: order_ref();
   $idempotencyKey = hash('sha256', $intentRef.'|'.$orderRef.'|'.bin2hex(random_bytes(16)));
   $customer['email'] = $email;
-  $customer['ambassador_ref'] = substr((string)($_SESSION['mref'] ?? ''), 0, 40);
+  if (!isset($customer['ambassador_ref'])) $customer['ambassador_ref'] = substr((string)($_SESSION['mref'] ?? ''), 0, 40);
+  $status = (string)($options['status'] ?? 'initiating');
+  if (!in_array($status, ['initiating','awaiting_transfer'], true)) throw new RuntimeException('intent_status_invalid');
+  $hours = max(1, min(336, (int)($options['expires_hours'] ?? 3)));
 
   $cartJson = json_encode($totals, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
   $customerJson = json_encode($customer, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-  $attributionJson = json_encode(
-    function_exists('attribution') ? attribution() : [],
-    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
-  );
-  if ($cartJson === false || $customerJson === false || $attributionJson === false) return null;
+  $attributionJson = json_encode(function_exists('attribution') ? attribution() : [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  if ($cartJson === false || $customerJson === false || $attributionJson === false) throw new RuntimeException('intent_snapshot_invalid');
 
   $expected = $expectedMinor / 100;
-  if (!mysqli_begin_transaction($db)) return null;
-  try {
-    $stmt = mysqli_prepare($db, "INSERT INTO m_payment_intents
-      (intent_ref,order_ref,provider,idempotency_key,expected_amount,currency,cart_snapshot,customer_snapshot,attribution_snapshot,status,expires_at)
-      VALUES (?,?,?,?,?,?,?,?,?,'initiating',DATE_ADD(NOW(),INTERVAL 3 HOUR))");
-    if (!$stmt) throw new RuntimeException('intent_prepare_failed');
-    mysqli_stmt_bind_param(
-      $stmt,
-      'ssssdssss',
-      $intentRef,
-      $orderRef,
-      $provider,
-      $idempotencyKey,
-      $expected,
-      $currency,
-      $cartJson,
-      $customerJson,
-      $attributionJson
-    );
-    if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('intent_insert_failed');
-    $intentId = (int)mysqli_insert_id($db);
-    inventory_hold_for_intent($db, $intentId, $totals['items']);
-    if (!mysqli_commit($db)) throw new RuntimeException('intent_commit_failed');
-  } catch (Throwable $error) {
-    @mysqli_rollback($db);
-    return null;
-  }
+  $stmt = mysqli_prepare($db, "INSERT INTO m_payment_intents
+    (intent_ref,order_ref,provider,idempotency_key,expected_amount,currency,cart_snapshot,customer_snapshot,attribution_snapshot,status,expires_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,DATE_ADD(NOW(),INTERVAL ? HOUR))");
+  if (!$stmt) throw new RuntimeException('intent_prepare_failed');
+  mysqli_stmt_bind_param($stmt, 'ssssdsssssi', $intentRef, $orderRef, $provider, $idempotencyKey, $expected, $currency, $cartJson, $customerJson, $attributionJson, $status, $hours);
+  if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('intent_insert_failed');
+  $intentId = (int)mysqli_insert_id($db);
+  inventory_hold_for_intent($db, $intentId, $totals['items']);
+  if ($earnings) earnings_reserve_tx($db, $orderRef, $earnings, $currency);
 
   return [
     'id' => $intentId,
@@ -152,8 +183,28 @@ function payment_intent_create(array $totals, array $customer, string $provider=
     'provider' => $provider,
     'idempotency_key' => $idempotencyKey,
     'expected_amount' => $expected,
+    'earnings_amount' => $earningsMinor / 100,
     'currency' => $currency,
   ];
+}
+
+/* $provider is 'paypal' (default, USD) or 'paystack'; $currency overrides the PayPal
+   currency for providers that charge the order's own currency. */
+function payment_intent_create(array $totals, array $customer, string $provider='paypal', string $currency='', array $options=[]): ?array {
+  $db = orders_db();
+  if (!$db || empty($totals['items']) || !is_array($totals['items'])) return null;
+  if (!in_array($provider, ['paypal','paystack'], true)) return null;
+  $currency = strtoupper(trim($currency));
+  if ($currency === '') $currency = payment_currency();
+  if (!mysqli_begin_transaction($db)) return null;
+  try {
+    $intent = payment_intent_insert_tx($db, $totals, $customer, $provider, $currency, $options);
+    if (!mysqli_commit($db)) throw new RuntimeException('intent_commit_failed');
+  } catch (Throwable $error) {
+    @mysqli_rollback($db);
+    return null;
+  }
+  return $intent;
 }
 
 function payment_intent_attach_provider_order(string $intentRef, string $providerOrderId): bool {
@@ -173,16 +224,17 @@ function payment_intent_fail(string $intentRef, string $failureCode): void {
   if (!$db || !mysqli_begin_transaction($db)) return;
   $failureCode = substr($failureCode, 0, 80);
   try {
-    $lock = mysqli_prepare($db, 'SELECT id,status FROM m_payment_intents WHERE intent_ref=? LIMIT 1 FOR UPDATE');
+    $lock = mysqli_prepare($db, 'SELECT id,order_ref,status FROM m_payment_intents WHERE intent_ref=? LIMIT 1 FOR UPDATE');
     mysqli_stmt_bind_param($lock, 's', $intentRef);
     if (!mysqli_stmt_execute($lock)) throw new RuntimeException('intent_fail_lock');
     $intent = mysqli_fetch_assoc(mysqli_stmt_get_result($lock));
-    if (!$intent || in_array($intent['status'], ['captured','manual_review'], true)) {
+    if (!$intent || in_array($intent['status'], ['captured','manual_review','failed'], true)) {
       mysqli_rollback($db);
       return;
     }
     $intentId = (int)$intent['id'];
     inventory_release_intent($db, $intentId);
+    earnings_release_tx($db, (string)$intent['order_ref'], 'intent_failed');
     $stmt = mysqli_prepare($db, "UPDATE m_payment_intents SET status='failed',failure_code=? WHERE id=?");
     mysqli_stmt_bind_param($stmt, 'si', $failureCode, $intentId);
     if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('intent_fail_update');
@@ -192,17 +244,19 @@ function payment_intent_fail(string $intentRef, string $failureCode): void {
   }
 }
 
-function payment_intent_load(mysqli $db, string $providerOrderId, bool $forUpdate=false): ?array {
-  $sql = "SELECT * FROM m_payment_intents WHERE provider='paypal' AND provider_order_id=? LIMIT 1";
+function payment_intent_load(mysqli $db, string $providerOrderId, bool $forUpdate=false, string $provider='paypal'): ?array {
+  $sql = "SELECT * FROM m_payment_intents WHERE provider=? AND provider_order_id=? LIMIT 1";
   if ($forUpdate) $sql .= ' FOR UPDATE';
   $stmt = mysqli_prepare($db, $sql);
   if (!$stmt) return null;
-  mysqli_stmt_bind_param($stmt, 's', $providerOrderId);
+  mysqli_stmt_bind_param($stmt, 'ss', $provider, $providerOrderId);
   if (!mysqli_stmt_execute($stmt)) return null;
   $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
   return $row ?: null;
 }
 
+/* Releases stock (and any earnings reserved with it) for PayPal and Paystack intents that
+   were never paid. Bank-transfer holds have their own longer clock (bank_transfer_release_expired). */
 function payment_release_expired_intents(int $limit=50): int {
   $db = orders_db();
   if (!$db) return 0;
@@ -218,16 +272,18 @@ function payment_release_expired_intents(int $limit=50): int {
   foreach ($ids as $intentId) {
     if (!mysqli_begin_transaction($db)) continue;
     try {
-      $lock = mysqli_prepare($db, "SELECT status FROM m_payment_intents
+      $lock = mysqli_prepare($db, "SELECT order_ref,status FROM m_payment_intents
         WHERE id=? AND status IN ('initiating','awaiting_capture') AND expires_at<NOW()
         LIMIT 1 FOR UPDATE");
       mysqli_stmt_bind_param($lock, 'i', $intentId);
       if (!mysqli_stmt_execute($lock)) throw new RuntimeException('expiry_lock_failed');
-      if (!mysqli_fetch_assoc(mysqli_stmt_get_result($lock))) {
+      $intent = mysqli_fetch_assoc(mysqli_stmt_get_result($lock));
+      if (!$intent) {
         mysqli_rollback($db);
         continue;
       }
       inventory_release_intent($db, $intentId);
+      earnings_release_tx($db, (string)$intent['order_ref'], 'intent_expired');
       $expire = mysqli_prepare($db, "UPDATE m_payment_intents
         SET status='failed',failure_code='intent_expired' WHERE id=?");
       mysqli_stmt_bind_param($expire, 'i', $intentId);
@@ -246,26 +302,29 @@ function payment_event_insert_safe(
   string $eventId,
   string $eventType,
   array $details,
-  string $payloadHash
+  string $payloadHash,
+  string $provider='paypal'
 ): array {
   $eventId = substr(trim($eventId), 0, 127);
   $eventType = substr(trim($eventType), 0, 80);
+  $provider = substr(trim($provider), 0, 32);
   $providerOrderId = substr((string)($details['order_id'] ?? ''), 0, 80);
   $captureId = substr((string)($details['capture_id'] ?? ''), 0, 80);
   $amountMinor = payment_minor_units($details['amount'] ?? '');
   $amount = ($amountMinor ?? 0) / 100;
   $currency = substr(strtoupper((string)($details['currency'] ?? '')), 0, 3);
-  if ($eventId === '' || $eventType === '' || !preg_match('/^[a-f0-9]{64}$/', $payloadHash)) {
+  if ($eventId === '' || $eventType === '' || $provider === '' || !preg_match('/^[a-f0-9]{64}$/', $payloadHash)) {
     return ['id'=>0, 'inserted'=>false, 'conflict'=>true];
   }
 
   $stmt = mysqli_prepare($db, "INSERT IGNORE INTO m_payment_events
     (provider,event_id,event_type,provider_order_id,provider_capture_id,amount,currency,payload_sha256)
-    VALUES ('paypal',?,?,?,?,?,?,?)");
+    VALUES (?,?,?,?,?,?,?,?)");
   if (!$stmt) return ['id'=>0, 'inserted'=>false, 'conflict'=>true];
   mysqli_stmt_bind_param(
     $stmt,
-    'ssssdss',
+    'sssssdss',
+    $provider,
     $eventId,
     $eventType,
     $providerOrderId,
@@ -279,9 +338,9 @@ function payment_event_insert_safe(
   $id = $inserted ? (int)mysqli_insert_id($db) : 0;
   $conflict = false;
   if (!$inserted) {
-    $lookup = mysqli_prepare($db, "SELECT id,event_type,payload_sha256 FROM m_payment_events WHERE provider='paypal' AND event_id=? LIMIT 1");
+    $lookup = mysqli_prepare($db, "SELECT id,event_type,payload_sha256 FROM m_payment_events WHERE provider=? AND event_id=? LIMIT 1");
     if (!$lookup) return ['id'=>0, 'inserted'=>false, 'conflict'=>true];
-    mysqli_stmt_bind_param($lookup, 's', $eventId);
+    mysqli_stmt_bind_param($lookup, 'ss', $provider, $eventId);
     if (!mysqli_stmt_execute($lookup)) return ['id'=>0, 'inserted'=>false, 'conflict'=>true];
     $existing = mysqli_fetch_assoc(mysqli_stmt_get_result($lookup));
     $id = (int)($existing['id'] ?? 0);
@@ -301,6 +360,140 @@ function payment_event_finish(mysqli $db, int $eventId, string $outcome, string 
   mysqli_stmt_bind_param($stmt, 'ssi', $outcome, $detailCode, $eventId);
   if (!mysqli_stmt_execute($stmt) || mysqli_stmt_affected_rows($stmt) !== 1) {
     throw new RuntimeException('payment_event_finish_failed');
+  }
+}
+
+/* Delivery details chosen at checkout that order_insert() does not carry: destination
+   country and state, and pickup from a stockist ('stockist:<id>'). */
+function payment_order_apply_checkout_fields_tx(mysqli $db, int $orderId, array $customer): void {
+  $country = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', (string)($customer['country'] ?? '')), 0, 2));
+  $state = substr(trim((string)($customer['state'] ?? '')), 0, 80);
+  $fulfillment = (string)($customer['fulfillment'] ?? '');
+  $location = preg_match('/^stockist:[A-Za-z0-9_-]{1,70}$/', $fulfillment) ? $fulfillment : '';
+  if ($orderId <= 0) throw new RuntimeException('checkout_fields_order_invalid');
+  if ($country === '' && $state === '' && $location === '') return;
+  $stmt = mysqli_prepare($db, "UPDATE m_orders SET
+      ship_country=CASE WHEN ?<>'' THEN ? ELSE ship_country END,
+      ship_state=CASE WHEN ?<>'' THEN ? ELSE ship_state END,
+      fulfillment_location=CASE WHEN ?<>'' AND fulfillment_location='' THEN ? ELSE fulfillment_location END
+    WHERE id=?");
+  if (!$stmt) throw new RuntimeException('checkout_fields_prepare_failed');
+  mysqli_stmt_bind_param($stmt, 'ssssssi', $country, $country, $state, $state, $location, $location, $orderId);
+  if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('checkout_fields_update_failed');
+}
+
+/* The order_insert() input for a settled intent, from its immutable snapshots. Pricing
+   fields the cart carries (currency, country, rates, channel) pass through unchanged. */
+function payment_order_input_from_snapshot(string $orderRef, array $cart, array $customer, array $attribution, string $source, float $total, string $status='paid'): array {
+  $input = [
+    'ref'=>$orderRef,
+    'email'=>(string)($customer['email']??''),
+    'name'=>(string)($customer['name']??''),
+    'phone'=>(string)($customer['phone']??''),
+    'address'=>(string)($customer['address']??''),
+    'user_id'=>(string)($customer['user_id']??''),
+    'purchaser_person_ref'=>(string)($customer['purchaser_person_ref']??''),
+    'ambassador_ref'=>(string)($customer['ambassador_ref']??''),
+    'items'=>$cart['items']??[],
+    'subtotal'=>(float)($cart['subtotal']??0),
+    'commissionable_subtotal'=>(float)($cart['commissionable_subtotal']??0),
+    'commissionable_bv'=>(float)($cart['commissionable_bv']??0),
+    'discount'=>(float)($cart['discount']??0)+(float)($cart['savings']??0)+(float)($cart['qty_savings']??0),
+    'shipping'=>(float)($cart['shipping']??0),
+    'tax'=>(float)($cart['tax']??0),
+    'tax_state'=>(string)($cart['tax_state']??''),
+    'total'=>$total,
+    'code'=>(string)($cart['code']??''),
+    'is_subscription'=>(int)($cart['is_subscription']??0),
+    'source'=>$source,
+    'status'=>$status,
+    'attribution'=>$attribution,
+  ];
+  foreach (['currency','country_code','sales_rate','commission_rate','price_channel','compensation_sponsor_id'] as $key) {
+    if (array_key_exists($key, $cart) && !array_key_exists($key, $input)) $input[$key] = $cart[$key];
+  }
+  return $input;
+}
+
+/* Write the paid order for a verified provider payment inside the caller's transaction.
+   The intent row must already be locked. $payment: provider, captured (provider part, major
+   units), capture_id, paypal_order_id, paypal_capture_id, provider_transaction_id,
+   payment_reference, payment_event_id, state_reason. */
+function payment_intent_settle_tx(mysqli $db, array $intent, array $payment): array {
+  $cart = json_decode((string)$intent['cart_snapshot'], true);
+  $customer = json_decode((string)$intent['customer_snapshot'], true);
+  $attribution = json_decode((string)$intent['attribution_snapshot'], true);
+  if (!is_array($cart) || !is_array($customer) || !is_array($attribution)) {
+    throw new RuntimeException('snapshot_invalid');
+  }
+  $orderRef = (string)$intent['order_ref'];
+  $provider = (string)$payment['provider'];
+  $earnings = earnings_payment_for($db, $orderRef, true);
+  if ($earnings && $earnings['status'] !== 'reserved') throw new RuntimeException('earnings_reservation_not_held');
+  $earningsMinor = $earnings ? (payment_minor_units((string)$earnings['local_amount']) ?? 0) : 0;
+  $expectedMinor = payment_minor_units((string)$intent['expected_amount']) ?? 0;
+  $total = ($expectedMinor + $earningsMinor) / 100;
+
+  $orderInput = payment_order_input_from_snapshot($orderRef, $cart, $customer, $attribution, $provider, $total);
+  $order = order_insert($db, $orderInput, $orderRef);
+  if (!$order) throw new RuntimeException('order_insert_failed');
+  $intentId = (int)$intent['id'];
+  inventory_consume_intent($db, $intentId);
+
+  $capturedMinor = payment_minor_units($payment['captured'] ?? '') ?? 0;
+  $amountCaptured = ($capturedMinor + $earningsMinor) / 100;
+  $currency = (string)$intent['currency'];
+  $paypalOrderId = (string)($payment['paypal_order_id'] ?? '');
+  $paypalCaptureId = (string)($payment['paypal_capture_id'] ?? '');
+  $transactionId = isset($payment['provider_transaction_id']) && $payment['provider_transaction_id'] !== '' ? (string)$payment['provider_transaction_id'] : null;
+  $reference = substr((string)($payment['payment_reference'] ?? ''), 0, 190);
+  $orderId = (int)$order['id'];
+  $orderUpdate = mysqli_prepare($db, "UPDATE m_orders SET
+    currency=?,amount_expected=?,amount_captured=?,payment_provider=?,
+    payment_status='captured',paypal_order_id=?,paypal_capture_id=?,provider_transaction_id=?,payment_reference=?,paid_at=NOW(),stock_applied=1
+    WHERE id=?");
+  if (!$orderUpdate) throw new RuntimeException('order_payment_update_failed');
+  mysqli_stmt_bind_param($orderUpdate, 'sddsssssi', $currency, $total, $amountCaptured, $provider, $paypalOrderId, $paypalCaptureId, $transactionId, $reference, $orderId);
+  if (!mysqli_stmt_execute($orderUpdate)) throw new RuntimeException('order_payment_update_failed');
+  payment_order_apply_checkout_fields_tx($db, $orderId, $customer);
+  if ($earnings) earnings_consume_tx($db, $orderRef, 'payment:'.$provider);
+  compensation_capture_order_tx($db, (string)$order['ref']);
+
+  $captureId = (string)($payment['capture_id'] ?? '');
+  $captured = $capturedMinor / 100;
+  $intentUpdate = mysqli_prepare($db, "UPDATE m_payment_intents SET
+    provider_capture_id=?,captured_amount=?,status='captured',failure_code='',captured_at=NOW()
+    WHERE id=?");
+  mysqli_stmt_bind_param($intentUpdate, 'sdi', $captureId, $captured, $intentId);
+  if (!mysqli_stmt_execute($intentUpdate)) throw new RuntimeException('intent_capture_update_failed');
+
+  $paymentEventId = (int)($payment['payment_event_id'] ?? 0);
+  $reason = substr((string)($payment['state_reason'] ?? 'verified_capture'), 0, 80);
+  $state = mysqli_prepare($db, "INSERT INTO m_order_state_events
+    (order_ref,from_status,to_status,reason,actor_type,payment_event_id)
+    VALUES (?,'','paid',?,'payment',?)");
+  mysqli_stmt_bind_param($state, 'ssi', $orderRef, $reason, $paymentEventId);
+  if (!mysqli_stmt_execute($state)) throw new RuntimeException('state_event_insert_failed');
+
+  return ['order'=>$order, 'order_input'=>$orderInput, 'cart'=>$cart, 'customer'=>$customer];
+}
+
+/* Side effects after a paid order commits: pending entitlements, partner attribution,
+   the confirmation email and abandoned-cart recovery. Never affects the payment. */
+function payment_after_settle(array $orderInput, array $order, array $cart): void {
+  order_post_create($orderInput, $order);
+  @include_once __DIR__.'/commission.php';
+  if (function_exists('commission_capture')) @commission_capture($order['ref']);
+  if (filter_var($orderInput['email'] ?? '', FILTER_VALIDATE_EMAIL)) {
+    @queue_order_confirmation($orderInput['email'], $orderInput['name'], $order['ref'], $cart['items'] ?? [], $cart, true);
+    $mailer = mailer_db();
+    if ($mailer) {
+      $recovered = mysqli_prepare($mailer, "UPDATE m_carts SET status='recovered' WHERE email=?");
+      if ($recovered) {
+        mysqli_stmt_bind_param($recovered, 's', $orderInput['email']);
+        @mysqli_stmt_execute($recovered);
+      }
+    }
   }
 }
 
@@ -386,7 +579,6 @@ function payment_finalize_capture(
       /* Provider money already moved. Preserve the inventory hold and quarantine
          the event; never release stock or pretend the charge did not happen. */
       $expired = mysqli_prepare($db, "UPDATE m_payment_intents SET status='manual_review',failure_code='captured_after_expiry' WHERE id=?");
-      $intentId = (int)$intent['id'];
       mysqli_stmt_bind_param($expired, 'i', $intentId);
       mysqli_stmt_execute($expired);
       payment_event_finish($db, (int)$event['id'], 'manual_review', 'captured_after_expiry');
@@ -402,7 +594,6 @@ function payment_finalize_capture(
     );
     if (!$valid) {
       $failed = mysqli_prepare($db, "UPDATE m_payment_intents SET status='manual_review',failure_code=? WHERE id=?");
-      $intentId = (int)$intent['id'];
       mysqli_stmt_bind_param($failed, 'si', $code, $intentId);
       mysqli_stmt_execute($failed);
       payment_event_finish($db, (int)$event['id'], 'manual_review', $code);
@@ -410,76 +601,16 @@ function payment_finalize_capture(
       return ['ok'=>false,'code'=>$code];
     }
 
-    $cart = json_decode((string)$intent['cart_snapshot'], true);
-    $customer = json_decode((string)$intent['customer_snapshot'], true);
-    $attribution = json_decode((string)$intent['attribution_snapshot'], true);
-    if (!is_array($cart) || !is_array($customer) || !is_array($attribution)) {
-      throw new RuntimeException('snapshot_invalid');
-    }
-    $orderInput = [
-      'ref'=>(string)$intent['order_ref'],
-      'email'=>(string)($customer['email']??''),
-      'name'=>(string)($customer['name']??''),
-      'phone'=>(string)($customer['phone']??''),
-      'address'=>(string)($customer['address']??''),
-      'user_id'=>(string)($customer['user_id']??''),
-      'purchaser_person_ref'=>(string)($customer['purchaser_person_ref']??''),
-      'ambassador_ref'=>(string)($customer['ambassador_ref']??''),
-      'items'=>$cart['items']??[],
-      'subtotal'=>(float)($cart['subtotal']??0),
-      'commissionable_subtotal'=>(float)($cart['commissionable_subtotal']??0),
-      'commissionable_bv'=>(float)($cart['commissionable_bv']??0),
-      'discount'=>(float)($cart['discount']??0)+(float)($cart['savings']??0)+(float)($cart['qty_savings']??0),
-      'shipping'=>(float)($cart['shipping']??0),
-      'tax'=>(float)($cart['tax']??0),
-      'tax_state'=>(string)($cart['tax_state']??''),
-      'total'=>(float)$intent['expected_amount'],
-      'code'=>(string)($cart['code']??''),
-      'is_subscription'=>(int)($cart['is_subscription']??0),
-      'source'=>'paypal',
-      'status'=>'paid',
-      'attribution'=>$attribution,
-    ];
-    $order = order_insert($db, $orderInput, (string)$intent['order_ref']);
-    if (!$order) throw new RuntimeException('order_insert_failed');
-    $intentId = (int)$intent['id'];
-    inventory_consume_intent($db, $intentId);
-
-    $capturedMinor = payment_minor_units($details['amount']);
-    $captured = ($capturedMinor ?? 0) / 100;
-    $currency = (string)$intent['currency'];
-    $orderUpdate = mysqli_prepare($db, "UPDATE m_orders SET
-      currency=?,amount_expected=?,amount_captured=?,payment_provider='paypal',
-      payment_status='captured',paypal_order_id=?,paypal_capture_id=?,paid_at=NOW(),stock_applied=1
-      WHERE id=?");
-    $expected = (float)$intent['expected_amount'];
-    $orderId = (int)$order['id'];
-    mysqli_stmt_bind_param(
-      $orderUpdate,
-      'sddssi',
-      $currency,
-      $expected,
-      $captured,
-      $providerOrderId,
-      $captureId,
-      $orderId
-    );
-    if (!mysqli_stmt_execute($orderUpdate)) throw new RuntimeException('order_payment_update_failed');
-    payment_order_apply_checkout_fields_tx($db, $orderId, $customer);
-    compensation_capture_order_tx($db, (string)$order['ref']);
-
-    $intentUpdate = mysqli_prepare($db, "UPDATE m_payment_intents SET
-      provider_capture_id=?,captured_amount=?,status='captured',failure_code='',captured_at=NOW()
-      WHERE id=?");
-    mysqli_stmt_bind_param($intentUpdate, 'sdi', $captureId, $captured, $intentId);
-    if (!mysqli_stmt_execute($intentUpdate)) throw new RuntimeException('intent_capture_update_failed');
-
-    $state = mysqli_prepare($db, "INSERT INTO m_order_state_events
-      (order_ref,from_status,to_status,reason,actor_type,payment_event_id)
-      VALUES (?,'','paid','verified_capture','payment',?)");
     $paymentEventId = (int)$event['id'];
-    mysqli_stmt_bind_param($state, 'si', $orderInput['ref'], $paymentEventId);
-    if (!mysqli_stmt_execute($state)) throw new RuntimeException('state_event_insert_failed');
+    $settled = payment_intent_settle_tx($db, $intent, [
+      'provider'=>'paypal',
+      'captured'=>(string)$details['amount'],
+      'capture_id'=>$captureId,
+      'paypal_order_id'=>$providerOrderId,
+      'paypal_capture_id'=>$captureId,
+      'payment_event_id'=>$paymentEventId,
+      'state_reason'=>'verified_capture',
+    ]);
     payment_event_finish($db, $paymentEventId, 'processed', 'verified_capture');
 
     if (!mysqli_commit($db)) throw new RuntimeException('capture_commit_failed');
@@ -499,19 +630,8 @@ function payment_finalize_capture(
     return ['ok'=>false,'code'=>$error->getMessage()];
   }
 
-  order_post_create($orderInput, $order);
-  @include_once __DIR__.'/commission.php';
-  if (function_exists('commission_capture')) @commission_capture($order['ref']);
-  if (filter_var($orderInput['email'], FILTER_VALIDATE_EMAIL)) {
-    @queue_order_confirmation($orderInput['email'], $orderInput['name'], $order['ref'], $cart['items'], $cart, true);
-    $mailer = mailer_db();
-    if ($mailer) {
-      $recovered = mysqli_prepare($mailer, "UPDATE m_carts SET status='recovered' WHERE email=?");
-      mysqli_stmt_bind_param($recovered, 's', $orderInput['email']);
-      @mysqli_stmt_execute($recovered);
-    }
-  }
-  return ['ok'=>true,'ref'=>$order['ref'],'duplicate'=>false];
+  payment_after_settle($settled['order_input'], $settled['order'], $settled['cart']);
+  return ['ok'=>true,'ref'=>$settled['order']['ref'],'duplicate'=>false];
 }
 
 function payment_record_unmatched_event(
@@ -519,12 +639,13 @@ function payment_record_unmatched_event(
   string $eventType,
   array $details,
   string $payloadHash,
-  string $detailCode
+  string $detailCode,
+  string $provider='paypal'
 ): bool {
   $db = orders_db();
   if (!$db || !mysqli_begin_transaction($db)) return false;
   try {
-    $event = payment_event_insert_safe($db, $eventId, $eventType, $details, $payloadHash);
+    $event = payment_event_insert_safe($db, $eventId, $eventType, $details, $payloadHash, $provider);
     if ($event['conflict']) {
       mysqli_rollback($db);
       return false;
@@ -540,6 +661,55 @@ function payment_record_unmatched_event(
     @mysqli_rollback($db);
     return false;
   }
+}
+
+/* Project a validated refund onto a locked order inside the caller's transaction: the
+   adjustment row, order totals and status, the state event, stock (full refunds), the
+   compensation reversal and, for orders paid partly from earnings, the earnings part. */
+function payment_refund_project_tx(
+  mysqli $db,
+  array $order,
+  string $provider,
+  string $eventId,
+  string $adjustmentId,
+  float $refund,
+  string $currency,
+  bool $isFull,
+  int $paymentEventId,
+  array $options=[]
+): string {
+  $orderRef = (string)$order['ref'];
+  $kind = $isFull ? 'refund_full' : 'refund_partial';
+  $adjustment = mysqli_prepare($db, "INSERT INTO m_payment_adjustments
+    (order_ref,provider,provider_event_id,provider_adjustment_id,kind,amount,currency,outcome)
+    VALUES (?,?,?,?,?,?,?,'recorded')");
+  if (!$adjustment) throw new RuntimeException('refund_adjustment_prepare_failed');
+  mysqli_stmt_bind_param($adjustment, 'sssssds', $orderRef, $provider, $eventId, $adjustmentId, $kind, $refund, $currency);
+  if (!mysqli_stmt_execute($adjustment)) throw new RuntimeException('refund_adjustment_insert_failed');
+
+  $paymentStatus = $isFull ? 'refunded' : 'partially_refunded';
+  $orderStatus = $isFull ? 'refunded' : (string)$order['status'];
+  $update = mysqli_prepare($db, 'UPDATE m_orders SET
+    amount_refunded=amount_refunded+?,payment_status=?,status=?,row_version=row_version+1
+    WHERE id=?');
+  $rowId = (int)$order['id'];
+  mysqli_stmt_bind_param($update, 'dssi', $refund, $paymentStatus, $orderStatus, $rowId);
+  if (!mysqli_stmt_execute($update)) throw new RuntimeException('refund_order_update_failed');
+
+  $reason = substr((string)($options['reason'] ?? 'provider_refund'), 0, 80);
+  $actorType = substr((string)($options['actor_type'] ?? 'payment'), 0, 32);
+  $actorId = substr((string)($options['actor_id'] ?? ''), 0, 110);
+  $state = mysqli_prepare($db, "INSERT INTO m_order_state_events
+    (order_ref,from_status,to_status,reason,actor_type,actor_id,payment_event_id)
+    VALUES (?,?,?,?,?,?,?)");
+  $fromStatus = (string)$order['status'];
+  mysqli_stmt_bind_param($state, 'ssssssi', $orderRef, $fromStatus, $orderStatus, $reason, $actorType, $actorId, $paymentEventId);
+  if (!mysqli_stmt_execute($state)) throw new RuntimeException('refund_state_event_failed');
+  if ($isFull) inventory_restock_tx($db, $order);
+  compensation_reverse_order_tx($db, $order, $refund, $adjustmentId, $isFull);
+  $earningsPart = round((float)($options['earnings_part'] ?? 0), 2);
+  if ($earningsPart > 0) earnings_return_tx($db, $orderRef, $earningsPart, $adjustmentId, $actorId !== '' ? $actorId : 'system');
+  return $kind;
 }
 
 function payment_reconcile_refund(
@@ -614,40 +784,8 @@ function payment_reconcile_refund(
     $refundMinor = payment_minor_units($amount);
     $refund = ($refundMinor ?? 0) / 100;
     $orderRef = (string)$order['ref'];
-    $kind = $isFull ? 'refund_full' : 'refund_partial';
-    $adjustment = mysqli_prepare($db, "INSERT INTO m_payment_adjustments
-      (order_ref,provider,provider_event_id,provider_adjustment_id,kind,amount,currency,outcome)
-      VALUES (?,'paypal',?,?,?,?,?,'recorded')");
-    mysqli_stmt_bind_param(
-      $adjustment,
-      'ssssds',
-      $orderRef,
-      $eventId,
-      $adjustmentId,
-      $kind,
-      $refund,
-      $currency
-    );
-    if (!mysqli_stmt_execute($adjustment)) throw new RuntimeException('refund_adjustment_insert_failed');
-
-    $paymentStatus = $isFull ? 'refunded' : 'partially_refunded';
-    $orderStatus = $isFull ? 'refunded' : (string)$order['status'];
-    $update = mysqli_prepare($db, 'UPDATE m_orders SET
-      amount_refunded=amount_refunded+?,payment_status=?,status=?,row_version=row_version+1
-      WHERE id=?');
-    $rowId = (int)$order['id'];
-    mysqli_stmt_bind_param($update, 'dssi', $refund, $paymentStatus, $orderStatus, $rowId);
-    if (!mysqli_stmt_execute($update)) throw new RuntimeException('refund_order_update_failed');
-
-    $state = mysqli_prepare($db, "INSERT INTO m_order_state_events
-      (order_ref,from_status,to_status,reason,actor_type,payment_event_id)
-      VALUES (?,?,?,'provider_refund','payment',?)");
-    $fromStatus = (string)$order['status'];
     $paymentEventId = (int)$event['id'];
-    mysqli_stmt_bind_param($state, 'sssi', $orderRef, $fromStatus, $orderStatus, $paymentEventId);
-    if (!mysqli_stmt_execute($state)) throw new RuntimeException('refund_state_event_failed');
-    if ($isFull) inventory_restock_tx($db, $order);
-    compensation_reverse_order_tx($db, $order, $refund, $adjustmentId, $isFull);
+    $kind = payment_refund_project_tx($db, $order, 'paypal', $eventId, $adjustmentId, $refund, $currency, $isFull, $paymentEventId);
     payment_event_finish($db, $paymentEventId, 'processed', $kind);
     if (!mysqli_commit($db)) throw new RuntimeException('refund_commit_failed');
   } catch (Throwable $error) {
@@ -656,6 +794,211 @@ function payment_reconcile_refund(
   }
 
   return ['ok'=>true,'action'=>$kind,'ref'=>$orderRef];
+}
+
+/* Record a refund that did not come through PayPal: a Paystack refund the provider accepted,
+   a bank refund an operator sent, or earnings returned to a Brand Partner. $adjustmentId is
+   the idempotency key (provider refund id, or a reference derived from the financial action);
+   $earningsPart is the share returned to the earnings balance. */
+function payment_refund_apply(
+  mysqli $db,
+  string $orderRef,
+  string $provider,
+  string $adjustmentId,
+  string $eventId,
+  string $eventType,
+  string $amount,
+  string $currency,
+  float $earningsPart,
+  string $actorId,
+  string $payloadHash=''
+): array {
+  $adjustmentId = substr(trim($adjustmentId), 0, 80);
+  $currency = strtoupper(trim($currency));
+  if ($orderRef === '' || $adjustmentId === '' || !in_array($provider, ['paystack','bank_transfer','manual_verified','earnings'], true)) {
+    return ['ok'=>false,'action'=>'manual_review','code'=>'refund_identifiers_missing'];
+  }
+  $details = ['order_id'=>$orderRef,'capture_id'=>$adjustmentId,'amount'=>$amount,'currency'=>$currency];
+  if ($payloadHash === '') $payloadHash = hash('sha256', implode('|', [$orderRef, $provider, $adjustmentId, $amount, $currency, number_format($earningsPart, 2, '.', '')]));
+  if (!mysqli_begin_transaction($db)) return ['ok'=>false,'action'=>'retry','code'=>'transaction_start_failed'];
+  try {
+    $event = payment_event_insert_safe($db, $eventId, $eventType, $details, $payloadHash, $provider);
+    if ($event['conflict']) {
+      mysqli_commit($db);
+      return ['ok'=>false,'action'=>'manual_review','code'=>'provider_event_conflict'];
+    }
+    if (!$event['inserted']) {
+      mysqli_commit($db);
+      return ['ok'=>true,'action'=>'duplicate','ref'=>$orderRef];
+    }
+    $orderStmt = mysqli_prepare($db, 'SELECT * FROM m_orders WHERE ref=? LIMIT 1 FOR UPDATE');
+    mysqli_stmt_bind_param($orderStmt, 's', $orderRef);
+    if (!mysqli_stmt_execute($orderStmt)) throw new RuntimeException('refund_order_lookup_failed');
+    $order = mysqli_fetch_assoc(mysqli_stmt_get_result($orderStmt));
+    if (!$order || !hash_equals((string)$order['payment_provider'], $provider)) {
+      payment_event_finish($db, (int)$event['id'], 'manual_review', 'refund_order_not_found');
+      mysqli_commit($db);
+      return ['ok'=>false,'action'=>'manual_review','code'=>'refund_order_not_found'];
+    }
+    $appliedStmt = mysqli_prepare($db, 'SELECT id FROM m_payment_adjustments WHERE provider=? AND provider_adjustment_id=? LIMIT 1 FOR UPDATE');
+    mysqli_stmt_bind_param($appliedStmt, 'ss', $provider, $adjustmentId);
+    if (!mysqli_stmt_execute($appliedStmt)) throw new RuntimeException('refund_adjustment_lookup_failed');
+    if (mysqli_fetch_assoc(mysqli_stmt_get_result($appliedStmt))) {
+      payment_event_finish($db, (int)$event['id'], 'duplicate', 'refund_adjustment_already_applied');
+      mysqli_commit($db);
+      return ['ok'=>true,'action'=>'duplicate','ref'=>$orderRef];
+    }
+    [$valid, $code, $isFull] = payment_refund_validate((string)$order['amount_captured'], (string)$order['amount_refunded'], $amount, (string)$order['currency'], $currency);
+    if (!$valid) {
+      payment_event_finish($db, (int)$event['id'], 'manual_review', $code);
+      mysqli_commit($db);
+      return ['ok'=>false,'action'=>'manual_review','code'=>$code];
+    }
+    $refund = (payment_minor_units($amount) ?? 0) / 100;
+    $paymentEventId = (int)$event['id'];
+    $kind = payment_refund_project_tx($db, $order, $provider, $eventId, $adjustmentId, $refund, $currency, $isFull, $paymentEventId, [
+      'reason'=>'refund_'.$provider,
+      'actor_type'=>'admin',
+      'actor_id'=>$actorId,
+      'earnings_part'=>$earningsPart,
+    ]);
+    payment_event_finish($db, $paymentEventId, 'processed', $kind);
+    if (!mysqli_commit($db)) throw new RuntimeException('refund_commit_failed');
+  } catch (Throwable $error) {
+    @mysqli_rollback($db);
+    return ['ok'=>false,'action'=>'retry','code'=>$error->getMessage()];
+  }
+  return ['ok'=>true,'action'=>$kind,'ref'=>$orderRef];
+}
+
+/* How a refund of $amount splits between the payment method and the earnings balance.
+   The card/bank part is refunded first; the earnings part only once that is used up. */
+function payment_refund_split(mysqli $db, array $order, string $amount): ?array {
+  $requested = payment_minor_units($amount);
+  $captured = payment_minor_units((string)$order['amount_captured']);
+  $refunded = payment_minor_units((string)$order['amount_refunded']);
+  if ($requested === null || $captured === null || $refunded === null || $requested <= 0) return null;
+  $earnings = earnings_payment_for($db, (string)$order['ref']);
+  $earningsTotal = 0; $earningsReturned = 0;
+  if ($earnings && in_array($earnings['status'], ['applied','partially_returned','returned'], true)) {
+    $earningsTotal = payment_minor_units((string)$earnings['local_amount']) ?? 0;
+    $earningsReturned = payment_minor_units((string)$earnings['local_returned']) ?? 0;
+  }
+  $providerTotal = $captured - $earningsTotal;
+  $providerRefunded = max(0, $refunded - $earningsReturned);
+  $providerAvailable = max(0, $providerTotal - $providerRefunded);
+  $earningsAvailable = max(0, $earningsTotal - $earningsReturned);
+  if ($requested > $providerAvailable + $earningsAvailable) return null;
+  $providerPart = min($requested, $providerAvailable);
+  $earningsPart = $requested - $providerPart;
+  return ['provider'=>$providerPart / 100, 'earnings'=>$earningsPart / 100, 'provider_minor'=>$providerPart, 'earnings_minor'=>$earningsPart];
+}
+
+/* Execute an approved refund for an order not paid through PayPal. The executing operator
+   must differ from the requester. Paystack: refunded through the API. Bank transfer and
+   manually verified payments: the operator records the reference of the bank refund they
+   sent. The earnings part goes back to the Brand Partner's balance. */
+function payment_refund_execute_action(mysqli $db, int $actionId, string $operatorId, string $manualReference=''): array {
+  $operatorId = substr(trim($operatorId), 0, 110);
+  $manualReference = substr(trim($manualReference), 0, 190);
+  if ($actionId <= 0 || $operatorId === '') return ['ok'=>false,'message'=>'Financial action not found.'];
+  $action = null; $order = null; $split = null; $provider = '';
+  if (!mysqli_begin_transaction($db)) return ['ok'=>false,'message'=>'Could not start refund execution.'];
+  try {
+    $stmt = mysqli_prepare($db, "SELECT * FROM m_financial_actions WHERE id=? AND status='approved' LIMIT 1 FOR UPDATE");
+    mysqli_stmt_bind_param($stmt, 'i', $actionId);
+    mysqli_stmt_execute($stmt);
+    $action = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    if (!$action) throw new RuntimeException('Only an approved action can be executed.');
+    if (hash_equals((string)$action['requested_by'], $operatorId)) throw new RuntimeException('Maker-checker blocked: the requester cannot execute the refund.');
+    $orderStmt = mysqli_prepare($db, 'SELECT * FROM m_orders WHERE ref=? LIMIT 1 FOR UPDATE');
+    $orderRef = (string)$action['order_ref'];
+    mysqli_stmt_bind_param($orderStmt, 's', $orderRef);
+    mysqli_stmt_execute($orderStmt);
+    $order = mysqli_fetch_assoc(mysqli_stmt_get_result($orderStmt));
+    if (!$order) throw new RuntimeException('Order not found.');
+    $provider = (string)$order['payment_provider'];
+    if ($provider === 'paypal') throw new RuntimeException('PayPal orders are refunded through PayPal execution.');
+    if (!in_array($provider, ['paystack','bank_transfer','manual_verified','earnings'], true)) throw new RuntimeException('This order has no refundable payment method.');
+    $split = payment_refund_split($db, $order, (string)$action['requested_amount']);
+    if (!$split) throw new RuntimeException('The refund exceeds what is left to refund on this order.');
+    if ($split['provider_minor'] > 0 && $provider === 'paystack') {
+      if (!function_exists('paystack_secret_key') || paystack_secret_key() === '') throw new RuntimeException('PAYSTACK_SECRET_KEY is required before a Paystack refund can run.');
+      if (!preg_match('/^[0-9]{1,30}$/', (string)($order['provider_transaction_id'] ?? ''))) throw new RuntimeException('Order has no Paystack transaction to refund.');
+    }
+    if ($split['provider_minor'] > 0 && in_array($provider, ['bank_transfer','manual_verified'], true) && strlen(manual_reference_normalize($manualReference)) < 6) {
+      throw new RuntimeException('Send the bank refund first, then enter its bank reference (at least 6 letters or digits).');
+    }
+    $channel = $split['provider_minor'] > 0 ? ($provider === 'paystack' ? 'paystack' : 'manual') : 'earnings';
+    $providerAmount = $split['provider'];
+    $earningsAmount = $split['earnings'];
+    $claim = mysqli_prepare($db, "UPDATE m_financial_actions SET status='executing',executed_by=?,execution_attempts=execution_attempts+1,execution_error='',refund_channel=?,provider_amount=?,earnings_amount=?,manual_refund_reference=?,row_version=row_version+1 WHERE id=? AND status='approved'");
+    mysqli_stmt_bind_param($claim, 'ssddsi', $operatorId, $channel, $providerAmount, $earningsAmount, $manualReference, $actionId);
+    mysqli_stmt_execute($claim);
+    if (mysqli_stmt_affected_rows($claim) !== 1) throw new RuntimeException('Refund execution was already claimed.');
+    if (!mysqli_commit($db)) throw new RuntimeException('Could not claim the refund.');
+  } catch (Throwable $e) {
+    @mysqli_rollback($db);
+    return ['ok'=>false,'message'=>$e->getMessage()];
+  }
+
+  $actionRef = (string)$action['action_ref'];
+  $currency = (string)$action['currency'];
+  $amount = number_format((float)$action['requested_amount'], 2, '.', '');
+  $providerRef = '';
+  if ($split['provider_minor'] > 0 && $provider === 'paystack') {
+    $response = paystack_refund((string)$order['provider_transaction_id'], number_format($split['provider'], 2, '.', ''), $currency, 'Upward refund '.$actionRef);
+    $refundId = (string)($response['data']['id'] ?? '');
+    if (!$response['ok'] || !preg_match('/^[0-9]{1,30}$/', $refundId)) {
+      $status = (int)($response['status'] ?? 0);
+      $detail = substr('paystack: '.($response['message'] ?: 'refund_failed'), 0, 500);
+      if ($status >= 400 && $status < 500) {
+        /* Paystack refused the request: nothing moved, so the action may be retried. */
+        $restore = mysqli_prepare($db, "UPDATE m_financial_actions SET status='approved',execution_error=?,row_version=row_version+1 WHERE id=? AND status='executing'");
+        mysqli_stmt_bind_param($restore, 'si', $detail, $actionId);
+        mysqli_stmt_execute($restore);
+        return ['ok'=>false,'message'=>'Paystack refused the refund; nothing moved: '.$detail];
+      }
+      $review = mysqli_prepare($db, "UPDATE m_financial_actions SET status='manual_review',execution_error=?,row_version=row_version+1 WHERE id=? AND status='executing'");
+      $unknown = 'provider_outcome_unknown: '.$detail;
+      mysqli_stmt_bind_param($review, 'si', $unknown, $actionId);
+      mysqli_stmt_execute($review);
+      return ['ok'=>false,'message'=>'Paystack did not confirm the refund. Check the Paystack dashboard before doing anything else. Do not retry.'];
+    }
+    $providerRef = $refundId;
+    $adjustmentId = 'PSR-'.$refundId;
+    $eventId = 'refund:'.$refundId;
+    $eventType = 'PAYSTACK.REFUND.ACCEPTED';
+  } elseif ($split['provider_minor'] > 0) {
+    $providerRef = $manualReference;
+    $adjustmentId = 'MAN-'.$actionRef;
+    $eventId = 'manual-refund:'.$actionRef;
+    $eventType = 'MANUAL.REFUND.SENT';
+  } else {
+    $providerRef = 'earnings:'.$actionRef;
+    $adjustmentId = 'EARN-'.$actionRef;
+    $eventId = 'earnings-refund:'.$actionRef;
+    $eventType = 'EARNINGS.REFUND.RETURNED';
+  }
+  $result = payment_refund_apply($db, (string)$order['ref'], $provider, $adjustmentId, $eventId, $eventType, $amount, $currency, (float)$split['earnings'], $operatorId);
+  if (in_array((string)($result['action'] ?? ''), ['refund_full','refund_partial','duplicate'], true)) {
+    $done = mysqli_prepare($db, "UPDATE m_financial_actions SET status='executed',provider_ref=?,executed_at=NOW(),execution_error='',row_version=row_version+1 WHERE id=? AND status='executing'");
+    mysqli_stmt_bind_param($done, 'si', $providerRef, $actionId);
+    mysqli_stmt_execute($done);
+    $parts = [];
+    if ($split['provider_minor'] > 0) $parts[] = ($provider === 'paystack' ? 'Paystack refunded ' : 'bank refund recorded for ').money_in((float)$split['provider'], $currency);
+    if ($split['earnings_minor'] > 0) $parts[] = money_in((float)$split['earnings'], $currency).' returned to the Brand Partner earnings balance';
+    return ['ok'=>true,'message'=>'Refund executed: '.implode('; ', $parts).'. Order, stock and compensation were reconciled.'];
+  }
+  $review = mysqli_prepare($db, "UPDATE m_financial_actions SET status='manual_review',provider_ref=?,execution_error=?,row_version=row_version+1 WHERE id=? AND status='executing'");
+  $error = substr('reconciliation_failed: '.(string)($result['code'] ?? ''), 0, 500);
+  mysqli_stmt_bind_param($review, 'ssi', $providerRef, $error, $actionId);
+  mysqli_stmt_execute($review);
+  return ['ok'=>false,'message'=>($provider === 'paystack' ? 'Paystack accepted the refund, but' : 'The refund was recorded, but').' local reconciliation needs manual review. Do not retry.'];
+}
+
+function manual_reference_normalize(string $value): string {
+  return strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', trim($value)));
 }
 
 function payment_reconcile_dispute(
@@ -717,4 +1060,227 @@ function payment_reconcile_dispute(
     @mysqli_rollback($db);
     return ['ok'=>false,'action'=>'retry'];
   }
+}
+
+/* ---- Pay from earnings --------------------------------------------------------------------
+   A signed-in Business Center partner may spend their available commission balance
+   (m_compensation_balances, in points) on an order. Points convert to the order currency at
+   the order country's commission rate. No second operator is needed for self-spend; every
+   movement is written to m_compensation_ledger and m_earnings_payments, and a refund returns
+   the earnings part to the balance. */
+
+function earnings_checkout_enabled(): bool {
+  return payment_setting_flag('payments.earnings_checkout_enabled');
+}
+
+function earnings_available_points(mysqli $db, string $participantId): float {
+  if ($participantId === '') return 0.0;
+  $stmt = mysqli_prepare($db, 'SELECT available FROM m_compensation_balances WHERE participant_id=? LIMIT 1');
+  if (!$stmt) return 0.0;
+  mysqli_stmt_bind_param($stmt, 's', $participantId);
+  if (!mysqli_stmt_execute($stmt)) return 0.0;
+  $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+  return max(0.0, round((float)($row['available'] ?? 0), 2));
+}
+
+/* What the partner's balance can pay on an order of $total in $currency. The order currency
+   must be the country's currency, because the commission rate is local money per point.
+   Returns null when earnings cannot be used. */
+function earnings_checkout_quote(mysqli $db, string $participantId, array $country, float $total, string $currency): ?array {
+  $participantId = substr(trim($participantId), 0, 110);
+  $currency = strtoupper(trim($currency));
+  $rate = round((float)($country['commission_rate'] ?? 0), 4);
+  $totalMinor = payment_minor_units(number_format($total, 2, '.', ''));
+  if (!earnings_checkout_enabled() || $participantId === '' || $rate <= 0 || $totalMinor === null || $totalMinor <= 0) return null;
+  if ($currency === '' || strtoupper((string)($country['currency'] ?? '')) !== $currency) return null;
+  $availablePoints = earnings_available_points($db, $participantId);
+  $availablePointsCents = (int)round($availablePoints * 100);
+  /* local minor units = points cents x rate; floor so the balance is never overstated. */
+  $availableMinor = (int)floor($availablePointsCents * $rate + 1e-6);
+  $applyMinor = min($totalMinor, $availableMinor);
+  $applyPointsCents = $applyMinor > 0 ? (int)ceil($applyMinor / $rate - 1e-6) : 0;
+  if ($applyPointsCents > $availablePointsCents) {
+    $applyPointsCents = $availablePointsCents;
+    $applyMinor = (int)floor($applyPointsCents * $rate + 1e-6);
+  }
+  return [
+    'participant_id' => $participantId,
+    'country_code' => strtoupper((string)($country['country_code'] ?? '')),
+    'commission_rate' => $rate,
+    'currency' => $currency,
+    'available_points' => $availablePoints,
+    'available_local' => $availableMinor / 100,
+    'apply_local' => $applyMinor / 100,
+    'apply_points' => $applyPointsCents / 100,
+    'remainder' => ($totalMinor - $applyMinor) / 100,
+    'covers_total' => $applyMinor === $totalMinor && $applyMinor > 0,
+  ];
+}
+
+function earnings_payment_for(mysqli $db, string $orderRef, bool $forUpdate=false): ?array {
+  $sql = 'SELECT * FROM m_earnings_payments WHERE order_ref=? LIMIT 1'.($forUpdate ? ' FOR UPDATE' : '');
+  $stmt = mysqli_prepare($db, $sql);
+  if (!$stmt) return null;
+  mysqli_stmt_bind_param($stmt, 's', $orderRef);
+  if (!mysqli_stmt_execute($stmt)) return null;
+  return mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)) ?: null;
+}
+
+/* One balance movement plus its immutable ledger row. Deltas are in points. */
+function earnings_ledger_tx(mysqli $db, string $entryRef, string $participantId, string $eventType, float $amount, float $availableDelta, float $reservedDelta, float $liabilityDelta, float $paidDelta, string $operator, string $related=''): void {
+  $balance = mysqli_prepare($db, 'SELECT currency FROM m_compensation_balances WHERE participant_id=? LIMIT 1 FOR UPDATE');
+  mysqli_stmt_bind_param($balance, 's', $participantId);
+  if (!mysqli_stmt_execute($balance)) throw new RuntimeException('earnings_balance_lock_failed');
+  $row = mysqli_fetch_assoc(mysqli_stmt_get_result($balance));
+  if (!$row) throw new RuntimeException('earnings_balance_missing');
+  $update = mysqli_prepare($db, 'UPDATE m_compensation_balances SET available=available+?,reserved=reserved+?,lifetime_paid=lifetime_paid+?,row_version=row_version+1
+    WHERE participant_id=? AND available+?>=-0.0001 AND reserved+?>=-0.0001');
+  mysqli_stmt_bind_param($update, 'dddsdd', $availableDelta, $reservedDelta, $paidDelta, $participantId, $availableDelta, $reservedDelta);
+  if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) throw new RuntimeException('earnings_balance_insufficient');
+  $currency = strtoupper((string)$row['currency']) ?: 'USD';
+  $empty = '';
+  $zero = 0.0;
+  $operator = substr($operator, 0, 110);
+  $ledger = mysqli_prepare($db, 'INSERT INTO m_compensation_ledger (entry_ref,award_ref,period_ref,participant_id,event_type,amount,held_delta,available_delta,reserved_delta,liability_delta,currency,related_entry_ref,operator_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+  mysqli_stmt_bind_param($ledger, 'sssssdddddsss', $entryRef, $empty, $empty, $participantId, $eventType, $amount, $zero, $availableDelta, $reservedDelta, $liabilityDelta, $currency, $related, $operator);
+  if (!mysqli_stmt_execute($ledger)) throw new RuntimeException('earnings_ledger_insert_failed');
+}
+
+/* Hold the quoted points for an order that the remainder method will settle later. */
+function earnings_reserve_tx(mysqli $db, string $orderRef, array $quote, string $currency): void {
+  $participant = (string)($quote['participant_id'] ?? '');
+  $points = round((float)($quote['apply_points'] ?? 0), 2);
+  $local = round((float)($quote['apply_local'] ?? 0), 2);
+  $rate = (float)($quote['commission_rate'] ?? 0);
+  $personRef = substr((string)($quote['person_ref'] ?? ''), 0, 40);
+  if ($participant === '' || $points <= 0 || $local <= 0 || $rate <= 0 || strtoupper((string)($quote['currency'] ?? '')) !== strtoupper($currency)) {
+    throw new RuntimeException('earnings_quote_invalid');
+  }
+  $entryRef = compensation_ref('LEDGER', 'EARNPAY', $orderRef, 'reserved');
+  earnings_ledger_tx($db, $entryRef, $participant, 'earnings_checkout_reserved', $points, -$points, $points, 0.0, 0.0, 'member:'.$participant, $orderRef);
+  $insert = mysqli_prepare($db, "INSERT INTO m_earnings_payments (order_ref,participant_id,person_ref,points,commission_rate,local_amount,currency,status) VALUES (?,?,?,?,?,?,?,'reserved')");
+  mysqli_stmt_bind_param($insert, 'sssddds', $orderRef, $participant, $personRef, $points, $rate, $local, $currency);
+  if (!mysqli_stmt_execute($insert)) throw new RuntimeException('earnings_payment_insert_failed');
+}
+
+/* The remainder was paid: the reserved points are spent. */
+function earnings_consume_tx(mysqli $db, string $orderRef, string $actor): float {
+  $row = earnings_payment_for($db, $orderRef, true);
+  if (!$row || $row['status'] !== 'reserved') throw new RuntimeException('earnings_reservation_not_held');
+  $points = round((float)$row['points'], 2);
+  $entryRef = compensation_ref('LEDGER', 'EARNPAY', $orderRef, 'applied');
+  earnings_ledger_tx($db, $entryRef, (string)$row['participant_id'], 'earnings_checkout_applied', $points, 0.0, -$points, -$points, $points, $actor, $orderRef);
+  $id = (int)$row['id'];
+  $update = mysqli_prepare($db, "UPDATE m_earnings_payments SET status='applied' WHERE id=? AND status='reserved'");
+  mysqli_stmt_bind_param($update, 'i', $id);
+  if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) throw new RuntimeException('earnings_apply_failed');
+  return (float)$row['local_amount'];
+}
+
+/* The order was never paid: reserved points go back to the available balance. No-op when
+   nothing is reserved for the order. */
+function earnings_release_tx(mysqli $db, string $orderRef, string $reason): void {
+  $row = earnings_payment_for($db, $orderRef, true);
+  if (!$row || $row['status'] !== 'reserved') return;
+  $points = round((float)$row['points'], 2);
+  $entryRef = compensation_ref('LEDGER', 'EARNPAY', $orderRef, 'released');
+  earnings_ledger_tx($db, $entryRef, (string)$row['participant_id'], 'earnings_checkout_released', $points, $points, -$points, 0.0, 0.0, 'system:'.substr($reason, 0, 60), $orderRef);
+  $id = (int)$row['id'];
+  $update = mysqli_prepare($db, "UPDATE m_earnings_payments SET status='released' WHERE id=? AND status='reserved'");
+  mysqli_stmt_bind_param($update, 'i', $id);
+  if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) throw new RuntimeException('earnings_release_failed');
+}
+
+/* A refund returns $local (order currency) of the earnings part to the balance. */
+function earnings_return_tx(mysqli $db, string $orderRef, float $local, string $adjustmentId, string $actor): void {
+  $row = earnings_payment_for($db, $orderRef, true);
+  if (!$row || !in_array($row['status'], ['applied','partially_returned'], true)) throw new RuntimeException('earnings_payment_not_returnable');
+  $localMinor = payment_minor_units(number_format($local, 2, '.', '')) ?? 0;
+  $totalMinor = payment_minor_units((string)$row['local_amount']) ?? 0;
+  $returnedMinor = payment_minor_units((string)$row['local_returned']) ?? 0;
+  if ($localMinor <= 0 || $returnedMinor + $localMinor > $totalMinor) throw new RuntimeException('earnings_return_exceeds_payment');
+  $pointsTotal = (int)round((float)$row['points'] * 100);
+  $pointsReturned = (int)round((float)$row['points_returned'] * 100);
+  $remainingPoints = $pointsTotal - $pointsReturned;
+  $points = $returnedMinor + $localMinor === $totalMinor
+    ? $remainingPoints
+    : min($remainingPoints, (int)round($localMinor / (float)$row['commission_rate']));
+  $points = max(0, $points) / 100;
+  $entryRef = compensation_ref('LEDGER', 'EARNPAY', $orderRef, 'returned', $adjustmentId);
+  earnings_ledger_tx($db, $entryRef, (string)$row['participant_id'], 'earnings_checkout_returned', $points, $points, 0.0, $points, -$points, $actor, $orderRef);
+  $full = $returnedMinor + $localMinor === $totalMinor;
+  $status = $full ? 'returned' : 'partially_returned';
+  $localValue = $localMinor / 100;
+  $id = (int)$row['id'];
+  $update = mysqli_prepare($db, 'UPDATE m_earnings_payments SET local_returned=local_returned+?,points_returned=points_returned+?,status=? WHERE id=?');
+  mysqli_stmt_bind_param($update, 'ddsi', $localValue, $points, $status, $id);
+  if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) throw new RuntimeException('earnings_return_update_failed');
+}
+
+/* The whole order is paid from earnings: one transaction writes the paid order, takes the
+   stock, spends the points and records compensation facts and the audit trail. */
+function earnings_pay_order_in_full(array $totals, array $customer, array $quote, string $currency): array {
+  $db = orders_db();
+  if (!$db) return ['ok'=>false,'code'=>'database_unavailable'];
+  $currency = strtoupper(trim($currency));
+  $totalMinor = payment_minor_units($totals['total'] ?? null);
+  if (empty($quote['covers_total']) || $totalMinor === null || payment_minor_units($quote['apply_local'] ?? null) !== $totalMinor || strtoupper((string)$quote['currency']) !== $currency) {
+    return ['ok'=>false,'code'=>'earnings_do_not_cover_total'];
+  }
+  $participant = (string)$quote['participant_id'];
+  $points = round((float)$quote['apply_points'], 2);
+  $orderRef = order_ref();
+  $customer['email'] = strtolower(trim((string)($customer['email'] ?? '')));
+  if (!isset($customer['ambassador_ref'])) $customer['ambassador_ref'] = substr((string)($_SESSION['mref'] ?? ''), 0, 40);
+  $attribution = function_exists('attribution') ? attribution() : [];
+  $total = $totalMinor / 100;
+  $orderInput = payment_order_input_from_snapshot($orderRef, $totals, $customer, is_array($attribution) ? $attribution : [], 'earnings', $total);
+  if (!mysqli_begin_transaction($db)) return ['ok'=>false,'code'=>'transaction_start_failed'];
+  try {
+    $order = order_insert($db, $orderInput, $orderRef);
+    if (!$order) throw new RuntimeException('order_insert_failed');
+    $orderId = (int)$order['id'];
+    $combined = [];
+    foreach (($totals['items'] ?? []) as $item) {
+      $productId = (int)($item['product_id'] ?? 0); $qty = (int)($item['qty'] ?? 0);
+      if ($productId <= 0 || $qty <= 0 || $qty > 100) throw new RuntimeException('inventory_item_invalid');
+      $combined[$productId] = ($combined[$productId] ?? 0) + $qty;
+    }
+    if (!$combined) throw new RuntimeException('inventory_empty');
+    ksort($combined, SORT_NUMERIC);
+    foreach ($combined as $productId => $qty) {
+      $decrement = mysqli_prepare($db, 'UPDATE eshop_products SET qty=CAST(qty AS SIGNED)-? WHERE product_id=? AND CAST(qty AS SIGNED)>=?');
+      mysqli_stmt_bind_param($decrement, 'iii', $qty, $productId, $qty);
+      if (!mysqli_stmt_execute($decrement) || mysqli_stmt_affected_rows($decrement) !== 1) throw new RuntimeException('inventory_unavailable');
+    }
+    $entryRef = compensation_ref('LEDGER', 'EARNPAY', $orderRef, 'applied');
+    earnings_ledger_tx($db, $entryRef, $participant, 'earnings_checkout_applied', $points, -$points, 0.0, -$points, $points, 'member:'.$participant, $orderRef);
+    $rate = (float)$quote['commission_rate'];
+    $personRef = substr((string)($quote['person_ref'] ?? ''), 0, 40);
+    $insert = mysqli_prepare($db, "INSERT INTO m_earnings_payments (order_ref,participant_id,person_ref,points,commission_rate,local_amount,currency,status) VALUES (?,?,?,?,?,?,?,'applied')");
+    mysqli_stmt_bind_param($insert, 'sssddds', $orderRef, $participant, $personRef, $points, $rate, $total, $currency);
+    if (!mysqli_stmt_execute($insert)) throw new RuntimeException('earnings_payment_insert_failed');
+    $reference = 'EARN-'.$orderRef;
+    $update = mysqli_prepare($db, "UPDATE m_orders SET currency=?,amount_expected=?,amount_captured=?,payment_provider='earnings',payment_status='captured',payment_reference=?,paid_at=NOW(),stock_applied=1 WHERE id=?");
+    mysqli_stmt_bind_param($update, 'sddsi', $currency, $total, $total, $reference, $orderId);
+    if (!mysqli_stmt_execute($update)) throw new RuntimeException('order_payment_update_failed');
+    payment_order_apply_checkout_fields_tx($db, $orderId, $customer);
+    $eventRef = 'earnings:'.$orderRef;
+    $details = ['order_id'=>$orderRef, 'capture_id'=>$entryRef, 'amount'=>number_format($total, 2, '.', ''), 'currency'=>$currency];
+    $event = payment_event_insert_safe($db, $eventRef, 'EARNINGS.PAYMENT.APPLIED', $details, hash('sha256', $orderRef.'|'.$participant.'|'.number_format($points, 2, '.', '')), 'earnings');
+    if (!$event['inserted']) throw new RuntimeException('earnings_event_conflict');
+    $paymentEventId = (int)$event['id'];
+    $actor = substr('member:'.$participant, 0, 110);
+    $state = mysqli_prepare($db, "INSERT INTO m_order_state_events (order_ref,from_status,to_status,reason,actor_type,actor_id,payment_event_id) VALUES (?,'','paid','earnings_payment','member',?,?)");
+    mysqli_stmt_bind_param($state, 'ssi', $orderRef, $actor, $paymentEventId);
+    if (!mysqli_stmt_execute($state)) throw new RuntimeException('state_event_insert_failed');
+    compensation_capture_order_tx($db, $orderRef);
+    payment_event_finish($db, $paymentEventId, 'processed', 'earnings_applied');
+    if (!mysqli_commit($db)) throw new RuntimeException('earnings_commit_failed');
+  } catch (Throwable $error) {
+    @mysqli_rollback($db);
+    return ['ok'=>false,'code'=>$error->getMessage()];
+  }
+  payment_after_settle($orderInput, $order, $totals);
+  return ['ok'=>true,'ref'=>$orderRef];
 }

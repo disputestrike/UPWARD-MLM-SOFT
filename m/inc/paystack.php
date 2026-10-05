@@ -184,21 +184,14 @@ function paystack_transaction_validate(array $details, string $expectedReference
 function paystack_refund(string $transaction, $amount, string $currency, string $note = ''): array
 {
     $minor = paystack_minor_units($amount);
-    if ($minor === null || $minor <= 0 || !preg_match('/^[A-Za-z0-9.=-]{1,100}$/', $transaction)) return ['ok'=>false, 'data'=>null, 'message'=>'paystack_refund_invalid'];
+    if ($minor === null || $minor <= 0 || !preg_match('/^[A-Za-z0-9.=-]{1,100}$/', $transaction)) return ['ok'=>false, 'status'=>0, 'data'=>null, 'message'=>'paystack_refund_invalid'];
     $response = paystack_request('POST', '/refund', [
         'transaction' => $transaction,
         'amount' => $minor,
         'currency' => strtoupper($currency),
         'merchant_note' => substr($note, 0, 200),
     ]);
-    return ['ok'=>$response['ok'] && is_array($response['data']), 'data'=>$response['data'], 'message'=>$response['message']];
-}
-
-function paystack_fetch_refund(string $refundId): array
-{
-    if (!preg_match('/^[0-9]{1,30}$/', $refundId)) return ['ok'=>false, 'data'=>null, 'message'=>'paystack_refund_id_invalid'];
-    $response = paystack_request('GET', '/refund/'.$refundId);
-    return ['ok'=>$response['ok'] && is_array($response['data']), 'data'=>$response['data'], 'message'=>$response['message']];
+    return ['ok'=>$response['ok'] && is_array($response['data']), 'status'=>$response['status'], 'data'=>$response['data'], 'message'=>$response['message']];
 }
 
 /* x-paystack-signature is HMAC-SHA512 of the raw request body with the secret key. */

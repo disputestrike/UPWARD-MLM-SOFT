@@ -100,7 +100,7 @@ $_GET = $spec['get'];
 $_POST = $spec['post'];
 $_REQUEST = array_merge($_GET, $_POST);
 $_FILES = [];
-require $spec['root'].'/m/inc/lib.php';
+require $spec['root'].'/m/inc/auth.php';
 foreach ($spec['session'] as $key => $value) $_SESSION[$key] = $value;
 if ($spec['post']) $_POST['csrf'] = $spec['csrf'] ? csrf_token() : 'not-the-token';
 $_REQUEST = array_merge($_GET, $_POST);
@@ -307,8 +307,8 @@ try {
     $home = backoffice_home($db, $rootPerson);
     bot_check('home: rank card shows paid-as rank and title from rank_status()', $home['rank'] !== null && $home['rank']['paid_as_name'] === backoffice_rank_name(1) && $home['rank']['title_name'] === backoffice_rank_name(2));
     bot_check('home: rank card has the next rank with LTV, STV, customers and weeks progress', is_array($home['rank']['next']) && isset($home['rank']['next']['ltv'][1], $home['rank']['next']['stv'][1], $home['rank']['next']['customers'][1], $home['rank']['next']['weeks'][1]));
-    bot_check('home: activity countdown from activity_status(): active with 50 PV and days left in the 28-day cycle', $home['activity'] !== null && $home['activity']['active'] === true
-        && abs((float)$home['activity']['pv'] - 50.0) < 0.001 && (int)$home['activity']['days_left'] > 0 && (int)$home['activity']['days_left'] <= 56 && (float)$home['activity']['binary_rate'] === 0.05,
+    bot_check('home: activity countdown from activity_status(): own 50 PV + customer 25 PV this cycle, active, days left', $home['activity'] !== null && $home['activity']['active'] === true
+        && abs((float)$home['activity']['pv'] - 75.0) < 0.001 && (int)$home['activity']['days_left'] > 0 && (int)$home['activity']['days_left'] <= 56 && (float)$home['activity']['binary_rate'] === 0.05,
         json_encode($home['activity']));
     bot_check('home: active personally enrolled partner on the left is reported', !empty($home['activity']['left_active_direct']) && empty($home['activity']['right_active_direct']));
     bot_check('home: balances are in the partner\'s local money (Nigeria, commission rate 1000) with points', $home['money']['currency'] === 'NGN' && abs($home['money']['rate'] - 1000.0) < 0.001

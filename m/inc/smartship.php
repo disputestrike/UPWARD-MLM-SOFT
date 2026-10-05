@@ -1,0 +1,632 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__.'/payments.php';
+require_once __DIR__.'/paystack.php';
+require_once __DIR__.'/bank_transfer.php';
+
+function smartship_interval_days(): int
+{
+    $value = setting('smartship.interval_days', 28);
+    return is_numeric($value) ? max(1, min(365, (int)$value)) : 28;
+}
+
+function smartship_notice_days(): int
+{
+    $value = setting('smartship.notice_days', 3);
+    return is_numeric($value) ? max(0, min(60, (int)$value)) : 3;
+}
+
+function smartship_retry_days(): array
+{
+    $raw = setting('smartship.retry_days', '0,2,4');
+    $parts = is_array($raw) ? $raw : preg_split('/[,\s]+/', (string)$raw, -1, PREG_SPLIT_NO_EMPTY);
+    $days = [];
+    foreach ((array)$parts as $part) {
+        if (is_numeric($part)) $days[] = max(0, min(30, (int)$part));
+    }
+    $days = array_values(array_unique($days));
+    sort($days, SORT_NUMERIC);
+    return $days ?: [0, 2, 4];
+}
+
+function smartship_now_sql(?string $now = null): string
+{
+    $ts = $now ? strtotime($now) : time();
+    return date('Y-m-d H:i:s', $ts ?: time());
+}
+
+function smartship_date_sql(?string $date = null): string
+{
+    $ts = $date ? strtotime($date) : time();
+    return date('Y-m-d', $ts ?: time());
+}
+
+function smartship_clean_status(string $status): string
+{
+    $status = strtolower(trim($status));
+    if ($status === 'canceled') $status = 'cancelled';
+    return in_array($status, ['active', 'paused', 'cancelled'], true) ? $status : 'active';
+}
+
+function smartship_country_for(array $subscription): array
+{
+    $country = function_exists('country_get') ? country_get((string)($subscription['country_code'] ?? '')) : null;
+    return $country ?: country_default();
+}
+
+function smartship_channel_for(array $subscription): string
+{
+    return (string)($subscription['owner_kind'] ?? '') === 'partner' || (string)($subscription['person_ref'] ?? '') !== ''
+        ? 'member_smartship'
+        : 'customer_smartship';
+}
+
+function smartship_subscription(mysqli $db, int $subscriptionId, bool $forUpdate = false): ?array
+{
+    $sql = 'SELECT * FROM m_subscriptions WHERE id=? LIMIT 1'.($forUpdate ? ' FOR UPDATE' : '');
+    $stmt = $db->prepare($sql);
+    if (!$stmt) return null;
+    $stmt->bind_param('i', $subscriptionId);
+    if (!$stmt->execute()) return null;
+    $row = $stmt->get_result()->fetch_assoc();
+    if (!$row) return null;
+    $row['status'] = smartship_clean_status((string)$row['status']);
+    return $row;
+}
+
+function smartship_items(mysqli $db, array $subscription): array
+{
+    $id = (int)$subscription['id'];
+    $stmt = $db->prepare('SELECT product_id,qty FROM m_subscription_items WHERE subscription_id=? ORDER BY id');
+    $rows = [];
+    if ($stmt) {
+        $stmt->bind_param('i', $id);
+        if ($stmt->execute()) {
+            $result = $stmt->get_result();
+            while ($row = $result->fetch_assoc()) $rows[] = $row;
+        }
+    }
+    if (!$rows && (int)($subscription['product_id'] ?? 0) > 0) {
+        $rows[] = ['product_id' => (int)$subscription['product_id'], 'qty' => max(1, (int)($subscription['qty'] ?? 1))];
+    }
+    return $rows;
+}
+
+function smartship_build_totals(mysqli $db, array $subscription): array
+{
+    $country = smartship_country_for($subscription);
+    $channel = smartship_channel_for($subscription);
+    $currency = strtoupper((string)$country['currency']);
+    $countryCode = strtoupper((string)$country['country_code']);
+    $salesRate = (float)$country['sales_rate'];
+    $commissionRate = (float)$country['commission_rate'];
+    $items = [];
+    $subtotal = 0.0;
+    $bv = 0.0;
+    foreach (smartship_items($db, $subscription) as $line) {
+        $product = product((int)$line['product_id']);
+        $qty = max(1, min(100, (int)$line['qty']));
+        if (!$product || $qty <= 0) continue;
+        $unit = price_unit($product, $channel, $country);
+        $lineLocal = pricing_round((float)$unit['local'] * $qty);
+        $lineBv = round((float)$unit['bv'] * $qty, 4);
+        $items[] = [
+            'product_id' => (int)$product['product_id'],
+            'name' => (string)$product['product_name'],
+            'qty' => $qty,
+            'price' => (float)$unit['local'],
+            'sub' => 1,
+            'line' => $lineLocal,
+            'unit_bv' => (float)$unit['bv'],
+            'line_bv' => $lineBv,
+            'net_line_sales' => $lineLocal,
+            'is_pack' => product_is_pack($product) ? 1 : 0,
+            'unit_usd' => (float)$unit['usd'],
+            'price_channel' => $channel,
+            'currency' => $currency,
+            'country_code' => $countryCode,
+            'sales_rate' => $salesRate,
+            'commission_rate' => $commissionRate,
+        ];
+        $subtotal += $lineLocal;
+        $bv += $lineBv;
+    }
+    $subtotal = pricing_round($subtotal);
+    if (!$items || $subtotal <= 0) throw new RuntimeException('smartship_items_missing');
+    $shipping = pricing_shipping_for($country, $subtotal);
+    if ($shipping === null) $shipping = pricing_country_uses_env_shipping($country) ? shipping_for_subtotal($subtotal) : 0.0;
+    $vatRate = pricing_vat_rate($country);
+    $tax = $vatRate > 0 ? round($subtotal * $vatRate / 100, 2) : 0.0;
+    return [
+        'items' => $items,
+        'subtotal' => $subtotal,
+        'commissionable_subtotal' => $subtotal,
+        'commissionable_bv' => round($bv, 4),
+        'savings' => 0,
+        'qty_savings' => 0,
+        'discount' => 0,
+        'shipping' => pricing_round((float)$shipping),
+        'tax' => $tax,
+        'tax_state' => $tax > 0 ? 'VAT' : '',
+        'tax_label' => $tax > 0 ? 'VAT' : 'Sales tax',
+        'vat_rate' => $vatRate,
+        'total' => pricing_round($subtotal + (float)$shipping + $tax),
+        'is_subscription' => 1,
+        'code' => '',
+        'currency' => $currency,
+        'country_code' => $countryCode,
+        'sales_rate' => $salesRate,
+        'commission_rate' => $commissionRate,
+        'price_channel' => $channel,
+    ];
+}
+
+function smartship_customer_from_subscription(array $subscription): array
+{
+    return [
+        'email' => strtolower((string)$subscription['email']),
+        'name' => (string)($subscription['name'] ?? ''),
+        'phone' => (string)($subscription['phone'] ?? ''),
+        'address' => (string)($subscription['address'] ?? ''),
+        'country' => (string)($subscription['country_code'] ?? ''),
+        'state' => '',
+        'fulfillment' => '',
+        'user_id' => (string)($subscription['user_id'] ?? ''),
+        'purchaser_person_ref' => (string)($subscription['person_ref'] ?? ''),
+        'ambassador_ref' => (string)($subscription['member_id'] ?? ''),
+    ];
+}
+
+function smartship_due(mysqli $db, ?string $now = null, int $limit = 100): array
+{
+    $limit = max(1, min(500, $limit));
+    $nowSql = smartship_now_sql($now);
+    $stmt = $db->prepare("SELECT * FROM m_subscriptions WHERE status='active' AND COALESCE(next_run_at, CONCAT(next_ship,' 00:00:00'))<=? ORDER BY COALESCE(next_run_at, CONCAT(next_ship,' 00:00:00')),id LIMIT {$limit}");
+    if (!$stmt) return [];
+    $stmt->bind_param('s', $nowSql);
+    if (!$stmt->execute()) return [];
+    $rows = [];
+    $result = $stmt->get_result();
+    while ($row = $result->fetch_assoc()) {
+        $row['status'] = smartship_clean_status((string)$row['status']);
+        $rows[] = $row;
+    }
+    return $rows;
+}
+
+function smartship_run_mark(mysqli $db, int $runId, string $outcome, string $orderRef = '', string $error = ''): void
+{
+    $outcome = substr($outcome, 0, 32);
+    $orderRef = substr($orderRef, 0, 24);
+    $error = substr($error, 0, 500);
+    $stmt = $db->prepare('UPDATE m_smartship_runs SET outcome=?,order_ref=?,error=? WHERE id=?');
+    if (!$stmt) throw new RuntimeException('smartship_run_mark_prepare');
+    $stmt->bind_param('sssi', $outcome, $orderRef, $error, $runId);
+    if (!$stmt->execute()) throw new RuntimeException('smartship_run_mark_failed');
+}
+
+function smartship_audit(mysqli $db, int $subscriptionId, string $action, string $actorType, string $actorId, string $reason = '', ?array $before = null, ?array $after = null): void
+{
+    $beforeJson = $before === null ? null : json_encode($before, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $afterJson = $after === null ? null : json_encode($after, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $action = substr($action, 0, 40);
+    $actorType = substr($actorType, 0, 24);
+    $actorId = substr($actorId, 0, 110);
+    $reason = substr(trim($reason), 0, 500);
+    $stmt = $db->prepare('INSERT INTO m_smartship_audit (subscription_id,action,actor_type,actor_id,reason,before_json,after_json) VALUES (?,?,?,?,?,?,?)');
+    if (!$stmt) return;
+    $stmt->bind_param('issssss', $subscriptionId, $action, $actorType, $actorId, $reason, $beforeJson, $afterJson);
+    @$stmt->execute();
+}
+
+function smartship_queue_paused_email(array $subscription, string $reason): bool
+{
+    if (!function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
+    $email = strtolower((string)$subscription['email']);
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
+    $name = (string)($subscription['name'] ?? '');
+    $body = '<p style="margin:0 0 14px">We could not renew your Upward Smartship after the scheduled retry attempts, so it has been paused.</p>'
+        .'<p style="margin:0 0 14px">Reason: <b>'.esc($reason).'</b></p>'
+        .'<p style="margin:0 0 14px">You can update the payment method, choose bank transfer, change the date, or cancel from your subscription page.</p>';
+    $html = email_layout('Your Smartship is paused', $body, ['label' => 'Manage Smartship', 'url' => app_url().'/m/subscription.php']);
+    return (bool)mail_enqueue($email, $name, 'account_smartship_paused', 'Your Upward Smartship is paused', $html, 'smartship-paused:'.(int)$subscription['id'].':'.date('YmdHis'));
+}
+
+function smartship_failure_next_date(string $scheduled, int $failureCount): ?string
+{
+    $retries = smartship_retry_days();
+    if ($failureCount >= count($retries)) return null;
+    $previousOffset = $retries[$failureCount - 1] ?? 0;
+    $nextOffset = $retries[$failureCount];
+    $delta = max(0, $nextOffset - $previousOffset);
+    return date('Y-m-d H:i:s', strtotime(smartship_date_sql($scheduled).' +'.$delta.' days'));
+}
+
+function smartship_run_one(mysqli $db, int $subscriptionId, ?string $now = null): array
+{
+    $nowSql = smartship_now_sql($now);
+    $runId = 0;
+    $subscription = null;
+    if (!$db->begin_transaction()) return ['ok' => false, 'code' => 'transaction_start_failed'];
+    try {
+        $subscription = smartship_subscription($db, $subscriptionId, true);
+        if (!$subscription || $subscription['status'] !== 'active') {
+            $db->rollback();
+            return ['ok' => true, 'code' => 'not_active'];
+        }
+        $scheduledAt = (string)($subscription['next_run_at'] ?: (($subscription['next_ship'] ?? '') !== '' ? $subscription['next_ship'].' 00:00:00' : $nowSql));
+        if (strtotime($scheduledAt) > strtotime($nowSql)) {
+            $db->rollback();
+            return ['ok' => true, 'code' => 'not_due'];
+        }
+        $runDate = smartship_date_sql($scheduledAt);
+        $runKey = $subscriptionId.':'.$runDate;
+        $attemptNo = (int)$subscription['failure_count'] + 1;
+        $insert = $db->prepare("INSERT IGNORE INTO m_smartship_runs (subscription_id,run_date,run_key,attempt_no,outcome) VALUES (?,?,?,?,'started')");
+        if (!$insert) throw new RuntimeException('smartship_run_insert_prepare');
+        $insert->bind_param('issi', $subscriptionId, $runDate, $runKey, $attemptNo);
+        if (!$insert->execute()) throw new RuntimeException('smartship_run_insert_failed');
+        if ($insert->affected_rows !== 1) {
+            $db->commit();
+            return ['ok' => true, 'code' => 'duplicate_run'];
+        }
+        $runId = (int)$db->insert_id;
+        if (!$db->commit()) throw new RuntimeException('smartship_run_commit_failed');
+    } catch (Throwable $error) {
+        @$db->rollback();
+        return ['ok' => false, 'code' => $error->getMessage()];
+    }
+
+    try {
+        $totals = smartship_build_totals($db, $subscription);
+        $customer = smartship_customer_from_subscription($subscription);
+        $country = smartship_country_for($subscription);
+        $method = (string)($subscription['payment_method'] ?? 'paystack');
+        $result = $method === 'bank_transfer'
+            ? bank_transfer_reserve($totals, $customer, $country, (string)$totals['currency'])
+            : paystack_pay_with_saved_authorization($totals, $customer, (string)$totals['currency']);
+        if (empty($result['ok'])) throw new RuntimeException((string)($result['code'] ?? 'smartship_payment_failed'));
+        $orderRef = (string)($result['ref'] ?? '');
+        $interval = max(1, (int)($subscription['interval_days'] ?: smartship_interval_days()));
+        $base = smartship_date_sql((string)($subscription['next_run_at'] ?: $subscription['next_ship'] ?: $nowSql));
+        $nextRun = date('Y-m-d H:i:s', strtotime($base.' +'.$interval.' days'));
+        $legacyNext = date('Y-m-d', strtotime($nextRun));
+        $update = $db->prepare("UPDATE m_subscriptions SET next_run_at=?,next_ship=?,failure_count=0,paused_reason='',updated_at=NOW() WHERE id=?");
+        if (!$update) throw new RuntimeException('smartship_success_update_prepare');
+        $update->bind_param('ssi', $nextRun, $legacyNext, $subscriptionId);
+        if (!$update->execute()) throw new RuntimeException('smartship_success_update_failed');
+        smartship_run_mark($db, $runId, 'success', $orderRef, '');
+        smartship_audit($db, $subscriptionId, 'renewed', 'system', 'cron:smartship', 'Automatic renewal', $subscription, ['order_ref' => $orderRef, 'next_run_at' => $nextRun]);
+        return ['ok' => true, 'code' => 'renewed', 'order_ref' => $orderRef, 'run_id' => $runId];
+    } catch (Throwable $error) {
+        $errorCode = substr($error->getMessage(), 0, 500);
+        $failureCount = (int)($subscription['failure_count'] ?? 0) + 1;
+        $nextRetry = smartship_failure_next_date((string)($subscription['next_run_at'] ?: $nowSql), $failureCount);
+        if ($nextRetry === null) {
+            $paused = 'Renewal failed after retry attempts: '.$errorCode;
+            $status = 'paused';
+            $legacyNext = smartship_date_sql($nowSql);
+            $stmt = $db->prepare("UPDATE m_subscriptions SET status=?,failure_count=?,paused_reason=?,updated_at=NOW() WHERE id=?");
+            if ($stmt) {
+                $stmt->bind_param('sisi', $status, $failureCount, $paused, $subscriptionId);
+                @$stmt->execute();
+            }
+            smartship_run_mark($db, $runId, 'paused', '', $errorCode);
+            smartship_audit($db, $subscriptionId, 'paused', 'system', 'cron:smartship', $paused, $subscription, ['status' => 'paused', 'failure_count' => $failureCount]);
+            smartship_queue_paused_email($subscription, $errorCode);
+            return ['ok' => false, 'code' => 'paused_after_retries', 'error' => $errorCode, 'run_id' => $runId];
+        }
+        $legacyNext = smartship_date_sql($nextRetry);
+        $stmt = $db->prepare('UPDATE m_subscriptions SET next_run_at=?,next_ship=?,failure_count=?,updated_at=NOW() WHERE id=?');
+        if ($stmt) {
+            $stmt->bind_param('ssii', $nextRetry, $legacyNext, $failureCount, $subscriptionId);
+            @$stmt->execute();
+        }
+        smartship_run_mark($db, $runId, 'failed', '', $errorCode);
+        smartship_audit($db, $subscriptionId, 'failed', 'system', 'cron:smartship', $errorCode, $subscription, ['next_run_at' => $nextRetry, 'failure_count' => $failureCount]);
+        return ['ok' => false, 'code' => 'retry_scheduled', 'error' => $errorCode, 'next_run_at' => $nextRetry, 'run_id' => $runId];
+    }
+}
+
+function smartship_run_due(mysqli $db, ?string $now = null, int $limit = 100): array
+{
+    $stats = ['due' => 0, 'renewed' => 0, 'failed' => 0, 'duplicate' => 0];
+    foreach (smartship_due($db, $now, $limit) as $subscription) {
+        $stats['due']++;
+        $result = smartship_run_one($db, (int)$subscription['id'], $now);
+        if (($result['code'] ?? '') === 'duplicate_run') $stats['duplicate']++;
+        elseif (!empty($result['ok']) && ($result['code'] ?? '') === 'renewed') $stats['renewed']++;
+        elseif (empty($result['ok'])) $stats['failed']++;
+    }
+    return $stats;
+}
+
+function smartship_notice_links(int $subscriptionId): array
+{
+    $base = app_url().'/m/subscription.php';
+    return [
+        'skip' => $base.'?sid='.$subscriptionId.'#sub-'.$subscriptionId,
+        'change' => $base.'?sid='.$subscriptionId.'#sub-'.$subscriptionId,
+        'pause' => $base.'?sid='.$subscriptionId.'#sub-'.$subscriptionId,
+    ];
+}
+
+function smartship_queue_notice(mysqli $db, array $subscription, string $scheduledDate): bool
+{
+    if (!function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
+    $email = strtolower((string)$subscription['email']);
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
+    $links = smartship_notice_links((int)$subscription['id']);
+    $body = '<p style="margin:0 0 14px">Your Upward Smartship is scheduled for <b>'.esc(date('j M Y', strtotime($scheduledDate))).'</b>.</p>'
+        .'<p style="margin:0 0 14px">You can skip this renewal, change products or quantities, choose another date, pause, or cancel before it runs.</p>'
+        .'<p style="margin:0 0 14px"><a href="'.esc($links['skip']).'">Skip next</a> &nbsp;|&nbsp; <a href="'.esc($links['change']).'">Change items or date</a> &nbsp;|&nbsp; <a href="'.esc($links['pause']).'">Pause</a></p>';
+    $html = email_layout('Your Smartship renews soon', $body, ['label' => 'Manage Smartship', 'url' => $links['change']]);
+    return (bool)mail_enqueue($email, (string)($subscription['name'] ?? ''), 'account_smartship_notice', 'Your Upward Smartship renews '.date('j M', strtotime($scheduledDate)), $html, 'smartship-notice:'.(int)$subscription['id'].':'.$scheduledDate);
+}
+
+function smartship_send_notices(mysqli $db, ?string $now = null, int $limit = 200): int
+{
+    $noticeDate = date('Y-m-d', strtotime(smartship_date_sql($now).' +'.smartship_notice_days().' days'));
+    $limit = max(1, min(500, $limit));
+    $stmt = $db->prepare("SELECT * FROM m_subscriptions WHERE status='active' AND DATE(COALESCE(next_run_at, CONCAT(next_ship,' 00:00:00')))=? ORDER BY id LIMIT {$limit}");
+    if (!$stmt) return 0;
+    $stmt->bind_param('s', $noticeDate);
+    if (!$stmt->execute()) return 0;
+    $sent = 0;
+    $result = $stmt->get_result();
+    while ($subscription = $result->fetch_assoc()) {
+        $id = (int)$subscription['id'];
+        $key = $id.':'.$noticeDate;
+        $email = strtolower((string)$subscription['email']);
+        $insert = $db->prepare('INSERT IGNORE INTO m_smartship_notices (subscription_id,scheduled_date,notice_key,email) VALUES (?,?,?,?)');
+        if (!$insert) continue;
+        $insert->bind_param('isss', $id, $noticeDate, $key, $email);
+        if (!$insert->execute() || $insert->affected_rows !== 1) continue;
+        if (smartship_queue_notice($db, $subscription, $noticeDate)) $sent++;
+    }
+    return $sent;
+}
+
+function smartship_owner_clause(array $actor): array
+{
+    $owner = (string)($actor['owner_kind'] ?? 'customer');
+    if ($owner === 'partner') return ['owner_kind=? AND person_ref=?', 'ss', ['partner', (string)($actor['person_ref'] ?? '')]];
+    return ['owner_kind=? AND ((user_id<>"" AND user_id=?) OR email=?)', 'sss', ['customer', (string)($actor['user_id'] ?? ''), strtolower((string)($actor['email'] ?? ''))]];
+}
+
+function smartship_owned(mysqli $db, int $subscriptionId, array $actor, bool $forUpdate = false): ?array
+{
+    [$clause, $types, $params] = smartship_owner_clause($actor);
+    $sql = 'SELECT * FROM m_subscriptions WHERE id=? AND '.$clause.' LIMIT 1'.($forUpdate ? ' FOR UPDATE' : '');
+    $stmt = $db->prepare($sql);
+    if (!$stmt) return null;
+    $types = 'i'.$types;
+    $params = array_merge([$subscriptionId], $params);
+    $stmt->bind_param($types, ...$params);
+    if (!$stmt->execute()) return null;
+    return $stmt->get_result()->fetch_assoc() ?: null;
+}
+
+function smartship_create(mysqli $db, array $actor, array $lines, string $paymentMethod, string $nextDate, array $profile = []): array
+{
+    $owner = (string)($actor['owner_kind'] ?? 'customer') === 'partner' ? 'partner' : 'customer';
+    $email = strtolower((string)($actor['email'] ?? $profile['email'] ?? ''));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['ok' => false, 'message' => 'A valid email is required.'];
+    $cleanLines = [];
+    foreach ($lines as $line) {
+        $productId = (int)($line['product_id'] ?? 0);
+        $qty = max(0, min(100, (int)($line['qty'] ?? 0)));
+        if ($productId > 0 && $qty > 0 && product($productId)) $cleanLines[$productId] = ($cleanLines[$productId] ?? 0) + $qty;
+    }
+    if (!$cleanLines) return ['ok' => false, 'message' => 'Choose at least one product.'];
+    $paymentMethod = in_array($paymentMethod, ['paystack', 'bank_transfer'], true) ? $paymentMethod : 'paystack';
+    if ($paymentMethod === 'paystack' && !paystack_authorization_for($db, $email, (string)($actor['user_id'] ?? ''))) {
+        return ['ok' => false, 'message' => 'Paystack Smartship needs a saved card from a previous Paystack order.'];
+    }
+    $country = country_get((string)($profile['country_code'] ?? '')) ?: country_current();
+    $nextRun = date('Y-m-d 00:00:00', max(strtotime('today'), strtotime($nextDate) ?: time()));
+    $nextShip = date('Y-m-d', strtotime($nextRun));
+    $interval = smartship_interval_days();
+    $memberId = (string)($actor['member_id'] ?? '');
+    $personRef = (string)($actor['person_ref'] ?? '');
+    $name = substr(trim((string)($profile['name'] ?? $actor['name'] ?? '')), 0, 190);
+    $phone = substr(trim((string)($profile['phone'] ?? '')), 0, 60);
+    $address = trim((string)($profile['address'] ?? ''));
+    $userId = (string)($actor['user_id'] ?? '');
+    if (!$db->begin_transaction()) return ['ok' => false, 'message' => 'Could not start Smartship.'];
+    try {
+        $firstProduct = (int)array_key_first($cleanLines);
+        $firstQty = (int)$cleanLines[$firstProduct];
+        $countryCode = (string)$country['country_code'];
+        $currency = (string)$country['currency'];
+        $stmt = $db->prepare("INSERT INTO m_subscriptions (user_id,email,product_id,qty,interval_days,price,status,next_ship,provider,owner_kind,member_id,person_ref,name,phone,address,country_code,currency,payment_method,next_run_at,created_by,updated_at)
+            VALUES (?,?,?,?,0,0,'active',?,'smartship',?,?,?,?,?,?,?,?,?,?,?,NOW())");
+        if (!$stmt) throw new RuntimeException('smartship_create_prepare');
+        $stmt->bind_param('sssissssssssssss', $userId, $email, $firstProduct, $firstQty, $nextShip, $owner, $memberId, $personRef, $name, $phone, $address, $countryCode, $currency, $paymentMethod, $nextRun, $userId);
+        if (!$stmt->execute()) throw new RuntimeException('smartship_create_failed');
+        $subscriptionId = (int)$db->insert_id;
+        $intervalUpdate = $db->prepare('UPDATE m_subscriptions SET interval_days=? WHERE id=?');
+        $intervalUpdate->bind_param('ii', $interval, $subscriptionId);
+        $intervalUpdate->execute();
+        foreach ($cleanLines as $productId => $qty) {
+            $item = $db->prepare('INSERT INTO m_subscription_items (subscription_id,product_id,qty) VALUES (?,?,?)');
+            $item->bind_param('iii', $subscriptionId, $productId, $qty);
+            if (!$item->execute()) throw new RuntimeException('smartship_item_failed');
+        }
+        smartship_audit($db, $subscriptionId, 'created', $owner, $userId ?: $personRef ?: $email, 'Customer created Smartship', null, ['lines' => $cleanLines]);
+        if (!$db->commit()) throw new RuntimeException('smartship_create_commit');
+        return ['ok' => true, 'id' => $subscriptionId, 'message' => 'Smartship created.'];
+    } catch (Throwable $error) {
+        @$db->rollback();
+        return ['ok' => false, 'message' => 'Smartship could not be created: '.$error->getMessage()];
+    }
+}
+
+function smartship_skip_next(mysqli $db, int $subscriptionId, array $actor): array
+{
+    if (!$db->begin_transaction()) return ['ok' => false, 'message' => 'Could not skip this Smartship.'];
+    try {
+        $sub = smartship_owned($db, $subscriptionId, $actor, true);
+        if (!$sub) throw new RuntimeException('Smartship not found.');
+        $interval = max(1, (int)($sub['interval_days'] ?: smartship_interval_days()));
+        $base = smartship_date_sql((string)($sub['next_run_at'] ?: $sub['next_ship'] ?: 'today'));
+        $next = date('Y-m-d H:i:s', strtotime($base.' +'.$interval.' days'));
+        $nextShip = date('Y-m-d', strtotime($next));
+        $stmt = $db->prepare('UPDATE m_subscriptions SET next_run_at=?,next_ship=?,failure_count=0,updated_at=NOW() WHERE id=?');
+        $stmt->bind_param('ssi', $next, $nextShip, $subscriptionId);
+        $stmt->execute();
+        smartship_audit($db, $subscriptionId, 'skip_next', (string)$actor['owner_kind'], (string)($actor['user_id'] ?? $actor['person_ref'] ?? ''), 'Skipped next renewal', $sub, ['next_run_at' => $next]);
+        $db->commit();
+        return ['ok' => true, 'message' => 'Next Smartship skipped.'];
+    } catch (Throwable $error) {
+        @$db->rollback();
+        return ['ok' => false, 'message' => $error->getMessage()];
+    }
+}
+
+function smartship_change_items(mysqli $db, int $subscriptionId, array $actor, array $lines): array
+{
+    $clean = [];
+    foreach ($lines as $line) {
+        $productId = (int)($line['product_id'] ?? 0);
+        $qty = max(0, min(100, (int)($line['qty'] ?? 0)));
+        if ($productId > 0 && $qty > 0 && product($productId)) $clean[$productId] = ($clean[$productId] ?? 0) + $qty;
+    }
+    if (!$clean) return ['ok' => false, 'message' => 'Choose at least one product.'];
+    if (!$db->begin_transaction()) return ['ok' => false, 'message' => 'Could not change items.'];
+    try {
+        $sub = smartship_owned($db, $subscriptionId, $actor, true);
+        if (!$sub) throw new RuntimeException('Smartship not found.');
+        $delete = $db->prepare('DELETE FROM m_subscription_items WHERE subscription_id=?');
+        $delete->bind_param('i', $subscriptionId);
+        $delete->execute();
+        foreach ($clean as $productId => $qty) {
+            $item = $db->prepare('INSERT INTO m_subscription_items (subscription_id,product_id,qty) VALUES (?,?,?)');
+            $item->bind_param('iii', $subscriptionId, $productId, $qty);
+            $item->execute();
+        }
+        $firstProduct = (int)array_key_first($clean);
+        $firstQty = (int)$clean[$firstProduct];
+        $update = $db->prepare('UPDATE m_subscriptions SET product_id=?,qty=?,updated_at=NOW() WHERE id=?');
+        $update->bind_param('iii', $firstProduct, $firstQty, $subscriptionId);
+        $update->execute();
+        smartship_audit($db, $subscriptionId, 'change_items', (string)$actor['owner_kind'], (string)($actor['user_id'] ?? $actor['person_ref'] ?? ''), 'Changed Smartship items', $sub, ['lines' => $clean]);
+        $db->commit();
+        return ['ok' => true, 'message' => 'Smartship items updated.'];
+    } catch (Throwable $error) {
+        @$db->rollback();
+        return ['ok' => false, 'message' => $error->getMessage()];
+    }
+}
+
+function smartship_change_date(mysqli $db, int $subscriptionId, array $actor, string $date): array
+{
+    $ts = strtotime($date);
+    if (!$ts || $ts < strtotime('today')) return ['ok' => false, 'message' => 'Choose today or a future date.'];
+    $next = date('Y-m-d 00:00:00', $ts);
+    $nextShip = date('Y-m-d', $ts);
+    [$ok, $message] = smartship_update_status_or_date($db, $subscriptionId, $actor, '', '', ['next_run_at' => $next, 'next_ship' => $nextShip]);
+    return ['ok' => $ok, 'message' => $ok ? 'Smartship date updated.' : $message];
+}
+
+function smartship_update_status_or_date(mysqli $db, int $subscriptionId, array $actor, string $status, string $reason, array $fields = []): array
+{
+    if (!$db->begin_transaction()) return [false, 'Could not update Smartship.'];
+    try {
+        $sub = smartship_owned($db, $subscriptionId, $actor, true);
+        if (!$sub) throw new RuntimeException('Smartship not found.');
+        $sets = [];
+        $types = '';
+        $params = [];
+        if ($status !== '') {
+            $sets[] = 'status=?';
+            $types .= 's';
+            $params[] = $status;
+            if ($status === 'paused') {
+                $sets[] = 'paused_reason=?';
+                $types .= 's';
+                $params[] = $reason;
+            } elseif ($status === 'active') {
+                $sets[] = "paused_reason=''";
+            } elseif ($status === 'cancelled') {
+                $sets[] = 'paused_reason=?';
+                $types .= 's';
+                $params[] = $reason;
+                $sets[] = 'cancel_reason=?';
+                $types .= 's';
+                $params[] = $reason;
+                $sets[] = 'canceled_at=NOW()';
+            }
+        }
+        foreach ($fields as $field => $value) {
+            if (!in_array($field, ['next_run_at', 'next_ship', 'payment_method'], true)) continue;
+            $sets[] = $field.'=?';
+            $types .= 's';
+            $params[] = (string)$value;
+        }
+        if (!$sets) throw new RuntimeException('Nothing changed.');
+        $sets[] = 'failure_count=0';
+        $sets[] = 'updated_at=NOW()';
+        $sql = 'UPDATE m_subscriptions SET '.implode(',', $sets).' WHERE id=?';
+        $types .= 'i';
+        $params[] = $subscriptionId;
+        $stmt = $db->prepare($sql);
+        $stmt->bind_param($types, ...$params);
+        if (!$stmt->execute()) throw new RuntimeException('Smartship update failed.');
+        $action = $status !== '' ? $status : 'change_date';
+        smartship_audit($db, $subscriptionId, $action, (string)$actor['owner_kind'], (string)($actor['user_id'] ?? $actor['person_ref'] ?? ''), $reason, $sub, array_merge(['status' => $status], $fields));
+        $db->commit();
+        return [true, 'Updated.'];
+    } catch (Throwable $error) {
+        @$db->rollback();
+        return [false, $error->getMessage()];
+    }
+}
+
+function smartship_pause(mysqli $db, int $subscriptionId, array $actor, string $reason = 'Paused by owner'): array
+{
+    [$ok, $message] = smartship_update_status_or_date($db, $subscriptionId, $actor, 'paused', $reason);
+    return ['ok' => $ok, 'message' => $ok ? 'Smartship paused.' : $message];
+}
+
+function smartship_resume(mysqli $db, int $subscriptionId, array $actor): array
+{
+    $date = date('Y-m-d 00:00:00', strtotime('+1 day'));
+    [$ok, $message] = smartship_update_status_or_date($db, $subscriptionId, $actor, 'active', 'Resumed by owner', ['next_run_at' => $date, 'next_ship' => date('Y-m-d', strtotime($date))]);
+    return ['ok' => $ok, 'message' => $ok ? 'Smartship resumed.' : $message];
+}
+
+function smartship_cancel(mysqli $db, int $subscriptionId, array $actor, string $reason): array
+{
+    $reason = trim($reason);
+    if ($reason === '') return ['ok' => false, 'message' => 'A reason is required.'];
+    [$ok, $message] = smartship_update_status_or_date($db, $subscriptionId, $actor, 'cancelled', $reason);
+    return ['ok' => $ok, 'message' => $ok ? 'Smartship cancelled.' : $message];
+}
+
+function smartship_admin_status(mysqli $db, int $subscriptionId, string $action, string $reason, string $operator): array
+{
+    $operator = trim($operator);
+    $reason = trim($reason);
+    if ($operator === '' || !in_array($action, ['pause', 'resume', 'cancel'], true)) return ['ok' => false, 'message' => 'Invalid admin action.'];
+    if ($reason === '') return ['ok' => false, 'message' => 'A reason is required.'];
+    $sub = smartship_subscription($db, $subscriptionId);
+    if (!$sub) return ['ok' => false, 'message' => 'Smartship not found.'];
+    $actor = ['owner_kind' => (string)$sub['owner_kind'], 'user_id' => (string)$sub['user_id'], 'email' => (string)$sub['email'], 'person_ref' => (string)$sub['person_ref']];
+    if ($action === 'resume') return smartship_admin_resume($db, $subscriptionId, $reason, $operator);
+    $status = $action === 'cancel' ? 'cancelled' : 'paused';
+    [$ok, $message] = smartship_update_status_or_date($db, $subscriptionId, $actor, $status, $reason);
+    if ($ok) smartship_audit($db, $subscriptionId, 'admin_'.$action, 'admin', $operator, $reason, $sub, ['status' => $status]);
+    return ['ok' => $ok, 'message' => $ok ? ucfirst($action).' saved.' : $message];
+}
+
+function smartship_admin_resume(mysqli $db, int $subscriptionId, string $reason, string $operator): array
+{
+    $sub = smartship_subscription($db, $subscriptionId);
+    if (!$sub) return ['ok' => false, 'message' => 'Smartship not found.'];
+    $actor = ['owner_kind' => (string)$sub['owner_kind'], 'user_id' => (string)$sub['user_id'], 'email' => (string)$sub['email'], 'person_ref' => (string)$sub['person_ref']];
+    [$ok, $message] = smartship_update_status_or_date($db, $subscriptionId, $actor, 'active', $reason, ['next_run_at' => date('Y-m-d 00:00:00', strtotime('+1 day')), 'next_ship' => date('Y-m-d', strtotime('+1 day'))]);
+    if ($ok) smartship_audit($db, $subscriptionId, 'admin_resume', 'admin', $operator, $reason, $sub, ['status' => 'active']);
+    return ['ok' => $ok, 'message' => $ok ? 'Resume saved.' : $message];
+}

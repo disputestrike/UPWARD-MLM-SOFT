@@ -133,6 +133,21 @@ close_check('available balances reconcile to period gross', abs((float)close_sca
 close_check('each award has held and availability ledger evidence', (int)close_scalar($db, "SELECT COUNT(*) FROM m_compensation_ledger WHERE period_ref='".$db->real_escape_string($periodRef)."'") === $awardCount * 2);
 
 close_exec($db, "DELETE FROM m_compensation_payout_requests WHERE participant_id='CLOSE-SPONSOR'");
+/* With the support module, payouts go only to a verified bank account in the partner's name:
+   submit one and have two different operators check and verify it. */
+if (function_exists('payout_profile_submit')) {
+    $sponsorRef = legacy_person_ref('distributor', 'CLOSE-SPONSOR');
+    close_exec($db, "DELETE FROM m_payout_profiles WHERE person_ref='".$db->real_escape_string($sponsorRef)."'");
+    $submitted = payout_profile_submit($db, $sponsorRef, ['country_code' => (string)country_default()['country_code'], 'bank_id' => (int)(payout_banks_for($db, (string)country_default()['country_code'])[0]['id'] ?? 0),
+        'bank_name' => 'Test Bank', 'bank_code' => 'TEST001', 'account_name' => 'Close Sponsor', 'account_number' => '0123456789', 'own_name' => 1]);
+    /* KYC review belongs to the support tests; here only the bank-account rule matters. */
+    $kycRule = setting('support.payout_profile_requires_kyc', true);
+    setting_save($db, 'support.payout_profile_requires_kyc', '0', 'test:close', 'compensation close test fixture');
+    $checked = !empty($submitted['ok']) && payout_profile_review($db, (int)$submitted['id'], 'check', 'finance:test')['ok'];
+    $verified = $checked && payout_profile_review($db, (int)$submitted['id'], 'verify', 'poster:test')['ok'];
+    setting_save($db, 'support.payout_profile_requires_kyc', $kycRule, 'test:close', 'restore after compensation close test fixture');
+    close_check('the sponsor has a verified payout account', $verified && payout_profile_verified($db, $sponsorRef) !== null);
+}
 /* The payout minimum comes from the partner's country (admin Countries page); set the default country's to 10 for this test. */
 $defaultCountry=(string)country_default()['country_code'];$oldMinimum=(string)close_scalar($db,"SELECT payout_minimum_local FROM m_countries WHERE country_code='".$db->real_escape_string($defaultCountry)."'");
 close_exec($db,"UPDATE m_countries SET payout_minimum_local=10 WHERE country_code='".$db->real_escape_string($defaultCountry)."'");countries_all(false,true);

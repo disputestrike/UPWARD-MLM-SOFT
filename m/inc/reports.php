@@ -141,7 +141,7 @@ function reports_orders_query(mysqli $db, array $filters = []): array
     $pages = max(1, (int)ceil($total / $per));
     $page = min($filters['page'], $pages);
     $offset = ($page - 1) * $per;
-    $sql = "SELECT o.id,o.ref,o.created_at,o.email,o.name,o.status,o.payment_status,o.country_code,o.price_channel,o.currency,o.total,(o.total/NULLIF(o.sales_rate,0)) usd_total,o.source,o.is_subscription FROM m_orders o WHERE {$where} ORDER BY o.id DESC LIMIT ? OFFSET ?";
+    $sql = "SELECT o.id,o.ref,o.created_at,o.email,o.name,o.status,o.payment_status,o.country_code,o.price_channel,o.currency,o.total,(o.total/NULLIF(o.sales_rate,0)) usd_total,o.source,o.is_subscription,o.payment_provider,o.payment_reference FROM m_orders o WHERE {$where} ORDER BY o.id DESC LIMIT ? OFFSET ?";
     $rows = reports_rows($db, $sql, $types.'ii', array_merge($params, [$per, $offset]));
     return ['rows'=>$rows, 'total'=>$total, 'page'=>$page, 'pages'=>$pages, 'per_page'=>$per, 'filters'=>$filters];
 }

@@ -569,7 +569,8 @@ try {
     $o = members_page('view-as.php', ['id' => 'MBRT-A'], [], $asViewer);
     members_check('page: a viewer is refused view-as by role', str_contains($o, 'does not permit') && !str_contains($o, 'Read-only view of'), members_page_snippet($o));
     $o = members_page('genealogy.php', ['view' => 'binary', 'root' => 'MBRT-A'], [], $asScoped);
-    members_check('page: an operator whose page list omits genealogy is refused it', str_contains($o, 'page permissions do not include this page'), members_page_snippet($o));
+    /* Refused by the admin route check (admin/inc.php) or by the page itself, whichever runs first. */
+    members_check('page: an operator whose page list omits genealogy is refused it', (str_contains($o, 'page permissions do not include this page') || str_contains($o, 'does not permit this admin route')) && !str_contains($o, 'Genealogy'), members_page_snippet($o));
     $o = members_page('member.php', ['id' => 'MBRT-B'], [], $asScoped);
     members_check('page: a country-scoped operator cannot open a Brand Partner outside scope', str_contains($o, 'outside the countries'), members_page_snippet($o));
     $o = members_page('member.php', ['id' => 'MBRT-A'], [], $asScoped);

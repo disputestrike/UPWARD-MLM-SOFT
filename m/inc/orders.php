@@ -326,6 +326,7 @@ function inventory_restock_tx(mysqli $l, array $order): void {
     if (!mysqli_stmt_execute($restore) || mysqli_stmt_affected_rows($restore) !== 1) {
       throw new RuntimeException('restock_product_missing');
     }
+    if (function_exists('stock_movement_log_tx')) stock_movement_log_tx($l, $productId, $qty, 'refund_restock', 'system:refund', (string)($order['ref'] ?? ''));
     $itemCount++;
   }
   if ($itemCount < 1) throw new RuntimeException('restock_items_missing');

@@ -34,6 +34,22 @@ function stock_movement_record_tx(mysqli $db, int $productId, int $delta, string
     return $after;
 }
 
+/* Log a stock change that the caller has already made on a locked product row (checkout holds,
+   releases, refund restocks, manual payments), so the movement history includes every sale. */
+function stock_movement_log_tx(mysqli $db, int $productId, int $delta, string $reason, string $operator, string $ref = ''): void
+{
+    if ($productId <= 0 || $delta === 0) return;
+    $st = $db->prepare('SELECT CAST(qty AS SIGNED) q FROM eshop_products WHERE product_id=? LIMIT 1');
+    if (!$st) throw new RuntimeException('stock_log_lookup_failed');
+    $st->bind_param('i', $productId); $st->execute();
+    $after = (int)($st->get_result()->fetch_assoc()['q'] ?? 0);
+    $reason = substr($reason, 0, 120); $operator = substr($operator !== '' ? $operator : 'system', 0, 110); $ref = substr($ref, 0, 120);
+    $log = $db->prepare("INSERT INTO m_stock_movements (product_id,delta,qty_after,reason,reference,supplier,batch,expiry,operator) VALUES (?,?,?,?,?,'','',NULL,?)");
+    if (!$log) throw new RuntimeException('stock_log_prepare_failed');
+    $log->bind_param('iiisss', $productId, $delta, $after, $reason, $ref, $operator);
+    if (!$log->execute()) throw new RuntimeException('stock_log_failed');
+}
+
 function stock_movement_record(mysqli $db, int $productId, int $delta, string $reason, string $operator, string $ref = ''): void
 {
     if (!$db->begin_transaction()) throw new RuntimeException('stock_begin_failed');

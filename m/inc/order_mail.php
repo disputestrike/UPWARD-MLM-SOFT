@@ -13,7 +13,8 @@ function order_payment_link_email(mysqli $db, string $orderRef): bool
     if (!mysqli_stmt_execute($stmt)) return false;
     $order = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
     if (!$order || !filter_var((string)$order['email'], FILTER_VALIDATE_EMAIL)) return false;
-    if (!in_array((string)$order['status'], ['reserved','pending'], true) && !in_array((string)$order['payment_status'], ['unpaid','pending','reserved'], true)) return false;
+    /* Only an order that is still reserved AND unpaid gets a payment link (never a cancelled or paid one). */
+    if (!in_array((string)$order['status'], ['reserved','pending'], true) || !in_array((string)$order['payment_status'], ['unpaid','pending','reserved'], true)) return false;
     $base = app_url();
     if ($base === '') return false;
     $link = $base.'/m/order.php?ref='.rawurlencode((string)$order['ref']);

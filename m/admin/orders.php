@@ -80,6 +80,7 @@ if ($id !== '') {
     <div class="adm-panel"><h2 class="adm-panel-h">Summary</h2><table class="adm-table kv">
       <tr><td>Status</td><td class="r"><?= a_pill($order['status']) ?></td></tr>
       <tr><td>Payment</td><td class="r"><?= a_pill($order['payment_status']) ?></td></tr>
+      <tr><td>Method / reference</td><td class="r"><?= esc(str_replace('_',' ',(string)($order['payment_provider'] ?? '')) ?: '—') ?><?php if (!empty($order['payment_reference'])): ?><br><code><?= esc($order['payment_reference']) ?></code><?php endif; ?></td></tr>
       <tr><td>Currency</td><td class="r"><?= esc($cur) ?></td></tr>
       <tr><td>Channel</td><td class="r"><?= esc($order['price_channel'] ?? 'retail') ?></td></tr>
       <tr><td>Provider capture</td><td class="r"><?= esc($order['paypal_capture_id'] ?: '-') ?></td></tr>
@@ -149,7 +150,7 @@ admin_pagehead('Orders', number_format((int)$query['total']).' matching orders.'
       <td><a class="adm-link" href="/m/admin/orders.php?id=<?= esc($o['ref']) ?>"><?= esc($o['ref']) ?></a></td>
       <td><?= esc($o['name'] ?: $o['email']) ?><br><span class="adm-muted"><?= esc($o['email']) ?></span></td>
       <td><?= esc($o['source']) ?></td><td><?= esc($o['price_channel']) ?></td><td><?= ((int)$o['is_subscription']) ? 'Yes' : '-' ?></td>
-      <td><?= a_pill($o['status']) ?></td><td><?= a_pill($o['payment_status']) ?></td>
+      <td><?= a_pill($o['status']) ?></td><td><?= a_pill($o['payment_status']) ?><?php if (!empty($o['payment_provider'])): ?><br><span class="adm-muted"><?= esc(str_replace('_',' ',$o['payment_provider'])) ?><?= !empty($o['payment_reference']) ? ' · '.esc($o['payment_reference']) : '' ?></span><?php endif; ?></td>
       <td class="r"><?= money_in((float)$o['total'], $o['currency'] ?? 'USD') ?></td><td class="r"><?= esc($o['created_at']) ?></td>
     </tr><?php endforeach; endif; ?>
     </tbody>

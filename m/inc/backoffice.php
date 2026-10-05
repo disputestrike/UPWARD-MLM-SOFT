@@ -356,7 +356,7 @@ function backoffice_styles(): string
         .'.bo-form .field small{display:block;color:var(--muted);font-size:.78rem;margin-top:.25rem}.bo-form .field-row{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}'
         .'@media(max-width:620px){.bo-form .field-row{grid-template-columns:1fr}}'
         .'.bo-choice{display:flex;gap:10px;align-items:flex-start;padding:.75rem;border:1px solid var(--line);border-radius:12px;margin:0 0 8px;background:#fff;cursor:pointer}'
-        .'.bo-choice input{width:auto!important;margin-top:.25rem}.bo-choice b{display:block}'
+        .'.bo-choice input{width:auto!important;margin-top:.25rem}.bo-choice b{display:block}.bo-choice>span{flex:1;min-width:0}.bo-choice select{display:block;width:100%;max-width:100%;border:1px solid var(--line);border-radius:10px;padding:.55rem .6rem;font:inherit;background:#fff}'
         .'.bo-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;align-items:end;margin:0 0 12px}'
         .'.bo-filters label{display:block;font-size:.74rem;color:var(--muted)}.bo-filters input,.bo-filters select{width:100%;border:1px solid var(--line);border-radius:10px;padding:.55rem .6rem;font:inherit;background:#fff}'
         .'.bo-copy{display:flex;gap:8px;align-items:stretch;margin:.3rem 0 .8rem}.bo-copy input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:.55rem .7rem;font:inherit;font-size:.85rem;background:#fff}'

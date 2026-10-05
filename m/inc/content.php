@@ -558,14 +558,29 @@ function content_banner_store_upload(string $field = 'image_file'): ?string
     if ($finfo) finfo_close($finfo);
     $extension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$mime] ?? null;
     if (!$extension) throw new InvalidArgumentException('Use a JPEG, PNG or WebP image.');
-    $directory = rtrim((string)(getenv('UPLOAD_DIR') ?: ''), '/\\');
-    if ($directory === '' && !app_is_production()) $directory = sys_get_temp_dir().'/upward-product-images';
+    $directory = content_upload_dir();
     if ($directory === '') throw new RuntimeException('UPLOAD_DIR is not set, so images cannot be stored.');
     if (!is_dir($directory)) @mkdir($directory, 0775, true);
     if (!is_dir($directory) || !is_writable($directory)) throw new RuntimeException('The image folder is not writable.');
     $name = 'banner_'.bin2hex(random_bytes(8)).'.'.$extension;
     if (!@move_uploaded_file((string)$file['tmp_name'], $directory.'/'.$name)) throw new RuntimeException('The image could not be stored.');
     return $name;
+}
+
+/* The folder product photos use (served by /m/img.php). */
+function content_upload_dir(): string
+{
+    $directory = rtrim((string)(getenv('UPLOAD_DIR') ?: ''), '/\\');
+    if ($directory === '' && !app_is_production()) $directory = sys_get_temp_dir().'/upward-product-images';
+    return $directory;
+}
+
+/* Remove a banner image stored by this request when the save that needed it failed. */
+function content_banner_discard_upload(string $name): void
+{
+    $name = basename($name);
+    $directory = content_upload_dir();
+    if ($directory !== '' && strpos($name, 'banner_') === 0 && is_file($directory.'/'.$name)) @unlink($directory.'/'.$name);
 }
 
 function content_image_url(string $file): string

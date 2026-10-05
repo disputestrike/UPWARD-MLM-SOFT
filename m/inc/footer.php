@@ -1,10 +1,18 @@
+<?php
+/* Company name, address and the "Help" links come from admin Site settings (m/inc/content.php). */
+require_once __DIR__.'/content.php';
+$__companyName = company_setting('legal_name');
+$__companyAddress = company_setting('address');
+$__footerLinks = content_footer_links();
+?>
 <footer>
   <div class="wrap">
-    <div class="fg">
+    <div class="fg<?= $__footerLinks ? ' fg5' : '' ?>">
       <div>
         <div class="logo" style="color:#fff;margin-bottom:.6rem"><span class="sq" style="background:var(--clay)">&#9650;</span>UPWARD</div>
         <p class="footer-tag">Six focused supplements. One outcome each, one standard in every country.</p>
         <a class="footer-start" href="/m/index.php#bestsellers">Shop the line <span aria-hidden="true">&rarr;</span></a>
+        <p class="footer-company"><?= esc($__companyName) ?><?php if ($__companyAddress !== ''): ?><br><?= esc($__companyAddress) ?><?php endif; ?></p>
       </div>
       <div><h4>Shop</h4><ul>
         <li><a href="/m/shop.php">All products</a></li>
@@ -22,14 +30,20 @@
         <li><a href="/m/story.php">Our Story</a></li>
         <?php @include_once __DIR__.'/partners.php'; if (function_exists('partner_program_enabled') && partner_program_enabled()): ?><li><a href="/m/refer.php">Approved partners</a></li><?php endif; ?>
         <?php if ($cu): ?><li><a href="<?= storefront_enabled()?'/m/account.php':'/m/challenge.php' ?>">My account</a></li><?php else: ?><li><a href="/m/challenge-access.php">Create free account</a></li><?php endif; ?>
-        <li><a href="/m/business-login.php">Distributor Business Center</a></li>
-        <li><a href="/m/legal.php?doc=shipping">Shipping</a></li>
-        <li><a href="/m/legal.php?doc=returns">Returns</a></li>
+        <li><a href="/m/business-login.php">Brand Partner Business Center</a></li>
       </ul></div>
+      <?php if ($__footerLinks): ?>
+      <div><h4>Help</h4><ul>
+        <?php foreach ($__footerLinks as $__link): ?>
+        <li><a href="<?= esc($__link['url']) ?>"><?= esc($__link['label']) ?></a></li>
+        <?php endforeach; ?>
+      </ul></div>
+      <?php endif; ?>
     </div>
-    <div class="fbot"><span>© <?= date('Y') ?> Upward Biotechnology International. All rights reserved. <span style="opacity:.7">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping</a> · <a href="/m/legal.php?doc=returns" style="color:inherit">Returns</a> · <a href="#" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();return false;" style="color:inherit;opacity:.85">Cookie preferences</a></span></div>
+    <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved. <span style="opacity:.7">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <a href="#" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();return false;" style="color:inherit;opacity:.85">Cookie preferences</a></span></div>
   </div>
 </footer>
+<style>footer .footer-company{font-size:.78rem;color:#8f9b91;margin-top:1rem;line-height:1.5}@media(min-width:981px){footer .fg.fg5{grid-template-columns:1.3fr 1fr 1fr 1fr 1fr}}</style>
 
 <?php if (concierge_enabled()): ?><a class="fab" href="/m/index.php#concierge">✦ Ask Upward</a><?php endif; ?>
 

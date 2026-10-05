@@ -1,0 +1,76 @@
+# Go-live checklist
+
+What has to be true before Upward takes real orders and pays real commissions. Work top to bottom.
+The software is built and tested on branch `wave1-integration` (nothing is deployed). Items marked
+**Owner** need a decision or an account only the company can provide.
+
+## 0. Hold — do these first (from the containment notice)
+- [ ] **Owner/counsel:** containment and legal gates complete. Until then: no launch, no advertising,
+      no payments, no affiliate payouts, no contact with historical records.
+- [ ] Production database dump removed from git history (commit 8c2ffda) and the history rewrite pushed.
+- [ ] Every key that was ever in the repo or the old server rotated (database, PayPal, email, admin).
+- [ ] **Counsel:** the Terms section "Approved partner program" rewritten for the Upward 40 plan; income
+      disclosure statement approved before it is published (Admin › Content › Income disclosure).
+
+## 1. Accounts and keys (Railway environment variables)
+| Variable | Purpose |
+|---|---|
+| `APP_ENV=production`, `APP_URL` | Production mode and the public address used in emails and links |
+| `APP_SECRET` (32+ characters) | Signs proof links, OTP codes, unsubscribe links |
+| `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY` | Live Paystack keys (test keys are refused in production) |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_ENV=live` | PayPal for US-dollar orders |
+| `RESEND_API_KEY`, `RESEND_FROM`, `RESEND_WEBHOOK_SECRET`, `EMAIL_SENDING_ENABLED=1` | Email |
+| `SMS_PROVIDER=termii`, `TERMII_API_KEY`, `TERMII_SENDER_ID` | SMS (phone codes, stockist handover codes); without them SMS is only logged |
+| `ADMIN_OPERATORS_JSON` or named operators in the database | At least **two** admins and one finance operator: approvals, payouts, plan changes and rank overrides need a second person |
+| `CRON_IN_CONTAINER` (default on), `CRON_INTERVAL_SECONDS` (default 900) | Scheduled jobs run inside the container every 15 minutes, one run at a time |
+| `TRUST_PROXY_HEADERS=1` only if Railway's proxy overwrites X-Forwarded-For | Rate limits use the client address |
+| `COMMISSIONS_ENABLED=1` | Only after section 4 is done: posting weekly commissions |
+| `PAYOUTS_ENABLED=1` | Only after section 4 is done: paying commissions out |
+| `SUBSCRIPTIONS_ENABLED=1`, `SUBSCRIPTION_APPROVAL_REF`, `SUBSCRIPTION_PRICING_APPROVAL_REF` | Smartship stays off until the legal/pricing approval references are set |
+- [ ] Railway volume mounted at `/var/www/data` so product photos and uploads survive deploys.
+- [ ] The live domain (upwardint.com) serves HTTPS; `APP_URL` matches it.
+
+## 2. Admin setup (in this order)
+- [ ] **Countries & rates:** Nigeria sales rate ₦1,500/$ and commission rate ₦1,000/point are seeded;
+      confirm VAT 7.5%, shipping, payout minimum (₦25,000 seeded). Set the default country.
+- [ ] **Pricing:** online member discount 5%, partner Smartship 10%, customer Smartship 10% (seeded).
+- [ ] **Products:** the six capsules: retail $30, member $25, 25 PV; packs (Starter 50 PV, Standard 100,
+      Premium 150) with the pack flag and pack PV; photos; publish each (second check).
+- [ ] **Payment settings:** register the Paystack callback and webhook URLs shown on the page in the
+      Paystack dashboard; add each country's bank account (a second operator approves it); switch on
+      the methods to offer.
+- [ ] **Plan editor:** review every number of the Upward 40 plan; set `comp.cutover_date` (nobody enrolled
+      before it creates Fast Start). The defaults match the approved plan file and the simulator
+      (tests/plan_crosscheck_test.php).
+- [ ] **Company details & content:** legal name, address, support email (confirm support@upwardint.com),
+      phone; review every policy page.
+- [ ] **Support settings:** ticket categories; KYC required before payout account verification (on).
+- [ ] **Stockists:** the programme is off until switched on (Admin › Stockists › settings).
+
+## 3. Data
+- [ ] Run the legacy import against the real old database (read-only snapshots, reconciled) on a copy
+      first; check the reconciliation report is clean.
+- [ ] Brand Partners carried over: confirm each has a country (member profile) — earnings can pay for
+      orders only in a partner's home country — and invite them to claim their Business Center account.
+
+## 4. Before the first commission week
+- [ ] One full test week on staging with real-looking orders: calculate → second admin approves →
+      post → maturity → payout request → finance approves → second operator records payment.
+- [ ] Commission reports and the 40% rule evidence checked for that week.
+- [ ] Then set `COMMISSIONS_ENABLED=1`; set `PAYOUTS_ENABLED=1` when finance is ready to pay.
+
+## 5. Every day after launch
+- Admin › Payments to review: anything the system would not settle on its own.
+- Reconciliation report (runs daily in the scheduled jobs): every critical line resolved.
+- Weekly close: the week is calculated automatically after Monday 00:00 US Central; a second admin
+  approves and posts it.
+
+## Owner decisions still open
+1. Team binary leg minimum: implemented as 100 points of unmatched volume earned in the last 4 weeks
+   on each leg (editable). Confirm.
+2. Stockist-collected orders take company stock at payment and stockist stock at handover. Recommended
+   for launch: replenish the stockist with an admin adjustment when the company ships replacement units.
+3. Counter sales at a stockist create no PV (Brand Partners buying for PV use admin order entry).
+4. Partner prospects list (old franchise panel) was not rebuilt; the admin CRM exists. Needed?
+5. GlucoseMax has no supplier quote on file; CellifeIQ quote is for 30-capsule bottles; existing CellifeIQ
+   stock is the old formula.

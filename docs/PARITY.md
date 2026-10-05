@@ -87,6 +87,6 @@ purpose; **Excluded** = deliberately not carried over (reason given).
 | ID card, certificate, business plan, calendar | Printable ID card and rank certificate, live business plan, 28-day calendar | Wave 2 |
 | Tickets, compose/inbox | Support tickets, announcements | Done |
 | Withdrawal | Payout request in local currency | Done |
-| Smartship billing, create/edit smartship | Smartship: 28-day renewals, skip/change/pause, saved card or bank transfer | Wave 2 |
+| Smartship billing, create/edit smartship | Smartship: 28-day renewals, skip/change/pause, saved card (own account only) or bank transfer, retries then pause, notices 3 days before, admin queue | Done |
 | E-pins, fund transfers, shares, coins | Not in the new plan | Excluded (plan) |
 | Prospects (franchise panel) | Not built; admin CRM exists | Open question for the owner |

@@ -9,6 +9,7 @@ php tests/operations_ui_test.php
 php tests/launch_test.php
 php tests/brand_v2_test.php
 php tests/original_compensation_weekly_simulation.php
+php tests/plan_crosscheck_test.php
 php tests/security_invariants.php
 
 if git grep -I -n \

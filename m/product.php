@@ -5,8 +5,20 @@ if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p s
 require_once __DIR__.'/inc/reviews.php';
 require_once __DIR__.'/inc/offers.php';
 $img = pphoto($p); $pts = (int)ppoints($p);
-$subscriptionPercent = subscription_discount_percent() ?? 0;
-$subscriptionPrice = round((float)$p['price'] * (1 - subscription_discount_rate()), 2);
+/* Prices in the shopper's currency on their channel: retail, or the member price for a
+   signed-in Brand Partner. Smartship is priced on the Smartship channel. */
+$shopCountry = country_current();
+$unit = price_unit($p, price_channel_current(false), $shopCountry);
+$subUnit = price_unit($p, price_channel_current(true), $shopCountry);
+$retailUnit = price_unit($p, 'retail', $shopCountry);
+$isPack = product_is_pack($p);
+$memberPricing = pricing_is_member_channel($unit['channel']);
+$priceText = money_in($unit['local'], $unit['currency']);
+$subscriptionPercent = pricing_discount_percent($subUnit['channel']);
+$subscriptionPriceText = money_in($subUnit['local'], $subUnit['currency']);
+/* Up to four photos: image, image_2, image_3, image_4 (the drawn label when none is uploaded). */
+$gallery = [$img];
+foreach (['image_2','image_3','image_4'] as $photoColumn) { $photo = trim((string)($p[$photoColumn] ?? '')); if ($photo !== '' && strtoupper($photo) !== 'N/A') $gallery[] = '/m/img.php?f='.rawurlencode($photo); }
 $related = products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by rand() limit 4 ");
 $productNameLower = strtolower((string)$p['product_name']);
 $productFormat = (strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : 'Capsule format';
@@ -20,7 +32,7 @@ $__ld = [
   'name'=>$p['product_name'],
   'description'=>trim(mb_strimwidth(strip_tags($p['description'] ?? ''), 0, 300, '…')) ?: ($p['product_name'].' product information from Upward.'),
   'brand'=>['@type'=>'Brand','name'=>'Upward'],
-  'offers'=>['@type'=>'Offer','priceCurrency'=>'USD','price'=>number_format((float)$p['price'],2,'.',''),
+  'offers'=>['@type'=>'Offer','priceCurrency'=>$retailUnit['currency'],'price'=>number_format((float)$retailUnit['local'],2,'.',''),
     'availability'=>'https://schema.org/InStock','url'=>$__base.'/m/product.php?id='.(int)$p['product_id']],
 ];
 /* Only a real, crawlable photo goes into structured data; the drawn label used before a
@@ -33,33 +45,36 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 <section class="v2-product-detail"><div class="wrap">
   <div style="font-size:.8rem;color:var(--gray);text-transform:uppercase;letter-spacing:.06em;margin-bottom:20px"><a href="/m/index.php">Home</a> / <a href="/m/shop.php">Shop</a> / <?= esc($p['product_name']) ?></div>
   <div class="pd">
-    <div class="gal cover"><img src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager"></div>
+    <div class="gal cover"><img id="galMain" src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager">
+      <?php if (count($gallery) > 1): ?><div class="gal-thumbs" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><?php foreach ($gallery as $gi => $photoUrl): ?><button type="button" data-photo="<?= esc($photoUrl) ?>" aria-label="Photo <?= $gi+1 ?>" style="border:1px solid var(--line);border-radius:8px;padding:0;background:#fff;cursor:pointer;width:64px;height:64px;overflow:hidden"><img src="<?= esc($photoUrl) ?>" alt="" style="width:100%;height:100%;object-fit:contain"></button><?php endforeach; ?></div><?php endif; ?>
+    </div>
     <div class="v2-product-copy">
       <div class="clab">Upward · Current product information</div>
       <h1><?= esc($p['product_name']) ?></h1>
       <?= render_summary($p['product_id']) ?>
       <div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php if($productCategory!==''): ?><span><?= esc($productCategory) ?></span><?php endif; ?><span>Evidence-gated listing</span></div>
-      <div class="price"><?= money($p['price']) ?></div>
+      <div class="price"><?= esc($priceText) ?><?php if ($memberPricing): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
+      <?php if ($isPack && product_pack_pv($p) > 0): ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; one pack per Brand Partner</p><?php endif; ?>
       <div class="desc"><?php $d = trim(strip_tags($p['description'] ?? '')); echo $d !== '' ? nl2br(esc($d)) : 'Detailed product information will be published after Upward completes its label and claims review.'; ?></div>
       <form action="/m/add.php" method="get" class="buybox" id="buyForm">
         <input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>">
         <div class="popt">
-          <?php if (subscriptions_enabled()): ?>
+          <?php if (subscriptions_enabled() && !$isPack): ?>
           <label class="popt-row popt-best">
             <input type="radio" name="sub" value="1" checked>
-            <span class="popt-main"><b>Subscribe with full control<?= $subscriptionPercent > 0 ? ' <span class="badge20">'.esc(number_format($subscriptionPercent, 0)).'% OFF</span>' : '' ?></b><span class="popt-note">Review the interval and terms. Pause, skip, or cancel from your account.</span></span>
-            <span class="popt-price"><span class="was"><?= $subscriptionPercent > 0 ? money($p['price']) : '' ?></span><?= money($subscriptionPrice) ?></span>
+            <span class="popt-main"><b>Smartship with full control<?= $subscriptionPercent > 0 ? ' <span class="badge20">'.esc(number_format($subscriptionPercent, 0)).'% OFF</span>' : '' ?></b><span class="popt-note">Review the interval and terms. Pause, skip, or cancel from your account.</span></span>
+            <span class="popt-price"><span class="was"><?= $subUnit['local'] < $unit['local'] ? esc($priceText) : '' ?></span><?= esc($subscriptionPriceText) ?></span>
           </label>
           <label class="popt-row">
             <input type="radio" name="sub" value="0">
             <span class="popt-main"><b>One-time purchase</b><span class="popt-note">Ships once</span></span>
-            <span class="popt-price"><?= money($p['price']) ?></span>
+            <span class="popt-price"><?= esc($priceText) ?></span>
           </label>
           <?php else: ?>
           <label class="popt-row popt-best">
             <input type="radio" name="sub" value="0" checked>
             <span class="popt-main"><b>One-time purchase</b><span class="popt-note">Ships once. No automatic renewal.</span></span>
-            <span class="popt-price"><?= money($p['price']) ?></span>
+            <span class="popt-price"><?= esc($priceText) ?></span>
           </label>
           <?php endif; ?>
         </div>
@@ -107,14 +122,15 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 <?php } ?>
 <?= render_cross_sell($p['product_id']) ?>
 <div class="stickybar" id="stickyBar"><div class="wrap">
-  <div class="sb-info"><b><?= esc($p['product_name']) ?></b><span id="sbPrice"><?= money($p['price']) ?></span></div>
+  <div class="sb-info"><b><?= esc($p['product_name']) ?></b><span id="sbPrice"><?= esc($priceText) ?></span></div>
   <button class="btn btn-teal" type="button" id="sbAdd">Add to Bag</button>
 </div></div>
 <script>
 (function(){
   var f=document.getElementById('buyForm'); if(!f) return;
   var bar=document.getElementById('stickyBar'), sbP=document.getElementById('sbPrice'), sbA=document.getElementById('sbAdd');
-  var pOne=<?= json_encode(money($p['price'])) ?>, pSub=<?= json_encode(money($subscriptionPrice)) ?>;
+  var pOne=<?= json_encode($priceText) ?>, pSub=<?= json_encode($subscriptionPriceText) ?>;
+  document.querySelectorAll('[data-photo]').forEach(function(b){b.addEventListener('click',function(){var m=document.getElementById('galMain');if(m)m.src=b.getAttribute('data-photo');});});
   function isSub(){var r=f.querySelector('input[name=sub]:checked');return r&&r.value==='1';}
   function sync(){ if(sbP) sbP.textContent=isSub()?pSub:pOne; }
   f.addEventListener('change',sync); sync();
@@ -122,7 +138,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
   if(bar && 'IntersectionObserver' in window){
     new IntersectionObserver(function(es){es.forEach(function(e){bar.classList.toggle('show',!e.isIntersecting);});},{threshold:0}).observe(f);
   }
-  if(window.upwEvent) window.upwEvent('ViewContent',{product_id:<?= (int)$p['product_id'] ?>,value:<?= (float)$p['price'] ?>});
+  if(window.upwEvent) window.upwEvent('ViewContent',{product_id:<?= (int)$p['product_id'] ?>,value:<?= (float)$unit['local'] ?>,currency:<?= json_encode($unit['currency']) ?>});
 })();
 </script>
 <?php require __DIR__.'/inc/footer.php'; ?>

@@ -1,0 +1,68 @@
+<?php
+declare(strict_types=1);
+/* Admin Pricing: the channel discount percentages and whether retail customers may buy at
+   the member price. Every change is saved through setting_save() with the operator and reason. */
+require_once __DIR__.'/inc.php';
+admin_guard();
+
+$db = db(); $message = ''; $error = '';
+$canEdit = admin_role_allows(['finance','admin']) || !admin_operator_auth_requested();
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  if (!$canEdit) $error = 'Your role cannot change prices.';
+  elseif (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Your session expired. Please retry.';
+  elseif (!$db) $error = 'The database is unavailable.';
+  else {
+    $input = [];
+    foreach (array_keys(pricing_percent_settings()) as $key) $input[$key] = (string)($_POST[str_replace('.', '_', $key)] ?? '');
+    $input['pricing.retail_member_price_allowed'] = (string)($_POST['pricing_retail_member_price_allowed'] ?? '') === '1';
+    $result = pricing_settings_save($db, $input, admin_operator_id() ?: 'legacy-admin', (string)($_POST['reason'] ?? ''));
+    if ($result['ok']) $message = $result['message']; else $error = $result['message'];
+  }
+}
+
+$csrf = csrf_token();
+$defaultCountry = country_default();
+/* A worked example on the launch price ($30 retail, $25 member) or the first live product. */
+$live = products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by product_id limit 1 ");
+$example = $live[0] ?? ['product_id'=>0,'product_name'=>'Example bottle','price'=>30,'dp'=>25,'bv'=>25,'points'=>25];
+$audit = settings_audit_recent(30, 'pricing.');
+
+admin_head('Pricing', 'pricing');
+admin_pagehead('Pricing', 'Channel discounts on the US-dollar catalogue price. Local prices follow each country\'s sales rate (Countries & rates).');
+if ($message) echo '<div class="auth-alert adm-ok">'.esc($message).'</div>';
+if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
+?>
+<div class="adm-panel adm-form">
+  <h2 class="adm-panel-h">Discounts by channel</h2>
+  <form method="post" action="/m/admin/pricing.php">
+    <input type="hidden" name="csrf" value="<?= esc($csrf) ?>">
+    <?php foreach (pricing_percent_settings() as $key => $meta): ?>
+      <label class="field"><span><?= esc($meta['label']) ?> (%) <span class="adm-muted"><?= esc($meta['help']) ?> Default <?= esc(number_format((float)$meta['default'], 0)) ?>.</span></span>
+        <input type="number" name="<?= esc(str_replace('.', '_', $key)) ?>" min="0" max="50" step="0.01" value="<?= esc((string)pricing_discount_percent($meta['channel'])) ?>" required<?= $canEdit ? '' : ' disabled' ?>></label>
+    <?php endforeach; ?>
+    <label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="pricing_retail_member_price_allowed" value="1" style="width:auto"<?= pricing_retail_member_price_allowed() ? ' checked' : '' ?><?= $canEdit ? '' : ' disabled' ?>> <span>Retail customers buy at the member price (off by default)</span></label>
+    <label class="field"><span>Reason for the change (kept in the audit log)</span><input name="reason" maxlength="255" required<?= $canEdit ? '' : ' disabled' ?>></label>
+    <?php if ($canEdit): ?><button class="btn btn-teal" type="submit">Save pricing</button><?php else: ?><p class="adm-muted">Your role can view prices but not change them.</p><?php endif; ?>
+  </form>
+</div>
+
+<div class="adm-panel">
+  <h2 class="adm-panel-h">What one unit costs: <?= esc((string)$example['product_name']) ?></h2>
+  <p class="adm-muted">Retail <?= money(pricing_product_retail_usd($example)) ?>, member price <?= money(pricing_product_member_usd($example)) ?>, <?= esc(number_format(pricing_product_bv($example), 2)) ?> PV. Every channel carries the same PV.</p>
+  <table class="adm-table"><thead><tr><th>Channel</th><th class="r">US dollars</th><?php foreach (countries_all(true) as $c): if (strtoupper((string)$c['currency']) === 'USD' && abs((float)$c['sales_rate'] - 1) < 0.00001) continue; ?><th class="r"><?= esc($c['name'].' ('.$c['currency'].')') ?></th><?php endforeach; ?></tr></thead><tbody>
+  <?php foreach (pricing_channels() as $channel): $unit = price_unit($example, $channel, $defaultCountry); ?>
+    <tr><td><?= esc(pricing_channel_label($channel)) ?></td><td class="r"><?= money($unit['usd']) ?></td>
+    <?php foreach (countries_all(true) as $c): if (strtoupper((string)$c['currency']) === 'USD' && abs((float)$c['sales_rate'] - 1) < 0.00001) continue; $local = price_unit($example, $channel, $c); ?><td class="r"><?= esc(money_in($local['local'], $local['currency'])) ?></td><?php endforeach; ?></tr>
+  <?php endforeach; ?>
+  </tbody></table>
+</div>
+
+<div class="adm-panel">
+  <h2 class="adm-panel-h">Change history</h2>
+  <table class="adm-table"><thead><tr><th>When</th><th>Setting</th><th>From</th><th>To</th><th>By</th><th>Reason</th></tr></thead><tbody>
+  <?php if (!$audit): ?><tr><td colspan="6" class="adm-empty">No pricing changes yet. The defaults shown above apply.</td></tr><?php else: foreach ($audit as $row): ?>
+    <tr><td><?= esc($row['changed_at']) ?></td><td><?= esc($row['setting_key']) ?></td><td><?= esc((string)($row['old_value_json'] ?? '—')) ?></td><td><?= esc($row['new_value_json']) ?></td><td><?= esc($row['changed_by']) ?></td><td><?= esc($row['reason']) ?></td></tr>
+  <?php endforeach; endif; ?>
+  </tbody></table>
+</div>
+<?php admin_foot(); ?>

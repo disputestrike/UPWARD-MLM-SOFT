@@ -85,7 +85,7 @@ $challengeJoin = challenge_enrollment_enabled()
           <div class="v3-product-body">
             <div class="v3-product-meta">
               <span><?= $available ? 'Available now' : 'Coming soon' ?></span>
-              <?php if ($available): ?><strong><?= money($liveProduct['price']) ?></strong><?php endif; ?>
+              <?php if ($available): ?><strong><?= esc(pricing_display_price($liveProduct)) ?></strong><?php endif; ?>
             </div>
             <h3><a href="<?= esc($detailsHref) ?>"><?= esc($productName) ?></a></h3>
             <p><?= esc($summary) ?></p>

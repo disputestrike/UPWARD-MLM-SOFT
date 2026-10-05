@@ -1127,6 +1127,25 @@ function backoffice_pack_reconcile(mysqli $db, array $enrollment, string $actor 
     return backoffice_enrollment($db, $ref) ?? $enrollment;
 }
 
+/* Bring every enrollment still waiting for payment up to date (scheduled job m/cron.d/45-backoffice.php):
+   a card payment cancels the reservation it replaced straight away, a released reservation shows as such. */
+function backoffice_pack_reconcile_open(mysqli $db, int $limit = 200): array
+{
+    $limit = max(1, min(1000, $limit));
+    $counts = ['checked' => 0, 'paid' => 0, 'lapsed' => 0];
+    foreach (bo_rows($db, "SELECT * FROM m_backoffice_enrollments WHERE status='awaiting_payment' ORDER BY updated_at,id LIMIT {$limit}") as $row) {
+        $counts['checked']++;
+        try {
+            $fresh = backoffice_pack_reconcile($db, $row, 'cron:business-center');
+            if ((string)$fresh['status'] === 'paid') $counts['paid']++;
+            elseif ((string)$fresh['status'] === 'no_order') $counts['lapsed']++;
+        } catch (Throwable $error) {
+            continue;
+        }
+    }
+    return $counts;
+}
+
 /* Everything the pay page shows for an enrollment, after bringing it up to date. */
 function backoffice_pack_view(mysqli $db, array $enrollment): array
 {

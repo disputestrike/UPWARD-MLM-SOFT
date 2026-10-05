@@ -400,3 +400,5 @@ require_once __DIR__.'/pricing.php';
 require_once __DIR__.'/paystack.php';
 require_once __DIR__.'/bank_transfer.php';
 require_once __DIR__.'/members.php';
+require_once __DIR__.'/stock.php';
+require_once __DIR__.'/reports.php';

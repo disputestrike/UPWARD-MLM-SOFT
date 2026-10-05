@@ -958,6 +958,11 @@ function payment_refund_execute_action(mysqli $db, int $actionId, string $operat
     $provider = (string)$order['payment_provider'];
     if ($provider === 'paypal') throw new RuntimeException('PayPal orders are refunded through PayPal execution.');
     if (!in_array($provider, ['paystack','bank_transfer','manual_verified','earnings'], true)) throw new RuntimeException('This order has no refundable payment method.');
+    $busy = mysqli_prepare($db, "SELECT COUNT(*) n FROM m_financial_actions WHERE order_ref=? AND status='executing' AND id<>?");
+    $busyRef = (string)$order['ref'];
+    mysqli_stmt_bind_param($busy, 'si', $busyRef, $actionId);
+    mysqli_stmt_execute($busy);
+    if ((int)(mysqli_fetch_assoc(mysqli_stmt_get_result($busy))['n'] ?? 0) > 0) throw new RuntimeException('Another refund on this order is being executed. Finish it first.');
     $split = payment_refund_split($db, $order, (string)$action['requested_amount']);
     if (!$split) throw new RuntimeException('The refund exceeds what is left to refund on this order.');
     if ($split['provider_minor'] > 0 && $provider === 'paystack') {
@@ -1124,6 +1129,24 @@ function earnings_available_points(mysqli $db, string $participantId): float {
 /* What the partner's balance can pay on an order of $total in $currency. The order currency
    must be the country's currency, because the commission rate is local money per point.
    Returns null when earnings cannot be used. */
+function earnings_home_country(mysqli $db, string $participantId): string {
+  $st = $db->prepare("SELECT person_ref FROM m_people WHERE legacy_distributor_id=? AND account_kind='distributor' LIMIT 1");
+  if ($st) {
+    $st->bind_param('s', $participantId); $st->execute();
+    $personRef = (string)($st->get_result()->fetch_assoc()['person_ref'] ?? '');
+    if ($personRef !== '' && function_exists('payout_profile_verified')) {
+      $profile = payout_profile_verified($db, $personRef);
+      if ($profile && !empty($profile['country_code'])) return strtoupper((string)$profile['country_code']);
+    }
+  }
+  $t = $db->query("SHOW TABLES LIKE 'm_member_profiles'");
+  if ($t && $t->num_rows > 0) {
+    $st = $db->prepare('SELECT country_code FROM m_member_profiles WHERE member_id=? LIMIT 1');
+    if ($st) { $st->bind_param('s', $participantId); $st->execute(); $c = strtoupper((string)($st->get_result()->fetch_assoc()['country_code'] ?? '')); if (preg_match('/^[A-Z]{2}$/', $c)) return $c; }
+  }
+  return '';
+}
+
 function earnings_checkout_quote(mysqli $db, string $participantId, array $country, float $total, string $currency): ?array {
   $participantId = substr(trim($participantId), 0, 110);
   $currency = strtoupper(trim($currency));
@@ -1131,6 +1154,10 @@ function earnings_checkout_quote(mysqli $db, string $participantId, array $count
   $totalMinor = payment_minor_units(number_format($total, 2, '.', ''));
   if (!earnings_checkout_enabled() || $participantId === '' || $rate <= 0 || $totalMinor === null || $totalMinor <= 0) return null;
   if ($currency === '' || strtoupper((string)($country['currency'] ?? '')) !== $currency) return null;
+  /* Points convert at each country's commission rate, so earnings pay only for orders in the
+     partner's home country (verified payout account, else the member profile); unknown = no. */
+  $home = earnings_home_country($db, $participantId);
+  if ($home === '' || strtoupper((string)($country['country_code'] ?? '')) !== $home) return null;
   $availablePoints = earnings_available_points($db, $participantId);
   $availablePointsCents = (int)round($availablePoints * 100);
   /* local minor units = points cents x rate; floor so the balance is never overstated. */

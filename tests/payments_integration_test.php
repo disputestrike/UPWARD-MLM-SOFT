@@ -104,6 +104,10 @@ $stmt = $db->prepare("INSERT INTO m_people (person_ref,account_kind,legacy_distr
 $emailHash = hash('sha256', 'pay-earn@example.test'); $digest = hash('sha256', 'payments-fixture');
 $stmt->bind_param('sss', $earnPerson, $emailHash, $digest); $stmt->execute();
 pay_exec($db, "INSERT INTO m_compensation_balances (participant_id,available,reserved,currency) VALUES ('PAY-EARN-1',100,0,'USD') ON DUPLICATE KEY UPDATE available=100,reserved=0");
+/* Earnings pay only for orders in the partner's home country (here Nigeria, from the member profile). */
+if (($profiles = $db->query("SHOW TABLES LIKE 'm_member_profiles'")) && $profiles->num_rows > 0) {
+    pay_exec($db, "INSERT INTO m_member_profiles (member_id,country_code) VALUES ('PAY-EARN-1','NG') ON DUPLICATE KEY UPDATE country_code='NG'");
+}
 $ng = country_get('NG');
 pay_check('Nigeria is seeded at commission rate 1000', $ng !== null && (float)$ng['commission_rate'] === 1000.0 && $ng['currency'] === 'NGN');
 foreach (['payments.bank_transfer_enabled'=>true,'payments.paystack_enabled'=>true,'payments.earnings_checkout_enabled'=>true,'payments.bank_transfer_hold_hours'=>72,'payments.paystack_currencies'=>['NGN','USD']] as $key => $value) {
@@ -265,7 +269,10 @@ paystack_checkout_failed((string)$failedStart['reference'], 'paystack_failed');
 pay_check('a declined Paystack payment releases its stock', pay_qty($db) === $qtyHeld + 1 && pay_scalar($db, 'SELECT status FROM m_payment_intents WHERE intent_ref='.pay_q($db, (string)$failedStart['reference'])) === 'failed');
 
 /* ---- Saved card (Smartship) ------------------------------------------------------------- */
-$saved = paystack_pay_with_saved_authorization(pay_totals(1, 37500, 7500), $buyer, 'NGN');
+/* Saved cards are used only for the signed-in account they were saved under, never by email alone. */
+pay_check('a saved card is not charged for a guest matched only by email', empty(paystack_pay_with_saved_authorization(pay_totals(1, 37500, 7500), $buyer, 'NGN')['ok']));
+pay_exec($db, "UPDATE m_payment_authorizations SET user_id='PAY-BUYER-ACCOUNT' WHERE email='pay-buyer@example.test'");
+$saved = paystack_pay_with_saved_authorization(pay_totals(1, 37500, 7500), ['user_id' => 'PAY-BUYER-ACCOUNT'] + $buyer, 'NGN');
 $chargeCall = null;
 foreach ($GLOBALS['paystack_log'] as $call) if (str_ends_with((string)$call['url'], '/transaction/charge_authorization')) $chargeCall = $call;
 pay_check('a saved card is charged without the customer', !empty($saved['ok']) && pay_order($db, (string)$saved['ref'])['payment_provider'] === 'paystack' && ($chargeCall['payload']['authorization_code'] ?? '') === 'AUTH_payintegration01' && ($chargeCall['payload']['amount'] ?? 0) === 4500000);

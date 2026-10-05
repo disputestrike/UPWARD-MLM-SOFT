@@ -174,7 +174,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 /* Dev: never let the browser serve a stale page (root cause of "I see no changes") */
 if (PHP_SAPI !== 'cli' && !headers_sent()) { header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0'); }
 /* Ambassador attribution: remember a ?ref= link visit so the eventual sale pays the right referrer. */
-if (PHP_SAPI !== 'cli' && !empty($_GET['ref'])) { $mref = preg_replace('~[^A-Za-z0-9_-]~', '', (string)$_GET['ref']); if ($mref !== '') $_SESSION['mref'] = substr($mref, 0, 40); }
+if (PHP_SAPI !== 'cli' && !empty($_GET['ref'])) { $mref = preg_replace('~[^A-Za-z0-9_-]~', '', (string)$_GET['ref']); if ($mref !== '' && stripos($mref, 'UP-') !== 0) $_SESSION['mref'] = substr($mref, 0, 40); } /* UP-… is an order reference (thank-you, order and invoice links), not a referral */
 
 /* First-touch marketing attribution: remember HOW a visitor first arrived (UTM tags +
    external referrer + landing page) so every order/lead can be credited to the channel

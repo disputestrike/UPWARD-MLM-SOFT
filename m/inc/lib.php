@@ -293,7 +293,12 @@ function product($id){ $l=db(); if(!$l) return null; $id=(int)$id;
   if(!catalog_product_allowed($id)) return null;
   $q=@mysqli_query($l, "select * from eshop_products where product_id=$id limit 1");
   $row=$q?mysqli_fetch_assoc($q):null; return catalog_product_row_available($row)?$row:null; }
-function pimg($row){ $f=trim($row['image']??''); if($f!=='' && strtoupper($f)!=='N/A') return '/m/img.php?f='.rawurlencode($f); return ''; }
+/* Only link a photo that is actually on disk: a DB filename whose file was lost (no volume, wiped on redeploy)
+   would render as a broken image instead of the branded fallback. Mirrors img.php's directory resolution. */
+function pimg($row){ $f=trim($row['image']??''); if($f==='' || strtoupper($f)==='N/A') return '';
+  $dir=rtrim((string)(getenv('UPLOAD_DIR')?:''),'/\\'); if($dir==='' && !app_is_production()) $dir=sys_get_temp_dir().'/upward-product-images';
+  if($dir==='' || !is_file($dir.'/'.basename($f))) return '';
+  return '/m/img.php?f='.rawurlencode($f); }
 function ppoints($row){ $p=(float)($row['points']??0); return $p>0?$p:(float)($row['bv']??0); }
 function ptint($id){ return 'tint'.((((int)$id)%6)+1); }
 function pbottle($nm,$tint){ return '<div class="bottle '.$tint.'"><div class="cap"></div><div class="jar"></div><div class="label"><div class="t">Upward</div><div class="b">'.esc($nm).'</div><div class="r"></div></div></div>'; }

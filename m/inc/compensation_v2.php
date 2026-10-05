@@ -75,21 +75,86 @@ function comp2_award(array &$awards, string $periodRef, string $participant, str
         'bonus_type'=>$type,'bonus_level'=>$level,'base_amount'=>round($base, 4),'rate'=>round($rate, 6),'raw'=>$amount,'factor'=>1.0,'meta'=>$meta,'reversed'=>0.0];
 }
 
-/* Carry buckets: [[weekEndsAt, amount], ...] oldest first. */
+/* Carry buckets: [[weekEndsAt, amount], ...] oldest first. A leg holds either positive carry
+   or a deficit (negative buckets) left by a refund larger than its carry, never both. */
 function comp2_bucket_take(array &$buckets, float $amount): void
 {
     foreach ($buckets as $i => [$at, $value]) {
         if ($amount <= 0.0000001) break;
+        if ($value <= 0) continue;
         $take = min($value, $amount);
         $buckets[$i][1] = round($value - $take, 4);
         $amount -= $take;
     }
-    $buckets = array_values(array_filter($buckets, static fn($b) => $b[1] > 0.0000001));
+    $buckets = array_values(array_filter($buckets, static fn($b) => abs($b[1]) > 0.0000001));
+}
+
+/* Add a week's leg volume: positive volume fills any deficit first (oldest first); negative
+   volume uses up carry first and leaves the rest as a deficit, so refunded volume that was
+   already matched is never matched again. */
+function comp2_bucket_add(array &$buckets, string $at, float $amount): void
+{
+    $amount = round($amount, 4);
+    if ($amount > 0) {
+        foreach ($buckets as $i => [$when, $value]) {
+            if ($amount <= 0.0000001) break;
+            if ($value >= 0) continue;
+            $fill = min(-$value, $amount);
+            $buckets[$i][1] = round($value + $fill, 4);
+            $amount -= $fill;
+        }
+        $buckets = array_values(array_filter($buckets, static fn($b) => abs($b[1]) > 0.0000001));
+        if ($amount > 0.0000001) $buckets[] = [$at, round($amount, 4)];
+    } elseif ($amount < 0) {
+        $need = -$amount;
+        $have = 0.0; foreach ($buckets as [$when, $value]) if ($value > 0) $have += $value;
+        comp2_bucket_take($buckets, $need);
+        if ($need - $have > 0.0000001) $buckets[] = [$at, -round($need - $have, 4)];
+    }
 }
 
 function comp2_bucket_sum(array $buckets): float
 {
     return round(array_sum(array_map(static fn($b) => (float)$b[1], $buckets)), 4);
+}
+
+/* Digest of everything a week changes besides awards: effects, carry and member rows.
+   Floats are rounded so summation order cannot change it. */
+function comp2_outcome_digest(array $effects, array $carryRows, array $weekRows): string
+{
+    $norm = static function ($v) use (&$norm) {
+        if (is_float($v)) return round($v, 4);
+        if (is_array($v)) { $o = []; foreach ($v as $k => $x) $o[$k] = $norm($x); return $o; }
+        return $v;
+    };
+    $e = array_map(static fn($x) => json_encode($norm($x), JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION), $effects);
+    sort($e, SORT_STRING);
+    ksort($carryRows, SORT_STRING); ksort($weekRows, SORT_STRING);
+    return hash('sha256', json_encode([$e, $norm($carryRows), $norm($weekRows)], JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION));
+}
+
+/*
+ * Re-run a stored week against today's data before it is approved or posted. Refuses when
+ * anything the week would pay or change differs from what was calculated (a backdated
+ * order or refund, a placement change, a new adjustment). Plan versions cannot change for a
+ * past week, so the re-run always lands on the same stored period and writes nothing.
+ */
+function compensation_v2_verify(mysqli $db, string $periodRef): array
+{
+    if (strncmp($periodRef, 'WEEK2-', 6) !== 0) return [true, 'Not an Upward 40 week.'];
+    $st = $db->prepare('SELECT starts_at,ends_at,status FROM m_compensation_periods WHERE period_ref=? LIMIT 1');
+    $st->bind_param('s', $periodRef); $st->execute();
+    $period = $st->get_result()->fetch_assoc();
+    if (!$period) return [false, 'Week not found.'];
+    if (!in_array((string)$period['status'], ['calculated', 'approved'], true)) return [false, 'Only a calculated or approved week can be verified.'];
+    try {
+        $result = compensation_v2_calculate($db, (string)$period['starts_at'], (string)$period['ends_at'], 'system:verify');
+    } catch (Throwable $error) {
+        if ($error->getMessage() === 'close_period_source_changed') return [false, 'The data behind this week changed after it was calculated (a late order or refund, a placement change or an adjustment). Discard the week and calculate it again.'];
+        return [false, 'The week could not be verified: '.$error->getMessage()];
+    }
+    if (($result['period_ref'] ?? '') !== $periodRef || empty($result['replay'])) return [false, 'The week no longer matches how it was calculated. Discard it and calculate again.'];
+    return [true, 'Week verified against current data.'];
 }
 
 /* Weeks must be closed in order: the previous Upward 40 week must be posted first. */
@@ -123,6 +188,9 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
 
     $T = $endTs - 1;
     $people = activity_distributors($db, true);
+    /* Only partners who had joined by the end of the week take part in it. */
+    $people = array_filter($people, static fn(array $p): bool => (string)($p['effective_at'] ?? '') === '' || strtotime((string)$p['effective_at']) < $endTs);
+    ksort($people, SORT_STRING);
     $cutover = comp_cutover_date();
     $net = comp2_network($db);
     $sponsor = $net['sponsor'];
@@ -266,6 +334,15 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
     }
     $carryRows = [];
     $expireBefore = $endTs - (int)$rules['binary_carry_weeks'] * 7 * 86400;
+    /* A refund deficit is filled by later volume for as long as clawbacks run. */
+    $deficitExpireBefore = (int)strtotime('-'.(int)$rules['clawback_months'].' months', $endTs);
+    /* Each team needs binary_leg_min points of unmatched volume earned in the last
+       binary_leg_window_weeks weeks (this week included); matching then uses all carry. */
+    $windowFromTs = $endTs - max(1, (int)$rules['binary_leg_window_weeks']) * 7 * 86400 + 43200;
+    $recent = static function (array $buckets) use ($windowFromTs): float {
+        $t = 0.0; foreach ($buckets as [$at, $amt]) if ((float)$amt > 0 && strtotime((string)$at) > $windowFromTs) $t += (float)$amt;
+        return round($t, 4);
+    };
     foreach (array_unique(array_merge(array_keys($legVol), array_keys($openCarry))) as $a) {
         if (!isset($people[$a])) continue;
         $b = $openCarry[$a] ?? ['L' => [], 'R' => []];
@@ -273,17 +350,23 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
         $expired = ['L' => 0.0, 'R' => 0.0];
         foreach (['L', 'R'] as $leg) {
             $kept = [];
-            foreach ($b[$leg] as [$at, $amt]) { if (strtotime((string)$at) <= $expireBefore) $expired[$leg] += (float)$amt; else $kept[] = [(string)$at, (float)$amt]; }
+            foreach ($b[$leg] as [$at, $amt]) {
+                $amt = (float)$amt;
+                if (strtotime((string)$at) <= ($amt < 0 ? $deficitExpireBefore : $expireBefore)) { if ($amt > 0) $expired[$leg] += $amt; }
+                else $kept[] = [(string)$at, $amt];
+            }
             $b[$leg] = $kept;
             $add = (float)($legVol[$a][$leg] ?? 0);
-            if ($add > 0) $b[$leg][] = [$endsAt, round($add, 4)]; elseif ($add < 0) comp2_bucket_take($b[$leg], -$add);
+            if (abs($add) > 0.0000001) comp2_bucket_add($b[$leg], $endsAt, $add);
         }
         $left = comp2_bucket_sum($b['L']); $right = comp2_bucket_sum($b['R']);
+        $windowLeft = $recent($b['L']); $windowRight = $recent($b['R']);
         $rate = (float)$status[$a]['binary_rate'];
         $rank = $rankIn($a);
         $consumed = 0.0;
         if (!empty($eligible[$a]) && $rate > 0 && !empty($hasLeg[$a]['L']) && !empty($hasLeg[$a]['R'])
-            && $left + 0.0000001 >= (float)$rules['binary_leg_min'] && $right + 0.0000001 >= (float)$rules['binary_leg_min']) {
+            && $left > 0.0000001 && $right > 0.0000001
+            && $windowLeft + 0.0000001 >= (float)$rules['binary_leg_min'] && $windowRight + 0.0000001 >= (float)$rules['binary_leg_min']) {
             $matched = min($left, $right);
             $gross = $rate * $matched;
             $cap = (float)comp_rank_row($rules, $rank)['binary_cap_weekly'];
@@ -306,8 +389,9 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
         $v = (float)$sale['net_bv'];
         if ($v <= 0) continue;
         $src = (string)$sale['event_ref']; $o = (string)$sale['owner'];
-        $u = $sponsor[$o] ?? ''; $lvl = 0; $guard = 0;
-        while ($u !== '' && $lvl < count($uni) && $guard++ < 500) {
+        $u = $sponsor[$o] ?? ''; $lvl = 0; $guard = 0; $seenUp = [$o => true];
+        while ($u !== '' && !isset($seenUp[$u]) && $lvl < count($uni) && $guard++ < 500) {
+            $seenUp[$u] = true;
             $gen = $uni[$lvl];
             $qualifies = !empty($eligible[$u]) && $rankIn($u) >= (int)$gen['min_rank'];
             if ($qualifies) {
@@ -568,8 +652,6 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
         $effects[] = ['clawback_recover', $c['ref'], ['clawback_ref' => $c['ref'], 'amount' => $take]];
         $recovered += $take;
     }
-    foreach ($feeOrders as $fee) $effects[] = ['delivery_fee', $fee['order_ref'], $fee + ['period_ref' => $periodRef]];
-
     /* Finalise awards. */
     $final = []; $streams = [];
     foreach ($awards as $ref => $a) {
@@ -584,24 +666,34 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
         if (isset($weekRows[$a['participant_id']])) $weekRows[$a['participant_id']]['gross'] = round($weekRows[$a['participant_id']]['gross'] + $gross - $a['reversed'], 2);
     }
     ksort($final, SORT_STRING);
+    /* The delivery-fee record holds what was paid after the 40% rule (0 when cut), so an
+       order's fee is decided once. */
+    foreach ($feeOrders as $fee) {
+        $feeRef = compensation_ref('AWD2', $periodRef, $fee['stockist_id'], 'delivery:'.$fee['order_ref'], 'delivery_fee', '0');
+        $fee['points'] = isset($final[$feeRef]) ? $final[$feeRef]['gross_amount'] : 0.0;
+        $effects[] = ['delivery_fee', $fee['order_ref'], $fee + ['period_ref' => $periodRef]];
+    }
     sort($source, SORT_STRING);
     $sourceDigest = hash('sha256', $version."\n".implode("\n", $source));
     $awardDigest = hash('sha256', json_encode(array_map(static fn($a) => [$a['award_ref'], $a['participant_id'], $a['bonus_type'], $a['gross_amount'], $a['reversed']], $final), JSON_UNESCAPED_SLASHES));
     $gross = compensation_money(array_sum(array_column($final, 'gross_amount')));
     $availableAt = date('Y-m-d H:i:s', $endTs + comp2_hold_days() * 86400);
+    $outcomeDigest = comp2_outcome_digest($effects, $carryRows, $weekRows);
     $summary = ['plan' => $version, 'streams' => $streams, 'sales_points' => $salesPoints, 'volume_points' => $cv, 'limit' => $limit,
         'commission_before_rule' => round($before, 2), 'trimmed' => round($trimmed, 2), 'cut_factor' => round($cut, 6),
         'rank_awards_paid' => round($awardPaid, 2), 'deferred' => round($deferred, 2), 'clawback_recovered' => round($recovered, 2),
-        'partners' => count($people), 'active_partners' => count(array_filter($eligible)), 'promotions' => count($promotions)];
+        'partners' => count($people), 'active_partners' => count(array_filter($eligible)), 'promotions' => count($promotions), 'outcome_digest' => $outcomeDigest];
 
     if (!$db->begin_transaction()) throw new RuntimeException('close_transaction_start_failed');
     try {
-        $existing = $db->prepare('SELECT status,source_digest,award_digest,gross_awards,award_count FROM m_compensation_periods WHERE period_ref=? LIMIT 1 FOR UPDATE');
+        $existing = $db->prepare('SELECT status,source_digest,award_digest,gross_awards,award_count,summary_json FROM m_compensation_periods WHERE period_ref=? LIMIT 1 FOR UPDATE');
         $existing->bind_param('s', $periodRef);
         $existing->execute();
         $period = $existing->get_result()->fetch_assoc();
         if ($period) {
-            if (!hash_equals((string)$period['source_digest'], $sourceDigest) || !hash_equals((string)$period['award_digest'], $awardDigest)) throw new RuntimeException('close_period_source_changed');
+            $storedOutcome = (string)(json_decode((string)($period['summary_json'] ?? ''), true)['outcome_digest'] ?? '');
+            if (!hash_equals((string)$period['source_digest'], $sourceDigest) || !hash_equals((string)$period['award_digest'], $awardDigest)
+                || !hash_equals($storedOutcome, $outcomeDigest)) throw new RuntimeException('close_period_source_changed');
             $db->commit();
             return ['period_ref' => $periodRef, 'status' => (string)$period['status'], 'award_count' => (int)$period['award_count'], 'gross_awards' => (float)$period['gross_awards'], 'replay' => true, 'summary' => $summary];
         }
@@ -798,7 +890,7 @@ function compensation_v2_auto_close(mysqli $db, ?int $now = null): string
     if ($last) {
         if (!in_array((string)$last['status'], ['posted', 'closed'], true)) return 'Weekly close: waiting for the week ending '.substr((string)$last['ends_at'], 0, 10).' to be approved and posted.';
         $start = (string)$last['ends_at'];
-        $end = date('Y-m-d H:i:s', (int)strtotime($start) + 7 * 86400);
+        [, $end] = comp_week_bounds_containing((int)strtotime($start) + 3600); /* calendar week, DST-safe */
     } else {
         [$start, $end] = comp_last_completed_week($now);
     }

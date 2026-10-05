@@ -207,7 +207,7 @@ try {
 
     /* ---------- activity ---------- */
     $act = activity_status($db, 'T40B', '2026-03-20 12:00:00');
-    c2('activity: B has 125 PV this cycle (own 100 + customer 25), active until the end of the next cycle', $act['active'] && c2near($act['pv'], 125) && $act['cycle_start'] === '2026-03-02' && $act['active_until'] === '2026-04-27' && c2near($act['binary_rate'], 0.10));
+    c2('activity: cycles start at the first order (3 March); 125 PV this cycle (own 100 + customer 25), active until the end of the next cycle', $act['active'] && c2near($act['pv'], 125) && $act['cycle_start'] === '2026-03-03' && $act['active_until'] === '2026-04-28' && c2near($act['binary_rate'], 0.10));
     $none = activity_status($db, 'T40D', '2026-05-30 12:00:00');
     c2('activity: no orders for two cycles means inactive', !$none['active'] && $none['days_left'] === 0);
 

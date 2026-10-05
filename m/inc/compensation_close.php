@@ -354,6 +354,7 @@ SQL);
 
 function compensation_close_approve(mysqli $db, string $periodRef, string $operator): bool
 {
+    if (!compensation_v2_verify($db, $periodRef)[0]) return false;
     if (!$db->begin_transaction()) return false;
     try {
         $stmt = $db->prepare('SELECT status,calculated_by FROM m_compensation_periods WHERE period_ref=? LIMIT 1 FOR UPDATE');
@@ -376,6 +377,7 @@ function compensation_close_approve(mysqli $db, string $periodRef, string $opera
 
 function compensation_close_post(mysqli $db, string $periodRef, string $operator): bool
 {
+    if (!compensation_v2_verify($db, $periodRef)[0]) return false;
     if (!$db->begin_transaction()) return false;
     try {
         $periodStmt = $db->prepare("SELECT status FROM m_compensation_periods WHERE period_ref=? LIMIT 1 FOR UPDATE");

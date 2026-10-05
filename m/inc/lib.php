@@ -403,3 +403,7 @@ require_once __DIR__.'/members.php';
 require_once __DIR__.'/stock.php';
 require_once __DIR__.'/reports.php';
 require_once __DIR__.'/content.php';
+require_once __DIR__.'/sms.php';
+require_once __DIR__.'/otp.php';
+require_once __DIR__.'/claims.php';
+require_once __DIR__.'/order_mail.php';

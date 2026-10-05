@@ -95,7 +95,7 @@ require __DIR__.'/inc/header.php';
       <?php endif; ?>
     </div><?php endif; ?>
 
-    <?php if (subscriptions_enabled()): ?><div class="acct-card">
+    <div class="acct-card">
       <h3>Profile</h3>
       <div class="acct-row"><span>Name</span><b><?= esc($name) ?></b></div>
       <div class="acct-row"><span>Email</span><b><?= esc($cu['email']) ?> <?= $isVerified ? '<span style="color:var(--forest);font-size:.78rem">&#10003; verified</span>' : '' ?></b></div>
@@ -119,7 +119,7 @@ require __DIR__.'/inc/header.php';
           <div style="display:flex;gap:.4rem;margin-top:.3rem"><input type="date" name="dob" max="<?= date('Y-m-d') ?>" required style="flex:1;padding:.5rem;border:1px solid var(--line,#e7e0d2);border-radius:8px"><button class="btn btn-out" type="submit">Save</button></div>
         </form>
       <?php endif; ?>
-    </div><?php endif; ?>
+    </div>
 
     <div class="acct-card">
       <h3>Addresses</h3>

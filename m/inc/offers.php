@@ -26,10 +26,18 @@ function offers_table_ready(){
 
 /* Fetch active offer rows of a given type (optionally filtered by trigger product).
    Always returns an array; [] when the table is missing/empty. Prepared statement. */
+function offer_type_normalize($type){
+  $type = strtolower(trim((string)$type));
+  $type = str_replace('-', '_', $type);
+  if ($type === 'volume') $type = 'qty_break';
+  return in_array($type, ['upsell','cross_sell','bundle','qty_break'], true) ? $type : '';
+}
+
 function _offers_rows($type, $trigger = null){
   if (!offers_table_ready()) return [];
   $l = db(); if (!$l) return [];
-  $type = (string)$type;
+  $type = offer_type_normalize($type);
+  if ($type === '') return [];
   if ($trigger === null) {
     $st = mysqli_prepare($l, "select * from m_offers where active=1 and type=? order by id");
     if (!$st) return [];

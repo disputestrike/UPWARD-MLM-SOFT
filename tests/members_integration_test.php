@@ -57,7 +57,7 @@ $c = json_decode(base64_decode($argv[1]), true);
 $_GET = $c['get']; $_POST = $c['post']; $_REQUEST = $_GET + $_POST;
 $_SERVER['REQUEST_METHOD'] = $c['post'] ? 'POST' : 'GET';
 $_SERVER['SCRIPT_NAME'] = $c['script']; $_SERVER['PHP_SELF'] = $c['script']; $_SERVER['REQUEST_URI'] = $c['script'];
-require dirname($c['page']).'/../inc/lib.php';
+require dirname($c['page']).'/../inc/auth.php';
 foreach ($c['session'] as $k => $v) $_SESSION[$k] = $v;
 if ($c['post']) $_POST['csrf'] = $c['csrf'] ? csrf_token() : 'not-the-token';
 chdir(dirname($c['page']));
@@ -501,7 +501,7 @@ try {
     $o = members_page('members.php', ['q' => 'MBRT-P', 'per' => '10', 'page' => '2'], [], $asAdmin);
     members_check('page: Brand Partner list renders with filters and pagination', members_page_clean($o) && str_contains($o, '12 Brand Partners') && str_contains($o, 'Page 2 of 2'), members_page_snippet($o));
     $o = members_page('members.php', ['q' => 'MBRT-', 'country' => 'NG'], [], $asAdmin);
-    members_check('page: list country filter', members_page_clean($o) && str_contains($o, 'MBRT-A') && !str_contains($o, '>MBRT-B<'), members_page_snippet($o));
+    members_check('page: list country filter', members_page_clean($o) && str_contains($o, '<span class="adm-muted">MBRT-A</span>') && !str_contains($o, '<span class="adm-muted">MBRT-B</span>'), members_page_snippet($o));
     $o = members_page('member.php', ['id' => 'MBRT-A'], [], $asAdmin);
     members_check('page: Brand Partner detail renders profile, placement, rank history, orders and audit', members_page_clean($o) && str_contains($o, 'Ada Partner')
         && str_contains($o, 'MBRTO1') && str_contains($o, 'Rank history') && str_contains($o, 'profile updated') && str_contains($o, 'Edit profile'), members_page_snippet($o));
@@ -575,7 +575,7 @@ try {
     $o = members_page('member.php', ['id' => 'MBRT-A'], [], $asScoped);
     members_check('page: a country-scoped finance operator opens an in-scope Brand Partner without edit forms', members_page_clean($o) && str_contains($o, 'Ada Partner') && !str_contains($o, 'Edit profile'), members_page_snippet($o));
     $o = members_page('members.php', ['q' => 'MBRT-'], [], $asScoped);
-    members_check('page: the list shows only in-scope Brand Partners', members_page_clean($o) && str_contains($o, 'MBRT-A') && !str_contains($o, '>MBRT-B<') && str_contains($o, 'sees Brand Partners in: NG'), members_page_snippet($o));
+    members_check('page: the list shows only in-scope Brand Partners', members_page_clean($o) && str_contains($o, '<span class="adm-muted">MBRT-A</span>') && !str_contains($o, '<span class="adm-muted">MBRT-B</span>') && str_contains($o, 'sees Brand Partners in: NG'), members_page_snippet($o));
 } catch (Throwable $e) {
     members_check('test run completed without an exception', false, get_class($e).': '.$e->getMessage().' @ '.basename($e->getFile()).':'.$e->getLine());
 }

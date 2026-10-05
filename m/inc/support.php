@@ -799,6 +799,10 @@ function announcement_read_receipts(mysqli $db, int $id, int $limit = 500): arra
 
 function support_business_nav(string $active, int $unreadAnnouncements = 0): string
 {
+    /* The shared Business Center navigation when the back office is installed. */
+    if (function_exists('backoffice_nav') && function_exists('business_current_person') && ($navPerson = business_current_person())) {
+        return (function_exists('backoffice_styles') ? backoffice_styles() : '').backoffice_nav($active, $navPerson);
+    }
     $links = [
         'home' => ['/m/distributor.php', 'Business Center'],
         'announcements' => ['/m/business-announcements.php', 'Announcements'.($unreadAnnouncements > 0 ? ' ('.$unreadAnnouncements.' new)' : '')],

@@ -90,8 +90,8 @@ and list the needed change in your report.
 | CONTENT | `20260928_021_content` | `m/inc/footer.php`, `m/legal.php`, `m/story.php`, new `m/page.php`, `m/faq.php`, `m/contact.php`, `m/news.php`, `m/income-disclosure.php`, new `m/inc/content.php`, new admin `content-*.php`, `site-settings.php` |
 | STOCKIST | `20260928_022_stockists` | new `m/inc/stockists.php`, new `m/stockist/*.php`, `m/admin/warehouse.php`, new admin `stockists.php`, `stockist-*.php` |
 | FIXES | `20260928_023_fixes` | `m/admin/offers.php`, `m/inc/offers.php`, `m/admin/landing.php`, `m/l.php`, `m/admin/reviews.php`, `m/review.php`, `m/inc/reviews.php`, `m/admin/claims.php`, `m/inc/legacy_preservation.php`, `bin/legacy-preservation.php`, new `m/inc/sms.php`, `m/inc/otp.php`, `m/register.php`, `m/account.php`, `m/login.php` |
-| BACKOFFICE (wave 2) | `20260928_024_backoffice` | `m/distributor.php`, `m/business-*.php` not owned above, `m/inc/person_auth.php`, `m/inc/auth.php` |
-| SMARTSHIP (wave 2) | `20260928_025_smartship` | `m/subscription.php`, `m/admin/subscriptions.php`, new `m/inc/smartship.php`, `m/cron.d/30-smartship.php` |
+| BACKOFFICE (wave 2) | `20260928_024_backoffice` | `m/distributor.php`, `m/business-*.php` not owned above (and new ones), `m/inc/person_auth.php`, `m/inc/auth.php`, new `m/inc/backoffice.php`, new `tests/backoffice_integration_test.php` |
+| SMARTSHIP (wave 2) | `20260928_025_smartship` | `m/subscription.php`, `m/admin/subscriptions.php`, new `m/inc/smartship.php`, `m/cron.d/30-smartship.php`, new `tests/smartship_integration_test.php` |
 
 ## 4. Interfaces between packages
 
@@ -279,8 +279,60 @@ KYC tables) as read-only snapshots; SMS module and phone OTP (customer phone ver
 registration, one account per phone); account page profile card shown regardless of subscriptions;
 reserved-order payment link email; fix any other defect found on the way and list it.
 
-### BACKOFFICE (wave 2) and SMARTSHIP (wave 2)
-Specified after wave 1 lands.
+### BACKOFFICE (wave 2) — the Brand Partner Business Center
+Wave 1 is merged on branch `wave1-integration`; build on it. Everything a partner saw in the original
+back office (folder `dashboard/`, reference only), except e-pins, wallet-to-wallet transfers, fund
+requests and share schemes, which the plan excludes. Use the wave-1 interfaces; do not re-implement them.
+1. Home (`m/distributor.php`): rank card from `rank_status()` (paid-as, title, next rank with progress
+   bars for LTV, STV, own customers, weeks qualified); activity card from `activity_status()` with a
+   28-day countdown (days left, PV this cycle vs required, cycle dates, binary rate 5%/10%, binary
+   qualified, active personally enrolled partner left/right); balances in local money and points
+   (`compensation_payout_context()` for the rate) with a payout link; prompts for missing KYC
+   (`kyc_status()`), payout account (`payout_profile_verified()`) and unread announcements
+   (`announcements_unread_count()`); stockist panel / become-a-stockist link (`stockist_panel_stockist()`
+   or `m_stockists`); referral links (`pricing_referral_link()`) with copy buttons.
+2. Statements: `compensation_member_statement()` per week and stream, drill-down to the award lines
+   of a week, CSV; the preserved legacy financial record stays visible.
+3. Team: graphical binary tree (own downline only, a few levels, drill-down, search by member ID),
+   sponsor tree, downline list (active, rank, joined date, leg) with filters and pagination, personally
+   enrolled list with each one's activity, left/right team counts and volume.
+4. My customers: retail customers attached to the partner (`m_customer_sponsors`) with their orders.
+5. My orders: own orders with status, tracking and the invoice link (`/m/invoice.php?ref=`).
+6. Enrollment with a pack: the sponsor enrolls a new partner (details, country, pack from products with
+   `product_is_pack()`, placement by `network_auto_place()` or a chosen open slot in the sponsor's own
+   organisation). It creates the partner (activation email through the existing claim flow) and a
+   reserved first-pack order at the member price in the new partner's currency, and emails the
+   payment link (`order_payment_link_email()`). The new partner must be able to pay that reserved
+   order: bank transfer via the existing order page, and Paystack where available (add a page owned
+   by BACKOFFICE that uses the PAYMENTS functions if the order page cannot take Paystack for a
+   reserved order). Fast Start is paid by the engine when that order is paid; nothing here pays it.
+7. Profile and security: name, phone, address, country, password change; links to KYC, payout account,
+   support tickets and announcements.
+8. Rank achievers (recent promotions, `rank_achievers()`), printable partner ID card and rank
+   certificate (title rank), the live business plan rendered from `comp_rules_current()` with a link to
+   the income disclosure (no earnings claims), and a calendar of the 28-day cycle and the next
+   Smartship date.
+9. One Business Center navigation on every business page. Wording: "Brand Partner", never "distributor".
+
+### SMARTSHIP (wave 2) — 28-day renewals
+1. `m/inc/smartship.php` + `m/cron.d/30-smartship.php`: each due subscription (28-day interval by
+   default, `smartship.interval_days` setting) renews as a real order priced through
+   `price_unit()` — `customer_smartship` for retail customers, `member_smartship` for Brand Partners —
+   in the subscriber's country and currency, with VAT and shipping from the country. Paystack
+   subscribers are charged with `paystack_pay_with_saved_authorization()` (card saved at the first
+   Paystack payment, `m_payment_authorizations`); bank-transfer subscribers get a reserved order and
+   the bank-transfer instructions email. Failed charges retry (day 0, +2, +4) and then pause the
+   subscription with an email. A notice goes out 3 days before each renewal
+   (`account_smartship_notice`) with links to skip, change or pause. Renewals never run twice for
+   the same subscription and date (unique run key), and every attempt is logged.
+2. `m/subscription.php`: start a Smartship from products (Brand Partners from the Business Center too),
+   choose quantity and next date, payment method on file, skip next, change products/quantity/date,
+   pause, resume, cancel. Keep the existing legal gate `subscriptions_enabled()`; the discount shown and
+   charged comes from the PRICING settings.
+3. `m/admin/subscriptions.php`: list with filters, failed-renewal queue, retry now, pause/cancel with a
+   reason (audited), run log.
+4. A partner's Smartship orders count toward the 50 PV activity like any own order (the engine does
+   this already from paid orders).
 
 ## 6. Report back
 

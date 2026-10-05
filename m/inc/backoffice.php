@@ -107,11 +107,11 @@ function backoffice_pill_class(string $status): string
     return 'warn';
 }
 
-function backoffice_pager(array $query, int $page, int $pages, string $path): string
+function backoffice_pager(array $query, int $page, int $pages, string $path, string $param = 'page'): string
 {
     if ($pages <= 1) return '';
-    $link = static function (int $target) use ($query, $path): string {
-        $query['page'] = $target;
+    $link = static function (int $target) use ($query, $path, $param): string {
+        $query[$param] = $target;
         return esc($path.'?'.http_build_query($query));
     };
     $html = '<nav class="bo-pager" aria-label="Pages">';

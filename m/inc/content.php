@@ -208,6 +208,23 @@ function content_body_from_input(string $raw): string
     return content_sanitize_html($raw);
 }
 
+/* Reading styles for page, policy, news and FAQ bodies (class "legal-body"). */
+function content_body_css(): string
+{
+    return '<style>.legal-body{color:#454f47;line-height:1.7;font-size:1rem}'
+        .'.legal-body h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:1.35rem;color:var(--ink);margin:1.9rem 0 .5rem}'
+        .'.legal-body h3{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:1.12rem;color:var(--ink);margin:1.4rem 0 .4rem}'
+        .'.legal-body h4{font-weight:700;font-size:1rem;color:var(--ink);margin:1.2rem 0 .3rem}'
+        .'.legal-body p{margin-bottom:1rem}.legal-body ul,.legal-body ol{margin:0 0 1.1rem 1.2rem}.legal-body li{margin-bottom:.45rem}'
+        .'.legal-body a{color:var(--forest);font-weight:600}'
+        .'.legal-body code{background:var(--bone);padding:.1rem .35rem;border-radius:4px;font-size:.85em}'
+        .'.legal-body blockquote{border-left:3px solid var(--line);padding-left:1rem;margin:0 0 1rem;color:var(--muted)}'
+        .'.legal-body table{width:100%;border-collapse:collapse;margin:0 0 1.2rem;font-size:.92rem}'
+        .'.legal-body th,.legal-body td{border:1px solid var(--line);padding:.5rem .6rem;text-align:left;vertical-align:top}'
+        .'.legal-body img{max-width:100%;height:auto;border-radius:10px}'
+        .'.content-meta{color:var(--muted);font-size:.85rem}</style>';
+}
+
 /* ---------------------------------------------------------------- small helpers */
 
 function content_slug(string $value, int $max = 80): string

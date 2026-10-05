@@ -283,6 +283,8 @@ function stockist_product_name(mysqli $db, int $productId): string
    rate. Returns null when the product has no price for that channel: never a silent fallback. */
 function stockist_unit_price(array $product, array $country, string $channel = 'member_placed'): ?array
 {
+    /* price_unit() falls back to retail when a product has no member price; stock purchases must not. */
+    if ($channel !== 'retail' && (float)($product['dp'] ?? 0) <= 0 && (float)($product['wholesale_price'] ?? 0) <= 0) return null;
     if (function_exists('price_unit')) {
         $unit = price_unit($product, $channel, $country);
         $usd = round((float)($unit['usd'] ?? 0), 2);

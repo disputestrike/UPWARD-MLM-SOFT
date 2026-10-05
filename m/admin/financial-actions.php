@@ -1,10 +1,14 @@
 <?php
-/* Maker-checker queue and idempotent PayPal refund execution. */
+/* Maker-checker refund queue. One operator requests, a different one approves, and the
+   execution (not by the requester) refunds through PayPal or Paystack, records a bank refund
+   for bank-transfer and manually verified orders, and returns the earnings part of an order
+   paid from a Brand Partner's balance. Every path reconciles order, stock and compensation. */
 require_once __DIR__.'/inc.php';
 admin_guard();
 require_once __DIR__.'/../inc/payment_integrity.php';
 require_once __DIR__.'/../inc/pay.php';
 require_once __DIR__.'/../inc/payments.php';
+require_once __DIR__.'/../inc/paystack.php';
 
 $operatorId = admin_operator_id();
 $canDecide = admin_role_allows(['finance','admin']);
@@ -26,7 +30,7 @@ function financial_action_ref(): string {
 }
 
 function financial_action_order(mysqli $db, string $orderRef, bool $forUpdate=false): ?array {
-  $sql = "SELECT id,ref,email,total,currency,amount_captured,amount_refunded,payment_status
+  $sql = "SELECT id,ref,email,total,currency,amount_captured,amount_refunded,payment_status,payment_provider
           FROM m_orders WHERE ref=? LIMIT 1".($forUpdate ? ' FOR UPDATE' : '');
   $stmt = mysqli_prepare($db, $sql);
   if (!$stmt) return null;
@@ -51,6 +55,16 @@ function financial_action_open_minor(mysqli $db, string $orderRef, int $excludeI
   if (!mysqli_stmt_execute($stmt)) return PHP_INT_MAX;
   $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
   return payment_minor_units((string)($row['amount'] ?? '0')) ?? 0;
+}
+
+/* The payment provider of the order an action refunds ('' when unknown). */
+function financial_action_provider(mysqli $db, int $actionId): string {
+  if ($actionId <= 0) return '';
+  $stmt = mysqli_prepare($db, 'SELECT o.payment_provider FROM m_financial_actions f JOIN m_orders o ON o.ref=f.order_ref WHERE f.id=? LIMIT 1');
+  if (!$stmt) return '';
+  mysqli_stmt_bind_param($stmt, 'i', $actionId);
+  if (!mysqli_stmt_execute($stmt)) return '';
+  return (string)(mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))['payment_provider'] ?? '');
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -103,7 +117,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           mysqli_stmt_bind_param($stmt, 'ssdsss', $actionRef, $orderRef, $amount, $currency, $reason, $operatorId);
           if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Could not record the request.');
           if (!mysqli_commit($db)) throw new RuntimeException('Could not commit the request.');
-          $msg = 'Refund request '.$actionRef.' recorded. A different finance/admin operator must approve it.';
+          $split = payment_refund_split($db, $order, number_format($amount, 2, '.', ''));
+          $how = '';
+          if ($split && $split['earnings_minor'] > 0) $how = ' '.money_in((float)$split['earnings'], $currency).' of it goes back to the Brand Partner earnings balance.';
+          $msg = 'Refund request '.$actionRef.' recorded. A different finance/admin operator must approve it.'.$how;
         } catch (Throwable $e) {
           @mysqli_rollback($db);
           $error = $e->getMessage();
@@ -178,6 +195,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           $error = $e->getMessage();
         }
       }
+    } elseif ($action === 'execute' && financial_action_provider($db, (int)($_POST['action_id'] ?? 0)) !== 'paypal') {
+      /* Paystack, bank transfer, manually verified and earnings orders. */
+      $result = payment_refund_execute_action($db, (int)($_POST['action_id'] ?? 0), $operatorId, (string)($_POST['manual_reference'] ?? ''));
+      if (!empty($result['ok'])) $msg = (string)$result['message']; else $error = (string)$result['message'];
     } elseif ($action === 'execute') {
       $actionId = (int)($_POST['action_id'] ?? 0);
       $financialAction = null; $order = null;
@@ -216,7 +237,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $actions = [];
 if ($db) {
-  $query = mysqli_query($db, "SELECT f.*,o.email,o.amount_captured,o.amount_refunded,o.payment_status
+  $query = mysqli_query($db, "SELECT f.*,o.email,o.amount_captured,o.amount_refunded,o.payment_status,o.payment_provider,o.provider_transaction_id
     FROM m_financial_actions f
     LEFT JOIN m_orders o ON o.ref=f.order_ref
     ORDER BY FIELD(f.status,'requested','approved','executing','manual_review','rejected','executed'),f.id DESC
@@ -225,7 +246,7 @@ if ($db) {
 }
 
 admin_head('Financial actions', 'financial-actions');
-admin_pagehead('Financial actions', 'Two-person refund control with idempotent PayPal execution and immediate ledger reconciliation.');
+admin_pagehead('Financial actions', 'Two-person refund control for every payment method: PayPal and Paystack refunds through the provider, bank refunds recorded with their reference, earnings returned to the Brand Partner balance. Every refund reconciles order, stock and compensation.');
 if ($msg) echo '<div class="auth-alert adm-ok" style="margin-bottom:1rem">'.esc($msg).'</div>';
 if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($error).'</div>';
 ?>
@@ -270,10 +291,27 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
           <?php elseif ($item['status']==='requested'): ?>
             <span class="adm-muted">Different operator required</span>
           <?php elseif ($item['status']==='approved' && !hash_equals((string)$item['requested_by'], $operatorId)): ?>
-            <form method="post" action="/m/admin/financial-actions.php">
+            <?php $provider = (string)($item['payment_provider'] ?? ''); $split = $provider !== 'paypal' && $db ? payment_refund_split($db, $item + ['ref'=>$item['order_ref']], (string)$item['requested_amount']) : null; ?>
+            <form method="post" action="/m/admin/financial-actions.php" style="display:grid;gap:.35rem;min-width:200px">
               <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
               <input type="hidden" name="action_id" value="<?= (int)$item['id'] ?>">
-              <button class="btn btn-teal" name="act" value="execute" type="submit"<?= paypal_ready() ? '' : ' disabled' ?>>Execute PayPal refund</button>
+              <?php if ($provider === 'paypal'): ?>
+                <button class="btn btn-teal" name="act" value="execute" type="submit"<?= paypal_ready() ? '' : ' disabled' ?>>Execute PayPal refund</button>
+              <?php elseif (!$split): ?>
+                <span class="adm-muted">The amount exceeds what is left to refund on this order. Reject this request.</span>
+              <?php else: ?>
+                <?php if ($split['earnings_minor'] > 0): ?><span class="adm-muted"><?= esc(money_in((float)$split['earnings'], (string)$item['currency'])) ?> returns to the earnings balance.</span><?php endif; ?>
+                <?php if ($split['provider_minor'] > 0 && $provider === 'paystack'): ?>
+                  <button class="btn btn-teal" name="act" value="execute" type="submit"<?= paystack_secret_key() !== '' ? '' : ' disabled' ?>>Execute Paystack refund of <?= esc(money_in((float)$split['provider'], (string)$item['currency'])) ?></button>
+                  <?php if (paystack_secret_key() === ''): ?><span class="adm-muted">PAYSTACK_SECRET_KEY is not set.</span><?php endif; ?>
+                <?php elseif ($split['provider_minor'] > 0): ?>
+                  <span class="adm-muted">Send <?= esc(money_in((float)$split['provider'], (string)$item['currency'])) ?> back to the customer's bank first, then record its reference.</span>
+                  <input name="manual_reference" maxlength="190" placeholder="Bank refund reference" required>
+                  <button class="btn btn-teal" name="act" value="execute" type="submit">Record bank refund</button>
+                <?php else: ?>
+                  <button class="btn btn-teal" name="act" value="execute" type="submit">Return to earnings balance</button>
+                <?php endif; ?>
+              <?php endif; ?>
             </form>
           <?php else: ?>
             <span class="adm-muted"><?= esc($item['executed_by'] ?: ($item['approved_by'] ?: $item['rejected_by'])) ?></span>

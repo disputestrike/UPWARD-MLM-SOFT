@@ -397,3 +397,5 @@ require_once __DIR__.'/kyc.php';
 require_once __DIR__.'/ranks.php';
 require_once __DIR__.'/activity.php';
 require_once __DIR__.'/pricing.php';
+require_once __DIR__.'/paystack.php';
+require_once __DIR__.'/bank_transfer.php';

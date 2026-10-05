@@ -97,7 +97,14 @@ function cart_compute($state=''){
   $baseChannel=price_channel_current(false); $subChannel=price_channel_current(true);
   $cart=$_SESSION['mcart']??[]; $subs=subscriptions_enabled() ? ($_SESSION['msub']??[]) : [];
   $items=[]; $sub=0; $sav=0; $qsav=0; $allSub=true;
-  foreach($cart as $id=>$qty){ $p=product($id); $qty=(int)$qty; if(!$p || $qty<=0) continue; $isSub=isset($subs[$id]);
+  /* One pack per person (Fast Start is paid on the first pack): at most one pack line, quantity one,
+     and none when this buyer already has a paid pack order. A pack is never Smartship. */
+  $packSeen=false; $packBuyer=function_exists('pricing_partner_person') ? pricing_partner_person() : null; $packUser=function_exists('current_user') ? current_user() : null;
+  $packBlocked=function_exists('pricing_buyer_has_paid_pack') && pricing_buyer_has_paid_pack((string)($packBuyer['canonical_email']??($packUser['email']??'')),(string)($packBuyer['legacy_distributor_id']??($packUser['user_id']??'')));
+  foreach($cart as $id=>$qty){ $p=product($id); $qty=(int)$qty; if(!$p || $qty<=0) continue;
+    if(product_is_pack($p)){ if($packSeen || $packBlocked) continue; $packSeen=true; $qty=1; unset($subs[$id]); }
+    $qty=min($qty,20);
+    $isSub=isset($subs[$id]);
     $unit=price_unit($p,$baseChannel,$country); $line=pricing_round($unit['local']*$qty);
     if($isSub){ $subUnit=price_unit($p,$subChannel,$country); $sav+=pricing_round(max(0,$unit['local']-$subUnit['local'])*$qty); }
     elseif(function_exists('qty_break')){ $qb=qty_break($id,$qty); if($qb){ $qsav+=round($line*$qb['discount_pct']/100,2); } }  // bulk qty-break (doesn't stack with Smartship)

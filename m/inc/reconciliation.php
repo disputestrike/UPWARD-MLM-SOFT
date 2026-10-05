@@ -15,6 +15,7 @@ function reconciliation_run(?mysqli $db=null,?string $businessDate=null,bool $fo
   $checks=[
     ['captured_total_mismatch','critical',"SELECT COUNT(*) FROM m_orders WHERE payment_status IN ('captured','partially_refunded','refunded') AND ABS(amount_captured-amount_expected)>0.004"],
     ['captured_missing_reference','critical',"SELECT COUNT(*) FROM m_orders WHERE payment_status IN ('captured','partially_refunded','refunded') AND ((payment_provider='paypal' AND paypal_capture_id='') OR (payment_provider='manual_verified' AND payment_reference='') OR (payment_provider='paystack' AND (payment_reference='' OR provider_transaction_id IS NULL OR provider_transaction_id='')) OR (payment_provider IN ('bank_transfer','earnings') AND payment_reference=''))"],
+    ['payment_manual_review_open','critical',"SELECT COUNT(*) FROM m_payment_intents WHERE status='manual_review' AND updated_at<NOW()-INTERVAL 1 HOUR"],
     ['paid_inventory_not_applied','critical',"SELECT COUNT(*) FROM m_orders WHERE payment_status='captured' AND stock_applied<>1"],
     ['refund_projection_mismatch','critical',"SELECT COUNT(*) FROM m_orders o WHERE ABS(o.amount_refunded-COALESCE((SELECT SUM(a.amount) FROM m_payment_adjustments a WHERE a.order_ref=o.ref),0))>0.004"],
     ['captured_intent_missing_order','critical',"SELECT COUNT(*) FROM m_payment_intents i LEFT JOIN m_orders o ON o.ref=i.order_ref WHERE i.status='captured' AND o.id IS NULL"],

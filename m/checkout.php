@@ -98,6 +98,13 @@ if ($post) {
         'fulfillment'=>$fulfillment === 'ship' ? '' : $fulfillment,
         'user_id'=>$buyerId, 'purchaser_person_ref'=>$buyerPersonRef, 'marketing'=>!empty($_POST['marketing']),
       ];
+      /* The referring Brand Partner is decided here, in the shopper's request: a Paystack webhook
+         that settles the order later has no session. */
+      if (function_exists('order_compensation_sponsor')) {
+        $t['compensation_sponsor_id'] = order_compensation_sponsor($t + ['ambassador_ref' => substr((string)($_SESSION['mref'] ?? ''), 0, 40)], $email, $buyerId, $buyerPersonRef, (string)($t['price_channel'] ?? 'retail'));
+      }
+      /* Collected from a stockist: no delivery charge. */
+      if ($fulfillment !== 'ship' && (float)($t['shipping'] ?? 0) > 0) { $t['total'] = round((float)$t['total'] - (float)$t['shipping'], 2); $t['shipping'] = 0.0; }
       $quote = null;
       if ($applyEarnings) {
         $quote = earnings_checkout_quote($db, $buyerId, $orderCountry, (float)$t['total'], $currency);
@@ -122,6 +129,7 @@ if ($post) {
         'inventory_unavailable'=>'Some items in your bag just sold out. Update your bag and try again.',
         'bank_account_missing'=>'Bank transfer is not available for this country yet. Choose another way to pay.',
         'earnings_balance_insufficient'=>'Your earnings balance changed. Review the amount and try again.',
+        'too_many_open_reservations'=>'You already have two bank-transfer orders waiting for payment. Pay or cancel one of them first.',
       ];
       if ($err === '' && $quote && !empty($quote['covers_total'])) {
         $result = earnings_pay_order_in_full($t, $customer, $quote, $currency);

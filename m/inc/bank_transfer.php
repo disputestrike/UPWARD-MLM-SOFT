@@ -261,6 +261,15 @@ function bank_transfer_reserve(array $totals, array $customer, array $country, s
   $email = strtolower(trim((string)($customer['email'] ?? '')));
   if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['ok'=>false,'code'=>'email_invalid'];
   $customer['email'] = $email;
+  /* Unpaid holds take real stock: at most two open bank-transfer reservations per email or phone. */
+  $phoneTail = substr((string)preg_replace('/\D/', '', (string)($customer['phone'] ?? '')), -10);
+  $openHolds = mysqli_prepare($db, "SELECT COUNT(*) n FROM m_bank_transfer_orders b LEFT JOIN m_orders o ON o.ref=b.order_ref
+    WHERE b.status IN ('awaiting_payment','proof_submitted') AND (b.email=? OR (?<>'' AND REPLACE(REPLACE(REPLACE(o.phone,' ',''),'-',''),'+','') LIKE CONCAT('%',?)))");
+  if ($openHolds) {
+    mysqli_stmt_bind_param($openHolds, 'sss', $email, $phoneTail, $phoneTail);
+    mysqli_stmt_execute($openHolds);
+    if ((int)(mysqli_fetch_assoc(mysqli_stmt_get_result($openHolds))['n'] ?? 0) >= 2) return ['ok'=>false,'code'=>'too_many_open_reservations'];
+  }
   if (!isset($customer['ambassador_ref'])) $customer['ambassador_ref'] = substr((string)($_SESSION['mref'] ?? ''), 0, 40);
   $earningsMinor = $earnings ? (payment_minor_units($earnings['apply_local'] ?? null) ?? -1) : 0;
   if ($earningsMinor < 0 || $earningsMinor >= $totalMinor) return ['ok'=>false,'code'=>'earnings_amount_invalid'];
@@ -582,7 +591,10 @@ function bank_transfer_apply_verified_payment(mysqli $db, int $submissionId, str
    is cancelled, held stock and reserved earnings go back, the customer is told. Idempotent. */
 function bank_transfer_release_expired(mysqli $db, int $limit=100): int {
   $limit = max(1, min(500, $limit));
-  $result = mysqli_query($db, "SELECT order_ref FROM m_bank_transfer_orders WHERE status='awaiting_payment' AND hold_expires_at<NOW() ORDER BY hold_expires_at,id LIMIT {$limit}");
+  /* Expired holds, and reservations whose order an operator cancelled (with or without a proof waiting). */
+  $result = mysqli_query($db, "SELECT b.order_ref FROM m_bank_transfer_orders b LEFT JOIN m_orders o ON o.ref=b.order_ref
+    WHERE (b.status='awaiting_payment' AND b.hold_expires_at<NOW()) OR (b.status IN ('awaiting_payment','proof_submitted') AND o.status='cancelled')
+    ORDER BY b.hold_expires_at,b.id LIMIT {$limit}");
   if (!$result) return 0;
   $refs = [];
   while ($row = mysqli_fetch_assoc($result)) $refs[] = (string)$row['order_ref'];
@@ -592,15 +604,19 @@ function bank_transfer_release_expired(mysqli $db, int $limit=100): int {
     $notify = false;
     try {
       $bt = bank_transfer_order($db, $orderRef, true);
-      if (!$bt || $bt['status'] !== 'awaiting_payment' || (int)$bt['hold_passed'] !== 1) { mysqli_rollback($db); continue; }
-      $open = mysqli_prepare($db, "SELECT COUNT(*) n FROM m_manual_payment_submissions WHERE order_ref=? AND status IN ('submitted','verified')");
-      mysqli_stmt_bind_param($open, 's', $orderRef);
-      mysqli_stmt_execute($open);
-      if ((int)(mysqli_fetch_assoc(mysqli_stmt_get_result($open))['n'] ?? 0) > 0) { mysqli_rollback($db); continue; }
+      if (!$bt || !in_array((string)$bt['status'], ['awaiting_payment','proof_submitted'], true)) { mysqli_rollback($db); continue; }
       $orderStmt = mysqli_prepare($db, 'SELECT id,ref,status,payment_status FROM m_orders WHERE ref=? LIMIT 1 FOR UPDATE');
       mysqli_stmt_bind_param($orderStmt, 's', $orderRef);
       mysqli_stmt_execute($orderStmt);
       $order = mysqli_fetch_assoc(mysqli_stmt_get_result($orderStmt));
+      $operatorCancelled = $order && $order['status'] === 'cancelled' && $order['payment_status'] !== 'captured';
+      if (!$operatorCancelled) {
+        if ($bt['status'] !== 'awaiting_payment' || (int)$bt['hold_passed'] !== 1) { mysqli_rollback($db); continue; }
+        $open = mysqli_prepare($db, "SELECT COUNT(*) n FROM m_manual_payment_submissions WHERE order_ref=? AND status IN ('submitted','verified')");
+        mysqli_stmt_bind_param($open, 's', $orderRef);
+        mysqli_stmt_execute($open);
+        if ((int)(mysqli_fetch_assoc(mysqli_stmt_get_result($open))['n'] ?? 0) > 0) { mysqli_rollback($db); continue; }
+      }
       $intentId = (int)$bt['payment_intent_id'];
       $intentStmt = mysqli_prepare($db, 'SELECT id,status FROM m_payment_intents WHERE id=? LIMIT 1 FOR UPDATE');
       mysqli_stmt_bind_param($intentStmt, 'i', $intentId);
@@ -638,7 +654,7 @@ function bank_transfer_release_expired(mysqli $db, int $limit=100): int {
           earnings_release_tx($db, $orderRef, $code);
         }
       }
-      $close = mysqli_prepare($db, "UPDATE m_bank_transfer_orders SET status=?,closed_reason=?,closed_by='cron:bank-transfer-expiry',closed_at=NOW() WHERE id=? AND status='awaiting_payment'");
+      $close = mysqli_prepare($db, "UPDATE m_bank_transfer_orders SET status=?,closed_reason=?,closed_by='cron:bank-transfer-expiry',closed_at=NOW() WHERE id=? AND status IN ('awaiting_payment','proof_submitted')");
       mysqli_stmt_bind_param($close, 'ssi', $status, $reason, $btId);
       if (!mysqli_stmt_execute($close) || mysqli_stmt_affected_rows($close) !== 1) throw new RuntimeException('reservation_close_failed');
       bank_transfer_event_tx($db, $orderRef, $status, 'Hold of '.(string)$bt['hold_expires_at'].' passed; '.$reason, 'cron:bank-transfer-expiry');

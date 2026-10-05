@@ -93,6 +93,20 @@ function product_is_pack(array $product): bool
     return (int)($product['is_pack'] ?? 0) === 1;
 }
 
+/* One pack per person: true when this buyer already has a paid order containing a pack. */
+function pricing_buyer_has_paid_pack(string $email, string $userId = ''): bool
+{
+    $db = function_exists('db') ? db() : null;
+    $email = strtolower(trim($email));
+    if (!$db || ($email === '' && $userId === '')) return false;
+    $stmt = $db->prepare("SELECT 1 FROM m_orders o JOIN m_order_items i ON i.order_id=o.id
+        WHERE i.is_pack=1 AND o.payment_status IN ('captured','partially_refunded') AND ((?<>'' AND o.user_id=?) OR (?<>'' AND LOWER(o.email)=?)) LIMIT 1");
+    if (!$stmt) return false;
+    $stmt->bind_param('ssss', $userId, $userId, $email, $email);
+    if (!$stmt->execute()) return false;
+    return (bool)$stmt->get_result()->fetch_row();
+}
+
 function product_pack_pv(array $product): float
 {
     return product_is_pack($product) ? max(0.0, (float)($product['pack_pv'] ?? 0)) : 0.0;
@@ -317,6 +331,8 @@ function customer_sponsor_attach(string $email, string $userId = ''): void
     if ($sponsor === '' || !$db || !filter_var($email, FILTER_VALIDATE_EMAIL)) return;
     if (strcasecmp($sponsor, $userId) === 0 || pricing_identity_is_partner($email, $userId)) return;
     if (pricing_member_lookup($sponsor) === null) return;
+    /* First touch per account too: an account that already has an owner keeps it. */
+    if ($userId !== '' && ($existing = customer_sponsor_record('', $userId)) && strcasecmp((string)$existing['email'], $email) !== 0) return;
     $stmt = $db->prepare("INSERT INTO m_customer_sponsors (email,user_id,sponsor_member_id,source) VALUES (?,?,?,'referral_link')
         ON DUPLICATE KEY UPDATE user_id=IF(user_id='',VALUES(user_id),user_id)");
     if (!$stmt) return;
@@ -340,17 +356,18 @@ function customer_sponsor_record(string $email, string $userId = ''): ?array
     if (!$db) return null;
     $email = strtolower(trim($email));
     $userId = pricing_clean_member_id($userId);
-    if ($email !== '') {
-        $stmt = $db->prepare('SELECT * FROM m_customer_sponsors WHERE email=? LIMIT 1');
-        if ($stmt) {
-            $stmt->bind_param('s', $email);
-            if ($stmt->execute() && ($row = $stmt->get_result()->fetch_assoc())) return $row;
-        }
-    }
+    /* A signed-in customer is found by account first, so a different email cannot move them to another owner. */
     if ($userId !== '') {
         $stmt = $db->prepare('SELECT * FROM m_customer_sponsors WHERE user_id=? ORDER BY id LIMIT 1');
         if ($stmt) {
             $stmt->bind_param('s', $userId);
+            if ($stmt->execute() && ($row = $stmt->get_result()->fetch_assoc())) return $row;
+        }
+    }
+    if ($email !== '') {
+        $stmt = $db->prepare('SELECT * FROM m_customer_sponsors WHERE email=? LIMIT 1');
+        if ($stmt) {
+            $stmt->bind_param('s', $email);
             if ($stmt->execute() && ($row = $stmt->get_result()->fetch_assoc())) return $row;
         }
     }

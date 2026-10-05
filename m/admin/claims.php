@@ -31,8 +31,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $cid = (int)($_POST['id'] ?? 0);
       $new = $do === 'approve' ? 'approved' : 'rejected';
       if ($cid > 0) {
-        $st = mysqli_prepare($l, "UPDATE m_claims SET status=?, reviewer='admin', reviewed_at=NOW() WHERE id=?");
-        mysqli_stmt_bind_param($st, 'si', $new, $cid); @mysqli_stmt_execute($st);
+        $reviewer = function_exists('admin_operator_id') ? (admin_operator_id() ?: 'legacy-admin') : 'legacy-admin';
+        $st = mysqli_prepare($l, "UPDATE m_claims SET status=?, reviewer=?, reviewed_at=NOW() WHERE id=?");
+        mysqli_stmt_bind_param($st, 'ssi', $new, $reviewer, $cid); @mysqli_stmt_execute($st);
       }
     }
   }

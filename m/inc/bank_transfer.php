@@ -139,8 +139,9 @@ function bank_account_propose(mysqli $db, string $action, int $accountId, array 
     }
     $pending = mysqli_prepare($db, "SELECT COUNT(*) n FROM m_bank_account_changes WHERE bank_account_id=? AND status='pending'");
     mysqli_stmt_bind_param($pending, 'i', $accountId);
-    mysqli_stmt_execute($pending);
-    if ($action !== 'create' && (int)(mysqli_fetch_assoc(mysqli_stmt_get_result($pending))['n'] ?? 0) > 0) {
+    if (!mysqli_stmt_execute($pending)) throw new RuntimeException('Could not check pending changes.');
+    $pendingCount = (int)(mysqli_fetch_assoc(mysqli_stmt_get_result($pending))['n'] ?? 0);
+    if ($action !== 'create' && $pendingCount > 0) {
       throw new RuntimeException('This account already has a change waiting for approval.');
     }
     $changeRef = 'BAC-'.strtoupper(bin2hex(random_bytes(8)));

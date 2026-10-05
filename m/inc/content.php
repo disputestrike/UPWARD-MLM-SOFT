@@ -1,0 +1,1106 @@
+<?php
+/*
+ * Website content (package CONTENT).
+ *
+ *   content_page($slug)              a published page: title, body_html (sanitised, company
+ *                                    placeholders filled), updated_at — or null
+ *   content_site_banner_html()       the homepage banners that are live right now, as HTML ('' if none)
+ *   company_setting($key,$default)   legal_name, address, support_email, phone
+ *
+ * Pages keep every save in m_content_page_versions; an old version is restored by saving it
+ * again as a new version, so history is never rewritten. Stored rich text always passes
+ * content_sanitize_html(): a fixed tag and attribute allowlist, no scripts, no event
+ * handlers, no style attributes and no javascript:/data: URLs.
+ *
+ * Page bodies may use {{legal_name}}, {{address}}, {{support_email}} and {{phone}}; they are
+ * replaced with the company details from Site settings whenever the page is shown.
+ */
+require_once __DIR__.'/lib.php';
+
+/* ---------------------------------------------------------------- company details */
+
+function company_defaults(): array
+{
+    return [
+        'legal_name' => 'Upward International LLC',
+        'address' => '391 E. Las Colinas Blvd, Irving, TX 75039',
+        'support_email' => 'support@upwardint.com',
+        'phone' => '',
+    ];
+}
+
+/* A company detail from Site settings; when it is blank, $default, then the built-in value. */
+function company_setting(string $key, string $default = ''): string
+{
+    $value = function_exists('setting') ? setting('content.company.'.$key, null) : null;
+    $value = is_scalar($value) ? trim((string)$value) : '';
+    if ($value !== '') return $value;
+    if ($default !== '') return $default;
+    return company_defaults()[$key] ?? '';
+}
+
+function content_placeholders(): array
+{
+    return [
+        '{{legal_name}}' => esc(company_setting('legal_name')),
+        '{{address}}' => esc(company_setting('address')),
+        '{{support_email}}' => esc(company_setting('support_email')),
+        '{{phone}}' => esc(company_setting('phone')),
+    ];
+}
+
+/* Fill the company placeholders in stored (already sanitised) HTML. */
+function content_render(string $html): string
+{
+    return strtr($html, content_placeholders());
+}
+
+/* The name of the person saving, for audit columns. */
+function content_operator(): string
+{
+    $id = function_exists('admin_operator_id') ? (string)admin_operator_id() : '';
+    return $id !== '' ? $id : 'legacy-admin';
+}
+
+/* ---------------------------------------------------------------- HTML sanitiser */
+
+/* Allowed tags => allowed attributes. Everything else is unwrapped (text kept) or, for the
+   tags in content_dropped_tags(), removed together with its content. */
+function content_allowed_tags(): array
+{
+    return [
+        'p' => [], 'br' => [], 'hr' => [], 'h2' => [], 'h3' => [], 'h4' => [],
+        'ul' => [], 'ol' => ['start'], 'li' => [], 'dl' => [], 'dt' => [], 'dd' => [],
+        'strong' => [], 'b' => [], 'em' => [], 'i' => [], 'u' => [], 's' => [], 'small' => [], 'sub' => [], 'sup' => [],
+        'blockquote' => [], 'code' => [], 'pre' => [], 'span' => [], 'div' => [], 'figure' => [], 'figcaption' => [],
+        'a' => ['href', 'title', 'target'],
+        'img' => ['src', 'alt', 'title', 'width', 'height'],
+        'table' => [], 'caption' => [], 'thead' => [], 'tbody' => [], 'tfoot' => [], 'tr' => [],
+        'th' => ['colspan', 'rowspan', 'scope'], 'td' => ['colspan', 'rowspan'],
+    ];
+}
+
+function content_dropped_tags(): array
+{
+    return ['script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'form', 'input',
+        'button', 'select', 'option', 'optgroup', 'textarea', 'svg', 'math', 'template', 'noscript', 'link', 'meta',
+        'base', 'head', 'title', 'audio', 'video', 'source', 'track', 'canvas', 'portal', 'dialog', 'xml'];
+}
+
+/* A URL that is safe in href (http, https, mailto, tel, relative, #fragment) or src
+   (http, https, relative). Returns the cleaned URL, or null when it is not allowed.
+   Control characters and spaces are removed first, because browsers ignore them inside a
+   scheme ("java\tscript:"). */
+function content_url_allowed(string $url, bool $image = false): ?string
+{
+    $clean = (string)preg_replace('/[\x00-\x20\x7f]+/', '', $url);
+    if ($clean === '' || strlen($clean) > 2000) return null;
+    if (preg_match('/^([a-z][a-z0-9+.\-]*):/i', $clean, $m)) {
+        $allowed = $image ? ['http', 'https'] : ['http', 'https', 'mailto', 'tel'];
+        return in_array(strtolower($m[1]), $allowed, true) ? $clean : null;
+    }
+    /* No scheme: a colon before the first / ? or # would still be read as one. */
+    $head = substr($clean, 0, strcspn($clean, '/?#'));
+    if (strpos($head, ':') !== false) return null;
+    if ($image && strpos($clean, '//') !== 0 && $clean[0] !== '/') return null;
+    return $clean;
+}
+
+function content_sanitize_html(string $html): string
+{
+    $html = str_replace(["\r\n", "\r"], "\n", $html);
+    if (trim($html) === '') return '';
+    if (!class_exists('DOMDocument')) {
+        /* Without the DOM extension nothing is trusted: show the text as text. */
+        return '<p>'.nl2br(esc(strip_tags($html)), false).'</p>';
+    }
+    /* Document-level tags in pasted HTML would end the body early and drop what follows. */
+    $html = (string)preg_replace('~</?(?:html|body|head)\b[^>]*>~i', '', $html);
+    $html = (string)mb_convert_encoding($html, 'UTF-8', 'UTF-8');
+    $html = mb_encode_numericentity($html, [0x80, 0x10FFFF, 0, 0x1FFFFF], 'UTF-8');
+    $doc = new DOMDocument();
+    $previous = libxml_use_internal_errors(true);
+    $loaded = $doc->loadHTML('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'.$html.'</body></html>', LIBXML_NONET | LIBXML_COMPACT);
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+    if (!$loaded) return '';
+    $body = $doc->getElementsByTagName('body')->item(0);
+    if (!$body) return '';
+    return trim(content_sanitize_children($body, 0));
+}
+
+function content_sanitize_children(DOMNode $parent, int $depth): string
+{
+    if ($depth > 40) return '';
+    $allowed = content_allowed_tags();
+    $dropped = content_dropped_tags();
+    $out = '';
+    foreach ($parent->childNodes as $child) {
+        if ($child instanceof DOMText) {
+            $out .= esc($child->nodeValue);
+            continue;
+        }
+        if (!$child instanceof DOMElement) continue;               /* comments, processing instructions */
+        $tag = strtolower($child->tagName);
+        if (in_array($tag, $dropped, true)) continue;
+        if ($tag === 'h1') $tag = 'h2';                            /* the page title is the only h1 */
+        if (!isset($allowed[$tag])) {
+            $out .= content_sanitize_children($child, $depth + 1);
+            continue;
+        }
+        $attributes = content_sanitize_attributes($tag, $child);
+        if ($attributes === null) {
+            if ($tag === 'a') $out .= content_sanitize_children($child, $depth + 1);
+            continue;                                              /* an image without a safe source */
+        }
+        $out .= '<'.$tag.$attributes.'>';
+        if (!in_array($tag, ['br', 'hr', 'img'], true)) {
+            $out .= content_sanitize_children($child, $depth + 1).'</'.$tag.'>';
+        }
+    }
+    return $out;
+}
+
+/* Allowed attributes as a string (' href="..."'), or null for a link or image whose URL is not allowed. */
+function content_sanitize_attributes(string $tag, DOMElement $element): ?string
+{
+    $kept = [];
+    foreach (content_allowed_tags()[$tag] as $name) {
+        if (!$element->hasAttribute($name)) continue;
+        $value = trim($element->getAttribute($name));
+        switch ($name) {
+            case 'href': $value = content_url_allowed($value, false); break;
+            case 'src': $value = content_url_allowed($value, true); break;
+            case 'width': case 'height': case 'colspan': case 'rowspan': case 'start':
+                $value = preg_match('/^\d{1,4}$/', $value) ? $value : null; break;
+            case 'scope':
+                $value = in_array(strtolower($value), ['row', 'col', 'rowgroup', 'colgroup'], true) ? strtolower($value) : null; break;
+            case 'target': $value = $value === '_blank' ? '_blank' : null; break;
+            default: $value = mb_substr($value, 0, 300);
+        }
+        if ($value !== null && $value !== '') $kept[$name] = $value;
+    }
+    if ($tag === 'a' && !isset($kept['href'])) return null;
+    if ($tag === 'img' && !isset($kept['src'])) return null;
+    if (isset($kept['target'])) $kept['rel'] = 'noopener noreferrer';
+    $out = '';
+    foreach ($kept as $name => $value) $out .= ' '.$name.'="'.esc($value).'"';
+    return $out;
+}
+
+/* Text typed in an admin box. Plain text becomes paragraphs (blank line = new paragraph,
+   line break = <br>); text with only inline tags (<b>, <a>...) gets the same paragraphs;
+   anything with block tags is taken as written. The result is always sanitised. */
+function content_body_from_input(string $raw): string
+{
+    $raw = trim(str_replace(["\r\n", "\r"], "\n", $raw));
+    if ($raw === '') return '';
+    $hasTags = (bool)preg_match('/<[a-z!\/]/i', $raw);
+    $hasBlocks = (bool)preg_match('~<(?:p|h[1-6]|ul|ol|li|dl|table|div|blockquote|pre|br|hr|figure)\b~i', $raw);
+    if (!$hasBlocks) {
+        $html = '';
+        foreach (preg_split('/\n{2,}/', $raw) ?: [] as $paragraph) {
+            $paragraph = trim($paragraph);
+            if ($paragraph !== '') $html .= '<p>'.nl2br($hasTags ? $paragraph : esc($paragraph), false).'</p>';
+        }
+        $clean = content_sanitize_html($html);
+    } else {
+        $clean = content_sanitize_html($raw);
+    }
+    /* Markup with no text and no image left (for example only a script) counts as empty. */
+    $visible = trim(html_entity_decode(strip_tags($clean, '<img>'), ENT_QUOTES | ENT_HTML5, 'UTF-8'), " \t\n\r\0\x0B\u{00A0}");
+    return $visible === '' ? '' : $clean;
+}
+
+/* Reading styles for page, policy, news and FAQ bodies (class "legal-body"). */
+function content_body_css(): string
+{
+    return '<style>.legal-body{color:#454f47;line-height:1.7;font-size:1rem}'
+        .'.legal-body h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:1.35rem;color:var(--ink);margin:1.9rem 0 .5rem}'
+        .'.legal-body h3{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:1.12rem;color:var(--ink);margin:1.4rem 0 .4rem}'
+        .'.legal-body h4{font-weight:700;font-size:1rem;color:var(--ink);margin:1.2rem 0 .3rem}'
+        .'.legal-body p{margin-bottom:1rem}.legal-body ul,.legal-body ol{margin:0 0 1.1rem 1.2rem}.legal-body li{margin-bottom:.45rem}'
+        .'.legal-body a{color:var(--forest);font-weight:600}'
+        .'.legal-body code{background:var(--bone);padding:.1rem .35rem;border-radius:4px;font-size:.85em}'
+        .'.legal-body blockquote{border-left:3px solid var(--line);padding-left:1rem;margin:0 0 1rem;color:var(--muted)}'
+        .'.legal-body table{width:100%;border-collapse:collapse;margin:0 0 1.2rem;font-size:.92rem}'
+        .'.legal-body th,.legal-body td{border:1px solid var(--line);padding:.5rem .6rem;text-align:left;vertical-align:top}'
+        .'.legal-body img{max-width:100%;height:auto;border-radius:10px}'
+        .'.content-meta{color:var(--muted);font-size:.85rem}</style>';
+}
+
+/* ---------------------------------------------------------------- small helpers */
+
+function content_slug(string $value, int $max = 80): string
+{
+    $slug = trim((string)preg_replace('~[^a-z0-9]+~', '-', strtolower(trim($value))), '-');
+    return trim(substr($slug, 0, $max), '-');
+}
+
+function content_statuses(): array
+{
+    return ['draft', 'published'];
+}
+
+/* 'YYYY-MM-DDTHH:MM' (datetime-local) or 'YYYY-MM-DD HH:MM[:SS]' to 'Y-m-d H:i:s'; '' to null. */
+function content_datetime_input(string $value): ?string
+{
+    $value = trim(str_replace('T', ' ', $value));
+    if ($value === '') return null;
+    foreach (['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d'] as $format) {
+        $date = DateTime::createFromFormat('!'.$format, $value);
+        if ($date && $date->format($format) === $value) return $date->format('Y-m-d H:i:s');
+    }
+    throw new InvalidArgumentException('Dates must look like 2026-10-05 09:30.');
+}
+
+function content_date_input(string $value): ?string
+{
+    $value = trim($value);
+    if ($value === '') return null;
+    $date = DateTime::createFromFormat('!Y-m-d', $value);
+    if (!$date || $date->format('Y-m-d') !== $value) throw new InvalidArgumentException('Dates must look like 2026-10-05.');
+    return $value;
+}
+
+/* For datetime-local inputs. */
+function content_datetime_local(?string $value): string
+{
+    $value = trim((string)$value);
+    return $value === '' ? '' : str_replace(' ', 'T', substr($value, 0, 16));
+}
+
+function content_display_date(?string $value, string $format = 'F j, Y'): string
+{
+    $time = $value ? strtotime($value) : false;
+    return $time ? date($format, $time) : '';
+}
+
+function content_db_now(mysqli $db): string
+{
+    $result = $db->query('SELECT NOW()');
+    $row = $result ? $result->fetch_row() : null;
+    return $row ? (string)$row[0] : date('Y-m-d H:i:s');
+}
+
+function content_rows(mysqli $db, string $sql, string $types = '', array $params = []): array
+{
+    $stmt = $db->prepare($sql);
+    if (!$stmt) return [];
+    if ($types !== '') $stmt->bind_param($types, ...$params);
+    if (!$stmt->execute()) return [];
+    $result = $stmt->get_result();
+    $rows = [];
+    if ($result) while ($row = $result->fetch_assoc()) $rows[] = $row;
+    $stmt->close();
+    return $rows;
+}
+
+function content_row(mysqli $db, string $sql, string $types = '', array $params = []): ?array
+{
+    $rows = content_rows($db, $sql, $types, $params);
+    return $rows[0] ?? null;
+}
+
+function content_execute(mysqli $db, string $sql, string $types, array $params): int
+{
+    $stmt = $db->prepare($sql);
+    if (!$stmt) throw new RuntimeException('The content tables are not ready. Run the database migrations.');
+    if ($types !== '') $stmt->bind_param($types, ...$params);
+    if (!$stmt->execute()) throw new RuntimeException('The change could not be saved.');
+    $affected = $stmt->affected_rows;
+    $stmt->close();
+    return (int)$affected;
+}
+
+/* ---------------------------------------------------------------- pages and versions */
+
+/* The published page for a slug, ready to print, or null. */
+function content_page(string $slug): ?array
+{
+    $db = function_exists('db') ? db() : null;
+    $slug = content_slug($slug);
+    if (!$db || $slug === '') return null;
+    $row = content_row($db, "SELECT slug,title,body_html,updated_at FROM m_content_pages WHERE slug=? AND status='published' LIMIT 1", 's', [$slug]);
+    if (!$row) return null;
+    return ['slug' => $row['slug'], 'title' => (string)$row['title'], 'body_html' => content_render((string)$row['body_html']), 'updated_at' => (string)$row['updated_at']];
+}
+
+/* The published page, or the built-in policy text for the legal slugs when the page is
+   missing or unpublished. */
+function content_page_or_builtin(string $slug): ?array
+{
+    $page = content_page($slug);
+    if ($page) return $page + ['builtin' => false];
+    $builtin = content_builtin_pages()[content_slug($slug)] ?? null;
+    if (!$builtin) return null;
+    return ['slug' => content_slug($slug), 'title' => $builtin['title'], 'body_html' => content_render($builtin['body_html']), 'updated_at' => '2026-07-24 00:00:00', 'builtin' => true];
+}
+
+function content_pages_list(mysqli $db): array
+{
+    return content_rows($db, 'SELECT id,slug,title,status,current_version,updated_by,updated_at FROM m_content_pages ORDER BY title ASC');
+}
+
+function content_page_find(mysqli $db, int $id): ?array
+{
+    return content_row($db, 'SELECT * FROM m_content_pages WHERE id=? LIMIT 1', 'i', [$id]);
+}
+
+function content_page_versions(mysqli $db, int $pageId): array
+{
+    return content_rows($db, 'SELECT version_no,slug,title,status,saved_by,note,restored_from,created_at,CHAR_LENGTH(body_html) body_chars FROM m_content_page_versions WHERE page_id=? ORDER BY version_no DESC', 'i', [$pageId]);
+}
+
+function content_page_version(mysqli $db, int $pageId, int $versionNo): ?array
+{
+    return content_row($db, 'SELECT * FROM m_content_page_versions WHERE page_id=? AND version_no=? LIMIT 1', 'ii', [$pageId, $versionNo]);
+}
+
+/*
+ * Create or update a page. $input: id (0 = new), slug, title, body (HTML or plain text),
+ * status. Every change writes a new version; a save that changes nothing writes none.
+ * Returns ['id'=>int,'version'=>int,'changed'=>bool]. Throws InvalidArgumentException with a
+ * message for the editor when the input is not acceptable.
+ */
+function content_page_save(mysqli $db, array $input, string $operator, string $note = '', ?int $restoredFrom = null): array
+{
+    $operator = substr(trim($operator), 0, 110);
+    if ($operator === '') throw new InvalidArgumentException('An operator is required.');
+    $id = (int)($input['id'] ?? 0);
+    $title = trim((string)($input['title'] ?? ''));
+    $slug = content_slug((string)($input['slug'] ?? ''));
+    if ($slug === '') $slug = content_slug($title);
+    $status = (string)($input['status'] ?? 'draft');
+    $body = content_body_from_input((string)($input['body'] ?? ''));
+    if ($title === '' || mb_strlen($title) > 190) throw new InvalidArgumentException('A title of up to 190 characters is required.');
+    if ($slug === '') throw new InvalidArgumentException('The page address (slug) needs letters or numbers.');
+    if (!in_array($status, content_statuses(), true)) throw new InvalidArgumentException('Choose draft or published.');
+    if ($body === '') throw new InvalidArgumentException('The page body is empty after removing unsafe markup.');
+    if (strlen($body) > 1000000) throw new InvalidArgumentException('The page body is too long.');
+    $note = substr(trim($note), 0, 255);
+
+    if (!$db->begin_transaction()) throw new RuntimeException('Could not start saving the page.');
+    try {
+        $clash = content_row($db, 'SELECT id FROM m_content_pages WHERE slug=? AND id<>? LIMIT 1', 'si', [$slug, $id]);
+        if ($clash) throw new InvalidArgumentException('Another page already uses the address "'.$slug.'".');
+        if ($id > 0) {
+            $current = content_row($db, 'SELECT * FROM m_content_pages WHERE id=? LIMIT 1 FOR UPDATE', 'i', [$id]);
+            if (!$current) throw new InvalidArgumentException('That page no longer exists.');
+            if ($current['slug'] === $slug && $current['title'] === $title && $current['body_html'] === $body && $current['status'] === $status && $restoredFrom === null) {
+                $db->commit();
+                return ['id' => $id, 'version' => (int)$current['current_version'], 'changed' => false];
+            }
+            $version = (int)$current['current_version'] + 1;
+            content_execute($db, 'UPDATE m_content_pages SET slug=?,title=?,body_html=?,status=?,current_version=?,updated_by=? WHERE id=?', 'ssssisi', [$slug, $title, $body, $status, $version, $operator, $id]);
+        } else {
+            $version = 1;
+            content_execute($db, 'INSERT INTO m_content_pages (slug,title,body_html,status,current_version,updated_by) VALUES (?,?,?,?,?,?)', 'ssssis', [$slug, $title, $body, $status, $version, $operator]);
+            $id = (int)$db->insert_id;
+        }
+        content_execute($db, 'INSERT INTO m_content_page_versions (page_id,version_no,slug,title,body_html,status,saved_by,note,restored_from) VALUES (?,?,?,?,?,?,?,?,?)', 'iissssssi', [$id, $version, $slug, $title, $body, $status, $operator, $note, $restoredFrom]);
+        if (!$db->commit()) throw new RuntimeException('The page could not be saved.');
+    } catch (Throwable $error) {
+        $db->rollback();
+        throw $error;
+    }
+    return ['id' => $id, 'version' => $version, 'changed' => true];
+}
+
+/* Restore an earlier version: its title and body become a new version. The page keeps its
+   current address and status. */
+function content_page_restore(mysqli $db, int $pageId, int $versionNo, string $operator): array
+{
+    $page = content_page_find($db, $pageId);
+    $old = content_page_version($db, $pageId, $versionNo);
+    if (!$page || !$old) throw new InvalidArgumentException('That version does not exist.');
+    return content_page_save($db, [
+        'id' => $pageId, 'slug' => $page['slug'], 'title' => $old['title'], 'body' => $old['body_html'], 'status' => $page['status'],
+    ], $operator, 'Restored version '.$versionNo, $versionNo);
+}
+
+/* ---------------------------------------------------------------- FAQ */
+
+/* Published FAQ entries grouped: [group name => [entries]], groups in their lowest sort order. */
+function content_faq_published(): array
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return [];
+    $groups = [];
+    foreach (content_rows($db, "SELECT id,group_name,question,answer_html,sort_order FROM m_content_faq WHERE status='published' ORDER BY sort_order ASC,id ASC") as $row) {
+        $row['answer_html'] = content_render((string)$row['answer_html']);
+        $groups[(string)$row['group_name']][] = $row;
+    }
+    return $groups;
+}
+
+function content_faq_all(mysqli $db): array
+{
+    return content_rows($db, 'SELECT * FROM m_content_faq ORDER BY group_name ASC,sort_order ASC,id ASC');
+}
+
+function content_faq_find(mysqli $db, int $id): ?array
+{
+    return content_row($db, 'SELECT * FROM m_content_faq WHERE id=? LIMIT 1', 'i', [$id]);
+}
+
+function content_faq_save(mysqli $db, array $input, string $operator): int
+{
+    $id = (int)($input['id'] ?? 0);
+    $group = trim((string)($input['group_name'] ?? ''));
+    $question = trim((string)($input['question'] ?? ''));
+    $answer = content_body_from_input((string)($input['answer'] ?? ''));
+    $sort = max(-9999, min(9999, (int)($input['sort_order'] ?? 100)));
+    $status = (string)($input['status'] ?? 'draft');
+    if ($group === '' || mb_strlen($group) > 80) throw new InvalidArgumentException('A group of up to 80 characters is required.');
+    if ($question === '' || mb_strlen($question) > 255) throw new InvalidArgumentException('A question of up to 255 characters is required.');
+    if ($answer === '') throw new InvalidArgumentException('The answer is empty after removing unsafe markup.');
+    if (strlen($answer) > 60000) throw new InvalidArgumentException('The answer is too long.');
+    if (!in_array($status, content_statuses(), true)) throw new InvalidArgumentException('Choose draft or published.');
+    $operator = substr($operator, 0, 110);
+    if ($id > 0) {
+        if (!content_faq_find($db, $id)) throw new InvalidArgumentException('That entry no longer exists.');
+        content_execute($db, 'UPDATE m_content_faq SET group_name=?,question=?,answer_html=?,sort_order=?,status=?,updated_by=? WHERE id=?', 'sssissi', [$group, $question, $answer, $sort, $status, $operator, $id]);
+        return $id;
+    }
+    content_execute($db, 'INSERT INTO m_content_faq (group_name,question,answer_html,sort_order,status,updated_by) VALUES (?,?,?,?,?,?)', 'sssiss', [$group, $question, $answer, $sort, $status, $operator]);
+    return (int)$db->insert_id;
+}
+
+function content_faq_delete(mysqli $db, int $id): bool
+{
+    return content_execute($db, 'DELETE FROM m_content_faq WHERE id=?', 'i', [$id]) === 1;
+}
+
+/* ---------------------------------------------------------------- news */
+
+function content_news_published(int $limit = 20, int $offset = 0): array
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return [];
+    $limit = max(1, min(100, $limit));
+    $offset = max(0, $offset);
+    return content_rows($db, "SELECT id,slug,title,summary,published_at FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() ORDER BY published_at DESC,id DESC LIMIT ? OFFSET ?", 'ii', [$limit, $offset]);
+}
+
+function content_news_published_count(): int
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return 0;
+    $row = content_row($db, "SELECT COUNT(*) n FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW()");
+    return (int)($row['n'] ?? 0);
+}
+
+function content_news_published_one(string $slug): ?array
+{
+    $db = function_exists('db') ? db() : null;
+    $slug = content_slug($slug, 100);
+    if (!$db || $slug === '') return null;
+    $row = content_row($db, "SELECT id,slug,title,summary,body_html,published_at,updated_at FROM m_content_news WHERE slug=? AND status='published' AND published_at IS NOT NULL AND published_at<=NOW() LIMIT 1", 's', [$slug]);
+    if (!$row) return null;
+    $row['body_html'] = content_render((string)$row['body_html']);
+    return $row;
+}
+
+function content_news_all(mysqli $db): array
+{
+    return content_rows($db, 'SELECT id,slug,title,status,published_at,updated_by,updated_at FROM m_content_news ORDER BY COALESCE(published_at,created_at) DESC,id DESC LIMIT 500');
+}
+
+function content_news_find(mysqli $db, int $id): ?array
+{
+    return content_row($db, 'SELECT * FROM m_content_news WHERE id=? LIMIT 1', 'i', [$id]);
+}
+
+function content_news_save(mysqli $db, array $input, string $operator): int
+{
+    $id = (int)($input['id'] ?? 0);
+    $title = trim((string)($input['title'] ?? ''));
+    $slug = content_slug((string)($input['slug'] ?? ''), 100);
+    if ($slug === '') $slug = content_slug($title, 100);
+    $summary = trim((string)($input['summary'] ?? ''));
+    $body = content_body_from_input((string)($input['body'] ?? ''));
+    $status = (string)($input['status'] ?? 'draft');
+    $publishedAt = content_datetime_input((string)($input['published_at'] ?? ''));
+    if ($title === '' || mb_strlen($title) > 190) throw new InvalidArgumentException('A title of up to 190 characters is required.');
+    if ($slug === '') throw new InvalidArgumentException('The post address (slug) needs letters or numbers.');
+    if (mb_strlen($summary) > 400) throw new InvalidArgumentException('Keep the summary to 400 characters.');
+    if ($body === '') throw new InvalidArgumentException('The post body is empty after removing unsafe markup.');
+    if (strlen($body) > 1000000) throw new InvalidArgumentException('The post body is too long.');
+    if (!in_array($status, content_statuses(), true)) throw new InvalidArgumentException('Choose draft or published.');
+    if ($status === 'published' && $publishedAt === null) $publishedAt = content_db_now($db);
+    if (content_row($db, 'SELECT id FROM m_content_news WHERE slug=? AND id<>? LIMIT 1', 'si', [$slug, $id])) {
+        throw new InvalidArgumentException('Another post already uses the address "'.$slug.'".');
+    }
+    $operator = substr($operator, 0, 110);
+    if ($id > 0) {
+        if (!content_news_find($db, $id)) throw new InvalidArgumentException('That post no longer exists.');
+        content_execute($db, 'UPDATE m_content_news SET slug=?,title=?,summary=?,body_html=?,status=?,published_at=?,updated_by=? WHERE id=?', 'sssssssi', [$slug, $title, $summary, $body, $status, $publishedAt, $operator, $id]);
+        return $id;
+    }
+    content_execute($db, 'INSERT INTO m_content_news (slug,title,summary,body_html,status,published_at,updated_by) VALUES (?,?,?,?,?,?,?)', 'sssssss', [$slug, $title, $summary, $body, $status, $publishedAt, $operator]);
+    return (int)$db->insert_id;
+}
+
+function content_news_delete(mysqli $db, int $id): bool
+{
+    return content_execute($db, 'DELETE FROM m_content_news WHERE id=?', 'i', [$id]) === 1;
+}
+
+/* ---------------------------------------------------------------- homepage banners */
+
+/* Store an uploaded banner image the way product photos are stored (UPLOAD_DIR, served by
+   /m/img.php). Returns the file name, null when no file was sent; throws on a bad file. */
+function content_banner_store_upload(string $field = 'image_file'): ?string
+{
+    if (empty($_FILES[$field]) || (int)($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return null;
+    $file = $_FILES[$field];
+    if ((int)$file['error'] !== UPLOAD_ERR_OK) throw new InvalidArgumentException('The image did not upload. Try again.');
+    if ((int)$file['size'] <= 0 || (int)$file['size'] > 6 * 1024 * 1024) throw new InvalidArgumentException('Images must be 6 MB or smaller.');
+    $finfo = function_exists('finfo_open') ? finfo_open(FILEINFO_MIME_TYPE) : false;
+    $mime = $finfo ? (string)finfo_file($finfo, (string)$file['tmp_name']) : '';
+    if ($finfo) finfo_close($finfo);
+    $extension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$mime] ?? null;
+    if (!$extension) throw new InvalidArgumentException('Use a JPEG, PNG or WebP image.');
+    $directory = content_upload_dir();
+    if ($directory === '') throw new RuntimeException('UPLOAD_DIR is not set, so images cannot be stored.');
+    if (!is_dir($directory)) @mkdir($directory, 0775, true);
+    if (!is_dir($directory) || !is_writable($directory)) throw new RuntimeException('The image folder is not writable.');
+    $name = 'banner_'.bin2hex(random_bytes(8)).'.'.$extension;
+    if (!@move_uploaded_file((string)$file['tmp_name'], $directory.'/'.$name)) throw new RuntimeException('The image could not be stored.');
+    return $name;
+}
+
+/* The folder product photos use (served by /m/img.php). */
+function content_upload_dir(): string
+{
+    $directory = rtrim((string)(getenv('UPLOAD_DIR') ?: ''), '/\\');
+    if ($directory === '' && !app_is_production()) $directory = sys_get_temp_dir().'/upward-product-images';
+    return $directory;
+}
+
+/* Remove a banner image stored by this request when the save that needed it failed. */
+function content_banner_discard_upload(string $name): void
+{
+    $name = basename($name);
+    $directory = content_upload_dir();
+    if ($directory !== '' && strpos($name, 'banner_') === 0 && is_file($directory.'/'.$name)) @unlink($directory.'/'.$name);
+}
+
+function content_image_url(string $file): string
+{
+    $file = basename(trim($file));
+    return $file === '' ? '' : '/m/img.php?f='.rawurlencode($file);
+}
+
+/* Banners that are published and inside their schedule now, in display order. */
+function content_banners_active(): array
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return [];
+    return content_rows($db, "SELECT id,headline,subline,image,image_alt,link_url,link_label FROM m_content_banners
+        WHERE status='published' AND (starts_at IS NULL OR starts_at<=NOW()) AND (ends_at IS NULL OR ends_at>NOW())
+        ORDER BY sort_order ASC,id ASC LIMIT 6");
+}
+
+function content_banners_all(mysqli $db): array
+{
+    return content_rows($db, 'SELECT * FROM m_content_banners ORDER BY sort_order ASC,id ASC');
+}
+
+function content_banner_find(mysqli $db, int $id): ?array
+{
+    return content_row($db, 'SELECT * FROM m_content_banners WHERE id=? LIMIT 1', 'i', [$id]);
+}
+
+function content_banner_save(mysqli $db, array $input, string $operator, ?string $image = null): int
+{
+    $id = (int)($input['id'] ?? 0);
+    $headline = trim((string)($input['headline'] ?? ''));
+    $subline = trim((string)($input['subline'] ?? ''));
+    $alt = trim((string)($input['image_alt'] ?? ''));
+    $linkRaw = trim((string)($input['link_url'] ?? ''));
+    $link = $linkRaw === '' ? '' : content_url_allowed($linkRaw, false);
+    $label = trim((string)($input['link_label'] ?? ''));
+    $starts = content_datetime_input((string)($input['starts_at'] ?? ''));
+    $ends = content_datetime_input((string)($input['ends_at'] ?? ''));
+    $sort = max(-9999, min(9999, (int)($input['sort_order'] ?? 100)));
+    $status = (string)($input['status'] ?? 'draft');
+    $remove = !empty($input['remove_image']);
+    if ($headline === '' || mb_strlen($headline) > 140) throw new InvalidArgumentException('A headline of up to 140 characters is required.');
+    if (mb_strlen($subline) > 255) throw new InvalidArgumentException('Keep the supporting line to 255 characters.');
+    if (mb_strlen($alt) > 190) throw new InvalidArgumentException('Keep the image description to 190 characters.');
+    if ($link === null || strlen((string)$link) > 255) throw new InvalidArgumentException('The link must be a page on this site or an http(s) address.');
+    if (mb_strlen($label) > 60) throw new InvalidArgumentException('Keep the link label to 60 characters.');
+    if ($starts !== null && $ends !== null && $ends <= $starts) throw new InvalidArgumentException('The end must be after the start.');
+    if (!in_array($status, content_statuses(), true)) throw new InvalidArgumentException('Choose draft or published.');
+    $operator = substr($operator, 0, 110);
+    if ($id > 0) {
+        $current = content_banner_find($db, $id);
+        if (!$current) throw new InvalidArgumentException('That banner no longer exists.');
+        $file = $image ?? ($remove ? '' : (string)$current['image']);
+        content_execute($db, 'UPDATE m_content_banners SET headline=?,subline=?,image=?,image_alt=?,link_url=?,link_label=?,starts_at=?,ends_at=?,sort_order=?,status=?,updated_by=? WHERE id=?',
+            'ssssssssissi', [$headline, $subline, $file, $alt, $link, $label, $starts, $ends, $sort, $status, $operator, $id]);
+        return $id;
+    }
+    $file = (string)($image ?? '');
+    content_execute($db, 'INSERT INTO m_content_banners (headline,subline,image,image_alt,link_url,link_label,starts_at,ends_at,sort_order,status,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+        'ssssssssiss', [$headline, $subline, $file, $alt, $link, $label, $starts, $ends, $sort, $status, $operator]);
+    return (int)$db->insert_id;
+}
+
+function content_banner_delete(mysqli $db, int $id): bool
+{
+    return content_execute($db, 'DELETE FROM m_content_banners WHERE id=?', 'i', [$id]) === 1;
+}
+
+/* The live homepage banners as HTML, or '' when none is scheduled now. */
+function content_site_banner_html(): string
+{
+    $banners = content_banners_active();
+    if (!$banners) return '';
+    $cards = '';
+    foreach ($banners as $banner) {
+        $image = content_image_url((string)$banner['image']);
+        $inner = ($image !== '' ? '<img class="cb-img" src="'.esc($image).'" alt="'.esc((string)$banner['image_alt']).'" loading="lazy">' : '')
+            .'<span class="cb-copy"><span class="cb-head">'.esc((string)$banner['headline']).'</span>'
+            .((string)$banner['subline'] !== '' ? '<span class="cb-sub">'.esc((string)$banner['subline']).'</span>' : '');
+        $link = (string)$banner['link_url'] !== '' ? content_url_allowed((string)$banner['link_url']) : null;
+        if ($link !== null) {
+            $label = trim((string)$banner['link_label']) !== '' ? (string)$banner['link_label'] : 'Find out more';
+            $cards .= '<a class="cb-banner" href="'.esc($link).'">'.$inner.'<span class="cb-cta">'.esc($label).' <span aria-hidden="true">&rarr;</span></span></span></a>';
+        } else {
+            $cards .= '<div class="cb-banner">'.$inner.'</span></div>';
+        }
+    }
+    return '<section class="cb-banners" aria-label="Announcements"><div class="wrap cb-track'.(count($banners) === 1 ? ' cb-one' : '').'">'.$cards.'</div></section>'
+        .'<style>.cb-banners{background:var(--bone,#f4eee2);padding:18px 0;border-bottom:1px solid var(--line,#e8e0d0)}'
+        .'.cb-track{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(300px,1fr);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}'
+        .'.cb-track.cb-one{grid-auto-columns:1fr}'
+        .'.cb-banner{display:flex;align-items:stretch;background:var(--paper,#fffdf8);border:1px solid var(--line,#e8e0d0);border-radius:16px;overflow:hidden;scroll-snap-align:start;color:var(--ink,#1d2a23);text-decoration:none;min-height:120px}'
+        .'.cb-img{width:38%;max-width:240px;object-fit:cover;flex-shrink:0}'
+        .'.cb-copy{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:16px 20px}'
+        .'.cb-head{font-family:Fraunces,Georgia,serif;font-size:1.25rem;font-weight:600;line-height:1.2}'
+        .'.cb-sub{font-size:.92rem;color:var(--muted,#6e776e)}'
+        .'.cb-cta{font-weight:600;font-size:.86rem;color:var(--forest,#175c43);margin-top:4px}'
+        .'a.cb-banner:hover .cb-cta{text-decoration:underline}'
+        .'@media(max-width:720px){.cb-track{grid-auto-columns:86%}.cb-track.cb-one{grid-auto-columns:1fr}.cb-img{width:34%}}</style>';
+}
+
+/* ---------------------------------------------------------------- footer links */
+
+function content_footer_links_default(): array
+{
+    return [
+        ['label' => 'Contact us', 'url' => '/m/contact.php'],
+        ['label' => 'FAQ', 'url' => '/m/faq.php'],
+        ['label' => 'News', 'url' => '/m/news.php'],
+        ['label' => 'Shipping', 'url' => '/m/legal.php?doc=shipping'],
+        ['label' => 'Returns', 'url' => '/m/legal.php?doc=returns'],
+        ['label' => 'Partner disclosure', 'url' => '/m/legal.php?doc=partner-disclosure'],
+        ['label' => 'Income disclosure', 'url' => '/m/income-disclosure.php'],
+    ];
+}
+
+/* The footer links from Site settings (label + URL), unsafe entries skipped. */
+function content_footer_links(): array
+{
+    $links = function_exists('setting') ? setting('content.footer_links', null) : null;
+    if (!is_array($links)) return content_footer_links_default();
+    $clean = [];
+    foreach ($links as $link) {
+        if (!is_array($link)) continue;
+        $label = trim((string)($link['label'] ?? ''));
+        $url = content_url_allowed(trim((string)($link['url'] ?? '')));
+        if ($label !== '' && $url !== null) $clean[] = ['label' => mb_substr($label, 0, 60), 'url' => $url];
+    }
+    return array_slice($clean, 0, 20);
+}
+
+/* Parse the editor's parallel label[] / url[] lists. Returns [links, errors]. */
+function content_footer_links_parse(array $labels, array $urls): array
+{
+    $links = [];
+    $errors = [];
+    $count = max(count($labels), count($urls));
+    for ($i = 0; $i < $count; $i++) {
+        $label = trim((string)($labels[$i] ?? ''));
+        $rawUrl = trim((string)($urls[$i] ?? ''));
+        if ($label === '' && $rawUrl === '') continue;
+        $url = content_url_allowed($rawUrl);
+        if ($label === '' || mb_strlen($label) > 60) { $errors[] = 'Row '.($i + 1).': a label of up to 60 characters is required.'; continue; }
+        if ($url === null || strlen($url) > 255) { $errors[] = 'Row '.($i + 1).': use a page on this site (/m/...) or an http(s), mailto: or tel: address.'; continue; }
+        $links[] = ['label' => $label, 'url' => $url];
+    }
+    if (count($links) > 20) $errors[] = 'Keep the footer to 20 links.';
+    return [$links, $errors];
+}
+
+/*
+ * Save Site settings: company details (legal_name, address, support_email, phone) and the
+ * footer links (footer_label[] / footer_url[]). Every change goes through setting_save()
+ * (audited with the reason). Returns a list of errors; nothing is saved when there are any.
+ */
+function content_site_settings_save(mysqli $db, array $post, string $operator): array
+{
+    $errors = [];
+    $reason = trim((string)($post['reason'] ?? ''));
+    if ($reason === '') $errors[] = 'Give a reason for the change; it is kept in the audit log.';
+    $company = [
+        'legal_name' => trim((string)($post['legal_name'] ?? '')),
+        'address' => trim((string)($post['address'] ?? '')),
+        'support_email' => strtolower(trim((string)($post['support_email'] ?? ''))),
+        'phone' => trim((string)($post['phone'] ?? '')),
+    ];
+    if (mb_strlen($company['legal_name']) < 2 || mb_strlen($company['legal_name']) > 190) $errors[] = 'The legal name is required (up to 190 characters).';
+    if (mb_strlen($company['address']) > 255) $errors[] = 'Keep the address to 255 characters.';
+    if (!filter_var($company['support_email'], FILTER_VALIDATE_EMAIL) || strlen($company['support_email']) > 190) $errors[] = 'The support email must be a valid email address.';
+    if ($company['phone'] !== '' && !preg_match('/^\+?[0-9 ().\-]{5,40}$/', $company['phone'])) $errors[] = 'The phone may contain digits, spaces, + ( ) . and - only.';
+    [$links, $linkErrors] = content_footer_links_parse((array)($post['footer_label'] ?? []), (array)($post['footer_url'] ?? []));
+    $errors = array_merge($errors, $linkErrors);
+    if ($errors) return $errors;
+    foreach ($company as $key => $value) setting_save($db, 'content.company.'.$key, $value, $operator, $reason);
+    setting_save($db, 'content.footer_links', $links, $operator, $reason);
+    return [];
+}
+
+/* ---------------------------------------------------------------- contact form */
+
+function content_contact_topics(): array
+{
+    return [
+        'order' => 'An order or delivery',
+        'product' => 'A product question',
+        'partner' => 'The Brand Partner programme',
+        'account' => 'My account',
+        'other' => 'Something else',
+    ];
+}
+
+/*
+ * Handle a contact form post. Checks CSRF, a hidden honeypot field, the fields and two rate
+ * limits (per address and per email), then queues one transactional email to the support
+ * address (flow account_contact_message). Returns ['ok'=>bool,'message'=>string,'errors'=>[]].
+ */
+function content_contact_submit(array $post): array
+{
+    if (!csrf_ok($post['csrf'] ?? '')) return ['ok' => false, 'message' => 'Your session expired. Please send the form again.', 'errors' => []];
+    if (trim((string)($post['website'] ?? '')) !== '') return ['ok' => true, 'message' => 'Thank you. We have received your message.', 'errors' => []];
+    if (!rate_limit(rate_key('contact-form'), 8, 3600)) {
+        return ['ok' => false, 'message' => 'Too many messages from this connection. Please try again in an hour, or email '.company_setting('support_email').'.', 'errors' => []];
+    }
+    /* Name and order reference reach the email subject: no line breaks or control characters. */
+    $name = trim((string)preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string)($post['name'] ?? '')));
+    $email = strtolower(trim((string)($post['email'] ?? '')));
+    $topicKey = (string)($post['topic'] ?? 'other');
+    $order = trim((string)preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string)($post['order_ref'] ?? '')));
+    $message = trim(str_replace(["\r\n", "\r"], "\n", (string)($post['message'] ?? '')));
+    $topics = content_contact_topics();
+    $errors = [];
+    if ($name === '' || mb_strlen($name) > 100) $errors['name'] = 'Please give your name (up to 100 characters).';
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) $errors['email'] = 'Please give an email address we can reply to.';
+    if (!isset($topics[$topicKey])) $errors['topic'] = 'Please choose a topic.';
+    if (mb_strlen($order) > 60) $errors['order_ref'] = 'Order references are shorter than 60 characters.';
+    if (mb_strlen($message) < 10 || mb_strlen($message) > 5000) $errors['message'] = 'Please write a message between 10 and 5,000 characters.';
+    if ($errors) return ['ok' => false, 'message' => 'Please check the highlighted fields.', 'errors' => $errors];
+    if (!rate_limit('contact-email:'.hash('sha256', $email), 3, 3600)) {
+        return ['ok' => false, 'message' => 'We already have several messages from this email address in the last hour. We will reply to those first.', 'errors' => []];
+    }
+
+    require_once __DIR__.'/mailer.php';
+    $to = company_setting('support_email');
+    $rows = [['Name', $name], ['Email', $email], ['Topic', $topics[$topicKey]]];
+    if ($order !== '') $rows[] = ['Order reference', $order];
+    $table = '';
+    foreach ($rows as [$label, $value]) $table .= '<tr><td style="padding:4px 12px 4px 0;color:#6e776e">'.esc($label).'</td><td style="padding:4px 0"><b>'.esc($value).'</b></td></tr>';
+    $body = '<p style="margin:0 0 12px">A message was sent from the contact form on the website. Reply to the sender at their email address below.</p>'
+        .'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px;font-size:14px">'.$table.'</table>'
+        .'<div style="white-space:normal;border-left:3px solid #e8e0d0;padding:4px 0 4px 12px">'.nl2br(esc($message), false).'</div>';
+    $subject = 'Website message: '.$topics[$topicKey].' from '.$name;
+    $dedupe = 'contact:'.hash('sha256', $email."\0".$message);
+    $queued = function_exists('mail_enqueue') && mail_enqueue($to, company_setting('legal_name').' support', 'account_contact_message', $subject, email_layout('New message from the website', $body), $dedupe);
+    if (!$queued) {
+        $db = db();
+        $existing = $db ? content_row($db, 'SELECT id FROM m_email_queue WHERE dedupe_key=? LIMIT 1', 's', [$dedupe]) : null;
+        if ($existing) return ['ok' => true, 'message' => 'We already have this message. Replies will go to '.$email.'.', 'errors' => []];
+        return ['ok' => false, 'message' => 'Your message could not be sent just now. Please email '.$to.' directly.', 'errors' => []];
+    }
+    return ['ok' => true, 'message' => 'Thank you, '.$name.'. We have received your message and replies will go to '.$email.'.', 'errors' => []];
+}
+
+/* ---------------------------------------------------------------- income disclosure */
+
+/* The columns of a statement row, in display order. */
+function content_income_columns(): array
+{
+    return [
+        'partners' => 'Brand Partners',
+        'share' => 'Share of all Brand Partners (%)',
+        'average' => 'Average earnings',
+        'median' => 'Median earnings',
+        'low' => 'Lowest earnings',
+        'high' => 'Highest earnings',
+    ];
+}
+
+/* A figure typed by the owner: '' -> null; digits with optional commas and decimals. */
+function content_income_number(string $raw, string $what): ?float
+{
+    $raw = trim(str_replace([',', ' '], '', $raw));
+    if ($raw === '') return null;
+    if (!preg_match('/^\d+(\.\d{1,2})?$/', $raw)) throw new InvalidArgumentException($what.' must be a number of 0 or more (up to 2 decimals).');
+    return (float)$raw;
+}
+
+/* Rows from the editor's parallel lists (row_label[], row_partners[], ...). */
+function content_income_rows_from_input(array $post): array
+{
+    $labels = (array)($post['row_label'] ?? []);
+    $rows = [];
+    foreach ($labels as $i => $rawLabel) {
+        $label = trim((string)$rawLabel);
+        $row = ['label' => $label];
+        $any = false;
+        foreach (array_keys(content_income_columns()) as $column) {
+            $raw = (string)(((array)($post['row_'.$column] ?? []))[$i] ?? '');
+            $value = content_income_number($raw, ($label !== '' ? $label : 'Row '.((int)$i + 1)).': '.content_income_columns()[$column]);
+            if ($value !== null && $column === 'partners') {
+                if (floor($value) !== $value) throw new InvalidArgumentException('Brand Partner counts are whole numbers.');
+                $value = (int)$value;
+            }
+            if ($value !== null && $column === 'share' && $value > 100) throw new InvalidArgumentException('A share cannot be more than 100%.');
+            $row[$column] = $value;
+            if ($value !== null) $any = true;
+        }
+        if ($label === '' && !$any) continue;
+        if ($label === '') throw new InvalidArgumentException('Every row with figures needs a rank or group name.');
+        if (mb_strlen($label) > 80) throw new InvalidArgumentException('Rank or group names are up to 80 characters.');
+        $rows[] = $row;
+    }
+    if (count($rows) > 30) throw new InvalidArgumentException('A statement can have up to 30 rows.');
+    return $rows;
+}
+
+function content_income_statements(mysqli $db): array
+{
+    return content_rows($db, 'SELECT id,title,period_start,period_end,currency,status,updated_by,updated_at,published_at FROM m_income_disclosure_statements ORDER BY period_end DESC,id DESC');
+}
+
+function content_income_statement_find(mysqli $db, int $id): ?array
+{
+    $row = content_row($db, 'SELECT * FROM m_income_disclosure_statements WHERE id=? LIMIT 1', 'i', [$id]);
+    if ($row) $row['rows'] = json_decode((string)$row['rows_json'], true) ?: [];
+    return $row;
+}
+
+/* Create or edit a DRAFT statement. Published statements are never edited in place. */
+function content_income_statement_save(mysqli $db, array $input, array $rows, string $operator): int
+{
+    $id = (int)($input['id'] ?? 0);
+    $title = trim((string)($input['title'] ?? ''));
+    $start = content_date_input((string)($input['period_start'] ?? ''));
+    $end = content_date_input((string)($input['period_end'] ?? ''));
+    $currency = strtoupper(trim((string)($input['currency'] ?? 'USD')));
+    $totalRaw = trim((string)($input['total_partners'] ?? ''));
+    $notes = content_body_from_input((string)($input['notes'] ?? ''));
+    if ($title === '' || mb_strlen($title) > 190) throw new InvalidArgumentException('A title of up to 190 characters is required, for example "Income disclosure statement 2027".');
+    if ($start === null || $end === null || $end < $start) throw new InvalidArgumentException('Enter the period start and end dates (end on or after start).');
+    if (!preg_match('/^[A-Z]{3}$/', $currency)) throw new InvalidArgumentException('Currency is a three-letter code such as USD or NGN.');
+    $total = null;
+    if ($totalRaw !== '') {
+        if (!ctype_digit(str_replace(',', '', $totalRaw))) throw new InvalidArgumentException('Total Brand Partners must be a whole number.');
+        $total = (int)str_replace(',', '', $totalRaw);
+    }
+    $json = json_encode(array_values($rows), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $operator = substr($operator, 0, 110);
+    if ($id > 0) {
+        $current = content_income_statement_find($db, $id);
+        if (!$current) throw new InvalidArgumentException('That statement no longer exists.');
+        if ($current['status'] !== 'draft') throw new InvalidArgumentException('Published or withdrawn statements cannot be edited. Make a copy and edit the copy.');
+        content_execute($db, 'UPDATE m_income_disclosure_statements SET title=?,period_start=?,period_end=?,currency=?,total_partners=?,notes_html=?,rows_json=?,updated_by=? WHERE id=?',
+            'ssssisssi', [$title, $start, $end, $currency, $total, $notes, $json, $operator, $id]);
+        return $id;
+    }
+    content_execute($db, "INSERT INTO m_income_disclosure_statements (title,period_start,period_end,currency,total_partners,notes_html,rows_json,status,created_by,updated_by) VALUES (?,?,?,?,?,?,?,'draft',?,?)",
+        'ssssissss', [$title, $start, $end, $currency, $total, $notes, $json, $operator, $operator]);
+    return (int)$db->insert_id;
+}
+
+function content_income_statement_has_figures(array $statement): bool
+{
+    foreach ((array)($statement['rows'] ?? []) as $row) {
+        foreach (array_keys(content_income_columns()) as $column) if (isset($row[$column]) && $row[$column] !== null) return true;
+    }
+    return false;
+}
+
+/* publish (draft -> published) or withdraw (published -> withdrawn). */
+function content_income_statement_set_status(mysqli $db, int $id, string $action, string $operator): void
+{
+    $statement = content_income_statement_find($db, $id);
+    if (!$statement) throw new InvalidArgumentException('That statement no longer exists.');
+    $operator = substr($operator, 0, 110);
+    if ($action === 'publish') {
+        if ($statement['status'] !== 'draft') throw new InvalidArgumentException('Only a draft can be published.');
+        if (!content_income_statement_has_figures($statement)) throw new InvalidArgumentException('Enter at least one figure before publishing.');
+        content_execute($db, "UPDATE m_income_disclosure_statements SET status='published',published_by=?,published_at=NOW() WHERE id=? AND status='draft'", 'si', [$operator, $id]);
+        return;
+    }
+    if ($action === 'withdraw') {
+        if ($statement['status'] !== 'published') throw new InvalidArgumentException('Only a published statement can be withdrawn.');
+        content_execute($db, "UPDATE m_income_disclosure_statements SET status='withdrawn',withdrawn_by=?,withdrawn_at=NOW() WHERE id=? AND status='published'", 'si', [$operator, $id]);
+        return;
+    }
+    throw new InvalidArgumentException('Unknown action.');
+}
+
+function content_income_statement_copy(mysqli $db, int $id, string $operator): int
+{
+    $statement = content_income_statement_find($db, $id);
+    if (!$statement) throw new InvalidArgumentException('That statement no longer exists.');
+    $title = mb_substr($statement['title'].' (copy)', 0, 190);
+    $operator = substr($operator, 0, 110);
+    content_execute($db, "INSERT INTO m_income_disclosure_statements (title,period_start,period_end,currency,total_partners,notes_html,rows_json,status,created_by,updated_by) VALUES (?,?,?,?,?,?,?,'draft',?,?)",
+        'ssssissss', [$title, $statement['period_start'], $statement['period_end'], $statement['currency'], $statement['total_partners'], $statement['notes_html'], $statement['rows_json'], $operator, $operator]);
+    return (int)$db->insert_id;
+}
+
+/* The published statement to show: a specific published one, else the latest. Null when none. */
+function content_income_statement_published(int $id = 0): ?array
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return null;
+    $row = $id > 0
+        ? content_row($db, "SELECT * FROM m_income_disclosure_statements WHERE id=? AND status='published' LIMIT 1", 'i', [$id])
+        : content_row($db, "SELECT * FROM m_income_disclosure_statements WHERE status='published' ORDER BY period_end DESC,published_at DESC,id DESC LIMIT 1");
+    if (!$row) return null;
+    $row['rows'] = json_decode((string)$row['rows_json'], true) ?: [];
+    $row['notes_html'] = content_render((string)$row['notes_html']);
+    return $row;
+}
+
+function content_income_statements_published(): array
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return [];
+    return content_rows($db, "SELECT id,title,period_start,period_end FROM m_income_disclosure_statements WHERE status='published' ORDER BY period_end DESC,published_at DESC,id DESC");
+}
+
+/* A figure exactly as entered, for display; null shows a dash. */
+function content_income_format(?float $value, string $column, string $currency): string
+{
+    if ($value === null) return '&mdash;';
+    if ($column === 'partners') return esc(number_format($value));
+    if ($column === 'share') return esc(rtrim(rtrim(number_format($value, 2), '0'), '.').'%');
+    return esc($currency.' '.number_format($value, 2));
+}
+
+/* ---------------------------------------------------------------- built-in policy text */
+
+/* The policy text that was hard-coded in m/legal.php (company corrected). m/legal.php shows
+   it when the editable page is missing or unpublished. The 20260928_021 migration seeded the
+   editable pages from this same text. */
+function content_builtin_pages(): array
+{
+    return [
+        'privacy' => ['title' => 'Privacy Policy', 'body_html' => <<<'HTML'
+<p>This Privacy Policy explains how {{legal_name}} ("Upward", "we", "us") collects, uses, and protects your information when you visit our store and buy our products.</p>
+<h2>Information we collect</h2>
+<ul>
+<li><b>You give us:</b> name, email, phone, shipping address, and order details when you create an account, subscribe, or check out.</li>
+<li><b>Automatically:</b> device/browser data, pages viewed, and cookies/pixels for analytics and advertising (only after you consent).</li>
+<li><b>Payment:</b> processed by our PCI-compliant payment providers — we never see or store your full card number.</li>
+</ul>
+<h2>How we use it</h2>
+<ul><li>To process and ship orders, manage subscriptions, and provide support.</li><li>To send transactional email (confirmations, shipping, receipts).</li><li>To send marketing email/SMS <b>only with your consent</b>, which you can withdraw anytime.</li><li>To measure and improve the store, and (with consent) for advertising.</li></ul>
+<h2>Cookies &amp; tracking</h2>
+<p>We use essential cookies to run the cart and your session. Analytics and advertising cookies (Google Analytics, Meta Pixel) load <b>only after you accept</b> via our cookie banner. You can change your choice anytime by clearing the <code>upw_consent</code> cookie.</p>
+<h2>Your rights</h2>
+<p>Depending on where you live (GDPR/UK GDPR, CCPA/CPRA), you may access, correct, delete, or port your data, and opt out of sale/sharing. To exercise any right, email <a href="mailto:{{support_email}}">{{support_email}}</a>. We do not sell your personal information.</p>
+<h2>Data retention &amp; security</h2>
+<p>We keep order records as required for tax/legal purposes and otherwise only as long as needed. Passwords are hashed (bcrypt); data is transmitted over HTTPS.</p>
+<h2>Challenge information</h2>
+<p>If you use Upward Challenges, we process your check-ins, optional measurements, cohort posts, reactions, reports, and result-publication choices to operate the program. Measurements are private by default. Approved partners do not receive your challenge health or measurement data.</p>
+<h2>Contact</h2>
+<p>{{legal_name}}, {{address}} — <a href="mailto:{{support_email}}">{{support_email}}</a>.</p>
+HTML],
+        'terms' => ['title' => 'Terms of Service', 'body_html' => <<<'HTML'
+<p>By using this store you agree to these Terms. Please read them with our Privacy Policy.</p>
+<h2>Orders &amp; pricing</h2>
+<p>All orders are subject to acceptance and availability. Prices are shown in the currency of the country you shop in and may change. We may cancel or refuse any order (e.g., suspected fraud or pricing errors).</p>
+<h2>Subscriptions</h2>
+<p>Subscriptions are offered only when the subscription feature is active. Before enrollment, the checkout must show the exact price, renewal interval, cancellation method, and any applicable savings. Changes apply to future orders.</p>
+<h2>Approved partner program</h2>
+<p>Customer or Brand Partner status does not create a commission entitlement. Only a separately approved partner who accepted the current partner terms and disclosure policy may receive attribution. Refunds, fraud, self-referrals, and disqualified transactions do not earn commission.</p>
+<h2>Challenges</h2>
+<p>Challenge participation is available without a purchase. Participation, posting, inviting, or reporting a result never creates a commission. Challenge content is educational and motivational, not medical care or a promise of results.</p>
+<h2>Dietary-supplement notice</h2>
+<p><b>*These statements have not been evaluated by the Food and Drug Administration. Our products are not intended to diagnose, treat, cure, or prevent any disease.</b> Consult your healthcare provider before use, especially if pregnant, nursing, taking medication, or managing a medical condition.</p>
+<h2>Intellectual property &amp; acceptable use</h2>
+<p>All content and trademarks are owned by {{legal_name}}. Don't copy, resell, or misuse the site or attempt to disrupt it.</p>
+<h2>Limitation of liability</h2>
+<p>To the extent permitted by law, Upward is not liable for indirect or consequential damages. Nothing here limits rights you have under applicable consumer law.</p>
+<h2>Contact</h2>
+<p><a href="mailto:{{support_email}}">{{support_email}}</a> · {{address}}.</p>
+HTML],
+        'challenge-privacy' => ['title' => 'Challenge Privacy', 'body_html' => <<<'HTML'
+<p>This notice adds to our general Privacy Policy and explains the information used by Upward Challenges.</p>
+<h2>What you choose to record</h2>
+<p>You may record meals, water check-ins, movement, steps, personal development, gratitude, routine adherence, weight, body fat, clothing size, and body measurements. Measurements are optional and private by default.</p>
+<h2>Community information</h2>
+<p>Your challenge display name, cohort posts, comments, and reactions are visible to other enrolled members of that cohort. Your email, private measurements, order information, and commission status are not shown to the cohort. Use report, mute, and block controls to manage interactions.</p>
+<h2>Public Results Leaderboard</h2>
+<p>A result is public only when you affirmatively opt in and a moderator approves it. The board may show your chosen display name, challenge, participant-reported weight change, percentage change, and days completed. It does not show product use. You can withdraw a public result from your progress page.</p>
+<h2>Partners and product sales</h2>
+<p>An approved partner referral may be recorded as attribution if you arrived through a partner link, but partners cannot access your challenge health, measurement, post-report, or private progress data. Challenge participation alone never creates commission.</p>
+<h2>Retention and requests</h2>
+<p>We retain challenge records while your account or the operational and safety need remains active, subject to legal requirements. Request access, correction, deletion, or withdrawal by emailing <a href="mailto:{{support_email}}">{{support_email}}</a>.</p>
+HTML],
+        'challenge-terms' => ['title' => 'Challenge & Community Terms', 'body_html' => <<<'HTML'
+<p>Upward Challenges are free educational and accountability experiences for adults 18 and older. No purchase or product use is required.</p>
+<h2>Not medical care</h2>
+<p>The challenge, food guide, trackers, leaderboard, and community are not medical advice, diagnosis, treatment, or a substitute for a qualified professional. Choose food, water, movement, and products appropriate for you. Stop and seek qualified care if you feel unwell.</p>
+<h2>Community rules</h2>
+<ul><li>Be respectful, supportive, and honest.</li><li>Do not harass, shame, threaten, spam, or pressure anyone to buy or join.</li><li>Do not post medical instructions, guaranteed results, fabricated testimonials, disease claims, product-causation claims, or another person’s private information.</li><li>Use report, mute, and block controls when needed. Upward may review, limit, or remove content and accounts to protect the community.</li></ul>
+<h2>Results and leaderboard</h2>
+<p>Measurements and results must be your own, accurately reported, and may be reviewed. Public display is opt-in. Publication is not endorsement, verification by a clinician, evidence that a product caused the result, or a promise that others will obtain the same result. You may withdraw your result.</p>
+<h2>Accountability and safety</h2>
+<p>Buddies and cohort members are peers, not medical professionals or crisis monitors. Do not use the community for emergency help. Contact local emergency services when immediate help is needed.</p>
+<h2>No commission for participation</h2>
+<p>Joining, posting, inviting someone, completing check-ins, or reporting a result does not create cash commission. A later eligible product order may be attributed only under the separately approved partner program and its terms.</p>
+HTML],
+        'partner-disclosure' => ['title' => 'Partner Disclosure Policy', 'body_html' => <<<'HTML'
+<p>Approved Upward partners must make their relationship clear before or with every endorsement, recommendation, referral link, or other promotional communication.</p>
+<h2>Clear and conspicuous disclosure</h2>
+<p>Use plain language a reasonable customer will notice and understand, such as “I may earn a commission if you buy through this link.” Place it with the recommendation—not behind a profile, at the end of a long caption, or only on another page.</p>
+<h2>Approved statements only</h2>
+<p>Partners may use only current Upward-approved product, price, availability, quality, and company language. Do not make disease, treatment, guaranteed-outcome, unsupported manufacturing, environmental, or income claims. Do not alter or hide required product notices.</p>
+<h2>Honest experience</h2>
+<p>Endorsements must reflect the partner’s honest experience. Material connections, free product, discounts, gifts, commissions, and other incentives must be disclosed. Reviews and testimonials may not be fabricated, purchased, or presented as typical without approved evidence.</p>
+<h2>Program controls</h2>
+<p>Self-referrals, cookie stuffing, impersonation, spam, misleading urgency, trademark bidding without written permission, and recruiting claims are prohibited. Upward may suspend attribution while investigating a violation. Refunds, fraud, and disqualified transactions reverse related commission.</p>
+<h2>Version and contact</h2>
+<p>The version shown in the application controls acceptance. Questions or potential violations should be sent to <a href="mailto:{{support_email}}">{{support_email}}</a>.</p>
+HTML],
+        'returns' => ['title' => 'Returns & Refunds', 'body_html' => <<<'HTML'
+<h2>Return eligibility</h2>
+<p>The return window, product eligibility, and any condition requirements shown at checkout and in the order confirmation control the purchase. Contact support with the order reference before sending an item back. This policy does not limit rights that cannot be waived under applicable law.</p>
+<h2>How to start a return</h2>
+<ul><li>Email <a href="mailto:{{support_email}}">{{support_email}}</a> with your order reference.</li><li>Wait for return instructions before shipping anything.</li><li>Approved refunds are sent to the original payment method; provider processing time may vary.</li></ul>
+<h2>Subscriptions</h2>
+<p>When subscriptions are offered, future renewals can be managed from the account before the next charge. A cancellation does not automatically refund an order already processed.</p>
+<h2>Damaged or wrong items</h2>
+<p>If an order arrives damaged or incorrect, contact support promptly with the order reference and photos when available so the team can review it.</p>
+HTML],
+        'shipping' => ['title' => 'Shipping Policy', 'body_html' => <<<'HTML'
+<h2>Where we ship</h2>
+<p>Available destinations are shown during an enabled checkout. Do not assume an order can be shipped until the destination and rate are accepted at checkout.</p>
+<h2>Rates</h2>
+<p>The exact shipping charge and any active, approved shipping promotion are shown before payment.</p>
+<h2>Processing &amp; delivery</h2>
+<p>Processing and carrier estimates are displayed with the order when available. Delivery estimates are not guarantees. A tracking link is provided after shipment when the carrier supports tracking.</p>
+<h2>Tracking your order</h2>
+<p>Open any order in <a href="/m/account.php">your account</a> to see a live status timeline (placed → processing → shipped → delivered) and your carrier tracking number.</p>
+HTML],
+    ];
+}

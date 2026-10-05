@@ -32,6 +32,9 @@ $byChan = a_rows("SELECT CASE WHEN utm_source IS NULL OR utm_source='' THEN 'dir
 $topProducts = a_rows("SELECT oi.name, SUM(oi.qty) qty, IFNULL(SUM(oi.qty*oi.price),0) rev
   FROM m_order_items oi JOIN m_orders o ON o.id=oi.order_id AND o.amount_captured>0
   GROUP BY oi.name ORDER BY rev DESC LIMIT 10");
+$dbFin = db();
+$lowStock = $dbFin ? array_slice(stock_low_items($dbFin), 0, 8) : [];
+$salesCountry = $dbFin ? report_rows($dbFin, 'sales-country', ['from'=>date('Y-m-d', strtotime('-29 days')), 'to'=>date('Y-m-d')]) : [];
 
 function fcard($label,$val,$sub=''){ echo '<div class="dstat"><div class="dlab">'.esc($label).'</div><div class="dval">'.$val.'</div>'.($sub!==''?'<div class="dsub">'.esc($sub).'</div>':'').'</div>'; }
 
@@ -80,5 +83,23 @@ admin_pagehead('Finance','Provider-captured amounts, recorded refunds, liabiliti
     <tr><td><?= esc($d['d']) ?></td><td class="r"><?= (int)$d['n'] ?></td><td class="r"><?= money($d['rev']) ?></td></tr>
   <?php endforeach; else: ?><tr><td colspan="3">No paid orders in the last 30 days.</td></tr><?php endif; ?>
   </table>
+</div>
+<div class="dcols">
+  <div class="dpanel">
+    <h3>Sales by country (last 30)</h3>
+    <table class="dtable"><tr><th>Country</th><th class="r">Orders</th><th>Currency</th><th class="r">Sales</th><th class="r">VAT</th></tr>
+    <?php if($salesCountry): foreach(array_slice($salesCountry,0,8) as $row): ?>
+      <tr><td><?= esc($row['country_code']) ?></td><td class="r"><?= (int)$row['orders'] ?></td><td><?= esc($row['currency']) ?></td><td class="r"><?= money_in((float)$row['gross_total'], $row['currency']) ?></td><td class="r"><?= money_in((float)$row['tax_total'], $row['currency']) ?></td></tr>
+    <?php endforeach; else: ?><tr><td colspan="5">No country sales in the last 30 days.</td></tr><?php endif; ?>
+    </table>
+  </div>
+  <div class="dpanel">
+    <h3>Low-stock alert</h3>
+    <table class="dtable"><tr><th>Product</th><th>SKU</th><th class="r">Qty</th></tr>
+    <?php if($lowStock): foreach($lowStock as $item): ?>
+      <tr><td><?= esc($item['product_name']) ?></td><td><?= esc($item['sku'] ?? '') ?></td><td class="r"><?= (int)$item['qty'] ?></td></tr>
+    <?php endforeach; else: ?><tr><td colspan="3">No products are under the stock threshold.</td></tr><?php endif; ?>
+    </table>
+  </div>
 </div>
 <?php admin_foot(); ?>

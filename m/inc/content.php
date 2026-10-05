@@ -203,9 +203,13 @@ function content_body_from_input(string $raw): string
             $paragraph = trim($paragraph);
             if ($paragraph !== '') $html .= '<p>'.nl2br($hasTags ? $paragraph : esc($paragraph), false).'</p>';
         }
-        return content_sanitize_html($html);
+        $clean = content_sanitize_html($html);
+    } else {
+        $clean = content_sanitize_html($raw);
     }
-    return content_sanitize_html($raw);
+    /* Markup with no text and no image left (for example only a script) counts as empty. */
+    $visible = trim(html_entity_decode(strip_tags($clean, '<img>'), ENT_QUOTES | ENT_HTML5, 'UTF-8'), " \t\n\r\0\x0B\u{00A0}");
+    return $visible === '' ? '' : $clean;
 }
 
 /* Reading styles for page, policy, news and FAQ bodies (class "legal-body"). */

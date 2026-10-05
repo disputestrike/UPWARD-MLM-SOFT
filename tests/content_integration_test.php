@@ -60,7 +60,7 @@ foreach ($builtins as $slug => $builtin) {
 }
 content_check('migration seeded the seven policy pages from the built-in text (version 1 matches)', $seedOk);
 content_check('seeded policy pages are published', (int)content_scalar($db, "SELECT COUNT(*) FROM m_content_pages WHERE status='published' AND slug IN ('privacy','terms','challenge-privacy','challenge-terms','partner-disclosure','returns','shipping')") === 7);
-$allText = implode("\n", array_column($builtins, 'body_html')).(string)content_scalar($db, "SELECT GROUP_CONCAT(body_html SEPARATOR ' ') FROM m_content_page_versions WHERE version_no=1");
+$allText = implode("\n", array_column($builtins, 'body_html'))."\n".implode("\n", array_column(content_rows($db, 'SELECT body_html FROM m_content_page_versions WHERE version_no=1'), 'body_html'));
 content_check('no seeded or built-in text names the old entity or Frisco address', stripos($allText, 'Biotechnology') === false && stripos($allText, 'Frisco') === false);
 $privacy = content_page('privacy');
 content_check('published privacy page names Upward International LLC at the Irving address', $privacy !== null && strpos($privacy['body_html'], 'Upward International LLC') !== false && strpos($privacy['body_html'], '391 E. Las Colinas Blvd, Irving, TX 75039') !== false && strpos($privacy['body_html'], '{{') === false);

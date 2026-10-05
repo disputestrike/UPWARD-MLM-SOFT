@@ -40,6 +40,44 @@ function members_x(mysqli $db, string $sql): void
     if (!$db->query($sql)) throw new RuntimeException('query failed: '.$db->error.' :: '.$sql);
 }
 
+/* Render one admin page in a separate PHP process, as a signed-in operator, with the real
+   admin_guard(), role routes, CSRF and page code. PHP warnings, notices and fatals are written
+   into the output with a PHP-ERROR / PHP-FATAL marker so members_page_clean() can see them.
+   Pages that redirect after a POST print nothing; their effect is checked in the database. */
+function members_page(string $page, array $get, array $post, array $session, bool $validCsrf = true): string
+{
+    $config = base64_encode(json_encode(['page' => realpath(__DIR__.'/../m/admin/'.$page), 'script' => '/m/admin/'.$page, 'get' => $get, 'post' => $post,
+        'session' => $session, 'csrf' => $validCsrf], JSON_UNESCAPED_SLASHES));
+    $code = <<<'PHP'
+putenv('APP_ENV=test');
+error_reporting(E_ALL);
+set_error_handler(static function (int $no, string $message, string $file, int $line): bool { echo PHP_EOL.'PHP-ERROR: '.$message.' @ '.basename($file).':'.$line.PHP_EOL; return true; });
+register_shutdown_function(static function (): void { $e = error_get_last(); if ($e && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) echo PHP_EOL.'PHP-FATAL: '.$e['message'].' @ '.basename($e['file']).':'.$e['line'].PHP_EOL; });
+$c = json_decode(base64_decode($argv[1]), true);
+$_GET = $c['get']; $_POST = $c['post']; $_REQUEST = $_GET + $_POST;
+$_SERVER['REQUEST_METHOD'] = $c['post'] ? 'POST' : 'GET';
+$_SERVER['SCRIPT_NAME'] = $c['script']; $_SERVER['PHP_SELF'] = $c['script']; $_SERVER['REQUEST_URI'] = $c['script'];
+require dirname($c['page']).'/../inc/lib.php';
+foreach ($c['session'] as $k => $v) $_SESSION[$k] = $v;
+if ($c['post']) $_POST['csrf'] = $c['csrf'] ? csrf_token() : 'not-the-token';
+chdir(dirname($c['page']));
+try { require $c['page']; } catch (Throwable $e) { echo PHP_EOL.'PHP-FATAL: '.get_class($e).': '.$e->getMessage().' @ '.basename($e->getFile()).':'.$e->getLine().PHP_EOL; }
+PHP;
+    $out = [];
+    exec(escapeshellarg(PHP_BINARY).' -d display_errors=0 -r '.escapeshellarg($code).' '.escapeshellarg($config).' 2>&1', $out);
+    return implode(PHP_EOL, $out);
+}
+function members_page_clean(string $html): bool
+{
+    return $html !== '' && preg_match('/PHP-(ERROR|FATAL)|Fatal error|Warning:|Notice:|Deprecated:/', $html) !== 1;
+}
+function members_page_snippet(string $html): string
+{
+    if (preg_match('/PHP-(ERROR|FATAL)[^\r\n]*/', $html, $m)) return $m[0];
+    $text = trim((string)preg_replace('/\s+/', ' ', strip_tags($html)));
+    return $text === '' ? '(no output: redirect or exit)' : substr($text, 0, 300);
+}
+
 const T_EMAIL_DOMAIN = '@members-test.example';
 $opEmails = ['members-test-op1'.T_EMAIL_DOMAIN, 'members-test-op2'.T_EMAIL_DOMAIN, 'members-test-op3'.T_EMAIL_DOMAIN, 'members-test-adm'.T_EMAIL_DOMAIN];
 $customerEmail = 'members-test-customer'.T_EMAIL_DOMAIN;
@@ -445,6 +483,99 @@ try {
         && $op3Row['country_scope'] === '' && members_operator_pages($op3Row) === [] && (int)$op3Row['session_version'] === $versionDisabled + 1, $msgRe3);
     members_check('a re-invited operator has no password until activation', (string)(members_q($db, 'SELECT password_hash FROM m_admin_operators WHERE operator_id=?', 's', [$op3])[0]['password_hash'] ?? 'x') === '');
     members_check('an active email cannot be invited again', members_operator_invite($db, $opEmails[1], 'viewer', '', $op1)[0] === false);
+
+    /* ------------------------------------------------------------ admin pages, rendered for real */
+    [$okInv4] = members_operator_invite($db, $opEmails[3], 'viewer', '', $op2);
+    $op4 = (string)(members_q($db, 'SELECT operator_id FROM m_admin_operators WHERE email=?', 's', [$opEmails[3]])[0]['operator_id'] ?? '');
+    members_x($db, "UPDATE m_admin_operators SET status='active',password_hash='set' WHERE operator_id='".$db->real_escape_string($op4)."'");
+    members_check('viewer operator ready for page tests', $okInv4 && $op4 !== '');
+    $sessionFor = static function (string $operatorId) use ($db): array {
+        $row = members_q($db, 'SELECT operator_id,email,role,session_version FROM m_admin_operators WHERE operator_id=?', 's', [$operatorId])[0];
+        return ['m_admin' => 1, 'm_admin_last_seen' => time(), 'm_admin_authenticated_at' => time(), 'm_admin_operator_id' => $row['operator_id'],
+            'm_admin_role' => $row['role'], 'm_admin_email' => $row['email'], 'm_admin_session_version' => (int)$row['session_version']];
+    };
+    $asAdmin = $sessionFor($op2);
+    $asViewer = $sessionFor($op4);
+    $asScoped = $sessionFor($op1); /* finance, pages members.php + member.php, country NG */
+
+    $o = members_page('members.php', ['q' => 'MBRT-P', 'per' => '10', 'page' => '2'], [], $asAdmin);
+    members_check('page: Brand Partner list renders with filters and pagination', members_page_clean($o) && str_contains($o, '12 Brand Partners') && str_contains($o, 'Page 2 of 2'), members_page_snippet($o));
+    $o = members_page('members.php', ['q' => 'MBRT-', 'country' => 'NG'], [], $asAdmin);
+    members_check('page: list country filter', members_page_clean($o) && str_contains($o, 'MBRT-A') && !str_contains($o, '>MBRT-B<'), members_page_snippet($o));
+    $o = members_page('member.php', ['id' => 'MBRT-A'], [], $asAdmin);
+    members_check('page: Brand Partner detail renders profile, placement, rank history, orders and audit', members_page_clean($o) && str_contains($o, 'Ada Partner')
+        && str_contains($o, 'MBRTO1') && str_contains($o, 'Rank history') && str_contains($o, 'profile updated') && str_contains($o, 'Edit profile'), members_page_snippet($o));
+    $o = members_page('member.php', ['id' => 'MBRT-NOPE'], [], $asAdmin);
+    members_check('page: unknown Brand Partner shows not found', str_contains($o, 'Brand Partner not found'), members_page_snippet($o));
+    $o = members_page('genealogy.php', ['view' => 'binary', 'root' => 'MBRT-R', 'levels' => '3'], [], $asAdmin);
+    members_check('page: binary genealogy renders nodes, counts, volume and open slots', members_page_clean($o) && str_contains($o, 'MBRT-G') && str_contains($o, 'Left team')
+        && str_contains($o, 'Open ') && str_contains($o, '20.0'), members_page_snippet($o));
+    $o = members_page('genealogy.php', ['view' => 'sponsor', 'root' => 'MBRT-B'], [], $asAdmin);
+    members_check('page: sponsor genealogy lists the personally enrolled team with drill-down links', members_page_clean($o) && str_contains($o, 'Personally enrolled (2)') && str_contains($o, 'root=MBRT-C'), members_page_snippet($o));
+    $o = members_page('genealogy.php', ['q' => 'Paging Partner'], [], $asAdmin);
+    members_check('page: genealogy search lists matches', members_page_clean($o) && str_contains($o, 'MBRT-P01'), members_page_snippet($o));
+    $auditBefore = count(members_q($db, "SELECT 1 FROM m_member_audit WHERE subject_id='MBRT-A' AND action='viewed_as'"));
+    $o = members_page('view-as.php', ['id' => 'MBRT-A'], [], $asAdmin);
+    members_check('page: view-as renders the Business Center read-only with no forms', members_page_clean($o) && str_contains($o, 'Read-only view of MBRT-A')
+        && str_contains($o, 'Personally enrolled team') && substr_count($o, '<form') === 1, members_page_snippet($o));
+    members_check('page: every view-as opening is audited', count(members_q($db, "SELECT 1 FROM m_member_audit WHERE subject_id='MBRT-A' AND action='viewed_as'")) === $auditBefore + 1);
+    $o = members_page('id-card.php', ['id' => 'MBRT-C'], [], $asAdmin);
+    members_check('page: printable ID card shows name, member ID and sponsor', members_page_clean($o) && str_contains($o, 'MBRT-C') && str_contains($o, 'Sponsor ID') && str_contains($o, 'window.print()') && !str_contains($o, 'NOT ACTIVE</div>'), members_page_snippet($o));
+    $o = members_page('customers.php', [], [], $asAdmin);
+    members_check('page: customer list renders', members_page_clean($o) && str_contains($o, 'DTC customers'), members_page_snippet($o));
+    $o = members_page('customers.php', ['email' => $customerEmail], [], $asAdmin);
+    members_check('page: customer detail shows the edit form and change history', members_page_clean($o) && str_contains($o, 'Edit customer') && str_contains($o, 'Change history') && str_contains($o, 'Adeyemi-Cole'), members_page_snippet($o));
+    $o = members_page('admin-users.php', ['access' => $op1], [], $asAdmin);
+    members_check('page: admin users renders roles, invite controls and the access editor', members_page_clean($o) && str_contains($o, 'Page permissions and countries for')
+        && str_contains($o, 'Edit access') && str_contains($o, 'Change role'), members_page_snippet($o));
+    $o = members_page('distributor-entry.php', [], [], $asAdmin);
+    members_check('page: Add Brand Partner renders with automatic placement', members_page_clean($o) && str_contains($o, 'Automatic: weaker leg under the sponsor'), members_page_snippet($o));
+
+    /* POSTs through the real pages */
+    $o = members_page('member.php', ['id' => 'MBRT-F'], ['act' => 'profile', 'id' => 'MBRT-F', 'display_name' => 'Femi Partner', 'canonical_email' => 'mbrt-f'.T_EMAIL_DOMAIN,
+        'phone' => '', 'date_of_birth' => '', 'address_line1' => '', 'address_line2' => '', 'city' => 'Ibadan', 'state' => '', 'postal_code' => '', 'country_code' => 'NG',
+        'nominee_name' => '', 'nominee_relationship' => '', 'reason' => 'Page edit test'], $asAdmin);
+    members_check('page POST: profile edit saves through member.php', member_get($db, 'MBRT-F')['city'] === 'Ibadan' && member_get($db, 'MBRT-F')['display_name'] === 'Femi Partner', members_page_snippet($o));
+    $o = members_page('member.php', ['id' => 'MBRT-F'], ['act' => 'profile', 'id' => 'MBRT-F', 'display_name' => 'Wrong', 'canonical_email' => 'mbrt-f'.T_EMAIL_DOMAIN, 'reason' => 'bad token'], $asAdmin, false);
+    members_check('page POST: a bad CSRF token changes nothing', member_get($db, 'MBRT-F')['display_name'] === 'Femi Partner');
+    $o = members_page('member.php', ['id' => 'MBRT-F'], ['act' => 'profile', 'id' => 'MBRT-F', 'display_name' => 'Viewer Edit', 'canonical_email' => 'mbrt-f'.T_EMAIL_DOMAIN, 'reason' => 'viewer try'], $asViewer);
+    members_check('page POST: a viewer cannot edit a Brand Partner', member_get($db, 'MBRT-F')['display_name'] === 'Femi Partner');
+    [$okPageReq, $pageRef] = member_change_request($db, 'MBRT-E', 'sponsor', ['to_sponsor_id' => 'MBRT-C'], 'Page approval test', $op1);
+    $o = members_page('members.php', ['tab' => 'changes'], ['ref' => $pageRef, 'decision' => 'approve', 'note' => 'ok'], $asViewer);
+    members_check('page POST: a viewer cannot approve a member change', $okPageReq && member_change_get($db, $pageRef)['status'] === 'pending', (string)$pageRef);
+    $o = members_page('members.php', ['tab' => 'changes'], [], $asAdmin);
+    members_check('page: approval queue lists the pending request', members_page_clean($o) && str_contains($o, (string)$pageRef) && str_contains($o, 'Approve'), members_page_snippet($o));
+    $o = members_page('members.php', ['tab' => 'changes'], ['ref' => $pageRef, 'decision' => 'approve', 'note' => 'Approved on the page'], $asAdmin);
+    members_check('page POST: an admin approves from the queue and the tree moves', member_change_get($db, $pageRef)['status'] === 'applied' && member_get($db, 'MBRT-E')['sponsor_id'] === 'MBRT-C', members_page_snippet($o));
+    members_check('closure tables are exact after the page-approved move', members_closure_problems($db) === [], implode('; ', members_closure_problems($db)));
+    $o = members_page('distributor-entry.php', [], ['member_id' => 'MBRT-N', 'email' => 'mbrt-n'.T_EMAIL_DOMAIN, 'name' => 'New Partner', 'phone' => '', 'sponsor_id' => 'MBRT-D',
+        'placement' => 'auto_R', 'parent_id' => '', 'leg' => 'L', 'country_code' => 'NG', 'send_activation' => ''], $asAdmin);
+    $posN = members_q($db, "SELECT parent_id,leg FROM m_binary_positions WHERE member_id='MBRT-N'")[0] ?? [];
+    members_check('page POST: Add Brand Partner with automatic placement', ($posN['parent_id'] ?? '') === 'MBRT-D' && ($posN['leg'] ?? '') === 'R' && str_contains($o, 'Brand Partner MBRT-N created'), members_page_snippet($o));
+    members_check('closure tables are exact after the page enrollment', members_closure_problems($db) === [], implode('; ', members_closure_problems($db)));
+    $o = members_page('customers.php', ['email' => $customerEmail], ['email' => $customerEmail, 'first_name' => 'Kemi', 'last_name' => 'Page', 'phone' => '', 'notes' => '', 'reason' => 'page test'], $asAdmin);
+    members_check('page POST: customer edit saves through customers.php', customer_admin_get($db, $customerEmail)['last_name'] === 'Page', members_page_snippet($o));
+    $o = members_page('admin-users.php', [], ['act' => 'role', 'operator_id' => $op4, 'role' => 'support', 'warehouse_scope' => ''], $asAdmin);
+    members_check('page POST: role change through admin users', members_operator_row($db, $op4, true)['role'] === 'support', members_page_snippet($o));
+    $o = members_page('admin-users.php', [], ['act' => 'revoke', 'operator_id' => $op4], $asAdmin);
+    members_check('page POST: revoke sessions through admin users', str_contains($o, 'All operator sessions revoked.'), members_page_snippet($o));
+    $o = members_page('member.php', ['id' => 'MBRT-A'], [], $asViewer);
+    members_check('page: a revoked session is signed out', !str_contains($o, 'Ada Partner'), members_page_snippet($o));
+    $asViewer = $sessionFor($op4);
+
+    /* role routes, page permissions and country scope enforced on the pages */
+    members_x($db, "UPDATE m_admin_operators SET role='viewer' WHERE operator_id='".$db->real_escape_string($op4)."'");
+    $asViewer = $sessionFor($op4);
+    $o = members_page('view-as.php', ['id' => 'MBRT-A'], [], $asViewer);
+    members_check('page: a viewer is refused view-as by role', str_contains($o, 'does not permit') && !str_contains($o, 'Read-only view of'), members_page_snippet($o));
+    $o = members_page('genealogy.php', ['view' => 'binary', 'root' => 'MBRT-A'], [], $asScoped);
+    members_check('page: an operator whose page list omits genealogy is refused it', str_contains($o, 'page permissions do not include this page'), members_page_snippet($o));
+    $o = members_page('member.php', ['id' => 'MBRT-B'], [], $asScoped);
+    members_check('page: a country-scoped operator cannot open a Brand Partner outside scope', str_contains($o, 'outside the countries'), members_page_snippet($o));
+    $o = members_page('member.php', ['id' => 'MBRT-A'], [], $asScoped);
+    members_check('page: a country-scoped finance operator opens an in-scope Brand Partner without edit forms', members_page_clean($o) && str_contains($o, 'Ada Partner') && !str_contains($o, 'Edit profile'), members_page_snippet($o));
+    $o = members_page('members.php', ['q' => 'MBRT-'], [], $asScoped);
+    members_check('page: the list shows only in-scope Brand Partners', members_page_clean($o) && str_contains($o, 'MBRT-A') && !str_contains($o, '>MBRT-B<') && str_contains($o, 'sees Brand Partners in: NG'), members_page_snippet($o));
 } catch (Throwable $e) {
     members_check('test run completed without an exception', false, get_class($e).': '.$e->getMessage().' @ '.basename($e->getFile()).':'.$e->getLine());
 }

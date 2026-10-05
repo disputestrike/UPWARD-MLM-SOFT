@@ -62,13 +62,49 @@ function compensation_plan_approve(mysqli $db, int $id, string $operator): bool
     }
 }
 
+/*
+ * Where and how a Brand Partner is paid. With the support module present, payouts go only to
+ * a verified bank account in the partner's own name, in that account's country, converted
+ * from points at the country's commission rate. Without it, the earlier email destination in
+ * the default country is used.
+ */
+function compensation_payout_context(mysqli $db, string $participantId): array
+{
+    $profile = null; $needsProfile = function_exists('payout_profile_verified');
+    if ($needsProfile) {
+        $st = $db->prepare("SELECT person_ref FROM m_people WHERE legacy_distributor_id=? AND account_kind='distributor' LIMIT 1");
+        $st->bind_param('s', $participantId); $st->execute();
+        $personRef = (string)($st->get_result()->fetch_assoc()['person_ref'] ?? '');
+        if ($personRef !== '') $profile = payout_profile_verified($db, $personRef);
+    }
+    $country = null;
+    if ($profile && !empty($profile['country_code']) && function_exists('country_get')) $country = country_get((string)$profile['country_code']);
+    if (!$country) $country = function_exists('country_default') ? country_default() : ['country_code' => 'US', 'currency' => 'USD', 'commission_rate' => 1, 'payout_minimum_local' => 0];
+    $rate = max(0.0001, (float)$country['commission_rate']);
+    $minLocal = (float)($country['payout_minimum_local'] ?? 0);
+    $minPoints = $minLocal > 0 ? round($minLocal / $rate, 2) : compensation_payout_min();
+    return ['profile' => $profile, 'needs_profile' => $needsProfile, 'country' => $country, 'rate' => $rate,
+        'currency' => strtoupper((string)$country['currency']), 'min_points' => $minPoints];
+}
+
 function compensation_payout_request(mysqli $db, string $participantId, float $amount, string $destinationEmail, string $requestedBy): array
 {
     $participantId = substr(trim($participantId), 0, 110);
     $destinationEmail = strtolower(trim($destinationEmail));
     $requestedBy = substr(trim($requestedBy), 0, 110);
     $amount = compensation_money($amount);
-    if ($participantId === '' || $requestedBy === '' || $amount < compensation_payout_min() || !filter_var($destinationEmail, FILTER_VALIDATE_EMAIL)) return [false, 'Invalid payout request.'];
+    if ($participantId === '' || $requestedBy === '') return [false, 'Invalid payout request.'];
+    $context = compensation_payout_context($db, $participantId);
+    $profile = $context['profile'];
+    if ($context['needs_profile'] && !$profile) return [false, 'Add your bank account and have it verified before requesting a payout.'];
+    if (!$profile && !filter_var($destinationEmail, FILTER_VALIDATE_EMAIL)) return [false, 'Invalid payout request.'];
+    if ($amount < $context['min_points']) return [false, 'The minimum payout is '.number_format($context['min_points'], 2).' points.'];
+    $rate = (float)$context['rate'];
+    $localAmount = round($amount * $rate, 2);
+    $localCurrency = (string)$context['currency'];
+    $countryCode = (string)$context['country']['country_code'];
+    $bankName = (string)($profile['bank_name'] ?? ''); $bankCode = (string)($profile['bank_code'] ?? '');
+    $accountName = (string)($profile['account_name'] ?? ''); $accountNumber = (string)($profile['account_number'] ?? '');
     if (!$db->begin_transaction()) return [false, 'Could not start payout reservation.'];
     try {
         $balanceStmt = $db->prepare('SELECT available,currency FROM m_compensation_balances WHERE participant_id=? LIMIT 1 FOR UPDATE');
@@ -78,8 +114,11 @@ function compensation_payout_request(mysqli $db, string $participantId, float $a
         if (!$balance || (float)$balance['available'] + 0.0001 < $amount) throw new RuntimeException('The requested amount exceeds the available balance.');
         $currency = strtoupper((string)$balance['currency']);
         $requestRef = compensation_ref('PAYREQ', $participantId, $requestedBy, bin2hex(random_bytes(12)));
-        $insert = $db->prepare("INSERT INTO m_compensation_payout_requests (request_ref,participant_id,amount,currency,destination_email,status,requested_by) VALUES (?,?,?,?,?,'requested',?)");
-        $insert->bind_param('ssdsss', $requestRef, $participantId, $amount, $currency, $destinationEmail, $requestedBy);
+        $insert = $db->prepare("INSERT INTO m_compensation_payout_requests (request_ref,participant_id,amount,currency,destination_email,status,requested_by,
+            points_amount,country_code,commission_rate,local_amount,local_currency,bank_name,bank_code,account_name,account_number)
+            VALUES (?,?,?,?,?,'requested',?,?,?,?,?,?,?,?,?,?)");
+        $insert->bind_param('ssdsssdsddsssss', $requestRef, $participantId, $amount, $currency, $destinationEmail, $requestedBy,
+            $amount, $countryCode, $rate, $localAmount, $localCurrency, $bankName, $bankCode, $accountName, $accountNumber);
         if (!$insert->execute()) throw new RuntimeException('payout_request_insert_failed');
         $balanceUpdate = $db->prepare('UPDATE m_compensation_balances SET available=available-?,reserved=reserved+?,row_version=row_version+1 WHERE participant_id=? AND available>=?');
         $balanceUpdate->bind_param('ddsd', $amount, $amount, $participantId, $amount);

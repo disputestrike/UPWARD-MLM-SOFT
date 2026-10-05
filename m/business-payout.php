@@ -5,11 +5,13 @@ require_once __DIR__.'/inc/person_auth.php';
 require_once __DIR__.'/inc/compensation_operations.php';
 business_require_login();
 $person=business_current_person();$db=db();$memberId=(string)$person['legacy_distributor_id'];
-$minimum=compensation_payout_min();$message='';$error='';
+$context=compensation_payout_context($db,$memberId);$minimum=$context['min_points'];$rate=(float)$context['rate'];$cur=(string)$context['currency'];
+$local=static function(float $points)use($rate,$cur):string{return function_exists('money_in')?money_in(round($points*$rate,2),$cur):money($points);};
+$message='';$error='';
 if($_SERVER['REQUEST_METHOD']==='POST'){
   if(!payouts_enabled())$error='Payout requests are not open yet.';
   elseif(!csrf_ok($_POST['csrf']??''))$error='Your session expired. Please retry.';
-  else{[$ok,$result]=compensation_payout_request($db,$memberId,(float)($_POST['amount']??0),(string)($_POST['destination_email']??''),$memberId);if($ok)$message='Payout request '.$result.' is reserved for finance review.';else$error=$result;}
+  else{$points=floor(((float)($_POST['amount_local']??0)/$rate)*100)/100;[$ok,$result]=compensation_payout_request($db,$memberId,$points,(string)($_POST['destination_email']??''),$memberId);if($ok)$message='Payout request '.$result.' for '.$local($points).' is reserved for finance review.';else$error=$result;}
 }
 $stmt=$db->prepare('SELECT held,available,reserved,lifetime_earned,lifetime_paid,currency FROM m_compensation_balances WHERE participant_id=? LIMIT 1');$stmt->bind_param('s',$memberId);$stmt->execute();$balance=$stmt->get_result()->fetch_assoc()?:['held'=>0,'available'=>0,'reserved'=>0,'lifetime_earned'=>0,'lifetime_paid'=>0,'currency'=>'USD'];
 $stmt=$db->prepare('SELECT request_ref,amount,currency,destination_email,status,batch_ref,provider_ref,requested_at,paid_at FROM m_compensation_payout_requests WHERE participant_id=? ORDER BY id DESC LIMIT 25');$stmt->bind_param('s',$memberId);$stmt->execute();$requests=[];$result=$stmt->get_result();while($row=$result->fetch_assoc())$requests[]=$row;

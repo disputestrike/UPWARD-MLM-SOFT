@@ -413,3 +413,4 @@ require_once __DIR__.'/otp.php';
 require_once __DIR__.'/claims.php';
 require_once __DIR__.'/order_mail.php';
 require_once __DIR__.'/stockists.php';
+require_once __DIR__.'/backoffice.php';

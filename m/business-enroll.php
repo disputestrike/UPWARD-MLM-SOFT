@@ -112,7 +112,8 @@ echo backoffice_styles();
         <label class="bo-choice"><input type="radio" name="product_id" value="<?= $pid ?>"<?= $pid === $chosenPack ? ' checked' : '' ?> required>
           <span><b><?= esc((string)$pack['product']['product_name']) ?></b>
             <?= esc(money_in((float)$pack['unit']['local'], (string)$pack['unit']['currency'])) ?> member price &middot; <?= esc(number_format((float)$pack['unit']['bv'], 0)) ?> PV<br>
-            <span class="bo-muted bo-small">Order total <?= esc(money_in((float)$quote['total'], (string)$quote['currency'])) ?><?= (float)$quote['shipping'] > 0 ? ' with '.esc(money_in((float)$quote['shipping'], (string)$quote['currency'])).' delivery' : '' ?><?= (float)$quote['tax'] > 0 ? ' and '.esc(money_in((float)$quote['tax'], (string)$quote['currency'])).' VAT' : '' ?></span></span></label>
+            <?php $extras = []; if ((float)$quote['shipping'] > 0) $extras[] = money_in((float)$quote['shipping'], (string)$quote['currency']).' delivery'; if ((float)$quote['tax'] > 0) $extras[] = money_in((float)$quote['tax'], (string)$quote['currency']).' VAT'; ?>
+            <span class="bo-muted bo-small">Order total <?= esc(money_in((float)$quote['total'], (string)$quote['currency'])) ?><?= $extras ? ', including '.esc(implode(' and ', $extras)) : '' ?></span></span></label>
       <?php endforeach; ?>
 
       <h3>Delivery</h3>

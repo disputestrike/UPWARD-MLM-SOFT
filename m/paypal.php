@@ -56,6 +56,9 @@ if ($action === 'create') {
 
   $totals = cart_compute($state);
   if (empty($totals['items'])) payment_json(['ok'=>false,'error'=>'Your bag is empty.'], 422);
+  /* PayPal is charged in its own currency only: a naira bag must never be sent as dollars. */
+  $bagCurrency = function_exists('payment_totals_currency') ? payment_totals_currency($totals) : strtoupper((string)($totals['currency'] ?? 'USD'));
+  if ($bagCurrency !== paypal_currency()) payment_json(['ok'=>false,'error'=>'PayPal takes payment in '.paypal_currency().' only. Choose another payment method for a '.$bagCurrency.' order.'], 422);
   $customer = [
     'email'=>$email,
     'name'=>substr($name, 0, 190),

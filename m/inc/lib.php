@@ -23,6 +23,11 @@ function env_decimal($name, $minimum=0.0, $maximum=null){
   return $value;
 }
 function subscription_discount_percent(){ return env_decimal('SUBSCRIPTION_DISCOUNT_PERCENT', 0, 30); }
+/* The customer Smartship saving shown to shoppers: the admin Pricing page when present. */
+function smartship_display_percent(){
+  if (function_exists('pricing_discount_percent')) return pricing_discount_percent('customer_smartship');
+  return subscription_discount_percent();
+}
 function subscription_discount_rate(){
   $percent = subscription_discount_percent();
   return $percent === null ? 0.0 : $percent / 100;

@@ -92,6 +92,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       } else {
       $marketing = !empty($_POST['marketing']);
       if (function_exists('consent_record')) @consent_record($d['email'], $marketing, 'register');
+      /* The Brand Partner whose referral link brought this shopper owns them (first touch). */
+      if (function_exists('customer_sponsor_attach')) customer_sponsor_attach($d['email'], (string)$msg);
       if ($marketing && function_exists('queue_welcome')) @queue_welcome($d['email'], $d['first_name'], 'register');
       if (function_exists('queue_verify')) @queue_verify($d['email'], $d['first_name']);
       $to = !empty($_SESSION['mcart']) ? '/m/cart.php' : ($nextOk ?: '/m/account.php?welcome=1');

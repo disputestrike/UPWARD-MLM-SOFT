@@ -150,7 +150,8 @@ function admin_operator_route_allowed($script, $role){
       foreach ((array)$scripts as $moduleScript) $routes[$moduleRole][] = basename((string)$moduleScript);
     }
   }
-  return in_array($script, $routes[$role]??[], true);
+  /* Per-page permissions narrow a role further when an admin has set them for this operator. */
+  return in_array($script, $routes[$role]??[], true) && (!function_exists('members_operator_page_allowed') || members_operator_page_allowed(admin_operator_id(), $script));
 }
 
 /* Admin modules: every file in m/admin/modules/ returns
@@ -222,7 +223,7 @@ function a_nav_sections(){
     'People' => [
       'Customers'     => ['/m/admin/customers.php',     'customers'],
       'Partners'      => ['/m/admin/affiliates.php',    'affiliates'],
-      'Add distributor' => ['/m/admin/distributor-entry.php', 'distributor-entry'],
+      'Add Brand Partner' => ['/m/admin/distributor-entry.php', 'distributor-entry'],
       'Network & migration' => ['/m/admin/operations.php', 'operations'],
       'Leads'         => ['/m/admin/leads.php',          'leads'],
       'CRM & lifecycle' => ['/m/admin/crm.php',          'crm'],

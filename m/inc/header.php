@@ -15,7 +15,8 @@ $PTITLE = $PTITLE ?? '';
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= $PTITLE ? esc($PTITLE).' · ' : '' ?>Upward Biotechnology International</title>
+<?php $__legalName = function_exists('company_setting') ? company_setting('legal_name', 'Upward International LLC') : 'Upward International LLC'; ?>
+<title><?= $PTITLE ? esc($PTITLE).' · ' : '' ?><?= esc($__legalName) ?></title>
 <?php
 $__base = rtrim(trim((string)(getenv('APP_URL') ?: '')), '/');
 if ($__base === '' && !app_is_production()) $__base = 'http://localhost:8080';
@@ -39,7 +40,7 @@ $__desc = isset($PDESC) ? $PDESC : 'Upward makes six focused supplements, one ou
 <link rel="stylesheet" href="/m/inc/storefront-v3.css?v=<?= @filemtime(__DIR__.'/storefront-v3.css') ?>">
 <?php if (!empty($EXTRA_CSS)): ?><link rel="stylesheet" href="<?= esc($EXTRA_CSS) ?>"><?php endif; ?>
 <script defer src="/m/inc/events.js?v=1"></script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Upward Biotechnology International","alternateName":"Upward","url":"<?= esc($__scheme.'://'.$__host.'/') ?>","logo":"<?= esc($__scheme.'://'.$__host.'/favicon.svg') ?>","slogan":"Feel the Lift"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":<?= json_encode($__legalName, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>,"alternateName":"Upward","url":"<?= esc($__scheme.'://'.$__host.'/') ?>","logo":"<?= esc($__scheme.'://'.$__host.'/favicon.svg') ?>","slogan":"Feel the Lift"}</script>
 <?php @include __DIR__.'/analytics.php'; /* GA4 + Meta Pixel (gated on consent + env) */ ?>
 </head>
 <body>
@@ -115,3 +116,4 @@ if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_p
     <?php endif; ?>
   </div></div>
 </header>
+<?php if (($ACTIVE ?? '') === 'home' && function_exists('content_site_banner_html')) echo content_site_banner_html(); ?>

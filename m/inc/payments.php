@@ -126,6 +126,7 @@ function inventory_hold_for_intent(mysqli $db, int $intentId, array $items): voi
     if (!mysqli_stmt_execute($decrement) || mysqli_stmt_affected_rows($decrement) !== 1) {
       throw new RuntimeException('inventory_reserve_race');
     }
+    if (function_exists('stock_movement_log_tx')) stock_movement_log_tx($db, $productId, -$qty, 'checkout_hold', 'system:checkout', 'intent:'.$intentId);
     $reserve = mysqli_prepare($db, "INSERT INTO m_inventory_reservations
       (payment_intent_id,product_id,qty,status,expires_at)
       SELECT ?,?,?,'held',expires_at FROM m_payment_intents WHERE id=?");
@@ -148,6 +149,7 @@ function inventory_release_intent(mysqli $db, int $intentId): void {
     if (!mysqli_stmt_execute($restore) || mysqli_stmt_affected_rows($restore) !== 1) {
       throw new RuntimeException('inventory_release_failed');
     }
+    if (function_exists('stock_movement_log_tx')) stock_movement_log_tx($db, $productId, $qty, 'checkout_hold_released', 'system:checkout', 'intent:'.$intentId);
     $reservationId = (int)$row['id'];
     $released = mysqli_prepare($db, "UPDATE m_inventory_reservations
       SET status='released',released_at=NOW() WHERE id=? AND status='held'");
@@ -1288,6 +1290,7 @@ function earnings_pay_order_in_full(array $totals, array $customer, array $quote
       $decrement = mysqli_prepare($db, 'UPDATE eshop_products SET qty=CAST(qty AS SIGNED)-? WHERE product_id=? AND CAST(qty AS SIGNED)>=?');
       mysqli_stmt_bind_param($decrement, 'iii', $qty, $productId, $qty);
       if (!mysqli_stmt_execute($decrement) || mysqli_stmt_affected_rows($decrement) !== 1) throw new RuntimeException('inventory_unavailable');
+      if (function_exists('stock_movement_log_tx')) stock_movement_log_tx($db, (int)$productId, -$qty, 'sale', 'system:earnings', $orderRef);
     }
     $entryRef = compensation_ref('LEDGER', 'EARNPAY', $orderRef, 'applied');
     earnings_ledger_tx($db, $entryRef, $participant, 'earnings_checkout_applied', $points, -$points, 0.0, -$points, $points, 'member:'.$participant, $orderRef);

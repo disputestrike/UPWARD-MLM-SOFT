@@ -140,7 +140,7 @@ require __DIR__.'/inc/header.php';
 
     <?php if (subscriptions_enabled()): ?><div class="acct-card">
       <h3>Subscribe &amp; Save</h3>
-      <p style="color:var(--muted);font-size:.92rem;margin-bottom:.4rem">Review your approved recurring price, next date, notices, and cancellation controls<?= (subscription_discount_percent() ?? 0) > 0 ? ' · current savings <b style="color:var(--forest)">'.esc(number_format(subscription_discount_percent(),0)).'%</b>' : '' ?>.</p>
+      <p style="color:var(--muted);font-size:.92rem;margin-bottom:.4rem">Review your approved recurring price, next date, notices, and cancellation controls<?= (smartship_display_percent() ?? 0) > 0 ? ' · current savings <b style="color:var(--forest)">'.esc(number_format(smartship_display_percent(),0)).'%</b>' : '' ?>.</p>
       <a class="btn" style="width:100%;justify-content:center;margin-top:.6rem" href="/m/subscription.php">Manage subscriptions</a>
       <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.5rem" href="/m/shop.php">Start a subscription</a>
     </div><?php endif; ?>

@@ -47,7 +47,7 @@ require __DIR__.'/inc/header.php';
     <div class="eyebrow">Members get more</div>
     <h2>Your wellness, on your terms.</h2>
     <ul>
-      <?php if (subscriptions_enabled()): ?><li><span class="ck">&#10003;</span> Manage approved recurring orders, notices, and cancellation online<?= (subscription_discount_percent() ?? 0) > 0 ? ' · '.esc(number_format(subscription_discount_percent(),0)).'% savings' : '' ?></li><?php endif; ?>
+      <?php if (subscriptions_enabled()): ?><li><span class="ck">&#10003;</span> Manage approved recurring orders, notices, and cancellation online<?= (smartship_display_percent() ?? 0) > 0 ? ' · '.esc(number_format(smartship_display_percent(),0)).'% savings' : '' ?></li><?php endif; ?>
       <li><span class="ck">&#10003;</span> Review eligible order history and shipment status</li>
       <li><span class="ck">&#10003;</span> Manage saved account details securely</li>
       <?php if (concierge_enabled()): ?><li><span class="ck">&#10003;</span> Use the approved routine concierge with your saved preferences</li><?php endif; ?>

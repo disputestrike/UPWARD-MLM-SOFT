@@ -374,7 +374,7 @@ function email_layout($heading, $bodyHtml, $cta=null){
     .'<tr><td style="padding:0 36px 6px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.65;color:#3a463d">'.$bodyHtml.'</td></tr>'
     .($ctaHtml !== '' ? '<tr><td style="padding:6px 36px 30px">'.$ctaHtml.'</td></tr>' : '<tr><td style="height:18px"></td></tr>')
     .'<tr><td style="padding:20px 36px;background:#f4eee2;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#6e776e">'
-    .'Upward Biotechnology International<br>{{FOOTER_NOTICE}}'
+    .esc(function_exists('company_setting') ? company_setting('legal_name', 'Upward International LLC') : 'Upward International LLC').'<br>{{FOOTER_NOTICE}}'
     .'</td></tr></table></td></tr></table></body></html>';
 }
 

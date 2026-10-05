@@ -732,6 +732,34 @@ function content_footer_links_parse(array $labels, array $urls): array
     return [$links, $errors];
 }
 
+/*
+ * Save Site settings: company details (legal_name, address, support_email, phone) and the
+ * footer links (footer_label[] / footer_url[]). Every change goes through setting_save()
+ * (audited with the reason). Returns a list of errors; nothing is saved when there are any.
+ */
+function content_site_settings_save(mysqli $db, array $post, string $operator): array
+{
+    $errors = [];
+    $reason = trim((string)($post['reason'] ?? ''));
+    if ($reason === '') $errors[] = 'Give a reason for the change; it is kept in the audit log.';
+    $company = [
+        'legal_name' => trim((string)($post['legal_name'] ?? '')),
+        'address' => trim((string)($post['address'] ?? '')),
+        'support_email' => strtolower(trim((string)($post['support_email'] ?? ''))),
+        'phone' => trim((string)($post['phone'] ?? '')),
+    ];
+    if (mb_strlen($company['legal_name']) < 2 || mb_strlen($company['legal_name']) > 190) $errors[] = 'The legal name is required (up to 190 characters).';
+    if (mb_strlen($company['address']) > 255) $errors[] = 'Keep the address to 255 characters.';
+    if (!filter_var($company['support_email'], FILTER_VALIDATE_EMAIL) || strlen($company['support_email']) > 190) $errors[] = 'The support email must be a valid email address.';
+    if ($company['phone'] !== '' && !preg_match('/^\+?[0-9 ().\-]{5,40}$/', $company['phone'])) $errors[] = 'The phone may contain digits, spaces, + ( ) . and - only.';
+    [$links, $linkErrors] = content_footer_links_parse((array)($post['footer_label'] ?? []), (array)($post['footer_url'] ?? []));
+    $errors = array_merge($errors, $linkErrors);
+    if ($errors) return $errors;
+    foreach ($company as $key => $value) setting_save($db, 'content.company.'.$key, $value, $operator, $reason);
+    setting_save($db, 'content.footer_links', $links, $operator, $reason);
+    return [];
+}
+
 /* ---------------------------------------------------------------- contact form */
 
 function content_contact_topics(): array

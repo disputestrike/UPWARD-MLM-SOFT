@@ -128,12 +128,16 @@ close_check('separate finance operator can approve', compensation_close_approve(
 close_check('approved period posts immutable held ledger entries', compensation_close_post($db, $periodRef, 'poster:test'));
 $gross = (float)close_scalar($db, "SELECT gross_awards FROM m_compensation_periods WHERE period_ref='".$db->real_escape_string($periodRef)."'");
 close_check('posted held balances reconcile to period gross', abs((float)close_scalar($db, "SELECT COALESCE(SUM(held),0) FROM m_compensation_balances WHERE participant_id IN ({$quoted})") - $gross) < 0.001);
-close_check('hold-complete awards mature to available', compensation_mature_awards($db, 'maturity:test') === $awardCount);
+close_check('hold-complete awards mature to available', compensation_mature_awards($db, 'maturity:test') >= $awardCount && (int)close_scalar($db, "SELECT COUNT(*) FROM m_compensation_awards WHERE period_ref='".$db->real_escape_string($periodRef)."' AND status='available'") === $awardCount);
 close_check('available balances reconcile to period gross', abs((float)close_scalar($db, "SELECT COALESCE(SUM(available),0) FROM m_compensation_balances WHERE participant_id IN ({$quoted})") - $gross) < 0.001);
 close_check('each award has held and availability ledger evidence', (int)close_scalar($db, "SELECT COUNT(*) FROM m_compensation_ledger WHERE period_ref='".$db->real_escape_string($periodRef)."'") === $awardCount * 2);
 
 close_exec($db, "DELETE FROM m_compensation_payout_requests WHERE participant_id='CLOSE-SPONSOR'");
+/* The payout minimum comes from the partner's country (admin Countries page); set the default country's to 10 for this test. */
+$defaultCountry=(string)country_default()['country_code'];$oldMinimum=(string)close_scalar($db,"SELECT payout_minimum_local FROM m_countries WHERE country_code='".$db->real_escape_string($defaultCountry)."'");
+close_exec($db,"UPDATE m_countries SET payout_minimum_local=10 WHERE country_code='".$db->real_escape_string($defaultCountry)."'");countries_all(false,true);
 [$payoutCreated,$payoutRef]=compensation_payout_request($db,'CLOSE-SPONSOR',10.00,'close-sponsor@example.test','CLOSE-SPONSOR');
+close_exec($db,"UPDATE m_countries SET payout_minimum_local='".$db->real_escape_string($oldMinimum)."' WHERE country_code='".$db->real_escape_string($defaultCountry)."'");countries_all(false,true);
 close_check('distributor payout request reserves available balance',$payoutCreated&&str_starts_with($payoutRef,'PAYREQ-'));
 $payoutId=(int)close_scalar($db,"SELECT id FROM m_compensation_payout_requests WHERE request_ref='".$db->real_escape_string($payoutRef)."'");
 close_check('requester cannot approve own payout',!compensation_payout_decide($db,$payoutId,'CLOSE-SPONSOR','approve')[0]);

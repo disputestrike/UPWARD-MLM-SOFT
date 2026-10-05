@@ -5,7 +5,9 @@ declare(strict_types=1);
  * Activity: 50 PV every 28 days, from the partner's own orders plus their customers' orders.
  *
  * Each Brand Partner has consecutive cycles of `cycle_days` (28) starting at their anchor:
- * the plan cutover for anyone enrolled before it, otherwise the day they enrolled. A partner
+ * their first qualifying order (own or a customer's, with PV, on or after the plan cutover).
+ * Before any such order the anchor is the enrollment day, or the cutover for anyone enrolled
+ * before it. A partner
  * is active during a cycle when they reached `activity_pv` (50) in that cycle or in the one
  * before it, so a Smartship every 28 days never leaves a gap. The binary rate follows the PV
  * of the qualifying cycle: 5% from 50 PV, 10% from 100 PV (plan tiers).
@@ -23,7 +25,17 @@ function activity_distributors(mysqli $db, bool $refresh = false): array
         s.source_row_id,s.effective_at
         FROM m_people p LEFT JOIN m_sponsor_relationships s ON s.member_id=p.legacy_distributor_id
         WHERE p.account_kind='distributor' AND p.legacy_distributor_id IS NOT NULL AND p.legacy_distributor_id<>''");
-    if ($q) while ($row = $q->fetch_assoc()) $cache[(string)$row['id']] = $row;
+    if ($q) while ($row = $q->fetch_assoc()) { $row['first_order_at'] = ''; $cache[(string)$row['id']] = $row; }
+    /* First qualifying order per partner: owner = the buyer when a partner, else the customer's partner. */
+    $cutover = comp_cutover_date();
+    $from = $cutover !== '' ? $cutover : '1970-01-02 00:00:00';
+    $st = $db->prepare("SELECT IF(p.legacy_distributor_id IS NULL,e.sponsor_id,e.purchaser_id) owner,MIN(e.occurred_at) first_at
+        FROM m_compensation_events e LEFT JOIN m_people p ON p.legacy_distributor_id=e.purchaser_id AND p.account_kind='distributor'
+        WHERE e.event_type='product_sale' AND e.commissionable_bv>0 AND e.occurred_at>=? GROUP BY owner");
+    if ($st) {
+        $st->bind_param('s', $from);
+        if ($st->execute()) { $res = $st->get_result(); while ($r = $res->fetch_assoc()) if (isset($cache[(string)$r['owner']])) $cache[(string)$r['owner']]['first_order_at'] = (string)$r['first_at']; }
+    }
     return $cache;
 }
 
@@ -38,6 +50,7 @@ function activity_is_new_enrollment(array $person, string $cutover): bool
 
 function activity_anchor(array $person, string $cutover): string
 {
+    if ((string)($person['first_order_at'] ?? '') !== '') return date('Y-m-d H:i:s', strtotime((string)$person['first_order_at']));
     $joined = (string)($person['effective_at'] ?: ($person['created_at'] ?? ''));
     if ($cutover !== '' && ($joined === '' || !activity_is_new_enrollment($person, $cutover))) return $cutover;
     return $joined !== '' ? date('Y-m-d H:i:s', strtotime($joined)) : ($cutover ?: '2026-01-01 00:00:00');
@@ -68,6 +81,7 @@ FROM m_compensation_events sale
 JOIN m_compensation_events adj ON adj.order_ref=sale.order_ref AND adj.occurred_at < ?
 WHERE sale.event_type='product_sale' AND sale.occurred_at>=? AND sale.occurred_at<?
 GROUP BY sale.event_ref,sale.order_ref,sale.purchaser_id,sale.sponsor_id,sale.occurred_at,sale.commissionable_bv
+ORDER BY sale.occurred_at,sale.event_ref
 SQL);
     if (!$stmt) throw new RuntimeException('activity_sales_prepare_failed');
     $stmt->bind_param('sss', $asOf, $from, $to);

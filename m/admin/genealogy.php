@@ -13,7 +13,8 @@ if (!$db) { http_response_code(503); exit('Database unavailable.'); }
 $scope = members_current_scope();
 $view = (string)($_GET['view'] ?? 'binary') === 'sponsor' ? 'sponsor' : 'binary';
 $levels = max(2, min(5, (int)($_GET['levels'] ?? 4)));
-$days = in_array((int)($_GET['days'] ?? 28), [7, 28, 84], true) ? (int)$_GET['days'] : 28;
+$days = (int)($_GET['days'] ?? 28);
+if (!in_array($days, [7, 28, 84], true)) $days = 28;
 $q = trim((string)($_GET['q'] ?? ''));
 $rootId = strtoupper(trim((string)($_GET['root'] ?? '')));
 $found = $q !== '' ? array_values(array_filter(member_find($db, $q, 25), static fn($m) => member_visible($m, $scope))) : [];

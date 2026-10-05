@@ -6,6 +6,7 @@ require_once __DIR__.'/inc/offers.php';
 require_once __DIR__.'/inc/track_php.php';
 require_once __DIR__.'/inc/partners.php';
 require_once __DIR__.'/inc/bank_transfer.php';
+require_once __DIR__.'/inc/person_auth.php';
 $ref = strtoupper(trim((string)($_GET['ref'] ?? '')));
 $l = orders_db(); $order = null; $items = [];
 if ($ref && $l) {
@@ -20,7 +21,8 @@ $cu = current_user();
    logged-in owner — order refs are short and must not leak email/name/items to anyone. */
 $owns = (!empty($_SESSION['mlast_ref']) && $_SESSION['mlast_ref'] === $order['ref'])
      || ($cu && (string)($cu['user_id'] ?? '') !== '' && (string)$order['user_id'] === (string)($cu['user_id'] ?? ''))
-     || ($cu && !empty($cu['email']) && strtolower($cu['email']) === strtolower($order['email']));
+     || ($cu && !empty($cu['email']) && strtolower($cu['email']) === strtolower($order['email']))
+     || (function_exists('business_current_person') && ($tyPartner = business_current_person()) && (string)($tyPartner['legacy_distributor_id'] ?? '') !== '' && (string)$order['user_id'] === (string)$tyPartner['legacy_distributor_id']);
 $paid = in_array(($order['status'] ?? ''), ['paid','processing','shipped','delivered'], true);
 $bankTransfer = bank_transfer_instructions($order);
 $cur = (string)($order['currency'] ?: 'USD');

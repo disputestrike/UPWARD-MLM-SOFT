@@ -16,6 +16,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 $stmt=$db->prepare('SELECT held,available,reserved,lifetime_earned,lifetime_paid,currency FROM m_compensation_balances WHERE participant_id=? LIMIT 1');$stmt->bind_param('s',$memberId);$stmt->execute();$balance=$stmt->get_result()->fetch_assoc()?:['held'=>0,'available'=>0,'reserved'=>0,'lifetime_earned'=>0,'lifetime_paid'=>0,'currency'=>'USD'];
 $stmt=$db->prepare('SELECT request_ref,amount,currency,destination_email,status,batch_ref,provider_ref,requested_at,paid_at,local_amount,local_currency,account_name,account_number FROM m_compensation_payout_requests WHERE participant_id=? ORDER BY id DESC LIMIT 25');$stmt->bind_param('s',$memberId);$stmt->execute();$requests=[];$result=$stmt->get_result();while($row=$result->fetch_assoc())$requests[]=$row;
 $ACTIVE='business';require __DIR__.'/inc/header.php';
+if(function_exists('backoffice_nav')){echo backoffice_styles();echo '<div class="wrap">'.backoffice_nav('payout',$person).'</div>';}
 ?>
 <main class="biz"><div class="wrap"><div class="biz-hero"><div><div class="eyebrow">Upward Business Center</div><h1>Commissions &amp; payouts</h1><p>Only posted awards that have cleared the return hold become available.</p></div><a class="btn btn-out" href="/m/distributor.php">Back to dashboard</a></div>
 <?php if($message):?><div class="biz-welcome"><?= esc($message) ?></div><?php endif;?><?php if($error):?><div class="auth-alert"><?= esc($error) ?></div><?php endif;?>

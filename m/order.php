@@ -3,7 +3,9 @@ $PTITLE = 'Your Order';
 require __DIR__.'/inc/auth.php';
 require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/bank_transfer.php';
-require_login('/m/account.php');
+require_once __DIR__.'/inc/person_auth.php';
+$bp = business_current_person();
+if (!$bp) require_login('/m/account.php');
 $cu = current_user();
 $ref = strtoupper(trim((string)($_GET['ref'] ?? '')));
 
@@ -13,7 +15,10 @@ if ($ref && $l) {
   mysqli_stmt_bind_param($st, 's', $ref); mysqli_stmt_execute($st);
   $order = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
 }
-$own = $order && ((string)$order['user_id'] === (string)($cu['user_id'] ?? '') || strcasecmp((string)$order['email'], (string)($cu['email'] ?? '')) === 0);
+$custId = (string)($cu['user_id'] ?? ''); $custEmail = (string)($cu['email'] ?? ''); $partnerId = (string)($bp['legacy_distributor_id'] ?? '');
+$own = $order && (($custId !== '' && (string)$order['user_id'] === $custId)
+    || ($custEmail !== '' && strcasecmp((string)$order['email'], $custEmail) === 0)
+    || ($partnerId !== '' && (string)$order['user_id'] === $partnerId));
 if (!$order || !$own) {
   require __DIR__.'/inc/header.php';
   echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">We couldn\'t find that order on your account.</p><a class="btn" href="/m/account.php">Back to account</a></div></section>';

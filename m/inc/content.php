@@ -789,10 +789,11 @@ function content_contact_submit(array $post): array
     if (!rate_limit(rate_key('contact-form'), 8, 3600)) {
         return ['ok' => false, 'message' => 'Too many messages from this connection. Please try again in an hour, or email '.company_setting('support_email').'.', 'errors' => []];
     }
-    $name = trim((string)($post['name'] ?? ''));
+    /* Name and order reference reach the email subject: no line breaks or control characters. */
+    $name = trim((string)preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string)($post['name'] ?? '')));
     $email = strtolower(trim((string)($post['email'] ?? '')));
     $topicKey = (string)($post['topic'] ?? 'other');
-    $order = trim((string)($post['order_ref'] ?? ''));
+    $order = trim((string)preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string)($post['order_ref'] ?? '')));
     $message = trim(str_replace(["\r\n", "\r"], "\n", (string)($post['message'] ?? '')));
     $topics = content_contact_topics();
     $errors = [];

@@ -444,7 +444,9 @@ try {
     bot_check('paystack: an open card attempt is not started twice', !$again['ok'] && str_contains($again['message'], 'still open'));
     $tx = bot_paystack_tx((string)$start['reference'], 8062500, 'bot-new1'.BOT_DOMAIN);
     $settled = payment_finalize_paystack((string)$start['reference'], $tx, 'bot-evt-1', 'charge.success', hash('sha256', 'bot-evt-1'));
-    $e1 = backoffice_pack_reconcile($db, backoffice_enrollment($db, (string)$e1['enrollment_ref']));
+    $reconciled = backoffice_pack_reconcile_open($db, 200);
+    $e1 = backoffice_enrollment($db, (string)$e1['enrollment_ref']);
+    bot_check('paystack: the scheduled reconcile picks up the card payment', $reconciled['paid'] >= 1, json_encode($reconciled));
     $r2 = bot_order($db, (string)$start['order_ref']);
     bot_check('paystack: settled through the paid-order pipeline (paid, member price, pack, NGN)', !empty($settled['ok']) && $r2 && $r2['payment_status'] === 'captured' && $r2['payment_provider'] === 'paystack'
         && abs((float)$r2['total'] - 80625) < 0.01 && $r2['price_channel'] === 'member_placed' && $r2['user_id'] === $newId, json_encode($settled));
@@ -467,8 +469,12 @@ try {
     $view2 = backoffice_pack_view($db, $e2);
     bot_check('pay view: Paystack is not offered for a currency it is not enabled for', $view2['open'] && !$view2['paystack'] && empty($view2['bank']['available']));
     order_fulfillment_update($db, (int)$o2['id'], 'cancelled', '', '', 'test-bo');
-    $e2 = backoffice_pack_reconcile($db, $e2);
-    bot_check('lapse: a cancelled reservation leaves the enrollment with no order', (string)$e2['status'] === 'no_order' && in_array('reservation_lapsed', array_column(backoffice_enrollment_events($db, (string)$e2['enrollment_ref']), 'event_type'), true));
+    $job = require __DIR__.'/../m/cron.d/45-backoffice.php';
+    $jobLog = [];
+    $job($jobLog);
+    $e2 = backoffice_enrollment($db, (string)$e2['enrollment_ref']);
+    bot_check('lapse: the scheduled job marks a cancelled reservation as released', (string)$e2['status'] === 'no_order' && in_array('reservation_lapsed', array_column(backoffice_enrollment_events($db, (string)$e2['enrollment_ref']), 'event_type'), true)
+        && str_contains(implode(' ', $jobLog), 'Business Center pack orders:'), implode(' | ', $jobLog));
     $o = bot_page('m/business-enroll.php', $asRoot, [], ['act' => 'reserve', 'enrollment_ref' => (string)$e2['enrollment_ref']]);
     $e2 = backoffice_enrollment($db, (string)$e2['enrollment_ref']);
     bot_check('page POST: the sponsor reserves the pack again and a new payment link is sent', bot_clean($o) && (string)$e2['status'] === 'awaiting_payment' && (string)$e2['order_ref'] !== (string)$o2['ref']

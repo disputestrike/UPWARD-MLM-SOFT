@@ -63,13 +63,36 @@ LIMIT 1
 SQL);
 }
 
+function legacy_preservation_pick_pk(mysqli $db, string $table, string $preferred): ?string
+{
+    $columns = [];
+    $stmt = $db->prepare('SELECT COLUMN_NAME, COLUMN_KEY FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION');
+    $stmt->bind_param('s', $table);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($row = $res->fetch_assoc()) {
+        $columns[(string)$row['COLUMN_NAME']] = (string)$row['COLUMN_KEY'];
+    }
+    if (!$columns) return null;
+    if ($preferred !== '' && isset($columns[$preferred])) return $preferred;
+    foreach ($columns as $column => $key) if ($key === 'PRI') return $column;
+    foreach (['id','ID','am_id','pd_id','mid','user_id','invoice_no'] as $candidate) {
+        if (isset($columns[$candidate])) return $candidate;
+    }
+    return array_key_first($columns);
+}
+
 try {
-    foreach (legacy_preservation_tables() as $table => $config) {
+    foreach (legacy_preservation_tables_for_db($db) as $table => $config) {
         if (($counts[$table] ?? null) === null) {
             $coverage[$table] = null;
             continue;
         }
-        $pk = (string)$config['pk'];
+        $pk = legacy_preservation_pick_pk($db, $table, (string)$config['pk']);
+        if ($pk === null) {
+            $coverage[$table] = null;
+            continue;
+        }
         $subjectColumn = (string)($config['subject'] ?? '');
         $safeTable = legacy_preservation_identifier($table);
         $safePk = legacy_preservation_identifier($pk);

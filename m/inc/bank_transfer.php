@@ -393,6 +393,7 @@ function bank_transfer_instructions(array $order): array {
    bank-transfer order the amount must equal the amount due by transfer; for an older reserved
    order it must equal the order total. */
 function payment_proof_record(mysqli $db, string $orderRef, string $submitter, string $provider, string $transactionRef, string $amountRaw, string $payerName, array $proof): array {
+  if (function_exists('backoffice_pack_card_in_flight') && backoffice_pack_card_in_flight($db, strtoupper(trim($orderRef)))) return [false, 'A card payment for this order is already in progress or complete. Do not pay again by bank transfer.'];
   $orderRef = strtoupper(trim($orderRef));
   $provider = strtolower(trim($provider));
   $transactionRef = substr(trim($transactionRef), 0, 190);
@@ -516,6 +517,7 @@ function bank_transfer_apply_verified_payment(mysqli $db, int $submissionId, str
     if (!$submission || $submission['status'] !== 'verified') throw new RuntimeException('Only a verified submission can be applied.');
     if (hash_equals((string)$submission['verified_by'], $operatorId)) throw new RuntimeException('Maker-checker blocked: the verifier cannot apply the same payment.');
     $orderRef = (string)$submission['order_ref'];
+    if (function_exists('backoffice_pack_card_in_flight') && backoffice_pack_card_in_flight($db, $orderRef)) throw new RuntimeException('A card payment for this pack is in progress or complete; this bank transfer must be refunded, not applied.');
     $orderStmt = mysqli_prepare($db, 'SELECT * FROM m_orders WHERE ref=? LIMIT 1 FOR UPDATE');
     mysqli_stmt_bind_param($orderStmt, 's', $orderRef);
     mysqli_stmt_execute($orderStmt);

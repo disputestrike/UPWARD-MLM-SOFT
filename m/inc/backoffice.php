@@ -1175,6 +1175,28 @@ function backoffice_pack_view(mysqli $db, array $enrollment): array
  * through is settled instead of being started twice.
  * Returns ['ok'=>true,'authorization_url','order_ref'] or ['ok'=>false,'message'].
  */
+/* True when the reserved pack order behind $orderRef has a card payment started, waiting, under
+   review or captured: bank-transfer proof must not then be accepted or applied, or the pack is
+   paid twice. */
+function backoffice_pack_card_in_flight(mysqli $db, string $orderRef): bool
+{
+    if ($orderRef === '') return false;
+    $t = $db->query("SHOW TABLES LIKE 'm_backoffice_enrollments'");
+    if (!$t || $t->num_rows === 0) return false;
+    $st = $db->prepare('SELECT paystack_reference,status FROM m_backoffice_enrollments WHERE order_ref=? LIMIT 1');
+    if (!$st) return false;
+    $st->bind_param('s', $orderRef); $st->execute();
+    $row = $st->get_result()->fetch_assoc();
+    if (!$row) return false;
+    if ((string)$row['status'] === 'paid') return true;
+    if ((string)$row['paystack_reference'] === '') return false;
+    $st = $db->prepare('SELECT status FROM m_payment_intents WHERE intent_ref=? LIMIT 1');
+    $ref = (string)$row['paystack_reference'];
+    $st->bind_param('s', $ref); $st->execute();
+    $status = (string)($st->get_result()->fetch_assoc()['status'] ?? '');
+    return in_array($status, ['created', 'awaiting_capture', 'manual_review', 'captured'], true);
+}
+
 function backoffice_pack_paystack_start(mysqli $db, array $enrollment, string $actor): array
 {
     require_once __DIR__.'/payments.php';

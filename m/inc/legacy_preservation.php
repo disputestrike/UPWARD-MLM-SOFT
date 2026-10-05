@@ -39,7 +39,47 @@ function legacy_preservation_tables(): array
         'product_shipping_billing_address' => ['pk' => 'ID', 'subject' => 'userid'],
         'guest_shipping_billing_address' => ['pk' => 'ID', 'subject' => 'userid'],
         'customer_shipping_billing_address' => ['pk' => 'ID', 'subject' => 'userid'],
+        'withdraw_request' => ['pk' => 'id', 'subject' => 'user_id'],
+        'withdraw_request1' => ['pk' => 'id', 'subject' => 'user_id'],
+        'withdraw_request2' => ['pk' => 'id', 'subject' => 'user_id'],
+        'withdraw_request_cp' => ['pk' => 'id', 'subject' => 'user_id'],
+        'withdraw_request_fip' => ['pk' => 'id', 'subject' => 'user_id'],
+        'fund_request' => ['pk' => 'id', 'subject' => 'user_id'],
+        'pins' => ['pk' => 'id', 'subject' => 'receiver_id'],
+        'pin_request' => ['pk' => 'id', 'subject' => 'user_id'],
+        'tickets' => ['pk' => 'id', 'subject' => 'user_id'],
+        'user_smartship' => ['pk' => 'id', 'subject' => 'user_id'],
+        'customer_smartship' => ['pk' => 'id', 'subject' => 'user_id'],
+        'upcoming_user_smartship' => ['pk' => 'id', 'subject' => 'user_id'],
+        'smartship_parcel' => ['pk' => 'id', 'subject' => 'user_id'],
+        'poc_registration' => ['pk' => 'id', 'subject' => 'user_id'],
+        'franchise_paymentproof' => ['pk' => 'id', 'subject' => 'user_id'],
+        'franchise_stock' => ['pk' => 'id', 'subject' => 'user_id'],
+        'franchise_request' => ['pk' => 'id', 'subject' => 'user_id'],
+        'request_amount_detail' => ['pk' => 'am_id', 'subject' => 'user_id'],
+        'paymentproof' => ['pk' => 'id', 'subject' => 'user_id'],
+        'id_proof_list' => ['pk' => 'id', 'subject' => 'user_id'],
+        'address_proof_list' => ['pk' => 'id', 'subject' => 'user_id'],
+        'pancard_proof_list' => ['pk' => 'id', 'subject' => 'user_id'],
+        'bank_statement_proof_list' => ['pk' => 'id', 'subject' => 'user_id'],
+        'sign_proof_list' => ['pk' => 'id', 'subject' => 'user_id'],
+        'agreement_proof_list' => ['pk' => 'id', 'subject' => 'user_id'],
     ];
+}
+
+function legacy_preservation_tables_for_db(mysqli $db): array
+{
+    $tables = legacy_preservation_tables();
+    $query = $db->query("SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema=DATABASE() AND TABLE_NAME LIKE '%franchise%'");
+    if ($query) {
+        while ($row = $query->fetch_assoc()) {
+            $name = (string)($row['TABLE_NAME'] ?? '');
+            if ($name !== '' && preg_match('/^[A-Za-z0-9_]+$/', $name) && !isset($tables[$name])) {
+                $tables[$name] = ['pk' => 'id', 'subject' => 'user_id'];
+            }
+        }
+    }
+    return $tables;
 }
 
 function legacy_preservation_identifier(string $identifier): string
@@ -56,6 +96,9 @@ function legacy_preservation_redact(array $row): array
         'password', 't_code', 'tx_pin', 'transaction_pin', 'acc_name', 'ac_no',
         'bank_nm', 'branch_nm', 'swift_code', 'id_card', 'id_no', 'device_id',
         'gtb_wallet_address', 'ben_nric', 'pay_slip', 'seder_otp', 'receiver_otp',
+        'bank_name', 'account_name', 'account_number', 'acount_no', 'ifsc', 'iban',
+        'image', 'payment_proof_image', 'bank_recipt_proof', 'id_proof', 'address_proof',
+        'pan_card', 'pancard', 'statement', 'signature', 'agreement', 'proof',
     ];
     foreach (array_keys($row) as $column) {
         if (in_array(strtolower((string)$column), $blocked, true)) {
@@ -159,7 +202,7 @@ function legacy_table_exists(mysqli $db, string $table): bool
 function legacy_source_counts(mysqli $db): array
 {
     $counts = [];
-    foreach (legacy_preservation_tables() as $table => $config) {
+    foreach (legacy_preservation_tables_for_db($db) as $table => $config) {
         if (!legacy_table_exists($db, $table)) {
             $counts[$table] = null;
             continue;

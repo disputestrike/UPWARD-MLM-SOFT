@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     list($ok, $msg) = auth_login($_POST['login'] ?? '', $_POST['password'] ?? '');
     if ($ok) {
       $to = $nextOk ?: '/m/account.php';
-      if (!empty($_SESSION['mcart'])) $to = '/m/cart.php';
+      if ($nextOk === '' && !empty($_SESSION['mcart'])) $to = '/m/cart.php';
       header('Location: '.$to); exit;
     }
     $err = $msg; $login = $_POST['login'] ?? '';

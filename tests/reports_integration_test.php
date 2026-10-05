@@ -78,10 +78,12 @@ $db->query("INSERT INTO m_compensation_payout_requests (request_ref,participant_
 
 $from = date('Y-m-d', strtotime('-7 days')); $to = date('Y-m-d', strtotime('+1 day')); $filters = ['from'=>$from,'to'=>$to];
 foreach (array_keys(reports_catalog()) as $type) reports_check("report helper {$type} returns rows", count(report_rows($db, $type, $filters)) > 0);
-$country = report_rows($db, 'sales-country', $filters);
-$usdTotal = array_sum(array_map(fn($r) => (float)$r['usd_total'], $country));
-reports_check('mixed currencies convert through frozen sales_rate', abs($usdTotal - 250.0) < 0.01);
-$csv = report_csv_string(report_columns('sales-country'), $country);
+/* Scoped to this test's Brand Partner so orders from other suites in the window cannot change it:
+   $100 in USD plus NGN 150,000 at a frozen 1,500 = $200. */
+$partner = array_values(array_filter(report_rows($db, 'partner-sales', $filters), fn($r) => $r['member_id'] === 'RSTBP1'));
+$usdTotal = array_sum(array_map(fn($r) => (float)$r['usd_total'], $partner));
+reports_check('mixed currencies convert through frozen sales_rate', count($partner) === 2 && abs($usdTotal - 200.0) < 0.01);
+$csv = report_csv_string(report_columns('sales-country'), report_rows($db, 'sales-country', $filters));
 reports_check('CSV output has header and rows', substr_count(trim($csv), "\n") >= 1 && str_starts_with($csv, 'country_code,currency'));
 $orders = reports_orders_query($db, ['q'=>'owner','status'=>'paid','payment_status'=>'captured','country'=>'US','channel'=>'retail','from'=>$from,'to'=>$to,'per_page'=>25]);
 reports_check('orders search/filter/pagination helper finds owner order', $orders['total'] === 1 && $orders['rows'][0]['ref'] === 'RST-USD' && $orders['pages'] === 1);

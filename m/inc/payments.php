@@ -520,6 +520,7 @@ function payment_intent_settle_tx(mysqli $db, array $intent, array $payment): ar
    the confirmation email and abandoned-cart recovery. Never affects the payment. */
 function payment_after_settle(array $orderInput, array $order, array $cart): void {
   order_post_create($orderInput, $order);
+  if (function_exists('smartship_start_from_order') && ($ssDb = orders_db())) { try { smartship_start_from_order($ssDb, (string)$order['ref']); } catch (Throwable $e) { if (function_exists('log_error')) @log_error('smartship_start_failed', $e->getMessage()); } }
   @include_once __DIR__.'/commission.php';
   if (function_exists('commission_capture')) @commission_capture($order['ref']);
   if (filter_var($orderInput['email'] ?? '', FILTER_VALIDATE_EMAIL)) {

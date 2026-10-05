@@ -216,12 +216,7 @@ function order_insert($l, $o, $ref){
     $ua=mysqli_prepare($l,"update m_orders set utm_source=?,utm_medium=?,utm_campaign=?,utm_content=?,utm_term=?,referrer=?,landing=? where id=?");
     if($ua){ mysqli_stmt_bind_param($ua,'sssssssi',$us,$um,$uc,$uco,$ut,$rf,$ld,$oid); @mysqli_stmt_execute($ua); }
   }
-  /* Subscribe & Save -> create real recurring subscription records (one per sub item).
-     Table is ensured in orders_db(); the reusable payment token attaches on capture. */
-  foreach (($o['items']??[]) as $it) { if (!subscriptions_enabled() || empty($it['sub'])) continue;
-    $sp=(int)($it['product_id']??0); $sq=(int)($it['qty']??1); $spr=(float)($it['price']??0);
-    $ss=mysqli_prepare($l,"INSERT INTO m_subscriptions (user_id,email,product_id,qty,interval_days,price,status,next_ship,provider) VALUES (?,?,?,?,30,?,'active',DATE_ADD(CURDATE(),INTERVAL 30 DAY),?)");
-    if($ss){ mysqli_stmt_bind_param($ss,'ssiids',$uid,$em,$sp,$sq,$spr,$src); @mysqli_stmt_execute($ss); } }
+  /* Smartship lines start a Smartship only once the order is paid (smartship_start_from_order). */
 
   return ['id'=>$oid,'ref'=>$ref,'currency'=>$currency,'sales_rate'=>$salesRate];
 }

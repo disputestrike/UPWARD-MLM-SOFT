@@ -106,8 +106,8 @@ function smartship_build_totals(mysqli $db, array $subscription): array
     $bv = 0.0;
     foreach (smartship_items($db, $subscription) as $line) {
         $product = product((int)$line['product_id']);
-        $qty = max(1, min(100, (int)$line['qty']));
-        if (!$product || $qty <= 0) continue;
+        $qty = max(1, min(20, (int)$line['qty']));
+        if (!$product || $qty <= 0 || product_is_pack($product)) continue;   /* a pack is never Smartship */
         $unit = price_unit($product, $channel, $country);
         $lineLocal = pricing_round((float)$unit['local'] * $qty);
         $lineBv = round((float)$unit['bv'] * $qty, 4);
@@ -243,6 +243,106 @@ function smartship_failure_next_date(string $scheduled, int $failureCount): ?str
     return date('Y-m-d H:i:s', strtotime(smartship_date_sql($scheduled).' +'.$delta.' days'));
 }
 
+/*
+ * Start a Smartship from a paid order that had Smartship lines (checkout "Subscribe & Save").
+ * Runs at the paid moment for every payment route; once per order (unique source_order_ref).
+ * The saved card is used only when it belongs to the buyer's signed-in account; otherwise the
+ * renewals are paid by bank transfer. Returns the new subscription id, or null.
+ */
+function smartship_start_from_order(mysqli $db, string $orderRef): ?int
+{
+    if (!function_exists('subscriptions_enabled') || !subscriptions_enabled()) return null;
+    $stmt = $db->prepare("SELECT id,ref,email,name,phone,address,user_id,purchaser_person_ref,country_code,currency,payment_provider,payment_status FROM m_orders WHERE ref=? LIMIT 1");
+    if (!$stmt) return null;
+    $stmt->bind_param('s', $orderRef);
+    $stmt->execute();
+    $order = $stmt->get_result()->fetch_assoc();
+    if (!$order || !in_array((string)$order['payment_status'], ['captured', 'partially_refunded'], true)) return null;
+    $orderId = (int)$order['id'];
+    $items = $db->prepare('SELECT product_id,SUM(qty) qty FROM m_order_items WHERE order_id=? AND is_sub=1 AND COALESCE(is_pack,0)=0 GROUP BY product_id ORDER BY product_id');
+    if (!$items) return null;
+    $items->bind_param('i', $orderId);
+    $items->execute();
+    $lines = [];
+    $res = $items->get_result();
+    while ($row = $res->fetch_assoc()) $lines[(int)$row['product_id']] = max(1, min(20, (int)$row['qty']));
+    if (!$lines) return null;
+    $userId = (string)$order['user_id'];
+    $personRef = (string)$order['purchaser_person_ref'];
+    $owner = $personRef !== '' ? 'partner' : 'customer';
+    $memberId = $owner === 'partner' ? $userId : '';
+    $method = ((string)$order['payment_provider'] === 'paystack' && $userId !== '' && paystack_authorization_for($db, '', $userId)) ? 'paystack' : 'bank_transfer';
+    $interval = smartship_interval_days();
+    $nextRun = date('Y-m-d 00:00:00', strtotime('today +'.$interval.' days'));
+    $nextShip = substr($nextRun, 0, 10);
+    $firstProduct = (int)array_key_first($lines);
+    $firstQty = (int)$lines[$firstProduct];
+    $email = strtolower((string)$order['email']);
+    $name = (string)$order['name']; $phone = (string)$order['phone']; $address = (string)$order['address'];
+    $countryCode = (string)$order['country_code']; $currency = (string)$order['currency'];
+    if (!$db->begin_transaction()) return null;
+    try {
+        $ins = $db->prepare("INSERT IGNORE INTO m_subscriptions (user_id,email,product_id,qty,interval_days,price,status,next_ship,provider,owner_kind,member_id,person_ref,name,phone,address,country_code,currency,payment_method,next_run_at,created_by,source_order_ref,updated_at)
+            VALUES (?,?,?,?,?,0,'active',?,'smartship',?,?,?,?,?,?,?,?,?,?,'checkout',?,NOW())");
+        if (!$ins) throw new RuntimeException('smartship_start_prepare');
+        $ins->bind_param('ssiiisssssssssss'.'s', $userId, $email, $firstProduct, $firstQty, $interval, $nextShip, $owner, $memberId, $personRef, $name, $phone, $address, $countryCode, $currency, $method, $nextRun, $orderRef);
+        if (!$ins->execute()) throw new RuntimeException('smartship_start_failed');
+        if ($ins->affected_rows !== 1) { $db->commit(); return null; }   /* already started from this order */
+        $subscriptionId = (int)$db->insert_id;
+        foreach ($lines as $productId => $qty) {
+            $item = $db->prepare('INSERT INTO m_subscription_items (subscription_id,product_id,qty) VALUES (?,?,?)');
+            $item->bind_param('iii', $subscriptionId, $productId, $qty);
+            if (!$item->execute()) throw new RuntimeException('smartship_start_item_failed');
+        }
+        smartship_audit($db, $subscriptionId, 'created', 'system', 'checkout', 'Started from paid order '.$orderRef, null, ['lines' => $lines, 'payment_method' => $method]);
+        if (!$db->commit()) throw new RuntimeException('smartship_start_commit');
+        return $subscriptionId;
+    } catch (Throwable $error) {
+        @$db->rollback();
+        throw $error;
+    }
+}
+
+/* The outcome of an earlier renewal whose payment result was not known at the time. */
+function smartship_pending_outcome(mysqli $db, string $orderRef): string
+{
+    if ($orderRef === '') return 'failed';
+    $st = $db->prepare('SELECT payment_status FROM m_orders WHERE ref=? LIMIT 1');
+    $st->bind_param('s', $orderRef); $st->execute();
+    $order = $st->get_result()->fetch_assoc();
+    if ($order && in_array((string)$order['payment_status'], ['captured', 'partially_refunded'], true)) return 'paid';
+    $st = $db->prepare('SELECT status FROM m_payment_intents WHERE order_ref=? LIMIT 1');
+    $st->bind_param('s', $orderRef); $st->execute();
+    $intent = $st->get_result()->fetch_assoc();
+    if (!$intent || in_array((string)$intent['status'], ['failed', 'review_closed'], true)) return 'failed';
+    return 'pending';
+}
+
+/* The scheduled date a renewal belongs to, before any retry moved it (no drift after a retry). */
+function smartship_scheduled_base(array $subscription, string $nowSql): string
+{
+    $at = smartship_date_sql((string)($subscription['next_run_at'] ?: $subscription['next_ship'] ?: $nowSql));
+    $failures = (int)($subscription['failure_count'] ?? 0);
+    if ($failures <= 0) return $at;
+    $retries = smartship_retry_days();
+    $offset = (int)($retries[min($failures, count($retries) - 1)] ?? 0);
+    return date('Y-m-d', strtotime($at.' -'.$offset.' days'));
+}
+
+/* Advance a subscription after a paid renewal, from its scheduled date. */
+function smartship_advance(mysqli $db, array $subscription, string $nowSql): string
+{
+    $interval = max(1, (int)($subscription['interval_days'] ?: smartship_interval_days()));
+    $nextRun = date('Y-m-d H:i:s', strtotime(smartship_scheduled_base($subscription, $nowSql).' +'.$interval.' days'));
+    $legacyNext = date('Y-m-d', strtotime($nextRun));
+    $id = (int)$subscription['id'];
+    $update = $db->prepare("UPDATE m_subscriptions SET next_run_at=?,next_ship=?,failure_count=0,paused_reason='',updated_at=NOW() WHERE id=?");
+    if (!$update) throw new RuntimeException('smartship_success_update_prepare');
+    $update->bind_param('ssi', $nextRun, $legacyNext, $id);
+    if (!$update->execute()) throw new RuntimeException('smartship_success_update_failed');
+    return $nextRun;
+}
+
 function smartship_run_one(mysqli $db, int $subscriptionId, ?string $now = null): array
 {
     $nowSql = smartship_now_sql($now);
@@ -278,6 +378,31 @@ function smartship_run_one(mysqli $db, int $subscriptionId, ?string $now = null)
         return ['ok' => false, 'code' => $error->getMessage()];
     }
 
+    /* An earlier renewal whose Paystack result was unknown is resolved first, so a card is
+       never charged twice for the same renewal. */
+    $pendingQ = $db->prepare("SELECT id,order_ref,run_date FROM m_smartship_runs WHERE subscription_id=? AND outcome='pending' AND id<>? ORDER BY id DESC LIMIT 1");
+    $pendingQ->bind_param('ii', $subscriptionId, $runId);
+    $pendingQ->execute();
+    $pending = $pendingQ->get_result()->fetch_assoc();
+    if ($pending) {
+        $outcome = smartship_pending_outcome($db, (string)$pending['order_ref']);
+        if ($outcome === 'paid') {
+            smartship_run_mark($db, (int)$pending['id'], 'success', (string)$pending['order_ref'], '');
+            $base = $subscription; $base['next_run_at'] = substr((string)$pending['run_date'], 0, 10).' 00:00:00'; $base['failure_count'] = 0;
+            $nextRun = smartship_advance($db, $base, $nowSql);
+            smartship_run_mark($db, $runId, 'duplicate', (string)$pending['order_ref'], 'earlier renewal confirmed paid');
+            return ['ok' => true, 'code' => 'renewed', 'order_ref' => (string)$pending['order_ref'], 'run_id' => (int)$pending['id'], 'next_run_at' => $nextRun];
+        }
+        if ($outcome === 'pending') {
+            $later = date('Y-m-d H:i:s', strtotime($nowSql.' +1 day'));
+            $st = $db->prepare('UPDATE m_subscriptions SET next_run_at=?,updated_at=NOW() WHERE id=?');
+            $st->bind_param('si', $later, $subscriptionId); $st->execute();
+            smartship_run_mark($db, $runId, 'waiting', (string)$pending['order_ref'], 'earlier renewal payment not yet confirmed');
+            return ['ok' => true, 'code' => 'pending_confirmation', 'order_ref' => (string)$pending['order_ref'], 'run_id' => $runId];
+        }
+        smartship_run_mark($db, (int)$pending['id'], 'failed', (string)$pending['order_ref'], 'payment did not complete');
+    }
+
     try {
         $totals = smartship_build_totals($db, $subscription);
         $customer = smartship_customer_from_subscription($subscription);
@@ -286,16 +411,21 @@ function smartship_run_one(mysqli $db, int $subscriptionId, ?string $now = null)
         $result = $method === 'bank_transfer'
             ? bank_transfer_reserve($totals, $customer, $country, (string)$totals['currency'])
             : paystack_pay_with_saved_authorization($totals, $customer, (string)$totals['currency']);
-        if (empty($result['ok'])) throw new RuntimeException((string)($result['code'] ?? 'smartship_payment_failed'));
+        if (empty($result['ok'])) {
+            /* A charge whose result is unknown (timeout, provider error) is not retried: it may
+               have gone through. It waits for the webhook or the checkout's expiry. */
+            $failedOrder = (string)($result['order_ref'] ?? '');
+            if ($method !== 'bank_transfer' && $failedOrder !== '' && smartship_pending_outcome($db, $failedOrder) === 'pending') {
+                $later = date('Y-m-d H:i:s', strtotime($nowSql.' +1 day'));
+                $st = $db->prepare('UPDATE m_subscriptions SET next_run_at=?,updated_at=NOW() WHERE id=?');
+                $st->bind_param('si', $later, $subscriptionId); $st->execute();
+                smartship_run_mark($db, $runId, 'pending', $failedOrder, (string)($result['code'] ?? 'payment_result_unknown'));
+                return ['ok' => true, 'code' => 'pending_confirmation', 'order_ref' => $failedOrder, 'run_id' => $runId];
+            }
+            throw new RuntimeException((string)($result['code'] ?? 'smartship_payment_failed'));
+        }
         $orderRef = (string)($result['ref'] ?? '');
-        $interval = max(1, (int)($subscription['interval_days'] ?: smartship_interval_days()));
-        $base = smartship_date_sql((string)($subscription['next_run_at'] ?: $subscription['next_ship'] ?: $nowSql));
-        $nextRun = date('Y-m-d H:i:s', strtotime($base.' +'.$interval.' days'));
-        $legacyNext = date('Y-m-d', strtotime($nextRun));
-        $update = $db->prepare("UPDATE m_subscriptions SET next_run_at=?,next_ship=?,failure_count=0,paused_reason='',updated_at=NOW() WHERE id=?");
-        if (!$update) throw new RuntimeException('smartship_success_update_prepare');
-        $update->bind_param('ssi', $nextRun, $legacyNext, $subscriptionId);
-        if (!$update->execute()) throw new RuntimeException('smartship_success_update_failed');
+        $nextRun = smartship_advance($db, $subscription, $nowSql);
         smartship_run_mark($db, $runId, 'success', $orderRef, '');
         smartship_audit($db, $subscriptionId, 'renewed', 'system', 'cron:smartship', 'Automatic renewal', $subscription, ['order_ref' => $orderRef, 'next_run_at' => $nextRun]);
         return ['ok' => true, 'code' => 'renewed', 'order_ref' => $orderRef, 'run_id' => $runId];

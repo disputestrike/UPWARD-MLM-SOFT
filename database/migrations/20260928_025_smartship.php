@@ -28,6 +28,11 @@ return [
             migration_add_column($db, 'm_subscriptions', 'failure_count', 'INT UNSIGNED NOT NULL DEFAULT 0');
             migration_add_column($db, 'm_subscriptions', 'paused_reason', "VARCHAR(500) NOT NULL DEFAULT ''");
             migration_add_column($db, 'm_subscriptions', 'created_by', "VARCHAR(110) NOT NULL DEFAULT ''");
+            migration_add_column($db, 'm_subscriptions', 'source_order_ref', "VARCHAR(24) NULL");
+            migration_add_index($db, 'm_subscriptions', 'uq_smartship_source_order', 'UNIQUE KEY uq_smartship_source_order (source_order_ref)');
+            /* Rows from the earlier Subscribe & Save have no payment method on file and a 30-day
+               date: they wait, paused, until the customer restarts them from My Smartship. */
+            migration_exec($db, "UPDATE m_subscriptions SET status='paused',paused_reason='Carried over from the earlier subscription system. Restart it from My Smartship to choose how to pay.' WHERE status='active' AND next_run_at IS NULL");
             migration_add_index($db, 'm_subscriptions', 'k_smartship_due', 'KEY k_smartship_due (status,next_run_at)');
             migration_add_index($db, 'm_subscriptions', 'k_smartship_owner', 'KEY k_smartship_owner (owner_kind,user_id,email,member_id,person_ref)');
         }

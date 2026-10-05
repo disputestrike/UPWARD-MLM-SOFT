@@ -581,6 +581,7 @@ function bank_transfer_apply_verified_payment(mysqli $db, int $submissionId, str
     @mysqli_rollback($db);
     return ['ok'=>false,'message'=>$error->getMessage()];
   }
+  if (function_exists('smartship_start_from_order')) { try { smartship_start_from_order($db, $orderRef); } catch (Throwable $e) { if (function_exists('log_error')) @log_error('smartship_start_failed', $e->getMessage()); } }
   @include_once __DIR__.'/commission.php';
   if (function_exists('commission_capture')) @commission_capture($orderRef);
   bank_transfer_queue_paid_email($db, $orderRef);

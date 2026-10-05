@@ -2,8 +2,7 @@
 
 What the original Upward software (legacy `cmsadmin/` admin, `dashboard/` partner back office,
 `franchisepanel/` stockist panel) could do, and where each capability lives now. Status:
-**Done** = built and tested on branch `wave1-integration`; **Wave 2** = being built
-(`wave2-backoffice`, `wave2-smartship`); **Replaced** = the new plan or system does it differently on
+**Done** = built and tested on branch `wave1-integration`; **Replaced** = the new plan or system does it differently on
 purpose; **Excluded** = deliberately not carried over (reason given).
 
 ## Admin: members and network
@@ -78,13 +77,13 @@ purpose; **Excluded** = deliberately not carried over (reason given).
 ## Brand Partner back office (old dashboard)
 | Old | New | Status |
 |---|---|---|
-| Dashboard, rank check, designation achievers | Business Center home: rank progress, 28-day activity countdown, balances in local money | Wave 2 |
-| Binary tree, direct member tree, downline / direct reports | Team: graphical tree, downline list, personally enrolled list | Wave 2 |
-| Income reports per stream, e-wallet history | Statements by week and stream, CSV | Wave 2 |
-| Invoices, order history | My orders with invoices | Wave 2 |
-| Enrol new member with package | Enrolment with a pack, reserved first-pack order and payment link | Wave 2 |
-| Profile, password, KYC status | Profile and security; KYC and payout account pages | KYC/payout Done; profile Wave 2 |
-| ID card, certificate, business plan, calendar | Printable ID card and rank certificate, live business plan, 28-day calendar | Wave 2 |
+| Dashboard, rank check, designation achievers | Business Center home: rank progress, 28-day activity countdown, balances in local money | Done |
+| Binary tree, direct member tree, downline / direct reports | Team: graphical tree, downline list, personally enrolled list | Done |
+| Income reports per stream, e-wallet history | Statements by week and stream, CSV | Done |
+| Invoices, order history | My orders with invoices | Done |
+| Enrol new member with package | Enrolment with a pack, reserved first-pack order and payment link | Done |
+| Profile, password, KYC status | Profile and security; KYC and payout account pages | Done |
+| ID card, certificate, business plan, calendar | Printable ID card and rank certificate, live business plan, 28-day calendar | Done |
 | Tickets, compose/inbox | Support tickets, announcements | Done |
 | Withdrawal | Payout request in local currency | Done |
 | Smartship billing, create/edit smartship | Smartship: 28-day renewals, skip/change/pause, saved card (own account only) or bank transfer, retries then pause, notices 3 days before, admin queue | Done |

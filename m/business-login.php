@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 require __DIR__.'/inc/header.php';
 ?>
 <section class="auth-section"><div class="auth-wrap"><div class="auth-card">
-  <div class="eyebrow">Distributor access</div><h1>Upward Business Center</h1>
+  <div class="eyebrow">Brand Partner access</div><h1>Upward Business Center</h1>
   <p class="sub">Your team, volume, rank, commissions, orders, and payout-ready balance in one place.</p>
   <?php if($error): ?><div class="auth-alert"><?= esc($error) ?></div><?php endif; ?>
   <form method="post"><input type="hidden" name="csrf" value="<?= csrf_token() ?>">

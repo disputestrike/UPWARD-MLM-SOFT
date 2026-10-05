@@ -72,6 +72,10 @@ if ($action === 'create') {
     'purchaser_person_ref'=>$businessPerson ? (string)$businessPerson['person_ref'] : '',
     'marketing'=>!empty($_POST['marketing']),
   ];
+  /* Referral credit decided in the shopper's request, not in a later webhook without a session. */
+  if (function_exists('order_compensation_sponsor')) {
+    $totals['compensation_sponsor_id'] = order_compensation_sponsor($totals + ['ambassador_ref' => substr((string)($_SESSION['mref'] ?? ''), 0, 40)], $email, (string)$customer['user_id'], (string)$customer['purchaser_person_ref'], (string)($totals['price_channel'] ?? 'retail'));
+  }
   $intent = payment_intent_create($totals, $customer);
   if (!$intent) payment_json(['ok'=>false,'error'=>'Could not initialize secure checkout.'], 500);
 

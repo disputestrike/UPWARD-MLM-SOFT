@@ -27,6 +27,21 @@ echo "[start] Binding Apache to PORT=${PORT}"
 sed -ri "s/^Listen .*/Listen ${PORT}/" /etc/apache2/ports.conf
 sed -ri "s/<VirtualHost \*:[0-9]+>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
 
+# Scheduled jobs (weekly commission close, maturity, activity reminders, bank-transfer expiry,
+# support, Smartship renewals, email queue) run from m/cron.php every CRON_INTERVAL_SECONDS
+# (default 900). m/cron.php takes a database lock, so this loop, a Railway cron service and
+# extra replicas can never run it twice at once. Set CRON_IN_CONTAINER=0 to turn the loop off.
+if [ "${CRON_IN_CONTAINER:-1}" = "1" ]; then
+  echo "[start] Starting in-container scheduler (every ${CRON_INTERVAL_SECONDS:-900}s)"
+  (
+    sleep 60
+    while true; do
+      su -s /bin/sh www-data -c "/usr/local/bin/php /var/www/html/m/cron.php" >> /proc/1/fd/1 2>&1 || echo "[cron] run failed" >> /proc/1/fd/1
+      sleep "${CRON_INTERVAL_SECONDS:-900}"
+    done
+  ) &
+fi
+
 # Surface any remaining config problem in the deploy logs (then start).
 apache2ctl -t 2>&1 | grep -vi "fully qualified domain" || true
 exec apache2-foreground

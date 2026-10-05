@@ -136,7 +136,7 @@ function paystack_initialize(string $email, $amount, string $currency, string $r
         'metadata' => $metadata,
     ]);
     $url = (string)($response['data']['authorization_url'] ?? '');
-    if (!$response['ok'] || !preg_match('~^https://[a-z0-9.-]*paystack\.(co|com)/~i', $url)) {
+    if (!$response['ok'] || !preg_match('~^https://([a-z0-9-]+\.)*paystack\.(co|com)/~i', $url)) {
         return ['ok'=>false, 'message'=>$response['message'] !== '' ? $response['message'] : 'paystack_initialize_failed'];
     }
     return ['ok'=>true, 'authorization_url'=>$url, 'access_code'=>(string)($response['data']['access_code'] ?? ''), 'reference'=>(string)($response['data']['reference'] ?? $reference)];
@@ -385,18 +385,16 @@ function paystack_store_authorization(mysqli $db, array $data, string $email, st
     return mysqli_stmt_execute($stmt);
 }
 
-/* The newest active reusable authorisation for a customer (by user id when given, else by
-   email). The code is never shown; card_type/last4/expiry are safe to display. */
+/* The newest active reusable authorisation saved under this signed-in account (customer user id
+   or the Brand Partner's member ID). Never looked up by email alone: anyone can type an email at
+   checkout, so an email match must not reach someone else's card. The code is never shown;
+   card_type/last4/expiry are safe to display. */
 function paystack_authorization_for(mysqli $db, string $email, string $userId = ''): ?array
 {
-    $email = strtolower(trim($email));
-    if ($userId !== '') {
-        $stmt = mysqli_prepare($db, "SELECT * FROM m_payment_authorizations WHERE provider='paystack' AND user_id=? AND status='active' AND reusable=1 ORDER BY last_used_at DESC,id DESC LIMIT 1");
-        if ($stmt) mysqli_stmt_bind_param($stmt, 's', $userId);
-    } else {
-        $stmt = mysqli_prepare($db, "SELECT * FROM m_payment_authorizations WHERE provider='paystack' AND email=? AND status='active' AND reusable=1 ORDER BY last_used_at DESC,id DESC LIMIT 1");
-        if ($stmt) mysqli_stmt_bind_param($stmt, 's', $email);
-    }
+    $userId = trim($userId);
+    if ($userId === '') return null;
+    $stmt = mysqli_prepare($db, "SELECT * FROM m_payment_authorizations WHERE provider='paystack' AND user_id=? AND status='active' AND reusable=1 ORDER BY last_used_at DESC,id DESC LIMIT 1");
+    if ($stmt) mysqli_stmt_bind_param($stmt, 's', $userId);
     if (!$stmt || !mysqli_stmt_execute($stmt)) return null;
     $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)) ?: null;
     if ($row && $row['exp_year'] !== '' && $row['exp_month'] !== '' && (int)$row['exp_year'] * 100 + (int)$row['exp_month'] < (int)date('Ym')) return null;
@@ -503,7 +501,10 @@ function paystack_reconcile_refund_event(string $event, array $data, string $pay
         $rows = mysqli_stmt_get_result($actions);
         while ($row = mysqli_fetch_assoc($rows)) {
             if ($refundId !== '' && hash_equals((string)$row['provider_ref'], $refundId)) { $match = $row; break; }
-            if ($match === null && $amountMinor !== null && payment_minor_units((string)$row['provider_amount']) === $amountMinor) $match = $row;
+            /* By amount only for a refund still executing with no Paystack id yet; otherwise an
+               out-of-band dashboard refund of the same amount would be hidden. */
+            if ($match === null && $amountMinor !== null && (string)$row['provider_ref'] === '' && (string)$row['status'] === 'executing'
+                && payment_minor_units((string)$row['provider_amount']) === $amountMinor) $match = $row;
         }
         if ($event === 'refund.failed') {
             if ($match) {

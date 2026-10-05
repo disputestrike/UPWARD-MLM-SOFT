@@ -73,7 +73,7 @@ function comp_rules_default(): array
             ['min_rank' => 1, 'rate' => 0.10], ['min_rank' => 1, 'rate' => 0.10], ['min_rank' => 2, 'rate' => 0.07],
             ['min_rank' => 3, 'rate' => 0.05], ['min_rank' => 4, 'rate' => 0.05],
         ],
-        'unilevel_compression' => true,
+        'unilevel_compression' => false, /* the simulator pays fixed generations; compression is an editor option */
         'leadership_match' => [['min_rank' => 4, 'rate' => 0.10], ['min_rank' => 5, 'rate' => 0.05]],
         'ranks' => $rows,
         'rank_window_weeks' => 4,

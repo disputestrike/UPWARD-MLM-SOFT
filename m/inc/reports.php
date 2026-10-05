@@ -1,0 +1,198 @@
+<?php
+declare(strict_types=1);
+
+function reports_date_range(array $filters = []): array
+{
+    $to = trim((string)($filters['to'] ?? ''));
+    $from = trim((string)($filters['from'] ?? ''));
+    $toDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) ? $to : date('Y-m-d');
+    $fromDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) ? $from : date('Y-m-d', strtotime($toDate.' -29 days'));
+    if ($fromDate > $toDate) [$fromDate, $toDate] = [$toDate, $fromDate];
+    return [$fromDate.' 00:00:00', date('Y-m-d 00:00:00', strtotime($toDate.' +1 day')), $fromDate, $toDate];
+}
+
+function reports_rows(mysqli $db, string $sql, string $types = '', array $params = []): array
+{
+    $stmt = $db->prepare($sql);
+    if (!$stmt) return [];
+    if ($types !== '') $stmt->bind_param($types, ...$params);
+    if (!$stmt->execute()) return [];
+    $rows = [];
+    $result = $stmt->get_result();
+    while ($row = $result->fetch_assoc()) $rows[] = $row;
+    return $rows;
+}
+
+function reports_scalar(mysqli $db, string $sql, string $types = '', array $params = [], int $default = 0): int
+{
+    $rows = reports_rows($db, $sql, $types, $params);
+    if (!$rows) return $default;
+    $row = $rows[0];
+    return (int)reset($row);
+}
+
+function reports_catalog(): array
+{
+    return [
+        'sales-day' => ['label'=>'Sales by day','columns'=>['day','orders','currency','gross_total','usd_total']],
+        'sales-month' => ['label'=>'Sales by month','columns'=>['month','orders','currency','gross_total','usd_total']],
+        'sales-product' => ['label'=>'Sales by product','columns'=>['product_id','product','units','currency','gross_total','usd_total']],
+        'sales-country' => ['label'=>'Sales by country','columns'=>['country_code','currency','orders','gross_total','usd_total','tax_total']],
+        'sales-channel' => ['label'=>'Sales by price channel','columns'=>['price_channel','currency','orders','gross_total','usd_total']],
+        'orders' => ['label'=>'Orders list','columns'=>['ref','created_at','email','name','status','payment_status','country_code','price_channel','currency','total','usd_total']],
+        'partner-sales' => ['label'=>'Brand Partner sales','columns'=>['member_id','display_name','orders','currency','gross_total','usd_total','bv']],
+        'team-volume' => ['label'=>'Team volume','columns'=>['participant_id','volume_type','leg','events','bv']],
+        'joining' => ['label'=>'Joining report','columns'=>['member_id','display_name','email','country','status','created_at']],
+        'commission-stream' => ['label'=>'Commission by stream','columns'=>['period_ref','week_start','week_end','bonus_type','awards','points']],
+        'payouts' => ['label'=>'Payouts','columns'=>['request_ref','participant_id','amount','currency','status','requested_at','approved_at','paid_at']],
+        'refunds' => ['label'=>'Refunds','columns'=>['ref','created_at','payment_status','currency','amount_refunded','adjustment_total','adjustments']],
+        'vat' => ['label'=>'VAT / tax','columns'=>['country_code','currency','orders','tax_total','gross_total']],
+        'stock-movements' => ['label'=>'Stock movements','columns'=>['created_at','product_id','product_name','delta','qty_after','reason','reference','supplier','batch','expiry','operator']],
+        'low-stock' => ['label'=>'Low stock','columns'=>['product_id','product_name','sku','qty','threshold']],
+    ];
+}
+
+function report_label(string $type): string
+{
+    $catalog = reports_catalog();
+    return (string)($catalog[$type]['label'] ?? 'Report');
+}
+
+/* Which reports an operator role may open. Finance, admin and viewer see everything; operations
+   roles see orders and stock only; legacy single-password admin sessions (no named operator) see all. */
+function report_allowed_for_role(string $type): bool
+{
+    if (!function_exists('admin_operator_auth_requested') || !admin_operator_auth_requested()) return true;
+    $role = function_exists('admin_operator_role') ? admin_operator_role() : '';
+    if (in_array($role, ['admin', 'finance', 'viewer'], true)) return true;
+    $limited = ['support' => ['orders', 'refunds'], 'fulfilment' => ['orders', 'stock-movements', 'low-stock'], 'stockist' => ['stock-movements', 'low-stock']];
+    return in_array($type, $limited[$role] ?? [], true);
+}
+
+function report_columns(string $type): array
+{
+    $catalog = reports_catalog();
+    return $catalog[$type]['columns'] ?? [];
+}
+
+function report_rows(mysqli $db, string $type, array $filters = []): array
+{
+    [$fromTs, $toTs] = reports_date_range($filters);
+    $paid = "o.amount_captured>0 AND o.payment_status IN ('captured','partially_refunded','refunded')";
+    return match ($type) {
+        'sales-day' => reports_rows($db, "SELECT DATE(COALESCE(o.paid_at,o.created_at)) day,COUNT(*) orders,o.currency,COALESCE(SUM(o.total),0) gross_total,COALESCE(SUM(o.total/NULLIF(o.sales_rate,0)),0) usd_total FROM m_orders o WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY day,o.currency ORDER BY day", 'ss', [$fromTs, $toTs]),
+        'sales-month' => reports_rows($db, "SELECT DATE_FORMAT(COALESCE(o.paid_at,o.created_at),'%Y-%m') month,COUNT(*) orders,o.currency,COALESCE(SUM(o.total),0) gross_total,COALESCE(SUM(o.total/NULLIF(o.sales_rate,0)),0) usd_total FROM m_orders o WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY month,o.currency ORDER BY month", 'ss', [$fromTs, $toTs]),
+        'sales-product' => reports_rows($db, "SELECT oi.product_id,oi.name product,SUM(oi.qty) units,o.currency,COALESCE(SUM(oi.qty*oi.price),0) gross_total,COALESCE(SUM((oi.qty*oi.price)/NULLIF(o.sales_rate,0)),0) usd_total FROM m_order_items oi JOIN m_orders o ON o.id=oi.order_id WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY oi.product_id,oi.name,o.currency ORDER BY gross_total DESC", 'ss', [$fromTs, $toTs]),
+        'sales-country' => reports_rows($db, "SELECT o.country_code,o.currency,COUNT(*) orders,COALESCE(SUM(o.total),0) gross_total,COALESCE(SUM(o.total/NULLIF(o.sales_rate,0)),0) usd_total,COALESCE(SUM(o.tax),0) tax_total FROM m_orders o WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY o.country_code,o.currency ORDER BY gross_total DESC", 'ss', [$fromTs, $toTs]),
+        'sales-channel' => reports_rows($db, "SELECT o.price_channel,o.currency,COUNT(*) orders,COALESCE(SUM(o.total),0) gross_total,COALESCE(SUM(o.total/NULLIF(o.sales_rate,0)),0) usd_total FROM m_orders o WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY o.price_channel,o.currency ORDER BY gross_total DESC", 'ss', [$fromTs, $toTs]),
+        'orders' => reports_orders_query($db, $filters)['rows'],
+        'partner-sales' => reports_rows($db, "SELECT o.user_id member_id,COALESCE(NULLIF(p.display_name,''),o.user_id) display_name,COUNT(*) orders,o.currency,COALESCE(SUM(o.total),0) gross_total,COALESCE(SUM(o.total/NULLIF(o.sales_rate,0)),0) usd_total,COALESCE(SUM(o.commissionable_bv),0) bv FROM m_orders o JOIN m_people p ON p.legacy_distributor_id=o.user_id AND p.account_kind='distributor' WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY o.user_id,display_name,o.currency ORDER BY gross_total DESC", 'ss', [$fromTs, $toTs]),
+        'team-volume' => reports_rows($db, "SELECT participant_id,volume_type,leg,COUNT(*) events,COALESCE(SUM(bv),0) bv FROM m_volume_events WHERE occurred_at>=? AND occurred_at<? AND status='captured' GROUP BY participant_id,volume_type,leg ORDER BY bv DESC", 'ss', [$fromTs, $toTs]),
+        'joining' => reports_rows($db, "SELECT legacy_distributor_id member_id,display_name,canonical_email email,'' country,status,created_at FROM m_people WHERE account_kind='distributor' AND created_at>=? AND created_at<? ORDER BY created_at DESC", 'ss', [$fromTs, $toTs]),
+        'commission-stream' => reports_rows($db, "SELECT a.period_ref,p.starts_at week_start,p.ends_at week_end,a.bonus_type,COUNT(*) awards,COALESCE(SUM(a.gross_amount-a.reversed_amount),0) points FROM m_compensation_awards a JOIN m_compensation_periods p ON p.period_ref=a.period_ref WHERE p.starts_at>=? AND p.starts_at<? GROUP BY a.period_ref,p.starts_at,p.ends_at,a.bonus_type ORDER BY p.starts_at DESC,a.bonus_type", 'ss', [$fromTs, $toTs]),
+        'payouts' => reports_rows($db, "SELECT request_ref,participant_id,amount,currency,status,requested_at,approved_at,paid_at FROM m_compensation_payout_requests WHERE requested_at>=? AND requested_at<? ORDER BY requested_at DESC", 'ss', [$fromTs, $toTs]),
+        'refunds' => reports_rows($db, "SELECT o.ref,o.created_at,o.payment_status,o.currency,o.amount_refunded,COALESCE(SUM(a.amount),0) adjustment_total,COUNT(a.id) adjustments FROM m_orders o LEFT JOIN m_payment_adjustments a ON a.order_ref=o.ref AND a.kind LIKE '%refund%' WHERE (o.amount_refunded>0 OR o.payment_status IN ('refunded','partially_refunded')) AND o.created_at>=? AND o.created_at<? GROUP BY o.id,o.ref,o.created_at,o.payment_status,o.currency,o.amount_refunded ORDER BY o.created_at DESC", 'ss', [$fromTs, $toTs]),
+        'vat' => reports_rows($db, "SELECT o.country_code,o.currency,COUNT(*) orders,COALESCE(SUM(o.tax),0) tax_total,COALESCE(SUM(o.total),0) gross_total FROM m_orders o WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY o.country_code,o.currency ORDER BY tax_total DESC", 'ss', [$fromTs, $toTs]),
+        'stock-movements' => reports_rows($db, "SELECT m.created_at,m.product_id,p.product_name,m.delta,m.qty_after,m.reason,m.reference,m.supplier,m.batch,m.expiry,m.operator FROM m_stock_movements m LEFT JOIN eshop_products p ON p.product_id=m.product_id WHERE m.created_at>=? AND m.created_at<? ORDER BY m.id DESC", 'ss', [$fromTs, $toTs]),
+        'low-stock' => function_exists('stock_low_items') ? stock_low_items($db) : [],
+        default => [],
+    };
+}
+
+function reports_orders_filters(array $src): array
+{
+    return [
+        'q' => substr(trim((string)($src['q'] ?? '')), 0, 120),
+        'status' => substr(trim((string)($src['status'] ?? '')), 0, 32),
+        'payment_status' => substr(trim((string)($src['payment_status'] ?? '')), 0, 32),
+        'country' => strtoupper(substr(trim((string)($src['country'] ?? '')), 0, 2)),
+        'channel' => substr(trim((string)($src['channel'] ?? '')), 0, 32),
+        'from' => trim((string)($src['from'] ?? '')),
+        'to' => trim((string)($src['to'] ?? '')),
+        'per_page' => in_array((int)($src['per_page'] ?? 25), [25,50,100], true) ? (int)($src['per_page'] ?? 25) : 25,
+        'page' => max(1, (int)($src['page'] ?? 1)),
+    ];
+}
+
+function reports_orders_where(array $filters): array
+{
+    [$fromTs, $toTs] = reports_date_range($filters);
+    $where = ['o.created_at>=?', 'o.created_at<?'];
+    $types = 'ss';
+    $params = [$fromTs, $toTs];
+    foreach (['status'=>'status','payment_status'=>'payment_status','country'=>'country_code','channel'=>'price_channel'] as $key => $column) {
+        if (($filters[$key] ?? '') !== '') { $where[] = "o.{$column}=?"; $types .= 's'; $params[] = (string)$filters[$key]; }
+    }
+    if (($filters['q'] ?? '') !== '') {
+        $like = '%'.$filters['q'].'%';
+        $where[] = '(o.ref LIKE ? OR o.email LIKE ? OR o.name LIKE ?)';
+        $types .= 'sss';
+        array_push($params, $like, $like, $like);
+    }
+    return [implode(' AND ', $where), $types, $params];
+}
+
+function reports_orders_query(mysqli $db, array $filters = []): array
+{
+    $filters = reports_orders_filters($filters);
+    [$where, $types, $params] = reports_orders_where($filters);
+    $total = reports_scalar($db, "SELECT COUNT(*) total FROM m_orders o WHERE {$where}", $types, $params);
+    $per = $filters['per_page'];
+    $pages = max(1, (int)ceil($total / $per));
+    $page = min($filters['page'], $pages);
+    $offset = ($page - 1) * $per;
+    $sql = "SELECT o.id,o.ref,o.created_at,o.email,o.name,o.status,o.payment_status,o.country_code,o.price_channel,o.currency,o.total,(o.total/NULLIF(o.sales_rate,0)) usd_total,o.source,o.is_subscription FROM m_orders o WHERE {$where} ORDER BY o.id DESC LIMIT ? OFFSET ?";
+    $rows = reports_rows($db, $sql, $types.'ii', array_merge($params, [$per, $offset]));
+    return ['rows'=>$rows, 'total'=>$total, 'page'=>$page, 'pages'=>$pages, 'per_page'=>$per, 'filters'=>$filters];
+}
+
+function report_csv_string(array $headers, array $rows): string
+{
+    $out = fopen('php://temp', 'r+');
+    fputcsv($out, $headers, ',', '"', '');
+    foreach ($rows as $row) {
+        $line = [];
+        foreach ($headers as $header) $line[] = $row[$header] ?? '';
+        fputcsv($out, $line, ',', '"', '');
+    }
+    rewind($out);
+    return (string)stream_get_contents($out);
+}
+
+function report_csv_download(string $filename, array $headers, array $rows): void
+{
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="'.$filename.'"');
+    echo report_csv_string($headers, $rows);
+}
+
+/* A live admin session by the same rules as admin_guard() (30 minutes idle, 12 hours absolute,
+   named operator still enabled with the same role), checked without redirecting. */
+function invoice_admin_session_ok(): bool
+{
+    if (empty($_SESSION['m_admin'])) return false;
+    $now = time();
+    if ((int)($_SESSION['m_admin_last_seen'] ?? 0) < $now - 1800 || (int)($_SESSION['m_admin_authenticated_at'] ?? 0) < $now - 43200) return false;
+    if (function_exists('admin_operator_auth_requested') && admin_operator_auth_requested()) {
+        $op = function_exists('admin_operator_by_id') ? admin_operator_by_id((string)($_SESSION['m_admin_operator_id'] ?? '')) : null;
+        if (!$op || !hash_equals((string)$op['role'], (string)($_SESSION['m_admin_role'] ?? '')) || !hash_equals((string)$op['email'], (string)($_SESSION['m_admin_email'] ?? ''))
+            || (int)($op['session_version'] ?? 1) !== (int)($_SESSION['m_admin_session_version'] ?? 1)) return false;
+    }
+    return true;
+}
+
+function invoice_order_allowed(array $order): bool
+{
+    $operator = invoice_admin_session_ok() ? ((function_exists('admin_operator_id') ? admin_operator_id() : '') ?: 'admin') : '';
+    $cu = function_exists('current_user') ? current_user() : null;
+    $person = function_exists('business_current_person') ? business_current_person() : null;
+    return invoice_order_access_allowed($order, $cu, $person, $operator);
+}
+
+function invoice_order_access_allowed(array $order, ?array $customer = null, ?array $businessPerson = null, string $operator = ''): bool
+{
+    if (trim($operator) !== '') return true;
+    if ($customer && (string)($order['user_id'] ?? '') !== '' && hash_equals((string)$order['user_id'], (string)($customer['user_id'] ?? ''))) return true;
+    if ($customer && (string)($order['email'] ?? '') !== '' && strcasecmp((string)$order['email'], (string)($customer['email'] ?? '')) === 0) return true;
+    return $businessPerson && (string)($businessPerson['legacy_distributor_id'] ?? '') !== '' && hash_equals((string)$order['user_id'], (string)$businessPerson['legacy_distributor_id']);
+}

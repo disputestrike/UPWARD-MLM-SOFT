@@ -30,6 +30,41 @@ const SUPPORT_DEFAULT_CATEGORIES = [
 
 /* ---------- settings ---------- */
 
+/*
+ * Country-limited operators (Admin users › country scope) see only Brand Partners in their
+ * countries, here as everywhere else in admin. The partner's country is the member profile
+ * country, else the country of their verified payout account; a partner with no known
+ * country is outside every limited scope.
+ */
+function support_person_visible(mysqli $db, string $personRef): bool
+{
+    $scope = function_exists('members_current_scope') ? members_current_scope() : [];
+    if (!$scope) return true;
+    $country = '';
+    $st = $db->prepare("SELECT legacy_distributor_id FROM m_people WHERE person_ref=? LIMIT 1");
+    if ($st) {
+        $st->bind_param('s', $personRef); $st->execute();
+        $member = (string)($st->get_result()->fetch_assoc()['legacy_distributor_id'] ?? '');
+        $t = $db->query("SHOW TABLES LIKE 'm_member_profiles'");
+        if ($member !== '' && $t && $t->num_rows > 0) {
+            $q = $db->prepare('SELECT country_code FROM m_member_profiles WHERE member_id=? LIMIT 1');
+            $q->bind_param('s', $member); $q->execute();
+            $country = strtoupper((string)($q->get_result()->fetch_assoc()['country_code'] ?? ''));
+        }
+    }
+    if ($country === '') {
+        $q = $db->prepare("SELECT country_code FROM m_payout_profiles WHERE person_ref=? AND status='verified' ORDER BY id DESC LIMIT 1");
+        if ($q) { $q->bind_param('s', $personRef); $q->execute(); $country = strtoupper((string)($q->get_result()->fetch_assoc()['country_code'] ?? '')); }
+    }
+    return $country !== '' && in_array($country, $scope, true);
+}
+
+function support_ticket_visible(mysqli $db, string $ref): bool
+{
+    $ticket = support_ticket_get($db, $ref);
+    return !$ticket || support_person_visible($db, (string)$ticket['person_ref']);
+}
+
 function support_settings(): array
 {
     $categories = function_exists('setting') ? setting('support.ticket_categories', SUPPORT_DEFAULT_CATEGORIES) : SUPPORT_DEFAULT_CATEGORIES;

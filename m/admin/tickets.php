@@ -12,7 +12,7 @@ $settings = support_settings();
 /* Private attachment viewer: ticket files only, for support and admin. */
 if (isset($_GET['file'])) {
     $file = support_file_by_ref($db, (string)$_GET['file']);
-    if (!$file || !support_file_staff_can_view($file, $role)) { http_response_code(404); exit('File not found.'); }
+    if (!$file || !support_file_staff_can_view($file, $role) || !support_person_visible($db, (string)$file['person_ref'])) { http_response_code(404); exit('File not found.'); }
     support_file_send($file);
 }
 
@@ -23,6 +23,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $ref = (string)($_POST['ref'] ?? '');
     if (!csrf_ok($_POST['csrf'] ?? '')) {
         $error = 'Session expired. Please retry.';
+    } elseif ($ref !== '' && !support_ticket_visible($db, $ref)) {
+        $error = 'Ticket not found.';
     } elseif ($act === 'reply') {
         $ticket = support_ticket_get($db, $ref);
         $internal = !empty($_POST['internal']);
@@ -74,6 +76,7 @@ $authorLabel = static function (array $message) {
 };
 $viewRef = (string)($_GET['ref'] ?? ($_POST['ref'] ?? ''));
 $ticket = $viewRef !== '' ? support_ticket_get($db, $viewRef) : null;
+if ($ticket && !support_person_visible($db, (string)$ticket['person_ref'])) $ticket = null;
 
 admin_head('Support tickets', 'tickets');
 if ($ticket) {

@@ -138,6 +138,7 @@ close_exec($db, "DELETE FROM m_compensation_payout_requests WHERE participant_id
 if (function_exists('payout_profile_submit')) {
     $sponsorRef = legacy_person_ref('distributor', 'CLOSE-SPONSOR');
     close_exec($db, "DELETE FROM m_payout_profiles WHERE person_ref='".$db->real_escape_string($sponsorRef)."'");
+    close_exec($db, "UPDATE m_people SET display_name='Close Sponsor' WHERE person_ref='".$db->real_escape_string($sponsorRef)."'");
     $submitted = payout_profile_submit($db, $sponsorRef, ['country_code' => (string)country_default()['country_code'], 'bank_id' => (int)(payout_banks_for($db, (string)country_default()['country_code'])[0]['id'] ?? 0),
         'bank_name' => 'Test Bank', 'bank_code' => 'TEST001', 'account_name' => 'Close Sponsor', 'account_number' => '0123456789', 'own_name' => 1]);
     /* KYC review belongs to the support tests; here only the bank-account rule matters. */

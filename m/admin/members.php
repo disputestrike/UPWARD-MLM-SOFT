@@ -51,7 +51,12 @@ $pending = array_values(array_filter($pending, static function ($row) use ($db, 
     $m = member_get($db, (string)$row['member_id']);
     return $m && member_visible($m, $scope);
 }));
-$recent = $tab === 'changes' ? array_values(array_filter(member_change_list($db, '', '', 60), static fn($r) => $r['status'] !== 'pending')) : [];
+$recent = $tab === 'changes' ? array_values(array_filter(member_change_list($db, '', '', 60), static function ($r) use ($db, $scope) {
+    if ($r['status'] === 'pending') return false;
+    if (!$scope) return true;
+    $m = member_get($db, (string)$r['member_id']);
+    return $m && member_visible($m, $scope);
+})) : [];
 $canApprove = members_can([]) && members_named_operator($operator);
 
 admin_head('Brand Partners', 'members');

@@ -13,7 +13,7 @@ $isAdmin = $role === 'admin';
 /* Private document viewer: KYC and payout files only; every view is audited. */
 if (isset($_GET['file'])) {
     $file = support_file_by_ref($db, (string)$_GET['file']);
-    if (!$file || !support_file_staff_can_view($file, $role) || $file['purpose'] === 'ticket') { http_response_code(404); exit('File not found.'); }
+    if (!$file || !support_file_staff_can_view($file, $role) || $file['purpose'] === 'ticket' || !support_person_visible($db, (string)$file['person_ref'])) { http_response_code(404); exit('File not found.'); }
     support_audit($db, 'file', (int)$file['id'], (string)$file['person_ref'], 'viewed', 'staff', $operator, (string)$file['purpose']);
     support_file_send($file);
 }
@@ -25,8 +25,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $id = (int)($_POST['id'] ?? 0);
     $reason = (string)($_POST['reason'] ?? '');
     $result = null;
+    $targetPerson = '';
+    if (in_array($act, ['kyc_approve', 'kyc_reject'], true) || str_starts_with($act, 'payout_')) {
+        $table = str_starts_with($act, 'kyc_') ? 'm_kyc_documents' : 'm_payout_profiles';
+        $tp = $db->prepare("SELECT person_ref FROM {$table} WHERE id=? LIMIT 1");
+        $tp->bind_param('i', $id); $tp->execute();
+        $targetPerson = (string)($tp->get_result()->fetch_assoc()['person_ref'] ?? '');
+    }
     if (!csrf_ok($_POST['csrf'] ?? '')) {
         $error = 'Session expired. Please retry.';
+    } elseif ($targetPerson !== '' && !support_person_visible($db, $targetPerson)) {
+        $error = 'Record not found.';
     } elseif ($act === 'kyc_approve') {
         $result = kyc_review($db, $id, 'approved', $reason, $operator);
     } elseif ($act === 'kyc_reject') {
@@ -83,7 +92,7 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
 if ($tab === 'kyc') {
     $status = (string)($_GET['status'] ?? 'pending');
     if (!in_array($status, ['pending', 'approved', 'rejected', 'superseded'], true)) $status = 'pending';
-    $rows = kyc_queue($db, $status, 200, $q);
+    $rows = array_values(array_filter(kyc_queue($db, $status, 200, $q), static fn($r) => support_person_visible($db, (string)$r['person_ref'])));
     ?>
     <div class="adm-filters">
       <?php foreach (['pending' => 'Waiting for review', 'approved' => 'Approved', 'rejected' => 'Rejected', 'superseded' => 'Replaced'] as $key => $label): ?>
@@ -113,7 +122,7 @@ if ($tab === 'kyc') {
 } elseif ($tab === 'payout') {
     $status = (string)($_GET['status'] ?? 'open');
     if (!in_array($status, ['open', 'verified', 'rejected', 'revoked', 'superseded'], true)) $status = 'open';
-    $rows = payout_profile_queue($db, $status, 200, $q);
+    $rows = array_values(array_filter(payout_profile_queue($db, $status, 200, $q), static fn($r) => support_person_visible($db, (string)$r['person_ref'])));
     ?>
     <div class="adm-filters">
       <?php foreach (['open' => 'Waiting for review', 'verified' => 'Verified', 'rejected' => 'Rejected', 'revoked' => 'Withdrawn', 'superseded' => 'Replaced'] as $key => $label): ?>
@@ -208,6 +217,7 @@ if ($tab === 'kyc') {
     <?php
 } else {
     $personRef = (string)($_GET['person'] ?? '');
+    if ($personRef !== '' && !support_person_visible($db, $personRef)) $personRef = '';
     $person = $personRef !== '' ? support_person($db, $personRef) : null;
     if (!$person) {
         echo '<div class="adm-panel"><p class="adm-empty">Brand Partner not found.</p></div>';

@@ -318,14 +318,39 @@ function payout_profile_review(mysqli $db, int $profileId, string $action, strin
         if (!$profile) throw new DomainException('Payout account not found.');
         $personRef = (string)$profile['person_ref'];
         $status = (string)$profile['status'];
+        /* Two-person review cannot be switched off in production. */
+        $twoPerson = $settings['payout_profile_two_person'] || (function_exists('app_is_production') && app_is_production());
+        if ($action === 'verify') {
+            /* Commission goes only to the partner's own account: the account name must contain at
+               least half of the registered name, or the reviewer records why it differs (audited). */
+            $nameQ = $db->prepare('SELECT display_name FROM m_people WHERE person_ref=? LIMIT 1');
+            $nameQ->bind_param('s', $personRef); $nameQ->execute();
+            $registered = (string)($nameQ->get_result()->fetch_assoc()['display_name'] ?? '');
+            if (payout_name_match($registered, (string)$profile['account_name']) < 0.5 && mb_strlen($reason) < 15) {
+                throw new DomainException('The account name does not match the partner\'s registered name. Verify only with a written reason (at least 15 characters), for example a married name shown on the KYC document.');
+            }
+            /* The same bank account cannot be verified for two partners. */
+            $acct = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$profile['account_number']) ?? '');
+            $dupe = $db->prepare("SELECT person_ref,account_number,bank_code,bank_name FROM m_payout_profiles WHERE status='verified' AND person_ref<>? AND country_code=?");
+            $cc = (string)$profile['country_code'];
+            $dupe->bind_param('ss', $personRef, $cc); $dupe->execute();
+            $res = $dupe->get_result();
+            while ($other = $res->fetch_assoc()) {
+                $sameBank = ((string)$other['bank_code'] !== '' && strcasecmp((string)$other['bank_code'], (string)$profile['bank_code']) === 0)
+                    || strcasecmp(trim((string)$other['bank_name']), trim((string)$profile['bank_name'])) === 0;
+                if ($sameBank && strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$other['account_number']) ?? '') === $acct) {
+                    throw new DomainException('This bank account is already verified for another Brand Partner. Each partner is paid only to their own account.');
+                }
+            }
+        }
         if ($action === 'check') {
-            if (!$settings['payout_profile_two_person']) throw new DomainException('Two-person review is switched off; verify directly.');
+            if (!$twoPerson) throw new DomainException('Two-person review is switched off; verify directly.');
             if ($status !== 'pending') throw new DomainException('Only a pending payout account can be checked.');
             if ($settings['payout_profile_requires_kyc'] && kyc_status($db, $personRef) !== 'approved') throw new DomainException('Approve the partner\'s KYC documents first.');
             $update = $db->prepare("UPDATE m_payout_profiles SET status='checked',checked_by=?,checked_at=NOW() WHERE id=? AND status='pending'");
             $update->bind_param('si', $operatorId, $profileId);
         } elseif ($action === 'verify') {
-            if ($settings['payout_profile_two_person']) {
+            if ($twoPerson) {
                 if ($status !== 'checked') throw new DomainException('A first operator must check this payout account before it can be verified.');
                 if (hash_equals((string)$profile['checked_by'], $operatorId)) throw new DomainException('Maker-checker: a different operator must verify the account you checked.');
             } elseif (!in_array($status, ['pending', 'checked'], true)) {

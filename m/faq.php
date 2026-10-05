@@ -1,0 +1,43 @@
+<?php
+/* Frequently asked questions, grouped (admin: Content > FAQ). */
+require_once __DIR__.'/inc/content.php';
+$ACTIVE = 'faq';
+$PTITLE = 'Questions & answers';
+$PDESC = 'Answers about orders, shipping, returns, challenges and privacy at Upward.';
+$groups = content_faq_published();
+require __DIR__.'/inc/header.php';
+$EMAIL = company_setting('support_email');
+?>
+<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / FAQ</div><h1>Questions &amp; answers</h1></div></div>
+<section><div class="wrap" style="max-width:820px">
+  <?php if (!$groups): ?>
+    <p class="lead" style="text-align:center">No questions are published yet. <a href="/m/contact.php" style="color:var(--forest);font-weight:600">Send us your question</a>.</p>
+  <?php else: ?>
+    <?php if (count($groups) > 1): ?>
+    <div class="filters" style="margin-bottom:30px">
+      <?php foreach (array_keys($groups) as $i => $group): ?><a href="#faq-<?= $i ?>"><?= esc($group) ?></a><?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+    <?php $i = 0; foreach ($groups as $group => $entries): ?>
+      <h2 class="faq-group" id="faq-<?= $i++ ?>"><?= esc($group) ?></h2>
+      <?php foreach ($entries as $entry): ?>
+        <details class="faq-item">
+          <summary><?= esc($entry['question']) ?></summary>
+          <div class="legal-body faq-answer"><?= $entry['answer_html'] /* sanitised on save */ ?></div>
+        </details>
+      <?php endforeach; ?>
+    <?php endforeach; ?>
+  <?php endif; ?>
+  <p class="content-meta" style="margin-top:2.4rem;border-top:1px solid var(--line);padding-top:1rem">Still stuck? <a href="/m/contact.php" style="color:var(--forest);font-weight:600">Contact us</a> or email <a href="mailto:<?= esc($EMAIL) ?>" style="color:var(--forest);font-weight:600"><?= esc($EMAIL) ?></a>.</p>
+</div></section>
+<?= content_body_css() ?>
+<style>
+.faq-group{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:1.4rem;color:var(--ink);margin:2rem 0 .8rem;scroll-margin-top:90px}
+.faq-item{border:1px solid var(--line);border-radius:12px;background:var(--paper);margin-bottom:.7rem}
+.faq-item summary{cursor:pointer;list-style:none;padding:1rem 1.2rem;font-weight:600;color:var(--ink);display:flex;justify-content:space-between;gap:1rem}
+.faq-item summary::-webkit-details-marker{display:none}
+.faq-item summary::after{content:'+';font-weight:400;font-size:1.3rem;line-height:1;color:var(--forest)}
+.faq-item[open] summary::after{content:'\2212'}
+.faq-answer{padding:0 1.2rem .4rem}
+</style>
+<?php require __DIR__.'/inc/footer.php'; ?>

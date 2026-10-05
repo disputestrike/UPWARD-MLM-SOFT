@@ -402,3 +402,4 @@ require_once __DIR__.'/bank_transfer.php';
 require_once __DIR__.'/members.php';
 require_once __DIR__.'/stock.php';
 require_once __DIR__.'/reports.php';
+require_once __DIR__.'/content.php';

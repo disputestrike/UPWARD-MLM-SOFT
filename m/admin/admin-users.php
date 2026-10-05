@@ -72,7 +72,7 @@ if($inviteUrl)echo '<div class="adm-panel"><b>One-time activation link</b><p sty
 <input type="hidden" name="csrf" value="<?=esc(csrf_token())?>"><input type="hidden" name="act" value="invite">
 <label class="field"><span>Email</span><input type="email" name="email" required></label>
 <label class="field"><span>Role</span><select name="role"><?php foreach($roles as $r)echo '<option>'.esc($r).'</option>';?></select></label>
-<label class="field"><span>Warehouse scope</span><input name="warehouse_scope" maxlength="80" placeholder="LAGOS-01"></label><button class="btn btn-teal">Invite</button></form>
+<label class="field"><span>Warehouse scope (required for stockist)</span><input name="warehouse_scope" maxlength="80" placeholder="LAGOS-01"></label><button class="btn btn-teal">Invite</button></form>
 <p class="mnote">A disabled or cancelled email can be invited again here; it starts over with no password, a new authenticator and default page access.</p></div>
 
 <?php if($editRow): $pages=members_operator_pages($editRow); $scope=members_clean_countries(explode(',',(string)$editRow['country_scope'])); ?>

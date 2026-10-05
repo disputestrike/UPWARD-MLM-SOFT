@@ -19,6 +19,16 @@ if (!$cli) {
   header('Content-Type: text/plain; charset=utf-8');
 }
 
+/* One run at a time across every container and trigger (in-container scheduler, Railway cron,
+   HTTP): a second run that starts while one is going exits at once. */
+$cronLockDb = function_exists('db') ? db() : null;
+$cronLock = $cronLockDb ? $cronLockDb->query("SELECT GET_LOCK('upward_cron_run', 0) AS got") : false;
+if (!$cronLock || (int)($cronLock->fetch_assoc()['got'] ?? 0) !== 1) {
+  echo "Upward cron: another run is in progress; skipped.
+";
+  exit(0);
+}
+
 $log = ['Upward lifecycle cron @ '.date('c')];
 $released = payment_release_expired_intents(100);
 $log[] = 'Expired payment intents released: '.$released;

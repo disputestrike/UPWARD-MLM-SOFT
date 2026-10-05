@@ -1,93 +1,136 @@
 <?php
 declare(strict_types=1);
+/* Business Center home: rank, activity countdown, balances in local money and points, the
+   things that need doing (pack payment, verification, payout account, announcements), team
+   snapshot, referral link and the stockist programme. */
 $PTITLE = 'Business Center';
 require_once __DIR__.'/inc/person_auth.php';
 business_require_login();
 $person = business_current_person();
 $db = db();
 $memberId = (string)$person['legacy_distributor_id'];
-
-function business_one(mysqli $db, string $sql, string $memberId): ?array {
-  $stmt=$db->prepare($sql); $stmt->bind_param('s',$memberId); $stmt->execute(); return $stmt->get_result()->fetch_assoc()?:null;
-}
-function business_rows(mysqli $db, string $sql, string $memberId): array {
-  $stmt=$db->prepare($sql); $stmt->bind_param('s',$memberId); $stmt->execute(); $rows=[];$result=$stmt->get_result();while($row=$result->fetch_assoc())$rows[]=$row;return $rows;
-}
-$balance = business_one($db,"SELECT held,available,reserved,lifetime_earned,lifetime_reversed,lifetime_paid FROM m_compensation_balances WHERE participant_id=? LIMIT 1",$memberId)
-  ?: ['held'=>0,'available'=>0,'reserved'=>0,'lifetime_earned'=>0,'lifetime_reversed'=>0,'lifetime_paid'=>0];
-$legacyBalance = business_one($db,"SELECT amount,legacy_status FROM m_legacy_balances WHERE participant_id=? AND balance_type='payout' ORDER BY id DESC LIMIT 1",$memberId) ?: ['amount'=>0,'legacy_status'=>''];
-$legacyLedger = business_rows($db,"SELECT entry_type,credit_amount,debit_amount,legacy_status,occurred_at FROM m_legacy_financial_entries WHERE participant_id=? ORDER BY occurred_at DESC,id DESC LIMIT 20",$memberId);
-$sponsor = business_one($db,"SELECT sponsor_id FROM m_sponsor_relationships WHERE member_id=? LIMIT 1",$memberId);
-$directs = business_rows($db,"SELECT relationship.member_id,person.display_name,person.current_rank,person.status
-  FROM m_sponsor_relationships relationship LEFT JOIN m_people person ON person.legacy_distributor_id=relationship.member_id
-  WHERE relationship.sponsor_id=? ORDER BY relationship.imported_at,relationship.member_id LIMIT 100",$memberId);
-$binary = business_rows($db,"SELECT position.member_id,position.leg,person.display_name,person.current_rank,person.status
-  FROM m_binary_positions position LEFT JOIN m_people person ON person.legacy_distributor_id=position.member_id
-  WHERE position.parent_id=? ORDER BY position.leg,position.imported_at LIMIT 20",$memberId);
-$weekVolume = business_one($db,"SELECT
-  COALESCE(SUM(CASE WHEN volume_type='personal' THEN bv ELSE 0 END),0) personal_bv,
-  COALESCE(SUM(CASE WHEN volume_type='binary' AND leg='L' THEN bv ELSE 0 END),0) left_bv,
-  COALESCE(SUM(CASE WHEN volume_type='binary' AND leg='R' THEN bv ELSE 0 END),0) right_bv
-  FROM m_volume_events WHERE participant_id=? AND occurred_at>=DATE_SUB(NOW(),INTERVAL 7 DAY)",$memberId) ?: ['personal_bv'=>0,'left_bv'=>0,'right_bv'=>0];
-$carry = business_one($db,"SELECT carry.closing_left_bv,carry.closing_right_bv,period.ends_at
-  FROM m_binary_carry carry JOIN m_compensation_periods period ON period.period_ref=carry.period_ref
-  WHERE carry.participant_id=? AND period.status IN ('posted','closed') ORDER BY period.ends_at DESC LIMIT 1",$memberId)
-  ?: ['closing_left_bv'=>0,'closing_right_bv'=>0,'ends_at'=>null];
-$awards = business_rows($db,"SELECT award.bonus_type,award.bonus_level,award.gross_amount,award.status,award.created_at,award.period_ref
-  FROM m_compensation_awards award WHERE award.participant_id=? ORDER BY award.id DESC LIMIT 25",$memberId);
-$legacyOrders = business_rows($db,"SELECT order_ref,legacy_invoice_no,total_amount,total_bv,payment_status,fulfillment_status,tracking_number,purchased_at
-  FROM m_legacy_orders WHERE purchaser_id=? ORDER BY purchased_at DESC,id DESC LIMIT 15",$memberId);
-$modernOrders = business_rows($db,"SELECT ref,total,commissionable_bv,payment_status,status,tracking_number,created_at
-  FROM m_orders WHERE user_id=? ORDER BY id DESC LIMIT 15",$memberId);
-$descendantRow = business_one($db,"SELECT COUNT(DISTINCT member_id) descendants FROM m_sponsor_closure WHERE ancestor_id=?",$memberId);
-$binaryRow = business_one($db,"SELECT COUNT(DISTINCT member_id) descendants FROM m_binary_closure WHERE ancestor_id=?",$memberId);
-$descendantCount = (int)($descendantRow['descendants'] ?? 0);
-$binaryCount = (int)($binaryRow['descendants'] ?? 0);
-$ACTIVE='business';
+$home = backoffice_home($db, $person);
+$rules = null;
+try { $rules = comp_rules_current($db); } catch (Throwable $error) { $rules = null; }
+$money = $home['money'];
+$balance = $home['balance'];
+$rank = $home['rank'];
+$activity = $home['activity'];
+$team = $home['team'];
+$profile = backoffice_profile($db, $memberId) ?? [];
+$recent = [];
+try { $recent = array_slice(backoffice_statement($db, $memberId, 4), 0, 4); } catch (Throwable $error) { $recent = []; }
+$local = static fn(float $points): string => backoffice_local($points, $money);
+$bar = static function (float $have, float $need): string {
+    $pct = $need > 0 ? max(0, min(100, (int)round($have / $need * 100))) : 100;
+    return '<div class="bo-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'.$pct.'"><i style="width:'.$pct.'%"></i></div>';
+};
+$tiers = [];
+foreach ((array)($rules['binary_tiers'] ?? []) as $tier) $tiers[] = number_format((float)$tier['min_pv'], 0).' PV &rarr; '.esc(backoffice_percent((float)$tier['rate']));
+$ACTIVE = 'business';
 require __DIR__.'/inc/header.php';
+echo backoffice_styles();
 ?>
-<style>
-.biz{padding:34px 0 70px}.biz-hero{display:flex;justify-content:space-between;gap:20px;align-items:end;margin-bottom:22px}.biz-hero h1{font-family:Fraunces,serif;font-size:clamp(2rem,5vw,3.5rem);margin:.2rem 0}.biz-id{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.biz-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}.biz-stat,.biz-panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px}.biz-stat span{display:block;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em}.biz-stat b{display:block;font-family:Fraunces,serif;font-size:1.75rem;margin-top:.25rem}.biz-panels{display:grid;grid-template-columns:1.1fr .9fr;gap:18px;margin-top:18px}.biz-panel h2{font-family:Fraunces,serif;font-size:1.25rem;margin:0 0 12px}.biz-table{width:100%;border-collapse:collapse;font-size:.84rem}.biz-table th{text-align:left;color:var(--muted);font-size:.67rem;text-transform:uppercase;padding:.45rem;border-bottom:1px solid var(--line)}.biz-table td{padding:.6rem .45rem;border-bottom:1px solid var(--line)}.biz-table tr:last-child td{border:0}.biz-r{text-align:right!important}.biz-pill{padding:.2rem .5rem;border-radius:999px;background:var(--bone);font-size:.7rem;text-transform:capitalize}.biz-empty{color:var(--muted);font-size:.88rem}.biz-split{display:grid;grid-template-columns:1fr 1fr;gap:10px}.biz-leg{background:var(--bone);padding:13px;border-radius:12px}.biz-leg strong{display:block;font-family:Fraunces,serif;font-size:1.2rem}.biz-welcome{padding:12px 15px;background:#e8f4ed;border:1px solid #b7dac5;border-radius:12px;color:var(--forest);margin-bottom:18px}@media(max-width:900px){.biz-grid{grid-template-columns:1fr 1fr}.biz-panels{grid-template-columns:1fr}}@media(max-width:560px){.biz-grid{grid-template-columns:1fr}.biz-hero{display:block}.biz-split{grid-template-columns:1fr}}
-</style>
-<main class="biz"><div class="wrap">
-  <?php if(isset($_GET['welcome'])): ?><div class="biz-welcome">Business Center access is active. Your original member ID and structure are preserved.</div><?php endif; ?>
-  <div class="biz-hero"><div><div class="eyebrow">Upward Business Center</div><h1>Welcome, <?= esc($person['display_name']?:$memberId) ?></h1><div class="biz-id">Member <?= esc($memberId) ?> &nbsp;&middot;&nbsp; Sponsor <?= esc($sponsor['sponsor_id']??'Company') ?></div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-teal" href="/m/shop.php">Enter a personal order</a><a class="btn btn-out" href="/m/business-enroll.php">Enroll distributor</a><a class="btn btn-out" href="/m/business-tree.php">View full trees</a><a class="btn btn-out" href="/m/business-payout.php">Payouts</a></div></div>
-  <div class="biz-grid">
-    <div class="biz-stat"><span>Current rank</span><b>Rank <?= (int)$person['current_rank'] ?></b></div>
-    <div class="biz-stat"><span>Available balance</span><b><?= money($balance['available']) ?></b></div>
-    <div class="biz-stat"><span>Held for returns</span><b><?= money($balance['held']) ?></b></div>
-    <div class="biz-stat"><span>Lifetime earned</span><b><?= money($balance['lifetime_earned']) ?></b></div>
-  </div>
-  <div class="biz-panel" style="margin-bottom:18px"><h2>Preserved legacy financial record</h2><div class="biz-split"><div class="biz-leg"><span class="biz-id">Legacy payout-wallet value</span><strong><?= money($legacyBalance['amount']) ?></strong><small>Reported from the original wallet; preserved for reconciliation, not automatically payout-ready.</small></div><div class="biz-leg"><span class="biz-id">Modern payout-ready value</span><strong><?= money($balance['available']) ?></strong><small>Only approved, posted, return-cleared awards become available here.</small></div></div>
-  <?php if($legacyLedger): ?><table class="biz-table" style="margin-top:12px"><thead><tr><th>Original entry</th><th>Status</th><th class="biz-r">Credit</th><th class="biz-r">Debit</th><th class="biz-r">Date</th></tr></thead><tbody><?php foreach($legacyLedger as $entry): ?><tr><td><?= esc($entry['entry_type']) ?></td><td><span class="biz-pill"><?= esc($entry['legacy_status']) ?></span></td><td class="biz-r"><?= money($entry['credit_amount']) ?></td><td class="biz-r"><?= money($entry['debit_amount']) ?></td><td class="biz-r"><?= $entry['occurred_at']?esc(date('M j, Y',strtotime($entry['occurred_at']))):'&mdash;' ?></td></tr><?php endforeach; ?></tbody></table><?php endif; ?></div>
-  <div class="biz-grid">
-    <div class="biz-stat"><span>7-day personal BV</span><b><?= number_format((float)$weekVolume['personal_bv'],2) ?></b></div>
-    <div class="biz-stat"><span>7-day left BV</span><b><?= number_format((float)$weekVolume['left_bv'],2) ?></b></div>
-    <div class="biz-stat"><span>7-day right BV</span><b><?= number_format((float)$weekVolume['right_bv'],2) ?></b></div>
-    <div class="biz-stat"><span>Sponsor / binary network</span><b><?= number_format($descendantCount) ?> / <?= number_format($binaryCount) ?></b></div>
+<main class="bo"><div class="wrap">
+  <?php if (isset($_GET['welcome'])): ?><div class="bo-ok">Your Business Center is active. Welcome to Upward.</div><?php endif; ?>
+  <?= backoffice_top('Welcome, '.((string)$person['display_name'] !== '' ? (string)$person['display_name'] : $memberId),
+      'Member '.$memberId.' · Sponsor '.((string)($profile['sponsor_id'] ?? '') !== '' ? (string)$profile['sponsor_id'] : 'Upward'),
+      '<a class="btn btn-teal" href="/m/shop.php">Order products</a><a class="btn btn-out" href="/m/business-enroll.php">Enroll a Brand Partner</a>') ?>
+  <?= backoffice_nav('home', $person) ?>
+
+  <?php if ($home['pack']): ?>
+    <div class="bo-alert"><span><b>Your first pack order is waiting for payment.</b> Pay it to start your first cycle.</span><a class="btn btn-teal bo-sm" href="/m/business-pay.php?e=<?= esc(rawurlencode((string)$home['pack']['enrollment_ref'])) ?>">Pay for my pack</a></div>
+  <?php endif; ?>
+  <?php if ($home['kyc'] !== null && $home['kyc'] !== 'approved'): ?>
+    <div class="bo-alert"><span><?= $home['kyc'] === 'pending' ? 'Your verification documents are being reviewed.' : ($home['kyc'] === 'rejected' ? 'A verification document needs replacing.' : 'Verify your identity to receive payouts and print your ID card.') ?></span><a class="btn btn-out bo-sm" href="/m/business-kyc.php"><?= $home['kyc'] === 'pending' ? 'View status' : 'Upload documents' ?></a></div>
+  <?php endif; ?>
+  <?php if (function_exists('payout_profile_verified') && !$home['payout_profile']): ?>
+    <div class="bo-alert"><span><?= $home['payout_pending'] ? 'Your payout account is being verified.' : 'Add the bank account in your own name that payouts go to.' ?></span><a class="btn btn-out bo-sm" href="/m/business-profile.php"><?= $home['payout_pending'] ? 'View payout account' : 'Add payout account' ?></a></div>
+  <?php endif; ?>
+  <?php if ($home['unread'] > 0): ?>
+    <div class="bo-alert"><span><?= (int)$home['unread'] ?> new announcement<?= $home['unread'] === 1 ? '' : 's' ?> from Upward.</span><a class="btn btn-out bo-sm" href="/m/business-announcements.php">Read</a></div>
+  <?php endif; ?>
+
+  <div class="bo-grid">
+    <section class="bo-card" aria-labelledby="rank-h"><h2 id="rank-h">Rank</h2>
+      <?php if (!$rank): ?><p class="bo-empty">Your rank cannot be shown right now. Please try again shortly.</p>
+      <?php else: ?>
+        <div class="bo-muted">Paid as</div><div class="bo-big"><?= esc($rank['paid_as_name']) ?></div>
+        <div class="bo-kv"><span>Title</span><b><?= esc($rank['title_name']) ?></b></div>
+        <?php if ((int)$rank['legacy_title_rank'] > 0): ?><div class="bo-kv"><span>Title from the original plan</span><b>Rank <?= (int)$rank['legacy_title_rank'] ?></b></div><?php endif; ?>
+        <?php if ($rank['next']): $next = $rank['next']; ?>
+          <h3>Next: <?= esc($next['name']) ?></h3>
+          <div class="bo-kv"><span>Lesser team volume (LTV)</span><span><?= esc(number_format((float)$next['ltv'][0], 0)) ?> of <?= esc(number_format((float)$next['ltv'][1], 0)) ?></span></div><?= $bar((float)$next['ltv'][0], (float)$next['ltv'][1]) ?>
+          <div class="bo-kv"><span>Sponsor team volume (STV)</span><span><?= esc(number_format((float)$next['stv'][0], 0)) ?> of <?= esc(number_format((float)$next['stv'][1], 0)) ?></span></div><?= $bar((float)$next['stv'][0], (float)$next['stv'][1]) ?>
+          <div class="bo-kv"><span>Own customers</span><span><?= (int)$next['customers'][0] ?> of <?= (int)$next['customers'][1] ?></span></div><?= $bar((float)$next['customers'][0], (float)$next['customers'][1]) ?>
+          <div class="bo-kv"><span>Weeks qualified in a row</span><span><?= (int)$next['weeks'][0] ?> of <?= (int)$next['weeks'][1] ?></span></div><?= $bar((float)$next['weeks'][0], (float)$next['weeks'][1]) ?>
+        <?php else: ?><p class="bo-muted">You hold the highest rank in the plan.</p><?php endif; ?>
+        <p class="bo-muted bo-small"><?= (string)$rank['last_week_ends_at'] !== '' ? 'From the week ending '.esc(backoffice_date((string)$rank['last_week_ends_at'])).'. ' : 'Ranks update after each weekly close. ' ?><a href="/m/business-plan.php">How ranks work</a></p>
+      <?php endif; ?>
+    </section>
+
+    <section class="bo-card" aria-labelledby="act-h"><h2 id="act-h">Activity</h2>
+      <?php if (!$activity): ?><p class="bo-empty">Your activity cannot be shown right now. Please try again shortly.</p>
+      <?php else: ?>
+        <?php if ($activity['active']): ?><div class="bo-big"><?= (int)$activity['days_left'] ?> day<?= (int)$activity['days_left'] === 1 ? '' : 's' ?> left</div><div class="bo-muted">Active until <?= esc(backoffice_date((string)$activity['active_until'])) ?></div>
+        <?php else: ?><div class="bo-big">Not active</div><div class="bo-muted"><?= esc(number_format((float)$activity['pv_required'], 0)) ?> PV in a cycle makes you active.</div><?php endif; ?>
+        <div class="bo-kv" style="margin-top:.6rem"><span>PV this cycle</span><b><?= esc(number_format((float)$activity['pv'], 2)) ?> of <?= esc(number_format((float)$activity['pv_required'], 0)) ?></b></div><?= $bar((float)$activity['pv'], (float)$activity['pv_required']) ?>
+        <div class="bo-kv"><span>This cycle</span><span><?= esc(backoffice_date((string)$activity['cycle_start'])) ?> &ndash; <?= esc(backoffice_date(date('Y-m-d', strtotime((string)$activity['cycle_end']) - 86400))) ?></span></div>
+        <div class="bo-kv"><span>Team Binary rate</span><b><?= (float)$activity['binary_rate'] > 0 ? esc(backoffice_percent((float)$activity['binary_rate'])) : 'None yet' ?></b></div>
+        <div class="bo-kv"><span>Binary qualified</span><b><?= $activity['binary_qualified'] ? 'Yes' : 'Not yet' ?></b></div>
+        <div class="bo-kv"><span>Active personally enrolled partner, left</span><b><?= !empty($activity['left_active_direct']) ? 'Yes' : 'No' ?></b></div>
+        <div class="bo-kv"><span>Active personally enrolled partner, right</span><b><?= !empty($activity['right_active_direct']) ? 'Yes' : 'No' ?></b></div>
+        <?php if ($tiers): ?><p class="bo-muted bo-small">Binary rate by PV in the cycle: <?= implode(', ', $tiers) ?>. <a href="/m/business-calendar.php">Cycle calendar</a></p><?php endif; ?>
+      <?php endif; ?>
+    </section>
+
+    <section class="bo-card" aria-labelledby="bal-h"><h2 id="bal-h">Balances</h2>
+      <div class="bo-muted">Available for payout</div><div class="bo-big"><?= esc($local((float)$balance['available'])) ?></div><div class="bo-muted"><?= esc(backoffice_points((float)$balance['available'])) ?> points</div>
+      <div class="bo-kv" style="margin-top:.6rem"><span>Held for the return period</span><span><?= esc($local((float)$balance['held'])) ?> <span class="bo-muted">(<?= esc(backoffice_points((float)$balance['held'])) ?> pts)</span></span></div>
+      <div class="bo-kv"><span>Payout requested</span><span><?= esc($local((float)$balance['reserved'])) ?> <span class="bo-muted">(<?= esc(backoffice_points((float)$balance['reserved'])) ?> pts)</span></span></div>
+      <div class="bo-kv"><span>Paid to you so far</span><span><?= esc($local((float)$balance['lifetime_paid'])) ?> <span class="bo-muted">(<?= esc(backoffice_points((float)$balance['lifetime_paid'])) ?> pts)</span></span></div>
+      <p class="bo-muted bo-small">1 point = <?= esc($local(1.0)) ?> at today's <?= esc((string)($money['country']['name'] ?? $money['currency'])) ?> commission rate<?= $money['source'] === 'payout_account' ? ' (your payout account\'s country)' : '' ?>. The rate is fixed when you request a payout.</p>
+      <div class="bo-btns"><a class="btn btn-teal bo-sm" href="/m/business-payout.php">Payouts</a><a class="btn btn-out bo-sm" href="/m/business-statements.php">Statements</a></div>
+    </section>
   </div>
 
-  <div class="biz-panels">
-    <section class="biz-panel"><h2>Commission statement</h2>
-      <?php if(!$awards): ?><p class="biz-empty">No modern weekly awards have posted yet. Historical wallet and close records remain preserved while reconciliation is completed.</p><?php else: ?>
-      <table class="biz-table"><thead><tr><th>Bonus</th><th>Status</th><th class="biz-r">Amount</th><th class="biz-r">Posted</th></tr></thead><tbody><?php foreach($awards as $award): ?><tr><td><?= esc(str_replace('_',' ',ucwords($award['bonus_type'],'_'))) ?><?= (int)$award['bonus_level']>0?' L'.(int)$award['bonus_level']:'' ?></td><td><span class="biz-pill"><?= esc($award['status']) ?></span></td><td class="biz-r"><?= money($award['gross_amount']) ?></td><td class="biz-r"><?= esc(date('M j',strtotime($award['created_at']))) ?></td></tr><?php endforeach; ?></tbody></table><?php endif; ?>
+  <div class="bo-grid">
+    <section class="bo-card" aria-labelledby="team-h"><h2 id="team-h">Team</h2>
+      <div class="bo-kv"><span>Left team</span><b><?= number_format((int)$team['left_count']) ?> Brand Partners</b></div>
+      <div class="bo-kv"><span>Right team</span><b><?= number_format((int)$team['right_count']) ?> Brand Partners</b></div>
+      <div class="bo-kv"><span>Personally enrolled</span><b><?= number_format((int)$team['sponsored']) ?></b></div>
+      <div class="bo-kv"><span>Volume, last 28 days (left / right)</span><span><?= esc(number_format((float)$team['left_pv'], 0)) ?> / <?= esc(number_format((float)$team['right_pv'], 0)) ?> PV</span></div>
+      <div class="bo-kv"><span>Carry after the last close (left / right)</span><span><?= esc(number_format((float)$team['carry_left'], 0)) ?> / <?= esc(number_format((float)$team['carry_right'], 0)) ?> PV</span></div>
+      <div class="bo-btns" style="margin-top:.6rem"><a class="btn btn-out bo-sm" href="/m/business-tree.php">Team tree</a><a class="btn btn-out bo-sm" href="/m/business-team.php">Team list</a></div>
     </section>
-    <section class="biz-panel"><h2>Binary position &amp; carry</h2><div class="biz-split">
-      <div class="biz-leg"><span class="biz-id">Left carry</span><strong><?= number_format((float)$carry['closing_left_bv'],2) ?> BV</strong><?php foreach($binary as $child)if($child['leg']==='L'): ?><small><?= esc($child['display_name']?:$child['member_id']) ?></small><?php endif; ?></div>
-      <div class="biz-leg"><span class="biz-id">Right carry</span><strong><?= number_format((float)$carry['closing_right_bv'],2) ?> BV</strong><?php foreach($binary as $child)if($child['leg']==='R'): ?><small><?= esc($child['display_name']?:$child['member_id']) ?></small><?php endif; ?></div>
-    </div><p class="biz-empty" style="margin-top:12px">Carry is consumed only by an approved, posted weekly close. Refund reversals reduce the same source volume.</p></section>
+
+    <section class="bo-card" aria-labelledby="ref-h"><h2 id="ref-h">Your links</h2>
+      <?php if ($home['referral'] === ''): ?><p class="bo-empty">Your referral link is not available right now.</p>
+      <?php else: ?>
+        <label class="bo-muted" for="ref-shop">Shop link: customers who buy through it are yours</label>
+        <div class="bo-copy"><input id="ref-shop" readonly value="<?= esc($home['referral']) ?>"><button class="btn btn-out bo-sm" type="button" data-copy="ref-shop">Copy</button></div>
+        <label class="bo-muted" for="ref-home">Home page with your referral</label>
+        <div class="bo-copy"><input id="ref-home" readonly value="<?= esc(canonical_base_url().'/m/index.php?ref='.rawurlencode($memberId)) ?>"><button class="btn btn-out bo-sm" type="button" data-copy="ref-home">Copy</button></div>
+      <?php endif; ?>
+      <p class="bo-muted bo-small">New Brand Partners are enrolled by you from <a href="/m/business-enroll.php">Enroll a Brand Partner</a>.</p>
+    </section>
+
+    <section class="bo-card" aria-labelledby="stk-h"><h2 id="stk-h">Stockist programme</h2>
+      <?php if ($home['stockist']): ?><p>You are an approved stockist in <?= esc((string)($home['stockist']['city'] ?? '')) ?>.</p><a class="btn btn-teal bo-sm" href="/m/stockist/">Open the stockist panel</a>
+      <?php elseif ($home['stockist_application']): ?><p class="bo-muted">Your stockist application is <?= esc(backoffice_status_label((string)$home['stockist_application']['status'])) ?>.</p><a class="btn btn-out bo-sm" href="/m/stockist/">View application</a>
+      <?php elseif ($home['stockist_open']): ?><p class="bo-muted">Stockists hold stock in their city and hand orders to buyers.</p><a class="btn btn-out bo-sm" href="/m/stockist/apply.php">Become a stockist</a>
+      <?php else: ?><p class="bo-empty">The stockist programme is not open right now.</p><?php endif; ?>
+    </section>
   </div>
 
-  <div class="biz-panels">
-    <section class="biz-panel"><h2>Personally sponsored team</h2><?php if(!$directs): ?><p class="biz-empty">No direct team records found.</p><?php else: ?><table class="biz-table"><thead><tr><th>Member</th><th>Name</th><th>Rank</th><th>Status</th></tr></thead><tbody><?php foreach($directs as $direct): ?><tr><td><?= esc($direct['member_id']) ?></td><td><?= esc($direct['display_name']?:'Member') ?></td><td><?= (int)$direct['current_rank'] ?></td><td><span class="biz-pill"><?= esc($direct['status']?:'preserved') ?></span></td></tr><?php endforeach; ?></tbody></table><?php endif; ?></section>
-    <section class="biz-panel"><h2>Order history &amp; tracking</h2>
-      <?php if(!$modernOrders&&!$legacyOrders): ?><p class="biz-empty">No linked orders found.</p><?php else: ?><table class="biz-table"><thead><tr><th>Order</th><th>Status</th><th>Tracking</th><th class="biz-r">Total</th></tr></thead><tbody>
-      <?php foreach($modernOrders as $order): ?><tr><td><?= esc($order['ref']) ?><br><small>Modern &middot; <?= esc(date('M j, Y',strtotime($order['created_at']))) ?></small></td><td><span class="biz-pill"><?= esc($order['status']) ?></span></td><td><?= esc($order['tracking_number']?:'Not shipped') ?></td><td class="biz-r"><?= money($order['total']) ?></td></tr><?php endforeach; ?>
-      <?php foreach($legacyOrders as $order): ?><tr><td><?= esc($order['legacy_invoice_no']) ?><br><small>Preserved<?= $order['purchased_at']?' &middot; '.esc(date('M j, Y',strtotime($order['purchased_at']))):'' ?></small></td><td><span class="biz-pill"><?= esc($order['fulfillment_status']) ?></span></td><td><?= esc($order['tracking_number']?:'No tracking recorded') ?></td><td class="biz-r"><?= money($order['total_amount']) ?></td></tr><?php endforeach; ?>
-      </tbody></table><?php endif; ?>
-    </section>
-  </div>
-  <p style="margin-top:24px"><a href="/m/logout.php" style="color:var(--muted)">Sign out of Business Center</a></p>
+  <section class="bo-card" aria-labelledby="st-h"><h2 id="st-h">Recent weeks</h2>
+    <?php if (!$recent): ?><p class="bo-empty">No weekly statements yet. Each week appears here after it is approved.</p>
+    <?php else: ?><table class="bo-table"><thead><tr><th>Week ending</th><th>Status</th><th class="bo-r">Points</th><th class="bo-r"><?= esc($money['currency']) ?></th></tr></thead><tbody>
+      <?php foreach ($recent as $week): ?><tr><td data-label="Week ending"><a href="/m/business-statements.php?week=<?= esc(rawurlencode((string)$week['period_ref'])) ?>"><?= esc(backoffice_date(date('Y-m-d', strtotime((string)$week['ends_at']) - 1))) ?></a></td>
+        <td data-label="Status"><span class="bo-pill <?= esc(backoffice_pill_class((string)$week['status'])) ?>"><?= esc(backoffice_status_label((string)$week['status'])) ?></span></td>
+        <td data-label="Points" class="bo-r"><?= esc(backoffice_points((float)$week['net'])) ?></td><td data-label="<?= esc($money['currency']) ?>" class="bo-r"><?= esc($local((float)$week['net'])) ?></td></tr><?php endforeach; ?>
+    </tbody></table><?php endif; ?>
+    <?php if ($home['legacy'] && (float)$home['legacy']['amount'] != 0.0): ?><p class="bo-muted bo-small">Your preserved record from the original Upward software is on the <a href="/m/business-statements.php#legacy">Statements</a> page.</p><?php endif; ?>
+  </section>
 </div></main>
 <?php require __DIR__.'/inc/footer.php'; ?>

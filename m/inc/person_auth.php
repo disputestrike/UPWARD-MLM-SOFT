@@ -13,11 +13,20 @@ function business_current_person(): ?array
     if (!session_activity_ok()) { auth_logout(); return $cache = null; }
     $db = db();
     if (!$db) return $cache = null;
-    $stmt = $db->prepare("SELECT person.* FROM m_people person JOIN m_account_credentials credentials ON credentials.person_ref=person.person_ref
+    $stmt = $db->prepare("SELECT person.*,UNIX_TIMESTAMP(credentials.password_changed_at) business_password_changed_ts
+      FROM m_people person JOIN m_account_credentials credentials ON credentials.person_ref=person.person_ref
       WHERE person.person_ref=? AND person.account_kind='distributor' AND person.status='active' AND credentials.status='active' LIMIT 1");
     $stmt->bind_param('s', $personRef);
     if (!$stmt->execute()) return $cache = null;
-    return $cache = ($stmt->get_result()->fetch_assoc() ?: null);
+    $person = $stmt->get_result()->fetch_assoc() ?: null;
+    if (!$person) return $cache = null;
+    /* A password change signs out every session that started before it (other phones and
+       browsers); the session that made the change is renewed by business_change_password(). */
+    $changed = (int)($person['business_password_changed_ts'] ?? 0);
+    $signedIn = (int)($_SESSION['m_business_login_at'] ?? 0);
+    unset($person['business_password_changed_ts']);
+    if ($signedIn > 0 && $changed > $signedIn + 5) { auth_logout(); return $cache = null; }
+    return $cache = $person;
 }
 
 function business_require_login(): void
@@ -71,28 +80,28 @@ SQL);
     return [true, 'Signed in.'];
 }
 
-function business_claim_request(string $memberId, string $email): bool
+/* The active Brand Partner with this member ID and email, or null. */
+function business_claim_person(mysqli $db, string $memberId, string $email): ?array
 {
-    $db = db();
-    $memberId = trim($memberId);
-    $email = strtolower(trim($email));
-    if (!$db || $memberId === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
     $stmt = $db->prepare("SELECT person_ref,display_name FROM m_people
       WHERE account_kind='distributor' AND status='active' AND legacy_distributor_id=? AND canonical_email=? LIMIT 1");
     $stmt->bind_param('ss', $memberId, $email);
-    if (!$stmt->execute()) return false;
-    $person = $stmt->get_result()->fetch_assoc();
-    if (!$person) return true; // Enumeration-safe public response.
+    if (!$stmt->execute()) return null;
+    return $stmt->get_result()->fetch_assoc() ?: null;
+}
 
-    $personRef = (string)$person['person_ref'];
+/* Issue a one-time activation token (only its hash is stored) and retire any earlier one.
+   Returns [$token, $claimRef] or null. */
+function business_claim_token_issue(mysqli $db, string $personRef, int $ttlSeconds): ?array
+{
     $token = bin2hex(random_bytes(32));
     $tokenHash = hash('sha256', $token);
     $claimRef = 'CLAIM-'.strtoupper(bin2hex(random_bytes(12)));
     $ipSecret = trim((string)(getenv('APP_SECRET') ?: ''));
-    if ($ipSecret === '') return false;
+    if ($ipSecret === '') return null;
     $ipHash = hash_hmac('sha256', client_ip(), $ipSecret);
-    $expires = date('Y-m-d H:i:s', time() + 3600);
-    if (!$db->begin_transaction()) return false;
+    $expires = date('Y-m-d H:i:s', time() + max(300, $ttlSeconds));
+    if (!$db->begin_transaction()) return null;
     try {
         $invalidate = $db->prepare('UPDATE m_account_claim_tokens SET used_at=NOW() WHERE person_ref=? AND used_at IS NULL');
         $invalidate->bind_param('s', $personRef);
@@ -103,8 +112,23 @@ function business_claim_request(string $memberId, string $email): bool
         if (!$db->commit()) throw new RuntimeException('claim_commit_failed');
     } catch (Throwable $error) {
         $db->rollback();
-        return false;
+        return null;
     }
+    return [$token, $claimRef];
+}
+
+function business_claim_request(string $memberId, string $email): bool
+{
+    $db = db();
+    $memberId = trim($memberId);
+    $email = strtolower(trim($email));
+    if (!$db || $memberId === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
+    $person = business_claim_person($db, $memberId, $email);
+    if (!$person) return true; // Enumeration-safe public response.
+
+    $issued = business_claim_token_issue($db, (string)$person['person_ref'], 3600);
+    if (!$issued) return false;
+    [$token, $claimRef] = $issued;
     $name = trim((string)$person['display_name']);
     $url = app_url().'/m/business-claim.php?t='.$token;
     $body = '<p>Confirm this email to securely activate the Upward Business Center for member <b>'.esc($memberId).'</b>.</p>'
@@ -150,4 +174,80 @@ SQL);
         $db->rollback();
         return [false, 'The activation link is invalid or expired.'];
     }
+}
+
+/*
+ * Welcome a Brand Partner enrolled by their sponsor: the same one-time activation link as
+ * business_claim_request() (it proves the new partner owns the email), valid for 48 hours
+ * because the person did not ask for it, plus the link to pay their reserved pack order.
+ */
+function business_welcome_invite(string $memberId, string $email, string $sponsorName, string $payUrl = ''): bool
+{
+    $db = db();
+    $memberId = trim($memberId);
+    $email = strtolower(trim($email));
+    if (!$db || $memberId === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
+    $person = business_claim_person($db, $memberId, $email);
+    if (!$person) return false;
+    $issued = business_claim_token_issue($db, (string)$person['person_ref'], 48 * 3600);
+    if (!$issued) return false;
+    [$token, $claimRef] = $issued;
+    $name = trim((string)$person['display_name']);
+    $url = app_url().'/m/business-claim.php?t='.$token;
+    $body = '<p>'.($name !== '' ? 'Hello '.esc($name).', ' : '').esc($sponsorName !== '' ? $sponsorName : 'Your sponsor')
+      .' has enrolled you as an Upward Brand Partner. Your member ID is <b>'.esc($memberId).'</b>.</p>'
+      .'<p>Use the button below to choose your password and open your Business Center. The link works once and expires in 48 hours; after that, request a new one from the Business Center sign-in page with your member ID and this email.</p>';
+    if ($payUrl !== '') {
+        $body .= '<p>Your first pack order is reserved. You can pay for it here, by bank transfer or card where available: <a href="'.esc($payUrl).'">pay for your pack</a>.</p>';
+    }
+    $html = email_layout('Welcome to Upward', $body, ['label' => 'Activate your Business Center', 'url' => $url]);
+    return (bool)mail_enqueue($email, $name, 'business_claim', 'Welcome to Upward: activate your Business Center', $html, 'business-welcome:'.$claimRef);
+}
+
+/*
+ * Change a signed-in Brand Partner's password. The current password is required, and a wrong
+ * one counts toward the same lockout as sign-in. Every other session is signed out (see
+ * business_current_person()); this one is renewed. Returns [ok, message].
+ */
+function business_change_password(string $personRef, string $current, string $new, string $confirm): array
+{
+    $db = db();
+    if (!$db || $personRef === '') return [false, 'Could not change your password right now.'];
+    if (strlen($new) < 12) return [false, 'Use at least 12 characters for your new password.'];
+    if (strlen($new) > 200) return [false, 'Use at most 200 characters for your new password.'];
+    if (!hash_equals($new, $confirm)) return [false, 'The new passwords do not match.'];
+    if (hash_equals($new, $current)) return [false, 'Choose a password different from your current one.'];
+    $stmt = $db->prepare("SELECT credentials.password_hash,credentials.locked_until,person.legacy_distributor_id,person.canonical_email,person.display_name
+      FROM m_account_credentials credentials JOIN m_people person ON person.person_ref=credentials.person_ref
+      WHERE credentials.person_ref=? AND credentials.status='active' AND person.status='active' LIMIT 1");
+    $stmt->bind_param('s', $personRef);
+    if (!$stmt->execute()) return [false, 'Could not change your password right now.'];
+    $row = $stmt->get_result()->fetch_assoc();
+    if (!$row) return [false, 'Could not change your password right now.'];
+    if (!empty($row['locked_until']) && strtotime((string)$row['locked_until']) > time()) return [false, 'Too many wrong passwords. Wait 30 minutes and try again.'];
+    if (!password_verify($current, (string)$row['password_hash'])) {
+        $fail = $db->prepare("UPDATE m_account_credentials SET failed_attempts=failed_attempts+1,
+          locked_until=CASE WHEN failed_attempts+1>=8 THEN DATE_ADD(NOW(),INTERVAL 30 MINUTE) ELSE locked_until END WHERE person_ref=?");
+        $fail->bind_param('s', $personRef);
+        @$fail->execute();
+        return [false, 'Your current password is not correct.'];
+    }
+    $hash = password_hash($new, PASSWORD_DEFAULT);
+    $update = $db->prepare("UPDATE m_account_credentials SET password_hash=?,password_changed_at=NOW(),failed_attempts=0,locked_until=NULL WHERE person_ref=? AND status='active'");
+    $update->bind_param('ss', $hash, $personRef);
+    if (!$update->execute() || $update->affected_rows !== 1) return [false, 'Could not change your password right now.'];
+    if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) session_regenerate_id(true);
+    $_SESSION['m_business_login_at'] = time();
+    $_SESSION['m_last_seen'] = time();
+    $memberId = (string)$row['legacy_distributor_id'];
+    if (function_exists('members_audit')) {
+        try { members_audit($db, 'member', $memberId, 'password_changed', [], 'Brand Partner changed their own password', 'partner:'.$memberId); } catch (Throwable $error) { /* the change stands; the audit table is optional here */ }
+    }
+    $email = (string)$row['canonical_email'];
+    if (filter_var($email, FILTER_VALIDATE_EMAIL) && function_exists('mail_enqueue') && function_exists('email_layout')) {
+        $body = '<p>The password for your Upward Business Center (member '.esc($memberId).') was changed on '.esc(date('j M Y, H:i')).'. Other phones and browsers were signed out.</p>'
+          .'<p>If you did not make this change, request a new activation link from the Business Center sign-in page straight away and contact support.</p>';
+        @mail_enqueue($email, (string)$row['display_name'], 'account_password_changed', 'Your Business Center password was changed', email_layout('Password changed', $body, ['label' => 'Open the Business Center', 'url' => app_url().'/m/business-login.php']), 'password-changed:'.$personRef.':'.time());
+    }
+    return [true, 'Password changed. Other phones and browsers were signed out.'];
 }

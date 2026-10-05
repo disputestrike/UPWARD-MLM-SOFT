@@ -61,12 +61,13 @@ echo backoffice_styles();
             <td data-label="Base" class="bo-r"><?= esc(number_format((float)$line['base_amount'], 2)) ?></td>
             <td data-label="Rate" class="bo-r"><?= esc(backoffice_percent((float)$line['rate'])) ?></td>
             <td data-label="Points" class="bo-r"><?= esc(backoffice_points((float)$line['gross_amount'])) ?><?= (float)$line['reversed_amount'] > 0 ? '<br><small>&minus;'.esc(backoffice_points((float)$line['reversed_amount'])).' clawed back</small>' : '' ?></td>
-            <td data-label="<?= esc($money['currency']) ?>" class="bo-r"><?= esc($local((float)$line['gross_amount'])) ?></td>
+            <td data-label="<?= esc($money['currency']) ?>" class="bo-r"><?= esc($local(max(0.0, (float)$line['gross_amount'] - (float)$line['reversed_amount']))) ?></td>
             <td data-label="Status"><span class="bo-pill <?= esc(backoffice_pill_class((string)$line['status'])) ?>"><?= esc(backoffice_status_label((string)$line['status'])) ?></span></td></tr>
         <?php endforeach; ?>
         </tbody></table>
-        <div class="bo-kv"><span>Week total</span><b><?= esc(backoffice_points($sum)) ?> points &middot; <?= esc($local($sum)) ?></b></div>
-        <?php if ($back > 0): ?><div class="bo-kv"><span>Clawed back after refunds</span><b>&minus;<?= esc(backoffice_points($back)) ?> points</b></div><?php endif; ?>
+        <div class="bo-kv"><span><?= $back > 0 ? 'Week total before clawback' : 'Week total' ?></span><b><?= esc(backoffice_points($sum)) ?> points &middot; <?= esc($local($sum)) ?></b></div>
+        <?php if ($back > 0): ?><div class="bo-kv"><span>Clawed back after refunds</span><b>&minus;<?= esc(backoffice_points($back)) ?> points</b></div>
+        <div class="bo-kv"><span>Net for the week</span><b><?= esc(backoffice_points(max(0.0, $sum - $back))) ?> points &middot; <?= esc($local(max(0.0, $sum - $back))) ?></b></div><?php endif; ?>
       <?php endif; ?>
     </section>
   <?php endif; ?>

@@ -110,7 +110,8 @@ echo backoffice_styles();
       <?php elseif ($view['paystack']): ?>
         <p class="bo-muted">They can pay by card through Paystack from their payment link or Business Center.</p>
       <?php endif; ?>
-      <?php if (!empty($view['bank']['available'])): ?>
+      <?php $cardLive = $view['intent'] && (string)$view['intent']['status'] === 'awaiting_capture' && (int)$view['intent']['live'] === 1; ?>
+      <?php if (!empty($view['bank']['available']) && !$cardLive): ?>
         <?= bank_transfer_instructions_html($view['bank'], $isOwner) ?>
       <?php elseif (!$view['paystack']): ?>
         <p class="bo-empty">Online payment is not switched on for <?= esc((string)($view['country']['name'] ?? $currency)) ?> yet. The order stays reserved at this price; <a href="/m/business-support.php">contact support</a> to arrange payment.</p>

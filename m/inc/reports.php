@@ -194,5 +194,7 @@ function invoice_order_access_allowed(array $order, ?array $customer = null, ?ar
     if (trim($operator) !== '') return true;
     if ($customer && (string)($order['user_id'] ?? '') !== '' && hash_equals((string)$order['user_id'], (string)($customer['user_id'] ?? ''))) return true;
     if ($customer && (string)($order['email'] ?? '') !== '' && strcasecmp((string)$order['email'], (string)($customer['email'] ?? '')) === 0) return true;
-    return $businessPerson && (string)($businessPerson['legacy_distributor_id'] ?? '') !== '' && hash_equals((string)$order['user_id'], (string)$businessPerson['legacy_distributor_id']);
+    if (!$businessPerson) return false;
+    if ((string)($businessPerson['legacy_distributor_id'] ?? '') !== '' && hash_equals((string)$order['user_id'], (string)$businessPerson['legacy_distributor_id'])) return true;
+    return (string)($businessPerson['person_ref'] ?? '') !== '' && hash_equals((string)($order['purchaser_person_ref'] ?? ''), (string)$businessPerson['person_ref']);
 }

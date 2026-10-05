@@ -556,7 +556,12 @@ function pricing_country_history(string $code = '', int $limit = 50): array
 
 /* ---------- request hooks: country choice and referral links ---------- */
 
-if (PHP_SAPI !== 'cli') {
-    if (isset($_GET['shop_country']) && is_string($_GET['shop_country'])) country_set_current($_GET['shop_country']);
-    if (!empty($_GET['ref']) && is_string($_GET['ref']) && !preg_match('/^UP-[A-F0-9]{8}$/i', $_GET['ref'])) customer_sponsor_capture($_GET['ref']);
+/* ?shop_country=NG (the header selector) and ?ref=<member id> on any page. An order reference
+   (UP-XXXXXXXX, used by thank-you and invoice links) is never treated as a referral. */
+function pricing_request_hooks(array $query): void
+{
+    if (isset($query['shop_country']) && is_string($query['shop_country'])) country_set_current($query['shop_country']);
+    if (!empty($query['ref']) && is_string($query['ref']) && !preg_match('/^UP-[A-F0-9]{8}$/i', $query['ref'])) customer_sponsor_capture($query['ref']);
 }
+
+if (PHP_SAPI !== 'cli') pricing_request_hooks($_GET);

@@ -237,6 +237,14 @@ $amb = prt_checkout_order($t, 'ambassador@pricing.test', 'reserved', ['ambassado
 $badAmb = prt_checkout_order($t, 'badref@pricing.test', 'reserved', ['ambassador_ref'=>'NOT-A-MEMBER']);
 prt_check('a session referral carried in a payment snapshot still credits an active member', $amb && prt_order($db, $amb['ref'])['compensation_sponsor_id'] === 'PRC-SPONSOR');
 prt_check('an arbitrary ?ref value is never written as the compensation sponsor', $badAmb && prt_order($db, $badAmb['ref'])['compensation_sponsor_id'] === '');
+prt_reset_session();
+pricing_request_hooks(['ref'=>'UP-1A2B3C4D']);
+prt_check('an order reference in ?ref is not a referral', customer_sponsor_session() === '');
+pricing_request_hooks(['ref'=>'PRC-SPONSOR2','shop_country'=>'NG']);
+prt_check('?ref=<member id> on any page remembers the partner and ?shop_country picks the country', customer_sponsor_session() === 'PRC-SPONSOR2' && country_current()['country_code'] === 'NG');
+pricing_request_hooks(['shop_country'=>'ZZ']);
+prt_check('an unknown or disabled country choice is ignored', country_current()['country_code'] === 'NG');
+prt_reset_session();
 prt_check('the referral link points at /m/r.php?u=<member id>', str_ends_with(pricing_referral_link('PRC-SPONSOR'), '/m/r.php?u=PRC-SPONSOR'));
 
 /* ---------- catalogue snapshot covers member price and pack PV ---------- */

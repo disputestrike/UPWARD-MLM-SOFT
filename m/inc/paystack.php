@@ -421,7 +421,11 @@ function paystack_charge_authorization(string $authorizationCode, string $email,
         'metadata' => $metadata,
     ]);
     $status = strtolower((string)($response['data']['status'] ?? ''));
-    return ['ok'=>$response['ok'] && $status === 'success', 'status'=>$status !== '' ? $status : 'failed', 'data'=>$response['data'], 'message'=>$response['message'], 'http_status'=>$response['status']];
+    /* No transaction status in the reply: a 4xx is a refusal (nothing charged); a timeout or a 5xx
+       is unknown, because the charge may have gone through, so the checkout stays open for the
+       webhook instead of being failed and retried. */
+    if ($status === '') $status = ((int)$response['status'] >= 400 && (int)$response['status'] < 500) ? 'failed' : 'unknown';
+    return ['ok'=>$response['ok'] && $status === 'success', 'status'=>$status, 'data'=>$response['data'], 'message'=>$response['message'], 'http_status'=>$response['status']];
 }
 
 /* A complete order paid with the customer's saved card (Smartship and repeat orders): hold

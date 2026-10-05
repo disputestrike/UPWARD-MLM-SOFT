@@ -37,6 +37,7 @@ paystack_http_set(static function (string $method, string $url, array $headers, 
     $GLOBALS['ss_paystack_log'][] = ['url'=>$url, 'payload'=>$payload];
     $path = (string)parse_url($url, PHP_URL_PATH);
     if ($path !== '/transaction/charge_authorization') return ['status'=>404, 'body'=>json_encode(['status'=>false, 'message'=>'Not found'])];
+    if ($GLOBALS['ss_paystack_mode'] === 'timeout') return ['status'=>504, 'body'=>''];
     if ($GLOBALS['ss_paystack_mode'] === 'fail') {
         return ['status'=>400, 'body'=>json_encode(['status'=>false, 'message'=>'Declined', 'data'=>['status'=>'failed']])];
     }
@@ -78,7 +79,7 @@ foreach ([
 ss_exec($db, "DELETE FROM m_bank_accounts WHERE country_code='NG' AND currency='NGN' AND created_by='test-smartship'");
 ss_exec($db, "INSERT INTO m_bank_accounts (country_code,currency,bank_name,account_name,account_number,bank_code,instructions,status,sort_order,created_by,approved_by,approved_at) VALUES ('NG','NGN','Smartship Bank','Upward International LLC','0123456789','058','Use the payment reference.','active',1,'test-smartship','test-smartship-checker',NOW())");
 ss_exec($db, "DELETE FROM m_payment_authorizations WHERE email LIKE 'smartship-%@example.test'");
-foreach (['buyer','fail','bank','notice','owner','other'] as $name) {
+foreach (['buyer','fail','bank','notice','owner','other','partner'] as $name) {
     ss_exec($db, "INSERT INTO m_payment_authorizations (provider,email,user_id,authorization_code,signature,last4,exp_month,exp_year,currency,reusable,status,last_used_at) VALUES ('paystack','smartship-{$name}@example.test','SS-".strtoupper($name)."','AUTH_smartship01','SIG_{$name}','4081','12','2030','NGN',1,'active',NOW())");
 }
 
@@ -125,18 +126,18 @@ $bankOrder = ss_order($db, (string)$bankRun['order_ref']);
 ss_check('bank-transfer renewal creates a reserved order', !empty($bankRun['ok']) && $bankOrder['status'] === 'reserved' && $bankOrder['payment_status'] === 'unpaid' && $bankOrder['payment_reference'] !== '');
 ss_check('bank-transfer renewal sends instructions email', (int)ss_scalar($db, "SELECT COUNT(*) FROM m_email_queue WHERE flow='order_reserved' AND to_email='smartship-bank@example.test' AND html LIKE '%0123456789%'") >= 1);
 
-$dupe = smartship_create($db, ['owner_kind'=>'customer','user_id'=>'SS-DUP','email'=>'smartship-notice@example.test','name'=>'Notice Buyer'], [['product_id'=>925001,'qty'=>1]], 'paystack', ss_d(9), ['name'=>'Notice Buyer','country_code'=>'NG']);
+$dupe = smartship_create($db, ['owner_kind'=>'customer','user_id'=>'SS-NOTICE','email'=>'smartship-notice@example.test','name'=>'Notice Buyer'], [['product_id'=>925001,'qty'=>1]], 'paystack', ss_d(9), ['name'=>'Notice Buyer','country_code'=>'NG']);
 $dupeId = (int)$dupe['id'];
-ss_exec($db, "INSERT IGNORE INTO m_smartship_runs (subscription_id,run_date,run_key,attempt_no,outcome) VALUES ({$dupeId},ss_d(9),'{$dupeId}:2026-10-10',1,'started')");
+ss_exec($db, "INSERT IGNORE INTO m_smartship_runs (subscription_id,run_date,run_key,attempt_no,outcome) VALUES ({$dupeId},'".ss_d(9)."','{$dupeId}:".ss_d(9)."',1,'started')");
 $dupeRun = smartship_run_one($db, $dupeId, ss_d(9, '08:00:00'));
 ss_check('run key prevents a double run', !empty($dupeRun['ok']) && ($dupeRun['code'] ?? '') === 'duplicate_run');
 
-ss_exec($db, "UPDATE m_subscriptions SET next_run_at=ss_d(12, '00:00:00'),next_ship=ss_d(12),status='active' WHERE id={$dupeId}");
+ss_exec($db, "UPDATE m_subscriptions SET next_run_at='".ss_d(12, '00:00:00')."',next_ship='".ss_d(12)."',status='active' WHERE id={$dupeId}");
 $notices1 = smartship_send_notices($db, ss_d(9, '08:00:00'));
 $notices2 = smartship_send_notices($db, ss_d(9, '09:00:00'));
-ss_check('notices are sent once per scheduled date', $notices1 === 1 && $notices2 === 0 && (int)ss_scalar($db, "SELECT COUNT(*) FROM m_smartship_notices WHERE subscription_id={$dupeId} AND scheduled_date=ss_d(12)") === 1);
+ss_check('notices are sent once per scheduled date', $notices1 === 1 && $notices2 === 0 && (int)ss_scalar($db, "SELECT COUNT(*) FROM m_smartship_notices WHERE subscription_id={$dupeId} AND scheduled_date='".ss_d(12)."'") === 1);
 
-$owner = ['owner_kind'=>'customer','user_id'=>'SS-DUP','email'=>'smartship-notice@example.test'];
+$owner = ['owner_kind'=>'customer','user_id'=>'SS-NOTICE','email'=>'smartship-notice@example.test'];
 $other = ['owner_kind'=>'customer','user_id'=>'SS-OTHER','email'=>'smartship-other@example.test'];
 $skip = smartship_skip_next($db, $dupeId, $owner);
 $change = smartship_change_items($db, $dupeId, $owner, [['product_id'=>925002,'qty'=>2]]);
@@ -148,13 +149,67 @@ $refusal = smartship_pause($db, $dupeId, $other, 'Should fail');
 ss_check('skip/change/pause/resume/cancel work for the owner', $skip['ok'] && $change['ok'] && $date['ok'] && $pause['ok'] && $resume['ok'] && $cancel['ok']);
 ss_check('ownership refusal blocks another customer', empty($refusal['ok']));
 
-ss_exec($db, "UPDATE m_subscriptions SET status='active',next_run_at=ss_d(0, '00:00:00'),next_ship=ss_d(0),failure_count=0 WHERE id={$dupeId}");
+ss_exec($db, "UPDATE m_subscriptions SET status='active',next_run_at='".ss_d(0, '00:00:00')."',next_ship='".ss_d(0)."',failure_count=0 WHERE id={$dupeId}");
 $adminRetry = smartship_run_one($db, $dupeId, ss_d(0, '10:00:00'));
 smartship_audit($db, $dupeId, 'admin_retry_requested', 'admin', 'test-smartship-finance', 'Manual retry from admin test');
 ss_check('admin retry path can run a due subscription and is audited', !empty($adminRetry['ok']) && (int)ss_scalar($db, "SELECT COUNT(*) FROM m_smartship_audit WHERE subscription_id={$dupeId} AND action='admin_retry_requested'") >= 1);
 
 ss_check('support and viewer may open Smartship admin read-only route', admin_operator_route_allowed('subscriptions.php', 'support') && admin_operator_route_allowed('subscriptions.php', 'viewer'));
 ss_check('finance may act on Smartship admin route', admin_operator_route_allowed('subscriptions.php', 'finance'));
+
+/* ---------- a charge with an unknown result is never charged twice ---------- */
+$GLOBALS['ss_paystack_mode'] = 'timeout';
+$unknown = smartship_create($db, ['owner_kind'=>'customer','user_id'=>'SS-OTHER','email'=>'smartship-other@example.test','name'=>'Unknown Result'], [['product_id'=>925001,'qty'=>1]], 'paystack', ss_d(0), ['name'=>'Unknown Result','country_code'=>'NG']);
+$unknownId = (int)($unknown['id'] ?? 0);
+$chargesBefore = count(array_filter($GLOBALS['ss_paystack_log'], static fn($c) => str_ends_with((string)$c['url'], '/transaction/charge_authorization')));
+$u1 = smartship_run_one($db, $unknownId, ss_d(0, '08:00:00'));
+$uSub = ss_sub($db, $unknownId);
+ss_check('a timed-out charge waits for confirmation instead of retrying', !empty($u1['ok']) && ($u1['code'] ?? '') === 'pending_confirmation' && (int)$uSub['failure_count'] === 0 && substr((string)$uSub['next_run_at'], 0, 10) === ss_d(1));
+$pendingOrder = (string)($u1['order_ref'] ?? '');
+$intentRef = (string)ss_scalar($db, 'SELECT intent_ref FROM m_payment_intents WHERE order_ref='.ss_q($db, $pendingOrder));
+$expected = (float)ss_scalar($db, 'SELECT expected_amount FROM m_payment_intents WHERE order_ref='.ss_q($db, $pendingOrder));
+ss_check('the checkout of the unknown charge stays open for the webhook', $intentRef !== '' && !in_array((string)ss_scalar($db, 'SELECT status FROM m_payment_intents WHERE order_ref='.ss_q($db, $pendingOrder)), ['failed','captured'], true));
+/* the webhook later reports the charge succeeded */
+$GLOBALS['ss_next_tx']++;
+$late = ['id'=>$GLOBALS['ss_next_tx'],'domain'=>'test','status'=>'success','reference'=>$intentRef,'amount'=>(int)round($expected * 100),'currency'=>'NGN',
+    'paid_at'=>gmdate('Y-m-d\TH:i:s.000\Z'),'channel'=>'card','gateway_response'=>'Successful','customer'=>['email'=>'smartship-other@example.test'],
+    'authorization'=>['authorization_code'=>'AUTH_smartship01','last4'=>'4081','exp_month'=>'12','exp_year'=>'2030','channel'=>'card','card_type'=>'visa','bank'=>'TEST BANK','reusable'=>true,'signature'=>'SIG_smartship01']];
+$settledLate = payment_finalize_paystack($intentRef, $late, 'charge.success:'.$late['id'], 'PAYSTACK.CHARGE.SUCCESS', hash('sha256', json_encode($late)));
+$GLOBALS['ss_paystack_mode'] = 'success';
+$u2 = smartship_run_one($db, $unknownId, ss_d(1, '08:00:00'));
+$chargesAfter = count(array_filter($GLOBALS['ss_paystack_log'], static fn($c) => str_ends_with((string)$c['url'], '/transaction/charge_authorization')));
+ss_check('once the webhook confirms it, the renewal counts without a second charge', !empty($settledLate['ok']) && ($u2['code'] ?? '') === 'renewed' && ($u2['order_ref'] ?? '') === $pendingOrder && $chargesAfter === $chargesBefore + 1);
+ss_check('the schedule advances from the original renewal date', substr((string)ss_sub($db, $unknownId)['next_run_at'], 0, 10) === ss_d(28));
+
+/* ---------- packs never renew ---------- */
+ss_exec($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,status,sku,category,description,image,is_pack,pack_pv) VALUES (925003,'Smartship Pack',120,100,100,100,50,'1','SS-925003','test','Pack fixture','',1,100) ON DUPLICATE KEY UPDATE is_pack=1,pack_pv=100,status='1'");
+if (function_exists('catalog_publications')) {
+    $packRow = $db->query('SELECT * FROM eshop_products WHERE product_id=925003')->fetch_assoc();
+    $digest = catalog_product_digest($packRow);
+    $stmt = $db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256,published_by,published_at) VALUES (925003,'published',120,100,100,50,?,'test',NOW()) ON DUPLICATE KEY UPDATE publication_status='published',product_sha256=VALUES(product_sha256)");
+    $stmt->bind_param('s', $digest); $stmt->execute();
+    catalog_publications(true);
+}
+ss_exec($db, "INSERT IGNORE INTO m_subscription_items (subscription_id,product_id,qty) VALUES ({$unknownId},925003,1)");
+$withPack = smartship_build_totals($db, ss_sub($db, $unknownId));
+ss_check('a pack on a Smartship is never renewed', !in_array(925003, array_map(static fn($i) => (int)$i['product_id'], $withPack['items']), true));
+ss_exec($db, "DELETE FROM m_subscription_items WHERE subscription_id={$unknownId} AND product_id=925003");
+
+/* ---------- a Smartship starts only from a paid checkout order ---------- */
+ss_exec($db, "DELETE item FROM m_order_items item JOIN m_orders o ON o.id=item.order_id WHERE o.ref IN ('UP-SSSTART1','UP-SSSTART2')");
+ss_exec($db, "DELETE FROM m_orders WHERE ref IN ('UP-SSSTART1','UP-SSSTART2')");
+ss_exec($db, "DELETE FROM m_subscriptions WHERE source_order_ref IN ('UP-SSSTART1','UP-SSSTART2')");
+foreach (['UP-SSSTART1' => 'captured', 'UP-SSSTART2' => 'unpaid'] as $ref => $paid) {
+    ss_exec($db, "INSERT INTO m_orders (ref,email,name,status,payment_status,payment_provider,total,currency,country_code,user_id) VALUES ('{$ref}','smartship-buyer@example.test','Smartship Buyer','".($paid === 'captured' ? 'paid' : 'reserved')."','{$paid}','paystack',40500,'NGN','NG','SS-BUYER')");
+    $oid = (int)$db->insert_id;
+    ss_exec($db, "INSERT INTO m_order_items (order_id,product_id,name,qty,price,is_sub) VALUES ({$oid},925001,'Smartship Bottle',2,20250,1)");
+}
+$started = smartship_start_from_order($db, 'UP-SSSTART1');
+$again = smartship_start_from_order($db, 'UP-SSSTART1');
+$startedRow = $started ? ss_sub($db, (int)$started) : [];
+ss_check('a paid checkout order with Smartship lines starts one Smartship, once', $started !== null && $again === null && (int)ss_scalar($db, "SELECT COUNT(*) FROM m_subscriptions WHERE source_order_ref='UP-SSSTART1'") === 1);
+ss_check('it renews in the interval on the saved card of the buyer\'s own account', ($startedRow['payment_method'] ?? '') === 'paystack' && substr((string)($startedRow['next_run_at'] ?? ''), 0, 10) === ss_d(28) && (int)ss_scalar($db, 'SELECT SUM(qty) FROM m_subscription_items WHERE subscription_id='.(int)$started) === 2);
+ss_check('an unpaid order starts nothing', smartship_start_from_order($db, 'UP-SSSTART2') === null);
 
 paystack_http_set(null);
 echo $failures === 0 ? "\nSMARTSHIP INTEGRATION PASS\n" : "\n{$failures} SMARTSHIP INTEGRATION FAILURE(S)\n";

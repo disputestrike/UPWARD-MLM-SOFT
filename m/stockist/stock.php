@@ -1,0 +1,4 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/_guard.php';$PTITLE='Stock on hand';$ACTIVE='business';$rows=stockist_inventory($stockistId);require __DIR__.'/../inc/header.php';
+?><main class="biz"><div class="wrap"><div class="biz-hero"><div><div class="eyebrow">Stockist panel</div><h1>Stock on hand</h1><p>Live stock held under your stockist account.</p></div></div><?php stockist_panel_nav('stock.php');?><section class="biz-panel"><table class="biz-table"><tr><th>Product</th><th>SKU</th><th class="biz-r">Qty</th></tr><?php if(!$rows):?><tr><td colspan="3" class="biz-empty">No stock has been credited yet.</td></tr><?php else:foreach($rows as$r):?><tr><td><?=esc($r['product_name']?:$r['product_id'])?></td><td><?=esc($r['sku']??'')?></td><td class="biz-r"><?=number_format((int)$r['qty'])?></td></tr><?php endforeach;endif;?></table></section></div></main><?php require __DIR__.'/../inc/footer.php'; ?>

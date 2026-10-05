@@ -784,3 +784,63 @@ function compensation_member_statement(mysqli $db, string $memberId, int $weeks 
     }
     return array_values($out);
 }
+
+/*
+ * Automatic weekly close (run by m/cron.d/20-compensation.php). Calculates the next week
+ * after the latest Upward 40 week, or the last completed week when none exist yet, once that
+ * week has ended. It never approves or posts: a person does that. Returns a log line.
+ */
+function compensation_v2_auto_close(mysqli $db, ?int $now = null): string
+{
+    $now ??= time();
+    $q = $db->query("SELECT period_ref,ends_at,status FROM m_compensation_periods WHERE period_ref LIKE 'WEEK2-%' ORDER BY ends_at DESC LIMIT 1");
+    $last = $q ? $q->fetch_assoc() : null;
+    if ($last) {
+        if (!in_array((string)$last['status'], ['posted', 'closed'], true)) return 'Weekly close: waiting for the week ending '.substr((string)$last['ends_at'], 0, 10).' to be approved and posted.';
+        $start = (string)$last['ends_at'];
+        $end = date('Y-m-d H:i:s', (int)strtotime($start) + 7 * 86400);
+    } else {
+        [$start, $end] = comp_last_completed_week($now);
+    }
+    if (strtotime($end) > $now) return 'Weekly close: the week ending '.substr($end, 0, 10).' has not ended yet.';
+    try {
+        $result = compensation_v2_calculate($db, $start, $end, 'system:weekly-close');
+        return 'Weekly close: calculated week ending '.substr($end, 0, 10).' ('.$result['award_count'].' awards, '.number_format((float)$result['gross_awards'], 2).' points) and waiting for approval.';
+    } catch (Throwable $error) {
+        return 'Weekly close: could not calculate the week ending '.substr($end, 0, 10).': '.$error->getMessage();
+    }
+}
+
+/* Activity reminders 7 and 2 days before a partner's active status lapses, once per cycle each. */
+function compensation_v2_activity_reminders(mysqli $db, ?int $now = null): int
+{
+    if (!function_exists('mail_enqueue')) return 0;
+    $now ??= time();
+    $rules = comp_rules_current($db);
+    $sent = 0;
+    $people = activity_distributors($db, true);
+    $cycle = (int)$rules['cycle_days'];
+    $from = date('Y-m-d H:i:s', $now - 2 * $cycle * 86400 - 86400);
+    $sales = activity_owned_sales($db, $from, date('Y-m-d H:i:s', $now + 1), date('Y-m-d H:i:s', $now + 1));
+    $byOwner = [];
+    foreach ($sales as $s) $byOwner[(string)$s['owner']][] = $s;
+    $contacts = [];
+    $q = $db->query("SELECT legacy_distributor_id id,canonical_email,display_name FROM m_people WHERE account_kind='distributor' AND status='active' AND canonical_email<>''");
+    if ($q) while ($r = $q->fetch_assoc()) $contacts[(string)$r['id']] = $r;
+    foreach ($people as $id => $person) {
+        if (!isset($contacts[$id]) || (string)$person['status'] !== 'active') continue;
+        $st = activity_status_from_sales($rules, $person, $byOwner[$id] ?? [], $now);
+        if (!$st['active'] || $st['pv'] + 0.0000001 >= $st['pv_required']) continue;
+        if (!in_array($st['days_left'], [7, 2], true)) continue;
+        $need = max(0.0, $st['pv_required'] - $st['pv']);
+        $name = (string)$contacts[$id]['display_name'];
+        $html = '<p>Hi '.esc($name !== '' ? $name : 'there').',</p>'
+            .'<p>You are active until <b>'.esc(date('j M Y', strtotime($st['active_until']))).'</b> — '.(int)$st['days_left'].' days from now.</p>'
+            .'<p>This cycle you have <b>'.esc(number_format($st['pv'], 0)).' of '.esc(number_format($st['pv_required'], 0)).' PV</b>. '
+            .'Another '.esc(number_format($need, 0)).' PV from your own or your customers\' orders keeps you active and earning.</p>'
+            .'<p><a href="'.esc(rtrim((string)(getenv('APP_URL') ?: ''), '/')).'/m/shop.php">Order now</a></p>';
+        $key = 'activity-reminder:'.$id.':'.$st['cycle_start'].':'.$st['days_left'];
+        if (mail_enqueue((string)$contacts[$id]['canonical_email'], $name, 'account_activity_reminder', 'Your Upward activity: '.(int)$st['days_left'].' days left', $html, $key)) $sent++;
+    }
+    return $sent;
+}

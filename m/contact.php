@@ -67,7 +67,7 @@ $topics = content_contact_topics();
 <style>
 .contact-grid{display:grid;grid-template-columns:minmax(240px,1fr) 2fr;gap:32px;max-width:1040px;align-items:start}
 .contact-card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:24px}
-.contact-card h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:1.3rem;color:var(--ink);margin-bottom:1rem}
+.contact-card h2{font-family:var(--font);font-weight:600;font-size:1.3rem;color:var(--ink);margin-bottom:1rem}
 .contact-line{display:flex;flex-direction:column;margin-bottom:.9rem;color:var(--ink);word-break:break-word}
 .contact-line span{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
 .contact-line a,.contact-note a{color:var(--forest);font-weight:600}

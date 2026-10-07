@@ -801,7 +801,7 @@ function bank_transfer_instructions_html(array $info, bool $showProofLink = true
   $rows[] = ['Amount to transfer', $info['amount_display']];
   $rows[] = ['Payment reference', $info['payment_reference']];
   $html = '<div class="ord-panel bt-panel" style="border:2px solid var(--forest);border-radius:16px;padding:22px;margin:0 0 18px;background:var(--paper)">'
-    .'<h3 style="font-family:\'Fraunces\';margin:0 0 .4rem">Pay by bank transfer</h3>';
+    .'<h3 style="font-family:\var(--font)\';margin:0 0 .4rem">Pay by bank transfer</h3>';
   if ($info['status'] === 'proof_submitted') {
     $html .= '<p style="margin:0 0 .8rem;color:var(--forest)"><b>We have your proof of payment.</b> We are checking it with the bank and will email you when the order is confirmed.</p>';
   } else {

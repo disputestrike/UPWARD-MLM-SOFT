@@ -48,7 +48,7 @@ require_once __DIR__.'/inc/header.php';
 <style>
 .amb-board{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .amb-cell{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;text-align:center}
-.amb-cell b{display:block;font-family:Fraunces,serif;font-size:1.7rem;color:var(--ink)}
+.amb-cell b{display:block;font-family:var(--font);font-size:1.7rem;color:var(--ink)}
 .amb-cell span{font-size:.74rem;color:var(--muted)}
 @media(max-width:760px){.amb-board{grid-template-columns:repeat(2,1fr)}}
 </style>

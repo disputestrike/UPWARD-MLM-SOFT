@@ -59,7 +59,7 @@ require_once __DIR__.'/inc/header.php';
 <?= content_body_css() ?>
 <style>
 .news-card{border-bottom:1px solid var(--line);padding:1.4rem 0}
-.news-card h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:1.45rem;margin:.2rem 0 .5rem}
+.news-card h2{font-family:var(--font);font-weight:600;font-size:1.45rem;margin:.2rem 0 .5rem}
 .news-card h2 a{color:var(--ink)}.news-card h2 a:hover{color:var(--forest)}
 .news-card p{color:#454f47;line-height:1.6}
 .news-more{display:inline-block;margin-top:.5rem;color:var(--forest);font-weight:600;font-size:.9rem}

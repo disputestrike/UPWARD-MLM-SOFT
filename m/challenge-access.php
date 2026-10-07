@@ -44,7 +44,7 @@ require_once __DIR__.'/inc/header.php';
       <div class="ch-tabs"><a class="<?= $mode==='join'?'on':'' ?>" href="?mode=join&amp;next=<?= urlencode($nextOk) ?>">Create pass</a><a class="<?= $mode==='signin'?'on':'' ?>" href="?mode=signin&amp;next=<?= urlencode($nextOk) ?>">Sign in</a></div>
       <?php if($err):?><div class="ch-alert bad"><?=esc($err)?></div><?php endif;?>
       <?php if($mode==='signin'):?>
-        <h2 style="font:500 2rem Fraunces,serif;margin-bottom:8px">Welcome back.</h2><p class="ch-muted" style="margin-bottom:22px">Sign in to continue your challenge.</p>
+        <h2 style="font:500 2rem var(--font);margin-bottom:8px">Welcome back.</h2><p class="ch-muted" style="margin-bottom:22px">Sign in to continue your challenge.</p>
         <form method="post">
           <input type="hidden" name="csrf" value="<?=csrf_token()?>"><input type="hidden" name="mode" value="signin"><input type="hidden" name="next" value="<?=esc($nextOk)?>">
           <div class="ch-field" style="margin-bottom:14px"><label>Email or username</label><input name="login" autocomplete="username" value="<?=esc($email)?>" required></div>
@@ -52,7 +52,7 @@ require_once __DIR__.'/inc/header.php';
           <button class="ch-btn dark" style="width:100%" type="submit">Sign in</button>
         </form>
       <?php else:?>
-        <h2 style="font:500 2rem Fraunces,serif;margin-bottom:8px">Create your free pass.</h2><p class="ch-muted" style="margin-bottom:22px">You can join whether or not you use Upward products.</p>
+        <h2 style="font:500 2rem var(--font);margin-bottom:8px">Create your free pass.</h2><p class="ch-muted" style="margin-bottom:22px">You can join whether or not you use Upward products.</p>
         <form method="post">
           <input type="hidden" name="csrf" value="<?=csrf_token()?>"><input type="hidden" name="mode" value="join"><input type="hidden" name="next" value="<?=esc($nextOk)?>">
           <div class="ch-form-grid">

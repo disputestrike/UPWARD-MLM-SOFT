@@ -54,7 +54,7 @@ if (admin_operator_auth_requested() && !admin_operator_auth_configured() && $err
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in · Upward Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,wght@0,400;0,600;0,700;0,800;1,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/m/inc/theme.css?v=<?= @filemtime(__DIR__.'/../inc/theme.css') ?>">
 </head><body class="adm adm-login">
 <div class="adm-login-wrap">

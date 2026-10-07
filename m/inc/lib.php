@@ -360,11 +360,12 @@ function storefront_cards(array $liveProducts){
   foreach($liveProducts as $candidate) if(!isset($shown[(int)$candidate['product_id']])) $cards[]=['entry'=>null,'row'=>$candidate];
   return $cards;
 }
-/* A labelled bottle drawn in the product's colour. Used until a real photo is uploaded, so
-   no product is ever shown with another product's picture. */
+/* A labelled bottle drawn in the product's colour, on a transparent background so it sits on
+   whatever tile it is placed on. Used until a real photo is uploaded, so no product is ever
+   shown with another product's picture. */
 function product_label_svg($name,$color,$detail=''){
   $color=preg_match('/^#[0-9a-fA-F]{6}$/',(string)$color)?$color:'#0b8fd6';$name=htmlspecialchars((string)$name,ENT_QUOTES|ENT_XML1,'UTF-8');
-  $svg="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 600'><rect width='480' height='600' fill='".ptint_hex($color,0.10)."'/>"
+  $svg="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 600'>"
      ."<rect x='178' y='92' width='124' height='56' rx='10' fill='#1d2730'/><rect x='140' y='140' width='200' height='360' rx='34' fill='#ffffff' stroke='".$color."' stroke-width='4'/>"
      ."<rect x='140' y='238' width='200' height='168' fill='".$color."'/><text x='240' y='292' text-anchor='middle' font-family='Arial,sans-serif' font-size='18' letter-spacing='4' fill='#ffffff'>UPWARD</text>"
      ."<text x='240' y='340' text-anchor='middle' font-family='Arial,sans-serif' font-size='26' font-weight='700' fill='#ffffff'>".$name."</text>"
@@ -378,14 +379,27 @@ function pphoto($p){
 function pcolor($p){ $entry=product_lineup_entry($p); return $entry?$entry['color']:'#0b8fd6'; }
 function ptint_hex($hex,$amt=0.12){ $hex=ltrim((string)$hex,'#'); if(strlen($hex)<6)$hex='c0392b'; $r=hexdec(substr($hex,0,2));$g=hexdec(substr($hex,2,2));$b=hexdec(substr($hex,4,2));
   $r=round($r*$amt+255*(1-$amt));$g=round($g*$amt+255*(1-$amt));$b=round($b*$amt+255*(1-$amt)); return sprintf('#%02x%02x%02x',$r,$g,$b); }
-/* A product card at the shopper's price: their country's currency, their price channel. */
+/* A product card at the shopper's price: their country's currency, their price channel.
+   Retail-store layout: photo on a light tile, a descriptive title, approved-review stars when
+   there are any, the live promo code, the price (a partner also sees retail struck through and
+   the PV), then Add to bag. Nothing on the card is invented: no counts, badges or ratings
+   that the catalogue and approved reviews do not hold. */
 function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=pcolor($p); $pt=ptint_hex($pc);
-  $unit=price_unit($p,price_channel_current());
-  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img src="'.pphoto($p).'" alt="'.$nm.'" loading="lazy"></a>'
-     .'<div class="pb"><a href="/m/product.php?id='.$id.'"><h3>'.$nm.'</h3></a>'
-     .'<div class="rate"><span style="color:var(--gold-d)">&#10003;</span> Review product details</div>'
-     .'<div class="price">'.esc(money_in($unit['local'],$unit['currency'])).(pricing_is_member_channel($unit['channel'])?' <small style="font-size:.7rem;font-weight:600;color:var(--forest)">Member price</small>':'').'</div>'
-     .'<a class="btn add" href="/m/add.php?id='.$id.'">Add to Bag</a></div></div>'; }
+  static $promo=false; if($promo===false) $promo=(function_exists('active_promo')&&storefront_enabled())?active_promo():null;
+  $unit=price_unit($p,price_channel_current()); $member=pricing_is_member_channel($unit['channel']);
+  $retail=$member?price_unit($p,'retail'):null;
+  $goal=product_goal($p); $goalLabel=$GLOBALS['GOAL_LABELS'][$goal]??'';
+  $pack=function_exists('product_is_pack')&&product_is_pack($p);
+  $title=$nm.($goalLabel!==''&&!$pack?', '.esc($goalLabel):'').(product_lineup_entry($p)?', 60 Capsules':'');
+  $rev=function_exists('reviews_summary')?reviews_summary($id):null;
+  $pv=(float)$unit['bv'];
+  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img src="'.pphoto($p).'" alt="'.$nm.'" loading="lazy">'.($pack?'<span class="pbadge">Pack</span>':'').'</a>'
+     .'<div class="pb"><a class="pname" href="/m/product.php?id='.$id.'"><h3>'.$title.'</h3></a>'
+     .($rev?'<div class="prev" title="'.esc(number_format($rev['avg'],1)).' out of 5"><span class="s" aria-hidden="true">'.str_repeat('&#9733;',max(0,min(5,(int)floor($rev['avg']+0.5)))).str_repeat('&#9734;',5-max(0,min(5,(int)floor($rev['avg']+0.5)))).'</span> '.(int)$rev['count'].($rev['count']===1?' review':' reviews').'</div>':'')
+     .($member&&$pv>0?'<div class="pmeta">'.esc(rtrim(rtrim(number_format($pv,2),'0'),'.')).' PV &middot; Brand Partner price</div>':'')
+     .($promo?'<div class="ppromo">'.esc($promo['label']).': code '.esc(strtoupper((string)$promo['code'])).'</div>':'')
+     .'<div class="price">'.esc(money_in($unit['local'],$unit['currency'])).($retail&&$retail['local']>$unit['local']?' <s>'.esc(money_in($retail['local'],$retail['currency'])).'</s>':'').'</div>'
+     .'<a class="btn add" href="/m/add.php?id='.$id.'">Add to bag</a></div></div>'; }
 
 $GOAL_LABELS=['pressure'=>'Healthy Blood Pressure','sugar'=>'Healthy Blood Sugar','heart'=>'Heart & Circulation','cellular'=>'Antioxidant Support','urinary'=>'Urinary Comfort','men'=>"Men's Vitality"];
 $GOAL_KW=['pressure'=>['pressbalance','blood pressure'],'sugar'=>['glucosemax','glucose','blood sugar'],'heart'=>['cardioflow','cardio','heart','circulation'],'cellular'=>['cellifeiq','cellife','antioxidant'],'urinary'=>['urobalance','urinary','bladder'],'men'=>['primemax',"men's"]];

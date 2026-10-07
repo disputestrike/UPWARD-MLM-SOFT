@@ -268,7 +268,7 @@ require_once __DIR__.'/inc/header.php';
     </div>
     <aside class="co-side">
       <div class="csum">
-        <h3 style="font-family:'Fraunces';font-weight:600;font-size:1.3rem;margin-bottom:1rem">Your order</h3>
+        <h3 style="font-family:var(--font);font-weight:600;font-size:1.3rem;margin-bottom:1rem">Your order</h3>
         <?php foreach ($items as $it): ?>
           <div class="acct-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= $it['sub']?' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>':'' ?></span><b><?= esc($fmt($it['line'])) ?></b></div>
         <?php endforeach; ?>

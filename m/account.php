@@ -150,12 +150,12 @@ require_once __DIR__.'/inc/header.php';
       <p style="color:var(--muted);font-size:.92rem;margin-bottom:.6rem">Your approved partner profile is active at a <b style="color:var(--forest)"><?= round(commission_rate()*100) ?>%</b> configured commission rate, subject to the current partner terms.</p>
       <div style="display:flex;align-items:center;justify-content:space-between;background:var(--forest);color:#fff;border-radius:12px;padding:.7rem 1rem;margin-bottom:.7rem">
         <span style="font-size:.82rem;opacity:.92">Wallet balance</span>
-        <b style="font-family:Fraunces,serif;font-size:1.4rem"><?= money($amb['available'] ?? 0) ?></b>
+        <b style="font-family:var(--font);font-size:1.4rem"><?= money($amb['available'] ?? 0) ?></b>
       </div>
       <div style="display:flex;gap:.5rem;margin-bottom:.7rem">
-        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.2rem;color:var(--ink)"><?= (int)$amb['referred'] ?></b><span style="font-size:.7rem;color:var(--muted)">referred</span></div>
-        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.2rem;color:var(--forest)"><?= money($amb['earned']) ?></b><span style="font-size:.7rem;color:var(--muted)">earned</span></div>
-        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.2rem;color:var(--clay)"><?= money($amb['pending']) ?></b><span style="font-size:.7rem;color:var(--muted)">pending</span></div>
+        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:var(--font);font-size:1.2rem;color:var(--ink)"><?= (int)$amb['referred'] ?></b><span style="font-size:.7rem;color:var(--muted)">referred</span></div>
+        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:var(--font);font-size:1.2rem;color:var(--forest)"><?= money($amb['earned']) ?></b><span style="font-size:.7rem;color:var(--muted)">earned</span></div>
+        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:var(--font);font-size:1.2rem;color:var(--clay)"><?= money($amb['pending']) ?></b><span style="font-size:.7rem;color:var(--muted)">pending</span></div>
       </div>
       <div class="reflink">
         <input id="refLink" value="<?= esc($refLink) ?>" readonly>

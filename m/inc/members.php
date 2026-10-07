@@ -1305,7 +1305,7 @@ function members_admin_styles(): string
         .'.mnode.root{border-color:var(--forest);box-shadow:0 0 0 2px rgba(10,90,60,.12)}'
         .'.mnode.off{opacity:.65}.mnode.open{border-style:dashed;color:var(--muted);background:transparent}'
         .'.mnode .ms{display:grid;grid-template-columns:1fr 1fr;gap:.1rem .4rem;margin-top:.3rem;text-align:left;color:var(--muted)}'
-        .'.mcard{width:86mm;height:54mm;border:1px solid #1d3b2f;border-radius:4mm;padding:5mm;box-sizing:border-box;font-family:Inter,Arial,sans-serif;color:#13261e;background:#fff;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}'
+        .'.mcard{width:86mm;height:54mm;border:1px solid #1d3b2f;border-radius:4mm;padding:5mm;box-sizing:border-box;font-family:var(--font);color:#13261e;background:#fff;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}'
         .'@media print{.adm-side,.adm-head,.mnoprint{display:none!important}.adm-main{padding:0!important;margin:0!important}body{background:#fff}}'
         .'</style>';
 }

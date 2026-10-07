@@ -268,22 +268,22 @@ function admin_head($title, $active=''){
      . '<meta name="viewport" content="width=device-width, initial-scale=1">'
      . '<title>'.$t.' · Upward Admin</title>'
      . '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-     . '<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">'
+     . '<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,wght@0,400;0,600;0,700;0,800;1,700&display=swap" rel="stylesheet">'
      . '<link rel="stylesheet" href="/m/inc/theme.css?v='.@filemtime(__DIR__.'/../inc/theme.css').'">'
      . '<style>'
-     . '.dsec-label{font-size:.7rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:1.4rem 0 .7rem}'
+     . '.dsec-label{font-size:1rem;color:var(--ink);font-weight:800;margin:1.4rem 0 .7rem}'
      . '.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}'
      . '.dstat{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px}'
-     . '.dlab{font-size:.72rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}'
-     . '.dval{font-family:Fraunces,serif;font-weight:600;font-size:1.85rem;color:var(--ink);line-height:1.1;margin-top:.2rem}'
-     . '.dsub{font-size:.74rem;color:var(--muted);margin-top:.2rem}'
+     . '.dlab{font-size:.86rem;color:var(--muted);font-weight:700}'
+     . '.dval{font-family:var(--font);font-weight:800;font-variant-numeric:tabular-nums;font-size:1.85rem;color:var(--ink);line-height:1.1;margin-top:.2rem}'
+     . '.dsub{font-size:.82rem;color:var(--muted);margin-top:.2rem}'
      . '.dcols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:1.6rem}@media(max-width:900px){.dcols{grid-template-columns:1fr}}'
      . '.dpanel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px}'
-     . '.dpanel h3{font-family:Fraunces,serif;font-weight:600;font-size:1.1rem;margin-bottom:.8rem;color:var(--ink)}'
+     . '.dpanel h3{font-family:var(--font);font-weight:800;font-size:1.1rem;margin-bottom:.8rem;color:var(--ink)}'
      . '.dtable{width:100%;border-collapse:collapse;font-size:.85rem}'
-     . '.dtable th{text-align:left;color:var(--muted);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;padding:.4rem .5rem;border-bottom:1px solid var(--line)}'
+     . '.dtable th{text-align:left;color:var(--muted);font-weight:700;font-size:.82rem;padding:.4rem .5rem;border-bottom:1px solid var(--line)}'
      . '.dtable td{padding:.5rem .5rem;border-bottom:1px solid var(--line);color:var(--ink);vertical-align:top}'
-     . '.dtable tr:last-child td{border-bottom:0}.dtable a{color:var(--forest);font-weight:600}'
+     . '.dtable tr:last-child td{border-bottom:0}.dtable a{color:var(--link);font-weight:700}'
      . '.asearch{display:flex;gap:.5rem;margin-bottom:1rem;max-width:460px;align-items:center}'
      . '.asearch input{flex:1;border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;font-family:inherit}'
      . '</style>'
@@ -291,10 +291,10 @@ function admin_head($title, $active=''){
   echo '<div class="adm-shell">';
   /* sidebar */
   echo '<aside class="adm-side">';
-  echo '<a class="adm-brand" href="/m/admin/dashboard.php"><span class="adm-mark">▲</span><span>UPWARD<small>Admin</small></span></a>';
+  echo '<a class="adm-brand" href="/m/admin/dashboard.php"><span class="adm-mark">&#9728;</span><span>Upward<small>Admin</small></span></a>';
   echo '<nav class="adm-nav">';
   foreach (a_nav_sections() as $section => $items) {
-    echo '<div class="adm-nav-section" style="font-size:.64rem;letter-spacing:.16em;text-transform:uppercase;opacity:.6;font-weight:700;margin:.9rem .8rem .3rem">'.esc($section).'</div>';
+    echo '<div class="adm-nav-section" style="font-size:.82rem;color:var(--muted);font-weight:800;margin:1rem .7rem .3rem">'.esc($section).'</div>';
     foreach ($items as $label => $meta) {
       $on = ($active === $meta[1]) ? ' class="on"' : '';
       echo '<a href="'.esc($meta[0]).'"'.$on.'>'.esc($label).'</a>';

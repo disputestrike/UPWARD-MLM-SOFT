@@ -32,7 +32,7 @@ $EMAIL = company_setting('support_email');
 </div></section>
 <?= content_body_css() ?>
 <style>
-.faq-group{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:1.4rem;color:var(--ink);margin:2rem 0 .8rem;scroll-margin-top:90px}
+.faq-group{font-family:var(--font);font-weight:600;font-size:1.4rem;color:var(--ink);margin:2rem 0 .8rem;scroll-margin-top:90px}
 .faq-item{border:1px solid var(--line);border-radius:12px;background:var(--paper);margin-bottom:.7rem}
 .faq-item summary{cursor:pointer;list-style:none;padding:1rem 1.2rem;font-weight:600;color:var(--ink);display:flex;justify-content:space-between;gap:1rem}
 .faq-item summary::-webkit-details-marker{display:none}

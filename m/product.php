@@ -1,7 +1,7 @@
-<?php $ACTIVE='shop'; require __DIR__.'/inc/header.php';
+<?php $ACTIVE='shop'; require_once __DIR__.'/inc/header.php';
 $p = product((int)($_GET['id'] ?? 0));
 if ($p && (($p['status'] ?? '1') === '0' || (float)$p['price'] <= 0 || strtolower(trim($p['product_name'])) === 'aa')) $p = null; // hidden/junk/unpriced -> treat as missing
-if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p style="margin:.6rem 0 1rem">It may have been removed or renamed.</p><a class="btn" href="/m/shop.php">Back to Shop</a></div></section>'; require __DIR__.'/inc/footer.php'; exit; }
+if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p style="margin:.6rem 0 1rem">It may have been removed or renamed.</p><a class="btn" href="/m/shop.php">Back to Shop</a></div></section>'; require_once __DIR__.'/inc/footer.php'; exit; }
 require_once __DIR__.'/inc/reviews.php';
 require_once __DIR__.'/inc/offers.php';
 $img = pphoto($p); $pts = (int)ppoints($p);
@@ -141,4 +141,4 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
   if(window.upwEvent) window.upwEvent('ViewContent',{product_id:<?= (int)$p['product_id'] ?>,value:<?= (float)$unit['local'] ?>,currency:<?= json_encode($unit['currency']) ?>});
 })();
 </script>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

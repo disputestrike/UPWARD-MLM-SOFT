@@ -27,6 +27,7 @@ The software is built and tested on branch `wave1-integration` (nothing is deplo
 | `COMMISSIONS_ENABLED=1` | Only after section 4 is done: posting weekly commissions |
 | `PAYOUTS_ENABLED=1` | Only after section 4 is done: paying commissions out |
 | `SUBSCRIPTIONS_ENABLED=1`, `SUBSCRIPTION_APPROVAL_REF`, `SUBSCRIPTION_PRICING_APPROVAL_REF` | Smartship stays off until the legal/pricing approval references are set |
+| `STOREFRONT_ENABLED=1`, `CHECKOUT_ENABLED=1`, `PRICING_APPROVAL_REF`, `FULFILLMENT_APPROVAL_REF`, `SHIPPING_FLAT_RATE` | The shop shows products and checkout opens only when all of these are set (the flat rate is the US-dollar fallback; countries use their own shipping) |
 - [ ] Railway volume mounted at `/var/www/data` so product photos and uploads survive deploys.
 - [ ] The live domain (upwardint.com) serves HTTPS; `APP_URL` matches it.
 

@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require __DIR__.'/_guard.php';
+require_once __DIR__.'/_guard.php';
 
 $message = '';
 $error = '';
@@ -33,7 +33,7 @@ $sales = array_slice(stockist_report_rows($db, $stockistId, 'sales', date('Y-m-d
 
 $PTITLE = 'Counter sales';
 $ACTIVE = 'business';
-require __DIR__.'/../inc/header.php';
+require_once __DIR__.'/../inc/header.php';
 ?>
 <main class="biz"><div class="wrap">
 <?php stockist_panel_top($stockist, 'sales.php', 'Counter sales', 'Record a walk-in sale from your stock. A Brand Partner who gives their ID pays the member price; everyone else pays retail.', $message, $error); ?>
@@ -82,4 +82,4 @@ require __DIR__.'/../inc/header.php';
   </section>
 </div>
 </div></main>
-<?php require __DIR__.'/../inc/footer.php'; ?>
+<?php require_once __DIR__.'/../inc/footer.php'; ?>

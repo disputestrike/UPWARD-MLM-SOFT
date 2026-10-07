@@ -6,7 +6,7 @@ declare(strict_types=1);
    the browser's word is never taken for it. The webhook settles the same payment if the
    customer never comes back, and whichever arrives second is a no-op. */
 $PTITLE = 'Payment';
-require __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/auth.php';
 require_once __DIR__.'/inc/payments.php';
 require_once __DIR__.'/inc/paystack.php';
 
@@ -74,7 +74,7 @@ if ($intent) {
         }
     }
 }
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <section><div class="wrap empty" style="max-width:640px">
   <h3><?= esc($title) ?></h3>
@@ -82,4 +82,4 @@ require __DIR__.'/inc/header.php';
   <?php if ($retry): ?><a class="btn btn-teal" href="/m/checkout.php">Back to checkout</a><?php endif; ?>
   <a class="btn btn-out" href="/m/shop.php">Continue shopping</a>
 </div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

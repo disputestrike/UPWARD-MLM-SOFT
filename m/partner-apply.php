@@ -1,6 +1,6 @@
 <?php
 $PTITLE = 'Apply to Upward Partners';
-require __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/auth.php';
 require_once __DIR__.'/inc/partners.php';
 require_login('/m/partner-apply.php');
 $user = current_user();
@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
 }
 
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Partners</div><h1>Upward partner application</h1></div></div>
 <section><div class="wrap" style="max-width:760px">
@@ -56,4 +56,4 @@ require __DIR__.'/inc/header.php';
     <?php endif; ?>
   </div>
 </div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

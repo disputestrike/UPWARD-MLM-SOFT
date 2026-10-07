@@ -9,7 +9,7 @@ $PDESC = 'Income disclosure statement for Upward Brand Partners.';
 $statement = content_income_statement_published((int)($_GET['id'] ?? 0));
 if (!$statement && (int)($_GET['id'] ?? 0) > 0) $statement = content_income_statement_published();
 $published = $statement ? content_income_statements_published() : [];
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 $legalName = company_setting('legal_name');
 $columns = content_income_columns();
 ?>
@@ -58,4 +58,4 @@ $columns = content_income_columns();
 </div></section>
 <?= content_body_css() ?>
 <style>.income-table th[scope=row]{font-weight:600;color:var(--ink)}.income-table td{white-space:nowrap}.income-table caption{caption-side:top;text-align:left;color:var(--muted);font-size:.85rem;margin-bottom:.4rem}.income-table thead th{background:var(--bone)}</style>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

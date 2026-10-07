@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require __DIR__.'/_guard.php';
+require_once __DIR__.'/_guard.php';
 
 $message = '';
 $error = '';
@@ -24,7 +24,7 @@ $orders = stockist_routed_orders($db, $stockistId, 150);
 
 $PTITLE = 'Orders & handover';
 $ACTIVE = 'business';
-require __DIR__.'/../inc/header.php';
+require_once __DIR__.'/../inc/header.php';
 ?>
 <main class="biz"><div class="wrap">
 <?php stockist_panel_top($stockist, 'orders.php', 'Orders & handover', 'Paid orders that buyers chose to collect from you. When the buyer arrives, send them a code, hand over the order, and enter the code they read back to you.', $message, $error); ?>
@@ -76,4 +76,4 @@ require __DIR__.'/../inc/header.php';
   </table>
 </section>
 </div></main>
-<?php require __DIR__.'/../inc/footer.php'; ?>
+<?php require_once __DIR__.'/../inc/footer.php'; ?>

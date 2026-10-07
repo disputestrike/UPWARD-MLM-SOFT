@@ -49,7 +49,7 @@ $summary = [
 $stateLabel = ['approved' => 'Approved', 'pending' => 'Waiting for review', 'rejected' => 'Not approved', 'none' => 'Not uploaded', 'superseded' => 'Replaced'];
 $unread = announcements_unread_count($db, $person);
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo support_business_styles();
 ?>
 <main class="biz"><div class="wrap">
@@ -93,4 +93,4 @@ echo support_business_styles();
   </section>
   <p style="margin-top:24px"><a href="/m/business-profile.php" style="color:var(--muted)">Next: your payout account</a></p>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

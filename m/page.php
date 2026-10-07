@@ -6,18 +6,18 @@ $page = $slug !== '' ? content_page_or_builtin($slug) : null;
 if (!$page) {
   http_response_code(404);
   $PTITLE = 'Page not found';
-  require __DIR__.'/inc/header.php';
+  require_once __DIR__.'/inc/header.php';
   ?>
   <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a></div><h1>Page not found</h1></div></div>
   <section><div class="wrap" style="max-width:820px;text-align:center">
     <p class="lead">This page is not published. Try the <a href="/m/faq.php" style="color:var(--forest);font-weight:600">FAQ</a> or <a href="/m/contact.php" style="color:var(--forest);font-weight:600">contact us</a>.</p>
   </div></section>
   <?php
-  require __DIR__.'/inc/footer.php';
+  require_once __DIR__.'/inc/footer.php';
   exit;
 }
 $PTITLE = $page['title'];
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / <?= esc($page['title']) ?></div><h1><?= esc($page['title']) ?></h1></div></div>
 <section><div class="wrap" style="max-width:820px">
@@ -27,4 +27,4 @@ require __DIR__.'/inc/header.php';
   </div>
 </div></section>
 <?= content_body_css() ?>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

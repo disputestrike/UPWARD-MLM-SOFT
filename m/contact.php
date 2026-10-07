@@ -19,7 +19,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 }
 $flash = '';
 if (isset($_GET['sent']) && !empty($_SESSION['m_contact_flash'])) { $flash = (string)$_SESSION['m_contact_flash']; unset($_SESSION['m_contact_flash']); }
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 if ($values['email'] === '' && is_array($cu) && !empty($cu['email'])) $values['email'] = (string)$cu['email'];
 if ($values['name'] === '' && is_array($cu)) $values['name'] = trim((string)($cu['first_name'] ?? '').' '.(string)($cu['last_name'] ?? ''));
 $legalName = company_setting('legal_name');
@@ -82,4 +82,4 @@ $topics = content_contact_topics();
 .contact-hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 @media(max-width:820px){.contact-grid,.contact-row{grid-template-columns:1fr}}
 </style>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

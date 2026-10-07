@@ -1,8 +1,8 @@
 <?php
 $PTITLE = 'My Account';
-require __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/auth.php';
 public_storefront_guard();
-require __DIR__.'/inc/orders.php';
+require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/commission.php';
 require_once __DIR__.'/inc/addresses.php';
 require_once __DIR__.'/inc/challenges.php';
@@ -51,12 +51,12 @@ $ol = orders_db();
 if ($ol) {
   $uid = (string)($cu['user_id'] ?? '');
   if ($uid !== '') {
-    $st = mysqli_prepare($ol, "select ref,total,status,created_at,is_subscription from m_orders where user_id=? order by id desc limit 8");
+    $st = mysqli_prepare($ol, "select ref,total,currency,status,created_at,is_subscription from m_orders where user_id=? order by id desc limit 8");
     if ($st) { mysqli_stmt_bind_param($st, 's', $uid); mysqli_stmt_execute($st); $res = mysqli_stmt_get_result($st); while ($r = mysqli_fetch_assoc($res)) $recentOrders[] = $r; }
   }
   if (!$recentOrders && !empty($cu['email'])) {
     $em = (string)$cu['email'];
-    $st = mysqli_prepare($ol, "select ref,total,status,created_at,is_subscription from m_orders where email=? order by id desc limit 8");
+    $st = mysqli_prepare($ol, "select ref,total,currency,status,created_at,is_subscription from m_orders where email=? order by id desc limit 8");
     if ($st) { mysqli_stmt_bind_param($st, 's', $em); mysqli_stmt_execute($st); $res = mysqli_stmt_get_result($st); while ($r = mysqli_fetch_assoc($res)) $recentOrders[] = $r; }
   }
   if ($uid !== '') {
@@ -75,7 +75,7 @@ $since = '';
 if (!empty($cu['registration_date'])) { $t = strtotime($cu['registration_date']); if ($t) $since = date('M Y', $t); }
 $welcome = isset($_GET['welcome']);
 $challengeEnrollment = challenges_enabled() ? challenge_current_enrollment($cu['user_id'] ?? '') : null;
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <div class="wrap acct-head">
   <h1><?= $welcome ? 'Welcome to Upward, '.esc($cu['first_name'] ?: 'friend').'!' : 'Hi, '.esc($cu['first_name'] ?: $name) ?></h1>
@@ -170,7 +170,7 @@ require __DIR__.'/inc/header.php';
         <?php foreach ($recentOrders as $o):
           $when = ''; if (!empty($o['created_at'])) { $t = strtotime($o['created_at']); if ($t) $when = date('M j, Y', $t); }
         ?>
-          <div class="acct-row"><span><a href="/m/order.php?ref=<?= rawurlencode($o['ref']) ?>" style="color:var(--forest);font-weight:600"><?= esc($o['ref']) ?></a><?= $when ? ' &middot; <span style="color:var(--muted)">'.esc($when).'</span>' : '' ?><?= !empty($o['is_subscription']) ? ' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>' : '' ?></span><b><?= money($o['total']) ?></b></div>
+          <div class="acct-row"><span><a href="/m/order.php?ref=<?= rawurlencode($o['ref']) ?>" style="color:var(--forest);font-weight:600"><?= esc($o['ref']) ?></a><?= $when ? ' &middot; <span style="color:var(--muted)">'.esc($when).'</span>' : '' ?><?= !empty($o['is_subscription']) ? ' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>' : '' ?></span><b><?= esc(money_in((float)$o['total'], (string)($o['currency'] ?? 'USD'))) ?></b></div>
         <?php endforeach; ?>
         <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.8rem" href="/m/reorder.php?ref=<?= rawurlencode($recentOrders[0]['ref']) ?>">Reorder last order</a>
       <?php else: ?>
@@ -185,4 +185,4 @@ require __DIR__.'/inc/header.php';
   </div>
   <p style="padding-bottom:60px"><a href="/m/logout.php" style="color:var(--muted)">Sign out</a></p>
 </div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

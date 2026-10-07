@@ -39,7 +39,7 @@ $tickets = support_tickets_for_person($db, $personRef, 100);
 $statusLabel = ['open' => 'With support', 'answered' => 'Support replied', 'closed' => 'Closed'];
 $unread = announcements_unread_count($db, $person);
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo support_business_styles();
 ?>
 <main class="biz"><div class="wrap">
@@ -76,4 +76,4 @@ echo support_business_styles();
   </div>
   <p style="margin-top:24px"><a href="/m/distributor.php" style="color:var(--muted)">Back to Business Center</a> &nbsp;&middot;&nbsp; Member <?= esc($memberId) ?></p>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

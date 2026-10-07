@@ -1,6 +1,6 @@
 <?php
 $PTITLE = 'Checkout';
-require __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/auth.php';
 public_storefront_guard();
 require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/pay.php';
@@ -174,7 +174,7 @@ $disc = $t['discount']; $ship = $t['shipping']; $grand = $t['total']; $code = $t
 $val = static function (string $key, string $default = '') { return isset($_POST[$key]) ? (string)$_POST[$key] : $default; };
 $selectedMethod = $val('method', $placeMethods[0]['method'] ?? '');
 $selectedFulfillment = $val('fulfillment', 'ship');
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/cart.php">Bag</a> / Checkout</div><h1>Checkout</h1></div></div>
 <section><div class="wrap">
@@ -313,4 +313,4 @@ if(window.paypal){paypal.Buttons({
 </script>
 <?php endif; ?>
 <script>if(window.upwEvent) window.upwEvent('BeginCheckout',{value:<?= (float)$grand ?>});</script>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

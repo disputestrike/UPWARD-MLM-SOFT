@@ -31,7 +31,7 @@ $activityLabel = static function (?array $activity): string {
     return '<span class="bo-pill bad">Not active</span><br><small>'.esc(number_format((float)$activity['pv'], 0)).' PV this cycle</small>';
 };
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo backoffice_styles();
 ?>
 <main class="bo"><div class="wrap">
@@ -88,4 +88,4 @@ echo backoffice_styles();
     <?php endif; ?>
   </section>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

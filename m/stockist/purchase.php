@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require __DIR__.'/_guard.php';
+require_once __DIR__.'/_guard.php';
 
 $message = '';
 $error = '';
@@ -50,7 +50,7 @@ $paystackOn = $currency !== '' && stockist_paystack_available($currency);
 
 $PTITLE = 'Buy stock';
 $ACTIVE = 'business';
-require __DIR__.'/../inc/header.php';
+require_once __DIR__.'/../inc/header.php';
 ?>
 <main class="biz"><div class="wrap">
 <?php stockist_panel_top($stockist, 'purchase.php', 'Buy stock from Upward', 'Order stock at the member price in '.($currency ?: 'your currency').'. Upward releases it to your stock once your payment is confirmed and the request is fulfilled.', $message, $error); ?>
@@ -138,4 +138,4 @@ require __DIR__.'/../inc/header.php';
   </section>
 </div>
 </div></main>
-<?php require __DIR__.'/../inc/footer.php'; ?>
+<?php require_once __DIR__.'/../inc/footer.php'; ?>

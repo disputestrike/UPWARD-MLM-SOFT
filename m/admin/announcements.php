@@ -1,5 +1,5 @@
 <?php
-require __DIR__.'/inc.php'; admin_guard();
+require_once __DIR__.'/inc.php'; admin_guard();
 /* Partner announcements: write, schedule, publish and archive notices for the Business Center,
    optionally only for Brand Partners at or above a rank, and see who has read each one. */
 if (!admin_role_allows(['marketing', 'admin'])) { http_response_code(403); exit('Marketing or admin role required.'); }

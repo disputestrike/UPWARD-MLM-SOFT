@@ -1,6 +1,6 @@
 <?php
 $PTITLE = 'Your Order';
-require __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/auth.php';
 require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/bank_transfer.php';
 require_once __DIR__.'/inc/person_auth.php';
@@ -20,9 +20,9 @@ $own = $order && (($custId !== '' && (string)$order['user_id'] === $custId)
     || ($custEmail !== '' && strcasecmp((string)$order['email'], $custEmail) === 0)
     || ($partnerId !== '' && (string)$order['user_id'] === $partnerId));
 if (!$order || !$own) {
-  require __DIR__.'/inc/header.php';
+  require_once __DIR__.'/inc/header.php';
   echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">We couldn\'t find that order on your account.</p><a class="btn" href="/m/account.php">Back to account</a></div></section>';
-  require __DIR__.'/inc/footer.php'; exit;
+  require_once __DIR__.'/inc/footer.php'; exit;
 }
 $q = mysqli_query($l, "select * from m_order_items where order_id=".(int)$order['id']); while ($r = mysqli_fetch_assoc($q)) $items[] = $r;
 $cur = (string)($order['currency'] ?: 'USD');
@@ -48,7 +48,7 @@ function track_url($carrier, $num){ $c=strtolower(trim($carrier)); $n=rawurlenco
   if(strpos($c,'dhl')!==false)  return "https://www.dhl.com/us-en/home/tracking.html?tracking-id=$n";
   return "https://www.google.com/search?q=".rawurlencode($carrier.' tracking '.$num); }
 $when = !empty($order['created_at']) ? date('M j, Y', strtotime($order['created_at'])) : '';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <style>
 .ord-wrap{max-width:880px;margin:0 auto;padding:30px 20px 70px}
@@ -121,4 +121,4 @@ require __DIR__.'/inc/header.php';
     <p style="color:var(--muted);font-size:.88rem;margin-top:.6rem">Receipt for <?= esc($order['email']) ?>. Questions? Reply to your confirmation email or visit support.</p>
   </div>
 </div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

@@ -41,7 +41,7 @@ $kyc = function_exists('kyc_status') ? kyc_status($db, $personRef) : null;
 $kycLabel = ['approved' => 'Approved', 'pending' => 'Being reviewed', 'rejected' => 'Needs a new document', 'none' => 'Not started'];
 $payout = function_exists('payout_profile_verified') ? payout_profile_verified($db, $personRef) : null;
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo backoffice_styles();
 ?>
 <main class="bo"><div class="wrap">
@@ -95,4 +95,4 @@ echo backoffice_styles();
     </div>
   </div>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

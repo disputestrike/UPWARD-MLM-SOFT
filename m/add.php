@@ -1,8 +1,8 @@
 <?php
 /* Add / remove items in the modern store's session cart, then redirect. */
-require __DIR__.'/inc/auth.php';          // session + current_user (for abandoned-cart snapshots)
+require_once __DIR__.'/inc/auth.php';          // session + current_user (for abandoned-cart snapshots)
 public_storefront_guard();
-@include __DIR__.'/inc/mailer.php';
+@include_once __DIR__.'/inc/mailer.php';
 @include_once __DIR__.'/inc/offers.php';  // promo_lookup() for admin-managed codes
 $cart = $_SESSION['mcart'] ?? [];
 

@@ -1,8 +1,8 @@
 <?php
 /* Email verification confirm page (double opt-in). /m/verify.php?e=email&t=token */
 $PTITLE = 'Verify Email';
-require __DIR__.'/inc/auth.php';
-require __DIR__.'/inc/mailer.php';
+require_once __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/mailer.php';
 $e = strtolower(trim($_GET['e'] ?? '')); $t = trim($_GET['t'] ?? ''); $ok = false;
 $l = db();
 if ($l && $e !== '' && $t !== '') {
@@ -15,7 +15,7 @@ if ($l && $e !== '' && $t !== '') {
     }
   }
 }
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <section><div class="wrap empty" style="padding:80px 20px;text-align:center;max-width:540px;margin:0 auto">
   <?php if ($ok): ?>
@@ -29,4 +29,4 @@ require __DIR__.'/inc/header.php';
     <a class="btn btn-out" href="/m/login.php">Sign in</a>
   <?php endif; ?>
 </div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

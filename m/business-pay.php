@@ -21,12 +21,12 @@ if (!$enrollment || (!$isOwner && !$isSponsor)) {
     if (!$person && $linkSignature === '') { header('Location: /m/business-login.php'); exit; }
     http_response_code(404);
     $ACTIVE = 'business';
-    require __DIR__.'/inc/header.php';
+    require_once __DIR__.'/inc/header.php';
     echo backoffice_styles();
     echo '<main class="bo"><div class="wrap">'.backoffice_top('Pack payment').($person ? backoffice_nav('enroll', $person) : '')
         .'<div class="bo-err" role="alert">This payment page is not available. The link may have expired: sign in to the Business Center to pay for your pack, or ask your sponsor for a new link.</div>'
         .'<a class="btn btn-out" href="/m/business-login.php">Business Center sign-in</a></div></main>';
-    require __DIR__.'/inc/footer.php';
+    require_once __DIR__.'/inc/footer.php';
     exit;
 }
 $actor = $isOwner ? ($me !== '' ? 'partner:'.$me : 'pay-link:'.(string)$enrollment['member_id']) : 'sponsor:'.$me;
@@ -70,7 +70,7 @@ $eventLabels = ['enrolled' => 'Enrolled', 'reserved' => 'Pack order reserved', '
     'paystack_failed_to_start' => 'Card payment could not start', 'paid' => 'Paid', 'reservation_replaced' => 'Reservation replaced by the card payment',
     'reservation_cancel_failed' => 'Reservation could not be cancelled', 'reservation_lapsed' => 'Reservation released', 'duplicate_payment' => 'Paid twice: support will refund one'];
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo backoffice_styles();
 ?>
 <main class="bo"><div class="wrap">
@@ -135,4 +135,4 @@ echo backoffice_styles();
   <?php endif; ?>
   <?php if (!$person): ?><p class="bo-muted bo-small">Already activated your Business Center? <a href="/m/business-login.php">Sign in</a> to see your orders and team.</p><?php endif; ?>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

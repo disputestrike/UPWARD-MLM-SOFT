@@ -1,5 +1,5 @@
 <?php
-require __DIR__.'/inc/auth.php';   // pulls lib.php (db/products/$LINES) + session
+require_once __DIR__.'/inc/auth.php';   // pulls lib.php (db/products/$LINES) + session
 global $LINES;
 $key = $_GET['line'] ?? '';
 if (!isset($LINES[$key])) { header('Location: /m/shop.php'); exit; }
@@ -14,7 +14,7 @@ $BEN = [
   'shysh'    => [['A considered extension','We are exploring a future bodywear line within the broader Upward family.'],['Comfort matters','Fit, material, sizing, and care information must be clear before launch.'],['No launch shortcuts','Products become saleable only after their quality and content evidence is approved.']],
 ];
 $bens = $BEN[$key] ?? [['Clear choices','Straightforward information.'],['Made for routines','A practical everyday experience.'],['Feel the lift','Less overwhelm, more momentum.']];
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <section class="line-hero<?= $L['soon']?' is-soon':'' ?>" style="--la:<?= esc($L['accent']) ?>;--lad:<?= esc($L['accentd']) ?>;--lt:<?= esc($L['tint']) ?>">
   <div class="wrap line-hero-in">
@@ -73,4 +73,4 @@ require __DIR__.'/inc/header.php';
   </div>
   <div class="revive-stat"><b>FEEL<br>THE LIFT</b><span>clearer choices<br>stronger routines</span></div>
 </div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

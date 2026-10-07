@@ -10,7 +10,7 @@ $month = preg_match('/^\d{4}-\d{2}$/', (string)($_GET['month'] ?? '')) ? (string
 $error = '';
 try { $cal = backoffice_calendar($db, $person, $month); } catch (Throwable $e) { $cal = null; $error = 'The calendar cannot be shown right now. Please try again shortly.'; }
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo backoffice_styles();
 ?>
 <main class="bo"><div class="wrap">
@@ -57,4 +57,4 @@ echo backoffice_styles();
     </section>
   <?php endif; ?>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

@@ -1,7 +1,7 @@
 <?php
 /* One-click reorder — rebuild the cart from a past order's items, then go to the cart. */
-require __DIR__.'/inc/auth.php';
-require __DIR__.'/inc/orders.php';
+require_once __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/orders.php';
 require_login('/m/account.php');
 $cu = current_user();
 $ref = $_GET['ref'] ?? '';

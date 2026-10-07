@@ -29,7 +29,7 @@ $defaultCountry = function_exists('country_default') ? (string)country_default()
 
 $PTITLE = 'Become a stockist';
 $ACTIVE = 'business';
-require __DIR__.'/../inc/header.php';
+require_once __DIR__.'/../inc/header.php';
 ?>
 <main class="biz"><div class="wrap">
   <div class="biz-hero">
@@ -74,4 +74,4 @@ require __DIR__.'/../inc/header.php';
     <?php endif; ?>
   </section>
 </div></main>
-<?php require __DIR__.'/../inc/footer.php'; ?>
+<?php require_once __DIR__.'/../inc/footer.php'; ?>

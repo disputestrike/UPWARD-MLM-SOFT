@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $single = count($allowed) === 1 ? reset($allowed) : null;
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <section><div class="wrap" style="max-width:760px">
   <h1>Submit payment proof</h1>
@@ -109,4 +109,4 @@ require __DIR__.'/inc/header.php';
     <?php endif; ?>
   <?php endif; ?>
 </div></section>
-<?php require __DIR__.'/inc/footer.php';
+<?php require_once __DIR__.'/inc/footer.php';

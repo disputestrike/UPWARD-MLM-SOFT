@@ -9,7 +9,7 @@ $person = business_current_person();
 $db = db();
 $card = backoffice_id_card($db, $person);
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo backoffice_styles();
 ?>
 <style>
@@ -47,4 +47,4 @@ echo backoffice_styles();
     <p class="bo-muted bo-small bo-noprint">Your card shows your current title. Print a new one after a promotion.</p>
   <?php endif; ?>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

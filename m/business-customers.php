@@ -20,7 +20,7 @@ $list = ['rows' => [], 'total' => 0, 'page' => 1, 'pages' => 1];
 try { $list = backoffice_customers($db, $memberId, $page, 25); } catch (Throwable $e) { $error = 'Your customers cannot be loaded right now. Please try again shortly.'; }
 $link = function_exists('pricing_referral_link') ? pricing_referral_link($memberId) : '';
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo backoffice_styles();
 ?>
 <main class="bo"><div class="wrap">
@@ -60,4 +60,4 @@ echo backoffice_styles();
     <?php endif; ?>
   </section>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

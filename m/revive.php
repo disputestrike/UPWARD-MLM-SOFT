@@ -7,7 +7,7 @@ if (!impact_program_enabled()) {
   exit;
 }
 $ACTIVE = 'revive'; $PTITLE = 'Upward Revive — Every Order Gives Back';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <section class="revive-hero">
   <div class="wrap revive-hero-in">
@@ -52,4 +52,4 @@ require __DIR__.'/inc/header.php';
   <p>Every bottle is a small act of good. Start your ritual today.</p>
   <a class="btn btn-wt" href="/m/collection.php?line=capsules">Shop Upward</a>
 </div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

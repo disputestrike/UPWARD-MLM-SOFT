@@ -4,8 +4,8 @@ require_once __DIR__.'/inc.php';
 admin_guard();
 
 $capturedOrders = (int)a_scalar("SELECT COUNT(*) FROM m_orders WHERE payment_status='captured' AND amount_captured>0");
-$capturedRevenue = (float)a_scalar("SELECT COALESCE(SUM(amount_captured),0) FROM m_orders WHERE payment_status='captured'");
-$refunds = (float)a_scalar("SELECT COALESCE(SUM(amount_refunded),0) FROM m_orders");
+$capturedRevenue = (float)a_scalar("SELECT COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) FROM m_orders WHERE payment_status='captured'");
+$refunds = (float)a_scalar("SELECT COALESCE(SUM(amount_refunded/NULLIF(sales_rate,0)),0) FROM m_orders");
 $marketable = (int)a_scalar("SELECT COUNT(*) FROM m_crm_contacts WHERE consent_status='granted' AND suppressed=0");
 $customers = (int)a_scalar("SELECT COUNT(*) FROM m_crm_contacts WHERE paid_order_count>0");
 $emailQueued = (int)a_scalar("SELECT COUNT(*) FROM m_email_queue WHERE status IN ('queued','processing')");
@@ -37,7 +37,7 @@ $secondPurchaseRate = $eligible > 0 ? 100 * $repeated / $eligible : 0.0;
 $recent = a_rows("SELECT ref,total,currency,payment_status,status,created_at
   FROM m_orders ORDER BY id DESC LIMIT 8");
 $channels = a_rows("SELECT COALESCE(NULLIF(utm_source,''),'direct') source,
-    COUNT(*) orders,COALESCE(SUM(amount_captured),0) revenue
+    COUNT(*) orders,COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) revenue
   FROM m_orders WHERE payment_status='captured'
   GROUP BY COALESCE(NULLIF(utm_source,''),'direct') ORDER BY revenue DESC LIMIT 8");
 $journeys = a_rows("SELECT program_key,program_version,status,COUNT(*) contacts
@@ -59,7 +59,7 @@ admin_pagehead('Plan A dashboard','One audience, one evidence gate, one primary 
 <div class="dgrid">
   <?php dcard('60-day second purchase', number_format($secondPurchaseRate,1).'%', $repeated.' of '.$eligible.' eligible customers · internal scale gate 35%'); ?>
   <?php dcard('Captured orders', number_format($capturedOrders)); ?>
-  <?php dcard('Captured revenue', money($capturedRevenue)); ?>
+  <?php dcard('Captured revenue (US$ value)', money($capturedRevenue)); ?>
   <?php dcard('Refunded', money($refunds)); ?>
   <?php dcard('Marketable contacts', number_format($marketable), $customers.' captured-order customers'); ?>
   <?php dcard('Email outbox', number_format($emailQueued), $emailFailed.' terminal failures'); ?>

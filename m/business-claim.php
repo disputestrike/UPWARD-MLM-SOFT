@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $token !== '') {
   elseif (!rate_limit(rate_key('business-claim'), 4, 3600)) $error = 'Too many requests. Please wait before retrying.';
   else { business_claim_request((string)($_POST['member_id'] ?? ''), (string)($_POST['email'] ?? '')); $sent = true; }
 }
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <section class="auth-section"><div class="auth-wrap"><div class="auth-card">
 <?php if($token!==''): ?>
@@ -37,4 +37,4 @@ require __DIR__.'/inc/header.php';
   </form>
 <?php endif; ?>
 </div><aside class="auth-aside"><div class="eyebrow">No destructive merge</div><h2>Your account stays yours.</h2><ul><li><span class="ck">&#10003;</span> Email ownership is verified</li><li><span class="ck">&#10003;</span> Customer and Brand Partner profiles are not silently combined</li><li><span class="ck">&#10003;</span> Original member ID and tree position remain unchanged</li></ul></aside></div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

@@ -1,7 +1,7 @@
 <?php
 $PTITLE = 'Thank You';
-require __DIR__.'/inc/auth.php';
-require __DIR__.'/inc/orders.php';
+require_once __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/offers.php';
 require_once __DIR__.'/inc/track_php.php';
 require_once __DIR__.'/inc/partners.php';
@@ -15,7 +15,7 @@ if ($ref && $l) {
   $order = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
   if ($order) { $q = mysqli_query($l, "select * from m_order_items where order_id=".(int)$order['id']); while ($r = mysqli_fetch_assoc($q)) $items[] = $r; }
 }
-if (!$order) { require __DIR__.'/inc/header.php'; echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">We couldn\'t find that order.</p><a class="btn" href="/m/shop.php">Continue shopping</a></div></section>'; require __DIR__.'/inc/footer.php'; exit; }
+if (!$order) { require_once __DIR__.'/inc/header.php'; echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">We couldn\'t find that order.</p><a class="btn" href="/m/shop.php">Continue shopping</a></div></section>'; require_once __DIR__.'/inc/footer.php'; exit; }
 $cu = current_user();
 /* Only reveal full order PII to the person who placed it (just-checked-out session) or the
    logged-in owner — order refs are short and must not leak email/name/items to anyone. */
@@ -29,9 +29,9 @@ $cur = (string)($order['currency'] ?: 'USD');
 $fmt = static function ($amount) use ($cur) { return money_in((float)$amount, $cur); };
 if (!$owns) {
   http_response_code(404);
-  require __DIR__.'/inc/header.php';
+  require_once __DIR__.'/inc/header.php';
   echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">Sign in to the account that placed the order to view it.</p><a class="btn" href="/m/login.php">Sign in</a></div></section>';
-  require __DIR__.'/inc/footer.php'; exit;
+  require_once __DIR__.'/inc/footer.php'; exit;
 }
 $partnerProfile = $cu ? partner_profile_for_user($cu['user_id'] ?? '') : null;
 $refLink = $partnerProfile ? canonical_base_url().'/m/register.php?ref='.rawurlencode($partnerProfile['partner_ref']) : '';
@@ -44,7 +44,7 @@ if ($paid) @track_server('Purchase', [
   'email'          => $order['email'],
   'transaction_id' => $order['ref'],
 ]);
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <section class="ty-hero"><div class="wrap">
   <div class="ty-check">&#10003;</div>
@@ -98,4 +98,4 @@ require __DIR__.'/inc/header.php';
 <script>
   <?php if ($paid): ?>if (window.upwEvent) upwEvent('Purchase', { value: <?= (float)$order['total'] ?>, currency: <?= json_encode($cur) ?>, transaction_id: <?= json_encode($order['ref']) ?>, num_items: <?= count($items) ?> });<?php endif; ?>
 </script>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

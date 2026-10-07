@@ -5,6 +5,12 @@ require_once __DIR__.'/inc/auth.php';
 $PTITLE = isset($GOAL_LABELS[$goal]) ? $GOAL_LABELS[$goal].' Supplements' : 'Shop Upward Supplements';
 $PDESC = 'Explore the Upward supplement collection by goal, with current pricing and direct add-to-bag actions when ordering is available.';
 $all = products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by price desc ");
+/* The launch line first in its set order, then packs, then anything else (dearest first). */
+$lineupOrder = array_flip(array_map(static fn($e) => strtolower($e['name']), product_lineup()));
+usort($all, static function ($x, $y) use ($lineupOrder) {
+  $rank = static function ($p) use ($lineupOrder) { $entry = product_lineup_entry($p); if ($entry) return $lineupOrder[strtolower($entry['name'])]; return (function_exists('product_is_pack') && product_is_pack($p)) ? 100 : 200; };
+  return [$rank($x), -(float)$x['price']] <=> [$rank($y), -(float)$y['price']];
+});
 $items = $all;
 if(isset($GOAL_LABELS[$goal])){
   $items=array_values(array_filter($all,function($product)use($goal){ return product_goal($product)===$goal; }));
@@ -15,7 +21,7 @@ foreach($all as $product){ $entry=product_lineup_entry($product); if($entry)$liv
 $previewItems=array_values(array_filter(product_lineup(),function($entry)use($goal,$liveSkus){
   return !isset($liveSkus[$entry['sku']]) && ($goal===''||$entry['goal']===$goal);
 }));
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 
 <main>
@@ -67,4 +73,4 @@ require __DIR__.'/inc/header.php';
   </div></section>
 </main>
 
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

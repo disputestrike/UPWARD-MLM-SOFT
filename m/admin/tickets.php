@@ -1,5 +1,5 @@
 <?php
-require __DIR__.'/inc.php'; admin_guard();
+require_once __DIR__.'/inc.php'; admin_guard();
 /* Support tickets: queue with filters and assignment, threaded replies with private
    attachments and internal notes, close / reopen. Settings (admin role only) at the bottom. */
 if (!admin_role_allows(['support', 'admin'])) { http_response_code(403); exit('Support or admin role required.'); }

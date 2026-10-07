@@ -3,7 +3,7 @@
    (php m/cron.php) or via authenticated HTTP POST. Generates lifecycle jobs
    (abandoned-cart always; replenishment/win-back when LIFECYCLE_SCANS=1) and
    sends everything queued via Resend. Safe to run repeatedly (idempotent). */
-require __DIR__.'/inc/mailer.php';
+require_once __DIR__.'/inc/mailer.php';
 require_once __DIR__.'/inc/pay.php';
 require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/payments.php';

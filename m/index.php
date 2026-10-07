@@ -2,7 +2,7 @@
 $ACTIVE = 'home';
 $PTITLE = 'Supplements for Everyday Wellness';
 $PDESC = 'Upward makes six focused supplements: PressBalance, GlucoseMax, CardioFlow, CellifeIQ, UroBalance and PrimeMax. One outcome each, one standard in every country.';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/reviews.php';
 
 /* The grid: the launch line in order, then any other published product (see storefront_cards). */
@@ -206,4 +206,4 @@ $challengeJoin = challenge_enrollment_enabled()
 })();
 </script>
 
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

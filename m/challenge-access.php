@@ -30,7 +30,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     }
   }
 }
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <main class="ch-shell ch-access"><div class="ch-wrap">
   <div class="ch-access-grid">
@@ -68,4 +68,4 @@ require __DIR__.'/inc/header.php';
     </section>
   </div>
 </div></main>
-<?php require __DIR__.'/inc/footer.php';?>
+<?php require_once __DIR__.'/inc/footer.php';?>

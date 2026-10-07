@@ -10,7 +10,7 @@ if ($slug !== '' && !$post) http_response_code(404);
 if ($post) {
   $PTITLE = $post['title'];
   if (trim((string)$post['summary']) !== '') $PDESC = (string)$post['summary'];
-  require __DIR__.'/inc/header.php';
+  require_once __DIR__.'/inc/header.php';
   ?>
   <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / <a href="/m/news.php">News</a></div><h1><?= esc($post['title']) ?></h1></div></div>
   <section><div class="wrap" style="max-width:780px">
@@ -24,7 +24,7 @@ if ($post) {
   <?= content_body_css() ?>
   <style>.news-lead{font-size:1.12rem;color:var(--ink)}</style>
   <?php
-  require __DIR__.'/inc/footer.php';
+  require_once __DIR__.'/inc/footer.php';
   exit;
 }
 
@@ -35,7 +35,7 @@ $pageNo = max(1, min($pages, (int)($_GET['page'] ?? 1)));
 $posts = content_news_published($perPage, ($pageNo - 1) * $perPage);
 $PTITLE = 'News';
 $PDESC = 'News and announcements from Upward International LLC.';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / News</div><h1>News</h1></div></div>
 <section><div class="wrap" style="max-width:780px">
@@ -64,4 +64,4 @@ require __DIR__.'/inc/header.php';
 .news-card p{color:#454f47;line-height:1.6}
 .news-more{display:inline-block;margin-top:.5rem;color:var(--forest);font-weight:600;font-size:.9rem}
 </style>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

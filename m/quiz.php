@@ -1,5 +1,5 @@
 <?php
-require __DIR__.'/inc/auth.php';                 // session + db/esc/money + csrf + $GOAL_*
+require_once __DIR__.'/inc/auth.php';                 // session + db/esc/money + csrf + $GOAL_*
 public_storefront_guard();
 require_once __DIR__.'/inc/quiz_engine.php';      // quiz_recommend()
 @include_once __DIR__.'/inc/mailer.php';          // queue_welcome() (optional)
@@ -68,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ---------------------------------------------------------------------------- */
 $PTITLE = 'Find My Routine — 60-Second Quiz';
 $ACTIVE = '';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 
 /* Steps the goal choices come straight from $GOAL_LABELS (single source of truth). */
 $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'=>'&#127769;','joints'=>'&#129460;','immunity'=>'&#128737;','focus'=>'&#127919;','reset'=>'&#128260;'];
@@ -176,7 +176,7 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
         <!-- primary -->
         <article class="qr-card qr-primary" id="qrPrimary" hidden>
           <div class="qr-flag">Start here</div>
-          <a class="qr-pic" id="qrPriLink" href="#"><img id="qrPriImg" src="" alt="" loading="lazy"></a>
+          <a class="qr-pic" id="qrPriLink" href="#"><img id="qrPriImg" alt="" loading="lazy"></a>
           <div class="qr-body">
             <h3 id="qrPriName"></h3>
             <div class="qr-price" id="qrPriPrice"></div>
@@ -188,7 +188,7 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
         <!-- bundle alternative -->
         <article class="qr-card qr-bundle" id="qrBundle" hidden>
           <div class="qr-flag qr-flag-alt">Complete routine</div>
-          <a class="qr-pic" id="qrBunLink" href="#"><img id="qrBunImg" src="" alt="" loading="lazy"></a>
+          <a class="qr-pic" id="qrBunLink" href="#"><img id="qrBunImg" alt="" loading="lazy"></a>
           <div class="qr-body">
             <h3 id="qrBunName"></h3>
             <div class="qr-price" id="qrBunPrice"></div>
@@ -333,4 +333,4 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
   paint(); // initial
 })();
 </script>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

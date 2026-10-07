@@ -6,7 +6,7 @@ declare(strict_types=1);
    the browser return, exactly once; refund events confirm or flag refunds; anything else is
    recorded and ignored. Responds 200 unless the event should be retried (500) or is not
    authentic (401). */
-require __DIR__.'/inc/lib.php';
+require_once __DIR__.'/inc/lib.php';
 require_once __DIR__.'/inc/payments.php';
 require_once __DIR__.'/inc/paystack.php';
 

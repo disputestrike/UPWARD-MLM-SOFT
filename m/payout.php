@@ -1,6 +1,6 @@
 <?php
 $PTITLE = 'Cash Out';
-require __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/auth.php';
 public_storefront_guard();
 require_once __DIR__.'/inc/commission.php';
 if (!payouts_enabled()) {
@@ -58,7 +58,7 @@ if ($l && ($st = mysqli_prepare($l, "SELECT amount,status,paypal_email,created_a
   mysqli_stmt_bind_param($st, 's', $uid); mysqli_stmt_execute($st); $res = mysqli_stmt_get_result($st);
   while ($r = mysqli_fetch_assoc($res)) $rows[] = $r;
 }
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/account.php">My Account</a> / Cash out</div><h1>Cash out your rewards</h1></div></div>
 <section><div class="wrap">
@@ -96,4 +96,4 @@ require __DIR__.'/inc/header.php';
     </div>
   </div>
 </div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

@@ -15,7 +15,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     $err=$text;
   }
 }
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <main class="ch-shell ch-dashboard"><div class="ch-wrap" style="max-width:880px">
   <div class="ch-top"><div><div class="ch-eyebrow" style="color:var(--ch-orange)">Join free</div><h1><?=esc($template['title'])?></h1><p><?=esc($template['summary'])?></p></div></div>
@@ -39,4 +39,4 @@ require __DIR__.'/inc/header.php';
     </aside>
   </div>
 </div></main>
-<?php require __DIR__.'/inc/footer.php';?>
+<?php require_once __DIR__.'/inc/footer.php';?>

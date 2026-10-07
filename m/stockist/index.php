@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require __DIR__.'/_guard.php';
+require_once __DIR__.'/_guard.php';
 
 $inventory = stockist_inventory($db, $stockistId);
 $unitsOnHand = array_sum(array_map(static fn(array $row): int => (int)$row['qty'], $inventory));
@@ -16,7 +16,7 @@ foreach ($recentSales as $sale) $salesByCurrency[$sale['currency']] = ($salesByC
 
 $PTITLE = 'Stockist panel';
 $ACTIVE = 'business';
-require __DIR__.'/../inc/header.php';
+require_once __DIR__.'/../inc/header.php';
 ?>
 <main class="biz"><div class="wrap">
 <?php stockist_panel_top($stockist, 'index.php', 'Stockist panel', 'Your stock, the orders buyers collect from you, and your sales.'); ?>
@@ -56,4 +56,4 @@ require __DIR__.'/../inc/header.php';
   </section>
 </div>
 </div></main>
-<?php require __DIR__.'/../inc/footer.php'; ?>
+<?php require_once __DIR__.'/../inc/footer.php'; ?>

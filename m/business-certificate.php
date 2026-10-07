@@ -10,7 +10,7 @@ $requested = isset($_GET['rank']) && ctype_digit((string)$_GET['rank']) ? (int)$
 $error = '';
 try { $result = backoffice_certificate($db, $person, $requested); } catch (Throwable $e) { $result = ['allowed' => false, 'reason' => 'Your certificate cannot be prepared right now. Please try again shortly.', 'titles' => []]; }
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo backoffice_styles();
 ?>
 <style>
@@ -39,4 +39,4 @@ echo backoffice_styles();
     </div>
   <?php endif; ?>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

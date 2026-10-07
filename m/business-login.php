@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $error = $message;
   }
 }
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <section class="auth-section"><div class="auth-wrap"><div class="auth-card">
   <div class="eyebrow">Brand Partner access</div><h1>Upward Business Center</h1>
@@ -31,4 +31,4 @@ require __DIR__.'/inc/header.php';
   <li><span class="ck">&#10003;</span> Historical orders, PV/BV, ranks, wallets, and closes</li>
   <li><span class="ck">&#10003;</span> New immutable weekly statements and refund protection</li>
 </ul></aside></div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

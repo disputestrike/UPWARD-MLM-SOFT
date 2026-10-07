@@ -302,6 +302,9 @@ footer .footer-tag{color:#aab8b0}
   .subbar .wrap{height:auto;min-height:36px;padding-top:7px;padding-bottom:7px}
   .subbar .wrap>span:first-child{display:none}
   .subbar .wrap>span:last-child{margin-left:auto}
+  .subbar .wrap{flex-wrap:wrap;column-gap:12px;row-gap:4px}
+  .subbar .wrap>*{white-space:nowrap}
+  .subbar .subbar-note{display:none}
   .v2-hero{padding-top:38px!important}
   .v2-hero-grid{gap:26px}
   .v2-hero h1{font-size:clamp(3rem,15vw,4.25rem);margin:17px 0 21px}

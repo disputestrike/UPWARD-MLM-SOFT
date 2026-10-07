@@ -10,7 +10,7 @@ if(!$templates)$templates=[
   ['slug'=>'move-nourish-14','title'=>'Upward 14-Day Meal & Movement Kickstart','summary'=>'A focused two-week start for people who want to make meal tracking and daily movement easier to repeat.','duration_days'=>14],
 ];
 $results=challenge_public_results(3);
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <main class="ch-shell">
   <section class="ch-hero">
@@ -102,4 +102,4 @@ require __DIR__.'/inc/header.php';
     <div class="ch-disclosure">Leaderboard entries are participant-reported individual results from a program that includes food awareness and movement. No product is required, no product causation is claimed, and individual results vary. Entries are reviewed and may be withdrawn by the participant.</div>
   </div></section>
 </main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

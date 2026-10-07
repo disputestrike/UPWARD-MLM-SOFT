@@ -22,7 +22,7 @@ foreach ($rows as $row) if ((int)$row['id'] === $openId) $open = $row;
 $unread = 0;
 foreach ($rows as $row) if ($row['read_at'] === null) $unread++;
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo support_business_styles();
 ?>
 <main class="biz"><div class="wrap">
@@ -55,4 +55,4 @@ echo support_business_styles();
   </section>
   <p style="margin-top:24px"><a href="/m/distributor.php" style="color:var(--muted)">Back to Business Center</a></p>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

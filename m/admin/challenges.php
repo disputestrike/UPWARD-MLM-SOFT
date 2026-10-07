@@ -1,5 +1,5 @@
 <?php
-require __DIR__.'/inc.php';admin_guard();require_once __DIR__.'/../inc/challenges.php';
+require_once __DIR__.'/inc.php';admin_guard();require_once __DIR__.'/../inc/challenges.php';
 $msg='';$err='';$canModerate=!admin_operator_auth_requested()||admin_role_allows(['admin','marketing']);
 if($_SERVER['REQUEST_METHOD']==='POST'){
   if(!csrf_ok($_POST['csrf']??''))$err='Session expired.';

@@ -1,7 +1,7 @@
 <?php
 $ACTIVE = 'account';
 $PTITLE = 'My Smartship';
-require __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/auth.php';
 require_once __DIR__.'/inc/person_auth.php';
 require_once __DIR__.'/inc/smartship.php';
 public_storefront_guard();
@@ -86,7 +86,7 @@ $channel = $actor['owner_kind'] === 'partner' ? 'member_smartship' : 'customer_s
 $discount = pricing_discount_percent($channel);
 $hasSavedCard = $db ? (bool)paystack_authorization_for($db, (string)$actor['email'], (string)($actor['user_id'] ?? '')) : false;
 
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <div class="wrap acct-head">
   <h1>Smartship</h1>
@@ -188,4 +188,4 @@ require __DIR__.'/inc/header.php';
     </div>
   <?php endif; ?>
 </div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

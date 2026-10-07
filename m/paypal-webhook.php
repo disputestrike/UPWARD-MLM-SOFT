@@ -4,10 +4,10 @@ declare(strict_types=1);
 /* Signature-verified, idempotent PayPal reconciliation endpoint. Captures are
    finalized only against an immutable internal intent. Unmatched money is
    recorded for manual review; it never creates an incomplete paid order. */
-require __DIR__.'/inc/lib.php';
-require __DIR__.'/inc/pay.php';
-require __DIR__.'/inc/orders.php';
-require __DIR__.'/inc/payments.php';
+require_once __DIR__.'/inc/lib.php';
+require_once __DIR__.'/inc/pay.php';
+require_once __DIR__.'/inc/orders.php';
+require_once __DIR__.'/inc/payments.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');

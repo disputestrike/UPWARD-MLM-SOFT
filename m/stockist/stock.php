@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require __DIR__.'/_guard.php';
+require_once __DIR__.'/_guard.php';
 
 $message = '';
 $error = '';
@@ -20,7 +20,7 @@ $reasons = ['purchase' => 'Bought from Upward', 'handover' => 'Order handed over
 
 $PTITLE = 'Stockist stock';
 $ACTIVE = 'business';
-require __DIR__.'/../inc/header.php';
+require_once __DIR__.'/../inc/header.php';
 ?>
 <main class="biz"><div class="wrap">
 <?php stockist_panel_top($stockist, 'stock.php', 'Stock on hand', 'What you hold now, and every change to it.', $message, $error); ?>
@@ -70,4 +70,4 @@ require __DIR__.'/../inc/header.php';
   </table>
 </section>
 </div></main>
-<?php require __DIR__.'/../inc/footer.php'; ?>
+<?php require_once __DIR__.'/../inc/footer.php'; ?>

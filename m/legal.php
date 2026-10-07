@@ -9,7 +9,7 @@ if (!isset($docs[$d])) $d = 'privacy';
 $page = content_page_or_builtin($d);
 $title = $page ? $page['title'] : $docs[$d];
 $PTITLE = $title;
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 $EMAIL = company_setting('support_email');
 ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Legal</div><h1><?= esc($title) ?></h1></div></div>
@@ -27,4 +27,4 @@ $EMAIL = company_setting('support_email');
   </div>
 </div></section>
 <?= content_body_css() ?>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

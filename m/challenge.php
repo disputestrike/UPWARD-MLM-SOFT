@@ -16,7 +16,7 @@ $checkins=challenge_checkins($enrollment['id']);$today=$checkins[$day]??[];
 $completed=0;foreach($checkins as $c)if((int)$c['completion_percent']>=70)$completed++;
 $percent=(int)round(($completed/max(1,(int)$enrollment['duration_days']))*100);
 $products=json_decode((string)($today['product_routine_json']??'[]'),true)?:[];
-require __DIR__.'/inc/header.php';challenge_dashboard_open($enrollment,'today');
+require_once __DIR__.'/inc/header.php';challenge_dashboard_open($enrollment,'today');
 ?>
 <div class="ch-top">
   <div><div class="ch-eyebrow" style="color:var(--ch-orange)"><?=esc($enrollment['cohort_title'])?></div><h1>Day <?= $day ?>: show up as you are.</h1><p>Progress comes from returning, not from making every day perfect.</p></div>
@@ -56,4 +56,4 @@ require __DIR__.'/inc/header.php';challenge_dashboard_open($enrollment,'today');
     <div class="ch-disclosure">This tracker is for education and accountability. It does not set a medical diet, water prescription, exercise prescription, or product recommendation.</div>
   </aside>
 </div>
-<?php challenge_dashboard_close();require __DIR__.'/inc/footer.php';?>
+<?php challenge_dashboard_close();require_once __DIR__.'/inc/footer.php';?>

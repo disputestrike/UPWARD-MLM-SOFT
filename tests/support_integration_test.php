@@ -491,7 +491,7 @@ $memberPages = ['business-support.php', 'business-support-ticket.php', 'business
 $allGuarded = true; $allCsrf = true; $allLogin = true; $noBadWords = true; $allEscaped = true;
 foreach ($adminPages as $page) {
     $src = (string)@file_get_contents($root.'/m/admin/'.$page);
-    if (!preg_match("/^<\\?php\\s+require __DIR__\\.'\\/inc\\.php'; admin_guard\\(\\);/", $src)) $allGuarded = false;
+    if (!preg_match("/^<\\?php\\s+require(?:_once)? __DIR__\\.'\\/inc\\.php'; admin_guard\\(\\);/", $src)) $allGuarded = false;
     if (str_contains($src, 'method="post"') && !str_contains($src, 'csrf_ok(')) $allCsrf = false;
     if (preg_match('/<\?=\s*\$(?!when|fileLink|partnerLink|hidden|link)[a-zA-Z_]+\[[^\]]+\]\s*\?>/', $src)) $allEscaped = false;
 }

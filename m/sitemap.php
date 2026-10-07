@@ -1,6 +1,6 @@
 <?php
 /* XML sitemap for the storefront — static pages + every shoppable product. */
-require __DIR__.'/inc/lib.php';
+require_once __DIR__.'/inc/lib.php';
 header('Content-Type: application/xml; charset=utf-8');
 $base = canonical_base_url();
 $static = ['/m/index.php','/m/shop.php','/m/collection.php?line=capsules','/m/collection.php?line=gummies','/m/collection.php?line=skincare','/m/collection.php?line=shysh','/m/bundles.php','/m/story.php','/m/challenges.php','/m/challenge-preview.php','/m/challenge-preview.php?challenge=move-nourish-14','/m/challenge-results.php','/m/legal.php?doc=privacy','/m/legal.php?doc=terms','/m/legal.php?doc=challenge-privacy','/m/legal.php?doc=challenge-terms','/m/legal.php?doc=returns','/m/legal.php?doc=shipping','/m/faq.php','/m/contact.php','/m/news.php','/m/income-disclosure.php'];

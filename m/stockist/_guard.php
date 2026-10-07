@@ -30,7 +30,7 @@ if (!$stockist) {
     http_response_code(403);
     $PTITLE = 'Stockist panel';
     $ACTIVE = 'business';
-    require __DIR__.'/../inc/header.php';
+    require_once __DIR__.'/../inc/header.php';
     ?>
 <main class="biz"><div class="wrap">
   <div class="biz-hero">
@@ -54,7 +54,7 @@ if (!$stockist) {
   </section>
 </div></main>
 <?php
-    require __DIR__.'/../inc/footer.php';
+    require_once __DIR__.'/../inc/footer.php';
     exit;
 }
 

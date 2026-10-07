@@ -102,7 +102,7 @@ if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_p
         <noscript><button type="submit" style="font-size:.75rem">Go</button></noscript>
       </form>
     <?php endif; ?>
-    <?php if (pricing_partner_person()): ?><span style="font-size:.78rem">Brand Partner prices shown</span><?php endif; ?>
+    <?php if (pricing_partner_person()): ?><span class="subbar-note" style="font-size:.78rem">Brand Partner prices shown</span><?php endif; ?>
     <?php if ($businessPerson): ?>
       <span>Business Center &nbsp;&#183;&nbsp; <a href="/m/distributor.php"><?= esc($businessPerson['legacy_distributor_id']) ?></a> &nbsp;|&nbsp; <a href="/m/logout.php">Sign out</a></span>
     <?php elseif ($cu): ?>

@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require __DIR__.'/_guard.php';
+require_once __DIR__.'/_guard.php';
 
 $message = '';
 $error = '';
@@ -30,7 +30,7 @@ $transfers = stockist_transfers($db, $stockistId, '', 60);
 
 $PTITLE = 'Stockist transfers';
 $ACTIVE = 'business';
-require __DIR__.'/../inc/header.php';
+require_once __DIR__.'/../inc/header.php';
 ?>
 <main class="biz"><div class="wrap">
 <?php stockist_panel_top($stockist, 'transfers.php', 'Transfers', 'Send stock to another stockist in your country. Upward approves each transfer before any stock moves.', $message, $error); ?>
@@ -69,4 +69,4 @@ require __DIR__.'/../inc/header.php';
   </section>
 </div>
 </div></main>
-<?php require __DIR__.'/../inc/footer.php'; ?>
+<?php require_once __DIR__.'/../inc/footer.php'; ?>

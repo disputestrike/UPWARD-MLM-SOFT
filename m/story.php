@@ -5,7 +5,7 @@ require_once __DIR__.'/inc/content.php';
 $ACTIVE='story';
 $story = content_page('our-story');
 $PTITLE = $story ? $story['title'] : 'Our Story';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 if ($story): ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1><?= esc($story['title']) ?></h1></div></div>
 <section><div class="wrap" style="max-width:820px">
@@ -35,4 +35,4 @@ if ($story): ?>
   <div style="margin-top:42px"><a class="btn" href="/m/shop.php">Explore the collection</a> &nbsp; <a class="btn btn-out" href="/m/index.php">Back to home</a></div>
 </div></section>
 <?php endif; ?>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

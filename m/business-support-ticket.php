@@ -44,7 +44,7 @@ if ($ticket && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 $statusLabel = ['open' => 'With support', 'answered' => 'Support replied', 'closed' => 'Closed'];
 $unread = announcements_unread_count($db, $person);
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo support_business_styles();
 ?>
 <main class="biz"><div class="wrap">
@@ -91,4 +91,4 @@ echo support_business_styles();
 <?php endif; ?>
   <p style="margin-top:24px"><a href="/m/business-support.php" style="color:var(--muted)">All your tickets</a></p>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

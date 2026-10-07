@@ -1,8 +1,8 @@
 <?php
 $PTITLE = 'The Honest Supplement Guide';
-require __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/auth.php';
 public_storefront_guard();
-require __DIR__.'/inc/mailer.php';
+require_once __DIR__.'/inc/mailer.php';
 $l = mailer_db();
 $done = false; $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $done = true;
   }
 }
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <section class="squeeze"><div class="wrap"><div class="squeeze-grid">
   <div class="squeeze-copy">
@@ -52,4 +52,4 @@ require __DIR__.'/inc/header.php';
     <?= pbottle('The Honest Guide', 'tint2') ?>
   </div>
 </div></div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

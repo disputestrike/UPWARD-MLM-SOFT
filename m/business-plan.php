@@ -16,7 +16,7 @@ $local = static fn(float $points): string => backoffice_local($points, $money);
 $pts = static fn(float $points): string => rtrim(rtrim(number_format($points, 2, '.', ','), '0'), '.');
 $pct = static fn(float $rate): string => backoffice_percent($rate);
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo backoffice_styles();
 ?>
 <main class="bo"><div class="wrap">
@@ -85,4 +85,4 @@ echo backoffice_styles();
     </section>
   <?php endif; ?>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

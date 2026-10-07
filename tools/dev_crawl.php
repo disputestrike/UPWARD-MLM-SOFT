@@ -1,0 +1,100 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * Smoke-crawl every page of a local or staging copy (after tools/dev_seed.php): signs in as
+ * admin, Brand Partner, stockist and customer, loads each page, and reports any page that does
+ * not answer 200 (or an expected redirect) or whose HTML shows an error. PHP warnings go to the
+ * server log, so read that afterwards too.
+ *
+ *   php tools/dev_crawl.php http://localhost:8080
+ */
+if (getenv('APP_ENV') === 'production') { fwrite(STDERR, "Refused in production.\n"); exit(1); }
+$base = rtrim($argv[1] ?? 'http://localhost:8080', '/');
+
+function crawl_get(string $url, string $jar, ?array $post = null): array
+{
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar, CURLOPT_TIMEOUT => 60, CURLOPT_HEADER => true]);
+    if ($post !== null) { curl_setopt($ch, CURLOPT_POST, true); curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post)); }
+    $raw = (string)curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $headerSize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+    curl_close($ch);
+    $headers = substr($raw, 0, $headerSize); $body = substr($raw, $headerSize);
+    preg_match('/^Location:\s*(.+)$/mi', $headers, $m);
+    return [$status, $body, trim($m[1] ?? '')];
+}
+
+function crawl_csrf(string $html): string
+{
+    return preg_match('/name="csrf" value="([^"]+)"/', $html, $m) ? html_entity_decode($m[1]) : '';
+}
+
+function crawl_login(string $base, string $jar, string $page, array $fields): bool
+{
+    [, $html] = crawl_get($base.$page, $jar);
+    [$status, , $loc] = crawl_get($base.$page, $jar, $fields + ['csrf' => crawl_csrf($html)]);
+    return $status === 302 || $status === 303;
+}
+
+$problems = []; $checked = 0;
+$check = static function (string $who, string $jar, string $path, array $okStatus = [200]) use ($base, &$problems, &$checked): void {
+    $checked++;
+    [$status, $body, $loc] = crawl_get($base.$path, $jar);
+    $bad = '';
+    if (!in_array($status, $okStatus, true)) $bad = 'HTTP '.$status.($loc !== '' ? ' -> '.$loc : '');
+    elseif (preg_match('/(Fatal error: |Uncaught [A-Z]|Parse error: |Warning: |Notice: |Deprecated: |Stack trace:)/', $body, $m)) $bad = 'page shows "'.$m[1].'"';
+    elseif ($status === 200 && stripos($body, '</html>') === false && stripos($body, 'text/csv') === false && strlen($body) < 40) $bad = 'empty page';
+    if ($bad !== '') $problems[] = sprintf('%-9s %-48s %s', $who, $path, $bad);
+};
+
+$jars = [];
+foreach (['anon', 'admin', 'partner', 'stockist', 'customer'] as $who) $jars[$who] = tempnam(sys_get_temp_dir(), 'crawl-'.$who);
+$logins = [
+    /* named operators from ADMIN_OPERATORS_JSON (email + password); the single shared password otherwise */
+    'admin' => crawl_login($base, $jars['admin'], '/m/admin/index.php', ['email' => getenv('CRAWL_ADMIN_EMAIL') ?: '', 'pass' => getenv('CRAWL_ADMIN_PASSWORD') ?: 'demo-admin-2026', 'mfa_code' => '']),
+    'partner' => crawl_login($base, $jars['partner'], '/m/business-login.php', ['login' => 'UP1001', 'password' => 'demo-partner-2026']),
+    'stockist' => crawl_login($base, $jars['stockist'], '/m/business-login.php', ['login' => 'UP1002', 'password' => 'demo-partner-2026']),
+    'customer' => crawl_login($base, $jars['customer'], '/m/login.php', ['login' => 'customer@demo.test', 'password' => 'demo-customer-2026']),
+];
+foreach ($logins as $who => $ok) echo ($ok ? 'signed in' : 'SIGN-IN FAILED').": {$who}\n";
+
+/* public pages */
+foreach (['/', '/m/index.php', '/m/shop.php', '/m/product.php?id=9101', '/m/product.php?id=9201', '/m/bundles.php', '/m/story.php', '/m/faq.php', '/m/contact.php',
+    '/m/news.php', '/m/income-disclosure.php', '/m/legal.php?doc=privacy', '/m/legal.php?doc=terms', '/m/legal.php?doc=returns', '/m/legal.php?doc=shipping',
+    '/m/login.php', '/m/register.php', '/m/business-login.php', '/m/business-claim.php', '/m/quiz.php', '/m/challenges.php', '/m/cart.php'] as $path) $check('public', $jars['anon'], $path);
+$check('public', $jars['anon'], '/m/r.php?u=UP1001', [302, 303]);
+$check('public', $jars['anon'], '/m/sitemap.php');
+/* a bag for checkout */
+crawl_get($base.'/m/add.php?id=9101&qty=2', $jars['anon']);
+$check('public', $jars['anon'], '/m/cart.php');
+$check('public', $jars['anon'], '/m/checkout.php');
+
+/* customer */
+foreach (['/m/account.php', '/m/subscription.php', '/m/cart.php'] as $path) $check('customer', $jars['customer'], $path);
+$db = function_exists('db') ? null : null;
+
+/* Brand Partner */
+foreach (['/m/distributor.php', '/m/business-statements.php', '/m/business-team.php', '/m/business-tree.php', '/m/business-tree.php?view=sponsor', '/m/business-enroll.php',
+    '/m/business-customers.php', '/m/business-orders.php', '/m/business-account.php', '/m/business-ranks.php', '/m/business-plan.php', '/m/business-calendar.php',
+    '/m/business-card.php', '/m/business-certificate.php', '/m/business-payout.php', '/m/business-support.php', '/m/business-kyc.php', '/m/business-profile.php',
+    '/m/business-announcements.php', '/m/subscription.php', '/m/shop.php', '/m/cart.php'] as $path) $check('partner', $jars['partner'], $path);
+$check('partner', $jars['partner'], '/m/stockist/', [200, 302, 303, 403]);
+
+/* stockist panel */
+foreach (['/m/stockist/', '/m/stockist/stock.php', '/m/stockist/orders.php', '/m/stockist/purchase.php', '/m/stockist/sales.php', '/m/stockist/transfers.php', '/m/stockist/reports.php'] as $path) $check('stockist', $jars['stockist'], $path);
+
+/* admin: every page */
+foreach (glob(__DIR__.'/../m/admin/*.php') as $file) {
+    $name = basename($file);
+    if (in_array($name, ['inc.php', 'logout.php', 'member.php', 'view-as.php', 'id-card.php'], true)) continue;   /* these three need a member ID: checked below */
+    $check('admin', $jars['admin'], '/m/admin/'.$name, $name === 'index.php' ? [200, 302, 303] : [200]);
+}
+foreach (['/m/admin/report.php?type=sales-day', '/m/admin/report.php?type=commission-stream', '/m/admin/report.php?type=stock-movements', '/m/admin/report.php?type=partner-sales&csv=1',
+    '/m/admin/member.php?id=UP1001', '/m/admin/genealogy.php?root=UP1001', '/m/admin/commission-reports.php?member=UP1001', '/m/admin/id-card.php?id=UP1001',
+    '/m/admin/view-as.php?id=UP1001', '/m/admin/orders.php?id=UP-DEMO0001', '/m/admin/compensation.php', '/m/admin/plan-editor.php', '/m/admin/stockists.php'] as $path) $check('admin', $jars['admin'], $path);
+
+echo "\nchecked {$checked} pages\n";
+if ($problems) { echo count($problems)." problem(s):\n".implode("\n", $problems)."\n"; exit(1); }
+echo "no problems found\n";

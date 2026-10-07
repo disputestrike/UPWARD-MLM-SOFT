@@ -39,7 +39,7 @@ $legacy = backoffice_legacy_record($db, $memberId, $legacyPage, 25);
 $streamsUsed = [];
 foreach ($weeks as $week) foreach ($week['streams'] as $stream => $amount) if ((float)$amount != 0.0) $streamsUsed[$stream] = true;
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo backoffice_styles();
 ?>
 <main class="bo"><div class="wrap">
@@ -104,4 +104,4 @@ echo backoffice_styles();
     <?php endif; ?>
   </section>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

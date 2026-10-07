@@ -17,7 +17,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   }
 }
 $feed=challenge_feed($enrollment);$buddies=challenge_buddies($enrollment);
-require __DIR__.'/inc/header.php';challenge_dashboard_open($enrollment,'community');
+require_once __DIR__.'/inc/header.php';challenge_dashboard_open($enrollment,'community');
 ?>
 <div class="ch-top"><div><div class="ch-eyebrow" style="color:var(--ch-orange)">Your accountability circle</div><h1>We keep showing up together.</h1><p><?=esc($enrollment['cohort_title'])?> · visible only to enrolled participants.</p></div></div>
 <?php if($msg):?><div class="ch-alert"><?=esc($msg)?></div><?php endif;?><?php if($err):?><div class="ch-alert bad"><?=esc($err)?></div><?php endif;?>
@@ -60,4 +60,4 @@ require __DIR__.'/inc/header.php';challenge_dashboard_open($enrollment,'communit
     <div class="ch-disclosure">If you believe someone is in immediate danger, contact local emergency services. The community feed is not monitored as a crisis or medical service.</div>
   </aside>
 </div>
-<?php challenge_dashboard_close();require __DIR__.'/inc/footer.php';?>
+<?php challenge_dashboard_close();require_once __DIR__.'/inc/footer.php';?>

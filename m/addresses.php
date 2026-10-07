@@ -1,8 +1,8 @@
 <?php
 $PTITLE = 'My Addresses';
-require __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/auth.php';
 public_storefront_guard();
-require __DIR__.'/inc/addresses.php';
+require_once __DIR__.'/inc/addresses.php';
 require_login('/m/addresses.php');
 $cu = current_user();
 $uid = (string)($cu['user_id'] ?? ''); $email = (string)($cu['email'] ?? '');
@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $addresses = addresses_for($uid, $email);
 $editing = $editId ? address_owned($editId, $uid, $email) : null;
 $ev = function($k) use ($editing){ return $editing ? esc($editing[$k] ?? '') : ''; };
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/account.php">My Account</a> / Addresses</div><h1>Shipping addresses</h1></div></div>
 <section><div class="wrap">
@@ -96,4 +96,4 @@ require __DIR__.'/inc/header.php';
     </div>
   </div>
 </div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

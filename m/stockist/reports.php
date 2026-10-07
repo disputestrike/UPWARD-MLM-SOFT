@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require __DIR__.'/_guard.php';
+require_once __DIR__.'/_guard.php';
 
 $kinds = stockist_report_kinds();
 $kind = (string)($_GET['kind'] ?? 'movements');
@@ -17,7 +17,7 @@ $csvUrl = '/m/stockist/reports.php?'.http_build_query(['kind' => $kind, 'from' =
 
 $PTITLE = 'Stockist reports';
 $ACTIVE = 'business';
-require __DIR__.'/../inc/header.php';
+require_once __DIR__.'/../inc/header.php';
 ?>
 <main class="biz"><div class="wrap">
 <?php stockist_panel_top($stockist, 'reports.php', 'Reports', 'Your stock, purchases, handovers, sales and transfers for any dates, with a CSV download.'); ?>
@@ -44,4 +44,4 @@ require __DIR__.'/../inc/header.php';
   </div>
 </section>
 </div></main>
-<?php require __DIR__.'/../inc/footer.php'; ?>
+<?php require_once __DIR__.'/../inc/footer.php'; ?>

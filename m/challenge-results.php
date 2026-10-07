@@ -2,7 +2,7 @@
 $PTITLE='Challenge Results Leaderboard';$PDESC='Opt-in, moderated, participant-reported results from Upward wellness challenges.';$ACTIVE='challenges';$EXTRA_CSS='/m/inc/challenge.css?v=1';
 require_once __DIR__.'/inc/challenges.php';
 $results=challenge_public_results(100);
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <main class="ch-shell">
   <section class="ch-hero" style="padding:62px 0 48px"><div class="ch-wrap">
@@ -33,4 +33,4 @@ require __DIR__.'/inc/header.php';
     </div>
   </div></section>
 </main>
-<?php require __DIR__.'/inc/footer.php';?>
+<?php require_once __DIR__.'/inc/footer.php';?>

@@ -4,10 +4,10 @@ declare(strict_types=1);
 /* PayPal checkout controller. A provider order can only be created after an
    immutable internal intent is stored. Capture finalization uses that snapshot,
    never mutable session/cart state. */
-require __DIR__.'/inc/auth.php';
-require __DIR__.'/inc/pay.php';
-require __DIR__.'/inc/orders.php';
-require __DIR__.'/inc/payments.php';
+require_once __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/pay.php';
+require_once __DIR__.'/inc/orders.php';
+require_once __DIR__.'/inc/payments.php';
 require_once __DIR__.'/inc/person_auth.php';
 
 public_storefront_guard();

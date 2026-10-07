@@ -5,13 +5,13 @@
 require_once __DIR__.'/inc.php';
 admin_guard();
 
-$revPaid    = (float)a_scalar("SELECT COALESCE(SUM(amount_captured),0) FROM m_orders WHERE amount_captured>0");
+$revPaid    = (float)a_scalar("SELECT COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) FROM m_orders WHERE amount_captured>0");
 $nPaid      = (int)  a_scalar("SELECT COUNT(*) FROM m_orders WHERE amount_captured>0");
-$revReserved= (float)a_scalar("SELECT IFNULL(SUM(total),0) FROM m_orders WHERE status IN ('reserved','awaiting_payment')");
+$revReserved= (float)a_scalar("SELECT IFNULL(SUM(total/NULLIF(sales_rate,0)),0) FROM m_orders WHERE status IN ('reserved','awaiting_payment')");
 $nReserved  = (int)  a_scalar("SELECT COUNT(*) FROM m_orders WHERE status IN ('reserved','awaiting_payment')");
-$revRefund  = (float)a_scalar("SELECT COALESCE(SUM(amount_refunded),0) FROM m_orders");
+$revRefund  = (float)a_scalar("SELECT COALESCE(SUM(amount_refunded/NULLIF(sales_rate,0)),0) FROM m_orders");
 $aov        = $nPaid > 0 ? $revPaid / $nPaid : 0;
-$rev30      = (float)a_scalar("SELECT COALESCE(SUM(amount_captured),0) FROM m_orders WHERE amount_captured>0 AND COALESCE(paid_at,created_at) >= (NOW() - INTERVAL 30 DAY)");
+$rev30      = (float)a_scalar("SELECT COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) FROM m_orders WHERE amount_captured>0 AND COALESCE(paid_at,created_at) >= (NOW() - INTERVAL 30 DAY)");
 
 $commPend   = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='pending'");
 $commEarn   = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='earned'");
@@ -20,16 +20,16 @@ $commRev    = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions W
 $payoutReq  = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_payout_requests WHERE status IN ('requested','approved')");
 $nPayoutReq = (int)  a_scalar("SELECT COUNT(*) FROM m_payout_requests WHERE status IN ('requested','approved')");
 
-$taxCollected = (float)a_scalar("SELECT COALESCE(SUM(tax),0) FROM m_orders WHERE amount_captured>0");
+$taxCollected = (float)a_scalar("SELECT COALESCE(SUM(tax/NULLIF(sales_rate,0)),0) FROM m_orders WHERE amount_captured>0");
 $errors7d = (int)a_scalar("SELECT COUNT(*) FROM m_errors WHERE created_at >= (NOW() - INTERVAL 7 DAY)");
 $subActive  = (int)  a_scalar("SELECT COUNT(*) FROM m_subscriptions WHERE status='active'");
 $subRunRate = (float)a_scalar("SELECT COALESCE(SUM(price*qty),0) FROM m_subscriptions WHERE status='active'");
 
-$byDay = a_rows("SELECT DATE(COALESCE(paid_at,created_at)) d, COUNT(*) n, COALESCE(SUM(amount_captured),0) rev FROM m_orders
+$byDay = a_rows("SELECT DATE(COALESCE(paid_at,created_at)) d, COUNT(*) n, COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) rev FROM m_orders
   WHERE amount_captured>0 AND COALESCE(paid_at,created_at) >= (NOW() - INTERVAL 30 DAY) GROUP BY DATE(COALESCE(paid_at,created_at)) ORDER BY d DESC LIMIT 30");
 $byChan = a_rows("SELECT CASE WHEN utm_source IS NULL OR utm_source='' THEN 'direct' ELSE utm_source END src,
-  COUNT(*) n, COALESCE(SUM(amount_captured),0) rev FROM m_orders WHERE amount_captured>0 GROUP BY src ORDER BY rev DESC LIMIT 10");
-$topProducts = a_rows("SELECT oi.name, SUM(oi.qty) qty, IFNULL(SUM(oi.qty*oi.price),0) rev
+  COUNT(*) n, COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) rev FROM m_orders WHERE amount_captured>0 GROUP BY src ORDER BY rev DESC LIMIT 10");
+$topProducts = a_rows("SELECT oi.name, SUM(oi.qty) qty, IFNULL(SUM(oi.qty*oi.price/NULLIF(o.sales_rate,0)),0) rev
   FROM m_order_items oi JOIN m_orders o ON o.id=oi.order_id AND o.amount_captured>0
   GROUP BY oi.name ORDER BY rev DESC LIMIT 10");
 $dbFin = db();
@@ -42,6 +42,7 @@ admin_head('Finance','finance');
 admin_pagehead('Finance','Provider-captured amounts, recorded refunds, liabilities, and the channels that drive them.');
 ?>
 <div class="dstats">
+  <?php /* Amounts are US-dollar values: each order's own currency at its frozen sales rate. Per-country figures are in Reports. */ ?>
   <?php fcard('Gross captured', money($revPaid), $nPaid.' captured orders'); ?>
   <?php fcard('Last 30 days', money($rev30)); ?>
   <?php fcard('Avg order value', money($aov)); ?>
@@ -53,7 +54,7 @@ admin_pagehead('Finance','Provider-captured amounts, recorded refunds, liabiliti
   <?php fcard('Commission pending', money($commPend), 'earns when orders are paid'); ?>
   <?php fcard('Commission reversed', money($commRev)); ?>
   <?php fcard('Payout requests open', money($payoutReq), $nPayoutReq.' requests to fulfil'); ?>
-  <?php fcard('Sales tax collected', money($taxCollected), (getenv('TAX_RATE') ? strtoupper((string)getenv('TAX_STATE')).' @ '.getenv('TAX_RATE').'%' : 'tax engine dormant — set TAX_STATE/TAX_RATE')); ?>
+  <?php fcard('Tax / VAT collected', money($taxCollected), (getenv('TAX_RATE') ? strtoupper((string)getenv('TAX_STATE')).' @ '.getenv('TAX_RATE').'%' : 'tax engine dormant — set TAX_STATE/TAX_RATE')); ?>
   <?php fcard('Fatal errors (7d)', $errors7d === 0 ? '0 ✓' : (string)$errors7d, $errors7d === 0 ? 'no fatals recorded' : 'investigate m_errors'); ?>
   <?php fcard('Subscription run-rate', money($subRunRate).'/mo', $subActive.' active subscriptions'); ?>
 </div>

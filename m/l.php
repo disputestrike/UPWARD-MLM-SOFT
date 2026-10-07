@@ -1,4 +1,4 @@
-<?php require __DIR__.'/inc/auth.php';
+<?php require_once __DIR__.'/inc/auth.php';
 /* ---------------------------------------------------------------------------
    l.php — Campaign LANDING-PAGE template
    Renders a single campaign landing page by ?slug= from the m_landing table:
@@ -64,7 +64,7 @@ if ($l) {
 
 $PTITLE = trim((string)($LP['title'] ?? '')) ?: 'Upward';
 $ACTIVE = '';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <!-- ======================= HERO (full-bleed sunrise) ======================= -->
 <section class="line-hero" style="--la:var(--forest);--lad:var(--forest-d);--lt:var(--t-clay)">
@@ -155,4 +155,4 @@ require __DIR__.'/inc/header.php';
   });
 })();
 </script>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

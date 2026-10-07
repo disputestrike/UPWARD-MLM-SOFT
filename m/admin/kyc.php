@@ -1,5 +1,5 @@
 <?php
-require __DIR__.'/inc.php'; admin_guard();
+require_once __DIR__.'/inc.php'; admin_guard();
 /* KYC review (photo ID, proof of address; approve / reject with a reason) and payout-account
    verification (bank account in the Brand Partner's own name; checked by one operator and
    verified by a different one while two-person review is on). Finance and admin roles.

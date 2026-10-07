@@ -1,4 +1,4 @@
-<?php $ACTIVE=''; $PTITLE='Your Bag'; require __DIR__.'/inc/header.php';
+<?php $ACTIVE=''; $PTITLE='Your Bag'; require_once __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/offers.php';
 require_once __DIR__.'/inc/orders.php';
 /* Every number on this page comes from cart_compute(): the shopper's country currency, their
@@ -66,4 +66,4 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
 <?php } ?>
 </div></section>
 <script>if(window.upwEvent) window.upwEvent('ViewCart');</script>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

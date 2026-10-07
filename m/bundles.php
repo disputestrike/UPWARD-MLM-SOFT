@@ -2,7 +2,7 @@
 $ACTIVE='bundles';
 $PTITLE='Packs';
 $PDESC='Upward packs combine products from the line in one order.';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 $all=products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by price desc ");
 $keywords=['bundle','reset','master','recharge','pack','hydrate','starter','club'];
 $items=array_values(array_filter($all,function($product)use($keywords){
@@ -47,4 +47,4 @@ $joinUrl=challenge_enrollment_enabled()
   </div></section>
 </main>
 
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

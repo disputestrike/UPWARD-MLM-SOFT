@@ -5,7 +5,7 @@ $ACTIVE = 'faq';
 $PTITLE = 'Questions & answers';
 $PDESC = 'Answers about orders, shipping, returns, challenges and privacy at Upward.';
 $groups = content_faq_published();
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 $EMAIL = company_setting('support_email');
 ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / FAQ</div><h1>Questions &amp; answers</h1></div></div>
@@ -40,4 +40,4 @@ $EMAIL = company_setting('support_email');
 .faq-item[open] summary::after{content:'\2212'}
 .faq-answer{padding:0 1.2rem .4rem}
 </style>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

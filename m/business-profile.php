@@ -65,7 +65,7 @@ $stateLabel = ['pending' => 'Being verified', 'checked' => 'Being verified', 've
 $kycLabel = ['approved' => 'Approved', 'pending' => 'Waiting for review', 'rejected' => 'Needs a new document', 'none' => 'Not complete'];
 $unread = announcements_unread_count($db, $person);
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo support_business_styles();
 ?>
 <main class="biz"><div class="wrap">
@@ -148,4 +148,4 @@ echo support_business_styles();
   <?php endif; ?>
   <p style="margin-top:24px"><a href="/m/distributor.php" style="color:var(--muted)">Back to Business Center</a></p>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

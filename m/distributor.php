@@ -28,13 +28,13 @@ $bar = static function (float $have, float $need): string {
 $tiers = [];
 foreach ((array)($rules['binary_tiers'] ?? []) as $tier) $tiers[] = number_format((float)$tier['min_pv'], 0).' PV &rarr; '.esc(backoffice_percent((float)$tier['rate']));
 $ACTIVE = 'business';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 echo backoffice_styles();
 ?>
 <main class="bo"><div class="wrap">
   <?php if (isset($_GET['welcome'])): ?><div class="bo-ok">Your Business Center is active. Welcome to Upward.</div><?php endif; ?>
   <?= backoffice_top('Welcome, '.((string)$person['display_name'] !== '' ? (string)$person['display_name'] : $memberId),
-      'Member '.$memberId.' · Sponsor '.((string)($profile['sponsor_id'] ?? '') !== '' ? (string)$profile['sponsor_id'] : 'Upward'),
+      'Member '.$memberId.' · Sponsor '.(!in_array(strtoupper((string)($profile['sponsor_id'] ?? '')), ['', 'COMPANY', '0', 'ROOT'], true) ? (string)$profile['sponsor_id'] : 'Upward'),
       '<a class="btn btn-teal" href="/m/shop.php">Order products</a><a class="btn btn-out" href="/m/business-enroll.php">Enroll a Brand Partner</a>') ?>
   <?= backoffice_nav('home', $person) ?>
 
@@ -133,4 +133,4 @@ echo backoffice_styles();
     <?php if ($home['legacy'] && (float)$home['legacy']['amount'] != 0.0): ?><p class="bo-muted bo-small">Your preserved record from the original Upward software is on the <a href="/m/business-statements.php#legacy">Statements</a> page.</p><?php endif; ?>
   </section>
 </div></main>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

@@ -3,7 +3,7 @@
    An active Brand Partner's member ID is remembered for this visit (the first referral of the
    visit is kept). A signed-in customer is recorded as that partner's customer straight away;
    anyone else is recorded when they order. Then the visitor goes to the shop page asked for. */
-require __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/auth.php';
 
 $memberId = (string)($_GET['u'] ?? '');
 if ($memberId !== '' && customer_sponsor_capture($memberId)) {

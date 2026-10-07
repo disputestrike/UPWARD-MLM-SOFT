@@ -672,7 +672,20 @@ function backoffice_binary_view(mysqli $db, string $me, string $root, int $level
             WHERE c.member_id=? AND (c.ancestor_id=? OR c.ancestor_id IN (SELECT member_id FROM m_binary_closure WHERE ancestor_id=?))
             GROUP BY c.ancestor_id ORDER BY depth DESC", 'sss', [$root, $me, $me]);
     }
-    return ['root' => $root, 'levels' => $levels, 'rows' => $rows, 'stats' => $stats, 'path' => $path];
+    return ['root' => $root, 'levels' => $levels, 'rows' => $rows, 'stats' => $stats, 'path' => $path, 'tree' => $tree];
+}
+
+/* Sponsor, sponsor's name and join date for the people shown in a tree (one query). */
+function backoffice_tree_meta(mysqli $db, array $ids): array
+{
+    $ids = array_values(array_unique(array_filter(array_map('strval', $ids), static fn($id) => $id !== '')));
+    if (!$ids) return [];
+    $marks = implode(',', array_fill(0, count($ids), '?'));
+    $out = [];
+    foreach (bo_rows($db, "SELECT r.member_id,r.sponsor_id,COALESCE(sp.display_name,'') sponsor_name,COALESCE(r.effective_at,p.created_at) joined_at
+        FROM m_sponsor_relationships r LEFT JOIN m_people p ON p.legacy_distributor_id=r.member_id LEFT JOIN m_people sp ON sp.legacy_distributor_id=r.sponsor_id
+        WHERE r.relationship_status='active' AND r.member_id IN ({$marks})", str_repeat('s', count($ids)), $ids) as $row) $out[(string)$row['member_id']] = $row;
+    return $out;
 }
 
 /* The enrollment (sponsor) tree one level at a time: $root, the people $root personally enrolled, and the path from the partner. */

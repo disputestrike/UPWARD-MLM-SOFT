@@ -1,8 +1,14 @@
 <?php
 $ACTIVE = 'shop';
-$goal = preg_replace('/[^a-z]/','',strtolower((string)($_GET['goal'] ?? '')));
+/* Query values are read only when they are plain strings (?q[]=x arrays are ignored). */
+$queryText = static fn(string $key): string => is_string($_GET[$key] ?? null) ? $_GET[$key] : '';
+$goal = preg_replace('/[^a-z]/','',strtolower($queryText('goal')));
+$format = in_array($queryText('format'), ['capsules','packs'], true) ? $queryText('format') : '';
+$q = trim(mb_substr((string)preg_replace('/\s+/u',' ',mb_scrub($queryText('q'), 'UTF-8')), 0, 80));
 require_once __DIR__.'/inc/auth.php';
-$PTITLE = isset($GOAL_LABELS[$goal]) ? $GOAL_LABELS[$goal].' Supplements' : 'Shop Upward Supplements';
+require_once __DIR__.'/inc/reviews.php';
+if(!isset($GOAL_LABELS[$goal])) $goal='';
+$PTITLE = $q!=='' ? 'Search: '.$q : ($goal!=='' ? $GOAL_LABELS[$goal].' Supplements' : 'Shop Upward Supplements');
 $PDESC = 'Explore the Upward supplement collection by goal, with current pricing and direct add-to-bag actions when ordering is available.';
 $all = products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by price desc ");
 /* The launch line first in its set order, then packs, then anything else (dearest first). */
@@ -11,66 +17,83 @@ usort($all, static function ($x, $y) use ($lineupOrder) {
   $rank = static function ($p) use ($lineupOrder) { $entry = product_lineup_entry($p); if ($entry) return $lineupOrder[strtolower($entry['name'])]; return (function_exists('product_is_pack') && product_is_pack($p)) ? 100 : 200; };
   return [$rank($x), -(float)$x['price']] <=> [$rank($y), -(float)$y['price']];
 });
-$items = $all;
-if(isset($GOAL_LABELS[$goal])){
-  $items=array_values(array_filter($all,function($product)use($goal){ return product_goal($product)===$goal; }));
+$isPack = static fn($p) => function_exists('product_is_pack') && product_is_pack($p);
+/* Search: every word must appear in the product's name, goal, category or approved summary. */
+$words = $q === '' ? [] : array_values(array_filter(explode(' ', mb_strtolower($q))));
+$matches = static function (string $haystack) use ($words): bool {
+  $haystack = mb_strtolower($haystack);
+  foreach ($words as $word) if (mb_strpos($haystack, $word) === false) return false;
+  return true;
+};
+$searchable = static fn($p) => implode(' ', [(string)$p['product_name'], $GLOBALS['GOAL_LABELS'][product_goal($p)] ?? '', (string)($p['category'] ?? ''), product_summary($p)]);
+$inFormat = static fn($p) => $format === '' || ($format === 'packs') === $isPack($p);
+$inSearch = static fn($p) => !$words || $matches($searchable($p));
+$goalCounts = array_fill_keys(array_keys($GOAL_LABELS), 0); $allCount = 0;
+foreach ($all as $product) {
+  if (!$inFormat($product) || !$inSearch($product)) continue;
+  $allCount++; $g = product_goal($product); if (isset($goalCounts[$g])) $goalCounts[$g]++;
 }
+$items = array_values(array_filter($all, static fn($p) => $inFormat($p) && $inSearch($p) && ($goal === '' || product_goal($p) === $goal)));
 /* Launch products not yet on sale are shown as previews, so the line is always visible. */
 $liveSkus=[];
 foreach($all as $product){ $entry=product_lineup_entry($product); if($entry)$liveSkus[$entry['sku']]=true; }
-$previewItems=array_values(array_filter(product_lineup(),function($entry)use($goal,$liveSkus){
-  return !isset($liveSkus[$entry['sku']]) && ($goal===''||$entry['goal']===$goal);
+$previewItems = $format === 'packs' ? [] : array_values(array_filter(product_lineup(), static function ($entry) use ($goal, $liveSkus, $words, $matches, $GOAL_LABELS) {
+  return !isset($liveSkus[$entry['sku']]) && ($goal === '' || $entry['goal'] === $goal) && (!$words || $matches($entry['name'].' '.($GOAL_LABELS[$entry['goal']] ?? '')));
 }));
+$heading = $q !== '' ? 'Results for "'.$q.'"' : ($goal !== '' ? $GOAL_LABELS[$goal] : ($format === 'packs' ? 'Packs' : 'All products'));
+$resultCount = count($items) + count($previewItems);
+$link = static function (array $set) use ($goal, $format, $q): string {
+  $params = array_filter(array_merge(['goal' => $goal, 'format' => $format, 'q' => $q], $set), static fn($v) => $v !== '' && $v !== null);
+  return '/m/shop.php'.($params ? '?'.http_build_query($params) : '');
+};
 require_once __DIR__.'/inc/header.php';
 ?>
 
-<main>
-  <section class="v2-pagehead">
-    <div class="wrap">
-      <div class="v2-pagehead-grid">
-        <div>
-          <p class="v2-kicker"><span></span> The Upward line</p>
-          <h1><?= esc(isset($GOAL_LABELS[$goal]) ? $GOAL_LABELS[$goal] : 'Shop supplements') ?></h1>
+<main class="mk-shop">
+  <div class="wrap">
+    <nav class="mk-crumb" aria-label="Breadcrumb"><a href="/m/index.php">Home</a><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php">Shop</a><?php if ($goal !== '' || $q !== '' || $format !== ''): ?><span aria-hidden="true">&rsaquo;</span><span><?= esc($heading) ?></span><?php endif; ?></nav>
+    <div class="mk-shop-grid">
+      <aside class="mk-side" aria-label="Filter products">
+        <div class="mk-chips">
+          <a class="mk-chip<?= $format==='capsules'?' on':'' ?>" href="<?= esc($link(['format' => $format==='capsules' ? '' : 'capsules'])) ?>">Capsules</a>
+          <a class="mk-chip<?= $format==='packs'?' on':'' ?>" href="<?= esc($link(['format' => $format==='packs' ? '' : 'packs'])) ?>">Packs</a>
+          <?php if ($q !== ''): ?><a class="mk-chip on" href="<?= esc($link(['q' => ''])) ?>" aria-label="Clear search <?= esc($q) ?>">&ldquo;<?= esc($q) ?>&rdquo; &times;</a><?php endif; ?>
         </div>
-        <p>Compare only the products currently approved for public sale. Every product page separates current information from what still needs evidence.</p>
-      </div>
-      <nav class="v2-filterbar" aria-label="Filter products by goal">
-        <a href="/m/shop.php" class="<?= $goal===''?'on':'' ?>">All approved</a>
-        <?php foreach($GOAL_LABELS as $key=>$label): ?>
-          <a href="/m/shop.php?goal=<?= esc($key) ?>" class="<?= $goal===$key?'on':'' ?>"><?= esc($label) ?></a>
-        <?php endforeach; ?>
-      </nav>
-    </div>
-  </section>
+        <h2 class="mk-side-h">Shop by goal</h2>
+        <ul class="mk-side-list">
+          <li><a class="<?= $goal===''?'on':'' ?>" href="<?= esc($link(['goal' => ''])) ?>">All products</a> <span>(<?= (int)$allCount ?>)</span></li>
+          <?php foreach ($GOAL_LABELS as $key => $label): ?>
+          <li><a class="<?= $goal===$key?'on':'' ?>" href="<?= esc($link(['goal' => $key])) ?>"><?= esc($label) ?></a> <span>(<?= (int)$goalCounts[$key] ?>)</span></li>
+          <?php endforeach; ?>
+        </ul>
+        <?php if (storefront_enabled()): ?>
+        <div class="mk-side-help"><b>Not sure where to start?</b><a href="/m/quiz.php">Take the four-question quiz <span aria-hidden="true">&rsaquo;</span></a></div>
+        <?php endif; ?>
+      </aside>
 
-  <section class="v2-catalog"><div class="wrap">
-    <div class="v2-catalog-meta">
-      <span><?= $items ? count($items).' '.(count($items)===1?'product':'products').' available in this view' : 'Line preview &middot; ordering opens after verification' ?></span>
-      <a href="/m/bundles.php">See packs &rarr;</a>
+      <section class="mk-results" aria-labelledby="mk-results-h">
+        <div class="mk-results-head">
+          <h1 id="mk-results-h"><?= esc($heading) ?></h1>
+          <span><?= $resultCount === 1 ? '1 result' : (int)$resultCount.' results' ?></span>
+        </div>
+        <?php if ($items || $previewItems): ?>
+        <div class="mk-grid">
+          <?php foreach ($items as $product) pcard($product); ?>
+          <?php foreach ($previewItems as $item): ?>
+          <div class="pcard is-soon">
+            <a class="pic cover" href="/m/index.php#availability"><img src="<?= esc(product_label_svg($item['name'],$item['color'],'60 capsules')) ?>" alt="<?= esc($item['name']) ?>" loading="lazy"><span class="pbadge soon">Coming soon</span></a>
+            <div class="pb"><a class="pname" href="/m/index.php#availability"><h3><?= esc($item['name'].', '.($GOAL_LABELS[$item['goal']] ?? 'Upward').', 60 Capsules') ?></h3></a>
+              <div class="pmeta">The full label and price appear here when it goes on sale.</div>
+              <a class="btn btn-out add" href="/m/index.php#availability">Check availability</a></div>
+          </div>
+          <?php endforeach; ?>
+        </div>
+        <?php else: ?>
+        <div class="mk-none"><h2><?= $q !== '' ? 'Nothing matches "'.esc($q).'".' : 'No products match this goal yet.' ?></h2><p>Try a goal on the left, or see everything Upward makes.</p><a class="btn" href="/m/shop.php">View all products</a></div>
+        <?php endif; ?>
+      </section>
     </div>
-    <?php if($items): ?>
-      <div class="row v2-product-row"><?php foreach($items as $product)pcard($product); ?></div>
-    <?php endif; ?>
-    <?php if($previewItems): ?>
-      <div class="v3-product-grid"<?= $items?' style="margin-top:2rem"':'' ?>>
-        <?php foreach($previewItems as $item): ?>
-          <article class="v3-product-card">
-            <a class="v3-product-image" href="/m/index.php#availability" aria-label="Check availability for <?= esc($item['name']) ?>">
-              <img src="<?= esc(product_label_svg($item['name'],$item['color'],'60 capsules')) ?>" alt="<?= esc($item['name']) ?>" loading="lazy">
-              <span><?= esc($GOAL_LABELS[$item['goal']] ?? 'Upward') ?></span>
-            </a>
-            <div class="v3-product-body">
-              <div class="v3-product-meta"><span>Coming soon</span></div>
-              <h3><a href="/m/index.php#availability"><?= esc($item['name']) ?></a></h3>
-              <p>Coming soon. The full label and details appear here when it goes on sale.</p>
-              <div class="v3-product-actions"><a class="v3-details-link" href="/m/index.php#availability">Check availability &rarr;</a></div>
-            </div>
-          </article>
-        <?php endforeach; ?>
-      </div>
-    <?php endif; ?>
-    <?php if(!$items && !$previewItems): ?><div class="v2-catalog-empty"><div><h2>No products match this goal yet.</h2><p>Choose another goal to explore the Upward line.</p></div><a class="btn v2-btn-primary" href="/m/shop.php">View all products</a></div><?php endif; ?>
-  </div></section>
+  </div>
 </main>
 
 <?php require_once __DIR__.'/inc/footer.php'; ?>

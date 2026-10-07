@@ -63,7 +63,8 @@ foreach ($logins as $who => $ok) echo ($ok ? 'signed in' : 'SIGN-IN FAILED').": 
 /* public pages */
 foreach (['/', '/m/index.php', '/m/shop.php', '/m/product.php?id=9101', '/m/product.php?id=9201', '/m/bundles.php', '/m/story.php', '/m/faq.php', '/m/contact.php',
     '/m/news.php', '/m/income-disclosure.php', '/m/legal.php?doc=privacy', '/m/legal.php?doc=terms', '/m/legal.php?doc=returns', '/m/legal.php?doc=shipping',
-    '/m/login.php', '/m/register.php', '/m/business-login.php', '/m/business-claim.php', '/m/quiz.php', '/m/challenges.php', '/m/cart.php'] as $path) $check('public', $jars['anon'], $path);
+    '/m/login.php', '/m/register.php', '/m/business-login.php', '/m/business-claim.php', '/m/quiz.php', '/m/challenges.php', '/m/cart.php',
+    '/m/shop.php?goal=pressure', '/m/shop.php?format=packs', '/m/shop.php?q=blood+pressure', '/m/shop.php?q=nothing-matches-this'] as $path) $check('public', $jars['anon'], $path);
 $check('public', $jars['anon'], '/m/r.php?u=UP1001', [302, 303]);
 $check('public', $jars['anon'], '/m/sitemap.php');
 /* a bag for checkout */
@@ -88,12 +89,17 @@ foreach (['/m/stockist/', '/m/stockist/stock.php', '/m/stockist/orders.php', '/m
 /* admin: every page */
 foreach (glob(__DIR__.'/../m/admin/*.php') as $file) {
     $name = basename($file);
-    if (in_array($name, ['inc.php', 'logout.php', 'member.php', 'view-as.php', 'id-card.php'], true)) continue;   /* these three need a member ID: checked below */
+    /* These need a record ID (checked below with one); manual-proof.php streams an uploaded payment proof file, not a page. */
+    if (in_array($name, ['inc.php', 'logout.php', 'member.php', 'view-as.php', 'id-card.php', 'stockist-view.php', 'manual-proof.php'], true)) continue;
     $check('admin', $jars['admin'], '/m/admin/'.$name, $name === 'index.php' ? [200, 302, 303] : [200]);
 }
 foreach (['/m/admin/report.php?type=sales-day', '/m/admin/report.php?type=commission-stream', '/m/admin/report.php?type=stock-movements', '/m/admin/report.php?type=partner-sales&csv=1',
     '/m/admin/member.php?id=UP1001', '/m/admin/genealogy.php?root=UP1001', '/m/admin/commission-reports.php?member=UP1001', '/m/admin/id-card.php?id=UP1001',
     '/m/admin/view-as.php?id=UP1001', '/m/admin/orders.php?id=UP-DEMO0001', '/m/admin/compensation.php', '/m/admin/plan-editor.php', '/m/admin/stockists.php'] as $path) $check('admin', $jars['admin'], $path);
+
+/* a stockist record page, using the first stockist listed */
+[, $stockistList] = crawl_get($base.'/m/admin/stockists.php', $jars['admin']);
+if (preg_match('/stockist-view\.php\?id=([A-Za-z0-9_-]+)/', $stockistList, $sm)) $check('admin', $jars['admin'], '/m/admin/stockist-view.php?id='.$sm[1]);
 
 echo "\nchecked {$checked} pages\n";
 if ($problems) { echo count($problems)." problem(s):\n".implode("\n", $problems)."\n"; exit(1); }

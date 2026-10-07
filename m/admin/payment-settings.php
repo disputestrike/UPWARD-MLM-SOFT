@@ -163,7 +163,7 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
     <?php endforeach; endif; ?>
   </table>
 
-  <h3 id="account-form" style="font-family:Fraunces,serif;margin:1.4rem 0 .6rem"><?= $editing ? 'Propose a change to '.esc($editing['bank_name']).' ('.esc($editing['country_code'].' · '.$editing['currency']).')' : 'Propose a new bank account' ?></h3>
+  <h3 id="account-form" style="font-family:var(--font);margin:1.4rem 0 .6rem"><?= $editing ? 'Propose a change to '.esc($editing['bank_name']).' ('.esc($editing['country_code'].' · '.$editing['currency']).')' : 'Propose a new bank account' ?></h3>
   <form method="post" action="/m/admin/payment-settings.php" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.7rem;align-items:end">
     <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
     <?php if ($editing): ?><input type="hidden" name="account_id" value="<?= (int)$editing['id'] ?>"><input type="hidden" name="country_code" value="<?= esc($editing['country_code']) ?>"><input type="hidden" name="currency" value="<?= esc($editing['currency']) ?>"><?php else: ?>

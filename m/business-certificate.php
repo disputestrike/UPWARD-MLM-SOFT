@@ -16,8 +16,8 @@ echo backoffice_styles();
 <style>
 .bo-cert{max-width:900px;margin:0 auto 14px;aspect-ratio:1.414/1;border:6px double #b99a5a;border-radius:6px;background:#fffdf8;padding:clamp(18px,5vw,56px);text-align:center;display:flex;flex-direction:column;justify-content:center;gap:clamp(6px,1.6vw,16px);color:#2a2018}
 .bo-cert .k{font-size:clamp(.62rem,1.6vw,.8rem);letter-spacing:.22em;text-transform:uppercase;color:#9c7414}
-.bo-cert h2{font-family:Fraunces,Georgia,serif;font-size:clamp(1.4rem,5vw,2.8rem);margin:0;line-height:1.1;overflow-wrap:anywhere}
-.bo-cert .r{font-family:Fraunces,Georgia,serif;font-size:clamp(1.1rem,3.6vw,2rem);color:#9c2c20}
+.bo-cert h2{font-family:var(--font);font-size:clamp(1.4rem,5vw,2.8rem);margin:0;line-height:1.1;overflow-wrap:anywhere}
+.bo-cert .r{font-family:var(--font);font-size:clamp(1.1rem,3.6vw,2rem);color:#9c2c20}
 .bo-cert p{margin:0;font-size:clamp(.78rem,2vw,1rem)}
 @media print{.bo-cert{aspect-ratio:auto;min-height:180mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>

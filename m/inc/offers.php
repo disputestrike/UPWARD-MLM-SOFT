@@ -215,17 +215,9 @@ function active_promo(){
 }
 
 /* ---- Shared card renderer -------------------------------------------------- */
-/* A compact, pcard-flavoured offer card. Mirrors lib.php pcard() markup/classes so it
-   inherits all existing .pcard styling, but the CTA preserves the current page context. */
-function _offer_card($p){
-  $id = (int)$p['product_id'];
-  $nm = esc($p['product_name']);
-  return '<div class="pcard"><a class="pic cover" href="/m/product.php?id='.$id.'"><img src="'.esc(pphoto($p)).'" alt="'.$nm.'" loading="lazy"></a>'
-       . '<div class="pb"><a href="/m/product.php?id='.$id.'"><h3>'.$nm.'</h3></a>'
-       . '<div class="rate"><span style="color:var(--gold)">&#10003;</span> Review product details</div>'
-       . '<div class="price">'.money($p['price']).'</div>'
-       . '<a class="btn btn-teal add" href="/m/add.php?id='.$id.'">Add to Bag</a></div></div>';
-}
+/* The cross-sell card is the shared product card, so it shows the shopper's own currency
+   and price channel (it used to print the raw US-dollar price). */
+function _offer_card($p){ ob_start(); pcard($p); return (string)ob_get_clean(); }
 
 /* ---- RENDER: cross-sell block for the product page ------------------------- */
 /* "Pairs well with" — a sec-head + .row grid of up to 3 cards. Empty string if there

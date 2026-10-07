@@ -41,7 +41,7 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
       <?php } ?>
     </div>
     <div><?= render_cart_upsell(array_keys($cart)) ?><div class="csum">
-      <h3 style="font-family:'Fraunces';font-weight:600;font-size:1.3rem;margin-bottom:1rem">Summary</h3>
+      <h3 style="font-family:var(--font);font-weight:600;font-size:1.3rem;margin-bottom:1rem">Summary</h3>
       <?php $sessCode = $_SESSION['mcode'] ?? '';
       $codeApplied = promotions_enabled() && $sessCode !== '' && function_exists('promo_lookup') && promo_lookup($sessCode);
       if($codeApplied): ?>

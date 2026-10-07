@@ -15,7 +15,7 @@ echo backoffice_styles();
 <style>
 .bo-idcard{width:86mm;max-width:100%;aspect-ratio:86/54;border:1px solid #c9bda6;border-radius:3.2mm;padding:4mm;background:linear-gradient(135deg,#fffdf8,#f3e8d6);display:flex;flex-direction:column;justify-content:space-between;color:#2a2018;position:relative;overflow:hidden}
 .bo-idcard .t{display:flex;justify-content:space-between;align-items:flex-start;font-size:2.6mm;letter-spacing:.12em;text-transform:uppercase}
-.bo-idcard .n{font-family:Fraunces,Georgia,serif;font-size:5mm;font-weight:600;line-height:1.1;overflow-wrap:anywhere}
+.bo-idcard .n{font-family:var(--font);font-size:5mm;font-weight:600;line-height:1.1;overflow-wrap:anywhere}
 .bo-idcard .g{display:grid;grid-template-columns:1fr 1fr;gap:1mm 4mm;font-size:2.5mm}.bo-idcard .g span{display:block;color:#6e6353}
 .bo-cards{display:flex;flex-wrap:wrap;gap:8mm;margin:0 0 14px}
 @media print{.bo-idcard{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}}

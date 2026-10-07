@@ -21,7 +21,7 @@ require_once __DIR__.'/inc/header.php';challenge_dashboard_open($enrollment,'pro
 <div class="ch-top"><div><div class="ch-eyebrow" style="color:var(--ch-green)">Your progress</div><h1>See the work adding up.</h1><p>Only you can see this page. Public sharing is a separate, optional action.</p></div></div>
 <?php if($msg):?><div class="ch-alert"><?=esc($msg)?></div><?php endif;?><?php if($err):?><div class="ch-alert bad"><?=esc($err)?></div><?php endif;?>
 <section class="ch-card">
-  <div style="display:flex;justify-content:space-between;gap:20px;align-items:start"><div><h2><?= $completed ?> of <?= (int)$enrollment['duration_days'] ?> days completed</h2><p class="ch-muted">A day counts when at least five of the seven core areas are checked in.</p></div><b style="font:600 1.5rem Fraunces,serif;color:var(--ch-orange)"><?=round(($completed/max(1,(int)$enrollment['duration_days']))*100)?>%</b></div>
+  <div style="display:flex;justify-content:space-between;gap:20px;align-items:start"><div><h2><?= $completed ?> of <?= (int)$enrollment['duration_days'] ?> days completed</h2><p class="ch-muted">A day counts when at least five of the seven core areas are checked in.</p></div><b style="font:600 1.5rem var(--font);color:var(--ch-orange)"><?=round(($completed/max(1,(int)$enrollment['duration_days']))*100)?>%</b></div>
   <div class="ch-calendar" style="margin-top:22px"><?php for($i=1;$i<=(int)$enrollment['duration_days'];$i++):$done=isset($checkins[$i])&&(int)$checkins[$i]['completion_percent']>=70;?><a class="ch-cal-day <?=$done?'done':''?> <?=$i===$dayNow?'today':''?>" href="/m/challenge.php?e=<?=rawurlencode($enrollment['enrollment_ref'])?>&amp;day=<?=$i?>" title="Open day <?=$i?>"><?=$i?></a><?php endfor;?></div>
 </section>
 <div class="ch-cards">

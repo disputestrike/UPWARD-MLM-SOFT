@@ -66,7 +66,7 @@ require_once __DIR__.'/inc/header.php';
 
 <section style="padding-top:0"><div class="wrap"><div class="ty-grid">
   <div class="csum">
-    <h3 style="font-family:'Fraunces';font-weight:600;font-size:1.25rem;margin-bottom:1rem">Order summary</h3>
+    <h3 style="font-family:var(--font);font-weight:600;font-size:1.25rem;margin-bottom:1rem">Order summary</h3>
     <?php foreach ($items as $it): ?>
       <div class="acct-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= $it['is_sub']?' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>':'' ?></span><b><?= esc($fmt((float)$it['price']*(int)$it['qty'])) ?></b></div>
     <?php endforeach; ?>

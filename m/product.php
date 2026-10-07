@@ -1,6 +1,9 @@
-<?php $ACTIVE='shop'; require_once __DIR__.'/inc/header.php';
+<?php $ACTIVE='shop'; require_once __DIR__.'/inc/auth.php';
 $p = product((int)($_GET['id'] ?? 0));
 if ($p && (($p['status'] ?? '1') === '0' || (float)$p['price'] <= 0 || strtolower(trim($p['product_name'])) === 'aa')) $p = null; // hidden/junk/unpriced -> treat as missing
+/* The tab title and search description name the product. */
+if ($p) { $PTITLE = (string)$p['product_name']; $__summary = product_summary($p); if ($__summary !== '') $PDESC = $__summary; }
+require_once __DIR__.'/inc/header.php';
 if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p style="margin:.6rem 0 1rem">It may have been removed or renamed.</p><a class="btn" href="/m/shop.php">Back to Shop</a></div></section>'; require_once __DIR__.'/inc/footer.php'; exit; }
 require_once __DIR__.'/inc/reviews.php';
 require_once __DIR__.'/inc/offers.php';
@@ -43,9 +46,10 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 ?>
 <script type="application/ld+json"><?= json_encode($__ld, JSON_UNESCAPED_SLASHES) ?></script>
 <section class="v2-product-detail"><div class="wrap">
-  <div style="font-size:.8rem;color:var(--gray);text-transform:uppercase;letter-spacing:.06em;margin-bottom:20px"><a href="/m/index.php">Home</a> / <a href="/m/shop.php">Shop</a> / <?= esc($p['product_name']) ?></div>
+  <?php $__goal = product_goal($p); ?>
+  <nav class="mk-crumb" aria-label="Breadcrumb"><a href="/m/index.php">Home</a><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php">Shop</a><?php if (isset($GOAL_LABELS[$__goal])): ?><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php?goal=<?= esc($__goal) ?>"><?= esc($GOAL_LABELS[$__goal]) ?></a><?php endif; ?><span aria-hidden="true">&rsaquo;</span><span><?= esc($p['product_name']) ?></span></nav>
   <div class="pd">
-    <div class="gal cover"><img id="galMain" src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager">
+    <div class="gal cover" style="--gal:<?= esc(ptint_hex(pcolor($p), 0.12)) ?>"><img id="galMain" src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager">
       <?php if (count($gallery) > 1): ?><div class="gal-thumbs" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><?php foreach ($gallery as $gi => $photoUrl): ?><button type="button" data-photo="<?= esc($photoUrl) ?>" aria-label="Photo <?= $gi+1 ?>" style="border:1px solid var(--line);border-radius:8px;padding:0;background:#fff;cursor:pointer;width:64px;height:64px;overflow:hidden"><img src="<?= esc($photoUrl) ?>" alt="" style="width:100%;height:100%;object-fit:contain"></button><?php endforeach; ?></div><?php endif; ?>
     </div>
     <div class="v2-product-copy">
@@ -85,7 +89,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
         <div class="qty"><button class="btn btn-out" type="button" disabled style="opacity:.55;cursor:not-allowed">Out of stock</button></div>
         <?php else: ?>
         <?php if($stk<10): ?><p style="margin:.1rem 0 .5rem;font-size:.84rem;color:var(--clay-d);font-weight:600">&#9203; Only <?= $stk ?> left in stock</p><?php endif; ?>
-        <div class="qty"><label style="font-weight:700">Qty</label><input type="number" name="qty" value="1" min="1" max="<?= min(20,$stk) ?>"><button class="btn btn-teal" type="submit" id="addBtn">Add to Bag</button></div>
+        <div class="qty"><label style="font-weight:700">Qty</label><input type="number" name="qty" value="1" min="1" max="<?= min(20,$stk) ?>"><button class="btn btn-teal" type="submit" id="addBtn">Add to bag</button></div>
         <?php endif; ?>
       </form>
       <div class="trustrow"><span>✓ Clear price</span><span>✓ Current label required</span><span>✓ You control renewal</span></div>
@@ -123,7 +127,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 <?= render_cross_sell($p['product_id']) ?>
 <div class="stickybar" id="stickyBar"><div class="wrap">
   <div class="sb-info"><b><?= esc($p['product_name']) ?></b><span id="sbPrice"><?= esc($priceText) ?></span></div>
-  <button class="btn btn-teal" type="button" id="sbAdd">Add to Bag</button>
+  <button class="btn btn-teal" type="button" id="sbAdd">Add to bag</button>
 </div></div>
 <script>
 (function(){

@@ -67,7 +67,7 @@ require_once __DIR__.'/inc/header.php';
   <div class="ord-head">
     <div>
       <p class="eyebrow">Order <?= esc($order['ref']) ?></p>
-      <h1 style="font-family:'Fraunces';font-weight:500;font-size:2rem;color:var(--ink)">Order details</h1>
+      <h1 style="font-family:var(--font);font-weight:500;font-size:2rem;color:var(--ink)">Order details</h1>
       <p style="color:var(--muted)"><?= $when ? 'Placed '.esc($when) : '' ?> &middot; <?= esc(ucfirst($status)) ?></p>
     </div>
     <div class="ord-actions" style="display:flex;gap:.5rem;flex-wrap:wrap">
@@ -92,7 +92,7 @@ require_once __DIR__.'/inc/header.php';
 
   <?php if (!empty($order['tracking_number'])): ?>
     <div class="ord-panel">
-      <h3 style="font-family:'Fraunces';margin-bottom:.6rem">Tracking</h3>
+      <h3 style="font-family:var(--font);margin-bottom:.6rem">Tracking</h3>
       <div class="ord-row"><span>Carrier</span><b><?= esc($order['carrier'] ?: '—') ?></b></div>
       <div class="ord-row"><span>Tracking number</span><b><?= esc($order['tracking_number']) ?></b></div>
       <div style="margin-top:.9rem"><a class="btn btn-teal" href="<?= esc(track_url($order['carrier'],$order['tracking_number'])) ?>" target="_blank" rel="noopener">Track shipment &#8599;</a></div>
@@ -102,7 +102,7 @@ require_once __DIR__.'/inc/header.php';
   <?php endif; ?>
 
   <div class="ord-panel">
-    <h3 style="font-family:'Fraunces';margin-bottom:.8rem">Items</h3>
+    <h3 style="font-family:var(--font);margin-bottom:.8rem">Items</h3>
     <?php foreach ($items as $it): ?>
       <div class="ord-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= !empty($it['is_sub'])?' <span class="subtag" style="font-size:.6rem">&#8635; Subscription</span>':'' ?></span><b><?= esc($fmt((float)$it['price']*(int)$it['qty'])) ?></b></div>
     <?php endforeach; ?>
@@ -110,13 +110,13 @@ require_once __DIR__.'/inc/header.php';
     <?php if((float)$order['discount']>0): ?><div class="ord-row" style="color:var(--clay)"><span>Discount<?= $order['code']?' ('.esc($order['code']).')':'' ?></span><b>&minus;<?= esc($fmt($order['discount'])) ?></b></div><?php endif; ?>
     <div class="ord-row"><span>Shipping</span><b><?= ((float)$order['shipping']==0)?'FREE':esc($fmt($order['shipping'])) ?></b></div>
     <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="ord-row"><span>Sales tax<?= !empty($order['tax_state'])?' ('.esc($order['tax_state']).')':'' ?></span><b><?= esc($fmt($order['tax'])) ?></b></div><?php endif; ?>
-    <div class="ord-row" style="font-family:'Fraunces';font-weight:600;font-size:1.1rem;color:var(--ink)"><span>Total</span><b><?= esc($fmt($order['total'])) ?></b></div>
+    <div class="ord-row" style="font-family:var(--font);font-weight:600;font-size:1.1rem;color:var(--ink)"><span>Total</span><b><?= esc($fmt($order['total'])) ?></b></div>
     <?php if (!empty($order['payment_provider'])): ?><div class="ord-row"><span>Paid by</span><b><?= esc($payLabels[$order['payment_provider']] ?? $order['payment_provider']) ?></b></div><?php endif; ?>
     <?php if ((float)($order['amount_refunded'] ?? 0) > 0): ?><div class="ord-row" style="color:var(--clay)"><span>Refunded</span><b><?= esc($fmt($order['amount_refunded'])) ?></b></div><?php endif; ?>
   </div>
 
   <div class="ord-panel">
-    <h3 style="font-family:'Fraunces';margin-bottom:.6rem">Shipping to</h3>
+    <h3 style="font-family:var(--font);margin-bottom:.6rem">Shipping to</h3>
     <p style="color:var(--ink)"><?= esc($order['name'] ?: $cu['first_name']) ?><br><?= nl2br(esc($order['address'] ?: '—')) ?></p>
     <p style="color:var(--muted);font-size:.88rem;margin-top:.6rem">Receipt for <?= esc($order['email']) ?>. Questions? Reply to your confirmation email or visit support.</p>
   </div>

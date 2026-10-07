@@ -68,9 +68,9 @@ require_once __DIR__.'/inc/header.php';
     <div class="acct-card">
       <h3>Your wallet</h3>
       <div style="display:flex;gap:.5rem;margin:.4rem 0 1rem">
-        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.7rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.3rem;color:var(--forest)"><?= money($wallet) ?></b><span style="font-size:.7rem;color:var(--muted)">total earned</span></div>
-        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.7rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.3rem;color:var(--clay-d)"><?= money($pending) ?></b><span style="font-size:.7rem;color:var(--muted)">pending payout</span></div>
-        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.7rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.3rem;color:var(--ink)"><?= money($available) ?></b><span style="font-size:.7rem;color:var(--muted)">available</span></div>
+        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.7rem .3rem"><b style="display:block;font-family:var(--font);font-size:1.3rem;color:var(--forest)"><?= money($wallet) ?></b><span style="font-size:.7rem;color:var(--muted)">total earned</span></div>
+        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.7rem .3rem"><b style="display:block;font-family:var(--font);font-size:1.3rem;color:var(--clay-d)"><?= money($pending) ?></b><span style="font-size:.7rem;color:var(--muted)">pending payout</span></div>
+        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.7rem .3rem"><b style="display:block;font-family:var(--font);font-size:1.3rem;color:var(--ink)"><?= money($available) ?></b><span style="font-size:.7rem;color:var(--muted)">available</span></div>
       </div>
       <?php if ($available >= $MIN): ?>
         <form method="post" action="/m/payout.php">

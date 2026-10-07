@@ -27,7 +27,7 @@ require_once __DIR__.'/inc/header.php';challenge_dashboard_open($enrollment,'tod
 <div class="ch-grid">
   <div>
     <section class="ch-card">
-      <div style="display:flex;justify-content:space-between;gap:15px;align-items:start"><div><h2>Daily Guide</h2><p class="ch-muted">Log what happened. Meal notes can be short—“chicken, greens, brown rice” is enough.</p></div><b style="font:600 1.4rem Fraunces,serif;color:var(--ch-orange)"><?= (int)($today['completion_percent']??0) ?>%</b></div>
+      <div style="display:flex;justify-content:space-between;gap:15px;align-items:start"><div><h2>Daily Guide</h2><p class="ch-muted">Log what happened. Meal notes can be short—“chicken, greens, brown rice” is enough.</p></div><b style="font:600 1.4rem var(--font);color:var(--ch-orange)"><?= (int)($today['completion_percent']??0) ?>%</b></div>
       <form method="post" style="margin-top:22px">
         <input type="hidden" name="csrf" value="<?=csrf_token()?>"><input type="hidden" name="e" value="<?=esc($enrollment['enrollment_ref'])?>"><input type="hidden" name="challenge_day" value="<?=$day?>">
         <div class="ch-form-grid">

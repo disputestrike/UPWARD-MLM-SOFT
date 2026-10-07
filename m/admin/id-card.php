@@ -39,7 +39,7 @@ admin_pagehead('Brand Partner ID card', 'Print at 100% scale on card stock, or s
       <div style="font-size:2.4mm;text-transform:uppercase;letter-spacing:.12em;color:#3d5a4e">Brand Partner</div>
     </div>
     <div>
-      <div style="font-family:Fraunces,Georgia,serif;font-size:5.2mm;font-weight:600;line-height:1.1"><?= esc($member['display_name'] ?: $memberId) ?></div>
+      <div style="font-family:var(--font);font-size:5.2mm;font-weight:600;line-height:1.1"><?= esc($member['display_name'] ?: $memberId) ?></div>
       <div style="font-size:3mm;margin-top:1mm;color:#3d5a4e"><?= esc(member_rank_name((int)$member['current_rank'])) ?></div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:1mm 4mm;font-size:2.5mm">

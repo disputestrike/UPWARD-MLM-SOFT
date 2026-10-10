@@ -64,7 +64,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php if($productCategory!==''): ?><span><?= esc($productCategory) ?></span><?php endif; ?><span>Evidence-gated listing</span></div>
       <div class="price"><?= esc($priceText) ?><?php if ($memberPricing): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
       <?php if ($isPack && product_pack_pv($p) > 0): ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; one pack per Brand Partner</p><?php endif; ?>
-      <div class="desc"><?php $d = trim(strip_tags($p['description'] ?? '')); echo $d !== '' ? nl2br(esc($d)) : 'Detailed product information will be published after Upward completes its label and claims review.'; ?></div>
+      <div class="desc"><?php $d = product_description_html($p['description'] ?? ''); echo $d !== '' ? $d : '<p>Detailed product information will be published after Upward completes its label and claims review.</p>'; ?></div>
       <form action="/m/add.php" method="get" class="buybox" id="buyForm">
         <input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>">
         <div class="popt">

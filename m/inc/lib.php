@@ -339,9 +339,40 @@ function product_goal($p){
     if($keyword!==''&&preg_match('/(?<![a-z])'.preg_quote($keyword,'/').'(?![a-z])/',$haystack)) return $key;
   return '';
 }
-/* First sentence of the product's own approved description, for cards. */
+/* A product description as safe HTML. The owner writes plain text in Admin > Products and may use:
+     ## Heading        a section title (Ingredients, Directions, Warnings)
+     - item            a bullet (also * item)
+     **bold**          bold words
+     a blank line      a new paragraph
+   Everything else is shown as typed; any HTML is escaped, never run. */
+function product_description_html($text){
+  $text=str_replace(["
+",""],"
+",trim(strip_tags((string)$text)));
+  if($text==='') return '';
+  $inline=static function($line){ return preg_replace('/\*\*(.+?)\*\*/u','<strong>$1</strong>',esc($line)); };
+  $out=[];$para=[];$list=[];
+  $flushPara=static function() use (&$out,&$para,$inline){ if($para){ $out[]='<p>'.implode('<br>',array_map($inline,$para)).'</p>'; $para=[]; } };
+  $flushList=static function() use (&$out,&$list,$inline){ if($list){ $out[]='<ul>'.implode('',array_map(static function($i) use ($inline){ return '<li>'.$inline($i).'</li>'; },$list)).'</ul>'; $list=[]; } };
+  foreach(explode("
+",$text) as $raw){
+    $line=trim($raw);
+    if($line===''){ $flushPara(); $flushList(); continue; }
+    if(preg_match('/^#{1,3}\s+(.+)$/u',$line,$m)){ $flushPara(); $flushList(); $out[]='<h3>'.$inline($m[1]).'</h3>'; continue; }
+    if(preg_match('/^[-*]\s+(.+)$/u',$line,$m)){ $flushPara(); $list[]=$m[1]; continue; }
+    $flushList(); $para[]=$line;
+  }
+  $flushPara(); $flushList();
+  return implode('',$out);
+}
+/* First sentence of the product's own approved description, for cards. Section titles and
+   bullets are skipped: the card shows the first real sentence. */
 function product_summary($p){
-  $text=trim(preg_replace('/\s+/',' ',html_entity_decode(strip_tags((string)($p['description']??'')),ENT_QUOTES,'UTF-8')));
+  $plain=[];
+  foreach(preg_split('/\R/u',html_entity_decode(strip_tags((string)($p['description']??'')),ENT_QUOTES,'UTF-8')) as $ln){
+    $ln=trim($ln); if($ln===''||preg_match('/^(#{1,3}\s|[-*]\s)/u',$ln)) continue; $plain[]=str_replace('**','',$ln);
+  }
+  $text=trim(preg_replace('/\s+/',' ',implode(' ',$plain)));
   if($text==='') return '';
   if(preg_match('/^(.{20,200}?[.!?])(\s|$)/u',$text,$m)) return $m[1];
   return mb_strimwidth($text,0,160,'…');

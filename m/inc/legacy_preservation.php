@@ -213,6 +213,33 @@ function legacy_source_counts(mysqli $db): array
     return $counts;
 }
 
+/* The title a Brand Partner held in the original plan, on the new ladder. Titles carry over as
+   titles only (BUILD-SPEC: paid-as rank is earned under the new plan). Names with no exact match
+   map down, never up: Star Maker shows as Star, Senior Director as Director. Affiliate and the
+   old Brand Partner both start as Brand Partner (0), which needs no title. */
+function legacy_title_rank_for(string $rankName): int
+{
+    $map = ['star' => 2, 'star maker' => 2, 'manager' => 3, 'senior manager' => 3, 'director' => 4, 'senior director' => 4,
+        'executive' => 5, 'diamond' => 6, 'crown diamond' => 7, 'crown ambassador' => 8, 'upward crown ambassador' => 8];
+    return $map[strtolower(trim(preg_replace('/\s+/', ' ', $rankName)))] ?? 0;
+}
+
+/* The ISO country of an original-system member: the country they registered with, else the
+   two-letter prefix of their member ID (GH415964 -> GH). '' when neither says. */
+function legacy_country_code(array $row): string
+{
+    $names = ['ghana' => 'GH', 'nigeria' => 'NG', 'togo' => 'TG', 'united states' => 'US', 'usa' => 'US', 'united states of america' => 'US',
+        'liberia' => 'LR', 'namibia' => 'NA', 'benin' => 'BJ', "cote d'ivoire" => 'CI', 'ivory coast' => 'CI', 'canada' => 'CA',
+        'united kingdom' => 'GB', 'uk' => 'GB', 'kenya' => 'KE', 'south africa' => 'ZA', 'cameroon' => 'CM', 'sierra leone' => 'SL',
+        'gambia' => 'GM', 'senegal' => 'SN', 'burkina faso' => 'BF', 'zambia' => 'ZM', 'zimbabwe' => 'ZW', 'uganda' => 'UG',
+        'tanzania' => 'TZ', 'rwanda' => 'RW', 'mali' => 'ML', 'niger' => 'NE', 'guinea' => 'GN', 'botswana' => 'BW'];
+    $name = strtolower(trim(stripslashes((string)($row['country'] ?? ''))));
+    if (isset($names[$name])) return $names[$name];
+    if (preg_match('/^[A-Z]{2}$/', strtoupper($name))) return strtoupper($name);
+    $prefix = strtoupper(substr(trim((string)($row['user_id'] ?? '')), 0, 2));
+    return preg_match('/^[A-Z]{2}$/', $prefix) ? $prefix : '';
+}
+
 function legacy_import_person(mysqli $db, string $typed, string $sourcePk, array $row, string $digest): void
 {
     $legacyId = trim((string)($row['user_id'] ?? ''));
@@ -273,6 +300,33 @@ ON DUPLICATE KEY UPDATE parent_id=VALUES(parent_id),leg=VALUES(leg),source_recor
 SQL);
         $position->bind_param('sssssss', $legacyId, $parent, $leg, $sourceRow, $digest, $relationshipStatus, $effective);
         if (!$position->execute()) throw new RuntimeException('Could not import binary position.');
+
+        /* Country and address onto the new profile, filling only what the new system has not set,
+           so a partner's prices follow their own country after they sign in. */
+        $country = legacy_country_code($row);
+        $address = substr(trim((string)($row['address'] ?? '')), 0, 190);
+        $city = substr(trim((string)($row['city'] ?? '')), 0, 120);
+        $state = substr(trim((string)($row['state'] ?? '')), 0, 120);
+        $postal = substr(trim((string)($row['zipcode'] ?? '')), 0, 32);
+        $profile = $db->prepare(<<<'SQL'
+INSERT INTO m_member_profiles (member_id,country_code,address_line1,city,state,postal_code,updated_by)
+VALUES (?,?,?,?,?,?,'legacy-import')
+ON DUPLICATE KEY UPDATE
+  country_code=IF(country_code='',VALUES(country_code),country_code),
+  address_line1=IF(address_line1='',VALUES(address_line1),address_line1),
+  city=IF(city='',VALUES(city),city), state=IF(state='',VALUES(state),state),
+  postal_code=IF(postal_code='',VALUES(postal_code),postal_code)
+SQL);
+        $profile->bind_param('ssssss', $legacyId, $country, $address, $city, $state, $postal);
+        if (!$profile->execute()) throw new RuntimeException('Could not import member profile.');
+
+        $legacyTitle = legacy_title_rank_for((string)($row['rank_name'] ?? ''));
+        if ($legacyTitle > 0) {
+            $title = $db->prepare("INSERT INTO m_rank_status (participant_id,trail_json,legacy_title_rank) VALUES (?,'[]',?)
+                ON DUPLICATE KEY UPDATE legacy_title_rank=VALUES(legacy_title_rank)");
+            $title->bind_param('si', $legacyId, $legacyTitle);
+            if (!$title->execute()) throw new RuntimeException('Could not import legacy title.');
+        }
     }
 }
 

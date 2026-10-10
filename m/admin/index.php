@@ -59,7 +59,7 @@ if (admin_operator_auth_requested() && !admin_operator_auth_configured() && $err
 </head><body class="adm adm-login">
 <div class="adm-login-wrap">
   <div class="adm-login-card">
-    <div class="adm-login-brand"><span class="adm-mark">▲</span> UPWARD <small>Admin</small></div>
+    <div class="adm-login-brand"><span class="adm-mark">&#9728;</span> Upward <small>Admin</small></div>
     <h1>Sign in</h1>
     <p class="adm-login-sub">Staff access only. This area is for managing the Upward store.</p>
     <?php if ($err): ?><div class="auth-alert"><?= esc($err) ?></div><?php endif; ?>

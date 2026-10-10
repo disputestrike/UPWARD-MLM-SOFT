@@ -201,6 +201,8 @@ header.mk-head{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1p
 .stars-band{background:#fff}
 
 /* ---------- footer ---------- */
+.mk-ship-to{display:flex;align-items:center;gap:8px;margin-top:28px;font-size:.92rem;color:var(--ink)}
+.mk-ship-to select{font:inherit;font-weight:700;border:1.5px solid #c6ccc7;border-radius:999px;padding:6px 12px;background:#fff;color:var(--ink);cursor:pointer}
 footer{background:var(--tile);color:var(--muted);border-top:1px solid var(--line);padding:48px 0 26px}
 footer .logo{color:var(--ink)!important}
 footer .logo .sq{background:var(--forest)!important;color:#fff}

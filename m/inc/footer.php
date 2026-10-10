@@ -40,6 +40,17 @@ $__footerLinks = content_footer_links();
       </ul></div>
       <?php endif; ?>
     </div>
+    <?php $__pickCountries = countries_all(true); $__pickCurrent = country_current(); $__pickPath = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+    if (count($__pickCountries) > 1): /* Where prices are shown for; set from location or sign-in, changeable here. */ ?>
+    <form class="mk-ship-to country-pick" method="get" action="<?= esc($__pickPath) ?>">
+      <?php foreach ($_GET as $__k => $__v) { if (!is_string($__k) || !is_string($__v) || in_array($__k, ['shop_country','ref'], true)) continue; ?><input type="hidden" name="<?= esc($__k) ?>" value="<?= esc($__v) ?>"><?php } ?>
+      <label for="shopCountry">Prices for</label>
+      <select id="shopCountry" name="shop_country" onchange="this.form.submit()">
+        <?php foreach ($__pickCountries as $__c): ?><option value="<?= esc($__c['country_code']) ?>"<?= $__c['country_code'] === $__pickCurrent['country_code'] ? ' selected' : '' ?>><?= esc($__c['name'].' ('.$__c['currency'].')') ?></option><?php endforeach; ?>
+      </select>
+      <noscript><button type="submit">Go</button></noscript>
+    </form>
+    <?php endif; ?>
     <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved. <span style="opacity:.7">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <a href="#" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();return false;" style="color:inherit;opacity:.85">Cookie preferences</a></span></div>
   </div>
 </footer>

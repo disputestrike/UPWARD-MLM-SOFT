@@ -60,6 +60,8 @@ function _auth_set_session($row){
 }
 
 /* Authenticate by email / username / user_id + password. Returns [bool ok, string msg]. */
+const AUTH_LOGIN_FAILED = 'The email or password is incorrect. Shopped with us before the new site? Old passwords do not carry over: use "Forgot your password?" below to set a new one.';
+
 function auth_login($login, $password){
   $l = db(); if (!$l) return [false, 'Service temporarily unavailable. Please try again.'];
   $login = trim($login); $password = (string)$password;
@@ -67,8 +69,8 @@ function auth_login($login, $password){
   $st = mysqli_prepare($l, "select * from guest_registration where (email=? or username=? or user_id=?) order by id asc limit 1");
   mysqli_stmt_bind_param($st, 'sss', $login, $login, $login); mysqli_stmt_execute($st);
   $row = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
-  if (!$row) return [false, 'The email or password is incorrect.'];
-  if ((string)($row['user_status'] ?? '0') !== '0') return [false, 'The email or password is incorrect.'];
+  if (!$row) return [false, AUTH_LOGIN_FAILED];
+  if ((string)($row['user_status'] ?? '0') !== '0') return [false, AUTH_LOGIN_FAILED];
 
   $stored = (string)$row['password']; $ok = false;
   $info = password_get_info($stored);
@@ -76,8 +78,9 @@ function auth_login($login, $password){
     $ok = password_verify($password, $stored);
   }
   /* Exposed legacy plaintext/MD5 credentials are never accepted. Those users
-     must complete the password-reset flow. */
-  if (!$ok) return [false, 'The email or password is incorrect.'];
+     must complete the password-reset flow, and the message says so (for every failed
+     sign-in, so it does not reveal which emails have an account). */
+  if (!$ok) return [false, AUTH_LOGIN_FAILED];
   _auth_set_session($row);
   return [true, $row['user_id']];
 }

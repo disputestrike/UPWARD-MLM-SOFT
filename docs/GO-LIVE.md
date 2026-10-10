@@ -19,11 +19,12 @@ The software is built and tested on branch `wave1-integration` (nothing is deplo
 | `APP_SECRET` (32+ characters) | Signs proof links, OTP codes, unsubscribe links |
 | `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY` | Live Paystack keys (test keys are refused in production) |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_ENV=live` | PayPal for US-dollar orders |
-| `RESEND_API_KEY`, `RESEND_FROM`, `RESEND_WEBHOOK_SECRET`, `EMAIL_SENDING_ENABLED=1` | Email |
+| `RESEND_API_KEY`, `RESEND_FROM`, `RESEND_WEBHOOK_SECRET`, `EMAIL_SENDING_ENABLED=1` | Email. **Required for login**: members carried over from the old system set their new password from an emailed link, and account emails now send the moment they are requested |
 | `SMS_PROVIDER=termii`, `TERMII_API_KEY`, `TERMII_SENDER_ID` | SMS (phone codes, stockist handover codes); without them SMS is only logged |
 | `ADMIN_OPERATORS_JSON` or named operators in the database | At least **two** admins and one finance operator: approvals, payouts, plan changes and rank overrides need a second person |
 | `CRON_IN_CONTAINER` (default on), `CRON_INTERVAL_SECONDS` (default 900) | Scheduled jobs run inside the container every 15 minutes, one run at a time |
-| `TRUST_PROXY_HEADERS=1` only if Railway's proxy overwrites X-Forwarded-For | Rate limits use the client address |
+| `TRUST_PROXY_HEADERS=1` only if Railway's proxy overwrites X-Forwarded-For | Rate limits and the visitor's location use the client address |
+| Visitor location (pick one) | Prices follow where each visitor is. Either put the site behind **Cloudflare** (free plan; it sends the visitor's country with every request, nothing else to set up), or load a free IP-to-country list monthly: download DB-IP "IP to Country Lite" CSV and run `php bin/geoip-import.php <file.csv.gz>` (credit DB-IP on the site, CC BY 4.0). Without either, every visitor sees the default country (US dollars) and can change it in the footer |
 | `COMMISSIONS_ENABLED=1` | Only after section 4 is done: posting weekly commissions |
 | `PAYOUTS_ENABLED=1` | Only after section 4 is done: paying commissions out |
 | `SUBSCRIPTIONS_ENABLED=1`, `SUBSCRIPTION_APPROVAL_REF`, `SUBSCRIPTION_PRICING_APPROVAL_REF` | Smartship stays off until the legal/pricing approval references are set |
@@ -49,6 +50,20 @@ The software is built and tested on branch `wave1-integration` (nothing is deplo
 - [ ] **Stockists:** the programme is off until switched on (Admin › Stockists › settings).
 
 ## 3. Data
+Rehearsed on 2026-10-08 against the newest copy on file (old database export completed 24 April 2026):
+1,701 Brand Partners, 84 customers, every sponsor and placement link (898 left, 802 right), 13,966 money
+records, 6,192 wallet balances, 1,617 orders, 84 shipments and 18 old titles (16 Star, 1 Manager,
+1 Director) all carried over and reconciled; 1,700 partners got their country. If the old site took
+sign-ups or orders after 24 April 2026, export it again before go-live.
+
+Moving the data on go-live day (production database, after the backup):
+1. Load the old database export into the production database (it holds the original tables).
+2. `php bin/migrate.php` (adds the new tables beside the old ones; the old ones are never changed).
+3. `LEGACY_IMPORT_ENABLED=1 php bin/legacy-preservation.php` (dry run: every table must show
+   `covered` equal to `source`), then the same with `--apply`. The last line must say `"status":"reconciled"`.
+   Running it again is safe.
+4. Check in admin: Members, Genealogy from `123456`, and "View as" one partner.
+
 - [ ] Run the legacy import against the real old database (read-only snapshots, reconciled) on a copy
       first; check the reconciliation report is clean.
 - [ ] Brand Partners carried over: confirm each has a country (member profile) — earnings can pay for

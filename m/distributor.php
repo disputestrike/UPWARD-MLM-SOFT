@@ -57,7 +57,7 @@ echo backoffice_styles();
       <?php else: ?>
         <div class="bo-muted">Paid as</div><div class="bo-big"><?= esc($rank['paid_as_name']) ?></div>
         <div class="bo-kv"><span>Title</span><b><?= esc($rank['title_name']) ?></b></div>
-        <?php if ((int)$rank['legacy_title_rank'] > 0): ?><div class="bo-kv"><span>Title from the original plan</span><b>Rank <?= (int)$rank['legacy_title_rank'] ?></b></div><?php endif; ?>
+        <?php if ((int)$rank['legacy_title_rank'] > 0): ?><div class="bo-kv"><span>Title from the original plan</span><b><?= esc(backoffice_rank_name((int)$rank['legacy_title_rank'])) ?></b></div><?php endif; ?>
         <?php if ($rank['next']): $next = $rank['next']; ?>
           <h3>Next: <?= esc($next['name']) ?></h3>
           <div class="bo-kv"><span>Lesser team volume (LTV)</span><span><?= esc(number_format((float)$next['ltv'][0], 0)) ?> of <?= esc(number_format((float)$next['ltv'][1], 0)) ?></span></div><?= $bar((float)$next['ltv'][0], (float)$next['ltv'][1]) ?>

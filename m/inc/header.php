@@ -94,19 +94,8 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
       <input id="mkq" name="q" type="search" placeholder="Search Upward" value="<?= esc($__onShop && is_string($_GET['q'] ?? null) ? mb_substr(mb_scrub($_GET['q'], 'UTF-8'), 0, 80) : '') ?>" autocomplete="off">
       <button type="submit" aria-label="Search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
     </form>
-    <?php if (count($__countries) > 1): /* Shopper's country: prices and the bag show in its currency. */ ?>
-      <form class="mk-region country-pick" method="get" action="<?= esc($__path) ?>">
-        <?php foreach ($_GET as $__k => $__v) { if (!is_string($__k) || !is_string($__v) || in_array($__k, ['shop_country','ref'], true)) continue; ?><input type="hidden" name="<?= esc($__k) ?>" value="<?= esc($__v) ?>"><?php } ?>
-        <?= $__globe ?>
-        <label class="mk-sr" for="shopCountry">Prices in</label>
-        <select id="shopCountry" name="shop_country" onchange="this.form.submit()">
-          <?php foreach ($__countries as $__c): ?><option value="<?= esc($__c['country_code']) ?>"<?= $__c['country_code'] === $__shopCountry['country_code'] ? ' selected' : '' ?>><?= esc($__c['country_code'].' | '.$__c['currency']) ?></option><?php endforeach; ?>
-        </select>
-        <noscript><button type="submit">Go</button></noscript>
-      </form>
-    <?php else: ?>
-      <span class="mk-region" title="Prices in <?= esc($__shopCountry['name'].' ('.$__shopCountry['currency'].')') ?>"><?= $__globe ?><?= esc($__shopCountry['country_code'].' | '.$__shopCountry['currency']) ?></span>
-    <?php endif; ?>
+    <?php /* No country badge up here: the site reads as one global brand. Prices follow the visitor's
+       location (or a partner's own country once signed in); the picker lives in the footer. */ ?>
     <?php if (storefront_enabled() || function_exists('challenges_enabled')): ?>
       <a class="mk-acct" href="<?= esc($__acctHref) ?>"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span><?= esc($__acctLabel) ?></span></a>
     <?php endif; ?>

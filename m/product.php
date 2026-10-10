@@ -2,7 +2,12 @@
 $p = product((int)($_GET['id'] ?? 0));
 if ($p && (($p['status'] ?? '1') === '0' || (float)$p['price'] <= 0 || strtolower(trim($p['product_name'])) === 'aa')) $p = null; // hidden/junk/unpriced -> treat as missing
 /* The tab title and search description name the product. */
-if ($p) { $PTITLE = (string)$p['product_name']; $__summary = product_summary($p); if ($__summary !== '') $PDESC = $__summary; }
+if ($p) {
+  $PTITLE = (string)$p['product_name']; $__summary = product_summary($p); if ($__summary !== '') $PDESC = $__summary;
+  /* A shared link previews the product's own photo once one is uploaded (the drawn bottle is an inline
+     image a chat app cannot fetch, so those links use the Upward brand card). */
+  $__ogPhoto = pphoto($p); if ($__ogPhoto !== '' && strncmp($__ogPhoto, 'data:', 5) !== 0) $OG_IMAGE = $__ogPhoto;
+}
 require_once __DIR__.'/inc/header.php';
 if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p style="margin:.6rem 0 1rem">It may have been removed or renamed.</p><a class="btn" href="/m/shop.php">Back to Shop</a></div></section>'; require_once __DIR__.'/inc/footer.php'; exit; }
 require_once __DIR__.'/inc/reviews.php';
@@ -93,6 +98,8 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
         <?php endif; ?>
       </form>
       <div class="trustrow"><span>✓ Clear price</span><span>✓ Current label required</span><span>✓ You control renewal</span></div>
+      <?php $__shareUrl = share_url('/m/product.php?id='.(int)$p['product_id'], share_member_id());
+      echo share_buttons($__shareUrl, share_message('Have a look at '.$p['product_name'].' from Upward:', $__shareUrl), (string)$p['product_name']); ?>
       <p style="margin-top:1.2rem;font-size:.78rem;color:var(--gray)">*This statement has not been evaluated by the FDA. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
     </div>
   </div>

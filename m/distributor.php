@@ -111,6 +111,16 @@ echo backoffice_styles();
         <div class="bo-copy"><input id="ref-shop" readonly value="<?= esc($home['referral']) ?>"><button class="btn btn-out bo-sm" type="button" data-copy="ref-shop">Copy</button></div>
         <label class="bo-muted" for="ref-home">Home page with your referral</label>
         <div class="bo-copy"><input id="ref-home" readonly value="<?= esc(canonical_base_url().'/m/index.php?ref='.rawurlencode($memberId)) ?>"><button class="btn btn-out bo-sm" type="button" data-copy="ref-home">Copy</button></div>
+        <?php $__homeShare = share_url('/m/index.php', $memberId); echo share_buttons($__homeShare, share_message('Have a look at Upward:', $__homeShare), 'your Upward link'); ?>
+        <?php /* One link per product: a person who is interested in one thing lands on that thing. */
+        $__shareProducts = products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by product_name ");
+        $__shareProducts = array_values(array_filter($__shareProducts, static fn($sp) => !(function_exists('product_is_pack') && product_is_pack($sp))));
+        if ($__shareProducts): ?>
+          <h3 style="margin-top:1rem">Share one product</h3>
+          <?php foreach ($__shareProducts as $__sp): $__spUrl = share_url('/m/product.php?id='.(int)$__sp['product_id'], $memberId); ?>
+            <div class="bo-share-row"><b><?= esc($__sp['product_name']) ?></b><?= share_buttons($__spUrl, share_message('Have a look at '.$__sp['product_name'].' from Upward:', $__spUrl), (string)$__sp['product_name']) ?></div>
+          <?php endforeach; ?>
+        <?php endif; ?>
       <?php endif; ?>
       <p class="bo-muted bo-small">New Brand Partners are enrolled by you from <a href="/m/business-enroll.php">Enroll a Brand Partner</a>.</p>
     </section>

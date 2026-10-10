@@ -67,6 +67,18 @@ $__footerLinks = content_footer_links();
     h.setAttribute('aria-expanded',open?'true':'false');
   });
 
+  /* Share buttons: the phone's share sheet where the browser has one, and Copy link everywhere. */
+  document.querySelectorAll('.share-native').forEach(function(b){ if(navigator.share) b.hidden=false; });
+  document.addEventListener('click',function(e){
+    var n=e.target.closest&&e.target.closest('.share-native');
+    if(n){ navigator.share({url:n.getAttribute('data-share-url'),text:n.getAttribute('data-share-text')}).catch(function(){}); return; }
+    var c=e.target.closest&&e.target.closest('.share-copy'); if(!c) return;
+    var text=c.getAttribute('data-copy-text'), label=c.textContent;
+    var done=function(){ c.textContent='Copied'; setTimeout(function(){ c.textContent=label; },1600); };
+    var legacy=function(){ var t=document.createElement('textarea'); t.value=text; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(x){} document.body.removeChild(t); if(ok) done(); else { c.textContent='Press and hold to copy'; window.prompt('Copy this link:',text); c.textContent=label; } };
+    if(navigator.clipboard&&window.isSecureContext){ navigator.clipboard.writeText(text).then(done,legacy); } else { legacy(); }
+  });
+
   /* scroll-reveal animations */
   if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});},{threshold:.12,rootMargin:'0px 0px -40px 0px'});document.querySelectorAll('.reveal').forEach(function(el){io.observe(el);});}else{document.querySelectorAll('.reveal').forEach(function(el){el.classList.add('in');});}
 

@@ -12,6 +12,7 @@ php tests/original_compensation_weekly_simulation.php
 php tests/plan_crosscheck_test.php
 php tests/include_once_test.php
 php tests/legacy_mapping_test.php
+php tests/share_test.php
 php tests/security_invariants.php
 
 if git grep -I -n \

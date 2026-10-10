@@ -251,6 +251,10 @@ function db() {
   }
   return $l ?: null;
 }
+/* A spreadsheet cell that cannot run as a formula when opened in Excel: text starting = + - @ (or a tab or return) gets a leading apostrophe.
+   Numbers (including negatives) and a lone dash are left alone. */
+function csv_safe_cell($v){ $t=is_float($v)?number_format($v,2,'.',''):(string)$v; if($t!==''&&strpbrk($t[0],"=+-@\t\r")!==false&&!is_numeric($t)&&trim($t,'-')!=='') $t="'".$t; return $t; }
+function csv_safe_row(array $row): array { return array_map('csv_safe_cell',$row); }
 function esc($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function money($n){ return '$'.number_format((float)$n, 2); }
 /* Block throwaway/disposable email domains at signup + capture (anti-fraud, list hygiene). */

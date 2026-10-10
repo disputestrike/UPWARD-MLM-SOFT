@@ -21,7 +21,7 @@ function compensation_admin_stream_csv(string $batchRef, array $rows): never {
     header('Cache-Control: no-store, private');
     $out=fopen('php://output','wb');
     fputcsv($out,['batch_ref','request_ref','member_id','member_name','country','points','commission_rate','local_amount','local_currency','bank_name','bank_code','account_name','account_number','destination_email','approved_by','exported_at']);
-    foreach($rows as $row)fputcsv($out,[$batchRef,$row['request_ref'],$row['participant_id'],$row['display_name'],$row['country_code'],number_format((float)$row['amount'],2,'.',''),(string)(float)$row['commission_rate'],number_format((float)$row['local_amount'],2,'.',''),$row['local_currency'],$row['bank_name'],$row['bank_code'],$row['account_name'],$row['account_number'],$row['destination_email'],$row['approved_by'],$row['exported_at']]);
+    foreach($rows as $row)fputcsv($out,csv_safe_row([$batchRef,$row['request_ref'],$row['participant_id'],$row['display_name'],$row['country_code'],number_format((float)$row['amount'],2,'.',''),(string)(float)$row['commission_rate'],number_format((float)$row['local_amount'],2,'.',''),$row['local_currency'],$row['bank_name'],$row['bank_code'],$row['account_name'],$row['account_number'],$row['destination_email'],$row['approved_by'],$row['exported_at']]));
     fclose($out);exit;
 }
 

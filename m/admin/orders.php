@@ -15,7 +15,7 @@ if (($_GET['export'] ?? '') === 'csv') {
     $first = reports_orders_query($db, $filters);
     for ($page = 1; $page <= $first['pages']; $page++) {
       $filters['page'] = $page; $batch = $page === 1 ? $first : reports_orders_query($db, $filters);
-      foreach ($batch['rows'] as $row) { $line = []; foreach ($cols as $col) $line[] = $row[$col] ?? ''; fputcsv($out, $line); }
+      foreach ($batch['rows'] as $row) { $line = []; foreach ($cols as $col) $line[] = $row[$col] ?? ''; fputcsv($out, csv_safe_row($line)); }
     }
   }
   fclose($out); exit;

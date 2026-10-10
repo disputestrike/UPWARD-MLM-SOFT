@@ -21,7 +21,7 @@ $productsBeforeChallenge=strpos($home,'id="bestsellers"')!==false
   && strpos($home,'class="mk-program"')!==false
   && strpos($home,'id="bestsellers"')<strpos($home,'class="mk-program"');
 
-brand_assert('homepage leads with the Upward line',strpos($home,'Six supplements. One job each.')!==false&&strpos($home,'The Upward line')!==false);
+brand_assert('homepage leads with the Upward line',strpos($home,'Nine supplements. One job each.')!==false&&strpos($home,'The Upward line')!==false);
 brand_assert('homepage sells product discovery before the challenge',$productsBeforeChallenge);
 brand_assert('homepage filters by the six goals from one source',strpos($home,'$GOAL_LABELS[$entry[')!==false&&strpos($home,'/m/shop.php?goal=')!==false&&strpos($lib,"'pressure'=>'Healthy Blood Pressure'")!==false&&strpos($lib,"'sugar'=>'Healthy Blood Sugar'")!==false&&strpos($lib,"'heart'=>'Heart & Circulation'")!==false&&strpos($lib,"'cellular'=>'Antioxidant Support'")!==false&&strpos($lib,"'urinary'=>'Urinary Comfort'")!==false&&strpos($lib,"'men'=>\"Men's Vitality\"")!==false);
 $quizPage=(string)file_get_contents($root.'/m/quiz.php');$challengePage=(string)file_get_contents($root.'/m/challenges.php');

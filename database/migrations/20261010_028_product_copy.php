@@ -2,20 +2,26 @@
 declare(strict_types=1);
 
 /*
- * Label text for the six launch products, taken from the owner's product information sheets.
+ * Label text for the nine Upward products, and the three older products back in the line.
  *
- * Written in the admin description format (## heading, - bullet, **bold**). It is placed only on
- * products that are still DRAFTS and have no description (or, for CellifeIQ, still carry the old
- * 30-ingredient text of the previous formula). Nothing already published is touched, because a
- * change to a published product would take it off sale until it is published again. Every claim
- * here still goes live only through Admin > Products > Publish with the claims approval in place.
+ * The six new products: text from the owner's information sheets. Directions are the ones already
+ * approved on GlucoseMax (2 capsules daily with food); every product also carries the FDA statement
+ * and the standard safety wording. MaxDetox, Thrive and OnFire: the owner brought them back into the
+ * line. They keep their original approved text, their stock and their prices; this restores them from
+ * retirement to DRAFT (never to published) under the names printed on their labels.
+ *
+ * Text is written in the admin description format (## heading, - bullet, **bold**) and placed only on
+ * DRAFT products that have no description yet (or still carry an earlier machine-written or legacy
+ * text). Nothing already published is touched, because a change to a published product takes it off
+ * sale until it is published again. Products go live through Admin > Launch checklist or
+ * Admin > Products > Publish.
  *
  * Open items for the owner are listed in docs/LAUNCH-CATALOGUE.md.
  */
 
 return [
     'version' => '20261010_028',
-    'description' => 'label text for the six launch products (drafts only)',
+    'description' => 'label text for the nine products; MaxDetox, Thrive and OnFire back in the line as drafts',
     'up' => static function (mysqli $db): void {
         if (!migration_table_exists($db, 'eshop_products')) return;   /* a fresh install has no catalogue yet */
         $copy = [];
@@ -47,8 +53,6 @@ PressBalance is a daily dietary supplement for blood pressure and circulation su
 ## Why PressBalance
 - Combines blood-pressure, circulation, calm-support, and cellular-energy ingredients in one daily formula.*
 - Built for broad cardiovascular wellness support rather than a single-ingredient approach.*
-
-60 capsules, 30 servings. Dietary supplement.
 TXT;
 
         $copy['UPW-CARDIOFLOW-60'] = <<<'TXT'
@@ -76,8 +80,6 @@ CardioFlow is a daily dietary supplement for cardiovascular support.*
 ## Why CardioFlow
 - Combines cardiovascular botanicals and targeted actives for broad daily heart and circulation support.*
 - Pairs circulation-support ingredients with CoQ10 to support vascular health and heart-focused cellular energy.*
-
-60 capsules, 30 servings. Dietary supplement.
 TXT;
 
         $copy['UPW-CELLIFEIQ-60'] = <<<'TXT'
@@ -107,8 +109,6 @@ CellifeIQ is a daily dietary supplement for cellular renewal and antioxidant sup
 ## Why dual glutathione matters
 - Two glutathione forms provide broader daily support.*
 - Paired with NAC and cofactors to support the body's natural glutathione pathways.*
-
-30 capsules, 15 servings. Dietary supplement.
 TXT;
 
         $copy['UPW-GLUCOSEMAX-60'] = <<<'TXT'
@@ -144,10 +144,7 @@ GlucoseMax is a daily dietary supplement for blood sugar and metabolic support.*
 - Supports healthy blood sugar and insulin function.*
 - Promotes metabolic balance and healthy energy.*
 
-## Directions
-Take 2 capsules daily with food, or as directed by your healthcare professional.
-
-Non-GMO. Gluten free. 30 capsules, 15 servings. Dietary supplement.
+Non-GMO. Gluten free.
 TXT;
 
         $copy['UPW-UROBALANCE-60'] = <<<'TXT'
@@ -178,8 +175,6 @@ UroBalance is a daily dietary supplement for urinary and prostate support.*
 - Eleven complementary botanical extracts selected for urinary tract, flow and prostate support.*
 - Combines targeted urinary botanicals with antioxidant and fluid-balance support.*
 - A complete 60-capsule, 30-serving supply for consistent daily use.*
-
-60 capsules, 30 servings. Dietary supplement.
 TXT;
 
         $copy['UPW-PRIMEMAX-60'] = <<<'TXT'
@@ -210,15 +205,140 @@ PrimeMax is a daily dietary supplement for male vitality and performance support
 - Nine targeted ingredients for male vitality, stamina, performance and daily resilience.*
 - Combines adaptogens, performance botanicals and essential minerals in one formula.*
 - A complete 60-capsule, 30-serving supply for consistent daily use.*
-
-60 capsules, 30 servings. Dietary supplement.
 TXT;
 
+        /* The three older products: original approved text, reformatted into sections. */
+        $copy['UPW-MAXDETOX-60'] = <<<'TXT'
+MaxDetox is an herbal cleansing supplement that supports intestinal cleansing and the removal of colonic waste.*
+
+MaxDetox offers a gentle and natural approach to cleansing your body while relieving occasional constipation. It combines the power of Cascara Sagrada, a time-tested natural laxative, with Fennel Seed Powder and Psyllium Husk Powder, delivering a trifecta of digestive support. Say goodbye to harmful toxins and waste while promoting digestive health and colon function.*
+
+MaxDetox is your vegan-friendly solution that does not require fasting, providing a holistic approach to a cleaner, healthier you.
+
+## Benefits and what it supports
+- Gentle and natural body cleansing*
+- Relief from occasional constipation*
+- Promotion of digestive health and colon function*
+- Elimination of harmful toxins and waste*
+- Vegan-friendly and fasting-free
+
+## Suggested use
+- **For occasional use:** Take 1 to 2 capsules at bedtime with 8 ounces of water, or as directed by a healthcare professional.
+- **Short-term cleansing program:** Take 1 to 2 capsules at bedtime with 8 ounces of water for up to 15 days, or as directed by a healthcare professional. Do not repeat the cleansing program for at least 6 to 8 weeks.
+TXT;
+
+        $copy['UPW-THRIVE-60'] = <<<'TXT'
+Thrive is a mineral complex with a food-based blend and vitamin D from lichen, for daily wellness and energy support.*
+
+Thrive is a comprehensive and potent multivitamin designed to provide a full spectrum of vitamins, minerals, and antioxidants derived from real fruits and vegetables. This vegan and gluten-free supplement aims to support overall health by delivering essential nutrients that may be lacking in daily diets.*
+
+## Key highlights
+- **Nutrient-rich formula:** Packed with the highest and best nutraceutical ingredients, Thrive offers a comprehensive blend of essential nutrients.
+- **All-inclusive support:** Thrive serves as an all-inclusive premium dietary supplement, providing a one-stop solution to balance your diet.
+- **Vitamin and complex support:** Clinically shown to contain the most important vitamins and high-quality complexes, Thrive promotes overall health.
+- **Maintains proper balance:** Thrive is formulated to help maintain your body's proper balance of vitamins and minerals, contributing to overall well-being.
+- **Heart, brain, and nerve health:** Nurtures heart, brain, and nerve health with its targeted combination of nutrients.*
+- **Antioxidant protection:** Delivers antioxidant protection to combat oxidative stress and support overall cellular health.*
+- **Organic, non-GMO ingredients:** Formulated with organic, non-GMO ingredients extracted from 12 fruits and vegetables, ensuring a natural and wholesome foundation for health support.
+- **Equivalent of five servings daily:** Offers the equivalent of five servings of produce daily, providing a convenient and concentrated source of vital nutrients.
+- **Inflammation support:** Effectively combats inflammation, contributing to a healthy inflammatory response in the body.*
+- **Immunity support:** Supports immunity through a combination of nutrients that may contribute to a robust immune system.*
+
+## Benefits and what it supports
+- Comprehensive nutritional support*
+- Heart health*
+- Eye health*
+- Cardiovascular health*
+- Brain health*
+- Nerve health*
+- Antioxidant protection*
+- Immune system support*
+- Inflammation support*
+- Bioavailable vitamins and minerals*
+- Cellular health*
+- Overall well-being*
+- Energy metabolism*
+- Oxidative stress management*
+
+With vitamin D, zinc and potassium.
+
+## Suggested use
+Take 2 capsules daily, preferably with meals, or as directed by a healthcare professional.
+TXT;
+
+        $copy['UPW-ONFIRE-60'] = <<<'TXT'
+OnFire is a metabolic and energy support supplement with MCT, turmeric, coenzyme and L-carnitine.*
+
+OnFire is your ultimate super fat burner dietary supplement, armed with medium-chain triglycerides (MCTs) and a proprietary blend of Spirulina Powder, L-Phenylalanine, L-Tyrosine, L-Methionine, Bromelain and more, ready to deliver easy energy creation and conversion.*
+
+OnFire may help you burn more calories, reduce your appetite, and enhance your cognitive and physical performance.*
+
+This vegan-friendly and gluten-free formula is encapsulated for your convenience, offering gradual ingredient release throughout the day. Incorporate OnFire into your daily routine once or twice, with meals, as you pursue your weight loss and fitness goals.*
+
+## Benefits and what it supports
+- Calorie burning and appetite suppression*
+- Enhanced cognitive function and physical performance*
+- Gradual release for all-day energy*
+- Antioxidant and anti-inflammatory support*
+- Vegan-friendly and gluten-free
+
+## Suggested use
+Take 4 capsules daily, preferably with meals. For best results, take 2 capsules with 8 ounces of water before breakfast and again before dinner.
+TXT;
+
+        /* What every product carries at the foot of its text. */
+        $fda = '*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.';
+        $warnings = "## Warnings\nKeep out of the reach of children. If you are pregnant, nursing, taking medication or have a medical condition, consult your healthcare professional before use. Stop use and consult a healthcare professional if you have an adverse reaction.";
+        $directionsSix = "## Directions\nTake 2 capsules daily with food, or as directed by your healthcare professional.";
+        $facts = [   /* what is printed on each pack */
+            'UPW-PRESSBALANCE-60' => '60 capsules, 30 servings. Dietary supplement.', 'UPW-CARDIOFLOW-60' => '60 capsules, 30 servings. Dietary supplement.',
+            'UPW-UROBALANCE-60' => '60 capsules, 30 servings. Dietary supplement.', 'UPW-PRIMEMAX-60' => '60 capsules, 30 servings. Dietary supplement.',
+            'UPW-GLUCOSEMAX-60' => '30 capsules, 15 servings. Dietary supplement.', 'UPW-CELLIFEIQ-60' => '30 capsules, 15 servings. Dietary supplement.',
+            'UPW-MAXDETOX-60' => '60 capsules. Dietary supplement.', 'UPW-THRIVE-60' => '60 capsules. Dietary supplement.', 'UPW-ONFIRE-60' => '60 capsules. Dietary supplement.',
+        ];
+        $legacyNames = ['UPW-MAXDETOX-60' => ['MaxDetox', 'Max Detox and Cleanse%'], 'UPW-THRIVE-60' => ['Thrive', 'Thrive Advance Multivitamin%'], 'UPW-ONFIRE-60' => ['OnFire', 'Onfire with MCT%']];
+
+        /* ---- bring the three older products back from retirement, as drafts, under their label names ---- */
+        migration_add_column($db, 'eshop_products', 'sku', 'VARCHAR(64) NULL');
+        $hasCode = migration_column_exists($db, 'eshop_products', 'product_code');
+        foreach ($legacyNames as $sku => [$label, $oldName]) {
+            $exists = $db->prepare('SELECT 1 FROM eshop_products WHERE sku=?'.($hasCode ? ' OR product_code=?' : '').' LIMIT 1');
+            if ($hasCode) $exists->bind_param('ss', $sku, $sku); else $exists->bind_param('s', $sku);
+            $exists->execute();
+            if ($exists->get_result()->fetch_row()) continue;   /* already adopted (or entered in admin): leave it */
+            $find = $db->prepare("SELECT product_id FROM eshop_products WHERE product_name LIKE ? AND product_name NOT LIKE '%30 Count%' ORDER BY product_id LIMIT 1");
+            $find->bind_param('s', $oldName);
+            $find->execute();
+            $row = $find->get_result()->fetch_assoc();
+            if (!$row) continue;
+            $pid = (int)$row['product_id'];
+            $adopt = $db->prepare("UPDATE eshop_products SET product_name=?,product_brand='Upward',sku=?".($hasCode ? ',product_code=?' : '').",status='0' WHERE product_id=?");
+            if ($hasCode) $adopt->bind_param('sssi', $label, $sku, $sku, $pid); else $adopt->bind_param('ssi', $label, $sku, $pid);
+            $adopt->execute();
+            if (migration_table_exists($db, 'm_catalog_publications')) {
+                $draft = $db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256)
+                    SELECT product_id,'draft',price,points,bv,qty,SHA2(CONCAT('draft|',product_id,'|',price,'|',points),256) FROM eshop_products WHERE product_id=?
+                    ON DUPLICATE KEY UPDATE publication_status='draft',approved_price=VALUES(approved_price),approved_points=VALUES(approved_points),approved_bv=VALUES(approved_bv),
+                        approved_stock=VALUES(approved_stock),product_sha256=VALUES(product_sha256),retired_by='',retired_at=NULL");
+                $draft->bind_param('i', $pid);
+                $draft->execute();
+            }
+        }
+
+        /* ---- the text, on drafts that have none (or still carry an earlier version of it) ---- */
         $set = $db->prepare("UPDATE eshop_products SET description=?
-            WHERE sku=? AND status='0' AND (description IS NULL OR TRIM(description)='' OR description LIKE '%Introducing CellifeIQ%')");
+            WHERE sku=? AND status='0' AND (description IS NULL OR TRIM(description)='' OR description LIKE '%Introducing CellifeIQ%'
+              OR description LIKE '% is a daily dietary supplement for%' OR description LIKE '%Max Detox offers a gentle%'
+              OR description LIKE '%OnFire/MCT is your ultimate%' OR description LIKE '%Thrive is a comprehensive and potent%')");
         if (!$set) throw new RuntimeException('product copy prepare failed');
         foreach ($copy as $sku => $text) {
-            $set->bind_param('ss', $text, $sku);
+            $parts = [trim($text)];
+            if (strpos($text, '## Suggested use') === false) $parts[] = $directionsSix;
+            $parts[] = $warnings;
+            $parts[] = $facts[$sku];
+            $parts[] = $fda;
+            $full = implode("\n\n", $parts);
+            $set->bind_param('ss', $full, $sku);
             if (!$set->execute()) throw new RuntimeException('product copy failed for '.$sku);
         }
     },

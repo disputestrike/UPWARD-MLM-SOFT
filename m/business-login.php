@@ -52,7 +52,7 @@ require_once __DIR__.'/inc/header.php';
     <div class="field"><label for="business-password">Password</label><input id="business-password" name="password" type="password" autocomplete="current-password" required></div>
     <button class="btn" type="submit">Sign in to Business Center</button>
   </form>
-  <p class="auth-meta"><a href="/m/business-claim.php">Forgot your password, or first time on the new Business Center?</a></p>
+  <p class="auth-meta"><a href="/m/business-claim.php">Forgot your password, or first time on the new Business Center?</a><br><a href="/m/business-forgot-id.php">Forgot your member ID?</a></p>
   <style>.auth-setup{border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:12px;padding:.9rem 1rem;margin:0 0 1rem;background:#fff;line-height:1.5}.auth-setup.ok{border-left-color:var(--forest);background:#eef6e8}.auth-setup .btn{width:100%;justify-content:center}</style>
 </div><aside class="auth-aside"><div class="eyebrow">Your original structure</div><h2>Preserved. Modernized. Auditable.</h2><ul>
   <li><span class="ck">&#10003;</span> Sponsor genealogy and binary placement</li>

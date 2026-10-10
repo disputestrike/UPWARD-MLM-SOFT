@@ -594,11 +594,11 @@ try {
     $allLogin = true; $allCsrf = true; $noBadWords = true; $allEscaped = true; $allNav = true; $badPages = [];
     foreach ($mine as $page) {
         $src = (string)file_get_contents($root.'/m/'.$page);
-        if (!in_array($page, ['business-login.php', 'business-claim.php', 'business-pay.php'], true) && !str_contains($src, 'business_require_login()')) { $allLogin = false; $badPages[] = $page.':login'; }
+        if (!in_array($page, ['business-login.php', 'business-claim.php', 'business-forgot-id.php', 'business-pay.php'], true) && !str_contains($src, 'business_require_login()')) { $allLogin = false; $badPages[] = $page.':login'; }
         if (str_contains($src, 'method="post"') && !str_contains($src, 'csrf_ok(')) { $allCsrf = false; $badPages[] = $page.':csrf'; }
         if (preg_match('/downline|recruit|passive income|get rich|distributor\b(?!\.php)/i', (string)preg_replace('#/m/distributor\.php#', '', $src))) { $noBadWords = false; $badPages[] = $page.':words'; }
         if (preg_match('/<\?=\s*\$[a-zA-Z_]+\[[^\]]+\]\s*\?>/', $src)) { $allEscaped = false; $badPages[] = $page.':escape'; }
-        if (!in_array($page, ['business-login.php', 'business-claim.php'], true) && !str_contains($src, 'backoffice_nav(')) { $allNav = false; $badPages[] = $page.':nav'; }
+        if (!in_array($page, ['business-login.php', 'business-claim.php', 'business-forgot-id.php'], true) && !str_contains($src, 'backoffice_nav(')) { $allNav = false; $badPages[] = $page.':nav'; }
     }
     bot_check('static: every Business Center page requires sign-in (the pay page checks its own signed link)', $allLogin, implode(', ', $badPages));
     bot_check('static: every page with a POST form verifies CSRF', $allCsrf, implode(', ', $badPages));

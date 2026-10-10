@@ -99,6 +99,16 @@ function business_email_account_count(mysqli $db, string $email): int
     return (int)($stmt->get_result()->fetch_row()[0] ?? 0);
 }
 
+/* Every active Brand Partner on this email address: [member_id, display_name], up to ten (for "forgot my member ID"). */
+function business_member_ids_for_email(string $email): array
+{
+    $db = db();
+    if (!$db) return [];
+    $stmt = $db->prepare("SELECT legacy_distributor_id member_id,display_name FROM m_people WHERE account_kind='distributor' AND status='active' AND canonical_email=? ORDER BY legacy_distributor_id LIMIT 10");
+    $stmt->bind_param('s', $email);
+    return $stmt->execute() ? $stmt->get_result()->fetch_all(MYSQLI_ASSOC) : [];
+}
+
 /* j*****@gmail.com: enough for a member to recognise their own address. */
 function business_mask_email(string $email): string
 {
@@ -199,6 +209,17 @@ function business_claim_request(string $memberId, string $email): bool
       .'<p>This one-time link expires in one hour. Existing genealogy, order, volume, rank, and commission records are not changed by activation.</p>';
     $html = email_layout('Activate your Upward Business Center', $body, ['label' => 'Activate business access', 'url' => $url]);
     return (bool)mail_enqueue($email, $name, 'business_claim', 'Activate your Upward Business Center', $html, 'business-claim:'.$claimRef);
+}
+
+/* Is this setup link still good (not used, not expired)? Lets the page say so before anyone types a password. */
+function business_claim_token_valid(string $token): bool
+{
+    $db = db();
+    if (!$db || !preg_match('/^[a-f0-9]{64}$/', $token)) return false;
+    $stmt = $db->prepare('SELECT 1 FROM m_account_claim_tokens WHERE token_sha256=? AND used_at IS NULL AND expires_at>NOW() LIMIT 1');
+    $hash = hash('sha256', $token);
+    $stmt->bind_param('s', $hash);
+    return $stmt->execute() && (bool)$stmt->get_result()->fetch_row();
 }
 
 function business_claim_complete(string $token, string $password): array

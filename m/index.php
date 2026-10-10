@@ -1,7 +1,7 @@
 <?php
 $ACTIVE = 'home';
 $PTITLE = 'Supplements for Everyday Wellness';
-$PDESC = 'Upward makes six focused supplements: PressBalance, GlucoseMax, CardioFlow, CellifeIQ, UroBalance and PrimeMax. One outcome each, one standard in every country.';
+$PDESC = 'Upward makes nine focused supplements: PressBalance, GlucoseMax, CardioFlow, CellifeIQ, UroBalance, PrimeMax, MaxDetox, Thrive and OnFire. One job each, one standard in every country.';
 require_once __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/reviews.php';
 
@@ -22,15 +22,15 @@ $anyComingSoon = false;
       <div class="mk-banner main">
         <div>
           <p class="eyebrow">Feel the Lift</p>
-          <h1>Six supplements. One job each.</h1>
-          <p>PressBalance, GlucoseMax, CardioFlow, CellifeIQ, UroBalance and PrimeMax. Pick the outcome that matters to you, so choosing takes a sentence.</p>
+          <h1>Nine supplements. One job each.</h1>
+          <p>Blood pressure, blood sugar, heart, cells, urinary, male vitality, cleansing, daily nutrition and energy. Pick the one that matters to you, so choosing takes a sentence.</p>
           <div class="mk-acts">
             <a class="btn" href="/m/shop.php">Shop all products</a>
             <?php if ($storeActive): ?><a class="btn btn-out" href="/m/quiz.php">Find your match</a><?php endif; ?>
           </div>
         </div>
         <?php if (is_file(__DIR__.'/assets/products/lineup.jpg')): ?>
-        <div class="mk-lineup"><img src="/m/assets/products/lineup.jpg" alt="The six Upward supplements: CardioFlow, CellifeIQ, UroBalance, PressBalance, GlucoseMax and PrimeMax" width="1130" height="992"></div>
+        <div class="mk-lineup"><img src="/m/assets/products/lineup.jpg?v=<?= (int)@filemtime(__DIR__.'/assets/products/lineup.jpg') ?>" alt="The nine Upward supplements: PressBalance, GlucoseMax, CardioFlow, CellifeIQ, UroBalance, PrimeMax, MaxDetox, Thrive and OnFire" width="900" height="1200"></div>
         <?php else: ?>
         <div class="mk-bottles">
           <?php foreach (product_lineup() as $entry): ?><img src="<?= esc(product_label_svg($entry['name'], $entry['color'], product_lineup_count($entry))) ?>" alt="<?= esc($entry['name']) ?>" width="160" height="200"><?php endforeach; ?>
@@ -50,7 +50,7 @@ $anyComingSoon = false;
       <div class="mk-goals">
         <?php foreach (product_lineup() as $entry): ?>
         <a class="mk-goal" href="/m/shop.php?goal=<?= esc($entry['goal']) ?>" style="--pc:<?= esc($entry['color']) ?>;--pct:<?= esc(ptint_hex($entry['color'], 0.13)) ?>">
-          <?php $__art = product_lineup_art($entry); ?><span class="c"><img<?= $__art !== '' ? ' class="ph"' : '' ?> src="<?= esc($__art !== '' ? $__art : product_label_svg($entry['name'], $entry['color'])) ?>" alt="" loading="lazy"></span>
+          <?php $__art = product_lineup_art($entry); ?><span class="c"><img<?= $__art !== '' ? ' class="ph"' : '' ?> src="<?= esc($__art !== '' ? $__art : product_label_svg($entry['name'], $entry['color'])) ?>" alt=""></span>
           <b><?= esc($GOAL_LABELS[$entry['goal']] ?? $entry['name']) ?></b>
         </a>
         <?php endforeach; ?>
@@ -71,7 +71,7 @@ $anyComingSoon = false;
           $image = $liveProduct ? pphoto($liveProduct) : (product_lineup_art($entry) ?: product_label_svg($entry['name'], $entry['color'], product_lineup_count($entry)));
         ?>
         <div class="pcard is-soon">
-          <a class="pic cover" href="#availability"><img<?= strncmp($image, 'data:', 5) !== 0 ? ' class="ph"' : '' ?> src="<?= esc($image) ?>" alt="<?= esc($productName) ?>" loading="lazy"><span class="pbadge soon">Coming soon</span></a>
+          <a class="pic cover" href="#availability"><img<?= strncmp($image, 'data:', 5) !== 0 ? ' class="ph"' : '' ?> src="<?= esc($image) ?>" alt="<?= esc($productName) ?>"><span class="pbadge soon">Coming soon</span></a>
           <div class="pb"><a class="pname" href="#availability"><h3><?= esc($productName.(isset($GOAL_LABELS[$goal]) ? ', '.$GOAL_LABELS[$goal] : '')) ?></h3></a>
             <div class="pmeta">The full label and price appear here when it goes on sale.</div>
             <a class="btn btn-out add" href="#availability">Check availability</a></div>
@@ -82,7 +82,7 @@ $anyComingSoon = false;
 
     <section class="mk-sec" aria-label="The Upward standard">
       <div class="mk-promise">
-        <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg><span><b>One standard, every country</b><small>The same six formulas wherever you buy them.</small></span></div>
+        <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg><span><b>One standard, every country</b><small>The same formulas wherever you buy them.</small></span></div>
         <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10v18H7z"/><path d="M10 8h4M10 12h4M10 16h2"/></svg><span><b>Label beside the price</b><small>Directions, ingredients and warnings sit next to Add to bag.</small></span></div>
         <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span><b>Checked checkout</b><small>Stock and payment are confirmed before an order goes through.</small></span></div>
         <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/></svg><span><b>Only real reviews</b><small>Stars and reviews appear only when real customers leave them.</small></span></div>
@@ -102,7 +102,7 @@ $anyComingSoon = false;
 
     <section class="mk-sec" aria-labelledby="prog-h">
       <div class="mk-program">
-        <img src="/m/assets/challenge-accountability-hero.webp" alt="Friends using Upward accountability tools after a walk" loading="lazy">
+        <img src="/m/assets/challenge-accountability-hero.webp" alt="Friends using Upward accountability tools after a walk">
         <div>
           <p class="eyebrow">More than products</p>
           <h2 id="prog-h">The free challenge adds accountability.</h2>

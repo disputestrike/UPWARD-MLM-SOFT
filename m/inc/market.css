@@ -53,9 +53,9 @@ header.mk-head{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1p
 
 /* ---------- category row ---------- */
 .mk-cats{background:#fff}
-.mk-cats-in{display:flex;align-items:center;gap:30px;height:54px;overflow-x:auto;scrollbar-width:none}
+.mk-cats-in{display:flex;align-items:center;gap:20px;height:54px;overflow-x:auto;scrollbar-width:none}
 .mk-cats-in::-webkit-scrollbar{display:none}
-.mk-cats a{font-weight:800;font-size:1.02rem;color:var(--ink);white-space:nowrap;padding:14px 0 12px;border-bottom:3px solid transparent}
+.mk-cats a{font-weight:800;font-size:.94rem;color:var(--ink);white-space:nowrap;padding:14px 0 12px;border-bottom:3px solid transparent}
 .mk-cats a:hover{color:var(--forest-d)}
 .mk-cats a.on{border-bottom-color:var(--forest);color:var(--forest-d)}
 .mk-cats-sep{width:1px;height:24px;background:var(--line);flex:none;margin-left:auto}
@@ -67,7 +67,7 @@ header.mk-head{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1p
 .row{gap:28px 22px}
 .pcard{border:0;border-radius:0;background:transparent;overflow:visible}
 .pcard:hover{transform:none;box-shadow:none}
-.pcard .pic,.pcard:nth-child(n) .pic{position:relative;aspect-ratio:1/1;background:var(--tile);border-radius:14px;padding:0;overflow:hidden}
+.pcard .pic,.pcard:nth-child(n) .pic{position:relative;aspect-ratio:1/1;background:#fff !important;border-radius:14px;padding:0;overflow:hidden}
 .pcard .pic img,.pcard .pic.cover img{width:100%;height:100%;padding:7% 12%;object-fit:contain;mix-blend-mode:multiply;transition:transform .25s}
 .pcard:hover .pic img,.pcard:hover .pic.cover img{transform:scale(1.03)}
 .pcard .pbadge{position:absolute;top:10px;left:10px;background:var(--forest);color:#fff;font-size:.8rem;font-weight:800;border-radius:6px;padding:4px 10px}
@@ -89,15 +89,13 @@ header.mk-head{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1p
 .pcard.is-soon .pic img{opacity:.75}
 .pcard.is-soon .pmeta{margin-bottom:auto}
 
-/* supplied pack photography: a real photo fills its tile (the drawn bottle sits inside it instead) */
-.pcard .pic img.ph,.pcard .pic.cover img.ph{padding:0;object-fit:cover;mix-blend-mode:normal}
-.pcard .pic:has(img.ph){background:#efe5d6}
-.pd .gal.cover:has(img.ph){background:#efe5d6}
-.pd .gal img.ph,.pd .gal.cover img.ph{padding:0;object-fit:cover;mix-blend-mode:normal;border-radius:inherit}
-.mk-goal span.c:has(img.ph){background:#efe5d6}
-.mk-goal span.c img.ph{width:84%;height:84%;object-fit:contain;mix-blend-mode:normal}
+/* supplied product pictures are cut out on pure white: no panel behind the bottle, it sits straight on the page (white multiplies away on any tint) */
+.pcard .pic img.ph,.pcard .pic.cover img.ph{padding:3% 8%;object-fit:contain;mix-blend-mode:multiply}
+.pd .gal img.ph,.pd .gal.cover img.ph{object-fit:contain;mix-blend-mode:multiply;border-radius:inherit}
+.pd .gal img.scene,.pd .gal.cover img.scene{padding:0;mix-blend-mode:normal}
+.mk-goal span.c img.ph{width:84%;height:auto;mix-blend-mode:multiply}
 .mk-lineup{align-self:stretch;display:flex;align-items:center;justify-content:center}
-.mk-lineup img{width:100%;height:auto;border-radius:14px;max-height:360px;object-fit:cover}
+.mk-lineup img{width:auto;max-width:100%;height:auto;max-height:380px;mix-blend-mode:multiply}
 .mk-infosheet{padding:8px 0 40px}
 .mk-infosheet h2{font-size:1.4rem;font-weight:800;margin:0 0 14px}
 .mk-infosheet img{display:block;width:100%;max-width:880px;height:auto;border-radius:14px;border:1px solid var(--line)}
@@ -157,7 +155,7 @@ header.mk-head{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1p
 .mk-sec-head a:hover{text-decoration:underline}
 .mk-goals{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px}
 .mk-goal{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;font-weight:700;color:var(--ink)}
-.mk-goal span.c{width:100%;max-width:150px;aspect-ratio:1;border-radius:50%;background:var(--pct,var(--tile));display:grid;place-items:center;overflow:hidden;transition:box-shadow .2s}
+.mk-goal span.c{width:100%;max-width:150px;aspect-ratio:1;border-radius:50%;background:#fff;display:grid;place-items:center;overflow:hidden;transition:box-shadow .2s}
 .mk-goal span.c img{width:62%;height:auto}
 .mk-goal:hover span.c{box-shadow:0 0 0 3px var(--pc,var(--forest))}
 .mk-goal:hover b{color:var(--forest-d);text-decoration:underline}
@@ -202,8 +200,8 @@ header.mk-head{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1p
 
 /* product page */
 .v2-product-detail{padding:24px 0 64px}
-.v2-product-detail .gal,.pd .gal,.pd .gal.cover{background:var(--gal,var(--tile));border:0;border-radius:18px}
-.pd .gal img,.pd .gal.cover img{object-fit:contain;padding:8% 18%;mix-blend-mode:multiply}
+.v2-product-detail .gal,.pd .gal,.pd .gal.cover{background:#fff;border:0;border-radius:18px}
+.pd .gal img,.pd .gal.cover img{object-fit:contain;padding:4% 10%;mix-blend-mode:multiply}
 .pd h1{font-size:clamp(1.6rem,2.6vw,2.1rem);font-weight:700;line-height:1.25}
 .pd .price{font-size:1.9rem;font-weight:800}
 .pd .clab{color:var(--forest-d);letter-spacing:0;text-transform:none;font-size:.95rem;font-weight:700}
@@ -287,7 +285,7 @@ footer .footer-tag,footer .footer-company{color:var(--muted)}
   .mk-banner{padding:26px 22px;min-height:0}
   .mk-banner.main{grid-template-columns:1fr}
   .mk-bottles{grid-template-columns:repeat(6,1fr);max-width:none}
-  .mk-lineup img{max-height:300px}
+  .mk-lineup img{max-height:300px;margin:0 auto}
   .mk-goals{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}
   .mk-goal b{font-size:.92rem}
   .mk-promise{grid-template-columns:1fr;padding:18px}

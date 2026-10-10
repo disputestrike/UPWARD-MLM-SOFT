@@ -16,7 +16,7 @@ $stmt=$db->prepare("INSERT INTO m_catalog_publications (product_id,publication_s
 catalog_check('published snapshot is visible to catalog and ordering',catalog_product_row_available($row));
 catalog_check('published product appears in the storefront list query',count(products(' where product_id=900002 '))===1);
 $added=array_values(array_filter(storefront_cards(products(' where product_id=900002 ')),function($card){return $card['entry']===null&&(int)($card['row']['product_id']??0)===900002;}));
-catalog_check('a product published in admin gets its own homepage card with no code change',count($added)===1&&count(storefront_cards([]))===6);
+catalog_check('a product published in admin gets its own homepage card with no code change',count($added)===1&&count(storefront_cards([]))===9);
 $db->query('UPDATE eshop_products SET qty=qty-1 WHERE product_id=900002');$sold=$db->query('SELECT * FROM eshop_products WHERE product_id=900002')->fetch_assoc();
 catalog_check('a sale that reduces stock keeps the published product on the site',catalog_product_row_available($sold)&&product(900002)!==null&&count(products(' where product_id=900002 '))===1);
 $db->query('UPDATE eshop_products SET price=59.95 WHERE product_id=900002');$changed=$db->query('SELECT * FROM eshop_products WHERE product_id=900002')->fetch_assoc();

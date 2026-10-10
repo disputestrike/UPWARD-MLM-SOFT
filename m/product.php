@@ -27,6 +27,9 @@ $subscriptionPriceText = money_in($subUnit['local'], $subUnit['currency']);
 /* Up to four photos: image, image_2, image_3, image_4 (the drawn label when none is uploaded). */
 $gallery = [$img];
 foreach (['image_2','image_3','image_4'] as $photoColumn) { $photo = trim((string)($p[$photoColumn] ?? '')); if ($photo !== '' && strtoupper($photo) !== 'N/A') $gallery[] = '/m/img.php?f='.rawurlencode($photo); }
+/* The supplied photography: the bottle is the main picture, the bottle with its box is the second. */
+$__pack = product_lineup_art(product_lineup_entry($p), 'pack');
+if ($__pack !== '' && count($gallery) === 1) $gallery[] = $__pack;
 $related = products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by rand() limit 4 ");
 $productNameLower = strtolower((string)$p['product_name']);
 $productFormat = (strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : 'Capsule format';
@@ -58,10 +61,10 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?php if (count($gallery) > 1): ?><div class="gal-thumbs" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><?php foreach ($gallery as $gi => $photoUrl): ?><button type="button" data-photo="<?= esc($photoUrl) ?>" aria-label="Photo <?= $gi+1 ?>" style="border:1px solid var(--line);border-radius:8px;padding:0;background:#fff;cursor:pointer;width:64px;height:64px;overflow:hidden"><img src="<?= esc($photoUrl) ?>" alt="" style="width:100%;height:100%;object-fit:contain"></button><?php endforeach; ?></div><?php endif; ?>
     </div>
     <div class="v2-product-copy">
-      <div class="clab">Upward · Current product information</div>
+      <div class="clab"><?= esc($GOAL_LABELS[$__goal] ?? 'Upward') ?></div>
       <h1><?= esc($p['product_name']) ?></h1>
       <?= render_summary($p['product_id']) ?>
-      <div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php if($productCategory!==''): ?><span><?= esc($productCategory) ?></span><?php endif; ?><span>Evidence-gated listing</span></div>
+      <div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php $__cnt = product_lineup_count(product_lineup_entry($p)); if ($__cnt !== ''): ?><span><?= esc($__cnt) ?></span><?php endif; ?></div>
       <div class="price"><?= esc($priceText) ?><?php if ($memberPricing): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
       <?php if ($isPack && product_pack_pv($p) > 0): ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; one pack per Brand Partner</p><?php endif; ?>
       <div class="desc"><?php $d = product_description_html($p['description'] ?? ''); echo $d !== '' ? $d : '<p>Detailed product information will be published after Upward completes its label and claims review.</p>'; ?></div>
@@ -148,7 +151,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
   var f=document.getElementById('buyForm'); if(!f) return;
   var bar=document.getElementById('stickyBar'), sbP=document.getElementById('sbPrice'), sbA=document.getElementById('sbAdd');
   var pOne=<?= json_encode($priceText) ?>, pSub=<?= json_encode($subscriptionPriceText) ?>;
-  document.querySelectorAll('[data-photo]').forEach(function(b){b.addEventListener('click',function(){var m=document.getElementById('galMain');if(m)m.src=b.getAttribute('data-photo');});});
+  document.querySelectorAll('[data-photo]').forEach(function(b){b.addEventListener('click',function(){var m=document.getElementById('galMain'),u=b.getAttribute('data-photo');if(m){m.src=u;m.classList.toggle('scene',/-(pack|info)\.jpg/.test(u));}});});
   function isSub(){var r=f.querySelector('input[name=sub]:checked');return r&&r.value==='1';}
   function sync(){ if(sbP) sbP.textContent=isSub()?pSub:pOne; }
   f.addEventListener('change',sync); sync();

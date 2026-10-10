@@ -302,7 +302,7 @@ function pimg($row){ $f=trim($row['image']??''); if($f==='' || strtoupper($f)===
 function ppoints($row){ $p=(float)($row['points']??0); return $p>0?$p:(float)($row['bv']??0); }
 function ptint($id){ return 'tint'.((((int)$id)%6)+1); }
 function pbottle($nm,$tint){ return '<div class="bottle '.$tint.'"><div class="cap"></div><div class="jar"></div><div class="label"><div class="t">Upward</div><div class="b">'.esc($nm).'</div><div class="r"></div></div></div>'; }
-/* The launch line: the six Shandong capsules, in the order the site presents them.
+/* The Upward line: nine capsules, in the order the site presents them (the six newer formulas, then MaxDetox, Thrive and OnFire).
    Each owns one outcome (brand platform rule: one product, one promise). This list holds
    identity, goal and colour only. Live price, stock, availability and every word of product
    copy come from the catalogue, so no health claim is written in code: a product says what
@@ -319,6 +319,9 @@ function product_lineup(){
     ['sku'=>'UPW-CELLIFEIQ-60','name'=>'CellifeIQ','goal'=>'cellular','color'=>'#b8862b','slug'=>'cellifeiq','count'=>30,'servings'=>15],
     ['sku'=>'UPW-UROBALANCE-60','name'=>'UroBalance','goal'=>'urinary','color'=>'#1d6b6e','slug'=>'urobalance','count'=>60,'servings'=>30],
     ['sku'=>'UPW-PRIMEMAX-60','name'=>'PrimeMax','goal'=>'men','color'=>'#2e2c2a','slug'=>'primemax','count'=>60,'servings'=>30],
+    ['sku'=>'UPW-MAXDETOX-60','name'=>'MaxDetox','goal'=>'cleanse','color'=>'#2f5233','slug'=>'maxdetox','count'=>60,'servings'=>0],
+    ['sku'=>'UPW-THRIVE-60','name'=>'Thrive','goal'=>'daily','color'=>'#c4161c','slug'=>'thrive','count'=>60,'servings'=>0],
+    ['sku'=>'UPW-ONFIRE-60','name'=>'OnFire','goal'=>'metabolism','color'=>'#e8a900','slug'=>'onfire','count'=>60,'servings'=>0],
   ];
 }
 /* "60 capsules" for a launch product, '' for anything else. */
@@ -328,7 +331,9 @@ function product_lineup_count($entry,$cap=false){ if(!$entry||empty($entry['coun
 function product_lineup_art($entry,$kind=''){
   if(!$entry||empty($entry['slug'])) return '';
   $file='/m/assets/products/'.$entry['slug'].($kind!==''?'-'.$kind:'').'.jpg';
-  return is_file(dirname(__DIR__).'/assets/products/'.basename($file)) ? $file : '';
+  $disk=dirname(__DIR__).'/assets/products/'.basename($file);
+  /* ?v= is the file's change time, so a replaced picture is fetched again instead of served from a visitor's cache */
+  return is_file($disk) ? $file.'?v='.(int)@filemtime($disk) : '';
 }
 function product_lineup_entry($p){
   $sku=trim((string)(is_array($p)?($p['sku']??''):''));$name=strtolower(trim((string)(is_array($p)?($p['product_name']??''):$p)));
@@ -416,9 +421,16 @@ function product_label_svg($name,$color,$detail=''){
   return 'data:image/svg+xml;charset=utf-8,'.rawurlencode($svg);
 }
 function pphoto($p){
-  $img=pimg($p); if($img!=='') return $img;   /* a photo uploaded in admin wins */
   $entry=product_lineup_entry($p);
-  $art=product_lineup_art($entry); if($art!=='') return $art;   /* then the supplied pack photography */
+  $art=product_lineup_art($entry);
+  $img=pimg($p);
+  /* A photo uploaded in the new admin (upw_...) always wins. A photo carried over from the old system on one
+     of the nine products does not: the supplied pictures replace it (the old one can show an old label or,
+     for CellifeIQ, the previous formula). Any other product keeps whatever photo it has. */
+  if($img!=='' && !($entry && $art!=='' && strncmp(basename(trim((string)($p['image']??''))),'upw_',4)!==0)) return $img;
+  if($art!=='') return $art;   /* the supplied pack photography */
+  /* A pack with no photo of its own shows the supplied group picture, not a drawn placeholder. */
+  if(function_exists('product_is_pack')&&product_is_pack($p)&&is_file(dirname(__DIR__).'/assets/products/pack.jpg')) return '/m/assets/products/pack.jpg?v='.(int)@filemtime(dirname(__DIR__).'/assets/products/pack.jpg');
   return product_label_svg($p['product_name']??'Upward',pcolor($p),product_lineup_count($entry)); }
 /* Per-product brand colour for branded accents: the launch line's colour, else a default. */
 function pcolor($p){ $entry=product_lineup_entry($p); return $entry?$entry['color']:'#0b8fd6'; }
@@ -438,7 +450,7 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
   $title=$nm.($goalLabel!==''&&!$pack?', '.esc($goalLabel):'').(product_lineup_entry($p)?', '.product_lineup_count(product_lineup_entry($p),true):'');
   $rev=function_exists('reviews_summary')?reviews_summary($id):null;
   $pv=(float)$unit['bv'];
-  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'" loading="lazy">'.($pack?'<span class="pbadge">Pack</span>':'').'</a>'
+  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'">'.($pack?'<span class="pbadge">Pack</span>':'').'</a>'
      .'<div class="pb"><a class="pname" href="/m/product.php?id='.$id.'"><h3>'.$title.'</h3></a>'
      .($rev?'<div class="prev" title="'.esc(number_format($rev['avg'],1)).' out of 5"><span class="s" aria-hidden="true">'.str_repeat('&#9733;',max(0,min(5,(int)floor($rev['avg']+0.5)))).str_repeat('&#9734;',5-max(0,min(5,(int)floor($rev['avg']+0.5)))).'</span> '.(int)$rev['count'].($rev['count']===1?' review':' reviews').'</div>':'')
      .($member&&$pv>0?'<div class="pmeta">'.esc(rtrim(rtrim(number_format($pv,2),'0'),'.')).' PV &middot; Brand Partner price</div>':'')
@@ -446,12 +458,12 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
      .'<div class="price">'.esc(money_in($unit['local'],$unit['currency'])).($retail&&$retail['local']>$unit['local']?' <s>'.esc(money_in($retail['local'],$retail['currency'])).'</s>':'').'</div>'
      .'<a class="btn add" href="/m/add.php?id='.$id.'">Add to bag</a></div></div>'; }
 
-$GOAL_LABELS=['pressure'=>'Healthy Blood Pressure','sugar'=>'Healthy Blood Sugar','heart'=>'Heart & Circulation','cellular'=>'Antioxidant Support','urinary'=>'Urinary Comfort','men'=>"Men's Vitality"];
-$GOAL_KW=['pressure'=>['pressbalance','blood pressure'],'sugar'=>['glucosemax','glucose','blood sugar'],'heart'=>['cardioflow','cardio','heart','circulation'],'cellular'=>['cellifeiq','cellife','antioxidant'],'urinary'=>['urobalance','urinary','bladder'],'men'=>['primemax',"men's"]];
+$GOAL_LABELS=['pressure'=>'Healthy Blood Pressure','sugar'=>'Healthy Blood Sugar','heart'=>'Heart & Circulation','cellular'=>'Antioxidant Support','urinary'=>'Urinary Comfort','men'=>"Men's Vitality",'cleanse'=>'Cleanse & Digestive Support','daily'=>'Daily Nutrition','metabolism'=>'Metabolism & Energy'];
+$GOAL_KW=['pressure'=>['pressbalance','blood pressure'],'sugar'=>['glucosemax','glucose','blood sugar'],'heart'=>['cardioflow','cardio','heart','circulation'],'cellular'=>['cellifeiq','cellife','antioxidant'],'urinary'=>['urobalance','urinary','bladder'],'men'=>['primemax',"men's"],'cleanse'=>['maxdetox','detox','cleanse','colon'],'daily'=>['thrive','multivitamin','mineral'],'metabolism'=>['onfire','fat burner','metabolic','metabolism']];
 
 /* Product LINES. Each line is a collection page (m/collection.php?line=key). */
 $LINES = [
-  'capsules' => ['key'=>'capsules','name'=>'Capsules','brand'=>'Upward','tag'=>'Six focused formulas. One outcome each, 60 capsules a bottle.','accent'=>'#0b8fd6','accentd'=>'#0a4f73','tint'=>'#e6f2fa','img'=>product_label_svg('The Upward line','#0b8fd6'),'where'=>" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' and lower(product_name) not like '%gumm%' ",'soon'=>false],
+  'capsules' => ['key'=>'capsules','name'=>'Capsules','brand'=>'Upward','tag'=>'Nine focused formulas. One job each.','accent'=>'#0b8fd6','accentd'=>'#0a4f73','tint'=>'#e6f2fa','img'=>product_label_svg('The Upward line','#0b8fd6'),'where'=>" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' and lower(product_name) not like '%gumm%' ",'soon'=>false],
   'gummies'  => ['key'=>'gummies','name'=>'Gummies','brand'=>'Upward','tag'=>'An approachable format for building an everyday routine.','accent'=>'#d56a26','accentd'=>'#b1531a','tint'=>'#fbe9d8','img'=>'','soon'=>true],
   'skincare' => ['key'=>'skincare','name'=>'Skincare','brand'=>'Upward','tag'=>'A future extension of the Upward approach to clarity and consistency.','accent'=>'#41607080','accentd'=>'#3c5667','tint'=>'#e9f0f4','img'=>'','soon'=>true],
   'shysh'    => ['key'=>'shysh','name'=>'SHYSH','brand'=>'Snatchware','tag'=>'A future bodywear extension within the Upward family.','accent'=>'#9a8268','accentd'=>'#6b5a49','tint'=>'#efe7dd','img'=>'','soon'=>true],

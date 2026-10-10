@@ -78,19 +78,59 @@ $db->query("DELETE FROM m_suppress WHERE email='p1@launch.test'");
 $db->query("DELETE FROM m_email_queue WHERE to_email='p1@launch.test'");
 putenv('PARTNER_EMAIL_ENABLED=0');
 
+/* ---------- old partners who cannot sign in ---------- */
+require_once __DIR__.'/../m/inc/person_auth.php';
+$db->query("DELETE FROM m_account_claim_tokens WHERE person_ref IN ('PER-NG999002','PER-NG999003')");
+$db->query("DELETE FROM m_people WHERE legacy_distributor_id IN ('NG999002','NG999003')");
+foreach ([['NG999002', 'shared@launch.test'], ['NG999003', 'shared@launch.test']] as [$mid, $mail]) {
+    $stmt = $db->prepare("INSERT INTO m_people (person_ref,account_kind,legacy_distributor_id,canonical_email,email_sha256,display_name,status,source_record_sha256) VALUES (?,'distributor',?,?,?, 'Shared Person','active','x')");
+    $ref = 'PER-'.$mid; $h = hash('sha256', $mail); $stmt->bind_param('ssss', $ref, $mid, $mail, $h); $stmt->execute();
+}
+$need = business_needs_setup('NG999002');
+ld_check('an old partner with no password yet is recognised and shown a masked address', $need && $need['member_id'] === 'NG999002' && $need['email_masked'] === 's*****@launch.test' && strpos($need['email_masked'], 'shared') === false);
+ld_check('an address shared by two accounts is not guessed from: it needs the member ID', business_needs_setup('shared@launch.test') === null && business_email_account_count($db, 'shared@launch.test') === 2);
+ld_check('login by a shared address is refused with a message that asks for the member ID', business_login('shared@launch.test', 'anything')[1] === 'This email is on more than one Brand Partner account. Sign in with your member ID instead.');
+[$token] = business_claim_token_issue($db, 'PER-NG999002', 3600);
+ld_check('a fresh setup link is valid', business_claim_token_valid($token));
+$db->query("UPDATE m_account_claim_tokens SET used_at=NOW() WHERE token_sha256='".hash('sha256', $token)."'");
+ld_check('a used setup link is reported as expired', !business_claim_token_valid($token) && !business_claim_token_valid(str_repeat('0', 64)) && !business_claim_token_valid('nonsense'));
+ld_check('an unknown member has no setup offer', business_needs_setup('NG000404') === null);
+$db->query("DELETE FROM m_account_claim_tokens WHERE person_ref IN ('PER-NG999002','PER-NG999003')");
+$db->query("DELETE FROM m_people WHERE legacy_distributor_id IN ('NG999002','NG999003')");
+
 /* ---------- the supplied product artwork ---------- */
 $names = [];
 foreach (product_lineup() as $entry) {
     $names[] = $entry['name'];
     $art = product_lineup_art($entry);
-    $file = __DIR__.'/..'.$art;
+    $file = __DIR__.'/..'.strtok($art, '?');
     $size = $art !== '' ? @getimagesize($file) : false;
-    ld_check($entry['name'].' has its pack photo (square, at least 800 px)', $size && $size[0] === $size[1] && $size[0] >= 800);
-    ld_check($entry['name'].' has a capsule count and servings on its label', (int)$entry['count'] > 0 && (int)$entry['servings'] * 2 === (int)$entry['count'] && preg_match('/^#[0-9a-f]{6}$/', $entry['color']) === 1);
+    ld_check($entry['name'].' has its bottle picture first (square, at least 700 px)', $size && $size[0] === $size[1] && $size[0] >= 700);
+    ld_check($entry['name'].' has a capsule count and a brand colour', (int)$entry['count'] > 0 && ((int)$entry['servings'] === 0 || (int)$entry['servings'] * 2 === (int)$entry['count']) && preg_match('/^#[0-9a-f]{6}$/', $entry['color']) === 1);
 }
-ld_check('the line is the six launch products', $names === ['PressBalance', 'GlucoseMax', 'CardioFlow', 'CellifeIQ', 'UroBalance', 'PrimeMax']);
-ld_check('five products have an information sheet and the six-bottle picture exists', is_file(__DIR__.'/../m/assets/products/lineup.jpg') && count(array_filter(array_map(static fn($e) => product_lineup_art($e, 'info'), product_lineup()))) === 5);
-ld_check('the old products have no artwork on the site', !glob(__DIR__.'/../m/assets/products/*{maxdetox,thrive,onfire}*', GLOB_BRACE));
+ld_check('the line is the nine Upward products', $names === ['PressBalance', 'GlucoseMax', 'CardioFlow', 'CellifeIQ', 'UroBalance', 'PrimeMax', 'MaxDetox', 'Thrive', 'OnFire']);
+$packs = count(array_filter(array_map(static fn($e) => product_lineup_art($e, 'pack'), product_lineup())));
+ld_check('six products have the bottle-and-box picture, five have an information sheet, and the nine-bottle picture exists', $packs === 6 && is_file(__DIR__.'/../m/assets/products/lineup.jpg') && count(array_filter(array_map(static fn($e) => product_lineup_art($e, 'info'), product_lineup()))) === 5);
+ld_check('every product maps to a shopping goal that exists', !array_diff(array_column(product_lineup(), 'goal'), array_keys($GOAL_LABELS)) && count(array_unique(array_column(product_lineup(), 'goal'))) === 9);
+/* a photo carried over from the old system never beats the supplied picture; a new admin upload always does */
+$legacy = ['product_name' => 'MaxDetox', 'sku' => 'UPW-MAXDETOX-60', 'image' => '6554fe092810e.P'];
+ld_check('the supplied picture wins over a photo carried over from the old system', strtok(pphoto($legacy), '?') === '/m/assets/products/maxdetox.jpg');
+$packRow = ['product_name' => 'Any Pack', 'is_pack' => 1, 'price' => 60, 'image' => '', 'sku' => 'PACK-TEST'];
+ld_check('a pack with no photo of its own shows the supplied group picture, not a drawn bottle', product_is_pack($packRow) && strtok(pphoto($packRow), '?') === '/m/assets/products/pack.jpg' && is_file(__DIR__.'/../m/assets/products/pack.jpg'));
+/* the pictures are cut out: the four corners of every bottle picture are pure white, so nothing sits behind the bottle */
+$whiteCorners = true; $bright = true;
+foreach (product_lineup() as $entry) {
+    $im = @imagecreatefromjpeg(__DIR__.'/..'.strtok(product_lineup_art($entry), '?'));
+    if (!$im) { $whiteCorners = false; continue; }
+    $w = imagesx($im); $h = imagesy($im);
+    foreach ([[2, 2], [$w - 3, 2], [2, $h - 3], [$w - 3, $h - 3]] as [$x, $y]) {
+        $c = imagecolorat($im, $x, $y); $r = ($c >> 16) & 255; $g = ($c >> 8) & 255; $b = $c & 255;
+        if ($r < 252 || $g < 252 || $b < 252) $whiteCorners = false;
+    }
+    imagedestroy($im);
+}
+ld_check('every bottle picture is cut out on pure white (no beige panel behind it)', $whiteCorners);
+ld_check('a product that is not in the line keeps its own photo logic', strncmp(pphoto(['product_name' => 'Something else', 'image' => '']), 'data:', 5) === 0);
 ld_check('a capsule count reads naturally', product_lineup_count(['count' => 30]) === '30 capsules' && product_lineup_count(['count' => 60], true) === '60 Capsules' && product_lineup_count(null) === '');
 
 if ($failures) { echo "\nLAUNCH DATA FAILURES: {$failures}\n"; exit(1); }

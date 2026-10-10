@@ -233,6 +233,33 @@ function smartship_queue_paused_email(array $subscription, string $reason): bool
     return (bool)mail_enqueue($email, $name, 'account_smartship_paused', 'Your Upward Smartship is paused', $html, 'smartship-paused:'.(int)$subscription['id'].':'.date('YmdHis'));
 }
 
+/* The Smartship charge failed and will be tried again: tell the customer before it pauses. */
+function smartship_queue_retry_email(array $subscription, string $nextRetry): bool
+{
+    $base = function_exists('app_url') ? app_url() : '';
+    $cost = isset($subscription['currency']) ? (string)$subscription['currency'] : '';
+    return notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_retry',
+        'Your Upward Smartship payment did not go through', 'Your Smartship payment did not go through',
+        ['We tried to charge your payment method for your next Smartship order and it did not go through'.($cost !== '' ? ' ('.esc($cost).')' : '').'.',
+         notify_fill('We will try again on {date}. If you update your payment method before then, that attempt will use the new one.', ['date' => substr($nextRetry, 0, 10)]),
+         'If it keeps failing, your Smartship pauses. Nothing is lost and you can restart it any time.'],
+        ['label' => 'Update payment method', 'url' => $base.'/m/subscription.php'], 'smartship-retry:'.(int)$subscription['id'].':'.substr($nextRetry, 0, 10));
+}
+
+/* A Smartship has just been set up. */
+function smartship_queue_started_email(mysqli $db, int $subscriptionId): bool
+{
+    $subscription = smartship_subscription($db, $subscriptionId);
+    if (!$subscription) return false;
+    $base = function_exists('app_url') ? app_url() : '';
+    $next = (string)($subscription['next_run_at'] ?: ($subscription['next_ship'] ?? ''));
+    return notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_started',
+        'Your Upward Smartship is set up', 'Your Smartship is set up',
+        [$next !== '' ? notify_fill('Your Smartship is active. Your next order ships on {date}.', ['date' => substr($next, 0, 10)]) : 'Your Smartship is active.',
+         'You will get a reminder before each order. You can skip, pause, change the date or cancel from your account at any time.'],
+        ['label' => 'Manage Smartship', 'url' => $base.'/m/subscription.php'], 'smartship-started:'.$subscriptionId);
+}
+
 function smartship_failure_next_date(string $scheduled, int $failureCount): ?string
 {
     $retries = smartship_retry_days();
@@ -296,6 +323,7 @@ function smartship_start_from_order(mysqli $db, string $orderRef): ?int
         }
         smartship_audit($db, $subscriptionId, 'created', 'system', 'checkout', 'Started from paid order '.$orderRef, null, ['lines' => $lines, 'payment_method' => $method]);
         if (!$db->commit()) throw new RuntimeException('smartship_start_commit');
+        smartship_queue_started_email($db, $subscriptionId);
         return $subscriptionId;
     } catch (Throwable $error) {
         @$db->rollback();
@@ -455,6 +483,7 @@ function smartship_run_one(mysqli $db, int $subscriptionId, ?string $now = null)
         }
         smartship_run_mark($db, $runId, 'failed', '', $errorCode);
         smartship_audit($db, $subscriptionId, 'failed', 'system', 'cron:smartship', $errorCode, $subscription, ['next_run_at' => $nextRetry, 'failure_count' => $failureCount]);
+        smartship_queue_retry_email($subscription, $nextRetry);
         return ['ok' => false, 'code' => 'retry_scheduled', 'error' => $errorCode, 'next_run_at' => $nextRetry, 'run_id' => $runId];
     }
 }
@@ -586,6 +615,7 @@ function smartship_create(mysqli $db, array $actor, array $lines, string $paymen
         }
         smartship_audit($db, $subscriptionId, 'created', $owner, $userId ?: $personRef ?: $email, 'Customer created Smartship', null, ['lines' => $cleanLines]);
         if (!$db->commit()) throw new RuntimeException('smartship_create_commit');
+        smartship_queue_started_email($db, $subscriptionId);
         return ['ok' => true, 'id' => $subscriptionId, 'message' => 'Smartship created.'];
     } catch (Throwable $error) {
         @$db->rollback();

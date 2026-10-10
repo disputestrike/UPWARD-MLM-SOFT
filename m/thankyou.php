@@ -73,9 +73,14 @@ require_once __DIR__.'/inc/header.php';
     <div class="line" style="margin-top:.7rem"><span>Subtotal</span><b><?= esc($fmt($order['subtotal'])) ?></b></div>
     <?php if ($order['discount']>0): ?><div class="line" style="color:var(--forest)"><span>Savings</span><b>&minus;<?= esc($fmt($order['discount'])) ?></b></div><?php endif; ?>
     <div class="line"><span>Shipping</span><b><?= (float)$order['shipping']==0?'FREE':esc($fmt($order['shipping'])) ?></b></div>
-    <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="line"><span>Sales tax<?= !empty($order['tax_state'])?' ('.esc($order['tax_state']).')':'' ?></span><b><?= esc($fmt($order['tax'])) ?></b></div><?php endif; ?>
+    <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="line"><span><?= esc(notify_tax_label($order)) ?></span><b><?= esc($fmt($order['tax'])) ?></b></div><?php endif; ?>
     <div class="tot"><span>Total</span><span><?= esc($fmt($order['total'])) ?></span></div>
     <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:1rem" href="/m/account.php">View in my account</a>
+  </div>
+  <div style="border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:16px">
+    <h3 style="font-size:1.05rem;margin-bottom:.3rem">Know someone who might like Upward?</h3>
+    <p style="color:var(--muted);font-size:.92rem;margin:0">Send them the link.</p>
+    <?php $__tyUrl = share_url('/m/index.php'); echo share_buttons($__tyUrl, share_message('Have a look at Upward:', $__tyUrl), 'Upward'); ?>
   </div>
   <div class="ty-next">
     <?php if ($partnerProfile): ?><div class="ty-card">

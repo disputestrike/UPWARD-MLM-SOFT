@@ -58,6 +58,7 @@ function mail_is_transactional($flow){
     'verify',
     'payout',
     'business_claim',
+    'account_payment_link',
   ], true);
 }
 
@@ -269,6 +270,26 @@ function lifecycle_enroll($email, $programKey, $programVersion, $anchorRef=''){
   return $ok;
 }
 
+/* The plain-text twin of an HTML email (links kept as "label (url)"). Mail without a text part is
+   more often filtered as spam and cannot be read by text-only apps. */
+function mail_html_to_text($html){
+  $t = preg_replace('~<(script|style)\b.*?</\1>~is', '', (string)$html);
+  $t = preg_replace_callback('~<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>~is', static function($m){
+    $label = trim(html_entity_decode(strip_tags($m[2]), ENT_QUOTES, 'UTF-8'));
+    $url = html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
+    return ($label === '' || $label === $url) ? $url : $label.' ('.$url.')';
+  }, $t);
+  $t = preg_replace('~<br\s*/?>~i', "\n", $t);
+  $t = preg_replace('~</(p|h[1-6]|tr|table|div|li)>~i', "\n", $t);
+  $t = preg_replace('~</t[dh]>~i', ' ', $t);
+  $t = html_entity_decode(strip_tags($t), ENT_QUOTES, 'UTF-8');
+  $t = str_replace("\xC2\xA0", ' ', $t);
+  $t = preg_replace('~[ \t]+~', ' ', $t);
+  $t = preg_replace('~ ?\n ?~', "\n", $t);
+  $t = preg_replace('~\n{3,}~', "\n\n", $t);
+  return trim($t);
+}
+
 function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUrl=''){
   if (!email_sending_enabled()) return [false, 'SENDING_DISABLED'];
   $key = trim((string)(getenv('RESEND_API_KEY') ?: ''));
@@ -279,6 +300,7 @@ function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUr
     'to' => [$to],
     'subject' => $subject,
     'html' => $html,
+    'text' => mail_html_to_text((string)$html),
   ];
   if ($unsubscribeUrl !== '') {
     $payload['headers'] = [
@@ -411,7 +433,8 @@ function email_layout($heading, $bodyHtml, $cta=null){
     .'<tr><td style="padding:0 32px 6px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#39413c">'.$bodyHtml.'</td></tr>'
     .($ctaHtml !== '' ? '<tr><td style="padding:8px 32px 30px">'.$ctaHtml.'</td></tr>' : '<tr><td style="height:18px"></td></tr>')
     .'<tr><td style="padding:18px 32px;background:#f4f5f3;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#5d6560">'
-    .esc(function_exists('company_setting') ? company_setting('legal_name', 'Upward International LLC') : 'Upward International LLC').'<br>{{FOOTER_NOTICE}}'
+    .esc(function_exists('company_setting') ? company_setting('legal_name', 'Upward International LLC') : 'Upward International LLC')
+    .(function_exists('company_setting') && company_setting('address') !== '' ? '<br>'.esc(company_setting('address')) : '').'<br>{{FOOTER_NOTICE}}'
     .'</td></tr></table></td></tr></table></body></html>';
 }
 
@@ -715,6 +738,18 @@ function lifecycle_generate(&$log){
     if (queue_winback($contact['email'], $contact['first_name'])) $winback++;
   }
   $log[] = 'win-back queued: '.$winback;
+
+  /* Birthdays: customers who gave a date of birth in their account. mail_enqueue() sends only to
+     people with marketing consent when the birthday program is approved; the year in the key
+     means one note a year. The date is stored as text, so it is matched on month and day. */
+  $birthdays = 0;
+  $query = mysqli_query($l, "SELECT email,first_name FROM guest_registration
+    WHERE dob IS NOT NULL AND dob<>'' AND email<>'' AND DATE_FORMAT(STR_TO_DATE(dob,'%Y-%m-%d'),'%m-%d')=DATE_FORMAT(CURDATE(),'%m-%d')
+    ORDER BY id LIMIT 200");
+  if ($query) while ($customer = mysqli_fetch_assoc($query)) {
+    if (queue_birthday($customer['email'], $customer['first_name'], '', date('Y'))) $birthdays++;
+  }
+  $log[] = 'birthdays queued: '.$birthdays;
 }
 
 function mail_process_queue($limit=50, &$log=null){

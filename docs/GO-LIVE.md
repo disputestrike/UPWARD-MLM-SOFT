@@ -78,6 +78,34 @@ Liberia and Namibia need another route such as bank transfer or mobile money). T
 - [ ] Brand Partners carried over: confirm each has a country (member profile) — earnings can pay for
       orders only in a partner's home country — and invite them to claim their Business Center account.
 
+## 3b. Emails and receipts (what is sent, and when)
+All account emails send at once, carry a plain-text version and the company address, show money in the
+buyer's own currency, and are sent once per event. Nothing here is marketing.
+
+| Who | Email | When |
+|---|---|---|
+| Customer | Order confirmed (with receipt link), order reserved, payment link | Checkout, bank-transfer reservation |
+| Customer | Payment received (bank transfer), reservation expired | Admin verifies proof; hold runs out |
+| Customer | **Payment proof not accepted** (new) | Admin rejects a proof |
+| Customer | Shipped with tracking; **Delivered** (new) | Admin changes the order status |
+| Customer | **Refund issued with credit note** (new) | A refund is recorded (sent within 15 minutes) |
+| Customer | Smartship reminder, paused; **Smartship started, payment did not go through** (new) | Smartship events |
+| Customer | Password reset, email verification, birthday note (new schedule, only with marketing consent) | Account events |
+| Brand Partner | Business Center setup link, welcome, password changed | Sign-in and enrolment |
+| Brand Partner | **Weekly statement posted, payout received/approved/paid/declined, rank reached, new team member, order through my link** (all new) | Weekly close, payout decisions, enrolments, paid orders (sent within 15 minutes) |
+| Brand Partner | Support replies, KYC and payout-account results, activity reminder, stockist handover code | As before |
+
+A customer or guest reopens a receipt from the email link with no sign-in (a signed link, valid one year);
+refunded orders also get a credit note. Receipts show seller name and address, payment method and
+reference, VAT or sales tax, and PV for partner orders.
+
+**Do not** send a mass "your new Business Center is ready" email to the 1,701 carried-over partners until
+privacy counsel has cleared contacting historical records (the incident hold in section 0). Members who ask
+for their setup link themselves are fine; a campaign to everyone is not.
+
+Still not built: French emails and site for Togo, Benin and Côte d'Ivoire; SMS/WhatsApp order alerts
+(SMS exists for codes only); a "back in stock" signup per product; a partner prospect list.
+
 ## 4. Before the first commission week
 - [ ] One full test week on staging with real-looking orders: calculate → second admin approves →
       post → maturity → payout request → finance approves → second operator records payment.

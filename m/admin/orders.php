@@ -34,6 +34,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['act'] ?? '') === 'status')
       $db = db();
       $result = $db ? order_fulfillment_update($db, $oid, $ns, $car, $tn, admin_operator_id() ?: 'legacy-admin') : ['ok'=>false,'message'=>'Database unavailable.'];
       $msg = (string)$result['message']; $msgOk = !empty($result['ok']);
+      if (!empty($result['ok']) && !empty($result['status_changed']) && $ns==='delivered' && !empty($result['order']['ref']) && function_exists('notify_order_delivered')) {
+        if (notify_order_delivered($db, (string)$result['order']['ref'])) $msg .= ' Delivery email queued.';
+      }
       if (!empty($result['ok']) && !empty($result['status_changed']) && $ns==='shipped') {
         @include_once __DIR__.'/../inc/mailer.php';
         if (function_exists('mail_enqueue') && function_exists('email_layout')) {

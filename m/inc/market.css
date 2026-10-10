@@ -200,6 +200,15 @@ header.mk-head{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1p
 .v2-product-guide-grid a{color:var(--link)}
 .stars-band{background:#fff}
 
+/* ---------- share buttons ---------- */
+.share{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.share-btn{display:inline-flex;align-items:center;gap:7px;border:1.5px solid #c6ccc7;border-radius:999px;background:#fff;color:var(--ink);font:inherit;font-weight:700;font-size:.9rem;padding:7px 14px;cursor:pointer;line-height:1.2}
+.share-btn:hover{border-color:var(--ink)}
+.share-btn[hidden]{display:none}
+.share-wa{border-color:#1da851;color:#0e6b32;background:#eefaf2}
+.share-wa:hover{border-color:#0e6b32}
+.bo-share-row{padding:.6rem 0;border-bottom:1px solid var(--line)}.bo-share-row:last-child{border-bottom:0}.bo-share-row b{display:block}.bo-share-row .share{margin-top:6px}
+
 /* ---------- footer ---------- */
 .mk-ship-to{display:flex;align-items:center;gap:8px;margin-top:28px;font-size:.92rem;color:var(--ink)}
 .mk-ship-to select{font:inherit;font-weight:700;border:1.5px solid #c6ccc7;border-radius:999px;padding:6px 12px;background:#fff;color:var(--ink);cursor:pointer}

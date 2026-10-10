@@ -64,6 +64,15 @@ Moving the data on go-live day (production database, after the backup):
    Running it again is safe.
 4. Check in admin: Members, Genealogy from `123456`, and "View as" one partner.
 
+**Countries to add in Admin → Countries before go-live (found from the real data).** The shop knows only the
+United States and Nigeria, but the 1,701 carried-over partners live in: Ghana 613, Nigeria 596, Togo 220,
+United States 163, Liberia 32, Namibia 30, Benin 23, Côte d'Ivoire 23. That is 941 partners (55%) in countries
+with no prices, rates, payout minimum or payment method yet. Until they are added, those partners see US
+dollar prices after sign-in. Each country needs: currency, sales rate, commission rate, payout minimum,
+shipping, and a payment method that works there (Paystack covers Nigeria, Ghana and Côte d'Ivoire; Togo, Benin,
+Liberia and Namibia need another route such as bank transfer or mobile money). Togo, Benin and Côte d'Ivoire
+(266 partners, 16%) are French-speaking: decide whether the site and emails need French at launch.
+
 - [ ] Run the legacy import against the real old database (read-only snapshots, reconciled) on a copy
       first; check the reconciliation report is clean.
 - [ ] Brand Partners carried over: confirm each has a country (member profile) — earnings can pay for

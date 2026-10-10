@@ -81,8 +81,8 @@ require_once __DIR__.'/inc/header.php';
           <?php foreach ($items as $product) pcard($product); ?>
           <?php foreach ($previewItems as $item): ?>
           <div class="pcard is-soon">
-            <a class="pic cover" href="/m/index.php#availability"><img src="<?= esc(product_label_svg($item['name'],$item['color'],'60 capsules')) ?>" alt="<?= esc($item['name']) ?>" loading="lazy"><span class="pbadge soon">Coming soon</span></a>
-            <div class="pb"><a class="pname" href="/m/index.php#availability"><h3><?= esc($item['name'].', '.($GOAL_LABELS[$item['goal']] ?? 'Upward').', 60 Capsules') ?></h3></a>
+            <a class="pic cover" href="/m/index.php#availability"><?php $__art = product_lineup_art($item); ?><img<?= $__art !== '' ? ' class="ph"' : '' ?> src="<?= esc($__art !== '' ? $__art : product_label_svg($item['name'],$item['color'],product_lineup_count($item))) ?>" alt="<?= esc($item['name']) ?>" loading="lazy"><span class="pbadge soon">Coming soon</span></a>
+            <div class="pb"><a class="pname" href="/m/index.php#availability"><h3><?= esc($item['name'].', '.($GOAL_LABELS[$item['goal']] ?? 'Upward').', '.product_lineup_count($item, true)) ?></h3></a>
               <div class="pmeta">The full label and price appear here when it goes on sale.</div>
               <a class="btn btn-out add" href="/m/index.php#availability">Check availability</a></div>
           </div>

@@ -26,8 +26,9 @@ require_once __DIR__.'/legacy_preservation.php';
 function network_enroll_distributor(mysqli $db, array $input, string $operator): array
 {
     $memberId = strtoupper(trim((string)($input['member_id'] ?? '')));
-    if ($memberId === '') $memberId = 'UPD-'.strtoupper(bin2hex(random_bytes(6)));
-    if (!preg_match('/^[A-Z0-9_-]{5,40}$/', $memberId)) return [false, 'Member ID must be 5-40 letters, numbers, hyphens, or underscores.'];
+    /* No ID given: one is made the original way (country code + 6 digits) once the tree is locked. */
+    $generateId = ($memberId === '');
+    if (!$generateId && !preg_match('/^[A-Z0-9_-]{5,40}$/', $memberId)) return [false, 'Member ID must be 5-40 letters, numbers, hyphens, or underscores.'];
     $email = strtolower(trim((string)($input['email'] ?? '')));
     $name = trim((string)($input['name'] ?? ''));
     $phone = trim((string)($input['phone'] ?? ''));
@@ -48,6 +49,10 @@ function network_enroll_distributor(mysqli $db, array $input, string $operator):
         return [false, 'Sponsor, binary parent, and L/R leg are required.'];
     }
     if (!network_tree_lock($db)) return [false, 'The team tree is busy with another change. Please try again.'];
+    if ($generateId) {
+        try { $memberId = member_id_new($db, $country !== '' ? $country : (function_exists('country_for_member') ? country_for_member(strtoupper($sponsor)) : '')); }
+        catch (Throwable $error) { return [false, 'Could not create a member ID. Please try again.']; }
+    }
     try {
         if (!$db->begin_transaction()) return [false, 'Could not start enrollment.'];
         try {

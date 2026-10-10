@@ -126,3 +126,28 @@ that goal's filter; a new goal needs one line in `$GOAL_LABELS` in `m/inc/lib.ph
   campaign landing template.
 - **Packs** (Starter / Standard / Premium) are not products yet. Add each as a product in
   admin once its contents and price are final; the Packs page lists them automatically.
+
+## Product photography and label text (2026-10-10)
+
+Pack photography supplied by the owner is in `m/assets/products/`: `<name>.jpg` (bottle and box, square) for all six,
+`<name>-info.jpg` (the full information sheet, shown under "Product details") for CardioFlow, PressBalance,
+CellifeIQ, UroBalance and PrimeMax, and `lineup.jpg` (the six bottles). A photo uploaded in Admin > Products still wins.
+
+Label text for all six is in migration `20261010_028`, written from the information sheets, placed only on draft
+products. It goes live only through Admin > Products > Publish. Printed on the packs: PressBalance 60 capsules (30
+servings), CardioFlow 60 (30), UroBalance 60 (30), PrimeMax 60 (30), GlucoseMax **30 (15)**, CellifeIQ **30 (15)**.
+
+**Open items for the owner before publishing**
+1. **GlucoseMax vs GlucoBalance.** The information sheet supplied is headed "GlucoBalance" (navy, 60 capsules); the
+   pack photo and six-bottle picture say "GlucoseMax" (green, 30 capsules). The GlucoseMax text uses that sheet's formula
+   and the photo's 30 capsules. Confirm they are the same formula. The GlucoBalance sheet image is NOT used on the site.
+2. **Claims that need sign-off** (all are on the sheets): CellifeIQ "stem cell vitality", "cellular regeneration" and
+   "healthy aging"; PressBalance and GlucoseMax blood pressure / blood sugar wording; UroBalance and PrimeMax
+   prostate and hormonal wording. Pack art also carries "GMP certified facility" and "third-party tested" icons: the
+   certificates must exist before launch.
+3. **Not supplied:** directions and warnings for five products (GlucoseMax has directions), supplement-facts panels, and
+   the amount per serving for several ingredients.
+4. **Not used:** MaxDetox, Thrive and OnFire (out of the line; the MaxDetox and Thrive art also says "Made in USA"),
+   and the "Natural Wellness Study Interest Registry" flyer (it presents sales leads as a research study; do not use it).
+5. SKUs still read "-60" for GlucoseMax and CellifeIQ although they are 30-capsule bottles; harmless, rename only
+   with the catalogue approvals.

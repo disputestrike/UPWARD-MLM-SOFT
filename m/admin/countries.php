@@ -52,6 +52,7 @@ if ($new || ($editCode !== '' && isset($countries[$editCode]))) {
   $checked = function(string $field, bool $default) use ($row, $posted): string {
     if ($posted) return !empty($posted[$field]) ? ' checked' : '';
     if ($field === 'is_default') return $default ? ' checked' : '';
+    if ($field === 'enabled' && isset($_GET['approve'])) return ' checked';
     return array_key_exists($field, $row) ? ((int)$row[$field] === 1 ? ' checked' : '') : ($default ? ' checked' : '');
   };
   ?>
@@ -100,24 +101,50 @@ if ($new || ($editCode !== '' && isset($countries[$editCode]))) {
   admin_foot(); exit;
 }
 
-admin_pagehead('Countries & rates', count($countries).' countries. Sales rate converts catalogue prices; commission rate converts points at payout. Orders freeze both.');
+$approvedCount = count(array_filter($countries, static fn($c) => (int)$c['enabled'] === 1));
+admin_pagehead('Countries & rates', count($countries).' countries listed, '.$approvedCount.' approved. Only approved countries show local prices and convert; everyone else sees the default country\'s prices (US dollars). To approve a country: open it, tick Approved, set the sales and commission rates, give a reason and save. Orders freeze both rates.');
 if ($message) echo '<div class="auth-alert adm-ok">'.esc($message).'</div>';
 if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
 ?>
-<?php if ($canEdit): ?><p><a class="btn btn-teal" href="?new=1">Add country</a></p><?php endif; ?>
-<div class="adm-panel"><table class="adm-table"><thead><tr><th>Country</th><th>Currency</th><th class="r">Sales rate</th><th class="r">Commission rate</th><th class="r">Payout minimum</th><th class="r">Shipping</th><th class="r">VAT</th><th>Status</th><th></th></tr></thead><tbody>
-<?php if (!$countries): ?><tr><td colspan="9" class="adm-empty">No countries. Run the database migrations.</td></tr><?php else: foreach ($countries as $code => $c): $cur = (string)$c['currency']; ?>
-  <tr><td><?= esc($c['name']) ?> <span class="adm-muted"><?= esc((string)$code) ?></span><?= $defaultCode === (string)$code ? ' <span class="apill ok">default</span>' : '' ?></td>
-    <td><?= esc($cur.' '.$c['currency_symbol']) ?></td>
+<?php
+/* Partners per country (their profile), so it is clear which countries matter first. */
+$partnerCounts = [];
+if ($db && ($pc = $db->query("SELECT country_code,COUNT(*) n FROM m_member_profiles WHERE country_code<>'' GROUP BY country_code"))) while ($r = $pc->fetch_assoc()) $partnerCounts[(string)$r['country_code']] = (int)$r['n'];
+uasort($countries, static function ($x, $y) use ($partnerCounts) {
+  return [-(int)$x['enabled'], -($partnerCounts[(string)$x['country_code']] ?? 0), (string)$x['name']] <=> [-(int)$y['enabled'], -($partnerCounts[(string)$y['country_code']] ?? 0), (string)$y['name']];
+});
+$showAll = isset($_GET['all']);
+?>
+<p style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center">
+  <input id="country-search" type="search" placeholder="Search all <?= count($countries) ?> countries" style="padding:.55rem .8rem;border:1px solid var(--line);border-radius:8px;min-width:260px" aria-label="Search countries">
+  <a class="btn btn-out" href="?<?= $showAll ? '' : 'all=1' ?>"><?= $showAll ? 'Show approved only' : 'Show all countries' ?></a>
+  <?php if ($canEdit): ?><a class="btn btn-teal" href="?new=1">Add a country not in the list</a><?php endif; ?>
+</p>
+<div class="adm-panel"><table class="adm-table" id="country-table"><thead><tr><th>Country</th><th>Currency</th><th class="r">Partners</th><th class="r">Sales rate</th><th class="r">Commission rate</th><th class="r">Payout minimum</th><th class="r">Shipping</th><th class="r">VAT</th><th>Status</th><th></th></tr></thead><tbody>
+<?php if (!$countries): ?><tr><td colspan="10" class="adm-empty">No countries. Run the database migrations.</td></tr><?php else: foreach ($countries as $code => $c): $cur = (string)$c['currency']; $on = (int)$c['enabled'] === 1; ?>
+  <tr data-name="<?= esc(mb_strtolower($c['name'].' '.$code.' '.$cur)) ?>" data-on="<?= $on ? '1' : '0' ?>"<?= (!$on && !$showAll) ? ' hidden' : '' ?>><td><?= esc($c['name']) ?> <span class="adm-muted"><?= esc((string)$code) ?></span><?= $defaultCode === (string)$code ? ' <span class="apill ok">default</span>' : '' ?></td>
+    <td><?= esc(trim($cur.' '.$c['currency_symbol'])) ?></td>
+    <td class="r"><?= ($partnerCounts[(string)$code] ?? 0) > 0 ? esc(number_format($partnerCounts[(string)$code])) : '<span class="adm-muted">0</span>' ?></td>
+    <?php if ($on): ?>
     <td class="r"><?= esc(countries_num($c['sales_rate'])) ?></td>
     <td class="r"><?= esc(countries_num($c['commission_rate'])) ?></td>
     <td class="r"><?= esc(money_in((float)$c['payout_minimum_local'], $cur)) ?></td>
-    <td class="r"><?php if (pricing_country_shipping_configured($c)): ?><?= esc(money_in((float)$c['shipping_flat_local'], $cur)) ?><?= (float)$c['free_shipping_threshold_local'] > 0 ? '<br><span class="adm-muted">free from '.esc(money_in((float)$c['free_shipping_threshold_local'], $cur)).'</span>' : '' ?><?php elseif (pricing_country_uses_env_shipping($c)): ?><span class="adm-muted">environment rate</span><?php else: ?>free<?php endif; ?></td>
+    <td class="r"><?php if (pricing_country_shipping_configured($c)): ?><?= esc(money_in((float)$c['shipping_flat_local'], $cur)) ?><?= (float)$c['free_shipping_threshold_local'] > 0 ? '<br><span class="adm-muted">free from '.esc(money_in((float)$c['free_shipping_threshold_local'], $cur)).'</span>' : '' ?><?php else: ?><span class="adm-muted">env default</span><?php endif; ?></td>
     <td class="r"><?= esc(countries_num(number_format((float)$c['vat_rate'], 3))) ?>%</td>
-    <td><?= a_pill((int)$c['enabled'] === 1 ? 'active' : 'disabled') ?></td>
-    <td><a class="adm-link" href="?code=<?= esc((string)$code) ?>"><?= $canEdit ? 'Edit' : 'View' ?></a></td></tr>
+    <?php else: ?><td colspan="4" class="adm-muted r">not set up</td><?php endif; ?>
+    <td><?= a_pill($on ? 'active' : 'disabled') ?></td>
+    <td><?php if ($canEdit && !$on): ?><a class="adm-link" href="?code=<?= esc((string)$code) ?>&approve=1"><b>Approve</b></a><?php else: ?><a class="adm-link" href="?code=<?= esc((string)$code) ?>"><?= $canEdit ? 'Edit' : 'View' ?></a><?php endif; ?></td></tr>
 <?php endforeach; endif; ?>
 </tbody></table></div>
+<script>
+(function(){
+  var box=document.getElementById('country-search'), rows=[].slice.call(document.querySelectorAll('#country-table tbody tr[data-name]')), all=<?= $showAll ? 'true' : 'false' ?>;
+  box.addEventListener('input',function(){
+    var q=box.value.trim().toLowerCase();
+    rows.forEach(function(r){ var hit=q===''?(all||r.getAttribute('data-on')==='1'):r.getAttribute('data-name').indexOf(q)!==-1; r.hidden=!hit; });
+  });
+})();
+</script>
 <?php $recent = pricing_country_history('', 20); ?>
 <div class="adm-panel"><h2 class="adm-panel-h">Recent rate history</h2>
   <table class="adm-table"><thead><tr><th>When</th><th>Country</th><th class="r">Sales rate</th><th class="r">Commission rate</th><th>By</th><th>Reason</th></tr></thead><tbody>

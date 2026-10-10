@@ -29,9 +29,13 @@ $anyComingSoon = false;
             <?php if ($storeActive): ?><a class="btn btn-out" href="/m/quiz.php">Find your match</a><?php endif; ?>
           </div>
         </div>
+        <?php if (is_file(__DIR__.'/assets/products/lineup.jpg')): ?>
+        <div class="mk-lineup"><img src="/m/assets/products/lineup.jpg" alt="The six Upward supplements: CardioFlow, CellifeIQ, UroBalance, PressBalance, GlucoseMax and PrimeMax" width="1130" height="992"></div>
+        <?php else: ?>
         <div class="mk-bottles">
-          <?php foreach (product_lineup() as $entry): ?><img src="<?= esc(product_label_svg($entry['name'], $entry['color'], '60 capsules')) ?>" alt="<?= esc($entry['name']) ?>" width="160" height="200"><?php endforeach; ?>
+          <?php foreach (product_lineup() as $entry): ?><img src="<?= esc(product_label_svg($entry['name'], $entry['color'], product_lineup_count($entry))) ?>" alt="<?= esc($entry['name']) ?>" width="160" height="200"><?php endforeach; ?>
         </div>
+        <?php endif; ?>
       </div>
       <a class="mk-banner side" href="/m/bundles.php">
         <p class="eyebrow">Packs</p>
@@ -46,7 +50,7 @@ $anyComingSoon = false;
       <div class="mk-goals">
         <?php foreach (product_lineup() as $entry): ?>
         <a class="mk-goal" href="/m/shop.php?goal=<?= esc($entry['goal']) ?>" style="--pc:<?= esc($entry['color']) ?>;--pct:<?= esc(ptint_hex($entry['color'], 0.13)) ?>">
-          <span class="c"><img src="<?= esc(product_label_svg($entry['name'], $entry['color'])) ?>" alt="" loading="lazy"></span>
+          <?php $__art = product_lineup_art($entry); ?><span class="c"><img<?= $__art !== '' ? ' class="ph"' : '' ?> src="<?= esc($__art !== '' ? $__art : product_label_svg($entry['name'], $entry['color'])) ?>" alt="" loading="lazy"></span>
           <b><?= esc($GOAL_LABELS[$entry['goal']] ?? $entry['name']) ?></b>
         </a>
         <?php endforeach; ?>
@@ -64,10 +68,10 @@ $anyComingSoon = false;
           $anyComingSoon = true;
           $productName = $liveProduct ? (string)$liveProduct['product_name'] : (string)$entry['name'];
           $goal = $liveProduct ? product_goal($liveProduct) : $entry['goal'];
-          $image = $liveProduct ? pphoto($liveProduct) : product_label_svg($entry['name'], $entry['color'], '60 capsules');
+          $image = $liveProduct ? pphoto($liveProduct) : (product_lineup_art($entry) ?: product_label_svg($entry['name'], $entry['color'], product_lineup_count($entry)));
         ?>
         <div class="pcard is-soon">
-          <a class="pic cover" href="#availability"><img src="<?= esc($image) ?>" alt="<?= esc($productName) ?>" loading="lazy"><span class="pbadge soon">Coming soon</span></a>
+          <a class="pic cover" href="#availability"><img<?= strncmp($image, 'data:', 5) !== 0 ? ' class="ph"' : '' ?> src="<?= esc($image) ?>" alt="<?= esc($productName) ?>" loading="lazy"><span class="pbadge soon">Coming soon</span></a>
           <div class="pb"><a class="pname" href="#availability"><h3><?= esc($productName.(isset($GOAL_LABELS[$goal]) ? ', '.$GOAL_LABELS[$goal] : '')) ?></h3></a>
             <div class="pmeta">The full label and price appear here when it goes on sale.</div>
             <a class="btn btn-out add" href="#availability">Check availability</a></div>

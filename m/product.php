@@ -54,7 +54,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
   <?php $__goal = product_goal($p); ?>
   <nav class="mk-crumb" aria-label="Breadcrumb"><a href="/m/index.php">Home</a><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php">Shop</a><?php if (isset($GOAL_LABELS[$__goal])): ?><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php?goal=<?= esc($__goal) ?>"><?= esc($GOAL_LABELS[$__goal]) ?></a><?php endif; ?><span aria-hidden="true">&rsaquo;</span><span><?= esc($p['product_name']) ?></span></nav>
   <div class="pd">
-    <div class="gal cover" style="--gal:<?= esc(ptint_hex(pcolor($p), 0.12)) ?>"><img id="galMain" src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager">
+    <div class="gal cover" style="--gal:<?= esc(ptint_hex(pcolor($p), 0.12)) ?>"><img id="galMain"<?= strncmp($img, 'data:', 5) !== 0 ? ' class="ph"' : '' ?> src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager">
       <?php if (count($gallery) > 1): ?><div class="gal-thumbs" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><?php foreach ($gallery as $gi => $photoUrl): ?><button type="button" data-photo="<?= esc($photoUrl) ?>" aria-label="Photo <?= $gi+1 ?>" style="border:1px solid var(--line);border-radius:8px;padding:0;background:#fff;cursor:pointer;width:64px;height:64px;overflow:hidden"><img src="<?= esc($photoUrl) ?>" alt="" style="width:100%;height:100%;object-fit:contain"></button><?php endforeach; ?></div><?php endif; ?>
     </div>
     <div class="v2-product-copy">
@@ -104,6 +104,13 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
     </div>
   </div>
 </div></section>
+
+<?php $infoArt = product_lineup_art(product_lineup_entry($p), 'info'); if ($infoArt !== ''): ?>
+<section class="mk-infosheet" aria-labelledby="info-h"><div class="wrap">
+  <h2 id="info-h">Product details</h2>
+  <img src="<?= esc($infoArt) ?>" alt="<?= esc($p['product_name']) ?>: what it supports, the ingredients and how it is made up" loading="lazy" width="1100">
+</div></section>
+<?php endif; ?>
 
 <section class="v2-product-guide">
   <div class="wrap">

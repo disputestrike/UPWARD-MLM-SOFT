@@ -482,6 +482,12 @@ function pricing_country_save(mysqli $db, array $input, string $operator, string
         $values[$field] = $value;
     }
     $values['enabled'] = !empty($input['enabled']) ? 1 : 0;
+    /* A country listed from the world list carries placeholder rates of 1 and 1. Approving it like that
+       would sell at $1 = 1 unit of local currency, so the rates must be set first (a US-dollar
+       currency legitimately stays at 1). */
+    if ($values['enabled'] === 1 && $currency !== 'USD' && abs($values['sales_rate'] - 1.0) < 0.00005 && abs($values['commission_rate'] - 1.0) < 0.00005) {
+        return ['ok' => false, 'message' => 'Set the sales rate and the commission rate for '.$name.' before approving it. 1 and 1 are placeholders. For example Nigeria sells at 1500 and pays commission at 1000.'];
+    }
     $values['sort_order'] = max(0, min(100000, (int)($input['sort_order'] ?? 100)));
     $makeDefault = !empty($input['is_default']);
     $currentDefault = strtoupper((string)setting('default_country', 'US'));

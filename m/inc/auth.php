@@ -120,7 +120,9 @@ function auth_register($d){
   // Build a complete row: blank-fill every required column, then overlay the real values.
   $vals = [];
   foreach (_guest_required_cols($l) as $c => $t) $vals[$c] = _col_blank($t);
-  $uid = 'UP'.strtoupper(substr(md5($email.microtime(true).mt_rand()), 0, 10));
+  /* The original numbering: country code + 6 digits (GH415964). Falls back to a random ID if that cannot be made. */
+  try { $uid = member_id_new($l, (string)(function_exists('country_current') ? (country_current()['country_code'] ?? '') : '')); }
+  catch (Throwable $idError) { $uid = 'UP'.strtoupper(substr(md5($email.microtime(true).mt_rand()), 0, 10)); }
   $now = date('Y-m-d H:i:s');
   $bd = null; $bdRaw = trim($d['dob'] ?? ''); if ($bdRaw !== '') { $ts = strtotime($bdRaw); if ($ts) $bd = date('Y-m-d', $ts); }
   $regFrom = in_array(($d['source'] ?? ''), ['challenge','storefront'], true) ? $d['source'] : 'storefront';

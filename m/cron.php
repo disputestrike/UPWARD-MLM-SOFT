@@ -48,5 +48,5 @@ foreach ($cronJobs as $cronJobFile) {
     if (function_exists('log_error')) @log_error('cron_job_failed', basename($cronJobFile).': '.$cronError->getMessage());
   }
 }
-mail_process_queue(50, $log);
+mail_process_queue(100, $log);
 echo implode("\n", $log)."\n";

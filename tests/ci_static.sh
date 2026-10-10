@@ -13,6 +13,7 @@ php tests/plan_crosscheck_test.php
 php tests/include_once_test.php
 php tests/legacy_mapping_test.php
 php tests/share_test.php
+php tests/product_description_test.php
 php tests/security_invariants.php
 
 if git grep -I -n \

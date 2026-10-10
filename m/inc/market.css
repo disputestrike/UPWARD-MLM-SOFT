@@ -181,6 +181,12 @@ header.mk-head{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1p
 .pagehead .crumb{text-transform:none;letter-spacing:0;font-size:.92rem}
 .pagehead .crumb a{color:var(--link)}
 
+/* product description written in the back end: headings, paragraphs and bullet lists */
+.pd .desc h3{font-size:1.05rem;font-weight:800;margin:1.1rem 0 .3rem}
+.pd .desc p{margin:0 0 .7rem}
+.pd .desc ul{margin:0 0 .8rem 1.2rem}
+.pd .desc li{margin:.15rem 0}
+
 /* product page */
 .v2-product-detail{padding:24px 0 64px}
 .v2-product-detail .gal,.pd .gal,.pd .gal.cover{background:var(--gal,var(--tile));border:0;border-radius:18px}

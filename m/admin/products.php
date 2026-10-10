@@ -153,7 +153,7 @@ function product_form_fields(mysqli $db,array $p,bool $isNew):void{
   }else{
     echo '</div><p class="adm-muted">Pack fields appear after the pricing migration adds them to this catalogue.</p>';
   }
-  echo '<label class="field"><span>Description</span><textarea name="description" rows="7">'.$val('description').'</textarea></label>';
+  echo '<label class="field"><span>Description and label <span class="adm-muted">shown on the product page</span></span><textarea name="description" rows="14">'.$val('description').'</textarea><small class="adm-muted">Start with a sentence about what the product is. Then add sections with a line starting <b>## </b> (for example <b>## Ingredients</b>, <b>## Directions</b>, <b>## Warnings</b>), bullets with <b>- </b>, and <b>**bold**</b> for emphasis. Leave a blank line between paragraphs. Only approved label wording belongs here.</small></label>';
 }
 function product_photo_fields(mysqli $db,array $p):void{
   foreach(product_photo_slots()as$slot=>[$column,$field,$remove]){

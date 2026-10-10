@@ -12,6 +12,12 @@ The software is built and tested on branch `wave1-integration` (nothing is deplo
 - [ ] **Counsel:** the Terms section "Approved partner program" rewritten for the Upward 40 plan; income
       disclosure statement approved before it is published (Admin › Content › Income disclosure).
 
+## 0b. The fast path (Admin > Launch checklist)
+
+One page shows what stands between built and selling: the nine products (what each is missing, a box to enter the stock you hold,
+Publish all ready products), the server settings only you can supply shown as set or missing, and shipping per approved country.
+The order that works: (1) set the server settings in section 1 below, (2) enter stock, (3) Publish all, (4) approve your countries.
+
 ## 1. Accounts and keys (Railway environment variables)
 | Variable | Purpose |
 |---|---|

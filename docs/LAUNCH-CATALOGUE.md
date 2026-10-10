@@ -127,27 +127,46 @@ that goal's filter; a new goal needs one line in `$GOAL_LABELS` in `m/inc/lib.ph
 - **Packs** (Starter / Standard / Premium) are not products yet. Add each as a product in
   admin once its contents and price are final; the Packs page lists them automatically.
 
-## Product photography and label text (2026-10-10)
+## The nine products (updated 2026-10-10)
 
-Pack photography supplied by the owner is in `m/assets/products/`: `<name>.jpg` (bottle and box, square) for all six,
-`<name>-info.jpg` (the full information sheet, shown under "Product details") for CardioFlow, PressBalance,
-CellifeIQ, UroBalance and PrimeMax, and `lineup.jpg` (the six bottles). A photo uploaded in Admin > Products still wins.
+On 2026-10-10 the owner brought MaxDetox, Thrive and OnFire back into the line next to the six newer formulas, and
+confirmed that all claims are approved. This replaces the earlier "six only" rule.
 
-Label text for all six is in migration `20261010_028`, written from the information sheets, placed only on draft
-products. It goes live only through Admin > Products > Publish. Printed on the packs: PressBalance 60 capsules (30
-servings), CardioFlow 60 (30), UroBalance 60 (30), PrimeMax 60 (30), GlucoseMax **30 (15)**, CellifeIQ **30 (15)**.
+| Product | Goal | Pack | Price (retail / member) | Stock on record |
+|---|---|---|---|---|
+| PressBalance | Blood pressure | 60 capsules, 30 servings | $30 / $25, 25 PV | none yet |
+| GlucoseMax | Blood sugar | 30 capsules, 15 servings | $30 / $25, 25 PV | none yet |
+| CardioFlow | Heart | 60 capsules, 30 servings | $30 / $25, 25 PV | none yet |
+| CellifeIQ | Antioxidant | 30 capsules, 15 servings | $30 / $25, 25 PV | 4,394 of the **old formula** |
+| UroBalance | Urinary | 60 capsules, 30 servings | $30 / $25, 25 PV | none yet |
+| PrimeMax | Men's vitality | 60 capsules, 30 servings | $30 / $25, 25 PV | none yet |
+| MaxDetox | Cleanse | 60 capsules | $35.78 / $25.19, 15 PV | 158 |
+| Thrive | Daily nutrition | 60 capsules | $79.90 / $55.23, 40 PV | 232 |
+| OnFire | Metabolism and energy | 60 capsules | $69.90 / $45.25, 30 PV | 225 |
 
-**Open items for the owner before publishing**
-1. **GlucoseMax vs GlucoBalance.** The information sheet supplied is headed "GlucoBalance" (navy, 60 capsules); the
-   pack photo and six-bottle picture say "GlucoseMax" (green, 30 capsules). The GlucoseMax text uses that sheet's formula
-   and the photo's 30 capsules. Confirm they are the same formula. The GlucoBalance sheet image is NOT used on the site.
-2. **Claims that need sign-off** (all are on the sheets): CellifeIQ "stem cell vitality", "cellular regeneration" and
-   "healthy aging"; PressBalance and GlucoseMax blood pressure / blood sugar wording; UroBalance and PrimeMax
-   prostate and hormonal wording. Pack art also carries "GMP certified facility" and "third-party tested" icons: the
-   certificates must exist before launch.
-3. **Not supplied:** directions and warnings for five products (GlucoseMax has directions), supplement-facts panels, and
-   the amount per serving for several ingredients.
-4. **Not used:** MaxDetox, Thrive and OnFire (out of the line; the MaxDetox and Thrive art also says "Made in USA"),
-   and the "Natural Wellness Study Interest Registry" flyer (it presents sales leads as a research study; do not use it).
-5. SKUs still read "-60" for GlucoseMax and CellifeIQ although they are 30-capsule bottles; harmless, rename only
-   with the catalogue approvals.
+MaxDetox, Thrive and OnFire keep the prices, PV and stock they had in the old catalogue (their 30-count variants stay
+retired). The six newer formulas share the flat $30 / $25 / 25 PV. Confirm whether the three should move to the same price.
+
+**Pictures** (`m/assets/products/`): `<name>.jpg` is the bottle alone, cut out on pure white (800 x 800), and is the main picture
+everywhere; the page lets the white disappear into whatever it sits on, so there is no panel behind the bottle. `<name>-pack.jpg`
+is the bottle with its box (second picture, six products), `<name>-info.jpg` the full information sheet (shown under "Product
+details", five products), `lineup.jpg` the nine bottles together, `pack.jpg` the group picture shown for any pack that has no
+photo of its own. A photo uploaded in Admin > Products always wins; a photo carried over from the old system never beats these
+for the nine products. New photos: replace the files, keep the names, and keep the bottle on pure white (a test checks the corners).
+Picture URLs carry `?v=<file change time>`, so a replaced file is fetched again by visitors who saw the old one.
+
+**Text** is in migration `20261010_028`, as drafts: GlucoseMax's approved directions (2 capsules daily with food) for the
+six newer formulas, each older product's own "Suggested use", the standard safety wording and the FDA statement on every
+product. MaxDetox, Thrive and OnFire keep their original approved text. Text only lands on drafts, never on a published product.
+
+**Going on sale:** Admin > Launch checklist. Enter the stock you hold, then "Publish all ready products". Publishing in
+production needs the four approval references set on the server (PRODUCT, CLAIMS, PRICING, FULFILLMENT).
+
+**Still to confirm**
+1. CellifeIQ: the 4,394 units on record are the previous formula. Set the stock of the new formula before publishing.
+2. GlucoseMax's text is from the sheet headed "GlucoBalance"; its pack and the line say GlucoseMax, 30 capsules.
+3. The MaxDetox and OnFire labels list different ingredients (cascara, flaxseed, aloe; MCT, turmeric, coenzyme, L-carnitine)
+   from their original approved text (fennel, psyllium; spirulina, amino acids). The original text is what is published.
+4. Not supplied: supplement-facts panels and some amounts per serving. Add them in Admin > Products if wanted.
+5. Not used: the "Natural Wellness Study Interest Registry" flyer (it presents sales leads as a research study).
+6. SKUs read "-60" for GlucoseMax and CellifeIQ although they are 30-capsule bottles; harmless.

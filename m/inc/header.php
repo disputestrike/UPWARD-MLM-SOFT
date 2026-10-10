@@ -25,7 +25,7 @@ $__scheme = (string)($__parts['scheme'] ?? 'https');
 $__host = (string)($__parts['host'] ?? 'upward.invalid');
 $__path = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
 $__url = $__base !== '' ? $__base.$__path : 'https://upward.invalid'.$__path;
-$__desc = isset($PDESC) ? $PDESC : 'Upward makes six focused supplements, one outcome each, to one standard in every country.';
+$__desc = isset($PDESC) ? $PDESC : 'Upward makes nine focused supplements, one job each, to one standard in every country.';
 ?>
 <meta name="description" content="<?= esc($__desc) ?>">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -35,7 +35,7 @@ $__desc = isset($PDESC) ? $PDESC : 'Upward makes six focused supplements, one ou
    keep their own photo; everything else shows the Upward brand card. */
 $__ogPath = !empty($OG_IMAGE) ? (string)$OG_IMAGE : ((($ACTIVE ?? '') === 'challenges' || strncmp(basename((string)parse_url($__path, PHP_URL_PATH)), 'challenge', 9) === 0) ? '/m/assets/challenge-accountability-hero.webp' : '/m/assets/og-upward.png');
 $__ogUrl = preg_match('~^https?://~i', $__ogPath) ? $__ogPath : $__scheme.'://'.$__host.$__ogPath; ?>
-<meta property="og:image" content="<?= esc($__ogUrl) ?>"><meta property="og:image:alt" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: six supplements, one job each') ?>">
+<meta property="og:image" content="<?= esc($__ogUrl) ?>"><meta property="og:image:alt" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: nine supplements, one job each') ?>">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,wght@0,400;0,600;0,700;0,800;1,700&display=swap" rel="stylesheet">
@@ -55,7 +55,7 @@ $__countries = countries_all(true); $__shopCountry = country_current();
 $__freeShip = (storefront_enabled() && function_exists('pricing_free_shipping_threshold')) ? pricing_free_shipping_threshold($__shopCountry) : null;
 $__acctHref = $businessPerson ? '/m/distributor.php' : ($ACTIVE==='business' ? '/m/business-login.php' : ($cu ? (storefront_enabled()?'/m/account.php':'/m/challenge.php') : (storefront_enabled()?'/m/login.php':'/m/challenge-access.php')));
 $__acctLabel = $businessPerson ? 'Business Center' : ($cu ? 'Hi, '.($cu['first_name'] ?: $cu['username']) : 'Sign in');
-$__goalShort = ['pressure'=>'Blood Pressure','sugar'=>'Blood Sugar','heart'=>'Heart','cellular'=>'Antioxidant','urinary'=>'Urinary','men'=>"Men's Vitality"];
+$__goalShort = ['pressure'=>'Blood Pressure','sugar'=>'Blood Sugar','heart'=>'Heart','cellular'=>'Antioxidant','urinary'=>'Urinary','men'=>"Men's Vitality",'cleanse'=>'Cleanse','daily'=>'Daily Nutrition','metabolism'=>'Energy'];
 $__onShop = ($__path === '/m/shop.php');
 $__curGoal = ($__onShop && is_string($_GET['goal'] ?? null)) ? preg_replace('/[^a-z]/', '', strtolower($_GET['goal'])) : '';
 $__tag = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>';
@@ -64,7 +64,7 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
   <?php if ($__promo && storefront_enabled()): ?>
     <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span><?= esc($__promo['label']) ?> &middot; code <b><?= esc(strtoupper($__promo['code'])) ?></b></span><span aria-hidden="true">&rsaquo;</span></a>
   <?php else: ?>
-    <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span>Six formulas, one outcome each</span><span aria-hidden="true">&rsaquo;</span></a>
+    <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span>Nine formulas, one job each</span><span aria-hidden="true">&rsaquo;</span></a>
   <?php endif; ?>
   <a class="mk-strip-link" href="/m/bundles.php"><?= $__tag ?><span>Packs: the line together</span><span aria-hidden="true">&rsaquo;</span></a>
   <?php if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_profile_for_candidate($_SESSION['mref'])): ?>
@@ -112,7 +112,6 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
     <?php foreach ($__goalShort as $__gk => $__gl): ?><a href="/m/shop.php?goal=<?= esc($__gk) ?>" class="<?= $__curGoal===$__gk ? 'on' : '' ?>"><?= esc($__gl) ?></a><?php endforeach; ?>
     <span class="mk-cats-sep" aria-hidden="true"></span>
     <a href="/m/bundles.php" class="mk-hot<?= $ACTIVE==='bundles'?' on':'' ?>">Packs</a>
-    <?php if (storefront_enabled()): ?><a href="/m/quiz.php" class="mk-em">Find your match</a><?php endif; ?>
     <a href="/m/challenges.php" class="mk-em<?= $ACTIVE==='challenges'?' on':'' ?>">Challenge</a>
     <a href="/m/story.php" class="mk-green<?= $ACTIVE==='story'?' on':'' ?>">Our Story</a>
   </div></nav>

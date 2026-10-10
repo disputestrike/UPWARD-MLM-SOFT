@@ -23,6 +23,7 @@ The software is built and tested on branch `wave1-integration` (nothing is deplo
 | `SMS_PROVIDER=termii`, `TERMII_API_KEY`, `TERMII_SENDER_ID` | SMS (phone codes, stockist handover codes); without them SMS is only logged |
 | `ADMIN_OPERATORS_JSON` or named operators in the database | At least **two** admins and one finance operator: approvals, payouts, plan changes and rank overrides need a second person |
 | `CRON_IN_CONTAINER` (default on), `CRON_INTERVAL_SECONDS` (default 900) | Scheduled jobs run inside the container every 15 minutes, one run at a time |
+| `PARTNER_EMAIL_ENABLED=1` | Switches on Admin > Email partners (campaigns to Brand Partners, including the carried-over ones). Off by default. Needs the email keys above to deliver |
 | `TRUST_PROXY_HEADERS=1` only if Railway's proxy overwrites X-Forwarded-For | Rate limits and the visitor's location use the client address |
 | Visitor location (pick one) | Prices follow where each visitor is. Either put the site behind **Cloudflare** (free plan; it sends the visitor's country with every request, nothing else to set up), or load a free IP-to-country list monthly: download DB-IP "IP to Country Lite" CSV and run `php bin/geoip-import.php <file.csv.gz>` (credit DB-IP on the site, CC BY 4.0). Without either, every visitor sees the default country (US dollars) and can change it in the footer |
 | `COMMISSIONS_ENABLED=1` | Only after section 4 is done: posting weekly commissions |
@@ -64,14 +65,27 @@ Moving the data on go-live day (production database, after the backup):
    Running it again is safe.
 4. Check in admin: Members, Genealogy from `123456`, and "View as" one partner.
 
-**Countries to add in Admin → Countries before go-live (found from the real data).** The shop knows only the
-United States and Nigeria, but the 1,701 carried-over partners live in: Ghana 613, Nigeria 596, Togo 220,
-United States 163, Liberia 32, Namibia 30, Benin 23, Côte d'Ivoire 23. That is 941 partners (55%) in countries
-with no prices, rates, payout minimum or payment method yet. Until they are added, those partners see US
-dollar prices after sign-in. Each country needs: currency, sales rate, commission rate, payout minimum,
-shipping, and a payment method that works there (Paystack covers Nigeria, Ghana and Côte d'Ivoire; Togo, Benin,
-Liberia and Namibia need another route such as bank transfer or mobile money). Togo, Benin and Côte d'Ivoire
-(266 partners, 16%) are French-speaking: decide whether the site and emails need French at launch.
+**Countries.** Admin > Countries & rates now lists all 246 countries, each with its currency and symbol filled in
+and NOT approved. Only the United States and Nigeria are approved. To approve a country: open it (the list
+shows how many partners are in each), tick Approved, set the sales rate and the commission rate (the page refuses
+the placeholder 1 and 1), give a reason, save. Until a country is approved, visitors and partners from it see the
+default country's prices (US dollars) and cannot choose it. Where the 1,701 carried-over partners live: Ghana 613,
+Nigeria 596, Togo 220, United States 163, Liberia 32, Namibia 30, Benin 23, Côte d'Ivoire 23. Each approved country
+also needs a payment method that works there (Paystack covers Nigeria, Ghana and Côte d'Ivoire; Togo, Benin, Liberia
+and Namibia need another route such as bank transfer or mobile money). Togo, Benin and Côte d'Ivoire (266 partners,
+16%) are French-speaking: decide whether the site and emails need French at launch.
+
+**Member and customer IDs** are made the original way: the two-letter country code and six digits (GH415964),
+checked against every member and customer, the carried-over ones included. Carried-over IDs are unchanged.
+
+**Emailing all partners.** Admin > Email partners (marketing or admin role; needs `PARTNER_EMAIL_ENABLED=1`).
+Choose a country and whether the partner has set up their Business Center, download the list as a spreadsheet
+(opens in Excel with accents and symbols intact), send yourself a test, queue the email, then "Send the next
+batch now" (about 40 seconds of sending per click; the scheduler also sends 100 every 15 minutes). Each partner
+gets their own copy with their name, member ID and, with `{setup_link}`, their own link to set a password (valid
+7 days). The Upward address and an unsubscribe link are added, and anyone who unsubscribes is skipped for good.
+Partners who share one email address each get their own email (tick "One email per address" to send one).
+Whether to clear this with privacy counsel first is the owner's call (the incident hold in section 0).
 
 - [ ] Run the legacy import against the real old database (read-only snapshots, reconciled) on a copy
       first; check the reconciliation report is clean.
@@ -98,10 +112,6 @@ buyer's own currency, and are sent once per event. Nothing here is marketing.
 A customer or guest reopens a receipt from the email link with no sign-in (a signed link, valid one year);
 refunded orders also get a credit note. Receipts show seller name and address, payment method and
 reference, VAT or sales tax, and PV for partner orders.
-
-**Do not** send a mass "your new Business Center is ready" email to the 1,701 carried-over partners until
-privacy counsel has cleared contacting historical records (the incident hold in section 0). Members who ask
-for their setup link themselves are fine; a campaign to everyone is not.
 
 Still not built: French emails and site for Togo, Benin and Côte d'Ivoire; SMS/WhatsApp order alerts
 (SMS exists for codes only); a "back in stock" signup per product; a partner prospect list.

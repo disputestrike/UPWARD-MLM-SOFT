@@ -89,6 +89,19 @@ header.mk-head{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1p
 .pcard.is-soon .pic img{opacity:.75}
 .pcard.is-soon .pmeta{margin-bottom:auto}
 
+/* supplied pack photography: a real photo fills its tile (the drawn bottle sits inside it instead) */
+.pcard .pic img.ph,.pcard .pic.cover img.ph{padding:0;object-fit:cover;mix-blend-mode:normal}
+.pcard .pic:has(img.ph){background:#efe5d6}
+.pd .gal.cover:has(img.ph){background:#efe5d6}
+.pd .gal img.ph,.pd .gal.cover img.ph{padding:0;object-fit:cover;mix-blend-mode:normal;border-radius:inherit}
+.mk-goal span.c:has(img.ph){background:#efe5d6}
+.mk-goal span.c img.ph{width:84%;height:84%;object-fit:contain;mix-blend-mode:normal}
+.mk-lineup{align-self:stretch;display:flex;align-items:center;justify-content:center}
+.mk-lineup img{width:100%;height:auto;border-radius:14px;max-height:360px;object-fit:cover}
+.mk-infosheet{padding:8px 0 40px}
+.mk-infosheet h2{font-size:1.4rem;font-weight:800;margin:0 0 14px}
+.mk-infosheet img{display:block;width:100%;max-width:880px;height:auto;border-radius:14px;border:1px solid var(--line)}
+
 /* ---------- shop: breadcrumb, filter column, results ---------- */
 .mk-shop{padding:18px 0 72px}
 .mk-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.94rem;color:var(--muted);margin-bottom:18px}
@@ -274,6 +287,7 @@ footer .footer-tag,footer .footer-company{color:var(--muted)}
   .mk-banner{padding:26px 22px;min-height:0}
   .mk-banner.main{grid-template-columns:1fr}
   .mk-bottles{grid-template-columns:repeat(6,1fr);max-width:none}
+  .mk-lineup img{max-height:300px}
   .mk-goals{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}
   .mk-goal b{font-size:.92rem}
   .mk-promise{grid-template-columns:1fr;padding:18px}

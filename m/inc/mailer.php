@@ -73,8 +73,19 @@ function mail_program($flow){
     'review_request' => ['review_request','v1','request_1'],
     'birthday' => ['birthday','v1','note_1'],
     'broadcast' => ['broadcast','v1','one_off'],
+    'partner_notice' => ['partner_notice','v1','one_off'],
   ];
   return $programs[(string)$flow] ?? ['transactional','v1',(string)$flow];
+}
+
+/* May this address get this marketing-kind message? Ordinary marketing needs the person's own opt-in
+   (consent_ok) and an approved program. A message from the company to its own Brand Partners
+   (flow partner_notice) is a business-relationship message: it needs no opt-in, always carries an
+   unsubscribe link, never goes to anyone who unsubscribed, and only works once the owner switches
+   it on with PARTNER_EMAIL_ENABLED=1. */
+function mail_marketing_allowed($email, $flow, $programKey, $programVersion){
+  if ((string)$flow === 'partner_notice') return getenv('PARTNER_EMAIL_ENABLED') === '1' && !is_suppressed(email_normalize($email));
+  return consent_ok($email) && marketing_program_approved($programKey, $programVersion);
 }
 
 function mail_program_identifier($programKey, $programVersion){
@@ -339,14 +350,16 @@ function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDa
   list($programKey, $programVersion, $stepKey) = mail_program($flow);
   $transactional = mail_is_transactional($flow);
   if (!$transactional) {
-    if (!consent_ok($to) || !marketing_program_approved($programKey, $programVersion)) return false;
+    if (!mail_marketing_allowed($to, $flow, $programKey, $programVersion)) return false;
   }
   $unsubscribe = $transactional ? '' : unsub_url($to);
   if (!$transactional && $unsubscribe === '') return false;
   $html = str_replace('{{UNSUB}}', $unsubscribe, (string)$html);
   $notice = $transactional
     ? 'You are receiving this essential account or order message because you used Upward.'
-    : 'You opted in to Upward email. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.';
+    : (((string)$flow === 'partner_notice')
+        ? 'You are receiving this because you are an Upward Brand Partner. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'
+        : 'You opted in to Upward email. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.');
   $html = str_replace('{{FOOTER_NOTICE}}', $notice, $html);
   $messageKind = $transactional ? 'transactional' : 'marketing';
   $delayDays = max(0, min(365, (int)$delayDays));
@@ -789,8 +802,7 @@ function mail_process_queue($limit=50, &$log=null){
     mysqli_commit($l);
 
     if ($message['message_kind'] === 'marketing') {
-      if (!consent_ok($message['to_email'])
-          || !marketing_program_approved($message['program_key'], $message['program_version'])) {
+      if (!mail_marketing_allowed($message['to_email'], $message['flow'], $message['program_key'], $message['program_version'])) {
         $stmt = mysqli_prepare($l, "UPDATE m_email_queue
           SET status='suppressed',delivery_status='suppressed',
               error='consent or program approval missing',claimed_at=NULL

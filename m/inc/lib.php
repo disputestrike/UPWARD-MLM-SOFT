@@ -310,14 +310,25 @@ function pbottle($nm,$tint){ return '<div class="bottle '.$tint.'"><div class="c
    in admin needs no code change: once published it appears in the shop, and its goal comes
    from its Category field. */
 function product_lineup(){
+  /* count and servings are what is printed on each bottle (two capsules a serving). The artwork in
+     m/assets/products/<slug>.jpg is the supplied pack photography. Colours are each pack's own. */
   return [
-    ['sku'=>'UPW-PRESSBALANCE-60','name'=>'PressBalance','goal'=>'pressure','color'=>'#1f6fb2'],
-    ['sku'=>'UPW-GLUCOSEMAX-60','name'=>'GlucoseMax','goal'=>'sugar','color'=>'#b7791f'],
-    ['sku'=>'UPW-CARDIOFLOW-60','name'=>'CardioFlow','goal'=>'heart','color'=>'#b3312a'],
-    ['sku'=>'UPW-CELLIFEIQ-60','name'=>'CellifeIQ','goal'=>'cellular','color'=>'#5b4a9e'],
-    ['sku'=>'UPW-UROBALANCE-60','name'=>'UroBalance','goal'=>'urinary','color'=>'#23897d'],
-    ['sku'=>'UPW-PRIMEMAX-60','name'=>'PrimeMax','goal'=>'men','color'=>'#243b53'],
+    ['sku'=>'UPW-PRESSBALANCE-60','name'=>'PressBalance','goal'=>'pressure','color'=>'#1c2b57','slug'=>'pressbalance','count'=>60,'servings'=>30],
+    ['sku'=>'UPW-GLUCOSEMAX-60','name'=>'GlucoseMax','goal'=>'sugar','color'=>'#2e5b3e','slug'=>'glucosemax','count'=>30,'servings'=>15],
+    ['sku'=>'UPW-CARDIOFLOW-60','name'=>'CardioFlow','goal'=>'heart','color'=>'#6b1f2a','slug'=>'cardioflow','count'=>60,'servings'=>30],
+    ['sku'=>'UPW-CELLIFEIQ-60','name'=>'CellifeIQ','goal'=>'cellular','color'=>'#b8862b','slug'=>'cellifeiq','count'=>30,'servings'=>15],
+    ['sku'=>'UPW-UROBALANCE-60','name'=>'UroBalance','goal'=>'urinary','color'=>'#1d6b6e','slug'=>'urobalance','count'=>60,'servings'=>30],
+    ['sku'=>'UPW-PRIMEMAX-60','name'=>'PrimeMax','goal'=>'men','color'=>'#2e2c2a','slug'=>'primemax','count'=>60,'servings'=>30],
   ];
+}
+/* "60 capsules" for a launch product, '' for anything else. */
+function product_lineup_count($entry,$cap=false){ if(!$entry||empty($entry['count'])) return ''; return (int)$entry['count'].($cap?' Capsules':' capsules'); }
+/* The supplied artwork for a launch product ('' when the file is not there): kind '' is the
+   bottle-and-box photo, 'info' is the full information sheet. */
+function product_lineup_art($entry,$kind=''){
+  if(!$entry||empty($entry['slug'])) return '';
+  $file='/m/assets/products/'.$entry['slug'].($kind!==''?'-'.$kind:'').'.jpg';
+  return is_file(dirname(__DIR__).'/assets/products/'.basename($file)) ? $file : '';
 }
 function product_lineup_entry($p){
   $sku=trim((string)(is_array($p)?($p['sku']??''):''));$name=strtolower(trim((string)(is_array($p)?($p['product_name']??''):$p)));
@@ -405,8 +416,10 @@ function product_label_svg($name,$color,$detail=''){
   return 'data:image/svg+xml;charset=utf-8,'.rawurlencode($svg);
 }
 function pphoto($p){
-  $img=pimg($p); if($img!=='') return $img;   /* real product photo from DB (img.php proxy) when present */
-  return product_label_svg($p['product_name']??'Upward',pcolor($p),product_lineup_entry($p)?'60 capsules':''); }
+  $img=pimg($p); if($img!=='') return $img;   /* a photo uploaded in admin wins */
+  $entry=product_lineup_entry($p);
+  $art=product_lineup_art($entry); if($art!=='') return $art;   /* then the supplied pack photography */
+  return product_label_svg($p['product_name']??'Upward',pcolor($p),product_lineup_count($entry)); }
 /* Per-product brand colour for branded accents: the launch line's colour, else a default. */
 function pcolor($p){ $entry=product_lineup_entry($p); return $entry?$entry['color']:'#0b8fd6'; }
 function ptint_hex($hex,$amt=0.12){ $hex=ltrim((string)$hex,'#'); if(strlen($hex)<6)$hex='c0392b'; $r=hexdec(substr($hex,0,2));$g=hexdec(substr($hex,2,2));$b=hexdec(substr($hex,4,2));
@@ -422,10 +435,10 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
   $retail=$member?price_unit($p,'retail'):null;
   $goal=product_goal($p); $goalLabel=$GLOBALS['GOAL_LABELS'][$goal]??'';
   $pack=function_exists('product_is_pack')&&product_is_pack($p);
-  $title=$nm.($goalLabel!==''&&!$pack?', '.esc($goalLabel):'').(product_lineup_entry($p)?', 60 Capsules':'');
+  $title=$nm.($goalLabel!==''&&!$pack?', '.esc($goalLabel):'').(product_lineup_entry($p)?', '.product_lineup_count(product_lineup_entry($p),true):'');
   $rev=function_exists('reviews_summary')?reviews_summary($id):null;
   $pv=(float)$unit['bv'];
-  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img src="'.pphoto($p).'" alt="'.$nm.'" loading="lazy">'.($pack?'<span class="pbadge">Pack</span>':'').'</a>'
+  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'" loading="lazy">'.($pack?'<span class="pbadge">Pack</span>':'').'</a>'
      .'<div class="pb"><a class="pname" href="/m/product.php?id='.$id.'"><h3>'.$title.'</h3></a>'
      .($rev?'<div class="prev" title="'.esc(number_format($rev['avg'],1)).' out of 5"><span class="s" aria-hidden="true">'.str_repeat('&#9733;',max(0,min(5,(int)floor($rev['avg']+0.5)))).str_repeat('&#9734;',5-max(0,min(5,(int)floor($rev['avg']+0.5)))).'</span> '.(int)$rev['count'].($rev['count']===1?' review':' reviews').'</div>':'')
      .($member&&$pv>0?'<div class="pmeta">'.esc(rtrim(rtrim(number_format($pv,2),'0'),'.')).' PV &middot; Brand Partner price</div>':'')
@@ -466,5 +479,6 @@ require_once __DIR__.'/order_mail.php';
 require_once __DIR__.'/stockists.php';
 require_once __DIR__.'/share.php';
 require_once __DIR__.'/notify.php';
+require_once __DIR__.'/member_ids.php';
 require_once __DIR__.'/smartship.php';
 require_once __DIR__.'/backoffice.php';

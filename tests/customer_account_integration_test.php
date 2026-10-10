@@ -49,7 +49,7 @@ $password = 'Correct-Horse-Launch-2026';
     'phone'=>'5550109',
     'source'=>'storefront',
 ]);
-customer_check('customer signup creates an account', $registered && str_starts_with((string)$userId, 'UP'));
+customer_check('customer signup creates an account', $registered && preg_match('/^[A-Z]{2}[0-9]{6}$/', (string)$userId) === 1);
 $row = $db->query("SELECT * FROM guest_registration WHERE email='{$email}' LIMIT 1")->fetch_assoc();
 customer_check('signup stores a one-way password hash', is_array($row) && password_verify($password, (string)$row['password']) && (string)$row['password'] !== $password);
 customer_check('signup signs the customer into the new account', ($_SESSION['m_uid'] ?? '') === $userId);

@@ -347,7 +347,8 @@ function product_goal($p){
    Everything else is shown as typed; any HTML is escaped, never run. */
 function product_description_html($text){
   $text=str_replace(["
-",""],"
+","
+"],"
 ",trim(strip_tags((string)$text)));
   if($text==='') return '';
   $inline=static function($line){ return preg_replace('/\*\*(.+?)\*\*/u','<strong>$1</strong>',esc($line)); };
@@ -464,5 +465,6 @@ require_once __DIR__.'/claims.php';
 require_once __DIR__.'/order_mail.php';
 require_once __DIR__.'/stockists.php';
 require_once __DIR__.'/share.php';
+require_once __DIR__.'/notify.php';
 require_once __DIR__.'/smartship.php';
 require_once __DIR__.'/backoffice.php';

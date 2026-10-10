@@ -109,10 +109,13 @@ require_once __DIR__.'/inc/header.php';
     <div class="ord-row" style="margin-top:.6rem"><span>Subtotal</span><b><?= esc($fmt($order['subtotal'])) ?></b></div>
     <?php if((float)$order['discount']>0): ?><div class="ord-row" style="color:var(--clay)"><span>Discount<?= $order['code']?' ('.esc($order['code']).')':'' ?></span><b>&minus;<?= esc($fmt($order['discount'])) ?></b></div><?php endif; ?>
     <div class="ord-row"><span>Shipping</span><b><?= ((float)$order['shipping']==0)?'FREE':esc($fmt($order['shipping'])) ?></b></div>
-    <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="ord-row"><span>Sales tax<?= !empty($order['tax_state'])?' ('.esc($order['tax_state']).')':'' ?></span><b><?= esc($fmt($order['tax'])) ?></b></div><?php endif; ?>
+    <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="ord-row"><span><?= esc(notify_tax_label($order)) ?></span><b><?= esc($fmt($order['tax'])) ?></b></div><?php endif; ?>
     <div class="ord-row" style="font-family:var(--font);font-weight:600;font-size:1.1rem;color:var(--ink)"><span>Total</span><b><?= esc($fmt($order['total'])) ?></b></div>
     <?php if (!empty($order['payment_provider'])): ?><div class="ord-row"><span>Paid by</span><b><?= esc($payLabels[$order['payment_provider']] ?? $order['payment_provider']) ?></b></div><?php endif; ?>
+    <?php $__ref = trim((string)($order['payment_reference'] ?? '')) ?: trim((string)($order['provider_transaction_id'] ?? '')); if ($__ref !== ''): ?><div class="ord-row"><span>Payment reference</span><b><?= esc($__ref) ?></b></div><?php endif; ?>
+    <?php if ($bp && (float)($order['commissionable_bv'] ?? 0) > 0): ?><div class="ord-row"><span>PV earned</span><b><?= esc(rtrim(rtrim(number_format((float)$order['commissionable_bv'], 2), '0'), '.')) ?></b></div><?php endif; ?>
     <?php if ((float)($order['amount_refunded'] ?? 0) > 0): ?><div class="ord-row" style="color:var(--clay)"><span>Refunded</span><b><?= esc($fmt($order['amount_refunded'])) ?></b></div><?php endif; ?>
+    <?php $__rc = notify_doc_link('receipt', (string)$order['ref']); $__cn = (float)($order['amount_refunded'] ?? 0) > 0 ? notify_doc_link('credit-note', (string)$order['ref']) : ''; if ($__rc !== ''): ?><div class="ord-row"><span>Documents</span><b><a href="<?= esc($__rc) ?>">Receipt</a><?= $__cn !== '' ? ' &middot; <a href="'.esc($__cn).'">Credit note</a>' : '' ?></b></div><?php endif; ?>
   </div>
 
   <div class="ord-panel">

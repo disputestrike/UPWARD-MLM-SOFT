@@ -170,7 +170,7 @@ require_once __DIR__.'/inc/header.php';
         <?php foreach ($recentOrders as $o):
           $when = ''; if (!empty($o['created_at'])) { $t = strtotime($o['created_at']); if ($t) $when = date('M j, Y', $t); }
         ?>
-          <div class="acct-row"><span><a href="/m/order.php?ref=<?= rawurlencode($o['ref']) ?>" style="color:var(--forest);font-weight:600"><?= esc($o['ref']) ?></a><?= $when ? ' &middot; <span style="color:var(--muted)">'.esc($when).'</span>' : '' ?><?= !empty($o['is_subscription']) ? ' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>' : '' ?></span><b><?= esc(money_in((float)$o['total'], (string)($o['currency'] ?? 'USD'))) ?></b></div>
+          <div class="acct-row"><span><a href="/m/order.php?ref=<?= rawurlencode($o['ref']) ?>" style="color:var(--forest);font-weight:600"><?= esc($o['ref']) ?></a><?= $when ? ' &middot; <span style="color:var(--muted)">'.esc($when).'</span>' : '' ?><?php $__rl = notify_doc_link('receipt', (string)$o['ref']); if ($__rl !== ''): ?> &middot; <a href="<?= esc($__rl) ?>" style="color:var(--link);font-weight:600">Receipt</a><?php endif; ?><?= !empty($o['is_subscription']) ? ' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>' : '' ?></span><b><?= esc(money_in((float)$o['total'], (string)($o['currency'] ?? 'USD'))) ?></b></div>
         <?php endforeach; ?>
         <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.8rem" href="/m/reorder.php?ref=<?= rawurlencode($recentOrders[0]['ref']) ?>">Reorder last order</a>
       <?php else: ?>

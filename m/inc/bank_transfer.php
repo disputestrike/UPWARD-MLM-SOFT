@@ -494,6 +494,8 @@ function payment_proof_reject(mysqli $db, int $submissionId, string $operator, s
       bank_transfer_event_tx($db, $orderRef, 'proof_rejected', $note, $operator);
     }
     if (!mysqli_commit($db)) throw new RuntimeException('Could not reject the submission.');
+    /* The operator's note is internal, so the customer gets the standard wording. */
+    if (function_exists('notify_proof_rejected')) @notify_proof_rejected($db, $orderRef, '');
     return [true, 'Submission rejected. No financial state changed.'];
   } catch (Throwable $error) {
     @mysqli_rollback($db);

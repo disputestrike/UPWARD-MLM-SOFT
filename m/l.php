@@ -114,7 +114,7 @@ require_once __DIR__.'/inc/header.php';
     <div class="lp-offer-copy">
       <p class="eyebrow">The one to start with</p>
       <h2 class="h2"><?= esc($prod['product_name']) ?></h2>
-      <div class="price"><?= money($prod['price']) ?></div>
+      <div class="price"><?php $__lu = price_unit($prod, price_channel_current()); echo esc(money_in($__lu['local'], $__lu['currency'])); ?></div>
       <p class="lp-offer-desc">
         <?php $d = trim(strip_tags($prod['description'] ?? ''));
               echo $d !== '' ? esc(mb_substr($d, 0, 240)) : 'Review the current product label, price, availability, and warnings before choosing this item.'; ?>

@@ -12,7 +12,8 @@ declare(strict_types=1);
  */
 require_once __DIR__.'/inc.php';
 admin_guard();
-if (!admin_role_allows(['admin', 'finance', 'fulfilment'])) { http_response_code(403); exit('Admin, finance or fulfilment role required.'); }
+$canEdit = admin_role_allows(['admin', 'finance', 'fulfilment']);
+if (!$canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') { http_response_code(403); exit('Sign in as a named admin, finance or fulfilment operator (ADMIN_OPERATORS_JSON) to save changes.'); }
 $db = db();
 $operator = admin_operator_id();
 $message = ''; $error = '';

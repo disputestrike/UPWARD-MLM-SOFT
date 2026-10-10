@@ -765,7 +765,7 @@ function lifecycle_generate(&$log){
   $log[] = 'birthdays queued: '.$birthdays;
 }
 
-function mail_process_queue($limit=50, &$log=null){
+function mail_process_queue($limit=50, &$log=null, array $kinds=[]){
   $l = mailer_db();
   if (!$l) {
     if (is_array($log)) $log[] = 'email queue: database unavailable';
@@ -783,8 +783,11 @@ function mail_process_queue($limit=50, &$log=null){
     WHERE status='processing' AND claimed_at<NOW()-INTERVAL 15 MINUTE");
   for ($i = 0; $i < $limit; $i++) {
     mysqli_begin_transaction($l);
+    /* $kinds limits a run to those flows (the partner email page sends partner mail only) */
+    $kindSql = '';
+    if ($kinds) { $quoted = array_map(static fn($k) => "'".mysqli_real_escape_string($l, (string)$k)."'", $kinds); $kindSql = ' AND flow IN ('.implode(',', $quoted).')'; }
     $query = mysqli_query($l, "SELECT * FROM m_email_queue
-      WHERE status='queued' AND scheduled_at<=NOW()
+      WHERE status='queued' AND scheduled_at<=NOW()".$kindSql."
       ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED");
     $message = $query ? mysqli_fetch_assoc($query) : null;
     if (!$message) {

@@ -11,6 +11,7 @@ putenv('APP_SECRET=launch-data-ci-secret-at-least-32-characters');
 putenv('EMAIL_SENDING_ENABLED=0');
 
 require_once __DIR__.'/../m/inc/lib.php';
+require_once __DIR__.'/../m/inc/reports.php';
 
 $failures = 0;
 function ld_check(string $name, bool $condition): void
@@ -77,6 +78,11 @@ ld_check('once someone unsubscribes they are never partner-emailed again', !mail
 $db->query("DELETE FROM m_suppress WHERE email='p1@launch.test'");
 $db->query("DELETE FROM m_email_queue WHERE to_email='p1@launch.test'");
 putenv('PARTNER_EMAIL_ENABLED=0');
+
+/* spreadsheet downloads cannot carry a live formula */
+ld_check('a partner name that starts like a formula is neutralised in a download, ordinary text and numbers are not', csv_safe_cell('=HYPERLINK("https://evil.example","x")') === "'=HYPERLINK(\"https://evil.example\",\"x\")" && csv_safe_cell('+234 803 000 0000') === "'+234 803 000 0000" && csv_safe_cell('Ada Okafor') === 'Ada Okafor' && csv_safe_cell('-5') === '-5' && csv_safe_cell('-') === '-' && csv_safe_cell(12.5) === '12.50');
+$csv = report_csv_string(['Member ID', 'Name'], [['Member ID' => 'NG000001', 'Name' => '@SUM(1+1)*cmd|calc']]);
+ld_check('the partner list download runs every cell through that rule', strpos($csv, "'@SUM(1+1)*cmd|calc") !== false && strpos($csv, ',@SUM') === false);
 
 /* ---------- old partners who cannot sign in ---------- */
 require_once __DIR__.'/../m/inc/person_auth.php';

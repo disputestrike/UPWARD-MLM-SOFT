@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif ($act === 'batch') {
         $deadline = microtime(true) + 40; $sent = 0; $failed = 0; $held = 0; $log = [];
         while (microtime(true) < $deadline) {
-            [$s, $fl, $h] = mail_process_queue(25, $log);
+            [$s, $fl, $h] = mail_process_queue(25, $log, ['partner_notice']);
             $sent += $s; $failed += $fl; $held += $h;
             if ($s + $fl + $h === 0 || $h > 0) break;
         }

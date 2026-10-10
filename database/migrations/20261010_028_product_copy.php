@@ -306,7 +306,8 @@ TXT;
             if ($hasCode) $exists->bind_param('ss', $sku, $sku); else $exists->bind_param('s', $sku);
             $exists->execute();
             if ($exists->get_result()->fetch_row()) continue;   /* already adopted (or entered in admin): leave it */
-            $find = $db->prepare("SELECT product_id FROM eshop_products WHERE product_name LIKE ? AND product_name NOT LIKE '%30 Count%' ORDER BY product_id LIMIT 1");
+            /* only a retired row is adopted: a product that is on sale under that old name is never taken off it */
+            $find = $db->prepare("SELECT product_id FROM eshop_products WHERE product_name LIKE ? AND product_name NOT LIKE '%30 Count%' AND status='0' ORDER BY product_id LIMIT 1");
             $find->bind_param('s', $oldName);
             $find->execute();
             $row = $find->get_result()->fetch_assoc();

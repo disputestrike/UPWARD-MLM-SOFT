@@ -51,7 +51,7 @@ function commission_report_csv(string $name, array $header, array $rows): never
     header('Cache-Control: no-store, private');
     $out = fopen('php://output', 'wb');
     fputcsv($out, $header);
-    foreach ($rows as $row) fputcsv($out, $row);
+    foreach ($rows as $row) fputcsv($out, csv_safe_row($row));
     fclose($out);
     exit;
 }

@@ -149,11 +149,11 @@ function reports_orders_query(mysqli $db, array $filters = []): array
 function report_csv_string(array $headers, array $rows): string
 {
     $out = fopen('php://temp', 'r+');
-    fputcsv($out, $headers, ',', '"', '');
+    fputcsv($out, csv_safe_row($headers), ',', '"', '');
     foreach ($rows as $row) {
         $line = [];
         foreach ($headers as $header) $line[] = $row[$header] ?? '';
-        fputcsv($out, $line, ',', '"', '');
+        fputcsv($out, csv_safe_row($line), ',', '"', '');
     }
     rewind($out);
     return (string)stream_get_contents($out);

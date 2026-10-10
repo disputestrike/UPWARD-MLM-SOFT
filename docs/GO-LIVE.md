@@ -18,6 +18,17 @@ One page shows what stands between built and selling: the nine products (what ea
 Publish all ready products), the server settings only you can supply shown as set or missing, and shipping per approved country.
 The order that works: (1) set the server settings in section 1 below, (2) enter stock, (3) Publish all, (4) approve your countries.
 
+## 0c. Day-one order (Railway)
+
+On 2026-10-10 the old Railway address answered "Application not found" and upwardint.com did not resolve, so the service has to be
+stood up (or re-pointed) from the `main` branch. In this order:
+1. Railway: web service from the repo (the `Dockerfile`; `railway.json` already runs the migrations before each deploy and checks `/health.php`), a MySQL 9.4 service, and a volume at `/var/www/data`.
+2. Variables: copy the names from `.env.example`. Generate `APP_SECRET` and `CRON_SECRET` with `openssl rand -hex 32`; `ADMIN_PASSWORD_HASH` with `php -r 'echo password_hash("your-password", PASSWORD_DEFAULT);'`; `ADMIN_OPERATORS_JSON` with two named admins. Set the four `*_APPROVAL_REF` values to any stable name for the approval on record (for example `OWNER-APPROVED-2026-10-10`).
+3. Deploy. `/health.php` must answer 200. Point the domain at it (HTTPS) and set `APP_URL` to it.
+4. Sign in to Admin > Launch checklist: enter opening stock, press Publish all, approve your countries. Set `STOREFRONT_ENABLED=1` and `CHECKOUT_ENABLED=1` last.
+5. Data (section 3): load the old export, run the preservation import, check the reconciliation line says `reconciled`.
+6. One real small order with a live card, then refund it. Then invite partners (Admin > Email partners).
+
 ## 1. Accounts and keys (Railway environment variables)
 | Variable | Purpose |
 |---|---|

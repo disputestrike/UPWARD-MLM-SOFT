@@ -149,7 +149,7 @@ retired). The six newer formulas share the flat $30 / $25 / 25 PV. Confirm wheth
 
 **Pictures** (`m/assets/products/`): `<name>.jpg` is the bottle alone, cut out on pure white (800 x 800), and is the main picture
 everywhere; the page lets the white disappear into whatever it sits on, so there is no panel behind the bottle. `<name>-pack.jpg`
-is the bottle with its box (second picture, six products), `<name>-info.jpg` the full information sheet (shown under "Product
+is the bottle with its box, also cut out on white (second picture, six products), `<name>-info.jpg` the full information sheet (shown under "Product
 details", five products), `lineup.jpg` the nine bottles together, `pack.jpg` the group picture shown for any pack that has no
 photo of its own. A photo uploaded in Admin > Products always wins; a photo carried over from the old system never beats these
 for the nine products. New photos: replace the files, keep the names, and keep the bottle on pure white (a test checks the corners).

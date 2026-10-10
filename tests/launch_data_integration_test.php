@@ -129,7 +129,19 @@ foreach (product_lineup() as $entry) {
     }
     imagedestroy($im);
 }
-ld_check('every bottle picture is cut out on pure white (no beige panel behind it)', $whiteCorners);
+foreach (product_lineup() as $entry) {
+    $scene = product_lineup_art($entry, 'pack');
+    if ($scene === '') continue;
+    $im = @imagecreatefromjpeg(__DIR__.'/..'.strtok($scene, '?'));
+    if (!$im) { $whiteCorners = false; continue; }
+    $w = imagesx($im); $h = imagesy($im);
+    foreach ([[2, 2], [$w - 3, 2], [2, $h - 3], [$w - 3, $h - 3]] as [$x, $y]) {
+        $c = imagecolorat($im, $x, $y);
+        if ((($c >> 16) & 255) < 252 || (($c >> 8) & 255) < 252 || ($c & 255) < 252) $whiteCorners = false;
+    }
+    imagedestroy($im);
+}
+ld_check('every bottle picture and every bottle-and-box picture is cut out on pure white (no beige panel behind it)', $whiteCorners);
 ld_check('a product that is not in the line keeps its own photo logic', strncmp(pphoto(['product_name' => 'Something else', 'image' => '']), 'data:', 5) === 0);
 ld_check('a capsule count reads naturally', product_lineup_count(['count' => 30]) === '30 capsules' && product_lineup_count(['count' => 60], true) === '60 Capsules' && product_lineup_count(null) === '');
 

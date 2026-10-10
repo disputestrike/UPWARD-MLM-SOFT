@@ -31,7 +31,7 @@ $op = 'demo:seed';
 $now = time();
 
 /* ---------- settings ---------- */
-setting_save($db, 'default_country', 'NG', $op, 'demo data');
+setting_save($db, 'default_country', 'US', $op, 'demo data: one global brand; visitors see their own country by location');
 setting_save($db, 'comp.cutover_date', date('Y-m-d 00:00:00', strtotime('-60 days', $now)), $op, 'demo data');
 setting_save($db, 'comp.hold_days', 0, $op, 'demo data');
 setting_save($db, 'payments.bank_transfer_enabled', true, $op, 'demo data');

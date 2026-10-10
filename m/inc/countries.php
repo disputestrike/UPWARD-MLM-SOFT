@@ -48,15 +48,70 @@ function country_default(): array
     return country_fallback();
 }
 
-/* The shopper's country: their choice this session, else the default. */
+/*
+ * The shopper's country, which sets the currency and prices they see:
+ *   1. a country chosen this session (the footer picker, checkout's ship-to country, or the
+ *      Brand Partner's own country, which is set when they sign in);
+ *   2. otherwise where the visitor is (country_visitor_location());
+ *   3. otherwise the default country (US dollars).
+ * A country is used only when the owner has enabled it in Country Management.
+ */
 function country_current(): array
 {
-    $chosen = strtoupper((string)($_SESSION['m_country'] ?? ''));
-    if ($chosen !== '') {
-        $country = country_get($chosen);
+    foreach ([(string)($_SESSION['m_country'] ?? ''), country_visitor_location()] as $code) {
+        $code = strtoupper($code);
+        if ($code === '') continue;
+        $country = country_get($code);
         if ($country && (int)$country['enabled'] === 1) return $country;
     }
     return country_default();
+}
+
+/*
+ * The visitor's country from their connection, worked out once per session. A CDN in front of
+ * the site supplies it directly (Cloudflare CF-IPCountry, CloudFront, Vercel, Fastly); without
+ * one it comes from the IP ranges loaded by bin/geoip-import.php. '' when unknown.
+ */
+function country_visitor_location(): string
+{
+    if (isset($_SESSION['m_geo_country']) && is_string($_SESSION['m_geo_country'])) return $_SESSION['m_geo_country'];
+    $code = '';
+    foreach (['HTTP_CF_IPCOUNTRY', 'HTTP_CLOUDFRONT_VIEWER_COUNTRY', 'HTTP_X_VERCEL_IP_COUNTRY', 'HTTP_FASTLY_GEO_COUNTRY', 'HTTP_X_COUNTRY_CODE'] as $header) {
+        $value = strtoupper(trim((string)($_SERVER[$header] ?? '')));
+        if (preg_match('/^[A-Z]{2}$/', $value) && !in_array($value, ['XX', 'T1', 'A1', 'A2', 'EU', 'AP'], true)) { $code = $value; break; }
+    }
+    if ($code === '' && function_exists('client_ip') && function_exists('db') && ($db = db())) {
+        $ip = country_ip_key((string)client_ip());
+        if ($ip !== '') {
+            $stmt = @$db->prepare('SELECT country_code,ip_end FROM m_geo_ip_ranges WHERE ip_start<=? ORDER BY ip_start DESC LIMIT 1');
+            if ($stmt) {
+                $stmt->bind_param('s', $ip);
+                if ($stmt->execute() && ($row = $stmt->get_result()->fetch_assoc()) && strcmp((string)$row['ip_end'], $ip) >= 0) $code = strtoupper((string)$row['country_code']);
+            }
+        }
+    }
+    if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['m_geo_country'] = $code;
+    return $code;
+}
+
+/* An IP address as 16 bytes (IPv4 as ::ffff:a.b.c.d) so IPv4 and IPv6 ranges sort in one list. */
+function country_ip_key(string $ip): string
+{
+    $packed = @inet_pton(trim($ip));
+    if ($packed === false) return '';
+    return strlen($packed) === 4 ? str_repeat("\x00", 10)."\xff\xff".$packed : $packed;
+}
+
+/* The Brand Partner's own country (their profile), or '' when it is not set. */
+function country_for_member(string $memberId): string
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db || $memberId === '') return '';
+    $stmt = @$db->prepare('SELECT country_code FROM m_member_profiles WHERE member_id=? LIMIT 1');
+    if (!$stmt) return '';
+    $stmt->bind_param('s', $memberId);
+    if (!$stmt->execute()) return '';
+    return strtoupper((string)($stmt->get_result()->fetch_row()[0] ?? ''));
 }
 
 function country_set_current(string $code): bool

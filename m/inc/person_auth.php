@@ -43,6 +43,12 @@ function business_set_session(array $person): void
     $_SESSION['m_distributor_id'] = (string)$person['legacy_distributor_id'];
     $_SESSION['m_business_login_at'] = time();
     $_SESSION['m_last_seen'] = time();
+    /* Prices and money follow the partner's own country once signed in (when the owner has
+       enabled that country); otherwise the visitor's location or the default still applies. */
+    if (function_exists('country_for_member') && function_exists('country_set_current')) {
+        $home = country_for_member((string)$person['legacy_distributor_id']);
+        if ($home !== '') country_set_current($home);
+    }
 }
 
 function business_login(string $login, string $password): array
@@ -51,6 +57,11 @@ function business_login(string $login, string $password): array
     $login = trim($login);
     if (!$db || $login === '' || $password === '') return [false, 'The ID/email or password is incorrect.'];
     $email = strtolower($login);
+    /* Some members from the original system share one email across several accounts; an email
+       cannot say which of them is signing in, so those members sign in with their member ID. */
+    if (strpos($login, '@') !== false && business_email_account_count($db, $email) > 1) {
+        return [false, 'This email is on more than one Brand Partner account. Sign in with your member ID instead.'];
+    }
     $stmt = $db->prepare(<<<'SQL'
 SELECT person.*,credentials.password_hash,credentials.failed_attempts,credentials.locked_until
 FROM m_people person JOIN m_account_credentials credentials ON credentials.person_ref=person.person_ref
@@ -78,6 +89,59 @@ SQL);
     $success->execute();
     business_set_session($person);
     return [true, 'Signed in.'];
+}
+
+function business_email_account_count(mysqli $db, string $email): int
+{
+    $stmt = $db->prepare("SELECT COUNT(*) FROM m_people WHERE account_kind='distributor' AND status='active' AND canonical_email=?");
+    $stmt->bind_param('s', $email);
+    if (!$stmt->execute()) return 0;
+    return (int)($stmt->get_result()->fetch_row()[0] ?? 0);
+}
+
+/* j*****@gmail.com: enough for a member to recognise their own address. */
+function business_mask_email(string $email): string
+{
+    if (!str_contains($email, '@')) return '';
+    [$user, $domain] = explode('@', $email, 2);
+    return mb_substr($user, 0, 1).str_repeat('*', max(3, min(8, mb_strlen($user) - 1))).'@'.$domain;
+}
+
+/*
+ * A Brand Partner who exists (almost always one carried over from the original system) but has
+ * not set a password on the new Business Center. Their old password is never accepted: the old
+ * system stored passwords unprotected on a server that was compromised. Looked up by member ID,
+ * or by email when exactly one account uses it. Returns member_id, email and email_masked, or null.
+ */
+function business_needs_setup(string $login): ?array
+{
+    $db = db();
+    $login = trim($login);
+    if (!$db || $login === '') return null;
+    $byEmail = str_contains($login, '@');
+    if ($byEmail && business_email_account_count($db, strtolower($login)) !== 1) return null;
+    $stmt = $db->prepare(
+        "SELECT person.legacy_distributor_id,person.canonical_email FROM m_people person
+         LEFT JOIN m_account_credentials credentials ON credentials.person_ref=person.person_ref AND credentials.status='active'
+         WHERE person.account_kind='distributor' AND person.status='active' AND credentials.person_ref IS NULL
+           AND ".($byEmail ? 'person.canonical_email=?' : 'person.legacy_distributor_id=?')." LIMIT 1");
+    $value = $byEmail ? strtolower($login) : $login;
+    $stmt->bind_param('s', $value);
+    if (!$stmt->execute()) return null;
+    $row = $stmt->get_result()->fetch_assoc();
+    if (!$row) return null;
+    $email = strtolower(trim((string)$row['canonical_email']));
+    $valid = (bool)filter_var($email, FILTER_VALIDATE_EMAIL);
+    return ['member_id' => (string)$row['legacy_distributor_id'], 'email' => $valid ? $email : '', 'email_masked' => $valid ? business_mask_email($email) : ''];
+}
+
+/* Send the one-time setup link to the email already on the account. The member does not type
+   an address, and the link only ever reaches the inbox on file. */
+function business_setup_send(string $memberId): bool
+{
+    $person = business_needs_setup($memberId);
+    if (!$person || $person['email'] === '') return false;
+    return business_claim_request($person['member_id'], $person['email']);
 }
 
 /* The active Brand Partner with this member ID and email, or null. */

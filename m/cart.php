@@ -50,14 +50,20 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
         <form class="code-form" action="/m/add.php" method="get"><input name="code" placeholder="Discount code"><button type="submit">Apply</button></form>
         <?php if(isset($_SESSION['mcode_err'])){ echo '<div style="color:var(--clay);font-size:.8rem;margin:-.5rem 0 .9rem">That code is not currently valid.</div>'; unset($_SESSION['mcode_err']); } ?>
       <?php endif; ?>
+      <?php if (!$memberPricing && function_exists('routine_next')):
+        $__ru = 0; foreach ($items as $__it) { if (empty($__it['is_pack']) && empty($__it['sub'])) $__ru += (int)$__it['qty']; }
+        $__rn = routine_next($__ru);
+        if ($__ru >= 1 && $__rn): ?><div class="cart-save">Add <?= (int)$__rn['need'] ?> more product<?= (int)$__rn['need'] === 1 ? '' : 's' ?> and save <?= (int)$__rn['discount_pct'] ?>%.</div>
+        <?php elseif ($__ru >= 1 && routine_pct($__ru) > 0): ?><div class="cart-save">Your <?= (int)routine_pct($__ru) ?>% routine saving is applied.</div><?php endif; endif; ?>
       <div class="line"><span>Subtotal</span><b><?= $m($sub) ?></b></div>
       <?php if($subSavings>0): ?><div class="line" style="color:var(--forest)"><span>Smartship savings (<?= esc(number_format($smartshipPercent, 0)) ?>%)</span><b>−<?= $m($subSavings) ?></b></div><?php endif; ?>
-      <?php if($qsav>0): ?><div class="line" style="color:var(--forest)"><span>Bulk savings</span><b>−<?= $m($qsav) ?></b></div><?php endif; ?>
+      <?php if($qsav>0): ?><div class="line" style="color:var(--forest)"><span>Savings</span><b>−<?= $m($qsav) ?></b></div><?php endif; ?>
       <?php if($disc>0): ?><div class="line" style="color:var(--clay)"><span>Discount (<?= esc($code) ?>)</span><b>−<?= $m($disc) ?></b></div><?php endif; ?>
       <div class="line"><span>Shipping</span><b><?= $ship==0 ? 'FREE' : $m($ship) ?></b></div>
       <?php if((float)$t['tax']>0): ?><div class="line"><span><?= esc($t['tax_label']) ?><?= $t['tax_label']==='VAT' ? ' ('.esc(rtrim(rtrim(number_format((float)$t['vat_rate'],3),'0'),'.')).'%)' : '' ?></span><b><?= $m($t['tax']) ?></b></div><?php endif; ?>
       <div class="tot"><span>Total</span><span><?= $m($grand) ?></span></div>
       <p style="font-size:.76rem;color:var(--gray);margin:.4rem 0 0;text-align:right">Prices in <?= esc($country['name'].' · '.$currency) ?></p>
+      <?php if (money_back_line() !== ''): ?><p style="font-size:.84rem;color:var(--forest-d);font-weight:600;margin:.7rem 0 0;text-align:right"><?= esc(money_back_line()) ?></p><?php endif; ?>
       <a class="btn btn-teal" style="width:100%;justify-content:center;margin-top:1.1rem" href="/m/checkout.php">Checkout</a>
       <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.5rem" href="/m/shop.php">Continue shopping</a>
       <p style="font-size:.76rem;color:var(--gray);margin-top:.9rem;text-align:center">&#128274; Payment is accepted only through the verified checkout flow.</p>

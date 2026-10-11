@@ -46,6 +46,7 @@ function content_placeholders(): array
         '{{address}}' => esc(company_setting('address')),
         '{{support_email}}' => esc(company_setting('support_email')),
         '{{phone}}' => esc(company_setting('phone')),
+        '{{money_back_days}}' => function_exists('money_back_days') ? (string)money_back_days() : '30',
     ];
 }
 
@@ -1083,14 +1084,17 @@ HTML],
 <p>The version shown in the application controls acceptance. Questions or potential violations should be sent to <a href="mailto:{{support_email}}">{{support_email}}</a>.</p>
 HTML],
         'returns' => ['title' => 'Returns & Refunds', 'body_html' => <<<'HTML'
-<h2>Return eligibility</h2>
-<p>The return window, product eligibility, and any condition requirements shown at checkout and in the order confirmation control the purchase. Contact support with the order reference before sending an item back. This policy does not limit rights that cannot be waived under applicable law.</p>
-<h2>How to start a return</h2>
-<ul><li>Email <a href="mailto:{{support_email}}">{{support_email}}</a> with your order reference.</li><li>Wait for return instructions before shipping anything.</li><li>Approved refunds are sent to the original payment method; provider processing time may vary.</li></ul>
+<h2>Money-back guarantee</h2>
+<p>If an Upward product is not right for you, tell us within {{money_back_days}} days of delivery and we will refund what you paid for the product. You do not need to send it back unless we ask. Shipping is refunded only when we sent the wrong item or it arrived damaged.</p>
+<h2>How to ask for a refund</h2>
+<ul><li>Email <a href="mailto:{{support_email}}">{{support_email}}</a> with your order reference.</li><li>Tell us what did not work for you. It helps us improve the product.</li><li>We aim to reply within two business days. Approved refunds go to the original payment method; your bank or payment provider may take a few days to show it.</li></ul>
 <h2>Subscriptions</h2>
 <p>When subscriptions are offered, future renewals can be managed from the account before the next charge. A cancellation does not automatically refund an order already processed.</p>
 <h2>Damaged or wrong items</h2>
 <p>If an order arrives damaged or incorrect, contact support promptly with the order reference and photos when available so the team can review it.</p>
+<h2>Brand Partner orders</h2>
+<p>The guarantee covers Brand Partner purchases too. A refund also reverses the volume and any commission earned on that order.</p>
+<p>This policy does not limit rights that cannot be waived under applicable law.</p>
 HTML],
         'shipping' => ['title' => 'Shipping Policy', 'body_html' => <<<'HTML'
 <h2>Where we ship</h2>

@@ -28,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       if ($name === '') { $msg = 'Give the offer a name.'; $msgClass = 'bad'; }
       elseif ($type === '') { $msg = 'Choose a valid offer type.'; $msgClass = 'bad'; }
       elseif ($type === 'qty_break' && ($minq < 1 || $pct < 1)) { $msg = 'Quantity breaks need a minimum quantity and discount.'; $msgClass = 'bad'; }
+      elseif ($type === 'routine' && ($minq < 2 || $pct < 1 || $pct > 50)) { $msg = 'Routine savings need a minimum of 2 units and a discount between 1 and 50%.'; $msgClass = 'bad'; }
       elseif ($type === 'cross_sell' && $targ < 1) { $msg = 'Cross-sell offers need a target product.'; $msgClass = 'bad'; }
       elseif ($do === 'add') {
         $st = mysqli_prepare($l, "INSERT INTO m_offers (type,name,trigger_product,target_product,discount_pct,min_qty,active) VALUES (?,?,?,?,?,?,1)");
@@ -63,10 +64,10 @@ $offers = a_rows("SELECT * FROM m_offers ORDER BY id DESC LIMIT 300");
 $prods = a_rows("SELECT product_id,product_name FROM eshop_products WHERE product_name<>'' AND product_name<>'aa' ORDER BY product_name ASC");
 $pname = []; foreach ($prods as $p) $pname[(int)$p['product_id']] = $p['product_name'];
 $csrf = csrf_token();
-$types = ['upsell'=>'Upsell','cross_sell'=>'Cross-sell','bundle'=>'Bundle','qty_break'=>'Quantity break'];
+$types = ['upsell'=>'Upsell','cross_sell'=>'Cross-sell','bundle'=>'Bundle','qty_break'=>'Quantity break (one product)','routine'=>'Routine saving (mix any products)'];
 
 admin_head('Offers', 'offers');
-admin_pagehead('Offers', count($offers).' configured. Upsells, cross-sells and quantity breaks.');
+admin_pagehead('Offers', count($offers).' configured. Upsells, cross-sells, quantity breaks and routine savings.');
 if ($msg) echo '<div class="auth-alert '.($msgClass==='ok'?'adm-ok':'').'">'.esc($msg).'</div>';
 
 function offer_product_select(array $prods, string $name, int $selected, string $none): void { ?>

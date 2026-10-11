@@ -101,13 +101,20 @@ function cart_compute($state=''){
      and none when this buyer already has a paid pack order. A pack is never Smartship. */
   $packSeen=false; $packBuyer=function_exists('pricing_partner_person') ? pricing_partner_person() : null; $packUser=function_exists('current_user') ? current_user() : null;
   $packBlocked=function_exists('pricing_buyer_has_paid_pack') && pricing_buyer_has_paid_pack((string)($packBuyer['canonical_email']??($packUser['email']??'')),(string)($packBuyer['legacy_distributor_id']??($packUser['user_id']??'')));
+  /* Routine savings: every retail-priced, non-pack, non-Smartship unit in the bag counts together. */
+  $routinePct=0;
+  if($baseChannel==='retail' && function_exists('routine_pct')){
+    $routineUnits=0;
+    foreach($cart as $rid=>$rq){ $rp=product($rid); $rq=(int)$rq; if(!$rp || $rq<=0 || product_is_pack($rp) || isset($subs[$rid])) continue; $routineUnits+=min($rq,20); }
+    $routinePct=routine_pct($routineUnits);
+  }
   foreach($cart as $id=>$qty){ $p=product($id); $qty=(int)$qty; if(!$p || $qty<=0) continue;
     if(product_is_pack($p)){ if($packSeen || $packBlocked) continue; $packSeen=true; $qty=1; unset($subs[$id]); }
     $qty=min($qty,20);
     $isSub=isset($subs[$id]);
     $unit=price_unit($p,$baseChannel,$country); $line=pricing_round($unit['local']*$qty);
     if($isSub){ $subUnit=price_unit($p,$subChannel,$country); $sav+=pricing_round(max(0,$unit['local']-$subUnit['local'])*$qty); }
-    elseif(function_exists('qty_break')){ $qb=qty_break($id,$qty); if($qb){ $qsav+=round($line*$qb['discount_pct']/100,2); } }  // bulk qty-break (doesn't stack with Smartship)
+    elseif(function_exists('qty_break')){ $qb=qty_break($id,$qty); $pct=$qb?(int)$qb['discount_pct']:0; if($routinePct>$pct && !product_is_pack($p)) $pct=$routinePct; if($pct>0){ $qsav+=round($line*$pct/100,2); } }  // quantity break or routine saving, the larger one (doesn't stack with Smartship)
     if(!$isSub) $allSub=false;
     $unitBv=(float)$unit['bv']; $lineBv=round($unitBv*$qty,4);
     $sub+=$line;

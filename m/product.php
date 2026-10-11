@@ -41,11 +41,13 @@ $__base = canonical_base_url();
 $__ld = [
   '@context'=>'https://schema.org','@type'=>'Product',
   'name'=>$p['product_name'],
-  'description'=>trim(mb_strimwidth(strip_tags($p['description'] ?? ''), 0, 300, '…')) ?: ($p['product_name'].' product information from Upward.'),
+  'description'=>trim(mb_strimwidth(product_summary($p), 0, 300, '…')) ?: ($p['product_name'].' product information from Upward.'),
   'brand'=>['@type'=>'Brand','name'=>'Upward'],
   'offers'=>['@type'=>'Offer','priceCurrency'=>$retailUnit['currency'],'price'=>number_format((float)$retailUnit['local'],2,'.',''),
-    'availability'=>'https://schema.org/InStock','url'=>$__base.'/m/product.php?id='.(int)$p['product_id']],
+    'availability'=>((int)($p['qty'] ?? 0) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'),'url'=>$__base.'/m/product.php?id='.(int)$p['product_id']],
 ];
+if (money_back_days() > 0) $__ld['offers']['hasMerchantReturnPolicy'] = ['@type'=>'MerchantReturnPolicy','applicableCountry'=>strtoupper((string)country_current()['country_code']),
+  'returnPolicyCategory'=>'https://schema.org/MerchantReturnFiniteReturnWindow','merchantReturnDays'=>money_back_days(),'returnMethod'=>'https://schema.org/ReturnByMail','returnFees'=>'https://schema.org/FreeReturn'];
 /* Only a real, crawlable photo goes into structured data; the drawn label used before a
    photo is uploaded is an inline data: URI and is left out. */
 if (strpos($img, 'data:') !== 0) $__ld['image'] = (strpos($img, 'http') === 0 ? '' : $__base).$img;
@@ -67,7 +69,9 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php $__cnt = product_lineup_count(product_lineup_entry($p)); if ($__cnt !== ''): ?><span><?= esc($__cnt) ?></span><?php endif; ?></div>
       <div class="price"><?= esc($priceText) ?><?php if ($memberPricing): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
       <?php if ($isPack && product_pack_pv($p) > 0): ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; one pack per Brand Partner</p><?php endif; ?>
-      <div class="desc"><?php $d = product_description_html($p['description'] ?? ''); echo $d !== '' ? $d : '<p>Detailed product information will be published after Upward completes its label and claims review.</p>'; ?></div>
+      <?php $__ing = array_values(array_filter(product_key_ingredients((string)($p['description'] ?? ''), 8), static fn($x) => $x[1] !== ''));
+      if (count($__ing) >= 2): ?><ul class="pd-ing" aria-label="Key ingredients"><?php foreach (array_slice($__ing, 0, 4) as [$__in, $__id]): ?><li><b><?= esc($__in) ?></b><span><?= esc($__id) ?></span></li><?php endforeach; ?></ul><?php endif; ?>
+      <?php $__lead = product_summary($p); if ($__lead !== ""): ?><p class="pd-lead"><?= esc($__lead) ?></p><?php endif; ?>
       <form action="/m/add.php" method="get" class="buybox" id="buyForm">
         <input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>">
         <div class="popt">
@@ -90,7 +94,8 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
           </label>
           <?php endif; ?>
         </div>
-        <?php if(function_exists('qty_break_next')){ $qn=qty_break_next($p['product_id']); if($qn) echo '<p style="margin:.1rem 0 .7rem;font-size:.86rem;color:var(--forest);font-weight:600">&#128230; Buy '.(int)$qn['min_qty'].'+ and save '.(int)$qn['discount_pct'].'% &mdash; automatically at checkout.</p>'; } ?>
+        <?php if (!$memberPricing && !$isPack && function_exists('routine_line') && routine_line() !== '') echo '<p class="cart-save">'.esc(routine_line()).'</p>';
+        elseif(function_exists('qty_break_next')){ $qn=qty_break_next($p['product_id']); if($qn) echo '<p class="cart-save">Buy '.(int)$qn['min_qty'].'+ and save '.(int)$qn['discount_pct'].'%. Applied in your bag.</p>'; } ?>
         <?php $stk=(int)($p['qty'] ?? 0); ?>
         <?php if($stk<=0): ?>
         <p style="margin:.1rem 0 .7rem;font-size:.9rem;color:var(--clay-d);font-weight:700">Out of stock &mdash; back soon.</p>
@@ -100,9 +105,19 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
         <div class="qty"><label style="font-weight:700">Qty</label><input type="number" name="qty" value="1" min="1" max="<?= min(20,$stk) ?>"><button class="btn btn-teal" type="submit" id="addBtn">Add to bag</button></div>
         <?php endif; ?>
       </form>
-      <div class="trustrow"><span>✓ Clear price</span><span>✓ Current label required</span><span>✓ You control renewal</span></div>
+      <?php $__mbl = money_back_line(); $__labs = lab_reports_published((string)($p['sku'] ?? '')); $__ck = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>'; ?>
+      <ul class="pd-assure">
+        <?php if ($__mbl !== ''): ?><li><?= $__ck ?><span><b><?= esc($__mbl) ?>.</b> Not right for you? We refund the product. <a href="/m/legal.php?doc=returns">Details</a></span></li><?php endif; ?>
+        <?php if (!empty($__freeShip)): ?><li><?= $__ck ?><span><b>Free shipping over <?= esc(money_in((float)$__freeShip, (string)$__shopCountry['currency'])) ?>.</b></span></li><?php endif; ?>
+        <li><?= $__ck ?><span>Ingredients, doses, directions and warnings are on this page, before you buy.</span></li>
+        <?php if ($__labs): ?><li><?= $__ck ?><span><a href="/m/quality.php">Independent lab report<?= count($__labs) > 1 ? 's' : '' ?> for this product</a></span></li><?php endif; ?>
+      </ul>
       <?php $__shareUrl = share_url('/m/product.php?id='.(int)$p['product_id'], share_member_id());
       echo share_buttons($__shareUrl, share_message('Have a look at '.$p['product_name'].' from Upward:', $__shareUrl), (string)$p['product_name']); ?>
+      <div class="desc" id="details" style="margin-top:1.6rem;padding-top:1.4rem;border-top:1px solid var(--line)"><?php $d = product_description_html($p['description'] ?? '');
+        /* the first paragraph is already shown as the lead above the buy box */
+        if ($d !== '' && $__lead !== '' && preg_match('#^\s*<p>(.*?)</p>\s*#s', $d, $__m1) && strncmp(trim(html_entity_decode(strip_tags($__m1[1]), ENT_QUOTES, 'UTF-8')), mb_substr($__lead, 0, 40), strlen(mb_substr($__lead, 0, 40))) === 0) $d = substr($d, strlen($__m1[0]));
+        echo $d !== '' ? $d : '<p>Detailed product information will be published after Upward completes its label and claims review.</p>'; ?></div>
       <p style="margin-top:1.2rem;font-size:.78rem;color:var(--gray)">*This statement has not been evaluated by the FDA. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
     </div>
   </div>

@@ -67,6 +67,13 @@ stood up (or re-pointed) from the `main` branch. In this order:
 - [ ] **Support settings:** ticket categories; KYC required before payout account verification (on).
 - [ ] **Stockists:** the programme is off until switched on (Admin › Stockists › settings).
 
+## 2b. What shoppers see (already built; check it reads the way you want)
+- **Money-back guarantee**: 30 days by default, shown in the top bar, home page, product pages, the bag, checkout and the Returns & Refunds page. Change the number with `MONEY_BACK_DAYS` (0 switches it off everywhere). The returns page text is editable in Admin > Content > Pages & policies.
+- **Routine savings**: mix any products, 2 save 5%, 3 save 10%, 4 or more save 15% (retail prices; Brand Partner prices, packs and Smartship lines are left out; the volume paid on never changes). Edit or switch off in Admin > Offers (type "Routine saving").
+- **Lab reports**: Admin > Lab reports. Upload the laboratory's PDF for a batch, open it to check it, press Publish. The public Quality page and the product page show only published reports, and the site makes no lab claim until one is published.
+- **Key ingredients and doses** on each product page come from the product's own approved text (the "Core ingredients" list).
+- **Visitor data**: email sign-ups (footer form on every page, plus an exit-intent popup when promotions are on) are stored with the consent tick; every order records its source (UTM tags, referrer, landing page) and any partner referral; GA4 and Meta events (page view, product view, add to bag, begin checkout, search, lead, purchase) start only after a visitor accepts cookies (set `GA4_ID` and/or `META_PIXEL_ID`).
+
 ## 3. Data
 Rehearsed on 2026-10-08 against the newest copy on file (old database export completed 24 April 2026):
 1,701 Brand Partners, 84 customers, every sponsor and placement link (898 left, 802 right), 13,966 money

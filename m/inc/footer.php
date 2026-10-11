@@ -7,6 +7,17 @@ $__footerLinks = content_footer_links();
 ?>
 <footer>
   <div class="wrap">
+    <?php if (storefront_enabled()): ?>
+    <form class="fsignup" id="footLead" novalidate>
+      <div><b>Routine tips and news by email</b><span>Occasional, useful, and one click to stop.</span></div>
+      <div class="fsignup-f">
+        <input type="email" id="footLeadEmail" placeholder="Your email" autocomplete="email" aria-label="Your email" required>
+        <button class="btn" type="submit">Subscribe</button>
+        <label><input type="checkbox" id="footLeadConsent"> I agree to receive Upward marketing email.</label>
+        <p id="footLeadMsg" role="status" aria-live="polite"></p>
+      </div>
+    </form>
+    <?php endif; ?>
     <div class="fg<?= $__footerLinks ? ' fg5' : '' ?>">
       <div>
         <div class="logo" style="margin-bottom:.6rem"><svg class="sunburst" viewBox="0 0 40 40" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="20" y1="3.5" x2="20" y2="9"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(45 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(90 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(135 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(180 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(225 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(270 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(315 20 20)"/></g><circle cx="20" cy="20" r="5.6" fill="currentColor"/></svg><span class="wordmark" style="color:var(--ink);letter-spacing:0;text-transform:none;font-size:1.4rem">Upward</span></div>
@@ -18,6 +29,8 @@ $__footerLinks = content_footer_links();
         <li><a href="/m/shop.php">All products</a></li>
         <li><a href="/m/index.php#bestsellers">The line</a></li>
         <li><a href="/m/bundles.php">Packs</a></li>
+        <li><a href="/m/quality.php">Quality &amp; lab reports</a></li>
+        <li><a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a></li>
       </ul></div>
       <div><h4>Shop by goal</h4><ul>
         <?php foreach ($GLOBALS['GOAL_LABELS'] ?? [] as $__goalKey => $__goalLabel): ?>
@@ -92,10 +105,10 @@ $__footerLinks = content_footer_links();
 <div class="modal" id="leadModal" hidden>
   <div class="modal-card">
     <button class="modal-x" id="leadX" type="button" aria-label="Close">&times;</button>
-    <div class="modal-eyebrow">Welcome to Upward</div>
-    <h3 class="modal-h">Get Upward email</h3>
-    <p class="modal-p">Choose occasional Upward news, routine guidance, and approved offers. Unsubscribe anytime.</p>
-    <form id="leadForm" class="modal-form"><input id="leadEmail" type="email" placeholder="Enter your email" required><label style="display:flex;gap:.45rem;align-items:flex-start;font-size:.75rem;color:var(--gray)"><input id="leadConsent" type="checkbox" required> I agree to receive Upward marketing email.</label><button class="btn btn-clay" type="submit">Subscribe</button></form>
+    <div class="modal-eyebrow">Before you go</div>
+    <h3 class="modal-h">Get routine tips and news</h3>
+    <p class="modal-p">A few emails a month. Unsubscribe with one click.</p>
+    <form id="leadForm" class="modal-form"><input id="leadEmail" type="email" placeholder="Enter your email" required><label style="display:flex;gap:.45rem;align-items:flex-start;font-size:.75rem;color:var(--gray)"><input id="leadConsent" type="checkbox" required> I agree to receive Upward marketing email.</label><button class="btn" type="submit">Subscribe</button></form>
     <div id="leadMsg" class="modal-msg"></div>
     <button class="modal-no" id="leadNo" type="button">No thanks</button>
   </div>
@@ -112,7 +125,7 @@ $__footerLinks = content_footer_links();
     function mark(){try{localStorage.setItem(KEY,Date.now());}catch(e){}}
     function open(){ if(seen()) return; m.hidden=false; requestAnimationFrame(function(){m.classList.add('in');}); }
     function close(){ m.classList.remove('in'); setTimeout(function(){m.hidden=true;},250); mark(); }
-    var t=setTimeout(open,6500);
+    var t=0;   /* exit intent only: no popup while someone is still reading (the footer form is always there) */
     document.addEventListener('mouseout',function(e){ if(e.clientY<=0 && !e.relatedTarget && !seen()){ clearTimeout(t); open(); } });
     document.getElementById('leadX').onclick=close;
     document.getElementById('leadNo').onclick=close;
@@ -122,7 +135,7 @@ $__footerLinks = content_footer_links();
       msg.textContent='…'; msg.className='modal-msg';
       fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'popup',marketing_consent:document.getElementById('leadConsent').checked?1:0})})
         .then(function(r){return r.json();})
-        .then(function(d){ if(d.ok){ msg.innerHTML='✓ '+d.message; msg.className='modal-msg ok'; mark(); setTimeout(close,2400);} else { msg.textContent=d.error||'Something went wrong.'; msg.className='modal-msg err'; } })
+        .then(function(d){ if(d.ok){ msg.innerHTML='✓ '+d.message; msg.className='modal-msg ok'; mark(); try{ if(window.upwEvent) upwEvent('Lead',{source:'popup'}); }catch(_){ } setTimeout(close,2400);} else { msg.textContent=d.error||'Something went wrong.'; msg.className='modal-msg err'; } })
         .catch(function(){ msg.textContent='Network error — please try again.'; msg.className='modal-msg err'; });
     });
   }
@@ -148,6 +161,18 @@ $__footerLinks = content_footer_links();
   var a=document.getElementById('ckAccept'), d=document.getElementById('ckDecline');
   if(a) a.onclick=function(){done('accepted');};
   if(d) d.onclick=function(){done('declined');};
+  /* footer email signup: explicit consent, same endpoint as the popup */
+  var fl=document.getElementById('footLead');
+  if(fl) fl.addEventListener('submit',function(e){ e.preventDefault();
+    var em=document.getElementById('footLeadEmail').value.trim(), ok=document.getElementById('footLeadConsent').checked, msg=document.getElementById('footLeadMsg');
+    if(!em){ msg.textContent='Enter your email address.'; msg.className='err'; return; }
+    if(!ok){ msg.textContent='Tick the box to confirm you want Upward email.'; msg.className='err'; return; }
+    msg.textContent='…'; msg.className='';
+    fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'footer',marketing_consent:1})})
+      .then(function(r){return r.json();})
+      .then(function(d){ if(d.ok){ msg.textContent='Thanks. You are subscribed.'; msg.className='ok'; fl.reset(); try{ if(window.upwEvent) upwEvent('Lead',{source:'footer'}); }catch(_){ } } else { msg.textContent=d.error||'Something went wrong. Please try again.'; msg.className='err'; } })
+      .catch(function(){ msg.textContent='Something went wrong. Please try again.'; msg.className='err'; });
+  });
   /* AddToCart analytics event — fire when an add-to-bag link is clicked */
   document.addEventListener('click',function(e){ var el=e.target.closest&&e.target.closest('a[href*="/m/add.php?id="]'); if(el){ try{ if(window.upwTrack) upwTrack('AddToCart',{}); if(window.upwEvent) upwEvent('AddToCart',{}); }catch(_){ } } });
 })();

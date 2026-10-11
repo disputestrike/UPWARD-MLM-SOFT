@@ -274,12 +274,12 @@ require_once __DIR__.'/inc/header.php';
         <?php endforeach; ?>
         <div class="line" style="margin-top:.8rem"><span>Subtotal</span><b><?= esc($fmt($sub)) ?></b></div>
         <?php if ($subSavings>0): ?><div class="line" style="color:var(--forest)"><span>Subscribe &amp; Save</span><b>&minus;<?= esc($fmt($subSavings)) ?></b></div><?php endif; ?>
-        <?php if ($qsav>0): ?><div class="line" style="color:var(--forest)"><span>Bulk savings</span><b>&minus;<?= esc($fmt($qsav)) ?></b></div><?php endif; ?>
+        <?php if ($qsav>0): ?><div class="line" style="color:var(--forest)"><span>Savings</span><b>&minus;<?= esc($fmt($qsav)) ?></b></div><?php endif; ?>
         <?php if ($disc>0): ?><div class="line" style="color:var(--clay)"><span>Discount (<?= esc($code) ?>)</span><b>&minus;<?= esc($fmt($disc)) ?></b></div><?php endif; ?>
         <div class="line"><span>Shipping</span><b><?= $ship==0?'FREE':esc($fmt($ship)) ?></b></div>
         <?php if ((float)($t['tax'] ?? 0) > 0): ?><div class="line"><span>Tax<?= !empty($t['tax_state']) ? ' ('.esc($t['tax_state']).')' : '' ?></span><b><?= esc($fmt($t['tax'])) ?></b></div><?php elseif (function_exists('tax_rate_for') && (float)getenv('TAX_RATE') > 0): ?><div class="line" style="color:var(--muted);font-size:.85rem"><span>Sales tax (<?= esc(strtoupper((string)getenv('TAX_STATE'))) ?> addresses)</span><b>added at confirmation</b></div><?php endif; ?>
         <div class="tot"><span>Total</span><span><?= esc($fmt($grand)) ?></span></div>
-        <p style="font-size:.78rem;color:var(--muted);margin-top:.9rem">&#128274; Secure checkout &middot; 30-day money-back<?= impact_program_enabled() ? ' &middot; every order gives back via Upward Revive' : '' ?>.</p>
+        <p style="font-size:.78rem;color:var(--muted);margin-top:.9rem">Secure checkout<?= money_back_line() !== '' ? ' &middot; '.esc(money_back_line()) : '' ?><?= impact_program_enabled() ? ' &middot; every order gives back via Upward Revive' : '' ?>.</p>
       </div>
     </aside>
   </form>
@@ -313,4 +313,5 @@ if(window.paypal){paypal.Buttons({
 </script>
 <?php endif; ?>
 <script>if(window.upwEvent) window.upwEvent('BeginCheckout',{value:<?= (float)$grand ?>});</script>
+<script>try{ if(window.upwEvent) upwEvent('BeginCheckout',{value:<?= json_encode((float)$grand) ?>,currency:<?= json_encode((string)($t['currency'] ?? '')) ?>,num_items:<?= (int)array_sum(array_column($items, 'qty')) ?>}); }catch(e){}</script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

@@ -47,6 +47,9 @@ prt_sql($db, "DELETE FROM m_orders WHERE email IN ({$emails})");
 prt_sql($db, "DELETE FROM m_customer_sponsors WHERE email IN ({$emails})");
 prt_sql($db, "DELETE FROM m_catalog_publications WHERE product_id IN (900301,900302)");
 prt_sql($db, "DELETE FROM eshop_products WHERE product_id IN (900301,900302)");
+/* These totals are the list prices; the routine savings that migration 029 seeds are tested in trust_savings_integration_test.php. */
+prt_sql($db, "UPDATE m_offers SET active=0 WHERE type='routine'");
+register_shutdown_function(static function () use ($db) { @$db->query("UPDATE m_offers SET active=1 WHERE type='routine'"); });
 prt_sql($db, "DELETE FROM m_account_credentials WHERE person_ref IN ('PRCPERSON-PARTNER')");
 prt_sql($db, "DELETE FROM m_people WHERE legacy_distributor_id IN ('PRC-SPONSOR','PRC-SPONSOR2','PRC-INACTIVE','PRC-PARTNER')");
 prt_sql($db, "DELETE FROM m_country_rate_history WHERE country_code IN ('XT') OR changed_by='pricing-test'");

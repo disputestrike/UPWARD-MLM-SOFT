@@ -18,11 +18,12 @@ function brand_assert(string $name,bool $condition):void{
 }
 
 $productsBeforeChallenge=strpos($home,'id="bestsellers"')!==false
-  && strpos($home,'class="mk-program"')!==false
-  && strpos($home,'id="bestsellers"')<strpos($home,'class="mk-program"');
+  && strpos($home,'class="mk-story"')!==false
+  && strpos($home,'id="bestsellers"')<strpos($home,'class="mk-story"')
+  && strpos($home,'id="bestsellers"')<strpos($home,'free 30-day challenge');
 
-brand_assert('homepage leads with the Upward line',strpos($home,'Nine supplements. One job each.')!==false&&strpos($home,'The Upward line')!==false);
-brand_assert('homepage sells product discovery before the challenge',$productsBeforeChallenge);
+brand_assert('homepage leads with a benefit and the line',strpos($home,'Feel the lift, every day.')!==false&&strpos($home,'The Upward line')!==false);
+brand_assert('homepage sells product discovery before the story and the challenge',$productsBeforeChallenge);
 brand_assert('homepage filters by the six goals from one source',strpos($home,'$GOAL_LABELS[$entry[')!==false&&strpos($home,'/m/shop.php?goal=')!==false&&strpos($lib,"'pressure'=>'Healthy Blood Pressure'")!==false&&strpos($lib,"'sugar'=>'Healthy Blood Sugar'")!==false&&strpos($lib,"'heart'=>'Heart & Circulation'")!==false&&strpos($lib,"'cellular'=>'Antioxidant Support'")!==false&&strpos($lib,"'urinary'=>'Urinary Comfort'")!==false&&strpos($lib,"'men'=>\"Men's Vitality\"")!==false);
 $quizPage=(string)file_get_contents($root.'/m/quiz.php');$challengePage=(string)file_get_contents($root.'/m/challenges.php');
 brand_assert('no page offers a format or bundle the line does not sell',strpos($home,'>Gummies<')===false&&strpos($home,'>Powders<')===false&&strpos($home,'Targeted bundles')===false&&stripos($quizPage,'Gummies &amp; mixes')===false&&stripos($challengePage,'Review bundles')===false);
@@ -36,11 +37,11 @@ brand_assert('no health claim is written in code for unpublished products',strip
 brand_assert('no product is shown with another product photo',strpos($lib.$home.$header.$footer,'thrive.jpg')===false&&strpos($lib.$home.$header.$footer,'acv.jpg')===false&&strpos($lib.$home.$header.$footer,'/m/assets/catalog/')===false&&strpos($lib,'product_label_svg(')!==false);
 brand_assert('live approved products receive direct add-to-bag actions',strpos($home,'pcard($liveProduct)')!==false&&strpos($home,'$available')!==false&&preg_match('/function pcard\(.*?\/m\/add\.php\?id=.*?Add to bag/s',$lib)===1);
 brand_assert('non-live products remain honest previews',strpos($home,'Coming soon')!==false&&strpos($home,'Check availability')!==false);
-brand_assert('primary navigation is product first: Shop All, each goal, then Packs and the Challenge',strpos($header,'Shop All')!==false&&strpos($header,'Blood Pressure')!==false&&strpos($header,"Men's Vitality")!==false&&strpos($header,'/m/shop.php?goal=')!==false&&strpos($header,'Packs')!==false&&strpos($header,'Challenge')!==false&&strpos($header,'name="q"')!==false);
+brand_assert('primary navigation is short and product first: Shop, Quality, FAQ, Contact, then Packs, Our story, Brand Partners',strpos($header,'>Shop</a>')!==false&&strpos($header,'/m/quality.php')!==false&&strpos($header,'/m/faq.php')!==false&&strpos($header,'Packs')!==false&&strpos($header,'Our story')!==false&&strpos($header,'Brand Partners')!==false&&strpos($header,'name="q"')!==false&&strpos($header,'>Shop</a>')<strpos($header,'Brand Partners')&&strpos($header,'/m/shop.php?goal=')===false);
 brand_assert('future product lines no longer dilute primary navigation',strpos($header,'>Skincare<')===false&&strpos($header,'>SHYSH<')===false);
 brand_assert('footer leads with shopping and treats challenge as a program',strpos($footer,'Shop the line')!==false&&strpos($footer,'Packs')!==false&&strpos($footer,'Programs &amp; brand')!==false);
 brand_assert('pack page leads with supplement products',strpos($bundles,'<h1>Packs.</h1>')!==false&&strpos($bundles,'The challenge supports the routine.')!==false&&strpos($bundles,'Challenge first. Products optional.')===false);
-brand_assert('challenge is explicitly an optional supporting program',strpos($home,'one optional program inside the larger supplement brand')!==false&&strpos($home,'without purchasing a product')!==false);
+brand_assert('the challenge stays an optional program, reachable from the home page and the footer',strpos($home,'free 30-day challenge')!==false&&strpos($footer,'Free accountability challenge')!==false);
 brand_assert('product page tells the shopper how to take it, who should ask a doctor first, and the shipping and return terms',strpos($product,'Good to know')!==false&&strpos($product,'How to take it')!==false&&strpos($product,'Check with your doctor first')!==false&&strpos($product,'Shipping and returns')!==false&&strpos($product,'What am I choosing?')===false);
 brand_assert('V3 stylesheet contains desktop, mobile, and reduced-motion systems',strpos($css,'.v3-hero-grid')!==false&&strpos($css,'.v3-product-grid')!==false&&strpos($css,'@media(max-width:720px)')!==false&&strpos($css,'prefers-reduced-motion')!==false);
 brand_assert('catalog and transactional gates remain intact',strpos($lib,'PUBLIC_PRODUCT_IDS')!==false&&strpos($lib,'STOREFRONT_ENABLED')!==false&&strpos($lib,'CHECKOUT_ENABLED')!==false&&strpos($lib,'catalog_product_allowed')!==false);

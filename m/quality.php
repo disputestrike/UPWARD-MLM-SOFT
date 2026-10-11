@@ -16,7 +16,7 @@ $lineup = product_lineup();
 $guarantee = money_back_days();
 require_once __DIR__.'/inc/header.php';
 ?>
-<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Quality</div><h1>Quality and lab reports</h1></div></div>
+<div class="pagehead<?= people_photo('quality') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Quality</div><h1>Quality and lab reports</h1></div><?= people_photo_html('quality', 'A woman reading the label on a supplement bottle at home') ?></div></div>
 <section><div class="wrap" style="max-width:860px">
   <p style="font-size:1.05rem;line-height:1.6;margin:0 0 6px">Look at what is in the bottle before you buy it. Every product page shows the ingredients, the dose of each, the directions and the warnings beside the price. Independent laboratory reports are published below, one for each batch.</p>
 

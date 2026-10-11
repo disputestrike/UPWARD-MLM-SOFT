@@ -22,14 +22,16 @@ $anyComingSoon = false;
       <div class="mk-banner main">
         <div>
           <p class="eyebrow">Feel the Lift</p>
-          <h1>Nine supplements. One job each.</h1>
-          <p>Blood pressure, blood sugar, heart, cells, urinary, male vitality, cleansing, daily nutrition and energy. Pick the one that matters to you.</p>
+          <h1>Feel the lift, every day.</h1>
+          <p>Blood pressure, blood sugar, heart, energy and more: one focused formula for each, with the whole label next to the price<?= money_back_days() > 0 ? ', and your money back within '.(int)money_back_days().' days if it is not right for you' : '' ?>.</p>
           <div class="mk-acts">
-            <a class="btn" href="/m/shop.php">Shop all products</a>
+            <a class="btn" href="/m/shop.php">Shop the line</a>
             <?php if ($storeActive): ?><a class="btn btn-out" href="/m/quiz.php">Find your match</a><?php endif; ?>
           </div>
         </div>
-        <?php if (is_file(__DIR__.'/assets/products/lineup.jpg')): ?>
+        <?php if (people_photo('home-hero') !== ''): ?>
+        <?= people_photo_html('home-hero', 'A woman in her kitchen in the morning, holding a glass of water', 'mk-hero-photo', 1536, 1024, true) ?>
+        <?php elseif (is_file(__DIR__.'/assets/products/lineup.jpg')): ?>
         <div class="mk-lineup"><img src="/m/assets/products/lineup.jpg?v=<?= (int)@filemtime(__DIR__.'/assets/products/lineup.jpg') ?>" alt="The nine Upward supplements: PressBalance, GlucoseMax, CardioFlow, CellifeIQ, UroBalance, PrimeMax, MaxDetox, Thrive and OnFire" width="900" height="1200"></div>
         <?php else: ?>
         <div class="mk-bottles">
@@ -46,14 +48,9 @@ $anyComingSoon = false;
     </section>
 
     <section class="mk-sec" id="goals" aria-labelledby="goals-h">
-      <div class="mk-sec-head"><h2 id="goals-h">Shop by goal</h2><a href="/m/shop.php">See all products <span aria-hidden="true">&rsaquo;</span></a></div>
-      <div class="mk-goals">
-        <?php foreach (product_lineup() as $entry): ?>
-        <a class="mk-goal" href="/m/shop.php?goal=<?= esc($entry['goal']) ?>" style="--pc:<?= esc($entry['color']) ?>;--pct:<?= esc(ptint_hex($entry['color'], 0.13)) ?>">
-          <?php $__art = product_lineup_art($entry); ?><span class="c"><img<?= $__art !== '' ? ' class="ph"' : '' ?> src="<?= esc($__art !== '' ? $__art : product_label_svg($entry['name'], $entry['color'])) ?>" alt="" width="800" height="800"></span>
-          <b><?= esc($GOAL_LABELS[$entry['goal']] ?? $entry['name']) ?></b>
-        </a>
-        <?php endforeach; ?>
+      <div class="mk-sec-head"><h2 id="goals-h">What do you want to support?</h2><a href="/m/quiz.php">Not sure? Take the quiz <span aria-hidden="true">&rsaquo;</span></a></div>
+      <div class="mk-goalchips">
+        <?php foreach (product_lineup() as $entry): ?><a href="/m/shop.php?goal=<?= esc($entry['goal']) ?>" style="--pc:<?= esc($entry['color']) ?>"><i aria-hidden="true"></i><?= esc($GOAL_LABELS[$entry['goal']] ?? $entry['name']) ?></a><?php endforeach; ?>
       </div>
     </section>
 
@@ -123,17 +120,19 @@ $anyComingSoon = false;
     </section>
     <?php endif; ?>
 
-    <section class="mk-sec" aria-labelledby="prog-h">
-      <div class="mk-program">
-        <img src="/m/assets/challenge-accountability-hero.webp" alt="Friends using Upward accountability tools after a walk">
+    <section class="mk-sec" aria-labelledby="story-h">
+      <div class="mk-story">
+        <?php /* the story photo; until it exists, the line itself when the hero already shows people, else the walk photo */
+          $__storyImg = people_photo('story');
+          if ($__storyImg === '' && people_photo('home-hero') !== '' && is_file(__DIR__.'/assets/products/lineup.jpg')) $__storyImg = '/m/assets/products/lineup.jpg?v='.(int)@filemtime(__DIR__.'/assets/products/lineup.jpg');
+          if ($__storyImg === '') $__storyImg = '/m/assets/challenge-accountability-hero.webp?v='.(int)@filemtime(__DIR__.'/assets/challenge-accountability-hero.webp'); ?>
+        <img src="<?= esc($__storyImg) ?>" alt="<?= strpos($__storyImg, 'lineup') !== false ? 'The nine Upward supplements' : 'Friends together after a morning walk' ?>" width="1200" height="800" loading="lazy">
         <div>
-          <p class="eyebrow">More than products</p>
-          <h2 id="prog-h">The free challenge adds accountability.</h2>
-          <p>The Upward 30-Day Weight &amp; Habit Reset is one optional program inside the larger supplement brand. Members and non-members can track meals, movement, routines, gratitude, and private progress without purchasing a product.</p>
-          <div class="mk-acts">
-            <a class="btn" href="/m/challenge-preview.php">See the challenge</a>
-            <a class="btn btn-out" href="<?= esc($challengeJoin) ?>">Join free</a>
-          </div>
+          <p class="eyebrow">Our story</p>
+          <h2 id="story-h">Made for people who want to feel better, not buy more.</h2>
+          <p>Upward is an American wellness company. We make a small line of focused supplements, print the whole label beside the price, and pay the people who share them.</p>
+          <div class="mk-acts"><a class="btn" href="/m/story.php">Read our story</a><a class="btn btn-out" href="/m/business-login.php">Become a Brand Partner</a></div>
+          <small>Want a routine, not a product? The <a href="/m/challenges.php">free 30-day challenge</a> is open to everyone.</small>
         </div>
       </div>
     </section>

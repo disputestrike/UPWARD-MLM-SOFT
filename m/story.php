@@ -7,14 +7,14 @@ $story = content_page('our-story');
 $PTITLE = $story ? $story['title'] : 'Our Story';
 require_once __DIR__.'/inc/header.php';
 if ($story): ?>
-<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1><?= esc($story['title']) ?></h1></div></div>
+<div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1><?= esc($story['title']) ?></h1></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
 <section><div class="wrap" style="max-width:820px">
   <div class="legal-body"><?= $story['body_html'] /* sanitised on save */ ?></div>
   <div style="margin-top:36px"><a class="btn" href="/m/shop.php">Explore the collection</a> &nbsp; <a class="btn btn-out" href="/m/index.php">Back to home</a></div>
 </div></section>
 <?= content_body_css() ?>
 <?php else: ?>
-<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1>Whole-person wellness, made clearer</h1></div></div>
+<div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1>Whole-person wellness, made clearer</h1></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
 <section><div class="wrap" style="text-align:center">
   <p class="sub">Why Upward</p>
   <h2 class="h2">Less overwhelm. More momentum.</h2>

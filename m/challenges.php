@@ -25,6 +25,7 @@ require_once __DIR__.'/inc/header.php';
           <a class="ch-btn outline" href="/m/challenge-results.php">See participant results</a>
         </div>
       </div>
+      <?php if (($__chPhoto = people_photo_html('challenge', 'Three friends walking together in the morning', 'ch-hero-photo')) !== ''): echo $__chPhoto; else: ?>
       <aside class="ch-hero-card" aria-label="Daily progress preview">
         <div class="ch-ring"></div>
         <div class="ch-day"><div><b>Nourish</b><br><span>Meals and food awareness</span></div><strong>✓</strong></div>
@@ -32,6 +33,7 @@ require_once __DIR__.'/inc/header.php';
         <div class="ch-day"><div><b>Reflect</b><br><span>Personal development + gratitude</span></div><strong>○</strong></div>
         <div class="ch-day"><div><b>Connect</b><br><span>Accountability group check-in</span></div><strong>✓</strong></div>
       </aside>
+      <?php endif; ?>
     </div>
   </section>
 

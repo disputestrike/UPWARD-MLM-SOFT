@@ -405,23 +405,23 @@ function queue_order_confirmation($email,$name,$ref,$items,$t,$paid=true){
   $currency=order_currency_for($ref,$t);
   $m=function($amount)use($currency){ return esc(money_in((float)$amount,$currency)); };
   $li='';
-  foreach($items as $it){ $li.='<tr><td style="padding:7px 0;border-bottom:1px solid #e2e5e1;font-family:Arial;font-size:14px;color:#39413c">'.esc($it['name']).' &times; '.(int)$it['qty'].(!empty($it['sub'])?' <span style="color:#2b630b">&middot; Smartship</span>':'').'</td><td align="right" style="padding:7px 0;border-bottom:1px solid #e2e5e1;font-family:Arial;font-size:14px;color:#1d2320">'.$m($it['line']).'</td></tr>'; }
+  foreach($items as $it){ $li.='<tr><td style="padding:7px 0;border-bottom:1px solid #e8e1d4;font-family:Arial;font-size:14px;color:#39413c">'.esc($it['name']).' &times; '.(int)$it['qty'].(!empty($it['sub'])?' <span style="color:#8a6420">&middot; Smartship</span>':'').'</td><td align="right" style="padding:7px 0;border-bottom:1px solid #e8e1d4;font-family:Arial;font-size:14px;color:#1c1a16">'.$m($it['line']).'</td></tr>'; }
   $lead = $paid
     ? 'Thanks'.($name?(', '.esc($name)):'').'! Your Upward order <b>'.esc($ref).'</b> is confirmed and paid.'
     : 'Thanks'.($name?(', '.esc($name)):'').'! Your Upward order <b>'.esc($ref).'</b> is <b>reserved</b> at this price &mdash; you have not been charged yet. We&rsquo;ll send a secure link to complete payment, then it ships.';
   $body='<p style="margin:0 0 14px">'.$lead.'</p>'
     .'<table role="presentation" width="100%" style="margin:6px 0 14px">'.$li.'</table>'
     .'<p style="margin:0 0 5px;font-size:14px">Subtotal: '.$m($t['subtotal']).'</p>'
-    .(($t['savings']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#2b630b">Smartship savings: &minus;'.$m($t['savings']).'</p>':'')
-    .(($t['discount']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#d0341f">Discount: &minus;'.$m($t['discount']).'</p>':'')
+    .(($t['savings']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#8a6420">Smartship savings: &minus;'.$m($t['savings']).'</p>':'')
+    .(($t['discount']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#8c1d2b">Discount: &minus;'.$m($t['discount']).'</p>':'')
     .'<p style="margin:0 0 5px;font-size:14px">Shipping: '.($t['shipping']==0?'FREE':$m($t['shipping'])).'</p>'
     .(($t['tax']??0)>0?'<p style="margin:0 0 5px;font-size:14px">'.((($t['tax_state']??'')==='VAT')?'VAT':'Sales tax'.(!empty($t['tax_state'])?' ('.esc($t['tax_state']).')':'')).': '.$m($t['tax']).'</p>':'')
-    .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1d2320">Total: '.$m($t['total']).'</p>'
+    .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1c1a16">Total: '.$m($t['total']).'</p>'
     .($paid
       ? '<p style="margin:0 0 14px">We&rsquo;ll email tracking as soon as the order ships.</p>'
       : '<p style="margin:0 0 14px">No payment has been taken. We&rsquo;ll be in touch shortly with a secure way to complete your order at this reserved price.</p>');
   $receipt = function_exists('notify_doc_link') ? notify_doc_link('receipt', (string)$ref) : '';
-  if ($receipt !== '') $body .= '<p style="margin:0 0 14px">Keep this for your records: <a href="'.esc($receipt).'" style="color:#2b630b">open your receipt</a> (you can print it or save it as a PDF).</p>';
+  if ($receipt !== '') $body .= '<p style="margin:0 0 14px">Keep this for your records: <a href="'.esc($receipt).'" style="color:#8a6420">open your receipt</a> (you can print it or save it as a PDF).</p>';
   $subj = $paid ? ('Your Upward order '.$ref.' is confirmed') : ('We reserved your Upward order '.$ref);
   $head = $paid ? 'Order confirmed &mdash; feel the lift.' : 'Order reserved &mdash; not yet charged.';
   $cta  = $paid ? ($receipt !== '' ? ['label'=>'Open your receipt', 'url'=>$receipt] : ['label'=>'View your account', 'url'=>app_url().'/m/account.php']) : ['label'=>'View your order', 'url'=>app_url().'/m/account.php'];

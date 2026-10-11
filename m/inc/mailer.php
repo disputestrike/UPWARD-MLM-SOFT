@@ -436,16 +436,16 @@ function mail_send_now($messageRef){
 function email_layout($heading, $bodyHtml, $cta=null){
   $ctaHtml = '';
   if (is_array($cta) && !empty($cta['url']) && !empty($cta['label'])) {
-    $ctaHtml = '<a href="'.esc($cta['url']).'" style="display:inline-block;background:#3a8212;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 30px;border-radius:8px;font-family:Arial,Helvetica,sans-serif">'.esc($cta['label']).'</a>';
+    $ctaHtml = '<a href="'.esc($cta['url']).'" style="display:inline-block;background:#1c1a16;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 30px;border-radius:8px;font-family:Arial,Helvetica,sans-serif">'.esc($cta['label']).'</a>';
   }
   /* Same look as the site: a green band with the Upward name, white body, plain sans-serif. */
-  return '<!doctype html><html><body style="margin:0;background:#f4f5f3"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f3"><tr><td align="center" style="padding:30px 14px">'
-    .'<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e2e5e1">'
-    .'<tr><td style="padding:18px 32px;background:#3a8212"><span style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:bold;color:#ffffff"><span style="color:#f2a516">&#9728;</span> Upward</span></td></tr>'
-    .'<tr><td style="padding:26px 32px 0"><h1 style="font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:24px;line-height:1.25;color:#1d2320;margin:0 0 14px">'.esc($heading).'</h1></td></tr>'
+  return '<!doctype html><html><body style="margin:0;background:#faf6ef"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf6ef"><tr><td align="center" style="padding:30px 14px">'
+    .'<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e8e1d4">'
+    .'<tr><td style="padding:18px 32px;background:#1c1a16"><span style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:bold;color:#ffffff"><span style="color:#b8862b">&#9728;</span> Upward</span></td></tr>'
+    .'<tr><td style="padding:26px 32px 0"><h1 style="font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:24px;line-height:1.25;color:#1c1a16;margin:0 0 14px">'.esc($heading).'</h1></td></tr>'
     .'<tr><td style="padding:0 32px 6px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#39413c">'.$bodyHtml.'</td></tr>'
     .($ctaHtml !== '' ? '<tr><td style="padding:8px 32px 30px">'.$ctaHtml.'</td></tr>' : '<tr><td style="height:18px"></td></tr>')
-    .'<tr><td style="padding:18px 32px;background:#f4f5f3;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#5d6560">'
+    .'<tr><td style="padding:18px 32px;background:#faf6ef;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#6b655c">'
     .esc(function_exists('company_setting') ? company_setting('legal_name', 'Upward International LLC') : 'Upward International LLC')
     .(function_exists('company_setting') && company_setting('address') !== '' ? '<br>'.esc(company_setting('address')) : '').'<br>{{FOOTER_NOTICE}}'
     .'</td></tr></table></td></tr></table></body></html>';

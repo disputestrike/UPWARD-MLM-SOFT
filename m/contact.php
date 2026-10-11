@@ -29,7 +29,7 @@ $phone = company_setting('phone');
 $errors = $result['errors'] ?? [];
 $topics = content_contact_topics();
 ?>
-<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Contact</div><h1>Contact us</h1></div></div>
+<div class="pagehead<?= people_photo('contact') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Contact</div><h1>Contact us</h1></div><?= people_photo_html('contact', 'A member of the Upward support team on a call') ?></div></div>
 <section><div class="wrap contact-grid">
   <aside class="contact-card">
     <h2>Upward support</h2>

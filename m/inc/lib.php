@@ -523,6 +523,15 @@ require_once __DIR__.'/share.php';
 require_once __DIR__.'/notify.php';
 require_once __DIR__.'/member_ids.php';
 require_once __DIR__.'/ops.php';
+/* People photos: m/assets/people/<slug>.webp. '' until the photo has been added, so every slot is optional. */
+function people_photo(string $slug): string {
+  $f = __DIR__.'/../assets/people/'.$slug.'.webp';
+  return is_file($f) ? '/m/assets/people/'.$slug.'.webp?v='.(int)@filemtime($f) : '';
+}
+function people_photo_html(string $slug, string $alt, string $cls = 'pagehead-photo', int $w = 1536, int $h = 1024, bool $eager = false): string {
+  $u = people_photo($slug); if ($u === '') return '';
+  return '<div class="'.esc($cls).'"><img src="'.esc($u).'" alt="'.esc($alt).'" width="'.$w.'" height="'.$h.'"'.($eager ? ' fetchpriority="high"' : ' loading="lazy"').'></div>';
+}
 require_once __DIR__.'/trust.php';
 require_once __DIR__.'/agreement.php';
 require_once __DIR__.'/shipping.php';

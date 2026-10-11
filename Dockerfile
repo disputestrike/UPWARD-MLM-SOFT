@@ -48,6 +48,7 @@ COPY health.php ./
 COPY .htaccess ./
 COPY robots.txt ./
 COPY bin /opt/upward/bin
+COPY tools /opt/upward/tools
 COPY database /opt/upward/database
 COPY cmsadmin/product_images /opt/upward/product-images
 RUN chown -R root:root /var/www/html \

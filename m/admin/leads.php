@@ -12,7 +12,7 @@ if (($_GET['export'] ?? '') === 'csv') {
   $out = fopen('php://output', 'w');
   fputcsv($out, ['email','source','code','captured_at']);
   if ($l && ($q = @mysqli_query($l, "SELECT email,source,code,created_at FROM m_leads ORDER BY id DESC"))) {
-    while ($r = mysqli_fetch_assoc($q)) fputcsv($out, [$r['email'],$r['source'],$r['code'],$r['created_at']]);
+    while ($r = mysqli_fetch_assoc($q)) fputcsv($out, csv_safe_row([$r['email'],$r['source'],$r['code'],$r['created_at']]));
   }
   fclose($out); exit;
 }

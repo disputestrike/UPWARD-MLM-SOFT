@@ -1,8 +1,8 @@
 <?php
 $PTITLE = 'My Account';
-require __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/auth.php';
 public_storefront_guard();
-require __DIR__.'/inc/orders.php';
+require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/commission.php';
 require_once __DIR__.'/inc/addresses.php';
 require_once __DIR__.'/inc/challenges.php';
@@ -51,12 +51,12 @@ $ol = orders_db();
 if ($ol) {
   $uid = (string)($cu['user_id'] ?? '');
   if ($uid !== '') {
-    $st = mysqli_prepare($ol, "select ref,total,status,created_at,is_subscription from m_orders where user_id=? order by id desc limit 8");
+    $st = mysqli_prepare($ol, "select ref,total,currency,status,created_at,is_subscription from m_orders where user_id=? order by id desc limit 8");
     if ($st) { mysqli_stmt_bind_param($st, 's', $uid); mysqli_stmt_execute($st); $res = mysqli_stmt_get_result($st); while ($r = mysqli_fetch_assoc($res)) $recentOrders[] = $r; }
   }
   if (!$recentOrders && !empty($cu['email'])) {
     $em = (string)$cu['email'];
-    $st = mysqli_prepare($ol, "select ref,total,status,created_at,is_subscription from m_orders where email=? order by id desc limit 8");
+    $st = mysqli_prepare($ol, "select ref,total,currency,status,created_at,is_subscription from m_orders where email=? order by id desc limit 8");
     if ($st) { mysqli_stmt_bind_param($st, 's', $em); mysqli_stmt_execute($st); $res = mysqli_stmt_get_result($st); while ($r = mysqli_fetch_assoc($res)) $recentOrders[] = $r; }
   }
   if ($uid !== '') {
@@ -75,7 +75,7 @@ $since = '';
 if (!empty($cu['registration_date'])) { $t = strtotime($cu['registration_date']); if ($t) $since = date('M Y', $t); }
 $welcome = isset($_GET['welcome']);
 $challengeEnrollment = challenges_enabled() ? challenge_current_enrollment($cu['user_id'] ?? '') : null;
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <div class="wrap acct-head">
   <h1><?= $welcome ? 'Welcome to Upward, '.esc($cu['first_name'] ?: 'friend').'!' : 'Hi, '.esc($cu['first_name'] ?: $name) ?></h1>
@@ -95,7 +95,7 @@ require __DIR__.'/inc/header.php';
       <?php endif; ?>
     </div><?php endif; ?>
 
-    <?php if (subscriptions_enabled()): ?><div class="acct-card">
+    <div class="acct-card">
       <h3>Profile</h3>
       <div class="acct-row"><span>Name</span><b><?= esc($name) ?></b></div>
       <div class="acct-row"><span>Email</span><b><?= esc($cu['email']) ?> <?= $isVerified ? '<span style="color:var(--forest);font-size:.78rem">&#10003; verified</span>' : '' ?></b></div>
@@ -119,7 +119,7 @@ require __DIR__.'/inc/header.php';
           <div style="display:flex;gap:.4rem;margin-top:.3rem"><input type="date" name="dob" max="<?= date('Y-m-d') ?>" required style="flex:1;padding:.5rem;border:1px solid var(--line,#e7e0d2);border-radius:8px"><button class="btn btn-out" type="submit">Save</button></div>
         </form>
       <?php endif; ?>
-    </div><?php endif; ?>
+    </div>
 
     <div class="acct-card">
       <h3>Addresses</h3>
@@ -140,7 +140,7 @@ require __DIR__.'/inc/header.php';
 
     <?php if (subscriptions_enabled()): ?><div class="acct-card">
       <h3>Subscribe &amp; Save</h3>
-      <p style="color:var(--muted);font-size:.92rem;margin-bottom:.4rem">Review your approved recurring price, next date, notices, and cancellation controls<?= (subscription_discount_percent() ?? 0) > 0 ? ' · current savings <b style="color:var(--forest)">'.esc(number_format(subscription_discount_percent(),0)).'%</b>' : '' ?>.</p>
+      <p style="color:var(--muted);font-size:.92rem;margin-bottom:.4rem">Review your approved recurring price, next date, notices, and cancellation controls<?= (smartship_display_percent() ?? 0) > 0 ? ' · current savings <b style="color:var(--forest)">'.esc(number_format(smartship_display_percent(),0)).'%</b>' : '' ?>.</p>
       <a class="btn" style="width:100%;justify-content:center;margin-top:.6rem" href="/m/subscription.php">Manage subscriptions</a>
       <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.5rem" href="/m/shop.php">Start a subscription</a>
     </div><?php endif; ?>
@@ -150,12 +150,12 @@ require __DIR__.'/inc/header.php';
       <p style="color:var(--muted);font-size:.92rem;margin-bottom:.6rem">Your approved partner profile is active at a <b style="color:var(--forest)"><?= round(commission_rate()*100) ?>%</b> configured commission rate, subject to the current partner terms.</p>
       <div style="display:flex;align-items:center;justify-content:space-between;background:var(--forest);color:#fff;border-radius:12px;padding:.7rem 1rem;margin-bottom:.7rem">
         <span style="font-size:.82rem;opacity:.92">Wallet balance</span>
-        <b style="font-family:Fraunces,serif;font-size:1.4rem"><?= money($amb['available'] ?? 0) ?></b>
+        <b style="font-family:var(--font);font-size:1.4rem"><?= money($amb['available'] ?? 0) ?></b>
       </div>
       <div style="display:flex;gap:.5rem;margin-bottom:.7rem">
-        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.2rem;color:var(--ink)"><?= (int)$amb['referred'] ?></b><span style="font-size:.7rem;color:var(--muted)">referred</span></div>
-        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.2rem;color:var(--forest)"><?= money($amb['earned']) ?></b><span style="font-size:.7rem;color:var(--muted)">earned</span></div>
-        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:Fraunces,serif;font-size:1.2rem;color:var(--clay)"><?= money($amb['pending']) ?></b><span style="font-size:.7rem;color:var(--muted)">pending</span></div>
+        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:var(--font);font-size:1.2rem;color:var(--ink)"><?= (int)$amb['referred'] ?></b><span style="font-size:.7rem;color:var(--muted)">referred</span></div>
+        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:var(--font);font-size:1.2rem;color:var(--forest)"><?= money($amb['earned']) ?></b><span style="font-size:.7rem;color:var(--muted)">earned</span></div>
+        <div style="flex:1;text-align:center;background:var(--bone);border-radius:10px;padding:.6rem .3rem"><b style="display:block;font-family:var(--font);font-size:1.2rem;color:var(--clay)"><?= money($amb['pending']) ?></b><span style="font-size:.7rem;color:var(--muted)">pending</span></div>
       </div>
       <div class="reflink">
         <input id="refLink" value="<?= esc($refLink) ?>" readonly>
@@ -170,7 +170,7 @@ require __DIR__.'/inc/header.php';
         <?php foreach ($recentOrders as $o):
           $when = ''; if (!empty($o['created_at'])) { $t = strtotime($o['created_at']); if ($t) $when = date('M j, Y', $t); }
         ?>
-          <div class="acct-row"><span><a href="/m/order.php?ref=<?= rawurlencode($o['ref']) ?>" style="color:var(--forest);font-weight:600"><?= esc($o['ref']) ?></a><?= $when ? ' &middot; <span style="color:var(--muted)">'.esc($when).'</span>' : '' ?><?= !empty($o['is_subscription']) ? ' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>' : '' ?></span><b><?= money($o['total']) ?></b></div>
+          <div class="acct-row"><span><a href="/m/order.php?ref=<?= rawurlencode($o['ref']) ?>" style="color:var(--forest);font-weight:600"><?= esc($o['ref']) ?></a><?= $when ? ' &middot; <span style="color:var(--muted)">'.esc($when).'</span>' : '' ?><?php $__rl = notify_doc_link('receipt', (string)$o['ref']); if ($__rl !== ''): ?> &middot; <a href="<?= esc($__rl) ?>" style="color:var(--link);font-weight:600">Receipt</a><?php endif; ?><?= !empty($o['is_subscription']) ? ' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>' : '' ?></span><b><?= esc(money_in((float)$o['total'], (string)($o['currency'] ?? 'USD'))) ?></b></div>
         <?php endforeach; ?>
         <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.8rem" href="/m/reorder.php?ref=<?= rawurlencode($recentOrders[0]['ref']) ?>">Reorder last order</a>
       <?php else: ?>
@@ -185,4 +185,4 @@ require __DIR__.'/inc/header.php';
   </div>
   <p style="padding-bottom:60px"><a href="/m/logout.php" style="color:var(--muted)">Sign out</a></p>
 </div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

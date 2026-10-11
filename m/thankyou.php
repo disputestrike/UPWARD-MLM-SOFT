@@ -1,11 +1,13 @@
 <?php
 $PTITLE = 'Thank You';
-require __DIR__.'/inc/auth.php';
-require __DIR__.'/inc/orders.php';
+require_once __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/offers.php';
 require_once __DIR__.'/inc/track_php.php';
 require_once __DIR__.'/inc/partners.php';
-$ref = $_GET['ref'] ?? '';
+require_once __DIR__.'/inc/bank_transfer.php';
+require_once __DIR__.'/inc/person_auth.php';
+$ref = strtoupper(trim((string)($_GET['ref'] ?? '')));
 $l = orders_db(); $order = null; $items = [];
 if ($ref && $l) {
   $st = mysqli_prepare($l, "select * from m_orders where ref=? limit 1");
@@ -13,31 +15,36 @@ if ($ref && $l) {
   $order = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
   if ($order) { $q = mysqli_query($l, "select * from m_order_items where order_id=".(int)$order['id']); while ($r = mysqli_fetch_assoc($q)) $items[] = $r; }
 }
-if (!$order) { require __DIR__.'/inc/header.php'; echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">We couldn\'t find that order.</p><a class="btn" href="/m/shop.php">Continue shopping</a></div></section>'; require __DIR__.'/inc/footer.php'; exit; }
+if (!$order) { require_once __DIR__.'/inc/header.php'; echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">We couldn\'t find that order.</p><a class="btn" href="/m/shop.php">Continue shopping</a></div></section>'; require_once __DIR__.'/inc/footer.php'; exit; }
 $cu = current_user();
 /* Only reveal full order PII to the person who placed it (just-checked-out session) or the
    logged-in owner — order refs are short and must not leak email/name/items to anyone. */
 $owns = (!empty($_SESSION['mlast_ref']) && $_SESSION['mlast_ref'] === $order['ref'])
      || ($cu && (string)($cu['user_id'] ?? '') !== '' && (string)$order['user_id'] === (string)($cu['user_id'] ?? ''))
-     || ($cu && !empty($cu['email']) && strtolower($cu['email']) === strtolower($order['email']));
+     || ($cu && !empty($cu['email']) && strtolower($cu['email']) === strtolower($order['email']))
+     || (function_exists('business_current_person') && ($tyPartner = business_current_person()) && (string)($tyPartner['legacy_distributor_id'] ?? '') !== '' && (string)$order['user_id'] === (string)$tyPartner['legacy_distributor_id']);
 $paid = in_array(($order['status'] ?? ''), ['paid','processing','shipped','delivered'], true);
+$bankTransfer = bank_transfer_instructions($order);
+$cur = (string)($order['currency'] ?: 'USD');
+$fmt = static function ($amount) use ($cur) { return money_in((float)$amount, $cur); };
 if (!$owns) {
   http_response_code(404);
-  require __DIR__.'/inc/header.php';
+  require_once __DIR__.'/inc/header.php';
   echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">Sign in to the account that placed the order to view it.</p><a class="btn" href="/m/login.php">Sign in</a></div></section>';
-  require __DIR__.'/inc/footer.php'; exit;
+  require_once __DIR__.'/inc/footer.php'; exit;
 }
 $partnerProfile = $cu ? partner_profile_for_user($cu['user_id'] ?? '') : null;
 $refLink = $partnerProfile ? canonical_base_url().'/m/register.php?ref='.rawurlencode($partnerProfile['partner_ref']) : '';
 /* Server-side Purchase (Meta CAPI + first-party m_events). event_id keyed to the order ref
    so a page refresh de-dups instead of double-counting. Never breaks the page. */
-@track_server('Purchase', [
+if ($paid) @track_server('Purchase', [
   'event_id'       => 'Purchase-'.$order['ref'],
   'value'          => (float)$order['total'],
+  'currency'       => $cur,
   'email'          => $order['email'],
   'transaction_id' => $order['ref'],
 ]);
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <section class="ty-hero"><div class="wrap">
   <div class="ty-check">&#10003;</div>
@@ -45,23 +52,35 @@ require __DIR__.'/inc/header.php';
   <h1>Thank you<?= $order['name'] ? ', '.esc(explode(' ', $order['name'])[0]) : '' ?>.</h1>
   <?php if ($paid): ?>
   <p class="lead">Your order is confirmed and a receipt is on its way to <b><?= esc($order['email']) ?></b>.</p>
+  <?php elseif (!empty($bankTransfer['available']) && $bankTransfer['open']): ?>
+  <p class="lead">Your order is <b>reserved</b> and nothing has been charged. Pay by bank transfer using the details below; we&rsquo;ve also emailed them to <b><?= esc($order['email']) ?></b>. Your order ships as soon as the payment is confirmed.</p>
+  <?php elseif (in_array(($order['status'] ?? ''), ['cancelled','refunded'], true)): ?>
+  <p class="lead">This order is <?= esc($order['status']) ?>.</p>
   <?php else: ?>
   <p class="lead">Your order is <b>reserved</b> at this price &mdash; you haven&rsquo;t been charged yet. We&rsquo;ll email <b><?= esc($order['email']) ?></b> a secure link to complete payment, and your order ships as soon as it&rsquo;s paid.</p>
   <?php endif; ?>
 </div></section>
+<?php if (!empty($bankTransfer['available']) && !$paid): ?>
+<section style="padding-top:0"><div class="wrap" style="max-width:760px"><?= bank_transfer_instructions_html($bankTransfer) ?></div></section>
+<?php endif; ?>
 
 <section style="padding-top:0"><div class="wrap"><div class="ty-grid">
   <div class="csum">
-    <h3 style="font-family:'Fraunces';font-weight:600;font-size:1.25rem;margin-bottom:1rem">Order summary</h3>
+    <h3 style="font-family:var(--font);font-weight:600;font-size:1.25rem;margin-bottom:1rem">Order summary</h3>
     <?php foreach ($items as $it): ?>
-      <div class="acct-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= $it['is_sub']?' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>':'' ?></span><b><?= money($it['price']*$it['qty']) ?></b></div>
+      <div class="acct-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= $it['is_sub']?' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>':'' ?></span><b><?= esc($fmt((float)$it['price']*(int)$it['qty'])) ?></b></div>
     <?php endforeach; ?>
-    <div class="line" style="margin-top:.7rem"><span>Subtotal</span><b><?= money($order['subtotal']) ?></b></div>
-    <?php if ($order['discount']>0): ?><div class="line" style="color:var(--forest)"><span>Savings</span><b>&minus;<?= money($order['discount']) ?></b></div><?php endif; ?>
-    <div class="line"><span>Shipping</span><b><?= $order['shipping']==0?'FREE':money($order['shipping']) ?></b></div>
-    <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="line"><span>Sales tax<?= !empty($order['tax_state'])?' ('.esc($order['tax_state']).')':'' ?></span><b><?= money($order['tax']) ?></b></div><?php endif; ?>
-    <div class="tot"><span>Total</span><span><?= money($order['total']) ?></span></div>
+    <div class="line" style="margin-top:.7rem"><span>Subtotal</span><b><?= esc($fmt($order['subtotal'])) ?></b></div>
+    <?php if ($order['discount']>0): ?><div class="line" style="color:var(--forest)"><span>Savings</span><b>&minus;<?= esc($fmt($order['discount'])) ?></b></div><?php endif; ?>
+    <div class="line"><span>Shipping</span><b><?= (float)$order['shipping']==0?'FREE':esc($fmt($order['shipping'])) ?></b></div>
+    <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="line"><span><?= esc(notify_tax_label($order)) ?></span><b><?= esc($fmt($order['tax'])) ?></b></div><?php endif; ?>
+    <div class="tot"><span>Total</span><span><?= esc($fmt($order['total'])) ?></span></div>
     <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:1rem" href="/m/account.php">View in my account</a>
+  </div>
+  <div style="border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:16px">
+    <h3 style="font-size:1.05rem;margin-bottom:.3rem">Know someone who might like Upward?</h3>
+    <p style="color:var(--muted);font-size:.92rem;margin:0">Send them the link.</p>
+    <?php $__tyUrl = share_url('/m/index.php'); echo share_buttons($__tyUrl, share_message('Have a look at Upward:', $__tyUrl), 'Upward'); ?>
   </div>
   <div class="ty-next">
     <?php if ($partnerProfile): ?><div class="ty-card">
@@ -82,6 +101,6 @@ require __DIR__.'/inc/header.php';
   </div>
 </div></div></section>
 <script>
-  if (window.upwEvent) upwEvent('Purchase', { value: <?= (float)$order['total'] ?>, currency: 'USD', transaction_id: <?= json_encode($order['ref']) ?>, num_items: <?= count($items) ?> });
+  <?php if ($paid): ?>if (window.upwEvent) upwEvent('Purchase', { value: <?= (float)$order['total'] ?>, currency: <?= json_encode($cur) ?>, transaction_id: <?= json_encode($order['ref']) ?>, num_items: <?= count($items) ?> });<?php endif; ?>
 </script>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

@@ -1,10 +1,13 @@
 <?php
 $PTITLE = 'Your Order';
-require __DIR__.'/inc/auth.php';
-require __DIR__.'/inc/orders.php';
-require_login('/m/account.php');
+require_once __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/orders.php';
+require_once __DIR__.'/inc/bank_transfer.php';
+require_once __DIR__.'/inc/person_auth.php';
+$bp = business_current_person();
+if (!$bp) require_login('/m/account.php');
 $cu = current_user();
-$ref = $_GET['ref'] ?? '';
+$ref = strtoupper(trim((string)($_GET['ref'] ?? '')));
 
 $l = orders_db(); $order = null; $items = [];
 if ($ref && $l) {
@@ -12,13 +15,20 @@ if ($ref && $l) {
   mysqli_stmt_bind_param($st, 's', $ref); mysqli_stmt_execute($st);
   $order = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
 }
-$own = $order && ((string)$order['user_id'] === (string)($cu['user_id'] ?? '') || strcasecmp((string)$order['email'], (string)($cu['email'] ?? '')) === 0);
+$custId = (string)($cu['user_id'] ?? ''); $custEmail = (string)($cu['email'] ?? ''); $partnerId = (string)($bp['legacy_distributor_id'] ?? '');
+$own = $order && (($custId !== '' && (string)$order['user_id'] === $custId)
+    || ($custEmail !== '' && strcasecmp((string)$order['email'], $custEmail) === 0)
+    || ($partnerId !== '' && (string)$order['user_id'] === $partnerId));
 if (!$order || !$own) {
-  require __DIR__.'/inc/header.php';
+  require_once __DIR__.'/inc/header.php';
   echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">We couldn\'t find that order on your account.</p><a class="btn" href="/m/account.php">Back to account</a></div></section>';
-  require __DIR__.'/inc/footer.php'; exit;
+  require_once __DIR__.'/inc/footer.php'; exit;
 }
 $q = mysqli_query($l, "select * from m_order_items where order_id=".(int)$order['id']); while ($r = mysqli_fetch_assoc($q)) $items[] = $r;
+$cur = (string)($order['currency'] ?: 'USD');
+$fmt = static function ($amount) use ($cur) { return money_in((float)$amount, $cur); };
+$bankTransfer = bank_transfer_instructions($order);
+$payLabels = ['paypal'=>'PayPal','paystack'=>'Paystack','bank_transfer'=>'Bank transfer','manual_verified'=>'Verified manual payment','earnings'=>'Earnings balance'];
 
 /* status timeline */
 $status = strtolower(trim($order['status']));
@@ -38,7 +48,7 @@ function track_url($carrier, $num){ $c=strtolower(trim($carrier)); $n=rawurlenco
   if(strpos($c,'dhl')!==false)  return "https://www.dhl.com/us-en/home/tracking.html?tracking-id=$n";
   return "https://www.google.com/search?q=".rawurlencode($carrier.' tracking '.$num); }
 $when = !empty($order['created_at']) ? date('M j, Y', strtotime($order['created_at'])) : '';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <style>
 .ord-wrap{max-width:880px;margin:0 auto;padding:30px 20px 70px}
@@ -57,7 +67,7 @@ require __DIR__.'/inc/header.php';
   <div class="ord-head">
     <div>
       <p class="eyebrow">Order <?= esc($order['ref']) ?></p>
-      <h1 style="font-family:'Fraunces';font-weight:500;font-size:2rem;color:var(--ink)">Order details</h1>
+      <h1 style="font-family:var(--font);font-weight:500;font-size:2rem;color:var(--ink)">Order details</h1>
       <p style="color:var(--muted)"><?= $when ? 'Placed '.esc($when) : '' ?> &middot; <?= esc(ucfirst($status)) ?></p>
     </div>
     <div class="ord-actions" style="display:flex;gap:.5rem;flex-wrap:wrap">
@@ -67,6 +77,9 @@ require __DIR__.'/inc/header.php';
     </div>
   </div>
 
+  <?php if (!empty($bankTransfer['available']) && $status === 'reserved'): ?>
+    <?= bank_transfer_instructions_html($bankTransfer) ?>
+  <?php endif; ?>
   <?php if ($cancelled): ?>
     <div class="ord-panel" style="text-align:center;color:var(--clay)"><b>This order was <?= esc($status) ?>.</b></div>
   <?php else: ?>
@@ -79,7 +92,7 @@ require __DIR__.'/inc/header.php';
 
   <?php if (!empty($order['tracking_number'])): ?>
     <div class="ord-panel">
-      <h3 style="font-family:'Fraunces';margin-bottom:.6rem">Tracking</h3>
+      <h3 style="font-family:var(--font);margin-bottom:.6rem">Tracking</h3>
       <div class="ord-row"><span>Carrier</span><b><?= esc($order['carrier'] ?: '—') ?></b></div>
       <div class="ord-row"><span>Tracking number</span><b><?= esc($order['tracking_number']) ?></b></div>
       <div style="margin-top:.9rem"><a class="btn btn-teal" href="<?= esc(track_url($order['carrier'],$order['tracking_number'])) ?>" target="_blank" rel="noopener">Track shipment &#8599;</a></div>
@@ -89,21 +102,26 @@ require __DIR__.'/inc/header.php';
   <?php endif; ?>
 
   <div class="ord-panel">
-    <h3 style="font-family:'Fraunces';margin-bottom:.8rem">Items</h3>
+    <h3 style="font-family:var(--font);margin-bottom:.8rem">Items</h3>
     <?php foreach ($items as $it): ?>
-      <div class="ord-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= !empty($it['is_sub'])?' <span class="subtag" style="font-size:.6rem">&#8635; Subscription</span>':'' ?></span><b><?= money((float)$it['price']*(int)$it['qty']) ?></b></div>
+      <div class="ord-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= !empty($it['is_sub'])?' <span class="subtag" style="font-size:.6rem">&#8635; Subscription</span>':'' ?></span><b><?= esc($fmt((float)$it['price']*(int)$it['qty'])) ?></b></div>
     <?php endforeach; ?>
-    <div class="ord-row" style="margin-top:.6rem"><span>Subtotal</span><b><?= money($order['subtotal']) ?></b></div>
-    <?php if((float)$order['discount']>0): ?><div class="ord-row" style="color:var(--clay)"><span>Discount<?= $order['code']?' ('.esc($order['code']).')':'' ?></span><b>&minus;<?= money($order['discount']) ?></b></div><?php endif; ?>
-    <div class="ord-row"><span>Shipping</span><b><?= ((float)$order['shipping']==0)?'FREE':money($order['shipping']) ?></b></div>
-    <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="ord-row"><span>Sales tax<?= !empty($order['tax_state'])?' ('.esc($order['tax_state']).')':'' ?></span><b><?= money($order['tax']) ?></b></div><?php endif; ?>
-    <div class="ord-row" style="font-family:'Fraunces';font-weight:600;font-size:1.1rem;color:var(--ink)"><span>Total</span><b><?= money($order['total']) ?></b></div>
+    <div class="ord-row" style="margin-top:.6rem"><span>Subtotal</span><b><?= esc($fmt($order['subtotal'])) ?></b></div>
+    <?php if((float)$order['discount']>0): ?><div class="ord-row" style="color:var(--clay)"><span>Discount<?= $order['code']?' ('.esc($order['code']).')':'' ?></span><b>&minus;<?= esc($fmt($order['discount'])) ?></b></div><?php endif; ?>
+    <div class="ord-row"><span>Shipping</span><b><?= ((float)$order['shipping']==0)?'FREE':esc($fmt($order['shipping'])) ?></b></div>
+    <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="ord-row"><span><?= esc(notify_tax_label($order)) ?></span><b><?= esc($fmt($order['tax'])) ?></b></div><?php endif; ?>
+    <div class="ord-row" style="font-family:var(--font);font-weight:600;font-size:1.1rem;color:var(--ink)"><span>Total</span><b><?= esc($fmt($order['total'])) ?></b></div>
+    <?php if (!empty($order['payment_provider'])): ?><div class="ord-row"><span>Paid by</span><b><?= esc($payLabels[$order['payment_provider']] ?? $order['payment_provider']) ?></b></div><?php endif; ?>
+    <?php $__ref = trim((string)($order['payment_reference'] ?? '')) ?: trim((string)($order['provider_transaction_id'] ?? '')); if ($__ref !== ''): ?><div class="ord-row"><span>Payment reference</span><b><?= esc($__ref) ?></b></div><?php endif; ?>
+    <?php if ($bp && (float)($order['commissionable_bv'] ?? 0) > 0): ?><div class="ord-row"><span>PV earned</span><b><?= esc(rtrim(rtrim(number_format((float)$order['commissionable_bv'], 2), '0'), '.')) ?></b></div><?php endif; ?>
+    <?php if ((float)($order['amount_refunded'] ?? 0) > 0): ?><div class="ord-row" style="color:var(--clay)"><span>Refunded</span><b><?= esc($fmt($order['amount_refunded'])) ?></b></div><?php endif; ?>
+    <?php $__rc = notify_doc_link('receipt', (string)$order['ref']); $__cn = (float)($order['amount_refunded'] ?? 0) > 0 ? notify_doc_link('credit-note', (string)$order['ref']) : ''; if ($__rc !== ''): ?><div class="ord-row"><span>Documents</span><b><a href="<?= esc($__rc) ?>">Receipt</a><?= $__cn !== '' ? ' &middot; <a href="'.esc($__cn).'">Credit note</a>' : '' ?></b></div><?php endif; ?>
   </div>
 
   <div class="ord-panel">
-    <h3 style="font-family:'Fraunces';margin-bottom:.6rem">Shipping to</h3>
+    <h3 style="font-family:var(--font);margin-bottom:.6rem">Shipping to</h3>
     <p style="color:var(--ink)"><?= esc($order['name'] ?: $cu['first_name']) ?><br><?= nl2br(esc($order['address'] ?: '—')) ?></p>
     <p style="color:var(--muted);font-size:.88rem;margin-top:.6rem">Receipt for <?= esc($order['email']) ?>. Questions? Reply to your confirmation email or visit support.</p>
   </div>
 </div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

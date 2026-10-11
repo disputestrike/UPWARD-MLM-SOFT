@@ -1,6 +1,6 @@
 <?php
 $PTITLE = 'Upward Partners';
-require __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/auth.php';
 public_storefront_guard();
 require_once __DIR__.'/inc/commission.php';
 $user = current_user();
@@ -11,7 +11,7 @@ $link = $profile ? canonical_base_url().'/m/register.php?ref='.rawurlencode($pro
 $stats = $profile
   ? commission_customer_stats($profile['user_id'], $user['email'] ?? '')
   : ['referred'=>0,'earned'=>0,'pending'=>0,'wallet'=>0];
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <section class="line-hero" style="--accent:var(--forest)">
   <div class="wrap">
@@ -48,8 +48,8 @@ require __DIR__.'/inc/header.php';
 <style>
 .amb-board{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .amb-cell{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;text-align:center}
-.amb-cell b{display:block;font-family:Fraunces,serif;font-size:1.7rem;color:var(--ink)}
+.amb-cell b{display:block;font-family:var(--font);font-size:1.7rem;color:var(--ink)}
 .amb-cell span{font-size:.74rem;color:var(--muted)}
 @media(max-width:760px){.amb-board{grid-template-columns:repeat(2,1fr)}}
 </style>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

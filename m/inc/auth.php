@@ -4,19 +4,34 @@
    of the legacy plaintext passwords on first successful login). */
 require_once __DIR__.'/lib.php';
 
+/* Session lifetime for customers and Business Center partners alike: stay signed in while
+   active, sign out after a period of inactivity (customers 30 minutes, partners 60) and
+   always after 12 hours. Every page view refreshes the activity clock. Returns false when
+   the session has expired. */
+function session_activity_ok(): bool {
+  static $checked = null;
+  if ($checked !== null) return $checked;
+  $now = time();
+  $last = (int)($_SESSION['m_last_seen'] ?? 0);
+  $customerBorn = (int)($_SESSION['login_time'] ?? 0);
+  $businessBorn = (int)($_SESSION['m_business_login_at'] ?? 0);
+  $born = max($customerBorn, $businessBorn);
+  if ($born === 0) return $checked = true;               /* not signed in: nothing to expire */
+  $idleLimit = $businessBorn > 0 ? 3600 : 1800;
+  if (($last && $last < $now - $idleLimit) || $born < $now - 43200) return $checked = false;
+  $_SESSION['m_last_seen'] = $now;
+  return $checked = true;
+}
+
 /* The logged-in customer row, or null. Cached per request. */
 function current_user(){
   static $u = false;
   if ($u !== false) return $u;
-  $now = time();
-  $last = (int)($_SESSION['m_last_seen'] ?? 0);
-  $born = (int)($_SESSION['login_time'] ?? 0);
-  if (($last && $last < $now - 1800) || ($born && $born < $now - 43200)) {
+  if (!session_activity_ok()) {
     auth_logout();
     $u = null;
     return $u;
   }
-  if ($born) $_SESSION['m_last_seen'] = $now;
   $id = $_SESSION['m_uid'] ?? ($_SESSION['customerr_id'] ?? '');
   if ($id === '' || $id === null) { $u = null; return $u; }
   $l = db(); if (!$l) { $u = null; return $u; }
@@ -45,6 +60,8 @@ function _auth_set_session($row){
 }
 
 /* Authenticate by email / username / user_id + password. Returns [bool ok, string msg]. */
+const AUTH_LOGIN_FAILED = 'The email or password is incorrect. Shopped with us before the new site? Old passwords do not carry over: use "Forgot your password?" below to set a new one.';
+
 function auth_login($login, $password){
   $l = db(); if (!$l) return [false, 'Service temporarily unavailable. Please try again.'];
   $login = trim($login); $password = (string)$password;
@@ -52,8 +69,8 @@ function auth_login($login, $password){
   $st = mysqli_prepare($l, "select * from guest_registration where (email=? or username=? or user_id=?) order by id asc limit 1");
   mysqli_stmt_bind_param($st, 'sss', $login, $login, $login); mysqli_stmt_execute($st);
   $row = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
-  if (!$row) return [false, 'The email or password is incorrect.'];
-  if ((string)($row['user_status'] ?? '0') !== '0') return [false, 'The email or password is incorrect.'];
+  if (!$row) return [false, AUTH_LOGIN_FAILED];
+  if ((string)($row['user_status'] ?? '0') !== '0') return [false, AUTH_LOGIN_FAILED];
 
   $stored = (string)$row['password']; $ok = false;
   $info = password_get_info($stored);
@@ -61,8 +78,9 @@ function auth_login($login, $password){
     $ok = password_verify($password, $stored);
   }
   /* Exposed legacy plaintext/MD5 credentials are never accepted. Those users
-     must complete the password-reset flow. */
-  if (!$ok) return [false, 'The email or password is incorrect.'];
+     must complete the password-reset flow, and the message says so (for every failed
+     sign-in, so it does not reveal which emails have an account). */
+  if (!$ok) return [false, AUTH_LOGIN_FAILED];
   _auth_set_session($row);
   return [true, $row['user_id']];
 }
@@ -102,7 +120,9 @@ function auth_register($d){
   // Build a complete row: blank-fill every required column, then overlay the real values.
   $vals = [];
   foreach (_guest_required_cols($l) as $c => $t) $vals[$c] = _col_blank($t);
-  $uid = 'UP'.strtoupper(substr(md5($email.microtime(true).mt_rand()), 0, 10));
+  /* The original numbering: country code + 6 digits (GH415964). Falls back to a random ID if that cannot be made. */
+  try { $uid = member_id_new($l, (string)(function_exists('country_current') ? (country_current()['country_code'] ?? '') : '')); }
+  catch (Throwable $idError) { $uid = 'UP'.strtoupper(substr(md5($email.microtime(true).mt_rand()), 0, 10)); }
   $now = date('Y-m-d H:i:s');
   $bd = null; $bdRaw = trim($d['dob'] ?? ''); if ($bdRaw !== '') { $ts = strtotime($bdRaw); if ($ts) $bd = date('Y-m-d', $ts); }
   $regFrom = in_array(($d['source'] ?? ''), ['challenge','storefront'], true) ? $d['source'] : 'storefront';

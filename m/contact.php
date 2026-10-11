@@ -1,0 +1,85 @@
+<?php
+/* Contact page: company details from Site settings and a form that queues one email to the
+   support address (content_contact_submit: CSRF, honeypot, rate limits). */
+require_once __DIR__.'/inc/content.php';
+$ACTIVE = 'contact';
+$PTITLE = 'Contact us';
+$PDESC = 'Contact Upward International LLC: support email, address and a message form.';
+
+$result = null;
+$values = ['name'=>'', 'email'=>'', 'topic'=>'order', 'order_ref'=>'', 'message'=>''];
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+  foreach ($values as $key => $_) $values[$key] = trim((string)($_POST[$key] ?? ''));
+  $result = content_contact_submit($_POST);
+  if ($result['ok']) {
+    $_SESSION['m_contact_flash'] = $result['message'];
+    header('Location: /m/contact.php?sent=1', true, 303);
+    exit;
+  }
+}
+$flash = '';
+if (isset($_GET['sent']) && !empty($_SESSION['m_contact_flash'])) { $flash = (string)$_SESSION['m_contact_flash']; unset($_SESSION['m_contact_flash']); }
+require_once __DIR__.'/inc/header.php';
+if ($values['email'] === '' && is_array($cu) && !empty($cu['email'])) $values['email'] = (string)$cu['email'];
+if ($values['name'] === '' && is_array($cu)) $values['name'] = trim((string)($cu['first_name'] ?? '').' '.(string)($cu['last_name'] ?? ''));
+$legalName = company_setting('legal_name');
+$address = company_setting('address');
+$email = company_setting('support_email');
+$phone = company_setting('phone');
+$errors = $result['errors'] ?? [];
+$topics = content_contact_topics();
+?>
+<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Contact</div><h1>Contact us</h1></div></div>
+<section><div class="wrap contact-grid">
+  <aside class="contact-card">
+    <h2>Upward support</h2>
+    <p class="contact-line"><span>Email</span><a href="mailto:<?= esc($email) ?>"><?= esc($email) ?></a></p>
+    <?php if ($phone !== ''): ?><p class="contact-line"><span>Phone</span><a href="tel:<?= esc(preg_replace('/[^0-9+]/', '', $phone)) ?>"><?= esc($phone) ?></a></p><?php endif; ?>
+    <p class="contact-line"><span>Company</span><?= esc($legalName) ?></p>
+    <?php if ($address !== ''): ?><p class="contact-line"><span>Address</span><?= esc($address) ?></p><?php endif; ?>
+    <p class="contact-note">Writing about an order? Include the order reference from your confirmation email. Answers to common questions are in the <a href="/m/faq.php">FAQ</a>.</p>
+  </aside>
+  <div class="contact-form-wrap">
+    <?php if ($flash !== ''): ?>
+      <div class="contact-alert ok" role="status"><?= esc($flash) ?></div>
+    <?php elseif ($result && !$result['ok']): ?>
+      <div class="contact-alert" role="alert"><?= esc($result['message']) ?></div>
+    <?php endif; ?>
+    <form method="post" action="/m/contact.php" class="contact-form" novalidate>
+      <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
+      <div class="contact-hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="contact-row">
+        <label class="contact-field"><span>Your name</span><input type="text" name="name" maxlength="100" required value="<?= esc($values['name']) ?>"><?php if (isset($errors['name'])): ?><em><?= esc($errors['name']) ?></em><?php endif; ?></label>
+        <label class="contact-field"><span>Email for our reply</span><input type="email" name="email" maxlength="190" required value="<?= esc($values['email']) ?>"><?php if (isset($errors['email'])): ?><em><?= esc($errors['email']) ?></em><?php endif; ?></label>
+      </div>
+      <div class="contact-row">
+        <label class="contact-field"><span>What is it about?</span><select name="topic">
+          <?php foreach ($topics as $key => $label): ?><option value="<?= esc($key) ?>"<?= $values['topic']===$key?' selected':'' ?>><?= esc($label) ?></option><?php endforeach; ?>
+        </select><?php if (isset($errors['topic'])): ?><em><?= esc($errors['topic']) ?></em><?php endif; ?></label>
+        <label class="contact-field"><span>Order reference (optional)</span><input type="text" name="order_ref" maxlength="60" value="<?= esc($values['order_ref']) ?>"><?php if (isset($errors['order_ref'])): ?><em><?= esc($errors['order_ref']) ?></em><?php endif; ?></label>
+      </div>
+      <label class="contact-field"><span>Message</span><textarea name="message" rows="7" maxlength="5000" required><?= esc($values['message']) ?></textarea><?php if (isset($errors['message'])): ?><em><?= esc($errors['message']) ?></em><?php endif; ?></label>
+      <p class="contact-note">The <a href="/m/legal.php?doc=privacy">Privacy Policy</a> explains how we handle what you send.</p>
+      <button class="btn" type="submit">Send message</button>
+    </form>
+  </div>
+</div></section>
+<style>
+.contact-grid{display:grid;grid-template-columns:minmax(240px,1fr) 2fr;gap:32px;max-width:1040px;align-items:start}
+.contact-card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:24px}
+.contact-card h2{font-family:var(--font);font-weight:600;font-size:1.3rem;color:var(--ink);margin-bottom:1rem}
+.contact-line{display:flex;flex-direction:column;margin-bottom:.9rem;color:var(--ink);word-break:break-word}
+.contact-line span{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.contact-line a,.contact-note a{color:var(--forest);font-weight:600}
+.contact-note{font-size:.85rem;color:var(--muted);margin:.6rem 0 1rem}
+.contact-form{display:flex;flex-direction:column;gap:14px}
+.contact-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.contact-field{display:flex;flex-direction:column;gap:6px;font-size:.85rem;font-weight:600;color:var(--ink)}
+.contact-field input,.contact-field select,.contact-field textarea{font:inherit;font-weight:400;border:1px solid var(--line);border-radius:10px;padding:.7rem .8rem;background:#fff;width:100%}
+.contact-field em{font-style:normal;color:#a33a2a;font-weight:500;font-size:.8rem}
+.contact-alert{border-radius:12px;padding:.9rem 1rem;margin-bottom:1rem;background:#fbecea;color:#7c2a1e;border:1px solid #efc9c2}
+.contact-alert.ok{background:#e9f4ee;color:#175c43;border-color:#c7e2d3}
+.contact-hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+@media(max-width:820px){.contact-grid,.contact-row{grid-template-columns:1fr}}
+</style>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

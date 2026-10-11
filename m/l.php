@@ -1,4 +1,4 @@
-<?php require __DIR__.'/inc/auth.php';
+<?php require_once __DIR__.'/inc/auth.php';
 /* ---------------------------------------------------------------------------
    l.php — Campaign LANDING-PAGE template
    Renders a single campaign landing page by ?slug= from the m_landing table:
@@ -64,7 +64,7 @@ if ($l) {
 
 $PTITLE = trim((string)($LP['title'] ?? '')) ?: 'Upward';
 $ACTIVE = '';
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <!-- ======================= HERO (full-bleed sunrise) ======================= -->
 <section class="line-hero" style="--la:var(--forest);--lad:var(--forest-d);--lt:var(--t-clay)">
@@ -79,9 +79,9 @@ require __DIR__.'/inc/header.php';
         <a class="btn" href="<?= esc($ctaHref) ?>" data-lp-cta><?= esc($ctaText) ?></a>
       </div>
       <ul class="lh-icons">
-        <li>Third-party tested</li>
-        <li>Made in the USA</li>
-        <li>30-day money-back</li>
+        <li>Full label on every product page</li>
+        <li>One standard in every country</li>
+        <?php if (money_back_days() > 0): ?><li><?= (int)money_back_days() ?>-day money-back</li><?php endif; ?>
       </ul>
     </div>
     <div class="lh-art">
@@ -114,8 +114,7 @@ require __DIR__.'/inc/header.php';
     <div class="lp-offer-copy">
       <p class="eyebrow">The one to start with</p>
       <h2 class="h2"><?= esc($prod['product_name']) ?></h2>
-      <div class="rate" style="margin:.5rem 0"><span class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</span> Member-rated</div>
-      <div class="price"><?= money($prod['price']) ?></div>
+      <div class="price"><?php $__lu = price_unit($prod, price_channel_current()); echo esc(money_in($__lu['local'], $__lu['currency'])); ?></div>
       <p class="lp-offer-desc">
         <?php $d = trim(strip_tags($prod['description'] ?? ''));
               echo $d !== '' ? esc(mb_substr($d, 0, 240)) : 'Review the current product label, price, availability, and warnings before choosing this item.'; ?>
@@ -156,4 +155,4 @@ require __DIR__.'/inc/header.php';
   });
 })();
 </script>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

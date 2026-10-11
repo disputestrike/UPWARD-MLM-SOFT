@@ -45,6 +45,9 @@ function manual_payment_finalize(mysqli $db, int $submissionId, string $operator
     $orderRef=(string)$submission['order_ref'];
     $orderStmt=$db->prepare('SELECT * FROM m_orders WHERE ref=? LIMIT 1 FOR UPDATE');$orderStmt->bind_param('s',$orderRef);$orderStmt->execute();$order=$orderStmt->get_result()->fetch_assoc();
     if(!$order||$order['status']!=='reserved'||$order['payment_status']!=='unpaid')throw new RuntimeException('Order is no longer reserved and unpaid.');
+    /* A bank-transfer order is settled only through its own two-person flow (it holds stock and a payment reference). */
+    $bt=$db->query("SHOW TABLES LIKE 'm_bank_transfer_orders'");
+    if($bt&&$bt->num_rows>0){$btStmt=$db->prepare('SELECT 1 FROM m_bank_transfer_orders WHERE order_ref=? LIMIT 1');$btStmt->bind_param('s',$orderRef);$btStmt->execute();if($btStmt->get_result()->fetch_row())throw new RuntimeException('This is a bank-transfer order: apply it from its bank-transfer reservation instead.');}
     $expected=payment_minor_units((string)$order['total']);$received=payment_minor_units((string)$submission['amount']);
     if($expected===null||$received===null||$expected!==$received||!hash_equals((string)$order['currency'],(string)$submission['currency']))throw new RuntimeException('Verified payment does not exactly match the order total and currency.');
     $items=$db->prepare('SELECT product_id,qty FROM m_order_items WHERE order_id=? ORDER BY id');$orderId=(int)$order['id'];$items->bind_param('i',$orderId);$items->execute();$result=$items->get_result();
@@ -54,6 +57,7 @@ function manual_payment_finalize(mysqli $db, int $submissionId, string $operator
       if(!$product||(int)$product['qty']<$qty)throw new RuntimeException('Insufficient inventory; payment requires manual review.');
       $decrement=$db->prepare('UPDATE eshop_products SET qty=CAST(qty AS SIGNED)-? WHERE product_id=? AND CAST(qty AS SIGNED)>=?');$decrement->bind_param('iii',$qty,$productId,$qty);$decrement->execute();
       if($decrement->affected_rows!==1)throw new RuntimeException('Inventory changed during payment finalization.');
+      if(function_exists('stock_movement_log_tx'))stock_movement_log_tx($db,$productId,-$qty,'sale',$operatorId,$orderRef);
     }
     $amount=$received/100;$reference=(string)$submission['transaction_ref'];
     $update=$db->prepare("UPDATE m_orders SET status='paid',payment_provider='manual_verified',payment_status='captured',payment_reference=?,amount_expected=total,amount_captured=?,paid_at=NOW(),stock_applied=1,row_version=row_version+1 WHERE id=? AND status='reserved' AND payment_status='unpaid'");

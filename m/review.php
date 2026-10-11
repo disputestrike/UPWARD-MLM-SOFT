@@ -1,7 +1,7 @@
 <?php
 $ACTIVE = 'shop';
 $PTITLE = 'Write a Review';
-require __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/auth.php';
 public_storefront_guard();
 require_once __DIR__.'/inc/reviews.php';
 
@@ -53,7 +53,7 @@ if ($p && $_SERVER['REQUEST_METHOD'] === 'POST') {
   }
 }
 
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <section><div class="auth-wrap" style="grid-template-columns:1fr;max-width:640px">
   <div class="auth-card">
@@ -104,4 +104,4 @@ require __DIR__.'/inc/header.php';
 <?php endif; ?>
   </div>
 </div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

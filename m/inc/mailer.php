@@ -47,6 +47,9 @@ function mailer_db(){
 }
 
 function mail_is_transactional($flow){
+  /* Account service messages (statements, payout status, activity reminders, ticket replies,
+     verification results) are named 'account_*' and are always transactional. */
+  if (strncmp((string)$flow, 'account_', 8) === 0) return true;
   return in_array((string)$flow, [
     'order_confirmation',
     'order_reserved',
@@ -54,6 +57,8 @@ function mail_is_transactional($flow){
     'password_reset',
     'verify',
     'payout',
+    'business_claim',
+    'account_payment_link',
   ], true);
 }
 
@@ -68,8 +73,19 @@ function mail_program($flow){
     'review_request' => ['review_request','v1','request_1'],
     'birthday' => ['birthday','v1','note_1'],
     'broadcast' => ['broadcast','v1','one_off'],
+    'partner_notice' => ['partner_notice','v1','one_off'],
   ];
   return $programs[(string)$flow] ?? ['transactional','v1',(string)$flow];
+}
+
+/* May this address get this marketing-kind message? Ordinary marketing needs the person's own opt-in
+   (consent_ok) and an approved program. A message from the company to its own Brand Partners
+   (flow partner_notice) is a business-relationship message: it needs no opt-in, always carries an
+   unsubscribe link, never goes to anyone who unsubscribed, and only works once the owner switches
+   it on with PARTNER_EMAIL_ENABLED=1. */
+function mail_marketing_allowed($email, $flow, $programKey, $programVersion){
+  if ((string)$flow === 'partner_notice') return getenv('PARTNER_EMAIL_ENABLED') === '1' && !is_suppressed(email_normalize($email));
+  return consent_ok($email) && marketing_program_approved($programKey, $programVersion);
 }
 
 function mail_program_identifier($programKey, $programVersion){
@@ -265,6 +281,26 @@ function lifecycle_enroll($email, $programKey, $programVersion, $anchorRef=''){
   return $ok;
 }
 
+/* The plain-text twin of an HTML email (links kept as "label (url)"). Mail without a text part is
+   more often filtered as spam and cannot be read by text-only apps. */
+function mail_html_to_text($html){
+  $t = preg_replace('~<(script|style)\b.*?</\1>~is', '', (string)$html);
+  $t = preg_replace_callback('~<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>~is', static function($m){
+    $label = trim(html_entity_decode(strip_tags($m[2]), ENT_QUOTES, 'UTF-8'));
+    $url = html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
+    return ($label === '' || $label === $url) ? $url : $label.' ('.$url.')';
+  }, $t);
+  $t = preg_replace('~<br\s*/?>~i', "\n", $t);
+  $t = preg_replace('~</(p|h[1-6]|tr|table|div|li)>~i', "\n", $t);
+  $t = preg_replace('~</t[dh]>~i', ' ', $t);
+  $t = html_entity_decode(strip_tags($t), ENT_QUOTES, 'UTF-8');
+  $t = str_replace("\xC2\xA0", ' ', $t);
+  $t = preg_replace('~[ \t]+~', ' ', $t);
+  $t = preg_replace('~ ?\n ?~', "\n", $t);
+  $t = preg_replace('~\n{3,}~', "\n\n", $t);
+  return trim($t);
+}
+
 function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUrl=''){
   if (!email_sending_enabled()) return [false, 'SENDING_DISABLED'];
   $key = trim((string)(getenv('RESEND_API_KEY') ?: ''));
@@ -275,6 +311,7 @@ function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUr
     'to' => [$to],
     'subject' => $subject,
     'html' => $html,
+    'text' => mail_html_to_text((string)$html),
   ];
   if ($unsubscribeUrl !== '') {
     $payload['headers'] = [
@@ -313,14 +350,16 @@ function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDa
   list($programKey, $programVersion, $stepKey) = mail_program($flow);
   $transactional = mail_is_transactional($flow);
   if (!$transactional) {
-    if (!consent_ok($to) || !marketing_program_approved($programKey, $programVersion)) return false;
+    if (!mail_marketing_allowed($to, $flow, $programKey, $programVersion)) return false;
   }
   $unsubscribe = $transactional ? '' : unsub_url($to);
   if (!$transactional && $unsubscribe === '') return false;
   $html = str_replace('{{UNSUB}}', $unsubscribe, (string)$html);
   $notice = $transactional
     ? 'You are receiving this essential account or order message because you used Upward.'
-    : 'You opted in to Upward email. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.';
+    : (((string)$flow === 'partner_notice')
+        ? 'You are receiving this because you are an Upward Brand Partner. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'
+        : 'You opted in to Upward email. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.');
   $html = str_replace('{{FOOTER_NOTICE}}', $notice, $html);
   $messageKind = $transactional ? 'transactional' : 'marketing';
   $delayDays = max(0, min(365, (int)$delayDays));
@@ -355,22 +394,60 @@ function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDa
   );
   if (!mysqli_stmt_execute($stmt) || mysqli_stmt_affected_rows($stmt) !== 1) return false;
   lifecycle_event($to, $programKey, $programVersion, $stepKey, 'queued', 'queue:'.$messageRef);
+  if ($transactional && $delayDays === 0) mail_send_now($messageRef);
   return true;
+}
+
+/* Account emails (setup links, password resets, receipts) go out at once instead of waiting for
+   the next scheduled run, so a member who asks for a link gets it while they wait. If this send
+   fails the message stays queued and the scheduler retries it as before. */
+function mail_send_now($messageRef){
+  $l = mailer_db();
+  if (!$l || !email_sending_enabled()) return false;
+  if (trim((string)(getenv('RESEND_API_KEY') ?: '')) === '' || trim((string)(getenv('RESEND_FROM') ?: '')) === '') return false;
+  mysqli_begin_transaction($l);
+  $stmt = mysqli_prepare($l, "SELECT * FROM m_email_queue WHERE message_ref=? AND status='queued' AND message_kind='transactional'
+    AND scheduled_at<=NOW() LIMIT 1 FOR UPDATE SKIP LOCKED");
+  mysqli_stmt_bind_param($stmt, 's', $messageRef);
+  mysqli_stmt_execute($stmt);
+  $message = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+  if (!$message) { mysqli_commit($l); return false; }
+  $claim = mysqli_prepare($l, "UPDATE m_email_queue SET status='processing',claimed_at=NOW() WHERE id=? AND status='queued'");
+  mysqli_stmt_bind_param($claim, 'i', $message['id']);
+  mysqli_stmt_execute($claim);
+  if (mysqli_stmt_affected_rows($claim) !== 1) { mysqli_rollback($l); return false; }
+  mysqli_commit($l);
+  list($ok, $result) = resend_send($message['to_email'], $message['to_name'], $message['subject'], $message['html'], $message['message_ref'], '');
+  if ($ok) {
+    $done = mysqli_prepare($l, "UPDATE m_email_queue SET status='sent',delivery_status='submitted',provider_id=?,sent_at=NOW(),
+      attempts=attempts+1,error=NULL,claimed_at=NULL WHERE id=? AND status='processing'");
+    mysqli_stmt_bind_param($done, 'si', $result, $message['id']);
+    mysqli_stmt_execute($done);
+    lifecycle_event($message['to_email'], $message['program_key'], $message['program_version'], $message['step_key'], 'submitted', 'submitted:'.$message['message_ref']);
+    return true;
+  }
+  $back = mysqli_prepare($l, "UPDATE m_email_queue SET status='queued',claimed_at=NULL,error=? WHERE id=? AND status='processing'");
+  $error = substr((string)$result, 0, 500);
+  mysqli_stmt_bind_param($back, 'si', $error, $message['id']);
+  mysqli_stmt_execute($back);
+  return false;
 }
 
 function email_layout($heading, $bodyHtml, $cta=null){
   $ctaHtml = '';
   if (is_array($cta) && !empty($cta['url']) && !empty($cta['label'])) {
-    $ctaHtml = '<a href="'.esc($cta['url']).'" style="display:inline-block;background:#175c43;color:#fffdf8;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 32px;border-radius:999px;font-family:Arial,Helvetica,sans-serif">'.esc($cta['label']).'</a>';
+    $ctaHtml = '<a href="'.esc($cta['url']).'" style="display:inline-block;background:#3a8212;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 30px;border-radius:8px;font-family:Arial,Helvetica,sans-serif">'.esc($cta['label']).'</a>';
   }
-  return '<!doctype html><html><body style="margin:0;background:#f4eee2"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4eee2"><tr><td align="center" style="padding:30px 14px">'
-    .'<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fffdf8;border-radius:18px;overflow:hidden;border:1px solid #e8e0d0">'
-    .'<tr><td style="padding:26px 36px 6px"><span style="font-family:Georgia,serif;font-size:22px;font-weight:bold;color:#1d2a23;letter-spacing:.5px">&#9650; UPWARD</span></td></tr>'
-    .'<tr><td style="padding:6px 36px 0"><h1 style="font-family:Georgia,serif;font-weight:normal;font-size:27px;line-height:1.15;color:#1d2a23;margin:0 0 14px">'.esc($heading).'</h1></td></tr>'
-    .'<tr><td style="padding:0 36px 6px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.65;color:#3a463d">'.$bodyHtml.'</td></tr>'
-    .($ctaHtml !== '' ? '<tr><td style="padding:6px 36px 30px">'.$ctaHtml.'</td></tr>' : '<tr><td style="height:18px"></td></tr>')
-    .'<tr><td style="padding:20px 36px;background:#f4eee2;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#6e776e">'
-    .'Upward Biotechnology International<br>{{FOOTER_NOTICE}}'
+  /* Same look as the site: a green band with the Upward name, white body, plain sans-serif. */
+  return '<!doctype html><html><body style="margin:0;background:#f4f5f3"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f3"><tr><td align="center" style="padding:30px 14px">'
+    .'<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e2e5e1">'
+    .'<tr><td style="padding:18px 32px;background:#3a8212"><span style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:bold;color:#ffffff"><span style="color:#f2a516">&#9728;</span> Upward</span></td></tr>'
+    .'<tr><td style="padding:26px 32px 0"><h1 style="font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:24px;line-height:1.25;color:#1d2320;margin:0 0 14px">'.esc($heading).'</h1></td></tr>'
+    .'<tr><td style="padding:0 32px 6px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#39413c">'.$bodyHtml.'</td></tr>'
+    .($ctaHtml !== '' ? '<tr><td style="padding:8px 32px 30px">'.$ctaHtml.'</td></tr>' : '<tr><td style="height:18px"></td></tr>')
+    .'<tr><td style="padding:18px 32px;background:#f4f5f3;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#5d6560">'
+    .esc(function_exists('company_setting') ? company_setting('legal_name', 'Upward International LLC') : 'Upward International LLC')
+    .(function_exists('company_setting') && company_setting('address') !== '' ? '<br>'.esc(company_setting('address')) : '').'<br>{{FOOTER_NOTICE}}'
     .'</td></tr></table></td></tr></table></body></html>';
 }
 
@@ -674,9 +751,21 @@ function lifecycle_generate(&$log){
     if (queue_winback($contact['email'], $contact['first_name'])) $winback++;
   }
   $log[] = 'win-back queued: '.$winback;
+
+  /* Birthdays: customers who gave a date of birth in their account. mail_enqueue() sends only to
+     people with marketing consent when the birthday program is approved; the year in the key
+     means one note a year. The date is stored as text, so it is matched on month and day. */
+  $birthdays = 0;
+  $query = mysqli_query($l, "SELECT email,first_name FROM guest_registration
+    WHERE dob IS NOT NULL AND dob<>'' AND email<>'' AND DATE_FORMAT(STR_TO_DATE(dob,'%Y-%m-%d'),'%m-%d')=DATE_FORMAT(CURDATE(),'%m-%d')
+    ORDER BY id LIMIT 200");
+  if ($query) while ($customer = mysqli_fetch_assoc($query)) {
+    if (queue_birthday($customer['email'], $customer['first_name'], '', date('Y'))) $birthdays++;
+  }
+  $log[] = 'birthdays queued: '.$birthdays;
 }
 
-function mail_process_queue($limit=50, &$log=null){
+function mail_process_queue($limit=50, &$log=null, array $kinds=[]){
   $l = mailer_db();
   if (!$l) {
     if (is_array($log)) $log[] = 'email queue: database unavailable';
@@ -694,8 +783,11 @@ function mail_process_queue($limit=50, &$log=null){
     WHERE status='processing' AND claimed_at<NOW()-INTERVAL 15 MINUTE");
   for ($i = 0; $i < $limit; $i++) {
     mysqli_begin_transaction($l);
+    /* $kinds limits a run to those flows (the partner email page sends partner mail only) */
+    $kindSql = '';
+    if ($kinds) { $quoted = array_map(static fn($k) => "'".mysqli_real_escape_string($l, (string)$k)."'", $kinds); $kindSql = ' AND flow IN ('.implode(',', $quoted).')'; }
     $query = mysqli_query($l, "SELECT * FROM m_email_queue
-      WHERE status='queued' AND scheduled_at<=NOW()
+      WHERE status='queued' AND scheduled_at<=NOW()".$kindSql."
       ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED");
     $message = $query ? mysqli_fetch_assoc($query) : null;
     if (!$message) {
@@ -713,8 +805,7 @@ function mail_process_queue($limit=50, &$log=null){
     mysqli_commit($l);
 
     if ($message['message_kind'] === 'marketing') {
-      if (!consent_ok($message['to_email'])
-          || !marketing_program_approved($message['program_key'], $message['program_version'])) {
+      if (!mail_marketing_allowed($message['to_email'], $message['flow'], $message['program_key'], $message['program_version'])) {
         $stmt = mysqli_prepare($l, "UPDATE m_email_queue
           SET status='suppressed',delivery_status='suppressed',
               error='consent or program approval missing',claimed_at=NULL

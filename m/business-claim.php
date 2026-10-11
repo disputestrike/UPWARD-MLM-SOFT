@@ -5,6 +5,7 @@ $ACTIVE = 'business';
 require_once __DIR__.'/inc/person_auth.php';
 $token = strtolower(trim((string)($_GET['t'] ?? $_POST['t'] ?? '')));
 $sent = false; $done = false; $error = '';
+$tokenDead = ($token !== '' && $_SERVER['REQUEST_METHOD'] !== 'POST' && !business_claim_token_valid($token));
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $token !== '') {
   if (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Your session expired. Please retry.';
   elseif ((string)($_POST['password'] ?? '') !== (string)($_POST['confirm'] ?? '')) $error = 'The passwords do not match.';
@@ -14,10 +15,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $token !== '') {
   elseif (!rate_limit(rate_key('business-claim'), 4, 3600)) $error = 'Too many requests. Please wait before retrying.';
   else { business_claim_request((string)($_POST['member_id'] ?? ''), (string)($_POST['email'] ?? '')); $sent = true; }
 }
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <section class="auth-section"><div class="auth-wrap"><div class="auth-card">
-<?php if($token!==''): ?>
+<?php if($tokenDead): ?>
+  <div class="eyebrow">Existing Brand Partners</div><h1>This link has expired</h1>
+  <p class="sub">A setup link works once and lasts a limited time. Ask for a new one and we will email it to the address on your account.</p>
+  <a class="btn" href="/m/business-claim.php">Get a new link</a> <a class="btn btn-out" href="/m/business-login.php">Back to sign in</a>
+<?php elseif($token!==''): ?>
   <div class="eyebrow">Verified activation</div><h1>Create secure access</h1><p class="sub">Choose a new password. Your legacy password is never copied or accepted.</p>
   <?php if($error): ?><div class="auth-alert"><?= esc($error) ?></div><?php endif; ?>
   <form method="post"><input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="t" value="<?= esc($token) ?>">
@@ -26,15 +31,16 @@ require __DIR__.'/inc/header.php';
     <button class="btn" type="submit">Activate Business Center</button>
   </form>
 <?php elseif($sent): ?>
-  <h1>Check your inbox</h1><p class="sub">If the member ID and email match an existing distributor, a one-hour activation link is on its way.</p><a class="btn" href="/m/business-login.php">Back to sign in</a>
+  <h1>Check your inbox</h1><p class="sub">If the member ID and email match an existing Brand Partner, a one-hour activation link is on its way.</p><a class="btn" href="/m/business-login.php">Back to sign in</a>
 <?php else: ?>
-  <div class="eyebrow">Existing distributors</div><h1>Activate Business Center</h1><p class="sub">Match your original member ID to its email. We will verify ownership before creating modern access.</p>
+  <div class="eyebrow">Existing Brand Partners</div><h1>Activate Business Center</h1><p class="sub">Match your original member ID to its email. We will verify ownership before creating modern access.</p>
   <?php if($error): ?><div class="auth-alert"><?= esc($error) ?></div><?php endif; ?>
   <form method="post"><input type="hidden" name="csrf" value="<?= csrf_token() ?>">
     <div class="field"><label for="claim-member-id">Original member ID</label><input id="claim-member-id" name="member_id" required autofocus></div>
     <div class="field"><label for="claim-email">Email on the account</label><input id="claim-email" name="email" type="email" autocomplete="email" required></div>
     <button class="btn" type="submit">Send secure activation link</button>
+    <p class="auth-meta" style="margin-top:.8rem"><a href="/m/business-forgot-id.php">I do not know my member ID</a></p>
   </form>
 <?php endif; ?>
-</div><aside class="auth-aside"><div class="eyebrow">No destructive merge</div><h2>Your account stays yours.</h2><ul><li><span class="ck">&#10003;</span> Email ownership is verified</li><li><span class="ck">&#10003;</span> Duplicate customer/distributor profiles are not silently combined</li><li><span class="ck">&#10003;</span> Original member ID and tree position remain unchanged</li></ul></aside></div></section>
-<?php require __DIR__.'/inc/footer.php'; ?>
+</div><aside class="auth-aside"><div class="eyebrow">No destructive merge</div><h2>Your account stays yours.</h2><ul><li><span class="ck">&#10003;</span> Email ownership is verified</li><li><span class="ck">&#10003;</span> Customer and Brand Partner profiles are not silently combined</li><li><span class="ck">&#10003;</span> Original member ID and tree position remain unchanged</li></ul></aside></div></section>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

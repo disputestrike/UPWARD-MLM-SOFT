@@ -1,83 +1,148 @@
 <?php
-/* Admin subscriptions — list SmartShip subscriptions; pause / resume / cancel. */
+/* Admin Smartship subscriptions: list, failed queue, manual retry, pause/cancel with audit. */
 require_once __DIR__.'/inc.php';
+require_once __DIR__.'/../inc/smartship.php';
 admin_guard();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  if (csrf_ok($_POST['csrf'] ?? '')) {
+$db = db();
+$operator = admin_operator_id() ?: 'legacy-admin';
+$canAct = !admin_operator_auth_requested() || admin_role_allows(['finance', 'admin']);
+$canRead = $canAct || admin_role_allows(['support', 'viewer']) || !admin_operator_auth_requested();
+if (!$canRead) { http_response_code(403); exit('Subscription access denied.'); }
+
+$msg = '';
+$error = '';
+if ($db && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  if (!csrf_ok($_POST['csrf'] ?? '')) {
+    $error = 'Your session expired. Please try again.';
+  } elseif (!$canAct) {
+    $error = 'Your role can read Smartship records but cannot change them.';
+  } else {
     $sid = (int)($_POST['id'] ?? 0);
-    $act = $_POST['action'] ?? '';
-    $map = ['pause'=>'paused','resume'=>'active','cancel'=>'cancelled'];
-    if ($sid > 0 && isset($map[$act])) {
-      $new = $map[$act];
-      $l = db();
-      $st = mysqli_prepare($l, "UPDATE m_subscriptions SET status=? WHERE id=?");
-      mysqli_stmt_bind_param($st, 'si', $new, $sid); @mysqli_stmt_execute($st);
+    $action = (string)($_POST['action'] ?? '');
+    $reason = trim((string)($_POST['reason'] ?? ''));
+    if ($action === 'retry') {
+      if ($reason === '') $error = 'A reason is required.';
+      else {
+        smartship_audit($db, $sid, 'admin_retry_requested', 'admin', $operator, $reason);
+        $result = smartship_run_one($db, $sid, date('Y-m-d H:i:s'));
+        $msg = !empty($result['ok']) ? 'Retry ran: '.(string)($result['code'] ?? 'ok') : 'Retry recorded: '.(string)($result['code'] ?? 'failed');
+      }
+    } elseif (in_array($action, ['pause', 'resume', 'cancel'], true)) {
+      $result = smartship_admin_status($db, $sid, $action, $reason, $operator);
+      if (!empty($result['ok'])) $msg = $result['message']; else $error = $result['message'];
+    } else {
+      $error = 'Unknown action.';
     }
   }
-  $f = isset($_GET['f']) ? '?f='.urlencode($_GET['f']) : '';
-  header('Location: /m/admin/subscriptions.php'.$f); exit;
 }
 
-$filter = $_GET['f'] ?? 'all';
-$allowed = ['active','paused','cancelled','all'];
-if (!in_array($filter, $allowed, true)) $filter = 'all';
-
-$l = db(); $subs = [];
-if ($l) {
-  if ($filter === 'all') {
-    $res = @mysqli_query($l, "SELECT * FROM m_subscriptions ORDER BY id DESC LIMIT 300");
+$filter = (string)($_GET['f'] ?? 'all');
+if (!in_array($filter, ['active', 'paused', 'cancelled', 'failed', 'all'], true)) $filter = 'all';
+$subs = [];
+if ($db) {
+  if ($filter === 'failed') {
+    $sql = "SELECT s.* FROM m_subscriptions s WHERE s.failure_count>0 OR EXISTS (SELECT 1 FROM m_smartship_runs r WHERE r.subscription_id=s.id AND r.outcome IN ('failed','paused') AND r.created_at>DATE_SUB(NOW(),INTERVAL 30 DAY)) ORDER BY s.failure_count DESC,s.next_run_at ASC LIMIT 300";
+    $res = $db->query($sql);
+  } elseif ($filter === 'all') {
+    $res = $db->query("SELECT * FROM m_subscriptions ORDER BY id DESC LIMIT 300");
+  } elseif ($filter === 'cancelled') {
+    $res = $db->query("SELECT * FROM m_subscriptions WHERE status IN ('cancelled','canceled') ORDER BY COALESCE(next_run_at, CONCAT(next_ship,' 00:00:00')) ASC,id DESC LIMIT 300");
   } else {
-    $st = mysqli_prepare($l, "SELECT * FROM m_subscriptions WHERE status=? ORDER BY id DESC LIMIT 300");
-    mysqli_stmt_bind_param($st, 's', $filter); mysqli_stmt_execute($st); $res = mysqli_stmt_get_result($st);
+    $stmt = $db->prepare('SELECT * FROM m_subscriptions WHERE status=? ORDER BY COALESCE(next_run_at, CONCAT(next_ship," 00:00:00")) ASC,id DESC LIMIT 300');
+    $stmt->bind_param('s', $filter);
+    $stmt->execute();
+    $res = $stmt->get_result();
   }
-  if ($res) while ($x = mysqli_fetch_assoc($res)) $subs[] = $x;
+  if ($res) while ($row = $res->fetch_assoc()) $subs[] = $row;
 }
-$counts = [];
-foreach (a_rows("SELECT status, COUNT(*) c FROM m_subscriptions GROUP BY status") as $r) $counts[$r['status']] = (int)$r['c'];
-
-/* product name lookup */
-$pname = [];
-foreach (a_rows("SELECT product_id,product_name FROM eshop_products") as $p) $pname[(int)$p['product_id']] = $p['product_name'];
-
+$counts = ['all'=>0,'active'=>0,'paused'=>0,'cancelled'=>0,'failed'=>0];
+if ($db) {
+  $res = $db->query('SELECT status,COUNT(*) c FROM m_subscriptions GROUP BY status');
+  if ($res) while ($row = $res->fetch_assoc()) { $counts[smartship_clean_status((string)$row['status'])] = (int)$row['c']; $counts['all'] += (int)$row['c']; }
+  $res = $db->query("SELECT COUNT(*) c FROM m_subscriptions WHERE failure_count>0");
+  if ($res && ($row = $res->fetch_assoc())) $counts['failed'] = (int)$row['c'];
+}
 $csrf = csrf_token();
-admin_head('Subscriptions', 'subscriptions');
-admin_pagehead('Subscriptions', ($counts['active'] ?? 0).' active SmartShip subscriptions.');
+
+admin_head('Smartship', 'subscriptions');
+admin_pagehead('Smartship', ($counts['active'] ?? 0).' active automatic reorder subscriptions.');
 ?>
+<?php if ($msg): ?><div class="adm-note"><?= esc($msg) ?></div><?php endif; ?>
+<?php if ($error): ?><div class="adm-note" style="border-color:#f0b8a8;color:#8a2f1d"><?= esc($error) ?></div><?php endif; ?>
+
 <div class="adm-filters">
-  <?php foreach (['active'=>'Active','paused'=>'Paused','cancelled'=>'Cancelled','all'=>'All'] as $k=>$lab):
-    $c = $k==='all' ? array_sum($counts) : ($counts[$k] ?? 0); ?>
-    <a href="/m/admin/subscriptions.php?f=<?= $k ?>" class="<?= $filter===$k?'on':'' ?>"><?= $lab ?> <span class="adm-count"><?= (int)$c ?></span></a>
+  <?php foreach (['active'=>'Active','paused'=>'Paused','cancelled'=>'Cancelled','failed'=>'Failed queue','all'=>'All'] as $k=>$lab): ?>
+    <a href="/m/admin/subscriptions.php?f=<?= esc($k) ?>" class="<?= $filter===$k?'on':'' ?>"><?= esc($lab) ?> <span class="adm-count"><?= (int)($counts[$k] ?? 0) ?></span></a>
   <?php endforeach; ?>
 </div>
 
 <div class="adm-panel">
   <table class="adm-table">
-    <thead><tr><th>Customer</th><th>Product</th><th class="r">Qty</th><th class="r">Every</th><th class="r">Price</th><th>Next ship</th><th>Status</th><th class="r">Actions</th></tr></thead>
+    <thead><tr><th>Owner</th><th>Items</th><th>Payment</th><th>Next run</th><th>Status</th><th>Failures</th><th>Recent runs</th><th class="r">Actions</th></tr></thead>
     <tbody>
     <?php if (!$subs): ?>
-      <tr><td colspan="8" class="adm-empty">No subscriptions here.</td></tr>
-    <?php else: foreach ($subs as $s): ?>
+      <tr><td colspan="8" class="adm-empty">No Smartship subscriptions here.</td></tr>
+    <?php else: foreach ($subs as $s):
+      $sid = (int)$s['id'];
+      $status = smartship_clean_status((string)$s['status']);
+      $items = $db ? smartship_items($db, $s) : [];
+      $runs = [];
+      if ($db) {
+        $stmt = $db->prepare('SELECT * FROM m_smartship_runs WHERE subscription_id=? ORDER BY id DESC LIMIT 3');
+        $stmt->bind_param('i', $sid); $stmt->execute(); $rr = $stmt->get_result();
+        while ($row = $rr->fetch_assoc()) $runs[] = $row;
+      }
+    ?>
       <tr>
-        <td><?= esc($s['email'] ?: '—') ?><br><span class="adm-muted"><?= esc($s['user_id'] ?: 'guest') ?></span></td>
-        <td><?= esc($pname[(int)$s['product_id']] ?? ('#'.(int)$s['product_id'])) ?></td>
-        <td class="r"><?= (int)$s['qty'] ?></td>
-        <td class="r"><?= (int)$s['interval_days'] ?>d</td>
-        <td class="r"><?= money($s['price']) ?></td>
-        <td><?= esc($s['next_ship'] ?: '—') ?></td>
-        <td><?= a_pill($s['status']) ?></td>
+        <td><b><?= esc($s['email'] ?: 'unknown') ?></b><br><span class="adm-muted"><?= esc(($s['owner_kind'] ?? 'customer') === 'partner' ? 'Brand Partner '.($s['member_id'] ?: $s['person_ref']) : ($s['user_id'] ?: 'customer')) ?></span></td>
+        <td>
+          <?php foreach ($items as $line): $p = product((int)$line['product_id']); ?>
+            <div><?= esc($p['product_name'] ?? ('#'.(int)$line['product_id'])) ?> &times; <?= (int)$line['qty'] ?></div>
+          <?php endforeach; ?>
+        </td>
+        <td><?= esc($s['payment_method'] === 'bank_transfer' ? 'Bank transfer' : 'Paystack') ?><br><span class="adm-muted"><?= esc($s['country_code'].' '.$s['currency']) ?></span></td>
+        <td><?= esc($s['next_run_at'] ?: $s['next_ship'] ?: '—') ?></td>
+        <td><?= a_pill($status) ?><?php if ($s['paused_reason']): ?><br><span class="adm-muted"><?= esc($s['paused_reason']) ?></span><?php endif; ?></td>
+        <td><?= (int)$s['failure_count'] ?></td>
+        <td>
+          <?php if (!$runs): ?><span class="adm-muted">No runs</span><?php else: foreach ($runs as $run): ?>
+            <div><?= esc($run['run_date'].' '.$run['outcome']) ?><?= $run['order_ref'] ? ' · '.esc($run['order_ref']) : '' ?></div>
+          <?php endforeach; endif; ?>
+        </td>
         <td class="r adm-actions">
-          <?php if ($s['status'] === 'active'): ?>
-          <form method="post" action="/m/admin/subscriptions.php?f=<?= esc($filter) ?>"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="id" value="<?= (int)$s['id'] ?>"><button class="abtn" name="action" value="pause">Pause</button></form>
-          <?php elseif ($s['status'] === 'paused'): ?>
-          <form method="post" action="/m/admin/subscriptions.php?f=<?= esc($filter) ?>"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="id" value="<?= (int)$s['id'] ?>"><button class="abtn ok" name="action" value="resume">Resume</button></form>
-          <?php endif; ?>
-          <?php if ($s['status'] !== 'cancelled'): ?>
-          <form method="post" action="/m/admin/subscriptions.php?f=<?= esc($filter) ?>" onsubmit="return confirm('Cancel this subscription?');"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="id" value="<?= (int)$s['id'] ?>"><button class="abtn bad" name="action" value="cancel">Cancel</button></form>
+          <?php if ($canAct): ?>
+            <form method="post" action="/m/admin/subscriptions.php?f=<?= esc($filter) ?>" style="display:grid;gap:.25rem;min-width:190px">
+              <input type="hidden" name="csrf" value="<?= esc($csrf) ?>">
+              <input type="hidden" name="id" value="<?= $sid ?>">
+              <input name="reason" required maxlength="500" placeholder="Reason" style="padding:.4rem;border:1px solid var(--line);border-radius:8px">
+              <div style="display:flex;gap:.25rem;justify-content:flex-end;flex-wrap:wrap">
+                <?php if ($status === 'active'): ?><button class="abtn" name="action" value="pause">Pause</button><?php endif; ?>
+                <?php if ($status === 'paused'): ?><button class="abtn ok" name="action" value="resume">Resume</button><?php endif; ?>
+                <?php if ($status !== 'cancelled'): ?><button class="abtn bad" name="action" value="cancel">Cancel</button><?php endif; ?>
+                <button class="abtn ok" name="action" value="retry">Retry</button>
+              </div>
+            </form>
+          <?php else: ?>
+            <span class="adm-muted">Read only</span>
           <?php endif; ?>
         </td>
       </tr>
     <?php endforeach; endif; ?>
+    </tbody>
+  </table>
+</div>
+
+<div class="adm-panel" style="margin-top:18px">
+  <h3>Audit</h3>
+  <table class="adm-table">
+    <thead><tr><th>When</th><th>Subscription</th><th>Action</th><th>Actor</th><th>Reason</th></tr></thead>
+    <tbody>
+      <?php $audit = $db ? $db->query('SELECT * FROM m_smartship_audit ORDER BY id DESC LIMIT 30') : null; if (!$audit || $audit->num_rows === 0): ?>
+        <tr><td colspan="5" class="adm-empty">No audit entries yet.</td></tr>
+      <?php else: while ($row = $audit->fetch_assoc()): ?>
+        <tr><td><?= esc($row['created_at']) ?></td><td>#<?= (int)$row['subscription_id'] ?></td><td><?= esc($row['action']) ?></td><td><?= esc($row['actor_type'].':'.$row['actor_id']) ?></td><td><?= esc($row['reason']) ?></td></tr>
+      <?php endwhile; endif; ?>
     </tbody>
   </table>
 </div>

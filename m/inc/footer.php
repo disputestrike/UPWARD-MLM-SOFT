@@ -1,23 +1,41 @@
+<?php
+/* Company name, address and the "Help" links come from admin Site settings (m/inc/content.php). */
+require_once __DIR__.'/content.php';
+$__companyName = company_setting('legal_name');
+$__companyAddress = company_setting('address');
+$__footerLinks = content_footer_links();
+?>
 <footer>
   <div class="wrap">
-    <div class="fg">
+    <?php if (storefront_enabled()): ?>
+    <form class="fsignup" id="footLead" novalidate>
+      <div><b>Routine tips and news by email</b><span>Occasional, useful, and one click to stop.</span></div>
+      <div class="fsignup-f">
+        <input type="email" id="footLeadEmail" placeholder="Your email" autocomplete="email" aria-label="Your email" required>
+        <button class="btn" type="submit">Subscribe</button>
+        <label><input type="checkbox" id="footLeadConsent"> I agree to receive Upward marketing email.</label>
+        <p id="footLeadMsg" role="status" aria-live="polite"></p>
+      </div>
+    </form>
+    <?php endif; ?>
+    <div class="fg<?= $__footerLinks ? ' fg5' : '' ?>">
       <div>
-        <div class="logo" style="color:#fff;margin-bottom:.6rem"><span class="sq" style="background:var(--clay)">&#9650;</span>UPWARD</div>
-        <p class="footer-tag">A full supplement collection designed to make everyday wellness easier to choose and easier to keep.</p>
-        <a class="footer-start" href="/m/index.php#bestsellers">Shop the product range <span aria-hidden="true">&rarr;</span></a>
+        <div class="logo" style="margin-bottom:.6rem"><svg class="sunburst" viewBox="0 0 40 40" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="20" y1="3.5" x2="20" y2="9"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(45 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(90 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(135 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(180 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(225 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(270 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(315 20 20)"/></g><circle cx="20" cy="20" r="5.6" fill="currentColor"/></svg><span class="wordmark" style="color:var(--ink);letter-spacing:0;text-transform:none;font-size:1.4rem">Upward</span></div>
+        <p class="footer-tag">Nine focused supplements. One job each, one standard in every country.</p>
+        <a class="footer-start" href="/m/index.php#bestsellers">Shop the line <span aria-hidden="true">&rarr;</span></a>
+        <p class="footer-company"><?= esc($__companyName) ?><?php if ($__companyAddress !== ''): ?><br><?= esc($__companyAddress) ?><?php endif; ?></p>
       </div>
       <div><h4>Shop</h4><ul>
         <li><a href="/m/shop.php">All products</a></li>
-        <li><a href="/m/index.php#bestsellers">Bestsellers</a></li>
-        <li><a href="/m/bundles.php">Targeted bundles</a></li>
-        <li><a href="/m/index.php#formats">Capsules, gummies &amp; powders</a></li>
+        <li><a href="/m/index.php#bestsellers">The line</a></li>
+        <li><a href="/m/bundles.php">Packs</a></li>
+        <li><a href="/m/quality.php">Quality &amp; lab reports</a></li>
+        <li><a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a></li>
       </ul></div>
       <div><h4>Shop by goal</h4><ul>
-        <li><a href="/m/index.php#goals">Daily foundations</a></li>
-        <li><a href="/m/index.php#goals">Energy &amp; hydration</a></li>
-        <li><a href="/m/index.php#goals">Focus</a></li>
-        <li><a href="/m/index.php#goals">Joints &amp; mobility</a></li>
-        <li><a href="/m/index.php#goals">Weight &amp; habits</a></li>
+        <?php foreach ($GLOBALS['GOAL_LABELS'] ?? [] as $__goalKey => $__goalLabel): ?>
+        <li><a href="/m/shop.php?goal=<?= esc($__goalKey) ?>"><?= esc($__goalLabel) ?></a></li>
+        <?php endforeach; ?>
       </ul></div>
       <div><h4>Programs &amp; brand</h4><ul>
         <li><a href="/m/challenges.php">Free accountability challenge</a></li>
@@ -25,14 +43,31 @@
         <li><a href="/m/story.php">Our Story</a></li>
         <?php @include_once __DIR__.'/partners.php'; if (function_exists('partner_program_enabled') && partner_program_enabled()): ?><li><a href="/m/refer.php">Approved partners</a></li><?php endif; ?>
         <?php if ($cu): ?><li><a href="<?= storefront_enabled()?'/m/account.php':'/m/challenge.php' ?>">My account</a></li><?php else: ?><li><a href="/m/challenge-access.php">Create free account</a></li><?php endif; ?>
-        <li><a href="/m/business-login.php">Distributor Business Center</a></li>
-        <li><a href="/m/legal.php?doc=shipping">Shipping</a></li>
-        <li><a href="/m/legal.php?doc=returns">Returns</a></li>
+        <li><a href="/m/business-login.php">Brand Partner Business Center</a></li>
       </ul></div>
+      <?php if ($__footerLinks): ?>
+      <div><h4>Help</h4><ul>
+        <?php foreach ($__footerLinks as $__link): ?>
+        <li><a href="<?= esc($__link['url']) ?>"><?= esc($__link['label']) ?></a></li>
+        <?php endforeach; ?>
+      </ul></div>
+      <?php endif; ?>
     </div>
-    <div class="fbot"><span>© <?= date('Y') ?> Upward Biotechnology International. All rights reserved. <span style="opacity:.7">*Not evaluated by the FDA.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping</a> · <a href="/m/legal.php?doc=returns" style="color:inherit">Returns</a> · <a href="#" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();return false;" style="color:inherit;opacity:.85">Cookie preferences</a></span></div>
+    <?php $__pickCountries = countries_all(true); $__pickCurrent = country_current(); $__pickPath = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+    if (count($__pickCountries) > 1): /* Where prices are shown for; set from location or sign-in, changeable here. */ ?>
+    <form class="mk-ship-to country-pick" method="get" action="<?= esc($__pickPath) ?>">
+      <?php foreach ($_GET as $__k => $__v) { if (!is_string($__k) || !is_string($__v) || in_array($__k, ['shop_country','ref'], true)) continue; ?><input type="hidden" name="<?= esc($__k) ?>" value="<?= esc($__v) ?>"><?php } ?>
+      <label for="shopCountry">Prices for</label>
+      <select id="shopCountry" name="shop_country" onchange="this.form.submit()">
+        <?php foreach ($__pickCountries as $__c): ?><option value="<?= esc($__c['country_code']) ?>"<?= $__c['country_code'] === $__pickCurrent['country_code'] ? ' selected' : '' ?>><?= esc($__c['name'].' ('.$__c['currency'].')') ?></option><?php endforeach; ?>
+      </select>
+      <noscript><button type="submit">Go</button></noscript>
+    </form>
+    <?php endif; ?>
+    <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved. <span style="opacity:.7">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <a href="#" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();return false;" style="color:inherit;opacity:.85">Cookie preferences</a></span></div>
   </div>
 </footer>
+<style>footer .footer-company{font-size:.84rem;margin-top:1rem;line-height:1.5}@media(min-width:981px){footer .fg.fg5{grid-template-columns:1.3fr 1fr 1fr 1fr 1fr}}</style>
 
 <?php if (concierge_enabled()): ?><a class="fab" href="/m/index.php#concierge">✦ Ask Upward</a><?php endif; ?>
 
@@ -43,6 +78,18 @@
     var n=document.querySelector('.nav'); if(!n)return;
     var open=n.classList.toggle('nav-open');
     h.setAttribute('aria-expanded',open?'true':'false');
+  });
+
+  /* Share buttons: the phone's share sheet where the browser has one, and Copy link everywhere. */
+  document.querySelectorAll('.share-native').forEach(function(b){ if(navigator.share) b.hidden=false; });
+  document.addEventListener('click',function(e){
+    var n=e.target.closest&&e.target.closest('.share-native');
+    if(n){ navigator.share({url:n.getAttribute('data-share-url'),text:n.getAttribute('data-share-text')}).catch(function(){}); return; }
+    var c=e.target.closest&&e.target.closest('.share-copy'); if(!c) return;
+    var text=c.getAttribute('data-copy-text'), label=c.textContent;
+    var done=function(){ c.textContent='Copied'; setTimeout(function(){ c.textContent=label; },1600); };
+    var legacy=function(){ var t=document.createElement('textarea'); t.value=text; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(x){} document.body.removeChild(t); if(ok) done(); else { c.textContent='Press and hold to copy'; window.prompt('Copy this link:',text); c.textContent=label; } };
+    if(navigator.clipboard&&window.isSecureContext){ navigator.clipboard.writeText(text).then(done,legacy); } else { legacy(); }
   });
 
   /* scroll-reveal animations */
@@ -58,10 +105,10 @@
 <div class="modal" id="leadModal" hidden>
   <div class="modal-card">
     <button class="modal-x" id="leadX" type="button" aria-label="Close">&times;</button>
-    <div class="modal-eyebrow">Welcome to Upward</div>
-    <h3 class="modal-h">Get Upward email</h3>
-    <p class="modal-p">Choose occasional Upward news, routine guidance, and approved offers. Unsubscribe anytime.</p>
-    <form id="leadForm" class="modal-form"><input id="leadEmail" type="email" placeholder="Enter your email" required><label style="display:flex;gap:.45rem;align-items:flex-start;font-size:.75rem;color:var(--gray)"><input id="leadConsent" type="checkbox" required> I agree to receive Upward marketing email.</label><button class="btn btn-clay" type="submit">Subscribe</button></form>
+    <div class="modal-eyebrow">Before you go</div>
+    <h3 class="modal-h">Get routine tips and news</h3>
+    <p class="modal-p">A few emails a month. Unsubscribe with one click.</p>
+    <form id="leadForm" class="modal-form"><input id="leadEmail" type="email" placeholder="Enter your email" required><label style="display:flex;gap:.45rem;align-items:flex-start;font-size:.75rem;color:var(--gray)"><input id="leadConsent" type="checkbox" required> I agree to receive Upward marketing email.</label><button class="btn" type="submit">Subscribe</button></form>
     <div id="leadMsg" class="modal-msg"></div>
     <button class="modal-no" id="leadNo" type="button">No thanks</button>
   </div>
@@ -78,7 +125,7 @@
     function mark(){try{localStorage.setItem(KEY,Date.now());}catch(e){}}
     function open(){ if(seen()) return; m.hidden=false; requestAnimationFrame(function(){m.classList.add('in');}); }
     function close(){ m.classList.remove('in'); setTimeout(function(){m.hidden=true;},250); mark(); }
-    var t=setTimeout(open,6500);
+    var t=0;   /* exit intent only: no popup while someone is still reading (the footer form is always there) */
     document.addEventListener('mouseout',function(e){ if(e.clientY<=0 && !e.relatedTarget && !seen()){ clearTimeout(t); open(); } });
     document.getElementById('leadX').onclick=close;
     document.getElementById('leadNo').onclick=close;
@@ -88,21 +135,9 @@
       msg.textContent='…'; msg.className='modal-msg';
       fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'popup',marketing_consent:document.getElementById('leadConsent').checked?1:0})})
         .then(function(r){return r.json();})
-        .then(function(d){ if(d.ok){ msg.innerHTML='✓ '+d.message; msg.className='modal-msg ok'; mark(); setTimeout(close,2400);} else { msg.textContent=d.error||'Something went wrong.'; msg.className='modal-msg err'; } })
+        .then(function(d){ if(d.ok){ msg.innerHTML='✓ '+d.message; msg.className='modal-msg ok'; mark(); try{ if(window.upwEvent) upwEvent('Lead',{source:'popup'}); }catch(_){ } setTimeout(close,2400);} else { msg.textContent=d.error||'Something went wrong.'; msg.className='modal-msg err'; } })
         .catch(function(){ msg.textContent='Network error — please try again.'; msg.className='modal-msg err'; });
     });
-  }
-  /* social-proof toasts — OFF by default; opt-in only via window.UPW_SOCIALPROOF===true (these names/orders are illustrative, not real transactions) */
-  var wrap=document.getElementById('toastWrap');
-  if(wrap && window.UPW_SOCIALPROOF===true){
-    var people=['Sarah in TX','Marcus in FL','Aisha in NY','Diego in CA','Emma in WA','Joel in GA','Priya in NJ','Ben in CO','Lena in IL'];
-    var prods=['Thrive Advance Multivitamin','PB-30 Probiotics','Therma-Slim','Onfire with MCT','30-Day RESET Bundle','Restore Joint Care','Se-Rene Adaptogen'];
-    function r(a){return a[Math.floor(Math.random()*a.length)];}
-    function pop(){ var el=document.createElement('div'); el.className='toast';
-      el.innerHTML='<div class="t-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#15573e" stroke-width="2"><path d="M3 4h2l2 12h10l2-8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></div><div><b>'+r(people)+'</b> just ordered<br><span>'+r(prods)+' · '+(Math.floor(Math.random()*40)+2)+' min ago</span></div>';
-      wrap.appendChild(el); requestAnimationFrame(function(){el.classList.add('in');});
-      setTimeout(function(){el.classList.remove('in'); setTimeout(function(){el.remove();},420);},4800); }
-    setTimeout(function(){ pop(); setInterval(pop,13000); }, 9000);
   }
 })();
 </script>
@@ -126,6 +161,18 @@
   var a=document.getElementById('ckAccept'), d=document.getElementById('ckDecline');
   if(a) a.onclick=function(){done('accepted');};
   if(d) d.onclick=function(){done('declined');};
+  /* footer email signup: explicit consent, same endpoint as the popup */
+  var fl=document.getElementById('footLead');
+  if(fl) fl.addEventListener('submit',function(e){ e.preventDefault();
+    var em=document.getElementById('footLeadEmail').value.trim(), ok=document.getElementById('footLeadConsent').checked, msg=document.getElementById('footLeadMsg');
+    if(!em){ msg.textContent='Enter your email address.'; msg.className='err'; return; }
+    if(!ok){ msg.textContent='Tick the box to confirm you want Upward email.'; msg.className='err'; return; }
+    msg.textContent='…'; msg.className='';
+    fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'footer',marketing_consent:1})})
+      .then(function(r){return r.json();})
+      .then(function(d){ if(d.ok){ msg.textContent='Thanks. You are subscribed.'; msg.className='ok'; fl.reset(); try{ if(window.upwEvent) upwEvent('Lead',{source:'footer'}); }catch(_){ } } else { msg.textContent=d.error||'Something went wrong. Please try again.'; msg.className='err'; } })
+      .catch(function(){ msg.textContent='Something went wrong. Please try again.'; msg.className='err'; });
+  });
   /* AddToCart analytics event — fire when an add-to-bag link is clicked */
   document.addEventListener('click',function(e){ var el=e.target.closest&&e.target.closest('a[href*="/m/add.php?id="]'); if(el){ try{ if(window.upwTrack) upwTrack('AddToCart',{}); if(window.upwEvent) upwEvent('AddToCart',{}); }catch(_){ } } });
 })();

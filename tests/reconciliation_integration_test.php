@@ -175,7 +175,7 @@ reconciliation_check('partial refund reconciles', ($partialResult['action'] ?? '
 reconciliation_check(
     'partial refund records proportional commission and volume reversals',
     abs((float)reconciliation_scalar($db, "SELECT SUM(commissionable_sales) FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."'") - 14.98) < 0.001
-      && abs((float)reconciliation_scalar($db, "SELECT SUM(bv) FROM m_volume_events WHERE source_participant_id LIKE 'EMAIL-%'") - 52.4825) < 0.0001
+      && abs((float)reconciliation_scalar($db, "SELECT SUM(bv) FROM m_volume_events WHERE source_participant_id LIKE 'EMAIL-%' AND source_event_ref IN (SELECT event_ref FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."')") - 52.4825) < 0.0001
 );
 reconciliation_check(
     'partial refund does not restock a retained order',
@@ -193,7 +193,7 @@ reconciliation_check('a second partial refund remains partial', ($secondPartialR
 reconciliation_check(
     'sequential partial refunds reverse original proportional BV without geometric under-reversal',
     abs((float)reconciliation_scalar($db, "SELECT SUM(commissionable_sales) FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."'") - 9.98) < 0.001
-      && abs((float)reconciliation_scalar($db, "SELECT SUM(bv) FROM m_volume_events WHERE source_participant_id LIKE 'EMAIL-%'") - 34.9650) < 0.0001
+      && abs((float)reconciliation_scalar($db, "SELECT SUM(bv) FROM m_volume_events WHERE source_participant_id LIKE 'EMAIL-%' AND source_event_ref IN (SELECT event_ref FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."')") - 34.9650) < 0.0001
 );
 
 $full = reconciliation_refund_resource('PAYPAL-REFUND-0003', $providerOrderId, $captureId, '9.98');
@@ -216,7 +216,7 @@ reconciliation_check(
 reconciliation_check(
     'full refund leaves zero commissionable sales and zero volume',
     abs((float)reconciliation_scalar($db, "SELECT SUM(commissionable_sales) FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."'")) < 0.001
-      && abs((float)reconciliation_scalar($db, "SELECT SUM(bv) FROM m_volume_events WHERE source_participant_id LIKE 'EMAIL-%'")) < 0.001
+      && abs((float)reconciliation_scalar($db, "SELECT SUM(bv) FROM m_volume_events WHERE source_participant_id LIKE 'EMAIL-%' AND source_event_ref IN (SELECT event_ref FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."')")) < 0.001
 );
 
 $duplicateResult = payment_reconcile_refund(

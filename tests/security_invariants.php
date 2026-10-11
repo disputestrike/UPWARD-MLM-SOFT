@@ -121,9 +121,18 @@ invariant('partner earnings never mutate inherited MLM wallets', strpos($commiss
 invariant('partner earnings use immutable events and atomic balance projection', strpos($migration006, 'm_partner_ledger') !== false && strpos($migration006, 'm_partner_balances') !== false && strpos($commission, 'FOR UPDATE') !== false && strpos($commission, 'liability_delta') !== false);
 invariant('payout completion requires two named operators and provider evidence', strpos($commission, 'payout_maker_checker_blocked') !== false && strpos($commission, 'payout_provider_reference_required') !== false && strpos($payoutsAdmin, "admin_role_allows(['finance','admin'])") !== false);
 invariant('release readiness is read-only and separates evidence from activation', strpos($readinessAdmin, "REQUEST_METHOD") === false && strpos($readinessAdmin, 'Evidence and activation are separate') !== false);
-invariant('modern customer admin cannot mutate legacy wallets or genealogy', strpos($customersAdmin, "REQUEST_METHOD") === false && strpos($customersAdmin, 'guest_e_wallet') === false && strpos($customersAdmin, 'ref_id') === false);
+/* Customer editing lives in the members library (customer_admin_*): it may change CRM name, admin
+   phone/notes and the storefront login's name/phone/enabled flag, never wallets or genealogy. */
+preg_match_all('/function customer_admin_\w+\(.*?\n}\n/s', contents($root, 'm/inc/members.php'), $customerAdminFns);
+$customerAdminCode = $customersAdmin."\n".implode("\n", $customerAdminFns[0] ?? []);
+invariant('modern customer admin cannot mutate legacy wallets or genealogy', count($customerAdminFns[0] ?? []) > 0 && strpos($customersAdmin, "REQUEST_METHOD") === false
+    && preg_match('/e_wallet|ref_id|m_sponsor_relationships|m_binary_positions|m_binary_closure|matrix_downline|m_compensation_balances/i', $customerAdminCode) === 0);
 invariant('partner applications require exact self-acceptance and never auto-approve', strpos($partnerApplication, 'terms_accept') !== false && strpos($partnerApplication, 'disclosure_accept') !== false && strpos($partners, "status='applied'") !== false && strpos($partners, 'PARTNER_APPROVAL_REF') !== false);
-invariant('subscription pricing and shipping have no hard-coded commercial defaults', strpos($orders, '0.20') === false && strpos($orders, '6.95') === false && strpos($orders, 'subscription_discount_rate()') !== false && strpos($orders, 'shipping_for_subtotal') !== false);
+/* Channel discounts are admin settings (Pricing page, audited); orders price every line through price_unit(). */
+$pricingLib = contents($root, 'm/inc/pricing.php');
+invariant('subscription pricing and shipping have no hard-coded commercial defaults', strpos($orders, '0.20') === false && strpos($orders, '6.95') === false
+    && strpos($orders, 'price_unit(') !== false && strpos($orders, 'shipping_for_subtotal') !== false
+    && strpos($pricingLib, "setting_float(\$key") !== false && strpos($pricingLib, 'pricing.customer_smartship_discount_percent') !== false);
 invariant('legacy canned promo codes are removed from cart mutation and math', strpos($orders, 'WELCOME10') === false && strpos($addToCart, 'WELCOME10') === false && strpos($orders, 'promotions_enabled()') !== false);
 invariant('missing product inventory fails closed', strpos($productPage, "\$p['qty'] ?? 0") !== false);
 invariant('admin requires a password hash', strpos($admin, 'ADMIN_PASSWORD_HASH') !== false && strpos($admin, 'password_verify') !== false);
@@ -161,6 +170,11 @@ invariant('launch consent evidence stores a one-way IP hash', strpos($launch, "h
 invariant('canonical root loads the complete modern storefront', strpos($publicIndex, "require __DIR__.'/m/index.php'") !== false);
 invariant('public homepage contains no pilot positioning', stripos($publicIndex, 'pilot') === false && stripos(contents($root, 'm/index.php'), 'pilot') === false);
 invariant('legacy launch intake still requires affirmative email consent if reused', strpos($launch, "marketing_consent") !== false);
+$mailerSource = contents($root, 'm/inc/mailer.php');
+$transactionalList = substr($mailerSource, (int)strpos($mailerSource, 'function mail_is_transactional'), 900);
+invariant('Business Center activation email is transactional, not marketing', strpos($transactionalList, "'business_claim'") !== false);
+invariant('duplicate compensation check looks for the sale event the engine writes', strpos(contents($root, 'm/inc/reconciliation.php'), "event_type='product_sale' GROUP BY order_ref") !== false && strpos(contents($root, 'm/inc/compensation.php'), "'product_sale'") !== false);
+invariant('catalog digest excludes live stock so a sale never unpublishes a product', strpos(substr(contents($root, 'm/inc/lib.php'), (int)strpos(contents($root, 'm/inc/lib.php'), 'function catalog_product_digest'), 700), "'qty'") === false);
 
 echo $fails === 0 ? "\nSECURITY INVARIANTS PASS\n" : "\n{$fails} SECURITY INVARIANT FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

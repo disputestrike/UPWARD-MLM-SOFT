@@ -16,7 +16,7 @@ $checkins=challenge_checkins($enrollment['id']);$today=$checkins[$day]??[];
 $completed=0;foreach($checkins as $c)if((int)$c['completion_percent']>=70)$completed++;
 $percent=(int)round(($completed/max(1,(int)$enrollment['duration_days']))*100);
 $products=json_decode((string)($today['product_routine_json']??'[]'),true)?:[];
-require __DIR__.'/inc/header.php';challenge_dashboard_open($enrollment,'today');
+require_once __DIR__.'/inc/header.php';challenge_dashboard_open($enrollment,'today');
 ?>
 <div class="ch-top">
   <div><div class="ch-eyebrow" style="color:var(--ch-orange)"><?=esc($enrollment['cohort_title'])?></div><h1>Day <?= $day ?>: show up as you are.</h1><p>Progress comes from returning, not from making every day perfect.</p></div>
@@ -27,7 +27,7 @@ require __DIR__.'/inc/header.php';challenge_dashboard_open($enrollment,'today');
 <div class="ch-grid">
   <div>
     <section class="ch-card">
-      <div style="display:flex;justify-content:space-between;gap:15px;align-items:start"><div><h2>Daily Guide</h2><p class="ch-muted">Log what happened. Meal notes can be short—“chicken, greens, brown rice” is enough.</p></div><b style="font:600 1.4rem Fraunces,serif;color:var(--ch-orange)"><?= (int)($today['completion_percent']??0) ?>%</b></div>
+      <div style="display:flex;justify-content:space-between;gap:15px;align-items:start"><div><h2>Daily Guide</h2><p class="ch-muted">Log what happened. Meal notes can be short—“chicken, greens, brown rice” is enough.</p></div><b style="font:600 1.4rem var(--font);color:var(--ch-orange)"><?= (int)($today['completion_percent']??0) ?>%</b></div>
       <form method="post" style="margin-top:22px">
         <input type="hidden" name="csrf" value="<?=csrf_token()?>"><input type="hidden" name="e" value="<?=esc($enrollment['enrollment_ref'])?>"><input type="hidden" name="challenge_day" value="<?=$day?>">
         <div class="ch-form-grid">
@@ -56,4 +56,4 @@ require __DIR__.'/inc/header.php';challenge_dashboard_open($enrollment,'today');
     <div class="ch-disclosure">This tracker is for education and accountability. It does not set a medical diet, water prescription, exercise prescription, or product recommendation.</div>
   </aside>
 </div>
-<?php challenge_dashboard_close();require __DIR__.'/inc/footer.php';?>
+<?php challenge_dashboard_close();require_once __DIR__.'/inc/footer.php';?>

@@ -4,8 +4,8 @@ require_once __DIR__.'/inc.php';
 admin_guard();
 
 $capturedOrders = (int)a_scalar("SELECT COUNT(*) FROM m_orders WHERE payment_status='captured' AND amount_captured>0");
-$capturedRevenue = (float)a_scalar("SELECT COALESCE(SUM(amount_captured),0) FROM m_orders WHERE payment_status='captured'");
-$refunds = (float)a_scalar("SELECT COALESCE(SUM(amount_refunded),0) FROM m_orders");
+$capturedRevenue = (float)a_scalar("SELECT COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) FROM m_orders WHERE payment_status='captured'");
+$refunds = (float)a_scalar("SELECT COALESCE(SUM(amount_refunded/NULLIF(sales_rate,0)),0) FROM m_orders");
 $marketable = (int)a_scalar("SELECT COUNT(*) FROM m_crm_contacts WHERE consent_status='granted' AND suppressed=0");
 $customers = (int)a_scalar("SELECT COUNT(*) FROM m_crm_contacts WHERE paid_order_count>0");
 $emailQueued = (int)a_scalar("SELECT COUNT(*) FROM m_email_queue WHERE status IN ('queued','processing')");
@@ -37,12 +37,15 @@ $secondPurchaseRate = $eligible > 0 ? 100 * $repeated / $eligible : 0.0;
 $recent = a_rows("SELECT ref,total,currency,payment_status,status,created_at
   FROM m_orders ORDER BY id DESC LIMIT 8");
 $channels = a_rows("SELECT COALESCE(NULLIF(utm_source,''),'direct') source,
-    COUNT(*) orders,COALESCE(SUM(amount_captured),0) revenue
+    COUNT(*) orders,COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) revenue
   FROM m_orders WHERE payment_status='captured'
   GROUP BY COALESCE(NULLIF(utm_source,''),'direct') ORDER BY revenue DESC LIMIT 8");
 $journeys = a_rows("SELECT program_key,program_version,status,COUNT(*) contacts
   FROM m_lifecycle_enrollments GROUP BY program_key,program_version,status
   ORDER BY program_key,program_version,status");
+$dbDash = db();
+$lowStock = $dbDash ? array_slice(stock_low_items($dbDash), 0, 8) : [];
+$salesCountry = $dbDash ? report_rows($dbDash, 'sales-country', ['from'=>date('Y-m-d', strtotime('-29 days')), 'to'=>date('Y-m-d')]) : [];
 
 function dcard($label,$value,$sub=''){
   echo '<div class="dstat"><div class="dlab">'.esc($label).'</div><div class="dval">'.$value.'</div>'
@@ -56,7 +59,7 @@ admin_pagehead('Plan A dashboard','One audience, one evidence gate, one primary 
 <div class="dgrid">
   <?php dcard('60-day second purchase', number_format($secondPurchaseRate,1).'%', $repeated.' of '.$eligible.' eligible customers · internal scale gate 35%'); ?>
   <?php dcard('Captured orders', number_format($capturedOrders)); ?>
-  <?php dcard('Captured revenue', money($capturedRevenue)); ?>
+  <?php dcard('Captured revenue (US$ value)', money($capturedRevenue)); ?>
   <?php dcard('Refunded', money($refunds)); ?>
   <?php dcard('Marketable contacts', number_format($marketable), $customers.' captured-order customers'); ?>
   <?php dcard('Email outbox', number_format($emailQueued), $emailFailed.' terminal failures'); ?>
@@ -86,6 +89,25 @@ admin_pagehead('Plan A dashboard','One audience, one evidence gate, one primary 
       <?php if ($channels): foreach ($channels as $channel): ?><tr>
         <td><?= esc($channel['source']) ?></td><td><?= number_format((int)$channel['orders']) ?></td><td><?= money($channel['revenue']) ?></td>
       </tr><?php endforeach; else: ?><tr><td colspan="3">No captured channel data.</td></tr><?php endif; ?>
+    </table>
+  </div>
+</div>
+
+<div class="dcols">
+  <div class="dpanel">
+    <h3>Low-stock alert</h3>
+    <table class="dtable"><tr><th>Product</th><th>SKU</th><th>Qty</th></tr>
+      <?php if ($lowStock): foreach ($lowStock as $item): ?><tr>
+        <td><?= esc($item['product_name']) ?></td><td><?= esc($item['sku'] ?? '') ?></td><td><?= (int)$item['qty'] ?></td>
+      </tr><?php endforeach; else: ?><tr><td colspan="3">No products are under the stock threshold.</td></tr><?php endif; ?>
+    </table>
+  </div>
+  <div class="dpanel">
+    <h3>Sales by country (30 days)</h3>
+    <table class="dtable"><tr><th>Country</th><th>Orders</th><th>Currency</th><th>Total</th></tr>
+      <?php if ($salesCountry): foreach (array_slice($salesCountry,0,8) as $row): ?><tr>
+        <td><?= esc($row['country_code']) ?></td><td><?= number_format((int)$row['orders']) ?></td><td><?= esc($row['currency']) ?></td><td><?= money_in((float)$row['gross_total'], $row['currency']) ?></td>
+      </tr><?php endforeach; else: ?><tr><td colspan="4">No captured sales in the last 30 days.</td></tr><?php endif; ?>
     </table>
   </div>
 </div>

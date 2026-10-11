@@ -40,7 +40,7 @@ $joinUrl = '/m/challenge-enroll.php?challenge='.rawurlencode($program['slug']);
 $day = (int)$program['preview_day'];
 $duration = (int)$program['duration'];
 
-require __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/header.php';
 ?>
 <main class="ch-shell ch-preview-page">
   <section class="ch-preview-hero">
@@ -395,4 +395,4 @@ require __DIR__.'/inc/header.php';
   openPanel('today',false);
 })();
 </script>
-<?php require __DIR__.'/inc/footer.php'; ?>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

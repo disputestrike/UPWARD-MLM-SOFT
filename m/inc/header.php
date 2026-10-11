@@ -15,7 +15,8 @@ $PTITLE = $PTITLE ?? '';
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= $PTITLE ? esc($PTITLE).' · ' : '' ?>Upward Biotechnology International</title>
+<?php $__legalName = function_exists('company_setting') ? company_setting('legal_name', 'Upward International LLC') : 'Upward International LLC'; ?>
+<title><?= $PTITLE ? esc($PTITLE).' · ' : '' ?><?= esc($__legalName) ?></title>
 <?php
 $__base = rtrim(trim((string)(getenv('APP_URL') ?: '')), '/');
 if ($__base === '' && !app_is_production()) $__base = 'http://localhost:8080';
@@ -24,40 +25,67 @@ $__scheme = (string)($__parts['scheme'] ?? 'https');
 $__host = (string)($__parts['host'] ?? 'upward.invalid');
 $__path = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
 $__url = $__base !== '' ? $__base.$__path : 'https://upward.invalid'.$__path;
-$__desc = isset($PDESC) ? $PDESC : 'Explore Upward supplements for everyday wellness, including capsules, gummies, powders, and targeted product bundles.';
+$__desc = isset($PDESC) ? $PDESC : 'Upward makes nine focused supplements, one job each, to one standard in every country.';
 ?>
 <meta name="description" content="<?= esc($__desc) ?>">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="<?= esc(strtok($__url,'?')) ?>">
 <meta name="robots" content="index,follow">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward — Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__url) ?>"><meta property="og:image" content="<?= esc($__scheme.'://'.$__host.'/m/assets/catalog/master-bundle.png') ?>">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward — Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__url) ?>"><?php /* Link previews (WhatsApp, Facebook, X): a page can set $OG_IMAGE (a product photo); the challenge pages
+   keep their own photo; everything else shows the Upward brand card. */
+$__ogPath = !empty($OG_IMAGE) ? (string)$OG_IMAGE : ((($ACTIVE ?? '') === 'challenges' || strncmp(basename((string)parse_url($__path, PHP_URL_PATH)), 'challenge', 9) === 0) ? '/m/assets/challenge-accountability-hero.webp' : '/m/assets/og-upward.png');
+$__ogUrl = preg_match('~^https?://~i', $__ogPath) ? $__ogPath : $__scheme.'://'.$__host.$__ogPath; ?>
+<meta property="og:image" content="<?= esc($__ogUrl) ?>"><meta property="og:image:alt" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: nine supplements, one job each') ?>">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,wght@0,400;0,600;0,700;0,800;1,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/m/inc/theme.css?v=<?= @filemtime(__DIR__.'/theme.css') ?>">
 <link rel="stylesheet" href="/m/inc/storefront-v2.css?v=<?= @filemtime(__DIR__.'/storefront-v2.css') ?>">
 <link rel="stylesheet" href="/m/inc/storefront-v3.css?v=<?= @filemtime(__DIR__.'/storefront-v3.css') ?>">
+<link rel="stylesheet" href="/m/inc/market.css?v=<?= @filemtime(__DIR__.'/market.css') ?>">
 <?php if (!empty($EXTRA_CSS)): ?><link rel="stylesheet" href="<?= esc($EXTRA_CSS) ?>"><?php endif; ?>
 <script defer src="/m/inc/events.js?v=1"></script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Upward Biotechnology International","alternateName":"Upward","url":"<?= esc($__scheme.'://'.$__host.'/') ?>","logo":"<?= esc($__scheme.'://'.$__host.'/favicon.svg') ?>","slogan":"Feel the Lift"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":<?= json_encode($__legalName, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>,"alternateName":"Upward","url":"<?= esc($__scheme.'://'.$__host.'/') ?>","logo":"<?= esc($__scheme.'://'.$__host.'/favicon.svg') ?>","slogan":"Feel the Lift"}</script>
 <?php @include __DIR__.'/analytics.php'; /* GA4 + Meta Pixel (gated on consent + env) */ ?>
 </head>
 <body>
-<?php @include_once __DIR__.'/offers.php'; $__promo = function_exists('active_promo') ? active_promo() : null; ?>
-<?php if ($__promo && storefront_enabled()): ?>
-<div class="promo">&#10024; <?= esc($__promo['label']) ?> &nbsp;&#8226;&nbsp; USE CODE <b><?= esc(strtoupper($__promo['code'])) ?></b> AT CHECKOUT</div>
-<?php else: ?>
-<div class="promo">SUPPLEMENTS FOR REAL LIFE &nbsp;&#8226;&nbsp; SHOP BY GOAL &nbsp;&#8226;&nbsp; FREE CHALLENGE OPTIONAL</div>
-<?php endif; ?>
-<?php @include_once __DIR__.'/partners.php'; $__amb = function_exists('partner_friend_discount_percent') ? partner_friend_discount_percent() : 0;
-if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_profile_for_candidate($_SESSION['mref'])): ?>
-<div class="promo" style="background:var(--forest);color:#fff">&#127873; A friend sent you &mdash; your <b><?= $__amb ?>% welcome discount</b> applies automatically at checkout.</div>
-<?php endif; ?>
-<header>
-  <div class="wrap bar">
-    <a href="/m/index.php" class="logo">
+<?php @include_once __DIR__.'/offers.php'; $__promo = function_exists('active_promo') ? active_promo() : null;
+@include_once __DIR__.'/partners.php'; $__amb = function_exists('partner_friend_discount_percent') ? partner_friend_discount_percent() : 0;
+$__countries = countries_all(true); $__shopCountry = country_current();
+$__freeShip = (storefront_enabled() && function_exists('pricing_free_shipping_threshold')) ? pricing_free_shipping_threshold($__shopCountry) : null;
+$__acctHref = $businessPerson ? '/m/distributor.php' : ($ACTIVE==='business' ? '/m/business-login.php' : ($cu ? (storefront_enabled()?'/m/account.php':'/m/challenge.php') : (storefront_enabled()?'/m/login.php':'/m/challenge-access.php')));
+$__acctLabel = $businessPerson ? 'Business Center' : ($cu ? 'Hi, '.($cu['first_name'] ?: $cu['username']) : 'Sign in');
+$__goalShort = ['pressure'=>'Blood Pressure','sugar'=>'Blood Sugar','heart'=>'Heart','cellular'=>'Antioxidant','urinary'=>'Urinary','men'=>"Men's Vitality",'cleanse'=>'Cleanse','daily'=>'Daily Nutrition','metabolism'=>'Energy'];
+$__onShop = ($__path === '/m/shop.php');
+$__curGoal = ($__onShop && is_string($_GET['goal'] ?? null)) ? preg_replace('/[^a-z]/', '', strtolower($_GET['goal'])) : '';
+$__tag = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>';
+$__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg>'; ?>
+<div class="mk-strip"><div class="wrap mk-strip-in">
+  <?php if ($__promo && storefront_enabled()): ?>
+    <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span><?= esc($__promo['label']) ?> &middot; code <b><?= esc(strtoupper($__promo['code'])) ?></b></span><span aria-hidden="true">&rsaquo;</span></a>
+  <?php else: ?>
+    <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span>Nine formulas, one job each</span><span aria-hidden="true">&rsaquo;</span></a>
+  <?php endif; ?>
+  <?php $__mb = money_back_line(); if ($__mb !== ''): ?>
+  <a class="mk-strip-link" href="/m/legal.php?doc=returns"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><?= esc($__mb) ?></span><span aria-hidden="true">&rsaquo;</span></a>
+  <?php else: ?>
+  <a class="mk-strip-link" href="/m/bundles.php"><?= $__tag ?><span>Packs: the line together</span><span aria-hidden="true">&rsaquo;</span></a>
+  <?php endif; ?>
+  <?php if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_profile_for_candidate($_SESSION['mref'])): ?>
+    <span class="mk-gift">A friend sent you: your <b><?= $__amb ?>% welcome discount</b> applies at checkout</span>
+  <?php endif; ?>
+  <span class="mk-strip-end">
+    <?php if (pricing_partner_person()): ?><span class="mk-tag">Brand Partner prices</span><?php endif; ?>
+    <?php if ($__freeShip): ?><span class="mk-ship"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11v9H3zM14 9h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg>Free shipping over <?= esc(money_in((float)$__freeShip, (string)$__shopCountry['currency'])) ?></span><?php endif; ?>
+    <?php if ($businessPerson): ?><span class="mk-who"><a href="/m/distributor.php"><?= esc($businessPerson['legacy_distributor_id']) ?></a> &middot; <a href="/m/logout.php">Sign out</a></span>
+    <?php elseif ($cu): ?><span class="mk-who"><a href="/m/logout.php">Sign out</a></span><?php endif; ?>
+  </span>
+</div></div>
+<header class="mk-head">
+  <div class="mk-band"><div class="wrap mk-bar">
+    <a href="/m/index.php" class="logo mk-logo" aria-label="Upward home">
       <svg class="sunburst" viewBox="0 0 40 40" aria-hidden="true">
-        <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
           <line x1="20" y1="3.5" x2="20" y2="9"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(30 20 20)"/>
           <line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(60 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(90 20 20)"/>
           <line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(120 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(150 20 20)"/>
@@ -65,41 +93,31 @@ if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_p
           <line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(240 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(270 20 20)"/>
           <line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(300 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(330 20 20)"/>
         </g>
-        <circle cx="20" cy="20" r="5.4" fill="currentColor"/>
+        <circle cx="20" cy="20" r="5.6" fill="currentColor"/>
       </svg>
-      <span class="wordmark">UPWARD<small>FEEL THE LIFT</small></span>
+      <span class="wordmark">Upward<small>Feel the Lift</small></span>
     </a>
-    <nav class="nav">
-      <a href="/m/shop.php" class="<?= $ACTIVE==='shop'?'on':'' ?>">Shop All</a>
-      <a href="/m/index.php#bestsellers">Bestsellers</a>
-      <a href="/m/index.php#goals">Shop by Goal</a>
-      <a href="/m/bundles.php" class="<?= $ACTIVE==='bundles'?'on':'' ?>">Bundles</a>
-      <a href="/m/challenges.php" class="<?= $ACTIVE==='challenges'?'on':'' ?>">Challenge</a>
-      <a href="/m/story.php" class="<?= $ACTIVE==='story'?'on':'' ?>">Our Story</a>
-    </nav>
-    <div class="hicons">
-      <a href="/m/shop.php" title="Search"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6"/><path d="M20 20l-5-5"/></svg></a>
-      <?php if (storefront_enabled() || function_exists('challenges_enabled')): ?>
-        <a href="<?= $businessPerson?'/m/distributor.php':($ACTIVE==='business'?'/m/business-login.php':($cu ? (storefront_enabled()?'/m/account.php':'/m/challenge.php') : (storefront_enabled()?'/m/login.php':'/m/challenge-access.php'))) ?>" title="<?= ($cu||$businessPerson) ? 'My account' : 'Sign in' ?>"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="6" r="4"/><path d="M3 19c0-4 3.5-6 7-6s7 2 7 6"/></svg></a>
-      <?php endif; ?>
-      <?php if (storefront_enabled()): ?>
-        <a href="/m/cart.php" class="cart" title="Cart"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2 12h10l2-8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><b id="cartCount"><?= (int)$cartCount ?></b></a>
-      <?php endif; ?>
-      <button class="hamb" type="button" aria-label="Open navigation" aria-expanded="false"><svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h18M4 13h18M4 19h18"/></svg></button>
-    </div>
-  </div>
-  <div class="subbar"><div class="wrap">
-    <span><a href="/m/index.php#formats">Capsules &middot; Gummies &middot; Powders &middot; Targeted bundles</a></span>
-    <?php if ($businessPerson): ?>
-      <span>Business Center &nbsp;&#183;&nbsp; <a href="/m/distributor.php"><?= esc($businessPerson['legacy_distributor_id']) ?></a> &nbsp;|&nbsp; <a href="/m/logout.php">Sign out</a></span>
-    <?php elseif ($cu): ?>
-      <span>Hi, <?= esc($cu['first_name'] ?: $cu['username']) ?> &nbsp;&#183;&nbsp; <a href="<?= storefront_enabled()?'/m/account.php':'/m/challenge.php' ?>">My account</a> &nbsp;|&nbsp; <a href="/m/logout.php">Sign out</a></span>
-    <?php elseif (function_exists('challenges_enabled') && challenges_enabled()): ?>
-      <span><a href="/m/challenge-preview.php">Free accountability challenge available &rarr;</a></span>
-    <?php elseif (storefront_enabled()): ?>
-      <span><a href="/m/login.php">Sign in</a> &nbsp;|&nbsp; <a href="/m/register.php">Create account</a></span>
-    <?php else: ?>
-      <span><a href="/m/index.php#bestsellers">Explore the Upward range &rarr;</a></span>
+    <form class="mk-search" action="/m/shop.php" method="get" role="search">
+      <label class="mk-sr" for="mkq">Search Upward</label>
+      <input id="mkq" name="q" type="search" placeholder="Search Upward" value="<?= esc($__onShop && is_string($_GET['q'] ?? null) ? mb_substr(mb_scrub($_GET['q'], 'UTF-8'), 0, 80) : '') ?>" autocomplete="off">
+      <button type="submit" aria-label="Search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+    </form>
+    <?php /* No country badge up here: the site reads as one global brand. Prices follow the visitor's
+       location (or a partner's own country once signed in); the picker lives in the footer. */ ?>
+    <?php if (storefront_enabled() || function_exists('challenges_enabled')): ?>
+      <a class="mk-acct" href="<?= esc($__acctHref) ?>"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span><?= esc($__acctLabel) ?></span></a>
+    <?php endif; ?>
+    <?php if (storefront_enabled()): ?>
+      <a href="/m/cart.php" class="mk-cart cart" aria-label="Bag, <?= (int)$cartCount ?> items"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h3l2.4 11.2a1 1 0 0 0 1 .8h9.3a1 1 0 0 0 1-.8L21 7H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg><b id="cartCount"><?= (int)$cartCount ?></b></a>
     <?php endif; ?>
   </div></div>
+  <nav class="mk-cats" aria-label="Shop by goal"><div class="wrap mk-cats-in">
+    <a href="/m/shop.php" class="<?= $__onShop && $__curGoal==='' ? 'on' : '' ?>">Shop All</a>
+    <?php foreach ($__goalShort as $__gk => $__gl): ?><a href="/m/shop.php?goal=<?= esc($__gk) ?>" class="<?= $__curGoal===$__gk ? 'on' : '' ?>"><?= esc($__gl) ?></a><?php endforeach; ?>
+    <span class="mk-cats-sep" aria-hidden="true"></span>
+    <a href="/m/bundles.php" class="mk-hot<?= $ACTIVE==='bundles'?' on':'' ?>">Packs</a>
+    <a href="/m/challenges.php" class="mk-em<?= $ACTIVE==='challenges'?' on':'' ?>">Challenge</a>
+    <a href="/m/story.php" class="mk-green<?= $ACTIVE==='story'?' on':'' ?>">Our Story</a>
+  </div></nav>
 </header>
+<?php if (($ACTIVE ?? '') === 'home' && function_exists('content_site_banner_html')) echo content_site_banner_html(); ?>

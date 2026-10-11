@@ -4,8 +4,8 @@
    - Inserts into m_events (source='web'), attaching the logged-in email when known.
    - Forwards to Meta CAPI with the SAME event_id (browser de-dup) when env is set.
    Always returns JSON {ok,event_id}; never errors the page (200 even on bad input). */
-require __DIR__.'/inc/auth.php';        // db(), current_user(), session
-require __DIR__.'/inc/track_php.php';   // events_db(), capi_forward(), track_insert(), track_event_id()
+require_once __DIR__.'/inc/auth.php';        // db(), current_user(), session
+require_once __DIR__.'/inc/track_php.php';   // events_db(), capi_forward(), track_insert(), track_event_id()
 /* Brand, story, and challenge pages remain public while transactional commerce
    is paused, so consented first-party analytics cannot depend on the storefront
    checkout gate. This endpoint is still consent-, rate-, origin-, and size-gated. */

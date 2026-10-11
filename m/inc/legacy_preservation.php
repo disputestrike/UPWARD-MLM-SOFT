@@ -39,7 +39,47 @@ function legacy_preservation_tables(): array
         'product_shipping_billing_address' => ['pk' => 'ID', 'subject' => 'userid'],
         'guest_shipping_billing_address' => ['pk' => 'ID', 'subject' => 'userid'],
         'customer_shipping_billing_address' => ['pk' => 'ID', 'subject' => 'userid'],
+        'withdraw_request' => ['pk' => 'id', 'subject' => 'user_id'],
+        'withdraw_request1' => ['pk' => 'id', 'subject' => 'user_id'],
+        'withdraw_request2' => ['pk' => 'id', 'subject' => 'user_id'],
+        'withdraw_request_cp' => ['pk' => 'id', 'subject' => 'user_id'],
+        'withdraw_request_fip' => ['pk' => 'id', 'subject' => 'user_id'],
+        'fund_request' => ['pk' => 'id', 'subject' => 'user_id'],
+        'pins' => ['pk' => 'id', 'subject' => 'receiver_id'],
+        'pin_request' => ['pk' => 'id', 'subject' => 'user_id'],
+        'tickets' => ['pk' => 'id', 'subject' => 'user_id'],
+        'user_smartship' => ['pk' => 'id', 'subject' => 'user_id'],
+        'customer_smartship' => ['pk' => 'id', 'subject' => 'user_id'],
+        'upcoming_user_smartship' => ['pk' => 'id', 'subject' => 'user_id'],
+        'smartship_parcel' => ['pk' => 'id', 'subject' => 'user_id'],
+        'poc_registration' => ['pk' => 'id', 'subject' => 'user_id'],
+        'franchise_paymentproof' => ['pk' => 'id', 'subject' => 'user_id'],
+        'franchise_stock' => ['pk' => 'id', 'subject' => 'user_id'],
+        'franchise_request' => ['pk' => 'id', 'subject' => 'user_id'],
+        'request_amount_detail' => ['pk' => 'am_id', 'subject' => 'user_id'],
+        'paymentproof' => ['pk' => 'id', 'subject' => 'user_id'],
+        'id_proof_list' => ['pk' => 'id', 'subject' => 'user_id'],
+        'address_proof_list' => ['pk' => 'id', 'subject' => 'user_id'],
+        'pancard_proof_list' => ['pk' => 'id', 'subject' => 'user_id'],
+        'bank_statement_proof_list' => ['pk' => 'id', 'subject' => 'user_id'],
+        'sign_proof_list' => ['pk' => 'id', 'subject' => 'user_id'],
+        'agreement_proof_list' => ['pk' => 'id', 'subject' => 'user_id'],
     ];
+}
+
+function legacy_preservation_tables_for_db(mysqli $db): array
+{
+    $tables = legacy_preservation_tables();
+    $query = $db->query("SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema=DATABASE() AND TABLE_NAME LIKE '%franchise%'");
+    if ($query) {
+        while ($row = $query->fetch_assoc()) {
+            $name = (string)($row['TABLE_NAME'] ?? '');
+            if ($name !== '' && preg_match('/^[A-Za-z0-9_]+$/', $name) && !isset($tables[$name])) {
+                $tables[$name] = ['pk' => 'id', 'subject' => 'user_id'];
+            }
+        }
+    }
+    return $tables;
 }
 
 function legacy_preservation_identifier(string $identifier): string
@@ -56,6 +96,9 @@ function legacy_preservation_redact(array $row): array
         'password', 't_code', 'tx_pin', 'transaction_pin', 'acc_name', 'ac_no',
         'bank_nm', 'branch_nm', 'swift_code', 'id_card', 'id_no', 'device_id',
         'gtb_wallet_address', 'ben_nric', 'pay_slip', 'seder_otp', 'receiver_otp',
+        'bank_name', 'account_name', 'account_number', 'acount_no', 'ifsc', 'iban',
+        'image', 'payment_proof_image', 'bank_recipt_proof', 'id_proof', 'address_proof',
+        'pan_card', 'pancard', 'statement', 'signature', 'agreement', 'proof',
     ];
     foreach (array_keys($row) as $column) {
         if (in_array(strtolower((string)$column), $blocked, true)) {
@@ -159,7 +202,7 @@ function legacy_table_exists(mysqli $db, string $table): bool
 function legacy_source_counts(mysqli $db): array
 {
     $counts = [];
-    foreach (legacy_preservation_tables() as $table => $config) {
+    foreach (legacy_preservation_tables_for_db($db) as $table => $config) {
         if (!legacy_table_exists($db, $table)) {
             $counts[$table] = null;
             continue;
@@ -168,6 +211,33 @@ function legacy_source_counts(mysqli $db): array
         $counts[$table] = $result ? (int)$result->fetch_row()[0] : null;
     }
     return $counts;
+}
+
+/* The title a Brand Partner held in the original plan, on the new ladder. Titles carry over as
+   titles only (BUILD-SPEC: paid-as rank is earned under the new plan). Names with no exact match
+   map down, never up: Star Maker shows as Star, Senior Director as Director. Affiliate and the
+   old Brand Partner both start as Brand Partner (0), which needs no title. */
+function legacy_title_rank_for(string $rankName): int
+{
+    $map = ['star' => 2, 'star maker' => 2, 'manager' => 3, 'senior manager' => 3, 'director' => 4, 'senior director' => 4,
+        'executive' => 5, 'diamond' => 6, 'crown diamond' => 7, 'crown ambassador' => 8, 'upward crown ambassador' => 8];
+    return $map[strtolower(trim(preg_replace('/\s+/', ' ', $rankName)))] ?? 0;
+}
+
+/* The ISO country of an original-system member: the country they registered with, else the
+   two-letter prefix of their member ID (GH415964 -> GH). '' when neither says. */
+function legacy_country_code(array $row): string
+{
+    $names = ['ghana' => 'GH', 'nigeria' => 'NG', 'togo' => 'TG', 'united states' => 'US', 'usa' => 'US', 'united states of america' => 'US',
+        'liberia' => 'LR', 'namibia' => 'NA', 'benin' => 'BJ', "cote d'ivoire" => 'CI', 'ivory coast' => 'CI', 'canada' => 'CA',
+        'united kingdom' => 'GB', 'uk' => 'GB', 'kenya' => 'KE', 'south africa' => 'ZA', 'cameroon' => 'CM', 'sierra leone' => 'SL',
+        'gambia' => 'GM', 'senegal' => 'SN', 'burkina faso' => 'BF', 'zambia' => 'ZM', 'zimbabwe' => 'ZW', 'uganda' => 'UG',
+        'tanzania' => 'TZ', 'rwanda' => 'RW', 'mali' => 'ML', 'niger' => 'NE', 'guinea' => 'GN', 'botswana' => 'BW'];
+    $name = strtolower(trim(stripslashes((string)($row['country'] ?? ''))));
+    if (isset($names[$name])) return $names[$name];
+    if (preg_match('/^[A-Z]{2}$/', strtoupper($name))) return strtoupper($name);
+    $prefix = strtoupper(substr(trim((string)($row['user_id'] ?? '')), 0, 2));
+    return preg_match('/^[A-Z]{2}$/', $prefix) ? $prefix : '';
 }
 
 function legacy_import_person(mysqli $db, string $typed, string $sourcePk, array $row, string $digest): void
@@ -230,6 +300,33 @@ ON DUPLICATE KEY UPDATE parent_id=VALUES(parent_id),leg=VALUES(leg),source_recor
 SQL);
         $position->bind_param('sssssss', $legacyId, $parent, $leg, $sourceRow, $digest, $relationshipStatus, $effective);
         if (!$position->execute()) throw new RuntimeException('Could not import binary position.');
+
+        /* Country and address onto the new profile, filling only what the new system has not set,
+           so a partner's prices follow their own country after they sign in. */
+        $country = legacy_country_code($row);
+        $address = substr(trim((string)($row['address'] ?? '')), 0, 190);
+        $city = substr(trim((string)($row['city'] ?? '')), 0, 120);
+        $state = substr(trim((string)($row['state'] ?? '')), 0, 120);
+        $postal = substr(trim((string)($row['zipcode'] ?? '')), 0, 32);
+        $profile = $db->prepare(<<<'SQL'
+INSERT INTO m_member_profiles (member_id,country_code,address_line1,city,state,postal_code,updated_by)
+VALUES (?,?,?,?,?,?,'legacy-import')
+ON DUPLICATE KEY UPDATE
+  country_code=IF(country_code='',VALUES(country_code),country_code),
+  address_line1=IF(address_line1='',VALUES(address_line1),address_line1),
+  city=IF(city='',VALUES(city),city), state=IF(state='',VALUES(state),state),
+  postal_code=IF(postal_code='',VALUES(postal_code),postal_code)
+SQL);
+        $profile->bind_param('ssssss', $legacyId, $country, $address, $city, $state, $postal);
+        if (!$profile->execute()) throw new RuntimeException('Could not import member profile.');
+
+        $legacyTitle = legacy_title_rank_for((string)($row['rank_name'] ?? ''));
+        if ($legacyTitle > 0) {
+            $title = $db->prepare("INSERT INTO m_rank_status (participant_id,trail_json,legacy_title_rank) VALUES (?,'[]',?)
+                ON DUPLICATE KEY UPDATE legacy_title_rank=VALUES(legacy_title_rank)");
+            $title->bind_param('si', $legacyId, $legacyTitle);
+            if (!$title->execute()) throw new RuntimeException('Could not import legacy title.');
+        }
     }
 }
 

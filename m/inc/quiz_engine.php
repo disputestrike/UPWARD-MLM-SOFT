@@ -8,14 +8,12 @@ require_once __DIR__.'/lib.php';
    Mirrors the keys in $GOAL_LABELS / $GOAL_KW from lib.php. NO disease/treatment claims. */
 function quiz_goal_blurbs(){
   return [
-    'weight'   => 'support a lighter, leaner feeling and steady metabolism',
-    'energy'   => 'fuel clean, all-day energy without the afternoon crash',
-    'gut'      => 'feel less bloated with everyday digestive balance',
-    'sleep'    => 'wind down, ease everyday stress, and rest better',
-    'joints'   => 'move comfortably and support everyday flexibility',
-    'immunity' => 'keep your everyday defenses strong and resilient',
-    'focus'    => 'find sharper focus and steady mental clarity',
-    'reset'    => 'reset your routine with a complete, guided system',
+    'pressure' => 'support healthy blood pressure and vascular tone',
+    'sugar'    => 'support healthy blood sugar levels',
+    'heart'    => 'support heart health and healthy circulation',
+    'cellular' => 'add everyday antioxidant support',
+    'urinary'  => 'support urinary tract and bladder comfort',
+    'men'      => 'support daily vitality',
   ];
 }
 
@@ -30,10 +28,7 @@ function quiz_is_bundle($p){
 
 /* True when a product name matches ANY keyword for the chosen goal. */
 function quiz_matches_goal($p, $goal, $GOAL_KW){
-  $kws = $GOAL_KW[$goal] ?? [];
-  $nm  = strtolower($p['product_name'] ?? '');
-  foreach ($kws as $k) { if ($k !== '' && strpos($nm, strtolower($k)) !== false) return true; }
-  return false;
+  return $goal !== '' && product_goal($p) === $goal;
 }
 
 /* Respect the format preference (capsules | gummies | either) by inspecting the name.
@@ -53,8 +48,9 @@ function quiz_format_score($p, $format){
    $answers = ['goal'=>key, 'format'=>capsules|gummies|either, 'pace'=>..., 'commit'=>...]
    Returns ['primary'=>productRow|null, 'bundle'=>productRow|null, 'goal'=>key, 'why_primary'=>str, 'why_bundle'=>str]. */
 function quiz_recommend($answers, $GOAL_KW, $GOAL_LABELS){
-  $goal   = $answers['goal']   ?? 'reset';
-  if (!isset($GOAL_KW[$goal])) $goal = 'reset';
+  $goal   = $answers['goal']   ?? '';
+  // An unknown goal (a stale page, a retired goal) gets no recommendation rather than a guess.
+  if (!isset($GOAL_LABELS[$goal])) return ['primary'=>null, 'bundle'=>null, 'goal'=>'', 'label'=>'wellness', 'why_primary'=>'', 'why_bundle'=>''];
   $format = $answers['format'] ?? 'either';
 
   $all = products(" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' ");
@@ -65,7 +61,7 @@ function quiz_recommend($answers, $GOAL_KW, $GOAL_LABELS){
     if (!quiz_matches_goal($p, $goal, $GOAL_KW)) continue;
     $s = 5;
     $s += quiz_format_score($p, $format);
-    if (quiz_is_bundle($p)) $s += ($goal === 'reset') ? 1 : -1; // singles win for specific goals; bundles fit "reset"
+    if (quiz_is_bundle($p)) $s -= 1; // singles win for a specific goal
     $scored[] = ['p'=>$p, 'bundle'=>quiz_is_bundle($p), 's'=>$s, 'price'=>(float)$p['price']];
   }
   // Stable sort: higher score first, then lower price (honest = best value).
@@ -76,21 +72,13 @@ function quiz_recommend($answers, $GOAL_KW, $GOAL_LABELS){
   foreach ($scored as $x) { if (!$x['bundle']) { $primary = $x['p']; break; } }
   if (!$primary && $scored) $primary = $scored[0]['p'];
 
-  // Bundle alternative = best bundle for this goal; else best "reset" bundle; else any bundle.
+  // Bundle alternative = a pack that matches this goal. None is offered otherwise, so a goal's
+  // claim is never attached to a pack that doesn't serve it.
   foreach ($scored as $x) { if ($x['bundle'] && (!$primary || (int)$x['p']['product_id'] !== (int)$primary['product_id'])) { $bundle = $x['p']; break; } }
-  if (!$bundle) {
-    $resetKw = $GOAL_KW['reset'] ?? ['bundle'];
-    foreach ($all as $p) {
-      if (!quiz_is_bundle($p)) continue;
-      if ($primary && (int)$p['product_id'] === (int)$primary['product_id']) continue;
-      foreach ($resetKw as $k) { if ($k!=='' && strpos(strtolower($p['product_name']), strtolower($k)) !== false) { $bundle = $p; break 2; } }
-    }
-  }
-  if (!$bundle) { // last resort: any bundle that isn't the primary
-    foreach ($all as $p) { if (quiz_is_bundle($p) && (!$primary || (int)$p['product_id'] !== (int)$primary['product_id'])) { $bundle = $p; break; } }
-  }
 
-  // Final safety net so results are never empty.
+  // Final safety net so results are never empty. The copy below says plainly that this
+  // product is not the match for the chosen goal.
+  $matched = (bool)$primary;
   if (!$primary && $all) $primary = $all[0];
 
   $label  = $GOAL_LABELS[$goal] ?? 'your goal';
@@ -99,12 +87,14 @@ function quiz_recommend($answers, $GOAL_KW, $GOAL_LABELS){
 
   $whyP = '';
   if ($primary) {
-    $fmtNote = ($format==='gummies') ? ' in the easy, great-tasting format you picked' : (($format==='capsules') ? ' as a simple daily capsule' : '');
-    $whyP = 'Matched to your '.$label.' goal, '.esc($primary['product_name']).' is our top single-product pick to help you '.$aim.$fmtNote.'. It is the focused, no-extras place to start.';
+    $fmtNote = quiz_format_score($primary, $format) > 0 ? (($format==='gummies') ? ' in the format you picked' : ' as a simple daily capsule') : '';
+    $whyP = $matched
+      ? 'Matched to your '.$label.' goal, '.esc($primary['product_name']).' is our top single-product pick to help you '.$aim.'†'.$fmtNote.'. It is the focused, no-extras place to start.'
+      : 'The Upward product for your '.$label.' goal is not on sale yet. '.esc($primary['product_name']).' is available now if another goal matters to you too.';
   }
   $whyB = '';
   if ($bundle) {
-    $whyB = 'Prefer a complete routine? '.esc($bundle['product_name']).' pairs complementary formulas into one guided system — a fuller way to '.$aim.', at better value than buying each piece on its own.';
+    $whyB = 'Prefer a complete routine? '.esc($bundle['product_name']).' pairs complementary formulas into one guided system — a fuller way to '.$aim.'†, at better value than buying each piece on its own.';
   }
 
   return ['primary'=>$primary, 'bundle'=>$bundle, 'goal'=>$goal, 'label'=>$label, 'why_primary'=>$whyP, 'why_bundle'=>$whyB];

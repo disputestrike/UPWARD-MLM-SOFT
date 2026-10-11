@@ -79,22 +79,57 @@ function tax_rate_for($state){
   return (strtoupper(trim((string)$state)) === $cfgState) ? $rate : 0.0;
 }
 
-/* Single source of truth for cart math — used by checkout, PayPal, and (future) cart.
-   $state = destination state (2-letter) when known; '' computes without tax. */
+/* Single source of truth for cart math — used by cart, checkout and PayPal.
+   Every amount is in the shopper's country currency: each line is priced with price_unit()
+   on the shopper's channel (retail, or the member price for a signed-in Brand Partner).
+   Each line also carries the frozen pricing context (currency, country, both rates,
+   channel) so the order keeps it however the cart reaches order_insert().
+   Smartship lines are priced on the Smartship channel from the admin Pricing page; the
+   SUBSCRIPTION_DISCOUNT_PERCENT environment value (subscription_discount_rate()) stays only
+   the release gate inside subscriptions_enabled().
+   $state = destination state (2-letter) when known; '' computes without US sales tax. */
 function cart_compute($state=''){
   @include_once __DIR__.'/offers.php';
   @include_once __DIR__.'/partners.php';
+  $country=country_current();
+  $currency=strtoupper((string)$country['currency']); $countryCode=strtoupper((string)$country['country_code']);
+  $salesRate=(float)$country['sales_rate']; $commissionRate=(float)$country['commission_rate'];
+  $baseChannel=price_channel_current(false); $subChannel=price_channel_current(true);
   $cart=$_SESSION['mcart']??[]; $subs=subscriptions_enabled() ? ($_SESSION['msub']??[]) : [];
-  $items=[]; $sub=0; $sav=0; $qsav=0;
-  foreach($cart as $id=>$qty){ $p=product($id); if(!$p) continue; $isSub=isset($subs[$id]); $line=(float)$p['price']*(int)$qty;
-    $unitBv=max(0,(float)($p['bv']??0)); $lineBv=round($unitBv*(int)$qty,4);
-    if($isSub){ $sav+=round($line*subscription_discount_rate(),2); }
-    elseif(function_exists('qty_break')){ $qb=qty_break($id,$qty); if($qb){ $qsav+=round($line*$qb['discount_pct']/100,2); } }  // bulk qty-break (doesn't stack with S&S)
+  $items=[]; $sub=0; $sav=0; $qsav=0; $allSub=true;
+  /* One pack per person (Fast Start is paid on the first pack): at most one pack line, quantity one,
+     and none when this buyer already has a paid pack order. A pack is never Smartship. */
+  $packSeen=false; $packBuyer=function_exists('pricing_partner_person') ? pricing_partner_person() : null; $packUser=function_exists('current_user') ? current_user() : null;
+  $packBlocked=function_exists('pricing_buyer_has_paid_pack') && pricing_buyer_has_paid_pack((string)($packBuyer['canonical_email']??($packUser['email']??'')),(string)($packBuyer['legacy_distributor_id']??($packUser['user_id']??'')));
+  /* Routine savings: every retail-priced, non-pack, non-Smartship unit in the bag counts together. */
+  $routinePct=0;
+  if($baseChannel==='retail' && function_exists('routine_pct')){
+    $routineUnits=0;
+    foreach($cart as $rid=>$rq){ $rp=product($rid); $rq=(int)$rq; if(!$rp || $rq<=0 || product_is_pack($rp) || isset($subs[$rid])) continue; $routineUnits+=min($rq,20); }
+    $routinePct=routine_pct($routineUnits);
+  }
+  foreach($cart as $id=>$qty){ $p=product($id); $qty=(int)$qty; if(!$p || $qty<=0) continue;
+    if(product_is_pack($p)){ if($packSeen || $packBlocked) continue; $packSeen=true; $qty=1; unset($subs[$id]); }
+    $qty=min($qty,20);
+    $isSub=isset($subs[$id]);
+    $unit=price_unit($p,$baseChannel,$country); $line=pricing_round($unit['local']*$qty);
+    if($isSub){ $subUnit=price_unit($p,$subChannel,$country); $sav+=pricing_round(max(0,$unit['local']-$subUnit['local'])*$qty); }
+    elseif(function_exists('qty_break')){ $qb=qty_break($id,$qty); $pct=$qb?(int)$qb['discount_pct']:0; if($routinePct>$pct && !product_is_pack($p)) $pct=$routinePct; if($pct>0){ $qsav+=round($line*$pct/100,2); } }  // quantity break or routine saving, the larger one (doesn't stack with Smartship)
+    if(!$isSub) $allSub=false;
+    $unitBv=(float)$unit['bv']; $lineBv=round($unitBv*$qty,4);
     $sub+=$line;
-    $items[]=['product_id'=>(int)$id,'name'=>$p['product_name'],'qty'=>(int)$qty,'price'=>(float)$p['price'],'sub'=>$isSub?1:0,'line'=>$line,'unit_bv'=>$unitBv,'line_bv'=>$lineBv]; }
-  $net=$sub-$sav-$qsav; $code=promotions_enabled() ? ($_SESSION['mcode']??'') : ''; $disc=0; $ship=shipping_for_subtotal($net);
+    $items[]=['product_id'=>(int)$id,'name'=>$p['product_name'],'qty'=>$qty,'price'=>$unit['local'],'sub'=>$isSub?1:0,'line'=>$line,'unit_bv'=>$unitBv,'line_bv'=>$lineBv,
+      'is_pack'=>product_is_pack($p)?1:0,'unit_usd'=>$unit['usd'],'price_channel'=>$isSub?$subChannel:$baseChannel,
+      'currency'=>$currency,'country_code'=>$countryCode,'sales_rate'=>$salesRate,'commission_rate'=>$commissionRate]; }
+  $sub=pricing_round($sub); $sav=pricing_round($sav); $qsav=pricing_round($qsav);
+  $net=$sub-$sav-$qsav; $code=promotions_enabled() ? ($_SESSION['mcode']??'') : ''; $disc=0;
+  /* Shipping from the country; a dollar country with none set keeps the environment rate. */
+  $ship=pricing_shipping_for($country,$net);
+  if($ship===null) $ship=pricing_country_uses_env_shipping($country) ? shipping_for_subtotal($net) : 0.0;
   if($code!=='' && promotions_enabled() && function_exists('promo_lookup') && ($pr=promo_lookup($code))){
-    if((float)$pr['min_subtotal']<=0 || $net>=(float)$pr['min_subtotal']){
+    /* Promo minimums are entered in US dollars; compare the cart's dollar value. */
+    $netUsd=$salesRate>0 ? $net/$salesRate : $net;
+    if((float)$pr['min_subtotal']<=0 || $netUsd>=(float)$pr['min_subtotal']){
       if($pr['kind']==='freeship') $ship=0; else $disc=round($net*max(0,(int)$pr['value'])/100,2);
     }
   }
@@ -102,9 +137,12 @@ function cart_compute($state=''){
   $ambPct=function_exists('partner_friend_discount_percent') ? partner_friend_discount_percent() : 0;
   if(!empty($_SESSION['mref']) && $ambPct>0 && function_exists('partner_profile_for_candidate') && partner_profile_for_candidate($_SESSION['mref'])){ $ambDisc=round($net*$ambPct/100,2);
     if($ambDisc>$disc){ $disc=$ambDisc; $code='FRIEND'.$ambPct; } }
-  $taxRate=tax_rate_for($state);
+  /* The country's VAT, else (dollar orders only) the home-state sales tax from the environment. */
+  $vatRate=pricing_vat_rate($country);
+  if($vatRate>0){ $taxRate=$vatRate; $taxState='VAT'; $taxLabel='VAT'; }
+  else{ $taxRate=$currency==='USD' ? tax_rate_for($state) : 0.0; $taxState=strtoupper(trim((string)$state)); $taxLabel='Sales tax'; }
   $tax=$taxRate>0 ? round(max(0,$net-$disc)*$taxRate/100,2) : 0.0;
-  $grand=max(0,$net-$disc)+$ship+$tax;
+  $grand=round(max(0,$net-$disc)+$ship+$tax,2);
   $commissionable=round(max(0,$net-$disc),2); $allocated=0.0; $itemCount=count($items);
   foreach($items as $index=>&$item){
     $itemNet=$index===$itemCount-1
@@ -114,7 +152,27 @@ function cart_compute($state=''){
   }
   unset($item);
   $commissionableBv=round(array_sum(array_column($items,'line_bv')),4);
-  return ['items'=>$items,'subtotal'=>$sub,'commissionable_subtotal'=>$commissionable,'commissionable_bv'=>$commissionableBv,'savings'=>$sav,'qty_savings'=>$qsav,'discount'=>$disc,'shipping'=>$ship,'tax'=>$tax,'tax_state'=>($tax>0?strtoupper(trim((string)$state)):''),'total'=>$grand,'is_subscription'=>!empty($subs)?1:0,'code'=>$code];
+  $orderChannel=($items && $allSub) ? $subChannel : $baseChannel;
+  return ['items'=>$items,'subtotal'=>$sub,'commissionable_subtotal'=>$commissionable,'commissionable_bv'=>$commissionableBv,'savings'=>$sav,'qty_savings'=>$qsav,'discount'=>$disc,'shipping'=>$ship,'tax'=>$tax,'tax_state'=>($tax>0?$taxState:''),'tax_label'=>$taxLabel,'vat_rate'=>$vatRate,'total'=>$grand,'is_subscription'=>!empty($subs)?1:0,'code'=>$code,
+    'currency'=>$currency,'country_code'=>$countryCode,'sales_rate'=>$salesRate,'commission_rate'=>$commissionRate,'price_channel'=>$orderChannel];
+}
+
+/* The Brand Partner credited with a retail customer's order (m_orders.compensation_sponsor_id).
+   Partner purchases are credited through the sponsor tree instead, so they carry none here. */
+function order_compensation_sponsor(array $o, string $email, string $userId, string $personRef, string $channel): string {
+  $explicit=substr(trim((string)($o['compensation_sponsor_id']??'')),0,110);
+  if($explicit!=='') return $explicit;
+  if($personRef!=='' || !in_array($channel,['retail','customer_smartship'],true)) return '';
+  customer_sponsor_attach($email,$userId);
+  $owner=customer_sponsor_for($email,$userId);
+  if($owner!==null && $owner!=='') return $owner;
+  /* A referral captured into the session's mref before checkout still counts when it is an active member ID. */
+  $legacy=trim((string)($o['ambassador_ref']??''));
+  if($legacy!=='' && strcasecmp($legacy,$userId)!==0 && !pricing_identity_is_partner($email,$userId)){
+    $member=pricing_member_lookup($legacy);
+    if($member!==null) return $member;
+  }
+  return '';
 }
 
 /* Insert an order inside an existing transaction. No external side effects. */
@@ -124,26 +182,36 @@ function order_insert($l, $o, $ref){
   if (!preg_match('/^UP-[A-F0-9]{8}$/', $ref)) return null;
   $uid=(string)($o['user_id']??''); $em=strtolower(trim($o['email'])); $nm=(string)($o['name']??''); $ph=(string)($o['phone']??''); $ad=(string)($o['address']??'');
   if (!filter_var($em, FILTER_VALIDATE_EMAIL)) return null;
+  /* Currency, country, both rates and the channel are frozen on the order here. */
+  try { $ctx = pricing_order_context($o); } catch (Throwable $error) { return null; }
+  $currency=$ctx['currency']; $countryCode=$ctx['country_code']; $salesRate=(float)$ctx['sales_rate']; $commissionRate=(float)$ctx['commission_rate']; $channel=$ctx['price_channel'];
   $sub=(float)$o['subtotal']; $commissionable=max(0,(float)($o['commissionable_subtotal']??($sub-(float)($o['discount']??0))));
   $commissionableBv=max(0,(float)($o['commissionable_bv']??0));
-  $personRef=(string)($o['purchaser_person_ref']??''); $sponsorId=(string)($o['ambassador_ref']??$o['compensation_sponsor_id']??'');
+  $personRef=(string)($o['purchaser_person_ref']??'');
+  $sponsorId=order_compensation_sponsor($o,$em,$uid,$personRef,$channel);
   $dis=(float)($o['discount']??0); $shp=(float)($o['shipping']??0); $tax=(float)($o['tax']??0); $txs=(string)($o['tax_state']??''); $tot=(float)$o['total'];
   $code=(string)($o['code']??''); $isSub=(int)($o['is_subscription']??0); $src=(string)($o['source']??'web');
   $status=(string)($o['status']??'reserved');
   if (!in_array($status, ['reserved','paid'], true)) return null;
-  $st=mysqli_prepare($l,"insert into m_orders (ref,user_id,purchaser_person_ref,compensation_sponsor_id,email,name,phone,address,subtotal,commissionable_subtotal,commissionable_bv,discount,shipping,tax,tax_state,total,code,is_subscription,source,status) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+  $st=mysqli_prepare($l,"insert into m_orders (ref,user_id,purchaser_person_ref,compensation_sponsor_id,email,name,phone,address,subtotal,commissionable_subtotal,commissionable_bv,discount,shipping,tax,tax_state,total,currency,country_code,sales_rate,commission_rate,price_channel,code,is_subscription,source,status) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
   if (!$st) return null;
-  mysqli_stmt_bind_param($st,'ssssssssddddddsdsiss',$ref,$uid,$personRef,$sponsorId,$em,$nm,$ph,$ad,$sub,$commissionable,$commissionableBv,$dis,$shp,$tax,$txs,$tot,$code,$isSub,$src,$status);
+  mysqli_stmt_bind_param($st,'ssssssssddddddsdssddssiss',$ref,$uid,$personRef,$sponsorId,$em,$nm,$ph,$ad,$sub,$commissionable,$commissionableBv,$dis,$shp,$tax,$txs,$tot,$currency,$countryCode,$salesRate,$commissionRate,$channel,$code,$isSub,$src,$status);
   if(!mysqli_stmt_execute($st)) return null;
   $oid=mysqli_insert_id($l);
   foreach(($o['items']??[]) as $it){
     $pid=(int)($it['product_id']??0); $inm=(string)($it['name']??''); $q=(int)($it['qty']??1); $pr=(float)($it['price']??0); $is=(int)($it['sub']??0);
     $unitBv=max(0,(float)($it['unit_bv']??0)); $lineBv=max(0,(float)($it['line_bv']??($unitBv*$q))); $netLine=max(0,(float)($it['net_line_sales']??($pr*$q)));
+    $isPack=!empty($it['is_pack'])?1:0; $lineChannel=(string)($it['price_channel']??$channel);
+    if(!in_array($lineChannel, pricing_channels(), true)) $lineChannel=$channel;
     if ($pid <= 0 || $q <= 0 || $q > 100 || $pr < 0) return null;
-    $is2=mysqli_prepare($l,"insert into m_order_items (order_id,product_id,name,qty,price,unit_bv,line_bv,net_line_sales,is_sub) values (?,?,?,?,?,?,?,?,?)");
+    $is2=mysqli_prepare($l,"insert into m_order_items (order_id,product_id,name,qty,price,unit_bv,line_bv,net_line_sales,is_sub,is_pack,price_channel) values (?,?,?,?,?,?,?,?,?,?,?)");
     if (!$is2) return null;
-    mysqli_stmt_bind_param($is2,'iisiddddi',$oid,$pid,$inm,$q,$pr,$unitBv,$lineBv,$netLine,$is);
+    mysqli_stmt_bind_param($is2,'iisiddddiis',$oid,$pid,$inm,$q,$pr,$unitBv,$lineBv,$netLine,$is,$isPack,$lineChannel);
     if(!mysqli_stmt_execute($is2)) return null;
+  }
+  /* A paid order credited to the customer's owner locks the ownership (first paid order). */
+  if ($status === 'paid' && $sponsorId !== '' && $personRef === '') {
+    try { customer_sponsor_lock($l, $em, $ref); } catch (Throwable $error) { /* customer_sponsor_for() locks lazily */ }
   }
   /* Persist first-touch marketing attribution onto the order (which channel earned this sale). */
   $a = is_array($o['attribution']??null)
@@ -155,14 +223,9 @@ function order_insert($l, $o, $ref){
     $ua=mysqli_prepare($l,"update m_orders set utm_source=?,utm_medium=?,utm_campaign=?,utm_content=?,utm_term=?,referrer=?,landing=? where id=?");
     if($ua){ mysqli_stmt_bind_param($ua,'sssssssi',$us,$um,$uc,$uco,$ut,$rf,$ld,$oid); @mysqli_stmt_execute($ua); }
   }
-  /* Subscribe & Save -> create real recurring subscription records (one per sub item).
-     Table is ensured in orders_db(); the reusable payment token attaches on capture. */
-  foreach (($o['items']??[]) as $it) { if (!subscriptions_enabled() || empty($it['sub'])) continue;
-    $sp=(int)($it['product_id']??0); $sq=(int)($it['qty']??1); $spr=(float)($it['price']??0);
-    $ss=mysqli_prepare($l,"INSERT INTO m_subscriptions (user_id,email,product_id,qty,interval_days,price,status,next_ship,provider) VALUES (?,?,?,?,30,?,'active',DATE_ADD(CURDATE(),INTERVAL 30 DAY),?)");
-    if($ss){ mysqli_stmt_bind_param($ss,'ssiids',$uid,$em,$sp,$sq,$spr,$src); @mysqli_stmt_execute($ss); } }
+  /* Smartship lines start a Smartship only once the order is paid (smartship_start_from_order). */
 
-  return ['id'=>$oid,'ref'=>$ref];
+  return ['id'=>$oid,'ref'=>$ref,'currency'=>$currency,'sales_rate'=>$salesRate];
 }
 
 function order_post_create($o, $order){
@@ -174,7 +237,8 @@ function order_post_create($o, $order){
       'ref'=>$order['ref'],
       'user_id'=>(string)($o['user_id']??''),
       'email'=>strtolower(trim((string)($o['email']??''))),
-      'subtotal'=>(float)($o['subtotal']??0),
+      /* Partner-program commission is in US dollars: convert at the order's frozen sales rate. */
+      'subtotal'=>round((float)($o['subtotal']??0)/max(0.0001,(float)($order['sales_rate']??1)),2),
       'referrer_id'=>(string)($o['ambassador_ref']??''),
     ], false);
   }
@@ -271,6 +335,7 @@ function inventory_restock_tx(mysqli $l, array $order): void {
     if (!mysqli_stmt_execute($restore) || mysqli_stmt_affected_rows($restore) !== 1) {
       throw new RuntimeException('restock_product_missing');
     }
+    if (function_exists('stock_movement_log_tx')) stock_movement_log_tx($l, $productId, $qty, 'refund_restock', 'system:refund', (string)($order['ref'] ?? ''));
     $itemCount++;
   }
   if ($itemCount < 1) throw new RuntimeException('restock_items_missing');
@@ -306,26 +371,41 @@ function inventory_restock($ref){
   }
 }
 
+/* The currency an order was placed in: the caller's totals when they carry it, else the
+   frozen order row, else US dollars. */
+function order_currency_for($ref, $t=[]){
+  $currency=strtoupper(trim((string)(is_array($t)?($t['currency']??''):'')));
+  if($currency==='' && ($l=orders_db())){
+    $st=mysqli_prepare($l,'SELECT currency FROM m_orders WHERE ref=? LIMIT 1');
+    if($st){ $r=(string)$ref; mysqli_stmt_bind_param($st,'s',$r); if(mysqli_stmt_execute($st)){ $row=mysqli_fetch_assoc(mysqli_stmt_get_result($st)); $currency=strtoupper((string)($row['currency']??'')); } }
+  }
+  return preg_match('/^[A-Z]{3}$/',$currency) ? $currency : 'USD';
+}
+
 function queue_order_confirmation($email,$name,$ref,$items,$t,$paid=true){
+  $currency=order_currency_for($ref,$t);
+  $m=function($amount)use($currency){ return esc(money_in((float)$amount,$currency)); };
   $li='';
-  foreach($items as $it){ $li.='<tr><td style="padding:7px 0;border-bottom:1px solid #efe7d6;font-family:Arial;font-size:14px;color:#3a463d">'.esc($it['name']).' &times; '.(int)$it['qty'].(!empty($it['sub'])?' <span style="color:#15573e">&middot; Subscribe &amp; Save</span>':'').'</td><td align="right" style="padding:7px 0;border-bottom:1px solid #efe7d6;font-family:Arial;font-size:14px;color:#1d2a23">$'.number_format($it['line'],2).'</td></tr>'; }
+  foreach($items as $it){ $li.='<tr><td style="padding:7px 0;border-bottom:1px solid #e2e5e1;font-family:Arial;font-size:14px;color:#39413c">'.esc($it['name']).' &times; '.(int)$it['qty'].(!empty($it['sub'])?' <span style="color:#2b630b">&middot; Smartship</span>':'').'</td><td align="right" style="padding:7px 0;border-bottom:1px solid #e2e5e1;font-family:Arial;font-size:14px;color:#1d2320">'.$m($it['line']).'</td></tr>'; }
   $lead = $paid
     ? 'Thanks'.($name?(', '.esc($name)):'').'! Your Upward order <b>'.esc($ref).'</b> is confirmed and paid.'
     : 'Thanks'.($name?(', '.esc($name)):'').'! Your Upward order <b>'.esc($ref).'</b> is <b>reserved</b> at this price &mdash; you have not been charged yet. We&rsquo;ll send a secure link to complete payment, then it ships.';
   $body='<p style="margin:0 0 14px">'.$lead.'</p>'
     .'<table role="presentation" width="100%" style="margin:6px 0 14px">'.$li.'</table>'
-    .'<p style="margin:0 0 5px;font-size:14px">Subtotal: $'.number_format($t['subtotal'],2).'</p>'
-    .(($t['savings']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#15573e">Subscribe &amp; Save: &minus;$'.number_format($t['savings'],2).'</p>':'')
-    .(($t['discount']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#a8623f">Discount: &minus;$'.number_format($t['discount'],2).'</p>':'')
-    .'<p style="margin:0 0 5px;font-size:14px">Shipping: '.($t['shipping']==0?'FREE':'$'.number_format($t['shipping'],2)).'</p>'
-    .(($t['tax']??0)>0?'<p style="margin:0 0 5px;font-size:14px">Sales tax'.(!empty($t['tax_state'])?' ('.esc($t['tax_state']).')':'').': $'.number_format($t['tax'],2).'</p>':'')
-    .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1d2a23">Total: $'.number_format($t['total'],2).'</p>'
+    .'<p style="margin:0 0 5px;font-size:14px">Subtotal: '.$m($t['subtotal']).'</p>'
+    .(($t['savings']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#2b630b">Smartship savings: &minus;'.$m($t['savings']).'</p>':'')
+    .(($t['discount']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#d0341f">Discount: &minus;'.$m($t['discount']).'</p>':'')
+    .'<p style="margin:0 0 5px;font-size:14px">Shipping: '.($t['shipping']==0?'FREE':$m($t['shipping'])).'</p>'
+    .(($t['tax']??0)>0?'<p style="margin:0 0 5px;font-size:14px">'.((($t['tax_state']??'')==='VAT')?'VAT':'Sales tax'.(!empty($t['tax_state'])?' ('.esc($t['tax_state']).')':'')).': '.$m($t['tax']).'</p>':'')
+    .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1d2320">Total: '.$m($t['total']).'</p>'
     .($paid
       ? '<p style="margin:0 0 14px">We&rsquo;ll email tracking as soon as the order ships.</p>'
       : '<p style="margin:0 0 14px">No payment has been taken. We&rsquo;ll be in touch shortly with a secure way to complete your order at this reserved price.</p>');
+  $receipt = function_exists('notify_doc_link') ? notify_doc_link('receipt', (string)$ref) : '';
+  if ($receipt !== '') $body .= '<p style="margin:0 0 14px">Keep this for your records: <a href="'.esc($receipt).'" style="color:#2b630b">open your receipt</a> (you can print it or save it as a PDF).</p>';
   $subj = $paid ? ('Your Upward order '.$ref.' is confirmed') : ('We reserved your Upward order '.$ref);
   $head = $paid ? 'Order confirmed &mdash; feel the lift.' : 'Order reserved &mdash; not yet charged.';
-  $cta  = $paid ? ['label'=>'View your account', 'url'=>app_url().'/m/account.php'] : ['label'=>'View your order', 'url'=>app_url().'/m/account.php'];
+  $cta  = $paid ? ($receipt !== '' ? ['label'=>'Open your receipt', 'url'=>$receipt] : ['label'=>'View your account', 'url'=>app_url().'/m/account.php']) : ['label'=>'View your order', 'url'=>app_url().'/m/account.php'];
   $html=email_layout($head, $body, $cta);
   return mail_enqueue($email, $name, $paid?'order_confirmation':'order_reserved', $subj, $html, 'oc:'.$ref);
 }

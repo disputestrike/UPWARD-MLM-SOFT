@@ -1,0 +1,197 @@
+{
+ "name": "Upward 40 Weekly v2",
+ "fast_start_rate": 0.2,
+ "mentorship_rates": [
+  0.2
+ ],
+ "binary_tiers": [
+  [
+   50,
+   0.05
+  ],
+  [
+   100,
+   0.1
+  ]
+ ],
+ "binary_leg_min": 100,
+ "binary_caps_weekly": {
+  "0": 4.5,
+  "1": 4.5,
+  "2": 13.499999999999998,
+  "3": 44.99999999999999,
+  "4": 135.0,
+  "5": 359.99999999999994,
+  "6": 899.9999999999999,
+  "7": 2250.0,
+  "8": 5624.999999999999
+ },
+ "unilevel": [
+  [
+   1,
+   0.1
+  ],
+  [
+   1,
+   0.1
+  ],
+  [
+   2,
+   0.07
+  ],
+  [
+   3,
+   0.05
+  ],
+  [
+   4,
+   0.05
+  ]
+ ],
+ "leadership_match": [
+  [
+   4,
+   0.1
+  ],
+  [
+   5,
+   0.05
+  ]
+ ],
+ "rank_ladder": [
+  [
+   1,
+   "Qualified Brand Partner",
+   20.0,
+   40.0,
+   20.0,
+   20.0
+  ],
+  [
+   2,
+   "Star",
+   60.0,
+   120.0,
+   60.0,
+   60.0
+  ],
+  [
+   3,
+   "Manager",
+   200.0,
+   400.0,
+   200.0,
+   200.0
+  ],
+  [
+   4,
+   "Director",
+   600.0,
+   1200.0,
+   600.0,
+   600.0
+  ],
+  [
+   5,
+   "Executive",
+   1600.0,
+   3200.0,
+   1600.0,
+   1600.0
+  ],
+  [
+   6,
+   "Diamond",
+   4000.0,
+   8000.0,
+   4000.0,
+   4000.0
+  ],
+  [
+   7,
+   "Crown Diamond",
+   10000.0,
+   20000.0,
+   10000.0,
+   10000.0
+  ],
+  [
+   8,
+   "Upward Crown Ambassador",
+   24000.0,
+   50000.0,
+   25000.0,
+   25000.0
+  ]
+ ],
+ "rank_awards": {
+  "2": 36.00000000000001,
+  "3": 120.00000000000001,
+  "4": 360.00000000000006,
+  "5": 960.0000000000001,
+  "6": 2400.0000000000005,
+  "7": 6000.000000000001,
+  "8": 15000.000000000002
+ },
+ "awards_accumulate": true,
+ "awards_hold_periods": 3,
+ "lifestyle": {},
+ "lifestyle_payments_per_month": 1,
+ "lifestyle_payments_per_year": 12,
+ "rank_award_reserve_rate": null,
+ "pool_rate": 0.02,
+ "pool_min_rank": 6,
+ "rank_window_months": 1,
+ "rank_window_scope": "all",
+ "active_months": 1,
+ "active_min_pv": 50,
+ "aggregate_cap_all": 0.6,
+ "cap_mode": "defer_awards",
+ "customer_counts_personal": true,
+ "retail_rate": 0.2,
+ "rank_pv_cap": 100,
+ "rank_pack_cap": 50,
+ "rank_customer_req": {
+  "3": 1,
+  "4": 1,
+  "5": 2,
+  "6": 2,
+  "7": 3,
+  "8": 3
+ },
+ "team_bonus_rates": {
+  "2": 0.045,
+  "3": 0.09,
+  "4": 0.135,
+  "5": 0.18,
+  "6": 0.21,
+  "7": 0.225,
+  "8": 0.24
+ },
+ "team_bonus_caps_weekly": {
+  "1": 2.25,
+  "2": 6.749999999999999,
+  "3": 22.499999999999996,
+  "4": 67.5,
+  "5": 179.99999999999997,
+  "6": 449.99999999999994,
+  "7": 1125.0,
+  "8": 2812.4999999999995
+ },
+ "rank_award_installments": {
+  "2": 3,
+  "3": 3,
+  "4": 3,
+  "5": 3,
+  "6": 3,
+  "7": 3,
+  "8": 3
+ },
+ "pool_min_qualifiers": 3,
+ "rank_customer_window": 3,
+ "compress_order": [
+  "pool",
+  "binary_top"
+ ],
+ "compress_min_rank": 4
+}

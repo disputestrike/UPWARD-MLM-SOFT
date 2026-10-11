@@ -2,7 +2,7 @@
 require_once __DIR__.'/inc.php';
 $db=db(); $token=(string)($_REQUEST['token']??''); $hash=hash('sha256',$token); $error=''; $done=false; $operator=null; $secret='';
 if($db && preg_match('/^[a-f0-9]{64}$/',$token)){
-  $stmt=$db->prepare("SELECT o.*,i.id invite_id FROM m_admin_operator_invites i JOIN m_admin_operators o ON o.operator_id=i.operator_id WHERE i.token_sha256=? AND i.used_at IS NULL AND i.expires_at>NOW() AND o.status='invited' LIMIT 1");
+  $stmt=$db->prepare("SELECT o.*,i.id invite_id FROM m_admin_operator_invites i JOIN m_admin_operators o ON o.operator_id=i.operator_id WHERE i.token_sha256=? AND i.used_at IS NULL AND i.cancelled_at IS NULL AND i.expires_at>NOW() AND o.status='invited' LIMIT 1");
   $stmt->bind_param('s',$hash);$stmt->execute();$operator=$stmt->get_result()->fetch_assoc();
   if($operator)$secret=totp_secret_decrypt((string)$operator['mfa_secret_encrypted']);
 }
@@ -14,7 +14,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'&&$operator){
   else{
     try{$db->begin_transaction();$passwordHash=password_hash($password,PASSWORD_DEFAULT);$id=(string)$operator['operator_id'];
       $up=$db->prepare("UPDATE m_admin_operators SET password_hash=?,status='active',activated_at=NOW(),session_version=session_version+1 WHERE operator_id=? AND status='invited'");$up->bind_param('ss',$passwordHash,$id);$up->execute();if($up->affected_rows!==1)throw new RuntimeException('Activation was already used.');
-      $inviteId=(int)$operator['invite_id'];$used=$db->prepare('UPDATE m_admin_operator_invites SET used_at=NOW() WHERE id=? AND used_at IS NULL');$used->bind_param('i',$inviteId);$used->execute();$db->commit();$done=true;
+      $inviteId=(int)$operator['invite_id'];$used=$db->prepare('UPDATE m_admin_operator_invites SET used_at=NOW() WHERE id=? AND used_at IS NULL AND cancelled_at IS NULL');$used->bind_param('i',$inviteId);$used->execute();if($used->affected_rows!==1)throw new RuntimeException('This invitation was withdrawn.');$db->commit();$done=true;
     }catch(Throwable $e){@$db->rollback();$error=$e->getMessage();}
   }
 }

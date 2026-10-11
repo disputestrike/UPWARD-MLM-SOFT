@@ -18,12 +18,12 @@ $anyComingSoon = false;
 
 <main class="mk-home">
   <div class="wrap">
-    <section class="mk-banners" aria-label="Featured">
+    <section class="mk-banners<?= packs_on_sale() ? '' : ' no-packs' ?>" aria-label="Featured">
       <div class="mk-banner main">
         <div>
           <p class="eyebrow">Feel the Lift</p>
           <h1>Nine supplements. One job each.</h1>
-          <p>Blood pressure, blood sugar, heart, cells, urinary, male vitality, cleansing, daily nutrition and energy. Pick the one that matters to you, so choosing takes a sentence.</p>
+          <p>Blood pressure, blood sugar, heart, cells, urinary, male vitality, cleansing, daily nutrition and energy. Pick the one that matters to you.</p>
           <div class="mk-acts">
             <a class="btn" href="/m/shop.php">Shop all products</a>
             <?php if ($storeActive): ?><a class="btn btn-out" href="/m/quiz.php">Find your match</a><?php endif; ?>
@@ -37,12 +37,12 @@ $anyComingSoon = false;
         </div>
         <?php endif; ?>
       </div>
-      <a class="mk-banner side" href="/m/bundles.php">
+      <?php if (packs_on_sale()): ?><a class="mk-banner side" href="/m/bundles.php">
         <p class="eyebrow">Packs</p>
         <h2>Several formulas in one order.</h2>
         <p>See what each pack holds and its price in your currency.</p>
         <span class="mk-btn-link">Shop packs <span aria-hidden="true">&rsaquo;</span></span>
-      </a>
+      </a><?php endif; ?>
     </section>
 
     <section class="mk-sec" id="goals" aria-labelledby="goals-h">
@@ -50,7 +50,7 @@ $anyComingSoon = false;
       <div class="mk-goals">
         <?php foreach (product_lineup() as $entry): ?>
         <a class="mk-goal" href="/m/shop.php?goal=<?= esc($entry['goal']) ?>" style="--pc:<?= esc($entry['color']) ?>;--pct:<?= esc(ptint_hex($entry['color'], 0.13)) ?>">
-          <?php $__art = product_lineup_art($entry); ?><span class="c"><img<?= $__art !== '' ? ' class="ph"' : '' ?> src="<?= esc($__art !== '' ? $__art : product_label_svg($entry['name'], $entry['color'])) ?>" alt=""></span>
+          <?php $__art = product_lineup_art($entry); ?><span class="c"><img<?= $__art !== '' ? ' class="ph"' : '' ?> src="<?= esc($__art !== '' ? $__art : product_label_svg($entry['name'], $entry['color'])) ?>" alt="" width="800" height="800"></span>
           <b><?= esc($GOAL_LABELS[$entry['goal']] ?? $entry['name']) ?></b>
         </a>
         <?php endforeach; ?>
@@ -71,7 +71,7 @@ $anyComingSoon = false;
           $image = $liveProduct ? pphoto($liveProduct) : (product_lineup_art($entry) ?: product_label_svg($entry['name'], $entry['color'], product_lineup_count($entry)));
         ?>
         <div class="pcard is-soon">
-          <a class="pic cover" href="#availability"><img<?= strncmp($image, 'data:', 5) !== 0 ? ' class="ph"' : '' ?> src="<?= esc($image) ?>" alt="<?= esc($productName) ?>"><span class="pbadge soon">Coming soon</span></a>
+          <a class="pic cover" href="#availability"><img<?= strncmp($image, 'data:', 5) !== 0 ? ' class="ph"' : '' ?> src="<?= esc($image) ?>" alt="<?= esc($productName) ?>" width="800" height="800"><span class="pbadge soon">Coming soon</span></a>
           <div class="pb"><a class="pname" href="#availability"><h3><?= esc($productName.(isset($GOAL_LABELS[$goal]) ? ', '.$GOAL_LABELS[$goal] : '')) ?></h3></a>
             <div class="pmeta">The full label and price appear here when it goes on sale.</div>
             <a class="btn btn-out add" href="#availability">Check availability</a></div>
@@ -117,7 +117,7 @@ $anyComingSoon = false;
       <div class="mk-sec-head"><h2 id="rev-h">What customers say</h2></div>
       <div class="rev3">
         <?php foreach ($homeReviews as $review): $stars=max(1,min(5,(int)round($review['rating']))); ?>
-          <article class="rcard"><div class="s"><?= str_repeat('&#9733;',$stars).str_repeat('&#9734;',5-$stars) ?></div><?php if(!empty($review['pname'])):?><div class="pn"><?= esc($review['pname']) ?></div><?php endif; ?><?php if(!empty($review['title'])):?><h4>&ldquo;<?= esc($review['title']) ?>&rdquo;</h4><?php endif; ?><p><?= esc(mb_strimwidth((string)$review['body'],0,180,'&hellip;')) ?></p><div class="by"><b><?= esc($review['name'] ?: 'Verified customer') ?></b>Verified buyer</div></article>
+          <article class="rcard"><div class="s"><?= str_repeat('&#9733;',$stars).str_repeat('&#9734;',5-$stars) ?></div><?php if(!empty($review['pname'])):?><div class="pn"><?= esc($review['pname']) ?></div><?php endif; ?><?php if(!empty($review['title'])):?><h4>&ldquo;<?= esc($review['title']) ?>&rdquo;</h4><?php endif; ?><p><?= esc(mb_strimwidth((string)$review['body'],0,180,'&hellip;')) ?></p><div class="by"><b><?= esc($review['name'] ?: 'Verified customer') ?></b><?= !empty($review['verified']) ? 'Verified buyer' : 'Customer' ?></div></article>
         <?php endforeach; ?>
       </div>
     </section>

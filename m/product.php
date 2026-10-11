@@ -8,6 +8,7 @@ if ($p) {
      image a chat app cannot fetch, so those links use the Upward brand card). */
   $__ogPhoto = pphoto($p); if ($__ogPhoto !== '' && strncmp($__ogPhoto, 'data:', 5) !== 0) $OG_IMAGE = $__ogPhoto;
 }
+if (!$p) http_response_code(404);
 require_once __DIR__.'/inc/header.php';
 if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p style="margin:.6rem 0 1rem">It may have been removed or renamed.</p><a class="btn" href="/m/shop.php">Back to Shop</a></div></section>'; require_once __DIR__.'/inc/footer.php'; exit; }
 require_once __DIR__.'/inc/reviews.php';
@@ -16,6 +17,8 @@ $img = pphoto($p); $pts = (int)ppoints($p);
 /* Prices in the shopper's currency on their channel: retail, or the member price for a
    signed-in Brand Partner. Smartship is priced on the Smartship channel. */
 $shopCountry = country_current();
+$vatRate = (float)($shopCountry['vat_rate'] ?? 0);
+$vatText = rtrim(rtrim(number_format($vatRate, 3), '0'), '.');
 $unit = price_unit($p, price_channel_current(false), $shopCountry);
 $subUnit = price_unit($p, price_channel_current(true), $shopCountry);
 $retailUnit = price_unit($p, 'retail', $shopCountry);
@@ -59,8 +62,8 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
   <?php $__goal = product_goal($p); ?>
   <nav class="mk-crumb" aria-label="Breadcrumb"><a href="/m/index.php">Home</a><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php">Shop</a><?php if (isset($GOAL_LABELS[$__goal])): ?><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php?goal=<?= esc($__goal) ?>"><?= esc($GOAL_LABELS[$__goal]) ?></a><?php endif; ?><span aria-hidden="true">&rsaquo;</span><span><?= esc($p['product_name']) ?></span></nav>
   <div class="pd">
-    <div class="gal cover" style="--gal:<?= esc(ptint_hex(pcolor($p), 0.12)) ?>"><img id="galMain"<?= strncmp($img, 'data:', 5) !== 0 ? ' class="ph"' : '' ?> src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager">
-      <?php if (count($gallery) > 1): ?><div class="gal-thumbs" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><?php foreach ($gallery as $gi => $photoUrl): ?><button type="button" data-photo="<?= esc($photoUrl) ?>" aria-label="Photo <?= $gi+1 ?>" style="border:1px solid var(--line);border-radius:8px;padding:0;background:#fff;cursor:pointer;width:64px;height:64px;overflow:hidden"><img src="<?= esc($photoUrl) ?>" alt="" style="width:100%;height:100%;object-fit:contain"></button><?php endforeach; ?></div><?php endif; ?>
+    <div class="gal cover" style="--gal:<?= esc(ptint_hex(pcolor($p), 0.12)) ?>"><img id="galMain"<?= strncmp($img, 'data:', 5) !== 0 ? ' class="ph"' : '' ?> src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager" width="800" height="800">
+      <?php if (count($gallery) > 1): ?><div class="gal-thumbs" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><?php foreach ($gallery as $gi => $photoUrl): ?><button type="button" data-photo="<?= esc($photoUrl) ?>" aria-label="Photo <?= $gi+1 ?>" style="border:1px solid var(--line);border-radius:8px;padding:0;background:#fff;cursor:pointer;width:64px;height:64px;overflow:hidden"><img src="<?= esc($photoUrl) ?>" alt="" width="64" height="64" style="width:100%;height:100%;object-fit:contain"></button><?php endforeach; ?></div><?php endif; ?>
     </div>
     <div class="v2-product-copy">
       <div class="clab"><?= esc($GOAL_LABELS[$__goal] ?? 'Upward') ?></div>
@@ -68,6 +71,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?= render_summary($p['product_id']) ?>
       <div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php $__cnt = product_lineup_count(product_lineup_entry($p)); if ($__cnt !== ''): ?><span><?= esc($__cnt) ?></span><?php endif; ?></div>
       <div class="price"><?= esc($priceText) ?><?php if ($memberPricing): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
+      <?php if ($vatRate > 0): ?><p style="margin:-.5rem 0 .8rem;font-size:.82rem;color:var(--gray)">plus <?= esc($vatText) ?>% VAT at checkout</p><?php endif; ?>
       <?php if ($isPack && product_pack_pv($p) > 0): ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; one pack per Brand Partner</p><?php endif; ?>
       <?php $__ing = array_values(array_filter(product_key_ingredients((string)($p['description'] ?? ''), 8), static fn($x) => $x[1] !== ''));
       if (count($__ing) >= 2): ?><ul class="pd-ing" aria-label="Key ingredients"><?php foreach (array_slice($__ing, 0, 4) as [$__in, $__id]): ?><li><b><?= esc($__in) ?></b><span><?= esc($__id) ?></span></li><?php endforeach; ?></ul><?php endif; ?>
@@ -76,15 +80,15 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
         <input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>">
         <div class="popt">
           <?php if (subscriptions_enabled() && !$isPack): ?>
-          <label class="popt-row popt-best">
-            <input type="radio" name="sub" value="1" checked>
-            <span class="popt-main"><b>Smartship with full control<?= $subscriptionPercent > 0 ? ' <span class="badge20">'.esc(number_format($subscriptionPercent, 0)).'% OFF</span>' : '' ?></b><span class="popt-note">Review the interval and terms. Pause, skip, or cancel from your account.</span></span>
-            <span class="popt-price"><span class="was"><?= $subUnit['local'] < $unit['local'] ? esc($priceText) : '' ?></span><?= esc($subscriptionPriceText) ?></span>
-          </label>
           <label class="popt-row">
-            <input type="radio" name="sub" value="0">
+            <input type="radio" name="sub" value="0" checked>
             <span class="popt-main"><b>One-time purchase</b><span class="popt-note">Ships once</span></span>
             <span class="popt-price"><?= esc($priceText) ?></span>
+          </label>
+          <label class="popt-row popt-best">
+            <input type="radio" name="sub" value="1">
+            <span class="popt-main"><b>Subscribe and save <?= esc(number_format($subscriptionPercent, 0)) ?>%</b><span class="popt-note">Ships every 30 days. Pause, skip or cancel any time from your account.</span></span>
+            <span class="popt-price"><span class="was"><?= $subUnit['local'] < $unit['local'] ? esc($priceText) : '' ?></span><?= esc($subscriptionPriceText) ?></span>
           </label>
           <?php else: ?>
           <label class="popt-row popt-best">
@@ -102,7 +106,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
         <div class="qty"><button class="btn btn-out" type="button" disabled style="opacity:.55;cursor:not-allowed">Out of stock</button></div>
         <?php else: ?>
         <?php if($stk<10): ?><p style="margin:.1rem 0 .5rem;font-size:.84rem;color:var(--clay-d);font-weight:600">&#9203; Only <?= $stk ?> left in stock</p><?php endif; ?>
-        <div class="qty"><label style="font-weight:700">Qty</label><input type="number" name="qty" value="1" min="1" max="<?= min(20,$stk) ?>"><button class="btn btn-teal" type="submit" id="addBtn">Add to bag</button></div>
+        <div class="qty"><label for="qty" style="font-weight:700">Qty</label><input id="qty" type="number" name="qty" value="1" min="1" max="<?= min(20,$stk) ?>"><button class="btn btn-teal" type="submit" id="addBtn">Add to bag</button></div>
         <?php endif; ?>
       </form>
       <?php $__mbl = money_back_line(); $__labs = lab_reports_published((string)($p['sku'] ?? '')); $__ck = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>'; ?>
@@ -118,7 +122,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
         /* the first paragraph is already shown as the lead above the buy box */
         if ($d !== '' && $__lead !== '' && preg_match('#^\s*<p>(.*?)</p>\s*#s', $d, $__m1) && strncmp(trim(html_entity_decode(strip_tags($__m1[1]), ENT_QUOTES, 'UTF-8')), mb_substr($__lead, 0, 40), strlen(mb_substr($__lead, 0, 40))) === 0) $d = substr($d, strlen($__m1[0]));
         echo $d !== '' ? $d : '<p>Detailed product information will be published after Upward completes its label and claims review.</p>'; ?></div>
-      <p style="margin-top:1.2rem;font-size:.78rem;color:var(--gray)">*This statement has not been evaluated by the FDA. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
+      <p style="margin-top:1.2rem;font-size:.78rem;color:var(--gray)">*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
     </div>
   </div>
 </div></section>
@@ -126,28 +130,25 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 <?php $infoArt = product_lineup_art(product_lineup_entry($p), 'info'); if ($infoArt !== ''): ?>
 <section class="mk-infosheet" aria-labelledby="info-h"><div class="wrap">
   <h2 id="info-h">Product details</h2>
-  <img src="<?= esc($infoArt) ?>" alt="<?= esc($p['product_name']) ?>: what it supports, the ingredients and how it is made up" loading="lazy" width="1100">
+  <img src="<?= esc($infoArt) ?>" alt="<?= esc($p['product_name']) ?>: what it supports, the ingredients and how it is made up" loading="lazy" width="1100" height="1375">
 </div></section>
 <?php endif; ?>
 
 <section class="v2-product-guide">
   <div class="wrap">
-    <div class="v2-section-head">
-      <div><p class="v2-kicker light"><span></span> Before you choose</p><h2>Every important question deserves a clear answer.</h2></div>
-      <p>Upward product pages are designed to separate current product information from assumptions. The package label remains the source for ingredients, serving size, warnings, and directions.</p>
-    </div>
-    <div class="v2-product-guide-grid">
-      <article><span>01</span><h3>What am I choosing?</h3><p><?= esc($productFormat) ?> with the current product name, price, availability, and public description shown above.</p></article>
-      <article><span>02</span><h3>How do I use it?</h3><p>Follow the current physical label. Do not rely on an old guide, testimonial, or another product’s directions.</p></article>
-      <article><span>03</span><h3>What should I verify?</h3><p>Review ingredients, serving size, allergens, warnings, and any questions with a qualified health professional.</p></article>
-      <article><span>04</span><h3>What happens after purchase?</h3><p>Review <a href="/m/legal.php?doc=shipping">shipping</a> and <a href="/m/legal.php?doc=returns">returns</a>. Recurring delivery appears only when separately approved and selected.</p></article>
-    </div>
+    <div class="v2-section-head"><div><h2>Good to know</h2></div></div>
+    <?php $__guideMb = money_back_line(); ?>
+    <ul>
+      <li>How to take it: 2 capsules daily with food, unless the label says otherwise.</li>
+      <li>Check with your doctor first if you are pregnant, nursing, taking medication or have a medical condition.</li>
+      <li>Shipping and returns: delivery is priced from your address at checkout<?php if ($__guideMb !== ''): ?>; <?= esc($__guideMb) ?> on every product<?php endif; ?>.</li>
+    </ul>
   </div>
 </section>
 
 <section class="reveal"><div class="wrap">
-  <div class="sec-head"><p class="eyebrow">Real reviews</p><h2 class="h2">Loved by members</h2></div>
-  <?= render_reviews($p['product_id']) ?>
+  <div class="sec-head"><h2 class="h2">Reviews</h2></div>
+  <?php if (!reviews_for($p['product_id'])): ?><p>No reviews yet. Be the first to review this product.</p><p><a class="btn btn-out" href="/m/review.php?id=<?= (int)$p['product_id'] ?>">Write a review</a></p><?php else: ?><?= render_reviews($p['product_id']) ?><?php endif; ?>
 </div></section>
 
 <?php if ($related) { ?>

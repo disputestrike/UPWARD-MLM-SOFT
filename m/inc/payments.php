@@ -1125,7 +1125,8 @@ function earnings_available_points(mysqli $db, string $participantId): float {
   mysqli_stmt_bind_param($stmt, 's', $participantId);
   if (!mysqli_stmt_execute($stmt)) return 0.0;
   $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-  return max(0.0, round((float)($row['available'] ?? 0), 2));
+  $open = function_exists('compensation_open_clawbacks') ? compensation_open_clawbacks($db, $participantId) : 0.0;
+  return max(0.0, round((float)($row['available'] ?? 0) - $open, 2));
 }
 
 /* What the partner's balance can pay on an order of $total in $currency. The order currency

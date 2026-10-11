@@ -17,7 +17,7 @@ require_once __DIR__.'/inc/header.php';
     <div class="ch-wrap ch-hero-grid">
       <div>
         <div class="ch-eyebrow">Upward Together</div>
-        <h1>A clearer path to<br><em>your weight goals.</em></h1>
+        <h1>A clearer path to <br><em>your weight goals.</em></h1>
         <p class="ch-lede">Build a routine you can repeat: notice your meals, move daily, track progress, and stay accountable for 14 or 30 days. Free to join, with no product purchase required and no guaranteed outcome.</p>
         <div class="ch-actions">
           <a class="ch-btn primary" href="#programs">Choose your challenge <span aria-hidden="true">→</span></a>

@@ -44,6 +44,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 'account_name' => $values['account_name'], 'account_number' => $values['account_number'],
                 'confirm_account_number' => (string)($_POST['confirm_account_number'] ?? ''), 'own_name' => !empty($_POST['own_name']),
                 'nominee_name' => $values['nominee_name'], 'nominee_relationship' => $values['nominee_relationship'], 'nominee_phone' => $values['nominee_phone'],
+                'tax_id' => (string)($_POST['tax_id'] ?? ''), 'tax_id_kind' => (string)($_POST['tax_id_kind'] ?? ''),
             ], $proof);
             if ($result['ok']) {
                 $message = $result['message'];

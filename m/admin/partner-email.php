@@ -22,7 +22,7 @@ function pe_filters(array $src): array
 {
     $country = strtoupper(preg_replace('/[^A-Za-z]/', '', (string)($src['country'] ?? '')));
     $setup = in_array((string)($src['setup'] ?? ''), ['yes', 'no'], true) ? (string)$src['setup'] : '';
-    return ['country' => strlen($country) === 2 ? $country : '', 'setup' => $setup, 'one_per_address' => !empty($src['one_per_address'])];
+    return ['country' => strlen($country) === 2 ? $country : '', 'setup' => $setup, 'one_per_address' => isset($src['filters_set']) ? !empty($src['one_per_address']) : true];   /* on unless the form says otherwise */
 }
 
 /* Active Brand Partners with a valid email, newest filter applied, unsubscribed addresses removed. */
@@ -151,7 +151,7 @@ $qs = http_build_query(array_filter(['country' => $filters['country'], 'setup' =
       <?php foreach ($countryRows as $cr): ?><option value="<?= esc($cr['c']) ?>"<?= $filters['country'] === $cr['c'] ? ' selected' : '' ?>><?= esc($cr['name']) ?> (<?= (int)$cr['n'] ?>)</option><?php endforeach; ?></select></label>
     <label class="field"><span>Business Center</span><select name="setup">
       <option value="">Everyone</option><option value="no"<?= $filters['setup'] === 'no' ? ' selected' : '' ?>>Not set up yet</option><option value="yes"<?= $filters['setup'] === 'yes' ? ' selected' : '' ?>>Already set up</option></select></label>
-    <label class="field" style="flex-direction:row;gap:.5rem;align-items:center"><input type="checkbox" name="one_per_address" value="1" style="width:auto"<?= $filters['one_per_address'] ? ' checked' : '' ?>><span>One email per address</span></label>
+    <label class="field" style="flex-direction:row;gap:.5rem;align-items:center"><input type="hidden" name="filters_set" value="1"><input type="checkbox" name="one_per_address" value="1" style="width:auto"<?= $filters['one_per_address'] ? ' checked' : '' ?>><span>One email per address</span></label>
     <button class="btn btn-out" type="submit">Update the list</button>
   </form>
   <p style="margin:.8rem 0 0"><b><?= number_format($count) ?></b> partners will get this email.

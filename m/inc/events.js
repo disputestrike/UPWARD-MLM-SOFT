@@ -28,7 +28,8 @@
 
   function upwEvent(name, props) {
     props = props || {};
-    var eventId = newEventId(name);
+    /* a caller may fix the id (Purchase-<order ref>) so a refresh, the server copy and the pixel all count once */
+    var eventId = (typeof props.event_id === 'string' && props.event_id) ? props.event_id : newEventId(name);
     /* Analytics and advertising are optional. Do not persist or forward any
        event until the visitor has affirmatively accepted the cookie banner. */
     if (!/(?:^|;\s*)upw_consent=accepted(?:;|$)/.test(document.cookie || '')) {

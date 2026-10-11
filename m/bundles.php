@@ -26,13 +26,13 @@ $joinUrl=challenge_enrollment_enabled()
   <section class="v2-catalog"><div class="wrap">
     <div class="v2-section-head">
       <div><p class="v2-kicker"><span></span> Upward packs</p><h2><?= $items?'Current packs.':'Coming soon.' ?></h2></div>
-      <p><?= $items?'Review current price, product information, and purchase terms for every pack.':'Packs go on sale once their pricing, inventory, fulfillment, and payment approvals are live.' ?></p>
+      <p><?= $items?'Review current price, product information, and purchase terms for every pack.':'Packs are coming. Every product can be bought on its own today.' ?></p>
     </div>
 
     <?php if($items): ?>
       <div class="row v2-product-row"><?php foreach($items as $product)pcard($product); ?></div>
     <?php else: ?>
-      <div class="v2-catalog-empty"><div><h2>No packs are on sale yet.</h2><p>Packs appear here as soon as they are published. Each product in the line can be bought on its own today.</p></div><a class="btn v2-btn-primary" href="/m/shop.php">Shop the line</a></div>
+      <div class="v2-catalog-empty"><div><h2>No packs are on sale yet.</h2><p>Packs are coming. Every product can be bought on its own today.</p></div><a class="btn v2-btn-primary" href="/m/shop.php">Shop the line</a></div>
     <?php endif; ?>
 
     <article class="v2-reset-intro" style="margin-top:clamp(3rem,7vw,6rem)">

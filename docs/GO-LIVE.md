@@ -26,17 +26,19 @@ stood up (or re-pointed) from the `main` branch. In this order, because the firs
    (`mysql -h HOST -P PORT -u USER -p DATABASE < export.sql`, with the values Railway shows). The migrations adopt the old products and
    carry the old data forward, so the export has to be there before the first deploy.
 2. **Web service** from the repo (the `Dockerfile`; `railway.json` runs the migrations, then the launch setup, and checks `/health.php`) and a volume at `/var/www/data`.
-3. **Server variables, only these:** `APP_ENV=production`, `APP_URL`, `APP_SECRET` (`openssl rand -hex 32`), the `DB_*` values,
+3. **Server variables, only these:** `APP_ENV=production`, `APP_URL` (the https address Railway gives the service, BEFORE the first deploy: the health check needs it; change it to the real domain later), `TRUST_PROXY_HEADERS=1` (required on Railway, or every visitor shares one address and five wrong admin passwords by anyone lock the admin for everyone), `APP_SECRET` (`openssl rand -hex 32`), the `DB_*` values,
    `ADMIN_PASSWORD_HASH` (`php -r 'echo password_hash("your-password", PASSWORD_DEFAULT);'`), `ADMIN_OPERATORS_JSON` (two named admins), `CRON_SECRET`,
    and the keys: `PAYSTACK_SECRET_KEY` + `PAYSTACK_PUBLIC_KEY`; `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_MERCHANT_ID`, `PAYPAL_ENV=live`;
    `RESEND_API_KEY`, `RESEND_FROM`, `RESEND_WEBHOOK_SECRET`; optionally `GA4_ID`, `META_PIXEL_ID`. Nothing else is needed on the server:
    the switches, approvals, delivery prices and stock are in the admin.
-4. **Deploy.** The pre-deploy step migrates, sets opening stock to 500 for each of the nine products and publishes the ones that are ready.
+4. **Backup first, then deploy.** Take a `mysqldump --single-transaction` of the database right after the export is loaded and before every later deploy that carries a new migration; switch on Railway's own database backups. The pre-deploy step refuses to run against a database without the old export (set `FRESH_DB=1` only for a deliberately fresh install), then migrates, sets opening stock to 500 for each of the nine products and publishes the ones that are ready.
    `/health.php` must answer 200. Point the domain at it (HTTPS) and set `APP_URL` to it.
 5. **Data** (section 3): run the preservation import and check the reconciliation line says `reconciled`.
-6. **Sign in** and open Admin > Launch checklist (everything green but the keys you have not added), Admin > Shipping (review the starting prices),
+6. **Two named operators.** Every money action needs two different people (approve and pay, approve and post a week, verify a bank account). Invite at least two people with the admin or finance role in Admin > Admin users before the first weekly close; the single `ADMIN_PASSWORD_HASH` login can read but not approve.
+7. **Sign in** and open Admin > Launch checklist (everything green but the keys you have not added), Admin > Shipping (review the starting prices),
    Admin > Switches (turn Smartship, commissions and payouts on when you want them).
-7. **One real small order** with a live card, then refund it. Then invite partners (Admin > Email partners).
+8. **Run `php /opt/upward/tools/legacy_data_checks.php`** from a Railway shell and repair what it lists before inviting partners: a binary parent that does not exist (NG643482 points to US351582), one slot holding three members (TG959256:R), 92 email addresses shared by 315 accounts (set a unique email per account, or those partners are set up through support), two unusable emails (NG869214, GH952868), and the US911001 legacy balance of ₦9,992,565 (a data error).
+9. **One real small order** with a live card, then refund it. Then invite partners (Admin > Email partners).
 
 ## 1. Accounts and keys (Railway environment variables)
 
@@ -82,6 +84,13 @@ Only the keys and infrastructure values (the first block of section 0c) must be 
       phone; review every policy page.
 - [ ] **Support settings:** ticket categories; KYC required before payout account verification (on).
 - [ ] **Stockists:** the programme is off until switched on (Admin › Stockists › settings).
+
+## 2a. Built from the launch audit of 2026-10-11 (five independent reviews; everything below is live in the code)
+- **Security**: the visitor address is read from the last proxy hop (`TRUST_PROXY_HEADERS=1` on Railway); admin login is limited per address AND per email so nobody can lock the admin out; the request filter no longer blocks ordinary searches; HSTS, no server version, branded 404/403 pages, library files not requestable; sessions live in the database so a deploy signs nobody out and empties no bag.
+- **Money**: naira totals are whole naira (bank transfers match); promo codes and friend discounts apply to retail only; volume (BV) follows discounts; a partial refund reverses volume against the product money, not shipping and tax; open refund recoveries come off what a partner can withdraw or spend; the person who posts a week cannot be the person who approved it; Smartship renewals price delivery to the saved address; PayPal applies the same address, pickup and phone rules as checkout; "reserve and pay later" appears only when there is no way to pay, reminders go out after 2 days and reservations lapse after 7.
+- **Partners**: the Brand Partner Agreement is accepted on first sign-in and before any payout (text editable, version in Admin > Switches); US partners add a taxpayer number (encrypted) and Admin > 1099 report lists who reached $600; carried-over titles count as titles; commissions are held 30 days after posting; self-service setup is refused for an email shared by more than two accounts; the partner email tool sends one email per shared address by default.
+- **Site**: canonical URLs, titles, robots.txt, sitemap, branded 404, one analytics event per action, packs hidden until one is on sale, reviews labelled honestly, careful wording on MaxDetox, Thrive and OnFire, real shipping policy and FAQ, mobile trust line, form labels.
+- **Operations**: the owner gets an email (OWNER_ALERT_EMAIL, else the support address) when a page breaks, a scheduled job fails or email stops going out; `tools/legacy_data_checks.php` lists the carried-over data to repair.
 
 ## 2b. What shoppers see (already built; check it reads the way you want)
 - **Money-back guarantee**: 30 days by default, shown in the top bar, home page, product pages, the bag, checkout and the Returns & Refunds page. Change the number with `MONEY_BACK_DAYS` (0 switches it off everywhere). The returns page text is editable in Admin > Content > Pages & policies.
@@ -168,7 +177,12 @@ Still not built: French emails and site for Togo, Benin and Côte d'Ivoire; SMS/
 - Weekly close: the week is calculated automatically after Monday 00:00 US Central; a second admin
   approves and posts it.
 
-## Owner decisions still open
+## Owner decisions still open (the software works either way; say which)
+0. **Legacy wallet balances** (219 partners, ₦2,306 payout-type and ₦10,001,354 registration-type, of which one anomaly): honour, convert or write off. Statements show the old value with "under review" until you decide.
+0b. **Fast Start, mentorship and plan numbers**: the engine pays Fast Start at 20% of pack PV and one mentorship generation at 20% of that; docs/COMPENSATION-PLAN-V2.md still describes 15% and three levels. The engine's numbers are what the Business Center shows; confirm them or change the plan editor.
+0c. **US sales tax**: nothing is charged until `TAX_STATE`/`TAX_RATE` are set. Texas exempts labelled dietary supplements; confirm with your adviser, including other states where sales reach the economic-nexus threshold.
+0d. **Nigeria prices** show ex-VAT with "plus 7.5% VAT at checkout"; say if you want VAT-inclusive prices instead.
+0e. **Brand Partner Agreement**: the first version (Admin > Content > Pages & policies > Brand Partner Agreement) is accepted by every partner on first sign-in; have counsel review it and bump BP_AGREEMENT_VERSION in Admin > Switches when the text changes.
 1. Team binary leg minimum: implemented as 100 points of unmatched volume earned in the last 4 weeks
    on each leg (editable). Confirm.
 2. Stockist-collected orders take company stock at payment and stockist stock at handover. Recommended

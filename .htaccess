@@ -25,15 +25,16 @@ Options -Indexes
 # 5. Block malicious query strings (webshell signatures)
 <IfModule mod_rewrite.c>
 RewriteEngine On
-RewriteCond %{QUERY_STRING} (eval\(|base64_decode|base64_encode|shell_exec|passthru|system\(|exec\(|phpinfo\(|proc_open|popen|assert\s*\() [NC,OR]
-RewriteCond %{QUERY_STRING} (\.\./|\.\.\\|%2e%2e%2f|%2e%2e\/|\.\.%2f|%2e\.%2f) [NC,OR]
-RewriteCond %{QUERY_STRING} (union.*select|select.*from|insert.*into|drop.*table|update.*set) [NC,OR]
-RewriteCond %{QUERY_STRING} (script|javascript|vbscript|onload|onerror|onclick).*= [NC]
+# Only path traversal and PHP-eval signatures: the app uses prepared statements and escapes output, and the old
+# "select from" / "script" patterns blocked real searches such as ?q=update or ?q=descriptions&sort=1.
+RewriteCond %{QUERY_STRING} (eval\(|base64_decode\(|phpinfo\(|shell_exec\(|passthru\(|proc_open\() [NC,OR]
+RewriteCond %{QUERY_STRING} (\.\./|\.\.\\|%2e%2e%2f|%2e%2e\/|\.\.%2f|%2e\.%2f) [NC]
 RewriteRule .* - [F,L]
 </IfModule>
 
 # 6. Browser security headers
 <IfModule mod_headers.c>
+Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
 Header always set X-Content-Type-Options "nosniff"
 Header always set X-Frame-Options "SAMEORIGIN"
 Header always set Referrer-Policy "strict-origin-when-cross-origin"
@@ -43,3 +44,13 @@ Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
 # 7. Limit request bodies to 10MB
 LimitRequestBody 10485760
 # === MAXTRA SECURITY END ===
+
+# Branded error pages (the application answers these; nothing about the server is shown)
+ErrorDocument 404 /m/404.php
+ErrorDocument 403 /m/404.php
+
+# /sitemap.xml is the storefront sitemap
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^sitemap\.xml$ /m/sitemap.php [L]
+</IfModule>

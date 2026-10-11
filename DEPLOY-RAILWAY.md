@@ -1,9 +1,9 @@
 # Deploying Upward to Railway
 
-> The complete public brand experience may remain live. Revenue, messaging,
-> partner, payout, subscription, promotion, and concierge capabilities require
-> their independent evidence and activation gates. Never deploy from affected
-> historical refs or import a production database export.
+> Authoritative go-live steps are in docs/GO-LIVE.md (section 0c). This file keeps the
+> service and variable reference. The owner decided on 2026-10-11 to carry the old data
+> forward: the old export IS loaded into the production database before the first deploy
+> (the migrations adopt it once); it is never committed to the repository.
 
 ## Services
 
@@ -16,9 +16,9 @@
 
 ## Database
 
-Apply only reviewed, versioned schema migrations and synthetic fixtures. The
-clean migration package is a release gate and is not part of the containment
-patch. Database exports containing customer data are prohibited.
+Apply only reviewed, versioned schema migrations. The old export is loaded by the owner
+from their own machine before the first deploy (docs/GO-LIVE.md 0c) and is never committed
+to the repository or copied into the image.
 
 ## Required variables
 

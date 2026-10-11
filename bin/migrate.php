@@ -119,6 +119,18 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
 SQL);
 
+/* The one-time product migrations (012, 028) skip silently when the old catalogue is not there, and the shop would
+   open empty. A production deploy therefore refuses to run until the old export is loaded, unless FRESH_DB=1 says
+   this is deliberately a fresh install with no old data. */
+if ((getenv('APP_ENV') ?: '') === 'production' && (getenv('FRESH_DB') ?: '') !== '1') {
+    $hasCatalogue = $db->query("SHOW TABLES LIKE 'eshop_products'");
+    $adopted = $db->query("SELECT 1 FROM schema_migrations WHERE version='20260925_012' LIMIT 1");
+    if ((!$hasCatalogue || $hasCatalogue->num_rows === 0) && (!$adopted || $adopted->num_rows === 0)) {
+        fwrite(STDERR, "Migration refused: this database does not hold the old Upward export (no eshop_products table). Load the export first (docs/GO-LIVE.md section 0c), or set FRESH_DB=1 for a deliberately fresh install.\n");
+        exit(6);
+    }
+}
+
 $lockResult = $db->query("SELECT GET_LOCK('upward_schema_migrations', 30)");
 $lockRow = $lockResult ? $lockResult->fetch_row() : null;
 if (!$lockRow || (int)$lockRow[0] !== 1) {

@@ -6,7 +6,7 @@ require_once __DIR__.'/inc/header.php';
 ?>
 <main class="ch-shell">
   <section class="ch-hero" style="padding:62px 0 48px"><div class="ch-wrap">
-    <div class="ch-eyebrow">Community Results</div><h1 style="max-width:900px">The Results<br><em>Leaderboard.</em></h1>
+    <div class="ch-eyebrow">Community Results</div><h1 style="max-width:900px">The Results <br><em>Leaderboard.</em></h1>
     <p class="ch-lede">A public celebration of opt-in, participant-reported weight changes from Upward challenges. Entries are reviewed before publication and can be withdrawn at any time.</p>
     <div class="ch-actions"><a class="ch-btn primary" href="/m/challenges.php#programs">Join a challenge</a><a class="ch-btn outline" href="#method">How the board works</a></div>
   </div></section>

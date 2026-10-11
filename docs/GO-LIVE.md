@@ -20,6 +20,15 @@ The order that works: (1) set the server settings in section 1 below, (2) enter 
 
 ## 0c. Day-one order (Railway)
 
+**One run does all of it:** `python tools/railway_go_live.py --export "<path to the old export .sql>"` (needs the Railway CLI logged in, this folder
+linked to the UPWARD project, and an ACTIVE Railway plan: on 2026-10-11 the API answered "Your trial has expired. Please select a plan", which is
+why the old site disappeared). It sets the web service's variables (database references, secrets and the two admin logins from
+`C:/Users/benxp/upward-launch-secrets.json`, written by the launch session), starts the MySQL service, loads the export, deploys, waits for
+/health.php, then runs the preservation import, the network repair and the data checks inside the container. After it: set the payment and
+email keys (`railway variable set ...`), point the domain, and sign in with the admin login from `C:/Users/benxp/upward-launch-credentials.txt`.
+The manual steps below are the same thing by hand.
+
+
 The old Railway address answered "Application not found" on 2026-10-10 and upwardint.com did not resolve, so the service has to be
 stood up (or re-pointed) from the `main` branch. In this order, because the first deploy runs the migrations once:
 1. **MySQL first.** Create the MySQL 9.4 service and load the old export into it from your computer

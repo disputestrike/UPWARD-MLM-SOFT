@@ -61,6 +61,7 @@ The table is generated from the live route map (`php tools/admin_roles_matrix.ph
 | Pages & policies (`content-pages.php`) | yes |  |  | yes |  |  |  |
 | Email partners (`partner-email.php`) | yes |  |  | yes |  |  |  |
 | Partner announcements (`announcements.php`) | yes |  |  | yes |  |  |  |
+| 1099 report (`tax-1099.php`) | yes | yes |  |  |  |  |  |
 | Countries & rates (`countries.php`) | yes | yes |  |  |  |  |  |
 | Payment settings (`payment-settings.php`) | yes | yes |  |  |  |  |  |
 | Payments to review (`payment-review.php`) | yes | yes |  |  |  |  |  |

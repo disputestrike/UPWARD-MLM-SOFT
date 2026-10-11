@@ -22,7 +22,7 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
 <section><div class="wrap">
 <?php if (!$items) { ?>
   <div class="empty"><h3>Your bag is empty</h3>
-    <p style="margin:.6rem 0 1.4rem">Tell our concierge what you're working on, or browse the shop.</p>
+    <p style="margin:.6rem 0 1.4rem">Not sure where to start? <a href="/m/quiz.php">Take the 60-second quiz.</a></p>
     <a class="btn btn-teal" href="/m/quiz.php">Take the routine quiz</a> &nbsp; <a class="btn btn-out" href="/m/shop.php">Shop all</a>
   </div>
 <?php } else { ?>
@@ -36,7 +36,7 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
         <a class="ci" href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><?= $img ? '<img src="'.esc($img).'" alt="">' : pbottle($p['product_name'], ptint($p['product_id'])) ?></a>
         <div><a href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><div class="nm"><?= esc($p['product_name']) ?></div></a><div style="color:var(--gray);font-size:.82rem">Qty <?= (int)$it['qty'] ?> &middot; <?= $m($it['price']) ?> each<?= !empty($it['is_pack']) ? ' &middot; Pack' : '' ?></div><?php if($it['sub']): ?><div style="margin-top:.3rem"><span class="subtag">↻ Smartship<?= $smartshipPercent > 0 ? ' · save '.esc(number_format($smartshipPercent, 0)).'%' : '' ?></span></div><?php endif; ?></div>
         <div class="pr"><?= $m($it['line']) ?></div>
-        <a href="/m/add.php?remove=<?= (int)$p['product_id'] ?>" title="Remove" style="color:var(--gray);font-weight:700">✕</a>
+        <a href="/m/add.php?remove=<?= (int)$p['product_id'] ?>" title="Remove" aria-label="Remove <?= esc($p['product_name']) ?>" style="color:var(--gray);font-weight:700">✕</a>
       </div>
       <?php } ?>
     </div>
@@ -67,7 +67,7 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
       <?php if (money_back_line() !== ''): ?><p style="font-size:.84rem;color:var(--forest-d);font-weight:600;margin:.7rem 0 0;text-align:right"><?= esc(money_back_line()) ?></p><?php endif; ?>
       <a class="btn btn-teal" style="width:100%;justify-content:center;margin-top:1.1rem" href="/m/checkout.php">Checkout</a>
       <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.5rem" href="/m/shop.php">Continue shopping</a>
-      <p style="font-size:.76rem;color:var(--gray);margin-top:.9rem;text-align:center">&#128274; Payment is accepted only through the verified checkout flow.</p>
+      <p style="font-size:.76rem;color:var(--gray);margin-top:.9rem;text-align:center">&#128274; Secure checkout. Card details never touch our servers.</p>
     </div></div>
   </div>
 <?php } ?>

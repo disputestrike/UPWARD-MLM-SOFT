@@ -174,7 +174,10 @@ function compensation_reverse_order_tx(
     $remainingBv = max(0, (float)($net['bv'] ?? 0));
     if ($remainingSales <= 0 && $remainingBv <= 0) return;
 
-    $captured = max(0.01, (float)($order['amount_captured'] ?? 0));
+    /* Shipping and tax carry no volume: the refund is measured against the product money that was commissioned. */
+    $base = (float)($order['commissionable_subtotal'] ?? 0);
+    if ($base <= 0) $base = (float)($order['amount_captured'] ?? 0);
+    $captured = max(0.01, $base);
     $ratio = min(1.0, max(0.0, $refundAmount / $captured));
     $salesReversal = $isFull ? $remainingSales : min($remainingSales, round((float)$sale['commissionable_sales'] * $ratio, 2));
     $bvReversal = $isFull ? $remainingBv : min($remainingBv, round((float)$sale['commissionable_bv'] * $ratio, 4));

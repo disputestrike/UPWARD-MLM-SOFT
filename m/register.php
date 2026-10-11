@@ -117,15 +117,15 @@ require_once __DIR__.'/inc/header.php';
       <input type="hidden" name="action" value="<?= $otpRequired && !$otpSent ? 'send_otp' : 'register' ?>">
       <?php if ($ref): ?><input type="hidden" name="ref" value="<?= esc($ref) ?>"><?php endif; ?>
       <div class="field-row">
-        <div class="field"><label>First name</label><input name="first_name" type="text" autocomplete="given-name" value="<?= esc($d['first_name']) ?>"></div>
-        <div class="field"><label>Last name</label><input name="last_name" type="text" autocomplete="family-name" value="<?= esc($d['last_name']) ?>"></div>
+        <div class="field"><label for="first_name">First name</label><input id="first_name" name="first_name" type="text" autocomplete="given-name" value="<?= esc($d['first_name']) ?>"></div>
+        <div class="field"><label for="last_name">Last name</label><input id="last_name" name="last_name" type="text" autocomplete="family-name" value="<?= esc($d['last_name']) ?>"></div>
       </div>
-      <div class="field"><label>Email</label><input name="email" type="email" autocomplete="email" value="<?= esc($d['email']) ?>" required></div>
-      <div class="field"><label>Phone <span style="color:var(--muted);font-weight:400"><?= $otpRequired ? '(verification required)' : '(optional)' ?></span></label><input name="phone" type="tel" autocomplete="tel" value="<?= esc($d['phone']) ?>" <?= $otpRequired?'required':'' ?>></div>
-      <?php if ($otpRequired && $otpSent): ?><div class="field"><label>Verification code</label><input name="otp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div><?php endif; ?>
-      <div class="field"><label>Password</label><input name="password" type="password" autocomplete="new-password" minlength="12" required>
+      <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" value="<?= esc($d['email']) ?>" required></div>
+      <div class="field"><label for="phone">Phone <span style="color:var(--muted);font-weight:400"><?= $otpRequired ? '(verification required)' : '(optional)' ?></span></label><input id="phone" name="phone" type="tel" autocomplete="tel" value="<?= esc($d['phone']) ?>" <?= $otpRequired?'required':'' ?>></div>
+      <?php if ($otpRequired && $otpSent): ?><div class="field"><label for="otp_code">Verification code</label><input id="otp_code" name="otp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div><?php endif; ?>
+      <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="12" required>
         <span style="font-size:.76rem;color:var(--muted)">At least 12 characters.</span></div>
-      <div class="field"><label>Birthday <span style="color:var(--muted);font-weight:400">(optional)</span></label><input name="dob" type="date" max="<?= date('Y-m-d') ?>"></div>
+      <div class="field"><label for="dob">Birthday <span style="color:var(--muted);font-weight:400">(optional)</span></label><input id="dob" name="dob" type="date" max="<?= date('Y-m-d') ?>"></div>
       <label style="display:flex;align-items:flex-start;gap:.5rem;margin:.2rem 0 1rem;font-size:.85rem;color:var(--muted);cursor:pointer">
         <input type="checkbox" name="marketing" value="1" style="margin-top:.2rem"> Email me Upward news and routine guidance. I can unsubscribe anytime.</label>
       <button class="btn" type="submit"><?= $otpRequired && !$otpSent ? 'Send verification code' : 'Create account' ?></button>

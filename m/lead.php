@@ -32,15 +32,19 @@ if (!$l || !rate_limit(rate_key('email_capture'), 8, 3600)) {
   echo json_encode(['ok'=>false,'error'=>'Email signup is unavailable right now.']);
   exit;
 }
-$stmt = mysqli_prepare($l, "INSERT INTO m_leads (email,source,code,created_at,updated_at)
-  VALUES (?,?, '',NOW(),NOW())
+$attr = function_exists('attribution') ? attribution() : [];
+$aSource = substr((string)($attr['source'] ?? ''), 0, 120); $aMedium = substr((string)($attr['medium'] ?? ''), 0, 120); $aCampaign = substr((string)($attr['campaign'] ?? ''), 0, 120);
+$aRef = substr((string)($attr['referrer'] ?? ''), 0, 300); $aLanding = substr((string)($attr['landing'] ?? ''), 0, 200);
+/* the first touch is kept: a later sign-up from the same address never overwrites where it first came from */
+$stmt = mysqli_prepare($l, "INSERT INTO m_leads (email,source,code,utm_source,utm_medium,utm_campaign,referrer,landing,created_at,updated_at)
+  VALUES (?,?, '',?,?,?,?,?,NOW(),NOW())
   ON DUPLICATE KEY UPDATE source=VALUES(source),updated_at=NOW()");
 if (!$stmt) {
   http_response_code(503);
   echo json_encode(['ok'=>false,'error'=>'Email signup is unavailable right now.']);
   exit;
 }
-mysqli_stmt_bind_param($stmt, 'ss', $email, $source);
+mysqli_stmt_bind_param($stmt, 'sssssss', $email, $source, $aSource, $aMedium, $aCampaign, $aRef, $aLanding);
 if (!mysqli_stmt_execute($stmt) || !consent_record($email, true, $source)) {
   http_response_code(503);
   echo json_encode(['ok'=>false,'error'=>'Email signup is unavailable right now.']);

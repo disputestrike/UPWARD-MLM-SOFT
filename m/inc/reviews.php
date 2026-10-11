@@ -86,7 +86,7 @@ function render_reviews($pid){
   foreach ($reviews as $r) {
     $rt   = (int)$r['rating']; if ($rt < 1) $rt = 1; if ($rt > 5) $rt = 5;
     $stars= '<span class="s" aria-hidden="true">'.str_repeat('&#9733;', $rt).str_repeat('&#9734;', 5-$rt).'</span>';
-    $who  = trim((string)$r['name']) !== '' ? esc($r['name']) : 'Verified member';
+    $who  = trim((string)$r['name']) !== '' ? esc($r['name']) : 'Customer';
     $when = '';
     if (!empty($r['created_at'])) { $t = strtotime($r['created_at']); if ($t) $when = date('M j, Y', $t); }
     $h .= '<div class="rev-item">'

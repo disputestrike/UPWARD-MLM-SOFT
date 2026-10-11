@@ -33,10 +33,10 @@ require_once __DIR__.'/inc/header.php';
     <?php if ($err): ?><div class="auth-alert"><?= esc($err) ?></div><?php endif; ?>
     <form method="post" action="/m/login.php<?= $nextQ ?>">
       <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
-      <div class="field"><label>Email or username</label>
-        <input name="login" type="text" autocomplete="username" value="<?= esc($login) ?>" required></div>
-      <div class="field"><label>Password</label>
-        <input name="password" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label for="login">Email or username</label>
+        <input id="login" name="login" type="text" autocomplete="username" value="<?= esc($login) ?>" required></div>
+      <div class="field"><label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required></div>
       <button class="btn" type="submit">Sign in</button>
     </form>
     <p class="auth-meta"><a href="/m/forgot.php">Forgot your password?</a></p>

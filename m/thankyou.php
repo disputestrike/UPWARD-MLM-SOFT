@@ -101,6 +101,6 @@ require_once __DIR__.'/inc/header.php';
   </div>
 </div></div></section>
 <script>
-  <?php if ($paid): ?>if (window.upwEvent) upwEvent('Purchase', { value: <?= (float)$order['total'] ?>, currency: <?= json_encode($cur) ?>, transaction_id: <?= json_encode($order['ref']) ?>, num_items: <?= count($items) ?> });<?php endif; ?>
+  <?php if ($paid): ?>if (window.upwEvent) upwEvent('Purchase', { event_id: <?= json_encode('Purchase-'.$order['ref']) ?>, value: <?= (float)$order['total'] ?>, currency: <?= json_encode($cur) ?>, transaction_id: <?= json_encode($order['ref']) ?>, num_items: <?= count($items) ?> });<?php endif; ?>
 </script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

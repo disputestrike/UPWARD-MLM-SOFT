@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   } elseif (!admin_operator_auth_requested() && !admin_password_configured()) {
     http_response_code(503);
     $err = 'Admin access is not configured.';
-  } elseif (!rate_limit(rate_key('admin-login'), 5, 900)) {
+  } elseif (!rate_limit(rate_key('admin-login'), 5, 900) || !rate_limit('admin-login-email:'.substr(hash('sha256', strtolower(trim((string)($_POST['email'] ?? '')))), 0, 32), 8, 900)) {
     http_response_code(429);
     $err = 'Too many attempts. Please wait and try again.';
   } else {

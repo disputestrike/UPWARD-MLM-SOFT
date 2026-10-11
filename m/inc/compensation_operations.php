@@ -98,6 +98,12 @@ function compensation_payout_request(mysqli $db, string $participantId, float $a
     $profile = $context['profile'];
     if ($context['needs_profile'] && !$profile) return [false, 'Add your bank account and have it verified before requesting a payout.'];
     if (!$profile && !filter_var($destinationEmail, FILTER_VALIDATE_EMAIL)) return [false, 'Invalid payout request.'];
+    if ((string)$context['country']['country_code'] === 'US' && empty($profile['tax_id_last4'])) {
+        $ytd = $db->prepare("SELECT COALESCE(SUM(local_amount),0) FROM m_compensation_payout_requests WHERE participant_id=? AND status IN ('approved','paid') AND YEAR(requested_at)=YEAR(NOW())");
+        $ytd->bind_param('s', $participantId); $ytd->execute();
+        $paidThisYear = (float)($ytd->get_result()->fetch_row()[0] ?? 0);
+        if ($paidThisYear + $amount * (float)$context['rate'] >= 600.0) return [false, 'US payouts of $600 or more in a year need your taxpayer number (SSN or EIN) on your payout account. Add it under Payout account, then request again.'];
+    }
     if ($amount < $context['min_points']) return [false, 'The minimum payout is '.number_format($context['min_points'], 2).' points.'];
     $rate = (float)$context['rate'];
     $localAmount = round($amount * $rate, 2);
@@ -111,7 +117,8 @@ function compensation_payout_request(mysqli $db, string $participantId, float $a
         $balanceStmt->bind_param('s', $participantId);
         if (!$balanceStmt->execute()) throw new RuntimeException('payout_balance_lookup_failed');
         $balance = $balanceStmt->get_result()->fetch_assoc();
-        if (!$balance || (float)$balance['available'] + 0.0001 < $amount) throw new RuntimeException('The requested amount exceeds the available balance.');
+        $openClaw = compensation_open_clawbacks($db, $participantId);
+        if (!$balance || (float)$balance['available'] - $openClaw + 0.0001 < $amount) throw new RuntimeException($openClaw > 0 ? 'The requested amount exceeds the balance available after open refund recoveries.' : 'The requested amount exceeds the available balance.');
         $currency = strtoupper((string)$balance['currency']);
         $requestRef = compensation_ref('PAYREQ', $participantId, $requestedBy, bin2hex(random_bytes(12)));
         $insert = $db->prepare("INSERT INTO m_compensation_payout_requests (request_ref,participant_id,amount,currency,destination_email,status,requested_by,
@@ -195,4 +202,18 @@ function compensation_payout_ledger(mysqli $db, string $requestRef, string $part
     $stmt = $db->prepare('INSERT INTO m_compensation_ledger (entry_ref,award_ref,period_ref,participant_id,event_type,amount,held_delta,available_delta,reserved_delta,liability_delta,currency,related_entry_ref,operator_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
     $stmt->bind_param('sssssdddddsss', $entryRef, $empty, $empty, $participant, $eventType, $amount, $zero, $availableDelta, $reservedDelta, $liabilityDelta, $currency, $empty, $operator);
     if (!$stmt->execute()) throw new RuntimeException('payout_ledger_failed');
+}
+
+/* Refund recoveries still open against a partner (created at a weekly close, recovered from later pay). They are
+   taken off what the partner can withdraw or spend, so a refund cannot be out-run by an early payout. */
+function compensation_open_clawbacks(mysqli $db, string $participantId): float
+{
+    if ($participantId === '') return 0.0;
+    $q = $db->query("SHOW TABLES LIKE 'm_comp_clawbacks'");
+    if (!$q || $q->num_rows === 0) return 0.0;
+    $st = $db->prepare("SELECT COALESCE(SUM(amount-recovered),0) FROM m_comp_clawbacks WHERE participant_id=? AND status='open'");
+    if (!$st) return 0.0;
+    $st->bind_param('s', $participantId);
+    if (!$st->execute()) return 0.0;
+    return max(0.0, round((float)($st->get_result()->fetch_row()[0] ?? 0), 2));
 }

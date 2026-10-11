@@ -14,8 +14,10 @@ RUN set -eux; \
     a2enmod mpm_prefork; \
     rm -rf /var/lib/apt/lists/*
 
-# .htaccess overrides + mod_rewrite
-RUN sed -ri 's!AllowOverride None!AllowOverride All!g' /etc/apache2/apache2.conf
+# .htaccess overrides + mod_rewrite; no server version in headers or default error pages
+RUN sed -ri 's!AllowOverride None!AllowOverride All!g' /etc/apache2/apache2.conf \
+ && printf 'ServerTokens Prod\nServerSignature Off\n' > /etc/apache2/conf-available/zz-upward.conf \
+ && a2enconf zz-upward
 
 # Start from production PHP settings without host-specific cPanel paths.
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"

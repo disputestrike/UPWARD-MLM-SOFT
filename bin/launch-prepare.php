@@ -37,8 +37,13 @@ try {
         $stockKey = 'launch.stock500.'.$slug;
         if (setting($stockKey, '') !== '1') {
             $delta = $stockTarget - (int)$row['qty'];
-            if ($delta !== 0) stock_movement_record($db, $pid, $delta, 'Opening stock set to '.$stockTarget.' for launch (owner instruction)', 'launch-setup', 'launch:'.$sku);
-            setting_save($db, $stockKey, '1', 'launch-setup', 'Opening stock '.$stockTarget);
+            /* the stock change and its "done once" marker commit together, so a later run can never repeat the change */
+            $db->begin_transaction();
+            try {
+                if ($delta !== 0) stock_movement_record_tx($db, $pid, $delta, 'Opening stock set to '.$stockTarget.' for launch (owner instruction)', 'launch-setup', 'launch:'.$sku);
+                setting_save($db, $stockKey, '1', 'launch-setup', 'Opening stock '.$stockTarget);
+                $db->commit();
+            } catch (Throwable $e) { $db->rollback(); throw $e; }
             $stocked++;
             $row['qty'] = $stockTarget;
         }
@@ -66,9 +71,9 @@ try {
             $on = $db->prepare("UPDATE eshop_products SET status='1' WHERE product_id=?"); $on->bind_param('i', $pid); $on->execute();
             $pub = $db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256,published_by,published_at) VALUES (?,'published',?,?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE publication_status='published',approved_price=VALUES(approved_price),approved_points=VALUES(approved_points),approved_bv=VALUES(approved_bv),approved_stock=VALUES(approved_stock),product_sha256=VALUES(product_sha256),published_by=VALUES(published_by),published_at=NOW(),retired_by='',retired_at=NULL");
             $pub->bind_param('idddiss', $pid, $price, $points, $bv, $stock, $digest, $op); $pub->execute();
+            setting_save($db, $pubKey, '1', 'launch-setup', 'Published at launch');   /* marker in the same transaction */
             $db->commit();
         } catch (Throwable $e) { $db->rollback(); throw $e; }
-        setting_save($db, $pubKey, '1', 'launch-setup', 'Published at launch');
         $published++;
     }
     echo "launch-prepare: stocked {$stocked}, published {$published}".($waiting ? '; waiting: '.implode('; ', $waiting) : '')."\n";

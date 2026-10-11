@@ -47,9 +47,23 @@ function content_placeholders(): array
         '{{support_email}}' => esc(company_setting('support_email')),
         '{{phone}}' => esc(company_setting('phone')),
         '{{money_back_days}}' => function_exists('money_back_days') ? (string)money_back_days() : '30',
+        '{{free_shipping_line}}' => content_free_shipping_line(),
     ];
 }
 
+/* "US orders over $100 and Nigerian orders over ₦150,000 ship free." from the delivery zones, or '' when no zone offers it. */
+function content_free_shipping_line(): string
+{
+    if (!function_exists('shipping_free_from') || !function_exists('countries_all')) return '';
+    $parts = [];
+    foreach (countries_all(true) as $c) {
+        $free = shipping_free_from((string)$c['country_code']);
+        if ($free === null && function_exists('pricing_free_shipping_threshold')) $free = pricing_free_shipping_threshold($c);
+        if ($free !== null && $free > 0) $parts[] = ($c['country_code'] === 'US' ? 'US' : $c['name']).' orders over '.money_in((float)$free, (string)$c['currency']);
+    }
+    if (!$parts) return '';
+    return esc(implode(' and ', $parts).' ship free.');
+}
 /* Fill the company placeholders in stored (already sanitised) HTML. */
 function content_render(string $html): string
 {
@@ -1098,13 +1112,15 @@ HTML],
 HTML],
         'shipping' => ['title' => 'Shipping Policy', 'body_html' => <<<'HTML'
 <h2>Where we ship</h2>
-<p>Available destinations are shown during an enabled checkout. Do not assume an order can be shipped until the destination and rate are accepted at checkout.</p>
-<h2>Rates</h2>
-<p>The exact shipping charge and any active, approved shipping promotion are shown before payment.</p>
-<h2>Processing &amp; delivery</h2>
-<p>Processing and carrier estimates are displayed with the order when available. Delivery estimates are not guarantees. A tracking link is provided after shipment when the carrier supports tracking.</p>
-<h2>Tracking your order</h2>
-<p>Open any order in <a href="/m/account.php">your account</a> to see a live status timeline (placed → processing → shipped → delivered) and your carrier tracking number.</p>
+<p>We ship to the United States and Nigeria. The countries we deliver to are listed at checkout; prices are shown in your own currency before you pay.</p>
+<h2>What delivery costs</h2>
+<p>Delivery is priced from your address (state, ZIP code or city) and shown in your bag and at checkout before you pay. {{free_shipping_line}}</p>
+<h2>When it arrives</h2>
+<p>Orders are packed within 2 business days. Delivery usually takes 3 to 7 business days in the United States and 5 to 10 business days in Nigeria; your checkout shows the estimate for your zone. We email a tracking number as soon as the parcel ships, and you can follow every order from <a href="/m/account.php">your account</a>.</p>
+<h2>Collecting instead of delivery</h2>
+<p>Where an Upward stockist is near you, checkout offers collection from them at no delivery charge; you receive a code to show when you collect.</p>
+<h2>Problems with a delivery</h2>
+<p>If a parcel is late, damaged or missing, email <a href="mailto:{{support_email}}">{{support_email}}</a> with your order reference and we will sort it out.</p>
 HTML],
     ];
 }

@@ -276,6 +276,15 @@ function payout_profile_submit(mysqli $db, string $personRef, array $data, ?arra
     $nomineeRelationship = support_text((string)($data['nominee_relationship'] ?? ''), 60);
     $nomineePhone = substr(preg_replace('/[^0-9+ ]/', '', (string)($data['nominee_phone'] ?? '')) ?? '', 0, 40);
     if ($nomineeName !== '' && $nomineeRelationship === '') return ['ok' => false, 'message' => 'Enter how your nominee is related to you.'];
+    /* United States: the taxpayer number for the yearly information return (SSN or EIN), stored encrypted, shown as last four */
+    $taxIdEnc = null; $taxIdLast4 = ''; $taxIdKind = '';
+    $taxRaw = (string)($data['tax_id'] ?? '');
+    if ($countryCode === 'US' && trim($taxRaw) !== '') {
+        $digits = function_exists('tax_id_normalise') ? tax_id_normalise($taxRaw) : '';
+        if ($digits === '') return ['ok' => false, 'message' => 'A US taxpayer number has nine digits (SSN 123-45-6789 or EIN 12-3456789).'];
+        $taxIdKind = (string)($data['tax_id_kind'] ?? '') === 'EIN' ? 'EIN' : 'SSN';
+        $taxIdEnc = tax_id_encrypt($digits); $taxIdLast4 = substr($digits, -4);
+    }
     if ($proofFile !== null && ($proofFile['purpose'] !== 'payout' || !hash_equals((string)$proofFile['person_ref'], $personRef))) return ['ok' => false, 'message' => 'The file does not belong to this account.'];
     $proofId = $proofFile ? (int)$proofFile['id'] : null;
     if (!$db->begin_transaction()) return ['ok' => false, 'message' => 'Could not save the payout account.'];
@@ -289,6 +298,11 @@ function payout_profile_submit(mysqli $db, string $personRef, array $data, ?arra
         $insert->bind_param('ssssssssssi', $ref, $personRef, $countryCode, $bankName, $bankCode, $accountName, $accountNumber, $nomineeName, $nomineeRelationship, $nomineePhone, $proofId);
         if (!$insert->execute()) throw new RuntimeException('payout_profile_insert_failed');
         $id = (int)$db->insert_id;
+        if ($taxIdEnc !== null) {
+            $tax = $db->prepare('UPDATE m_payout_profiles SET tax_id_enc=?,tax_id_last4=?,tax_id_kind=? WHERE id=?');
+            $tax->bind_param('sssi', $taxIdEnc, $taxIdLast4, $taxIdKind, $id);
+            if (!$tax->execute()) throw new RuntimeException('payout_profile_tax_failed');
+        }
         support_audit($db, 'payout_profile', $id, $personRef, 'submitted', 'member', $personRef, $countryCode.' '.$bankName.' ****'.substr($accountNumber, -4));
         if (!$db->commit()) throw new RuntimeException('payout_profile_commit_failed');
     } catch (Throwable $error) {

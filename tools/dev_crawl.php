@@ -59,6 +59,11 @@ $logins = [
     'customer' => crawl_login($base, $jars['customer'], '/m/login.php', ['login' => 'customer@demo.test', 'password' => 'demo-customer-2026']),
 ];
 foreach ($logins as $who => $ok) echo ($ok ? 'signed in' : 'SIGN-IN FAILED').": {$who}\n";
+/* A Brand Partner accepts the Brand Partner Agreement once before the Business Center opens; the crawler does the same. */
+foreach (['partner', 'stockist'] as $who) {
+    [, $html] = crawl_get($base.'/m/business-agreement.php', $jars[$who]);
+    crawl_get($base.'/m/business-agreement.php', $jars[$who], ['csrf' => crawl_csrf($html), 'accept' => '1', 'next' => '/m/distributor.php']);
+}
 
 /* public pages */
 foreach (['/', '/m/index.php', '/m/shop.php', '/m/product.php?id=9101', '/m/product.php?id=9201', '/m/bundles.php', '/m/story.php', '/m/faq.php', '/m/contact.php',

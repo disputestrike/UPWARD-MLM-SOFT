@@ -121,7 +121,10 @@ function cart_compute($state='',$zip='',$city=''){
     $items[]=['product_id'=>(int)$id,'name'=>$p['product_name'],'qty'=>$qty,'price'=>$unit['local'],'sub'=>$isSub?1:0,'line'=>$line,'unit_bv'=>$unitBv,'line_bv'=>$lineBv,
       'is_pack'=>product_is_pack($p)?1:0,'unit_usd'=>$unit['usd'],'price_channel'=>$isSub?$subChannel:$baseChannel,
       'currency'=>$currency,'country_code'=>$countryCode,'sales_rate'=>$salesRate,'commission_rate'=>$commissionRate]; }
-  $sub=pricing_round($sub); $sav=pricing_round($sav); $qsav=pricing_round($qsav);
+  /* Dollars keep cents; every other currency (naira, CFA) is whole units, as the unit prices already are, so a bank
+     transfer can match the total exactly. */
+  $dp=$currency==='USD' ? 2 : 0;
+  $sub=round($sub,$dp); $sav=round($sav,$dp); $qsav=round($qsav,$dp);
   $net=$sub-$sav-$qsav; $code=promotions_enabled() ? ($_SESSION['mcode']??'') : ''; $disc=0;
   /* Shipping from the country; a dollar country with none set keeps the environment rate. */
   /* Delivery: by zone (ZIP, state or city) where the country has zones, else the country's flat rate. The destination is
@@ -134,29 +137,37 @@ function cart_compute($state='',$zip='',$city=''){
     $ship=pricing_shipping_for($country,$net);
     if($ship===null) $ship=pricing_country_uses_env_shipping($country) ? shipping_for_subtotal($net) : 0.0;
   }
-  if($code!=='' && promotions_enabled() && function_exists('promo_lookup') && ($pr=promo_lookup($code))){
+  /* Promo codes and the friend discount are retail offers: a Brand Partner already pays the member price. */
+  $retailBag=!(function_exists('pricing_is_member_channel') && pricing_is_member_channel($baseChannel));
+  if($retailBag && $code!=='' && promotions_enabled() && function_exists('promo_lookup') && ($pr=promo_lookup($code))){
     /* Promo minimums are entered in US dollars; compare the cart's dollar value. */
     $netUsd=$salesRate>0 ? $net/$salesRate : $net;
     if((float)$pr['min_subtotal']<=0 || $netUsd>=(float)$pr['min_subtotal']){
-      if($pr['kind']==='freeship') $ship=0; else $disc=round($net*max(0,(int)$pr['value'])/100,2);
+      if($pr['kind']==='freeship') $ship=0; else $disc=round($net*max(0,(int)$pr['value'])/100,$dp);
     }
   }
+  if(!$retailBag) $code='';
   /* Approved partner discount: explicit, capped, and separately promotion-gated. */
   $ambPct=function_exists('partner_friend_discount_percent') ? partner_friend_discount_percent() : 0;
-  if(!empty($_SESSION['mref']) && $ambPct>0 && function_exists('partner_profile_for_candidate') && partner_profile_for_candidate($_SESSION['mref'])){ $ambDisc=round($net*$ambPct/100,2);
+  if($retailBag && !empty($_SESSION['mref']) && $ambPct>0 && function_exists('partner_profile_for_candidate') && partner_profile_for_candidate($_SESSION['mref'])){ $ambDisc=round($net*$ambPct/100,$dp);
     if($ambDisc>$disc){ $disc=$ambDisc; $code='FRIEND'.$ambPct; } }
   /* The country's VAT, else (dollar orders only) the home-state sales tax from the environment. */
   $vatRate=pricing_vat_rate($country);
   if($vatRate>0){ $taxRate=$vatRate; $taxState='VAT'; $taxLabel='VAT'; }
   else{ $taxRate=$currency==='USD' ? tax_rate_for($state) : 0.0; $taxState=strtoupper(trim((string)$state)); $taxLabel='Sales tax'; }
-  $tax=$taxRate>0 ? round(max(0,$net-$disc)*$taxRate/100,2) : 0.0;
-  $grand=round(max(0,$net-$disc)+$ship+$tax,2);
+  $tax=$taxRate>0 ? round(max(0,$net-$disc)*$taxRate/100,$dp) : 0.0;
+  $ship=round((float)$ship,$dp);
+  $grand=round(max(0,$net-$disc)+$ship+$tax,$dp);
   $commissionable=round(max(0,$net-$disc),2); $allocated=0.0; $itemCount=count($items);
+  /* Volume follows the money: a promo, friend or routine discount scales the BV down in the same proportion
+     (Smartship keeps its own price channel and full BV). */
+  $bvScale=($sub-$sav)>0 ? min(1.0,$commissionable/($sub-$sav)) : 1.0;
   foreach($items as $index=>&$item){
     $itemNet=$index===$itemCount-1
       ? round($commissionable-$allocated,2)
       : round($sub>0 ? $commissionable*((float)$item['line']/$sub) : 0,2);
     $item['net_line_sales']=max(0,$itemNet); $allocated+=max(0,$itemNet);
+    if($bvScale<1.0) $item['line_bv']=round((float)$item['line_bv']*$bvScale,4);
   }
   unset($item);
   $commissionableBv=round(array_sum(array_column($items,'line_bv')),4);

@@ -9,7 +9,8 @@ $tokenDead = ($token !== '' && $_SERVER['REQUEST_METHOD'] !== 'POST' && !busines
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $token !== '') {
   if (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Your session expired. Please retry.';
   elseif ((string)($_POST['password'] ?? '') !== (string)($_POST['confirm'] ?? '')) $error = 'The passwords do not match.';
-  else { [$done,$error] = business_claim_complete($token, (string)($_POST['password'] ?? '')); if($done){header('Location: /m/distributor.php?welcome=1');exit;} }
+  elseif (empty($_POST['agree'])) $error = 'Please read and accept the Brand Partner Agreement.';
+  else { [$done,$error] = business_claim_complete($token, (string)($_POST['password'] ?? '')); if($done){ $p = business_current_person(); if ($p && ($db = db())) bp_agreement_record($db, (string)$p['person_ref'], (string)$p['legacy_distributor_id']); header('Location: /m/distributor.php?welcome=1');exit;} }
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Your session expired. Please retry.';
   elseif (!rate_limit(rate_key('business-claim'), 4, 3600)) $error = 'Too many requests. Please wait before retrying.';
@@ -28,6 +29,7 @@ require_once __DIR__.'/inc/header.php';
   <form method="post"><input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="t" value="<?= esc($token) ?>">
     <div class="field"><label for="claim-password">New password</label><input id="claim-password" name="password" type="password" minlength="12" autocomplete="new-password" required></div>
     <div class="field"><label for="claim-confirm">Confirm password</label><input id="claim-confirm" name="confirm" type="password" minlength="12" autocomplete="new-password" required></div>
+    <label style="display:flex;gap:.6rem;align-items:flex-start;margin:0 0 14px;font-weight:400"><input type="checkbox" name="agree" value="1" required style="margin-top:.25rem"> <span>I have read and accept the <a href="/m/legal.php?doc=partner-agreement" target="_blank" rel="noopener">Brand Partner Agreement</a>.</span></label>
     <button class="btn" type="submit">Activate Business Center</button>
   </form>
 <?php elseif($sent): ?>

@@ -23,6 +23,7 @@ body{background:#fff;color:var(--ink);font-size:16px}
 .mk-gift{font-size:.88rem;color:var(--forest-d);background:var(--mint);border-radius:999px;padding:6px 14px}
 .mk-strip-end{margin-left:auto;display:flex;align-items:center;gap:18px;font-weight:600;white-space:nowrap}
 .mk-ship{display:inline-flex;align-items:center;gap:8px}
+.mk-strip-mobile{display:none}
 .mk-tag{font-size:.82rem;font-weight:700;color:var(--forest-d);background:var(--mint);border-radius:999px;padding:4px 12px}
 .mk-who a{color:var(--link)}
 .mk-who a:hover{text-decoration:underline}
@@ -133,6 +134,7 @@ header.mk-head{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1p
 .mk-home section,.mk-shop section{padding:0}
 .mk-home section.mk-sec{padding:44px 0 0}
 .mk-banners{display:grid;grid-template-columns:2fr 1fr;gap:20px}
+.mk-banners.no-packs{grid-template-columns:1fr}
 .mk-banner{border-radius:18px;padding:36px 40px;display:flex;flex-direction:column;justify-content:center;gap:12px;min-height:330px;position:relative;overflow:hidden}
 .mk-banner.main{background:var(--mint);display:grid;grid-template-columns:1.3fr 1fr;align-items:center;gap:28px}
 .mk-banner.side{background:#fff4e0}
@@ -239,6 +241,7 @@ footer ul a:hover{color:var(--forest-d);text-decoration:underline}
 footer .footer-tag,footer .footer-company{color:var(--muted)}
 .footer-start{color:var(--forest-d);border-bottom-color:var(--forest)}
 .fbot{border-top-color:var(--line);color:var(--muted);font-size:.82rem}
+.fbot button.linklike{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
 
 @media(max-width:1180px){
   .mk-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -255,6 +258,7 @@ footer .footer-tag,footer .footer-company{color:var(--muted)}
   header.mk-head{position:relative}
   .mk-strip-in{gap:10px;min-height:46px;font-size:.88rem}
   .mk-strip-link,.mk-ship,.mk-gift{display:none}
+  .mk-strip-mobile{display:inline}
   .mk-strip-in{flex-wrap:wrap;row-gap:6px}
   .mk-pill{padding:6px 14px;max-width:100%;min-width:0}
   .mk-pill>span:not([aria-hidden]){overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -334,4 +338,3 @@ footer .footer-tag,footer .footer-company{color:var(--muted)}
 @media (max-width:760px){.fsignup{grid-template-columns:1fr}.fsignup-f{grid-template-columns:1fr}}
 .pd-lead{margin:6px 0 14px;color:#39413c;font-size:1.02rem;line-height:1.55}
 .pd-ing{margin-top:12px}
-

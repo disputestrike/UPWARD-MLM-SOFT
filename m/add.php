@@ -29,7 +29,7 @@ $addToCart = function(array &$cart, int $id, int $qty) {
     $cart[$id] = 1;
     return true;
   }
-  $cart[$id] = min(100, ($cart[$id] ?? 0) + $qty);
+  $cart[$id] = min(20, ($cart[$id] ?? 0) + $qty);   /* up to 20 of one product, the same limit the bag applies */
   return true;
 };
 
@@ -38,7 +38,7 @@ if (isset($_GET['remove'])) {
 } elseif (isset($_GET['ids'])) {                       // concierge "add routine" (comma list)
   foreach (explode(',', (string)$_GET['ids']) as $i) { $i=(int)$i; if ($i>0) $addToCart($cart, $i, 1); }
 } elseif (isset($_GET['id'])) {
-  $i = (int)$_GET['id']; $q = max(1, min(100, (int)($_GET['qty'] ?? 1)));
+  $i = (int)$_GET['id']; $q = max(1, min(20, (int)($_GET['qty'] ?? 1)));
   if ($i > 0 && $addToCart($cart, $i, $q)) {
     $packLine = product_is_pack(product($i) ?: []);   /* a pack is a one-time order, never Smartship */
     if (subscriptions_enabled() && isset($_GET['sub']) && !$packLine) { if ($_GET['sub'] === '1') $_SESSION['msub'][$i] = 1; else unset($_SESSION['msub'][$i]); }

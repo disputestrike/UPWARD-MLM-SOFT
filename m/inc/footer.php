@@ -1,9 +1,11 @@
 <?php
 /* Company name, address and the "Help" links come from admin Site settings (m/inc/content.php). */
 require_once __DIR__.'/content.php';
+require_once __DIR__.'/packs.php';
 $__companyName = company_setting('legal_name');
 $__companyAddress = company_setting('address');
 $__footerLinks = content_footer_links();
+$__newsCount = function_exists('content_news_published_count') ? content_news_published_count() : null;
 ?>
 <footer>
   <div class="wrap">
@@ -28,7 +30,7 @@ $__footerLinks = content_footer_links();
       <div><h4>Shop</h4><ul>
         <li><a href="/m/shop.php">All products</a></li>
         <li><a href="/m/index.php#bestsellers">The line</a></li>
-        <li><a href="/m/bundles.php">Packs</a></li>
+        <?php if (packs_on_sale()): ?><li><a href="/m/bundles.php">Packs</a></li><?php endif; ?>
         <li><a href="/m/quality.php">Quality &amp; lab reports</a></li>
         <li><a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a></li>
       </ul></div>
@@ -41,6 +43,7 @@ $__footerLinks = content_footer_links();
         <li><a href="/m/challenges.php">Free accountability challenge</a></li>
         <li><a href="/m/challenge-results.php">Community results</a></li>
         <li><a href="/m/story.php">Our Story</a></li>
+        <?php if ($__newsCount === null || $__newsCount > 0): ?><li><a href="/m/news.php">News</a></li><?php endif; ?>
         <?php @include_once __DIR__.'/partners.php'; if (function_exists('partner_program_enabled') && partner_program_enabled()): ?><li><a href="/m/refer.php">Approved partners</a></li><?php endif; ?>
         <?php if ($cu): ?><li><a href="<?= storefront_enabled()?'/m/account.php':'/m/challenge.php' ?>">My account</a></li><?php else: ?><li><a href="/m/challenge-access.php">Create free account</a></li><?php endif; ?>
         <li><a href="/m/business-login.php">Brand Partner Business Center</a></li>
@@ -64,7 +67,7 @@ $__footerLinks = content_footer_links();
       <noscript><button type="submit">Go</button></noscript>
     </form>
     <?php endif; ?>
-    <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved. <span style="opacity:.7">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <a href="#" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();return false;" style="color:inherit;opacity:.85">Cookie preferences</a></span></div>
+    <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved. <span style="opacity:.7">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <button type="button" class="linklike" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();">Cookie preferences</button></span></div>
   </div>
 </footer>
 <style>footer .footer-company{font-size:.84rem;margin-top:1rem;line-height:1.5}@media(min-width:981px){footer .fg.fg5{grid-template-columns:1.3fr 1fr 1fr 1fr 1fr}}</style>
@@ -108,7 +111,7 @@ $__footerLinks = content_footer_links();
     <div class="modal-eyebrow">Before you go</div>
     <h3 class="modal-h">Get routine tips and news</h3>
     <p class="modal-p">A few emails a month. Unsubscribe with one click.</p>
-    <form id="leadForm" class="modal-form"><input id="leadEmail" type="email" placeholder="Enter your email" required><label style="display:flex;gap:.45rem;align-items:flex-start;font-size:.75rem;color:var(--gray)"><input id="leadConsent" type="checkbox" required> I agree to receive Upward marketing email.</label><button class="btn" type="submit">Subscribe</button></form>
+    <form id="leadForm" class="modal-form"><label for="leadEmail" style="position:absolute;left:-9999px">Email</label><input id="leadEmail" type="email" placeholder="Enter your email" required><label style="display:flex;gap:.45rem;align-items:flex-start;font-size:.75rem;color:var(--gray)"><input id="leadConsent" type="checkbox" required> I agree to receive Upward marketing email.</label><button class="btn" type="submit">Subscribe</button></form>
     <div id="leadMsg" class="modal-msg"></div>
     <button class="modal-no" id="leadNo" type="button">No thanks</button>
   </div>
@@ -173,8 +176,9 @@ $__footerLinks = content_footer_links();
       .then(function(d){ if(d.ok){ msg.textContent='Thanks. You are subscribed.'; msg.className='ok'; fl.reset(); try{ if(window.upwEvent) upwEvent('Lead',{source:'footer'}); }catch(_){ } } else { msg.textContent=d.error||'Something went wrong. Please try again.'; msg.className='err'; } })
       .catch(function(){ msg.textContent='Something went wrong. Please try again.'; msg.className='err'; });
   });
-  /* AddToCart analytics event — fire when an add-to-bag link is clicked */
-  document.addEventListener('click',function(e){ var el=e.target.closest&&e.target.closest('a[href*="/m/add.php?id="]'); if(el){ try{ if(window.upwTrack) upwTrack('AddToCart',{}); if(window.upwEvent) upwEvent('AddToCart',{}); }catch(_){ } } });
+  /* AddToCart analytics event — fire when an add-to-bag link is clicked or the product form submits */
+  document.addEventListener('click',function(e){ var el=e.target.closest&&e.target.closest('a[href*="/m/add.php?id="]'); if(el){ try{ if(window.upwEvent) upwEvent('AddToCart',{}); }catch(_){ } } });
+  document.addEventListener('submit',function(e){ if(e.target&&e.target.id==='buyForm'){ try{ if(window.upwEvent) upwEvent('AddToCart',{}); }catch(_){ } } });
 })();
 </script>
 </body>

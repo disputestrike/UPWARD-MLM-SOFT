@@ -322,9 +322,11 @@ SQL);
 
         $legacyTitle = legacy_title_rank_for((string)($row['rank_name'] ?? ''));
         if ($legacyTitle > 0) {
-            $title = $db->prepare("INSERT INTO m_rank_status (participant_id,trail_json,legacy_title_rank) VALUES (?,'[]',?)
-                ON DUPLICATE KEY UPDATE legacy_title_rank=VALUES(legacy_title_rank)");
-            $title->bind_param('si', $legacyId, $legacyTitle);
+            /* The title earned in the old system is the partner's title here too, so the engine never awards the
+               ranks below it as new promotions. Paid-as rank is still qualified week by week. */
+            $title = $db->prepare("INSERT INTO m_rank_status (participant_id,trail_json,legacy_title_rank,title_rank) VALUES (?,'[]',?,?)
+                ON DUPLICATE KEY UPDATE legacy_title_rank=VALUES(legacy_title_rank),title_rank=GREATEST(title_rank,VALUES(title_rank))");
+            $title->bind_param('sii', $legacyId, $legacyTitle, $legacyTitle);
             if (!$title->execute()) throw new RuntimeException('Could not import legacy title.');
         }
     }

@@ -600,7 +600,7 @@ try {
         if (str_contains($src, 'method="post"') && !str_contains($src, 'csrf_ok(')) { $allCsrf = false; $badPages[] = $page.':csrf'; }
         if (preg_match('/downline|recruit|passive income|get rich|distributor\b(?!\.php)/i', (string)preg_replace('#/m/distributor\.php#', '', $src))) { $noBadWords = false; $badPages[] = $page.':words'; }
         if (preg_match('/<\?=\s*\$[a-zA-Z_]+\[[^\]]+\]\s*\?>/', $src)) { $allEscaped = false; $badPages[] = $page.':escape'; }
-        if (!in_array($page, ['business-login.php', 'business-claim.php', 'business-forgot-id.php'], true) && !str_contains($src, 'backoffice_nav(')) { $allNav = false; $badPages[] = $page.':nav'; }
+        if (!in_array($page, ['business-login.php', 'business-claim.php', 'business-forgot-id.php', 'business-agreement.php'], true) && !str_contains($src, 'backoffice_nav(')) { $allNav = false; $badPages[] = $page.':nav'; }   /* the agreement page comes before the Business Center, so it has no Business Center navigation */
     }
     bot_check('static: every Business Center page requires sign-in (the pay page checks its own signed link)', $allLogin, implode(', ', $badPages));
     bot_check('static: every page with a POST form verifies CSRF', $allCsrf, implode(', ', $badPages));

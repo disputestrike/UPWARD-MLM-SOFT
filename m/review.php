@@ -31,16 +31,18 @@ if ($p && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $err = 'Please write a few words about your experience.';
   } elseif (!filter_var($vEmail, FILTER_VALIDATE_EMAIL)) {
     $err = 'Please enter a valid email address.';
+  } elseif (!rate_limit(rate_key('review'), 5, 3600)) {
+    $err = 'Too many reviews from this connection. Please try again later.';
   } else {
     $l = db();
-    /* Verified buyer = this email has at least one order. */
+    /* Verified buyer = this email has at least one PAID order (a reservation anyone can place does not count). */
     $verified = 0;
     if ($l) {
-      $vs = mysqli_prepare($l, "select 1 from m_orders where email=? limit 1");
+      $vs = mysqli_prepare($l, "select 1 from m_orders where email=? and payment_status='captured' limit 1");
       if ($vs) { mysqli_stmt_bind_param($vs, 's', $vEmail); mysqli_stmt_execute($vs);
         if (mysqli_fetch_row(mysqli_stmt_get_result($vs))) $verified = 1; }
     }
-    $name = $vName !== '' ? $vName : 'Verified member';
+    $name = $vName !== '' ? $vName : 'Customer';
     if ($l) {
       $st = mysqli_prepare($l, "insert into m_reviews (product_id,name,email,rating,title,body,status,verified)
             values (?,?,?,?,?,?,'pending',?)");

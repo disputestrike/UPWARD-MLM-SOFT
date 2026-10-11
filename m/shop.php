@@ -9,7 +9,7 @@ require_once __DIR__.'/inc/auth.php';
 require_once __DIR__.'/inc/reviews.php';
 if(!isset($GOAL_LABELS[$goal])) $goal='';
 $PTITLE = $q!=='' ? 'Search: '.$q : ($goal!=='' ? $GOAL_LABELS[$goal].' Supplements' : 'Shop Upward Supplements');
-$PDESC = 'Explore the Upward supplement collection by goal, with current pricing and direct add-to-bag actions when ordering is available.';
+$PDESC = "Shop Upward's nine supplements by goal: blood pressure, blood sugar, heart, antioxidant, urinary, men's vitality, cleanse, daily nutrition and energy.".(money_back_line() === '' ? '' : ' 30-day money-back guarantee.');
 $all = products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by price desc ");
 /* The launch line first in its set order, then packs, then anything else (dearest first). */
 $lineupOrder = array_flip(array_map(static fn($e) => strtolower($e['name']), product_lineup()));
@@ -56,7 +56,7 @@ require_once __DIR__.'/inc/header.php';
       <aside class="mk-side" aria-label="Filter products">
         <div class="mk-chips">
           <a class="mk-chip<?= $format==='capsules'?' on':'' ?>" href="<?= esc($link(['format' => $format==='capsules' ? '' : 'capsules'])) ?>">Capsules</a>
-          <a class="mk-chip<?= $format==='packs'?' on':'' ?>" href="<?= esc($link(['format' => $format==='packs' ? '' : 'packs'])) ?>">Packs</a>
+          <?php if (packs_on_sale()): ?><a class="mk-chip<?= $format==='packs'?' on':'' ?>" href="<?= esc($link(['format' => $format==='packs' ? '' : 'packs'])) ?>">Packs</a><?php endif; ?>
           <?php if ($q !== ''): ?><a class="mk-chip on" href="<?= esc($link(['q' => ''])) ?>" aria-label="Clear search <?= esc($q) ?>">&ldquo;<?= esc($q) ?>&rdquo; &times;</a><?php endif; ?>
         </div>
         <h2 class="mk-side-h">Shop by goal</h2>
@@ -82,7 +82,7 @@ require_once __DIR__.'/inc/header.php';
           <?php foreach ($items as $product) pcard($product); ?>
           <?php foreach ($previewItems as $item): ?>
           <div class="pcard is-soon">
-            <a class="pic cover" href="/m/index.php#availability"><?php $__art = product_lineup_art($item); ?><img<?= $__art !== '' ? ' class="ph"' : '' ?> src="<?= esc($__art !== '' ? $__art : product_label_svg($item['name'],$item['color'],product_lineup_count($item))) ?>" alt="<?= esc($item['name']) ?>"><span class="pbadge soon">Coming soon</span></a>
+            <a class="pic cover" href="/m/index.php#availability"><?php $__art = product_lineup_art($item); ?><img<?= $__art !== '' ? ' class="ph"' : '' ?> src="<?= esc($__art !== '' ? $__art : product_label_svg($item['name'],$item['color'],product_lineup_count($item))) ?>" alt="<?= esc($item['name']) ?>" width="800" height="800"><span class="pbadge soon">Coming soon</span></a>
             <div class="pb"><a class="pname" href="/m/index.php#availability"><h3><?= esc($item['name'].', '.($GOAL_LABELS[$item['goal']] ?? 'Upward').', '.product_lineup_count($item, true)) ?></h3></a>
               <div class="pmeta">The full label and price appear here when it goes on sale.</div>
               <a class="btn btn-out add" href="/m/index.php#availability">Check availability</a></div>

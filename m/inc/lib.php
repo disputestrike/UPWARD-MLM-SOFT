@@ -151,11 +151,18 @@ function request_is_https(){
   if (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') return true;
   return strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
 }
+/* The visitor's address. Behind a proxy (Railway: TRUST_PROXY_HEADERS=1) the proxy APPENDS the real client to
+   whatever X-Forwarded-For the client itself sent, so the trustworthy address is the LAST one, never the first.
+   Behind Cloudflare set TRUST_PROXY_HEADERS=cloudflare and the CF-Connecting-IP header is used. */
 function client_ip(){
   $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
-  if ((getenv('TRUST_PROXY_HEADERS') ?: '') === '1') {
-    $forwarded = (string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
-    if (strpos($forwarded, ',') !== false) $forwarded = trim(explode(',', $forwarded)[0]);
+  $trust = strtolower(trim((string)(getenv('TRUST_PROXY_HEADERS') ?: '')));
+  if ($trust !== '' && $trust !== '0') {
+    $forwarded = $trust === 'cloudflare' ? (string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? '') : '';
+    if ($forwarded === '') {
+      $xff = (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
+      if ($xff !== '') { $parts = array_map('trim', explode(',', $xff)); $forwarded = (string)end($parts); }
+    }
     if (filter_var($forwarded, FILTER_VALIDATE_IP)) $ip = $forwarded;
   }
   return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '0.0.0.0';
@@ -164,6 +171,8 @@ function client_ip(){
 if (session_status() !== PHP_SESSION_ACTIVE) {
   @ini_set('session.use_strict_mode', '1');
   @ini_set('session.use_only_cookies', '1');
+  @include_once __DIR__.'/sessions.php';   /* sessions in the database once m_sessions exists */
+  if (function_exists('sessions_db_install')) sessions_db_install();
   if (!headers_sent()) {
     @session_name('upward_session');
     @session_set_cookie_params(['lifetime'=>0,'path'=>'/','httponly'=>true,'secure'=>request_is_https(),'samesite'=>'Lax']);
@@ -200,6 +209,22 @@ if (PHP_SAPI !== 'cli' && empty($_SESSION['m_attr'])) {
 }
 function attribution(){ return $_SESSION['m_attr'] ?? []; }
 
+/* Tell the owner something broke: one email per subject per hour, to OWNER_ALERT_EMAIL (Admin > Switches)
+   or the support address. Never throws. */
+function ops_alert(string $subject, string $body): bool {
+  try {
+    $to = function_exists('ops_value') ? ops_value('OWNER_ALERT_EMAIL') : '';
+    if ($to === '' && function_exists('company_setting')) $to = (string)company_setting('support_email');
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
+    if (!rate_limit('ops-alert:'.substr(hash('sha256', $subject), 0, 24), 1, 3600)) return false;
+    @include_once __DIR__.'/mailer.php';
+    if (!function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
+    $html = email_layout($subject, '<p style="white-space:pre-wrap">'.esc($body).'</p>', null);
+    /* an account_* flow is transactional: no consent needed, sent at once when delivery is on */
+    $ok = mail_enqueue($to, 'Upward owner', 'account_ops_alert', '[Upward] '.$subject, $html, 'ops-alert:'.substr(hash('sha256', $subject.date('YmdH')), 0, 24));
+    return (bool)$ok;
+  } catch (Throwable $e) { return false; }
+}
 /* Fatal-error tracker: any fatal on any page is recorded to m_errors so the operator
    SEES breakage instead of hearing about it from customers. Never throws, never blocks. */
 if (PHP_SAPI !== 'cli') register_shutdown_function(function(){
@@ -212,6 +237,7 @@ if (PHP_SAPI !== 'cli') register_shutdown_function(function(){
       $u = substr((string)($_SERVER['REQUEST_URI'] ?? 'cli'), 0, 300);
       $m = substr((string)$e['message'], 0, 500); $f = substr((string)$e['file'], 0, 300); $ln = (int)$e['line'];
       mysqli_stmt_bind_param($st, 'sssi', $u, $m, $f, $ln); @mysqli_stmt_execute($st);
+      @ops_alert('Site error on '.$u, "A page failed with a fatal error.\n\nPage: {$u}\nError: {$m}\nFile: {$f}:{$ln}\n\nRecent errors are listed on the admin dashboard.");
     }
   } catch (\Throwable $t) { /* never break the page over logging */ }
 });
@@ -498,6 +524,7 @@ require_once __DIR__.'/notify.php';
 require_once __DIR__.'/member_ids.php';
 require_once __DIR__.'/ops.php';
 require_once __DIR__.'/trust.php';
+require_once __DIR__.'/agreement.php';
 require_once __DIR__.'/shipping.php';
 require_once __DIR__.'/smartship.php';
 require_once __DIR__.'/backoffice.php';

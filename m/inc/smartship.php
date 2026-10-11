@@ -134,8 +134,17 @@ function smartship_build_totals(mysqli $db, array $subscription): array
     }
     $subtotal = pricing_round($subtotal);
     if (!$items || $subtotal <= 0) throw new RuntimeException('smartship_items_missing');
-    $shipping = pricing_shipping_for($country, $subtotal);
-    if ($shipping === null) $shipping = pricing_country_uses_env_shipping($country) ? shipping_for_subtotal($subtotal) : 0.0;
+    /* Delivery by zone where the country has zones, to the subscriber's saved address (else the country's standard price). */
+    @include_once __DIR__.'/addresses.php';
+    $saved = function_exists('address_default') ? (address_default((string)($subscription['user_id'] ?? ''), (string)($subscription['email'] ?? '')) ?: []) : [];
+    $dest = ['state' => (string)($saved['state'] ?? ''), 'zip' => (string)($saved['zip'] ?? ''), 'city' => (string)($saved['city'] ?? '')];
+    $units = 0; foreach ($items as $it) $units += (int)($it['qty'] ?? 1);
+    $zoned = function_exists('shipping_for_destination') ? shipping_for_destination($country, $subtotal, max(1, $units), $dest) : null;
+    if ($zoned !== null) $shipping = (float)$zoned['amount'];
+    else {
+        $shipping = pricing_shipping_for($country, $subtotal);
+        if ($shipping === null) $shipping = pricing_country_uses_env_shipping($country) ? shipping_for_subtotal($subtotal) : 0.0;
+    }
     $vatRate = pricing_vat_rate($country);
     $tax = $vatRate > 0 ? round($subtotal * $vatRate / 100, 2) : 0.0;
     return [
@@ -170,7 +179,7 @@ function smartship_customer_from_subscription(array $subscription): array
         'phone' => (string)($subscription['phone'] ?? ''),
         'address' => (string)($subscription['address'] ?? ''),
         'country' => (string)($subscription['country_code'] ?? ''),
-        'state' => '',
+        'state' => (string)($saved['state'] ?? ''),
         'fulfillment' => '',
         'user_id' => (string)($subscription['user_id'] ?? ''),
         'purchaser_person_ref' => (string)($subscription['person_ref'] ?? ''),

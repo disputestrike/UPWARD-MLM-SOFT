@@ -43,7 +43,7 @@ if ($action === 'create') {
   $name = trim((string)($_POST['fname'] ?? '').' '.(string)($_POST['lname'] ?? ''));
   $line1 = trim((string)($_POST['address'] ?? ''));
   $city = trim((string)($_POST['city'] ?? ''));
-  $state = substr(strtoupper(trim((string)($_POST['state'] ?? ''))), 0, 8);
+  $state = substr(trim((string)($_POST['state'] ?? '')), 0, 80);
   $zip = substr(trim((string)($_POST['zip'] ?? '')), 0, 20);
   $phone = substr(trim((string)($_POST['phone'] ?? '')), 0, 60);
 
@@ -53,9 +53,33 @@ if ($action === 'create') {
   if ($name === '' || $line1 === '' || $city === '' || $state === '' || $zip === '') {
     payment_json(['ok'=>false,'error'=>'Complete the shipping address before paying.'], 422);
   }
+  /* The same address rules as checkout.php: the state must be one of the country's states (a US state typed as a
+     name becomes its code) and delivery must have a zone, or the order is priced at the wrong delivery charge. */
+  $shopCountryCode = (string)(country_current()['country_code'] ?? '');
+  if ($shopCountryCode === 'US' && ($stateCode = shipping_us_state_code($state)) !== '') $state = $stateCode;
+  $stateList = checkout_states_for($shopCountryCode);
+  if ($stateList) {
+    $match = null;
+    foreach ($stateList as $candidate) if (strcasecmp($candidate, $state) === 0) { $match = $candidate; break; }
+    if ($match === null) payment_json(['ok'=>false,'error'=>'Choose your state from the list.'], 422);
+    $state = $match;
+  }
+  $state = substr($state, 0, 80);
 
+  $phoneDigits = preg_replace('/\D/', '', $phone);
+  if (strlen((string)$phoneDigits) < 7 || strlen((string)$phoneDigits) > 15) payment_json(['ok'=>false,'error'=>'Enter a phone number we can reach you on for delivery.'], 422);
   $totals = cart_compute($state, $zip, $city);
   if (empty($totals['items'])) payment_json(['ok'=>false,'error'=>'Your bag is empty.'], 422);
+  /* Collected from a stockist: no delivery charge (the same rule as checkout.php). */
+  $fulfillment = (string)($_POST['fulfillment'] ?? 'ship');
+  if ($fulfillment !== 'ship') {
+    $pickupOptions = function_exists('stockist_pickup_options') ? (array)stockist_pickup_options($shopCountryCode) : [];
+    $pickupIds = array_map(static function ($o) { return 'stockist:'.(string)($o['stockist_id'] ?? ''); }, $pickupOptions);
+    if (!in_array($fulfillment, $pickupIds, true)) payment_json(['ok'=>false,'error'=>'Choose a pickup location from the list.'], 422);
+    if ((float)($totals['shipping'] ?? 0) > 0) { $totals['total'] = round((float)$totals['total'] - (float)$totals['shipping'], 2); $totals['shipping'] = 0.0; }
+    $totals['shipping_unmatched'] = false;
+  }
+  if (!empty($totals['shipping_unmatched'])) payment_json(['ok'=>false,'error'=>'We do not deliver to that address yet. Check the state and ZIP code.'], 422);
   /* PayPal is charged in its own currency only: a naira bag must never be sent as dollars. */
   $bagCurrency = function_exists('payment_totals_currency') ? payment_totals_currency($totals) : strtoupper((string)($totals['currency'] ?? 'USD'));
   if ($bagCurrency !== paypal_currency()) payment_json(['ok'=>false,'error'=>'PayPal takes payment in '.paypal_currency().' only. Choose another payment method for a '.$bagCurrency.' order.'], 422);
@@ -68,6 +92,7 @@ if ($action === 'create') {
     'city'=>substr($city, 0, 120),
     'state'=>$state,
     'zip'=>$zip,
+    'fulfillment'=>$fulfillment === 'ship' ? '' : $fulfillment,
     'user_id'=>$businessPerson ? (string)$businessPerson['legacy_distributor_id'] : (string)($current['user_id'] ?? ''),
     'purchaser_person_ref'=>$businessPerson ? (string)$businessPerson['person_ref'] : '',
     'marketing'=>!empty($_POST['marketing']),

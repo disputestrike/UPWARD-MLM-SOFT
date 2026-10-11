@@ -79,6 +79,9 @@ require_once __DIR__.'/inc/header.php';
 
   <?php if (!empty($bankTransfer['available']) && $status === 'reserved'): ?>
     <?= bank_transfer_instructions_html($bankTransfer) ?>
+  <?php elseif ($status === 'reserved'): ?>
+    <div class="ord-panel"><b>This order is reserved, nothing has been charged.</b>
+      <p style="margin:.4rem 0 0">We email you a payment link as soon as online payment opens. A reservation is held for 7 days.<?php if (function_exists('current_user') && current_user()): ?> <a href="/m/reorder.php?ref=<?= esc(rawurlencode((string)$order['ref'])) ?>">Pay now</a> puts the same items back in your bag.<?php endif; ?></p></div>
   <?php endif; ?>
   <?php if ($cancelled): ?>
     <div class="ord-panel" style="text-align:center;color:var(--clay)"><b>This order was <?= esc($status) ?>.</b></div>

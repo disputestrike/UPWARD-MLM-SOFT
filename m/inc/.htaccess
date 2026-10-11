@@ -1,0 +1,4 @@
+# Library code is included by the pages, never requested directly. Stylesheets and scripts here stay public.
+<FilesMatch "\.php$">
+    Require all denied
+</FilesMatch>

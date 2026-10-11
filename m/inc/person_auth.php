@@ -31,9 +31,10 @@ function business_current_person(): ?array
 
 function business_require_login(): void
 {
-    if (business_current_person()) return;
-    header('Location: /m/business-login.php');
-    exit;
+    $person = business_current_person();
+    if (!$person) { header('Location: /m/business-login.php'); exit; }
+    /* the Brand Partner Agreement comes before anything else in the Business Center */
+    if (function_exists('bp_agreement_require') && ($db = db())) bp_agreement_require($db, $person);
 }
 
 function business_set_session(array $person): void
@@ -142,6 +143,9 @@ function business_needs_setup(string $login): ?array
     if (!$row) return null;
     $email = strtolower(trim((string)$row['canonical_email']));
     $valid = (bool)filter_var($email, FILTER_VALIDATE_EMAIL);
+    /* An address on more than two accounts is not a family mailbox but a stack: whoever holds it could open every one
+       of those Business Centers, so those accounts are set up through support, who checks who the person is. */
+    if ($valid && business_email_account_count($db, $email) > 2) $valid = false;
     return ['member_id' => (string)$row['legacy_distributor_id'], 'email' => $valid ? $email : '', 'email_masked' => $valid ? business_mask_email($email) : ''];
 }
 

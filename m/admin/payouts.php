@@ -53,7 +53,7 @@ $rows = a_rows("SELECT p.*,b.available,b.reserved
   ORDER BY FIELD(p.status,'requested','approved','paid','rejected'),p.id DESC LIMIT 200");
 
 admin_head('Payouts', 'payouts');
-admin_pagehead('Partner payouts', 'Reserved balances, two-person approval, and provider-reference evidence.');
+admin_pagehead('Referral program payouts', 'The approved-partner (affiliate) referral program only. Brand Partner commissions and payouts are in Admin > Compensation.');
 if ($msg) echo '<div class="auth-alert adm-ok" style="margin-bottom:1rem">'.esc($msg).'</div>';
 if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($error).'</div>';
 ?>

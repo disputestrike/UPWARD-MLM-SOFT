@@ -291,7 +291,8 @@ $afterPartial = pay_order($db, $psOrderRef);
 pay_check('a partial Paystack refund goes through the API', !empty($partial['ok']) && str_ends_with((string)$refundCall['url'], '/refund') && ($refundCall['payload']['amount'] ?? 0) === 1500000 && ($refundCall['payload']['transaction'] ?? '') === (string)$charge['id']);
 pay_check('a partial refund updates the order without restocking', $afterPartial['payment_status'] === 'partially_refunded' && (float)$afterPartial['amount_refunded'] === 15000.0 && pay_qty($db) === $qtyBeforeRefund);
 pay_check('the refund is recorded once with the provider reference', (int)pay_scalar($db, "SELECT COUNT(*) FROM m_payment_adjustments WHERE order_ref=".pay_q($db, $psOrderRef)." AND provider='paystack'") === 1 && pay_scalar($db, "SELECT status FROM m_financial_actions WHERE id={$partialId}") === 'executed' && pay_scalar($db, "SELECT refund_channel FROM m_financial_actions WHERE id={$partialId}") === 'paystack');
-pay_check('a partial refund reverses compensation in proportion', abs((float)pay_scalar($db, 'SELECT SUM(commissionable_sales) FROM m_compensation_events WHERE order_ref='.pay_q($db, $psOrderRef)) - 25000.0) < 0.01);
+/* 15,000 refunded of 37,500 product money (the 7,500 delivery charge carries no volume): 40% of the sale is reversed, 22,500 remains */
+pay_check('a partial refund reverses compensation in proportion to the product money, not the delivery charge', abs((float)pay_scalar($db, 'SELECT SUM(commissionable_sales) FROM m_compensation_events WHERE order_ref='.pay_q($db, $psOrderRef)) - 22500.0) < 0.01);
 $again = payment_refund_execute_action($db, $partialId, 'test-pay-executor');
 pay_check('an executed refund cannot run twice', empty($again['ok']) && (float)pay_order($db, $psOrderRef)['amount_refunded'] === 15000.0);
 $GLOBALS['paystack_refund_mode'] = 'reject';

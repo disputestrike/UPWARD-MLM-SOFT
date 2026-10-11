@@ -116,7 +116,7 @@ ts_check('three units across products save 10%', abs($t['qty_savings'] - 9.0) < 
 $_SESSION['mcart'] = [900701 => 3, 900702 => 2];
 $t = cart_compute();
 ts_check('five units save 15%', abs($t['qty_savings'] - 22.5) < 0.001);
-ts_check('the saving never changes the volume (PV) of the order', abs($t['commissionable_bv'] - 125.0) < 0.001);
+ts_check('the volume (BV) follows the money: 15% off five units leaves 106.25 of 125 BV', abs($t['commissionable_bv'] - 106.25) < 0.001);
 $_SESSION['mcart'] = [900701 => 1, 900703 => 1];
 $t = cart_compute();
 ts_check('a pack does not count toward a routine and gets no saving', abs($t['qty_savings']) < 0.001);

@@ -266,8 +266,6 @@ require_once __DIR__.'/inc/header.php';
           <?php if (!$methods): ?>
             <p class="co-paynote">&#128274; Online payment is opening shortly. Reserve your order now at this price &mdash; <b>you won&rsquo;t be charged yet</b>. We&rsquo;ll email you a secure link to complete payment, then it ships.</p>
             <button class="btn btn-teal" type="submit" name="reserve" value="1" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem">Reserve my order &mdash; <?= esc($fmt($grand)) ?></button>
-          <?php elseif (!$earningsUsable || empty($_POST['apply_earnings'])): ?>
-            <p style="margin-top:.9rem;font-size:.82rem;color:var(--muted)">Prefer to reserve and pay later? <button type="submit" name="reserve" value="1" style="background:none;border:0;color:var(--forest);font-weight:700;cursor:pointer;text-decoration:underline;padding:0;font-family:inherit">Reserve this order</button></p>
           <?php endif; ?>
         <?php endif; ?>
         <p class="auth-fine">By placing your order you agree to our Terms &amp; Privacy Policy. These statements have not been evaluated by the FDA.</p>
@@ -322,7 +320,7 @@ if(window.paypal){paypal.Buttons({
     return fetch('/m/paypal.php?action=capture',{method:'POST',body:body,credentials:'same-origin'})
       .then(function(r){return r.json();})
       .then(function(d){
-        if(d.ok){if(window.upwTrack)upwTrack('Purchase',{});location.href='/m/thankyou.php?ref='+encodeURIComponent(d.ref);}
+        if(d.ok){location.href='/m/thankyou.php?ref='+encodeURIComponent(d.ref);}
         else{var e=document.getElementById('pp-err');e.style.display='block';e.textContent=d.error||'Payment could not be completed.';}
       });
   },
@@ -330,6 +328,5 @@ if(window.paypal){paypal.Buttons({
 }).render('#paypal-buttons');}
 </script>
 <?php endif; ?>
-<script>if(window.upwEvent) window.upwEvent('BeginCheckout',{value:<?= (float)$grand ?>});</script>
 <script>try{ if(window.upwEvent) upwEvent('BeginCheckout',{value:<?= json_encode((float)$grand) ?>,currency:<?= json_encode((string)($t['currency'] ?? '')) ?>,num_items:<?= (int)array_sum(array_column($items, 'qty')) ?>}); }catch(e){}</script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

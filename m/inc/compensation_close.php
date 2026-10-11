@@ -380,11 +380,12 @@ function compensation_close_post(mysqli $db, string $periodRef, string $operator
     if (!compensation_v2_verify($db, $periodRef)[0]) return false;
     if (!$db->begin_transaction()) return false;
     try {
-        $periodStmt = $db->prepare("SELECT status FROM m_compensation_periods WHERE period_ref=? LIMIT 1 FOR UPDATE");
+        $periodStmt = $db->prepare("SELECT status,approved_by FROM m_compensation_periods WHERE period_ref=? LIMIT 1 FOR UPDATE");
         $periodStmt->bind_param('s', $periodRef);
         if (!$periodStmt->execute()) throw new RuntimeException('post_period_lookup_failed');
         $period = $periodStmt->get_result()->fetch_assoc();
         if (!$period || (string)$period['status'] !== 'approved') throw new RuntimeException('post_period_not_approved');
+        if (hash_equals((string)($period['approved_by'] ?? ''), $operator)) throw new RuntimeException('post_separation_of_duties_failed');
         $awards = $db->prepare("SELECT * FROM m_compensation_awards WHERE period_ref=? AND status='calculated' ORDER BY award_ref FOR UPDATE");
         $awards->bind_param('s', $periodRef);
         if (!$awards->execute()) throw new RuntimeException('post_awards_lookup_failed');

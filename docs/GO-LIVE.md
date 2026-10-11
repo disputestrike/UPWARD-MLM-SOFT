@@ -20,16 +20,27 @@ The order that works: (1) set the server settings in section 1 below, (2) enter 
 
 ## 0c. Day-one order (Railway)
 
-On 2026-10-10 the old Railway address answered "Application not found" and upwardint.com did not resolve, so the service has to be
-stood up (or re-pointed) from the `main` branch. In this order:
-1. Railway: web service from the repo (the `Dockerfile`; `railway.json` already runs the migrations before each deploy and checks `/health.php`), a MySQL 9.4 service, and a volume at `/var/www/data`.
-2. Variables: copy the names from `.env.example`. Generate `APP_SECRET` and `CRON_SECRET` with `openssl rand -hex 32`; `ADMIN_PASSWORD_HASH` with `php -r 'echo password_hash("your-password", PASSWORD_DEFAULT);'`; `ADMIN_OPERATORS_JSON` with two named admins. Set the four `*_APPROVAL_REF` values to any stable name for the approval on record (for example `OWNER-APPROVED-2026-10-10`).
-3. Deploy. `/health.php` must answer 200. Point the domain at it (HTTPS) and set `APP_URL` to it.
-4. Sign in to Admin > Launch checklist: enter opening stock, press Publish all, approve your countries. Set `STOREFRONT_ENABLED=1` and `CHECKOUT_ENABLED=1` last.
-5. Data (section 3): load the old export, run the preservation import, check the reconciliation line says `reconciled`.
-6. One real small order with a live card, then refund it. Then invite partners (Admin > Email partners).
+The old Railway address answered "Application not found" on 2026-10-10 and upwardint.com did not resolve, so the service has to be
+stood up (or re-pointed) from the `main` branch. In this order, because the first deploy runs the migrations once:
+1. **MySQL first.** Create the MySQL 9.4 service and load the old export into it from your computer
+   (`mysql -h HOST -P PORT -u USER -p DATABASE < export.sql`, with the values Railway shows). The migrations adopt the old products and
+   carry the old data forward, so the export has to be there before the first deploy.
+2. **Web service** from the repo (the `Dockerfile`; `railway.json` runs the migrations, then the launch setup, and checks `/health.php`) and a volume at `/var/www/data`.
+3. **Server variables, only these:** `APP_ENV=production`, `APP_URL`, `APP_SECRET` (`openssl rand -hex 32`), the `DB_*` values,
+   `ADMIN_PASSWORD_HASH` (`php -r 'echo password_hash("your-password", PASSWORD_DEFAULT);'`), `ADMIN_OPERATORS_JSON` (two named admins), `CRON_SECRET`,
+   and the keys: `PAYSTACK_SECRET_KEY` + `PAYSTACK_PUBLIC_KEY`; `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_MERCHANT_ID`, `PAYPAL_ENV=live`;
+   `RESEND_API_KEY`, `RESEND_FROM`, `RESEND_WEBHOOK_SECRET`; optionally `GA4_ID`, `META_PIXEL_ID`. Nothing else is needed on the server:
+   the switches, approvals, delivery prices and stock are in the admin.
+4. **Deploy.** The pre-deploy step migrates, sets opening stock to 500 for each of the nine products and publishes the ones that are ready.
+   `/health.php` must answer 200. Point the domain at it (HTTPS) and set `APP_URL` to it.
+5. **Data** (section 3): run the preservation import and check the reconciliation line says `reconciled`.
+6. **Sign in** and open Admin > Launch checklist (everything green but the keys you have not added), Admin > Shipping (review the starting prices),
+   Admin > Switches (turn Smartship, commissions and payouts on when you want them).
+7. **One real small order** with a live card, then refund it. Then invite partners (Admin > Email partners).
 
 ## 1. Accounts and keys (Railway environment variables)
+
+Only the keys and infrastructure values (the first block of section 0c) must be on the server. Every switch, approval reference and the Smartship saving can also be set in Admin > Switches; a server variable of the same name, if set, wins over the admin value. Delivery prices are in Admin > Shipping, so `SHIPPING_FLAT_RATE` and `FREE_SHIPPING_THRESHOLD` are no longer needed.
 | Variable | Purpose |
 |---|---|
 | `APP_ENV=production`, `APP_URL` | Production mode and the public address used in emails and links |
@@ -54,8 +65,13 @@ stood up (or re-pointed) from the `main` branch. In this order:
 - [ ] **Countries & rates:** Nigeria sales rate ₦1,500/$ and commission rate ₦1,000/point are seeded;
       confirm VAT 7.5%, shipping, payout minimum (₦25,000 seeded). Set the default country.
 - [ ] **Pricing:** online member discount 5%, partner Smartship 10%, customer Smartship 10% (seeded).
-- [ ] **Products:** the six capsules: retail $30, member $25, 25 PV; packs (Starter 50 PV, Standard 100,
-      Premium 150) with the pack flag and pack PV; photos; publish each (second check).
+- [ ] **Products:** the nine products start with 500 units each (the old CellifeIQ count of 4,394 was the previous formula and is replaced) and are
+      published when the deploy runs, if each has its price, member price, PV, label text and the approvals. Change stock in Admin > Launch checklist
+      or Admin > Stock. Packs (Starter 50 PV, Standard 100, Premium 150) need the pack flag and pack PV.
+- [ ] **Shipping:** Admin > Shipping holds delivery prices by ZIP code, state and city for the United States and Nigeria. The starting prices
+      were chosen as a reasonable first set and do not come from a carrier contract: review each one.
+- [ ] **Switches:** Admin > Switches. Shop, checkout, promo codes, email and challenges start on; Smartship, commissions and payouts start off
+      until you turn them on.
 - [ ] **Payment settings:** register the Paystack callback and webhook URLs shown on the page in the
       Paystack dashboard; add each country's bank account (a second operator approves it); switch on
       the methods to offer.

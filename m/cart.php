@@ -59,7 +59,8 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
       <?php if($subSavings>0): ?><div class="line" style="color:var(--forest)"><span>Smartship savings (<?= esc(number_format($smartshipPercent, 0)) ?>%)</span><b>−<?= $m($subSavings) ?></b></div><?php endif; ?>
       <?php if($qsav>0): ?><div class="line" style="color:var(--forest)"><span>Savings</span><b>−<?= $m($qsav) ?></b></div><?php endif; ?>
       <?php if($disc>0): ?><div class="line" style="color:var(--clay)"><span>Discount (<?= esc($code) ?>)</span><b>−<?= $m($disc) ?></b></div><?php endif; ?>
-      <div class="line"><span>Shipping</span><b><?= $ship==0 ? 'FREE' : $m($ship) ?></b></div>
+      <div class="line"><span>Shipping<?= !empty($t['shipping_estimated']) ? ' (estimate)' : '' ?></span><b><?= $ship==0 ? 'FREE' : $m($ship) ?></b></div>
+      <?php if (!empty($t['shipping_estimated'])): ?><p style="font-size:.78rem;color:var(--gray);margin:-.2rem 0 .5rem">Delivery is priced from your address at checkout.</p><?php endif; ?>
       <?php if((float)$t['tax']>0): ?><div class="line"><span><?= esc($t['tax_label']) ?><?= $t['tax_label']==='VAT' ? ' ('.esc(rtrim(rtrim(number_format((float)$t['vat_rate'],3),'0'),'.')).'%)' : '' ?></span><b><?= $m($t['tax']) ?></b></div><?php endif; ?>
       <div class="tot"><span>Total</span><span><?= $m($grand) ?></span></div>
       <p style="font-size:.76rem;color:var(--gray);margin:.4rem 0 0;text-align:right">Prices in <?= esc($country['name'].' · '.$currency) ?></p>

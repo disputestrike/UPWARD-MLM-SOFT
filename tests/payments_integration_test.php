@@ -117,7 +117,7 @@ $buyer = ['email'=>'pay-buyer@example.test','name'=>'Ada Buyer','phone'=>'080300
 $partner = ['email'=>'pay-earn@example.test','name'=>'Earnings Partner','phone'=>'08030000001','address'=>'2 Allen Ave, Ikeja','line1'=>'2 Allen Ave','city'=>'Ikeja','state'=>'Lagos','zip'=>'','country'=>'NG','fulfillment'=>'','user_id'=>'PAY-EARN-1','purchaser_person_ref'=>$earnPerson];
 
 /* ---- Checkout helpers ------------------------------------------------------------------- */
-pay_check('Nigerian states list has the 36 states and the FCT', count(checkout_states_for('NG')) === 37 && in_array('Lagos', checkout_states_for('NG'), true) && checkout_states_for('US') === []);
+pay_check('Nigerian states list has the 36 states and the FCT, the US list has the states as codes', count(checkout_states_for('NG')) === 37 && in_array('Lagos', checkout_states_for('NG'), true) && in_array('TX', checkout_states_for('US'), true) && count(checkout_states_for('US')) >= 51 && checkout_states_for('GH') === []);
 pay_check('order country follows the cart currency', payment_order_country(pay_totals(1, 37500, 7500))['country_code'] === 'NG' && payment_totals_currency(['total'=>1]) === 'USD');
 
 /* ---- Bank accounts: two-person ---------------------------------------------------------- */

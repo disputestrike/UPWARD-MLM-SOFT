@@ -62,7 +62,9 @@ integration_check('welcome sequence is idempotent', !queue_welcome($email, 'Test
 integration_check('welcome schedule uses day 0, 3, and 10', (int)scalar($db, "SELECT COUNT(DISTINCT DATE(scheduled_at)) FROM m_email_queue WHERE to_email='consented@example.test'") === 3);
 
 $log = [];
+putenv('EMAIL_SENDING_ENABLED=0');   /* the master switch is on by default now; this check is about it being off */
 [$sent,$failed,$held] = mail_process_queue(10, $log);
+putenv('EMAIL_SENDING_ENABLED');
 integration_check('external email master switch holds the queue', $sent === 0 && $failed === 0 && $held === 0
     && (int)scalar($db, "SELECT COUNT(*) FROM m_email_queue WHERE status='queued'") === 3);
 

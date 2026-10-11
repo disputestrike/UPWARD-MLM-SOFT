@@ -88,7 +88,7 @@ function tax_rate_for($state){
    SUBSCRIPTION_DISCOUNT_PERCENT environment value (subscription_discount_rate()) stays only
    the release gate inside subscriptions_enabled().
    $state = destination state (2-letter) when known; '' computes without US sales tax. */
-function cart_compute($state=''){
+function cart_compute($state='',$zip='',$city=''){
   @include_once __DIR__.'/offers.php';
   @include_once __DIR__.'/partners.php';
   $country=country_current();
@@ -124,8 +124,16 @@ function cart_compute($state=''){
   $sub=pricing_round($sub); $sav=pricing_round($sav); $qsav=pricing_round($qsav);
   $net=$sub-$sav-$qsav; $code=promotions_enabled() ? ($_SESSION['mcode']??'') : ''; $disc=0;
   /* Shipping from the country; a dollar country with none set keeps the environment rate. */
-  $ship=pricing_shipping_for($country,$net);
-  if($ship===null) $ship=pricing_country_uses_env_shipping($country) ? shipping_for_subtotal($net) : 0.0;
+  /* Delivery: by zone (ZIP, state or city) where the country has zones, else the country's flat rate. The destination is
+     what was typed on the page, else what the shopper last entered at checkout. */
+  $dest=['state'=>trim((string)$state),'zip'=>trim((string)$zip),'city'=>trim((string)$city)];
+  if($dest['state']===''&&$dest['zip']===''&&$dest['city']===''&&function_exists('shipping_session_destination')) $dest=shipping_session_destination();
+  $shipInfo=function_exists('shipping_for_destination') ? shipping_for_destination($country,$net,(int)array_sum(array_column($items,'qty')),$dest) : null;
+  if($shipInfo!==null) $ship=(float)$shipInfo['amount'];
+  else {
+    $ship=pricing_shipping_for($country,$net);
+    if($ship===null) $ship=pricing_country_uses_env_shipping($country) ? shipping_for_subtotal($net) : 0.0;
+  }
   if($code!=='' && promotions_enabled() && function_exists('promo_lookup') && ($pr=promo_lookup($code))){
     /* Promo minimums are entered in US dollars; compare the cart's dollar value. */
     $netUsd=$salesRate>0 ? $net/$salesRate : $net;
@@ -153,7 +161,7 @@ function cart_compute($state=''){
   unset($item);
   $commissionableBv=round(array_sum(array_column($items,'line_bv')),4);
   $orderChannel=($items && $allSub) ? $subChannel : $baseChannel;
-  return ['items'=>$items,'subtotal'=>$sub,'commissionable_subtotal'=>$commissionable,'commissionable_bv'=>$commissionableBv,'savings'=>$sav,'qty_savings'=>$qsav,'discount'=>$disc,'shipping'=>$ship,'tax'=>$tax,'tax_state'=>($tax>0?$taxState:''),'tax_label'=>$taxLabel,'vat_rate'=>$vatRate,'total'=>$grand,'is_subscription'=>!empty($subs)?1:0,'code'=>$code,
+  return ['items'=>$items,'subtotal'=>$sub,'commissionable_subtotal'=>$commissionable,'commissionable_bv'=>$commissionableBv,'savings'=>$sav,'qty_savings'=>$qsav,'discount'=>$disc,'shipping'=>$ship,'shipping_zone'=>(string)($shipInfo['zone']??''),'shipping_estimated'=>(bool)($shipInfo['estimated']??false),'shipping_unmatched'=>(bool)($shipInfo['unmatched']??false),'shipping_eta'=>(string)($shipInfo['eta']??''),'tax'=>$tax,'tax_state'=>($tax>0?$taxState:''),'tax_label'=>$taxLabel,'vat_rate'=>$vatRate,'total'=>$grand,'is_subscription'=>!empty($subs)?1:0,'code'=>$code,
     'currency'=>$currency,'country_code'=>$countryCode,'sales_rate'=>$salesRate,'commission_rate'=>$commissionRate,'price_channel'=>$orderChannel];
 }
 

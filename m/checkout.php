@@ -50,7 +50,12 @@ if ($post && csrf_ok($_POST['csrf'] ?? '')) {
   }
 }
 
-$t = cart_compute(trim((string)($_POST['state'] ?? '')));
+/* The delivery address typed so far prices delivery; a US state typed as a name ("Texas") is read as its code. */
+$postedState = trim((string)($_POST['state'] ?? ''));
+if ((string)$shopCountry['country_code'] === 'US' && ($__code = shipping_us_state_code($postedState)) !== '') { $postedState = $__code; $_POST['state'] = $__code; }
+$postedZip = trim((string)($_POST['zip'] ?? '')); $postedCity = trim((string)($_POST['city'] ?? ''));
+if ($postedState !== '' || $postedZip !== '' || $postedCity !== '') $_SESSION['mship_to'] = ['state'=>$postedState, 'zip'=>$postedZip, 'city'=>$postedCity];
+$t = cart_compute($postedState, $postedZip, $postedCity);
 if (empty($t['items'])) { header('Location: /m/cart.php'); exit; }
 $currency = payment_totals_currency($t);
 $orderCountry = payment_order_country($t);
@@ -86,6 +91,7 @@ if ($post) {
     elseif ($first === '' || $last === '' || $line1 === '' || $city === '' || $state === '') $err = 'Complete your name and delivery address.';
     elseif ($states && !in_array($state, $states, true)) $err = 'Choose your state from the list.';
     elseif ($countryCode === 'US' && $zip === '') $err = 'Enter your ZIP code.';
+    elseif ($fulfillment === 'ship' && !empty($t['shipping_unmatched'])) $err = 'We do not deliver to that address yet. Check the state and ZIP code, or choose a pickup location.';
     elseif (strlen((string)$phoneDigits) < 7 || strlen((string)$phoneDigits) > 15) $err = 'Enter a phone number we can reach you on for delivery.';
     elseif ($fulfillment !== 'ship' && !in_array($fulfillment, $pickupIds, true)) $err = 'Choose a pickup location from the list.';
     elseif (!empty($_POST['apply_earnings']) && !$earningsUsable) $err = 'There is no earnings balance available to use on this order.';
@@ -209,7 +215,8 @@ require_once __DIR__.'/inc/header.php';
           <div class="field"><label>State</label>
             <?php if ($states): $chosenState = $val('state', (string)($addr['state'] ?? '')); ?>
               <select name="state" autocomplete="address-level1" required><option value="">Choose a state</option>
-                <?php foreach ($states as $s): ?><option value="<?= esc($s) ?>"<?= $s === $chosenState ? ' selected' : '' ?>><?= esc($s) ?></option><?php endforeach; ?>
+                <?php if ($countryCode === 'US' && ($__c = shipping_us_state_code((string)$chosenState)) !== '') $chosenState = $__c; $__names = $countryCode === 'US' ? shipping_us_states() : []; ?>
+                <?php foreach ($states as $s): ?><option value="<?= esc($s) ?>"<?= $s === $chosenState ? ' selected' : '' ?>><?= esc($__names[$s] ?? $s) ?></option><?php endforeach; ?>
               </select>
             <?php else: ?>
               <input name="state" autocomplete="address-level1" value="<?= esc($val('state', (string)($addr['state'] ?? ''))) ?>" required>
@@ -276,7 +283,9 @@ require_once __DIR__.'/inc/header.php';
         <?php if ($subSavings>0): ?><div class="line" style="color:var(--forest)"><span>Subscribe &amp; Save</span><b>&minus;<?= esc($fmt($subSavings)) ?></b></div><?php endif; ?>
         <?php if ($qsav>0): ?><div class="line" style="color:var(--forest)"><span>Savings</span><b>&minus;<?= esc($fmt($qsav)) ?></b></div><?php endif; ?>
         <?php if ($disc>0): ?><div class="line" style="color:var(--clay)"><span>Discount (<?= esc($code) ?>)</span><b>&minus;<?= esc($fmt($disc)) ?></b></div><?php endif; ?>
-        <div class="line"><span>Shipping</span><b><?= $ship==0?'FREE':esc($fmt($ship)) ?></b></div>
+        <div class="line"><span>Shipping<?= !empty($t['shipping_zone']) && empty($t['shipping_estimated']) ? ' ('.esc($t['shipping_zone']).')' : (!empty($t['shipping_estimated']) ? ' (estimate)' : '') ?></span><b><?= $ship==0?'FREE':esc($fmt($ship)) ?></b></div>
+        <?php if (!empty($t['shipping_estimated'])): ?><p style="font-size:.78rem;color:var(--muted);margin:-.2rem 0 .5rem">Enter your state<?= $countryCode === 'US' ? ' and ZIP code' : ' and city' ?> to see your exact delivery price.</p><?php endif; ?>
+        <?php if (!empty($t['shipping_eta']) && empty($t['shipping_estimated'])): ?><p style="font-size:.78rem;color:var(--muted);margin:-.2rem 0 .5rem">Delivery: <?= esc($t['shipping_eta']) ?></p><?php endif; ?>
         <?php if ((float)($t['tax'] ?? 0) > 0): ?><div class="line"><span>Tax<?= !empty($t['tax_state']) ? ' ('.esc($t['tax_state']).')' : '' ?></span><b><?= esc($fmt($t['tax'])) ?></b></div><?php elseif (function_exists('tax_rate_for') && (float)getenv('TAX_RATE') > 0): ?><div class="line" style="color:var(--muted);font-size:.85rem"><span>Sales tax (<?= esc(strtoupper((string)getenv('TAX_STATE'))) ?> addresses)</span><b>added at confirmation</b></div><?php endif; ?>
         <div class="tot"><span>Total</span><span><?= esc($fmt($grand)) ?></span></div>
         <p style="font-size:.78rem;color:var(--muted);margin-top:.9rem">Secure checkout<?= money_back_line() !== '' ? ' &middot; '.esc(money_back_line()) : '' ?><?= impact_program_enabled() ? ' &middot; every order gives back via Upward Revive' : '' ?>.</p>
@@ -287,6 +296,15 @@ require_once __DIR__.'/inc/header.php';
 <script>
 (function(){var s=document.getElementById('co-country');if(!s)return;s.addEventListener('change',function(){var f=document.getElementById('checkout-form'),a=document.createElement('input');a.type='hidden';a.name='act';a.value='country';f.appendChild(a);f.noValidate=true;f.submit();});})();
 </script>
+<?php if (shipping_zones_for($countryCode)): ?>
+<script>
+/* Delivery is priced from the address: when the state, ZIP or city changes, ask the server for the new totals and swap in the summary (nothing is ordered). */
+(function(){var f=document.getElementById('checkout-form');if(!f)return;var busy=false,again=false;
+function requote(){if(busy){again=true;return;}busy=true;var fd=new FormData(f);fd.set('act','country');
+fetch(location.pathname+location.search,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.text();}).then(function(html){var d=new DOMParser().parseFromString(html,'text/html'),n=d.querySelector('aside'),o=document.querySelector('aside');if(n&&o)o.innerHTML=n.innerHTML;}).catch(function(){}).then(function(){busy=false;if(again){again=false;requote();}});}
+['state','zip','city'].forEach(function(n){var e=f.elements[n];if(e)e.addEventListener('change',requote);});})();
+</script>
+<?php endif; ?>
 <?php if (in_array('paypal', $methodKeys, true)): ?>
 <script src="https://www.paypal.com/sdk/js?client-id=<?= esc(paypal_client_id()) ?>&currency=<?= esc(paypal_currency()) ?>"></script>
 <script>

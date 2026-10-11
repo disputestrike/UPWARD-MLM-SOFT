@@ -9,10 +9,10 @@ require_once __DIR__.'/../inc/compensation_operations.php';
 admin_guard();
 
 function readiness_present($name){
-  return trim((string)(getenv($name) ?: '')) !== '';
+  return ops_value((string)$name) !== '';
 }
 function readiness_flag($name){
-  return (string)(getenv($name) ?: '') === '1';
+  return ops_flag((string)$name);
 }
 function readiness_check($label, $ok, $detail){
   return ['label'=>$label,'ok'=>(bool)$ok,'detail'=>$detail];

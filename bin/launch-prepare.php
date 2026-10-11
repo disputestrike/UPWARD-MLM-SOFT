@@ -1,0 +1,78 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * Launch setup, run after the migrations on every deploy (railway.json) and safe to run by hand.
+ * Each step runs once per product and then leaves the product alone, so later changes made in the admin stay:
+ *   1. Opening stock: every Upward product that exists starts at 500 units (a ledger entry records the change).
+ *   2. Publish: every Upward product that has a price, a member price, PV, stock, label text and the product,
+ *      claims, pricing and fulfilment approvals is published, so the shop shows the line without anyone pressing
+ *      Publish. A product the owner later retires is not published again.
+ * Nothing here ever fails a deploy: problems are printed and the script exits 0.
+ */
+
+$root = is_file(__DIR__.'/../m/inc/lib.php') ? (string)realpath(__DIR__.'/..') : '/var/www/html';
+if (!is_file($root.'/m/inc/lib.php')) { echo "launch-prepare: application code not found, skipped\n"; exit(0); }
+putenv('LAUNCH_PREPARE=1');
+try {
+    require_once $root.'/m/inc/lib.php';
+    require_once $root.'/m/inc/stock.php';
+    $db = db();
+    if (!$db) { echo "launch-prepare: no database, skipped\n"; exit(0); }
+    $has = $db->query("SHOW TABLES LIKE 'eshop_products'");
+    if (!$has || $has->num_rows === 0) { echo "launch-prepare: no catalogue yet, skipped\n"; exit(0); }
+
+    $stockTarget = 500;
+    $evidence = ['PRODUCT_APPROVAL_REF', 'CLAIMS_APPROVAL_REF', 'PRICING_APPROVAL_REF', 'FULFILLMENT_APPROVAL_REF'];
+    $published = 0; $stocked = 0; $waiting = [];
+    foreach (product_lineup() as $entry) {
+        $sku = (string)$entry['sku'];
+        $st = $db->prepare('SELECT * FROM eshop_products WHERE sku=? LIMIT 1');
+        $st->bind_param('s', $sku); $st->execute();
+        $row = $st->get_result()->fetch_assoc();
+        if (!$row) { $waiting[] = $entry['name'].' (not in the catalogue)'; continue; }
+        $pid = (int)$row['product_id'];
+
+        $slug = strtolower(str_replace('-', '_', $sku));
+        $stockKey = 'launch.stock500.'.$slug;
+        if (setting($stockKey, '') !== '1') {
+            $delta = $stockTarget - (int)$row['qty'];
+            if ($delta !== 0) stock_movement_record($db, $pid, $delta, 'Opening stock set to '.$stockTarget.' for launch (owner instruction)', 'launch-setup', 'launch:'.$sku);
+            setting_save($db, $stockKey, '1', 'launch-setup', 'Opening stock '.$stockTarget);
+            $stocked++;
+            $row['qty'] = $stockTarget;
+        }
+
+        $pubKey = 'launch.published.'.$slug;
+        if (setting($pubKey, '') === '1') continue;
+        $pq = $db->prepare("SELECT publication_status FROM m_catalog_publications WHERE product_id=? LIMIT 1");
+        $pq->bind_param('i', $pid); $pq->execute();
+        $current = (string)($pq->get_result()->fetch_assoc()['publication_status'] ?? '');
+        if ($current === 'published') { setting_save($db, $pubKey, '1', 'launch-setup', 'Already published'); continue; }
+        $missing = [];
+        foreach ($evidence as $ref) if (ops_ref($ref) === '') $missing[] = $ref;
+        if ((float)$row['price'] <= 0) $missing[] = 'price';
+        if (array_key_exists('dp', $row) && (float)$row['dp'] <= 0) $missing[] = 'member price';
+        if ((float)$row['bv'] <= 0) $missing[] = 'BV';
+        if ((int)$row['qty'] <= 0) $missing[] = 'stock';
+        if (trim((string)($row['description'] ?? '')) === '') $missing[] = 'label text';
+        if ($missing) { $waiting[] = $entry['name'].' (needs '.implode(', ', $missing).')'; continue; }
+
+        $row['status'] = '1';
+        $digest = catalog_product_digest($row);
+        $price = (float)$row['price']; $points = (float)$row['points']; $bv = (float)$row['bv']; $stock = (int)$row['qty']; $op = 'launch-setup';
+        $db->begin_transaction();
+        try {
+            $on = $db->prepare("UPDATE eshop_products SET status='1' WHERE product_id=?"); $on->bind_param('i', $pid); $on->execute();
+            $pub = $db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256,published_by,published_at) VALUES (?,'published',?,?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE publication_status='published',approved_price=VALUES(approved_price),approved_points=VALUES(approved_points),approved_bv=VALUES(approved_bv),approved_stock=VALUES(approved_stock),product_sha256=VALUES(product_sha256),published_by=VALUES(published_by),published_at=NOW(),retired_by='',retired_at=NULL");
+            $pub->bind_param('idddiss', $pid, $price, $points, $bv, $stock, $digest, $op); $pub->execute();
+            $db->commit();
+        } catch (Throwable $e) { $db->rollback(); throw $e; }
+        setting_save($db, $pubKey, '1', 'launch-setup', 'Published at launch');
+        $published++;
+    }
+    echo "launch-prepare: stocked {$stocked}, published {$published}".($waiting ? '; waiting: '.implode('; ', $waiting) : '')."\n";
+} catch (Throwable $e) {
+    echo 'launch-prepare: stopped without finishing ('.get_class($e).': '.$e->getMessage().")\n";
+}
+exit(0);

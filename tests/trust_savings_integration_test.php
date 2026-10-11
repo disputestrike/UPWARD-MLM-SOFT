@@ -109,7 +109,7 @@ $t = cart_compute();
 ts_check('one product: no routine saving', abs($t['qty_savings']) < 0.001 && abs($t['subtotal'] - 30) < 0.001);
 $_SESSION['mcart'] = [900701 => 1, 900702 => 1];
 $t = cart_compute();
-ts_check('two different products save 5%', abs($t['qty_savings'] - 3.0) < 0.001 && abs($t['subtotal'] - 60) < 0.001 && abs($t['total'] - 57) < 0.001);
+ts_check('two different products save 5%', abs($t['qty_savings'] - 3.0) < 0.001 && abs($t['subtotal'] - 60) < 0.001 && abs(($t['total'] - $t['shipping']) - 57) < 0.001);
 $_SESSION['mcart'] = [900701 => 2, 900702 => 1];
 $t = cart_compute();
 ts_check('three units across products save 10%', abs($t['qty_savings'] - 9.0) < 0.001);

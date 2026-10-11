@@ -68,6 +68,7 @@ function payment_order_country(array $totals): array {
 /* States offered as a list at checkout. Nigeria: the 36 states and the FCT. Other countries
    type their state or region. */
 function checkout_states_for(string $countryCode): array {
+  if (strtoupper($countryCode) === 'US') return array_keys(shipping_us_states());   /* two-letter codes; checkout shows the names */
   if (strtoupper($countryCode) !== 'NG') return [];
   return ['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu',
     'Federal Capital Territory','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo',

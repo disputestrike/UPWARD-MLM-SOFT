@@ -16,8 +16,7 @@ function app_env(){
 }
 function app_is_production(){ return app_env() === 'production'; }
 function env_decimal($name, $minimum=0.0, $maximum=null){
-  $env = getenv($name);   /* "0" is a real value (free shipping), so it is not read as unset */
-  $raw = $env === false ? '' : trim((string)$env);
+  $raw = ops_value($name);   /* the server variable, else the value saved in Admin > Switches; "0" is a real value (free shipping) */
   if ($raw === '' || !is_numeric($raw)) return null;
   $value = (float)$raw;
   if ($value < (float)$minimum || ($maximum !== null && $value > (float)$maximum)) return null;
@@ -36,8 +35,8 @@ function subscription_discount_rate(){
 function shipping_flat_rate(){ return env_decimal('SHIPPING_FLAT_RATE', 0, 500); }
 function free_shipping_threshold(){ return env_decimal('FREE_SHIPPING_THRESHOLD', 0, 10000); }
 function shipping_config_ready(){
-  return shipping_flat_rate() !== null
-    && trim((string)(getenv('FULFILLMENT_APPROVAL_REF') ?: '')) !== '';
+  return (shipping_flat_rate() !== null || (function_exists('shipping_zones_exist') && shipping_zones_exist()))
+    && ops_ref('FULFILLMENT_APPROVAL_REF') !== '';
 }
 function shipping_for_subtotal($subtotal){
   $subtotal = max(0.0, (float)$subtotal);
@@ -49,21 +48,21 @@ function shipping_for_subtotal($subtotal){
   return round($flat, 2);
 }
 function subscriptions_enabled(){
-  return (string)(getenv('SUBSCRIPTIONS_ENABLED') ?: '') === '1'
+  return ops_flag('SUBSCRIPTIONS_ENABLED')
     && subscription_discount_percent() !== null
-    && trim((string)(getenv('SUBSCRIPTION_APPROVAL_REF') ?: '')) !== ''
-    && trim((string)(getenv('SUBSCRIPTION_PRICING_APPROVAL_REF') ?: '')) !== '';
+    && ops_ref('SUBSCRIPTION_APPROVAL_REF') !== ''
+    && ops_ref('SUBSCRIPTION_PRICING_APPROVAL_REF') !== '';
 }
-function concierge_enabled(){ return (string)(getenv('CONCIERGE_ENABLED') ?: '') === '1'; }
+function concierge_enabled(){ return ops_flag('CONCIERGE_ENABLED'); }
 function checkout_enabled(){
-  return (string)(getenv('CHECKOUT_ENABLED') ?: '') === '1'
+  return ops_flag('CHECKOUT_ENABLED')
     && shipping_config_ready()
-    && trim((string)(getenv('PRICING_APPROVAL_REF') ?: '')) !== '';
+    && ops_ref('PRICING_APPROVAL_REF') !== '';
 }
-function payouts_enabled(){ return (string)(getenv('PAYOUTS_ENABLED') ?: '') === '1'; }
-function commissions_enabled(){ return (string)(getenv('COMMISSIONS_ENABLED') ?: '') === '1'; }
-function promotions_enabled(){ return (string)(getenv('PROMOTIONS_ENABLED') ?: '') === '1'; }
-function impact_program_enabled(){ return (string)(getenv('IMPACT_PROGRAM_ENABLED') ?: '') === '1'; }
+function payouts_enabled(){ return ops_flag('PAYOUTS_ENABLED'); }
+function commissions_enabled(){ return ops_flag('COMMISSIONS_ENABLED'); }
+function promotions_enabled(){ return ops_flag('PROMOTIONS_ENABLED'); }
+function impact_program_enabled(){ return ops_flag('IMPACT_PROGRAM_ENABLED'); }
 function public_product_ids(){
   $raw = trim((string)(getenv('PUBLIC_PRODUCT_IDS') ?: ''));
   if ($raw === '') return [];
@@ -132,7 +131,7 @@ function catalog_gate_ready(){
 }
 function storefront_enabled(){
   if (!app_is_production()) return true;
-  return (string)(getenv('STOREFRONT_ENABLED') ?: '') === '1' && catalog_gate_ready();
+  return ops_flag('STOREFRONT_ENABLED') && catalog_gate_ready();
 }
 function public_storefront_guard(){
   if (storefront_enabled()) return;
@@ -497,6 +496,8 @@ require_once __DIR__.'/stockists.php';
 require_once __DIR__.'/share.php';
 require_once __DIR__.'/notify.php';
 require_once __DIR__.'/member_ids.php';
+require_once __DIR__.'/ops.php';
 require_once __DIR__.'/trust.php';
+require_once __DIR__.'/shipping.php';
 require_once __DIR__.'/smartship.php';
 require_once __DIR__.'/backoffice.php';

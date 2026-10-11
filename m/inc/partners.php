@@ -17,7 +17,7 @@ function partner_disclosure_version(){
 }
 
 function partner_program_enabled(){
-  return getenv('PARTNER_PROGRAM_ENABLED') === '1'
+  return ops_flag('PARTNER_PROGRAM_ENABLED')
     && commissions_enabled()
     && partner_terms_version() !== ''
     && partner_disclosure_version() !== ''
@@ -25,10 +25,10 @@ function partner_program_enabled(){
 }
 
 function partner_applications_enabled(){
-  return getenv('PARTNER_APPLICATIONS_ENABLED') === '1'
+  return ops_flag('PARTNER_APPLICATIONS_ENABLED')
     && partner_terms_version() !== ''
     && partner_disclosure_version() !== ''
-    && trim((string)(getenv('PARTNER_APPROVAL_REF') ?: '')) !== '';
+    && ops_ref('PARTNER_APPROVAL_REF') !== '';
 }
 
 function partner_commission_rate(){
@@ -234,7 +234,7 @@ function partner_admin_decide($profileId, $operatorId, $decision){
     $profile = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
     if (!$profile) throw new RuntimeException('partner_profile_missing');
     if ($decision === 'approve') {
-      if (trim((string)(getenv('PARTNER_APPROVAL_REF') ?: '')) === ''
+      if (ops_ref('PARTNER_APPROVAL_REF') === ''
           || $profile['status'] !== 'applied'
           || $profile['terms_accepted_at'] === null
           || $profile['disclosure_accepted_at'] === null

@@ -15,7 +15,7 @@ admin_guard();
 if (!admin_role_allows(['marketing', 'admin'])) { http_response_code(403); exit('Marketing or admin role required.'); }
 $db = db();
 $operator = admin_operator_id();
-$enabled = getenv('PARTNER_EMAIL_ENABLED') === '1';
+$enabled = ops_flag('PARTNER_EMAIL_ENABLED');
 
 /* ---------- audience ---------- */
 function pe_filters(array $src): array

@@ -1,0 +1,183 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * Delivery price by where the order is going.
+ *
+ * Each approved country can have shipping zones (Admin > Shipping). A zone matches by ZIP prefix or range
+ * (US), by state, by city, or as the rest of the country, and carries its own price in the country's
+ * currency, an optional extra price for each unit after the first, and a "free over" order value. The first
+ * matching zone in the list order wins, so put narrow zones (a city, a ZIP range) above wide ones (a state).
+ * A country with no zones keeps the older single flat rate. With no address typed yet the "rest of the
+ * country" zone gives an estimate that checkout confirms once the address is in.
+ */
+
+/* ---------- US states ---------- */
+
+function shipping_us_states(): array
+{
+    return [
+        'AL'=>'Alabama','AK'=>'Alaska','AZ'=>'Arizona','AR'=>'Arkansas','CA'=>'California','CO'=>'Colorado','CT'=>'Connecticut','DE'=>'Delaware',
+        'DC'=>'District of Columbia','FL'=>'Florida','GA'=>'Georgia','HI'=>'Hawaii','ID'=>'Idaho','IL'=>'Illinois','IN'=>'Indiana','IA'=>'Iowa',
+        'KS'=>'Kansas','KY'=>'Kentucky','LA'=>'Louisiana','ME'=>'Maine','MD'=>'Maryland','MA'=>'Massachusetts','MI'=>'Michigan','MN'=>'Minnesota',
+        'MS'=>'Mississippi','MO'=>'Missouri','MT'=>'Montana','NE'=>'Nebraska','NV'=>'Nevada','NH'=>'New Hampshire','NJ'=>'New Jersey','NM'=>'New Mexico',
+        'NY'=>'New York','NC'=>'North Carolina','ND'=>'North Dakota','OH'=>'Ohio','OK'=>'Oklahoma','OR'=>'Oregon','PA'=>'Pennsylvania','RI'=>'Rhode Island',
+        'SC'=>'South Carolina','SD'=>'South Dakota','TN'=>'Tennessee','TX'=>'Texas','UT'=>'Utah','VT'=>'Vermont','VA'=>'Virginia','WA'=>'Washington',
+        'WV'=>'West Virginia','WI'=>'Wisconsin','WY'=>'Wyoming','PR'=>'Puerto Rico','VI'=>'U.S. Virgin Islands','GU'=>'Guam','AS'=>'American Samoa',
+        'MP'=>'Northern Mariana Islands',
+    ];
+}
+
+/* "TX", "tx" or "Texas" -> "TX"; '' when it is not a US state. */
+function shipping_us_state_code(string $value): string
+{
+    $v = strtoupper(trim($value));
+    $states = shipping_us_states();
+    if (isset($states[$v])) return $v;
+    foreach ($states as $code => $name) if (strtoupper($name) === $v) return $code;
+    return '';
+}
+
+/* The key a state is matched on: the two-letter code for the US, the lower-case name elsewhere. */
+function shipping_state_key(string $countryCode, string $state): string
+{
+    $state = trim($state);
+    if (strtoupper($countryCode) === 'US') return shipping_us_state_code($state);
+    $k = strtolower(preg_replace('/\s+/', ' ', $state) ?? '');
+    if ($k === 'fct' || $k === 'abuja' || $k === 'federal capital territory') return 'federal capital territory';
+    return $k;
+}
+
+/* ---------- zones ---------- */
+
+function shipping_tables_ready(): bool
+{
+    static $ok = null;
+    if ($ok !== null) return $ok;
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return $ok = false;
+    $q = @mysqli_query($db, "SHOW TABLES LIKE 'm_shipping_zones'");
+    return $ok = ($q && mysqli_num_rows($q) > 0);
+}
+
+/* Active zones of a country in list order. */
+function shipping_zones_for(string $countryCode, bool $refresh = false): array
+{
+    static $cache = [];
+    $cc = strtoupper(trim($countryCode));
+    if ($refresh) $cache = [];
+    if (isset($cache[$cc])) return $cache[$cc];
+    $rows = [];
+    if (shipping_tables_ready()) {
+        $st = mysqli_prepare(db(), "SELECT * FROM m_shipping_zones WHERE country_code=? AND active=1 ORDER BY sort_order ASC,id ASC");
+        if ($st) {
+            mysqli_stmt_bind_param($st, 's', $cc);
+            if (mysqli_stmt_execute($st)) { $res = mysqli_stmt_get_result($st); if ($res) while ($r = mysqli_fetch_assoc($res)) $rows[] = $r; }
+        }
+    }
+    return $cache[$cc] = $rows;
+}
+
+/* Is there at least one active zone anywhere (so delivery pricing is set up)? */
+function shipping_zones_exist(): bool
+{
+    static $any = null;
+    if ($any !== null) return $any;
+    if (!shipping_tables_ready()) return $any = false;
+    $q = @mysqli_query(db(), "SELECT 1 FROM m_shipping_zones WHERE active=1 LIMIT 1");
+    return $any = ($q && mysqli_num_rows($q) > 0);
+}
+
+/* The items of a zone's match list, split on commas, semicolons and line breaks. */
+function shipping_match_items(string $values): array
+{
+    return array_values(array_filter(array_map('trim', preg_split('/[,;\r\n]+/', $values) ?: []), static fn($v) => $v !== ''));
+}
+
+function shipping_zone_matches(array $zone, array $dest, string $countryCode): bool
+{
+    $kind = (string)$zone['match_kind'];
+    if ($kind === 'rest') return true;
+    $items = shipping_match_items((string)$zone['match_values']);
+    if (!$items) return false;
+    if ($kind === 'state') {
+        $key = shipping_state_key($countryCode, (string)($dest['state'] ?? ''));
+        if ($key === '') return false;
+        foreach ($items as $item) if (shipping_state_key($countryCode, $item) === $key) return true;
+        return false;
+    }
+    if ($kind === 'city') {
+        $city = strtolower(preg_replace('/\s+/', ' ', trim((string)($dest['city'] ?? ''))) ?? '');
+        if ($city === '') return false;
+        foreach ($items as $item) if (strtolower(preg_replace('/\s+/', ' ', $item) ?? '') === $city) return true;
+        return false;
+    }
+    if ($kind === 'zip') {
+        $zip = preg_replace('/\D/', '', (string)($dest['zip'] ?? '')) ?? '';
+        if ($zip === '') return false;
+        foreach ($items as $item) {
+            if (preg_match('/^(\d{1,5})\s*-\s*(\d{1,5})$/', $item, $m)) {
+                $len = max(strlen($m[1]), strlen($m[2]));
+                if (strlen($zip) < $len) continue;
+                $head = (int)substr($zip, 0, $len);
+                if ($head >= (int)$m[1] && $head <= (int)$m[2]) return true;
+            } elseif (preg_match('/^\d{1,5}$/', $item) && strncmp($zip, $item, strlen($item)) === 0) return true;
+        }
+    }
+    return false;
+}
+
+/* The first zone that matches, or the "rest of the country" zone, or null. $exact tells whether a real match was found. */
+function shipping_zone_for(string $countryCode, array $dest, ?bool &$exact = null): ?array
+{
+    $exact = false;
+    $rest = null;
+    foreach (shipping_zones_for($countryCode) as $zone) {
+        if ((string)$zone['match_kind'] === 'rest') { $rest = $rest ?? $zone; continue; }
+        if (shipping_zone_matches($zone, $dest, $countryCode)) { $exact = true; return $zone; }
+    }
+    return $rest;
+}
+
+function shipping_zone_price(array $zone, float $net, int $units): float
+{
+    if ($net <= 0) return 0.0;
+    $free = (float)$zone['free_over_local'];
+    if ($free > 0 && $net >= $free) return 0.0;
+    $extra = max(0, $units - 1) * max(0.0, (float)$zone['per_extra_unit_local']);
+    return round(max(0.0, (float)$zone['rate_local']) + $extra, 2);
+}
+
+/*
+ * The delivery price for a bag worth $net with $units products, going to $dest (state, zip, city), or null
+ * when the country has no zones (the caller then uses the older flat rate).
+ * ['amount'=>float, 'zone'=>name, 'estimated'=>no address given yet, 'unmatched'=>no zone covers this address]
+ */
+function shipping_for_destination(array $country, float $net, int $units, array $dest): ?array
+{
+    $cc = strtoupper((string)($country['country_code'] ?? ''));
+    if (!shipping_zones_for($cc)) return null;
+    $hasDest = trim((string)($dest['state'] ?? '')) !== '' || trim((string)($dest['zip'] ?? '')) !== '' || trim((string)($dest['city'] ?? '')) !== '';
+    $exact = false;
+    $zone = shipping_zone_for($cc, $dest, $exact);
+    if (!$zone) return ['amount' => 0.0, 'zone' => '', 'estimated' => !$hasDest, 'unmatched' => $hasDest];
+    return ['amount' => shipping_zone_price($zone, $net, $units), 'zone' => (string)$zone['name'], 'estimated' => !$hasDest || !$exact, 'unmatched' => false, 'eta' => (string)$zone['eta_text']];
+}
+
+/* The lowest "free over" value among a country's zones, for the "Free shipping over ..." line. null when none. */
+function shipping_free_from(string $countryCode): ?float
+{
+    $min = null;
+    foreach (shipping_zones_for($countryCode) as $z) {
+        $f = (float)$z['free_over_local'];
+        if ($f > 0 && ($min === null || $f < $min)) $min = $f;
+    }
+    return $min;
+}
+
+/* The destination the shopper last typed in checkout (kept in the session so the bag can use it). */
+function shipping_session_destination(): array
+{
+    $d = $_SESSION['mship_to'] ?? [];
+    return is_array($d) ? ['state' => (string)($d['state'] ?? ''), 'zip' => (string)($d['zip'] ?? ''), 'city' => (string)($d['city'] ?? '')] : ['state' => '', 'zip' => '', 'city' => ''];
+}

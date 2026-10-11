@@ -21,8 +21,8 @@ $events = a_rows("SELECT event_type,outcome,COUNT(*) events,MAX(received_at) lat
   FROM m_email_provider_events GROUP BY event_type,outcome ORDER BY event_type,outcome");
 $gates = [
   'External sending' => email_sending_enabled(),
-  'Lifecycle scans' => getenv('LIFECYCLE_SCANS') === '1',
-  'Broadcasts' => getenv('BROADCASTS_ENABLED') === '1',
+  'Lifecycle scans' => ops_flag('LIFECYCLE_SCANS'),
+  'Broadcasts' => ops_flag('BROADCASTS_ENABLED'),
   'Resend credentials' => trim((string)(getenv('RESEND_API_KEY') ?: '')) !== '' && trim((string)(getenv('RESEND_FROM') ?: '')) !== '',
   'Webhook verification' => trim((string)(getenv('RESEND_WEBHOOK_SECRET') ?: '')) !== '',
 ];

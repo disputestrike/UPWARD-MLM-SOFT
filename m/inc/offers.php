@@ -30,7 +30,7 @@ function offer_type_normalize($type){
   $type = strtolower(trim((string)$type));
   $type = str_replace('-', '_', $type);
   if ($type === 'volume') $type = 'qty_break';
-  return in_array($type, ['upsell','cross_sell','bundle','qty_break'], true) ? $type : '';
+  return in_array($type, ['upsell','cross_sell','bundle','qty_break','routine'], true) ? $type : '';
 }
 
 function _offers_rows($type, $trigger = null){
@@ -182,6 +182,44 @@ function qty_break_next($pid){
     }
   }
   return $best;
+}
+
+/* ---- ROUTINE SAVINGS: mix any products, the more you take the more you save ----------------
+   m_offers rows of type 'routine' (min_qty = units in the bag, discount_pct = percent off). The
+   units are counted across every product in the bag, so two different formulas count the same as
+   two of one. Applied in the bag totals (orders.php) on retail-priced, non-Smartship lines only;
+   Brand Partner prices already carry their own discount. Where a product also has a quantity break
+   the larger saving applies, never both. */
+function routine_tiers($refresh = false){
+  static $tiers = null;
+  if ($refresh) $tiers = null;
+  if ($tiers !== null) return $tiers;
+  $tiers = [];
+  foreach (_offers_rows('routine') as $row) {
+    $min = (int)$row['min_qty']; $disc = (int)$row['discount_pct'];
+    if ($min >= 2 && $disc > 0 && $disc <= 50) $tiers[$min] = max($disc, $tiers[$min] ?? 0);
+  }
+  ksort($tiers);
+  return $tiers;
+}
+/* Percent off for this many units (0 when no tier is reached). */
+function routine_pct($units){
+  $best = 0;
+  foreach (routine_tiers() as $min => $disc) if ((int)$units >= $min) $best = max($best, $disc);
+  return $best;
+}
+/* The next tier above this many units: ['need'=>units still to add, 'min_qty'=>.., 'discount_pct'=>..], or null. */
+function routine_next($units){
+  foreach (routine_tiers() as $min => $disc) if ((int)$units < $min) return ['need'=>$min-(int)$units,'min_qty'=>$min,'discount_pct'=>$disc];
+  return null;
+}
+/* "Mix any 2 and save 5%, 3 save 10%, 4 or more save 15%": the one line shown wherever the saving is offered. */
+function routine_line(){
+  $t = routine_tiers();
+  if (!$t) return '';
+  $parts = []; $last = array_key_last($t);
+  foreach ($t as $min => $disc) $parts[] = ($min === $last && count($t) > 1 ? $min.' or more' : (string)$min).' save '.$disc.'%';
+  return 'Mix any products: '.implode(', ', $parts).'. Applied in your bag.';
 }
 
 /* ---- PROMO CODES: admin-managed sitewide discount codes (m_promos) ---------

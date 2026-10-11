@@ -76,6 +76,7 @@ require_once __DIR__.'/inc/header.php';
           <h1 id="mk-results-h"><?= esc($heading) ?></h1>
           <span><?= $resultCount === 1 ? '1 result' : (int)$resultCount.' results' ?></span>
         </div>
+        <?php @include_once __DIR__.'/inc/offers.php'; if (storefront_enabled() && !pricing_partner_person() && function_exists('routine_line') && routine_line() !== ''): ?><p class="cart-save"><?= esc(routine_line()) ?></p><?php endif; ?>
         <?php if ($items || $previewItems): ?>
         <div class="mk-grid">
           <?php foreach ($items as $product) pcard($product); ?>
@@ -96,4 +97,5 @@ require_once __DIR__.'/inc/header.php';
   </div>
 </main>
 
+<?php if ($q !== ''): ?><script>try{ if(window.upwEvent) upwEvent('Search',{search_string:<?= json_encode($q) ?>,results:<?= (int)count($items) ?>}); }catch(e){}</script><?php endif; ?>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

@@ -16,7 +16,8 @@ function app_env(){
 }
 function app_is_production(){ return app_env() === 'production'; }
 function env_decimal($name, $minimum=0.0, $maximum=null){
-  $raw = trim((string)(getenv($name) ?: ''));
+  $env = getenv($name);   /* "0" is a real value (free shipping), so it is not read as unset */
+  $raw = $env === false ? '' : trim((string)$env);
   if ($raw === '' || !is_numeric($raw)) return null;
   $value = (float)$raw;
   if ($value < (float)$minimum || ($maximum !== null && $value > (float)$maximum)) return null;
@@ -496,5 +497,6 @@ require_once __DIR__.'/stockists.php';
 require_once __DIR__.'/share.php';
 require_once __DIR__.'/notify.php';
 require_once __DIR__.'/member_ids.php';
+require_once __DIR__.'/trust.php';
 require_once __DIR__.'/smartship.php';
 require_once __DIR__.'/backoffice.php';

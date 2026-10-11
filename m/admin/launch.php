@@ -61,7 +61,7 @@ $readyIds = array_values(array_map(static fn($p) => (int)$p['row']['product_id']
 $publishedCount = count(array_filter($products, static fn($p) => $p['published']));
 
 /* ---------- settings only the owner can supply ---------- */
-$set = static fn(string $name): bool => trim((string)(getenv($name) ?: '')) !== '';
+$set = static function (string $name): bool { $v = getenv($name); return $v !== false && trim((string)$v) !== ''; };   /* "0" counts as set */
 $flag = static fn(string $name): bool => (string)(getenv($name) ?: '') === '1';
 $groups = [
     'Selling at all' => [
@@ -90,6 +90,13 @@ $groups = [
         ['SHIPPING_FLAT_RATE (US dollar countries)', $set('SHIPPING_FLAT_RATE'), 'What the US pays for delivery. Other countries: Admin > Countries & rates.'],
         ['FREE_SHIPPING_THRESHOLD', $set('FREE_SHIPPING_THRESHOLD'), 'Order value above which delivery is free (0 = never).'],
     ],
+];
+@include_once __DIR__.'/../inc/offers.php';
+$groups['What shoppers see, and how visits are measured'] = [
+    [money_back_days() > 0 ? 'Money-back guarantee: '.money_back_days().' days' : 'Money-back guarantee: off', money_back_days() > 0, 'Top bar, product pages, the bag, checkout and the returns policy. Set the days with MONEY_BACK_DAYS (0 turns it off).'],
+    [function_exists('routine_line') && routine_line() !== '' ? 'Routine savings: '.preg_replace('/^Mix any products: |\. Applied in your bag\.$/', '', routine_line()) : 'Routine savings: none', function_exists('routine_tiers') && (bool)routine_tiers(), 'Home page, shop, product pages and the bag. Edit or switch off in Admin > Offers.'],
+    ['Lab reports published: '.lab_report_count(), lab_report_count() > 0, 'Add them in Admin > Lab reports. Until one is published the site makes no lab claim.'],
+    ['GA4_ID and/or META_PIXEL_ID', $set('GA4_ID') || $set('META_PIXEL_ID'), 'Visitor analytics (page views, add to bag, checkout, purchase). Starts only after a visitor accepts cookies. Email sign-ups and order sources are stored regardless.'],
 ];
 $approved = array_filter(countries_all(false, true), static fn($c) => (int)$c['enabled'] === 1);
 

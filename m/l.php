@@ -81,7 +81,7 @@ require_once __DIR__.'/inc/header.php';
       <ul class="lh-icons">
         <li>Full label on every product page</li>
         <li>One standard in every country</li>
-        <li>30-day money-back</li>
+        <?php if (money_back_days() > 0): ?><li><?= (int)money_back_days() ?>-day money-back</li><?php endif; ?>
       </ul>
     </div>
     <div class="lh-art">

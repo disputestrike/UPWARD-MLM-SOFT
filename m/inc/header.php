@@ -66,7 +66,11 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
   <?php else: ?>
     <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span>Nine formulas, one job each</span><span aria-hidden="true">&rsaquo;</span></a>
   <?php endif; ?>
+  <?php $__mb = money_back_line(); if ($__mb !== ''): ?>
+  <a class="mk-strip-link" href="/m/legal.php?doc=returns"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><?= esc($__mb) ?></span><span aria-hidden="true">&rsaquo;</span></a>
+  <?php else: ?>
   <a class="mk-strip-link" href="/m/bundles.php"><?= $__tag ?><span>Packs: the line together</span><span aria-hidden="true">&rsaquo;</span></a>
+  <?php endif; ?>
   <?php if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_profile_for_candidate($_SESSION['mref'])): ?>
     <span class="mk-gift">A friend sent you: your <b><?= $__amb ?>% welcome discount</b> applies at checkout</span>
   <?php endif; ?>

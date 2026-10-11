@@ -303,3 +303,35 @@ footer .footer-tag,footer .footer-company{color:var(--muted)}
   .pcard .pic img,.mk-goal span.c{transition:none}
   .pcard:hover .pic img{transform:none}
 }
+
+/* routine savings band and the key-ingredient chips */
+.mk-routine{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;align-items:center;background:var(--mint);border-radius:18px;padding:34px 40px}
+.mk-routine h2{font-size:clamp(1.5rem,2.4vw,2rem);font-weight:800;margin:0 0 8px}
+.mk-routine p{margin:0 0 16px;color:#39413c;max-width:34rem}
+.mk-tiers{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mk-tiers li{background:#fff;border-radius:14px;padding:16px 12px;text-align:center;display:grid;gap:4px}
+.mk-tiers b{font-size:1.9rem;font-weight:800;color:var(--forest-d);line-height:1}
+.mk-tiers span{font-size:.88rem;color:var(--muted)}
+.mk-promise small a{color:var(--link);text-decoration:underline}
+.pd-ing{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 14px;padding:0;list-style:none}
+.pd-ing li{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:.88rem;display:flex;gap:6px;align-items:baseline}
+.pd-ing li b{font-weight:700}
+.pd-ing li span{color:var(--muted)}
+.pd-assure{list-style:none;margin:14px 0 0;padding:14px 0 0;border-top:1px solid var(--line);display:grid;gap:9px;font-size:.92rem}
+.pd-assure li{display:flex;gap:10px;align-items:flex-start}
+.pd-assure svg{flex:none;color:var(--forest);margin-top:1px}
+.pd-assure a{color:var(--link);text-decoration:underline}
+.cart-save{margin:10px 0;padding:12px 14px;border-radius:12px;background:var(--mint);color:var(--forest-d);font-weight:600;font-size:.94rem}
+@media (max-width:900px){.mk-routine{grid-template-columns:1fr;padding:26px 22px}}
+.fsignup{display:grid;grid-template-columns:1fr 1.2fr;gap:18px 28px;align-items:center;padding:0 0 28px;margin:0 0 28px;border-bottom:1px solid var(--line)}
+.fsignup b{display:block;font-size:1.05rem;color:var(--ink)}
+.fsignup span{color:var(--muted);font-size:.92rem}
+.fsignup-f{display:grid;grid-template-columns:1fr auto;gap:8px 10px}
+.fsignup-f input[type=email]{padding:.7rem .9rem;border:1px solid #c6ccc7;border-radius:10px;font:inherit;min-width:0}
+.fsignup-f label{grid-column:1/-1;display:flex;gap:8px;align-items:flex-start;font-size:.82rem;color:var(--muted)}
+.fsignup-f p{grid-column:1/-1;margin:0;font-size:.88rem;min-height:1.2em}
+.fsignup-f p.ok{color:var(--forest-d);font-weight:600}.fsignup-f p.err{color:var(--sale)}
+@media (max-width:760px){.fsignup{grid-template-columns:1fr}.fsignup-f{grid-template-columns:1fr}}
+.pd-lead{margin:6px 0 14px;color:#39413c;font-size:1.02rem;line-height:1.55}
+.pd-ing{margin-top:12px}
+

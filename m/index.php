@@ -80,12 +80,35 @@ $anyComingSoon = false;
       </div>
     </section>
 
-    <section class="mk-sec" aria-label="The Upward standard">
+    <?php @include_once __DIR__.'/inc/offers.php'; $__tiers = (storefront_enabled() && function_exists('routine_tiers')) ? routine_tiers() : []; ?>
+    <?php if ($__tiers): ?>
+    <section class="mk-sec mk-routine" aria-labelledby="routine-h">
+      <div>
+        <h2 id="routine-h">Build your routine and save</h2>
+        <p>Pick the formulas that fit you. The more you take in one order, the more you save, and it is applied for you in the bag.</p>
+        <a class="btn" href="/m/shop.php">Choose your formulas</a>
+      </div>
+      <ul class="mk-tiers">
+        <?php foreach ($__tiers as $__min => $__disc): ?><li><b><?= (int)$__disc ?>%</b><span>off with <?= (int)$__min ?><?= $__min === array_key_last($__tiers) ? ' or more' : '' ?> products</span></li><?php endforeach; ?>
+      </ul>
+    </section>
+    <?php endif; ?>
+
+    <?php
+      $__mbDays = money_back_days();
+      $__trust = [];
+      if ($__mbDays > 0) $__trust[] = ['M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6zM9 12l2 2 4-4', $__mbDays.'-day money-back guarantee', 'Not right for you? Ask within '.$__mbDays.' days and we refund the product.'];
+      if ($__freeShip) $__trust[] = ['M3 6h11v9H3zM14 9h4l3 3v3h-7M7 17.5h.01M17 17.5h.01', 'Free shipping over '.money_in((float)$__freeShip, (string)$__shopCountry['currency']), 'Added to your bag automatically.'];
+      else $__trust[] = ['M3 6h11v9H3zM14 9h4l3 3v3h-7M7 17.5h.01M17 17.5h.01', 'Delivered where you live', 'Shown in your own currency before you pay.'];
+      if (lab_report_count() > 0) $__trust[] = ['M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3', 'Independent lab reports', 'Published for the batches we release. <a href="/m/quality.php">See them</a>.'];
+      else $__trust[] = ['M7 3h10v18H7zM10 8h4M10 12h4M10 16h2', 'The full label up front', 'Ingredients, doses and warnings sit beside the price.'];
+      $__trust[] = ['m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z', 'Reviews from real buyers', 'Stars and quotes appear only after a customer leaves them.'];
+    ?>
+    <section class="mk-sec" aria-label="Why shop with Upward">
       <div class="mk-promise">
-        <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg><span><b>One standard, every country</b><small>The same formulas wherever you buy them.</small></span></div>
-        <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10v18H7z"/><path d="M10 8h4M10 12h4M10 16h2"/></svg><span><b>Label beside the price</b><small>Directions, ingredients and warnings sit next to Add to bag.</small></span></div>
-        <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span><b>Checked checkout</b><small>Stock and payment are confirmed before an order goes through.</small></span></div>
-        <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/></svg><span><b>Only real reviews</b><small>Stars and reviews appear only when real customers leave them.</small></span></div>
+        <?php foreach ($__trust as [$__d, $__h, $__t]): ?>
+        <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="<?= esc($__d) ?>"/></svg><span><b><?= esc($__h) ?></b><small><?= $__t /* fixed text above, one link at most */ ?></small></span></div>
+        <?php endforeach; ?>
       </div>
     </section>
 

@@ -61,16 +61,16 @@ $readyIds = array_values(array_map(static fn($p) => (int)$p['row']['product_id']
 $publishedCount = count(array_filter($products, static fn($p) => $p['published']));
 
 /* ---------- settings only the owner can supply ---------- */
-$set = static function (string $name): bool { $v = getenv($name); return $v !== false && trim((string)$v) !== ''; };   /* "0" counts as set */
-$flag = static fn(string $name): bool => (string)(getenv($name) ?: '') === '1';
+$set = static fn(string $name): bool => ops_value($name) !== '';   /* the server variable, else the value saved in Admin > Switches; "0" counts as set */
+$flag = static fn(string $name): bool => ops_flag($name);
 $groups = [
     'Selling at all' => [
-        ['STOREFRONT_ENABLED=1', $flag('STOREFRONT_ENABLED'), 'Shows the shop and the bag.'],
-        ['CHECKOUT_ENABLED=1', $flag('CHECKOUT_ENABLED'), 'Lets customers check out.'],
+        ['Shop switch (Admin > Switches)', $flag('STOREFRONT_ENABLED'), 'Shows the shop and the bag. Needs at least one published product.'],
+        ['Checkout switch (Admin > Switches)', $flag('CHECKOUT_ENABLED'), 'Lets customers check out.'],
         ['APP_URL (https address of the site)', $set('APP_URL') && stripos((string)getenv('APP_URL'), 'https://') === 0, 'Used in emails, receipts and share links.'],
         ['APP_SECRET (32 characters or more)', strlen((string)(getenv('APP_SECRET') ?: '')) >= 32, 'Signs receipt links, proof links and codes.'],
     ],
-    'Approvals (any reference you can point to, for example claims-approved-2026-10-10)' => [
+    'Approvals (saved in Admin > Switches; they start as OWNER-APPROVED-2026-10-11)' => [
         ['PRODUCT_APPROVAL_REF', $set('PRODUCT_APPROVAL_REF'), 'The products and their label text are approved.'],
         ['CLAIMS_APPROVAL_REF', $set('CLAIMS_APPROVAL_REF'), 'The health claims are approved.'],
         ['PRICING_APPROVAL_REF', $set('PRICING_APPROVAL_REF'), 'The prices are approved.'],
@@ -82,13 +82,12 @@ $groups = [
         ['Bank-transfer account (Admin > Payment settings)', function_exists('bank_transfer_enabled') ? (bool)@bank_transfer_enabled() : true, 'Bank transfer is the payment option for countries Paystack does not cover.'],
     ],
     'Email (receipts, password links, campaigns)' => [
-        ['RESEND_API_KEY and RESEND_FROM', $set('RESEND_API_KEY') && $set('RESEND_FROM'), 'Without these no email leaves the site, including password links.'],
-        ['EMAIL_SENDING_ENABLED=1', $flag('EMAIL_SENDING_ENABLED'), 'The main email switch.'],
-        ['PARTNER_EMAIL_ENABLED=1', $flag('PARTNER_EMAIL_ENABLED'), 'Switches on Admin > Email partners.'],
+        ['RESEND_API_KEY and RESEND_FROM (on the server)', $set('RESEND_API_KEY') && $set('RESEND_FROM'), 'Without these no email leaves the site, including password links.'],
+        ['Email switch (Admin > Switches)', $flag('EMAIL_SENDING_ENABLED'), 'The main email switch.'],
+        ['Email partners tool (Admin > Switches)', $flag('PARTNER_EMAIL_ENABLED'), 'Admin > Email partners.'],
     ],
     'Shipping' => [
-        ['SHIPPING_FLAT_RATE (US dollar countries)', $set('SHIPPING_FLAT_RATE'), 'What the US pays for delivery. Other countries: Admin > Countries & rates.'],
-        ['FREE_SHIPPING_THRESHOLD', $set('FREE_SHIPPING_THRESHOLD'), 'Order value above which delivery is free (0 = never).'],
+        ['Delivery zones (Admin > Shipping)', shipping_zones_exist(), 'Delivery is priced by ZIP code, state or city. The United States and Nigeria start with zones; the prices are starting values, so check them there.'],
     ],
 ];
 @include_once __DIR__.'/../inc/offers.php';

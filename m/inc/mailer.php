@@ -84,7 +84,7 @@ function mail_program($flow){
    unsubscribe link, never goes to anyone who unsubscribed, and only works once the owner switches
    it on with PARTNER_EMAIL_ENABLED=1. */
 function mail_marketing_allowed($email, $flow, $programKey, $programVersion){
-  if ((string)$flow === 'partner_notice') return getenv('PARTNER_EMAIL_ENABLED') === '1' && !is_suppressed(email_normalize($email));
+  if ((string)$flow === 'partner_notice') return ops_flag('PARTNER_EMAIL_ENABLED') && !is_suppressed(email_normalize($email));
   return consent_ok($email) && marketing_program_approved($programKey, $programVersion);
 }
 
@@ -93,7 +93,7 @@ function mail_program_identifier($programKey, $programVersion){
 }
 
 function approved_marketing_programs(){
-  $raw = strtolower((string)(getenv('APPROVED_MARKETING_PROGRAMS') ?: ''));
+  $raw = strtolower(ops_value('APPROVED_MARKETING_PROGRAMS'));
   $out = [];
   foreach (preg_split('/[\s,]+/', $raw, -1, PREG_SPLIT_NO_EMPTY) as $item) {
     $item = preg_replace('/[^a-z0-9_:-]/', '', $item);
@@ -111,7 +111,7 @@ function marketing_program_approved($programKey, $programVersion='v1'){
 }
 
 function email_sending_enabled(){
-  return getenv('EMAIL_SENDING_ENABLED') === '1';
+  return ops_flag('EMAIL_SENDING_ENABLED');
 }
 
 function crm_sync_contact($email, $name='', $source='', $stage='lead'){
@@ -558,7 +558,7 @@ function queue_birthday($email, $name, $code, $year){
 
 function broadcast_audience($which){
   $l = mailer_db();
-  if (!$l || getenv('BROADCASTS_ENABLED') !== '1' || !marketing_program_approved('broadcast', 'v1')) return [];
+  if (!$l || !ops_flag('BROADCASTS_ENABLED') || !marketing_program_approved('broadcast', 'v1')) return [];
   $which = in_array($which, ['all','customers','leads','subscribers'], true) ? $which : 'all';
   $where = "consent_status='granted' AND suppressed=0";
   if ($which === 'customers') $where .= ' AND paid_order_count>0';
@@ -578,7 +578,7 @@ function broadcast_count($which){
 }
 
 function mail_broadcast($which, $subject, $bodyHtml, $tag){
-  if (getenv('BROADCASTS_ENABLED') !== '1' || !marketing_program_approved('broadcast', 'v1')) return [0,0];
+  if (!ops_flag('BROADCASTS_ENABLED') || !marketing_program_approved('broadcast', 'v1')) return [0,0];
   $recipients = broadcast_audience($which);
   $html = email_layout($subject, $bodyHtml, null);
   $queued = 0;
@@ -689,7 +689,7 @@ function lifecycle_generate(&$log){
     return;
   }
   crm_refresh_purchase_summaries();
-  if (getenv('LIFECYCLE_SCANS') !== '1') {
+  if (!ops_flag('LIFECYCLE_SCANS')) {
     $log[] = 'lifecycle scans: OFF';
     return;
   }

@@ -213,6 +213,8 @@ function pricing_country_uses_env_shipping(array $country): bool
    shipping set (cart_compute() then applies the environment rate to a dollar country at par). */
 function pricing_shipping_for(array $country, float $netLocal): ?float
 {
+    /* A country with delivery zones uses its standard ("rest of the country") price where no address is known. */
+    if (function_exists('shipping_for_destination') && ($zoned = shipping_for_destination($country, $netLocal, 1, [])) !== null) return $zoned['amount'];
     if (!pricing_country_shipping_configured($country)) return null;
     if ($netLocal <= 0) return 0.0;
     $free = (float)$country['free_shipping_threshold_local'];
@@ -222,6 +224,7 @@ function pricing_shipping_for(array $country, float $netLocal): ?float
 
 function pricing_free_shipping_threshold(array $country): ?float
 {
+    if (function_exists('shipping_free_from') && shipping_zones_for((string)($country['country_code'] ?? ''))) return shipping_free_from((string)$country['country_code']);
     if (pricing_country_shipping_configured($country)) {
         $free = (float)$country['free_shipping_threshold_local'];
         return ($free > 0 && (float)$country['shipping_flat_local'] > 0) ? $free : null;

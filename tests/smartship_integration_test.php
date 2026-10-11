@@ -58,6 +58,8 @@ paystack_http_set(static function (string $method, string $url, array $headers, 
 });
 
 $db = db();
+/* These totals are list prices without delivery zones; zones are tested in switches_shipping_integration_test.php. */
+@$db->query("UPDATE m_shipping_zones SET active=0");
 if (!$db) { fwrite(STDERR, "FAIL - integration database unavailable\n"); exit(1); }
 
 ss_exec($db, "CREATE TABLE IF NOT EXISTS eshop_products (product_id INT NOT NULL PRIMARY KEY,product_name VARCHAR(190) NOT NULL DEFAULT '',price DECIMAL(14,2) NOT NULL DEFAULT 0,dp DECIMAL(14,2) NOT NULL DEFAULT 0,points DECIMAL(14,4) NOT NULL DEFAULT 0,bv DECIMAL(14,4) NOT NULL DEFAULT 0,qty INT NOT NULL DEFAULT 0,status VARCHAR(8) NOT NULL DEFAULT '1',sku VARCHAR(80) NOT NULL DEFAULT '',category VARCHAR(80) NOT NULL DEFAULT '',description TEXT NOT NULL,image VARCHAR(255) NOT NULL DEFAULT '',is_pack TINYINT(1) NOT NULL DEFAULT 0,pack_pv DECIMAL(14,4) NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");

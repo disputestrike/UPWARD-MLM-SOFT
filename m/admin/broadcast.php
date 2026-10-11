@@ -11,7 +11,7 @@ $f = ['audience'=>'customers','subject'=>'','body'=>'','test_email'=>''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   foreach ($f as $k=>$v) $f[$k] = trim($_POST[$k] ?? $v);
-  if (getenv('BROADCASTS_ENABLED') !== '1' || !marketing_program_approved('broadcast', 'v1')) { $msg = 'Broadcasts are disabled. Approve broadcast_v1 and enable the broadcast gate first.'; $msgClass = 'bad'; }
+  if (!ops_flag('BROADCASTS_ENABLED') || !marketing_program_approved('broadcast', 'v1')) { $msg = 'Broadcasts are disabled. Approve broadcast_v1 and enable the broadcast gate first.'; $msgClass = 'bad'; }
   elseif (!csrf_ok($_POST['csrf'] ?? '')) { $msg = 'Session expired — please retry.'; $msgClass = 'bad'; }
   elseif ($f['subject'] === '' || $f['body'] === '') { $msg = 'Add a subject and a message.'; $msgClass = 'bad'; }
   else {

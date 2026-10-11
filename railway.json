@@ -7,7 +7,7 @@
   "deploy": {
     "healthcheckPath": "/health.php",
     "healthcheckTimeout": 120,
-    "preDeployCommand": "php /opt/upward/bin/migrate.php",
+    "preDeployCommand": "php /opt/upward/bin/migrate.php && php /opt/upward/bin/launch-prepare.php",
     "restartPolicyType": "ON_FAILURE",
     "restartPolicyMaxRetries": 5
   }

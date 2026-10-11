@@ -4,10 +4,10 @@
 require_once __DIR__.'/auth.php';
 
 function challenge_flag($name) {
-  return (string)(getenv($name) ?: '') === '1';
+  return ops_flag((string)$name);
 }
 function challenge_ref($name) {
-  return substr(trim((string)(getenv($name) ?: '')), 0, 120);
+  return ops_ref((string)$name);
 }
 function challenges_enabled() {
   return challenge_flag('CHALLENGES_ENABLED') && challenge_ref('CHALLENGE_APPROVAL_REF') !== '';

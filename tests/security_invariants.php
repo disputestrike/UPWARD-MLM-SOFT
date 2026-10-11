@@ -149,7 +149,7 @@ invariant('browser analytics waits for affirmative consent', strpos($events, 'up
 invariant('server-side Meta forwarding waits for consent', strpos($tracking, "return 'skip:noconsent'") !== false);
 invariant('email worker rechecks consent and program approval at delivery', strpos($mailer, 'consent or program approval missing') !== false);
 invariant('email worker claims rows before delivery', strpos($mailer, "status='processing'") !== false && stripos($mailer, 'for update skip locked') !== false);
-invariant('email delivery requires an independent master switch', strpos($mailer, "getenv('EMAIL_SENDING_ENABLED') === '1'") !== false);
+invariant('email delivery requires an independent master switch', strpos($mailer, "ops_flag('EMAIL_SENDING_ENABLED')") !== false);   /* the switch lives in Admin > Switches (a server variable of the same name wins) */
 invariant('mailer performs no request-time schema mutation', stripos($mailer, 'CREATE TABLE') === false && stripos($mailer, 'ALTER TABLE') === false);
 invariant('remaining modern support tables are versioned before deploy', strpos($migration005, 'm_addresses') !== false && strpos($migration005, 'm_events') !== false && strpos($migration005, 'm_errors') !== false && strpos($migration005, 'm_payout_requests') !== false);
 $runtimeDdl = '';

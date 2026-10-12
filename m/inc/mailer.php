@@ -335,7 +335,6 @@ function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUr
   $response = curl_exec($ch);
   $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
   $curlError = curl_error($ch);
-  curl_close($ch);
   if ($response === false) return [false, 'curl:'.substr($curlError, 0, 120)];
   $decoded = json_decode((string)$response, true);
   if ($code >= 200 && $code < 300 && !empty($decoded['id'])) return [true, (string)$decoded['id']];

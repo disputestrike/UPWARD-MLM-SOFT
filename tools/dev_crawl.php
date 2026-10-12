@@ -20,7 +20,6 @@ function crawl_get(string $url, string $jar, ?array $post = null): array
     $raw = (string)curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $headerSize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
-    curl_close($ch);
     $headers = substr($raw, 0, $headerSize); $body = substr($raw, $headerSize);
     preg_match('/^Location:\s*(.+)$/mi', $headers, $m);
     return [$status, $body, trim($m[1] ?? '')];

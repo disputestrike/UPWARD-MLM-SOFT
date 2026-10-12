@@ -1,6 +1,6 @@
 # Production image for Railway. Unlike local dev (docker/Dockerfile + a volume mount),
 # production has NO volume — so the application code is COPIED into the image here.
-FROM php:8.4-apache
+FROM php:8.5-apache
 
 RUN set -eux; \
     apt-get update; \

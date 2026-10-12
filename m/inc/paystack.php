@@ -90,7 +90,6 @@ function paystack_http_default(string $method, string $url, array $headers, ?str
     curl_setopt_array($ch, $options);
     $response = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     if ($response === false) return ['status'=>0, 'body'=>''];
     return ['status'=>$status, 'body'=>(string)$response];
 }

@@ -51,7 +51,15 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
   <!-- 1. the hero: a person, and the promise -->
   <section class="band band-hero" aria-label="Upward">
     <div class="hero-grid">
-      <div class="hero-photo"><?php if ($heroPhoto !== ''): ?><img src="<?= esc($heroPhoto) ?>" alt="A woman in her kitchen in the morning, holding a glass of water" width="1536" height="1024" fetchpriority="high"><?php elseif ($lineupArt !== ''): ?><img src="<?= esc($lineupArt) ?>" alt="The nine Upward supplements" width="900" height="1200"><?php endif; ?></div>
+      <?php /* the scenes: m/assets/people/hero-*.webp (people with the bottles) when they exist, else the people photos we have */
+        $scenes = [];
+        foreach (glob(__DIR__.'/assets/people/hero-*.webp') ?: [] as $f) $scenes[] = ['/m/assets/people/'.basename($f).'?v='.(int)@filemtime($f), 'Upward in daily life'];
+        if (count($scenes) < 2) foreach (['home-hero' => 'A woman in her kitchen in the morning', 'story' => 'Three friends on a porch after a morning walk', 'story-hero' => 'Two friends talking over coffee at a kitchen table', 'partners' => 'A woman on a call at a cafe table'] as $slug => $alt) { $u = people_photo($slug); if ($u !== '') $scenes[] = [$u, $alt]; }
+        if (!$scenes && $lineupArt !== '') $scenes[] = [$lineupArt, 'The nine Upward supplements']; ?>
+      <div class="hero-photo hero-scenes" id="heroScenes">
+        <?php foreach ($scenes as $i => [$u, $alt]): ?><img src="<?= esc($u) ?>" alt="<?= esc($alt) ?>" width="1536" height="1024"<?= $i === 0 ? ' class="on" fetchpriority="high"' : ' loading="lazy"' ?>><?php endforeach; ?>
+        <?php if (count($scenes) > 1): ?><div class="hero-dots" aria-label="Scenes"><?php foreach ($scenes as $i => $sc): ?><button type="button" aria-label="Scene <?= $i + 1 ?>"<?= $i === 0 ? ' class="on"' : '' ?>></button><?php endforeach; ?></div><?php endif; ?>
+      </div>
       <div class="hero-copy">
         <?php if ($quote): ?><blockquote class="hero-quote"><p>&ldquo;<?= esc(trim(strip_tags((string)$quote['body_html']))) ?>&rdquo;</p><cite>&mdash; <?= esc($quote['title']) ?></cite></blockquote>
         <?php else: ?><p class="eyebrow">Feel the Lift</p><?php endif; ?>
@@ -68,6 +76,7 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
         </ul>
       </div>
     </div>
+    <script>(function(){var w=document.getElementById('heroScenes');if(!w)return;var im=w.querySelectorAll('img'),d=w.querySelectorAll('.hero-dots button'),i=0,t;if(im.length<2)return;function go(n){im[i].classList.remove('on');d[i].classList.remove('on');i=(n+im.length)%im.length;im[i].classList.add('on');d[i].classList.add('on');}function arm(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(function(){go(i+1);},5500);}d.forEach(function(b,k){b.addEventListener('click',function(){go(k);arm();});});w.addEventListener('mouseenter',function(){clearInterval(t);});w.addEventListener('mouseleave',arm);arm();})();</script>
   </section>
 
   <!-- 2. the dark strip: the people behind it, and the nine bottles -->
@@ -131,20 +140,45 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
     </ul></div>
   </section>
 
-  <!-- 5. the routine: the bottles on one side, what it costs on the other -->
+  <!-- 5. one bottle at a time: the spotlight -->
+  <?php $spot = array_values(array_filter($live, static fn($x) => $x['facts'] !== null)); if ($spot): ?>
+  <section class="band band-spot" aria-labelledby="spot-h">
+    <div class="spot" id="spot">
+      <?php foreach ($spot as $i => $x): $row = $x['row']; $f = $x['facts']; $pic = product_lineup_art($x['entry'], 'pack') ?: pphoto($row); $hl = product_highlights($x['sku'], 1); $hlA = $hl ? ingredient_amount_in($x['sku'], $hl[0]['key']) : ''; ?>
+      <article class="spot-slide<?= $i === 0 ? ' on' : '' ?>"<?= $i === 0 ? '' : ' hidden' ?>>
+        <div class="spot-pic"><img src="<?= esc($pic) ?>" alt="<?= esc($row['product_name']) ?> bottle and box" width="900" height="900"<?= $i === 0 ? '' : ' loading="lazy"' ?>></div>
+        <div class="spot-copy">
+          <p class="eyebrow"><?= esc($f['line']) ?></p>
+          <h2<?= $i === 0 ? ' id="spot-h"' : '' ?>><?= esc($row['product_name']) ?></h2>
+          <p class="spot-with"><?= esc($f['with']) ?>.</p>
+          <ul class="spot-claims"><?php foreach (array_slice($f['claims'], 0, 3) as $c): ?><li><?= esc($c) ?><sup>†</sup></li><?php endforeach; ?></ul>
+          <?php if ($hl): ?><div class="spot-ing"><?= ingredient_icon_html($hl[0]['key'], $hl[0]['name'], 48) ?><div><b><?= esc($hl[0]['name']) ?><?= $hlA !== '' ? ' · '.esc($hlA).' per serving' : '' ?></b><span><?= esc($hl[0]['why']) ?></span></div></div><?php endif; ?>
+          <p class="spot-price"><b><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?></b><?= $x['perDay'] > 0 ? '<span>'.esc(money_in($x['perDay'], $cur)).' a day &middot; '.esc($f['count']).', '.(int)$f['servings'].' servings</span>' : '' ?></p>
+          <div class="mk-acts"><a class="btn btn-gold" href="/m/add.php?id=<?= (int)$row['product_id'] ?>">Add to bag</a><a class="btn btn-ghost" href="/m/product.php?id=<?= (int)$row['product_id'] ?>#facts">Every ingredient and the Supplement Facts</a></div>
+        </div>
+      </article>
+      <?php endforeach; ?>
+      <div class="spot-nav">
+        <button type="button" class="spot-arrow" data-dir="-1" aria-label="Previous product">&larr;</button>
+        <div class="spot-dots" aria-label="Products"><?php foreach ($spot as $i => $x): ?><button type="button"<?= $i === 0 ? ' class="on"' : '' ?>><?= esc($x['row']['product_name']) ?></button><?php endforeach; ?></div>
+        <button type="button" class="spot-arrow" data-dir="1" aria-label="Next product">&rarr;</button>
+      </div>
+    </div>
+    <script>(function(){var w=document.getElementById('spot');if(!w)return;var sl=w.querySelectorAll('.spot-slide'),d=w.querySelectorAll('.spot-dots button'),i=0,t;function go(n){sl[i].hidden=true;sl[i].classList.remove('on');d[i].classList.remove('on');i=(n+sl.length)%sl.length;sl[i].hidden=false;sl[i].classList.add('on');d[i].classList.add('on');d[i].scrollIntoView({block:'nearest',inline:'center'});}function arm(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(function(){go(i+1);},7000);}w.querySelectorAll('.spot-arrow').forEach(function(b){b.addEventListener('click',function(){go(i+parseInt(b.getAttribute('data-dir'),10));arm();});});d.forEach(function(b,k){b.addEventListener('click',function(){go(k);arm();});});w.addEventListener('mouseenter',function(){clearInterval(t);});w.addEventListener('mouseleave',arm);w.addEventListener('focusin',function(){clearInterval(t);});arm();})();</script>
+  </section>
+  <?php endif; ?>
+
+  <!-- 5b. the routine: what the tiers do to the price -->
   <?php if ($tiers && $live): $base = $live[0]['unit']['local']; ?>
-  <section class="band band-split" aria-labelledby="routine-h">
-    <div class="split-left"><?php if ($lineupArt !== ''): ?><img src="<?= esc($lineupArt) ?>" alt="The nine Upward supplements" width="900" height="1200" loading="lazy"><?php endif; ?></div>
-    <div class="split-right">
-      <p class="eyebrow">Your routine, in one order</p>
-      <h2 id="routine-h">Pick what you need. The more you take, the less each costs.</h2>
-      <ul class="split-tiers">
+  <section class="band band-cream band-tiers" aria-labelledby="routine-h">
+    <div class="wrap tiers-row">
+      <div class="tiers-head"><p class="eyebrow">Your routine, in one order</p><h2 id="routine-h">The more you take, the less each costs.</h2><p class="band-sub">Applied in your bag. Example at <?= esc(money_in($base, $cur)) ?> a bottle; no subscription required.</p></div>
+      <ul class="tiers-list">
         <?php foreach ($tiers as $min => $disc): $example = $base * $min; ?>
-        <li><div><b><?= (int)$min ?><?= $min === array_key_last($tiers) ? '+' : '' ?> bottles</b><span><?= (int)$disc ?>% off, applied in your bag</span></div><div class="split-math"><s><?= esc(money_in($example, $cur)) ?></s><strong><?= esc(money_in($example * (100 - $disc) / 100, $cur)) ?></strong></div></li>
+        <li><b><?= (int)$disc ?>% off</b><span><?= (int)$min ?><?= $min === array_key_last($tiers) ? '+' : '' ?> bottles</span><em><s><?= esc(money_in($example, $cur)) ?></s> <?= esc(money_in($example * (100 - $disc) / 100, $cur)) ?></em></li>
         <?php endforeach; ?>
       </ul>
-      <p class="split-note">Example at <?= esc(money_in($base, $cur)) ?> a bottle. No subscription required; one you choose can be paused or cancelled from your account.</p>
-      <div class="mk-acts"><a class="btn btn-gold" href="/m/shop.php">Build your routine</a><?php if (packs_on_sale()): ?><a class="btn btn-ghost" href="/m/bundles.php">See the packs</a><?php endif; ?></div>
+      <a class="btn" href="/m/shop.php">Build your routine</a>
     </div>
   </section>
   <?php endif; ?>

@@ -645,3 +645,37 @@ footer .fg ul li a:hover{color:var(--gold)}
 /* the lineup photo never pushes the page wider than the screen */
 .split-left{position:relative;min-height:600px}.split-left img{position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain;padding:28px;box-sizing:border-box}
 @media (max-width:900px){.split-left{min-height:0;aspect-ratio:1/1;max-height:460px}.split-left img{padding:16px}}
+/* ---------- the hero scenes ---------- */
+.hero-scenes img{opacity:0;transition:opacity .9s ease}.hero-scenes img.on{opacity:1}
+.hero-dots{position:absolute;left:22px;bottom:18px;display:flex;gap:8px;z-index:2}
+.hero-dots button{width:34px;height:4px;border-radius:2px;border:0;background:rgba(255,255,255,.45);cursor:pointer;padding:0}.hero-dots button.on{background:#fff}
+/* ---------- the product spotlight ---------- */
+.mk-home section.band-spot{padding:0;background:var(--ink)}
+.spot{position:relative}
+.spot-slide{display:grid;grid-template-columns:1fr 1fr;min-height:640px}
+.spot-pic{background:linear-gradient(135deg,var(--bone2),var(--bone));display:grid;place-items:center;padding:48px}
+.spot-pic img{width:auto;height:auto;max-width:100%;max-height:560px;object-fit:contain;filter:drop-shadow(0 30px 40px rgba(28,26,22,.18))}
+.spot-copy{color:#f3ebdc;padding:72px 72px 96px 64px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.spot-copy .eyebrow{color:var(--gold)}
+.spot-copy h2{font-family:var(--font-display);font-weight:600;letter-spacing:-.02em;font-size:clamp(2.2rem,4vw,3.4rem);line-height:1.02;color:#fff;margin:0}
+.spot-with{margin:0;font-size:1.05rem;color:#cbbfa6;line-height:1.5}
+.spot-claims{list-style:none;margin:6px 0 2px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.spot-claims li{border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 13px;font-size:.9rem;font-weight:700;color:#fff}.spot-claims sup{font-weight:400}
+.spot-ing{display:flex;gap:14px;align-items:center;border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 16px;margin:6px 0 2px;max-width:560px}
+.spot-ing .ing-ic{width:48px;height:48px;background:rgba(255,255,255,.1)}.spot-ing b{display:block;color:#fff}.spot-ing span{font-size:.88rem;color:#cbbfa6;line-height:1.45}
+.spot-price{margin:4px 0 2px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.spot-price b{font-size:1.8rem;color:#fff}.spot-price span{font-size:.92rem;color:#cbbfa6}
+.spot-nav{position:absolute;left:50%;bottom:26px;right:0;display:flex;align-items:center;gap:12px;padding:0 64px 0 64px}
+.spot-arrow{width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;cursor:pointer;font-size:1.05rem;flex:none}.spot-arrow:hover{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.spot-dots{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1}.spot-dots::-webkit-scrollbar{display:none}
+.spot-dots button{border:1px solid rgba(255,255,255,.2);background:transparent;color:#cbbfa6;border-radius:999px;padding:6px 12px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;white-space:nowrap}.spot-dots button.on{background:#fff;color:var(--ink);border-color:#fff}
+@media (max-width:900px){.spot-slide{grid-template-columns:1fr;min-height:0}.spot-pic{padding:28px;aspect-ratio:1}.spot-pic img{max-height:none}.spot-copy{padding:30px 22px 100px}.spot-nav{left:0;padding:0 22px}}
+/* ---------- the tiers band ---------- */
+.mk-home section.band-tiers{padding:56px 0}
+.tiers-row{display:grid;grid-template-columns:1.1fr 1.4fr auto;gap:36px;align-items:center}
+.tiers-head h2{font-size:clamp(1.5rem,2.4vw,2rem);margin:4px 0 8px}.tiers-head .band-sub{font-size:.95rem}
+.tiers-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tiers-list li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:2px}
+.tiers-list b{font-family:var(--font-display);font-size:1.6rem;line-height:1;color:var(--gold-d)}.tiers-list span{font-weight:700}.tiers-list em{font-style:normal;font-size:.85rem;color:var(--muted)}.tiers-list s{color:#9a9080}
+@media (max-width:1000px){.tiers-row{grid-template-columns:1fr}.tiers-list{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:560px){.tiers-list{grid-template-columns:1fr}}
+.spot-pic{background:#fff}

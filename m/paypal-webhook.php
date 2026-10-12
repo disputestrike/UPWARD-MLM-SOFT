@@ -61,7 +61,6 @@ function paypal_verify_webhook(string $webhookId, array $event): bool {
   ]);
   $response = curl_exec($ch);
   $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-  curl_close($ch);
   $body = json_decode((string)$response, true);
   return $status >= 200 && $status < 300 && (($body['verification_status'] ?? '') === 'SUCCESS');
 }

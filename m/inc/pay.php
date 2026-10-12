@@ -23,7 +23,7 @@ function paypal_token(){
   curl_setopt_array($ch, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>20,
     CURLOPT_USERPWD=>paypal_client_id().':'.paypal_secret(),
     CURLOPT_HTTPHEADER=>['Accept: application/json'], CURLOPT_POSTFIELDS=>'grant_type=client_credentials']);
-  $r = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+  $r = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
   $j = json_decode((string)$r, true);
   return ($code < 300 && !empty($j['access_token'])) ? $j['access_token'] : '';
 }
@@ -40,7 +40,7 @@ function paypal_create_order($amount, $ref, $requestId=''){
   $ch = curl_init(paypal_api_base().'/v2/checkout/orders');
   curl_setopt_array($ch, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>25,
     CURLOPT_HTTPHEADER=>$headers, CURLOPT_POSTFIELDS=>$payload]);
-  $r = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+  $r = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
   $j = json_decode((string)$r, true);
   return ($code < 300 && !empty($j['id'])) ? $j['id'] : '';
 }
@@ -53,7 +53,7 @@ function paypal_capture_order($orderId, $requestId=''){
   $ch = curl_init(paypal_api_base().'/v2/checkout/orders/'.rawurlencode($orderId).'/capture');
   curl_setopt_array($ch, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>25,
     CURLOPT_HTTPHEADER=>$headers, CURLOPT_POSTFIELDS=>'{}']);
-  $r = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+  $r = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
   $j = json_decode((string)$r, true);
   if ($code < 300 && !empty($j['status']) && $j['status'] === 'COMPLETED') return [true, $j];
   return [false, (string)$r];
@@ -80,7 +80,6 @@ function paypal_refund_capture($captureId, $amount, $currency, $requestId=''){
   $response = curl_exec($ch);
   $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
   $curlError = curl_error($ch);
-  curl_close($ch);
   if ($response === false) return [false, $curlError !== '' ? 'provider_transport_error' : 'provider_empty_response'];
   $decoded = json_decode((string)$response, true);
   if ($http < 300 && is_array($decoded) && !empty($decoded['id']) && in_array((string)($decoded['status']??''), ['COMPLETED','PENDING'], true)) {

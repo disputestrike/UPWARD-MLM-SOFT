@@ -79,6 +79,13 @@ The home page is now built the way IM8 builds theirs: full-bleed bands, each in 
 
 Photo slots waiting on OpenAI credit (~$6): 109 frame-filling ingredient photos (`gen_batch2.py`), people-holding-the-bottle shots via a mask edit that locks the real label, the hero portrait with the bottle.
 
+
+## Round four, 2026-10-12: use the real estate
+
+- The hero is now changing scenes (5.5 s crossfade, dots, pauses on hover, no auto-play under reduced motion). It reads `m/assets/people/hero-*.webp` first (people holding the bottles, once generated) and falls back to the people photos we have.
+- The nine-bottle picture is gone. In its place: the product spotlight, one bottle at a time (bottle-and-box photo, line, "with…", three label claims, the headline ingredient with its printed dose, price and per-day cost, Add to bag, every-ingredient link), with arrows, product chips and a 7 s auto-advance. The routine tiers moved to a slim cream band under it.
+- PHP pinned to 8.5 (see the Dockerfiles); the suite and crawl were run on 8.5 before switching.
+
 ## Verdict
 
 IM8 sells trust in layers; we can build ten of their twelve layers from what is already true, and the two we can't (celebrities, clinical trial) are not what makes a $30 bottle sell. Confidence that Wave A lifts conversion versus today's page: high. Confidence it matches IM8's numbers: none, and it shouldn't claim to.

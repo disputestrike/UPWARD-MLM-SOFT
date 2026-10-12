@@ -133,7 +133,6 @@ foreach (product_lineup() as $entry) {
         $c = imagecolorat($im, $x, $y); $r = ($c >> 16) & 255; $g = ($c >> 8) & 255; $b = $c & 255;
         if ($r < 252 || $g < 252 || $b < 252) $whiteCorners = false;
     }
-    imagedestroy($im);
 }
 foreach (product_lineup() as $entry) {
     $scene = product_lineup_art($entry, 'pack');
@@ -145,7 +144,6 @@ foreach (product_lineup() as $entry) {
         $c = imagecolorat($im, $x, $y);
         if ((($c >> 16) & 255) < 252 || (($c >> 8) & 255) < 252 || ($c & 255) < 252) $whiteCorners = false;
     }
-    imagedestroy($im);
 }
 ld_check('every bottle picture and every bottle-and-box picture is cut out on pure white (no beige panel behind it)', $whiteCorners);
 ld_check('a product that is not in the line keeps its own photo logic', strncmp(pphoto(['product_name' => 'Something else', 'image' => '']), 'data:', 5) === 0);

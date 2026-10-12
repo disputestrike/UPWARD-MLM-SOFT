@@ -63,7 +63,6 @@ function sms_send(string $phone, string $message, string $purpose): bool
         $response = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlError = curl_error($ch);
-        curl_close($ch);
         $decoded = is_string($response) ? json_decode($response, true) : null;
         $ref = is_array($decoded) ? (string)($decoded['message_id'] ?? $decoded['message'] ?? '') : '';
         $ok = $response !== false && $code >= 200 && $code < 300;

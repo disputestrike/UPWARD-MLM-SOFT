@@ -122,13 +122,14 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
   </div></div>
   <nav class="mk-cats" aria-label="Shop by goal"><div class="wrap mk-cats-in">
     <a href="/m/shop.php" class="<?= $__onShop ? 'on' : '' ?>">Shop</a>
+    <a href="/m/ingredients.php" class="<?= ($ACTIVE ?? '') === 'ingredients' ? 'on' : '' ?>">Ingredients</a>
     <a href="/m/quality.php" class="<?= ($ACTIVE ?? '') === 'quality' ? 'on' : '' ?>">Quality &amp; lab reports</a>
     <a href="/m/faq.php" class="<?= ($ACTIVE ?? '') === 'faq' ? 'on' : '' ?>">FAQ</a>
     <a href="/m/contact.php" class="<?= ($ACTIVE ?? '') === 'contact' ? 'on' : '' ?>">Contact</a>
     <span class="mk-cats-sep" aria-hidden="true"></span>
     <?php if ($__packsOnSale): ?><a href="/m/bundles.php" class="mk-hot<?= $ACTIVE==='bundles'?' on':'' ?>">Packs</a><?php endif; ?>
     <a href="/m/story.php" class="mk-green<?= $ACTIVE==='story'?' on':'' ?>">Our story</a>
-    <a href="/m/business-login.php" class="mk-em<?= $ACTIVE==='business'?' on':'' ?>">Brand Partners</a>
+    <a href="/m/brand-partners.php" class="mk-em<?= $ACTIVE==='business'?' on':'' ?>">Brand Partners</a>
   </div></nav>
 </header>
 <?php if (($ACTIVE ?? '') === 'home' && function_exists('content_site_banner_html')) echo content_site_banner_html(); ?>

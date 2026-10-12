@@ -31,7 +31,10 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
         <li><a href="/m/shop.php">All products</a></li>
         <li><a href="/m/index.php#bestsellers">The line</a></li>
         <?php if (packs_on_sale()): ?><li><a href="/m/bundles.php">Packs</a></li><?php endif; ?>
+        <li><a href="/m/ingredients.php">Ingredients</a></li>
         <li><a href="/m/quality.php">Quality &amp; lab reports</a></li>
+        <li><a href="/m/reviews.php">Customer reviews</a></li>
+        <li><a href="/m/track.php">Track my order</a></li>
         <li><a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a></li>
       </ul></div>
       <div><h4>Shop by goal</h4><ul>
@@ -46,6 +49,8 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
         <?php if ($__newsCount === null || $__newsCount > 0): ?><li><a href="/m/news.php">News</a></li><?php endif; ?>
         <?php @include_once __DIR__.'/partners.php'; if (function_exists('partner_program_enabled') && partner_program_enabled()): ?><li><a href="/m/refer.php">Approved partners</a></li><?php endif; ?>
         <?php if ($cu): ?><li><a href="<?= storefront_enabled()?'/m/account.php':'/m/challenge.php' ?>">My account</a></li><?php else: ?><li><a href="/m/challenge-access.php">Create free account</a></li><?php endif; ?>
+        <li><a href="/m/brand-partners.php">Become a Brand Partner</a></li>
+        <li><a href="/m/income-disclosure.php">Income disclosure</a></li>
         <li><a href="/m/business-login.php">Brand Partner Business Center</a></li>
       </ul></div>
       <?php if ($__footerLinks): ?>

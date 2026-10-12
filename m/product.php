@@ -71,10 +71,15 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?= render_summary($p['product_id']) ?>
       <div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php $__cnt = product_lineup_count(product_lineup_entry($p)); if ($__cnt !== ''): ?><span><?= esc($__cnt) ?></span><?php endif; ?></div>
       <div class="price"><?= esc($priceText) ?><?php if ($memberPricing): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
+      <?php $__sku0 = facts_sku($p); $__ppd = (!$isPack && $__sku0 !== '') ? price_per_day((float)$unit['local'], supplement_facts($__sku0), (string)$unit['currency']) : '';
+      if ($__ppd !== ''): ?><p class="pd-perday"><b><?= esc($__ppd) ?></b> at <?= esc(strtolower((string)supplement_facts($__sku0)['serving'])) ?> a day</p><?php endif; ?>
       <?php if ($vatRate > 0): ?><p style="margin:-.5rem 0 .8rem;font-size:.82rem;color:var(--gray)">plus <?= esc($vatText) ?>% VAT at checkout</p><?php endif; ?>
       <?php if ($isPack && product_pack_pv($p) > 0): ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; one pack per Brand Partner</p><?php endif; ?>
-      <?php $__ing = array_values(array_filter(product_key_ingredients((string)($p['description'] ?? ''), 8), static fn($x) => $x[1] !== ''));
-      if (count($__ing) >= 2): ?><ul class="pd-ing" aria-label="Key ingredients"><?php foreach (array_slice($__ing, 0, 4) as [$__in, $__id]): ?><li><b><?= esc($__in) ?></b><span><?= esc($__id) ?></span></li><?php endforeach; ?></ul><?php endif; ?>
+      <?php /* what the label claims, from the printed label; the description's key ingredients only for products without a transcribed label */
+      $__sku = facts_sku($p); $__facts = $__sku !== '' ? supplement_facts($__sku) : null;
+      if ($__facts) { echo claims_html($__facts); echo '<p class="pd-with">'.esc($__facts['with']).'. <a href="#facts">See every ingredient and the Supplement Facts</a></p>'; }
+      else { $__ing = array_values(array_filter(product_key_ingredients((string)($p['description'] ?? ''), 8), static fn($x) => $x[1] !== ''));
+      if (count($__ing) >= 2): ?><ul class="pd-ing" aria-label="Key ingredients"><?php foreach (array_slice($__ing, 0, 4) as [$__in, $__id]): ?><li><b><?= esc($__in) ?></b><span><?= esc($__id) ?></span></li><?php endforeach; ?></ul><?php endif; } ?>
       <?php $__lead = product_summary($p); if ($__lead !== ""): ?><p class="pd-lead"><?= esc($__lead) ?></p><?php endif; ?>
       <form action="/m/add.php" method="get" class="buybox" id="buyForm">
         <input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>">
@@ -113,7 +118,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <ul class="pd-assure">
         <?php if ($__mbl !== ''): ?><li><?= $__ck ?><span><b><?= esc($__mbl) ?>.</b> Not right for you? We refund the product. <a href="/m/legal.php?doc=returns">Details</a></span></li><?php endif; ?>
         <?php if (!empty($__freeShip)): ?><li><?= $__ck ?><span><b>Free shipping over <?= esc(money_in((float)$__freeShip, (string)$__shopCountry['currency'])) ?>.</b></span></li><?php endif; ?>
-        <li><?= $__ck ?><span>Ingredients, doses, directions and warnings are on this page, before you buy.</span></li>
+        <li><?= $__ck ?><span><?= $__facts ? '<a href="#facts">The Supplement Facts panel, every ingredient and the warnings</a> are on this page, before you buy.' : 'Ingredients, doses, directions and warnings are on this page, before you buy.' ?></span></li>
         <?php if ($__labs): ?><li><?= $__ck ?><span><a href="/m/quality.php">Independent lab report<?= count($__labs) > 1 ? 's' : '' ?> for this product</a></span></li><?php endif; ?>
       </ul>
       <?php $__shareUrl = share_url('/m/product.php?id='.(int)$p['product_id'], share_member_id());
@@ -126,6 +131,18 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
     </div>
   </div>
 </div></section>
+
+<?php if ($__facts): /* the back of the bottle: highlights, the Supplement Facts panel, the ingredient guide and the label text */ ?>
+<section class="pd-facts" id="facts" aria-labelledby="facts-h"><div class="wrap">
+  <div class="pd-facts-head"><p class="eyebrow">The label is the proof</p><h2 id="facts-h">What is in <?= esc($p['product_name']) ?>, and why</h2><p><?= esc($__facts['with']) ?>. <?= esc($__facts['serving']) ?> a serving, <?= (int)$__facts['servings'] ?> servings a bottle.</p></div>
+  <?= highlights_html($__sku, 4) ?>
+  <div class="pd-facts-grid">
+    <div><h3 class="pd-facts-sub">The back of the bottle</h3><?= facts_panel_html($__facts, 'supplement-facts') ?></div>
+    <div><h3 class="pd-facts-sub">Every ingredient, explained</h3><?= ingredient_guide_html($__sku) ?><?= label_text_html($__facts) ?></div>
+  </div>
+  <p class="pd-fda">†These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
+</div></section>
+<?php endif; ?>
 
 <?php $infoArt = product_lineup_art(product_lineup_entry($p), 'info'); if ($infoArt !== ''): ?>
 <section class="mk-infosheet" aria-labelledby="info-h"><div class="wrap">

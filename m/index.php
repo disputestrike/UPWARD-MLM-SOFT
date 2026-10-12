@@ -47,6 +47,19 @@ $anyComingSoon = false;
       </a><?php endif; ?>
     </section>
 
+    <?php $__n = brand_numbers(); $__minDay = 0.0;
+      foreach ($cards as $__c) { if (!is_array($__c['row'])) continue; $__sk = facts_sku($__c['row']); if ($__sk === '') continue; $__u = price_unit($__c['row'], price_channel_current()); $__sv = (int)(supplement_facts($__sk)['servings'] ?? 0); if ($__sv > 0 && $__u['local'] > 0) { $__d = $__u['local'] / $__sv; if ($__minDay === 0.0 || $__d < $__minDay) $__minDay = $__d; } }
+      $__nums = [];
+      if ($__n['partners'] >= 100) $__nums[] = [number_format($__n['partners']).'+', 'Brand Partners who take it'];
+      if ($__n['orders'] >= 100) $__nums[] = [number_format($__n['orders']).'+', 'orders'.($__n['since'] > 0 ? ' since '.$__n['since'] : '')];
+      $__nums[] = [(string)$__n['formulas'], 'focused formulas'];
+      if ($__minDay > 0 && $storeActive) $__nums[] = ['from '.money_in($__minDay, (string)$__shopCountry['currency']), 'a day'];
+      elseif (money_back_days() > 0) $__nums[] = [money_back_days().'-day', 'money-back guarantee'];
+    ?>
+    <section class="mk-nums" aria-label="Upward in numbers">
+      <?php foreach ($__nums as [$__big, $__small]): ?><div><b><?= esc($__big) ?></b><span><?= esc($__small) ?></span></div><?php endforeach; ?>
+    </section>
+
     <section class="mk-sec" id="goals" aria-labelledby="goals-h">
       <div class="mk-sec-head"><h2 id="goals-h">What do you want to support?</h2><a href="/m/quiz.php">Not sure? Take the quiz <span aria-hidden="true">&rsaquo;</span></a></div>
       <div class="mk-goalchips">
@@ -76,6 +89,17 @@ $anyComingSoon = false;
         <?php endforeach; ?>
       </div>
     </section>
+
+    <?php $__buzz = buzz_ingredients(); if ($__buzz): ?>
+    <section class="mk-sec mk-buzz" aria-labelledby="buzz-h">
+      <div class="mk-sec-head"><h2 id="buzz-h">The ingredients people are asking about, in the bottles that carry them</h2><a href="/m/ingredients.php">The full ingredient guide <span aria-hidden="true">&rsaquo;</span></a></div>
+      <div class="mk-buzz-row">
+        <?php foreach (array_slice($__buzz, 0, 12) as $__b): $__first = $__b['in'][0] ?? null; ?>
+        <a class="mk-buzz-chip" href="/m/ingredients.php#<?= esc(strtolower((string)($__first['name'] ?? ''))) ?>"><b><?= esc($__b['name']) ?></b><span><?= esc(implode(', ', array_map(static fn($x) => $x['name'], $__b['in']))) ?></span></a>
+        <?php endforeach; ?>
+      </div>
+    </section>
+    <?php endif; ?>
 
     <?php @include_once __DIR__.'/inc/offers.php'; $__tiers = (storefront_enabled() && function_exists('routine_tiers')) ? routine_tiers() : []; ?>
     <?php if ($__tiers): ?>
@@ -131,7 +155,7 @@ $anyComingSoon = false;
           <p class="eyebrow">Our story</p>
           <h2 id="story-h">Made for people who want to feel better, not buy more.</h2>
           <p>Upward is an American wellness company. We make a small line of focused supplements, print the whole label beside the price, and pay the people who share them.</p>
-          <div class="mk-acts"><a class="btn" href="/m/story.php">Read our story</a><a class="btn btn-out" href="/m/business-login.php">Become a Brand Partner</a></div>
+          <div class="mk-acts"><a class="btn" href="/m/story.php">Read our story</a><a class="btn btn-out" href="/m/brand-partners.php">Become a Brand Partner</a></div>
           <small>Want a routine, not a product? The <a href="/m/challenges.php">free 30-day challenge</a> is open to everyone.</small>
         </div>
       </div>

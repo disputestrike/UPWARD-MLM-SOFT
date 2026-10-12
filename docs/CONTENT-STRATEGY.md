@@ -1,0 +1,77 @@
+# Upward content strategy (IM8-informed, our own world)
+
+Drafted 2026-10-11 for review before anything on the site changes. Reference: im8health.com (David Beckham's IM8).
+
+## What IM8 is actually doing
+
+IM8 sells one ritual to performance-minded buyers. Every block on their page answers a buyer's unspoken question, in this order:
+
+| IM8 block | The question it answers |
+|---|---|
+| Offer bar: "$80 of extras on us · 90-day money-back" | "Is there a reason to buy today, and can I get out?" |
+| Hero: ambassador quote + 4.8★ (22,104 reviews) + 3 ticks | "Do people like me trust this?" |
+| "Trusted by the world's best" (athletes, doctors) | "Who else takes it?" |
+| Products priced per month and per serving, 3 bullets each | "What does it cost me a day, and what do I get?" |
+| "As featured in" | "Is this a real company?" |
+| Welcome kit with a struck-through value | "What arrives in the box?" |
+| Verified reviews + trial percentages | "What will I feel?" |
+| NSF / third-party tested / clinical trial | "Is it safe and real?" |
+| Scientific advisory board | "Who stands behind the formula?" |
+| Founder letter | "Why does this exist?" |
+| Promise block: risk-free, cancel anytime | "What if it doesn't work?" |
+| Footer "Learn": ingredients, quality, comparisons, ambassador program, refer a friend | "Where do I go deeper?" |
+
+They can say "22,104 reviews", "NSF Certified for Sport" and "clinical trial" because they have them. We have none of those, and our tests already forbid inventing them. So the plan is: **answer the same twelve questions, with what is true for Upward.**
+
+## Our world, stated plainly
+
+- Who buys: adults 35–65 who already watch a number (blood pressure, blood sugar, cholesterol, energy, urinary comfort, men's vitality) and want one bottle for it, not a cabinet. Plus Brand Partners who use the products and share them.
+- What we sell: nine focused formulas, $30 for most (60 capsules, 30 days = **$1.00 a day**), packs, routine savings (5 / 10 / 15 %), 30-day money-back, free shipping over $100.
+- What is true today (from the carried-over data): **1,701 Brand Partners**, 84 customers, **1,685 orders from 402 buyers between Nov 2023 and Dec 2025**, all in USD. Zero approved reviews, zero lab reports, zero income-disclosure figures, zero testimonials on file.
+- Voice: plain, specific, warm. Structure/function wording only ("supports healthy blood pressure already within the normal range"). Never "clinically proven", "doctor-formulated", "NSF", "third-party tested", "made in the USA". The label is the proof, so we show the whole label.
+
+## The twelve blocks, Upward version
+
+| # | Block | Upward version | Source of truth | Status |
+|---|---|---|---|---|
+| 0 | Header band | Lighter gold `#d2a74d` (ink text) instead of `#b8862b`, which reads brown | theme token | **Build on go** |
+| 1 | Offer bar | "First order: free shipping + 10 % with code WELCOME10 · 30-day money-back" | Admin > Offers (code), Admin > Switches (guarantee) | Build; owner confirms the welcome offer |
+| 2 | Hero | Benefit headline (done) + **one real Brand Partner quote with name, city, year joined** + 3 ticks: 30-day money-back · the full label up front · free shipping over $100. Star line appears automatically once 10+ approved reviews exist. | reviews table; quote supplied by owner | Build the slot; owner supplies 3 quotes (phone calls to 3 partners) |
+| 3 | "Shared by people who take it" strip | Live numbers: **1,700+ Brand Partners · orders shipped since 2023 · 9 formulas · $1 a day**. No celebrities, no invented press. | counts from the database, cached daily | Build (no owner input) |
+| 4 | Product cards | Price **per day** under the price ("$30 · $1.00 a day"), 3 bullets: what it supports, the 2–3 key ingredients, "60 capsules, 30 days". Routine saving line stays. | product description "Core ingredients" section, prices | Build |
+| 5 | Starter Pack as our welcome kit | A value box: what is inside the Starter Pack, each bottle's single price struck through, the real saving. Nothing free that isn't. | packs table, prices | Build |
+| 6 | Reviews wall | /m/reviews.php: every approved review, "Verified buyer" tag when linked to an order, filter by product. Empty state: "Reviews appear here as customers write them" + the review-request email 14 days after delivery. | m_reviews, order lifecycle flow | Build page + email; fills itself |
+| 7 | Quality | Reframe /m/quality.php as **"The label is the proof"**: every ingredient and dose per capsule, warnings, who should ask a doctor first. Batch lab reports publish here when added. | product labels; COAs | Page exists; owner gets COAs/GMP certificate from the manufacturer |
+| 8 | Instead of an advisory board | **Ingredient guide** (/m/ingredients.php): all nine labels on one page, each ingredient in one plain sentence with a public reference (NIH Office of Dietary Supplements fact sheets). Optional later: one paid reviewer (pharmacist or registered dietitian) → "Reviewed by …" line. | labels + NIH ODS | Build the page; reviewer is an owner decision (~$200–500) |
+| 9 | Founder note | "A note from the founder" on Our Story: why nine bottles, Irving TX, who it's for, the guarantee in the founder's words. | 6 facts from the owner | I draft from the facts; owner approves |
+| 10 | Promise block | "Feel the lift or get your money back" with the real terms. Suggest raising 30 → 60 days (IM8 does 90; it is a switch). | Admin > Switches `money_back_days` | Build the block; owner decides 30 or 60 |
+| 11 | Footer "Learn" | Ingredients · Quality & lab reports · Reviews · How to choose (by goal) · Brand Partner program · Income disclosure · Refer a friend · Track my order · Returns · Contact · WhatsApp · social links | pages above; handles from owner | Build; owner supplies WhatsApp number and social handles if any |
+| 12 | Brand Partner program page | Public /m/partners.php: how partners earn in plain words (retail margin, the binary in one paragraph, when payouts happen), the income disclosure link, the agreement, "Become a Brand Partner" → setup. The income disclosure says honestly that the new program has no earnings history yet. | comp plan, m_income_disclosure_statements | Build (FTC: no earnings claims without data) |
+
+Not copied, on purpose: celebrity ambassadors, "As featured in", clinical percentages, NSF, "replaces 16 supplements", comparison pages against named brands. Each would be a claim we cannot back.
+
+## Home page order after this
+
+Offer bar → Hero (benefit + partner quote + ticks) → Numbers strip → Goal chips → The line ($1 a day cards) → Starter Pack value box → Routine savings → Reviews (3 latest, or the empty-state line) → The label is the proof (3 ticks + link) → Founder note teaser → Promise block → Availability notices → Footer.
+
+## Two waves
+
+**Wave A, no owner input (I can start on go):** lighter band, per-day pricing, numbers strip, Starter Pack value box, reviews wall + request email, ingredient guide, partner program page + honest income disclosure, footer Learn section, promise block, quote slot in the hero (hidden until a quote exists).
+
+**Wave B, needs the owner:** 3 partner quotes (name, city, year), 6 founder facts, COAs/GMP certificate from the manufacturer, welcome offer yes/no, guarantee 30 or 60 days, WhatsApp number and social handles, optional medical reviewer, and the six remaining people photos (image key or $1 OpenRouter credit).
+
+## Built on 2026-10-12 (Wave A, from the signed label proofs)
+
+- `database/seed/supplement_facts.php`: the nine Supplement Facts panels, label text, claims and seals, transcribed from the Vitalabs and Xuyi proofs. `database/seed/ingredients.php`: the ingredient guide (what / why / buzz / public reference).
+- `m/inc/facts.php`: `supplement_facts()`, `facts_panel_html()` (the back of the bottle), `highlights_html()` (ingredient call-outs with the "people are asking" tag), `ingredient_guide_html()`, `label_text_html()`, `claims_html()`, `buzz_ingredients()`, `price_per_day()`.
+- Product page: label claims as pills, "$1.00 a day at 2 capsules a day", the highlights, the Supplement Facts panel, every ingredient explained, suggested use, caution, the seals as printed, manufactured-for line.
+- `/m/ingredients.php`: the ingredients people are asking about, then bottle by bottle. `/m/reviews.php`: the reviews wall (verified-buyer tag, product filter, honest empty state; the review-request email already runs 5–21 days after shipping). `/m/brand-partners.php`: the public program page with the plain-words list and the income-disclosure link.
+- Home: numbers strip from the database (1,701+ Brand Partners · 1,685+ orders since 2023 · 9 formulas · from $1.00 a day), the buzz-ingredient chips, per-day price on every card. Our Story rewritten around what is true, with a founder-note slot (content page `founder-note`).
+- Migration `20261012_034`: product text now matches the labels (GlucoseMax ingredients, MaxDetox 7-day program and gelatin capsule, OnFire 2 capsules and gelatin capsule, Thrive 42-fruit blend without the organic/lichen/vegan claims, PressBalance beetroot 100 mg); published products stay published.
+- Header band lightened to `#d2a74d`.
+
+Still open from Wave B: partner quotes, founder facts, COAs, welcome offer, guarantee length, WhatsApp/social, medical reviewer, people photos. One label read to confirm on the physical bottle: PressBalance beetroot extract, 100 mg (the proof scan is small; the earlier info sheet said 200 mg).
+
+## Verdict
+
+IM8 sells trust in layers; we can build ten of their twelve layers from what is already true, and the two we can't (celebrities, clinical trial) are not what makes a $30 bottle sell. Confidence that Wave A lifts conversion versus today's page: high. Confidence it matches IM8's numbers: none, and it shouldn't claim to.

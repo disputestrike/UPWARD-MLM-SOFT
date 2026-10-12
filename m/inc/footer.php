@@ -72,7 +72,9 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
       <noscript><button type="submit">Go</button></noscript>
     </form>
     <?php endif; ?>
-    <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved. <span style="opacity:.7">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <button type="button" class="linklike" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();">Cookie preferences</button></span></div>
+    <div class="footer-giant" aria-hidden="true">UPWARD</div>
+    <p class="footer-fda">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</p>
+    <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved.</span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <button type="button" class="linklike" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();">Cookie preferences</button></span></div>
   </div>
 </footer>
 <style>footer .footer-company{font-size:.84rem;margin-top:1rem;line-height:1.5}@media(min-width:981px){footer .fg.fg5{grid-template-columns:1.3fr 1fr 1fr 1fr 1fr}}</style>

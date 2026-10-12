@@ -73,6 +73,12 @@ Offer bar → Hero (benefit + partner quote + ticks) → Numbers strip → Goal 
 
 Still open from Wave B: partner quotes, founder facts, COAs, welcome offer, guarantee length, WhatsApp/social, medical reviewer, people photos. One label read to confirm on the physical bottle: PressBalance beetroot extract, 100 mg (the proof scan is small; the earlier info sheet said 200 mg).
 
+## Round three, approved 2026-10-12: the band system
+
+The home page is now built the way IM8 builds theirs: full-bleed bands, each in its own colour, content in a centred 1280px column, dark and light in turn. Top to bottom: dark announcement strip → gold nav → split hero (person photo / sand copy, partner-quote slot) → charcoal strip with the nine bottles ("The routine behind 1,701 Brand Partners") → "Start here" three featured cards on a sand gradient → serif numbers row → routine split (lineup photo / charcoal tier maths from the real routine tiers) → goal chips and the line → gold textured "The label is the proof" band with four printed doses → "ingredients people are asking about" photo grid → dark story/founder band over the macro → cream promise ("Feel the lift, or get your money back") → charcoal footer with the giant UPWARD wordmark and the FDA line in a box. Verified at 1280 and 375 wide; no horizontal overflow.
+
+Photo slots waiting on OpenAI credit (~$6): 109 frame-filling ingredient photos (`gen_batch2.py`), people-holding-the-bottle shots via a mask edit that locks the real label, the hero portrait with the bottle.
+
 ## Verdict
 
 IM8 sells trust in layers; we can build ten of their twelve layers from what is already true, and the two we can't (celebrities, clinical trial) are not what makes a $30 bottle sell. Confidence that Wave A lifts conversion versus today's page: high. Confidence it matches IM8's numbers: none, and it shouldn't claim to.

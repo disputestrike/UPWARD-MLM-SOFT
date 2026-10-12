@@ -4,82 +4,163 @@ $PTITLE = 'Supplements for Everyday Wellness';
 $PDESC = 'Upward makes nine focused supplements: PressBalance, GlucoseMax, CardioFlow, CellifeIQ, UroBalance, PrimeMax, MaxDetox, Thrive and OnFire. One job each, one standard in every country.';
 require_once __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/reviews.php';
+require_once __DIR__.'/inc/content.php';
+@include_once __DIR__.'/inc/offers.php';
 
-/* The grid: the launch line in order, then any other published product (see storefront_cards). */
+/* The page is a run of full-width bands, light and dark in turn, each with its content in a centred column.
+   Everything shown is read from the catalogue, the labels and the records: no quote, star or number is typed in. */
 $storeActive = storefront_enabled();
 $liveProducts = products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by product_id desc ");
 $cards = storefront_cards($liveProducts);
 $homeReviews = function_exists('recent_reviews') ? recent_reviews(3) : [];
-$challengeJoin = challenge_enrollment_enabled()
-  ? (logged_in() ? '/m/challenge-enroll.php?challenge=reset-transformation-30' : '/m/challenge-access.php?next='.urlencode('/m/challenge-enroll.php?challenge=reset-transformation-30'))
-  : '/m/challenges.php';
 $anyComingSoon = false;
+$n = brand_numbers();
+$mbDays = money_back_days();
+$cur = (string)$__shopCountry['currency'];
+$tiers = ($storeActive && function_exists('routine_tiers')) ? routine_tiers() : [];
+$founder = content_page('founder-note');
+$quote = content_page('partner-quote');   /* a real Brand Partner's words, published in admin; nothing shows until then */
+
+/* the live bottles in lineup order, with the per-day price from the label's servings */
+$live = []; $minDay = 0.0;
+foreach ($cards as $c) {
+  if (!is_array($c['row'])) { $anyComingSoon = true; continue; }
+  $sku = facts_sku($c['row']); $f = $sku !== '' ? supplement_facts($sku) : null;
+  $u = price_unit($c['row'], price_channel_current());
+  $perDay = ($f && (int)$f['servings'] > 0 && $u['local'] > 0) ? $u['local'] / (int)$f['servings'] : 0.0;
+  if ($perDay > 0 && ($minDay === 0.0 || $perDay < $minDay)) $minDay = $perDay;
+  $live[] = ['row' => $c['row'], 'entry' => $c['entry'], 'sku' => $sku, 'facts' => $f, 'unit' => $u, 'perDay' => $perDay];
+}
+$featured = array_slice(array_values(array_filter($live, static fn($x) => $x['facts'] !== null)), 0, 3);
+$buzz = buzz_ingredients();
+$doses = [];   /* the four doses people ask about, read from the labels */
+foreach ([['UPW-CARDIOFLOW-60', 'nattokinase', 'Nattokinase', 'CardioFlow'], ['UPW-GLUCOSEMAX-60', 'dihydroberberine', 'Dihydroberberine', 'GlucoseMax'], ['UPW-PRESSBALANCE-60', 'aged-garlic', 'Aged garlic (1% SAC)', 'PressBalance'], ['UPW-PRIMEMAX-60', 'tongkat-ali', 'Tongkat ali (1% eurycomanone)', 'PrimeMax']] as [$sku, $key, $label, $prod]) {
+  $a = ingredient_amount_in($sku, $key); if ($a !== '') $doses[] = [$label, $a, $prod];
+}
+$cf = supplement_facts('UPW-CELLIFEIQ-60');
+if ($cf) foreach ($cf['rows'] as $r) if (!empty($r['parts']) && stripos((string)$r['n'], 'Glutathione') !== false) { $doses[] = ['Tri-Glutathione blend', (string)$r['a'], 'CellifeIQ']; break; }
+$doses = array_slice($doses, 0, 4);
+$texture = people_photo('ingredients-hero');
+$heroPhoto = people_photo('home-hero');
+$storyPhoto = people_photo('story');
+$lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/products/lineup.jpg?v='.(int)@filemtime(__DIR__.'/assets/products/lineup.jpg') : '';
 ?>
 
 <main class="mk-home">
-  <div class="wrap">
-    <section class="mk-banners<?= packs_on_sale() ? '' : ' no-packs' ?>" aria-label="Featured">
-      <div class="mk-banner main">
-        <div>
-          <p class="eyebrow">Feel the Lift</p>
-          <h1>Feel the lift, every day.</h1>
-          <p>Blood pressure, blood sugar, heart, energy and more: one focused formula for each, with the whole label next to the price<?= money_back_days() > 0 ? ', and your money back within '.(int)money_back_days().' days if it is not right for you' : '' ?>.</p>
-          <div class="mk-acts">
-            <a class="btn" href="/m/shop.php">Shop the line</a>
-            <?php if ($storeActive): ?><a class="btn btn-out" href="/m/quiz.php">Find your match</a><?php endif; ?>
-          </div>
+
+  <!-- 1. the hero: a person, and the promise -->
+  <section class="band band-hero" aria-label="Upward">
+    <div class="hero-grid">
+      <div class="hero-photo"><?php if ($heroPhoto !== ''): ?><img src="<?= esc($heroPhoto) ?>" alt="A woman in her kitchen in the morning, holding a glass of water" width="1536" height="1024" fetchpriority="high"><?php elseif ($lineupArt !== ''): ?><img src="<?= esc($lineupArt) ?>" alt="The nine Upward supplements" width="900" height="1200"><?php endif; ?></div>
+      <div class="hero-copy">
+        <?php if ($quote): ?><blockquote class="hero-quote"><p>&ldquo;<?= esc(trim(strip_tags((string)$quote['body_html']))) ?>&rdquo;</p><cite>&mdash; <?= esc($quote['title']) ?></cite></blockquote>
+        <?php else: ?><p class="eyebrow">Feel the Lift</p><?php endif; ?>
+        <h1>Feel the lift, every day.</h1>
+        <p class="hero-lead">Blood pressure, blood sugar, heart, cells, energy: one focused formula for each, with the whole label beside the price<?= $mbDays > 0 ? ', and your money back within '.(int)$mbDays.' days if it is not right for you' : '' ?>.</p>
+        <div class="mk-acts">
+          <a class="btn" href="/m/shop.php">Shop the line<?= $minDay > 0 ? ' · from '.esc(money_in($minDay, $cur)).' a day' : '' ?></a>
+          <?php if ($storeActive): ?><a class="btn btn-out" href="/m/quiz.php">Find your match</a><?php endif; ?>
         </div>
-        <?php if (people_photo('home-hero') !== ''): ?>
-        <?= people_photo_html('home-hero', 'A woman in her kitchen in the morning, holding a glass of water', 'mk-hero-photo', 1536, 1024, true) ?>
-        <?php elseif (is_file(__DIR__.'/assets/products/lineup.jpg')): ?>
-        <div class="mk-lineup"><img src="/m/assets/products/lineup.jpg?v=<?= (int)@filemtime(__DIR__.'/assets/products/lineup.jpg') ?>" alt="The nine Upward supplements: PressBalance, GlucoseMax, CardioFlow, CellifeIQ, UroBalance, PrimeMax, MaxDetox, Thrive and OnFire" width="900" height="1200"></div>
-        <?php else: ?>
-        <div class="mk-bottles">
-          <?php foreach (product_lineup() as $entry): ?><img src="<?= esc(product_label_svg($entry['name'], $entry['color'], product_lineup_count($entry))) ?>" alt="<?= esc($entry['name']) ?>" width="160" height="200"><?php endforeach; ?>
-        </div>
-        <?php endif; ?>
+        <ul class="hero-ticks">
+          <?php if ($mbDays > 0): ?><li><?= (int)$mbDays ?>-day money-back guarantee</li><?php endif; ?>
+          <li>The full label up front</li>
+          <?php if ($__freeShip): ?><li>Free shipping over <?= esc(money_in((float)$__freeShip, $cur)) ?></li><?php endif; ?>
+        </ul>
       </div>
-      <?php if (packs_on_sale()): ?><a class="mk-banner side" href="/m/bundles.php">
-        <p class="eyebrow">Packs</p>
-        <h2>Several formulas in one order.</h2>
-        <p>See what each pack holds and its price in your currency.</p>
-        <span class="mk-btn-link">Shop packs <span aria-hidden="true">&rsaquo;</span></span>
-      </a><?php endif; ?>
-    </section>
+    </div>
+  </section>
 
-    <?php $__n = brand_numbers(); $__minDay = 0.0;
-      foreach ($cards as $__c) { if (!is_array($__c['row'])) continue; $__sk = facts_sku($__c['row']); if ($__sk === '') continue; $__u = price_unit($__c['row'], price_channel_current()); $__sv = (int)(supplement_facts($__sk)['servings'] ?? 0); if ($__sv > 0 && $__u['local'] > 0) { $__d = $__u['local'] / $__sv; if ($__minDay === 0.0 || $__d < $__minDay) $__minDay = $__d; } }
-      $__nums = [];
-      if ($__n['partners'] >= 100) $__nums[] = [number_format($__n['partners']).'+', 'Brand Partners who take it'];
-      if ($__n['orders'] >= 100) $__nums[] = [number_format($__n['orders']).'+', 'orders'.($__n['since'] > 0 ? ' since '.$__n['since'] : '')];
-      $__nums[] = [(string)$__n['formulas'], 'focused formulas'];
-      if ($__minDay > 0 && $storeActive) $__nums[] = ['from '.money_in($__minDay, (string)$__shopCountry['currency']), 'a day'];
-      elseif (money_back_days() > 0) $__nums[] = [money_back_days().'-day', 'money-back guarantee'];
-    ?>
-    <section class="mk-nums" aria-label="Upward in numbers">
-      <?php foreach ($__nums as [$__big, $__small]): ?><div><b><?= esc($__big) ?></b><span><?= esc($__small) ?></span></div><?php endforeach; ?>
-    </section>
+  <!-- 2. the dark strip: the people behind it, and the nine bottles -->
+  <section class="band band-dark band-strip" aria-labelledby="strip-h">
+    <div class="wrap">
+      <h2 id="strip-h"><?= $n['partners'] >= 100 ? 'The routine behind '.number_format($n['partners']).' Brand Partners.' : 'The routine behind the people who share it.' ?></h2>
+      <p class="band-sub"><?= $n['orders'] >= 100 ? number_format($n['orders']).'+ orders'.($n['since'] > 0 ? ' since '.(int)$n['since'] : '').' &middot; ' : '' ?>nine formulas &middot; one job each</p>
+    </div>
+    <div class="strip-scroll" id="bestsellers" aria-label="The nine bottles">
+      <?php foreach ($live as $x): $row = $x['row']; $goal = product_goal($row); $ph = pphoto($row); ?>
+      <a class="strip-card" href="/m/product.php?id=<?= (int)$row['product_id'] ?>">
+        <img src="<?= esc($ph) ?>" alt="<?= esc($row['product_name']) ?>" width="400" height="400" loading="lazy">
+        <b><?= esc($row['product_name']) ?></b>
+        <span><?= esc($GOAL_LABELS[$goal] ?? ($x['facts']['line'] ?? '')) ?></span>
+        <em><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= $x['perDay'] > 0 ? ' · '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?></em>
+      </a>
+      <?php endforeach; ?>
+      <?php if ($anyComingSoon) foreach ($cards as $c): if (is_array($c['row'])) continue; $e = $c['entry']; ?>
+      <a class="strip-card is-soon" href="#availability"><img src="<?= esc(product_lineup_art($e) ?: product_label_svg($e['name'], $e['color'], product_lineup_count($e))) ?>" alt="<?= esc($e['name']) ?>" width="400" height="400" loading="lazy"><b><?= esc($e['name']) ?></b><span><?= esc($GOAL_LABELS[$e['goal']] ?? '') ?></span><em>Coming soon</em></a>
+      <?php endforeach; ?>
+    </div>
+  </section>
 
-    <section class="mk-sec" id="goals" aria-labelledby="goals-h">
+  <!-- 3. start here: three bottles, each with its label claims -->
+  <?php if (count($featured) >= 3): ?>
+  <section class="band band-sandgrad" aria-labelledby="start-h">
+    <div class="wrap">
+      <div class="band-head"><p class="eyebrow">Start here</p><h2 id="start-h">The three most people begin with.</h2><p class="band-sub">Each one does one job. The whole label is on its page.</p></div>
+      <div class="feat-grid">
+        <?php foreach ($featured as $x): $row = $x['row']; $f = $x['facts']; ?>
+        <article class="feat-card">
+          <a class="feat-pic" href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><img src="<?= esc(pphoto($row)) ?>" alt="<?= esc($row['product_name']) ?>" width="600" height="600" loading="lazy"></a>
+          <p class="eyebrow"><?= esc($f['line']) ?></p>
+          <h3><a href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><?= esc($row['product_name']) ?></a></h3>
+          <p class="feat-price"><b><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?></b><?= $x['perDay'] > 0 ? ' <span>'.esc(money_in($x['perDay'], $cur)).' a day</span>' : '' ?></p>
+          <ul class="feat-ticks">
+            <?php foreach (array_slice($f['claims'], 0, 3) as $cl): ?><li><?= esc($cl) ?><sup>†</sup></li><?php endforeach; ?>
+            <li><?= esc($f['count']) ?>, <?= (int)$f['servings'] ?> servings</li>
+          </ul>
+          <a class="btn" href="/m/add.php?id=<?= (int)$row['product_id'] ?>">Add to bag</a>
+          <a class="feat-more" href="/m/product.php?id=<?= (int)$row['product_id'] ?>#facts">Every ingredient and the Supplement Facts <span aria-hidden="true">&rsaquo;</span></a>
+        </article>
+        <?php endforeach; ?>
+      </div>
+    </div>
+  </section>
+  <?php endif; ?>
+
+  <!-- 4. the numbers -->
+  <section class="band band-white band-nums" aria-label="Upward in numbers">
+    <div class="wrap"><ul class="nums-row">
+      <?php if ($n['partners'] >= 100): ?><li><b><?= number_format($n['partners']) ?>+</b><span>Brand Partners</span></li><?php endif; ?>
+      <?php if ($n['orders'] >= 100): ?><li><b><?= number_format($n['orders']) ?>+</b><span>orders<?= $n['since'] > 0 ? ' since '.(int)$n['since'] : '' ?></span></li><?php endif; ?>
+      <li><b><?= (int)$n['formulas'] ?></b><span>focused formulas</span></li>
+      <li><b><?= count(array_filter(ingredients_all(), static fn($e) => true)) ?></b><span>ingredients, every dose printed</span></li>
+      <?php if ($minDay > 0): ?><li><b>from <?= esc(money_in($minDay, $cur)) ?></b><span>a day</span></li><?php endif; ?>
+    </ul></div>
+  </section>
+
+  <!-- 5. the routine: the bottles on one side, what it costs on the other -->
+  <?php if ($tiers && $live): $base = $live[0]['unit']['local']; ?>
+  <section class="band band-split" aria-labelledby="routine-h">
+    <div class="split-left"><?php if ($lineupArt !== ''): ?><img src="<?= esc($lineupArt) ?>" alt="The nine Upward supplements" width="900" height="1200" loading="lazy"><?php endif; ?></div>
+    <div class="split-right">
+      <p class="eyebrow">Your routine, in one order</p>
+      <h2 id="routine-h">Pick what you need. The more you take, the less each costs.</h2>
+      <ul class="split-tiers">
+        <?php foreach ($tiers as $min => $disc): $example = $base * $min; ?>
+        <li><div><b><?= (int)$min ?><?= $min === array_key_last($tiers) ? '+' : '' ?> bottles</b><span><?= (int)$disc ?>% off, applied in your bag</span></div><div class="split-math"><s><?= esc(money_in($example, $cur)) ?></s><strong><?= esc(money_in($example * (100 - $disc) / 100, $cur)) ?></strong></div></li>
+        <?php endforeach; ?>
+      </ul>
+      <p class="split-note">Example at <?= esc(money_in($base, $cur)) ?> a bottle. No subscription required; one you choose can be paused or cancelled from your account.</p>
+      <div class="mk-acts"><a class="btn btn-gold" href="/m/shop.php">Build your routine</a><?php if (packs_on_sale()): ?><a class="btn btn-ghost" href="/m/bundles.php">See the packs</a><?php endif; ?></div>
+    </div>
+  </section>
+  <?php endif; ?>
+
+  <!-- 6. shop by goal, and the whole line -->
+  <section class="band band-white" id="goals" aria-labelledby="goals-h">
+    <div class="wrap">
       <div class="mk-sec-head"><h2 id="goals-h">What do you want to support?</h2><a href="/m/quiz.php">Not sure? Take the quiz <span aria-hidden="true">&rsaquo;</span></a></div>
       <div class="mk-goalchips">
         <?php foreach (product_lineup() as $entry): ?><a href="/m/shop.php?goal=<?= esc($entry['goal']) ?>" style="--pc:<?= esc($entry['color']) ?>"><i aria-hidden="true"></i><?= esc($GOAL_LABELS[$entry['goal']] ?? $entry['name']) ?></a><?php endforeach; ?>
       </div>
-    </section>
-
-    <section class="mk-sec" id="bestsellers" aria-labelledby="line-h">
-      <div class="mk-sec-head"><h2 id="line-h">The Upward line</h2><a href="/m/shop.php">Shop all <span aria-hidden="true">&rsaquo;</span></a></div>
+      <div class="mk-sec-head" style="margin-top:40px"><h2 id="line-h">The Upward line</h2><a href="/m/shop.php">Shop all <span aria-hidden="true">&rsaquo;</span></a></div>
       <div class="mk-grid">
         <?php foreach ($cards as $card):
-          $entry = $card['entry'];
-          $liveProduct = $card['row'];
+          $entry = $card['entry']; $liveProduct = $card['row'];
           $available = $storeActive && is_array($liveProduct);
           if ($available) { pcard($liveProduct); continue; }
-          $anyComingSoon = true;
           $productName = $liveProduct ? (string)$liveProduct['product_name'] : (string)$entry['name'];
           $goal = $liveProduct ? product_goal($liveProduct) : $entry['goal'];
-          $image = $liveProduct ? pphoto($liveProduct) : (product_lineup_art($entry) ?: product_label_svg($entry['name'], $entry['color'], product_lineup_count($entry)));
-        ?>
+          $image = $liveProduct ? pphoto($liveProduct) : (product_lineup_art($entry) ?: product_label_svg($entry['name'], $entry['color'], product_lineup_count($entry))); ?>
         <div class="pcard is-soon">
           <a class="pic cover" href="#availability"><img<?= strncmp($image, 'data:', 5) !== 0 ? ' class="ph"' : '' ?> src="<?= esc($image) ?>" alt="<?= esc($productName) ?>" width="800" height="800"><span class="pbadge soon">Coming soon</span></a>
           <div class="pb"><a class="pname" href="#availability"><h3><?= esc($productName.(isset($GOAL_LABELS[$goal]) ? ', '.$GOAL_LABELS[$goal] : '')) ?></h3></a>
@@ -88,105 +169,107 @@ $anyComingSoon = false;
         </div>
         <?php endforeach; ?>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <?php /* four phone-style photos of the products in use: the home strip first, then the product-page "life" photos */
-      $__ugc = array_values(array_filter(array_map(static fn($n) => people_photo('ugc-'.$n), [1, 2, 3, 4])));
-      foreach (product_lineup() as $__le) { if (count($__ugc) >= 4) break; $__lp = product_lineup_art($__le, 'life'); if ($__lp !== '') $__ugc[] = $__lp; }
-      if (count($__ugc) >= 3): ?>
-    <section class="mk-sec" aria-labelledby="ugc-h">
-      <div class="mk-sec-head"><h2 id="ugc-h">In real routines</h2><a href="/m/reviews.php">What customers say <span aria-hidden="true">&rsaquo;</span></a></div>
-      <div class="mk-ugc">
-        <?php $__alts = ['A breakfast table with an Upward bottle beside the oatmeal', 'A man taking PressBalance with a glass of water in his kitchen', 'A woman reading the CardioFlow label on her sofa', 'A man at breakfast with GlucoseMax beside his plate']; foreach ($__ugc as $__i => $__u): ?>
-        <figure><img src="<?= esc($__u) ?>" alt="<?= esc($__alts[$__i] ?? 'Upward in daily life') ?>" width="720" height="720" loading="lazy"></figure>
+  <!-- 7. the label is the proof: four doses, full-bleed over the macro -->
+  <?php if ($doses): ?>
+  <section class="band band-gold<?= $texture !== '' ? ' has-texture' : '' ?>"<?= $texture !== '' ? ' style="--tex:url(\''.esc($texture).'\')"' : '' ?> aria-labelledby="proof-h">
+    <div class="wrap">
+      <div class="band-head centre"><p class="eyebrow">The label is the proof</p><h2 id="proof-h">The doses are printed. Here are four.</h2><p class="band-sub">Every active in the six newer formulas is listed with its own amount. Nothing is hidden in a blend where it matters.</p></div>
+      <div class="dose-grid">
+        <?php foreach ($doses as [$label, $amount, $prod]): ?>
+        <div class="dose-card"><b><?= esc($amount) ?></b><span><?= esc($label) ?></span><small>in <?= esc($prod) ?>, per serving</small></div>
         <?php endforeach; ?>
       </div>
-    </section>
-    <?php endif; ?>
+      <div class="band-cta"><a class="btn btn-wt" href="/m/ingredients.php">See every ingredient</a></div>
+    </div>
+  </section>
+  <?php endif; ?>
 
-    <?php $__buzz = buzz_ingredients(); if ($__buzz): ?>
-    <section class="mk-sec mk-buzz" aria-labelledby="buzz-h">
-      <div class="mk-buzz-in">
-        <div class="mk-buzz-head"><p class="eyebrow">On the label. On the record.</p><h2 id="buzz-h">The ingredients people are asking about, at the dose that is printed.</h2><p>Nattokinase, NMN, glutathione, dihydroberberine: the names you keep hearing are in these bottles, and the amount of each is on the panel. <a href="/m/ingredients.php">See every ingredient</a></p></div>
-        <div class="mk-buzz-row">
-          <?php foreach (array_slice($__buzz, 0, 8) as $__b): ?>
-          <a class="mk-buzz-chip" href="/m/ingredients.php#ing-<?= esc($__b['key']) ?>"><?= ingredient_icon_html($__b['key'], $__b['name'], 44) ?><span><b><?= esc($__b['name']) ?></b><small><?= esc(implode(', ', array_map(static fn($x) => $x['name'], $__b['in']))) ?></small></span></a>
-          <?php endforeach; ?>
-        </div>
-      </div>
-    </section>
-    <?php endif; ?>
-
-    <?php @include_once __DIR__.'/inc/offers.php'; $__tiers = (storefront_enabled() && function_exists('routine_tiers')) ? routine_tiers() : []; ?>
-    <?php if ($__tiers): ?>
-    <section class="mk-sec mk-routine" aria-labelledby="routine-h">
-      <div>
-        <h2 id="routine-h">Build your routine and save</h2>
-        <p>Pick the formulas that fit you. The more you take in one order, the more you save, and it is applied for you in the bag.</p>
-        <a class="btn" href="/m/shop.php">Choose your formulas</a>
-      </div>
-      <ul class="mk-tiers">
-        <?php foreach ($__tiers as $__min => $__disc): ?><li><b><?= (int)$__disc ?>%</b><span>off with <?= (int)$__min ?><?= $__min === array_key_last($__tiers) ? ' or more' : '' ?> products</span></li><?php endforeach; ?>
-      </ul>
-    </section>
-    <?php endif; ?>
-
-    <?php
-      $__mbDays = money_back_days();
-      $__trust = [];
-      if ($__mbDays > 0) $__trust[] = ['M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6zM9 12l2 2 4-4', $__mbDays.'-day money-back guarantee', 'Not right for you? Ask within '.$__mbDays.' days and we refund the product.'];
-      if ($__freeShip) $__trust[] = ['M3 6h11v9H3zM14 9h4l3 3v3h-7M7 17.5h.01M17 17.5h.01', 'Free shipping over '.money_in((float)$__freeShip, (string)$__shopCountry['currency']), 'Added to your bag automatically.'];
-      else $__trust[] = ['M3 6h11v9H3zM14 9h4l3 3v3h-7M7 17.5h.01M17 17.5h.01', 'Delivered where you live', 'Shown in your own currency before you pay.'];
-      if (lab_report_count() > 0) $__trust[] = ['M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3', 'Independent lab reports', 'Published for the batches we release. <a href="/m/quality.php">See them</a>.'];
-      else $__trust[] = ['M7 3h10v18H7zM10 8h4M10 12h4M10 16h2', 'The full label up front', 'Ingredients, doses and warnings sit beside the price.'];
-      $__trust[] = ['m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z', 'Reviews from real buyers', 'Stars and quotes appear only after a customer leaves them.'];
-    ?>
-    <section class="mk-sec" aria-label="Why shop with Upward">
-      <div class="mk-promise">
-        <?php foreach ($__trust as [$__d, $__h, $__t]): ?>
-        <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="<?= esc($__d) ?>"/></svg><span><b><?= esc($__h) ?></b><small><?= $__t /* fixed text above, one link at most */ ?></small></span></div>
+  <!-- 8. the ingredients people are asking about -->
+  <?php if ($buzz): ?>
+  <section class="band band-creamgrad" aria-labelledby="buzz-h">
+    <div class="wrap">
+      <div class="band-head centre"><p class="eyebrow">On the label. On the record.</p><h2 id="buzz-h">The ingredients people are asking about.</h2><p class="band-sub">Nattokinase, NMN, glutathione, dihydroberberine: the names you keep hearing are in these bottles, with the amount of each on the panel.</p></div>
+      <div class="ask-grid">
+        <?php foreach (array_slice($buzz, 0, 6) as $b): ?>
+        <a class="ask-card" href="/m/ingredients.php#ing-<?= esc($b['key']) ?>">
+          <?= ingredient_card_picture_html($b['key'], $b['name'], 'ask-pic') ?>
+          <b><?= esc($b['name']) ?></b>
+          <p><?= esc($b['why']) ?></p>
+          <small>In <?= esc(implode(', ', array_map(static fn($x) => $x['name'], $b['in']))) ?></small>
+        </a>
         <?php endforeach; ?>
       </div>
-    </section>
+      <div class="band-cta"><a class="btn" href="/m/ingredients.php">The full ingredient guide</a></div>
+    </div>
+  </section>
+  <?php endif; ?>
 
-    <?php if (count($homeReviews) >= 3): ?>
-    <section class="mk-sec" aria-labelledby="rev-h">
-      <div class="mk-sec-head"><h2 id="rev-h">What customers say</h2></div>
+  <!-- 9. in their own words (only when there are words) -->
+  <?php if (count($homeReviews) >= 3): ?>
+  <section class="band band-white" aria-labelledby="rev-h">
+    <div class="wrap">
+      <div class="band-head centre"><p class="eyebrow">In their own words</p><h2 id="rev-h">What customers say</h2></div>
       <div class="rev3">
         <?php foreach ($homeReviews as $review): $stars=max(1,min(5,(int)round($review['rating']))); ?>
           <article class="rcard"><div class="s"><?= str_repeat('&#9733;',$stars).str_repeat('&#9734;',5-$stars) ?></div><?php if(!empty($review['pname'])):?><div class="pn"><?= esc($review['pname']) ?></div><?php endif; ?><?php if(!empty($review['title'])):?><h4>&ldquo;<?= esc($review['title']) ?>&rdquo;</h4><?php endif; ?><p><?= esc(mb_strimwidth((string)$review['body'],0,180,'&hellip;')) ?></p><div class="by"><b><?= esc($review['name'] ?: 'Verified customer') ?></b><?= !empty($review['verified']) ? 'Verified buyer' : 'Customer' ?></div></article>
         <?php endforeach; ?>
       </div>
-    </section>
-    <?php endif; ?>
+      <div class="band-cta"><a class="btn btn-out" href="/m/reviews.php">All reviews</a></div>
+    </div>
+  </section>
+  <?php endif; ?>
 
-    <section class="mk-sec" aria-labelledby="story-h">
-      <div class="mk-story">
-        <?php /* the story photo; until it exists, the line itself when the hero already shows people, else the walk photo */
-          $__storyImg = people_photo('story');
-          if ($__storyImg === '' && people_photo('home-hero') !== '' && is_file(__DIR__.'/assets/products/lineup.jpg')) $__storyImg = '/m/assets/products/lineup.jpg?v='.(int)@filemtime(__DIR__.'/assets/products/lineup.jpg');
-          if ($__storyImg === '') $__storyImg = '/m/assets/challenge-accountability-hero.webp?v='.(int)@filemtime(__DIR__.'/assets/challenge-accountability-hero.webp'); ?>
-        <img src="<?= esc($__storyImg) ?>" alt="<?= strpos($__storyImg, 'lineup') !== false ? 'The nine Upward supplements' : 'Friends together after a morning walk' ?>" width="1200" height="800" loading="lazy">
-        <div>
-          <p class="eyebrow">Our story</p>
-          <h2 id="story-h">Made for people who want to feel better, not buy more.</h2>
-          <p>Upward is an American wellness company. We make a small line of focused supplements, print the whole label beside the price, and pay the people who share them.</p>
-          <div class="mk-acts"><a class="btn" href="/m/story.php">Read our story</a><a class="btn btn-out" href="/m/brand-partners.php">Become a Brand Partner</a></div>
-          <small>Want a routine, not a product? The <a href="/m/challenges.php">free 30-day challenge</a> is open to everyone.</small>
-        </div>
+  <!-- 10. a note from the founder, or our story until it is written -->
+  <section class="band band-dark band-story<?= $texture !== '' ? ' has-texture' : '' ?>"<?= $texture !== '' ? ' style="--tex:url(\''.esc($texture).'\')"' : '' ?> aria-labelledby="story-h">
+    <div class="wrap"><div class="mk-story">
+      <?php $storyImg = $storyPhoto !== '' ? $storyPhoto : ($lineupArt !== '' ? $lineupArt : '/m/assets/challenge-accountability-hero.webp'); ?>
+      <img src="<?= esc($storyImg) ?>" alt="<?= $storyPhoto !== '' ? 'Friends together after a morning walk' : 'The nine Upward supplements' ?>" width="1200" height="800" loading="lazy">
+      <div>
+        <?php if ($founder): ?>
+        <p class="eyebrow">A note from the founder</p>
+        <h2 id="story-h"><?= esc($founder['title']) ?></h2>
+        <div class="story-note"><?= $founder['body_html'] /* sanitised on save */ ?></div>
+        <div class="mk-acts"><a class="btn btn-gold" href="/m/story.php">Our story</a></div>
+        <?php else: ?>
+        <p class="eyebrow">Our story</p>
+        <h2 id="story-h">Made for people who want to feel better, not buy more.</h2>
+        <p>Upward is an American wellness company in Irving, Texas. We make a small line of focused supplements, print the whole label beside the price, and pay the people who share them.</p>
+        <div class="mk-acts"><a class="btn btn-gold" href="/m/story.php">Read our story</a><a class="btn btn-ghost" href="/m/brand-partners.php">Become a Brand Partner</a></div>
+        <?php endif; ?>
+        <small>Want a routine, not a product? The <a href="/m/challenges.php">free 30-day challenge</a> is open to everyone.</small>
       </div>
-    </section>
+    </div></div>
+  </section>
 
-    <section class="mk-sec" id="availability" aria-label="Availability">
+  <!-- 11. the promise -->
+  <section class="band band-cream band-promise" aria-labelledby="promise-h">
+    <div class="wrap">
+      <div class="band-head centre"><p class="eyebrow">The promise</p><h2 id="promise-h">Feel the lift, or get your money back.</h2></div>
+      <?php if ($mbDays > 0): ?><div class="promise-card"><b><?= (int)$mbDays ?></b><span>days to decide. Not right for you? Tell us and we refund the product.</span></div><?php endif; ?>
+      <ul class="promise-ticks">
+        <?php if ($__freeShip): ?><li>Free shipping over <?= esc(money_in((float)$__freeShip, $cur)) ?></li><?php endif; ?>
+        <li>No subscription required</li>
+        <li>Cancel a subscription any time</li>
+        <li>Every label on the site, before you buy</li>
+        <?php if (lab_report_count() > 0): ?><li><a href="/m/quality.php">Lab reports published by batch</a></li><?php endif; ?>
+      </ul>
+      <div class="band-cta"><a class="btn" href="/m/shop.php">Shop the line</a> <a class="btn btn-out" href="/m/legal.php?doc=returns">The return terms</a></div>
+    </div>
+  </section>
+
+  <section class="band band-white" id="availability" aria-label="Availability" style="padding-top:0">
+    <div class="wrap">
       <?php if (!$storeActive): ?>
       <div class="mk-notice"><div><h2>See the brand now. Ordering opens after verification.</h2><p>Public ordering stays closed until Upward records the final product, pricing, fulfillment and payment approvals.</p></div><a class="btn btn-out" href="/m/challenge-preview.php">Explore the free program</a></div>
       <?php elseif ($anyComingSoon): ?>
       <div class="mk-notice"><div><h2>Coming soon</h2><p>Formulas marked Coming soon are not on sale yet. Their label and price appear here when they are.</p></div><a class="btn btn-out" href="/m/shop.php">Shop what is available</a></div>
       <?php endif; ?>
-    </section>
-
-    <p class="mk-fine">*These statements have not been evaluated by the Food and Drug Administration. Products are not intended to diagnose, treat, cure, or prevent any disease. Always review the current product label and consult an appropriate professional when needed.</p>
-  </div>
+      <p class="mk-fine">*These statements have not been evaluated by the Food and Drug Administration. Products are not intended to diagnose, treat, cure, or prevent any disease. Always review the current product label and consult an appropriate professional when needed.</p>
+    </div>
+  </section>
 </main>
 
 <?php require_once __DIR__.'/inc/footer.php'; ?>

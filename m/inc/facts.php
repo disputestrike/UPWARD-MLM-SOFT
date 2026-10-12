@@ -89,6 +89,13 @@ function buzz_ingredients(): array {
     return $out;
 }
 
+/* The printed amount of one ingredient in one bottle ('' when it is not on that label, or only inside a blend). */
+function ingredient_amount_in(string $sku, string $key): string {
+    $f = supplement_facts($sku); if (!$f) return '';
+    foreach ($f['rows'] as $r) { if (!empty($r['hr'])) continue; $m = ingredient_find((string)$r['n']); if ($m && $m['key'] === $key) return (string)$r['a']; }
+    return '';
+}
+
 /* "$1.00 a day" from the price and the servings on the label; '' when either is unknown. */
 function price_per_day(float $price, ?array $f, string $currency = ''): string {
     $servings = (int)($f['servings'] ?? 0);

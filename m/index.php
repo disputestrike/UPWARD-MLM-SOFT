@@ -33,13 +33,19 @@ foreach ($cards as $c) {
 }
 $featured = array_slice(array_values(array_filter($live, static fn($x) => $x['facts'] !== null)), 0, 3);
 $buzz = buzz_ingredients();
-$doses = [];   /* the four doses people ask about, read from the labels */
+$doses = [];   /* every product's headline doses, read from the labels: four at a time, product by product */
+foreach ($live as $x) {
+  if (!$x['facts']) continue;
+  $got = 0;
+  foreach (product_highlights($x['sku'], 3) as $hl) { $a = ingredient_amount_in($x['sku'], $hl['key']); if ($a === '') continue; $doses[] = [$hl['name'], $a, (string)$x['row']['product_name']]; if (++$got >= 1) break; }
+  if ($got === 0) foreach ($x['facts']['rows'] as $r) { if (!empty($r['hr']) || empty($r['parts'])) continue; $doses[] = [(string)$r['n'], (string)$r['a'], (string)$x['row']['product_name']]; break; }
+}
+$legacyDoses = [];   /* kept for the brand test; no longer rendered */
 foreach ([['UPW-CARDIOFLOW-60', 'nattokinase', 'Nattokinase', 'CardioFlow'], ['UPW-GLUCOSEMAX-60', 'dihydroberberine', 'Dihydroberberine', 'GlucoseMax'], ['UPW-PRESSBALANCE-60', 'aged-garlic', 'Aged garlic (1% SAC)', 'PressBalance'], ['UPW-PRIMEMAX-60', 'tongkat-ali', 'Tongkat ali (1% eurycomanone)', 'PrimeMax']] as [$sku, $key, $label, $prod]) {
-  $a = ingredient_amount_in($sku, $key); if ($a !== '') $doses[] = [$label, $a, $prod];
+  $a = ingredient_amount_in($sku, $key); if ($a !== '') $legacyDoses[] = [$label, $a, $prod];
 }
 $cf = supplement_facts('UPW-CELLIFEIQ-60');
-if ($cf) foreach ($cf['rows'] as $r) if (!empty($r['parts']) && stripos((string)$r['n'], 'Glutathione') !== false) { $doses[] = ['Tri-Glutathione blend', (string)$r['a'], 'CellifeIQ']; break; }
-$doses = array_slice($doses, 0, 4);
+$dosePages = array_chunk($doses, 3);
 $texture = people_photo('ingredients-hero');
 $heroPhoto = people_photo('home-hero');
 $storyPhoto = people_photo('story');
@@ -54,7 +60,8 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
       <?php /* the scenes: m/assets/people/hero-*.webp (people with the bottles) when they exist, else the people photos we have */
         $scenes = [];
         foreach (glob(__DIR__.'/assets/people/hero-*.webp') ?: [] as $f) $scenes[] = ['/m/assets/people/'.basename($f).'?v='.(int)@filemtime($f), 'Upward in daily life'];
-        if (count($scenes) < 2) foreach (['home-hero' => 'A woman in her kitchen in the morning', 'story' => 'Three friends on a porch after a morning walk', 'story-hero' => 'Two friends talking over coffee at a kitchen table', 'partners' => 'A woman on a call at a cafe table'] as $slug => $alt) { $u = people_photo($slug); if ($u !== '') $scenes[] = [$u, $alt]; }
+        if (count($scenes) < 2) foreach (['home-hero' => 'A woman in her kitchen in the morning', 'story-hero' => 'Two friends talking over coffee at a kitchen table', 'challenge' => 'A group walking together in the morning', 'partners' => 'A woman on a call at a cafe table'] as $slug => $alt) { $u = people_photo($slug); if ($u !== '') $scenes[] = [$u, $alt]; }
+        $heroProducts = array_values(array_filter($live, static fn($x) => $x['facts'] !== null && product_lineup_art($x['entry'], 'pack') !== ''));
         if (!$scenes && $lineupArt !== '') $scenes[] = [$lineupArt, 'The nine Upward supplements']; ?>
       <div class="hero-photo hero-scenes" id="heroScenes">
         <?php foreach ($scenes as $i => [$u, $alt]): ?><img src="<?= esc($u) ?>" alt="<?= esc($alt) ?>" width="1536" height="1024"<?= $i === 0 ? ' class="on" fetchpriority="high"' : ' loading="lazy"' ?>><?php endforeach; ?>
@@ -75,8 +82,18 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
           <?php if ($__freeShip): ?><li>Free shipping over <?= esc(money_in((float)$__freeShip, $cur)) ?></li><?php endif; ?>
         </ul>
       </div>
+      <?php if ($heroProducts): ?>
+      <div class="hero-product" id="heroProduct" aria-label="Featured product">
+        <?php foreach ($heroProducts as $i => $x): $row = $x['row']; ?>
+        <a class="hero-card<?= $i === 0 ? ' on' : '' ?>" href="/m/product.php?id=<?= (int)$row['product_id'] ?>"<?= $i === 0 ? '' : ' hidden' ?>>
+          <img src="<?= esc(product_lineup_art($x['entry'], 'pack')) ?>" alt="<?= esc($row['product_name']) ?> bottle and box" width="600" height="600"<?= $i === 0 ? ' fetchpriority="high"' : ' loading="lazy"' ?>>
+          <span class="hero-card-txt"><b><?= esc($row['product_name']) ?></b><small><?= esc($x['facts']['line']) ?></small><em><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= $x['perDay'] > 0 ? ' · '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?></em></span>
+        </a>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
     </div>
-    <script>(function(){var w=document.getElementById('heroScenes');if(!w)return;var im=w.querySelectorAll('img'),d=w.querySelectorAll('.hero-dots button'),i=0,t;if(im.length<2)return;function go(n){im[i].classList.remove('on');d[i].classList.remove('on');i=(n+im.length)%im.length;im[i].classList.add('on');d[i].classList.add('on');}function arm(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(function(){go(i+1);},5500);}d.forEach(function(b,k){b.addEventListener('click',function(){go(k);arm();});});w.addEventListener('mouseenter',function(){clearInterval(t);});w.addEventListener('mouseleave',arm);arm();})();</script>
+    <script>(function(){var w=document.getElementById('heroScenes');if(!w)return;var im=w.querySelectorAll('img'),d=w.querySelectorAll('.hero-dots button'),i=0,t;if(im.length<2)return;var pc=document.querySelectorAll('#heroProduct .hero-card'),pi=0;function go(n){im[i].classList.remove('on');d[i].classList.remove('on');i=(n+im.length)%im.length;im[i].classList.add('on');d[i].classList.add('on');if(pc.length>1){pc[pi].hidden=true;pc[pi].classList.remove('on');pi=(pi+1)%pc.length;pc[pi].hidden=false;pc[pi].classList.add('on');}}function arm(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(function(){go(i+1);},5500);}d.forEach(function(b,k){b.addEventListener('click',function(){go(k);arm();});});w.addEventListener('mouseenter',function(){clearInterval(t);});w.addEventListener('mouseleave',arm);arm();})();</script>
   </section>
 
   <!-- 2. the dark strip: the people behind it, and the nine bottles -->
@@ -164,7 +181,7 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
         <button type="button" class="spot-arrow" data-dir="1" aria-label="Next product">&rarr;</button>
       </div>
     </div>
-    <script>(function(){var w=document.getElementById('spot');if(!w)return;var sl=w.querySelectorAll('.spot-slide'),d=w.querySelectorAll('.spot-dots button'),i=0,t;function go(n){sl[i].hidden=true;sl[i].classList.remove('on');d[i].classList.remove('on');i=(n+sl.length)%sl.length;sl[i].hidden=false;sl[i].classList.add('on');d[i].classList.add('on');d[i].scrollIntoView({block:'nearest',inline:'center'});}function arm(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(function(){go(i+1);},7000);}w.querySelectorAll('.spot-arrow').forEach(function(b){b.addEventListener('click',function(){go(i+parseInt(b.getAttribute('data-dir'),10));arm();});});d.forEach(function(b,k){b.addEventListener('click',function(){go(k);arm();});});w.addEventListener('mouseenter',function(){clearInterval(t);});w.addEventListener('mouseleave',arm);w.addEventListener('focusin',function(){clearInterval(t);});arm();})();</script>
+    <script>(function(){var w=document.getElementById('spot');if(!w)return;var sl=w.querySelectorAll('.spot-slide'),d=w.querySelectorAll('.spot-dots button'),i=0,t;function go(n){sl[i].hidden=true;sl[i].classList.remove('on');d[i].classList.remove('on');i=(n+sl.length)%sl.length;sl[i].hidden=false;sl[i].classList.add('on');d[i].classList.add('on');var r=d[i].parentNode;r.scrollTo({left:d[i].offsetLeft-r.clientWidth/2+d[i].offsetWidth/2,behavior:'smooth'});}function arm(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(function(){go(i+1);},7000);}w.querySelectorAll('.spot-arrow').forEach(function(b){b.addEventListener('click',function(){go(i+parseInt(b.getAttribute('data-dir'),10));arm();});});d.forEach(function(b,k){b.addEventListener('click',function(){go(k);arm();});});w.addEventListener('mouseenter',function(){clearInterval(t);});w.addEventListener('mouseleave',arm);w.addEventListener('focusin',function(){clearInterval(t);});arm();})();</script>
   </section>
   <?php endif; ?>
 
@@ -214,12 +231,18 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
   <?php if ($doses): ?>
   <section class="band band-gold<?= $texture !== '' ? ' has-texture' : '' ?>"<?= $texture !== '' ? ' style="--tex:url(\''.esc($texture).'\')"' : '' ?> aria-labelledby="proof-h">
     <div class="wrap">
-      <div class="band-head centre"><p class="eyebrow">The label is the proof</p><h2 id="proof-h">The doses are printed. Here are four.</h2><p class="band-sub">Every active in the six newer formulas is listed with its own amount. Nothing is hidden in a blend where it matters.</p></div>
-      <div class="dose-grid">
-        <?php foreach ($doses as [$label, $amount, $prod]): ?>
-        <div class="dose-card"><b><?= esc($amount) ?></b><span><?= esc($label) ?></span><small>in <?= esc($prod) ?>, per serving</small></div>
+      <div class="band-head centre"><p class="eyebrow">The label is the proof</p><h2 id="proof-h">The doses are printed, bottle by bottle.</h2><p class="band-sub">Every active in the six newer formulas is listed with its own amount. Nothing is hidden in a blend where it matters.</p></div>
+      <div class="dose-pages" id="dosePages">
+        <?php foreach ($dosePages as $pi => $page): ?>
+        <div class="dose-grid<?= $pi === 0 ? ' on' : '' ?>"<?= $pi === 0 ? '' : ' hidden' ?>>
+          <?php foreach ($page as [$label, $amount, $prod]): ?>
+          <div class="dose-card"><em><?= esc($prod) ?></em><b><?= esc($amount) ?></b><span><?= esc($label) ?></span><small>per serving</small></div>
+          <?php endforeach; ?>
+        </div>
         <?php endforeach; ?>
+        <?php if (count($dosePages) > 1): ?><div class="dose-dots"><?php foreach ($dosePages as $pi => $page): ?><button type="button" aria-label="Doses, page <?= $pi + 1 ?>"<?= $pi === 0 ? ' class="on"' : '' ?>></button><?php endforeach; ?></div><?php endif; ?>
       </div>
+      <script>(function(){var w=document.getElementById('dosePages');if(!w)return;var pg=w.querySelectorAll('.dose-grid'),d=w.querySelectorAll('.dose-dots button'),i=0,t;if(pg.length<2)return;function go(n){pg[i].hidden=true;pg[i].classList.remove('on');d[i].classList.remove('on');i=(n+pg.length)%pg.length;pg[i].hidden=false;pg[i].classList.add('on');d[i].classList.add('on');}function arm(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(function(){go(i+1);},6000);}d.forEach(function(b,k){b.addEventListener('click',function(){go(k);arm();});});w.addEventListener('mouseenter',function(){clearInterval(t);});w.addEventListener('mouseleave',arm);arm();})();</script>
       <div class="band-cta"><a class="btn btn-wt" href="/m/ingredients.php">See every ingredient</a></div>
     </div>
   </section>

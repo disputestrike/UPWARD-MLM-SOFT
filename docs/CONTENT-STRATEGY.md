@@ -84,6 +84,7 @@ Photo slots waiting on OpenAI credit (~$6): 109 frame-filling ingredient photos 
 
 - The hero is now changing scenes (5.5 s crossfade, dots, pauses on hover, no auto-play under reduced motion). It reads `m/assets/people/hero-*.webp` first (people holding the bottles, once generated) and falls back to the people photos we have.
 - The nine-bottle picture is gone. In its place: the product spotlight, one bottle at a time (bottle-and-box photo, line, "with…", three label claims, the headline ingredient with its printed dose, price and per-day cost, Add to bag, every-ingredient link), with arrows, product chips and a 7 s auto-advance. The routine tiers moved to a slim cream band under it.
+- Round four, second pass (user: "no display of our products in the hero", "the doses band is one ingredient area, make it for different products", "the page jumps up and down on its own"): a bottle-and-box product card sits low on the right of the hero and changes with the scenes; the gold doses band now shows one headline dose per bottle, three bottles a page, paging every 6 s; the jump was the spotlight's `scrollIntoView` on its product chips scrolling the window — the chips now scroll inside their own row.
 - PHP pinned to 8.5 (see the Dockerfiles); the suite and crawl were run on 8.5 before switching.
 
 ## Verdict

@@ -679,3 +679,28 @@ footer .fg ul li a:hover{color:var(--gold)}
 @media (max-width:1000px){.tiers-row{grid-template-columns:1fr}.tiers-list{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:560px){.tiers-list{grid-template-columns:1fr}}
 .spot-pic{background:#fff}
+/* the product in the hero */
+.hero-grid{grid-template-columns:1fr 1fr;position:relative}
+.hero-copy{padding-right:300px}
+.hero-product{position:absolute;right:48px;bottom:48px;width:250px}
+.hero-card{display:block;background:#fff;border-radius:18px;box-shadow:0 30px 60px -30px rgba(28,26,22,.45);padding:14px 14px 16px;color:var(--ink);animation:herocard .7s ease}
+.hero-card img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;display:block;border-radius:12px}
+.hero-card-txt{display:block;margin-top:8px}.hero-card-txt b{display:block;font-family:var(--font-display);font-size:1.1rem}.hero-card-txt small{display:block;color:var(--muted);font-size:.78rem}.hero-card-txt em{display:block;font-style:normal;font-weight:800;color:var(--gold-d);font-size:.9rem;margin-top:4px}
+@keyframes herocard{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (max-width:1100px){.hero-copy{padding-right:64px}.hero-product{position:static;width:auto;margin:0 22px 36px}.hero-card{display:flex;gap:14px;align-items:center}.hero-card img{width:120px}}
+@media (max-width:900px){.hero-grid{grid-template-columns:1fr}.hero-copy{padding:34px 22px 24px}.hero-product{margin:0 22px 34px}}
+/* the doses, page by page */
+.dose-pages{position:relative}
+.dose-card em{display:block;font-style:normal;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:#fff3d6;margin-bottom:8px;font-weight:800}
+.dose-dots{display:flex;justify-content:center;gap:8px;margin-top:18px}
+.dose-dots button{width:30px;height:4px;border-radius:2px;border:0;background:rgba(255,255,255,.4);cursor:pointer;padding:0}.dose-dots button.on{background:#fff}
+/* the hero: the copy keeps its width; the product card sits low on the right, bottle beside its name */
+.hero-copy{padding:64px 64px 200px 56px;justify-content:flex-start;max-width:none}
+.hero-copy h1{font-size:clamp(2.4rem,4.2vw,3.6rem)}
+.hero-product{position:absolute;right:40px;bottom:36px;width:430px}
+.hero-card{display:flex;gap:16px;align-items:center;padding:12px 18px 12px 12px}
+.hero-card img{width:124px;height:124px;flex:none;aspect-ratio:1}
+.hero-card-txt{margin:0}.hero-card-txt b{font-size:1.15rem}.hero-card-txt small{font-size:.8rem;margin-top:2px}.hero-card-txt em{font-size:.92rem;margin-top:6px}
+.dose-grid{grid-template-columns:repeat(3,1fr);max-width:900px}
+@media (max-width:1100px){.hero-copy{padding:48px 40px 40px 40px}.hero-product{position:static;width:auto;margin:0 40px 40px}}
+@media (max-width:900px){.hero-copy{padding:34px 22px 24px}.hero-product{margin:0 22px 34px}.dose-grid{grid-template-columns:1fr}}

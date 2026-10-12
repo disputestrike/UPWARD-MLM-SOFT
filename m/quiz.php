@@ -1,83 +1,97 @@
 <?php
 require_once __DIR__.'/inc/auth.php';                 // session + db/esc/money + csrf + $GOAL_*
 public_storefront_guard();
-require_once __DIR__.'/inc/quiz_engine.php';      // quiz_recommend()
-@include_once __DIR__.'/inc/mailer.php';          // queue_welcome() (optional)
+require_once __DIR__.'/inc/quiz_engine.php';      // questions, match, objection answer, record
+@include_once __DIR__.'/inc/mailer.php';          // queue_welcome(), consent_record(), crm_sync_contact()
 
 /* ----------------------------------------------------------------------------
-   POST handler: email captured FIRST, then we compute + store the routine.
-   Responds JSON (the quiz is fetch-driven, no reload). State-changing => CSRF.
+   POST: the email is captured first, then the match is computed, kept and returned as JSON.
+   Seven answers come in; each is reduced to a known option key before anything is stored.
 ---------------------------------------------------------------------------- */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   header('Content-Type: application/json; charset=utf-8');
   @ini_set('display_errors', 0);
 
-  if (!csrf_ok($_POST['csrf'] ?? '')) { echo json_encode(['ok'=>false,'error'=>'Your session expired — please refresh and try again.']); exit; }
+  if (!csrf_ok($_POST['csrf'] ?? '')) { echo json_encode(['ok'=>false,'error'=>'Your session expired. Please refresh and try again.']); exit; }
 
   $email = strtolower(trim($_POST['email'] ?? ''));
   if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { echo json_encode(['ok'=>false,'error'=>'Please enter a valid email address.']); exit; }
+  if (function_exists('rate_limit') && !rate_limit(rate_key('quiz_submit'), 12, 3600)) { echo json_encode(['ok'=>false,'error'=>'Too many tries. Please come back in a little while.']); exit; }
 
-  $answers = [
-    'goal'   => preg_replace('/[^a-z]/', '', strtolower($_POST['goal']   ?? '')),
-    'format' => preg_replace('/[^a-z]/', '', strtolower($_POST['format'] ?? 'either')),
-    'pace'   => preg_replace('/[^a-z]/', '', strtolower($_POST['pace']   ?? '')),
-    'commit' => preg_replace('/[^a-z]/', '', strtolower($_POST['commit'] ?? '')),
-  ];
+  $answers = quiz_clean($_POST);
+  if ($answers['goal'] === '') { echo json_encode(['ok'=>false,'error'=>'Pick what is bothering you most first.']); exit; }
 
   $l = db();
   if ($l) {
-    /* Lead capture — same shape/code as lead.php so the welcome flow + dashboards stay consistent. */
-    $st = mysqli_prepare($l, "INSERT INTO m_leads (email,source,code,created_at,updated_at)
-      VALUES (?,'quiz','',NOW(),NOW())
+    $attr = function_exists('attribution') ? attribution() : [];
+    $aSource = substr((string)($attr['source'] ?? ''), 0, 120); $aMedium = substr((string)($attr['medium'] ?? ''), 0, 120); $aCampaign = substr((string)($attr['campaign'] ?? ''), 0, 120);
+    $aRef = substr((string)($attr['referrer'] ?? ''), 0, 300); $aLanding = substr((string)($attr['landing'] ?? ''), 0, 200);
+    $st = mysqli_prepare($l, "INSERT INTO m_leads (email,source,code,utm_source,utm_medium,utm_campaign,referrer,landing,created_at,updated_at)
+      VALUES (?,'quiz','',?,?,?,?,?,NOW(),NOW())
       ON DUPLICATE KEY UPDATE source=VALUES(source),updated_at=NOW()");
-    if ($st) { mysqli_stmt_bind_param($st, 's', $email); @mysqli_stmt_execute($st); }
+    if ($st) { mysqli_stmt_bind_param($st, 'ssssss', $email, $aSource, $aMedium, $aCampaign, $aRef, $aLanding); @mysqli_stmt_execute($st); }
   }
 
   $_SESSION['m_lead_email'] = $email;                 // powers abandoned-cart + known_email()
   $marketing = !empty($_POST['marketing']);
   if (function_exists('consent_record')) @consent_record($email, $marketing, 'quiz');
+  if (function_exists('crm_sync_contact')) @crm_sync_contact($email, '', 'quiz', 'lead');
   if ($marketing && function_exists('queue_welcome')) @queue_welcome($email, '', 'quiz');
 
-  /* Compute recommendation and stash it (so a refresh of the results URL still works). */
-  $rec = quiz_recommend($answers, $GOAL_KW, $GOAL_LABELS);
+  $rec = quiz_recommend($answers);
+  $objection = quiz_objection_answer($answers['objection'], $rec);
   $primaryId = $rec['primary'] ? (int)$rec['primary']['product_id'] : 0;
-  $bundleId  = $rec['bundle']  ? (int)$rec['bundle']['product_id']  : 0;
-  $_SESSION['quiz_rec'] = ['answers'=>$answers, 'primary'=>$primaryId, 'bundle'=>$bundleId, 'ts'=>time()];
+  $pairId = $rec['pair'] ? (int)$rec['pair']['product_id'] : 0;
+  $_SESSION['quiz_rec'] = ['answers'=>$answers, 'primary'=>$primaryId, 'pair'=>$pairId, 'ts'=>time()];
+  quiz_store($email, $answers, $rec, $marketing);
 
-  $ids = array_values(array_filter([$primaryId, $bundleId]));
+  $showPair = $answers['start'] !== 'one' && $pairId > 0;
+  $ids = array_values(array_filter([$primaryId, $showPair ? $pairId : 0]));
+  $detail = quiz_answer_label('detail', $answers['detail'], $answers['goal']);
+  $outcome = quiz_answer_label('outcome', $answers['outcome']);
+  $echo = 'You told us '.quiz_problems()[$answers['goal']]['echo'].($detail !== '' ? ', mostly '.lcfirst($detail) : '').'.'
+        .($outcome !== '' ? ' In 30 days you want '.lcfirst($outcome).'.' : '').' One bottle is built for exactly that.';
 
-  $payload = ['ok'=>true, 'goal'=>$rec['goal'], 'label'=>$rec['label'],
-              'addIds'=>implode(',', $ids), 'primary'=>null, 'bundle'=>null];
-
+  $payload = ['ok'=>true, 'goal'=>$rec['goal'], 'label'=>$rec['label'], 'echo'=>$echo, 'objection'=>$answers['objection'],
+              'objection_h'=>$objection[0], 'objection_p'=>$objection[1], 'saving'=>$rec['saving'], 'money_back'=>$rec['money_back'],
+              'learn'=>$rec['learn'] ? ['title'=>$rec['learn']['title'], 'url'=>learn_url($rec['learn']['slug'])] : null,
+              'addIds'=>implode(',', $ids), 'primary'=>null, 'pair'=>null];
   if ($rec['primary']) {
     $p = $rec['primary'];
+    $slug = (string)($rec['entry']['slug'] ?? '');
+    $facts = $slug !== '' && is_file(__DIR__.'/assets/products/'.$slug.'-facts.jpg') ? '/m/assets/products/'.$slug.'-facts.jpg' : '';
     $payload['primary'] = ['id'=>$primaryId, 'name'=>$p['product_name'], 'price'=>money($p['price']),
-                           'img'=>pphoto($p), 'why'=>$rec['why_primary'], 'url'=>'/m/product.php?id='.$primaryId];
+                           'per_day'=>($rec['facts'] && function_exists('price_per_day')) ? price_per_day((float)$p['price'], $rec['facts'], 'USD') : '',
+                           'img'=>pphoto($p), 'facts_img'=>$facts, 'doses'=>$rec['doses'], 'claims'=>$rec['claims'],
+                           'why'=>$rec['why_primary'], 'url'=>'/m/product.php?id='.$primaryId, 'add'=>'/m/add.php?id='.$primaryId];
+  } elseif ($rec['entry']) {
+    $payload['unavailable'] = $rec['entry']['name'].' is not on sale right now. Browse the shop for what is.';
   }
-  if ($rec['bundle']) {
-    $b = $rec['bundle'];
-    $payload['bundle'] = ['id'=>$bundleId, 'name'=>$b['product_name'], 'price'=>money($b['price']),
-                          'img'=>pphoto($b), 'why'=>$rec['why_bundle'], 'url'=>'/m/product.php?id='.$bundleId];
+  if ($showPair) {
+    $b = $rec['pair'];
+    $payload['pair'] = ['id'=>$pairId, 'name'=>$b['product_name'], 'price'=>money($b['price']), 'img'=>pphoto($b),
+                        'why'=>$rec['why_pair'], 'url'=>'/m/product.php?id='.$pairId];
   }
   echo json_encode($payload);
   exit;
 }
 
 /* ----------------------------------------------------------------------------
-   GET: render the quiz page.
+   GET: the page.
 ---------------------------------------------------------------------------- */
-$PTITLE = 'Find My Routine — 60-Second Quiz';
+$PTITLE = 'Find my routine: the 60-second quiz';
+$PDESC = 'Seven questions about what is bothering you, when it shows and what you want in 30 days. One bottle is built for it; we show you the printed doses and the guide to read.';
 $ACTIVE = '';
 require_once __DIR__.'/inc/header.php';
-
-/* Steps the goal choices come straight from $GOAL_LABELS (single source of truth). */
-$goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'=>'&#127769;','joints'=>'&#129460;','immunity'=>'&#128737;','focus'=>'&#127919;','reset'=>'&#128260;'];
+$questions = quiz_questions();
+$details = quiz_details();
+$countQ = count($questions);
 ?>
 <section class="quiz-hero">
   <div class="wrap">
     <div class="eyebrow light">The 60-second routine finder</div>
-    <h1 class="h2 light">Tell us your goal.<br>Get an honest, personal routine.</h1>
-    <p class="quiz-sub">Answer a few questions to organize the catalog around what you told us. Review every product label and ask a qualified professional when appropriate.</p>
+    <h1 class="h2 light">Tell us what is bothering you.<br>Get the one bottle built for it.</h1>
+    <p class="quiz-sub">Seven quick questions. You get the bottle, its printed doses, the guide to read, and a straight answer to whatever stopped you before. Read every label and ask a qualified professional when appropriate.</p>
   </div>
 </section>
 
@@ -87,122 +101,108 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
     <!-- progress -->
     <div class="quiz-prog" aria-hidden="true">
       <div class="quiz-prog-bar"><span id="qProgFill"></span></div>
-      <div class="quiz-prog-meta"><span id="qProgStep">Step 1</span><span id="qProgPct">0%</span></div>
+      <div class="quiz-prog-meta"><span id="qProgStep">Question 1 of <?= $countQ ?></span><span id="qProgPct">0%</span></div>
     </div>
 
     <form id="quizForm" autocomplete="off" novalidate>
       <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
-      <input type="hidden" name="goal"   id="qGoal"   value="">
-      <input type="hidden" name="format" id="qFormat" value="">
-      <input type="hidden" name="pace"   id="qPace"   value="">
-      <input type="hidden" name="commit" id="qCommit" value="">
+      <?php foreach ($questions as $q): ?><input type="hidden" name="<?= esc($q['key']) ?>" id="qv-<?= esc($q['key']) ?>" value=""><?php endforeach; ?>
 
-      <!-- STEP 1 — primary goal -->
-      <div class="qstep is-active" data-step="1" data-key="goal">
-        <div class="qstep-head"><span class="qkicker">Question 1 of 4</span><h2 class="qq">What is your #1 wellness goal right now?</h2><p class="qhelp">Pick the one that matters most today — we will build around it.</p></div>
-        <div class="qopts qopts-grid">
-          <?php foreach ($GOAL_LABELS as $key => $label): ?>
-            <button type="button" class="qopt" data-val="<?= esc($key) ?>">
-              <span class="qopt-ic"><?= $goalIcons[$key] ?? '&#10022;' ?></span>
-              <span class="qopt-t"><?= esc($label) ?></span>
-            </button>
+      <?php $n = 0; foreach ($questions as $q): $n++; ?>
+        <?php if (!empty($q['branch'])): ?>
+          <?php foreach ($details as $goal => $opts): ?>
+          <div class="qstep" data-key="<?= esc($q['key']) ?>" data-for="<?= esc($goal) ?>" data-n="<?= $n ?>">
+            <div class="qstep-head"><span class="qkicker">Question <?= $n ?> of <?= $countQ ?></span><h2 class="qq"><?= esc($q['q']) ?></h2><p class="qhelp"><?= esc($q['help']) ?></p></div>
+            <div class="qopts qopts-grid">
+              <?php foreach ($opts as $k => $t): ?><button type="button" class="qopt" data-val="<?= esc($k) ?>"><span class="qopt-t"><?= esc($t) ?></span></button><?php endforeach; ?>
+            </div>
+          </div>
           <?php endforeach; ?>
-        </div>
-      </div>
+        <?php else: ?>
+          <div class="qstep<?= $n === 1 ? ' is-active' : '' ?>" data-key="<?= esc($q['key']) ?>" data-n="<?= $n ?>">
+            <div class="qstep-head"><span class="qkicker">Question <?= $n ?> of <?= $countQ ?></span><h2 class="qq"><?= esc($q['q']) ?></h2><p class="qhelp"><?= esc($q['help']) ?></p></div>
+            <div class="qopts <?= $q['cols'] === '3' ? 'qopts-3' : 'qopts-grid' ?>">
+              <?php foreach ($q['options'] as $k => $o): ?>
+                <button type="button" class="qopt" data-val="<?= esc($k) ?>"><span class="qopt-t"><?= esc($o['t']) ?></span><?= $o['d'] !== '' ? '<span class="qopt-d">'.esc($o['d']).'</span>' : '' ?></button>
+              <?php endforeach; ?>
+            </div>
+          </div>
+        <?php endif; ?>
+      <?php endforeach; ?>
 
-      <!-- STEP 2 — format preference -->
-      <div class="qstep" data-step="2" data-key="format">
-        <div class="qstep-head"><span class="qkicker">Question 2 of 4</span><h2 class="qq">How do you like to take your daily wellness?</h2><p class="qhelp">We will favor the format you actually enjoy — consistency is what works.</p></div>
-        <div class="qopts qopts-grid">
-          <button type="button" class="qopt" data-val="capsules"><span class="qopt-ic">&#128138;</span><span class="qopt-t">Capsules</span><span class="qopt-d">Simple, no taste, fast.</span></button>
-          <button type="button" class="qopt" data-val="either"><span class="qopt-ic">&#129309;</span><span class="qopt-t">Either is fine</span><span class="qopt-d">Just give me what works.</span></button>
-        </div>
-      </div>
-
-      <!-- STEP 3 — lifestyle: daily pace -->
-      <div class="qstep" data-step="3" data-key="pace">
-        <div class="qstep-head"><span class="qkicker">Question 3 of 4</span><h2 class="qq">How would you describe your typical day?</h2><p class="qhelp">This helps us read what your routine needs to keep up with.</p></div>
-        <div class="qopts qopts-3">
-          <button type="button" class="qopt" data-val="onthego"><span class="qopt-ic">&#127939;</span><span class="qopt-t">On the go</span><span class="qopt-d">Busy, always moving.</span></button>
-          <button type="button" class="qopt" data-val="balanced"><span class="qopt-ic">&#9878;</span><span class="qopt-t">Pretty balanced</span><span class="qopt-d">Steady, with some stress.</span></button>
-          <button type="button" class="qopt" data-val="recharge"><span class="qopt-ic">&#128164;</span><span class="qopt-t">Running on empty</span><span class="qopt-d">Wiped out, need a lift.</span></button>
-        </div>
-      </div>
-
-      <!-- STEP 4 — lifestyle: commitment / simplicity -->
-      <div class="qstep" data-step="4" data-key="commit">
-        <div class="qstep-head"><span class="qkicker">Question 4 of 4</span><h2 class="qq">How do you like to start something new?</h2><p class="qhelp">There is no wrong answer — honest is the whole point.</p></div>
-        <div class="qopts qopts-3">
-          <button type="button" class="qopt" data-val="simple"><span class="qopt-ic">&#127793;</span><span class="qopt-t">Keep it simple</span><span class="qopt-d">One focused product first.</span></button>
-          <button type="button" class="qopt" data-val="allin"><span class="qopt-ic">&#128640;</span><span class="qopt-t">Go all in</span><span class="qopt-d">A complete routine, please.</span></button>
-          <button type="button" class="qopt" data-val="notsure"><span class="qopt-ic">&#129300;</span><span class="qopt-t">Not sure yet</span><span class="qopt-d">Help me decide honestly.</span></button>
-        </div>
-      </div>
-
-      <!-- STEP 5 — email gate (captured BEFORE results) -->
-      <div class="qstep" data-step="5" data-key="email">
-        <div class="qstep-head"><span class="qkicker">Last step</span><h2 class="qq">Where should we save your result?</h2><p class="qhelp">Enter your email to view the catalog match. Marketing email remains optional.</p></div>
+      <!-- the email, before the result -->
+      <div class="qstep" data-key="email" data-n="<?= $countQ + 1 ?>">
+        <div class="qstep-head"><span class="qkicker">Last step</span><h2 class="qq">Where should we send your routine?</h2><p class="qhelp">Your result shows here and goes to your inbox. Marketing email stays optional.</p></div>
         <div class="qemail-card">
           <label class="qemail-label" for="qEmail">Your email address</label>
           <div class="qemail-row">
             <input type="email" id="qEmail" name="email" placeholder="you@example.com" required inputmode="email" autocomplete="email">
-            <button type="submit" class="btn btn-clay" id="qSubmit">Reveal my routine &rarr;</button>
+            <button type="submit" class="btn btn-clay" id="qSubmit">Show my routine &rarr;</button>
           </div>
           <div id="qErr" class="qemail-err" role="alert" hidden></div>
           <label class="qemail-fine" style="display:flex;gap:.5rem;align-items:flex-start">
             <input type="checkbox" name="marketing" value="1" style="margin-top:.15rem">
-            <span>Email me the routine, wellness education, and occasional offers. Unsubscribe anytime.</span>
+            <span>Email me the routine, the guide for my goal, and occasional offers. Unsubscribe any time.</span>
           </label>
         </div>
       </div>
 
-      <!-- nav -->
       <div class="qnav">
         <button type="button" class="qback" id="qBack" hidden>&larr; Back</button>
         <span class="qnav-hint" id="qHint">Choose an option to continue</span>
       </div>
     </form>
 
-    <!-- RESULTS (revealed after email) -->
+    <!-- the result -->
     <div class="quiz-result" id="quizResult" hidden>
       <div class="qr-head">
-        <div class="eyebrow">Your honest match</div>
-        <h2 class="qr-title" id="qrTitle">Here is your routine</h2>
-        <p class="qr-lede" id="qrLede"></p>
-        <div class="qr-code">Review the current label and availability before choosing a product.</div>
+        <div class="eyebrow">Built from what you told us</div>
+        <h2 class="qr-title" id="qrTitle">Your routine</h2>
+        <p class="qr-echo" id="qrEcho"></p>
       </div>
 
-      <div class="qr-grid">
-        <!-- primary -->
+      <div class="qr-grid" id="qrGrid">
         <article class="qr-card qr-primary" id="qrPrimary" hidden>
           <div class="qr-flag">Start here</div>
           <a class="qr-pic" id="qrPriLink" href="#"><img id="qrPriImg" alt="" loading="lazy"></a>
           <div class="qr-body">
             <h3 id="qrPriName"></h3>
-            <div class="qr-price" id="qrPriPrice"></div>
-            <p class="qr-why"><b>Why this:</b> <span id="qrPriWhy"></span></p>
-            <a class="btn btn-teal qr-cta" id="qrPriBtn" href="#">View product</a>
+            <div class="qr-price"><span id="qrPriPrice"></span> <small id="qrPriDay" class="qr-day"></small></div>
+            <div class="qr-claims" id="qrPriClaims"></div>
+            <p class="qr-onlabel">On the label</p>
+            <ul class="qr-doses" id="qrPriDoses"></ul>
+            <p class="qr-why" id="qrPriWhy"></p>
+            <a class="btn btn-teal qr-cta" id="qrPriAdd" href="#">Add to bag</a>
+            <a class="qr-more" id="qrPriBtn" href="#">See the full label and Supplement Facts &rarr;</a>
           </div>
         </article>
 
-        <!-- bundle alternative -->
-        <article class="qr-card qr-bundle" id="qrBundle" hidden>
-          <div class="qr-flag qr-flag-alt">Complete routine</div>
-          <a class="qr-pic" id="qrBunLink" href="#"><img id="qrBunImg" alt="" loading="lazy"></a>
+        <article class="qr-card qr-pair" id="qrPair" hidden>
+          <div class="qr-flag qr-flag-alt">Pairs with it</div>
+          <a class="qr-pic" id="qrPairLink" href="#"><img id="qrPairImg" alt="" loading="lazy"></a>
           <div class="qr-body">
-            <h3 id="qrBunName"></h3>
-            <div class="qr-price" id="qrBunPrice"></div>
-            <p class="qr-why"><b>Why this:</b> <span id="qrBunWhy"></span></p>
-            <a class="btn btn-out qr-cta" id="qrBunBtn" href="#">View bundle</a>
+            <h3 id="qrPairName"></h3>
+            <div class="qr-price" id="qrPairPrice"></div>
+            <p class="qr-why" id="qrPairWhy"></p>
+            <a class="btn btn-out qr-cta" id="qrPairBtn" href="#">View product</a>
           </div>
         </article>
+      </div>
+
+      <p class="qr-unavailable" id="qrUnavailable" hidden></p>
+
+      <div class="qr-obj" id="qrObj" hidden>
+        <h3 id="qrObjH"></h3>
+        <p id="qrObjP"></p>
       </div>
 
       <div class="qr-foot">
         <a class="btn btn-clay qr-add" id="qrAdd" href="#">Add my routine to bag</a>
+        <a class="btn btn-out" id="qrLearn" href="#" hidden>Read the guide</a>
         <a class="btn btn-out" href="/m/shop.php">Browse everything</a>
       </div>
-      <p class="qr-trust">Every result is based only on the answers you provided and is not medical advice. If the honest answer is “start small,” that is exactly what we will say.</p>
+      <p class="qr-note" id="qrNote"></p>
+      <p class="qr-trust">Every result comes only from the answers you gave and is not medical advice. If you take prescription medicine, ask your doctor before adding anything.</p>
     </div>
 
     <p class="quiz-disc">&dagger; These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease. This quiz is for general wellness only and is not medical advice.</p>
@@ -211,19 +211,20 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
 
 <script>
 (function(){
-  var form   = document.getElementById('quizForm');
+  var form = document.getElementById('quizForm');
   if(!form) return;
-  var steps  = Array.prototype.slice.call(form.querySelectorAll('.qstep'));
-  var total  = steps.length;                 // includes the email step
-  var idx    = 0;
-  var fills   = {goal:'qGoal', format:'qFormat', pace:'qPace', commit:'qCommit'};
+  var all = Array.prototype.slice.call(form.querySelectorAll('.qstep'));
+  var countQ = <?= (int)$countQ ?>;
+  var answers = {};
+  var order = [];          // the steps this person actually sees, rebuilt when the first answer changes
+  var idx = 0;
   var started = false;
 
-  var fill   = document.getElementById('qProgFill');
-  var pStep  = document.getElementById('qProgStep');
-  var pPct   = document.getElementById('qProgPct');
-  var back   = document.getElementById('qBack');
-  var hint   = document.getElementById('qHint');
+  var fill = document.getElementById('qProgFill');
+  var pStep = document.getElementById('qProgStep');
+  var pPct = document.getElementById('qProgPct');
+  var back = document.getElementById('qBack');
+  var hint = document.getElementById('qHint');
   var errBox = document.getElementById('qErr');
 
   function track(ev, props){
@@ -231,37 +232,47 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
     try{ if(typeof window.upwTrack==='function') window.upwTrack(ev, props||{}); }catch(e){}
   }
 
+  /* The branch question shows only the set for the chosen problem. */
+  function buildOrder(){
+    var goal = answers.goal || '';
+    order = all.filter(function(s){ var f = s.getAttribute('data-for'); return !f || f === goal; });
+  }
+
   function paint(){
-    steps.forEach(function(s,i){ s.classList.toggle('is-active', i===idx); });
-    var pct = Math.round((idx/(total-1))*100);
+    all.forEach(function(s){ s.classList.remove('is-active'); });
+    var active = order[idx]; if(!active) return;
+    active.classList.add('is-active');
+    var n = parseInt(active.getAttribute('data-n'), 10) || (idx+1);
+    var pct = Math.round(((n-1)/countQ)*100);
     fill.style.width = pct + '%';
-    pStep.textContent = (idx>=total-1) ? 'Final step' : ('Step ' + (idx+1) + ' of ' + total);
+    pStep.textContent = (active.getAttribute('data-key')==='email') ? 'Last step' : ('Question ' + n + ' of ' + countQ);
     pPct.textContent = pct + '%';
     back.hidden = (idx===0);
-    var key = steps[idx].getAttribute('data-key');
-    hint.textContent = (key==='email') ? 'Enter your email to see your match' : 'Choose an option to continue';
-    var active = steps[idx];
-    var focusable = active.querySelector('input, button.qopt');
-    if(focusable && key==='email') setTimeout(function(){ focusable.focus(); }, 60);
-    active.scrollIntoView({behavior:'smooth', block:'center'});
+    var key = active.getAttribute('data-key');
+    hint.textContent = (key==='email') ? 'Enter your email to see your routine' : 'Choose an option to continue';
+    if(key==='email'){ var inp = active.querySelector('input'); if(inp) setTimeout(function(){ inp.focus(); }, 60); }
+    if(started) active.scrollIntoView({behavior:'smooth', block:'center'});   // never on first paint: the page must not jump on load
   }
 
   function go(n){
-    if(n<0 || n>total-1) return;
+    if(n<0 || n>order.length-1) return;
     if(!started){ started=true; track('QuizStart', {}); }
     idx = n; paint();
   }
 
-  // option select -> store + auto-advance
-  steps.forEach(function(step){
+  buildOrder();
+  all.forEach(function(step){
     var key = step.getAttribute('data-key');
-    if(!fills[key]) return; // email step handled separately
+    if(key==='email') return;
     step.querySelectorAll('.qopt').forEach(function(btn){
       btn.addEventListener('click', function(){
         step.querySelectorAll('.qopt').forEach(function(b){ b.classList.remove('sel'); });
         btn.classList.add('sel');
-        document.getElementById(fills[key]).value = btn.getAttribute('data-val');
-        track('QuizStep', {step:key, value:btn.getAttribute('data-val')});
+        var val = btn.getAttribute('data-val');
+        answers[key] = val;
+        var hidden = document.getElementById('qv-'+key); if(hidden) hidden.value = val;
+        if(key==='goal'){ answers.detail=''; var dh=document.getElementById('qv-detail'); if(dh) dh.value=''; buildOrder(); }
+        track('QuizStep', {step:key, value:val});
         setTimeout(function(){ go(idx+1); }, 230);
       });
     });
@@ -269,7 +280,6 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
 
   back.addEventListener('click', function(){ go(idx-1); });
 
-  // ---- submit: capture email FIRST, then reveal results ----
   form.addEventListener('submit', function(e){
     e.preventDefault();
     errBox.hidden = true; errBox.textContent = '';
@@ -280,57 +290,79 @@ $goalIcons = ['weight'=>'&#9878;','energy'=>'&#9889;','gut'=>'&#127793;','sleep'
     }
     var btn = document.getElementById('qSubmit');
     btn.disabled = true; btn.textContent = 'Finding your match…';
-
     var data = new FormData(form);
     fetch('/m/quiz.php', {method:'POST', body:new URLSearchParams(data)})
       .then(function(r){ return r.json(); })
       .then(function(d){
         if(!d || !d.ok){
-          errBox.textContent = (d && d.error) ? d.error : 'Something went wrong — please try again.'; errBox.hidden = false;
-          btn.disabled = false; btn.textContent = 'Reveal my routine →'; return;
+          errBox.textContent = (d && d.error) ? d.error : 'Something went wrong. Please try again.'; errBox.hidden = false;
+          btn.disabled = false; btn.textContent = 'Show my routine →'; return;
         }
-        track('QuizComplete', {goal:d.goal});
+        track('QuizComplete', {goal:d.goal, objection:d.objection});
+        track('Lead', {source:'quiz', goal:d.goal, objection:d.objection});
         reveal(d);
       })
       .catch(function(){
-        errBox.textContent = 'Network error — please try again.'; errBox.hidden = false;
-        btn.disabled = false; btn.textContent = 'Reveal my routine →';
+        errBox.textContent = 'Network error. Please try again.'; errBox.hidden = false;
+        btn.disabled = false; btn.textContent = 'Show my routine →';
       });
   });
 
-  function setCard(prefix, item, linkIds){
-    var card = document.getElementById(prefix.card);
-    if(!item){ card.hidden = true; return; }
-    card.hidden = false;
-    document.getElementById(prefix.name).textContent  = item.name;
-    document.getElementById(prefix.price).textContent = item.price;
-    document.getElementById(prefix.why).textContent   = item.why;
-    var img = document.getElementById(prefix.img); img.src = item.img; img.alt = item.name;
-    document.getElementById(prefix.link).href = item.url;
-    document.getElementById(prefix.btn).href  = item.url;
-  }
+  function text(id, v){ var el = document.getElementById(id); if(el) el.textContent = v || ''; }
 
   function reveal(d){
-    // hide the quiz form, show results
     var prog = document.querySelector('.quiz-prog'); if(prog) prog.style.display='none';
     form.style.display = 'none';
     var res = document.getElementById('quizResult');
     res.hidden = false;
 
-    document.getElementById('qrTitle').textContent = 'Your ' + (d.label || 'wellness') + ' routine';
-    document.getElementById('qrLede').textContent  = 'Based on what you told us, here is the most honest place to start — one focused pick, plus a complete-routine option if you would rather go all in.';
+    text('qrTitle', 'Your ' + (d.label || 'wellness') + ' routine');
+    text('qrEcho', d.echo);
 
-    setCard({card:'qrPrimary', name:'qrPriName', price:'qrPriPrice', why:'qrPriWhy', img:'qrPriImg', link:'qrPriLink', btn:'qrPriBtn'}, d.primary);
-    setCard({card:'qrBundle',  name:'qrBunName', price:'qrBunPrice', why:'qrBunWhy', img:'qrBunImg', link:'qrBunLink', btn:'qrBunBtn'}, d.bundle);
+    var pri = document.getElementById('qrPrimary');
+    if(d.primary){
+      pri.hidden = false;
+      text('qrPriName', d.primary.name); text('qrPriPrice', d.primary.price); text('qrPriDay', d.primary.per_day ? '· ' + d.primary.per_day : '');
+      var img = document.getElementById('qrPriImg'); img.src = d.primary.img; img.alt = d.primary.name;
+      document.getElementById('qrPriLink').href = d.primary.url;
+      document.getElementById('qrPriBtn').href = d.primary.url + '#facts';
+      document.getElementById('qrPriAdd').href = d.primary.add;
+      var claims = document.getElementById('qrPriClaims'); claims.innerHTML = '';
+      (d.primary.claims||[]).forEach(function(c){ var s=document.createElement('span'); s.textContent=c+'†'; claims.appendChild(s); });
+      var ul = document.getElementById('qrPriDoses'); ul.innerHTML = '';
+      (d.primary.doses||[]).forEach(function(x){ var li=document.createElement('li'); var a=document.createElement('span'); a.textContent=x[0]; var b=document.createElement('b'); b.textContent=x[1]; li.appendChild(a); li.appendChild(b); ul.appendChild(li); });
+      text('qrPriWhy', d.primary.why);
+    } else { pri.hidden = true; }
+
+    var pair = document.getElementById('qrPair');
+    if(d.pair){
+      pair.hidden = false;
+      text('qrPairName', d.pair.name); text('qrPairPrice', d.pair.price); text('qrPairWhy', d.pair.why);
+      var pimg = document.getElementById('qrPairImg'); pimg.src = d.pair.img; pimg.alt = d.pair.name;
+      document.getElementById('qrPairLink').href = d.pair.url; document.getElementById('qrPairBtn').href = d.pair.url;
+    } else { pair.hidden = true; }
+    document.getElementById('qrGrid').classList.toggle('qr-one', !d.pair);
+
+    var un = document.getElementById('qrUnavailable');
+    if(d.unavailable){ un.hidden=false; un.textContent=d.unavailable; } else { un.hidden=true; }
+
+    var obj = document.getElementById('qrObj');
+    if(d.objection_h){ obj.hidden=false; text('qrObjH', d.objection_h); text('qrObjP', d.objection_p); } else { obj.hidden=true; }
 
     var add = document.getElementById('qrAdd');
-    if(d.addIds){ add.href = '/m/add.php?ids=' + d.addIds; add.hidden = false; }
+    if(d.addIds){ add.href = '/m/add.php?ids=' + d.addIds; add.hidden = false; add.textContent = d.pair ? 'Add both to bag' : 'Add my routine to bag'; }
     else { add.hidden = true; }
+    var learn = document.getElementById('qrLearn');
+    if(d.learn){ learn.hidden=false; learn.href=d.learn.url; learn.textContent='Read: ' + d.learn.title; } else { learn.hidden=true; }
+    var note = [];
+    if(d.saving) note.push(d.saving);
+    if(d.money_back) note.push(d.money_back.charAt(0).toUpperCase() + d.money_back.slice(1) + '.');
+    text('qrNote', note.join(' '));
 
     res.scrollIntoView({behavior:'smooth', block:'start'});
   }
 
-  paint(); // initial
+  paint();
 })();
 </script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

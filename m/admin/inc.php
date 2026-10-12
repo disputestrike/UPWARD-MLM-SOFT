@@ -141,8 +141,8 @@ function admin_operator_route_allowed($script, $role){
     'support'=>['dashboard.php','readiness.php','orders.php','returns.php','challenges.php','operations.php'],
     'fulfilment'=>['dashboard.php','readiness.php','orders.php','order-entry.php','warehouse.php','returns.php','operations.php'],
     'stockist'=>['dashboard.php','readiness.php','orders.php','warehouse.php','operations.php'],
-    'finance'=>['dashboard.php','readiness.php','finance.php','financial-actions.php','manual-payments.php','manual-proof.php','returns.php','reconciliation.php','compensation.php','payouts.php','orders.php','operations.php'],
-    'marketing'=>['dashboard.php','readiness.php','crm.php','challenges.php'],
+    'finance'=>['dashboard.php','readiness.php','finance.php','financial-actions.php','manual-payments.php','manual-proof.php','returns.php','reconciliation.php','compensation.php','payouts.php','orders.php','growth.php','operations.php'],
+    'marketing'=>['dashboard.php','readiness.php','crm.php','challenges.php','growth.php'],
   ];
   foreach (admin_modules() as $module) {
     foreach (($module['routes'] ?? []) as $moduleRole => $scripts) {
@@ -231,6 +231,7 @@ function a_nav_sections(){
     'Marketing' => [
       'Broadcast'     => ['/m/admin/broadcast.php',       'broadcast'],
       'Challenges'     => ['/m/admin/challenges.php',   'challenges'],
+      'Growth numbers' => ['/m/admin/growth.php',       'growth'],
     ],
     'Settings' => [
       'Admin users'   => ['/m/admin/admin-users.php',   'admin-users'],

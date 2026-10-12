@@ -330,8 +330,12 @@ function render_post_purchase($order){
   $cards = '';
   foreach ($rows as $p) $cards .= _offer_card($p);
   $cols = count($rows);
+  /* The saving on the next order, in one line: the routine tiers, and Smartship when it is switched on. */
+  $save = routine_line();
+  if (function_exists('subscriptions_enabled') && subscriptions_enabled()) { $pct = subscription_discount_percent(); if ($pct) $save .= ' Or put a bottle on Smartship: '.rtrim(rtrim(number_format((float)$pct, 1), '0'), '.').'% off every delivery, pause or cancel any time.'; }
   return '<div class="ty-card offer-postpurchase">'
        . '<h3>Complete your routine</h3>'
+       . ($save !== '' ? '<p class="offer-save">'.esc($save).'</p>' : '')
        . '<div class="row offer-row" style="grid-template-columns:repeat('.$cols.',minmax(0,1fr))">'.$cards.'</div>'
        . '</div>';
 }

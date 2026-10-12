@@ -1,101 +1,215 @@
 <?php
-/* Product-Finder Quiz engine — pure logic, NO HTML / NO output.
-   Safe to include from quiz.php (and reusable elsewhere). Depends on lib.php
-   helpers: products(), $GOAL_KW, $GOAL_LABELS. */
+/* The routine finder: the questions and their branches, the match, the answer to what stopped the person
+   before, the record of what they told us, and the figures the owner reads. Pure logic, no HTML.
+   Seven questions: the problem in the customer's words, when it shows (a branch per problem), the outcome
+   they want in 30 days, what they tried, what stopped them, how they want to start, who it is for. Then the
+   email, then the result: the one bottle built for that problem with its printed doses, the objection
+   answered, the bottle that pairs with it, the guide to read. Structure/function wording only. */
 require_once __DIR__.'/lib.php';
+require_once __DIR__.'/facts.php';
+require_once __DIR__.'/learn.php';
+@include_once __DIR__.'/offers.php';
+@include_once __DIR__.'/trust.php';
 
-/* Wellness-goal copy for the quiz (goal => short, non-medical "why this goal" line).
-   Mirrors the keys in $GOAL_LABELS / $GOAL_KW from lib.php. NO disease/treatment claims. */
-function quiz_goal_blurbs(){
+/* Question 1: the problem, in the words a customer uses. Keyed by goal (one bottle each). */
+function quiz_problems(){
   return [
-    'pressure' => 'support healthy blood pressure and vascular tone',
-    'sugar'    => 'support healthy blood sugar levels',
-    'heart'    => 'support heart health and healthy circulation',
-    'cellular' => 'add everyday antioxidant support',
-    'urinary'  => 'support urinary tract and bladder comfort',
-    'men'      => 'support daily vitality',
+    'sugar'      => ['t' => 'Energy crashes and sugar cravings', 'd' => 'The afternoon slump, the snack drawer.', 'echo' => 'energy crashes and sugar cravings'],
+    'pressure'   => ['t' => 'My blood pressure numbers',          'd' => 'Support for healthy levels.',             'echo' => 'your blood pressure numbers'],
+    'heart'      => ['t' => 'Heart and circulation',              'd' => 'Cold hands, long days sitting.',          'echo' => 'heart and circulation'],
+    'cellular'   => ['t' => 'Feeling run down and aging faster',  'd' => 'Immune and cellular support.',            'echo' => 'feeling run down'],
+    'metabolism' => ['t' => 'Weight and a slow metabolism',       'd' => 'Energy for the work ahead.',              'echo' => 'weight and a slow metabolism'],
+    'cleanse'    => ['t' => 'Bloating and sluggish digestion',    'd' => 'A short reset.',                          'echo' => 'bloating and sluggish digestion'],
+    'urinary'    => ['t' => 'Bladder and urinary comfort',        'd' => 'Night trips, urgency.',                   'echo' => 'bladder and urinary comfort'],
+    'men'        => ['t' => 'Drive, stamina and vitality',        'd' => 'Men\'s daily performance.',               'echo' => 'drive, stamina and vitality'],
+    'daily'      => ['t' => 'Just the daily basics',              'd' => 'Vitamins and minerals, covered.',         'echo' => 'covering the daily basics'],
   ];
 }
 
-/* Does a product name look like a bundle / multi-pack / kit? */
-function quiz_is_bundle($p){
-  $nm = strtolower($p['product_name'] ?? '');
-  foreach (['bundle','reset','pack','kit','recharge','master','starter','hydrate','collection','system','x 2','x 4','x2','x4'] as $w) {
-    if (strpos($nm, $w) !== false) return true;
-  }
-  return false;
+/* Question 2 branches: when the problem shows, one set per problem. */
+function quiz_details(){
+  return [
+    'sugar'      => ['meals' => 'After meals', 'afternoon' => 'Mid-afternoon', 'morning' => 'First thing in the morning', 'allday' => 'Most of the day'],
+    'pressure'   => ['doctor' => 'At check-ups', 'stress' => 'When I am stressed', 'allday' => 'Most of the time', 'proactive' => 'I am being proactive'],
+    'heart'      => ['stairs' => 'On stairs and walks', 'sitting' => 'After long hours sitting', 'cold' => 'Cold hands and feet', 'proactive' => 'I am being proactive'],
+    'cellular'   => ['week' => 'After a long week', 'around' => 'When everyone around me is unwell', 'mirror' => 'In the mirror', 'proactive' => 'I am being proactive'],
+    'metabolism' => ['afternoon' => 'Afternoon energy', 'workouts' => 'Workouts feel heavy', 'scale' => 'The scale will not move', 'proactive' => 'I am being proactive'],
+    'cleanse'    => ['bigmeals' => 'After big meals', 'morning' => 'Every morning', 'allday' => 'Most of the day', 'fresh' => 'I want a fresh start'],
+    'urinary'    => ['night' => 'At night', 'coffee' => 'After coffee', 'allday' => 'Most of the day', 'proactive' => 'I am being proactive'],
+    'men'        => ['gym' => 'In the gym', 'evening' => 'In the evening', 'work' => 'At work', 'proactive' => 'I am being proactive'],
+    'daily'      => ['skip' => 'I skip meals', 'veg' => 'I do not eat many vegetables', 'insurance' => 'I just want insurance', 'good' => 'I am already pretty good'],
+  ];
 }
 
-/* True when a product name matches ANY keyword for the chosen goal. */
-function quiz_matches_goal($p, $goal, $GOAL_KW){
-  return $goal !== '' && product_goal($p) === $goal;
+/* The seven questions in order. 'branch' marks the one whose options depend on the answer to question 1. */
+function quiz_questions(){
+  $problems = []; foreach (quiz_problems() as $k => $p) $problems[$k] = ['t' => $p['t'], 'd' => $p['d']];
+  return [
+    ['key' => 'goal',      'q' => 'What is bothering you most right now?',            'help' => 'Pick the one that matters most today. One bottle is built for each.', 'options' => $problems, 'cols' => 'grid'],
+    ['key' => 'detail',    'q' => 'When do you notice it most?',                      'help' => 'This decides which guide and which bottle we show.', 'branch' => true, 'cols' => '2'],
+    ['key' => 'outcome',   'q' => 'In 30 days, what would make you say it worked?',   'help' => 'Honest is the whole point.', 'cols' => '2', 'options' => [
+        'steadier' => ['t' => 'Steadier energy through the day', 'd' => ''],
+        'routine'  => ['t' => 'A routine I actually stick to', 'd' => ''],
+        'myself'   => ['t' => 'Feeling more like myself', 'd' => ''],
+        'covered'  => ['t' => 'Peace of mind that the basics are covered', 'd' => ''],
+    ]],
+    ['key' => 'tried',     'q' => 'What have you tried so far?',                      'help' => 'We support a plan; we never replace one.', 'cols' => '2', 'options' => [
+        'nothing'  => ['t' => 'Nothing yet', 'd' => 'This is the first step.'],
+        'store'    => ['t' => 'Store-brand supplements', 'd' => 'They did not stick.'],
+        'lifestyle'=> ['t' => 'Diet and exercise', 'd' => 'Doing the work already.'],
+        'doctor'   => ['t' => 'A plan from my doctor', 'd' => 'Keep it; ask them about anything new.'],
+    ]],
+    ['key' => 'objection', 'q' => 'What has stopped you before?',                     'help' => 'Say it plainly and we will answer it plainly.', 'cols' => '2', 'options' => [
+        'notsure'  => ['t' => 'Not sure it works', 'd' => ''],
+        'price'    => ['t' => 'The price', 'd' => ''],
+        'pills'    => ['t' => 'Too many pills', 'd' => ''],
+        'forget'   => ['t' => 'I forget to take them', 'd' => ''],
+        'new'      => ['t' => 'Nothing, I am new to this', 'd' => ''],
+    ]],
+    ['key' => 'start',     'q' => 'How do you want to start?',                        'help' => 'Either is fine. Two bottles save more.', 'cols' => '3', 'options' => [
+        'one'      => ['t' => 'One bottle', 'd' => 'The focused pick first.'],
+        'routine'  => ['t' => 'A complete routine', 'd' => 'The pick and what pairs with it.'],
+        'decide'   => ['t' => 'Help me decide', 'd' => 'Show me both.'],
+    ]],
+    ['key' => 'who',       'q' => 'Who is this routine for?',                         'help' => 'So the guide reads the right way.', 'cols' => '2', 'options' => [
+        'me'       => ['t' => 'Me', 'd' => ''],
+        'partner'  => ['t' => 'My partner', 'd' => ''],
+        'parent'   => ['t' => 'A parent', 'd' => ''],
+        'friend'   => ['t' => 'Someone else', 'd' => ''],
+    ]],
+  ];
 }
 
-/* Respect the format preference (capsules | gummies | either) by inspecting the name.
-   Returns a score nudge: +2 strong match, 0 neutral, -3 wrong format (de-prioritised, not excluded). */
-function quiz_format_score($p, $format){
-  if ($format !== 'capsules' && $format !== 'gummies') return 0; // "either"
-  $nm = strtolower($p['product_name'] ?? '');
-  $isGummy = (strpos($nm,'gumm') !== false || strpos($nm,'vinegar') !== false || strpos($nm,'acv') !== false
-              || strpos($nm,'mix') !== false || strpos($nm,'infuze') !== false || strpos($nm,'innergy') !== false
-              || strpos($nm,'tea') !== false || strpos($nm,'hydrate') !== false);
-  if ($format === 'gummies')  return $isGummy ? 2 : -3;
-  if ($format === 'capsules') return $isGummy ? -3 : 2;
-  return 0;
+/* The answers from a form, each reduced to a known option key ('' when unknown). */
+function quiz_clean(array $post){
+  $out = [];
+  $goal = preg_replace('/[^a-z]/', '', strtolower((string)($post['goal'] ?? '')));
+  $out['goal'] = isset(quiz_problems()[$goal]) ? $goal : '';
+  foreach (quiz_questions() as $q) {
+    if ($q['key'] === 'goal') continue;
+    $v = preg_replace('/[^a-z]/', '', strtolower((string)($post[$q['key']] ?? '')));
+    $options = !empty($q['branch']) ? (quiz_details()[$out['goal']] ?? []) : $q['options'];
+    $out[$q['key']] = isset($options[$v]) ? $v : '';
+  }
+  return $out;
 }
 
-/* Core recommender.
-   $answers = ['goal'=>key, 'format'=>capsules|gummies|either, 'pace'=>..., 'commit'=>...]
-   Returns ['primary'=>productRow|null, 'bundle'=>productRow|null, 'goal'=>key, 'why_primary'=>str, 'why_bundle'=>str]. */
-function quiz_recommend($answers, $GOAL_KW, $GOAL_LABELS){
-  $goal   = $answers['goal']   ?? '';
-  // An unknown goal (a stale page, a retired goal) gets no recommendation rather than a guess.
-  if (!isset($GOAL_LABELS[$goal])) return ['primary'=>null, 'bundle'=>null, 'goal'=>'', 'label'=>'wellness', 'why_primary'=>'', 'why_bundle'=>''];
-  $format = $answers['format'] ?? 'either';
+/* The label for one answer, for the result, the email and the owner's tables. */
+function quiz_answer_label($key, $value, $goal = ''){
+  if ($key === 'goal') return quiz_problems()[$value]['t'] ?? '';
+  if ($key === 'detail') return quiz_details()[$goal][$value] ?? '';
+  foreach (quiz_questions() as $q) if ($q['key'] === $key) return $q['options'][$value]['t'] ?? '';
+  return '';
+}
 
-  $all = products(" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' ");
+/* The live catalogue row for a lineup sku, or null when it is not on sale. */
+function quiz_product_row($sku){
+  foreach (products(" where product_name<>'' and status<>'0' and price>0 ") as $p) if (facts_sku($p) === $sku) return $p;
+  return null;
+}
 
-  // Score every product for this goal.
-  $scored = [];
-  foreach ($all as $p) {
-    if (!quiz_matches_goal($p, $goal, $GOAL_KW)) continue;
-    $s = 5;
-    $s += quiz_format_score($p, $format);
-    if (quiz_is_bundle($p)) $s -= 1; // singles win for a specific goal
-    $scored[] = ['p'=>$p, 'bundle'=>quiz_is_bundle($p), 's'=>$s, 'price'=>(float)$p['price']];
+/* The match. Keys: goal, label, entry (lineup), facts, primary (catalogue row or null), doses [[name, amount]],
+   claims, learn (goal guide or null), pair (catalogue row or null), why_primary, why_pair, saving, money_back.
+   The signature keeps the two map arguments older callers pass; the lineup is the source now. */
+function quiz_recommend($answers, $GOAL_KW = null, $GOAL_LABELS = null){
+  global $GOAL_LABELS;
+  $goal = (string)($answers['goal'] ?? '');
+  $out = ['goal' => $goal, 'label' => '', 'entry' => null, 'facts' => null, 'primary' => null, 'doses' => [], 'claims' => [], 'learn' => null,
+          'pair' => null, 'why_primary' => '', 'why_pair' => '', 'saving' => '', 'money_back' => ''];
+  if (!isset(quiz_problems()[$goal])) return $out;
+  $out['label'] = (string)($GOAL_LABELS[$goal] ?? quiz_problems()[$goal]['t']);
+  foreach (product_lineup() as $e) if ($e['goal'] === $goal) { $out['entry'] = $e; break; }
+  if (!$out['entry']) return $out;
+  $sku = $out['entry']['sku'];
+  $out['facts'] = supplement_facts($sku);
+  foreach (product_highlights($sku, 3) as $h) { $amt = ingredient_amount_in($sku, $h['key']); $out['doses'][] = [$h['name'], $amt !== '' ? $amt : 'in the blend']; }
+  $out['claims'] = array_values(array_filter((array)($out['facts']['claims'] ?? [])));
+  $out['learn'] = learn_for_goal($goal);
+  $out['primary'] = quiz_product_row($sku);
+  $pairs = function_exists('related_products') ? related_products($sku, 1) : [];
+  /* related_products() returns catalogue rows; older callers may hand back a lineup entry or a sku */
+  if ($pairs) { $pe = $pairs[0]; if (is_array($pe) && isset($pe['product_id'])) $out['pair'] = $pe; else { $pairSku = is_array($pe) && isset($pe['sku']) ? $pe['sku'] : (is_string($pe) ? $pe : ''); if ($pairSku !== '') $out['pair'] = quiz_product_row($pairSku); } }
+  $problem = quiz_problems()[$goal];
+  $detail = quiz_answer_label('detail', (string)($answers['detail'] ?? ''), $goal);
+  $doseLine = implode(', ', array_map(static fn($d) => $d[0].' '.$d[1], array_slice($out['doses'], 0, 3)));
+  $out['why_primary'] = $out['entry']['name'].' is the one bottle built for '.$problem['echo'].($detail !== '' ? ', the kind that shows up '.lcfirst($detail) : '').'. '
+    .($doseLine !== '' ? 'On the label: '.$doseLine.'. ' : '').'One job, the amounts printed.';
+  if ($out['pair']) $out['why_pair'] = $out['pair']['product_name'].' is the bottle people most often take beside it. Two bottles together save on every order.';
+  $out['saving'] = function_exists('routine_line') ? routine_line() : '';
+  $out['money_back'] = function_exists('money_back_line') ? (string)money_back_line() : '';
+  return $out;
+}
+
+/* The answer to what stopped the person before, built from the match. Returns [heading, paragraph]. */
+function quiz_objection_answer($objection, array $rec){
+  $name = $rec['entry']['name'] ?? 'this bottle';
+  $price = $rec['primary'] ? (float)$rec['primary']['price'] : 0.0;
+  $perDay = ($price > 0 && $rec['facts'] && function_exists('price_per_day')) ? price_per_day($price, $rec['facts'], 'USD') : '';
+  $serving = (string)($rec['facts']['serving'] ?? '');
+  $doses = $rec['doses'] ? implode(', ', array_map(static fn($d) => $d[0].' '.$d[1], $rec['doses'])) : '';
+  switch ((string)$objection) {
+    case 'notsure':
+      return ['You said you were not sure it works.', 'So read the back, not the front. '.($doses !== '' ? $name.' prints '.$doses.'. ' : '').'Those are the amounts the published research looked at, and the ingredient guide links to the studies.'.($rec['money_back'] !== '' ? ' There is a '.$rec['money_back'].'.' : '')];
+    case 'price':
+      return ['You said the price stopped you.', ($perDay !== '' ? $name.' works out at '.$perDay.'. ' : '').($rec['saving'] !== '' ? $rec['saving'].' ' : '').'One bottle does one job, so you buy only the job you need.'];
+    case 'pills':
+      return ['You said too many pills.', 'One bottle, one job. '.($serving !== '' ? 'The serving is '.strtolower($serving).'. ' : '').'Nothing else is needed for this goal, and we will not sell you a stack.'];
+    case 'forget':
+      return ['You said you forget to take them.', 'Keep it beside the kettle or the toothbrush, same time every day. '.(function_exists('subscriptions_enabled') && subscriptions_enabled() ? 'Smartship sends the next bottle before this one runs out, and you can pause or cancel any time.' : 'We will email a reminder when the bottle is close to running out.')];
+    default:
+      return ['New to this? Start with one bottle.', 'The label is the whole story: '.($doses !== '' ? $doses.'. ' : '').'Take it as directed for 30 days, then decide for yourself.'];
   }
-  // Stable sort: higher score first, then lower price (honest = best value).
-  usort($scored, function($a,$b){ return ($b['s'] <=> $a['s']) ?: ($a['price'] <=> $b['price']); });
+}
 
-  // Primary = best non-bundle single; fall back to top scorer.
-  $primary = null; $bundle = null;
-  foreach ($scored as $x) { if (!$x['bundle']) { $primary = $x['p']; break; } }
-  if (!$primary && $scored) $primary = $scored[0]['p'];
+/* Keep what the person told us. Returns the row id (0 when the table is missing). */
+function quiz_store($email, array $answers, array $rec, $consent){
+  $l = db(); if (!$l) return 0;
+  $attr = function_exists('attribution') ? attribution() : [];
+  $email = strtolower(trim((string)$email));
+  $pid = $rec['primary'] ? (int)$rec['primary']['product_id'] : 0;
+  $pairId = $rec['pair'] ? (int)$rec['pair']['product_id'] : 0;
+  $consent = $consent ? 1 : 0;
+  $src = substr((string)($attr['source'] ?? ''), 0, 120); $med = substr((string)($attr['medium'] ?? ''), 0, 120); $camp = substr((string)($attr['campaign'] ?? ''), 0, 120);
+  $st = @mysqli_prepare($l, "INSERT INTO m_quiz_answers (email,goal,detail,outcome,tried,objection,start_pref,who_for,product_id,pair_id,consent,utm_source,utm_medium,utm_campaign,created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW())");
+  if (!$st) return 0;
+  $g = (string)$answers['goal']; $d = (string)($answers['detail'] ?? ''); $o = (string)($answers['outcome'] ?? ''); $t = (string)($answers['tried'] ?? '');
+  $ob = (string)($answers['objection'] ?? ''); $s = (string)($answers['start'] ?? ''); $w = (string)($answers['who'] ?? '');
+  mysqli_stmt_bind_param($st, 'ssssssssiiisss', $email, $g, $d, $o, $t, $ob, $s, $w, $pid, $pairId, $consent, $src, $med, $camp);
+  return @mysqli_stmt_execute($st) ? (int)mysqli_insert_id($l) : 0;
+}
 
-  // Bundle alternative = a pack that matches this goal. None is offered otherwise, so a goal's
-  // claim is never attached to a pack that doesn't serve it.
-  foreach ($scored as $x) { if ($x['bundle'] && (!$primary || (int)$x['p']['product_id'] !== (int)$primary['product_id'])) { $bundle = $x['p']; break; } }
-
-  // Final safety net so results are never empty. The copy below says plainly that this
-  // product is not the match for the chosen goal.
-  $matched = (bool)$primary;
-  if (!$primary && $all) $primary = $all[0];
-
-  $label  = $GOAL_LABELS[$goal] ?? 'your goal';
-  $blurbs = quiz_goal_blurbs();
-  $aim    = $blurbs[$goal] ?? 'support your everyday wellness';
-
-  $whyP = '';
-  if ($primary) {
-    $fmtNote = quiz_format_score($primary, $format) > 0 ? (($format==='gummies') ? ' in the format you picked' : ' as a simple daily capsule') : '';
-    $whyP = $matched
-      ? 'Matched to your '.$label.' goal, '.esc($primary['product_name']).' is our top single-product pick to help you '.$aim.'†'.$fmtNote.'. It is the focused, no-extras place to start.'
-      : 'The Upward product for your '.$label.' goal is not on sale yet. '.esc($primary['product_name']).' is available now if another goal matters to you too.';
+/* What the quiz says, for Admin > Growth numbers: takers, how many bought, and counts by problem, objection,
+   outcome, what they tried and who it is for, with labels. $days limits to recent answers (0 = all). */
+function quiz_summary($days = 0){
+  $l = db();
+  $out = ['takers' => 0, 'buyers' => 0, 'goal' => [], 'objection' => [], 'outcome' => [], 'tried' => [], 'who' => []];
+  if (!$l) return $out;
+  $since = $days > 0 ? ' WHERE created_at>=NOW()-INTERVAL '.(int)$days.' DAY' : '';
+  $q = @mysqli_query($l, "SELECT COUNT(DISTINCT email) FROM m_quiz_answers".$since);
+  if (!$q) return $out;
+  $out['takers'] = (int)(mysqli_fetch_row($q)[0] ?? 0);
+  $q = @mysqli_query($l, "SELECT COUNT(DISTINCT q.email) FROM m_quiz_answers q WHERE EXISTS (SELECT 1 FROM m_orders o WHERE o.email=q.email AND o.payment_status='captured' AND o.amount_captured>0 AND COALESCE(o.paid_at,o.created_at)>=q.created_at)".($days > 0 ? ' AND q.created_at>=NOW()-INTERVAL '.(int)$days.' DAY' : ''));
+  if ($q) $out['buyers'] = (int)(mysqli_fetch_row($q)[0] ?? 0);
+  $cols = ['goal' => 'goal', 'objection' => 'objection', 'outcome' => 'outcome', 'tried' => 'tried', 'who' => 'who_for'];
+  foreach ($cols as $key => $col) {
+    $q = @mysqli_query($l, "SELECT $col k, COUNT(*) n FROM m_quiz_answers".$since.($since ? ' AND' : ' WHERE')." $col<>'' GROUP BY $col ORDER BY n DESC");
+    if ($q) while ($r = mysqli_fetch_assoc($q)) $out[$key][] = ['key' => $r['k'], 'label' => quiz_answer_label($key, $r['k']) ?: $r['k'], 'n' => (int)$r['n']];
   }
-  $whyB = '';
-  if ($bundle) {
-    $whyB = 'Prefer a complete routine? '.esc($bundle['product_name']).' pairs complementary formulas into one guided system — a fuller way to '.$aim.'†, at better value than buying each piece on its own.';
-  }
+  return $out;
+}
 
-  return ['primary'=>$primary, 'bundle'=>$bundle, 'goal'=>$goal, 'label'=>$label, 'why_primary'=>$whyP, 'why_bundle'=>$whyB];
+/* Quiz takers who opted in, answered more than 20 hours ago, were not followed up and have not bought since. */
+function quiz_followup_due(mysqli $l, $limit = 50){
+  $out = [];
+  $q = @mysqli_query($l, "SELECT q.* FROM m_quiz_answers q
+    WHERE q.followed_up=0 AND q.consent=1 AND q.created_at<NOW()-INTERVAL 20 HOUR
+      AND NOT EXISTS (SELECT 1 FROM m_orders o WHERE o.email=q.email AND o.payment_status='captured' AND o.amount_captured>0 AND COALESCE(o.paid_at,o.created_at)>=q.created_at)
+    ORDER BY q.id LIMIT ".max(1, (int)$limit));
+  if ($q) while ($r = mysqli_fetch_assoc($q)) $out[] = $r;
+  return $out;
+}
+function quiz_mark_followed(mysqli $l, $id){
+  $st = @mysqli_prepare($l, "UPDATE m_quiz_answers SET followed_up=1 WHERE id=?");
+  if ($st) { $id = (int)$id; mysqli_stmt_bind_param($st, 'i', $id); @mysqli_stmt_execute($st); }
 }

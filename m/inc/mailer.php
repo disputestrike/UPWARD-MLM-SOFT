@@ -70,6 +70,7 @@ function mail_program($flow){
     'abandoned_cart' => ['abandoned_cart','v1','reminder_1'],
     'replenishment' => ['replenishment','v1','reminder_1'],
     'winback' => ['winback','v1','return_1'],
+    'quiz_followup' => ['quiz_followup','v1','routine_1'],
     'review_request' => ['review_request','v1','request_1'],
     'birthday' => ['birthday','v1','note_1'],
     'broadcast' => ['broadcast','v1','one_off'],
@@ -545,6 +546,32 @@ function queue_winback($email, $name){
   return mail_enqueue($email, $name, 'winback', $subject, $html, 'winback-v1:'.strtolower($email).':'.date('Ym'));
 }
 
+/* The quiz follow-up: a day after the quiz, to someone who opted in and has not bought. It repeats what they
+   told us and shows the one bottle for it with its printed doses. $row is the m_quiz_answers record. */
+function tpl_quiz_followup($row, $rec){
+  $problem = quiz_problems()[$row['goal']]['echo'] ?? 'your goal';
+  $detail = quiz_answer_label('detail', (string)$row['detail'], (string)$row['goal']);
+  $name = (string)($rec['entry']['name'] ?? 'the bottle for it');
+  $doses = $rec['doses'] ? implode(', ', array_map(static fn($d) => $d[0].' '.$d[1], $rec['doses'])) : '';
+  $pid = $rec['primary'] ? (int)$rec['primary']['product_id'] : 0;
+  $body = '<p style="margin:0 0 14px">Yesterday you told us '.esc($problem).($detail !== '' ? ', mostly '.esc(lcfirst($detail)) : '').'. We built one bottle for exactly that.</p>'
+    .'<p style="margin:0 0 14px"><b>'.esc($name).'</b>'.($doses !== '' ? ' prints '.esc($doses).' on the label.' : '.').' One job, the amounts printed, nothing you do not need.&dagger;</p>';
+  if (!empty($rec['learn'])) $body .= '<p style="margin:0 0 14px">Read how it works before you decide: <a href="'.esc(app_url().learn_url($rec['learn']['slug'])).'">'.esc($rec['learn']['title']).'</a>.</p>';
+  if (!empty($rec['saving'])) $body .= '<p style="margin:0 0 14px;color:#6e776e;font-size:13px">'.esc($rec['saving']).'</p>';
+  $body .= '<p style="margin:0;color:#6e776e;font-size:12px">&dagger; These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>';
+  $cta = $pid ? ['label'=>'See '.$name, 'url'=>app_url().'/m/product.php?id='.$pid] : ['label'=>'Find your routine', 'url'=>app_url().'/m/quiz.php'];
+  return ['You told us '.$problem.'. Here is the routine for it.', email_layout('The one bottle for what you told us.', $body, $cta)];
+}
+
+function queue_quiz_followup($row){
+  @include_once __DIR__.'/quiz_engine.php';
+  if (!function_exists('quiz_recommend')) return false;
+  $rec = quiz_recommend(['goal'=>(string)$row['goal'], 'detail'=>(string)$row['detail']]);
+  if (!$rec['entry']) return false;
+  list($subject, $html) = tpl_quiz_followup($row, $rec);
+  return mail_enqueue($row['email'], '', 'quiz_followup', $subject, $html, 'quiz-followup-v1:'.strtolower((string)$row['email']).':'.(int)$row['id']);
+}
+
 function queue_review_request($email, $name, $what, $pid, $ref){
   list($subject, $html) = tpl_review_request($name, $what, $pid);
   return mail_enqueue($email, $name, 'review_request', $subject, $html, 'review-v1:'.$ref);
@@ -750,6 +777,16 @@ function lifecycle_generate(&$log){
     if (queue_winback($contact['email'], $contact['first_name'])) $winback++;
   }
   $log[] = 'win-back queued: '.$winback;
+
+  /* Quiz follow-up: a day after the quiz, opted in, no order since. Marked followed up whether or not a
+     message could be queued, so nobody is scanned twice. */
+  $quizFollow = 0;
+  @include_once __DIR__.'/quiz_engine.php';
+  if (function_exists('quiz_followup_due')) foreach (quiz_followup_due($l, 50) as $row) {
+    if (queue_quiz_followup($row)) $quizFollow++;
+    quiz_mark_followed($l, (int)$row['id']);
+  }
+  $log[] = 'quiz follow-up queued: '.$quizFollow;
 
   /* Birthdays: customers who gave a date of birth in their account. mail_enqueue() sends only to
      people with marketing consent when the birthday program is approved; the year in the key

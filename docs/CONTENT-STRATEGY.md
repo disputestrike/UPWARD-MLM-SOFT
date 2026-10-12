@@ -105,6 +105,14 @@ User: "I don't see you backlinking anything to anything", "don't say 1,000 Brand
 - Internal links: product page → goal guide + an article for each headline ingredient + "Bottles that go with this one" (products sharing a headline ingredient, else the line); Learn article → the goal guides for its bottles and same-section articles; shop goal filter → the goal guide; footer Learn column lists every guide and the flagship story, so every article is within two clicks of any page; the crawler checks llms files too.
 - What code cannot do: external backlinks. Those come from Brand Partners' own sites and social, directory listings (Google Business Profile, Crunchbase, LinkedIn with the same positioning), press, podcasts and reviews. The site is now the kind of thing those links can point to.
 
+## Round seven, 2026-10-12: the growth engine (Chase Chappell's playbook)
+
+User: "Chase Chappell. He's the guy you need to go look for his stuff and watch", then the SEED quiz-funnel transcript. Read his published material (TikTok Shop Mastery outline, the Ecomm Breakthrough interview, his creative-testing system and LinkedIn posts); mapped every tactic to have / build / owner in `docs/GROWTH-PLAYBOOK.md`; wrote the creator and ad brief in `docs/CREATIVE-PLAYBOOK.md`. Built:
+- **Admin > Growth numbers** (`m/admin/growth.php`, figures in `m/inc/growth.php`): orders, customers, AOV, orders per customer, repeat rate, revenue per customer, Smartship share, partner vs customer split, by month; the owner enters the cost to win a customer and gets LTV:CAC, the ceiling at 3:1, payback in orders and a verdict. On the carried-over data: 1,685 orders, 402 buyers, AOV $43.82, 58 % repeat, $183.67 per buyer, ceiling $61.22; customers alone are 89 orders / 37 buyers / $109.79 each.
+- **Thank-you page**: "Complete your routine" now states the routine saving and Smartship (when on) in one line above the three bottles.
+- **The routine finder rebuilt as SEED's quiz** (`m/quiz.php`, `m/inc/quiz_engine.php`, migration 035): seven questions with a branch per problem, the result built from the label (doses, claims, per-day price), the objection answered, the pairing bottle, the guide link; answers kept with UTM; Lead pixel event carries problem and objection; `quiz_followup_v1` emails non-buyers a day later with what they told us; the answer counts sit on Growth numbers.
+- Tests: `tests/growth_integration_test.php` (20 checks) and `tests/quiz_integration_test.php` (25 checks).
+
 ## Verdict
 
 IM8 sells trust in layers; we can build ten of their twelve layers from what is already true, and the two we can't (celebrities, clinical trial) are not what makes a $30 bottle sell. Confidence that Wave A lifts conversion versus today's page: high. Confidence it matches IM8's numbers: none, and it shouldn't claim to.

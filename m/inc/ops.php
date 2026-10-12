@@ -89,9 +89,10 @@ function ops_approvals(): array
 function ops_values(): array
 {
     return [
-        ['APPROVED_MARKETING_PROGRAMS', 'Email programs that may send', 'Comma list. Marketing email also needs the person\'s consent.', 'abandoned_cart_v1,birthday_v1,brand_welcome_v1,broadcast_v1,partner_notice_v1,replenishment_v1,review_request_v1,winback_v1'],
+        ['APPROVED_MARKETING_PROGRAMS', 'Email programs that may send', 'Comma list. Marketing email also needs the person\'s consent.', 'abandoned_cart_v1,birthday_v1,brand_welcome_v1,broadcast_v1,partner_notice_v1,quiz_followup_v1,replenishment_v1,review_request_v1,winback_v1'],
         ['SUBSCRIPTION_DISCOUNT_PERCENT', 'Smartship saving (percent)', 'The percent off for repeat orders, 0 to 30.', '10'],
         ['BP_AGREEMENT_VERSION', 'Brand Partner Agreement version', 'Change it after editing the agreement text; every partner then accepts the new version on their next sign-in.', '2026-10-11'],
+        ['GROWTH_CAC_USD', 'Cost to win a customer (USD)', 'Ad spend for a month divided by the new customers it brought, from the ad account. Blank until ads run; Admin > Growth numbers turns it into LTV:CAC.', ''],
         ['OWNER_ALERT_EMAIL', 'Alert email', 'Where to send a note when a page breaks, a scheduled job fails or email stops going out. Blank uses the support address.', ''],
     ];
 }

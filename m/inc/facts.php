@@ -138,7 +138,8 @@ function highlights_html(string $sku, int $max = 4): string {
         $a = $amount($entry);
         $h .= '<div class="hl-card'.(!empty($entry['buzz']) ? ' is-buzz' : '').'">'.ingredient_card_picture_html($entry['key'], $entry['name'], 'hl-photo').'<div class="hl-top"><b>'.$e($entry['name']).'</b>'.($a !== '' ? '<span class="hl-amt">'.$e($a).'</span>' : '').'</div>';
         if (!empty($entry['buzz'])) $h .= '<span class="hl-tag">People are asking about this</span>';
-        $h .= '<p class="hl-what">'.$e($entry['what']).'</p><p class="hl-why">'.$e($entry['why']).'</p></div>';
+        $la = function_exists('learn_for_ingredient') ? learn_for_ingredient($entry['key']) : null;
+        $h .= '<p class="hl-what">'.$e($entry['what']).'</p><p class="hl-why">'.$e($entry['why']).'</p>'.($la ? '<a class="hl-more" href="'.$e(learn_url($la['slug'])).'">Read the full story <span aria-hidden="true">&rsaquo;</span></a>' : '').'</div>';
     }
     return $h.'</div>';
 }

@@ -123,6 +123,7 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
   <nav class="mk-cats" aria-label="Shop by goal"><div class="wrap mk-cats-in">
     <a href="/m/shop.php" class="<?= $__onShop ? 'on' : '' ?>">Shop</a>
     <a href="/m/ingredients.php" class="<?= ($ACTIVE ?? '') === 'ingredients' ? 'on' : '' ?>">Ingredients</a>
+    <a href="/m/learn.php" class="<?= ($ACTIVE ?? '') === 'learn' ? 'on' : '' ?>">Learn</a>
     <a href="/m/quality.php" class="<?= ($ACTIVE ?? '') === 'quality' ? 'on' : '' ?>">Quality &amp; lab reports</a>
     <a href="/m/faq.php" class="<?= ($ACTIVE ?? '') === 'faq' ? 'on' : '' ?>">FAQ</a>
     <a href="/m/contact.php" class="<?= ($ACTIVE ?? '') === 'contact' ? 'on' : '' ?>">Contact</a>

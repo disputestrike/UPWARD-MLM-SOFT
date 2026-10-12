@@ -31,6 +31,8 @@ foreach ($cards as $c) {
   if ($perDay > 0 && ($minDay === 0.0 || $perDay < $minDay)) $minDay = $perDay;
   $live[] = ['row' => $c['row'], 'entry' => $c['entry'], 'sku' => $sku, 'facts' => $f, 'unit' => $u, 'perDay' => $perDay];
 }
+/* the flagship leads: CellifeIQ first in the hero card, the spotlight and the featured three */
+usort($live, static fn($a, $b) => (($b['sku'] === 'UPW-CELLIFEIQ-60') <=> ($a['sku'] === 'UPW-CELLIFEIQ-60')));
 $featured = array_slice(array_values(array_filter($live, static fn($x) => $x['facts'] !== null)), 0, 3);
 $buzz = buzz_ingredients();
 $doses = [];   /* every product's headline doses, read from the labels: four at a time, product by product */
@@ -125,7 +127,7 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
   <?php if (count($featured) >= 3): ?>
   <section class="band band-sandgrad" aria-labelledby="start-h">
     <div class="wrap">
-      <div class="band-head"><p class="eyebrow">Start here</p><h2 id="start-h">Three places to start.</h2><p class="band-sub">Each one does one job. The whole label is on its page.</p></div>
+      <div class="band-head"><p class="eyebrow">Start here</p><h2 id="start-h">Three places to start, beginning with our flagship.</h2><p class="band-sub">Each one does one job. The whole label is on its page.</p></div>
       <div class="feat-grid">
         <?php foreach ($featured as $x): $row = $x['row']; $f = $x['facts']; ?>
         <article class="feat-card">
@@ -255,7 +257,8 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
       <div class="band-head centre"><p class="eyebrow">On the label. On the record.</p><h2 id="buzz-h">The ingredients people are asking about.</h2><p class="band-sub">Nattokinase, NMN, glutathione, dihydroberberine: the names you keep hearing are in these bottles, with the amount of each on the panel.</p></div>
       <div class="ask-grid">
         <?php foreach (array_slice($buzz, 0, 6) as $b): ?>
-        <a class="ask-card" href="/m/ingredients.php#ing-<?= esc($b['key']) ?>">
+        <?php $la = learn_for_ingredient($b['key']); ?>
+        <a class="ask-card" href="<?= esc($la ? learn_url($la['slug']) : '/m/ingredients.php#ing-'.$b['key']) ?>">
           <?= ingredient_card_picture_html($b['key'], $b['name'], 'ask-pic') ?>
           <b><?= esc($b['name']) ?></b>
           <p><?= esc($b['why']) ?></p>

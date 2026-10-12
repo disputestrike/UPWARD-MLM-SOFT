@@ -87,6 +87,14 @@ Photo slots waiting on OpenAI credit (~$6): 109 frame-filling ingredient photos 
 - Round four, second pass (user: "no display of our products in the hero", "the doses band is one ingredient area, make it for different products", "the page jumps up and down on its own"): a bottle-and-box product card sits low on the right of the hero and changes with the scenes; the gold doses band now shows one headline dose per bottle, three bottles a page, paging every 6 s; the jump was the spotlight's `scrollIntoView` on its product chips scrolling the window — the chips now scroll inside their own row.
 - PHP pinned to 8.5 (see the Dockerfiles); the suite and crawl were run on 8.5 before switching.
 
+
+## Round five, approved 2026-10-12: the Learn section
+
+- `/m/learn.php` (index) and `/m/learn.php?topic=<slug>` (article): 38 ingredient articles, 9 goal guides and the CellifeIQ story, 48 pages, from `database/seed/learn/*.php` merged by `database/seed/learn.php`; helpers in `m/inc/learn.php`. Each ingredient article: what it is, how the body uses it, what the research has looked at (hedged, PubMed/NIH links only), the forms and the one we use, who should ask a doctor first, the bottles that carry it with the printed amount, "the dose in context" beside the studied range, FAQs; Article + FAQPage JSON-LD. Goal guides: the goal in plain words, the basics, where the bottle fits, when to see a doctor, every ingredient of that bottle with its role.
+- Wired in: Learn in the nav and footer; "Read the full story" on product-page highlights and ingredient-guide cards; home "asking about" cards link to the articles; sitemap lists every article; CellifeIQ leads the hero card, spotlight and featured three.
+- Editable without code: a published content page with slug `learn-<slug>` replaces the story on that article. A "Reviewed by" line appears once the switch `learn.reviewed_by` holds a name (Admin > Switches) after a pharmacist or dietitian signs off.
+- The free tier (Cerebras/OpenRouter) was tried for first drafts and failed on 3 of 4 batches (empty reply, 403, truncated JSON); the one batch that returned had wrong product facts (softgels, wrong bottle, wrong serving), so every article was written by hand against the label seeds.
+
 ## Verdict
 
 IM8 sells trust in layers; we can build ten of their twelve layers from what is already true, and the two we can't (celebrities, clinical trial) are not what makes a $30 bottle sell. Confidence that Wave A lifts conversion versus today's page: high. Confidence it matches IM8's numbers: none, and it shouldn't claim to.

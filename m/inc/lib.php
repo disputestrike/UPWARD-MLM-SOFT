@@ -536,6 +536,7 @@ function people_photo_html(string $slug, string $alt, string $cls = 'pagehead-ph
 }
 require_once __DIR__.'/trust.php';
 require_once __DIR__.'/facts.php';
+require_once __DIR__.'/learn.php';
 require_once __DIR__.'/agreement.php';
 require_once __DIR__.'/shipping.php';
 require_once __DIR__.'/smartship.php';

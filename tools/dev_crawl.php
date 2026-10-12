@@ -69,6 +69,11 @@ foreach (['/', '/m/index.php', '/m/shop.php', '/m/product.php?id=9101', '/m/prod
     '/m/news.php', '/m/income-disclosure.php', '/m/legal.php?doc=privacy', '/m/legal.php?doc=terms', '/m/legal.php?doc=returns', '/m/legal.php?doc=shipping',
     '/m/login.php', '/m/register.php', '/m/business-login.php', '/m/business-claim.php', '/m/quiz.php', '/m/challenges.php', '/m/cart.php',
     '/m/shop.php?goal=pressure', '/m/shop.php?format=packs', '/m/shop.php?q=blood+pressure', '/m/shop.php?q=nothing-matches-this'] as $path) $check('public', $jars['anon'], $path);
+/* the storefront pages added in October 2026, and every Learn article the seed defines */
+foreach (['/m/ingredients.php', '/m/reviews.php', '/m/brand-partners.php', '/m/quality.php', '/m/learn.php'] as $path) $check('public', $jars['anon'], $path);
+$learnSeed = __DIR__.'/../database/seed/learn.php';
+if (is_file($learnSeed)) { foreach (array_keys((array)require $learnSeed) as $slug) $check('public', $jars['anon'], '/m/learn.php?topic='.rawurlencode($slug)); }
+$check('public', $jars['anon'], '/m/learn.php?topic=no-such-article', [404]);
 $check('public', $jars['anon'], '/m/r.php?u=UP1001', [302, 303]);
 $check('public', $jars['anon'], '/m/sitemap.php');
 /* a bag for checkout */

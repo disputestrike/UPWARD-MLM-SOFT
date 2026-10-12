@@ -53,6 +53,8 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
     foreach ($skus as $s) { [$a, $dv] = $amounts[$k][$s]; $f = supplement_facts($s); $p = $live[$s] ?? null;
         $h .= '<div><dt>'.($p ? '<a href="/m/product.php?id='.(int)$p['product_id'].'#facts">'.esc($f['name']).'</a>' : esc($f['name'])).'</dt><dd>'.esc($a).($dv !== '' ? ' <small>Daily Value '.esc($dv).'</small>' : '').'</dd></div>'; }
     $h .= '</dl>';
+    $la = learn_for_ingredient($k);
+    if ($la) $h .= '<a class="ic-learn" href="'.esc(learn_url($la['slug'])).'">Read the full story <span aria-hidden="true">&rsaquo;</span></a>';
     $h .= '<details class="ic-more"><summary>About '.esc($e['name']).'</summary><p>'.esc($e['what']).'</p>'.(!empty($e['ref']) ? '<p class="ig-ref">Read more: <a href="'.esc($e['ref'][1]).'" rel="noopener nofollow" target="_blank">'.esc($e['ref'][0]).'</a></p>' : '').'</details>';
     return $h.'</article>';
 };

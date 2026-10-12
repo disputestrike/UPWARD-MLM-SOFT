@@ -32,9 +32,10 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
         <li><a href="/m/index.php#bestsellers">The line</a></li>
         <?php if (packs_on_sale()): ?><li><a href="/m/bundles.php">Packs</a></li><?php endif; ?>
         <li><a href="/m/ingredients.php">Ingredients</a></li>
+        <li><a href="/m/learn.php">Learn</a></li>
         <li><a href="/m/quality.php">Quality &amp; lab reports</a></li>
         <li><a href="/m/reviews.php">Customer reviews</a></li>
-        <li><a href="/m/track.php">Track my order</a></li>
+        <li><a href="/m/account.php">Track my order</a></li>
         <li><a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a></li>
       </ul></div>
       <div><h4>Shop by goal</h4><ul>

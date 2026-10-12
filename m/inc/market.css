@@ -487,3 +487,17 @@ footer .footer-tag,footer .footer-company{color:var(--muted)}
 .ing-ic.is-citrus{background:#ffeec4;color:#c77a00}.ing-ic.is-walnut{background:#efe0cf;color:#6e3f1a}.ing-ic.is-apple{background:#fde0da;color:#b7281c}.ing-ic.is-probiotic{background:#e5e3f8;color:#4b3fa6}
 .ing-ic svg path,.ing-ic svg circle,.ing-ic svg rect{fill:currentColor;fill-opacity:.12}
 .mk-buzz .ing-ic{background:rgba(255,255,255,.1)}
+.ic-hero.has-photo{background:var(--ink) var(--ic-photo) center/cover no-repeat}
+.ic-hero.has-photo::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(28,26,22,.92) 0%,rgba(28,26,22,.78) 45%,rgba(28,26,22,.35) 100%)}
+.ic-hero.has-photo .wrap{position:relative;z-index:1}.ic-hero.has-photo::after{display:none}
+/* ingredient photographs on the cards, IM8-style: edge to edge above the name */
+.ic-photo,.hl-photo{margin:-18px -18px 12px;border-radius:16px 16px 0 0;overflow:hidden;aspect-ratio:4/3;background:var(--bone2)}
+.ic-photo img,.hl-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.ic-photo.is-mark,.hl-photo.is-mark{display:grid;place-items:center;aspect-ratio:3/1.4}
+.ic-photo.is-mark .ing-ic,.hl-photo.is-mark .ing-ic{width:84px;height:84px;background:#fff}
+.hl-photo{aspect-ratio:16/9;border-radius:14px 14px 0 0}
+.ic-card .ic-top{margin:0 0 2px}
+/* the UGC strip: four square phone photos, edge to edge */
+.mk-ugc{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.mk-ugc figure{margin:0;border-radius:14px;overflow:hidden;aspect-ratio:1;background:var(--bone2)}
+.mk-ugc img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}.mk-ugc figure:hover img{transform:scale(1.03)}
+@media (max-width:760px){.mk-ugc{grid-template-columns:1fr 1fr}}

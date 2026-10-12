@@ -129,7 +129,7 @@ function highlights_html(string $sku, int $max = 4): string {
     $h = '<div class="hl" aria-label="Ingredient highlights">';
     foreach ($list as $entry) {
         $a = $amount($entry);
-        $h .= '<div class="hl-card'.(!empty($entry['buzz']) ? ' is-buzz' : '').'">'.ingredient_icon_html($entry['key'], $entry['name'], 56).'<div class="hl-top"><b>'.$e($entry['name']).'</b>'.($a !== '' ? '<span class="hl-amt">'.$e($a).'</span>' : '').'</div>';
+        $h .= '<div class="hl-card'.(!empty($entry['buzz']) ? ' is-buzz' : '').'">'.ingredient_card_picture_html($entry['key'], $entry['name'], 'hl-photo').'<div class="hl-top"><b>'.$e($entry['name']).'</b>'.($a !== '' ? '<span class="hl-amt">'.$e($a).'</span>' : '').'</div>';
         if (!empty($entry['buzz'])) $h .= '<span class="hl-tag">People are asking about this</span>';
         $h .= '<p class="hl-what">'.$e($entry['what']).'</p><p class="hl-why">'.$e($entry['why']).'</p></div>';
     }

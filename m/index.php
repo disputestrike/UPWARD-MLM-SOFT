@@ -90,6 +90,20 @@ $anyComingSoon = false;
       </div>
     </section>
 
+    <?php /* four phone-style photos of the products in use: the home strip first, then the product-page "life" photos */
+      $__ugc = array_values(array_filter(array_map(static fn($n) => people_photo('ugc-'.$n), [1, 2, 3, 4])));
+      foreach (product_lineup() as $__le) { if (count($__ugc) >= 4) break; $__lp = product_lineup_art($__le, 'life'); if ($__lp !== '') $__ugc[] = $__lp; }
+      if (count($__ugc) >= 3): ?>
+    <section class="mk-sec" aria-labelledby="ugc-h">
+      <div class="mk-sec-head"><h2 id="ugc-h">In real routines</h2><a href="/m/reviews.php">What customers say <span aria-hidden="true">&rsaquo;</span></a></div>
+      <div class="mk-ugc">
+        <?php $__alts = ['A breakfast table with an Upward bottle beside the oatmeal', 'A man taking PressBalance with a glass of water in his kitchen', 'A woman reading the CardioFlow label on her sofa', 'A man at breakfast with GlucoseMax beside his plate']; foreach ($__ugc as $__i => $__u): ?>
+        <figure><img src="<?= esc($__u) ?>" alt="<?= esc($__alts[$__i] ?? 'Upward in daily life') ?>" width="720" height="720" loading="lazy"></figure>
+        <?php endforeach; ?>
+      </div>
+    </section>
+    <?php endif; ?>
+
     <?php $__buzz = buzz_ingredients(); if ($__buzz): ?>
     <section class="mk-sec mk-buzz" aria-labelledby="buzz-h">
       <div class="mk-buzz-in">

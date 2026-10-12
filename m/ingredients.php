@@ -44,7 +44,8 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
     $k = $e['key']; $skus = array_values(array_filter($skuOrder, static fn($s) => isset($amounts[$k][$s])));
     $letter = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $e['name']), 0, 1));
     $h = '<article class="ic-card'.(!empty($e['buzz']) ? ' is-buzz' : '').'" data-cat="'.esc($catOf[$k] ?? 'greens').'" data-skus="'.esc(implode(' ', $skus)).'" data-letter="'.esc($letter).'" id="ing-'.esc($k).'">';
-    $h .= '<div class="ic-top">'.ingredient_icon_html($k, $e['name'], 72).(!empty($e['buzz']) ? '<span class="ic-tag">People are asking</span>' : '').'</div>';
+    $h .= ingredient_card_picture_html($k, $e['name']);
+    if (!empty($e['buzz'])) $h .= '<div class="ic-top"><span class="ic-tag">People are asking</span></div>';
     $h .= '<h3>'.esc($e['name']).'</h3>';
     if (isset($printed[$k]) && strcasecmp($printed[$k], $e['name']) !== 0) $h .= '<p class="ic-form">'.esc($printed[$k]).'</p>';
     $h .= '<p class="ic-why">'.esc($e['why']).'</p>';
@@ -56,7 +57,7 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
     return $h.'</article>';
 };
 ?>
-<section class="ic-hero">
+<section class="ic-hero<?= people_photo('ingredients-hero') !== '' ? ' has-photo' : '' ?>"<?= people_photo('ingredients-hero') !== '' ? ' style="--ic-photo:url(\''.esc(people_photo('ingredients-hero')).'\')"' : '' ?>>
   <div class="wrap">
     <p class="ic-kicker">On the label. On the record.</p>
     <h1>Every ingredient, at the dose that is printed.</h1>

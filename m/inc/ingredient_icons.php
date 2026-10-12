@@ -63,6 +63,21 @@ function ingredient_motif_svg(string $motif): string
     return $m[$motif] ?? $m['leaf'];
 }
 
+/* The photograph of one ingredient, or '' until it has been added. */
+function ingredient_photo(string $key): string
+{
+    $file = __DIR__.'/../assets/ingredients/'.$key.'.webp';
+    return is_file($file) ? '/m/assets/ingredients/'.$key.'.webp?v='.(int)@filemtime($file) : '';
+}
+
+/* The wide picture for a card: the photograph when it exists (4:3, edge to edge), else the drawn mark in a tinted field. */
+function ingredient_card_picture_html(string $key, string $alt, string $cls = 'ic-photo'): string
+{
+    $u = ingredient_photo($key);
+    if ($u !== '') return '<div class="'.$cls.'"><img src="'.htmlspecialchars($u, ENT_QUOTES, 'UTF-8').'" alt="'.htmlspecialchars($alt, ENT_QUOTES, 'UTF-8').'" width="720" height="540" loading="lazy"></div>';
+    return '<div class="'.$cls.' is-mark is-'.ingredient_motif($key).'">'.ingredient_icon_html($key, $alt, 72).'</div>';
+}
+
 /* The picture for one ingredient: the photo when it exists, the drawn mark otherwise. */
 function ingredient_icon_html(string $key, string $alt = '', int $size = 64): string
 {

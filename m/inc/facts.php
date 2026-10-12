@@ -7,6 +7,8 @@ declare(strict_types=1);
  * signed label proofs). Nothing here is editable in admin on purpose: what the site says must match the print.
  */
 
+require_once __DIR__.'/ingredient_icons.php';
+
 function facts_all(): array {
     static $all = null;
     if ($all === null) { $f = __DIR__.'/../../database/seed/supplement_facts.php'; $all = is_file($f) ? (array)require $f : []; }
@@ -127,7 +129,7 @@ function highlights_html(string $sku, int $max = 4): string {
     $h = '<div class="hl" aria-label="Ingredient highlights">';
     foreach ($list as $entry) {
         $a = $amount($entry);
-        $h .= '<div class="hl-card'.(!empty($entry['buzz']) ? ' is-buzz' : '').'"><div class="hl-top"><b>'.$e($entry['name']).'</b>'.($a !== '' ? '<span class="hl-amt">'.$e($a).'</span>' : '').'</div>';
+        $h .= '<div class="hl-card'.(!empty($entry['buzz']) ? ' is-buzz' : '').'">'.ingredient_icon_html($entry['key'], $entry['name'], 56).'<div class="hl-top"><b>'.$e($entry['name']).'</b>'.($a !== '' ? '<span class="hl-amt">'.$e($a).'</span>' : '').'</div>';
         if (!empty($entry['buzz'])) $h .= '<span class="hl-tag">People are asking about this</span>';
         $h .= '<p class="hl-what">'.$e($entry['what']).'</p><p class="hl-why">'.$e($entry['why']).'</p></div>';
     }

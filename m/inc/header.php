@@ -129,7 +129,6 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
     <span class="mk-cats-sep" aria-hidden="true"></span>
     <?php if ($__packsOnSale): ?><a href="/m/bundles.php" class="mk-hot<?= $ACTIVE==='bundles'?' on':'' ?>">Packs</a><?php endif; ?>
     <a href="/m/story.php" class="mk-green<?= $ACTIVE==='story'?' on':'' ?>">Our story</a>
-    <a href="/m/brand-partners.php" class="mk-em<?= $ACTIVE==='business'?' on':'' ?>">Brand Partners</a>
   </div></nav>
 </header>
 <?php if (($ACTIVE ?? '') === 'home' && function_exists('content_site_banner_html')) echo content_site_banner_html(); ?>

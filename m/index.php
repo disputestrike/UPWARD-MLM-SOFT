@@ -92,11 +92,13 @@ $anyComingSoon = false;
 
     <?php $__buzz = buzz_ingredients(); if ($__buzz): ?>
     <section class="mk-sec mk-buzz" aria-labelledby="buzz-h">
-      <div class="mk-sec-head"><h2 id="buzz-h">The ingredients people are asking about, in the bottles that carry them</h2><a href="/m/ingredients.php">The full ingredient guide <span aria-hidden="true">&rsaquo;</span></a></div>
-      <div class="mk-buzz-row">
-        <?php foreach (array_slice($__buzz, 0, 12) as $__b): $__first = $__b['in'][0] ?? null; ?>
-        <a class="mk-buzz-chip" href="/m/ingredients.php#<?= esc(strtolower((string)($__first['name'] ?? ''))) ?>"><b><?= esc($__b['name']) ?></b><span><?= esc(implode(', ', array_map(static fn($x) => $x['name'], $__b['in']))) ?></span></a>
-        <?php endforeach; ?>
+      <div class="mk-buzz-in">
+        <div class="mk-buzz-head"><p class="eyebrow">On the label. On the record.</p><h2 id="buzz-h">The ingredients people are asking about, at the dose that is printed.</h2><p>Nattokinase, NMN, glutathione, dihydroberberine: the names you keep hearing are in these bottles, and the amount of each is on the panel. <a href="/m/ingredients.php">See every ingredient</a></p></div>
+        <div class="mk-buzz-row">
+          <?php foreach (array_slice($__buzz, 0, 8) as $__b): ?>
+          <a class="mk-buzz-chip" href="/m/ingredients.php#ing-<?= esc($__b['key']) ?>"><?= ingredient_icon_html($__b['key'], $__b['name'], 44) ?><span><b><?= esc($__b['name']) ?></b><small><?= esc(implode(', ', array_map(static fn($x) => $x['name'], $__b['in']))) ?></small></span></a>
+          <?php endforeach; ?>
+        </div>
       </div>
     </section>
     <?php endif; ?>

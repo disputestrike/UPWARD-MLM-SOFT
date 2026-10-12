@@ -1,51 +1,131 @@
 <?php
-/* The ingredient guide: every ingredient in every Upward product, what it is and why it is there, with the
-   Supplement Facts panel of each bottle. Read from the label transcriptions in database/seed. */
+/* The ingredient guide, one card per ingredient: picture, name and form, what it does, the amount per serving in
+   each bottle that carries it, and the longer story on demand. Filter by bottle, by what it is for, or by letter.
+   Everything is read from the label transcriptions in database/seed; nothing here is typed by hand twice. */
 $ACTIVE = 'ingredients';
 $PTITLE = 'Ingredients';
 $PDESC = 'Every ingredient in every Upward product: what it is, how much is in a serving, and why it is in the bottle.';
 require_once __DIR__.'/inc/header.php';
-$buzz = buzz_ingredients();
-$live = [];
-foreach (products(" where product_name<>'' and status<>'0' and price>0 ") as $row) { $sku = facts_sku($row); if ($sku !== '') $live[$sku] = $row; }
-$order = [];
-foreach (product_lineup() as $entry) if (supplement_facts($entry['sku'])) $order[] = $entry['sku'];
-foreach (array_keys(facts_all()) as $sku) if (!in_array($sku, $order, true)) $order[] = $sku;
+
+$CATS = [
+  'heart' => ['Heart & circulation', ['nattokinase','aged-garlic','garlic-powder','citrus-bergamot','coq10','hibiscus','olive-leaf','beetroot','l-theanine','pine-bark']],
+  'sugar' => ['Blood sugar & metabolism', ['dihydroberberine','gymnema','alpha-lipoic-acid','benfotiamine','white-mulberry','chromium','inositol','garcinia','mct','l-carnitine','cla','gla','bladderwrack']],
+  'cells' => ['Cells & antioxidants', ['glutathione','nac','nmn','superoxide-dismutase','sulforaphane','resveratrol','quercetin','cordyceps','milk-thistle','moringa','grape-seed','pomegranate','blueberry','schisandra','aloe-vera','beta-glucan','astragalus','blue-green-algae','l-glutamine','black-pepper','nori','turmeric','selenium']],
+  'men' => ["Men's vitality", ['tongkat-ali','ashwagandha','maca','korean-red-ginseng','saffron','boron','zinc']],
+  'urinary' => ['Urinary & kidney', ['cranberry','cats-whiskers','dandelion','corn-silk','pumpkin-seed','nettle','horsetail','japanese-grape','pine-seed','yam','knotweed']],
+  'cleanse' => ['Cleansing & digestion', ['cascara-sagrada','psyllium','fennel','ginger','black-walnut','buckthorn','licorice','rhubarb','acidophilus']],
+  'vitamins' => ['Vitamins & minerals', ['vitamin-a','vitamin-c','vitamin-d3','vitamin-e','vitamin-b6','methylcobalamin','folate','thiamin','riboflavin','niacin','biotin','pantothenic-acid','choline','calcium','magnesium','potassium','copper','manganese','phosphorus']],
+  'greens' => ['Greens, enzymes & botanicals', ['enzymes-probiotic','spirulina','fruit-veg-blend','green-tea','echinacea','gotu-kola','kelp','lecithin','citrus-bioflavonoids','chlorophyll','wheat-grass','safflower','paba','oat','apple-pectin','octacosanol','peat']],
+];
+$catOf = []; foreach ($CATS as $ck => [$cl, $keys]) foreach ($keys as $k) $catOf[$k] = $ck;
+
+/* amounts: key -> sku -> [amount, dv, printed name] from every label */
+$amounts = []; $printed = [];
+foreach (facts_all() as $sku => $f) {
+    foreach ($f['rows'] as $r) {
+        if (!empty($r['hr'])) continue;
+        $e = ingredient_find((string)$r['n']);
+        if ($e) { $amounts[$e['key']][$sku] = [(string)$r['a'], (string)($r['dv'] ?? '')]; $printed[$e['key']] = $printed[$e['key']] ?? (string)$r['n']; }
+        if (!empty($r['parts'])) foreach (preg_split('/,\s*(?![^()]*\))/', rtrim((string)$r['parts'], '.')) as $part) {
+            $part = preg_replace('/^and\s+/i', '', trim($part)); $pe = ingredient_find($part);
+            if ($pe && !isset($amounts[$pe['key']][$sku])) { $amounts[$pe['key']][$sku] = ['in the '.$r['a'].' '.$r['n'], '']; $printed[$pe['key']] = $printed[$pe['key']] ?? $part; }
+        }
+    }
+}
+$live = []; foreach (products(" where product_name<>'' and status<>'0' and price>0 ") as $row) { $sku = facts_sku($row); if ($sku !== '') $live[$sku] = $row; }
+$skuOrder = []; foreach (product_lineup() as $entry) if (supplement_facts($entry['sku'])) $skuOrder[] = $entry['sku'];
+$entries = [];
+foreach (ingredients_all() as $key => $e) if (isset($amounts[$key])) $entries[$key] = $e + ['key' => $key];
+uasort($entries, static fn($a, $b) => strcasecmp($a['name'], $b['name']));
+$buzzFirst = array_filter($entries, static fn($e) => !empty($e['buzz']));
+$count = count($entries);
+$letters = array_values(array_unique(array_map(static fn($e) => strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $e['name']), 0, 1)), $entries))); sort($letters);
+$card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $printed): string {
+    $k = $e['key']; $skus = array_values(array_filter($skuOrder, static fn($s) => isset($amounts[$k][$s])));
+    $letter = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $e['name']), 0, 1));
+    $h = '<article class="ic-card'.(!empty($e['buzz']) ? ' is-buzz' : '').'" data-cat="'.esc($catOf[$k] ?? 'greens').'" data-skus="'.esc(implode(' ', $skus)).'" data-letter="'.esc($letter).'" id="ing-'.esc($k).'">';
+    $h .= '<div class="ic-top">'.ingredient_icon_html($k, $e['name'], 72).(!empty($e['buzz']) ? '<span class="ic-tag">People are asking</span>' : '').'</div>';
+    $h .= '<h3>'.esc($e['name']).'</h3>';
+    if (isset($printed[$k]) && strcasecmp($printed[$k], $e['name']) !== 0) $h .= '<p class="ic-form">'.esc($printed[$k]).'</p>';
+    $h .= '<p class="ic-why">'.esc($e['why']).'</p>';
+    $h .= '<dl class="ic-amt">';
+    foreach ($skus as $s) { [$a, $dv] = $amounts[$k][$s]; $f = supplement_facts($s); $p = $live[$s] ?? null;
+        $h .= '<div><dt>'.($p ? '<a href="/m/product.php?id='.(int)$p['product_id'].'#facts">'.esc($f['name']).'</a>' : esc($f['name'])).'</dt><dd>'.esc($a).($dv !== '' ? ' <small>Daily Value '.esc($dv).'</small>' : '').'</dd></div>'; }
+    $h .= '</dl>';
+    $h .= '<details class="ic-more"><summary>About '.esc($e['name']).'</summary><p>'.esc($e['what']).'</p>'.(!empty($e['ref']) ? '<p class="ig-ref">Read more: <a href="'.esc($e['ref'][1]).'" rel="noopener nofollow" target="_blank">'.esc($e['ref'][0]).'</a></p>' : '').'</details>';
+    return $h.'</article>';
+};
 ?>
-<div class="pagehead<?= people_photo('ingredients') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Ingredients</div><h1>Every ingredient, on the record</h1>
-  <p class="pagehead-lead">What is in each Upward bottle, how much, and why it is there. The panels below are the Supplement Facts printed on the labels, word for word.</p></div>
-  <?= people_photo_html('ingredients', 'A woman reading the label on a supplement bottle at her kitchen table') ?></div></div>
+<section class="ic-hero">
+  <div class="wrap">
+    <p class="ic-kicker">On the label. On the record.</p>
+    <h1>Every ingredient, at the dose that is printed.</h1>
+    <p class="ic-sub"><?= (int)$count ?> ingredients across nine bottles. For each one: what it is, how much is in a serving, and why it is there. The amounts come from the Supplement Facts panels on the labels, word for word.</p>
+    <div class="ic-hero-nums"><div><b><?= (int)$count ?></b><span>ingredients</span></div><div><b>9</b><span>bottles, one job each</span></div><div><b><?= count($buzzFirst) ?></b><span>that people are asking about</span></div><div><b><?= count(array_filter(facts_all(), static fn($f) => !array_filter($f['rows'], static fn($r) => !empty($r['parts'])))) ?></b><span>bottles with every active dosed on its own line</span></div></div>
+  </div>
+</section>
 
-<section><div class="wrap">
-  <?php if ($buzz): ?>
-  <div class="mk-sec-head"><h2 id="buzz-h">Ingredients people are asking about</h2></div>
-  <div class="buzz-grid" aria-labelledby="buzz-h">
-    <?php foreach ($buzz as $b): ?>
-    <div class="buzz-card">
-      <h3><?= esc($b['name']) ?></h3>
-      <p><?= esc($b['what']) ?></p>
-      <p class="buzz-why"><?= esc($b['why']) ?></p>
-      <p class="buzz-in">In <?php $__links = []; foreach ($b['in'] as $in) { $__p = $live[$in['sku']] ?? null; $__links[] = $__p ? '<a href="/m/product.php?id='.(int)$__p['product_id'].'#facts">'.esc($in['name']).'</a>' : '<a href="#'.esc(strtolower($in['name'])).'">'.esc($in['name']).'</a>'; } echo implode(', ', $__links); ?></p>
+<section class="ic-wrap"><div class="wrap">
+  <div class="ic-filters" id="icFilters">
+    <div class="ic-row" aria-label="Filter by bottle">
+      <button type="button" class="ic-pill on" data-f="sku" data-v="">All bottles</button>
+      <?php foreach ($skuOrder as $s): $f = supplement_facts($s); ?><button type="button" class="ic-pill" data-f="sku" data-v="<?= esc($s) ?>"><?= esc($f['name']) ?></button><?php endforeach; ?>
     </div>
-    <?php endforeach; ?>
+    <div class="ic-row" aria-label="Filter by what it is for">
+      <button type="button" class="ic-pill on" data-f="cat" data-v="">Everything</button>
+      <button type="button" class="ic-pill" data-f="cat" data-v="buzz">People are asking</button>
+      <?php foreach ($CATS as $ck => [$cl, $keys]): ?><button type="button" class="ic-pill" data-f="cat" data-v="<?= esc($ck) ?>"><?= esc($cl) ?></button><?php endforeach; ?>
+    </div>
+    <div class="ic-row ic-az" aria-label="Filter by letter">
+      <button type="button" class="ic-az-b on" data-f="letter" data-v="">All</button>
+      <?php foreach ($letters as $L): ?><button type="button" class="ic-az-b" data-f="letter" data-v="<?= esc($L) ?>"><?= esc($L) ?></button><?php endforeach; ?>
+    </div>
   </div>
-  <?php endif; ?>
-
-  <div class="mk-sec-head" style="margin-top:40px"><h2 id="byprod-h">Bottle by bottle</h2></div>
-  <div class="ig-products" aria-labelledby="byprod-h">
-  <?php foreach ($order as $sku): $f = supplement_facts($sku); $p = $live[$sku] ?? null; ?>
-    <article class="ig-product" id="<?= esc(strtolower($f['name'])) ?>">
-      <div class="ig-product-head">
-        <div><h3><?= esc($f['name']) ?></h3><p class="ig-line"><?= esc($f['line']) ?> &middot; <?= esc($f['count']) ?>, <?= (int)$f['servings'] ?> servings</p><?= claims_html($f) ?></div>
-        <?php if ($p): ?><a class="btn" href="/m/product.php?id=<?= (int)$p['product_id'] ?>">See <?= esc($f['name']) ?></a><?php endif; ?>
-      </div>
-      <?= highlights_html($sku, 3) ?>
-      <details class="ig-more"><summary>Supplement Facts and every ingredient</summary>
-        <div class="pd-facts-grid"><div><?= facts_panel_html($f) ?></div><div><?= ingredient_guide_html($sku) ?></div></div>
-      </details>
-    </article>
-  <?php endforeach; ?>
+  <p class="ic-count" id="icCount" aria-live="polite"></p>
+  <div class="ic-grid" id="icGrid">
+    <?php foreach ($entries as $e) echo $card($e); ?>
   </div>
+  <p class="ic-none" id="icNone" hidden>No ingredient matches those filters.</p>
   <p class="pd-fda">†These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease. Ask your doctor before starting any supplement if you take medication, are pregnant or nursing, or have a medical condition.</p>
 </div></section>
+
+<section class="ic-faq"><div class="wrap story-wrap">
+  <p class="eyebrow">Questions people ask about ingredients</p>
+  <h2 class="h2">Straight answers</h2>
+  <div class="ig" style="margin-top:16px">
+    <details class="ig-item"><summary><span>Why do you print the amount of every active ingredient?</span></summary><div class="ig-body"><p>Because a dose is the difference between an ingredient and a decoration. Every active in the six newer formulas is listed with its own amount; the three older formulas carry a small proprietary blend as printed on their labels, and we show that too, with every component named.</p></div></details>
+    <details class="ig-item"><summary><span>What does the † mean?</span></summary><div class="ig-body"><p>It marks a sentence about what an ingredient supports in the body. The FDA has not evaluated it, and no Upward product is meant to diagnose, treat, cure or prevent a disease. We use it exactly as the label does.</p></div></details>
+    <details class="ig-item"><summary><span>Why 2,000 FU of nattokinase?</span></summary><div class="ig-body"><p>Fibrinolytic units are how nattokinase activity is measured, and 2,000 FU a day is the amount most published studies used. CardioFlow gives that in two capsules. Because it supports normal blood flow, ask your doctor first if you take a blood thinner, aspirin or an antiplatelet medicine.</p></div></details>
+    <details class="ig-item"><summary><span>Are the capsules vegetarian?</span></summary><div class="ig-body"><p>PressBalance, CardioFlow, GlucoseMax, CellifeIQ, PrimeMax and UroBalance use hypromellose (plant) capsules. MaxDetox and OnFire use gelatin (bovine) capsules. Thrive is a tablet with a vegetable coating.</p></div></details>
+    <details class="ig-item"><summary><span>Can I take two Upward products together?</span></summary><div class="ig-body"><p>Most people combine them without trouble, and the routine savings exist for that reason. MaxDetox is a short cleanse, not a daily product. If you take medication, especially for blood pressure, blood sugar or blood clotting, show your doctor the Supplement Facts of each product first; they are all on this site.</p></div></details>
+    <details class="ig-item"><summary><span>Where are the lab reports?</span></summary><div class="ig-body"><p>On the <a href="/m/quality.php">Quality page</a>, published batch by batch as they come in. Where a report is not yet listed, the label is the record and nothing else is claimed.</p></div></details>
+  </div>
+</div></section>
+
+<section class="ic-bottles"><div class="wrap">
+  <div class="mk-sec-head"><h2>The nine bottles</h2><a href="/m/shop.php">Shop all <span aria-hidden="true">&rsaquo;</span></a></div>
+  <div class="mk-grid">
+    <?php foreach ($skuOrder as $s): $p = $live[$s] ?? null; if ($p) pcard($p); ?><?php endforeach; ?>
+  </div>
+</div></section>
+
+<section class="ic-checks"><div class="wrap">
+  <h2 class="h2" style="text-align:center">Upward checks the boxes</h2>
+  <ul class="ic-check-list">
+    <li><b>The full label up front</b><span>Every ingredient, dose and warning beside the price.</span></li>
+    <li><b>Working doses</b><span>Each active at the amount the research used, printed.</span></li>
+    <li><b><?= money_back_days() > 0 ? (int)money_back_days().'-day money-back' : 'Money-back guarantee' ?></b><span>Not right for you? We refund the product.</span></li>
+    <li><b>One bottle, one job</b><span>Nine focused formulas instead of one kitchen sink.</span></li>
+  </ul>
+</div></section>
+
+<script>
+(function(){
+  var f={sku:'',cat:'',letter:''};var cards=[].slice.call(document.querySelectorAll('.ic-card'));var count=document.getElementById('icCount');var none=document.getElementById('icNone');
+  function apply(){var n=0;cards.forEach(function(c){var ok=true;if(f.sku&&(' '+c.getAttribute('data-skus')+' ').indexOf(' '+f.sku+' ')<0)ok=false;if(f.cat==='buzz'){if(!c.classList.contains('is-buzz'))ok=false;}else if(f.cat&&c.getAttribute('data-cat')!==f.cat)ok=false;if(f.letter&&c.getAttribute('data-letter')!==f.letter)ok=false;c.hidden=!ok;if(ok)n++;});count.textContent=n+' of '+cards.length+' ingredients';none.hidden=n>0;}
+  document.getElementById('icFilters').addEventListener('click',function(e){var b=e.target.closest('[data-f]');if(!b)return;var k=b.getAttribute('data-f');f[k]=b.getAttribute('data-v')||'';[].forEach.call(b.parentNode.querySelectorAll('[data-f]'),function(x){x.classList.toggle('on',x===b);});apply();});
+  var h=location.hash.replace('#','');if(h){var el=document.getElementById(h);if(el){el.classList.add('is-hit');setTimeout(function(){el.scrollIntoView({block:'center'});},50);}}
+  apply();
+})();
+</script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

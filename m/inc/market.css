@@ -30,7 +30,7 @@ body{background:#fff;color:var(--ink);font-size:16px}
 
 /* ---------- header: green band with search, region, account, bag ---------- */
 header.mk-head{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1px solid var(--line);backdrop-filter:none;-webkit-backdrop-filter:none}
-.mk-band{background:#d2a74d}
+.mk-band{background:#e4c272}
 .mk-bar{display:flex;align-items:center;gap:24px;height:86px}
 .mk-logo{color:var(--ink);gap:10px;flex:none}
 .mk-logo .sunburst{color:var(--gold);width:38px;height:38px}
@@ -427,11 +427,54 @@ footer .footer-tag,footer .footer-company{color:var(--muted)}
 .mk-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:22px 0 6px}
 .mk-nums div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:2px}
 .mk-nums b{font-family:var(--font-display);font-size:1.7rem;line-height:1.1;color:var(--ink)}.mk-nums span{color:var(--muted);font-size:.9rem}
-.mk-buzz-row{display:flex;flex-wrap:wrap;gap:10px}
-.mk-buzz-chip{display:inline-flex;flex-direction:column;gap:2px;border:1px solid var(--gold);background:#fff;border-radius:12px;padding:10px 14px;color:var(--ink);min-width:150px}
-.mk-buzz-chip b{font-size:.95rem}.mk-buzz-chip span{font-size:.8rem;color:var(--muted)}.mk-buzz-chip:hover{background:var(--t-gold)}
 .rv-filter{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}.rv-filter a{border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:700;color:var(--ink);background:#fff}.rv-filter a.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
 .rv-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}.rv-card h3{margin:6px 0 4px;font-size:1.05rem}.rv-card p{margin:0 0 10px;color:#39413c;line-height:1.55}
 .rv-card footer{font-size:.85rem;color:var(--muted)}.rv-card footer a{color:var(--link)}.rv-verified{background:var(--t-gold);color:var(--gold-d);border-radius:999px;padding:2px 8px;font-weight:700;font-size:.75rem}
 .bp-plain{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:12px}.bp-plain li{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;line-height:1.55;color:#39413c}.bp-plain b{color:var(--ink)}.bp-plain a{color:var(--link);text-decoration:underline}
+/* ---------- the ingredient band (dark) and the ingredient marks ---------- */
+.mk-buzz{background:var(--ink);color:#f3ebdc;border-radius:18px;padding:40px 40px 36px;margin-top:34px}
+.mk-buzz-in{display:grid;grid-template-columns:1.05fr 1.4fr;gap:36px;align-items:center}
+.mk-buzz-head .eyebrow{color:var(--gold)}.mk-buzz-head h2{font-family:var(--font-display);font-weight:600;letter-spacing:-.015em;font-size:clamp(1.6rem,2.6vw,2.2rem);color:#fff;margin:4px 0 10px}
+.mk-buzz-head p{color:#cbbfa6;margin:0;line-height:1.55}.mk-buzz-head a{color:var(--gold);font-weight:700;text-decoration:underline}
+.mk-buzz-row{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.mk-buzz-chip{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 14px;color:#fff;transition:.2s}
+.mk-buzz-chip:hover{background:rgba(255,255,255,.12);border-color:var(--gold)}
+.mk-buzz-chip b{display:block;font-size:.95rem}.mk-buzz-chip small{display:block;color:#cbbfa6;font-size:.78rem}
+.mk-buzz .ing-ic{background:rgba(255,255,255,.08);color:var(--gold)}
+@media (max-width:900px){.mk-buzz{padding:26px 20px}.mk-buzz-in{grid-template-columns:1fr}.mk-buzz-row{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.mk-buzz-row{grid-template-columns:1fr}}
+.ing-ic{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--t-gold);color:var(--gold-d);flex:none;overflow:hidden}
+.ing-ic svg{width:66%;height:66%}.ing-ic.is-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.hl-card .ing-ic{width:52px;height:52px;margin-bottom:4px}
+/* ---------- the ingredient guide page ---------- */
+.ic-hero{background:var(--ink);color:#f3ebdc;padding:70px 0 54px;position:relative;overflow:hidden}
+.ic-hero::after{content:"";position:absolute;right:-120px;top:-120px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(184,134,43,.35),rgba(184,134,43,0) 70%)}
+.ic-kicker{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;font-size:.78rem;color:var(--gold);margin:0 0 14px}
+.ic-hero h1{font-family:var(--font-display);font-weight:600;letter-spacing:-.02em;font-size:clamp(2.2rem,4.4vw,3.6rem);line-height:1.05;color:#fff;max-width:14ch;margin:0 0 16px}
+.ic-sub{max-width:42rem;color:#cbbfa6;font-size:1.08rem;line-height:1.6;margin:0 0 30px}
+.ic-hero-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;max-width:760px}
+.ic-hero-nums div{border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:14px 16px}.ic-hero-nums b{display:block;font-family:var(--font-display);font-size:1.9rem;color:var(--gold);line-height:1}.ic-hero-nums span{font-size:.85rem;color:#cbbfa6}
+.ic-wrap{background:var(--bone);padding:34px 0 44px}
+.ic-filters{display:grid;gap:10px;margin-bottom:14px}.ic-row{display:flex;flex-wrap:wrap;gap:8px}
+.ic-pill{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer}.ic-pill.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ic-az{gap:4px}.ic-az-b{border:0;background:transparent;color:var(--gold-d);font:inherit;font-weight:800;font-size:.9rem;padding:6px 8px;border-radius:8px;cursor:pointer}.ic-az-b.on{background:var(--ink);color:#fff}
+.ic-count{margin:0 0 14px;color:var(--muted);font-size:.9rem}
+.ic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.ic-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 18px 14px;display:flex;flex-direction:column;gap:6px}
+.ic-card.is-buzz{border-color:var(--gold)}.ic-card.is-hit{box-shadow:0 0 0 3px var(--gold)}
+.ic-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px}.ic-top .ing-ic{width:72px;height:72px}
+.ic-tag{background:var(--t-gold);color:var(--gold-d);font-size:.72rem;font-weight:800;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.ic-card h3{margin:0;font-size:1.12rem;font-family:var(--font-display);font-weight:600}.ic-form{margin:-2px 0 0;font-size:.82rem;color:var(--muted)}
+.ic-why{margin:4px 0 2px;color:var(--ink);font-weight:600;line-height:1.5;font-size:.95rem}
+.ic-amt{margin:6px 0 0;padding:10px 0 0;border-top:1px solid var(--line);display:grid;gap:4px}.ic-amt div{display:flex;justify-content:space-between;gap:10px;font-size:.9rem}
+.ic-amt dt a{color:var(--link);font-weight:700}.ic-amt dd{margin:0;text-align:right;font-weight:800;color:var(--gold-d)}.ic-amt dd small{display:block;font-weight:600;color:var(--muted);font-size:.78rem}
+.ic-more{margin-top:auto;padding-top:8px}.ic-more summary{cursor:pointer;color:var(--gold-d);font-weight:700;font-size:.9rem;list-style:none}.ic-more summary::-webkit-details-marker{display:none}
+.ic-more summary::before{content:"+";display:inline-block;width:18px;height:18px;line-height:17px;text-align:center;border:1.5px solid var(--gold-d);border-radius:50%;margin-right:8px;font-weight:800}
+.ic-more[open] summary::before{content:"–"}.ic-more p{margin:10px 0 0;font-size:.92rem;line-height:1.55;color:#39413c}
+.ic-none{color:var(--muted)}
+.ic-faq{background:#fff;padding:52px 0}
+.ic-bottles{background:var(--bone);padding:44px 0}
+.ic-checks{background:var(--ink);color:#f3ebdc;padding:52px 0}.ic-checks .h2{color:#fff}
+.ic-check-list{list-style:none;padding:0;margin:26px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;max-width:1000px}
+.ic-check-list li{border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:18px}.ic-check-list b{display:block;color:var(--gold);margin-bottom:4px}.ic-check-list span{color:#cbbfa6;font-size:.92rem;line-height:1.5}

@@ -18,7 +18,7 @@ if ($story): ?>
   $__founder = content_page('founder-note');
 ?>
 <div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1>One bottle for the thing you are actually worried about.</h1>
-  <p class="pagehead-lead">Upward is an American wellness company in Irving, Texas. We make nine focused supplements, print the whole label beside the price, and pay the people who share them.</p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
+  <p class="pagehead-lead">Upward is an American wellness company in Irving, Texas. We make focused supplements, one job each, print the whole label beside the price, and pay the people who share them.</p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
 
 <section><div class="wrap story-wrap">
   <p class="eyebrow">Why we exist</p>
@@ -31,7 +31,7 @@ if ($story): ?>
   <div class="story-cols">
     <div class="story-col"><h3>The label is the proof</h3><p>Every ingredient, its amount per serving, the directions and the warnings are on each product page, the way they are printed on the bottle. Batch lab reports are published on the <a href="/m/quality.php">Quality page</a> as they come in. We do not use words like &ldquo;clinically proven&rdquo; unless we can show you the study.</p></div>
     <div class="story-col"><h3>One bottle, one job</h3><p>Nattokinase and aged garlic for the heart. Dihydroberberine and gymnema for blood sugar. Glutathione, NAC and NMN for cells. Tongkat ali and ashwagandha for men. You can read what each one is and why it is there in the <a href="/m/ingredients.php">ingredient guide</a>.</p></div>
-    <div class="story-col"><h3>People, not ads</h3><p>We do not pay celebrities. The people who recommend Upward are <?= $__partners > 0 ? number_format($__partners) : 'the' ?> Brand Partners who take the products themselves, and they earn when they share them. Since <?= (int)$__since ?>, <?= $__orders > 0 ? number_format($__orders).' orders have' : 'our orders have' ?> gone to their customers, friends and families.</p></div>
+    <div class="story-col"><h3>People, not ads</h3><p>We do not pay celebrities. The people who recommend Upward take the products themselves and earn when they share them. Since <?= (int)$__since ?>, <?= $__orders > 0 ? number_format($__orders).'+ orders have' : 'our orders have' ?> gone to customers who heard about it from someone they know.</p></div>
   </div>
 </div></section>
 

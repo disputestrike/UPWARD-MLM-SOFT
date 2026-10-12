@@ -52,18 +52,20 @@ $sections = (array)($art['sections'] ?? []);
 $faq = (array)($art['faq'] ?? []);
 $reviewed = trim((string)ops_value('learn.reviewed_by', ''));   /* "Jane Doe, PharmD" once a reviewer signs off; empty shows nothing */
 require_once __DIR__.'/inc/header.php';
-$ld = ['@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $art['title'], 'description' => $art['summary'], 'author' => ['@type' => 'Organization', 'name' => 'Upward'], 'publisher' => ['@type' => 'Organization', 'name' => 'Upward'], 'mainEntityOfPage' => canonical_base_url().learn_url($art['slug'])];
+$updated = learn_updated($art['slug']);
+$ld = ['@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $art['title'], 'description' => $art['summary'], 'author' => ['@type' => 'Organization', 'name' => 'Upward'], 'publisher' => ['@type' => 'Organization', 'name' => 'Upward'], 'dateModified' => date('c', $updated), 'datePublished' => date('c', $updated), 'mainEntityOfPage' => canonical_base_url().learn_url($art['slug'])];
 if ($faq) $ldFaq = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(static fn($q) => ['@type' => 'Question', 'name' => $q['q'], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $q['a']]], $faq)];
 ?>
 <script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script>
 <?php if (!empty($ldFaq)): ?><script type="application/ld+json"><?= json_encode($ldFaq, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script><?php endif; ?>
+<?= breadcrumb_ld(['Home' => '/m/index.php', 'Learn' => '/m/learn.php', $art['title'] => learn_url($art['slug'])]) ?>
 
 <div class="pagehead learn-head"><div class="wrap"><div>
   <div class="crumb"><a href="/m/index.php">Home</a> / <a href="/m/learn.php">Learn</a> / <?= esc($art['title']) ?></div>
   <?php if (!empty($art['kicker'])): ?><p class="eyebrow"><?= esc($art['kicker']) ?></p><?php endif; ?>
   <h1><?= esc($art['title']) ?></h1>
   <p class="pagehead-lead"><?= esc($art['summary']) ?></p>
-  <?php if ($reviewed !== ''): ?><p class="learn-reviewed">Reviewed by <?= esc($reviewed) ?></p><?php endif; ?>
+  <p class="learn-meta">By the Upward label team &middot; Updated <?= esc(date('F Y', $updated)) ?><?= $reviewed !== '' ? ' &middot; Reviewed by '.esc($reviewed) : '' ?></p>
 </div><?php if ($ing): ?><div class="learn-mark"><?= ingredient_icon_html((string)$art['ingredient'], $art['title'], 120) ?></div><?php elseif ($goalEntry): ?><div class="learn-bottle"><img src="<?= esc(product_lineup_art($goalEntry, 'pack') ?: product_lineup_art($goalEntry)) ?>" alt="<?= esc($goalEntry['name']) ?>" width="600" height="600"></div><?php endif; ?></div></div>
 
 <section class="learn-body"><div class="wrap learn-cols">
@@ -120,7 +122,7 @@ if ($faq) $ldFaq = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'm
     <div class="learn-side-card">
       <p class="eyebrow">More to read</p>
       <ul class="learn-side-list">
-        <?php foreach (array_slice(array_filter(learn_index()['ingredient'], static fn($x) => $x['slug'] !== $art['slug']), 0, 6) as $x): ?><li><a href="<?= esc(learn_url($x['slug'])) ?>"><?= esc($x['title']) ?></a></li><?php endforeach; ?>
+        <?php foreach (learn_related($art, 6) as $x): ?><li><a href="<?= esc(learn_url($x['slug'])) ?>"><?= esc($x['title']) ?></a></li><?php endforeach; ?>
         <li><a href="/m/learn.php">All articles</a></li>
       </ul>
     </div>

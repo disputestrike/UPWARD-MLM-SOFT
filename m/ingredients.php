@@ -63,8 +63,8 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
   <div class="wrap">
     <p class="ic-kicker">On the label. On the record.</p>
     <h1>Every ingredient, at the dose that is printed.</h1>
-    <p class="ic-sub"><?= (int)$count ?> ingredients across nine bottles. For each one: what it is, how much is in a serving, and why it is there. The amounts come from the Supplement Facts panels on the labels, word for word.</p>
-    <div class="ic-hero-nums"><div><b><?= (int)$count ?></b><span>ingredients</span></div><div><b>9</b><span>bottles, one job each</span></div><div><b><?= count($buzzFirst) ?></b><span>that people are asking about</span></div><div><b><?= count(array_filter(facts_all(), static fn($f) => !array_filter($f['rows'], static fn($r) => !empty($r['parts'])))) ?></b><span>bottles with every active dosed on its own line</span></div></div>
+    <p class="ic-sub"><?= (int)$count ?> ingredients across the line. For each one: what it is, how much is in a serving, and why it is there. The amounts come from the Supplement Facts panels on the labels, word for word.</p>
+    <div class="ic-hero-nums"><div><b><?= (int)$count ?></b><span>ingredients</span></div><div><b>1</b><span>job per bottle</span></div><div><b><?= count($buzzFirst) ?></b><span>that people are asking about</span></div><div><b><?= count(array_filter(facts_all(), static fn($f) => !array_filter($f['rows'], static fn($r) => !empty($r['parts'])))) ?></b><span>bottles with every active dosed on its own line</span></div></div>
   </div>
 </section>
 
@@ -106,7 +106,7 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
 </div></section>
 
 <section class="ic-bottles"><div class="wrap">
-  <div class="mk-sec-head"><h2>The nine bottles</h2><a href="/m/shop.php">Shop all <span aria-hidden="true">&rsaquo;</span></a></div>
+  <div class="mk-sec-head"><h2>The bottles</h2><a href="/m/shop.php">Shop all <span aria-hidden="true">&rsaquo;</span></a></div>
   <div class="mk-grid">
     <?php foreach ($skuOrder as $s): $p = $live[$s] ?? null; if ($p) pcard($p); ?><?php endforeach; ?>
   </div>
@@ -118,7 +118,7 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
     <li><b>The full label up front</b><span>Every ingredient, dose and warning beside the price.</span></li>
     <li><b>Working doses</b><span>Each active at the amount the research used, printed.</span></li>
     <li><b><?= money_back_days() > 0 ? (int)money_back_days().'-day money-back' : 'Money-back guarantee' ?></b><span>Not right for you? We refund the product.</span></li>
-    <li><b>One bottle, one job</b><span>Nine focused formulas instead of one kitchen sink.</span></li>
+    <li><b>One bottle, one job</b><span>Focused formulas instead of one kitchen sink.</span></li>
   </ul>
 </div></section>
 

@@ -182,3 +182,27 @@ function claims_html(array $f): string {
     foreach ($f['claims'] as $c) $h .= '<li>'.$e($c).'<sup>†</sup></li>';
     return $h.'</ul>';
 }
+
+/* Products that share a headline ingredient with this one (CoQ10 ties PressBalance to CardioFlow, zinc ties
+   PrimeMax to CellifeIQ); when nothing is shared, the next bottles in the line. Live rows only. */
+function related_products(string $sku, int $max = 3): array {
+    $mine = array_map(static fn($h) => $h['key'], product_highlights($sku, 6));
+    $live = []; foreach (products(" where product_name<>'' and status<>'0' and price>0 ") as $p) { $s = facts_sku($p); if ($s !== '' && $s !== $sku) $live[$s] = $p; }
+    $scored = [];
+    foreach ($live as $s => $p) {
+        $theirs = array_map(static fn($h) => $h['key'], product_highlights($s, 6));
+        $scored[$s] = count(array_intersect($mine, $theirs));
+    }
+    arsort($scored);
+    $out = [];
+    foreach ($scored as $s => $score) { if ($score > 0) $out[] = $live[$s]; if (count($out) >= $max) break; }
+    if (count($out) < $max) foreach (product_lineup() as $e) { if (count($out) >= $max) break; if (isset($live[$e['sku']]) && !in_array($live[$e['sku']], $out, true)) $out[] = $live[$e['sku']]; }
+    return $out;
+}
+
+/* BreadcrumbList structured data from [label => url] pairs. */
+function breadcrumb_ld(array $trail): string {
+    $base = canonical_base_url(); $items = []; $i = 1;
+    foreach ($trail as $label => $url) $items[] = ['@type' => 'ListItem', 'position' => $i++, 'name' => $label, 'item' => $base.$url];
+    return '<script type="application/ld+json">'.json_encode(['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => $items], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE).'</script>';
+}

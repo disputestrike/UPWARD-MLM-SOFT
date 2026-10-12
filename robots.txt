@@ -36,3 +36,17 @@ Disallow: /userpanel/
 Disallow: /franchisepanel/
 
 Sitemap: https://upwardint.com/m/sitemap.php
+
+# AI search discovery and user-triggered retrieval are welcome on the public pages.
+User-agent: OAI-SearchBot
+Allow: /
+User-agent: ChatGPT-User
+Allow: /
+User-agent: PerplexityBot
+Allow: /
+User-agent: Perplexity-User
+Allow: /
+User-agent: Claude-SearchBot
+Allow: /
+User-agent: Claude-User
+Allow: /

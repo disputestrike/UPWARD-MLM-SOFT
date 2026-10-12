@@ -43,7 +43,8 @@ $check = static function (string $who, string $jar, string $path, array $okStatu
     [$status, $body, $loc] = crawl_get($base.$path, $jar);
     $bad = '';
     if (!in_array($status, $okStatus, true)) $bad = 'HTTP '.$status.($loc !== '' ? ' -> '.$loc : '');
-    elseif (preg_match('/(Fatal error: |Uncaught [A-Z]|Parse error: |Warning: |Notice: |Deprecated: |Stack trace:)/', $body, $m)) $bad = 'page shows "'.$m[1].'"';
+    /* PHP's own error lines carry a file and a line number; a label that says "Notice:" does not */
+    elseif (preg_match('/((?:Fatal error|Parse error|Warning|Notice|Deprecated): .{0,300}? in \/[^ ]+ on line \d+|Uncaught [A-Z][A-Za-z]*(?:Error|Exception)|Stack trace:)/', $body, $m)) $bad = 'page shows "'.substr($m[1], 0, 80).'"';
     elseif ($status === 200 && stripos($body, '</html>') === false && stripos($body, 'text/csv') === false && strlen($body) < 40) $bad = 'empty page';
     if ($bad !== '') $problems[] = sprintf('%-9s %-48s %s', $who, $path, $bad);
 };
@@ -76,6 +77,8 @@ if (is_file($learnSeed)) { foreach (array_keys((array)require $learnSeed) as $sl
 $check('public', $jars['anon'], '/m/learn.php?topic=no-such-article', [404]);
 $check('public', $jars['anon'], '/m/r.php?u=UP1001', [302, 303]);
 $check('public', $jars['anon'], '/m/sitemap.php');
+$check('public', $jars['anon'], '/llms.txt');
+$check('public', $jars['anon'], '/llms-full.txt');
 /* a bag for checkout */
 crawl_get($base.'/m/add.php?id=9101&qty=2', $jars['anon']);
 $check('public', $jars['anon'], '/m/cart.php');

@@ -32,7 +32,7 @@ $__canonQuery = '';
 $__canonKey = $__canonKeys[basename($__canonPath)] ?? '';
 if ($__canonKey !== '' && is_string($_GET[$__canonKey] ?? null) && $_GET[$__canonKey] !== '') $__canonQuery = '?'.http_build_query([$__canonKey => $_GET[$__canonKey]]);
 $__canonical = ($__base !== '' ? $__base : 'https://upward.invalid').$__canonPath.$__canonQuery;
-$__desc = isset($PDESC) ? $PDESC : 'Upward makes nine focused supplements, one job each, to one standard in every country.';
+$__desc = isset($PDESC) ? $PDESC : 'Focused supplements, one job each, with the whole label beside the price. From $1 a day.';
 ?>
 <meta name="description" content="<?= esc($__desc) ?>">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -42,7 +42,7 @@ $__desc = isset($PDESC) ? $PDESC : 'Upward makes nine focused supplements, one j
    keep their own photo; everything else shows the Upward brand card. */
 $__ogPath = !empty($OG_IMAGE) ? (string)$OG_IMAGE : ((($ACTIVE ?? '') === 'challenges' || strncmp(basename((string)parse_url($__path, PHP_URL_PATH)), 'challenge', 9) === 0) ? '/m/assets/challenge-accountability-hero.webp' : '/m/assets/og-upward.png');
 $__ogUrl = preg_match('~^https?://~i', $__ogPath) ? $__ogPath : $__scheme.'://'.$__host.$__ogPath; ?>
-<meta property="og:image" content="<?= esc($__ogUrl) ?>"><meta property="og:image:alt" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: nine supplements, one job each') ?>">
+<meta property="og:image" content="<?= esc($__ogUrl) ?>"><meta property="og:image:alt" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: focused supplements, one job each') ?>">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,wght@0,400;0,600;0,700;0,800;1,700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">

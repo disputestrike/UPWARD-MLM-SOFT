@@ -1,7 +1,7 @@
 <?php
 $ACTIVE = 'home';
 $PTITLE = 'Supplements for Everyday Wellness';
-$PDESC = 'Upward makes nine focused supplements: PressBalance, GlucoseMax, CardioFlow, CellifeIQ, UroBalance, PrimeMax, MaxDetox, Thrive and OnFire. One job each, one standard in every country.';
+$PDESC = 'Focused supplements for blood pressure, blood sugar, heart, cells, urinary comfort, men\'s vitality, cleansing, daily nutrition and energy. One job each, the whole label beside the price, from $1 a day.';
 require_once __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/reviews.php';
 require_once __DIR__.'/inc/content.php';
@@ -64,7 +64,7 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
         foreach (glob(__DIR__.'/assets/people/hero-*.webp') ?: [] as $f) $scenes[] = ['/m/assets/people/'.basename($f).'?v='.(int)@filemtime($f), 'Upward in daily life'];
         if (count($scenes) < 2) foreach (['home-hero' => 'A woman in her kitchen in the morning', 'story-hero' => 'Two friends talking over coffee at a kitchen table', 'challenge' => 'A group walking together in the morning', 'partners' => 'A woman on a call at a cafe table'] as $slug => $alt) { $u = people_photo($slug); if ($u !== '') $scenes[] = [$u, $alt]; }
         $heroProducts = array_values(array_filter($live, static fn($x) => $x['facts'] !== null && product_lineup_art($x['entry'], 'pack') !== ''));
-        if (!$scenes && $lineupArt !== '') $scenes[] = [$lineupArt, 'The nine Upward supplements']; ?>
+        if (!$scenes && $lineupArt !== '') $scenes[] = [$lineupArt, 'The Upward line']; ?>
       <div class="hero-photo hero-scenes" id="heroScenes">
         <?php foreach ($scenes as $i => [$u, $alt]): ?><img src="<?= esc($u) ?>" alt="<?= esc($alt) ?>" width="1536" height="1024"<?= $i === 0 ? ' class="on" fetchpriority="high"' : ' loading="lazy"' ?>><?php endforeach; ?>
         <?php if (count($scenes) > 1): ?><div class="hero-dots" aria-label="Scenes"><?php foreach ($scenes as $i => $sc): ?><button type="button" aria-label="Scene <?= $i + 1 ?>"<?= $i === 0 ? ' class="on"' : '' ?>></button><?php endforeach; ?></div><?php endif; ?>
@@ -101,12 +101,12 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
   <!-- 2. the dark strip: the people behind it, and the nine bottles -->
   <section class="band band-dark band-strip" aria-labelledby="strip-h">
     <div class="wrap">
-      <h2 id="strip-h"><?= $n['partners'] >= 100 ? 'The routine behind '.number_format($n['partners']).' Brand Partners.' : 'The routine behind the people who share it.' ?></h2>
-      <p class="band-sub"><?= $n['orders'] >= 100 ? number_format($n['orders']).'+ orders'.($n['since'] > 0 ? ' since '.(int)$n['since'] : '').' &middot; ' : '' ?>nine formulas &middot; one job each</p>
+      <h2 id="strip-h"><?= $n['orders'] >= 100 ? 'The routine behind '.number_format($n['orders']).'+ orders.' : 'The routine behind the people who take it.' ?></h2>
+      <p class="band-sub"><?= $n['since'] > 0 && $n['orders'] >= 100 ? 'Shipping since '.(int)$n['since'].' &middot; ' : '' ?>one bottle, one job &middot; the whole label beside the price</p>
     </div>
     <div class="strip-wrap">
     <div class="strip-nav" aria-hidden="true"><button type="button" data-dir="-1" aria-label="Previous">&larr;</button><button type="button" data-dir="1" aria-label="Next">&rarr;</button></div>
-    <div class="strip-scroll" id="bestsellers" aria-label="The nine bottles">
+    <div class="strip-scroll" id="bestsellers" aria-label="The line">
       <?php foreach ($live as $x): $row = $x['row']; $goal = product_goal($row); $ph = pphoto($row); ?>
       <a class="strip-card" href="/m/product.php?id=<?= (int)$row['product_id'] ?>">
         <img src="<?= esc($ph) ?>" alt="<?= esc($row['product_name']) ?>" width="400" height="400" loading="lazy">
@@ -151,9 +151,9 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
   <!-- 4. the numbers -->
   <section class="band band-white band-nums" aria-label="Upward in numbers">
     <div class="wrap"><ul class="nums-row">
-      <?php if ($n['partners'] >= 100): ?><li><b><?= number_format($n['partners']) ?>+</b><span>Brand Partners</span></li><?php endif; ?>
-      <?php if ($n['orders'] >= 100): ?><li><b><?= number_format($n['orders']) ?>+</b><span>orders<?= $n['since'] > 0 ? ' since '.(int)$n['since'] : '' ?></span></li><?php endif; ?>
-      <li><b><?= (int)$n['formulas'] ?></b><span>focused formulas</span></li>
+      <?php if ($n['orders'] >= 100): ?><li><b><?= number_format($n['orders']) ?>+</b><span>orders shipped<?= $n['since'] > 0 ? ' since '.(int)$n['since'] : '' ?></span></li><?php endif; ?>
+      <?php if ($n['customers'] >= 100): ?><li><b><?= number_format($n['customers']) ?>+</b><span>customers</span></li><?php endif; ?>
+      <?php if ($mbDays > 0): ?><li><b><?= (int)$mbDays ?></b><span>day money-back guarantee</span></li><?php endif; ?>
       <li><b><?= count(array_filter(ingredients_all(), static fn($e) => true)) ?></b><span>ingredients, every dose printed</span></li>
       <?php if ($minDay > 0): ?><li><b>from <?= esc(money_in($minDay, $cur)) ?></b><span>a day</span></li><?php endif; ?>
     </ul></div>
@@ -290,7 +290,7 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
   <section class="band band-dark band-story<?= $texture !== '' ? ' has-texture' : '' ?>"<?= $texture !== '' ? ' style="--tex:url(\''.esc($texture).'\')"' : '' ?> aria-labelledby="story-h">
     <div class="wrap"><div class="mk-story">
       <?php $storyImg = $storyPhoto !== '' ? $storyPhoto : ($lineupArt !== '' ? $lineupArt : '/m/assets/challenge-accountability-hero.webp'); ?>
-      <img src="<?= esc($storyImg) ?>" alt="<?= $storyPhoto !== '' ? 'Friends together after a morning walk' : 'The nine Upward supplements' ?>" width="1200" height="800" loading="lazy">
+      <img src="<?= esc($storyImg) ?>" alt="<?= $storyPhoto !== '' ? 'Friends together after a morning walk' : 'The Upward line' ?>" width="1200" height="800" loading="lazy">
       <div>
         <?php if ($founder): ?>
         <p class="eyebrow">A note from the founder</p>

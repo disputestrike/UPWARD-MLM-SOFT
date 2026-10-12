@@ -39,7 +39,7 @@ if ($__facts !== '' && !in_array($__facts, $gallery, true)) $gallery[] = $__fact
 /* Someone using it: the fourth picture. */
 $__life = product_lineup_art(product_lineup_entry($p), 'life');
 if ($__life !== '' && !in_array($__life, $gallery, true)) $gallery[] = $__life;
-$related = products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by rand() limit 4 ");
+$related = ($__rs = facts_sku($p)) !== '' ? related_products($__rs, 4) : products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id limit 4 ");
 $productNameLower = strtolower((string)$p['product_name']);
 $productFormat = (strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : 'Capsule format';
 $productCategory = trim((string)($p['category'] ?? ''));
@@ -64,6 +64,7 @@ $__sum = function_exists('reviews_summary') ? reviews_summary($p['product_id']) 
 if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'=>(string)$__sum['avg'],'reviewCount'=>(string)$__sum['count']];
 ?>
 <script type="application/ld+json"><?= json_encode($__ld, JSON_UNESCAPED_SLASHES) ?></script>
+<?= breadcrumb_ld(['Home' => '/m/index.php', 'Shop' => '/m/shop.php'] + (isset($GOAL_LABELS[product_goal($p)]) ? [$GOAL_LABELS[product_goal($p)] => '/m/shop.php?goal='.product_goal($p)] : []) + [(string)$p['product_name'] => '/m/product.php?id='.(int)$p['product_id']]) ?>
 <section class="v2-product-detail"><div class="wrap">
   <?php $__goal = product_goal($p); ?>
   <nav class="mk-crumb" aria-label="Breadcrumb"><a href="/m/index.php">Home</a><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php">Shop</a><?php if (isset($GOAL_LABELS[$__goal])): ?><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php?goal=<?= esc($__goal) ?>"><?= esc($GOAL_LABELS[$__goal]) ?></a><?php endif; ?><span aria-hidden="true">&rsaquo;</span><span><?= esc($p['product_name']) ?></span></nav>
@@ -146,6 +147,13 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
     <div><h3 class="pd-facts-sub">The back of the bottle</h3><?= facts_panel_html($__facts, 'supplement-facts') ?></div>
     <div><h3 class="pd-facts-sub">Every ingredient, explained</h3><?= ingredient_guide_html($__sku) ?><?= label_text_html($__facts) ?></div>
   </div>
+  <?php $__goalGuide = learn_for_goal(product_goal($p)); $__learnLinks = []; foreach (product_highlights($__sku, 6) as $__hl) { $__la = learn_for_ingredient($__hl['key']); if ($__la) $__learnLinks[] = $__la; } ?>
+  <?php if ($__goalGuide || $__learnLinks): ?>
+  <div class="pd-learn">
+    <?php if ($__goalGuide): ?><a class="pd-learn-guide" href="<?= esc(learn_url($__goalGuide['slug'])) ?>"><span class="eyebrow">Guide</span><b><?= esc($__goalGuide['title']) ?></b><small><?= esc($__goalGuide['summary']) ?></small></a><?php endif; ?>
+    <?php if ($__learnLinks): ?><div class="pd-learn-ings"><span class="eyebrow">Read about the ingredients</span><?php foreach ($__learnLinks as $__la): ?><a href="<?= esc(learn_url($__la['slug'])) ?>"><?= esc($__la['title']) ?> <span aria-hidden="true">&rsaquo;</span></a><?php endforeach; ?></div><?php endif; ?>
+  </div>
+  <?php endif; ?>
   <p class="pd-fda">†These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
 </div></section>
 <?php endif; ?>
@@ -176,7 +184,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 
 <?php if ($related) { ?>
 <section class="stars-band" style="padding-top:0"><div class="wrap" style="padding:56px 0">
-  <div class="sec-head"><p class="sub">You May Also Like</p><h2 class="h2">More from Upward</h2></div>
+  <div class="sec-head"><p class="sub">Build a routine</p><h2 class="h2">Bottles that go with this one</h2></div>
   <div class="row"><?php foreach ($related as $rp) pcard($rp); ?></div>
 </div></section>
 <?php } ?>

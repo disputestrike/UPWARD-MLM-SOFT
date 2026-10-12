@@ -20,10 +20,10 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
       </div>
     </form>
     <?php endif; ?>
-    <div class="fg<?= $__footerLinks ? ' fg5' : '' ?>">
+    <div class="fg fg6">
       <div>
         <div class="logo" style="margin-bottom:.6rem"><svg class="sunburst" viewBox="0 0 40 40" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="20" y1="3.5" x2="20" y2="9"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(45 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(90 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(135 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(180 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(225 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(270 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(315 20 20)"/></g><circle cx="20" cy="20" r="5.6" fill="currentColor"/></svg><span class="wordmark" style="color:var(--ink);letter-spacing:0;text-transform:none;font-size:1.4rem">Upward</span></div>
-        <p class="footer-tag">Nine focused supplements. One job each, one standard in every country.</p>
+        <p class="footer-tag">Focused supplements, one job each. The whole label beside the price, one standard in every country.</p>
         <a class="footer-start" href="/m/index.php#bestsellers">Shop the line <span aria-hidden="true">&rarr;</span></a>
         <p class="footer-company"><?= esc($__companyName) ?><?php if ($__companyAddress !== ''): ?><br><?= esc($__companyAddress) ?><?php endif; ?></p>
       </div>
@@ -42,6 +42,11 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
         <?php foreach ($GLOBALS['GOAL_LABELS'] ?? [] as $__goalKey => $__goalLabel): ?>
         <li><a href="/m/shop.php?goal=<?= esc($__goalKey) ?>"><?= esc($__goalLabel) ?></a></li>
         <?php endforeach; ?>
+      </ul></div>
+      <div><h4>Learn</h4><ul>
+        <?php foreach (learn_index()['goal'] as $__g): ?><li><a href="<?= esc(learn_url($__g['slug'])) ?>"><?= esc($__g['title']) ?></a></li><?php endforeach; ?>
+        <?php foreach (learn_index()['flagship'] as $__g): ?><li><a href="<?= esc(learn_url($__g['slug'])) ?>"><?= esc($__g['title']) ?></a></li><?php endforeach; ?>
+        <li><a href="/m/learn.php">All articles</a></li>
       </ul></div>
       <div><h4>Programs &amp; brand</h4><ul>
         <li><a href="/m/challenges.php">Free accountability challenge</a></li>

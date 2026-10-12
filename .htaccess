@@ -53,4 +53,6 @@ ErrorDocument 403 /m/404.php
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteRule ^sitemap\.xml$ /m/sitemap.php [L]
+RewriteRule ^llms\.txt$ /m/llms.php [L]
+RewriteRule ^llms-full\.txt$ /m/llms.php?full=1 [L]
 </IfModule>

@@ -58,3 +58,22 @@ function learn_index(): array {
     usort($g['ingredient'], static fn($x, $y) => strcasecmp($x['title'], $y['title']));
     return $g;
 }
+
+/* When an article last changed: the newest of its seed file and the labels it quotes. */
+function learn_updated(string $slug): int {
+    $t = 0;
+    foreach (glob(__DIR__.'/../../database/seed/learn/*.php') ?: [] as $f) { if (strpos((string)file_get_contents($f), "'".$slug."' =>") !== false) $t = max($t, (int)@filemtime($f)); }
+    return $t ?: time();
+}
+
+/* Related reading: the same section first (same kicker), then the goal guide for the bottles that carry the
+   ingredient, then the rest; never the article itself. */
+function learn_related(array $art, int $max = 6): array {
+    $all = []; foreach (learn_articles() as $slug => $a) if ($slug !== $art['slug']) $all[$slug] = $a + ['slug' => $slug];
+    $out = [];
+    if (($art['kind'] ?? '') === 'ingredient') foreach (learn_bottles_for((string)$art['ingredient']) as $b) { $g = learn_for_goal($b['entry']['goal']); if ($g && !isset($out[$g['slug']])) $out[$g['slug']] = $g; }
+    if (($art['kind'] ?? '') === 'goal') { foreach (product_lineup() as $e) if ($e['goal'] === $art['goal']) foreach (product_highlights($e['sku'], 4) as $hl) { $la = learn_for_ingredient($hl['key']); if ($la && !isset($out[$la['slug']])) $out[$la['slug']] = $la; } }
+    foreach ($all as $slug => $a) { if (count($out) >= $max) break; if (!isset($out[$slug]) && ($a['kicker'] ?? '') === ($art['kicker'] ?? '')) $out[$slug] = $a; }
+    foreach ($all as $slug => $a) { if (count($out) >= $max) break; if (!isset($out[$slug])) $out[$slug] = $a; }
+    return array_slice(array_values($out), 0, $max);
+}

@@ -9,7 +9,7 @@ require_once __DIR__.'/inc/auth.php';
 require_once __DIR__.'/inc/reviews.php';
 if(!isset($GOAL_LABELS[$goal])) $goal='';
 $PTITLE = $q!=='' ? 'Search: '.$q : ($goal!=='' ? $GOAL_LABELS[$goal].' Supplements' : 'Shop Upward Supplements');
-$PDESC = "Shop Upward's nine supplements by goal: blood pressure, blood sugar, heart, antioxidant, urinary, men's vitality, cleanse, daily nutrition and energy.".(money_back_line() === '' ? '' : ' 30-day money-back guarantee.');
+$PDESC = "Shop Upward supplements by goal: blood pressure, blood sugar, heart, antioxidant, urinary, men's vitality, cleanse, daily nutrition and energy.".(money_back_line() === '' ? '' : ' 30-day money-back guarantee.');
 $all = products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by price desc ");
 /* The launch line first in its set order, then packs, then anything else (dearest first). */
 $lineupOrder = array_flip(array_map(static fn($e) => strtolower($e['name']), product_lineup()));
@@ -74,6 +74,7 @@ require_once __DIR__.'/inc/header.php';
       <section class="mk-results" aria-labelledby="mk-results-h">
         <div class="mk-results-head">
           <h1 id="mk-results-h"><?= esc($heading) ?></h1>
+    <?php if ($goal !== '' && ($__gg = learn_for_goal($goal))): ?><p class="shop-guide">New to this? Read the guide: <a href="<?= esc(learn_url($__gg['slug'])) ?>"><?= esc($__gg['title']) ?> <span aria-hidden="true">&rsaquo;</span></a></p><?php endif; ?>
           <span><?= $resultCount === 1 ? '1 result' : (int)$resultCount.' results' ?></span>
         </div>
         <?php @include_once __DIR__.'/inc/offers.php'; if (storefront_enabled() && !pricing_partner_person() && function_exists('routine_line') && routine_line() !== ''): ?><p class="cart-save"><?= esc(routine_line()) ?></p><?php endif; ?>

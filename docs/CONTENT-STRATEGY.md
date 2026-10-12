@@ -95,6 +95,16 @@ Photo slots waiting on OpenAI credit (~$6): 109 frame-filling ingredient photos 
 - Editable without code: a published content page with slug `learn-<slug>` replaces the story on that article. A "Reviewed by" line appears once the switch `learn.reviewed_by` holds a name (Admin > Switches) after a pharmacist or dietitian signs off.
 - The free tier (Cerebras/OpenRouter) was tried for first drafts and failed on 3 of 4 batches (empty reply, 403, truncated JSON); the one batch that returned had wrong product facts (softgels, wrong bottle, wrong serving), so every article was written by hand against the label seeds.
 
+
+## Round six, 2026-10-12: SEO, AEO and the internal link graph
+
+User: "I don't see you backlinking anything to anything", "don't say 1,000 Brand Partners, say orders or users", "stop emphasising nine". Done:
+- Public copy counts orders (1,685+) and customers (402+), never partners; the partner count lives only on the Brand Partner page. No "nine" anywhere a customer reads.
+- `/llms.txt` and `/llms-full.txt` (served by `m/llms.php`, rewritten in `.htaccess`): the brand in one paragraph, every product with price and headline doses, every article, the policies; the full file carries every Supplement Facts panel and every article's text. `robots.txt` names the AI search and user-retrieval bots as allowed.
+- Structured data: BreadcrumbList on product and Learn pages (Organization, Product, Article and FAQPage were already there); Article now carries dateModified from the seed file and the page shows "By the Upward label team · Updated <month>".
+- Internal links: product page → goal guide + an article for each headline ingredient + "Bottles that go with this one" (products sharing a headline ingredient, else the line); Learn article → the goal guides for its bottles and same-section articles; shop goal filter → the goal guide; footer Learn column lists every guide and the flagship story, so every article is within two clicks of any page; the crawler checks llms files too.
+- What code cannot do: external backlinks. Those come from Brand Partners' own sites and social, directory listings (Google Business Profile, Crunchbase, LinkedIn with the same positioning), press, podcasts and reviews. The site is now the kind of thing those links can point to.
+
 ## Verdict
 
 IM8 sells trust in layers; we can build ten of their twelve layers from what is already true, and the two we can't (celebrities, clinical trial) are not what makes a $30 bottle sell. Confidence that Wave A lifts conversion versus today's page: high. Confidence it matches IM8's numbers: none, and it shouldn't claim to.

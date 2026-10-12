@@ -16,11 +16,11 @@ function brand_numbers(): array
 {
     static $n = null;
     if ($n !== null) return $n;
-    $n = ['partners' => 0, 'orders' => 0, 'since' => 0, 'formulas' => count(product_lineup())];
+    $n = ['partners' => 0, 'orders' => 0, 'customers' => 0, 'since' => 0, 'formulas' => count(product_lineup())];
     $db = db(); if (!$db) return $n;
     if ($q = @$db->query("SELECT COUNT(*) c FROM m_people WHERE account_kind='distributor' AND status='active'")) $n['partners'] = (int)($q->fetch_assoc()['c'] ?? 0);
-    if ($q = @$db->query("SELECT COUNT(*) c, MIN(YEAR(purchased_at)) y FROM m_legacy_orders")) { $r = $q->fetch_assoc(); $n['orders'] += (int)($r['c'] ?? 0); if (!empty($r['y'])) $n['since'] = (int)$r['y']; }
-    if ($q = @$db->query("SELECT COUNT(*) c, MIN(YEAR(created_at)) y FROM m_orders WHERE status NOT IN ('cancelled','failed','draft')")) { $r = $q->fetch_assoc(); $n['orders'] += (int)($r['c'] ?? 0); $y = (int)($r['y'] ?? 0); if ($y > 0 && ($n['since'] === 0 || $y < $n['since'])) $n['since'] = $y; }
+    if ($q = @$db->query("SELECT COUNT(*) c, COUNT(DISTINCT purchaser_id) b, MIN(YEAR(purchased_at)) y FROM m_legacy_orders")) { $r = $q->fetch_assoc(); $n['orders'] += (int)($r['c'] ?? 0); $n['customers'] += (int)($r['b'] ?? 0); if (!empty($r['y'])) $n['since'] = (int)$r['y']; }
+    if ($q = @$db->query("SELECT COUNT(*) c, COUNT(DISTINCT COALESCE(NULLIF(email,''), CAST(user_id AS CHAR))) b, MIN(YEAR(created_at)) y FROM m_orders WHERE status NOT IN ('cancelled','failed','draft')")) { $r = $q->fetch_assoc(); $n['orders'] += (int)($r['c'] ?? 0); $n['customers'] += (int)($r['b'] ?? 0); $y = (int)($r['y'] ?? 0); if ($y > 0 && ($n['since'] === 0 || $y < $n['since'])) $n['since'] = $y; }
     return $n;
 }
 

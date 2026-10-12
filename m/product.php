@@ -33,6 +33,9 @@ foreach (['image_2','image_3','image_4'] as $photoColumn) { $photo = trim((strin
 /* The supplied photography: the bottle is the main picture, the bottle with its box is the second. */
 $__pack = product_lineup_art(product_lineup_entry($p), 'pack');
 if ($__pack !== '' && count($gallery) === 1) $gallery[] = $__pack;
+/* The back of the bottle (the Supplement Facts panel) is always shown beside the front, as the label rules expect. */
+$__facts = product_lineup_art(product_lineup_entry($p), 'facts');
+if ($__facts !== '' && !in_array($__facts, $gallery, true)) $gallery[] = $__facts;
 $related = products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by rand() limit 4 ");
 $productNameLower = strtolower((string)$p['product_name']);
 $productFormat = (strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : 'Capsule format';

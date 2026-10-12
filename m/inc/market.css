@@ -478,3 +478,12 @@ footer .footer-tag,footer .footer-company{color:var(--muted)}
 .ic-checks{background:var(--ink);color:#f3ebdc;padding:52px 0}.ic-checks .h2{color:#fff}
 .ic-check-list{list-style:none;padding:0;margin:26px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;max-width:1000px}
 .ic-check-list li{border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:18px}.ic-check-list b{display:block;color:var(--gold);margin-bottom:4px}.ic-check-list span{color:#cbbfa6;font-size:.92rem;line-height:1.5}
+/* the ingredient marks in colour: each family on its own tint */
+.ing-ic.is-bulb{background:#f4ead6;color:#8a6420}.ing-ic.is-flower{background:#fbdde6;color:#b4245c}.ing-ic.is-leaf{background:#dff0d8;color:#2f6b2b}
+.ing-ic.is-root{background:#f6e1cf;color:#a64b1f}.ing-ic.is-berry{background:#eadaf3;color:#6a2c8f}.ing-ic.is-seed{background:#f1e9d3;color:#7d6327}
+.ing-ic.is-bark{background:#eadccb;color:#6b4a2b}.ing-ic.is-mineral{background:#e1e7ee;color:#3d4e63}.ing-ic.is-sun{background:#fff0bf;color:#c48a00}
+.ing-ic.is-capsule{background:#fde6d4;color:#c2541f}.ing-ic.is-molecule{background:#d9ecf6;color:#1f6a8f}.ing-ic.is-drop{background:#fdf2cc;color:#b58a00}
+.ing-ic.is-algae{background:#d4eee7;color:#0f6b5c}.ing-ic.is-mushroom{background:#efe3d2;color:#7a4b21}.ing-ic.is-sprout{background:#e2f3d1;color:#3b7a1e}
+.ing-ic.is-citrus{background:#ffeec4;color:#c77a00}.ing-ic.is-walnut{background:#efe0cf;color:#6e3f1a}.ing-ic.is-apple{background:#fde0da;color:#b7281c}.ing-ic.is-probiotic{background:#e5e3f8;color:#4b3fa6}
+.ing-ic svg path,.ing-ic svg circle,.ing-ic svg rect{fill:currentColor;fill-opacity:.12}
+.mk-buzz .ing-ic{background:rgba(255,255,255,.1)}

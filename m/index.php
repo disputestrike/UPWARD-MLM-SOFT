@@ -76,6 +76,8 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
       <h2 id="strip-h"><?= $n['partners'] >= 100 ? 'The routine behind '.number_format($n['partners']).' Brand Partners.' : 'The routine behind the people who share it.' ?></h2>
       <p class="band-sub"><?= $n['orders'] >= 100 ? number_format($n['orders']).'+ orders'.($n['since'] > 0 ? ' since '.(int)$n['since'] : '').' &middot; ' : '' ?>nine formulas &middot; one job each</p>
     </div>
+    <div class="strip-wrap">
+    <div class="strip-nav" aria-hidden="true"><button type="button" data-dir="-1" aria-label="Previous">&larr;</button><button type="button" data-dir="1" aria-label="Next">&rarr;</button></div>
     <div class="strip-scroll" id="bestsellers" aria-label="The nine bottles">
       <?php foreach ($live as $x): $row = $x['row']; $goal = product_goal($row); $ph = pphoto($row); ?>
       <a class="strip-card" href="/m/product.php?id=<?= (int)$row['product_id'] ?>">
@@ -89,13 +91,15 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
       <a class="strip-card is-soon" href="#availability"><img src="<?= esc(product_lineup_art($e) ?: product_label_svg($e['name'], $e['color'], product_lineup_count($e))) ?>" alt="<?= esc($e['name']) ?>" width="400" height="400" loading="lazy"><b><?= esc($e['name']) ?></b><span><?= esc($GOAL_LABELS[$e['goal']] ?? '') ?></span><em>Coming soon</em></a>
       <?php endforeach; ?>
     </div>
+    </div>
+    <script>(function(){var s=document.getElementById('bestsellers');document.querySelectorAll('.strip-nav button').forEach(function(b){b.addEventListener('click',function(){var c=s.querySelector('.strip-card');var w=c?c.getBoundingClientRect().width+20:300;s.scrollBy({left:w*2*parseInt(b.getAttribute('data-dir'),10),behavior:'smooth'});});});})();</script>
   </section>
 
   <!-- 3. start here: three bottles, each with its label claims -->
   <?php if (count($featured) >= 3): ?>
   <section class="band band-sandgrad" aria-labelledby="start-h">
     <div class="wrap">
-      <div class="band-head"><p class="eyebrow">Start here</p><h2 id="start-h">The three most people begin with.</h2><p class="band-sub">Each one does one job. The whole label is on its page.</p></div>
+      <div class="band-head"><p class="eyebrow">Start here</p><h2 id="start-h">Three places to start.</h2><p class="band-sub">Each one does one job. The whole label is on its page.</p></div>
       <div class="feat-grid">
         <?php foreach ($featured as $x): $row = $x['row']; $f = $x['facts']; ?>
         <article class="feat-card">

@@ -606,3 +606,42 @@ footer .mk-ship-to label{color:#cbbfa6}
 .promise-ticks li,.hero-ticks li{color:var(--ink)}
 footer .fg ul li a,footer .fg a,footer .footer-company,footer .footer-tag{color:#e7dac0}
 footer .fg ul li a:hover{color:var(--gold)}
+/* spacing pass: room between bands, four cards in view on the strip, the split filled edge to edge */
+.band{padding:88px 0}
+.band-strip{padding:76px 0 84px}.band-strip .wrap h2{font-size:clamp(1.7rem,2.8vw,2.3rem)}
+.strip-wrap{position:relative}
+.strip-scroll{gap:20px;padding:38px max(24px,calc((100% - 1280px)/2 + 24px)) 6px;scrollbar-width:none}.strip-scroll::-webkit-scrollbar{display:none}
+.strip-card{flex:0 0 292px;padding:18px 18px 20px;gap:4px}.strip-card img{border-radius:12px;margin-bottom:12px}
+.strip-card b{font-size:1.12rem;font-family:var(--font-display);font-weight:600}.strip-card span{font-size:.9rem}.strip-card em{font-size:.9rem;margin-top:6px}
+.strip-nav{position:absolute;right:max(24px,calc((100% - 1280px)/2 + 24px));top:-58px;display:flex;gap:8px}
+.strip-nav button{width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;cursor:pointer;font-size:1.05rem;line-height:1}
+.strip-nav button:hover{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.band-sandgrad{padding-top:96px}
+.feat-pic{aspect-ratio:5/4}.feat-pic img{padding:28px}
+.band-split{min-height:640px}.split-left{padding:0;overflow:hidden;position:relative}.split-left img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover}
+.split-right{padding:80px 72px 80px 64px}
+.band-nums{padding:44px 0}
+@media (max-width:900px){.strip-card{flex-basis:240px}.strip-nav{display:none}.split-left{min-height:360px}.band{padding:56px 0}.band-strip{padding:48px 0 56px}.split-right{padding:40px 22px}}
+.split-left{background:linear-gradient(135deg,var(--bone2),var(--bone));padding:36px}.split-left img{position:static;width:auto;height:100%;max-height:600px;object-fit:contain}
+/* the older ".mk-home section{padding:0}" rule outranks the band classes; these carry the same weight and win */
+.mk-home section.band{padding:88px 0}
+.mk-home section.band-hero,.mk-home section.band-split{padding:0}
+.mk-home section.band-strip{padding:76px 0 84px}
+.mk-home section.band-sandgrad{padding:96px 0 88px}
+.mk-home section.band-nums{padding:48px 0 56px}
+.mk-home section#availability{padding:0 0 40px}
+.hero-photo img{height:100%}.feat-pic img{height:100%}
+.split-left{background:#fff}
+.strip-scroll{padding-left:max(24px,calc((100% - 1280px) / 2 + 24px));padding-right:max(24px,calc((100% - 1280px) / 2 + 24px))}
+@media (max-width:900px){.mk-home section.band{padding:56px 0}.mk-home section.band-strip{padding:48px 0 56px}.mk-home section.band-hero,.mk-home section.band-split{padding:0}.mk-home section.band-nums{padding:32px 0}}
+/* heads sit left unless asked to centre; the strip starts on the column; the lineup fills its half */
+.band-head{text-align:left}.band-head.centre{text-align:center}
+.strip-scroll{padding:38px 24px 6px}@media (min-width:1328px){.strip-scroll{padding-left:calc(50vw - 616px);padding-right:calc(50vw - 616px)}}
+.split-left img{height:100%;max-height:none}
+/* the strip snaps gently and keeps its left margin; the home line sits in three columns so no bottle is left alone */
+.strip-scroll{scroll-snap-type:x proximity;scroll-padding-left:24px}@media (min-width:1328px){.strip-scroll{scroll-padding-left:calc(50vw - 616px)}}
+.mk-home .mk-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 26px}
+@media (max-width:900px){.mk-home .mk-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 16px}}
+/* the lineup photo never pushes the page wider than the screen */
+.split-left{position:relative;min-height:600px}.split-left img{position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain;padding:28px;box-sizing:border-box}
+@media (max-width:900px){.split-left{min-height:0;aspect-ratio:1/1;max-height:460px}.split-left img{padding:16px}}

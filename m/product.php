@@ -210,6 +210,33 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 </div></section>
 <?php endif; ?>
 
+<?php if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product_outcome($__sku) : ['outcome' => '']; $__hasBlend = false;
+  foreach ((array)$__facts['rows'] as $__r) if (stripos((string)($__r['n'] ?? ''), 'proprietary') !== false) $__hasBlend = true;
+  $__mbl2 = money_back_line(); $__hl2 = product_highlights($__sku, 1); $__hlA2 = $__hl2 ? ingredient_amount_in($__sku, $__hl2[0]['key']) : ''; ?>
+<section class="pd-expect" aria-labelledby="expect-h"><div class="wrap">
+  <div class="sec-head"><p class="sub">What to expect</p><h2 class="h2" id="expect-h">Give it thirty days. Here is how they usually go.</h2></div>
+  <ol class="expect-steps">
+    <li><em>Days 1 to 7</em><b>The habit forms.</b><span>Take <?= esc(strtolower((string)$__facts['serving'])) ?> with the same meal each day. Nothing to feel yet; the amounts are building up.</span></li>
+    <li><em>Weeks 2 to 4</em><b><?= esc($__po2['outcome'] !== '' ? $__po2['outcome'] : (string)$__facts['line']) ?><sup>&dagger;</sup></b><span>This is the window the studies measured in. Keep the serving steady and write down the one number you are watching.</span></li>
+    <li><em>Day 30</em><b>Judge it by the number, not the mood.</b><span><?= $__mbl2 !== '' ? 'Not feeling it? Email us inside the '.esc($__mbl2).' window and we refund the bottle.' : 'Then decide for yourself.' ?></span></li>
+  </ol>
+  <?php if (!$__hasBlend): ?>
+  <div class="sec-head" style="margin-top:44px"><p class="sub">How it compares</p><h2 class="h2"><?= esc($p['product_name']) ?> next to a typical bottle on the shelf</h2></div>
+  <div class="pd-compare-wrap"><table class="pd-compare">
+    <thead><tr><th></th><th><?= esc($p['product_name']) ?></th><th>A typical bottle</th></tr></thead>
+    <tbody>
+      <tr><td>Every ingredient with its amount</td><td class="y">Printed, line by line</td><td>Often a proprietary blend</td></tr>
+      <?php if ($__hl2 && $__hlA2 !== ''): ?><tr><td><?= esc(trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$__hl2[0]['name']))) ?></td><td class="y"><?= esc($__hlA2) ?> per serving</td><td>&ldquo;With <?= esc(strtolower(trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$__hl2[0]['name'])))) ?>&rdquo;, amount not stated</td></tr><?php endif; ?>
+      <tr><td>The Supplement Facts panel</td><td class="y">On this page, before you pay</td><td>On the box, after it arrives</td></tr>
+      <tr><td>A guide for every ingredient</td><td class="y">What it is, what the studies used, who should ask a doctor first</td><td>Rarely</td></tr>
+      <?php if (money_back_days() > 0): ?><tr><td>Money-back guarantee</td><td class="y"><?= (int)money_back_days() ?> days, no return needed unless we ask</td><td>Varies</td></tr><?php endif; ?>
+      <?php if (subscriptions_enabled()): ?><tr><td>Subscription</td><td class="y">Smartship: skip, pause or cancel in one tap</td><td>Varies</td></tr><?php endif; ?>
+    </tbody>
+  </table></div>
+  <?php endif; ?>
+</div></section>
+<?php endif; ?>
+
 <section class="v2-product-guide">
   <div class="wrap">
     <div class="v2-section-head"><div><h2>Good to know</h2></div></div>

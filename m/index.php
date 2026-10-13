@@ -135,52 +135,60 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
   </section>
   <?php endif; ?>
 
-  <!-- 2. the dark strip: the people behind it, and the nine bottles -->
-  <section class="band band-dark band-strip" aria-labelledby="strip-h">
+  <!-- 2. the line as cards (Seed's pattern): one card per bottle, the flagship marked, a price and a button on each -->
+  <section class="band band-cream band-cards" aria-labelledby="cards-h">
     <div class="wrap">
-      <h2 id="strip-h"><?= $n['orders'] >= 100 ? 'The routine behind '.number_format($n['orders']).'+ orders.' : 'The routine behind the people who take it.' ?></h2>
-      <p class="band-sub"><?= $n['since'] > 0 && $n['orders'] >= 100 ? 'Shipping since '.(int)$n['since'].' &middot; ' : '' ?>one bottle, one job &middot; every amount printed on the label</p>
+      <div class="band-head"><p class="eyebrow">The line</p><h2 id="cards-h">One bottle for the thing on your mind.</h2><p class="band-sub">Formulas that do one job each, with the amount of every ingredient printed on the label<?= $n['orders'] >= 100 ? '. The routine behind '.number_format($n['orders']).'+ orders' : '' ?>.</p></div>
     </div>
     <div class="strip-wrap">
     <div class="strip-nav" aria-hidden="true"><button type="button" data-dir="-1" aria-label="Previous">&larr;</button><button type="button" data-dir="1" aria-label="Next">&rarr;</button></div>
     <div class="strip-scroll" id="bestsellers" aria-label="The line">
-      <?php foreach ($live as $x): $row = $x['row']; $goal = product_goal($row); $ph = pphoto($row); ?>
-      <a class="strip-card" href="/m/product.php?id=<?= (int)$row['product_id'] ?>">
-        <img src="<?= esc($ph) ?>" alt="<?= esc($row['product_name']) ?>" width="400" height="400" loading="lazy">
-        <b><?= esc($row['product_name']) ?></b>
-        <?php $__so = product_outcome($x['sku']); ?><span><?= esc($__so['outcome'] !== '' ? $__so['outcome'] : ($GOAL_LABELS[$goal] ?? ($x['facts']['line'] ?? ''))) ?><?= $__so['outcome'] !== '' ? '<sup>&dagger;</sup>' : '' ?></span>
-        <em><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= $x['perDay'] > 0 ? ' · '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?></em>
-      </a>
+      <?php foreach ($live as $x): $row = $x['row']; $goal = product_goal($row); $__so = product_outcome($x['sku']);
+        $__sub = (subscriptions_enabled() && function_exists('price_channel_current')) ? price_unit($row, price_channel_current(true)) : null;
+        $__from = ($__sub && (float)$__sub['local'] < (float)$x['unit']['local']) ? $__sub : null; ?>
+      <article class="scard<?= $x['sku'] === 'UPW-CELLIFEIQ-60' ? ' is-flag' : '' ?>" style="--pc:<?= esc(pcolor($row)) ?>">
+        <a class="scard-pic" href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><?php if ($x['sku'] === 'UPW-CELLIFEIQ-60'): ?><span class="scard-badge">Flagship</span><?php endif; ?><img src="<?= esc(pphoto($row)) ?>" alt="<?= esc($row['product_name']) ?>" width="400" height="400" loading="lazy"></a>
+        <div class="scard-body">
+          <span class="scard-goal"><?= esc($GOAL_LABELS[$goal] ?? ($x['facts']['line'] ?? '')) ?></span>
+          <h3><a href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><?= esc($row['product_name']) ?></a></h3>
+          <p><?= esc($__so['outcome'] !== '' ? $__so['outcome'] : ($x['facts']['line'] ?? '')) ?><?= $__so['outcome'] !== '' ? '<sup>&dagger;</sup>' : '' ?></p>
+          <div class="scard-foot">
+            <span class="scard-price"><?php if ($__from): ?>From <?= esc(money_in($__from['local'], $__from['currency'])) ?><small>with Smartship &middot; <?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?> one-time</small><?php else: ?><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= $x['perDay'] > 0 ? '<small>'.esc(money_in($x['perDay'], $cur)).' a day</small>' : '' ?><?php endif; ?></span>
+            <a class="btn btn-out" href="/m/product.php?id=<?= (int)$row['product_id'] ?>">Shop now</a>
+          </div>
+        </div>
+      </article>
       <?php endforeach; ?>
       <?php if ($anyComingSoon) foreach ($cards as $c): if (is_array($c['row'])) continue; $e = $c['entry']; ?>
-      <a class="strip-card is-soon" href="#availability"><img src="<?= esc(product_lineup_art($e) ?: product_label_svg($e['name'], $e['color'], product_lineup_count($e))) ?>" alt="<?= esc($e['name']) ?>" width="400" height="400" loading="lazy"><b><?= esc($e['name']) ?></b><span><?= esc($GOAL_LABELS[$e['goal']] ?? '') ?></span><em>Coming soon</em></a>
+      <article class="scard is-soon" style="--pc:<?= esc($e['color']) ?>">
+        <a class="scard-pic" href="#availability"><span class="scard-badge soon">Coming soon</span><img src="<?= esc(product_lineup_art($e) ?: product_label_svg($e['name'], $e['color'], product_lineup_count($e))) ?>" alt="<?= esc($e['name']) ?>" width="400" height="400" loading="lazy"></a>
+        <div class="scard-body"><span class="scard-goal"><?= esc($GOAL_LABELS[$e['goal']] ?? '') ?></span><h3><?= esc($e['name']) ?></h3><p>The label and the price appear here when it goes on sale.</p><div class="scard-foot"><a class="btn btn-out" href="#availability">Check availability</a></div></div>
+      </article>
       <?php endforeach; ?>
     </div>
     </div>
-    <script>(function(){var s=document.getElementById('bestsellers');document.querySelectorAll('.strip-nav button').forEach(function(b){b.addEventListener('click',function(){var c=s.querySelector('.strip-card');var w=c?c.getBoundingClientRect().width+20:300;s.scrollBy({left:w*2*parseInt(b.getAttribute('data-dir'),10),behavior:'smooth'});});});})();</script>
+    <div class="wrap"><div class="band-cta"><a class="btn" href="/m/shop.php">Shop the line</a> <a class="btn btn-out" href="/m/quiz.php">Not sure? Take the 60-second quiz</a></div></div>
+    <script>(function(){var s=document.getElementById('bestsellers');document.querySelectorAll('.band-cards .strip-nav button').forEach(function(b){b.addEventListener('click',function(){var c=s.querySelector('.scard');var w=c?c.getBoundingClientRect().width+20:300;s.scrollBy({left:w*2*parseInt(b.getAttribute('data-dir'),10),behavior:'smooth'});});});})();</script>
   </section>
 
-  <!-- 3. start here: three bottles, each with its label claims -->
-  <?php if (count($featured) >= 3): ?>
-  <section class="band band-sandgrad" aria-labelledby="start-h">
-    <div class="wrap">
-      <div class="band-head"><p class="eyebrow">Start here</p><h2 id="start-h">Start with the bottle built for you.</h2><p class="band-sub">One job per bottle, every amount printed on the label<?= $mbDays > 0 ? ', '.(int)$mbDays.' days to feel it or your money back' : '' ?>.</p></div>
-      <div class="feat-grid">
-        <?php foreach ($featured as $x): $row = $x['row']; $f = $x['facts']; ?>
-        <article class="feat-card">
-          <a class="feat-pic" href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><img src="<?= esc(pphoto($row)) ?>" alt="<?= esc($row['product_name']) ?>" width="600" height="600" loading="lazy"></a>
-          <?php $__fo = product_outcome($x['sku']); ?>
-          <p class="eyebrow"><?= esc($__fo['outcome'] !== '' ? $__fo['outcome'] : $f['line']) ?><?= $__fo['outcome'] !== '' ? '<sup>&dagger;</sup>' : '' ?></p>
-          <h3><a href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><?= esc($row['product_name']) ?></a></h3>
-          <p class="feat-price"><b><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?></b><?= $x['perDay'] > 0 ? ' <span>'.esc(money_in($x['perDay'], $cur)).' a day</span>' : '' ?></p>
-          <ul class="feat-ticks">
-            <?php foreach (array_slice($f['claims'], 0, 3) as $cl): ?><li><?= esc($cl) ?><sup>†</sup></li><?php endforeach; ?>
-            <li><?= esc($f['count']) ?>, <?= (int)$f['servings'] ?> servings</li>
-          </ul>
-          <a class="btn" href="/m/add.php?id=<?= (int)$row['product_id'] ?>">Add to bag</a>
-          <a class="feat-more" href="/m/product.php?id=<?= (int)$row['product_id'] ?>#facts">Every ingredient and the Supplement Facts <span aria-hidden="true">&rsaquo;</span></a>
-        </article>
-        <?php endforeach; ?>
+  <!-- 3. bundle and save (Seed's duo card): the smallest pack on sale, its bottles, and what they cost one by one -->
+  <?php $duo = null;
+  if ($storeActive && function_exists('pack_contents')) {
+    foreach (products(" where price>0 and status<>'0' and is_pack=1 order by price asc ") as $pk) {
+      if (!catalog_product_row_available($pk)) continue;
+      $pcs = pack_contents($pk); if ($pcs['bottles'] < 2) continue;
+      $duo = ['row' => $pk, 'c' => $pcs]; break;
+    }
+  }
+  if ($duo): $du = price_unit($duo['row'], price_channel_current()); $sep = 0.0; foreach ($duo['c']['items'] as $it) $sep += (float)price_unit($it['row'], 'retail')['local'] * $it['qty']; ?>
+  <section class="band band-sandgrad band-duo" aria-labelledby="duo-h">
+    <div class="wrap duo">
+      <div class="duo-pics"><?php foreach (array_slice($duo['c']['items'], 0, 3) as $it): ?><img src="<?= esc(pphoto($it['row'])) ?>" alt="<?= esc($it['row']['product_name']) ?>" width="400" height="400" loading="lazy"><?php endforeach; ?><?php if (count($duo['c']['items']) > 3): ?><span class="duo-more">+<?= count($duo['c']['items']) - 3 ?></span><?php endif; ?></div>
+      <div class="duo-copy">
+        <p class="eyebrow">Bundle + save</p>
+        <h2 id="duo-h"><?= esc($duo['row']['product_name']) ?>: <?= esc(implode(' + ', $duo['c']['names'])) ?>.</h2>
+        <p class="band-sub"><?= (int)$duo['c']['bottles'] ?> bottles in one order<?= $sep > (float)$du['local'] + 0.009 ? ', '.esc(money_in($du['local'], $du['currency'])).' instead of '.esc(money_in($sep, $du['currency'])).' bought one by one' : '' ?>. Each bottle's label is on its own page.</p>
+        <div class="mk-acts"><a class="btn" href="/m/product.php?id=<?= (int)$duo['row']['product_id'] ?>">Shop the <?= esc($duo['row']['product_name']) ?></a><a class="btn btn-out" href="/m/bundles.php">All packs</a></div>
       </div>
     </div>
   </section>
@@ -210,31 +218,35 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
     </ul></div>
   </section>
 
-  <!-- 5. one bottle at a time: the spotlight -->
-  <?php $spot = array_values(array_filter($live, static fn($x) => $x['facts'] !== null)); if ($spot): ?>
-  <section class="band band-spot" aria-labelledby="spot-h">
-    <div class="spot" id="spot">
-      <?php foreach ($spot as $i => $x): $row = $x['row']; $f = $x['facts']; $pic = product_lineup_art($x['entry'], 'pack') ?: pphoto($row); $hl = product_highlights($x['sku'], 1); $hlA = $hl ? ingredient_amount_in($x['sku'], $hl[0]['key']) : ''; ?>
-      <article class="spot-slide<?= $i === 0 ? ' on' : '' ?>"<?= $i === 0 ? '' : ' hidden' ?>>
-        <div class="spot-pic"><img src="<?= esc($pic) ?>" alt="<?= esc($row['product_name']) ?> bottle and box" width="900" height="900"<?= $i === 0 ? '' : ' loading="lazy"' ?>></div>
-        <div class="spot-copy">
-          <p class="eyebrow"><?= esc($f['line']) ?></p>
-          <h2<?= $i === 0 ? ' id="spot-h"' : '' ?>><?= esc($row['product_name']) ?></h2>
-          <p class="spot-with"><?= esc($f['with']) ?>.</p>
-          <ul class="spot-claims"><?php foreach (array_slice($f['claims'], 0, 3) as $c): ?><li><?= esc($c) ?><sup>†</sup></li><?php endforeach; ?></ul>
-          <?php if ($hl): ?><div class="spot-ing"><?= ingredient_icon_html($hl[0]['key'], $hl[0]['name'], 48) ?><div><b><?= esc($hl[0]['name']) ?><?= $hlA !== '' ? ' · '.esc($hlA).' per serving' : '' ?></b><span><?= esc($hl[0]['why']) ?></span></div></div><?php endif; ?>
-          <p class="spot-price"><b><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?></b><?= $x['perDay'] > 0 ? '<span>'.esc(money_in($x['perDay'], $cur)).' a day &middot; '.esc($f['count']).', '.(int)$f['servings'].' servings</span>' : '' ?></p>
-          <div class="mk-acts"><a class="btn btn-gold" href="/m/add.php?id=<?= (int)$row['product_id'] ?>">Add to bag</a><a class="btn btn-ghost" href="/m/product.php?id=<?= (int)$row['product_id'] ?>#facts">Every ingredient and the Supplement Facts</a></div>
+  <!-- 5. the flagship, explained (Seed's capsule pattern): what is in CellifeIQ, line by line, with the amounts -->
+  <?php $cfX = null; foreach ($live as $x) if ($x['sku'] === 'UPW-CELLIFEIQ-60' && $x['facts']) { $cfX = $x; break; }
+  if ($cfX): $cfRow = $cfX['row']; $cfF = $cfX['facts']; $cfCount = 0; $cfBlends = []; $cfMicro = [];
+    foreach ((array)$cfF['rows'] as $r) { if (!empty($r['hr']) || trim((string)($r['n'] ?? '')) === '') continue;
+      $parts = array_values(array_filter(array_map('trim', explode(',', (string)($r['parts'] ?? '')))));
+      if ($parts) { $cfCount += count($parts); $cfBlends[] = ['n' => (string)$r['n'], 'a' => (string)$r['a'], 'parts' => $parts]; }
+      else { $cfCount++; $cfMicro[] = trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$r['n'])).' '.(string)$r['a']; } }
+    $cfPic = product_lineup_art($cfX['entry'], 'facts') ?: (product_lineup_art($cfX['entry'], 'pack') ?: pphoto($cfRow)); $cfO = product_outcome($cfX['sku']); ?>
+  <section class="band band-dark band-flag" aria-labelledby="flag-h">
+    <div class="wrap flag">
+      <div class="flag-pic"><img src="<?= esc($cfPic) ?>" alt="<?= esc($cfRow['product_name']) ?>, the label" width="900" height="900" loading="lazy"></div>
+      <div class="flag-copy">
+        <p class="eyebrow"><span class="flag-dot" aria-hidden="true"></span> The flagship &middot; <?= esc($cfRow['product_name']) ?></p>
+        <h2 id="flag-h">A lot of labels say &ldquo;with glutathione&rdquo;. Ours says how much: <?= esc($cfBlends[0]['a'] ?? '465 mg') ?>.</h2>
+        <p class="flag-sub"><?= esc($cfO['lead'] !== '' ? $cfO['lead'] : $cfF['line']) ?></p>
+        <div class="flag-calls">
+          <?php foreach (array_slice($cfBlends, 0, 2) as $i => $b): ?>
+          <div class="flag-call"><span><?= esc(strtoupper($b['n'])) ?> &middot; <?= esc(strtoupper($b['a'])) ?></span><p><?= $i === 0 ? 'Two forms of glutathione, L- and S-acetyl, with N-acetyl cysteine, the building block your cells use to make their own, and the plant antioxidants that recycle it.' : 'NMN, the precursor your cells turn into NAD+, with beta glucan and astragalus for the cell\'s energy and defense systems.' ?></p></div>
+          <?php endforeach; ?>
+          <?php if ($cfMicro): ?><div class="flag-call"><span>THE MICRONUTRIENTS</span><p><?= esc(implode(', ', $cfMicro)) ?>: the minerals and vitamins the antioxidant system runs on, in daily amounts.</p></div><?php endif; ?>
         </div>
-      </article>
-      <?php endforeach; ?>
-      <div class="spot-nav">
-        <button type="button" class="spot-arrow" data-dir="-1" aria-label="Previous product">&larr;</button>
-        <div class="spot-dots" aria-label="Products"><?php foreach ($spot as $i => $x): ?><button type="button"<?= $i === 0 ? ' class="on"' : '' ?>><?= esc($x['row']['product_name']) ?></button><?php endforeach; ?></div>
-        <button type="button" class="spot-arrow" data-dir="1" aria-label="Next product">&rarr;</button>
+        <div class="flag-stats">
+          <?php if ($cfCount >= 20): ?><div><b><?= (int)$cfCount ?></b><span>ingredients on the label, every one named</span></div><?php endif; ?>
+          <div><b><?= esc($cfBlends[0]['a'] ?? '') ?></b><span>glutathione blend per serving</span></div>
+          <div><b><?= esc(strtolower((string)$cfF['serving'])) ?></b><span>a day, <?= (int)$cfF['servings'] ?> servings a bottle</span></div>
+        </div>
+        <div class="mk-acts"><a class="btn btn-gold" href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>">Get <?= esc($cfRow['product_name']) ?> &middot; <?= esc(money_in($cfX['unit']['local'], $cfX['unit']['currency'])) ?></a><a class="btn btn-ghost" href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>#facts">Read every line of the label</a></div>
       </div>
     </div>
-    <script>(function(){var w=document.getElementById('spot');if(!w)return;var sl=w.querySelectorAll('.spot-slide'),d=w.querySelectorAll('.spot-dots button'),i=0,t;function go(n){sl[i].hidden=true;sl[i].classList.remove('on');d[i].classList.remove('on');i=(n+sl.length)%sl.length;sl[i].hidden=false;sl[i].classList.add('on');d[i].classList.add('on');var r=d[i].parentNode;r.scrollTo({left:d[i].offsetLeft-r.clientWidth/2+d[i].offsetWidth/2,behavior:'smooth'});}function arm(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(function(){go(i+1);},7000);}w.querySelectorAll('.spot-arrow').forEach(function(b){b.addEventListener('click',function(){go(i+parseInt(b.getAttribute('data-dir'),10));arm();});});d.forEach(function(b,k){b.addEventListener('click',function(){go(k);arm();});});w.addEventListener('mouseenter',function(){clearInterval(t);});w.addEventListener('mouseleave',arm);w.addEventListener('focusin',function(){clearInterval(t);});arm();})();</script>
   </section>
   <?php endif; ?>
 

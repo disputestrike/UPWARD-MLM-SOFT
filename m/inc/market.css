@@ -862,3 +862,69 @@ footer .fg ul li a:hover{color:var(--gold)}
 .pd-pack li b{display:block;font-weight:700}.pd-pack li small{display:block;color:var(--muted);font-size:.84rem}
 .pd-pack-save{margin:12px 0 0;font-size:.95rem}.pd-pack-save s{color:var(--muted)}
 .pd-pack-note{margin:10px 0 0;font-size:.84rem;color:var(--muted)}
+
+/* the line as cards (Seed's pattern): white cards on cream, the bottle on its own tint, a price and a button on each */
+.band-cards{padding:76px 0 64px}
+.band-cards .strip-nav{top:-58px}.band-cards .strip-nav button{border-color:var(--line);color:var(--ink);background:#fff}
+.band-cards .strip-nav button:hover{background:var(--gold);border-color:var(--gold)}
+.band-cards .strip-scroll{padding-top:30px;padding-bottom:10px}
+.band-cards .band-cta{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:26px}
+.scard{flex:0 0 300px;scroll-snap-align:start;background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;color:var(--ink);transition:transform .25s ease,box-shadow .25s ease}
+.scard:hover{transform:translateY(-4px);box-shadow:0 20px 40px -24px rgba(28,26,22,.45)}
+.scard-pic{position:relative;display:block;aspect-ratio:1;background:color-mix(in srgb,var(--pc) 10%,#fff);padding:26px}
+.scard-pic img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 18px 24px rgba(28,26,22,.18));transition:transform .4s ease}
+.scard:hover .scard-pic img{transform:scale(1.05)}
+.scard-badge{position:absolute;z-index:2;left:14px;top:14px;background:var(--ink);color:#f3ebdc;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px}
+.scard-badge.soon{background:var(--muted)}
+.scard.is-flag{border-color:var(--gold)}
+.scard-body{display:flex;flex-direction:column;gap:6px;padding:18px 20px 20px;flex:1}
+.scard-goal{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-d)}
+.scard h3{font-family:var(--font-display);font-weight:600;font-size:1.45rem;line-height:1.1;margin:0}.scard h3 a{color:var(--ink)}
+.scard-body>p{margin:0;color:var(--muted);font-size:.93rem;line-height:1.45}
+.scard-foot{margin-top:auto;padding-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.scard-price{font-weight:800;font-size:1.05rem;display:flex;flex-direction:column;line-height:1.15}.scard-price small{font-weight:600;color:var(--muted);font-size:.74rem}
+.scard-foot .btn{padding:.6rem 1rem;font-size:.88rem;white-space:nowrap}
+.scard.is-soon{opacity:.8}
+/* bundle and save */
+.band-duo{padding:64px 0}
+.duo{display:grid;grid-template-columns:1fr 1.2fr;gap:40px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:24px;padding:36px 40px}
+.duo-pics{display:flex;align-items:center;justify-content:center;gap:0;position:relative}
+.duo-pics img{width:44%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 18px 24px rgba(28,26,22,.18));margin-right:-8%}
+.duo-pics img:last-of-type{margin-right:0}
+.duo-more{position:absolute;right:0;bottom:0;background:var(--ink);color:#f3ebdc;border-radius:999px;padding:6px 12px;font-weight:800;font-size:.85rem}
+.duo-copy h2{font-family:var(--font-display);font-weight:600;font-size:clamp(1.6rem,2.6vw,2.2rem);line-height:1.1;margin:6px 0 10px}
+/* the flagship, explained */
+.band-flag{padding:0}
+.flag{display:grid;grid-template-columns:1fr 1.1fr;gap:0;max-width:none;padding:0}
+.flag-pic{background:linear-gradient(135deg,var(--bone2),var(--bone));display:grid;place-items:center;padding:48px}
+.flag-pic img{width:auto;height:auto;max-width:100%;max-height:620px;object-fit:contain;filter:drop-shadow(0 30px 40px rgba(28,26,22,.2))}
+.flag-copy{color:#f3ebdc;padding:72px 72px 72px 64px;display:flex;flex-direction:column;gap:16px;justify-content:center}
+.flag-copy .eyebrow{color:var(--gold);display:flex;align-items:center;gap:8px}.flag-dot{width:8px;height:8px;border-radius:50%;background:var(--gold);display:inline-block}
+.flag-copy h2{font-family:var(--font-display);font-weight:600;letter-spacing:-.02em;font-size:clamp(1.9rem,3.2vw,2.7rem);line-height:1.08;color:#fff;margin:0}
+.flag-sub{margin:0;color:#cbbfa6;font-size:1.05rem;line-height:1.55;max-width:600px}
+.flag-calls{display:grid;gap:14px;margin-top:4px}
+.flag-call{border-left:2px solid var(--gold);padding:2px 0 2px 16px}
+.flag-call span{display:block;font-size:.72rem;font-weight:800;letter-spacing:.1em;color:var(--gold);margin-bottom:4px}
+.flag-call p{margin:0;color:#e9dfc8;font-size:.95rem;line-height:1.5}
+.flag-stats{display:flex;flex-wrap:wrap;gap:28px;margin-top:6px;padding-top:18px;border-top:1px solid rgba(255,255,255,.14)}
+.flag-stats div{display:flex;flex-direction:column;gap:2px}.flag-stats b{font-family:var(--font-display);font-size:2rem;line-height:1;color:#fff}.flag-stats span{font-size:.82rem;color:#cbbfa6;max-width:160px}
+/* what to expect, how it compares (product page) */
+.pd-expect{padding:56px 0 8px}
+.expect-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.expect-steps li{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:6px}
+.expect-steps em{font-style:normal;font-size:.74rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-d)}
+.expect-steps b{font-family:var(--font-display);font-weight:600;font-size:1.2rem;line-height:1.2}.expect-steps span{color:var(--muted);font-size:.93rem;line-height:1.5}
+.pd-compare-wrap{overflow-x:auto}
+.pd-compare{width:100%;border-collapse:collapse;min-width:560px}
+.pd-compare th{text-align:left;padding:12px 14px;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:2px solid var(--line)}
+.pd-compare th:nth-child(2){color:var(--ink)}
+.pd-compare td{padding:14px;border-bottom:1px solid var(--line);vertical-align:top;font-size:.95rem;line-height:1.45}
+.pd-compare td:first-child{font-weight:700;width:30%}
+.pd-compare td.y{background:var(--t-gold,#fbf5e6);font-weight:600}.pd-compare td.y::before{content:"\2713";color:var(--gold-d);font-weight:800;margin-right:8px}
+.pd-compare td:last-child{color:var(--muted)}
+/* the claims on a phone, where there is no hover */
+.ptouch{list-style:none;margin:4px 0 2px;padding:0;display:grid;gap:3px;font-size:.84rem;color:var(--muted)}
+.ptouch li::before{content:"\2713";color:var(--gold-d);margin-right:6px;font-weight:800}
+@media(hover:hover) and (pointer:fine){.ptouch{display:none}}
+@media(max-width:980px){.flag{grid-template-columns:1fr}.flag-copy{padding:40px 24px 48px}.flag-pic{padding:28px}.flag-pic img{max-height:380px}.duo{grid-template-columns:1fr;padding:24px}.expect-steps{grid-template-columns:1fr}}
+@media(max-width:560px){.scard{flex-basis:260px}.band-cards .strip-nav{display:none}}

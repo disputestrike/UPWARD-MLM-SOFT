@@ -53,23 +53,20 @@ require_once __DIR__.'/inc/header.php';
   <div class="wrap">
     <nav class="mk-crumb" aria-label="Breadcrumb"><a href="/m/index.php">Home</a><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php">Shop</a><?php if ($goal !== '' || $q !== '' || $format !== ''): ?><span aria-hidden="true">&rsaquo;</span><span><?= esc($heading) ?></span><?php endif; ?></nav>
     <div class="mk-shop-grid">
-      <aside class="mk-side" aria-label="Filter products">
+      <div class="mk-filterbar" aria-label="Filter products">
+        <div class="mk-goalrow">
+          <a class="mk-gchip<?= $goal===''?' on':'' ?>" href="<?= esc($link(['goal' => ''])) ?>">All products <span><?= (int)$allCount ?></span></a>
+          <?php foreach ($GOAL_LABELS as $key => $label): if ((int)$goalCounts[$key] === 0 && $goal !== $key) continue; ?>
+          <a class="mk-gchip<?= $goal===$key?' on':'' ?>" href="<?= esc($link(['goal' => $key])) ?>"><?= esc($label) ?> <span><?= (int)$goalCounts[$key] ?></span></a>
+          <?php endforeach; ?>
+        </div>
         <div class="mk-chips">
           <a class="mk-chip<?= $format==='capsules'?' on':'' ?>" href="<?= esc($link(['format' => $format==='capsules' ? '' : 'capsules'])) ?>">Capsules</a>
           <?php if (packs_on_sale()): ?><a class="mk-chip<?= $format==='packs'?' on':'' ?>" href="<?= esc($link(['format' => $format==='packs' ? '' : 'packs'])) ?>">Packs</a><?php endif; ?>
           <?php if ($q !== ''): ?><a class="mk-chip on" href="<?= esc($link(['q' => ''])) ?>" aria-label="Clear search <?= esc($q) ?>">&ldquo;<?= esc($q) ?>&rdquo; &times;</a><?php endif; ?>
+          <?php if (storefront_enabled()): ?><a class="mk-chip mk-chip-quiz" href="/m/quiz.php">Not sure? The 60-second quiz <span aria-hidden="true">&rsaquo;</span></a><?php endif; ?>
         </div>
-        <h2 class="mk-side-h">Shop by goal</h2>
-        <ul class="mk-side-list">
-          <li><a class="<?= $goal===''?'on':'' ?>" href="<?= esc($link(['goal' => ''])) ?>">All products</a> <span>(<?= (int)$allCount ?>)</span></li>
-          <?php foreach ($GOAL_LABELS as $key => $label): ?>
-          <li><a class="<?= $goal===$key?'on':'' ?>" href="<?= esc($link(['goal' => $key])) ?>"><?= esc($label) ?></a> <span>(<?= (int)$goalCounts[$key] ?>)</span></li>
-          <?php endforeach; ?>
-        </ul>
-        <?php if (storefront_enabled()): ?>
-        <div class="mk-side-help"><b>Not sure where to start?</b><a href="/m/quiz.php">Take the four-question quiz <span aria-hidden="true">&rsaquo;</span></a></div>
-        <?php endif; ?>
-      </aside>
+      </div>
 
       <section class="mk-results" aria-labelledby="mk-results-h">
         <div class="mk-results-head">

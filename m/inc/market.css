@@ -754,3 +754,37 @@ footer .fg ul li a:hover{color:var(--gold)}
 .mk-goalchips-lines a small{font-weight:600;color:var(--muted);font-size:.8rem}
 .mk-goalchips-lines a:hover small{color:var(--gold-d)}
 .hero-prod sup,.hero-h sup{font-size:.5em}
+
+/* ---- the product tile, modelled on the stores that sell: a tinted square with the bottle filling it, the name in the
+   display face, the outcome under it, the price with the per-day figure, a full-width button; on hover the tile lifts,
+   the bottle grows, the box photo appears and the button turns gold. The shop is three across with no side column. ---- */
+.mk-shop-grid{grid-template-columns:minmax(0,1fr);gap:0}
+.mk-filterbar{display:flex;flex-direction:column;gap:12px;margin:6px 0 26px}
+.mk-goalrow{display:flex;flex-wrap:wrap;gap:8px}
+.mk-gchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:700;font-size:.95rem;color:var(--ink);background:#fff}
+.mk-gchip span{font-weight:600;color:var(--muted);font-size:.82rem}
+.mk-gchip:hover{border-color:var(--gold-d);color:var(--gold-d)}
+.mk-gchip.on{background:var(--ink);border-color:var(--ink);color:#f3ebdc}.mk-gchip.on span{color:#cbbfa6}
+.mk-chip-quiz{color:var(--gold-d)}
+.mk-results-head h1{font-family:var(--font-display);font-weight:600;font-size:2rem;letter-spacing:-.01em}
+.mk-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 24px}
+@media (max-width:980px){.mk-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px}}
+@media (max-width:480px){.mk-grid{grid-template-columns:1fr}}
+.pcard{background:var(--paper);border:1px solid var(--line);border-radius:22px;overflow:hidden;transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s,border-color .3s}
+.pcard:hover{transform:translateY(-6px);box-shadow:0 32px 64px -30px rgba(28,26,22,.45);border-color:#d8ccb5}
+.pcard .pic,.pcard:nth-child(n) .pic{position:relative;aspect-ratio:1/1;background:color-mix(in srgb,var(--pc,#b8862b) 10%,#fff) !important;border-radius:0;padding:0;overflow:hidden}
+.pcard .pic img,.pcard .pic.cover img{width:100%;height:100%;padding:5% 11%;object-fit:contain;mix-blend-mode:multiply;transition:transform .45s cubic-bezier(.2,.7,.2,1),opacity .35s ease}
+.pcard:hover .pic img,.pcard:hover .pic.cover img{transform:scale(1.07)}
+.pcard .pic img.alt{position:absolute;inset:0;opacity:0}
+.pcard:has(img.alt):hover .pic img:not(.alt){opacity:0}.pcard:hover .pic img.alt{opacity:1}
+.pcard .pb{padding:18px 20px 22px;gap:6px}
+.pcard .pname h3{font-family:var(--font-display);font-weight:600;font-size:1.42rem;line-height:1.1;letter-spacing:-.01em;color:var(--ink);-webkit-line-clamp:2}
+.pcard .pname:hover h3{color:var(--gold-d);text-decoration:none}
+.pcard .pout{font-size:.97rem;color:var(--muted);line-height:1.4}
+.pcard .pcount{font-size:.8rem;color:var(--muted);letter-spacing:.02em}
+.pcard .prev{font-size:.88rem}
+.pcard .price{font-family:var(--font);font-size:1.38rem;font-weight:800;margin-top:6px}
+.pcard .pday{font-size:.86rem;color:var(--muted);margin-top:-2px}
+.pcard .add,.pcard .add.btn{margin-top:12px;width:100%;justify-content:center;padding:.9rem 1rem;font-size:1rem;border-radius:999px;transition:background .25s,color .25s,border-color .25s}
+.pcard:hover .add.btn{background:var(--gold);border-color:var(--gold);color:#1c1a16}
+.mk-home .mk-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 24px}

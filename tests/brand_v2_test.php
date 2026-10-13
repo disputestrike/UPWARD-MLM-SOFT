@@ -28,6 +28,8 @@ brand_assert('homepage filters by the six goals from one source',strpos($home,'$
 $quizPage=(string)file_get_contents($root.'/m/quiz.php');$challengePage=(string)file_get_contents($root.'/m/challenges.php');
 brand_assert('no page offers a format or bundle the line does not sell',strpos($home,'>Gummies<')===false&&strpos($home,'>Powders<')===false&&strpos($home,'Targeted bundles')===false&&stripos($quizPage,'Gummies &amp; mixes')===false&&stripos($challengePage,'Review bundles')===false);
 brand_assert('every page footer carries the full supplement disclaimer',strpos($footer,'not intended to diagnose, treat, cure, or prevent any disease')!==false);
+brand_assert('prices follow the visitor: no currency picker anywhere on the page',strpos($footer,'name="shop_country"')===false&&strpos($footer,'Prices for')===false&&strpos($home,'shop_country')===false);
+brand_assert('the hero rotates one bottle at a time with its headline ingredient and printed amount',strpos($home,'hero-slide')!==false&&strpos($home,'ingredient_amount_in(')!==false&&strpos($home,'hero-card-ing')!==false&&strpos($home,'hero-sdots')!==false);
 $lineupSkus=['UPW-PRESSBALANCE-60','UPW-GLUCOSEMAX-60','UPW-CARDIOFLOW-60','UPW-CELLIFEIQ-60','UPW-UROBALANCE-60','UPW-PRIMEMAX-60'];
 $lineupOk=true;foreach($lineupSkus as $sku)$lineupOk=$lineupOk&&strpos($lib,"'sku'=>'{$sku}'")!==false;
 brand_assert('the six launch products are merchandised by SKU',$lineupOk&&strpos($home,'product_lineup()')!==false);

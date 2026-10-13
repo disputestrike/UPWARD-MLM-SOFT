@@ -94,6 +94,11 @@ function country_visitor_location(): string
     return $code;
 }
 
+/* When the IP-to-country list was last loaded (unix time, 0 when never): the footer credits DB-IP while
+   one is loaded, and m/cron.d/70-geoip.php refreshes it monthly. */
+function geoip_loaded_at(): int { return function_exists('setting_float') ? (int)setting_float('geoip.loaded_at', 0.0, 0.0) : 0; }
+function geoip_loaded(): bool { return geoip_loaded_at() > 0; }
+
 /* An IP address as 16 bytes (IPv4 as ::ffff:a.b.c.d) so IPv4 and IPv6 ranges sort in one list. */
 function country_ip_key(string $ip): string
 {

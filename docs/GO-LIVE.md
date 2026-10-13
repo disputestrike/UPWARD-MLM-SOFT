@@ -200,3 +200,8 @@ Still not built: French emails and site for Togo, Benin and Côte d'Ivoire; SMS/
 4. Partner prospects list (old franchise panel) was not rebuilt; the admin CRM exists. Needed?
 5. GlucoseMax has no supplier quote on file; CellifeIQ quote is for 30-capsule bottles; existing CellifeIQ
    stock is the old formula.
+
+## Prices by location
+
+Visitors see prices in their own currency without choosing. Behind Cloudflare (proxied DNS) the country arrives in the CF-IPCountry header and nothing else is needed. Without a CDN the scheduled job `m/cron.d/70-geoip.php` downloads the free DB-IP country list (about 10 MB, monthly, https://db-ip.com, CC BY 4.0, credited in the footer) on the first cron run and every 35 days; the server needs outbound HTTPS. To load a file by hand: `php bin/geoip-import.php dbip-country-lite-YYYY-MM.csv.gz`. `GEOIP_SOURCE_URL=off` switches the download off.
+

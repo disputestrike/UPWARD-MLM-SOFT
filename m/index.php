@@ -56,27 +56,50 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
 
 <main class="mk-home">
 
-  <!-- 1. the hero: a person, and the promise -->
+  <!-- 1. the hero: a person, and one bottle at a time with its headline ingredient and the printed amount -->
   <section class="band band-hero" aria-label="Upward">
     <div class="hero-grid">
       <?php /* the scenes: m/assets/people/hero-*.webp (people with the bottles) when they exist, else the people photos we have */
         $scenes = [];
         foreach (glob(__DIR__.'/assets/people/hero-*.webp') ?: [] as $f) $scenes[] = ['/m/assets/people/'.basename($f).'?v='.(int)@filemtime($f), 'Upward in daily life'];
         if (count($scenes) < 2) foreach (['home-hero' => 'A woman in her kitchen in the morning', 'story-hero' => 'Two friends talking over coffee at a kitchen table', 'challenge' => 'A group walking together in the morning', 'partners' => 'A woman on a call at a cafe table'] as $slug => $alt) { $u = people_photo($slug); if ($u !== '') $scenes[] = [$u, $alt]; }
-        $heroProducts = array_values(array_filter($live, static fn($x) => $x['facts'] !== null && product_lineup_art($x['entry'], 'pack') !== ''));
-        if (!$scenes && $lineupArt !== '') $scenes[] = [$lineupArt, 'The Upward line']; ?>
+        if (!$scenes && $lineupArt !== '') $scenes[] = [$lineupArt, 'The Upward line'];
+        /* one slide per live bottle: its headline ingredient with the printed amount, what it is in one sentence, and the label claim */
+        $heroSlides = [];
+        $firstSentence = static function (string $t): string { $t = trim($t); return preg_match('/^(.*?[.!?])(\s|$)/su', $t, $m) ? trim($m[1]) : $t; };
+        foreach ($live as $x) {
+          if (!$x['facts']) continue;
+          $pick = null;
+          foreach (product_highlights($x['sku'], 3) as $hl) { $a = ingredient_amount_in($x['sku'], $hl['key']); if ($a !== '') { $pick = $hl + ['amount' => $a]; break; } }
+          if (!$pick) continue;
+          $art = product_lineup_art($x['entry'], 'pack') ?: pphoto($x['row']);
+          $heroSlides[] = ['row' => $x['row'], 'x' => $x, 'ing' => trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$pick['name'])), 'amount' => $pick['amount'],
+                           'what' => $firstSentence((string)$pick['what']), 'why' => $firstSentence((string)$pick['why']), 'art' => $art];
+        } ?>
       <div class="hero-photo hero-scenes" id="heroScenes">
         <?php foreach ($scenes as $i => [$u, $alt]): ?><img src="<?= esc($u) ?>" alt="<?= esc($alt) ?>" width="1536" height="1024"<?= $i === 0 ? ' class="on" fetchpriority="high"' : ' loading="lazy"' ?>><?php endforeach; ?>
-        <?php if (count($scenes) > 1): ?><div class="hero-dots" aria-label="Scenes"><?php foreach ($scenes as $i => $sc): ?><button type="button" aria-label="Scene <?= $i + 1 ?>"<?= $i === 0 ? ' class="on"' : '' ?>></button><?php endforeach; ?></div><?php endif; ?>
       </div>
       <div class="hero-copy">
-        <?php if ($quote): ?><blockquote class="hero-quote"><p>&ldquo;<?= esc(trim(strip_tags((string)$quote['body_html']))) ?>&rdquo;</p><cite>&mdash; <?= esc($quote['title']) ?></cite></blockquote>
-        <?php else: ?><p class="eyebrow">Feel the Lift</p><?php endif; ?>
-        <h1>Feel the lift, every day.</h1>
+        <?php if ($quote): ?><blockquote class="hero-quote"><p>&ldquo;<?= esc(trim(strip_tags((string)$quote['body_html']))) ?>&rdquo;</p><cite>&mdash; <?= esc($quote['title']) ?></cite></blockquote><?php endif; ?>
+        <h1 class="hero-kicker">Feel the lift, every day.</h1>
+        <?php if ($heroSlides): ?>
+        <div class="hero-rot" id="heroRot" aria-live="polite">
+          <?php foreach ($heroSlides as $i => $s): $row = $s['row']; ?>
+          <div class="hero-slide<?= $i === 0 ? ' on' : '' ?>"<?= $i === 0 ? '' : ' hidden' ?> data-url="/m/product.php?id=<?= (int)$row['product_id'] ?>" data-name="<?= esc($row['product_name']) ?>">
+            <p class="hero-prod"><a href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><?= esc($row['product_name']) ?></a> &middot; <?= esc($s['x']['facts']['line']) ?></p>
+            <p class="hero-h"><?= esc($s['ing']) ?>, <?= esc($s['amount']) ?>.</p>
+            <p class="hero-lead"><?= esc($s['what']) ?> <?= esc($s['why']) ?> The amount is printed on the label.</p>
+          </div>
+          <?php endforeach; ?>
+        </div>
+        <?php if (count($heroSlides) > 1): ?><div class="hero-sdots" aria-label="Products"><?php foreach ($heroSlides as $i => $s): ?><button type="button" aria-label="<?= esc($s['row']['product_name']) ?>"<?= $i === 0 ? ' class="on"' : '' ?>></button><?php endforeach; ?></div><?php endif; ?>
+        <?php else: ?>
         <p class="hero-lead">Blood pressure, blood sugar, heart, cells, energy: one focused formula for each, with the whole label beside the price<?= $mbDays > 0 ? ', and your money back within '.(int)$mbDays.' days if it is not right for you' : '' ?>.</p>
+        <?php endif; ?>
         <div class="mk-acts">
-          <a class="btn" href="/m/shop.php">Shop the line<?= $minDay > 0 ? ' · from '.esc(money_in($minDay, $cur)).' a day' : '' ?></a>
-          <?php if ($storeActive): ?><a class="btn btn-out" href="/m/quiz.php">Find your match</a><?php endif; ?>
+          <?php if ($heroSlides): ?><a class="btn" id="heroCta" href="/m/product.php?id=<?= (int)$heroSlides[0]['row']['product_id'] ?>">See <?= esc($heroSlides[0]['row']['product_name']) ?></a><?php endif; ?>
+          <a class="btn btn-out" href="/m/shop.php">Shop the line<?= $minDay > 0 ? ' · from '.esc(money_in($minDay, $cur)).' a day' : '' ?></a>
+          <?php if ($storeActive): ?><a class="hero-quiz" href="/m/quiz.php">Find your match &rarr;</a><?php endif; ?>
         </div>
         <ul class="hero-ticks">
           <?php if ($mbDays > 0): ?><li><?= (int)$mbDays ?>-day money-back guarantee</li><?php endif; ?>
@@ -84,18 +107,18 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
           <?php if ($__freeShip): ?><li>Free shipping over <?= esc(money_in((float)$__freeShip, $cur)) ?></li><?php endif; ?>
         </ul>
       </div>
-      <?php if ($heroProducts): ?>
+      <?php if ($heroSlides): ?>
       <div class="hero-product" id="heroProduct" aria-label="Featured product">
-        <?php foreach ($heroProducts as $i => $x): $row = $x['row']; ?>
+        <?php foreach ($heroSlides as $i => $s): $row = $s['row']; $x = $s['x']; ?>
         <a class="hero-card<?= $i === 0 ? ' on' : '' ?>" href="/m/product.php?id=<?= (int)$row['product_id'] ?>"<?= $i === 0 ? '' : ' hidden' ?>>
-          <img src="<?= esc(product_lineup_art($x['entry'], 'pack')) ?>" alt="<?= esc($row['product_name']) ?> bottle and box" width="600" height="600"<?= $i === 0 ? ' fetchpriority="high"' : ' loading="lazy"' ?>>
-          <span class="hero-card-txt"><b><?= esc($row['product_name']) ?></b><small><?= esc($x['facts']['line']) ?></small><em><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= $x['perDay'] > 0 ? ' · '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?></em></span>
+          <img src="<?= esc($s['art']) ?>" alt="<?= esc($row['product_name']) ?> bottle" width="600" height="600"<?= $i === 0 ? ' fetchpriority="high"' : ' loading="lazy"' ?>>
+          <span class="hero-card-txt"><b><?= esc($row['product_name']) ?></b><small><?= esc($x['facts']['line']) ?></small><span class="hero-card-ing"><?= esc($s['ing']) ?> <b><?= esc($s['amount']) ?></b></span><em><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= $x['perDay'] > 0 ? ' · '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?></em></span>
         </a>
         <?php endforeach; ?>
       </div>
       <?php endif; ?>
     </div>
-    <script>(function(){var w=document.getElementById('heroScenes');if(!w)return;var im=w.querySelectorAll('img'),d=w.querySelectorAll('.hero-dots button'),i=0,t;if(im.length<2)return;var pc=document.querySelectorAll('#heroProduct .hero-card'),pi=0;function go(n){im[i].classList.remove('on');d[i].classList.remove('on');i=(n+im.length)%im.length;im[i].classList.add('on');d[i].classList.add('on');if(pc.length>1){pc[pi].hidden=true;pc[pi].classList.remove('on');pi=(pi+1)%pc.length;pc[pi].hidden=false;pc[pi].classList.add('on');}}function arm(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(function(){go(i+1);},5500);}d.forEach(function(b,k){b.addEventListener('click',function(){go(k);arm();});});w.addEventListener('mouseenter',function(){clearInterval(t);});w.addEventListener('mouseleave',arm);arm();})();</script>
+    <script>(function(){var sl=document.querySelectorAll('#heroRot .hero-slide'),pc=document.querySelectorAll('#heroProduct .hero-card'),dots=document.querySelectorAll('.hero-sdots button'),cta=document.getElementById('heroCta'),w=document.getElementById('heroScenes'),im=w?w.querySelectorAll('img'):[],n=sl.length,i=0,t;if(n<2)return;function set(k,on){if(sl[k]){sl[k].hidden=!on;sl[k].classList.toggle('on',on);}if(pc[k]){pc[k].hidden=!on;pc[k].classList.toggle('on',on);}if(dots[k])dots[k].classList.toggle('on',on);if(im.length>1)im[k%im.length].classList.toggle('on',on);}function go(k){set(i,false);i=(k+n)%n;set(i,true);if(cta){cta.href=sl[i].getAttribute('data-url');cta.textContent='See '+sl[i].getAttribute('data-name');}}function arm(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(function(){go(i+1);},6000);}dots.forEach(function(b,k){b.addEventListener('click',function(){go(k);arm();});});var sec=document.querySelector('.band-hero');sec.addEventListener('mouseenter',function(){clearInterval(t);});sec.addEventListener('mouseleave',arm);arm();})();</script>
   </section>
 
   <!-- 2. the dark strip: the people behind it, and the nine bottles -->

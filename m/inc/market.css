@@ -124,7 +124,7 @@ header.mk-head{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1p
 .mk-results-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px}
 .mk-results-head h1{font-size:1.65rem;font-weight:800;letter-spacing:-.01em}
 .mk-results-head span{color:var(--muted)}
-.mk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 22px}
+.mk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 24px}
 .mk-none{background:var(--tile);border-radius:14px;padding:32px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .mk-none h2{font-size:1.35rem}
 .mk-none p{color:var(--muted)}

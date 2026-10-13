@@ -570,7 +570,7 @@ function tpl_quiz_followup($row, $rec){
   $pid = $rec['primary'] ? (int)$rec['primary']['product_id'] : 0;
   $price = $rec['primary'] ? money((float)$rec['primary']['price']) : '';
   $offer = function_exists('welcome_offer') ? welcome_offer() : null;
-  $body = '<p style="margin:0 0 14px">Yesterday you told us '.esc($problem).($detail !== '' ? ', mostly '.esc(lcfirst($detail)) : '').'. Here is where we would start.</p>'
+  $body = '<p style="margin:0 0 14px">Yesterday you told us '.esc($problem).esc(quiz_detail_clause((string)$row['goal'], (string)$row['detail'])).'. Here is where we would start.</p>'
     .'<p style="margin:0 0 14px"><b>'.esc($name).'</b>'.($o['lead'] !== '' ? ': '.esc($o['lead']) : ($doses !== '' ? ' prints '.esc($doses).' on the label.' : '.')).($o['outcome'] !== '' ? ' '.esc($o['outcome']).'&dagger;' : '').'</p>';
   if ($offer) $body .= '<p style="margin:0 0 14px">Your welcome code <b>'.esc(strtoupper((string)$offer['code'])).'</b> takes '.(int)$offer['value'].'% off your first bottle.</p>';
   if (!empty($rec['learn'])) $body .= '<p style="margin:0 0 14px;color:#6e776e;font-size:13px">Read how it works first: <a href="'.esc(app_url().learn_url($rec['learn']['slug'])).'">'.esc($rec['learn']['title']).'</a>.'.(!empty($rec['money_back']) ? ' '.esc(ucfirst((string)$rec['money_back'])).'.' : '').'</p>';

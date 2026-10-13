@@ -126,6 +126,15 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
     <script>(function(){var sl=document.querySelectorAll('#heroRot .hero-slide'),pc=document.querySelectorAll('#heroProduct .hero-card'),dots=document.querySelectorAll('.hero-sdots button'),cta=document.getElementById('heroCta'),w=document.getElementById('heroScenes'),im=w?w.querySelectorAll('img'):[],n=sl.length,i=0,t;if(n<2)return;function set(k,on){if(sl[k]){sl[k].hidden=!on;sl[k].classList.toggle('on',on);}if(pc[k]){pc[k].hidden=!on;pc[k].classList.toggle('on',on);}if(dots[k])dots[k].classList.toggle('on',on);if(im.length>1)im[k%im.length].classList.toggle('on',on);}function go(k){set(i,false);i=(k+n)%n;set(i,true);if(cta){cta.href=sl[i].getAttribute('data-url');cta.textContent='Get '+sl[i].getAttribute('data-name')+' \u00b7 '+sl[i].getAttribute('data-price');}}function arm(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(function(){go(i+1);},6000);}dots.forEach(function(b,k){b.addEventListener('click',function(){go(k);arm();});});var sec=document.querySelector('.band-hero');sec.addEventListener('mouseenter',function(){clearInterval(t);});sec.addEventListener('mouseleave',arm);arm();})();</script>
   </section>
 
+  <!-- 1b. as seen in: the logos the owner uploads in Admin > Press logos; nothing until there is one -->
+  <?php $pressLogos = function_exists('content_press_logos_active') ? content_press_logos_active() : []; if ($pressLogos): ?>
+  <section class="band band-white band-press" aria-label="As seen in">
+    <div class="wrap"><p class="eyebrow centre">As seen in</p>
+      <div class="press-logos"><?php foreach ($pressLogos as $pl): $img = '<img src="'.esc(content_image_url((string)$pl['image'])).'" alt="'.esc((string)$pl['name']).'" loading="lazy">'; echo $pl['url'] !== '' ? '<a href="'.esc((string)$pl['url']).'" target="_blank" rel="noopener">'.$img.'</a>' : '<span>'.$img.'</span>'; endforeach; ?></div>
+    </div>
+  </section>
+  <?php endif; ?>
+
   <!-- 2. the dark strip: the people behind it, and the nine bottles -->
   <section class="band band-dark band-strip" aria-labelledby="strip-h">
     <div class="wrap">
@@ -176,6 +185,19 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
     </div>
   </section>
   <?php endif; ?>
+
+  <!-- 3b. simple to trust, simple to take -->
+  <section class="band band-white band-simple" aria-labelledby="simple-h">
+    <div class="wrap">
+      <div class="band-head"><p class="eyebrow">Why Upward</p><h2 id="simple-h">Simple to trust. Simple to take.</h2></div>
+      <div class="simple-grid">
+        <div class="simple-tile"><b>Easy to trust</b><p>Every amount printed on the label, and the Supplement Facts on every product page before you buy.</p></div>
+        <div class="simple-tile"><b>Easy to take</b><p>One bottle, one job. A serving a day, no stack to manage.</p></div>
+        <div class="simple-tile"><b>Easy to understand</b><p>An article for every ingredient: what it is, the amount the studies used, who should ask a doctor first.</p></div>
+        <div class="simple-tile"><b>Easy to love</b><p><?= $mbDays > 0 ? (int)$mbDays.' days to feel it or your money back.' : 'Feel it, or tell us.' ?> Smartship you can pause or cancel any time.</p></div>
+      </div>
+    </div>
+  </section>
 
   <!-- 4. the numbers -->
   <section class="band band-white band-nums" aria-label="Upward in numbers">

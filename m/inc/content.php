@@ -26,6 +26,9 @@ function company_defaults(): array
         'address' => '391 E. Las Colinas Blvd, Irving, TX 75039',
         'support_email' => 'support@upwardint.com',
         'phone' => '',
+        'whatsapp' => '',
+        'statement' => 'UPWARD INTERNATIONAL',
+        'instagram' => '', 'facebook' => '', 'tiktok' => '', 'youtube' => '', 'x' => '', 'pinterest' => '', 'linkedin' => '',
     ];
 }
 
@@ -766,7 +769,16 @@ function content_site_settings_save(mysqli $db, array $post, string $operator): 
         'address' => trim((string)($post['address'] ?? '')),
         'support_email' => strtolower(trim((string)($post['support_email'] ?? ''))),
         'phone' => trim((string)($post['phone'] ?? '')),
+        'whatsapp' => trim((string)($post['whatsapp'] ?? '')),
+        'statement' => strtoupper(trim((string)($post['statement'] ?? ''))),
     ];
+    foreach (['instagram', 'facebook', 'tiktok', 'youtube', 'x', 'pinterest', 'linkedin'] as $social) {
+        $url = trim((string)($post[$social] ?? ''));
+        if ($url !== '' && (!preg_match('~^https://[^\s]{4,255}$~', $url))) $errors[] = ucfirst($social).' must be a full https:// address, or blank.';
+        $company[$social] = $url;
+    }
+    if ($company['whatsapp'] !== '' && !preg_match('/^\+?[0-9 ().\-]{7,24}$/', $company['whatsapp'])) $errors[] = 'The WhatsApp number may contain digits, spaces, + ( ) . and - only.';
+    if (mb_strlen($company['statement']) > 40) $errors[] = 'Keep the card statement name to 40 characters.';
     if (mb_strlen($company['legal_name']) < 2 || mb_strlen($company['legal_name']) > 190) $errors[] = 'The legal name is required (up to 190 characters).';
     if (mb_strlen($company['address']) > 255) $errors[] = 'Keep the address to 255 characters.';
     if (!filter_var($company['support_email'], FILTER_VALIDATE_EMAIL) || strlen($company['support_email']) > 190) $errors[] = 'The support email must be a valid email address.';
@@ -1097,6 +1109,51 @@ HTML],
 <h2>Version and contact</h2>
 <p>The version shown in the application controls acceptance. Questions or potential violations should be sent to <a href="mailto:{{support_email}}">{{support_email}}</a>.</p>
 HTML],
+        'prop65' => ['title' => 'California Proposition 65', 'body_html' => <<<'HTML'
+<p>California's Proposition 65 is a right-to-know law. It requires a warning when a product sold in California can expose a person to a chemical on the state's list above a threshold set by the state, even when the amount is far below levels that would be considered a hazard elsewhere. Many of the listed substances, such as lead, occur naturally in soil and water and are therefore present in trace amounts in botanical ingredients.</p>
+<h2>The warning</h2>
+<p><b>WARNING:</b> Consuming this product can expose you to chemicals including lead, which is known to the State of California to cause cancer and birth defects or other reproductive harm. For more information go to <a href="https://www.P65Warnings.ca.gov/food" rel="noopener">www.P65Warnings.ca.gov/food</a>.</p>
+<h2>What it means for an Upward bottle</h2>
+<ul><li>The warning applies where a product may expose a California consumer to a listed chemical above the state's threshold. It is not a statement that the product is unsafe or that it fails any federal standard.</li><li>Every Upward formula is made in a cGMP facility and tested for heavy metals; where an independent report has been published for a product, it is on the <a href="/m/quality.php">Quality &amp; lab reports</a> page.</li><li>Questions about a specific product go to <a href="mailto:{{support_email}}">{{support_email}}</a>.</li></ul>
+HTML],
+        'privacy-choices' => ['title' => 'Your privacy choices', 'body_html' => <<<'HTML'
+<p>If you live in California or another state with a consumer privacy law, you can control how {{legal_name}} uses your personal information.</p>
+<h2>Opt out of sale or sharing</h2>
+<p>We do not sell personal information for money. Analytics and advertising cookies can count as "sharing" under some state laws. You can switch them off at any time with <b>Cookie preferences</b> at the bottom of every page, and we honour the Global Privacy Control signal sent by your browser.</p>
+<h2>Access, correction and deletion</h2>
+<p>Email <a href="mailto:{{support_email}}">{{support_email}}</a> from the address on your account to ask what we hold, to correct it, or to delete it. We verify the request by replying to that address and answer within 45 days. Order records we must keep for tax and payment rules are kept for the period the law requires and then removed.</p>
+<h2>Marketing email and text</h2>
+<p>Every marketing email carries a one-click unsubscribe. Text messages, where offered, stop when you reply STOP.</p>
+<h2>No discrimination</h2>
+<p>Using these rights never changes the price or the service you receive. The only exception is a program you choose to join in exchange for a benefit, described in the <a href="/m/legal.php?doc=financial-incentive">Notice of financial incentive</a>.</p>
+<p>The full <a href="/m/legal.php?doc=privacy">Privacy Policy</a> explains what we collect and why.</p>
+HTML],
+        'financial-incentive' => ['title' => 'Notice of financial incentive', 'body_html' => <<<'HTML'
+<p>Some state privacy laws require us to tell you when we offer something of value in exchange for personal information. This notice covers that.</p>
+<h2>What we offer</h2>
+<p>When you give us your email address through the sign-up box, the routine finder or the pop-up, we may send you a discount code for a first order and the occasional note about the bottles. The current offer is shown beside the box when it is available.</p>
+<h2>What we collect</h2>
+<p>Your email address, the page you signed up from, and, from the routine finder, the answers you chose. We use them to send the code, the routine and later notes, and to understand which problems people bring us.</p>
+<h2>Its value to us</h2>
+<p>We estimate the value of an email address as roughly equal to the discount we offer for it, based on what it costs us to reach a new customer through advertising instead.</p>
+<h2>How to withdraw</h2>
+<p>Unsubscribe with the link in any email, or write to <a href="mailto:{{support_email}}">{{support_email}}</a>. Withdrawing never affects an order already placed, and you may sign up again later.</p>
+HTML],
+        'accessibility' => ['title' => 'Accessibility', 'body_html' => <<<'HTML'
+<p>{{legal_name}} wants everyone to be able to read, choose and buy on this site. We work to the Web Content Accessibility Guidelines (WCAG) 2.1 at level AA: readable contrast, text that scales, keyboard access to every control, labels on every field, and alternative text on the pictures that carry meaning.</p>
+<h2>If something is in the way</h2>
+<p>Tell us at <a href="mailto:{{support_email}}">{{support_email}}</a> with the page and what you were trying to do. We reply within one business day and fix what we can quickly; where a fix takes longer, we will help you complete the task another way in the meantime.</p>
+HTML],
+        'promotions' => ['title' => 'Promotional details', 'body_html' => <<<'HTML'
+<h2>Welcome code</h2>
+<ul><li>The welcome code is for a first order with us, one per customer and one per email address.</li><li>It applies to bottles at retail price. It cannot be combined with another code, with Brand Partner pricing, or with a friend discount.</li><li>It is entered in the bag before checkout and is refused once the email address has a paid order.</li></ul>
+<h2>Routine saving</h2>
+<p>Mixing two or more bottles in one order lowers the price of every bottle in that order, at the rates shown in the bag. The saving is automatic; no code is needed. Packs and Smartship deliveries carry their own pricing and are not counted.</p>
+<h2>Smartship</h2>
+<p>The Smartship saving applies to every delivery for as long as the Smartship stays active, and can be paused, skipped or cancelled from your account at any time.</p>
+<h2>In general</h2>
+<p>A promotion may be changed or ended at any time; an order already placed keeps the price it was placed at. Where a promotion has its own dates or conditions, they are shown with it. Questions go to <a href="mailto:{{support_email}}">{{support_email}}</a>.</p>
+HTML],
         'returns' => ['title' => 'Returns & Refunds', 'body_html' => <<<'HTML'
 <h2>Money-back guarantee</h2>
 <p>If an Upward product is not right for you, tell us within {{money_back_days}} days of delivery and we will refund what you paid for the product. You do not need to send it back unless we ask. Shipping is refunded only when we sent the wrong item or it arrived damaged.</p>
@@ -1123,4 +1180,58 @@ HTML],
 <p>If a parcel is late, damaged or missing, email <a href="mailto:{{support_email}}">{{support_email}}</a> with your order reference and we will sort it out.</p>
 HTML],
     ];
+}
+
+/* ---------------------------------------------------------------- press logos ("As seen in") */
+
+function content_press_logos_active(): array
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return [];
+    return content_rows($db, "SELECT id,name,url,image,sort_order FROM m_press_logos WHERE active=1 ORDER BY sort_order, id");
+}
+function content_press_logos_all(mysqli $db): array
+{
+    return content_rows($db, "SELECT * FROM m_press_logos ORDER BY sort_order, id");
+}
+function content_press_logo_save(mysqli $db, array $input, string $image): int
+{
+    $name = trim((string)($input['name'] ?? ''));
+    $url = trim((string)($input['url'] ?? ''));
+    if ($name === '' || mb_strlen($name) > 120) throw new InvalidArgumentException('Give the outlet a name (up to 120 characters).');
+    if ($url !== '' && !preg_match('~^https?://[^\s]{4,255}$~', $url)) throw new InvalidArgumentException('The link must be a full http(s) address, or blank.');
+    $sort = max(0, min(999, (int)($input['sort_order'] ?? 0)));
+    content_execute($db, "INSERT INTO m_press_logos (name,url,image,sort_order,active) VALUES (?,?,?,?,1)", 'sssi', [$name, $url, basename($image), $sort]);
+    return (int)$db->insert_id;
+}
+function content_press_logo_toggle(mysqli $db, int $id): void
+{
+    content_execute($db, "UPDATE m_press_logos SET active=1-active WHERE id=?", 'i', [$id]);
+}
+function content_press_logo_delete(mysqli $db, int $id): void
+{
+    $row = content_row($db, "SELECT image FROM m_press_logos WHERE id=?", 'i', [$id]);
+    content_execute($db, "DELETE FROM m_press_logos WHERE id=?", 'i', [$id]);
+    if ($row) content_banner_discard_upload((string)$row['image']);
+}
+
+/* The social links set in Admin > Site settings, as icons; nothing when none is set. */
+function content_social_links_html(): string
+{
+    $icons = [
+        'instagram' => ['Instagram', '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>'],
+        'facebook' => ['Facebook', '<path d="M14 8h3V4h-3c-3 0-5 2-5 5v3H6v4h3v8h4v-8h3l1-4h-4V9c0-.6.4-1 1-1z"/>'],
+        'tiktok' => ['TikTok', '<path d="M16 3c.4 2.4 2 4 4 4.2v3.4c-1.5 0-2.9-.5-4-1.3V15a5.5 5.5 0 1 1-5.5-5.5v3.6a2 2 0 1 0 2 2V3H16z"/>'],
+        'youtube' => ['YouTube', '<rect x="3" y="6" width="18" height="12" rx="4"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" stroke="none"/>'],
+        'x' => ['X', '<path d="M4 4l16 16M20 4L4 20"/>'],
+        'pinterest' => ['Pinterest', '<circle cx="12" cy="12" r="9"/><path d="M11 17l1.2-5M9.5 12.5c-.5-2 .8-4 3-4 1.8 0 2.8 1.2 2.5 3-.3 2-1.6 3-3 2.8"/>'],
+        'linkedin' => ['LinkedIn', '<path d="M6 9h3v12H6zM7.5 4a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6zM11 9h3v1.7c.4-.8 1.5-1.9 3.3-1.9 3.5 0 4.2 2.3 4.2 5.3V21h-3v-5.8c0-1.4 0-3.2-2-3.2s-2.3 1.5-2.3 3.1V21h-3z"/>'],
+    ];
+    $out = '';
+    foreach ($icons as $key => [$label, $path]) {
+        $url = company_setting($key);
+        if ($url === '' || !preg_match('~^https://~', $url)) continue;
+        $out .= '<a href="'.esc($url).'" target="_blank" rel="noopener" aria-label="'.esc($label).'" title="'.esc($label).'"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.$path.'</svg></a>';
+    }
+    return $out === '' ? '' : '<div class="footer-social" aria-label="Upward on social media">'.$out.'</div>';
 }

@@ -55,8 +55,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $ids = array_values(array_filter([$primaryId, $showPair ? $pairId : 0]));
   $detail = quiz_answer_label('detail', $answers['detail'], $answers['goal']);
   $outcome = quiz_answer_label('outcome', $answers['outcome']);
-  $echo = 'You told us '.quiz_problems()[$answers['goal']]['echo'].($detail !== '' ? ', mostly '.lcfirst($detail) : '').'.'
-        .($outcome !== '' ? ' In 30 days you want '.lcfirst($outcome).'.' : '').' One bottle is built for exactly that.';
+  $want = quiz_outcome_phrase($answers['outcome']);
+  $echo = 'You told us '.quiz_problems()[$answers['goal']]['echo'].quiz_detail_clause($answers['goal'], $answers['detail']).'.'
+        .($want !== '' ? ' In 30 days you want '.$want.'.' : '').' One bottle is built for exactly that.';
+  /* one card builder for both bottles: picture, price, per-day price, label claims, printed doses, the reason, the links */
+  $card = static function (array $p, string $why) use ($rec): array {
+    $id = (int)$p['product_id']; $sku = facts_sku($p); $f = $sku !== '' ? supplement_facts($sku) : null;
+    $doses = []; if ($f) foreach (product_highlights($sku, 3) as $h) { $amt = ingredient_amount_in($sku, $h['key']); $doses[] = [$h['name'], $amt !== '' ? $amt : 'in the blend']; }
+    $entry = product_lineup_entry($p); $slug = (string)($entry['slug'] ?? '');
+    $facts = $slug !== '' && is_file(__DIR__.'/assets/products/'.$slug.'-facts.jpg') ? '/m/assets/products/'.$slug.'-facts.jpg' : '';
+    return ['id'=>$id, 'name'=>$p['product_name'], 'price'=>money($p['price']),
+            'per_day'=>($f && function_exists('price_per_day')) ? price_per_day((float)$p['price'], $f, 'USD') : '',
+            'img'=>pphoto($p), 'facts_img'=>$facts, 'doses'=>$doses, 'claims'=>$f ? array_values(array_filter((array)($f['claims'] ?? []))) : [],
+            'why'=>$why, 'url'=>'/m/product.php?id='.$id, 'add'=>'/m/add.php?id='.$id];
+  };
 
   $payload = ['ok'=>true, 'goal'=>$rec['goal'], 'label'=>$rec['label'], 'echo'=>$echo, 'objection'=>$answers['objection'],
               'code'=>$offer ? strtoupper((string)$offer['code']) : '', 'percent'=>$offer ? (int)$offer['value'] : 0,
@@ -64,21 +76,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               'learn'=>$rec['learn'] ? ['title'=>$rec['learn']['title'], 'url'=>learn_url($rec['learn']['slug'])] : null,
               'addIds'=>implode(',', $ids), 'primary'=>null, 'pair'=>null];
   if ($rec['primary']) {
-    $p = $rec['primary'];
-    $slug = (string)($rec['entry']['slug'] ?? '');
-    $facts = $slug !== '' && is_file(__DIR__.'/assets/products/'.$slug.'-facts.jpg') ? '/m/assets/products/'.$slug.'-facts.jpg' : '';
-    $payload['primary'] = ['id'=>$primaryId, 'name'=>$p['product_name'], 'price'=>money($p['price']),
-                           'per_day'=>($rec['facts'] && function_exists('price_per_day')) ? price_per_day((float)$p['price'], $rec['facts'], 'USD') : '',
-                           'img'=>pphoto($p), 'facts_img'=>$facts, 'doses'=>$rec['doses'], 'claims'=>$rec['claims'],
-                           'why'=>$rec['why_primary'], 'url'=>'/m/product.php?id='.$primaryId, 'add'=>'/m/add.php?id='.$primaryId];
+    $payload['primary'] = $card($rec['primary'], $rec['why_primary']);
   } elseif ($rec['entry']) {
     $payload['unavailable'] = $rec['entry']['name'].' is not on sale right now. Browse the shop for what is.';
   }
-  if ($showPair) {
-    $b = $rec['pair'];
-    $payload['pair'] = ['id'=>$pairId, 'name'=>$b['product_name'], 'price'=>money($b['price']), 'img'=>pphoto($b),
-                        'why'=>$rec['why_pair'], 'url'=>'/m/product.php?id='.$pairId];
-  }
+  if ($showPair) $payload['pair'] = $card($rec['pair'], $rec['why_pair']);
   echo json_encode($payload);
   exit;
 }
@@ -189,9 +191,13 @@ $countQ = count($questions);
           <a class="qr-pic" id="qrPairLink" href="#"><img id="qrPairImg" alt="" loading="lazy"></a>
           <div class="qr-body">
             <h3 id="qrPairName"></h3>
-            <div class="qr-price" id="qrPairPrice"></div>
+            <div class="qr-price"><span id="qrPairPrice"></span> <small id="qrPairDay" class="qr-day"></small></div>
+            <div class="qr-claims" id="qrPairClaims"></div>
+            <p class="qr-onlabel">On the label</p>
+            <ul class="qr-doses" id="qrPairDoses"></ul>
             <p class="qr-why" id="qrPairWhy"></p>
-            <a class="btn btn-out qr-cta" id="qrPairBtn" href="#">View product</a>
+            <a class="btn btn-out qr-cta" id="qrPairAdd" href="#">Add to bag</a>
+            <a class="qr-more" id="qrPairBtn" href="#">See the full label and Supplement Facts &rarr;</a>
           </div>
         </article>
       </div>
@@ -329,28 +335,25 @@ $countQ = count($questions);
     text('qrTitle', 'Your ' + (d.label || 'wellness') + ' routine');
     text('qrEcho', d.echo);
 
-    var pri = document.getElementById('qrPrimary');
-    if(d.primary){
-      pri.hidden = false;
-      text('qrPriName', d.primary.name); text('qrPriPrice', d.primary.price); text('qrPriDay', d.primary.per_day ? '· ' + d.primary.per_day : '');
-      var img = document.getElementById('qrPriImg'); img.src = d.primary.img; img.alt = d.primary.name;
-      document.getElementById('qrPriLink').href = d.primary.url;
-      document.getElementById('qrPriBtn').href = d.primary.url + '#facts';
-      document.getElementById('qrPriAdd').href = d.primary.add;
-      var claims = document.getElementById('qrPriClaims'); claims.innerHTML = '';
-      (d.primary.claims||[]).forEach(function(c){ var s=document.createElement('span'); s.textContent=c+'†'; claims.appendChild(s); });
-      var ul = document.getElementById('qrPriDoses'); ul.innerHTML = '';
-      (d.primary.doses||[]).forEach(function(x){ var li=document.createElement('li'); var a=document.createElement('span'); a.textContent=x[0]; var b=document.createElement('b'); b.textContent=x[1]; li.appendChild(a); li.appendChild(b); ul.appendChild(li); });
-      text('qrPriWhy', d.primary.why);
-    } else { pri.hidden = true; }
-
-    var pair = document.getElementById('qrPair');
-    if(d.pair){
-      pair.hidden = false;
-      text('qrPairName', d.pair.name); text('qrPairPrice', d.pair.price); text('qrPairWhy', d.pair.why);
-      var pimg = document.getElementById('qrPairImg'); pimg.src = d.pair.img; pimg.alt = d.pair.name;
-      document.getElementById('qrPairLink').href = d.pair.url; document.getElementById('qrPairBtn').href = d.pair.url;
-    } else { pair.hidden = true; }
+    /* both bottles through one renderer, so the pair card is as complete as the first */
+    function card(prefix, cardId, item){
+      var el = document.getElementById(cardId);
+      if(!item){ el.hidden = true; return; }
+      el.hidden = false;
+      text(prefix+'Name', item.name); text(prefix+'Price', item.price); text(prefix+'Day', item.per_day ? '· ' + item.per_day : '');
+      var img = document.getElementById(prefix+'Img'); img.src = item.img; img.alt = item.name;
+      document.getElementById(prefix+'Link').href = item.url;
+      document.getElementById(prefix+'Btn').href = item.url + '#facts';
+      document.getElementById(prefix+'Add').href = item.add;
+      var claims = document.getElementById(prefix+'Claims'); claims.innerHTML = '';
+      (item.claims||[]).forEach(function(c){ var s=document.createElement('span'); s.textContent=c+'†'; claims.appendChild(s); });
+      var ul = document.getElementById(prefix+'Doses'); ul.innerHTML = '';
+      (item.doses||[]).forEach(function(x){ var li=document.createElement('li'); var a=document.createElement('span'); a.textContent=x[0]; var b=document.createElement('b'); b.textContent=x[1]; li.appendChild(a); li.appendChild(b); ul.appendChild(li); });
+      var lab = el.querySelector('.qr-onlabel'); if(lab) lab.hidden = !(item.doses && item.doses.length);
+      text(prefix+'Why', item.why);
+    }
+    card('qrPri', 'qrPrimary', d.primary);
+    card('qrPair', 'qrPair', d.pair);
     document.getElementById('qrGrid').classList.toggle('qr-one', !d.pair);
 
     var un = document.getElementById('qrUnavailable');

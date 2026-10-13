@@ -94,6 +94,30 @@ function quiz_clean(array $post){
   return $out;
 }
 
+/* The clause after the problem, built to read as a sentence: ", the kind that shows up mid-afternoon", or
+   ", and you are getting ahead of it" for the proactive answers; '' when the answer adds nothing to say. */
+function quiz_detail_clause($goal, $key){
+  $when = [
+    'sugar'      => ['meals' => 'after meals', 'afternoon' => 'mid-afternoon', 'morning' => 'first thing in the morning', 'allday' => 'most of the day'],
+    'pressure'   => ['doctor' => 'at check-ups', 'stress' => 'when you are stressed', 'allday' => 'most of the time'],
+    'heart'      => ['stairs' => 'on stairs and walks', 'sitting' => 'after long hours sitting', 'cold' => 'as cold hands and feet'],
+    'cellular'   => ['week' => 'after a long week', 'around' => 'when everyone around you is unwell', 'mirror' => 'in the mirror'],
+    'metabolism' => ['afternoon' => 'in the afternoon', 'workouts' => 'when workouts feel heavy', 'scale' => 'when the scale will not move'],
+    'cleanse'    => ['bigmeals' => 'after big meals', 'morning' => 'every morning', 'allday' => 'most of the day'],
+    'urinary'    => ['night' => 'at night', 'coffee' => 'after coffee', 'allday' => 'most of the day'],
+    'men'        => ['gym' => 'in the gym', 'evening' => 'in the evening', 'work' => 'at work'],
+    'daily'      => ['skip' => 'when you skip meals', 'veg' => 'when vegetables are scarce'],
+  ];
+  if (isset($when[$goal][$key])) return ', the kind that shows up '.$when[$goal][$key];
+  if (in_array((string)$key, ['proactive', 'fresh', 'insurance', 'good'], true)) return ', and you are getting ahead of it';
+  return '';
+}
+/* The outcome as the object of "you want": "to feel more like yourself". */
+function quiz_outcome_phrase($key){
+  $want = ['steadier' => 'steadier energy through the day', 'routine' => 'a routine you actually stick to', 'myself' => 'to feel more like yourself', 'covered' => 'peace of mind that the basics are covered'];
+  return $want[$key] ?? '';
+}
+
 /* The label for one answer, for the result, the email and the owner's tables. */
 function quiz_answer_label($key, $value, $goal = ''){
   if ($key === 'goal') return quiz_problems()[$value]['t'] ?? '';
@@ -130,13 +154,18 @@ function quiz_recommend($answers, $GOAL_KW = null, $GOAL_LABELS = null){
   /* related_products() returns catalogue rows; older callers may hand back a lineup entry or a sku */
   if ($pairs) { $pe = $pairs[0]; if (is_array($pe) && isset($pe['product_id'])) $out['pair'] = $pe; else { $pairSku = is_array($pe) && isset($pe['sku']) ? $pe['sku'] : (is_string($pe) ? $pe : ''); if ($pairSku !== '') $out['pair'] = quiz_product_row($pairSku); } }
   $problem = quiz_problems()[$goal];
-  $detail = quiz_answer_label('detail', (string)($answers['detail'] ?? ''), $goal);
+  $clause = quiz_detail_clause($goal, (string)($answers['detail'] ?? ''));
   $doseLine = implode(', ', array_map(static fn($d) => $d[0].' '.$d[1], array_slice($out['doses'], 0, 3)));
   $o = function_exists('product_outcome') ? product_outcome($sku) : ['promise' => ''];
   $out['promise'] = (string)$o['promise'];
-  $out['why_primary'] = ($o['promise'] !== '' ? $o['promise'].'† ' : '').$out['entry']['name'].' is the one bottle built for '.$problem['echo'].($detail !== '' ? ', the kind that shows up '.lcfirst($detail) : '').'. '
+  $out['why_primary'] = ($o['promise'] !== '' ? $o['promise'].'† ' : '').$out['entry']['name'].' is the one bottle built for '.$problem['echo'].$clause.'. '
     .($doseLine !== '' ? 'On the label: '.$doseLine.'. ' : '').'One job, every amount printed.';
-  if ($out['pair']) $out['why_pair'] = $out['pair']['product_name'].' is the bottle people most often take beside it. Two bottles together save on every order.';
+  if ($out['pair']) {
+    $po = function_exists('product_outcome') ? product_outcome(facts_sku($out['pair'])) : ['promise' => '', 'outcome' => ''];
+    $next = function_exists('routine_next') ? routine_next(1) : null;
+    $out['why_pair'] = ($po['promise'] !== '' ? $po['promise'].'† ' : '').$out['pair']['product_name'].' is the bottle people most often take beside '.$out['entry']['name'].'.'
+      .($next ? ' Two bottles together save '.(int)$next['discount_pct'].'% on every order.' : ' Two bottles together save on every order.');
+  }
   $out['saving'] = function_exists('routine_line') ? routine_line() : '';
   $out['money_back'] = function_exists('money_back_line') ? (string)money_back_line() : '';
   return $out;

@@ -32,7 +32,6 @@ He does not run ads first. He builds a creator army and then puts spend behind t
 **Upward's version.** We already have the decentralised sales force he spends months building: 1,701 Brand Partners who take the product and earn when they share it. What they lack is the creator playbook. Owner decisions, in order:
 1. A **Creator track inside the Brand Partner program**: same commission plan, plus a free bottle per 3 posted videos, a monthly $50 post contest, and a private group (WhatsApp or Skool). Needs: sample budget (~$12 landed cost per bottle), one person to run the group two hours a week.
 2. **Outreach copy** (in `docs/CREATIVE-PLAYBOOK.md`): the traction-first message, A/B tested two ways.
-3. **TikTok Shop** only after Shopify-equivalent (this site) and any Amazon listing are stable; he is explicit about sequence. Not before launch.
 
 ## 2. The creative funnel (how he tests ads)
 
@@ -42,7 +41,7 @@ He does not run ads first. He builds a creator army and then puts spend behind t
 - **Bottom**: offers and discounts, cross-sell drops, "still interested" retargeting, urgency.
 - Scale with Advantage+ holding 10–15 proven creatives to hold off fatigue.
 
-**Upward's version**: five angle scripts per product in `docs/CREATIVE-PLAYBOOK.md`, each built from a printed dose (the stats-and-logic angle writes itself: "2,000 FU of nattokinase, the amount the studies used"). The quiz funnel is live at /m/quiz.php (ad → quiz → match → email → retarget), which is the structure he credits SEED's $17M/month with. Ads need an ad account and a budget: owner.
+**Upward's version**: five angle scripts per product in `docs/CREATIVE-PLAYBOOK.md`, each built from a printed dose (the stats-and-logic angle writes itself: "2,000 FU of nattokinase, the amount the studies used"). The quiz funnel is live at /m/quiz.php (ad → quiz → match → email → retarget), which is the structure he credits for the results of the brands he cites. Ads need an ad account and a budget: owner.
 
 ## 2b. The quiz funnel (SEED's play, built)
 
@@ -67,7 +66,6 @@ What the quiz does not do: diagnose. Every option is a wellness goal or a daily 
 | Swipe file of competitor ads (Foreplay) | — | Tool, $49/mo, owner |
 | Conversational SMS recovery (TxtCart) | Abandoned-cart email exists | SMS needs a provider and consent copy; owner |
 | Creator acquisition tool (Euka) | Brand Partner program + Business Center | Creator track above |
-| ChatGPT Ads / Shopify catalog sync | llms.txt + Product schema make the catalogue machine-readable | Not on Shopify; revisit when OpenAI opens it beyond Shopify |
 
 ## 4. What we will not copy
 

@@ -4,6 +4,7 @@
    that page is missing or not published, the built-in policy text is shown instead. */
 require_once __DIR__.'/inc/content.php';
 $docs = ['privacy'=>'Privacy Policy','terms'=>'Terms of Service','challenge-privacy'=>'Challenge Privacy','challenge-terms'=>'Challenge & Community Terms','partner-agreement'=>'Brand Partner Agreement','partner-disclosure'=>'Partner Disclosure Policy','returns'=>'Returns & Refunds','shipping'=>'Shipping Policy'];
+$docs += ['prop65'=>'Proposition 65', 'privacy-choices'=>'Your privacy choices', 'financial-incentive'=>'Notice of financial incentive', 'promotions'=>'Promotional details', 'accessibility'=>'Accessibility'];
 $d = (string)($_GET['doc'] ?? 'privacy');
 $notFound = !isset($docs[$d]);
 if ($notFound) http_response_code(404);

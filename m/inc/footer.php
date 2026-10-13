@@ -3,7 +3,7 @@
 require_once __DIR__.'/content.php';
 require_once __DIR__.'/packs.php';
 $__companyName = company_setting('legal_name');
-$__companyAddress = company_setting('address');
+$__companyAddress = '';   /* the street address stays off customer pages: it lives in the policies and in every email, as the law asks */
 $__footerLinks = content_footer_links();
 $__newsCount = function_exists('content_news_published_count') ? content_news_published_count() : null;
 ?>
@@ -21,7 +21,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
       </div>
     </form>
     <?php endif; ?>
-    <div class="fg fg6">
+    <div class="fg fg7">
       <div>
         <div class="logo" style="margin-bottom:.6rem"><svg class="sunburst" viewBox="0 0 40 40" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="20" y1="3.5" x2="20" y2="9"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(45 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(90 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(135 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(180 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(225 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(270 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(315 20 20)"/></g><circle cx="20" cy="20" r="5.6" fill="currentColor"/></svg><span class="wordmark" style="color:var(--ink);letter-spacing:0;text-transform:none;font-size:1.4rem">Upward</span></div>
         <p class="footer-tag">Focused supplements, one job each. The whole label beside the price, one standard in every country.</p>
@@ -60,6 +60,15 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
         <li><a href="/m/income-disclosure.php">Income disclosure</a></li>
         <li><a href="/m/business-login.php">Brand Partner Business Center</a></li>
       </ul></div>
+      <div><h4>Legal</h4><ul>
+        <li><a href="/m/legal.php?doc=terms">Terms of service</a></li>
+        <li><a href="/m/legal.php?doc=privacy">Privacy policy</a></li>
+        <li><a href="/m/legal.php?doc=privacy-choices">Your privacy choices</a></li>
+        <li><a href="/m/legal.php?doc=prop65">Proposition 65</a></li>
+        <li><a href="/m/legal.php?doc=financial-incentive">Notice of financial incentive</a></li>
+        <li><a href="/m/legal.php?doc=promotions">Promotional details</a></li>
+        <li><a href="/m/legal.php?doc=accessibility">Accessibility</a></li>
+      </ul></div>
       <?php if ($__footerLinks): ?>
       <div><h4>Help</h4><ul>
         <?php foreach ($__footerLinks as $__link): ?>
@@ -69,11 +78,45 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
       <?php endif; ?>
     </div>
     <div class="footer-giant" aria-hidden="true">UPWARD</div>
-    <p class="footer-fda">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</p>
-    <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved.</span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <?php if (function_exists('geoip_loaded') && geoip_loaded()): ?><a href="https://db-ip.com" rel="noopener nofollow" style="color:inherit">IP geolocation by DB-IP</a> · <?php endif; ?><button type="button" class="linklike" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();">Cookie preferences</button></span></div>
+    <?= content_social_links_html() ?>
+    <div class="footer-fda">
+      <p>&dagger;These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</p>
+      <p>Results are not guaranteed and individual results will vary. Weight-related support applies only as part of an overall healthy lifestyle that includes a sensible diet and regular exercise.</p>
+      <p><b>WARNING:</b> Consult your physician before use if you are pregnant, nursing, have a medical condition, or are taking any medication. Keep out of the reach of children.</p>
+    </div>
+    <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved.</span><span><a href="/m/legal.php?doc=returns" style="color:inherit">Refund policy</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping policy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms of service</a> · <a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy policy</a> · <a href="/m/legal.php?doc=prop65" style="color:inherit">Prop 65</a> · <a href="/m/contact.php" style="color:inherit">Contact</a> · <?php if (function_exists('geoip_loaded') && geoip_loaded()): ?><a href="https://db-ip.com" rel="noopener nofollow" style="color:inherit">IP geolocation by DB-IP</a> · <?php endif; ?><button type="button" class="linklike" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();">Cookie preferences</button></span></div>
   </div>
 </footer>
-<style>footer .footer-company{font-size:.84rem;margin-top:1rem;line-height:1.5}@media(min-width:981px){footer .fg.fg5{grid-template-columns:1.3fr 1fr 1fr 1fr 1fr}}</style>
+<style>footer .footer-company{font-size:.84rem;margin-top:1rem;line-height:1.5}@media(min-width:981px){footer .fg.fg5{grid-template-columns:1.3fr 1fr 1fr 1fr 1fr}footer .fg.fg7{grid-template-columns:1.2fr repeat(6,1fr)}}@media(max-width:980px){footer .fg.fg7{grid-template-columns:1fr 1fr}}</style>
+
+<?php if (storefront_enabled()): $__waNum = preg_replace('/[^0-9]/', '', company_setting('whatsapp')); $__bagCount = array_sum(array_map('intval', $_SESSION['mcart'] ?? [])); ?>
+<!-- the chat widget: quick answers, a message to support, WhatsApp when a number is set -->
+<button type="button" class="chat-fab" id="chatFab" aria-controls="chatPanel" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Chat</span></button>
+<div class="chat-panel" id="chatPanel" hidden role="dialog" aria-label="Chat with Upward">
+  <div class="chat-head"><div><b>Questions? Ask us.</b><small>We reply within one business day.</small></div><button type="button" class="chat-x" id="chatX" aria-label="Close">&times;</button></div>
+  <div class="chat-quick">
+    <a href="/m/quiz.php">Find my bottle</a><a href="/m/legal.php?doc=shipping">Shipping</a><a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a><a href="/m/account.php">Track my order</a><a href="/m/faq.php">FAQ</a>
+    <?php if ($__waNum !== ''): ?><a class="chat-wa" href="https://wa.me/<?= esc($__waNum) ?>" target="_blank" rel="noopener">WhatsApp us</a><?php endif; ?>
+  </div>
+  <form id="chatForm" class="chat-form" novalidate>
+    <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="topic" value="other">
+    <div aria-hidden="true" style="position:absolute;left:-9999px"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <input type="text" name="name" placeholder="Your name" maxlength="100" required aria-label="Your name">
+    <input type="email" name="email" placeholder="Email for our reply" maxlength="190" required aria-label="Email for our reply">
+    <textarea name="message" rows="3" placeholder="How can we help?" maxlength="5000" required aria-label="Message"></textarea>
+    <button class="btn" type="submit">Send</button>
+    <p class="chat-msg" id="chatMsg" role="status" aria-live="polite"></p>
+  </form>
+</div>
+<nav class="mk-bottomnav" aria-label="Quick navigation">
+  <a href="/m/index.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg><span>Home</span></a>
+  <a href="/m/shop.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Shop</span></a>
+  <a href="/m/quiz.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 17h.01"/></svg><span>Find</span></a>
+  <a href="/m/cart.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span>Bag</span><?= $__bagCount > 0 ? '<i>'.(int)$__bagCount.'</i>' : '' ?></a>
+  <a href="<?= $cu ? '/m/account.php' : '/m/login.php' ?>"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Account</span></a>
+</nav>
+<button type="button" class="totop" id="toTop" aria-label="Back to top" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+<?php endif; ?>
 
 <?php if (concierge_enabled()): ?><a class="fab" href="/m/index.php#concierge">✦ Ask Upward</a><?php endif; ?>
 
@@ -85,6 +128,24 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
     var open=n.classList.toggle('nav-open');
     h.setAttribute('aria-expanded',open?'true':'false');
   });
+
+  /* chat widget */
+  var cf=document.getElementById('chatFab'),cp=document.getElementById('chatPanel'),cx=document.getElementById('chatX');
+  if(cf&&cp){
+    var ct=function(o){ cp.hidden=!o; cf.setAttribute('aria-expanded',o?'true':'false'); if(o){ var f=cp.querySelector('input[name=name]'); if(f) setTimeout(function(){ f.focus(); },60); } };
+    cf.addEventListener('click',function(){ ct(cp.hidden); }); if(cx) cx.addEventListener('click',function(){ ct(false); });
+    var frm=document.getElementById('chatForm');
+    if(frm) frm.addEventListener('submit',function(e){ e.preventDefault(); var m=document.getElementById('chatMsg'); m.textContent='Sending…'; m.className='chat-msg';
+      fetch('/m/chat.php',{method:'POST',body:new URLSearchParams(new FormData(frm))}).then(function(r){ return r.json(); })
+        .then(function(d){ m.textContent=d.message||(d.ok?'Sent. We reply within one business day.':'Please check the form.'); m.className='chat-msg '+(d.ok?'ok':'err'); if(d.ok) frm.reset(); })
+        .catch(function(){ m.textContent='Could not send. Email us instead.'; m.className='chat-msg err'; }); });
+  }
+  /* back to top */
+  var tt=document.getElementById('toTop');
+  if(tt){ window.addEventListener('scroll',function(){ tt.hidden=window.scrollY<700; },{passive:true}); tt.addEventListener('click',function(){ window.scrollTo({top:0,behavior:'smooth'}); }); }
+  /* search suggestions */
+  var sq=document.getElementById('mkq'),sg=document.getElementById('mkSuggest');
+  if(sq&&sg){ sq.addEventListener('focus',function(){ sg.hidden=false; }); document.addEventListener('click',function(e){ if(!(e.target.closest&&e.target.closest('.mk-search'))) sg.hidden=true; }); sq.addEventListener('keydown',function(e){ if(e.key==='Escape') sg.hidden=true; }); }
 
   /* Share buttons: the phone's share sheet where the browser has one, and Copy link everywhere. */
   document.querySelectorAll('.share-native').forEach(function(b){ if(navigator.share) b.hidden=false; });

@@ -114,6 +114,7 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
     <form class="mk-search" action="/m/shop.php" method="get" role="search">
       <label class="mk-sr" for="mkq">Search Upward</label>
       <input id="mkq" name="q" type="search" placeholder="Search Upward" value="<?= esc($__onShop && is_string($_GET['q'] ?? null) ? mb_substr(mb_scrub($_GET['q'], 'UTF-8'), 0, 80) : '') ?>" autocomplete="off">
+      <div class="mk-suggest" id="mkSuggest" hidden><span>Popular</span><?php foreach (product_lineup() as $__se): ?><a href="/m/shop.php?q=<?= rawurlencode($__se['name']) ?>"><?= esc($__se['name']) ?></a><?php endforeach; ?><a class="mk-suggest-quiz" href="/m/quiz.php">Not sure? Find your bottle &rarr;</a></div>
       <button type="submit" aria-label="Search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
     </form>
     <?php /* No country badge up here: the site reads as one global brand. Prices follow the visitor's
@@ -126,6 +127,7 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
     <?php endif; ?>
   </div></div>
   <nav class="mk-cats" aria-label="Shop by goal"><div class="wrap mk-cats-in">
+    <?php if (storefront_enabled()): ?><a href="/m/quiz.php" class="mk-start<?= ($ACTIVE ?? '') === 'quiz' ? ' on' : '' ?>">Start here</a><?php endif; ?>
     <a href="/m/shop.php" class="<?= $__onShop ? 'on' : '' ?>">Shop</a>
     <a href="/m/ingredients.php" class="<?= ($ACTIVE ?? '') === 'ingredients' ? 'on' : '' ?>">Ingredients</a>
     <a href="/m/learn.php" class="<?= ($ACTIVE ?? '') === 'learn' ? 'on' : '' ?>">Learn</a>

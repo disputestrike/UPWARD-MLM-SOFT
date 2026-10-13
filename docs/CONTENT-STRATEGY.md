@@ -131,6 +131,18 @@ User: "you have written our ad copy in a very negative, self-defeating, passive 
 - The bag says the next saving as an action; the upsell strip is "People pair it with"; the story block is "One bottle. One job. The whole label."; the welcome series and the quiz follow-up lead with the promise and name the bottle.
 - Tests: `tests/welcome_offer_integration_test.php` (20 checks), brand test pins the voice. Owner decisions left open: a larger Smartship saving than 10% and free shipping on Smartship (UMZU does 20 to 30% and free US shipping); the percent on WELCOME15 is edited in Admin > Promos.
 
+## Round ten, 2026-10-13: everything a premium store carries (UMZU, every page)
+
+User: "check all their website, the things I have is not the exhaustive list". The whole of umzu.com (885 pages) was crawled and inventoried: header, footer, every policy and utility page, the product page, the cart drawer, the widgets. What we did not have, now built:
+- **Legal and trust lines on every page**: the FDA box now also says results are not guaranteed and individual results vary, and carries the physician warning; the street address is off customer pages (it stays in the policies and in every email, as CAN-SPAM asks; the Supplement Facts panel keeps the distributor line because that is the printed label).
+- **Policy pages** (built in, editable in Admin > Content): Proposition 65, Your privacy choices (CCPA), Notice of financial incentive (required once an email earns a discount), Promotional details (the welcome code's terms), Accessibility. Footer: a Legal column and the bottom row Refund policy · Shipping policy · Terms · Privacy · Prop 65 · Contact.
+- **Chat widget** on every storefront page: quick answers (quiz, shipping, returns, track, FAQ), a message to the support inbox (`m/chat.php`, same checks as the contact form), WhatsApp when a number is set in Site settings.
+- **Phone bottom nav** (Home · Shop · Find · Bag · Account), **back-to-top**, **search suggestions** (the bottles and the quiz) under the search box, **"Start here"** as the first nav item (their "Get Started").
+- **As seen in** band: Admin > Press logos (upload, link, order, show/hide); the band appears only while a logo is on. **Simple to trust. Simple to take.** band (their "Easy to trust / use / understand / love", written for us). **Social icons** in the footer from Site settings.
+- **Product page**: "How to take it" in three steps from the label, a per-bottle question list (label directions, medication caution, the goal guide's questions, the guarantee), "Verified buyers. Individual results vary." on reviews.
+- **Bigger cards**: three per row with the name in the display face, the box photo on hover, the outcome line under the name. **Smartship** has its own page (`m/smartship.php`). **Checkout** names the card statement and links the three policies.
+- Not copied, on purpose: the ten-minute cart countdown (not true for us), HSA/FSA via Truemed and a points program (owner decisions), the advertorial claim level.
+
 ## Verdict
 
 IM8 sells trust in layers; we can build ten of their twelve layers from what is already true, and the two we can't (celebrities, clinical trial) are not what makes a $30 bottle sell. Confidence that Wave A lifts conversion versus today's page: high. Confidence it matches IM8's numbers: none, and it shouldn't claim to.

@@ -477,12 +477,13 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
   $retail=$member?price_unit($p,'retail'):null;
   $goal=product_goal($p); $goalLabel=$GLOBALS['GOAL_LABELS'][$goal]??'';
   $pack=function_exists('product_is_pack')&&product_is_pack($p);
+  $altArt=(!$pack&&product_lineup_entry($p))?(string)product_lineup_art(product_lineup_entry($p),'pack'):''; if($altArt===pphoto($p)) $altArt='';
   $out=(!$pack&&function_exists('product_outcome'))?product_outcome(facts_sku($p)):['outcome'=>''];
   $title=$nm.($goalLabel!==''&&!$pack&&$out['outcome']===''?', '.esc($goalLabel):'').(product_lineup_entry($p)?', '.product_lineup_count(product_lineup_entry($p),true):'');
   $rev=function_exists('reviews_summary')?reviews_summary($id):null;
   $pv=(float)$unit['bv'];
   $ppd=(!$pack&&function_exists('price_per_day'))?price_per_day((float)$unit['local'],supplement_facts(facts_sku($p)),(string)$unit['currency']):'';
-  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'">'.($pack?'<span class="pbadge">Pack</span>':'').'</a>'
+  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'">'.($altArt!==''?'<img class="ph alt" src="'.esc($altArt).'" alt="" loading="lazy">':'').($pack?'<span class="pbadge">Pack</span>':'').'</a>'
      .'<div class="pb"><a class="pname" href="/m/product.php?id='.$id.'"><h3>'.$title.'</h3></a>'
      .($out['outcome']!==''?'<div class="pout">'.esc($out['outcome']).'<sup>&dagger;</sup></div>':'')
      .($rev?'<div class="prev" title="'.esc(number_format($rev['avg'],1)).' out of 5"><span class="s" aria-hidden="true">'.str_repeat('&#9733;',max(0,min(5,(int)floor($rev['avg']+0.5)))).str_repeat('&#9734;',5-max(0,min(5,(int)floor($rev['avg']+0.5)))).'</span> '.(int)$rev['count'].($rev['count']===1?' review':' reviews').'</div>':'')

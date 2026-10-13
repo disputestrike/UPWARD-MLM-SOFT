@@ -1,6 +1,7 @@
 <?php
 $PTITLE = 'Checkout';
 require_once __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/content.php';
 public_storefront_guard();
 require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/pay.php';
@@ -269,7 +270,7 @@ require_once __DIR__.'/inc/header.php';
             <button class="btn btn-teal" type="submit" name="reserve" value="1" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem">Reserve my order &mdash; <?= esc($fmt($grand)) ?></button>
           <?php endif; ?>
         <?php endif; ?>
-        <p class="auth-fine">By placing your order you agree to our Terms &amp; Privacy Policy. These statements have not been evaluated by the FDA.</p>
+        <p class="auth-fine">By placing your order you agree to our <a href="/m/legal.php?doc=terms">Terms</a>, <a href="/m/legal.php?doc=shipping">Shipping policy</a> and <a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a>. Your card statement will show <b><?= esc(company_setting('statement')) ?></b>. These statements have not been evaluated by the FDA.</p>
       </div>
     </div>
     <aside class="co-side">

@@ -35,8 +35,8 @@ $topics = content_contact_topics();
     <h2>Upward support</h2>
     <p class="contact-line"><span>Email</span><a href="mailto:<?= esc($email) ?>"><?= esc($email) ?></a></p>
     <?php if ($phone !== ''): ?><p class="contact-line"><span>Phone</span><a href="tel:<?= esc(preg_replace('/[^0-9+]/', '', $phone)) ?>"><?= esc($phone) ?></a></p><?php endif; ?>
-    <p class="contact-line"><span>Company</span><?= esc($legalName) ?></p>
-    <?php if ($address !== ''): ?><p class="contact-line"><span>Address</span><?= esc($address) ?></p><?php endif; ?>
+    <?php $wa = preg_replace('/[^0-9]/', '', company_setting('whatsapp')); if ($wa !== ''): ?><p class="contact-line"><span>WhatsApp</span><a href="https://wa.me/<?= esc($wa) ?>" target="_blank" rel="noopener"><?= esc(company_setting('whatsapp')) ?></a></p><?php endif; ?>
+    <p class="contact-line"><span>Reply time</span>Within one business day, Monday to Friday.</p>
     <p class="contact-note">Writing about an order? Include the order reference from your confirmation email. Answers to common questions are in the <a href="/m/faq.php">FAQ</a>.</p>
   </aside>
   <div class="contact-form-wrap">

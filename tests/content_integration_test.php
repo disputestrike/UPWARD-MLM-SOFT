@@ -52,13 +52,13 @@ content_check("company_setting(string \$key, string \$default=''): string", $sig
 
 /* ---- seeded policy pages: the built-in text, company corrected */
 $builtins = content_builtin_pages();
-$seedOk = count($builtins) === 7;
+$seedOk = count($builtins) === 12;   /* seven at launch, five more in migration 038 (prop65, privacy choices, financial incentive, promotions, accessibility) */
 foreach ($builtins as $slug => $builtin) {
     $stmt = $db->prepare("SELECT v.body_html,p.status FROM m_content_pages p JOIN m_content_page_versions v ON v.page_id=p.id AND v.version_no=IF(p.slug IN ('returns','shipping'),2,1) WHERE p.slug=?");   /* returns (migration 029) and shipping (033) were rewritten as version 2 */
     $stmt->bind_param('s', $slug); $stmt->execute(); $row = $stmt->get_result()->fetch_assoc();
     $seedOk = $seedOk && $row && $row['body_html'] === trim($builtin['body_html']);
 }
-content_check('migration seeded the seven policy pages from the built-in text (version 1 matches; returns and shipping are version 2)', $seedOk);
+content_check('migrations seeded the twelve policy pages from the built-in text (version 1 matches; returns and shipping are version 2)', $seedOk);
 content_check('seeded policy pages are published', (int)content_scalar($db, "SELECT COUNT(*) FROM m_content_pages WHERE status='published' AND slug IN ('privacy','terms','challenge-privacy','challenge-terms','partner-disclosure','returns','shipping')") === 7);
 $allText = implode("\n", array_column($builtins, 'body_html'))."\n".implode("\n", array_column(content_rows($db, 'SELECT body_html FROM m_content_page_versions WHERE version_no=1'), 'body_html'));
 content_check('no seeded or built-in text names the old entity or Frisco address', stripos($allText, 'Biotechnology') === false && stripos($allText, 'Frisco') === false);

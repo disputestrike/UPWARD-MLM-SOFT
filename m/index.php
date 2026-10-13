@@ -74,7 +74,7 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
           if (!$pick) continue;
           $art = product_lineup_art($x['entry'], 'pack') ?: pphoto($x['row']);
           $heroSlides[] = ['row' => $x['row'], 'x' => $x, 'ing' => trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$pick['name'])), 'amount' => $pick['amount'],
-                           'what' => $firstSentence((string)$pick['what']), 'why' => $firstSentence((string)$pick['why']), 'art' => $art];
+                           'what' => $firstSentence((string)$pick['what']), 'why' => $firstSentence((string)$pick['why']), 'art' => $art, 'o' => product_outcome($x['sku'])];
         } ?>
       <div class="hero-photo hero-scenes" id="heroScenes">
         <?php foreach ($scenes as $i => [$u, $alt]): ?><img src="<?= esc($u) ?>" alt="<?= esc($alt) ?>" width="1536" height="1024"<?= $i === 0 ? ' class="on" fetchpriority="high"' : ' loading="lazy"' ?>><?php endforeach; ?>
@@ -85,10 +85,15 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
         <?php if ($heroSlides): ?>
         <div class="hero-rot" id="heroRot" aria-live="polite">
           <?php foreach ($heroSlides as $i => $s): $row = $s['row']; ?>
-          <div class="hero-slide<?= $i === 0 ? ' on' : '' ?>"<?= $i === 0 ? '' : ' hidden' ?> data-url="/m/product.php?id=<?= (int)$row['product_id'] ?>" data-name="<?= esc($row['product_name']) ?>">
-            <p class="hero-prod"><a href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><?= esc($row['product_name']) ?></a> &middot; <?= esc($s['x']['facts']['line']) ?></p>
+          <div class="hero-slide<?= $i === 0 ? ' on' : '' ?>"<?= $i === 0 ? '' : ' hidden' ?> data-url="/m/product.php?id=<?= (int)$row['product_id'] ?>" data-name="<?= esc($row['product_name']) ?>" data-price="<?= esc(money_in($s['x']['unit']['local'], $s['x']['unit']['currency'])) ?>">
+            <p class="hero-prod"><a href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><?= esc($row['product_name']) ?></a> &middot; <?= esc($s['o']['outcome'] !== '' ? $s['o']['outcome'] : $s['x']['facts']['line']) ?><?= $s['o']['outcome'] !== '' ? '<sup>&dagger;</sup>' : '' ?></p>
+            <?php if ($s['o']['promise'] !== ''): ?>
+            <p class="hero-h"><?= esc($s['o']['promise']) ?><sup class="dag">&dagger;</sup></p>
+            <p class="hero-lead"><?= esc($s['o']['lead']) ?></p>
+            <?php else: ?>
             <p class="hero-h"><?= esc($s['ing']) ?>, <?= esc($s['amount']) ?>.</p>
             <p class="hero-lead"><?= esc($s['what']) ?> <?= esc($s['why']) ?> The amount is printed on the label.</p>
+            <?php endif; ?>
           </div>
           <?php endforeach; ?>
         </div>
@@ -97,9 +102,9 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
         <p class="hero-lead">Blood pressure, blood sugar, heart, cells, energy: one focused formula for each, with the whole label beside the price<?= $mbDays > 0 ? ', and your money back within '.(int)$mbDays.' days if it is not right for you' : '' ?>.</p>
         <?php endif; ?>
         <div class="mk-acts">
-          <?php if ($heroSlides): ?><a class="btn" id="heroCta" href="/m/product.php?id=<?= (int)$heroSlides[0]['row']['product_id'] ?>">See <?= esc($heroSlides[0]['row']['product_name']) ?></a><?php endif; ?>
-          <a class="btn btn-out" href="/m/shop.php">Shop the line<?= $minDay > 0 ? ' · from '.esc(money_in($minDay, $cur)).' a day' : '' ?></a>
-          <?php if ($storeActive): ?><a class="hero-quiz" href="/m/quiz.php">Find your match &rarr;</a><?php endif; ?>
+          <?php if ($heroSlides): ?><a class="btn" id="heroCta" href="/m/product.php?id=<?= (int)$heroSlides[0]['row']['product_id'] ?>">Get <?= esc($heroSlides[0]['row']['product_name']) ?> &middot; <?= esc(money_in($heroSlides[0]['x']['unit']['local'], $heroSlides[0]['x']['unit']['currency'])) ?></a><?php endif; ?>
+          <?php if ($storeActive): ?><a class="btn btn-out" href="/m/quiz.php">Find your bottle in 60 seconds</a><?php endif; ?>
+          <a class="hero-quiz" href="/m/shop.php">Shop the line<?= $minDay > 0 ? ' · from '.esc(money_in($minDay, $cur)).' a day' : '' ?> &rarr;</a>
         </div>
         <ul class="hero-ticks">
           <?php if ($mbDays > 0): ?><li><?= (int)$mbDays ?>-day money-back guarantee</li><?php endif; ?>
@@ -112,20 +117,20 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
         <?php foreach ($heroSlides as $i => $s): $row = $s['row']; $x = $s['x']; ?>
         <a class="hero-card<?= $i === 0 ? ' on' : '' ?>" href="/m/product.php?id=<?= (int)$row['product_id'] ?>"<?= $i === 0 ? '' : ' hidden' ?>>
           <img src="<?= esc($s['art']) ?>" alt="<?= esc($row['product_name']) ?> bottle" width="600" height="600"<?= $i === 0 ? ' fetchpriority="high"' : ' loading="lazy"' ?>>
-          <span class="hero-card-txt"><b><?= esc($row['product_name']) ?></b><small><?= esc($x['facts']['line']) ?></small><span class="hero-card-ing"><?= esc($s['ing']) ?> <b><?= esc($s['amount']) ?></b></span><em><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= $x['perDay'] > 0 ? ' · '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?></em></span>
+          <span class="hero-card-txt"><b><?= esc($row['product_name']) ?></b><small><?= esc($s['o']['outcome'] !== '' ? $s['o']['outcome'] : $x['facts']['line']) ?></small><span class="hero-card-ing"><?= esc($s['ing']) ?> <b><?= esc($s['amount']) ?></b></span><em><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= $x['perDay'] > 0 ? ' · '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?></em></span>
         </a>
         <?php endforeach; ?>
       </div>
       <?php endif; ?>
     </div>
-    <script>(function(){var sl=document.querySelectorAll('#heroRot .hero-slide'),pc=document.querySelectorAll('#heroProduct .hero-card'),dots=document.querySelectorAll('.hero-sdots button'),cta=document.getElementById('heroCta'),w=document.getElementById('heroScenes'),im=w?w.querySelectorAll('img'):[],n=sl.length,i=0,t;if(n<2)return;function set(k,on){if(sl[k]){sl[k].hidden=!on;sl[k].classList.toggle('on',on);}if(pc[k]){pc[k].hidden=!on;pc[k].classList.toggle('on',on);}if(dots[k])dots[k].classList.toggle('on',on);if(im.length>1)im[k%im.length].classList.toggle('on',on);}function go(k){set(i,false);i=(k+n)%n;set(i,true);if(cta){cta.href=sl[i].getAttribute('data-url');cta.textContent='See '+sl[i].getAttribute('data-name');}}function arm(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(function(){go(i+1);},6000);}dots.forEach(function(b,k){b.addEventListener('click',function(){go(k);arm();});});var sec=document.querySelector('.band-hero');sec.addEventListener('mouseenter',function(){clearInterval(t);});sec.addEventListener('mouseleave',arm);arm();})();</script>
+    <script>(function(){var sl=document.querySelectorAll('#heroRot .hero-slide'),pc=document.querySelectorAll('#heroProduct .hero-card'),dots=document.querySelectorAll('.hero-sdots button'),cta=document.getElementById('heroCta'),w=document.getElementById('heroScenes'),im=w?w.querySelectorAll('img'):[],n=sl.length,i=0,t;if(n<2)return;function set(k,on){if(sl[k]){sl[k].hidden=!on;sl[k].classList.toggle('on',on);}if(pc[k]){pc[k].hidden=!on;pc[k].classList.toggle('on',on);}if(dots[k])dots[k].classList.toggle('on',on);if(im.length>1)im[k%im.length].classList.toggle('on',on);}function go(k){set(i,false);i=(k+n)%n;set(i,true);if(cta){cta.href=sl[i].getAttribute('data-url');cta.textContent='Get '+sl[i].getAttribute('data-name')+' \u00b7 '+sl[i].getAttribute('data-price');}}function arm(){clearInterval(t);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)t=setInterval(function(){go(i+1);},6000);}dots.forEach(function(b,k){b.addEventListener('click',function(){go(k);arm();});});var sec=document.querySelector('.band-hero');sec.addEventListener('mouseenter',function(){clearInterval(t);});sec.addEventListener('mouseleave',arm);arm();})();</script>
   </section>
 
   <!-- 2. the dark strip: the people behind it, and the nine bottles -->
   <section class="band band-dark band-strip" aria-labelledby="strip-h">
     <div class="wrap">
       <h2 id="strip-h"><?= $n['orders'] >= 100 ? 'The routine behind '.number_format($n['orders']).'+ orders.' : 'The routine behind the people who take it.' ?></h2>
-      <p class="band-sub"><?= $n['since'] > 0 && $n['orders'] >= 100 ? 'Shipping since '.(int)$n['since'].' &middot; ' : '' ?>one bottle, one job &middot; the whole label beside the price</p>
+      <p class="band-sub"><?= $n['since'] > 0 && $n['orders'] >= 100 ? 'Shipping since '.(int)$n['since'].' &middot; ' : '' ?>one bottle, one job &middot; every amount printed on the label</p>
     </div>
     <div class="strip-wrap">
     <div class="strip-nav" aria-hidden="true"><button type="button" data-dir="-1" aria-label="Previous">&larr;</button><button type="button" data-dir="1" aria-label="Next">&rarr;</button></div>
@@ -134,7 +139,7 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
       <a class="strip-card" href="/m/product.php?id=<?= (int)$row['product_id'] ?>">
         <img src="<?= esc($ph) ?>" alt="<?= esc($row['product_name']) ?>" width="400" height="400" loading="lazy">
         <b><?= esc($row['product_name']) ?></b>
-        <span><?= esc($GOAL_LABELS[$goal] ?? ($x['facts']['line'] ?? '')) ?></span>
+        <?php $__so = product_outcome($x['sku']); ?><span><?= esc($__so['outcome'] !== '' ? $__so['outcome'] : ($GOAL_LABELS[$goal] ?? ($x['facts']['line'] ?? ''))) ?><?= $__so['outcome'] !== '' ? '<sup>&dagger;</sup>' : '' ?></span>
         <em><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= $x['perDay'] > 0 ? ' · '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?></em>
       </a>
       <?php endforeach; ?>
@@ -150,12 +155,13 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
   <?php if (count($featured) >= 3): ?>
   <section class="band band-sandgrad" aria-labelledby="start-h">
     <div class="wrap">
-      <div class="band-head"><p class="eyebrow">Start here</p><h2 id="start-h">Three places to start, beginning with our flagship.</h2><p class="band-sub">Each one does one job. The whole label is on its page.</p></div>
+      <div class="band-head"><p class="eyebrow">Start here</p><h2 id="start-h">Start with the bottle built for you.</h2><p class="band-sub">One job per bottle, every amount printed on the label<?= $mbDays > 0 ? ', '.(int)$mbDays.' days to feel it or your money back' : '' ?>.</p></div>
       <div class="feat-grid">
         <?php foreach ($featured as $x): $row = $x['row']; $f = $x['facts']; ?>
         <article class="feat-card">
           <a class="feat-pic" href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><img src="<?= esc(pphoto($row)) ?>" alt="<?= esc($row['product_name']) ?>" width="600" height="600" loading="lazy"></a>
-          <p class="eyebrow"><?= esc($f['line']) ?></p>
+          <?php $__fo = product_outcome($x['sku']); ?>
+          <p class="eyebrow"><?= esc($__fo['outcome'] !== '' ? $__fo['outcome'] : $f['line']) ?><?= $__fo['outcome'] !== '' ? '<sup>&dagger;</sup>' : '' ?></p>
           <h3><a href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><?= esc($row['product_name']) ?></a></h3>
           <p class="feat-price"><b><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?></b><?= $x['perDay'] > 0 ? ' <span>'.esc(money_in($x['perDay'], $cur)).' a day</span>' : '' ?></p>
           <ul class="feat-ticks">
@@ -228,9 +234,9 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
   <!-- 6. shop by goal, and the whole line -->
   <section class="band band-white" id="goals" aria-labelledby="goals-h">
     <div class="wrap">
-      <div class="mk-sec-head"><h2 id="goals-h">What do you want to support?</h2><a href="/m/quiz.php">Not sure? Take the quiz <span aria-hidden="true">&rsaquo;</span></a></div>
-      <div class="mk-goalchips">
-        <?php foreach (product_lineup() as $entry): ?><a href="/m/shop.php?goal=<?= esc($entry['goal']) ?>" style="--pc:<?= esc($entry['color']) ?>"><i aria-hidden="true"></i><?= esc($GOAL_LABELS[$entry['goal']] ?? $entry['name']) ?></a><?php endforeach; ?>
+      <div class="mk-sec-head"><h2 id="goals-h">Pick what's bothering you.</h2><a href="/m/quiz.php">Not sure? Sixty seconds <span aria-hidden="true">&rsaquo;</span></a></div>
+      <div class="mk-goalchips mk-goalchips-lines">
+        <?php foreach (product_lineup() as $entry): $__gl = goal_line($entry['goal']); ?><a href="/m/shop.php?goal=<?= esc($entry['goal']) ?>" style="--pc:<?= esc($entry['color']) ?>"><i aria-hidden="true"></i><span><b><?= esc($GOAL_LABELS[$entry['goal']] ?? $entry['name']) ?></b><?= $__gl !== '' ? '<small>'.esc($__gl).'<sup>&dagger;</sup></small>' : '' ?></span></a><?php endforeach; ?>
       </div>
       <div class="mk-sec-head" style="margin-top:40px"><h2 id="line-h">The Upward line</h2><a href="/m/shop.php">Shop all <span aria-hidden="true">&rsaquo;</span></a></div>
       <div class="mk-grid">
@@ -322,8 +328,8 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
         <div class="mk-acts"><a class="btn btn-gold" href="/m/story.php">Our story</a></div>
         <?php else: ?>
         <p class="eyebrow">Our story</p>
-        <h2 id="story-h">Made for people who want to feel better, not buy more.</h2>
-        <p>Upward is an American wellness company in Irving, Texas. We make a small line of focused supplements, print the whole label beside the price, and pay the people who share them.</p>
+        <h2 id="story-h">One bottle. One job. The whole label.</h2>
+        <p>Pick the thing that's bothering you. Get the bottle built for it, with every amount printed where you can read it. No blends, no fillers, no stack you didn't ask for. Upward is an American wellness company in Irving, Texas.</p>
         <div class="mk-acts"><a class="btn btn-gold" href="/m/story.php">Read our story</a><a class="btn btn-ghost" href="/m/brand-partners.php">Become a Brand Partner</a></div>
         <?php endif; ?>
         <small>Want a routine, not a product? The <a href="/m/challenges.php">free 30-day challenge</a> is open to everyone.</small>

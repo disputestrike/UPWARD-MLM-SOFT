@@ -88,6 +88,7 @@ if ($post) {
     $method = !empty($_POST['reserve']) ? 'reserve' : (string)($_POST['method'] ?? '');
     $applyEarnings = !empty($_POST['apply_earnings']) && $earningsUsable;
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $err = 'Please enter a valid email address.';
+    elseif (promotions_enabled() && (string)($_SESSION['mcode'] ?? '') !== '' && function_exists('promo_first_order_blocked') && function_exists('promo_lookup') && promo_first_order_blocked(promo_lookup((string)$_SESSION['mcode']), $email)) { $err = 'Code '.strtoupper((string)$_SESSION['mcode']).' is for a first order with us. It has been removed; your bag is priced without it.'; unset($_SESSION['mcode']); }
     elseif ($first === '' || $last === '' || $line1 === '' || $city === '' || $state === '') $err = 'Complete your name and delivery address.';
     elseif ($states && !in_array($state, $states, true)) $err = 'Choose your state from the list.';
     elseif ($countryCode === 'US' && $zip === '') $err = 'Enter your ZIP code.';

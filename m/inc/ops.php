@@ -93,6 +93,7 @@ function ops_values(): array
         ['SUBSCRIPTION_DISCOUNT_PERCENT', 'Smartship saving (percent)', 'The percent off for repeat orders, 0 to 30.', '10'],
         ['BP_AGREEMENT_VERSION', 'Brand Partner Agreement version', 'Change it after editing the agreement text; every partner then accepts the new version on their next sign-in.', '2026-10-11'],
         ['GROWTH_CAC_USD', 'Cost to win a customer (USD)', 'Ad spend for a month divided by the new customers it brought, from the ad account. Blank until ads run; Admin > Growth numbers turns it into LTV:CAC.', ''],
+        ['WELCOME_OFFER_CODE', 'Welcome offer code', 'The promo code an email address earns for a first order (Admin > Promos sets its percent). Blank to stop offering one.', 'WELCOME15'],
         ['OWNER_ALERT_EMAIL', 'Alert email', 'Where to send a note when a page breaks, a scheduled job fails or email stops going out. Blank uses the support address.', ''],
     ];
 }

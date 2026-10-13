@@ -115,7 +115,7 @@ function quiz_recommend($answers, $GOAL_KW = null, $GOAL_LABELS = null){
   global $GOAL_LABELS;
   $goal = (string)($answers['goal'] ?? '');
   $out = ['goal' => $goal, 'label' => '', 'entry' => null, 'facts' => null, 'primary' => null, 'doses' => [], 'claims' => [], 'learn' => null,
-          'pair' => null, 'why_primary' => '', 'why_pair' => '', 'saving' => '', 'money_back' => ''];
+          'pair' => null, 'why_primary' => '', 'why_pair' => '', 'saving' => '', 'money_back' => '', 'promise' => ''];
   if (!isset(quiz_problems()[$goal])) return $out;
   $out['label'] = (string)($GOAL_LABELS[$goal] ?? quiz_problems()[$goal]['t']);
   foreach (product_lineup() as $e) if ($e['goal'] === $goal) { $out['entry'] = $e; break; }
@@ -132,8 +132,10 @@ function quiz_recommend($answers, $GOAL_KW = null, $GOAL_LABELS = null){
   $problem = quiz_problems()[$goal];
   $detail = quiz_answer_label('detail', (string)($answers['detail'] ?? ''), $goal);
   $doseLine = implode(', ', array_map(static fn($d) => $d[0].' '.$d[1], array_slice($out['doses'], 0, 3)));
-  $out['why_primary'] = $out['entry']['name'].' is the one bottle built for '.$problem['echo'].($detail !== '' ? ', the kind that shows up '.lcfirst($detail) : '').'. '
-    .($doseLine !== '' ? 'On the label: '.$doseLine.'. ' : '').'One job, the amounts printed.';
+  $o = function_exists('product_outcome') ? product_outcome($sku) : ['promise' => ''];
+  $out['promise'] = (string)$o['promise'];
+  $out['why_primary'] = ($o['promise'] !== '' ? $o['promise'].'† ' : '').$out['entry']['name'].' is the one bottle built for '.$problem['echo'].($detail !== '' ? ', the kind that shows up '.lcfirst($detail) : '').'. '
+    .($doseLine !== '' ? 'On the label: '.$doseLine.'. ' : '').'One job, every amount printed.';
   if ($out['pair']) $out['why_pair'] = $out['pair']['product_name'].' is the bottle people most often take beside it. Two bottles together save on every order.';
   $out['saving'] = function_exists('routine_line') ? routine_line() : '';
   $out['money_back'] = function_exists('money_back_line') ? (string)money_back_line() : '';
@@ -149,11 +151,11 @@ function quiz_objection_answer($objection, array $rec){
   $doses = $rec['doses'] ? implode(', ', array_map(static fn($d) => $d[0].' '.$d[1], $rec['doses'])) : '';
   switch ((string)$objection) {
     case 'notsure':
-      return ['You said you were not sure it works.', 'So read the back, not the front. '.($doses !== '' ? $name.' prints '.$doses.'. ' : '').'Those are the amounts the published research looked at, and the ingredient guide links to the studies.'.($rec['money_back'] !== '' ? ' There is a '.$rec['money_back'].'.' : '')];
+      return ['You said you were not sure it works.', 'Read the back, not the front. '.($doses !== '' ? $name.' prints '.$doses.': ' : '').'the amounts the published research used, and the ingredient guide links to the studies.'.($rec['money_back'] !== '' ? ' Try it for the full '.$rec['money_back'].' window; not feeling it, you get your money back.' : '')];
     case 'price':
       return ['You said the price stopped you.', ($perDay !== '' ? $name.' works out at '.$perDay.'. ' : '').($rec['saving'] !== '' ? $rec['saving'].' ' : '').'One bottle does one job, so you buy only the job you need.'];
     case 'pills':
-      return ['You said too many pills.', 'One bottle, one job. '.($serving !== '' ? 'The serving is '.strtolower($serving).'. ' : '').'Nothing else is needed for this goal, and we will not sell you a stack.'];
+      return ['You said too many pills.', 'One bottle, one job. '.($serving !== '' ? 'The serving is '.strtolower($serving).'. ' : '').'That is the whole routine for this goal.'];
     case 'forget':
       return ['You said you forget to take them.', 'Keep it beside the kettle or the toothbrush, same time every day. '.(function_exists('subscriptions_enabled') && subscriptions_enabled() ? 'Smartship sends the next bottle before this one runs out, and you can pause or cancel any time.' : 'We will email a reminder when the bottle is close to running out.')];
     default:

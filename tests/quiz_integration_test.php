@@ -100,7 +100,7 @@ $queued = queue_quiz_followup($due[0]);
 $mail = $db->query("SELECT subject,html,flow,message_kind FROM m_email_queue WHERE to_email='quiz-test-one@example.test' ORDER BY id DESC LIMIT 1");
 $mail = $mail ? $mail->fetch_assoc() : null;
 qz_check('the follow-up is queued as marketing, says what they told us and names the bottle', $queued && $mail && $mail['flow'] === 'quiz_followup' && $mail['message_kind'] === 'marketing'
-    && strpos($mail['subject'], 'energy crashes and sugar cravings') !== false && strpos($mail['html'], 'GlucoseMax') !== false && strpos($mail['html'], 'Dihydroberberine') !== false && strpos($mail['html'], 'mid-afternoon') !== false);
+    && strpos($mail['subject'], 'Steady sugar') !== false && strpos($mail['subject'], 'GlucoseMax') !== false && strpos($mail['html'], 'energy crashes and sugar cravings') !== false && stripos($mail['html'], 'dihydroberberine') !== false && strpos($mail['html'], 'mid-afternoon') !== false);
 quiz_mark_followed($db, (int)$due[0]['id']);
 qz_check('once followed up it is not scanned again', !array_filter(quiz_followup_due($db, 100), static fn($r) => strpos($r['email'], 'quiz-test-') === 0));
 $log = []; lifecycle_generate($log);

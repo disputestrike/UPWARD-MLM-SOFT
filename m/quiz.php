@@ -15,14 +15,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok($_POST['csrf'] ?? '')) { echo json_encode(['ok'=>false,'error'=>'Your session expired. Please refresh and try again.']); exit; }
 
   $email = strtolower(trim($_POST['email'] ?? ''));
-  if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { echo json_encode(['ok'=>false,'error'=>'Please enter a valid email address.']); exit; }
+  $skip = !empty($_POST['skip']);          /* the result without an email: nothing is stored against a person */
+  if (!$skip && !filter_var($email, FILTER_VALIDATE_EMAIL)) { echo json_encode(['ok'=>false,'error'=>'Please enter a valid email address, or skip to see your routine.']); exit; }
+  if ($skip) $email = '';
   if (function_exists('rate_limit') && !rate_limit(rate_key('quiz_submit'), 12, 3600)) { echo json_encode(['ok'=>false,'error'=>'Too many tries. Please come back in a little while.']); exit; }
 
   $answers = quiz_clean($_POST);
   if ($answers['goal'] === '') { echo json_encode(['ok'=>false,'error'=>'Pick what is bothering you most first.']); exit; }
 
   $l = db();
-  if ($l) {
+  if ($l && $email !== '') {
     $attr = function_exists('attribution') ? attribution() : [];
     $aSource = substr((string)($attr['source'] ?? ''), 0, 120); $aMedium = substr((string)($attr['medium'] ?? ''), 0, 120); $aCampaign = substr((string)($attr['campaign'] ?? ''), 0, 120);
     $aRef = substr((string)($attr['referrer'] ?? ''), 0, 300); $aLanding = substr((string)($attr['landing'] ?? ''), 0, 200);
@@ -32,11 +34,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($st) { mysqli_stmt_bind_param($st, 'ssssss', $email, $aSource, $aMedium, $aCampaign, $aRef, $aLanding); @mysqli_stmt_execute($st); }
   }
 
-  $_SESSION['m_lead_email'] = $email;                 // powers abandoned-cart + known_email()
-  $marketing = !empty($_POST['marketing']);
-  if (function_exists('consent_record')) @consent_record($email, $marketing, 'quiz');
-  if (function_exists('crm_sync_contact')) @crm_sync_contact($email, '', 'quiz', 'lead');
-  if ($marketing && function_exists('queue_welcome')) @queue_welcome($email, '', 'quiz');
+  /* Sending the email is the opt-in: the step says so under the button. Skipping records nothing about the person. */
+  $marketing = $email !== '';
+  if ($email !== '') {
+    $_SESSION['m_lead_email'] = $email;                 // powers abandoned-cart + known_email()
+    if (function_exists('consent_record')) @consent_record($email, true, 'quiz');
+    if (function_exists('crm_sync_contact')) @crm_sync_contact($email, '', 'quiz', 'lead');
+    if (function_exists('queue_welcome')) @queue_welcome($email, '', 'quiz');
+  }
+  $offer = (function_exists('welcome_offer') && $email !== '') ? welcome_offer() : null;
 
   $rec = quiz_recommend($answers);
   $objection = quiz_objection_answer($answers['objection'], $rec);
@@ -53,6 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .($outcome !== '' ? ' In 30 days you want '.lcfirst($outcome).'.' : '').' One bottle is built for exactly that.';
 
   $payload = ['ok'=>true, 'goal'=>$rec['goal'], 'label'=>$rec['label'], 'echo'=>$echo, 'objection'=>$answers['objection'],
+              'code'=>$offer ? strtoupper((string)$offer['code']) : '', 'percent'=>$offer ? (int)$offer['value'] : 0,
               'objection_h'=>$objection[0], 'objection_p'=>$objection[1], 'saving'=>$rec['saving'], 'money_back'=>$rec['money_back'],
               'learn'=>$rec['learn'] ? ['title'=>$rec['learn']['title'], 'url'=>learn_url($rec['learn']['slug'])] : null,
               'addIds'=>implode(',', $ids), 'primary'=>null, 'pair'=>null];
@@ -89,9 +96,9 @@ $countQ = count($questions);
 ?>
 <section class="quiz-hero">
   <div class="wrap">
-    <div class="eyebrow light">The 60-second routine finder</div>
-    <h1 class="h2 light">Tell us what is bothering you.<br>Get the one bottle built for it.</h1>
-    <p class="quiz-sub">Seven quick questions. You get the bottle, its printed doses, the guide to read, and a straight answer to whatever stopped you before. Read every label and ask a qualified professional when appropriate.</p>
+    <div class="eyebrow light">60 seconds &middot; 7 questions</div>
+    <h1 class="h2 light">Stop guessing.<br>Get the one bottle built for you.</h1>
+    <p class="quiz-sub">Tell us what's bothering you. We match it to one bottle, show you the printed dose, and answer the thing that stopped you last time.</p>
   </div>
 </section>
 
@@ -131,19 +138,19 @@ $countQ = count($questions);
       <?php endforeach; ?>
 
       <!-- the email, before the result -->
+      <?php @include_once __DIR__.'/inc/offers.php'; $__qo = function_exists('welcome_offer') ? welcome_offer() : null; ?>
       <div class="qstep" data-key="email" data-n="<?= $countQ + 1 ?>">
-        <div class="qstep-head"><span class="qkicker">Last step</span><h2 class="qq">Where should we send your routine?</h2><p class="qhelp">Your result shows here and goes to your inbox. Marketing email stays optional.</p></div>
+        <div class="qstep-head"><span class="qkicker">Last step</span><h2 class="qq">Want your routine in your inbox?</h2><p class="qhelp">We'll send the bottle, the dose and the guide.<?= $__qo ? ' Plus '.(int)$__qo['value'].'% off your first order.' : '' ?></p></div>
         <div class="qemail-card">
           <label class="qemail-label" for="qEmail">Your email address</label>
+          <input type="hidden" name="skip" id="qSkip" value="">
           <div class="qemail-row">
-            <input type="email" id="qEmail" name="email" placeholder="you@example.com" required inputmode="email" autocomplete="email">
-            <button type="submit" class="btn btn-clay" id="qSubmit">Show my routine &rarr;</button>
+            <input type="email" id="qEmail" name="email" placeholder="you@example.com" inputmode="email" autocomplete="email">
+            <button type="submit" class="btn btn-clay" id="qSubmit">Email my routine<?= $__qo ? ' &amp; '.(int)$__qo['value'].'% off' : '' ?></button>
           </div>
           <div id="qErr" class="qemail-err" role="alert" hidden></div>
-          <label class="qemail-fine" style="display:flex;gap:.5rem;align-items:flex-start">
-            <input type="checkbox" name="marketing" value="1" style="margin-top:.15rem">
-            <span>Email me the routine, the guide for my goal, and occasional offers. Unsubscribe any time.</span>
-          </label>
+          <p class="qemail-fine">By sending, you agree to Upward email. One click to stop, any time.</p>
+          <button type="button" class="qskip" id="qSkipBtn">Skip, just show my routine</button>
         </div>
       </div>
 
@@ -279,14 +286,17 @@ $countQ = count($questions);
   });
 
   back.addEventListener('click', function(){ go(idx-1); });
+  var skipBtn = document.getElementById('qSkipBtn');
+  if(skipBtn) skipBtn.addEventListener('click', function(){ document.getElementById('qSkip').value = '1'; document.getElementById('qEmail').value = ''; form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', {cancelable:true})); });
 
   form.addEventListener('submit', function(e){
     e.preventDefault();
     errBox.hidden = true; errBox.textContent = '';
     var emailEl = document.getElementById('qEmail');
     var email = (emailEl.value||'').trim();
-    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
-      errBox.textContent = 'Please enter a valid email address so we can send your routine.'; errBox.hidden = false; emailEl.focus(); return;
+    var skipping = document.getElementById('qSkip').value === '1';
+    if(!skipping && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
+      errBox.textContent = 'Enter a valid email address, or skip to see your routine.'; errBox.hidden = false; emailEl.focus(); return;
     }
     var btn = document.getElementById('qSubmit');
     btn.disabled = true; btn.textContent = 'Finding your match…';
@@ -355,6 +365,7 @@ $countQ = count($questions);
     var learn = document.getElementById('qrLearn');
     if(d.learn){ learn.hidden=false; learn.href=d.learn.url; learn.textContent='Read: ' + d.learn.title; } else { learn.hidden=true; }
     var note = [];
+    if(d.code) note.push('Your welcome code ' + d.code + ' takes ' + d.percent + '% off your first bottle. It is in your inbox too.');
     if(d.saving) note.push(d.saving);
     if(d.money_back) note.push(d.money_back.charAt(0).toUpperCase() + d.money_back.slice(1) + '.');
     text('qrNote', note.join(' '));

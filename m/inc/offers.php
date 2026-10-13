@@ -252,6 +252,24 @@ function active_promo(){
   return ($q && ($r = mysqli_fetch_assoc($q))) ? $r : null;
 }
 
+/* The welcome offer: the promo code named in the WELCOME_OFFER_CODE switch value (Admin > Switches), when it is an
+   active promo (Admin > Promos sets the percent). Blank the value to stop offering one. */
+function welcome_offer(){
+  if (!function_exists('ops_value') || !promotions_enabled()) return null;
+  $code = strtoupper(trim((string)ops_value('WELCOME_OFFER_CODE')));
+  return $code === '' ? null : promo_lookup($code);
+}
+/* A first-order code is for people who have not bought before: true when this email already has a paid order. */
+function promo_first_order_blocked($promo, $email){
+  if (!is_array($promo) || empty($promo['first_order_only'])) return false;
+  $email = strtolower(trim((string)$email)); if ($email === '') return false;
+  $l = db(); if (!$l) return false;
+  $st = mysqli_prepare($l, "SELECT 1 FROM m_orders WHERE email=? AND payment_status='captured' AND amount_captured>0 LIMIT 1");
+  if (!$st) return false;
+  mysqli_stmt_bind_param($st, 's', $email); mysqli_stmt_execute($st);
+  return (bool)mysqli_fetch_row(mysqli_stmt_get_result($st));
+}
+
 /* ---- Shared card renderer -------------------------------------------------- */
 /* The cross-sell card is the shared product card, so it shows the shopper's own currency
    and price channel (it used to print the raw US-dollar price). */
@@ -289,7 +307,7 @@ function render_cart_upsell($cartItemIds){
             . '</div>';
   }
   return '<div class="cart-upsell">'
-       . '<div class="cart-upsell-head"><span class="sub">Add to your order</span><span class="cart-upsell-note">Members often pair these</span></div>'
+       . '<div class="cart-upsell-head"><span class="sub">People pair it with</span><span class="cart-upsell-note">One tap to add</span></div>'
        . '<div class="cart-upsell-strip">'.$cards.'</div>'
        . '</div>';
 }

@@ -746,3 +746,11 @@ footer .fg ul li a:hover{color:var(--gold)}
 .hero-copy .mk-acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
 .hero-quiz{font-weight:700;color:var(--gold-d);font-size:.92rem;flex-basis:100%;margin-top:2px}
 @media (max-width:900px){.hero-rot{min-height:0}}
+
+/* goal chips with the benefit line under the name */
+.mk-goalchips-lines a{align-items:flex-start;padding:12px 18px 11px;border-radius:14px}
+.mk-goalchips-lines a i{margin-top:6px}
+.mk-goalchips-lines a span{display:flex;flex-direction:column;gap:1px;line-height:1.25}
+.mk-goalchips-lines a small{font-weight:600;color:var(--muted);font-size:.8rem}
+.mk-goalchips-lines a:hover small{color:var(--gold-d)}
+.hero-prod sup,.hero-h sup{font-size:.5em}

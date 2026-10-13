@@ -139,7 +139,8 @@ function cart_compute($state='',$zip='',$city=''){
   }
   /* Promo codes and the friend discount are retail offers: a Brand Partner already pays the member price. */
   $retailBag=!(function_exists('pricing_is_member_channel') && pricing_is_member_channel($baseChannel));
-  if($retailBag && $code!=='' && promotions_enabled() && function_exists('promo_lookup') && ($pr=promo_lookup($code))){
+  $promoEmail=(string)(($packUser['email'] ?? '') ?: ($_SESSION['m_lead_email'] ?? ''));
+  if($retailBag && $code!=='' && promotions_enabled() && function_exists('promo_lookup') && ($pr=promo_lookup($code)) && !(function_exists('promo_first_order_blocked') && promo_first_order_blocked($pr,$promoEmail))){
     /* Promo minimums are entered in US dollars; compare the cart's dollar value. */
     $netUsd=$salesRate>0 ? $net/$salesRate : $net;
     if((float)$pr['min_subtotal']<=0 || $netUsd>=(float)$pr['min_subtotal']){

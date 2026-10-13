@@ -206,3 +206,16 @@ function breadcrumb_ld(array $trail): string {
     foreach ($trail as $label => $url) $items[] = ['@type' => 'ListItem', 'position' => $i++, 'name' => $label, 'item' => $base.$url];
     return '<script type="application/ld+json">'.json_encode(['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => $items], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE).'</script>';
 }
+
+/* The outcome lines (database/seed/outcomes.php): one promise, one outcome and one lead per bottle, one line per goal,
+   written from the printed claims. The customer is the subject of the line; the label is the proof under it. */
+function outcomes_all(): array {
+    static $o = null;
+    if ($o === null) { $f = __DIR__.'/../../database/seed/outcomes.php'; $o = is_file($f) ? (array)require $f : []; $o += ['products' => [], 'goals' => []]; }
+    return $o;
+}
+function product_outcome(string $sku): array {
+    $p = outcomes_all()['products'][$sku] ?? [];
+    return $p + ['promise' => '', 'outcome' => '', 'lead' => '', 'sku' => $sku];
+}
+function goal_line(string $goal): string { return (string)(outcomes_all()['goals'][$goal] ?? ''); }

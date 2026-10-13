@@ -29,7 +29,7 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
   <div class="cart-grid" style="display:grid;grid-template-columns:1.7fr .9fr;gap:34px;align-items:start">
     <div>
       <?php if($memberPricing): ?><div class="ship-bar" style="background:var(--paper)">Brand Partner pricing: you pay the member price<?= pricing_discount_percent('member_online') > 0 ? ' less '.esc(number_format(pricing_discount_percent('member_online'), 0)).'% for ordering online' : '' ?>.</div><?php endif; ?>
-      <?php if($freeShippingThreshold !== null && $freeShippingThreshold > 0 && $net < $freeShippingThreshold): ?><div class="ship-bar">You're <b><?= $m($freeShippingThreshold-$net) ?></b> away from free shipping<div class="track"><div class="fill" style="width:<?= min(100,(int)round($net/$freeShippingThreshold*100)) ?>%"></div></div></div>
+      <?php if($freeShippingThreshold !== null && $freeShippingThreshold > 0 && $net < $freeShippingThreshold): ?><div class="ship-bar">You're <b><?= $m($freeShippingThreshold-$net) ?></b> from free shipping<div class="track"><div class="fill" style="width:<?= min(100,(int)round($net/$freeShippingThreshold*100)) ?>%"></div></div></div>
       <?php elseif($freeShippingThreshold !== null && $freeShippingThreshold > 0): ?><div class="ship-bar">You've unlocked <b>free shipping</b><div class="track"><div class="fill" style="width:100%"></div></div></div><?php endif; ?>
       <?php foreach ($items as $it){ $p=$products[(int)$it['product_id']]; $img=pimg($p); ?>
       <div class="citem">
@@ -53,8 +53,8 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
       <?php if (!$memberPricing && function_exists('routine_next')):
         $__ru = 0; foreach ($items as $__it) { if (empty($__it['is_pack']) && empty($__it['sub'])) $__ru += (int)$__it['qty']; }
         $__rn = routine_next($__ru);
-        if ($__ru >= 1 && $__rn): ?><div class="cart-save">Add <?= (int)$__rn['need'] ?> more product<?= (int)$__rn['need'] === 1 ? '' : 's' ?> and save <?= (int)$__rn['discount_pct'] ?>%.</div>
-        <?php elseif ($__ru >= 1 && routine_pct($__ru) > 0): ?><div class="cart-save">Your <?= (int)routine_pct($__ru) ?>% routine saving is applied.</div><?php endif; endif; ?>
+        if ($__ru >= 1 && $__rn): ?><div class="cart-save">Add <?= (int)$__rn['need'] ?> more bottle<?= (int)$__rn['need'] === 1 ? '' : 's' ?> and save <?= (int)$__rn['discount_pct'] ?>% on everything in your bag.</div>
+        <?php elseif ($__ru >= 1 && routine_pct($__ru) > 0): ?><div class="cart-save">Your <?= (int)routine_pct($__ru) ?>% routine saving is on.</div><?php endif; endif; ?>
       <div class="line"><span>Subtotal</span><b><?= $m($sub) ?></b></div>
       <?php if($subSavings>0): ?><div class="line" style="color:var(--forest)"><span>Smartship savings (<?= esc(number_format($smartshipPercent, 0)) ?>%)</span><b>−<?= $m($subSavings) ?></b></div><?php endif; ?>
       <?php if($qsav>0): ?><div class="line" style="color:var(--forest)"><span>Savings</span><b>−<?= $m($qsav) ?></b></div><?php endif; ?>

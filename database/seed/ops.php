@@ -26,6 +26,7 @@ return [
         'SUBSCRIPTION_DISCOUNT_PERCENT' => '10',
         'BP_AGREEMENT_VERSION' => '2026-10-11',
         'GROWTH_CAC_USD' => '',
+        'WELCOME_OFFER_CODE' => 'WELCOME15',
         'OWNER_ALERT_EMAIL' => '',
     ],
 ];

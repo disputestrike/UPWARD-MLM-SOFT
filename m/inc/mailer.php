@@ -452,24 +452,36 @@ function email_layout($heading, $bodyHtml, $cta=null){
 }
 
 function tpl_welcome($name){
+  @include_once __DIR__.'/offers.php';
+  $offer = function_exists('welcome_offer') ? welcome_offer() : null;
   $hello = $name ? ' '.esc($name) : '';
-  $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. We are building a clearer, calmer way to understand daily wellness.</p>'
-    .'<p style="margin:0 0 14px">We will share how the routine works, what evidence we use, and what we still need to prove. No pressure and no invented promises.</p>';
-  return ['You are part of Upward', email_layout('A clearer routine starts here.', $body, ['label'=>'Explore Upward','url'=>app_url().'/m/index.php'])];
+  if ($offer) {
+    $code = strtoupper((string)$offer['code']); $pct = (int)$offer['value'];
+    $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. Here is your code: <b style="font-size:18px">'.esc($code).'</b>, '.$pct.'% off your first bottle.</p>'
+      .'<p style="margin:0 0 14px">Use it on any bottle. Every one does one job, and every amount is printed on the label where you can read it.</p>';
+    return ['Your '.$pct.'% is inside.', email_layout('One bottle. One job. The whole label.', $body, ['label'=>'Pick your bottle','url'=>app_url().'/m/shop.php'])];
+  }
+  $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. Pick the thing that is bothering you, and we show you the one bottle built for it, with every amount printed on the label.</p>';
+  return ['Welcome to Upward.', email_layout('One bottle. One job. The whole label.', $body, ['label'=>'Pick your bottle','url'=>app_url().'/m/shop.php'])];
 }
 
 function tpl_welcome2($name){
   $hello = $name ? ' '.esc($name) : '';
-  $body = '<p style="margin:0 0 14px">Hi'.$hello.'. Most wellness routines become hard to follow because they ask people to manage too many decisions at once.</p>'
-    .'<p style="margin:0 0 14px">Upward is designed around one useful idea: make the next step easy to understand, then earn trust with clear labels and honest limits.</p>';
-  return ['Why one clear routine matters', email_layout('Less confusion. Better follow-through.', $body, ['label'=>'See the Upward approach','url'=>app_url().'/m/story.php'])];
+  $body = '<p style="margin:0 0 14px">Hi'.$hello.'. Not sure which bottle is yours? Seven questions, sixty seconds.</p>'
+    .'<p style="margin:0 0 14px">Tell us what is bothering you and when it shows. You get the one bottle built for it, the printed dose, the guide to read, and a straight answer to whatever stopped you last time.</p>';
+  return ['Not sure which bottle? Sixty seconds.', email_layout('Stop guessing. Get the one bottle built for you.', $body, ['label'=>'Find my bottle','url'=>app_url().'/m/quiz.php'])];
 }
 
 function tpl_welcome3($name){
+  @include_once __DIR__.'/offers.php';
   $hello = $name ? ' '.esc($name) : '';
-  $body = '<p style="margin:0 0 14px">Hi'.$hello.'. Trust is not a slogan. It is the result of showing what is known, what is uncertain, and what evidence supports each decision.</p>'
-    .'<p style="margin:0 0 14px">As Upward prepares products for purchase, we will publish only the details and claims that have passed our review.</p>';
-  return ['How Upward earns trust', email_layout('Proof before promises.', $body, ['label'=>'Read our story','url'=>app_url().'/m/story.php'])];
+  $line = function_exists('routine_line') ? routine_line() : '';
+  $pct = function_exists('subscription_discount_percent') ? subscription_discount_percent() : null;
+  $body = '<p style="margin:0 0 14px">Hi'.$hello.'. Two ways the price comes down.</p>'
+    .($line !== '' ? '<p style="margin:0 0 14px"><b>Build a routine.</b> '.esc($line).'</p>' : '')
+    .($pct ? '<p style="margin:0 0 14px"><b>Smartship.</b> '.esc(rtrim(rtrim(number_format((float)$pct, 1), '0'), '.')).'% off every delivery, a reminder before each one, pause or cancel online any time.</p>' : '')
+    .'<p style="margin:0 0 14px">Either way, every amount is printed on the label before you buy.</p>';
+  return ['How the saving works.', email_layout('Two bottles, one saving.', $body, ['label'=>'Build my routine','url'=>app_url().'/m/shop.php'])];
 }
 
 function tpl_abandoned($name, $items, $subtotal){
@@ -549,18 +561,23 @@ function queue_winback($email, $name){
 /* The quiz follow-up: a day after the quiz, to someone who opted in and has not bought. It repeats what they
    told us and shows the one bottle for it with its printed doses. $row is the m_quiz_answers record. */
 function tpl_quiz_followup($row, $rec){
+  @include_once __DIR__.'/offers.php';
   $problem = quiz_problems()[$row['goal']]['echo'] ?? 'your goal';
   $detail = quiz_answer_label('detail', (string)$row['detail'], (string)$row['goal']);
   $name = (string)($rec['entry']['name'] ?? 'the bottle for it');
+  $o = (function_exists('product_outcome') && !empty($rec['entry']['sku'])) ? product_outcome((string)$rec['entry']['sku']) : ['promise' => '', 'outcome' => '', 'lead' => ''];
   $doses = $rec['doses'] ? implode(', ', array_map(static fn($d) => $d[0].' '.$d[1], $rec['doses'])) : '';
   $pid = $rec['primary'] ? (int)$rec['primary']['product_id'] : 0;
-  $body = '<p style="margin:0 0 14px">Yesterday you told us '.esc($problem).($detail !== '' ? ', mostly '.esc(lcfirst($detail)) : '').'. We built one bottle for exactly that.</p>'
-    .'<p style="margin:0 0 14px"><b>'.esc($name).'</b>'.($doses !== '' ? ' prints '.esc($doses).' on the label.' : '.').' One job, the amounts printed, nothing you do not need.&dagger;</p>';
-  if (!empty($rec['learn'])) $body .= '<p style="margin:0 0 14px">Read how it works before you decide: <a href="'.esc(app_url().learn_url($rec['learn']['slug'])).'">'.esc($rec['learn']['title']).'</a>.</p>';
-  if (!empty($rec['saving'])) $body .= '<p style="margin:0 0 14px;color:#6e776e;font-size:13px">'.esc($rec['saving']).'</p>';
+  $price = $rec['primary'] ? money((float)$rec['primary']['price']) : '';
+  $offer = function_exists('welcome_offer') ? welcome_offer() : null;
+  $body = '<p style="margin:0 0 14px">Yesterday you told us '.esc($problem).($detail !== '' ? ', mostly '.esc(lcfirst($detail)) : '').'. Here is where we would start.</p>'
+    .'<p style="margin:0 0 14px"><b>'.esc($name).'</b>'.($o['lead'] !== '' ? ': '.esc($o['lead']) : ($doses !== '' ? ' prints '.esc($doses).' on the label.' : '.')).($o['outcome'] !== '' ? ' '.esc($o['outcome']).'&dagger;' : '').'</p>';
+  if ($offer) $body .= '<p style="margin:0 0 14px">Your welcome code <b>'.esc(strtoupper((string)$offer['code'])).'</b> takes '.(int)$offer['value'].'% off your first bottle.</p>';
+  if (!empty($rec['learn'])) $body .= '<p style="margin:0 0 14px;color:#6e776e;font-size:13px">Read how it works first: <a href="'.esc(app_url().learn_url($rec['learn']['slug'])).'">'.esc($rec['learn']['title']).'</a>.'.(!empty($rec['money_back']) ? ' '.esc(ucfirst((string)$rec['money_back'])).'.' : '').'</p>';
   $body .= '<p style="margin:0;color:#6e776e;font-size:12px">&dagger; These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>';
-  $cta = $pid ? ['label'=>'See '.$name, 'url'=>app_url().'/m/product.php?id='.$pid] : ['label'=>'Find your routine', 'url'=>app_url().'/m/quiz.php'];
-  return ['You told us '.$problem.'. Here is the routine for it.', email_layout('The one bottle for what you told us.', $body, $cta)];
+  $cta = $pid ? ['label'=>'Get '.$name.($price !== '' ? ' · '.$price : ''), 'url'=>app_url().'/m/product.php?id='.$pid] : ['label'=>'Find your routine', 'url'=>app_url().'/m/quiz.php'];
+  $subject = ($o['promise'] !== '' ? $o['promise'].' ' : 'Here is the bottle for it. ').$name.'.';
+  return [$subject, email_layout($o['promise'] !== '' ? $o['promise'] : 'The one bottle for what you told us.', $body, $cta)];
 }
 
 function queue_quiz_followup($row){

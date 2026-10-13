@@ -767,3 +767,25 @@ body.adm-login{display:grid;place-items:center;min-height:100vh;background:linea
 @media(max-width:900px){.biz-grid{grid-template-columns:1fr 1fr}.biz-panels{grid-template-columns:1fr}}@media(max-width:560px){.biz-grid{grid-template-columns:1fr}.biz-hero{display:block}.biz-split{grid-template-columns:1fr}}
 /* Grid items may shrink below their content (tables, forms); wide content scrolls inside its own panel, never the page. */
 .biz-stat,.biz-panel{min-width:0}.biz-panel{overflow-x:auto}
+
+/* the customer-first copy: outcome lines, the trust strip, the supply ladder, the guarantee box */
+.pcard .pout{font-size:.86rem;color:var(--muted);line-height:1.35;margin-top:-.2rem}
+.pd-outcome{font-size:1.08rem;color:var(--muted);margin:-.4rem 0 .8rem;line-height:1.4}
+.mk-trust{background:var(--paper);border-bottom:1px solid var(--line)}
+.mk-trust-in{display:flex;flex-wrap:wrap;gap:6px 26px;justify-content:center;padding:9px 0;font-size:.86rem;font-weight:700;color:var(--ink)}
+.mk-trust-in>span{display:inline-flex;align-items:center;gap:7px}.mk-trust-in svg{color:var(--gold-d);flex:none}.mk-trust-in b{font-weight:800}
+@media(max-width:700px){.mk-trust-in{gap:4px 16px;font-size:.78rem;padding:8px 0}}
+.pd-pick{font-size:.74rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 .5rem}
+.ladder{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 .9rem}
+.rung{position:relative;display:grid;gap:2px;text-align:center;border:1.5px solid var(--line);border-radius:12px;padding:14px 8px 10px;cursor:pointer;font-size:.84rem;color:var(--muted)}
+.rung input{position:absolute;opacity:0;width:0;height:0}
+.rung.on{border-color:var(--forest);background:var(--t-sage)}
+.rung b{font-size:1rem;color:var(--ink)}.rung .rp{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.rung .save{display:inline-block;justify-self:center;background:var(--forest);color:#fff;border-radius:999px;padding:.1rem .5rem;font-size:.7rem;font-weight:800;margin-top:2px}
+.rung .tag{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:var(--gold);color:#1c1a16;font-size:.64rem;font-weight:800;border-radius:999px;padding:.12rem .5rem;white-space:nowrap}
+@media(max-width:420px){.ladder{gap:6px}.rung{padding:12px 4px 8px;font-size:.78rem}.rung b{font-size:.9rem}.rung .tag{font-size:.58rem}}
+.popt-why{margin:.35rem 0 0;padding-left:1.05rem;color:var(--muted);font-size:.8rem;line-height:1.5}
+.qty.qty-one{display:block}.qty.qty-one .btn{width:100%;justify-content:center}
+.pd-guar{display:flex;gap:10px;align-items:flex-start;background:var(--t-gold);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.9rem;margin:-.2rem 0 1rem;color:var(--ink)}
+.pd-guar svg{flex:none;color:var(--gold-d);margin-top:1px}
+.qskip{display:block;margin:.8rem auto 0;background:none;border:0;color:var(--muted);font-family:var(--font);font-weight:600;font-size:.86rem;cursor:pointer;text-decoration:underline}

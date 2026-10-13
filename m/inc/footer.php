@@ -11,11 +11,12 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
   <div class="wrap">
     <?php if (storefront_enabled()): ?>
     <form class="fsignup" id="footLead" novalidate>
-      <div><b>Routine tips and news by email</b><span>Occasional, useful, and one click to stop.</span></div>
+      <?php @include_once __DIR__.'/offers.php'; $__wo = function_exists('welcome_offer') ? welcome_offer() : null; ?>
+      <div><b><?= $__wo ? 'Get '.(int)$__wo['value'].'% off your first bottle.' : 'Routine tips, in your inbox.' ?></b><span><?= $__wo ? 'Drop your email, we send the code straight away. Then the occasional note on what is in the bottles, and nothing else.' : 'The occasional note on what is in the bottles, and nothing else.' ?></span></div>
       <div class="fsignup-f">
         <input type="email" id="footLeadEmail" placeholder="Your email" autocomplete="email" aria-label="Your email" required>
-        <button class="btn" type="submit">Subscribe</button>
-        <label><input type="checkbox" id="footLeadConsent"> I agree to receive Upward marketing email.</label>
+        <button class="btn" type="submit"><?= $__wo ? 'Send my code' : 'Subscribe' ?></button>
+        <label><input type="checkbox" id="footLeadConsent"> Yes, send me Upward email. One click to stop, any time.</label>
         <p id="footLeadMsg" role="status" aria-live="polite"></p>
       </div>
     </form>
@@ -110,9 +111,10 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
 <div class="modal" id="leadModal" hidden>
   <div class="modal-card">
     <button class="modal-x" id="leadX" type="button" aria-label="Close">&times;</button>
-    <div class="modal-eyebrow">Before you go</div>
-    <h3 class="modal-h">Get routine tips and news</h3>
-    <p class="modal-p">A few emails a month. Unsubscribe with one click.</p>
+    <?php $__wo2 = function_exists('welcome_offer') ? welcome_offer() : null; ?>
+    <div class="modal-eyebrow"><?= $__wo2 ? 'Before you go' : 'Stay close' ?></div>
+    <h3 class="modal-h"><?= $__wo2 ? 'Get '.(int)$__wo2['value'].'% off your first bottle.' : 'Routine tips, in your inbox.' ?></h3>
+    <p class="modal-p"><?= $__wo2 ? 'Drop your email and the code arrives straight away.' : 'The occasional note on what is in the bottles. One click to stop.' ?></p>
     <form id="leadForm" class="modal-form"><label for="leadEmail" style="position:absolute;left:-9999px">Email</label><input id="leadEmail" type="email" placeholder="Enter your email" required><label style="display:flex;gap:.45rem;align-items:flex-start;font-size:.75rem;color:var(--gray)"><input id="leadConsent" type="checkbox" required> I agree to receive Upward marketing email.</label><button class="btn" type="submit">Subscribe</button></form>
     <div id="leadMsg" class="modal-msg"></div>
     <button class="modal-no" id="leadNo" type="button">No thanks</button>
@@ -124,6 +126,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
 (function(){
   /* email capture popup — timed + exit-intent, once per ~7 days */
   var m=document.getElementById('leadModal');
+  var jp=document.getElementById('joinPill'); if(jp&&m){ jp.addEventListener('click',function(e){ e.preventDefault(); m.hidden=false; var i=document.getElementById('leadEmail'); if(i) setTimeout(function(){ i.focus(); },50); }); }
   if(m){
     var KEY='upw_lead_seen';
     function seen(){try{var t=+localStorage.getItem(KEY);return t&&(Date.now()-t)<6048e5;}catch(e){return false;}}
@@ -175,7 +178,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
     msg.textContent='…'; msg.className='';
     fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'footer',marketing_consent:1})})
       .then(function(r){return r.json();})
-      .then(function(d){ if(d.ok){ msg.textContent='Thanks. You are subscribed.'; msg.className='ok'; fl.reset(); try{ if(window.upwEvent) upwEvent('Lead',{source:'footer'}); }catch(_){ } } else { msg.textContent=d.error||'Something went wrong. Please try again.'; msg.className='err'; } })
+      .then(function(d){ if(d.ok){ msg.textContent=d.message||'You are in.'; msg.className='ok'; fl.reset(); try{ if(window.upwEvent) upwEvent('Lead',{source:'footer'}); }catch(_){ } } else { msg.textContent=d.error||'Something went wrong. Please try again.'; msg.className='err'; } })
       .catch(function(){ msg.textContent='Something went wrong. Please try again.'; msg.className='err'; });
   });
   /* AddToCart analytics event — fire when an add-to-bag link is clicked or the product form submits */

@@ -3,6 +3,7 @@
 header('Content-Type: application/json; charset=utf-8');
 @ini_set('display_errors', '0');
 require_once __DIR__.'/inc/mailer.php';
+@include_once __DIR__.'/inc/offers.php';
 public_storefront_guard();
 
 $body = json_decode((string)file_get_contents('php://input'), true);
@@ -52,4 +53,7 @@ if (!mysqli_stmt_execute($stmt) || !consent_record($email, true, $source)) {
 }
 $_SESSION['m_lead_email'] = $email;
 queue_welcome($email, '', $source);
-echo json_encode(['ok'=>true,'message'=>'You are subscribed to Upward email.']);
+$offer = function_exists('welcome_offer') ? welcome_offer() : null;
+$code = $offer ? strtoupper((string)$offer['code']) : '';
+echo json_encode(['ok'=>true, 'code'=>$code, 'percent'=>$offer ? (int)$offer['value'] : 0,
+  'message'=>$code !== '' ? 'Your code is '.$code.': '.(int)$offer['value'].'% off your first bottle. It is in your inbox too.' : 'You are in. Watch your inbox.']);

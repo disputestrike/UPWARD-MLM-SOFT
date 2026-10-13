@@ -67,14 +67,19 @@ $__onShop = ($__path === '/m/shop.php');
 $__curGoal = ($__onShop && is_string($_GET['goal'] ?? null)) ? preg_replace('/[^a-z]/', '', strtolower($_GET['goal'])) : '';
 $__tag = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>';
 $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg>'; ?>
+<?php @include_once __DIR__.'/offers.php'; $__wo = function_exists('welcome_offer') ? welcome_offer() : null; ?>
 <div class="mk-strip"><div class="wrap mk-strip-in">
   <?php if ($__promo && storefront_enabled()): ?>
     <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span><?= esc($__promo['label']) ?> &middot; code <b><?= esc(strtoupper($__promo['code'])) ?></b></span><span aria-hidden="true">&rsaquo;</span></a>
   <?php else: ?>
-    <?php @include_once __DIR__.'/offers.php'; $__tiers = function_exists('routine_tiers') ? routine_tiers() : []; ?>
+    <?php $__tiers = function_exists('routine_tiers') ? routine_tiers() : []; ?>
+    <?php if ($__wo): ?>
+    <a class="mk-pill" href="#join" id="joinPill"><?= $__tag ?><span>Get <?= (int)$__wo['value'] ?>% off your first bottle</span><span aria-hidden="true">&rsaquo;</span></a>
+    <?php else: ?>
     <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span><?= $__tiers ? 'Mix any products, save up to '.(int)max($__tiers).'%' : 'Feel the Lift' ?></span><span aria-hidden="true">&rsaquo;</span></a>
+    <?php endif; ?>
   <?php endif; ?>
-  <?php $__mb = money_back_line(); if ($__mb !== ''): ?>
+  <?php $__mb = money_back_line(); if ($__mb !== '' && !$__wo): /* with the welcome pill up, the guarantee sits in the trust strip below instead */ ?>
   <a class="mk-strip-link" href="/m/legal.php?doc=returns"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><?= esc($__mb) ?></span><span aria-hidden="true">&rsaquo;</span></a>
   <?php elseif ($__packsOnSale): ?>
   <a class="mk-strip-link" href="/m/bundles.php"><?= $__tag ?><span>Packs: the line together</span><span aria-hidden="true">&rsaquo;</span></a>
@@ -132,4 +137,13 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
     <a href="/m/story.php" class="mk-green<?= $ACTIVE==='story'?' on':'' ?>">Our story</a>
   </div></nav>
 </header>
+<?php /* the trust strip: the four facts a shopper reads before the pitch, on every page. Only what is true shows. */
+if (storefront_enabled()) { $__tn = function_exists('brand_numbers') ? brand_numbers() : ['orders' => 0]; $__tt = function_exists('routine_tiers') ? routine_tiers() : [];
+  $__ti = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+  $__parts = [];
+  if ((int)($__tn['orders'] ?? 0) >= 100) $__parts[] = '<b>'.number_format((int)$__tn['orders']).'+</b> orders shipped';
+  if ($__mb !== '') $__parts[] = esc(ucfirst($__mb));
+  if ($__tt) { $__f = array_key_first($__tt); $__l = array_key_last($__tt); $__parts[] = 'Mix any '.(int)$__f.', save '.(int)$__tt[$__f].'%'.($__l !== $__f ? ' &middot; '.(int)$__l.'+, save '.(int)$__tt[$__l].'%' : ''); }
+  if ($__freeShip) $__parts[] = 'Free shipping over '.esc(money_in((float)$__freeShip, (string)$__shopCountry['currency']));
+  if ($__parts) { echo '<div class="mk-trust" aria-label="Why people buy here"><div class="wrap mk-trust-in">'; foreach ($__parts as $__pt) echo '<span>'.$__ti.'<span>'.$__pt.'</span></span>'; echo '</div></div>'; } } ?>
 <?php if (($ACTIVE ?? '') === 'home' && function_exists('content_site_banner_html')) echo content_site_banner_html(); ?>

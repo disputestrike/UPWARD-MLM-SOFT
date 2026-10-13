@@ -1,4 +1,8 @@
 <?php
+/* Packs. A pack is one product row (is_pack=1, product_type 1 or 2, pack PV) that ships as bottles. What is in it lives
+   in m_pack_items (Admin > Products, on the pack). Nothing here invents contents: a pack with no items is not on sale,
+   and a paid pack order takes its bottles out of stock rather than a separate "pack" count. */
+
 function packs_on_sale(): bool {
   static $onSale = null;
   if ($onSale !== null) return $onSale;
@@ -9,4 +13,113 @@ function packs_on_sale(): bool {
     break;
   }
   return $onSale;
+}
+
+function pack_items_table_exists(): bool {
+  static $exists = null;
+  if ($exists !== null) return $exists;
+  $l = db(); $exists = false;
+  if ($l) { $r = @mysqli_query($l, "SHOW TABLES LIKE 'm_pack_items'"); $exists = $r && mysqli_num_rows($r) > 0; }
+  return $exists;
+}
+
+/* The bottles in a pack: [['product_id'=>, 'qty'=>, 'row'=>product row], ...] in the order they were added. */
+function pack_items(int $packId, bool $refresh = false): array {
+  static $cache = [];
+  if (!$refresh && isset($cache[$packId])) return $cache[$packId];
+  $items = [];
+  $l = db();
+  if ($l && $packId > 0 && pack_items_table_exists()) {
+    $st = mysqli_prepare($l, 'SELECT i.product_id, i.qty FROM m_pack_items i WHERE i.pack_product_id=? ORDER BY i.id');
+    if ($st) {
+      mysqli_stmt_bind_param($st, 'i', $packId); mysqli_stmt_execute($st);
+      $res = mysqli_stmt_get_result($st);
+      while ($res && ($r = mysqli_fetch_assoc($res))) {
+        $row = product((int)$r['product_id']);
+        if (!$row) continue;
+        $items[] = ['product_id' => (int)$r['product_id'], 'qty' => max(1, (int)$r['qty']), 'row' => $row];
+      }
+    }
+  }
+  return $cache[$packId] = $items;
+}
+
+/* What the pack holds, priced: how many bottles, what they cost bought one by one (retail, USD) and the names. */
+function pack_contents(array $pack): array {
+  $items = pack_items((int)($pack['product_id'] ?? 0));
+  $bottles = 0; $retail = 0.0; $names = [];
+  foreach ($items as $it) { $bottles += $it['qty']; $retail += (float)($it['row']['price'] ?? 0) * $it['qty']; $names[] = (string)$it['row']['product_name'].($it['qty'] > 1 ? ' ×'.$it['qty'] : ''); }
+  return ['items' => $items, 'bottles' => $bottles, 'retail_usd' => round($retail, 2), 'names' => $names];
+}
+
+function pack_contents_label(array $pack): string {
+  $c = pack_contents($pack);
+  return $c['names'] ? implode(', ', $c['names']) : '';
+}
+
+/* A pack with contents is on sale while every bottle in it is on sale with enough stock for one pack. A pack whose
+   contents have not been set yet sells on its own stock count, as it always did. */
+function pack_available(array $pack): bool {
+  $items = pack_items((int)($pack['product_id'] ?? 0));
+  if (!$items) return (int)($pack['qty'] ?? 0) > 0;
+  foreach ($items as $it) {
+    $row = $it['row'];
+    if ((string)($row['status'] ?? '0') === '0' || (float)($row['price'] ?? 0) <= 0) return false;
+    if (function_exists('catalog_product_row_available') && !catalog_product_row_available($row)) return false;
+    if ((int)($row['qty'] ?? 0) < $it['qty']) return false;
+  }
+  return true;
+}
+
+/* How many of this pack the bottles in stock could make. */
+function pack_stock(array $pack): int {
+  $items = pack_items((int)($pack['product_id'] ?? 0));
+  if (!$items) return max(0, (int)($pack['qty'] ?? 0));
+  $n = PHP_INT_MAX;
+  foreach ($items as $it) $n = min($n, intdiv(max(0, (int)($it['row']['qty'] ?? 0)), $it['qty']));
+  return $n === PHP_INT_MAX ? 0 : $n;
+}
+
+/* Replace a pack's contents: product_id => qty (0 removes). Bottles only, never another pack. */
+function pack_items_save(mysqli $db, int $packId, array $items): void {
+  if ($packId <= 0 || !pack_items_table_exists()) return;
+  $del = $db->prepare('DELETE FROM m_pack_items WHERE pack_product_id=?');
+  if (!$del) throw new RuntimeException('pack contents could not be cleared');
+  $del->bind_param('i', $packId); $del->execute();
+  $ins = $db->prepare('INSERT INTO m_pack_items (pack_product_id, product_id, qty) VALUES (?,?,?)');
+  if (!$ins) throw new RuntimeException('pack contents could not be saved');
+  foreach ($items as $productId => $qty) {
+    $productId = (int)$productId; $qty = (int)$qty;
+    if ($productId <= 0 || $qty <= 0 || $productId === $packId) continue;
+    $row = product($productId);
+    if (!$row || (function_exists('product_is_pack') && product_is_pack($row))) continue;
+    $qty = min($qty, 50);
+    $ins->bind_param('iii', $packId, $productId, $qty);
+    if (!$ins->execute()) throw new RuntimeException('pack contents could not be saved');
+  }
+  pack_items($packId, true);
+}
+
+/* Order lines as stock lines: a pack line becomes its bottles (qty × bottles), everything else stays as it is.
+   Returns product_id => qty, sorted by product id so locks are taken in one order. */
+function pack_sale_lines(array $lines): array {
+  $out = [];
+  foreach ($lines as $line) {
+    $pid = (int)($line['product_id'] ?? 0); $qty = (int)($line['qty'] ?? 0);
+    if ($pid <= 0 || $qty <= 0) continue;
+    $isPack = !empty($line['is_pack']);
+    if (!$isPack) { $row = product($pid); $isPack = $row && function_exists('product_is_pack') && product_is_pack($row); }
+    $items = $isPack ? pack_items($pid) : [];
+    if ($items) { foreach ($items as $it) $out[$it['product_id']] = ($out[$it['product_id']] ?? 0) + $it['qty'] * $qty; }
+    else $out[$pid] = ($out[$pid] ?? 0) + $qty;
+  }
+  ksort($out, SORT_NUMERIC);
+  return $out;
+}
+
+/* The same for a product_id => qty map (what the stock code already builds): packs become their bottles. */
+function pack_expand_map(array $map): array {
+  $lines = [];
+  foreach ($map as $pid => $qty) $lines[] = ['product_id' => (int)$pid, 'qty' => (int)$qty];
+  return pack_sale_lines($lines);
 }

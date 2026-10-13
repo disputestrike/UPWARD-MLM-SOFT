@@ -8,7 +8,7 @@ declare(strict_types=1);
 require_once __DIR__.'/inc/lib.php';
 $ACTIVE = 'quality';
 $PTITLE = 'Quality and lab reports';
-$PDESC = 'Every Upward label, dose and independent laboratory report in one place.';
+$PDESC = 'Read every Upward label before you buy, and every batch lab report as it is published.';
 $reports = lab_reports_published();
 $byProduct = [];
 foreach ($reports as $r) $byProduct[(string)$r['product_sku']][] = $r;
@@ -16,14 +16,14 @@ $lineup = product_lineup();
 $guarantee = money_back_days();
 require_once __DIR__.'/inc/header.php';
 ?>
-<div class="pagehead<?= people_photo('quality') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Quality</div><h1>Quality and lab reports</h1></div><?= people_photo_html('quality', 'A woman reading the label on a supplement bottle at home') ?></div></div>
+<div class="pagehead<?= people_photo('quality') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Quality</div><h1>Read the label. Then read the lab report.</h1><p class="pagehead-lead">Every amount is printed on the bottle and shown on its page before you pay. Independent batch reports go here as each one is released.</p></div><?= people_photo_html('quality', 'A woman reading the label on a supplement bottle at home') ?></div></div>
 <section><div class="wrap" style="max-width:860px">
-  <p style="font-size:1.05rem;line-height:1.6;margin:0 0 6px">Look at what is in the bottle before you buy it. Every product page shows the ingredients, the dose of each, the directions and the warnings beside the price. Independent laboratory reports are published below, one for each batch.</p>
+  <p style="font-size:1.05rem;line-height:1.6;margin:0 0 6px">Every product page shows the ingredients, the amount of each, the directions and the warnings beside the price. The reports below are the independent laboratory results, one for each batch, in the order they are published. <a href="/m/story.php#made">How a bottle gets made</a> explains the five steps between the studies and your door.</p>
 
   <?php if (!$reports): ?>
   <div class="mk-none" style="margin:28px 0">
-    <h2 style="margin:0">Reports are published here as each batch is tested and released</h2>
-    <p style="margin:0">Nothing is listed yet. When a laboratory report for a batch is added, it appears on this page and on the page of the product it covers.</p>
+    <h2 style="margin:0">Batch reports go up as the laboratory releases them</h2>
+    <p style="margin:0">None is published yet, so none is claimed. When a report is added, it appears here and on the page of the bottle it covers.</p>
   </div>
   <?php else: ?>
   <div class="qrep">
@@ -43,12 +43,12 @@ require_once __DIR__.'/inc/header.php';
   </div>
   <?php endif; ?>
 
-  <h2 style="margin-top:36px">What you can check on every product</h2>
+  <h2 style="margin-top:36px">What you can check before you pay</h2>
   <ul class="qlist">
     <li><b>The label.</b> Ingredients with doses, directions, warnings and the FDA statement, on the product page, before you add it to your bag.</li>
-    <li><b>The price in your currency.</b> Shown before you reach checkout.</li>
+    <li><b>The price in your currency.</b> Set by where you are, shown before checkout, the same bottle at the same price everywhere.</li>
     <?php if ($guarantee > 0): ?><li><b>A <?= $guarantee ?>-day money-back guarantee.</b> If a product is not right for you, we refund it. The <a href="/m/legal.php?doc=returns">returns policy</a> has the details.</li><?php endif; ?>
-    <li><b>Reviews from real buyers only.</b> Stars and quotes appear after a customer leaves them.</li>
+    <li><b>Reviews from buyers only.</b> A star appears when a customer gives it, and a review is published as written.</li>
   </ul>
   <p style="margin-top:22px"><a class="btn" href="/m/shop.php">Shop the line</a> <a class="btn btn-out" href="/m/contact.php">Ask us a question</a></p>
 </div></section>

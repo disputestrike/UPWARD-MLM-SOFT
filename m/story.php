@@ -17,22 +17,56 @@ if ($story): ?>
   $__n = brand_numbers(); $__since = $__n['since'] ?: 2023; $__orders = $__n['orders']; $__partners = $__n['partners'];
   $__founder = content_page('founder-note');
 ?>
-<div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1>One bottle for the thing you are actually worried about.</h1>
-  <p class="pagehead-lead">Upward is an American wellness company in Irving, Texas. We make focused supplements, one job each, print the whole label beside the price, and pay the people who share them.</p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
+<div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1>One bottle for the thing you're actually worried about.</h1>
+  <p class="pagehead-lead">Upward is an American wellness company in Irving, Texas. One job per bottle, every amount printed on the label, and the people who share it paid for it.</p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
 
 <section><div class="wrap story-wrap">
   <p class="eyebrow">Why we exist</p>
-  <h2 class="h2">The supplement aisle sells you a cabinet. You wanted one bottle.</h2>
-  <p class="lead">Most people who buy a supplement are not chasing longevity. They have a number their doctor watches, a night they keep getting up, an afternoon slump, a father who had heart trouble. They want to know what to take, how much is in it, and that it will not be a waste of money. That is the whole company.</p>
-  <p class="lead">So each Upward formula has one job: blood pressure, blood sugar, the heart, cells, urinary comfort, men&rsquo;s vitality, a short cleanse, daily nutrition or energy. Each is built around a few ingredients at the doses the research used, not a 90-ingredient list with a pinch of everything. And every label is on the site in full, before you pay.</p>
+  <h2 class="h2">Most people are not chasing longevity. They have one thing on their mind.</h2>
+  <p class="lead">A number the doctor watches. A night that keeps interrupting itself. An afternoon that falls apart at three. They want to know what to take, how much, and why, without a shelf of bottles and a paragraph of hedging. That is the whole company.</p>
+  <p class="lead">So every Upward bottle does one job, is built around a few ingredients at the amounts the studies used, and prints every amount on the label where you can read it. Then we show you the label before you buy.</p>
 </div></section>
 
 <section class="story-band"><div class="wrap">
+  <p class="eyebrow">Our mission</p>
+  <h2 class="h2">Make the right bottle easy to find, easy to trust and easy to keep taking.</h2>
   <div class="story-cols">
-    <div class="story-col"><h3>The label is the proof</h3><p>Every ingredient, its amount per serving, the directions and the warnings are on each product page, the way they are printed on the bottle. Batch lab reports are published on the <a href="/m/quality.php">Quality page</a> as they come in. We do not use words like &ldquo;clinically proven&rdquo; unless we can show you the study.</p></div>
-    <div class="story-col"><h3>One bottle, one job</h3><p>Nattokinase and aged garlic for the heart. Dihydroberberine and gymnema for blood sugar. Glutathione, NAC and NMN for cells. Tongkat ali and ashwagandha for men. You can read what each one is and why it is there in the <a href="/m/ingredients.php">ingredient guide</a>.</p></div>
-    <div class="story-col"><h3>People, not ads</h3><p>We do not pay celebrities. The people who recommend Upward take the products themselves and earn when they share them. Since <?= (int)$__since ?>, <?= $__orders > 0 ? number_format($__orders).'+ orders have' : 'our orders have' ?> gone to customers who heard about it from someone they know.</p></div>
+    <div class="story-col"><h3>Easy to find</h3><p>Tell us what is bothering you. Sixty seconds later you have the one bottle built for it, the printed dose, and the guide to read.</p></div>
+    <div class="story-col"><h3>Easy to trust</h3><p>The label is the proof. Every amount is on it, the Supplement Facts are on every product page, and the batch reports go on the Quality page as each is released.</p></div>
+    <div class="story-col"><h3>Easy to keep taking</h3><p>One serving a day, a reminder before each delivery, pause or cancel in one tap, and <?= money_back_days() > 0 ? (int)money_back_days().' days to feel it or your money back' : 'your money back if it is not for you' ?>.</p></div>
   </div>
+</div></section>
+
+<section><div class="wrap story-wrap">
+  <p class="eyebrow">What we believe</p>
+  <h2 class="h2">Six things we will not bend on.</h2>
+  <ol class="story-values">
+    <li><b>If it is not on the label, it is not in the ad.</b> The amount we print is the amount we say. No "proprietary blend" where it matters, no claim the label does not carry.</li>
+    <li><b>One bottle, one job.</b> We would rather sell you one bottle that does its job than a stack that does a little of everything.</li>
+    <li><b>Proof before promise.</b> The amounts the research used, the study links on every ingredient page, the lab report when it is published, and the guarantee underneath.</li>
+    <li><b>Feel it, or we refund it.</b> <?= money_back_days() > 0 ? (int)money_back_days().'-day money-back guarantee' : 'A money-back guarantee' ?> on your first bottle, no questions asked.</li>
+    <li><b>People, not celebrities.</b> The people who recommend Upward take it themselves and earn when they share it. Their terms are published, and so is the income disclosure.</li>
+    <li><b>One standard, every country.</b> The same bottle, the same label and the same price in your own currency, wherever you are.</li>
+  </ol>
+</div></section>
+
+<section class="story-band story-band-light" id="made"><div class="wrap">
+  <p class="eyebrow">How a bottle gets made</p>
+  <h2 class="h2">From the studies to your door, in five steps.</h2>
+  <ol class="story-steps">
+    <li><b>The formula</b><span>Each ingredient at the amount the published research used, chosen for one job. Nothing is added to pad the label.</span></li>
+    <li><b>The making</b><span>Made in cGMP facilities, with every amount verified against the formula before a label is printed.</span></li>
+    <li><b>The label</b><span>The printed label is transcribed to the product page: every ingredient, the amount per serving, the directions and the warnings.</span></li>
+    <li><b>The approvals</b><span>A bottle goes on sale only after the product, its claims, its price and its fulfilment have each been approved and the approval is recorded.</span></li>
+    <li><b>The reports</b><span>Independent batch reports go on the <a href="/m/quality.php">Quality page</a> as each is released. Until one is published, we do not claim it.</span></li>
+  </ol>
+</div></section>
+
+<section><div class="wrap story-wrap">
+  <p class="eyebrow">How we work</p>
+  <h2 class="h2">A small team in Irving, Texas, that answers its own email.</h2>
+  <p class="lead">Upward International LLC has shipped since <?= (int)$__since ?><?= $__orders >= 100 ? ', more than '.number_format($__orders).' orders so far' : '' ?>. The label team reads every claim before it goes on a page. Support replies within one business day. When we do not know something, the page says so instead of guessing, and when a report is not published yet, we do not pretend it is.</p>
+  <div class="mk-acts"><a class="btn" href="/m/quiz.php">Find your bottle in 60 seconds</a><a class="btn btn-out" href="/m/ingredients.php">Read every label</a></div>
 </div></section>
 
 <?php if ($__founder): ?>
@@ -50,3 +84,13 @@ if ($story): ?>
 </div></section>
 <?php endif; ?>
 <?php require_once __DIR__.'/inc/footer.php'; ?>
+<style>
+.story-values{counter-reset:v;list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.story-values li{position:relative;padding:16px 18px 16px 62px;background:var(--paper);border:1px solid var(--line);border-radius:14px;line-height:1.55;color:var(--muted)}
+.story-values li b{display:block;color:var(--ink);font-family:var(--font-display);font-weight:600;font-size:1.15rem;margin-bottom:3px}
+.story-values li::before{counter-increment:v;content:counter(v);position:absolute;left:18px;top:16px;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#1c1a16;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:.9rem}
+.story-band-light{background:var(--t-gold)}
+.story-steps{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.story-steps li{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px}.story-steps b{display:block;font-family:var(--font-display);font-weight:600;font-size:1.05rem;margin-bottom:4px}.story-steps span{font-size:.9rem;color:var(--muted);line-height:1.5}
+@media(max-width:900px){.story-steps{grid-template-columns:1fr 1fr}}@media(max-width:520px){.story-steps{grid-template-columns:1fr}}
+</style>

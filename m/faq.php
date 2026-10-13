@@ -8,10 +8,10 @@ $groups = content_faq_published();
 require_once __DIR__.'/inc/header.php';
 $EMAIL = company_setting('support_email');
 ?>
-<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / FAQ</div><h1>Questions &amp; answers</h1></div></div>
+<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / FAQ</div><h1>Questions, answered.</h1><p class="pagehead-lead">Orders, shipping, returns, Smartship, the challenge and your data. If yours is not here, the chat button or the contact page reaches a person.</p></div></div>
 <section><div class="wrap" style="max-width:820px">
   <?php if (!$groups): ?>
-    <p class="lead" style="text-align:center">No questions are published yet. <a href="/m/contact.php" style="color:var(--forest);font-weight:600">Send us your question</a>.</p>
+    <p class="lead" style="text-align:center">The answers are being written. Until then, <a href="/m/contact.php" style="color:var(--forest);font-weight:600">send us your question</a> and we reply within one business day.</p>
   <?php else: ?>
     <?php if (count($groups) > 1): ?>
     <div class="filters" style="margin-bottom:30px">

@@ -51,8 +51,9 @@ function manual_payment_finalize(mysqli $db, int $submissionId, string $operator
     $expected=payment_minor_units((string)$order['total']);$received=payment_minor_units((string)$submission['amount']);
     if($expected===null||$received===null||$expected!==$received||!hash_equals((string)$order['currency'],(string)$submission['currency']))throw new RuntimeException('Verified payment does not exactly match the order total and currency.');
     $items=$db->prepare('SELECT product_id,qty FROM m_order_items WHERE order_id=? ORDER BY id');$orderId=(int)$order['id'];$items->bind_param('i',$orderId);$items->execute();$result=$items->get_result();
-    while($item=$result->fetch_assoc()){
-      $productId=(int)$item['product_id'];$qty=(int)$item['qty'];
+    $lines=[];while($item=$result->fetch_assoc()){$lines[(int)$item['product_id']]=($lines[(int)$item['product_id']]??0)+(int)$item['qty'];}
+    if(function_exists('pack_expand_map'))$lines=pack_expand_map($lines);   /* a pack is its bottles in stock terms */
+    foreach($lines as $productId=>$qty){
       $stock=$db->prepare('SELECT qty FROM eshop_products WHERE product_id=? LIMIT 1 FOR UPDATE');$stock->bind_param('i',$productId);$stock->execute();$product=$stock->get_result()->fetch_assoc();
       if(!$product||(int)$product['qty']<$qty)throw new RuntimeException('Insufficient inventory; payment requires manual review.');
       $decrement=$db->prepare('UPDATE eshop_products SET qty=CAST(qty AS SIGNED)-? WHERE product_id=? AND CAST(qty AS SIGNED)>=?');$decrement->bind_param('iii',$qty,$productId,$qty);$decrement->execute();

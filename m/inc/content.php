@@ -492,20 +492,24 @@ function content_faq_delete(mysqli $db, int $id): bool
 
 /* ---------------------------------------------------------------- news */
 
-function content_news_published(int $limit = 20, int $offset = 0): array
+function content_news_published(int $limit = 20, int $offset = 0, string $category = ''): array
 {
     $db = function_exists('db') ? db() : null;
     if (!$db) return [];
     $limit = max(1, min(100, $limit));
     $offset = max(0, $offset);
-    return content_rows($db, "SELECT id,slug,title,summary,published_at FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() ORDER BY published_at DESC,id DESC LIMIT ? OFFSET ?", 'ii', [$limit, $offset]);
+    $cols = 'id,slug,title,summary,published_at,updated_at'.(content_news_blog_columns($db) ? ',category,author,image,product_sku,read_minutes' : '');
+    if ($category !== '' && content_news_blog_columns($db)) return content_rows($db, "SELECT {$cols} FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() AND category=? ORDER BY published_at DESC,id DESC LIMIT ? OFFSET ?", 'sii', [$category, $limit, $offset]);
+    return content_rows($db, "SELECT {$cols} FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() ORDER BY published_at DESC,id DESC LIMIT ? OFFSET ?", 'ii', [$limit, $offset]);
 }
 
-function content_news_published_count(): int
+function content_news_published_count(string $category = ''): int
 {
     $db = function_exists('db') ? db() : null;
     if (!$db) return 0;
-    $row = content_row($db, "SELECT COUNT(*) n FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW()");
+    $row = ($category !== '' && content_news_blog_columns($db))
+        ? content_row($db, "SELECT COUNT(*) n FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() AND category=?", 's', [$category])
+        : content_row($db, "SELECT COUNT(*) n FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW()");
     return (int)($row['n'] ?? 0);
 }
 
@@ -514,7 +518,8 @@ function content_news_published_one(string $slug): ?array
     $db = function_exists('db') ? db() : null;
     $slug = content_slug($slug, 100);
     if (!$db || $slug === '') return null;
-    $row = content_row($db, "SELECT id,slug,title,summary,body_html,published_at,updated_at FROM m_content_news WHERE slug=? AND status='published' AND published_at IS NOT NULL AND published_at<=NOW() LIMIT 1", 's', [$slug]);
+    $cols = 'id,slug,title,summary,body_html,published_at,updated_at'.(content_news_blog_columns($db) ? ',category,author,image,product_sku,read_minutes' : '');
+    $row = content_row($db, "SELECT {$cols} FROM m_content_news WHERE slug=? AND status='published' AND published_at IS NOT NULL AND published_at<=NOW() LIMIT 1", 's', [$slug]);
     if (!$row) return null;
     $row['body_html'] = content_render((string)$row['body_html']);
     return $row;
@@ -522,7 +527,7 @@ function content_news_published_one(string $slug): ?array
 
 function content_news_all(mysqli $db): array
 {
-    return content_rows($db, 'SELECT id,slug,title,status,published_at,updated_by,updated_at FROM m_content_news ORDER BY COALESCE(published_at,created_at) DESC,id DESC LIMIT 500');
+    return content_rows($db, 'SELECT id,slug,title,status,published_at,updated_by,updated_at'.(content_news_blog_columns($db) ? ',category,author,product_sku' : '').' FROM m_content_news ORDER BY COALESCE(published_at,created_at) DESC,id DESC LIMIT 500');
 }
 
 function content_news_find(mysqli $db, int $id): ?array
@@ -547,19 +552,71 @@ function content_news_save(mysqli $db, array $input, string $operator): int
     if (strlen($body) > 1000000) throw new InvalidArgumentException('The post body is too long.');
     if (!in_array($status, content_statuses(), true)) throw new InvalidArgumentException('Choose draft or published.');
     if ($status === 'published' && $publishedAt === null) $publishedAt = content_db_now($db);
+    $category = trim((string)($input['category'] ?? ''));
+    if ($category !== '' && !isset(content_blog_categories()[$category])) throw new InvalidArgumentException('Choose a category from the list.');
+    $author = trim((string)($input['author'] ?? ''));
+    if (mb_strlen($author) > 80) throw new InvalidArgumentException('Keep the author line to 80 characters.');
+    $image = trim((string)($input['image'] ?? ''));
+    if ($image !== '' && (mb_strlen($image) > 255 || !preg_match('#^(https?://|/m/)#', $image))) throw new InvalidArgumentException('The picture must be an address starting with /m/ or http(s)://.');
+    $productSku = trim((string)($input['product_sku'] ?? ''));
+    if ($productSku !== '') { $known = false; foreach (product_lineup() as $e) if ($e['sku'] === $productSku) $known = true; if (!$known) throw new InvalidArgumentException('Choose a bottle from the list.'); }
+    $readMinutes = max(1, (int)ceil(str_word_count(strip_tags($body)) / 200));
+    $blogColumns = content_news_blog_columns($db);
     if (content_row($db, 'SELECT id FROM m_content_news WHERE slug=? AND id<>? LIMIT 1', 'si', [$slug, $id])) {
         throw new InvalidArgumentException('Another post already uses the address "'.$slug.'".');
     }
     $operator = substr($operator, 0, 110);
     if ($id > 0) {
         if (!content_news_find($db, $id)) throw new InvalidArgumentException('That post no longer exists.');
-        content_execute($db, 'UPDATE m_content_news SET slug=?,title=?,summary=?,body_html=?,status=?,published_at=?,updated_by=? WHERE id=?', 'sssssssi', [$slug, $title, $summary, $body, $status, $publishedAt, $operator, $id]);
+        if ($blogColumns) content_execute($db, 'UPDATE m_content_news SET slug=?,title=?,summary=?,body_html=?,status=?,published_at=?,updated_by=?,category=?,author=?,image=?,product_sku=?,read_minutes=? WHERE id=?', 'sssssssssssii', [$slug, $title, $summary, $body, $status, $publishedAt, $operator, $category, $author, $image, $productSku, $readMinutes, $id]);
+        else content_execute($db, 'UPDATE m_content_news SET slug=?,title=?,summary=?,body_html=?,status=?,published_at=?,updated_by=? WHERE id=?', 'sssssssi', [$slug, $title, $summary, $body, $status, $publishedAt, $operator, $id]);
         return $id;
     }
-    content_execute($db, 'INSERT INTO m_content_news (slug,title,summary,body_html,status,published_at,updated_by) VALUES (?,?,?,?,?,?,?)', 'sssssss', [$slug, $title, $summary, $body, $status, $publishedAt, $operator]);
+    if ($blogColumns) content_execute($db, 'INSERT INTO m_content_news (slug,title,summary,body_html,status,published_at,updated_by,category,author,image,product_sku,read_minutes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', 'sssssssssssi', [$slug, $title, $summary, $body, $status, $publishedAt, $operator, $category, $author, $image, $productSku, $readMinutes]);
+    else content_execute($db, 'INSERT INTO m_content_news (slug,title,summary,body_html,status,published_at,updated_by) VALUES (?,?,?,?,?,?,?)', 'sssssss', [$slug, $title, $summary, $body, $status, $publishedAt, $operator]);
     return (int)$db->insert_id;
 }
 
+/* The blog's categories: the key is stored on the post, the label is shown. */
+function content_blog_categories(): array
+{
+    return ['heart' => 'Heart & circulation', 'pressure' => 'Blood pressure', 'sugar' => 'Blood sugar & energy', 'cells' => 'Cellular & immune', 'urinary' => 'Urinary comfort',
+        'men' => "Men's vitality", 'detox' => 'Cleanse & digestion', 'nutrition' => 'Daily nutrition', 'metabolism' => 'Metabolism', 'label' => 'Reading the label', 'routine' => 'The routine', 'news' => 'News'];
+}
+/* True once migration 039 has added the blog columns (category, author, image, product_sku, read_minutes). */
+function content_news_blog_columns(mysqli $db): bool
+{
+    static $has = null;
+    if ($has !== null) return $has;
+    $r = $db->query("SHOW COLUMNS FROM m_content_news LIKE 'category'");
+    return $has = ($r && $r->num_rows > 0);
+}
+function content_news_category_counts(): array
+{
+    $db = db(); $out = [];
+    if (!$db || !content_news_blog_columns($db)) return $out;
+    foreach (content_rows($db, "SELECT category, COUNT(*) n FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() AND category<>'' GROUP BY category") as $r) $out[(string)$r['category']] = (int)$r['n'];
+    return $out;
+}
+/* Posts to read next: the same category first, then the newest, never the post itself. */
+function content_news_related(array $post, int $limit = 3): array
+{
+    $db = db(); if (!$db) return [];
+    $slug = (string)($post['slug'] ?? ''); $category = (string)($post['category'] ?? '');
+    $out = [];
+    if ($category !== '') foreach (content_news_published($limit + 1, 0, $category) as $r) { if ($r['slug'] !== $slug) $out[$r['slug']] = $r; if (count($out) >= $limit) break; }
+    if (count($out) < $limit) foreach (content_news_published($limit + 1, 0) as $r) { if ($r['slug'] !== $slug && !isset($out[$r['slug']])) $out[$r['slug']] = $r; if (count($out) >= $limit) break; }
+    return array_values($out);
+}
+/* The post before and after this one in publish order. */
+function content_news_adjacent(array $post): array
+{
+    $db = db(); $at = (string)($post['published_at'] ?? ''); $id = (int)($post['id'] ?? 0);
+    if (!$db || $at === '') return ['prev' => null, 'next' => null];
+    $prev = content_row($db, "SELECT slug,title FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() AND (published_at<? OR (published_at=? AND id<?)) ORDER BY published_at DESC,id DESC LIMIT 1", 'ssi', [$at, $at, $id]);
+    $next = content_row($db, "SELECT slug,title FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() AND (published_at>? OR (published_at=? AND id>?)) ORDER BY published_at ASC,id ASC LIMIT 1", 'ssi', [$at, $at, $id]);
+    return ['prev' => $prev, 'next' => $next];
+}
 function content_news_delete(mysqli $db, int $id): bool
 {
     return content_execute($db, 'DELETE FROM m_content_news WHERE id=?', 'i', [$id]) === 1;

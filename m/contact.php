@@ -4,7 +4,7 @@
 require_once __DIR__.'/inc/content.php';
 $ACTIVE = 'contact';
 $PTITLE = 'Contact us';
-$PDESC = 'Contact Upward International LLC: support email, address and a message form.';
+$PDESC = 'Write to Upward support. We reply within one business day, Monday to Friday.';
 
 $result = null;
 $values = ['name'=>'', 'email'=>'', 'topic'=>'order', 'order_ref'=>'', 'message'=>''];
@@ -29,7 +29,7 @@ $phone = company_setting('phone');
 $errors = $result['errors'] ?? [];
 $topics = content_contact_topics();
 ?>
-<div class="pagehead<?= people_photo('contact') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Contact</div><h1>Contact us</h1></div><?= people_photo_html('contact', 'A member of the Upward support team on a call') ?></div></div>
+<div class="pagehead<?= people_photo('contact') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Contact</div><h1>We answer our own email.</h1><p class="pagehead-lead">Write to us about an order, a bottle, or the Brand Partner program. A person replies within one business day, Monday to Friday.</p></div><?= people_photo_html('contact', 'A member of the Upward support team on a call') ?></div></div>
 <section><div class="wrap contact-grid">
   <aside class="contact-card">
     <h2>Upward support</h2>

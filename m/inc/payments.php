@@ -112,6 +112,7 @@ function inventory_hold_for_intent(mysqli $db, int $intentId, array $items): voi
   }
   if (!$combined) throw new RuntimeException('inventory_empty');
   ksort($combined, SORT_NUMERIC);
+    if (function_exists('pack_expand_map')) $combined = pack_expand_map($combined);   /* a pack is its bottles in stock terms */
 
   foreach ($combined as $productId=>$qty) {
     $lock = mysqli_prepare($db, 'SELECT CAST(qty AS SIGNED) available FROM eshop_products WHERE product_id=? LIMIT 1 FOR UPDATE');
@@ -1316,6 +1317,7 @@ function earnings_pay_order_in_full(array $totals, array $customer, array $quote
     }
     if (!$combined) throw new RuntimeException('inventory_empty');
     ksort($combined, SORT_NUMERIC);
+    if (function_exists('pack_expand_map')) $combined = pack_expand_map($combined);   /* a pack is its bottles in stock terms */
     foreach ($combined as $productId => $qty) {
       $decrement = mysqli_prepare($db, 'UPDATE eshop_products SET qty=CAST(qty AS SIGNED)-? WHERE product_id=? AND CAST(qty AS SIGNED)>=?');
       mysqli_stmt_bind_param($decrement, 'iii', $qty, $productId, $qty);

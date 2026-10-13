@@ -23,6 +23,8 @@ $unit = price_unit($p, price_channel_current(false), $shopCountry);
 $subUnit = price_unit($p, price_channel_current(true), $shopCountry);
 $retailUnit = price_unit($p, 'retail', $shopCountry);
 $isPack = product_is_pack($p);
+$packC = ($isPack && function_exists('pack_contents')) ? pack_contents($p) : null;
+if ($isPack && $packC && $packC['items']) $p['qty'] = pack_available($p) ? max(1, pack_stock($p)) : 0;   /* a pack with contents: its stock is its bottles' stock */
 $memberPricing = pricing_is_member_channel($unit['channel']);
 $priceText = money_in($unit['local'], $unit['currency']);
 $subscriptionPercent = pricing_discount_percent($subUnit['channel']);
@@ -41,7 +43,7 @@ $__life = product_lineup_art(product_lineup_entry($p), 'life');
 if ($__life !== '' && !in_array($__life, $gallery, true)) $gallery[] = $__life;
 $related = ($__rs = facts_sku($p)) !== '' ? related_products($__rs, 4) : products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id limit 4 ");
 $productNameLower = strtolower((string)$p['product_name']);
-$productFormat = (strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : 'Capsule format';
+$productFormat = $isPack ? (($packC['bottles'] ?? 0) > 0 ? $packC['bottles'].' bottles' : 'Pack') : ((strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : 'Capsule format');
 $productCategory = trim((string)($p['category'] ?? ''));
 
 /* Product structured data (Google rich results): price + availability, and an aggregateRating
@@ -83,6 +85,14 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       if ($__ppd !== ''): ?><p class="pd-perday"><b><?= esc($__ppd) ?></b> at <?= esc(strtolower((string)supplement_facts($__sku0)['serving'])) ?> a day</p><?php endif; ?>
       <?php if ($vatRate > 0): ?><p style="margin:-.5rem 0 .8rem;font-size:.82rem;color:var(--gray)">plus <?= esc($vatText) ?>% VAT at checkout</p><?php endif; ?>
       <?php if ($isPack && product_pack_pv($p) > 0): ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; one pack per Brand Partner</p><?php endif; ?>
+      <?php if ($isPack && $packC && $packC['items']): $__sep = 0.0; foreach ($packC['items'] as $__it) $__sep += (float)price_unit($__it['row'], 'retail', $shopCountry)['local'] * $__it['qty']; ?>
+      <div class="pd-pack"><p class="eyebrow">What is in the pack</p><ul>
+        <?php foreach ($packC['items'] as $__it): $__o = function_exists('product_outcome') ? product_outcome(facts_sku($__it['row'])) : ['outcome' => '']; ?>
+        <li><a href="/m/product.php?id=<?= (int)$__it['product_id'] ?>"><img src="<?= esc(pphoto($__it['row'])) ?>" alt="" width="56" height="56" loading="lazy"><span><b><?= $__it['qty'] > 1 ? (int)$__it['qty'].' &times; ' : '' ?><?= esc($__it['row']['product_name']) ?></b><?= $__o['outcome'] !== '' ? '<small>'.esc($__o['outcome']).'<sup>&dagger;</sup></small>' : '' ?></span></a></li>
+        <?php endforeach; ?>
+      </ul><?php if (!$memberPricing && $__sep > (float)$unit['local'] + 0.009): ?><p class="pd-pack-save">Bought one by one: <s><?= esc(money_in($__sep, (string)$unit['currency'])) ?></s>. In the pack: <b><?= esc($priceText) ?></b>, so you keep <?= esc(money_in($__sep - (float)$unit['local'], (string)$unit['currency'])) ?>.</p><?php endif; ?>
+      <p class="pd-pack-note">Every bottle ships with its own label; the Supplement Facts, directions and warnings are on each bottle's page.</p></div>
+      <?php endif; ?>
       <?php /* what the label claims, from the printed label; the description's key ingredients only for products without a transcribed label */
       $__sku = facts_sku($p); $__facts = $__sku !== '' ? supplement_facts($__sku) : null;
       if ($__facts) { echo claims_html($__facts); echo '<p class="pd-with">'.esc($__facts['with']).'. <a href="#facts">See every ingredient and the Supplement Facts</a></p>'; }
@@ -141,7 +151,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <ul class="pd-assure">
         <?php if ($__mbl !== ''): ?><li><?= $__ck ?><span><b><?= esc($__mbl) ?>.</b> Not right for you? We refund the product. <a href="/m/legal.php?doc=returns">Details</a></span></li><?php endif; ?>
         <?php if (!empty($__freeShip)): ?><li><?= $__ck ?><span><b>Free shipping over <?= esc(money_in((float)$__freeShip, (string)$__shopCountry['currency'])) ?>.</b></span></li><?php endif; ?>
-        <li><?= $__ck ?><span><?= $__facts ? '<a href="#facts">The Supplement Facts panel, every ingredient and the warnings</a> are on this page, before you buy.' : 'Ingredients, doses, directions and warnings are on this page, before you buy.' ?></span></li>
+        <li><?= $__ck ?><span><?= $__facts ? '<a href="#facts">The Supplement Facts panel, every ingredient and the warnings</a> are on this page, before you buy.' : ($isPack ? 'Every bottle in the pack has its Supplement Facts, directions and warnings on its own page.' : 'Ingredients, doses, directions and warnings are on this page, before you buy.') ?></span></li>
         <?php if ($__labs): ?><li><?= $__ck ?><span><a href="/m/quality.php">Independent lab report<?= count($__labs) > 1 ? 's' : '' ?> for this product</a></span></li><?php endif; ?>
       </ul>
       <?php $__shareUrl = share_url('/m/product.php?id='.(int)$p['product_id'], share_member_id());
@@ -149,7 +159,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <div class="desc" id="details" style="margin-top:1.6rem;padding-top:1.4rem;border-top:1px solid var(--line)"><?php $d = product_description_html($p['description'] ?? '');
         /* the first paragraph is already shown as the lead above the buy box */
         if ($d !== '' && $__lead !== '' && preg_match('#^\s*<p>(.*?)</p>\s*#s', $d, $__m1) && strncmp(trim(html_entity_decode(strip_tags($__m1[1]), ENT_QUOTES, 'UTF-8')), mb_substr($__lead, 0, 40), strlen(mb_substr($__lead, 0, 40))) === 0) $d = substr($d, strlen($__m1[0]));
-        echo $d !== '' ? $d : '<p>Detailed product information will be published after Upward completes its label and claims review.</p>'; ?></div>
+        echo $d !== '' ? $d : ($isPack ? '<p>'.esc(($packC && $packC['bottles'] > 0) ? 'This pack ships as '.$packC['bottles'].' bottles: '.implode(', ', $packC['names']).'. Each bottle is the same bottle sold on its own, with the same label.' : 'This pack is sold as one order.').'</p>' : '<p>Detailed product information will be published after Upward completes its label and claims review.</p>'); ?></div>
       <p style="margin-top:1.2rem;font-size:.78rem;color:var(--gray)">*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
     </div>
   </div>
@@ -205,7 +215,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
     <div class="v2-section-head"><div><h2>Good to know</h2></div></div>
     <?php $__guideMb = money_back_line(); ?>
     <ul>
-      <li>How to take it: 2 capsules daily with food, unless the label says otherwise.</li>
+      <li><?= $isPack ? 'How to take it: each bottle has its own directions on its label and its page.' : 'How to take it: 2 capsules daily with food, unless the label says otherwise.' ?></li>
       <li>Check with your doctor first if you are pregnant, nursing, taking medication or have a medical condition.</li>
       <li>Shipping and returns: delivery is priced from your address at checkout<?php if ($__guideMb !== ''): ?>; <?= esc($__guideMb) ?> on every product<?php endif; ?>.</li>
     </ul>

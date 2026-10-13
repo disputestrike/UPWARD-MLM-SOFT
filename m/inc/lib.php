@@ -122,6 +122,7 @@ function catalog_product_row_available($row){
   $name = strtolower(trim((string)($row['product_name']??'')));
   $publication=catalog_publication((int)($row['product_id']??0));
   $publishedValid=!$publication||$publication['publication_status']!=='published'||catalog_publication_digest_matches($publication,$row);
+  if($publishedValid&&function_exists('product_is_pack')&&product_is_pack($row)&&function_exists('pack_available')&&!pack_available($row)) return false;   /* a pack sells only while every bottle in it is in stock */
   return $publishedValid&&(string)($row['status']??'0') !== '0' && (float)($row['price']??0) > 0 && $name !== '' && $name !== 'aa';
 }
 function catalog_gate_ready(){
@@ -479,19 +480,30 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
   $pack=function_exists('product_is_pack')&&product_is_pack($p);
   $altArt=(!$pack&&product_lineup_entry($p))?(string)product_lineup_art(product_lineup_entry($p),'pack'):''; if($altArt===pphoto($p)) $altArt='';
   $out=(!$pack&&function_exists('product_outcome'))?product_outcome(facts_sku($p)):['outcome'=>''];
-  $count=product_lineup_entry($p)?product_lineup_count(product_lineup_entry($p),true):'';
+  /* a pack: how many bottles, which ones, and what they cost one by one */
+  $pk=($pack&&function_exists('pack_contents'))?pack_contents($p):null; $sepLocal=0.0;
+  if($pk&&$pk['bottles']>0){ $out=['outcome'=>$pk['bottles'].' bottles, one order','promise'=>$pk['bottles'].' bottles. One order.']; foreach($pk['items'] as $it) $sepLocal+=(float)price_unit($it['row'],'retail')['local']*$it['qty']; }
+  /* what the hover shows: the promise, three label claims, the button (UMZU-style reveal on the tile) */
+  $pov='';
+  if($pk&&$pk['bottles']>0){
+    $pov='<div class="pov" aria-hidden="true"><b>'.esc($out['promise']).'</b><ul>'.implode('',array_map(static fn($n)=>'<li>'.esc($n).'</li>',array_slice($pk['names'],0,6))).'</ul><a class="btn pov-add" href="/m/add.php?id='.$id.'">Add to bag</a></div>'; }
+  elseif(!$pack&&$out['outcome']!==''){ $f0=function_exists('supplement_facts')?supplement_facts(facts_sku($p)):null; $claims=$f0?array_slice(array_values(array_filter((array)($f0['claims']??[]))),0,3):[];
+    $pov='<div class="pov" aria-hidden="true"><b>'.esc(($out['promise']??'')!==''?$out['promise']:$out['outcome']).'<sup>&dagger;</sup></b>'
+        .($claims?'<ul>'.implode('',array_map(static fn($c)=>'<li>'.esc($c).'<sup>&dagger;</sup></li>',$claims)).'</ul>':'')
+        .'<a class="btn pov-add" href="/m/add.php?id='.$id.'">Add to bag</a></div>'; }
+  $count=product_lineup_entry($p)?product_lineup_count(product_lineup_entry($p),true):(($pk&&$pk['names'])?implode(', ',$pk['names']):'');
   $title=$nm.($goalLabel!==''&&!$pack&&$out['outcome']===''?', '.esc($goalLabel):'').($out['outcome']===''&&$count!==''?', '.$count:'');
   $rev=function_exists('reviews_summary')?reviews_summary($id):null;
   $pv=(float)$unit['bv'];
   $ppd=(!$pack&&function_exists('price_per_day'))?price_per_day((float)$unit['local'],supplement_facts(facts_sku($p)),(string)$unit['currency']):'';
-  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'">'.($altArt!==''?'<img class="ph alt" src="'.esc($altArt).'" alt="" loading="lazy">':'').($pack?'<span class="pbadge">Pack</span>':'').'</a>'
+  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'">'.($altArt!==''?'<img class="ph alt" src="'.esc($altArt).'" alt="" loading="lazy">':'').($pack?'<span class="pbadge">Pack</span>':'').'</a>'.$pov
      .'<div class="pb"><a class="pname" href="/m/product.php?id='.$id.'"><h3>'.$title.'</h3></a>'
-     .($out['outcome']!==''?'<div class="pout">'.esc($out['outcome']).'<sup>&dagger;</sup></div>':'')
+     .($out['outcome']!==''?'<div class="pout">'.esc($out['outcome']).($pack?'':'<sup>&dagger;</sup>').'</div>':'')
      .($out['outcome']!==''&&$count!==''?'<div class="pcount">'.esc($count).'</div>':'')
      .($rev?'<div class="prev" title="'.esc(number_format($rev['avg'],1)).' out of 5"><span class="s" aria-hidden="true">'.str_repeat('&#9733;',max(0,min(5,(int)floor($rev['avg']+0.5)))).str_repeat('&#9734;',5-max(0,min(5,(int)floor($rev['avg']+0.5)))).'</span> '.(int)$rev['count'].($rev['count']===1?' review':' reviews').'</div>':'')
      .($member&&$pv>0?'<div class="pmeta">'.esc(rtrim(rtrim(number_format($pv,2),'0'),'.')).' PV &middot; Brand Partner price</div>':'')
      .($promo?'<div class="ppromo">'.esc($promo['label']).': code '.esc(strtoupper((string)$promo['code'])).'</div>':'')
-     .'<div class="price">'.esc(money_in($unit['local'],$unit['currency'])).($retail&&$retail['local']>$unit['local']?' <s>'.esc(money_in($retail['local'],$retail['currency'])).'</s>':'').'</div>'
+     .'<div class="price">'.esc(money_in($unit['local'],$unit['currency'])).($retail&&$retail['local']>$unit['local']?' <s>'.esc(money_in($retail['local'],$retail['currency'])).'</s>':(($pk&&!$member&&$sepLocal>(float)$unit['local']+0.009)?' <s>'.esc(money_in($sepLocal,$unit['currency'])).'</s>':'')).'</div>'
      .($ppd!==''?'<div class="pday">'.esc($ppd).'</div>':'')
      .'<a class="btn add" href="/m/add.php?id='.$id.'">Add to bag</a></div></div>'; }
 
@@ -546,3 +558,4 @@ require_once __DIR__.'/agreement.php';
 require_once __DIR__.'/shipping.php';
 require_once __DIR__.'/smartship.php';
 require_once __DIR__.'/backoffice.php';
+require_once __DIR__.'/packs.php';

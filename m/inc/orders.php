@@ -118,7 +118,7 @@ function cart_compute($state='',$zip='',$city=''){
     if(!$isSub) $allSub=false;
     $unitBv=(float)$unit['bv']; $lineBv=round($unitBv*$qty,4);
     $sub+=$line;
-    $items[]=['product_id'=>(int)$id,'name'=>$p['product_name'],'qty'=>$qty,'price'=>$unit['local'],'sub'=>$isSub?1:0,'line'=>$line,'unit_bv'=>$unitBv,'line_bv'=>$lineBv,
+    $items[]=['product_id'=>(int)$id,'name'=>substr($p['product_name'].((product_is_pack($p)&&function_exists('pack_contents_label')&&pack_contents_label($p)!=='')?' ('.pack_contents_label($p).')':''),0,190),'qty'=>$qty,'price'=>$unit['local'],'sub'=>$isSub?1:0,'line'=>$line,'unit_bv'=>$unitBv,'line_bv'=>$lineBv,
       'is_pack'=>product_is_pack($p)?1:0,'unit_usd'=>$unit['usd'],'price_channel'=>$isSub?$subChannel:$baseChannel,
       'currency'=>$currency,'country_code'=>$countryCode,'sales_rate'=>$salesRate,'commission_rate'=>$commissionRate]; }
   /* Dollars keep cents; every other currency (naira, CFA) is whole units, as the unit prices already are, so a bank
@@ -344,10 +344,10 @@ function inventory_restock_tx(mysqli $l, array $order): void {
   mysqli_stmt_bind_param($items, 'i', $oid);
   if (!mysqli_stmt_execute($items)) throw new RuntimeException('restock_items_lock');
   $rows = mysqli_stmt_get_result($items);
-  $itemCount = 0;
-  while ($row = mysqli_fetch_assoc($rows)) {
-    $productId = (int)$row['product_id'];
-    $qty = (int)$row['qty'];
+  $itemCount = 0; $lines = [];
+  while ($row = mysqli_fetch_assoc($rows)) { $lines[(int)$row['product_id']] = ($lines[(int)$row['product_id']] ?? 0) + (int)$row['qty']; }
+  if (function_exists('pack_expand_map')) $lines = pack_expand_map($lines);   /* a refunded pack puts its bottles back */
+  foreach ($lines as $productId => $qty) {
     if ($productId <= 0 || $qty <= 0) throw new RuntimeException('restock_item_invalid');
     $restore = mysqli_prepare($l, 'UPDATE eshop_products SET qty=CAST(qty AS SIGNED)+? WHERE product_id=?');
     if (!$restore) throw new RuntimeException('restock_product_prepare');

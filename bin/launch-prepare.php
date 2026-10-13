@@ -4,7 +4,8 @@ declare(strict_types=1);
 /*
  * Launch setup, run after the migrations on every deploy (railway.json) and safe to run by hand.
  * Each step runs once per product and then leaves the product alone, so later changes made in the admin stay:
- *   1. Opening stock: every Upward product that exists starts at 500 units (a ledger entry records the change).
+ *   1. Opening stock: the six Shandong bottles start at 500 units and the three older bottles (MaxDetox, Thrive,
+ *      OnFire) at 100, as the owner instructed; a ledger entry records each change.
  *   2. Publish: every Upward product that has a price, a member price, PV, stock, label text and the product,
  *      claims, pricing and fulfilment approvals is published, so the shop shows the line without anyone pressing
  *      Publish. A product the owner later retires is not published again.
@@ -22,7 +23,7 @@ try {
     $has = $db->query("SHOW TABLES LIKE 'eshop_products'");
     if (!$has || $has->num_rows === 0) { echo "launch-prepare: no catalogue yet, skipped\n"; exit(0); }
 
-    $stockTarget = 500;
+    $stockTargets = ['UPW-MAXDETOX-60' => 100, 'UPW-THRIVE-60' => 100, 'UPW-ONFIRE-60' => 100];   /* everything else 500 */
     $evidence = ['PRODUCT_APPROVAL_REF', 'CLAIMS_APPROVAL_REF', 'PRICING_APPROVAL_REF', 'FULFILLMENT_APPROVAL_REF'];
     $published = 0; $stocked = 0; $waiting = [];
     foreach (product_lineup() as $entry) {
@@ -34,7 +35,8 @@ try {
         $pid = (int)$row['product_id'];
 
         $slug = strtolower(str_replace('-', '_', $sku));
-        $stockKey = 'launch.stock500.'.$slug;
+        $stockTarget = $stockTargets[$sku] ?? 500;
+        $stockKey = 'launch.stock.'.$slug;
         if (setting($stockKey, '') !== '1') {
             $delta = $stockTarget - (int)$row['qty'];
             /* the stock change and its "done once" marker commit together, so a later run can never repeat the change */

@@ -130,10 +130,9 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
     <?php if (storefront_enabled()): ?><a href="/m/quiz.php" class="mk-start<?= ($ACTIVE ?? '') === 'quiz' ? ' on' : '' ?>">Start here</a><?php endif; ?>
     <a href="/m/shop.php" class="<?= $__onShop ? 'on' : '' ?>">Shop</a>
     <a href="/m/ingredients.php" class="<?= ($ACTIVE ?? '') === 'ingredients' ? 'on' : '' ?>">Ingredients</a>
-    <a href="/m/learn.php" class="<?= ($ACTIVE ?? '') === 'learn' ? 'on' : '' ?>">Learn</a>
+    <a href="/m/blog.php" class="<?= in_array(($ACTIVE ?? ''), ['learn', 'blog', 'news'], true) ? 'on' : '' ?>">Blog</a>
     <a href="/m/quality.php" class="<?= ($ACTIVE ?? '') === 'quality' ? 'on' : '' ?>">Quality &amp; lab reports</a>
     <a href="/m/faq.php" class="<?= ($ACTIVE ?? '') === 'faq' ? 'on' : '' ?>">FAQ</a>
-    <a href="/m/contact.php" class="<?= ($ACTIVE ?? '') === 'contact' ? 'on' : '' ?>">Contact</a>
     <span class="mk-cats-sep" aria-hidden="true"></span>
     <?php if ($__packsOnSale): ?><a href="/m/bundles.php" class="mk-hot<?= $ACTIVE==='bundles'?' on':'' ?>">Packs</a><?php endif; ?>
     <a href="/m/story.php" class="mk-green<?= $ACTIVE==='story'?' on':'' ?>">Our story</a>

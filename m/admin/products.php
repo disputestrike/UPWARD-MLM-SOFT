@@ -24,7 +24,7 @@ function product_input():array{
   $type=(int)($_POST['product_type']??0);
   return['name'=>trim((string)($_POST['product_name']??'')),'price'=>(float)($_POST['price']??0),'dp'=>(float)($_POST['dp']??0),'points'=>max(0,(float)($_POST['points']??0)),'bv'=>max(0,(float)($_POST['bv']??0)),
     'stock'=>max(0,(int)($_POST['qty']??0)),'stock_reason'=>substr(trim((string)($_POST['stock_reason']??'')),0,190),'sku'=>substr(trim((string)($_POST['sku']??'')),0,80),'category'=>substr(trim((string)($_POST['category']??'')),0,80),
-    'description'=>substr(trim((string)($_POST['description']??'')),0,10000),'is_pack'=>(string)($_POST['is_pack']??'')==='1'?1:0,'pack_pv'=>max(0,(float)($_POST['pack_pv']??0)),'product_type'=>array_key_exists($type,product_types())?$type:-1];
+    'description'=>substr(trim((string)($_POST['description']??'')),0,10000),'is_pack'=>(string)($_POST['is_pack']??'')==='1'?1:0,'pack_pv'=>max(0,(float)($_POST['pack_pv']??0)),'product_type'=>array_key_exists($type,product_types())?$type:-1,'pack_items'=>array_map('intval',(array)($_POST['pack_qty']??[]))];
 }
 function product_validate(array $input):string{
   if($input['name']==='')return'Product name is required.';
@@ -92,6 +92,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
       if(!$stmt)throw new RuntimeException('Product could not be added.');
       $types=str_repeat('s',count($columns));$params=array_values($values);$stmt->bind_param($types,...$params);if(!$stmt->execute())throw new RuntimeException('Product could not be added.');
       $newId=(int)$stmt->insert_id;
+      if($input['is_pack']&&function_exists('pack_items_save'))pack_items_save($db,$newId,$input['pack_items']);
       if($input['stock']>0)product_stock_set($db,$newId,$input['stock'],$input['stock_reason']!==''?$input['stock_reason']:'Opening stock',$operator,'product:'.$newId);
       if(!$db->commit())throw new RuntimeException('Product could not be added.');
     }catch(Throwable $failure){@$db->rollback();throw$failure;}
@@ -110,6 +111,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
        $stmt=$db->prepare($sql);if(!$stmt)throw new RuntimeException('Product could not be saved.');
        $types=implode('',array_column($fields,1)).'i';$params=array_column($fields,0);$params[]=$productId;$stmt->bind_param($types,...$params);
        if(!$stmt->execute())throw new RuntimeException('Product could not be saved.');
+       if(function_exists('pack_items_save'))pack_items_save($db,$productId,$input['is_pack']?$input['pack_items']:[]);
        $moved=product_stock_set($db,$productId,$input['stock'],$input['stock_reason'],$operator,'product:'.$productId);
        $saved=product_admin_find($db,$productId);if(!$saved)throw new RuntimeException('Product not found.');
        $digest=catalog_product_digest($saved);$price=(float)$saved['price'];$points=(float)$saved['points'];$bv=(float)$saved['bv'];$stock=(int)$saved['qty'];
@@ -122,6 +124,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     $row=product_admin_find($db,$productId);if(!$row)throw new RuntimeException('Product not found.');if(!product_release_evidence_ready())throw new RuntimeException('Production publication requires product, claims, pricing, and fulfillment approval references.');if((float)$row['price']<=0||(float)$row['bv']<=0||(int)$row['qty']<=0)throw new RuntimeException('Publishing requires positive price, BV, and stock.');
     if(array_key_exists('dp',$row)&&(float)$row['dp']<=0)throw new RuntimeException('Publishing requires a member price.');
     if(product_is_pack($row)&&product_pack_pv($row)<=0)throw new RuntimeException('Publishing a pack requires its pack PV.');
+    if(product_is_pack($row)&&function_exists('pack_items')&&!pack_items($productId,true))throw new RuntimeException('A pack needs its contents (which bottles, how many) before it is published.');
     $row['status']='1';$digest=catalog_product_digest($row);$operator=admin_operator_id()?:'legacy-admin';$price=(float)$row['price'];$points=(float)$row['points'];$bv=(float)$row['bv'];$stock=(int)$row['qty'];if(!$db->begin_transaction())throw new RuntimeException('Could not start publication.');try{$active=$db->prepare("UPDATE eshop_products SET status='1' WHERE product_id=?");$active->bind_param('i',$productId);if(!$active->execute())throw new RuntimeException('Activation failed.');$pub=$db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256,published_by,published_at) VALUES (?,'published',?,?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE publication_status='published',approved_price=VALUES(approved_price),approved_points=VALUES(approved_points),approved_bv=VALUES(approved_bv),approved_stock=VALUES(approved_stock),product_sha256=VALUES(product_sha256),published_by=VALUES(published_by),published_at=NOW(),retired_by='',retired_at=NULL");$pub->bind_param('idddiss',$productId,$price,$points,$bv,$stock,$digest,$operator);if(!$pub->execute())throw new RuntimeException('Publication failed.');$db->commit();catalog_publications(true);header('Location: /m/admin/products.php?id='.$productId.'&published=1');exit;}catch(Throwable $failure){$db->rollback();throw$failure;}
    }elseif($action==='retire'){
     if(!$db->begin_transaction())throw new RuntimeException('Could not start retirement.');try{$retire=$db->prepare("UPDATE eshop_products SET status='0' WHERE product_id=?");$retire->bind_param('i',$productId);if(!$retire->execute())throw new RuntimeException('Product retirement failed.');product_stock_set($db,$productId,0,'Product retired: remaining stock taken off sale',$operator,'product:'.$productId);$digest=hash('sha256','retired|'.$productId.'|'.$operator);$pub=$db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,product_sha256,retired_by,retired_at) VALUES (?,'retired',?,?,NOW()) ON DUPLICATE KEY UPDATE publication_status='retired',product_sha256=VALUES(product_sha256),retired_by=VALUES(retired_by),retired_at=NOW()");$pub->bind_param('iss',$productId,$digest,$operator);if(!$pub->execute())throw new RuntimeException('Publication retirement failed.');$db->commit();catalog_publications(true);header('Location: /m/admin/products.php?retired=1');exit;}catch(Throwable $failure){$db->rollback();throw$failure;}
@@ -150,6 +153,17 @@ function product_form_fields(mysqli $db,array $p,bool $isNew):void{
   if(product_has($db,'is_pack')){
     echo '<label class="field"><span>Pack PV <span class="adm-muted">packs only: Starter 50, Standard 100, Premium 150</span></span><input type="number" name="pack_pv" step="0.0001" min="0" value="'.$val('pack_pv','0').'"></label></div>';
     echo '<label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="is_pack" value="1" style="width:auto"'.($isPack?' checked':'').'> <span style="margin:0">This product is a pack (one per Brand Partner; never on Smartship)</span></label>';
+    if(function_exists('pack_items_table_exists')&&pack_items_table_exists()){
+      $packId=(int)($p['product_id']??0);$current=[];if($packId>0)foreach(pack_items($packId,true)as$it)$current[$it['product_id']]=$it['qty'];
+      $posted=(array)($_POST['pack_qty']??[]);
+      echo '<div class="field"><span>What is in the pack <span class="adm-muted">packs only. How many of each bottle ship in one pack; 0 leaves a bottle out. A pack with nothing in it is not on sale, its price is yours to set, and a paid pack takes these bottles out of stock.</span></span>'
+         .'<table class="adm-table" style="margin-top:6px"><thead><tr><th>Bottle</th><th class="r">Retail</th><th class="r">Member</th><th class="r">Stock</th><th class="r">In this pack</th></tr></thead><tbody>';
+      foreach(a_rows("SELECT product_id,product_name,price,".(product_has($db,'dp')?'dp':'price dp').",qty FROM eshop_products WHERE ".(product_has($db,'is_pack')?'is_pack=0 AND ':'')."product_name<>'' AND product_name<>'aa' AND status<>'0' ORDER BY product_name")as$b){
+        $bid=(int)$b['product_id'];$q=(int)($posted[$bid]??($current[$bid]??0));
+        echo '<tr><td>'.esc($b['product_name']).'</td><td class="r">'.money($b['price']).'</td><td class="r">'.money($b['dp']).'</td><td class="r">'.(int)$b['qty'].'</td><td class="r"><input type="number" name="pack_qty['.$bid.']" min="0" max="50" value="'.$q.'" style="width:84px"></td></tr>';
+      }
+      echo '</tbody></table></div>';
+    }
   }else{
     echo '</div><p class="adm-muted">Pack fields appear after the pricing migration adds them to this catalogue.</p>';
   }

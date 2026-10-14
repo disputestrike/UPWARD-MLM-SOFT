@@ -68,7 +68,7 @@ foreach (['partner', 'stockist'] as $who) {
 /* public pages */
 foreach (['/', '/m/index.php', '/m/shop.php', '/m/product.php?id=9101', '/m/product.php?id=9201', '/m/bundles.php', '/m/story.php', '/m/faq.php', '/m/contact.php',
     '/m/blog.php', '/m/blog.php?post=how-much-nattokinase-per-day', '/m/blog.php?category=heart', '/m/blog.php?page=2', '/m/income-disclosure.php', '/m/legal.php?doc=privacy', '/m/legal.php?doc=terms', '/m/legal.php?doc=returns', '/m/legal.php?doc=shipping',
-    '/m/login.php', '/m/register.php', '/m/business-login.php', '/m/business-claim.php', '/m/quiz.php', '/m/challenges.php', '/m/cart.php', '/m/smartship.php', '/m/blog.php', '/m/press.php', '/m/feed.php', '/m/legal.php?doc=prop65', '/m/legal.php?doc=privacy-choices', '/m/legal.php?doc=financial-incentive', '/m/legal.php?doc=promotions', '/m/legal.php?doc=accessibility',
+    '/m/login.php', '/m/register.php', '/m/business-login.php', '/m/business-claim.php', '/m/quiz.php', '/m/challenges.php', '/m/cart.php', '/m/smartship.php', '/m/standard.php', '/m/blog.php', '/m/press.php', '/m/feed.php', '/m/legal.php?doc=prop65', '/m/legal.php?doc=privacy-choices', '/m/legal.php?doc=financial-incentive', '/m/legal.php?doc=promotions', '/m/legal.php?doc=accessibility',
     '/m/shop.php?goal=pressure', '/m/shop.php?format=packs', '/m/shop.php?q=blood+pressure', '/m/shop.php?q=nothing-matches-this'] as $path) $check('public', $jars['anon'], $path);
 /* the storefront pages added in October 2026, and every Learn article the seed defines */
 foreach (['/m/ingredients.php', '/m/reviews.php', '/m/brand-partners.php', '/m/quality.php', '/m/learn.php'] as $path) $check('public', $jars['anon'], $path);

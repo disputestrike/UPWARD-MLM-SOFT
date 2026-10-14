@@ -166,25 +166,6 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 </div></section>
 
 <?php if ($__facts): /* the back of the bottle: highlights, the Supplement Facts panel, the ingredient guide and the label text */ ?>
-<?php if ($__facts && !$isPack): $__use = (string)($__facts['use'] ?? ''); $__serving = (string)($__facts['serving'] ?? ''); $__caution = (string)($__facts['caution'] ?? '');
-  $__guide = function_exists('learn_for_goal') ? learn_for_goal(product_goal($p)) : null; $__qs = [];
-  if ($__use !== '') $__qs[] = ['How do I take '.$p['product_name'].'?', $__use];
-  if ($__caution !== '') $__qs[] = ['Can I take it with my medication?', 'Ask your doctor first. The label says: '.$__caution];
-  foreach ((array)($__guide['faq'] ?? []) as $__fq) if (!empty($__fq['q']) && !empty($__fq['a'])) $__qs[] = [(string)$__fq['q'], (string)$__fq['a']];
-  if (money_back_line() !== '') $__qs[] = ['What if it is not for me?', 'Email us within the '.money_back_line().' window and we refund the product. You do not need to send it back unless we ask.']; ?>
-<section class="pd-howto" aria-labelledby="howto-h"><div class="wrap">
-  <div class="sec-head"><p class="sub">How to take it</p><h2 class="h2" id="howto-h">Three steps. Thirty days.</h2></div>
-  <ol class="howto-steps">
-    <li><b>1. <?= $__serving !== '' ? 'Take '.esc(strtolower($__serving)) : 'Take one serving' ?></b><span><?= esc($__use !== '' ? $__use : 'Once a day, as directed on the label.') ?></span></li>
-    <li><b>2. Same time every day</b><span>Beside the kettle or the toothbrush. The bottle holds <?= (int)($__facts['servings'] ?? 30) ?> servings; Smartship sends the next one before it runs out.</span></li>
-    <li><b>3. Give it 30 days</b><span><?= money_back_line() !== '' ? esc(ucfirst(money_back_line())).'. Not feeling it? Email us and we refund the product.' : 'Then decide for yourself.' ?></span></li>
-  </ol>
-  <?php if ($__qs): ?>
-  <div class="sec-head" style="margin-top:36px"><p class="sub">Questions</p><h2 class="h2">Before you buy <?= esc($p['product_name']) ?></h2></div>
-  <div class="pd-faq"><?php foreach ($__qs as [$__q, $__a]): ?><details class="faq-item"><summary><?= esc($__q) ?></summary><div class="faq-answer"><p><?= esc($__a) ?></p></div></details><?php endforeach; ?></div>
-  <?php endif; ?>
-</div></section>
-<?php endif; ?>
 <section class="pd-facts" id="facts" aria-labelledby="facts-h"><div class="wrap">
   <div class="pd-facts-head"><p class="eyebrow">The label is the proof</p><h2 id="facts-h">What is in <?= esc($p['product_name']) ?>, and why</h2><p><?= esc($__facts['with']) ?>. <?= esc($__facts['serving']) ?> a serving, <?= (int)$__facts['servings'] ?> servings a bottle.</p></div>
   <?= highlights_html($__sku, 4) ?>
@@ -237,6 +218,25 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 </div></section>
 <?php endif; ?>
 
+<?php if ($__facts && !$isPack): $__use = (string)($__facts['use'] ?? ''); $__serving = (string)($__facts['serving'] ?? ''); $__caution = (string)($__facts['caution'] ?? '');
+  $__guide = function_exists('learn_for_goal') ? learn_for_goal(product_goal($p)) : null; $__qs = [];
+  if ($__use !== '') $__qs[] = ['How do I take '.$p['product_name'].'?', $__use];
+  if ($__caution !== '') $__qs[] = ['Can I take it with my medication?', 'Ask your doctor first. The label says: '.$__caution];
+  foreach ((array)($__guide['faq'] ?? []) as $__fq) if (!empty($__fq['q']) && !empty($__fq['a'])) $__qs[] = [(string)$__fq['q'], (string)$__fq['a']];
+  if (money_back_line() !== '') $__qs[] = ['What if it is not for me?', 'Email us within the '.money_back_line().' window and we refund the product. You do not need to send it back unless we ask.']; ?>
+<section class="pd-howto" aria-labelledby="howto-h"><div class="wrap">
+  <div class="sec-head"><p class="sub">How to take it</p><h2 class="h2" id="howto-h">Three steps. Thirty days.</h2></div>
+  <ol class="howto-steps">
+    <li><b>1. <?= $__serving !== '' ? 'Take '.esc(strtolower($__serving)) : 'Take one serving' ?></b><span><?= esc($__use !== '' ? $__use : 'Once a day, as directed on the label.') ?></span></li>
+    <li><b>2. Same time every day</b><span>Beside the kettle or the toothbrush. The bottle holds <?= (int)($__facts['servings'] ?? 30) ?> servings; Smartship sends the next one before it runs out.</span></li>
+    <li><b>3. Give it 30 days</b><span><?= money_back_line() !== '' ? esc(ucfirst(money_back_line())).'. Not feeling it? Email us and we refund the product.' : 'Then decide for yourself.' ?></span></li>
+  </ol>
+  <?php if ($__qs): ?>
+  <div class="sec-head" style="margin-top:36px"><p class="sub">Questions</p><h2 class="h2">Before you buy <?= esc($p['product_name']) ?></h2></div>
+  <div class="pd-faq"><?php foreach ($__qs as [$__q, $__a]): ?><details class="faq-item"><summary><?= esc($__q) ?></summary><div class="faq-answer"><p><?= esc($__a) ?></p></div></details><?php endforeach; ?></div>
+  <?php endif; ?>
+</div></section>
+<?php endif; ?>
 <section class="v2-product-guide">
   <div class="wrap">
     <div class="v2-section-head"><div><h2>Good to know</h2></div></div>
@@ -283,4 +283,6 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
   if(window.upwEvent) window.upwEvent('ViewContent',{product_id:<?= (int)$p['product_id'] ?>,value:<?= (float)$unit['local'] ?>,currency:<?= json_encode($unit['currency']) ?>});
 })();
 </script>
+<div class="pd-sticky" id="pdSticky" aria-hidden="true"><span><b><?= esc($p['product_name']) ?></b><small><?= esc($priceText) ?><?= $isPack ? '' : ' &middot; '.esc(strtolower((string)($__facts['serving'] ?? 'one serving'))).' a day' ?></small></span><button type="button" class="btn" id="pdStickyBtn">Add to bag</button></div>
+<script>(function(){var bar=document.getElementById('pdSticky'),box=document.getElementById('buyForm'),btn=document.getElementById('pdStickyBtn');if(!bar||!box)return;if(btn)btn.addEventListener('click',function(){var b=box.querySelector('button[type=submit],#addBtn');if(b)b.click();else box.submit();});if(!('IntersectionObserver' in window))return;new IntersectionObserver(function(es){es.forEach(function(e){var on=!e.isIntersecting&&e.boundingClientRect.top<0;bar.classList.toggle('is-on',on);bar.setAttribute('aria-hidden',on?'false':'true');});},{threshold:0}).observe(box);})();</script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

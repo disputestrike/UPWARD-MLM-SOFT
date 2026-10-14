@@ -10,7 +10,7 @@ if (!function_exists('content_news_published')) require_once __DIR__.'/inc/conte
 foreach (content_news_published(500, 0) as $post) $static[] = '/m/blog.php?post='.rawurlencode((string)$post['slug']);
 foreach (array_keys(content_news_category_counts()) as $cat) $static[] = '/m/blog.php?category='.rawurlencode($cat);
 $static[] = '/m/learn.php'; $static[] = '/m/ingredients.php'; $static[] = '/m/reviews.php'; $static[] = '/m/brand-partners.php';
-foreach (['/m/blog.php', '/m/press.php', '/m/smartship.php', '/m/legal.php?doc=prop65', '/m/legal.php?doc=privacy-choices', '/m/legal.php?doc=financial-incentive', '/m/legal.php?doc=promotions', '/m/legal.php?doc=accessibility', '/m/legal.php?doc=returns', '/m/legal.php?doc=shipping'] as $u) if (!in_array($u, $static, true)) $static[] = $u;
+foreach (['/m/blog.php', '/m/press.php', '/m/standard.php', '/m/smartship.php', '/m/legal.php?doc=prop65', '/m/legal.php?doc=privacy-choices', '/m/legal.php?doc=financial-incentive', '/m/legal.php?doc=promotions', '/m/legal.php?doc=accessibility', '/m/legal.php?doc=returns', '/m/legal.php?doc=shipping'] as $u) if (!in_array($u, $static, true)) $static[] = $u;
 foreach ($static as $u) echo '  <url><loc>'.htmlspecialchars($base.$u, ENT_XML1).'</loc><changefreq>weekly</changefreq></url>'."\n";
 if (storefront_enabled()) {
   foreach (products(" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id ") as $p)

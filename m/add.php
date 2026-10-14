@@ -48,5 +48,12 @@ if (isset($_GET['remove'])) {
 
 $_SESSION['mcart'] = $cart;
 if (function_exists('snapshot_cart_if_known')) @snapshot_cart_if_known();
+if (isset($_GET['ajax'])) {   /* the bag drawer: the same numbers as the bag page, without leaving the page */
+  require_once __DIR__.'/inc/drawer.php';
+  header('Content-Type: application/json; charset=utf-8');
+  header('Cache-Control: no-store');
+  echo json_encode(['count' => array_sum(array_map('intval', $cart)), 'html' => cart_drawer_html()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  exit;
+}
 header('Location: /m/cart.php');
 exit;

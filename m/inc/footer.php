@@ -108,6 +108,18 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
     <p class="chat-msg" id="chatMsg" role="status" aria-live="polite"></p>
   </form>
 </div>
+<!-- the bag drawer: opens on Add to bag, filled by /m/add.php?ajax=1 -->
+<div class="bag-drawer" id="bagDrawer" hidden><div class="bag-back" id="bagBack"></div><aside class="bag-panel" role="dialog" aria-modal="true" aria-label="Your bag"><div class="bag-body" id="bagBody"></div></aside></div>
+<script>(function(){var d=document.getElementById('bagDrawer'),body=document.getElementById('bagBody'),back=document.getElementById('bagBack');if(!d||!body)return;
+function open(){d.hidden=false;requestAnimationFrame(function(){d.classList.add('is-open');});document.body.classList.add('bag-open');var x=document.getElementById('bagX');if(x)x.focus();}
+function close(){d.classList.remove('is-open');document.body.classList.remove('bag-open');setTimeout(function(){d.hidden=true;},260);}
+function count(n){document.querySelectorAll('#cartCount').forEach(function(c){c.textContent=n;if(n>0)c.removeAttribute('data-zero');else c.setAttribute('data-zero','');});var b=document.querySelector('.mk-bottomnav a[href="/m/cart.php"] i');if(b)b.textContent=n;}
+function load(url){var u=url+(url.indexOf('?')>-1?'&':'?')+'ajax=1';return fetch(u,{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(r){if(!r.ok)throw new Error('bag');return r.json();}).then(function(j){body.innerHTML=j.html;count(j.count);open();if(window.upwEvent&&/[?&]id=/.test(url))try{upwEvent('AddToCart');}catch(e){}});}
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href*="/m/add.php?"]');if(!a)return;var h=a.getAttribute('href')||'';if(/[?&](code|clearcode)=/.test(h))return;if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();load(h).catch(function(){window.location.href=h;});},true);
+var f=document.getElementById('buyForm');if(f)f.addEventListener('submit',function(e){e.preventDefault();var q=new URLSearchParams(new FormData(f)).toString();load('/m/add.php?'+q).catch(function(){f.submit();});});
+d.addEventListener('click',function(e){if(e.target.id==='bagX'||e.target.id==='bagBack')close();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)close();});
+})();</script>
 <nav class="mk-bottomnav" aria-label="Quick navigation">
   <a href="/m/index.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg><span>Home</span></a>
   <a href="/m/shop.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Shop</span></a>

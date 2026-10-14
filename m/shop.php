@@ -78,6 +78,7 @@ require_once __DIR__.'/inc/header.php';
         <?php if ($items || $previewItems): ?>
         <div class="mk-grid">
           <?php foreach ($items as $product) pcard($product); ?>
+          <?php if (storefront_enabled() && $items): ?><a class="pcard pcard-quiz" href="/m/quiz.php"><span class="pcard-quiz-in"><span class="eyebrow">Not sure which?</span><b>Sixty seconds, one answer.</b><span>Tell us what is bothering you and the quiz names the bottle built for it, with the printed dose.</span><em>Take the quiz &rarr;</em></span></a><?php endif; ?>
           <?php foreach ($previewItems as $item): ?>
           <div class="pcard is-soon">
             <a class="pic cover" href="/m/index.php#availability"><?php $__art = product_lineup_art($item); ?><img<?= $__art !== '' ? ' class="ph"' : '' ?> src="<?= esc($__art !== '' ? $__art : product_label_svg($item['name'],$item['color'],product_lineup_count($item))) ?>" alt="<?= esc($item['name']) ?>" width="800" height="800"><span class="pbadge soon">Coming soon</span></a>

@@ -284,7 +284,7 @@ function render_cross_sell($pid){
   $cards = '';
   foreach ($rows as $p) $cards .= _offer_card($p);
   $cols = count($rows);
-  return '<section class="stars-band offer-xsell" style="padding-top:0"><div class="wrap" style="padding:56px 0">'
+  return '<section class="stars-band offer-xsell"><div class="wrap">'
        . '<div class="sec-head"><p class="sub">Pairs well with</p><h2 class="h2">Complete your routine</h2></div>'
        . '<div class="row offer-row" style="grid-template-columns:repeat('.$cols.',minmax(0,1fr))">'.$cards.'</div>'
        . '</div></section>';

@@ -104,7 +104,7 @@ echo support_business_styles();
     </section>
   </div>
 
-  <section class="biz-panel" style="margin-top:18px"><h2><?= $verified || $latest ? 'Change payout account' : 'Add your payout account' ?></h2>
+  <section class="biz-panel"><h2><?= $verified || $latest ? 'Change payout account' : 'Add your payout account' ?></h2>
     <?php if (!$countries): ?><p class="biz-empty">Payout countries are not set up yet.</p><?php else: ?>
     <form method="get" style="margin-bottom:10px"><label class="field" style="max-width:360px"><span>Country of the bank account</span>
       <select name="country" onchange="this.form.submit()"><?php foreach ($countries as $country): ?><option value="<?= esc($country['country_code']) ?>"<?= $country['country_code'] === $countryCode ? ' selected' : '' ?>><?= esc($country['name']) ?></option><?php endforeach; ?></select></label>
@@ -137,7 +137,7 @@ echo support_business_styles();
   </section>
 
   <?php if ($history): ?>
-  <section class="biz-panel" style="margin-top:18px"><h2>Payout account history</h2>
+  <section class="biz-panel"><h2>Payout account history</h2>
     <table class="biz-table"><thead><tr><th>Account</th><th>Status</th><th class="biz-r">Sent</th></tr></thead><tbody>
       <?php foreach ($history as $row): ?>
         <tr><td><?= esc($row['bank_name']) ?> &middot; <?= esc(payout_mask((string)$row['account_number'])) ?><br><small><?= esc($row['account_name']) ?></small></td>

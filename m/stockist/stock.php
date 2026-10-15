@@ -52,7 +52,7 @@ require_once __DIR__.'/../inc/header.php';
     <?php endif; ?>
   </section>
 </div>
-<section class="biz-panel" style="margin-top:18px">
+<section class="biz-panel">
   <h2>Changes in the last 90 days</h2>
   <table class="biz-table">
     <tr><th>Date</th><th>Product</th><th>Change</th><th class="biz-r">After</th><th>Reference</th></tr>

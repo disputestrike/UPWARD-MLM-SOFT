@@ -785,3 +785,124 @@ footer .fbot a:not(#_),footer .fbot button:not(#_){color:var(--ink)!important}
 /* the rotation swaps without an opacity keyframe, so a slide is never left invisible when the tab is throttled */
 .sd-hero .hero-slide:not(#_),.sd-hero-card .hero-card:not(#_){animation:sdslide .45s ease both;opacity:1}
 @keyframes sdslide{from{transform:translateY(6px)}to{transform:none}}
+
+/* ============================================================================
+   The spacing system (2026-10-15): one rhythm on every page. Measured before: 190px between same-colour sections,
+   125-150px under every page title, 140-240px before every footer, desktop padding on phones. The rules:
+   one section padding (88 / 64 / 48), a short gap under a page title, same-colour neighbours never stack their
+   padding, and the last section before the footer gives back half.
+   ============================================================================ */
+:root{--sp:88px;--sp-head:40px;--sp-last:48px;--sp-foot:24px}
+@media(max-width:980px){:root{--sp:64px;--sp-head:32px;--sp-last:40px}}
+@media(max-width:600px){:root{--sp:48px;--sp-head:24px;--sp-last:32px;--sp-foot:16px}}
+
+/* 1. the default section, phone included (theme.css used 84px at every width) */
+section{padding-top:var(--sp);padding-bottom:var(--sp)}
+section > .wrap > :last-child{margin-bottom:0}
+
+/* 2. the page title is its own block: a short step down to the first section */
+.pagehead:not(#_){padding-top:calc(var(--sp) * .6);padding-bottom:0}
+.pagehead + section:not(#_),.pagehead + form:not(#_),.pagehead + main:not(#_),.pagehead + main > section:first-child:not(#_){padding-top:var(--sp-head)}
+.pagehead + form.co-grid:not(#_){margin-top:var(--sp-head)}
+.pagehead.has-photo:not(#_){padding-bottom:0}
+
+/* 3. same-colour neighbours never stack their padding */
+section:not([class]) + section:not([class]):not(#_){padding-top:0}
+.mk-home section.sd-band:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.mk-home section.sd-light + section.sd-light:not(#_),.mk-home section.sd-dark + section.sd-dark:not(#_){padding-top:0}
+.stars-band:not(#_){background:var(--bone);padding-top:var(--sp);padding-bottom:var(--sp)}
+.stars-band + .stars-band:not(#_){padding-top:0}
+.std-sec:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.std-sec + .std-sec:not(#_){padding-top:0}
+
+/* 4. the last section before the footer gives back half; the footer adds a little */
+section:not(:has(~ section)):has(~ footer):not(#_):not(#__),main:has(~ footer) > section:last-of-type:not(#_):not(#__){padding-bottom:var(--sp-last)}
+.mk-home section#availability:not(#_){padding-top:0;padding-bottom:var(--sp-last)}
+footer:not(#_){padding-top:var(--sp-foot)}
+footer .fsignup:not(#_){margin-top:var(--sp-foot)}
+
+/* 5. the home hero starts higher and the dark card band closes tighter */
+.sd-hero:not(#_){min-height:760px}
+.sd-hero-in:not(#_){padding-top:112px;padding-bottom:48px;align-items:center}
+.sd-hero-copy:not(#_){padding-bottom:0}
+.sd-hero-card:not(#_){align-self:flex-end}
+.sd-cards-nav:not(#_){margin-top:12px}
+.sd-head2:not(#_){margin-bottom:32px}
+@media(max-width:980px){.sd-hero-in:not(#_){padding-top:46vw;padding-bottom:var(--sp-head)}.sd-head2:not(#_){margin-bottom:24px}}
+
+/* 6. the product page: one rhythm for the bands below the buy box */
+.v2-product-detail:not(#_){padding-top:var(--sp-head);padding-bottom:var(--sp)}
+.pd-facts:not(#_),.v2-product-guide:not(#_),.pd-expect:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.pd-howto:not(#_){padding-top:0;padding-bottom:var(--sp)}
+.pd-expect + .pd-howto:not(#_){padding-top:0}
+.mk-infosheet:not(#_){padding-top:0;padding-bottom:var(--sp)}
+.pd-facts + .mk-infosheet:not(#_){padding-top:var(--sp)}
+.mk-infosheet + .pd-expect:not(#_){padding-top:0}
+section.reveal:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+
+/* 7. the other pages that carry their own section classes */
+.quiz-hero:not(#_){padding-top:calc(var(--sp) * .6);padding-bottom:var(--sp-head)}
+.quiz-stage:not(#_){padding-top:0;padding-bottom:var(--sp)}
+.blog-sec:not(#_){padding-top:var(--sp-head);padding-bottom:var(--sp)}
+.post-sec:not(#_){padding-top:var(--sp-head);padding-bottom:var(--sp-head)}
+.post-more:not(#_){padding-top:var(--sp-head);padding-bottom:var(--sp)}
+.story-band:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.ic-wrap:not(#_),.ic-faq:not(#_),.ic-bottles:not(#_),.ic-checks:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.ic-hero:not(#_){padding-top:calc(var(--sp) * .75);padding-bottom:var(--sp)}
+.ch-section:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.std-check:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+section:has(> .auth-wrap):not(#_){padding-top:0;padding-bottom:0}
+.auth-wrap:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.empty:not(#_){padding-top:var(--sp-head);padding-bottom:var(--sp-head)}
+/* 8. second pass after measuring: nested last blocks, the sign-in pages, same-colour product bands */
+main.mk-shop:not(#_){padding-bottom:var(--sp-last)}
+.auth-wrap:not(#_){padding-top:calc(var(--sp) * .6);padding-bottom:var(--sp-last)}
+.mk-trust + section:not(#_):not(#__){padding-top:calc(var(--sp) * .6)}
+.v2-product-guide + .reveal:not(#_){padding-top:0}
+.ic-wrap:not(#_){padding-top:var(--sp-head)}
+section > form.co-grid:not(#_){margin-bottom:0}
+.co-grid > * > :last-child{margin-bottom:0}
+.sd-hero:not(#_){min-height:720px}
+section:has(> .auth-wrap):not(#_):not(#__){padding-top:0;padding-bottom:0}
+/* the related-products bands carried a second padding on their inner wrap */
+.stars-band > .wrap:not(#_){padding-top:0;padding-bottom:0}
+
+/* 8. question rows have one shape everywhere (only the FAQ page styled them; the product page and Smartship showed bare strips) */
+.faq-item:not(#_){margin:0 0 10px;border-radius:14px;background:#fff}
+.faq-item:not(#_) > summary{cursor:pointer;list-style:none;padding:16px 20px;font-weight:500;color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:16px}
+.faq-item > summary::-webkit-details-marker{display:none}
+.faq-item:not(#_) > summary::after{content:'+';font-weight:300;font-size:1.3rem;line-height:1;color:var(--muted)}
+.faq-item[open]:not(#_) > summary::after{content:'\2212'}
+.faq-answer:not(#_){padding:0 20px 16px}
+.faq-answer > :last-child{margin-bottom:0}
+.pd-faq:not(#_){max-width:820px;margin:0 auto}
+
+/* 9. product page: the questions sit a sub-section below the steps; the guide below shares the canvas, so no second padding */
+.pd-qhead:not(#_){margin-top:calc(var(--sp) * .75)}
+.pd-howto + .v2-product-guide:not(#_){padding-top:0}
+
+/* 10. the Business Center and the stockist portal: one app rhythm. Both layouts (main.bo and the older main.biz) start
+   18px under the header, stack their blocks 14px apart, and close like the storefront above the footer. */
+main.bo:not(#_),main.biz:not(#_){padding-top:18px;padding-bottom:var(--sp-last)}
+main.bo > .wrap > :not(script):not(style):not(:has(~ :not(script):not(style))):not(#_){margin-bottom:0}
+.biz:not(#_) > .wrap > :is(.biz-hero,.biz-grid,.biz-panels,.biz-panel,.sup-grid,.bo-nav,.biz-welcome){margin-top:0;margin-bottom:0}
+.biz:not(#_) > .wrap > * + :is(.biz-hero,.biz-grid,.biz-panels,.biz-panel,.sup-grid,.bo-nav,.biz-welcome){margin-top:14px}
+.biz-panels:not(#_){gap:14px}
+
+/* 11. an empty state inside a bare section: the section already carries the padding */
+section > .wrap.empty:not(#_){padding-top:0;padding-bottom:0}
+
+/* 12. a row of buttons is always a wrapping flex row with a gap (on Smartship it fell back to block and the pills touched) */
+.mk-acts:not(#_){display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
+
+/* 13. the Business Center sidebar ends flush (its 20px margin pushed the footer down whenever the menu outran the page),
+   and grids inside the older pages use the same 14px gap */
+@media(min-width:1000px){.bo > .wrap > .bo-nav-d:not(#_){margin-bottom:0}}
+.biz .sup-grid:not(#_){gap:14px}
+
+/* 14. the challenge pages' tint band had become invisible on the linen canvas (#f8f4ed on #faf6ee), so two full paddings
+   read as one 180px hole; it takes the bone of the other alternating bands. The last thing in a section never adds margin. */
+.ch-section.tint:not(#_){background:var(--bone)}
+section > .wrap > :last-child:not(#_),section > .wrap > :last-child > :last-child:not(#_){margin-bottom:0}
+section > .wrap > .empty:last-child:not(#_){padding-bottom:0}
+

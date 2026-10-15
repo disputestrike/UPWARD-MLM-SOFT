@@ -23,7 +23,7 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
 <?php if (!$items) { ?>
   <div class="empty"><h3>Your bag is empty</h3>
     <p style="margin:.6rem 0 1.4rem">Not sure where to start? <a href="/m/quiz.php">Take the 60-second quiz.</a></p>
-    <a class="btn btn-teal" href="/m/quiz.php">Take the routine quiz</a> &nbsp; <a class="btn btn-out" href="/m/shop.php">Shop all</a>
+    <div class="mk-acts"><a class="btn btn-teal" href="/m/quiz.php">Take the routine quiz</a><a class="btn btn-out" href="/m/shop.php">Shop all</a></div>
   </div>
 <?php } else { ?>
   <div class="cart-grid" style="display:grid;grid-template-columns:1.7fr .9fr;gap:34px;align-items:start">

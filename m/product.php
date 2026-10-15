@@ -232,7 +232,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
     <li><b>3. Give it 30 days</b><span><?= money_back_line() !== '' ? esc(ucfirst(money_back_line())).'. Not feeling it? Email us and we refund the product.' : 'Then decide for yourself.' ?></span></li>
   </ol>
   <?php if ($__qs): ?>
-  <div class="sec-head" style="margin-top:36px"><p class="sub">Questions</p><h2 class="h2">Before you buy <?= esc($p['product_name']) ?></h2></div>
+  <div class="sec-head pd-qhead"><p class="sub">Questions</p><h2 class="h2">Before you buy <?= esc($p['product_name']) ?></h2></div>
   <div class="pd-faq"><?php foreach ($__qs as [$__q, $__a]): ?><details class="faq-item"><summary><?= esc($__q) ?></summary><div class="faq-answer"><p><?= esc($__a) ?></p></div></details><?php endforeach; ?></div>
   <?php endif; ?>
 </div></section>
@@ -255,7 +255,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 </div></section>
 
 <?php if ($related) { ?>
-<section class="stars-band" style="padding-top:0"><div class="wrap" style="padding:56px 0">
+<section class="stars-band"><div class="wrap">
   <div class="sec-head"><p class="sub">Build a routine</p><h2 class="h2">Bottles that go with this one</h2></div>
   <div class="row"><?php foreach ($related as $rp) pcard($rp); ?></div>
 </div></section>

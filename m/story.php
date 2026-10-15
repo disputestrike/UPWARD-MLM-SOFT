@@ -80,7 +80,7 @@ if ($story): ?>
 <section class="stars-band"><div class="wrap" style="text-align:center">
   <p class="sub">The promise</p><h2 class="h2">Feel the lift, or get your money back.</h2>
   <p class="lead" style="margin:10px auto 0;max-width:38rem"><?= money_back_days() > 0 ? 'Take any product for up to '.(int)money_back_days().' days. If it is not right for you, tell us and we refund the product.' : 'If a product is not right for you, tell us.' ?> No subscription is required to buy, and the ones you choose can be paused or cancelled from your account.</p>
-  <div style="margin-top:32px"><a class="btn" href="/m/shop.php">Shop the line</a> &nbsp; <a class="btn btn-out" href="/m/brand-partners.php">Become a Brand Partner</a></div>
+  <div class="mk-acts" style="margin-top:32px"><a class="btn" href="/m/shop.php">Shop the line</a><a class="btn btn-out" href="/m/brand-partners.php">Become a Brand Partner</a></div>
 </div></section>
 <?php endif; ?>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

@@ -94,7 +94,7 @@ require_once __DIR__.'/inc/header.php';
   <p style="margin-top:.3rem;font-size:.9rem"><a href="<?= $bp ? '/m/distributor.php' : '/m/account.php' ?>" style="color:var(--muted)">&larr; Back to <?= $bp ? 'Business Center' : 'My Account' ?></a></p>
 </div>
 
-<section><div class="wrap" style="padding-bottom:60px">
+<section><div class="wrap">
   <?php if ($flash): ?><div class="<?= $flashType === 'ok' ? 'sub-flash' : 'auth-alert' ?>"><?= esc($flash) ?></div><?php endif; ?>
 
   <div class="acct-card" style="margin-bottom:18px">

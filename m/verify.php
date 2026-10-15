@@ -17,7 +17,7 @@ if ($l && $e !== '' && $t !== '') {
 }
 require_once __DIR__.'/inc/header.php';
 ?>
-<section><div class="wrap empty" style="padding:80px 20px;text-align:center;max-width:540px;margin:0 auto">
+<section><div class="wrap empty" style="text-align:center;max-width:540px;margin:0 auto">
   <?php if ($ok): ?>
     <div style="width:64px;height:64px;border-radius:50%;background:var(--forest);color:#fff;display:grid;place-items:center;font-size:1.8rem;margin:0 auto 1.2rem">&#10003;</div>
     <h1 style="font-family:var(--font);font-weight:500;font-size:2rem;color:var(--ink)">Email verified!</h1>

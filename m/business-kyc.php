@@ -57,7 +57,7 @@ echo support_business_styles();
   <?= support_business_nav('kyc', $unread) ?>
   <?php if ($message): ?><div class="biz-welcome"><?= esc($message) ?></div><?php endif; ?>
   <?php if ($error): ?><div class="sup-err" role="alert"><?= esc($error) ?></div><?php endif; ?>
-  <div class="biz-panel" style="margin-bottom:18px"><span class="biz-id">Status</span><h2 style="margin:.3rem 0"><?= esc($stateLabel[$status] ?? $status) ?></h2><p class="biz-empty" style="margin:0"><?= esc($summary[$status] ?? '') ?></p></div>
+  <div class="biz-panel"><span class="biz-id">Status</span><h2 style="margin:.3rem 0"><?= esc($stateLabel[$status] ?? $status) ?></h2><p class="biz-empty" style="margin:0"><?= esc($summary[$status] ?? '') ?></p></div>
   <div class="sup-grid">
     <?php foreach (KYC_DOC_TYPES as $type => $meta): $state = $types[$type] ?? 'none'; $doc = $latest[$type] ?? null; $isRequired = in_array($type, $required, true); ?>
       <section class="biz-panel">
@@ -78,7 +78,7 @@ echo support_business_styles();
       </section>
     <?php endforeach; ?>
   </div>
-  <section class="biz-panel" style="margin-top:18px"><h2>Your uploads</h2>
+  <section class="biz-panel"><h2>Your uploads</h2>
     <?php if (!$documents): ?><p class="biz-empty">Nothing uploaded yet.</p>
     <?php else: ?><table class="biz-table"><thead><tr><th>Document</th><th>Status</th><th>Note</th><th class="biz-r">Uploaded</th></tr></thead><tbody>
       <?php foreach ($documents as $document): $meta = KYC_DOC_TYPES[$document['doc_type']] ?? null; ?>

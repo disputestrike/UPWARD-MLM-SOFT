@@ -57,8 +57,10 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
    lines are restored from e2e9075 (the content the owner approved on 2026-10-13); the layout is Seed's. Every number,
    claim and picture comes from the catalogue, the labels and the records. */
 $scenes = [];
-foreach (glob(__DIR__.'/assets/people/hero-*.webp') ?: [] as $f) $scenes[] = ['/m/assets/people/'.basename($f).'?v='.(int)@filemtime($f), 'Upward in daily life'];
-if (count($scenes) < 2) foreach (['home-hero' => 'A woman in her kitchen in the morning', 'story-hero' => 'Two friends talking over coffee at a kitchen table', 'challenge' => 'A group walking together in the morning', 'partners' => 'A woman on a call at a cafe table'] as $slug => $alt) { $u = people_photo($slug); if ($u !== '') $scenes[] = [$u, $alt]; }
+$__group = __DIR__.'/assets/products/hero-group.webp';
+if (is_file($__group)) $scenes[] = ['/m/assets/products/hero-group.webp?v='.(int)@filemtime($__group), 'CellifeIQ, GlucoseMax, PressBalance and CardioFlow standing together on an oak table'];
+if (!$scenes) foreach (glob(__DIR__.'/assets/people/hero-*.webp') ?: [] as $f) $scenes[] = ['/m/assets/people/'.basename($f).'?v='.(int)@filemtime($f), 'Upward in daily life'];
+if (!$scenes) foreach (['home-hero' => 'A woman in her kitchen in the morning', 'story-hero' => 'Two friends talking over coffee at a kitchen table', 'challenge' => 'A group walking together in the morning', 'partners' => 'A woman on a call at a cafe table'] as $slug => $alt) { $u = people_photo($slug); if ($u !== '') $scenes[] = [$u, $alt]; }
 if (!$scenes && $lineupArt !== '') $scenes[] = [$lineupArt, 'The Upward line'];
 /* one slide per live bottle: its headline ingredient with the printed amount, the outcome line, the promise and the lead */
 $heroSlides = [];
@@ -95,11 +97,12 @@ $featCard = static function (array $x, bool $wide) use ($cur): string {
      .'<a class="sd-feat-pic" href="/m/product.php?id='.$id.'"><img src="'.esc(pphoto($row)).'" alt="'.$nm.' bottle" width="600" height="600" loading="lazy"></a>'
      .'<div class="sd-feat-copy"><span class="sd-code">'.esc($GLOBALS['GOAL_LABELS'][$goal] ?? ($f['line'] ?? 'Upward')).'</span>'
      .'<h3><a href="/m/product.php?id='.$id.'">'.$nm.'</a></h3>'
+     .(!empty($f['line']) ? '<p class="sd-feat-label">'.esc((string)$f['line']).'</p>' : '')
      .'<p class="sd-feat-line">'.esc($o['outcome'] !== '' ? $o['outcome'] : (string)($f['line'] ?? '')).($o['outcome'] !== '' ? '<sup>&dagger;</sup>' : '').($wide && $o['lead'] !== '' ? ' '.esc($o['lead']) : '').'</p>';
   if (!empty($f['with'])) $h .= '<p class="sd-feat-with">'.esc((string)$f['with']).'.</p>';
   $claims = array_slice(array_values(array_filter((array)($f['claims'] ?? []))), 0, 3);
   if ($claims) { $h .= '<ul class="sd-feat-claims">'; foreach ($claims as $c) $h .= '<li>'.esc($c).'<sup>&dagger;</sup></li>'; $h .= '</ul>'; }
-  if ($hl && $hlA !== '') $h .= '<p class="sd-feat-ing">'.esc(trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$hl[0]['name']))).' <b>'.esc($hlA).'</b> per serving</p>';
+  if ($hl && $hlA !== '') $h .= '<p class="sd-feat-ing">'.esc((string)$hl[0]['name']).' &middot; <b>'.esc($hlA).'</b> per serving</p>';
   $h .= '<p class="sd-feat-price"><b>'.esc(money_in($x['unit']['local'], $x['unit']['currency'])).'</b>'.($x['perDay'] > 0 ? ' '.esc(money_in($x['perDay'], $cur)).' a day' : '').' &middot; '.esc((string)$f['count']).', '.(int)$f['servings'].' servings</p>'
      .'<div class="sd-feat-acts"><a class="btn" href="/m/add.php?id='.$id.'">Add to bag</a><a class="sd-link" href="/m/product.php?id='.$id.'#facts">Every ingredient and the Supplement Facts <span aria-hidden="true">&rsaquo;</span></a></div></div></article>';
   return $h;
@@ -108,10 +111,10 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
 ?>
 <main class="mk-home sd-home">
 
-  <!-- 1. the hero: a full-bleed photograph, the header over it, the approved copy on the left rotating one bottle at a time, the bottle's card on the right -->
+  <!-- 1. the hero: the line itself on a table (as Seed shows its jars), the header over it, the approved copy on the left rotating one bottle at a time -->
   <section class="sd-hero band-hero" aria-label="Upward">
     <div class="sd-hero-bg" id="heroScenes" aria-hidden="true">
-      <?php foreach ($scenes as $i => [$u, $alt]): ?><img src="<?= esc($u) ?>" alt="" width="1536" height="1024"<?= $i === 0 ? ' class="on" fetchpriority="high"' : ' loading="lazy"' ?>><?php endforeach; ?>
+      <?php foreach ($scenes as $i => [$u, $alt]): $__isGroup = strpos($u, 'hero-group') !== false; ?><?= $__isGroup ? '<picture><source media="(max-width:1100px)" srcset="/m/assets/products/hero-group-phone.webp?v='.(int)@filemtime(__DIR__.'/assets/products/hero-group-phone.webp').'">' : '' ?><img src="<?= esc($u) ?>" alt="" width="<?= $__isGroup ? 2400 : 1536 ?>" height="<?= $__isGroup ? 1350 : 1024 ?>"<?= $i === 0 ? ' class="on" fetchpriority="high"' : ' loading="lazy"' ?>><?= $__isGroup ? '</picture>' : '' ?><?php endforeach; ?>
     </div>
     <div class="wrap sd-hero-in">
       <div class="sd-hero-copy hero-copy-sd">
@@ -147,16 +150,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
           <?php if ($__freeShip): ?><li>Free shipping over <?= esc(money_in((float)$__freeShip, $cur)) ?></li><?php endif; ?>
         </ul>
       </div>
-      <?php if ($heroSlides): ?>
-      <div class="sd-hero-card" id="heroProduct" aria-label="Featured product">
-        <?php foreach ($heroSlides as $i => $s): $row = $s['row']; $x = $s['x']; ?>
-        <a class="hero-card<?= $i === 0 ? ' on' : '' ?>" href="/m/product.php?id=<?= (int)$row['product_id'] ?>"<?= $i === 0 ? '' : ' hidden' ?>>
-          <img src="<?= esc($s['art']) ?>" alt="<?= esc($row['product_name']) ?> bottle" width="600" height="600"<?= $i === 0 ? ' fetchpriority="high"' : ' loading="lazy"' ?>>
-          <span class="hero-card-txt"><b><?= esc($row['product_name']) ?></b><small><?= esc($s['o']['outcome'] !== '' ? $s['o']['outcome'] : $x['facts']['line']) ?></small><span class="hero-card-ing"><?= esc($s['ing']) ?> <b><?= esc($s['amount']) ?></b></span><em><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= $x['perDay'] > 0 ? ' &middot; '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?></em></span>
-        </a>
-        <?php endforeach; ?>
-      </div>
-      <?php endif; ?>
+
     </div>
     <script>(function(){var sl=document.querySelectorAll('#heroRot .hero-slide'),pc=document.querySelectorAll('#heroProduct .hero-card'),dots=document.querySelectorAll('.hero-sdots button'),cta=document.getElementById('heroCta'),w=document.getElementById('heroScenes'),im=w?w.querySelectorAll('img'):[],n=sl.length,i=0,t;if(n<2)return;function go(k){sl[i].hidden=true;sl[i].classList.remove('on');if(pc[i]){pc[i].hidden=true;pc[i].classList.remove('on');}if(dots[i])dots[i].classList.remove('on');i=(k+n)%n;sl[i].hidden=false;sl[i].classList.add('on');if(pc[i]){pc[i].hidden=false;pc[i].classList.add('on');}if(dots[i])dots[i].classList.add('on');if(cta){cta.href=sl[i].getAttribute('data-url');cta.textContent='Get '+sl[i].getAttribute('data-name')+' · '+sl[i].getAttribute('data-price');}if(im.length>1){im.forEach(function(x,j){x.classList.toggle('on',j===i%im.length);});}}function arm(){clearInterval(t);t=setInterval(function(){go(i+1);},7000);}dots.forEach(function(d,k){d.addEventListener('click',function(){go(k);arm();});});if(!window.matchMedia||!window.matchMedia('(prefers-reduced-motion: reduce)').matches)arm();})();</script>
   </section>
@@ -234,7 +228,9 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         <?php $__packArt = is_file(__DIR__.'/assets/products/pack.jpg') ? '/m/assets/products/pack.jpg?v='.(int)@filemtime(__DIR__.'/assets/products/pack.jpg') : ($lineupArt ?: ''); ?>
         <div class="sd-collage-big"><?php if ($__packArt !== ''): ?><img src="<?= esc($__packArt) ?>" alt="Three Upward bottles together" width="900" height="900" loading="lazy"><?php endif; ?></div>
         <div class="sd-collage-small">
-          <?php $__small = 0; foreach ($live as $x) { $pa = product_lineup_art($x['entry'], 'pack'); if ($pa === '') continue; echo '<span class="sd-ct"><img src="'.esc($pa).'" alt="'.esc($x['row']['product_name']).' bottle and box" width="400" height="400" loading="lazy"></span>'; if (++$__small >= 3) break; } ?>
+          <?php /* three different looks, not the same carton three times: a bottle with its box, its Supplement Facts, a bottle on its own */
+          $__small = 0; $__kinds = [['pack', ' bottle and box'], ['facts', ' Supplement Facts panel'], ['', ' bottle']];
+          foreach ($live as $x) { [$__k, $__what] = $__kinds[$__small]; $pa = product_lineup_art($x['entry'], $__k); if ($pa === '') { $pa = product_lineup_art($x['entry']); $__what = ' bottle'; } if ($pa === '') continue; echo '<span class="sd-ct'.($__k === 'facts' ? ' is-facts' : '').'"><img src="'.esc($pa).'" alt="'.esc($x['row']['product_name'].$__what).'" width="400" height="400" loading="lazy"></span>'; if (++$__small >= 3) break; } ?>
         </div>
       </div>
     </div>
@@ -361,7 +357,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
     <div class="wrap">
       <div class="sd-head2"><div><p class="eyebrow">From the blog</p><h2 id="stories-h">Straight answers from the people who write the labels.</h2></div><div class="sd-head2-r"><a class="sd-link" href="/m/blog.php">All posts <span aria-hidden="true">&rarr;</span></a></div></div>
       <div class="sd-tiles">
-        <?php foreach ($posts as $post): $img = trim((string)($post['image'] ?? '')); if ($img === '' && trim((string)($post['product_sku'] ?? '')) !== '') foreach (product_lineup() as $e) if ($e['sku'] === $post['product_sku']) { $img = product_lineup_art($e, 'pack') ?: product_lineup_art($e); break; } ?>
+        <?php foreach ($posts as $post): $img = trim((string)($post['image'] ?? '')); if ($img === '' && trim((string)($post['product_sku'] ?? '')) !== '') foreach (product_lineup() as $e) if ($e['sku'] === $post['product_sku']) { $img = (($__ti = ($__ti ?? -1) + 1) % 2 === 0 ? product_lineup_art($e) : product_lineup_art($e, 'pack')) ?: product_lineup_art($e); break; } ?>
         <a class="sd-tile" href="/m/blog.php?post=<?= esc(rawurlencode((string)$post['slug'])) ?>"><?php if ($img !== ''): ?><img src="<?= esc($img) ?>" alt="" width="600" height="600" loading="lazy"><?php endif; ?><span><small><?= esc(content_blog_categories()[(string)($post['category'] ?? '')] ?? 'Upward') ?></small><b><?= esc((string)$post['title']) ?></b></span></a>
         <?php endforeach; ?>
       </div>

@@ -18,7 +18,7 @@ $blog_image = static function (array $p, string $kind = 'life'): string {
     $img = trim((string)($p['image'] ?? ''));
     if ($img !== '') return $img;
     $sku = trim((string)($p['product_sku'] ?? ''));
-    if ($sku !== '') foreach (product_lineup() as $e) if ($e['sku'] === $sku) { $art = product_lineup_art($e, $kind); if ($art === '') $art = product_lineup_art($e, 'pack'); if ($art === '') $art = product_lineup_art($e); return $art; }
+    if ($sku !== '') foreach (product_lineup() as $e) if ($e['sku'] === $sku) { $art = product_lineup_art($e, $kind === 'bottle' ? '' : $kind); if ($art === '') $art = product_lineup_art($e, 'pack'); if ($art === '') $art = product_lineup_art($e); return $art; }
     return '';
 };
 $blog_bottle = static function (string $sku): ?array {
@@ -27,7 +27,7 @@ $blog_bottle = static function (string $sku): ?array {
     return null;
 };
 $blog_card = static function (array $p, bool $big = false) use ($blog_image, $cats): string {
-    $img = $blog_image($p, $big ? 'life' : 'pack');
+    $img = $blog_image($p, $big ? 'life' : ((($__bi = ($__bi ?? -1) + 1) % 2 === 0) ? 'bottle' : 'pack'));
     $cat = (string)($p['category'] ?? ''); $catLabel = $cats[$cat] ?? '';
     $url = '/m/blog.php?post='.rawurlencode((string)$p['slug']);
     $meta = content_display_date($p['published_at']).((int)($p['read_minutes'] ?? 0) > 0 ? ' &middot; '.(int)$p['read_minutes'].' min read' : '');

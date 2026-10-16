@@ -97,12 +97,13 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
     <?php elseif ($cu): ?><span class="mk-who"><a href="/m/logout.php">Sign out</a></span><?php endif; ?>
   </span>
 </div></div>
-<?php /* the header (Seed's frame): 56px, sticky, logo, Shop with a menu, Science, Blog, then search, account, Get started, bag */
+<?php /* the header (Seed's frame): 56px, sticky, logo, Shop with a menu, Science, Blog, then search, account, Start here, bag */
 $__liveNav = []; foreach (products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 ") as $__lp) { if (function_exists('catalog_product_row_available') && !catalog_product_row_available($__lp)) continue; $__liveNav[strtolower((string)$__lp['product_name'])] = (int)$__lp['product_id']; }
 $__sci = is_file(__DIR__.'/../standard.php') ? '/m/standard.php' : '/m/quality.php'; ?>
 <header class="uh" id="uh">
   <div class="wrap uh-bar">
     <button type="button" class="uh-menu" id="uhMenu" aria-label="Menu" aria-expanded="false" aria-controls="uhPanel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="uh-l">
     <a href="/m/index.php" class="logo mk-logo uh-logo" aria-label="Upward home">
       <svg class="sunburst" viewBox="0 0 40 40" aria-hidden="true">
         <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -141,10 +142,11 @@ $__sci = is_file(__DIR__.'/../standard.php') ? '/m/standard.php' : '/m/quality.p
       <a href="<?= esc($__sci) ?>" class="<?= in_array($ACTIVE, ['quality', 'standard'], true) ? 'on' : '' ?>">Science</a>
       <a href="/m/blog.php" class="<?= in_array($ACTIVE, ['learn', 'blog', 'news'], true) ? 'on' : '' ?>">Blog</a>
     </nav>
+    </div>
     <div class="uh-right">
       <button type="button" class="uh-ic" id="uhSearchBtn" aria-label="Search" aria-expanded="false" aria-controls="uhSearch"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
       <?php if (storefront_enabled() || function_exists('challenges_enabled')): ?><a class="uh-acct" href="<?= esc($__acctHref) ?>"><?= esc($__acctLabel) ?></a><?php endif; ?>
-      <?php if (storefront_enabled()): ?><a class="btn uh-start" href="/m/quiz.php">Get started</a>
+      <?php if (storefront_enabled()): ?><a class="btn uh-start" href="/m/quiz.php">Start here</a>
       <a href="/m/cart.php" class="uh-cart cart" aria-label="Bag, <?= (int)$cartCount ?> items"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><b id="cartCount"<?= $cartCount > 0 ? '' : ' data-zero' ?>><?= (int)$cartCount ?></b></a><?php endif; ?>
     </div>
   </div>
@@ -164,6 +166,7 @@ $__sci = is_file(__DIR__.'/../standard.php') ? '/m/standard.php' : '/m/quality.p
   </div>
   <script>(function(){var b=document.getElementById('uhSearchBtn'),s=document.getElementById('uhSearch'),m=document.getElementById('uhMenu'),p=document.getElementById('uhPanel');function tog(btn,el,focus){var open=el.hidden;el.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');if(open&&focus){var i=el.querySelector('input');if(i)i.focus();}}if(b&&s)b.addEventListener('click',function(){if(p&&!p.hidden){p.hidden=true;m&&m.setAttribute('aria-expanded','false');}tog(b,s,true);});if(m&&p)m.addEventListener('click',function(){if(s&&!s.hidden){s.hidden=true;b&&b.setAttribute('aria-expanded','false');}tog(m,p,false);});document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(s&&!s.hidden){s.hidden=true;b&&b.setAttribute('aria-expanded','false');}if(p&&!p.hidden){p.hidden=true;m&&m.setAttribute('aria-expanded','false');}}});})();</script>
 </header>
+<script>(function(){var h=document.getElementById('uh');if(!h)return;function s(){h.classList.toggle('is-scrolled',window.scrollY>60);}s();window.addEventListener('scroll',s,{passive:true});})();</script>
 <?php /* the trust strip: the four facts a shopper reads before the pitch, on every page. Only what is true shows. */
 if (storefront_enabled()) { $__tn = function_exists('brand_numbers') ? brand_numbers() : ['orders' => 0]; $__tt = function_exists('routine_tiers') ? routine_tiers() : [];
   $__ti = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';

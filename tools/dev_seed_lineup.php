@@ -19,7 +19,7 @@ if (function_exists('app_is_production') && app_is_production()) { fwrite(STDERR
 $db = db();
 if (!$db) { fwrite(STDERR, "Database is unavailable.\n"); exit(3); }
 $prices = ['UPW-MAXDETOX-60' => [35.78, 25.19, 15.0], 'UPW-ONFIRE-60' => [69.90, 45.25, 30.0], 'UPW-THRIVE-60' => [79.90, 55.23, 40.0]];
-$stockFor = static fn(string $sku): int => isset($prices[$sku]) ? 100 : 500;
+$stockFor = static fn(string $sku): int => 500;   /* 500 of each bottle (owner, 2026-10-17) */
 $nextId = 9107; $added = 0; $stocked = 0;
 foreach (product_lineup() as $entry) {
     $sku = (string)$entry['sku'];

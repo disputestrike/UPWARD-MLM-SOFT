@@ -81,5 +81,9 @@ brand_assert('approved copy stays visible: the promise card keeps its dark fill 
 brand_assert('every bottle card on the home carries its printed label line and the key dose in the approved wording',strpos($home,'sd-feat-label')!==false&&strpos($home,"' &middot; <b>'.esc(\$hlA).'</b> per serving")!==false);
 brand_assert('spacing system: one section padding, same-colour neighbours collapse, button rows always flex with a gap',strpos($ucss,':root{--sp:88px;')!==false&&strpos($ucss,'.mk-home section.sd-light + section.sd-light:not(#_)')!==false&&strpos($ucss,'.mk-acts:not(#_){display:flex;')!==false);
 
+$launch=(string)file_get_contents($root.'/bin/launch-prepare.php');
+brand_assert('every bottle opens at 500 units (owner, 2026-10-17: "500 bottles of each"); no smaller launch target can come back',strpos($launch,'$stockTargets = [];')!==false&&strpos($launch,"=> 100")===false&&strpos($launch,"'launch.stock.all500.'")!==false&&strpos((string)file_get_contents($root.'/tools/dev_seed_lineup.php'),'fn(string $sku): int => 500;')!==false);
+brand_assert('a database outage shows a plain 503 page, never the shop as if every bottle were coming soon',strpos($header,"http_response_code(503)")!==false&&strpos($header,'Back in a moment.')!==false);
+
 echo $failures===0?"\nBRAND V3 TESTS PASS\n":"\n{$failures} BRAND V3 TEST FAILURE(S)\n";
 exit($failures===0?0:1);

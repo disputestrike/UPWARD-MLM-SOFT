@@ -1,4 +1,16 @@
 <?php require_once __DIR__.'/auth.php';   /* pulls lib.php (db/esc/product helpers) + auth (current_user, csrf) */
+/* When the database is configured but cannot be reached (a restart, an outage), say so plainly with a 503 instead of
+   rendering the shop as if every bottle were "Coming soon": that read to the owner, rightly, as the stock running out. */
+if (function_exists('db_config') && !empty(db_config()['configured']) && !db()) {
+    http_response_code(503); header('Retry-After: 60'); header('Cache-Control: no-store');
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Back in a moment · Upward</title></head>'
+       .'<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#faf6ee;color:#3b2a0a;font-family:system-ui,-apple-system,Segoe UI,sans-serif;padding:24px">'
+       .'<main style="max-width:460px;text-align:center"><p style="letter-spacing:.12em;text-transform:uppercase;font-size:.75rem;color:#8a6420;margin:0 0 12px">Upward</p>'
+       .'<h1 style="font-weight:400;font-size:2rem;margin:0 0 12px">Back in a moment.</h1>'
+       .'<p style="margin:0 0 20px;line-height:1.55">The store is reconnecting. Your bag is safe. Please try again in a minute.</p>'
+       .'<a href="" style="display:inline-block;background:#3b2a0a;color:#fbf6ea;padding:12px 22px;border-radius:999px;text-decoration:none">Try again</a></main></body></html>';
+    exit;
+}
 require_once __DIR__.'/packs.php';
 @include_once __DIR__.'/challenges.php';
 /*

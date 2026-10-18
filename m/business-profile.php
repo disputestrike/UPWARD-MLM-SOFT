@@ -81,7 +81,7 @@ echo support_business_styles();
         <tr><td>Member ID</td><td><?= esc($memberId) ?></td></tr>
         <tr><td>Email</td><td><?= esc($person['canonical_email']) ?></td></tr>
         <tr><td>Phone</td><td><?= esc(($person['phone'] ?? '') ?: 'Not recorded') ?></td></tr>
-        <tr><td>Rank</td><td>Rank <?= (int)$person['current_rank'] ?></td></tr>
+        <tr><td>Rank</td><td><?php if (!function_exists('rank_status') && is_file(__DIR__.'/inc/ranks.php')) require_once __DIR__.'/inc/ranks.php'; $rankNow = function_exists('rank_status') ? rank_status($db, $memberId) : null; ?><?= esc($rankNow ? 'Paid as '.$rankNow['paid_as_name'].' · Title '.$rankNow['title_name'] : 'Rank '.(int)$person['current_rank']) ?></td></tr>
         <tr><td>Verification (KYC)</td><td><a href="/m/business-kyc.php"><?= esc($kycLabel[$kyc] ?? $kyc) ?></a></td></tr>
       </tbody></table>
       <p class="biz-empty" style="margin-top:12px">To change your name, email or phone, <a href="/m/business-support.php">open a support ticket</a> so we can confirm it is you.</p>

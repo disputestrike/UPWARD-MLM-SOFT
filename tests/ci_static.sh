@@ -16,6 +16,7 @@ php tests/share_test.php
 php tests/product_description_test.php
 php tests/security_invariants.php
 php tests/session_password_test.php
+php tests/payout_file_test.php
 
 if git grep -I -n \
   -e 'root@max05' \

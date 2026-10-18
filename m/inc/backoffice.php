@@ -453,7 +453,7 @@ function backoffice_statement_csv_rows(array $weeks, array $money): array
     $streams = defined('COMP_STREAMS') ? array_keys(COMP_STREAMS) : [];
     $rows = [];
     foreach ($weeks as $week) {
-        $row = ['week_start' => substr((string)$week['starts_at'], 0, 10), 'week_end' => substr((string)$week['ends_at'], 0, 10), 'status' => (string)$week['status']];
+        $row = ['week_start' => comp_week_day((string)$week['starts_at'], false, 'Y-m-d'), 'week_end' => comp_week_day((string)$week['ends_at'], true, 'Y-m-d'), 'status' => (string)$week['status']];
         foreach ($streams as $stream) if ($stream !== 'clawback') $row[$stream] = (float)($week['streams'][$stream] ?? 0);
         $row['gross_points'] = (float)$week['gross'];
         $row['clawback_points'] = (float)$week['clawback'];
@@ -557,7 +557,7 @@ function backoffice_team(mysqli $db, string $me, array $filters, int $page = 1, 
         LEFT JOIN m_rank_status rs ON rs.participant_id=t.member_id
         LEFT JOIN m_member_profiles prof ON prof.member_id=t.member_id";
     $whereSql = $where ? ' WHERE '.implode(' AND ', $where) : '';
-    $select = "SELECT t.member_id,t.depth,t.leg,COALESCE(p.display_name,'') display_name,p.current_rank,COALESCE(rs.title_rank,0) title_rank,p.status,
+    $select = "SELECT t.member_id,t.depth,t.leg,COALESCE(p.display_name,'') display_name,p.current_rank,GREATEST(COALESCE(rs.title_rank,0),COALESCE(rs.legacy_title_rank,0)) title_rank,p.status,
         COALESCE(rel.effective_at,p.created_at) joined_at,COALESCE(rel.sponsor_id,'') sponsor_id,COALESCE(prof.country_code,'') country_code";
     $order = ' ORDER BY t.depth,joined_at,t.member_id';
     $perPage = max(10, min(100, $perPage));
@@ -624,7 +624,7 @@ function backoffice_org_search(mysqli $db, string $me, string $q, int $limit = 2
 /* A node of the binary tree for display: who, rank, status, children. */
 function backoffice_tree_node(mysqli $db, string $memberId, int $levels): array
 {
-    $person = bo_row($db, "SELECT p.display_name,p.current_rank,p.status,COALESCE(rs.title_rank,0) title_rank FROM m_people p
+    $person = bo_row($db, "SELECT p.display_name,p.current_rank,p.status,GREATEST(COALESCE(rs.title_rank,0),COALESCE(rs.legacy_title_rank,0)) title_rank FROM m_people p
         LEFT JOIN m_rank_status rs ON rs.participant_id=p.legacy_distributor_id WHERE p.legacy_distributor_id=? LIMIT 1", 's', [$memberId]) ?? [];
     $node = ['member_id' => $memberId, 'display_name' => (string)($person['display_name'] ?? ''), 'current_rank' => (int)($person['current_rank'] ?? 0),
         'title_rank' => (int)($person['title_rank'] ?? 0), 'status' => (string)($person['status'] ?? ''), 'children' => ['L' => null, 'R' => null]];
@@ -1353,8 +1353,8 @@ function backoffice_rank_achievers(mysqli $db, string $me, int $limit = 100): ar
 function backoffice_rank_leg_counts(mysqli $db, string $me): array
 {
     $out = [];
-    foreach (bo_rows($db, "SELECT COALESCE(rs.title_rank,0) title_rank,t.leg,COUNT(*) n FROM (SELECT member_id,MIN(leg) leg FROM m_binary_closure WHERE ancestor_id=? GROUP BY member_id) t
-        LEFT JOIN m_rank_status rs ON rs.participant_id=t.member_id GROUP BY COALESCE(rs.title_rank,0),t.leg", 's', [$me]) as $row) {
+    foreach (bo_rows($db, "SELECT GREATEST(COALESCE(rs.title_rank,0),COALESCE(rs.legacy_title_rank,0)) title_rank,t.leg,COUNT(*) n FROM (SELECT member_id,MIN(leg) leg FROM m_binary_closure WHERE ancestor_id=? GROUP BY member_id) t
+        LEFT JOIN m_rank_status rs ON rs.participant_id=t.member_id GROUP BY GREATEST(COALESCE(rs.title_rank,0),COALESCE(rs.legacy_title_rank,0)),t.leg", 's', [$me]) as $row) {
         $rank = (int)$row['title_rank'];
         $out[$rank] ??= ['L' => 0, 'R' => 0];
         if (isset($out[$rank][(string)$row['leg']])) $out[$rank][(string)$row['leg']] = (int)$row['n'];

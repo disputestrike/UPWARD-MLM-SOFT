@@ -37,7 +37,7 @@ function rank_status(mysqli $db, string $memberId): array
     $paid = $row ? (int)$row['paid_as_rank'] : 0;
     if ($row && $row['override_rank'] !== null) $paid = max($paid, (int)$row['override_rank']);
     $paid = max(0, min($maxRank, $paid));
-    $title = $row ? max(0, min($maxRank, (int)$row['title_rank'])) : 0;
+    $title = $row ? max(0, min($maxRank, max((int)$row['title_rank'], (int)$row['legacy_title_rank']))) : 0; /* a title from the original software is kept */
     $legacy = $row ? (int)$row['legacy_title_rank'] : 0;
     $trail = $row ? (json_decode((string)$row['trail_json'], true) ?: []) : [];
 
@@ -149,7 +149,7 @@ function rank_counts(mysqli $db): array
     foreach ($rules['ranks'] as $row) $out[(int)$row['rank']] = ['name' => (string)$row['name'], 'paid_as' => 0, 'title' => 0];
     $q = $db->query('SELECT paid_as_rank r,COUNT(*) n FROM m_rank_status GROUP BY paid_as_rank');
     if ($q) while ($r = $q->fetch_assoc()) if (isset($out[(int)$r['r']])) $out[(int)$r['r']]['paid_as'] = (int)$r['n'];
-    $q = $db->query('SELECT title_rank r,COUNT(*) n FROM m_rank_status GROUP BY title_rank');
+    $q = $db->query('SELECT GREATEST(title_rank,legacy_title_rank) r,COUNT(*) n FROM m_rank_status GROUP BY GREATEST(title_rank,legacy_title_rank)');
     if ($q) while ($r = $q->fetch_assoc()) if (isset($out[(int)$r['r']])) $out[(int)$r['r']]['title'] = (int)$r['n'];
     return $out;
 }

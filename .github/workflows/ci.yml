@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install production PHP extensions
-        run: apt-get update && apt-get install -y --no-install-recommends libonig-dev && docker-php-ext-install mysqli mbstring
+        run: apt-get update && apt-get install -y --no-install-recommends libonig-dev libzip-dev && docker-php-ext-install mysqli mbstring zip
       - name: Lint and run deterministic tests
         run: bash tests/ci_static.sh
 

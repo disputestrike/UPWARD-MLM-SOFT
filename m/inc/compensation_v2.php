@@ -541,7 +541,8 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
         $trail[] = $qualified;
         $trail = array_slice($trail, -$hold);
         $held = count($trail) >= $hold ? min($trail) : 0;
-        $prevTitle = $prev ? (int)$prev['title_rank'] : 0;
+        /* the title carried over from the original software counts as already held: never shown lower, never paid again as a promotion */
+        $prevTitle = $prev ? max((int)$prev['title_rank'], (int)($prev['legacy_title_rank'] ?? 0)) : 0;
         $title = max($prevTitle, $held);
         if ($override !== null) $title = max($title, min($maxRank, $override));
         for ($rk = $prevTitle + 1; $rk <= $held; $rk++) {

@@ -24,13 +24,32 @@ function compensation_admin_stream_csv(string $batchRef, array $rows): never {
     foreach($rows as $row)fputcsv($out,csv_safe_row([$batchRef,$row['request_ref'],$row['participant_id'],$row['display_name'],$row['country_code'],number_format((float)$row['amount'],2,'.',''),(string)(float)$row['commission_rate'],number_format((float)$row['local_amount'],2,'.',''),$row['local_currency'],$row['bank_name'],$row['bank_code'],$row['account_name'],$row['account_number'],$row['destination_email'],$row['approved_by'],$row['exported_at']]));
     fclose($out);exit;
 }
+/* The same file as an Excel workbook: account numbers stay text (leading zeros kept), amounts are numbers, a total per currency at the end. */
+function compensation_admin_stream_xlsx(string $batchRef, array $rows): never {
+    require_once __DIR__.'/../inc/xlsx.php';
+    $header=['Batch','Request','Member ID','Member name','Country','Points','Commission rate','Amount to pay','Currency','Bank','Bank code','Account name','Account number','Email','Approved by','Exported at'];
+    $lines=[];$totals=[];
+    foreach($rows as $row){
+        $lines[]=[$batchRef,(string)$row['request_ref'],(string)$row['participant_id'],(string)$row['display_name'],(string)$row['country_code'],round((float)$row['amount'],2),(float)$row['commission_rate'],round((float)$row['local_amount'],2),(string)$row['local_currency'],(string)$row['bank_name'],(string)$row['bank_code'],(string)$row['account_name'],(string)$row['account_number'],(string)$row['destination_email'],(string)$row['approved_by'],(string)$row['exported_at']];
+        $cur=(string)$row['local_currency'];$totals[$cur]=round(($totals[$cur]??0)+(float)$row['local_amount'],2);
+    }
+    $bold=[];
+    foreach($totals as $cur=>$sum){$bold[]=count($lines);$lines[]=['Total '.$cur,($n=count(array_filter($rows,static fn($r)=>(string)$r['local_currency']===$cur))).($n===1?' payment':' payments'),'','','','','',$sum,$cur,'','','','','','',''];}
+    $bytes=xlsx_build($header,$lines,'Payouts '.$batchRef,$bold);
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="upward-payout-'.$batchRef.'.xlsx"');
+    header('Content-Length: '.strlen($bytes));
+    header('Cache-Control: no-store, private');
+    echo $bytes;exit;
+}
 
 $downloadBatch = strtoupper(trim((string)($_GET['download_batch'] ?? '')));
 if ($downloadBatch !== '') {
     if (!$canOperate || !preg_match('/^BATCH-[A-F0-9]{16}$/', $downloadBatch)) { http_response_code(403); exit('Payout batch access denied.'); }
     $rows = compensation_admin_batch_rows($db, $downloadBatch);
     if (!$rows) { http_response_code(404); exit('Payout batch not found.'); }
-    compensation_admin_stream_csv($downloadBatch, $rows);
+    if ((string)($_GET['format'] ?? 'xlsx') === 'csv') compensation_admin_stream_csv($downloadBatch, $rows);
+    compensation_admin_stream_xlsx($downloadBatch, $rows);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -50,14 +69,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($action === 'approve_period') {
                 $periodRef = trim((string)($_POST['period_ref'] ?? ''));
                 [$verified,$why] = compensation_v2_verify($db,$periodRef); if(!$verified)throw new RuntimeException($why);
-                $message = compensation_close_approve($db, $periodRef, $operator) ? 'Weekly period approved.' : 'Approval blocked: use a different named operator and verify the period state.';
+                $calculatedBy=(string)a_scalar("SELECT calculated_by FROM m_compensation_periods WHERE period_ref='".$db->real_escape_string($periodRef)."'",'');
+                if ($calculatedBy!=='' && hash_equals($calculatedBy,$operator)) throw new RuntimeException('You calculated this week, so a different operator must approve it (two people check every week).');
+                $message = compensation_close_approve($db, $periodRef, $operator) ? 'Week approved. Next, a different operator posts it.' : 'Approval blocked: the week is no longer waiting for approval.';
                 if (!str_contains($message, 'approved')) { $error=$message;$message=''; }
             } elseif ($action === 'post_period') {
                 if (!commissions_enabled()) throw new RuntimeException('Posting is disabled until COMMISSIONS_ENABLED=1.');
                 $periodRef = trim((string)($_POST['period_ref'] ?? ''));
                 [$verified,$why] = compensation_v2_verify($db,$periodRef); if(!$verified)throw new RuntimeException($why);
-                if (!compensation_close_post($db, $periodRef, $operator)) throw new RuntimeException('Posting failed or the period is not approved.');
-                $message = 'Weekly awards posted to held balances.';
+                $approvedBy=(string)a_scalar("SELECT approved_by FROM m_compensation_periods WHERE period_ref='".$db->real_escape_string($periodRef)."'",'');
+                if ($approvedBy!=='' && hash_equals($approvedBy,$operator)) throw new RuntimeException('You approved this week, so a different operator must post it (two people check every week). Sign in as another finance or admin operator.');
+                if (!compensation_close_post($db, $periodRef, $operator)) throw new RuntimeException('Posting failed: the week must be approved first.');
+                $message = 'Week posted: the pay is in each partner\'s held balance and moves to available after the return hold (Mature).';
             } elseif ($action === 'mature') {
                 if (!commissions_enabled()) throw new RuntimeException('Maturity is disabled until COMMISSIONS_ENABLED=1.');
                 $message = number_format(compensation_mature_awards($db, $operator)).' awards moved from held to available.';
@@ -81,12 +104,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if(!$db->query("UPDATE m_compensation_payout_requests SET batch_ref='{$safeBatch}',exported_by='{$safeOperator}',exported_at=NOW(),row_version=row_version+1 WHERE id IN ({$idList}) AND status='approved' AND batch_ref=''"))throw new RuntimeException('Payout batch update failed.');
                     $db->commit();
                 }catch(Throwable $failure){$db->rollback();throw $failure;}
-                compensation_admin_stream_csv($batch,compensation_admin_batch_rows($db,$batch));
+                header('Location: /m/admin/compensation.php?created='.rawurlencode($batch).'#payout-files');exit;
             } else throw new RuntimeException('Choose a valid compensation action.');
         } catch (Throwable $failure) { $error = $failure->getMessage(); }
     }
 }
 
+$createdBatch=strtoupper(trim((string)($_GET['created']??'')));
+if($message===''&&$error===''&&preg_match('/^BATCH-[A-F0-9]{16}$/',$createdBatch))$message='Payout file '.$createdBatch.' is ready. Download it from Payout files below (Excel or CSV).';
 $periods=a_rows('SELECT * FROM m_compensation_periods ORDER BY starts_at DESC,id DESC LIMIT 30');
 $awards=a_rows('SELECT award.period_ref,award.participant_id,person.display_name,award.bonus_type,award.bonus_level,award.base_amount,award.rate,award.gross_amount,award.status,award.available_at FROM m_compensation_awards award LEFT JOIN m_people person ON person.legacy_distributor_id=award.participant_id ORDER BY award.id DESC LIMIT 250');
 $balances=a_rows("SELECT balance.*,person.display_name,person.canonical_email FROM m_compensation_balances balance LEFT JOIN m_people person ON person.legacy_distributor_id=balance.participant_id WHERE balance.held<>0 OR balance.available<>0 OR balance.reserved<>0 ORDER BY balance.available DESC,balance.held DESC LIMIT 250");
@@ -117,7 +142,7 @@ if($message)echo '<div class="auth-alert adm-ok" style="margin-bottom:1rem">'.es
 <div class="dpanel" style="margin-top:18px"><h3>Recent award detail</h3><table class="dtable"><tr><th>Member</th><th>Bonus</th><th class="r">Base</th><th class="r">Rate</th><th class="r">Award</th><th>Status</th><th>Available</th></tr><?php if(!$awards):?><tr><td colspan="7">No awards calculated.</td></tr><?php else:foreach($awards as $row):?><tr><td><?= esc($row['display_name']?:$row['participant_id']) ?><br><span class="adm-muted"><?= esc($row['participant_id']) ?></span></td><td><?= esc(str_replace('_',' ',$row['bonus_type'])) ?><?= (int)$row['bonus_level']?' L'.(int)$row['bonus_level']:'' ?></td><td class="r"><?= number_format((float)$row['base_amount'],2) ?></td><td class="r"><?= number_format((float)$row['rate']*100,3) ?>%</td><td class="r"><?= money($row['gross_amount']) ?></td><td><?= a_pill($row['status']) ?></td><td><?= esc($row['available_at']?:'—') ?></td></tr><?php endforeach;endif;?></table></div>
 <div class="dcols">
  <section class="dpanel"><h3>Balances</h3><table class="dtable"><tr><th>Member</th><th class="r">Held</th><th class="r">Available</th><th class="r">Reserved</th></tr><?php if(!$balances):?><tr><td colspan="4">No modern balances.</td></tr><?php else:foreach($balances as $row):?><tr><td><?= esc($row['display_name']?:$row['participant_id']) ?><br><span class="adm-muted"><?= esc($row['participant_id']) ?></span></td><td class="r"><?= money($row['held']) ?></td><td class="r"><?= money($row['available']) ?></td><td class="r"><?= money($row['reserved']) ?></td></tr><?php endforeach;endif;?></table></section>
- <section class="dpanel"><h3>Payout files</h3><form method="post" style="margin-bottom:12px"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="action" value="export_payouts"><button class="btn btn-teal" <?= $canOperate&&payouts_enabled()?'':'disabled' ?>>Create approved payout CSV</button></form><table class="dtable"><tr><th>Batch</th><th class="r">Requests</th><th class="r">Amount</th><th>Exported</th></tr><?php if(!$batches):?><tr><td colspan="4">No payout files.</td></tr><?php else:foreach($batches as $row):?><tr><td><a href="?download_batch=<?= esc($row['batch_ref']) ?>"><?= esc($row['batch_ref']) ?></a></td><td class="r"><?= (int)$row['requests'] ?></td><td class="r"><?= money($row['amount']) ?></td><td><?= esc($row['exported_at']) ?><br><?= esc($row['exported_by']) ?></td></tr><?php endforeach;endif;?></table></section>
+ <section class="dpanel" id="payout-files"><h3>Payout files</h3><form method="post" style="margin-bottom:12px"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="action" value="export_payouts"><button class="btn btn-teal" <?= $canOperate&&payouts_enabled()?'':'disabled' ?>>Create payout file from approved requests</button></form><table class="dtable"><tr><th>Batch</th><th class="r">Requests</th><th class="r">Amount</th><th>Exported</th></tr><?php if(!$batches):?><tr><td colspan="4">No payout files.</td></tr><?php else:foreach($batches as $row):?><tr><td><?= esc($row['batch_ref']) ?><br><a class="adm-link" href="?download_batch=<?= esc($row['batch_ref']) ?>&amp;format=xlsx">Excel</a> · <a class="adm-link" href="?download_batch=<?= esc($row['batch_ref']) ?>&amp;format=csv">CSV</a></td><td class="r"><?= (int)$row['requests'] ?></td><td class="r"><?= money($row['amount']) ?></td><td><?= esc($row['exported_at']) ?><br><?= esc($row['exported_by']) ?></td></tr><?php endforeach;endif;?></table></section>
 </div>
 <div class="dpanel" style="margin-top:18px"><h3>Payout requests</h3><table class="dtable"><tr><th>Request</th><th>Member / destination</th><th class="r">Amount</th><th>Status</th><th>Control</th></tr><?php if(!$payouts):?><tr><td colspan="5">No modern payout requests.</td></tr><?php else:foreach($payouts as $row):?><tr><td><?= esc($row['request_ref']) ?><br><?= esc($row['requested_at']) ?></td><td><?= esc($row['display_name']?:$row['participant_id']) ?><br><span class="adm-muted"><?= $row['account_number']!==''?esc($row['account_name'].' · '.$row['bank_name'].' ****'.substr((string)$row['account_number'],-4).' · '.$row['country_code']):esc($row['destination_email']) ?></span></td><td class="r"><?= (float)$row['local_amount']>0?esc(money_in((float)$row['local_amount'],(string)$row['local_currency'])):money($row['amount']) ?><br><span class="adm-muted"><?= esc(number_format((float)$row['amount'],2)) ?> points</span></td><td><?= a_pill($row['status']) ?><?= $row['batch_ref']?'<br><span class="adm-muted">'.esc($row['batch_ref']).'</span>':'' ?></td><td><?php if($row['status']==='requested'):?><form method="post"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="payout_id" value="<?= (int)$row['id'] ?>"><input name="note" maxlength="500" placeholder="Review note"><button class="abtn ok" name="action" value="approve_payout" <?= payouts_enabled()?'':'disabled' ?>>Approve</button> <button class="abtn bad" name="action" value="reject_payout" <?= payouts_enabled()?'':'disabled' ?>>Reject</button></form><?php elseif($row['status']==='approved'):?><form method="post"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="payout_id" value="<?= (int)$row['id'] ?>"><input name="provider_ref" required minlength="6" placeholder="Provider reference"><input name="note" maxlength="500" placeholder="Payment note"><button class="abtn ok" name="action" value="paid_payout" <?= payouts_enabled()?'':'disabled' ?>>Record paid</button> <button class="abtn bad" name="action" value="reject_payout" <?= payouts_enabled()?'':'disabled' ?>>Release</button></form><?php else:?><?= esc($row['decision_note']?:'Complete') ?><?php endif;?></td></tr><?php endforeach;endif;?></table></div>
 <div class="dcols">

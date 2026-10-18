@@ -173,6 +173,7 @@ function compensation_payout_decide(mysqli $db, int $id, string $operator, strin
             $exposure = compensation_open_clawbacks($db, $participant) + compensation_pending_refund_exposure($db, $participant);
             if ($stillAvailable + $amount - $exposure + 0.0001 < $amount) throw new RuntimeException('A refund since this request leaves it not fully covered. Reject it, or wait for the weekly close to settle the refund.');
         }
+        if ($status === 'paid' || $status === 'rejected' || ($decision === 'approve' && $status === 'approved')) throw new RuntimeException('This payout request is already '.$status.'.');
         if ($decision === 'approve') {
             if ($status !== 'requested' || hash_equals((string)$request['requested_by'], $operator)) throw new RuntimeException('A different named operator must approve this request.');
             $update = $db->prepare("UPDATE m_compensation_payout_requests SET status='approved',approved_by=?,decision_note=?,approved_at=NOW(),row_version=row_version+1 WHERE id=? AND status='requested'");
@@ -186,7 +187,9 @@ function compensation_payout_decide(mysqli $db, int $id, string $operator, strin
             if (!$balance->execute() || $balance->affected_rows !== 1) throw new RuntimeException('payout_release_failed');
             compensation_payout_ledger($db, $requestRef, $participant, 'payout_released', $amount, $amount, -$amount, 0.0, $currency, $operator);
         } else {
-            if ($status !== 'approved' || hash_equals((string)$request['approved_by'], $operator) || strlen($providerRef) < 6) throw new RuntimeException('A different named operator and provider reference are required.');
+            if ($status !== 'approved') throw new RuntimeException('Only an approved payout can be recorded as paid.');
+            if (hash_equals((string)$request['approved_by'], $operator)) throw new RuntimeException('You approved this payout, so a different named operator records the payment.');
+            if (strlen($providerRef) < 6) throw new RuntimeException('Enter the bank or transfer reference for this payment (at least 6 characters).');
             $update = $db->prepare("UPDATE m_compensation_payout_requests SET status='paid',paid_by=?,provider='external_csv',provider_ref=?,decision_note=?,paid_at=NOW(),row_version=row_version+1 WHERE id=? AND status='approved'");
             $update->bind_param('sssi', $operator, $providerRef, $note, $id);
             $balance = $db->prepare('UPDATE m_compensation_balances SET reserved=reserved-?,lifetime_paid=lifetime_paid+?,row_version=row_version+1 WHERE participant_id=? AND reserved>=?');

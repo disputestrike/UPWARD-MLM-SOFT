@@ -141,7 +141,7 @@ function admin_operator_route_allowed($script, $role){
     'support'=>['dashboard.php','readiness.php','orders.php','returns.php','challenges.php','operations.php'],
     'fulfilment'=>['dashboard.php','readiness.php','orders.php','order-entry.php','warehouse.php','returns.php','operations.php'],
     'stockist'=>['dashboard.php','readiness.php','orders.php','warehouse.php','operations.php'],
-    'finance'=>['dashboard.php','readiness.php','finance.php','financial-actions.php','manual-payments.php','manual-proof.php','returns.php','reconciliation.php','compensation.php','payouts.php','orders.php','growth.php','operations.php'],
+    'finance'=>['dashboard.php','readiness.php','finance.php','financial-actions.php','manual-payments.php','manual-proof.php','returns.php','reconciliation.php','compensation.php','payouts.php','orders.php','growth.php','operations.php','scheduled-jobs.php'],
     'marketing'=>['dashboard.php','readiness.php','crm.php','challenges.php','growth.php','press.php'],
   ];
   foreach (admin_modules() as $module) {
@@ -195,6 +195,7 @@ function a_nav_sections(){
     'Overview' => [
       'Dashboard'     => ['/m/admin/dashboard.php',     'dashboard'],
       'Release readiness' => ['/m/admin/readiness.php',  'readiness'],
+      'Scheduled jobs' => ['/m/admin/scheduled-jobs.php', 'scheduled-jobs'],
     ],
     'Orders' => [
       'Orders'        => ['/m/admin/orders.php',        'orders'],

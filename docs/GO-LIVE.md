@@ -187,7 +187,7 @@ Still not built: French emails and site for Togo, Benin and Côte d'Ivoire; SMS/
   approves and posts it.
 
 ## Owner decisions still open (the software works either way; say which)
-0. **Legacy wallet balances** (219 partners, ₦2,306 payout-type and ₦10,001,354 registration-type, of which one anomaly): honour, convert or write off. Statements show the old value with "under review" until you decide.
+0. **Legacy wallet balances: DECIDED 2026-10-18 by the owner: everything earned under the original plan has been paid.** Partners see their old history (Statements > Your history from the original software) marked as paid in full; the closing wallet values stay visible to the office only (Admin > Brand Partners > View as). **Old PV** (recommended 2026-10-18, and how the software works today; the owner confirms): old PV stays in the history but does not count toward new pay, because it was already paid under the old plan; the team, member ID and title carry over, and pay starts once a partner is active on the new plan (50 PV in a 28-day cycle).
 0b. **Fast Start, mentorship and plan numbers**: the engine pays Fast Start at 20% of pack PV and one mentorship generation at 20% of that; docs/COMPENSATION-PLAN-V2.md still describes 15% and three levels. The engine's numbers are what the Business Center shows; confirm them or change the plan editor.
 0c. **US sales tax**: nothing is charged until `TAX_STATE`/`TAX_RATE` are set. Texas exempts labelled dietary supplements; confirm with your adviser, including other states where sales reach the economic-nexus threshold.
 0d. **Nigeria prices** show ex-VAT with "plus 7.5% VAT at checkout"; say if you want VAT-inclusive prices instead.

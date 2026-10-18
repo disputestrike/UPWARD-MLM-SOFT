@@ -26,7 +26,7 @@ if (isset($_GET['csv'])) {
             $rows[] = [backoffice_stream_label((string)$line['bonus_type']), (int)$line['bonus_level'], (string)$line['source_participant_id'], (float)$line['base_amount'],
                 (float)$line['rate'], (float)$line['gross_amount'], (float)$line['reversed_amount'], (string)$line['status'], round((float)$line['gross_amount'] * (float)$money['rate'], 2)];
         }
-        backoffice_csv_send('upward-week-'.substr((string)$detail['period']['ends_at'], 0, 10).'-'.$memberId.'.csv',
+        backoffice_csv_send('upward-week-'.comp_week_day((string)$detail['period']['ends_at'], true, 'Y-m-d').'-'.$memberId.'.csv',
             ['stream', 'level', 'from', 'base_points', 'rate', 'points', 'clawed_back_points', 'status', 'local_'.$money['currency']], $rows);
     }
     if (!$error) {
@@ -50,7 +50,7 @@ echo backoffice_styles();
 
   <?php if ($detail): $period = $detail['period']; $sum = 0.0; $back = 0.0; foreach ($detail['lines'] as $line) { $sum += (float)$line['gross_amount']; $back += (float)$line['reversed_amount']; } ?>
     <section class="bo-card" aria-labelledby="week-h">
-      <h2 id="week-h">Week <?= esc(backoffice_date((string)$period['starts_at'])) ?> &ndash; <?= esc(backoffice_date(date('Y-m-d H:i:s', strtotime((string)$period['ends_at']) - 1))) ?></h2>
+      <h2 id="week-h">Week <?= esc(comp_week_day((string)$period['starts_at'], false)) ?> &ndash; <?= esc(comp_week_day((string)$period['ends_at'], true)) ?></h2>
       <div class="bo-btns bo-noprint" style="margin-bottom:10px"><a class="btn btn-out bo-sm" href="/m/business-statements.php">All weeks</a><a class="btn btn-out bo-sm" href="/m/business-statements.php?week=<?= esc(rawurlencode((string)$period['period_ref'])) ?>&amp;csv=1">Download this week</a></div>
       <?php if (!$detail['lines']): ?><p class="bo-empty">You had no pay lines in this week.</p>
       <?php else: ?>
@@ -77,7 +77,7 @@ echo backoffice_styles();
     <?php else: ?>
       <table class="bo-table"><thead><tr><th>Week ending</th><th>Streams</th><th class="bo-r">Net points</th><th class="bo-r"><?= esc($money['currency']) ?></th><th>Status</th></tr></thead><tbody>
       <?php foreach ($weeks as $week): ?>
-        <tr><td data-label="Week ending"><a href="/m/business-statements.php?week=<?= esc(rawurlencode((string)$week['period_ref'])) ?>"><?= esc(backoffice_date(date('Y-m-d H:i:s', strtotime((string)$week['ends_at']) - 1))) ?></a></td>
+        <tr><td data-label="Week ending"><a href="/m/business-statements.php?week=<?= esc(rawurlencode((string)$week['period_ref'])) ?>"><?= esc(comp_week_day((string)$week['ends_at'], true)) ?></a></td>
           <td data-label="Streams" class="bo-full"><div class="bo-chips"><?php foreach ($week['streams'] as $stream => $amount): if ((float)$amount == 0.0) continue; ?><span><?= esc(backoffice_stream_label((string)$stream)) ?> <?= esc(backoffice_points((float)$amount)) ?></span><?php endforeach; ?><?php if ((float)$week['clawback'] > 0): ?><span>Clawback &minus;<?= esc(backoffice_points((float)$week['clawback'])) ?></span><?php endif; ?></div></td>
           <td data-label="Net points" class="bo-r"><?= esc(backoffice_points((float)$week['net'])) ?></td>
           <td data-label="<?= esc($money['currency']) ?>" class="bo-r"><?= esc($local((float)$week['net'])) ?></td>
@@ -88,15 +88,14 @@ echo backoffice_styles();
     <?php endif; ?>
   </section>
 
-  <section class="bo-card" id="legacy" aria-labelledby="legacy-h"><h2 id="legacy-h">Preserved record from the original software</h2>
+  <section class="bo-card" id="legacy" aria-labelledby="legacy-h"><h2 id="legacy-h">Your history from the original software</h2>
     <?php if (!$legacy['balance'] && !$legacy['entries']): ?><p class="bo-empty">There is no preserved record for your member ID.</p>
     <?php else: ?>
-      <?php if ($legacy['balance']): ?><div class="bo-kv"><span>Original payout wallet value</span><b><?= esc(money((float)$legacy['balance']['amount'])) ?></b></div><?php endif; ?>
-      <p class="bo-muted bo-small">Kept exactly as the original software recorded it, for reconciliation. It is not payout-ready until the office has reconciled it.</p>
+      <p class="bo-muted bo-small">Everything you earned under the original plan has been paid. Your history is kept here exactly as the original software recorded it, so you can see what you earned. Your team, your member ID and your title carried over; new earnings start once you are active on the new plan (the plan page shows how).</p>
       <?php if ($legacy['entries']): ?>
-        <table class="bo-table"><thead><tr><th>Entry</th><th>Status</th><th class="bo-r">Credit</th><th class="bo-r">Debit</th><th class="bo-r">Date</th></tr></thead><tbody>
+        <table class="bo-table"><thead><tr><th>Entry</th><th class="bo-r">Credit</th><th class="bo-r">Debit</th><th class="bo-r">Date</th></tr></thead><tbody>
         <?php foreach ($legacy['entries'] as $entry): ?><tr><td data-label="Entry"><?= esc((string)$entry['entry_type']) ?><?= (string)$entry['transaction_no'] !== '' ? '<br><small>'.esc((string)$entry['transaction_no']).'</small>' : '' ?></td>
-          <td data-label="Status"><span class="bo-pill"><?= esc((string)$entry['legacy_status']) ?></span></td><td data-label="Credit" class="bo-r"><?= esc(money((float)$entry['credit_amount'])) ?></td>
+          <td data-label="Credit" class="bo-r"><?= esc(money((float)$entry['credit_amount'])) ?></td>
           <td data-label="Debit" class="bo-r"><?= esc(money((float)$entry['debit_amount'])) ?></td><td data-label="Date" class="bo-r"><?= esc(backoffice_date((string)$entry['occurred_at'])) ?></td></tr><?php endforeach; ?>
         </tbody></table>
         <?= backoffice_pager($weekRef !== '' ? ['week' => $weekRef] : [], (int)$legacy['page'], (int)$legacy['pages'], '/m/business-statements.php', 'lpage') ?>

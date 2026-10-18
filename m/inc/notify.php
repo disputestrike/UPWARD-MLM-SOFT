@@ -282,7 +282,7 @@ function notify_scan_statements(mysqli $db): int
         $country = notify_partner_country((string)$row['participant_id']);
         $points = (float)$row['gross_points'];
         $paragraphs = [
-            notify_fill('Your statement for the week ending {week} is posted.', ['week' => substr((string)$row['week_ends_at'], 0, 10)]),
+            notify_fill('Your statement for the week ending {week} is posted.', ['week' => comp_week_day((string)$row['week_ends_at'], true)]),
             notify_fill('It shows {points} points, which is {amount} at your country rate. Amounts held for the return period are shown on the statement.', ['points' => rtrim(rtrim(number_format($points, 2), '0'), '.'), 'amount' => notify_partner_money($country, $points)]),
         ];
         if (notify_send((string)$contact['canonical_email'], (string)$contact['display_name'], 'account_statement_posted', 'Your Upward statement is posted',

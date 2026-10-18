@@ -289,6 +289,13 @@ function csv_safe_cell($v){ $t=is_float($v)?number_format($v,2,'.',''):(string)$
 function csv_safe_row(array $row): array { return array_map('csv_safe_cell',$row); }
 function esc($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function money($n){ return '$'.number_format((float)$n, 2); }
+/* A commission week's first or last day as the plan counts it (Monday to Sunday, US Central). Weeks are stored as UTC
+   boundaries, so the end is Monday 05:00 UTC: shown as stored it reads as Monday, the day after the week ended. */
+function comp_week_day(string $boundary, bool $isEnd, string $format = 'j M Y'): string {
+  $ts = strtotime(trim($boundary));
+  if ($boundary === '' || $ts === false) return '';
+  return (new DateTimeImmutable('@'.($isEnd ? $ts - 1 : $ts)))->setTimezone(new DateTimeZone('America/Chicago'))->format($format);
+}
 /* Block throwaway/disposable email domains at signup + capture (anti-fraud, list hygiene). */
 function disposable_email($email){
   $at = strrchr((string)$email, '@'); if ($at === false) return false;

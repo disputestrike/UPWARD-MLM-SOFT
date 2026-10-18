@@ -33,16 +33,21 @@ $addToCart = function(array &$cart, int $id, int $qty) {
   return true;
 };
 
+/* Removing a line or switching Smartship on carries the session token: a link on another site must not change a shopper's
+   bag or start a subscription intent (audit 2026-10-18, gap 14). A plain add-to-bag link needs none. */
+$tokenOk = csrf_ok((string)($_GET['t'] ?? ''));
 if (isset($_GET['remove'])) {
-  $rid = (int)$_GET['remove']; unset($cart[$rid]); unset($_SESSION['msub'][$rid]);
+  $rid = (int)$_GET['remove']; if ($tokenOk) { unset($cart[$rid]); unset($_SESSION['msub'][$rid]); }
 } elseif (isset($_GET['ids'])) {                       // concierge "add routine" (comma list)
   foreach (explode(',', (string)$_GET['ids']) as $i) { $i=(int)$i; if ($i>0) $addToCart($cart, $i, 1); }
 } elseif (isset($_GET['id'])) {
   $i = (int)$_GET['id']; $q = max(1, min(20, (int)($_GET['qty'] ?? 1)));
   if ($i > 0 && $addToCart($cart, $i, $q)) {
     $packLine = product_is_pack(product($i) ?: []);   /* a pack is a one-time order, never Smartship */
-    if (subscriptions_enabled() && isset($_GET['sub']) && !$packLine) { if ($_GET['sub'] === '1') $_SESSION['msub'][$i] = 1; else unset($_SESSION['msub'][$i]); }
-    else unset($_SESSION['msub'][$i]);
+    /* only a request carrying the token changes the line's Smartship choice (on or off); a plain add-to-bag link leaves it
+       as it was. A pack, or a shop with Smartship switched off, is always a one-time line. */
+    if ($packLine || !subscriptions_enabled()) unset($_SESSION['msub'][$i]);
+    elseif (isset($_GET['sub']) && $tokenOk) { if ($_GET['sub'] === '1') $_SESSION['msub'][$i] = 1; else unset($_SESSION['msub'][$i]); }
   }
 }
 

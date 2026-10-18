@@ -357,7 +357,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
     <div class="wrap">
       <div class="sd-head2"><div><p class="eyebrow">From the blog</p><h2 id="stories-h">Straight answers from the people who write the labels.</h2></div><div class="sd-head2-r"><a class="sd-link" href="/m/blog.php">All posts <span aria-hidden="true">&rarr;</span></a></div></div>
       <div class="sd-tiles">
-        <?php foreach ($posts as $post): $img = trim((string)($post['image'] ?? '')); if ($img === '' && trim((string)($post['product_sku'] ?? '')) !== '') foreach (product_lineup() as $e) if ($e['sku'] === $post['product_sku']) { $img = (($__ti = ($__ti ?? -1) + 1) % 2 === 0 ? product_lineup_art($e) : product_lineup_art($e, 'pack')) ?: product_lineup_art($e); break; } ?>
+        <?php foreach ($posts as $post): $img = trim((string)($post['image'] ?? '')); if ($img === '' && trim((string)($post['product_sku'] ?? '')) !== '') foreach (product_lineup() as $e) if ($e['sku'] === $post['product_sku']) { $img = (($__tileN = ($__tileN ?? -1) + 1) % 2 === 0 ? product_lineup_art($e) : product_lineup_art($e, 'pack')) ?: product_lineup_art($e);   /* not $__ti: header.php holds the tick icon in that name */ break; } ?>
         <a class="sd-tile" href="/m/blog.php?post=<?= esc(rawurlencode((string)$post['slug'])) ?>"><?php if ($img !== ''): ?><img src="<?= esc($img) ?>" alt="" width="600" height="600" loading="lazy"><?php endif; ?><span><small><?= esc(content_blog_categories()[(string)($post['category'] ?? '')] ?? 'Upward') ?></small><b><?= esc((string)$post['title']) ?></b></span></a>
         <?php endforeach; ?>
       </div>

@@ -12,7 +12,7 @@ permissions:
 jobs:
   lint-and-unit:
     runs-on: ubuntu-latest
-    container: php:8.4-cli
+    container: php:8.5-cli   # the version production runs (Dockerfile: php:8.5-apache)
     steps:
       - uses: actions/checkout@v4
       - name: Install production PHP extensions

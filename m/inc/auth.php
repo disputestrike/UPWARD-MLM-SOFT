@@ -38,9 +38,25 @@ function current_user(){
   $st = mysqli_prepare($l, "select * from guest_registration where user_id=? limit 1");
   mysqli_stmt_bind_param($st, 's', $id); mysqli_stmt_execute($st);
   $u = mysqli_fetch_assoc(mysqli_stmt_get_result($st)) ?: null;
+  if ($u && !auth_session_password_current($u)) { auth_logout(); $u = null; }   /* the password changed since this session signed in */
   return $u;
 }
 function logged_in(){ return current_user() !== null; }
+/* An email address proves who owns the orders placed under it only after its owner opened the verification link: anyone
+   can register an account with someone else's address, so an unverified match must not reveal a guest's orders, address
+   or phone (audit 2026-10-18, gap 4). Orders placed while signed in still match by user id. */
+function customer_email_verified(string $email): bool {
+  static $seen = [];
+  $email = strtolower(trim($email));
+  if ($email === '') return false;
+  if (array_key_exists($email, $seen)) return $seen[$email];
+  $l = db(); if (!$l) return false;
+  $st = mysqli_prepare($l, "SELECT verified FROM m_email_verify WHERE email=? LIMIT 1");
+  if (!$st) return $seen[$email] = false;
+  mysqli_stmt_bind_param($st, 's', $email); mysqli_stmt_execute($st);
+  $row = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
+  return $seen[$email] = ($row && (int)$row['verified'] === 1);
+}
 function require_login($next=''){ if(!logged_in()){ $q=$next?('?next='.urlencode($next)):''; header('Location: /m/login.php'.$q); exit; } }
 
 /* Mirror both the new (m_*) and legacy session keys so the rest of the app
@@ -57,6 +73,31 @@ function _auth_set_session($row){
   $_SESSION['rates']         = 1;
   $_SESSION['login_time']    = time();
   $_SESSION['m_last_seen']   = time();
+  $hash = array_key_exists('password', $row) ? (string)$row['password'] : auth_password_hash_for((string)$row['user_id']);
+  $_SESSION['m_pwfp']        = auth_password_fingerprint($hash);
+}
+
+/* A session remembers a fingerprint of the password it signed in with. When the password changes (a reset, a change in
+   the account), every other session's fingerprint stops matching and that session is signed out on its next request
+   (audit 2026-10-18, gap 10). The fingerprint is a hash of the stored hash, never the password. */
+function auth_password_fingerprint(string $storedHash): string {
+  return substr(hash('sha256', 'upward-session|'.$storedHash), 0, 24);
+}
+function auth_session_password_current(array $user): bool {
+  $fp = auth_password_fingerprint((string)($user['password'] ?? ''));
+  /* a session from before this check has no fingerprint: it signs in once more, rather than adopting whatever password is
+     current (a stolen old session would otherwise survive a reset) */
+  if (!isset($_SESSION['m_pwfp'])) return false;
+  return hash_equals((string)$_SESSION['m_pwfp'], $fp);
+}
+function auth_password_hash_for(string $userId): string {
+  if ($userId === '') return '';
+  $l = db(); if (!$l) return '';
+  $st = mysqli_prepare($l, "select password from guest_registration where user_id=? limit 1");
+  if (!$st) return '';
+  mysqli_stmt_bind_param($st, 's', $userId); mysqli_stmt_execute($st);
+  $r = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
+  return (string)($r['password'] ?? '');
 }
 
 /* Authenticate by email / username / user_id + password. Returns [bool ok, string msg]. */

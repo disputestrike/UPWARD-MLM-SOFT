@@ -181,9 +181,20 @@ function invoice_admin_session_ok(): bool
     return true;
 }
 
+function invoice_operator_role_allowed(string $role): bool
+{
+    if ($role === 'legacy') return true;   /* the single shared admin login (no named operators) is the full admin */
+    return function_exists('admin_operator_route_allowed') && admin_operator_route_allowed('orders.php', $role);
+}
+
 function invoice_order_allowed(array $order): bool
 {
-    $operator = invoice_admin_session_ok() ? ((function_exists('admin_operator_id') ? admin_operator_id() : '') ?: 'admin') : '';
+    /* a signed-in operator sees a customer's invoice only when their role may open the orders page: a viewer or a marketing
+       operator is refused there and must be refused here too (audit 2026-10-18, gap 9) */
+    $operator = '';
+    if (invoice_admin_session_ok() && invoice_operator_role_allowed(function_exists('admin_operator_role') ? admin_operator_role() : 'legacy')) {
+        $operator = (function_exists('admin_operator_id') ? admin_operator_id() : '') ?: 'admin';
+    }
     $cu = function_exists('current_user') ? current_user() : null;
     $person = function_exists('business_current_person') ? business_current_person() : null;
     return invoice_order_access_allowed($order, $cu, $person, $operator);
@@ -193,7 +204,8 @@ function invoice_order_access_allowed(array $order, ?array $customer = null, ?ar
 {
     if (trim($operator) !== '') return true;
     if ($customer && (string)($order['user_id'] ?? '') !== '' && hash_equals((string)$order['user_id'], (string)($customer['user_id'] ?? ''))) return true;
-    if ($customer && (string)($order['email'] ?? '') !== '' && strcasecmp((string)$order['email'], (string)($customer['email'] ?? '')) === 0) return true;
+    if ($customer && (string)($order['email'] ?? '') !== '' && strcasecmp((string)$order['email'], (string)($customer['email'] ?? '')) === 0
+        && function_exists('customer_email_verified') && customer_email_verified((string)$customer['email'])) return true;   /* by email only once verified */
     if (!$businessPerson) return false;
     if ((string)($businessPerson['legacy_distributor_id'] ?? '') !== '' && hash_equals((string)$order['user_id'], (string)$businessPerson['legacy_distributor_id'])) return true;
     return (string)($businessPerson['person_ref'] ?? '') !== '' && hash_equals((string)($order['purchaser_person_ref'] ?? ''), (string)$businessPerson['person_ref']);

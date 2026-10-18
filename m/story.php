@@ -83,7 +83,6 @@ if ($story): ?>
   <div class="mk-acts" style="margin-top:32px"><a class="btn" href="/m/shop.php">Shop the line</a><a class="btn btn-out" href="/m/brand-partners.php">Become a Brand Partner</a></div>
 </div></section>
 <?php endif; ?>
-<?php require_once __DIR__.'/inc/footer.php'; ?>
 <style>
 .story-values{counter-reset:v;list-style:none;margin:0;padding:0;display:grid;gap:14px}
 .story-values li{position:relative;padding:16px 18px 16px 62px;background:var(--paper);border:1px solid var(--line);border-radius:14px;line-height:1.55;color:var(--muted)}
@@ -94,3 +93,4 @@ if ($story): ?>
 .story-steps li{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px}.story-steps b{display:block;font-family:var(--font-display);font-weight:600;font-size:1.05rem;margin-bottom:4px}.story-steps span{font-size:.9rem;color:var(--muted);line-height:1.5}
 @media(max-width:900px){.story-steps{grid-template-columns:1fr 1fr}}@media(max-width:520px){.story-steps{grid-template-columns:1fr}}
 </style>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

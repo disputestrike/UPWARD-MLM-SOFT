@@ -12,7 +12,7 @@ if ($ref && $l) {
   mysqli_stmt_bind_param($st, 's', $ref); mysqli_stmt_execute($st);
   $order = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
 }
-$own = $order && ((string)$order['user_id'] === (string)($cu['user_id'] ?? '') || strcasecmp((string)$order['email'], (string)($cu['email'] ?? '')) === 0);
+$own = $order && (((string)$order['user_id'] !== '' && (string)$order['user_id'] === (string)($cu['user_id'] ?? '')) || (strcasecmp((string)$order['email'], (string)($cu['email'] ?? '')) === 0 && customer_email_verified((string)($cu['email'] ?? ''))));
 if ($own) {
   $q = mysqli_query($l, "select product_id,qty,is_sub from m_order_items where order_id=".(int)$order['id']);
   while ($r = mysqli_fetch_assoc($q)) {

@@ -54,7 +54,7 @@ if ($ol) {
     $st = mysqli_prepare($ol, "select ref,total,currency,status,created_at,is_subscription from m_orders where user_id=? order by id desc limit 8");
     if ($st) { mysqli_stmt_bind_param($st, 's', $uid); mysqli_stmt_execute($st); $res = mysqli_stmt_get_result($st); while ($r = mysqli_fetch_assoc($res)) $recentOrders[] = $r; }
   }
-  if (!$recentOrders && !empty($cu['email'])) {
+  if (!$recentOrders && !empty($cu['email']) && customer_email_verified((string)$cu['email'])) {   /* guest orders by email only once the email is verified */
     $em = (string)$cu['email'];
     $st = mysqli_prepare($ol, "select ref,total,currency,status,created_at,is_subscription from m_orders where email=? order by id desc limit 8");
     if ($st) { mysqli_stmt_bind_param($st, 's', $em); mysqli_stmt_execute($st); $res = mysqli_stmt_get_result($st); while ($r = mysqli_fetch_assoc($res)) $recentOrders[] = $r; }

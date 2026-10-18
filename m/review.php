@@ -37,7 +37,10 @@ if ($p && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $l = db();
     /* Verified buyer = this email has at least one PAID order (a reservation anyone can place does not count). */
     $verified = 0;
-    if ($l) {
+    /* "verified buyer" only for a signed-in customer writing under their own, verified email: the email in the form is
+       typed by the visitor, so on its own it proves nothing (audit 2026-10-18, gap 4) */
+    $ownEmail = $cu ? strtolower(trim((string)($cu['email'] ?? ''))) : '';
+    if ($l && $ownEmail !== '' && hash_equals($ownEmail, (string)$vEmail) && customer_email_verified($ownEmail)) {
       $vs = mysqli_prepare($l, "select 1 from m_orders where email=? and payment_status='captured' limit 1");
       if ($vs) { mysqli_stmt_bind_param($vs, 's', $vEmail); mysqli_stmt_execute($vs);
         if (mysqli_fetch_row(mysqli_stmt_get_result($vs))) $verified = 1; }

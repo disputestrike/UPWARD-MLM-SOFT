@@ -791,9 +791,7 @@ function compensation_v2_apply_effects(mysqli $db, string $periodRef, string $op
                 if (!$d->execute()) throw new RuntimeException('effect_deferral_create_failed');
                 break;
             case 'deferral_consume':
-                $d = $db->prepare("UPDATE m_comp_deferrals SET remaining_amount=GREATEST(0,remaining_amount-?),status=IF(remaining_amount-?<=0.004,'paid','open'),last_period_ref=? WHERE deferral_ref=? AND status='open'");
-                $d->bind_param('ddss', $p['amount'], $p['amount'], $periodRef, $p['deferral_ref']);
-                if (!$d->execute() || $d->affected_rows !== 1) throw new RuntimeException('effect_deferral_consume_failed');
+                comp_deferral_consume_tx($db, (string)$p['deferral_ref'], (float)$p['amount'], (string)$periodRef);
                 break;
             case 'clawback_create':
                 $c = $db->prepare("INSERT IGNORE INTO m_comp_clawbacks (clawback_ref,participant_id,source_type,source_award_ref,source_event_ref,amount,expires_at,created_period_ref) VALUES (?,?,'refund',?,?,?,?,?)");
@@ -801,9 +799,7 @@ function compensation_v2_apply_effects(mysqli $db, string $periodRef, string $op
                 if (!$c->execute()) throw new RuntimeException('effect_clawback_create_failed');
                 break;
             case 'clawback_recover':
-                $c = $db->prepare("UPDATE m_comp_clawbacks SET recovered=LEAST(amount,recovered+?),status=IF(amount-(recovered+?)<=0.004,'recovered','open') WHERE clawback_ref=? AND status='open'");
-                $c->bind_param('dds', $p['amount'], $p['amount'], $p['clawback_ref']);
-                if (!$c->execute() || $c->affected_rows !== 1) throw new RuntimeException('effect_clawback_recover_failed');
+                comp_clawback_recover_tx($db, (string)$p['clawback_ref'], (float)$p['amount']);
                 break;
             case 'clawback_expire':
                 $c = $db->prepare("UPDATE m_comp_clawbacks SET status='expired' WHERE clawback_ref=? AND status='open'");
@@ -935,4 +931,23 @@ function compensation_v2_activity_reminders(mysqli $db, ?int $now = null): int
         if (mail_enqueue((string)$contacts[$id]['canonical_email'], $name, 'account_activity_reminder', 'Your Upward activity: '.(int)$st['days_left'].' days left', $html, $key)) $sent++;
     }
     return $sent;
+}
+
+
+/* A partial payment of a deferred rank award and a partial recovery of a clawback (weekly close effects): the rest stays open. */
+function comp_deferral_consume_tx(mysqli $db, string $deferralRef, float $amount, string $periodRef): void
+{
+    /* status first: MySQL applies a single-table SET list left to right, so a status written after the amount would read the
+       NEW amount and close a half-paid deferral (audit 2026-10-18; tests/compensation_partial_effects_integration_test.php) */
+    $d = $db->prepare("UPDATE m_comp_deferrals SET status=IF(remaining_amount-?<=0.004,'paid','open'),remaining_amount=GREATEST(0,remaining_amount-?),last_period_ref=? WHERE deferral_ref=? AND status='open'");
+    $d->bind_param('ddss', $amount, $amount, $periodRef, $deferralRef);
+    if (!$d->execute() || $d->affected_rows !== 1) throw new RuntimeException('effect_deferral_consume_failed');
+}
+
+function comp_clawback_recover_tx(mysqli $db, string $clawbackRef, float $amount): void
+{
+    /* status first, for the same reason: it must compare against what was recovered BEFORE this recovery */
+    $c = $db->prepare("UPDATE m_comp_clawbacks SET status=IF(amount-(recovered+?)<=0.004,'recovered','open'),recovered=LEAST(amount,recovered+?) WHERE clawback_ref=? AND status='open'");
+    $c->bind_param('dds', $amount, $amount, $clawbackRef);
+    if (!$c->execute() || $c->affected_rows !== 1) throw new RuntimeException('effect_clawback_recover_failed');
 }

@@ -12,6 +12,17 @@ declare(strict_types=1);
 if (getenv('APP_ENV') === 'production') { fwrite(STDERR, "Refused in production.\n"); exit(1); }
 $base = rtrim($argv[1] ?? 'http://localhost:8080', '/');
 
+/* The error log is the other half of the check: an error PHP logs without showing (a fatal after output started, a
+   warning) is still a broken page. Count m_errors before and after the crawl; any new row fails it. */
+$errorsDb = null;
+if (is_file(__DIR__.'/../m/inc/lib.php')) { @require_once __DIR__.'/../m/inc/lib.php'; $errorsDb = function_exists('db') ? db() : null; }
+$errorCount = static function () use ($errorsDb): ?int {
+    if (!$errorsDb) return null;
+    $q = @mysqli_query($errorsDb, 'SELECT COUNT(*) FROM m_errors');
+    return $q ? (int)mysqli_fetch_row($q)[0] : null;
+};
+$errorsBefore = $errorCount();
+
 function crawl_get(string $url, string $jar, ?array $post = null): array
 {
     $ch = curl_init($url);
@@ -46,6 +57,8 @@ $check = static function (string $who, string $jar, string $path, array $okStatu
     /* PHP's own error lines carry a file and a line number; a label that says "Notice:" does not */
     elseif (preg_match('/((?:Fatal error|Parse error|Warning|Notice|Deprecated): .{0,300}? in \/[^ ]+ on line \d+|Uncaught [A-Z][A-Za-z]*(?:Error|Exception)|Stack trace:)/', $body, $m)) $bad = 'page shows "'.substr($m[1], 0, 80).'"';
     elseif ($status === 200 && stripos($body, '</html>') === false && stripos($body, 'text/csv') === false && strlen($body) < 40) $bad = 'empty page';
+    /* a full HTML page that stops before </html> died part-way: a fatal error after output started, which display_errors=Off hides */
+    elseif ($status === 200 && preg_match('/<!doctype html|<html[\s>]/i', substr($body, 0, 600)) && stripos(substr(rtrim($body), -600), '</html>') === false) $bad = 'page cut short (no </html>)';
     if ($bad !== '') $problems[] = sprintf('%-9s %-48s %s', $who, $path, $bad);
 };
 
@@ -116,5 +129,13 @@ foreach (['/m/admin/report.php?type=sales-day', '/m/admin/report.php?type=commis
 if (preg_match('/stockist-view\.php\?id=([A-Za-z0-9_-]+)/', $stockistList, $sm)) $check('admin', $jars['admin'], '/m/admin/stockist-view.php?id='.$sm[1]);
 
 echo "\nchecked {$checked} pages\n";
+$errorsAfter = $errorCount();
+if ($errorsBefore !== null && $errorsAfter !== null && $errorsAfter > $errorsBefore) {
+    $newErrors = $errorsAfter - $errorsBefore;
+    $q = @mysqli_query($errorsDb, 'SELECT url, LEFT(message, 160) AS message FROM m_errors ORDER BY id DESC LIMIT '.min($newErrors, 10));
+    while ($q && ($row = mysqli_fetch_assoc($q))) $problems[] = sprintf('%-9s %-48s %s', 'logged', (string)$row['url'], 'error log: '.str_replace(["\r", "\n"], ' ', (string)$row['message']));
+    $problems[] = sprintf('%-9s %-48s %s', 'logged', '', $newErrors.' new error(s) written to m_errors during the crawl');
+}
+if ($errorsBefore === null) echo "(error log not checked: no database reachable from this shell)\n";
 if ($problems) { echo count($problems)." problem(s):\n".implode("\n", $problems)."\n"; exit(1); }
 echo "no problems found\n";

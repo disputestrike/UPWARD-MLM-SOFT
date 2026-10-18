@@ -46,6 +46,15 @@ function paystack_unavailable_reason(): string
 
 function paystack_ready(): bool { return paystack_unavailable_reason() === ''; }
 
+/* Whether a Smartship started in this country renews by itself. Only a card saved with Paystack can be charged again
+   without the customer; elsewhere (PayPal, bank transfer) each renewal is reserved and the customer is emailed how to pay
+   it, so no page may promise them an automatic card charge (audit 2026-10-18, gap 5). */
+function smartship_renews_by_saved_card(array $country): bool
+{
+    $currency = strtoupper(trim((string)($country['currency'] ?? '')));
+    return $currency !== '' && paystack_ready() && in_array($currency, paystack_currencies(), true);
+}
+
 /* Currencies the admin allows for Paystack. Paystack only charges currencies enabled on the
    merchant account, so the owner lists them in Payment settings. */
 function paystack_currencies(): array

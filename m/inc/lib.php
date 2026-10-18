@@ -217,7 +217,12 @@ function ops_alert(string $subject, string $body): bool {
     $to = function_exists('ops_value') ? ops_value('OWNER_ALERT_EMAIL') : '';
     if ($to === '' && function_exists('company_setting')) $to = (string)company_setting('support_email');
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
-    if (!rate_limit('ops-alert:'.substr(hash('sha256', $subject), 0, 24), 1, 3600)) return false;
+    $alertKey = 'ops-alert:'.substr(hash('sha256', $subject), 0, 24);
+    /* read before writing: during an error storm every failing request lands here, and a write on this one row each time
+       made all of them queue behind each other (seen in the 2026-10-18 load test). Once this hour's email is queued,
+       later errors stop at a plain read that takes no lock. */
+    if (rate_limit_blocked($alertKey, 1)) return false;
+    if (!rate_limit($alertKey, 1, 3600)) return false;
     @include_once __DIR__.'/mailer.php';
     if (!function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
     $html = email_layout($subject, '<p style="white-space:pre-wrap">'.esc($body).'</p>', null);
@@ -298,6 +303,18 @@ function disposable_email($email){
    true) if the DB is unavailable, so a DB blip never locks out real users. */
 function rate_key($scope){
   return substr($scope.':'.client_ip(), 0, 160);
+}
+/* True when $key has already used its $max hits in the current window. A plain read, no write and no lock: callers
+   on hot paths check this first and only call rate_limit() when the action might still be allowed. */
+function rate_limit_blocked($key, $max=10): bool {
+  $l = db(); if (!$l) return false;
+  $st = mysqli_prepare($l, "SELECT hits FROM m_rate WHERE rkey=? AND reset_at>=NOW() LIMIT 1");
+  if (!$st) return false;
+  $k = substr((string)$key, 0, 160);
+  mysqli_stmt_bind_param($st, 's', $k);
+  if (!mysqli_stmt_execute($st)) return false;
+  $row = mysqli_fetch_row(mysqli_stmt_get_result($st));
+  return $row !== null && (int)$row[0] >= (int)$max;
 }
 function rate_limit($key, $max=10, $window=900){
   $l = db(); if (!$l) return !app_is_production();

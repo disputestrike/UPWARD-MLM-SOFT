@@ -17,7 +17,7 @@ if ($ref && $l) {
 }
 $custId = (string)($cu['user_id'] ?? ''); $custEmail = (string)($cu['email'] ?? ''); $partnerId = (string)($bp['legacy_distributor_id'] ?? '');
 $own = $order && (($custId !== '' && (string)$order['user_id'] === $custId)
-    || ($custEmail !== '' && strcasecmp((string)$order['email'], $custEmail) === 0)
+    || ($custEmail !== '' && strcasecmp((string)$order['email'], $custEmail) === 0 && customer_email_verified($custEmail))
     || ($partnerId !== '' && (string)$order['user_id'] === $partnerId));
 if (!$order || !$own) {
   require_once __DIR__.'/inc/header.php';

@@ -99,7 +99,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       else { $__ing = array_values(array_filter(product_key_ingredients((string)($p['description'] ?? ''), 8), static fn($x) => $x[1] !== ''));
       if (count($__ing) >= 2): ?><ul class="pd-ing" aria-label="Key ingredients"><?php foreach (array_slice($__ing, 0, 4) as [$__in, $__id]): ?><li><b><?= esc($__in) ?></b><span><?= esc($__id) ?></span></li><?php endforeach; ?></ul><?php endif; } ?>
       <?php $__lead = product_summary($p); if ($__lead !== ""): ?><p class="pd-lead"><?= esc($__lead) ?></p><?php endif; ?>
-      <form action="/m/add.php" method="get" class="buybox" id="buyForm">
+      <form action="/m/add.php" method="get" class="buybox" id="buyForm"><input type="hidden" name="t" value="<?= esc(csrf_token()) ?>">
         <input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>">
         <?php $stk=(int)($p['qty'] ?? 0); $__sub = subscriptions_enabled() && !$isPack;
         /* the supply ladder: one, two or three bottles. The routine tiers price the one-time rungs (two or more units in the

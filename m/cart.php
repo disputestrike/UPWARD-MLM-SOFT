@@ -36,7 +36,7 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
         <a class="ci" href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><?= $img ? '<img src="'.esc($img).'" alt="">' : pbottle($p['product_name'], ptint($p['product_id'])) ?></a>
         <div><a href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><div class="nm"><?= esc($p['product_name']) ?></div></a><div style="color:var(--gray);font-size:.82rem">Qty <?= (int)$it['qty'] ?> &middot; <?= $m($it['price']) ?> each<?= !empty($it['is_pack']) ? ' &middot; Pack' : '' ?></div><?php if($it['sub']): ?><div style="margin-top:.3rem"><span class="subtag">↻ Smartship<?= $smartshipPercent > 0 ? ' · save '.esc(number_format($smartshipPercent, 0)).'%' : '' ?></span></div><?php endif; ?></div>
         <div class="pr"><?= $m($it['line']) ?></div>
-        <a href="/m/add.php?remove=<?= (int)$p['product_id'] ?>" title="Remove" aria-label="Remove <?= esc($p['product_name']) ?>" style="color:var(--gray);font-weight:700">✕</a>
+        <a href="/m/add.php?remove=<?= (int)$p['product_id'] ?>&amp;t=<?= esc(csrf_token()) ?>" title="Remove" aria-label="Remove <?= esc($p['product_name']) ?>" style="color:var(--gray);font-weight:700">✕</a>
       </div>
       <?php } ?>
     </div>

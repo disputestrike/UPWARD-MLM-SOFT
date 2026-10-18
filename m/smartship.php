@@ -9,6 +9,9 @@ $pct = function_exists('subscription_discount_percent') ? subscription_discount_
 $pctText = $pct ? rtrim(rtrim(number_format((float)$pct, 1), '0'), '.') : '';
 $on = subscriptions_enabled();
 $mb = function_exists('money_back_line') ? money_back_line() : '';
+@include_once __DIR__.'/inc/paystack.php';
+/* the wording follows what renewal really does in this visitor's country (gap 5) */
+$cardRenews = function_exists('smartship_renews_by_saved_card') && function_exists('country_current') && smartship_renews_by_saved_card(country_current());
 $ACTIVE = '';
 $PTITLE = 'Smartship: save on every delivery';
 $PDESC = 'Smartship delivers your bottle every 30 days at '.($pctText !== '' ? $pctText.'% off' : 'a saving').', with a reminder before each delivery and the freedom to pause, skip or cancel online any time.';
@@ -29,13 +32,14 @@ require_once __DIR__.'/inc/header.php';
     <li><b>Pick your bottle.</b> Each one does one job; the quiz finds yours in sixty seconds.</li>
     <li><b>Choose your supply.</b> One, two or three bottles; the price for each is shown before you add it.</li>
     <li><b>Leave Smartship selected.</b> It is the first option on the product page, with the saving shown.</li>
-    <li><b>Check out once.</b> Your card is charged each time a delivery ships, at the Smartship price.</li>
+    <li><b>Check out once.</b> <?= $cardRenews ? 'Pay by card while signed in and your card is charged each time a delivery ships, at the Smartship price. Pay any other way and we email you the order and how to pay it before each delivery.' : 'Before each delivery we email you the order and how to pay it, at the Smartship price. It ships once it is paid.' ?></li>
     <li><b>Manage it from your account.</b> <a href="/m/subscription.php">Your Smartship page</a> lists every delivery with pause, skip and cancel.</li>
   </ol>
   <h2 class="h2" style="margin:40px 0 14px">Questions</h2>
   <details class="faq-item"><summary>Do I save on every order or just the first?</summary><div class="faq-answer"><p>Every order, for as long as the Smartship stays active.</p></div></details>
   <details class="faq-item"><summary>Can I change the bottle?</summary><div class="faq-answer"><p>Yes. Cancel the one you have and start another from its product page, or email us and we will swap it for you.</p></div></details>
-  <details class="faq-item"><summary>When is my card charged?</summary><div class="faq-answer"><p>On the day each delivery ships, at the Smartship price shown on your account. The reminder email arrives before that.</p></div></details>
+  <?php if ($cardRenews): ?><details class="faq-item"><summary>When is my card charged?</summary><div class="faq-answer"><p>If you paid by card while signed in, on the day each delivery ships, at the Smartship price shown on your account; the reminder email arrives before that. If you paid another way, or as a guest, we email you the order and how to pay it a few days before each delivery.</p></div></details>
+  <?php else: ?><details class="faq-item"><summary>How do I pay for each delivery?</summary><div class="faq-answer"><p>A few days before each delivery we email you the order at the Smartship price and how to pay it. Nothing is charged automatically, and the delivery ships once it is paid.</p></div></details><?php endif; ?>
   <details class="faq-item"><summary>What if I want to stop?</summary><div class="faq-answer"><p>Cancel from your account any time. Deliveries already shipped follow the <a href="/m/legal.php?doc=returns">returns and guarantee policy</a>.</p></div></details>
   <div class="mk-acts" style="margin-top:30px"><a class="btn" href="/m/shop.php">Pick your bottle</a><a class="btn btn-out" href="/m/quiz.php">Find your bottle in 60 seconds</a></div>
 </div></section>

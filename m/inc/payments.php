@@ -284,6 +284,18 @@ function payment_intent_fail(string $intentRef, string $failureCode): void {
   }
 }
 
+/* The intent lookup that tells a failed query from a missing row: ['ok' => false] when the query could not run, else
+   ['ok' => true, 'row' => the intent or null]. A webhook must not treat "could not look" as "no such order". */
+function payment_intent_lookup(mysqli $db, string $providerOrderId, string $provider='paypal'): array {
+  $stmt = mysqli_prepare($db, "SELECT * FROM m_payment_intents WHERE provider=? AND provider_order_id=? LIMIT 1");
+  if (!$stmt) return ['ok'=>false, 'row'=>null];
+  mysqli_stmt_bind_param($stmt, 'ss', $provider, $providerOrderId);
+  if (!mysqli_stmt_execute($stmt)) return ['ok'=>false, 'row'=>null];
+  $result = mysqli_stmt_get_result($stmt);
+  if ($result === false) return ['ok'=>false, 'row'=>null];
+  return ['ok'=>true, 'row'=>(mysqli_fetch_assoc($result) ?: null)];
+}
+
 function payment_intent_load(mysqli $db, string $providerOrderId, bool $forUpdate=false, string $provider='paypal'): ?array {
   $sql = "SELECT * FROM m_payment_intents WHERE provider=? AND provider_order_id=? LIMIT 1";
   if ($forUpdate) $sql .= ' FOR UPDATE';
@@ -518,6 +530,18 @@ function payment_intent_settle_tx(mysqli $db, array $intent, array $payment): ar
   return ['order'=>$order, 'order_input'=>$orderInput, 'cart'=>$cart, 'customer'=>$customer];
 }
 
+/* Side effects after a refund commits (audit 2026-10-18, gap 6). A full refund reverses the order's affiliate commission
+   (its own ledger, m_partner_ledger, separate from the MLM volume the refund projection already reversed). It runs after
+   the commit because commission_reverse() opens its own transaction, which inside the refund's would commit it early.
+   Idempotent: a replayed refund event cannot reverse twice. A partial refund leaves the commission as earned. */
+function payment_after_refund(string $orderRef, bool $isFull): void {
+  if (!$isFull || $orderRef === '') return;
+  @include_once __DIR__.'/commission.php';
+  if (!function_exists('commission_reverse')) return;
+  try { commission_reverse($orderRef); }
+  catch (Throwable $e) { error_log('commission_reverse failed for '.$orderRef.': '.$e->getMessage()); }
+}
+
 /* Side effects after a paid order commits: pending entitlements, partner attribution,
    the confirmation email and abandoned-cart recovery. Never affects the payment. */
 function payment_after_settle(array $orderInput, array $order, array $cart): void {
@@ -546,7 +570,8 @@ function payment_finalize_capture(
   string $payloadHash
 ): array {
   $db = orders_db();
-  if (!$db || !preg_match('/^[A-Za-z0-9_-]{8,80}$/', $providerOrderId)) {
+  if (!$db) return ['ok'=>false,'code'=>'database_unavailable'];   /* a passing failure: the webhook answers 503 and PayPal retries */
+  if (!preg_match('/^[A-Za-z0-9_-]{8,80}$/', $providerOrderId)) {
     return ['ok'=>false,'code'=>'invalid_provider_order'];
   }
   $details = paypal_capture_details($capturePayload);
@@ -746,7 +771,7 @@ function payment_refund_project_tx(
   $fromStatus = (string)$order['status'];
   mysqli_stmt_bind_param($state, 'ssssssi', $orderRef, $fromStatus, $orderStatus, $reason, $actorType, $actorId, $paymentEventId);
   if (!mysqli_stmt_execute($state)) throw new RuntimeException('refund_state_event_failed');
-  if ($isFull) inventory_restock_tx($db, $order);
+  if ($isFull && payment_refund_restock_due($order)) inventory_restock_tx($db, $order);   /* shipped goods return to stock when received */
   compensation_reverse_order_tx($db, $order, $refund, $adjustmentId, $isFull);
   $earningsPart = round((float)($options['earnings_part'] ?? 0), 2);
   if ($earningsPart > 0) earnings_return_tx($db, $orderRef, $earningsPart, $adjustmentId, $actorId !== '' ? $actorId : 'system');
@@ -834,6 +859,7 @@ function payment_reconcile_refund(
     return ['ok'=>false,'action'=>'retry'];
   }
 
+  payment_after_refund($orderRef, (bool)$isFull);
   return ['ok'=>true,'action'=>$kind,'ref'=>$orderRef];
 }
 
@@ -909,6 +935,7 @@ function payment_refund_apply(
     @mysqli_rollback($db);
     return ['ok'=>false,'action'=>'retry','code'=>$error->getMessage()];
   }
+  payment_after_refund($orderRef, (bool)$isFull);
   return ['ok'=>true,'action'=>$kind,'ref'=>$orderRef];
 }
 
@@ -1126,7 +1153,10 @@ function earnings_available_points(mysqli $db, string $participantId): float {
   mysqli_stmt_bind_param($stmt, 's', $participantId);
   if (!mysqli_stmt_execute($stmt)) return 0.0;
   $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+  @include_once __DIR__.'/compensation_operations.php';
   $open = function_exists('compensation_open_clawbacks') ? compensation_open_clawbacks($db, $participantId) : 0.0;
+  /* earnings behind a sale refunded since the last close cannot pay for an order either (audit 2026-10-18, gap 7) */
+  if (function_exists('compensation_pending_refund_exposure')) $open += compensation_pending_refund_exposure($db, $participantId);
   return max(0.0, round((float)($row['available'] ?? 0) - $open, 2));
 }
 
@@ -1225,6 +1255,18 @@ function earnings_reserve_tx(mysqli $db, string $orderRef, array $quote, string 
   if ($participant === '' || $points <= 0 || $local <= 0 || $rate <= 0 || strtoupper((string)($quote['currency'] ?? '')) !== strtoupper($currency)) {
     throw new RuntimeException('earnings_quote_invalid');
   }
+  /* the quote may be older than a refund: spend only what is still covered, checked under the balance row's lock so two
+     reservations at the same moment cannot both pass */
+  $lock = mysqli_prepare($db, 'SELECT available FROM m_compensation_balances WHERE participant_id=? LIMIT 1 FOR UPDATE');
+  if (!$lock) throw new RuntimeException('earnings_balance_lock_failed');
+  mysqli_stmt_bind_param($lock, 's', $participant);
+  if (!mysqli_stmt_execute($lock)) throw new RuntimeException('earnings_balance_lock_failed');
+  $lockedAvailable = (float)((mysqli_fetch_row(mysqli_stmt_get_result($lock)) ?: [0])[0] ?? 0);
+  @include_once __DIR__.'/compensation_operations.php';
+  $covered = $lockedAvailable
+    - (function_exists('compensation_open_clawbacks') ? compensation_open_clawbacks($db, $participant) : 0.0)
+    - (function_exists('compensation_pending_refund_exposure') ? compensation_pending_refund_exposure($db, $participant) : 0.0);
+  if ($points > $covered + 0.0001) throw new RuntimeException('earnings_quote_stale');
   $entryRef = compensation_ref('LEDGER', 'EARNPAY', $orderRef, 'reserved');
   earnings_ledger_tx($db, $entryRef, $participant, 'earnings_checkout_reserved', $points, -$points, $points, 0.0, 0.0, 'member:'.$participant, $orderRef);
   $insert = mysqli_prepare($db, "INSERT INTO m_earnings_payments (order_ref,participant_id,person_ref,points,commission_rate,local_amount,currency,status) VALUES (?,?,?,?,?,?,?,'reserved')");

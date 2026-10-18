@@ -196,6 +196,9 @@ reconciliation_check(
       && abs((float)reconciliation_scalar($db, "SELECT SUM(bv) FROM m_volume_events WHERE source_participant_id LIKE 'EMAIL-%' AND source_event_ref IN (SELECT event_ref FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."')") - 34.9650) < 0.0001
 );
 
+/* gap 6 (audit 2026-10-18): a full refund also reverses the order's affiliate commission, a separate ledger */
+mysqli_query($db, "DELETE FROM m_commissions WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."'");
+mysqli_query($db, "INSERT INTO m_commissions (order_ref,referrer_id,referrer_type,partner_ref,base,rate,amount,currency,status) VALUES ('".mysqli_real_escape_string($db, $orderRef)."','REF-RECON','partner','PARTNER-RECON',19.98,0.1500,3.00,'USD','pending')");
 $full = reconciliation_refund_resource('PAYPAL-REFUND-0003', $providerOrderId, $captureId, '9.98');
 $fullHash = reconciliation_hash($full);
 $fullResult = payment_reconcile_refund(
@@ -205,6 +208,10 @@ $fullResult = payment_reconcile_refund(
     $fullHash
 );
 reconciliation_check('cumulative exact refund becomes full', ($fullResult['action'] ?? '') === 'refund_full');
+reconciliation_check(
+    'full refund reverses the affiliate commission after the refund commits',
+    reconciliation_scalar($db, "SELECT status FROM m_commissions WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."'") === 'reversed'
+);
 reconciliation_check(
     'full refund restores inventory in the reconciliation transaction',
     (int)reconciliation_scalar($db, 'SELECT qty FROM eshop_products WHERE product_id=900001') === 5

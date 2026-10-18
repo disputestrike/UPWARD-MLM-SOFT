@@ -90,5 +90,20 @@ payment_check('manual paid transition is blocked', !order_transition_allowed('re
 payment_check('manual refund transition is blocked', !order_transition_allowed('paid', 'refunded'));
 payment_check('delivered order cannot move backward', !order_transition_allowed('delivered', 'processing'));
 
+/* gap 11 (audit 2026-10-18): a full refund restocks only goods that are physically back */
+payment_check('a refunded order that never shipped goes back to stock', payment_refund_restock_due(['status' => 'paid', 'fulfillment_stage' => 'packed']));
+payment_check('a refunded order that shipped or was delivered does not, yet', !payment_refund_restock_due(['status' => 'shipped', 'fulfillment_stage' => 'shipped']) && !payment_refund_restock_due(['status' => 'delivered', 'fulfillment_stage' => 'delivered']));
+payment_check('a refunded order whose return was received does', payment_refund_restock_due(['status' => 'delivered', 'fulfillment_stage' => 'returned']));
+
+/* gap 8 (audit 2026-10-18): only a durable outcome is acknowledged to PayPal; a passing failure answers 503 so PayPal retries */
+payment_check('a parked or never-settleable capture is terminal', payment_finalize_is_terminal('amount_mismatch') && payment_finalize_is_terminal('intent_already_quarantined') && payment_finalize_is_terminal('captured_after_expiry'));
+payment_check('a rolled-back failure is not terminal', !payment_finalize_is_terminal('capture_commit_failed') && !payment_finalize_is_terminal('transaction_start_failed') && !payment_finalize_is_terminal('order_payment_update_failed') && !payment_finalize_is_terminal(''));
+payment_check('a missing database is a passing failure, not an unknown order', !payment_finalize_is_terminal('database_unavailable'));
+$webhookSrc = (string)file_get_contents(__DIR__.'/../m/paypal-webhook.php');
+payment_check('the webhook retries when the database or the intent lookup fails, and acknowledges an unmatched capture only once recorded', strpos($webhookSrc, "if (empty(\$lookup['ok'])) webhook_json(['ok'=>false,'action'=>'retry'], 503);") !== false && strpos($webhookSrc, '$recorded ? 202 : 503') !== false);
+$paymentsSrc = (string)file_get_contents(__DIR__.'/../m/inc/payments.php');
+payment_check('the earnings reservation re-checks coverage under the balance row lock', strpos($paymentsSrc, "SELECT available FROM m_compensation_balances WHERE participant_id=? LIMIT 1 FOR UPDATE');") !== false && strpos($paymentsSrc, "if (\$points > \$covered + 0.0001) throw new RuntimeException('earnings_quote_stale');") !== false);
+payment_check('the webhook answers 503 for a passing failure', strpos((string)file_get_contents(__DIR__.'/../m/paypal-webhook.php'), "webhook_json(['ok'=>false,'action'=>'retry'], 503);") !== false);
+
 echo $fails === 0 ? "\nPAYMENT INTEGRITY PASS\n" : "\n{$fails} PAYMENT INTEGRITY FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

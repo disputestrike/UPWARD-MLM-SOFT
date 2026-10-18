@@ -29,7 +29,7 @@ function cart_drawer_html(): string
         $p = $products[(int)$it['product_id']]; $img = pimg($p);
         $h .= '<div class="bag-line"><a class="bag-pic" href="/m/product.php?id='.(int)$p['product_id'].'">'.($img !== '' ? '<img src="'.esc($img).'" alt="">' : '').'</a>'
             .'<div class="bag-main"><a href="/m/product.php?id='.(int)$p['product_id'].'"><b>'.esc((string)$p['product_name']).'</b></a><span>Qty '.(int)$it['qty'].' &middot; '.$m($it['price']).' each'.(!empty($it['sub']) ? ' &middot; Smartship' : '').(!empty($it['is_pack']) ? ' &middot; Pack' : '').'</span></div>'
-            .'<div class="bag-right"><b>'.$m($it['line']).'</b><a href="/m/add.php?remove='.(int)$p['product_id'].'" class="bag-rm" data-bag-remove="'.(int)$p['product_id'].'" aria-label="Remove '.esc((string)$p['product_name']).'">Remove</a></div></div>';
+            .'<div class="bag-right"><b>'.$m($it['line']).'</b><a href="/m/add.php?remove='.(int)$p['product_id'].'&amp;t='.esc(csrf_token()).'" class="bag-rm" data-bag-remove="'.(int)$p['product_id'].'" aria-label="Remove '.esc((string)$p['product_name']).'">Remove</a></div></div>';
     }
     $h .= '</div>';
     if (function_exists('routine_next') && !pricing_is_member_channel(price_channel_current())) {

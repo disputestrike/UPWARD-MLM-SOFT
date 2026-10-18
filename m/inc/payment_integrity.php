@@ -42,6 +42,32 @@ function paypal_webhook_capture_details(array $event): array {
     ];
 }
 
+/* A capture finalize that failed either left a durable record (the intent is in manual review, or the event can never
+   settle: a bad order id, a mismatch) or failed for a passing reason (a deadlock, a write that did not commit) and rolled
+   everything back. Only the first kind may be acknowledged to PayPal: acknowledging the second stops PayPal's retries and
+   loses the capture (audit 2026-10-18, gap 8). */
+/* A full refund puts the goods back into saleable stock only when they are physically back: the order never left the
+   warehouse, or its return has been received. A shipped or delivered order refunded before its return arrives is
+   restocked when the warehouse receives the return (audit 2026-10-18, gap 11). */
+function payment_refund_restock_due(array $order): bool
+{
+    $stage = (string)($order['fulfillment_stage'] ?? '');
+    if ($stage === 'returned') return true;
+    $left = in_array((string)($order['status'] ?? ''), ['shipped', 'delivered'], true) || in_array($stage, ['shipped', 'delivered'], true);
+    return !$left;
+}
+
+function payment_finalize_is_terminal(string $code): bool
+{
+    return in_array($code, [
+        'invalid_provider_order', 'provider_order_mismatch', 'intent_not_found',
+        'provider_event_conflict', 'intent_already_quarantined', 'unexpected_capture_state',
+        'provider_capture_reused', 'captured_after_expiry',
+        'amount_mismatch', 'capture_not_completed', 'capture_not_final', 'currency_mismatch', 'merchant_mismatch',
+        'missing_provider_capture', 'missing_provider_order',
+    ], true);
+}
+
 function payment_capture_validate(
     array $details,
     $expectedAmount,

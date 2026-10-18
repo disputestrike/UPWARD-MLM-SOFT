@@ -117,7 +117,7 @@ function compensation_payout_request(mysqli $db, string $participantId, float $a
         $balanceStmt->bind_param('s', $participantId);
         if (!$balanceStmt->execute()) throw new RuntimeException('payout_balance_lookup_failed');
         $balance = $balanceStmt->get_result()->fetch_assoc();
-        $openClaw = compensation_open_clawbacks($db, $participantId);
+        $openClaw = compensation_open_clawbacks($db, $participantId) + compensation_pending_refund_exposure($db, $participantId);   /* open clawbacks and refunds the close has not booked yet */
         if (!$balance || (float)$balance['available'] - $openClaw + 0.0001 < $amount) throw new RuntimeException($openClaw > 0 ? 'The requested amount exceeds the balance available after open refund recoveries.' : 'The requested amount exceeds the available balance.');
         $currency = strtoupper((string)$balance['currency']);
         $requestRef = compensation_ref('PAYREQ', $participantId, $requestedBy, bin2hex(random_bytes(12)));
@@ -164,6 +164,15 @@ function compensation_payout_decide(mysqli $db, int $id, string $operator, strin
         $amount = (float)$request['amount'];
         $currency = (string)$request['currency'];
         $requestRef = (string)$request['request_ref'];
+        if ($decision !== 'reject') {
+            /* a refund since the request may have taken the earnings behind it: approve and pay only what is still covered (gap 7) */
+            $covered = $db->prepare('SELECT available FROM m_compensation_balances WHERE participant_id=? LIMIT 1 FOR UPDATE');
+            $covered->bind_param('s', $participant);
+            $covered->execute();
+            $stillAvailable = (float)($covered->get_result()->fetch_row()[0] ?? 0);
+            $exposure = compensation_open_clawbacks($db, $participant) + compensation_pending_refund_exposure($db, $participant);
+            if ($stillAvailable + $amount - $exposure + 0.0001 < $amount) throw new RuntimeException('A refund since this request leaves it not fully covered. Reject it, or wait for the weekly close to settle the refund.');
+        }
         if ($decision === 'approve') {
             if ($status !== 'requested' || hash_equals((string)$request['requested_by'], $operator)) throw new RuntimeException('A different named operator must approve this request.');
             $update = $db->prepare("UPDATE m_compensation_payout_requests SET status='approved',approved_by=?,decision_note=?,approved_at=NOW(),row_version=row_version+1 WHERE id=? AND status='requested'");
@@ -206,6 +215,33 @@ function compensation_payout_ledger(mysqli $db, string $requestRef, string $part
 
 /* Refund recoveries still open against a partner (created at a weekly close, recovered from later pay). They are
    taken off what the partner can withdraw or spend, so a refund cannot be out-run by an early payout. */
+/* Earnings already available to withdraw whose sale has since been refunded, where the weekly close has not yet turned
+   the refund into a clawback (audit 2026-10-18, gap 7). Without this, a refund (or a chargeback months later) left the
+   earnings withdrawable until the next close. Computed exactly as the close will compute the clawback: each available
+   award on the refunded sale, scaled by the refunded share of its volume. A refund that already has its clawback is
+   left out: compensation_open_clawbacks() counts that one. */
+function compensation_pending_refund_exposure(mysqli $db, string $participantId): float
+{
+    if ($participantId === '') return 0.0;
+    $st = $db->prepare("SELECT a.gross_amount,a.reversed_amount,r.commissionable_bv rbv,s.commissionable_bv sbv
+        FROM m_compensation_events r
+        JOIN m_compensation_events s ON s.event_ref=r.related_event_ref AND s.event_type='product_sale'
+        JOIN m_compensation_awards a ON a.source_event_ref=s.event_ref
+        JOIN m_compensation_periods p ON p.period_ref=a.period_ref AND p.status IN ('posted','closed')
+        WHERE r.event_type IN ('refund_full','refund_partial') AND a.participant_id=? AND a.status='available'
+          AND NOT EXISTS (SELECT 1 FROM m_comp_clawbacks c WHERE c.source_event_ref=r.event_ref AND c.source_award_ref=a.award_ref)");
+    if (!$st) return 0.0;
+    $st->bind_param('s', $participantId);
+    if (!$st->execute()) return 0.0;
+    $total = 0.0;
+    $res = $st->get_result();
+    while ($row = $res->fetch_assoc()) {
+        $fraction = min(1.0, abs((float)$row['rbv']) / max(0.0001, (float)$row['sbv']));
+        $total += max(0.0, ((float)$row['gross_amount'] - (float)$row['reversed_amount']) * $fraction);
+    }
+    return round($total, 2);
+}
+
 function compensation_open_clawbacks(mysqli $db, string $participantId): float
 {
     if ($participantId === '') return 0.0;

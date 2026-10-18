@@ -46,6 +46,10 @@ function cron_run_all(string $trigger = 'scheduler'): array
         $log[] = 'Run stopped: '.$error->getMessage();
         $failures[] = 'run: '.$error->getMessage();
     }
+    /* some jobs catch their own errors and only log them (the weekly close that could not calculate, a job with no
+       database): those count as failures too, so the run is not recorded as ok and the owner is told */
+    foreach (cron_failure_lines($log) as $line) $failures[] = $line;
+    $failures = array_values(array_unique($failures));
     /* the owner hears about it: failed jobs, and email that has been failing for more than an hour */
     if (function_exists('ops_alert')) {
         $stuck = $db->query("SELECT COUNT(*) FROM m_email_queue WHERE status='failed' AND COALESCE(claimed_at,created_at) < NOW() - INTERVAL 1 HOUR");
@@ -57,6 +61,19 @@ function cron_run_all(string $trigger = 'scheduler'): array
     cron_record_run($db, $trigger, $startedAt, $status, $log, $failures);
     $db->query("DO RELEASE_LOCK('upward_cron_run')");
     return ['status' => $status, 'log' => $log, 'failures' => $failures];
+}
+
+/* Log lines that report a failure in words: a calculation that could not run, a job without its database or lookup,
+   a failed reconciliation. Lines already counted as a thrown job failure ("Job x failed:") are left to that path. */
+function cron_failure_lines(array $log): array
+{
+    $out = [];
+    foreach ($log as $line) {
+        $line = (string)$line;
+        if (str_starts_with($line, 'Job ')) continue;
+        if (preg_match('/could not calculate|database unavailable|lookup failed|module not loaded|^Daily reconciliation: failed/i', $line)) $out[] = $line;
+    }
+    return $out;
 }
 
 function cron_record_run(mysqli $db, string $trigger, string $startedAt, string $status, array $log, array $failures): void

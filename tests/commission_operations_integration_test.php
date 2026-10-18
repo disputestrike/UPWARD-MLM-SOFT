@@ -34,6 +34,15 @@ if ($held) {
     co('a run that finds another in progress skips and runs nothing', $run['status'] === 'skipped' && count($run['log']) === 1);
     $other->query("DO RELEASE_LOCK('upward_cron_run')");
 }
+/* Codex review of bf10f2f: a job that catches its own error and only logs it must still fail the run */
+$found = cron_failure_lines(['Weekly close: could not calculate the week ending 2026-10-11: deadlock', 'Smartship: notices=0 due=0 renewed=0 failed=0 duplicate=0',
+    'Daily reconciliation: failed (critical 0)', 'Daily reconciliation: clean (critical 0)', 'Compensation: database unavailable.', 'Job 30-smartship.php failed: boom', 'Refund commissions reversed: 0']);
+co('a weekly close that could not calculate, a missing database and a failed reconciliation fail the run; counts like failed=0 do not',
+    $found === ['Weekly close: could not calculate the week ending 2026-10-11: deadlock', 'Daily reconciliation: failed (critical 0)', 'Compensation: database unavailable.'], json_encode($found));
+$runner = (string)file_get_contents(__DIR__.'/../m/inc/cron_runner.php');
+$addAt = strpos($runner, 'foreach (cron_failure_lines($log) as $line) $failures[] = $line;');
+$statusAt = strpos($runner, "\$status = \$failures ? 'failed' : 'ok';");
+co('the runner adds them to the failures before recording the run and alerting', $addAt !== false && $statusAt !== false && $addAt < $statusAt && $addAt < strpos($runner, "@ops_alert('Scheduled job failed'"));
 $jobs = cron_job_list();
 co('the admin page lists every job with a plain description', count($jobs) === count(glob(__DIR__.'/../m/cron.d/*.php')) && !array_filter($jobs, static fn($j) => trim($j['about']) === ''));
 $db->query("DELETE FROM m_cron_runs WHERE trigger_source LIKE 'test:%'");

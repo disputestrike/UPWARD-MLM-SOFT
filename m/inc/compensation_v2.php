@@ -631,6 +631,9 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
             $claws[] = ['ref' => $cref, 'participant' => (string)$a['participant_id'], 'open' => $amount];
         }
     }
+    /* Whole cents within the 40% limit: rounding each trimmed award separately can push the week a few cents over it
+       (council review 2026-10-19), so when that happens the cents are allocated by largest remainder instead. */
+    $cents = comp2_award_cents($awards, $limit);
     $byMember = [];
     foreach ($awards as $ref => $a) $byMember[$a['participant_id']][] = $ref;
     $recovered = 0.0;
@@ -638,12 +641,12 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
         $id = $c['participant'];
         if (empty($byMember[$id]) || $c['open'] <= 0) continue;
         $avail = 0.0;
-        foreach ($byMember[$id] as $ref) $avail += compensation_money($awards[$ref]['raw'] * $awards[$ref]['factor']) - $awards[$ref]['reversed'];
+        foreach ($byMember[$id] as $ref) $avail += $cents[$ref] - $awards[$ref]['reversed'];
         $take = round(min($c['open'], $avail), 2);
         if ($take <= 0) continue;
         $left = $take;
         foreach ($byMember[$id] as $ref) {
-            $room = compensation_money($awards[$ref]['raw'] * $awards[$ref]['factor']) - $awards[$ref]['reversed'];
+            $room = $cents[$ref] - $awards[$ref]['reversed'];
             $x = round(min($room, $left), 2);
             if ($x <= 0) continue;
             $awards[$ref]['reversed'] = round($awards[$ref]['reversed'] + $x, 2);
@@ -656,7 +659,7 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
     /* Finalise awards. */
     $final = []; $streams = [];
     foreach ($awards as $ref => $a) {
-        $gross = compensation_money($a['raw'] * $a['factor']);
+        $gross = $cents[$ref];
         if ($gross <= 0) continue;
         $meta = $a['meta'];
         if ($a['factor'] < 0.9999999) $meta['factor'] = round($a['factor'], 6);
@@ -889,7 +892,14 @@ function compensation_v2_auto_close(mysqli $db, ?int $now = null): string
         $start = (string)$last['ends_at'];
         [, $end] = comp_week_bounds_containing((int)strtotime($start) + 3600); /* calendar week, DST-safe */
     } else {
-        [$start, $end] = comp_last_completed_week($now);
+        /* the first week: the week of the first sale since the cutover, so sales made before the scheduler first ran
+           are never skipped (council review 2026-10-19); with no sales yet, the last completed week */
+        $cutover = comp_cutover_date();
+        $from = $cutover !== '' ? $cutover : '1970-01-02 00:00:00';
+        $st = $db->prepare("SELECT MIN(occurred_at) FROM m_compensation_events WHERE event_type='product_sale' AND occurred_at>=?");
+        $first = '';
+        if ($st) { $st->bind_param('s', $from); if ($st->execute()) $first = (string)($st->get_result()->fetch_row()[0] ?? ''); }
+        [$start, $end] = comp2_first_week($first, $now);
     }
     if (strtotime($end) > $now) return 'Weekly close: the week ending '.substr($end, 0, 10).' has not ended yet.';
     try {
@@ -951,4 +961,37 @@ function comp_clawback_recover_tx(mysqli $db, string $clawbackRef, float $amount
     $c = $db->prepare("UPDATE m_comp_clawbacks SET status=IF(amount-(recovered+?)<=0.004,'recovered','open'),recovered=LEAST(amount,recovered+?) WHERE clawback_ref=? AND status='open'");
     $c->bind_param('dds', $amount, $amount, $clawbackRef);
     if (!$c->execute() || $c->affected_rows !== 1) throw new RuntimeException('effect_clawback_recover_failed');
+}
+
+
+/* Award amounts in whole cents. Normally each is rounded on its own; when that would take the week over the 40% limit
+   (trimmed awards each rounding up), every award is floored to the cent and the cents left under the limit go to the
+   largest remainders, ties by award reference, so the stored total never exceeds the limit and the result is the same
+   on every recalculation. Returns [award_ref => amount]. */
+function comp2_award_cents(array $awards, float $limit): array
+{
+    $exact = []; $rounded = [];
+    foreach ($awards as $ref => $a) { $exact[$ref] = max(0.0, (float)$a['raw'] * (float)$a['factor']); $rounded[$ref] = compensation_money($exact[$ref]); }
+    if (array_sum($rounded) <= $limit + 0.0000001) return $rounded;
+    $floors = []; $rest = [];
+    foreach ($exact as $ref => $x) { $c = (int)floor($x * 100 + 0.0000001); $floors[$ref] = $c; $rest[$ref] = $x * 100 - $c; }
+    $left = (int)floor($limit * 100 + 0.0000001) - array_sum($floors);
+    if ($left > 0) {
+        $order = array_keys($rest);
+        usort($order, static fn($a, $b) => ($rest[$b] <=> $rest[$a]) ?: strcmp((string)$a, (string)$b));
+        foreach ($order as $ref) { if ($left <= 0 || $rest[$ref] <= 0.0000001) break; $floors[$ref]++; $left--; }
+    }
+    return array_map(static fn(int $c): float => round($c / 100, 2), $floors);
+}
+
+/* The first week the scheduler calculates: the week of $firstSale (the first sale since the cutover) once that week has
+   ended, else the last completed week. */
+function comp2_first_week(string $firstSale, int $now): array
+{
+    $ts = $firstSale !== '' ? strtotime($firstSale) : false;
+    if ($ts !== false) {
+        [$start, $end] = comp_week_bounds_containing($ts);
+        if (strtotime($end) <= $now) return [$start, $end];
+    }
+    return comp_last_completed_week($now);
 }

@@ -146,6 +146,21 @@ function compensation_payout_request(mysqli $db, string $participantId, float $a
     }
 }
 
+/* The request's bank account is still the partner's verified payout account (same account number and bank). */
+function compensation_payout_account_still_verified(mysqli $db, string $participantId, array $request): bool
+{
+    if (!function_exists('payout_profile_verified') && is_file(__DIR__.'/kyc.php')) require_once __DIR__.'/kyc.php';
+    if (!function_exists('payout_profile_verified')) return false;
+    $st = $db->prepare("SELECT person_ref FROM m_people WHERE legacy_distributor_id=? AND account_kind='distributor' LIMIT 1");
+    $st->bind_param('s', $participantId); $st->execute();
+    $personRef = (string)($st->get_result()->fetch_row()[0] ?? '');
+    $profile = $personRef !== '' ? payout_profile_verified($db, $personRef) : null;
+    if (!$profile) return false;
+    $norm = static fn($v): string => strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', (string)$v));
+    return $norm($profile['account_number'] ?? '') === $norm($request['account_number'] ?? '')
+        && $norm($profile['bank_code'] ?? '') === $norm($request['bank_code'] ?? '');
+}
+
 function compensation_payout_decide(mysqli $db, int $id, string $operator, string $decision, string $note = '', string $providerRef = ''): array
 {
     $operator = substr(trim($operator), 0, 110);
@@ -174,12 +189,22 @@ function compensation_payout_decide(mysqli $db, int $id, string $operator, strin
             if ($stillAvailable + $amount - $exposure + 0.0001 < $amount) throw new RuntimeException('A refund since this request leaves it not fully covered. Reject it, or wait for the weekly close to settle the refund.');
         }
         if ($status === 'paid' || $status === 'rejected' || ($decision === 'approve' && $status === 'approved')) throw new RuntimeException('This payout request is already '.$status.'.');
+        /* the bank account is checked again at approval and at payment, not only when the partner asked: an account
+           withdrawn or replaced since then must not be paid (council review 2026-10-19) */
+        if ($decision !== 'reject' && (string)$request['account_number'] !== '' && !compensation_payout_account_still_verified($db, $participant, $request)) {
+            throw new RuntimeException('The partner\'s payout account was changed or withdrawn after this request. Release it so they can request again to their verified account.');
+        }
         if ($decision === 'approve') {
             if ($status !== 'requested' || hash_equals((string)$request['requested_by'], $operator)) throw new RuntimeException('A different named operator must approve this request.');
             $update = $db->prepare("UPDATE m_compensation_payout_requests SET status='approved',approved_by=?,decision_note=?,approved_at=NOW(),row_version=row_version+1 WHERE id=? AND status='requested'");
             $update->bind_param('ssi', $operator, $note, $id);
         } elseif ($decision === 'reject') {
             if (!in_array($status, ['requested','approved'], true)) throw new RuntimeException('Only an open payout can be rejected.');
+            /* once it is in a payout file it may already have been sent: release only when the bank returned or refused it,
+               with that written down (council review 2026-10-19: release after payment let the partner withdraw twice) */
+            if ((string)$request['batch_ref'] !== '' && mb_strlen(trim($note)) < 15) {
+                throw new RuntimeException('This payout is in payout file '.$request['batch_ref'].' and may already be paid. Release it only if the bank returned or refused the transfer, and say so in the note (at least 15 characters).');
+            }
             $update = $db->prepare("UPDATE m_compensation_payout_requests SET status='rejected',rejected_by=?,decision_note=?,rejected_at=NOW(),row_version=row_version+1 WHERE id=? AND status IN ('requested','approved')");
             $update->bind_param('ssi', $operator, $note, $id);
             $balance = $db->prepare('UPDATE m_compensation_balances SET reserved=reserved-?,available=available+?,row_version=row_version+1 WHERE participant_id=? AND reserved>=?');
@@ -190,6 +215,9 @@ function compensation_payout_decide(mysqli $db, int $id, string $operator, strin
             if ($status !== 'approved') throw new RuntimeException('Only an approved payout can be recorded as paid.');
             if (hash_equals((string)$request['approved_by'], $operator)) throw new RuntimeException('You approved this payout, so a different named operator records the payment.');
             if (strlen($providerRef) < 6) throw new RuntimeException('Enter the bank or transfer reference for this payment (at least 6 characters).');
+            $dupe = $db->prepare("SELECT request_ref FROM m_compensation_payout_requests WHERE provider_ref=? AND id<>? AND status='paid' LIMIT 1");
+            $dupe->bind_param('si', $providerRef, $id); $dupe->execute();
+            if ($dupe->get_result()->fetch_row()) throw new RuntimeException('That bank reference is already recorded on another payout. Each payment has its own reference.');
             $update = $db->prepare("UPDATE m_compensation_payout_requests SET status='paid',paid_by=?,provider='external_csv',provider_ref=?,decision_note=?,paid_at=NOW(),row_version=row_version+1 WHERE id=? AND status='approved'");
             $update->bind_param('sssi', $operator, $providerRef, $note, $id);
             $balance = $db->prepare('UPDATE m_compensation_balances SET reserved=reserved-?,lifetime_paid=lifetime_paid+?,row_version=row_version+1 WHERE participant_id=? AND reserved>=?');

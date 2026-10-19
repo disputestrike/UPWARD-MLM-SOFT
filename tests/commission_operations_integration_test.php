@@ -77,9 +77,65 @@ $bal = $db->query("SELECT reserved,lifetime_paid FROM m_compensation_balances WH
 co('a second operator with the reference records it paid', $r4 && (float)$bal['reserved'] === 0.0 && (float)$bal['lifetime_paid'] === 10.0);
 [$r5, $m5] = compensation_payout_decide($db, $id, 'op-c', 'paid', '', 'BANKREF-2');
 co('a paid payout cannot be paid twice', !$r5 && $m5 === 'This payout request is already paid.', $m5);
+
+/* ---- council review 2026-10-19: what could pay twice or pay the wrong account ---- */
+$person = 'UPP-T44PO';
+$db->query("DELETE FROM m_payout_profiles WHERE person_ref='{$person}'");
+$db->query("DELETE FROM m_people WHERE person_ref='{$person}'");
+$db->query("UPDATE m_compensation_balances SET reserved=40 WHERE participant_id='{$who}'");
+$fx = $db->query("INSERT INTO m_people (person_ref,account_kind,legacy_distributor_id,display_name,status,source_record_sha256) VALUES ('{$person}','distributor','{$who}','Council Test','active',REPEAT('c',64))")
+   && $db->query("INSERT INTO m_payout_profiles (profile_ref,person_ref,country_code,bank_name,bank_code,account_name,account_number,status) VALUES ('PP-T44PO','{$person}','NG','Test Bank','058','Council Test','0123456780','verified')");
+co('fixture: a partner with a verified bank account', (bool)$fx, $db->error);
+$mk = static function (string $ref, string $status, string $batch, string $account, string $approvedBy = 'op-a') use ($db, $who): int {
+    $db->query("INSERT INTO m_compensation_payout_requests (request_ref,participant_id,amount,currency,status,requested_by,approved_by,approved_at,batch_ref,bank_code,account_number)
+        VALUES ('{$ref}','{$who}',10,'USD','{$status}','{$who}','".($status === 'approved' ? $approvedBy : '')."',".($status === 'approved' ? 'NOW()' : 'NULL').",'{$batch}','058','{$account}')");
+    return (int)$db->insert_id;
+};
+/* a reused bank reference */
+$dup = $mk('PAYREQ-T44-DUP', 'approved', '', '0123456780');
+[$d1, $dm] = compensation_payout_decide($db, $dup, 'op-b', 'paid', '', 'BANKREF-1');
+co('a bank reference already recorded on another payout is refused', !$d1 && str_contains($dm, 'already recorded on another payout'), $dm);
+[$d2] = compensation_payout_decide($db, $dup, 'op-b', 'paid', '', 'BANKREF-2');
+co('the same payout with its own reference is recorded', $d2);
+/* an exported payout may already have been sent */
+$exp = $mk('PAYREQ-T44-EXP', 'approved', 'BATCH-00000000000000AA', '0123456780');
+[$e1, $em] = compensation_payout_decide($db, $exp, 'op-b', 'reject', 'mistake');
+co('a payout in a payout file is not released without the bank having returned it', !$e1 && str_contains($em, 'may already be paid'), $em);
+[$e2] = compensation_payout_decide($db, $exp, 'op-b', 'reject', 'Bank returned the transfer: account dormant');
+co('it is released when the note says the bank returned it', $e2);
+/* the bank account is checked again when paying */
+$acct = $mk('PAYREQ-T44-ACC', 'approved', '', '0123456780');
+$db->query("UPDATE m_payout_profiles SET status='revoked' WHERE person_ref='{$person}'");
+[$a1, $am] = compensation_payout_decide($db, $acct, 'op-b', 'paid', '', 'BANKREF-3');
+co('a payout to an account withdrawn after the request is refused', !$a1 && str_contains($am, 'changed or withdrawn'), $am);
+$db->query("UPDATE m_payout_profiles SET status='verified',account_number='9999999999' WHERE person_ref='{$person}'");
+[$a2, $am2] = compensation_payout_decide($db, $acct, 'op-b', 'paid', '', 'BANKREF-3');
+co('so is a payout to an account the partner has since replaced', !$a2 && str_contains($am2, 'changed or withdrawn'), $am2);
+$db->query("UPDATE m_payout_profiles SET account_number='0123-456-780' WHERE person_ref='{$person}'");
+[$a3] = compensation_payout_decide($db, $acct, 'op-b', 'paid', '', 'BANKREF-3');
+co('the still-verified account is paid (spaces and dashes ignored)', $a3);
+$adminSrc = (string)file_get_contents(__DIR__.'/../m/admin/compensation.php');
+co('a payout file downloaded again still lists the rows already paid, with their bank reference', str_contains($adminSrc, "request.status IN ('approved','paid')") && str_contains($adminSrc, "'Status','Bank reference'"));
+$db->query("DELETE FROM m_payout_profiles WHERE person_ref='{$person}'");
+$db->query("DELETE FROM m_people WHERE person_ref='{$person}'");
 $db->query("DELETE FROM m_compensation_payout_requests WHERE participant_id='{$who}'");
 $db->query("DELETE FROM m_compensation_ledger WHERE participant_id='{$who}'");
 $db->query("DELETE FROM m_compensation_balances WHERE participant_id='{$who}'");
+
+/* ---- the 40% limit in whole cents, and the first week ---- */
+require_once __DIR__.'/../m/inc/compensation_v2.php';
+$three = ['a' => ['raw' => 0.02, 'factor' => 1 / 3], 'b' => ['raw' => 0.02, 'factor' => 1 / 3], 'c' => ['raw' => 0.02, 'factor' => 1 / 3]];
+$cents = comp2_award_cents($three, 0.02);
+co('three trimmed awards of 0.0067 under a 0.02 limit pay 0.02 in total, not 0.03', abs(array_sum($cents) - 0.02) < 0.0001 && $cents === ['a' => 0.01, 'b' => 0.01, 'c' => 0.0], json_encode($cents));
+$under = ['x' => ['raw' => 10.004, 'factor' => 1.0], 'y' => ['raw' => 5.006, 'factor' => 1.0]];
+co('a week under the limit keeps ordinary rounding', comp2_award_cents($under, 100.0) === ['x' => 10.0, 'y' => 5.01]);
+co('the same inputs always give the same cents', comp2_award_cents($three, 0.02) === $cents);
+$now = strtotime('2026-11-04 12:00:00 UTC');
+[$fs] = comp2_first_week('2026-10-14 10:00:00', $now);
+[$ls] = comp_last_completed_week($now);
+co('the first week calculated is the week of the first sale, not only the last completed week', $fs === comp_week_bounds_containing(strtotime('2026-10-14 10:00:00'))[0] && $fs !== $ls, $fs.' vs '.$ls);
+co('with no sales yet it is the last completed week', comp2_first_week('', $now)[0] === $ls);
+co('a first sale in a week that has not ended waits for the last completed week', comp2_first_week('2026-11-03 10:00:00', $now)[0] === $ls);
 
 echo $failures === 0 ? "\nCOMMISSION OPERATIONS PASS\n" : "\n{$failures} COMMISSION OPERATIONS FAILURE(S)\n";
 exit($failures === 0 ? 0 : 1);

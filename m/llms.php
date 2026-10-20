@@ -38,6 +38,6 @@ foreach ($ix['goal'] as $a) {
     if ($full) foreach ((array)($a['sections'] ?? []) as $sec) $o .= "  - ".$sec['h'].": ".preg_replace('/\s+/', ' ', (string)$sec['p'])."\n";
 }
 $o .= "\n## Every ingredient\n\n- [The ingredient guide]({$base}/m/ingredients.php): every ingredient in every bottle, what it is, how much is in a serving and why it is there.\n";
-$o .= "\n## Policies and company\n\n- [Quality and lab reports]({$base}/m/quality.php)\n- [Returns and the guarantee]({$base}/m/legal.php?doc=returns)\n- [Shipping]({$base}/m/legal.php?doc=shipping)\n- [Our story]({$base}/m/story.php)\n- [Customer reviews]({$base}/m/reviews.php)\n- [FAQ]({$base}/m/faq.php)\n- [Contact]({$base}/m/contact.php)\n- [Brand Partner program]({$base}/m/brand-partners.php) and [income disclosure]({$base}/m/income-disclosure.php)\n- [Sitemap]({$base}/m/sitemap.php)\n";
+$o .= "\n## Policies and company\n\n- [Quality and lab reports]({$base}/m/quality.php)\n- [Returns and the guarantee]({$base}/m/legal.php?doc=returns)\n- [Shipping]({$base}/m/legal.php?doc=shipping)\n- [Our story]({$base}/m/story.php)\n- [Customer reviews]({$base}/m/reviews.php)\n- [FAQ]({$base}/m/faq.php)\n- [Contact]({$base}/m/contact.php)".((function_exists('mlm_shown') && mlm_shown()) ? "\n- [Brand Partner program]({$base}/m/brand-partners.php) and [income disclosure]({$base}/m/income-disclosure.php)" : '')."\n- [Sitemap]({$base}/m/sitemap.php)\n";
 $o .= "\n## Optional\n\n- [llms-full.txt]({$base}/llms-full.txt): the same index with every label panel and every article's text.\n";
 echo $o;

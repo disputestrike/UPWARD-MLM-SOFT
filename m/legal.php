@@ -5,6 +5,8 @@
 require_once __DIR__.'/inc/content.php';
 $docs = ['privacy'=>'Privacy Policy','terms'=>'Terms of Service','challenge-privacy'=>'Challenge Privacy','challenge-terms'=>'Challenge & Community Terms','partner-agreement'=>'Brand Partner Agreement','partner-disclosure'=>'Partner Disclosure Policy','returns'=>'Returns & Refunds','shipping'=>'Shipping Policy'];
 $docs += ['prop65'=>'Proposition 65', 'privacy-choices'=>'Your privacy choices', 'financial-incentive'=>'Notice of financial incentive', 'promotions'=>'Promotional details', 'accessibility'=>'Accessibility'];
+/* the Brand Partner Agreement is listed only where the program runs; the page itself stays reachable for partners */
+$hiddenTabs = (function_exists('mlm_shown') && mlm_shown()) ? [] : ['partner-agreement'];
 $d = (string)($_GET['doc'] ?? 'privacy');
 $notFound = !isset($docs[$d]);
 if ($notFound) http_response_code(404);
@@ -17,8 +19,8 @@ $EMAIL = company_setting('support_email');
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Legal</div><h1><?= esc($title) ?></h1></div></div>
 <section><div class="wrap" style="max-width:820px">
   <div class="filters" style="margin-bottom:30px">
-    <?php foreach ($docs as $k=>$lab){ echo '<a href="/m/legal.php?doc='.esc($k).'" class="'.(!$notFound && $d===$k?'on':'').'">'.esc($lab).'</a>'; } ?>
-    <a href="/m/income-disclosure.php">Income Disclosure</a>
+    <?php foreach ($docs as $k=>$lab){ if (in_array($k, $hiddenTabs, true) && $k !== $d) continue; echo '<a href="/m/legal.php?doc='.esc($k).'" class="'.(!$notFound && $d===$k?'on':'').'">'.esc($lab).'</a>'; } ?>
+    <?php if (function_exists('mlm_shown') && mlm_shown()): ?><a href="/m/income-disclosure.php">Income Disclosure</a><?php endif; ?>
   </div>
   <div class="legal-body">
     <?php if ($page): ?>

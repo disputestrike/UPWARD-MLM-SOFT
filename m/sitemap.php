@@ -9,7 +9,7 @@ foreach (array_keys(learn_articles()) as $slug) $static[] = learn_url($slug);
 if (!function_exists('content_news_published')) require_once __DIR__.'/inc/content.php';
 foreach (content_news_published(500, 0) as $post) $static[] = '/m/blog.php?post='.rawurlencode((string)$post['slug']);
 foreach (array_keys(content_news_category_counts()) as $cat) $static[] = '/m/blog.php?category='.rawurlencode($cat);
-$static[] = '/m/learn.php'; $static[] = '/m/ingredients.php'; $static[] = '/m/reviews.php'; $static[] = '/m/brand-partners.php';
+$static[] = '/m/learn.php'; $static[] = '/m/ingredients.php'; $static[] = '/m/reviews.php'; /* the Brand Partner page is not listed: the site shows no MLM outside program countries */
 foreach (['/m/blog.php', '/m/press.php', '/m/standard.php', '/m/smartship.php', '/m/legal.php?doc=prop65', '/m/legal.php?doc=privacy-choices', '/m/legal.php?doc=financial-incentive', '/m/legal.php?doc=promotions', '/m/legal.php?doc=accessibility', '/m/legal.php?doc=returns', '/m/legal.php?doc=shipping'] as $u) if (!in_array($u, $static, true)) $static[] = $u;
 foreach ($static as $u) echo '  <url><loc>'.htmlspecialchars($base.$u, ENT_XML1).'</loc><changefreq>weekly</changefreq></url>'."\n";
 if (storefront_enabled()) {

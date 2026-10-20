@@ -35,7 +35,7 @@ echo backoffice_styles();
   <?php if (isset($_GET['welcome'])): ?><div class="bo-ok">Your Business Center is active. Welcome to Upward.</div><?php endif; ?>
   <?= backoffice_top('Welcome, '.((string)$person['display_name'] !== '' ? (string)$person['display_name'] : $memberId),
       'Member '.$memberId.' · Sponsor '.(!in_array(strtoupper((string)($profile['sponsor_id'] ?? '')), ['', 'COMPANY', '0', 'ROOT'], true) ? (string)$profile['sponsor_id'] : 'Upward'),
-      '<a class="btn btn-teal" href="/m/shop.php">Order products</a><a class="btn btn-out" href="/m/business-enroll.php">Enroll a Brand Partner</a>') ?>
+      '<a class="btn btn-teal" href="/m/shop.php">Order products</a>'.((function_exists('country_for_member') && ($h = country_for_member($memberId)) !== '' && function_exists('country_mlm') && !country_mlm($h)) ? '' : '<a class="btn btn-out" href="/m/business-enroll.php">Enroll a Brand Partner</a>')) ?>
   <?= backoffice_nav('home', $person) ?>
 
   <?php if ($home['pack']): ?>
@@ -121,6 +121,9 @@ echo backoffice_styles();
             <div class="bo-share-row"><b><?= esc($__sp['product_name']) ?></b><?= share_buttons($__spUrl, share_message('Have a look at '.$__sp['product_name'].' from Upward:', $__spUrl), (string)$__sp['product_name']) ?></div>
           <?php endforeach; ?>
         <?php endif; ?>
+      <?php endif; ?>
+      <?php $mlmHome = function_exists('country_for_member') ? country_for_member($memberId) : ''; if ($mlmHome !== '' && function_exists('country_mlm') && !country_mlm($mlmHome)): $mlmCountry = country_get($mlmHome); ?>
+      <p class="bo-muted bo-small"><b>The Brand Partner program is not open in <?= esc((string)($mlmCountry['name'] ?? $mlmHome)) ?>.</b> Your account, team and history are kept, and you can shop at retail. Orders here do not earn PV or commission, and you cannot enroll new partners, until the program opens in your country.</p>
       <?php endif; ?>
       <p class="bo-muted bo-small">New Brand Partners are enrolled by you from <a href="/m/business-enroll.php">Enroll a Brand Partner</a>.</p>
     </section>

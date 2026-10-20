@@ -377,7 +377,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
           <?php else: ?>
           <small>Our story</small><b>One bottle. One job. The whole label.</b>
           <span class="sd-big-p">Pick the thing that's bothering you. Get the bottle built for it, with every amount printed where you can read it. No blends, no fillers, no stack you didn't ask for. Upward is an American wellness company in Irving, Texas.</span>
-          <span class="sd-acts"><a class="btn btn-light" href="/m/story.php">Read our story</a><a class="sd-link" href="/m/brand-partners.php">Become a Brand Partner <span aria-hidden="true">&rarr;</span></a></span>
+          <span class="sd-acts"><a class="btn btn-light" href="/m/story.php">Read our story</a><?php if (function_exists('mlm_shown') && mlm_shown()): ?><a class="sd-link" href="/m/brand-partners.php">Become a Brand Partner <span aria-hidden="true">&rarr;</span></a><?php endif; ?></span>
           <?php endif; ?>
         </span>
       </div>

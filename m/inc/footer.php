@@ -5,6 +5,8 @@ require_once __DIR__.'/packs.php';
 $__companyName = company_setting('legal_name');
 $__companyAddress = '';   /* the street address stays off customer pages: it lives in the policies and in every email, as the law asks */
 $__footerLinks = content_footer_links();
+/* outside a Brand Partner program country the footer carries no MLM links, whatever Site settings list */
+if (function_exists('mlm_shown') && !mlm_shown()) $__footerLinks = array_values(array_filter($__footerLinks, static fn(array $l): bool => !preg_match('~/m/(income-disclosure|brand-partners|business-login)\.php~', (string)$l['url'])));
 $__newsCount = function_exists('content_news_published_count') ? content_news_published_count() : null;
 ?>
 <footer>
@@ -56,9 +58,11 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
         <li><a href="/m/press.php">Press &amp; media</a></li>
         <?php @include_once __DIR__.'/partners.php'; if (function_exists('partner_program_enabled') && partner_program_enabled()): ?><li><a href="/m/refer.php">Approved partners</a></li><?php endif; ?>
         <?php if ($cu): ?><li><a href="<?= storefront_enabled()?'/m/account.php':'/m/challenge.php' ?>">My account</a></li><?php else: ?><li><a href="/m/challenge-access.php">Create free account</a></li><?php endif; ?>
+        <?php if (function_exists('mlm_shown') && mlm_shown()): ?>
         <li><a href="/m/brand-partners.php">Become a Brand Partner</a></li>
         <li><a href="/m/income-disclosure.php">Income disclosure</a></li>
         <li><a href="/m/business-login.php">Brand Partner Business Center</a></li>
+        <?php endif; ?>
       </ul></div>
       <div><h4>Legal</h4><ul>
         <li><a href="/m/legal.php?doc=terms">Terms of service</a></li>

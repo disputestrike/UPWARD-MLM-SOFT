@@ -5,6 +5,13 @@
 $ACTIVE = 'business';
 $PTITLE = 'Become a Brand Partner';
 $PDESC = 'How the Upward Brand Partner program works: what you sell, how you earn, how to join, and where the agreement and income disclosure live.';
+require_once __DIR__.'/inc/lib.php';
+if (!mlm_shown()) {
+    /* the site shows no MLM outside program countries (owner 2026-10-19): a retail visitor is sent to the shop */
+    header('X-Robots-Tag: noindex');
+    header('Location: /m/shop.php', true, 302);
+    exit;
+}
 require_once __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/content.php';
 $n = brand_numbers();

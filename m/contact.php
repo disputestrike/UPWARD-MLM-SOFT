@@ -28,8 +28,9 @@ $email = company_setting('support_email');
 $phone = company_setting('phone');
 $errors = $result['errors'] ?? [];
 $topics = content_contact_topics();
+if (!(function_exists('mlm_shown') && mlm_shown())) unset($topics['partner']);   /* no MLM topic outside program countries */
 ?>
-<div class="pagehead<?= people_photo('contact') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Contact</div><h1>We answer our own email.</h1><p class="pagehead-lead">Write to us about an order, a bottle, or the Brand Partner program. A person replies within one business day, Monday to Friday.</p></div><?= people_photo_html('contact', 'A member of the Upward support team on a call') ?></div></div>
+<div class="pagehead<?= people_photo('contact') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Contact</div><h1>We answer our own email.</h1><p class="pagehead-lead">Write to us about an order<?= (function_exists('mlm_shown') && mlm_shown()) ? ', a bottle, or the Brand Partner program' : ' or a bottle' ?>. A person replies within one business day, Monday to Friday.</p></div><?= people_photo_html('contact', 'A member of the Upward support team on a call') ?></div></div>
 <section><div class="wrap contact-grid">
   <aside class="contact-card">
     <h2>Upward support</h2>

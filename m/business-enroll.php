@@ -15,6 +15,8 @@ $error = '';
 $result = null;
 $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 $countries = function_exists('countries_all') ? countries_all(true) : [];
+/* only countries where the Brand Partner program runs */
+$countries = array_filter($countries, static fn(array $c): bool => (int)($c['brand_partner_program'] ?? 0) === 1);
 $countryCode = strtoupper(trim((string)($_POST['country_code'] ?? ($_GET['country'] ?? ''))));
 if (!isset($countries[$countryCode])) {
     $own = backoffice_partner_country($db, $memberId);

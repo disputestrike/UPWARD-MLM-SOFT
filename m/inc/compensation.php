@@ -117,6 +117,10 @@ function compensation_capture_order_tx(mysqli $db, string $orderRef): void
     $sponsor = compensation_resolve_sponsor($db, $order, $participant);
     $sales = round(max(0, (float)$order['commissionable_subtotal']), 2);
     $bv = round(max(0, (float)$order['commissionable_bv']), 4);
+    /* a sale in a country without the Brand Partner program (retail only: the US and everywhere but Nigeria at launch)
+       earns no PV and no commission for anyone, wherever the partner whose link it came through lives */
+    $orderCountry = strtoupper(trim((string)($order['country_code'] ?? '')));
+    if ($orderCountry !== '' && function_exists('country_get') && country_get($orderCountry) !== null && !country_mlm($orderCountry)) { $sales = 0.0; $bv = 0.0; }
     $currency = strtoupper((string)$order['currency']);
     $occurredAt = (string)($order['paid_at'] ?: date('Y-m-d H:i:s'));
     $eventRef = compensation_ref('SALE', $orderRef);

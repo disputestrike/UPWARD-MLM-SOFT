@@ -294,6 +294,9 @@ function backoffice_nav(string $active, ?array $person = null): string
             'announcements' => ['/m/business-announcements.php', 'Announcements'.($unread > 0 ? ' ('.$unread.' new)' : '')], 'logout' => ['/m/logout.php', 'Sign out']],
     ];
     if ($stockistLink) $groups['Tools']['stockist'] = $stockistLink;
+    /* no enrolling outside a Brand Partner program country */
+    $navHome = function_exists('country_for_member') ? country_for_member((string)($person['legacy_distributor_id'] ?? '')) : '';
+    if ($navHome !== '' && function_exists('country_mlm') && !country_mlm($navHome)) unset($groups['Team']['enroll']);
     $current = 'Menu';
     $links = '';
     foreach ($groups as $title => $items) {
@@ -978,6 +981,12 @@ function backoffice_enroll(mysqli $db, array $sponsor, array $input): array
     $sponsorId = (string)$sponsor['legacy_distributor_id'];
     [$valid, $clean] = backoffice_enroll_validate($db, $sponsorId, $input);
     if (!$valid) return ['ok' => false, 'message' => (string)$clean];
+    /* the Brand Partner program runs only in program countries (Nigeria at launch, owner 2026-10-19) */
+    if (function_exists('country_mlm')) {
+        $home = function_exists('country_for_member') ? country_for_member($sponsorId) : '';
+        if ($home !== '' && !country_mlm($home)) return ['ok' => false, 'message' => 'The Brand Partner program is not open in your country, so you cannot enroll new partners.'];
+        if (!country_mlm((string)$clean['country_code'])) return ['ok' => false, 'message' => 'The Brand Partner program runs only in countries where it is open. Someone in that country can shop at retail instead.'];
+    }
     if (strcasecmp((string)$sponsor['canonical_email'], $clean['email']) === 0) return ['ok' => false, 'message' => 'That is your own email. Enroll the new Brand Partner with their email.'];
     if (bo_value($db, "SELECT 1 FROM m_people WHERE account_kind='distributor' AND canonical_email=? AND status='active' LIMIT 1", 's', [$clean['email']]) !== null) {
         return ['ok' => false, 'message' => 'That email already has an active Brand Partner account.'];

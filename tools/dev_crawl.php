@@ -84,7 +84,9 @@ foreach (['/', '/m/index.php', '/m/shop.php', '/m/product.php?id=9101', '/m/prod
     '/m/login.php', '/m/register.php', '/m/business-login.php', '/m/business-claim.php', '/m/quiz.php', '/m/challenges.php', '/m/cart.php', '/m/smartship.php', '/m/standard.php', '/m/blog.php', '/m/press.php', '/m/feed.php', '/m/legal.php?doc=prop65', '/m/legal.php?doc=privacy-choices', '/m/legal.php?doc=financial-incentive', '/m/legal.php?doc=promotions', '/m/legal.php?doc=accessibility',
     '/m/shop.php?goal=pressure', '/m/shop.php?format=packs', '/m/shop.php?q=blood+pressure', '/m/shop.php?q=nothing-matches-this'] as $path) $check('public', $jars['anon'], $path);
 /* the storefront pages added in October 2026, and every Learn article the seed defines */
-foreach (['/m/ingredients.php', '/m/reviews.php', '/m/brand-partners.php', '/m/quality.php', '/m/learn.php'] as $path) $check('public', $jars['anon'], $path);
+foreach (['/m/ingredients.php', '/m/reviews.php', '/m/quality.php', '/m/learn.php'] as $path) $check('public', $jars['anon'], $path);
+/* the Brand Partner page exists only where the program runs (Nigeria at launch): a visitor in a retail country is sent to the shop */
+$check('public', $jars['anon'], '/m/brand-partners.php', [302]);
 $learnSeed = __DIR__.'/../database/seed/learn.php';
 if (is_file($learnSeed)) { foreach (array_keys((array)require $learnSeed) as $slug) $check('public', $jars['anon'], '/m/learn.php?topic='.rawurlencode($slug)); }
 $check('public', $jars['anon'], '/m/learn.php?topic=no-such-article', [404]);
@@ -109,6 +111,7 @@ foreach (['/m/distributor.php', '/m/business-statements.php', '/m/business-team.
     '/m/business-card.php', '/m/business-certificate.php', '/m/business-payout.php', '/m/business-support.php', '/m/business-kyc.php', '/m/business-profile.php',
     '/m/business-announcements.php', '/m/subscription.php', '/m/shop.php', '/m/cart.php'] as $path) $check('partner', $jars['partner'], $path);
 $check('partner', $jars['partner'], '/m/stockist/', [200, 302, 303, 403]);
+$check('partner', $jars['partner'], '/m/brand-partners.php');   /* a Nigerian partner sees the program */
 
 /* stockist panel */
 foreach (['/m/stockist/', '/m/stockist/stock.php', '/m/stockist/orders.php', '/m/stockist/purchase.php', '/m/stockist/sales.php', '/m/stockist/transfers.php', '/m/stockist/reports.php'] as $path) $check('stockist', $jars['stockist'], $path);

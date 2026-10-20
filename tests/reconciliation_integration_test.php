@@ -61,6 +61,11 @@ if (!$db) {
     fwrite(STDERR, "FAIL — integration database unavailable\n");
     exit(1);
 }
+/* these checks exercise the engine with US fixtures; the country rule (no PV outside Brand Partner program countries) is
+   tested in country_program_integration_test.php, so the US runs the program for the length of this test */
+$programBefore = (int)(($r = $db->query("SELECT brand_partner_program FROM m_countries WHERE country_code='US'")) ? ($r->fetch_row()[0] ?? 0) : 0);
+$db->query("UPDATE m_countries SET brand_partner_program=1 WHERE country_code='US'");
+if (function_exists('countries_all')) countries_all(false, true);
 if (!mysqli_query($db, "CREATE TABLE IF NOT EXISTS eshop_products (
     product_id INT NOT NULL PRIMARY KEY,
     product_name VARCHAR(190) NOT NULL DEFAULT '',
@@ -318,6 +323,7 @@ reconciliation_check('reused provider capture is rejected', empty($reusedResult[
 reconciliation_check('reused provider capture quarantines the second intent', reconciliation_scalar($db, "SELECT CONCAT(status,':',failure_code) FROM m_payment_intents WHERE intent_ref='".mysqli_real_escape_string($db, (string)$reusedIntent['intent_ref'])."'") === 'manual_review:provider_capture_reused');
 reconciliation_check('reused provider capture cannot create a second order', (int)reconciliation_scalar($db, "SELECT COUNT(*) FROM m_orders WHERE ref='".mysqli_real_escape_string($db, (string)$reusedIntent['order_ref'])."'") === 0);
 
+$db->query("UPDATE m_countries SET brand_partner_program={$programBefore} WHERE country_code='US'");
 echo $failures === 0
     ? "\nRECONCILIATION INTEGRATION PASS\n"
     : "\n{$failures} RECONCILIATION INTEGRATION FAILURE(S)\n";

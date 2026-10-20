@@ -485,6 +485,7 @@ function pricing_country_save(mysqli $db, array $input, string $operator, string
         $values[$field] = $value;
     }
     $values['enabled'] = !empty($input['enabled']) ? 1 : 0;
+    $values['brand_partner_program'] = !empty($input['brand_partner_program']) ? 1 : 0;
     /* A country listed from the world list carries placeholder rates of 1 and 1. Approving it like that
        would sell at $1 = 1 unit of local currency, so the rates must be set first (a US-dollar
        currency legitimately stays at 1). */
@@ -520,19 +521,19 @@ function pricing_country_save(mysqli $db, array $input, string $operator, string
 
         if ($existing) {
             $update = $db->prepare('UPDATE m_countries SET name=?,currency=?,currency_symbol=?,sales_rate=?,commission_rate=?,payout_minimum_local=?,
-                shipping_flat_local=?,free_shipping_threshold_local=?,vat_rate=?,enabled=?,sort_order=?,updated_by=? WHERE country_code=?');
+                shipping_flat_local=?,free_shipping_threshold_local=?,vat_rate=?,enabled=?,brand_partner_program=?,sort_order=?,updated_by=? WHERE country_code=?');
             if (!$update) throw new RuntimeException('country_update_prepare');
-            $update->bind_param('sssddddddiiss', $values['name'], $values['currency'], $values['currency_symbol'], $values['sales_rate'], $values['commission_rate'],
+            $update->bind_param('sssddddddiiiss', $values['name'], $values['currency'], $values['currency_symbol'], $values['sales_rate'], $values['commission_rate'],
                 $values['payout_minimum_local'], $values['shipping_flat_local'], $values['free_shipping_threshold_local'], $values['vat_rate'],
-                $values['enabled'], $values['sort_order'], $operator, $code);
+                $values['enabled'], $values['brand_partner_program'], $values['sort_order'], $operator, $code);
             if (!$update->execute()) throw new RuntimeException('country_update_failed');
         } else {
             $insert = $db->prepare('INSERT INTO m_countries (country_code,name,currency,currency_symbol,sales_rate,commission_rate,payout_minimum_local,
-                shipping_flat_local,free_shipping_threshold_local,vat_rate,enabled,sort_order,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+                shipping_flat_local,free_shipping_threshold_local,vat_rate,enabled,brand_partner_program,sort_order,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
             if (!$insert) throw new RuntimeException('country_insert_prepare');
-            $insert->bind_param('ssssddddddiis', $code, $values['name'], $values['currency'], $values['currency_symbol'], $values['sales_rate'], $values['commission_rate'],
+            $insert->bind_param('ssssddddddiiis', $code, $values['name'], $values['currency'], $values['currency_symbol'], $values['sales_rate'], $values['commission_rate'],
                 $values['payout_minimum_local'], $values['shipping_flat_local'], $values['free_shipping_threshold_local'], $values['vat_rate'],
-                $values['enabled'], $values['sort_order'], $operator);
+                $values['enabled'], $values['brand_partner_program'], $values['sort_order'], $operator);
             if (!$insert->execute()) throw new RuntimeException('country_insert_failed');
         }
 

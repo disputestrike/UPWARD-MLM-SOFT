@@ -4,24 +4,28 @@
    slot for named advisors that stays hidden until a content page with the slug "advisors" is published. */
 require_once __DIR__.'/inc/content.php';
 require_once __DIR__.'/inc/trust.php';
+require_once __DIR__.'/inc/facts.php';
+require_once __DIR__.'/inc/learn.php';
+@include_once __DIR__.'/inc/ingredient_icons.php';
 $ACTIVE = 'standard';
 $PTITLE = 'Our standard';
-$PDESC = 'How an Upward bottle is made: the formula at the studied amounts, the making, the printed label, the approvals, and the batch reports as each is published.';
+$PDESC = 'How an Upward bottle is made: the ingredients and the research behind them, the making, the printed label, the approvals, and the batch reports as each is published.';
 $reports = lab_reports_published();
 $byProduct = [];
 foreach ($reports as $r) $byProduct[(string)$r['product_sku']][] = $r;
 $lineup = product_lineup();
 $guarantee = money_back_days();
 $advisors = content_page('advisors');
+$buzz = function_exists('buzz_ingredients') ? buzz_ingredients() : [];
 require_once __DIR__.'/inc/header.php';
 ?>
-<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Our standard</div><h1>Every amount printed. Every step on the record.</h1>
+<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Our standard</div><h1>Every ingredient named. Every step on the record.</h1>
   <p class="pagehead-lead">A supplement is a promise about what is in the capsule. Here is how we keep it, from the studies to your door, and where to check for yourself.</p></div></div>
 
 <section class="std-sec"><div class="wrap">
   <ol class="std-steps">
-    <li><span class="std-n">01</span><div><p class="eyebrow">The formula</p><h2>Each ingredient at the amount the research used.</h2><p>One job per bottle. The headline ingredients are chosen for that job and dosed at the amounts the published studies used, not a pinch for the sake of the name on the front. Nothing is added to pad the label.</p><a class="textlink" href="/m/ingredients.php">Every ingredient, every amount <span aria-hidden="true">&rarr;</span></a></div></li>
-    <li><span class="std-n">02</span><div><p class="eyebrow">The making</p><h2>Made in cGMP facilities.</h2><p>Every amount is verified against the formula before a label is printed. The six newest bottles carry no proprietary-blend line; the three older ones carry one each, and their pages say so.</p></div></li>
+    <li><span class="std-n">01</span><div><p class="eyebrow">The formula</p><h2>Headline ingredients, chosen from the research.</h2><p>One job per bottle. The headline ingredients are chosen for that job from the published research, and each one's article shows what the studies used beside what the label prints. Nothing is added to pad the label.</p><a class="textlink" href="/m/ingredients.php">Every ingredient and the studies <span aria-hidden="true">&rarr;</span></a></div></li>
+    <li><span class="std-n">02</span><div><p class="eyebrow">The making</p><h2>Made in cGMP facilities.</h2><p>Every amount is verified against the formula before a label is printed. Five bottles list every ingredient with its own amount. CellifeIQ, MaxDetox, Thrive and OnFire also carry blends, and their labels name every ingredient in each blend, with the blend's total.</p></div></li>
     <li><span class="std-n">03</span><div><p class="eyebrow">The label</p><h2>The printed label is the product page.</h2><p>The Supplement Facts panel is transcribed line by line: every ingredient, the amount per serving, the directions and the warnings, on the page before you pay. If it is not on the label, it is not in the ad.</p><a class="textlink" href="/m/shop.php">See a label <span aria-hidden="true">&rarr;</span></a></div></li>
     <li><span class="std-n">04</span><div><p class="eyebrow">The approvals</p><h2>Nothing goes on sale unrecorded.</h2><p>A bottle is published only after the product, its claims, its price and its fulfilment have each been approved and the approval reference is on file. The same gate holds the website and the ordering engine.</p></div></li>
     <li><span class="std-n">05</span><div><p class="eyebrow">The reports</p><h2>Independent batch reports, as each is released.</h2><p>Laboratory results are published here by batch, one for each bottle it covers. Until a report is published, we do not claim it.</p>
@@ -43,6 +47,25 @@ require_once __DIR__.'/inc/header.php';
     </div></li>
   </ol>
 </div></section>
+
+  <!-- the ingredients people are asking about: moved here from the home page (owner-approved 2026-10-21) -->
+  <?php if ($buzz): ?>
+  <section class="sd-band sd-light band-ask" aria-labelledby="buzz-h">
+    <div class="wrap">
+      <div class="sd-head2"><div><p class="eyebrow">On the label. On the record.</p><h2 id="buzz-h">The ingredients people are asking about.</h2></div><div class="sd-head2-r"><p>Nattokinase, NMN, glutathione, dihydroberberine: the names you keep hearing are in these bottles, named on the panel, with what the studies used in each ingredient's article.</p><a class="sd-link" href="/m/ingredients.php">The full ingredient guide <span aria-hidden="true">&rarr;</span></a></div></div>
+      <div class="ask-grid">
+        <?php foreach (array_slice($buzz, 0, 6) as $b): $la = learn_for_ingredient($b['key']); ?>
+        <a class="ask-card" href="<?= esc($la ? learn_url($la['slug']) : '/m/ingredients.php#ing-'.$b['key']) ?>">
+          <?= ingredient_card_picture_html($b['key'], $b['name'], 'ask-pic') ?>
+          <b><?= esc($b['name']) ?></b>
+          <p><?= esc($b['why']) ?></p>
+          <small>In <?= esc(implode(', ', array_map(static fn($x) => $x['name'], $b['in']))) ?></small>
+        </a>
+        <?php endforeach; ?>
+      </div>
+    </div>
+  </section>
+  <?php endif; ?>
 
 <section class="band band-dark std-check"><div class="wrap">
   <div class="band-head"><p class="eyebrow">Before you pay</p><h2>What you can check on every bottle.</h2></div>

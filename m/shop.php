@@ -94,6 +94,12 @@ require_once __DIR__.'/inc/header.php';
       </section>
     </div>
   </div>
+  <?php /* the line, bottle by bottle: moved here from the home page (owner-approved 2026-10-21), on the all-products view */
+  if ($goal === '' && $q === '' && $format === '' && $items && storefront_enabled()) {
+    require_once __DIR__.'/inc/line_cards.php';
+    [$__lineLive] = line_live_bottles(storefront_cards($items));
+    echo line_feature_section_html($__lineLive, (string)$__shopCountry['currency'], money_back_days(), people_photo('quality') ?: (people_photo('story-hero') ?: ''));
+  } ?>
 </main>
 
 <?php if ($q !== ''): ?><script>try{ if(window.upwEvent) upwEvent('Search',{search_string:<?= json_encode($q) ?>,results:<?= (int)count($items) ?>}); }catch(e){}</script><?php endif; ?>

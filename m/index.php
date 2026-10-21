@@ -35,12 +35,11 @@ foreach ($cards as $c) {
 usort($live, static fn($a, $b) => (($b['sku'] === 'UPW-CELLIFEIQ-60') <=> ($a['sku'] === 'UPW-CELLIFEIQ-60')));
 $featured = array_slice(array_values(array_filter($live, static fn($x) => $x['facts'] !== null)), 0, 3);
 $buzz = buzz_ingredients();
-$doses = [];   /* every product's headline doses, read from the labels: four at a time, product by product */
+$doses = [];   /* the headline dose of each bottle whose label prints every active with its own amount (no blend line):
+                 owner-approved 2026-10-21, so the showcase never shows a blend total or a token amount as a dose */
 foreach ($live as $x) {
-  if (!$x['facts']) continue;
-  $got = 0;
-  foreach (product_highlights($x['sku'], 3) as $hl) { $a = ingredient_amount_in($x['sku'], $hl['key']); if ($a === '') continue; $doses[] = [$hl['name'], $a, (string)$x['row']['product_name']]; if (++$got >= 1) break; }
-  if ($got === 0) foreach ($x['facts']['rows'] as $r) { if (!empty($r['hr']) || empty($r['parts'])) continue; $doses[] = [(string)$r['n'], (string)$r['a'], (string)$x['row']['product_name']]; break; }
+  if (!$x['facts'] || facts_has_blend($x['facts'])) continue;
+  foreach (product_highlights($x['sku'], 3) as $hl) { $a = ingredient_amount_in($x['sku'], $hl['key']); if ($a === '') continue; $doses[] = [$hl['name'], $a, (string)$x['row']['product_name']]; break; }
 }
 $legacyDoses = [];   /* kept for the brand test; no longer rendered */
 foreach ([['UPW-CARDIOFLOW-60', 'nattokinase', 'Nattokinase', 'CardioFlow'], ['UPW-GLUCOSEMAX-60', 'dihydroberberine', 'Dihydroberberine', 'GlucoseMax'], ['UPW-PRESSBALANCE-60', 'aged-garlic', 'Aged garlic (1% SAC)', 'PressBalance'], ['UPW-PRIMEMAX-60', 'tongkat-ali', 'Tongkat ali (1% eurycomanone)', 'PrimeMax']] as [$sku, $key, $label, $prod]) {
@@ -67,13 +66,15 @@ $heroSlides = [];
 $firstSentence = static function (string $t): string { $t = trim($t); return preg_match('/^(.*?[.!?])(\s|$)/su', $t, $m) ? trim($m[1]) : $t; };
 foreach ($live as $x) {
   if (!$x['facts']) continue;
-  $pick = null;
-  foreach (product_highlights($x['sku'], 3) as $hl) { $a = ingredient_amount_in($x['sku'], $hl['key']); if ($a !== '') { $pick = $hl + ['amount' => $a]; break; } }
+  $pick = product_lead_dose($x['sku']);   /* an ingredient with its own printed amount, or the blend by its printed name */
   if (!$pick) continue;
   $art = product_lineup_art($x['entry'], 'pack') ?: pphoto($x['row']);
   $heroSlides[] = ['row' => $x['row'], 'x' => $x, 'ing' => trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$pick['name'])), 'amount' => $pick['amount'],
                    'what' => $firstSentence((string)$pick['what']), 'why' => $firstSentence((string)$pick['why']), 'art' => $art, 'o' => product_outcome($x['sku'])];
 }
+/* one hero: the flagship (owner-approved 2026-10-21). The other bottles keep their slides in the code; the strip below
+   shows every bottle. */
+$heroSlides = array_slice($heroSlides, 0, 1);
 $duo = null;
 if ($storeActive && function_exists('pack_contents')) {
   foreach (products(" where price>0 and status<>'0' and is_pack=1 order by price asc ") as $pk) {
@@ -86,32 +87,12 @@ $cfX = null; foreach ($live as $x) if ($x['sku'] === 'UPW-CELLIFEIQ-60' && $x['f
 $macro = people_photo('ingredients-hero');
 $posts = function_exists('content_news_published') ? content_news_published(4, 0) : [];
 $pressLogos = function_exists('content_press_logos_active') ? content_press_logos_active() : [];
-$feats = array_values(array_filter($live, static fn($x) => $x['facts'] !== null));
-/* one card per bottle (seed.com/products), carrying what the approved "Start here" cards and the spotlight carried */
-$featCard = static function (array $x, bool $wide) use ($cur): string {
-  $row = $x['row']; $f = $x['facts']; $goal = product_goal($row); $o = product_outcome($x['sku']);
-  $hl = product_highlights($x['sku'], 1); $hlA = $hl ? ingredient_amount_in($x['sku'], $hl[0]['key']) : '';
-  $id = (int)$row['product_id']; $nm = esc((string)$row['product_name']); $flag = $x['sku'] === 'UPW-CELLIFEIQ-60';
-  $h = '<article class="sd-feat'.($wide ? ' sd-feat-wide' : '').'" style="--pc:'.esc(pcolor($row)).'">'
-     .($flag ? '<span class="scard-badge sd-feat-badge">Flagship</span>' : '')
-     .'<a class="sd-feat-pic" href="/m/product.php?id='.$id.'"><img src="'.esc(pphoto($row)).'" alt="'.$nm.' bottle" width="600" height="600" loading="lazy"></a>'
-     .'<div class="sd-feat-copy"><span class="sd-code">'.esc($GLOBALS['GOAL_LABELS'][$goal] ?? ($f['line'] ?? 'Upward')).'</span>'
-     .'<h3><a href="/m/product.php?id='.$id.'">'.$nm.'</a></h3>'
-     .(!empty($f['line']) ? '<p class="sd-feat-label">'.esc((string)$f['line']).'</p>' : '')
-     .'<p class="sd-feat-line">'.esc($o['outcome'] !== '' ? $o['outcome'] : (string)($f['line'] ?? '')).($o['outcome'] !== '' ? '<sup>&dagger;</sup>' : '').($wide && $o['lead'] !== '' ? ' '.esc($o['lead']) : '').'</p>';
-  if (!empty($f['with'])) $h .= '<p class="sd-feat-with">'.esc((string)$f['with']).'.</p>';
-  $claims = array_slice(array_values(array_filter((array)($f['claims'] ?? []))), 0, 3);
-  if ($claims) { $h .= '<ul class="sd-feat-claims">'; foreach ($claims as $c) $h .= '<li>'.esc($c).'<sup>&dagger;</sup></li>'; $h .= '</ul>'; }
-  if ($hl && $hlA !== '') $h .= '<p class="sd-feat-ing">'.esc((string)$hl[0]['name']).' &middot; <b>'.esc($hlA).'</b> per serving</p>';
-  $h .= '<p class="sd-feat-price"><b>'.esc(money_in($x['unit']['local'], $x['unit']['currency'])).'</b>'.($x['perDay'] > 0 ? ' '.esc(money_in($x['perDay'], $cur)).' a day' : '').' &middot; '.esc((string)$f['count']).', '.(int)$f['servings'].' servings</p>'
-     .'<div class="sd-feat-acts"><a class="btn" href="/m/add.php?id='.$id.'">Add to bag</a><a class="sd-link" href="/m/product.php?id='.$id.'#facts">Every ingredient and the Supplement Facts <span aria-hidden="true">&rsaquo;</span></a></div></div></article>';
-  return $h;
-};
+/* the detailed card per bottle ("Start here") moved to the shop's all-products view: m/inc/line_cards.php */
 $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
 ?>
 <main class="mk-home sd-home">
 
-  <!-- 1. the hero: the line itself on a table (as Seed shows its jars), the header over it, the approved copy on the left rotating one bottle at a time -->
+  <!-- 1. the hero: the line itself on a table (as Seed shows its jars), the header over it, the approved copy on the left for the flagship -->
   <section class="sd-hero band-hero" aria-label="Upward">
     <div class="sd-hero-bg" id="heroScenes" aria-hidden="true">
       <?php foreach ($scenes as $i => [$u, $alt]): $__isGroup = strpos($u, 'hero-group') !== false; ?><?= $__isGroup ? '<picture><source media="(max-width:1100px)" srcset="/m/assets/products/hero-group-phone.webp?v='.(int)@filemtime(__DIR__.'/assets/products/hero-group-phone.webp').'">' : '' ?><img src="<?= esc($u) ?>" alt="" width="<?= $__isGroup ? 2400 : 1536 ?>" height="<?= $__isGroup ? 1350 : 1024 ?>"<?= $i === 0 ? ' class="on" fetchpriority="high"' : ' loading="lazy"' ?>><?= $__isGroup ? '</picture>' : '' ?><?php endforeach; ?>
@@ -166,7 +147,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
     <div class="wrap">
       <div class="sd-head2">
         <div><p class="eyebrow">The Upward line</p><h2 id="cards-h"><?= $n['orders'] >= 100 ? 'The routine behind '.number_format($n['orders']).'+ orders.' : 'The routine behind the people who take it.' ?></h2></div>
-        <div class="sd-head2-r"><p><?= $n['since'] > 0 && $n['orders'] >= 100 ? 'Shipping since '.(int)$n['since'].' &middot; ' : '' ?>one bottle, one job &middot; every amount printed on the label</p><a class="sd-link" href="/m/shop.php">Shop all <span aria-hidden="true">&rsaquo;</span></a></div>
+        <div class="sd-head2-r"><p><?= $n['since'] > 0 && $n['orders'] >= 100 ? 'Shipping since '.(int)$n['since'].' &middot; ' : '' ?>one bottle, one job &middot; every ingredient named on the label</p><a class="sd-link" href="/m/shop.php">Shop all <span aria-hidden="true">&rsaquo;</span></a></div>
       </div>
       <div class="sd-cards-wrap">
         <div class="sd-cards" id="bestsellers" aria-label="The line">
@@ -181,7 +162,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
             <a class="sd-card-pic" href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><img src="<?= esc(pphoto($row)) ?>" alt="<?= esc($row['product_name']) ?>" width="400" height="400" loading="lazy">
               <?php if ($__so['outcome'] !== ''): ?><span class="sd-pov" aria-hidden="true"><b><?= esc($__so['promise'] !== '' ? $__so['promise'] : $__so['outcome']) ?><sup>&dagger;</sup></b><?php if ($__cl): ?><span class="sd-pov-l"><?php foreach ($__cl as $c): ?><span><?= esc($c) ?><sup>&dagger;</sup></span><?php endforeach; ?></span><?php endif; ?></span><?php endif; ?></a>
             <a class="btn btn-light" href="/m/product.php?id=<?= (int)$row['product_id'] ?>">Shop now</a>
-            <span class="sd-from"><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= $x['perDay'] > 0 ? ' &middot; '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?><?php if ($__from): ?><br>Starting at <?= esc(money_in($__from['local'], $__from['currency'])) ?> with Smartship<?php endif; ?></span>
+            <span class="sd-from"><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= $x['perDay'] > 0 ? ' &middot; '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?><?= (int)($x['facts']['servings'] ?? 0) > 0 ? ' &middot; '.(int)$x['facts']['servings'].'-day supply' : '' ?><?php if ($__from): ?><br>Starting at <?= esc(money_in($__from['local'], $__from['currency'])) ?> with Smartship<?php endif; ?></span>
           </article>
           <?php endforeach; ?>
           <?php if ($anyComingSoon) foreach ($cards as $c): if (is_array($c['row'])) continue; $e = $c['entry']; ?>
@@ -217,7 +198,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         <?php else: ?>
         <p class="eyebrow">Start here</p>
         <h2 id="routine-h">Start with the bottle built for you.</h2>
-        <p>One job per bottle, every amount printed on the label<?= $mbDays > 0 ? ', '.(int)$mbDays.' days to feel it or your money back' : '' ?>.</p>
+        <p>One job per bottle, every ingredient named on the label<?= $mbDays > 0 ? ', '.(int)$mbDays.' days to feel it or your money back' : '' ?>.</p>
         <div class="sd-acts"><a class="btn" href="/m/quiz.php">Find your bottle in 60 seconds</a></div>
         <?php endif; ?>
         <?php if ($duo): $du = price_unit($duo['row'], price_channel_current()); $sep = 0.0; foreach ($duo['c']['items'] as $it) $sep += (float)price_unit($it['row'], 'retail')['local'] * $it['qty']; ?>
@@ -248,7 +229,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       <div class="sd-panel"<?= $macro !== '' ? ' style="--bg:url(\''.esc($macro).'\')"' : '' ?>>
         <div class="sd-panel-copy">
           <p class="eyebrow"><span class="flag-dot" aria-hidden="true"></span> The flagship &middot; <?= esc($cfRow['product_name']) ?></p>
-          <h2 id="flag-h">A lot of labels say &ldquo;with glutathione&rdquo;. Ours says how much: <?= esc($cfBlends[0]['a'] ?? '465 mg') ?>.</h2>
+          <h2 id="flag-h">A lot of labels say &ldquo;with glutathione&rdquo;. Ours names both forms, and the building block your cells make it from.</h2>
           <p class="sd-panel-sub"><?= esc($cfO['lead'] !== '' ? $cfO['lead'] : $cfF['line']) ?></p>
           <div class="sd-acts"><a class="btn btn-light" href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>">Get <?= esc($cfRow['product_name']) ?> &middot; <?= esc(money_in($cfX['unit']['local'], $cfX['unit']['currency'])) ?></a><a class="sd-link" href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>#facts">Every ingredient and the Supplement Facts <span aria-hidden="true">&rsaquo;</span></a></div>
         </div>
@@ -257,22 +238,8 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
           <div class="flag-calls">
             <?php foreach (array_slice($cfBlends, 0, 2) as $i => $b): ?><div class="flag-call"><span><?= esc(strtoupper($b['n'])) ?> &middot; <?= esc(strtoupper($b['a'])) ?></span><p><?= $i === 0 ? 'Two forms of glutathione, L- and S-acetyl, with N-acetyl cysteine, the building block your cells use to make their own.' : 'NMN, the precursor your cells turn into NAD+, with beta glucan and astragalus for the cell\'s energy and defense systems.' ?></p></div><?php endforeach; ?>
           </div>
-          <div class="flag-stats"><?php if ($cfCount >= 20): ?><div><b><?= (int)$cfCount ?></b><span>ingredients on the label, every one named</span></div><?php endif; ?><div><b><?= esc($cfBlends[0]['a'] ?? '') ?></b><span>glutathione blend per serving</span></div></div>
+          <div class="flag-stats"><?php if ($cfCount >= 20): ?><div><b><?= (int)$cfCount ?></b><span>ingredients on the label, every one named</span></div><?php endif; ?><div><b><?= esc($cfBlends[0]['a'] ?? '') ?></b><span><?= esc(strtolower($cfBlends[0]['n'] ?? 'antioxidant blend')) ?> per serving</span></div></div>
         </div>
-      </div>
-    </div>
-  </section>
-  <?php endif; ?>
-
-  <!-- 5. start here: every bottle, one card each, as seed.com/products lays them out -->
-  <?php if ($feats): ?>
-  <section class="sd-band sd-dark sd-feats-sec" aria-labelledby="start-h">
-    <div class="wrap">
-      <div class="sd-head2"><div><p class="eyebrow">Start here</p><h2 id="start-h">Start with the bottle built for you.</h2></div><div class="sd-head2-r"><p>One job per bottle, every amount printed on the label<?= $mbDays > 0 ? ', '.(int)$mbDays.' days to feel it or your money back' : '' ?>.</p><a class="sd-link" href="/m/quiz.php">Not sure? Sixty seconds <span aria-hidden="true">&rsaquo;</span></a></div></div>
-      <div class="sd-feats">
-        <?= $featCard($feats[0], true) ?>
-        <a class="sd-feat sd-feat-photo" href="/m/quiz.php"<?= $quizPhoto !== '' ? ' style="--bg:url(\''.esc($quizPhoto).'\')"' : '' ?>><span><b>Is <?= esc($feats[0]['row']['product_name']) ?> the right bottle for you?</b><em>Find your bottle in 60 seconds <span aria-hidden="true">&rarr;</span></em></span></a>
-        <?php foreach (array_slice($feats, 1) as $x) echo $featCard($x, false); ?>
       </div>
     </div>
   </section>
@@ -294,31 +261,12 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
     <div class="wrap sd-split sd-split-rev">
       <div class="sd-split-copy">
         <p class="eyebrow">The label is the proof</p>
-        <h2 id="proof-h">The doses are printed, bottle by bottle.</h2>
-        <p>Every active in the six newer formulas is listed with its own amount. Nothing is hidden in a blend where it matters.</p>
+        <h2 id="proof-h">The amounts that matter, printed.</h2>
+        <p>These formulas list every active with its own amount. Here is the headline dose of each, straight from the label.</p>
         <ul class="sd-doses"><?php foreach ($doses as [$label, $amount, $prod]): ?><li><b><?= esc($amount) ?></b><span><?= esc($label) ?> &middot; <?= esc($prod) ?></span></li><?php endforeach; ?></ul>
         <div class="sd-acts"><a class="btn" href="/m/ingredients.php">See every ingredient</a><a class="sd-link" href="<?= is_file(__DIR__.'/standard.php') ? '/m/standard.php' : '/m/quality.php' ?>">How a bottle gets made <span aria-hidden="true">&rarr;</span></a></div>
       </div>
       <div class="sd-imgcard"><?php if ($macro !== ''): ?><img src="<?= esc($macro) ?>" alt="Hibiscus, aged garlic and capsules on slate" width="1536" height="1024" loading="lazy"><?php elseif ($lineupArt !== ''): ?><img src="<?= esc($lineupArt) ?>" alt="The Upward line" width="900" height="1200" loading="lazy"><?php endif; ?></div>
-    </div>
-  </section>
-  <?php endif; ?>
-
-  <!-- 8. the ingredients people are asking about -->
-  <?php if ($buzz): ?>
-  <section class="sd-band sd-light band-ask" aria-labelledby="buzz-h">
-    <div class="wrap">
-      <div class="sd-head2"><div><p class="eyebrow">On the label. On the record.</p><h2 id="buzz-h">The ingredients people are asking about.</h2></div><div class="sd-head2-r"><p>Nattokinase, NMN, glutathione, dihydroberberine: the names you keep hearing are in these bottles, with the amount of each on the panel.</p><a class="sd-link" href="/m/ingredients.php">The full ingredient guide <span aria-hidden="true">&rarr;</span></a></div></div>
-      <div class="ask-grid">
-        <?php foreach (array_slice($buzz, 0, 6) as $b): $la = learn_for_ingredient($b['key']); ?>
-        <a class="ask-card" href="<?= esc($la ? learn_url($la['slug']) : '/m/ingredients.php#ing-'.$b['key']) ?>">
-          <?= ingredient_card_picture_html($b['key'], $b['name'], 'ask-pic') ?>
-          <b><?= esc($b['name']) ?></b>
-          <p><?= esc($b['why']) ?></p>
-          <small>In <?= esc(implode(', ', array_map(static fn($x) => $x['name'], $b['in']))) ?></small>
-        </a>
-        <?php endforeach; ?>
-      </div>
     </div>
   </section>
   <?php endif; ?>
@@ -328,7 +276,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
     <div class="wrap">
       <div class="sd-head2"><div><p class="eyebrow">Why Upward</p><h2 id="simple-h">Simple to trust. Simple to take.</h2></div></div>
       <div class="simple-grid">
-        <div class="simple-tile"><b>Easy to trust</b><p>Every amount printed on the label, and the Supplement Facts on every product page before you buy.</p></div>
+        <div class="simple-tile"><b>Easy to trust</b><p>Every ingredient named on the label, and the Supplement Facts on every product page before you buy.</p></div>
         <div class="simple-tile"><b>Easy to take</b><p>One bottle, one job. A serving a day, no stack to manage.</p></div>
         <div class="simple-tile"><b>Easy to understand</b><p>An article for every ingredient: what it is, the amount the studies used, who should ask a doctor first.</p></div>
         <div class="simple-tile"><b>Easy to love</b><p><?= $mbDays > 0 ? (int)$mbDays.' days to feel it or your money back.' : 'Feel it, or tell us.' ?> Smartship you can pause or cancel any time.</p></div>
@@ -337,7 +285,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         <?php if ($n['orders'] >= 100): ?><li><b><?= number_format($n['orders']) ?>+</b><span>orders shipped<?= $n['since'] > 0 ? ' since '.(int)$n['since'] : '' ?></span></li><?php endif; ?>
         <?php if ($n['customers'] >= 100): ?><li><b><?= number_format($n['customers']) ?>+</b><span>customers</span></li><?php endif; ?>
         <?php if ($mbDays > 0): ?><li><b><?= (int)$mbDays ?></b><span>day money-back guarantee</span></li><?php endif; ?>
-        <li><b><?= count(ingredients_all()) ?></b><span>ingredients, every dose printed</span></li>
+        <li><b><?= count(ingredients_all()) ?></b><span>ingredients, every one named</span></li>
         <?php if ($minDay > 0): ?><li><b>from <?= esc(money_in($minDay, $cur)) ?></b><span>a day</span></li><?php endif; ?>
       </ul>
       <?php if (count($homeReviews) >= 3): ?>
@@ -376,7 +324,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
           <span class="sd-acts"><a class="btn btn-light" href="/m/story.php">Our story</a></span>
           <?php else: ?>
           <small>Our story</small><b>One bottle. One job. The whole label.</b>
-          <span class="sd-big-p">Pick the thing that's bothering you. Get the bottle built for it, with every amount printed where you can read it. No blends, no fillers, no stack you didn't ask for. Upward is an American wellness company in Irving, Texas.</span>
+          <span class="sd-big-p">Pick the thing that's bothering you. Get the bottle built for it, with every ingredient named where you can read it. No stack you didn't ask for. Upward is an American wellness company in Irving, Texas.</span>
           <span class="sd-acts"><a class="btn btn-light" href="/m/story.php">Read our story</a><?php if (function_exists('mlm_shown') && mlm_shown()): ?><a class="sd-link" href="/m/brand-partners.php">Become a Brand Partner <span aria-hidden="true">&rarr;</span></a><?php endif; ?></span>
           <?php endif; ?>
         </span>

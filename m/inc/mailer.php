@@ -461,7 +461,7 @@ function tpl_welcome($name){
       .'<p style="margin:0 0 14px">Use it on any bottle. Every one does one job, and every amount is printed on the label where you can read it.</p>';
     return ['Your '.$pct.'% is inside.', email_layout('One bottle. One job. The whole label.', $body, ['label'=>'Pick your bottle','url'=>app_url().'/m/shop.php'])];
   }
-  $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. Pick the thing that is bothering you, and we show you the one bottle built for it, with every amount printed on the label.</p>';
+  $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. Pick the thing that is bothering you, and we show you the one bottle built for it, with every ingredient named on the label.</p>';
   return ['Welcome to Upward.', email_layout('One bottle. One job. The whole label.', $body, ['label'=>'Pick your bottle','url'=>app_url().'/m/shop.php'])];
 }
 

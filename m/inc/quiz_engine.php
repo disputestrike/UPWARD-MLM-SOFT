@@ -159,7 +159,7 @@ function quiz_recommend($answers, $GOAL_KW = null, $GOAL_LABELS = null){
   $o = function_exists('product_outcome') ? product_outcome($sku) : ['promise' => ''];
   $out['promise'] = (string)$o['promise'];
   $out['why_primary'] = ($o['promise'] !== '' ? $o['promise'].'† ' : '').$out['entry']['name'].' is the one bottle built for '.$problem['echo'].$clause.'. '
-    .($doseLine !== '' ? 'On the label: '.$doseLine.'. ' : '').'One job, every amount printed.';
+    .($doseLine !== '' ? 'On the label: '.$doseLine.'. ' : '').'One job, every ingredient named.';
   if ($out['pair']) {
     $po = function_exists('product_outcome') ? product_outcome(facts_sku($out['pair'])) : ['promise' => '', 'outcome' => ''];
     $next = function_exists('routine_next') ? routine_next(1) : null;

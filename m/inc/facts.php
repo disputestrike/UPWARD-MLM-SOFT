@@ -92,8 +92,30 @@ function buzz_ingredients(): array {
 /* The printed amount of one ingredient in one bottle ('' when it is not on that label, or only inside a blend). */
 function ingredient_amount_in(string $sku, string $key): string {
     $f = supplement_facts($sku); if (!$f) return '';
-    foreach ($f['rows'] as $r) { if (!empty($r['hr'])) continue; $m = ingredient_find((string)$r['n']); if ($m && $m['key'] === $key) return (string)$r['a']; }
+    /* a blend's total is never an ingredient's own amount: "Tri-Glutathione Antioxidant Blend 465 mg" holds twenty
+       ingredients, so it is not "465 mg of glutathione" (owner-approved accuracy fix, 2026-10-21) */
+    foreach ($f['rows'] as $r) { if (!empty($r['hr']) || !empty($r['parts'])) continue; $m = ingredient_find((string)$r['n']); if ($m && $m['key'] === $key) return (string)$r['a']; }
     return '';
+}
+
+/* Whether the label carries any blend (a line whose ingredients share one total). */
+function facts_has_blend(?array $f): bool {
+    foreach ((array)($f['rows'] ?? []) as $r) if (empty($r['hr']) && !empty($r['parts'])) return true;
+    return false;
+}
+
+/* The headline dose to show for a bottle, in the label's own words: the first highlighted ingredient with its own printed
+   amount; otherwise the first blend, by its printed name and total (never credited to one ingredient). Null when neither. */
+function product_lead_dose(string $sku, int $max = 3): ?array {
+    $f = supplement_facts($sku); if (!$f) return null;
+    $hls = product_highlights($sku, $max);
+    foreach ($hls as $hl) { $a = ingredient_amount_in($sku, $hl['key']); if ($a !== '') return $hl + ['amount' => $a, 'blend' => false]; }
+    foreach ($f['rows'] as $r) {
+        if (!empty($r['hr']) || empty($r['parts'])) continue;
+        $first = $hls[0] ?? ['key' => '', 'what' => '', 'why' => ''];
+        return ['key' => (string)$first['key'], 'name' => (string)$r['n'], 'amount' => (string)$r['a'], 'what' => (string)($first['what'] ?? ''), 'why' => (string)($first['why'] ?? ''), 'blend' => true];
+    }
+    return null;
 }
 
 /* "$1.00 a day" from the price and the servings on the label; '' when either is unknown. */

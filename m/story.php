@@ -18,7 +18,7 @@ if ($story): ?>
   $__founder = content_page('founder-note');
 ?>
 <div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1>One bottle for the thing you're actually worried about.</h1>
-  <p class="pagehead-lead">Upward is an American wellness company in Irving, Texas. One job per bottle, every amount printed on the label, and the people who share it paid for it.</p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
+  <p class="pagehead-lead">Upward is an American wellness company in Irving, Texas. One job per bottle, every ingredient named on the label, and the people who share it paid for it.</p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
 
 <section><div class="wrap story-wrap">
   <p class="eyebrow">Why we exist</p>

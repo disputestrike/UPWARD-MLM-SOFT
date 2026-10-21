@@ -75,13 +75,13 @@ HTML
 
 ['slug' => 'glutathione-amount-matters', 'category' => 'cells', 'product_sku' => 'UPW-CELLIFEIQ-60', 'published_at' => '2026-09-28 09:00:00',
  'title' => 'Glutathione: why the amount on the label matters more than the word',
- 'summary' => 'Glutathione is on hundreds of labels. What separates them is the amount, the form and what travels with it. CellifeIQ prints 465 mg of a three-form blend per serving.',
+ 'summary' => 'Glutathione is on hundreds of labels. What separates them is the amount, the form and what travels with it. CellifeIQ carries two forms of glutathione with NAC in a 465 mg antioxidant blend.',
  'body_html' => <<<'HTML'
 <p>Glutathione is the antioxidant your cells make for themselves, and the one they lean on most. It is in nearly every cell, it recycles other antioxidants after they have done their work, and the body makes less of it as the years go by. That is why it is on so many labels. The word is easy to print. The amount is the part to read.</p>
 <h2>Why the amount is the whole story</h2>
 <p>A capsule can legally say "with glutathione" and hold a pinch. The published work on oral glutathione used hundreds of milligrams a day, not tens, for months rather than weeks. If the label does not tell you how many milligrams are in a serving, you cannot tell whether you are taking what the studies took or a tenth of it.</p>
 <h2>The form matters too</h2>
-<p>Plain reduced glutathione is a fragile molecule, and a good part of it is broken down before it is absorbed. That is why formulators pair it with its own building blocks and with protected forms. CellifeIQ carries three forms of glutathione in one blend, with N-acetyl cysteine, the amino acid the body uses to make its own glutathione, and a second blend built around NAD+ precursors, resveratrol and sulforaphane for the cell's energy and defense systems.</p>
+<p>Plain reduced glutathione is a fragile molecule, and a good part of it is broken down before it is absorbed. That is why formulators pair it with its own building blocks and with protected forms. CellifeIQ carries two forms of glutathione, L-glutathione and S-acetyl-glutathione, in one blend, with N-acetyl cysteine, the amino acid the body uses to make its own glutathione, and a second blend built around NAD+ precursors, resveratrol and sulforaphane for the cell's energy and defense systems.</p>
 <h2>What the label says</h2>
 <p>One serving of CellifeIQ is two capsules. The Supplement Facts panel prints, per serving:</p>
 <ul>
@@ -93,13 +93,14 @@ HTML
 <li>Vitamin E, 5 mg</li>
 <li>Selenium, 13.8 mcg</li>
 </ul>
+<p>The glutathione sits inside the 465 mg blend, with NAC and the antioxidants and botanicals listed with it, so the label gives the blend's total rather than an amount for glutathione alone. Every ingredient in the blend is named on the panel.</p>
 <p>The bottle holds thirty capsules, fifteen servings at two a day, and the product page says so beside the price.</p>
 <h2>What it supports</h2>
 <p>Glutathione supports the body's antioxidant defense and normal immune function. Zinc, selenium and vitamins C, D and E are the minerals and vitamins the antioxidant system runs on, and they are printed in the amounts you would expect from a daily supplement rather than a megadose. The NAD+ blend supports cellular energy production. None of this is medicine, and the label does not say it is. It is support for systems you already have.</p>
 <h2>How to take it</h2>
 <p>Two capsules once a day, with or without food. Morning works for most people because the habit sticks. If you are pregnant, nursing, taking a prescription medicine or have a medical condition, ask your doctor first.</p>
 <h2>Where to start</h2>
-<p>Start with CellifeIQ, two capsules a day, and read the full ingredient list on its page before you buy: thirty-one lines, every one with an amount. If feeling run down is the thing on your mind, this is the bottle to read first.</p>
+<p>Start with CellifeIQ, two capsules a day, and read the full ingredient list on its page before you buy: every ingredient named, with the vitamins and minerals at their own amounts and each blend at its total. If feeling run down is the thing on your mind, this is the bottle to read first.</p>
 HTML
 ],
 
@@ -235,7 +236,7 @@ HTML
 
 ['slug' => 'do-you-need-a-multivitamin', 'category' => 'nutrition', 'product_sku' => 'UPW-THRIVE-60', 'published_at' => '2026-08-24 09:00:00',
  'title' => 'Do you need a multivitamin if you eat well? An honest answer',
- 'summary' => 'If every day holds vegetables, fruit, whole grains and some sun, probably not. Most weeks do not. Thrive is the one tablet that covers the gaps, with every amount printed.',
+ 'summary' => 'If every day holds vegetables, fruit, whole grains and some sun, probably not. Most weeks do not. Thrive is the one tablet that covers the gaps, with every ingredient named on the label.',
  'body_html' => <<<'HTML'
 <p>An honest answer has two halves. If you eat vegetables at every meal, fruit every day, whole grains, fish twice a week and you see the sun, you are probably getting what a multivitamin would give you. The second half: very few weeks look like that. There is the week of travel, the week the kids are sick, the month of deadlines. A multivitamin is not a substitute for food. It is insurance for the weeks food does not happen.</p>
 <h2>What a good one covers</h2>
@@ -331,8 +332,8 @@ HTML
 ],
 
 ['slug' => 'why-we-print-every-amount', 'category' => 'label', 'product_sku' => '', 'published_at' => '2026-08-03 09:00:00',
- 'title' => 'What a "proprietary blend" hides, and why our newest bottles print every amount',
- 'summary' => 'A blend line is legal, and it keeps you from knowing what you paid for. Our six newest bottles have none. Three older ones carry one, and we show it as printed.',
+ 'title' => 'What a "proprietary blend" hides, and which of our bottles print every amount',
+ 'summary' => 'A blend line is legal, and it keeps you from knowing what you paid for. Five of our bottles have none. Four carry blends, and we show them as printed.',
  'body_html' => <<<'HTML'
 <p>Turn over almost any supplement bottle and you will find it: "Proprietary Blend, 1,250 mg", followed by a comma-separated list of six or eight ingredients and no amounts. It is legal. It is common. It tells you less than it looks like it does, and it is the single clearest signal of how a company thinks about you.</p>
 <h2>What the line is allowed to hide</h2>
@@ -340,13 +341,13 @@ HTML
 <h2>What it costs you</h2>
 <p>Three things. You cannot compare the bottle with the research, because the research used an amount and the label does not give you one. You cannot compare it with another bottle, because the other bottle's blend is different. And you cannot tell what you are paying for, because a 1,250 mg blend of mostly rice flour and a 1,250 mg blend of mostly the good stuff cost the same at the register.</p>
 <h2>The rule we work to</h2>
-<p>The label is the proof. Every bottle in our six newest formulas, CardioFlow, PressBalance, GlucoseMax, CellifeIQ, UroBalance and PrimeMax, prints every ingredient with its own amount. No blend lines. We transcribe the panel to the product page line for line, and the ingredient pages quote the amounts the studies used beside the amount in the capsule, so you can do the comparison yourself.</p>
+<p>The label is the proof. Five of our formulas, CardioFlow, PressBalance, GlucoseMax, UroBalance and PrimeMax, print every ingredient with its own amount. No blend lines. We transcribe the panel to the product page line for line, and the ingredient pages quote the amounts the studies used beside the amount in the capsule, so you can do the comparison yourself.</p>
 <h2>Where we fall short, and say so</h2>
-<p>Three older bottles in the line came to us with their formulas: MaxDetox, OnFire and Thrive. Each prints most of its panel with amounts, and each carries one blend line: 100.2 mg in MaxDetox, 315.5 mg in OnFire, and a 210 mg fruit-and-vegetable blend in Thrive. We show those lines exactly as the label prints them, and the product pages say so. We would rather you saw the blend than discovered it, and we would rather you compared a 100 mg blend beside eight printed amounts than a 1,250 mg blend beside nothing.</p>
+<p>Four bottles carry blends. CellifeIQ, our flagship, prints its vitamins and minerals with their own amounts and carries two blends: the 465 mg Tri-Glutathione Antioxidant Blend and the 455 mg NAD+ StemGen Blend. Three older bottles came to us with their formulas: MaxDetox, OnFire and Thrive. Each prints most of its panel with amounts, and each carries blend lines: 100.2 mg in MaxDetox, 315.5 mg in OnFire, and in Thrive a 52.7 mg enzyme complex and a 210 mg fruit-and-vegetable blend. We show those lines exactly as the label prints them, and the product pages say so. We would rather you saw the blend than discovered it, and we would rather you compared a 100 mg blend beside eight printed amounts than a 1,250 mg blend beside nothing.</p>
 <h2>How to use this</h2>
 <p>When you pick up any bottle, ours or anyone's, find the blend lines first. Count them. Then look at the total of the blends against the total of the printed amounts. A panel that is mostly printed and a little blend is a company that mostly tells you. A panel that is mostly blend is a company that has decided you do not need to know.</p>
 <h2>Where to start</h2>
-<p>Read the panel on any of the six on the product pages, then the ingredient pages behind them. If you want to see the difference for yourself, put one of them beside the bottle in your cupboard. The sixty-second quiz will tell you which of the six to read first.</p>
+<p>Read the panel on any of the five on the product pages, then the ingredient pages behind them. If you want to see the difference for yourself, put one of them beside the bottle in your cupboard. The sixty-second quiz will tell you which bottle to read first.</p>
 HTML
 ],
 

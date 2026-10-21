@@ -96,7 +96,7 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
   <p class="eyebrow">Questions people ask about ingredients</p>
   <h2 class="h2">Straight answers</h2>
   <div class="ig" style="margin-top:16px">
-    <details class="ig-item"><summary><span>Why do you print the amount of every active ingredient?</span></summary><div class="ig-body"><p>Because a dose is the difference between an ingredient and a decoration. Every active in the six newer formulas is listed with its own amount; the three older formulas carry a small proprietary blend as printed on their labels, and we show that too, with every component named.</p></div></details>
+    <details class="ig-item"><summary><span>Do you print the amount of every ingredient?</span></summary><div class="ig-body"><p>Because a dose is the difference between an ingredient and a decoration. Five formulas list every active with its own amount. CellifeIQ, MaxDetox, Thrive and OnFire also carry blends, as printed on their labels: the blend's total, with every component named.</p></div></details>
     <details class="ig-item"><summary><span>What does the † mean?</span></summary><div class="ig-body"><p>It marks a sentence about what an ingredient supports in the body. The FDA has not evaluated it, and no Upward product is meant to diagnose, treat, cure or prevent a disease. We use it exactly as the label does.</p></div></details>
     <details class="ig-item"><summary><span>Why 2,000 FU of nattokinase?</span></summary><div class="ig-body"><p>Fibrinolytic units are how nattokinase activity is measured, and 2,000 FU a day is the amount most published studies used. CardioFlow gives that in two capsules. Because it supports normal blood flow, ask your doctor first if you take a blood thinner, aspirin or an antiplatelet medicine.</p></div></details>
     <details class="ig-item"><summary><span>Are the capsules vegetarian?</span></summary><div class="ig-body"><p>PressBalance, CardioFlow, GlucoseMax, CellifeIQ, PrimeMax and UroBalance use hypromellose (plant) capsules. MaxDetox and OnFire use gelatin (bovine) capsules. Thrive is a tablet with a vegetable coating.</p></div></details>
@@ -116,7 +116,7 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
   <h2 class="h2" style="text-align:center">Upward checks the boxes</h2>
   <ul class="ic-check-list">
     <li><b>The full label up front</b><span>Every ingredient, dose and warning beside the price.</span></li>
-    <li><b>Working doses</b><span>Each active at the amount the research used, printed.</span></li>
+    <li><b>The research, shown</b><span>What the studies used, beside what each label prints.</span></li>
     <li><b><?= money_back_days() > 0 ? (int)money_back_days().'-day money-back' : 'Money-back guarantee' ?></b><span>Not right for you? We refund the product.</span></li>
     <li><b>One bottle, one job</b><span>Focused formulas instead of one kitchen sink.</span></li>
   </ul>

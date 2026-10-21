@@ -12,7 +12,7 @@ declare(strict_types=1);
  */
 return [
     'products' => [
-        'UPW-CELLIFEIQ-60'    => ['promise' => 'Feel like yourself again.',                'outcome' => 'Antioxidant, immune & cellular support',               'lead' => '465 mg of glutathione a day, the body\'s master antioxidant, at the amount the research used. Read the label. Then feel it.'],
+        'UPW-CELLIFEIQ-60'    => ['promise' => 'Feel like yourself again.',                'outcome' => 'Antioxidant, immune & cellular support',               'lead' => 'Two forms of glutathione, the body\'s master antioxidant, with NAC, the building block your cells use to make their own, in a 465 mg antioxidant blend. Read the label. Then feel it.'],
         'UPW-CARDIOFLOW-60'   => ['promise' => 'Keep the blood moving.',                   'outcome' => 'Support healthy circulation & blood flow',             'lead' => '2,000 FU of nattokinase a day, the amount the studies used, with aged garlic and citrus bergamot. Every amount printed on the label.'],
         'UPW-PRESSBALANCE-60' => ['promise' => 'Keep your numbers in the healthy range.',  'outcome' => 'Blood pressure support, in the healthy range',          'lead' => 'Aged garlic 400 mg, hibiscus 300 mg and beetroot: the three the research keeps coming back to, with the amounts printed.'],
         'UPW-GLUCOSEMAX-60'   => ['promise' => 'Steady sugar, steadier afternoons.',       'outcome' => 'Steady blood sugar, steadier afternoons',              'lead' => '200 mg of dihydroberberine, the form the body absorbs, with gymnema and benfotiamine. Two capsules a day. That\'s it.'],

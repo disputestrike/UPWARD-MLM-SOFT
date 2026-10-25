@@ -58,8 +58,8 @@ lc('one product section on the home page: the detailed cards moved to the shop, 
     && str_contains((string)file_get_contents($root.'/m/shop.php'), 'line_feature_section_html(') && str_contains((string)file_get_contents($root.'/m/standard.php'), 'id="buzz-h"'));
 lc('each card in the strip shows its supply in days', str_contains($home, "-day supply"));
 
-/* the Science page (2026-10-25, rebuilt the way Seed, UMZU and IM8 present science): the owner's own evidence, led with
-   confidence; the study footnote and the FDA statement sit at the foot of the page */
+/* the Science page (2026-10-25, laid out the way LiveMax lays out its science page, with the confidence of Seed, UMZU and
+   IM8): one story, the owner's own evidence drawn as results, the study footnote and the FDA statement at the foot */
 $ev = evidence_for('UPW-CARDIOFLOW-60');
 $complete = $ev !== null && count($ev['studies']) === 6;
 foreach (($ev['studies'] ?? []) as $st) foreach (['ingredient', 'stat', 'stat_label', 'h', 'design', 'dose', 'finding', 'ours', 'cite', 'doi'] as $k) if (trim((string)($st[$k] ?? '')) === '') $complete = false;
@@ -71,7 +71,17 @@ foreach (['200 mg', '100 mg', '2,000 FU', '300 mg', '250 mg'] as $amt) if (strpo
 lc('the CardioFlow amounts quoted beside the studies are the ones on its printed label', $match);
 lc('the study footnote and the medication caution stay, small, at the foot of the page', str_contains((string)$ev['footnote'], 'evaluated CardioFlow\'s ingredients') && str_contains((string)$ev['caution'], 'ask your doctor'));
 $sci = (string)file_get_contents($root.'/m/standard.php');
-lc('the Science page leads with confidence: the headline, the numbers, the flagship science, the research and the FDA statement at the foot', str_contains($sci, 'The science behind Upward.') && str_contains($sci, 'class="sci-stats"') && str_contains($sci, "evidence_for('UPW-CARDIOFLOW-60')") && str_contains($sci, 'learn_research_excerpt(') && str_contains($sci, 'These statements have not been evaluated by the Food and Drug Administration'));
+lc('the Science page tells one story: the headline, the approach, the flagship, the proof badges, the research drawn as results, the questions and the FDA statement at the foot', str_contains($sci, 'Clinically studied. Clearly labeled.') && str_contains($sci, 'id="cellifeiq"') && str_contains($sci, 'class="sci-badges"') && str_contains($sci, "evidence_for('UPW-CARDIOFLOW-60')") && str_contains($sci, 'class="sci-chart"') && str_contains($sci, 'class="std-sec sci-faq"') && str_contains($sci, 'These statements have not been evaluated by the Food and Drug Administration'));
+lc('the Science page stays on the science: no per-capsule dose grid, no factory steps (they are on the Story page), no repeated checklist (it is on the Quality page)', !str_contains($sci, 'sci-bottles') && !str_contains($sci, 'std-steps') && !str_contains($sci, 'std-check') && str_contains((string)file_get_contents($root.'/m/story.php'), 'id="made"'));
+$chartsOk = 0;
+foreach (($ev['studies'] ?? []) as $st) {
+    $c = $st['chart'] ?? null; if (!$c) continue;
+    $okc = trim((string)($c['big'] ?? '')) !== '' && trim((string)($c['caption'] ?? '')) !== '' && trim((string)($c['note'] ?? '')) !== '' && count((array)($c['bars'] ?? [])) >= 2;
+    foreach ((array)($c['bars'] ?? []) as $bar) if (!is_array($bar) || count($bar) !== 3 || !is_numeric($bar[1]) || (float)$bar[1] <= 0) $okc = false;
+    if ($okc) $chartsOk++;
+}
+lc('three CardioFlow results are drawn to scale, each with its bars, what they measure and the study note for the footnote', $chartsOk === 3, (string)$chartsOk);
+lc('the dark bands set their own heading colour (the site turns every h1/h2 brand brown with :not(#_))', str_contains($sci, '.sci-dark h1:not(#_),.sci-dark h2:not(#_){color:#fff}') && !str_contains($sci, 'band-dark'));
 $evSrc = (string)file_get_contents($root.'/database/seed/evidence.php');
 lc('the evidence file holds no mortality claim and only studies from the owner\'s deck', stripos($evSrc, 'mortality') === false && substr_count($evSrc, "'doi' =>") === 6);
 

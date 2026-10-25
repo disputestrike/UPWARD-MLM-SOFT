@@ -265,7 +265,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         <h2 id="proof-h">The amounts that matter, printed.</h2>
         <p>These formulas list every active with its own amount. Here is the headline dose of each, straight from the label.</p>
         <ul class="sd-doses"><?php foreach ($doses as [$label, $amount, $prod]): ?><li><b><?= esc($amount) ?></b><span><?= esc($label) ?> &middot; <?= esc($prod) ?></span></li><?php endforeach; ?></ul>
-        <div class="sd-acts"><a class="btn" href="/m/ingredients.php">See every ingredient</a><a class="sd-link" href="<?= is_file(__DIR__.'/standard.php') ? '/m/standard.php' : '/m/quality.php' ?>">How a bottle gets made <span aria-hidden="true">&rarr;</span></a></div>
+        <div class="sd-acts"><a class="btn" href="/m/ingredients.php">See every ingredient</a><a class="sd-link" href="/m/story.php#made">How a bottle gets made <span aria-hidden="true">&rarr;</span></a></div>
       </div>
       <div class="sd-imgcard"><?php if ($macro !== ''): ?><img src="<?= esc($macro) ?>" alt="Hibiscus, aged garlic and capsules on slate" width="1536" height="1024" loading="lazy"><?php elseif ($lineupArt !== ''): ?><img src="<?= esc($lineupArt) ?>" alt="The Upward line" width="900" height="1200" loading="lazy"><?php endif; ?></div>
     </div>

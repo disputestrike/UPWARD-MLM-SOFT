@@ -177,7 +177,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
   <?php if ($__goalGuide || $__learnLinks): ?>
   <div class="pd-learn">
     <?php if ($__goalGuide): ?><a class="pd-learn-guide" href="<?= esc(learn_url($__goalGuide['slug'])) ?>"><span class="eyebrow">Guide</span><b><?= esc($__goalGuide['title']) ?></b><small><?= esc($__goalGuide['summary']) ?></small></a><?php endif; ?>
-    <?php if ($__learnLinks): ?><div class="pd-learn-ings"><span class="eyebrow">Read about the ingredients</span><?php foreach ($__learnLinks as $__la): ?><a href="<?= esc(learn_url($__la['slug'])) ?>"><?= esc($__la['title']) ?> <span aria-hidden="true">&rsaquo;</span></a><?php endforeach; ?></div><?php endif; ?>
+    <?php if ($__learnLinks): ?><div class="pd-learn-ings"><span class="eyebrow">Read about the ingredients</span><?php foreach ($__learnLinks as $__la): ?><a href="<?= esc(learn_url($__la['slug'])) ?>"><?= esc($__la['title']) ?> <span aria-hidden="true">&rsaquo;</span></a><?php endforeach; ?><?php if (function_exists('evidence_for') && evidence_for($__sku)): ?><a href="/m/standard.php#<?= esc(strtolower((string)preg_replace('/[^a-z]/i', '', (string)($__facts['name'] ?? '')))) ?>"><b>The ingredient studies, with their numbers</b> <span aria-hidden="true">&rsaquo;</span></a><?php elseif ($__sku === 'UPW-CELLIFEIQ-60'): ?><a href="/m/standard.php#cellifeiq"><b>The glutathione science</b> <span aria-hidden="true">&rsaquo;</span></a><?php endif; ?></div><?php endif; ?>
   </div>
   <?php endif; ?>
   <p class="pd-fda">†These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>

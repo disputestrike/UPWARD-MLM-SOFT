@@ -98,6 +98,13 @@ function ingredient_amount_in(string $sku, string $key): string {
     return '';
 }
 
+/* The owner-supplied ingredient-level evidence for a bottle (database/seed/evidence.php), or null. */
+function evidence_for(string $sku): ?array {
+    static $all = null;
+    if ($all === null) { $f = __DIR__.'/../../database/seed/evidence.php'; $all = is_file($f) ? (array)require $f : []; }
+    return $all[$sku] ?? null;
+}
+
 /* Whether the label carries any blend (a line whose ingredients share one total). */
 function facts_has_blend(?array $f): bool {
     foreach ((array)($f['rows'] ?? []) as $r) if (empty($r['hr']) && !empty($r['parts'])) return true;

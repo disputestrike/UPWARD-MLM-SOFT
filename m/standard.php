@@ -1,15 +1,17 @@
 <?php
-/* Our standard: the Science page in Seed's numbered format. The five steps between the studies and the door, the
-   independent batch reports as each is published (Admin > Lab reports), what you can check before you pay, and a
-   slot for named advisors that stays hidden until a content page with the slug "advisors" is published. */
+/* The Science page. First the science, which is in the ingredients (our bottles have not been tested as finished
+   products): how to read ingredient evidence, the flagship's glutathione story, CardioFlow's ingredient studies with
+   their numbers and references (database/seed/evidence.php, from the owner's evidence deck), and every other bottle's
+   key ingredients with the amounts the studies used (the ingredient articles). Then how a bottle gets made: the five
+   steps, the batch reports as each is published, what you can check before you pay, and the advisors slot. */
 require_once __DIR__.'/inc/content.php';
 require_once __DIR__.'/inc/trust.php';
 require_once __DIR__.'/inc/facts.php';
 require_once __DIR__.'/inc/learn.php';
 @include_once __DIR__.'/inc/ingredient_icons.php';
 $ACTIVE = 'standard';
-$PTITLE = 'Our standard';
-$PDESC = 'How an Upward bottle is made: the ingredients and the research behind them, the making, the printed label, the approvals, and the batch reports as each is published.';
+$PTITLE = 'The science';
+$PDESC = 'The research behind Upward\'s ingredients: what the studies did, the amounts they used and the amount in each bottle, then how a bottle is made, labelled, approved and batch-tested.';
 $reports = lab_reports_published();
 $byProduct = [];
 foreach ($reports as $r) $byProduct[(string)$r['product_sku']][] = $r;
@@ -19,10 +21,81 @@ $advisors = content_page('advisors');
 $buzz = function_exists('buzz_ingredients') ? buzz_ingredients() : [];
 require_once __DIR__.'/inc/header.php';
 ?>
-<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Our standard</div><h1>Every ingredient named. Every step on the record.</h1>
-  <p class="pagehead-lead">A supplement is a promise about what is in the capsule. Here is how we keep it, from the studies to your door, and where to check for yourself.</p></div></div>
+<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Science</div><h1>The science is in the ingredients.</h1>
+  <p class="pagehead-lead">Our bottles have not been tested as finished products in a clinical trial. The ingredients in them have been studied for years. Here is what those studies did, the amounts they used, and the amount in each bottle, so you can compare for yourself.</p></div></div>
+
+<!-- how to read it: the standard from the owner's evidence material -->
+<section class="std-sec sci-read"><div class="wrap">
+  <div class="band-head"><p class="eyebrow">How to read the evidence</p><h2>Ingredient studies, not bottle studies.</h2></div>
+  <div class="sci-three">
+    <div><b>1. Ingredient-level evidence</b><p>The studies below evaluated individual ingredients or specific combinations, not an Upward bottle.</p></div>
+    <div><b>2. Dose and people</b><p>Study doses, forms, participants and durations often differ from our labels. We print both, side by side.</p></div>
+    <div><b>3. What it does and does not mean</b><p>A study explains why an ingredient is in the formula. It does not promise the same result from the bottle, and none of this is medicine.</p></div>
+  </div>
+</div></section>
+
+<?php /* the flagship: CellifeIQ and the glutathione story, from the ingredient articles */
+$cfSku = 'UPW-CELLIFEIQ-60'; $cfHl = product_highlights($cfSku, 4); ?>
+<?php if ($cfHl): ?>
+<section class="sd-band sd-light sci-flag" id="cellifeiq" aria-labelledby="sci-cf-h"><div class="wrap">
+  <div class="sd-head2"><div><p class="eyebrow">The flagship &middot; CellifeIQ</p><h2 id="sci-cf-h">Glutathione, and the building blocks that keep it working.</h2></div><div class="sd-head2-r"><p>CellifeIQ carries two forms of glutathione, L-glutathione and S-acetyl-glutathione, with NAC in its 465 mg Tri-Glutathione Antioxidant Blend, and NMN in its 455 mg NAD+ StemGen Blend. The label gives each blend's total; every ingredient in it is named.</p><a class="sd-link" href="/m/learn.php?topic=cellifeiq-story">The CellifeIQ story <span aria-hidden="true">&rarr;</span></a></div></div>
+  <div class="ev-grid">
+    <?php foreach ($cfHl as $hl): $la = learn_for_ingredient($hl['key']); if (!$la) continue; $ex = learn_research_excerpt($la); ?>
+    <article class="ev-card">
+      <p class="ev-ing"><?= esc((string)$hl['name']) ?></p>
+      <?php if ($ex !== ''): ?><p><?= esc($ex) ?></p><?php endif; ?>
+      <?php if (!empty($la['studied'])): ?><p class="ev-dose"><b>The amounts studied, and ours</b><?= esc((string)$la['studied']) ?></p><?php endif; ?>
+      <a class="sd-link" href="<?= esc(learn_url($la['slug'])) ?>">Read the research <span aria-hidden="true">&rsaquo;</span></a>
+    </article>
+    <?php endforeach; ?>
+  </div>
+</div></section>
+<?php endif; ?>
+
+<?php /* CardioFlow: the ingredient studies from the owner's evidence deck, with their numbers and references */
+$cvEv = evidence_for('UPW-CARDIOFLOW-60'); ?>
+<?php if ($cvEv): ?>
+<section class="std-sec sci-ev" id="cardioflow" aria-labelledby="sci-cv-h"><div class="wrap">
+  <div class="band-head"><p class="eyebrow">CardioFlow &middot; five actives</p><h2 id="sci-cv-h"><?= esc((string)$cvEv['title']) ?></h2><p class="sci-note"><?= esc((string)$cvEv['note']) ?></p></div>
+  <div class="ev-list">
+    <?php foreach ($cvEv['studies'] as $st): ?>
+    <article class="ev-study">
+      <p class="ev-ing"><?= esc((string)$st['ingredient']) ?></p>
+      <h3><?= esc((string)$st['h']) ?></h3>
+      <dl>
+        <dt>The study</dt><dd><?= esc((string)$st['design']) ?></dd>
+        <dt>The amount</dt><dd><?= esc((string)$st['dose']) ?></dd>
+        <dt>What it reported</dt><dd><?= esc((string)$st['finding']) ?></dd>
+        <dt>In CardioFlow</dt><dd><?= esc((string)$st['ours']) ?></dd>
+      </dl>
+      <p class="ev-cite"><?= esc((string)$st['cite']) ?><?php if (!empty($st['doi'])): ?> <a href="https://doi.org/<?= esc((string)$st['doi']) ?>" target="_blank" rel="noopener">doi:<?= esc((string)$st['doi']) ?></a><?php endif; ?></p>
+    </article>
+    <?php endforeach; ?>
+  </div>
+  <?php if (!empty($cvEv['also'])): ?><p class="ev-also"><b>Also referenced:</b> <?php foreach ($cvEv['also'] as $i => $a): ?><?= $i ? ' ' : '' ?><?= esc((string)$a['cite']) ?> <a href="https://doi.org/<?= esc((string)$a['doi']) ?>" target="_blank" rel="noopener">doi:<?= esc((string)$a['doi']) ?></a><?php endforeach; ?></p><?php endif; ?>
+  <p class="sci-boundary"><?= esc((string)$cvEv['boundary']) ?></p>
+</div></section>
+<?php endif; ?>
+
+<?php /* every other bottle: its key ingredients and what the studies used, from the ingredient articles */ ?>
+<section class="sd-band sd-light sci-all" aria-labelledby="sci-all-h"><div class="wrap">
+  <div class="sd-head2"><div><p class="eyebrow">Every bottle</p><h2 id="sci-all-h">The key ingredients, and the amounts the studies used.</h2></div><div class="sd-head2-r"><a class="sd-link" href="/m/ingredients.php">The full ingredient guide <span aria-hidden="true">&rarr;</span></a></div></div>
+  <div class="sci-bottles">
+    <?php foreach ($lineup as $entry): if (in_array($entry['sku'], ['UPW-CELLIFEIQ-60', 'UPW-CARDIOFLOW-60'], true)) continue;
+      $rows = []; foreach (product_highlights($entry['sku'], 3) as $hl) { $la = learn_for_ingredient($hl['key']); if ($la && !empty($la['studied'])) $rows[] = [$hl, $la]; }
+      if (!$rows) continue; ?>
+    <article class="sci-bottle" style="--pc:<?= esc((string)$entry['color']) ?>">
+      <h3><?= esc((string)$entry['name']) ?></h3>
+      <ul>
+        <?php foreach ($rows as [$hl, $la]): ?><li><b><?= esc((string)$hl['name']) ?></b><span><?= esc((string)$la['studied']) ?></span><a class="sd-link" href="<?= esc(learn_url($la['slug'])) ?>">The research <span aria-hidden="true">&rsaquo;</span></a></li><?php endforeach; ?>
+      </ul>
+    </article>
+    <?php endforeach; ?>
+  </div>
+</div></section>
 
 <section class="std-sec"><div class="wrap">
+  <div class="band-head"><p class="eyebrow">How a bottle gets made</p><h2>Every ingredient named. Every step on the record.</h2></div>
   <ol class="std-steps">
     <li><span class="std-n">01</span><div><p class="eyebrow">The formula</p><h2>Headline ingredients, chosen from the research.</h2><p>One job per bottle. The headline ingredients are chosen for that job from the published research, and each one's article shows what the studies used beside what the label prints. Nothing is added to pad the label.</p><a class="textlink" href="/m/ingredients.php">Every ingredient and the studies <span aria-hidden="true">&rarr;</span></a></div></li>
     <li><span class="std-n">02</span><div><p class="eyebrow">The making</p><h2>Made in cGMP facilities.</h2><p>Every amount is verified against the formula before a label is printed. Five bottles list every ingredient with its own amount. CellifeIQ, MaxDetox, Thrive and OnFire also carry blends, and their labels name every ingredient in each blend, with the blend's total.</p></div></li>
@@ -90,6 +163,27 @@ require_once __DIR__.'/inc/header.php';
 </div></section>
 <style>
 .std-sec{padding:64px 0}
+.sci-three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px}
+.sci-three>div{border:1px solid var(--line);border-radius:16px;padding:18px;background:#fff}
+.sci-three b{display:block;margin-bottom:6px}.sci-three p{margin:0;color:var(--muted);line-height:1.55}
+.ev-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:20px}
+.ev-card{border:1px solid var(--line);border-radius:16px;padding:18px;background:#fff;display:flex;flex-direction:column;gap:8px}
+.ev-card p{margin:0;color:var(--muted);line-height:1.55}.ev-ing{font-family:var(--mono);font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--gold-d)!important}
+.ev-dose b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+.sci-note{max-width:70ch;color:var(--muted)}
+.ev-list{display:grid;gap:16px;margin-top:20px}
+.ev-study{border:1px solid var(--line);border-radius:16px;padding:20px 22px;background:#fff}
+.ev-study h3{margin:4px 0 12px;font-size:1.2rem}
+.ev-study dl{display:grid;grid-template-columns:150px 1fr;gap:6px 16px;margin:0}
+.ev-study dt{font-weight:600}.ev-study dd{margin:0;color:var(--muted);line-height:1.55}
+.ev-cite{margin:12px 0 0;font-size:.88rem;color:var(--muted)}.ev-cite a,.ev-also a{color:var(--ink);text-decoration:underline}
+.ev-also{margin:16px 0 0;font-size:.88rem;color:var(--muted);max-width:90ch}
+.sci-boundary{margin:18px 0 0;padding:14px 16px;border-left:3px solid var(--gold-d);background:#fff;max-width:90ch}
+.sci-bottles{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:20px}
+.sci-bottle{border:1px solid var(--line);border-top:4px solid var(--pc);border-radius:16px;padding:18px;background:#fff}
+.sci-bottle h3{margin:0 0 10px}.sci-bottle ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.sci-bottle li{display:grid;gap:4px}.sci-bottle li span{color:var(--muted);line-height:1.5}
+@media(max-width:900px){.sci-three{grid-template-columns:1fr}.ev-study dl{grid-template-columns:1fr}}
 .std-steps{list-style:none;margin:0;padding:0;display:grid;gap:0}
 .std-steps li{display:grid;grid-template-columns:120px 1fr;gap:24px;padding:40px 0;border-top:1px solid var(--line)}
 .std-steps li:first-child{border-top:0;padding-top:8px}

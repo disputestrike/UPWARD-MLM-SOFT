@@ -25,6 +25,17 @@ function learn_article(string $slug): ?array {
 }
 function learn_url(string $slug): string { return '/m/learn.php?topic='.rawurlencode($slug); }
 
+/* The first sentences of an ingredient article's "What the research has looked at" section, for the Science page. */
+function learn_research_excerpt(array $article, int $sentences = 2): string {
+    foreach ((array)($article['sections'] ?? []) as $s) {
+        if (stripos((string)($s['h'] ?? ''), 'research') === false) continue;
+        $p = trim(preg_replace('/\s+/', ' ', (string)($s['p'] ?? '')));
+        preg_match_all('/[^.!?]+[.!?]+(\s|$)/u', $p, $m);
+        return trim(implode('', array_slice($m[0], 0, $sentences)));
+    }
+    return '';
+}
+
 /* The article for an ingredient key, or null when none is written. */
 function learn_for_ingredient(string $key): ?array {
     foreach (learn_articles() as $slug => $a) if (($a['kind'] ?? '') === 'ingredient' && ($a['ingredient'] ?? '') === $key) return $a + ['slug' => $slug];

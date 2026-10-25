@@ -58,5 +58,21 @@ lc('one product section on the home page: the detailed cards moved to the shop, 
     && str_contains((string)file_get_contents($root.'/m/shop.php'), 'line_feature_section_html(') && str_contains((string)file_get_contents($root.'/m/standard.php'), 'id="buzz-h"'));
 lc('each card in the strip shows its supply in days', str_contains($home, "-day supply"));
 
+/* the Science page (2026-10-25): ingredient evidence, honestly framed, from the owner's own material */
+$ev = evidence_for('UPW-CARDIOFLOW-60');
+$complete = $ev !== null && count($ev['studies']) === 5;
+foreach (($ev['studies'] ?? []) as $st) foreach (['ingredient', 'h', 'design', 'dose', 'finding', 'ours', 'cite', 'doi'] as $k) if (trim((string)($st[$k] ?? '')) === '') $complete = false;
+lc('CardioFlow\'s five ingredient studies each carry the design, the amount, the finding, our amount and a reference with a DOI', $complete);
+$cfLabel = implode(' ', array_map(static fn($r) => ($r['n'] ?? '').' '.($r['a'] ?? ''), supplement_facts('UPW-CARDIOFLOW-60')['rows']));
+$oursText = implode(' ', array_column($ev['studies'] ?? [], 'ours'));
+$match = true;
+foreach (['200 mg', '100 mg', '2,000 FU', '300 mg', '250 mg'] as $amt) if (strpos($cfLabel, $amt) === false || strpos($oursText, $amt) === false) $match = false;
+lc('the CardioFlow amounts quoted beside the studies are the ones on its printed label', $match);
+lc('every study is framed as ingredient-level, not a test of the bottle, and the page draws the medical line', str_contains((string)$ev['note'], 'has not been tested as a finished formulation') && str_contains((string)$ev['boundary'], 'does not dissolve clots'));
+$sci = (string)file_get_contents($root.'/m/standard.php');
+lc('the Science page leads with the science and says the bottles themselves have not been tested', str_contains($sci, 'The science is in the ingredients.') && str_contains($sci, 'have not been tested as finished products') && str_contains($sci, "evidence_for('UPW-CARDIOFLOW-60')") && str_contains($sci, 'learn_research_excerpt('));
+$evSrc = (string)file_get_contents($root.'/database/seed/evidence.php');
+lc('the evidence file holds no mortality claim and only the references in the owner\'s material', stripos($evSrc, 'mortality') === false && substr_count($evSrc, "'doi' =>") === 7);
+
 echo $fails === 0 ? "\nLABEL CLAIMS PASS\n" : "\n{$fails} LABEL CLAIMS FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

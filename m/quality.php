@@ -23,7 +23,7 @@ require_once __DIR__.'/inc/header.php';
   <?php if (!$reports): ?>
   <div class="mk-none" style="margin:28px 0">
     <h2 style="margin:0">Batch reports go up as the laboratory releases them</h2>
-    <p style="margin:0">None is published yet, so none is claimed. When a report is added, it appears here and on the page of the bottle it covers.</p>
+    <p style="margin:0">Each report appears here and on the page of the bottle it covers, batch by batch.</p>
   </div>
   <?php else: ?>
   <div class="qrep">

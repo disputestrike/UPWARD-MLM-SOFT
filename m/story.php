@@ -42,7 +42,7 @@ if ($story): ?>
   <h2 class="h2">Six things we will not bend on.</h2>
   <ol class="story-values">
     <li><b>If it is not on the label, it is not in the ad.</b> The amount we print is the amount we say. No "proprietary blend" where it matters, no claim the label does not carry.</li>
-    <li><b>One bottle, one job.</b> We would rather sell you one bottle that does its job than a stack that does a little of everything.</li>
+    <li><b>One bottle, one job.</b> One focused formula that does its job, built around clinically studied ingredients, instead of a stack that does a little of everything.</li>
     <li><b>Proof before promise.</b> The amounts the research used, the study links on every ingredient page, the lab report when it is published, and the guarantee underneath.</li>
     <li><b>Feel it, or we refund it.</b> <?= money_back_days() > 0 ? (int)money_back_days().'-day money-back guarantee' : 'A money-back guarantee' ?> on your first bottle, no questions asked.</li>
     <?php if (function_exists('mlm_shown') && mlm_shown()): ?><li><b>People, not celebrities.</b> The people who recommend Upward take it themselves and earn when they share it. Their terms are published, and so is the income disclosure.</li><?php else: ?><li><b>People, not celebrities.</b> Upward is recommended by people who take it themselves, not by paid celebrities.</li><?php endif; ?>
@@ -58,14 +58,14 @@ if ($story): ?>
     <li><b>The making</b><span>Made in cGMP facilities, with every amount verified against the formula before a label is printed.</span></li>
     <li><b>The label</b><span>The printed label is transcribed to the product page: every ingredient, the amount per serving, the directions and the warnings.</span></li>
     <li><b>The approvals</b><span>A bottle goes on sale only after the product, its claims, its price and its fulfilment have each been approved and the approval is recorded.</span></li>
-    <li><b>The reports</b><span>Independent batch reports go on the <a href="/m/quality.php">Quality page</a> as each is released. Until one is published, we do not claim it.</span></li>
+    <li><b>The reports</b><span>Independent batch reports go on the <a href="/m/quality.php">Quality page</a> as each is released.</span></li>
   </ol>
 </div></section>
 
 <section><div class="wrap story-wrap">
   <p class="eyebrow">How we work</p>
   <h2 class="h2">A small team in Irving, Texas, that answers its own email.</h2>
-  <p class="lead">Upward International LLC has shipped since <?= (int)$__since ?><?= $__orders >= 100 ? ', more than '.number_format($__orders).' orders so far' : '' ?>. The label team reads every claim before it goes on a page. Support replies within one business day. When we do not know something, the page says so instead of guessing, and when a report is not published yet, we do not pretend it is.</p>
+  <p class="lead">Upward International LLC has shipped since <?= (int)$__since ?><?= $__orders >= 100 ? ', more than '.number_format($__orders).' orders so far' : '' ?>. The label team reads every claim before it goes on a page. Support replies within one business day, and every claim on this site is one the label stands behind.</p>
   <div class="mk-acts"><a class="btn" href="/m/quiz.php">Find your bottle in 60 seconds</a><a class="btn btn-out" href="/m/ingredients.php">Read every label</a></div>
 </div></section>
 

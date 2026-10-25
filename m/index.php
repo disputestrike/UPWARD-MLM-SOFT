@@ -126,6 +126,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         </div>
         <a class="sd-link hero-shop" href="/m/shop.php">Shop the line<?= $minDay > 0 ? ' · from '.esc(money_in($minDay, $cur)).' a day' : '' ?> &rarr;</a>
         <ul class="hero-ticks">
+          <?php if ($n['customers'] >= 100 && $n['repeat_rate'] >= 20): ?><li><?= (int)$n['repeat_rate'] ?>% of customers order again</li><?php endif; ?>
           <?php if ($mbDays > 0): ?><li><?= (int)$mbDays ?>-day money-back guarantee</li><?php endif; ?>
           <li>The full label up front</li>
           <?php if ($__freeShip): ?><li>Free shipping over <?= esc(money_in((float)$__freeShip, $cur)) ?></li><?php endif; ?>
@@ -283,7 +284,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       </div>
       <ul class="nums-row sd-nums">
         <?php if ($n['orders'] >= 100): ?><li><b><?= number_format($n['orders']) ?>+</b><span>orders shipped<?= $n['since'] > 0 ? ' since '.(int)$n['since'] : '' ?></span></li><?php endif; ?>
-        <?php if ($n['customers'] >= 100): ?><li><b><?= number_format($n['customers']) ?>+</b><span>customers</span></li><?php endif; ?>
+        <?php if ($n['customers'] >= 100 && $n['repeat_rate'] >= 20): ?><li><b><?= (int)$n['repeat_rate'] ?>%</b><span>of customers order again</span></li><?php elseif ($n['customers'] >= 100): ?><li><b><?= number_format($n['customers']) ?>+</b><span>customers</span></li><?php endif; ?>
         <?php if ($mbDays > 0): ?><li><b><?= (int)$mbDays ?></b><span>day money-back guarantee</span></li><?php endif; ?>
         <li><b><?= count(ingredients_all()) ?></b><span>ingredients, every one named</span></li>
         <?php if ($minDay > 0): ?><li><b>from <?= esc(money_in($minDay, $cur)) ?></b><span>a day</span></li><?php endif; ?>

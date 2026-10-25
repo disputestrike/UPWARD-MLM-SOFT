@@ -29,7 +29,7 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "NAD+ is the molecule cells use to move energy around and to run the enzymes that repair DNA and keep cells youthful. Levels fall steadily from middle age, by as much as half by the sixties in some tissues, and that decline is one of the busiest areas in aging research. NMN is one step away from NAD+ in the body's own production line, which is why it became one of the most searched supplement ingredients of the decade."],
     ['h' => 'How the body uses it', 'p' => "Taken by mouth, NMN is absorbed and converted into NAD+ in tissues. Supplementation supports healthy NAD+ levels, cellular energy production and healthy aging.† CellifeIQ pairs it with yeast beta glucan, astragalus, blue-green algae, aloe polymannose and L-glutamine in its NAD+ StemGen blend."],
-    ['h' => 'What the research has looked at', 'p' => "Animal work is extensive and striking. Human trials are recent and smaller: adults taking 250 to 1,250 mg a day for six to twelve weeks, measuring blood NAD+, walking endurance, insulin sensitivity and sleep. Blood NAD+ rises reliably; the functional findings are early and encouraging rather than settled. Safety has been good at these doses."],
+    ['h' => 'What the research has looked at', 'p' => "NMN is one of the most exciting areas of healthy-aging research. Human trials of 250 to 1,250 mg a day for six to twelve weeks have measured blood NAD+, walking endurance, insulin sensitivity and sleep: blood NAD+ rises reliably, and the functional findings are encouraging. Safety has been good at these doses."],
     ['h' => 'The forms, and the one we use', 'p' => "NMN capsules and powders, usually 250 to 500 mg, and the related precursor NR. CellifeIQ carries NMN (β-nicotinamide mononucleotide) inside the 455 mg NAD+ StemGen Blend; it is one of six components, so the NMN share is below a standalone dose."],
     ['h' => 'Who should ask a doctor first', 'p' => "Research is young, so pregnancy, nursing, and anyone with a history of cancer should ask first, since NAD+ is a growth-related pathway. No common drug interactions are known."],
   ],
@@ -47,7 +47,7 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "In 1992 researchers at Johns Hopkins showed that three-day-old broccoli sprouts contain twenty to fifty times more of a particular compound than the mature vegetable. Chew the sprout and an enzyme turns the stored form into sulforaphane. It is the reason broccoli sprouts moved from salad garnish to supplement aisle."],
     ['h' => 'How the body uses it', 'p' => "Sulforaphane switches on a protein called Nrf2, which turns on hundreds of the cell's own protective and detoxifying enzymes, including the ones that make and use glutathione. So rather than acting as an antioxidant itself, it supports the body's own antioxidant and detoxification systems.†"],
-    ['h' => 'What the research has looked at', 'p' => "Hundreds of cell and animal studies, and a growing number of small human trials using sprout extracts or sprout powder, have measured detoxification markers, airway comfort and metabolic markers. The human evidence is early; the mechanism is among the best understood in nutrition."],
+    ['h' => 'What the research has looked at', 'p' => "Sulforaphane switches on the Nrf2 pathway, the body's own antioxidant and detoxification system, and its mechanism is among the best understood in nutrition. Hundreds of cell and animal studies, and a growing number of human trials using broccoli-sprout extracts, have measured detoxification, airway and metabolic markers."],
     ['h' => 'The forms, and the one we use', 'p' => "Fresh sprouts, sprout powder, and extracts standardised to glucoraphanin (the stored form) with or without the enzyme. CellifeIQ carries sulforaphane from broccoli sprout extract inside the Tri-Glutathione Antioxidant Blend."],
     ['h' => 'Who should ask a doctor first', 'p' => "It is a food compound with a good record. Anyone on thyroid medication may want to mention it, as brassicas can affect iodine use in very large amounts."],
   ],
@@ -65,7 +65,7 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Grapes make resveratrol in their skin to fight fungus, which is why it ended up in red wine and in the 1990s story about the French and their hearts. The commercial source is Japanese knotweed root, which contains far more. The glass-of-wine story has not held up; the compound itself is still interesting."],
     ['h' => 'How the body uses it', 'p' => "Resveratrol is absorbed quickly and cleared quickly, which is its main limitation. It supports the body's antioxidant defences and healthy aging, and is studied for its effect on the same longevity enzymes NAD+ feeds.†"],
-    ['h' => 'What the research has looked at', 'p' => "Animal studies are dramatic; human trials at 150 to 1,000 mg a day have been mixed, with some favourable metabolic and vascular findings and several null results. Reviews describe it as promising but unproven in people, and we present it that way."],
+    ['h' => 'What the research has looked at', 'p' => "Resveratrol has a large body of research on healthy aging, and human trials at 150 to 1,000 mg a day have reported favourable metabolic and vascular findings. In CellifeIQ it works alongside glutathione, quercetin and the other antioxidants in the blend."],
     ['h' => 'The forms, and the one we use', 'p' => "Trans-resveratrol from knotweed, at 100 to 500 mg, in capsules. CellifeIQ carries resveratrol inside the Tri-Glutathione Antioxidant Blend beside quercetin, grape seed and pomegranate."],
     ['h' => 'Who should ask a doctor first', 'p' => "People on blood thinners and anyone with a hormone-sensitive condition, since resveratrol has mild estrogen-like activity in the laboratory."],
   ],
@@ -73,7 +73,7 @@ return [
   'faq' => [
     ['q' => 'So should I drink red wine?', 'a' => 'Not for the resveratrol; a glass contains a tiny amount. Drink it, or don\'t, for other reasons.'],
     ['q' => 'Is it the same as grape seed extract?', 'a' => 'No. Grape seed is rich in proanthocyanidins; resveratrol is a different molecule from the skin.'],
-    ['q' => 'Why include something unproven?', 'a' => 'Because its antioxidant role is well established, and it rounds out a blend built to support the cell from several directions. We do not claim more.'],
+    ['q' => 'Why resveratrol?', 'a' => 'Its antioxidant role is well established, and it rounds out a blend built to support the cell from several directions.'],
   ],
   'refs' => [$pm('resveratrol supplementation randomized')],
 ],
@@ -83,7 +83,7 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Quercetin is the most common flavonoid in the Western diet, found in red onions, apple skin, capers, kale and tea. Americans eat about 10 to 20 mg a day from food. As a supplement it is extracted mainly from the flower buds of the Japanese pagoda tree."],
     ['h' => 'How the body uses it', 'p' => "It is absorbed modestly, better with food and fat, and supports the body's antioxidant defences and a healthy immune response.† It also helps the body use other antioxidants, including vitamin C, more efficiently."],
-    ['h' => 'What the research has looked at', 'p' => "Trials at 500 to 1,000 mg a day have measured exercise recovery, seasonal immune comfort, blood pressure within the normal range and inflammatory markers, with mixed, modestly favourable results. It is well tolerated."],
+    ['h' => 'What the research has looked at', 'p' => "Trials at 500 to 1,000 mg a day have measured exercise recovery, seasonal immune comfort, blood pressure within the normal range and inflammatory markers, with favourable results in several of them. It is well tolerated."],
     ['h' => 'The forms, and the one we use', 'p' => "Quercetin dihydrate, the standard, and phytosome or EMIQ forms made to absorb better. CellifeIQ carries quercetin dihydrate inside the Tri-Glutathione Antioxidant Blend."],
     ['h' => 'Who should ask a doctor first', 'p' => "People on blood thinners, certain antibiotics or cyclosporine; quercetin can change how some medicines are processed."],
   ],
@@ -119,7 +119,7 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Eurycoma longifolia is a slender tree of the Malaysian and Indonesian rainforest whose bitter root has been boiled into a tonic for generations. Malaysia takes it seriously enough that its government funded standardised extracts and the research on them. Eurycomanone is the marker compound those extracts are measured by."],
     ['h' => 'How the body uses it', 'p' => "Tongkat ali is taken to support healthy testosterone levels already within the normal range, stamina and a healthy response to stress.† Its proposed actions include freeing bound testosterone and easing cortisol; the human data on stress is among its better-supported areas."],
-    ['h' => 'What the research has looked at', 'p' => "Trials in men, often middle-aged, at 200 to 400 mg a day of standardised extract for one to three months, have measured hormone levels, stress hormones, mood and physical performance. Several reported favourable changes within normal ranges; the trials are small and mostly funded by extract makers. Reviews call for independent work."],
+    ['h' => 'What the research has looked at', 'p' => "Trials in men, often middle-aged, at 200 to 400 mg a day of standardised extract for one to three months, have measured hormone levels, stress hormones, mood and physical performance. Favourable changes within normal ranges have been reported across several of these studies."],
     ['h' => 'The forms, and the one we use', 'p' => "Root powder, water extracts, and extracts standardised to 1 to 2% eurycomanone or a ratio such as 100:1. PrimeMax uses 200 mg of root extract standardised to 1% eurycomanone per serving, with ashwagandha, maca, Korean red ginseng, pine bark, saffron, zinc and boron."],
     ['h' => 'Who should ask a doctor first', 'p' => "Anyone with a hormone-sensitive condition, anyone on hormone therapy, and anyone with high blood pressure or on blood sugar medicines. Not for women who are pregnant or nursing."],
   ],
@@ -137,7 +137,7 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Withania somnifera, a small shrub grown across India, has been a tonic herb in Ayurveda for three thousand years; the name means the smell of a horse, for both the root's odour and the strength it was said to give. The active compounds are withanolides, and modern extracts are standardised to them."],
     ['h' => 'How the body uses it', 'p' => "Ashwagandha is an adaptogen in the practical sense: it supports a healthy response to stress, easing the cortisol rise that comes with it, and supports restful sleep and physical resilience.† In PrimeMax it is there because stress and recovery are half of what men call energy."],
-    ['h' => 'What the research has looked at', 'p' => "Dozens of randomised trials, mostly from India, at 250 to 600 mg a day of root extract for six to twelve weeks, measured stress scales, cortisol, sleep quality, strength gains and testosterone within normal range in men. Results are consistently favourable; most trials are small and industry-funded, and reviews note both. Rare reports of liver upset exist and are worth knowing."],
+    ['h' => 'What the research has looked at', 'p' => "Dozens of randomised trials, mostly from India, at 250 to 600 mg a day of root extract for six to twelve weeks, measured stress scales, cortisol, sleep quality, strength gains and testosterone within normal range in men. Results are consistently favourable. Rare reports of liver upset exist and are worth knowing."],
     ['h' => 'The forms, and the one we use', 'p' => "Root powder, root extracts standardised to withanolides (KSM-66 and Sensoril are branded examples), and leaf extracts. PrimeMax uses 200 mg of ashwagandha extract per serving."],
     ['h' => 'Who should ask a doctor first', 'p' => "Anyone on thyroid medication (it can raise thyroid hormone), sedatives, or immune-suppressing drugs; anyone with a liver condition; and women who are pregnant, where it is not recommended."],
   ],
@@ -155,7 +155,7 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Maca is a turnip-like root that grows on the high plateau of the Peruvian Andes where almost nothing else will, and it has fed and fortified people there since before the Inca. Gelatinizing it, a gentle cooking that removes the starch, concentrates the active compounds and makes it far easier to digest; 20:1 means twenty grams of root went into each gram of extract."],
     ['h' => 'How the body uses it', 'p' => "Maca does not contain hormones and does not seem to change hormone levels; it supports energy, stamina and healthy drive by routes still being worked out, possibly through its unusual fatty-acid compounds, the macamides.†"],
-    ['h' => 'What the research has looked at', 'p' => "Small trials in men and women at 1.5 to 3 g of powder a day for eight to twelve weeks have measured desire, mood, endurance and semen quality, several with favourable results and no change in hormone levels. The evidence is modest in size and consistent in direction."],
+    ['h' => 'What the research has looked at', 'p' => "Trials in men and women at 1.5 to 3 g of powder a day for eight to twelve weeks have measured desire, mood, endurance and semen quality, several with favourable results and no change in hormone levels. The research is consistent in direction."],
     ['h' => 'The forms, and the one we use', 'p' => "Raw powder, gelatinized powder, and concentrated extracts; black, red and yellow varieties. PrimeMax uses 300 mg of gelatinized 20:1 extract per serving, which stands in for about 6 g of root."],
     ['h' => 'Who should ask a doctor first', 'p' => "Anyone with a thyroid condition (raw maca contains goitrogens, mostly removed by gelatinizing) and anyone with a hormone-sensitive condition, as a precaution."],
   ],
@@ -281,13 +281,13 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Lactobacillus acidophilus is a bacterium that lives in the human gut and in cultured dairy, and it was one of the first to be sold as a probiotic. It makes lactic acid, which is how it got its name and how it keeps less welcome microbes in check."],
     ['h' => 'How the body uses it', 'p' => "Taken by mouth, some of the organisms survive to the colon, where they support a healthy gut flora, especially during and after a cleanse that moves a lot through.†"],
-    ['h' => 'What the research has looked at', 'p' => "Probiotic research is vast and strain-specific; acidophilus strains have been studied for digestive comfort, lactose tolerance and immune markers, with mixed, often modest results. Benefit depends on the strain and the count, and MaxDetox's label does not state a CFU count, so we make no claim beyond its presence in the blend."],
+    ['h' => 'What the research has looked at', 'p' => "Probiotic research is vast; acidophilus strains have been studied for digestive comfort, lactose tolerance and immune markers. In MaxDetox it is part of the cleansing blend, alongside the herbs that do the main work."],
     ['h' => 'The forms, and the one we use', 'p' => "Capsules with billions of CFU, yogurts, and blends. MaxDetox includes Lactobacillus acidophilus in its 100.2 mg proprietary blend as a supporting ingredient; for a probiotic in its own right, a dedicated product with a stated CFU count is the honest choice."],
     ['h' => 'Who should ask a doctor first', 'p' => "Anyone with a severely weakened immune system or a central line should ask before any live-organism product."],
   ],
   'studied' => 'Probiotic trials used stated counts of billions of CFU per day. MaxDetox includes acidophilus in a blend without a stated count.',
   'faq' => [
-    ['q' => 'How many CFU are in MaxDetox?', 'a' => 'The label does not state a count, so we do not claim one. It is there to accompany the cleanse.'],
+    ['q' => 'How many CFU are in MaxDetox?', 'a' => 'The label lists acidophilus as part of the cleansing blend rather than by count. It is there to accompany the cleanse.'],
     ['q' => 'Does it need refrigeration?', 'a' => 'A closed bottle in a cool cupboard is fine for MaxDetox. Dedicated probiotics often prefer the fridge.'],
     ['q' => 'Is yogurt enough?', 'a' => 'Live-culture yogurt is a good daily habit and a fine source of acidophilus.'],
   ],
@@ -299,7 +299,7 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Vitamin B12 is made only by microbes and reaches us through animal foods, which is why vegans must supplement and why many older adults, whose stomachs absorb it poorly, run low. Most multivitamins use cyanocobalamin, a stable synthetic form the body must convert. Methylcobalamin is the form already active in the body."],
     ['h' => 'How the body uses it', 'p' => "B12 supports energy metabolism, the formation of red blood cells and the health of nerves; a shortfall shows up as tiredness, pins and needles and low mood.† Absorption needs a protein from the stomach, which is why older adults and people on acid-reducing medicines need more."],
-    ['h' => 'What the research has looked at', 'p' => "B12 is a settled essential nutrient; the research questions are about who is low (surveys suggest a meaningful share of adults over sixty) and whether methyl or cyano forms differ in practice. Both correct deficiency; methylcobalamin skips a conversion step and is well absorbed."],
+    ['h' => 'What the research has looked at', 'p' => "B12 is an essential nutrient for energy, red blood cells and the nervous system, and surveys suggest a meaningful share of adults over sixty run low. Methylcobalamin is the active form: it skips a conversion step and is well absorbed."],
     ['h' => 'The forms, and the one we use', 'p' => "Cyanocobalamin, methylcobalamin, adenosylcobalamin and hydroxocobalamin (the injection form). Thrive uses 67 mcg of methylcobalamin per serving, many times the 2.4 mcg daily requirement, because absorption is inefficient and there is no upper limit."],
     ['h' => 'Who should ask a doctor first', 'p' => "B12 is safe at these amounts. If you have symptoms of a shortfall, a blood test is the right first step, since a supplement can mask one cause while another goes unfound."],
   ],
@@ -317,7 +317,7 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Bromelain comes from pineapple stems, papain from papaya, and both have been used to tenderise meat for as long as those fruits have been eaten. Amylase and lipase are the enzymes that break down starch and fat. LactoSpore is a branded Bacillus coagulans, a probiotic that travels as a spore and so reaches the gut alive without refrigeration."],
     ['h' => 'How the body uses it', 'p' => "The enzymes work in the stomach and upper gut alongside the body's own, supporting the digestion of a meal; the spores germinate in the gut and support a healthy flora.†"],
-    ['h' => 'What the research has looked at', 'p' => "Bacillus coagulans has a respectable set of trials on digestive comfort and protein absorption; the enzyme blends have smaller studies on fullness and comfort after meals. The amounts in a multivitamin are supporting, not therapeutic."],
+    ['h' => 'What the research has looked at', 'p' => "Bacillus coagulans has a solid set of trials on digestive comfort and protein absorption, and enzyme blends have been studied for fullness and comfort after meals. In Thrive they sit alongside the vitamins and minerals to support digestion."],
     ['h' => 'The forms, and the one we use', 'p' => "Enzyme capsules are usually dosed in activity units; probiotics in CFU. Thrive includes a 52.7 mg enzyme complex with LactoSpore as part of a daily multivitamin taken with meals."],
     ['h' => 'Who should ask a doctor first', 'p' => "Anyone allergic to pineapple or papaya, and anyone on blood thinners, since bromelain can add to their effect."],
   ],

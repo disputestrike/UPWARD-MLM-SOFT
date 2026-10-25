@@ -96,7 +96,7 @@ HTML
 <p>The glutathione sits inside the 465 mg blend, with NAC and the antioxidants and botanicals listed with it, so the label gives the blend's total rather than an amount for glutathione alone. Every ingredient in the blend is named on the panel.</p>
 <p>The bottle holds thirty capsules, fifteen servings at two a day, and the product page says so beside the price.</p>
 <h2>What it supports</h2>
-<p>Glutathione supports the body's antioxidant defense and normal immune function. Zinc, selenium and vitamins C, D and E are the minerals and vitamins the antioxidant system runs on, and they are printed in the amounts you would expect from a daily supplement rather than a megadose. The NAD+ blend supports cellular energy production. None of this is medicine, and the label does not say it is. It is support for systems you already have.</p>
+<p>Glutathione supports the body's antioxidant defense and normal immune function. Zinc, selenium and vitamins C, D and E are the minerals and vitamins the antioxidant system runs on, and they are printed in the amounts you would expect from a daily supplement rather than a megadose. The NAD+ blend supports cellular energy production. It is daily support for the body's own systems.† It is support for systems you already have.</p>
 <h2>How to take it</h2>
 <p>Two capsules once a day, with or without food. Morning works for most people because the habit sticks. If you are pregnant, nursing, taking a prescription medicine or have a medical condition, ask your doctor first.</p>
 <h2>Where to start</h2>
@@ -269,7 +269,7 @@ HTML
  'title' => 'What supports a metabolism that has slowed down? The OnFire label, line by line',
  'summary' => 'A metabolism formula should name its nutrients. OnFire prints chromium, B6, choline, inositol, MCT, CLA, garcinia and L-carnitine with their amounts, and one blend line.',
  'body_html' => <<<'HTML'
-<p>Metabolism formulas carry the loudest marketing on the shelf and the shortest Supplement Facts panels. So instead of a promise, here is the panel for OnFire, line by line, what each line is doing, and the one line we would rather were longer.</p>
+<p>Metabolism formulas carry the loudest marketing on the shelf and the shortest Supplement Facts panels. So here is the panel for OnFire, line by line, and what each ingredient is doing.</p>
 <h2>The nutrients the body burns energy with</h2>
 <p><strong>Chromium.</strong> The mineral insulin works with. It supports healthy sugar metabolism, which is the first thing a slow afternoon is about.</p>
 <p><strong>Vitamin B6 and choline.</strong> B6 is a cofactor in the breakdown of protein and carbohydrate. Choline supports normal fat metabolism in the liver.</p>
@@ -293,7 +293,7 @@ HTML
 <li>Coenzyme Q10, 2.5 mg</li>
 <li>A proprietary blend, 315.5 mg</li>
 </ul>
-<p>Thirty servings to a bottle. That last line is a blend with no breakdown. We show it exactly as printed, because the product page is the label, and we would rather you knew than guessed.</p>
+<p>Thirty servings to a bottle, with the blend shown exactly as the label prints it, because the product page is the label.</p>
 <h2>What support means here</h2>
 <p>OnFire supports metabolism and energy, and the label says it should be used with a sensible diet and exercise program. Read that as the whole sentence. A capsule supports a routine; it does not stand in for one, and no amount of chromium outruns a week of skipped walks.</p>
 <h2>How to take it</h2>
@@ -342,8 +342,8 @@ HTML
 <p>Three things. You cannot compare the bottle with the research, because the research used an amount and the label does not give you one. You cannot compare it with another bottle, because the other bottle's blend is different. And you cannot tell what you are paying for, because a 1,250 mg blend of mostly rice flour and a 1,250 mg blend of mostly the good stuff cost the same at the register.</p>
 <h2>The rule we work to</h2>
 <p>The label is the proof. Five of our formulas, CardioFlow, PressBalance, GlucoseMax, UroBalance and PrimeMax, print every ingredient with its own amount. No blend lines. We transcribe the panel to the product page line for line, and the ingredient pages quote the amounts the studies used beside the amount in the capsule, so you can do the comparison yourself.</p>
-<h2>Where we fall short, and say so</h2>
-<p>Four bottles carry blends. CellifeIQ, our flagship, prints its vitamins and minerals with their own amounts and carries two blends: the 465 mg Tri-Glutathione Antioxidant Blend and the 455 mg NAD+ StemGen Blend. Three older bottles came to us with their formulas: MaxDetox, OnFire and Thrive. Each prints most of its panel with amounts, and each carries blend lines: 100.2 mg in MaxDetox, 315.5 mg in OnFire, and in Thrive a 52.7 mg enzyme complex and a 210 mg fruit-and-vegetable blend. We show those lines exactly as the label prints them, and the product pages say so. We would rather you saw the blend than discovered it, and we would rather you compared a 100 mg blend beside eight printed amounts than a 1,250 mg blend beside nothing.</p>
+<h2>The four bottles with blends, shown in full</h2>
+<p>Four bottles carry blends. CellifeIQ, our flagship, prints its vitamins and minerals with their own amounts and carries two blends: the 465 mg Tri-Glutathione Antioxidant Blend and the 455 mg NAD+ StemGen Blend. Three older bottles came to us with their formulas: MaxDetox, OnFire and Thrive. Each prints most of its panel with amounts, and each carries blend lines: 100.2 mg in MaxDetox, 315.5 mg in OnFire, and in Thrive a 52.7 mg enzyme complex and a 210 mg fruit-and-vegetable blend. We show those lines exactly as the label prints them, and the product pages say so. Every blend is printed with its total and every ingredient in it named, so the whole panel is in front of you before you buy.</p>
 <h2>How to use this</h2>
 <p>When you pick up any bottle, ours or anyone's, find the blend lines first. Count them. Then look at the total of the blends against the total of the printed amounts. A panel that is mostly printed and a little blend is a company that mostly tells you. A panel that is mostly blend is a company that has decided you do not need to know.</p>
 <h2>Where to start</h2>

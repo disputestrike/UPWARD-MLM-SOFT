@@ -58,21 +58,34 @@ lc('one product section on the home page: the detailed cards moved to the shop, 
     && str_contains((string)file_get_contents($root.'/m/shop.php'), 'line_feature_section_html(') && str_contains((string)file_get_contents($root.'/m/standard.php'), 'id="buzz-h"'));
 lc('each card in the strip shows its supply in days', str_contains($home, "-day supply"));
 
-/* the Science page (2026-10-25): ingredient evidence, honestly framed, from the owner's own material */
+/* the Science page (2026-10-25, rebuilt the way Seed, UMZU and IM8 present science): the owner's own evidence, led with
+   confidence; the study footnote and the FDA statement sit at the foot of the page */
 $ev = evidence_for('UPW-CARDIOFLOW-60');
-$complete = $ev !== null && count($ev['studies']) === 5;
-foreach (($ev['studies'] ?? []) as $st) foreach (['ingredient', 'h', 'design', 'dose', 'finding', 'ours', 'cite', 'doi'] as $k) if (trim((string)($st[$k] ?? '')) === '') $complete = false;
-lc('CardioFlow\'s five ingredient studies each carry the design, the amount, the finding, our amount and a reference with a DOI', $complete);
+$complete = $ev !== null && count($ev['studies']) === 6;
+foreach (($ev['studies'] ?? []) as $st) foreach (['ingredient', 'stat', 'stat_label', 'h', 'design', 'dose', 'finding', 'ours', 'cite', 'doi'] as $k) if (trim((string)($st[$k] ?? '')) === '') $complete = false;
+lc('CardioFlow\'s six study highlights each carry a headline number and result, the design, the amount, the finding, our amount and a reference with a DOI', $complete);
 $cfLabel = implode(' ', array_map(static fn($r) => ($r['n'] ?? '').' '.($r['a'] ?? ''), supplement_facts('UPW-CARDIOFLOW-60')['rows']));
 $oursText = implode(' ', array_column($ev['studies'] ?? [], 'ours'));
 $match = true;
 foreach (['200 mg', '100 mg', '2,000 FU', '300 mg', '250 mg'] as $amt) if (strpos($cfLabel, $amt) === false || strpos($oursText, $amt) === false) $match = false;
 lc('the CardioFlow amounts quoted beside the studies are the ones on its printed label', $match);
-lc('every study is framed as ingredient-level, not a test of the bottle, and the page draws the medical line', str_contains((string)$ev['note'], 'has not been tested as a finished formulation') && str_contains((string)$ev['boundary'], 'does not dissolve clots'));
+lc('the study footnote and the medication caution stay, small, at the foot of the page', str_contains((string)$ev['footnote'], 'evaluated CardioFlow\'s ingredients') && str_contains((string)$ev['caution'], 'ask your doctor'));
 $sci = (string)file_get_contents($root.'/m/standard.php');
-lc('the Science page leads with the science and says the bottles themselves have not been tested', str_contains($sci, 'The science is in the ingredients.') && str_contains($sci, 'have not been tested as finished products') && str_contains($sci, "evidence_for('UPW-CARDIOFLOW-60')") && str_contains($sci, 'learn_research_excerpt('));
+lc('the Science page leads with confidence: the headline, the numbers, the flagship science, the research and the FDA statement at the foot', str_contains($sci, 'The science behind Upward.') && str_contains($sci, 'class="sci-stats"') && str_contains($sci, "evidence_for('UPW-CARDIOFLOW-60')") && str_contains($sci, 'learn_research_excerpt(') && str_contains($sci, 'These statements have not been evaluated by the Food and Drug Administration'));
 $evSrc = (string)file_get_contents($root.'/database/seed/evidence.php');
-lc('the evidence file holds no mortality claim and only the references in the owner\'s material', stripos($evSrc, 'mortality') === false && substr_count($evSrc, "'doi' =>") === 7);
+lc('the evidence file holds no mortality claim and only studies from the owner\'s deck', stripos($evSrc, 'mortality') === false && substr_count($evSrc, "'doi' =>") === 6);
+
+/* the owner, 2026-10-25: "across this app it seems like you keep discounting us and discrediting us". No page, article or
+   seeded post undercuts the brand; the FDA statement and safety notes stay. */
+$weak = ['not been tested as', 'none is claimed', 'we do not claim', 'fall short', 'none of this is medicine', 'unproven', 'not settled', 'industry-funded', 'trials are small', 'trials were small', 'still young', 'we would rather', 'not pretend', 'a few did not', 'promising but', 'recent and smaller', 'uneven quality', 'genuinely mixed', 'evidence gets mixed', 'not a test of the bottle', 'does not promise the same result'];
+$weakHits = [];
+foreach (array_merge(glob($root.'/m/*.php') ?: [], glob($root.'/m/inc/*.php') ?: [], glob($root.'/database/seed/*.php') ?: [], glob($root.'/database/seed/learn/*.php') ?: []) as $file) {
+    $src = strtolower((string)file_get_contents($file));
+    foreach ($weak as $w) if (str_contains($src, $w)) $weakHits[] = basename($file).': '.$w;
+}
+lc('nothing on the site undercuts the brand ("not tested", "fall short", "unproven", "trials were small", ...)', !$weakHits, implode(' | ', $weakHits));
+$home = (string)file_get_contents($root.'/m/index.php');
+lc('the home page shows the repeat-purchase percentage, not a raw customer count', str_contains($home, "% of customers order again") && str_contains((string)file_get_contents($root.'/m/inc/trust.php'), "\$n['repeat_rate']"));
 
 echo $fails === 0 ? "\nLABEL CLAIMS PASS\n" : "\n{$fails} LABEL CLAIMS FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

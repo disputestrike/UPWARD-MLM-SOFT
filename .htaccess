@@ -55,6 +55,9 @@ ErrorDocument 403 /m/404.php
 # /sitemap.xml is the storefront sitemap
 <IfModule mod_rewrite.c>
 RewriteEngine On
+# Code and data that are never web pages. The production image keeps these folders outside the web root
+# (Dockerfile); this refuses them as well wherever the web root is the whole repository.
+RewriteRule ^(bin|database|tools|tests)(/|$) - [F,L]
 RewriteRule ^sitemap\.xml$ /m/sitemap.php [L]
 RewriteRule ^llms\.txt$ /m/llms.php [L]
 RewriteRule ^llms-full\.txt$ /m/llms.php?full=1 [L]

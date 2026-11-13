@@ -69,6 +69,18 @@ def main():
         if sec.get(k): fixed[k] = sec[k]
     code, out = cli('variable', 'list', '--service', WEB, '--json')
     have = json.loads(out[out.index('{'):]) if '{' in out else {}
+    # /health.php is the deploy's health check (railway.json) and answers 503 without an https APP_URL, an APP_SECRET
+    # and an admin login. All three are therefore in place BEFORE railway up: a first deploy that fails its health
+    # check is never retried, and this script would wait 15 minutes and stop at "health not yet".
+    if not (fixed.get('APP_SECRET') or have.get('APP_SECRET')): sys.exit('APP_SECRET is neither in the secrets file nor on the web service: /health.php would answer 503 and the deploy would fail')
+    if not (fixed.get('ADMIN_OPERATORS_JSON') or have.get('ADMIN_OPERATORS_JSON')): say('   WARNING: no ADMIN_OPERATORS_JSON in the secrets file or on the web service. /health.php answers 503, and the deploy fails, unless the database already holds an active admin operator')
+    domain = have.get('RAILWAY_PUBLIC_DOMAIN', '')
+    if not domain:
+        cli('domain', '--service', WEB); code, out = cli('variable', 'list', '--service', WEB, '--json')
+        domain = (json.loads(out[out.index('{'):]) if '{' in out else {}).get('RAILWAY_PUBLIC_DOMAIN', '')
+    if not domain: sys.exit('the web service has no public address yet (railway domain --service ' + WEB + '): APP_URL cannot be set, and /health.php needs it')
+    url = 'https://' + domain
+    if not str(have.get('APP_URL', '')).startswith('https://'): fixed['APP_URL'] = url   # an https APP_URL already there (the real domain) is kept
     for k, v in fixed.items():
         if have.get(k) == v: continue
         c, o = cli('variable', 'set', k, '--stdin', '--service', WEB, '--skip-deploys', '--json', stdin=v)
@@ -112,13 +124,6 @@ def main():
     say('3. web service: railway up')
     code, out = cli('up', '--service', WEB, '--detach', '--yes', timeout=1800)
     say('   ' + out.strip().splitlines()[-1] if out.strip() else '   started')
-    code, out = cli('variable', 'list', '--service', WEB, '--json')
-    d = json.loads(out[out.index('{'):]) if '{' in out else {}
-    domain = d.get('RAILWAY_PUBLIC_DOMAIN', '')
-    if not domain:
-        cli('domain', '--service', WEB); code, out = cli('variable', 'list', '--service', WEB, '--json'); d = json.loads(out[out.index('{'):]); domain = d.get('RAILWAY_PUBLIC_DOMAIN', '')
-    url = 'https://' + domain
-    if d.get('APP_URL') != url: cli('variable', 'set', 'APP_URL', '--stdin', '--service', WEB, '--skip-deploys', stdin=url)
 
     say('4. waiting for ' + url + '/health.php')
     ok = False

@@ -196,6 +196,8 @@ function notify_order_delivered(mysqli $db, string $orderRef): bool
     $first = $order['_items'][0] ?? null;
     $receipt = notify_doc_link('receipt', (string)$order['ref']);
     $paragraphs = [notify_fill('Your order {order_ref} is marked delivered.', ['order_ref' => $order['ref']])];
+    $status = function_exists('order_status_link') ? order_status_link((string)$order['ref']) : '';   /* opens without signing in (m/inc/order_mail.php) */
+    if ($status !== '') $paragraphs[] = 'You can check on this order at any time: <a href="'.esc($status).'">order status</a>.';
     if ($first && !empty($first['product_id'])) {
         $paragraphs[] = 'If you would like, tell others what you think of '.esc($first['name']).': <a href="'.esc(rtrim(canonical_base_url(), '/').'/m/product.php?id='.(int)$first['product_id']).'">write a review</a>.';
     }

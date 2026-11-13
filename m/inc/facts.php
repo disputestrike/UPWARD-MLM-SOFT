@@ -30,6 +30,27 @@ function facts_sku(array $p): string {
 }
 function ingredient_entry(string $key): ?array { $e = ingredients_all()[$key] ?? null; return $e ? $e + ['key' => $key] : null; }
 
+/* The short program on a bottle's label, or null for a bottle taken daily. One field on the label record ('program' in
+   database/seed/supplement_facts.php) marks a bottle whose label gives a few days of use and a wait before repeating
+   instead of a daily serving; every page, card, email and the Smartship rules ask here, so none of them names a product.
+   Takes a label record, a SKU or a catalogue row. Returns ['max_days' => 7, 'wait' => '6 to 8 weeks', 'take' => '...'].
+   A short-program bottle is sold one-time only: no per-day price, no days of supply, no Smartship. */
+function product_program(array|string|null $p): ?array {
+    if ($p === null || $p === '' || $p === []) return null;
+    if (is_string($p)) $f = supplement_facts($p);
+    elseif (isset($p['rows'])) $f = $p;
+    else { $sku = facts_sku($p); $f = $sku !== '' ? supplement_facts($sku) : null; }
+    $g = $f['program'] ?? null;
+    if (!is_array($g) || (int)($g['max_days'] ?? 0) <= 0) return null;
+    return ['max_days' => (int)$g['max_days'], 'wait' => trim((string)($g['wait'] ?? '')), 'take' => trim((string)($g['take'] ?? ''))];
+}
+/* The label's schedule for a short-program bottle, in one plain sentence. */
+function program_rule(array $g): string {
+    return 'Take it for no more than '.(int)$g['max_days'].' days in a row'.((string)$g['wait'] !== '' ? ', then wait at least '.$g['wait'].' before repeating' : '').'.';
+}
+/* What a card shows for a short-program bottle where a daily bottle shows its days of supply. */
+function program_supply(array $g): string { return 'program of up to '.(int)$g['max_days'].' days'; }
+
 /* The guide entry for an ingredient as printed on the label, by its match words. Longer matches win. */
 function ingredient_find(string $printed): ?array {
     $hay = ' '.strtolower($printed).' ';
@@ -98,6 +119,51 @@ function ingredient_amount_in(string $sku, string $key): string {
     return '';
 }
 
+/* The ingredients one blend line consists of, one by one, as printed. */
+function blend_parts(array $row): array {
+    $out = [];
+    foreach (preg_split('/,\s*(?![^()]*\))/', rtrim((string)($row['parts'] ?? ''), '.')) ?: [] as $part) { $part = (string)preg_replace('/^and\s+/i', '', trim($part)); if ($part !== '') $out[] = $part; }
+    return $out;
+}
+/* Whether a blend line lists an ingredient (by its guide key) among what it consists of. */
+function blend_lists(array $row, string $key): bool {
+    foreach (blend_parts($row) as $part) { $m = ingredient_find($part); if ($m && $m['key'] === $key) return true; }
+    return false;
+}
+/* The blend an ingredient sits in on one label: that label row (n = the blend's printed name, a = the blend's total), or
+   null when the ingredient is in no blend there. The total belongs to the blend, never to the ingredient. */
+function ingredient_blend_in(string $sku, string $key): ?array {
+    $f = supplement_facts($sku); if (!$f) return null;
+    foreach ($f['rows'] as $r) { if (!empty($r['hr']) || empty($r['parts'])) continue; if (blend_lists($r, $key)) return $r; }
+    return null;
+}
+/* How a call-out states an ingredient's amount on one bottle, in the label's own terms. Returns [amount, blend line]:
+     ['35 mg', '']   the ingredient has its own printed line;
+     ['', 'In the 465 mg Tri-Glutathione Antioxidant Blend']   it is listed inside a blend, so it is shown as part of that
+                     blend by the blend's printed name and total, and never with the total as its own amount;
+     ['210 mg', '']  the call-out is a blend in its own right (Thrive's 42-fruit blend), so the total is its own;
+     ['', '']        it is not on this label. */
+function highlight_amount(string $sku, string $key): array {
+    $own = ingredient_amount_in($sku, $key);
+    if ($own !== '') return [$own, ''];
+    $blend = ingredient_blend_in($sku, $key);
+    if ($blend) return ['', 'In the '.$blend['a'].' '.$blend['n']];
+    foreach ((array)(supplement_facts($sku)['rows'] ?? []) as $r) { if (!empty($r['hr']) || empty($r['parts'])) continue; $m = ingredient_find((string)$r['n']); if ($m && $m['key'] === $key) return [(string)$r['a'], '']; }
+    return ['', ''];
+}
+/* The headline doses a result lists for a bottle, as [[name, amount]], by the same rule as the call-out cards: an
+   ingredient with its own printed line gives that amount ("35 mg"); one listed inside a blend gives the blend by its
+   printed name and total ("in the 465 mg Tri-Glutathione Antioxidant Blend"), never a bare "in the blend" and never the
+   total as its own; a call-out that is a blend in its own right gives its total. One not on the label is left out. */
+function product_doses(string $sku, int $max = 3): array {
+    $out = [];
+    foreach (product_highlights($sku, $max) as $h) {
+        [$a, $in] = highlight_amount($sku, $h['key']);
+        if ($a !== '' || $in !== '') $out[] = [(string)$h['name'], $a !== '' ? $a : lcfirst($in)];
+    }
+    return $out;
+}
+
 /* The owner-supplied ingredient-level evidence for a bottle (database/seed/evidence.php), or null. */
 function evidence_for(string $sku): ?array {
     static $all = null;
@@ -125,8 +191,10 @@ function product_lead_dose(string $sku, int $max = 3): ?array {
     return null;
 }
 
-/* "$1.00 a day" from the price and the servings on the label; '' when either is unknown. */
+/* "$1.00 a day" from the price and the servings on the label; '' when either is unknown, and for a bottle whose label
+   sets a short program (it is not taken daily, so it has no price per day). */
 function price_per_day(float $price, ?array $f, string $currency = ''): string {
+    if (product_program($f)) return '';
     $servings = (int)($f['servings'] ?? 0);
     if ($price <= 0 || $servings <= 0) return '';
     $perDay = $price / $servings;
@@ -157,15 +225,13 @@ function facts_panel_html(array $f, string $id = ''): string {
 function highlights_html(string $sku, int $max = 4): string {
     $list = product_highlights($sku, $max); if (!$list) return '';
     $e = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
-    $f = supplement_facts($sku);
-    $amount = static function (array $entry) use ($f): string {
-        foreach ($f['rows'] as $r) { if (!empty($r['hr'])) continue; $m = ingredient_find((string)$r['n']); if ($m && $m['key'] === $entry['key']) return (string)$r['a']; }
-        return '';
-    };
     $h = '<div class="hl" aria-label="Ingredient highlights">';
     foreach ($list as $entry) {
-        $a = $amount($entry);
+        /* the amount beside the name is the ingredient's own printed amount; an ingredient listed inside a blend is shown
+           as part of that blend instead (the label gives the blend one total, not each ingredient an amount) */
+        [$a, $in] = highlight_amount($sku, $entry['key']);
         $h .= '<div class="hl-card'.(!empty($entry['buzz']) ? ' is-buzz' : '').'">'.ingredient_card_picture_html($entry['key'], $entry['name'], 'hl-photo').'<div class="hl-top"><b>'.$e($entry['name']).'</b>'.($a !== '' ? '<span class="hl-amt">'.$e($a).'</span>' : '').'</div>';
+        if ($in !== '') $h .= '<span class="hl-amt hl-in" style="white-space:normal">'.$e($in).'</span>';
         if (!empty($entry['buzz'])) $h .= '<span class="hl-tag">People are asking about this</span>';
         $la = function_exists('learn_for_ingredient') ? learn_for_ingredient($entry['key']) : null;
         $h .= '<p class="hl-what">'.$e($entry['what']).'</p><p class="hl-why">'.$e($entry['why']).'</p>'.($la ? '<a class="hl-more" href="'.$e(learn_url($la['slug'])).'">Read the full story <span aria-hidden="true">&rsaquo;</span></a>' : '').'</div>';

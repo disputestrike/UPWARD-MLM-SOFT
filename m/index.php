@@ -154,7 +154,8 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         <div class="sd-cards" id="bestsellers" aria-label="The line">
           <?php foreach ($live as $x): $row = $x['row']; $goal = product_goal($row); $__so = product_outcome($x['sku']); $__flag = $x['sku'] === 'UPW-CELLIFEIQ-60';
             $__sub = (subscriptions_enabled() && function_exists('price_channel_current')) ? price_unit($row, price_channel_current(true)) : null;
-            $__from = ($__sub && (float)$__sub['local'] < (float)$x['unit']['local']) ? $__sub : null;
+            $__prog = product_program($x['facts']);   /* a bottle whose label sets a short program: no per-day price, no days of supply, no Smartship line */
+            $__from = ($__sub && !$__prog && (float)$__sub['local'] < (float)$x['unit']['local']) ? $__sub : null;
             $__cl = $x['facts'] ? array_slice(array_values(array_filter((array)($x['facts']['claims'] ?? []))), 0, 3) : []; ?>
           <article class="scard sd-card<?= $__flag ? ' is-flag' : '' ?>" style="--pc:<?= esc(pcolor($row)) ?>">
             <div class="sd-card-top"><?php if ($__flag): ?><span class="scard-badge">Flagship</span><?php endif; ?><span class="sd-code"><?= esc($GOAL_LABELS[$goal] ?? ($x['facts']['line'] ?? 'Upward')) ?></span></div>
@@ -163,7 +164,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
             <a class="sd-card-pic" href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><img src="<?= esc(pphoto($row)) ?>" alt="<?= esc($row['product_name']) ?>" width="400" height="400" loading="lazy">
               <?php if ($__so['outcome'] !== ''): ?><span class="sd-pov" aria-hidden="true"><b><?= esc($__so['promise'] !== '' ? $__so['promise'] : $__so['outcome']) ?><sup>&dagger;</sup></b><?php if ($__cl): ?><span class="sd-pov-l"><?php foreach ($__cl as $c): ?><span><?= esc($c) ?><sup>&dagger;</sup></span><?php endforeach; ?></span><?php endif; ?></span><?php endif; ?></a>
             <a class="btn btn-light" href="/m/product.php?id=<?= (int)$row['product_id'] ?>">Shop now</a>
-            <span class="sd-from"><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= $x['perDay'] > 0 ? ' &middot; '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?><?= (int)($x['facts']['servings'] ?? 0) > 0 ? ' &middot; '.(int)$x['facts']['servings'].'-day supply' : '' ?><?php if ($__from): ?><br>Starting at <?= esc(money_in($__from['local'], $__from['currency'])) ?> with Smartship<?php endif; ?></span>
+            <span class="sd-from"><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= ($x['perDay'] > 0 && !$__prog) ? ' &middot; '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?><?= $__prog ? ' &middot; '.esc(program_supply($__prog)) : ((int)($x['facts']['servings'] ?? 0) > 0 ? ' &middot; '.(int)$x['facts']['servings'].'-day supply' : '') ?><?php if ($__from): ?><br>Starting at <?= esc(money_in($__from['local'], $__from['currency'])) ?> with Smartship<?php endif; ?></span>
           </article>
           <?php endforeach; ?>
           <?php if ($anyComingSoon) foreach ($cards as $c): if (is_array($c['row'])) continue; $e = $c['entry']; ?>

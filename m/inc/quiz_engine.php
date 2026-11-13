@@ -139,14 +139,16 @@ function quiz_recommend($answers, $GOAL_KW = null, $GOAL_LABELS = null){
   global $GOAL_LABELS;
   $goal = (string)($answers['goal'] ?? '');
   $out = ['goal' => $goal, 'label' => '', 'entry' => null, 'facts' => null, 'primary' => null, 'doses' => [], 'claims' => [], 'learn' => null,
-          'pair' => null, 'why_primary' => '', 'why_pair' => '', 'saving' => '', 'money_back' => '', 'promise' => ''];
+          'pair' => null, 'why_primary' => '', 'why_pair' => '', 'saving' => '', 'money_back' => '', 'promise' => '', 'program' => null];
   if (!isset(quiz_problems()[$goal])) return $out;
   $out['label'] = (string)($GOAL_LABELS[$goal] ?? quiz_problems()[$goal]['t']);
   foreach (product_lineup() as $e) if ($e['goal'] === $goal) { $out['entry'] = $e; break; }
   if (!$out['entry']) return $out;
   $sku = $out['entry']['sku'];
   $out['facts'] = supplement_facts($sku);
-  foreach (product_highlights($sku, 3) as $h) { $amt = ingredient_amount_in($sku, $h['key']); $out['doses'][] = [$h['name'], $amt !== '' ? $amt : 'in the blend']; }
+  /* a bottle whose label sets a short program (product_program() in facts.php): the whole result gives the label's schedule */
+  $program = $out['program'] = product_program($out['facts']);
+  $out['doses'] = product_doses($sku, 3);   /* an ingredient inside a blend is listed as part of that named blend, with the blend's total */
   $out['claims'] = array_values(array_filter((array)($out['facts']['claims'] ?? [])));
   $out['learn'] = learn_for_goal($goal);
   $out['primary'] = quiz_product_row($sku);
@@ -154,17 +156,19 @@ function quiz_recommend($answers, $GOAL_KW = null, $GOAL_LABELS = null){
   /* related_products() returns catalogue rows; older callers may hand back a lineup entry or a sku */
   if ($pairs) { $pe = $pairs[0]; if (is_array($pe) && isset($pe['product_id'])) $out['pair'] = $pe; else { $pairSku = is_array($pe) && isset($pe['sku']) ? $pe['sku'] : (is_string($pe) ? $pe : ''); if ($pairSku !== '') $out['pair'] = quiz_product_row($pairSku); } }
   $problem = quiz_problems()[$goal];
-  $clause = quiz_detail_clause($goal, (string)($answers['detail'] ?? ''));
+  $clause = $program ? '' : quiz_detail_clause($goal, (string)($answers['detail'] ?? ''));   /* a short program is not sold for something that shows up every day */
   $doseLine = implode(', ', array_map(static fn($d) => $d[0].' '.$d[1], array_slice($out['doses'], 0, 3)));
   $o = function_exists('product_outcome') ? product_outcome($sku) : ['promise' => ''];
   $out['promise'] = (string)$o['promise'];
   $out['why_primary'] = ($o['promise'] !== '' ? $o['promise'].'† ' : '').$out['entry']['name'].' is the one bottle built for '.$problem['echo'].$clause.'. '
-    .($doseLine !== '' ? 'On the label: '.$doseLine.'. ' : '').'One job, every ingredient named.';
+    .($doseLine !== '' ? 'On the label: '.$doseLine.'. ' : '').($program ? program_rule($program) : 'One job, every ingredient named.');
   if ($out['pair']) {
     $po = function_exists('product_outcome') ? product_outcome(facts_sku($out['pair'])) : ['promise' => '', 'outcome' => ''];
     $next = function_exists('routine_next') ? routine_next(1) : null;
-    $out['why_pair'] = ($po['promise'] !== '' ? $po['promise'].'† ' : '').$out['pair']['product_name'].' is the bottle people most often take beside '.$out['entry']['name'].'.'
-      .($next ? ' Two bottles together save '.(int)$next['discount_pct'].'% on every order.' : ' Two bottles together save on every order.');
+    /* no bottle is "taken beside" a short program, and the saving is on the order the two are in, not on "every order" */
+    $apart = $program || product_program($out['pair']);
+    $out['why_pair'] = ($po['promise'] !== '' ? $po['promise'].'† ' : '').$out['pair']['product_name'].($apart ? ' is a separate bottle with its own label and directions.' : ' is the bottle people most often take beside '.$out['entry']['name'].'.')
+      .' Two bottles together save'.($next ? ' '.(int)$next['discount_pct'].'%' : '').($apart ? ' on the order.' : ' on every order.');
   }
   $out['saving'] = function_exists('routine_line') ? routine_line() : '';
   $out['money_back'] = function_exists('money_back_line') ? (string)money_back_line() : '';
@@ -178,9 +182,32 @@ function quiz_objection_answer($objection, array $rec){
   $perDay = ($price > 0 && $rec['facts'] && function_exists('price_per_day')) ? price_per_day($price, $rec['facts'], 'USD') : '';
   $serving = (string)($rec['facts']['serving'] ?? '');
   $doses = $rec['doses'] ? implode(', ', array_map(static fn($d) => $d[0].' '.$d[1], $rec['doses'])) : '';
+  /* a bottle whose label sets a short program (product_program() in facts.php) is not a daily, thirty-day routine: its
+     answers give the label's schedule, with no per-day price, no "same time every day" and no Smartship */
+  $program = (!empty($rec['facts']) && function_exists('product_program')) ? product_program($rec['facts']) : null;
+  if ($program) {
+    $rule = program_rule($program);
+    switch ((string)$objection) {
+      case 'notsure':
+        return ['You said you were not sure it works.', 'Read the back, not the front. '.($doses !== '' ? $name.' prints '.$doses.' on its label, and the ingredient guide explains each one. ' : '').$rule.($rec['money_back'] !== '' ? ' Your order is covered by the '.$rec['money_back'].'.' : '')];
+      case 'price':
+        break;   /* the general answer below holds; price_per_day() gives no per-day price for a short program */
+      case 'pills':
+        return ['You said too many pills.', 'One bottle, one job. '.($program['take'] !== '' ? 'The dose on the label is '.$program['take'].'. ' : '').$rule];
+      case 'forget':
+        return ['You said you forget to take them.', $name.' is a short program. '.$rule];
+      default:
+        return ['New to this? Start with one bottle.', 'The label is the whole story: '.($doses !== '' ? $doses.'. ' : '').$rule];
+    }
+  }
   switch ((string)$objection) {
     case 'notsure':
-      return ['You said you were not sure it works.', 'Read the back, not the front. '.($doses !== '' ? $name.' prints '.$doses.': ' : '').'the amounts the published research used, and the ingredient guide links to the studies.'.($rec['money_back'] !== '' ? ' Try it for the full '.$rec['money_back'].' window; not feeling it, you get your money back.' : '')];
+      /* a label with a blend prints the blend's total, not an amount for each ingredient in it: nothing is said there of
+         "the amounts the published research used" */
+      $printed = (function_exists('facts_has_blend') && facts_has_blend($rec['facts'] ?? null))
+        ? ($doses !== '' ? $name.' prints '.$doses.' on its label, and the ingredient guide links to the studies.' : 'The ingredient guide links to the studies.')
+        : ($doses !== '' ? $name.' prints '.$doses.': ' : '').'the amounts the published research used, and the ingredient guide links to the studies.';
+      return ['You said you were not sure it works.', 'Read the back, not the front. '.$printed.($rec['money_back'] !== '' ? ' Try it for the full '.$rec['money_back'].' window; not feeling it, you get your money back.' : '')];
     case 'price':
       return ['You said the price stopped you.', ($perDay !== '' ? $name.' works out at '.$perDay.'. ' : '').($rec['saving'] !== '' ? $rec['saving'].' ' : '').'One bottle does one job, so you buy only the job you need.'];
     case 'pills':

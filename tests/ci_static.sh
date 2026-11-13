@@ -18,6 +18,7 @@ php tests/security_invariants.php
 php tests/session_password_test.php
 php tests/payout_file_test.php
 php tests/label_claims_test.php
+php tests/image_layout_test.php
 
 if git grep -I -n \
   -e 'root@max05' \

@@ -458,7 +458,7 @@ function tpl_welcome($name){
   if ($offer) {
     $code = strtoupper((string)$offer['code']); $pct = (int)$offer['value'];
     $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. Here is your code: <b style="font-size:18px">'.esc($code).'</b>, '.$pct.'% off your first bottle.</p>'
-      .'<p style="margin:0 0 14px">Use it on any bottle. Every one does one job, and every amount is printed on the label where you can read it.</p>';
+      .'<p style="margin:0 0 14px">Use it on any bottle. Every one does one job, and every ingredient is named on the label where you can read it.</p>';
     return ['Your '.$pct.'% is inside.', email_layout('One bottle. One job. The whole label.', $body, ['label'=>'Pick your bottle','url'=>app_url().'/m/shop.php'])];
   }
   $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. Pick the thing that is bothering you, and we show you the one bottle built for it, with every ingredient named on the label.</p>';
@@ -480,7 +480,7 @@ function tpl_welcome3($name){
   $body = '<p style="margin:0 0 14px">Hi'.$hello.'. Two ways the price comes down.</p>'
     .($line !== '' ? '<p style="margin:0 0 14px"><b>Build a routine.</b> '.esc($line).'</p>' : '')
     .($pct ? '<p style="margin:0 0 14px"><b>Smartship.</b> '.esc(rtrim(rtrim(number_format((float)$pct, 1), '0'), '.')).'% off every delivery, a reminder before each one, pause or cancel online any time.</p>' : '')
-    .'<p style="margin:0 0 14px">Either way, every amount is printed on the label before you buy.</p>';
+    .'<p style="margin:0 0 14px">Either way, the full label is on every product page before you buy.</p>';
   return ['How the saving works.', email_layout('Two bottles, one saving.', $body, ['label'=>'Build my routine','url'=>app_url().'/m/shop.php'])];
 }
 
@@ -546,6 +546,19 @@ function queue_password_reset($email, $name, $link){
 function queue_abandoned($email, $name, $items, $subtotal, $cartId){
   list($subject, $html) = tpl_abandoned($name, $items, $subtotal);
   return mail_enqueue($email, $name, 'abandoned_cart', $subject, $html, 'abandoned-v1:'.$cartId);
+}
+
+/* The item a reorder reminder names for an order: its dearest line, leaving out any bottle whose label sets a short
+   program (product_program() in facts.php). Such a bottle is not a supply to top up, and its label sets a wait before it
+   is taken again. '' when the order has no lines on record; null when every line is such a bottle, so nothing is sent. */
+function replenishment_item(mysqli $l, int $orderId): ?string {
+  $q = mysqli_query($l, "SELECT oi.name line_name,p.* FROM m_order_items oi LEFT JOIN eshop_products p ON p.product_id=oi.product_id WHERE oi.order_id=".$orderId." ORDER BY oi.price DESC,oi.id");
+  if (!$q || mysqli_num_rows($q) === 0) return '';
+  while ($line = mysqli_fetch_assoc($q)) {
+    if ((string)($line['product_name'] ?? '') === '') $line['product_name'] = $line['line_name'];   /* a product since removed: go by the name on the order line */
+    if (!product_program($line)) return (string)$line['line_name'];
+  }
+  return null;
 }
 
 function queue_replenishment($email, $name, $what, $key){
@@ -767,8 +780,7 @@ function lifecycle_generate(&$log){
   $log[] = 'review-request queued: '.$reviews;
 
   $replenishment = 0;
-  $query = mysqli_query($l, "SELECT o.ref,o.email,o.name,
-      (SELECT oi.name FROM m_order_items oi WHERE oi.order_id=o.id ORDER BY oi.price DESC LIMIT 1) item
+  $query = mysqli_query($l, "SELECT o.id,o.ref,o.email,o.name
     FROM m_orders o
     WHERE o.payment_status='captured' AND o.amount_captured>0 AND o.is_subscription=0
       AND COALESCE(o.paid_at,o.created_at) BETWEEN NOW()-INTERVAL 45 DAY AND NOW()-INTERVAL 28 DAY
@@ -779,7 +791,9 @@ function lifecycle_generate(&$log){
       )
     ORDER BY COALESCE(o.paid_at,o.created_at) DESC LIMIT 50");
   if ($query) while ($order = mysqli_fetch_assoc($query)) {
-    if (queue_replenishment($order['email'], $order['name'], $order['item'] ?: 'your Upward routine', $order['ref'])) $replenishment++;
+    $what = replenishment_item($l, (int)$order['id']);
+    if ($what === null) continue;   /* the order holds only short-program bottles: there is no supply to review */
+    if (queue_replenishment($order['email'], $order['name'], $what !== '' ? $what : 'your Upward routine', $order['ref'])) $replenishment++;
   }
   $log[] = 'replenishment queued: '.$replenishment;
 

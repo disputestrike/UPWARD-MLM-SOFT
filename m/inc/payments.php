@@ -23,12 +23,19 @@ function payment_currency(): string {
   return function_exists('paypal_currency') ? paypal_currency() : 'USD';
 }
 
+/* Why PayPal cannot take payments right now, or '' when it can. Plain words for admin. Checkout offers PayPal only
+   when this is '', and the launch checklist shows the same answer. */
+function payment_paypal_unavailable_reason(): string {
+  if (!checkout_enabled()) return 'Checkout is switched off.';
+  if (!function_exists('paypal_ready') || !paypal_ready()) return 'PAYPAL_CLIENT_ID and PAYPAL_SECRET are not both set.';
+  if (trim((string)(getenv('PAYPAL_WEBHOOK_ID') ?: '')) === '') return 'PAYPAL_WEBHOOK_ID is not set.';
+  if (trim((string)(getenv('PAYPAL_MERCHANT_ID') ?: '')) === '') return 'PAYPAL_MERCHANT_ID is not set.';
+  if (app_is_production() && paypal_env() !== 'live') return 'PAYPAL_ENV is not live.';
+  return '';
+}
+
 function payment_release_ready(): bool {
-  if (!checkout_enabled() || !function_exists('paypal_ready') || !paypal_ready()) return false;
-  if (trim((string)(getenv('PAYPAL_WEBHOOK_ID') ?: '')) === '') return false;
-  if (trim((string)(getenv('PAYPAL_MERCHANT_ID') ?: '')) === '') return false;
-  if (app_is_production() && paypal_env() !== 'live') return false;
-  return true;
+  return payment_paypal_unavailable_reason() === '';
 }
 
 /* Owner switches in Payment settings. Stored as JSON booleans; anything else is off. */
@@ -97,6 +104,42 @@ function payment_methods_for(array $country, float $total, bool $isPartner): arr
     $methods[] = ['method'=>'earnings','label'=>'Pay from my earnings','description'=>'Use your available Brand Partner earnings balance for all or part of this order.','currency'=>$currency];
   }
   return $methods;
+}
+
+/* ---- Launch checklist: getting paid -----------------------------------------------------------
+   The "Getting paid" rows of Admin > Launch checklist, as [label, ok, note]. Every row asks what checkout asks when
+   it decides which methods to offer: paystack_unavailable_reason(), payment_paypal_unavailable_reason(),
+   bank_transfer_enabled() with bank_account_for(), and payment_methods_for() for each country that can buy. The
+   checklist therefore cannot be green while checkout offers no way to pay (go-live audit 2026-11-12, payments #1).
+   $countries are the enabled m_countries rows. */
+function launch_payment_rows(array $countries): array {
+  $paystackWhy = function_exists('paystack_unavailable_reason') ? paystack_unavailable_reason() : 'Paystack is not available on this server.';
+  $paypalWhy = payment_paypal_unavailable_reason();
+  /* the checklist is for going live: sandbox keys keep this row red on every server, as before */
+  if ($paypalWhy === '' && function_exists('paypal_env') && paypal_env() !== 'live') $paypalWhy = 'PAYPAL_ENV is not live.';
+  $bankOn = function_exists('bank_transfer_enabled') && bank_transfer_enabled();
+  $labels = ['paystack'=>'Paystack', 'paypal'=>'PayPal', 'bank_transfer'=>'bank transfer'];
+  $bankCountries = []; $covered = []; $uncovered = [];
+  foreach ($countries as $country) {
+    $code = strtoupper(trim((string)($country['country_code'] ?? ''))); $currency = strtoupper(trim((string)($country['currency'] ?? '')));
+    $name = trim((string)($country['name'] ?? '')) ?: $code;
+    if (function_exists('bank_account_for') && bank_account_for($code, $currency)) $bankCountries[] = $name;
+    $offered = [];
+    foreach (payment_methods_for($country, 1.0, false) as $method) if (isset($labels[$method['method']])) $offered[] = $labels[$method['method']];
+    if ($offered) $covered[] = $name.' ('.implode(', ', $offered).')'; else $uncovered[] = $name;
+  }
+  if (!$bankOn) $bankWhy = '"Pay by bank transfer" is switched off in Payment settings.';
+  elseif (!$bankCountries) $bankWhy = 'No approved bank account for a country that can buy. Add one in Payment settings; a second operator approves it.';
+  else $bankWhy = 'Approved account for '.implode(', ', $bankCountries).'.';
+  if (!$countries) $coverWhy = 'No country is approved to buy yet (Admin > Countries & rates).';
+  elseif ($uncovered) $coverWhy = 'No way to pay in '.implode(', ', $uncovered).': shoppers there can only reserve an order.'.($covered ? ' Working: '.implode('; ', $covered).'.' : '');
+  else $coverWhy = implode('; ', $covered).'.';
+  return [
+    ['Paystack: PAYSTACK_SECRET_KEY and PAYSTACK_PUBLIC_KEY (live), and "Offer Paystack" on in Payment settings', $paystackWhy === '', $paystackWhy !== '' ? $paystackWhy : 'Card and transfer payments in Nigeria (and Ghana, Côte d\'Ivoire).'],
+    ['PayPal: PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_MERCHANT_ID, PAYPAL_ENV=live', $paypalWhy === '', $paypalWhy !== '' ? $paypalWhy : 'US dollar payments.'],
+    ['Bank transfer: switched on, with an approved bank account (Admin > Payment settings)', $bankOn && (bool)$bankCountries, $bankWhy],
+    ['Every country that can buy has a way to pay', (bool)$countries && !$uncovered, $coverWhy],
+  ];
 }
 
 function inventory_hold_for_intent(mysqli $db, int $intentId, array $items): void {
@@ -578,6 +621,18 @@ function payment_finalize_capture(
   if (!hash_equals($providerOrderId, (string)$details['order_id'])) {
     return ['ok'=>false,'code'=>'provider_order_mismatch'];
   }
+  /* A capture that arrives without a payee (PayPal's minimal capture reply, a capture webhook without one) is not
+     judged on a blank: PayPal is asked for the order itself, which names the payee, and the merchant check below runs
+     on that. Asked before the transaction so no row lock waits on the network, and only while the intent is still
+     waiting for this capture. When PayPal cannot say, the payee stays empty and the check parks the payment as before. */
+  if ($details['merchant_id'] === '' && function_exists('paypal_order_fetch')) {
+    $waiting = payment_intent_lookup($db, $providerOrderId);
+    /* a lookup that could not run is not "already settled": PayPal is still asked */
+    if (empty($waiting['ok']) || (string)($waiting['row']['status'] ?? '') === 'awaiting_capture') {
+      $capturePayload = paypal_capture_with_order_payee($capturePayload, paypal_order_fetch($providerOrderId));
+      $details = paypal_capture_details($capturePayload);
+    }
+  }
 
   if (!mysqli_begin_transaction($db)) return ['ok'=>false,'code'=>'transaction_start_failed'];
   try {
@@ -785,7 +840,7 @@ function payment_reconcile_refund(
   string $payloadHash
 ): array {
   $db = orders_db();
-  $captureId = substr((string)($resource['supplementary_data']['related_ids']['capture_id'] ?? ''), 0, 80);
+  $captureId = substr(paypal_refund_capture_id($resource), 0, 80);   /* related_ids, else the refund's "up" link */
   $orderId = substr((string)($resource['supplementary_data']['related_ids']['order_id'] ?? ''), 0, 80);
   $adjustmentId = substr((string)($resource['id'] ?? ''), 0, 80);
   $amount = (string)($resource['amount']['value'] ?? '');

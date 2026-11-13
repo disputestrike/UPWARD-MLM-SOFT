@@ -11,6 +11,10 @@ declare(strict_types=1);
  * and stock all present); this page sends each product there.
  */
 require_once __DIR__.'/inc.php';
+require_once __DIR__.'/../inc/pay.php';
+require_once __DIR__.'/../inc/payments.php';
+require_once __DIR__.'/../inc/paystack.php';
+require_once __DIR__.'/../inc/bank_transfer.php';
 admin_guard();
 $canEdit = admin_role_allows(['admin', 'finance', 'fulfilment']);
 if (!$canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') { http_response_code(403); exit('Sign in as a named admin, finance or fulfilment operator (ADMIN_OPERATORS_JSON) to save changes.'); }
@@ -63,6 +67,9 @@ $publishedCount = count(array_filter($products, static fn($p) => $p['published']
 /* ---------- settings only the owner can supply ---------- */
 $set = static fn(string $name): bool => ops_value($name) !== '';   /* the server variable, else the value saved in Admin > Switches; "0" counts as set */
 $flag = static fn(string $name): bool => ops_flag($name);
+/* Getting paid: every row asks the same functions checkout asks when it decides which methods to offer
+   (launch_payment_rows in inc/payments.php), so this page cannot show green while checkout offers nothing. */
+$paymentRows = launch_payment_rows(countries_all(true, true));
 $groups = [
     'Selling at all' => [
         ['Shop switch (Admin > Switches)', $flag('STOREFRONT_ENABLED'), 'Shows the shop and the bag. Needs at least one published product.'],
@@ -76,11 +83,7 @@ $groups = [
         ['PRICING_APPROVAL_REF', $set('PRICING_APPROVAL_REF'), 'The prices are approved.'],
         ['FULFILLMENT_APPROVAL_REF', $set('FULFILLMENT_APPROVAL_REF'), 'Shipping and fulfilment are ready.'],
     ],
-    'Getting paid' => [
-        ['PAYSTACK_SECRET_KEY and PAYSTACK_PUBLIC_KEY (live)', $set('PAYSTACK_SECRET_KEY') && $set('PAYSTACK_PUBLIC_KEY'), 'Card and transfer payments in Nigeria (and Ghana, Côte d\'Ivoire).'],
-        ['PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_ENV=live', $set('PAYPAL_CLIENT_ID') && $set('PAYPAL_SECRET') && $set('PAYPAL_WEBHOOK_ID') && (string)getenv('PAYPAL_ENV') === 'live', 'US dollar payments.'],
-        ['Bank-transfer account (Admin > Payment settings)', function_exists('bank_transfer_enabled') ? (bool)@bank_transfer_enabled() : true, 'Bank transfer is the payment option for countries Paystack does not cover.'],
-    ],
+    'Getting paid' => $paymentRows,
     'Email (receipts, password links, campaigns)' => [
         ['RESEND_API_KEY and RESEND_FROM (on the server)', $set('RESEND_API_KEY') && $set('RESEND_FROM'), 'Without these no email leaves the site, including password links.'],
         ['Email switch (Admin > Switches)', $flag('EMAIL_SENDING_ENABLED'), 'The main email switch.'],

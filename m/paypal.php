@@ -68,21 +68,26 @@ if ($action === 'create') {
 
   $phoneDigits = preg_replace('/\D/', '', $phone);
   if (strlen((string)$phoneDigits) < 7 || strlen((string)$phoneDigits) > 15) payment_json(['ok'=>false,'error'=>'Enter a phone number we can reach you on for delivery.'], 422);
-  $totals = cart_compute($state, $zip, $city);
-  if (empty($totals['items'])) payment_json(['ok'=>false,'error'=>'Your bag is empty.'], 422);
-  /* Collected from a stockist: no delivery charge (the same rule as checkout.php). */
+  /* The same quote the checkout page shows (checkout_quote in inc/orders.php). Collected from a stockist: no delivery
+     charge, the same rule as checkout.php. */
   $fulfillment = (string)($_POST['fulfillment'] ?? 'ship');
+  $totals = checkout_quote(['state'=>$state, 'zip'=>$zip, 'city'=>$city], $fulfillment !== 'ship');
+  if (empty($totals['items'])) payment_json(['ok'=>false,'error'=>'Your bag is empty.'], 422);
   if ($fulfillment !== 'ship') {
     $pickupOptions = function_exists('stockist_pickup_options') ? (array)stockist_pickup_options($shopCountryCode) : [];
     $pickupIds = array_map(static function ($o) { return 'stockist:'.(string)($o['stockist_id'] ?? ''); }, $pickupOptions);
     if (!in_array($fulfillment, $pickupIds, true)) payment_json(['ok'=>false,'error'=>'Choose a pickup location from the list.'], 422);
-    if ((float)($totals['shipping'] ?? 0) > 0) { $totals['total'] = round((float)$totals['total'] - (float)$totals['shipping'], 2); $totals['shipping'] = 0.0; }
-    $totals['shipping_unmatched'] = false;
   }
   if (!empty($totals['shipping_unmatched'])) payment_json(['ok'=>false,'error'=>'We do not deliver to that address yet. Check the state and ZIP code.'], 422);
   /* PayPal is charged in its own currency only: a naira bag must never be sent as dollars. */
   $bagCurrency = function_exists('payment_totals_currency') ? payment_totals_currency($totals) : strtoupper((string)($totals['currency'] ?? 'USD'));
   if ($bagCurrency !== paypal_currency()) payment_json(['ok'=>false,'error'=>'PayPal takes payment in '.paypal_currency().' only. Choose another payment method for a '.$bagCurrency.' order.'], 422);
+  /* PayPal is asked for the amount the page showed, or for nothing. When the total worked out now is different (the
+     address changed the delivery price, the bag changed in another tab), no intent and no PayPal order are created:
+     the page is told why, shows the new total, and the shopper presses PayPal again. */
+  $destinationName = $shopCountryCode === 'US' ? (string)(shipping_us_states()[$state] ?? $state) : $state;
+  $totalChanged = checkout_total_changed($_POST['shown_total'] ?? null, $_POST['shown_shipping'] ?? null, $totals, $destinationName, $fulfillment !== 'ship', 'press the PayPal button again');
+  if ($totalChanged !== '') payment_json(['ok'=>false,'error'=>$totalChanged,'total_changed'=>true], 409);
   $customer = [
     'email'=>$email,
     'name'=>substr($name, 0, 190),

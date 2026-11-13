@@ -450,6 +450,14 @@ footer{color:#c8bca8}.footer-tag{color:#b4aa94}footer ul a:hover{color:var(--gol
 .co-paynote{color:var(--muted);font-size:.9rem;line-height:1.55;margin-bottom:1.1rem}
 .co-pay{border-color:var(--forest)}
 .co-side .csum{position:sticky;top:92px}
+.co-req{color:#9a3a22;font-weight:700}
+.co-reqnote{font-size:.8rem;color:var(--muted);margin:-.4rem 0 .9rem}
+.co-submit[aria-busy="true"],.co-submit:disabled{opacity:.72;cursor:progress}
+/* The total, and that it includes delivery, directly above the pay button on phones, where the order summary sits below the payment block. */
+.co-total-line{display:none}
+@media(max-width:880px){.co-total-line{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.15rem .8rem;border-top:1px solid var(--line);padding-top:.9rem;margin:.9rem 0 .5rem;font-weight:600;color:var(--ink)}
+  .co-total-line b{font-family:var(--font);font-size:1.25rem;font-variant-numeric:tabular-nums}
+  .co-total-line .co-total-note{flex-basis:100%;font-weight:400;font-size:.82rem;color:var(--muted)}}
 .ty-hero{text-align:center;padding:72px 0 30px;background:linear-gradient(180deg,var(--t-sage),var(--paper));border-bottom:1px solid var(--line)}
 .ty-check{width:62px;height:62px;border-radius:50%;background:var(--forest);color:#fff;display:grid;place-items:center;font-size:1.9rem;margin:0 auto 18px}
 .ty-hero h1{font-family:var(--font);font-weight:800;font-size:clamp(2.2rem,5vw,3.4rem);color:var(--ink);margin:.3rem 0 .6rem}

@@ -24,7 +24,7 @@ if ($story): ?>
   <p class="eyebrow">Why we exist</p>
   <h2 class="h2">Most people are not chasing longevity. They have one thing on their mind.</h2>
   <p class="lead">A number the doctor watches. A night that keeps interrupting itself. An afternoon that falls apart at three. They want to know what to take, how much, and why, without a shelf of bottles and a paragraph of hedging. That is the whole company.</p>
-  <p class="lead">So every Upward bottle does one job, is built around a few ingredients at the amounts the studies used, and prints every amount on the label where you can read it. Then we show you the label before you buy.</p>
+  <p class="lead">So every Upward bottle does one job, is built around a few ingredients at the amounts the studies used, and names every ingredient on the label where you can read it. Then we show you the label before you buy.</p>
 </div></section>
 
 <section class="story-band"><div class="wrap">
@@ -32,7 +32,7 @@ if ($story): ?>
   <h2 class="h2">Make the right bottle easy to find, easy to trust and easy to keep taking.</h2>
   <div class="story-cols">
     <div class="story-col"><h3>Easy to find</h3><p>Tell us what is bothering you. Sixty seconds later you have the one bottle built for it, the printed dose, and the guide to read.</p></div>
-    <div class="story-col"><h3>Easy to trust</h3><p>The label is the proof. Every amount is on it, the Supplement Facts are on every product page, and the batch reports go on the Quality page as each is released.</p></div>
+    <div class="story-col"><h3>Easy to trust</h3><p>The label is the proof. Every ingredient is on it, the Supplement Facts are on every product page, and the batch reports go on the Quality page as each is released.</p></div>
     <div class="story-col"><h3>Easy to keep taking</h3><p>One serving a day, a reminder before each delivery, pause or cancel in one tap, and <?= money_back_days() > 0 ? (int)money_back_days().' days to feel it or your money back' : 'your money back if it is not for you' ?>.</p></div>
   </div>
 </div></section>

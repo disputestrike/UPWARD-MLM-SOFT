@@ -5,6 +5,51 @@ require_once __DIR__.'/payments.php';
 require_once __DIR__.'/paystack.php';
 require_once __DIR__.'/bank_transfer.php';
 
+/* Whether a bottle may be sent on Smartship. A bottle whose label sets a short program (a few days of use, then weeks
+   before repeating: product_program() in facts.php) is never sent on a schedule; it is sold one-time only. Every path
+   that can put a bottle on Smartship asks here: the bag, an order's Smartship lines, a Smartship made or changed on the
+   account page, and each renewal. */
+function smartship_eligible(array $product): bool
+{
+    return !(function_exists('product_program') && product_program($product) !== null);
+}
+
+/* Why a bottle is not on Smartship, in plain words, for the shopper. */
+function smartship_refusal_text(array $product): string
+{
+    $program = function_exists('product_program') ? product_program($product) : null;
+    $name = trim((string)($product['product_name'] ?? '')) ?: 'This bottle';
+    return $name.' is not sent on Smartship. Its label sets a short program'.($program ? ': '.lcfirst(program_rule($program)) : '.');
+}
+
+/* The bag's Smartship lines (product id => 1) as the bag, the checkout and the order use them. A line for a bottle that
+   cannot be on Smartship is dropped from the session here, so it is priced and ordered as a one-time line however it got
+   there (an old order put back in the bag, a hand-made request), and the bag says so once (smartship_bag_note()). */
+function smartship_bag_lines(): array
+{
+    $subs = (isset($_SESSION['msub']) && is_array($_SESSION['msub'])) ? $_SESSION['msub'] : [];
+    foreach (array_keys($subs) as $id) {
+        $product = function_exists('product') ? product((int)$id) : null;
+        if (!$product || smartship_eligible($product)) continue;
+        unset($subs[$id], $_SESSION['msub'][$id]);
+        $_SESSION['msub_dropped'][(int)$id] = 1;
+    }
+    return $subs;
+}
+
+/* The message for bag lines that smartship_bag_lines() changed to one-time; shown once, '' when there is none. */
+function smartship_bag_note(): string
+{
+    $ids = (isset($_SESSION['msub_dropped']) && is_array($_SESSION['msub_dropped'])) ? array_keys($_SESSION['msub_dropped']) : [];
+    unset($_SESSION['msub_dropped']);
+    $notes = [];
+    foreach ($ids as $id) {
+        $product = function_exists('product') ? product((int)$id) : null;
+        if ($product) $notes[] = smartship_refusal_text($product).' It is in your bag as a one-time purchase.';
+    }
+    return implode(' ', $notes);
+}
+
 function smartship_interval_days(): int
 {
     $value = setting('smartship.interval_days', 28);
@@ -107,7 +152,7 @@ function smartship_build_totals(mysqli $db, array $subscription): array
     foreach (smartship_items($db, $subscription) as $line) {
         $product = product((int)$line['product_id']);
         $qty = max(1, min(20, (int)$line['qty']));
-        if (!$product || $qty <= 0 || product_is_pack($product)) continue;   /* a pack is never Smartship */
+        if (!$product || $qty <= 0 || product_is_pack($product) || !smartship_eligible($product)) continue;   /* a pack is never Smartship, nor is a bottle whose label sets a short program */
         $unit = price_unit($product, $channel, $country);
         $lineLocal = pricing_round((float)$unit['local'] * $qty);
         $lineBv = round((float)$unit['bv'] * $qty, 4);
@@ -301,7 +346,11 @@ function smartship_start_from_order(mysqli $db, string $orderRef): ?int
     $items->execute();
     $lines = [];
     $res = $items->get_result();
-    while ($row = $res->fetch_assoc()) $lines[(int)$row['product_id']] = max(1, min(20, (int)$row['qty']));
+    while ($row = $res->fetch_assoc()) {
+        $lineProduct = product((int)$row['product_id']);
+        if ($lineProduct && !smartship_eligible($lineProduct)) continue;   /* a short-program bottle never starts a Smartship, whatever the order line says */
+        $lines[(int)$row['product_id']] = max(1, min(20, (int)$row['qty']));
+    }
     if (!$lines) return null;
     $userId = (string)$order['user_id'];
     $personRef = (string)$order['purchaser_person_ref'];
@@ -585,7 +634,9 @@ function smartship_create(mysqli $db, array $actor, array $lines, string $paymen
     foreach ($lines as $line) {
         $productId = (int)($line['product_id'] ?? 0);
         $qty = max(0, min(100, (int)($line['qty'] ?? 0)));
-        if ($productId > 0 && $qty > 0 && product($productId)) $cleanLines[$productId] = ($cleanLines[$productId] ?? 0) + $qty;
+        $lineProduct = ($productId > 0 && $qty > 0) ? product($productId) : null;
+        if ($lineProduct && !smartship_eligible($lineProduct)) return ['ok' => false, 'message' => smartship_refusal_text($lineProduct).' Order it one-time from its product page.'];
+        if ($lineProduct) $cleanLines[$productId] = ($cleanLines[$productId] ?? 0) + $qty;
     }
     if (!$cleanLines) return ['ok' => false, 'message' => 'Choose at least one product.'];
     $paymentMethod = in_array($paymentMethod, ['paystack', 'bank_transfer'], true) ? $paymentMethod : 'paystack';
@@ -660,7 +711,9 @@ function smartship_change_items(mysqli $db, int $subscriptionId, array $actor, a
     foreach ($lines as $line) {
         $productId = (int)($line['product_id'] ?? 0);
         $qty = max(0, min(100, (int)($line['qty'] ?? 0)));
-        if ($productId > 0 && $qty > 0 && product($productId)) $clean[$productId] = ($clean[$productId] ?? 0) + $qty;
+        $lineProduct = ($productId > 0 && $qty > 0) ? product($productId) : null;
+        if ($lineProduct && !smartship_eligible($lineProduct)) return ['ok' => false, 'message' => smartship_refusal_text($lineProduct).' Order it one-time from its product page.'];
+        if ($lineProduct) $clean[$productId] = ($clean[$productId] ?? 0) + $qty;
     }
     if (!$clean) return ['ok' => false, 'message' => 'Choose at least one product.'];
     if (!$db->begin_transaction()) return ['ok' => false, 'message' => 'Could not change items.'];

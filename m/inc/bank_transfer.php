@@ -760,8 +760,9 @@ function bank_transfer_queue_reserved_email(mysqli $db, string $orderRef): bool 
     .'<table role="presentation" width="100%" style="margin:0 0 14px;border-top:1px solid #efe7d6;border-bottom:1px solid #efe7d6">'.$table.'</table>'
     .'<p style="margin:0 0 10px">Write the payment reference <b>'.esc($info['payment_reference']).'</b> in the transfer narration so we can match your payment. Transfer the exact amount by <b>'.esc($deadline).'</b>; after that the reservation is released.</p>'
     .($info['instructions'] !== '' ? '<p style="margin:0 0 10px;font-size:14px">'.nl2br(esc($info['instructions'])).'</p>' : '')
-    .'<p style="margin:0 0 14px">Once you have paid, upload your receipt. We confirm the payment with the bank and then ship your order.</p>';
-  $cta = $info['proof_url'] !== '' ? ['label'=>'Upload proof of payment', 'url'=>$info['proof_url']] : ['label'=>'View your order', 'url'=>app_url().'/m/account.php'];
+    .'<p style="margin:0 0 14px">Once you have paid, upload your receipt. We confirm the payment with the bank and then ship your order.</p>'
+    .(function_exists('order_status_email_line') ? order_status_email_line((string)$order['ref']) : '');   /* guests have no account: the signed order-status page */
+  $cta = $info['proof_url'] !== '' ? ['label'=>'Upload proof of payment', 'url'=>$info['proof_url']] : ['label'=>'View your order', 'url'=>function_exists('order_status_url') ? order_status_url((string)$order['ref']) : app_url().'/m/account.php'];
   $html = email_layout('Order reserved: pay by bank transfer', $body, $cta);
   return (bool)mail_enqueue((string)$order['email'], $name, 'order_reserved', 'Pay by bank transfer for your Upward order '.$orderRef, $html, 'bt:'.$orderRef);
 }
@@ -775,7 +776,7 @@ function bank_transfer_queue_paid_email(mysqli $db, string $orderRef): bool {
     .bank_transfer_email_items($db, $order)
     .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1d2a23">Total: '.esc(money_in((float)$order['total'], (string)$order['currency'])).'</p>'
     .'<p style="margin:0 0 14px">We will email you again when your order is on its way.</p>';
-  $html = email_layout('Payment received', $body, ['label'=>'View your account', 'url'=>app_url().'/m/account.php']);
+  $html = email_layout('Payment received', $body, ['label'=>'Track your order', 'url'=>function_exists('order_status_url') ? order_status_url((string)$order['ref']) : app_url().'/m/account.php']);
   return (bool)mail_enqueue((string)$order['email'], $name, 'order_confirmation', 'Your Upward order '.$orderRef.' is paid', $html, 'oc:'.$orderRef);
 }
 

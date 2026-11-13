@@ -19,16 +19,40 @@ if (!checkout_enabled()) {
   exit;
 }
 
+$db = orders_db();
+
+/* One order per Place order click. The form carries a one-time token; a second POST of the same form (a double
+   click, a resubmitted page) is sent where the first one went instead of placing another order. This is checked
+   before the bag, because by then the first request has emptied it. */
+$followSubmission = static function (array $done): void {
+  $kind = (string)($done['result_kind'] ?? ''); $ref = (string)($done['result_ref'] ?? ''); $url = (string)($done['result_url'] ?? '');
+  $paystack = $kind === 'paystack' && preg_match('~^https://([a-z0-9-]+\.)*paystack\.(co|com)/~i', $url);
+  $order = $kind === 'order' && preg_match('/^UP-[A-F0-9]{8}$/', $ref);
+  if (!$paystack && !$order) return;
+  /* The request that placed the order has already saved the session (bag emptied, order remembered). This request's
+     copy is older, so it is dropped rather than written over that one. */
+  if (session_status() === PHP_SESSION_ACTIVE) session_abort();
+  header('Location: '.($paystack ? $url : '/m/thankyou.php?ref='.urlencode($ref)), true, 303);
+  exit;
+};
+$checkoutToken = strtolower(trim((string)($_POST['checkout_token'] ?? '')));
+$submissionKey = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['act'] ?? '') !== 'country' && csrf_ok($_POST['csrf'] ?? '')) {
+  $submissionKey = checkout_submission_key($checkoutToken, csrf_token());
+  $earlier = $submissionKey !== '' ? checkout_submission_get($db, $submissionKey) : null;
+  if ($earlier && (string)$earlier['status'] !== 'done' && empty($_SESSION['mcart'])) $earlier = checkout_submission_wait($db, $submissionKey);
+  if ($earlier && (string)$earlier['status'] === 'done') $followSubmission($earlier);
+}
+
 $cart = $_SESSION['mcart'] ?? [];
 if (!$cart) { header('Location: /m/cart.php'); exit; }
-$subs = subscriptions_enabled() ? ($_SESSION['msub'] ?? []) : [];
+$subs = subscriptions_enabled() ? smartship_bag_lines() : [];   /* never a short-program bottle (inc/smartship.php), so a stale flag cannot mark the order as Smartship */
 $isSubOrder = !empty($subs);
 $cu = current_user();
 $businessPerson = business_current_person();
 $buyerId = $businessPerson ? (string)$businessPerson['legacy_distributor_id'] : (string)($cu['user_id'] ?? '');
 $buyerPersonRef = $businessPerson ? (string)$businessPerson['person_ref'] : '';
 $addr = $cu ? address_default($cu['user_id'] ?? '', $cu['email'] ?? '') : null;
-$db = orders_db();
 $err = ''; $notice = '';
 
 /* Country: prices, currency and payment methods follow the shopper's country. Choosing a
@@ -37,7 +61,8 @@ $countries = countries_all(true);
 $shopCountry = country_current();
 $pickupOptions = function_exists('stockist_pickup_options') ? (array)stockist_pickup_options((string)$shopCountry['country_code']) : [];
 
-$post = $_SERVER['REQUEST_METHOD'] === 'POST';
+$isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+$post = $isPost;
 if ($post && csrf_ok($_POST['csrf'] ?? '')) {
   $postedCountry = strtoupper(trim((string)($_POST['country'] ?? '')));
   if ($postedCountry !== '' && $postedCountry !== (string)$shopCountry['country_code'] && isset($countries[$postedCountry])) {
@@ -50,18 +75,43 @@ if ($post && csrf_ok($_POST['csrf'] ?? '')) {
     $post = false;
   }
 }
+$countryCode = (string)$shopCountry['country_code'];
+$states = checkout_states_for($countryCode);
 
-/* The delivery address typed so far prices delivery; a US state typed as a name ("Texas") is read as its code. */
-$postedState = trim((string)($_POST['state'] ?? ''));
-if ((string)$shopCountry['country_code'] === 'US' && ($__code = shipping_us_state_code($postedState)) !== '') { $postedState = $__code; $_POST['state'] = $__code; }
-$postedZip = trim((string)($_POST['zip'] ?? '')); $postedCity = trim((string)($_POST['city'] ?? ''));
-if ($postedState !== '' || $postedZip !== '' || $postedCity !== '') $_SESSION['mship_to'] = ['state'=>$postedState, 'zip'=>$postedZip, 'city'=>$postedCity];
-$t = cart_compute($postedState, $postedZip, $postedCity);
+/* What the three delivery fields hold prices delivery. On a POST that is what was typed. On the first load it is the
+   best address known: the saved address of a signed-in shopper, else the destination typed earlier in this session.
+   The same values prefill the fields, so the price shown is always the price for the address shown. */
+if ($isPost) {
+  $fieldState = trim((string)($_POST['state'] ?? '')); $fieldZip = trim((string)($_POST['zip'] ?? '')); $fieldCity = trim((string)($_POST['city'] ?? ''));
+} else {
+  $known = $addr ? ['state'=>(string)($addr['state'] ?? ''), 'zip'=>(string)($addr['zip'] ?? ''), 'city'=>(string)($addr['city'] ?? '')] : shipping_session_destination();
+  $fieldState = trim($known['state']); $fieldZip = trim($known['zip']); $fieldCity = trim($known['city']);
+}
+/* A US state typed as a name ("Texas") is read as its code. A state that is not one of this country's states (left
+   over from another country) prices nothing: the list then shows "Choose a state". */
+if ($countryCode === 'US' && ($__code = shipping_us_state_code($fieldState)) !== '') { $fieldState = $__code; if ($isPost) $_POST['state'] = $__code; }
+$destState = $fieldState;
+if ($states && !in_array($destState, $states, true)) {
+  $destState = '';
+  foreach ($states as $__candidate) if (strcasecmp($__candidate, $fieldState) === 0) { $destState = $__candidate; if (!$isPost) $fieldState = $__candidate; break; }
+}
+$dest = ['state'=>$destState, 'zip'=>$fieldZip, 'city'=>$fieldCity];
+if ($dest['state'] !== '' || $dest['zip'] !== '' || $dest['city'] !== '') $_SESSION['mship_to'] = $dest;
+/* The shopper emptied all three fields: the address typed earlier is forgotten too, or the quote would fall back to
+   it and show a firm price for an address that is no longer on the page. */
+elseif ($isPost && csrf_ok($_POST['csrf'] ?? '')) unset($_SESSION['mship_to']);
+$destName = $countryCode === 'US' ? (string)(shipping_us_states()[$destState] ?? $destState) : $destState;
+
+/* Collected from a stockist: no delivery charge. */
+$pickupIds = array_map(static function ($o) { return 'stockist:'.(string)($o['stockist_id'] ?? ''); }, $pickupOptions);
+$fulfillment = (string)($_POST['fulfillment'] ?? 'ship');
+$pickup = $fulfillment !== 'ship' && in_array($fulfillment, $pickupIds, true);
+
+/* One quote. The summary, the button, the total posted back with the form and the order all read $t. */
+$t = checkout_quote($dest, $pickup);
 if (empty($t['items'])) { header('Location: /m/cart.php'); exit; }
 $currency = payment_totals_currency($t);
 $orderCountry = payment_order_country($t);
-$countryCode = (string)$shopCountry['country_code'];
-$states = checkout_states_for($countryCode);
 $isPartner = $businessPerson !== null;
 $methods = payment_methods_for($orderCountry, (float)$t['total'], $isPartner);
 $methodKeys = array_column($methods, 'method');
@@ -70,6 +120,7 @@ $earningsQuote = ($isPartner && in_array('earnings', $methodKeys, true) && $db)
 $earningsUsable = $earningsQuote && (float)$earningsQuote['apply_local'] > 0;
 $placeMethods = array_values(array_filter($methods, static function ($m) { return in_array($m['method'], ['paystack','bank_transfer'], true); }));
 $fmt = static function ($amount) use ($currency) { return money_in((float)$amount, $currency); };
+$keepToken = false;
 
 if ($post) {
   if (!csrf_ok($_POST['csrf'] ?? '')) { $err = 'Your session expired. Please try again.'; }
@@ -84,12 +135,13 @@ if ($post) {
     $zip = trim((string)($_POST['zip'] ?? ''));
     $phone = trim((string)($_POST['phone'] ?? ''));
     $phoneDigits = preg_replace('/\D/', '', $phone);
-    $fulfillment = (string)($_POST['fulfillment'] ?? 'ship');
-    $pickupIds = array_map(static function ($o) { return 'stockist:'.(string)($o['stockist_id'] ?? ''); }, $pickupOptions);
     $method = !empty($_POST['reserve']) ? 'reserve' : (string)($_POST['method'] ?? '');
     $applyEarnings = !empty($_POST['apply_earnings']) && $earningsUsable;
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $err = 'Please enter a valid email address.';
-    elseif (promotions_enabled() && (string)($_SESSION['mcode'] ?? '') !== '' && function_exists('promo_first_order_blocked') && function_exists('promo_lookup') && promo_first_order_blocked(promo_lookup((string)$_SESSION['mcode']), $email)) { $err = 'Code '.strtoupper((string)$_SESSION['mcode']).' is for a first order with us. It has been removed; your bag is priced without it.'; unset($_SESSION['mcode']); }
+    elseif (promotions_enabled() && (string)($_SESSION['mcode'] ?? '') !== '' && function_exists('promo_first_order_blocked') && function_exists('promo_lookup') && promo_first_order_blocked(promo_lookup((string)$_SESSION['mcode']), $email)) {
+      $err = 'Code '.strtoupper((string)$_SESSION['mcode']).' is for a first order with us. It has been removed; your bag is priced without it.'; unset($_SESSION['mcode']);
+      $t = checkout_quote($dest, $pickup);   /* the page shown next carries the total without the code */
+    }
     elseif ($first === '' || $last === '' || $line1 === '' || $city === '' || $state === '') $err = 'Complete your name and delivery address.';
     elseif ($states && !in_array($state, $states, true)) $err = 'Choose your state from the list.';
     elseif ($countryCode === 'US' && $zip === '') $err = 'Enter your ZIP code.';
@@ -97,6 +149,11 @@ if ($post) {
     elseif (strlen((string)$phoneDigits) < 7 || strlen((string)$phoneDigits) > 15) $err = 'Enter a phone number we can reach you on for delivery.';
     elseif ($fulfillment !== 'ship' && !in_array($fulfillment, $pickupIds, true)) $err = 'Choose a pickup location from the list.';
     elseif (!empty($_POST['apply_earnings']) && !$earningsUsable) $err = 'There is no earnings balance available to use on this order.';
+    /* The order must cost what the page showed. If the total worked out now is different (the address changed the
+       delivery price, the bag changed in another tab), nothing is ordered and no payment starts: the page comes back
+       with the new total and says why. */
+    elseif (($__changed = checkout_total_changed($_POST['shown_total'] ?? null, $_POST['shown_shipping'] ?? null, $t, $destName, $pickup)) !== '') $err = $__changed;
+    elseif ($submissionKey === '') $err = 'This page was out of date. Check your order below, then place it again.';
     else {
       $address = trim($line1.', '.$city.' '.$state.' '.$zip, ', ').', '.$shopCountry['name'];
       $customer = [
@@ -111,15 +168,34 @@ if ($post) {
       if (function_exists('order_compensation_sponsor')) {
         $t['compensation_sponsor_id'] = order_compensation_sponsor($t + ['ambassador_ref' => substr((string)($_SESSION['mref'] ?? ''), 0, 40)], $email, $buyerId, $buyerPersonRef, (string)($t['price_channel'] ?? 'retail'));
       }
-      /* Collected from a stockist: no delivery charge. */
-      if ($fulfillment !== 'ship' && (float)($t['shipping'] ?? 0) > 0) { $t['total'] = round((float)$t['total'] - (float)$t['shipping'], 2); $t['shipping'] = 0.0; }
       $quote = null;
       if ($applyEarnings) {
         $quote = earnings_checkout_quote($db, $buyerId, $orderCountry, (float)$t['total'], $currency);
         if ($quote) $quote['person_ref'] = $buyerPersonRef;
         if (!$quote || (float)$quote['apply_local'] <= 0) $err = 'Your earnings balance changed and is no longer available. Choose another way to pay.';
       }
-      $finish = static function (string $ref) use ($cu, $addr, $email, $customer) {
+      /* Claim the form's token. Another request already holding it is placing this same order: wait for it and go
+         where it goes. If it failed and gave the token back, this request takes over. */
+      $claimedKey = '';
+      if ($err === '') {
+        $claim = checkout_submission_claim($db, $submissionKey);
+        for ($__turn = 0; $claim === 'duplicate' && $__turn < 2; $__turn++) {
+          $__other = checkout_submission_wait($db, $submissionKey);
+          if ($__other === null) { $claim = checkout_submission_claim($db, $submissionKey); continue; }
+          if ((string)$__other['status'] === 'done') $followSubmission($__other);
+          break;
+        }
+        if ($claim === 'duplicate') { $err = 'Your order is still being placed. Wait a moment, then press the button again. It will not be placed twice. If this message is still here after a minute, check your email for your order confirmation. If there is none, reload this page and place the order again.'; $keepToken = true; }
+        elseif ($claim === 'claimed') $claimedKey = $submissionKey;
+        else error_log('checkout: m_checkout_submissions is unavailable, so this order has no double-submit guard (run the database migrations)');
+      }
+      /* The order (or the Paystack payment) exists: save the session first, then record where the shopper goes, so
+         a waiting duplicate is only released once the bag is emptied and the order is remembered. */
+      $placed = static function (string $kind, string $ref, string $url = '') use ($db, &$claimedKey): void {
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+        if ($claimedKey !== '') checkout_submission_finish($db, $claimedKey, $kind, $ref, $url);
+      };
+      $finish = static function (string $ref) use ($cu, $addr, $email, $customer, $placed) {
         $_SESSION['mlast_ref'] = $ref;
         if ($cu && function_exists('address_save')) {
           @address_save($cu['user_id'] ?? '', $email, ['name'=>$customer['name'],'line1'=>$customer['line1'],'city'=>$customer['city'],'state'=>$customer['state'],'zip'=>$customer['zip'],'phone'=>$customer['phone'],'is_default'=>$addr ? 0 : 1]);
@@ -130,6 +206,7 @@ if ($post) {
         if ($mailer) { $st = mysqli_prepare($mailer, "UPDATE m_carts SET status='recovered' WHERE email=?"); mysqli_stmt_bind_param($st, 's', $email); @mysqli_stmt_execute($st); }
         if (function_exists('queue_welcome')) @queue_welcome($email, $customer['name'], 'checkout');
         unset($_SESSION['mcart'], $_SESSION['msub'], $_SESSION['mcode'], $_SESSION['mtax_state']);
+        $placed('order', $ref);
         header('Location: /m/thankyou.php?ref='.urlencode($ref), true, 303);
         exit;
       };
@@ -137,7 +214,7 @@ if ($post) {
         'inventory_unavailable'=>'Some items in your bag just sold out. Update your bag and try again.',
         'bank_account_missing'=>'Bank transfer is not available for this country yet. Choose another way to pay.',
         'earnings_balance_insufficient'=>'Your earnings balance changed. Review the amount and try again.',
-        'too_many_open_reservations'=>'You already have two bank-transfer orders waiting for payment. Pay or cancel one of them first.',
+        'too_many_open_reservations'=>'You already have two bank-transfer orders waiting for payment. Pay one of them first, or contact us to cancel one.',
       ];
       if ($err === '' && $quote && !empty($quote['covers_total'])) {
         $result = earnings_pay_order_in_full($t, $customer, $quote, $currency);
@@ -148,6 +225,7 @@ if ($post) {
         if (!empty($started['ok'])) {
           $_SESSION['m_paystack_ref'] = (string)$started['reference'];
           if ($cu && function_exists('address_save')) @address_save($cu['user_id'] ?? '', $email, ['name'=>$customer['name'],'line1'=>$customer['line1'],'city'=>$customer['city'],'state'=>$customer['state'],'zip'=>$customer['zip'],'phone'=>$customer['phone'],'is_default'=>$addr ? 0 : 1]);
+          $placed('paystack', (string)$started['reference'], (string)$started['authorization_url']);
           header('Location: '.$started['authorization_url'], true, 303);
           exit;
         }
@@ -173,28 +251,52 @@ if ($post) {
       } elseif ($err === '') {
         $err = $quote ? 'Choose how to pay the rest of this order.' : 'Choose how you would like to pay.';
       }
+      /* Every path that placed an order has left the page by now. Nothing was ordered: give the token back. */
+      if ($claimedKey !== '') checkout_submission_release($db, $claimedKey);
     }
   }
 }
 
 $items = $t['items']; $sub = $t['subtotal']; $subSavings = $t['savings']; $qsav = $t['qty_savings'] ?? 0;
 $disc = $t['discount']; $ship = $t['shipping']; $grand = $t['total']; $code = $t['code'];
+/* Is the total firm? Not while delivery is still an estimate (no state yet) or the address has no delivery zone. */
+$shipUnmatched = !$pickup && !empty($t['shipping_unmatched']);
+$shipEstimated = checkout_quote_is_estimate($t, $dest, $pickup);
+$totalFirm = !$shipEstimated && !$shipUnmatched;
+$buttonAmount = $totalFirm ? ' &mdash; '.esc($fmt($grand)) : '';
+$formToken = ($keepToken && preg_match('/^[a-f0-9]{32}$/', $checkoutToken)) ? $checkoutToken : checkout_token_new();
 $val = static function (string $key, string $default = '') { return isset($_POST[$key]) ? (string)$_POST[$key] : $default; };
+$firstOf = static function (...$values): string { foreach ($values as $v) { $v = trim((string)($v ?? '')); if ($v !== '') return $v; } return ''; };
 $selectedMethod = $val('method', $placeMethods[0]['method'] ?? '');
 $selectedFulfillment = $val('fulfillment', 'ship');
+$req = ' <span class="co-req" aria-hidden="true">*</span>';
+/* The total, and what it includes, directly above the first button. Shown at phone widths, where the order summary
+   sits below the payment block. Printed once. */
+$totalLineShown = false;
+$totalLine = static function () use (&$totalLineShown, $shipEstimated, $shipUnmatched, $pickup, $ship, $grand, $fmt, $countryCode): string {
+  if ($totalLineShown) return '';
+  $totalLineShown = true;
+  if ($shipUnmatched) $html = '<span>Total</span><span class="co-total-note">We do not deliver to that address yet. Check the state'.($countryCode === 'US' ? ' and ZIP code' : ' and city').'.</span>';
+  elseif ($shipEstimated) $html = '<span>Estimated total</span><b>'.esc($fmt($grand)).'</b><span class="co-total-note">Delivery is priced once you enter your state'.($countryCode === 'US' ? ' and ZIP code' : ' and city').'.</span>';
+  else $html = '<span>Total</span><b>'.esc($fmt($grand)).'</b><span class="co-total-note">'.($pickup ? 'Pickup order, no delivery charge.' : ($ship == 0 ? 'Includes free delivery.' : 'Includes '.esc($fmt($ship)).' delivery.')).'</span>';
+  return '<p class="co-total-line" data-q="total-line">'.$html.'</p>';
+};
 require_once __DIR__.'/inc/header.php';
 ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/cart.php">Bag</a> / Checkout</div><h1>Checkout</h1></div></div>
 <section><div class="wrap">
-  <?php if ($err): ?><div class="auth-alert" style="max-width:none;margin-bottom:1rem"><?= esc($err) ?></div><?php endif; ?>
+  <?php if ($err): ?><div class="auth-alert" style="max-width:none;margin-bottom:1rem" role="alert"><?= esc($err) ?></div><?php endif; ?>
   <?php if ($notice): ?><div class="auth-alert adm-ok" style="max-width:none;margin-bottom:1rem"><?= esc($notice) ?></div><?php endif; ?>
   <form method="post" action="/m/checkout.php" class="co-grid" id="checkout-form">
     <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
+    <input type="hidden" name="checkout_token" value="<?= esc($formToken) ?>">
+    <span data-q="shown" hidden><input type="hidden" name="shown_total" value="<?= esc(number_format((float)$grand, 2, '.', '')) ?>"><input type="hidden" name="shown_shipping" value="<?= esc(number_format((float)$ship, 2, '.', '')) ?>"></span>
     <div class="co-main">
       <div class="co-block">
         <h3>Contact</h3>
-        <div class="field"><label>Email (for your receipt &amp; tracking)</label><input name="email" type="email" autocomplete="email" value="<?= esc($val('email', (string)($businessPerson['canonical_email'] ?? ($cu['email'] ?? '')))) ?>" required></div>
-        <div class="field"><label>Phone <span style="color:var(--muted);font-weight:400">(for delivery updates)</span></label><input name="phone" type="tel" autocomplete="tel" value="<?= esc($val('phone', (string)($cu['telephone'] ?? ($addr['phone'] ?? ($businessPerson['phone'] ?? ''))))) ?>" required minlength="7" maxlength="30"></div>
+        <p class="co-reqnote">Fields marked <span class="co-req" aria-hidden="true">*</span> are required.</p>
+        <div class="field"><label>Email (for your receipt &amp; tracking)<?= $req ?></label><input name="email" type="email" autocomplete="email" value="<?= esc($val('email', (string)($businessPerson['canonical_email'] ?? ($cu['email'] ?? '')))) ?>" required></div>
+        <div class="field"><label>Phone number<?= $req ?> <span style="color:var(--muted);font-weight:400">(the courier needs it to deliver)</span></label><input name="phone" type="tel" autocomplete="tel" value="<?= esc($val('phone', $firstOf($cu['telephone'] ?? '', $addr['phone'] ?? '', $businessPerson['phone'] ?? ''))) ?>" required minlength="7" maxlength="30"></div>
         <label style="display:flex;align-items:flex-start;gap:.5rem;margin:.2rem 0 0;font-size:.84rem;color:var(--muted);cursor:pointer">
           <input type="checkbox" name="marketing" value="1" style="margin-top:.2rem"<?= !empty($_POST['marketing']) ? ' checked' : '' ?>> Email me offers, wellness tips &amp; replenishment reminders. Unsubscribe anytime.</label>
       </div>
@@ -208,24 +310,24 @@ require_once __DIR__.'/inc/header.php';
           <noscript><button class="btn btn-out" type="submit" name="act" value="country" style="margin-top:.4rem">Update prices for this country</button></noscript>
         </div>
         <div class="field-row">
-          <div class="field"><label>First name</label><input name="fname" autocomplete="given-name" value="<?= esc($val('fname', (string)($cu['first_name'] ?? ''))) ?>" required></div>
-          <div class="field"><label>Last name</label><input name="lname" autocomplete="family-name" value="<?= esc($val('lname', (string)($cu['last_name'] ?? ''))) ?>" required></div>
+          <div class="field"><label>First name<?= $req ?></label><input name="fname" autocomplete="given-name" value="<?= esc($val('fname', (string)($cu['first_name'] ?? ''))) ?>" required></div>
+          <div class="field"><label>Last name<?= $req ?></label><input name="lname" autocomplete="family-name" value="<?= esc($val('lname', (string)($cu['last_name'] ?? ''))) ?>" required></div>
         </div>
-        <div class="field"><label>Address</label><input name="address" autocomplete="street-address" value="<?= esc($val('address', trim(($addr['line1'] ?? '').(($addr['line2'] ?? '') !== '' ? ', '.$addr['line2'] : '')))) ?>" required></div>
+        <div class="field"><label>Address<?= $req ?></label><input name="address" autocomplete="street-address" value="<?= esc($val('address', trim(($addr['line1'] ?? '').(($addr['line2'] ?? '') !== '' ? ', '.$addr['line2'] : '')))) ?>" required></div>
         <div class="field-row">
-          <div class="field"><label>City</label><input name="city" autocomplete="address-level2" value="<?= esc($val('city', (string)($addr['city'] ?? ''))) ?>" required></div>
-          <div class="field"><label>State</label>
-            <?php if ($states): $chosenState = $val('state', (string)($addr['state'] ?? '')); ?>
+          <div class="field"><label>City<?= $req ?></label><input name="city" autocomplete="address-level2" value="<?= esc($val('city', $fieldCity)) ?>" required></div>
+          <div class="field"><label>State<?= $req ?></label>
+            <?php if ($states): $chosenState = $val('state', $fieldState); ?>
               <select name="state" autocomplete="address-level1" required><option value="">Choose a state</option>
                 <?php if ($countryCode === 'US' && ($__c = shipping_us_state_code((string)$chosenState)) !== '') $chosenState = $__c; $__names = $countryCode === 'US' ? shipping_us_states() : []; ?>
                 <?php foreach ($states as $s): ?><option value="<?= esc($s) ?>"<?= $s === $chosenState ? ' selected' : '' ?>><?= esc($__names[$s] ?? $s) ?></option><?php endforeach; ?>
               </select>
             <?php else: ?>
-              <input name="state" autocomplete="address-level1" value="<?= esc($val('state', (string)($addr['state'] ?? ''))) ?>" required>
+              <input name="state" autocomplete="address-level1" value="<?= esc($val('state', $fieldState)) ?>" required>
             <?php endif; ?>
           </div>
         </div>
-        <div class="field"><label><?= $countryCode === 'US' ? 'ZIP' : 'Postal code <span style="color:var(--muted);font-weight:400">(if you have one)</span>' ?></label><input name="zip" autocomplete="postal-code" value="<?= esc($val('zip', (string)($addr['zip'] ?? ''))) ?>"<?= $countryCode === 'US' ? ' required' : '' ?>></div>
+        <div class="field"><label><?= $countryCode === 'US' ? 'ZIP'.$req : 'Postal code <span style="color:var(--muted);font-weight:400">(optional)</span>' ?></label><input name="zip" autocomplete="postal-code" value="<?= esc($val('zip', $fieldZip)) ?>"<?= $countryCode === 'US' ? ' required' : '' ?>></div>
         <?php if ($pickupOptions): ?>
           <div class="field"><label>How would you like to receive it?</label>
             <label style="display:flex;gap:.5rem;align-items:center;font-weight:400"><input type="radio" name="fulfillment" value="ship"<?= $selectedFulfillment === 'ship' ? ' checked' : '' ?>> Deliver to my address</label>
@@ -241,7 +343,7 @@ require_once __DIR__.'/inc/header.php';
           <div style="border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:1rem">
             <label style="display:flex;gap:.6rem;align-items:flex-start;cursor:pointer">
               <input type="checkbox" name="apply_earnings" value="1" id="co-earnings" style="margin-top:.25rem"<?= !empty($_POST['apply_earnings']) ? ' checked' : '' ?>>
-              <span><b>Use my earnings balance</b><br><span style="color:var(--muted);font-size:.88rem">Available: <?= esc($fmt($earningsQuote['available_local'])) ?> (<?= esc(number_format((float)$earningsQuote['available_points'], 2)) ?> points at <?= esc($fmt($earningsQuote['commission_rate'])) ?> a point).
+              <span data-q="earnings"><b>Use my earnings balance</b><br><span style="color:var(--muted);font-size:.88rem">Available: <?= esc($fmt($earningsQuote['available_local'])) ?> (<?= esc(number_format((float)$earningsQuote['available_points'], 2)) ?> points at <?= esc($fmt($earningsQuote['commission_rate'])) ?> a point).
               <?php if (!empty($earningsQuote['covers_total'])): ?>Your earnings cover this order in full.<?php else: ?><?= esc($fmt($earningsQuote['apply_local'])) ?> comes from your earnings; you pay the remaining <?= esc($fmt($earningsQuote['remainder'])) ?> by Paystack or bank transfer below.<?php endif; ?></span></span>
             </label>
           </div>
@@ -255,26 +357,31 @@ require_once __DIR__.'/inc/header.php';
             </label>
           <?php endforeach; ?>
           </div>
-          <button class="btn btn-teal" type="submit" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem;margin-top:.4rem">Place order &mdash; <?= esc($fmt($grand)) ?></button>
+          <?= $totalLine() ?>
+          <button class="btn btn-teal co-submit" type="submit" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem;margin-top:.4rem"><span data-q="place-label">Place order<?= $buttonAmount ?></span></button>
         <?php elseif ($earningsUsable && !empty($earningsQuote['covers_total'])): ?>
-          <button class="btn btn-teal" type="submit" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem">Pay <?= esc($fmt($grand)) ?> from my earnings</button>
+          <?= $totalLine() ?>
+          <button class="btn btn-teal co-submit" type="submit" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem"><span data-q="earnings-label">Pay<?= $totalFirm ? ' '.esc($fmt($grand)) : '' ?> from my earnings</span></button>
         <?php endif; ?>
         <?php if (in_array('paypal', $methodKeys, true)): ?>
+          <?= $totalLine() ?>
           <p class="co-paynote" style="margin-top:1rem"><?= $placeMethods ? 'Or pay' : 'Pay' ?> securely with <b>PayPal</b> or any major card &mdash; no account required.<?= $earningsUsable ? ' PayPal cannot be combined with your earnings balance.' : '' ?></p>
           <div id="paypal-buttons"></div>
-          <div id="pp-err" class="auth-alert" style="display:none;margin-top:.7rem"></div>
+          <div id="pp-err" class="auth-alert" style="display:none;margin-top:.7rem" role="alert"></div>
+          <noscript><div class="auth-alert" style="margin-top:.7rem">PayPal needs JavaScript. Turn it on in your browser, then reload this page to pay.</div></noscript>
         <?php endif; ?>
         <?php if (!in_array('bank_transfer', $methodKeys, true)): ?>
           <?php if (!$methods): ?>
             <p class="co-paynote">&#128274; Online payment is opening shortly. Reserve your order now at this price &mdash; <b>you won&rsquo;t be charged yet</b>. We&rsquo;ll email you a secure link to complete payment, then it ships.</p>
-            <button class="btn btn-teal" type="submit" name="reserve" value="1" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem">Reserve my order &mdash; <?= esc($fmt($grand)) ?></button>
+            <?= $totalLine() ?>
+            <button class="btn btn-teal co-submit" type="submit" name="reserve" value="1" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem"><span data-q="reserve-label">Reserve my order<?= $buttonAmount ?></span></button>
           <?php endif; ?>
         <?php endif; ?>
         <p class="auth-fine">By placing your order you agree to our <a href="/m/legal.php?doc=terms">Terms</a>, <a href="/m/legal.php?doc=shipping">Shipping policy</a> and <a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a>. Your card statement will show <b><?= esc(company_setting('statement')) ?></b>. These statements have not been evaluated by the FDA.</p>
       </div>
     </div>
     <aside class="co-side">
-      <div class="csum">
+      <div class="csum" data-q="summary">
         <h3 style="font-family:var(--font);font-weight:600;font-size:1.3rem;margin-bottom:1rem">Your order</h3>
         <?php foreach ($items as $it): ?>
           <div class="acct-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= $it['sub']?' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>':'' ?></span><b><?= esc($fmt($it['line'])) ?></b></div>
@@ -283,51 +390,113 @@ require_once __DIR__.'/inc/header.php';
         <?php if ($subSavings>0): ?><div class="line" style="color:var(--forest)"><span>Subscribe &amp; Save</span><b>&minus;<?= esc($fmt($subSavings)) ?></b></div><?php endif; ?>
         <?php if ($qsav>0): ?><div class="line" style="color:var(--forest)"><span>Savings</span><b>&minus;<?= esc($fmt($qsav)) ?></b></div><?php endif; ?>
         <?php if ($disc>0): ?><div class="line" style="color:var(--clay)"><span>Discount (<?= esc($code) ?>)</span><b>&minus;<?= esc($fmt($disc)) ?></b></div><?php endif; ?>
-        <div class="line"><span>Shipping<?= !empty($t['shipping_zone']) && empty($t['shipping_estimated']) ? ' ('.esc($t['shipping_zone']).')' : (!empty($t['shipping_estimated']) ? ' (estimate)' : '') ?></span><b><?= $ship==0?'FREE':esc($fmt($ship)) ?></b></div>
-        <?php if (!empty($t['shipping_estimated'])): ?><p style="font-size:.78rem;color:var(--muted);margin:-.2rem 0 .5rem">Enter your state<?= $countryCode === 'US' ? ' and ZIP code' : ' and city' ?> to see your exact delivery price.</p><?php endif; ?>
-        <?php if (!empty($t['shipping_eta']) && empty($t['shipping_estimated'])): ?><p style="font-size:.78rem;color:var(--muted);margin:-.2rem 0 .5rem">Delivery: <?= esc($t['shipping_eta']) ?></p><?php endif; ?>
+        <?php
+          $shipLabel = 'Shipping';
+          if ($pickup) $shipLabel .= ' (pickup)';
+          elseif ($shipEstimated) $shipLabel .= ' (estimate)';
+          elseif (!$shipUnmatched && !empty($t['shipping_zone']) && empty($t['shipping_estimated'])) $shipLabel .= ' ('.esc($t['shipping_zone']).')';
+          $shipAmount = $shipUnmatched ? 'Not available' : ($pickup ? 'No charge' : ($ship == 0 ? 'FREE' : esc($fmt($ship))));
+        ?>
+        <div class="line"><span><?= $shipLabel ?></span><b><?= $shipAmount ?></b></div>
+        <?php if ($shipUnmatched): ?><p style="font-size:.78rem;color:var(--clay);margin:-.2rem 0 .5rem">We do not deliver to that address yet. Check the state<?= $countryCode === 'US' ? ' and ZIP code' : ' and city' ?>.</p>
+        <?php elseif ($shipEstimated): ?><p style="font-size:.78rem;color:var(--muted);margin:-.2rem 0 .5rem">Enter your state<?= $countryCode === 'US' ? ' and ZIP code' : ' and city' ?> to see your exact delivery price.</p>
+        <?php elseif (!$pickup && !empty($t['shipping_eta'])): ?><p style="font-size:.78rem;color:var(--muted);margin:-.2rem 0 .5rem">Delivery: <?= esc($t['shipping_eta']) ?></p><?php endif; ?>
         <?php if ((float)($t['tax'] ?? 0) > 0): ?><div class="line"><span>Tax<?= !empty($t['tax_state']) ? ' ('.esc($t['tax_state']).')' : '' ?></span><b><?= esc($fmt($t['tax'])) ?></b></div><?php elseif (function_exists('tax_rate_for') && (float)getenv('TAX_RATE') > 0): ?><div class="line" style="color:var(--muted);font-size:.85rem"><span>Sales tax (<?= esc(strtoupper((string)getenv('TAX_STATE'))) ?> addresses)</span><b>added at confirmation</b></div><?php endif; ?>
-        <div class="tot"><span>Total</span><span><?= esc($fmt($grand)) ?></span></div>
+        <div class="tot"><span><?= $shipEstimated ? 'Estimated total' : ($shipUnmatched ? 'Total before delivery' : 'Total') ?></span><span><?= esc($fmt($grand)) ?></span></div>
         <p style="font-size:.78rem;color:var(--muted);margin-top:.9rem">Secure checkout<?= money_back_line() !== '' ? ' &middot; '.esc(money_back_line()) : '' ?><?= impact_program_enabled() ? ' &middot; every order gives back via Upward Revive' : '' ?>.</p>
       </div>
     </aside>
   </form>
 </div></section>
 <script>
-(function(){var s=document.getElementById('co-country');if(!s)return;s.addEventListener('change',function(){var f=document.getElementById('checkout-form'),a=document.createElement('input');a.type='hidden';a.name='act';a.value='country';f.appendChild(a);f.noValidate=true;f.submit();});})();
+(function(){
+  var f=document.getElementById('checkout-form');if(!f)return;
+  var each=function(list,fn){Array.prototype.forEach.call(list,fn);};
+
+  /* A new country re-prices the whole page (nothing is ordered). */
+  var s=document.getElementById('co-country');
+  if(s)s.addEventListener('change',function(){var a=document.createElement('input');a.type='hidden';a.name='act';a.value='country';f.appendChild(a);f.noValidate=true;f.submit();});
+
+  /* One quote for everything. When the state, ZIP, city or pickup choice changes, the server prices the order again
+     (nothing is ordered) and every figure on the page is replaced from that one reply: the order summary, the amount
+     on the button, the total above it and the total posted back with the form. */
+  var busy=false,again=false;
+  function swap(html){var d=new DOMParser().parseFromString(html,'text/html');
+    each(d.querySelectorAll('[data-q]'),function(n){var o=document.querySelector('[data-q="'+n.getAttribute('data-q')+'"]');if(o)o.innerHTML=n.innerHTML;});}
+  function requote(){if(busy){again=true;return;}busy=true;var fd=new FormData(f);fd.set('act','country');
+    fetch(location.pathname+location.search,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.text();}).then(swap).catch(function(){}).then(function(){busy=false;if(again){again=false;requote();}});}
+  window.upwCheckoutRequote=requote;
+  ['state','zip','city'].forEach(function(n){var e=f.elements[n];if(e&&e.addEventListener)e.addEventListener('change',requote);});
+  each(f.querySelectorAll('input[name=fulfillment]'),function(e){e.addEventListener('change',requote);});
+
+  /* One order per click: the first submit shows "Placing your order" and later clicks do nothing. The buttons are
+     disabled a moment later, not at once, so the clicked button's own value still goes with the form. */
+  var sent=false;
+  f.addEventListener('submit',function(e){
+    if(sent){e.preventDefault();return;}
+    sent=true;
+    var all=f.querySelectorAll('.co-submit'),b=(e.submitter&&e.submitter.classList&&e.submitter.classList.contains('co-submit'))?e.submitter:all[0];
+    if(b){var l=b.querySelector('span')||b;b.setAttribute('data-label',l.innerHTML);l.textContent='Placing your order…';b.setAttribute('aria-busy','true');}
+    setTimeout(function(){each(all,function(x){x.disabled=true;});},0);
+  });
+  /* Back from the next page: the button works again. */
+  window.addEventListener('pageshow',function(e){if(!e.persisted)return;sent=false;
+    each(f.querySelectorAll('.co-submit'),function(x){x.disabled=false;x.removeAttribute('aria-busy');var l=x.querySelector('span')||x,old=x.getAttribute('data-label');if(old!==null){l.innerHTML=old;x.removeAttribute('data-label');}});});
+})();
 </script>
-<?php if (shipping_zones_for($countryCode)): ?>
-<script>
-/* Delivery is priced from the address: when the state, ZIP or city changes, ask the server for the new totals and swap in the summary (nothing is ordered). */
-(function(){var f=document.getElementById('checkout-form');if(!f)return;var busy=false,again=false;
-function requote(){if(busy){again=true;return;}busy=true;var fd=new FormData(f);fd.set('act','country');
-fetch(location.pathname+location.search,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.text();}).then(function(html){var d=new DOMParser().parseFromString(html,'text/html'),n=d.querySelector('aside'),o=document.querySelector('aside');if(n&&o)o.innerHTML=n.innerHTML;}).catch(function(){}).then(function(){busy=false;if(again){again=false;requote();}});}
-['state','zip','city'].forEach(function(n){var e=f.elements[n];if(e)e.addEventListener('change',requote);});})();
-</script>
-<?php endif; ?>
 <?php if (in_array('paypal', $methodKeys, true)): ?>
 <script src="https://www.paypal.com/sdk/js?client-id=<?= esc(paypal_client_id()) ?>&currency=<?= esc(paypal_currency()) ?>"></script>
 <script>
-if(window.paypal){paypal.Buttons({
-  style:{color:'gold',shape:'pill',label:'paypal',height:48},
-  createOrder:function(){
-    var form=document.getElementById('checkout-form'), body=new FormData(form);
-    return fetch('/m/paypal.php?action=create',{method:'POST',body:body,credentials:'same-origin'})
-      .then(function(r){return r.json().then(function(d){if(!r.ok||!d.id)throw new Error(d.error||'Could not start payment.');return d.id;});});
-  },
-  onApprove:function(data){
-    var body=new FormData();
-    body.append('csrf',(document.querySelector('input[name=csrf]')||{}).value||'');
-    body.append('order',data.orderID||'');
-    return fetch('/m/paypal.php?action=capture',{method:'POST',body:body,credentials:'same-origin'})
-      .then(function(r){return r.json();})
-      .then(function(d){
-        if(d.ok){location.href='/m/thankyou.php?ref='+encodeURIComponent(d.ref);}
-        else{var e=document.getElementById('pp-err');e.style.display='block';e.textContent=d.error||'Payment could not be completed.';}
-      });
-  },
-  onError:function(){var e=document.getElementById('pp-err');if(e){e.style.display='block';e.textContent='Payment error — please try again.';}}
-}).render('#paypal-buttons');}
+(function(){
+  var form=document.getElementById('checkout-form'),box=document.getElementById('pp-err'),told=false,stage='';
+  function say(m){if(!box)return;box.textContent=m;box.style.display=m?'block':'none';told=!!m;}
+  var notLoaded='PayPal did not load, so you cannot pay on this page yet. Check your connection, turn off any ad or content blocker for this site, then reload the page. Nothing has been charged.';
+  if(!window.paypal){say(notLoaded);return;}
+  function fieldName(el){var w=el.closest?el.closest('.field'):null,l=w?w.querySelector('label'):null,t=l?l.textContent:'';
+    t=t.replace(/\(.*?\)/g,'').replace(/\*/g,'').replace(/\s+/g,' ').trim();if(!t)return 'details';
+    return /^[A-Z][a-z]/.test(t)?t.charAt(0).toLowerCase()+t.slice(1):t;}
+  paypal.Buttons({
+    style:{color:'gold',shape:'pill',label:'paypal',height:48},
+    /* The PayPal buttons sit outside the form's own check, so the form is checked here before PayPal opens. */
+    onClick:function(data,actions){
+      say('');stage='';
+      var bad=form.querySelector('input:invalid,select:invalid,textarea:invalid');
+      if(bad){say('Fill in your '+fieldName(bad)+' before you pay.');if(form.reportValidity)form.reportValidity();try{bad.focus();}catch(e){}return actions.reject();}
+      return actions.resolve();
+    },
+    createOrder:function(){
+      stage='create';
+      return fetch('/m/paypal.php?action=create',{method:'POST',body:new FormData(form),credentials:'same-origin'})
+        .then(function(r){return r.json().catch(function(){return {};}).then(function(d){
+          if(!r.ok||!d.id){
+            /* the server says exactly what is wrong (a missing phone, a state, an address we do not deliver to) */
+            say(d.error||'We could not start the PayPal payment. Nothing has been charged. Please try again.');
+            if(d.total_changed&&window.upwCheckoutRequote)window.upwCheckoutRequote();
+            throw new Error(d.error||'create_failed');
+          }
+          return d.id;
+        });});
+    },
+    onApprove:function(data){
+      stage='capture';
+      var body=new FormData();
+      body.append('csrf',(document.querySelector('input[name=csrf]')||{}).value||'');
+      body.append('order',data.orderID||'');
+      return fetch('/m/paypal.php?action=capture',{method:'POST',body:body,credentials:'same-origin'})
+        .then(function(r){return r.json();})
+        .then(function(d){
+          if(d.ok){location.href='/m/thankyou.php?ref='+encodeURIComponent(d.ref);}
+          else{say(d.error||'Payment could not be completed.');}
+        });
+    },
+    onError:function(){
+      if(told)return;
+      say(stage==='capture'
+        ?'We could not confirm your payment from this page. Do not pay again. Check your email for the order confirmation, or contact us and we will confirm it.'
+        :'PayPal could not start the payment, and nothing has been charged. Please try again, or reload the page.');
+    }
+  }).render('#paypal-buttons').catch(function(){say(notLoaded);});
+})();
 </script>
 <?php endif; ?>
 <script>try{ if(window.upwEvent) upwEvent('BeginCheckout',{value:<?= json_encode((float)$grand) ?>,currency:<?= json_encode((string)($t['currency'] ?? '')) ?>,num_items:<?= (int)array_sum(array_column($items, 'qty')) ?>}); }catch(e){}</script>

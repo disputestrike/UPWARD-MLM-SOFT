@@ -95,7 +95,7 @@ function cart_compute($state='',$zip='',$city=''){
   $currency=strtoupper((string)$country['currency']); $countryCode=strtoupper((string)$country['country_code']);
   $salesRate=(float)$country['sales_rate']; $commissionRate=(float)$country['commission_rate'];
   $baseChannel=price_channel_current(false); $subChannel=price_channel_current(true);
-  $cart=$_SESSION['mcart']??[]; $subs=subscriptions_enabled() ? ($_SESSION['msub']??[]) : [];
+  $cart=$_SESSION['mcart']??[]; $subs=subscriptions_enabled() ? smartship_bag_lines() : [];   /* a short-program bottle is never a Smartship line (inc/smartship.php) */
   $items=[]; $sub=0; $sav=0; $qsav=0; $allSub=true;
   /* One pack per person (Fast Start is paid on the first pack): at most one pack line, quantity one,
      and none when this buyer already has a paid pack order. A pack is never Smartship. */
@@ -175,6 +175,140 @@ function cart_compute($state='',$zip='',$city=''){
   $orderChannel=($items && $allSub) ? $subChannel : $baseChannel;
   return ['items'=>$items,'subtotal'=>$sub,'commissionable_subtotal'=>$commissionable,'commissionable_bv'=>$commissionableBv,'savings'=>$sav,'qty_savings'=>$qsav,'discount'=>$disc,'shipping'=>$ship,'shipping_zone'=>(string)($shipInfo['zone']??''),'shipping_estimated'=>(bool)($shipInfo['estimated']??false),'shipping_unmatched'=>(bool)($shipInfo['unmatched']??false),'shipping_eta'=>(string)($shipInfo['eta']??''),'tax'=>$tax,'tax_state'=>($tax>0?$taxState:''),'tax_label'=>$taxLabel,'vat_rate'=>$vatRate,'total'=>$grand,'is_subscription'=>!empty($subs)?1:0,'code'=>$code,
     'currency'=>$currency,'country_code'=>$countryCode,'sales_rate'=>$salesRate,'commission_rate'=>$commissionRate,'price_channel'=>$orderChannel];
+}
+
+/* ---------- The checkout quote: one set of numbers for the summary, the button and the charge ---------- */
+
+/* cart_compute() for a destination, as checkout charges it: an order collected from a stockist carries no delivery
+   charge. The checkout page, each re-quote, the order it places and the PayPal order all take their total from here,
+   so the amount on the button cannot differ from the amount charged (go-live audit 2026-11-12, payments #2). */
+function checkout_quote(array $dest, bool $pickup=false): array {
+  $t=cart_compute((string)($dest['state']??''),(string)($dest['zip']??''),(string)($dest['city']??''));
+  if($pickup){
+    if((float)($t['shipping']??0)>0){ $t['total']=round((float)$t['total']-(float)$t['shipping'],2); $t['shipping']=0.0; }
+    $t['shipping_unmatched']=false;
+  }
+  return $t;
+}
+
+/* Is the total on the page only an estimate? Delivery is an estimate until the shopper's state is known: before that
+   the price is the "rest of the country" rate. Once the state is in, the price for that address is the price charged,
+   whichever zone it falls in. A pickup order has no delivery charge to estimate. */
+function checkout_quote_is_estimate(array $t, array $dest, bool $pickup=false): bool {
+  return !$pickup && !empty($t['shipping_estimated']) && trim((string)($dest['state']??''))==='';
+}
+
+/* A posted amount as whole minor units, or null when it is not a plain amount ("46.00"). */
+function checkout_amount_minor($value): ?int {
+  if(!is_string($value) && !is_int($value) && !is_float($value)) return null;
+  $value=trim((string)$value);
+  if(!preg_match('/^\d{1,12}(?:\.\d{1,2})?$/',$value)) return null;
+  return (int)round((float)$value*100);
+}
+
+/* The order must cost what the page showed. $shownTotal and $shownShipping are the figures the page posted back with
+   the form (plain decimals). Returns '' when the total computed now is the same, else plain words saying that it
+   changed and why; the caller then places no order and starts no payment, and shows the page again with the new
+   total. A form that posted no total is out of date and is treated as changed. $again names the button to press. */
+function checkout_total_changed($shownTotal, $shownShipping, array $t, string $destinationName='', bool $pickup=false, string $again='place your order'): string {
+  $currency=strtoupper((string)($t['currency']??'')); if(!preg_match('/^[A-Z]{3}$/',$currency)) $currency='USD';
+  $money=static function($amount) use ($currency){ return money_in((float)$amount,$currency); };
+  $total=(int)round((float)($t['total']??0)*100); $shipping=(int)round((float)($t['shipping']??0)*100);
+  $shown=checkout_amount_minor($shownTotal);
+  $tail=' Nothing was ordered or charged. Check the total, then '.$again.'.';
+  if($shown===null) return 'This page was out of date, so your total was worked out again: it is '.$money($total/100).'.'.$tail;
+  if($shown===$total) return '';
+  $shownShip=checkout_amount_minor($shownShipping);
+  $destinationName=trim($destinationName);
+  if($shownShip!==null && $shownShip!==$shipping){
+    if($pickup) $why='there is no delivery charge when you pick up your order';
+    elseif($shipping===0) $why='delivery'.($destinationName!==''?' to '.$destinationName:'').' is free';
+    else $why='delivery'.($destinationName!==''?' to '.$destinationName:'').' costs '.$money($shipping/100);
+  } else $why='the items or prices in your bag changed after this page loaded';
+  return 'Your total changed from '.$money($shown/100).' to '.$money($total/100).' because '.$why.'.'.$tail;
+}
+
+/* ---------- One order per Place order click ----------
+   The checkout form carries a one-time token. The first request to arrive with it claims a row in
+   m_checkout_submissions (the primary key makes the claim atomic; sessions here take no lock) and, once the order
+   exists, records where the shopper goes next. A second request with the same token (a double click, a resubmitted
+   page) creates nothing and is sent to the same place (go-live audit 2026-11-12, payments #6). A new page load gets a
+   new token, so a shopper's next order is a new order. */
+function checkout_token_new(): string { return bin2hex(random_bytes(16)); }
+
+/* The stored key for a form token. It is derived from the session's own secret too, so a token copied into another
+   session finds nothing. '' when the token is not one this site issues. */
+function checkout_submission_key(string $token, string $sessionSecret): string {
+  if(!preg_match('/^[a-f0-9]{32}$/',$token) || $sessionSecret==='') return '';
+  return hash('sha256','checkout-submission|'.$sessionSecret.'|'.$token);
+}
+
+/* 'claimed': this request places the order. 'duplicate': another request holds the token. 'unavailable': the table
+   is not there or the database refused, and the order goes ahead as it did before tokens existed. */
+function checkout_submission_claim($db, string $key): string {
+  if(!$db || !preg_match('/^[a-f0-9]{64}$/',$key)) return 'unavailable';
+  try {
+    $st=mysqli_prepare($db,'INSERT IGNORE INTO m_checkout_submissions (token_key) VALUES (?)');
+    if(!$st) return 'unavailable';
+    mysqli_stmt_bind_param($st,'s',$key);
+    if(!mysqli_stmt_execute($st)) return 'unavailable';
+    $claimed=mysqli_stmt_affected_rows($st)===1;
+    if($claimed) @mysqli_query($db,'DELETE FROM m_checkout_submissions WHERE created_at < NOW() - INTERVAL 2 DAY LIMIT 50');
+    return $claimed ? 'claimed' : 'duplicate';
+  } catch (Throwable $error) {
+    return 'unavailable';
+  }
+}
+
+/* The row for a token key, or null when there is none (or it could not be read). */
+function checkout_submission_get($db, string $key): ?array {
+  if(!$db || !preg_match('/^[a-f0-9]{64}$/',$key)) return null;
+  try {
+    $st=mysqli_prepare($db,'SELECT status,result_kind,result_ref,result_url FROM m_checkout_submissions WHERE token_key=? LIMIT 1');
+    if(!$st) return null;
+    mysqli_stmt_bind_param($st,'s',$key);
+    if(!mysqli_stmt_execute($st)) return null;
+    $result=mysqli_stmt_get_result($st);
+    return $result ? (mysqli_fetch_assoc($result) ?: null) : null;
+  } catch (Throwable $error) {
+    return null;
+  }
+}
+
+/* The order exists: record where the shopper goes ($kind 'order' with the order ref, or 'paystack' with the payment
+   reference and Paystack's own payment page). */
+function checkout_submission_finish($db, string $key, string $kind, string $ref, string $url=''): bool {
+  if(!$db || !preg_match('/^[a-f0-9]{64}$/',$key) || !in_array($kind,['order','paystack'],true)) return false;
+  try {
+    $st=mysqli_prepare($db,"UPDATE m_checkout_submissions SET status='done',result_kind=?,result_ref=?,result_url=?,finished_at=NOW() WHERE token_key=? AND status='started'");
+    if(!$st) return false;
+    $ref=substr($ref,0,64); $url=substr($url,0,500);
+    mysqli_stmt_bind_param($st,'ssss',$kind,$ref,$url,$key);
+    return mysqli_stmt_execute($st) && mysqli_stmt_affected_rows($st)===1;
+  } catch (Throwable $error) {
+    return false;
+  }
+}
+
+/* Nothing was ordered (the attempt failed): give the token back so the shopper can try again with the same page. */
+function checkout_submission_release($db, string $key): void {
+  if(!$db || !preg_match('/^[a-f0-9]{64}$/',$key)) return;
+  try {
+    $st=mysqli_prepare($db,"DELETE FROM m_checkout_submissions WHERE token_key=? AND status='started'");
+    if($st){ mysqli_stmt_bind_param($st,'s',$key); mysqli_stmt_execute($st); }
+  } catch (Throwable $error) { /* the row ages out */ }
+}
+
+/* Wait for the request that holds the token. Returns its row once it is done, null when it gave the token back
+   (nothing was ordered), or the row still marked 'started' when it has not finished within $seconds. */
+function checkout_submission_wait($db, string $key, float $seconds=20.0): ?array {
+  $deadline=microtime(true)+max(0.0,$seconds);
+  do {
+    $row=checkout_submission_get($db,$key);
+    if($row===null || (string)$row['status']==='done') return $row;
+    usleep(200000);
+  } while(microtime(true)<$deadline);
+  return $row;
 }
 
 /* The Brand Partner credited with a retail customer's order (m_orders.compensation_sponsor_id).
@@ -425,7 +559,10 @@ function queue_order_confirmation($email,$name,$ref,$items,$t,$paid=true){
   if ($receipt !== '') $body .= '<p style="margin:0 0 14px">Keep this for your records: <a href="'.esc($receipt).'" style="color:#8a6420">open your receipt</a> (you can print it or save it as a PDF).</p>';
   $subj = $paid ? ('Your Upward order '.$ref.' is confirmed') : ('We reserved your Upward order '.$ref);
   $head = $paid ? 'Order confirmed &mdash; feel the lift.' : 'Order reserved &mdash; not yet charged.';
-  $cta  = $paid ? ($receipt !== '' ? ['label'=>'Open your receipt', 'url'=>$receipt] : ['label'=>'View your account', 'url'=>app_url().'/m/account.php']) : ['label'=>'View your order', 'url'=>app_url().'/m/account.php'];
+  /* Checkout creates no account, so "view your order" opens the signed order-status page (m/inc/order_mail.php), not the sign-in page. */
+  $statusUrl = function_exists('order_status_url') ? order_status_url((string)$ref) : app_url().'/m/account.php';
+  if ($paid && $receipt !== '' && function_exists('order_status_email_line')) $body .= order_status_email_line((string)$ref);
+  $cta  = ($paid && $receipt !== '') ? ['label'=>'Open your receipt', 'url'=>$receipt] : ['label'=>'View your order', 'url'=>$statusUrl];
   $html=email_layout($head, $body, $cta);
   return mail_enqueue($email, $name, $paid?'order_confirmation':'order_reserved', $subj, $html, 'oc:'.$ref);
 }

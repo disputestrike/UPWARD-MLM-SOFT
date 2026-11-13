@@ -75,6 +75,15 @@ function manual_payment_finalize(mysqli $db, int $submissionId, string $operator
   return['ok'=>true,'message'=>'Payment applied. Order is paid, inventory and compensation were updated once.','order_ref'=>$orderRef];
 }
 
+/* Where an order really is in fulfilment. The Orders page can mark an order shipped or delivered too; its status then
+   says more than the warehouse stage, and the later of the two counts. Without this, an order already delivered from the
+   Orders page still read "unassigned" here and could be picked, packed and shipped a second time, while its return could
+   not be received (go-live audit 2026-11-12). */
+function fulfillment_effective_stage(string $stage, string $status): string {
+  $rank=['unassigned'=>0,'assigned'=>1,'picked'=>2,'packed'=>3,'label_created'=>4,'shipped'=>5,'delivered'=>6,'returned'=>7];
+  return isset($rank[$status])&&$rank[$status]>($rank[$stage]??0)?$status:$stage;
+}
+
 function fulfillment_stage_action(mysqli $db, string $orderRef, string $action, string $operatorId, string $scope='', array $data=[]): array {
   $map=['assign'=>['unassigned','assigned'],'pick'=>['assigned','picked'],'pack'=>['picked','packed'],'label'=>['packed','label_created'],'ship'=>['label_created','shipped'],'deliver'=>['shipped','delivered'],'return'=>['delivered','returned']];
   if(!isset($map[$action])||$operatorId==='')return['ok'=>false,'message'=>'Invalid fulfillment action.'];
@@ -82,7 +91,7 @@ function fulfillment_stage_action(mysqli $db, string $orderRef, string $action, 
   try{
     $stmt=$db->prepare('SELECT id,ref,status,payment_status,fulfillment_location,fulfillment_stage FROM m_orders WHERE ref=? LIMIT 1 FOR UPDATE');$stmt->bind_param('s',$orderRef);$stmt->execute();$order=$stmt->get_result()->fetch_assoc();if(!$order)throw new RuntimeException('Order not found.');
     if($scope!==''&&$order['fulfillment_location']!==''&&!hash_equals((string)$order['fulfillment_location'],$scope))throw new RuntimeException('Order belongs to a different warehouse.');
-    [$from,$to]=$map[$action];$current=(string)$order['fulfillment_stage'];
+    [$from,$to]=$map[$action];$current=fulfillment_effective_stage((string)$order['fulfillment_stage'],(string)$order['status']);
     if($action==='assign'&&$scope==='')throw new RuntimeException('A warehouse scope is required.');
     $returnAfterRefund=$action==='return'&&(string)$order['payment_status']==='refunded';   /* a return can arrive after its refund */
     if($action!=='assign'&&!$returnAfterRefund&&!in_array((string)$order['payment_status'],['captured','partially_refunded'],true))throw new RuntimeException('Unpaid or fully refunded orders cannot move through fulfillment.');
@@ -99,8 +108,16 @@ function fulfillment_stage_action(mysqli $db, string $orderRef, string $action, 
       /* the refund came first, so the goods were left out of stock until now: they are back on the shelf (gap 11) */
       if($returnAfterRefund){$flags=$db->prepare('SELECT id,stock_applied,stock_reversed FROM m_orders WHERE id=? LIMIT 1 FOR UPDATE');$flags->bind_param('i',$orderId);$flags->execute();$stockRow=$flags->get_result()->fetch_assoc();if($stockRow&&(int)$stockRow['stock_applied']===1)inventory_restock_tx($db,$stockRow);}}
     $actionRef='WH-'.strtoupper(bin2hex(random_bytes(8)));$audit=$db->prepare('INSERT INTO m_fulfillment_actions (action_ref,order_ref,warehouse_scope,action_type,from_stage,to_stage,carrier,tracking_number,note,actor_id) VALUES (?,?,?,?,?,?,?,?,?,?)');$audit->bind_param('ssssssssss',$actionRef,$orderRef,$location,$action,$from,$to,$carrier,$tracking,$note,$operatorId);$audit->execute();
-    $db->commit();return['ok'=>true,'message'=>'Fulfillment action recorded: '.$to.'.'];
+    $db->commit();
   }catch(Throwable $e){@$db->rollback();return['ok'=>false,'message'=>$e->getMessage()];}
+  $message='Fulfillment action recorded: '.$to.'.';
+  /* Shipped or delivered: the customer is told by the same function the Orders page uses (m/inc/order_mail.php), from
+     the order as saved, so the tracking number in the email is the one on the order. */
+  if(in_array($action,['ship','deliver'],true)){
+    $told=order_shipment_recorded($db,(string)$order['ref'],$to,$operatorId);
+    if(!empty($told['emailed']))$message.=$action==='ship'?' Shipping email queued.':' Delivery email queued.';
+  }
+  return['ok'=>true,'message'=>$message];
 }
 
 function pickup_issue(mysqli $db, string $orderRef, string $operatorId, string $scope): array {
@@ -123,8 +140,10 @@ function pickup_redeem(mysqli $db, string $orderRef, string $code, string $opera
     $id=(int)$row['id'];$update=$db->prepare('UPDATE m_pickup_redemptions SET redeemed_by=?,redeemed_at=NOW() WHERE id=? AND redeemed_at IS NULL');$update->bind_param('si',$operatorId,$id);$update->execute();if($update->affected_rows!==1)throw new RuntimeException('Pickup was already redeemed.');
     $stage=fulfillment_stage_action_in_transaction($db,$orderRef,'delivered',$operatorId,$scope,'pickup_redeemed');
     if(!$stage)throw new RuntimeException('Order is not ready for pickup redemption.');
-    $db->commit();return['ok'=>true,'message'=>'Pickup redeemed once and order marked delivered.'];
+    $db->commit();
   }catch(Throwable $e){@$db->rollback();return['ok'=>false,'message'=>$e->getMessage()];}
+  order_shipment_recorded($db,$orderRef,'delivered',$operatorId);   /* a collected order is a delivered order: same email */
+  return['ok'=>true,'message'=>'Pickup redeemed once and order marked delivered.'];
 }
 
 function fulfillment_stage_action_in_transaction(mysqli $db,string $orderRef,string $to,string $operatorId,string $scope,string $note): bool {

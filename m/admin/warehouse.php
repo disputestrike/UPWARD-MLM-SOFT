@@ -93,7 +93,7 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
             <?= esc($location ?: 'Unassigned') ?>
           <?php endif; ?>
         </td>
-        <td><?= a_pill($row['fulfillment_stage']) ?></td>
+        <td><?= a_pill(fulfillment_effective_stage((string)$row['fulfillment_stage'], (string)$row['status'])) ?></td><?php /* an order shipped or delivered from the Orders page shows as that here too */ ?>
         <td><?= esc(trim($row['carrier'].' '.$row['tracking_number'])) ?></td>
       </tr>
     <?php endforeach; ?>

@@ -48,6 +48,16 @@ lc('no page or seeded text makes a whole-line claim the labels do not support', 
 $general = 0;
 foreach ([$root.'/m/index.php', $root.'/m/story.php', $root.'/m/press.php', $root.'/m/standard.php', $root.'/m/inc/mailer.php', $root.'/m/inc/quiz_engine.php'] as $file) $general += substr_count(strtolower((string)file_get_contents($file)), 'every amount printed');
 lc('"every amount printed" is no longer said of the whole line on the home, story, press, Science pages, welcome email or quiz', $general === 0, (string)$general);
+/* the same claim in other word orders ("every amount is printed on the label", "prints every amount", "Every amount is on
+   it") passed the count above while four labels carry blends (reviewers, 2026-11-12). The Story page's "every amount
+   verified against the formula" is about the making, not about what the label prints, and stays. */
+$anyOrder = [];
+foreach (['m/index.php', 'm/story.php', 'm/press.php', 'm/standard.php', 'm/quality.php', 'm/quiz.php', 'm/llms.php', 'm/inc/mailer.php', 'm/inc/quiz_engine.php'] as $file) {
+    $src = strtolower((string)file_get_contents($root.'/'.$file));
+    $n = substr_count($src, 'every amount') - substr_count($src, 'every amount verified against the formula');
+    if ($n !== 0) $anyOrder[] = $file.': '.$n;
+}
+lc('no page or email says of the whole line that every amount is printed, in any word order', !$anyOrder, implode(' | ', $anyOrder));
 
 /* the home page */
 $home = (string)file_get_contents($root.'/m/index.php');
@@ -96,6 +106,120 @@ foreach (array_merge(glob($root.'/m/*.php') ?: [], glob($root.'/m/inc/*.php') ?:
 lc('nothing on the site undercuts the brand ("not tested", "fall short", "unproven", "trials were small", ...)', !$weakHits, implode(' | ', $weakHits));
 $home = (string)file_get_contents($root.'/m/index.php');
 lc('the home page shows the repeat-purchase percentage, not a raw customer count', str_contains($home, "% of customers order again") && str_contains((string)file_get_contents($root.'/m/inc/trust.php'), "\$n['repeat_rate']"));
+
+/* ---- the rendered highlight card (go-live audit 2026-11-12). The lookup above was already right, and this suite
+   passed, while the card on the product page used a lookup of its own and printed "Glutathione (L- and S-acetyl)
+   465 mg". So the card itself is checked: what a shopper reads, on all nine labels. */
+$card = highlights_html('UPW-CELLIFEIQ-60', 4);
+preg_match_all('~<span class="hl-amt">([^<]*)</span>~', $card, $ownSpans);
+lc('no CellifeIQ highlight card gives an ingredient a blend total as its own amount (no "465 mg" beside glutathione)', $card !== '' && $ownSpans[1] === [], implode(',', $ownSpans[1]));
+lc('the CellifeIQ cards name the blend each ingredient sits in, with the blend\'s printed total', substr_count($card, 'In the 465 mg Tri-Glutathione Antioxidant Blend') === 3 && substr_count($card, 'In the 455 mg NAD+ StemGen Blend') === 1);
+lc('highlight_amount(): own line, inside a blend, a blend in its own right, not on the label',
+    highlight_amount('UPW-CARDIOFLOW-60', 'nattokinase') === ['2,000 FU', '']
+    && highlight_amount('UPW-CELLIFEIQ-60', 'glutathione') === ['', 'In the 465 mg Tri-Glutathione Antioxidant Blend']
+    && highlight_amount('UPW-MAXDETOX-60', 'acidophilus') === ['', 'In the 100.2 mg Proprietary Blend']
+    && highlight_amount('UPW-THRIVE-60', 'fruit-veg-blend') === ['210 mg', '']
+    && highlight_amount('UPW-THRIVE-60', 'spirulina') === ['333 mg', '']
+    && highlight_amount('UPW-CARDIOFLOW-60', 'glutathione') === ['', '']);
+/* the rule, worked out here from the label rows alone and held against every rendered card */
+$cardFaults = []; $cardsSeen = 0;
+foreach (array_keys(facts_all()) as $sku) {
+    $f = supplement_facts($sku);
+    $cards = array_slice(explode('<div class="hl-card', highlights_html($sku, 6)), 1);
+    foreach (product_highlights($sku, 6) as $i => $hl) {
+        $html = (string)($cards[$i] ?? ''); $cardsSeen++;
+        $own = preg_match('~<span class="hl-amt">([^<]*)</span>~', $html, $m) ? html_entity_decode($m[1], ENT_QUOTES, 'UTF-8') : '';
+        $words = array_map('strtolower', (array)$hl['match']);
+        $has = static function (string $text) use ($words): bool { foreach ($words as $w) if ($w !== '' && strpos(' '.strtolower($text).' ', $w) !== false) return true; return false; };
+        $ownRow = null; $blendRow = null;
+        foreach ($f['rows'] as $r) {
+            if (!empty($r['hr'])) continue;
+            if (empty($r['parts']) && $ownRow === null && $has((string)$r['n'])) $ownRow = $r;
+            if (!empty($r['parts']) && $blendRow === null && $has((string)$r['parts'])) $blendRow = $r;
+        }
+        if ($ownRow !== null) { if ($own !== (string)$ownRow['a']) $cardFaults[] = $sku.' '.$hl['key'].': shows "'.$own.'", the label prints '.$ownRow['a']; continue; }
+        if ($blendRow !== null) {
+            if ($own !== '') $cardFaults[] = $sku.' '.$hl['key'].': shows "'.$own.'" but sits inside '.$blendRow['n'];
+            if (!str_contains(html_entity_decode($html, ENT_QUOTES, 'UTF-8'), 'In the '.$blendRow['a'].' '.$blendRow['n'])) $cardFaults[] = $sku.' '.$hl['key'].': does not name its blend';
+        }
+    }
+}
+lc('on all nine labels a highlight card shows an ingredient\'s own printed amount, or the named blend it sits in, never a blend total as its own', $cardsSeen >= 40 && !$cardFaults, implode(' | ', $cardFaults));
+$productSrc = (string)file_get_contents($root.'/m/product.php');
+lc('the product page\'s comparison row says "every ingredient with its amount" only of a label without a blend',
+    str_contains($productSrc, "<?php if (facts_has_blend(\$__facts)):") && str_contains($productSrc, '<tr><td>Every ingredient named</td><td class="y">Printed on the label, each blend with its total</td><td>Varies</td></tr>')
+    && strpos($productSrc, 'Every ingredient named') < strpos($productSrc, 'Every ingredient with its amount'));
+lc('the ingredient guide page gives an ingredient inside a blend no amount of its own either', str_contains((string)file_get_contents($root.'/m/ingredients.php'), "blend_lists(\$r, \$e['key'])"));
+
+/* ---- a short program on a label (go-live audit 2026-11-12). MaxDetox's label says no more than 7 days, then 6 to 8
+   weeks before repeating; the site sold it as a daily thirty-day routine on monthly Smartship. One field on the label
+   record marks such a bottle and one helper answers for it, so no page names the product. */
+require_once $root.'/m/inc/line_cards.php';
+$program = product_program('UPW-MAXDETOX-60');
+$mdx = supplement_facts('UPW-MAXDETOX-60'); $daily = supplement_facts('UPW-CARDIOFLOW-60');
+lc('MaxDetox carries the short program its label prints', $program === ['max_days' => 7, 'wait' => '6 to 8 weeks', 'take' => '1 to 2 capsules at bedtime with 8 ounces of water'], json_encode($program));
+lc('every part of the program field is in the label\'s own directions', str_contains($mdx['use'], 'Take for no more than 7 days continuously') && str_contains($mdx['use'], 'Do not repeat the cleansing program for at least 6 to 8 weeks') && str_contains($mdx['use'], '1 to 2 capsules taken at bedtime with 8 ounces of water'));
+$programSkus = []; $unmarked = [];
+foreach (facts_all() as $sku => $f) {
+    if (product_program($sku)) $programSkus[] = $sku;
+    elseif (preg_match('/no more than \d+ days|for up to \d+ days|do not repeat/i', (string)$f['use'])) $unmarked[] = $sku;
+}
+lc('it is the only short-program bottle, and no label that limits the days of use is left unmarked', $programSkus === ['UPW-MAXDETOX-60'] && !$unmarked, implode(',', $programSkus).' / '.implode(',', $unmarked));
+lc('the helper answers the same for a label record, a SKU and a catalogue row, and null for a daily bottle',
+    product_program($mdx) === $program && product_program(['sku' => 'UPW-MAXDETOX-60', 'product_name' => 'Anything']) === $program && product_program(['product_name' => 'MaxDetox']) === $program
+    && product_program($daily) === null && product_program(['sku' => 'UPW-CARDIOFLOW-60']) === null && product_program(null) === null && product_program('') === null && product_program(['product_name' => 'Not in the line']) === null);
+lc('a short-program bottle has no per-day price; a daily bottle keeps its own', price_per_day(35.78, $mdx) === '' && price_per_day(30.0, $daily) === '$1.00 a day');
+lc('a short-program bottle is not a supply of days; a daily bottle keeps its own', line_supply_days($mdx) === 'program of up to 7 days' && line_supply_days($daily) === '30-day supply');
+lc('the label\'s schedule in one plain sentence', program_rule($program) === 'Take it for no more than 7 days in a row, then wait at least 6 to 8 weeks before repeating.');
+$named = [];
+foreach (['m/product.php', 'm/shop.php', 'm/index.php', 'm/add.php', 'm/cart.php', 'm/subscription.php', 'm/inc/line_cards.php', 'm/inc/smartship.php', 'm/inc/orders.php', 'm/inc/quiz_engine.php', 'm/inc/drawer.php'] as $file) if (stripos((string)file_get_contents($root.'/'.$file), 'maxdetox') !== false) $named[] = $file;
+lc('no page, card or Smartship rule names the product: each asks product_program() or smartship_eligible()', !$named, implode(',', $named));
+$ss = (string)file_get_contents($root.'/m/inc/smartship.php'); $addSrc = (string)file_get_contents($root.'/m/add.php');
+lc('Smartship is offered on the product page only for a bottle that may be on it, and the daily steps only for a daily bottle',
+    str_contains($productSrc, '$__sub = subscriptions_enabled() && !$isPack && smartship_eligible($p);') && str_contains($productSrc, '$program = $isPack ? null : product_program($p);')
+    && str_contains($productSrc, '<?php if ($program): /* the label\'s own schedule') && str_contains($productSrc, 'if (!$isPack && !$program && !$memberPricing && $stk > 0'));
+lc('the server refuses it too: the add, the bag, an order\'s Smartship lines, a Smartship made or changed on the account, and every renewal',
+    str_contains($addSrc, "(\$_GET['sub'] ?? '') === '1' && !smartship_eligible(\$row)") && str_contains($addSrc, 'http_response_code(409);')
+    && str_contains((string)file_get_contents($root.'/m/inc/orders.php'), '$subs=subscriptions_enabled() ? smartship_bag_lines() : [];')
+    && substr_count($ss, '!smartship_eligible($lineProduct)') === 3 && str_contains($ss, 'product_is_pack($product) || !smartship_eligible($product)) continue;')
+    && str_contains((string)file_get_contents($root.'/m/subscription.php'), '!product_is_pack($p) && smartship_eligible($p)'));
+lc('the home and shop cards drop the per-day price, the days of supply and the Smartship line for a short program',
+    str_contains($home, "\$__prog = product_program(\$x['facts']);") && str_contains($home, "(\$x['perDay'] > 0 && !\$__prog)") && str_contains($home, '$__sub && !$__prog &&')
+    && str_contains((string)file_get_contents($root.'/m/inc/line_cards.php'), '!product_program($f) &&'));
+
+/* ---- second pass (reviewers, 2026-11-12): the surfaces the first pass left */
+$quizEngine = (string)file_get_contents($root.'/m/inc/quiz_engine.php'); $quizPage = (string)file_get_contents($root.'/m/quiz.php');
+lc('the quiz lists a blend label\'s ingredients in their named blends, and a blend call-out with its own total',
+    product_doses('UPW-CELLIFEIQ-60', 3) === [['Glutathione (L- and S-acetyl)', 'in the 465 mg Tri-Glutathione Antioxidant Blend'], ['NMN', 'in the 455 mg NAD+ StemGen Blend'], ['N-Acetyl-L-Cysteine (NAC)', 'in the 465 mg Tri-Glutathione Antioxidant Blend']]
+    && product_doses('UPW-THRIVE-60', 3) === [['Vitamin B12 (methylcobalamin)', '67 mcg'], ['Vitamin D3', '6.7 mcg'], ['42-fruit & vegetable blend', '210 mg']]
+    && product_doses('UPW-CARDIOFLOW-60', 1) === [['Nattokinase', '2,000 FU']] && product_doses('UPW-NOT-A-LABEL', 3) === []);
+$doseFaults = [];
+foreach (array_keys(facts_all()) as $sku) foreach (product_doses($sku, 6) as [$doseName, $doseText]) {
+    [$own, $in] = highlight_amount($sku, array_values(array_filter(product_highlights($sku, 6), static fn($h) => $h['name'] === $doseName))[0]['key']);
+    if ($doseText === '' || $doseText === 'in the blend' || $doseText !== ($own !== '' ? $own : lcfirst($in))) $doseFaults[] = $sku.' '.$doseName.': '.$doseText;
+}
+lc('on all nine labels a quiz dose is the ingredient\'s own printed amount or its named blend, never a bare "in the blend"', !$doseFaults, implode(' | ', $doseFaults));
+lc('the quiz result and its card both read their doses from that one list', str_contains($quizEngine, "\$out['doses'] = product_doses(\$sku, 3);") && str_contains($quizPage, '$doses = $f ? product_doses($sku, 3) : [];')
+    && !str_contains($quizEngine, "'in the blend'") && !str_contains($quizPage, "'in the blend'") && !str_contains($quizPage, 'ingredient_amount_in('));
+lc('the quiz says "the amounts the published research used" only of a label without a blend', substr_count($quizEngine, 'the amounts the published research used, and the ingredient guide links to the studies.') === 1
+    && str_contains($quizEngine, "(function_exists('facts_has_blend') && facts_has_blend(\$rec['facts'] ?? null))"));
+lc('the quiz result of a short-program bottle carries the label\'s schedule in its reason, its echo, its title and its button',
+    str_contains($quizEngine, "\$program = \$out['program'] = product_program(\$out['facts']);") && str_contains($quizEngine, "(\$program ? program_rule(\$program) : 'One job, every ingredient named.')")
+    && str_contains($quizEngine, "\$clause = \$program ? '' : quiz_detail_clause(") && str_contains($quizEngine, "\$apart = \$program || product_program(\$out['pair']);")
+    && str_contains($quizPage, "if (!empty(\$rec['program'])) \$echo = ") && str_contains($quizPage, "(d.program ? ' match' : ' routine')") && str_contains($quizPage, "(d.program ? 'Add to bag' : 'Add my routine to bag')"));
+$mailer = (string)file_get_contents($root.'/m/inc/mailer.php');
+lc('the reorder reminder asks which line to name, and is not sent when an order holds only short-program bottles',
+    str_contains($mailer, 'function replenishment_item(mysqli $l, int $orderId): ?string') && str_contains($mailer, 'if (!product_program($line)) return (string)$line[\'line_name\'];')
+    && str_contains($mailer, '$what = replenishment_item($l, (int)$order[\'id\']);') && str_contains($mailer, 'if ($what === null) continue;') && str_contains($mailer, "\$what !== '' ? \$what : 'your Upward routine', \$order['ref'])"));
+$llmsSrc = (string)file_get_contents($root.'/m/llms.php');
+lc('llms.txt gives a short-program bottle the label\'s limit in place of a count of servings', str_contains($llmsSrc, '$g = product_program($f);') && str_contains($llmsSrc, "(\$g ? '. '.program_rule(\$g) : ', '.(int)\$f['servings'].' servings.')"));
+lc('a short-program bottle has no supply ladder, and the strips under it do not build a routine around it',
+    str_contains($productSrc, '<?php if ($program): /* nothing is taken with a short program, or built into a routine around it */ ?><p class="sub">The Upward line</p><h2 class="h2">Other bottles in the line</h2><?php else: ?><p class="sub">Build a routine</p>')
+    && str_contains($productSrc, "<?= \$program ? '' : render_cross_sell(\$p['product_id'])"));
+lc('a product page prints no filler line about a label review still to come', stripos($productSrc, 'label and claims review') === false && stripos($productSrc, 'will be published after') === false);
+$named2 = [];
+foreach (['m/quiz.php', 'm/llms.php', 'm/inc/mailer.php', 'm/inc/facts.php'] as $file) if (stripos((string)file_get_contents($root.'/'.$file), 'maxdetox') !== false) $named2[] = $file;
+lc('none of these names the product either', !$named2, implode(',', $named2));
 
 echo $fails === 0 ? "\nLABEL CLAIMS PASS\n" : "\n{$fails} LABEL CLAIMS FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

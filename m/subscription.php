@@ -79,7 +79,7 @@ if ($db) {
     while ($row = $result->fetch_assoc()) $subs[] = $row;
   }
 }
-$products = array_values(array_filter(products(" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_name"), static function($p) { return !product_is_pack($p); }));
+$products = array_values(array_filter(products(" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_name"), static function($p) { return !product_is_pack($p) && smartship_eligible($p); }));   /* packs and short-program bottles are one-time only */
 $countries = countries_all(true);
 $country = country_current();
 $channel = $actor['owner_kind'] === 'partner' ? 'member_smartship' : 'customer_smartship';

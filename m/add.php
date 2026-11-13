@@ -42,11 +42,28 @@ if (isset($_GET['remove'])) {
   foreach (explode(',', (string)$_GET['ids']) as $i) { $i=(int)$i; if ($i>0) $addToCart($cart, $i, 1); }
 } elseif (isset($_GET['id'])) {
   $i = (int)$_GET['id']; $q = max(1, min(20, (int)($_GET['qty'] ?? 1)));
+  $row = $i > 0 ? product($i) : null;
+  /* A bottle whose label sets a short program (smartship_eligible() in inc/smartship.php) is never sent on Smartship. A
+     request to add one as a Smartship line is refused here on the server: nothing is added, any Smartship choice left on
+     the line is cleared, and its product page says why. A hand-made link cannot start a monthly delivery of it. */
+  if ($row && ($_GET['sub'] ?? '') === '1' && !smartship_eligible($row)) {
+    unset($_SESSION['msub'][$i]);
+    $_SESSION['msub_refused'] = ['id' => $i, 'at' => time()];
+    if (isset($_GET['ajax'])) {   /* the drawer script treats this as "not added" and loads the page below instead */
+      http_response_code(409);
+      header('Content-Type: application/json; charset=utf-8');
+      header('Cache-Control: no-store');
+      echo json_encode(['ok' => false, 'count' => array_sum(array_map('intval', $cart)), 'message' => smartship_refusal_text($row).' Nothing was added to your bag.'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+      exit;
+    }
+    header('Location: /m/product.php?id='.$i.'#buyForm');
+    exit;
+  }
   if ($i > 0 && $addToCart($cart, $i, $q)) {
-    $packLine = product_is_pack(product($i) ?: []);   /* a pack is a one-time order, never Smartship */
+    $packLine = product_is_pack($row ?: []);   /* a pack is a one-time order, never Smartship */
     /* only a request carrying the token changes the line's Smartship choice (on or off); a plain add-to-bag link leaves it
-       as it was. A pack, or a shop with Smartship switched off, is always a one-time line. */
-    if ($packLine || !subscriptions_enabled()) unset($_SESSION['msub'][$i]);
+       as it was. A pack, a short-program bottle, or a shop with Smartship switched off, is always a one-time line. */
+    if ($packLine || !subscriptions_enabled() || ($row && !smartship_eligible($row))) unset($_SESSION['msub'][$i]);
     elseif (isset($_GET['sub']) && $tokenOk) { if ($_GET['sub'] === '1') $_SESSION['msub'][$i] = 1; else unset($_SESSION['msub'][$i]); }
   }
 }

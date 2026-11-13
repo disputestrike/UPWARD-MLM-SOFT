@@ -13,6 +13,7 @@ declare(strict_types=1);
  * Nothing here ever fails a deploy: problems are printed and the script exits 0.
  */
 
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 $root = is_file(__DIR__.'/../m/inc/lib.php') ? (string)realpath(__DIR__.'/..') : '/var/www/html';
 if (!is_file($root.'/m/inc/lib.php')) { echo "launch-prepare: application code not found, skipped\n"; exit(0); }
 putenv('LAUNCH_PREPARE=1');

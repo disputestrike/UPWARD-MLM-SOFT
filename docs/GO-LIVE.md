@@ -22,7 +22,7 @@ The order that works: (1) set the server settings in section 1 below, (2) enter 
 
 **One run does all of it:** `python tools/railway_go_live.py --export "<path to the old export .sql>"` (needs the Railway CLI logged in, this folder
 linked to the UPWARD project, and an ACTIVE Railway plan: on 2026-10-11 the API answered "Your trial has expired. Please select a plan", which is
-why the old site disappeared). It sets the web service's variables (database references, secrets and the two admin logins from
+why the old site disappeared). It sets the web service's variables (`APP_URL` to the address Railway gives the service, database references, secrets and the two admin logins from
 `C:/Users/benxp/upward-launch-secrets.json`, written by the launch session), starts the MySQL service, loads the export, deploys, waits for
 /health.php, then runs the preservation import, the network repair and the data checks inside the container. After it: set the payment and
 email keys (`railway variable set ...`), point the domain, and sign in with the admin login from `C:/Users/benxp/upward-launch-credentials.txt`.
@@ -64,7 +64,7 @@ Only the keys and infrastructure values (the first block of section 0c) must be 
 | `CRON_IN_CONTAINER` (default on), `CRON_INTERVAL_SECONDS` (default 900) | Scheduled jobs run inside the container every 15 minutes, one run at a time |
 | `PARTNER_EMAIL_ENABLED=1` | Switches on Admin > Email partners (campaigns to Brand Partners, including the carried-over ones). Off by default. Needs the email keys above to deliver |
 | `TRUST_PROXY_HEADERS=1` only if Railway's proxy overwrites X-Forwarded-For | Rate limits and the visitor's location use the client address |
-| Visitor location (pick one) | Prices follow where each visitor is. Either put the site behind **Cloudflare** (free plan; it sends the visitor's country with every request, nothing else to set up), or load a free IP-to-country list monthly: download DB-IP "IP to Country Lite" CSV and run `php bin/geoip-import.php <file.csv.gz>` (credit DB-IP on the site, CC BY 4.0). Without either, every visitor sees the default country (US dollars) and can change it in the footer |
+| Visitor location (pick one) | Prices follow where each visitor is. Either put the site behind **Cloudflare** (free plan; it sends the visitor's country with every request, nothing else to set up), or load a free IP-to-country list monthly: download DB-IP "IP to Country Lite" CSV and run `php /opt/upward/bin/geoip-import.php <file.csv.gz>` (credit DB-IP on the site, CC BY 4.0). Without either, every visitor sees the default country (US dollars) and can change it in the footer |
 | `COMMISSIONS_ENABLED=1` | Only after section 4 is done: posting weekly commissions |
 | `PAYOUTS_ENABLED=1` | Only after section 4 is done: paying commissions out |
 | `SUBSCRIPTIONS_ENABLED=1`, `SUBSCRIPTION_APPROVAL_REF`, `SUBSCRIPTION_PRICING_APPROVAL_REF` | Smartship stays off until the legal/pricing approval references are set |
@@ -117,8 +117,8 @@ sign-ups or orders after 24 April 2026, export it again before go-live.
 
 Moving the data on go-live day (production database, after the backup):
 1. Load the old database export into the production database (it holds the original tables).
-2. `php bin/migrate.php` (adds the new tables beside the old ones; the old ones are never changed).
-3. `LEGACY_IMPORT_ENABLED=1 php bin/legacy-preservation.php` (dry run: every table must show
+2. `php /opt/upward/bin/migrate.php` (adds the new tables beside the old ones; the old ones are never changed).
+3. `LEGACY_IMPORT_ENABLED=1 php /opt/upward/bin/legacy-preservation.php` (dry run: every table must show
    `covered` equal to `source`), then the same with `--apply`. The last line must say `"status":"reconciled"`.
    Running it again is safe.
 4. Check in admin: Members, Genealogy from `123456`, and "View as" one partner.
@@ -204,5 +204,5 @@ Still not built: French emails and site for Togo, Benin and Côte d'Ivoire; SMS/
 
 ## Prices by location
 
-Visitors see prices in their own currency without choosing. Behind Cloudflare (proxied DNS) the country arrives in the CF-IPCountry header and nothing else is needed. Without a CDN the scheduled job `m/cron.d/70-geoip.php` downloads the free DB-IP country list (about 10 MB, monthly, https://db-ip.com, CC BY 4.0, credited in the footer) on the first cron run and every 35 days; the server needs outbound HTTPS. To load a file by hand: `php bin/geoip-import.php dbip-country-lite-YYYY-MM.csv.gz`. `GEOIP_SOURCE_URL=off` switches the download off.
+Visitors see prices in their own currency without choosing. Behind Cloudflare (proxied DNS) the country arrives in the CF-IPCountry header and nothing else is needed. Without a CDN the scheduled job `m/cron.d/70-geoip.php` downloads the free DB-IP country list (about 10 MB, monthly, https://db-ip.com, CC BY 4.0, credited in the footer) on the first cron run and every 35 days; the server needs outbound HTTPS. To load a file by hand: `php /opt/upward/bin/geoip-import.php dbip-country-lite-YYYY-MM.csv.gz`. `GEOIP_SOURCE_URL=off` switches the download off.
 

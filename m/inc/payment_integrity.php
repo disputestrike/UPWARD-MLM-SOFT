@@ -29,6 +29,46 @@ function paypal_capture_details(array $payload): array {
     ];
 }
 
+/* The merchant a PayPal order pays: purchase_units[0].payee.merchant_id of an order representation
+   (GET /v2/checkout/orders/{id}, or a capture reply asked for with "Prefer: return=representation"). '' when absent. */
+function paypal_order_payee_merchant(array $order): string {
+    return trim((string)($order['purchase_units'][0]['payee']['merchant_id'] ?? ''));
+}
+
+/* PayPal's default capture reply (Prefer: return=minimal) and some capture webhooks carry no payee. This completes
+   such a capture payload from the order PayPal itself returns for the same order id. Only the payee is taken, and only
+   when that order has the same id and lists the same capture. Anything else returns the payload unchanged, so
+   payment_capture_validate() still answers merchant_mismatch and the payment is parked for review. A payload that
+   already names a payee is never touched: a wrong merchant stays a wrong merchant. */
+function paypal_capture_with_order_payee(array $capturePayload, ?array $order): array {
+    $details = paypal_capture_details($capturePayload);
+    if ($details['merchant_id'] !== '' || $order === null) return $capturePayload;
+    if ($details['order_id'] === '' || !hash_equals($details['order_id'], (string)($order['id'] ?? ''))) return $capturePayload;
+    $merchant = paypal_order_payee_merchant($order);
+    if ($merchant === '' || $details['capture_id'] === '') return $capturePayload;
+    $listed = false;
+    foreach ((array)($order['purchase_units'][0]['payments']['captures'] ?? []) as $capture) {
+        if (is_array($capture) && hash_equals($details['capture_id'], (string)($capture['id'] ?? ''))) { $listed = true; break; }
+    }
+    if (!$listed) return $capturePayload;
+    $capturePayload['purchase_units'][0]['payee']['merchant_id'] = $merchant;
+    return $capturePayload;
+}
+
+/* The capture a PayPal refund belongs to. A refund webhook (PAYMENT.CAPTURE.REFUNDED) names it in
+   supplementary_data.related_ids when PayPal sends that block; the documented refund resource carries only its
+   links, where rel "up" is /v2/payments/captures/{capture id}. '' when neither is there. */
+function paypal_refund_capture_id(array $resource): string {
+    $related = trim((string)($resource['supplementary_data']['related_ids']['capture_id'] ?? ''));
+    if ($related !== '') return $related;
+    foreach ((array)($resource['links'] ?? []) as $link) {
+        if (!is_array($link) || strtolower((string)($link['rel'] ?? '')) !== 'up') continue;
+        $path = (string)parse_url((string)($link['href'] ?? ''), PHP_URL_PATH);
+        if (preg_match('#^/v2/payments/captures/([A-Za-z0-9_-]{8,80})$#', $path, $m)) return $m[1];
+    }
+    return '';
+}
+
 function paypal_webhook_capture_details(array $event): array {
     $resource = $event['resource'] ?? [];
     return [

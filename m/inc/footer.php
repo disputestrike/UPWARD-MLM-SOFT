@@ -37,7 +37,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
         <li><a href="/m/ingredients.php">Ingredients</a></li>
         <li><a href="/m/quality.php">Quality &amp; lab reports</a></li>
         <li><a href="/m/reviews.php">Customer reviews</a></li>
-        <li><a href="/m/account.php">Track my order</a></li>
+        <li><a href="/m/order-status.php">Track my order</a></li>
         <li><a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a></li>
       </ul></div>
       <div><h4>Shop by goal</h4><ul>
@@ -99,7 +99,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
 <div class="chat-panel" id="chatPanel" hidden role="dialog" aria-label="Chat with Upward">
   <div class="chat-head"><div><b>Questions? Ask us.</b><small>We reply within one business day.</small></div><button type="button" class="chat-x" id="chatX" aria-label="Close">&times;</button></div>
   <div class="chat-quick">
-    <a href="/m/quiz.php">Find my bottle</a><a href="/m/legal.php?doc=shipping">Shipping</a><a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a><a href="/m/account.php">Track my order</a><a href="/m/faq.php">FAQ</a>
+    <a href="/m/quiz.php">Find my bottle</a><a href="/m/legal.php?doc=shipping">Shipping</a><a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a><a href="/m/order-status.php">Track my order</a><a href="/m/faq.php">FAQ</a>
     <?php if ($__waNum !== ''): ?><a class="chat-wa" href="https://wa.me/<?= esc($__waNum) ?>" target="_blank" rel="noopener">WhatsApp us</a><?php endif; ?>
   </div>
   <form id="chatForm" class="chat-form" novalidate>

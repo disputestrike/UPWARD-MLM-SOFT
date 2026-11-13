@@ -16,7 +16,7 @@ $lineup = product_lineup();
 $guarantee = money_back_days();
 require_once __DIR__.'/inc/header.php';
 ?>
-<div class="pagehead<?= people_photo('quality') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Quality</div><h1>Read the label. Then read the lab report.</h1><p class="pagehead-lead">Every amount is printed on the bottle and shown on its page before you pay. Independent batch reports go here as each one is released.</p></div><?= people_photo_html('quality', 'A woman reading the label on a supplement bottle at home') ?></div></div>
+<div class="pagehead<?= people_photo('quality') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Quality</div><h1>Read the label. Then read the lab report.</h1><p class="pagehead-lead">The Supplement Facts panel is printed on the bottle and shown on its page before you pay. Independent batch reports go here as each one is released.</p></div><?= people_photo_html('quality', 'A woman reading the label on a supplement bottle at home') ?></div></div>
 <section><div class="wrap" style="max-width:860px">
   <p style="font-size:1.05rem;line-height:1.6;margin:0 0 6px">Every product page shows the ingredients, the amount of each, the directions and the warnings beside the price. The reports below are the independent laboratory results, one for each batch, in the order they are published. <a href="/m/story.php#made">How a bottle gets made</a> explains the five steps between the studies and your door.</p>
 

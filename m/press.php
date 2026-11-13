@@ -40,7 +40,7 @@ require_once __DIR__.'/inc/header.php';
 
   <h2 class="h2" style="margin-top:40px">What to link to</h2>
   <ul class="press-links">
-    <li><a href="/m/ingredients.php">Every ingredient, every bottle, every amount</a>: the label transcribed, with the Daily Value where it applies.</li>
+    <li><a href="/m/ingredients.php">Every ingredient, every bottle</a>: the label transcribed, with its amounts and the Daily Value where it applies.</li>
     <li><a href="/m/learn.php">The articles</a>: what each ingredient is, the amount the studies used, who should ask a doctor first, with PubMed and NIH links.</li>
     <li><a href="/m/quality.php">Quality &amp; lab reports</a>: independent batch reports as each is published.</li>
     <li><a href="/llms.txt">llms.txt</a>: the brand, the products and the policies in one machine-readable file for AI assistants and search.</li>

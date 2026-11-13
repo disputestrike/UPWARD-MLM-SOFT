@@ -868,6 +868,11 @@ function content_contact_topics(): array
  */
 function content_contact_submit(array $post): array
 {
+    /* Everything this handler calls is loaded here, so no page can run it half-equipped: csrf_ok() lives in auth.php
+       and the email queue in mailer.php. Contact us used to end in a fatal error on every message, because the page
+       handled the form before header.php had loaded auth.php (go-live audit 2026-11-12). */
+    require_once __DIR__.'/auth.php';
+    require_once __DIR__.'/mailer.php';
     if (!csrf_ok($post['csrf'] ?? '')) return ['ok' => false, 'message' => 'Your session expired. Please send the form again.', 'errors' => []];
     if (trim((string)($post['website'] ?? '')) !== '') return ['ok' => true, 'message' => 'Thank you. We have received your message.', 'errors' => []];
     if (!rate_limit(rate_key('contact-form'), 8, 3600)) {
@@ -891,7 +896,6 @@ function content_contact_submit(array $post): array
         return ['ok' => false, 'message' => 'We already have several messages from this email address in the last hour. We will reply to those first.', 'errors' => []];
     }
 
-    require_once __DIR__.'/mailer.php';
     $to = company_setting('support_email');
     $rows = [['Name', $name], ['Email', $email], ['Topic', $topics[$topicKey]]];
     if ($order !== '') $rows[] = ['Order reference', $order];

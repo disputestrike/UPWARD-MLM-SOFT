@@ -5,9 +5,13 @@ require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/bank_transfer.php';
 require_once __DIR__.'/inc/person_auth.php';
 $bp = business_current_person();
+$ref = strtoupper(trim((string)($_GET['ref'] ?? '')));
+/* Checkout creates no account, so a signed-out visitor following an order link goes to the order lookup (order number
+   plus the checkout email) with the number kept; that page also offers sign-in back to this order. Who may see an order
+   on THIS page is unchanged: the account that placed it, or an account whose verified email matches. */
+if (!$bp && !logged_in() && preg_match('/^[A-Z0-9-]{4,24}$/', $ref)) { header('Location: /m/order-status.php?o='.rawurlencode($ref)); exit; }
 if (!$bp) require_login('/m/account.php');
 $cu = current_user();
-$ref = strtoupper(trim((string)($_GET['ref'] ?? '')));
 
 $l = orders_db(); $order = null; $items = [];
 if ($ref && $l) {
@@ -21,7 +25,8 @@ $own = $order && (($custId !== '' && (string)$order['user_id'] === $custId)
     || ($partnerId !== '' && (string)$order['user_id'] === $partnerId));
 if (!$order || !$own) {
   require_once __DIR__.'/inc/header.php';
-  echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">We couldn\'t find that order on your account.</p><a class="btn" href="/m/account.php">Back to account</a></div></section>';
+  $lookup = preg_match('/^[A-Z0-9-]{4,24}$/', $ref) ? '/m/order-status.php?o='.rawurlencode($ref) : '/m/order-status.php';   /* an order placed as a guest: order number plus checkout email */
+  echo '<section><div class="wrap empty"><h3>Order not found</h3><p style="margin:.6rem 0 1.2rem">We couldn\'t find that order on your account.</p><a class="btn" href="/m/account.php">Back to account</a> <a class="btn btn-out" href="'.esc($lookup).'">Find it by order number and email</a></div></section>';
   require_once __DIR__.'/inc/footer.php'; exit;
 }
 $q = mysqli_query($l, "select * from m_order_items where order_id=".(int)$order['id']); while ($r = mysqli_fetch_assoc($q)) $items[] = $r;
@@ -40,13 +45,7 @@ elseif ($status === 'shipped') $idx = 2;
 elseif ($status === 'delivered') $idx = 3;
 elseif ($status === 'reserved') $idx = 0;
 
-/* carrier tracking link */
-function track_url($carrier, $num){ $c=strtolower(trim($carrier)); $n=rawurlencode($num);
-  if(strpos($c,'usps')!==false) return "https://tools.usps.com/go/TrackConfirmAction?tLabels=$n";
-  if(strpos($c,'ups')!==false)  return "https://www.ups.com/track?tracknum=$n";
-  if(strpos($c,'fedex')!==false) return "https://www.fedex.com/fedextrack/?trknbr=$n";
-  if(strpos($c,'dhl')!==false)  return "https://www.dhl.com/us-en/home/tracking.html?tracking-id=$n";
-  return "https://www.google.com/search?q=".rawurlencode($carrier.' tracking '.$num); }
+/* carrier tracking link: order_carrier_track_url() in inc/order_mail.php, shared with the shipped email and the guest status page */
 $when = !empty($order['created_at']) ? date('M j, Y', strtotime($order['created_at'])) : '';
 require_once __DIR__.'/inc/header.php';
 ?>
@@ -98,7 +97,7 @@ require_once __DIR__.'/inc/header.php';
       <h3 style="font-family:var(--font);margin-bottom:.6rem">Tracking</h3>
       <div class="ord-row"><span>Carrier</span><b><?= esc($order['carrier'] ?: '—') ?></b></div>
       <div class="ord-row"><span>Tracking number</span><b><?= esc($order['tracking_number']) ?></b></div>
-      <div style="margin-top:.9rem"><a class="btn btn-teal" href="<?= esc(track_url($order['carrier'],$order['tracking_number'])) ?>" target="_blank" rel="noopener">Track shipment &#8599;</a></div>
+      <div style="margin-top:.9rem"><a class="btn btn-teal" href="<?= esc(order_carrier_track_url((string)$order['carrier'], (string)$order['tracking_number'])) ?>" target="_blank" rel="noopener">Track shipment &#8599;</a></div>
     </div>
   <?php elseif (!$cancelled): ?>
     <div class="ord-panel" style="color:var(--muted)">A tracking number will appear here as soon as your order ships — we'll email it to you too.</div>

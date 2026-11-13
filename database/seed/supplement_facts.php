@@ -9,6 +9,11 @@ declare(strict_types=1);
  * rows: n = name as printed, a = amount per serving, dv = % Daily Value ('' = "Daily Value not established"),
  *       note = the standardisation line under the name, parts = what a blend consists of, hr = the thick rule
  *       that separates nutrients with a Daily Value from the rest. Keys in 'highlights' point into ingredients.php.
+ *
+ * program: set only on a bottle whose label gives a short program instead of a daily serving. max_days = the most
+ *       days in a row the label allows, wait = how long the label says to wait before repeating, take = the label's
+ *       dose for the program. The site reads it through product_program() (m/inc/facts.php): such a bottle is sold
+ *       one-time only, with no per-day price, no days of supply and no Smartship.
  */
 
 $SIX_USE = 'Adults take two capsules daily, preferably with a meal, or as directed by a qualified healthcare professional.';
@@ -163,6 +168,7 @@ return [
   'with' => 'With cascara sagrada, flaxseed and aloe vera',
   'benefits' => ['Herbal cleansing program', 'Supports intestinal cleansing', 'Supports weight loss as part of a diet and exercise program'],
   'use' => 'For occasional use only: 1 to 2 capsules taken at bedtime with 8 ounces of water, or as directed by a healthcare professional. Take for no more than 7 days continuously. Short-term cleansing program: 1 to 2 capsules taken at bedtime with 8 ounces of water for up to 7 days, or as directed by a healthcare professional. Do not repeat the cleansing program for at least 6 to 8 weeks.',
+  'program' => ['max_days' => 7, 'wait' => '6 to 8 weeks', 'take' => '1 to 2 capsules at bedtime with 8 ounces of water'],
   'caution' => 'Do not exceed recommended dose. This product contains cascara sagrada, rhubarb, buckthorn bark, and senna leaves. This product should be consumed with at least a full glass of liquid. Consuming this product without enough liquid may cause choking. Do not consume this product if you have difficulty in swallowing. This product is not intended for pregnant or nursing mothers or children under the age of 18. Do not use this product if you have abdominal pain, diarrhea or loose stools. Rectal bleeding, abdominal cramping, and/or failure to have a bowel movement after the use of a laxative formula may be an indication of a more serious condition. Should this occur, or if you have a known medical condition and are taking medication, consult your physician prior to taking this or any dietary supplement. '.$VITA_FACILITY,
   'seals' => $VITA_SEALS, 'for' => $FOR,
   'highlights' => ['cascara-sagrada', 'psyllium', 'fennel', 'ginger', 'acidophilus'],

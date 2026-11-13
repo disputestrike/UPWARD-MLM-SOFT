@@ -13,8 +13,9 @@ $o .= "## Products\n\n";
 foreach (product_lineup() as $e) {
     $f = supplement_facts($e['sku']); $p = $live[$e['sku']] ?? null; if (!$f) continue;
     $u = $p ? price_unit($p, 'retail') : null;
+    $g = product_program($f);   /* a bottle whose label sets a short program: its line gives the limit, not a count of servings */
     $doses = []; foreach (product_highlights($e['sku'], 3) as $hl) { $a = ingredient_amount_in($e['sku'], $hl['key']); if ($a !== '') $doses[] = $hl['name'].' '.$a; }
-    $o .= '- ['.$f['name'].']('.$base.($p ? '/m/product.php?id='.(int)$p['product_id'] : '/m/shop.php').'): '.$f['line'].'. '.$f['with'].'.'.($doses ? ' Headline doses per serving: '.implode(', ', $doses).'.' : '').' '.$f['count'].', '.(int)$f['servings'].' servings.'.($u ? ' Price: '.money_in($u['local'], $u['currency']).'.' : '')."\n";
+    $o .= '- ['.$f['name'].']('.$base.($p ? '/m/product.php?id='.(int)$p['product_id'] : '/m/shop.php').'): '.$f['line'].'. '.$f['with'].'.'.($doses ? ' Headline doses per serving: '.implode(', ', $doses).'.' : '').' '.$f['count'].($g ? '. '.program_rule($g) : ', '.(int)$f['servings'].' servings.').($u ? ' Price: '.money_in($u['local'], $u['currency']).'.' : '')."\n";
     if ($full) {
         $o .= "  - Label claims: ".implode('; ', $f['claims'])." (structure/function statements).\n";
         $o .= "  - Supplement Facts, per ".$f['serving'].": ";

@@ -34,21 +34,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['act'] ?? '') === 'status')
       $db = db();
       $result = $db ? order_fulfillment_update($db, $oid, $ns, $car, $tn, admin_operator_id() ?: 'legacy-admin') : ['ok'=>false,'message'=>'Database unavailable.'];
       $msg = (string)$result['message']; $msgOk = !empty($result['ok']);
-      if (!empty($result['ok']) && !empty($result['status_changed']) && $ns==='delivered' && !empty($result['order']['ref']) && function_exists('notify_order_delivered')) {
-        if (notify_order_delivered($db, (string)$result['order']['ref'])) $msg .= ' Delivery email queued.';
-      }
-      if (!empty($result['ok']) && !empty($result['status_changed']) && $ns==='shipped') {
-        @include_once __DIR__.'/../inc/mailer.php';
-        if (function_exists('mail_enqueue') && function_exists('email_layout')) {
-          $od = $result['order'] ?? null;
-          if ($od && filter_var($od['email'], FILTER_VALIDATE_EMAIL)) {
-            $u = function_exists('app_url') ? app_url() : '';
-            $body = '<p>Great news'.($od['name'] ? (', '.esc(explode(' ', $od['name'])[0])) : '').' - your Upward order <b>'.esc($od['ref']).'</b> is on its way.</p><p style="margin:10px 0"><b>Carrier:</b> '.esc($car).'<br><b>Tracking:</b> '.esc($tn).'</p>';
-            $html = email_layout('Your order shipped', $body, ['label'=>'Track your order','url'=>$u.'/m/order.php?ref='.rawurlencode($od['ref'])]);
-            @mail_enqueue($od['email'], $od['name'], 'shipping', 'Your Upward order '.$od['ref'].' has shipped', $html, 'ship:'.$od['ref'].':'.substr(md5($tn),0,6));
-            $msg .= ' Shipping email queued.';
-          }
-        }
+      /* A shipped or delivered order is reported by one function, the same one the Warehouse page uses
+         (order_shipment_recorded in m/inc/order_mail.php): it emails the customer and moves the warehouse stage to match. */
+      if (!empty($result['ok']) && !empty($result['status_changed']) && ($ns==='shipped' || $ns==='delivered') && !empty($result['order']['ref'])) {
+        $told = order_shipment_recorded($db, (string)$result['order']['ref'], $ns, admin_operator_id() ?: 'legacy-admin');
+        if (!empty($told['emailed'])) $msg .= $ns==='shipped' ? ' Shipping email queued.' : ' Delivery email queued.';
       }
     }
   } else { $msg = 'Session expired - please retry.'; $msgOk = false; }

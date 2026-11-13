@@ -9,6 +9,9 @@ declare(strict_types=1);
  * surrounding transaction.
  */
 
+/* Command line only. Where the web root is the whole repository, a browser request must never run this. */
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
+
 mysqli_report(MYSQLI_REPORT_OFF);
 
 function migration_env_first(string ...$names): string {

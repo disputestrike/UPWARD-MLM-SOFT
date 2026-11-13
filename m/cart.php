@@ -28,6 +28,7 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
 <?php } else { ?>
   <div class="cart-grid" style="display:grid;grid-template-columns:1.7fr .9fr;gap:34px;align-items:start">
     <div>
+      <?php if (($__oneTimeNote = smartship_bag_note()) !== ''): /* a line changed from Smartship to one-time (a short-program bottle) says so once */ ?><div class="ship-bar" style="background:var(--paper)"><?= esc($__oneTimeNote) ?></div><?php endif; ?>
       <?php if($memberPricing): ?><div class="ship-bar" style="background:var(--paper)">Brand Partner pricing: you pay the member price<?= pricing_discount_percent('member_online') > 0 ? ' less '.esc(number_format(pricing_discount_percent('member_online'), 0)).'% for ordering online' : '' ?>.</div><?php endif; ?>
       <?php if($freeShippingThreshold !== null && $freeShippingThreshold > 0 && $net < $freeShippingThreshold): ?><div class="ship-bar">You're <b><?= $m($freeShippingThreshold-$net) ?></b> from free shipping<div class="track"><div class="fill" style="width:<?= min(100,(int)round($net/$freeShippingThreshold*100)) ?>%"></div></div></div>
       <?php elseif($freeShippingThreshold !== null && $freeShippingThreshold > 0): ?><div class="ship-bar">You've unlocked <b>free shipping</b><div class="track"><div class="fill" style="width:100%"></div></div></div><?php endif; ?>

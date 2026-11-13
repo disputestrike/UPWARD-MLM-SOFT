@@ -25,6 +25,7 @@ foreach (facts_all() as $sku => $f) {
     foreach ($f['rows'] as $r) {
         if (!empty($r['hr'])) continue;
         $e = ingredient_find((string)$r['n']);
+        if ($e && !empty($r['parts']) && blend_lists($r, $e['key'])) $e = null;   /* an ingredient listed inside a blend never takes the blend's total as its amount; it is shown below as "in the ... blend" */
         if ($e) { $amounts[$e['key']][$sku] = [(string)$r['a'], (string)($r['dv'] ?? '')]; $printed[$e['key']] = $printed[$e['key']] ?? (string)$r['n']; }
         if (!empty($r['parts'])) foreach (preg_split('/,\s*(?![^()]*\))/', rtrim((string)$r['parts'], '.')) as $part) {
             $part = preg_replace('/^and\s+/i', '', trim($part)); $pe = ingredient_find($part);

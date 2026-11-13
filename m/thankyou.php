@@ -75,7 +75,9 @@ require_once __DIR__.'/inc/header.php';
     <div class="line"><span>Shipping</span><b><?= (float)$order['shipping']==0?'FREE':esc($fmt($order['shipping'])) ?></b></div>
     <?php if ((float)($order['tax'] ?? 0) > 0): ?><div class="line"><span><?= esc(notify_tax_label($order)) ?></span><b><?= esc($fmt($order['tax'])) ?></b></div><?php endif; ?>
     <div class="tot"><span>Total</span><span><?= esc($fmt($order['total'])) ?></span></div>
-    <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:1rem" href="/m/account.php">View in my account</a>
+    <?php $tyGuest = !$cu && !(function_exists('business_current_person') && business_current_person());   /* checkout creates no account: a guest gets the signed order-status link, not account links */ ?>
+    <?php if ($tyGuest): ?><a class="btn btn-out" style="width:100%;justify-content:center;margin-top:1rem" href="<?= esc(order_status_url((string)$order['ref'])) ?>">Track this order</a>
+    <?php else: ?><a class="btn btn-out" style="width:100%;justify-content:center;margin-top:1rem" href="/m/account.php">View in my account</a><?php endif; ?>
   </div>
   <div style="border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:16px">
     <h3 style="font-size:1.05rem;margin-bottom:.3rem">Know someone who might like Upward?</h3>
@@ -94,7 +96,7 @@ require_once __DIR__.'/inc/header.php';
       <div class="cta2" style="margin-top:.4rem">
         <?php $firstPid = (int)($items[0]['product_id'] ?? 0); ?>
         <a class="btn btn-out" href="<?= $firstPid ? '/m/review.php?id='.$firstPid : '/m/account.php' ?>">Leave a review</a>
-        <?php if (subscriptions_enabled()): ?><a class="btn btn-teal" href="/m/subscription.php">Manage subscriptions</a><?php endif; ?>
+        <?php if (subscriptions_enabled() && (!$tyGuest || !empty($order['is_subscription']))): ?><a class="btn btn-teal" href="/m/subscription.php">Manage subscriptions</a><?php endif; ?>
       </div>
     </div>
     <?= render_post_purchase($order) ?>

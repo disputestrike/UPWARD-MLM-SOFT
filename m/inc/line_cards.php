@@ -5,8 +5,8 @@
  * product section on the home page, so these cards moved to the shop's all-products view, unchanged in content.
  */
 
-/* The live bottles in lineup order, flagship first, with the per-day price from the label's servings.
-   Returns [$live, $minDay, $anyComingSoon]. */
+/* The live bottles in lineup order, flagship first, with the per-day price from the label's servings (none for a bottle
+   whose label sets a short program: product_program()). Returns [$live, $minDay, $anyComingSoon]. */
 function line_live_bottles(array $cards): array
 {
     $live = []; $minDay = 0.0; $anyComingSoon = false;
@@ -14,7 +14,7 @@ function line_live_bottles(array $cards): array
         if (!is_array($c['row'])) { $anyComingSoon = true; continue; }
         $sku = facts_sku($c['row']); $f = $sku !== '' ? supplement_facts($sku) : null;
         $u = price_unit($c['row'], price_channel_current());
-        $perDay = ($f && (int)$f['servings'] > 0 && $u['local'] > 0) ? $u['local'] / (int)$f['servings'] : 0.0;
+        $perDay = ($f && !product_program($f) && (int)$f['servings'] > 0 && $u['local'] > 0) ? $u['local'] / (int)$f['servings'] : 0.0;
         if ($perDay > 0 && ($minDay === 0.0 || $perDay < $minDay)) $minDay = $perDay;
         $live[] = ['row' => $c['row'], 'entry' => $c['entry'], 'sku' => $sku, 'facts' => $f, 'unit' => $u, 'perDay' => $perDay];
     }
@@ -22,9 +22,12 @@ function line_live_bottles(array $cards): array
     return [$live, $minDay, $anyComingSoon];
 }
 
-/* "15-day supply" from the label's servings (one serving a day); '' when unknown. */
+/* "15-day supply" from the label's servings (one serving a day); '' when unknown. A bottle whose label sets a short
+   program is not a supply of days: it shows the program instead ("program of up to 7 days"). */
 function line_supply_days(?array $f): string
 {
+    $g = product_program($f);
+    if ($g) return program_supply($g);
     $s = (int)($f['servings'] ?? 0);
     return $s > 0 ? $s.'-day supply' : '';
 }

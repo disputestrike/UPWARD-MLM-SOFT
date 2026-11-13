@@ -58,10 +58,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $want = quiz_outcome_phrase($answers['outcome']);
   $echo = 'You told us '.quiz_problems()[$answers['goal']]['echo'].quiz_detail_clause($answers['goal'], $answers['detail']).'.'
         .($want !== '' ? ' In 30 days you want '.$want.'.' : '').' One bottle is built for exactly that.';
+  /* a bottle whose label sets a short program is not a thirty-day routine: the line gives the problem and the label's schedule */
+  if (!empty($rec['program'])) $echo = 'You told us '.quiz_problems()[$answers['goal']]['echo'].'. One bottle is built for that, as a short program. '.program_rule($rec['program']);
   /* one card builder for both bottles: picture, price, per-day price, label claims, printed doses, the reason, the links */
   $card = static function (array $p, string $why) use ($rec): array {
     $id = (int)$p['product_id']; $sku = facts_sku($p); $f = $sku !== '' ? supplement_facts($sku) : null;
-    $doses = []; if ($f) foreach (product_highlights($sku, 3) as $h) { $amt = ingredient_amount_in($sku, $h['key']); $doses[] = [$h['name'], $amt !== '' ? $amt : 'in the blend']; }
+    $doses = $f ? product_doses($sku, 3) : [];
     $entry = product_lineup_entry($p); $slug = (string)($entry['slug'] ?? '');
     $facts = $slug !== '' && is_file(__DIR__.'/assets/products/'.$slug.'-facts.jpg') ? '/m/assets/products/'.$slug.'-facts.jpg' : '';
     return ['id'=>$id, 'name'=>$p['product_name'], 'price'=>money($p['price']),
@@ -70,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'why'=>$why, 'url'=>'/m/product.php?id='.$id, 'add'=>'/m/add.php?id='.$id];
   };
 
-  $payload = ['ok'=>true, 'goal'=>$rec['goal'], 'label'=>$rec['label'], 'echo'=>$echo, 'objection'=>$answers['objection'],
+  $payload = ['ok'=>true, 'goal'=>$rec['goal'], 'label'=>$rec['label'], 'echo'=>$echo, 'program'=>!empty($rec['program']), 'objection'=>$answers['objection'],
               'code'=>$offer ? strtoupper((string)$offer['code']) : '', 'percent'=>$offer ? (int)$offer['value'] : 0,
               'objection_h'=>$objection[0], 'objection_p'=>$objection[1], 'saving'=>$rec['saving'], 'money_back'=>$rec['money_back'],
               'learn'=>$rec['learn'] ? ['title'=>$rec['learn']['title'], 'url'=>learn_url($rec['learn']['slug'])] : null,
@@ -332,7 +334,7 @@ $countQ = count($questions);
     var res = document.getElementById('quizResult');
     res.hidden = false;
 
-    text('qrTitle', 'Your ' + (d.label || 'wellness') + ' routine');
+    text('qrTitle', 'Your ' + (d.label || 'wellness') + (d.program ? ' match' : ' routine'));   /* a short program is not a routine */
     text('qrEcho', d.echo);
 
     /* both bottles through one renderer, so the pair card is as complete as the first */
@@ -363,7 +365,7 @@ $countQ = count($questions);
     if(d.objection_h){ obj.hidden=false; text('qrObjH', d.objection_h); text('qrObjP', d.objection_p); } else { obj.hidden=true; }
 
     var add = document.getElementById('qrAdd');
-    if(d.addIds){ add.href = '/m/add.php?ids=' + d.addIds; add.hidden = false; add.textContent = d.pair ? 'Add both to bag' : 'Add my routine to bag'; }
+    if(d.addIds){ add.href = '/m/add.php?ids=' + d.addIds; add.hidden = false; add.textContent = d.pair ? 'Add both to bag' : (d.program ? 'Add to bag' : 'Add my routine to bag'); }
     else { add.hidden = true; }
     var learn = document.getElementById('qrLearn');
     if(d.learn){ learn.hidden=false; learn.href=d.learn.url; learn.textContent='Read: ' + d.learn.title; } else { learn.hidden=true; }

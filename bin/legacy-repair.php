@@ -12,6 +12,7 @@ declare(strict_types=1);
  *   php bin/legacy-repair.php [--dry-run]
  */
 
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 $root = is_file(__DIR__.'/../m/inc/lib.php') ? (string)realpath(__DIR__.'/..') : '/var/www/html';
 require_once $root.'/m/inc/lib.php';
 require_once $root.'/m/inc/network.php';

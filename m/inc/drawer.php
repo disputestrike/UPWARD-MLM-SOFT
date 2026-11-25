@@ -41,7 +41,7 @@ function cart_drawer_html(): string
     }
     $h .= '<div class="bag-lines">';
     foreach ($items as $it) {
-        $p = $products[(int)$it['product_id']]; $img = pimg($p); $name = (string)$p['product_name'];
+        $p = $products[(int)$it['product_id']]; $img = pphoto($p); /* the same picture as the shop and the product page (pimg alone is blank, or the old label, for the nine bottles) */ $name = (string)$p['product_name'];
         $h .= '<div class="bag-line"><a class="bag-pic" href="/m/product.php?id='.(int)$p['product_id'].'">'.($img !== '' ? '<img src="'.esc($img).'" alt="">' : '').'</a>'
             .'<div class="bag-main"><a href="/m/product.php?id='.(int)$p['product_id'].'"><b>'.esc($name).'</b></a><span>'.$m($it['price']).' each'.(!empty($it['sub']) ? ' &middot; Smartship' : '').(!empty($it['is_pack']) ? ' &middot; Pack' : '').'</span>'.bag_qty_control($it, $name).(function_exists('bag_stock_note') ? bag_stock_note($p, (int)$it['qty']) : '').'</div>'
             .'<div class="bag-right"><b>'.$m($it['line']).'</b><a href="/m/add.php?remove='.(int)$p['product_id'].'&amp;t='.esc(csrf_token()).'" class="bag-rm" data-bag-remove="'.(int)$p['product_id'].'" aria-label="Remove '.esc($name).'">Remove</a></div></div>';

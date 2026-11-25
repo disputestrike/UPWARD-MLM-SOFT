@@ -48,6 +48,16 @@ Header always set Content-Security-Policy-Report-Only "default-src 'self'; scrip
 LimitRequestBody 10485760
 # === MAXTRA SECURITY END ===
 
+# Browser caching for pictures, styles, scripts and fonts. The code adds ?v=<file time> to these addresses, so a
+# stamped address never changes its content and a browser may keep it for a year; a changed file gets a new address.
+# An address without the stamp is kept for an hour. Pages (PHP) are not matched and keep their own no-store header.
+<IfModule mod_headers.c>
+<FilesMatch "\.(css|js|jpe?g|png|webp|gif|svg|ico|woff2?)$">
+Header set Cache-Control "public, max-age=31536000, immutable" "expr=%{QUERY_STRING} =~ /(^|&)v=[0-9]+/"
+Header set Cache-Control "public, max-age=3600" "expr=%{QUERY_STRING} !~ /(^|&)v=[0-9]+/"
+</FilesMatch>
+</IfModule>
+
 # Branded error pages (the application answers these; nothing about the server is shown)
 ErrorDocument 404 /m/404.php
 ErrorDocument 403 /m/404.php

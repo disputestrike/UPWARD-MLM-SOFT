@@ -9,7 +9,7 @@ require_once __DIR__.'/inc/auth.php';
 require_once __DIR__.'/inc/reviews.php';
 if(!isset($GOAL_LABELS[$goal])) $goal='';
 $PTITLE = $q!=='' ? 'Search: '.$q : ($goal!=='' ? $GOAL_LABELS[$goal].' Supplements' : 'Shop Upward Supplements');
-$PDESC = "Shop Upward supplements by goal: blood pressure, blood sugar, heart, antioxidant, urinary, men's vitality, cleanse, daily nutrition and energy.".(money_back_line() === '' ? '' : ' 30-day money-back guarantee.');
+$PDESC = "Shop Upward supplements by goal: blood pressure, blood sugar, heart, antioxidant, urinary, men's vitality, cleanse, daily nutrition and energy.".(money_back_line() === '' ? '' : ' '.ucfirst(money_back_line()).' on every product.');
 $all = products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by price desc ");
 /* The launch line first in its set order, then packs, then anything else (dearest first). */
 $lineupOrder = array_flip(array_map(static fn($e) => strtolower($e['name']), product_lineup()));

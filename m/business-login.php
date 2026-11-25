@@ -15,8 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif ($setup && $setup['email'] !== '') $setupSent = business_setup_send($setup['member_id']);
     else $error = 'We could not send a setup link for that account. Please contact support.';
   }
-  elseif (!rate_limit(rate_key('business-login'), 12, 900)) $error = 'Too many attempts. Please wait before retrying.';
   else {
+    /* the sign-in limits live in business_login(): wrong attempts only, per address and per member on that address */
     [$ok,$message] = business_login($login, (string)($_POST['password'] ?? ''));
     if ($ok) { header('Location: /m/distributor.php'); exit; }
     /* A member carried over from the original system who has not set a new password yet gets

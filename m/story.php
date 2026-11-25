@@ -44,7 +44,7 @@ if ($story): ?>
     <li><b>If it is not on the label, it is not in the ad.</b> The amount we print is the amount we say. No "proprietary blend" where it matters, no claim the label does not carry.</li>
     <li><b>One bottle, one job.</b> One focused formula that does its job, built around clinically studied ingredients, instead of a stack that does a little of everything.</li>
     <li><b>Proof before promise.</b> The amounts the research used, the study links on every ingredient page, the lab report when it is published, and the guarantee underneath.</li>
-    <li><b>Feel it, or we refund it.</b> <?= money_back_days() > 0 ? (int)money_back_days().'-day money-back guarantee' : 'A money-back guarantee' ?> on your first bottle, no questions asked.</li>
+    <li><b>Feel it, or we refund it.</b> <?= money_back_line() !== '' ? esc(ucfirst(money_back_line())) : 'A money-back guarantee' ?> on every product, counted from delivery.</li>
     <?php if (function_exists('mlm_shown') && mlm_shown()): ?><li><b>People, not celebrities.</b> The people who recommend Upward take it themselves and earn when they share it. Their terms are published, and so is the income disclosure.</li><?php else: ?><li><b>People, not celebrities.</b> Upward is recommended by people who take it themselves, not by paid celebrities.</li><?php endif; ?>
     <li><b>One standard, every country.</b> The same bottle, the same label and the same price in your own currency, wherever you are.</li>
   </ol>

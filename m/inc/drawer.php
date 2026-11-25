@@ -4,6 +4,20 @@
 require_once __DIR__.'/orders.php';
 require_once __DIR__.'/offers.php';
 
+/* The quantity control of one bag line, shared by the drawer and the bag page: one fewer, the quantity, one more. Each
+   button is a link to add.php?set= with the session token, so it works without scripts (the bag page reloads) and inside
+   the drawer (the drawer reloads itself). The server holds the limits (1 to 20; a pack stays at one). Buttons are 44px
+   to tap (go-live audit 2026-11-12, #75 #132). */
+function bag_qty_control(array $item, string $name): string
+{
+    $id = (int)$item['product_id']; $qty = (int)$item['qty'];
+    if (!empty($item['is_pack'])) return '<span class="bag-qty-fixed">Qty 1</span>';
+    $link = static fn(int $to): string => '/m/add.php?set='.$id.'&amp;qty='.$to.'&amp;t='.esc(csrf_token());
+    $less = $qty > 1 ? '<a class="bag-step" href="'.$link($qty - 1).'" aria-label="One fewer '.esc($name).'">&minus;</a>' : '<span class="bag-step is-off" aria-hidden="true">&minus;</span>';
+    $more = $qty < 20 ? '<a class="bag-step" href="'.$link($qty + 1).'" aria-label="One more '.esc($name).'">+</a>' : '<span class="bag-step is-off" aria-hidden="true">+</span>';
+    return '<span class="bag-qty" role="group" aria-label="Quantity of '.esc($name).'">'.$less.'<b aria-live="polite">Qty '.$qty.'</b>'.$more.'</span>';
+}
+
 function cart_drawer_html(): string
 {
     $t = cart_compute();
@@ -12,32 +26,29 @@ function cart_drawer_html(): string
     $products = [];
     foreach ($t['items'] as $it) { $p = product((int)$it['product_id']); if ($p) $products[(int)$it['product_id']] = $p; }
     $items = array_values(array_filter($t['items'], static fn($it) => isset($products[(int)$it['product_id']])));
-    $net = (float)$t['subtotal'] - (float)$t['savings'] - (float)($t['qty_savings'] ?? 0);
-    $country = country_current();
-    $free = function_exists('pricing_free_shipping_threshold') ? pricing_free_shipping_threshold($country) : null;
     $count = 0; foreach ($items as $it) $count += (int)$it['qty'];
     $h = '<div class="bag-head"><b>Your bag</b><span>'.$count.' item'.($count === 1 ? '' : 's').'</span><button type="button" class="bag-x" id="bagX" aria-label="Close">&times;</button></div>';
     if (!$items) {
         return $h.'<div class="bag-empty"><p>Your bag is empty.</p><a class="btn" href="/m/quiz.php">Find your bottle in 60 seconds</a><a class="textlink" href="/m/shop.php">Shop the line &rarr;</a></div>';
     }
-    if ($free !== null && $free > 0) {
-        $pct = max(0, min(100, (int)round($net / $free * 100)));
-        $h .= '<div class="bag-ship">'.($net < $free ? 'You are <b>'.$m($free - $net).'</b> from free shipping' : 'You have <b>free shipping</b>').'<div class="bag-track"><i style="width:'.$pct.'%"></i></div></div>';
+    /* a line that was asked for on Smartship and is in the bag one-time says so once */
+    $note = function_exists('smartship_bag_note') ? smartship_bag_note() : '';
+    if ($note !== '') $h .= '<p class="bag-save" role="status">'.esc($note).'</p>';
+    /* free shipping is measured on what is paid for the products after every saving and code: cart_compute()'s figure */
+    $ship = function_exists('free_shipping_progress') ? free_shipping_progress($t) : null;
+    if ($ship) {
+        $h .= '<div class="bag-ship">'.($ship['free'] ? 'You have <b>free shipping</b>' : 'You are <b>'.$m($ship['short']).'</b> from free shipping').'<div class="bag-track"><i style="width:'.(int)$ship['pct'].'%"></i></div></div>';
     }
     $h .= '<div class="bag-lines">';
     foreach ($items as $it) {
-        $p = $products[(int)$it['product_id']]; $img = pimg($p);
+        $p = $products[(int)$it['product_id']]; $img = pimg($p); $name = (string)$p['product_name'];
         $h .= '<div class="bag-line"><a class="bag-pic" href="/m/product.php?id='.(int)$p['product_id'].'">'.($img !== '' ? '<img src="'.esc($img).'" alt="">' : '').'</a>'
-            .'<div class="bag-main"><a href="/m/product.php?id='.(int)$p['product_id'].'"><b>'.esc((string)$p['product_name']).'</b></a><span>Qty '.(int)$it['qty'].' &middot; '.$m($it['price']).' each'.(!empty($it['sub']) ? ' &middot; Smartship' : '').(!empty($it['is_pack']) ? ' &middot; Pack' : '').'</span></div>'
-            .'<div class="bag-right"><b>'.$m($it['line']).'</b><a href="/m/add.php?remove='.(int)$p['product_id'].'&amp;t='.esc(csrf_token()).'" class="bag-rm" data-bag-remove="'.(int)$p['product_id'].'" aria-label="Remove '.esc((string)$p['product_name']).'">Remove</a></div></div>';
+            .'<div class="bag-main"><a href="/m/product.php?id='.(int)$p['product_id'].'"><b>'.esc($name).'</b></a><span>'.$m($it['price']).' each'.(!empty($it['sub']) ? ' &middot; Smartship' : '').(!empty($it['is_pack']) ? ' &middot; Pack' : '').'</span>'.bag_qty_control($it, $name).(function_exists('bag_stock_note') ? bag_stock_note($p, (int)$it['qty']) : '').'</div>'
+            .'<div class="bag-right"><b>'.$m($it['line']).'</b><a href="/m/add.php?remove='.(int)$p['product_id'].'&amp;t='.esc(csrf_token()).'" class="bag-rm" data-bag-remove="'.(int)$p['product_id'].'" aria-label="Remove '.esc($name).'">Remove</a></div></div>';
     }
     $h .= '</div>';
-    if (function_exists('routine_next') && !pricing_is_member_channel(price_channel_current())) {
-        $ru = 0; foreach ($items as $it) { if (empty($it['is_pack']) && empty($it['sub'])) $ru += (int)$it['qty']; }
-        $rn = routine_next($ru);
-        if ($ru >= 1 && $rn) $h .= '<p class="bag-save">Add '.(int)$rn['need'].' more bottle'.((int)$rn['need'] === 1 ? '' : 's').' and save '.(int)$rn['discount_pct'].'% on everything in your bag.</p>';
-        elseif ($ru >= 1 && routine_pct($ru) > 0) $h .= '<p class="bag-save">Your '.(int)routine_pct($ru).'% routine saving is on.</p>';
-    }
+    $nudge = function_exists('routine_nudge') ? routine_nudge($t) : '';
+    if ($nudge !== '') $h .= '<p class="bag-save">'.esc($nudge).'</p>';
     /* one upsell: the first bottle people pair with what is in the bag */
     $up = function_exists('cart_upsells') ? array_slice((array)cart_upsells(array_map('intval', array_column($items, 'product_id'))), 0, 1) : [];
     if ($up) {
@@ -45,9 +56,11 @@ function cart_drawer_html(): string
         $h .= '<div class="bag-up"><span class="eyebrow">People pair it with</span><div class="bag-up-row"><img src="'.esc(pphoto($u)).'" alt=""><div><b>'.esc((string)$u['product_name']).'</b><span>'.esc(money_in($uu['local'], $uu['currency'])).'</span></div><a class="btn btn-out" href="/m/add.php?id='.(int)$u['product_id'].'" data-bag-add="1">Add</a></div></div>';
     }
     $h .= '<div class="bag-tot"><div><span>Subtotal</span><b>'.$m($t['subtotal']).'</b></div>'
-        .((float)$t['savings'] > 0 ? '<div class="is-save"><span>Smartship savings</span><b>&minus;'.$m($t['savings']).'</b></div>' : '')
-        .((float)($t['qty_savings'] ?? 0) > 0 ? '<div class="is-save"><span>Savings</span><b>&minus;'.$m($t['qty_savings']).'</b></div>' : '')
-        .((float)$t['discount'] > 0 ? '<div class="is-save"><span>Discount</span><b>&minus;'.$m($t['discount']).'</b></div>' : '')
+        .((float)$t['savings'] > 0 ? '<div class="is-save"><span>Smartship saving</span><b>&minus;'.$m($t['savings']).'</b></div>' : '')
+        .((float)($t['qty_savings'] ?? 0) > 0 ? '<div class="is-save"><span>Mix &amp; save</span><b>&minus;'.$m($t['qty_savings']).'</b></div>' : '')
+        .((float)$t['discount'] > 0 ? '<div class="is-save"><span>Discount'.((string)$t['code'] !== '' ? ' ('.esc((string)$t['code']).')' : '').'</span><b>&minus;'.$m($t['discount']).'</b></div>' : '')
+        .'<div><span>Shipping'.(!empty($t['shipping_estimated']) ? ' (estimate)' : '').'</span><b>'.((float)$t['shipping'] <= 0 ? 'FREE' : $m($t['shipping'])).'</b></div>'
+        .((float)$t['tax'] > 0 ? '<div><span>'.esc((string)$t['tax_label']).'</span><b>'.$m($t['tax']).'</b></div>' : '')
         .'<div class="is-total"><span>Total</span><b>'.$m($t['total']).'</b></div>'
         .'<small>'.(!empty($t['shipping_estimated']) ? 'Delivery is priced from your address at checkout. ' : '').(money_back_line() !== '' ? esc(ucfirst(money_back_line())).'.' : '').'</small></div>'
         .'<div class="bag-acts"><a class="btn" href="/m/checkout.php">Checkout</a><a class="textlink" href="/m/cart.php">View the bag &rarr;</a></div>';

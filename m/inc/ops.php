@@ -51,6 +51,7 @@ function ops_registry(): array
             ['PARTNER_EMAIL_ENABLED', 'Email partners tool', 'Admin > Email partners: choose a country, send a message to partners.', '1'],
             ['BROADCASTS_ENABLED', 'Email broadcasts to subscribers', 'Send a message to everyone who ticked the box on a signup form.', '1'],
             ['LIFECYCLE_SCANS', 'Reminders', 'Abandoned bag, win-back and repeat-order emails, only to people who agreed to marketing email.', '1'],
+            ['NEW_ORDER_ALERTS', 'New order alerts', 'A short email to the alert address each time an order is paid: the order number, the amount and a link to it.', '1'],
         ],
         'Programs' => [
             ['CHALLENGES_ENABLED', 'Free challenges', 'The free 14 and 30 day accountability challenges.', '1'],

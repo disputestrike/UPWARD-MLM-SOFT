@@ -93,10 +93,18 @@ $groups = [
         ['Delivery zones (Admin > Shipping)', shipping_zones_exist(), 'Delivery is priced by ZIP code, state or city. The United States and Nigeria start with zones; the prices are starting values, so check them there.'],
     ],
 ];
+/* red until no operator can sign in with a password alone (go-live audit 2026-11-12, #9) */
+$passwordOnly = admin_password_only_signins();
+$groups['Selling at all'][] = ['Every admin sign-in needs an authenticator code', !$passwordOnly, $passwordOnly
+    ? 'Still a password alone: '.implode('; ', $passwordOnly).'. Invite each person in Admin > Admin users (they add an authenticator app), or add a totp_secret to each ADMIN_OPERATORS_JSON operator, then remove the password-only logins.'
+    : 'Every operator signs in with a password and a six-digit code from an authenticator app.'];
+/* red when the scheduler has not finished a run in the last 45 minutes: it releases unpaid stock holds and sends
+   queued email (go-live audit 2026-11-12, #66) */
+if (function_exists('scheduler_launch_row')) $groups['Selling at all'][] = scheduler_launch_row($db);
 @include_once __DIR__.'/../inc/offers.php';
 $groups['What shoppers see, and how visits are measured'] = [
     [money_back_days() > 0 ? 'Money-back guarantee: '.money_back_days().' days' : 'Money-back guarantee: off', money_back_days() > 0, 'Top bar, product pages, the bag, checkout and the returns policy. Set the days with MONEY_BACK_DAYS (0 turns it off).'],
-    [function_exists('routine_line') && routine_line() !== '' ? 'Routine savings: '.preg_replace('/^Mix any products: |\. Applied in your bag\.$/', '', routine_line()) : 'Routine savings: none', function_exists('routine_tiers') && (bool)routine_tiers(), 'Home page, shop, product pages and the bag. Edit or switch off in Admin > Offers.'],
+    [function_exists('routine_line') && routine_line() !== '' ? 'Mix & save: '.preg_replace('/^Mix & save: |\. Applied in your bag\.$/', '', routine_line()) : 'Mix & save: none', function_exists('routine_tiers') && (bool)routine_tiers(), 'Home page, shop, product pages and the bag. Edit or switch off in Admin > Offers.'],
     ['Lab reports published: '.lab_report_count(), lab_report_count() > 0, 'Add them in Admin > Lab reports. Until one is published the site makes no lab claim.'],
     ['GA4_ID and/or META_PIXEL_ID', $set('GA4_ID') || $set('META_PIXEL_ID'), 'Visitor analytics (page views, add to bag, checkout, purchase). Starts only after a visitor accepts cookies. Email sign-ups and order sources are stored regardless.'],
 ];

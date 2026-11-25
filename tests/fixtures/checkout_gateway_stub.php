@@ -78,5 +78,16 @@ $GLOBALS['upward_paystack_http'] = static function (string $method, string $url,
         return ['status'=>200, 'body'=>json_encode(['status'=>true, 'message'=>'Authorization URL created', 'data'=>[
             'authorization_url'=>'https://checkout.paystack.com/stub'.strtolower(bin2hex(random_bytes(6))), 'access_code'=>'stub'.strtolower(bin2hex(random_bytes(4))), 'reference'=>(string)($sent['reference'] ?? '')]])];
     }
+    /* "Was this paid?" (GET /transaction/verify/<reference>). The test writes the transaction Paystack would report to
+       CHECKOUT_STUB_DIR/paystack-verify-<reference>.json; with no file the reference is unknown to Paystack, which
+       answers 400 as the real service does. */
+    if ($method === 'GET' && preg_match('#^/transaction/verify/([A-Za-z0-9.=-]{6,100})$#', $path, $m)) {
+        $file = (string)getenv('CHECKOUT_STUB_DIR').'/paystack-verify-'.$m[1].'.json';
+        $data = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+        $stubLog(['provider'=>'paystack', 'call'=>'verify', 'reference'=>$m[1], 'known'=>is_array($data)]);
+        return is_array($data)
+            ? ['status'=>200, 'body'=>json_encode(['status'=>true, 'message'=>'Verification successful', 'data'=>$data])]
+            : ['status'=>400, 'body'=>json_encode(['status'=>false, 'message'=>'Transaction reference not found'])];
+    }
     return ['status'=>404, 'body'=>json_encode(['status'=>false, 'message'=>'Not found'])];
 };

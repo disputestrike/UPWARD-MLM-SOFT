@@ -4,8 +4,9 @@ declare(strict_types=1);
 /* Paystack webhook. Every request must carry x-paystack-signature, the HMAC-SHA512 of the raw
    body with the secret key. Successful charges settle through the same paid-order pipeline as
    the browser return, exactly once; refund events confirm or flag refunds; anything else is
-   recorded and ignored. Responds 200 unless the event should be retried (500) or is not
-   authentic (401). */
+   recorded and ignored. Responds 200 only for work that was done or recorded. When the database
+   cannot be reached, a lookup cannot run or the event cannot be written, it answers 500 so
+   Paystack sends the event again (go-live audit 2026-11-12, #85). Not authentic: 401. */
 require_once __DIR__.'/inc/lib.php';
 require_once __DIR__.'/inc/payments.php';
 require_once __DIR__.'/inc/paystack.php';
@@ -64,7 +65,7 @@ $details = [
     'currency' => (string)($data['currency'] ?? ''),
 ];
 $review = in_array($event, ['charge.dispute.create','charge.dispute.remind','charge.dispute.resolve'], true);
-payment_record_unmatched_event(
+$recorded = payment_record_unmatched_event(
     substr($event.':'.substr($payloadHash, 0, 32), 0, 127),
     strtoupper('PAYSTACK.'.$event),
     $details,
@@ -72,4 +73,11 @@ payment_record_unmatched_event(
     $review ? 'financial_review_required' : 'event_not_actionable',
     'paystack'
 );
+/* a dispute that could not be written down must come again; an event nobody acts on may be dropped */
+if (!$recorded && $review) paystack_webhook_json(['ok'=>false, 'action'=>'retry'], 500);
+if ($review && function_exists('owner_alert')) {
+    @owner_alert('paystack-dispute:'.substr($payloadHash, 0, 32), 'Paystack dispute to answer',
+        'Paystack reports a dispute ('.$event.') on a payment'.($details['order_id'] !== '' ? ' with reference '.$details['order_id'] : '').'. Disputes have a deadline: open the Paystack dashboard and answer it. It is also recorded in Admin > Payments to review.',
+        '/m/admin/payment-review.php');
+}
 paystack_webhook_json(['ok'=>true, 'action'=>$review ? 'manual_review' : 'ignored']);

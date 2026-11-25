@@ -197,7 +197,7 @@ require_once __DIR__.'/inc/header.php';
 
   <?php if ($status === 'reserved'): ?>
     <div class="ord-panel"><b>This order is reserved and nothing has been charged.</b>
-      <p style="margin:.4rem 0 0"><?php if (!empty($bank['available']) && !empty($bank['open'])): ?>Pay by bank transfer with the account details in your reservation email. Your order ships once the payment is confirmed.<?php else: ?>We email you a payment link as soon as online payment opens.<?php endif; ?></p></div>
+      <p style="margin:.4rem 0 0"><?php if (!empty($bank['available']) && !empty($bank['open'])): ?>Pay by bank transfer with the account details in your reservation email. Your order ships once the payment is confirmed.<?php else: ?>We email you a payment link as soon as online payment opens.<?php if (function_exists('order_pay_url')): ?> <a href="<?= esc(order_pay_url((string)$order['ref'])) ?>" style="font-weight:600;text-decoration:underline">Pay for this order now</a>.<?php endif; ?><?php endif; ?></p></div>
   <?php endif; ?>
   <?php if ($closed): ?>
     <div class="ord-panel" style="text-align:center;color:var(--clay)"><b>This order was <?= esc(strtolower($statusLabel)) ?>.</b></div>

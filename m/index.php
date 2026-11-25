@@ -129,7 +129,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
           <?php if ($n['customers'] >= 100 && $n['repeat_rate'] >= 20): ?><li><?= (int)$n['repeat_rate'] ?>% of customers order again</li><?php endif; ?>
           <?php if ($mbDays > 0): ?><li><?= (int)$mbDays ?>-day money-back guarantee</li><?php endif; ?>
           <li>The full label up front</li>
-          <?php if ($__freeShip): ?><li>Free shipping over <?= esc(money_in((float)$__freeShip, $cur)) ?></li><?php endif; ?>
+          <?php if ($__freeShip): ?><li><?= esc(free_shipping_line($__shopCountry)) ?></li><?php endif; ?>
         </ul>
       </div>
 
@@ -153,7 +153,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       <div class="sd-cards-wrap">
         <div class="sd-cards" id="bestsellers" aria-label="The line">
           <?php foreach ($live as $x): $row = $x['row']; $goal = product_goal($row); $__so = product_outcome($x['sku']); $__flag = $x['sku'] === 'UPW-CELLIFEIQ-60';
-            $__sub = (subscriptions_enabled() && function_exists('price_channel_current')) ? price_unit($row, price_channel_current(true)) : null;
+            $__sub = (smartship_offered() && !product_is_pack($row) && smartship_eligible($row) && function_exists('price_channel_current')) ? price_unit($row, price_channel_current(true)) : null;   /* never on a pack, and only where Smartship is offered */
             $__prog = product_program($x['facts']);   /* a bottle whose label sets a short program: no per-day price, no days of supply, no Smartship line */
             $__from = ($__sub && !$__prog && (float)$__sub['local'] < (float)$x['unit']['local']) ? $__sub : null;
             $__cl = $x['facts'] ? array_slice(array_values(array_filter((array)($x['facts']['claims'] ?? []))), 0, 3) : []; ?>
@@ -203,8 +203,9 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         <p>One job per bottle, every ingredient named on the label<?= $mbDays > 0 ? ', '.(int)$mbDays.' days to feel it or your money back' : '' ?>.</p>
         <div class="sd-acts"><a class="btn" href="/m/quiz.php">Find your bottle in 60 seconds</a></div>
         <?php endif; ?>
-        <?php if ($duo): $du = price_unit($duo['row'], price_channel_current()); $sep = 0.0; foreach ($duo['c']['items'] as $it) $sep += (float)price_unit($it['row'], 'retail')['local'] * $it['qty']; ?>
-        <p class="sd-duo-line"><span class="eyebrow">Bundle + save</span> <a href="/m/product.php?id=<?= (int)$duo['row']['product_id'] ?>"><?= esc($duo['row']['product_name']) ?>: <?= esc(implode(' + ', $duo['c']['names'])) ?></a>, <?= esc(money_in($du['local'], $du['currency'])) ?><?= $sep > (float)$du['local'] + 0.009 ? ' instead of '.esc(money_in($sep, $du['currency'])).' bought one by one' : '' ?>.</p>
+        <?php if ($duo): $du = price_unit($duo['row'], price_channel_current()); $sep = pack_loose_price($duo['row']);   /* the same bottles loose in one bag, after Mix & save */
+          $duoSaves = !pricing_is_member_channel($du['channel']) && $sep > (float)$du['local'] + 0.009; ?>
+        <p class="sd-duo-line"><span class="eyebrow"><?= $duoSaves ? 'Bundle + save' : 'Packs' ?></span> <a href="/m/product.php?id=<?= (int)$duo['row']['product_id'] ?>"><?= esc($duo['row']['product_name']) ?>: <?= esc(implode(' + ', $duo['c']['names'])) ?></a>, <?= esc(money_in($du['local'], $du['currency'])) ?><?= $duoSaves ? ' instead of '.esc(money_in($sep, $du['currency'])).' for the same bottles in one bag' : '' ?>.</p>
         <?php endif; ?>
       </div>
       <div class="sd-collage">
@@ -281,7 +282,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         <div class="simple-tile"><b>Easy to trust</b><p>Every ingredient named on the label, and the Supplement Facts on every product page before you buy.</p></div>
         <div class="simple-tile"><b>Easy to take</b><p>One bottle, one job. A serving a day, no stack to manage.</p></div>
         <div class="simple-tile"><b>Easy to understand</b><p>An article for every ingredient: what it is, the amount the studies used, who should ask a doctor first.</p></div>
-        <div class="simple-tile"><b>Easy to love</b><p><?= $mbDays > 0 ? (int)$mbDays.' days to feel it or your money back.' : 'Feel it, or tell us.' ?> Smartship you can pause or cancel any time.</p></div>
+        <div class="simple-tile"><b>Easy to love</b><p><?= $mbDays > 0 ? (int)$mbDays.' days to feel it or your money back.' : 'Feel it, or tell us.' ?><?= smartship_offered() ? ' Smartship you can pause or cancel any time.' : '' ?></p></div>
       </div>
       <ul class="nums-row sd-nums">
         <?php if ($n['orders'] >= 100): ?><li><b><?= number_format($n['orders']) ?>+</b><span>orders shipped<?= $n['since'] > 0 ? ' since '.(int)$n['since'] : '' ?></span></li><?php endif; ?>
@@ -335,9 +336,9 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         <span class="sd-big-in"><small>The promise</small><b>Feel the lift, or get your money back.</b>
           <?php if ($mbDays > 0): ?><span class="promise-card"><b><?= (int)$mbDays ?></b><span>days to decide. Not right for you? Tell us and we refund the product.</span></span><?php endif; ?>
           <ul class="promise-ticks">
-            <?php if ($__freeShip): ?><li>Free shipping over <?= esc(money_in((float)$__freeShip, $cur)) ?></li><?php endif; ?>
+            <?php if ($__freeShip): ?><li><?= esc(free_shipping_line($__shopCountry)) ?></li><?php endif; ?>
             <li>No subscription required</li>
-            <li>Cancel a subscription any time</li>
+            <?php if (smartship_offered()): ?><li>Cancel a subscription any time</li><?php endif; ?>
             <li>Every label on the site, before you buy</li>
             <?php if (lab_report_count() > 0): ?><li><a href="/m/quality.php">Lab reports published by batch</a></li><?php endif; ?>
           </ul>

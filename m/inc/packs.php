@@ -52,6 +52,35 @@ function pack_contents(array $pack): array {
   return ['items' => $items, 'bottles' => $bottles, 'retail_usd' => round($retail, 2), 'names' => $names];
 }
 
+/* What the bottles in a pack cost bought loose, in one bag of that size: retail prices in the shopper's currency, less
+   the Mix & save tier that many bottles reach, worked out line by line as the bag does (cart_compute()). 0.0 for a
+   pack with no contents. Every "you keep", "instead of" and struck-through price on a pack is measured against this,
+   never against the list prices added up, so the site claims no saving the bag does not give (go-live audit
+   2026-11-12, #21). */
+function pack_loose_price(array $pack, ?array $country = null): float {
+  $c = pack_contents($pack);
+  if (!$c['items'] || !function_exists('price_unit')) return 0.0;
+  $country = $country ?: country_current();
+  @include_once __DIR__.'/offers.php';
+  $pct = function_exists('routine_pct') ? (int)routine_pct((int)$c['bottles']) : 0;
+  $total = 0.0;
+  foreach ($c['items'] as $it) {
+    $line = pricing_round((float)price_unit($it['row'], 'retail', $country)['local'] * (int)$it['qty']);
+    $total += $line - ($pct > 0 ? round($line * $pct / 100, 2) : 0.0);
+  }
+  return round($total, strtoupper((string)($country['currency'] ?? 'USD')) === 'USD' ? 2 : 0);
+}
+
+/* What a shopper keeps by taking the pack instead of those bottles loose (retail price channel): 0.0 when the pack is
+   not cheaper, and then no page prints a saving for it. */
+function pack_saving(array $pack, ?array $country = null): float {
+  if (!function_exists('price_unit')) return 0.0;
+  $country = $country ?: country_current();
+  $loose = pack_loose_price($pack, $country);
+  $price = (float)price_unit($pack, 'retail', $country)['local'];
+  return ($loose > 0 && $loose > $price + 0.009) ? round($loose - $price, 2) : 0.0;
+}
+
 function pack_contents_label(array $pack): string {
   $c = pack_contents($pack);
   return $c['names'] ? implode(', ', $c['names']) : '';

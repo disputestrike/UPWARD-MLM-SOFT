@@ -88,7 +88,7 @@ if ($post) {
       <a class="btn" href="/m/quiz.php">Take the quiz</a>
     </div>
     <?php endif; ?>
-    <?php if (function_exists('welcome_offer') && ($__wo = welcome_offer())): ?><p class="post-offer"><a href="#" class="js-join"><?= (int)$__wo['value'] ?>% off your first bottle</a> when you join the list.</p><?php endif; ?>
+    <?php if (function_exists('welcome_offer') && ($__wo = welcome_offer())): ?><p class="post-offer"><a href="#footLead" class="js-join"><?= esc(ucfirst(welcome_offer_line($__wo))) ?></a> when you join the list.</p><?php endif; ?>
   </aside>
 </div></section>
 

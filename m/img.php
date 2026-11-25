@@ -4,7 +4,12 @@
    Path-safe: basename() strips any directory traversal. */
 $f = isset($_GET['f']) ? basename((string)$_GET['f']) : '';
 $dir = rtrim((string)(getenv('UPLOAD_DIR') ?: ''), '/\\');
-if ($dir === '' && !app_is_production()) $dir = sys_get_temp_dir().'/upward-product-images';
+/* This file only serves pictures, so it does not load the site library (which would start a session and open the
+   database for every photo). It used to call the library's app_is_production() without loading it, a fatal error
+   whenever UPLOAD_DIR was empty (go-live audit 2026-11-12, #119). The same rule as app_env() in inc/lib.php, read here:
+   anything but local, development or test is production. */
+$imgEnvIsProduction = !in_array(strtolower(trim((string)(getenv('APP_ENV') ?: 'production'))), ['local', 'development', 'test'], true);
+if ($dir === '' && !$imgEnvIsProduction) $dir = sys_get_temp_dir().'/upward-product-images';
 $path = $dir === '' ? '' : $dir.'/'.$f;
 if ($f === '' || !is_file($path)) { http_response_code(404); exit; }
 

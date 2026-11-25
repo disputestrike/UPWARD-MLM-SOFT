@@ -506,7 +506,7 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
   $out=(!$pack&&function_exists('product_outcome'))?product_outcome(facts_sku($p)):['outcome'=>''];
   /* a pack: how many bottles, which ones, and what they cost one by one */
   $pk=($pack&&function_exists('pack_contents'))?pack_contents($p):null; $sepLocal=0.0;
-  if($pk&&$pk['bottles']>0){ $out=['outcome'=>$pk['bottles'].' bottles, one order','promise'=>$pk['bottles'].' bottles. One order.']; foreach($pk['items'] as $it) $sepLocal+=(float)price_unit($it['row'],'retail')['local']*$it['qty']; }
+  if($pk&&$pk['bottles']>0){ $out=['outcome'=>$pk['bottles'].' bottles, one order','promise'=>$pk['bottles'].' bottles. One order.']; $sepLocal=function_exists('pack_loose_price')?pack_loose_price($p):0.0;   /* the same bottles loose in one bag, after Mix & save (inc/packs.php): no struck-through price the bag does not give */ }
   /* what the hover shows: the promise, three label claims, the button (UMZU-style reveal on the tile) */
   $pov=''; $touch='';
   if($pk&&$pk['bottles']>0){
@@ -515,7 +515,7 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
     $touch=$claims?'<ul class="ptouch">'.implode('',array_map(static fn($c)=>'<li>'.esc($c).'<sup>&dagger;</sup></li>',$claims)).'</ul>':'';
     $pov='<div class="pov" aria-hidden="true"><b>'.esc(($out['promise']??'')!==''?$out['promise']:$out['outcome']).'<sup>&dagger;</sup></b>'
         .($claims?'<ul>'.implode('',array_map(static fn($c)=>'<li>'.esc($c).'<sup>&dagger;</sup></li>',$claims)).'</ul>':'')
-        .'<a class="btn pov-add" href="/m/add.php?id='.$id.'">Add to bag</a></div>'; }
+        .((function_exists('product_sold_out')&&product_sold_out($p))?sold_out_button('btn pov-add'):'<a class="btn pov-add" href="/m/add.php?id='.$id.'">Add to bag</a>').'</div>'; }
   $count=product_lineup_entry($p)?product_lineup_count(product_lineup_entry($p),true):(($pk&&$pk['names'])?implode(', ',$pk['names']):'');
   $title=$nm.($goalLabel!==''&&!$pack&&$out['outcome']===''?', '.esc($goalLabel):'').($out['outcome']===''&&$count!==''?', '.$count:'');
   $rev=function_exists('reviews_summary')?reviews_summary($id):null;
@@ -530,7 +530,7 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
      .($promo?'<div class="ppromo">'.esc($promo['label']).': code '.esc(strtoupper((string)$promo['code'])).'</div>':'')
      .'<div class="price">'.esc(money_in($unit['local'],$unit['currency'])).($retail&&$retail['local']>$unit['local']?' <s>'.esc(money_in($retail['local'],$retail['currency'])).'</s>':(($pk&&!$member&&$sepLocal>(float)$unit['local']+0.009)?' <s>'.esc(money_in($sepLocal,$unit['currency'])).'</s>':'')).'</div>'
      .($ppd!==''?'<div class="pday">'.esc($ppd).'</div>':'')
-     .'<a class="btn add" href="/m/add.php?id='.$id.'">Add to bag</a></div></div>'; }
+     .((function_exists('product_sold_out')&&product_sold_out($p))?sold_out_button('btn add'):'<a class="btn add" href="/m/add.php?id='.$id.'">Add to bag</a>').'</div></div>'; }   /* a sold-out bottle says so in place of Add to bag (audit 2026-11-12, #61) */
 
 $GOAL_LABELS=['pressure'=>'Healthy Blood Pressure','sugar'=>'Healthy Blood Sugar','heart'=>'Heart & Circulation','cellular'=>'Antioxidant Support','urinary'=>'Urinary Comfort','men'=>"Men's Vitality",'cleanse'=>'Cleanse & Digestive Support','daily'=>'Daily Nutrition','metabolism'=>'Metabolism & Energy'];
 $GOAL_KW=['pressure'=>['pressbalance','blood pressure'],'sugar'=>['glucosemax','glucose','blood sugar'],'heart'=>['cardioflow','cardio','heart','circulation'],'cellular'=>['cellifeiq','cellife','antioxidant'],'urinary'=>['urobalance','urinary','bladder'],'men'=>['primemax',"men's"],'cleanse'=>['maxdetox','detox','cleanse','colon'],'daily'=>['thrive','multivitamin','mineral'],'metabolism'=>['onfire','fat burner','metabolic','metabolism']];

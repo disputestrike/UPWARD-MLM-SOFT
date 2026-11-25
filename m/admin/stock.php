@@ -4,7 +4,9 @@ admin_guard();
 
 $db = db();
 $msg = ''; $ok = true;
-$canGoods = admin_role_allows(['fulfilment','stockist','admin']) || !admin_operator_auth_requested();
+/* Goods in adds to the stock the website sells from. A stockist is an outside depot partner: they see the stock and its
+   movements, and cannot add to it (go-live audit 2026-11-12, #43). */
+$canGoods = admin_role_allows(['fulfilment','admin']) || !admin_operator_auth_requested();
 $canAdjust = admin_role_allows(['admin','finance']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -31,6 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $products = a_rows("SELECT product_id,product_name,sku,qty FROM eshop_products WHERE product_name<>'' AND product_name<>'aa' ORDER BY product_name");
 $low = $db ? stock_low_items($db) : [];
+$held = $db ? stock_held_map($db) : [];   /* units set aside for unpaid orders, per product */
 $reason = substr(trim((string)($_GET['reason'] ?? '')), 0, 80);
 $productId = (int)($_GET['product_id'] ?? 0);
 $where = ['1=1']; $types = ''; $params = [];
@@ -76,8 +79,18 @@ if ($msg) echo '<div class="auth-alert'.($ok?' adm-ok':'').'">'.esc($msg).'</div
 </div>
 
 <div class="adm-panel" style="margin-top:1.4rem">
+  <h2 class="adm-panel-h">Stock now</h2>
+  <p class="adm-muted" style="margin:0 0 .6rem">On hand is the unsold stock on the shelf. Held is set aside for checkouts and bank-transfer orders that are not paid yet: it comes back when a hold is released and leaves for good when the order is paid. Available is what the site can sell right now (on hand less held).</p>
+  <table class="adm-table" data-stock="now"><thead><tr><th>Product</th><th>SKU</th><th class="r">On hand</th><th class="r">Held for unpaid orders</th><th class="r">Available to sell</th></tr></thead><tbody>
+  <?php if (!$products): ?><tr><td colspan="5" class="adm-empty">No products.</td></tr><?php else: foreach ($products as $p): $heldUnits = (int)($held[(int)$p['product_id']] ?? 0); ?>
+    <tr><td><?= esc($p['product_name']) ?> <span class="adm-muted">#<?= (int)$p['product_id'] ?></span></td><td><?= esc($p['sku'] ?? '') ?></td><td class="r"><?= number_format((int)$p['qty'] + $heldUnits) ?></td><td class="r"><?= number_format($heldUnits) ?></td><td class="r"><?= number_format((int)$p['qty']) ?></td></tr>
+  <?php endforeach; endif; ?>
+  </tbody></table>
+</div>
+
+<div class="adm-panel" style="margin-top:1.4rem">
   <h2 class="adm-panel-h">Low stock</h2>
-  <table class="adm-table"><thead><tr><th>Product</th><th>SKU</th><th class="r">Qty</th><th class="r">Threshold</th></tr></thead><tbody>
+  <table class="adm-table"><thead><tr><th>Product</th><th>SKU</th><th class="r">Available</th><th class="r">Threshold</th></tr></thead><tbody>
   <?php if (!$low): ?><tr><td colspan="4" class="adm-empty">No low-stock items.</td></tr><?php else: foreach ($low as $item): ?>
     <tr><td><?= esc($item['product_name']) ?> <span class="adm-muted">#<?= (int)$item['product_id'] ?></span></td><td><?= esc($item['sku'] ?? '') ?></td><td class="r"><?= (int)$item['qty'] ?></td><td class="r"><?= (int)$item['threshold'] ?></td></tr>
   <?php endforeach; endif; ?>

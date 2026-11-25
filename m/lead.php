@@ -2,12 +2,20 @@
 /* Explicit-consent email capture endpoint. Schema is migration-owned. */
 header('Content-Type: application/json; charset=utf-8');
 @ini_set('display_errors', '0');
+require_once __DIR__.'/inc/auth.php';
 require_once __DIR__.'/inc/mailer.php';
 @include_once __DIR__.'/inc/offers.php';
 public_storefront_guard();
 
 $body = json_decode((string)file_get_contents('php://input'), true);
 $body = is_array($body) ? $body : [];
+/* The sign-up records marketing consent, so it takes the visitor's own session token: another site cannot sign people up
+   through a visitor's browser (go-live audit 2026-11-12, #115). The site's own forms send it (m/inc/footer.php). */
+if (!csrf_ok((string)($body['csrf'] ?? ($_POST['csrf'] ?? '')))) {
+  http_response_code(403);
+  echo json_encode(['ok'=>false,'error'=>'Please reload the page and try again.']);
+  exit;
+}
 $email = email_normalize($body['email'] ?? ($_POST['email'] ?? ''));
 $source = substr(trim((string)($body['source'] ?? ($_POST['source'] ?? 'email_capture'))), 0, 60);
 $consent = !empty($body['marketing_consent']) || !empty($_POST['marketing_consent']);
@@ -28,9 +36,15 @@ if (!$consent) {
   exit;
 }
 $l = db();
-if (!$l || !rate_limit(rate_key('email_capture'), 8, 3600)) {
+if (!$l) {
   http_response_code(503);
   echo json_encode(['ok'=>false,'error'=>'Email signup is unavailable right now.']);
+  exit;
+}
+/* eight sign-ups an hour from one network address; the answer says so instead of sounding like an outage */
+if (!rate_limit(rate_key('email_capture'), 8, 3600)) {
+  http_response_code(429);
+  echo json_encode(['ok'=>false,'error'=>'That is a lot of sign-ups from one connection. Please try again in an hour.']);
   exit;
 }
 $attr = function_exists('attribution') ? attribution() : [];
@@ -56,4 +70,4 @@ queue_welcome($email, '', $source);
 $offer = function_exists('welcome_offer') ? welcome_offer() : null;
 $code = $offer ? strtoupper((string)$offer['code']) : '';
 echo json_encode(['ok'=>true, 'code'=>$code, 'percent'=>$offer ? (int)$offer['value'] : 0,
-  'message'=>$code !== '' ? 'Your code is '.$code.': '.(int)$offer['value'].'% off your first bottle. It is in your inbox too.' : 'You are in. Watch your inbox.']);
+  'message'=>$code !== '' ? 'Your code is '.$code.': '.welcome_offer_line($offer).'. It is in your inbox too.' : 'You are in. Watch your inbox.']);

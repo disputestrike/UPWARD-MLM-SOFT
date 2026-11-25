@@ -74,7 +74,7 @@ foreach ([
     'payments.paystack_enabled'=>true,
     'payments.paystack_currencies'=>['NGN'],
     'payments.bank_transfer_enabled'=>true,
-    'smartship.interval_days'=>28,
+    'smartship.interval_days'=>30,
     'smartship.notice_days'=>3,
     'smartship.retry_days'=>'0,2,4',
 ] as $key => $value) setting_save($db, $key, $value, 'test-smartship-admin', 'smartship integration fixture');
@@ -101,7 +101,7 @@ $paid = ss_order($db, (string)($run['order_ref'] ?? ''));
 $after = ss_sub($db, $sid);
 $charge = end($GLOBALS['ss_paystack_log']);
 ss_check('successful Paystack renewal creates a paid order', !empty($run['ok']) && $paid && $paid['payment_provider'] === 'paystack' && $paid['payment_status'] === 'captured' && (float)$paid['amount_captured'] === 90075.0);
-ss_check('successful renewal advances by the interval and resets failures', (int)$after['failure_count'] === 0 && substr((string)$after['next_run_at'], 0, 10) === ss_d(28));
+ss_check('successful renewal advances by the interval and resets failures', (int)$after['failure_count'] === 0 && substr((string)$after['next_run_at'], 0, 10) === ss_d(30));
 ss_check('Paystack saved authorization was charged for the renewal total', ($charge['payload']['authorization_code'] ?? '') === 'AUTH_smartship01' && ($charge['payload']['amount'] ?? 0) === 9007500);
 
 $partner = ['owner_kind'=>'partner','person_ref'=>'UPP-SMARTSHIP-1','member_id'=>'SS-PARTNER','email'=>'smartship-owner@example.test','name'=>'Brand Partner Owner','user_id'=>'SS-PARTNER'];
@@ -181,7 +181,7 @@ $GLOBALS['ss_paystack_mode'] = 'success';
 $u2 = smartship_run_one($db, $unknownId, ss_d(1, '08:00:00'));
 $chargesAfter = count(array_filter($GLOBALS['ss_paystack_log'], static fn($c) => str_ends_with((string)$c['url'], '/transaction/charge_authorization')));
 ss_check('once the webhook confirms it, the renewal counts without a second charge', !empty($settledLate['ok']) && ($u2['code'] ?? '') === 'renewed' && ($u2['order_ref'] ?? '') === $pendingOrder && $chargesAfter === $chargesBefore + 1);
-ss_check('the schedule advances from the original renewal date', substr((string)ss_sub($db, $unknownId)['next_run_at'], 0, 10) === ss_d(28));
+ss_check('the schedule advances from the original renewal date', substr((string)ss_sub($db, $unknownId)['next_run_at'], 0, 10) === ss_d(30));
 
 /* ---------- packs never renew ---------- */
 ss_exec($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,status,sku,category,description,image,is_pack,pack_pv) VALUES (925003,'Smartship Pack',120,100,100,100,50,'1','SS-925003','test','Pack fixture','',1,100) ON DUPLICATE KEY UPDATE is_pack=1,pack_pv=100,status='1'");
@@ -210,7 +210,7 @@ $started = smartship_start_from_order($db, 'UP-SSSTART1');
 $again = smartship_start_from_order($db, 'UP-SSSTART1');
 $startedRow = $started ? ss_sub($db, (int)$started) : [];
 ss_check('a paid checkout order with Smartship lines starts one Smartship, once', $started !== null && $again === null && (int)ss_scalar($db, "SELECT COUNT(*) FROM m_subscriptions WHERE source_order_ref='UP-SSSTART1'") === 1);
-ss_check('it renews in the interval on the saved card of the buyer\'s own account', ($startedRow['payment_method'] ?? '') === 'paystack' && substr((string)($startedRow['next_run_at'] ?? ''), 0, 10) === ss_d(28) && (int)ss_scalar($db, 'SELECT SUM(qty) FROM m_subscription_items WHERE subscription_id='.(int)$started) === 2);
+ss_check('it renews in the interval on the saved card of the buyer\'s own account', ($startedRow['payment_method'] ?? '') === 'paystack' && substr((string)($startedRow['next_run_at'] ?? ''), 0, 10) === ss_d(30) && (int)ss_scalar($db, 'SELECT SUM(qty) FROM m_subscription_items WHERE subscription_id='.(int)$started) === 2);
 ss_check('an unpaid order starts nothing', smartship_start_from_order($db, 'UP-SSSTART2') === null);
 
 paystack_http_set(null);

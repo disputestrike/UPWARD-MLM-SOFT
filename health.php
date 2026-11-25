@@ -40,7 +40,10 @@ if ($operatorRaw !== '') {
     $hash = is_array($operator) ? trim((string)($operator['password_hash']??'')) : '';
     $role = is_array($operator) ? strtolower(trim((string)($operator['role']??''))) : '';
     $hashInfo = $hash === '' ? [] : password_get_info($hash);
-    if ($id === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || empty($hashInfo['algo']) ||
+    /* an optional authenticator secret must be usable, as the admin sign-in requires (m/admin/inc.php) */
+    $totp = is_array($operator) ? trim((string)($operator['totp_secret']??'')) : '';
+    $totpBad = $totp !== '' && !preg_match('/^[A-Z2-7]{16,128}$/', strtoupper(preg_replace('/[\s=-]/', '', $totp)));
+    if ($id === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || empty($hashInfo['algo']) || $totpBad ||
         !in_array($role, ['viewer','support','fulfilment','stockist','finance','marketing','admin'], true) ||
         isset($seenIds[$id]) || isset($seenEmails[$email])) {
       $valid = false;
@@ -66,5 +69,12 @@ if ($operatorRaw !== '') {
 }
 
 $ok = !in_array(false, $checks, true);
+
+/* When the scheduled jobs last ran. Reported, and the owner is told once when they have stopped (scheduler_watch in
+   m/inc/notify.php), but it does not change "ok" or the status code: Railway uses this page as the deploy health
+   check, and a new deploy has not reached its first run yet. state is ok, late (more than 45 minutes), never or
+   unknown. */
+$scheduler = function_exists('scheduler_watch') ? scheduler_watch($l ?: null) : ['state'=>'unknown', 'last_run_at'=>'', 'minutes_ago'=>null];
+
 http_response_code($ok ? 200 : 503);
-echo json_encode(['ok'=>$ok, 'checks'=>$checks], JSON_UNESCAPED_SLASHES);
+echo json_encode(['ok'=>$ok, 'checks'=>$checks, 'scheduler'=>['state'=>$scheduler['state'], 'last_run_at'=>$scheduler['last_run_at'], 'minutes_ago'=>$scheduler['minutes_ago']]], JSON_UNESCAPED_SLASHES);

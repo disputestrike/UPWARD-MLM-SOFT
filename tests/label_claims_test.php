@@ -176,7 +176,7 @@ foreach (['m/product.php', 'm/shop.php', 'm/index.php', 'm/add.php', 'm/cart.php
 lc('no page, card or Smartship rule names the product: each asks product_program() or smartship_eligible()', !$named, implode(',', $named));
 $ss = (string)file_get_contents($root.'/m/inc/smartship.php'); $addSrc = (string)file_get_contents($root.'/m/add.php');
 lc('Smartship is offered on the product page only for a bottle that may be on it, and the daily steps only for a daily bottle',
-    str_contains($productSrc, '$__sub = subscriptions_enabled() && !$isPack && smartship_eligible($p);') && str_contains($productSrc, '$program = $isPack ? null : product_program($p);')
+    str_contains($productSrc, '$__sub = smartship_offered($shopCountry) && !$isPack && smartship_eligible($p);') && str_contains($productSrc, '$program = $isPack ? null : product_program($p);')
     && str_contains($productSrc, '<?php if ($program): /* the label\'s own schedule') && str_contains($productSrc, 'if (!$isPack && !$program && !$memberPricing && $stk > 0'));
 lc('the server refuses it too: the add, the bag, an order\'s Smartship lines, a Smartship made or changed on the account, and every renewal',
     str_contains($addSrc, "(\$_GET['sub'] ?? '') === '1' && !smartship_eligible(\$row)") && str_contains($addSrc, 'http_response_code(409);')

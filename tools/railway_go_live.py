@@ -11,7 +11,7 @@ upward-dev-mysql Docker container); 3 deploy the web service (railway up; the pr
 and publishes); 4 wait for /health.php; 5 run the preservation import, the network repair and the data checks
 inside the web container; 6 print what is left for the owner. Nothing secret is printed.
 """
-import argparse, json, os, re, subprocess, sys, time, urllib.request
+import argparse, base64, json, os, re, secrets, subprocess, sys, time, urllib.parse, urllib.request
 
 RW = os.environ.get('RAILWAY_CLI', r'C:\Users\benxp\AppData\Roaming\npm\railway.cmd')
 PROJECT = 'e7425b56-03b2-4c62-a666-0d806aca993a'
@@ -55,6 +55,27 @@ def mysql_exec(creds, sql, infile=None):
         r = subprocess.run(cmd + ['-N', '-e', sql], capture_output=True, text=True, timeout=300)
     return r.returncode, (r.stdout + r.stderr).replace(pw, '***')
 
+def with_authenticators(operators_json, credentials_file):
+    """Every admin sign-in on the live site needs an authenticator code (go-live audit 2026-11-12, #9). Gives each
+    operator in ADMIN_OPERATORS_JSON that has no "totp_secret" a new one and appends its setup link to the credentials
+    file, next to the passwords. Returns (json text, how many were added). Nothing here is printed or logged."""
+    ops = json.loads(operators_json) if isinstance(operators_json, str) else operators_json
+    if not isinstance(ops, list): raise ValueError('ADMIN_OPERATORS_JSON is not a list of operators')
+    added = []
+    for op in ops:
+        if not isinstance(op, dict) or str(op.get('totp_secret') or '').strip(): continue
+        op['totp_secret'] = base64.b32encode(secrets.token_bytes(20)).decode('ascii').rstrip('=')
+        added.append((str(op.get('email', '')), op['totp_secret']))
+    if not added: return (operators_json if isinstance(operators_json, str) else json.dumps(ops, separators=(',', ':'))), 0
+    q = urllib.parse.quote
+    lines = ['', 'Authenticator setup, added ' + time.strftime('%Y-%m-%d') + '. Every admin sign-in asks for the six-digit code.',
+             'Each person adds their own account to an authenticator app (Google Authenticator, Microsoft Authenticator, Authy, 1Password):',
+             'paste the setup link into the app, or choose "enter a setup key" and type the key. Keep this file private.']
+    for email, secret in added:
+        lines += ['  ' + email, '    setup link: otpauth://totp/' + q('Upward Admin:' + email) + '?secret=' + secret + '&issuer=' + q('Upward Admin') + '&algorithm=SHA1&digits=6&period=30', '    setup key:  ' + secret]
+    with open(credentials_file, 'a', encoding='utf-8') as f: f.write('\n'.join(lines) + '\n')
+    return json.dumps(ops, separators=(',', ':')), len(added)
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--export', default=''); ap.add_argument('--skip-export', action='store_true'); a = ap.parse_args()
     code, out = cli('whoami'); say('railway: ' + out.strip().splitlines()[0] if out.strip() else 'railway: not logged in');
@@ -63,6 +84,16 @@ def main():
     say('0. web service variables (from C:/Users/benxp/upward-launch-secrets.json, written by the launch session; values are never printed)')
     secrets_file = os.environ.get('UPWARD_SECRETS', 'C:/Users/benxp/upward-launch-secrets.json')
     sec = json.load(open(secrets_file)) if os.path.isfile(secrets_file) else {}
+    # The two admin operators each get an authenticator secret. The setup links go into the credentials file beside the
+    # passwords (written first, so a secret is never set that the owner cannot read) and the secrets file is saved, so a
+    # second run keeps the same secrets. Neither the secrets nor the links are printed.
+    if sec.get('ADMIN_OPERATORS_JSON'):
+        credentials_file = os.environ.get('UPWARD_CREDENTIALS', 'C:/Users/benxp/upward-launch-credentials.txt')
+        try: sec['ADMIN_OPERATORS_JSON'], added = with_authenticators(sec['ADMIN_OPERATORS_JSON'], credentials_file)
+        except Exception as e: sys.exit('the admin operators could not be given authenticator secrets (' + type(e).__name__ + '); nothing was changed on Railway')
+        if added:
+            with open(secrets_file, 'w', encoding='utf-8') as f: json.dump(sec, f, indent=1)
+            say('   authenticator secrets added for ' + str(added) + ' admin operator(s): the setup links are in ' + credentials_file + ' (not shown here)')
     fixed = {'APP_ENV': 'production', 'TRUST_PROXY_HEADERS': '1', 'CRON_IN_CONTAINER': '1', 'UPLOAD_DIR': '/var/www/data/product-images', 'PAYMENT_CURRENCY': 'USD',
              'DB_HOST': '${{MySQL.MYSQLHOST}}', 'DB_PORT': '${{MySQL.MYSQLPORT}}', 'DB_USER': '${{MySQL.MYSQLUSER}}', 'DB_PASS': '${{MySQL.MYSQLPASSWORD}}', 'DB_NAME': '${{MySQL.MYSQLDATABASE}}'}
     for k in ('APP_SECRET', 'CRON_SECRET', 'ADMIN_OPERATORS_JSON'):
@@ -74,6 +105,9 @@ def main():
     # check is never retried, and this script would wait 15 minutes and stop at "health not yet".
     if not (fixed.get('APP_SECRET') or have.get('APP_SECRET')): sys.exit('APP_SECRET is neither in the secrets file nor on the web service: /health.php would answer 503 and the deploy would fail')
     if not (fixed.get('ADMIN_OPERATORS_JSON') or have.get('ADMIN_OPERATORS_JSON')): say('   WARNING: no ADMIN_OPERATORS_JSON in the secrets file or on the web service. /health.php answers 503, and the deploy fails, unless the database already holds an active admin operator')
+    try: no_code = [op for op in json.loads(fixed.get('ADMIN_OPERATORS_JSON') or have.get('ADMIN_OPERATORS_JSON') or '[]') if not str(op.get('totp_secret') or '').strip()]
+    except Exception: no_code = []
+    if no_code: say('   WARNING: ' + str(len(no_code)) + ' admin operator(s) have no totp_secret. On the live site a password-only sign-in opens Admin > Admin users only (to invite named operators who add an authenticator)')
     domain = have.get('RAILWAY_PUBLIC_DOMAIN', '')
     if not domain:
         cli('domain', '--service', WEB); code, out = cli('variable', 'list', '--service', WEB, '--json')

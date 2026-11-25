@@ -12,8 +12,10 @@ $nextQ = $nextOk ? ('?next='.urlencode($nextOk)) : '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok($_POST['csrf'] ?? '')) {
     $err = 'Your session expired. Please try again.';
-  } elseif (!rate_limit(rate_key('login'), 12, 900)) {
-    $err = 'Too many attempts. Please wait a few minutes, then try again.';
+  } elseif (signin_waiting('login', (string)($_POST['login'] ?? ''))) {
+    /* only wrong attempts are counted (12 from one address in 15 minutes, 5 for one login from that address in 5 minutes),
+       so a busy office or mobile network is not stopped by people signing in correctly (audit 2026-11-12, #35) */
+    $err = 'Too many attempts. Please wait a few minutes, then try again.'; $login = $_POST['login'] ?? '';
   } else {
     list($ok, $msg) = auth_login($_POST['login'] ?? '', $_POST['password'] ?? '');
     if ($ok) {
@@ -21,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       if ($nextOk === '' && !empty($_SESSION['mcart'])) $to = '/m/cart.php';
       header('Location: '.$to); exit;
     }
+    if ($msg === AUTH_LOGIN_FAILED) signin_failed('login', (string)($_POST['login'] ?? ''));
     $err = $msg; $login = $_POST['login'] ?? '';
   }
 }
@@ -29,7 +32,7 @@ require_once __DIR__.'/inc/header.php';
 <section><div class="auth-wrap">
   <div class="auth-card">
     <h1>Welcome back</h1>
-    <p class="sub">Sign in to track orders, manage your subscription &amp; rewards.</p>
+    <p class="sub">Sign in to track your orders and manage your account.</p>
     <?php if ($err): ?><div class="auth-alert"><?= esc($err) ?></div><?php endif; ?>
     <form method="post" action="/m/login.php<?= $nextQ ?>">
       <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
@@ -47,7 +50,7 @@ require_once __DIR__.'/inc/header.php';
     <div class="eyebrow">Members get more</div>
     <h2>Your wellness, on your terms.</h2>
     <ul>
-      <?php if (subscriptions_enabled()): ?><li><span class="ck">&#10003;</span> Manage approved recurring orders, notices, and cancellation online<?= (smartship_display_percent() ?? 0) > 0 ? ' · '.esc(number_format(smartship_display_percent(),0)).'% savings' : '' ?></li><?php endif; ?>
+      <?php if (smartship_offered()): ?><li><span class="ck">&#10003;</span> Manage approved recurring orders, notices, and cancellation online<?= (smartship_display_percent() ?? 0) > 0 ? ' · '.esc(number_format(smartship_display_percent(),0)).'% savings' : '' ?></li><?php endif; ?>
       <li><span class="ck">&#10003;</span> Review eligible order history and shipment status</li>
       <li><span class="ck">&#10003;</span> Manage saved account details securely</li>
       <?php if (concierge_enabled()): ?><li><span class="ck">&#10003;</span> Use the approved routine concierge with your saved preferences</li><?php endif; ?>

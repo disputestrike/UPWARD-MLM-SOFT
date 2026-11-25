@@ -76,7 +76,10 @@ putenv('PK_SCRIPT='.dirname(__DIR__).'/m/product.php'); putenv('PK_GET='.json_en
 $out = []; exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($runner).' 2>&1', $out); $page = implode("\n", $out);
 @unlink($runner);
 pk_check('the pack page lists what is in it', strpos($page, 'What is in the pack') !== false && strpos($page, 'PACKTEST Bottle A') !== false && strpos($page, 'PACKTEST Bottle B') !== false);
-pk_check('the pack page says two bottles, not capsule format, and prices the bottles bought one by one', strpos($page, '2 bottles') !== false && strpos($page, 'Capsule format') === false && strpos($page, 'Bought one by one') !== false);
+/* a saving is printed only when the pack is cheaper than its bottles loose in one bag (pack_saving(), go-live audit 2026-11-12 #21): this pack costs
+   57.00 and two 30.00 bottles cost 57.00 in one bag with Mix & save on, so it claims none */
+$packClaims = pack_saving(product(900110)) > 0;
+pk_check('the pack page says two bottles, not capsule format, and claims a saving only when the bag would give one', strpos($page, '2 bottles') !== false && strpos($page, 'Capsule format') === false && (strpos($page, 'so you keep') !== false) === $packClaims && strpos($page, 'Bought one by one:') === false);
 pk_check('the pack page does not give capsule directions', strpos($page, '2 capsules daily with food') === false);
 
 /* ---- clean up */

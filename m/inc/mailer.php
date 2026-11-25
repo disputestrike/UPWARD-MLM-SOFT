@@ -325,6 +325,10 @@ function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUr
     'Content-Type: application/json',
   ];
   if ($messageRef !== '') $headers[] = 'Idempotency-Key: '.$messageRef;
+  /* Tests replay the email service through this hook (callable(string $to, string $subject, string $messageRef):
+     [bool, string]); nothing in the application sets it. Same idea as paystack_http_set(). */
+  $transport = $GLOBALS['upward_resend_transport'] ?? null;
+  if (is_callable($transport)) return $transport((string)$to, (string)$subject, (string)$messageRef);
   $ch = curl_init('https://api.resend.com/emails');
   curl_setopt_array($ch, [
     CURLOPT_POST => true,
@@ -457,8 +461,8 @@ function tpl_welcome($name){
   $hello = $name ? ' '.esc($name) : '';
   if ($offer) {
     $code = strtoupper((string)$offer['code']); $pct = (int)$offer['value'];
-    $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. Here is your code: <b style="font-size:18px">'.esc($code).'</b>, '.$pct.'% off your first bottle.</p>'
-      .'<p style="margin:0 0 14px">Use it on any bottle. Every one does one job, and every ingredient is named on the label where you can read it.</p>';
+    $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. Here is your code: <b style="font-size:18px">'.esc($code).'</b>, '.esc(welcome_offer_line($offer)).'.</p>'
+      .'<p style="margin:0 0 14px">Enter it in your bag. It comes off the single bottles in that order; a pack keeps its own price. Every bottle does one job, and every ingredient is named on the label where you can read it.</p>';
     return ['Your '.$pct.'% is inside.', email_layout('One bottle. One job. The whole label.', $body, ['label'=>'Pick your bottle','url'=>app_url().'/m/shop.php'])];
   }
   $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. Pick the thing that is bothering you, and we show you the one bottle built for it, with every ingredient named on the label.</p>';
@@ -476,8 +480,9 @@ function tpl_welcome3($name){
   @include_once __DIR__.'/offers.php';
   $hello = $name ? ' '.esc($name) : '';
   $line = function_exists('routine_line') ? routine_line() : '';
-  $pct = function_exists('subscription_discount_percent') ? subscription_discount_percent() : null;
-  $body = '<p style="margin:0 0 14px">Hi'.$hello.'. Two ways the price comes down.</p>'
+  /* Smartship is named only where it is offered (smartship_offered() in inc/smartship.php) */
+  $pct = (function_exists('smartship_offered') && smartship_offered() && function_exists('subscription_discount_percent')) ? subscription_discount_percent() : null;
+  $body = '<p style="margin:0 0 14px">Hi'.$hello.'. '.($pct ? 'Two ways the price comes down.' : 'Here is how the price comes down.').'</p>'
     .($line !== '' ? '<p style="margin:0 0 14px"><b>Build a routine.</b> '.esc($line).'</p>' : '')
     .($pct ? '<p style="margin:0 0 14px"><b>Smartship.</b> '.esc(rtrim(rtrim(number_format((float)$pct, 1), '0'), '.')).'% off every delivery, a reminder before each one, pause or cancel online any time.</p>' : '')
     .'<p style="margin:0 0 14px">Either way, the full label is on every product page before you buy.</p>';
@@ -585,7 +590,7 @@ function tpl_quiz_followup($row, $rec){
   $offer = function_exists('welcome_offer') ? welcome_offer() : null;
   $body = '<p style="margin:0 0 14px">Yesterday you told us '.esc($problem).esc(quiz_detail_clause((string)$row['goal'], (string)$row['detail'])).'. Here is where we would start.</p>'
     .'<p style="margin:0 0 14px"><b>'.esc($name).'</b>'.($o['lead'] !== '' ? ': '.esc($o['lead']) : ($doses !== '' ? ' prints '.esc($doses).' on the label.' : '.')).($o['outcome'] !== '' ? ' '.esc($o['outcome']).'&dagger;' : '').'</p>';
-  if ($offer) $body .= '<p style="margin:0 0 14px">Your welcome code <b>'.esc(strtoupper((string)$offer['code'])).'</b> takes '.(int)$offer['value'].'% off your first bottle.</p>';
+  if ($offer) $body .= '<p style="margin:0 0 14px">Your welcome code <b>'.esc(strtoupper((string)$offer['code'])).'</b> takes '.esc(welcome_offer_line($offer)).'.</p>';
   if (!empty($rec['learn'])) $body .= '<p style="margin:0 0 14px;color:#6e776e;font-size:13px">Read how it works first: <a href="'.esc(app_url().learn_url($rec['learn']['slug'])).'">'.esc($rec['learn']['title']).'</a>.'.(!empty($rec['money_back']) ? ' '.esc(ucfirst((string)$rec['money_back'])).'.' : '').'</p>';
   $body .= '<p style="margin:0;color:#6e776e;font-size:12px">&dagger; These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>';
   $cta = $pid ? ['label'=>'Get '.$name.($price !== '' ? ' · '.$price : ''), 'url'=>app_url().'/m/product.php?id='.$pid] : ['label'=>'Find your routine', 'url'=>app_url().'/m/quiz.php'];
@@ -751,8 +756,10 @@ function lifecycle_generate(&$log){
   }
 
   $abandoned = 0;
+  /* a bag left between 2 hours and 7 days ago: when Reminders is first switched on, nobody is emailed about a bag
+     they left weeks ago */
   $query = mysqli_query($l, "SELECT * FROM m_carts
-    WHERE status='active' AND reminded=0 AND updated_at<NOW()-INTERVAL 2 HOUR
+    WHERE status='active' AND reminded=0 AND updated_at<NOW()-INTERVAL 2 HOUR AND updated_at>NOW()-INTERVAL 7 DAY
     ORDER BY id LIMIT 100");
   if ($query) while ($cart = mysqli_fetch_assoc($query)) {
     $items = json_decode((string)$cart['items_json'], true) ?: [];
@@ -832,6 +839,20 @@ function lifecycle_generate(&$log){
   $log[] = 'birthdays queued: '.$birthdays;
 }
 
+/* After a send fails: ['queued', minutes to wait] or ['failed', 0]. $attempts counts this failure. The waits grow
+   5, 10, 20, 40, 80 and 160 minutes, then 3 hours each, and the thirteenth failure is the last: about 23 hours of
+   trying (it used to stop after 35 minutes; go-live audit 2026-11-12, #58). That is inside the 24 hours Resend keeps
+   an Idempotency-Key, and every try of a message carries the same key (its message_ref), so a message that did go
+   out on a try we counted as failed is not sent a second time. */
+function mail_retry_plan(int $attempts): array {
+  if ($attempts >= 13) return ['failed', 0];
+  return ['queued', (int)min(180, 5 * (2 ** max(0, $attempts - 1)))];
+}
+
+/* Messages that have waited more than an hour (email was switched off, the keys were missing, the service was down)
+   go out this many per run, after the fresh ones, so a backlog drains a batch at a time and not in one burst. */
+const MAIL_BACKLOG_BATCH = 50;
+
 function mail_process_queue($limit=50, &$log=null, array $kinds=[]){
   $l = mailer_db();
   if (!$l) {
@@ -846,6 +867,7 @@ function mail_process_queue($limit=50, &$log=null, array $kinds=[]){
   $sent = 0;
   $failed = 0;
   $held = 0;
+  $backlog = 0;
   mysqli_query($l, "UPDATE m_email_queue SET status='queued',claimed_at=NULL
     WHERE status='processing' AND claimed_at<NOW()-INTERVAL 15 MINUTE");
   for ($i = 0; $i < $limit; $i++) {
@@ -853,14 +875,16 @@ function mail_process_queue($limit=50, &$log=null, array $kinds=[]){
     /* $kinds limits a run to those flows (the partner email page sends partner mail only) */
     $kindSql = '';
     if ($kinds) { $quoted = array_map(static fn($k) => "'".mysqli_real_escape_string($l, (string)$k)."'", $kinds); $kindSql = ' AND flow IN ('.implode(',', $quoted).')'; }
-    $query = mysqli_query($l, "SELECT * FROM m_email_queue
-      WHERE status='queued' AND scheduled_at<=NOW()".$kindSql."
-      ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED");
+    $freshSql = $backlog >= MAIL_BACKLOG_BATCH ? ' AND created_at>=NOW()-INTERVAL 1 HOUR' : '';
+    $query = mysqli_query($l, "SELECT *,(created_at<NOW()-INTERVAL 1 HOUR) is_backlog FROM m_email_queue
+      WHERE status='queued' AND scheduled_at<=NOW()".$kindSql.$freshSql."
+      ORDER BY (created_at<NOW()-INTERVAL 1 HOUR),id LIMIT 1 FOR UPDATE SKIP LOCKED");
     $message = $query ? mysqli_fetch_assoc($query) : null;
     if (!$message) {
       mysqli_commit($l);
       break;
     }
+    if ((int)$message['is_backlog'] === 1) $backlog++;
     $stmt = mysqli_prepare($l, "UPDATE m_email_queue
       SET status='processing',claimed_at=NOW() WHERE id=? AND status='queued'");
     mysqli_stmt_bind_param($stmt, 'i', $message['id']);
@@ -919,8 +943,7 @@ function mail_process_queue($limit=50, &$log=null, array $kinds=[]){
       break;
     }
     $attempts = (int)$message['attempts'] + 1;
-    $status = $attempts >= 4 ? 'failed' : 'queued';
-    $delay = min(360, 5 * (2 ** max(0, $attempts - 1)));
+    [$status, $delay] = mail_retry_plan($attempts);
     $stmt = mysqli_prepare($l, "UPDATE m_email_queue
       SET status=?,delivery_status='failed',attempts=?,error=?,
           scheduled_at=DATE_ADD(NOW(),INTERVAL ? MINUTE),claimed_at=NULL
@@ -929,7 +952,14 @@ function mail_process_queue($limit=50, &$log=null, array $kinds=[]){
     mysqli_stmt_execute($stmt);
     $failed++;
   }
-  if (is_array($log)) $log[] = "email queue: sent=$sent failed=$failed held=$held";
+  if (is_array($log)) {
+    $line = "email queue: sent=$sent failed=$failed held=$held";
+    if ($backlog >= MAIL_BACKLOG_BATCH) {
+      $left = mysqli_query($l, "SELECT COUNT(*) FROM m_email_queue WHERE status='queued' AND scheduled_at<=NOW() AND created_at<NOW()-INTERVAL 1 HOUR");
+      $line .= ' older messages still waiting='.($left ? (int)mysqli_fetch_row($left)[0] : 0).' (they go out '.MAIL_BACKLOG_BATCH.' per run)';
+    }
+    $log[] = $line;
+  }
   return [$sent,$failed,$held];
 }
 

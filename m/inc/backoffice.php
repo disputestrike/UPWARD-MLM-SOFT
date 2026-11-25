@@ -291,7 +291,7 @@ function backoffice_nav(string $active, ?array $person = null): string
             'card' => ['/m/business-card.php', 'ID card'], 'certificate' => ['/m/business-certificate.php', 'Rank certificate']],
         'Account' => ['account' => ['/m/business-account.php', 'Profile & password'], 'profile' => ['/m/business-profile.php', 'Payout account'],
             'kyc' => ['/m/business-kyc.php', 'Verification (KYC)'], 'support' => ['/m/business-support.php', 'Support'],
-            'announcements' => ['/m/business-announcements.php', 'Announcements'.($unread > 0 ? ' ('.$unread.' new)' : '')], 'logout' => ['/m/logout.php', 'Sign out']],
+            'announcements' => ['/m/business-announcements.php', 'Announcements'.($unread > 0 ? ' ('.$unread.' new)' : '')], 'logout' => ['/m/logout.php?t='.(function_exists('csrf_token') ? csrf_token() : ''), 'Sign out']],
     ];
     if ($stockistLink) $groups['Tools']['stockist'] = $stockistLink;
     /* no enrolling outside a Brand Partner program country */

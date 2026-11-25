@@ -11,11 +11,41 @@ person to some pages only, limit them to some countries, sign them out everywher
 | fulfilment | Orders, order entry, warehouse, stock, returns, shipping, stockists. |
 | marketing | Email partners, lab reports, content (FAQ, news, banners, pages), leads, challenges. |
 | support | Orders, returns, tickets, brand partner lookup, challenges. |
-| stockist | A stockist's own warehouse view. |
-| viewer | Read-only dashboards and reports. |
+| stockist | An outside depot partner. The orders routed to their own depot only (the list, the CSV, the order page and the invoice), the Warehouse steps for that depot, and a view of stock and its movements. They cannot record goods in or change the stock the website sells from. |
+| viewer | Read-only dashboards, Brand Partner lookup on screen, and the reports of totals. No report or download that lists people by name or email. |
 
 A person can be narrowed below their role (page by page, or to some countries) but never given pages outside it; for a wider job give the
 role that fits, or the admin role. The money switches (commissions, payouts) and Admin users are admin only.
+
+**Inside a page, a "yes" in the table can be narrower than the page:**
+
+- **stockist, Orders:** only orders whose depot matches the "warehouse scope" set for that person in Admin > Admin users. Another depot's
+  order, or one not routed to a depot yet, answers "Order not found", and its invoice does not open. A stockist sign-in with no warehouse
+  scope opens no orders at all.
+- **stockist, Stock:** the stock table and movement history, without the "Goods in" and "Adjustment" forms. Goods in belongs to the
+  fulfilment and admin roles, adjustments to admin and finance.
+- **viewer, Reports:** sales by day, month, product, country and price channel, team volume, commission by stream, payouts, refunds,
+  VAT, stock movements and low stock. The Orders list, the Joining report and Brand Partner sales are refused, on screen and as CSV.
+- **viewer, Commission reports:** the weekly download carries member IDs without names.
+
+## Signing in
+
+Everyone invited in Admin > Admin users signs in with their email, their password and a six-digit code from an authenticator app. A code
+works once. Wrong attempts are counted, never correct ones: 5 from one network address, or 8 for one email from that address, in 15
+minutes, then that address waits; a correct password with a valid code still signs in during the wait. Sign-ins and refused attempts are
+recorded in the audit trail with the email, the reason and the network address (database table `m_member_audit`, subject type
+"operator", actions "signin" and "signin_failed"). No admin page lists them yet.
+
+Two sign-ins have no authenticator code: an operator listed in the `ADMIN_OPERATORS_JSON` server variable without a `"totp_secret"`, and
+the single shared password (`ADMIN_PASSWORD_HASH`). **On the live site each of them opens Admin > Admin users and nothing else**, so the
+owner can invite named people; every other admin page, and every customer invoice, refuses them. Admin > Launch checklist shows "Every
+admin sign-in needs an authenticator code" in red while one exists.
+
+The single shared password is a setup login, not a role. It is accepted only while no named operator exists (none in
+`ADMIN_OPERATORS_JSON`, none active in Admin > Admin users). On a development copy it opens the pages that ask for no named role, and is
+refused wherever one is required: manual payments, payments to review, payment settings, KYC, support tickets, warehouse,
+reconciliation, the 1099 report, stockists, email partners and announcements, and the saves on Switches, Shipping, Lab reports and the
+Launch checklist stock form. Whatever it changes is recorded as "legacy-admin". Do not run the live site on it.
 
 The table is generated from the live route map (`php tools/admin_roles_matrix.php`):
 

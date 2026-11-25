@@ -19,6 +19,10 @@ putenv('SUBSCRIPTION_DISCOUNT_PERCENT=10');
 putenv('SUBSCRIPTION_APPROVAL_REF=test-short-program-approval');
 putenv('SUBSCRIPTION_PRICING_APPROVAL_REF=test-short-program-pricing');
 putenv('COMMISSIONS_ENABLED=0');
+/* Smartship is offered only where a renewal can be charged to a saved card (smartship_offered(), go-live audit 2026-11-12 #87). These pages are
+   rendered for a US visitor, so the test gives US dollars a saved-card method for its own run and puts the settings back when it ends. */
+putenv('PAYSTACK_SECRET_KEY=sk_test_short_program_0001');
+putenv('PAYSTACK_PUBLIC_KEY=pk_test_short_program_0001');
 require_once __DIR__.'/../m/admin/inc.php';
 require_once __DIR__.'/../m/inc/smartship.php';
 require_once __DIR__.'/../m/inc/drawer.php';
@@ -28,6 +32,16 @@ require_once __DIR__.'/../m/inc/mailer.php';
 
 $db = db();
 if (!$db) { fwrite(STDERR, "FAIL - integration database unavailable\n"); exit(1); }
+$spKeep = [];
+foreach (['payments.paystack_enabled', 'payments.paystack_currencies'] as $spKey) { $spRow = $db->query("SELECT value_json FROM m_settings WHERE setting_key='".$db->real_escape_string($spKey)."'"); $spVal = $spRow ? $spRow->fetch_row() : null; $spKeep[$spKey] = $spVal ? (string)$spVal[0] : null; }
+setting_save($db, 'payments.paystack_enabled', true, 'short-program-test', 'fixture'); setting_save($db, 'payments.paystack_currencies', ['NGN', 'USD'], 'short-program-test', 'fixture'); settings_all(true);
+register_shutdown_function(static function () use ($db, $spKeep): void {
+    foreach ($spKeep as $key => $json) {
+        $k = $db->real_escape_string($key);
+        if ($json === null) $db->query("DELETE FROM m_settings WHERE setting_key='{$k}'");
+        else $db->query("INSERT INTO m_settings (setting_key,value_json,updated_by) VALUES ('{$k}','".$db->real_escape_string($json)."','short-program-test') ON DUPLICATE KEY UPDATE value_json=VALUES(value_json)");
+    }
+});
 $failures = 0;
 function sp_check(string $name, bool $condition, string $detail = ''): void { global $failures; echo ($condition ? 'PASS' : 'FAIL')." - {$name}".($condition || $detail === '' ? '' : ' ['.$detail.']')."\n"; if (!$condition) $failures++; }
 function sp_sql(mysqli $db, string $sql): void { if (!$db->query($sql)) throw new RuntimeException('fixture failed: '.$db->error.' :: '.$sql); }
@@ -84,10 +98,10 @@ sp_check('the sticky bar carries no "a day"', strpos(sp_between($page, 'id="pdSt
 
 $dailyPage = sp_page(SP_DAILY);
 $dailyBuy = sp_between($dailyPage, '<h1>SPTEST Daily</h1>', 'id="details"');
-sp_check('a daily bottle keeps its page: per-day price, Smartship first, the thirty-day steps', strpos($dailyBuy, '$1.00 a day') !== false && strpos($dailyBuy, 'Smartship, every 30 days') !== false && strpos($dailyBuy, 'name="sub" value="1" checked') !== false
+sp_check('a daily bottle keeps its page: per-day price, Smartship first, the thirty-day steps', strpos($dailyBuy, '$1.00 a day') !== false && strpos($dailyBuy, 'Smartship, every '.smartship_interval_days().' days') !== false && strpos($dailyBuy, 'name="sub" value="1" checked') !== false
     && strpos($dailyBuy, 'Start my Smartship') !== false && strpos($dailyBuy, 'Try SPTEST Daily for 30 days.') !== false && strpos($dailyPage, 'Three steps. Thirty days.') !== false && strpos($dailyPage, 'Give it thirty days.') !== false
     && strpos($dailyPage, '<tr><td>Every ingredient with its amount</td><td class="y">Printed, line by line</td>') !== false && strpos($dailyPage, 'Smartship: skip, pause or cancel in one tap') !== false);
-sp_check('a daily bottle keeps its supply ladder and the strip under it', strpos($dailyBuy, 'Choose your supply') !== false && strpos($dailyBuy, 'Most chosen') !== false && strpos($dailyBuy, 'Best value') !== false && strpos($dailyBuy, '<span class="days">30 days</span>') !== false
+sp_check('a daily bottle keeps its supply ladder and the strip under it', strpos($dailyBuy, 'Choose your supply') !== false && strpos($dailyBuy, 'Most chosen') === false && strpos($dailyBuy, 'Best value') !== false && strpos($dailyBuy, '<span class="days">30 days</span>') !== false
     && strpos($dailyPage, 'Build a routine') !== false && strpos($dailyPage, 'Bottles that go with this one') !== false);
 
 $flagPage = sp_page(SP_FLAGSHIP);
@@ -116,7 +130,7 @@ $quizBad = [];
 foreach (['notsure', 'price', 'pills', 'forget', 'new'] as $o) { [$h, $p] = quiz_objection_answer($o, $recCleanse); if ($h === '' || strlen($p) < 40) $quizBad[] = $o.': empty'; foreach (['Smartship', 'every day', '30 days', ' a day', 'Try it for'] as $bad) if (stripos($p, $bad) !== false) $quizBad[] = $o.': '.$bad; }
 sp_check('the quiz answers for a short-program bottle give the label\'s schedule: no Smartship, no "every day", no thirty days, no per-day price', !$quizBad
     && strpos(quiz_objection_answer('forget', $recCleanse)[1], 'no more than 7 days in a row, then wait at least 6 to 8 weeks before repeating') !== false, implode(' | ', $quizBad));
-sp_check('the quiz answers for a daily bottle are as before', strpos(quiz_objection_answer('forget', $recDaily)[1], 'Smartship sends the next bottle') !== false && strpos(quiz_objection_answer('price', $recDaily)[1], 'works out at $1.00 a day') !== false && strpos(quiz_objection_answer('new', $recDaily)[1], 'for 30 days') !== false);
+sp_check('the quiz answers for a daily bottle are as before', strpos(quiz_objection_answer('forget', $recDaily)[1], 'Smartship delivers every '.smartship_interval_days().' days') !== false && strpos(quiz_objection_answer('price', $recDaily)[1], 'works out at $1.00 a day') !== false && strpos(quiz_objection_answer('new', $recDaily)[1], 'for 30 days') !== false);
 
 /* ---- the whole quiz result (reviewers, 2026-11-12): the answer above was right while the lines around it still sold a
    thirty-day routine. /m/quiz.php is posted to in a child process and every sentence it returns is held to the label. */
@@ -198,9 +212,9 @@ $line = []; foreach ($t['items'] as $it) $line[(int)$it['product_id']] = $it;
 sp_check('the bag prices it as a one-time line and keeps the daily bottle on Smartship', (int)($line[SP_CLEANSE]['sub'] ?? -1) === 0 && (int)($line[SP_DAILY]['sub'] ?? -1) === 1 && (float)$t['savings'] > 0
     && abs((float)$t['savings'] - round((float)$line[SP_DAILY]['price'] * 0.10, 2)) < 0.011 && (string)$line[SP_CLEANSE]['price_channel'] !== (string)$line[SP_DAILY]['price_channel'], json_encode([$t['savings'], $line]));
 sp_check('the Smartship choice is gone from the session, so the checkout and the order see a one-time line', !isset($_SESSION['msub'][SP_CLEANSE]) && isset($_SESSION['msub'][SP_DAILY]));
+$note = smartship_bag_note();   /* read before the drawer is drawn: the drawer shows this note too, and showing it uses it up */
 $drawer = cart_drawer_html();
 sp_check('the drawer shows it without a Smartship tag', strpos(sp_between($drawer, 'SPTEST Cleanse</b>', '</div>'), 'Smartship') === false && strpos(sp_between($drawer, 'SPTEST Daily</b>', '</div>'), 'Smartship') !== false);
-$note = smartship_bag_note();
 sp_check('the bag says so once, in plain words', strpos($note, 'SPTEST Cleanse is not sent on Smartship. Its label sets a short program: take it for no more than 7 days in a row, then wait at least 6 to 8 weeks before repeating. It is in your bag as a one-time purchase.') === 0 && smartship_bag_note() === '', $note);
 $_SESSION['mcart'] = []; $_SESSION['msub'] = [];
 /* the bag page itself, in a child process whose session carries the Smartship choice (as a reorder of an old order would) */

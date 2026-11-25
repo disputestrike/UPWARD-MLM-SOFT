@@ -51,10 +51,28 @@ function content_placeholders(): array
         '{{phone}}' => esc(company_setting('phone')),
         '{{money_back_days}}' => function_exists('money_back_days') ? (string)money_back_days() : '30',
         '{{free_shipping_line}}' => content_free_shipping_line(),
+        /* the offers, each from its own setting, so the policies say what the site says (go-live audit 2026-11-12, #27) */
+        '{{welcome_offer_line}}' => esc(content_offer_text('welcome')),
+        '{{mix_save_line}}' => esc(content_offer_text('mix')),
+        '{{smartship_interval_days}}' => (string)(function_exists('smartship_interval_days') ? smartship_interval_days() : 30),
     ];
 }
 
-/* "US orders over $100 and Nigerian orders over ₦150,000 ship free." from the delivery zones, or '' when no zone offers it. */
+/* The welcome offer and the Mix & save tiers in the words every page uses (m/inc/offers.php), with a plain fallback
+   when the offer is switched off. */
+function content_offer_text(string $which): string
+{
+    @include_once __DIR__.'/offers.php';
+    if ($which === 'welcome') {
+        $line = function_exists('welcome_offer_line') ? welcome_offer_line() : '';
+        return $line !== '' ? $line : 'a saving on your first order';
+    }
+    $line = function_exists('routine_statement') ? routine_statement() : '';
+    return $line !== '' ? $line : 'Mixing two or more bottles in one order lowers the price of each';
+}
+
+/* "US orders of $100.00 or more and Nigeria orders of ₦150,000 or more ship free.", with what the amount is measured
+   on, from the delivery zones; '' when no zone offers it. */
 function content_free_shipping_line(): string
 {
     if (!function_exists('shipping_free_from') || !function_exists('countries_all')) return '';
@@ -62,10 +80,10 @@ function content_free_shipping_line(): string
     foreach (countries_all(true) as $c) {
         $free = shipping_free_from((string)$c['country_code']);
         if ($free === null && function_exists('pricing_free_shipping_threshold')) $free = pricing_free_shipping_threshold($c);
-        if ($free !== null && $free > 0) $parts[] = ($c['country_code'] === 'US' ? 'US' : $c['name']).' orders over '.money_in((float)$free, (string)$c['currency']);
+        if ($free !== null && $free > 0) $parts[] = ($c['country_code'] === 'US' ? 'US' : $c['name']).' orders of '.money_in((float)$free, (string)$c['currency']).' or more';
     }
     if (!$parts) return '';
-    return esc(implode(' and ', $parts).' ship free.');
+    return esc(implode(' and ', $parts).' ship free. The amount is what you pay for the products after every saving and code, before delivery and tax.');
 }
 /* Fill the company placeholders in stored (already sanitised) HTML. */
 function content_render(string $html): string
@@ -1207,11 +1225,11 @@ HTML],
 HTML],
         'promotions' => ['title' => 'Promotional details', 'body_html' => <<<'HTML'
 <h2>Welcome code</h2>
-<ul><li>The welcome code is for a first order with us, one per customer and one per email address.</li><li>It applies to bottles at retail price. It cannot be combined with another code, with Brand Partner pricing, or with a friend discount.</li><li>It is entered in the bag before checkout and is refused once the email address has a paid order.</li></ul>
-<h2>Routine saving</h2>
-<p>Mixing two or more bottles in one order lowers the price of every bottle in that order, at the rates shown in the bag. The saving is automatic; no code is needed. Packs and Smartship deliveries carry their own pricing and are not counted.</p>
+<ul><li>The welcome code gives {{welcome_offer_line}}: one use per customer, by email address and by account.</li><li>It comes off the single bottles in that order, at their price after Mix &amp; save or at the Smartship price. It does not apply to packs, and it cannot be combined with another code, with Brand Partner pricing, or with a friend discount.</li><li>It is entered in the bag before checkout and is refused once the email address or the account has a paid order.</li></ul>
+<h2>Mix &amp; save</h2>
+<p>{{mix_save_line}}. The saving is automatic; no code is needed. It comes off every single bottle bought one-time in the order. The bottles inside a pack count toward the number of bottles, so a pack raises the saving on the single bottles beside it. The pack itself keeps its own price, and so does a Smartship delivery.</p>
 <h2>Smartship</h2>
-<p>The Smartship saving applies to every delivery for as long as the Smartship stays active, and can be paused, skipped or cancelled from your account at any time.</p>
+<p>Where Smartship is offered, it delivers every {{smartship_interval_days}} days. The Smartship saving applies to every delivery for as long as the Smartship stays active, and a Smartship can be paused, skipped or cancelled from your account at any time, with no reason asked.</p>
 <h2>In general</h2>
 <p>A promotion may be changed or ended at any time; an order already placed keeps the price it was placed at. Where a promotion has its own dates or conditions, they are shown with it. Questions go to <a href="mailto:{{support_email}}">{{support_email}}</a>.</p>
 HTML],
@@ -1219,7 +1237,7 @@ HTML],
 <h2>Money-back guarantee</h2>
 <p>If an Upward product is not right for you, tell us within {{money_back_days}} days of delivery and we will refund what you paid for the product. You do not need to send it back unless we ask. Shipping is refunded only when we sent the wrong item or it arrived damaged.</p>
 <h2>How to ask for a refund</h2>
-<ul><li>Email <a href="mailto:{{support_email}}">{{support_email}}</a> with your order reference.</li><li>Tell us what did not work for you. It helps us improve the product.</li><li>We aim to reply within two business days. Approved refunds go to the original payment method; your bank or payment provider may take a few days to show it.</li></ul>
+<ul><li>Email <a href="mailto:{{support_email}}">{{support_email}}</a> with your order reference.</li><li>Tell us what did not work for you. It helps us improve the product.</li><li>We reply within one business day. Approved refunds go to the original payment method; your bank or payment provider may take a few days to show it.</li></ul>
 <h2>Subscriptions</h2>
 <p>When subscriptions are offered, future renewals can be managed from the account before the next charge. A cancellation does not automatically refund an order already processed.</p>
 <h2>Damaged or wrong items</h2>

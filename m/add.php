@@ -38,6 +38,12 @@ $addToCart = function(array &$cart, int $id, int $qty) {
 $tokenOk = csrf_ok((string)($_GET['t'] ?? ''));
 if (isset($_GET['remove'])) {
   $rid = (int)$_GET['remove']; if ($tokenOk) { unset($cart[$rid]); unset($_SESSION['msub'][$rid]); }
+} elseif (isset($_GET['set'])) {
+  /* The bag's and the drawer's quantity control (go-live audit 2026-11-12, #75): set a line that is already in the bag to
+     1 to 20, the same limit an add applies. It carries the session token like a remove. A pack stays at one (one pack
+     per person), a product that is not in the bag is not added, and taking a line out is the Remove control's job. */
+  $sid = (int)$_GET['set']; $srow = $sid > 0 ? product($sid) : null;
+  if ($tokenOk && $srow && isset($cart[$sid]) && !product_is_pack($srow)) $cart[$sid] = max(1, min(20, (int)($_GET['qty'] ?? 1)));
 } elseif (isset($_GET['ids'])) {                       // concierge "add routine" (comma list)
   foreach (explode(',', (string)$_GET['ids']) as $i) { $i=(int)$i; if ($i>0) $addToCart($cart, $i, 1); }
 } elseif (isset($_GET['id'])) {
@@ -62,8 +68,13 @@ if (isset($_GET['remove'])) {
   if ($i > 0 && $addToCart($cart, $i, $q)) {
     $packLine = product_is_pack($row ?: []);   /* a pack is a one-time order, never Smartship */
     /* only a request carrying the token changes the line's Smartship choice (on or off); a plain add-to-bag link leaves it
-       as it was. A pack, a short-program bottle, or a shop with Smartship switched off, is always a one-time line. */
-    if ($packLine || !subscriptions_enabled() || ($row && !smartship_eligible($row))) unset($_SESSION['msub'][$i]);
+       as it was. A pack, a short-program bottle, or a shopper Smartship is not offered to (smartship_offered() in
+       inc/smartship.php: switched off, or a country where a renewal cannot be charged), is always a one-time line. A
+       hand-made Smartship request from such a shopper is added one-time, and the bag says so in plain words. */
+    if ($packLine || !smartship_offered() || ($row && !smartship_eligible($row))) {
+      if (!$packLine && $row && smartship_eligible($row) && (($_GET['sub'] ?? '') === '1' || isset($_SESSION['msub'][$i]))) $_SESSION['msub_dropped'][$i] = 'country';
+      unset($_SESSION['msub'][$i]);
+    }
     elseif (isset($_GET['sub']) && $tokenOk) { if ($_GET['sub'] === '1') $_SESSION['msub'][$i] = 1; else unset($_SESSION['msub'][$i]); }
   }
 }

@@ -17,6 +17,13 @@ require_once __DIR__.'/compensation.php';
  * A provider payment settles through payment_intent_settle_tx(): one transaction that
  * writes the order, consumes the stock hold, records compensation facts and the audit
  * events. Refunds project through payment_refund_project_tx() the same way for every method.
+ *
+ * Unpaid holds (go-live audit 2026-11-12, #60 and #62). Starting a payment takes the bag's stock off
+ * sale until it is paid or released. A card attempt (PayPal, Paystack) holds for
+ * payment_card_hold_minutes() (60); a bank-transfer reservation for bank_transfer_hold_hours() (48).
+ * A hold never carries more than payment_hold_max_per_product() (12) of one product, and a new
+ * attempt from the same browser session closes that session's previous open one first
+ * (payment_attempt_replace_previous), so retrying does not stack holds.
  */
 
 function payment_currency(): string {
@@ -97,7 +104,7 @@ function payment_methods_for(array $country, float $total, bool $isPartner): arr
     $methods[] = ['method'=>'paypal','label'=>'PayPal or card','description'=>'Pay with PayPal or any major card. No PayPal account needed.','currency'=>$currency];
   }
   if (function_exists('bank_transfer_enabled') && bank_transfer_enabled() && function_exists('bank_account_for') && bank_account_for($countryCode, $currency)) {
-    $hours = function_exists('bank_transfer_hold_hours') ? bank_transfer_hold_hours() : 72;
+    $hours = function_exists('bank_transfer_hold_hours') ? bank_transfer_hold_hours() : 48;
     $methods[] = ['method'=>'bank_transfer','label'=>'Pay by bank transfer','description'=>'We reserve your order and show the account and a payment reference. Transfer within '.$hours.' hours and upload your proof of payment.','currency'=>$currency];
   }
   if ($isPartner && earnings_checkout_enabled()) {
@@ -142,8 +149,160 @@ function launch_payment_rows(array $countries): array {
   ];
 }
 
-function inventory_hold_for_intent(mysqli $db, int $intentId, array $items): void {
+/* ---- Limits on unpaid holds -------------------------------------------------------------- */
+
+/* Minutes an unpaid PayPal or Paystack attempt keeps its stock (setting payments.card_hold_minutes, default 60). */
+function payment_card_hold_minutes(): int {
+  $minutes = function_exists('setting') ? setting('payments.card_hold_minutes', 60) : 60;
+  return is_numeric($minutes) ? max(15, min(720, (int)$minutes)) : 60;
+}
+
+/* The most of one product an unpaid hold may carry (setting payments.hold_max_per_product, default 12). */
+function payment_hold_max_per_product(): int {
+  $max = function_exists('setting') ? setting('payments.hold_max_per_product', 12) : 12;
+  return is_numeric($max) ? max(1, min(100, (int)$max)) : 12;
+}
+
+/* The first bag line over the limit, as ['name','qty','max'], or null when the bag fits. Lines of the same product
+   count together. */
+function payment_hold_limit_item(array $totals): ?array {
+  $max = payment_hold_max_per_product();
+  $perProduct = [];
+  foreach ((array)($totals['items'] ?? []) as $item) {
+    $productId = (int)($item['product_id'] ?? 0);
+    $perProduct[$productId] = ($perProduct[$productId] ?? 0) + (int)($item['qty'] ?? 0);
+    if ($perProduct[$productId] > $max) return ['name'=>(string)($item['name'] ?? 'one product'), 'qty'=>$perProduct[$productId], 'max'=>$max];
+  }
+  return null;
+}
+
+/* What the shopper is told when a bag line is over the limit; '' when the bag fits. */
+function payment_hold_limit_message(array $totals): string {
+  $over = payment_hold_limit_item($totals);
+  if ($over === null) return '';
+  $support = function_exists('company_setting') ? trim((string)company_setting('support_email')) : '';
+  return 'One order can hold up to '.$over['max'].' of each product, and your bag has '.$over['qty'].' of '.$over['name'].'. Lower it to '.$over['max'].' in your bag to pay now.'
+    .($support !== '' ? ' For a larger order, write to '.$support.'.' : '');
+}
+
+/* Which bag line cannot be supplied right now, as plain words for the shopper, or '' when every line is in stock.
+   Read without locks, after a hold failed for stock, so the page can say which item ran out (audit #61). A pack is
+   checked through its bottles. */
+function payment_stock_shortfall_message(array $totals): string {
+  $db = orders_db();
+  if (!$db) return '';
+  $need = []; $names = [];
+  foreach ((array)($totals['items'] ?? []) as $item) {
+    $line = [(int)($item['product_id'] ?? 0) => (int)($item['qty'] ?? 0)];
+    $expanded = function_exists('pack_expand_map') ? pack_expand_map($line) : $line;
+    foreach ($expanded as $productId => $qty) {
+      $need[$productId] = ($need[$productId] ?? 0) + (int)$qty;
+      $names[$productId][(string)($item['name'] ?? '')] = true;
+    }
+  }
+  foreach ($need as $productId => $qty) {
+    $stmt = mysqli_prepare($db, 'SELECT product_name,CAST(qty AS SIGNED) available FROM eshop_products WHERE product_id=? LIMIT 1');
+    if (!$stmt) return '';
+    mysqli_stmt_bind_param($stmt, 'i', $productId);
+    if (!mysqli_stmt_execute($stmt)) return '';
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    $available = max(0, (int)($row['available'] ?? 0));
+    if ($available >= $qty) continue;
+    $bottle = trim((string)($row['product_name'] ?? '')) ?: 'One item';
+    $lines = array_keys($names[$productId] ?? []);
+    $inPack = count($lines) > 0 && stripos((string)$lines[0], $bottle) === false;   /* the bag line is a pack that contains this bottle */
+    $what = $inPack ? $bottle.' (in '.$lines[0].')' : $bottle;
+    if ($available === 0) return $what.' has just sold out. Remove it from your bag to go on with the rest of your order.';
+    return 'Only '.$available.' of '.$what.' '.($available === 1 ? 'is' : 'are').' left, and your bag has '.$qty.'. Lower the quantity in your bag to go on.';
+  }
+  return '';
+}
+
+/* "Please try again in about N minutes." for a rate limit that has been reached: m_rate holds when its window ends
+   (go-live audit 2026-11-12, #125: "wait a moment" could mean an hour). */
+function payment_rate_wait_text(string $key): string {
+  $minutes = 60;
+  $db = orders_db();
+  $stmt = $db ? mysqli_prepare($db, 'SELECT GREATEST(1,CEIL(TIMESTAMPDIFF(SECOND,NOW(),reset_at)/60)) FROM m_rate WHERE rkey=? AND reset_at>=NOW() LIMIT 1') : null;
+  if ($stmt) {
+    $k = substr($key, 0, 160);
+    mysqli_stmt_bind_param($stmt, 's', $k);
+    if (mysqli_stmt_execute($stmt) && ($row = mysqli_fetch_row(mysqli_stmt_get_result($stmt)))) $minutes = max(1, min(60, (int)$row[0]));
+  }
+  return 'Please try again in about '.$minutes.' minute'.($minutes === 1 ? '' : 's').'.';
+}
+
+/* ---- One open card attempt per browser session -------------------------------------------- */
+
+/* Remember the attempt this session has just started. */
+function payment_attempt_remember(string $intentRef): void {
+  if (session_status() === PHP_SESSION_ACTIVE && preg_match('/^PI-[A-F0-9]{24}$/', $intentRef)) $_SESSION['m_open_intent'] = $intentRef;
+}
+
+/* The open (unpaid, not yet closed) attempt this session started earlier, or null. */
+function payment_attempt_previous(): ?array {
+  $ref = (string)($_SESSION['m_open_intent'] ?? '');
+  $db = orders_db();
+  if (!$db || !preg_match('/^PI-[A-F0-9]{24}$/', $ref)) return null;
+  $stmt = mysqli_prepare($db, "SELECT id,intent_ref,order_ref,provider,provider_order_id,status FROM m_payment_intents WHERE intent_ref=? AND provider IN ('paypal','paystack') LIMIT 1");
+  if (!$stmt) return null;
+  mysqli_stmt_bind_param($stmt, 's', $ref);
+  if (!mysqli_stmt_execute($stmt)) return null;
+  $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+  return ($row && in_array((string)$row['status'], ['initiating','awaiting_capture'], true)) ? $row : null;
+}
+
+/*
+ * Before a new card attempt starts: close the one this session left open, so its stock goes back on sale and the new
+ * attempt is the only hold (audit #62). A Paystack attempt is first checked with Paystack: when it was in fact paid,
+ * it becomes the order and no second payment is started (audit #63).
+ * Returns ['paid' => order ref] when the earlier attempt turned out to be paid, else [] (nothing open, or closed).
+ */
+function payment_attempt_replace_previous(): array {
+  $previous = payment_attempt_previous();
+  if (!$previous) return [];
+  $ref = (string)$previous['intent_ref'];
+  if ((string)$previous['provider'] === 'paystack' && (string)$previous['status'] === 'awaiting_capture' && function_exists('paystack_settle_if_paid')) {
+    $paid = paystack_settle_if_paid($ref);
+    if (!empty($paid['paid'])) { unset($_SESSION['m_open_intent']); return ['paid'=>(string)$paid['ref']]; }
+    if (!empty($paid['pending'])) return [];   /* Paystack still has it in hand or could not be asked: leave it to settle or expire */
+  }
+  payment_intent_fail($ref, 'replaced_by_new_attempt');
+  unset($_SESSION['m_open_intent']);
+  return [];
+}
+
+/* Record which attempt took over from a closed one, so a late payment for the old attempt can tell whether the
+   shopper has since paid the new one. */
+function payment_attempt_link_successor(string $closedRef, string $newRef): void {
+  $db = orders_db();
+  if (!$db || !preg_match('/^PI-[A-F0-9]{24}$/', $closedRef) || !preg_match('/^PI-[A-F0-9]{24}$/', $newRef)) return;
+  $code = 'replaced_by:'.$newRef;
+  $stmt = mysqli_prepare($db, "UPDATE m_payment_intents SET failure_code=? WHERE intent_ref=? AND status='failed' AND failure_code='replaced_by_new_attempt'");
+  if ($stmt) { mysqli_stmt_bind_param($stmt, 'ss', $code, $closedRef); @mysqli_stmt_execute($stmt); }
+}
+
+/* Has an attempt that replaced this closed one (directly or through later retries) been paid? */
+function payment_attempt_successor_paid(mysqli $db, array $intent): bool {
+  $code = (string)($intent['failure_code'] ?? '');
+  for ($step = 0; $step < 12 && preg_match('/^replaced_by:(PI-[A-F0-9]{24})$/', $code, $m); $step++) {
+    $stmt = mysqli_prepare($db, 'SELECT status,failure_code FROM m_payment_intents WHERE intent_ref=? LIMIT 1');
+    if (!$stmt) return false;
+    mysqli_stmt_bind_param($stmt, 's', $m[1]);
+    if (!mysqli_stmt_execute($stmt)) return false;
+    $next = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    if (!$next) return false;
+    if (in_array((string)$next['status'], ['captured','manual_review'], true)) return true;
+    $code = (string)$next['failure_code'];
+  }
+  return false;
+}
+
+function inventory_hold_for_intent(mysqli $db, int $intentId, array $items, bool $enforceLimit=true): void {
   $combined = [];
+  /* The limit is for holds a shopper can leave unpaid. A saved card charged at once and "Pay now" on an order that
+     already exists pass false. */
+  $holdMax = $enforceLimit ? payment_hold_max_per_product() : 100;
   foreach ($items as $item) {
     $productId = (int)($item['product_id'] ?? 0);
     $qty = (int)($item['qty'] ?? 0);
@@ -152,6 +311,7 @@ function inventory_hold_for_intent(mysqli $db, int $intentId, array $items): voi
     }
     $combined[$productId] = ($combined[$productId] ?? 0) + $qty;
     if ($combined[$productId] > 100) throw new RuntimeException('inventory_quantity_invalid');
+    if ($combined[$productId] > $holdMax) throw new RuntimeException('hold_quantity_limit');   /* the page checks first and names the item */
   }
   if (!$combined) throw new RuntimeException('inventory_empty');
   ksort($combined, SORT_NUMERIC);
@@ -205,6 +365,40 @@ function inventory_release_intent(mysqli $db, int $intentId): void {
   }
 }
 
+/* Take back the stock of an attempt whose hold was released (it expired or was closed), inside the caller's
+   transaction, because its payment has arrived after all. All or nothing: true when every product was still in
+   stock and is held again, false (nothing changed) when any is short. */
+function inventory_rehold_intent(mysqli $db, int $intentId): bool {
+  $select = mysqli_prepare($db, "SELECT id,product_id,qty FROM m_inventory_reservations WHERE payment_intent_id=? AND status='released' ORDER BY product_id FOR UPDATE");
+  if (!$select) throw new RuntimeException('inventory_rehold_prepare_failed');
+  mysqli_stmt_bind_param($select, 'i', $intentId);
+  if (!mysqli_stmt_execute($select)) throw new RuntimeException('inventory_rehold_lock_failed');
+  $rows = [];
+  $result = mysqli_stmt_get_result($select);
+  while ($row = mysqli_fetch_assoc($result)) $rows[] = $row;
+  if (!$rows) return false;
+  foreach ($rows as $row) {   /* lock every product and check before anything moves */
+    $productId = (int)$row['product_id'];
+    $lock = mysqli_prepare($db, 'SELECT CAST(qty AS SIGNED) available FROM eshop_products WHERE product_id=? LIMIT 1 FOR UPDATE');
+    if (!$lock) throw new RuntimeException('inventory_rehold_prepare_failed');
+    mysqli_stmt_bind_param($lock, 'i', $productId);
+    if (!mysqli_stmt_execute($lock)) throw new RuntimeException('inventory_rehold_lock_failed');
+    $product = mysqli_fetch_assoc(mysqli_stmt_get_result($lock));
+    if (!$product || (int)$product['available'] < (int)$row['qty']) return false;
+  }
+  foreach ($rows as $row) {
+    $productId = (int)$row['product_id']; $qty = (int)$row['qty']; $reservationId = (int)$row['id'];
+    $decrement = mysqli_prepare($db, 'UPDATE eshop_products SET qty=CAST(qty AS SIGNED)-? WHERE product_id=? AND CAST(qty AS SIGNED)>=?');
+    mysqli_stmt_bind_param($decrement, 'iii', $qty, $productId, $qty);
+    if (!mysqli_stmt_execute($decrement) || mysqli_stmt_affected_rows($decrement) !== 1) throw new RuntimeException('inventory_rehold_race');
+    if (function_exists('stock_movement_log_tx')) stock_movement_log_tx($db, $productId, -$qty, 'checkout_hold_late_payment', 'system:checkout', 'intent:'.$intentId);
+    $held = mysqli_prepare($db, "UPDATE m_inventory_reservations SET status='held',released_at=NULL WHERE id=? AND status='released'");
+    mysqli_stmt_bind_param($held, 'i', $reservationId);
+    if (!mysqli_stmt_execute($held) || mysqli_stmt_affected_rows($held) !== 1) throw new RuntimeException('inventory_rehold_claim_failed');
+  }
+  return true;
+}
+
 function inventory_consume_intent(mysqli $db, int $intentId): void {
   $consume = mysqli_prepare($db, "UPDATE m_inventory_reservations
     SET status='consumed',consumed_at=NOW()
@@ -217,8 +411,9 @@ function inventory_consume_intent(mysqli $db, int $intentId): void {
 
 /* Store an immutable intent and hold its stock inside the caller's transaction.
    $options: expected_amount (the amount the provider must collect; default the cart total),
-   order_ref, status (default 'initiating'), expires_hours (default 3), earnings (a quote from
-   earnings_checkout_quote() plus participant_id/person_ref; that part is reserved here). */
+   order_ref, status (default 'initiating'), expires_hours (bank transfer) or expires_minutes
+   (default payment_card_hold_minutes(), 60), earnings (a quote from earnings_checkout_quote()
+   plus participant_id/person_ref; that part is reserved here). */
 function payment_intent_insert_tx(mysqli $db, array $totals, array $customer, string $provider, string $currency, array $options=[]): array {
   if (empty($totals['items']) || !is_array($totals['items'])) throw new RuntimeException('intent_items_missing');
   if (!in_array($provider, ['paypal','paystack','bank_transfer'], true)) throw new RuntimeException('intent_provider_invalid');
@@ -241,7 +436,9 @@ function payment_intent_insert_tx(mysqli $db, array $totals, array $customer, st
   if (!isset($customer['ambassador_ref'])) $customer['ambassador_ref'] = substr((string)($_SESSION['mref'] ?? ''), 0, 40);
   $status = (string)($options['status'] ?? 'initiating');
   if (!in_array($status, ['initiating','awaiting_transfer'], true)) throw new RuntimeException('intent_status_invalid');
-  $hours = max(1, min(336, (int)($options['expires_hours'] ?? 3)));
+  $holdMinutes = isset($options['expires_hours'])
+    ? max(1, min(336, (int)$options['expires_hours'])) * 60
+    : max(5, min(720, (int)($options['expires_minutes'] ?? payment_card_hold_minutes())));
 
   $cartJson = json_encode($totals, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
   $customerJson = json_encode($customer, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -251,12 +448,12 @@ function payment_intent_insert_tx(mysqli $db, array $totals, array $customer, st
   $expected = $expectedMinor / 100;
   $stmt = mysqli_prepare($db, "INSERT INTO m_payment_intents
     (intent_ref,order_ref,provider,idempotency_key,expected_amount,currency,cart_snapshot,customer_snapshot,attribution_snapshot,status,expires_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,DATE_ADD(NOW(),INTERVAL ? HOUR))");
+    VALUES (?,?,?,?,?,?,?,?,?,?,DATE_ADD(NOW(),INTERVAL ? MINUTE))");
   if (!$stmt) throw new RuntimeException('intent_prepare_failed');
-  mysqli_stmt_bind_param($stmt, 'ssssdsssssi', $intentRef, $orderRef, $provider, $idempotencyKey, $expected, $currency, $cartJson, $customerJson, $attributionJson, $status, $hours);
+  mysqli_stmt_bind_param($stmt, 'ssssdsssssi', $intentRef, $orderRef, $provider, $idempotencyKey, $expected, $currency, $cartJson, $customerJson, $attributionJson, $status, $holdMinutes);
   if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('intent_insert_failed');
   $intentId = (int)mysqli_insert_id($db);
-  inventory_hold_for_intent($db, $intentId, $totals['items']);
+  inventory_hold_for_intent($db, $intentId, $totals['items'], empty($options['no_hold_limit']) && empty($totals['pays_order_ref']));
   if ($earnings) earnings_reserve_tx($db, $orderRef, $earnings, $currency);
 
   return [
@@ -279,15 +476,36 @@ function payment_intent_create(array $totals, array $customer, string $provider=
   if (!in_array($provider, ['paypal','paystack'], true)) return null;
   $currency = strtoupper(trim($currency));
   if ($currency === '') $currency = payment_currency();
-  if (!mysqli_begin_transaction($db)) return null;
+  $GLOBALS['upward_intent_create_error'] = '';
+  if (!mysqli_begin_transaction($db)) { $GLOBALS['upward_intent_create_error'] = 'transaction_start_failed'; return null; }
   try {
     $intent = payment_intent_insert_tx($db, $totals, $customer, $provider, $currency, $options);
     if (!mysqli_commit($db)) throw new RuntimeException('intent_commit_failed');
   } catch (Throwable $error) {
     @mysqli_rollback($db);
+    $GLOBALS['upward_intent_create_error'] = $error->getMessage();
     return null;
   }
   return $intent;
+}
+
+/* Why the last payment_intent_create() returned null ('' when it did not): 'inventory_unavailable',
+   'hold_quantity_limit', 'intent_snapshot_invalid', ... */
+function payment_intent_create_error(): string {
+  $code = (string)($GLOBALS['upward_intent_create_error'] ?? '');
+  return $code === 'inventory_reserve_race' ? 'inventory_unavailable' : $code;
+}
+
+/* What the shopper is told when a card payment could not be prepared. $totals is the bag it was for. Always says
+   that nothing was charged, and names the item when stock is the reason (audit #61). */
+function payment_start_failure_message(string $code, array $totals): string {
+  if ($code === 'hold_quantity_limit') { $message = payment_hold_limit_message($totals); if ($message !== '') return $message; }
+  if (in_array($code, ['inventory_unavailable','inventory_reserve_race'], true)) {
+    $which = payment_stock_shortfall_message($totals);
+    return ($which !== '' ? $which : 'An item in your bag has just sold out. Check your bag, then try again.').' Nothing has been charged.';
+  }
+  if ($code === 'intent_snapshot_invalid') return 'We could not read part of your name or address. Type it again without symbols or emoji, then try again. Nothing has been charged.';
+  return '';
 }
 
 function payment_intent_attach_provider_order(string $intentRef, string $providerOrderId): bool {
@@ -351,17 +569,32 @@ function payment_intent_load(mysqli $db, string $providerOrderId, bool $forUpdat
 }
 
 /* Releases stock (and any earnings reserved with it) for PayPal and Paystack intents that
-   were never paid. Bank-transfer holds have their own longer clock (bank_transfer_release_expired). */
-function payment_release_expired_intents(int $limit=50): int {
+   were never paid. Bank-transfer holds have their own longer clock (bank_transfer_release_expired).
+   A Paystack attempt is not closed on the clock alone: Paystack is asked first whether it was paid
+   (the webhook may never have reached us; go-live audit 2026-11-12, #85). Paid: it becomes the order.
+   Still in progress at Paystack, or Paystack cannot be reached: it is left for the next run, for at
+   most a day past its expiry. $log, when given, receives one line per attempt that turned out paid. */
+function payment_release_expired_intents(int $limit=50, ?array &$log=null): int {
   $db = orders_db();
   if (!$db) return 0;
   $limit = max(1, min(200, $limit));
-  $result = mysqli_query($db, "SELECT id FROM m_payment_intents
+  $result = mysqli_query($db, "SELECT id,provider,provider_order_id,status,(expires_at<NOW()-INTERVAL 1 DAY) long_overdue FROM m_payment_intents
     WHERE status IN ('initiating','awaiting_capture') AND expires_at<NOW()
     ORDER BY id LIMIT {$limit}");
   if (!$result) return 0;
   $ids = [];
-  while ($row = mysqli_fetch_assoc($result)) $ids[] = (int)$row['id'];
+  $canAskPaystack = function_exists('paystack_settle_if_paid') && function_exists('paystack_secret_key') && paystack_secret_key() !== '';
+  $paystackDown = false;   /* once Paystack has not answered, the rest of this run's attempts wait for the next run */
+  while ($row = mysqli_fetch_assoc($result)) {
+    if ($canAskPaystack && (string)$row['provider'] === 'paystack' && (string)$row['status'] === 'awaiting_capture' && (string)$row['provider_order_id'] !== '') {
+      $asked = $paystackDown ? ['pending'=>true] : paystack_settle_if_paid((string)$row['provider_order_id']);
+      if (!empty($asked['unreachable'])) $paystackDown = true;
+      if (!empty($asked['paid'])) { if (is_array($log)) $log[] = 'Paystack payment found for an expiring checkout: order '.(string)$asked['ref'].' is paid'; continue; }
+      if (!empty($asked['review'])) continue;   /* paid, and parked for a person */
+      if (!empty($asked['pending']) && (int)$row['long_overdue'] !== 1) continue;
+    }
+    $ids[] = (int)$row['id'];
+  }
   $releasedCount = 0;
 
   foreach ($ids as $intentId) {
@@ -462,7 +695,7 @@ function payment_event_finish(mysqli $db, int $eventId, string $outcome, string 
    country and state, and pickup from a stockist ('stockist:<id>'). */
 function payment_order_apply_checkout_fields_tx(mysqli $db, int $orderId, array $customer): void {
   $country = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', (string)($customer['country'] ?? '')), 0, 2));
-  $state = substr(trim((string)($customer['state'] ?? '')), 0, 80);
+  $state = function_exists('text_cut') ? text_cut(trim((string)($customer['state'] ?? '')), 80) : mb_substr(trim((string)($customer['state'] ?? '')), 0, 80, 'UTF-8');
   $fulfillment = (string)($customer['fulfillment'] ?? '');
   $location = preg_match('/^stockist:[A-Za-z0-9_-]{1,70}$/', $fulfillment) ? $fulfillment : '';
   if ($orderId <= 0) throw new RuntimeException('checkout_fields_order_invalid');
@@ -510,6 +743,70 @@ function payment_order_input_from_snapshot(string $orderRef, array $cart, array 
   return $input;
 }
 
+/* ---- "Pay now" on a reserved order ---------------------------------------------------------
+   A reserved order (placed while no payment method was open) is paid as itself: the payment is
+   started for the total saved on the order, and when it settles THAT order becomes paid. No second
+   order is made and today's prices play no part (go-live audit 2026-11-12, #33). The intent's cart
+   snapshot carries 'pays_order_ref'; payment_intent_settle_tx() reads it. Bank-transfer
+   reservations are not paid this way: they hold their own stock and reference. */
+
+/* The order when it can still be paid this way: reserved, unpaid, not a bank-transfer reservation and with no
+   payment of its own recorded. null otherwise. */
+function payment_reserved_order_open(mysqli $db, string $orderRef, bool $forUpdate=false): ?array {
+  $orderRef = strtoupper(trim($orderRef));
+  if (!preg_match('/^UP-[A-F0-9]{8}$/', $orderRef)) return null;
+  $stmt = mysqli_prepare($db, "SELECT o.* FROM m_orders o WHERE o.ref=? AND o.status='reserved' AND o.payment_status='unpaid'
+    AND NOT EXISTS (SELECT 1 FROM m_bank_transfer_orders b WHERE b.order_ref=o.ref)
+    AND NOT EXISTS (SELECT 1 FROM m_payment_intents i WHERE i.order_ref=o.ref) LIMIT 1".($forUpdate ? ' FOR UPDATE' : ''));
+  if (!$stmt) return null;
+  mysqli_stmt_bind_param($stmt, 's', $orderRef);
+  if (!mysqli_stmt_execute($stmt)) return null;
+  return mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)) ?: null;
+}
+
+/* [$totals, $customer] for a payment of a reserved order, built from the order as saved: its lines at their saved
+   prices, its saved discount, delivery, tax and total. null when the order has no lines. */
+function payment_reserved_order_snapshot(mysqli $db, array $order): ?array {
+  $orderId = (int)($order['id'] ?? 0);
+  $stmt = mysqli_prepare($db, 'SELECT product_id,name,qty,price,unit_bv,line_bv,net_line_sales,is_sub,is_pack,price_channel FROM m_order_items WHERE order_id=? ORDER BY id');
+  if (!$stmt || $orderId <= 0) return null;
+  mysqli_stmt_bind_param($stmt, 'i', $orderId);
+  if (!mysqli_stmt_execute($stmt)) return null;
+  $currency = strtoupper((string)($order['currency'] ?: 'USD'));
+  $items = [];
+  $result = mysqli_stmt_get_result($stmt);
+  while ($row = mysqli_fetch_assoc($result)) {
+    $qty = (int)$row['qty']; $price = (float)$row['price'];
+    $items[] = ['product_id'=>(int)$row['product_id'], 'name'=>(string)$row['name'], 'qty'=>$qty, 'price'=>$price, 'sub'=>(int)$row['is_sub'], 'line'=>round($price * $qty, 2),
+      'unit_bv'=>(float)$row['unit_bv'], 'line_bv'=>(float)$row['line_bv'], 'net_line_sales'=>(float)$row['net_line_sales'], 'is_pack'=>(int)$row['is_pack'], 'price_channel'=>(string)$row['price_channel'],
+      'currency'=>$currency, 'country_code'=>(string)$order['country_code'], 'sales_rate'=>(float)$order['sales_rate'], 'commission_rate'=>(float)$order['commission_rate']];
+  }
+  if (!$items) return null;
+  $totals = ['items'=>$items, 'subtotal'=>(float)$order['subtotal'], 'commissionable_subtotal'=>(float)$order['commissionable_subtotal'], 'commissionable_bv'=>(float)$order['commissionable_bv'],
+    'savings'=>0.0, 'qty_savings'=>0.0, 'discount'=>(float)$order['discount'], 'shipping'=>(float)$order['shipping'], 'tax'=>(float)$order['tax'], 'tax_state'=>(string)$order['tax_state'],
+    'total'=>(float)$order['total'], 'is_subscription'=>(int)$order['is_subscription'], 'code'=>(string)$order['code'], 'currency'=>$currency, 'country_code'=>(string)$order['country_code'],
+    'sales_rate'=>(float)$order['sales_rate'], 'commission_rate'=>(float)$order['commission_rate'], 'price_channel'=>(string)$order['price_channel'], 'pays_order_ref'=>(string)$order['ref']];
+  $customer = ['email'=>strtolower((string)$order['email']), 'name'=>(string)$order['name'], 'phone'=>(string)$order['phone'], 'address'=>(string)$order['address'],
+    'user_id'=>(string)$order['user_id'], 'purchaser_person_ref'=>(string)$order['purchaser_person_ref'], 'ambassador_ref'=>'', 'pay_now'=>true];   /* no 'marketing' key: this payment never asked */
+  return [$totals, $customer];
+}
+
+/* May this visitor pay this reserved order? Yes with the signed order link from the order's emails ($expires and
+   $signature, see order_status_link()), or signed in as the account that placed it. Returns the open order or null. */
+function payment_reserved_order_for_payer(mysqli $db, string $orderRef, string $expires='', string $signature=''): ?array {
+  $order = payment_reserved_order_open($db, $orderRef);
+  if (!$order) return null;
+  if ($signature !== '' && function_exists('order_status_link_valid') && order_status_link_valid((string)$order['ref'], $expires, strtolower($signature))) return $order;
+  $user = function_exists('current_user') ? current_user() : null;
+  $userId = (string)($user['user_id'] ?? ''); $userEmail = (string)($user['email'] ?? '');
+  if ($userId !== '' && hash_equals((string)$order['user_id'], $userId)) return $order;
+  if ($userEmail !== '' && strcasecmp((string)$order['email'], $userEmail) === 0 && function_exists('customer_email_verified') && customer_email_verified($userEmail)) return $order;
+  $partner = function_exists('business_current_person') ? business_current_person() : null;
+  $partnerId = (string)($partner['legacy_distributor_id'] ?? '');
+  if ($partnerId !== '' && hash_equals((string)$order['user_id'], $partnerId)) return $order;
+  return null;
+}
+
 /* Write the paid order for a verified provider payment inside the caller's transaction.
    The intent row must already be locked. $payment: provider, captured (provider part, major
    units), capture_id, paypal_order_id, paypal_capture_id, provider_transaction_id,
@@ -529,9 +826,20 @@ function payment_intent_settle_tx(mysqli $db, array $intent, array $payment): ar
   $expectedMinor = payment_minor_units((string)$intent['expected_amount']) ?? 0;
   $total = ($expectedMinor + $earningsMinor) / 100;
 
-  $orderInput = payment_order_input_from_snapshot($orderRef, $cart, $customer, $attribution, $provider, $total);
-  $order = order_insert($db, $orderInput, $orderRef);
-  if (!$order) throw new RuntimeException('order_insert_failed');
+  $paysRef = strtoupper(trim((string)($cart['pays_order_ref'] ?? '')));
+  $existing = null;
+  if ($paysRef !== '') {
+    /* "Pay now" on a reserved order: the payment pays that order, as saved. */
+    $existing = payment_reserved_order_open($db, $paysRef, true);
+    if (!$existing || $earnings || payment_minor_units((string)$existing['total']) !== $expectedMinor) throw new RuntimeException('reserved_order_not_payable');
+    $orderRef = (string)$existing['ref'];
+    $orderInput = payment_order_input_from_snapshot($orderRef, $cart, $customer, $attribution, $provider, $total);
+    $order = ['id'=>(int)$existing['id'], 'ref'=>$orderRef, 'currency'=>(string)$existing['currency'], 'sales_rate'=>(float)$existing['sales_rate']];
+  } else {
+    $orderInput = payment_order_input_from_snapshot($orderRef, $cart, $customer, $attribution, $provider, $total);
+    $order = order_insert($db, $orderInput, $orderRef);
+    if (!$order) throw new RuntimeException('order_insert_failed');
+  }
   $intentId = (int)$intent['id'];
   inventory_consume_intent($db, $intentId);
 
@@ -544,33 +852,56 @@ function payment_intent_settle_tx(mysqli $db, array $intent, array $payment): ar
   $reference = substr((string)($payment['payment_reference'] ?? ''), 0, 190);
   $orderId = (int)$order['id'];
   $orderUpdate = mysqli_prepare($db, "UPDATE m_orders SET
-    currency=?,amount_expected=?,amount_captured=?,payment_provider=?,
-    payment_status='captured',paypal_order_id=?,paypal_capture_id=?,provider_transaction_id=?,payment_reference=?,paid_at=NOW(),stock_applied=1
-    WHERE id=?");
+    status='paid',currency=?,amount_expected=?,amount_captured=?,payment_provider=?,
+    payment_status='captured',paypal_order_id=?,paypal_capture_id=?,provider_transaction_id=?,payment_reference=?,paid_at=NOW(),stock_applied=1,row_version=row_version+1
+    WHERE id=? AND payment_status<>'captured'");
   if (!$orderUpdate) throw new RuntimeException('order_payment_update_failed');
   mysqli_stmt_bind_param($orderUpdate, 'sddsssssi', $currency, $total, $amountCaptured, $provider, $paypalOrderId, $paypalCaptureId, $transactionId, $reference, $orderId);
   if (!mysqli_stmt_execute($orderUpdate)) throw new RuntimeException('order_payment_update_failed');
-  payment_order_apply_checkout_fields_tx($db, $orderId, $customer);
+  if (mysqli_stmt_affected_rows($orderUpdate) !== 1) throw new RuntimeException($existing ? 'reserved_order_not_payable' : 'order_payment_update_failed');
+  if (!$existing) payment_order_apply_checkout_fields_tx($db, $orderId, $customer);
   if ($earnings) earnings_consume_tx($db, $orderRef, 'payment:'.$provider);
   compensation_capture_order_tx($db, (string)$order['ref']);
 
   $captureId = (string)($payment['capture_id'] ?? '');
   $captured = $capturedMinor / 100;
+  /* the intent now names the order it paid (for "Pay now" that is the reserved order, not the intent's own ref) */
   $intentUpdate = mysqli_prepare($db, "UPDATE m_payment_intents SET
-    provider_capture_id=?,captured_amount=?,status='captured',failure_code='',captured_at=NOW()
+    order_ref=?,provider_capture_id=?,captured_amount=?,status='captured',failure_code='',captured_at=NOW()
     WHERE id=?");
-  mysqli_stmt_bind_param($intentUpdate, 'sdi', $captureId, $captured, $intentId);
+  mysqli_stmt_bind_param($intentUpdate, 'ssdi', $orderRef, $captureId, $captured, $intentId);
   if (!mysqli_stmt_execute($intentUpdate)) throw new RuntimeException('intent_capture_update_failed');
 
   $paymentEventId = (int)($payment['payment_event_id'] ?? 0);
   $reason = substr((string)($payment['state_reason'] ?? 'verified_capture'), 0, 80);
+  $fromStatus = $existing ? 'reserved' : '';
   $state = mysqli_prepare($db, "INSERT INTO m_order_state_events
     (order_ref,from_status,to_status,reason,actor_type,payment_event_id)
-    VALUES (?,'','paid',?,'payment',?)");
-  mysqli_stmt_bind_param($state, 'ssi', $orderRef, $reason, $paymentEventId);
+    VALUES (?,?,'paid',?,'payment',?)");
+  mysqli_stmt_bind_param($state, 'sssi', $orderRef, $fromStatus, $reason, $paymentEventId);
   if (!mysqli_stmt_execute($state)) throw new RuntimeException('state_event_insert_failed');
 
-  return ['order'=>$order, 'order_input'=>$orderInput, 'cart'=>$cart, 'customer'=>$customer];
+  return ['order'=>$order, 'order_input'=>$orderInput, 'cart'=>$cart, 'customer'=>$customer, 'existing'=>(bool)$existing];
+}
+
+/* A payment is waiting for a person (its intent is in manual review): tell the owner and tell the customer, once
+   each (go-live audit 2026-11-12, #89). Called after the transaction that parked it; never throws. */
+function payment_review_notify(string $provider, string $providerOrderId): void {
+  try {
+    $db = orders_db();
+    if (!$db || $providerOrderId === '') return;
+    $intent = payment_intent_load($db, $providerOrderId, false, $provider);
+    if (!$intent || (string)$intent['status'] !== 'manual_review') return;
+    $cart = json_decode((string)$intent['cart_snapshot'], true);
+    $customer = json_decode((string)$intent['customer_snapshot'], true);
+    $orderRef = strtoupper(trim((string)(is_array($cart) ? ($cart['pays_order_ref'] ?? '') : ''))) ?: (string)$intent['order_ref'];
+    $amount = (float)$intent['expected_amount']; $currency = (string)$intent['currency'];
+    if (function_exists('owner_alert_payment_review')) owner_alert_payment_review($orderRef, $provider, (string)$intent['failure_code'], $amount, $currency);
+    $email = is_array($customer) ? strtolower((string)($customer['email'] ?? '')) : '';
+    if (function_exists('notify_payment_under_review') && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+      notify_payment_under_review($email, (string)($customer['name'] ?? ''), $orderRef, money_in($amount, $currency));
+    }
+  } catch (Throwable $error) { /* an alert never changes what happened to the payment */ }
 }
 
 /* Side effects after a refund commits (audit 2026-10-18, gap 6). A full refund reverses the order's affiliate commission
@@ -587,13 +918,15 @@ function payment_after_refund(string $orderRef, bool $isFull): void {
 
 /* Side effects after a paid order commits: pending entitlements, partner attribution,
    the confirmation email and abandoned-cart recovery. Never affects the payment. */
-function payment_after_settle(array $orderInput, array $order, array $cart): void {
-  order_post_create($orderInput, $order);
+function payment_after_settle(array $orderInput, array $order, array $cart, bool $existing=false): void {
+  if (!$existing) order_post_create($orderInput, $order);   /* a reserved order had this done when it was placed */
+  if (function_exists('owner_alert_new_order')) @owner_alert_new_order((string)$order['ref'], (float)($orderInput['total'] ?? 0), (string)($order['currency'] ?? ($cart['currency'] ?? 'USD')));
   if (function_exists('smartship_start_from_order') && ($ssDb = orders_db())) { try { smartship_start_from_order($ssDb, (string)$order['ref']); } catch (Throwable $e) { if (function_exists('log_error')) @log_error('smartship_start_failed', $e->getMessage()); } }
   @include_once __DIR__.'/commission.php';
   if (function_exists('commission_capture')) @commission_capture($order['ref']);
   if (filter_var($orderInput['email'] ?? '', FILTER_VALIDATE_EMAIL)) {
-    @queue_order_confirmation($orderInput['email'], $orderInput['name'], $order['ref'], $cart['items'] ?? [], $cart, true);
+    /* a reserved order already used the order's usual email key for its "reserved" email */
+    @queue_order_confirmation($orderInput['email'], $orderInput['name'], $order['ref'], $cart['items'] ?? [], $cart, true, $existing ? 'oc-paid:'.$order['ref'] : null);
     $mailer = mailer_db();
     if ($mailer) {
       $recovered = mysqli_prepare($mailer, "UPDATE m_carts SET status='recovered' WHERE email=?");
@@ -606,6 +939,21 @@ function payment_after_settle(array $orderInput, array $order, array $cart): voi
 }
 
 function payment_finalize_capture(
+  string $providerOrderId,
+  array $capturePayload,
+  string $eventId,
+  string $eventType,
+  string $payloadHash
+): array {
+  $result = payment_finalize_capture_run($providerOrderId, $capturePayload, $eventId, $eventType, $payloadHash);
+  /* parked for a person: the owner and the customer are told, once */
+  if (empty($result['ok']) && !in_array((string)($result['code'] ?? ''), ['database_unavailable','invalid_provider_order','provider_order_mismatch','transaction_start_failed'], true)) {
+    payment_review_notify('paypal', $providerOrderId);
+  }
+  return $result;
+}
+
+function payment_finalize_capture_run(
   string $providerOrderId,
   array $capturePayload,
   string $eventId,
@@ -740,18 +1088,19 @@ function payment_finalize_capture(
     /* Defensive recovery for any future late unique-key conflict. This update
        intentionally runs after rollback so quarantine cannot disappear with
        the failed financial transaction. */
-    if (isset($intent['id']) && in_array($error->getMessage(), ['order_payment_update_failed','intent_capture_update_failed'], true)) {
-      $recover = mysqli_prepare($db, "UPDATE m_payment_intents SET status='manual_review',failure_code='provider_capture_conflict' WHERE id=? AND status='awaiting_capture'");
+    if (isset($intent['id']) && in_array($error->getMessage(), ['order_payment_update_failed','intent_capture_update_failed','reserved_order_not_payable'], true)) {
+      $recover = mysqli_prepare($db, "UPDATE m_payment_intents SET status='manual_review',failure_code=? WHERE id=? AND status='awaiting_capture'");
       if ($recover) {
         $recoverId = (int)$intent['id'];
-        mysqli_stmt_bind_param($recover, 'i', $recoverId);
+        $recoverCode = $error->getMessage() === 'reserved_order_not_payable' ? 'reserved_order_not_payable' : 'provider_capture_conflict';
+        mysqli_stmt_bind_param($recover, 'si', $recoverCode, $recoverId);
         @mysqli_stmt_execute($recover);
       }
     }
     return ['ok'=>false,'code'=>$error->getMessage()];
   }
 
-  payment_after_settle($settled['order_input'], $settled['order'], $settled['cart']);
+  payment_after_settle($settled['order_input'], $settled['order'], $settled['cart'], !empty($settled['existing']));
   return ['ok'=>true,'ref'=>$settled['order']['ref'],'duplicate'=>false];
 }
 

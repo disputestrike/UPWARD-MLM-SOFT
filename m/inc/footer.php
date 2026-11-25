@@ -14,7 +14,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
     <?php if (storefront_enabled()): ?>
     <form class="fsignup" id="footLead" novalidate>
       <?php @include_once __DIR__.'/offers.php'; $__wo = function_exists('welcome_offer') ? welcome_offer() : null; ?>
-      <div><b><?= $__wo ? 'Get '.(int)$__wo['value'].'% off your first bottle.' : 'Routine tips, in your inbox.' ?></b><span><?= $__wo ? 'Drop your email, we send the code straight away. Then the occasional note on what is in the bottles, and nothing else.' : 'The occasional note on what is in the bottles, and nothing else.' ?></span></div>
+      <div><b><?= $__wo ? 'Get '.esc(welcome_offer_line($__wo)).'.' : 'Routine tips, in your inbox.' ?></b><span><?= $__wo ? 'Drop your email, we send the code straight away. Then the occasional note on what is in the bottles, and nothing else.' : 'The occasional note on what is in the bottles, and nothing else.' ?></span></div>
       <div class="fsignup-f">
         <input type="email" id="footLeadEmail" placeholder="Your email" autocomplete="email" aria-label="Your email" required>
         <button class="btn" type="submit"><?= $__wo ? 'Send my code' : 'Subscribe' ?></button>
@@ -113,13 +113,22 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
   </form>
 </div>
 <!-- the bag drawer: opens on Add to bag, filled by /m/add.php?ajax=1 -->
+<style>/* the drawer sits above the bottom menu bar (115), the chat button (120), the product page's sticky bar and the cookie notice (300), so nothing covers its total or its Checkout button (go-live audit 2026-11-12, #72) */
+.bag-drawer:not(#_){z-index:400}
+/* quantity control and Remove: 44px to tap (#75, #132) */
+.bag-qty,.bag-main .bag-qty{display:inline-flex;align-items:center;gap:4px;margin-top:6px;color:var(--ink)}
+.bag-qty b,.bag-main .bag-qty b{display:block;min-width:54px;text-align:center;font-weight:500;font-size:.9rem}
+.bag-step,.bag-main .bag-step{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--ink);font-size:1.25rem;line-height:1;text-decoration:none;cursor:pointer}
+.bag-step.is-off,.bag-main .bag-step.is-off{opacity:.35;cursor:default}
+.bag-qty-fixed{display:block;color:var(--muted);font-size:.84rem;margin-top:4px}
+.bag-rm:not(#_){display:inline-flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px}</style>
 <div class="bag-drawer" id="bagDrawer" hidden><div class="bag-back" id="bagBack"></div><aside class="bag-panel" role="dialog" aria-modal="true" aria-label="Your bag"><div class="bag-body" id="bagBody"></div></aside></div>
 <script>(function(){var d=document.getElementById('bagDrawer'),body=document.getElementById('bagBody'),back=document.getElementById('bagBack');if(!d||!body)return;
 function open(){d.hidden=false;requestAnimationFrame(function(){d.classList.add('is-open');});document.body.classList.add('bag-open');var x=document.getElementById('bagX');if(x)x.focus();}
 function close(){d.classList.remove('is-open');document.body.classList.remove('bag-open');setTimeout(function(){d.hidden=true;},260);}
 function count(n){document.querySelectorAll('#cartCount').forEach(function(c){c.textContent=n;if(n>0)c.removeAttribute('data-zero');else c.setAttribute('data-zero','');});var b=document.querySelector('.mk-bottomnav a[href="/m/cart.php"] i');if(b)b.textContent=n;}
 function load(url){var u=url+(url.indexOf('?')>-1?'&':'?')+'ajax=1';return fetch(u,{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(r){if(!r.ok)throw new Error('bag');return r.json();}).then(function(j){body.innerHTML=j.html;count(j.count);open();if(window.upwEvent&&/[?&]id=/.test(url))try{upwEvent('AddToCart');}catch(e){}});}
-document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href*="/m/add.php?"]');if(!a)return;var h=a.getAttribute('href')||'';if(/[?&](code|clearcode)=/.test(h))return;if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();load(h).catch(function(){window.location.href=h;});},true);
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href*="/m/add.php?"]');if(!a)return;var h=a.getAttribute('href')||'';if(/[?&](code|clearcode)=/.test(h))return;if(location.pathname==='/m/cart.php'&&!d.contains(a))return;/* on the bag page a change reloads the bag itself */if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();load(h).catch(function(){window.location.href=h;});},true);
 var f=document.getElementById('buyForm');if(f)f.addEventListener('submit',function(e){e.preventDefault();var q=new URLSearchParams(new FormData(f)).toString();load('/m/add.php?'+q).catch(function(){f.submit();});});
 d.addEventListener('click',function(e){if(e.target.id==='bagX'||e.target.id==='bagBack')close();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)close();});
@@ -190,7 +199,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
     <button class="modal-x" id="leadX" type="button" aria-label="Close">&times;</button>
     <?php $__wo2 = function_exists('welcome_offer') ? welcome_offer() : null; ?>
     <div class="modal-eyebrow"><?= $__wo2 ? 'Before you go' : 'Stay close' ?></div>
-    <h3 class="modal-h"><?= $__wo2 ? 'Get '.(int)$__wo2['value'].'% off your first bottle.' : 'Routine tips, in your inbox.' ?></h3>
+    <h3 class="modal-h"><?= $__wo2 ? 'Get '.esc(welcome_offer_line($__wo2)).'.' : 'Routine tips, in your inbox.' ?></h3>
     <p class="modal-p"><?= $__wo2 ? 'Drop your email and the code arrives straight away.' : 'The occasional note on what is in the bottles. One click to stop.' ?></p>
     <form id="leadForm" class="modal-form"><label for="leadEmail" style="position:absolute;left:-9999px">Email</label><input id="leadEmail" type="email" placeholder="Enter your email" required><label style="display:flex;gap:.45rem;align-items:flex-start;font-size:.75rem;color:var(--gray)"><input id="leadConsent" type="checkbox" required> I agree to receive Upward marketing email.</label><button class="btn" type="submit">Subscribe</button></form>
     <div id="leadMsg" class="modal-msg"></div>
@@ -203,7 +212,8 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
 (function(){
   /* email capture popup — timed + exit-intent, once per ~7 days */
   var m=document.getElementById('leadModal');
-  var jp=document.getElementById('joinPill'); if(jp&&m){ jp.addEventListener('click',function(e){ e.preventDefault(); m.hidden=false; var i=document.getElementById('leadEmail'); if(i) setTimeout(function(){ i.focus(); },50); }); }
+  /* the offer pill at the top of every page (and any .js-join link) opens this box: un-hide it AND add the class that makes it visible (go-live audit 2026-11-12, #20) */
+  if(m){ document.addEventListener('click',function(e){ var j=e.target.closest&&e.target.closest('#joinPill,.js-join'); if(!j) return; e.preventDefault(); m.hidden=false; requestAnimationFrame(function(){ m.classList.add('in'); }); var i=document.getElementById('leadEmail'); if(i) setTimeout(function(){ i.focus(); },80); }); }
   if(m){
     var KEY='upw_lead_seen';
     function seen(){try{var t=+localStorage.getItem(KEY);return t&&(Date.now()-t)<6048e5;}catch(e){return false;}}
@@ -218,7 +228,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
     document.getElementById('leadForm').addEventListener('submit',function(e){ e.preventDefault();
       var em=document.getElementById('leadEmail').value, msg=document.getElementById('leadMsg');
       msg.textContent='…'; msg.className='modal-msg';
-      fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'popup',marketing_consent:document.getElementById('leadConsent').checked?1:0})})
+      fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'popup',csrf:<?= json_encode(csrf_token()) ?>,marketing_consent:document.getElementById('leadConsent').checked?1:0})})
         .then(function(r){return r.json();})
         .then(function(d){ if(d.ok){ msg.innerHTML='✓ '+d.message; msg.className='modal-msg ok'; mark(); try{ if(window.upwEvent) upwEvent('Lead',{source:'popup'}); }catch(_){ } setTimeout(close,2400);} else { msg.textContent=d.error||'Something went wrong.'; msg.className='modal-msg err'; } })
         .catch(function(){ msg.textContent='Network error — please try again.'; msg.className='modal-msg err'; });
@@ -253,7 +263,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
     if(!em){ msg.textContent='Enter your email address.'; msg.className='err'; return; }
     if(!ok){ msg.textContent='Tick the box to confirm you want Upward email.'; msg.className='err'; return; }
     msg.textContent='…'; msg.className='';
-    fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'footer',marketing_consent:1})})
+    fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'footer',csrf:<?= json_encode(csrf_token()) ?>,marketing_consent:1})})
       .then(function(r){return r.json();})
       .then(function(d){ if(d.ok){ msg.textContent=d.message||'You are in.'; msg.className='ok'; fl.reset(); try{ if(window.upwEvent) upwEvent('Lead',{source:'footer'}); }catch(_){ } } else { msg.textContent=d.error||'Something went wrong. Please try again.'; msg.className='err'; } })
       .catch(function(){ msg.textContent='Something went wrong. Please try again.'; msg.className='err'; });

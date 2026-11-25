@@ -5,6 +5,145 @@ require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/bank_transfer.php';
 require_once __DIR__.'/inc/person_auth.php';
 $bp = business_current_person();
+
+/* ---------- "Pay now" on a reserved order (go-live audit 2026-11-12, #33) ----------
+   /m/order.php?pay=1 with the signed order link from the order's emails (o, x, s: no sign-in needed), or with ref=
+   for the signed-in account that placed the order. Paying here pays THIS order at the price saved on it; it never
+   makes a second order and never reads the bag. Bank-transfer reservations keep their own page and instructions. */
+if (!empty($_REQUEST['pay'])) {
+  require_once __DIR__.'/inc/pay.php';
+  require_once __DIR__.'/inc/payments.php';
+  require_once __DIR__.'/inc/paystack.php';
+  $payRef = strtoupper(trim((string)($_REQUEST['o'] ?? ($_REQUEST['ref'] ?? ''))));
+  $payX = trim((string)($_REQUEST['x'] ?? '')); $payS = strtolower(trim((string)($_REQUEST['s'] ?? '')));
+  $payDb = orders_db();
+  $payOrder = $payDb ? payment_reserved_order_for_payer($payDb, $payRef, $payX, $payS) : null;
+  if (!$payOrder) {
+    /* paid already, cancelled, a bank-transfer order, or not this visitor's: show where the order stands instead */
+    $signed = $payS !== '' && order_status_link_valid($payRef, $payX, $payS);
+    if ($signed) header('Location: /m/order-status.php?o='.rawurlencode($payRef).'&x='.rawurlencode($payX).'&s='.rawurlencode($payS));
+    elseif ($bp || logged_in()) header('Location: /m/order.php?ref='.rawurlencode($payRef));
+    else header('Location: /m/order-status.php'.(preg_match('/^[A-Z0-9-]{4,24}$/', $payRef) ? '?o='.rawurlencode($payRef) : ''));
+    exit;
+  }
+  $payRef = (string)$payOrder['ref'];
+  $payCur = strtoupper((string)($payOrder['currency'] ?: 'USD'));
+  $payCountry = country_get((string)$payOrder['country_code']) ?: ['country_code'=>(string)$payOrder['country_code'], 'currency'=>$payCur];
+  $payCountry['currency'] = $payCur;   /* the order's own currency, as saved */
+  $payMethods = array_column(payment_methods_for($payCountry, (float)$payOrder['total'], false), null, 'method');
+  $paySelf = '/m/order.php?pay=1&'.($payS !== '' ? 'o='.rawurlencode($payRef).'&x='.rawurlencode($payX).'&s='.rawurlencode($payS) : 'ref='.rawurlencode($payRef));
+  $payErr = '';
+  if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['act'] ?? '') === 'paystack') {
+    if (!csrf_ok($_POST['csrf'] ?? '')) $payErr = 'Your session expired. Please try again.';
+    elseif (!isset($payMethods['paystack'])) $payErr = 'Card payment is not open for this order yet.';
+    elseif (!rate_limit(rate_key('order-pay'), 20, 3600)) $payErr = 'Too many payment attempts from this connection in the last hour. '.payment_rate_wait_text(rate_key('order-pay')).' Nothing was charged.';
+    else {
+      $snapshot = payment_reserved_order_snapshot($payDb, $payOrder);
+      $started = $snapshot ? paystack_checkout_start($snapshot[0], $snapshot[1], $payCur) : ['ok'=>false, 'code'=>'order_unreadable'];
+      if (!empty($started['ok'])) {
+        $_SESSION['m_paystack_ref'] = (string)$started['reference'];
+        header('Location: '.$started['authorization_url'], true, 303);
+        exit;
+      }
+      if (($started['code'] ?? '') === 'previous_attempt_paid') { header('Location: '.$paySelf, true, 303); exit; }   /* it is paid now: the page says so */
+      $payErr = (($started['code'] ?? '') === 'intent_create_failed' ? payment_start_failure_message((string)($started['reason'] ?? ''), $snapshot[0]) : '')
+        ?: 'We could not start the payment. Nothing was charged. Please try again in a moment.';
+    }
+  }
+  $payItems = [];
+  $q = mysqli_query($payDb, 'select name,qty,price from m_order_items where order_id='.(int)$payOrder['id'].' order by id');
+  if ($q) while ($r = mysqli_fetch_assoc($q)) $payItems[] = $r;
+  $payMoney = static function ($amount) use ($payCur) { return money_in((float)$amount, $payCur); };
+  $payBank = isset($payMethods['bank_transfer']) ? bank_account_for((string)$payOrder['country_code'], $payCur) : null;
+  $payProof = $payBank ? bank_transfer_proof_link($payRef, time() + 7 * 86400) : '';
+  $PTITLE = 'Pay for order '.$payRef;
+  require_once __DIR__.'/inc/header.php';
+  ?>
+<section id="order-pay"><div class="wrap" style="max-width:640px;padding-top:30px;padding-bottom:70px">
+  <p class="eyebrow">Order <?= esc($payRef) ?></p>
+  <h1 style="font-family:var(--font);font-weight:500;font-size:2rem;color:var(--ink)">Pay for your order</h1>
+  <p style="color:var(--muted);margin:.3rem 0 1.2rem">This pays order <?= esc($payRef) ?> at the price it was reserved at. Nothing has been charged so far.</p>
+  <?php if ($payErr !== ''): ?><div class="auth-alert" style="max-width:none;margin-bottom:1rem" role="alert"><?= esc($payErr) ?></div><?php endif; ?>
+  <div class="csum" style="position:static;margin-bottom:18px">
+    <?php foreach ($payItems as $it): ?><div class="acct-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?></span><b><?= esc($payMoney((float)$it['price'] * (int)$it['qty'])) ?></b></div><?php endforeach; ?>
+    <?php if ((float)$payOrder['discount'] > 0): ?><div class="line" style="margin-top:.6rem"><span>Savings</span><b>&minus;<?= esc($payMoney($payOrder['discount'])) ?></b></div><?php endif; ?>
+    <div class="line"><span>Shipping</span><b><?= (float)$payOrder['shipping'] == 0 ? 'FREE' : esc($payMoney($payOrder['shipping'])) ?></b></div>
+    <?php if ((float)($payOrder['tax'] ?? 0) > 0): ?><div class="line"><span><?= esc(notify_tax_label($payOrder)) ?></span><b><?= esc($payMoney($payOrder['tax'])) ?></b></div><?php endif; ?>
+    <div class="tot"><span>Total to pay</span><span data-pay-total><?= esc($payMoney($payOrder['total'])) ?></span></div>
+  </div>
+  <?php if (isset($payMethods['paystack'])): ?>
+    <form method="post" action="<?= esc($paySelf) ?>" style="margin-bottom:14px">
+      <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="act" value="paystack">
+      <button class="btn btn-teal" type="submit" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem">Pay <?= esc($payMoney($payOrder['total'])) ?> with card, bank or USSD</button>
+      <p class="auth-fine" style="margin-top:.5rem">Secure payment through Paystack. You are sent to Paystack to pay and brought straight back.</p>
+    </form>
+  <?php endif; ?>
+  <?php if (isset($payMethods['paypal'])): ?>
+    <p class="co-paynote">Pay securely with <b>PayPal</b> or any major card. No PayPal account needed.</p>
+    <div id="paypal-buttons"></div>
+    <div id="pp-err" class="auth-alert" style="display:none;margin-top:.7rem" role="alert"></div>
+    <noscript><div class="auth-alert" style="margin-top:.7rem">PayPal needs JavaScript. Turn it on in your browser, then reload this page to pay.</div></noscript>
+  <?php endif; ?>
+  <?php if ($payBank): ?>
+    <div class="ord-panel" style="background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:22px;margin-top:14px">
+      <h3 style="font-family:var(--font);margin:0 0 .4rem">Or pay by bank transfer</h3>
+      <p style="margin:0 0 .6rem;color:var(--muted)">Transfer exactly <b><?= esc($payMoney($payOrder['total'])) ?></b> and write <b><?= esc($payRef) ?></b> in the transfer narration, then upload your receipt. We confirm the payment with the bank and ship your order.</p>
+      <div class="acct-row"><span>Bank</span><b><?= esc($payBank['bank_name']) ?></b></div>
+      <div class="acct-row"><span>Account name</span><b><?= esc($payBank['account_name']) ?></b></div>
+      <div class="acct-row"><span>Account number</span><b><?= esc($payBank['account_number']) ?></b></div>
+      <?php if ((string)$payBank['bank_code'] !== ''): ?><div class="acct-row"><span>Bank code</span><b><?= esc($payBank['bank_code']) ?></b></div><?php endif; ?>
+      <a class="btn btn-out" style="margin-top:.8rem" href="<?= esc($payProof !== '' ? $payProof : '/m/payment-proof.php') ?>">I have paid: upload proof</a>
+    </div>
+  <?php endif; ?>
+  <?php if (!$payMethods): ?>
+    <div class="auth-alert" style="max-width:none">Online payment is not open for this order yet. We will email <?= esc($payOrder['email']) ?> as soon as it is. Your order stays reserved for 7 days from the day it was placed.</div>
+  <?php endif; ?>
+</div></section>
+<?php if (isset($payMethods['paypal'])): ?>
+<script src="https://www.paypal.com/sdk/js?client-id=<?= esc(paypal_client_id()) ?>&currency=<?= esc(paypal_currency()) ?>"></script>
+<script>
+(function(){
+  var box=document.getElementById('pp-err'),told=false,stage='';
+  function say(m){if(!box)return;box.textContent=m;box.style.display=m?'block':'none';told=!!m;}
+  if(!window.paypal){say('PayPal did not load, so you cannot pay on this page yet. Check your connection, turn off any ad or content blocker for this site, then reload the page. Nothing has been charged.');return;}
+  function post(action,fields){var body=new FormData();body.append('csrf',<?= json_encode(csrf_token()) ?>);for(var k in fields)body.append(k,fields[k]);
+    return fetch('/m/paypal.php?action='+action,{method:'POST',body:body,credentials:'same-origin'});}
+  paypal.Buttons({
+    style:{color:'gold',shape:'pill',label:'paypal',height:48},
+    createOrder:function(){
+      say('');stage='create';
+      return post('create',{pay_order:<?= json_encode($payRef) ?>,x:<?= json_encode($payX) ?>,s:<?= json_encode($payS) ?>})
+        .then(function(r){return r.json().catch(function(){return {};}).then(function(d){
+          if(d.paid_ref||(!d.id&&r.status===409&&!d.error)){location.reload();throw new Error('already_paid');}
+          if(!r.ok||!d.id){say(d.error||'We could not start the PayPal payment. Nothing has been charged. Please try again.');throw new Error(d.error||'create_failed');}
+          return d.id;
+        });});
+    },
+    onApprove:function(data){
+      stage='capture';
+      return post('capture',{order:data.orderID||''}).then(function(r){return r.json();}).then(function(d){
+        if(d.ok){location.href='/m/thankyou.php?ref='+encodeURIComponent(d.ref);}
+        else{say(d.error||'Payment could not be completed.');}
+      });
+    },
+    onCancel:function(data){
+      post('cancel',{order:(data&&data.orderID)||''}).catch(function(){});
+      say('PayPal was closed before the payment was made, so nothing was charged. Press the PayPal button when you are ready.');
+    },
+    onError:function(){
+      if(told)return;
+      say(stage==='capture'
+        ?'We could not confirm your payment from this page. Do not pay again. Check your email for the order confirmation, or contact us and we will confirm it.'
+        :'PayPal could not start the payment, and nothing has been charged. Please try again, or reload the page.');
+    }
+  }).render('#paypal-buttons').catch(function(){say('PayPal did not load. Reload the page to try again. Nothing has been charged.');});
+})();
+</script>
+<?php endif; ?>
+  <?php
+  require_once __DIR__.'/inc/footer.php';
+  exit;
+}
 $ref = strtoupper(trim((string)($_GET['ref'] ?? '')));
 /* Checkout creates no account, so a signed-out visitor following an order link goes to the order lookup (order number
    plus the checkout email) with the number kept; that page also offers sign-in back to this order. Who may see an order
@@ -37,7 +176,7 @@ $payLabels = ['paypal'=>'PayPal','paystack'=>'Paystack','bank_transfer'=>'Bank t
 
 /* status timeline */
 $status = strtolower(trim($order['status']));
-$cancelled = in_array($status, ['cancelled','canceled','refunded'], true);
+$cancelled = in_array($status, ['cancelled','canceled','refunded','returned'], true);   /* a returned order is closed, like a refunded one */
 $nodes = ['Placed','Processing','Shipped','Delivered'];
 $idx = 0;
 if (in_array($status, ['processing','paid'], true)) $idx = 1;
@@ -71,7 +210,7 @@ require_once __DIR__.'/inc/header.php';
     </div>
     <div class="ord-actions" style="display:flex;gap:.5rem;flex-wrap:wrap">
       <a class="btn btn-out" href="/m/account.php">&larr; Account</a>
-      <a class="btn btn-out" href="/m/reorder.php?ref=<?= rawurlencode($order['ref']) ?>">Reorder</a>
+      <a class="btn btn-out" href="/m/reorder.php?ref=<?= rawurlencode($order['ref']) ?>&amp;t=<?= esc(csrf_token()) ?>">Reorder</a>
       <button class="btn btn-teal" type="button" onclick="window.print()">Print / save receipt</button>
     </div>
   </div>
@@ -79,8 +218,12 @@ require_once __DIR__.'/inc/header.php';
   <?php if (!empty($bankTransfer['available']) && $status === 'reserved'): ?>
     <?= bank_transfer_instructions_html($bankTransfer) ?>
   <?php elseif ($status === 'reserved'): ?>
+    <?php /* "Pay now" pays THIS order at its saved price (the pay mode at the top of this file); it never refills the bag */
+      require_once __DIR__.'/inc/payments.php';
+      $canPayNow = $l && payment_reserved_order_open($l, (string)$order['ref']) !== null; ?>
     <div class="ord-panel"><b>This order is reserved, nothing has been charged.</b>
-      <p style="margin:.4rem 0 0">We email you a payment link as soon as online payment opens. A reservation is held for 7 days.<?php if (function_exists('current_user') && current_user()): ?> <a href="/m/reorder.php?ref=<?= esc(rawurlencode((string)$order['ref'])) ?>">Pay now</a> puts the same items back in your bag.<?php endif; ?></p></div>
+      <p style="margin:.4rem 0 0">It is held at this price for 7 days from the day it was placed. <?= $canPayNow ? 'Paying below pays this order as it stands.' : 'We email you as soon as it can be paid online.' ?></p>
+      <?php if ($canPayNow): ?><a class="btn btn-teal" style="margin-top:.8rem" href="/m/order.php?pay=1&amp;ref=<?= esc(rawurlencode((string)$order['ref'])) ?>">Pay now</a><?php endif; ?></div>
   <?php endif; ?>
   <?php if ($cancelled): ?>
     <div class="ord-panel" style="text-align:center;color:var(--clay)"><b>This order was <?= esc($status) ?>.</b></div>

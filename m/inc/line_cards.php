@@ -51,7 +51,7 @@ function line_feature_card_html(array $x, bool $wide, string $cur): string
     if ($lead) $h .= '<p class="sd-feat-ing">'.esc((string)$lead['name']).' &middot; <b>'.esc((string)$lead['amount']).'</b> per serving</p>';
     $supply = line_supply_days($f);
     $h .= '<p class="sd-feat-price"><b>'.esc(money_in($x['unit']['local'], $x['unit']['currency'])).'</b>'.($x['perDay'] > 0 ? ' '.esc(money_in($x['perDay'], $cur)).' a day' : '').' &middot; '.esc((string)$f['count']).', '.(int)$f['servings'].' servings'.($supply !== '' ? ' &middot; '.esc($supply) : '').'</p>'
-       .'<div class="sd-feat-acts"><a class="btn" href="/m/add.php?id='.$id.'">Add to bag</a><a class="sd-link" href="/m/product.php?id='.$id.'#facts">Every ingredient and the Supplement Facts <span aria-hidden="true">&rsaquo;</span></a></div></div></article>';
+       .'<div class="sd-feat-acts">'.((function_exists('product_sold_out') && product_sold_out($row)) ? sold_out_button('btn') : '<a class="btn" href="/m/add.php?id='.$id.'">Add to bag</a>').'<a class="sd-link" href="/m/product.php?id='.$id.'#facts">Every ingredient and the Supplement Facts <span aria-hidden="true">&rsaquo;</span></a></div></div></article>';
     return $h;
 }
 

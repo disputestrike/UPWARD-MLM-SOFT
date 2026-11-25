@@ -14,6 +14,27 @@ function smartship_eligible(array $product): bool
     return !(function_exists('product_program') && product_program($product) !== null);
 }
 
+/* Whether Smartship is offered to a shopper in $country (the visitor's country when null). It is offered only where a
+   renewal can really be charged: the switch is on and the country pays by a saved-card method (Paystack today,
+   smartship_renews_by_saved_card() in paystack.php). The United States pays by PayPal, which has no renewal route yet,
+   so nothing there offers Smartship (go-live audit 2026-11-12, #87). Every page that shows a Smartship option, price or
+   button, and every server path that can start one (the bag, add.php, an order's Smartship lines, the account page),
+   asks here. To open another country later, change this one line. */
+function smartship_offered(?array $country = null): bool
+{
+    if (!function_exists('subscriptions_enabled') || !subscriptions_enabled()) return false;
+    $country = $country ?: (function_exists('country_current') ? country_current() : null);
+    return is_array($country) && function_exists('smartship_renews_by_saved_card') && smartship_renews_by_saved_card($country);
+}
+
+/* Why Smartship cannot be started here, in plain words, for the shopper. */
+function smartship_unoffered_text(?array $country = null): string
+{
+    $country = $country ?: (function_exists('country_current') ? country_current() : null);
+    $name = trim((string)($country['name'] ?? ''));
+    return 'Smartship is not available'.($name !== '' ? ' in '.$name : '').' yet.';
+}
+
 /* Why a bottle is not on Smartship, in plain words, for the shopper. */
 function smartship_refusal_text(array $product): string
 {
@@ -22,17 +43,19 @@ function smartship_refusal_text(array $product): string
     return $name.' is not sent on Smartship. Its label sets a short program'.($program ? ': '.lcfirst(program_rule($program)) : '.');
 }
 
-/* The bag's Smartship lines (product id => 1) as the bag, the checkout and the order use them. A line for a bottle that
-   cannot be on Smartship is dropped from the session here, so it is priced and ordered as a one-time line however it got
-   there (an old order put back in the bag, a hand-made request), and the bag says so once (smartship_bag_note()). */
+/* The bag's Smartship lines (product id => 1) as the bag, the checkout and the order use them. A line that cannot be on
+   Smartship (the bottle's label sets a short program, or Smartship is not offered to this shopper) is dropped from the
+   session here, so it is priced and ordered as a one-time line however it got there (an old order put back in the bag, a
+   hand-made request, a change of country), and the bag says so once (smartship_bag_note()). */
 function smartship_bag_lines(): array
 {
     $subs = (isset($_SESSION['msub']) && is_array($_SESSION['msub'])) ? $_SESSION['msub'] : [];
+    $offered = smartship_offered();
     foreach (array_keys($subs) as $id) {
         $product = function_exists('product') ? product((int)$id) : null;
-        if (!$product || smartship_eligible($product)) continue;
+        if ($offered && (!$product || smartship_eligible($product))) continue;
         unset($subs[$id], $_SESSION['msub'][$id]);
-        $_SESSION['msub_dropped'][(int)$id] = 1;
+        if ($product) $_SESSION['msub_dropped'][(int)$id] = $offered ? 1 : 'country';
     }
     return $subs;
 }
@@ -40,20 +63,37 @@ function smartship_bag_lines(): array
 /* The message for bag lines that smartship_bag_lines() changed to one-time; shown once, '' when there is none. */
 function smartship_bag_note(): string
 {
-    $ids = (isset($_SESSION['msub_dropped']) && is_array($_SESSION['msub_dropped'])) ? array_keys($_SESSION['msub_dropped']) : [];
+    $dropped = (isset($_SESSION['msub_dropped']) && is_array($_SESSION['msub_dropped'])) ? $_SESSION['msub_dropped'] : [];
     unset($_SESSION['msub_dropped']);
-    $notes = [];
-    foreach ($ids as $id) {
+    $notes = []; $names = [];
+    foreach ($dropped as $id => $why) {
         $product = function_exists('product') ? product((int)$id) : null;
-        if ($product) $notes[] = smartship_refusal_text($product).' It is in your bag as a one-time purchase.';
+        if (!$product) continue;
+        if ($why === 'country') $names[] = (string)$product['product_name'];
+        else $notes[] = smartship_refusal_text($product).' It is in your bag as a one-time purchase.';
     }
+    if ($names) $notes[] = smartship_unoffered_text().' '.implode(' and ', $names).' '.(count($names) === 1 ? 'is' : 'are').' in your bag as a one-time purchase.';
     return implode(' ', $notes);
 }
 
+/* Days between Smartship deliveries: 30 (Admin setting smartship.interval_days). Every page prints this number, and the
+   renewal job uses it, so the offer and the engine cannot disagree (go-live audit 2026-11-12, #4). */
 function smartship_interval_days(): int
 {
-    $value = setting('smartship.interval_days', 28);
-    return is_numeric($value) ? max(1, min(365, (int)$value)) : 28;
+    $value = setting('smartship.interval_days', 30);
+    return is_numeric($value) ? max(1, min(365, (int)$value)) : 30;
+}
+
+/* How many bottles one Smartship delivery needs so the supply lasts until the next one: 1 for a bottle whose label
+   holds a full interval of servings, 2 for a 15-serving bottle on a 30-day interval. The product page selects this
+   many when Smartship is chosen and says why (go-live audit 2026-11-12, #23). */
+function smartship_default_qty(array $product): int
+{
+    $sku = function_exists('facts_sku') ? facts_sku($product) : '';
+    $facts = ($sku !== '' && function_exists('supplement_facts')) ? supplement_facts($sku) : null;
+    $servings = (int)($facts['servings'] ?? 0);
+    if ($servings <= 0) return 1;
+    return max(1, min(3, (int)ceil(smartship_interval_days() / $servings)));
 }
 
 function smartship_notice_days(): int
@@ -280,6 +320,13 @@ function smartship_queue_paused_email(array $subscription, string $reason): bool
     $email = strtolower((string)$subscription['email']);
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
     $name = (string)($subscription['name'] ?? '');
+    /* A Smartship that is not paid by a saved card was never charged: say what happened in plain words, not a code. */
+    if (!smartship_pays_by_card($subscription)) {
+        $body = '<p style="margin:0 0 14px">We could not set up your next Upward Smartship order, so your Smartship has been paused. Nothing was charged.</p>'
+            .'<p style="margin:0 0 14px">You can order any bottle one-time from the shop, or cancel the Smartship from your Smartship page.</p>';
+        $html = email_layout('Your Smartship is paused', $body, ['label' => 'Manage Smartship', 'url' => app_url().'/m/subscription.php']);
+        return (bool)mail_enqueue($email, $name, 'account_smartship_paused', 'Your Upward Smartship is paused', $html, 'smartship-paused:'.(int)$subscription['id'].':'.date('YmdHis'));
+    }
     $body = '<p style="margin:0 0 14px">We could not renew your Upward Smartship after the scheduled retry attempts, so it has been paused.</p>'
         .'<p style="margin:0 0 14px">Reason: <b>'.esc($reason).'</b></p>'
         .'<p style="margin:0 0 14px">You can update the payment method, choose bank transfer, change the date, or cancel from your subscription page.</p>';
@@ -287,10 +334,27 @@ function smartship_queue_paused_email(array $subscription, string $reason): bool
     return (bool)mail_enqueue($email, $name, 'account_smartship_paused', 'Your Upward Smartship is paused', $html, 'smartship-paused:'.(int)$subscription['id'].':'.date('YmdHis'));
 }
 
-/* The Smartship charge failed and will be tried again: tell the customer before it pauses. */
+/* Is this Smartship renewed by charging a saved card? Anything else (bank transfer) is an order the customer pays
+   themselves, so no email about it may say a charge was tried. */
+function smartship_pays_by_card(array $subscription): bool
+{
+    return (string)($subscription['payment_method'] ?? 'paystack') === 'paystack';
+}
+
+/* The Smartship charge failed and will be tried again: tell the customer before it pauses. A Smartship that is not paid
+   by a saved card (one started in a country with no card renewal, such as the United States before go-live audit
+   2026-11-12 #87) was never charged, and its email says so. */
 function smartship_queue_retry_email(array $subscription, string $nextRetry): bool
 {
     $base = function_exists('app_url') ? app_url() : '';
+    if (!smartship_pays_by_card($subscription)) {
+        return notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_retry',
+            'Your next Upward Smartship order is not set up yet', 'Your next Smartship order is not set up yet',
+            ['We could not set up your next Smartship order for payment. Nothing was charged.',
+             notify_fill('We will try again on {date}.', ['date' => substr($nextRetry, 0, 10)]),
+             'If it still cannot be set up, your Smartship pauses. You can order any bottle one-time from the shop at any time.'],
+            ['label' => 'Manage Smartship', 'url' => $base.'/m/subscription.php'], 'smartship-retry:'.(int)$subscription['id'].':'.substr($nextRetry, 0, 10));
+    }
     $cost = isset($subscription['currency']) ? (string)$subscription['currency'] : '';
     return notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_retry',
         'Your Upward Smartship payment did not go through', 'Your Smartship payment did not go through',
@@ -339,6 +403,9 @@ function smartship_start_from_order(mysqli $db, string $orderRef): ?int
     $stmt->execute();
     $order = $stmt->get_result()->fetch_assoc();
     if (!$order || !in_array((string)$order['payment_status'], ['captured', 'partially_refunded'], true)) return null;
+    /* No Smartship starts in a country where a renewal cannot be charged, whatever the order's lines say. */
+    $orderCountry = function_exists('country_get') ? country_get((string)$order['country_code']) : null;
+    if (!$orderCountry || !smartship_offered($orderCountry)) return null;
     $orderId = (int)$order['id'];
     $items = $db->prepare('SELECT product_id,SUM(qty) qty FROM m_order_items WHERE order_id=? AND is_sub=1 AND COALESCE(is_pack,0)=0 GROUP BY product_id ORDER BY product_id');
     if (!$items) return null;
@@ -605,11 +672,27 @@ function smartship_send_notices(mysqli $db, ?string $now = null, int $limit = 20
     return $sent;
 }
 
+/* Does this customer account have a Smartship that is not cancelled? The account page keeps its Smartship card for such a
+   customer even where a new Smartship is not offered, so an existing one can always be managed or cancelled. */
+function smartship_account_has(string $userId): bool
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db || $userId === '') return false;
+    $stmt = $db->prepare("SELECT 1 FROM m_subscriptions WHERE owner_kind='customer' AND user_id=? AND status NOT IN ('cancelled','canceled') LIMIT 1");
+    if (!$stmt) return false;
+    $stmt->bind_param('s', $userId);
+    return $stmt->execute() && (bool)$stmt->get_result()->fetch_row();
+}
+
 function smartship_owner_clause(array $actor): array
 {
     $owner = (string)($actor['owner_kind'] ?? 'customer');
     if ($owner === 'partner') return ['owner_kind=? AND person_ref=?', 'ss', ['partner', (string)($actor['person_ref'] ?? '')]];
-    return ['owner_kind=? AND ((user_id<>"" AND user_id=?) OR email=?)', 'sss', ['customer', (string)($actor['user_id'] ?? ''), strtolower((string)($actor['email'] ?? ''))]];
+    /* The same rule as m/order.php: the account that started it, or an account whose VERIFIED email matches. Anyone can
+       register with someone else's address, so an email match counts only when the page says the email is verified
+       (go-live audit 2026-11-12, #6). An actor that does not say so matches by account only. */
+    $email = !empty($actor['email_verified']) ? strtolower((string)($actor['email'] ?? '')) : '';
+    return ['owner_kind=? AND ((user_id<>"" AND user_id=?) OR (?<>"" AND email=?))', 'ssss', ['customer', (string)($actor['user_id'] ?? ''), $email, $email]];
 }
 
 function smartship_owned(mysqli $db, int $subscriptionId, array $actor, bool $forUpdate = false): ?array
@@ -644,6 +727,7 @@ function smartship_create(mysqli $db, array $actor, array $lines, string $paymen
         return ['ok' => false, 'message' => 'Paystack Smartship needs a saved card from a previous Paystack order.'];
     }
     $country = country_get((string)($profile['country_code'] ?? '')) ?: country_current();
+    if (!smartship_offered($country)) return ['ok' => false, 'message' => smartship_unoffered_text($country).' Every bottle can be ordered one-time from the shop.'];
     $nextRun = date('Y-m-d 00:00:00', max(strtotime('today'), strtotime($nextDate) ?: time()));
     $nextShip = date('Y-m-d', strtotime($nextRun));
     $interval = smartship_interval_days();
@@ -812,17 +896,41 @@ function smartship_pause(mysqli $db, int $subscriptionId, array $actor, string $
     return ['ok' => $ok, 'message' => $ok ? 'Smartship paused.' : $message];
 }
 
-function smartship_resume(mysqli $db, int $subscriptionId, array $actor): array
+/* The next renewal date (Y-m-d) of a paused Smartship when it is resumed. The date already on it is kept while it is
+   still ahead: that is the scheduled date, or the one the customer chose with "Change next date" or a skip. When it has
+   passed, the next renewal is one interval after the last paid renewal (the start of the Smartship when there is none
+   yet), and never sooner than tomorrow (go-live audit 2026-11-12, #30). */
+function smartship_resume_date(mysqli $db, array $subscription, ?string $now = null): string
 {
-    $date = date('Y-m-d 00:00:00', strtotime('+1 day'));
-    [$ok, $message] = smartship_update_status_or_date($db, $subscriptionId, $actor, 'active', 'Resumed by owner', ['next_run_at' => $date, 'next_ship' => date('Y-m-d', strtotime($date))]);
-    return ['ok' => $ok, 'message' => $ok ? 'Smartship resumed.' : $message];
+    $today = smartship_date_sql($now);
+    $tomorrow = date('Y-m-d', strtotime($today.' +1 day'));
+    $kept = (string)($subscription['next_run_at'] ?: ($subscription['next_ship'] ?? ''));
+    if ($kept !== '' && smartship_date_sql($kept) > $today) return smartship_date_sql($kept);
+    $id = (int)($subscription['id'] ?? 0);
+    $last = '';
+    $stmt = $db->prepare("SELECT MAX(run_date) FROM m_smartship_runs WHERE subscription_id=? AND outcome='success'");
+    if ($stmt) { $stmt->bind_param('i', $id); if ($stmt->execute()) $last = (string)($stmt->get_result()->fetch_row()[0] ?? ''); }
+    if ($last === '') $last = (string)($subscription['created_at'] ?? '');
+    $interval = max(1, (int)(($subscription['interval_days'] ?? 0) ?: smartship_interval_days()));
+    $due = $last !== '' ? date('Y-m-d', strtotime(smartship_date_sql($last).' +'.$interval.' days')) : $tomorrow;
+    return max($due, $tomorrow);
 }
 
-function smartship_cancel(mysqli $db, int $subscriptionId, array $actor, string $reason): array
+function smartship_resume(mysqli $db, int $subscriptionId, array $actor): array
+{
+    $sub = smartship_owned($db, $subscriptionId, $actor);
+    if (!$sub) return ['ok' => false, 'message' => 'Smartship not found.'];
+    $date = smartship_resume_date($db, $sub);
+    [$ok, $message] = smartship_update_status_or_date($db, $subscriptionId, $actor, 'active', 'Resumed by owner', ['next_run_at' => $date.' 00:00:00', 'next_ship' => $date]);
+    return ['ok' => $ok, 'message' => $ok ? 'Smartship resumed. Your next renewal is on '.date('M j, Y', strtotime($date)).'.' : $message];
+}
+
+/* Cancelling asks for nothing: no reason, no call, no form (go-live audit 2026-11-12, #102). A reason, when one is
+   given, is kept with the cancellation. */
+function smartship_cancel(mysqli $db, int $subscriptionId, array $actor, string $reason = ''): array
 {
     $reason = trim($reason);
-    if ($reason === '') return ['ok' => false, 'message' => 'A reason is required.'];
+    if ($reason === '') $reason = 'Cancelled by owner';
     [$ok, $message] = smartship_update_status_or_date($db, $subscriptionId, $actor, 'cancelled', $reason);
     return ['ok' => $ok, 'message' => $ok ? 'Smartship cancelled.' : $message];
 }
@@ -848,7 +956,8 @@ function smartship_admin_resume(mysqli $db, int $subscriptionId, string $reason,
     $sub = smartship_subscription($db, $subscriptionId);
     if (!$sub) return ['ok' => false, 'message' => 'Smartship not found.'];
     $actor = ['owner_kind' => (string)$sub['owner_kind'], 'user_id' => (string)$sub['user_id'], 'email' => (string)$sub['email'], 'person_ref' => (string)$sub['person_ref']];
-    [$ok, $message] = smartship_update_status_or_date($db, $subscriptionId, $actor, 'active', $reason, ['next_run_at' => date('Y-m-d 00:00:00', strtotime('+1 day')), 'next_ship' => date('Y-m-d', strtotime('+1 day'))]);
+    $date = smartship_resume_date($db, $sub);   /* the same rule as the customer's own Resume */
+    [$ok, $message] = smartship_update_status_or_date($db, $subscriptionId, $actor, 'active', $reason, ['next_run_at' => $date.' 00:00:00', 'next_ship' => $date]);
     if ($ok) smartship_audit($db, $subscriptionId, 'admin_resume', 'admin', $operator, $reason, $sub, ['status' => 'active']);
     return ['ok' => $ok, 'message' => $ok ? 'Resume saved.' : $message];
 }

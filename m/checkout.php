@@ -20,6 +20,9 @@ if (!checkout_enabled()) {
 }
 
 $db = orders_db();
+/* Unpaid holds are released by the scheduler. If it has stopped, the owner is told once (scheduler_watch in
+   m/inc/notify.php); the shopper sees nothing. */
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && function_exists('scheduler_watch')) scheduler_watch($db);
 
 /* One order per Place order click. The form carries a one-time token; a second POST of the same form (a double
    click, a resubmitted page) is sent where the first one went instead of placing another order. This is checked
@@ -124,7 +127,6 @@ $keepToken = false;
 
 if ($post) {
   if (!csrf_ok($_POST['csrf'] ?? '')) { $err = 'Your session expired. Please try again.'; }
-  elseif (!rate_limit(rate_key('checkout'), 25, 3600)) { $err = 'Too many attempts. Please wait a moment and try again.'; }
   else {
     $email = strtolower(trim((string)($_POST['email'] ?? ($businessPerson['canonical_email'] ?? ($cu['email'] ?? '')))));
     $first = trim((string)($_POST['fname'] ?? '')); $last = trim((string)($_POST['lname'] ?? ''));
@@ -137,7 +139,9 @@ if ($post) {
     $phoneDigits = preg_replace('/\D/', '', $phone);
     $method = !empty($_POST['reserve']) ? 'reserve' : (string)($_POST['method'] ?? '');
     $applyEarnings = !empty($_POST['apply_earnings']) && $earningsUsable;
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $err = 'Please enter a valid email address.';
+    /* every field fits and is readable text, or the page says which one is not, before anything is ordered */
+    if (($__field = checkout_fields_error($_POST)) !== '') $err = $__field;
+    elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) $err = 'Please enter a valid email address.';
     elseif (promotions_enabled() && (string)($_SESSION['mcode'] ?? '') !== '' && function_exists('promo_first_order_blocked') && function_exists('promo_lookup') && promo_first_order_blocked(promo_lookup((string)$_SESSION['mcode']), $email)) {
       $err = 'Code '.strtoupper((string)$_SESSION['mcode']).' is for a first order with us. It has been removed; your bag is priced without it.'; unset($_SESSION['mcode']);
       $t = checkout_quote($dest, $pickup);   /* the page shown next carries the total without the code */
@@ -154,12 +158,17 @@ if ($post) {
        with the new total and says why. */
     elseif (($__changed = checkout_total_changed($_POST['shown_total'] ?? null, $_POST['shown_shipping'] ?? null, $t, $destName, $pickup)) !== '') $err = $__changed;
     elseif ($submissionKey === '') $err = 'This page was out of date. Check your order below, then place it again.';
+    /* an unpaid hold carries at most 12 of one product: said here, with the product named, before a payment starts */
+    elseif (in_array($method, ['paystack','bank_transfer'], true) && ($__limit = payment_hold_limit_message($t)) !== '') $err = $__limit;
+    /* counted last, so only attempts that reach payment use up the allowance */
+    elseif (!rate_limit(rate_key('checkout'), 25, 3600)) $err = 'Too many order attempts from this connection in the last hour. '.payment_rate_wait_text(rate_key('checkout')).' Nothing was ordered or charged.';
     else {
-      $address = trim($line1.', '.$city.' '.$state.' '.$zip, ', ').', '.$shopCountry['name'];
+      /* cut by characters, never bytes; the city, state and country are always part of the saved address */
+      $address = checkout_address_line($line1, $city, $state, $zip, (string)$shopCountry['name']);
       $customer = [
-        'email'=>$email, 'name'=>substr($name, 0, 190), 'phone'=>substr($phone, 0, 60),
-        'address'=>substr($address, 0, 1000), 'line1'=>substr($line1, 0, 190), 'city'=>substr($city, 0, 120),
-        'state'=>substr($state, 0, 80), 'zip'=>substr($zip, 0, 20), 'country'=>$countryCode,
+        'email'=>$email, 'name'=>text_cut($name, 190), 'phone'=>text_cut($phone, 60),
+        'address'=>$address, 'line1'=>text_cut($line1, 190), 'city'=>text_cut($city, 120),
+        'state'=>text_cut($state, 80), 'zip'=>text_cut($zip, 20), 'country'=>$countryCode,
         'fulfillment'=>$fulfillment === 'ship' ? '' : $fulfillment,
         'user_id'=>$buyerId, 'purchaser_person_ref'=>$buyerPersonRef, 'marketing'=>!empty($_POST['marketing']),
       ];
@@ -210,16 +219,25 @@ if ($post) {
         header('Location: /m/thankyou.php?ref='.urlencode($ref), true, 303);
         exit;
       };
+      /* Two unpaid bank-transfer orders are the most one shopper can hold. The message says which match was found
+         (email, phone or connection) and what the shopper can do: pay one, wait for it to lapse, pay another way, or
+         write to us. There is no cancel button, so none is promised. */
+      $__support = trim((string)company_setting('support_email'));
+      $__lapse = ' An unpaid order is released '.bank_transfer_hold_hours().' hours after it is placed.'.($__support !== '' ? ' To cancel one sooner, write to '.$__support.'.' : '');
+      $__payOne = ' Pay one of them and upload your proof, or choose another way to pay.';
       $failures = [
-        'inventory_unavailable'=>'Some items in your bag just sold out. Update your bag and try again.',
         'bank_account_missing'=>'Bank transfer is not available for this country yet. Choose another way to pay.',
         'earnings_balance_insufficient'=>'Your earnings balance changed. Review the amount and try again.',
-        'too_many_open_reservations'=>'You already have two bank-transfer orders waiting for payment. Pay one of them first, or contact us to cancel one.',
+        'too_many_open_reservations'=>'You already have two bank-transfer orders waiting for payment.'.$__payOne.$__lapse,
+        'too_many_open_reservations_phone'=>'Two bank-transfer orders with this phone number are already waiting for payment.'.$__payOne.$__lapse,
+        'too_many_open_reservations_network'=>'Two bank-transfer orders placed from this internet connection are already waiting for payment.'.$__payOne.$__lapse,
       ];
+      /* a stock failure names the item that ran out; a bag over the per-product limit names the product */
+      $failureMessage = static function (string $code) use ($failures, $t): string { return $failures[$code] ?? payment_start_failure_message($code, $t); };
       if ($err === '' && $quote && !empty($quote['covers_total'])) {
         $result = earnings_pay_order_in_full($t, $customer, $quote, $currency);
         if (!empty($result['ok'])) $finish((string)$result['ref']);
-        $err = $failures[$result['code'] ?? ''] ?? 'We could not pay this order from your earnings. Nothing was taken; please try again.';
+        $err = $failureMessage((string)($result['code'] ?? '')) ?: 'We could not pay this order from your earnings. Nothing was taken; please try again.';
       } elseif ($err === '' && $method === 'paystack' && in_array('paystack', $methodKeys, true)) {
         $started = paystack_checkout_start($t, $customer, $currency, $quote);
         if (!empty($started['ok'])) {
@@ -229,13 +247,15 @@ if ($post) {
           header('Location: '.$started['authorization_url'], true, 303);
           exit;
         }
+        /* the earlier Paystack payment from this browser went through after all: that payment is the order */
+        if (($started['code'] ?? '') === 'previous_attempt_paid' && preg_match('/^UP-[A-F0-9]{8}$/', (string)($started['order_ref'] ?? ''))) $finish((string)$started['order_ref']);
         $err = ($started['code'] ?? '') === 'intent_create_failed'
-          ? 'Some items may have just sold out, or the payment could not be prepared. Check your bag and try again.'
+          ? (payment_start_failure_message((string)($started['reason'] ?? ''), $t) ?: 'We could not prepare the payment. Nothing was charged. Check your bag and try again.')
           : 'We could not start the Paystack payment. Nothing was taken; please try again or choose another method.';
       } elseif ($err === '' && $method === 'bank_transfer' && in_array('bank_transfer', $methodKeys, true)) {
         $result = bank_transfer_reserve($t, $customer, $orderCountry, $currency, $quote);
         if (!empty($result['ok'])) $finish((string)$result['ref']);
-        $err = $failures[$result['code'] ?? ''] ?? 'We could not reserve your order. Nothing was taken; please try again.';
+        $err = $failureMessage((string)($result['code'] ?? '')) ?: 'We could not reserve your order. Nothing was taken; please try again.';
       } elseif ($err === '' && $method === 'reserve' && !in_array('bank_transfer', $methodKeys, true) && !$quote) {
         /* No way to pay online yet: reserve at this price, no stock held, no charge. */
         $o = create_order(['email'=>$email,'name'=>$customer['name'],'phone'=>$customer['phone'],'address'=>$customer['address'],
@@ -295,7 +315,7 @@ require_once __DIR__.'/inc/header.php';
       <div class="co-block">
         <h3>Contact</h3>
         <p class="co-reqnote">Fields marked <span class="co-req" aria-hidden="true">*</span> are required.</p>
-        <div class="field"><label>Email (for your receipt &amp; tracking)<?= $req ?></label><input name="email" type="email" autocomplete="email" value="<?= esc($val('email', (string)($businessPerson['canonical_email'] ?? ($cu['email'] ?? '')))) ?>" required></div>
+        <div class="field"><label>Email (for your receipt &amp; tracking)<?= $req ?></label><input name="email" type="email" autocomplete="email" maxlength="190" value="<?= esc($val('email', (string)($businessPerson['canonical_email'] ?? ($cu['email'] ?? '')))) ?>" required></div>
         <div class="field"><label>Phone number<?= $req ?> <span style="color:var(--muted);font-weight:400">(the courier needs it to deliver)</span></label><input name="phone" type="tel" autocomplete="tel" value="<?= esc($val('phone', $firstOf($cu['telephone'] ?? '', $addr['phone'] ?? '', $businessPerson['phone'] ?? ''))) ?>" required minlength="7" maxlength="30"></div>
         <label style="display:flex;align-items:flex-start;gap:.5rem;margin:.2rem 0 0;font-size:.84rem;color:var(--muted);cursor:pointer">
           <input type="checkbox" name="marketing" value="1" style="margin-top:.2rem"<?= !empty($_POST['marketing']) ? ' checked' : '' ?>> Email me offers, wellness tips &amp; replenishment reminders. Unsubscribe anytime.</label>
@@ -310,12 +330,12 @@ require_once __DIR__.'/inc/header.php';
           <noscript><button class="btn btn-out" type="submit" name="act" value="country" style="margin-top:.4rem">Update prices for this country</button></noscript>
         </div>
         <div class="field-row">
-          <div class="field"><label>First name<?= $req ?></label><input name="fname" autocomplete="given-name" value="<?= esc($val('fname', (string)($cu['first_name'] ?? ''))) ?>" required></div>
-          <div class="field"><label>Last name<?= $req ?></label><input name="lname" autocomplete="family-name" value="<?= esc($val('lname', (string)($cu['last_name'] ?? ''))) ?>" required></div>
+          <div class="field"><label>First name<?= $req ?></label><input name="fname" autocomplete="given-name" maxlength="90" value="<?= esc($val('fname', (string)($cu['first_name'] ?? ''))) ?>" required></div>
+          <div class="field"><label>Last name<?= $req ?></label><input name="lname" autocomplete="family-name" maxlength="90" value="<?= esc($val('lname', (string)($cu['last_name'] ?? ''))) ?>" required></div>
         </div>
-        <div class="field"><label>Address<?= $req ?></label><input name="address" autocomplete="street-address" value="<?= esc($val('address', trim(($addr['line1'] ?? '').(($addr['line2'] ?? '') !== '' ? ', '.$addr['line2'] : '')))) ?>" required></div>
+        <div class="field"><label>Address<?= $req ?></label><input name="address" autocomplete="street-address" maxlength="190" value="<?= esc($val('address', trim(($addr['line1'] ?? '').(($addr['line2'] ?? '') !== '' ? ', '.$addr['line2'] : '')))) ?>" required></div>
         <div class="field-row">
-          <div class="field"><label>City<?= $req ?></label><input name="city" autocomplete="address-level2" value="<?= esc($val('city', $fieldCity)) ?>" required></div>
+          <div class="field"><label>City<?= $req ?></label><input name="city" autocomplete="address-level2" maxlength="120" value="<?= esc($val('city', $fieldCity)) ?>" required></div>
           <div class="field"><label>State<?= $req ?></label>
             <?php if ($states): $chosenState = $val('state', $fieldState); ?>
               <select name="state" autocomplete="address-level1" required><option value="">Choose a state</option>
@@ -323,11 +343,11 @@ require_once __DIR__.'/inc/header.php';
                 <?php foreach ($states as $s): ?><option value="<?= esc($s) ?>"<?= $s === $chosenState ? ' selected' : '' ?>><?= esc($__names[$s] ?? $s) ?></option><?php endforeach; ?>
               </select>
             <?php else: ?>
-              <input name="state" autocomplete="address-level1" value="<?= esc($val('state', $fieldState)) ?>" required>
+              <input name="state" autocomplete="address-level1" maxlength="80" value="<?= esc($val('state', $fieldState)) ?>" required>
             <?php endif; ?>
           </div>
         </div>
-        <div class="field"><label><?= $countryCode === 'US' ? 'ZIP'.$req : 'Postal code <span style="color:var(--muted);font-weight:400">(optional)</span>' ?></label><input name="zip" autocomplete="postal-code" value="<?= esc($val('zip', $fieldZip)) ?>"<?= $countryCode === 'US' ? ' required' : '' ?>></div>
+        <div class="field"><label><?= $countryCode === 'US' ? 'ZIP'.$req : 'Postal code <span style="color:var(--muted);font-weight:400">(optional)</span>' ?></label><input name="zip" autocomplete="postal-code" maxlength="20" value="<?= esc($val('zip', $fieldZip)) ?>"<?= $countryCode === 'US' ? ' required inputmode="numeric"' : '' ?>></div>
         <?php if ($pickupOptions): ?>
           <div class="field"><label>How would you like to receive it?</label>
             <label style="display:flex;gap:.5rem;align-items:center;font-weight:400"><input type="radio" name="fulfillment" value="ship"<?= $selectedFulfillment === 'ship' ? ' checked' : '' ?>> Deliver to my address</label>
@@ -387,8 +407,8 @@ require_once __DIR__.'/inc/header.php';
           <div class="acct-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= $it['sub']?' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>':'' ?></span><b><?= esc($fmt($it['line'])) ?></b></div>
         <?php endforeach; ?>
         <div class="line" style="margin-top:.8rem"><span>Subtotal</span><b><?= esc($fmt($sub)) ?></b></div>
-        <?php if ($subSavings>0): ?><div class="line" style="color:var(--forest)"><span>Subscribe &amp; Save</span><b>&minus;<?= esc($fmt($subSavings)) ?></b></div><?php endif; ?>
-        <?php if ($qsav>0): ?><div class="line" style="color:var(--forest)"><span>Savings</span><b>&minus;<?= esc($fmt($qsav)) ?></b></div><?php endif; ?>
+        <?php if ($subSavings>0): ?><div class="line" style="color:var(--forest)"><span>Smartship saving</span><b>&minus;<?= esc($fmt($subSavings)) ?></b></div><?php endif; ?>
+        <?php if ($qsav>0): ?><div class="line" style="color:var(--forest)"><span>Mix &amp; save</span><b>&minus;<?= esc($fmt($qsav)) ?></b></div><?php endif; ?>
         <?php if ($disc>0): ?><div class="line" style="color:var(--clay)"><span>Discount (<?= esc($code) ?>)</span><b>&minus;<?= esc($fmt($disc)) ?></b></div><?php endif; ?>
         <?php
           $shipLabel = 'Shipping';
@@ -468,8 +488,11 @@ require_once __DIR__.'/inc/header.php';
       stage='create';
       return fetch('/m/paypal.php?action=create',{method:'POST',body:new FormData(form),credentials:'same-origin'})
         .then(function(r){return r.json().catch(function(){return {};}).then(function(d){
+          /* an earlier payment from this browser went through after all: that is the order */
+          if(d.paid_ref){location.href='/m/thankyou.php?ref='+encodeURIComponent(d.paid_ref);throw new Error('already_paid');}
           if(!r.ok||!d.id){
-            /* the server says exactly what is wrong (a missing phone, a state, an address we do not deliver to) */
+            /* the server says exactly what is wrong (a missing phone, a state, an address we do not deliver to, the
+               item that sold out) */
             say(d.error||'We could not start the PayPal payment. Nothing has been charged. Please try again.');
             if(d.total_changed&&window.upwCheckoutRequote)window.upwCheckoutRequote();
             throw new Error(d.error||'create_failed');
@@ -488,6 +511,15 @@ require_once __DIR__.'/inc/header.php';
           if(d.ok){location.href='/m/thankyou.php?ref='+encodeURIComponent(d.ref);}
           else{say(d.error||'Payment could not be completed.');}
         });
+    },
+    /* The shopper closed PayPal without paying: the products held for this attempt go back on sale at once, and the
+       page says where things stand. */
+    onCancel:function(data){
+      var body=new FormData();
+      body.append('csrf',(document.querySelector('input[name=csrf]')||{}).value||'');
+      body.append('order',(data&&data.orderID)||'');
+      fetch('/m/paypal.php?action=cancel',{method:'POST',body:body,credentials:'same-origin'}).catch(function(){});
+      say('PayPal was closed before the payment was made, so nothing was charged. Your bag is as you left it. Press the PayPal button when you are ready.');
     },
     onError:function(){
       if(told)return;

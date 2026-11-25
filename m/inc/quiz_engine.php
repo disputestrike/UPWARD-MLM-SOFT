@@ -213,7 +213,7 @@ function quiz_objection_answer($objection, array $rec){
     case 'pills':
       return ['You said too many pills.', 'One bottle, one job. '.($serving !== '' ? 'The serving is '.strtolower($serving).'. ' : '').'That is the whole routine for this goal.'];
     case 'forget':
-      return ['You said you forget to take them.', 'Keep it beside the kettle or the toothbrush, same time every day. '.(function_exists('subscriptions_enabled') && subscriptions_enabled() ? 'Smartship sends the next bottle before this one runs out, and you can pause or cancel any time.' : 'We will email a reminder when the bottle is close to running out.')];
+      return ['You said you forget to take them.', 'Keep it beside the kettle or the toothbrush, same time every day. '.(function_exists('smartship_offered') && smartship_offered() ? 'Smartship delivers every '.(int)smartship_interval_days().' days, so there is nothing to remember to reorder, and you can pause or cancel any time.' : 'We will email a reminder when the bottle is close to running out.')];
     default:
       return ['New to this? Start with one bottle.', 'The label is the whole story: '.($doses !== '' ? $doses.'. ' : '').'Take it as directed for 30 days, then decide for yourself.'];
   }

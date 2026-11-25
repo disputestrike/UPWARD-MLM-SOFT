@@ -233,6 +233,29 @@ function pricing_free_shipping_threshold(array $country): ?float
     return null;
 }
 
+/* "Free shipping on orders of $100.00 or more": the one line every page prints, '' when the country has none. The amount
+   is measured on what the shopper pays for the products after every saving and code, before delivery and tax; the bag,
+   the drawer and checkout all take that figure from cart_compute() (go-live audit 2026-11-12, #100). */
+function free_shipping_line(?array $country = null): string
+{
+    $country = $country ?: country_current();
+    $over = pricing_free_shipping_threshold($country);
+    if ($over === null || $over <= 0) return '';
+    return 'Free shipping on orders of '.money_in((float)$over, (string)$country['currency']).' or more';
+}
+
+/* The bag's free-shipping bar from cart_compute()'s own figures, so the message and the delivery charge can never
+   disagree: ['over'=>the order value that ships free, 'short'=>what is still missing, 'pct'=>0-100, 'free'=>bool].
+   null when this bag has no free-shipping level. */
+function free_shipping_progress(array $t): ?array
+{
+    $over = (float)($t['free_shipping_over'] ?? 0);
+    if ($over <= 0 || empty($t['items'])) return null;
+    $paid = (float)($t['products_total'] ?? 0);
+    $free = $paid >= $over || (float)($t['shipping'] ?? 0) <= 0;
+    return ['over' => $over, 'short' => $free ? 0.0 : round($over - $paid, 2), 'pct' => $free ? 100 : max(0, min(99, (int)floor($paid / $over * 100))), 'free' => $free];
+}
+
 /* VAT percent added to the discounted product total (never to shipping). */
 function pricing_vat_rate(array $country): float
 {

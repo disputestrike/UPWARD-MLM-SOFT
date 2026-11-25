@@ -27,12 +27,12 @@ $row = $db->query("SELECT * FROM m_cron_runs WHERE trigger_source='test:record' 
 co('a run is recorded with who started it, its status and its log', $row && $row['status'] === 'ok' && $row['log_text'] === "line one\nline two" && (int)$db->query('SELECT COUNT(*) FROM m_cron_runs')->fetch_row()[0] === $before + 1);
 /* another connection holds the lock, as a scheduler run in progress would */
 $other = new mysqli((string)(getenv('DB_HOST') ?: 'localhost'), (string)getenv('DB_USER'), (string)getenv('DB_PASS'), (string)getenv('DB_NAME'), (int)(getenv('DB_PORT') ?: 3306));
-$held = !$other->connect_errno && (int)($other->query("SELECT GET_LOCK('upward_cron_run', 0)")->fetch_row()[0] ?? 0) === 1;
+$held = !$other->connect_errno && (int)($other->query("SELECT GET_LOCK('".$other->real_escape_string(cron_lock_name($db))."', 0)")->fetch_row()[0] ?? 0) === 1;   /* the lock is named for this database (cron_lock_name) */
 co('fixture: a second connection holds the run lock', $held);
 if ($held) {
     $run = cron_run_all('test:overlap');
     co('a run that finds another in progress skips and runs nothing', $run['status'] === 'skipped' && count($run['log']) === 1);
-    $other->query("DO RELEASE_LOCK('upward_cron_run')");
+    $other->query("DO RELEASE_LOCK('".$other->real_escape_string(cron_lock_name($db))."')");
 }
 /* Codex review of bf10f2f: a job that catches its own error and only logs it must still fail the run */
 $found = cron_failure_lines(['Weekly close: could not calculate the week ending 2026-10-11: deadlock', 'Smartship: notices=0 due=0 renewed=0 failed=0 duplicate=0',

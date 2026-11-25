@@ -17,10 +17,12 @@ function order_payment_link_email(mysqli $db, string $orderRef): bool
     if (!in_array((string)$order['status'], ['reserved','pending'], true) || !in_array((string)$order['payment_status'], ['unpaid','pending','reserved'], true)) return false;
     $base = app_url();
     if ($base === '') return false;
-    $link = $base.'/m/order.php?ref='.rawurlencode((string)$order['ref']);
-    $amount = strtoupper((string)($order['currency'] ?? 'USD')).' '.number_format((float)($order['total'] ?? 0), 2);
-    $body = '<p style="margin:0 0 14px">Your Upward order <b>'.esc($order['ref']).'</b> is reserved and waiting for payment.</p>'
-        . '<p style="margin:0 0 14px">Amount due: <b>'.esc($amount).'</b>. Use the secure order page to choose an available payment method or upload proof where applicable.</p>'
+    /* the pay page of this order, opened by a signed link: no sign-in, and paying there pays this order at its saved
+       price (go-live audit 2026-11-12, #33 and #57) */
+    $link = order_pay_url((string)$order['ref']);
+    $amount = function_exists('money_in') ? money_in((float)($order['total'] ?? 0), strtoupper((string)($order['currency'] ?: 'USD'))) : strtoupper((string)($order['currency'] ?? 'USD')).' '.number_format((float)($order['total'] ?? 0), 2);
+    $body = '<p style="margin:0 0 14px">Your Upward order <b>'.esc($order['ref']).'</b> is reserved at the price you saw and is waiting for payment.</p>'
+        . '<p style="margin:0 0 14px">Amount due: <b>'.esc($amount).'</b>. The button below opens the order so you can pay it. An order that is not paid within 7 days of being placed is cancelled.</p>'
         . order_status_email_line((string)$order['ref']);
     $html = email_layout('Complete your reserved order.', $body, ['label' => 'Pay for your order', 'url' => $link]);
     return mail_enqueue(
@@ -67,6 +69,16 @@ function order_status_url(string $orderRef): string
     return (function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '').'/m/order-status.php';
 }
 
+/* Where a reserved order is paid: the order page in pay mode, opened by the same signed link as order status, so a
+   guest needs no account. Without a signed link it is the order page, which asks the customer to sign in. */
+function order_pay_url(string $orderRef): string
+{
+    $link = order_status_link($orderRef);
+    $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
+    if ($link === '') return $base.'/m/order.php?ref='.rawurlencode(strtoupper(trim($orderRef)));
+    return str_replace('/m/order-status.php?', '/m/order.php?pay=1&', $link);
+}
+
 /* The sentence order emails carry so the customer can follow the order without an account. */
 function order_status_email_line(string $orderRef): string
 {
@@ -75,15 +87,51 @@ function order_status_email_line(string $orderRef): string
     return '<p style="margin:0 0 14px">You can check on this order at any time: <a href="'.esc($link).'" style="color:#8a6420">order status</a>.</p>';
 }
 
-/* The carrier's own tracking page for a parcel. */
+/* The carrier's own tracking page for a parcel. Carriers whose tracking page takes the number in its address open on
+   that parcel; the others open the carrier's tracking page, where the customer types the number shown beside the
+   button. A carrier this list does not know opens a web search for it. */
 function order_carrier_track_url(string $carrier, string $number): string
 {
     $c = strtolower(trim($carrier)); $n = rawurlencode(trim($number));
     if (strpos($c, 'usps') !== false) return 'https://tools.usps.com/go/TrackConfirmAction?tLabels='.$n;
     if (strpos($c, 'ups') !== false) return 'https://www.ups.com/track?tracknum='.$n;
     if (strpos($c, 'fedex') !== false) return 'https://www.fedex.com/fedextrack/?trknbr='.$n;
-    if (strpos($c, 'dhl') !== false) return 'https://www.dhl.com/us-en/home/tracking.html?tracking-id='.$n;
+    if (strpos($c, 'dhl') !== false) return 'https://www.dhl.com/global-en/home/tracking.html?tracking-id='.$n;   /* the global page serves every country */
+    if (preg_match('/\bgigl?\b/', $c)) return 'https://giglogistics.com/track-shipment/';   /* GIG Logistics (Nigeria): the number is typed on their page */
     return 'https://www.google.com/search?q='.rawurlencode(trim($carrier).' tracking '.trim($number));
+}
+
+/* ---------- cancelled ---------- */
+
+/*
+ * "Your order was cancelled", queued once per order whoever cancelled it (go-live audit 2026-11-12, #57). $why is
+ * 'unpaid' (the scheduled job closed a reservation nobody paid for within 7 days) or 'staff' (our team cancelled it).
+ * Only a reserved order can be cancelled, and a reserved order has never been charged. A bank-transfer order also
+ * says what to do when the money was already sent.
+ */
+function order_cancelled_email(mysqli $db, string $orderRef, string $why = 'staff'): bool
+{
+    $orderRef = strtoupper(trim($orderRef));
+    if ($orderRef === '' || !function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
+    $stmt = mysqli_prepare($db, 'SELECT ref,email,name,status,payment_status,source,created_at FROM m_orders WHERE ref=? LIMIT 1');
+    if (!$stmt) return false;
+    mysqli_stmt_bind_param($stmt, 's', $orderRef);
+    if (!mysqli_stmt_execute($stmt)) return false;
+    $order = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    if (!$order || (string)$order['status'] !== 'cancelled' || (string)$order['payment_status'] === 'captured' || !filter_var((string)$order['email'], FILTER_VALIDATE_EMAIL)) return false;
+    $name = trim((string)($order['name'] ?? '')); $first = $name === '' ? '' : (string)explode(' ', $name)[0];
+    $placed = !empty($order['created_at']) ? date('j M Y', (int)strtotime((string)$order['created_at'])) : '';
+    $what = $why === 'unpaid'
+        ? 'Your Upward order <b>'.esc($order['ref']).'</b>'.($placed !== '' ? ', reserved on '.esc($placed).',' : '').' was not paid for within 7 days, so we have cancelled it.'
+        : 'We have cancelled your Upward order <b>'.esc($order['ref']).'</b>'.($placed !== '' ? ', reserved on '.esc($placed) : '').'.';
+    $body = '<p style="margin:0 0 14px">'.($first !== '' ? 'Hi '.esc($first).',' : 'Hello,').'</p>'
+        .'<p style="margin:0 0 14px">'.$what.' Nothing was charged.</p>';
+    if ((string)$order['source'] === 'bank_transfer') {
+        $body .= '<p style="margin:0 0 14px">If you already sent a bank transfer for this order, reply to this email with your bank receipt and we will sort it out.</p>';
+    }
+    $body .= '<p style="margin:0 0 14px">To order again, add the products to your bag and check out. It takes a few minutes.</p>';
+    $html = email_layout('Your order was cancelled', $body, ['label' => 'Shop again', 'url' => app_url().'/m/shop.php']);
+    return (bool)mail_enqueue((string)$order['email'], $name, 'order_reserved', 'Your Upward order '.$order['ref'].' was cancelled', $html, 'order-cancelled:'.$order['ref']);
 }
 
 /* ---------- shipped and delivered ---------- */

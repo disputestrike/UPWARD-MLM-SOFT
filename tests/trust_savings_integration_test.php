@@ -76,7 +76,7 @@ ts_check('the default tiers are 2 units 5%, 3 units 10%, 4 or more 15%', routine
 ts_check('the percent for a number of units', routine_pct(1) === 0 && routine_pct(2) === 5 && routine_pct(3) === 10 && routine_pct(4) === 15 && routine_pct(9) === 15);
 $next = routine_next(1);
 ts_check('the next tier is named for the nudge in the bag', $next && $next['need'] === 1 && $next['discount_pct'] === 5 && routine_next(4) === null && routine_next(2)['need'] === 1);
-ts_check('one line describes every tier', routine_line() === 'Mix any products: 2 save 5%, 3 save 10%, 4 or more save 15%. Applied in your bag.');
+ts_check('one line describes every tier', routine_line() === 'Mix & save: any 2 bottles save 5%, 3 save 10%, 4 or more save 15%. Applied in your bag.' && routine_statement() === 'Mix & save: any 2 bottles save 5%, 3 save 10%, 4 or more save 15%');
 
 ts_sql($db, "CREATE TABLE IF NOT EXISTS eshop_products (product_id BIGINT NOT NULL PRIMARY KEY,product_name VARCHAR(190) NOT NULL DEFAULT '',qty INT NOT NULL DEFAULT 0)");
 foreach (['price'=>'DECIMAL(14,2) NOT NULL DEFAULT 0','points'=>'DECIMAL(14,4) NOT NULL DEFAULT 0','bv'=>'DECIMAL(14,4) NOT NULL DEFAULT 0','image'=>"VARCHAR(190) NOT NULL DEFAULT ''",

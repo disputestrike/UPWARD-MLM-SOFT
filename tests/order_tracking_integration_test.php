@@ -343,14 +343,18 @@ $anon = [];
 $orderPage = ot_http('GET', '/m/order.php?ref='.$refs['wh'], $anon);
 ot_check('a signed-out visitor who opens an order link is taken to the lookup with the order number kept', in_array($orderPage['status'], [302, 303], true) && str_contains($orderPage['location'], '/m/order-status.php?o='.$refs['wh']), $orderPage['status'].' '.$orderPage['location']);
 $orderSource = (string)file_get_contents(__DIR__.'/../m/order.php');
-ot_check('the order page still requires the account id or a verified email', str_contains($orderSource, "(string)\$order['user_id'] === \$custId") && str_contains($orderSource, 'customer_email_verified($custEmail)') && !str_contains($orderSource, 'order_status_link_valid'));
+/* The pay mode at the top of the file ("Pay now" on a reserved order, go-live audit #33) accepts the signed order link, as
+   the status page does. The order view below it does not: that is the part this check reads. */
+$orderView = (string)substr($orderSource, (int)strpos($orderSource, "\$ref = strtoupper(trim((string)(\$_GET['ref']"));
+ot_check('the order page still requires the account id or a verified email', str_contains($orderView, "(string)\$order['user_id'] === \$custId") && str_contains($orderView, 'customer_email_verified($custEmail)') && !str_contains($orderView, 'order_status_link_valid') && strlen($orderView) < strlen($orderSource));
 
 ot_check('the order page, the shipped email and the status page share one carrier link', function_exists('order_carrier_track_url') && str_contains($orderSource, 'order_carrier_track_url(') && !str_contains($orderSource, 'function track_url')
     && order_carrier_track_url('USPS', '9400 1') === 'https://tools.usps.com/go/TrackConfirmAction?tLabels=9400%201'
     && order_carrier_track_url('ups ground', '1Z9') === 'https://www.ups.com/track?tracknum=1Z9'
     && order_carrier_track_url('FedEx', '77') === 'https://www.fedex.com/fedextrack/?trknbr=77'
-    && order_carrier_track_url('DHL Express', 'JD01') === 'https://www.dhl.com/us-en/home/tracking.html?tracking-id=JD01'
-    && order_carrier_track_url('GIG Logistics', 'G-1') === 'https://www.google.com/search?q=GIG%20Logistics%20tracking%20G-1');
+    && order_carrier_track_url('DHL Express', 'JD01') === 'https://www.dhl.com/global-en/home/tracking.html?tracking-id=JD01'   /* the global page serves every country (audit #122) */
+    && order_carrier_track_url('GIG Logistics', 'G-1') === 'https://giglogistics.com/track-shipment/'   /* GIG's own tracking page (audit #122) */
+    && order_carrier_track_url('Kwik Delivery', 'K-1') === 'https://www.google.com/search?q=Kwik%20Delivery%20tracking%20K-1');
 
 /* the thank-you page, as the guest who just checked out */
 [$thankYou, $thankErr] = ot_render('m/thankyou.php', ['mlast_ref' => $refs['reserved']], ['get' => ['ref' => $refs['reserved']]]);

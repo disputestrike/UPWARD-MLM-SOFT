@@ -370,7 +370,7 @@ $countQ = count($questions);
     var learn = document.getElementById('qrLearn');
     if(d.learn){ learn.hidden=false; learn.href=d.learn.url; learn.textContent='Read: ' + d.learn.title; } else { learn.hidden=true; }
     var note = [];
-    if(d.code) note.push('Your welcome code ' + d.code + ' takes ' + d.percent + '% off your first bottle. It is in your inbox too.');
+    if(d.code) note.push('Your welcome code ' + d.code + ' takes ' + d.percent + '% off your first order. It is in your inbox too.');
     if(d.saving) note.push(d.saving);
     if(d.money_back) note.push(d.money_back.charAt(0).toUpperCase() + d.money_back.slice(1) + '.');
     text('qrNote', note.join(' '));

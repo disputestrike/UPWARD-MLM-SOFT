@@ -87,9 +87,9 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
   <?php else: ?>
     <?php $__tiers = function_exists('routine_tiers') ? routine_tiers() : []; ?>
     <?php if ($__wo): ?>
-    <a class="mk-pill" href="#join" id="joinPill"><?= $__tag ?><span>Get <?= (int)$__wo['value'] ?>% off your first bottle</span><span aria-hidden="true">&rsaquo;</span></a>
+    <a class="mk-pill" href="#footLead" id="joinPill"><?= $__tag ?><span>Get <?= esc(welcome_offer_line($__wo)) ?></span><span aria-hidden="true">&rsaquo;</span></a>
     <?php else: ?>
-    <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span><?= $__tiers ? 'Mix any products, save up to '.(int)max($__tiers).'%' : 'Feel the Lift' ?></span><span aria-hidden="true">&rsaquo;</span></a>
+    <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span><?= $__tiers ? 'Mix &amp; save: up to '.(int)max($__tiers).'% off' : 'Feel the Lift' ?></span><span aria-hidden="true">&rsaquo;</span></a>
     <?php endif; ?>
   <?php endif; ?>
   <?php if (storefront_enabled()): ?><a class="mk-strip-quiz" href="/m/quiz.php">Find your bottle in 60 seconds <span aria-hidden="true">&rarr;</span></a><?php endif; ?>
@@ -98,15 +98,13 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
   <?php elseif ($__packsOnSale): ?>
   <a class="mk-strip-link" href="/m/bundles.php"><?= $__tag ?><span>Packs: the line together</span><span aria-hidden="true">&rsaquo;</span></a>
   <?php endif; ?>
-  <span class="mk-strip-mobile"><?= esc($__mb) ?><?php if ($__freeShip): ?> &middot; Free shipping over <?= esc(money_in((float)$__freeShip, (string)$__shopCountry['currency'])) ?><?php endif; ?></span>
   <?php if (storefront_enabled() && !empty($_SESSION['mref']) && $__amb > 0 && partner_profile_for_candidate($_SESSION['mref'])): ?>
     <span class="mk-gift">A friend sent you: your <b><?= $__amb ?>% welcome discount</b> applies at checkout</span>
   <?php endif; ?>
   <span class="mk-strip-end">
     <?php if (pricing_partner_person()): ?><span class="mk-tag">Brand Partner prices</span><?php endif; ?>
-    <?php if ($__freeShip): ?><span class="mk-ship"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11v9H3zM14 9h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg>Free shipping over <?= esc(money_in((float)$__freeShip, (string)$__shopCountry['currency'])) ?></span><?php endif; ?>
-    <?php if ($businessPerson): ?><span class="mk-who"><a href="/m/distributor.php"><?= esc($businessPerson['legacy_distributor_id']) ?></a> &middot; <a href="/m/logout.php">Sign out</a></span>
-    <?php elseif ($cu): ?><span class="mk-who"><a href="/m/logout.php">Sign out</a></span><?php endif; ?>
+    <?php if ($businessPerson): ?><span class="mk-who"><a href="/m/distributor.php"><?= esc($businessPerson['legacy_distributor_id']) ?></a> &middot; <a href="/m/logout.php?t=<?= esc(csrf_token()) ?>">Sign out</a></span>
+    <?php elseif ($cu): ?><span class="mk-who"><a href="/m/logout.php?t=<?= esc(csrf_token()) ?>">Sign out</a></span><?php endif; ?>
   </span>
 </div></div>
 <?php /* the header (Seed's frame): 56px, sticky, logo, Shop with a menu, Science, Blog, then search, account, Start here, bag */
@@ -184,8 +182,8 @@ if (storefront_enabled()) { $__tn = function_exists('brand_numbers') ? brand_num
   $__ti = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
   $__parts = [];
   if ((int)($__tn['orders'] ?? 0) >= 100) $__parts[] = '<b>'.number_format((int)$__tn['orders']).'+</b> orders shipped';
-  if ($__mb !== '') $__parts[] = esc(ucfirst($__mb));
-  if ($__tt) { $__f = array_key_first($__tt); $__l = array_key_last($__tt); $__parts[] = 'Mix any '.(int)$__f.', save '.(int)$__tt[$__f].'%'.($__l !== $__f ? ' &middot; '.(int)$__l.'+, save '.(int)$__tt[$__l].'%' : ''); }
-  if ($__freeShip) $__parts[] = 'Free shipping over '.esc(money_in((float)$__freeShip, (string)$__shopCountry['currency']));
+  if ($__mb !== '') $__parts[] = esc(ucfirst($__mb)).' on every product';
+  if ($__tt && !pricing_partner_person()) $__parts[] = esc(routine_statement());   /* every tier, from the tier settings; a Brand Partner pays member prices instead */
+  if ($__freeShip) $__parts[] = esc(free_shipping_line($__shopCountry));
   if ($__parts) { echo '<div class="mk-trust" aria-label="Why people buy here"><div class="wrap mk-trust-in">'; foreach ($__parts as $__pt) echo '<span>'.$__ti.'<span>'.$__pt.'</span></span>'; echo '</div></div>'; } } ?>
 <?php if (($ACTIVE ?? '') === 'home' && function_exists('content_site_banner_html')) echo content_site_banner_html(); ?>

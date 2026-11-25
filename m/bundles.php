@@ -26,7 +26,7 @@ $joinUrl=challenge_enrollment_enabled()
   <section class="v2-catalog"><div class="wrap">
     <div class="v2-section-head">
       <div><p class="v2-kicker"><span></span> Upward packs</p><h2><?= $items?'The packs.':'Packs are coming.' ?></h2></div>
-      <p><?= $items?'Pick a pack, then choose the bottles that go in it at checkout.':'Until then, every bottle is sold on its own.' ?></p>
+      <p><?= $items?'Each pack lists the bottles in it. The bottles inside count toward Mix & save for any single bottles in the same bag.':'Until then, every bottle is sold on its own.' ?></p>
     </div>
 
     <?php if($items): ?>

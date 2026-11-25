@@ -92,6 +92,69 @@ function stock_adjust(mysqli $db, int $productId, int $delta, string $reason, st
     stock_movement_record($db, $productId, $delta, 'adjustment: '.$reason, $operator, $ref);
 }
 
+/* ---------- sold out, as the shopper sees it (go-live audit 2026-11-12, #61) ---------- */
+
+/* Is this bottle sold out right now? $p is an eshop_products row. A pack is never "sold out" here: a pack whose
+   bottles are short is already left out of the catalogue (catalog_product_row_available in lib.php). */
+function product_sold_out(array $p): bool
+{
+    if (function_exists('product_is_pack') && product_is_pack($p)) return false;
+    return (int)($p['qty'] ?? 0) <= 0;
+}
+
+/* The button a card shows in place of "Add to bag" for a sold-out bottle. $class is the class the Add link has. */
+function sold_out_button(string $class = 'btn'): string
+{
+    return '<span class="'.esc($class).' is-soldout" aria-disabled="true" style="opacity:.55;cursor:not-allowed;pointer-events:none">Sold out</span>';
+}
+
+/* The note under a bag line that cannot be supplied as it stands, or '' when it can: sold out, or fewer left than
+   the line asks for. Checkout would refuse the payment for it; the bag says so first, and says what to do. */
+function bag_stock_note(array $p, int $qty): string
+{
+    if (function_exists('product_is_pack') && product_is_pack($p)) return '';
+    $left = max(0, (int)($p['qty'] ?? 0));
+    if ($left >= $qty) return '';
+    $text = $left === 0 ? 'Sold out. Remove it to check out.' : 'Only '.$left.' left. Lower the quantity to check out.';
+    return '<div class="bag-stock-note" role="status" style="color:var(--clay);font-size:.82rem;font-weight:700;margin-top:.3rem">'.esc($text).'</div>';
+}
+
+/*
+ * The three stock figures (go-live audit 2026-11-12, #65).
+ *   available  eshop_products.qty: what the site can sell right now. Unpaid holds are already taken off it.
+ *   held       units set aside for checkouts and bank-transfer orders that are not paid yet (m_inventory_reservations
+ *              rows still 'held'). They come back to available when the hold is released, or leave for good when paid.
+ *   on hand    available + held: the unsold stock on the shelf.
+ * An operator who counts the shelf enters ON HAND. Saving that as "available" counted the held units twice: once in
+ * the number typed and again when their holds were released.
+ */
+
+/* Held units per product right now, as [product_id => units]. A pack's hold is recorded on its bottles. */
+function stock_held_map(mysqli $db): array
+{
+    $held = [];
+    $res = $db->query("SELECT product_id,SUM(qty) units FROM m_inventory_reservations WHERE status='held' GROUP BY product_id");
+    if ($res) while ($row = $res->fetch_assoc()) $held[(int)$row['product_id']] = (int)$row['units'];
+    return $held;
+}
+
+function stock_held(mysqli $db, int $productId): int
+{
+    $stmt = $db->prepare("SELECT COALESCE(SUM(qty),0) FROM m_inventory_reservations WHERE product_id=? AND status='held'");
+    if (!$stmt) return 0;
+    $stmt->bind_param('i', $productId);
+    if (!$stmt->execute()) return 0;
+    return (int)($stmt->get_result()->fetch_row()[0] ?? 0);
+}
+
+/* The available figure to save for a counted on-hand figure. Throws when the count is lower than what is held. */
+function stock_available_for_on_hand(mysqli $db, int $productId, int $onHand): int
+{
+    $held = stock_held($db, $productId);
+    if ($onHand < $held) throw new RuntimeException($held.' of this product '.($held === 1 ? 'is' : 'are').' held for unpaid orders, so the on-hand count cannot be lower than '.$held.'. If the shelf really has fewer, cancel those orders or wait for their holds to end first.');
+    return $onHand - $held;
+}
+
 /* Products on sale (status 1) at or under the low-stock threshold; retired products are left out. */
 function stock_low_items(mysqli $db): array
 {

@@ -58,13 +58,21 @@ function report_label(string $type): string
     return (string)($catalog[$type]['label'] ?? 'Report');
 }
 
-/* Which reports an operator role may open. Finance, admin and viewer see everything; operations
+/* A report that lists people: it has a name or an email column. */
+function report_lists_people(string $type): bool
+{
+    return (bool)array_intersect(report_columns($type), ['email', 'name', 'display_name']);
+}
+
+/* Which reports an operator role may open. Finance and admin see everything. The read-only viewer sees every report of
+   totals and none that lists people by name or email, on screen or as CSV (go-live audit 2026-11-12, #112). Operations
    roles see orders and stock only; legacy single-password admin sessions (no named operator) see all. */
 function report_allowed_for_role(string $type): bool
 {
     if (!function_exists('admin_operator_auth_requested') || !admin_operator_auth_requested()) return true;
     $role = function_exists('admin_operator_role') ? admin_operator_role() : '';
-    if (in_array($role, ['admin', 'finance', 'viewer'], true)) return true;
+    if (in_array($role, ['admin', 'finance'], true)) return true;
+    if ($role === 'viewer') return !report_lists_people($type);
     $limited = ['support' => ['orders', 'refunds'], 'fulfilment' => ['orders', 'stock-movements', 'low-stock'], 'stockist' => ['stock-movements', 'low-stock']];
     return in_array($type, $limited[$role] ?? [], true);
 }
@@ -107,6 +115,7 @@ function reports_orders_filters(array $src): array
         'payment_status' => substr(trim((string)($src['payment_status'] ?? '')), 0, 32),
         'country' => strtoupper(substr(trim((string)($src['country'] ?? '')), 0, 2)),
         'channel' => substr(trim((string)($src['channel'] ?? '')), 0, 32),
+        'location' => substr(trim((string)($src['location'] ?? '')), 0, 80),   /* the depot an order is routed to; Admin > Orders sets it for a stockist sign-in */
         'from' => trim((string)($src['from'] ?? '')),
         'to' => trim((string)($src['to'] ?? '')),
         'per_page' => in_array((int)($src['per_page'] ?? 25), [25,50,100], true) ? (int)($src['per_page'] ?? 25) : 25,
@@ -120,7 +129,7 @@ function reports_orders_where(array $filters): array
     $where = ['o.created_at>=?', 'o.created_at<?'];
     $types = 'ss';
     $params = [$fromTs, $toTs];
-    foreach (['status'=>'status','payment_status'=>'payment_status','country'=>'country_code','channel'=>'price_channel'] as $key => $column) {
+    foreach (['status'=>'status','payment_status'=>'payment_status','country'=>'country_code','channel'=>'price_channel','location'=>'fulfillment_location'] as $key => $column) {
         if (($filters[$key] ?? '') !== '') { $where[] = "o.{$column}=?"; $types .= 's'; $params[] = (string)$filters[$key]; }
     }
     if (($filters['q'] ?? '') !== '') {
@@ -192,7 +201,12 @@ function invoice_order_allowed(array $order): bool
     /* a signed-in operator sees a customer's invoice only when their role may open the orders page: a viewer or a marketing
        operator is refused there and must be refused here too (audit 2026-10-18, gap 9) */
     $operator = '';
-    if (invoice_admin_session_ok() && invoice_operator_role_allowed(function_exists('admin_operator_role') ? admin_operator_role() : 'legacy')) {
+    $role = function_exists('admin_operator_role') ? admin_operator_role() : 'legacy';
+    if (invoice_admin_session_ok() && invoice_operator_role_allowed($role)
+        /* a live-site sign-in with no authenticator code opens Admin > Admin users only, so no invoices (audit 2026-11-12, #9) */
+        && !(function_exists('admin_session_setup_only') && admin_session_setup_only())
+        /* a stockist opens the invoices of orders routed to its own depot, as in Admin > Orders (audit 2026-11-12, #43) */
+        && ($role !== 'stockist' || (function_exists('admin_operator_warehouse_scope') && ($depot = admin_operator_warehouse_scope()) !== '' && hash_equals($depot, (string)($order['fulfillment_location'] ?? ''))))) {
         $operator = (function_exists('admin_operator_id') ? admin_operator_id() : '') ?: 'admin';
     }
     $cu = function_exists('current_user') ? current_user() : null;

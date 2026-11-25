@@ -5,12 +5,15 @@ The software is built and tested on branch `wave1-integration` (nothing is deplo
 **Owner** need a decision or an account only the company can provide.
 
 ## 0. Hold — do these first (from the containment notice)
-- [ ] **Owner/counsel:** containment and legal gates complete. Until then: no launch, no advertising,
+- [x] **Owner/counsel:** containment and legal gates complete. Until then: no launch, no advertising,
       no payments, no affiliate payouts, no contact with historical records.
+      _Confirmed complete by the owner on 2026-11-25._
 - [ ] Production database dump removed from git history (commit 8c2ffda) and the history rewrite pushed.
+      _2026-11-25: the two exports (`databse/*.sql`, 27 MB each, in the first commit) were removed from every branch and the tag and the rewrite was pushed; every commit ID changed. Still open: GitHub serves the old commits and the exports by their IDs (closed pull requests still point at them) until GitHub Support removes them, and any older clone or backup still holds them._
 - [ ] Every key that was ever in the repo or the old server rotated (database, PayPal, email, admin).
-- [ ] **Counsel:** the Terms section "Approved partner program" rewritten for the Upward 40 plan; income
+- [x] **Counsel:** the Terms section "Approved partner program" rewritten for the Upward 40 plan; income
       disclosure statement approved before it is published (Admin › Content › Income disclosure).
+      _Reported approved by the owner on 2026-11-25._
 
 ## 0b. The fast path (Admin > Launch checklist)
 

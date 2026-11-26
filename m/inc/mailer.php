@@ -72,6 +72,7 @@ function mail_program($flow){
     'winback' => ['winback','v1','return_1'],
     'quiz_followup' => ['quiz_followup','v1','routine_1'],
     'review_request' => ['review_request','v1','request_1'],
+    'back_in_stock' => ['back_in_stock','v1','notice_1'],
     'birthday' => ['birthday','v1','note_1'],
     'broadcast' => ['broadcast','v1','one_off'],
     'partner_notice' => ['partner_notice','v1','one_off'],
@@ -86,6 +87,9 @@ function mail_program($flow){
    it on with PARTNER_EMAIL_ENABLED=1. */
 function mail_marketing_allowed($email, $flow, $programKey, $programVersion){
   if ((string)$flow === 'partner_notice') return ops_flag('PARTNER_EMAIL_ENABLED') && !is_suppressed(email_normalize($email));
+  /* A restock notice is one email the shopper asked for on the sold-out product's page (m/notify-me.php). The request
+     is the permission for that one message; it carries an unsubscribe link and never goes to a suppressed address. */
+  if ((string)$flow === 'back_in_stock') return !is_suppressed(email_normalize($email));
   return consent_ok($email) && marketing_program_approved($programKey, $programVersion);
 }
 
@@ -363,7 +367,9 @@ function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDa
     ? 'You are receiving this essential account or order message because you used Upward.'
     : (((string)$flow === 'partner_notice')
         ? 'You are receiving this because you are an Upward Brand Partner. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'
-        : 'You opted in to Upward email. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.');
+        : (((string)$flow === 'back_in_stock')
+            ? 'You asked us to tell you when this product was back in stock. This is the only email that request sends. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'
+            : 'You opted in to Upward email. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'));
   $html = str_replace('{{FOOTER_NOTICE}}', $notice, $html);
   $messageKind = $transactional ? 'transactional' : 'marketing';
   $delayDays = max(0, min(365, (int)$delayDays));
@@ -605,6 +611,17 @@ function queue_quiz_followup($row){
   if (!$rec['entry']) return false;
   list($subject, $html) = tpl_quiz_followup($row, $rec);
   return mail_enqueue($row['email'], '', 'quiz_followup', $subject, $html, 'quiz-followup-v1:'.strtolower((string)$row['email']).':'.(int)$row['id']);
+}
+
+function tpl_back_in_stock($what, $pid){
+  $body = '<p style="margin:0 0 14px"><b>'.esc($what).'</b> is back in stock.</p>'
+    .'<p style="margin:0 0 14px">You asked us to let you know. Stock is not held for you, so it is first come, first served.</p>';
+  return [$what.' is back in stock', email_layout('It is back.', $body, ['label'=>'See it','url'=>app_url().'/m/product.php?id='.(int)$pid])];
+}
+
+function queue_back_in_stock($email, $what, $pid, $requestId){
+  list($subject, $html) = tpl_back_in_stock($what, $pid);
+  return mail_enqueue($email, '', 'back_in_stock', $subject, $html, 'back-in-stock-v1:'.(int)$requestId);
 }
 
 function queue_review_request($email, $name, $what, $pid, $ref){

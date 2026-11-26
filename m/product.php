@@ -152,12 +152,27 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
         <?php if ($isPack && function_exists('qty_break_next')) { $qn=qty_break_next($p['product_id']); if($qn) echo '<p class="cart-save">Buy '.(int)$qn['min_qty'].'+ and save '.(int)$qn['discount_pct'].'%. Applied in your bag.</p>'; } ?>
         <?php if($stk<=0): ?>
         <p style="margin:.1rem 0 .7rem;font-size:.9rem;color:var(--clay-d);font-weight:700">Out of stock. Back soon.</p>
-        <div class="qty"><button class="btn btn-out" type="button" disabled style="opacity:.55;cursor:not-allowed">Out of stock</button></div>
+        <?php /* sold out: instead of a dead button, one field. Its inputs belong to #notifyForm (below the buy form: a
+                 form cannot sit inside a form), which posts to m/notify-me.php. One email when it is back, nothing else. */
+        $__nf = (string)($_GET['notify'] ?? ''); ?>
+        <div class="notify-box" id="notifyBox">
+          <?php if ($__nf === 'ok'): ?>
+          <p class="notify-done" role="status"><b>Done.</b> We will email you once when it is back. Nothing else.</p>
+          <?php else: ?>
+          <label for="notifyEmail"><b>Tell me when it is back</b></label>
+          <div class="notify-row"><input form="notifyForm" id="notifyEmail" type="email" name="email" required autocomplete="email" inputmode="email" placeholder="you@example.com"><button form="notifyForm" class="btn btn-teal" type="submit">Notify me</button></div>
+          <?php if ($__nf === 'email'): ?><p class="notify-err" role="alert">Please enter a valid, permanent email address.</p>
+          <?php elseif ($__nf === 'busy'): ?><p class="notify-err" role="alert">That is a lot of requests from one connection. Please try again in an hour.</p>
+          <?php elseif ($__nf === 'retry'): ?><p class="notify-err" role="alert">That did not go through. Please try again.</p><?php endif; ?>
+          <small>One email when it returns. You are not added to any list.</small>
+          <?php endif; ?>
+        </div>
         <?php else: ?>
         <?php if($stk<10): ?><p style="margin:.1rem 0 .5rem;font-size:.84rem;color:var(--clay-d);font-weight:600">Only <?= $stk ?> left in stock</p><?php endif; ?>
         <div class="qty<?= $__rungs ? ' qty-one' : '' ?>"><?php if (!$__rungs): ?><label for="qty" style="font-weight:700">Qty</label><input id="qty" type="number" name="qty" value="<?= (int)$__subQty ?>" min="1" max="<?= min(20,$stk) ?>"><?php endif; ?><button class="btn btn-teal" type="submit" id="addBtn" data-one="Add to bag"<?= $__sub ? ' data-sub="Start my Smartship"' : '' ?>><?= $__sub ? 'Start my Smartship' : 'Add to bag' ?></button></div>
         <?php endif; ?>
       </form>
+      <?php if ($stk <= 0): ?><form id="notifyForm" action="/m/notify-me.php" method="post"><input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"></form><?php endif; ?>
       <?php if (!$isPack && money_back_line() !== ''): ?><div class="pd-guar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><?php if ($program || (int)($__facts['servings'] ?? 0) < (int)money_back_days()): /* a short program, or a bottle with fewer servings than the guarantee has days, is not "tried for 30 days" on one bottle: say the guarantee, not days of use */ ?><b><?= esc(ucfirst(money_back_line())) ?> on <?= esc($p['product_name']) ?>.</b><?php else: ?><b>Try <?= esc($p['product_name']) ?> for <?= (int)money_back_days() ?> days.</b><?php endif; ?> Not right for you? Email us and we refund the product.</span></div><?php endif; ?>
       <?php $__mbl = money_back_line(); $__labs = lab_reports_published((string)($p['sku'] ?? '')); $__ck = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>'; ?>
       <ul class="pd-assure">
@@ -319,6 +334,6 @@ if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exis
   if(window.upwEvent) window.upwEvent('ViewContent',{product_id:<?= (int)$p['product_id'] ?>,value:<?= (float)$unit['local'] ?>,currency:<?= json_encode($unit['currency']) ?>});
 })();
 </script>
-<div class="pd-sticky" id="pdSticky" aria-hidden="true"><span><b><?= esc($p['product_name']) ?></b><small><?= esc($priceText) ?><?= ($isPack || $program) ? '' : ' &middot; '.esc(strtolower((string)($__facts['serving'] ?? 'one serving'))).' a day' ?></small></span><button type="button" class="btn" id="pdStickyBtn">Add to bag</button></div>
-<script>(function(){var bar=document.getElementById('pdSticky'),box=document.getElementById('buyForm'),btn=document.getElementById('pdStickyBtn');if(!bar||!box)return;if(btn)btn.addEventListener('click',function(){var b=box.querySelector('button[type=submit],#addBtn');if(b)b.click();else box.submit();});if(!('IntersectionObserver' in window))return;new IntersectionObserver(function(es){es.forEach(function(e){var on=!e.isIntersecting;/* shown whenever the buy box is off screen, above or below: on a phone it starts below the first screen */bar.classList.toggle('is-on',on);bar.setAttribute('aria-hidden',on?'false':'true');});},{threshold:0}).observe(box);})();</script>
+<div class="pd-sticky" id="pdSticky" aria-hidden="true"><span><b><?= esc($p['product_name']) ?></b><small><?= esc($priceText) ?><?= ($isPack || $program) ? '' : ' &middot; '.esc(strtolower((string)($__facts['serving'] ?? 'one serving'))).' a day' ?></small></span><button type="button" class="btn" id="pdStickyBtn"><?= (int)($p['qty'] ?? 0) <= 0 ? 'Notify me' : 'Add to bag' ?></button></div>
+<script>(function(){var bar=document.getElementById('pdSticky'),box=document.getElementById('buyForm'),btn=document.getElementById('pdStickyBtn');if(!bar||!box)return;if(btn)btn.addEventListener('click',function(){var n=document.getElementById('notifyEmail')||document.getElementById('notifyBox');if(n){n.scrollIntoView({block:'center'});if(n.focus)n.focus();return;}var b=box.querySelector('button[type=submit],#addBtn');if(b)b.click();else box.submit();});if(!('IntersectionObserver' in window))return;new IntersectionObserver(function(es){es.forEach(function(e){var on=!e.isIntersecting;/* shown whenever the buy box is off screen, above or below: on a phone it starts below the first screen */bar.classList.toggle('is-on',on);bar.setAttribute('aria-hidden',on?'false':'true');});},{threshold:0}).observe(box);})();</script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

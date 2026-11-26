@@ -5,12 +5,15 @@ The software is built and tested on branch `wave1-integration` (nothing is deplo
 **Owner** need a decision or an account only the company can provide.
 
 ## 0. Hold — do these first (from the containment notice)
-- [ ] **Owner/counsel:** containment and legal gates complete. Until then: no launch, no advertising,
+- [x] **Owner/counsel:** containment and legal gates complete. Until then: no launch, no advertising,
       no payments, no affiliate payouts, no contact with historical records.
+      _Confirmed complete by the owner on 2026-11-25._
 - [ ] Production database dump removed from git history (commit 8c2ffda) and the history rewrite pushed.
+      _2026-11-25: the two exports (`databse/*.sql`, 27 MB each, in the first commit) were removed from every branch and the tag and the rewrite was pushed; every commit ID changed. Still open: GitHub serves the old commits and the exports by their IDs (closed pull requests still point at them) until GitHub Support removes them, and any older clone or backup still holds them._
 - [ ] Every key that was ever in the repo or the old server rotated (database, PayPal, email, admin).
-- [ ] **Counsel:** the Terms section "Approved partner program" rewritten for the Upward 40 plan; income
+- [x] **Counsel:** the Terms section "Approved partner program" rewritten for the Upward 40 plan; income
       disclosure statement approved before it is published (Admin › Content › Income disclosure).
+      _Reported approved by the owner on 2026-11-25._
 
 ## 0b. The fast path (Admin > Launch checklist)
 
@@ -20,21 +23,33 @@ The order that works: (1) set the server settings in section 1 below, (2) enter 
 
 ## 0c. Day-one order (Railway)
 
+**One run does all of it:** `python tools/railway_go_live.py --export "<path to the old export .sql>"` (needs the Railway CLI logged in, this folder
+linked to the UPWARD project, and an ACTIVE Railway plan: on 2026-10-11 the API answered "Your trial has expired. Please select a plan", which is
+why the old site disappeared). It sets the web service's variables (`APP_URL` to the address Railway gives the service, database references, secrets and the two admin logins from
+`C:/Users/benxp/upward-launch-secrets.json`, written by the launch session), starts the MySQL service, loads the export, deploys, waits for
+/health.php, then runs the preservation import, the network repair and the data checks inside the container. After it: set the payment and
+email keys (`railway variable set ...`), point the domain, and sign in with the admin login from `C:/Users/benxp/upward-launch-credentials.txt`.
+**Every admin sign-in on the live site needs an authenticator code.** The run gives each of the two admins an authenticator secret and adds
+their setup links to that same credentials file (nothing is shown on screen). Before the first sign-in, each admin adds their link to an
+authenticator app (Google Authenticator, Microsoft Authenticator, Authy, 1Password); the sign-in page then asks for email, password and the six-digit code.
+The manual steps below are the same thing by hand.
+
+
 The old Railway address answered "Application not found" on 2026-10-10 and upwardint.com did not resolve, so the service has to be
 stood up (or re-pointed) from the `main` branch. In this order, because the first deploy runs the migrations once:
 1. **MySQL first.** Create the MySQL 9.4 service and load the old export into it from your computer
    (`mysql -h HOST -P PORT -u USER -p DATABASE < export.sql`, with the values Railway shows). The migrations adopt the old products and
    carry the old data forward, so the export has to be there before the first deploy.
 2. **Web service** from the repo (the `Dockerfile`; `railway.json` runs the migrations, then the launch setup, and checks `/health.php`) and a volume at `/var/www/data`.
-3. **Server variables, only these:** `APP_ENV=production`, `APP_URL` (the https address Railway gives the service, BEFORE the first deploy: the health check needs it; change it to the real domain later), `TRUST_PROXY_HEADERS=1` (required on Railway, or every visitor shares one address and five wrong admin passwords by anyone lock the admin for everyone), `APP_SECRET` (`openssl rand -hex 32`), the `DB_*` values,
-   `ADMIN_PASSWORD_HASH` (`php -r 'echo password_hash("your-password", PASSWORD_DEFAULT);'`), `ADMIN_OPERATORS_JSON` (two named admins), `CRON_SECRET`,
+3. **Server variables, only these:** `APP_ENV=production`, `APP_URL` (the https address Railway gives the service, BEFORE the first deploy: the health check needs it; change it to the real domain later), `TRUST_PROXY_HEADERS=1` (required on Railway: without it every visitor shares one address, so the sign-in limits count the whole site as one visitor and prices cannot follow the visitor's country), `APP_SECRET` (`openssl rand -hex 32`), the `DB_*` values,
+   `ADMIN_OPERATORS_JSON` (two named admins, each with a `"totp_secret"`; `tools/railway_go_live.py` adds the secrets and writes the setup links to the credentials file), `CRON_SECRET`,
    and the keys: `PAYSTACK_SECRET_KEY` + `PAYSTACK_PUBLIC_KEY`; `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_MERCHANT_ID`, `PAYPAL_ENV=live`;
    `RESEND_API_KEY`, `RESEND_FROM`, `RESEND_WEBHOOK_SECRET`; optionally `GA4_ID`, `META_PIXEL_ID`. Nothing else is needed on the server:
    the switches, approvals, delivery prices and stock are in the admin.
 4. **Backup first, then deploy.** Take a `mysqldump --single-transaction` of the database right after the export is loaded and before every later deploy that carries a new migration; switch on Railway's own database backups. The pre-deploy step refuses to run against a database without the old export (set `FRESH_DB=1` only for a deliberately fresh install), then migrates, sets opening stock to 500 for each of the nine products and publishes the ones that are ready.
    `/health.php` must answer 200. Point the domain at it (HTTPS) and set `APP_URL` to it.
 5. **Data** (section 3): run the preservation import and check the reconciliation line says `reconciled`.
-6. **Two named operators.** Every money action needs two different people (approve and pay, approve and post a week, verify a bank account). Invite at least two people with the admin or finance role in Admin > Admin users before the first weekly close; the single `ADMIN_PASSWORD_HASH` login can read but not approve.
+6. **Two named operators.** Every money action needs two different people (approve and pay, approve and post a week, verify a bank account). Invite at least two people with the admin or finance role in Admin > Admin users before the first weekly close; each sets a password and adds an authenticator app from their invite link. Do not set `ADMIN_PASSWORD_HASH` (the go-live run removes it). It is a setup login for a site with no named operators: on the live site it opens Admin > Admin users only, to invite the first named person, and it stops working once a named operator exists. An `ADMIN_OPERATORS_JSON` operator with no `"totp_secret"` is held to the same single page. Admin > Launch checklist shows "Every admin sign-in needs an authenticator code" in red until no password-only sign-in is left.
 7. **Sign in** and open Admin > Launch checklist (everything green but the keys you have not added), Admin > Shipping (review the starting prices),
    Admin > Switches (turn Smartship, commissions and payouts on when you want them).
 8. **Run `php /opt/upward/tools/legacy_data_checks.php`** from a Railway shell and repair what it lists before inviting partners: a binary parent that does not exist (NG643482 points to US351582), one slot holding three members (TG959256:R), 92 email addresses shared by 315 accounts (set a unique email per account, or those partners are set up through support), two unusable emails (NG869214, GH952868), and the US911001 legacy balance of ₦9,992,565 (a data error).
@@ -48,14 +63,14 @@ Only the keys and infrastructure values (the first block of section 0c) must be 
 | `APP_ENV=production`, `APP_URL` | Production mode and the public address used in emails and links |
 | `APP_SECRET` (32+ characters) | Signs proof links, OTP codes, unsubscribe links |
 | `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY` | Live Paystack keys (test keys are refused in production) |
-| `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_ENV=live` | PayPal for US-dollar orders |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_MERCHANT_ID`, `PAYPAL_ENV=live` | PayPal for US-dollar orders. `PAYPAL_MERCHANT_ID` is the account that must receive the money: a payment that names another merchant is parked for review |
 | `RESEND_API_KEY`, `RESEND_FROM`, `RESEND_WEBHOOK_SECRET`, `EMAIL_SENDING_ENABLED=1` | Email. **Required for login**: members carried over from the old system set their new password from an emailed link, and account emails now send the moment they are requested |
 | `SMS_PROVIDER=termii`, `TERMII_API_KEY`, `TERMII_SENDER_ID` | SMS (phone codes, stockist handover codes); without them SMS is only logged |
-| `ADMIN_OPERATORS_JSON` or named operators in the database | At least **two** admins and one finance operator: approvals, payouts, plan changes and rank overrides need a second person |
+| `ADMIN_OPERATORS_JSON` or named operators in the database | At least **two** admins and one finance operator: approvals, payouts, plan changes and rank overrides need a second person. Every sign-in needs an authenticator code: operators invited in Admin > Admin users always, `ADMIN_OPERATORS_JSON` operators through a `"totp_secret"` field (base32) |
 | `CRON_IN_CONTAINER` (default on), `CRON_INTERVAL_SECONDS` (default 900) | Scheduled jobs run inside the container every 15 minutes, one run at a time |
 | `PARTNER_EMAIL_ENABLED=1` | Switches on Admin > Email partners (campaigns to Brand Partners, including the carried-over ones). Off by default. Needs the email keys above to deliver |
-| `TRUST_PROXY_HEADERS=1` only if Railway's proxy overwrites X-Forwarded-For | Rate limits and the visitor's location use the client address |
-| Visitor location (pick one) | Prices follow where each visitor is. Either put the site behind **Cloudflare** (free plan; it sends the visitor's country with every request, nothing else to set up), or load a free IP-to-country list monthly: download DB-IP "IP to Country Lite" CSV and run `php bin/geoip-import.php <file.csv.gz>` (credit DB-IP on the site, CC BY 4.0). Without either, every visitor sees the default country (US dollars) and can change it in the footer |
+| `TRUST_PROXY_HEADERS=1` (required on Railway) | Rate limits and the visitor's location use the client address. Without it every visitor shares one address, and the limits on sign-in, registration and password resets apply to the whole site at once |
+| Visitor location (pick one) | Prices follow where each visitor is. Either put the site behind **Cloudflare** (free plan; it sends the visitor's country with every request, nothing else to set up), or load a free IP-to-country list monthly: download DB-IP "IP to Country Lite" CSV and run `php /opt/upward/bin/geoip-import.php <file.csv.gz>` (credit DB-IP on the site, CC BY 4.0). Without either, every visitor sees the default country (US dollars) and can change it in the footer |
 | `COMMISSIONS_ENABLED=1` | Only after section 4 is done: posting weekly commissions |
 | `PAYOUTS_ENABLED=1` | Only after section 4 is done: paying commissions out |
 | `SUBSCRIPTIONS_ENABLED=1`, `SUBSCRIPTION_APPROVAL_REF`, `SUBSCRIPTION_PRICING_APPROVAL_REF` | Smartship stays off until the legal/pricing approval references are set |
@@ -86,7 +101,7 @@ Only the keys and infrastructure values (the first block of section 0c) must be 
 - [ ] **Stockists:** the programme is off until switched on (Admin › Stockists › settings).
 
 ## 2a. Built from the launch audit of 2026-10-11 (five independent reviews; everything below is live in the code)
-- **Security**: the visitor address is read from the last proxy hop (`TRUST_PROXY_HEADERS=1` on Railway); admin login is limited per address AND per email so nobody can lock the admin out; the request filter no longer blocks ordinary searches; HSTS, no server version, branded 404/403 pages, library files not requestable; sessions live in the database so a deploy signs nobody out and empties no bag.
+- **Security**: the visitor address is read from the last proxy hop (`TRUST_PROXY_HEADERS=1` on Railway); admin sign-in counts wrong attempts only (5 from one address, 8 for one email from that address, in 15 minutes), a correct password with a valid authenticator code signs in even during a wait, and admin sign-ins are recorded in the audit trail, so wrong passwords sent by someone else do not keep an operator out; the request filter no longer blocks ordinary searches; HSTS, no server version, branded 404/403 pages, library files not requestable; sessions live in the database so a deploy signs nobody out and empties no bag.
 - **Money**: naira totals are whole naira (bank transfers match); promo codes and friend discounts apply to retail only; volume (BV) follows discounts; a partial refund reverses volume against the product money, not shipping and tax; open refund recoveries come off what a partner can withdraw or spend; the person who posts a week cannot be the person who approved it; Smartship renewals price delivery to the saved address; PayPal applies the same address, pickup and phone rules as checkout; "reserve and pay later" appears only when there is no way to pay, reminders go out after 2 days and reservations lapse after 7.
 - **Partners**: the Brand Partner Agreement is accepted on first sign-in and before any payout (text editable, version in Admin > Switches); US partners add a taxpayer number (encrypted) and Admin > 1099 report lists who reached $600; carried-over titles count as titles; commissions are held 30 days after posting; self-service setup is refused for an email shared by more than two accounts; the partner email tool sends one email per shared address by default.
 - **Site**: canonical URLs, titles, robots.txt, sitemap, branded 404, one analytics event per action, packs hidden until one is on sale, reviews labelled honestly, careful wording on MaxDetox, Thrive and OnFire, real shipping policy and FAQ, mobile trust line, form labels.
@@ -108,8 +123,8 @@ sign-ups or orders after 24 April 2026, export it again before go-live.
 
 Moving the data on go-live day (production database, after the backup):
 1. Load the old database export into the production database (it holds the original tables).
-2. `php bin/migrate.php` (adds the new tables beside the old ones; the old ones are never changed).
-3. `LEGACY_IMPORT_ENABLED=1 php bin/legacy-preservation.php` (dry run: every table must show
+2. `php /opt/upward/bin/migrate.php` (adds the new tables beside the old ones; the old ones are never changed).
+3. `LEGACY_IMPORT_ENABLED=1 php /opt/upward/bin/legacy-preservation.php` (dry run: every table must show
    `covered` equal to `source`), then the same with `--apply`. The last line must say `"status":"reconciled"`.
    Running it again is safe.
 4. Check in admin: Members, Genealogy from `123456`, and "View as" one partner.
@@ -178,7 +193,8 @@ Still not built: French emails and site for Togo, Benin and Côte d'Ivoire; SMS/
   approves and posts it.
 
 ## Owner decisions still open (the software works either way; say which)
-0. **Legacy wallet balances** (219 partners, ₦2,306 payout-type and ₦10,001,354 registration-type, of which one anomaly): honour, convert or write off. Statements show the old value with "under review" until you decide.
+0. **Where MLM runs: DECIDED 2026-10-19 by the owner: Nigeria only.** Admin > Countries has a "Brand Partner program" switch per country (Nigeria on; the US and every other country retail only). Outside a program country the website shows no MLM (no join links, income disclosure or Business Center link; the Brand Partner page sends visitors to the shop), nobody can enroll, and a sale earns no PV or commission, whoever's link it came through. Old partners there keep their login, team and history and can shop at retail; switching a country on later (Ghana: 613 old partners) needs no code change.
+0. **Legacy wallet balances: DECIDED 2026-10-18 by the owner: everything earned under the original plan has been paid.** Partners see their old history (Statements > Your history from the original software) marked as paid in full; the closing wallet values stay visible to the office only (Admin > Brand Partners > View as). **Old PV** (recommended 2026-10-18, and how the software works today; the owner confirms): old PV stays in the history but does not count toward new pay, because it was already paid under the old plan; the team, member ID and title carry over, and pay starts once a partner is active on the new plan (50 PV in a 28-day cycle).
 0b. **Fast Start, mentorship and plan numbers**: the engine pays Fast Start at 20% of pack PV and one mentorship generation at 20% of that; docs/COMPENSATION-PLAN-V2.md still describes 15% and three levels. The engine's numbers are what the Business Center shows; confirm them or change the plan editor.
 0c. **US sales tax**: nothing is charged until `TAX_STATE`/`TAX_RATE` are set. Texas exempts labelled dietary supplements; confirm with your adviser, including other states where sales reach the economic-nexus threshold.
 0d. **Nigeria prices** show ex-VAT with "plus 7.5% VAT at checkout"; say if you want VAT-inclusive prices instead.
@@ -191,3 +207,8 @@ Still not built: French emails and site for Togo, Benin and Côte d'Ivoire; SMS/
 4. Partner prospects list (old franchise panel) was not rebuilt; the admin CRM exists. Needed?
 5. GlucoseMax has no supplier quote on file; CellifeIQ quote is for 30-capsule bottles; existing CellifeIQ
    stock is the old formula.
+
+## Prices by location
+
+Visitors see prices in their own currency without choosing. Behind Cloudflare (proxied DNS) the country arrives in the CF-IPCountry header and nothing else is needed. Without a CDN the scheduled job `m/cron.d/70-geoip.php` downloads the free DB-IP country list (about 10 MB, monthly, https://db-ip.com, CC BY 4.0, credited in the footer) on the first cron run and every 35 days; the server needs outbound HTTPS. To load a file by hand: `php /opt/upward/bin/geoip-import.php dbip-country-lite-YYYY-MM.csv.gz`. `GEOIP_SOURCE_URL=off` switches the download off.
+

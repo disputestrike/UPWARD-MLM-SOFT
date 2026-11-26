@@ -12,27 +12,70 @@ function admin_guard(){
   $last = (int)($_SESSION['m_admin_last_seen'] ?? 0);
   $born = (int)($_SESSION['m_admin_authenticated_at'] ?? 0);
   if ($last < $now - 1800 || $born < $now - 43200) {
-    unset($_SESSION['m_admin'], $_SESSION['m_admin_last_seen'], $_SESSION['m_admin_authenticated_at'], $_SESSION['m_admin_operator_id'], $_SESSION['m_admin_role'], $_SESSION['m_admin_email'], $_SESSION['m_admin_session_version']);
+    unset($_SESSION['m_admin'], $_SESSION['m_admin_last_seen'], $_SESSION['m_admin_authenticated_at'], $_SESSION['m_admin_operator_id'], $_SESSION['m_admin_role'], $_SESSION['m_admin_email'], $_SESSION['m_admin_session_version'], $_SESSION['m_admin_mfa']);
     header('Location: /m/admin/index.php?expired=1'); exit;
   }
+  $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? $_SERVER['PHP_SELF'] ?? ''));
+  $operator = null;
   if (admin_operator_auth_requested()) {
     $operator = admin_operator_by_id((string)($_SESSION['m_admin_operator_id'] ?? ''));
     if (!$operator ||
         !hash_equals($operator['role'], (string)($_SESSION['m_admin_role'] ?? '')) ||
         !hash_equals($operator['email'], (string)($_SESSION['m_admin_email'] ?? '')) ||
         (int)($operator['session_version']??1) !== (int)($_SESSION['m_admin_session_version']??1)) {
-      unset($_SESSION['m_admin'], $_SESSION['m_admin_last_seen'], $_SESSION['m_admin_authenticated_at'], $_SESSION['m_admin_operator_id'], $_SESSION['m_admin_role'], $_SESSION['m_admin_email'], $_SESSION['m_admin_session_version']);
+      unset($_SESSION['m_admin'], $_SESSION['m_admin_last_seen'], $_SESSION['m_admin_authenticated_at'], $_SESSION['m_admin_operator_id'], $_SESSION['m_admin_role'], $_SESSION['m_admin_email'], $_SESSION['m_admin_session_version'], $_SESSION['m_admin_mfa']);
       header('Location: /m/admin/index.php?revoked=1'); exit;
     }
-    $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? $_SERVER['PHP_SELF'] ?? ''));
-    if ($script !== '' && !admin_operator_route_allowed($script, $operator['role'])) {
-      http_response_code(403);
-      header('Content-Type: text/plain; charset=utf-8');
-      echo 'Your operator role does not permit this admin route.';
-      exit;
-    }
+  }
+  /* On the live site a sign-in with no authenticator code opens Admin > Admin users and nothing else. */
+  if (admin_session_setup_only() && !admin_setup_only_allows($script)) {
+    $mayInvite = in_array(admin_operator_role(), ['admin', 'legacy'], true);
+    if ($mayInvite && in_array((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'), ['GET', 'HEAD'], true)) { header('Location: /m/admin/admin-users.php'); exit; }
+    http_response_code(403);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo admin_password_only_notice($mayInvite);
+    exit;
+  }
+  if ($operator && $script !== '' && !admin_operator_route_allowed($script, $operator['role'])) {
+    http_response_code(403);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo 'Your operator role does not permit this admin route.';
+    exit;
   }
   $_SESSION['m_admin_last_seen'] = $now;
+}
+
+/* ---- Sign-ins without an authenticator code (go-live audit 2026-11-12, #9) ----
+   Database operators (Admin > Admin users) always sign in with a password and an authenticator code. An operator in
+   ADMIN_OPERATORS_JSON does too once it carries a "totp_secret". What is left, an ADMIN_OPERATORS_JSON operator with no
+   secret and the single ADMIN_PASSWORD_HASH login, is a password alone. On the live site (APP_ENV=production) such a
+   session opens Admin > Admin users only, so the owner can invite named operators who each add an authenticator;
+   every other admin page refuses it. Local and test environments keep full access. */
+function admin_session_has_mfa(): bool {
+  if (isset($_SESSION['m_admin_mfa'])) return (bool)$_SESSION['m_admin_mfa'];
+  /* a session that signed in before this flag existed: database operators have always needed a code */
+  $operator = admin_operator_by_id((string)($_SESSION['m_admin_operator_id'] ?? ''));
+  return $operator !== null && (string)($operator['source'] ?? '') === 'database';
+}
+function admin_session_setup_only(): bool {
+  return app_is_production() && !empty($_SESSION['m_admin']) && !admin_session_has_mfa();
+}
+function admin_setup_only_allows(string $script): bool {
+  return basename($script) === 'admin-users.php' && in_array(admin_operator_role(), ['admin', 'legacy'], true);
+}
+function admin_password_only_notice(bool $mayInvite = true): string {
+  return $mayInvite
+    ? 'You signed in with a password and no authenticator code. On the live site that opens Admin > Admin users only. Invite each person who needs the admin there: they choose their own password and add an authenticator app. Then sign out and sign in with that account.'
+    : 'This sign-in has a password and no authenticator code, so it cannot open the admin on the live site. Ask an admin to invite you in Admin > Admin users; you will choose a password and add an authenticator app.';
+}
+/* Every sign-in that still works with a password alone. The Launch checklist row is red until this list is empty. */
+function admin_password_only_signins(): array {
+  $list = [];
+  foreach (admin_operators_parse((string)(getenv('ADMIN_OPERATORS_JSON') ?: '')) as $operator) {
+    if ((string)$operator['totp_secret'] === '') $list[] = $operator['email'].' (ADMIN_OPERATORS_JSON, no totp_secret)';
+  }
+  if (!admin_operator_auth_requested() && admin_password_configured()) $list[] = 'the single ADMIN_PASSWORD_HASH login';
+  return $list;
 }
 
 /* Admin access is configured with a password_hash() value. There is no
@@ -64,7 +107,12 @@ function admin_operators_parse($raw){
     if ($id === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || empty($info['algo'])) return [];
     if (isset($seenIds[$id]) || isset($seenEmails[$email])) return [];
     if (!in_array($role, ['viewer','support','fulfilment','stockist','finance','marketing','admin'], true)) return [];
-    $operators[] = ['id'=>$id,'email'=>$email,'password_hash'=>$hash,'role'=>$role,'warehouse_scope'=>(string)($operator['warehouse_scope']??''),'session_version'=>1,'source'=>'environment'];
+    /* optional "totp_secret" (base32): when present this operator signs in with an authenticator code, exactly as a
+       database operator does. A secret that is not usable invalidates the configuration, like any other bad field. */
+    $totpRaw = trim((string)($operator['totp_secret']??''));
+    $totp = $totpRaw === '' ? '' : totp_secret_normalize($totpRaw);
+    if ($totpRaw !== '' && $totp === '') return [];
+    $operators[] = ['id'=>$id,'email'=>$email,'password_hash'=>$hash,'role'=>$role,'warehouse_scope'=>(string)($operator['warehouse_scope']??''),'session_version'=>1,'source'=>'environment','totp_secret'=>$totp];
     $seenIds[$id] = true;
     $seenEmails[$email] = true;
   }
@@ -83,8 +131,15 @@ function admin_db_operators(){
   if($q)while($row=mysqli_fetch_assoc($q)){$row['source']='database';$rows[]=$row;}
   return $rows;
 }
+/* Every operator who can sign in, for pages that list or count them. No password hash and no authenticator secret
+   leaves this function. */
 function admin_operators(){
-  return array_merge(admin_operators_parse((string)(getenv('ADMIN_OPERATORS_JSON') ?: '')),admin_db_operators());
+  $environment = [];
+  foreach (admin_operators_parse((string)(getenv('ADMIN_OPERATORS_JSON') ?: '')) as $operator) {
+    unset($operator['password_hash'], $operator['totp_secret']);
+    $environment[] = $operator;
+  }
+  return array_merge($environment,admin_db_operators());
 }
 function admin_operator_auth_requested(){
   if(trim((string)(getenv('ADMIN_OPERATORS_JSON') ?: ''))!=='')return true;
@@ -94,14 +149,13 @@ function admin_operator_auth_configured(){ return count(admin_operators()) > 0; 
 function admin_operator_by_id($id){
   $id = (string)$id;
   foreach (admin_operators() as $operator) {
-    if (hash_equals($operator['id'], $id)) {
-      unset($operator['password_hash']);
-      return $operator;
-    }
+    if (hash_equals($operator['id'], $id)) return $operator;
   }
   return null;
 }
-function admin_operator_verify($email,$candidate,$otp=''){
+/* Step 1 of a named sign-in: the operator whose email and password match, or null. The returned row still holds the
+   authenticator secret ('totp_secret'), so it is for the sign-in code only; never store or print it. */
+function admin_operator_password_match($email,$candidate){
   $email = strtolower(trim((string)$email));
   if (!is_string($candidate) || $candidate === '') return null;
   foreach (admin_operators_parse((string)(getenv('ADMIN_OPERATORS_JSON') ?: '')) as $operator) {
@@ -115,15 +169,61 @@ function admin_operator_verify($email,$candidate,$otp=''){
     mysqli_stmt_bind_param($stmt,'s',$email); @mysqli_stmt_execute($stmt);
     $operator=mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
     if($operator && password_verify($candidate,(string)$operator['password_hash'])){
-      $secret=totp_secret_decrypt((string)$operator['mfa_secret_encrypted']);
-      if($secret!=='' && totp_verify($secret,$otp)){
-        $touch=mysqli_prepare($db,'UPDATE m_admin_operators SET last_login_at=NOW() WHERE operator_id=?');
-        mysqli_stmt_bind_param($touch,'s',$operator['id']); @mysqli_stmt_execute($touch);
-        unset($operator['password_hash'],$operator['mfa_secret_encrypted']); $operator['source']='database'; return $operator;
-      }
+      $operator['totp_secret']=totp_secret_decrypt((string)$operator['mfa_secret_encrypted']);
+      unset($operator['password_hash'],$operator['mfa_secret_encrypted']); $operator['source']='database';
+      return $operator;
     }
   }
   return null;
+}
+/* A database operator always needs a code (one whose secret cannot be read cannot sign in); an ADMIN_OPERATORS_JSON
+   operator needs one when it has a "totp_secret". */
+function admin_operator_code_required(array $match): bool {
+  return (string)($match['source'] ?? '') === 'database' || (string)($match['totp_secret'] ?? '') !== '';
+}
+/* Step 2: the six-digit code. Each code is accepted once: the time step it belongs to is remembered until it can no
+   longer be valid, so a code read over a shoulder or replayed from a log does not work again (audit #116). */
+function admin_operator_code_ok(array $match, $otp): bool {
+  $secret = (string)($match['totp_secret'] ?? '');
+  if ($secret === '') return false;
+  $step = totp_verify_step($secret, (string)$otp);
+  if ($step === null) return false;
+  $usedKey = 'admin-code-used:'.substr(hash('sha256', (string)($match['source'] ?? '').'|'.(string)$match['id'].'|'.$step), 0, 48);
+  return rate_limit($usedKey, 1, 180);   /* true the first time only; a code stays valid for at most 90 seconds */
+}
+/* The signed-in form of a matched operator: no secret, and 'mfa' says whether a code was checked. */
+function admin_operator_finish(array $match, bool $mfa): array {
+  if ($mfa && (string)($match['source'] ?? '') === 'database' && ($db = db())) {
+    $touch=mysqli_prepare($db,'UPDATE m_admin_operators SET last_login_at=NOW() WHERE operator_id=?');
+    if ($touch) { mysqli_stmt_bind_param($touch,'s',$match['id']); @mysqli_stmt_execute($touch); }
+  }
+  unset($match['totp_secret'], $match['password_hash'], $match['mfa_secret_encrypted']);
+  $match['mfa'] = $mfa;
+  return $match;
+}
+/* Email + password + code in one call. Returns the operator (with 'mfa' true or false) or null. */
+function admin_operator_verify($email,$candidate,$otp=''){
+  $match = admin_operator_password_match($email, $candidate);
+  if (!$match) return null;
+  if (!admin_operator_code_required($match)) return admin_operator_finish($match, false);
+  return admin_operator_code_ok($match, $otp) ? admin_operator_finish($match, true) : null;
+}
+/* Admin sign-ins and failed attempts go to the audit trail the rest of the admin writes (m_member_audit, subject
+   type "operator"). Never throws: a sign-in must not fail because the record could not be written. */
+function admin_signin_audit(string $action, string $operatorId, array $detail): void {
+  try {
+    $db = db(); if (!$db) return;
+    $subject = substr($operatorId !== '' ? $operatorId : 'unknown', 0, 190);
+    $actor = substr($operatorId !== '' ? $operatorId : 'unknown', 0, 110);
+    if (isset($detail['email'])) $detail['email'] = substr((string)$detail['email'], 0, 190);
+    $detail['address'] = client_ip();
+    $json = json_encode($detail, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}';
+    $reason = $action === 'signin' ? 'Admin sign-in' : 'Admin sign-in refused';
+    $stmt = @mysqli_prepare($db, 'INSERT INTO m_member_audit (subject_type,subject_id,action,detail_json,reason,operator_id) VALUES (\'operator\',?,?,?,?,?)');
+    if (!$stmt) return;
+    mysqli_stmt_bind_param($stmt, 'sssss', $subject, $action, $json, $reason, $actor);
+    @mysqli_stmt_execute($stmt);
+  } catch (Throwable $e) { /* the sign-in result stands */ }
 }
 function admin_operator_id(){ return (string)($_SESSION['m_admin_operator_id']??''); }
 function admin_operator_role(){ return (string)($_SESSION['m_admin_role']??'legacy'); }
@@ -141,8 +241,8 @@ function admin_operator_route_allowed($script, $role){
     'support'=>['dashboard.php','readiness.php','orders.php','returns.php','challenges.php','operations.php'],
     'fulfilment'=>['dashboard.php','readiness.php','orders.php','order-entry.php','warehouse.php','returns.php','operations.php'],
     'stockist'=>['dashboard.php','readiness.php','orders.php','warehouse.php','operations.php'],
-    'finance'=>['dashboard.php','readiness.php','finance.php','financial-actions.php','manual-payments.php','manual-proof.php','returns.php','reconciliation.php','compensation.php','payouts.php','orders.php','operations.php'],
-    'marketing'=>['dashboard.php','readiness.php','crm.php','challenges.php'],
+    'finance'=>['dashboard.php','readiness.php','finance.php','financial-actions.php','manual-payments.php','manual-proof.php','returns.php','reconciliation.php','compensation.php','payouts.php','orders.php','growth.php','operations.php','scheduled-jobs.php'],
+    'marketing'=>['dashboard.php','readiness.php','crm.php','challenges.php','growth.php','press.php'],
   ];
   foreach (admin_modules() as $module) {
     foreach (($module['routes'] ?? []) as $moduleRole => $scripts) {
@@ -195,6 +295,7 @@ function a_nav_sections(){
     'Overview' => [
       'Dashboard'     => ['/m/admin/dashboard.php',     'dashboard'],
       'Release readiness' => ['/m/admin/readiness.php',  'readiness'],
+      'Scheduled jobs' => ['/m/admin/scheduled-jobs.php', 'scheduled-jobs'],
     ],
     'Orders' => [
       'Orders'        => ['/m/admin/orders.php',        'orders'],
@@ -231,6 +332,8 @@ function a_nav_sections(){
     'Marketing' => [
       'Broadcast'     => ['/m/admin/broadcast.php',       'broadcast'],
       'Challenges'     => ['/m/admin/challenges.php',   'challenges'],
+      'Growth numbers' => ['/m/admin/growth.php',       'growth'],
+      'Press logos'    => ['/m/admin/press.php',        'press'],
     ],
     'Settings' => [
       'Admin users'   => ['/m/admin/admin-users.php',   'admin-users'],
@@ -293,7 +396,9 @@ function admin_head($title, $active=''){
   echo '<aside class="adm-side">';
   echo '<a class="adm-brand" href="/m/admin/dashboard.php"><span class="adm-mark">&#9728;</span><span>Upward<small>Admin</small></span></a>';
   echo '<nav class="adm-nav">';
-  foreach (a_nav_sections() as $section => $items) {
+  /* a sign-in with no authenticator code on the live site sees only the one page it can open */
+  $navSections = admin_session_setup_only() ? ['Settings' => ['Admin users' => ['/m/admin/admin-users.php', 'admin-users']]] : a_nav_sections();
+  foreach ($navSections as $section => $items) {
     echo '<div class="adm-nav-section" style="font-size:.82rem;color:var(--muted);font-weight:800;margin:1rem .7rem .3rem">'.esc($section).'</div>';
     foreach ($items as $label => $meta) {
       $on = ($active === $meta[1]) ? ' class="on"' : '';

@@ -541,7 +541,8 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
         $trail[] = $qualified;
         $trail = array_slice($trail, -$hold);
         $held = count($trail) >= $hold ? min($trail) : 0;
-        $prevTitle = $prev ? (int)$prev['title_rank'] : 0;
+        /* the title carried over from the original software counts as already held: never shown lower, never paid again as a promotion */
+        $prevTitle = $prev ? max((int)$prev['title_rank'], (int)($prev['legacy_title_rank'] ?? 0)) : 0;
         $title = max($prevTitle, $held);
         if ($override !== null) $title = max($title, min($maxRank, $override));
         for ($rk = $prevTitle + 1; $rk <= $held; $rk++) {
@@ -630,6 +631,9 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
             $claws[] = ['ref' => $cref, 'participant' => (string)$a['participant_id'], 'open' => $amount];
         }
     }
+    /* Whole cents within the 40% limit: rounding each trimmed award separately can push the week a few cents over it
+       (council review 2026-10-19), so when that happens the cents are allocated by largest remainder instead. */
+    $cents = comp2_award_cents($awards, $limit);
     $byMember = [];
     foreach ($awards as $ref => $a) $byMember[$a['participant_id']][] = $ref;
     $recovered = 0.0;
@@ -637,12 +641,12 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
         $id = $c['participant'];
         if (empty($byMember[$id]) || $c['open'] <= 0) continue;
         $avail = 0.0;
-        foreach ($byMember[$id] as $ref) $avail += compensation_money($awards[$ref]['raw'] * $awards[$ref]['factor']) - $awards[$ref]['reversed'];
+        foreach ($byMember[$id] as $ref) $avail += $cents[$ref] - $awards[$ref]['reversed'];
         $take = round(min($c['open'], $avail), 2);
         if ($take <= 0) continue;
         $left = $take;
         foreach ($byMember[$id] as $ref) {
-            $room = compensation_money($awards[$ref]['raw'] * $awards[$ref]['factor']) - $awards[$ref]['reversed'];
+            $room = $cents[$ref] - $awards[$ref]['reversed'];
             $x = round(min($room, $left), 2);
             if ($x <= 0) continue;
             $awards[$ref]['reversed'] = round($awards[$ref]['reversed'] + $x, 2);
@@ -655,7 +659,7 @@ function compensation_v2_calculate(mysqli $db, string $startsAt, string $endsAt,
     /* Finalise awards. */
     $final = []; $streams = [];
     foreach ($awards as $ref => $a) {
-        $gross = compensation_money($a['raw'] * $a['factor']);
+        $gross = $cents[$ref];
         if ($gross <= 0) continue;
         $meta = $a['meta'];
         if ($a['factor'] < 0.9999999) $meta['factor'] = round($a['factor'], 6);
@@ -791,9 +795,7 @@ function compensation_v2_apply_effects(mysqli $db, string $periodRef, string $op
                 if (!$d->execute()) throw new RuntimeException('effect_deferral_create_failed');
                 break;
             case 'deferral_consume':
-                $d = $db->prepare("UPDATE m_comp_deferrals SET remaining_amount=GREATEST(0,remaining_amount-?),status=IF(remaining_amount-?<=0.004,'paid','open'),last_period_ref=? WHERE deferral_ref=? AND status='open'");
-                $d->bind_param('ddss', $p['amount'], $p['amount'], $periodRef, $p['deferral_ref']);
-                if (!$d->execute() || $d->affected_rows !== 1) throw new RuntimeException('effect_deferral_consume_failed');
+                comp_deferral_consume_tx($db, (string)$p['deferral_ref'], (float)$p['amount'], (string)$periodRef);
                 break;
             case 'clawback_create':
                 $c = $db->prepare("INSERT IGNORE INTO m_comp_clawbacks (clawback_ref,participant_id,source_type,source_award_ref,source_event_ref,amount,expires_at,created_period_ref) VALUES (?,?,'refund',?,?,?,?,?)");
@@ -801,9 +803,7 @@ function compensation_v2_apply_effects(mysqli $db, string $periodRef, string $op
                 if (!$c->execute()) throw new RuntimeException('effect_clawback_create_failed');
                 break;
             case 'clawback_recover':
-                $c = $db->prepare("UPDATE m_comp_clawbacks SET recovered=LEAST(amount,recovered+?),status=IF(amount-(recovered+?)<=0.004,'recovered','open') WHERE clawback_ref=? AND status='open'");
-                $c->bind_param('dds', $p['amount'], $p['amount'], $p['clawback_ref']);
-                if (!$c->execute() || $c->affected_rows !== 1) throw new RuntimeException('effect_clawback_recover_failed');
+                comp_clawback_recover_tx($db, (string)$p['clawback_ref'], (float)$p['amount']);
                 break;
             case 'clawback_expire':
                 $c = $db->prepare("UPDATE m_comp_clawbacks SET status='expired' WHERE clawback_ref=? AND status='open'");
@@ -892,7 +892,14 @@ function compensation_v2_auto_close(mysqli $db, ?int $now = null): string
         $start = (string)$last['ends_at'];
         [, $end] = comp_week_bounds_containing((int)strtotime($start) + 3600); /* calendar week, DST-safe */
     } else {
-        [$start, $end] = comp_last_completed_week($now);
+        /* the first week: the week of the first sale since the cutover, so sales made before the scheduler first ran
+           are never skipped (council review 2026-10-19); with no sales yet, the last completed week */
+        $cutover = comp_cutover_date();
+        $from = $cutover !== '' ? $cutover : '1970-01-02 00:00:00';
+        $st = $db->prepare("SELECT MIN(occurred_at) FROM m_compensation_events WHERE event_type='product_sale' AND occurred_at>=?");
+        $first = '';
+        if ($st) { $st->bind_param('s', $from); if ($st->execute()) $first = (string)($st->get_result()->fetch_row()[0] ?? ''); }
+        [$start, $end] = comp2_first_week($first, $now);
     }
     if (strtotime($end) > $now) return 'Weekly close: the week ending '.substr($end, 0, 10).' has not ended yet.';
     try {
@@ -935,4 +942,56 @@ function compensation_v2_activity_reminders(mysqli $db, ?int $now = null): int
         if (mail_enqueue((string)$contacts[$id]['canonical_email'], $name, 'account_activity_reminder', 'Your Upward activity: '.(int)$st['days_left'].' days left', $html, $key)) $sent++;
     }
     return $sent;
+}
+
+
+/* A partial payment of a deferred rank award and a partial recovery of a clawback (weekly close effects): the rest stays open. */
+function comp_deferral_consume_tx(mysqli $db, string $deferralRef, float $amount, string $periodRef): void
+{
+    /* status first: MySQL applies a single-table SET list left to right, so a status written after the amount would read the
+       NEW amount and close a half-paid deferral (audit 2026-10-18; tests/compensation_partial_effects_integration_test.php) */
+    $d = $db->prepare("UPDATE m_comp_deferrals SET status=IF(remaining_amount-?<=0.004,'paid','open'),remaining_amount=GREATEST(0,remaining_amount-?),last_period_ref=? WHERE deferral_ref=? AND status='open'");
+    $d->bind_param('ddss', $amount, $amount, $periodRef, $deferralRef);
+    if (!$d->execute() || $d->affected_rows !== 1) throw new RuntimeException('effect_deferral_consume_failed');
+}
+
+function comp_clawback_recover_tx(mysqli $db, string $clawbackRef, float $amount): void
+{
+    /* status first, for the same reason: it must compare against what was recovered BEFORE this recovery */
+    $c = $db->prepare("UPDATE m_comp_clawbacks SET status=IF(amount-(recovered+?)<=0.004,'recovered','open'),recovered=LEAST(amount,recovered+?) WHERE clawback_ref=? AND status='open'");
+    $c->bind_param('dds', $amount, $amount, $clawbackRef);
+    if (!$c->execute() || $c->affected_rows !== 1) throw new RuntimeException('effect_clawback_recover_failed');
+}
+
+
+/* Award amounts in whole cents. Normally each is rounded on its own; when that would take the week over the 40% limit
+   (trimmed awards each rounding up), every award is floored to the cent and the cents left under the limit go to the
+   largest remainders, ties by award reference, so the stored total never exceeds the limit and the result is the same
+   on every recalculation. Returns [award_ref => amount]. */
+function comp2_award_cents(array $awards, float $limit): array
+{
+    $exact = []; $rounded = [];
+    foreach ($awards as $ref => $a) { $exact[$ref] = max(0.0, (float)$a['raw'] * (float)$a['factor']); $rounded[$ref] = compensation_money($exact[$ref]); }
+    if (array_sum($rounded) <= $limit + 0.0000001) return $rounded;
+    $floors = []; $rest = [];
+    foreach ($exact as $ref => $x) { $c = (int)floor($x * 100 + 0.0000001); $floors[$ref] = $c; $rest[$ref] = $x * 100 - $c; }
+    $left = (int)floor($limit * 100 + 0.0000001) - array_sum($floors);
+    if ($left > 0) {
+        $order = array_keys($rest);
+        usort($order, static fn($a, $b) => ($rest[$b] <=> $rest[$a]) ?: strcmp((string)$a, (string)$b));
+        foreach ($order as $ref) { if ($left <= 0 || $rest[$ref] <= 0.0000001) break; $floors[$ref]++; $left--; }
+    }
+    return array_map(static fn(int $c): float => round($c / 100, 2), $floors);
+}
+
+/* The first week the scheduler calculates: the week of $firstSale (the first sale since the cutover) once that week has
+   ended, else the last completed week. */
+function comp2_first_week(string $firstSale, int $now): array
+{
+    $ts = $firstSale !== '' ? strtotime($firstSale) : false;
+    if ($ts !== false) {
+        [$start, $end] = comp_week_bounds_containing($ts);
+        if (strtotime($end) <= $now) return [$start, $end];
+    }
+    return comp_last_completed_week($now);
 }

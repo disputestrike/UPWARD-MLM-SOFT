@@ -29,6 +29,46 @@ function paypal_capture_details(array $payload): array {
     ];
 }
 
+/* The merchant a PayPal order pays: purchase_units[0].payee.merchant_id of an order representation
+   (GET /v2/checkout/orders/{id}, or a capture reply asked for with "Prefer: return=representation"). '' when absent. */
+function paypal_order_payee_merchant(array $order): string {
+    return trim((string)($order['purchase_units'][0]['payee']['merchant_id'] ?? ''));
+}
+
+/* PayPal's default capture reply (Prefer: return=minimal) and some capture webhooks carry no payee. This completes
+   such a capture payload from the order PayPal itself returns for the same order id. Only the payee is taken, and only
+   when that order has the same id and lists the same capture. Anything else returns the payload unchanged, so
+   payment_capture_validate() still answers merchant_mismatch and the payment is parked for review. A payload that
+   already names a payee is never touched: a wrong merchant stays a wrong merchant. */
+function paypal_capture_with_order_payee(array $capturePayload, ?array $order): array {
+    $details = paypal_capture_details($capturePayload);
+    if ($details['merchant_id'] !== '' || $order === null) return $capturePayload;
+    if ($details['order_id'] === '' || !hash_equals($details['order_id'], (string)($order['id'] ?? ''))) return $capturePayload;
+    $merchant = paypal_order_payee_merchant($order);
+    if ($merchant === '' || $details['capture_id'] === '') return $capturePayload;
+    $listed = false;
+    foreach ((array)($order['purchase_units'][0]['payments']['captures'] ?? []) as $capture) {
+        if (is_array($capture) && hash_equals($details['capture_id'], (string)($capture['id'] ?? ''))) { $listed = true; break; }
+    }
+    if (!$listed) return $capturePayload;
+    $capturePayload['purchase_units'][0]['payee']['merchant_id'] = $merchant;
+    return $capturePayload;
+}
+
+/* The capture a PayPal refund belongs to. A refund webhook (PAYMENT.CAPTURE.REFUNDED) names it in
+   supplementary_data.related_ids when PayPal sends that block; the documented refund resource carries only its
+   links, where rel "up" is /v2/payments/captures/{capture id}. '' when neither is there. */
+function paypal_refund_capture_id(array $resource): string {
+    $related = trim((string)($resource['supplementary_data']['related_ids']['capture_id'] ?? ''));
+    if ($related !== '') return $related;
+    foreach ((array)($resource['links'] ?? []) as $link) {
+        if (!is_array($link) || strtolower((string)($link['rel'] ?? '')) !== 'up') continue;
+        $path = (string)parse_url((string)($link['href'] ?? ''), PHP_URL_PATH);
+        if (preg_match('#^/v2/payments/captures/([A-Za-z0-9_-]{8,80})$#', $path, $m)) return $m[1];
+    }
+    return '';
+}
+
 function paypal_webhook_capture_details(array $event): array {
     $resource = $event['resource'] ?? [];
     return [
@@ -40,6 +80,32 @@ function paypal_webhook_capture_details(array $event): array {
         'merchant_id' => (string)($resource['payee']['merchant_id'] ?? ''),
         'final_capture' => !array_key_exists('final_capture', $resource) || $resource['final_capture'] === true,
     ];
+}
+
+/* A capture finalize that failed either left a durable record (the intent is in manual review, or the event can never
+   settle: a bad order id, a mismatch) or failed for a passing reason (a deadlock, a write that did not commit) and rolled
+   everything back. Only the first kind may be acknowledged to PayPal: acknowledging the second stops PayPal's retries and
+   loses the capture (audit 2026-10-18, gap 8). */
+/* A full refund puts the goods back into saleable stock only when they are physically back: the order never left the
+   warehouse, or its return has been received. A shipped or delivered order refunded before its return arrives is
+   restocked when the warehouse receives the return (audit 2026-10-18, gap 11). */
+function payment_refund_restock_due(array $order): bool
+{
+    $stage = (string)($order['fulfillment_stage'] ?? '');
+    if ($stage === 'returned') return true;
+    $left = in_array((string)($order['status'] ?? ''), ['shipped', 'delivered'], true) || in_array($stage, ['shipped', 'delivered'], true);
+    return !$left;
+}
+
+function payment_finalize_is_terminal(string $code): bool
+{
+    return in_array($code, [
+        'invalid_provider_order', 'provider_order_mismatch', 'intent_not_found',
+        'provider_event_conflict', 'intent_already_quarantined', 'unexpected_capture_state',
+        'provider_capture_reused', 'captured_after_expiry',
+        'amount_mismatch', 'capture_not_completed', 'capture_not_final', 'currency_mismatch', 'merchant_mismatch',
+        'missing_provider_capture', 'missing_provider_order',
+    ], true);
 }
 
 function payment_capture_validate(

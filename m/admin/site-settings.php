@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $company = [];
-foreach (['legal_name','address','support_email','phone'] as $key) $company[$key] = $posted !== null ? trim((string)($posted[$key] ?? '')) : company_setting($key);
+foreach (['legal_name','address','support_email','phone','whatsapp','statement','instagram','facebook','tiktok','youtube','x','pinterest','linkedin'] as $key) $company[$key] = $posted !== null ? trim((string)($posted[$key] ?? '')) : company_setting($key);
 if ($posted !== null) {
   $links = [];
   foreach ((array)($posted['footer_label'] ?? []) as $i => $label) $links[] = ['label'=>(string)$label, 'url'=>(string)(((array)($posted['footer_url'] ?? []))[$i] ?? '')];
@@ -53,6 +53,30 @@ if ($errors) echo '<div class="auth-alert">'.implode('<br>', array_map('esc', $e
     <div class="field-row">
       <label class="field"><span>Address</span><input type="text" name="address" maxlength="255" value="<?= esc($company['address']) ?>"></label>
       <label class="field"><span>Phone (optional; hidden when blank)</span><input type="text" name="phone" maxlength="40" value="<?= esc($company['phone']) ?>"></label>
+    </div>
+  </div>
+
+  <div class="adm-panel adm-form">
+    <h2 class="adm-panel-h">Contact, card statement and social</h2>
+    <p class="adm-muted" style="font-size:.85rem">The street address stays off customer pages (it is in the policies and in every email, as the law asks). WhatsApp adds a button to the chat widget and the contact page. The statement name is what shoppers see on their card statement.</p>
+    <div class="field-row">
+      <label class="field"><span>WhatsApp number (optional)</span><input type="text" name="whatsapp" maxlength="24" value="<?= esc($company['whatsapp']) ?>" placeholder="+1 972 555 0100"></label>
+      <label class="field"><span>Card statement name</span><input type="text" name="statement" maxlength="40" value="<?= esc($company['statement']) ?>"></label>
+    </div>
+    <div class="field-row">
+      <label class="field"><span>Instagram</span><input type="url" name="instagram" maxlength="255" value="<?= esc($company['instagram']) ?>" placeholder="https://instagram.com/..."></label>
+      <label class="field"><span>Facebook</span><input type="url" name="facebook" maxlength="255" value="<?= esc($company['facebook']) ?>" placeholder="https://facebook.com/..."></label>
+    </div>
+    <div class="field-row">
+      <label class="field"><span>TikTok</span><input type="url" name="tiktok" maxlength="255" value="<?= esc($company['tiktok']) ?>" placeholder="https://tiktok.com/@..."></label>
+      <label class="field"><span>YouTube</span><input type="url" name="youtube" maxlength="255" value="<?= esc($company['youtube']) ?>" placeholder="https://youtube.com/@..."></label>
+    </div>
+    <div class="field-row">
+      <label class="field"><span>X</span><input type="url" name="x" maxlength="255" value="<?= esc($company['x']) ?>" placeholder="https://x.com/..."></label>
+      <label class="field"><span>Pinterest</span><input type="url" name="pinterest" maxlength="255" value="<?= esc($company['pinterest']) ?>" placeholder="https://pinterest.com/..."></label>
+    </div>
+    <div class="field-row">
+      <label class="field"><span>LinkedIn</span><input type="url" name="linkedin" maxlength="255" value="<?= esc($company['linkedin']) ?>" placeholder="https://linkedin.com/company/..."></label>
     </div>
   </div>
 

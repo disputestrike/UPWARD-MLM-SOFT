@@ -6,6 +6,8 @@ require_once __DIR__.'/inc/compensation_operations.php';
 business_require_login();
 $person=business_current_person();$db=db();$memberId=(string)$person['legacy_distributor_id'];
 $context=compensation_payout_context($db,$memberId);$minimum=$context['min_points'];$rate=(float)$context['rate'];$cur=(string)$context['currency'];
+/* the partner's own country until a payout account is verified, the same money the home page shows (not USD) */
+require_once __DIR__.'/inc/backoffice.php';if(!$context['profile']&&function_exists('backoffice_money_context')){$mc=backoffice_money_context($db,$memberId);$rate=(float)$mc['rate'];$cur=(string)$mc['currency'];$minimum=(float)$mc['min_points'];}
 $local=static function(float $points)use($rate,$cur):string{return function_exists('money_in')?money_in(round($points*$rate,2),$cur):money($points);};
 $message='';$error='';
 if($_SERVER['REQUEST_METHOD']==='POST'){

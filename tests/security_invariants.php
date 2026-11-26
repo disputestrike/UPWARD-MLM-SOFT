@@ -11,7 +11,8 @@ function invariant($name, $condition) {
 }
 function contents($root, $path) {
   $value = @file_get_contents($root.'/'.$path);
-  return $value === false ? '' : $value;
+  /* A Windows checkout (core.autocrlf) holds CRLF; the patterns below are written for LF. */
+  return $value === false ? '' : str_replace("\r\n", "\n", $value);
 }
 
 $docker = contents($root, 'Dockerfile');
@@ -175,6 +176,15 @@ $transactionalList = substr($mailerSource, (int)strpos($mailerSource, 'function 
 invariant('Business Center activation email is transactional, not marketing', strpos($transactionalList, "'business_claim'") !== false);
 invariant('duplicate compensation check looks for the sale event the engine writes', strpos(contents($root, 'm/inc/reconciliation.php'), "event_type='product_sale' GROUP BY order_ref") !== false && strpos(contents($root, 'm/inc/compensation.php'), "'product_sale'") !== false);
 invariant('catalog digest excludes live stock so a sale never unpublishes a product', strpos(substr(contents($root, 'm/inc/lib.php'), (int)strpos(contents($root, 'm/inc/lib.php'), 'function catalog_product_digest'), 700), "'qty'") === false);
+
+/* audit 2026-10-18 */
+invariant('removing a bag line or switching Smartship on needs the session token (gap 14)', strpos(contents($root, 'm/add.php'), '$tokenOk = csrf_ok((string)($_GET[\'t\'] ?? \'\'));') !== false && strpos(contents($root, 'm/add.php'), 'elseif (isset($_GET[\'sub\']) && $tokenOk)') !== false && strpos(contents($root, 'm/cart.php'), '&amp;t=<?= esc(csrf_token()) ?>') !== false && strpos(contents($root, 'm/inc/drawer.php'), '&amp;t=\'.esc(csrf_token())') !== false && strpos(contents($root, 'm/product.php'), 'name="t" value="<?= esc(csrf_token()) ?>"') !== false);
+invariant('a full refund reverses the affiliate commission after commit (gap 6)', substr_count(contents($root, 'm/inc/payments.php'), 'payment_after_refund($orderRef, (bool)$isFull);') === 2);
+invariant('shipped goods return to stock only when received (gap 11)', strpos(contents($root, 'm/inc/payments.php'), 'if ($isFull && payment_refund_restock_due($order)) inventory_restock_tx($db, $order);') !== false);
+invariant('the crawl fails a page cut short and a grown error log (gap 13)', strpos(contents($root, 'tools/dev_crawl.php'), 'page cut short (no </html>)') !== false && strpos(contents($root, 'tools/dev_crawl.php'), 'new error(s) written to m_errors during the crawl') !== false);
+invariant('the Smartship page promises a card charge only where a saved card renews (gap 5)', strpos(contents($root, 'm/smartship.php'), '$cardRenews ? \'Pay by card while signed in and your card is charged') !== false && strpos(contents($root, 'm/smartship.php'), '<?php if ($cardRenews): ?><details class="faq-item"><summary>When is my card charged?') !== false && strpos(contents($root, 'm/inc/paystack.php'), 'function smartship_renews_by_saved_card(array $country): bool') !== false);
+invariant('a Content Security Policy is sent in report-only mode with a report endpoint', strpos(contents($root, '.htaccess'), 'Header always set Content-Security-Policy-Report-Only') !== false && strpos(contents($root, '.htaccess'), "object-src 'none'; report-uri /m/csp-report.php") !== false && is_file($root.'/m/csp-report.php'));
+invariant('CI tests on the PHP version production runs (gap 13)', strpos(contents($root, '.github/workflows/ci.yml'), 'container: php:8.5-cli') !== false && strpos(contents($root, 'Dockerfile'), 'FROM php:8.5-apache') !== false);
 
 echo $fails === 0 ? "\nSECURITY INVARIANTS PASS\n" : "\n{$fails} SECURITY INVARIANT FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

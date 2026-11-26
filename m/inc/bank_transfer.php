@@ -13,8 +13,10 @@ declare(strict_types=1);
  *      a signed, expiring link so a guest can upload proof of payment without signing in.
  *   4. One operator verifies the transfer against the bank; a different operator applies it,
  *      which consumes the stock hold and runs the paid-order pipeline once.
- *   5. Reservations that are not paid within payments.bank_transfer_hold_hours (default 72)
- *      are released by the scheduled job m/cron.d/15-bank-transfer-expiry.php.
+ *   5. Reservations that are not paid within payments.bank_transfer_hold_hours (default 48)
+ *      are released by the scheduled job m/cron.d/15-bank-transfer-expiry.php, and the customer is
+ *      emailed. A reservation with a proof of payment waiting is never released by the job: it
+ *      waits for staff.
  *
  * Loaded on every request from lib.php, so nothing here runs at include time. Functions that
  * write orders need m/inc/payments.php, which every caller in this package loads first.
@@ -29,8 +31,35 @@ function bank_transfer_enabled(): bool {
 }
 
 function bank_transfer_hold_hours(): int {
-  $hours = function_exists('setting') ? setting('payments.bank_transfer_hold_hours', 72) : 72;
-  return is_numeric($hours) ? max(1, min(336, (int)$hours)) : 72;
+  $hours = function_exists('setting') ? setting('payments.bank_transfer_hold_hours', 48) : 48;
+  return is_numeric($hours) ? max(1, min(336, (int)$hours)) : 48;
+}
+
+/* How many unpaid bank-transfer reservations one shopper may have open at once. */
+const BANK_TRANSFER_OPEN_LIMIT = 2;
+
+/* A one-way key for the network address a reservation is placed from (never the address itself); '' when unknown. */
+function bank_transfer_client_key(): string {
+  $ip = function_exists('client_ip') ? trim((string)client_ip()) : '';
+  /* Only a public address stands for a shopper's network. An unknown address (client_ip() gives 0.0.0.0) or a private
+     one is the server's own proxy: counting it would put every shopper under one key and stop the whole store at two
+     open orders. With no usable address the per-network limit is not applied; the email and phone limits still are. */
+  $flags = FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | (defined('FILTER_FLAG_GLOBAL_RANGE') ? FILTER_FLAG_GLOBAL_RANGE : 0);
+  if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP, $flags) === false) return '';
+  return substr(hash('sha256', 'bank-transfer-client|'.$ip), 0, 40);
+}
+
+/* A deadline as the customer should read it: the time in the order country's own zone, named ("14 Nov 2026, 19:50
+   Lagos time"), or UTC when the country has no single zone here. The stored time is the server's (UTC). */
+function bank_transfer_deadline_text(int $timestamp, string $countryCode=''): string {
+  $zones = ['NG'=>['Africa/Lagos','Lagos time'], 'GH'=>['Africa/Accra','Accra time'], 'CI'=>['Africa/Abidjan','Abidjan time'], 'KE'=>['Africa/Nairobi','Nairobi time'], 'ZA'=>['Africa/Johannesburg','Johannesburg time'], 'GB'=>['Europe/London','UK time']];
+  $zone = $zones[strtoupper(trim($countryCode))] ?? null;
+  try {
+    $when = (new DateTimeImmutable('@'.$timestamp))->setTimezone(new DateTimeZone($zone ? $zone[0] : 'UTC'));
+    return $when->format('j M Y, H:i').' '.($zone ? $zone[1] : 'UTC');
+  } catch (Throwable $error) {
+    return gmdate('j M Y, H:i', $timestamp).' UTC';
+  }
 }
 
 /* Every active account, optionally for one country and currency, in display order. */
@@ -261,14 +290,25 @@ function bank_transfer_reserve(array $totals, array $customer, array $country, s
   $email = strtolower(trim((string)($customer['email'] ?? '')));
   if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['ok'=>false,'code'=>'email_invalid'];
   $customer['email'] = $email;
-  /* Unpaid holds take real stock: at most two open bank-transfer reservations per email or phone. */
+  /* Unpaid holds take real stock: at most two open bank-transfer reservations per email, per phone and per network
+     address, and at most payment_hold_max_per_product() of one product in a reservation. The code says which limit
+     was reached, so the page can tell the shopper what they can do about it. */
+  if (function_exists('payment_hold_limit_item') && payment_hold_limit_item($totals) !== null) return ['ok'=>false,'code'=>'hold_quantity_limit'];
   $phoneTail = substr((string)preg_replace('/\D/', '', (string)($customer['phone'] ?? '')), -10);
-  $openHolds = mysqli_prepare($db, "SELECT COUNT(*) n FROM m_bank_transfer_orders b LEFT JOIN m_orders o ON o.ref=b.order_ref
-    WHERE b.status IN ('awaiting_payment','proof_submitted') AND (b.email=? OR (?<>'' AND REPLACE(REPLACE(REPLACE(o.phone,' ',''),'-',''),'+','') LIKE CONCAT('%',?)))");
+  $clientKey = bank_transfer_client_key();
+  $openHolds = mysqli_prepare($db, "SELECT COALESCE(SUM(b.email=?),0) by_email,
+      COALESCE(SUM(?<>'' AND REPLACE(REPLACE(REPLACE(o.phone,' ',''),'-',''),'+','') LIKE CONCAT('%',?)),0) by_phone,
+      COALESCE(SUM(?<>'' AND b.client_key=?),0) by_client
+    FROM m_bank_transfer_orders b LEFT JOIN m_orders o ON o.ref=b.order_ref
+    WHERE b.status IN ('awaiting_payment','proof_submitted')");
   if ($openHolds) {
-    mysqli_stmt_bind_param($openHolds, 'sss', $email, $phoneTail, $phoneTail);
-    mysqli_stmt_execute($openHolds);
-    if ((int)(mysqli_fetch_assoc(mysqli_stmt_get_result($openHolds))['n'] ?? 0) >= 2) return ['ok'=>false,'code'=>'too_many_open_reservations'];
+    mysqli_stmt_bind_param($openHolds, 'sssss', $email, $phoneTail, $phoneTail, $clientKey, $clientKey);
+    if (mysqli_stmt_execute($openHolds)) {
+      $open = mysqli_fetch_assoc(mysqli_stmt_get_result($openHolds)) ?: [];
+      if ((int)($open['by_email'] ?? 0) >= BANK_TRANSFER_OPEN_LIMIT) return ['ok'=>false,'code'=>'too_many_open_reservations'];
+      if ((int)($open['by_phone'] ?? 0) >= BANK_TRANSFER_OPEN_LIMIT) return ['ok'=>false,'code'=>'too_many_open_reservations_phone'];
+      if ((int)($open['by_client'] ?? 0) >= BANK_TRANSFER_OPEN_LIMIT) return ['ok'=>false,'code'=>'too_many_open_reservations_network'];
+    }
   }
   if (!isset($customer['ambassador_ref'])) $customer['ambassador_ref'] = substr((string)($_SESSION['mref'] ?? ''), 0, 40);
   $earningsMinor = $earnings ? (payment_minor_units($earnings['apply_local'] ?? null) ?? -1) : 0;
@@ -301,9 +341,10 @@ function bank_transfer_reserve(array $totals, array $customer, array $country, s
     $accountId = (int)$account['id'];
     $intentId = (int)$intent['id'];
     $insert = mysqli_prepare($db, "INSERT INTO m_bank_transfer_orders
-      (order_ref,payment_reference,payment_intent_id,bank_account_id,bank_snapshot_json,country_code,amount,currency,email,status,hold_expires_at)
-      SELECT ?,?,?,?,?,?,?,?,?,'awaiting_payment',expires_at FROM m_payment_intents WHERE id=?");
-    mysqli_stmt_bind_param($insert, 'ssiissdssi', $orderRef, $reference, $intentId, $accountId, $snapshot, $countryCode, $due, $currency, $email, $intentId);
+      (order_ref,payment_reference,payment_intent_id,bank_account_id,bank_snapshot_json,country_code,amount,currency,email,client_key,status,hold_expires_at)
+      SELECT ?,?,?,?,?,?,?,?,?,?,'awaiting_payment',expires_at FROM m_payment_intents WHERE id=?");
+    if (!$insert) throw new RuntimeException('bank_transfer_insert_failed');
+    mysqli_stmt_bind_param($insert, 'ssiissdsssi', $orderRef, $reference, $intentId, $accountId, $snapshot, $countryCode, $due, $currency, $email, $clientKey, $intentId);
     if (!mysqli_stmt_execute($insert) || mysqli_stmt_affected_rows($insert) !== 1) throw new RuntimeException('bank_transfer_insert_failed');
     bank_transfer_event_tx($db, $orderRef, 'reserved', 'Reference '.$reference.'; '.number_format($due, 2, '.', '').' '.$currency.' due within '.$hours.' hours'.($earningsMinor > 0 ? '; '.number_format($earningsMinor / 100, 2, '.', '').' paid from earnings' : ''), 'customer:'.$email);
     $state = mysqli_prepare($db, "INSERT INTO m_order_state_events (order_ref,from_status,to_status,reason,actor_type,actor_id) VALUES (?,'','reserved','bank_transfer_reserved','customer',?)");
@@ -384,7 +425,11 @@ function bank_transfer_instructions(array $order): array {
     'earnings_applied' => $earningsApplied,
     'hold_expires_at' => (string)$bt['hold_expires_at'],
     'hold_expires_ts' => $expires,
-    'proof_url' => $open ? bank_transfer_proof_link($ref, $expires) : '',
+    'country_code' => (string)$bt['country_code'],
+    'deadline' => bank_transfer_deadline_text($expires, (string)$bt['country_code']),
+    /* a proof can be sent while the reservation is open; the link also works a little past the pay-by time, because
+       a reservation with a proof waiting is never released by the clock */
+    'proof_url' => $open ? bank_transfer_proof_link($ref, max($expires, time() + 3600)) : '',
   ];
 }
 
@@ -438,12 +483,14 @@ function payment_proof_record(mysqli $db, string $orderRef, string $submitter, s
       bank_transfer_event_tx($db, $orderRef, 'proof_submitted', 'Submission '.$submissionRef.', bank reference '.$transactionRef, $submitter);
     }
     if (!mysqli_commit($db)) throw new RuntimeException('Could not submit proof.');
-    return [true, $submissionRef];
   } catch (Throwable $error) {
     @mysqli_rollback($db);
     $message = $error->getMessage();
-    return [false, $message === 'duplicate_payment_evidence' ? 'That transaction reference or proof file was already submitted.' : $message];
+    return [false, $message === 'duplicate_payment_evidence' ? 'That transaction reference or proof file is already with us and is being checked. If it is for this order, you do not need to send it again.' : $message];
   }
+  /* Someone has to look at it: tell the owner (order number and amount only). */
+  if (function_exists('owner_alert_proof_submitted')) @owner_alert_proof_submitted($orderRef, (float)$amount, (string)$currency, $submissionRef);
+  return [true, $submissionRef];
 }
 
 /* First person: the transfer was found in the bank (method + reference recorded). */
@@ -463,8 +510,12 @@ function payment_proof_verify(mysqli $db, int $submissionId, string $operator, s
     : [false, 'Submission was already decided.'];
 }
 
+/* Hours a customer gets, at least, to send a corrected proof after one is rejected. */
+const BANK_TRANSFER_REJECT_GRACE_HOURS = 24;
+
 /* Reject a proof. A bank-transfer reservation with no other proof under review goes back to
-   waiting for payment, so the hold clock applies again. */
+   waiting for payment with at least BANK_TRANSFER_REJECT_GRACE_HOURS on the clock, and the same
+   receipt or bank reference can be sent again (rejected rows are outside the uniqueness keys). */
 function payment_proof_reject(mysqli $db, int $submissionId, string $operator, string $note): array {
   $operator = substr(trim($operator), 0, 110);
   $note = substr(trim($note), 0, 500);
@@ -487,15 +538,25 @@ function payment_proof_reject(mysqli $db, int $submissionId, string $operator, s
       mysqli_stmt_execute($open);
       if ((int)(mysqli_fetch_assoc(mysqli_stmt_get_result($open))['n'] ?? 0) === 0) {
         $btId = (int)$bt['id'];
-        $back = mysqli_prepare($db, "UPDATE m_bank_transfer_orders SET status='awaiting_payment' WHERE id=? AND status='proof_submitted'");
+        /* Back to waiting for payment, with at least a day to send a corrected proof: without this a rejection after
+           the pay-by time released the order on the next scheduled run (go-live audit 2026-11-12, #86). The stock
+           hold and the hold on the reservation move together, as in bank_transfer_extend_hold(). */
+        $intentId = (int)$bt['payment_intent_id'];
+        $back = mysqli_prepare($db, "UPDATE m_bank_transfer_orders SET status='awaiting_payment',hold_expires_at=GREATEST(hold_expires_at,DATE_ADD(NOW(),INTERVAL ".BANK_TRANSFER_REJECT_GRACE_HOURS." HOUR)) WHERE id=? AND status='proof_submitted'");
         mysqli_stmt_bind_param($back, 'i', $btId);
-        mysqli_stmt_execute($back);
+        if (!mysqli_stmt_execute($back)) throw new RuntimeException('Could not reopen the reservation.');
+        $intent = mysqli_prepare($db, "UPDATE m_payment_intents SET expires_at=(SELECT hold_expires_at FROM m_bank_transfer_orders WHERE id=?) WHERE id=? AND status='awaiting_transfer'");
+        mysqli_stmt_bind_param($intent, 'ii', $btId, $intentId);
+        if (!mysqli_stmt_execute($intent)) throw new RuntimeException('Could not extend the stock hold.');
+        $holds = mysqli_prepare($db, "UPDATE m_inventory_reservations SET expires_at=(SELECT hold_expires_at FROM m_bank_transfer_orders WHERE id=?) WHERE payment_intent_id=? AND status='held'");
+        mysqli_stmt_bind_param($holds, 'ii', $btId, $intentId);
+        if (!mysqli_stmt_execute($holds)) throw new RuntimeException('Could not extend the stock hold.');
       }
       bank_transfer_event_tx($db, $orderRef, 'proof_rejected', $note, $operator);
     }
     if (!mysqli_commit($db)) throw new RuntimeException('Could not reject the submission.');
     /* The operator's note is internal, so the customer gets the standard wording. */
-    if (function_exists('notify_proof_rejected')) @notify_proof_rejected($db, $orderRef, '');
+    if (function_exists('notify_proof_rejected')) @notify_proof_rejected($db, $orderRef, '', (string)$submissionId);
     return [true, 'Submission rejected. No financial state changed.'];
   } catch (Throwable $error) {
     @mysqli_rollback($db);
@@ -606,7 +667,7 @@ function bank_transfer_release_expired(mysqli $db, int $limit=100): int {
   $released = 0;
   foreach ($refs as $orderRef) {
     if (!mysqli_begin_transaction($db)) continue;
-    $notify = false;
+    $notify = false; $operatorCancelled = false;
     try {
       $bt = bank_transfer_order($db, $orderRef, true);
       if (!$bt || !in_array((string)$bt['status'], ['awaiting_payment','proof_submitted'], true)) { mysqli_rollback($db); continue; }
@@ -670,6 +731,8 @@ function bank_transfer_release_expired(mysqli $db, int $limit=100): int {
       continue;
     }
     if ($notify) bank_transfer_queue_expired_email($db, $orderRef);
+    /* cancelled by staff: the same "your order was cancelled" email the Orders page queues, once per order */
+    elseif ($operatorCancelled && function_exists('order_cancelled_email')) @order_cancelled_email($db, $orderRef, 'staff');
   }
   return $released;
 }
@@ -739,7 +802,7 @@ function bank_transfer_queue_reserved_email(mysqli $db, string $orderRef): bool 
   if (empty($info['available'])) return false;
   $name = (string)$order['name'];
   $currency = (string)$order['currency'];
-  $deadline = date('j M Y, H:i', (int)$info['hold_expires_ts']).' ('.date_default_timezone_get().')';
+  $deadline = (string)$info['deadline'];
   $rows = [
     ['Bank', $info['bank_name']],
     ['Account name', $info['account_name']],
@@ -760,8 +823,9 @@ function bank_transfer_queue_reserved_email(mysqli $db, string $orderRef): bool 
     .'<table role="presentation" width="100%" style="margin:0 0 14px;border-top:1px solid #efe7d6;border-bottom:1px solid #efe7d6">'.$table.'</table>'
     .'<p style="margin:0 0 10px">Write the payment reference <b>'.esc($info['payment_reference']).'</b> in the transfer narration so we can match your payment. Transfer the exact amount by <b>'.esc($deadline).'</b>; after that the reservation is released.</p>'
     .($info['instructions'] !== '' ? '<p style="margin:0 0 10px;font-size:14px">'.nl2br(esc($info['instructions'])).'</p>' : '')
-    .'<p style="margin:0 0 14px">Once you have paid, upload your receipt. We confirm the payment with the bank and then ship your order.</p>';
-  $cta = $info['proof_url'] !== '' ? ['label'=>'Upload proof of payment', 'url'=>$info['proof_url']] : ['label'=>'View your order', 'url'=>app_url().'/m/account.php'];
+    .'<p style="margin:0 0 14px">Once you have paid, upload your receipt. We confirm the payment with the bank and then ship your order.</p>'
+    .(function_exists('order_status_email_line') ? order_status_email_line((string)$order['ref']) : '');   /* guests have no account: the signed order-status page */
+  $cta = $info['proof_url'] !== '' ? ['label'=>'Upload proof of payment', 'url'=>$info['proof_url']] : ['label'=>'View your order', 'url'=>function_exists('order_status_url') ? order_status_url((string)$order['ref']) : app_url().'/m/account.php'];
   $html = email_layout('Order reserved: pay by bank transfer', $body, $cta);
   return (bool)mail_enqueue((string)$order['email'], $name, 'order_reserved', 'Pay by bank transfer for your Upward order '.$orderRef, $html, 'bt:'.$orderRef);
 }
@@ -775,7 +839,7 @@ function bank_transfer_queue_paid_email(mysqli $db, string $orderRef): bool {
     .bank_transfer_email_items($db, $order)
     .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1d2a23">Total: '.esc(money_in((float)$order['total'], (string)$order['currency'])).'</p>'
     .'<p style="margin:0 0 14px">We will email you again when your order is on its way.</p>';
-  $html = email_layout('Payment received', $body, ['label'=>'View your account', 'url'=>app_url().'/m/account.php']);
+  $html = email_layout('Payment received', $body, ['label'=>'Track your order', 'url'=>function_exists('order_status_url') ? order_status_url((string)$order['ref']) : app_url().'/m/account.php']);
   return (bool)mail_enqueue((string)$order['email'], $name, 'order_confirmation', 'Your Upward order '.$orderRef.' is paid', $html, 'oc:'.$orderRef);
 }
 
@@ -784,8 +848,9 @@ function bank_transfer_queue_expired_email(mysqli $db, string $orderRef): bool {
   $order = bank_transfer_order_row($db, $orderRef);
   if (!$order) return false;
   $name = (string)$order['name'];
-  $body = '<p style="margin:0 0 14px">'.($name !== '' ? esc($name).', we' : 'We').' did not receive a bank transfer for order <b>'.esc($orderRef).'</b> in time, so the reservation has been released. Nothing was charged.</p>'
-    .'<p style="margin:0 0 14px">If you already sent the money, reply to this email with your bank receipt and we will sort it out. You are welcome to place the order again at any time.</p>';
+  $body = '<p style="margin:0 0 14px">'.($name !== '' ? esc($name).', we' : 'We').' did not receive a bank transfer for order <b>'.esc($orderRef).'</b> in time, so the order has been cancelled and the reservation released. Nothing was charged.</p>'
+    .'<p style="margin:0 0 14px">If you already sent the money, reply to this email with your bank receipt and we will sort it out.</p>'
+    .'<p style="margin:0 0 14px">To order again, add the products to your bag and check out. It takes a few minutes.</p>';
   $html = email_layout('Reservation released', $body, ['label'=>'Shop again', 'url'=>app_url().'/m/shop.php']);
   return (bool)mail_enqueue((string)$order['email'], $name, 'order_reserved', 'Your reserved Upward order '.$orderRef.' was released', $html, 'bt-expired:'.$orderRef);
 }
@@ -803,11 +868,11 @@ function bank_transfer_instructions_html(array $info, bool $showProofLink = true
   $rows[] = ['Amount to transfer', $info['amount_display']];
   $rows[] = ['Payment reference', $info['payment_reference']];
   $html = '<div class="ord-panel bt-panel" style="border:2px solid var(--forest);border-radius:16px;padding:22px;margin:0 0 18px;background:var(--paper)">'
-    .'<h3 style="font-family:\var(--font)\';margin:0 0 .4rem">Pay by bank transfer</h3>';
+    .'<h3 style="font-family:var(--font);margin:0 0 .4rem">Pay by bank transfer</h3>';
   if ($info['status'] === 'proof_submitted') {
     $html .= '<p style="margin:0 0 .8rem;color:var(--forest)"><b>We have your proof of payment.</b> We are checking it with the bank and will email you when the order is confirmed.</p>';
   } else {
-    $html .= '<p style="margin:0 0 .8rem;color:var(--muted)">Transfer the exact amount to the account below and write the payment reference in the transfer narration. Pay by <b>'.esc(date('j M Y, H:i', (int)$info['hold_expires_ts'])).'</b>; after that the reservation is released.</p>';
+    $html .= '<p style="margin:0 0 .8rem;color:var(--muted)">Transfer the exact amount to the account below and write the payment reference in the transfer narration. Pay by <b>'.esc((string)($info['deadline'] ?? bank_transfer_deadline_text((int)$info['hold_expires_ts']))).'</b>; after that the reservation is released.</p>';
   }
   $html .= '<table style="width:100%;border-collapse:collapse;margin:0 0 .8rem">';
   foreach ($rows as [$label, $value]) {

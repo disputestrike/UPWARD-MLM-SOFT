@@ -11,6 +11,7 @@ return [
         'STOREFRONT_ENABLED' => '1', 'CHECKOUT_ENABLED' => '1', 'PROMOTIONS_ENABLED' => '1', 'SUBSCRIPTIONS_ENABLED' => '0',
         'COMMISSIONS_ENABLED' => '0', 'PAYOUTS_ENABLED' => '0',
         'EMAIL_SENDING_ENABLED' => '1', 'PARTNER_EMAIL_ENABLED' => '1', 'BROADCASTS_ENABLED' => '1', 'LIFECYCLE_SCANS' => '1',
+        'NEW_ORDER_ALERTS' => '1',
         'CHALLENGES_ENABLED' => '1', 'CONCIERGE_ENABLED' => '0', 'IMPACT_PROGRAM_ENABLED' => '0',
         'PARTNER_PROGRAM_ENABLED' => '0', 'PARTNER_APPLICATIONS_ENABLED' => '0',
     ],
@@ -22,9 +23,11 @@ return [
         'CHALLENGE_PUBLIC_RESULTS_APPROVAL_REF',
     ],
     'values' => [
-        'APPROVED_MARKETING_PROGRAMS' => 'abandoned_cart_v1,birthday_v1,brand_welcome_v1,broadcast_v1,partner_notice_v1,replenishment_v1,review_request_v1,winback_v1',
+        'APPROVED_MARKETING_PROGRAMS' => 'abandoned_cart_v1,birthday_v1,brand_welcome_v1,broadcast_v1,partner_notice_v1,quiz_followup_v1,replenishment_v1,review_request_v1,winback_v1',
         'SUBSCRIPTION_DISCOUNT_PERCENT' => '10',
         'BP_AGREEMENT_VERSION' => '2026-10-11',
+        'GROWTH_CAC_USD' => '',
+        'WELCOME_OFFER_CODE' => 'WELCOME15',
         'OWNER_ALERT_EMAIL' => '',
     ],
 ];

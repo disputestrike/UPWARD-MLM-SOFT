@@ -32,7 +32,7 @@ admin_pagehead('Viewing as '.($member['display_name'] ?: $memberId), 'Read-only.
 
 <div class="adm-stats">
   <div class="adm-stat"><span class="adm-stat-k">Member</span><b style="font-size:1.2rem"><?= esc($memberId) ?></b><span class="adm-stat-s">Sponsor <?= esc($member['sponsor_id'] ?: 'Company') ?> · <?= esc(ucfirst((string)$member['status'])) ?></span></div>
-  <div class="adm-stat"><span class="adm-stat-k">Current rank</span><b style="font-size:1.2rem"><?= esc(member_rank_name((int)$member['current_rank'])) ?></b><?php if (is_array($snap['rank'])): ?><span class="adm-stat-s">Paid as <?= esc((string)($snap['rank']['paid_as_name'] ?? '')) ?></span><?php endif; ?></div>
+  <div class="adm-stat"><span class="adm-stat-k">Title</span><b style="font-size:1.2rem"><?= esc(is_array($snap['rank']) && isset($snap['rank']['title_name']) ? (string)$snap['rank']['title_name'] : member_rank_name((int)$member['current_rank'])) ?></b><?php if (is_array($snap['rank'])): ?><span class="adm-stat-s">Paid as <?= esc((string)($snap['rank']['paid_as_name'] ?? '')) ?></span><?php endif; ?></div>
   <div class="adm-stat"><span class="adm-stat-k">Available balance</span><b><?= $pts($snap['balance']['available']) ?></b><span class="adm-stat-s">points · held <?= $pts($snap['balance']['held']) ?></span></div>
   <div class="adm-stat"><span class="adm-stat-k">Lifetime earned</span><b><?= $pts($snap['balance']['lifetime_earned']) ?></b><span class="adm-stat-s">points · paid <?= $pts($snap['balance']['lifetime_paid']) ?></span></div>
 </div>
@@ -45,8 +45,14 @@ admin_pagehead('Viewing as '.($member['display_name'] ?: $memberId), 'Read-only.
 <?php if (is_array($snap['activity'])): $a = $snap['activity']; ?>
 <p class="adm-note">This cycle (<?= esc(($a['cycle_start'] ?? '').' to '.($a['cycle_end'] ?? '')) ?>): <?= !empty($a['active']) ? 'active' : 'not yet active' ?>, <?= $pts($a['pv'] ?? 0) ?> of <?= number_format((float)($a['pv_required'] ?? 0), 0) ?> PV, <?= (int)($a['days_left'] ?? 0) ?> days left.</p>
 <?php endif; ?>
-<div class="adm-panel"><h2 class="adm-panel-h">Preserved legacy record</h2>
-  <p>Legacy payout-wallet value: <b><?= money($snap['legacy_balance']['amount']) ?></b> <span class="adm-muted"><?= esc((string)$snap['legacy_balance']['legacy_status']) ?></span></p>
+<?php require_once __DIR__.'/../inc/backoffice.php'; $legacyRecord = backoffice_legacy_record($db, $memberId, max(1, (int)($_GET['lpage'] ?? 1)), 25); ?>
+<div class="adm-panel"><h2 class="adm-panel-h">Record from the original software</h2>
+  <p>Wallet value when the original software closed: <b><?= money($snap['legacy_balance']['amount']) ?></b> <span class="adm-muted">(office only; the partner sees the history below, marked as paid in full under the original plan)</span></p>
+  <table class="adm-table"><tr><th>Entry</th><th>Status</th><th>Credit</th><th>Debit</th><th>Date</th></tr>
+  <?php if (!$legacyRecord['entries']): ?><tr><td colspan="5" class="adm-empty">No history from the original software for this member.</td></tr><?php endif; ?>
+  <?php foreach ($legacyRecord['entries'] as $entry): ?><tr><td><?= esc((string)$entry['entry_type']) ?><?= (string)$entry['transaction_no'] !== '' ? '<br><span class="adm-muted">'.esc((string)$entry['transaction_no']).'</span>' : '' ?></td><td><?= esc((string)$entry['legacy_status']) ?></td><td><?= money($entry['credit_amount']) ?></td><td><?= money($entry['debit_amount']) ?></td><td><?= esc(members_date((string)$entry['occurred_at'])) ?></td></tr><?php endforeach; ?>
+  </table>
+  <?php if ($legacyRecord['pages'] > 1): ?><p class="adm-muted">Page <?= (int)$legacyRecord['page'] ?> of <?= (int)$legacyRecord['pages'] ?> (<?= number_format((int)$legacyRecord['total']) ?> entries)<?php if ($legacyRecord['page'] > 1): ?> · <a class="adm-link" href="?id=<?= rawurlencode($memberId) ?>&amp;lpage=<?= (int)$legacyRecord['page'] - 1 ?>">Newer</a><?php endif; ?><?php if ($legacyRecord['page'] < $legacyRecord['pages']): ?> · <a class="adm-link" href="?id=<?= rawurlencode($memberId) ?>&amp;lpage=<?= (int)$legacyRecord['page'] + 1 ?>">Older</a><?php endif; ?></p><?php endif; ?>
 </div>
 <div class="adm-cols">
   <div class="adm-panel"><h2 class="adm-panel-h">Commission statement</h2>

@@ -38,6 +38,28 @@ function shipping_us_state_code(string $value): string
     return '';
 }
 
+/* The US state a ZIP code belongs to, from its first three digits (the USPS prefix ranges), or '' when the prefix is
+   not a single state's here: military mail (APO/FPO: 090-098, 340, 962-966), the Pacific territories that share 969,
+   an unassigned prefix, or text that is not a ZIP. Used so a ZIP-priced zone applies only to an address whose state
+   agrees with its ZIP (go-live audit 2026-11-12, #147: a Dallas ZIP typed with Hawaii got the Dallas price). */
+function shipping_us_zip_state(string $zip): string
+{
+    $digits = preg_replace('/\D/', '', $zip) ?? '';
+    if (strlen($digits) < 3) return '';
+    $p = (int)substr($digits, 0, 3);
+    static $ranges = [
+        [5,5,'NY'],[6,7,'PR'],[8,8,'VI'],[9,9,'PR'],[10,27,'MA'],[28,29,'RI'],[30,38,'NH'],[39,49,'ME'],[50,59,'VT'],[60,69,'CT'],[70,89,'NJ'],
+        [100,149,'NY'],[150,196,'PA'],[197,199,'DE'],[200,200,'DC'],[201,201,'VA'],[202,205,'DC'],[206,219,'MD'],[220,246,'VA'],[247,268,'WV'],
+        [270,289,'NC'],[290,299,'SC'],[300,319,'GA'],[320,339,'FL'],[341,342,'FL'],[344,344,'FL'],[346,347,'FL'],[349,349,'FL'],[350,369,'AL'],
+        [370,385,'TN'],[386,397,'MS'],[398,399,'GA'],[400,427,'KY'],[430,459,'OH'],[460,479,'IN'],[480,499,'MI'],[500,528,'IA'],[530,549,'WI'],
+        [550,567,'MN'],[570,577,'SD'],[580,588,'ND'],[590,599,'MT'],[600,629,'IL'],[630,658,'MO'],[660,679,'KS'],[680,693,'NE'],[700,714,'LA'],
+        [716,729,'AR'],[730,732,'OK'],[733,733,'TX'],[734,749,'OK'],[750,799,'TX'],[800,816,'CO'],[820,831,'WY'],[832,838,'ID'],[840,847,'UT'],
+        [850,865,'AZ'],[870,884,'NM'],[885,885,'TX'],[889,898,'NV'],[900,961,'CA'],[967,968,'HI'],[970,979,'OR'],[980,994,'WA'],[995,999,'AK'],
+    ];
+    foreach ($ranges as [$from, $to, $state]) if ($p >= $from && $p <= $to) return $state;
+    return '';
+}
+
 /* The key a state is matched on: the two-letter code for the US, the lower-case name elsewhere. */
 function shipping_state_key(string $countryCode, string $state): string
 {
@@ -115,6 +137,14 @@ function shipping_zone_matches(array $zone, array $dest, string $countryCode): b
     if ($kind === 'zip') {
         $zip = preg_replace('/\D/', '', (string)($dest['zip'] ?? '')) ?? '';
         if ($zip === '') return false;
+        /* A ZIP zone is for the state its ZIP codes are in. When the chosen state is another one, the address is
+           priced by its state instead. American Samoa shares Hawaii's prefix and is priced by its state zone too.
+           Military mail (APO/FPO, states AA/AE/AP) is not in the state list yet and is left as it was. */
+        if (strtoupper($countryCode) === 'US') {
+            $chosen = shipping_us_state_code((string)($dest['state'] ?? ''));
+            $zipState = shipping_us_zip_state($zip);
+            if ($chosen !== '' && $zipState !== '' && $chosen !== $zipState) return false;
+        }
         foreach ($items as $item) {
             if (preg_match('/^(\d{1,5})\s*-\s*(\d{1,5})$/', $item, $m)) {
                 $len = max(strlen($m[1]), strlen($m[2]));
@@ -150,8 +180,10 @@ function shipping_zone_price(array $zone, float $net, int $units): float
 
 /*
  * The delivery price for a bag worth $net with $units products, going to $dest (state, zip, city), or null
- * when the country has no zones (the caller then uses the older flat rate).
- * ['amount'=>float, 'zone'=>name, 'estimated'=>no address given yet, 'unmatched'=>no zone covers this address]
+ * when the country has no zones (the caller then uses the older flat rate). $net is what the shopper pays for the
+ * products after every saving and code, before delivery and tax: the one figure free shipping is measured on.
+ * ['amount'=>float, 'zone'=>name, 'estimated'=>no address given yet, 'unmatched'=>no zone covers this address,
+ *  'free_over'=>the order value from which this zone delivers free (0 when it never does)]
  */
 function shipping_for_destination(array $country, float $net, int $units, array $dest): ?array
 {
@@ -160,8 +192,11 @@ function shipping_for_destination(array $country, float $net, int $units, array 
     $hasDest = trim((string)($dest['state'] ?? '')) !== '' || trim((string)($dest['zip'] ?? '')) !== '' || trim((string)($dest['city'] ?? '')) !== '';
     $exact = false;
     $zone = shipping_zone_for($cc, $dest, $exact);
-    if (!$zone) return ['amount' => 0.0, 'zone' => '', 'estimated' => !$hasDest, 'unmatched' => $hasDest];
-    return ['amount' => shipping_zone_price($zone, $net, $units), 'zone' => (string)$zone['name'], 'estimated' => !$hasDest || !$exact, 'unmatched' => false, 'eta' => (string)$zone['eta_text']];
+    if (!$zone) return ['amount' => 0.0, 'zone' => '', 'estimated' => !$hasDest, 'unmatched' => $hasDest, 'free_over' => 0.0];
+    /* an estimate only until the state is known: with a state chosen, the "rest of the country" price is that
+       address's price, not a guess (go-live audit 2026-11-12, #138) */
+    $stateGiven = trim((string)($dest['state'] ?? '')) !== '';
+    return ['amount' => shipping_zone_price($zone, $net, $units), 'zone' => (string)$zone['name'], 'estimated' => !$hasDest || (!$exact && !$stateGiven), 'unmatched' => false, 'eta' => (string)$zone['eta_text'], 'free_over' => max(0.0, (float)$zone['free_over_local'])];
 }
 
 /* The lowest "free over" value among a country's zones, for the "Free shipping over ..." line. null when none. */

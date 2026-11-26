@@ -65,6 +65,7 @@ $editId=trim((string)($_GET['access']??''));
 $editRow=null;foreach($rows as $row)if($editId!==''&&hash_equals($row['operator_id'],$editId))$editRow=$row;
 $countries=countries_all();
 admin_head('Admin users','admin-users'); echo members_admin_styles(); admin_pagehead('Admin users','Invite named operators, require authenticator MFA, set roles, page permissions and country scope, and revoke access.');
+if(admin_session_setup_only())echo '<div class="auth-alert" role="status">'.esc(admin_password_only_notice()).'</div>';
 if($msg)echo '<div class="auth-alert adm-ok">'.esc($msg).'</div>'; if($error)echo '<div class="auth-alert">'.esc($error).'</div>';
 if($inviteUrl)echo '<div class="adm-panel"><b>One-time activation link</b><p style="overflow-wrap:anywhere"><code>'.esc($inviteUrl).'</code></p><p class="mnote">Send it to the operator yourself. It works once, expires in 48 hours, and asks them to set a password and add an authenticator.</p></div>';
 ?>

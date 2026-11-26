@@ -132,14 +132,14 @@ function receipt_document_html(array $order, string $mode = 'receipt'): string
 
     return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">'
         .'<title>'.esc($title).' '.esc($order['ref']).' · '.esc($name).'</title><style>'
-        .'body{font-family:Arial,Helvetica,sans-serif;color:#1d2320;margin:0;background:#f4f5f3;font-size:15px;line-height:1.5}'
-        .'.page{max-width:820px;margin:24px auto;background:#fff;padding:34px;border:1px solid #e2e5e1;border-radius:10px}'
-        .'.top{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-bottom:3px solid #3a8212;padding-bottom:16px;margin-bottom:18px}'
-        .'.brand{font-size:22px;font-weight:700;color:#2b630b}.muted{color:#5d6560;font-size:13px}.r{text-align:right}'
-        .'h1{margin:0;font-size:24px}.box{background:#f4f5f3;border-radius:8px;padding:12px 14px;margin:0 0 16px}'
-        .'table{width:100%;border-collapse:collapse;margin:0 0 14px}th{text-align:left;color:#5d6560;font-size:13px;border-bottom:1px solid #e2e5e1;padding:6px 4px}'
-        .'td{padding:7px 4px;border-bottom:1px solid #eef0ed}.totals{max-width:380px;margin-left:auto}.total td{font-weight:700;font-size:16px;border-top:2px solid #1d2320}'
-        .'.actions{max-width:820px;margin:18px auto 0;text-align:right}.actions button{background:#3a8212;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:15px;font-weight:700;cursor:pointer}'
+        .'body{font-family:Arial,Helvetica,sans-serif;color:#1c1a16;margin:0;background:#faf6ef;font-size:15px;line-height:1.5}'
+        .'.page{max-width:820px;margin:24px auto;background:#fff;padding:34px;border:1px solid #e8e1d4;border-radius:10px}'
+        .'.top{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-bottom:3px solid #1c1a16;padding-bottom:16px;margin-bottom:18px}'
+        .'.brand{font-size:22px;font-weight:700;color:#8a6420}.muted{color:#6b655c;font-size:13px}.r{text-align:right}'
+        .'h1{margin:0;font-size:24px}.box{background:#faf6ef;border-radius:8px;padding:12px 14px;margin:0 0 16px}'
+        .'table{width:100%;border-collapse:collapse;margin:0 0 14px}th{text-align:left;color:#6b655c;font-size:13px;border-bottom:1px solid #e8e1d4;padding:6px 4px}'
+        .'td{padding:7px 4px;border-bottom:1px solid #eef0ed}.totals{max-width:380px;margin-left:auto}.total td{font-weight:700;font-size:16px;border-top:2px solid #1c1a16}'
+        .'.actions{max-width:820px;margin:18px auto 0;text-align:right}.actions button{background:#1c1a16;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:15px;font-weight:700;cursor:pointer}'
         .'@media print{body{background:#fff}.actions{display:none}.page{border:0;margin:0;padding:0}}'
         .'</style></head><body><div class="actions"><button onclick="window.print()">Print or save as PDF</button></div><main class="page">'
         .'<div class="top"><div><div class="brand">'.esc($name).'</div><div class="muted">'.nl2br(esc($address)).($support !== '' ? '<br>'.esc($support) : '').'</div></div>'
@@ -196,6 +196,8 @@ function notify_order_delivered(mysqli $db, string $orderRef): bool
     $first = $order['_items'][0] ?? null;
     $receipt = notify_doc_link('receipt', (string)$order['ref']);
     $paragraphs = [notify_fill('Your order {order_ref} is marked delivered.', ['order_ref' => $order['ref']])];
+    $status = function_exists('order_status_link') ? order_status_link((string)$order['ref']) : '';   /* opens without signing in (m/inc/order_mail.php) */
+    if ($status !== '') $paragraphs[] = 'You can check on this order at any time: <a href="'.esc($status).'">order status</a>.';
     if ($first && !empty($first['product_id'])) {
         $paragraphs[] = 'If you would like, tell others what you think of '.esc($first['name']).': <a href="'.esc(rtrim(canonical_base_url(), '/').'/m/product.php?id='.(int)$first['product_id']).'">write a review</a>.';
     }
@@ -204,20 +206,215 @@ function notify_order_delivered(mysqli $db, string $orderRef): bool
         'Your order was delivered', $paragraphs, $receipt !== '' ? ['label' => 'Open your receipt', 'url' => $receipt] : null, 'delivered:'.$order['ref']);
 }
 
-/* A bank-transfer proof was not accepted. */
-function notify_proof_rejected(mysqli $db, string $orderRef, string $reason): bool
+/* A bank-transfer proof was not accepted. The customer paid once, so the email says that the same receipt and bank
+   reference can be sent again, and until when (the reservation's pay-by time, which a rejection moves to at least a
+   day ahead). $key tells one rejection of an order from the next, so a second rejection is emailed too. */
+function notify_proof_rejected(mysqli $db, string $orderRef, string $reason, string $key = ''): bool
 {
     $order = notify_order_load($db, $orderRef);
     if (!$order) return false;
-    $link = '';
-    if (function_exists('bank_transfer_proof_link')) $link = bank_transfer_proof_link((string)$order['ref'], time() + 3 * 86400);
+    $link = ''; $until = '';
+    $info = function_exists('bank_transfer_instructions') ? bank_transfer_instructions($order) : ['available' => false];
+    if (!empty($info['available']) && !empty($info['open'])) {
+        $link = (string)$info['proof_url'];
+        $until = (string)($info['deadline'] ?? '');
+    } elseif (function_exists('bank_transfer_proof_link')) {
+        $link = bank_transfer_proof_link((string)$order['ref'], time() + 3 * 86400);
+    }
     $paragraphs = [
         notify_fill('We could not accept the payment proof you sent for order {order_ref}.', ['order_ref' => $order['ref']]),
-        notify_fill('Reason: {reason}', ['reason' => $reason !== '' ? $reason : 'it could not be matched to the order']),
-        'You can send a new proof while the order is still reserved. The same bank details and payment reference apply.',
+        notify_fill('Reason: {reason}', ['reason' => $reason !== '' ? $reason : 'it could not be matched to a payment in our bank account']),
+        'Your order is still reserved'.($until !== '' ? notify_fill(' until {until}', ['until' => $until]) : '').'. If your transfer has gone through, send the same receipt and bank reference again. If something on it was wrong, send the corrected one. The same bank details and payment reference apply.',
     ];
-    return notify_send((string)$order['email'], (string)$order['name'], 'account_payment_proof_rejected', 'Please send a new payment proof for order '.$order['ref'],
-        'We need a new payment proof', $paragraphs, $link !== '' ? ['label' => 'Upload a new proof', 'url' => $link] : null, 'proofrej:'.$order['ref'].':'.substr(md5($reason), 0, 8));
+    return notify_send((string)$order['email'], (string)$order['name'], 'account_payment_proof_rejected', 'Please send your payment proof again for order '.$order['ref'],
+        'We need your payment proof again', $paragraphs, $link !== '' ? ['label' => 'Upload your proof', 'url' => $link] : null, 'proofrej:'.$order['ref'].':'.substr(md5($reason.'|'.$key), 0, 8));
+}
+
+/* A payment arrived that could not be turned into an order by itself and is waiting for a person (Admin > Payments to
+   review). The customer hears that the money reached us and that nothing more is needed from them. */
+function notify_payment_under_review(string $email, string $name, string $orderRef, string $amountText): bool
+{
+    $paragraphs = [
+        notify_fill('We received your payment of {amount} for order {order_ref}.', ['amount' => $amountText, 'order_ref' => $orderRef]),
+        'It needs a check by our team before the order is confirmed. You do not need to do anything, and please do not pay again.',
+        'We will email you as soon as it is confirmed. If the order cannot go ahead, the payment is refunded in full.',
+    ];
+    return notify_send($email, $name, 'account_payment_review', 'We are checking your payment for order '.$orderRef,
+        'We are checking your payment', $paragraphs, null, 'payrev:'.$orderRef);
+}
+
+/* ---------- owner alerts ---------- */
+
+/* Where owner alerts go: OWNER_ALERT_EMAIL (Admin > Switches), else the support address. '' when neither is an email. */
+function owner_alert_address(): string
+{
+    $to = function_exists('ops_value') ? ops_value('OWNER_ALERT_EMAIL') : '';
+    if ($to === '' && function_exists('company_setting')) $to = (string)company_setting('support_email');
+    return filter_var($to, FILTER_VALIDATE_EMAIL) ? (string)$to : '';
+}
+
+/*
+ * One short email to the owner about something that needs a person. Same address, flow and layout as ops_alert()
+ * (m/inc/lib.php). The difference is the key: ops_alert() allows one email per subject per hour, this one is queued
+ * exactly once per $onceKey however often the code path runs (the email queue's own de-duplication).
+ * An alert never carries a customer's street address, phone number or payment proof: the order number, the amount and
+ * a link to the admin page are enough. $adminPath is a path on this site. Never throws.
+ */
+function owner_alert(string $onceKey, string $subject, string $body, string $adminPath = ''): bool
+{
+    try {
+        $to = owner_alert_address();
+        if ($to === '' || $onceKey === '') return false;
+        if (!function_exists('mail_enqueue')) @include_once __DIR__.'/mailer.php';
+        if (!function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
+        $base = function_exists('app_url') ? rtrim((string)app_url(), '/') : '';
+        $cta = ($adminPath !== '' && $base !== '') ? ['label' => 'Open in admin', 'url' => $base.$adminPath] : null;
+        $html = email_layout($subject, '<p style="white-space:pre-wrap">'.esc($body).'</p>', $cta);
+        return (bool)mail_enqueue($to, 'Upward owner', 'account_ops_alert', '[Upward] '.$subject, $html, 'owner-alert:'.substr(hash('sha256', $onceKey), 0, 40));
+    } catch (Throwable $error) {
+        return false;
+    }
+}
+
+/* Money was taken but no order could be made from it (amount or merchant did not match, the payment came after its
+   checkout closed and the stock had gone): it waits in Admin > Payments to review. */
+function owner_alert_payment_review(string $orderRef, string $provider, string $code, float $amount, string $currency): bool
+{
+    $why = [
+        'paid_after_intent_closed' => 'the payment arrived after its checkout had closed and the products were no longer in stock',
+        'paid_twice_after_retry' => 'the shopper paid, tried again and paid a second time; one of the two payments needs refunding',
+        'captured_after_expiry' => 'the payment arrived after its checkout had expired',
+        'amount_mismatch' => 'the amount paid is not the order total',
+        'currency_mismatch' => 'the currency paid is not the order currency',
+        'merchant_mismatch' => 'the payment names a different merchant account',
+        'reserved_order_not_payable' => 'the reserved order it was for is no longer open',
+    ][$code] ?? 'it could not be matched to the order ('.$code.')';
+    $label = function_exists('notify_payment_label') ? notify_payment_label($provider) : $provider;
+    $body = 'A '.($label !== '' ? $label.' ' : '').'payment of '.money_in($amount, $currency).' for order '.$orderRef.' has been received, but the order was not confirmed: '.$why.'.'
+        ."\n\nIt is waiting in Admin > Payments to review. Check it with the payment provider, then confirm the order or refund the payment. The customer has been told we are checking it.";
+    return owner_alert('payment-review:'.$orderRef.':'.$code, 'Payment to review: order '.$orderRef, $body, '/m/admin/payment-review.php');
+}
+
+/* A customer sent a proof of bank transfer: two people need to check it with the bank. */
+function owner_alert_proof_submitted(string $orderRef, float $amount, string $currency, string $submissionRef = ''): bool
+{
+    $body = 'A customer says they have paid '.money_in($amount, $currency).' by bank transfer for order '.$orderRef.' and has sent a proof of payment.'
+        ."\n\nOne person checks the bank account and marks it verified; a second person applies it. The order ships after that. The order is not cancelled while the proof waits.";
+    return owner_alert('proof:'.$orderRef.':'.$submissionRef, 'Bank transfer proof to check: order '.$orderRef, $body, '/m/admin/manual-payments.php');
+}
+
+/* Proofs that have waited more than a day: one reminder a day while any are waiting. Returns how many are waiting. */
+function owner_alert_proofs_waiting(mysqli $db): int
+{
+    $res = $db->query("SELECT COUNT(*) n,MIN(submitted_at) oldest FROM m_manual_payment_submissions WHERE status IN ('submitted','verified') AND submitted_at < NOW() - INTERVAL 24 HOUR");
+    $row = $res ? $res->fetch_assoc() : null;
+    $count = (int)($row['n'] ?? 0);
+    if ($count < 1) return 0;
+    $body = $count.' proof'.($count === 1 ? '' : 's').' of payment '.($count === 1 ? 'has' : 'have').' waited more than 24 hours. The oldest was sent on '.substr((string)$row['oldest'], 0, 16).' UTC.'
+        ."\n\nThese customers say they have paid and are waiting for their orders. Open Admin > Manual payments: one person verifies each transfer with the bank, a second person applies it.";
+    owner_alert('proofs-waiting:'.gmdate('Y-m-d'), 'Payment proofs waiting more than 24 hours: '.$count, $body, '/m/admin/manual-payments.php');
+    return $count;
+}
+
+/* The "New order alerts" switch (Admin > Switches). On unless it has been turned off. */
+function owner_new_order_alerts_on(): bool
+{
+    return !function_exists('ops_value') || ops_value('NEW_ORDER_ALERTS') !== '0';
+}
+
+/* A short "new paid order" email, once per order: the order number, the amount and a link to the order in admin. */
+function owner_alert_new_order(string $orderRef, float $amount, string $currency): bool
+{
+    if ($orderRef === '' || !owner_new_order_alerts_on()) return false;
+    return owner_alert('new-order:'.$orderRef, 'New paid order '.$orderRef.': '.money_in($amount, $currency),
+        'Order '.$orderRef.' is paid: '.money_in($amount, $currency).'. It is ready to pick, pack and ship.', '/m/admin/orders.php?q='.rawurlencode($orderRef));
+}
+
+/* The safety net for the alert above: any order paid in the last six hours that has not been announced yet, whichever
+   way it was paid (card, bank transfer, a proof applied by staff, a Smartship renewal, earnings). */
+function notify_scan_new_orders(mysqli $db): int
+{
+    if (!owner_new_order_alerts_on()) return 0;
+    $sent = 0;
+    $res = $db->query("SELECT ref,total,currency FROM m_orders WHERE payment_status='captured' AND paid_at>=NOW()-INTERVAL 6 HOUR ORDER BY id LIMIT 200");
+    if (!$res) return 0;
+    while ($row = $res->fetch_assoc()) {
+        if (owner_alert_new_order((string)$row['ref'], (float)$row['total'], (string)($row['currency'] ?: 'USD'))) $sent++;
+    }
+    return $sent;
+}
+
+/* ---------- is the scheduler running? ---------- */
+
+/* Minutes without a finished scheduler run before it counts as stopped. The scheduler runs every 15 minutes. */
+const SCHEDULER_LATE_MINUTES = 45;
+
+/*
+ * When the scheduled jobs last ran (m_cron_runs; a run that was skipped because another was in progress does not
+ * count). The scheduler releases unpaid stock holds, expires bank-transfer reservations and sends queued email, so
+ * when it stops the shop slowly reads "Sold out" and nobody is told (go-live audit 2026-11-12, #66 and #120).
+ * ['state' => ok|late|never|unknown, 'last_run_at' => 'Y-m-d H:i:s' (UTC) or '', 'minutes_ago' => int|null]
+ */
+function scheduler_status(?mysqli $db): array
+{
+    $unknown = ['state' => 'unknown', 'last_run_at' => '', 'minutes_ago' => null];
+    if (!$db) return $unknown;
+    try {
+        $res = $db->query("SELECT MAX(finished_at) last_run,TIMESTAMPDIFF(MINUTE,MAX(finished_at),NOW()) mins FROM m_cron_runs WHERE status IN ('ok','failed')");
+        if (!$res) return $unknown;
+        $row = $res->fetch_assoc();
+        if (!$row || $row['last_run'] === null) return ['state' => 'never', 'last_run_at' => '', 'minutes_ago' => null];
+        $mins = max(0, (int)$row['mins']);
+        return ['state' => $mins > SCHEDULER_LATE_MINUTES ? 'late' : 'ok', 'last_run_at' => (string)$row['last_run'], 'minutes_ago' => $mins];
+    } catch (Throwable $error) {
+        return $unknown;
+    }
+}
+
+/* "12 minutes ago", "3 hours ago", "2 days ago". */
+function scheduler_ago(int $minutes): string
+{
+    if ($minutes < 1) return 'less than a minute ago';
+    if ($minutes < 120) return $minutes.' minute'.($minutes === 1 ? '' : 's').' ago';
+    if ($minutes < 2880) return intdiv($minutes, 60).' hours ago';
+    return intdiv($minutes, 1440).' days ago';
+}
+
+/* The Launch checklist row, as [label, ok, note]. */
+function scheduler_launch_row(?mysqli $db): array
+{
+    $s = scheduler_status($db);
+    $fix = ' Keep CRON_IN_CONTAINER=1 on the server (or add a Railway cron that runs "php m/cron.php" every 15 minutes), then check Admin > Scheduled jobs.';
+    if ($s['state'] === 'ok') $note = 'Last ran '.scheduler_ago((int)$s['minutes_ago']).' ('.$s['last_run_at'].' UTC). It releases unpaid stock holds, closes unpaid bank-transfer orders and sends queued email.';
+    elseif ($s['state'] === 'late') $note = 'Last ran '.scheduler_ago((int)$s['minutes_ago']).' ('.$s['last_run_at'].' UTC). It has stopped: unpaid holds are not being released and queued email is not going out.'.$fix;
+    elseif ($s['state'] === 'never') $note = 'It has not run yet. Until it does, unpaid holds are never released and queued email is not sent.'.$fix;
+    else $note = 'Could not read the run history (m_cron_runs). Run the database migrations.';
+    return ['The scheduler has run in the last '.SCHEDULER_LATE_MINUTES.' minutes', $s['state'] === 'ok', $note];
+}
+
+/* Tell the owner, once, when the scheduler has stopped. Called from pages that are opened whether or not it runs
+   (health.php, checkout): the scheduler cannot report its own silence. "Once" is per stoppage: the key is the time of
+   the last run, so a scheduler that starts again and stops again is reported again. A scheduler that has never run is
+   reported once holds are overdue, not on a fresh install that has simply not reached its first run. */
+function scheduler_watch(?mysqli $db): array
+{
+    $s = scheduler_status($db);
+    try {
+        if ($s['state'] === 'late') {
+            owner_alert('scheduler-stopped:'.$s['last_run_at'], 'The scheduler has stopped',
+                'The scheduled jobs last ran '.scheduler_ago((int)$s['minutes_ago']).' ('.$s['last_run_at'].' UTC). They should run every 15 minutes.'
+                ."\n\nWhile they are stopped, stock held for unpaid checkouts is not released (products drift to Sold out), unpaid bank-transfer orders are not closed and queued email is not sent."
+                ."\n\nKeep CRON_IN_CONTAINER=1 on the server, or add a Railway cron that runs \"php m/cron.php\" every 15 minutes. Admin > Scheduled jobs shows each run and can run them now.", '/m/admin/scheduled-jobs.php');
+        } elseif ($s['state'] === 'never' && $db) {
+            $res = $db->query("SELECT COUNT(*) FROM m_payment_intents WHERE status IN ('initiating','awaiting_capture','awaiting_transfer') AND expires_at < NOW() - INTERVAL ".SCHEDULER_LATE_MINUTES." MINUTE");
+            if ($res && (int)($res->fetch_row()[0] ?? 0) > 0) {
+                owner_alert('scheduler-stopped:never', 'The scheduler has never run',
+                    'Unpaid checkouts are past their hold time and nothing has released their stock, because the scheduled jobs have never run on this site.'
+                    ."\n\nKeep CRON_IN_CONTAINER=1 on the server, or add a Railway cron that runs \"php m/cron.php\" every 15 minutes. Admin > Scheduled jobs can run them now.", '/m/admin/scheduled-jobs.php');
+            }
+        }
+    } catch (Throwable $error) { /* watching never breaks the page that asked */ }
+    return $s;
 }
 
 /* ---------- scans (run from the scheduler, after commit) ---------- */
@@ -282,7 +479,7 @@ function notify_scan_statements(mysqli $db): int
         $country = notify_partner_country((string)$row['participant_id']);
         $points = (float)$row['gross_points'];
         $paragraphs = [
-            notify_fill('Your statement for the week ending {week} is posted.', ['week' => substr((string)$row['week_ends_at'], 0, 10)]),
+            notify_fill('Your statement for the week ending {week} is posted.', ['week' => comp_week_day((string)$row['week_ends_at'], true)]),
             notify_fill('It shows {points} points, which is {amount} at your country rate. Amounts held for the return period are shown on the statement.', ['points' => rtrim(rtrim(number_format($points, 2), '0'), '.'), 'amount' => notify_partner_money($country, $points)]),
         ];
         if (notify_send((string)$contact['canonical_email'], (string)$contact['display_name'], 'account_statement_posted', 'Your Upward statement is posted',
@@ -377,7 +574,7 @@ function notify_scan_team_orders(mysqli $db): int
 /* Everything above, each isolated. Called from m/cron.d/50-notifications.php. */
 function notify_run_scans(mysqli $db, array &$log): void
 {
-    foreach (['refunds', 'statements', 'payouts', 'ranks', 'team_joins', 'team_orders'] as $scan) {
+    foreach (['refunds', 'statements', 'payouts', 'ranks', 'team_joins', 'team_orders', 'new_orders'] as $scan) {
         try {
             $count = ('notify_scan_'.$scan)($db);
             $log[] = 'Notifications '.$scan.': '.$count.' queued';

@@ -83,7 +83,8 @@ if ($csv === 'weeks') {
 if ($csv === 'period') {
     if (!$period) { http_response_code(404); exit('Week not found.'); }
     $rows = [];
-    foreach (commission_report_period($db, $periodRef) as $r) $rows[] = [$periodRef, $r['participant_id'], $r['display_name'], $r['bonus_type'], (int)$r['lines_count'],
+    $namesInFile = admin_operator_role() !== 'viewer';   /* the read-only viewer's download carries member IDs, not names (audit 2026-11-12, #112) */
+    foreach (commission_report_period($db, $periodRef) as $r) $rows[] = [$periodRef, $r['participant_id'], $namesInFile ? $r['display_name'] : '', $r['bonus_type'], (int)$r['lines_count'],
         number_format((float)$r['base'], 2, '.', ''), number_format((float)$r['gross'], 2, '.', ''), number_format((float)$r['reversed'], 2, '.', ''), $r['status']];
     commission_report_csv('upward-commission-'.$periodRef, ['period_ref', 'member_id', 'member_name', 'stream', 'lines', 'base_points', 'paid_points', 'clawed_back_points', 'status'], $rows);
 }

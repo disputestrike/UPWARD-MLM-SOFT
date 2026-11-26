@@ -44,13 +44,33 @@ function totp_code(string $secret, ?int $timestamp=null): string {
   return str_pad((string)($number % 1000000), 6, '0', STR_PAD_LEFT);
 }
 
-function totp_verify(string $secret, string $candidate): bool {
+/* The 30-second time step whose code matches, or null. The step lets a sign-in remember which code it accepted, so
+   the same code cannot be used a second time while it is still valid (go-live audit 2026-11-12, #116). */
+function totp_verify_step(string $secret, string $candidate, ?int $now = null): ?int {
   $candidate = preg_replace('/\D/', '', $candidate);
-  if (strlen($candidate) !== 6) return false;
+  if (strlen($candidate) !== 6) return null;
+  $now = $now ?? time();
   foreach ([-30, 0, 30] as $offset) {
-    if (hash_equals(totp_code($secret, time() + $offset), $candidate)) return true;
+    $code = totp_code($secret, $now + $offset);
+    if ($code !== '' && hash_equals($code, $candidate)) return intdiv($now + $offset, 30);
   }
-  return false;
+  return null;
+}
+
+function totp_verify(string $secret, string $candidate): bool {
+  return totp_verify_step($secret, $candidate) !== null;
+}
+
+/* A secret as an operator may paste it (spaces, dashes, lower case) in its stored form, or '' when it is not a usable
+   base32 secret (at least 80 bits). */
+function totp_secret_normalize(string $secret): string {
+  $secret = strtoupper(preg_replace('/[\s=-]/', '', $secret));
+  return preg_match('/^[A-Z2-7]{16,128}$/', $secret) ? $secret : '';
+}
+
+/* The otpauth:// link an authenticator app reads (typed in, or shown as a QR code by any QR tool). */
+function totp_setup_uri(string $secret, string $account, string $issuer = 'Upward Admin'): string {
+  return 'otpauth://totp/'.rawurlencode($issuer.':'.$account).'?secret='.rawurlencode($secret).'&issuer='.rawurlencode($issuer).'&algorithm=SHA1&digits=6&period=30';
 }
 
 function totp_secret_encrypt(string $secret): string {

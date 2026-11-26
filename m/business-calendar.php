@@ -53,7 +53,7 @@ echo backoffice_styles();
           </tbody></table>
       <?php endforeach; ?>
       </div>
-      <div class="bo-legend"><span><i style="background:#fbefe9"></i>Current cycle</span><span><i style="background:#e3f1e8"></i>Smartship</span><span><i style="outline:2px solid var(--ink)"></i>Today</span></div>
+      <div class="bo-legend"><span><i style="background:#fbefe9"></i>Current cycle</span><span><i style="background:var(--bone2)"></i>Smartship</span><span><i style="outline:2px solid var(--ink)"></i>Today</span></div>
     </section>
   <?php endif; ?>
 </div></main>

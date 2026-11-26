@@ -1,4 +1,4 @@
-FROM php:8.4-apache
+FROM php:8.5-apache
 
 # --- PHP extensions the app needs (mysqli for the DB layer, gd for image uploads, etc.) ---
 RUN set -eux; \

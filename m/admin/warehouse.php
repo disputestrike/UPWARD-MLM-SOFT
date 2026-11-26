@@ -13,6 +13,10 @@ $role = admin_operator_role();
 $scope = $role === 'stockist'
     ? admin_operator_warehouse_scope()
     : substr(trim((string)($_POST['warehouse_scope'] ?? $_GET['warehouse_scope'] ?? '')), 0, 80);
+/* A stockist is an outside depot partner: this page shows them, and lets them work on, only the orders already routed
+   to their own depot. Routing an order to a depot is a fulfilment or admin step (go-live audit 2026-11-12, #43). */
+$depotOnly = $role === 'stockist';
+if ($depotOnly && $scope === '') { http_response_code(403); header('Content-Type: text/plain; charset=utf-8'); exit('No depot is set for this stockist sign-in. An admin sets it in Admin > Admin users.'); }
 $actions = ['assign','pick','pack','label','ship','deliver','return','issue_pickup','redeem_pickup'];
 $msg = '';
 $error = '';
@@ -35,6 +39,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if (!in_array($act, $actions, true)) {
             $result = ['ok' => false, 'message' => 'Choose a valid action.'];
+        } elseif ($depotOnly && !hash_equals($scope, $location)) {
+            $result = ['ok' => false, 'message' => 'This order is not routed to your depot. A fulfilment or admin operator routes orders to a depot.'];
         } elseif (str_starts_with($location, 'stockist:') && $act !== 'assign') {
             $result = ['ok' => false, 'message' => 'This order is collected from a stockist. The stockist hands it over in the stockist panel with the buyer\'s code.'];
         } elseif ($act === 'issue_pickup') {
@@ -51,7 +57,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $sql = 'SELECT ref,email,status,payment_status,fulfillment_location,fulfillment_stage,carrier,tracking_number,created_at FROM m_orders';
 $rows = [];
 if ($scope !== '') {
-    $stmt = $db->prepare($sql." WHERE fulfillment_location=? OR fulfillment_location='' ORDER BY id DESC LIMIT 200");
+    /* fulfilment and admin see the chosen warehouse's orders and the ones not routed yet; a stockist sees its own depot's */
+    $stmt = $db->prepare($sql.($depotOnly ? ' WHERE fulfillment_location=?' : " WHERE fulfillment_location=? OR fulfillment_location=''").' ORDER BY id DESC LIMIT 200');
     if ($stmt) {
         $stmt->bind_param('s', $scope);
         if ($stmt->execute()) $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -93,7 +100,7 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
             <?= esc($location ?: 'Unassigned') ?>
           <?php endif; ?>
         </td>
-        <td><?= a_pill($row['fulfillment_stage']) ?></td>
+        <td><?= a_pill(fulfillment_effective_stage((string)$row['fulfillment_stage'], (string)$row['status'])) ?></td><?php /* an order shipped or delivered from the Orders page shows as that here too */ ?>
         <td><?= esc(trim($row['carrier'].' '.$row['tracking_number'])) ?></td>
       </tr>
     <?php endforeach; ?>

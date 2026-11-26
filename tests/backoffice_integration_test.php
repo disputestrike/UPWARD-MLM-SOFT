@@ -31,6 +31,11 @@ $db = db();
 /* These totals are list prices without delivery zones; zones are tested in switches_shipping_integration_test.php. */
 @$db->query("UPDATE m_shipping_zones SET active=0");
 if (!$db) { fwrite(STDERR, "FAIL - integration database unavailable\n"); exit(1); }
+/* these checks exercise the engine with US fixtures; the country rule (no PV outside Brand Partner program countries) is
+   tested in country_program_integration_test.php, so the US runs the program for the length of this test */
+$programBefore = (int)(($r = $db->query("SELECT brand_partner_program FROM m_countries WHERE country_code='US'")) ? ($r->fetch_row()[0] ?? 0) : 0);
+$db->query("UPDATE m_countries SET brand_partner_program=1 WHERE country_code='US'");
+if (function_exists('countries_all')) countries_all(false, true);
 $failures = 0;
 $passes = 0;
 function bot_check(string $name, bool $condition, string $detail = ''): void
@@ -629,5 +634,6 @@ try {
     bot_check('cleanup completed', false, $e->getMessage());
 }
 @unlink(sys_get_temp_dir().DIRECTORY_SEPARATOR.'backoffice-page-harness-'.getmypid().'.php');
+$db->query("UPDATE m_countries SET brand_partner_program={$programBefore} WHERE country_code='US'");
 echo $failures === 0 ? "\nBACKOFFICE INTEGRATION PASS ({$passes} checks)\n" : "\n{$failures} BACKOFFICE INTEGRATION FAILURE(S) ({$passes} passed)\n";
 exit($failures === 0 ? 0 : 1);

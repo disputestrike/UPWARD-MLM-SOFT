@@ -5,6 +5,12 @@ require_once __DIR__.'/inc/orders.php';
 require_login('/m/account.php');
 $cu = current_user();
 $ref = $_GET['ref'] ?? '';
+/* A reorder changes the bag and switches Smartship back on for lines that had it, so the link takes the session token
+   (go-live audit 2026-11-12, #114). Without it nothing changes and the customer lands on the order, whose button has it. */
+if (!csrf_ok((string)($_GET['t'] ?? ''))) {
+  header('Location: '.(is_string($ref) && preg_match('/^[A-Za-z0-9-]{4,24}$/', $ref) ? '/m/order.php?ref='.rawurlencode($ref) : '/m/account.php'));
+  exit;
+}
 
 $l = orders_db(); $order = null;
 if ($ref && $l) {
@@ -12,7 +18,7 @@ if ($ref && $l) {
   mysqli_stmt_bind_param($st, 's', $ref); mysqli_stmt_execute($st);
   $order = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
 }
-$own = $order && ((string)$order['user_id'] === (string)($cu['user_id'] ?? '') || strcasecmp((string)$order['email'], (string)($cu['email'] ?? '')) === 0);
+$own = $order && (((string)$order['user_id'] !== '' && (string)$order['user_id'] === (string)($cu['user_id'] ?? '')) || (strcasecmp((string)$order['email'], (string)($cu['email'] ?? '')) === 0 && customer_email_verified((string)($cu['email'] ?? ''))));
 if ($own) {
   $q = mysqli_query($l, "select product_id,qty,is_sub from m_order_items where order_id=".(int)$order['id']);
   while ($r = mysqli_fetch_assoc($q)) {

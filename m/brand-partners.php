@@ -1,0 +1,58 @@
+<?php
+/* The public Brand Partner page: what the program is, how a partner earns in plain words, how to join, and the
+   two documents that matter (the agreement and the income disclosure). No earnings figures are quoted here;
+   the income disclosure page is the only place figures appear, and only once a statement is published. */
+$ACTIVE = 'business';
+$PTITLE = 'Become a Brand Partner';
+$PDESC = 'How the Upward Brand Partner program works: what you sell, how you earn, how to join, and where the agreement and income disclosure live.';
+require_once __DIR__.'/inc/lib.php';
+if (!mlm_shown()) {
+    /* the site shows no MLM outside program countries (owner 2026-10-19): a retail visitor is sent to the shop */
+    header('X-Robots-Tag: noindex');
+    header('Location: /m/shop.php', true, 302);
+    exit;
+}
+require_once __DIR__.'/inc/header.php';
+require_once __DIR__.'/inc/content.php';
+$n = brand_numbers();
+$plan = content_page('compensation-plan');
+$mb = money_back_days();
+?>
+<div class="pagehead<?= people_photo('partners') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Brand Partners</div><h1>Share what you take. Get paid for it.</h1>
+  <p class="pagehead-lead">Upward does not buy celebrities or ads. <?= $n['partners'] >= 100 ? number_format($n['partners']).' Brand Partners' : 'Brand Partners' ?> who use the products recommend them to the people around them, and earn when those people buy.</p>
+  <div class="mk-acts" style="margin-top:16px"><a class="btn" href="#join">How to join</a><a class="btn btn-out" href="/m/business-login.php">Already a partner? Sign in</a></div></div>
+  <?= people_photo_html('partners', 'A Brand Partner on a call at a cafe') ?></div></div>
+
+<section><div class="wrap story-wrap">
+  <p class="eyebrow">How it works</p>
+  <h2 class="h2">Three ways a Brand Partner earns</h2>
+  <div class="story-cols" style="margin-top:18px">
+    <div class="story-col"><h3>1. Retail profit</h3><p>You buy at the partner price and sell at the retail price, or your customers order through your link and the difference is credited to you.</p></div>
+    <div class="story-col"><h3>2. Team volume</h3><p>Every product carries a points value (PV). When the people you introduce, and the people they introduce, buy products, their volume counts toward your team commissions. Statements are issued weekly and every line of them can be audited in your Business Center.</p></div>
+    <div class="story-col"><h3>3. Ranks</h3><p>Ranks are earned on your own and your team's volume. A higher rank unlocks a larger share of the plan. No rank is bought, and nobody is paid for recruiting alone: money moves only when products are sold.</p></div>
+  </div>
+  <?php if ($plan): ?><p style="margin-top:18px">The complete plan, with the percentages and the qualification rules, is in the <a href="/m/page.php?slug=compensation-plan">compensation plan</a>.</p><?php endif; ?>
+</div></section>
+
+<section class="story-band"><div class="wrap story-wrap">
+  <p class="eyebrow">What you need to know first</p>
+  <h2 class="h2">Said plainly</h2>
+  <ul class="bp-plain">
+    <li><b>This is a business, not a salary.</b> Most people who join earn little or nothing; what you earn depends on what is sold. Our <a href="/m/income-disclosure.php">income disclosure</a> is the only place we publish figures, and it is published as soon as we have a full period of data.</li>
+    <li><b>You never have to buy to stay active.</b> Product purchases are never required to earn commissions on what your customers buy.</li>
+    <li><b>Customers can send it back.</b> <?= $mb > 0 ? 'Every customer has '.$mb.' days to return a product for a refund; commissions on a refunded order are reversed.' : 'Commissions on a refunded order are reversed.' ?></li>
+    <li><b>Claims are limited to the label.</b> Partners describe products with the words on the label and this site; nothing about diseases, cures or guaranteed results. That protects you as much as it protects customers.</li>
+    <li><b>The agreement is short and public.</b> You read and accept the <a href="/m/legal.php?doc=partner-agreement">Brand Partner Agreement</a> once, in your Business Center, before your first commission.</li>
+  </ul>
+</div></section>
+
+<section id="join"><div class="wrap story-wrap">
+  <p class="eyebrow">How to join</p>
+  <h2 class="h2">Two ways in</h2>
+  <div class="story-cols" style="grid-template-columns:1fr 1fr;margin-top:18px">
+    <div class="story-col"><h3>Someone introduced you</h3><p>Ask the Brand Partner who told you about Upward to enroll you from their Business Center. You get an activation email, set your password, choose your starter pack and you are placed in their team.</p></div>
+    <div class="story-col"><h3>You found us on your own</h3><p><a href="/m/contact.php?topic=partner">Tell us where you are</a> and we connect you with a Brand Partner in your area, or enroll you directly. There is no fee to apply.</p></div>
+  </div>
+  <div class="mk-acts" style="margin-top:22px"><a class="btn" href="/m/contact.php?topic=partner">Ask to join</a><a class="btn btn-out" href="/m/business-claim.php">Already enrolled? Set up your access</a></div>
+</div></section>
+<?php require_once __DIR__.'/inc/footer.php'; ?>

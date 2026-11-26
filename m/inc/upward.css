@@ -1,0 +1,1067 @@
+/* ============================================================================
+   upward.css: the design layer (2026-10-14). Seed's canvas, type and spacing; UMZU's buying mechanics; Upward's
+   label-first content. Loads last and wins. Rules: one light grotesk (DM Sans), headlines never bold, linen canvas,
+   charcoal as the only deep colour (bands, buttons), gold marks but never fills, never two dark bands in a row.
+   ============================================================================ */
+:root{
+  --sans:"DM Sans",system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;
+  --mono:"DM Mono",ui-monospace,Menlo,Consolas,monospace;
+  --font:var(--sans); --font-display:var(--sans);
+  --canvas:#fbf9f4; --paper:#ffffff; --bone:#f3ebdc; --bone2:#ece2cc; --ink:#1c1a16; --muted:#5f584d; --line:#e6dfd1;
+  --gold:#b8862b; --gold-d:#8a6420; --t-gold:#f0dfb6; --forest:#1c1a16; --forest-d:#2a2622; --link:#8a6420;
+  --band-ink:#f3ebdc; --band-muted:#c8bca3; --radius:16px; --pill:999px;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--canvas);color:var(--ink);font-size:17px;line-height:1.55;font-weight:400;-webkit-font-smoothing:antialiased;letter-spacing:0}
+.wrap{max-width:1232px;padding:0 16px}
+@media(min-width:720px){.wrap{padding:0 24px}}
+
+/* ---- type: one face, light headlines, mono labels */
+h1:not(#_),h2:not(#_),h3:not(#_),h4:not(#_),.h2:not(#_){font-family:var(--sans);font-weight:400;letter-spacing:-.02em;line-height:1.1}
+h3:not(#_),h4:not(#_){font-weight:500;letter-spacing:-.01em;line-height:1.2}
+.h2,h2{font-size:clamp(1.7rem,3.2vw,2.25rem)}
+.eyebrow:not(#_),.sub:not(#_),.clab,.blog-cat,.scard-goal,.flag-call span,.expect-steps em,.pd-pick,.band-head .eyebrow,.learn-meta,.content-meta,.mk-sec-head a,.feat-card .eyebrow,.pd-facts-head .eyebrow,.post-side .eyebrow,.pd-pack .eyebrow{font-family:var(--mono);font-weight:500;font-size:.74rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d)}
+.lead,.pagehead-lead,.band-sub,.hero-lead,.flag-sub{font-weight:400;color:var(--muted)}
+b,strong{font-weight:600}
+a{color:inherit}
+
+/* ---- controls: pills; the second action is a text link with an arrow */
+.btn:not(#_){font-family:var(--sans);font-weight:500;font-size:.98rem;letter-spacing:0;border:1px solid var(--ink);background:var(--ink);color:var(--canvas);padding:.85rem 1.45rem;border-radius:var(--pill);line-height:1.1;transition:background .2s,color .2s,border-color .2s,transform .2s}
+.btn:not(#_):hover{background:#2a2622;border-color:#2a2622;color:var(--canvas)}
+.btn-out:not(#_),.btn-ghost:not(#_){background:transparent;color:var(--ink);border-color:var(--ink)}
+.btn-out:not(#_):hover,.btn-ghost:not(#_):hover{background:var(--ink);color:var(--canvas)}
+.btn-gold:not(#_),.btn-wt:not(#_){background:var(--bone);border-color:var(--bone);color:var(--ink)}
+.btn-gold:not(#_):hover,.btn-wt:not(#_):hover{background:#fff;border-color:#fff;color:var(--ink)}
+.band-dark .btn-ghost:not(#_),.band-flag .btn-ghost:not(#_),.band-story .btn-ghost:not(#_){color:var(--band-ink);border-color:rgba(243,235,220,.5)}
+.band-dark .btn-ghost:not(#_):hover,.band-flag .btn-ghost:not(#_):hover,.band-story .btn-ghost:not(#_):hover{background:var(--bone);color:var(--ink);border-color:var(--bone)}
+.btn-clay:not(#_),.btn-coral:not(#_){background:var(--ink);border-color:var(--ink)}
+.textlink,.hero-link,.mk-sec-head a,.feat-more,.post-bottle-more,.footer-start{font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px;text-decoration-color:rgba(28,26,22,.35)}
+.textlink:hover,.hero-link:hover,.mk-sec-head a:hover{text-decoration-color:var(--ink)}
+input,select,textarea,button{font-family:var(--sans)}
+
+/* ---- the top strip: one line, centred */
+.mk-strip{background:var(--ink);color:var(--band-ink);font-size:.86rem}
+.mk-strip-in{min-height:36px;padding:4px 0;gap:18px;justify-content:center}
+.mk-strip-end{margin-left:0}
+.mk-pill{background:transparent;border:1px solid rgba(243,235,220,.35);color:var(--band-ink);border-radius:var(--pill);padding:3px 12px 3px 8px;font-weight:500;font-size:.82rem}
+.mk-pill:hover{background:var(--bone);color:var(--ink)}
+.mk-strip-quiz{font-weight:500;color:var(--band-ink);text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(243,235,220,.4)}
+.mk-strip-quiz:hover{text-decoration-color:var(--band-ink)}
+.mk-strip-link,.mk-ship,.mk-who,.mk-tag{font-weight:500;color:var(--band-ink)}
+@media(max-width:720px){.mk-strip-quiz,.mk-strip-link,.mk-strip-end .mk-ship{display:none}}
+
+/* ---- the header: 56px, sticky, linen */
+.uh{position:sticky;top:0;z-index:60;background:rgba(251,249,244,.92);backdrop-filter:saturate(1.2) blur(10px);-webkit-backdrop-filter:saturate(1.2) blur(10px);border-bottom:1px solid var(--line)}
+.uh-bar{display:flex;align-items:center;gap:18px;height:60px}
+.uh-logo.logo{gap:8px;font-size:1.2rem}
+.uh-logo .sunburst{width:26px;height:26px;color:var(--gold)}
+.uh-logo .wordmark{font-weight:600;font-size:1.22rem;letter-spacing:-.01em;line-height:1;color:var(--ink)}
+.uh-logo .wordmark small{font-family:var(--mono);font-weight:500;font-size:.52rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-d);margin-top:3px}
+.uh-nav{display:flex;align-items:center;gap:4px;margin-left:12px}
+.uh-nav>a,.uh-item>a{display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:var(--pill);font-weight:500;font-size:.95rem;color:var(--ink)}
+.uh-nav>a:hover,.uh-item>a:hover,.uh-nav>a.on,.uh-item>a.on{background:var(--bone)}
+.uh-item{position:relative}
+.uh-mega{position:absolute;left:0;top:44px;width:720px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 24px;display:none;grid-template-columns:1.1fr 1fr 1fr;gap:22px;box-shadow:0 24px 60px -30px rgba(28,26,22,.35)}
+.uh-item:hover .uh-mega,.uh-item:focus-within .uh-mega{display:grid}
+.uh-mega::before{content:"";position:absolute;left:0;right:0;top:-14px;height:14px}
+.uh-mega-h{display:block;font-family:var(--mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d);margin-bottom:8px}
+.uh-mega a{display:block;padding:5px 0;font-size:.95rem;color:var(--ink)}
+.uh-mega a:hover{color:var(--gold-d)}
+.uh-mega a small{display:block;color:var(--muted);font-size:.78rem;margin-top:-1px}
+.uh-right{margin-left:auto;display:flex;align-items:center;gap:6px}
+.uh-ic{width:40px;height:40px;border:0;background:transparent;border-radius:50%;display:grid;place-items:center;color:var(--ink);cursor:pointer}
+.uh-ic:hover{background:var(--bone)}
+.uh-acct{display:inline-flex;align-items:center;height:36px;padding:0 10px;border-radius:var(--pill);font-weight:500;font-size:.95rem}
+.uh-acct:hover{background:var(--bone)}
+.uh-start.btn:not(#_){padding:.6rem 1.1rem;font-size:.92rem;margin-left:4px}
+.uh-cart{position:relative;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;color:var(--ink)}
+.uh-cart:hover{background:var(--bone)}
+.uh-cart b{position:absolute;top:2px;right:0;min-width:18px;height:18px;border-radius:999px;background:var(--ink);color:var(--canvas);font-size:.68rem;font-weight:600;display:grid;place-items:center;padding:0 5px}
+.uh-cart b:empty,.uh-cart b[data-zero]{display:none}
+.uh-menu{display:none;width:40px;height:40px;border:0;background:transparent;border-radius:50%;place-items:center;color:var(--ink);cursor:pointer}
+.uh-search{border-top:1px solid var(--line);background:#fff}
+.uh-search .mk-search{display:flex;align-items:center;gap:8px;height:60px;border:0;border-radius:0;background:transparent;padding:0 24px;position:relative;max-width:1232px;margin:0 auto}
+.uh-search .mk-search input{flex:1;border:0;outline:0;font:inherit;font-size:1.05rem;background:transparent;color:var(--ink);height:44px}
+.uh-search .mk-search button{border:0;background:transparent;color:var(--ink);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.mk-suggest{top:52px;left:24px;right:24px}
+.uh-panel{border-top:1px solid var(--line);background:#fff;padding:14px 16px 20px;display:grid;gap:2px}
+.uh-panel a{display:block;padding:11px 8px;border-bottom:1px solid var(--line);font-size:1.05rem;font-weight:500}
+.uh-panel a:last-child{border:0}
+.uh-panel .uh-panel-h{font-family:var(--mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d);margin:12px 8px 2px}
+@media(max-width:980px){.uh-nav,.uh-acct{display:none}.uh-menu{display:grid}.uh-bar{height:56px;gap:8px}.uh-start.btn:not(#_){padding:.55rem .9rem;font-size:.86rem}}
+@media(max-width:380px){.uh-start{display:none}}
+
+/* ---- the trust strip under the header (UMZU) */
+.mk-trust{background:var(--canvas);border-bottom:1px solid var(--line)}
+.mk-trust-in{gap:6px 28px;padding:10px 0;font-size:.84rem;font-weight:500;color:var(--muted)}
+.mk-trust-in b{color:var(--ink);font-weight:600}
+.mk-trust-in svg{color:var(--gold-d)}
+
+/* ---- surfaces and bands */
+.pagehead{background:var(--canvas);border-bottom:0;padding:56px 0 30px}
+.pagehead h1{font-size:clamp(2.1rem,4.4vw,3rem)}
+.pagehead .crumb,.crumb{font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.mk-home section.band{padding:96px 0}
+.band-white,.band-cream,.band-sandgrad,.band-creamgrad,.band-gold,.band-promise{background:var(--canvas)!important;color:var(--ink);background-image:none!important}
+.band-gold.has-texture{background-image:none!important}
+.band-dark,.band-flag,.band-story{background:var(--ink)!important;color:var(--band-ink);background-image:none!important}
+.band-dark h2,.band-flag h2,.band-story h2{color:#fff}
+.band-head{text-align:left;max-width:720px;margin:0 0 36px}
+.band-head.centre{text-align:center;margin:0 auto 36px}
+.band-head h2{font-size:clamp(1.9rem,3.6vw,2.6rem);margin:6px 0 10px}
+.band-head .band-sub{font-size:1.08rem}
+.band-cta{margin-top:34px}
+.band-gold h2,.band-gold .band-sub,.band-gold .eyebrow{color:inherit}
+.band-gold .band-head h2{font-size:clamp(2rem,4.2vw,3rem);max-width:16ch}
+.band-gold .band-head{max-width:900px;text-align:left;margin-left:0}
+.band-gold .band-head.centre{text-align:left;margin:0 0 36px}
+.band-gold .band-sub{color:var(--muted)}
+.band-gold .btn-wt:not(#_){background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+.dose-card{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);box-shadow:none}
+.dose-card em{font-family:var(--mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d);font-style:normal}
+.dose-card b{font-weight:400;font-size:2rem;letter-spacing:-.02em}
+.dose-card span,.dose-card small{color:var(--muted)}
+.dose-dots button{background:var(--line)}.dose-dots button.on{background:var(--ink)}
+.nums-row b{font-weight:400;font-family:var(--sans);letter-spacing:-.02em}
+.nums-row span{font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.simple-tile{background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
+.simple-tile b{font-weight:500;font-size:1.15rem}
+.mk-notice{background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
+.mk-fine{color:var(--muted);font-size:.8rem}
+.reveal{opacity:1;transform:none}
+
+/* ---- hero: copy left, photo bleeding right, one bottle at a time */
+.band-hero{background:var(--canvas)!important;padding:0!important}
+.hero-grid{display:grid;grid-template-columns:1.05fr 1fr;min-height:620px;align-items:stretch}
+.hero-copy{order:1;padding:64px 56px 64px max(24px,calc((100% - 1232px)/2 + 24px));display:flex;flex-direction:column;justify-content:center;gap:14px;background:var(--canvas)}
+.hero-photo{order:2;position:relative;min-height:520px}
+.hero-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero-product{order:3;position:absolute;right:max(24px,calc((100% - 1232px)/2 + 24px));bottom:28px;width:min(360px,calc(50% - 48px))}
+.band-hero{position:relative}
+.hero-kicker{font-size:clamp(2.4rem,5vw,3.6rem);font-weight:400;letter-spacing:-.025em;line-height:1.02;color:var(--ink);margin:0 0 6px;max-width:12ch}
+.hero-prod{font-family:var(--mono);font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-d);margin:0 0 6px}
+.hero-prod a{color:var(--ink)}
+.hero-h{font-size:clamp(1.25rem,2vw,1.55rem);font-weight:400;letter-spacing:-.01em;line-height:1.25;color:var(--ink);margin:0 0 6px}
+.hero-h .dag{font-size:.6em}
+.hero-lead{font-size:1.02rem;max-width:46ch;margin:0}
+.hero-sdots{margin:4px 0 0}
+.hero-sdots button{background:var(--line);height:3px;border-radius:2px}
+.hero-sdots button.on{background:var(--ink)}
+.hero-copy .mk-acts{margin-top:10px;align-items:center;gap:18px}
+.hero-copy .btn-out:not(#_){display:none}
+.hero-copy .hero-quiz{display:none}
+.hero-ticks{font-size:.84rem;color:var(--muted);margin-top:8px}
+.hero-ticks li::before{color:var(--gold-d)}
+.hero-card{background:rgba(255,255,255,.92);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 20px 50px -30px rgba(28,26,22,.5)}
+.hero-card-txt b{font-weight:500}
+@media(max-width:980px){.hero-grid{grid-template-columns:1fr;min-height:0}.hero-copy{order:2;padding:34px 16px 44px}.hero-photo{order:1;min-height:52vw}.hero-photo img{position:relative;height:auto;aspect-ratio:4/3}.hero-product{position:static;width:100%;order:3;margin:0 16px 28px;width:calc(100% - 32px)}.hero-kicker{max-width:none}}
+
+/* ---- the line as cards: white on charcoal (Seed's product band) */
+.band-cards{background:var(--ink)!important;color:var(--band-ink)}
+.band-cards .band-head h2{color:#fff}.band-cards .band-sub{color:var(--band-muted)}
+.band-cards .strip-nav button{background:transparent;border-color:rgba(243,235,220,.35);color:var(--band-ink)}
+.band-cards .strip-nav button:hover{background:var(--bone);color:var(--ink);border-color:var(--bone)}
+.scard{border:0;border-radius:18px}
+.scard.is-flag{outline:1px solid var(--gold);outline-offset:0}
+.scard-pic{background:color-mix(in srgb,var(--pc) 9%,#fff)}
+.scard h3{font-weight:500;font-size:1.4rem}
+.scard-badge{background:var(--gold);color:var(--ink);font-family:var(--mono);font-weight:500;letter-spacing:.08em}
+.scard-badge.soon{background:var(--bone);color:var(--ink)}
+.scard-price{font-weight:500}
+.scard-foot .btn-out:not(#_){border-color:var(--line);background:#fff;color:var(--ink)}
+.scard-foot .btn-out:not(#_):hover{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+.band-cards .band-cta .btn:not(#_){background:var(--bone);border-color:var(--bone);color:var(--ink)}
+.band-cards .band-cta .btn-out:not(#_){background:transparent;color:var(--band-ink);border-color:rgba(243,235,220,.45)}
+.band-cards .band-cta .btn-out:not(#_):hover{background:var(--bone);color:var(--ink)}
+
+/* ---- bundle and save, the flagship explained, the tiers */
+.band-duo{background:var(--canvas)!important}
+.duo{background:#fff;border:1px solid var(--line);border-radius:22px}
+.duo-copy h2{font-weight:400}
+.band-flag .flag-pic{background:var(--bone)}
+.flag-copy h2{font-weight:400;letter-spacing:-.02em}
+.flag-call span{color:var(--gold)}
+.flag-stats b{font-weight:400}
+.band-tiers{background:var(--canvas)!important}
+.tiers-list li{border-radius:var(--radius)}
+.tiers-list b{font-family:var(--sans);font-weight:400;color:var(--ink);font-size:1.9rem;letter-spacing:-.02em}
+.tiers-head h2{font-weight:400}
+
+/* ---- shop by goal as tiles (UMZU) and the grid */
+.mk-goaltiles{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.gtile{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center;background:color-mix(in srgb,var(--pc) 10%,#fff);border:1px solid color-mix(in srgb,var(--pc) 18%,var(--line));border-radius:18px;padding:14px 16px;color:var(--ink);transition:transform .2s,box-shadow .2s;min-width:0}
+.gtile:hover{transform:translateY(-3px);box-shadow:0 18px 36px -24px rgba(28,26,22,.45)}
+.gtile img{width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(28,26,22,.18))}
+.gtile span{display:grid;gap:2px;min-width:0}
+.gtile b{font-weight:500;font-size:1.08rem;line-height:1.2}
+.gtile small{color:var(--muted);font-size:.86rem;line-height:1.35}
+.gtile em{font-style:normal;font-size:.84rem;font-weight:500;text-decoration:underline;text-underline-offset:4px;margin-top:4px}
+@media(max-width:980px){.mk-goaltiles{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.mk-goaltiles{grid-template-columns:1fr}}
+.mk-sec-head h2{font-weight:400;font-size:clamp(1.7rem,3vw,2.2rem)}
+.pcard{border-radius:18px;border:1px solid var(--line);background:#fff}
+.pcard .pname h3{font-weight:500;font-size:1.3rem}
+.pcard .pout{color:var(--muted)}
+.pcard .price{font-weight:500}
+.pcard .pov b{font-weight:400;font-size:1.35rem}
+.pcard .pov li{font-weight:500}
+.pcard .add.btn:not(#_){border-radius:var(--pill)}
+
+/* ---- the ingredients people ask about, reviews, story, promise */
+.ask-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
+.ask-card b{font-weight:500}
+.rcard{border-radius:var(--radius);border:1px solid var(--line);background:#fff}
+.mk-story h2{font-weight:400}
+.mk-story img{border-radius:18px}
+.promise-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
+.promise-card b{font-weight:400;color:var(--ink)}
+.promise-ticks li::before{color:var(--gold-d)}
+
+/* ---- the product page: Seed's frame, UMZU's buy box */
+.v2-product-detail{padding:28px 0 40px}
+.mk-crumb{font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pd{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:48px;align-items:start}
+.pd .gal{position:sticky;top:88px;background:var(--bone)!important;border-radius:22px;padding:28px}
+.pd .gal img#galMain{background:transparent;mix-blend-mode:multiply}
+.gal-thumbs button{border-radius:10px!important;background:#fff}
+.v2-product-copy .clab{margin-bottom:8px}
+.v2-product-copy h1{font-size:clamp(1.9rem,3.4vw,2.5rem);font-weight:400;letter-spacing:-.02em;margin:0 0 8px}
+.pd-outcome{font-size:1.15rem;font-weight:400;color:var(--muted);margin:0 0 10px}
+.v2-product-tags span{font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;background:transparent;border:1px solid var(--line);border-radius:var(--pill);padding:4px 10px;color:var(--muted)}
+.v2-product-copy .price{font-weight:400;font-size:1.6rem;letter-spacing:-.01em}
+.pd-perday{color:var(--muted)}
+.pd-claims{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 8px}
+.pd-claims li{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:500;font-size:.9rem;line-height:1.3}
+.pd-claims li::before{content:"\2713";color:var(--gold-d);margin-right:7px;font-weight:600}
+.pd-with{color:var(--muted);font-size:.92rem}
+.pd-lead{color:var(--ink)}
+.buybox{background:#fff;border:1px solid var(--line);border-radius:20px;padding:18px 18px 16px;margin-top:14px}
+.pd-pick{margin:0 0 10px}
+.ladder{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 14px}
+.ladder .rung{position:relative;display:grid;gap:2px;text-align:center;padding:22px 8px 12px;border:1.5px solid var(--line);border-radius:14px;background:#fff;cursor:pointer}
+.ladder .rung.on{border-color:var(--ink);background:var(--canvas)}
+.ladder .rung input{position:absolute;opacity:0;pointer-events:none}
+.ladder .rung .tag{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--canvas);font-family:var(--mono);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:var(--pill);white-space:nowrap}
+.ladder .rung b{font-weight:500;font-size:1.02rem}
+.ladder .rung .days{font-size:.78rem;color:var(--muted)}
+.ladder .rung .rp{font-weight:500;margin-top:4px}
+.ladder .rung .save{display:inline-block;margin:6px auto 0;background:var(--gold);color:var(--ink);font-family:var(--mono);font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:var(--pill)}
+.ladder .rung .save:empty{display:none}
+.popt{display:grid;gap:10px}
+.popt-row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;border:1.5px solid var(--line);border-radius:14px;padding:14px;background:#fff;cursor:pointer}
+.popt-row.popt-best{border-color:var(--ink);background:var(--canvas)}
+.popt-row input{margin-top:4px;accent-color:var(--ink)}
+.popt-main b{display:block;font-weight:500;font-size:1.02rem}
+.popt-why{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font-size:.86rem;color:var(--muted)}
+.popt-why li::before{content:"\2713";color:var(--gold-d);margin-right:6px;font-weight:600}
+.popt-note{font-size:.86rem;color:var(--muted)}
+.popt-price{font-weight:500;font-size:1.05rem;text-align:right}
+.popt-price .was{display:block;font-weight:400;color:var(--muted);text-decoration:line-through;font-size:.84rem}
+.buybox .btn:not(#_),#addBtn:not(#_){width:100%;justify-content:center;padding:1rem 1.4rem;font-size:1.02rem;margin-top:12px}
+.pd-guar{background:#fff;border:1px solid var(--line);border-radius:14px;margin-top:12px}
+.pd-assure{margin-top:14px;color:var(--muted);font-size:.9rem}
+.pd-assure svg{color:var(--gold-d)}
+.pd-assure b{color:var(--ink);font-weight:500}
+.desc{color:var(--muted)}
+.pd-howto,.pd-facts,.pd-expect,.v2-product-guide,.mk-infosheet{background:var(--canvas)}
+.pd-facts{background:#fff}
+.sec-head h2,.pd-facts-head h2{font-weight:400}
+.howto-steps li,.expect-steps li,.faq-item{background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
+.howto-steps b,.expect-steps b{font-weight:500}
+.ig-item{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.ig-item summary{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;list-style:none;font-weight:500}
+.ig-item summary::-webkit-details-marker{display:none}
+.ig-item summary em{order:-1;font-style:normal;font-family:var(--mono);font-size:.82rem;color:var(--gold-d);min-width:84px}
+.ig-item summary::after{content:"+";margin-left:auto;color:var(--muted);font-size:1.2rem;line-height:1}
+.ig-item[open] summary::after{content:"\2212"}
+.ig-body{padding:0 14px 14px;color:var(--muted);font-size:.93rem}
+.pd-compare th{font-family:var(--mono)}
+.pd-compare td.y{background:var(--bone)}
+.pd-learn-guide,.pd-learn-ings{background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
+.pd-fda{color:var(--muted);font-size:.8rem}
+.pd-pack{background:#fff;border-radius:14px}
+/* the phone's sticky buy bar */
+.pd-sticky{position:fixed;left:0;right:0;bottom:64px;z-index:55;display:none;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.pd-sticky span{display:grid;line-height:1.2;min-width:0}
+.pd-sticky span b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pd-sticky span small{color:var(--muted)}
+.pd-sticky .btn:not(#_){margin:0;width:auto;padding:.75rem 1.2rem;flex:none}
+@media(max-width:768px){.pd-sticky.is-on{display:flex}body:has(.pd-sticky.is-on) .chat-fab{bottom:132px}
+  /* One buy bar on a phone. The older .stickybar sits at bottom:0 under the bottom navigation (z-index 80 against 115), so only a sliver of it showed. */
+  .stickybar{display:none}
+  /* While the cookie notice is open it sits just above the bottom navigation (theme.css: bottom 62px), where the buy bar
+     goes; the buy bar and the chat button move on top of it (--ck-h is the notice's measured height, set in footer.php). */
+  body:has(#cookieBar:not([hidden])) .pd-sticky{bottom:calc(62px + var(--ck-h,100px))}
+  body:has(#cookieBar:not([hidden])) .chat-fab{bottom:calc(74px + var(--ck-h,100px))}
+  body:has(#cookieBar:not([hidden])):has(.pd-sticky.is-on) .chat-fab{bottom:calc(138px + var(--ck-h,100px))}
+  /* A shorter cookie notice on a phone: same words and the same two buttons, less of the screen (the notice is styled inline, hence !important). */
+  #cookieBar{padding:9px 14px !important;gap:6px 12px !important;font-size:.76rem !important;line-height:1.35;justify-content:space-between !important}
+  #cookieBar .btn{padding:.36rem .9rem !important;font-size:.8rem;min-height:0}
+}
+/* The bag page on a phone. One line was picture + name and quantity + price + remove in a single row: 381px of content in a
+   343px column, so the whole page scrolled sideways on any phone narrower than 413px. The price and the remove button now
+   share the last column, one above the other, and the column can no longer grow past the screen. */
+@media(max-width:560px){
+  .cart-grid{grid-template-columns:minmax(0,1fr) !important}
+  .cart-grid>*{min-width:0}
+  .citem{grid-template-columns:56px minmax(0,1fr) auto;gap:4px 12px}
+  .citem .ci{width:56px;height:56px;grid-row:1 / span 2}
+  .citem>div:nth-child(2){grid-row:1 / span 2}
+  .citem .pr{grid-column:3;grid-row:1;align-self:end;text-align:right}
+  .citem .citem-rm{grid-column:3;grid-row:2;justify-self:end;align-self:start}
+}
+@media(max-width:980px){.pd{grid-template-columns:1fr;gap:24px}.pd .gal{position:static;padding:18px}.ladder{gap:8px}.ladder .rung{padding:20px 6px 10px}.pd-claims{grid-template-columns:1fr}}
+
+/* ---- the footer: light, seven columns, mono headings */
+footer{background:var(--canvas);color:var(--ink);border-top:1px solid var(--line);padding:56px 0 28px}
+footer .fsignup{background:#fff;border:1px solid var(--line);border-radius:22px;color:var(--ink);padding:26px 28px;margin-bottom:48px}
+footer .fsignup b{font-weight:400;font-size:1.5rem;letter-spacing:-.01em}
+footer .fsignup span{color:var(--muted)}
+footer .fsignup input{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:var(--pill);padding:.8rem 1.1rem}
+footer .fsignup label{color:var(--muted);font-size:.84rem}
+footer .fg h4{font-family:var(--mono);font-weight:500;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d);margin-bottom:10px}
+footer .fg a{color:var(--ink);font-size:.92rem}
+footer .fg a:hover{color:var(--gold-d)}
+footer .fg li{margin:4px 0}
+footer .footer-tag{color:var(--muted);font-size:.92rem}
+footer .footer-company{color:var(--muted)}
+footer .logo .wordmark{color:var(--ink);font-weight:600}
+footer .logo .sunburst{color:var(--gold)}
+footer .footer-giant{color:var(--bone2);opacity:1;font-weight:400;letter-spacing:-.04em}
+footer .footer-fda{background:#fff;border:1px solid var(--line);border-radius:var(--radius);color:var(--muted);font-size:.8rem}
+footer .footer-fda b{color:var(--ink)}
+footer .fbot{color:var(--muted);border-top:1px solid var(--line);font-size:.82rem}
+footer .fbot a{color:var(--ink)}
+.footer-social a{border:1px solid var(--line);background:#fff;color:var(--ink)}
+.footer-social a:hover{background:var(--bone)}
+.footer-social{color:var(--muted)}
+
+/* ---- widgets */
+.chat-fab{background:var(--ink);color:var(--canvas);border-radius:var(--pill);font-weight:500}
+.chat-panel{border:1px solid var(--line);border-radius:18px}
+.mk-bottomnav{background:rgba(251,249,244,.96);border-top:1px solid var(--line)}
+.mk-bottomnav a{color:var(--muted)}.mk-bottomnav a.on,.mk-bottomnav a:hover{color:var(--ink)}
+.totop{background:var(--ink);color:var(--canvas)}
+.cookie-bar,#cookieBar{background:var(--ink);color:var(--band-ink)}
+
+/* ---- the bag drawer */
+.bag-drawer{position:fixed;inset:0;z-index:90}
+.bag-back{position:absolute;inset:0;background:rgba(28,26,22,.45);opacity:0;transition:opacity .25s}
+.bag-panel{position:absolute;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--canvas);transform:translateX(100%);transition:transform .25s ease;display:flex;flex-direction:column;box-shadow:-20px 0 60px -30px rgba(28,26,22,.5)}
+.bag-drawer.is-open .bag-back{opacity:1}.bag-drawer.is-open .bag-panel{transform:none}
+body.bag-open{overflow:hidden}
+.bag-body{display:flex;flex-direction:column;gap:14px;padding:18px 20px 24px;overflow-y:auto;height:100%}
+.bag-head{display:flex;align-items:baseline;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.bag-head b{font-weight:400;font-size:1.5rem;letter-spacing:-.01em}.bag-head span{color:var(--muted);font-size:.9rem}
+.bag-x{margin-left:auto;border:0;background:transparent;font-size:1.6rem;line-height:1;cursor:pointer;color:var(--ink);width:36px;height:36px;border-radius:50%}
+.bag-x:hover{background:var(--bone)}
+.bag-empty{display:grid;gap:14px;padding:30px 0;text-align:center}
+.bag-ship{font-size:.9rem;color:var(--muted)}.bag-ship b{color:var(--ink);font-weight:600}
+.bag-track{height:5px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden}.bag-track i{display:block;height:100%;background:var(--ink)}
+.bag-lines{display:grid;gap:12px}
+.bag-line{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center}
+.bag-pic{display:block;width:64px;height:64px;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}.bag-pic img{width:100%;height:100%;object-fit:contain;padding:6px}
+.bag-main b{display:block;font-weight:500}.bag-main span{display:block;color:var(--muted);font-size:.84rem}
+.bag-right{text-align:right}.bag-right b{display:block;font-weight:500}.bag-rm{font-size:.78rem;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.bag-save{background:var(--bone);border-radius:12px;padding:10px 12px;font-size:.88rem;margin:0}
+.bag-up{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff}
+.bag-up-row{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;margin-top:8px}
+.bag-up-row img{width:48px;height:48px;object-fit:contain}.bag-up-row b{display:block;font-weight:500}.bag-up-row span{color:var(--muted);font-size:.86rem}
+.bag-up .btn:not(#_){padding:.55rem 1rem;font-size:.88rem}
+.bag-tot{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:6px}
+.bag-tot>div{display:flex;justify-content:space-between;font-size:.95rem}.bag-tot .is-save{color:var(--gold-d)}.bag-tot .is-total{font-size:1.15rem}.bag-tot .is-total b{font-weight:500}
+.bag-tot small{color:var(--muted);font-size:.78rem}
+.bag-acts{display:grid;gap:10px;justify-items:center}.bag-acts .btn:not(#_){width:100%;justify-content:center;padding:1rem 1.4rem}
+
+/* ---- the quiz: one question per screen, light type, pill options */
+.quiz-hero{background:var(--canvas);padding:56px 0 24px}
+.quiz-hero h1{font-size:clamp(2rem,4.4vw,3rem)}
+.quiz-sub{color:var(--muted);font-size:1.08rem;max-width:52ch}
+.quiz-stage{background:var(--canvas);padding-bottom:80px}
+.quiz-prog-bar{height:3px;background:var(--line);border-radius:2px}.quiz-prog-bar span{background:var(--ink)}
+.quiz-prog-meta{font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.qkicker{font-family:var(--mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d)}
+.qq{font-size:clamp(1.6rem,3vw,2.2rem);font-weight:400;letter-spacing:-.02em;margin:8px 0 6px}
+.qhelp{color:var(--muted)}
+.qopt{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:16px 18px;text-align:left;cursor:pointer;transition:border-color .15s,transform .15s;font-family:var(--sans)}
+.qopt:hover{border-color:var(--ink);transform:translateY(-2px)}
+.qopt.is-on,.qopt[aria-pressed="true"]{border-color:var(--ink);background:var(--bone)}
+.qopt-t{display:block;font-weight:500;font-size:1.02rem}.qopt-d{display:block;color:var(--muted);font-size:.88rem;margin-top:2px}
+.qemail-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px}
+.qemail-row input{border:1px solid var(--line);border-radius:var(--pill);padding:.85rem 1.1rem;font:inherit}
+.qemail-fine{color:var(--muted);font-size:.8rem}
+.qskip{background:transparent;border:0;color:var(--ink);text-decoration:underline;text-underline-offset:4px;cursor:pointer;font:inherit;font-weight:500}
+.qback{background:transparent;border:1px solid var(--line);border-radius:var(--pill);padding:.5rem 1rem;cursor:pointer;font:inherit;font-weight:500}
+.qnav-hint{font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.quiz-result{background:transparent}
+.qr-title{font-weight:400}
+.quiz-disc{color:var(--muted);font-size:.8rem}
+
+/* ---- the shop: chips in one row, the grid on linen, a quiz card at the end */
+.mk-shop section,.mk-shop{background:var(--canvas)}
+.mk-filterbar{background:transparent;border:0;padding:0 0 18px}
+.mk-gchip{background:#fff;border:1px solid var(--line);border-radius:var(--pill);font-weight:500;color:var(--ink)}
+.mk-gchip.on{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+.mk-gchip span{color:inherit;opacity:.6}
+.mk-chip-quiz{font-weight:500;text-decoration:underline;text-underline-offset:4px}
+.pcard-quiz{display:flex;align-items:center;justify-content:center;background:var(--ink)!important;color:var(--band-ink);border:0;min-height:100%;padding:28px 26px;text-align:left}
+.pcard-quiz-in{display:grid;gap:8px}
+.pcard-quiz .eyebrow{color:var(--gold)}
+.pcard-quiz b{font-weight:400;font-size:1.6rem;line-height:1.1;color:#fff;letter-spacing:-.02em}
+.pcard-quiz span{color:var(--band-muted);font-size:.95rem;line-height:1.5}
+.pcard-quiz em{font-style:normal;color:#fff;font-weight:500;text-decoration:underline;text-underline-offset:4px;margin-top:6px}
+
+/* ---- the blog: editorial grid */
+.blog-cats a{border-radius:var(--pill);font-weight:500}
+.blog-cats a.on{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+.blog-card{border-radius:18px}
+.blog-card h3{font-weight:500}
+.blog-card.is-big h3{font-weight:400;font-size:2.1rem;letter-spacing:-.02em}
+.post-head h1{font-size:clamp(1.9rem,3.6vw,2.6rem)}
+.post-body{font-size:1.08rem;line-height:1.7}
+.post-body h2{font-weight:500;font-size:1.5rem}
+.post-bottle{background:#fff;border-radius:18px}
+.post-bottle b{font-weight:500}
+
+/* ---- story, learn, legal and the rest */
+.story-band{background:var(--bone)}
+.story-band-light{background:var(--canvas)}
+.story-values li,.story-steps li,.story-col{background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
+.story-values li b,.story-steps b,.story-col h3{font-weight:500}
+.story-values li::before{background:var(--ink);color:var(--canvas);font-family:var(--mono);font-weight:500}
+.learn-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
+.learn-card h3{font-weight:500}
+.faq-item summary::after{color:var(--muted)}
+.legal-body h2,.legal-body h3{font-weight:500}
+.contact-card{background:#fff;border-radius:18px}
+.contact-field input,.contact-field select,.contact-field textarea{border-radius:12px;border-color:var(--line)}
+.contact-line a,.contact-note a,.faq-answer a{color:var(--gold-d)}
+.press-pic{background:#fff}
+
+/* ---- hero fixes after the first render */
+.hero-kicker:not(#_){font-family:var(--sans);font-size:clamp(2.4rem,5vw,3.6rem);font-weight:400;letter-spacing:-.025em;line-height:1.02;color:var(--ink);margin:0 0 10px;max-width:12ch;text-transform:none}
+.hero-rot:not(#_),.hero-slide:not(#_){min-height:0;height:auto}
+.hero-product:not(#_){z-index:3}
+.hero-prod sup{text-transform:none;letter-spacing:0}
+.hero-copy .mk-acts:not(#_){margin-top:14px}
+
+/* ---- the proof band is a statement on linen, never gold */
+.band-gold:not(#_),.band-gold.has-texture:not(#_){background:var(--canvas)!important;background-image:none!important;color:var(--ink)}
+.band-gold::before,.band-gold::after,.band-gold.has-texture::before,.band-gold.has-texture::after{display:none!important}
+.band-gold .eyebrow:not(#_){color:var(--gold-d)}
+.band-gold h2:not(#_){color:var(--ink)}
+.dose-card:not(#_){background:#fff;color:var(--ink);border:1px solid var(--line)}
+.dose-card b:not(#_){color:var(--ink);font-weight:400;font-size:2rem}
+.dose-card em:not(#_),.dose-card span:not(#_),.dose-card small:not(#_){color:var(--muted)}
+.dose-card em:not(#_){color:var(--gold-d)}
+
+/* ---- footer text must read on linen */
+footer:not(#_){color:var(--ink)}
+footer .fg a:not(#_),footer .fg li:not(#_),footer .fg p:not(#_){color:var(--ink);opacity:1}
+footer .fg a:not(#_):hover{color:var(--gold-d)}
+footer .fsignup b:not(#_),footer .fsignup span:not(#_){color:var(--ink)}
+footer .fsignup span:not(#_){color:var(--muted)}
+footer .logo .wordmark:not(#_),footer .logo:not(#_){color:var(--ink)}
+footer .footer-tag:not(#_),footer .footer-company:not(#_){color:var(--muted)}
+footer .footer-start:not(#_){color:var(--ink)}
+
+/* ============================================================================
+   Seed's structure (2026-10-14, second pass): our gold in the role their green plays. The deep bronze is the ink, the
+   buttons and the dark bands; the bright gold is the strip and the badges; linen is the canvas. Section sizes follow
+   seed.com at 1280: hero 820, dark card band, light collage, dark panel, statement, numbers, stories, two cards.
+   ============================================================================ */
+:root{--ink:#2f2208;--muted:#6b5a3a;--line:#e8dfca;--canvas:#faf6ee;--bone:#f3ebdc;--bone2:#ecdfc3;--brand:#3b2a0a;--brand-2:#2a1d06;--brand-bright:#ecd27a;--gold:#b8862b;--gold-d:#8a6420;--forest:#3b2a0a;--forest-d:#2a1d06;--band-ink:#f6efe0;--band-muted:#cdbf9f;--link:#8a6420}
+body{color:var(--ink);background:var(--canvas)}
+h1:not(#_),h2:not(#_),.h2:not(#_){color:var(--brand)}
+.btn:not(#_){background:var(--brand);border-color:var(--brand);color:#fbf6ea}
+.btn:not(#_):hover{background:var(--brand-2);border-color:var(--brand-2);color:#fbf6ea}
+.btn-out:not(#_),.btn-ghost:not(#_){background:transparent;color:var(--brand);border-color:var(--brand)}
+.btn-out:not(#_):hover,.btn-ghost:not(#_):hover{background:var(--brand);color:#fbf6ea}
+.btn-light:not(#_),.btn-gold:not(#_),.btn-wt:not(#_){background:var(--bone);border-color:var(--bone);color:var(--brand)}
+.btn-light:not(#_):hover,.btn-gold:not(#_):hover,.btn-wt:not(#_):hover{background:#fff;border-color:#fff;color:var(--brand)}
+.band-dark .btn-ghost:not(#_),.sd-dark .btn-ghost:not(#_){color:var(--band-ink);border-color:rgba(246,239,224,.5)}
+.sd-link,.textlink,.hero-link{font-weight:500;color:var(--brand);display:inline-flex;align-items:center;gap:6px;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px;text-decoration-color:rgba(59,42,10,.35)}
+.sd-link:hover{text-decoration-color:var(--brand)}
+.sd-dark .sd-link,.sd-big-dark .sd-link,.sd-panel .sd-link{color:var(--band-ink);text-decoration-color:rgba(246,239,224,.4)}
+.sd-dark .sd-link:hover,.sd-panel .sd-link:hover{text-decoration-color:var(--band-ink)}
+.eyebrow:not(#_){color:var(--gold-d)}
+
+/* the strip is the bright gold with dark text (Seed's bright green) */
+.mk-strip:not(#_){background:var(--brand-bright);color:var(--brand)}
+.mk-pill:not(#_){border-color:rgba(59,42,10,.3);color:var(--brand)}
+.mk-pill:not(#_):hover{background:var(--brand);color:#fbf6ea}
+.mk-strip-quiz:not(#_),.mk-strip-link:not(#_),.mk-ship:not(#_),.mk-who:not(#_),.mk-tag:not(#_){color:var(--brand);text-decoration-color:rgba(59,42,10,.35)}
+.mk-strip-end .mk-ship svg{color:var(--brand)}
+
+/* the header sits over the hero on the home page, then turns solid */
+.uh{background:rgba(250,246,238,.92)}
+.uh.uh-over:not(.is-solid){background:transparent;border-bottom-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+.uh-nav>a,.uh-item>a,.uh-acct{color:var(--brand)}
+.uh-nav>a:hover,.uh-item>a:hover,.uh-nav>a.on,.uh-item>a.on,.uh-acct:hover,.uh-ic:hover,.uh-cart:hover{background:rgba(59,42,10,.08)}
+.uh-start.btn:not(#_){background:var(--brand);color:#fbf6ea;border-color:var(--brand)}
+.uh-logo .wordmark{color:var(--brand)}
+.uh-cart b{background:var(--brand);color:#fbf6ea}
+.mk-trust{background:var(--canvas)}
+
+/* ---- bands */
+.sd-band{padding:96px 0}
+.sd-dark{background:var(--brand);color:var(--band-ink)}
+.sd-dark h2:not(#_),.sd-dark h3:not(#_){color:#fff}
+.sd-dark .eyebrow:not(#_){color:var(--brand-bright)}
+.sd-dark p{color:var(--band-muted)}
+.sd-light{background:var(--canvas)}
+.sd-head2{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:end;margin-bottom:40px}
+.sd-head2 h2{font-size:clamp(2rem,3.6vw,2.8rem);margin:8px 0 0;line-height:1.05;letter-spacing:-.02em}
+.sd-head2-r{display:grid;gap:12px;max-width:440px;justify-self:end}
+.sd-head2-r p{margin:0;font-size:1rem;line-height:1.5}
+.sd-acts{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+
+/* ---- 1. the hero */
+.sd-home .sd-hero{margin-top:-60px;padding-top:60px}
+.sd-hero{position:relative;min-height:820px;display:flex;align-items:stretch;background:var(--bone);overflow:hidden}
+.sd-hero-bg{position:absolute;inset:0}
+.sd-hero-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:68% 50%;opacity:0;transition:opacity .9s ease}
+.sd-hero-bg img.on{opacity:1}
+.sd-hero-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(250,246,238,.94) 0%,rgba(250,246,238,.82) 34%,rgba(250,246,238,.25) 56%,rgba(250,246,238,0) 72%)}
+.sd-hero-in{position:relative;width:100%;display:flex;justify-content:space-between;align-items:flex-end;gap:32px;padding-top:140px;padding-bottom:56px}
+.sd-hero-copy{max-width:540px;align-self:center;padding-bottom:40px}
+.sd-hero h1:not(#_){font-size:clamp(2.6rem,4.6vw,3.5rem);font-weight:400;line-height:1.04;letter-spacing:-.025em;margin:0 0 16px;color:var(--brand);max-width:13ch}
+.sd-hero-sub{font-size:1.06rem;color:var(--ink);max-width:44ch;margin:0 0 24px;line-height:1.55}
+.hero-quote{margin:0 0 14px;color:var(--muted);font-size:.95rem}
+.sd-hero-card{width:380px;flex:none;background:rgba(255,255,255,.9);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(59,42,10,.1);border-radius:18px;padding:16px 16px 14px;box-shadow:0 24px 60px -30px rgba(47,34,8,.45)}
+.sd-hero-card .hero-card{display:grid;grid-template-columns:112px 1fr;gap:14px;align-items:center;color:var(--ink)}
+.sd-hero-card .hero-card img{width:112px;height:112px;object-fit:contain}
+.sd-hero-card .hero-card-txt{display:grid;gap:3px}
+.sd-hero-card .hero-card-txt b{font-weight:500;font-size:1.12rem;color:var(--brand)}
+.sd-hero-card .hero-card-txt small{color:var(--muted);font-size:.84rem;line-height:1.3}
+.sd-hero-card .hero-card-ing{font-family:var(--mono);font-size:.72rem;letter-spacing:.04em;color:var(--gold-d)}
+.sd-hero-card .hero-card-ing b{font-weight:500;color:var(--gold-d);font-size:.72rem}
+.sd-hero-card .hero-card-txt em{font-style:normal;font-weight:500}
+.hero-card-go{font-size:.86rem;font-weight:500;text-decoration:underline;text-underline-offset:4px;color:var(--brand)}
+.sd-hero-card .hero-sdots{display:flex;gap:6px;margin:12px 0 0}
+.sd-hero-card .hero-sdots button{width:22px;height:3px;border:0;background:var(--line);border-radius:2px;cursor:pointer;padding:0}
+.sd-hero-card .hero-sdots button.on{background:var(--brand)}
+.sd-press{padding:40px 0}
+
+/* ---- 2. the line as four cards */
+.sd-cards-wrap{position:relative}
+.sd-cards{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:6px}
+.sd-cards::-webkit-scrollbar{display:none}
+.sd-card{flex:0 0 calc((100% - 48px)/4);min-width:250px;scroll-snap-align:start;background:var(--bone);border:0;border-radius:18px;padding:16px 16px 20px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;color:var(--ink);transition:transform .25s}
+.sd-card:hover{transform:translateY(-4px);box-shadow:none}
+.sd-card.is-flag{outline:0;box-shadow:inset 0 0 0 1px var(--brand-bright)}
+.sd-card-top{align-self:stretch;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:24px}
+.sd-card .scard-badge{position:static;background:var(--brand-bright);color:var(--brand);font-family:var(--mono);font-size:.64rem;letter-spacing:.08em;text-transform:uppercase;padding:4px 9px;border-radius:999px;font-weight:500}
+.sd-card .scard-badge.soon{background:#fff}
+.sd-code{margin-left:auto;font-family:var(--mono);font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;color:var(--brand);border:1px solid rgba(59,42,10,.25);border-radius:999px;padding:3px 8px;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+.sd-card h3:not(#_){font-size:1.3rem;font-weight:500;margin:6px 0 0;color:var(--brand)}
+.sd-card h3 a{color:var(--brand)}
+.sd-card-line{margin:0;color:var(--muted);font-size:.86rem;line-height:1.35;min-height:2.7em}
+.sd-card-pic{display:block;width:100%;aspect-ratio:1;padding:6px 18px}
+.sd-card-pic img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 18px 22px rgba(47,34,8,.22));transition:transform .4s ease}
+.sd-card:hover .sd-card-pic img{transform:scale(1.04)}
+.sd-card .btn:not(#_){margin-top:auto;padding:.75rem 1.4rem;font-size:.95rem}
+.sd-from{font-size:.84rem;color:var(--muted)}
+.sd-card.is-soon{opacity:.85}
+.sd-cards-nav{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.sd-cards-nav button{width:40px;height:40px;border-radius:50%;border:1px solid rgba(246,239,224,.35);background:transparent;color:var(--band-ink);cursor:pointer;font-size:1rem}
+.sd-cards-nav button:hover{background:var(--bone);color:var(--brand);border-color:var(--bone)}
+
+/* ---- 3. the bundle beside the collage; 5. the statement beside a picture */
+.sd-split{display:grid;grid-template-columns:1fr 1.15fr;gap:56px;align-items:center}
+.sd-split-rev .sd-split-copy{order:2}.sd-split-rev .sd-imgcard{order:1}
+.sd-split-copy h2:not(#_){font-size:clamp(2rem,3.6vw,2.8rem);margin:8px 0 14px;line-height:1.05;letter-spacing:-.02em}
+.sd-split-copy p{font-size:1.05rem;color:var(--muted);max-width:46ch;margin:0 0 22px;line-height:1.55}
+.sd-collage{display:grid;gap:12px}
+.sd-collage-big{background:var(--bone);border-radius:20px;overflow:hidden;aspect-ratio:16/10;display:grid;place-items:center}
+.sd-collage-big img{width:100%;height:100%;object-fit:contain;padding:22px;mix-blend-mode:multiply}
+.sd-collage-small{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.sd-collage-small img{width:100%;aspect-ratio:1;object-fit:contain;background:var(--bone);border-radius:16px;padding:10px;mix-blend-mode:multiply}
+.sd-imgcard{border-radius:22px;overflow:hidden;aspect-ratio:4/3;background:var(--bone)}
+.sd-imgcard img{width:100%;height:100%;object-fit:cover}
+.sd-doses{list-style:none;margin:0 0 24px;padding:0;display:grid;gap:8px;max-width:440px}
+.sd-doses li{display:flex;align-items:baseline;gap:12px;border-top:1px solid var(--line);padding-top:10px}
+.sd-doses b{font-weight:400;font-size:1.5rem;min-width:110px;color:var(--brand);letter-spacing:-.01em}
+.sd-doses span{color:var(--muted);font-size:.9rem}
+
+/* ---- 4. the flagship panel */
+.sd-panel{position:relative;border-radius:24px;overflow:hidden;padding:56px;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;background:var(--brand-2)}
+.sd-panel::before{content:"";position:absolute;inset:0;background:var(--bg,none) center/cover no-repeat;opacity:.35;filter:blur(1px)}
+.sd-panel::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(42,29,6,.96) 0%,rgba(42,29,6,.78) 55%,rgba(42,29,6,.55) 100%)}
+.sd-panel>*{position:relative;z-index:1}
+.sd-panel-copy h2:not(#_){font-size:clamp(1.9rem,3.2vw,2.6rem);line-height:1.08;margin:8px 0 14px;color:#fff}
+.sd-panel-sub{color:var(--band-muted);max-width:44ch;margin:0 0 24px;line-height:1.55}
+.sd-panel-side{display:grid;gap:18px}
+.sd-panel-pic{background:rgba(246,239,224,.08);border:1px solid rgba(246,239,224,.12);border-radius:18px;padding:18px;display:grid;place-items:center}
+.sd-panel-pic img{max-height:240px;width:auto;object-fit:contain;filter:drop-shadow(0 20px 30px rgba(0,0,0,.45))}
+.sd-panel .flag-calls{gap:12px}
+.sd-panel .flag-call{border-left-color:var(--brand-bright)}
+.sd-panel .flag-call span{color:var(--brand-bright)}
+.sd-panel .flag-call p{color:#efe6d2;font-size:.9rem}
+.sd-panel .flag-stats{border-top-color:rgba(246,239,224,.14)}
+.sd-panel .flag-stats b{color:#fff}.sd-panel .flag-stats span{color:var(--band-muted)}
+.sd-panel .flag-dot{background:var(--brand-bright)}
+
+/* ---- 6. the numbers and the reviews */
+.sd-numbers .sd-head2{margin-bottom:28px}
+.sd-nums{justify-content:flex-start;gap:36px 56px;padding:28px 0 0;border-top:1px solid var(--line);margin:0}
+.sd-nums li{text-align:left}
+.sd-nums b{font-weight:400;font-size:2.4rem;color:var(--brand);letter-spacing:-.02em}
+.sd-nums span{font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sd-rev{margin-top:40px}
+
+/* ---- 7. stories */
+.sd-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.sd-tile{position:relative;aspect-ratio:1;border-radius:18px;overflow:hidden;background:var(--bone);display:block;color:#fff}
+.sd-tile img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
+.sd-tile:hover img{transform:scale(1.04)}
+.sd-tile span{position:absolute;left:0;right:0;bottom:0;padding:18px;background:linear-gradient(transparent,rgba(42,29,6,.88));display:grid;gap:4px}
+.sd-tile small{font-family:var(--mono);font-size:.64rem;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-bright)}
+.sd-tile b{font-weight:500;font-size:1rem;line-height:1.25}
+
+/* ---- 8. two closing cards */
+.sd-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.sd-big{position:relative;min-height:480px;border-radius:24px;overflow:hidden;display:flex;align-items:flex-end;padding:36px;color:#fff}
+.sd-big-photo{background:var(--bg) center/cover no-repeat}
+.sd-big-photo::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(42,29,6,.88))}
+.sd-big-dark{background:var(--brand)}
+.sd-big-in{position:relative;display:grid;gap:10px;max-width:460px}
+.sd-big-in small{font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--brand-bright)}
+.sd-big-in b{font-weight:400;font-size:clamp(1.6rem,2.8vw,2.3rem);line-height:1.08;letter-spacing:-.02em}
+.sd-big-in em{font-style:normal;font-weight:500;text-decoration:underline;text-underline-offset:5px}
+.sd-big-p{color:var(--band-muted);line-height:1.5}
+.sd-big .sd-acts{margin-top:6px}
+.sd-challenge{margin:18px auto 0;color:var(--muted);font-size:.9rem}
+.sd-challenge a{text-decoration:underline;text-underline-offset:4px;color:var(--brand)}
+
+@media(max-width:980px){
+  .sd-band{padding:64px 0}
+  .sd-home .sd-hero{margin-top:-56px;padding-top:56px}
+  .sd-hero{min-height:0}.sd-hero-bg img{object-position:62% 30%}.sd-hero-bg::after{background:linear-gradient(180deg,rgba(250,246,238,0) 0%,rgba(250,246,238,.6) 40%,rgba(250,246,238,.96) 62%)}
+  .sd-hero-in{flex-direction:column;align-items:stretch;padding-top:46vw;padding-bottom:36px;gap:18px}
+  .sd-hero-copy{padding-bottom:0;max-width:none}.sd-hero-card{width:100%}
+  .sd-head2{grid-template-columns:1fr;gap:16px}.sd-head2-r{justify-self:start;max-width:none}
+  .sd-card{flex-basis:260px}
+  .sd-split{grid-template-columns:1fr;gap:28px}.sd-split-rev .sd-split-copy{order:1}.sd-split-rev .sd-imgcard{order:2}
+  .sd-panel{grid-template-columns:1fr;padding:28px 22px;gap:28px}
+  .sd-tiles{grid-template-columns:1fr 1fr}
+  .sd-two{grid-template-columns:1fr}.sd-big{min-height:380px;padding:24px}
+}
+@media(max-width:560px){.sd-tiles{grid-template-columns:1fr}.sd-collage-small{grid-template-columns:repeat(3,1fr);gap:8px}}
+
+/* ---- second-pass fixes: section padding wins over the old home rule, dark buttons on the sand cards, bottles blend into the tint */
+.mk-home section.sd-band:not(#_){padding:96px 0}
+.mk-home section.sd-press:not(#_){padding:40px 0}
+.mk-home section#availability:not(#_){padding:0 0 48px}
+.sd-card .btn-light:not(#_),.sd-card .btn:not(#_){background:var(--brand);border-color:var(--brand);color:#fbf6ea}
+.sd-card .btn:not(#_):hover{background:var(--brand-2);border-color:var(--brand-2)}
+.sd-card-pic img,.sd-collage-big img,.sd-ct img{mix-blend-mode:multiply}
+.sd-collage-small{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.sd-ct{display:block;aspect-ratio:1;background:var(--bone);border-radius:16px;padding:10px;overflow:hidden}
+.sd-ct img{width:100%;height:100%;object-fit:contain;background:transparent;padding:0;border-radius:0}
+.sd-hero-bg img{object-position:80% 50%}
+.sd-hero-card .hero-card img{mix-blend-mode:multiply}
+@media(max-width:980px){.mk-home section.sd-band:not(#_){padding:64px 0}.sd-hero-bg img{object-position:70% 30%}}
+
+/* ---- every bottle, one place each: a big card beside a small one (Seed's product cards) */
+.sd-feats{display:grid;gap:16px}
+.sd-feat-row{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+.sd-feat-row.rev{grid-template-columns:1fr 2fr}
+.sd-feat-row.rev .sd-feat-big{order:2}.sd-feat-row.rev .sd-feat-small{order:1}
+.sd-feat-row.solo{grid-template-columns:1fr}
+.sd-feat{background:color-mix(in srgb,var(--pc) 9%,var(--bone));border-radius:22px;color:var(--ink)}
+.sd-feat-big{display:grid;grid-template-columns:.95fr 1.05fr;gap:28px;align-items:center;padding:30px 34px;min-height:380px}
+.sd-feat-pic{display:block}
+.sd-feat-pic img{width:100%;max-height:320px;object-fit:contain;mix-blend-mode:multiply;filter:drop-shadow(0 18px 24px rgba(47,34,8,.2))}
+.sd-feat-copy{display:grid;gap:10px;justify-items:start}
+.sd-feat .sd-code{margin-left:0;max-width:none}
+.sd-feat h3:not(#_){font-size:1.7rem;font-weight:500;margin:2px 0 0;color:var(--brand)}
+.sd-feat h3 a{color:var(--brand)}
+.sd-feat-line{margin:0;color:var(--muted);font-size:1rem;line-height:1.45}
+.sd-feat-claims{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.sd-feat-claims li{border:1px solid rgba(59,42,10,.2);border-radius:999px;padding:4px 10px;font-size:.8rem;font-weight:500}
+.sd-feat-ing{margin:0;font-family:var(--mono);font-size:.74rem;letter-spacing:.03em;color:var(--gold-d)}
+.sd-feat-ing b{font-weight:500}
+.sd-feat-price{margin:4px 0 0;color:var(--muted);font-size:.92rem}
+.sd-feat-price b{color:var(--ink);font-weight:500;font-size:1.05rem}
+.sd-feat .btn:not(#_){padding:.75rem 1.3rem;font-size:.95rem}
+.sd-feat-small{display:grid;grid-template-rows:auto 1fr;padding:24px;text-align:center;justify-items:center}
+.sd-feat-small .sd-feat-pic img{max-height:210px;margin:0 auto}
+.sd-feat-small .sd-feat-copy{justify-items:center;align-content:end}
+.sd-feat-small h3:not(#_){font-size:1.3rem}
+.sd-feat-small .sd-feat-line{font-size:.9rem}
+.sd-feat-small .sd-acts{justify-content:center;gap:14px}
+@media(max-width:980px){.sd-feat-row,.sd-feat-row.rev{grid-template-columns:1fr}.sd-feat-row.rev .sd-feat-big{order:1}.sd-feat-row.rev .sd-feat-small{order:2}.sd-feat-big{grid-template-columns:1fr;padding:22px;min-height:0;text-align:center}.sd-feat-big .sd-feat-copy{justify-items:center}.sd-feat-big .sd-acts{justify-content:center}.sd-feat-big .sd-feat-pic img{max-height:240px}}
+
+/* the bottle photos sit on a white tile inside the tinted card, on purpose */
+.sd-feat-pic{background:#fff;border-radius:16px;padding:14px;display:grid;place-items:center}
+.sd-feat-pic img{mix-blend-mode:normal;filter:none}
+.sd-feat-small .sd-feat-pic{width:100%;margin-bottom:14px}
+.sd-card-pic{background:#fff;border-radius:14px}
+.sd-card-pic img{mix-blend-mode:normal;filter:none}
+.sd-ct{background:#fff}
+.sd-collage-big{background:#fff}.sd-collage-big img{mix-blend-mode:normal}
+
+/* ---- every bottle, exactly as seed.com/products: horizontal cards, two to a row on the dark background */
+.sd-feats{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.sd-feat:not(#_){position:relative;grid-column:span 3;display:grid;grid-template-columns:42% 1fr;gap:20px;align-items:center;background:var(--bone);border-radius:20px;padding:22px 24px 22px 18px;min-height:300px;color:var(--ink)}
+.sd-feat-wide:not(#_){grid-column:span 4;grid-template-columns:38% 1fr;min-height:360px;padding:28px 32px 28px 22px}
+.sd-feat-photo:not(#_){grid-column:span 2;display:flex;align-items:flex-end;padding:22px;background:var(--bg,var(--bone)) center/cover no-repeat;color:#fff;min-height:360px;overflow:hidden}
+.sd-feat-photo::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(42,29,6,.88))}
+.sd-feat-photo span{position:relative;display:grid;gap:8px}
+.sd-feat-photo b{font-weight:400;font-size:1.35rem;line-height:1.15}
+.sd-feat-photo em{font-style:normal;font-weight:500;text-decoration:underline;text-underline-offset:5px;font-size:.95rem}
+.sd-feat-badge:not(#_){position:absolute;top:16px;left:18px;z-index:2}
+.sd-feat-pic:not(#_){display:block;background:transparent;border-radius:0;padding:0;width:100%;aspect-ratio:1;margin:0}
+.sd-feat-pic img:not(#_){width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;filter:drop-shadow(0 18px 24px rgba(47,34,8,.22))}
+.sd-feat-copy:not(#_){display:grid;gap:8px;justify-items:start;text-align:left;align-content:center}
+.sd-feat .sd-code:not(#_){margin:0;max-width:none}
+.sd-feat h3:not(#_){font-size:1.5rem;font-weight:500;margin:0;color:var(--brand);line-height:1.1}
+.sd-feat-wide h3:not(#_){font-size:1.9rem}
+.sd-feat h3 a{color:var(--brand)}
+.sd-feat-line:not(#_){margin:0;color:var(--muted);font-size:.95rem;line-height:1.45;max-width:40ch}
+.sd-feat-price:not(#_){margin:2px 0 0;color:var(--muted);font-size:.9rem}
+.sd-feat-price b{color:var(--ink);font-weight:500;font-size:1.1rem}
+.sd-feat-price s{color:var(--muted)}
+.sd-feat-acts{display:flex;align-items:center;gap:16px;margin-top:4px}
+.sd-feat .btn:not(#_){padding:.7rem 1.25rem;font-size:.92rem;background:var(--brand);border-color:var(--brand);color:#fbf6ea}
+.sd-feat .sd-link:not(#_){color:var(--brand);text-decoration-color:rgba(59,42,10,.35)}
+.sd-feat.is-soon{opacity:.85}
+@media(max-width:980px){.sd-feats{grid-template-columns:1fr}.sd-feat:not(#_),.sd-feat-wide:not(#_),.sd-feat-photo:not(#_){grid-column:span 1}.sd-feat:not(#_){grid-template-columns:38% 1fr;min-height:0;padding:18px}.sd-feat-wide:not(#_){grid-template-columns:38% 1fr}.sd-feat-photo:not(#_){min-height:260px}}
+@media(max-width:560px){.sd-feat:not(#_),.sd-feat-wide:not(#_){grid-template-columns:1fr;text-align:center}.sd-feat-copy:not(#_){justify-items:center;text-align:center}.sd-feat-acts{justify-content:center}.sd-feat-pic:not(#_){max-width:220px;margin:0 auto}}
+
+/* the bottle photos blend into the sand; no brightness filter (it lifts the whole square) */
+.sd-feat-pic img:not(#_),.sd-card-pic img:not(#_){filter:none;mix-blend-mode:multiply}
+.sd-card-pic:not(#_){background:transparent;border-radius:0}
+.sd-ct img,.sd-collage-big img{filter:none;mix-blend-mode:multiply}
+.sd-ct,.sd-collage-big{background:var(--bone)}
+
+/* ---- the approved copy, restored inside Seed's layout (2026-10-15) */
+.hero-rot .hero-slide[hidden],.sd-hero-card .hero-card[hidden]{display:none!important}
+.sd-hero-copy .hero-kicker:not(#_){font-size:clamp(2.4rem,4.4vw,3.3rem);margin:0 0 18px;max-width:14ch}
+.sd-hero-copy .hero-rot{min-height:9.5em}
+.sd-hero-copy .hero-prod{font-family:var(--mono);font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;color:var(--gold-d);margin:0 0 8px}
+.sd-hero-copy .hero-prod a{color:var(--brand)}
+.sd-hero-copy .hero-h{font-size:clamp(1.35rem,2.2vw,1.7rem);font-weight:400;line-height:1.2;color:var(--brand);margin:0 0 8px;letter-spacing:-.01em}
+.sd-hero-copy .hero-lead{font-size:1.02rem;color:var(--ink);max-width:46ch;margin:0;line-height:1.55}
+.sd-hero-copy .hero-sdots{display:flex;gap:6px;margin:16px 0 20px}
+.sd-hero-copy .hero-sdots button{width:24px;height:3px;border:0;padding:0;border-radius:2px;background:rgba(59,42,10,.18);cursor:pointer}
+.sd-hero-copy .hero-sdots button.on{background:var(--brand)}
+.sd-hero-copy .hero-shop{display:inline-flex;margin-top:14px;font-size:.92rem}
+.sd-hero-copy .hero-ticks{list-style:none;padding:0;margin:14px 0 0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.84rem;color:var(--ink)}
+.sd-hero-copy .hero-ticks li::before{content:"\2713";color:var(--gold-d);margin-right:6px;font-weight:600}
+.sd-hero-card .hero-card-txt em{margin-top:2px}
+/* the card band's hover reveal: the promise and the three label claims over the bottle */
+.sd-card-pic{position:relative;overflow:hidden;border-radius:14px}
+.sd-pov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:16px;background:rgba(246,239,224,.95);color:var(--brand);text-align:left;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s}
+.sd-pov b{font-weight:400;font-size:1.2rem;line-height:1.15}
+.sd-pov-l{display:grid;gap:6px}
+.sd-pov-l span{display:flex;gap:7px;font-size:.84rem;font-weight:500;line-height:1.3}
+.sd-pov-l span::before{content:"";flex:none;width:14px;height:14px;margin-top:2px;border-radius:50%;background:var(--brand-bright);box-shadow:inset 0 0 0 2px #fff}
+@media(hover:hover) and (pointer:fine){.sd-card:hover .sd-pov{opacity:1;transform:none}}
+.sd-from{line-height:1.45}
+/* the per-bottle cards carry the approved details */
+.sd-feat-with{margin:0;font-size:.86rem;color:var(--muted);line-height:1.4;max-width:42ch}
+.sd-feat-claims{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.sd-feat-claims li{border:0;padding:0;font-size:.86rem;font-weight:500;color:var(--ink)}
+.sd-feat-claims li::before{content:"\2713";color:var(--gold-d);margin-right:7px;font-weight:600}
+.sd-feat-ing{margin:0;font-family:var(--mono);font-size:.72rem;letter-spacing:.03em;color:var(--gold-d)}
+.sd-feat-acts{flex-wrap:wrap;gap:8px 14px}
+.sd-feat-acts .sd-link{font-size:.84rem}
+.sd-feat:not(#_){align-items:start}
+.sd-feat-pic:not(#_){align-self:center}
+/* the routine tiers beside the collage */
+.sd-tiers.tiers-list{grid-template-columns:repeat(3,1fr);margin:0 0 22px;max-width:520px}
+.sd-tiers.tiers-list li{background:#fff;border:1px solid var(--line)}
+.sd-tiers.tiers-list b{color:var(--brand)}
+.sd-duo-line{margin:22px 0 0;font-size:.95rem;color:var(--muted);max-width:46ch}
+.sd-duo-line a{color:var(--brand);font-weight:500;text-decoration:underline;text-underline-offset:4px}
+/* the doses list, two columns when all nine are there */
+.band-proof .sd-doses{max-width:560px;grid-template-columns:1fr 1fr;column-gap:24px}
+.band-proof .sd-doses li{flex-direction:column;gap:2px;align-items:flex-start}
+.band-proof .sd-doses b{font-size:1.35rem;min-width:0}
+/* the numbers section: the four tiles, the numbers, the reviews */
+.sd-numbers .simple-grid{margin-bottom:36px}
+.sd-rev-head{margin-top:56px}
+/* the promise card in the dark closing card */
+.sd-big-dark .promise-card{display:flex;align-items:center;gap:14px;background:rgba(246,239,224,.08);border:1px solid rgba(246,239,224,.18);border-radius:14px;padding:12px 16px;max-width:420px}
+.sd-big-dark .promise-card b{font-weight:400;font-size:2.2rem;color:#fff;line-height:1}
+.sd-big-dark .promise-card span{color:var(--band-muted);font-size:.92rem;line-height:1.4}
+.sd-big-dark .promise-ticks{list-style:none;padding:0;margin:4px 0 0;display:grid;gap:5px}
+.sd-big-dark .promise-ticks li{color:var(--band-ink);font-size:.92rem}
+.sd-big-dark .promise-ticks li::before{content:"\2713";color:var(--brand-bright);margin-right:8px}
+.sd-big-dark .promise-ticks a{color:var(--band-ink);text-decoration:underline}
+.sd-big-photo .sd-big-p{color:#f3ebdc;font-size:.95rem;line-height:1.5;max-width:44ch}
+.sd-big-photo .sd-link{color:#fff;text-decoration-color:rgba(255,255,255,.5)}
+@media(max-width:980px){.band-proof .sd-doses{grid-template-columns:1fr}.sd-tiers.tiers-list{grid-template-columns:repeat(3,1fr)}.sd-hero-copy .hero-rot{min-height:0}}
+@media(max-width:560px){.sd-tiers.tiers-list{grid-template-columns:1fr}}
+/* the flagship sits on linen (its panel is the dark element), so two dark bands never touch */
+.band-flag.sd-light:not(#_){background:var(--canvas)!important}
+/* text inside the sand cards keeps the card colours, not the dark band colours */
+.sd-dark .sd-card p:not(#_),.sd-dark .sd-feat p:not(#_){color:var(--muted)}
+.sd-dark .sd-feat .sd-feat-with:not(#_){color:#5e4e30}
+.sd-dark .sd-feat .sd-feat-ing:not(#_){color:var(--gold-d)}
+.sd-dark .sd-feat .sd-feat-price:not(#_){color:var(--muted)}
+.sd-dark .sd-card .sd-card-line:not(#_){color:#6b5a3a}
+footer .logo .wordmark:not(#_){color:var(--ink)!important}
+footer .fbot a:not(#_),footer .fbot button:not(#_){color:var(--ink)!important}
+/* the rotation swaps without an opacity keyframe, so a slide is never left invisible when the tab is throttled */
+.sd-hero .hero-slide:not(#_),.sd-hero-card .hero-card:not(#_){animation:sdslide .45s ease both;opacity:1}
+@keyframes sdslide{from{transform:translateY(6px)}to{transform:none}}
+
+/* ============================================================================
+   The spacing system (2026-10-15): one rhythm on every page. Measured before: 190px between same-colour sections,
+   125-150px under every page title, 140-240px before every footer, desktop padding on phones. The rules:
+   one section padding (88 / 64 / 48), a short gap under a page title, same-colour neighbours never stack their
+   padding, and the last section before the footer gives back half.
+   ============================================================================ */
+:root{--sp:88px;--sp-head:40px;--sp-last:48px;--sp-foot:24px}
+@media(max-width:980px){:root{--sp:64px;--sp-head:32px;--sp-last:40px}}
+@media(max-width:600px){:root{--sp:48px;--sp-head:24px;--sp-last:32px;--sp-foot:16px}}
+
+/* 1. the default section, phone included (theme.css used 84px at every width) */
+section{padding-top:var(--sp);padding-bottom:var(--sp)}
+section > .wrap > :last-child{margin-bottom:0}
+
+/* 2. the page title is its own block: a short step down to the first section */
+.pagehead:not(#_){padding-top:calc(var(--sp) * .6);padding-bottom:0}
+.pagehead + section:not(#_),.pagehead + form:not(#_),.pagehead + main:not(#_),.pagehead + main > section:first-child:not(#_){padding-top:var(--sp-head)}
+.pagehead + form.co-grid:not(#_){margin-top:var(--sp-head)}
+.pagehead.has-photo:not(#_){padding-bottom:0}
+
+/* 3. same-colour neighbours never stack their padding */
+section:not([class]) + section:not([class]):not(#_){padding-top:0}
+.mk-home section.sd-band:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.mk-home section.sd-light + section.sd-light:not(#_),.mk-home section.sd-dark + section.sd-dark:not(#_){padding-top:0}
+.stars-band:not(#_){background:var(--bone);padding-top:var(--sp);padding-bottom:var(--sp)}
+.stars-band + .stars-band:not(#_){padding-top:0}
+.std-sec:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.std-sec + .std-sec:not(#_){padding-top:0}
+
+/* 4. the last section before the footer gives back half; the footer adds a little */
+section:not(:has(~ section)):has(~ footer):not(#_):not(#__),main:has(~ footer) > section:last-of-type:not(#_):not(#__){padding-bottom:var(--sp-last)}
+.mk-home section#availability:not(#_){padding-top:0;padding-bottom:var(--sp-last)}
+footer:not(#_){padding-top:var(--sp-foot)}
+footer .fsignup:not(#_){margin-top:var(--sp-foot)}
+
+/* 5. the home hero starts higher and the dark card band closes tighter */
+.sd-hero:not(#_){min-height:760px}
+.sd-hero-in:not(#_){padding-top:112px;padding-bottom:48px;align-items:center}
+.sd-hero-copy:not(#_){padding-bottom:0}
+.sd-hero-card:not(#_){align-self:flex-end}
+.sd-cards-nav:not(#_){margin-top:12px}
+.sd-head2:not(#_){margin-bottom:32px}
+@media(max-width:980px){.sd-hero-in:not(#_){padding-top:46vw;padding-bottom:var(--sp-head)}.sd-head2:not(#_){margin-bottom:24px}}
+
+/* 6. the product page: one rhythm for the bands below the buy box */
+.v2-product-detail:not(#_){padding-top:var(--sp-head);padding-bottom:var(--sp)}
+.pd-facts:not(#_),.v2-product-guide:not(#_),.pd-expect:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.pd-howto:not(#_){padding-top:0;padding-bottom:var(--sp)}
+.pd-expect + .pd-howto:not(#_){padding-top:0}
+.mk-infosheet:not(#_){padding-top:0;padding-bottom:var(--sp)}
+.pd-facts + .mk-infosheet:not(#_){padding-top:var(--sp)}
+.mk-infosheet + .pd-expect:not(#_){padding-top:0}
+section.reveal:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+
+/* 7. the other pages that carry their own section classes */
+.quiz-hero:not(#_){padding-top:calc(var(--sp) * .6);padding-bottom:var(--sp-head)}
+.quiz-stage:not(#_){padding-top:0;padding-bottom:var(--sp)}
+.blog-sec:not(#_){padding-top:var(--sp-head);padding-bottom:var(--sp)}
+.post-sec:not(#_){padding-top:var(--sp-head);padding-bottom:var(--sp-head)}
+.post-more:not(#_){padding-top:var(--sp-head);padding-bottom:var(--sp)}
+.story-band:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.ic-wrap:not(#_),.ic-faq:not(#_),.ic-bottles:not(#_),.ic-checks:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.ic-hero:not(#_){padding-top:calc(var(--sp) * .75);padding-bottom:var(--sp)}
+.ch-section:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.std-check:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+section:has(> .auth-wrap):not(#_){padding-top:0;padding-bottom:0}
+.auth-wrap:not(#_){padding-top:var(--sp);padding-bottom:var(--sp)}
+.empty:not(#_){padding-top:var(--sp-head);padding-bottom:var(--sp-head)}
+/* 8. second pass after measuring: nested last blocks, the sign-in pages, same-colour product bands */
+main.mk-shop:not(#_){padding-bottom:var(--sp-last)}
+.auth-wrap:not(#_){padding-top:calc(var(--sp) * .6);padding-bottom:var(--sp-last)}
+.mk-trust + section:not(#_):not(#__){padding-top:calc(var(--sp) * .6)}
+.v2-product-guide + .reveal:not(#_){padding-top:0}
+.ic-wrap:not(#_){padding-top:var(--sp-head)}
+section > form.co-grid:not(#_){margin-bottom:0}
+.co-grid > * > :last-child{margin-bottom:0}
+.sd-hero:not(#_){min-height:720px}
+section:has(> .auth-wrap):not(#_):not(#__){padding-top:0;padding-bottom:0}
+/* the related-products bands carried a second padding on their inner wrap */
+.stars-band > .wrap:not(#_){padding-top:0;padding-bottom:0}
+
+/* 8. question rows have one shape everywhere (only the FAQ page styled them; the product page and Smartship showed bare strips) */
+.faq-item:not(#_){margin:0 0 10px;border-radius:14px;background:#fff}
+.faq-item:not(#_) > summary{cursor:pointer;list-style:none;padding:16px 20px;font-weight:500;color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:16px}
+.faq-item > summary::-webkit-details-marker{display:none}
+.faq-item:not(#_) > summary::after{content:'+';font-weight:300;font-size:1.3rem;line-height:1;color:var(--muted)}
+.faq-item[open]:not(#_) > summary::after{content:'\2212'}
+.faq-answer:not(#_){padding:0 20px 16px}
+.faq-answer > :last-child{margin-bottom:0}
+.pd-faq:not(#_){max-width:820px;margin:0 auto}
+
+/* 9. product page: the questions sit a sub-section below the steps; the guide below shares the canvas, so no second padding */
+.pd-qhead:not(#_){margin-top:calc(var(--sp) * .75)}
+.pd-howto + .v2-product-guide:not(#_){padding-top:0}
+
+/* 10. the Business Center and the stockist portal: one app rhythm. Both layouts (main.bo and the older main.biz) start
+   18px under the header, stack their blocks 14px apart, and close like the storefront above the footer. */
+main.bo:not(#_),main.biz:not(#_){padding-top:18px;padding-bottom:var(--sp-last)}
+main.bo > .wrap > :not(script):not(style):not(:has(~ :not(script):not(style))):not(#_){margin-bottom:0}
+.biz:not(#_) > .wrap > :is(.biz-hero,.biz-grid,.biz-panels,.biz-panel,.sup-grid,.bo-nav,.biz-welcome){margin-top:0;margin-bottom:0}
+.biz:not(#_) > .wrap > * + :is(.biz-hero,.biz-grid,.biz-panels,.biz-panel,.sup-grid,.bo-nav,.biz-welcome){margin-top:14px}
+.biz-panels:not(#_){gap:14px}
+
+/* 11. an empty state inside a bare section: the section already carries the padding */
+section > .wrap.empty:not(#_){padding-top:0;padding-bottom:0}
+
+/* 12. a row of buttons is always a wrapping flex row with a gap (on Smartship it fell back to block and the pills touched) */
+.mk-acts:not(#_){display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
+
+/* 13. the Business Center sidebar ends flush (its 20px margin pushed the footer down whenever the menu outran the page),
+   and grids inside the older pages use the same 14px gap */
+@media(min-width:1000px){.bo > .wrap > .bo-nav-d:not(#_){margin-bottom:0}}
+.biz .sup-grid:not(#_){gap:14px}
+
+/* 14. the challenge pages' tint band had become invisible on the linen canvas (#f8f4ed on #faf6ee), so two full paddings
+   read as one 180px hole; it takes the bone of the other alternating bands. The last thing in a section never adds margin. */
+.ch-section.tint:not(#_){background:var(--bone)}
+section > .wrap > :last-child:not(#_),section > .wrap > :last-child > :last-child:not(#_){margin-bottom:0}
+section > .wrap > .empty:last-child:not(#_){padding-bottom:0}
+
+/* ============================================================================
+   Seed's signatures, from the owner's screenshots of seed.com (2026-10-15). Layout only; every approved word stays.
+   ============================================================================ */
+
+/* 15. the header: at the top it is the bar; once the page moves, it dissolves into two floating glass pills
+   (logo and menu on the left; sign in, Get started and the bag on the right), as seed.com does */
+.uh-l{display:flex;align-items:center;gap:18px;border-radius:999px;transition:background .25s ease,padding .25s ease,box-shadow .25s ease}
+.uh-right{border-radius:999px;transition:background .25s ease,padding .25s ease,box-shadow .25s ease}
+.uh{transition:background .25s ease,border-color .25s ease}
+@media(min-width:981px){
+  .uh.is-scrolled:not(#_):not(#__){background:transparent;border-bottom-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .uh.is-scrolled .uh-l,.uh.is-scrolled .uh-right{background:rgba(59,42,10,.72);border:1px solid rgba(251,246,234,.2);backdrop-filter:saturate(1.3) blur(14px);-webkit-backdrop-filter:saturate(1.3) blur(14px);box-shadow:0 12px 32px -20px rgba(28,20,6,.55)}
+  .uh.is-scrolled .uh-l{padding:4px 8px 4px 18px}
+  .uh.is-scrolled .uh-right{padding:4px}
+  .uh.is-scrolled .uh-logo .wordmark:not(#_),.uh.is-scrolled .uh-nav>a:not(#_),.uh.is-scrolled .uh-item>a:not(#_),.uh.is-scrolled .uh-acct:not(#_),.uh.is-scrolled .uh-ic:not(#_),.uh.is-scrolled .uh-cart:not(#_){color:#fbf6ea}
+  .uh.is-scrolled .uh-logo .wordmark small:not(#_),.uh.is-scrolled .uh-logo .sunburst:not(#_){color:var(--brand-bright)}
+  .uh.is-scrolled .uh-nav>a:hover,.uh.is-scrolled .uh-item>a:hover,.uh.is-scrolled .uh-acct:hover,.uh.is-scrolled .uh-ic:hover,.uh.is-scrolled .uh-cart:hover{background:rgba(251,246,234,.14)}
+  .uh.is-scrolled .uh-start.btn:not(#_):not(#__){background:#fbf6ea;color:var(--brand);border-color:#fbf6ea}
+  .uh.is-scrolled .uh-cart b:not(#_){background:var(--brand-bright);color:var(--brand)}
+}
+
+/* 16. the home hero is a card: rounded at the foot, sitting on the dark band that follows */
+.sd-hero:not(#_){border-radius:0 0 36px 36px;overflow:hidden;position:relative;z-index:2}
+.sd-hero + .sd-dark:not(#_):not(#__){margin-top:-36px;padding-top:calc(var(--sp) + 36px)}
+@media(max-width:600px){.sd-hero:not(#_){border-radius:0 0 24px 24px}.sd-hero + .sd-dark:not(#_):not(#__){margin-top:-24px;padding-top:calc(var(--sp) + 24px)}}
+
+/* 17. the bundle reads as an offer: its label is a bright badge, as Seed's "Bundle + Save" */
+.band-tiers .eyebrow:not(#_){display:inline-block;background:var(--brand-bright);color:var(--brand);font-family:var(--font);font-weight:600;font-size:.84rem;letter-spacing:0;text-transform:none;padding:5px 12px;border-radius:999px}
+.band-tiers .eyebrow::before{display:none}
+
+/* 18. the footer is Seed's dark band: the statement large on the left, the link columns three across on the right,
+   the newsletter and the legal box outlined on the dark */
+footer:not(#_){background:var(--brand);color:#efe6d2;border-top:0;padding-top:calc(var(--sp) * .8)}
+footer .fsignup:not(#_){margin-top:0;background:transparent;border:1px solid rgba(251,246,234,.22);color:#fbf6ea}
+footer .fsignup b:not(#_){color:#fbf6ea}
+footer .fsignup span:not(#_),footer .fsignup label:not(#_),footer #footLeadMsg{color:rgba(251,246,234,.72)}
+footer .fsignup input[type=email]:not(#_){background:transparent;border-color:rgba(251,246,234,.38);color:#fbf6ea}
+footer .fsignup input[type=email]::placeholder{color:rgba(251,246,234,.55)}
+footer .fsignup .btn:not(#_):not(#__){background:#fbf6ea;color:var(--brand);border-color:#fbf6ea}
+footer .fg h4:not(#_){color:var(--brand-bright)}
+footer .fg a:not(#_):not(#__),footer .fg li:not(#_):not(#__),footer .fg p:not(#_):not(#__){color:rgba(251,246,234,.86)}
+footer .fg a:not(#_):not(#__):hover{color:#fff}
+footer .logo .wordmark:not(#_):not(#__),footer .logo:not(#_):not(#__){color:#fbf6ea!important}
+footer .logo .sunburst:not(#_){color:var(--brand-bright)}
+footer .footer-tag:not(#_):not(#__){color:#fbf6ea}
+footer .footer-company:not(#_):not(#__){color:rgba(251,246,234,.6)}
+footer .footer-start:not(#_):not(#__){color:#fbf6ea;border-bottom:1px solid rgba(251,246,234,.5)}
+footer .footer-giant:not(#_){color:rgba(236,210,122,.13)}
+footer .footer-fda:not(#_){background:transparent;border:1px solid rgba(251,246,234,.22);color:rgba(251,246,234,.74)}
+footer .footer-fda b:not(#_){color:#fbf6ea}
+footer .fbot:not(#_){color:rgba(251,246,234,.66);border-top-color:rgba(251,246,234,.16)}
+footer .fbot a:not(#_):not(#__),footer .fbot button:not(#_):not(#__){color:#fbf6ea!important}
+footer .social a,footer .social-links a{color:#fbf6ea}
+@media(min-width:981px){
+  footer .fg.fg7:not(#_):not(#__){grid-template-columns:1.7fr repeat(3,1fr);column-gap:48px;row-gap:40px}
+  footer .fg.fg7 > div:first-child{grid-row:span 2;padding-right:24px}
+  footer .footer-tag:not(#_):not(#__){font-size:1.85rem;line-height:1.22;font-weight:400;letter-spacing:-.015em;max-width:520px;margin:20px 0 22px}
+}
+/* the page now meets a dark band, so its last section closes with the full padding; the Business Center keeps its short close */
+:root{--sp-last:var(--sp)}
+main.bo:not(#_):not(#__),main.biz:not(#_):not(#__){padding-bottom:48px}
+@media(max-width:600px){main.bo:not(#_):not(#__),main.biz:not(#_):not(#__){padding-bottom:32px}}
+
+/* 19. the promise card is dark: its band-promise class (kept for the copy) must not repaint it in the canvas colour,
+   which had left "Feel the lift, or get your money back." as cream text on cream */
+.sd-big-dark.band-promise:not(#_):not(#__){background:var(--brand)!important}
+
+/* 20. text that had gone invisible: the packs page challenge panel's heading was bronze on bronze; the blog tiles'
+   labels and titles sat on the light box photos with too thin a shade under them */
+.v2-reset-intro:not(#_){background:var(--brand);border-radius:24px;overflow:hidden}
+.v2-reset-intro h2:not(#_):not(#__){color:#fbf6ea}
+.v2-reset-intro p:not(#_):not(#__){color:rgba(251,246,234,.78)}
+.v2-reset-intro .v2-kicker:not(#_){color:var(--brand-bright)}
+.sd-tile span:not(#_){padding-top:56px;background:linear-gradient(to top,rgba(28,20,6,.94) 0%,rgba(28,20,6,.78) 55%,rgba(28,20,6,0) 100%)}
+.v2-reset-intro .v2-btn-light:not(#_):not(#__){background:#fbf6ea;color:var(--brand);border:1px solid #fbf6ea}
+.v2-reset-intro .v2-btn-ghost:not(#_):not(#__){background:transparent;color:#fbf6ea;border:1px solid rgba(251,246,234,.5)}
+
+/* 21. the disclaimer box sits in the middle of the footer, its lines centred (owner, 2026-10-16) */
+footer .footer-fda:not(#_):not(#__){max-width:900px;margin-left:auto;margin-right:auto;text-align:center}
+footer .footer-fda p:not(#_){text-align:center}
+/* the page-level disclaimer lines (product facts, ingredients, learn, blog, quiz, home, landing) are centred the same way */
+p.pd-fda:not(#_),p.mk-fine:not(#_),p.quiz-disc:not(#_),p.disc:not(#_){max-width:760px;margin-left:auto;margin-right:auto;text-align:center}
+
+/* 22. (owner, 2026-10-16) the header runs to Seed's edge gutters instead of sitting inset; the home and the footer line up
+   with it. The hero shows the line itself, four real bottles on a table, with the copy centred in the first screen. */
+:root{--gut:clamp(16px,3.6vw,72px)}
+.uh-bar.wrap:not(#_):not(#__){max-width:none;padding-left:var(--gut);padding-right:var(--gut)}
+.mk-home > section > .wrap:not(#_),footer > .wrap:not(#_){max-width:1760px;padding-left:var(--gut);padding-right:var(--gut)}
+.sd-hero:not(#_):not(#__){min-height:clamp(600px,calc(100svh - 44px),860px)}
+.sd-hero-in:not(#_):not(#__){max-width:none;align-items:center;justify-content:flex-start;padding:96px var(--gut) 72px}
+.sd-hero-copy:not(#_):not(#__){align-self:center;padding-bottom:0;max-width:540px}
+.sd-hero-bg img:not(#_){object-position:right bottom}
+.sd-hero-bg::after{background:linear-gradient(90deg,rgba(244,236,222,.88) 0%,rgba(244,236,222,.62) 30%,rgba(244,236,222,0) 50%)}
+.sd-hero-copy .hero-prod{margin-top:14px}
+.sd-hero-copy .hero-h{margin-bottom:8px}
+.sd-hero-copy .hero-lead{margin-bottom:14px}
+.sd-hero-copy .sd-acts{margin-top:22px}
+.sd-hero-copy .hero-shop{display:inline-block;margin-top:14px}
+.sd-hero-copy .hero-ticks{margin-top:14px}
+/* below 1100px the picture sits above the copy, never under it */
+@media(max-width:1100px){
+  .sd-hero:not(#_):not(#__){flex-direction:column;min-height:0}
+  .sd-hero-bg:not(#_){position:relative;inset:auto;height:min(72vw,560px);flex:none}
+  .sd-hero-bg img:not(#_){object-position:center bottom}
+  .sd-hero-bg::after{display:none}
+  .sd-hero-in:not(#_):not(#__){padding:28px var(--gut) 40px}
+  .sd-hero-copy:not(#_):not(#__){max-width:640px}
+}
+/* the printed label line under each bottle's name */
+.sd-feat-label{font-family:var(--mono);font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--gold-d);margin:2px 0 6px}
+
+/* 23. phones: the top of the page is one strip and one line of trust, not four wrapped lines (it took ~290px before the hero) */
+@media(max-width:600px){
+  .mk-strip-mobile:not(#_){display:none}
+  .mk-strip-in:not(#_){padding-top:6px;padding-bottom:6px}
+  .mk-trust-in:not(#_):not(#__){flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:22px;padding:9px var(--gut);white-space:nowrap;max-width:none}
+  .mk-trust-in::-webkit-scrollbar{display:none}
+  .mk-trust-in > span:not(#_){flex:none}
+}
+
+/* 24. the trust strip (UMZU's: orders shipped, the guarantee, mix and save, free shipping) was hidden on the home under the
+   hero, which tucked up beneath the header. The hero now starts below the strip, so the strip shows on every page. */
+.sd-home .sd-hero:not(#_):not(#__){margin-top:0;padding-top:0}
+.sd-hero:not(#_):not(#__){min-height:clamp(560px,calc(100svh - 144px),820px)}
+.sd-hero-in:not(#_):not(#__){padding-top:56px}
+@media(max-width:980px){.sd-home .sd-hero:not(#_):not(#__){margin-top:0;padding-top:0}}
+@media(max-width:1100px){.sd-hero-in:not(#_):not(#__){padding-top:28px}}
+
+/* 25. product pictures are shown whole (owner, 2026-10-16: "pictures cut half"). A bottle photo is never cropped to fill
+   a box: the collage frame holds its picture absolutely so contain can work; blog cards, the post header and the home
+   tiles show the whole bottle on white, the title on a shade below it. */
+.sd-collage-big:not(#_){position:relative}
+.sd-collage-big img:not(#_):not(#__){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:4% 6%}
+.sd-ct.is-facts img:not(#_){object-fit:contain;background:#fff;mix-blend-mode:normal}
+.blog-pic img[src*="/assets/products/"]:not(#_),.post-hero img[src*="/assets/products/"]:not(#_){object-fit:contain;padding:12px;background:#fff}
+.sd-tile img[src*="/assets/products/"]:not(#_){object-fit:contain;padding:6% 16% 32%;background:#fff}

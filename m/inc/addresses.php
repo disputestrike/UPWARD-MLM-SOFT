@@ -35,6 +35,25 @@ function address_owned($id, $uid, $email){
   return mysqli_fetch_assoc(mysqli_stmt_get_result($st)) ?: null;
 }
 
+/* The countries an address can be saved for, code => name: the countries the store is open in. */
+function address_countries(){
+  $out = [];
+  if (function_exists('countries_all')) foreach (countries_all(true) as $code => $row) $out[strtoupper((string)$code)] = (string)($row['name'] ?? $code);
+  return $out ?: ['US' => 'United States'];
+}
+/* The country an address is saved under: the one chosen when the store is open there, otherwise the shopper's own
+   country (the one their prices are in). Never a silent "US" for everyone (go-live audit 2026-11-12, #104). */
+function address_country_code($chosen){
+  $chosen = strtoupper(trim((string)$chosen));
+  $countries = address_countries();
+  if ($chosen !== '' && isset($countries[$chosen])) return $chosen;
+  $current = function_exists('country_current') ? strtoupper((string)(country_current()['country_code'] ?? '')) : '';
+  if ($current !== '' && isset($countries[$current])) return $current;
+  return (string)array_key_first($countries);
+}
+/* A postal code is asked for where delivery is priced by it: a United States ZIP. Elsewhere it is optional, as at checkout. */
+function address_postal_required($country){ return strtoupper(trim((string)$country)) === 'US'; }
+
 /* Insert or update (when id>0 and owned). Returns the address id, or 0 on failure.
    $d keys: id,label,name,line1,line2,city,state,zip,country,phone,is_default */
 function address_save($uid, $email, $d){
@@ -42,10 +61,10 @@ function address_save($uid, $email, $d){
   $uid = (string)$uid; $email = strtolower((string)$email);
   $f = function($k) use ($d){ return trim((string)($d[$k] ?? '')); };
   $label=$f('label'); $name=$f('name'); $line1=$f('line1'); $line2=$f('line2');
-  $city=$f('city'); $state=$f('state'); $zip=$f('zip'); $country=$f('country') ?: 'US'; $phone=$f('phone');
+  $city=$f('city'); $state=$f('state'); $zip=$f('zip'); $country=address_country_code($f('country')); $phone=$f('phone');
   $isDef = !empty($d['is_default']) ? 1 : 0;
   $id = (int)($d['id'] ?? 0);
-  if ($line1==='' || $city==='' || $zip==='') return 0;   // minimum viable address
+  if ($line1==='' || $city==='' || ($zip==='' && address_postal_required($country))) return 0;   // minimum viable address: a ZIP only where one is needed
 
   if ($id > 0) {
     if (!address_owned($id, $uid, $email)) return 0;       // not yours -> refuse
@@ -56,7 +75,8 @@ function address_save($uid, $email, $d){
     /* dedupe: an identical street+ZIP already on file -> reuse it instead of duplicating */
     $existing = addresses_for($uid, $email);
     foreach ($existing as $ex) {
-      if (strcasecmp(trim($ex['line1']), $line1) === 0 && trim($ex['zip']) === $zip) {
+      /* the same street and ZIP; where there is no postal code, the same street and city */
+      if (strcasecmp(trim($ex['line1']), $line1) === 0 && trim($ex['zip']) === $zip && ($zip !== '' || strcasecmp(trim($ex['city']), $city) === 0)) {
         if ($isDef) address_make_default((int)$ex['id'], $uid, $email);
         return (int)$ex['id'];
       }

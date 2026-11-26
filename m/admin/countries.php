@@ -82,6 +82,7 @@ if ($new || ($editCode !== '' && isset($countries[$editCode]))) {
     </div>
     <p class="adm-muted" style="margin:0 0 12px">A US-dollar country at a sales rate of 1 with both shipping numbers at 0 keeps the SHIPPING_FLAT_RATE and FREE_SHIPPING_THRESHOLD environment values. Any other country with both at 0 ships free.</p>
     <label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="enabled" value="1" style="width:auto"<?= $checked('enabled', false) ?>> <span>Enabled: shoppers can choose this country and see its prices</span></label>
+    <label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="brand_partner_program" value="1" style="width:auto"<?= $checked('brand_partner_program', false) ?>> <span>Brand Partner program (MLM): people here can join, enroll and earn, and see the program on the website. Off = retail only: sales here earn no PV or commission.</span></label>
     <label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="is_default" value="1" style="width:auto"<?= $checked('is_default', $isDefault) ?>> <span>Default country for new visitors</span></label>
     <label class="field"><span>Reason for the change (required, kept in the rate history)</span><input name="reason" maxlength="255" required></label>
     <?php if ($canEdit): ?><button class="btn btn-teal" type="submit"><?= $new ? 'Add country' : 'Save country' ?></button><?php endif; ?> <a class="btn btn-out" href="/m/admin/countries.php">Back</a>

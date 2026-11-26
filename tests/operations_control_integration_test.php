@@ -29,6 +29,21 @@ $returnWithoutRma=fulfillment_stage_action($db,$orderRef,'return','OP-WH','LAGOS
 $rmaRef='RMA-'.strtoupper(bin2hex(random_bytes(7)));$reason='Integration return authorization';$requester='OP-SUPPORT';$approver='OP-FINANCE';$rma=$db->prepare("INSERT INTO m_return_authorizations (rma_ref,order_ref,reason,status,requested_by,approved_by,approved_at) VALUES (?,?,?,'approved',?,?,NOW())");$rma->bind_param('sssss',$rmaRef,$orderRef,$reason,$requester,$approver);$rma->execute();
 $returnWithRma=fulfillment_stage_action($db,$orderRef,'return','OP-WH','LAGOS-01');operations_check('approved RMA permits audited return receipt',!empty($returnWithRma['ok']));operations_check('receiving return does not silently refund payment',operations_scalar($db,"SELECT payment_status FROM m_orders WHERE ref='".$db->real_escape_string($orderRef)."'")==='captured');operations_check('RMA is marked received once',operations_scalar($db,"SELECT status FROM m_return_authorizations WHERE rma_ref='".$db->real_escape_string($rmaRef)."'")==='received');
 
+/* gap 11 (audit 2026-10-18): a delivered order refunded in full before its return arrives stays out of stock until the
+   warehouse receives the return; receiving it then puts the units back, once */
+$qtyBefore=(int)operations_scalar($db,'SELECT qty FROM eshop_products WHERE product_id=900001');
+$refundedRef='UP-RTN'.strtoupper(bin2hex(random_bytes(3)));
+$db->query("INSERT INTO m_orders (ref,email,status,payment_status,fulfillment_location,fulfillment_stage,stock_applied,stock_reversed,currency) VALUES ('{$refundedRef}','return-after-refund@example.test','refunded','refunded','LAGOS-01','shipped',1,0,'USD')");
+$refundedId=(int)$db->insert_id;
+$db->query("INSERT INTO m_order_items (order_id,product_id,qty) VALUES ({$refundedId},900001,2)");
+$rma2=$db->prepare("INSERT INTO m_return_authorizations (rma_ref,order_ref,reason,status,requested_by,approved_by,approved_at) VALUES (?,?,?,'approved',?,?,NOW())");$rma2Ref='RMA-'.strtoupper(bin2hex(random_bytes(7)));$rma2Reason='Return after refund';$rma2By='OP-SUPPORT';$rma2Ok='OP-FINANCE';$rma2->bind_param('sssss',$rma2Ref,$refundedRef,$rma2Reason,$rma2By,$rma2Ok);$rma2->execute();
+$rmaEligible=(int)operations_scalar($db,"SELECT COUNT(*) FROM m_orders WHERE ref='{$refundedRef}' AND (status='delivered' OR (status='refunded' AND fulfillment_stage IN ('shipped','delivered')))")===1;
+$returnAfterRefund=fulfillment_stage_action($db,$refundedRef,'return','OP-WH','LAGOS-01');
+operations_check('a refunded order still in transit can get a return authorization',$rmaEligible&&strpos((string)file_get_contents(__DIR__.'/../m/admin/returns.php'),"status='refunded' AND fulfillment_stage IN ('shipped','delivered')")!==false);
+operations_check('a return can be received after a full refund, even before a delivery scan',!empty($returnAfterRefund['ok']));
+operations_check('receiving it puts the units back into stock',(int)operations_scalar($db,'SELECT qty FROM eshop_products WHERE product_id=900001')===$qtyBefore+2&&(int)operations_scalar($db,"SELECT stock_reversed FROM m_orders WHERE ref='{$refundedRef}'")===1);
+$db->query("DELETE FROM m_order_items WHERE order_id={$refundedId}");$db->query("DELETE FROM m_return_authorizations WHERE order_ref='{$refundedRef}'");$db->query("DELETE FROM m_fulfillment_actions WHERE order_ref='{$refundedRef}'");$db->query("DELETE FROM m_orders WHERE id={$refundedId}");
+
 $secret=totp_generate_secret();$encrypted=totp_secret_encrypt($secret);operations_check('MFA secret encrypts with APP_SECRET',$encrypted!==''&&!hash_equals($secret,$encrypted));operations_check('MFA secret decrypts and current TOTP verifies',hash_equals($secret,totp_secret_decrypt($encrypted))&&totp_verify($secret,totp_code($secret)));
 
 $reconciliation=reconciliation_run($db,date('Y-m-d'),true);operations_check('daily reconciliation completes',($reconciliation['status']??'')!=='failed');operations_check('reconciliation records a durable run',(int)operations_scalar($db,"SELECT COUNT(*) FROM m_reconciliation_runs WHERE run_ref='".$db->real_escape_string((string)($reconciliation['run_ref']??''))."'")===1);

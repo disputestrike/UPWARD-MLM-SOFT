@@ -10,7 +10,7 @@ function business_current_person(): ?array
     if ($cache !== false) return $cache;
     $personRef = trim((string)($_SESSION['m_person_ref'] ?? ''));
     if ($personRef === '') return $cache = null;
-    if (!session_activity_ok()) { auth_logout(); return $cache = null; }
+    if (!session_activity_ok()) { auth_expire_identity(); return $cache = null; }   /* idle: the sign-in ends, the bag stays */
     $db = db();
     if (!$db) return $cache = null;
     $stmt = $db->prepare("SELECT person.*,UNIX_TIMESTAMP(credentials.password_changed_at) business_password_changed_ts
@@ -73,15 +73,14 @@ SQL);
     $stmt->bind_param('ss', $login, $email);
     if (!$stmt->execute()) return [false, 'The ID/email or password is incorrect.'];
     $person = $stmt->get_result()->fetch_assoc();
-    if (!$person || (!empty($person['locked_until']) && strtotime((string)$person['locked_until']) > time())
-        || !password_verify($password, (string)$person['password_hash'])) {
-        if ($person) {
-            $personRef = (string)$person['person_ref'];
-            $fail = $db->prepare("UPDATE m_account_credentials SET failed_attempts=failed_attempts+1,
-              locked_until=CASE WHEN failed_attempts+1>=8 THEN DATE_ADD(NOW(),INTERVAL 30 MINUTE) ELSE locked_until END WHERE person_ref=?");
-            $fail->bind_param('s', $personRef);
-            @$fail->execute();
-        }
+    /* Member IDs are public (they are in every referral link), so wrong passwords must never lock the ACCOUNT: anyone
+       could keep a partner, or a whole team, out of the Business Center (go-live audit 2026-11-12, #48). Wrong tries
+       are counted per member on the address they come from (8, then a 5-minute wait) and per address (12 in 15
+       minutes); a successful sign-in is never counted. The account row is not touched by a failed sign-in. */
+    $who = $person ? 'person:'.(string)$person['person_ref'] : $login;
+    if (signin_waiting('business-login', $who, 12, 8)) return [false, 'Too many attempts. Please wait before retrying.'];
+    if (!$person || !password_verify($password, (string)$person['password_hash'])) {
+        signin_failed('business-login', $who, 12, 8);
         return [false, 'The ID/email or password is incorrect.'];
     }
     $personRef = (string)$person['person_ref'];
@@ -294,8 +293,9 @@ function business_welcome_invite(string $memberId, string $email, string $sponso
 }
 
 /*
- * Change a signed-in Brand Partner's password. The current password is required, and a wrong
- * one counts toward the same lockout as sign-in. Every other session is signed out (see
+ * Change a signed-in Brand Partner's password. The current password is required; eight wrong
+ * ones pause password changes for 30 minutes (only someone already signed in as this partner
+ * can cause that; sign-in itself never locks the account). Every other session is signed out (see
  * business_current_person()); this one is renewed. Returns [ok, message].
  */
 function business_change_password(string $personRef, string $current, string $new, string $confirm): array

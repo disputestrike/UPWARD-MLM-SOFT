@@ -23,6 +23,11 @@ $unit = price_unit($p, price_channel_current(false), $shopCountry);
 $subUnit = price_unit($p, price_channel_current(true), $shopCountry);
 $retailUnit = price_unit($p, 'retail', $shopCountry);
 $isPack = product_is_pack($p);
+$packC = ($isPack && function_exists('pack_contents')) ? pack_contents($p) : null;
+if ($isPack && $packC && $packC['items']) $p['qty'] = pack_available($p) ? max(1, pack_stock($p)) : 0;   /* a pack with contents: its stock is its bottles' stock */
+/* A bottle whose label sets a short program (product_program() in inc/facts.php) is presented as that program: sold
+   one-time only, with no per-day price, no days of supply and no Smartship, and steps that are the label's directions. */
+$program = $isPack ? null : product_program($p);
 $memberPricing = pricing_is_member_channel($unit['channel']);
 $priceText = money_in($unit['local'], $unit['currency']);
 $subscriptionPercent = pricing_discount_percent($subUnit['channel']);
@@ -33,9 +38,15 @@ foreach (['image_2','image_3','image_4'] as $photoColumn) { $photo = trim((strin
 /* The supplied photography: the bottle is the main picture, the bottle with its box is the second. */
 $__pack = product_lineup_art(product_lineup_entry($p), 'pack');
 if ($__pack !== '' && count($gallery) === 1) $gallery[] = $__pack;
-$related = products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by rand() limit 4 ");
+/* The back of the bottle (the Supplement Facts panel) is always shown beside the front, as the label rules expect. */
+$__facts = product_lineup_art(product_lineup_entry($p), 'facts');
+if ($__facts !== '' && !in_array($__facts, $gallery, true)) $gallery[] = $__facts;
+/* Someone using it: the fourth picture. */
+$__life = product_lineup_art(product_lineup_entry($p), 'life');
+if ($__life !== '' && !in_array($__life, $gallery, true)) $gallery[] = $__life;
+$related = ($__rs = facts_sku($p)) !== '' ? related_products($__rs, 4) : products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id limit 4 ");
 $productNameLower = strtolower((string)$p['product_name']);
-$productFormat = (strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : 'Capsule format';
+$productFormat = $isPack ? (($packC['bottles'] ?? 0) > 0 ? $packC['bottles'].' bottles' : 'Pack') : ((strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : 'Capsule format');
 $productCategory = trim((string)($p['category'] ?? ''));
 
 /* Product structured data (Google rich results): price + availability, and an aggregateRating
@@ -58,6 +69,7 @@ $__sum = function_exists('reviews_summary') ? reviews_summary($p['product_id']) 
 if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'=>(string)$__sum['avg'],'reviewCount'=>(string)$__sum['count']];
 ?>
 <script type="application/ld+json"><?= json_encode($__ld, JSON_UNESCAPED_SLASHES) ?></script>
+<?= breadcrumb_ld(['Home' => '/m/index.php', 'Shop' => '/m/shop.php'] + (isset($GOAL_LABELS[product_goal($p)]) ? [$GOAL_LABELS[product_goal($p)] => '/m/shop.php?goal='.product_goal($p)] : []) + [(string)$p['product_name'] => '/m/product.php?id='.(int)$p['product_id']]) ?>
 <section class="v2-product-detail"><div class="wrap">
   <?php $__goal = product_goal($p); ?>
   <nav class="mk-crumb" aria-label="Breadcrumb"><a href="/m/index.php">Home</a><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php">Shop</a><?php if (isset($GOAL_LABELS[$__goal])): ?><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php?goal=<?= esc($__goal) ?>"><?= esc($GOAL_LABELS[$__goal]) ?></a><?php endif; ?><span aria-hidden="true">&rsaquo;</span><span><?= esc($p['product_name']) ?></span></nav>
@@ -68,64 +80,124 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
     <div class="v2-product-copy">
       <div class="clab"><?= esc($GOAL_LABELS[$__goal] ?? 'Upward') ?></div>
       <h1><?= esc($p['product_name']) ?></h1>
+      <?php $__po = (!$isPack && function_exists('product_outcome')) ? product_outcome(facts_sku($p)) : ['outcome' => '']; if ($__po['outcome'] !== ''): ?><p class="pd-outcome"><?= esc($__po['outcome']) ?><sup>&dagger;</sup></p><?php endif; ?>
       <?= render_summary($p['product_id']) ?>
       <div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php $__cnt = product_lineup_count(product_lineup_entry($p)); if ($__cnt !== ''): ?><span><?= esc($__cnt) ?></span><?php endif; ?></div>
       <div class="price"><?= esc($priceText) ?><?php if ($memberPricing): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
+      <?php $__sku0 = facts_sku($p); $__ppd = (!$isPack && $__sku0 !== '') ? price_per_day((float)$unit['local'], supplement_facts($__sku0), (string)$unit['currency']) : '';
+      if ($__ppd !== ''): ?><p class="pd-perday"><b><?= esc($__ppd) ?></b> at <?= esc(strtolower((string)supplement_facts($__sku0)['serving'])) ?> a day</p><?php endif; ?>
+      <?php if ($program): ?><p class="pd-perday"><b>A program of up to <?= (int)$program['max_days'] ?> days</b><?= $program['wait'] !== '' ? ', then at least '.esc($program['wait']).' before repeating' : '' ?></p><?php endif; ?>
       <?php if ($vatRate > 0): ?><p style="margin:-.5rem 0 .8rem;font-size:.82rem;color:var(--gray)">plus <?= esc($vatText) ?>% VAT at checkout</p><?php endif; ?>
       <?php if ($isPack && product_pack_pv($p) > 0): ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; one pack per Brand Partner</p><?php endif; ?>
-      <?php $__ing = array_values(array_filter(product_key_ingredients((string)($p['description'] ?? ''), 8), static fn($x) => $x[1] !== ''));
-      if (count($__ing) >= 2): ?><ul class="pd-ing" aria-label="Key ingredients"><?php foreach (array_slice($__ing, 0, 4) as [$__in, $__id]): ?><li><b><?= esc($__in) ?></b><span><?= esc($__id) ?></span></li><?php endforeach; ?></ul><?php endif; ?>
+      <?php if ($isPack && $packC && $packC['items']): $__sep = pack_loose_price($p, $shopCountry);   /* the same bottles loose in one bag, after Mix & save: what the bag would charge */ ?>
+      <div class="pd-pack"><p class="eyebrow">What is in the pack</p><ul>
+        <?php foreach ($packC['items'] as $__it): $__o = function_exists('product_outcome') ? product_outcome(facts_sku($__it['row'])) : ['outcome' => '']; ?>
+        <li><a href="/m/product.php?id=<?= (int)$__it['product_id'] ?>"><img src="<?= esc(pphoto($__it['row'])) ?>" alt="" width="56" height="56" loading="lazy"><span><b><?= $__it['qty'] > 1 ? (int)$__it['qty'].' &times; ' : '' ?><?= esc($__it['row']['product_name']) ?></b><?= $__o['outcome'] !== '' ? '<small>'.esc($__o['outcome']).'<sup>&dagger;</sup></small>' : '' ?></span></a></li>
+        <?php endforeach; ?>
+      </ul><?php if (!$memberPricing && $__sep > (float)$unit['local'] + 0.009): ?><p class="pd-pack-save">The same bottles bought one by one in one bag: <s><?= esc(money_in($__sep, (string)$unit['currency'])) ?></s>. In the pack: <b><?= esc($priceText) ?></b>, so you keep <?= esc(money_in($__sep - (float)$unit['local'], (string)$unit['currency'])) ?>.</p><?php endif; ?>
+      <p class="pd-pack-note">Every bottle ships with its own label; the Supplement Facts, directions and warnings are on each bottle's page.</p></div>
+      <?php endif; ?>
+      <?php /* what the label claims, from the printed label; the description's key ingredients only for products without a transcribed label */
+      $__sku = facts_sku($p); $__facts = $__sku !== '' ? supplement_facts($__sku) : null;
+      if ($__facts) { echo claims_html($__facts); echo '<p class="pd-with">'.esc($__facts['with']).'. <a href="#facts">See every ingredient and the Supplement Facts</a></p>'; }
+      else { $__ing = array_values(array_filter(product_key_ingredients((string)($p['description'] ?? ''), 8), static fn($x) => $x[1] !== ''));
+      if (count($__ing) >= 2): ?><ul class="pd-ing" aria-label="Key ingredients"><?php foreach (array_slice($__ing, 0, 4) as [$__in, $__id]): ?><li><b><?= esc($__in) ?></b><span><?= esc($__id) ?></span></li><?php endforeach; ?></ul><?php endif; } ?>
       <?php $__lead = product_summary($p); if ($__lead !== ""): ?><p class="pd-lead"><?= esc($__lead) ?></p><?php endif; ?>
-      <form action="/m/add.php" method="get" class="buybox" id="buyForm">
+      <?php /* a Smartship add that add.php refused for this bottle (its label sets a short program) says why, once */
+      $__refused = (array)($_SESSION['msub_refused'] ?? []);
+      if ((int)($__refused['id'] ?? 0) === (int)$p['product_id']) { unset($_SESSION['msub_refused']);
+        if (!smartship_eligible($p) && time() - (int)($__refused['at'] ?? 0) < 600): ?><p class="cart-save" role="status"><?= esc(smartship_refusal_text($p)) ?> Nothing was added to your bag. Add it below as a one-time purchase.</p><?php endif; } ?>
+      <form action="/m/add.php" method="get" class="buybox" id="buyForm"><input type="hidden" name="t" value="<?= esc(csrf_token()) ?>">
         <input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>">
-        <div class="popt">
-          <?php if (subscriptions_enabled() && !$isPack): ?>
-          <label class="popt-row">
-            <input type="radio" name="sub" value="0" checked>
-            <span class="popt-main"><b>One-time purchase</b><span class="popt-note">Ships once</span></span>
-            <span class="popt-price"><?= esc($priceText) ?></span>
+        <?php $stk=(int)($p['qty'] ?? 0); $__sub = smartship_offered($shopCountry) && !$isPack && smartship_eligible($p);   /* only where a renewal can be charged (smartship_offered()); a short-program bottle is one-time only */
+        $__every = (int)smartship_interval_days();
+        /* a bottle with fewer servings than the days between deliveries starts Smartship at enough bottles to last (2 for a 15-serving bottle) */
+        $__subQty = $__sub ? min(max(1, $stk), smartship_default_qty($p)) : 1;
+        /* the supply ladder: one, two or three bottles. The routine tiers price the one-time rungs (two or more units in the
+           bag save together); Smartship carries its own saving on every rung. A short-program bottle has no ladder: it is
+           not a supply to stock up on, so it gets the plain quantity field with no "Best value" rung. */
+        $__rungs = [];
+        if (!$isPack && !$program && !$memberPricing && $stk > 0 && function_exists('routine_pct') && routine_tiers()) foreach ([1, 2, 3] as $__n) { if ($__n > $stk) break; $__pct = routine_pct($__n);
+          $__rungs[] = ['n' => $__n, 'pct' => $__pct, 'one' => money_in(pricing_round($unit['local'] * $__n * (1 - $__pct / 100)), (string)$unit['currency']), 'sub' => $__sub ? money_in(pricing_round($subUnit['local'] * $__n), (string)$unit['currency']) : '']; }
+        $__days = (int)(($__facts['servings'] ?? 0) ?: 30); ?>
+        <?php if ($__rungs): ?>
+        <p class="pd-pick">Choose your supply</p>
+        <div class="ladder" id="ladder" data-subqty="<?= (int)$__subQty ?>">
+          <?php $__first = in_array($__subQty, array_column($__rungs, 'n'), true) ? $__subQty : 1; foreach ($__rungs as $__i => $__r): ?>
+          <label class="rung<?= $__r['n'] === $__first ? ' on' : '' ?>"><input type="radio" name="qty" value="<?= (int)$__r['n'] ?>"<?= $__r['n'] === $__first ? ' checked' : '' ?>>
+            <?php if ($__r['n'] === 3): ?><span class="tag">Best value</span><?php endif; ?>
+            <b><?= (int)$__r['n'] ?> bottle<?= $__r['n'] > 1 ? 's' : '' ?></b><span class="days"><?= $__days * (int)$__r['n'] ?> days</span>
+            <span class="rp" data-one="<?= esc($__r['one']) ?>" data-sub="<?= esc($__r['sub']) ?>"><?= esc($__sub ? $__r['sub'] : $__r['one']) ?></span>
+            <span class="save" data-one="<?= $__r['pct'] > 0 ? 'save '.(int)$__r['pct'].'%' : '' ?>" data-sub="<?= $__sub ? 'save '.(int)$subscriptionPercent.'%' : '' ?>"></span>
           </label>
+          <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+        <div class="popt">
+          <?php if ($__sub): ?>
           <label class="popt-row popt-best">
-            <input type="radio" name="sub" value="1">
-            <span class="popt-main"><b>Subscribe and save <?= esc(number_format($subscriptionPercent, 0)) ?>%</b><span class="popt-note">Ships every 30 days. Pause, skip or cancel any time from your account.</span></span>
+            <input type="radio" name="sub" value="1" checked>
+            <span class="popt-main"><b>Smartship, every <?= $__every ?> days</b><ul class="popt-why"><?php if ($__subQty > 1): ?><li>This bottle holds <?= (int)$__days ?> servings, so Smartship starts at <?= (int)$__subQty ?> bottles per delivery to last the <?= $__every ?> days. You can change it above.</li><?php endif; ?><li>Save <?= esc(number_format($subscriptionPercent, 0)) ?>% today and on every delivery</li><li>A reminder before each one ships</li><li>Pause, skip or cancel online, any time</li><?php $__mbl0 = money_back_line(); if ($__mbl0 !== ''): ?><li><?= esc(ucfirst($__mbl0)) ?></li><?php endif; ?></ul></span>
             <span class="popt-price"><span class="was"><?= $subUnit['local'] < $unit['local'] ? esc($priceText) : '' ?></span><?= esc($subscriptionPriceText) ?></span>
           </label>
-          <?php else: ?>
-          <label class="popt-row popt-best">
-            <input type="radio" name="sub" value="0" checked>
-            <span class="popt-main"><b>One-time purchase</b><span class="popt-note">Ships once. No automatic renewal.</span></span>
+          <label class="popt-row">
+            <input type="radio" name="sub" value="0">
+            <span class="popt-main"><b>One-time purchase</b><span class="popt-note">Ships once.</span></span>
             <span class="popt-price"><?= esc($priceText) ?></span>
           </label>
+          <?php else: ?>
+          <input type="hidden" name="sub" value="0">
           <?php endif; ?>
         </div>
-        <?php if (!$memberPricing && !$isPack && function_exists('routine_line') && routine_line() !== '') echo '<p class="cart-save">'.esc(routine_line()).'</p>';
-        elseif(function_exists('qty_break_next')){ $qn=qty_break_next($p['product_id']); if($qn) echo '<p class="cart-save">Buy '.(int)$qn['min_qty'].'+ and save '.(int)$qn['discount_pct'].'%. Applied in your bag.</p>'; } ?>
-        <?php $stk=(int)($p['qty'] ?? 0); ?>
+        <?php if ($isPack && function_exists('qty_break_next')) { $qn=qty_break_next($p['product_id']); if($qn) echo '<p class="cart-save">Buy '.(int)$qn['min_qty'].'+ and save '.(int)$qn['discount_pct'].'%. Applied in your bag.</p>'; } ?>
         <?php if($stk<=0): ?>
-        <p style="margin:.1rem 0 .7rem;font-size:.9rem;color:var(--clay-d);font-weight:700">Out of stock &mdash; back soon.</p>
+        <p style="margin:.1rem 0 .7rem;font-size:.9rem;color:var(--clay-d);font-weight:700">Out of stock. Back soon.</p>
         <div class="qty"><button class="btn btn-out" type="button" disabled style="opacity:.55;cursor:not-allowed">Out of stock</button></div>
         <?php else: ?>
-        <?php if($stk<10): ?><p style="margin:.1rem 0 .5rem;font-size:.84rem;color:var(--clay-d);font-weight:600">&#9203; Only <?= $stk ?> left in stock</p><?php endif; ?>
-        <div class="qty"><label for="qty" style="font-weight:700">Qty</label><input id="qty" type="number" name="qty" value="1" min="1" max="<?= min(20,$stk) ?>"><button class="btn btn-teal" type="submit" id="addBtn">Add to bag</button></div>
+        <?php if($stk<10): ?><p style="margin:.1rem 0 .5rem;font-size:.84rem;color:var(--clay-d);font-weight:600">Only <?= $stk ?> left in stock</p><?php endif; ?>
+        <div class="qty<?= $__rungs ? ' qty-one' : '' ?>"><?php if (!$__rungs): ?><label for="qty" style="font-weight:700">Qty</label><input id="qty" type="number" name="qty" value="<?= (int)$__subQty ?>" min="1" max="<?= min(20,$stk) ?>"><?php endif; ?><button class="btn btn-teal" type="submit" id="addBtn" data-one="Add to bag"<?= $__sub ? ' data-sub="Start my Smartship"' : '' ?>><?= $__sub ? 'Start my Smartship' : 'Add to bag' ?></button></div>
         <?php endif; ?>
       </form>
+      <?php if (!$isPack && money_back_line() !== ''): ?><div class="pd-guar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><?php if ($program || (int)($__facts['servings'] ?? 0) < (int)money_back_days()): /* a short program, or a bottle with fewer servings than the guarantee has days, is not "tried for 30 days" on one bottle: say the guarantee, not days of use */ ?><b><?= esc(ucfirst(money_back_line())) ?> on <?= esc($p['product_name']) ?>.</b><?php else: ?><b>Try <?= esc($p['product_name']) ?> for <?= (int)money_back_days() ?> days.</b><?php endif; ?> Not right for you? Email us and we refund the product.</span></div><?php endif; ?>
       <?php $__mbl = money_back_line(); $__labs = lab_reports_published((string)($p['sku'] ?? '')); $__ck = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>'; ?>
       <ul class="pd-assure">
-        <?php if ($__mbl !== ''): ?><li><?= $__ck ?><span><b><?= esc($__mbl) ?>.</b> Not right for you? We refund the product. <a href="/m/legal.php?doc=returns">Details</a></span></li><?php endif; ?>
-        <?php if (!empty($__freeShip)): ?><li><?= $__ck ?><span><b>Free shipping over <?= esc(money_in((float)$__freeShip, (string)$__shopCountry['currency'])) ?>.</b></span></li><?php endif; ?>
-        <li><?= $__ck ?><span>Ingredients, doses, directions and warnings are on this page, before you buy.</span></li>
+        <?php if ($__mbl !== ''): ?><li><?= $__ck ?><span><b><?= esc(ucfirst($__mbl)) ?> on every product,</b> counted from delivery. Not right for you? We refund the product. <a href="/m/legal.php?doc=returns">Details</a></span></li><?php endif; ?>
+        <?php if (($__fsl = free_shipping_line($__shopCountry)) !== ''): ?><li><?= $__ck ?><span><b><?= esc($__fsl) ?>,</b> after savings and codes.</span></li><?php endif; ?>
+        <li><?= $__ck ?><span><?= $__facts ? '<a href="#facts">The Supplement Facts panel, every ingredient and the warnings</a> are on this page, before you buy.' : ($isPack ? 'Every bottle in the pack has its Supplement Facts, directions and warnings on its own page.' : 'Ingredients, doses, directions and warnings are on this page, before you buy.') ?></span></li>
         <?php if ($__labs): ?><li><?= $__ck ?><span><a href="/m/quality.php">Independent lab report<?= count($__labs) > 1 ? 's' : '' ?> for this product</a></span></li><?php endif; ?>
       </ul>
       <?php $__shareUrl = share_url('/m/product.php?id='.(int)$p['product_id'], share_member_id());
       echo share_buttons($__shareUrl, share_message('Have a look at '.$p['product_name'].' from Upward:', $__shareUrl), (string)$p['product_name']); ?>
-      <div class="desc" id="details" style="margin-top:1.6rem;padding-top:1.4rem;border-top:1px solid var(--line)"><?php $d = product_description_html($p['description'] ?? '');
+      <?php $d = product_description_html($p['description'] ?? '');
         /* the first paragraph is already shown as the lead above the buy box */
         if ($d !== '' && $__lead !== '' && preg_match('#^\s*<p>(.*?)</p>\s*#s', $d, $__m1) && strncmp(trim(html_entity_decode(strip_tags($__m1[1]), ENT_QUOTES, 'UTF-8')), mb_substr($__lead, 0, 40), strlen(mb_substr($__lead, 0, 40))) === 0) $d = substr($d, strlen($__m1[0]));
-        echo $d !== '' ? $d : '<p>Detailed product information will be published after Upward completes its label and claims review.</p>'; ?></div>
+        /* a bottle with nothing to add after the lead prints no filler line: its label, directions and warnings are below */
+        $__dHas = $d !== '' || $isPack; ?>
+      <div class="desc" id="details"<?= $__dHas ? ' style="margin-top:1.6rem;padding-top:1.4rem;border-top:1px solid var(--line)"' : ' hidden' ?>><?php
+        echo $d !== '' ? $d : ($isPack ? '<p>'.esc(($packC && $packC['bottles'] > 0) ? 'This pack ships as '.$packC['bottles'].' bottles: '.implode(', ', $packC['names']).'. Each bottle is the same bottle sold on its own, with the same label.' : 'This pack is sold as one order.').'</p>' : ''); ?></div>
       <p style="margin-top:1.2rem;font-size:.78rem;color:var(--gray)">*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
     </div>
   </div>
 </div></section>
+
+<?php if ($__facts): /* the back of the bottle: highlights, the Supplement Facts panel, the ingredient guide and the label text */ ?>
+<section class="pd-facts" id="facts" aria-labelledby="facts-h"><div class="wrap">
+  <div class="pd-facts-head"><p class="eyebrow">The label is the proof</p><h2 id="facts-h">What is in <?= esc($p['product_name']) ?>, and why</h2><p><?= esc($__facts['with']) ?>. <?= esc($__facts['serving']) ?> a serving, <?= (int)$__facts['servings'] ?> servings a bottle.</p></div>
+  <?= highlights_html($__sku, 4) ?>
+  <div class="pd-facts-grid">
+    <div><h3 class="pd-facts-sub">The back of the bottle</h3><?= facts_panel_html($__facts, 'supplement-facts') ?></div>
+    <div><h3 class="pd-facts-sub">Every ingredient, explained</h3><?= ingredient_guide_html($__sku) ?><?= label_text_html($__facts) ?></div>
+  </div>
+  <?php $__goalGuide = learn_for_goal(product_goal($p)); $__learnLinks = []; foreach (product_highlights($__sku, 6) as $__hl) { $__la = learn_for_ingredient($__hl['key']); if ($__la) $__learnLinks[] = $__la; } ?>
+  <?php if ($__goalGuide || $__learnLinks): ?>
+  <div class="pd-learn">
+    <?php if ($__goalGuide): ?><a class="pd-learn-guide" href="<?= esc(learn_url($__goalGuide['slug'])) ?>"><span class="eyebrow">Guide</span><b><?= esc($__goalGuide['title']) ?></b><small><?= esc($__goalGuide['summary']) ?></small></a><?php endif; ?>
+    <?php if ($__learnLinks): ?><div class="pd-learn-ings"><span class="eyebrow">Read about the ingredients</span><?php foreach ($__learnLinks as $__la): ?><a href="<?= esc(learn_url($__la['slug'])) ?>"><?= esc($__la['title']) ?> <span aria-hidden="true">&rsaquo;</span></a><?php endforeach; ?><?php if (function_exists('evidence_for') && evidence_for($__sku)): ?><a href="/m/standard.php#<?= esc(strtolower((string)preg_replace('/[^a-z]/i', '', (string)($__facts['name'] ?? '')))) ?>"><b>The ingredient studies, with their numbers</b> <span aria-hidden="true">&rsaquo;</span></a><?php elseif ($__sku === 'UPW-CELLIFEIQ-60'): ?><a href="/m/standard.php#cellifeiq"><b>The glutathione science</b> <span aria-hidden="true">&rsaquo;</span></a><?php endif; ?></div><?php endif; ?>
+  </div>
+  <?php endif; ?>
+  <p class="pd-fda">†These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
+</div></section>
+<?php endif; ?>
 
 <?php $infoArt = product_lineup_art(product_lineup_entry($p), 'info'); if ($infoArt !== ''): ?>
 <section class="mk-infosheet" aria-labelledby="info-h"><div class="wrap">
@@ -134,12 +206,77 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 </div></section>
 <?php endif; ?>
 
+<?php $__hasBlend = false; foreach ((array)($__facts['rows'] ?? []) as $__r) if (stripos((string)($__r['n'] ?? ''), 'proprietary') !== false) $__hasBlend = true;
+/* the thirty-day timeline is for a bottle taken daily; a short-program bottle has its label's steps under "How to take it" */
+if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exists('product_outcome') ? product_outcome($__sku) : ['outcome' => ''];
+  $__mbl2 = money_back_line(); $__hl2 = product_highlights($__sku, 1); $__hlA2 = $__hl2 ? ingredient_amount_in($__sku, $__hl2[0]['key']) : ''; ?>
+<section class="pd-expect" aria-labelledby="expect-h"><div class="wrap">
+  <?php if (!$program): ?>
+  <div class="sec-head"><p class="sub">What to expect</p><h2 class="h2" id="expect-h">Give it thirty days. Here is how they usually go.</h2></div>
+  <ol class="expect-steps">
+    <li><em>Days 1 to 7</em><b>The habit forms.</b><span>Take <?= esc(strtolower((string)$__facts['serving'])) ?> with the same meal each day. Nothing to feel yet; the amounts are building up.</span></li>
+    <li><em>Weeks 2 to 4</em><b><?= esc($__po2['outcome'] !== '' ? $__po2['outcome'] : (string)$__facts['line']) ?><sup>&dagger;</sup></b><span>This is the window the studies measured in. Keep the serving steady and write down the one number you are watching.</span></li>
+    <li><em>Day 30</em><b>Judge it by the number, not the mood.</b><span><?= $__mbl2 !== '' ? 'Not feeling it? Email us inside the '.esc($__mbl2).' window and we refund the bottle.' : 'Then decide for yourself.' ?></span></li>
+  </ol>
+  <?php endif; ?>
+  <?php if (!$__hasBlend): ?>
+  <div class="sec-head"<?= $program ? '' : ' style="margin-top:44px"' ?>><p class="sub">How it compares</p><h2 class="h2"<?= $program ? ' id="expect-h"' : '' ?>><?= esc($p['product_name']) ?> next to a typical bottle on the shelf</h2></div>
+  <div class="pd-compare-wrap"><table class="pd-compare">
+    <thead><tr><th></th><th><?= esc($p['product_name']) ?></th><th>A typical bottle</th></tr></thead>
+    <tbody>
+      <?php if (facts_has_blend($__facts)): /* a label with a blend prints the blend's total, not an amount for each ingredient in it */ ?>
+      <tr><td>Every ingredient named</td><td class="y">Printed on the label, each blend with its total</td><td>Varies</td></tr>
+      <?php else: ?>
+      <tr><td>Every ingredient with its amount</td><td class="y">Printed, line by line</td><td>Often a proprietary blend</td></tr>
+      <?php endif; ?>
+      <?php if ($__hl2 && $__hlA2 !== ''): ?><tr><td><?= esc(trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$__hl2[0]['name']))) ?></td><td class="y"><?= esc($__hlA2) ?> per serving</td><td>&ldquo;With <?= esc(strtolower(trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$__hl2[0]['name'])))) ?>&rdquo;, amount not stated</td></tr><?php endif; ?>
+      <tr><td>The Supplement Facts panel</td><td class="y">On this page, before you pay</td><td>On the box, after it arrives</td></tr>
+      <tr><td>A guide for every ingredient</td><td class="y">What it is, what the studies used, who should ask a doctor first</td><td>Rarely</td></tr>
+      <?php if (money_back_days() > 0): ?><tr><td>Money-back guarantee</td><td class="y"><?= (int)money_back_days() ?> days, no return needed unless we ask</td><td>Varies</td></tr><?php endif; ?>
+      <?php if (smartship_offered($shopCountry) && smartship_eligible($p)): ?><tr><td>Subscription</td><td class="y">Smartship: skip, pause or cancel in one tap</td><td>Varies</td></tr><?php endif; ?>
+    </tbody>
+  </table></div>
+  <?php endif; ?>
+</div></section>
+<?php endif; ?>
+
+<?php if ($__facts && !$isPack): $__use = (string)($__facts['use'] ?? ''); $__serving = (string)($__facts['serving'] ?? ''); $__caution = (string)($__facts['caution'] ?? '');
+  $__guide = function_exists('learn_for_goal') ? learn_for_goal(product_goal($p)) : null; $__qs = [];
+  if ($__use !== '') $__qs[] = ['How do I take '.$p['product_name'].'?', $__use];
+  if ($__caution !== '') $__qs[] = ['Can I take it with my medication?', 'Ask your doctor first. The label says: '.$__caution];
+  foreach ((array)($__guide['faq'] ?? []) as $__fq) if (!empty($__fq['q']) && !empty($__fq['a'])) $__qs[] = [(string)$__fq['q'], (string)$__fq['a']];
+  if (money_back_line() !== '') $__qs[] = ['What if it is not for me?', 'Email us within the '.money_back_line().' window and we refund the product. You do not need to send it back unless we ask.']; ?>
+<section class="pd-howto" aria-labelledby="howto-h"><div class="wrap">
+  <?php if ($program): /* the label's own schedule: the dose, the most days in a row, the wait before repeating */ ?>
+  <div class="sec-head"><p class="sub">How to take it</p><h2 class="h2" id="howto-h">A short program: no more than <?= (int)$program['max_days'] ?> days at a time.</h2></div>
+  <ol class="howto-steps">
+    <li><b>1. <?= $program['take'] !== '' ? 'Take '.esc($program['take']) : 'Take it as the label directs' ?></b><span><?= esc($__use) ?></span></li>
+    <li><b>2. Stop after <?= (int)$program['max_days'] ?> days</b><span>The label sets the limit at <?= (int)$program['max_days'] ?> days in a row. Do not take it for longer.</span></li>
+    <?php if ($program['wait'] !== ''): ?><li><b>3. Wait <?= esc($program['wait']) ?> before repeating</b><span>The label says not to repeat the program for at least <?= esc($program['wait']) ?>.</span></li><?php endif; ?>
+  </ol>
+  <?php else: ?>
+  <div class="sec-head"><p class="sub">How to take it</p><h2 class="h2" id="howto-h">Three steps. Thirty days.</h2></div>
+  <ol class="howto-steps">
+    <li><b>1. <?= $__serving !== '' ? 'Take '.esc(strtolower($__serving)) : 'Take one serving' ?></b><span><?= esc($__use !== '' ? $__use : 'Once a day, as directed on the label.') ?></span></li>
+    <li><b>2. Same time every day</b><span>Beside the kettle or the toothbrush. <?php $__srv = (int)($__facts['servings'] ?? 30); $__need = (int)ceil(30 / max(1, $__srv)); $__ssOn = smartship_offered($shopCountry) && smartship_eligible($p);
+      /* never "the next one before it runs out" unless the delivery covers the days between deliveries */
+      echo 'The bottle holds '.$__srv.' servings'.($__need > 1 ? ', so 30 days takes '.$__need.' bottles' : '').'.';
+      if ($__ssOn) echo ' Smartship sends '.(smartship_default_qty($p) > 1 ? (int)smartship_default_qty($p).' bottles' : 'the next one').' every '.(int)smartship_interval_days().' days'.($__srv * smartship_default_qty($p) >= smartship_interval_days() ? ', so you do not run out.' : '.'); ?></span></li>
+    <li><b>3. Give it 30 days</b><span><?= money_back_line() !== '' ? esc(ucfirst(money_back_line())).'. Not feeling it? Email us and we refund the product.' : 'Then decide for yourself.' ?></span></li>
+  </ol>
+  <?php endif; ?>
+  <?php if ($__qs): ?>
+  <div class="sec-head pd-qhead"><p class="sub">Questions</p><h2 class="h2">Before you buy <?= esc($p['product_name']) ?></h2></div>
+  <div class="pd-faq"><?php foreach ($__qs as [$__q, $__a]): ?><details class="faq-item"><summary><?= esc($__q) ?></summary><div class="faq-answer"><p><?= esc($__a) ?></p></div></details><?php endforeach; ?></div>
+  <?php endif; ?>
+</div></section>
+<?php endif; ?>
 <section class="v2-product-guide">
   <div class="wrap">
     <div class="v2-section-head"><div><h2>Good to know</h2></div></div>
     <?php $__guideMb = money_back_line(); ?>
     <ul>
-      <li>How to take it: 2 capsules daily with food, unless the label says otherwise.</li>
+      <li><?= $isPack ? 'How to take it: each bottle has its own directions on its label and its page.' : ($program ? 'How to take it: '.esc(($program['take'] !== '' ? $program['take'].'. ' : '').program_rule($program)) : 'How to take it: 2 capsules daily with food, unless the label says otherwise.') ?></li>
       <li>Check with your doctor first if you are pregnant, nursing, taking medication or have a medical condition.</li>
       <li>Shipping and returns: delivery is priced from your address at checkout<?php if ($__guideMb !== ''): ?>; <?= esc($__guideMb) ?> on every product<?php endif; ?>.</li>
     </ul>
@@ -147,17 +284,17 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 </section>
 
 <section class="reveal"><div class="wrap">
-  <div class="sec-head"><h2 class="h2">Reviews</h2></div>
+  <div class="sec-head"><h2 class="h2">Reviews</h2><span class="pd-rev-note">Verified buyers. Individual results vary.</span></div>
   <?php if (!reviews_for($p['product_id'])): ?><p>No reviews yet. Be the first to review this product.</p><p><a class="btn btn-out" href="/m/review.php?id=<?= (int)$p['product_id'] ?>">Write a review</a></p><?php else: ?><?= render_reviews($p['product_id']) ?><?php endif; ?>
 </div></section>
 
 <?php if ($related) { ?>
-<section class="stars-band" style="padding-top:0"><div class="wrap" style="padding:56px 0">
-  <div class="sec-head"><p class="sub">You May Also Like</p><h2 class="h2">More from Upward</h2></div>
+<section class="stars-band"><div class="wrap">
+  <div class="sec-head"><?php if ($program): /* nothing is taken with a short program, or built into a routine around it */ ?><p class="sub">The Upward line</p><h2 class="h2">Other bottles in the line</h2><?php else: ?><p class="sub">Build a routine</p><h2 class="h2">Bottles that go with this one</h2><?php endif; ?></div>
   <div class="row"><?php foreach ($related as $rp) pcard($rp); ?></div>
 </div></section>
 <?php } ?>
-<?= render_cross_sell($p['product_id']) ?>
+<?= $program ? '' : render_cross_sell($p['product_id']) /* "Pairs well with: complete your routine" is not said of a short program */ ?>
 <div class="stickybar" id="stickyBar"><div class="wrap">
   <div class="sb-info"><b><?= esc($p['product_name']) ?></b><span id="sbPrice"><?= esc($priceText) ?></span></div>
   <button class="btn btn-teal" type="button" id="sbAdd">Add to bag</button>
@@ -166,11 +303,15 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 (function(){
   var f=document.getElementById('buyForm'); if(!f) return;
   var bar=document.getElementById('stickyBar'), sbP=document.getElementById('sbPrice'), sbA=document.getElementById('sbAdd');
-  var pOne=<?= json_encode($priceText) ?>, pSub=<?= json_encode($subscriptionPriceText) ?>;
+  var pOne=<?= json_encode($priceText) ?>, pSub=<?= json_encode(!empty($__sub) ? $subscriptionPriceText : $priceText) ?>;
   document.querySelectorAll('[data-photo]').forEach(function(b){b.addEventListener('click',function(){var m=document.getElementById('galMain'),u=b.getAttribute('data-photo');if(m){m.src=u;m.classList.toggle('scene',/-(pack|info)\.jpg/.test(u));}});});
   function isSub(){var r=f.querySelector('input[name=sub]:checked');return r&&r.value==='1';}
   function sync(){ if(sbP) sbP.textContent=isSub()?pSub:pOne; }
-  f.addEventListener('change',sync); sync();
+  function mode(){return isSub()?'sub':'one';}
+  function paint(){var m=mode();document.querySelectorAll('#ladder .rp').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});document.querySelectorAll('#ladder .save').forEach(function(e){var v=e.getAttribute('data-'+m)||'';e.textContent=v;e.hidden=!v;});var b=document.getElementById('addBtn');if(b&&b.getAttribute('data-'+m))b.textContent=b.getAttribute('data-'+m);document.querySelectorAll('#ladder .rung').forEach(function(r){r.classList.toggle('on',!!r.querySelector('input:checked'));});}
+  <?php /* choosing Smartship selects enough bottles to last until the next delivery (2 for a 15-serving bottle); the shopper can still change it */ ?>
+
+  f.addEventListener('change',function(e){if(e.target&&e.target.name==='sub'&&isSub()){var l=document.getElementById('ladder'),n=l?parseInt(l.getAttribute('data-subqty'),10)||1:1,c=f.querySelector('input[name=qty]:checked');if(c&&parseInt(c.value,10)<n){var r=f.querySelector('input[name=qty][value="'+n+'"]');if(r)r.checked=true;}}sync();paint();}); sync(); paint();
   if(sbA) sbA.addEventListener('click',function(){ f.submit(); });
   if(bar && 'IntersectionObserver' in window){
     new IntersectionObserver(function(es){es.forEach(function(e){bar.classList.toggle('show',!e.isIntersecting);});},{threshold:0}).observe(f);
@@ -178,4 +319,6 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
   if(window.upwEvent) window.upwEvent('ViewContent',{product_id:<?= (int)$p['product_id'] ?>,value:<?= (float)$unit['local'] ?>,currency:<?= json_encode($unit['currency']) ?>});
 })();
 </script>
+<div class="pd-sticky" id="pdSticky" aria-hidden="true"><span><b><?= esc($p['product_name']) ?></b><small><?= esc($priceText) ?><?= ($isPack || $program) ? '' : ' &middot; '.esc(strtolower((string)($__facts['serving'] ?? 'one serving'))).' a day' ?></small></span><button type="button" class="btn" id="pdStickyBtn">Add to bag</button></div>
+<script>(function(){var bar=document.getElementById('pdSticky'),box=document.getElementById('buyForm'),btn=document.getElementById('pdStickyBtn');if(!bar||!box)return;if(btn)btn.addEventListener('click',function(){var b=box.querySelector('button[type=submit],#addBtn');if(b)b.click();else box.submit();});if(!('IntersectionObserver' in window))return;new IntersectionObserver(function(es){es.forEach(function(e){var on=!e.isIntersecting;/* shown whenever the buy box is off screen, above or below: on a phone it starts below the first screen */bar.classList.toggle('is-on',on);bar.setAttribute('aria-hidden',on?'false':'true');});},{threshold:0}).observe(box);})();</script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

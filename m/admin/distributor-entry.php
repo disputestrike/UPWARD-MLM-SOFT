@@ -17,6 +17,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   if(!csrf_ok($_POST['csrf']??''))$error='Your session expired. Please retry.';
   elseif(!$db)$error='Database unavailable.';
   elseif($form['country_code']!==''&&!members_valid_country($db,$form['country_code']))$error='Choose a country from Countries & rates.';
+  elseif($form['country_code']!==''&&function_exists('country_mlm')&&!country_mlm($form['country_code']))$error='The Brand Partner program is not switched on for that country (Countries & rates). People there buy retail.';
   else{
     [$ok,$result]=network_enroll_distributor($db,$form,members_operator());
     if($ok){

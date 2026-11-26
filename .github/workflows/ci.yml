@@ -12,11 +12,11 @@ permissions:
 jobs:
   lint-and-unit:
     runs-on: ubuntu-latest
-    container: php:8.4-cli
+    container: php:8.5-cli   # the version production runs (Dockerfile: php:8.5-apache)
     steps:
       - uses: actions/checkout@v4
       - name: Install production PHP extensions
-        run: apt-get update && apt-get install -y --no-install-recommends libonig-dev && docker-php-ext-install mysqli mbstring
+        run: apt-get update && apt-get install -y --no-install-recommends libonig-dev libzip-dev && docker-php-ext-install mysqli mbstring zip
       - name: Lint and run deterministic tests
         run: bash tests/ci_static.sh
 

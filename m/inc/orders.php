@@ -95,85 +95,297 @@ function cart_compute($state='',$zip='',$city=''){
   $currency=strtoupper((string)$country['currency']); $countryCode=strtoupper((string)$country['country_code']);
   $salesRate=(float)$country['sales_rate']; $commissionRate=(float)$country['commission_rate'];
   $baseChannel=price_channel_current(false); $subChannel=price_channel_current(true);
-  $cart=$_SESSION['mcart']??[]; $subs=subscriptions_enabled() ? ($_SESSION['msub']??[]) : [];
+  $cart=$_SESSION['mcart']??[]; $subs=subscriptions_enabled() ? smartship_bag_lines() : [];   /* a short-program bottle is never a Smartship line (inc/smartship.php) */
   $items=[]; $sub=0; $sav=0; $qsav=0; $allSub=true;
   /* One pack per person (Fast Start is paid on the first pack): at most one pack line, quantity one,
      and none when this buyer already has a paid pack order. A pack is never Smartship. */
   $packSeen=false; $packBuyer=function_exists('pricing_partner_person') ? pricing_partner_person() : null; $packUser=function_exists('current_user') ? current_user() : null;
   $packBlocked=function_exists('pricing_buyer_has_paid_pack') && pricing_buyer_has_paid_pack((string)($packBuyer['canonical_email']??($packUser['email']??'')),(string)($packBuyer['legacy_distributor_id']??($packUser['user_id']??'')));
-  /* Routine savings: every retail-priced, non-pack, non-Smartship unit in the bag counts together. */
-  $routinePct=0;
+  /* Mix & save: every retail-priced single bottle that is not a Smartship line counts, and so does each bottle inside the
+     pack in the bag, so a pack never leaves the bottles beside it on a lower tier than the same bottles bought loose
+     (go-live audit 2026-11-12, #21). The saving itself is taken on the single bottles only: a pack keeps its own price. */
+  $routinePct=0; $mixUnits=0; $mixLoose=0;
   if($baseChannel==='retail' && function_exists('routine_pct')){
-    $routineUnits=0;
-    foreach($cart as $rid=>$rq){ $rp=product($rid); $rq=(int)$rq; if(!$rp || $rq<=0 || product_is_pack($rp) || isset($subs[$rid])) continue; $routineUnits+=min($rq,20); }
-    $routinePct=routine_pct($routineUnits);
+    $packCounted=false;
+    foreach($cart as $rid=>$rq){ $rp=product($rid); $rq=(int)$rq; if(!$rp || $rq<=0) continue;
+      if(product_is_pack($rp)){ if($packCounted || $packBlocked) continue; $packCounted=true; $mixUnits+=function_exists('pack_contents') ? (int)pack_contents($rp)['bottles'] : 0; continue; }
+      if(isset($subs[$rid])) continue;
+      $mixLoose+=min($rq,20); }
+    $mixUnits+=$mixLoose;
+    $routinePct=$mixLoose>0 ? routine_pct($mixUnits) : 0;
   }
+  $packNet=0.0;   /* what the pack line costs after its own saving (a pack takes none today) */
   foreach($cart as $id=>$qty){ $p=product($id); $qty=(int)$qty; if(!$p || $qty<=0) continue;
-    if(product_is_pack($p)){ if($packSeen || $packBlocked) continue; $packSeen=true; $qty=1; unset($subs[$id]); }
+    $isPack=product_is_pack($p);
+    if($isPack){ if($packSeen || $packBlocked) continue; $packSeen=true; $qty=1; unset($subs[$id]); }
     $qty=min($qty,20);
     $isSub=isset($subs[$id]);
-    $unit=price_unit($p,$baseChannel,$country); $line=pricing_round($unit['local']*$qty);
-    if($isSub){ $subUnit=price_unit($p,$subChannel,$country); $sav+=pricing_round(max(0,$unit['local']-$subUnit['local'])*$qty); }
-    elseif(function_exists('qty_break')){ $qb=qty_break($id,$qty); $pct=$qb?(int)$qb['discount_pct']:0; if($routinePct>$pct && !product_is_pack($p)) $pct=$routinePct; if($pct>0){ $qsav+=round($line*$pct/100,2); } }  // quantity break or routine saving, the larger one (doesn't stack with Smartship)
+    $unit=price_unit($p,$baseChannel,$country); $line=pricing_round($unit['local']*$qty); $own=0.0;
+    if($isSub){ $subUnit=price_unit($p,$subChannel,$country); $own=pricing_round(max(0,$unit['local']-$subUnit['local'])*$qty); $sav+=$own; }
+    elseif(function_exists('qty_break')){ $qb=qty_break($id,$qty); $pct=$qb?(int)$qb['discount_pct']:0; if($routinePct>$pct && !$isPack) $pct=$routinePct; if($pct>0){ $own=round($line*$pct/100,2); $qsav+=$own; } }  // quantity break or Mix & save, the larger one (doesn't stack with Smartship)
     if(!$isSub) $allSub=false;
+    if($isPack) $packNet+=$line-$own;
     $unitBv=(float)$unit['bv']; $lineBv=round($unitBv*$qty,4);
     $sub+=$line;
-    $items[]=['product_id'=>(int)$id,'name'=>$p['product_name'],'qty'=>$qty,'price'=>$unit['local'],'sub'=>$isSub?1:0,'line'=>$line,'unit_bv'=>$unitBv,'line_bv'=>$lineBv,
-      'is_pack'=>product_is_pack($p)?1:0,'unit_usd'=>$unit['usd'],'price_channel'=>$isSub?$subChannel:$baseChannel,
+    $items[]=['product_id'=>(int)$id,'name'=>substr($p['product_name'].(($isPack&&function_exists('pack_contents_label')&&pack_contents_label($p)!=='')?' ('.pack_contents_label($p).')':''),0,190),'qty'=>$qty,'price'=>$unit['local'],'sub'=>$isSub?1:0,'line'=>$line,'unit_bv'=>$unitBv,'line_bv'=>$lineBv,
+      'is_pack'=>$isPack?1:0,'unit_usd'=>$unit['usd'],'price_channel'=>$isSub?$subChannel:$baseChannel,
       'currency'=>$currency,'country_code'=>$countryCode,'sales_rate'=>$salesRate,'commission_rate'=>$commissionRate]; }
   /* Dollars keep cents; every other currency (naira, CFA) is whole units, as the unit prices already are, so a bank
      transfer can match the total exactly. */
   $dp=$currency==='USD' ? 2 : 0;
   $sub=round($sub,$dp); $sav=round($sav,$dp); $qsav=round($qsav,$dp);
   $net=$sub-$sav-$qsav; $code=promotions_enabled() ? ($_SESSION['mcode']??'') : ''; $disc=0;
-  /* Shipping from the country; a dollar country with none set keeps the environment rate. */
-  /* Delivery: by zone (ZIP, state or city) where the country has zones, else the country's flat rate. The destination is
-     what was typed on the page, else what the shopper last entered at checkout. */
-  $dest=['state'=>trim((string)$state),'zip'=>trim((string)$zip),'city'=>trim((string)$city)];
-  if($dest['state']===''&&$dest['zip']===''&&$dest['city']===''&&function_exists('shipping_session_destination')) $dest=shipping_session_destination();
-  $shipInfo=function_exists('shipping_for_destination') ? shipping_for_destination($country,$net,(int)array_sum(array_column($items,'qty')),$dest) : null;
-  if($shipInfo!==null) $ship=(float)$shipInfo['amount'];
-  else {
-    $ship=pricing_shipping_for($country,$net);
-    if($ship===null) $ship=pricing_country_uses_env_shipping($country) ? shipping_for_subtotal($net) : 0.0;
-  }
-  /* Promo codes and the friend discount are retail offers: a Brand Partner already pays the member price. */
+  $packNet=round(min($packNet,$net),$dp);
+  /* Promo codes and the friend discount are retail offers: a Brand Partner already pays the member price. A first-order
+     (welcome) code takes its percent off the single bottles, at their price after Mix & save or the Smartship price, and
+     never off a pack. It is refused for an email address or an account that has bought before. */
   $retailBag=!(function_exists('pricing_is_member_channel') && pricing_is_member_channel($baseChannel));
+  $promoEmail=(string)(($packUser['email'] ?? '') ?: ($_SESSION['m_lead_email'] ?? ''));
+  $discOnPacks=false; $freeShipCode=false; $codeNote='';
   if($retailBag && $code!=='' && promotions_enabled() && function_exists('promo_lookup') && ($pr=promo_lookup($code))){
-    /* Promo minimums are entered in US dollars; compare the cart's dollar value. */
-    $netUsd=$salesRate>0 ? $net/$salesRate : $net;
-    if((float)$pr['min_subtotal']<=0 || $netUsd>=(float)$pr['min_subtotal']){
-      if($pr['kind']==='freeship') $ship=0; else $disc=round($net*max(0,(int)$pr['value'])/100,$dp);
+    if(function_exists('promo_first_order_blocked') && promo_first_order_blocked($pr,$promoEmail)) $codeNote='Code '.strtoupper((string)$code).' is for a first order with us, so it is not applied.';
+    else {
+      /* Promo minimums are entered in US dollars; compare the cart's dollar value. */
+      $netUsd=$salesRate>0 ? $net/$salesRate : $net;
+      if((float)$pr['min_subtotal']<=0 || $netUsd>=(float)$pr['min_subtotal']){
+        if($pr['kind']==='freeship') $freeShipCode=true;
+        else {
+          $firstOrder=!empty($pr['first_order_only']);
+          $disc=round(($firstOrder ? max(0,$net-$packNet) : $net)*max(0,(int)$pr['value'])/100,$dp); $discOnPacks=!$firstOrder;
+          if($firstOrder && $disc<=0 && $packNet>0) $codeNote='Code '.strtoupper((string)$code).' takes '.(int)$pr['value'].'% off single bottles. It does not apply to packs.';
+        }
+      }
     }
   }
   if(!$retailBag) $code='';
   /* Approved partner discount: explicit, capped, and separately promotion-gated. */
   $ambPct=function_exists('partner_friend_discount_percent') ? partner_friend_discount_percent() : 0;
   if($retailBag && !empty($_SESSION['mref']) && $ambPct>0 && function_exists('partner_profile_for_candidate') && partner_profile_for_candidate($_SESSION['mref'])){ $ambDisc=round($net*$ambPct/100,$dp);
-    if($ambDisc>$disc){ $disc=$ambDisc; $code='FRIEND'.$ambPct; } }
+    if($ambDisc>$disc){ $disc=$ambDisc; $code='FRIEND'.$ambPct; $discOnPacks=true; $codeNote=''; } }
+  /* What the shopper pays for the products: after every saving and code, before delivery and tax. Free shipping is
+     measured on this one figure, and the bag, the drawer and checkout read it from here (audit 2026-11-12, #100). */
+  $paid=max(0,$net-$disc);
+  /* Delivery: by zone (ZIP, state or city) where the country has zones, else the country's flat rate; a dollar country
+     with none set keeps the environment rate. The destination is what was typed on the page, else what the shopper last
+     entered at checkout. */
+  $dest=['state'=>trim((string)$state),'zip'=>trim((string)$zip),'city'=>trim((string)$city)];
+  if($dest['state']===''&&$dest['zip']===''&&$dest['city']===''&&function_exists('shipping_session_destination')) $dest=shipping_session_destination();
+  $shipInfo=function_exists('shipping_for_destination') ? shipping_for_destination($country,$paid,(int)array_sum(array_column($items,'qty')),$dest) : null;
+  if($shipInfo!==null){ $ship=(float)$shipInfo['amount']; $freeOver=(float)($shipInfo['free_over']??0); }
+  else {
+    $ship=pricing_shipping_for($country,$paid);
+    if($ship===null) $ship=pricing_country_uses_env_shipping($country) ? shipping_for_subtotal($paid) : 0.0;
+    $freeOver=(float)(pricing_free_shipping_threshold($country) ?? 0);
+  }
+  if($freeShipCode) $ship=0;
   /* The country's VAT, else (dollar orders only) the home-state sales tax from the environment. */
   $vatRate=pricing_vat_rate($country);
   if($vatRate>0){ $taxRate=$vatRate; $taxState='VAT'; $taxLabel='VAT'; }
   else{ $taxRate=$currency==='USD' ? tax_rate_for($state) : 0.0; $taxState=strtoupper(trim((string)$state)); $taxLabel='Sales tax'; }
-  $tax=$taxRate>0 ? round(max(0,$net-$disc)*$taxRate/100,$dp) : 0.0;
+  $tax=$taxRate>0 ? round($paid*$taxRate/100,$dp) : 0.0;
   $ship=round((float)$ship,$dp);
-  $grand=round(max(0,$net-$disc)+$ship+$tax,$dp);
-  $commissionable=round(max(0,$net-$disc),2); $allocated=0.0; $itemCount=count($items);
-  /* Volume follows the money: a promo, friend or routine discount scales the BV down in the same proportion
-     (Smartship keeps its own price channel and full BV). */
-  $bvScale=($sub-$sav)>0 ? min(1.0,$commissionable/($sub-$sav)) : 1.0;
-  foreach($items as $index=>&$item){
-    $itemNet=$index===$itemCount-1
-      ? round($commissionable-$allocated,2)
-      : round($sub>0 ? $commissionable*((float)$item['line']/$sub) : 0,2);
-    $item['net_line_sales']=max(0,$itemNet); $allocated+=max(0,$itemNet);
+  $grand=round($paid+$ship+$tax,$dp);
+  $commissionable=round($paid,2);
+  /* Each line keeps what was paid for it. A pack is reduced only by a discount that was taken on packs (the friend
+     discount, a general code), never by Mix & save or a first-order code on the bottles beside it; the single bottles
+     share the rest in proportion, as before. Volume follows the money the same way (Smartship keeps its own price
+     channel and full BV), so a pack's PV is not cut by a saving on another line. */
+  $packPaid=max(0,round($packNet-(($discOnPacks && $net>0) ? $disc*$packNet/$net : 0),2));
+  $paidBy=['pack'=>min($packPaid,$commissionable),'bottle'=>max(0,round($commissionable-min($packPaid,$commissionable),2))];
+  $gross=['pack'=>0.0,'bottle'=>0.0]; $lines=['pack'=>0,'bottle'=>0];
+  foreach($items as $item){ $g=!empty($item['is_pack'])?'pack':'bottle'; $gross[$g]+=(float)$item['line']; $lines[$g]++; }
+  $bvBase=['pack'=>$gross['pack'],'bottle'=>$gross['bottle']-$sav]; $seen=['pack'=>0,'bottle'=>0]; $given=['pack'=>0.0,'bottle'=>0.0];
+  foreach($items as &$item){
+    $g=!empty($item['is_pack'])?'pack':'bottle'; $seen[$g]++;
+    $itemNet=$seen[$g]===$lines[$g]
+      ? round($paidBy[$g]-$given[$g],2)
+      : round($gross[$g]>0 ? $paidBy[$g]*((float)$item['line']/$gross[$g]) : 0,2);
+    $item['net_line_sales']=max(0,$itemNet); $given[$g]+=max(0,$itemNet);
+    $bvScale=$bvBase[$g]>0 ? min(1.0,$paidBy[$g]/$bvBase[$g]) : 1.0;
     if($bvScale<1.0) $item['line_bv']=round((float)$item['line_bv']*$bvScale,4);
   }
   unset($item);
   $commissionableBv=round(array_sum(array_column($items,'line_bv')),4);
   $orderChannel=($items && $allSub) ? $subChannel : $baseChannel;
   return ['items'=>$items,'subtotal'=>$sub,'commissionable_subtotal'=>$commissionable,'commissionable_bv'=>$commissionableBv,'savings'=>$sav,'qty_savings'=>$qsav,'discount'=>$disc,'shipping'=>$ship,'shipping_zone'=>(string)($shipInfo['zone']??''),'shipping_estimated'=>(bool)($shipInfo['estimated']??false),'shipping_unmatched'=>(bool)($shipInfo['unmatched']??false),'shipping_eta'=>(string)($shipInfo['eta']??''),'tax'=>$tax,'tax_state'=>($tax>0?$taxState:''),'tax_label'=>$taxLabel,'vat_rate'=>$vatRate,'total'=>$grand,'is_subscription'=>!empty($subs)?1:0,'code'=>$code,
-    'currency'=>$currency,'country_code'=>$countryCode,'sales_rate'=>$salesRate,'commission_rate'=>$commissionRate,'price_channel'=>$orderChannel];
+    'currency'=>$currency,'country_code'=>$countryCode,'sales_rate'=>$salesRate,'commission_rate'=>$commissionRate,'price_channel'=>$orderChannel,
+    /* for the pages that explain the numbers: what is paid for the products (the free-shipping figure), the level that
+       ships free for this address (0 = none), and the Mix & save count (single bottles, and those plus pack bottles) */
+    'products_total'=>$commissionable,'free_shipping_over'=>$freeOver,'mix_units'=>$mixUnits,'mix_loose_units'=>$mixLoose,'mix_pct'=>$routinePct,'has_pack'=>$packSeen?1:0,'code_note'=>$codeNote];
+}
+
+/* ---------- The checkout quote: one set of numbers for the summary, the button and the charge ---------- */
+
+/* cart_compute() for a destination, as checkout charges it: an order collected from a stockist carries no delivery
+   charge. The checkout page, each re-quote, the order it places and the PayPal order all take their total from here,
+   so the amount on the button cannot differ from the amount charged (go-live audit 2026-11-12, payments #2). */
+function checkout_quote(array $dest, bool $pickup=false): array {
+  $t=cart_compute((string)($dest['state']??''),(string)($dest['zip']??''),(string)($dest['city']??''));
+  if($pickup){
+    if((float)($t['shipping']??0)>0){ $t['total']=round((float)$t['total']-(float)$t['shipping'],2); $t['shipping']=0.0; }
+    $t['shipping_unmatched']=false;
+  }
+  return $t;
+}
+
+/* Is the total on the page only an estimate? Delivery is an estimate until the shopper's state is known: before that
+   the price is the "rest of the country" rate. Once the state is in, the price for that address is the price charged,
+   whichever zone it falls in. A pickup order has no delivery charge to estimate. */
+function checkout_quote_is_estimate(array $t, array $dest, bool $pickup=false): bool {
+  return !$pickup && !empty($t['shipping_estimated']) && trim((string)($dest['state']??''))==='';
+}
+
+/* A posted amount as whole minor units, or null when it is not a plain amount ("46.00"). */
+function checkout_amount_minor($value): ?int {
+  if(!is_string($value) && !is_int($value) && !is_float($value)) return null;
+  $value=trim((string)$value);
+  if(!preg_match('/^\d{1,12}(?:\.\d{1,2})?$/',$value)) return null;
+  return (int)round((float)$value*100);
+}
+
+/* The order must cost what the page showed. $shownTotal and $shownShipping are the figures the page posted back with
+   the form (plain decimals). Returns '' when the total computed now is the same, else plain words saying that it
+   changed and why; the caller then places no order and starts no payment, and shows the page again with the new
+   total. A form that posted no total is out of date and is treated as changed. $again names the button to press. */
+function checkout_total_changed($shownTotal, $shownShipping, array $t, string $destinationName='', bool $pickup=false, string $again='place your order'): string {
+  $currency=strtoupper((string)($t['currency']??'')); if(!preg_match('/^[A-Z]{3}$/',$currency)) $currency='USD';
+  $money=static function($amount) use ($currency){ return money_in((float)$amount,$currency); };
+  $total=(int)round((float)($t['total']??0)*100); $shipping=(int)round((float)($t['shipping']??0)*100);
+  $shown=checkout_amount_minor($shownTotal);
+  $tail=' Nothing was ordered or charged. Check the total, then '.$again.'.';
+  if($shown===null) return 'This page was out of date, so your total was worked out again: it is '.$money($total/100).'.'.$tail;
+  if($shown===$total) return '';
+  $shownShip=checkout_amount_minor($shownShipping);
+  $destinationName=trim($destinationName);
+  if($shownShip!==null && $shownShip!==$shipping){
+    if($pickup) $why='there is no delivery charge when you pick up your order';
+    elseif($shipping===0) $why='delivery'.($destinationName!==''?' to '.$destinationName:'').' is free';
+    else $why='delivery'.($destinationName!==''?' to '.$destinationName:'').' costs '.$money($shipping/100);
+  } else $why='the items or prices in your bag changed after this page loaded';
+  return 'Your total changed from '.$money($shown/100).' to '.$money($total/100).' because '.$why.'.'.$tail;
+}
+
+/* ---------- One order per Place order click ----------
+   The checkout form carries a one-time token. The first request to arrive with it claims a row in
+   m_checkout_submissions (the primary key makes the claim atomic; sessions here take no lock) and, once the order
+   exists, records where the shopper goes next. A second request with the same token (a double click, a resubmitted
+   page) creates nothing and is sent to the same place (go-live audit 2026-11-12, payments #6). A new page load gets a
+   new token, so a shopper's next order is a new order. */
+function checkout_token_new(): string { return bin2hex(random_bytes(16)); }
+
+/* The stored key for a form token. It is derived from the session's own secret too, so a token copied into another
+   session finds nothing. '' when the token is not one this site issues. */
+function checkout_submission_key(string $token, string $sessionSecret): string {
+  if(!preg_match('/^[a-f0-9]{32}$/',$token) || $sessionSecret==='') return '';
+  return hash('sha256','checkout-submission|'.$sessionSecret.'|'.$token);
+}
+
+/* 'claimed': this request places the order. 'duplicate': another request holds the token. 'unavailable': the table
+   is not there or the database refused, and the order goes ahead as it did before tokens existed. */
+function checkout_submission_claim($db, string $key): string {
+  if(!$db || !preg_match('/^[a-f0-9]{64}$/',$key)) return 'unavailable';
+  try {
+    $st=mysqli_prepare($db,'INSERT IGNORE INTO m_checkout_submissions (token_key) VALUES (?)');
+    if(!$st) return 'unavailable';
+    mysqli_stmt_bind_param($st,'s',$key);
+    if(!mysqli_stmt_execute($st)) return 'unavailable';
+    $claimed=mysqli_stmt_affected_rows($st)===1;
+    if($claimed) @mysqli_query($db,'DELETE FROM m_checkout_submissions WHERE created_at < NOW() - INTERVAL 2 DAY LIMIT 50');
+    return $claimed ? 'claimed' : 'duplicate';
+  } catch (Throwable $error) {
+    return 'unavailable';
+  }
+}
+
+/* The row for a token key, or null when there is none (or it could not be read). */
+function checkout_submission_get($db, string $key): ?array {
+  if(!$db || !preg_match('/^[a-f0-9]{64}$/',$key)) return null;
+  try {
+    $st=mysqli_prepare($db,'SELECT status,result_kind,result_ref,result_url FROM m_checkout_submissions WHERE token_key=? LIMIT 1');
+    if(!$st) return null;
+    mysqli_stmt_bind_param($st,'s',$key);
+    if(!mysqli_stmt_execute($st)) return null;
+    $result=mysqli_stmt_get_result($st);
+    return $result ? (mysqli_fetch_assoc($result) ?: null) : null;
+  } catch (Throwable $error) {
+    return null;
+  }
+}
+
+/* The order exists: record where the shopper goes ($kind 'order' with the order ref, or 'paystack' with the payment
+   reference and Paystack's own payment page). */
+function checkout_submission_finish($db, string $key, string $kind, string $ref, string $url=''): bool {
+  if(!$db || !preg_match('/^[a-f0-9]{64}$/',$key) || !in_array($kind,['order','paystack'],true)) return false;
+  try {
+    $st=mysqli_prepare($db,"UPDATE m_checkout_submissions SET status='done',result_kind=?,result_ref=?,result_url=?,finished_at=NOW() WHERE token_key=? AND status='started'");
+    if(!$st) return false;
+    $ref=substr($ref,0,64); $url=substr($url,0,500);
+    mysqli_stmt_bind_param($st,'ssss',$kind,$ref,$url,$key);
+    return mysqli_stmt_execute($st) && mysqli_stmt_affected_rows($st)===1;
+  } catch (Throwable $error) {
+    return false;
+  }
+}
+
+/* Nothing was ordered (the attempt failed): give the token back so the shopper can try again with the same page. */
+function checkout_submission_release($db, string $key): void {
+  if(!$db || !preg_match('/^[a-f0-9]{64}$/',$key)) return;
+  try {
+    $st=mysqli_prepare($db,"DELETE FROM m_checkout_submissions WHERE token_key=? AND status='started'");
+    if($st){ mysqli_stmt_bind_param($st,'s',$key); mysqli_stmt_execute($st); }
+  } catch (Throwable $error) { /* the row ages out */ }
+}
+
+/* Wait for the request that holds the token. Returns its row once it is done, null when it gave the token back
+   (nothing was ordered), or the row still marked 'started' when it has not finished within $seconds. */
+function checkout_submission_wait($db, string $key, float $seconds=20.0): ?array {
+  $deadline=microtime(true)+max(0.0,$seconds);
+  do {
+    $row=checkout_submission_get($db,$key);
+    if($row===null || (string)$row['status']==='done') return $row;
+    usleep(200000);
+  } while(microtime(true)<$deadline);
+  return $row;
+}
+
+/* ---------- The shopper's details, checked before anything is ordered ----------
+   Lengths are counted in characters, never bytes. Cutting by bytes split accented letters, emoji and the curly
+   apostrophe phones type, and the broken text then stopped the order from saving with only "please try again"
+   (go-live audit 2026-11-12, #71, #133, #134). A field that is too long is refused with a message that names it,
+   before any order or payment starts; nothing is cut silently. */
+
+/* Longest value each checkout field may hold, in characters (what the orders and address tables store). */
+function checkout_field_limits(): array {
+  return ['email'=>190,'fname'=>90,'lname'=>90,'address'=>190,'city'=>120,'state'=>80,'zip'=>20,'phone'=>30];
+}
+
+/* '' when every posted field fits and is readable text, else one sentence naming the first field that is not. */
+function checkout_fields_error(array $in): string {
+  $labels=['email'=>'email address','fname'=>'first name','lname'=>'last name','address'=>'address','city'=>'city','state'=>'state','zip'=>'ZIP or postal code','phone'=>'phone number'];
+  foreach(checkout_field_limits() as $field=>$max){
+    $value=$in[$field]??'';
+    if(!is_string($value)) return 'Please type your '.$labels[$field].' again.';
+    $value=trim($value);
+    if($value==='') continue;
+    if(!mb_check_encoding($value,'UTF-8')) return 'Your '.$labels[$field].' has characters we could not read. Please type it again.';
+    $length=mb_strlen($value,'UTF-8');
+    if($length>$max) return 'Your '.$labels[$field].' is too long: it has '.$length.' characters and the most we can take is '.$max.'. Please shorten it.';
+  }
+  return '';
+}
+
+/* Text cut to $max characters without ever splitting one. */
+function text_cut(string $value, int $max): string {
+  return mb_substr(mb_scrub($value,'UTF-8'),0,max(0,$max),'UTF-8');
+}
+
+/* The one-line address saved on an order: the street line, then city, state, postal code and country. The city,
+   state and country are always all there; if anything has to give, it is the end of the street line. */
+function checkout_address_line(string $line1, string $city, string $state, string $zip, string $country=''): string {
+  $tail=trim(text_cut(trim($city),120).' '.text_cut(trim($state),80).' '.text_cut(trim($zip),20));
+  if(trim($country)!=='') $tail=trim($tail.', '.text_cut(trim($country),60),', ');
+  $line1=text_cut(trim($line1),min(190,max(0,1000-mb_strlen($tail,'UTF-8')-2)));
+  return trim($line1.', '.$tail,', ');
 }
 
 /* The Brand Partner credited with a retail customer's order (m_orders.compensation_sponsor_id).
@@ -343,10 +555,10 @@ function inventory_restock_tx(mysqli $l, array $order): void {
   mysqli_stmt_bind_param($items, 'i', $oid);
   if (!mysqli_stmt_execute($items)) throw new RuntimeException('restock_items_lock');
   $rows = mysqli_stmt_get_result($items);
-  $itemCount = 0;
-  while ($row = mysqli_fetch_assoc($rows)) {
-    $productId = (int)$row['product_id'];
-    $qty = (int)$row['qty'];
+  $itemCount = 0; $lines = [];
+  while ($row = mysqli_fetch_assoc($rows)) { $lines[(int)$row['product_id']] = ($lines[(int)$row['product_id']] ?? 0) + (int)$row['qty']; }
+  if (function_exists('pack_expand_map')) $lines = pack_expand_map($lines);   /* a refunded pack puts its bottles back */
+  foreach ($lines as $productId => $qty) {
     if ($productId <= 0 || $qty <= 0) throw new RuntimeException('restock_item_invalid');
     $restore = mysqli_prepare($l, 'UPDATE eshop_products SET qty=CAST(qty AS SIGNED)+? WHERE product_id=?');
     if (!$restore) throw new RuntimeException('restock_product_prepare');
@@ -401,30 +613,34 @@ function order_currency_for($ref, $t=[]){
   return preg_match('/^[A-Z]{3}$/',$currency) ? $currency : 'USD';
 }
 
-function queue_order_confirmation($email,$name,$ref,$items,$t,$paid=true){
+function queue_order_confirmation($email,$name,$ref,$items,$t,$paid=true,$dedupe=null){
   $currency=order_currency_for($ref,$t);
   $m=function($amount)use($currency){ return esc(money_in((float)$amount,$currency)); };
   $li='';
-  foreach($items as $it){ $li.='<tr><td style="padding:7px 0;border-bottom:1px solid #e2e5e1;font-family:Arial;font-size:14px;color:#39413c">'.esc($it['name']).' &times; '.(int)$it['qty'].(!empty($it['sub'])?' <span style="color:#2b630b">&middot; Smartship</span>':'').'</td><td align="right" style="padding:7px 0;border-bottom:1px solid #e2e5e1;font-family:Arial;font-size:14px;color:#1d2320">'.$m($it['line']).'</td></tr>'; }
+  foreach($items as $it){ $li.='<tr><td style="padding:7px 0;border-bottom:1px solid #e8e1d4;font-family:Arial;font-size:14px;color:#39413c">'.esc($it['name']).' &times; '.(int)$it['qty'].(!empty($it['sub'])?' <span style="color:#8a6420">&middot; Smartship</span>':'').'</td><td align="right" style="padding:7px 0;border-bottom:1px solid #e8e1d4;font-family:Arial;font-size:14px;color:#1c1a16">'.$m($it['line']).'</td></tr>'; }
   $lead = $paid
     ? 'Thanks'.($name?(', '.esc($name)):'').'! Your Upward order <b>'.esc($ref).'</b> is confirmed and paid.'
     : 'Thanks'.($name?(', '.esc($name)):'').'! Your Upward order <b>'.esc($ref).'</b> is <b>reserved</b> at this price &mdash; you have not been charged yet. We&rsquo;ll send a secure link to complete payment, then it ships.';
   $body='<p style="margin:0 0 14px">'.$lead.'</p>'
     .'<table role="presentation" width="100%" style="margin:6px 0 14px">'.$li.'</table>'
     .'<p style="margin:0 0 5px;font-size:14px">Subtotal: '.$m($t['subtotal']).'</p>'
-    .(($t['savings']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#2b630b">Smartship savings: &minus;'.$m($t['savings']).'</p>':'')
-    .(($t['discount']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#d0341f">Discount: &minus;'.$m($t['discount']).'</p>':'')
+    .(($t['savings']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#8a6420">Smartship saving: &minus;'.$m($t['savings']).'</p>':'')
+    .(($t['qty_savings']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#8a6420">Mix &amp; save: &minus;'.$m($t['qty_savings']).'</p>':'')
+    .(($t['discount']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#8c1d2b">Discount: &minus;'.$m($t['discount']).'</p>':'')
     .'<p style="margin:0 0 5px;font-size:14px">Shipping: '.($t['shipping']==0?'FREE':$m($t['shipping'])).'</p>'
     .(($t['tax']??0)>0?'<p style="margin:0 0 5px;font-size:14px">'.((($t['tax_state']??'')==='VAT')?'VAT':'Sales tax'.(!empty($t['tax_state'])?' ('.esc($t['tax_state']).')':'')).': '.$m($t['tax']).'</p>':'')
-    .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1d2320">Total: '.$m($t['total']).'</p>'
+    .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1c1a16">Total: '.$m($t['total']).'</p>'
     .($paid
       ? '<p style="margin:0 0 14px">We&rsquo;ll email tracking as soon as the order ships.</p>'
       : '<p style="margin:0 0 14px">No payment has been taken. We&rsquo;ll be in touch shortly with a secure way to complete your order at this reserved price.</p>');
   $receipt = function_exists('notify_doc_link') ? notify_doc_link('receipt', (string)$ref) : '';
-  if ($receipt !== '') $body .= '<p style="margin:0 0 14px">Keep this for your records: <a href="'.esc($receipt).'" style="color:#2b630b">open your receipt</a> (you can print it or save it as a PDF).</p>';
+  if ($receipt !== '') $body .= '<p style="margin:0 0 14px">Keep this for your records: <a href="'.esc($receipt).'" style="color:#8a6420">open your receipt</a> (you can print it or save it as a PDF).</p>';
   $subj = $paid ? ('Your Upward order '.$ref.' is confirmed') : ('We reserved your Upward order '.$ref);
   $head = $paid ? 'Order confirmed &mdash; feel the lift.' : 'Order reserved &mdash; not yet charged.';
-  $cta  = $paid ? ($receipt !== '' ? ['label'=>'Open your receipt', 'url'=>$receipt] : ['label'=>'View your account', 'url'=>app_url().'/m/account.php']) : ['label'=>'View your order', 'url'=>app_url().'/m/account.php'];
+  /* Checkout creates no account, so "view your order" opens the signed order-status page (m/inc/order_mail.php), not the sign-in page. */
+  $statusUrl = function_exists('order_status_url') ? order_status_url((string)$ref) : app_url().'/m/account.php';
+  if ($paid && $receipt !== '' && function_exists('order_status_email_line')) $body .= order_status_email_line((string)$ref);
+  $cta  = ($paid && $receipt !== '') ? ['label'=>'Open your receipt', 'url'=>$receipt] : ['label'=>'View your order', 'url'=>$statusUrl];
   $html=email_layout($head, $body, $cta);
-  return mail_enqueue($email, $name, $paid?'order_confirmation':'order_reserved', $subj, $html, 'oc:'.$ref);
+  return mail_enqueue($email, $name, $paid?'order_confirmation':'order_reserved', $subj, $html, $dedupe!==null ? (string)$dedupe : 'oc:'.$ref);
 }

@@ -4,6 +4,13 @@ require_once __DIR__.'/inc.php';
 admin_guard();
 require_once __DIR__.'/../inc/orders.php';
 
+/* A stockist is an outside depot partner. The list, the CSV and an order's detail show only orders routed to their own
+   depot (the warehouse scope set in Admin > Admin users), never every customer's order (go-live audit 2026-11-12, #43). */
+$depotOnly = admin_operator_role() === 'stockist';
+$depot = $depotOnly ? admin_operator_warehouse_scope() : '';
+if ($depotOnly && $depot === '') { http_response_code(403); header('Content-Type: text/plain; charset=utf-8'); exit('No depot is set for this stockist sign-in. An admin sets it in Admin > Admin users.'); }
+$orderQuery = $depotOnly ? array_merge($_GET, ['location' => $depot]) : array_diff_key($_GET, ['location' => 1]);
+
 if (($_GET['export'] ?? '') === 'csv') {
   $db = db();
   $cols = ['ref','created_at','email','name','status','payment_status','country_code','price_channel','currency','total','usd_total','source','is_subscription'];
@@ -11,7 +18,7 @@ if (($_GET['export'] ?? '') === 'csv') {
   header('Content-Disposition: attachment; filename="upward-orders-'.date('Ymd').'.csv"');
   $out = fopen('php://output', 'w'); fputcsv($out, $cols);
   if ($db) {
-    $filters = reports_orders_filters($_GET); $filters['per_page'] = 100;
+    $filters = reports_orders_filters($orderQuery); $filters['per_page'] = 100;
     $first = reports_orders_query($db, $filters);
     for ($page = 1; $page <= $first['pages']; $page++) {
       $filters['page'] = $page; $batch = $page === 1 ? $first : reports_orders_query($db, $filters);
@@ -34,22 +41,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['act'] ?? '') === 'status')
       $db = db();
       $result = $db ? order_fulfillment_update($db, $oid, $ns, $car, $tn, admin_operator_id() ?: 'legacy-admin') : ['ok'=>false,'message'=>'Database unavailable.'];
       $msg = (string)$result['message']; $msgOk = !empty($result['ok']);
-      if (!empty($result['ok']) && !empty($result['status_changed']) && $ns==='delivered' && !empty($result['order']['ref']) && function_exists('notify_order_delivered')) {
-        if (notify_order_delivered($db, (string)$result['order']['ref'])) $msg .= ' Delivery email queued.';
+      /* A shipped or delivered order is reported by one function, the same one the Warehouse page uses
+         (order_shipment_recorded in m/inc/order_mail.php): it emails the customer and moves the warehouse stage to match. */
+      if (!empty($result['ok']) && !empty($result['status_changed']) && ($ns==='shipped' || $ns==='delivered') && !empty($result['order']['ref'])) {
+        $told = order_shipment_recorded($db, (string)$result['order']['ref'], $ns, admin_operator_id() ?: 'legacy-admin');
+        if (!empty($told['emailed'])) $msg .= $ns==='shipped' ? ' Shipping email queued.' : ' Delivery email queued.';
       }
-      if (!empty($result['ok']) && !empty($result['status_changed']) && $ns==='shipped') {
-        @include_once __DIR__.'/../inc/mailer.php';
-        if (function_exists('mail_enqueue') && function_exists('email_layout')) {
-          $od = $result['order'] ?? null;
-          if ($od && filter_var($od['email'], FILTER_VALIDATE_EMAIL)) {
-            $u = function_exists('app_url') ? app_url() : '';
-            $body = '<p>Great news'.($od['name'] ? (', '.esc(explode(' ', $od['name'])[0])) : '').' - your Upward order <b>'.esc($od['ref']).'</b> is on its way.</p><p style="margin:10px 0"><b>Carrier:</b> '.esc($car).'<br><b>Tracking:</b> '.esc($tn).'</p>';
-            $html = email_layout('Your order shipped', $body, ['label'=>'Track your order','url'=>$u.'/m/order.php?ref='.rawurlencode($od['ref'])]);
-            @mail_enqueue($od['email'], $od['name'], 'shipping', 'Your Upward order '.$od['ref'].' has shipped', $html, 'ship:'.$od['ref'].':'.substr(md5($tn),0,6));
-            $msg .= ' Shipping email queued.';
-          }
-        }
-      }
+      /* a cancelled order: the customer is told, once per order (order_cancelled_email in m/inc/order_mail.php) */
+      if (!empty($result['ok']) && !empty($result['status_changed']) && $ns==='cancelled' && !empty($result['order']['ref']) && function_exists('order_cancelled_email')
+          && order_cancelled_email($db, (string)$result['order']['ref'], 'staff')) $msg .= ' The customer has been emailed.';
     }
   } else { $msg = 'Session expired - please retry.'; $msgOk = false; }
 }
@@ -62,6 +62,7 @@ if ($id !== '') {
     if (ctype_digit($id)) { $stmt = $db->prepare('SELECT * FROM m_orders WHERE id=? LIMIT 1'); $iid = (int)$id; $stmt->bind_param('i', $iid); }
     else { $stmt = $db->prepare('SELECT * FROM m_orders WHERE ref=? LIMIT 1'); $stmt->bind_param('s', $id); }
     $stmt->execute(); $order = $stmt->get_result()->fetch_assoc() ?: null;
+    if ($order && $depotOnly && !hash_equals($depot, (string)($order['fulfillment_location'] ?? ''))) $order = null;   /* another depot's order, or one not routed yet */
   }
   if (!$order) { admin_pagehead('Order not found'); echo '<div class="adm-panel"><p class="adm-empty">No order matches <b>'.esc($id).'</b>.</p><p style="margin-top:12px"><a class="btn btn-out" href="/m/admin/orders.php">Back to orders</a></p></div>'; admin_foot(); exit; }
   $items = [];
@@ -126,7 +127,7 @@ if ($id !== '') {
 }
 
 $db = db();
-$query = $db ? reports_orders_query($db, $_GET) : ['rows'=>[], 'total'=>0, 'page'=>1, 'pages'=>1, 'per_page'=>25, 'filters'=>reports_orders_filters($_GET)];
+$query = $db ? reports_orders_query($db, $orderQuery) : ['rows'=>[], 'total'=>0, 'page'=>1, 'pages'=>1, 'per_page'=>25, 'filters'=>reports_orders_filters($orderQuery)];
 $orders = $query['rows']; $filters = $query['filters'];
 admin_pagehead('Orders', number_format((int)$query['total']).' matching orders.');
 ?>

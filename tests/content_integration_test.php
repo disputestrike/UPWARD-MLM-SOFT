@@ -52,13 +52,13 @@ content_check("company_setting(string \$key, string \$default=''): string", $sig
 
 /* ---- seeded policy pages: the built-in text, company corrected */
 $builtins = content_builtin_pages();
-$seedOk = count($builtins) === 7;
+$seedOk = count($builtins) === 12;   /* seven at launch, five more in migration 038 (prop65, privacy choices, financial incentive, promotions, accessibility) */
 foreach ($builtins as $slug => $builtin) {
-    $stmt = $db->prepare("SELECT v.body_html,p.status FROM m_content_pages p JOIN m_content_page_versions v ON v.page_id=p.id AND v.version_no=IF(p.slug IN ('returns','shipping'),2,1) WHERE p.slug=?");   /* returns (migration 029) and shipping (033) were rewritten as version 2 */
+    $stmt = $db->prepare("SELECT v.body_html,p.status FROM m_content_pages p JOIN m_content_page_versions v ON v.page_id=p.id AND v.version_no=p.current_version WHERE p.slug=?");   /* returns (migration 029) and shipping (033) were rewritten as version 2; 046 brought returns to version 3 and promotions to version 2 */
     $stmt->bind_param('s', $slug); $stmt->execute(); $row = $stmt->get_result()->fetch_assoc();
     $seedOk = $seedOk && $row && $row['body_html'] === trim($builtin['body_html']);
 }
-content_check('migration seeded the seven policy pages from the built-in text (version 1 matches; returns and shipping are version 2)', $seedOk);
+content_check('the twelve policy pages are live with the built-in text (the current version of each page, on a new database and on an upgraded one)', $seedOk);
 content_check('seeded policy pages are published', (int)content_scalar($db, "SELECT COUNT(*) FROM m_content_pages WHERE status='published' AND slug IN ('privacy','terms','challenge-privacy','challenge-terms','partner-disclosure','returns','shipping')") === 7);
 $allText = implode("\n", array_column($builtins, 'body_html'))."\n".implode("\n", array_column(content_rows($db, 'SELECT body_html FROM m_content_page_versions WHERE version_no=1'), 'body_html'));
 content_check('no seeded or built-in text names the old entity or Frisco address', stripos($allText, 'Biotechnology') === false && stripos($allText, 'Frisco') === false);
@@ -224,8 +224,26 @@ content_news_save($db, ['title'=>'CONTENT TEST draft', 'slug'=>'content-test-dra
 $titles = array_column(content_news_published(100), 'title');
 content_check('news shows posts whose publish date has passed, not future or draft posts', in_array('CONTENT TEST past', $titles, true) && !in_array('CONTENT TEST future', $titles, true) && !in_array('CONTENT TEST draft', $titles, true));
 content_check('a scheduled post cannot be opened before its date', content_news_published_one('content-test-future') === null && content_news_published_one('content-test-past') !== null);
-$newsPage = content_render_page('news.php', ['post'=>'content-test-past']);
-content_check('news.php shows a published post', strpos($newsPage, 'CONTENT TEST past') !== false && strpos($newsPage, 'Body of the past post.') !== false);
+$newsPage = content_render_page('blog.php', ['post'=>'content-test-past']);
+content_check('blog.php shows a published post', strpos($newsPage, 'CONTENT TEST past') !== false && strpos($newsPage, 'Body of the past post.') !== false);
+content_check('news.php sends old links to the blog', strpos((string)file_get_contents(dirname(__DIR__).'/m/news.php'), "Location: '.$to") !== false && strpos((string)file_get_contents(dirname(__DIR__).'/m/news.php'), '/m/blog.php') !== false);
+content_check('posts carry a category, an author, a picture, a bottle and a reading time (migration 039)', content_news_blog_columns($db));
+content_news_save($db, ['title'=>'CONTENT TEST heart', 'slug'=>'content-test-heart', 'summary'=>'Heart post', 'body'=>str_repeat('Word ', 450), 'status'=>'published', 'published_at'=>$yesterday, 'category'=>'heart', 'author'=>'Test author', 'product_sku'=>'UPW-CARDIOFLOW-60'], 'content:test');
+$heart = content_news_published_one('content-test-heart');
+content_check('a post keeps its category, author, bottle and a reading time from its length', $heart && $heart['category'] === 'heart' && $heart['author'] === 'Test author' && $heart['product_sku'] === 'UPW-CARDIOFLOW-60' && (int)$heart['read_minutes'] === 3);
+content_check('the category filter returns only that category', in_array('CONTENT TEST heart', array_column(content_news_published(100, 0, 'heart'), 'title'), true) && !in_array('CONTENT TEST past', array_column(content_news_published(100, 0, 'heart'), 'title'), true) && content_news_published_count('heart') >= 1);
+content_check('a post refuses an unknown category or bottle', content_throws(static fn() => content_news_save($db, ['title'=>'x', 'slug'=>'content-test-bad', 'body'=>'b', 'status'=>'draft', 'category'=>'nope'], 'content:test')) && content_throws(static fn() => content_news_save($db, ['title'=>'x', 'slug'=>'content-test-bad2', 'body'=>'b', 'status'=>'draft', 'product_sku'=>'UPW-NOPE'], 'content:test')));
+$blogList = content_render_page('blog.php', []);
+content_check('the blog lists posts with their category and date', strpos($blogList, 'CONTENT TEST heart') !== false && strpos($blogList, 'Heart &amp; circulation') !== false && strpos($blogList, 'blog-card') !== false);
+$heartPage = content_render_page('blog.php', ['post'=>'content-test-heart']);
+content_check('a post page shows the byline, the bottle beside it and BlogPosting data', strpos($heartPage, 'By Test author') !== false && strpos($heartPage, 'BlogPosting') !== false && strpos($heartPage, 'Keep reading') !== false);
+content_check('the twelve seeded posts are published', (int)content_scalar($db, "SELECT COUNT(*) FROM m_content_news WHERE updated_by='blog-seed-039' AND status='published'") >= 12);
+$seeded = content_news_published_one('how-much-nattokinase-per-day');
+content_check('a seeded post carries its bottle, category and the label amounts', $seeded && $seeded['product_sku'] === 'UPW-CARDIOFLOW-60' && $seeded['category'] === 'heart' && strpos($seeded['body_html'], '2,000 FU') !== false);
+$seedBodies = content_rows($db, "SELECT title, body_html FROM m_content_news WHERE updated_by='blog-seed-039'");
+$diseaseWords = '/\\b(cure|cures|treat|treats|treatment|prevent|prevents|disease|diabetes|hypertension|cancer|stroke|lowers? blood pressure|lowers? blood sugar|clinically proven|guaranteed)\\b/i';
+$seedClean = true; foreach ($seedBodies as $sb) if (preg_match($diseaseWords, strip_tags($sb['body_html']).' '.$sb['title'])) { $seedClean = false; fwrite(STDERR, 'disease word in '.$sb['title'].PHP_EOL); }
+content_check('no seeded post makes a disease claim', $seedClean && count($seedBodies) >= 12);
 content_exec($db, "DELETE FROM m_content_news WHERE slug LIKE 'content-test-%'");
 
 /* ---- site settings and footer */

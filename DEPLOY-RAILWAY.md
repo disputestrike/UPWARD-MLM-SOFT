@@ -103,6 +103,18 @@ Railway runs `php /opt/upward/bin/migrate.php` as a pre-deploy command. A
 migration failure blocks the release. Applied migration files are immutable:
 changing an applied checksum is an error; add a new migration version instead.
 
+Before every deploy, test the image Railway will build. It needs Docker only,
+not GitHub Actions:
+
+    docker build --tag upward-containment:test .
+    CI_IMAGE_ONLY=1 bash tests/ci_integration.sh
+
+The script runs the pre-deploy command from `railway.json`, starts the site the
+way Railway starts it (with an empty volume at `/var/www/data`) and checks the
+health endpoint, a product page, a Learn article, the scheduler and the upload
+folders. It must end with `PRODUCTION IMAGE PASS`. Leave `CI_IMAGE_ONLY` out to
+run every integration test as well.
+
 Run CI and an independent security review on the exact commit to be deployed.
 Do not enable revenue features without payment, webhook, concurrency, refund,
 permission, consent, and end-to-end tests.

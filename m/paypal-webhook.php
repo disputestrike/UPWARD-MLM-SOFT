@@ -61,7 +61,6 @@ function paypal_verify_webhook(string $webhookId, array $event): bool {
   ]);
   $response = curl_exec($ch);
   $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-  curl_close($ch);
   $body = json_decode((string)$response, true);
   return $status >= 200 && $status < 300 && (($body['verification_status'] ?? '') === 'SUCCESS');
 }
@@ -78,18 +77,22 @@ if ($eventType === 'PAYMENT.CAPTURE.COMPLETED') {
   $details = paypal_webhook_capture_details($event);
   $providerOrderId = (string)$details['order_id'];
   $db = orders_db();
-  $intent = ($db && $providerOrderId !== '')
-    ? payment_intent_load($db, $providerOrderId, false)
-    : null;
+  /* no database is a passing failure, never "unknown order": answer 503 so PayPal delivers the event again */
+  if (!$db || !@mysqli_query($db, 'SELECT 1')) webhook_json(['ok'=>false,'action'=>'retry'], 503);
+  $lookup = $providerOrderId !== '' ? payment_intent_lookup($db, $providerOrderId) : ['ok'=>true, 'row'=>null];
+  /* a lookup that could not run is a passing failure, never "no such order" */
+  if (empty($lookup['ok'])) webhook_json(['ok'=>false,'action'=>'retry'], 503);
+  $intent = $lookup['row'];
   if (!$intent) {
-    payment_record_unmatched_event(
+    $recorded = payment_record_unmatched_event(
       $eventId,
       $eventType,
       $details,
       $payloadHash,
       'intent_not_found'
     );
-    webhook_json(['ok'=>true,'action'=>'manual_review'], 202);
+    /* acknowledge only once the unmatched capture is on record for a person to review */
+    webhook_json($recorded ? ['ok'=>true,'action'=>'manual_review'] : ['ok'=>false,'action'=>'retry'], $recorded ? 202 : 503);
   }
 
   /* Normalize the webhook capture into the same structure used by browser
@@ -111,7 +114,10 @@ if ($eventType === 'PAYMENT.CAPTURE.COMPLETED') {
     $payloadHash
   );
   if (empty($result['ok'])) {
-    webhook_json(['ok'=>true,'action'=>'manual_review'], 202);
+    /* parked for a person, or never settleable: acknowledge. A passing failure rolled everything back: answer 503 so
+       PayPal delivers the event again (it retries for up to three days) instead of the capture being lost. */
+    if (payment_finalize_is_terminal((string)($result['code'] ?? ''))) webhook_json(['ok'=>true,'action'=>'manual_review'], 202);
+    webhook_json(['ok'=>false,'action'=>'retry'], 503);
   }
   webhook_json([
     'ok'=>true,

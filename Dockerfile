@@ -1,6 +1,6 @@
 # Production image for Railway. Unlike local dev (docker/Dockerfile + a volume mount),
 # production has NO volume — so the application code is COPIED into the image here.
-FROM php:8.4-apache
+FROM php:8.5-apache
 
 RUN set -eux; \
     apt-get update; \
@@ -41,23 +41,48 @@ RUN { \
 # Ship only the modern storefront and its health endpoint. The compromised legacy
 # application, historical gateways, exports, and admin upload tree are not part of
 # the production runtime.
-WORKDIR /var/www/html
+#
+# ONE tree, in the repository's own layout, lives at /opt/upward: m, bin, tools and database sit
+# side by side there exactly as they do in the repo, because the code finds its neighbours by
+# relative path (migrations load ../../m/inc, m/inc reads ../../database/seed and loads
+# ../../bin/geoip-lib.php, bin and tools load ../m/inc). The web root holds the entry files and
+# one symlink, /var/www/html/m -> /opt/upward/m. PHP resolves __DIR__ through the link, so the
+# same relative paths work from a web request, while bin, tools and database stay outside the
+# web root. Do not copy m into /var/www/html again: that split is what broke the first deploy
+# (go-live audit 2026-11-11). tests/image_layout_test.php guards the layout and
+# tests/ci_integration.sh proves it inside the built image.
+WORKDIR /opt/upward
 COPY m ./m
+COPY bin /opt/upward/bin
+COPY tools /opt/upward/tools
+COPY database /opt/upward/database
+COPY cmsadmin/product_images /opt/upward/product-images
+WORKDIR /var/www/html
 COPY index.php launch.css favicon.svg unsubscribe.php ./
 COPY health.php ./
 COPY .htaccess ./
 COPY robots.txt ./
-COPY bin /opt/upward/bin
-COPY database /opt/upward/database
-COPY cmsadmin/product_images /opt/upward/product-images
-RUN chown -R root:root /var/www/html \
- && chmod -R a-w /var/www/html \
+RUN ln -s /opt/upward/m /var/www/html/m \
  && chown -R root:root /opt/upward \
  && chmod -R a-w /opt/upward \
- && mkdir -p /var/www/data/product-images /var/www/data/manual-payments \
- && chown -R www-data:www-data /var/www/data
+ && chown -hR root:root /var/www/html \
+ && chmod -R a-w /var/www/html \
+ && mkdir -p /var/www/data/product-images /var/www/data/manual-payments /var/www/data/support-files /var/www/data/lab-reports \
+ && chown -R www-data:www-data /var/www/data \
+ && chmod 0700 /var/www/data/manual-payments /var/www/data/support-files
 ENV UPLOAD_DIR=/var/www/data/product-images
 ENV MANUAL_PAYMENT_UPLOAD_DIR=/var/www/data/manual-payments
+
+# The build stops here if the layout ever drifts: label data, Learn articles and the country
+# list loader must load through the web path, and a migration must find the application.
+RUN php -r 'require "/var/www/html/m/inc/lib.php"; require_once "/var/www/html/m/inc/facts.php"; require_once "/var/www/html/m/inc/learn.php"; require_once "/var/www/html/m/inc/geoip.php"; \
+      $bad = []; \
+      if (!facts_all() || !ingredients_all()) $bad[] = "label data (database/seed) did not load"; \
+      if (!learn_articles()) $bad[] = "Learn articles (database/seed/learn) did not load"; \
+      if (!function_exists("geoip_import_file")) $bad[] = "bin/geoip-lib.php did not load"; \
+      if (!is_file("/opt/upward/database/migrations/../../m/inc/content.php")) $bad[] = "migrations cannot reach m/inc"; \
+      if ($bad) { fwrite(STDERR, "Image layout is broken: ".implode("; ", $bad)."\n"); exit(1); } \
+      echo "image layout ok\n";'
 
 # Robust runtime port binding: rebind Apache to Railway's injected $PORT, then run.
 COPY start.sh /usr/local/bin/start.sh

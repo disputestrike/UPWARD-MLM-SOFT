@@ -10,6 +10,24 @@ declare(strict_types=1);
  */
 
 /* Days after delivery in which a customer can ask for their money back. 0 = no guarantee shown. */
+/* The numbers the brand can show: active Brand Partners, orders shipped and the first year, from the carried-over
+   records and the new orders together. Cached per request; every figure is a count, never an estimate. */
+function brand_numbers(): array
+{
+    static $n = null;
+    if ($n !== null) return $n;
+    $n = ['partners' => 0, 'orders' => 0, 'customers' => 0, 'repeaters' => 0, 'repeat_rate' => 0, 'since' => 0, 'formulas' => count(product_lineup())];
+    $db = db(); if (!$db) return $n;
+    if ($q = @$db->query("SELECT COUNT(*) c FROM m_people WHERE account_kind='distributor' AND status='active'")) $n['partners'] = (int)($q->fetch_assoc()['c'] ?? 0);
+    if ($q = @$db->query("SELECT COUNT(*) c, COUNT(DISTINCT purchaser_id) b, MIN(YEAR(purchased_at)) y FROM m_legacy_orders")) { $r = $q->fetch_assoc(); $n['orders'] += (int)($r['c'] ?? 0); $n['customers'] += (int)($r['b'] ?? 0); if (!empty($r['y'])) $n['since'] = (int)$r['y']; }
+    if ($q = @$db->query("SELECT COUNT(*) c, COUNT(DISTINCT COALESCE(NULLIF(email,''), CAST(user_id AS CHAR))) b, MIN(YEAR(created_at)) y FROM m_orders WHERE status NOT IN ('cancelled','failed','draft')")) { $r = $q->fetch_assoc(); $n['orders'] += (int)($r['c'] ?? 0); $n['customers'] += (int)($r['b'] ?? 0); $y = (int)($r['y'] ?? 0); if ($y > 0 && ($n['since'] === 0 || $y < $n['since'])) $n['since'] = $y; }
+    /* customers who ordered more than once: the repeat rate the home page shows as a percentage */
+    if ($q = @$db->query("SELECT COUNT(*) FROM (SELECT purchaser_id FROM m_legacy_orders GROUP BY purchaser_id HAVING COUNT(*)>1) t")) $n['repeaters'] += (int)($q->fetch_row()[0] ?? 0);
+    if ($q = @$db->query("SELECT COUNT(*) FROM (SELECT COALESCE(NULLIF(email,''), CAST(user_id AS CHAR)) k FROM m_orders WHERE status NOT IN ('cancelled','failed','draft') GROUP BY k HAVING COUNT(*)>1) t")) $n['repeaters'] += (int)($q->fetch_row()[0] ?? 0);
+    $n['repeat_rate'] = $n['customers'] > 0 ? (int)floor(100 * $n['repeaters'] / $n['customers']) : 0;
+    return $n;
+}
+
 function money_back_days(): int
 {
     $raw = getenv('MONEY_BACK_DAYS');

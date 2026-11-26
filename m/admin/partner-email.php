@@ -98,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $values = ['first_name' => $first, 'member_id' => (string)$r['id']];
             $body = strpos($form['body'], '<') !== false ? $form['body'] : '<p style="margin:0 0 14px">'.nl2br(esc($form['body'])).'</p>';
             foreach ($values as $k => $v) $body = str_replace('{'.$k.'}', esc($v), $body);
-            $body = str_replace('{setup_link}', '<a href="'.esc($setupLink).'" style="color:#2b630b;font-weight:bold">'.esc($setupLink).'</a>', $body);
+            $body = str_replace('{setup_link}', '<a href="'.esc($setupLink).'" style="color:#8a6420;font-weight:bold">'.esc($setupLink).'</a>', $body);
             $subject = str_replace(array_map(static fn($k) => '{'.$k.'}', array_keys($values)), array_values($values), $form['subject']);
             return [$subject, email_layout($subject, $body, null)];
         };

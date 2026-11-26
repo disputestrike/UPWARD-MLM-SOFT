@@ -268,11 +268,11 @@ function challenge_save_photo($enrollment,$file,$phase) {
   $raw=@file_get_contents((string)$file['tmp_name']);if($raw===false)return[false,'Could not read that photo.'];
   $info=@getimagesizefromstring($raw);if(!$info||!in_array((int)$info[2],[IMAGETYPE_JPEG,IMAGETYPE_PNG,IMAGETYPE_WEBP],true))return[false,'Use a JPG, PNG, or WebP image.'];
   $src=@imagecreatefromstring($raw);if(!$src)return[false,'That image could not be processed.'];
-  $w=imagesx($src);$h=imagesy($src);if($w<100||$h<100||$w>10000||$h>10000){imagedestroy($src);return[false,'Photo dimensions are not supported.'];}
+  $w=imagesx($src);$h=imagesy($src);if($w<100||$h<100||$w>10000||$h>10000){return[false,'Photo dimensions are not supported.'];}
   $scale=min(1,1600/max($w,$h));$nw=max(1,(int)round($w*$scale));$nh=max(1,(int)round($h*$scale));
   $dst=imagecreatetruecolor($nw,$nh);$white=imagecolorallocate($dst,255,255,255);imagefill($dst,0,0,$white);
-  imagecopyresampled($dst,$src,0,0,0,0,$nw,$nh,$w,$h);imagedestroy($src);
-  ob_start();imagejpeg($dst,null,86);$content=ob_get_clean();imagedestroy($dst);
+  imagecopyresampled($dst,$src,0,0,0,0,$nw,$nh,$w,$h);
+  ob_start();imagejpeg($dst,null,86);$content=ob_get_clean();
   if(!is_string($content)||$content==='')return[false,'Could not prepare that photo.'];
   $l=db();if(!$l)return[false,'Service temporarily unavailable.'];$ref=challenge_ref_id('MEDIA');$eid=(int)$enrollment['id'];$uid=(string)$enrollment['user_id'];
   $mime='image/jpeg';$size=strlen($content);$hash=hash('sha256',$content);$null=null;

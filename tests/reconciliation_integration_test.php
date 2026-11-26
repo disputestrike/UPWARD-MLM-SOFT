@@ -61,6 +61,11 @@ if (!$db) {
     fwrite(STDERR, "FAIL — integration database unavailable\n");
     exit(1);
 }
+/* these checks exercise the engine with US fixtures; the country rule (no PV outside Brand Partner program countries) is
+   tested in country_program_integration_test.php, so the US runs the program for the length of this test */
+$programBefore = (int)(($r = $db->query("SELECT brand_partner_program FROM m_countries WHERE country_code='US'")) ? ($r->fetch_row()[0] ?? 0) : 0);
+$db->query("UPDATE m_countries SET brand_partner_program=1 WHERE country_code='US'");
+if (function_exists('countries_all')) countries_all(false, true);
 if (!mysqli_query($db, "CREATE TABLE IF NOT EXISTS eshop_products (
     product_id INT NOT NULL PRIMARY KEY,
     product_name VARCHAR(190) NOT NULL DEFAULT '',
@@ -196,6 +201,9 @@ reconciliation_check(
       && abs((float)reconciliation_scalar($db, "SELECT SUM(bv) FROM m_volume_events WHERE source_participant_id LIKE 'EMAIL-%' AND source_event_ref IN (SELECT event_ref FROM m_compensation_events WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."')") - 34.9650) < 0.0001
 );
 
+/* gap 6 (audit 2026-10-18): a full refund also reverses the order's affiliate commission, a separate ledger */
+mysqli_query($db, "DELETE FROM m_commissions WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."'");
+mysqli_query($db, "INSERT INTO m_commissions (order_ref,referrer_id,referrer_type,partner_ref,base,rate,amount,currency,status) VALUES ('".mysqli_real_escape_string($db, $orderRef)."','REF-RECON','partner','PARTNER-RECON',19.98,0.1500,3.00,'USD','pending')");
 $full = reconciliation_refund_resource('PAYPAL-REFUND-0003', $providerOrderId, $captureId, '9.98');
 $fullHash = reconciliation_hash($full);
 $fullResult = payment_reconcile_refund(
@@ -205,6 +213,10 @@ $fullResult = payment_reconcile_refund(
     $fullHash
 );
 reconciliation_check('cumulative exact refund becomes full', ($fullResult['action'] ?? '') === 'refund_full');
+reconciliation_check(
+    'full refund reverses the affiliate commission after the refund commits',
+    reconciliation_scalar($db, "SELECT status FROM m_commissions WHERE order_ref='".mysqli_real_escape_string($db, $orderRef)."'") === 'reversed'
+);
 reconciliation_check(
     'full refund restores inventory in the reconciliation transaction',
     (int)reconciliation_scalar($db, 'SELECT qty FROM eshop_products WHERE product_id=900001') === 5
@@ -311,6 +323,7 @@ reconciliation_check('reused provider capture is rejected', empty($reusedResult[
 reconciliation_check('reused provider capture quarantines the second intent', reconciliation_scalar($db, "SELECT CONCAT(status,':',failure_code) FROM m_payment_intents WHERE intent_ref='".mysqli_real_escape_string($db, (string)$reusedIntent['intent_ref'])."'") === 'manual_review:provider_capture_reused');
 reconciliation_check('reused provider capture cannot create a second order', (int)reconciliation_scalar($db, "SELECT COUNT(*) FROM m_orders WHERE ref='".mysqli_real_escape_string($db, (string)$reusedIntent['order_ref'])."'") === 0);
 
+$db->query("UPDATE m_countries SET brand_partner_program={$programBefore} WHERE country_code='US'");
 echo $failures === 0
     ? "\nRECONCILIATION INTEGRATION PASS\n"
     : "\n{$failures} RECONCILIATION INTEGRATION FAILURE(S)\n";

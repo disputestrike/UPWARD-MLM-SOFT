@@ -35,7 +35,7 @@ echo backoffice_styles();
   <?php if (isset($_GET['welcome'])): ?><div class="bo-ok">Your Business Center is active. Welcome to Upward.</div><?php endif; ?>
   <?= backoffice_top('Welcome, '.((string)$person['display_name'] !== '' ? (string)$person['display_name'] : $memberId),
       'Member '.$memberId.' · Sponsor '.(!in_array(strtoupper((string)($profile['sponsor_id'] ?? '')), ['', 'COMPANY', '0', 'ROOT'], true) ? (string)$profile['sponsor_id'] : 'Upward'),
-      '<a class="btn btn-teal" href="/m/shop.php">Order products</a><a class="btn btn-out" href="/m/business-enroll.php">Enroll a Brand Partner</a>') ?>
+      '<a class="btn btn-teal" href="/m/shop.php">Order products</a>'.((function_exists('country_for_member') && ($h = country_for_member($memberId)) !== '' && function_exists('country_mlm') && !country_mlm($h)) ? '' : '<a class="btn btn-out" href="/m/business-enroll.php">Enroll a Brand Partner</a>')) ?>
   <?= backoffice_nav('home', $person) ?>
 
   <?php if ($home['pack']): ?>
@@ -65,7 +65,7 @@ echo backoffice_styles();
           <div class="bo-kv"><span>Own customers</span><span><?= (int)$next['customers'][0] ?> of <?= (int)$next['customers'][1] ?></span></div><?= $bar((float)$next['customers'][0], (float)$next['customers'][1]) ?>
           <div class="bo-kv"><span>Weeks qualified in a row</span><span><?= (int)$next['weeks'][0] ?> of <?= (int)$next['weeks'][1] ?></span></div><?= $bar((float)$next['weeks'][0], (float)$next['weeks'][1]) ?>
         <?php else: ?><p class="bo-muted">You hold the highest rank in the plan.</p><?php endif; ?>
-        <p class="bo-muted bo-small"><?= (string)$rank['last_week_ends_at'] !== '' ? 'From the week ending '.esc(backoffice_date((string)$rank['last_week_ends_at'])).'. ' : 'Ranks update after each weekly close. ' ?><a href="/m/business-plan.php">How ranks work</a></p>
+        <p class="bo-muted bo-small"><?= (string)$rank['last_week_ends_at'] !== '' ? 'From the week ending '.esc(comp_week_day((string)$rank['last_week_ends_at'], true)).'. ' : 'Ranks update after each weekly close. ' ?><a href="/m/business-plan.php">How ranks work</a></p>
       <?php endif; ?>
     </section>
 
@@ -122,6 +122,9 @@ echo backoffice_styles();
           <?php endforeach; ?>
         <?php endif; ?>
       <?php endif; ?>
+      <?php $mlmHome = function_exists('country_for_member') ? country_for_member($memberId) : ''; if ($mlmHome !== '' && function_exists('country_mlm') && !country_mlm($mlmHome)): $mlmCountry = country_get($mlmHome); ?>
+      <p class="bo-muted bo-small"><b>The Brand Partner program is not open in <?= esc((string)($mlmCountry['name'] ?? $mlmHome)) ?>.</b> Your account, team and history are kept, and you can shop at retail. Orders here do not earn PV or commission, and you cannot enroll new partners, until the program opens in your country.</p>
+      <?php endif; ?>
       <p class="bo-muted bo-small">New Brand Partners are enrolled by you from <a href="/m/business-enroll.php">Enroll a Brand Partner</a>.</p>
     </section>
 
@@ -136,7 +139,7 @@ echo backoffice_styles();
   <section class="bo-card" aria-labelledby="st-h"><h2 id="st-h">Recent weeks</h2>
     <?php if (!$recent): ?><p class="bo-empty">No weekly statements yet. Each week appears here after it is approved.</p>
     <?php else: ?><table class="bo-table"><thead><tr><th>Week ending</th><th>Status</th><th class="bo-r">Points</th><th class="bo-r"><?= esc($money['currency']) ?></th></tr></thead><tbody>
-      <?php foreach ($recent as $week): ?><tr><td data-label="Week ending"><a href="/m/business-statements.php?week=<?= esc(rawurlencode((string)$week['period_ref'])) ?>"><?= esc(backoffice_date(date('Y-m-d', strtotime((string)$week['ends_at']) - 1))) ?></a></td>
+      <?php foreach ($recent as $week): ?><tr><td data-label="Week ending"><a href="/m/business-statements.php?week=<?= esc(rawurlencode((string)$week['period_ref'])) ?>"><?= esc(comp_week_day((string)$week['ends_at'], true)) ?></a></td>
         <td data-label="Status"><span class="bo-pill <?= esc(backoffice_pill_class((string)$week['status'])) ?>"><?= esc(backoffice_status_label((string)$week['status'])) ?></span></td>
         <td data-label="Points" class="bo-r"><?= esc(backoffice_points((float)$week['net'])) ?></td><td data-label="<?= esc($money['currency']) ?>" class="bo-r"><?= esc($local((float)$week['net'])) ?></td></tr><?php endforeach; ?>
     </tbody></table><?php endif; ?>

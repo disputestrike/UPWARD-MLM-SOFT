@@ -4,13 +4,16 @@ declare(strict_types=1);
 /*
  * Launch setup, run after the migrations on every deploy (railway.json) and safe to run by hand.
  * Each step runs once per product and then leaves the product alone, so later changes made in the admin stay:
- *   1. Opening stock: every Upward product that exists starts at 500 units (a ledger entry records the change).
+ *   1. Opening stock: every bottle in the line starts at 500 units (owner, 2026-10-17: "500 bottles of each"; this
+ *      replaces the earlier 100 for MaxDetox, Thrive and OnFire, and the new marker applies it once more to a database
+ *      that ran the old step); a ledger entry records each change.
  *   2. Publish: every Upward product that has a price, a member price, PV, stock, label text and the product,
  *      claims, pricing and fulfilment approvals is published, so the shop shows the line without anyone pressing
  *      Publish. A product the owner later retires is not published again.
  * Nothing here ever fails a deploy: problems are printed and the script exits 0.
  */
 
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 $root = is_file(__DIR__.'/../m/inc/lib.php') ? (string)realpath(__DIR__.'/..') : '/var/www/html';
 if (!is_file($root.'/m/inc/lib.php')) { echo "launch-prepare: application code not found, skipped\n"; exit(0); }
 putenv('LAUNCH_PREPARE=1');
@@ -22,7 +25,7 @@ try {
     $has = $db->query("SHOW TABLES LIKE 'eshop_products'");
     if (!$has || $has->num_rows === 0) { echo "launch-prepare: no catalogue yet, skipped\n"; exit(0); }
 
-    $stockTarget = 500;
+    $stockTargets = [];   /* every bottle 500 (owner, 2026-10-17) */
     $evidence = ['PRODUCT_APPROVAL_REF', 'CLAIMS_APPROVAL_REF', 'PRICING_APPROVAL_REF', 'FULFILLMENT_APPROVAL_REF'];
     $published = 0; $stocked = 0; $waiting = [];
     foreach (product_lineup() as $entry) {
@@ -34,7 +37,8 @@ try {
         $pid = (int)$row['product_id'];
 
         $slug = strtolower(str_replace('-', '_', $sku));
-        $stockKey = 'launch.stock500.'.$slug;
+        $stockTarget = $stockTargets[$sku] ?? 500;
+        $stockKey = 'launch.stock.all500.'.$slug;   /* a marker never used before: the 500-of-each instruction (2026-10-17) runs once on every database, including one that ran the 100-unit step of 2026-10-13 */
         if (setting($stockKey, '') !== '1') {
             $delta = $stockTarget - (int)$row['qty'];
             /* the stock change and its "done once" marker commit together, so a later run can never repeat the change */

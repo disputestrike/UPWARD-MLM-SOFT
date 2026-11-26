@@ -117,7 +117,7 @@ function compensation_payout_request(mysqli $db, string $participantId, float $a
         $balanceStmt->bind_param('s', $participantId);
         if (!$balanceStmt->execute()) throw new RuntimeException('payout_balance_lookup_failed');
         $balance = $balanceStmt->get_result()->fetch_assoc();
-        $openClaw = compensation_open_clawbacks($db, $participantId);
+        $openClaw = compensation_open_clawbacks($db, $participantId) + compensation_pending_refund_exposure($db, $participantId);   /* open clawbacks and refunds the close has not booked yet */
         if (!$balance || (float)$balance['available'] - $openClaw + 0.0001 < $amount) throw new RuntimeException($openClaw > 0 ? 'The requested amount exceeds the balance available after open refund recoveries.' : 'The requested amount exceeds the available balance.');
         $currency = strtoupper((string)$balance['currency']);
         $requestRef = compensation_ref('PAYREQ', $participantId, $requestedBy, bin2hex(random_bytes(12)));
@@ -146,6 +146,21 @@ function compensation_payout_request(mysqli $db, string $participantId, float $a
     }
 }
 
+/* The request's bank account is still the partner's verified payout account (same account number and bank). */
+function compensation_payout_account_still_verified(mysqli $db, string $participantId, array $request): bool
+{
+    if (!function_exists('payout_profile_verified') && is_file(__DIR__.'/kyc.php')) require_once __DIR__.'/kyc.php';
+    if (!function_exists('payout_profile_verified')) return false;
+    $st = $db->prepare("SELECT person_ref FROM m_people WHERE legacy_distributor_id=? AND account_kind='distributor' LIMIT 1");
+    $st->bind_param('s', $participantId); $st->execute();
+    $personRef = (string)($st->get_result()->fetch_row()[0] ?? '');
+    $profile = $personRef !== '' ? payout_profile_verified($db, $personRef) : null;
+    if (!$profile) return false;
+    $norm = static fn($v): string => strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', (string)$v));
+    return $norm($profile['account_number'] ?? '') === $norm($request['account_number'] ?? '')
+        && $norm($profile['bank_code'] ?? '') === $norm($request['bank_code'] ?? '');
+}
+
 function compensation_payout_decide(mysqli $db, int $id, string $operator, string $decision, string $note = '', string $providerRef = ''): array
 {
     $operator = substr(trim($operator), 0, 110);
@@ -164,12 +179,32 @@ function compensation_payout_decide(mysqli $db, int $id, string $operator, strin
         $amount = (float)$request['amount'];
         $currency = (string)$request['currency'];
         $requestRef = (string)$request['request_ref'];
+        if ($decision !== 'reject') {
+            /* a refund since the request may have taken the earnings behind it: approve and pay only what is still covered (gap 7) */
+            $covered = $db->prepare('SELECT available FROM m_compensation_balances WHERE participant_id=? LIMIT 1 FOR UPDATE');
+            $covered->bind_param('s', $participant);
+            $covered->execute();
+            $stillAvailable = (float)($covered->get_result()->fetch_row()[0] ?? 0);
+            $exposure = compensation_open_clawbacks($db, $participant) + compensation_pending_refund_exposure($db, $participant);
+            if ($stillAvailable + $amount - $exposure + 0.0001 < $amount) throw new RuntimeException('A refund since this request leaves it not fully covered. Reject it, or wait for the weekly close to settle the refund.');
+        }
+        if ($status === 'paid' || $status === 'rejected' || ($decision === 'approve' && $status === 'approved')) throw new RuntimeException('This payout request is already '.$status.'.');
+        /* the bank account is checked again at approval and at payment, not only when the partner asked: an account
+           withdrawn or replaced since then must not be paid (council review 2026-10-19) */
+        if ($decision !== 'reject' && (string)$request['account_number'] !== '' && !compensation_payout_account_still_verified($db, $participant, $request)) {
+            throw new RuntimeException('The partner\'s payout account was changed or withdrawn after this request. Release it so they can request again to their verified account.');
+        }
         if ($decision === 'approve') {
             if ($status !== 'requested' || hash_equals((string)$request['requested_by'], $operator)) throw new RuntimeException('A different named operator must approve this request.');
             $update = $db->prepare("UPDATE m_compensation_payout_requests SET status='approved',approved_by=?,decision_note=?,approved_at=NOW(),row_version=row_version+1 WHERE id=? AND status='requested'");
             $update->bind_param('ssi', $operator, $note, $id);
         } elseif ($decision === 'reject') {
             if (!in_array($status, ['requested','approved'], true)) throw new RuntimeException('Only an open payout can be rejected.');
+            /* once it is in a payout file it may already have been sent: release only when the bank returned or refused it,
+               with that written down (council review 2026-10-19: release after payment let the partner withdraw twice) */
+            if ((string)$request['batch_ref'] !== '' && mb_strlen(trim($note)) < 15) {
+                throw new RuntimeException('This payout is in payout file '.$request['batch_ref'].' and may already be paid. Release it only if the bank returned or refused the transfer, and say so in the note (at least 15 characters).');
+            }
             $update = $db->prepare("UPDATE m_compensation_payout_requests SET status='rejected',rejected_by=?,decision_note=?,rejected_at=NOW(),row_version=row_version+1 WHERE id=? AND status IN ('requested','approved')");
             $update->bind_param('ssi', $operator, $note, $id);
             $balance = $db->prepare('UPDATE m_compensation_balances SET reserved=reserved-?,available=available+?,row_version=row_version+1 WHERE participant_id=? AND reserved>=?');
@@ -177,7 +212,12 @@ function compensation_payout_decide(mysqli $db, int $id, string $operator, strin
             if (!$balance->execute() || $balance->affected_rows !== 1) throw new RuntimeException('payout_release_failed');
             compensation_payout_ledger($db, $requestRef, $participant, 'payout_released', $amount, $amount, -$amount, 0.0, $currency, $operator);
         } else {
-            if ($status !== 'approved' || hash_equals((string)$request['approved_by'], $operator) || strlen($providerRef) < 6) throw new RuntimeException('A different named operator and provider reference are required.');
+            if ($status !== 'approved') throw new RuntimeException('Only an approved payout can be recorded as paid.');
+            if (hash_equals((string)$request['approved_by'], $operator)) throw new RuntimeException('You approved this payout, so a different named operator records the payment.');
+            if (strlen($providerRef) < 6) throw new RuntimeException('Enter the bank or transfer reference for this payment (at least 6 characters).');
+            $dupe = $db->prepare("SELECT request_ref FROM m_compensation_payout_requests WHERE provider_ref=? AND id<>? AND status='paid' LIMIT 1");
+            $dupe->bind_param('si', $providerRef, $id); $dupe->execute();
+            if ($dupe->get_result()->fetch_row()) throw new RuntimeException('That bank reference is already recorded on another payout. Each payment has its own reference.');
             $update = $db->prepare("UPDATE m_compensation_payout_requests SET status='paid',paid_by=?,provider='external_csv',provider_ref=?,decision_note=?,paid_at=NOW(),row_version=row_version+1 WHERE id=? AND status='approved'");
             $update->bind_param('sssi', $operator, $providerRef, $note, $id);
             $balance = $db->prepare('UPDATE m_compensation_balances SET reserved=reserved-?,lifetime_paid=lifetime_paid+?,row_version=row_version+1 WHERE participant_id=? AND reserved>=?');
@@ -206,6 +246,33 @@ function compensation_payout_ledger(mysqli $db, string $requestRef, string $part
 
 /* Refund recoveries still open against a partner (created at a weekly close, recovered from later pay). They are
    taken off what the partner can withdraw or spend, so a refund cannot be out-run by an early payout. */
+/* Earnings already available to withdraw whose sale has since been refunded, where the weekly close has not yet turned
+   the refund into a clawback (audit 2026-10-18, gap 7). Without this, a refund (or a chargeback months later) left the
+   earnings withdrawable until the next close. Computed exactly as the close will compute the clawback: each available
+   award on the refunded sale, scaled by the refunded share of its volume. A refund that already has its clawback is
+   left out: compensation_open_clawbacks() counts that one. */
+function compensation_pending_refund_exposure(mysqli $db, string $participantId): float
+{
+    if ($participantId === '') return 0.0;
+    $st = $db->prepare("SELECT a.gross_amount,a.reversed_amount,r.commissionable_bv rbv,s.commissionable_bv sbv
+        FROM m_compensation_events r
+        JOIN m_compensation_events s ON s.event_ref=r.related_event_ref AND s.event_type='product_sale'
+        JOIN m_compensation_awards a ON a.source_event_ref=s.event_ref
+        JOIN m_compensation_periods p ON p.period_ref=a.period_ref AND p.status IN ('posted','closed')
+        WHERE r.event_type IN ('refund_full','refund_partial') AND a.participant_id=? AND a.status='available'
+          AND NOT EXISTS (SELECT 1 FROM m_comp_clawbacks c WHERE c.source_event_ref=r.event_ref AND c.source_award_ref=a.award_ref)");
+    if (!$st) return 0.0;
+    $st->bind_param('s', $participantId);
+    if (!$st->execute()) return 0.0;
+    $total = 0.0;
+    $res = $st->get_result();
+    while ($row = $res->fetch_assoc()) {
+        $fraction = min(1.0, abs((float)$row['rbv']) / max(0.0001, (float)$row['sbv']));
+        $total += max(0.0, ((float)$row['gross_amount'] - (float)$row['reversed_amount']) * $fraction);
+    }
+    return round($total, 2);
+}
+
 function compensation_open_clawbacks(mysqli $db, string $participantId): float
 {
     if ($participantId === '') return 0.0;

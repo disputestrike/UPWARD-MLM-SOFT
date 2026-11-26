@@ -18,7 +18,8 @@ if (!$cu && !$bp) require_login('/m/subscription.php');
 
 $actor = $bp
   ? ['owner_kind'=>'partner','person_ref'=>(string)$bp['person_ref'],'member_id'=>(string)$bp['legacy_distributor_id'],'email'=>strtolower((string)$bp['canonical_email']),'name'=>(string)$bp['display_name'],'user_id'=>(string)$bp['legacy_distributor_id']]
-  : ['owner_kind'=>'customer','user_id'=>(string)($cu['user_id'] ?? ''),'email'=>strtolower((string)($cu['email'] ?? '')),'name'=>trim((string)($cu['first_name'] ?? '').' '.(string)($cu['last_name'] ?? ''))];
+  /* a Smartship started as a guest is matched to this account by email only once that email is verified, as on m/order.php */
+  : ['owner_kind'=>'customer','user_id'=>(string)($cu['user_id'] ?? ''),'email'=>strtolower((string)($cu['email'] ?? '')),'email_verified'=>customer_email_verified((string)($cu['email'] ?? '')),'name'=>trim((string)($cu['first_name'] ?? '').' '.(string)($cu['last_name'] ?? ''))];
 $db = db();
 $flash = '';
 $flashType = 'ok';
@@ -79,7 +80,7 @@ if ($db) {
     while ($row = $result->fetch_assoc()) $subs[] = $row;
   }
 }
-$products = array_values(array_filter(products(" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_name"), static function($p) { return !product_is_pack($p); }));
+$products = array_values(array_filter(products(" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_name"), static function($p) { return !product_is_pack($p) && smartship_eligible($p); }));   /* packs and short-program bottles are one-time only */
 $countries = countries_all(true);
 $country = country_current();
 $channel = $actor['owner_kind'] === 'partner' ? 'member_smartship' : 'customer_smartship';
@@ -90,13 +91,15 @@ require_once __DIR__.'/inc/header.php';
 ?>
 <div class="wrap acct-head">
   <h1>Smartship</h1>
-  <p>Automatic 28-day reorders with the approved <?= esc(number_format($discount, 0)) ?>% Smartship price. Skip, change, pause, or cancel before a renewal runs.</p>
+  <p>A delivery every <?= (int)smartship_interval_days() ?> days at the Smartship price<?= $discount > 0 ? ', '.esc(number_format($discount, 0)).'% off' : '' ?>. Skip, change, pause or cancel before a renewal runs.</p>
   <p style="margin-top:.3rem;font-size:.9rem"><a href="<?= $bp ? '/m/distributor.php' : '/m/account.php' ?>" style="color:var(--muted)">&larr; Back to <?= $bp ? 'Business Center' : 'My Account' ?></a></p>
 </div>
 
-<section><div class="wrap" style="padding-bottom:60px">
+<section><div class="wrap">
   <?php if ($flash): ?><div class="<?= $flashType === 'ok' ? 'sub-flash' : 'auth-alert' ?>"><?= esc($flash) ?></div><?php endif; ?>
 
+  <?php $canStart = smartship_offered($country);   /* a new Smartship only where a renewal can be charged; an existing one can always be managed and cancelled below */
+  if (!$canStart): ?><div class="acct-card" style="margin-bottom:18px"><h3>Smartship</h3><p style="color:var(--muted)"><?= esc(smartship_unoffered_text($country)) ?> Every bottle can be ordered one-time from the <a href="/m/shop.php">shop</a>.</p></div><?php else: ?>
   <div class="acct-card" style="margin-bottom:18px">
     <h3>Start a Smartship</h3>
     <form method="post" action="/m/subscription.php">
@@ -134,9 +137,10 @@ require_once __DIR__.'/inc/header.php';
       <button class="btn btn-teal" type="submit" style="margin-top:.9rem">Start Smartship</button>
     </form>
   </div>
+  <?php endif; ?>
 
   <?php if (!$subs): ?>
-    <div class="acct-card"><h3>No Smartship yet</h3><p style="color:var(--muted)">Choose a product above to schedule your first automatic reorder.</p></div>
+    <?php if ($canStart): ?><div class="acct-card"><h3>No Smartship yet</h3><p style="color:var(--muted)">Choose a product above to schedule your first automatic reorder.</p></div><?php endif; ?>
   <?php else: ?>
     <div class="acct-grid">
     <?php foreach ($subs as $s):
@@ -159,7 +163,8 @@ require_once __DIR__.'/inc/header.php';
             <form method="post"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $sid ?>"><button class="btn btn-out" name="action" value="skip">Skip next</button></form>
             <form method="post"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $sid ?>"><button class="btn btn-out" name="action" value="pause">Pause</button></form>
           <?php else: ?>
-            <form method="post"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $sid ?>"><button class="btn btn-teal" name="action" value="resume">Resume</button></form>
+            <?php $resumeOn = $db ? smartship_resume_date($db, $s) : '';   /* the date Resume will set: the one already chosen while it is still ahead */ ?>
+            <form method="post"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $sid ?>"><button class="btn btn-teal" name="action" value="resume">Resume<?= $resumeOn !== '' ? ', next renewal '.esc(date('M j, Y', strtotime($resumeOn))) : '' ?></button></form>
           <?php endif; ?>
         </div>
         <form method="post" style="margin-top:.7rem">
@@ -179,8 +184,7 @@ require_once __DIR__.'/inc/header.php';
         </form>
         <form method="post" style="margin-top:.7rem">
           <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $sid ?>"><input type="hidden" name="action" value="cancel">
-          <textarea name="reason" rows="2" maxlength="500" required placeholder="Reason for cancellation" style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"></textarea>
-          <button class="btn btn-clay" type="submit" style="margin-top:.45rem">Cancel Smartship</button>
+          <button class="btn btn-clay" type="submit" onclick="return confirm('Cancel this Smartship? No more deliveries will be sent.')">Cancel Smartship</button>
         </form>
         <?php endif; ?>
       </div>

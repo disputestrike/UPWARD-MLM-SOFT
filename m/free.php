@@ -7,7 +7,8 @@ $l = mailer_db();
 $done = false; $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $email = strtolower(trim($_POST['email'] ?? ''));
-  if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $err = 'Please enter a valid email address.'; }
+  if (!csrf_ok($_POST['csrf'] ?? '')) { $err = 'Your session expired. Please try again.'; }   /* this form records marketing consent (audit 2026-11-12, #115) */
+  elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $err = 'Please enter a valid email address.'; }
   elseif (empty($_POST['marketing_consent'])) { $err = 'Please confirm that you want Upward email.'; }
   elseif (!rate_limit(rate_key('lead'), 15, 3600)) { $err = 'Too many requests. Please try again later.'; }
   else {
@@ -41,6 +42,7 @@ require_once __DIR__.'/inc/header.php';
     <?php else: ?>
       <form class="squeeze-form" method="post" action="/m/free.php">
         <?php if ($err): ?><div class="auth-alert" style="margin-bottom:.7rem"><?= esc($err) ?></div><?php endif; ?>
+        <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
         <input name="email" type="email" placeholder="you@email.com" required>
         <label style="display:flex;gap:.5rem;align-items:flex-start;font-size:.8rem;color:var(--muted)"><input type="checkbox" name="marketing_consent" value="1" required> I agree to receive Upward marketing email and understand I can unsubscribe anytime.</label>
         <button class="btn" type="submit">Send me the guide</button>

@@ -122,6 +122,7 @@ function catalog_product_row_available($row){
   $name = strtolower(trim((string)($row['product_name']??'')));
   $publication=catalog_publication((int)($row['product_id']??0));
   $publishedValid=!$publication||$publication['publication_status']!=='published'||catalog_publication_digest_matches($publication,$row);
+  if($publishedValid&&function_exists('product_is_pack')&&product_is_pack($row)&&function_exists('pack_available')&&!pack_available($row)) return false;   /* a pack sells only while every bottle in it is in stock */
   return $publishedValid&&(string)($row['status']??'0') !== '0' && (float)($row['price']??0) > 0 && $name !== '' && $name !== 'aa';
 }
 function catalog_gate_ready(){
@@ -216,7 +217,12 @@ function ops_alert(string $subject, string $body): bool {
     $to = function_exists('ops_value') ? ops_value('OWNER_ALERT_EMAIL') : '';
     if ($to === '' && function_exists('company_setting')) $to = (string)company_setting('support_email');
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
-    if (!rate_limit('ops-alert:'.substr(hash('sha256', $subject), 0, 24), 1, 3600)) return false;
+    $alertKey = 'ops-alert:'.substr(hash('sha256', $subject), 0, 24);
+    /* read before writing: during an error storm every failing request lands here, and a write on this one row each time
+       made all of them queue behind each other (seen in the 2026-10-18 load test). Once this hour's email is queued,
+       later errors stop at a plain read that takes no lock. */
+    if (rate_limit_blocked($alertKey, 1)) return false;
+    if (!rate_limit($alertKey, 1, 3600)) return false;
     @include_once __DIR__.'/mailer.php';
     if (!function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
     $html = email_layout($subject, '<p style="white-space:pre-wrap">'.esc($body).'</p>', null);
@@ -283,6 +289,13 @@ function csv_safe_cell($v){ $t=is_float($v)?number_format($v,2,'.',''):(string)$
 function csv_safe_row(array $row): array { return array_map('csv_safe_cell',$row); }
 function esc($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function money($n){ return '$'.number_format((float)$n, 2); }
+/* A commission week's first or last day as the plan counts it (Monday to Sunday, US Central). Weeks are stored as UTC
+   boundaries, so the end is Monday 05:00 UTC: shown as stored it reads as Monday, the day after the week ended. */
+function comp_week_day(string $boundary, bool $isEnd, string $format = 'j M Y'): string {
+  $ts = strtotime(trim($boundary));
+  if ($boundary === '' || $ts === false) return '';
+  return (new DateTimeImmutable('@'.($isEnd ? $ts - 1 : $ts)))->setTimezone(new DateTimeZone('America/Chicago'))->format($format);
+}
 /* Block throwaway/disposable email domains at signup + capture (anti-fraud, list hygiene). */
 function disposable_email($email){
   $at = strrchr((string)$email, '@'); if ($at === false) return false;
@@ -297,6 +310,18 @@ function disposable_email($email){
    true) if the DB is unavailable, so a DB blip never locks out real users. */
 function rate_key($scope){
   return substr($scope.':'.client_ip(), 0, 160);
+}
+/* True when $key has already used its $max hits in the current window. A plain read, no write and no lock: callers
+   on hot paths check this first and only call rate_limit() when the action might still be allowed. */
+function rate_limit_blocked($key, $max=10): bool {
+  $l = db(); if (!$l) return false;
+  $st = mysqli_prepare($l, "SELECT hits FROM m_rate WHERE rkey=? AND reset_at>=NOW() LIMIT 1");
+  if (!$st) return false;
+  $k = substr((string)$key, 0, 160);
+  mysqli_stmt_bind_param($st, 's', $k);
+  if (!mysqli_stmt_execute($st)) return false;
+  $row = mysqli_fetch_row(mysqli_stmt_get_result($st));
+  return $row !== null && (int)$row[0] >= (int)$max;
 }
 function rate_limit($key, $max=10, $window=900){
   $l = db(); if (!$l) return !app_is_production();
@@ -477,16 +502,35 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
   $retail=$member?price_unit($p,'retail'):null;
   $goal=product_goal($p); $goalLabel=$GLOBALS['GOAL_LABELS'][$goal]??'';
   $pack=function_exists('product_is_pack')&&product_is_pack($p);
-  $title=$nm.($goalLabel!==''&&!$pack?', '.esc($goalLabel):'').(product_lineup_entry($p)?', '.product_lineup_count(product_lineup_entry($p),true):'');
+  $altArt=(!$pack&&product_lineup_entry($p))?(string)product_lineup_art(product_lineup_entry($p),'pack'):''; if($altArt===pphoto($p)) $altArt='';
+  $out=(!$pack&&function_exists('product_outcome'))?product_outcome(facts_sku($p)):['outcome'=>''];
+  /* a pack: how many bottles, which ones, and what they cost one by one */
+  $pk=($pack&&function_exists('pack_contents'))?pack_contents($p):null; $sepLocal=0.0;
+  if($pk&&$pk['bottles']>0){ $out=['outcome'=>$pk['bottles'].' bottles, one order','promise'=>$pk['bottles'].' bottles. One order.']; $sepLocal=function_exists('pack_loose_price')?pack_loose_price($p):0.0;   /* the same bottles loose in one bag, after Mix & save (inc/packs.php): no struck-through price the bag does not give */ }
+  /* what the hover shows: the promise, three label claims, the button (UMZU-style reveal on the tile) */
+  $pov=''; $touch='';
+  if($pk&&$pk['bottles']>0){
+    $pov='<div class="pov" aria-hidden="true"><b>'.esc($out['promise']).'</b><ul>'.implode('',array_map(static fn($n)=>'<li>'.esc($n).'</li>',array_slice($pk['names'],0,6))).'</ul><a class="btn pov-add" href="/m/add.php?id='.$id.'">Add to bag</a></div>'; }
+  elseif(!$pack&&$out['outcome']!==''){ $f0=function_exists('supplement_facts')?supplement_facts(facts_sku($p)):null; $claims=$f0?array_slice(array_values(array_filter((array)($f0['claims']??[]))),0,3):[];
+    $touch=$claims?'<ul class="ptouch">'.implode('',array_map(static fn($c)=>'<li>'.esc($c).'<sup>&dagger;</sup></li>',$claims)).'</ul>':'';
+    $pov='<div class="pov" aria-hidden="true"><b>'.esc(($out['promise']??'')!==''?$out['promise']:$out['outcome']).'<sup>&dagger;</sup></b>'
+        .($claims?'<ul>'.implode('',array_map(static fn($c)=>'<li>'.esc($c).'<sup>&dagger;</sup></li>',$claims)).'</ul>':'')
+        .((function_exists('product_sold_out')&&product_sold_out($p))?sold_out_button('btn pov-add'):'<a class="btn pov-add" href="/m/add.php?id='.$id.'">Add to bag</a>').'</div>'; }
+  $count=product_lineup_entry($p)?product_lineup_count(product_lineup_entry($p),true):(($pk&&$pk['names'])?implode(', ',$pk['names']):'');
+  $title=$nm.($goalLabel!==''&&!$pack&&$out['outcome']===''?', '.esc($goalLabel):'').($out['outcome']===''&&$count!==''?', '.$count:'');
   $rev=function_exists('reviews_summary')?reviews_summary($id):null;
   $pv=(float)$unit['bv'];
-  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'">'.($pack?'<span class="pbadge">Pack</span>':'').'</a>'
+  $ppd=(!$pack&&function_exists('price_per_day'))?price_per_day((float)$unit['local'],supplement_facts(facts_sku($p)),(string)$unit['currency']):'';
+  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'">'.($altArt!==''?'<img class="ph alt" src="'.esc($altArt).'" alt="" loading="lazy">':'').($pack?'<span class="pbadge">Pack</span>':'').'</a>'.$pov
      .'<div class="pb"><a class="pname" href="/m/product.php?id='.$id.'"><h3>'.$title.'</h3></a>'
+     .($out['outcome']!==''?'<div class="pout">'.esc($out['outcome']).($pack?'':'<sup>&dagger;</sup>').'</div>':'')
+     .($out['outcome']!==''&&$count!==''?'<div class="pcount">'.esc($count).'</div>':'').$touch
      .($rev?'<div class="prev" title="'.esc(number_format($rev['avg'],1)).' out of 5"><span class="s" aria-hidden="true">'.str_repeat('&#9733;',max(0,min(5,(int)floor($rev['avg']+0.5)))).str_repeat('&#9734;',5-max(0,min(5,(int)floor($rev['avg']+0.5)))).'</span> '.(int)$rev['count'].($rev['count']===1?' review':' reviews').'</div>':'')
      .($member&&$pv>0?'<div class="pmeta">'.esc(rtrim(rtrim(number_format($pv,2),'0'),'.')).' PV &middot; Brand Partner price</div>':'')
      .($promo?'<div class="ppromo">'.esc($promo['label']).': code '.esc(strtoupper((string)$promo['code'])).'</div>':'')
-     .'<div class="price">'.esc(money_in($unit['local'],$unit['currency'])).($retail&&$retail['local']>$unit['local']?' <s>'.esc(money_in($retail['local'],$retail['currency'])).'</s>':'').'</div>'
-     .'<a class="btn add" href="/m/add.php?id='.$id.'">Add to bag</a></div></div>'; }
+     .'<div class="price">'.esc(money_in($unit['local'],$unit['currency'])).($retail&&$retail['local']>$unit['local']?' <s>'.esc(money_in($retail['local'],$retail['currency'])).'</s>':(($pk&&!$member&&$sepLocal>(float)$unit['local']+0.009)?' <s>'.esc(money_in($sepLocal,$unit['currency'])).'</s>':'')).'</div>'
+     .($ppd!==''?'<div class="pday">'.esc($ppd).'</div>':'')
+     .((function_exists('product_sold_out')&&product_sold_out($p))?sold_out_button('btn add'):'<a class="btn add" href="/m/add.php?id='.$id.'">Add to bag</a>').'</div></div>'; }   /* a sold-out bottle says so in place of Add to bag (audit 2026-11-12, #61) */
 
 $GOAL_LABELS=['pressure'=>'Healthy Blood Pressure','sugar'=>'Healthy Blood Sugar','heart'=>'Heart & Circulation','cellular'=>'Antioxidant Support','urinary'=>'Urinary Comfort','men'=>"Men's Vitality",'cleanse'=>'Cleanse & Digestive Support','daily'=>'Daily Nutrition','metabolism'=>'Metabolism & Energy'];
 $GOAL_KW=['pressure'=>['pressbalance','blood pressure'],'sugar'=>['glucosemax','glucose','blood sugar'],'heart'=>['cardioflow','cardio','heart','circulation'],'cellular'=>['cellifeiq','cellife','antioxidant'],'urinary'=>['urobalance','urinary','bladder'],'men'=>['primemax',"men's"],'cleanse'=>['maxdetox','detox','cleanse','colon'],'daily'=>['thrive','multivitamin','mineral'],'metabolism'=>['onfire','fat burner','metabolic','metabolism']];
@@ -523,8 +567,20 @@ require_once __DIR__.'/share.php';
 require_once __DIR__.'/notify.php';
 require_once __DIR__.'/member_ids.php';
 require_once __DIR__.'/ops.php';
+/* People photos: m/assets/people/<slug>.webp. '' until the photo has been added, so every slot is optional. */
+function people_photo(string $slug): string {
+  $f = __DIR__.'/../assets/people/'.$slug.'.webp';
+  return is_file($f) ? '/m/assets/people/'.$slug.'.webp?v='.(int)@filemtime($f) : '';
+}
+function people_photo_html(string $slug, string $alt, string $cls = 'pagehead-photo', int $w = 1536, int $h = 1024, bool $eager = false): string {
+  $u = people_photo($slug); if ($u === '') return '';
+  return '<div class="'.esc($cls).'"><img src="'.esc($u).'" alt="'.esc($alt).'" width="'.$w.'" height="'.$h.'"'.($eager ? ' fetchpriority="high"' : ' loading="lazy"').'></div>';
+}
 require_once __DIR__.'/trust.php';
+require_once __DIR__.'/facts.php';
+require_once __DIR__.'/learn.php';
 require_once __DIR__.'/agreement.php';
 require_once __DIR__.'/shipping.php';
 require_once __DIR__.'/smartship.php';
 require_once __DIR__.'/backoffice.php';
+require_once __DIR__.'/packs.php';

@@ -3,27 +3,30 @@
 require_once __DIR__.'/content.php';
 require_once __DIR__.'/packs.php';
 $__companyName = company_setting('legal_name');
-$__companyAddress = company_setting('address');
+$__companyAddress = '';   /* the street address stays off customer pages: it lives in the policies and in every email, as the law asks */
 $__footerLinks = content_footer_links();
+/* outside a Brand Partner program country the footer carries no MLM links, whatever Site settings list */
+if (function_exists('mlm_shown') && !mlm_shown()) $__footerLinks = array_values(array_filter($__footerLinks, static fn(array $l): bool => !preg_match('~/m/(income-disclosure|brand-partners|business-login)\.php~', (string)$l['url'])));
 $__newsCount = function_exists('content_news_published_count') ? content_news_published_count() : null;
 ?>
 <footer>
   <div class="wrap">
     <?php if (storefront_enabled()): ?>
     <form class="fsignup" id="footLead" novalidate>
-      <div><b>Routine tips and news by email</b><span>Occasional, useful, and one click to stop.</span></div>
+      <?php @include_once __DIR__.'/offers.php'; $__wo = function_exists('welcome_offer') ? welcome_offer() : null; ?>
+      <div><b><?= $__wo ? 'Get '.esc(welcome_offer_line($__wo)).'.' : 'Routine tips, in your inbox.' ?></b><span><?= $__wo ? 'Drop your email, we send the code straight away. Then the occasional note on what is in the bottles, and nothing else.' : 'The occasional note on what is in the bottles, and nothing else.' ?></span></div>
       <div class="fsignup-f">
         <input type="email" id="footLeadEmail" placeholder="Your email" autocomplete="email" aria-label="Your email" required>
-        <button class="btn" type="submit">Subscribe</button>
-        <label><input type="checkbox" id="footLeadConsent"> I agree to receive Upward marketing email.</label>
+        <button class="btn" type="submit"><?= $__wo ? 'Send my code' : 'Subscribe' ?></button>
+        <label><input type="checkbox" id="footLeadConsent"> Yes, send me Upward email. One click to stop, any time.</label>
         <p id="footLeadMsg" role="status" aria-live="polite"></p>
       </div>
     </form>
     <?php endif; ?>
-    <div class="fg<?= $__footerLinks ? ' fg5' : '' ?>">
+    <div class="fg fg7">
       <div>
         <div class="logo" style="margin-bottom:.6rem"><svg class="sunburst" viewBox="0 0 40 40" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="20" y1="3.5" x2="20" y2="9"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(45 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(90 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(135 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(180 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(225 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(270 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(315 20 20)"/></g><circle cx="20" cy="20" r="5.6" fill="currentColor"/></svg><span class="wordmark" style="color:var(--ink);letter-spacing:0;text-transform:none;font-size:1.4rem">Upward</span></div>
-        <p class="footer-tag">Nine focused supplements. One job each, one standard in every country.</p>
+        <p class="footer-tag">Focused supplements, one job each. The whole label beside the price, one standard in every country.</p>
         <a class="footer-start" href="/m/index.php#bestsellers">Shop the line <span aria-hidden="true">&rarr;</span></a>
         <p class="footer-company"><?= esc($__companyName) ?><?php if ($__companyAddress !== ''): ?><br><?= esc($__companyAddress) ?><?php endif; ?></p>
       </div>
@@ -31,7 +34,10 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
         <li><a href="/m/shop.php">All products</a></li>
         <li><a href="/m/index.php#bestsellers">The line</a></li>
         <?php if (packs_on_sale()): ?><li><a href="/m/bundles.php">Packs</a></li><?php endif; ?>
+        <li><a href="/m/ingredients.php">Ingredients</a></li>
         <li><a href="/m/quality.php">Quality &amp; lab reports</a></li>
+        <li><a href="/m/reviews.php">Customer reviews</a></li>
+        <li><a href="/m/order-status.php">Track my order</a></li>
         <li><a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a></li>
       </ul></div>
       <div><h4>Shop by goal</h4><ul>
@@ -39,14 +45,33 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
         <li><a href="/m/shop.php?goal=<?= esc($__goalKey) ?>"><?= esc($__goalLabel) ?></a></li>
         <?php endforeach; ?>
       </ul></div>
+      <div><h4>Learn</h4><ul>
+        <?php foreach (learn_index()['goal'] as $__g): ?><li><a href="<?= esc(learn_url($__g['slug'])) ?>"><?= esc($__g['title']) ?></a></li><?php endforeach; ?>
+        <?php foreach (learn_index()['flagship'] as $__g): ?><li><a href="<?= esc(learn_url($__g['slug'])) ?>"><?= esc($__g['title']) ?></a></li><?php endforeach; ?>
+        <li><a href="/m/learn.php">All articles</a></li>
+      </ul></div>
       <div><h4>Programs &amp; brand</h4><ul>
         <li><a href="/m/challenges.php">Free accountability challenge</a></li>
         <li><a href="/m/challenge-results.php">Community results</a></li>
         <li><a href="/m/story.php">Our Story</a></li>
-        <?php if ($__newsCount === null || $__newsCount > 0): ?><li><a href="/m/news.php">News</a></li><?php endif; ?>
+        <li><a href="/m/blog.php">Blog</a></li>
+        <li><a href="/m/press.php">Press &amp; media</a></li>
         <?php @include_once __DIR__.'/partners.php'; if (function_exists('partner_program_enabled') && partner_program_enabled()): ?><li><a href="/m/refer.php">Approved partners</a></li><?php endif; ?>
         <?php if ($cu): ?><li><a href="<?= storefront_enabled()?'/m/account.php':'/m/challenge.php' ?>">My account</a></li><?php else: ?><li><a href="/m/challenge-access.php">Create free account</a></li><?php endif; ?>
+        <?php if (function_exists('mlm_shown') && mlm_shown()): ?>
+        <li><a href="/m/brand-partners.php">Become a Brand Partner</a></li>
+        <li><a href="/m/income-disclosure.php">Income disclosure</a></li>
         <li><a href="/m/business-login.php">Brand Partner Business Center</a></li>
+        <?php endif; ?>
+      </ul></div>
+      <div><h4>Legal</h4><ul>
+        <li><a href="/m/legal.php?doc=terms">Terms of service</a></li>
+        <li><a href="/m/legal.php?doc=privacy">Privacy policy</a></li>
+        <li><a href="/m/legal.php?doc=privacy-choices">Your privacy choices</a></li>
+        <li><a href="/m/legal.php?doc=prop65">Proposition 65</a></li>
+        <li><a href="/m/legal.php?doc=financial-incentive">Notice of financial incentive</a></li>
+        <li><a href="/m/legal.php?doc=promotions">Promotional details</a></li>
+        <li><a href="/m/legal.php?doc=accessibility">Accessibility</a></li>
       </ul></div>
       <?php if ($__footerLinks): ?>
       <div><h4>Help</h4><ul>
@@ -56,21 +81,67 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
       </ul></div>
       <?php endif; ?>
     </div>
-    <?php $__pickCountries = countries_all(true); $__pickCurrent = country_current(); $__pickPath = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
-    if (count($__pickCountries) > 1): /* Where prices are shown for; set from location or sign-in, changeable here. */ ?>
-    <form class="mk-ship-to country-pick" method="get" action="<?= esc($__pickPath) ?>">
-      <?php foreach ($_GET as $__k => $__v) { if (!is_string($__k) || !is_string($__v) || in_array($__k, ['shop_country','ref'], true)) continue; ?><input type="hidden" name="<?= esc($__k) ?>" value="<?= esc($__v) ?>"><?php } ?>
-      <label for="shopCountry">Prices for</label>
-      <select id="shopCountry" name="shop_country" onchange="this.form.submit()">
-        <?php foreach ($__pickCountries as $__c): ?><option value="<?= esc($__c['country_code']) ?>"<?= $__c['country_code'] === $__pickCurrent['country_code'] ? ' selected' : '' ?>><?= esc($__c['name'].' ('.$__c['currency'].')') ?></option><?php endforeach; ?>
-      </select>
-      <noscript><button type="submit">Go</button></noscript>
-    </form>
-    <?php endif; ?>
-    <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved. <span style="opacity:.7">*These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</span></span><span><a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms</a> · <button type="button" class="linklike" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();">Cookie preferences</button></span></div>
+    <div class="footer-giant" aria-hidden="true">UPWARD</div>
+    <?= content_social_links_html() ?>
+    <div class="footer-fda">
+      <p>&dagger;These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</p>
+      <p>Results are not guaranteed and individual results will vary. Weight-related support applies only as part of an overall healthy lifestyle that includes a sensible diet and regular exercise.</p>
+      <p><b>WARNING:</b> Consult your physician before use if you are pregnant, nursing, have a medical condition, or are taking any medication. Keep out of the reach of children.</p>
+    </div>
+    <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved.</span><span><a href="/m/legal.php?doc=returns" style="color:inherit">Refund policy</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping policy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms of service</a> · <a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy policy</a> · <a href="/m/legal.php?doc=prop65" style="color:inherit">Prop 65</a> · <a href="/m/contact.php" style="color:inherit">Contact</a> · <?php if (function_exists('geoip_loaded') && geoip_loaded()): ?><a href="https://db-ip.com" rel="noopener nofollow" style="color:inherit">IP geolocation by DB-IP</a> · <?php endif; ?><button type="button" class="linklike" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();">Cookie preferences</button></span></div>
   </div>
 </footer>
-<style>footer .footer-company{font-size:.84rem;margin-top:1rem;line-height:1.5}@media(min-width:981px){footer .fg.fg5{grid-template-columns:1.3fr 1fr 1fr 1fr 1fr}}</style>
+<style>footer .footer-company{font-size:.84rem;margin-top:1rem;line-height:1.5}@media(min-width:981px){footer .fg.fg5{grid-template-columns:1.3fr 1fr 1fr 1fr 1fr}footer .fg.fg7{grid-template-columns:1.2fr repeat(6,1fr)}}@media(max-width:980px){footer .fg.fg7{grid-template-columns:1fr 1fr}}</style>
+
+<?php if (storefront_enabled()): $__waNum = preg_replace('/[^0-9]/', '', company_setting('whatsapp')); $__bagCount = array_sum(array_map('intval', $_SESSION['mcart'] ?? [])); ?>
+<!-- the chat widget: quick answers, a message to support, WhatsApp when a number is set -->
+<button type="button" class="chat-fab" id="chatFab" aria-controls="chatPanel" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Chat</span></button>
+<div class="chat-panel" id="chatPanel" hidden role="dialog" aria-label="Chat with Upward">
+  <div class="chat-head"><div><b>Questions? Ask us.</b><small>We reply within one business day.</small></div><button type="button" class="chat-x" id="chatX" aria-label="Close">&times;</button></div>
+  <div class="chat-quick">
+    <a href="/m/quiz.php">Find my bottle</a><a href="/m/legal.php?doc=shipping">Shipping</a><a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a><a href="/m/order-status.php">Track my order</a><a href="/m/faq.php">FAQ</a>
+    <?php if ($__waNum !== ''): ?><a class="chat-wa" href="https://wa.me/<?= esc($__waNum) ?>" target="_blank" rel="noopener">WhatsApp us</a><?php endif; ?>
+  </div>
+  <form id="chatForm" class="chat-form" novalidate>
+    <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="topic" value="other">
+    <div aria-hidden="true" style="position:absolute;left:-9999px"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <input type="text" name="name" placeholder="Your name" maxlength="100" required aria-label="Your name">
+    <input type="email" name="email" placeholder="Email for our reply" maxlength="190" required aria-label="Email for our reply">
+    <textarea name="message" rows="3" placeholder="How can we help?" maxlength="5000" required aria-label="Message"></textarea>
+    <button class="btn" type="submit">Send</button>
+    <p class="chat-msg" id="chatMsg" role="status" aria-live="polite"></p>
+  </form>
+</div>
+<!-- the bag drawer: opens on Add to bag, filled by /m/add.php?ajax=1 -->
+<style>/* the drawer sits above the bottom menu bar (115), the chat button (120), the product page's sticky bar and the cookie notice (300), so nothing covers its total or its Checkout button (go-live audit 2026-11-12, #72) */
+.bag-drawer:not(#_){z-index:400}
+/* quantity control and Remove: 44px to tap (#75, #132) */
+.bag-qty,.bag-main .bag-qty{display:inline-flex;align-items:center;gap:4px;margin-top:6px;color:var(--ink)}
+.bag-qty b,.bag-main .bag-qty b{display:block;min-width:54px;text-align:center;font-weight:500;font-size:.9rem}
+.bag-step,.bag-main .bag-step{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--ink);font-size:1.25rem;line-height:1;text-decoration:none;cursor:pointer}
+.bag-step.is-off,.bag-main .bag-step.is-off{opacity:.35;cursor:default}
+.bag-qty-fixed{display:block;color:var(--muted);font-size:.84rem;margin-top:4px}
+.bag-rm:not(#_){display:inline-flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px}</style>
+<div class="bag-drawer" id="bagDrawer" hidden><div class="bag-back" id="bagBack"></div><aside class="bag-panel" role="dialog" aria-modal="true" aria-label="Your bag"><div class="bag-body" id="bagBody"></div></aside></div>
+<script>(function(){var d=document.getElementById('bagDrawer'),body=document.getElementById('bagBody'),back=document.getElementById('bagBack');if(!d||!body)return;
+function open(){d.hidden=false;requestAnimationFrame(function(){d.classList.add('is-open');});document.body.classList.add('bag-open');var x=document.getElementById('bagX');if(x)x.focus();}
+function close(){d.classList.remove('is-open');document.body.classList.remove('bag-open');setTimeout(function(){d.hidden=true;},260);}
+function count(n){document.querySelectorAll('#cartCount').forEach(function(c){c.textContent=n;if(n>0)c.removeAttribute('data-zero');else c.setAttribute('data-zero','');});var b=document.querySelector('.mk-bottomnav a[href="/m/cart.php"] i');if(b)b.textContent=n;}
+function load(url){var u=url+(url.indexOf('?')>-1?'&':'?')+'ajax=1';return fetch(u,{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(r){if(!r.ok)throw new Error('bag');return r.json();}).then(function(j){body.innerHTML=j.html;count(j.count);open();if(window.upwEvent&&/[?&]id=/.test(url))try{upwEvent('AddToCart');}catch(e){}});}
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href*="/m/add.php?"]');if(!a)return;var h=a.getAttribute('href')||'';if(/[?&](code|clearcode)=/.test(h))return;if(location.pathname==='/m/cart.php'&&!d.contains(a))return;/* on the bag page a change reloads the bag itself */if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();load(h).catch(function(){window.location.href=h;});},true);
+var f=document.getElementById('buyForm');if(f)f.addEventListener('submit',function(e){e.preventDefault();var q=new URLSearchParams(new FormData(f)).toString();load('/m/add.php?'+q).catch(function(){f.submit();});});
+d.addEventListener('click',function(e){if(e.target.id==='bagX'||e.target.id==='bagBack')close();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)close();});
+})();</script>
+<nav class="mk-bottomnav" aria-label="Quick navigation">
+  <a href="/m/index.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg><span>Home</span></a>
+  <a href="/m/shop.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Shop</span></a>
+  <a href="/m/quiz.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 17h.01"/></svg><span>Find</span></a>
+  <a href="/m/cart.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span>Bag</span><?= $__bagCount > 0 ? '<i>'.(int)$__bagCount.'</i>' : '' ?></a>
+  <a href="<?= $cu ? '/m/account.php' : '/m/login.php' ?>"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Account</span></a>
+</nav>
+<button type="button" class="totop" id="toTop" aria-label="Back to top" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+<?php endif; ?>
 
 <?php if (concierge_enabled()): ?><a class="fab" href="/m/index.php#concierge">✦ Ask Upward</a><?php endif; ?>
 
@@ -82,6 +153,24 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
     var open=n.classList.toggle('nav-open');
     h.setAttribute('aria-expanded',open?'true':'false');
   });
+
+  /* chat widget */
+  var cf=document.getElementById('chatFab'),cp=document.getElementById('chatPanel'),cx=document.getElementById('chatX');
+  if(cf&&cp){
+    var ct=function(o){ cp.hidden=!o; cf.setAttribute('aria-expanded',o?'true':'false'); if(o){ var f=cp.querySelector('input[name=name]'); if(f) setTimeout(function(){ f.focus(); },60); } };
+    cf.addEventListener('click',function(){ ct(cp.hidden); }); if(cx) cx.addEventListener('click',function(){ ct(false); });
+    var frm=document.getElementById('chatForm');
+    if(frm) frm.addEventListener('submit',function(e){ e.preventDefault(); var m=document.getElementById('chatMsg'); m.textContent='Sending…'; m.className='chat-msg';
+      fetch('/m/chat.php',{method:'POST',body:new URLSearchParams(new FormData(frm))}).then(function(r){ return r.json(); })
+        .then(function(d){ m.textContent=d.message||(d.ok?'Sent. We reply within one business day.':'Please check the form.'); m.className='chat-msg '+(d.ok?'ok':'err'); if(d.ok) frm.reset(); })
+        .catch(function(){ m.textContent='Could not send. Email us instead.'; m.className='chat-msg err'; }); });
+  }
+  /* back to top */
+  var tt=document.getElementById('toTop');
+  if(tt){ window.addEventListener('scroll',function(){ tt.hidden=window.scrollY<700; },{passive:true}); tt.addEventListener('click',function(){ window.scrollTo({top:0,behavior:'smooth'}); }); }
+  /* search suggestions */
+  var sq=document.getElementById('mkq'),sg=document.getElementById('mkSuggest');
+  if(sq&&sg){ sq.addEventListener('focus',function(){ sg.hidden=false; }); document.addEventListener('click',function(e){ if(!(e.target.closest&&e.target.closest('.mk-search'))) sg.hidden=true; }); sq.addEventListener('keydown',function(e){ if(e.key==='Escape') sg.hidden=true; }); }
 
   /* Share buttons: the phone's share sheet where the browser has one, and Copy link everywhere. */
   document.querySelectorAll('.share-native').forEach(function(b){ if(navigator.share) b.hidden=false; });
@@ -108,9 +197,10 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
 <div class="modal" id="leadModal" hidden>
   <div class="modal-card">
     <button class="modal-x" id="leadX" type="button" aria-label="Close">&times;</button>
-    <div class="modal-eyebrow">Before you go</div>
-    <h3 class="modal-h">Get routine tips and news</h3>
-    <p class="modal-p">A few emails a month. Unsubscribe with one click.</p>
+    <?php $__wo2 = function_exists('welcome_offer') ? welcome_offer() : null; ?>
+    <div class="modal-eyebrow"><?= $__wo2 ? 'Before you go' : 'Stay close' ?></div>
+    <h3 class="modal-h"><?= $__wo2 ? 'Get '.esc(welcome_offer_line($__wo2)).'.' : 'Routine tips, in your inbox.' ?></h3>
+    <p class="modal-p"><?= $__wo2 ? 'Drop your email and the code arrives straight away.' : 'The occasional note on what is in the bottles. One click to stop.' ?></p>
     <form id="leadForm" class="modal-form"><label for="leadEmail" style="position:absolute;left:-9999px">Email</label><input id="leadEmail" type="email" placeholder="Enter your email" required><label style="display:flex;gap:.45rem;align-items:flex-start;font-size:.75rem;color:var(--gray)"><input id="leadConsent" type="checkbox" required> I agree to receive Upward marketing email.</label><button class="btn" type="submit">Subscribe</button></form>
     <div id="leadMsg" class="modal-msg"></div>
     <button class="modal-no" id="leadNo" type="button">No thanks</button>
@@ -122,6 +212,8 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
 (function(){
   /* email capture popup — timed + exit-intent, once per ~7 days */
   var m=document.getElementById('leadModal');
+  /* the offer pill at the top of every page (and any .js-join link) opens this box: un-hide it AND add the class that makes it visible (go-live audit 2026-11-12, #20) */
+  if(m){ document.addEventListener('click',function(e){ var j=e.target.closest&&e.target.closest('#joinPill,.js-join'); if(!j) return; e.preventDefault(); m.hidden=false; requestAnimationFrame(function(){ m.classList.add('in'); }); var i=document.getElementById('leadEmail'); if(i) setTimeout(function(){ i.focus(); },80); }); }
   if(m){
     var KEY='upw_lead_seen';
     function seen(){try{var t=+localStorage.getItem(KEY);return t&&(Date.now()-t)<6048e5;}catch(e){return false;}}
@@ -136,7 +228,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
     document.getElementById('leadForm').addEventListener('submit',function(e){ e.preventDefault();
       var em=document.getElementById('leadEmail').value, msg=document.getElementById('leadMsg');
       msg.textContent='…'; msg.className='modal-msg';
-      fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'popup',marketing_consent:document.getElementById('leadConsent').checked?1:0})})
+      fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'popup',csrf:<?= json_encode(csrf_token()) ?>,marketing_consent:document.getElementById('leadConsent').checked?1:0})})
         .then(function(r){return r.json();})
         .then(function(d){ if(d.ok){ msg.innerHTML='✓ '+d.message; msg.className='modal-msg ok'; mark(); try{ if(window.upwEvent) upwEvent('Lead',{source:'popup'}); }catch(_){ } setTimeout(close,2400);} else { msg.textContent=d.error||'Something went wrong.'; msg.className='modal-msg err'; } })
         .catch(function(){ msg.textContent='Network error — please try again.'; msg.className='modal-msg err'; });
@@ -159,8 +251,11 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
   function getC(n){return (document.cookie.match('(^|;)\\s*'+n+'\\s*=\\s*([^;]+)')||[])[2];}
   function setC(n,v){document.cookie=n+'='+v+';path=/;max-age=31536000;samesite=lax';}
   var bar=document.getElementById('cookieBar');
+  /* --ck-h is the notice's height while it is open (0 when closed): on a phone the buy bar and the chat button sit on top of it (upward.css) */
+  function ckH(){ if(bar) document.documentElement.style.setProperty('--ck-h',(bar.hidden?0:bar.offsetHeight)+'px'); }
   if(bar && !getC('upw_consent')) bar.hidden=false;
-  function done(v){ setC('upw_consent',v); if(bar) bar.hidden=true; if(v==='accepted') location.reload(); }
+  ckH(); window.addEventListener('resize',ckH);
+  function done(v){ setC('upw_consent',v); if(bar) bar.hidden=true; ckH(); if(v==='accepted') location.reload(); }
   var a=document.getElementById('ckAccept'), d=document.getElementById('ckDecline');
   if(a) a.onclick=function(){done('accepted');};
   if(d) d.onclick=function(){done('declined');};
@@ -171,9 +266,9 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
     if(!em){ msg.textContent='Enter your email address.'; msg.className='err'; return; }
     if(!ok){ msg.textContent='Tick the box to confirm you want Upward email.'; msg.className='err'; return; }
     msg.textContent='…'; msg.className='';
-    fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'footer',marketing_consent:1})})
+    fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'footer',csrf:<?= json_encode(csrf_token()) ?>,marketing_consent:1})})
       .then(function(r){return r.json();})
-      .then(function(d){ if(d.ok){ msg.textContent='Thanks. You are subscribed.'; msg.className='ok'; fl.reset(); try{ if(window.upwEvent) upwEvent('Lead',{source:'footer'}); }catch(_){ } } else { msg.textContent=d.error||'Something went wrong. Please try again.'; msg.className='err'; } })
+      .then(function(d){ if(d.ok){ msg.textContent=d.message||'You are in.'; msg.className='ok'; fl.reset(); try{ if(window.upwEvent) upwEvent('Lead',{source:'footer'}); }catch(_){ } } else { msg.textContent=d.error||'Something went wrong. Please try again.'; msg.className='err'; } })
       .catch(function(){ msg.textContent='Something went wrong. Please try again.'; msg.className='err'; });
   });
   /* AddToCart analytics event — fire when an add-to-bag link is clicked or the product form submits */

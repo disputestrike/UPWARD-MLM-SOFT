@@ -291,9 +291,12 @@ function backoffice_nav(string $active, ?array $person = null): string
             'card' => ['/m/business-card.php', 'ID card'], 'certificate' => ['/m/business-certificate.php', 'Rank certificate']],
         'Account' => ['account' => ['/m/business-account.php', 'Profile & password'], 'profile' => ['/m/business-profile.php', 'Payout account'],
             'kyc' => ['/m/business-kyc.php', 'Verification (KYC)'], 'support' => ['/m/business-support.php', 'Support'],
-            'announcements' => ['/m/business-announcements.php', 'Announcements'.($unread > 0 ? ' ('.$unread.' new)' : '')], 'logout' => ['/m/logout.php', 'Sign out']],
+            'announcements' => ['/m/business-announcements.php', 'Announcements'.($unread > 0 ? ' ('.$unread.' new)' : '')], 'logout' => ['/m/logout.php?t='.(function_exists('csrf_token') ? csrf_token() : ''), 'Sign out']],
     ];
     if ($stockistLink) $groups['Tools']['stockist'] = $stockistLink;
+    /* no enrolling outside a Brand Partner program country */
+    $navHome = function_exists('country_for_member') ? country_for_member((string)($person['legacy_distributor_id'] ?? '')) : '';
+    if ($navHome !== '' && function_exists('country_mlm') && !country_mlm($navHome)) unset($groups['Team']['enroll']);
     $current = 'Menu';
     $links = '';
     foreach ($groups as $title => $items) {
@@ -370,7 +373,7 @@ function backoffice_styles(): string
         .'.bo-node.root{border:2px solid var(--forest)}.bo-node.empty{border-style:dashed;background:transparent;color:var(--muted)}'
         .'.bo-cal{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 12px}.bo-cal caption{text-align:left;font-weight:700;padding:.3rem 0}'
         .'.bo-cal th{font-size:.68rem;color:var(--muted);padding:.3rem 0}.bo-cal td{text-align:center;padding:.4rem 0;font-size:.82rem;border:1px solid var(--line);background:#fff}'
-        .'.bo-cal td.in{background:#eef6e8}.bo-cal td.mark{font-weight:700;color:var(--forest)}.bo-cal td.today{outline:2px solid var(--ink);outline-offset:-2px}.bo-cal td.ship{background:#e3f1e8}.bo-cal td.out{background:transparent;border-color:transparent}'
+        .'.bo-cal td.in{background:var(--t-gold)}.bo-cal td.mark{font-weight:700;color:var(--gold-d)}.bo-cal td.today{outline:2px solid var(--ink);outline-offset:-2px}.bo-cal td.ship{background:var(--bone2)}.bo-cal td.out{background:transparent;border-color:transparent}'
         .'.bo-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.8rem;color:var(--muted)}.bo-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1px solid var(--line)}'
         .'@media print{header,footer,.promo,.subbar,.bo-nav,.bo-noprint{display:none!important}.bo{padding:0}}'
         .'</style>'
@@ -453,7 +456,7 @@ function backoffice_statement_csv_rows(array $weeks, array $money): array
     $streams = defined('COMP_STREAMS') ? array_keys(COMP_STREAMS) : [];
     $rows = [];
     foreach ($weeks as $week) {
-        $row = ['week_start' => substr((string)$week['starts_at'], 0, 10), 'week_end' => substr((string)$week['ends_at'], 0, 10), 'status' => (string)$week['status']];
+        $row = ['week_start' => comp_week_day((string)$week['starts_at'], false, 'Y-m-d'), 'week_end' => comp_week_day((string)$week['ends_at'], true, 'Y-m-d'), 'status' => (string)$week['status']];
         foreach ($streams as $stream) if ($stream !== 'clawback') $row[$stream] = (float)($week['streams'][$stream] ?? 0);
         $row['gross_points'] = (float)$week['gross'];
         $row['clawback_points'] = (float)$week['clawback'];
@@ -557,7 +560,7 @@ function backoffice_team(mysqli $db, string $me, array $filters, int $page = 1, 
         LEFT JOIN m_rank_status rs ON rs.participant_id=t.member_id
         LEFT JOIN m_member_profiles prof ON prof.member_id=t.member_id";
     $whereSql = $where ? ' WHERE '.implode(' AND ', $where) : '';
-    $select = "SELECT t.member_id,t.depth,t.leg,COALESCE(p.display_name,'') display_name,p.current_rank,COALESCE(rs.title_rank,0) title_rank,p.status,
+    $select = "SELECT t.member_id,t.depth,t.leg,COALESCE(p.display_name,'') display_name,p.current_rank,GREATEST(COALESCE(rs.title_rank,0),COALESCE(rs.legacy_title_rank,0)) title_rank,p.status,
         COALESCE(rel.effective_at,p.created_at) joined_at,COALESCE(rel.sponsor_id,'') sponsor_id,COALESCE(prof.country_code,'') country_code";
     $order = ' ORDER BY t.depth,joined_at,t.member_id';
     $perPage = max(10, min(100, $perPage));
@@ -624,7 +627,7 @@ function backoffice_org_search(mysqli $db, string $me, string $q, int $limit = 2
 /* A node of the binary tree for display: who, rank, status, children. */
 function backoffice_tree_node(mysqli $db, string $memberId, int $levels): array
 {
-    $person = bo_row($db, "SELECT p.display_name,p.current_rank,p.status,COALESCE(rs.title_rank,0) title_rank FROM m_people p
+    $person = bo_row($db, "SELECT p.display_name,p.current_rank,p.status,GREATEST(COALESCE(rs.title_rank,0),COALESCE(rs.legacy_title_rank,0)) title_rank FROM m_people p
         LEFT JOIN m_rank_status rs ON rs.participant_id=p.legacy_distributor_id WHERE p.legacy_distributor_id=? LIMIT 1", 's', [$memberId]) ?? [];
     $node = ['member_id' => $memberId, 'display_name' => (string)($person['display_name'] ?? ''), 'current_rank' => (int)($person['current_rank'] ?? 0),
         'title_rank' => (int)($person['title_rank'] ?? 0), 'status' => (string)($person['status'] ?? ''), 'children' => ['L' => null, 'R' => null]];
@@ -978,6 +981,12 @@ function backoffice_enroll(mysqli $db, array $sponsor, array $input): array
     $sponsorId = (string)$sponsor['legacy_distributor_id'];
     [$valid, $clean] = backoffice_enroll_validate($db, $sponsorId, $input);
     if (!$valid) return ['ok' => false, 'message' => (string)$clean];
+    /* the Brand Partner program runs only in program countries (Nigeria at launch, owner 2026-10-19) */
+    if (function_exists('country_mlm')) {
+        $home = function_exists('country_for_member') ? country_for_member($sponsorId) : '';
+        if ($home !== '' && !country_mlm($home)) return ['ok' => false, 'message' => 'The Brand Partner program is not open in your country, so you cannot enroll new partners.'];
+        if (!country_mlm((string)$clean['country_code'])) return ['ok' => false, 'message' => 'The Brand Partner program runs only in countries where it is open. Someone in that country can shop at retail instead.'];
+    }
     if (strcasecmp((string)$sponsor['canonical_email'], $clean['email']) === 0) return ['ok' => false, 'message' => 'That is your own email. Enroll the new Brand Partner with their email.'];
     if (bo_value($db, "SELECT 1 FROM m_people WHERE account_kind='distributor' AND canonical_email=? AND status='active' LIMIT 1", 's', [$clean['email']]) !== null) {
         return ['ok' => false, 'message' => 'That email already has an active Brand Partner account.'];
@@ -1353,8 +1362,8 @@ function backoffice_rank_achievers(mysqli $db, string $me, int $limit = 100): ar
 function backoffice_rank_leg_counts(mysqli $db, string $me): array
 {
     $out = [];
-    foreach (bo_rows($db, "SELECT COALESCE(rs.title_rank,0) title_rank,t.leg,COUNT(*) n FROM (SELECT member_id,MIN(leg) leg FROM m_binary_closure WHERE ancestor_id=? GROUP BY member_id) t
-        LEFT JOIN m_rank_status rs ON rs.participant_id=t.member_id GROUP BY COALESCE(rs.title_rank,0),t.leg", 's', [$me]) as $row) {
+    foreach (bo_rows($db, "SELECT GREATEST(COALESCE(rs.title_rank,0),COALESCE(rs.legacy_title_rank,0)) title_rank,t.leg,COUNT(*) n FROM (SELECT member_id,MIN(leg) leg FROM m_binary_closure WHERE ancestor_id=? GROUP BY member_id) t
+        LEFT JOIN m_rank_status rs ON rs.participant_id=t.member_id GROUP BY GREATEST(COALESCE(rs.title_rank,0),COALESCE(rs.legacy_title_rank,0)),t.leg", 's', [$me]) as $row) {
         $rank = (int)$row['title_rank'];
         $out[$rank] ??= ['L' => 0, 'R' => 0];
         if (isset($out[$rank][(string)$row['leg']])) $out[$rank][(string)$row['leg']] = (int)$row['n'];

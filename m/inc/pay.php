@@ -17,17 +17,37 @@ function paypal_currency(){
 function paypal_api_base(){ return paypal_env() === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com'; }
 function paypal_ready(){ return paypal_client_id() !== '' && paypal_secret() !== ''; }
 
+/* ---- HTTP (injectable) ------------------------------------------------------------------
+   The token, capture and order-lookup calls go through paypal_http(). The transport is
+   callable(string $method, string $url, array $headers, ?string $body): ['status'=>int,'body'=>string]
+   (status 0 on a transport failure). Tests replay PayPal's documented replies through paypal_http_set();
+   nothing in the application sets it. */
+function paypal_http_set(?callable $transport): void { $GLOBALS['upward_paypal_http'] = $transport; }
+function paypal_http(string $method, string $url, array $headers, ?string $body=null, int $timeout=25, string $basicAuth=''): array {
+  $transport = $GLOBALS['upward_paypal_http'] ?? null;
+  if (is_callable($transport)) {
+    $result = $transport($method, $url, $headers, $body);
+    return ['status'=>(int)($result['status'] ?? 0), 'body'=>(string)($result['body'] ?? '')];
+  }
+  if (!function_exists('curl_init')) return ['status'=>0, 'body'=>''];
+  $ch = curl_init($url);
+  $options = [CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>$timeout, CURLOPT_HTTPHEADER=>$headers];
+  if ($method === 'POST') { $options[CURLOPT_POST] = true; $options[CURLOPT_POSTFIELDS] = (string)$body; }
+  if ($basicAuth !== '') $options[CURLOPT_USERPWD] = $basicAuth;
+  curl_setopt_array($ch, $options);
+  $response = curl_exec($ch); $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+  if ($response === false) return ['status'=>0, 'body'=>''];
+  return ['status'=>$status, 'body'=>(string)$response];
+}
+
 function paypal_token(){
   if (!paypal_ready()) return '';
-  $ch = curl_init(paypal_api_base().'/v1/oauth2/token');
-  curl_setopt_array($ch, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>20,
-    CURLOPT_USERPWD=>paypal_client_id().':'.paypal_secret(),
-    CURLOPT_HTTPHEADER=>['Accept: application/json'], CURLOPT_POSTFIELDS=>'grant_type=client_credentials']);
-  $r = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
-  $j = json_decode((string)$r, true);
-  return ($code < 300 && !empty($j['access_token'])) ? $j['access_token'] : '';
+  $r = paypal_http('POST', paypal_api_base().'/v1/oauth2/token', ['Accept: application/json'], 'grant_type=client_credentials', 20, paypal_client_id().':'.paypal_secret());
+  $j = json_decode($r['body'], true);
+  return ($r['status'] > 0 && $r['status'] < 300 && !empty($j['access_token'])) ? $j['access_token'] : '';
 }
-/* Create a PayPal order for an amount. PayPal-Request-Id makes retries safe. */
+/* Create a PayPal order for an amount. PayPal-Request-Id makes retries safe. Only the order id is read from the
+   reply, and PayPal's minimal create reply (id, status, links) carries it, so this call needs no fuller reply. */
 function paypal_create_order($amount, $ref, $requestId=''){
   $t = paypal_token(); if (!$t) return '';
   $payload = json_encode(['intent'=>'CAPTURE','purchase_units'=>[[
@@ -37,26 +57,39 @@ function paypal_create_order($amount, $ref, $requestId=''){
   ]]]);
   $headers = ['Content-Type: application/json','Authorization: Bearer '.$t];
   if ($requestId !== '') $headers[] = 'PayPal-Request-Id: '.substr((string)$requestId, 0, 108);
-  $ch = curl_init(paypal_api_base().'/v2/checkout/orders');
-  curl_setopt_array($ch, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>25,
-    CURLOPT_HTTPHEADER=>$headers, CURLOPT_POSTFIELDS=>$payload]);
-  $r = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
-  $j = json_decode((string)$r, true);
-  return ($code < 300 && !empty($j['id'])) ? $j['id'] : '';
+  $r = paypal_http('POST', paypal_api_base().'/v2/checkout/orders', $headers, (string)$payload, 25);
+  $j = json_decode($r['body'], true);
+  return ($r['status'] > 0 && $r['status'] < 300 && is_array($j) && !empty($j['id'])) ? (string)$j['id'] : '';
 }
-/* Capture a PayPal order. Returns [bool ok, array|string detail]. */
+/* Capture a PayPal order. Returns [bool ok, array|string detail].
+   "Prefer: return=representation" asks PayPal for the whole order in the reply. Without it PayPal answers with its
+   minimal reply, which has the capture but not purchase_units[].payee, and the merchant check then has nothing to
+   read (go-live audit 2026-11-12: every payment would have been captured and parked for review). */
 function paypal_capture_order($orderId, $requestId=''){
   if (!preg_match('/^[A-Za-z0-9_-]{8,80}$/', (string)$orderId)) return [false, 'invalid_order_id'];
   $t = paypal_token(); if (!$t) return [false, 'no_token'];
-  $headers = ['Content-Type: application/json','Authorization: Bearer '.$t];
+  $headers = ['Content-Type: application/json','Authorization: Bearer '.$t,'Prefer: return=representation'];
   if ($requestId !== '') $headers[] = 'PayPal-Request-Id: '.substr((string)$requestId, 0, 108);
-  $ch = curl_init(paypal_api_base().'/v2/checkout/orders/'.rawurlencode($orderId).'/capture');
-  curl_setopt_array($ch, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>25,
-    CURLOPT_HTTPHEADER=>$headers, CURLOPT_POSTFIELDS=>'{}']);
-  $r = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
-  $j = json_decode((string)$r, true);
-  if ($code < 300 && !empty($j['status']) && $j['status'] === 'COMPLETED') return [true, $j];
-  return [false, (string)$r];
+  $r = paypal_http('POST', paypal_api_base().'/v2/checkout/orders/'.rawurlencode($orderId).'/capture', $headers, '{}', 25);
+  $j = json_decode($r['body'], true);
+  if ($r['status'] > 0 && $r['status'] < 300 && !empty($j['status']) && $j['status'] === 'COMPLETED') return [true, $j];
+  return [false, $r['body']];
+}
+
+/* The order as PayPal holds it (GET /v2/checkout/orders/{id}). This reply always carries purchase_units[].payee, so it
+   settles who was paid when a capture reply or a capture webhook arrives without one. Read-only; tried twice when
+   PayPal cannot be reached. Returns the order, or null when PayPal did not answer with this order. */
+function paypal_order_fetch($orderId): ?array {
+  $orderId = (string)$orderId;
+  if (!preg_match('/^[A-Za-z0-9_-]{8,80}$/', $orderId)) return null;
+  for ($attempt = 0; $attempt < 2; $attempt++) {
+    $t = paypal_token(); if (!$t) continue;
+    $r = paypal_http('GET', paypal_api_base().'/v2/checkout/orders/'.rawurlencode($orderId), ['Content-Type: application/json','Authorization: Bearer '.$t], null, 20);
+    if ($r['status'] === 0 || $r['status'] >= 500) continue;
+    $j = json_decode($r['body'], true);
+    return ($r['status'] < 300 && is_array($j) && hash_equals($orderId, (string)($j['id'] ?? ''))) ? $j : null;
+  }
+  return null;
 }
 
 /* Execute a capture refund. PayPal-Request-Id makes a retry of the same
@@ -80,7 +113,6 @@ function paypal_refund_capture($captureId, $amount, $currency, $requestId=''){
   $response = curl_exec($ch);
   $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
   $curlError = curl_error($ch);
-  curl_close($ch);
   if ($response === false) return [false, $curlError !== '' ? 'provider_transport_error' : 'provider_empty_response'];
   $decoded = json_decode((string)$response, true);
   if ($http < 300 && is_array($decoded) && !empty($decoded['id']) && in_array((string)($decoded['status']??''), ['COMPLETED','PENDING'], true)) {

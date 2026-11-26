@@ -30,11 +30,70 @@ if (!payment_release_ready()) {
 if (!csrf_ok($_POST['csrf'] ?? '')) {
   payment_json(['ok'=>false,'error'=>'Your session expired. Refresh and try again.'], 403);
 }
-if (!rate_limit(rate_key('paypal'), 30, 3600)) {
-  payment_json(['ok'=>false,'error'=>'Too many attempts. Wait before trying again.'], 429);
+$action = (string)($_GET['action'] ?? '');
+/* closing the PayPal window (action=cancel) gives stock back and is never refused for being one click too many */
+if ($action !== 'cancel' && !rate_limit(rate_key('paypal'), 30, 3600)) {
+  payment_json(['ok'=>false,'error'=>'Too many payment attempts from this connection in the last hour. '.payment_rate_wait_text(rate_key('paypal')).' Nothing has been charged.'], 429);
 }
 
-$action = (string)($_GET['action'] ?? '');
+/* What every PayPal attempt does once its bag and customer are known: close the attempt this browser left open (its
+   stock goes back on sale first), hold the stock, create the PayPal order for exactly the intent's amount. */
+function paypal_start_attempt(array $totals, array $customer, string $paypalReference=''): void {
+  if (($limit = payment_hold_limit_message($totals)) !== '') payment_json(['ok'=>false,'error'=>$limit], 422);
+  $previousRef = (string)($_SESSION['m_open_intent'] ?? '');
+  $replaced = payment_attempt_replace_previous();
+  if (!empty($replaced['paid'])) payment_json(['ok'=>false,'error'=>'Your earlier payment went through, so this order is already paid.','paid_ref'=>(string)$replaced['paid']], 409);
+  $intent = payment_intent_create($totals, $customer);
+  if (!$intent) {
+    /* says which item ran out, or which product is over the limit; always that nothing was charged */
+    $why = payment_start_failure_message(payment_intent_create_error(), $totals);
+    payment_json(['ok'=>false,'error'=>$why !== '' ? $why : 'We could not start the payment. Nothing has been charged. Please try again.'], $why !== '' ? 409 : 500);
+  }
+  payment_attempt_remember((string)$intent['intent_ref']);
+  payment_attempt_link_successor($previousRef, (string)$intent['intent_ref']);
+
+  $providerOrderId = paypal_create_order(
+    $intent['expected_amount'],
+    $paypalReference !== '' ? $paypalReference : $intent['order_ref'],
+    $intent['idempotency_key']
+  );
+  if ($providerOrderId === '') {
+    payment_intent_fail($intent['intent_ref'], 'provider_create_failed');
+    payment_json(['ok'=>false,'error'=>'Could not start PayPal checkout. Nothing has been charged. Please try again.'], 502);
+  }
+  if (!payment_intent_attach_provider_order($intent['intent_ref'], $providerOrderId)) {
+    payment_intent_fail($intent['intent_ref'], 'provider_attach_failed');
+    payment_json(['ok'=>false,'error'=>'Could not secure the PayPal order. Nothing has been charged. Please try again.'], 500);
+  }
+  payment_json(['ok'=>true,'id'=>$providerOrderId]);
+}
+
+/* The shopper closed the PayPal window without paying. Only the session that started the attempt can close it, and
+   only while it is still unpaid: the stock it held goes back on sale now, not when the hold runs out. */
+if ($action === 'cancel') {
+  $providerOrderId = trim((string)($_POST['order'] ?? ''));
+  $db = orders_db();
+  $intent = ($db && preg_match('/^[A-Za-z0-9_-]{8,80}$/', $providerOrderId)) ? payment_intent_load($db, $providerOrderId, false) : null;
+  $mine = $intent && hash_equals((string)($_SESSION['m_open_intent'] ?? ''), (string)$intent['intent_ref']);
+  if ($mine && in_array((string)$intent['status'], ['initiating','awaiting_capture'], true)) {
+    payment_intent_fail((string)$intent['intent_ref'], 'paypal_window_closed');
+    unset($_SESSION['m_open_intent']);
+    payment_json(['ok'=>true,'released'=>true]);
+  }
+  payment_json(['ok'=>true,'released'=>false]);
+}
+
+/* "Pay now" on a reserved order (m/order.php): PayPal is asked for the total saved on THAT order, and the capture
+   makes that order paid. No bag, no second order. */
+if ($action === 'create' && trim((string)($_POST['pay_order'] ?? '')) !== '') {
+  $db = orders_db();
+  $order = $db ? payment_reserved_order_for_payer($db, (string)$_POST['pay_order'], trim((string)($_POST['x'] ?? '')), trim((string)($_POST['s'] ?? ''))) : null;
+  if (!$order) payment_json(['ok'=>false,'error'=>'This order is no longer waiting for payment. Reload the page to see where it stands.'], 409);
+  if (strtoupper((string)$order['currency']) !== paypal_currency()) payment_json(['ok'=>false,'error'=>'PayPal takes payment in '.paypal_currency().' only.'], 422);
+  $snapshot = payment_reserved_order_snapshot($db, $order);
+  if (!$snapshot) payment_json(['ok'=>false,'error'=>'We could not read this order. Please contact us.'], 500);
+  paypal_start_attempt($snapshot[0], $snapshot[1], (string)$order['ref']);
+}
 
 if ($action === 'create') {
   $current = current_user();
@@ -47,6 +106,8 @@ if ($action === 'create') {
   $zip = substr(trim((string)($_POST['zip'] ?? '')), 0, 20);
   $phone = substr(trim((string)($_POST['phone'] ?? '')), 0, 60);
 
+  /* every field fits and is readable text, or the page is told which one is not (the same rule as checkout.php) */
+  if (($fieldError = checkout_fields_error($_POST)) !== '') payment_json(['ok'=>false,'error'=>$fieldError], 422);
   if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     payment_json(['ok'=>false,'error'=>'Enter a valid email address.'], 422);
   }
@@ -68,28 +129,37 @@ if ($action === 'create') {
 
   $phoneDigits = preg_replace('/\D/', '', $phone);
   if (strlen((string)$phoneDigits) < 7 || strlen((string)$phoneDigits) > 15) payment_json(['ok'=>false,'error'=>'Enter a phone number we can reach you on for delivery.'], 422);
-  $totals = cart_compute($state, $zip, $city);
-  if (empty($totals['items'])) payment_json(['ok'=>false,'error'=>'Your bag is empty.'], 422);
-  /* Collected from a stockist: no delivery charge (the same rule as checkout.php). */
+  /* The same quote the checkout page shows (checkout_quote in inc/orders.php). Collected from a stockist: no delivery
+     charge, the same rule as checkout.php. */
   $fulfillment = (string)($_POST['fulfillment'] ?? 'ship');
+  /* A first-order code is checked against the email typed here before anything is priced, the same rule as
+     checkout.php (go-live audit 2026-11-12, #88): the code leaves the bag and the page shows the total without it. */
+  @include_once __DIR__.'/inc/offers.php';
+  if (function_exists('promo_first_order_refusal') && ($codeRefused = promo_first_order_refusal($email)) !== '') payment_json(['ok'=>false,'error'=>$codeRefused.' Check the total, then press the PayPal button again.','total_changed'=>true], 409);
+  $totals = checkout_quote(['state'=>$state, 'zip'=>$zip, 'city'=>$city], $fulfillment !== 'ship');
+  if (empty($totals['items'])) payment_json(['ok'=>false,'error'=>'Your bag is empty.'], 422);
   if ($fulfillment !== 'ship') {
     $pickupOptions = function_exists('stockist_pickup_options') ? (array)stockist_pickup_options($shopCountryCode) : [];
     $pickupIds = array_map(static function ($o) { return 'stockist:'.(string)($o['stockist_id'] ?? ''); }, $pickupOptions);
     if (!in_array($fulfillment, $pickupIds, true)) payment_json(['ok'=>false,'error'=>'Choose a pickup location from the list.'], 422);
-    if ((float)($totals['shipping'] ?? 0) > 0) { $totals['total'] = round((float)$totals['total'] - (float)$totals['shipping'], 2); $totals['shipping'] = 0.0; }
-    $totals['shipping_unmatched'] = false;
   }
   if (!empty($totals['shipping_unmatched'])) payment_json(['ok'=>false,'error'=>'We do not deliver to that address yet. Check the state and ZIP code.'], 422);
   /* PayPal is charged in its own currency only: a naira bag must never be sent as dollars. */
   $bagCurrency = function_exists('payment_totals_currency') ? payment_totals_currency($totals) : strtoupper((string)($totals['currency'] ?? 'USD'));
   if ($bagCurrency !== paypal_currency()) payment_json(['ok'=>false,'error'=>'PayPal takes payment in '.paypal_currency().' only. Choose another payment method for a '.$bagCurrency.' order.'], 422);
+  /* PayPal is asked for the amount the page showed, or for nothing. When the total worked out now is different (the
+     address changed the delivery price, the bag changed in another tab), no intent and no PayPal order are created:
+     the page is told why, shows the new total, and the shopper presses PayPal again. */
+  $destinationName = $shopCountryCode === 'US' ? (string)(shipping_us_states()[$state] ?? $state) : $state;
+  $totalChanged = checkout_total_changed($_POST['shown_total'] ?? null, $_POST['shown_shipping'] ?? null, $totals, $destinationName, $fulfillment !== 'ship', 'press the PayPal button again');
+  if ($totalChanged !== '') payment_json(['ok'=>false,'error'=>$totalChanged,'total_changed'=>true], 409);
   $customer = [
     'email'=>$email,
-    'name'=>substr($name, 0, 190),
+    'name'=>text_cut($name, 190),
     'phone'=>$phone,
-    'address'=>substr(trim($line1.', '.$city.' '.$state.' '.$zip, ', '), 0, 1000),
-    'line1'=>substr($line1, 0, 190),
-    'city'=>substr($city, 0, 120),
+    'address'=>checkout_address_line($line1, $city, $state, $zip),   /* cut by characters; city, state and ZIP always kept */
+    'line1'=>text_cut($line1, 190),
+    'city'=>text_cut($city, 120),
     'state'=>$state,
     'zip'=>$zip,
     'fulfillment'=>$fulfillment === 'ship' ? '' : $fulfillment,
@@ -101,24 +171,7 @@ if ($action === 'create') {
   if (function_exists('order_compensation_sponsor')) {
     $totals['compensation_sponsor_id'] = order_compensation_sponsor($totals + ['ambassador_ref' => substr((string)($_SESSION['mref'] ?? ''), 0, 40)], $email, (string)$customer['user_id'], (string)$customer['purchaser_person_ref'], (string)($totals['price_channel'] ?? 'retail'));
   }
-  $intent = payment_intent_create($totals, $customer);
-  if (!$intent) payment_json(['ok'=>false,'error'=>'Could not initialize secure checkout.'], 500);
-
-  $providerOrderId = paypal_create_order(
-    $intent['expected_amount'],
-    $intent['order_ref'],
-    $intent['idempotency_key']
-  );
-  if ($providerOrderId === '') {
-    payment_intent_fail($intent['intent_ref'], 'provider_create_failed');
-    payment_json(['ok'=>false,'error'=>'Could not start PayPal checkout.'], 502);
-  }
-  if (!payment_intent_attach_provider_order($intent['intent_ref'], $providerOrderId)) {
-    payment_intent_fail($intent['intent_ref'], 'provider_attach_failed');
-    payment_json(['ok'=>false,'error'=>'Could not secure the PayPal order.'], 500);
-  }
-
-  payment_json(['ok'=>true,'id'=>$providerOrderId]);
+  paypal_start_attempt($totals, $customer);
 }
 
 if ($action === 'capture') {
@@ -169,6 +222,10 @@ if ($action === 'capture') {
   }
 
   $_SESSION['mlast_ref'] = $result['ref'];
+  unset($_SESSION['m_open_intent']);
+  /* "Pay now" on a reserved order paid that order: the bag in this session is something else and is left alone */
+  $paidCart = json_decode((string)$intent['cart_snapshot'], true);
+  if (is_array($paidCart) && (string)($paidCart['pays_order_ref'] ?? '') !== '') payment_json(['ok'=>true,'ref'=>$result['ref'],'duplicate'=>!empty($result['duplicate'])]);
   $customer = json_decode((string)$intent['customer_snapshot'], true);
   if (is_array($customer)) {
     $email = strtolower((string)($customer['email']??''));

@@ -81,7 +81,7 @@ echo support_business_styles();
         <tr><td>Member ID</td><td><?= esc($memberId) ?></td></tr>
         <tr><td>Email</td><td><?= esc($person['canonical_email']) ?></td></tr>
         <tr><td>Phone</td><td><?= esc(($person['phone'] ?? '') ?: 'Not recorded') ?></td></tr>
-        <tr><td>Rank</td><td>Rank <?= (int)$person['current_rank'] ?></td></tr>
+        <tr><td>Rank</td><td><?php if (!function_exists('rank_status') && is_file(__DIR__.'/inc/ranks.php')) require_once __DIR__.'/inc/ranks.php'; $rankNow = function_exists('rank_status') ? rank_status($db, $memberId) : null; ?><?= esc($rankNow ? 'Paid as '.$rankNow['paid_as_name'].' · Title '.$rankNow['title_name'] : 'Rank '.(int)$person['current_rank']) ?></td></tr>
         <tr><td>Verification (KYC)</td><td><a href="/m/business-kyc.php"><?= esc($kycLabel[$kyc] ?? $kyc) ?></a></td></tr>
       </tbody></table>
       <p class="biz-empty" style="margin-top:12px">To change your name, email or phone, <a href="/m/business-support.php">open a support ticket</a> so we can confirm it is you.</p>
@@ -104,7 +104,7 @@ echo support_business_styles();
     </section>
   </div>
 
-  <section class="biz-panel" style="margin-top:18px"><h2><?= $verified || $latest ? 'Change payout account' : 'Add your payout account' ?></h2>
+  <section class="biz-panel"><h2><?= $verified || $latest ? 'Change payout account' : 'Add your payout account' ?></h2>
     <?php if (!$countries): ?><p class="biz-empty">Payout countries are not set up yet.</p><?php else: ?>
     <form method="get" style="margin-bottom:10px"><label class="field" style="max-width:360px"><span>Country of the bank account</span>
       <select name="country" onchange="this.form.submit()"><?php foreach ($countries as $country): ?><option value="<?= esc($country['country_code']) ?>"<?= $country['country_code'] === $countryCode ? ' selected' : '' ?>><?= esc($country['name']) ?></option><?php endforeach; ?></select></label>
@@ -137,7 +137,7 @@ echo support_business_styles();
   </section>
 
   <?php if ($history): ?>
-  <section class="biz-panel" style="margin-top:18px"><h2>Payout account history</h2>
+  <section class="biz-panel"><h2>Payout account history</h2>
     <table class="biz-table"><thead><tr><th>Account</th><th>Status</th><th class="biz-r">Sent</th></tr></thead><tbody>
       <?php foreach ($history as $row): ?>
         <tr><td><?= esc($row['bank_name']) ?> &middot; <?= esc(payout_mask((string)$row['account_number'])) ?><br><small><?= esc($row['account_name']) ?></small></td>

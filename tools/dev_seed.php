@@ -57,17 +57,24 @@ $products = [
     [9104, 'CellifeIQ', 'Antioxidant Support', '#4E7D3A'],
     [9105, 'UroBalance', 'Urinary Comfort', '#5B5EA6'],
     [9106, 'PrimeMax', "Men's Vitality", '#3B3B3B'],
+    [9107, 'MaxDetox', 'Cleanse & Digestive Support', '#5A7F3A', 35.78, 25.19, 15.0, 100],
+    [9108, 'Thrive', 'Daily Nutrition', '#8A6420', 79.90, 55.23, 40.0, 100],
+    [9109, 'OnFire', 'Metabolism & Energy', '#B5431D', 69.90, 45.25, 30.0, 100],
 ];
 $insertProduct = $db->prepare("INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,image,description,category,status,sku,is_pack,pack_pv,product_type)
-    VALUES (?,?,?,?,?,?,500,'',?,?,'1',?,?,?,?)");
-foreach ($products as [$id, $name, $goal]) {
-    $price = 30.0; $dp = 25.0; $pv = 25.0; $desc = $name.' dietary supplement. 60 capsules. Take as directed on the label.'; $sku = 'UPW-'.$id; $pack = 0; $packPv = 0.0; $type = 0;
-    $insertProduct->bind_param('isddddsssidi', $id, $name, $price, $dp, $pv, $pv, $desc, $goal, $sku, $pack, $packPv, $type);
+    VALUES (?,?,?,?,?,?,?,'',?,?,'1',?,?,?,?)");
+$lineupSku = []; foreach (product_lineup() as $entry) $lineupSku[$entry['name']] = $entry['sku'];
+foreach ($products as $product) {
+    [$id, $name, $goal] = $product;
+    $price = (float)($product[4] ?? 30.0); $dp = (float)($product[5] ?? 25.0); $pv = (float)($product[6] ?? 25.0); $qty = (int)($product[7] ?? 500);
+    $desc = $name.' dietary supplement. Take as directed on the label.'; $sku = $lineupSku[$name] ?? 'UPW-'.$id; $pack = 0; $packPv = 0.0; $type = 0;
+    $insertProduct->bind_param('isddddisssidi', $id, $name, $price, $dp, $pv, $pv, $qty, $desc, $goal, $sku, $pack, $packPv, $type);
     $insertProduct->execute();
 }
-foreach ([[9201, 'Starter Pack', 60.0, 50.0, 50.0], [9202, 'Standard Pack', 120.0, 100.0, 100.0], [9203, 'Premium Pack', 180.0, 150.0, 150.0]] as [$id, $name, $price, $dp, $pv]) {
-    $desc = $name.': '.(int)($pv / 25).' bottles of your choice of the launch range.'; $goal = 'Packs'; $sku = 'UPW-'.$id; $pack = 1; $type = 1;
-    $insertProduct->bind_param('isddddsssidi', $id, $name, $price, $dp, $pv, $pv, $desc, $goal, $sku, $pack, $pv, $type);
+/* the packs: contents, prices and stock are set by tools/dev_seed_lineup.php (run at the end) from the routine tiers */
+foreach ([[9201, 'Starter Pack', 57.0, 50.0, 50.0], [9202, 'Standard Pack', 102.0, 100.0, 100.0], [9203, 'Premium Pack', 153.0, 150.0, 150.0]] as [$id, $name, $price, $dp, $pv]) {
+    $desc = $name.': '.(int)($pv / 25).' bottles of the line in one order.'; $goal = 'Packs'; $sku = 'UPW-'.$id; $pack = 1; $type = 1; $qty = 0;
+    $insertProduct->bind_param('isddddisssidi', $id, $name, $price, $dp, $pv, $pv, $qty, $desc, $goal, $sku, $pack, $pv, $type);
     $insertProduct->execute();
 }
 foreach (array_merge(array_column($products, 0), [9201, 9202, 9203]) as $productId) {

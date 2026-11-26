@@ -9,13 +9,42 @@ set -e
 : "${PORT:=8080}"
 : "${UPLOAD_DIR:=/var/www/data/product-images}"
 
+# Every folder the application writes files to. A Railway volume mounted at /var/www/data arrives
+# empty and owned by root, and it hides the folders the image created there, so each folder is
+# created on every boot and handed to the web user (www-data). Names and defaults match the code:
+#   UPLOAD_DIR                 product photos and banners            m/inc/lib.php, m/inc/content.php
+#   MANUAL_PAYMENT_UPLOAD_DIR  bank-transfer payment proofs          m/inc/operations_control.php
+#   SUPPORT_UPLOAD_DIR         support attachments and ID documents  m/inc/support.php
+#   LAB_REPORT_DIR             lab reports                           m/inc/trust.php
+# The last three default to folders beside UPLOAD_DIR. tests/image_layout_test.php fails when the
+# application gains a data folder that is not prepared here.
+DATA_ROOT="$(dirname "${UPLOAD_DIR}")"
+prepare_data_dir() {   # $1 = folder, $2 = mode of the folder itself
+  case "$1" in
+    ''|/|/opt/upward|/opt/upward/*|/var/www/html|/var/www/html/*)
+      echo "[start] WARNING: '$1' is not a data folder; left alone"
+      return 0 ;;
+  esac
+  if mkdir -p "$1" && chown -R www-data:www-data "$1" && chmod -R u+rwX "$1" && chmod "$2" "$1" \
+     && runuser -u www-data -- test -w "$1"; then
+    echo "[start] Data folder ready: $1"
+  else
+    echo "[start] WARNING: www-data cannot write to $1; uploads to it will fail"
+  fi
+}
+
 # Keep legacy catalog photography available while preserving every image uploaded
 # through the modern product editor on the persistent Railway media volume.
-mkdir -p "${UPLOAD_DIR}"
-if [ -d /opt/upward/product-images ]; then
-  cp -a -n /opt/upward/product-images/. "${UPLOAD_DIR}/"
+# cp -a also copies the read-only mode and root owner of /opt/upward/product-images onto the
+# upload folder and the photos; prepare_data_dir puts that right, so admins can upload.
+mkdir -p "${UPLOAD_DIR}" || true
+if [ -d /opt/upward/product-images ] && [ -d "${UPLOAD_DIR}" ]; then
+  cp -a -n /opt/upward/product-images/. "${UPLOAD_DIR}/" || echo "[start] WARNING: could not copy the catalog photos into ${UPLOAD_DIR}"
 fi
-chown -R www-data:www-data "${UPLOAD_DIR}"
+prepare_data_dir "${UPLOAD_DIR}" 0755
+prepare_data_dir "${MANUAL_PAYMENT_UPLOAD_DIR:-${DATA_ROOT}/manual-payments}" 0700
+prepare_data_dir "${SUPPORT_UPLOAD_DIR:-${DATA_ROOT}/support-files}" 0700
+prepare_data_dir "${LAB_REPORT_DIR:-${DATA_ROOT}/lab-reports}" 0755
 
 echo "[start] Forcing single MPM (prefork)..."
 rm -f /etc/apache2/mods-enabled/mpm_event.load  /etc/apache2/mods-enabled/mpm_event.conf  2>/dev/null || true

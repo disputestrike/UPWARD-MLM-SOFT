@@ -1,10 +1,11 @@
 <?php
 /* Contact page: company details from Site settings and a form that queues one email to the
    support address (content_contact_submit: CSRF, honeypot, rate limits). */
+require_once __DIR__.'/inc/auth.php';      /* the form is handled before header.php loads: csrf_ok() must already exist */
 require_once __DIR__.'/inc/content.php';
 $ACTIVE = 'contact';
 $PTITLE = 'Contact us';
-$PDESC = 'Contact Upward International LLC: support email, address and a message form.';
+$PDESC = 'Write to Upward support. We reply within one business day, Monday to Friday.';
 
 $result = null;
 $values = ['name'=>'', 'email'=>'', 'topic'=>'order', 'order_ref'=>'', 'message'=>''];
@@ -28,15 +29,18 @@ $email = company_setting('support_email');
 $phone = company_setting('phone');
 $errors = $result['errors'] ?? [];
 $topics = content_contact_topics();
+if (!(function_exists('mlm_shown') && mlm_shown())) unset($topics['partner']);   /* no MLM topic outside program countries */
+/* A link can open the form with its topic chosen: "Ask to join" on the Brand Partner page uses ?topic=partner. */
+if ($result === null && is_string($_GET['topic'] ?? null) && isset($topics[$_GET['topic']])) $values['topic'] = $_GET['topic'];
 ?>
-<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Contact</div><h1>Contact us</h1></div></div>
+<div class="pagehead<?= people_photo('contact') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Contact</div><h1>We answer our own email.</h1><p class="pagehead-lead">Write to us about an order<?= (function_exists('mlm_shown') && mlm_shown()) ? ', a bottle, or the Brand Partner program' : ' or a bottle' ?>. A person replies within one business day, Monday to Friday.</p></div><?= people_photo_html('contact', 'A member of the Upward support team on a call') ?></div></div>
 <section><div class="wrap contact-grid">
   <aside class="contact-card">
     <h2>Upward support</h2>
     <p class="contact-line"><span>Email</span><a href="mailto:<?= esc($email) ?>"><?= esc($email) ?></a></p>
     <?php if ($phone !== ''): ?><p class="contact-line"><span>Phone</span><a href="tel:<?= esc(preg_replace('/[^0-9+]/', '', $phone)) ?>"><?= esc($phone) ?></a></p><?php endif; ?>
-    <p class="contact-line"><span>Company</span><?= esc($legalName) ?></p>
-    <?php if ($address !== ''): ?><p class="contact-line"><span>Address</span><?= esc($address) ?></p><?php endif; ?>
+    <?php $wa = preg_replace('/[^0-9]/', '', company_setting('whatsapp')); if ($wa !== ''): ?><p class="contact-line"><span>WhatsApp</span><a href="https://wa.me/<?= esc($wa) ?>" target="_blank" rel="noopener"><?= esc(company_setting('whatsapp')) ?></a></p><?php endif; ?>
+    <p class="contact-line"><span>Reply time</span>Within one business day, Monday to Friday.</p>
     <p class="contact-note">Writing about an order? Include the order reference from your confirmation email. Answers to common questions are in the <a href="/m/faq.php">FAQ</a>.</p>
   </aside>
   <div class="contact-form-wrap">

@@ -51,6 +51,7 @@ function ops_registry(): array
             ['PARTNER_EMAIL_ENABLED', 'Email partners tool', 'Admin > Email partners: choose a country, send a message to partners.', '1'],
             ['BROADCASTS_ENABLED', 'Email broadcasts to subscribers', 'Send a message to everyone who ticked the box on a signup form.', '1'],
             ['LIFECYCLE_SCANS', 'Reminders', 'Abandoned bag, win-back and repeat-order emails, only to people who agreed to marketing email.', '1'],
+            ['NEW_ORDER_ALERTS', 'New order alerts', 'A short email to the alert address each time an order is paid: the order number, the amount and a link to it.', '1'],
         ],
         'Programs' => [
             ['CHALLENGES_ENABLED', 'Free challenges', 'The free 14 and 30 day accountability challenges.', '1'],
@@ -89,9 +90,11 @@ function ops_approvals(): array
 function ops_values(): array
 {
     return [
-        ['APPROVED_MARKETING_PROGRAMS', 'Email programs that may send', 'Comma list. Marketing email also needs the person\'s consent.', 'abandoned_cart_v1,birthday_v1,brand_welcome_v1,broadcast_v1,partner_notice_v1,replenishment_v1,review_request_v1,winback_v1'],
+        ['APPROVED_MARKETING_PROGRAMS', 'Email programs that may send', 'Comma list. Marketing email also needs the person\'s consent.', 'abandoned_cart_v1,birthday_v1,brand_welcome_v1,broadcast_v1,partner_notice_v1,quiz_followup_v1,replenishment_v1,review_request_v1,winback_v1'],
         ['SUBSCRIPTION_DISCOUNT_PERCENT', 'Smartship saving (percent)', 'The percent off for repeat orders, 0 to 30.', '10'],
         ['BP_AGREEMENT_VERSION', 'Brand Partner Agreement version', 'Change it after editing the agreement text; every partner then accepts the new version on their next sign-in.', '2026-10-11'],
+        ['GROWTH_CAC_USD', 'Cost to win a customer (USD)', 'Ad spend for a month divided by the new customers it brought, from the ad account. Blank until ads run; Admin > Growth numbers turns it into LTV:CAC.', ''],
+        ['WELCOME_OFFER_CODE', 'Welcome offer code', 'The promo code an email address earns for a first order (Admin > Promos sets its percent). Blank to stop offering one.', 'WELCOME15'],
         ['OWNER_ALERT_EMAIL', 'Alert email', 'Where to send a note when a page breaks, a scheduled job fails or email stops going out. Blank uses the support address.', ''],
     ];
 }

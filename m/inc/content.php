@@ -26,6 +26,9 @@ function company_defaults(): array
         'address' => '391 E. Las Colinas Blvd, Irving, TX 75039',
         'support_email' => 'support@upwardint.com',
         'phone' => '',
+        'whatsapp' => '',
+        'statement' => 'UPWARD INTERNATIONAL',
+        'instagram' => '', 'facebook' => '', 'tiktok' => '', 'youtube' => '', 'x' => '', 'pinterest' => '', 'linkedin' => '',
     ];
 }
 
@@ -48,10 +51,28 @@ function content_placeholders(): array
         '{{phone}}' => esc(company_setting('phone')),
         '{{money_back_days}}' => function_exists('money_back_days') ? (string)money_back_days() : '30',
         '{{free_shipping_line}}' => content_free_shipping_line(),
+        /* the offers, each from its own setting, so the policies say what the site says (go-live audit 2026-11-12, #27) */
+        '{{welcome_offer_line}}' => esc(content_offer_text('welcome')),
+        '{{mix_save_line}}' => esc(content_offer_text('mix')),
+        '{{smartship_interval_days}}' => (string)(function_exists('smartship_interval_days') ? smartship_interval_days() : 30),
     ];
 }
 
-/* "US orders over $100 and Nigerian orders over ₦150,000 ship free." from the delivery zones, or '' when no zone offers it. */
+/* The welcome offer and the Mix & save tiers in the words every page uses (m/inc/offers.php), with a plain fallback
+   when the offer is switched off. */
+function content_offer_text(string $which): string
+{
+    @include_once __DIR__.'/offers.php';
+    if ($which === 'welcome') {
+        $line = function_exists('welcome_offer_line') ? welcome_offer_line() : '';
+        return $line !== '' ? $line : 'a saving on your first order';
+    }
+    $line = function_exists('routine_statement') ? routine_statement() : '';
+    return $line !== '' ? $line : 'Mixing two or more bottles in one order lowers the price of each';
+}
+
+/* "US orders of $100.00 or more and Nigeria orders of ₦150,000 or more ship free.", with what the amount is measured
+   on, from the delivery zones; '' when no zone offers it. */
 function content_free_shipping_line(): string
 {
     if (!function_exists('shipping_free_from') || !function_exists('countries_all')) return '';
@@ -59,10 +80,10 @@ function content_free_shipping_line(): string
     foreach (countries_all(true) as $c) {
         $free = shipping_free_from((string)$c['country_code']);
         if ($free === null && function_exists('pricing_free_shipping_threshold')) $free = pricing_free_shipping_threshold($c);
-        if ($free !== null && $free > 0) $parts[] = ($c['country_code'] === 'US' ? 'US' : $c['name']).' orders over '.money_in((float)$free, (string)$c['currency']);
+        if ($free !== null && $free > 0) $parts[] = ($c['country_code'] === 'US' ? 'US' : $c['name']).' orders of '.money_in((float)$free, (string)$c['currency']).' or more';
     }
     if (!$parts) return '';
-    return esc(implode(' and ', $parts).' ship free.');
+    return esc(implode(' and ', $parts).' ship free. The amount is what you pay for the products after every saving and code, before delivery and tax.');
 }
 /* Fill the company placeholders in stored (already sanitised) HTML. */
 function content_render(string $html): string
@@ -489,20 +510,24 @@ function content_faq_delete(mysqli $db, int $id): bool
 
 /* ---------------------------------------------------------------- news */
 
-function content_news_published(int $limit = 20, int $offset = 0): array
+function content_news_published(int $limit = 20, int $offset = 0, string $category = ''): array
 {
     $db = function_exists('db') ? db() : null;
     if (!$db) return [];
     $limit = max(1, min(100, $limit));
     $offset = max(0, $offset);
-    return content_rows($db, "SELECT id,slug,title,summary,published_at FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() ORDER BY published_at DESC,id DESC LIMIT ? OFFSET ?", 'ii', [$limit, $offset]);
+    $cols = 'id,slug,title,summary,published_at,updated_at'.(content_news_blog_columns($db) ? ',category,author,image,product_sku,read_minutes' : '');
+    if ($category !== '' && content_news_blog_columns($db)) return content_rows($db, "SELECT {$cols} FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() AND category=? ORDER BY published_at DESC,id DESC LIMIT ? OFFSET ?", 'sii', [$category, $limit, $offset]);
+    return content_rows($db, "SELECT {$cols} FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() ORDER BY published_at DESC,id DESC LIMIT ? OFFSET ?", 'ii', [$limit, $offset]);
 }
 
-function content_news_published_count(): int
+function content_news_published_count(string $category = ''): int
 {
     $db = function_exists('db') ? db() : null;
     if (!$db) return 0;
-    $row = content_row($db, "SELECT COUNT(*) n FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW()");
+    $row = ($category !== '' && content_news_blog_columns($db))
+        ? content_row($db, "SELECT COUNT(*) n FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() AND category=?", 's', [$category])
+        : content_row($db, "SELECT COUNT(*) n FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW()");
     return (int)($row['n'] ?? 0);
 }
 
@@ -511,7 +536,8 @@ function content_news_published_one(string $slug): ?array
     $db = function_exists('db') ? db() : null;
     $slug = content_slug($slug, 100);
     if (!$db || $slug === '') return null;
-    $row = content_row($db, "SELECT id,slug,title,summary,body_html,published_at,updated_at FROM m_content_news WHERE slug=? AND status='published' AND published_at IS NOT NULL AND published_at<=NOW() LIMIT 1", 's', [$slug]);
+    $cols = 'id,slug,title,summary,body_html,published_at,updated_at'.(content_news_blog_columns($db) ? ',category,author,image,product_sku,read_minutes' : '');
+    $row = content_row($db, "SELECT {$cols} FROM m_content_news WHERE slug=? AND status='published' AND published_at IS NOT NULL AND published_at<=NOW() LIMIT 1", 's', [$slug]);
     if (!$row) return null;
     $row['body_html'] = content_render((string)$row['body_html']);
     return $row;
@@ -519,7 +545,7 @@ function content_news_published_one(string $slug): ?array
 
 function content_news_all(mysqli $db): array
 {
-    return content_rows($db, 'SELECT id,slug,title,status,published_at,updated_by,updated_at FROM m_content_news ORDER BY COALESCE(published_at,created_at) DESC,id DESC LIMIT 500');
+    return content_rows($db, 'SELECT id,slug,title,status,published_at,updated_by,updated_at'.(content_news_blog_columns($db) ? ',category,author,product_sku' : '').' FROM m_content_news ORDER BY COALESCE(published_at,created_at) DESC,id DESC LIMIT 500');
 }
 
 function content_news_find(mysqli $db, int $id): ?array
@@ -544,19 +570,71 @@ function content_news_save(mysqli $db, array $input, string $operator): int
     if (strlen($body) > 1000000) throw new InvalidArgumentException('The post body is too long.');
     if (!in_array($status, content_statuses(), true)) throw new InvalidArgumentException('Choose draft or published.');
     if ($status === 'published' && $publishedAt === null) $publishedAt = content_db_now($db);
+    $category = trim((string)($input['category'] ?? ''));
+    if ($category !== '' && !isset(content_blog_categories()[$category])) throw new InvalidArgumentException('Choose a category from the list.');
+    $author = trim((string)($input['author'] ?? ''));
+    if (mb_strlen($author) > 80) throw new InvalidArgumentException('Keep the author line to 80 characters.');
+    $image = trim((string)($input['image'] ?? ''));
+    if ($image !== '' && (mb_strlen($image) > 255 || !preg_match('#^(https?://|/m/)#', $image))) throw new InvalidArgumentException('The picture must be an address starting with /m/ or http(s)://.');
+    $productSku = trim((string)($input['product_sku'] ?? ''));
+    if ($productSku !== '') { $known = false; foreach (product_lineup() as $e) if ($e['sku'] === $productSku) $known = true; if (!$known) throw new InvalidArgumentException('Choose a bottle from the list.'); }
+    $readMinutes = max(1, (int)ceil(str_word_count(strip_tags($body)) / 200));
+    $blogColumns = content_news_blog_columns($db);
     if (content_row($db, 'SELECT id FROM m_content_news WHERE slug=? AND id<>? LIMIT 1', 'si', [$slug, $id])) {
         throw new InvalidArgumentException('Another post already uses the address "'.$slug.'".');
     }
     $operator = substr($operator, 0, 110);
     if ($id > 0) {
         if (!content_news_find($db, $id)) throw new InvalidArgumentException('That post no longer exists.');
-        content_execute($db, 'UPDATE m_content_news SET slug=?,title=?,summary=?,body_html=?,status=?,published_at=?,updated_by=? WHERE id=?', 'sssssssi', [$slug, $title, $summary, $body, $status, $publishedAt, $operator, $id]);
+        if ($blogColumns) content_execute($db, 'UPDATE m_content_news SET slug=?,title=?,summary=?,body_html=?,status=?,published_at=?,updated_by=?,category=?,author=?,image=?,product_sku=?,read_minutes=? WHERE id=?', 'sssssssssssii', [$slug, $title, $summary, $body, $status, $publishedAt, $operator, $category, $author, $image, $productSku, $readMinutes, $id]);
+        else content_execute($db, 'UPDATE m_content_news SET slug=?,title=?,summary=?,body_html=?,status=?,published_at=?,updated_by=? WHERE id=?', 'sssssssi', [$slug, $title, $summary, $body, $status, $publishedAt, $operator, $id]);
         return $id;
     }
-    content_execute($db, 'INSERT INTO m_content_news (slug,title,summary,body_html,status,published_at,updated_by) VALUES (?,?,?,?,?,?,?)', 'sssssss', [$slug, $title, $summary, $body, $status, $publishedAt, $operator]);
+    if ($blogColumns) content_execute($db, 'INSERT INTO m_content_news (slug,title,summary,body_html,status,published_at,updated_by,category,author,image,product_sku,read_minutes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', 'sssssssssssi', [$slug, $title, $summary, $body, $status, $publishedAt, $operator, $category, $author, $image, $productSku, $readMinutes]);
+    else content_execute($db, 'INSERT INTO m_content_news (slug,title,summary,body_html,status,published_at,updated_by) VALUES (?,?,?,?,?,?,?)', 'sssssss', [$slug, $title, $summary, $body, $status, $publishedAt, $operator]);
     return (int)$db->insert_id;
 }
 
+/* The blog's categories: the key is stored on the post, the label is shown. */
+function content_blog_categories(): array
+{
+    return ['heart' => 'Heart & circulation', 'pressure' => 'Blood pressure', 'sugar' => 'Blood sugar & energy', 'cells' => 'Cellular & immune', 'urinary' => 'Urinary comfort',
+        'men' => "Men's vitality", 'detox' => 'Cleanse & digestion', 'nutrition' => 'Daily nutrition', 'metabolism' => 'Metabolism', 'label' => 'Reading the label', 'routine' => 'The routine', 'news' => 'News'];
+}
+/* True once migration 039 has added the blog columns (category, author, image, product_sku, read_minutes). */
+function content_news_blog_columns(mysqli $db): bool
+{
+    static $has = null;
+    if ($has !== null) return $has;
+    $r = $db->query("SHOW COLUMNS FROM m_content_news LIKE 'category'");
+    return $has = ($r && $r->num_rows > 0);
+}
+function content_news_category_counts(): array
+{
+    $db = db(); $out = [];
+    if (!$db || !content_news_blog_columns($db)) return $out;
+    foreach (content_rows($db, "SELECT category, COUNT(*) n FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() AND category<>'' GROUP BY category") as $r) $out[(string)$r['category']] = (int)$r['n'];
+    return $out;
+}
+/* Posts to read next: the same category first, then the newest, never the post itself. */
+function content_news_related(array $post, int $limit = 3): array
+{
+    $db = db(); if (!$db) return [];
+    $slug = (string)($post['slug'] ?? ''); $category = (string)($post['category'] ?? '');
+    $out = [];
+    if ($category !== '') foreach (content_news_published($limit + 1, 0, $category) as $r) { if ($r['slug'] !== $slug) $out[$r['slug']] = $r; if (count($out) >= $limit) break; }
+    if (count($out) < $limit) foreach (content_news_published($limit + 1, 0) as $r) { if ($r['slug'] !== $slug && !isset($out[$r['slug']])) $out[$r['slug']] = $r; if (count($out) >= $limit) break; }
+    return array_values($out);
+}
+/* The post before and after this one in publish order. */
+function content_news_adjacent(array $post): array
+{
+    $db = db(); $at = (string)($post['published_at'] ?? ''); $id = (int)($post['id'] ?? 0);
+    if (!$db || $at === '') return ['prev' => null, 'next' => null];
+    $prev = content_row($db, "SELECT slug,title FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() AND (published_at<? OR (published_at=? AND id<?)) ORDER BY published_at DESC,id DESC LIMIT 1", 'ssi', [$at, $at, $id]);
+    $next = content_row($db, "SELECT slug,title FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() AND (published_at>? OR (published_at=? AND id>?)) ORDER BY published_at ASC,id ASC LIMIT 1", 'ssi', [$at, $at, $id]);
+    return ['prev' => $prev, 'next' => $next];
+}
 function content_news_delete(mysqli $db, int $id): bool
 {
     return content_execute($db, 'DELETE FROM m_content_news WHERE id=?', 'i', [$id]) === 1;
@@ -766,7 +844,16 @@ function content_site_settings_save(mysqli $db, array $post, string $operator): 
         'address' => trim((string)($post['address'] ?? '')),
         'support_email' => strtolower(trim((string)($post['support_email'] ?? ''))),
         'phone' => trim((string)($post['phone'] ?? '')),
+        'whatsapp' => trim((string)($post['whatsapp'] ?? '')),
+        'statement' => strtoupper(trim((string)($post['statement'] ?? ''))),
     ];
+    foreach (['instagram', 'facebook', 'tiktok', 'youtube', 'x', 'pinterest', 'linkedin'] as $social) {
+        $url = trim((string)($post[$social] ?? ''));
+        if ($url !== '' && (!preg_match('~^https://[^\s]{4,255}$~', $url))) $errors[] = ucfirst($social).' must be a full https:// address, or blank.';
+        $company[$social] = $url;
+    }
+    if ($company['whatsapp'] !== '' && !preg_match('/^\+?[0-9 ().\-]{7,24}$/', $company['whatsapp'])) $errors[] = 'The WhatsApp number may contain digits, spaces, + ( ) . and - only.';
+    if (mb_strlen($company['statement']) > 40) $errors[] = 'Keep the card statement name to 40 characters.';
     if (mb_strlen($company['legal_name']) < 2 || mb_strlen($company['legal_name']) > 190) $errors[] = 'The legal name is required (up to 190 characters).';
     if (mb_strlen($company['address']) > 255) $errors[] = 'Keep the address to 255 characters.';
     if (!filter_var($company['support_email'], FILTER_VALIDATE_EMAIL) || strlen($company['support_email']) > 190) $errors[] = 'The support email must be a valid email address.';
@@ -799,6 +886,11 @@ function content_contact_topics(): array
  */
 function content_contact_submit(array $post): array
 {
+    /* Everything this handler calls is loaded here, so no page can run it half-equipped: csrf_ok() lives in auth.php
+       and the email queue in mailer.php. Contact us used to end in a fatal error on every message, because the page
+       handled the form before header.php had loaded auth.php (go-live audit 2026-11-12). */
+    require_once __DIR__.'/auth.php';
+    require_once __DIR__.'/mailer.php';
     if (!csrf_ok($post['csrf'] ?? '')) return ['ok' => false, 'message' => 'Your session expired. Please send the form again.', 'errors' => []];
     if (trim((string)($post['website'] ?? '')) !== '') return ['ok' => true, 'message' => 'Thank you. We have received your message.', 'errors' => []];
     if (!rate_limit(rate_key('contact-form'), 8, 3600)) {
@@ -822,7 +914,6 @@ function content_contact_submit(array $post): array
         return ['ok' => false, 'message' => 'We already have several messages from this email address in the last hour. We will reply to those first.', 'errors' => []];
     }
 
-    require_once __DIR__.'/mailer.php';
     $to = company_setting('support_email');
     $rows = [['Name', $name], ['Email', $email], ['Topic', $topics[$topicKey]]];
     if ($order !== '') $rows[] = ['Order reference', $order];
@@ -1097,11 +1188,56 @@ HTML],
 <h2>Version and contact</h2>
 <p>The version shown in the application controls acceptance. Questions or potential violations should be sent to <a href="mailto:{{support_email}}">{{support_email}}</a>.</p>
 HTML],
+        'prop65' => ['title' => 'California Proposition 65', 'body_html' => <<<'HTML'
+<p>California's Proposition 65 is a right-to-know law. It requires a warning when a product sold in California can expose a person to a chemical on the state's list above a threshold set by the state, even when the amount is far below levels that would be considered a hazard elsewhere. Many of the listed substances, such as lead, occur naturally in soil and water and are therefore present in trace amounts in botanical ingredients.</p>
+<h2>The warning</h2>
+<p><b>WARNING:</b> Consuming this product can expose you to chemicals including lead, which is known to the State of California to cause cancer and birth defects or other reproductive harm. For more information go to <a href="https://www.P65Warnings.ca.gov/food" rel="noopener">www.P65Warnings.ca.gov/food</a>.</p>
+<h2>What it means for an Upward bottle</h2>
+<ul><li>The warning applies where a product may expose a California consumer to a listed chemical above the state's threshold. It is not a statement that the product is unsafe or that it fails any federal standard.</li><li>Every Upward formula is made in a cGMP facility and tested for heavy metals; where an independent report has been published for a product, it is on the <a href="/m/quality.php">Quality &amp; lab reports</a> page.</li><li>Questions about a specific product go to <a href="mailto:{{support_email}}">{{support_email}}</a>.</li></ul>
+HTML],
+        'privacy-choices' => ['title' => 'Your privacy choices', 'body_html' => <<<'HTML'
+<p>If you live in California or another state with a consumer privacy law, you can control how {{legal_name}} uses your personal information.</p>
+<h2>Opt out of sale or sharing</h2>
+<p>We do not sell personal information for money. Analytics and advertising cookies can count as "sharing" under some state laws. You can switch them off at any time with <b>Cookie preferences</b> at the bottom of every page, and we honour the Global Privacy Control signal sent by your browser.</p>
+<h2>Access, correction and deletion</h2>
+<p>Email <a href="mailto:{{support_email}}">{{support_email}}</a> from the address on your account to ask what we hold, to correct it, or to delete it. We verify the request by replying to that address and answer within 45 days. Order records we must keep for tax and payment rules are kept for the period the law requires and then removed.</p>
+<h2>Marketing email and text</h2>
+<p>Every marketing email carries a one-click unsubscribe. Text messages, where offered, stop when you reply STOP.</p>
+<h2>No discrimination</h2>
+<p>Using these rights never changes the price or the service you receive. The only exception is a program you choose to join in exchange for a benefit, described in the <a href="/m/legal.php?doc=financial-incentive">Notice of financial incentive</a>.</p>
+<p>The full <a href="/m/legal.php?doc=privacy">Privacy Policy</a> explains what we collect and why.</p>
+HTML],
+        'financial-incentive' => ['title' => 'Notice of financial incentive', 'body_html' => <<<'HTML'
+<p>Some state privacy laws require us to tell you when we offer something of value in exchange for personal information. This notice covers that.</p>
+<h2>What we offer</h2>
+<p>When you give us your email address through the sign-up box, the routine finder or the pop-up, we may send you a discount code for a first order and the occasional note about the bottles. The current offer is shown beside the box when it is available.</p>
+<h2>What we collect</h2>
+<p>Your email address, the page you signed up from, and, from the routine finder, the answers you chose. We use them to send the code, the routine and later notes, and to understand which problems people bring us.</p>
+<h2>Its value to us</h2>
+<p>We estimate the value of an email address as roughly equal to the discount we offer for it, based on what it costs us to reach a new customer through advertising instead.</p>
+<h2>How to withdraw</h2>
+<p>Unsubscribe with the link in any email, or write to <a href="mailto:{{support_email}}">{{support_email}}</a>. Withdrawing never affects an order already placed, and you may sign up again later.</p>
+HTML],
+        'accessibility' => ['title' => 'Accessibility', 'body_html' => <<<'HTML'
+<p>{{legal_name}} wants everyone to be able to read, choose and buy on this site. We work to the Web Content Accessibility Guidelines (WCAG) 2.1 at level AA: readable contrast, text that scales, keyboard access to every control, labels on every field, and alternative text on the pictures that carry meaning.</p>
+<h2>If something is in the way</h2>
+<p>Tell us at <a href="mailto:{{support_email}}">{{support_email}}</a> with the page and what you were trying to do. We reply within one business day and fix what we can quickly; where a fix takes longer, we will help you complete the task another way in the meantime.</p>
+HTML],
+        'promotions' => ['title' => 'Promotional details', 'body_html' => <<<'HTML'
+<h2>Welcome code</h2>
+<ul><li>The welcome code gives {{welcome_offer_line}}: one use per customer, by email address and by account.</li><li>It comes off the single bottles in that order, at their price after Mix &amp; save or at the Smartship price. It does not apply to packs, and it cannot be combined with another code, with Brand Partner pricing, or with a friend discount.</li><li>It is entered in the bag before checkout and is refused once the email address or the account has a paid order.</li></ul>
+<h2>Mix &amp; save</h2>
+<p>{{mix_save_line}}. The saving is automatic; no code is needed. It comes off every single bottle bought one-time in the order. The bottles inside a pack count toward the number of bottles, so a pack raises the saving on the single bottles beside it. The pack itself keeps its own price, and so does a Smartship delivery.</p>
+<h2>Smartship</h2>
+<p>Where Smartship is offered, it delivers every {{smartship_interval_days}} days. The Smartship saving applies to every delivery for as long as the Smartship stays active, and a Smartship can be paused, skipped or cancelled from your account at any time, with no reason asked.</p>
+<h2>In general</h2>
+<p>A promotion may be changed or ended at any time; an order already placed keeps the price it was placed at. Where a promotion has its own dates or conditions, they are shown with it. Questions go to <a href="mailto:{{support_email}}">{{support_email}}</a>.</p>
+HTML],
         'returns' => ['title' => 'Returns & Refunds', 'body_html' => <<<'HTML'
 <h2>Money-back guarantee</h2>
 <p>If an Upward product is not right for you, tell us within {{money_back_days}} days of delivery and we will refund what you paid for the product. You do not need to send it back unless we ask. Shipping is refunded only when we sent the wrong item or it arrived damaged.</p>
 <h2>How to ask for a refund</h2>
-<ul><li>Email <a href="mailto:{{support_email}}">{{support_email}}</a> with your order reference.</li><li>Tell us what did not work for you. It helps us improve the product.</li><li>We aim to reply within two business days. Approved refunds go to the original payment method; your bank or payment provider may take a few days to show it.</li></ul>
+<ul><li>Email <a href="mailto:{{support_email}}">{{support_email}}</a> with your order reference.</li><li>Tell us what did not work for you. It helps us improve the product.</li><li>We reply within one business day. Approved refunds go to the original payment method; your bank or payment provider may take a few days to show it.</li></ul>
 <h2>Subscriptions</h2>
 <p>When subscriptions are offered, future renewals can be managed from the account before the next charge. A cancellation does not automatically refund an order already processed.</p>
 <h2>Damaged or wrong items</h2>
@@ -1123,4 +1259,58 @@ HTML],
 <p>If a parcel is late, damaged or missing, email <a href="mailto:{{support_email}}">{{support_email}}</a> with your order reference and we will sort it out.</p>
 HTML],
     ];
+}
+
+/* ---------------------------------------------------------------- press logos ("As seen in") */
+
+function content_press_logos_active(): array
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return [];
+    return content_rows($db, "SELECT id,name,url,image,sort_order FROM m_press_logos WHERE active=1 ORDER BY sort_order, id");
+}
+function content_press_logos_all(mysqli $db): array
+{
+    return content_rows($db, "SELECT * FROM m_press_logos ORDER BY sort_order, id");
+}
+function content_press_logo_save(mysqli $db, array $input, string $image): int
+{
+    $name = trim((string)($input['name'] ?? ''));
+    $url = trim((string)($input['url'] ?? ''));
+    if ($name === '' || mb_strlen($name) > 120) throw new InvalidArgumentException('Give the outlet a name (up to 120 characters).');
+    if ($url !== '' && !preg_match('~^https?://[^\s]{4,255}$~', $url)) throw new InvalidArgumentException('The link must be a full http(s) address, or blank.');
+    $sort = max(0, min(999, (int)($input['sort_order'] ?? 0)));
+    content_execute($db, "INSERT INTO m_press_logos (name,url,image,sort_order,active) VALUES (?,?,?,?,1)", 'sssi', [$name, $url, basename($image), $sort]);
+    return (int)$db->insert_id;
+}
+function content_press_logo_toggle(mysqli $db, int $id): void
+{
+    content_execute($db, "UPDATE m_press_logos SET active=1-active WHERE id=?", 'i', [$id]);
+}
+function content_press_logo_delete(mysqli $db, int $id): void
+{
+    $row = content_row($db, "SELECT image FROM m_press_logos WHERE id=?", 'i', [$id]);
+    content_execute($db, "DELETE FROM m_press_logos WHERE id=?", 'i', [$id]);
+    if ($row) content_banner_discard_upload((string)$row['image']);
+}
+
+/* The social links set in Admin > Site settings, as icons; nothing when none is set. */
+function content_social_links_html(): string
+{
+    $icons = [
+        'instagram' => ['Instagram', '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>'],
+        'facebook' => ['Facebook', '<path d="M14 8h3V4h-3c-3 0-5 2-5 5v3H6v4h3v8h4v-8h3l1-4h-4V9c0-.6.4-1 1-1z"/>'],
+        'tiktok' => ['TikTok', '<path d="M16 3c.4 2.4 2 4 4 4.2v3.4c-1.5 0-2.9-.5-4-1.3V15a5.5 5.5 0 1 1-5.5-5.5v3.6a2 2 0 1 0 2 2V3H16z"/>'],
+        'youtube' => ['YouTube', '<rect x="3" y="6" width="18" height="12" rx="4"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" stroke="none"/>'],
+        'x' => ['X', '<path d="M4 4l16 16M20 4L4 20"/>'],
+        'pinterest' => ['Pinterest', '<circle cx="12" cy="12" r="9"/><path d="M11 17l1.2-5M9.5 12.5c-.5-2 .8-4 3-4 1.8 0 2.8 1.2 2.5 3-.3 2-1.6 3-3 2.8"/>'],
+        'linkedin' => ['LinkedIn', '<path d="M6 9h3v12H6zM7.5 4a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6zM11 9h3v1.7c.4-.8 1.5-1.9 3.3-1.9 3.5 0 4.2 2.3 4.2 5.3V21h-3v-5.8c0-1.4 0-3.2-2-3.2s-2.3 1.5-2.3 3.1V21h-3z"/>'],
+    ];
+    $out = '';
+    foreach ($icons as $key => [$label, $path]) {
+        $url = company_setting($key);
+        if ($url === '' || !preg_match('~^https://~', $url)) continue;
+        $out .= '<a href="'.esc($url).'" target="_blank" rel="noopener" aria-label="'.esc($label).'" title="'.esc($label).'"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.$path.'</svg></a>';
+    }
+    return $out === '' ? '' : '<div class="footer-social" aria-label="Upward on social media">'.$out.'</div>';
 }

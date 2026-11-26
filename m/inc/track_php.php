@@ -71,7 +71,7 @@ function capi_forward($name, $event_id, $email, $value, $currency, $event_source
     CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
     CURLOPT_POSTFIELDS     => $payload,
   ]);
-  $res = @curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $cerr = curl_error($ch); curl_close($ch);
+  $res = @curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $cerr = curl_error($ch);
   if ($res === false) return 'curl:'.substr($cerr, 0, 40);
   return ($code >= 200 && $code < 300) ? 'sent' : ('http'.$code);
 }

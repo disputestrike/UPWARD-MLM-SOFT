@@ -15,8 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif ($setup && $setup['email'] !== '') $setupSent = business_setup_send($setup['member_id']);
     else $error = 'We could not send a setup link for that account. Please contact support.';
   }
-  elseif (!rate_limit(rate_key('business-login'), 12, 900)) $error = 'Too many attempts. Please wait before retrying.';
   else {
+    /* the sign-in limits live in business_login(): wrong attempts only, per address and per member on that address */
     [$ok,$message] = business_login($login, (string)($_POST['password'] ?? ''));
     if ($ok) { header('Location: /m/distributor.php'); exit; }
     /* A member carried over from the original system who has not set a new password yet gets
@@ -53,8 +53,8 @@ require_once __DIR__.'/inc/header.php';
     <button class="btn" type="submit">Sign in to Business Center</button>
   </form>
   <p class="auth-meta"><a href="/m/business-claim.php">Forgot your password, or first time on the new Business Center?</a><br><a href="/m/business-forgot-id.php">Forgot your member ID?</a></p>
-  <style>.auth-setup{border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:12px;padding:.9rem 1rem;margin:0 0 1rem;background:#fff;line-height:1.5}.auth-setup.ok{border-left-color:var(--forest);background:#eef6e8}.auth-setup .btn{width:100%;justify-content:center}</style>
-</div><aside class="auth-aside"><div class="eyebrow">Your original structure</div><h2>Preserved. Modernized. Auditable.</h2><ul>
+  <style>.auth-setup{border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:12px;padding:.9rem 1rem;margin:0 0 1rem;background:#fff;line-height:1.5}.auth-setup.ok{border-left-color:var(--gold);background:var(--t-gold)}.auth-setup .btn{width:100%;justify-content:center}</style>
+</div><aside class="auth-aside"><?= people_photo_html('partners', 'A Brand Partner on a call at a cafe', 'people-photo') ?><div class="eyebrow">Your original structure</div><h2>Preserved. Modernized. Auditable.</h2><ul>
   <li><span class="ck">&#10003;</span> Sponsor genealogy and binary placement</li>
   <li><span class="ck">&#10003;</span> Historical orders, PV/BV, ranks, wallets, and closes</li>
   <li><span class="ck">&#10003;</span> New immutable weekly statements and refund protection</li>

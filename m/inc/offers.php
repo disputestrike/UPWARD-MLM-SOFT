@@ -213,13 +213,36 @@ function routine_next($units){
   foreach (routine_tiers() as $min => $disc) if ((int)$units < $min) return ['need'=>$min-(int)$units,'min_qty'=>$min,'discount_pct'=>$disc];
   return null;
 }
-/* "Mix any 2 and save 5%, 3 save 10%, 4 or more save 15%": the one line shown wherever the saving is offered. */
-function routine_line(){
+/* "Mix & save: any 2 bottles save 5%, 3 save 10%, 4 or more save 15%": the one statement of the saving, built from the
+   tier settings (Admin > Offers), with every tier in it. The strip, the shop, the emails, the quiz and the Promotions
+   policy all print this, so a changed tier changes everywhere (go-live audit 2026-11-12, #27 #137 #143 #148). */
+function routine_statement(){
   $t = routine_tiers();
   if (!$t) return '';
-  $parts = []; $last = array_key_last($t);
-  foreach ($t as $min => $disc) $parts[] = ($min === $last && count($t) > 1 ? $min.' or more' : (string)$min).' save '.$disc.'%';
-  return 'Mix any products: '.implode(', ', $parts).'. Applied in your bag.';
+  $parts = []; $first = array_key_first($t); $last = array_key_last($t);
+  foreach ($t as $min => $disc) $parts[] = ($min === $first ? 'any '.$min.' bottles' : ($min === $last ? $min.' or more' : (string)$min)).' save '.$disc.'%';
+  return 'Mix & save: '.implode(', ', $parts);
+}
+/* The same statement as a sentence, where there is room to say where it happens. */
+function routine_line(){
+  $s = routine_statement();
+  return $s === '' ? '' : $s.'. Applied in your bag.';
+}
+/* What the bag says about Mix & save, from cart_compute()'s own count ($t['mix_units'] counts the bottles inside a pack
+   too; $t['mix_loose_units'] are the single bottles that take the saving). It never promises a saving on a pack or on a
+   Smartship line: with a pack in the bag it says the saving is on the single bottles, with a Smartship line on the
+   bottles bought one-time. '' when there is nothing to say. */
+function routine_nudge(array $t): string {
+  if (!routine_tiers() || (function_exists('pricing_is_member_channel') && pricing_is_member_channel((string)($t['price_channel'] ?? '')))) return '';
+  $units = (int)($t['mix_units'] ?? 0); $loose = (int)($t['mix_loose_units'] ?? 0);
+  if ($units < 1) return '';
+  $on = !empty($t['is_subscription']) ? (!empty($t['has_pack']) ? 'the single bottles you buy one-time' : 'the bottles you buy one-time')
+      : (!empty($t['has_pack']) ? 'the single bottles in your bag' : 'every bottle in your bag');
+  $next = routine_next($units); $pct = routine_pct($units);
+  if ($next) return 'Add '.(int)$next['need'].' more bottle'.((int)$next['need'] === 1 ? '' : 's').' and save '.(int)$next['discount_pct'].'% on '.$on.'.'.(!empty($t['has_pack']) ? ' The bottles in your pack count; the pack keeps its own price.' : '');
+  if ($pct <= 0) return '';
+  if ($loose < 1) return !empty($t['has_pack']) ? 'Add a single bottle and it takes '.$pct.'% off: the bottles in your pack count toward Mix & save.' : '';
+  return 'Mix & save is on: '.$pct.'% off '.$on.'.';
 }
 
 /* ---- PROMO CODES: admin-managed sitewide discount codes (m_promos) ---------
@@ -252,6 +275,53 @@ function active_promo(){
   return ($q && ($r = mysqli_fetch_assoc($q))) ? $r : null;
 }
 
+/* The welcome offer: the promo code named in the WELCOME_OFFER_CODE switch value (Admin > Switches), when it is an
+   active promo (Admin > Promos sets the percent). Blank the value to stop offering one. */
+function welcome_offer(){
+  if (!function_exists('ops_value') || !promotions_enabled()) return null;
+  $code = strtoupper(trim((string)ops_value('WELCOME_OFFER_CODE')));
+  return $code === '' ? null : promo_lookup($code);
+}
+/* "15% off your first order": the welcome offer in one phrase, from the promo's own value, so a changed percent changes
+   on the pill, the sign-up boxes, the emails and the policy together. '' when no welcome offer is running. */
+function welcome_offer_line(?array $offer = null): string {
+  $offer = $offer ?? welcome_offer();
+  if (!$offer) return '';
+  if ((string)($offer['kind'] ?? '') === 'freeship') return 'free shipping on your first order';
+  return (int)($offer['value'] ?? 0) > 0 ? (int)$offer['value'].'% off your first order' : '';
+}
+/* A first-order code is for people who have not bought before: true when this email (any letter case) or this account
+   already has a paid order. $userId null means the signed-in account of this request, so every caller checks both. */
+function promo_first_order_blocked($promo, $email, $userId = null){
+  if (!is_array($promo) || empty($promo['first_order_only'])) return false;
+  $email = strtolower(trim((string)$email));
+  if ($userId === null) {
+    $partner = function_exists('pricing_partner_person') ? pricing_partner_person() : null;
+    $user = function_exists('current_user') ? current_user() : null;
+    $userId = (string)($partner['legacy_distributor_id'] ?? ($user['user_id'] ?? ''));
+  }
+  $userId = trim((string)$userId);
+  if ($email === '' && $userId === '') return false;
+  $l = db(); if (!$l) return false;
+  $st = mysqli_prepare($l, "SELECT 1 FROM m_orders WHERE payment_status IN ('captured','partially_refunded') AND amount_captured>0
+        AND ((?<>'' AND LOWER(email)=?) OR (?<>'' AND user_id=?)) LIMIT 1");
+  if (!$st) return false;
+  mysqli_stmt_bind_param($st, 'ssss', $email, $email, $userId, $userId); mysqli_stmt_execute($st);
+  return (bool)mysqli_fetch_row(mysqli_stmt_get_result($st));
+}
+/* Every payment path asks this with the email typed at checkout, before it prices the order (checkout.php for Paystack,
+   bank transfer and reserved orders; paypal.php for PayPal: go-live audit 2026-11-12, #88). When the code in the bag is a
+   first-order code and this email or account has bought before, the code is taken out of the bag and the plain reason
+   comes back; '' when the code may stay. */
+function promo_first_order_refusal(string $email): string {
+  $code = promotions_enabled() ? strtoupper(trim((string)($_SESSION['mcode'] ?? ''))) : '';
+  if ($code === '') return '';
+  $promo = promo_lookup($code);
+  if (!$promo || !promo_first_order_blocked($promo, $email)) return '';
+  unset($_SESSION['mcode']);
+  return 'Code '.$code.' is for a first order with us. It has been removed; your bag is priced without it.';
+}
+
 /* ---- Shared card renderer -------------------------------------------------- */
 /* The cross-sell card is the shared product card, so it shows the shopper's own currency
    and price channel (it used to print the raw US-dollar price). */
@@ -266,7 +336,7 @@ function render_cross_sell($pid){
   $cards = '';
   foreach ($rows as $p) $cards .= _offer_card($p);
   $cols = count($rows);
-  return '<section class="stars-band offer-xsell" style="padding-top:0"><div class="wrap" style="padding:56px 0">'
+  return '<section class="stars-band offer-xsell"><div class="wrap">'
        . '<div class="sec-head"><p class="sub">Pairs well with</p><h2 class="h2">Complete your routine</h2></div>'
        . '<div class="row offer-row" style="grid-template-columns:repeat('.$cols.',minmax(0,1fr))">'.$cards.'</div>'
        . '</div></section>';
@@ -289,7 +359,7 @@ function render_cart_upsell($cartItemIds){
             . '</div>';
   }
   return '<div class="cart-upsell">'
-       . '<div class="cart-upsell-head"><span class="sub">Add to your order</span><span class="cart-upsell-note">Members often pair these</span></div>'
+       . '<div class="cart-upsell-head"><span class="sub">People pair it with</span><span class="cart-upsell-note">One tap to add</span></div>'
        . '<div class="cart-upsell-strip">'.$cards.'</div>'
        . '</div>';
 }
@@ -330,8 +400,12 @@ function render_post_purchase($order){
   $cards = '';
   foreach ($rows as $p) $cards .= _offer_card($p);
   $cols = count($rows);
+  /* The saving on the next order, in one line: the routine tiers, and Smartship when it is switched on. */
+  $save = routine_line();
+  if (function_exists('smartship_offered') && smartship_offered()) { $pct = subscription_discount_percent(); if ($pct) $save .= ' Or put a bottle on Smartship: '.rtrim(rtrim(number_format((float)$pct, 1), '0'), '.').'% off every delivery, pause or cancel any time.'; }
   return '<div class="ty-card offer-postpurchase">'
        . '<h3>Complete your routine</h3>'
+       . ($save !== '' ? '<p class="offer-save">'.esc($save).'</p>' : '')
        . '<div class="row offer-row" style="grid-template-columns:repeat('.$cols.',minmax(0,1fr))">'.$cards.'</div>'
        . '</div>';
 }

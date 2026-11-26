@@ -20,14 +20,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       if (address_make_default((int)($_POST['id'] ?? 0), $uid, $email)) $msg = 'Default shipping address updated.';
       else $err = 'Could not update your default address.';
     } else { // save (add or edit)
+      /* the address is saved under the country chosen here, and a postal code is required only for a United States
+         address, as at checkout (go-live audit 2026-11-12, #104) */
+      $saveCountry = address_country_code($_POST['country'] ?? '');
       $id = address_save($uid, $email, [
         'id'=>(int)($_POST['id'] ?? 0), 'label'=>$_POST['label'] ?? '', 'name'=>$_POST['name'] ?? '',
         'line1'=>$_POST['line1'] ?? '', 'line2'=>$_POST['line2'] ?? '', 'city'=>$_POST['city'] ?? '',
-        'state'=>$_POST['state'] ?? '', 'zip'=>$_POST['zip'] ?? '', 'phone'=>$_POST['phone'] ?? '',
+        'state'=>$_POST['state'] ?? '', 'zip'=>$_POST['zip'] ?? '', 'country'=>$saveCountry, 'phone'=>$_POST['phone'] ?? '',
         'is_default'=>!empty($_POST['is_default']) ? 1 : 0,
       ]);
       if ($id) { $msg = 'Address saved.'; $editId = 0; }
-      else $err = 'Please fill in at least the street address, city, and ZIP.';
+      else $err = address_postal_required($saveCountry) ? 'Please fill in the street address, city and ZIP code.' : 'Please fill in the street address and city.';
     }
   }
 }
@@ -35,6 +38,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $addresses = addresses_for($uid, $email);
 $editing = $editId ? address_owned($editId, $uid, $email) : null;
 $ev = function($k) use ($editing){ return $editing ? esc($editing[$k] ?? '') : ''; };
+$addrCountries = address_countries();
+/* the country shown in the form: the one just posted (after an error), the address being edited, else the shopper's own */
+$formCountry = address_country_code($err !== '' ? ($_POST['country'] ?? '') : ($editing['country'] ?? ''));
+$zipNeeded = address_postal_required($formCountry);
 require_once __DIR__.'/inc/header.php';
 ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/account.php">My Account</a> / Addresses</div><h1>Shipping addresses</h1></div></div>
@@ -51,13 +58,22 @@ require_once __DIR__.'/inc/header.php';
         <input type="hidden" name="id" value="<?= $editing ? (int)$editing['id'] : 0 ?>">
         <div class="field"><label>Label <span style="color:var(--muted);font-weight:400">(e.g. Home, Office)</span></label><input name="label" value="<?= $ev('label') ?>"></div>
         <div class="field"><label>Full name</label><input name="name" autocomplete="name" value="<?= $editing ? $ev('name') : esc(trim(($cu['first_name'] ?? '').' '.($cu['last_name'] ?? ''))) ?>"></div>
+        <div class="field"><label for="addr-country">Country</label>
+          <select name="country" id="addr-country" autocomplete="country" style="width:100%;font-size:16px;padding:.7rem .8rem;border:1px solid var(--line,#e7e0d2);border-radius:10px;background:#fff">
+            <?php foreach ($addrCountries as $code => $countryName): ?><option value="<?= esc($code) ?>"<?= $code === $formCountry ? ' selected' : '' ?>><?= esc($countryName) ?></option><?php endforeach; ?>
+          </select></div>
         <div class="field"><label>Street address</label><input name="line1" autocomplete="address-line1" value="<?= $ev('line1') ?>" required></div>
         <div class="field"><label>Apt / Suite <span style="color:var(--muted);font-weight:400">(optional)</span></label><input name="line2" autocomplete="address-line2" value="<?= $ev('line2') ?>"></div>
         <div class="field-row">
           <div class="field"><label>City</label><input name="city" autocomplete="address-level2" value="<?= $ev('city') ?>" required></div>
           <div class="field"><label>State</label><input name="state" autocomplete="address-level1" value="<?= $ev('state') ?>"></div>
-          <div class="field"><label>ZIP</label><input name="zip" autocomplete="postal-code" value="<?= $ev('zip') ?>" required></div>
+          <div class="field"><label id="addr-zip-label" for="addr-zip"><?= $zipNeeded ? 'ZIP' : 'Postal code <span style="color:var(--muted);font-weight:400">(optional)</span>' ?></label><input id="addr-zip" name="zip" autocomplete="postal-code" maxlength="30" value="<?= $ev('zip') ?>"<?= $zipNeeded ? ' required' : '' ?>></div>
         </div>
+        <script>
+        /* the postal code is a required ZIP for a United States address and optional elsewhere; follow the Country box */
+        (function(){ var c=document.getElementById('addr-country'), z=document.getElementById('addr-zip'), l=document.getElementById('addr-zip-label'); if(!c||!z||!l) return;
+          c.addEventListener('change',function(){ var us=c.value==='US'; z.required=us; l.innerHTML=us?'ZIP':'Postal code <span style="color:var(--muted);font-weight:400">(optional)</span>'; }); })();
+        </script>
         <div class="field"><label>Phone <span style="color:var(--muted);font-weight:400">(for delivery updates)</span></label><input name="phone" type="tel" autocomplete="tel" value="<?= $editing ? $ev('phone') : esc($cu['telephone'] ?? '') ?>"></div>
         <label style="display:flex;align-items:center;gap:.5rem;margin:.3rem 0 1rem;font-size:.92rem;cursor:pointer">
           <input type="checkbox" name="is_default" value="1" <?= ($editing && !empty($editing['is_default'])) || !$addresses ? 'checked' : '' ?>> Make this my default shipping address
@@ -81,6 +97,7 @@ require_once __DIR__.'/inc/header.php';
             <?php if ($a['name'] !== ''): ?><?= esc($a['name']) ?><br><?php endif; ?>
             <?= esc($a['line1']) ?><?= $a['line2'] !== '' ? ', '.esc($a['line2']) : '' ?><br>
             <?= esc(trim($a['city'].', '.$a['state'].' '.$a['zip'], ', ')) ?>
+            <?php if (count($addrCountries) > 1 && isset($addrCountries[strtoupper((string)$a['country'])])): ?><br><?= esc($addrCountries[strtoupper((string)$a['country'])]) ?><?php endif; ?>
             <?php if ($a['phone'] !== ''): ?><br><?= esc($a['phone']) ?><?php endif; ?>
           </div>
           <div style="display:flex;gap:.6rem;margin-top:.7rem;flex-wrap:wrap">

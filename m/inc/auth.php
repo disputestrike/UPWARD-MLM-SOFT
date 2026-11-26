@@ -23,12 +23,26 @@ function session_activity_ok(): bool {
   return $checked = true;
 }
 
+/* What a session knows about WHO is using it: the sign-in itself, plus the pointers that open one person's order
+   pages. An idle sign-out removes these and nothing else. */
+const AUTH_IDENTITY_KEYS = ['m_uid', 'm_user', 'm_name', 'customer_name', 'customerr_id', 'guest', 'login_time', 'm_last_seen', 'm_pwfp',
+  'm_person_ref', 'm_distributor_id', 'm_business_login_at', 'mlast_ref', 'm_order_status', 'm_checkout_earnings', 'm_lead_email'];
+
+/* A customer or Brand Partner session that sat idle past its limit (or reached 12 hours) ends here: who they are goes,
+   the bag stays (mcart, msub, mcode, mship_to), exactly as a guest's bag stays (go-live audit 2026-11-12, #46).
+   Signing out by choice, and a password changed elsewhere, still clear everything (auth_logout). */
+function auth_expire_identity(): void {
+  /* the session id is kept on purpose: a new id here could race a second tab or a background request and lose the
+     bag this function exists to keep. The next sign-in issues a new id (_auth_set_session, business_set_session). */
+  foreach (AUTH_IDENTITY_KEYS as $key) unset($_SESSION[$key]);
+}
+
 /* The logged-in customer row, or null. Cached per request. */
 function current_user(){
   static $u = false;
   if ($u !== false) return $u;
   if (!session_activity_ok()) {
-    auth_logout();
+    auth_expire_identity();
     $u = null;
     return $u;
   }
@@ -38,9 +52,25 @@ function current_user(){
   $st = mysqli_prepare($l, "select * from guest_registration where user_id=? limit 1");
   mysqli_stmt_bind_param($st, 's', $id); mysqli_stmt_execute($st);
   $u = mysqli_fetch_assoc(mysqli_stmt_get_result($st)) ?: null;
+  if ($u && !auth_session_password_current($u)) { auth_logout(); $u = null; }   /* the password changed since this session signed in */
   return $u;
 }
 function logged_in(){ return current_user() !== null; }
+/* An email address proves who owns the orders placed under it only after its owner opened the verification link: anyone
+   can register an account with someone else's address, so an unverified match must not reveal a guest's orders, address
+   or phone (audit 2026-10-18, gap 4). Orders placed while signed in still match by user id. */
+function customer_email_verified(string $email): bool {
+  static $seen = [];
+  $email = strtolower(trim($email));
+  if ($email === '') return false;
+  if (array_key_exists($email, $seen)) return $seen[$email];
+  $l = db(); if (!$l) return false;
+  $st = mysqli_prepare($l, "SELECT verified FROM m_email_verify WHERE email=? LIMIT 1");
+  if (!$st) return $seen[$email] = false;
+  mysqli_stmt_bind_param($st, 's', $email); mysqli_stmt_execute($st);
+  $row = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
+  return $seen[$email] = ($row && (int)$row['verified'] === 1);
+}
 function require_login($next=''){ if(!logged_in()){ $q=$next?('?next='.urlencode($next)):''; header('Location: /m/login.php'.$q); exit; } }
 
 /* Mirror both the new (m_*) and legacy session keys so the rest of the app
@@ -57,6 +87,31 @@ function _auth_set_session($row){
   $_SESSION['rates']         = 1;
   $_SESSION['login_time']    = time();
   $_SESSION['m_last_seen']   = time();
+  $hash = array_key_exists('password', $row) ? (string)$row['password'] : auth_password_hash_for((string)$row['user_id']);
+  $_SESSION['m_pwfp']        = auth_password_fingerprint($hash);
+}
+
+/* A session remembers a fingerprint of the password it signed in with. When the password changes (a reset, a change in
+   the account), every other session's fingerprint stops matching and that session is signed out on its next request
+   (audit 2026-10-18, gap 10). The fingerprint is a hash of the stored hash, never the password. */
+function auth_password_fingerprint(string $storedHash): string {
+  return substr(hash('sha256', 'upward-session|'.$storedHash), 0, 24);
+}
+function auth_session_password_current(array $user): bool {
+  $fp = auth_password_fingerprint((string)($user['password'] ?? ''));
+  /* a session from before this check has no fingerprint: it signs in once more, rather than adopting whatever password is
+     current (a stolen old session would otherwise survive a reset) */
+  if (!isset($_SESSION['m_pwfp'])) return false;
+  return hash_equals((string)$_SESSION['m_pwfp'], $fp);
+}
+function auth_password_hash_for(string $userId): string {
+  if ($userId === '') return '';
+  $l = db(); if (!$l) return '';
+  $st = mysqli_prepare($l, "select password from guest_registration where user_id=? limit 1");
+  if (!$st) return '';
+  mysqli_stmt_bind_param($st, 's', $userId); mysqli_stmt_execute($st);
+  $r = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
+  return (string)($r['password'] ?? '');
 }
 
 /* Authenticate by email / username / user_id + password. Returns [bool ok, string msg]. */
@@ -83,6 +138,68 @@ function auth_login($login, $password){
   if (!$ok) return [false, AUTH_LOGIN_FAILED];
   _auth_set_session($row);
   return [true, $row['user_id']];
+}
+
+/* ---- Sign-in limits (go-live audit 2026-11-12, #35 and #48) ----
+   Wrong attempts are what is counted; a successful sign-in never is. Each wrong try counts twice:
+     - against the network address: $addressMax wrong tries in 15 minutes (the limit that was already there), and
+     - against this login ON this address: $idMax wrong tries, then a wait of $idWait seconds (5 minutes).
+   No counter is shared by everyone who types the same email or member ID, so nobody can lock an account from
+   somewhere else, and the wait is short instead of a lock on the account itself. */
+function signin_limit_keys(string $scope, string $identifier): array {
+  $identifier = strtolower(trim($identifier));
+  return [rate_key($scope), $identifier === '' ? '' : $scope.'-id:'.substr(hash('sha256', $identifier.'|'.client_ip()), 0, 48)];
+}
+function signin_waiting(string $scope, string $identifier, int $addressMax = 12, int $idMax = 5): bool {
+  [$addressKey, $idKey] = signin_limit_keys($scope, $identifier);
+  return rate_limit_blocked($addressKey, $addressMax) || ($idKey !== '' && rate_limit_blocked($idKey, $idMax));
+}
+function signin_failed(string $scope, string $identifier, int $addressMax = 12, int $idMax = 5, int $idWait = 300): void {
+  [$addressKey, $idKey] = signin_limit_keys($scope, $identifier);
+  rate_limit($addressKey, $addressMax, 900);
+  if ($idKey !== '') rate_limit($idKey, $idMax, $idWait);
+}
+
+/* ---- What a signed-in customer can change about their own account (go-live audit 2026-11-12, #31) ---- */
+
+/* Name and phone. Returns [ok, message]. */
+function auth_update_profile(string $userId, string $firstName, string $lastName, string $phone): array {
+  $l = db(); if (!$l || $userId === '') return [false, 'Your details could not be saved right now. Please try again.'];
+  $firstName = trim($firstName); $lastName = trim($lastName); $phone = trim($phone);
+  if ($firstName === '') return [false, 'Please enter your first name.'];
+  if (mb_strlen($firstName) > 80 || mb_strlen($lastName) > 80) return [false, 'Please keep each name to 80 characters or fewer.'];
+  if ($phone !== '' && !preg_match('/^\+?[0-9][0-9 ().-]{5,30}$/', $phone)) return [false, 'Please enter a valid phone number, or leave it blank.'];
+  $st = mysqli_prepare($l, "update guest_registration set first_name=?, last_name=?, telephone=? where user_id=?");
+  if (!$st) return [false, 'Your details could not be saved right now. Please try again.'];
+  mysqli_stmt_bind_param($st, 'ssss', $firstName, $lastName, $phone, $userId);
+  if (!mysqli_stmt_execute($st)) return [false, 'Your details could not be saved right now. Please try again.'];
+  if (!empty($_SESSION['m_uid']) && (string)$_SESSION['m_uid'] === $userId) $_SESSION['m_name'] = trim($firstName.' '.$lastName);
+  return [true, 'Your details are saved.'];
+}
+
+/* Change the password of the signed-in customer. The current password is required. Every other session of the account
+   ends on its next request (its password fingerprint stops matching, see auth_session_password_current); this session
+   carries on with the new fingerprint. Wrong current passwords are limited like wrong sign-ins. Returns [ok, message]. */
+function auth_change_password(string $userId, string $current, string $new, string $confirm): array {
+  $l = db(); if (!$l || $userId === '') return [false, 'Your password could not be changed right now. Please try again.'];
+  if (strlen($new) < 12) return [false, 'Please use at least 12 characters for your new password.'];
+  if (strlen($new) > 200) return [false, 'Please use 200 characters or fewer for your new password.'];
+  if (!hash_equals($new, $confirm)) return [false, 'The two new passwords do not match.'];
+  if (hash_equals($new, $current)) return [false, 'Please choose a password different from your current one.'];
+  if (signin_waiting('password-change', $userId)) return [false, 'Too many attempts. Please wait a few minutes, then try again.'];
+  $stored = auth_password_hash_for($userId);
+  $info = password_get_info($stored);
+  if (empty($info['algo']) || !password_verify($current, $stored)) {
+    signin_failed('password-change', $userId);
+    return [false, 'Your current password is not correct.'];
+  }
+  $hash = password_hash($new, PASSWORD_DEFAULT);
+  $st = mysqli_prepare($l, "update guest_registration set password=? where user_id=?");
+  if (!$st) return [false, 'Your password could not be changed right now. Please try again.'];
+  mysqli_stmt_bind_param($st, 'ss', $hash, $userId);
+  if (!mysqli_stmt_execute($st)) return [false, 'Your password could not be changed right now. Please try again.'];
+  $_SESSION['m_pwfp'] = auth_password_fingerprint($hash);
+  return [true, 'Your password is changed. Other phones and browsers were signed out.'];
 }
 
 /* The NOT NULL / no-default columns we must supply when inserting. */

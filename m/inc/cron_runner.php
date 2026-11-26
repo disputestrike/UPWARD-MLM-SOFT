@@ -116,6 +116,7 @@ function cron_job_list(): array
         '40-support.php' => 'Closes answered support tickets after 14 days without a reply.',
         '45-backoffice.php' => 'Keeps pack orders reserved at sign-up in step with their payment.',
         '50-notifications.php' => 'Queues account emails: refunds, weekly statements, payouts, rank-ups, new team members.',
+        '55-back-in-stock.php' => 'Emails shoppers who asked to hear when a sold-out product came back, once it can be bought again.',
         '60-reserved-orders.php' => 'Reminds, then cancels and emails, reserved orders left unpaid for 7 days. Bank-transfer orders and orders with a proof waiting are left alone.',
         '70-geoip.php' => 'Keeps the visitor-country list up to date so prices show in the right currency.',
     ];

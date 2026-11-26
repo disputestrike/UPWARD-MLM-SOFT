@@ -1065,3 +1065,14 @@ p.pd-fda:not(#_),p.mk-fine:not(#_),p.quiz-disc:not(#_),p.disc:not(#_){max-width:
 .sd-ct.is-facts img:not(#_){object-fit:contain;background:#fff;mix-blend-mode:normal}
 .blog-pic img[src*="/assets/products/"]:not(#_),.post-hero img[src*="/assets/products/"]:not(#_){object-fit:contain;padding:12px;background:#fff}
 .sd-tile img[src*="/assets/products/"]:not(#_){object-fit:contain;padding:6% 16% 32%;background:#fff}
+
+/* Sold-out product page: "Tell me when it is back" in place of a dead button (m/product.php, m/notify-me.php). */
+.notify-box{margin:.2rem 0 .8rem;padding:14px 16px;border:1px solid #d9ddd9;border-radius:12px;background:#fafbf9}
+.notify-box label{display:block;margin-bottom:8px;font-size:.98rem}
+.notify-row{display:flex;gap:8px;flex-wrap:wrap}
+.notify-row input{flex:1 1 180px;min-width:0;height:48px;padding:0 14px;border:1px solid #c6ccc7;border-radius:8px;font-size:16px;background:#fff}
+.notify-row .btn{flex:0 0 auto;min-height:48px}
+.notify-box small{display:block;margin-top:8px;color:var(--gray);font-size:.8rem}
+.notify-err{margin:8px 0 0;color:#a3341f;font-size:.86rem;font-weight:600}
+.notify-done{margin:0;font-size:.95rem}
+@media(max-width:420px){.notify-row .btn{flex:1 1 100%}}

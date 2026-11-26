@@ -88,3 +88,52 @@ function learn_related(array $art, int $max = 6): array {
     foreach ($all as $slug => $a) { if (count($out) >= $max) break; if (!isset($out[$slug])) $out[$slug] = $a; }
     return array_slice(array_values($out), 0, $max);
 }
+
+/* Internal links for a stored post: the first mention of each Upward product links to its page, the first mention of
+   each ingredient that has a guide links to the guide, and "quiz" links to the quiz. Only plain text is touched (never
+   text already inside a link or a heading), each target is linked once, and at most $max links are added. This is how
+   a reader who lands on a post from a search reaches the bottle. */
+function learn_autolink(string $html, int $max = 10): string {
+    if ($html === '' || stripos($html, '<a ') !== false && substr_count(strtolower($html), '<a ') >= $max) return $html;
+    $targets = [];
+    if (function_exists('products')) {
+        foreach (products(" where price>0 and status<>'0' and product_name<>'' ") as $p) {
+            if (function_exists('catalog_product_row_available') && !catalog_product_row_available($p)) continue;
+            if (function_exists('product_is_pack') && product_is_pack($p)) continue;
+            $targets[(string)$p['product_name']] = ['/m/product.php?id='.(int)$p['product_id'], false];
+        }
+    }
+    foreach (learn_articles() as $slug => $a) {
+        if ((string)($a['kind'] ?? '') !== 'ingredient') continue;
+        $name = trim((string)preg_replace('/\s*\(.*?\)/', '', (string)($a['title'] ?? '')));
+        if (strlen($name) >= 4 && !isset($targets[$name])) $targets[$name] = [learn_url((string)$slug), true];
+    }
+    $targets['sixty-second quiz'] = ['/m/quiz.php', true];
+    uksort($targets, static fn($a, $b) => strlen($b) <=> strlen($a));   /* longest first: "Aged garlic extract" before "garlic" */
+    $parts = preg_split('/(<[^>]+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$html];
+    $skip = 0; $added = 0; $usedUrl = [];
+    foreach ($parts as $i => $part) {
+        if ($part === '') continue;
+        if ($part[0] === '<') {
+            if (preg_match('#^<(a|h[1-6])\b#i', $part)) $skip++;
+            elseif (preg_match('#^</(a|h[1-6])>#i', $part)) $skip = max(0, $skip - 1);
+            continue;
+        }
+        if ($skip > 0 || $added >= $max) continue;
+        foreach ($targets as $term => [$url, $anyCase]) {
+            if ($added >= $max) break;
+            if (isset($usedUrl[$url])) continue;
+            $re = '/(?<![\w\x{00C0}-\x{024F}>])('.preg_quote($term, '/').')(?![\w\x{00C0}-\x{024F}])(?![^<]*<\/a>)/u'.($anyCase ? 'i' : '');
+            $done = 0;
+            $new = preg_replace_callback($re, static function ($m) use ($url, &$done) {
+                if ($done) return $m[0];
+                $done = 1;
+                return "\x01".$url."\x02".$m[1]."\x03";
+            }, $parts[$i], 1);
+            if ($new !== null && $done) { $parts[$i] = $new; $usedUrl[$url] = true; $added++; }
+        }
+    }
+    $out = implode('', $parts);
+    /* placeholders become anchors last, so a link's own text is never searched for a later, shorter term */
+    return preg_replace_callback('/\x01([^\x02]*)\x02([^\x03]*)\x03/', static fn($m) => '<a href="'.htmlspecialchars($m[1], ENT_QUOTES, 'UTF-8').'">'.$m[2].'</a>', $out) ?? $html;
+}

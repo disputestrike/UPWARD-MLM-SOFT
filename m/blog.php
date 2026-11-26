@@ -65,7 +65,7 @@ if ($post) {
 </div><?php if ($hero !== ''): ?><div class="post-hero"><img src="<?= esc($hero) ?>" alt="" width="800" height="600" loading="eager"></div><?php endif; ?></div></div>
 
 <section class="post-sec"><div class="wrap post-cols">
-  <article class="legal-body post-body"><?= $post['body_html'] /* sanitised on save */ ?>
+  <article class="legal-body post-body"><?= function_exists('learn_autolink') ? learn_autolink((string)$post['body_html']) : $post['body_html'] /* sanitised on save; products, ingredient guides and the quiz are linked on the way out */ ?>
     <p class="pd-fda" style="margin-top:28px">&dagger;These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
     <?php $__u = canonical_base_url().'/m/blog.php?post='.rawurlencode((string)$post['slug']); if (function_exists('share_buttons')) echo share_buttons($__u, 'Worth a read from Upward: '.$post['title'].' '.$__u, (string)$post['title']); ?>
   </article>
@@ -116,7 +116,8 @@ $pageNo = max(1, min($pages, (int)($_GET['page'] ?? 1)));
 $posts = content_news_published($perPage, ($pageNo - 1) * $perPage, $category);
 $counts = content_news_category_counts();
 $featured = ($pageNo === 1 && $category === '' && count($posts) > 1) ? array_shift($posts) : null;
-$PTITLE = $category !== '' ? $cats[$category].' · The Upward blog' : 'The Upward blog';
+$PTITLE = $category !== '' ? $cats[$category].' · The Upward blog' : 'Supplement guides and answers';
+if ($category !== '') $PROBOTS = 'noindex,follow';
 $PDESC = $category !== '' ? 'Every Upward post about '.strtolower($cats[$category]).': what the label says, what the studies used, and how to take it.' : 'Straight answers about the ingredients, the amounts and the routine, from the people who write the labels.';
 $ix = learn_index();
 require_once __DIR__.'/inc/header.php';

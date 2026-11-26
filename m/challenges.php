@@ -1,5 +1,6 @@
 <?php
 $PTITLE='Upward Challenges';
+if (!(function_exists('challenge_enrollment_enabled') && challenge_enrollment_enabled())) $PROBOTS = 'noindex,follow';   /* nothing to join yet */
 $PDESC='Free Upward wellness challenges with daily tracking, accountability, supportive community, and participant-reported results.';
 $ACTIVE='challenges';
 $EXTRA_CSS='/m/inc/challenge.css?v=3';

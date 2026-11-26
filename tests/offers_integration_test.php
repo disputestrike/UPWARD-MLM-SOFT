@@ -227,7 +227,7 @@ $_SESSION = ['m_country' => 'US'];
 of_check('free shipping is one line on every page', free_shipping_line() === 'Free shipping on orders of $100.00 or more');
 $over = ''; foreach (['m/inc/header.php', 'm/index.php', 'm/product.php', 'm/cart.php', 'm/inc/drawer.php'] as $f) if (stripos($src($f), 'Free shipping over') !== false) $over .= $f.' ';
 of_check('no page still says "Free shipping over"', $over === '');
-of_check('the Shipping policy and the FAQ say what the amount is measured on', strpos(content_free_shipping_line(), 'US orders of $100.00 or more') !== false && strpos(content_free_shipping_line(), 'after every saving and code') !== false);
+of_check('the Shipping policy and the FAQ say what the amount is measured on', strpos(content_free_shipping_line(), 'US orders of $100.00 or more') !== false && strpos(content_free_shipping_line(), 'counted after savings and codes') !== false);
 
 /* ---------- #27 #137 #143 #148: one statement of the tiers, one name for each saving ---------- */
 of_check('the Mix & save statement names every tier, from the tier settings', routine_statement() === 'Mix & save: any 2 bottles save 5%, 3 save 10%, 4 or more save 15%' && routine_line() === routine_statement().'. Applied in your bag.');

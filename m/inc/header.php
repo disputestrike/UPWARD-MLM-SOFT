@@ -44,12 +44,12 @@ $__canonQuery = '';
 $__canonKey = $__canonKeys[basename($__canonPath)] ?? '';
 if ($__canonKey !== '' && is_string($_GET[$__canonKey] ?? null) && $_GET[$__canonKey] !== '') $__canonQuery = '?'.http_build_query([$__canonKey => $_GET[$__canonKey]]);
 $__canonical = ($__base !== '' ? $__base : 'https://upward.invalid').$__canonPath.$__canonQuery;
-$__desc = isset($PDESC) ? $PDESC : 'Focused supplements, one job each, with the whole label beside the price. From $1 a day.';
+$__desc = isset($PDESC) ? $PDESC : 'Focused daily supplements, one job per bottle. Third-party lab tested, every ingredient on the label, 30-day money-back guarantee.';
 ?>
 <meta name="description" content="<?= esc($__desc) ?>">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="<?= esc($__canonical) ?>">
-<meta name="robots" content="index,follow">
+<meta name="robots" content="<?= esc($PROBOTS ?? 'index,follow') ?>">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward — Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__canonical) ?>"><?php /* Link previews (WhatsApp, Facebook, X): a page can set $OG_IMAGE (a product photo); the challenge pages
    keep their own photo; everything else shows the Upward brand card. */
 $__ogPath = !empty($OG_IMAGE) ? (string)$OG_IMAGE : ((($ACTIVE ?? '') === 'challenges' || strncmp(basename((string)parse_url($__path, PHP_URL_PATH)), 'challenge', 9) === 0) ? '/m/assets/challenge-accountability-hero.webp' : '/m/assets/og-upward.png');

@@ -30,7 +30,7 @@ require_once __DIR__.'/inc/header.php';
   </table>
 
   <h2 class="h2" style="margin-top:40px">Pictures</h2>
-  <p class="lead">Bottle and box photographs, free to use in coverage of Upward. Right-click to save.</p>
+  <p class="lead">Bottle and box photographs, free to use in coverage of Upward.</p>
   <div class="press-pics">
     <?php foreach (product_lineup() as $e): $bottle = product_lineup_art($e); $pack = product_lineup_art($e, 'pack'); if ($bottle === '') continue; ?>
     <div class="press-pic"><img src="<?= esc($bottle) ?>" alt="<?= esc($e['name']) ?> bottle" loading="lazy"><b><?= esc($e['name']) ?></b><span><a href="<?= esc($bottle) ?>" target="_blank" rel="noopener">Bottle</a><?= $pack !== '' && $pack !== $bottle ? ' &middot; <a href="'.esc($pack).'" target="_blank" rel="noopener">Bottle and box</a>' : '' ?> &middot; <a href="/m/ingredients.php">Label</a></span></div>
@@ -43,9 +43,7 @@ require_once __DIR__.'/inc/header.php';
     <li><a href="/m/ingredients.php">Every ingredient, every bottle</a>: the label transcribed, with its amounts and the Daily Value where it applies.</li>
     <li><a href="/m/learn.php">The articles</a>: what each ingredient is, the amount the studies used, who should ask a doctor first, with PubMed and NIH links.</li>
     <li><a href="/m/quality.php">Quality &amp; lab reports</a>: independent batch reports as each is published.</li>
-    <li><a href="/llms.txt">llms.txt</a>: the brand, the products and the policies in one machine-readable file for AI assistants and search.</li>
   </ul>
-  <p class="press-note">Please do not attribute health claims to Upward beyond the label claims on each product page. Every page carries the FDA statement, and so should any quote.</p>
 </div></section>
 <style>
 .press-facts{width:100%;border-collapse:collapse;font-size:.98rem}.press-facts th{text-align:left;width:160px;padding:10px 12px 10px 0;color:var(--muted);font-weight:700;vertical-align:top;border-bottom:1px solid var(--line)}.press-facts td{padding:10px 0;border-bottom:1px solid var(--line);line-height:1.5}

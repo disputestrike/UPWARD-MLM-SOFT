@@ -8,6 +8,7 @@ public_storefront_guard();
 $pct = function_exists('subscription_discount_percent') ? subscription_discount_percent() : null;
 $pctText = $pct ? rtrim(rtrim(number_format((float)$pct, 1), '0'), '.') : '';
 $on = function_exists('smartship_offered') && smartship_offered();   /* offered to this visitor: switched on, and a country where a renewal can be charged */
+if (!$on) { header('Location: /m/shop.php', true, 302); exit; }
 $every = function_exists('smartship_interval_days') ? (int)smartship_interval_days() : 30;
 $mb = function_exists('money_back_line') ? money_back_line() : '';
 @include_once __DIR__.'/inc/paystack.php';

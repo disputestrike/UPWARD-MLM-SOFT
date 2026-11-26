@@ -1,7 +1,7 @@
 <?php
 $ACTIVE = 'home';
 $PTITLE = 'Supplements for Everyday Wellness';
-$PDESC = 'Focused supplements for blood pressure, blood sugar, heart, cells, urinary comfort, men\'s vitality, cleansing, daily nutrition and energy. One job each, the whole label beside the price, from $1 a day.';
+$PDESC = 'Focused supplements for blood pressure, blood sugar, heart, cells, urinary comfort, men\'s vitality, cleansing, daily nutrition and energy. One job per bottle, third-party lab tested, 30-day money-back guarantee.';
 require_once __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/reviews.php';
 require_once __DIR__.'/inc/content.php';
@@ -147,7 +147,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
   <section class="band-cards sd-band sd-dark" aria-labelledby="cards-h">
     <div class="wrap">
       <div class="sd-head2">
-        <div><p class="eyebrow">The Upward line</p><h2 id="cards-h"><?= $n['orders'] >= 100 ? 'The routine behind '.number_format($n['orders']).'+ orders.' : 'The routine behind the people who take it.' ?></h2></div>
+        <div><p class="eyebrow">The Upward line</p><h2 id="cards-h"><?= $n['orders'] >= 100 ? 'The routine behind '.number_format($n['orders']).'+ orders.' : 'Find your daily routine.' ?></h2></div>
         <div class="sd-head2-r"><p><?= $n['since'] > 0 && $n['orders'] >= 100 ? 'Shipping since '.(int)$n['since'].' &middot; ' : '' ?>one bottle, one job &middot; every ingredient named on the label</p><a class="sd-link" href="/m/shop.php">Shop all <span aria-hidden="true">&rsaquo;</span></a></div>
       </div>
       <div class="sd-cards-wrap">
@@ -190,7 +190,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         <?php if ($tiers && $live): $base = $live[0]['unit']['local']; ?>
         <p class="eyebrow">Your routine, in one order</p>
         <h2 id="routine-h">The more you take, the less each costs.</h2>
-        <p>Applied in your bag. Example at <?= esc(money_in($base, $cur)) ?> a bottle; no subscription required.</p>
+        <p>Applied in your bag. Example at <?= esc(money_in($base, $cur)) ?> a bottle.</p>
         <ul class="tiers-list sd-tiers">
           <?php foreach ($tiers as $min => $disc): $example = $base * $min; ?>
           <li><b><?= (int)$disc ?>% off</b><span><?= (int)$min ?><?= $min === array_key_last($tiers) ? '+' : '' ?> bottles</span><em><s><?= esc(money_in($example, $cur)) ?></s> <?= esc(money_in($example * (100 - $disc) / 100, $cur)) ?></em></li>
@@ -232,7 +232,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       <div class="sd-panel"<?= $macro !== '' ? ' style="--bg:url(\''.esc($macro).'\')"' : '' ?>>
         <div class="sd-panel-copy">
           <p class="eyebrow"><span class="flag-dot" aria-hidden="true"></span> The flagship &middot; <?= esc($cfRow['product_name']) ?></p>
-          <h2 id="flag-h">A lot of labels say &ldquo;with glutathione&rdquo;. Ours names both forms, and the building block your cells make it from.</h2>
+          <h2 id="flag-h">Glutathione, two ways. Daily antioxidant and cellular support.<sup>&dagger;</sup></h2>
           <p class="sd-panel-sub"><?= esc($cfO['lead'] !== '' ? $cfO['lead'] : $cfF['line']) ?></p>
           <div class="sd-acts"><a class="btn btn-light" href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>">Get <?= esc($cfRow['product_name']) ?> &middot; <?= esc(money_in($cfX['unit']['local'], $cfX['unit']['currency'])) ?></a><a class="sd-link" href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>#facts">Every ingredient and the Supplement Facts <span aria-hidden="true">&rsaquo;</span></a></div>
         </div>
@@ -251,7 +251,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
   <!-- 6. pick what's bothering you: every goal with its line -->
   <section class="sd-band sd-light" id="goals" aria-labelledby="goals-h">
     <div class="wrap">
-      <div class="sd-head2"><div><p class="eyebrow">Shop by goal</p><h2 id="goals-h">Pick what's bothering you.</h2></div><div class="sd-head2-r"><a class="sd-link" href="/m/quiz.php">Not sure? Sixty seconds <span aria-hidden="true">&rsaquo;</span></a></div></div>
+      <div class="sd-head2"><div><p class="eyebrow">Shop by goal</p><h2 id="goals-h">What do you want to support?</h2></div><div class="sd-head2-r"><a class="sd-link" href="/m/quiz.php">Not sure? Sixty seconds <span aria-hidden="true">&rsaquo;</span></a></div></div>
       <div class="mk-goaltiles">
         <?php foreach (product_lineup() as $entry): $__gl = goal_line($entry['goal']); $__ga = product_lineup_art($entry) ?: product_label_svg($entry['name'], $entry['color'], product_lineup_count($entry)); ?><a class="gtile" href="/m/shop.php?goal=<?= esc($entry['goal']) ?>" style="--pc:<?= esc($entry['color']) ?>"><img src="<?= esc($__ga) ?>" alt="" width="200" height="200" loading="lazy"><span><b><?= esc($GOAL_LABELS[$entry['goal']] ?? $entry['name']) ?></b><?= $__gl !== '' ? '<small>'.esc($__gl).'<sup>&dagger;</sup></small>' : '' ?><em>Shop now</em></span></a><?php endforeach; ?>
       </div>
@@ -263,7 +263,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
   <section class="sd-band sd-light band-proof" aria-labelledby="proof-h">
     <div class="wrap sd-split sd-split-rev">
       <div class="sd-split-copy">
-        <p class="eyebrow">The label is the proof</p>
+        <p class="eyebrow">What&rsquo;s inside</p>
         <h2 id="proof-h">The amounts that matter, printed.</h2>
         <p>These formulas list every active with its own amount. Here is the headline dose of each, straight from the label.</p>
         <ul class="sd-doses"><?php foreach ($doses as [$label, $amount, $prod]): ?><li><b><?= esc($amount) ?></b><span><?= esc($label) ?> &middot; <?= esc($prod) ?></span></li><?php endforeach; ?></ul>
@@ -327,7 +327,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
           <span class="sd-acts"><a class="btn btn-light" href="/m/story.php">Our story</a></span>
           <?php else: ?>
           <small>Our story</small><b>One bottle. One job. The whole label.</b>
-          <span class="sd-big-p">Pick the thing that's bothering you. Get the bottle built for it, with every ingredient named where you can read it. No stack you didn't ask for. Upward is an American wellness company in Irving, Texas.</span>
+          <span class="sd-big-p">Choose your goal. Get the bottle built for it, with every ingredient named where you can read it. No stack you didn't ask for. Upward is an American wellness company in Irving, Texas.</span>
           <span class="sd-acts"><a class="btn btn-light" href="/m/story.php">Read our story</a><?php if (function_exists('mlm_shown') && mlm_shown()): ?><a class="sd-link" href="/m/brand-partners.php">Become a Brand Partner <span aria-hidden="true">&rarr;</span></a><?php endif; ?></span>
           <?php endif; ?>
         </span>
@@ -337,7 +337,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
           <?php if ($mbDays > 0): ?><span class="promise-card"><b><?= (int)$mbDays ?></b><span>days to decide. Not right for you? Tell us and we refund the product.</span></span><?php endif; ?>
           <ul class="promise-ticks">
             <?php if ($__freeShip): ?><li><?= esc(free_shipping_line($__shopCountry)) ?></li><?php endif; ?>
-            <li>No subscription required</li>
+            <li>Third-party lab tested</li>
             <?php if (smartship_offered()): ?><li>Cancel a subscription any time</li><?php endif; ?>
             <li>Every label on the site, before you buy</li>
             <?php if (lab_report_count() > 0): ?><li><a href="/m/quality.php">Lab reports published by batch</a></li><?php endif; ?>
@@ -346,7 +346,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         </span>
       </div>
     </div>
-    <p class="wrap sd-challenge">Want a routine, not a product? The <a href="/m/challenges.php">free 30-day challenge</a> is open to everyone.</p>
+    <?php if (function_exists('challenge_enrollment_enabled') && challenge_enrollment_enabled()): ?><p class="wrap sd-challenge">Want a routine, not a product? The <a href="/m/challenges.php">free 30-day challenge</a> is open to everyone.</p><?php endif; ?>
   </section>
 
   <section class="sd-band sd-light" id="availability" aria-label="Availability" style="padding-top:0">

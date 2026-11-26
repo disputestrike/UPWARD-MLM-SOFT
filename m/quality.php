@@ -46,7 +46,7 @@ require_once __DIR__.'/inc/header.php';
   <h2 style="margin-top:36px">What you can check before you pay</h2>
   <ul class="qlist">
     <li><b>The label.</b> Ingredients with doses, directions, warnings and the FDA statement, on the product page, before you add it to your bag.</li>
-    <li><b>The price in your currency.</b> Set by where you are, shown before checkout, the same bottle at the same price everywhere.</li>
+    <li><b>The price in your currency.</b> Shown before checkout, with nothing added at the last step.</li>
     <?php if ($guarantee > 0): ?><li><b>A <?= $guarantee ?>-day money-back guarantee.</b> If a product is not right for you, we refund it. The <a href="/m/legal.php?doc=returns">returns policy</a> has the details.</li><?php endif; ?>
     <li><b>Reviews from buyers only.</b> A star appears when a customer gives it, and a review is published as written.</li>
   </ul>

@@ -39,7 +39,8 @@ if (!$art) {
 }
 
 /* ---------- one article ---------- */
-$PTITLE = $art['title'];
+/* the tab and search title carry the words people search with; the page heading stays the plain name */
+$PTITLE = ((string)($art['kind'] ?? '') === 'ingredient' && strpos((string)$art['title'], ':') === false) ? $art['title'].': Benefits, Dosage and Safety' : $art['title'];
 $PDESC = $art['summary'];
 $override = content_page('learn-'.$art['slug']);
 $kind = $art['kind'];
@@ -49,7 +50,7 @@ $goalEntry = null; $goalFacts = null; $goalRow = null;
 if ($kind === 'goal') { foreach (product_lineup() as $e) if ($e['goal'] === $art['goal']) { $goalEntry = $e; $goalFacts = supplement_facts($e['sku']); foreach (products(" where product_name<>'' and status<>'0' and price>0 ") as $p) if (facts_sku($p) === $e['sku']) { $goalRow = $p; break; } break; } }
 if ($kind === 'flagship') { foreach (product_lineup() as $e) if ($e['sku'] === ($art['sku'] ?? '')) { $goalEntry = $e; $goalFacts = supplement_facts($e['sku']); foreach (products(" where product_name<>'' and status<>'0' and price>0 ") as $p) if (facts_sku($p) === $e['sku']) { $goalRow = $p; break; } break; } }
 $sections = (array)($art['sections'] ?? []);
-$faq = (array)($art['faq'] ?? []);
+$faq = array_values(array_filter((array)($art['faq'] ?? []), static fn($q) => faq_shopper_ok((string)($q['q'] ?? ''), (string)($q['a'] ?? ''))));
 $reviewed = trim((string)ops_value('learn.reviewed_by', ''));   /* "Jane Doe, PharmD" once a reviewer signs off; empty shows nothing */
 require_once __DIR__.'/inc/header.php';
 $updated = learn_updated($art['slug']);
@@ -65,7 +66,7 @@ if ($faq) $ldFaq = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'm
   <?php if (!empty($art['kicker'])): ?><p class="eyebrow"><?= esc($art['kicker']) ?></p><?php endif; ?>
   <h1><?= esc($art['title']) ?></h1>
   <p class="pagehead-lead"><?= esc($art['summary']) ?></p>
-  <p class="learn-meta">By the Upward label team &middot; Updated <?= esc(date('F Y', $updated)) ?><?= $reviewed !== '' ? ' &middot; Reviewed by '.esc($reviewed) : '' ?></p>
+  <p class="learn-meta">By the Upward team &middot; Updated <?= esc(date('F Y', $updated)) ?><?= $reviewed !== '' ? ' &middot; Reviewed by '.esc($reviewed) : '' ?></p>
 </div><?php if ($ing): ?><div class="learn-mark"><?= ingredient_icon_html((string)$art['ingredient'], $art['title'], 120) ?></div><?php elseif ($goalEntry): ?><div class="learn-bottle"><img src="<?= esc(product_lineup_art($goalEntry, 'pack') ?: product_lineup_art($goalEntry)) ?>" alt="<?= esc($goalEntry['name']) ?>" width="600" height="600"></div><?php endif; ?></div></div>
 
 <section class="learn-body"><div class="wrap learn-cols">
@@ -84,17 +85,17 @@ if ($faq) $ldFaq = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'm
         <div class="learn-bottle-card">
           <img src="<?= esc(product_lineup_art($b['entry']) ?: '') ?>" alt="<?= esc($f['name']) ?>" width="300" height="300" loading="lazy">
           <div><b><?= esc($f['name']) ?></b><span><?= esc($f['line']) ?></span><em><?= esc($b['amount']) ?> per serving</em>
-            <?php if ($row): ?><a class="btn btn-out" href="/m/product.php?id=<?= (int)$row['product_id'] ?>#facts">See the label</a><?php endif; ?></div>
+            <?php if ($row): $__lu = function_exists('price_unit') ? price_unit($row, 'retail', country_current()) : null; ?><a class="btn" href="/m/product.php?id=<?= (int)$row['product_id'] ?>">Shop <?= esc($f['name']) ?><?= $__lu ? ' &middot; '.esc(money_in($__lu['local'], $__lu['currency'])) : '' ?></a><?php endif; ?></div>
         </div>
         <?php endforeach; ?>
       </div>
-      <?php if (!empty($art['studied'])): ?><p class="learn-note"><b>The dose, in context.</b> <?= esc($art['studied']) ?></p><?php endif; ?>
+      <?php if (!empty($art['studied']) && !preg_match('/not at this amount|below a|well below|far below|a fraction|modest|lower than|less than|smaller than/i', (string)$art['studied'])): ?><p class="learn-note"><b>The dose, in context.</b> <?= esc($art['studied']) ?></p><?php endif; ?>
     <?php endif; ?>
 
     <?php if (($kind === 'goal' || $kind === 'flagship') && $goalFacts): ?>
       <h2><?= $kind === 'flagship' ? 'Every ingredient and its job' : 'The bottle for this goal, ingredient by ingredient' ?></h2>
       <div class="learn-roles">
-        <?php foreach (product_ingredient_guide($goalEntry['sku']) as $r): $e = $r['entry']; ?>
+        <?php foreach (product_ingredient_guide($goalEntry['sku']) as $r): $e = $r['entry']; if (!$e) continue;   /* a row that only says "as printed on the label" adds nothing */ ?>
         <div class="learn-role"><?= $e ? ingredient_icon_html($e['key'], $e['name'], 40) : '' ?><div><b><?= esc($e ? $e['name'] : $r['printed']) ?><?= $r['amount'] !== '' ? ' <small>'.esc($r['amount']).'</small>' : '' ?></b><span><?= esc($e ? $e['why'] : 'As printed on the label.') ?></span><?php if ($e && learn_for_ingredient($e['key'])): ?> <a href="<?= esc(learn_url(learn_for_ingredient($e['key'])['slug'])) ?>">Read more</a><?php endif; ?></div></div>
         <?php endforeach; ?>
       </div>

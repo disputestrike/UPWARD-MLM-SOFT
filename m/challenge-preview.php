@@ -1,5 +1,6 @@
 <?php
 $PTITLE = 'Inside the Upward Challenge';
+$PROBOTS = 'noindex,follow';   /* a walk-through with sample data, not a page to rank */
 $PDESC = 'Preview every part of the Upward challenge experience before creating a free Challenge Pass.';
 $ACTIVE = 'challenges';
 $EXTRA_CSS = '/m/inc/challenge.css?v=2';

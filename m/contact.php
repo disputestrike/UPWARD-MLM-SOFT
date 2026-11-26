@@ -33,7 +33,7 @@ if (!(function_exists('mlm_shown') && mlm_shown())) unset($topics['partner']);  
 /* A link can open the form with its topic chosen: "Ask to join" on the Brand Partner page uses ?topic=partner. */
 if ($result === null && is_string($_GET['topic'] ?? null) && isset($topics[$_GET['topic']])) $values['topic'] = $_GET['topic'];
 ?>
-<div class="pagehead<?= people_photo('contact') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Contact</div><h1>We answer our own email.</h1><p class="pagehead-lead">Write to us about an order<?= (function_exists('mlm_shown') && mlm_shown()) ? ', a bottle, or the Brand Partner program' : ' or a bottle' ?>. A person replies within one business day, Monday to Friday.</p></div><?= people_photo_html('contact', 'A member of the Upward support team on a call') ?></div></div>
+<div class="pagehead<?= people_photo('contact') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Contact</div><h1>Talk to a real person.</h1><p class="pagehead-lead">Write to us about an order<?= (function_exists('mlm_shown') && mlm_shown()) ? ', a bottle, or the Brand Partner program' : ' or a bottle' ?>. A person replies within one business day, Monday to Friday.</p></div><?= people_photo_html('contact', 'A member of the Upward support team on a call') ?></div></div>
 <section><div class="wrap contact-grid">
   <aside class="contact-card">
     <h2>Upward support</h2>

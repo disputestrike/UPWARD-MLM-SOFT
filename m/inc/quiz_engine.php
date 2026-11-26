@@ -47,13 +47,13 @@ function quiz_questions(){
   return [
     ['key' => 'goal',      'q' => 'What is bothering you most right now?',            'help' => 'Pick the one that matters most today. One bottle is built for each.', 'options' => $problems, 'cols' => 'grid'],
     ['key' => 'detail',    'q' => 'When do you notice it most?',                      'help' => 'This decides which guide and which bottle we show.', 'branch' => true, 'cols' => '2'],
-    ['key' => 'outcome',   'q' => 'In 30 days, what would make you say it worked?',   'help' => 'Honest is the whole point.', 'cols' => '2', 'options' => [
+    ['key' => 'outcome',   'q' => 'In 30 days, what would make you say it worked?',   'help' => 'There are no wrong answers.', 'cols' => '2', 'options' => [
         'steadier' => ['t' => 'Steadier energy through the day', 'd' => ''],
         'routine'  => ['t' => 'A routine I actually stick to', 'd' => ''],
         'myself'   => ['t' => 'Feeling more like myself', 'd' => ''],
         'covered'  => ['t' => 'Peace of mind that the basics are covered', 'd' => ''],
     ]],
-    ['key' => 'tried',     'q' => 'What have you tried so far?',                      'help' => 'We support a plan; we never replace one.', 'cols' => '2', 'options' => [
+    ['key' => 'tried',     'q' => 'What have you tried so far?',                      'help' => 'Pick everything that applies.', 'cols' => '2', 'options' => [
         'nothing'  => ['t' => 'Nothing yet', 'd' => 'This is the first step.'],
         'store'    => ['t' => 'Store-brand supplements', 'd' => 'They did not stick.'],
         'lifestyle'=> ['t' => 'Diet and exercise', 'd' => 'Doing the work already.'],
@@ -206,7 +206,7 @@ function quiz_objection_answer($objection, array $rec){
          "the amounts the published research used" */
       $printed = (function_exists('facts_has_blend') && facts_has_blend($rec['facts'] ?? null))
         ? ($doses !== '' ? $name.' prints '.$doses.' on its label, and the ingredient guide links to the studies.' : 'The ingredient guide links to the studies.')
-        : ($doses !== '' ? $name.' prints '.$doses.': ' : '').'the amounts the published research used, and the ingredient guide links to the studies.';
+        : ($doses !== '' ? $name.' prints '.$doses.': ' : '').'each ingredient is listed with its own amount, and the ingredient guide explains each one.';
       return ['You said you were not sure it works.', 'Read the back, not the front. '.$printed.($rec['money_back'] !== '' ? ' Try it for the full '.$rec['money_back'].' window; not feeling it, you get your money back.' : '')];
     case 'price':
       return ['You said the price stopped you.', ($perDay !== '' ? $name.' works out at '.$perDay.'. ' : '').($rec['saving'] !== '' ? $rec['saving'].' ' : '').'One bottle does one job, so you buy only the job you need.'];

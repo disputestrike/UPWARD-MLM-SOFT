@@ -1,5 +1,6 @@
 <?php
-$PTITLE = 'Upward Partners';
+$PTITLE = 'Become an Upward partner';
+$PDESC = 'Love Upward? Apply to the Upward partner program and share the supplements you already take.';
 require_once __DIR__.'/inc/auth.php';
 public_storefront_guard();
 require_once __DIR__.'/inc/commission.php';
@@ -21,7 +22,7 @@ require_once __DIR__.'/inc/header.php';
       <p class="lead" style="max-width:44rem">Your referral code is active under partner terms <?= esc($profile['terms_version']) ?> and disclosure rules <?= esc($profile['disclosure_version']) ?>. The configured rate is <?= esc($rate) ?>% of eligible order subtotal.</p>
       <div class="reflink" style="max-width:34rem;margin-top:1rem"><input id="refLink" value="<?= esc($link) ?>" readonly><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('refLink').value);this.textContent='Copied';">Copy link</button></div>
     <?php else: ?>
-      <h1>Partner access is approval-only.</h1>
+      <h1>Love Upward? Apply to become a partner.</h1>
       <p class="lead" style="max-width:44rem">Creating a customer account does not create a commission entitlement. Partner links become active only after application review, acceptance of the current terms and disclosure policy, and written approval by Upward.</p>
       <div class="cta2" style="margin-top:1rem">
         <?php if (!$user): ?><a class="btn btn-out" href="/m/login.php?next=%2Fm%2Frefer.php">Sign in</a>

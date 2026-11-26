@@ -2,6 +2,8 @@
 
 **Six products, all from Shandong Health, all 60 capsules, one price.**
 
+> **Prices changed on 2026-11-26** (migration `20261126_050`): retail is **$39.99** for the six launch bottles, MaxDetox $34.99, OnFire and Thrive $49.99 (member price $40.00 each). No product is above $49.99. Member price ($25.00) and PV/BV for the six are unchanged. Every US order ships free. The older figures further down this page are kept as the record of the launch plan.
+
 | Product | Owns one outcome | SKU |
 |---|---|---|
 | PressBalance | Healthy blood pressure and vascular tone | `UPW-PRESSBALANCE-60` |
@@ -28,8 +30,8 @@ Test: `tests/launch_catalogue_integration_test.php`.
 
 | How it is bought | Per bottle | Nigeria at ₦1,500 sales rate |
 |---|---:|---:|
-| Customer, one-off (retail) | **$30.00** | ₦45,000 |
-| Customer on Smartship, 10% off retail | $27.00 | ₦40,500 |
+| Customer, one-off (retail) | **$39.99** | ₦59,985 |
+| Customer on Smartship, 10% off retail | $35.99 | ₦53,987 |
 | Brand Partner, placed for them (member) | **$25.00** | ₦37,500 |
 | Brand Partner, own order online, 5% off | $23.75 | ₦35,625 |
 | Brand Partner on Smartship, 10% off | $22.50 | ₦33,750 |
@@ -38,7 +40,7 @@ Every bottle carries **25 PV / 25 BV**, however it is bought. Commission is paid
 country commission rate (Nigeria ₦1,000 per $1), so one bottle is ₦25,000 of commission
 volume in Nigeria.
 
-In the database: `price` and `rp` = $30.00 retail, `dp` and `wholesale_price` = $25.00
+In the database: `price` and `rp` = $39.99 retail, `dp` and `wholesale_price` = $25.00
 member, `points` = `bv` = 25.
 
 **What the software does today:** the storefront sells everyone at `price` ($30) and prints

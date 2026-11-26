@@ -84,6 +84,9 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?= render_summary($p['product_id']) ?>
       <div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php $__cnt = product_lineup_count(product_lineup_entry($p)); if ($__cnt !== ''): ?><span><?= esc($__cnt) ?></span><?php endif; ?></div>
       <div class="price"><?= esc($priceText) ?><?php if ($memberPricing): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
+      <?php /* next to the price: what the owner confirms of every bottle (third-party lab tested, 2026-11-26), and free delivery where every zone is free */
+      $__shipFree = function_exists('shipping_always_free') && shipping_always_free((string)($shopCountry['country_code'] ?? '')); ?>
+      <p class="pd-proof"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Third-party lab tested</span><?php if ($__shipFree): ?><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Free shipping</span><?php endif; ?></p>
       <?php $__sku0 = facts_sku($p); $__ppd = (!$isPack && $__sku0 !== '') ? price_per_day((float)$unit['local'], supplement_facts($__sku0), (string)$unit['currency']) : '';
       if ($__ppd !== ''): ?><p class="pd-perday"><b><?= esc($__ppd) ?></b> at <?= esc(strtolower((string)supplement_facts($__sku0)['serving'])) ?> a day</p><?php endif; ?>
       <?php if ($program): ?><p class="pd-perday"><b>A program of up to <?= (int)$program['max_days'] ?> days</b><?= $program['wait'] !== '' ? ', then at least '.esc($program['wait']).' before repeating' : '' ?></p><?php endif; ?>
@@ -177,7 +180,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?php $__mbl = money_back_line(); $__labs = lab_reports_published((string)($p['sku'] ?? '')); $__ck = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>'; ?>
       <ul class="pd-assure">
         <?php if ($__mbl !== ''): ?><li><?= $__ck ?><span><b><?= esc(ucfirst($__mbl)) ?> on every product,</b> counted from delivery. Not right for you? We refund the product. <a href="/m/legal.php?doc=returns">Details</a></span></li><?php endif; ?>
-        <?php if (($__fsl = free_shipping_line($__shopCountry)) !== ''): ?><li><?= $__ck ?><span><b><?= esc($__fsl) ?>,</b> after savings and codes.</span></li><?php endif; ?>
+        <?php if (($__fsl = free_shipping_line($__shopCountry)) !== ''): ?><li><?= $__ck ?><span><b><?= esc($__fsl) ?><?= strpos($__fsl, 'every order') !== false ? '.</b>' : ',</b> after savings and codes.' ?></span></li><?php endif; ?>
         <li><?= $__ck ?><span><?= $__facts ? '<a href="#facts">The Supplement Facts panel, every ingredient and the warnings</a> are on this page, before you buy.' : ($isPack ? 'Every bottle in the pack has its Supplement Facts, directions and warnings on its own page.' : 'Ingredients, doses, directions and warnings are on this page, before you buy.') ?></span></li>
         <?php if ($__labs): ?><li><?= $__ck ?><span><a href="/m/quality.php">Independent lab report<?= count($__labs) > 1 ? 's' : '' ?> for this product</a></span></li><?php endif; ?>
       </ul>
@@ -214,6 +217,8 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 </div></section>
 <?php endif; ?>
 
+<?php if ($__facts && !$isPack) echo research_html($__sku, (string)$p['product_name']);   /* published human studies on the highlighted ingredients */ ?>
+
 <?php $infoArt = product_lineup_art(product_lineup_entry($p), 'info'); if ($infoArt !== ''): ?>
 <section class="mk-infosheet" aria-labelledby="info-h"><div class="wrap">
   <h2 id="info-h">Product details</h2>
@@ -230,7 +235,7 @@ if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exis
   <div class="sec-head"><p class="sub">What to expect</p><h2 class="h2" id="expect-h">Give it thirty days. Here is how they usually go.</h2></div>
   <ol class="expect-steps">
     <li><em>Days 1 to 7</em><b>The habit forms.</b><span>Take <?= esc(strtolower((string)$__facts['serving'])) ?> with the same meal each day. Nothing to feel yet; the amounts are building up.</span></li>
-    <li><em>Weeks 2 to 4</em><b><?= esc($__po2['outcome'] !== '' ? $__po2['outcome'] : (string)$__facts['line']) ?><sup>&dagger;</sup></b><span>This is the window the studies measured in. Keep the serving steady and write down the one number you are watching.</span></li>
+    <li><em>Weeks 2 to 4</em><b><?= esc($__po2['outcome'] !== '' ? $__po2['outcome'] : (string)$__facts['line']) ?><sup>&dagger;</sup></b><span><?php $__rw = function_exists('product_research_window') ? product_research_window($__sku) : ''; ?><?= $__rw !== '' ? 'The ingredient studies listed above ran for up to '.esc($__rw).', so give it time.' : 'Published ingredient studies usually run for weeks, not days.' ?> Keep the serving steady and write down the one number you are watching.</span></li>
     <li><em>Day 30</em><b>Judge it by the number, not the mood.</b><span><?= $__mbl2 !== '' ? 'Not feeling it? Email us inside the '.esc($__mbl2).' window and we refund the bottle.' : 'Then decide for yourself.' ?></span></li>
   </ol>
   <?php endif; ?>
@@ -245,6 +250,8 @@ if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exis
       <tr><td>Every ingredient with its amount</td><td class="y">Printed, line by line</td><td>Often a proprietary blend</td></tr>
       <?php endif; ?>
       <?php if ($__hl2 && $__hlA2 !== ''): ?><tr><td><?= esc(trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$__hl2[0]['name']))) ?></td><td class="y"><?= esc($__hlA2) ?> per serving</td><td>&ldquo;With <?= esc(strtolower(trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$__hl2[0]['name'])))) ?>&rdquo;, amount not stated</td></tr><?php endif; ?>
+      <tr><td>Third-party lab tested</td><td class="y">Yes</td><td>Varies</td></tr>
+      <?php if (!empty($__shipFree)): ?><tr><td>Delivery</td><td class="y">Free on every order</td><td>Often added at checkout</td></tr><?php endif; ?>
       <tr><td>The Supplement Facts panel</td><td class="y">On this page, before you pay</td><td>On the box, after it arrives</td></tr>
       <tr><td>A guide for every ingredient</td><td class="y">What it is, what the studies used, who should ask a doctor first</td><td>Rarely</td></tr>
       <?php if (money_back_days() > 0): ?><tr><td>Money-back guarantee</td><td class="y"><?= (int)money_back_days() ?> days, no return needed unless we ask</td><td>Varies</td></tr><?php endif; ?>

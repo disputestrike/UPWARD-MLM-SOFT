@@ -53,7 +53,11 @@ ss_check('an approval reference is stored without markup characters', strpos(ops
 ops_save($db, 'CLAIMS_APPROVAL_REF', 'OWNER-APPROVED-2026-10-11', 'switch-test', 'restore');
 
 /* ---------- delivery zones ---------- */
-ss_sql($db, "UPDATE m_shipping_zones SET active=1,per_extra_unit_local=0"); shipping_zones_for('US', true); shipping_zones_for('NG', true);
+ss_sql($db, "UPDATE m_shipping_zones SET active=1,per_extra_unit_local=0");
+shipping_zones_for('US', true);
+ss_check('as shipped, every US order is delivered free and every page says so', shipping_always_free('US') && !shipping_always_free('NG') && free_shipping_line(country_get('US')) === 'Free shipping on every order' && shipping_for_destination(country_get('US'), 39.99, 1, [])['estimated'] === false);
+require_once __DIR__.'/support_us_zone_prices.php'; test_us_zone_prices($db);   /* the rest of this test prices zones that charge */
+ shipping_zones_for('US', true); shipping_zones_for('NG', true);
 ss_check('the United States and Nigeria start with delivery zones', (int)$db->query("SELECT COUNT(*) FROM m_shipping_zones WHERE country_code='US' AND active=1")->fetch_row()[0] === 6 && (int)$db->query("SELECT COUNT(*) FROM m_shipping_zones WHERE country_code='NG' AND active=1")->fetch_row()[0] === 5);
 ss_check('delivery is ready (so checkout can open) without the server shipping rate', shipping_zones_exist() && shipping_config_ready());
 ss_check('US states read as codes from codes and names', shipping_us_state_code('Texas') === 'TX' && shipping_us_state_code(' tx ') === 'TX' && shipping_us_state_code('Narnia') === '' && shipping_state_key('NG', 'FCT') === 'federal capital territory');

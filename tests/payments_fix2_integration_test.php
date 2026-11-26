@@ -578,6 +578,7 @@ fx2_check('147: a Dallas ZIP typed with Hawaii or California does not get the Da
 fx2_check('147: with no state chosen yet the ZIP still gives the estimate', shipping_zone_matches($dallas, ['state'=>'', 'zip'=>'75201'], 'US'));
 $zonesBefore = []; $__z = $db->query('SELECT id,active FROM m_shipping_zones'); while ($__z && ($__row = $__z->fetch_assoc())) $zonesBefore[(int)$__row['id']] = (int)$__row['active'];
 fx2_sql($db, 'UPDATE m_shipping_zones SET active=1');
+require_once __DIR__.'/support_us_zone_prices.php'; test_us_zone_prices($db);   /* this test compares zones that charge different amounts */
 $usCountry = country_get('US');
 $tx = shipping_for_destination($usCountry, 30.0, 1, ['state'=>'TX', 'zip'=>'75201', 'city'=>'Dallas']);
 $hi = shipping_for_destination($usCountry, 30.0, 1, ['state'=>'HI', 'zip'=>'75201', 'city'=>'Honolulu']);

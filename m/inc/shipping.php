@@ -192,11 +192,23 @@ function shipping_for_destination(array $country, float $net, int $units, array 
     $hasDest = trim((string)($dest['state'] ?? '')) !== '' || trim((string)($dest['zip'] ?? '')) !== '' || trim((string)($dest['city'] ?? '')) !== '';
     $exact = false;
     $zone = shipping_zone_for($cc, $dest, $exact);
+    /* every zone delivers free: the price is known before any address is given */
+    if (shipping_always_free($cc) && !$hasDest) return ['amount' => 0.0, 'zone' => '', 'estimated' => false, 'unmatched' => false, 'eta' => '', 'free_over' => 0.0];
     if (!$zone) return ['amount' => 0.0, 'zone' => '', 'estimated' => !$hasDest, 'unmatched' => $hasDest, 'free_over' => 0.0];
     /* an estimate only until the state is known: with a state chosen, the "rest of the country" price is that
        address's price, not a guess (go-live audit 2026-11-12, #138) */
     $stateGiven = trim((string)($dest['state'] ?? '')) !== '';
     return ['amount' => shipping_zone_price($zone, $net, $units), 'zone' => (string)$zone['name'], 'estimated' => !$hasDest || (!$exact && !$stateGiven), 'unmatched' => false, 'eta' => (string)$zone['eta_text'], 'free_over' => max(0.0, (float)$zone['free_over_local'])];
+}
+
+/* True when every delivery zone of the country charges nothing: "free shipping on every order". Pages then print that
+   line instead of a threshold, and the bag never calls delivery an estimate (there is nothing left to price). */
+function shipping_always_free(string $countryCode): bool
+{
+    $zones = shipping_zones_for($countryCode);
+    if (!$zones) return false;
+    foreach ($zones as $z) if ((float)$z['rate_local'] > 0 || (float)$z['per_extra_unit_local'] > 0) return false;
+    return true;
 }
 
 /* The lowest "free over" value among a country's zones, for the "Free shipping over ..." line. null when none. */

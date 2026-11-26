@@ -239,6 +239,7 @@ function pricing_free_shipping_threshold(array $country): ?float
 function free_shipping_line(?array $country = null): string
 {
     $country = $country ?: country_current();
+    if (function_exists('shipping_always_free') && shipping_always_free((string)($country['country_code'] ?? ''))) return 'Free shipping on every order';
     $over = pricing_free_shipping_threshold($country);
     if ($over === null || $over <= 0) return '';
     return 'Free shipping on orders of '.money_in((float)$over, (string)$country['currency']).' or more';

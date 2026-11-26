@@ -251,8 +251,11 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
   function getC(n){return (document.cookie.match('(^|;)\\s*'+n+'\\s*=\\s*([^;]+)')||[])[2];}
   function setC(n,v){document.cookie=n+'='+v+';path=/;max-age=31536000;samesite=lax';}
   var bar=document.getElementById('cookieBar');
+  /* --ck-h is the notice's height while it is open (0 when closed): on a phone the buy bar and the chat button sit on top of it (upward.css) */
+  function ckH(){ if(bar) document.documentElement.style.setProperty('--ck-h',(bar.hidden?0:bar.offsetHeight)+'px'); }
   if(bar && !getC('upw_consent')) bar.hidden=false;
-  function done(v){ setC('upw_consent',v); if(bar) bar.hidden=true; if(v==='accepted') location.reload(); }
+  ckH(); window.addEventListener('resize',ckH);
+  function done(v){ setC('upw_consent',v); if(bar) bar.hidden=true; ckH(); if(v==='accepted') location.reload(); }
   var a=document.getElementById('ckAccept'), d=document.getElementById('ckDecline');
   if(a) a.onclick=function(){done('accepted');};
   if(d) d.onclick=function(){done('declined');};

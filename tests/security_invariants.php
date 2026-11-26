@@ -11,7 +11,8 @@ function invariant($name, $condition) {
 }
 function contents($root, $path) {
   $value = @file_get_contents($root.'/'.$path);
-  return $value === false ? '' : $value;
+  /* A Windows checkout (core.autocrlf) holds CRLF; the patterns below are written for LF. */
+  return $value === false ? '' : str_replace("\r\n", "\n", $value);
 }
 
 $docker = contents($root, 'Dockerfile');

@@ -5,7 +5,8 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 if (!function_exists('esc')) { function esc($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); } }
 /* Load only the two functions under test from lib.php (the file itself needs a request and a database). */
-$src = (string)file_get_contents($root.'/m/inc/lib.php');
+/* A Windows checkout (core.autocrlf) holds CRLF, which would put a carriage return inside the functions' own string literals. */
+$src = str_replace("\r\n", "\n", (string)file_get_contents($root.'/m/inc/lib.php'));
 foreach (['product_description_html', 'product_summary'] as $fn) {
     if (!preg_match('/^function '.$fn.'\(.*?^}/ms', $src, $m)) { echo "FAIL - could not find {$fn}\n"; exit(1); }
     eval($m[0]);

@@ -7,6 +7,11 @@ function check($name, $cond){ global $FAILS; echo ($cond ? "PASS" : "FAIL")." â€
 
 /* tax_rate_for lives in m/inc/orders.php but pulls lib.php (session/db side effects are
    guarded for CLI). Define minimal esc() shim if lib fails to load in bare CI. */
+/* Keep these tests off the database wherever they run. Inside the local Docker stack a database is
+   attached, and the switches saved in it (Admin > Switches) would answer instead of the environment
+   variables set below. An address nothing listens on makes db() return null at once, as in CI. */
+foreach (['DB_URL', 'MYSQL_URL', 'DATABASE_URL'] as $dbUrlVar) putenv($dbUrlVar);
+putenv('DB_HOST=127.0.0.1'); putenv('DB_PORT=1');
 require_once __DIR__.'/../m/inc/orders.php';
 
 putenv('TAX_STATE'); putenv('TAX_RATE');

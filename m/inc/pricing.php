@@ -123,12 +123,34 @@ function pricing_product_bv(array $product): float
 /* ---------- prices ---------- */
 
 /* One unit of $product on $channel in $country (the shopper's country when null). */
+/* The price a country is sold at when it differs from the catalogue's: ['retail_usd'=>?float,'member_usd'=>?float] in
+   US dollars (converted at the country's sales rate like any other price), or null when the country has none. */
+function pricing_country_price(int $productId, string $countryCode, bool $refresh = false): ?array
+{
+    static $all = null;
+    if ($all === null || $refresh) {
+        $all = [];
+        $db = function_exists('db') ? db() : null;
+        $res = $db ? @$db->query('SELECT product_id,country_code,retail_usd,member_usd FROM m_product_country_prices') : false;   /* false before the migration has run */
+        while ($res && ($row = $res->fetch_assoc())) {
+            $all[(int)$row['product_id'].':'.strtoupper((string)$row['country_code'])] = [
+                'retail_usd' => $row['retail_usd'] !== null && (float)$row['retail_usd'] > 0 ? (float)$row['retail_usd'] : null,
+                'member_usd' => $row['member_usd'] !== null && (float)$row['member_usd'] > 0 ? (float)$row['member_usd'] : null,
+            ];
+        }
+    }
+    return $all[$productId.':'.strtoupper($countryCode)] ?? null;
+}
+
 function price_unit(array $product, string $channel, ?array $country = null): array
 {
     $country = $country ?: country_current();
     if (!in_array($channel, pricing_channels(), true)) $channel = 'retail';
-    $retailBase = pricing_retail_member_price_allowed() ? pricing_product_member_usd($product) : pricing_product_retail_usd($product);
-    $member = pricing_product_member_usd($product);
+    /* a country can be priced from its own dollar prices (m_product_country_prices); points and BV never change */
+    $own = pricing_country_price((int)($product['product_id'] ?? 0), (string)($country['country_code'] ?? ''));
+    $member = ($own && $own['member_usd'] !== null) ? (float)$own['member_usd'] : pricing_product_member_usd($product);
+    $retail = ($own && $own['retail_usd'] !== null) ? (float)$own['retail_usd'] : pricing_product_retail_usd($product);
+    $retailBase = pricing_retail_member_price_allowed() ? $member : $retail;
     switch ($channel) {
         case 'customer_smartship': $usd = $retailBase * (1 - pricing_discount_percent('customer_smartship') / 100); break;
         case 'member_placed':      $usd = $member; break;

@@ -57,6 +57,16 @@ ss_sql($db, "UPDATE m_shipping_zones SET active=1,per_extra_unit_local=0");
 shipping_zones_for('US', true);
 ss_check('as shipped, every US order is delivered free and every page says so', shipping_always_free('US') && !shipping_always_free('NG') && free_shipping_line(country_get('US')) === 'Free shipping on every order' && shipping_for_destination(country_get('US'), 39.99, 1, [])['estimated'] === false);
 require_once __DIR__.'/support_us_zone_prices.php'; test_us_zone_prices($db);   /* the rest of this test prices zones that charge */
+
+/* ---------- a price per country where it differs (m_product_country_prices) ---------- */
+$cpProduct = ['product_id' => 987654, 'price' => 39.99, 'dp' => 25.00, 'bv' => 25, 'points' => 25];
+ss_sql($db, "INSERT INTO m_product_country_prices (product_id,country_code,retail_usd,member_usd,updated_by) VALUES (987654,'NG',30.00,NULL,'test') ON DUPLICATE KEY UPDATE retail_usd=30.00, member_usd=NULL");
+pricing_country_price(0, '', true);
+$cpUs = price_unit($cpProduct, 'retail', country_get('US')); $cpNg = price_unit($cpProduct, 'retail', country_get('NG')); $cpNgMember = price_unit($cpProduct, 'member_placed', country_get('NG'));
+ss_check('a country with its own retail price is priced from it; the others use the catalogue price', abs($cpUs['usd'] - 39.99) < 0.001 && abs($cpNg['usd'] - 30.00) < 0.001);
+ss_check('a blank member price falls back to the catalogue member price, and the points never change', abs($cpNgMember['usd'] - 25.00) < 0.001 && (float)$cpNg['bv'] === (float)$cpUs['bv']);
+ss_sql($db, 'DELETE FROM m_product_country_prices WHERE product_id=987654');
+pricing_country_price(0, '', true);
  shipping_zones_for('US', true); shipping_zones_for('NG', true);
 ss_check('the United States and Nigeria start with delivery zones', (int)$db->query("SELECT COUNT(*) FROM m_shipping_zones WHERE country_code='US' AND active=1")->fetch_row()[0] === 6 && (int)$db->query("SELECT COUNT(*) FROM m_shipping_zones WHERE country_code='NG' AND active=1")->fetch_row()[0] === 5);
 ss_check('delivery is ready (so checkout can open) without the server shipping rate', shipping_zones_exist() && shipping_config_ready());

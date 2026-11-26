@@ -3,6 +3,10 @@
 **Six products, all from Shandong Health, all 60 capsules, one price.**
 
 > **Prices changed on 2026-11-26** (migration `20261126_050`): retail is **$39.99** for the six launch bottles, MaxDetox $34.99, OnFire and Thrive $49.99 (member price $40.00 each). No product is above $49.99. Member price ($25.00) and PV/BV for the six are unchanged. Every US order ships free. The older figures further down this page are kept as the record of the launch plan.
+>
+> **Nigeria keeps its earlier prices** (migration `20261126_051`, table `m_product_country_prices`): retail $30.00 for the six launch bottles, MaxDetox $35.78, OnFire $69.90 / member $45.25, Thrive $79.90 / member $55.23, converted at the sales rate.
+>
+> **Nine bottles are on sale**, not six: MaxDetox, OnFire and Thrive were brought back by migration `20261010_028` and `bin/launch-prepare.php` publishes all nine on deploy. The line below that calls them retired is out of date. Packs are created in Admin > Products.
 
 | Product | Owns one outcome | SKU |
 |---|---|---|

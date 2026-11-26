@@ -20,6 +20,7 @@ php tests/payout_file_test.php
 php tests/label_claims_test.php
 php tests/image_layout_test.php
 php tests/back_in_stock_test.php
+php tests/research_test.php
 
 if git grep -I -n \
   -e 'root@max05' \

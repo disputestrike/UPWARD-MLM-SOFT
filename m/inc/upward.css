@@ -1076,3 +1076,21 @@ p.pd-fda:not(#_),p.mk-fine:not(#_),p.quiz-disc:not(#_),p.disc:not(#_){max-width:
 .notify-err{margin:8px 0 0;color:#a3341f;font-size:.86rem;font-weight:600}
 .notify-done{margin:0;font-size:.95rem}
 @media(max-width:420px){.notify-row .btn{flex:1 1 100%}}
+
+/* Next to the product price: third-party lab tested, free shipping (m/product.php). */
+.pd-proof{display:flex;flex-wrap:wrap;gap:6px 16px;margin:-.2rem 0 .9rem;font-size:.9rem;font-weight:600;color:var(--forest,#2f5d46)}
+.pd-proof span{display:inline-flex;align-items:center;gap:6px}
+
+/* Product page: published human studies on the highlighted ingredients (research_html in m/inc/facts.php). */
+.pd-research{padding:56px 0;background:#fff}
+.pd-research-lead{max-width:720px;margin:0 0 24px;color:var(--muted,#5a625b)}
+.pd-research-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.pd-study{border:1px solid #dfe3de;border-radius:14px;padding:18px 18px 14px;background:#fafbf9}
+.pd-study h3{margin:0 0 10px;font-size:1.08rem}
+.pd-study dl{margin:0}
+.pd-study dl div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid #e6e9e5;font-size:.88rem}
+.pd-study dt{color:var(--gray,#6e776e)}
+.pd-study dd{margin:0;font-weight:600}
+.pd-study-ref{margin:10px 0 0;font-size:.8rem;color:var(--gray,#6e776e)}
+.pd-research-note{max-width:760px;margin:20px 0 0;font-size:.82rem;color:var(--gray,#6e776e)}
+@media(max-width:560px){.pd-research{padding:40px 0}.pd-study dl div{grid-template-columns:104px minmax(0,1fr)}}

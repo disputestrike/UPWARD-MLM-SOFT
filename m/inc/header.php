@@ -73,6 +73,8 @@ $__ogUrl = preg_match('~^https?://~i', $__ogPath) ? $__ogPath : $__scheme.'://'.
 @include_once __DIR__.'/partners.php'; $__amb = function_exists('partner_friend_discount_percent') ? partner_friend_discount_percent() : 0;
 $__countries = countries_all(true); $__shopCountry = country_current();
 $__freeShip = (storefront_enabled() && function_exists('pricing_free_shipping_threshold')) ? pricing_free_shipping_threshold($__shopCountry) : null;
+/* a country whose every zone delivers free has no threshold, and still gets the free-shipping line */
+if (storefront_enabled() && function_exists('shipping_always_free') && shipping_always_free((string)($__shopCountry['country_code'] ?? ''))) $__freeShip = true;
 $__acctHref = $businessPerson ? '/m/distributor.php' : ($ACTIVE==='business' ? '/m/business-login.php' : ($cu ? (storefront_enabled()?'/m/account.php':'/m/challenge.php') : (storefront_enabled()?'/m/login.php':'/m/challenge-access.php')));
 $__acctLabel = $businessPerson ? 'Business Center' : ($cu ? 'Hi, '.($cu['first_name'] ?: $cu['username']) : 'Sign in');
 $__packsOnSale = packs_on_sale();

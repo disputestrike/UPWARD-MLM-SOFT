@@ -77,13 +77,16 @@ function content_free_shipping_line(): string
 {
     if (!function_exists('shipping_free_from') || !function_exists('countries_all')) return '';
     $parts = [];
+    $always = [];
     foreach (countries_all(true) as $c) {
+        if (function_exists('shipping_always_free') && shipping_always_free((string)$c['country_code'])) { $always[] = $c['country_code'] === 'US' ? 'US' : (string)$c['name']; continue; }
         $free = shipping_free_from((string)$c['country_code']);
         if ($free === null && function_exists('pricing_free_shipping_threshold')) $free = pricing_free_shipping_threshold($c);
         if ($free !== null && $free > 0) $parts[] = ($c['country_code'] === 'US' ? 'US' : $c['name']).' orders of '.money_in((float)$free, (string)$c['currency']).' or more';
     }
-    if (!$parts) return '';
-    return esc(implode(' and ', $parts).' ship free. The amount is what you pay for the products after every saving and code, before delivery and tax.');
+    $lead = $always ? esc('Every '.implode(' and ', $always).' order ships free.') : '';
+    if (!$parts) return $lead;
+    return ($lead !== '' ? $lead.' ' : '').esc(implode(' and ', $parts).' ship free. The amount is what you pay for the products after every saving and code, before delivery and tax.');
 }
 /* Fill the company placeholders in stored (already sanitised) HTML. */
 function content_render(string $html): string

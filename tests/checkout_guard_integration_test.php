@@ -100,6 +100,7 @@ cg_sql($db, 'DELETE FROM m_checkout_submissions WHERE token_key IN ('.cg_q($db, 
    every zone back the way it found it when it ends. */
 $zonesBefore = []; $__z = $db->query('SELECT id,active FROM m_shipping_zones'); while ($__z && ($__row = $__z->fetch_assoc())) $zonesBefore[(int)$__row['id']] = (int)$__row['active'];
 cg_sql($db, 'UPDATE m_shipping_zones SET active=1');
+require_once __DIR__.'/support_us_zone_prices.php'; test_us_zone_prices($db);   /* this test compares zones that charge different amounts */
 $usRow = country_get('US'); $ngRow = country_get('NG');
 $settingBefore = [];
 foreach (['payments.paystack_enabled', 'payments.bank_transfer_enabled', 'payments.paystack_currencies'] as $key) $settingBefore[$key] = setting($key, null);

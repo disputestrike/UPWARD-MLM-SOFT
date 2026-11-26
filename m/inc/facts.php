@@ -314,3 +314,60 @@ function product_outcome(string $sku): array {
     return $p + ['promise' => '', 'outcome' => '', 'lead' => '', 'sku' => $sku];
 }
 function goal_line(string $goal): string { return (string)(outcomes_all()['goals'][$goal] ?? ''); }
+
+/* ---------- published research on the ingredients (database/seed/ingredient_studies.php) ----------
+   One human study per ingredient, each checked against its PubMed record. The page states what the study was (design,
+   people, daily amount, length, what was measured) next to the amount in the bottle, and links the record. It prints
+   no result and no claim: these are studies of single ingredients, not of the product, and the page says so. */
+function ingredient_studies_all(): array {
+    static $all = null;
+    if ($all === null) { $f = __DIR__.'/../../database/seed/ingredient_studies.php'; $all = is_file($f) ? (array)require $f : []; }
+    return $all;
+}
+function ingredient_study(string $key): ?array { $s = ingredient_studies_all()[$key] ?? null; return is_array($s) && !empty($s['pmid']) ? $s : null; }
+
+/* The studies for a product's highlighted ingredients, in label order: [['entry'=>guide entry,'amount'=>in the bottle,'study'=>record], ...] */
+function product_research(string $sku, int $max = 3): array {
+    $out = [];
+    foreach (product_highlights($sku, 6) as $entry) {
+        $study = ingredient_study((string)$entry['key']);
+        if (!$study) continue;
+        $out[] = ['entry' => $entry, 'amount' => ingredient_amount_in($sku, (string)$entry['key']), 'study' => $study];
+        if (count($out) >= $max) break;
+    }
+    return $out;
+}
+
+/* The longest-running study among a product's highlighted ingredients, as "12 weeks"; '' when there is none. */
+function product_research_window(string $sku): string {
+    $best = ''; $bestDays = 0;
+    foreach (product_research($sku, 6) as $r) {
+        $days = (int)($r['study']['days'] ?? 0);
+        if ($days > $bestDays && (string)($r['study']['duration'] ?? '') !== '') { $bestDays = $days; $best = (string)$r['study']['duration']; }
+    }
+    return $best;
+}
+
+function research_html(string $sku, string $productName): string {
+    $rows = product_research($sku);
+    if (!$rows) return '';
+    $e = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $h = '<section class="pd-research" aria-labelledby="research-h"><div class="wrap">'
+       . '<div class="sec-head"><p class="sub">The research</p><h2 class="h2" id="research-h">Published human studies on what is in '.$e($productName).'</h2></div>'
+       . '<p class="pd-research-lead">Each ingredient below has been studied in people. Here is what each study was, next to the amount in this bottle, with a link to the record on PubMed (U.S. National Library of Medicine).</p>'
+       . '<div class="pd-research-grid">';
+    foreach ($rows as $r) {
+        $s = $r['study']; $name = trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$r['entry']['name']));
+        $h .= '<article class="pd-study"><h3>'.$e($name).'</h3><dl>'
+            . '<div><dt>Kind of study</dt><dd>'.$e($s['design']).'</dd></div>'
+            . '<div><dt>Who took part</dt><dd>'.$e($s['participants']).'</dd></div>'
+            . '<div><dt>Amount studied</dt><dd>'.$e($s['dose']).'</dd></div>'
+            . ($r['amount'] !== '' ? '<div><dt>In this bottle</dt><dd>'.$e($r['amount']).' per serving</dd></div>' : '<div><dt>In this bottle</dt><dd>Part of a blend; the label gives the blend total</dd></div>')
+            . '<div><dt>How long</dt><dd>'.$e($s['duration']).'</dd></div>'
+            . '<div><dt>What was measured</dt><dd>'.$e($s['measured']).'</dd></div>'
+            . '</dl><p class="pd-study-ref">'.$e($s['journal']).', '.(int)$s['year'].'. <a href="https://pubmed.ncbi.nlm.nih.gov/'.(int)$s['pmid'].'/" rel="noopener nofollow" target="_blank">Read the study on PubMed</a></p></article>';
+    }
+    $h .= '</div><p class="pd-research-note">These are studies of single ingredients, not of '.$e($productName).' itself, and the amount studied can differ from the amount in the bottle; both are shown above. '
+        . 'They are listed so you can read the research yourself, not as a promise of any result.&dagger;</p></div></section>';
+    return $h;
+}

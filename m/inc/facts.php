@@ -232,20 +232,44 @@ function highlights_html(string $sku, int $max = 4): string {
         [$a, $in] = highlight_amount($sku, $entry['key']);
         $h .= '<div class="hl-card'.(!empty($entry['buzz']) ? ' is-buzz' : '').'">'.ingredient_card_picture_html($entry['key'], $entry['name'], 'hl-photo').'<div class="hl-top"><b>'.$e($entry['name']).'</b>'.($a !== '' ? '<span class="hl-amt">'.$e($a).'</span>' : '').'</div>';
         if ($in !== '') $h .= '<span class="hl-amt hl-in" style="white-space:normal">'.$e($in).'</span>';
-        if (!empty($entry['buzz'])) $h .= '<span class="hl-tag">People are asking about this</span>';
+        if (!empty($entry['buzz'])) $h .= '<span class="hl-tag">Popular</span>';
         $la = function_exists('learn_for_ingredient') ? learn_for_ingredient($entry['key']) : null;
-        $h .= '<p class="hl-what">'.$e($entry['what']).'</p><p class="hl-why">'.$e($entry['why']).'</p>'.($la ? '<a class="hl-more" href="'.$e(learn_url($la['slug'])).'">Read the full story <span aria-hidden="true">&rsaquo;</span></a>' : '').'</div>';
+        $__pn = (string)(supplement_facts($sku)['name'] ?? ''); $h .= '<p class="hl-what">'.$e(ingredient_text_for((string)$entry['what'], $__pn)).'</p><p class="hl-why">'.$e(ingredient_text_for((string)$entry['why'], $__pn)).'</p>'.($la ? '<a class="hl-more" href="'.$e(learn_url($la['slug'])).'">Read the full story <span aria-hidden="true">&rsaquo;</span></a>' : '').'</div>';
     }
     return $h.'</div>';
 }
 
+/* An ingredient's text as it reads on one product's page: the guide is shared by the whole line, so a sentence that
+   names a different Upward product ("PressBalance is standardised to...") is left out on every other product's page. */
+function ingredient_text_for(string $text, string $productName): string {
+    if ($text === '' || $productName === '') return $text;
+    $others = [];
+    foreach (facts_all() as $f) { $n = (string)($f['name'] ?? ''); if ($n !== '' && strcasecmp($n, $productName) !== 0) $others[] = preg_quote($n, '/'); }
+    if (!$others) return $text;
+    $keep = [];
+    foreach (preg_split('/(?<=[.!?])\s+/u', $text) ?: [$text] as $sentence) if (!preg_match('/\b('.implode('|', $others).')\b/i', $sentence)) $keep[] = $sentence;
+    return $keep ? implode(' ', $keep) : $text;
+}
+
+/* Is this guide question one a shopper-facing page should print? A question that names a medicine or a condition, or
+   that raises a use only to answer "we make no claim", reads as the very claim it denies, and it feeds the FAQ data
+   search engines read. The label's own caution is printed separately as "Can I take it with my medication?". */
+function faq_shopper_ok(string $q, string $a = ''): bool {
+    if (preg_match('/\b(metformin|statins?|warfarin|blood thinners?|insulin|prescri\w*|medicines?|medications?|drugs?)\b|\b(treat|treats|cure|cures|infections?|disease|diagnos\w*|heart failure|diabet\w*|hypertens\w*)\b|which monitor|hangover|whitening|hay.?fever/i', $q)) return false;
+    if (preg_match('/we make no (such )?claim/i', $a)) return false;
+    return true;
+}
+
 function ingredient_guide_html(string $sku): string {
     $rows = product_ingredient_guide($sku); if (!$rows) return '';
+    $productName = (string)(supplement_facts($sku)['name'] ?? '');
     $e = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
     $h = '<div class="ig">';
     foreach ($rows as $r) {
         $entry = $r['entry'];
-        $title = $entry ? $entry['name'] : $r['printed'];
+        if (!$entry) continue;   /* an ingredient with no guide entry is on the Supplement Facts panel beside this; a row that only says so adds nothing */
+        $entry['what'] = ingredient_text_for((string)$entry['what'], $productName); $entry['why'] = ingredient_text_for((string)$entry['why'], $productName);
+        $title = $entry['name'];
         $h .= '<details class="ig-item"><summary><span>'.$e($title).'</span>'.($r['amount'] !== '' ? '<em>'.$e($r['amount']).'</em>' : '').'</summary><div class="ig-body">';
         if ($entry) {
             if (strcasecmp($entry['name'], $r['printed']) !== 0) $h .= '<p class="ig-printed">On the label: '.$e($r['printed']).'</p>';
@@ -331,7 +355,7 @@ function product_research(string $sku, int $max = 3): array {
     $out = [];
     foreach (product_highlights($sku, 6) as $entry) {
         $study = ingredient_study((string)$entry['key']);
-        if (!$study) continue;
+        if (!$study || empty($study['match'])) continue;   /* only a study run at about the amount in the bottle is shown beside it */
         $out[] = ['entry' => $entry, 'amount' => ingredient_amount_in($sku, (string)$entry['key']), 'study' => $study];
         if (count($out) >= $max) break;
     }
@@ -368,6 +392,6 @@ function research_html(string $sku, string $productName): string {
             . '</dl><p class="pd-study-ref">'.$e($s['journal']).', '.(int)$s['year'].'. <a href="https://pubmed.ncbi.nlm.nih.gov/'.(int)$s['pmid'].'/" rel="noopener nofollow" target="_blank">Read the study on PubMed</a></p></article>';
     }
     $h .= '</div><p class="pd-research-note">These are studies of single ingredients, not of '.$e($productName).' itself, and the amount studied can differ from the amount in the bottle; both are shown above. '
-        . 'They are listed so you can read the research yourself, not as a promise of any result.&dagger;</p></div></section>';
+        . 'They are listed so you can read the research yourself.&dagger;</p></div></section>';
     return $h;
 }

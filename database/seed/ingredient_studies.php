@@ -15,13 +15,15 @@ declare(strict_types=1);
  *   - a study run in patients being treated for a condition (aged garlic, gymnema): a supplement page does not cite
  *     treatment research;
  *   - an ingredient with no human trial on PubMed (cascara sagrada).
- * 'days' is the study length in days, used only to pick the longest for the "what to expect" timeline.
+ * 'match' => true marks a study run at about the amount in the bottle. Only those are printed on a product page: a card
+ * that reads "600 mg studied, 200 mg in this bottle" argues against the bottle at the moment of buying. The others stay
+ * here as the record of what was checked. 'days' is the study length in days.
  */
 
 return [
   'nattokinase' => ['pmid' => 18971533, 'journal' => 'Hypertension Research', 'year' => 2008,
     'design' => 'Randomized, double-blind, placebo-controlled trial', 'participants' => '86 adults aged 20 to 80 with blood pressure above the ideal range, not on medication',
-    'dose' => '2,000 FU a day', 'duration' => '8 weeks', 'days' => 56, 'measured' => 'Blood pressure'],
+    'dose' => '2,000 FU a day', 'duration' => '8 weeks', 'days' => 56, 'measured' => 'Blood pressure', 'match' => true],
   'hibiscus' => ['pmid' => 20018807, 'journal' => 'The Journal of Nutrition', 'year' => 2010,
     'design' => 'Randomized, double-blind, placebo-controlled trial', 'participants' => '65 adults aged 30 to 70 with blood pressure above the ideal range, not on medication',
     'dose' => 'Three cups of brewed hibiscus tea a day (a tea, not an extract)', 'duration' => '6 weeks', 'days' => 42, 'measured' => 'Blood pressure'],
@@ -45,7 +47,7 @@ return [
     'dose' => '600 mg a day', 'duration' => '2 weeks', 'days' => 14, 'measured' => 'Testosterone and other reproductive hormones in blood'],
   'ashwagandha' => ['pmid' => 31517876, 'journal' => 'Medicine (Baltimore)', 'year' => 2019,
     'design' => 'Randomized, double-blind, placebo-controlled trial', 'participants' => '60 stressed but otherwise healthy adults',
-    'dose' => '240 mg of a standardized extract a day', 'duration' => '60 days', 'days' => 60, 'measured' => 'Self-rated stress scores and morning cortisol'],
+    'dose' => '240 mg of a standardized extract a day', 'duration' => '60 days', 'days' => 60, 'measured' => 'Self-rated stress scores and morning cortisol', 'match' => true],
   'maca' => ['pmid' => 12472620, 'journal' => 'Andrologia', 'year' => 2002,
     'design' => 'Randomized, double-blind, placebo-controlled trial', 'participants' => 'Healthy men aged 21 to 56',
     'dose' => '1,500 mg or 3,000 mg of gelatinized maca a day', 'duration' => '12 weeks', 'days' => 84, 'measured' => 'Self-reported sexual desire; testosterone in blood'],

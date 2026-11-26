@@ -3,6 +3,7 @@
    "Verified buyer" only when it was written through an order. Nothing appears here until a customer writes it. */
 $ACTIVE = 'reviews';
 $PTITLE = 'Customer reviews';
+if (function_exists('recent_reviews') ? !recent_reviews(1) : true) $PROBOTS = 'noindex,follow';   /* an empty reviews page is not worth a search result */
 $PDESC = 'What customers say about Upward supplements, in their own words. Only approved reviews from real customers appear here.';
 require_once __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/reviews.php';

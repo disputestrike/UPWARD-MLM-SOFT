@@ -319,7 +319,7 @@ HTML
 <li>Citrus bergamot polyphenolic fraction, 300 mg</li>
 <li>Coenzyme Q10, 100 mg</li>
 </ul>
-<p>Now compare each number with what the research used. You do not have to be a scientist; the amount a study used is usually in the first paragraph of its summary, and our ingredient pages quote it. A label whose numbers are a tenth of the studied amount is selling you the name of the ingredient, not the ingredient.</p>
+<p>Now compare each number with what the research used. You do not have to be a scientist; the amount a study used is usually in the first paragraph of its summary, and our ingredient pages quote it.</p>
 <h2>Check three: the blends</h2>
 <p>A "proprietary blend, 900 mg" line lists ingredients in descending order by weight and gives you one total. You cannot tell whether the first ingredient is 850 mg of the 900 or 300. Blends are legal and sometimes unavoidable in older formulas. Read them as a question, not a verdict: the rest of the panel tells you how the maker thinks.</p>
 <h2>Check four: the Daily Value column</h2>

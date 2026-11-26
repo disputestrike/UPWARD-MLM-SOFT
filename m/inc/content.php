@@ -86,7 +86,7 @@ function content_free_shipping_line(): string
     }
     $lead = $always ? esc('Every '.implode(' and ', $always).' order ships free.') : '';
     if (!$parts) return $lead;
-    return ($lead !== '' ? $lead.' ' : '').esc(implode(' and ', $parts).' ship free. The amount is what you pay for the products after every saving and code, before delivery and tax.');
+    return ($lead !== '' ? $lead.' ' : '').esc(implode(' and ', $parts).' ship free, counted after savings and codes.');
 }
 /* Fill the company placeholders in stored (already sanitised) HTML. */
 function content_render(string $html): string
@@ -1253,7 +1253,7 @@ HTML],
 <h2>Where we ship</h2>
 <p>We ship to the United States and Nigeria. The countries we deliver to are listed at checkout; prices are shown in your own currency before you pay.</p>
 <h2>What delivery costs</h2>
-<p>Delivery is priced from your address (state, ZIP code or city) and shown in your bag and at checkout before you pay. {{free_shipping_line}}</p>
+<p>{{free_shipping_line}} Where delivery is charged, it is priced from your address (state, ZIP code or city) and shown in your bag and at checkout before you pay.</p>
 <h2>When it arrives</h2>
 <p>Orders are packed within 2 business days. Delivery usually takes 3 to 7 business days in the United States and 5 to 10 business days in Nigeria; your checkout shows the estimate for your zone. We email a tracking number as soon as the parcel ships, and you can follow every order from <a href="/m/account.php">your account</a>.</p>
 <h2>Collecting instead of delivery</h2>

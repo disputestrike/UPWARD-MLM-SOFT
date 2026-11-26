@@ -5,6 +5,7 @@ require_once __DIR__.'/inc/content.php';
 $ACTIVE='story';
 $story = content_page('our-story');
 $PTITLE = $story ? $story['title'] : 'Our Story';
+$PDESC = 'Upward is an American wellness company in Irving, Texas: one job per bottle, every ingredient on the label, third-party lab tested.';
 require_once __DIR__.'/inc/header.php';
 if ($story): ?>
 <div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1><?= esc($story['title']) ?></h1></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
@@ -18,7 +19,7 @@ if ($story): ?>
   $__founder = content_page('founder-note');
 ?>
 <div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1>One bottle for the thing you're actually worried about.</h1>
-  <p class="pagehead-lead">Upward is an American wellness company in Irving, Texas. One job per bottle, every ingredient named on the label, and the people who share it paid for it.</p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
+  <p class="pagehead-lead">Upward is an American wellness company in Irving, Texas. One job per bottle, every ingredient named on the label.</p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
 
 <section><div class="wrap story-wrap">
   <p class="eyebrow">Why we exist</p>
@@ -32,8 +33,8 @@ if ($story): ?>
   <h2 class="h2">Make the right bottle easy to find, easy to trust and easy to keep taking.</h2>
   <div class="story-cols">
     <div class="story-col"><h3>Easy to find</h3><p>Tell us what is bothering you. Sixty seconds later you have the one bottle built for it, the printed dose, and the guide to read.</p></div>
-    <div class="story-col"><h3>Easy to trust</h3><p>The label is the proof. Every ingredient is on it, the Supplement Facts are on every product page, and the batch reports go on the Quality page as each is released.</p></div>
-    <div class="story-col"><h3>Easy to keep taking</h3><p>One serving a day, a reminder before each delivery, pause or cancel in one tap, and <?= money_back_days() > 0 ? (int)money_back_days().' days to feel it or your money back' : 'your money back if it is not for you' ?>.</p></div>
+    <div class="story-col"><h3>Easy to trust</h3><p>Every ingredient is on the label, the Supplement Facts are on every product page, and every bottle is third-party lab tested.</p></div>
+    <div class="story-col"><h3>Easy to keep taking</h3><p>One serving a day, and <?= money_back_days() > 0 ? (int)money_back_days().' days to feel it or your money back' : 'your money back if it is not for you' ?>.</p></div>
   </div>
 </div></section>
 
@@ -41,31 +42,30 @@ if ($story): ?>
   <p class="eyebrow">What we believe</p>
   <h2 class="h2">Six things we will not bend on.</h2>
   <ol class="story-values">
-    <li><b>If it is not on the label, it is not in the ad.</b> The amount we print is the amount we say. No "proprietary blend" where it matters, no claim the label does not carry.</li>
+    <li><b>If it is not on the label, it is not in the ad.</b> The amount we print is the amount we say. Every claim we make is one the label carries.</li>
     <li><b>One bottle, one job.</b> One focused formula that does its job, built around clinically studied ingredients, instead of a stack that does a little of everything.</li>
     <li><b>Proof before promise.</b> The amounts the research used, the study links on every ingredient page, the lab report when it is published, and the guarantee underneath.</li>
     <li><b>Feel it, or we refund it.</b> <?= money_back_line() !== '' ? esc(ucfirst(money_back_line())) : 'A money-back guarantee' ?> on every product, counted from delivery.</li>
-    <?php if (function_exists('mlm_shown') && mlm_shown()): ?><li><b>People, not celebrities.</b> The people who recommend Upward take it themselves and earn when they share it. Their terms are published, and so is the income disclosure.</li><?php else: ?><li><b>People, not celebrities.</b> Upward is recommended by people who take it themselves, not by paid celebrities.</li><?php endif; ?>
-    <li><b>One standard, every country.</b> The same bottle, the same label and the same price in your own currency, wherever you are.</li>
+    <?php if (function_exists('mlm_shown') && mlm_shown()): ?><li><b>Recommended by people who take it.</b> The people who recommend Upward take it themselves and earn when they share it. Their terms are published, and so is the income disclosure.</li><?php else: ?><li><b>Recommended by people who take it.</b> Upward grows by word of mouth, from people who use it themselves.</li><?php endif; ?>
+    <li><b>One standard, every country.</b> The same bottle and the same label, wherever you are.</li>
   </ol>
 </div></section>
 
 <section class="story-band story-band-light" id="made"><div class="wrap">
   <p class="eyebrow">How a bottle gets made</p>
-  <h2 class="h2">From the studies to your door, in five steps.</h2>
+  <h2 class="h2">From the studies to your door, in four steps.</h2>
   <ol class="story-steps">
-    <li><b>The formula</b><span>Each ingredient at the amount the published research used, chosen for one job. Nothing is added to pad the label.</span></li>
+    <li><b>The formula</b><span>Built around clinically studied ingredients, each chosen for one job, with the amounts printed on the label.</span></li>
     <li><b>The making</b><span>Made in cGMP facilities, with every amount verified against the formula before a label is printed.</span></li>
     <li><b>The label</b><span>The printed label is transcribed to the product page: every ingredient, the amount per serving, the directions and the warnings.</span></li>
-    <li><b>The approvals</b><span>A bottle goes on sale only after the product, its claims, its price and its fulfilment have each been approved and the approval is recorded.</span></li>
     <li><b>The reports</b><span>Independent batch reports go on the <a href="/m/quality.php">Quality page</a> as each is released.</span></li>
   </ol>
 </div></section>
 
 <section><div class="wrap story-wrap">
   <p class="eyebrow">How we work</p>
-  <h2 class="h2">A small team in Irving, Texas, that answers its own email.</h2>
-  <p class="lead">Upward International LLC has shipped since <?= (int)$__since ?><?= $__orders >= 100 ? ', more than '.number_format($__orders).' orders so far' : '' ?>. The label team reads every claim before it goes on a page. Support replies within one business day, and every claim on this site is one the label stands behind.</p>
+  <h2 class="h2">Real people in Irving, Texas.</h2>
+  <p class="lead">Upward International LLC has shipped since <?= (int)$__since ?><?= $__orders >= 100 ? ', more than '.number_format($__orders).' orders so far' : '' ?>. Support replies within one business day.</p>
   <div class="mk-acts"><a class="btn" href="/m/quiz.php">Find your bottle in 60 seconds</a><a class="btn btn-out" href="/m/ingredients.php">Read every label</a></div>
 </div></section>
 

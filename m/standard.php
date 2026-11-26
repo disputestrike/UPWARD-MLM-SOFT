@@ -12,7 +12,7 @@ require_once __DIR__.'/inc/learn.php';
 @include_once __DIR__.'/inc/ingredient_icons.php';
 $ACTIVE = 'standard';
 $PTITLE = 'The science';
-$PDESC = 'The science behind Upward: clinically studied ingredients, the human research behind CardioFlow, and the glutathione science in CellifeIQ.';
+$PDESC = 'The science behind Upward supplements: clinically studied ingredients, the amounts on every label, and the published research you can read yourself.';
 $nums = brand_numbers();
 $guarantee = money_back_days();
 $reports = lab_reports_published();
@@ -32,7 +32,9 @@ $cfHl = product_highlights($cfSku, 4);
 $cfArt = product_lineup_art(product_lineup_entry(['sku' => $cfSku]));
 $cfBlends = [];   /* "the 465 mg Tri-Glutathione Antioxidant Blend", from the printed label */
 foreach ((supplement_facts($cfSku)['rows'] ?? []) as $r) if (!empty($r['parts']) && empty($r['hr'])) $cfBlends[] = 'the '.$r['a'].' '.$r['n'];
-$charts = $cvEv ? array_values(array_filter($cvEv['studies'], static fn($s) => !empty($s['chart']))) : [];
+/* The result charts (percent changes against placebo, from trials in patients at other doses) are not drawn: beside a
+   Shop button they read as disease claims for the bottle. The studies stay listed below with their references. */
+$charts = [];
 require_once __DIR__.'/inc/header.php';
 ?>
 <!-- 1. the headline -->
@@ -115,9 +117,7 @@ require_once __DIR__.'/inc/header.php';
       <?php foreach ($cvEv['studies'] as $st): ?>
       <li>
         <p class="sci-chart-ing"><?= esc((string)$st['ingredient']) ?></p>
-        <h3><?= esc((string)$st['h']) ?><sup>&dagger;</sup></h3>
         <p><?= esc((string)$st['design']) ?> <?= esc((string)$st['dose']) ?></p>
-        <p><?= esc((string)$st['finding']) ?></p>
         <p><b><?= esc((string)$st['ours']) ?></b></p>
         <p class="ev-cite"><?= esc((string)$st['cite']) ?><?php if (!empty($st['doi'])): ?> <a href="https://doi.org/<?= esc((string)$st['doi']) ?>" target="_blank" rel="noopener">doi:<?= esc((string)$st['doi']) ?></a><?php endif; ?></p>
       </li>

@@ -1,5 +1,5 @@
 <?php
-$PTITLE='Challenge Results Leaderboard';$PDESC='Opt-in, moderated, participant-reported results from Upward wellness challenges.';$ACTIVE='challenges';$EXTRA_CSS='/m/inc/challenge.css?v=1';
+$PROBOTS='noindex,follow';$PTITLE='Challenge Results Leaderboard';$PDESC='Opt-in, moderated, participant-reported results from Upward wellness challenges.';$ACTIVE='challenges';$EXTRA_CSS='/m/inc/challenge.css?v=1';
 require_once __DIR__.'/inc/challenges.php';
 $results=challenge_public_results(100);
 require_once __DIR__.'/inc/header.php';
@@ -13,7 +13,7 @@ require_once __DIR__.'/inc/header.php';
   <section class="ch-section"><div class="ch-wrap">
     <div class="ch-head"><div><div class="ch-eyebrow" style="color:var(--ch-orange)">Public ranking</div><h2>Completed work, made visible.</h2></div><p>Ranked by participant-reported pounds lost. Percentage change and challenge context are shown so one number never stands alone.</p></div>
     <?php if(!challenge_public_results_enabled()):?>
-      <div class="ch-alert warn">The public results board is paused pending its publication approval. Participant tracking remains private and available.</div>
+      <div class="ch-alert warn">Results will appear here after the first challenge finishes.</div>
     <?php elseif(!$results):?>
       <div class="ch-card" style="text-align:center;padding:54px 25px"><div style="font:500 3.2rem var(--font);color:var(--ch-orange)">01</div><h2>The next transformation could start here.</h2><p class="ch-muted">No moderated public entries yet. Participants can still save all measurements privately.</p><a class="ch-btn orange" style="margin-top:15px" href="/m/challenges.php#programs">Choose a challenge</a></div>
     <?php else:?>

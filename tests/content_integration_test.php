@@ -237,13 +237,13 @@ $blogList = content_render_page('blog.php', []);
 content_check('the blog lists posts with their category and date', strpos($blogList, 'CONTENT TEST heart') !== false && strpos($blogList, 'Heart &amp; circulation') !== false && strpos($blogList, 'blog-card') !== false);
 $heartPage = content_render_page('blog.php', ['post'=>'content-test-heart']);
 content_check('a post page shows the byline, the bottle beside it and BlogPosting data', strpos($heartPage, 'By Test author') !== false && strpos($heartPage, 'BlogPosting') !== false && strpos($heartPage, 'Keep reading') !== false);
-content_check('the twelve seeded posts are published', (int)content_scalar($db, "SELECT COUNT(*) FROM m_content_news WHERE updated_by='blog-seed-039' AND status='published'") >= 12);
+content_check('the seeded posts are published (one went back to draft in migration 052)', (int)content_scalar($db, "SELECT COUNT(*) FROM m_content_news WHERE updated_by='blog-seed-039' AND status='published'") >= 11);
 $seeded = content_news_published_one('how-much-nattokinase-per-day');
 content_check('a seeded post carries its bottle, category and the label amounts', $seeded && $seeded['product_sku'] === 'UPW-CARDIOFLOW-60' && $seeded['category'] === 'heart' && strpos($seeded['body_html'], '2,000 FU') !== false);
 $seedBodies = content_rows($db, "SELECT title, body_html FROM m_content_news WHERE updated_by='blog-seed-039'");
 $diseaseWords = '/\\b(cure|cures|treat|treats|treatment|prevent|prevents|disease|diabetes|hypertension|cancer|stroke|lowers? blood pressure|lowers? blood sugar|clinically proven|guaranteed)\\b/i';
 $seedClean = true; foreach ($seedBodies as $sb) if (preg_match($diseaseWords, strip_tags($sb['body_html']).' '.$sb['title'])) { $seedClean = false; fwrite(STDERR, 'disease word in '.$sb['title'].PHP_EOL); }
-content_check('no seeded post makes a disease claim', $seedClean && count($seedBodies) >= 12);
+content_check('no seeded post makes a disease claim', $seedClean && count($seedBodies) >= 11);
 content_exec($db, "DELETE FROM m_content_news WHERE slug LIKE 'content-test-%'");
 
 /* ---- site settings and footer */

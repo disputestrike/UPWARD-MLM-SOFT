@@ -5,6 +5,7 @@
 require_once __DIR__.'/inc/content.php';
 $ACTIVE = 'income-disclosure';
 $PTITLE = 'Income Disclosure';
+$PROBOTS = 'noindex,follow';   /* indexed once the statement itself is published */
 $PDESC = 'Income disclosure statement for Upward Brand Partners.';
 $statement = content_income_statement_published((int)($_GET['id'] ?? 0));
 if (!$statement && (int)($_GET['id'] ?? 0) > 0) $statement = content_income_statement_published();

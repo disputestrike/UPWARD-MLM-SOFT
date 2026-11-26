@@ -201,7 +201,7 @@ foreach (array_keys(facts_all()) as $sku) foreach (product_doses($sku, 6) as [$d
 lc('on all nine labels a quiz dose is the ingredient\'s own printed amount or its named blend, never a bare "in the blend"', !$doseFaults, implode(' | ', $doseFaults));
 lc('the quiz result and its card both read their doses from that one list', str_contains($quizEngine, "\$out['doses'] = product_doses(\$sku, 3);") && str_contains($quizPage, '$doses = $f ? product_doses($sku, 3) : [];')
     && !str_contains($quizEngine, "'in the blend'") && !str_contains($quizPage, "'in the blend'") && !str_contains($quizPage, 'ingredient_amount_in('));
-lc('the quiz says "the amounts the published research used" only of a label without a blend', substr_count($quizEngine, 'the amounts the published research used, and the ingredient guide links to the studies.') === 1
+lc('the quiz says each ingredient has its own amount only of a label without a blend', substr_count($quizEngine, 'each ingredient is listed with its own amount, and the ingredient guide explains each one.') === 1
     && str_contains($quizEngine, "(function_exists('facts_has_blend') && facts_has_blend(\$rec['facts'] ?? null))"));
 lc('the quiz result of a short-program bottle carries the label\'s schedule in its reason, its echo, its title and its button',
     str_contains($quizEngine, "\$program = \$out['program'] = product_program(\$out['facts']);") && str_contains($quizEngine, "(\$program ? program_rule(\$program) : 'One job, every ingredient named.')")

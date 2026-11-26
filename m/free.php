@@ -1,5 +1,6 @@
 <?php
-$PTITLE = 'The Honest Supplement Guide';
+$PTITLE = 'Free guide: how to read a supplement label';
+$PDESC = 'A free guide from Upward: how to read a Supplement Facts label, what the amounts mean and what to look for before you buy.';
 require_once __DIR__.'/inc/auth.php';
 public_storefront_guard();
 require_once __DIR__.'/inc/mailer.php';
@@ -30,7 +31,7 @@ require_once __DIR__.'/inc/header.php';
     <p class="lead" style="margin:1rem 0 1.6rem;color:var(--muted)">What actually works, what is marketing, and how to build a routine around <em>your</em> goals &mdash; from the team that only recommends what you need.</p>
     <ul class="squeeze-list">
       <li><span class="ck">&#10003;</span> The 5 ingredients with real clinical backing (and the doses that matter)</li>
-      <li><span class="ck">&#10003;</span> How to read a label and spot &ldquo;fairy dusting&rdquo;</li>
+      <li><span class="ck">&#10003;</span> How to read a Supplement Facts label</li>
       <li><span class="ck">&#10003;</span> A simple framework to match supplements to your goal</li>
     </ul>
     <?php if ($done): ?>
@@ -47,7 +48,7 @@ require_once __DIR__.'/inc/header.php';
         <label style="display:flex;gap:.5rem;align-items:flex-start;font-size:.8rem;color:var(--muted)"><input type="checkbox" name="marketing_consent" value="1" required> I agree to receive Upward marketing email and understand I can unsubscribe anytime.</label>
         <button class="btn" type="submit">Send me the guide</button>
       </form>
-      <p style="font-size:.76rem;color:var(--muted);margin-top:.7rem">Join our readers. Unsubscribe anytime. We never sell your data.</p>
+      <p style="font-size:.76rem;color:var(--muted);margin-top:.7rem">Unsubscribe anytime. We never sell your data.</p>
     <?php endif; ?>
   </div>
   <div class="squeeze-art">

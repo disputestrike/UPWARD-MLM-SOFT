@@ -129,7 +129,7 @@ return [
   'blue-green-algae' => ['name' => 'Blue-green algae (AFA)', 'match' => ['blue-green algae'], 'what' => 'Aphanizomenon flos-aquae, a freshwater algae harvested from Klamath Lake, Oregon.', 'why' => 'Supports daily nutrition and cellular renewal.†'],
   'l-glutamine' => ['name' => 'L-Glutamine', 'match' => ['glutamine'], 'what' => 'The most abundant amino acid in the blood, and the main fuel of the cells that line the gut.', 'why' => 'Supports gut-lining and immune health.†'],
   'black-pepper' => ['name' => 'Black pepper extract (piperine)', 'match' => ['black pepper', 'piperine'],
-    'what' => 'Piperine, the compound that makes pepper hot, standardised to 95%.', 'why' => 'Supports the absorption of the other ingredients, especially curcumin.†'],
+    'what' => 'Piperine, the compound that makes pepper hot, standardised to 95%.', 'why' => 'Supports the absorption of the other ingredients.†'],
   'nori' => ['name' => 'Nori', 'match' => ['nori'], 'what' => 'The red seaweed used to wrap sushi.', 'why' => 'A natural source of iodine and minerals.†'],
   'vitamin-e' => ['name' => 'Vitamin E', 'match' => ['vitamin e'], 'what' => 'd-alpha tocopherol, the natural form.', 'why' => 'Supports antioxidant protection of cell membranes.†', 'ref' => $ODS('VitaminE')],
   'selenium' => ['name' => 'Selenium', 'match' => ['selenium'], 'what' => 'A trace mineral the body builds into its antioxidant enzymes, including glutathione peroxidase.', 'why' => 'Supports antioxidant defence and thyroid function.†', 'ref' => $ODS('Selenium')],

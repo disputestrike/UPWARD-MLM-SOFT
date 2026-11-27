@@ -90,13 +90,26 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
   <?php $__goal = product_goal($p); ?>
   <nav class="mk-crumb" aria-label="Breadcrumb"><a href="/m/index.php">Home</a><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php">Shop</a><?php if (isset($GOAL_LABELS[$__goal])): ?><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php?goal=<?= esc($__goal) ?>"><?= esc($GOAL_LABELS[$__goal]) ?></a><?php endif; ?><span aria-hidden="true">&rsaquo;</span><span><?= esc($p['product_name']) ?></span></nav>
   <div class="pd">
-    <div class="gal cover" style="--gal:<?= esc(ptint_hex(pcolor($p), 0.12)) ?>"><img id="galMain"<?= strncmp($img, 'data:', 5) !== 0 ? ' class="ph"' : '' ?> src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager" width="800" height="800">
-      <?php if (count($gallery) > 1): ?><div class="gal-thumbs" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><?php foreach ($gallery as $gi => $photoUrl): ?><button type="button" data-photo="<?= esc($photoUrl) ?>" aria-label="Photo <?= $gi+1 ?>" style="border:1px solid var(--line);border-radius:8px;padding:0;background:#fff;cursor:pointer;width:64px;height:64px;overflow:hidden"><img src="<?= esc($photoUrl) ?>" alt="" width="64" height="64" style="width:100%;height:100%;object-fit:contain"></button><?php endforeach; ?></div><?php endif; ?>
+    <div class="pd-galcol"><div class="gal cover" style="--gal:<?= esc(ptint_hex(pcolor($p), 0.12)) ?>"><img id="galMain"<?= strncmp($img, 'data:', 5) !== 0 ? ' class="ph"' : '' ?> src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager" width="800" height="800">
+    </div>
+      <?php /* the tiles under the main picture: every other product photo (tap to see it large), then the lead ingredients */
+      $__tiles = [];
+      foreach (array_slice($gallery, 1, 4) as $__gi => $__gu) $__tiles[] = ['photo' => $__gu, 'cap' => '', 'alt' => $p['product_name'].', photo '.($__gi + 2), 'tap' => true];
+      $__gsku = function_exists('facts_sku') ? facts_sku($p) : '';
+      if ($__gsku !== '' && !$isPack) foreach (product_highlights($__gsku, 4) as $__ge) {
+        if (count($__tiles) >= 4) break;
+        $__gp = function_exists('ingredient_photo') ? ingredient_photo((string)$__ge['key']) : '';
+        if ($__gp !== '') $__tiles[] = ['photo' => $__gp, 'cap' => trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$__ge['name'])), 'alt' => (string)$__ge['name'], 'tap' => false];
+      }
+      if (count($__tiles) % 2 === 1) array_pop($__tiles);   /* an even grid */
+      if ($__tiles): ?><div class="pd-tiles"><?php foreach ($__tiles as $__t): ?><?php if ($__t['tap']): ?><button type="button" class="pd-tile" data-photo="<?= esc($__t['photo']) ?>" aria-label="<?= esc($__t['alt']) ?>"><img src="<?= esc($__t['photo']) ?>" alt="" loading="lazy" width="400" height="300"></button><?php else: ?><figure class="pd-tile is-ing"><img src="<?= esc($__t['photo']) ?>" alt="<?= esc($__t['alt']) ?>" loading="lazy" width="400" height="300"><figcaption><?= esc($__t['cap']) ?></figcaption></figure><?php endif; ?><?php endforeach; ?></div><?php endif; ?>
     </div>
     <div class="v2-product-copy">
       <div class="clab"><?= esc($GOAL_LABELS[$__goal] ?? 'Upward') ?></div>
       <h1><?= esc($p['product_name']) ?></h1>
       <?php $__po = (!$isPack && function_exists('product_outcome')) ? product_outcome(facts_sku($p)) : ['outcome' => '']; if ($__po['outcome'] !== ''): ?><p class="pd-outcome"><?= esc($__po['outcome']) ?><sup>&dagger;</sup></p><?php endif; ?>
+      <?php $__copy = (!$isPack && function_exists('product_copy_parts')) ? product_copy_parts((string)($p['description'] ?? '')) : ['pitch' => '', 'supports' => [], 'cards' => []];
+      if ($__copy['pitch'] !== '' && strcasecmp($__copy['pitch'], $p['product_name'].' dietary supplement.') !== 0): ?><p class="pd-pitch"><?= esc($__copy['pitch']) ?><sup>&dagger;</sup></p><?php endif; ?>
       <?= render_summary($p['product_id']) ?>
       <?php if ($isPack): ?><div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php $__cnt = product_lineup_count(product_lineup_entry($p)); if ($__cnt !== ''): ?><span><?= esc($__cnt) ?></span><?php endif; ?></div><?php endif; ?>
       <div class="price"><?= esc($priceText) ?><?php if ($memberPricing): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
@@ -117,7 +130,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?php endif; ?>
       <?php /* what the label claims, from the printed label; the description's key ingredients only for products without a transcribed label */
       $__sku = facts_sku($p); $__facts = $__sku !== '' ? supplement_facts($__sku) : null;
-      if ($__facts) { echo claims_html($__facts); echo '<p class="pd-with">'.esc($__facts['with']).'.</p>'; }
+      if ($__facts) { if (empty($__copy['supports'])) echo claims_html($__facts);   /* the benefits are listed under the button when the description has them */ echo '<p class="pd-with">'.esc($__facts['with']).'.</p>'; }
       else { $__ing = array_values(array_filter(product_key_ingredients((string)($p['description'] ?? ''), 8), static fn($x) => $x[1] !== ''));
       if (count($__ing) >= 2): ?><ul class="pd-ing" aria-label="Key ingredients"><?php foreach (array_slice($__ing, 0, 4) as [$__in, $__id]): ?><li><b><?= esc($__in) ?></b><span><?= esc($__id) ?></span></li><?php endforeach; ?></ul><?php endif; } ?>
       <?php $__lead = '';   /* the description is in the fold-out under the button, whole */ ?>
@@ -194,6 +207,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?php $__mbl = money_back_line(); $__labs = lab_reports_published((string)($p['sku'] ?? '')); $__ck = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>'; ?>
       <p class="pd-reassure"><?php $__re = array_filter([$__mbl !== '' ? ucfirst($__mbl) : '', !empty($__shipFree) ? 'Free shipping' : (free_shipping_line($__shopCountry) ?: ''), 'Third-party lab tested']); echo esc(implode(' · ', $__re)); ?><?php if ($__mbl !== ''): ?> <a href="/m/legal.php?doc=returns">Details</a><?php endif; ?></p>
       <?php if ($__facts): ?><p class="pd-seelabel"><a href="#facts" data-open-label>Full Supplement Facts and every ingredient <span aria-hidden="true">&rsaquo;</span></a><?php if ($__labs): ?> &middot; <a href="/m/quality.php">Lab report<?= count($__labs) > 1 ? 's' : '' ?></a><?php endif; ?></p><?php endif; ?>
+      <?php if (!empty($__copy['supports'])): ?><div class="pd-benefits"><h2>Benefits</h2><ul><?php foreach (array_slice($__copy['supports'], 0, 5) as $__b): ?><li><?= esc($__b) ?><sup>&dagger;</sup></li><?php endforeach; ?></ul></div><?php endif; ?>
       <?php $__shareUrl = share_url('/m/product.php?id='.(int)$p['product_id'], share_member_id());
       echo share_buttons($__shareUrl, share_message('Have a look at '.$p['product_name'].' from Upward:', $__shareUrl), (string)$p['product_name']); ?>
       <?php $d = product_description_html($p['description'] ?? '');
@@ -208,6 +222,19 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
     </div>
   </div>
 </div></section>
+
+<?php if (!$isPack && !empty($__copy['cards']) && count($__copy['cards']) >= 2):
+  /* the banner photo: the first highlighted ingredient that is a plant or a fruit (a vitamin is pictured by a food, which says less about the bottle), else the first one */
+  $__bphoto = ''; $__bfirst = '';
+  foreach (product_highlights((string)$__sku, 6) as $__be) { $__bp = function_exists('ingredient_photo') ? ingredient_photo((string)$__be['key']) : ''; if ($__bp === '') continue; if ($__bfirst === '') $__bfirst = $__bp; if (!in_array(ingredient_motif((string)$__be['key']), ['capsule', 'molecule', 'mineral', 'sun', 'drop'], true)) { $__bphoto = $__bp; break; } }
+  if ($__bphoto === '') $__bphoto = $__bfirst;
+  $__bline = (string)($__po['outcome'] ?? ''); if ($__bline === '' && $__facts) $__bline = (string)$__facts['line']; ?>
+<section class="pd-banner<?= $__bphoto !== '' ? ' has-photo' : '' ?>"<?= $__bphoto !== '' ? ' style="--pd-banner:url(\''.esc($__bphoto).'\')"' : '' ?> aria-labelledby="banner-h"><div class="wrap">
+  <p class="eyebrow">How <?= esc($p['product_name']) ?> works</p>
+  <h2 id="banner-h"><?= esc(rtrim($__bline, '.')) ?>.<sup>&dagger;</sup></h2>
+  <div class="pd-banner-cards"><?php foreach ($__copy['cards'] as [$__ct, $__cx]): ?><div class="pd-banner-card"><b><?= esc($__ct) ?></b><p><?= esc($__cx) ?><sup>&dagger;</sup></p></div><?php endforeach; ?></div>
+</div></section>
+<?php endif; ?>
 
 <?php $__hasBlend = false; foreach ((array)($__facts['rows'] ?? []) as $__r) if (stripos((string)($__r['n'] ?? ''), 'proprietary') !== false) $__hasBlend = true;
 /* the thirty-day timeline is for a bottle taken daily; a short-program bottle has its label's steps under "How to take it" */

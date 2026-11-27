@@ -162,7 +162,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
             <h3><a href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><?= esc($row['product_name']) ?></a></h3>
             <p class="sd-card-line"><?= esc($__so['outcome'] !== '' ? $__so['outcome'] : ($GOAL_LABELS[$goal] ?? ($x['facts']['line'] ?? ''))) ?><?= $__so['outcome'] !== '' ? '<sup>&dagger;</sup>' : '' ?></p>
             <a class="sd-card-pic" href="/m/product.php?id=<?= (int)$row['product_id'] ?>"><img src="<?= esc(pphoto($row)) ?>" alt="<?= esc($row['product_name']) ?>" width="400" height="400" loading="lazy">
-              <?php if ($__so['outcome'] !== ''): ?><span class="sd-pov" aria-hidden="true"><b><?= esc($__so['promise'] !== '' ? $__so['promise'] : $__so['outcome']) ?><sup>&dagger;</sup></b><?php if ($__cl): ?><span class="sd-pov-l"><?php foreach ($__cl as $c): ?><span><?= esc($c) ?><sup>&dagger;</sup></span><?php endforeach; ?></span><?php endif; ?></span><?php endif; ?></a>
+              <?php if ($__so['outcome'] !== ''): ?><span class="sd-pov" aria-hidden="true"><b><?= esc($__so['promise'] !== '' ? $__so['promise'] : $__so['outcome']) ?><sup>&dagger;</sup></b><?php if ($__cl): ?><span class="sd-pov-l"><?php foreach ($__cl as $c): ?><span><?= esc($c) ?><sup>&dagger;</sup></span><?php endforeach; ?></span><?php endif; ?><span class="sd-pov-more">Learn more &rsaquo;</span></span><?php endif; ?></a>
             <a class="btn btn-light" href="/m/product.php?id=<?= (int)$row['product_id'] ?>">Shop now</a>
             <span class="sd-from"><?= esc(money_in($x['unit']['local'], $x['unit']['currency'])) ?><?= ($x['perDay'] > 0 && !$__prog) ? ' &middot; '.esc(money_in($x['perDay'], $cur)).' a day' : '' ?><?= $__prog ? ' &middot; '.esc(program_supply($__prog)) : ((int)($x['facts']['servings'] ?? 0) > 0 ? ' &middot; '.(int)$x['facts']['servings'].'-day supply' : '') ?><?php if ($__from): ?><br>Starting at <?= esc(money_in($__from['local'], $__from['currency'])) ?> with Smartship<?php endif; ?></span>
           </article>
@@ -210,11 +210,11 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       </div>
       <div class="sd-collage">
         <?php $__packArt = is_file(__DIR__.'/assets/products/pack.jpg') ? '/m/assets/products/pack.jpg?v='.(int)@filemtime(__DIR__.'/assets/products/pack.jpg') : ($lineupArt ?: ''); ?>
-        <div class="sd-collage-big"><?php if ($__packArt !== ''): ?><img src="<?= esc($__packArt) ?>" alt="Three Upward bottles together" width="900" height="900" loading="lazy"><?php endif; ?></div>
+        <div class="sd-collage-big"><?php if ($__packArt !== ''): ?><a href="/m/bundles.php" aria-label="See the packs"><img src="<?= esc($__packArt) ?>" alt="Three Upward bottles together" width="900" height="900" loading="lazy"></a><?php endif; ?></div>
         <div class="sd-collage-small">
-          <?php /* three different looks, not the same carton three times: a bottle with its box, its Supplement Facts, a bottle on its own */
-          $__small = 0; $__kinds = [['pack', ' bottle and box'], ['facts', ' Supplement Facts panel'], ['', ' bottle']];
-          foreach ($live as $x) { [$__k, $__what] = $__kinds[$__small]; $pa = product_lineup_art($x['entry'], $__k); if ($pa === '') { $pa = product_lineup_art($x['entry']); $__what = ' bottle'; } if ($pa === '') continue; echo '<span class="sd-ct'.($__k === 'facts' ? ' is-facts' : '').'"><img src="'.esc($pa).'" alt="'.esc($x['row']['product_name'].$__what).'" width="400" height="400" loading="lazy"></span>'; if (++$__small >= 3) break; } ?>
+          <?php /* three bottles, each the plain bottle and each a link to its page: a card or a tile never shows the box or the label panel */
+          $__small = 0;
+          foreach ($live as $x) { $pa = product_lineup_art($x['entry']); if ($pa === '') continue; echo '<a class="sd-ct" href="/m/product.php?id='.(int)$x['row']['product_id'].'"><img src="'.esc($pa).'" alt="'.esc($x['row']['product_name'].' bottle').'" width="400" height="400" loading="lazy"><span class="sd-ct-name">'.esc($x['row']['product_name']).'</span></a>'; if (++$__small >= 3) break; } ?>
         </div>
       </div>
     </div>
@@ -237,7 +237,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
           <div class="sd-acts"><a class="btn btn-light" href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>">Get <?= esc($cfRow['product_name']) ?> &middot; <?= esc(money_in($cfX['unit']['local'], $cfX['unit']['currency'])) ?></a><a class="sd-link" href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>#facts">Every ingredient and the Supplement Facts <span aria-hidden="true">&rsaquo;</span></a></div>
         </div>
         <div class="sd-panel-side">
-          <div class="sd-panel-pic"><img src="<?= esc($cfPic) ?>" alt="<?= esc($cfRow['product_name']) ?> bottle and box" width="600" height="600" loading="lazy"></div>
+          <div class="sd-panel-pic"><a href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>"><img src="<?= esc($cfPic) ?>" alt="<?= esc($cfRow['product_name']) ?> bottle and box" width="600" height="600" loading="lazy"></a></div>
           <div class="flag-calls">
             <?php foreach (array_slice($cfBlends, 0, 2) as $i => $b): ?><div class="flag-call"><span><?= esc(strtoupper($b['n'])) ?> &middot; <?= esc(strtoupper($b['a'])) ?></span><p><?= $i === 0 ? 'Two forms of glutathione, L- and S-acetyl, with N-acetyl cysteine, the building block your cells use to make their own.' : 'NMN, the precursor your cells turn into NAD+, with beta glucan and astragalus for the cell\'s energy and defense systems.' ?></p></div><?php endforeach; ?>
           </div>
@@ -252,8 +252,9 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
   <section class="sd-band sd-light" id="goals" aria-labelledby="goals-h">
     <div class="wrap">
       <div class="sd-head2"><div><p class="eyebrow">Shop by goal</p><h2 id="goals-h">What do you want to support?</h2></div><div class="sd-head2-r"><a class="sd-link" href="/m/quiz.php">Not sure? Sixty seconds <span aria-hidden="true">&rsaquo;</span></a></div></div>
+      <?php $__goalPid = []; foreach ($live as $__lv) $__goalPid[(string)$__lv['sku']] = (int)$__lv['row']['product_id']; ?>
       <div class="mk-goaltiles">
-        <?php foreach (product_lineup() as $entry): $__gl = goal_line($entry['goal']); $__ga = product_lineup_art($entry) ?: product_label_svg($entry['name'], $entry['color'], product_lineup_count($entry)); ?><a class="gtile" href="/m/shop.php?goal=<?= esc($entry['goal']) ?>" style="--pc:<?= esc($entry['color']) ?>"><img src="<?= esc($__ga) ?>" alt="" width="200" height="200" loading="lazy"><span><b><?= esc($GOAL_LABELS[$entry['goal']] ?? $entry['name']) ?></b><?= $__gl !== '' ? '<small>'.esc($__gl).'<sup>&dagger;</sup></small>' : '' ?><em>Shop now</em></span></a><?php endforeach; ?>
+        <?php foreach (product_lineup() as $entry): $__gl = goal_line($entry['goal']); $__ga = product_lineup_art($entry) ?: product_label_svg($entry['name'], $entry['color'], product_lineup_count($entry)); ?><a class="gtile" href="<?= isset($__goalPid[$entry['sku']]) ? '/m/product.php?id='.$__goalPid[$entry['sku']] : '/m/shop.php?goal='.esc($entry['goal']) ?>" style="--pc:<?= esc($entry['color']) ?>"><img src="<?= esc($__ga) ?>" alt="" width="200" height="200" loading="lazy"><span><b><?= esc($GOAL_LABELS[$entry['goal']] ?? $entry['name']) ?></b><?= $__gl !== '' ? '<small>'.esc($__gl).'<sup>&dagger;</sup></small>' : '' ?><em>Shop now</em></span></a><?php endforeach; ?>
       </div>
     </div>
   </section>

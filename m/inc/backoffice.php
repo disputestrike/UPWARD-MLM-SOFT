@@ -1390,7 +1390,7 @@ function backoffice_id_card(mysqli $db, array $person): array
         'name' => (string)($profile['display_name'] ?? $person['display_name']), 'member_id' => $me, 'title' => (string)$rank['title_name'],
         'country' => (string)($country['name'] ?? $countryCode), 'joined' => backoffice_date((string)($profile['joined_at'] ?? $person['created_at'] ?? '')),
         'sponsor_id' => (string)($profile['sponsor_id'] ?? ''),
-        'company' => function_exists('company_setting') ? company_setting('legal_name', 'Upward International LLC') : 'Upward International LLC',
+        'company' => function_exists('company_setting') ? company_setting('legal_name', 'Upward Biotechnology International') : 'Upward Biotechnology International',
         'support' => function_exists('company_setting') ? company_setting('support_email', '') : '',
     ]];
 }
@@ -1417,7 +1417,7 @@ function backoffice_certificate(mysqli $db, array $person, ?int $rank = null): a
     $date = $events[$rank] ?? ($rank === $title ? (string)$status['last_week_ends_at'] : '');
     return ['allowed' => true, 'reason' => '', 'titles' => $titles, 'certificate' => [
         'name' => (string)$person['display_name'], 'member_id' => $me, 'rank' => $rank, 'rank_name' => backoffice_rank_name($rank), 'achieved' => backoffice_date($date),
-        'company' => function_exists('company_setting') ? company_setting('legal_name', 'Upward International LLC') : 'Upward International LLC',
+        'company' => function_exists('company_setting') ? company_setting('legal_name', 'Upward Biotechnology International') : 'Upward Biotechnology International',
     ]];
 }
 

@@ -63,8 +63,8 @@ content_check('seeded policy pages are published', (int)content_scalar($db, "SEL
 $allText = implode("\n", array_column($builtins, 'body_html'))."\n".implode("\n", array_column(content_rows($db, 'SELECT body_html FROM m_content_page_versions WHERE version_no=1'), 'body_html'));
 content_check('no seeded or built-in text names the old entity or Frisco address', stripos($allText, 'Biotechnology') === false && stripos($allText, 'Frisco') === false);
 $privacy = content_page('privacy');
-content_check('published privacy page names Upward International LLC at the Irving address', $privacy !== null && strpos($privacy['body_html'], 'Upward International LLC') !== false && strpos($privacy['body_html'], '391 E. Las Colinas Blvd, Irving, TX 75039') !== false && strpos($privacy['body_html'], '{{') === false);
-content_check('company settings were seeded', company_setting('legal_name') === 'Upward International LLC' && company_setting('address') === '391 E. Las Colinas Blvd, Irving, TX 75039' && filter_var(company_setting('support_email'), FILTER_VALIDATE_EMAIL) !== false);
+content_check('published privacy page names Upward Biotechnology International at the Irving address', $privacy !== null && strpos($privacy['body_html'], 'Upward Biotechnology International') !== false && strpos($privacy['body_html'], '391 E. Las Colinas Blvd, Irving, TX 75039') !== false && strpos($privacy['body_html'], '{{') === false);
+content_check('company settings were seeded', company_setting('legal_name') === 'Upward Biotechnology International' && company_setting('address') === '391 E. Las Colinas Blvd, Irving, TX 75039' && filter_var(company_setting('support_email'), FILTER_VALIDATE_EMAIL) !== false);
 content_check('a blank company setting falls back to the caller default', company_setting('phone') === '' && company_setting('phone', '+1 000') === '+1 000');
 
 /* ---- page versions and restore */
@@ -115,10 +115,10 @@ content_check('an all-script body is refused as empty', content_throws(fn() => c
 $privacyStatus = (string)content_scalar($db, "SELECT status FROM m_content_pages WHERE slug='privacy'");
 content_exec($db, "UPDATE m_content_pages SET status='draft' WHERE slug='privacy'");
 $fallback = content_page_or_builtin('privacy');
-content_check('an unpublished policy page falls back to the built-in text', content_page('privacy') === null && $fallback !== null && $fallback['builtin'] === true && strpos($fallback['body_html'], 'Information we collect') !== false && strpos($fallback['body_html'], 'Upward International LLC') !== false);
+content_check('an unpublished policy page falls back to the built-in text', content_page('privacy') === null && $fallback !== null && $fallback['builtin'] === true && strpos($fallback['body_html'], 'Information we collect') !== false && strpos($fallback['body_html'], 'Upward Biotechnology International') !== false);
 $legalFallback = content_render_page('legal.php', ['doc'=>'privacy']);
 $legalBody = content_section($legalFallback, '<div class="legal-body">', '</section>');
-content_check('legal.php shows the built-in privacy text when the page is unpublished', strpos($legalBody, 'Information we collect') !== false && strpos($legalBody, 'Upward International LLC') !== false && stripos($legalBody, 'Biotechnology') === false);
+content_check('legal.php shows the built-in privacy text when the page is unpublished', strpos($legalBody, 'Information we collect') !== false && strpos($legalBody, 'Upward Biotechnology International') !== false);
 content_exec($db, "UPDATE m_content_pages SET status='".$db->real_escape_string($privacyStatus)."' WHERE slug='privacy'");
 $termsId = (int)content_scalar($db, "SELECT id FROM m_content_pages WHERE slug='challenge-terms'");
 $termsRow = content_page_find($db, $termsId);
@@ -187,7 +187,7 @@ content_check('one connection is limited to eight attempts an hour', $ipBlockedA
 content_exec($db, "DELETE FROM m_rate WHERE rkey LIKE 'contact-form:203.0.113.77' OR rkey LIKE 'contact-email:%'");
 content_exec($db, "DELETE FROM m_email_queue WHERE flow='account_contact_message' AND subject LIKE '%Content Tester%'");
 $contactPage = content_render_page('contact.php');
-content_check('contact page shows the company details and a CSRF-protected form', strpos($contactPage, esc($support)) !== false && strpos($contactPage, 'Upward International LLC') !== false && strpos($contactPage, 'name="csrf"') !== false && strpos($contactPage, 'name="website"') !== false);
+content_check('contact page shows the company details and a CSRF-protected form', strpos($contactPage, esc($support)) !== false && strpos($contactPage, 'Upward Biotechnology International') !== false && strpos($contactPage, 'name="csrf"') !== false && strpos($contactPage, 'name="website"') !== false);
 
 /* ---- banners */
 content_exec($db, "DELETE FROM m_content_banners WHERE headline LIKE 'CONTENT TEST%'");

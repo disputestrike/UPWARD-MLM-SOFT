@@ -8,7 +8,7 @@ $full = isset($_GET['full']);
 $base = canonical_base_url();
 $mb = money_back_days();
 $live = []; foreach (products(" where product_name<>'' and status<>'0' and price>0 ") as $p) { $sku = facts_sku($p); if ($sku !== '') $live[$sku] = $p; }
-$o = "# Upward\n\n> Upward International LLC (Irving, Texas) makes focused dietary supplements, one job each: healthy blood pressure, healthy blood sugar, heart and circulation, cellular antioxidant support, urinary comfort, men's vitality, a short herbal cleanse, daily nutrition and metabolism. Every product page prints the full Supplement Facts panel beside the price. Prices start at $30 a bottle (from $1.00 a day)".($mb > 0 ? ", with a {$mb}-day money-back guarantee" : '').". These statements have not been evaluated by the Food and Drug Administration; the products are not intended to diagnose, treat, cure or prevent any disease.\n\n";
+$o = "# Upward\n\n> Upward Biotechnology International (Irving, Texas) makes focused dietary supplements, one job each: healthy blood pressure, healthy blood sugar, heart and circulation, cellular antioxidant support, urinary comfort, men's vitality, a short herbal cleanse, daily nutrition and metabolism. Every product page prints the full Supplement Facts panel beside the price. Prices start at $30 a bottle (from $1.00 a day)".($mb > 0 ? ", with a {$mb}-day money-back guarantee" : '').". These statements have not been evaluated by the Food and Drug Administration; the products are not intended to diagnose, treat, cure or prevent any disease.\n\n";
 $o .= "## Products\n\n";
 foreach (product_lineup() as $e) {
     $f = supplement_facts($e['sku']); $p = $live[$e['sku']] ?? null; if (!$f) continue;

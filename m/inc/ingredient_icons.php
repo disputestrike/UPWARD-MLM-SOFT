@@ -66,8 +66,11 @@ function ingredient_motif_svg(string $motif): string
 /* The photograph of one ingredient, or '' until it has been added. */
 function ingredient_photo(string $key): string
 {
-    $file = __DIR__.'/../assets/ingredients/'.$key.'.webp';
-    return is_file($file) ? '/m/assets/ingredients/'.$key.'.webp?v='.(int)@filemtime($file) : '';
+    foreach (['webp', 'jpg'] as $ext) {   /* a .webp wins; photographs fetched from Wikimedia Commons are .jpg */
+        $file = __DIR__.'/../assets/ingredients/'.$key.'.'.$ext;
+        if (is_file($file)) return '/m/assets/ingredients/'.$key.'.'.$ext.'?v='.(int)@filemtime($file);
+    }
+    return '';
 }
 
 /* The wide picture for a card: the photograph when it exists (4:3, edge to edge), else the drawn mark in a tinted field. */
@@ -81,10 +84,28 @@ function ingredient_card_picture_html(string $key, string $alt, string $cls = 'i
 /* The picture for one ingredient: the photo when it exists, the drawn mark otherwise. */
 function ingredient_icon_html(string $key, string $alt = '', int $size = 64): string
 {
-    $file = __DIR__.'/../assets/ingredients/'.$key.'.webp';
-    if (is_file($file)) {
-        return '<span class="ing-ic is-photo"><img src="/m/assets/ingredients/'.htmlspecialchars($key, ENT_QUOTES, 'UTF-8').'.webp?v='.(int)@filemtime($file).'" alt="'.htmlspecialchars($alt, ENT_QUOTES, 'UTF-8').'" width="'.$size.'" height="'.$size.'" loading="lazy"></span>';
+    $photo = ingredient_photo($key);
+    if ($photo !== '') {
+        return '<span class="ing-ic is-photo"><img src="'.htmlspecialchars($photo, ENT_QUOTES, 'UTF-8').'" alt="'.htmlspecialchars($alt, ENT_QUOTES, 'UTF-8').'" width="'.$size.'" height="'.$size.'" loading="lazy"></span>';
     }
     $motif = ingredient_motif($key);
     return '<span class="ing-ic is-'.$motif.'" aria-hidden="true"><svg viewBox="0 0 64 64" width="'.$size.'" height="'.$size.'" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'.ingredient_motif_svg($motif).'</svg></span>';
+}
+
+/* The photographs' authors and licences (m/assets/ingredients/credits.json, written by tools/fetch_ingredient_photos.php).
+   Creative Commons licences require this credit wherever the photos are shown; it is printed once, on the Ingredients page. */
+function ingredient_photo_credits_html(): string
+{
+    $file = __DIR__.'/../assets/ingredients/credits.json';
+    $all = is_file($file) ? (array)json_decode((string)file_get_contents($file), true) : [];
+    $e = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $rows = '';
+    foreach ($all as $key => $c) {
+        if (ingredient_photo((string)$key) === '' || empty($c['source'])) continue;
+        $entry = function_exists('ingredient_entry') ? ingredient_entry((string)$key) : null;
+        $licence = !empty($c['licence_url']) ? '<a href="'.$e($c['licence_url']).'" rel="noopener nofollow license" target="_blank">'.$e($c['licence']).'</a>' : $e($c['licence']);
+        $rows .= '<li><b>'.$e($entry['name'] ?? $key).':</b> <a href="'.$e($c['source']).'" rel="noopener nofollow" target="_blank">'.$e($c['title']).'</a>, by '.$e($c['author']).', '.$licence.'. Cropped and resized.</li>';
+    }
+    if ($rows === '') return '';
+    return '<details class="ig-item ing-credits"><summary><span>Photo credits</span></summary><div class="ig-body"><p>Ingredient photographs are from Wikimedia Commons, used under the licences shown. A vitamin, mineral or other compound is pictured by a food that supplies it.</p><ul>'.$rows.'</ul></div></details>';
 }

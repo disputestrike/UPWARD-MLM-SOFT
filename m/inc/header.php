@@ -28,7 +28,7 @@ $PTITLE = $PTITLE ?? '';
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<?php $__legalName = function_exists('company_setting') ? company_setting('legal_name', 'Upward International LLC') : 'Upward International LLC'; ?>
+<?php $__legalName = function_exists('company_setting') ? company_setting('legal_name', 'Upward Biotechnology International') : 'Upward Biotechnology International'; ?>
 <title><?= $PTITLE ? esc($PTITLE).' &middot; ' : '' ?>Upward</title>
 <?php
 $__base = rtrim(trim((string)(getenv('APP_URL') ?: '')), '/');

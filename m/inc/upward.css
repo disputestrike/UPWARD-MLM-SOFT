@@ -1114,3 +1114,29 @@ p.pd-fda:not(#_),p.mk-fine:not(#_),p.quiz-disc:not(#_),p.disc:not(#_){max-width:
 .pd-more[open]>summary::after,.pd-label[open]>summary::after{content:"‘2"}
 .pd-more>.desc{margin:0 !important;padding:0 18px 18px !important;border-top:0 !important}
 .pd-label>.pd-facts-grid{padding:4px 18px 18px}
+
+/* Product page, a full first screen (2026-11-27): the pitch sentence, the gallery tiles, the benefits list and the
+   picture banner on how the formula works. */
+.pd-galcol{position:sticky;top:132px;display:grid;gap:12px;min-width:0}
+.pd-galcol>.gal{position:static !important}
+.pd-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pd-tile{position:relative;display:block;margin:0;padding:0;border:0;border-radius:16px;overflow:hidden;background:#fff;aspect-ratio:4/3;cursor:default}
+button.pd-tile{cursor:pointer}
+.pd-tile img{display:block;width:100%;height:100%;object-fit:cover}
+button.pd-tile img{object-fit:contain;padding:6%}
+.pd-tile figcaption{position:absolute;left:0;right:0;bottom:0;padding:22px 12px 10px;font-size:.84rem;font-weight:700;color:#fff;background:linear-gradient(180deg,rgba(28,26,22,0),rgba(28,26,22,.78))}
+.pd-pitch{margin:.2rem 0 .9rem;font-size:1rem;line-height:1.5;color:var(--ink,#1c1a16)}
+.pd-benefits{margin-top:1.3rem;padding-top:1.1rem;border-top:1px solid #dfe3de}
+.pd-benefits h2{margin:0 0 .5rem;font-size:1rem;font-weight:700;letter-spacing:0}
+.pd-benefits ul{margin:0;padding-left:1.1rem;display:grid;gap:.35rem;font-size:.95rem}
+.pd-banner{margin:8px 0 0;padding:64px 0;background:#2a2620;color:#fff8f0;position:relative}
+.pd-banner.has-photo{background:#1c1a16 var(--pd-banner) center/cover no-repeat}
+.pd-banner.has-photo::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(28,26,22,.62),rgba(28,26,22,.86))}
+.pd-banner .wrap{position:relative}
+.pd-banner .eyebrow{color:#e6c98a}
+.pd-banner h2:not(#_){margin:6px 0 26px;max-width:20ch;font-size:clamp(1.8rem,3.4vw,2.8rem);line-height:1.1;color:#fff8f0}
+.pd-banner-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.pd-banner-card{padding:18px;border-radius:14px;background:rgba(255,248,240,.12);border:1px solid rgba(255,248,240,.2);backdrop-filter:blur(6px)}
+.pd-banner-card b{display:block;margin-bottom:6px;font-size:1rem;color:#fff}
+.pd-banner-card p{margin:0;font-size:.9rem;line-height:1.5;color:rgba(255,248,240,.9)}
+@media(max-width:768px){.pd-galcol{position:static}.pd-banner{padding:44px 0}}

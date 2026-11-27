@@ -395,3 +395,34 @@ function research_html(string $sku, string $productName): string {
         . 'They are listed so you can read the research yourself.&dagger;</p></div></section>';
     return $h;
 }
+
+/* The parts of a product's stored description the page shows on its own: the opening sentence(s) ('pitch'), the bullets
+   under "What it supports" ('supports'), and up to four titled points from "How the formula works", or from "Core
+   ingredients" when the description has no such section ('cards' => [[title, text], ...]). The description is the text
+   written in Admin > Products (and by the product-copy migrations); this only reads it. */
+function product_copy_parts(string $description): array {
+    $out = ['pitch' => '', 'supports' => [], 'cards' => []];
+    $clean = static fn(string $t): string => trim(str_replace('**', '', rtrim(trim($t), '*')));
+    $section = 'lead'; $lead = []; $works = []; $core = [];
+    foreach (preg_split('/\R/u', html_entity_decode(strip_tags($description), ENT_QUOTES, 'UTF-8')) ?: [] as $line) {
+        $line = trim($line);
+        if ($line === '') continue;
+        if (preg_match('/^#{1,3}\s*(.+)$/u', $line, $m)) {
+            $h = strtolower($m[1]);
+            $section = strpos($h, 'support') !== false ? 'supports' : (strpos($h, 'how the formula') !== false ? 'works' : (strpos($h, 'core ingredient') !== false ? 'core' : 'other'));
+            continue;
+        }
+        if ($section === 'lead') { if ($line[0] !== '-') $lead[] = $clean($line); continue; }
+        if (!preg_match('/^[-*]\s+(.*)$/u', $line, $m)) continue;
+        if ($section === 'supports') { $out['supports'][] = $clean($m[1]); continue; }
+        if (($section === 'works' || $section === 'core') && preg_match('/^\*\*(.+?)\*\*[:,]?\s*(.*)$/u', $m[1], $mm)) {
+            $card = [trim($mm[1], " :,"), $clean($mm[2])];
+            if ($card[0] === '' || $card[1] === '') continue;
+            if ($section === 'works') $works[] = $card; else $core[] = $card;
+        }
+    }
+    $out['pitch'] = (string)($lead[0] ?? '');
+    if (isset($lead[1]) && strlen($out['pitch']) + strlen($lead[1]) <= 200) $out['pitch'] .= ' '.$lead[1];
+    $out['cards'] = array_slice(count($works) >= 2 ? $works : $core, 0, 4);
+    return $out;
+}

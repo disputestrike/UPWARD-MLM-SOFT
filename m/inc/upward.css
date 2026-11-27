@@ -1175,3 +1175,13 @@ a.sd-ct:hover{transform:translateY(-4px)}
 .pcard .pov .pov-more:not(#_):hover{border-color:#1c1a16}
 a.sd-ct img:not(#_):not(#__){padding-bottom:34px}
 .sd-ct-name:not(#_){bottom:10px}
+
+/* Desktop product page: when the buy bar slides up along the bottom, the Chat button and the back-to-top arrow move
+   above it. They used to sit on top of it, hiding the product name and price on the left and "Add to bag" on the right. */
+@media(min-width:769px){
+  .chat-fab,.totop,.chat-panel{transition:bottom .3s}
+  body:has(.stickybar.show) .chat-fab,body:has(.stickybar.show) .totop{bottom:92px}
+  body:has(.stickybar.show) .chat-panel{bottom:150px}
+  body:has(#cookieBar:not([hidden])):has(.stickybar.show) .chat-fab,body:has(#cookieBar:not([hidden])):has(.stickybar.show) .totop{bottom:170px}
+  body:has(#cookieBar:not([hidden])):has(.stickybar.show) .chat-panel{bottom:228px}
+}

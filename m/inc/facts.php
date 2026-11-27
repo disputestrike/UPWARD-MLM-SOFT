@@ -426,3 +426,19 @@ function product_copy_parts(string $description): array {
     $out['cards'] = array_slice(count($works) >= 2 ? $works : $core, 0, 4);
     return $out;
 }
+
+/* A stored description without its "What it supports" and "How the formula works" sections, for the About section of
+   the product page: those two are already printed above it, as the benefits list and the banner cards. Everything else
+   (the opening, the core ingredients, why the product, directions, warnings) is kept, in order. */
+function product_description_rest(string $description): string {
+    $out = []; $skip = false;
+    foreach (preg_split('/\R/u', $description) ?: [] as $line) {
+        if (preg_match('/^\s*#{1,3}\s*(.+)$/u', $line, $m)) {
+            $h = strtolower($m[1]);
+            $skip = strpos($h, 'support') !== false || strpos($h, 'how the formula') !== false;
+            if ($skip) continue;
+        }
+        if (!$skip) $out[] = $line;
+    }
+    return implode("\n", $out);
+}

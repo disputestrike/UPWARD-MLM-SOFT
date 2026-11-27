@@ -215,7 +215,7 @@ $llmsSrc = (string)file_get_contents($root.'/m/llms.php');
 lc('llms.txt gives a short-program bottle the label\'s limit in place of a count of servings', str_contains($llmsSrc, '$g = product_program($f);') && str_contains($llmsSrc, "(\$g ? '. '.program_rule(\$g) : ', '.(int)\$f['servings'].' servings.')"));
 lc('a short-program bottle has no supply ladder, and the strips under it do not build a routine around it',
     str_contains($productSrc, '<?php if ($program): /* nothing is taken with a short program, or built into a routine around it */ ?><p class="sub">The Upward line</p><h2 class="h2">Other bottles in the line</h2><?php else: ?><p class="sub">Build a routine</p>')
-    && str_contains($productSrc, "<?= \$program ? '' : render_cross_sell(\$p['product_id'])"));
+    && !str_contains($productSrc, 'render_cross_sell('));   /* the second "complete your routine" row is gone from every product page */
 lc('a product page prints no filler line about a label review still to come', stripos($productSrc, 'label and claims review') === false && stripos($productSrc, 'will be published after') === false);
 $named2 = [];
 foreach (['m/quiz.php', 'm/llms.php', 'm/inc/mailer.php', 'm/inc/facts.php'] as $file) if (stripos((string)file_get_contents($root.'/'.$file), 'maxdetox') !== false) $named2[] = $file;

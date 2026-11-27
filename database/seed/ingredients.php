@@ -153,7 +153,7 @@ return [
 
   /* ---- urinary ---- */
   'cranberry' => ['name' => 'High-PAC cranberry', 'buzz' => true, 'match' => ['cranberry'],
-    'what' => 'Cranberry concentrated for its A-type proanthocyanidins (PACs), the compounds that stop bacteria clinging to the bladder wall; this is what the urinary-health research measures.',
+    'what' => 'Cranberry concentrated for its A-type proanthocyanidins (PACs), the compounds urinary-health research measures.',
     'why' => 'Supports urinary tract health and comfort.†', 'ref' => $NCCIH('cranberry')],
   'cats-whiskers' => ['name' => 'Cat\'s whiskers (Orthosiphon)', 'match' => ['orthosiphon', 'cat\'s whiskers'],
     'what' => 'A South-East Asian herb, "java tea", used traditionally for the kidneys and bladder.', 'why' => 'Supports normal urinary flow and fluid balance.†'],

@@ -40,6 +40,8 @@ foreach($all as $product){ $entry=product_lineup_entry($product); if($entry)$liv
 $previewItems = $format === 'packs' ? [] : array_values(array_filter(product_lineup(), static function ($entry) use ($goal, $liveSkus, $words, $matches, $GOAL_LABELS) {
   return !isset($liveSkus[$entry['sku']]) && ($goal === '' || $entry['goal'] === $goal) && (!$words || $matches($entry['name'].' '.($GOAL_LABELS[$entry['goal']] ?? '')));
 }));
+/* "Men's Vitality, 1 result" beside a quiz card is a dead end: with one bottle for the goal, go to the bottle */
+if ($goal !== '' && $q === '' && $format === '' && count($items) === 1 && storefront_enabled()) { header('Location: /m/product.php?id='.(int)$items[0]['product_id'], true, 302); exit; }
 $heading = $q !== '' ? 'Results for "'.$q.'"' : ($goal !== '' ? $GOAL_LABELS[$goal] : ($format === 'packs' ? 'Packs' : 'All products'));
 $resultCount = count($items) + count($previewItems);
 $link = static function (array $set) use ($goal, $format, $q): string {

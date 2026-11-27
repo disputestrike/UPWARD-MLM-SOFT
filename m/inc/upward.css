@@ -1150,3 +1150,38 @@ button.pd-tile img{object-fit:contain;padding:6%}
 .pd-about .desc ul{margin:0 0 1.1rem;padding-left:1.1rem;break-inside:avoid}
 .pd-about .desc p{margin:0 0 1rem}
 @media(max-width:768px){.pd-about{padding:40px 0}}
+
+/* Product cards behave one way everywhere (2026-11-27). The hover panel is a clean sheet over the photo (it used to
+   slide the bottle aside and print the words across it), with "Learn more" beside "Add to bag". */
+.pcard .pov:not(#_){inset:0 0 auto 0;aspect-ratio:1/1;justify-content:center;gap:12px;padding:18px;background:rgba(246,239,224,.97);transform:none;z-index:2}
+.pcard .pov:not(#_) b{max-width:none;font-size:1.2rem;line-height:1.15}
+.pcard .pov:not(#_) ul{max-width:none;gap:6px}
+.pcard .pov:not(#_) li{font-size:.86rem;font-weight:600}
+.pcard:hover .pic img:not(.alt):not(#_),.pcard:hover .pic.cover img:not(.alt):not(#_){transform:none}
+.pov-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.pcard .pov .pov-actions .btn{justify-content:center;padding:.62rem .5rem;border-radius:999px;font-size:.86rem;white-space:nowrap}
+.pcard .pov .pov-more{background:#fff;color:var(--ink,#1c1a16);border:1px solid #cdbf9f}
+.pcard .pov .pov-more:hover{border-color:var(--ink,#1c1a16)}
+.sd-pov-more{margin-top:4px;font-size:.84rem;font-weight:700;text-decoration:underline}
+/* the home page's bundle pictures are links to the bottles, each named */
+a.sd-ct{position:relative;display:block;text-decoration:none;transition:transform .25s}
+a.sd-ct:hover{transform:translateY(-4px)}
+.sd-ct-name{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:.86rem;font-weight:700;color:var(--ink,#1c1a16)}
+.sd-collage-big a,.sd-panel-pic a{display:block;height:100%}
+.sd-panel-pic a img{transition:transform .3s}
+.sd-panel-pic a:hover img{transform:scale(1.03)}
+.pcard .pov:not(#_){background:#f6efe0}
+.pcard .pov .pov-more:not(#_){background:#fff;color:#1c1a16;border:1px solid #cdbf9f}
+.pcard .pov .pov-more:not(#_):hover{border-color:#1c1a16}
+a.sd-ct img:not(#_):not(#__){padding-bottom:34px}
+.sd-ct-name:not(#_){bottom:10px}
+
+/* Desktop product page: when the buy bar slides up along the bottom, the Chat button and the back-to-top arrow move
+   above it. They used to sit on top of it, hiding the product name and price on the left and "Add to bag" on the right. */
+@media(min-width:769px){
+  .chat-fab,.totop,.chat-panel{transition:bottom .3s}
+  body:has(.stickybar.show) .chat-fab,body:has(.stickybar.show) .totop{bottom:92px}
+  body:has(.stickybar.show) .chat-panel{bottom:150px}
+  body:has(#cookieBar:not([hidden])):has(.stickybar.show) .chat-fab,body:has(#cookieBar:not([hidden])):has(.stickybar.show) .totop{bottom:170px}
+  body:has(#cookieBar:not([hidden])):has(.stickybar.show) .chat-panel{bottom:228px}
+}

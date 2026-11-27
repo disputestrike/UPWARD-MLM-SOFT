@@ -65,7 +65,7 @@ if ($story): ?>
 <section><div class="wrap story-wrap">
   <p class="eyebrow">How we work</p>
   <h2 class="h2">Real people in Irving, Texas.</h2>
-  <p class="lead">Upward International LLC has shipped since <?= (int)$__since ?><?= $__orders >= 100 ? ', more than '.number_format($__orders).' orders so far' : '' ?>. Support replies within one business day.</p>
+  <p class="lead">Upward Biotechnology International has shipped since <?= (int)$__since ?><?= $__orders >= 100 ? ', more than '.number_format($__orders).' orders so far' : '' ?>. Support replies within one business day.</p>
   <div class="mk-acts"><a class="btn" href="/m/quiz.php">Find your bottle in 60 seconds</a><a class="btn btn-out" href="/m/ingredients.php">Read every label</a></div>
 </div></section>
 

@@ -22,7 +22,7 @@ require_once __DIR__.'/lib.php';
 function company_defaults(): array
 {
     return [
-        'legal_name' => 'Upward International LLC',
+        'legal_name' => 'Upward Biotechnology International',
         'address' => '391 E. Las Colinas Blvd, Irving, TX 75039',
         'support_email' => 'support@upwardint.com',
         'phone' => '',

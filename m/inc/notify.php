@@ -88,7 +88,7 @@ function receipt_document_html(array $order, string $mode = 'receipt'): string
 {
     $currency = strtoupper((string)($order['currency'] ?: 'USD'));
     $m = static fn($v): string => esc(money_in((float)$v, $currency));
-    $name = function_exists('company_setting') ? company_setting('legal_name', 'Upward International LLC') : 'Upward International LLC';
+    $name = function_exists('company_setting') ? company_setting('legal_name', 'Upward Biotechnology International') : 'Upward Biotechnology International';
     $address = function_exists('company_setting') ? company_setting('address') : '';
     $support = function_exists('company_setting') ? company_setting('support_email') : '';
     $status = (string)($order['payment_status'] ?? '');

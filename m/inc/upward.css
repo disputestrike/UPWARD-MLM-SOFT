@@ -1094,3 +1094,10 @@ p.pd-fda:not(#_),p.mk-fine:not(#_),p.quiz-disc:not(#_),p.disc:not(#_){max-width:
 .pd-study-ref{margin:10px 0 0;font-size:.8rem;color:var(--gray,#6e776e)}
 .pd-research-note{max-width:760px;margin:20px 0 0;font-size:.82rem;color:var(--gray,#6e776e)}
 @media(max-width:560px){.pd-research{padding:40px 0}.pd-study dl div{grid-template-columns:104px minmax(0,1fr)}}
+
+/* Ingredients page: photo credits list. */
+.ing-credits ul{margin:8px 0 0;padding-left:18px;font-size:.82rem;line-height:1.5;color:var(--gray,#6e776e)}
+.ing-credits li{margin:0 0 4px}
+
+/* Ingredients page hero: the heading sits on a dark photo and must stay light (the design layer had turned it dark brown). */
+.ic-hero h1:not(#_){color:#fff8f0}

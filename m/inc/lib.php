@@ -446,7 +446,7 @@ function product_summary($p){
   }
   $text=trim(preg_replace('/\s+/',' ',implode(' ',$plain)));
   if($text==='') return '';
-  if(preg_match('/^(.{20,200}?[.!?])(\s|$)/u',$text,$m)) return $m[1];
+  if(preg_match('/^(.{20,200}?[.!?][*†]?)(\s|$)/u',$text,$m)) return $m[1];   /* "support.*" ends a sentence too */
   return mb_strimwidth($text,0,160,'…');
 }
 /* The homepage grid: the launch line in order, then any other published product. A launch

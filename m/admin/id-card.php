@@ -12,7 +12,7 @@ $db = db();
 if (!$db) { http_response_code(503); exit('Database unavailable.'); }
 $member = members_require_visible(member_get($db, trim((string)($_GET['id'] ?? ''))));
 $memberId = (string)$member['member_id'];
-$company = function_exists('company_setting') ? (string)company_setting('legal_name', 'Upward International LLC') : 'Upward International LLC';
+$company = function_exists('company_setting') ? (string)company_setting('legal_name', 'Upward Biotechnology International') : 'Upward Biotechnology International';
 $support = function_exists('company_setting') ? (string)company_setting('support_email', '') : '';
 $country = $member['country_code'] !== '' ? (string)((country_get((string)$member['country_code']) ?? [])['name'] ?? $member['country_code']) : '';
 $active = (string)$member['status'] === 'active';

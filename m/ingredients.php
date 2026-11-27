@@ -46,7 +46,7 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
     $letter = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $e['name']), 0, 1));
     $h = '<article class="ic-card'.(!empty($e['buzz']) ? ' is-buzz' : '').'" data-cat="'.esc($catOf[$k] ?? 'greens').'" data-skus="'.esc(implode(' ', $skus)).'" data-letter="'.esc($letter).'" id="ing-'.esc($k).'">';
     $h .= ingredient_card_picture_html($k, $e['name']);
-    if (!empty($e['buzz'])) $h .= '<div class="ic-top"><span class="ic-tag">People are asking</span></div>';
+    if (!empty($e['buzz'])) $h .= '<div class="ic-top"><span class="ic-tag">Popular</span></div>';
     $h .= '<h3>'.esc($e['name']).'</h3>';
     if (isset($printed[$k]) && strcasecmp($printed[$k], $e['name']) !== 0) $h .= '<p class="ic-form">'.esc($printed[$k]).'</p>';
     $h .= '<p class="ic-why">'.esc($e['why']).'</p>';
@@ -65,7 +65,7 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
     <p class="ic-kicker">On the label. On the record.</p>
     <h1>Every ingredient, at the dose that is printed.</h1>
     <p class="ic-sub"><?= (int)$count ?> ingredients across the line. For each one: what it is, how much is in a serving, and why it is there. The amounts come from the Supplement Facts panels on the labels, word for word.</p>
-    <div class="ic-hero-nums"><div><b><?= (int)$count ?></b><span>ingredients</span></div><div><b>1</b><span>job per bottle</span></div><div><b><?= count($buzzFirst) ?></b><span>that people are asking about</span></div><div><b><?= count(array_filter(facts_all(), static fn($f) => !array_filter($f['rows'], static fn($r) => !empty($r['parts'])))) ?></b><span>bottles with every active dosed on its own line</span></div></div>
+    <div class="ic-hero-nums"><div><b><?= (int)$count ?></b><span>ingredients</span></div><div><b>1</b><span>job per bottle</span></div><div><b><?= count($buzzFirst) ?></b><span>popular ingredients</span></div><div><b><?= count(array_filter(facts_all(), static fn($f) => !array_filter($f['rows'], static fn($r) => !empty($r['parts'])))) ?></b><span>bottles with every active dosed on its own line</span></div></div>
   </div>
 </section>
 
@@ -77,7 +77,7 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
     </div>
     <div class="ic-row" aria-label="Filter by what it is for">
       <button type="button" class="ic-pill on" data-f="cat" data-v="">Everything</button>
-      <button type="button" class="ic-pill" data-f="cat" data-v="buzz">People are asking</button>
+      <button type="button" class="ic-pill" data-f="cat" data-v="buzz">Popular</button>
       <?php foreach ($CATS as $ck => [$cl, $keys]): ?><button type="button" class="ic-pill" data-f="cat" data-v="<?= esc($ck) ?>"><?= esc($cl) ?></button><?php endforeach; ?>
     </div>
     <div class="ic-row ic-az" aria-label="Filter by letter">
@@ -103,6 +103,7 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
     <details class="ig-item"><summary><span>Are the capsules vegetarian?</span></summary><div class="ig-body"><p>PressBalance, CardioFlow, GlucoseMax, CellifeIQ, PrimeMax and UroBalance use hypromellose (plant) capsules. MaxDetox and OnFire use gelatin (bovine) capsules. Thrive is a tablet with a vegetable coating.</p></div></details>
     <details class="ig-item"><summary><span>Can I take two Upward products together?</span></summary><div class="ig-body"><p>Most people combine them without trouble, and the routine savings exist for that reason. MaxDetox is a short cleanse, not a daily product. If you take medication, especially for blood pressure, blood sugar or blood clotting, show your doctor the Supplement Facts of each product first; they are all on this site.</p></div></details>
     <details class="ig-item"><summary><span>Where are the lab reports?</span></summary><div class="ig-body"><p>On the <a href="/m/quality.php">Quality page</a>, published batch by batch as they come in. Where a report is not yet listed, the label is the record and nothing else is claimed.</p></div></details>
+    <?= function_exists('ingredient_photo_credits_html') ? ingredient_photo_credits_html() : '' ?>
   </div>
 </div></section>
 

@@ -417,17 +417,13 @@ function product_goal($p){
      a blank line      a new paragraph
    Everything else is shown as typed; any HTML is escaped, never run. */
 function product_description_html($text){
-  $text=str_replace(["
-","
-"],"
-",trim(strip_tags((string)$text)));
+  $text=trim(strip_tags((string)$text));   /* lines are split on any kind of line break below */
   if($text==='') return '';
   $inline=static function($line){ return preg_replace('/\*\*(.+?)\*\*/u','<strong>$1</strong>',esc($line)); };
   $out=[];$para=[];$list=[];
   $flushPara=static function() use (&$out,&$para,$inline){ if($para){ $out[]='<p>'.implode('<br>',array_map($inline,$para)).'</p>'; $para=[]; } };
   $flushList=static function() use (&$out,&$list,$inline){ if($list){ $out[]='<ul>'.implode('',array_map(static function($i) use ($inline){ return '<li>'.$inline($i).'</li>'; },$list)).'</ul>'; $list=[]; } };
-  foreach(explode("
-",$text) as $raw){
+  foreach((preg_split('/\R/u',$text) ?: []) as $raw){
     $line=trim($raw);
     if($line===''){ $flushPara(); $flushList(); continue; }
     if(preg_match('/^#{1,3}\s+(.+)$/u',$line,$m)){ $flushPara(); $flushList(); $out[]='<h3>'.$inline($m[1]).'</h3>'; continue; }

@@ -1140,3 +1140,13 @@ button.pd-tile img{object-fit:contain;padding:6%}
 .pd-banner-card b{display:block;margin-bottom:6px;font-size:1rem;color:#fff}
 .pd-banner-card p{margin:0;font-size:.9rem;line-height:1.5;color:rgba(255,248,240,.9)}
 @media(max-width:768px){.pd-galcol{position:static}.pd-banner{padding:44px 0}}
+
+/* Product page: the About section (the full description, in view) after the banner. */
+.pd-about{padding:56px 0;background:#fff}
+.pd-about .pd-more{margin-top:8px;border:0;background:transparent}
+.pd-about .pd-more>summary{display:none}
+.pd-about .pd-more>.desc{padding:0 !important;columns:2 340px;column-gap:48px}
+.pd-about .desc h2,.pd-about .desc h3{margin:0 0 .5rem;font-size:1.05rem;break-after:avoid}
+.pd-about .desc ul{margin:0 0 1.1rem;padding-left:1.1rem;break-inside:avoid}
+.pd-about .desc p{margin:0 0 1rem}
+@media(max-width:768px){.pd-about{padding:40px 0}}

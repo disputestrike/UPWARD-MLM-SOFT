@@ -109,7 +109,9 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <h1><?= esc($p['product_name']) ?></h1>
       <?php $__po = (!$isPack && function_exists('product_outcome')) ? product_outcome(facts_sku($p)) : ['outcome' => '']; if ($__po['outcome'] !== ''): ?><p class="pd-outcome"><?= esc($__po['outcome']) ?><sup>&dagger;</sup></p><?php endif; ?>
       <?php $__copy = (!$isPack && function_exists('product_copy_parts')) ? product_copy_parts((string)($p['description'] ?? '')) : ['pitch' => '', 'supports' => [], 'cards' => []];
-      if ($__copy['pitch'] !== '' && strcasecmp($__copy['pitch'], $p['product_name'].' dietary supplement.') !== 0): ?><p class="pd-pitch"><?= esc($__copy['pitch']) ?><sup>&dagger;</sup></p><?php endif; ?>
+      $__proof = trim((string)($__po['lead'] ?? ''));   /* the stored proof sentence: the amounts, the form, the directions */
+      if ($__copy['pitch'] !== '' && strcasecmp($__copy['pitch'], $p['product_name'].' dietary supplement.') !== 0): ?><p class="pd-pitch"><?= esc($__copy['pitch']) ?><sup>&dagger;</sup><?= $__proof !== '' ? ' '.esc($__proof) : '' ?></p><?php elseif ($__proof !== ''): ?><p class="pd-pitch"><?= esc($__proof) ?></p><?php endif; ?>
+      <?php if ($isPack && $packC && !empty($packC['names'])): /* a pack says what is in it, under its name */ ?><p class="pd-pitch"><?= esc($p['product_name'].': '.implode(', ', $packC['names']).' in one order, at one price. Each bottle is the same one sold on its own, with its own label.') ?></p><?php endif; ?>
       <?= render_summary($p['product_id']) ?>
       <?php if ($isPack): ?><div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php $__cnt = product_lineup_count(product_lineup_entry($p)); if ($__cnt !== ''): ?><span><?= esc($__cnt) ?></span><?php endif; ?></div><?php endif; ?>
       <div class="price"><?= esc($priceText) ?><?php if ($memberPricing): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
@@ -210,15 +212,11 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?php if (!empty($__copy['supports'])): ?><div class="pd-benefits"><h2>Benefits</h2><ul><?php foreach (array_slice($__copy['supports'], 0, 5) as $__b): ?><li><?= esc($__b) ?><sup>&dagger;</sup></li><?php endforeach; ?></ul></div><?php endif; ?>
       <?php $__shareUrl = share_url('/m/product.php?id='.(int)$p['product_id'], share_member_id());
       echo share_buttons($__shareUrl, share_message('Have a look at '.$p['product_name'].' from Upward:', $__shareUrl), (string)$p['product_name']); ?>
-      <?php $d = product_description_html($p['description'] ?? '');
+      <?php $d = product_description_html((!$isPack && function_exists('product_description_rest')) ? product_description_rest((string)($p['description'] ?? '')) : ($p['description'] ?? ''));
         /* the first paragraph is already shown as the lead above the buy box */
         if ($d !== '' && $__lead !== '' && preg_match('#^\s*<p>(.*?)</p>\s*#s', $d, $__m1) && strncmp(trim(html_entity_decode(strip_tags($__m1[1]), ENT_QUOTES, 'UTF-8')), mb_substr($__lead, 0, 40), strlen(mb_substr($__lead, 0, 40))) === 0) $d = substr($d, strlen($__m1[0]));
         /* a bottle with nothing to add after the lead prints no filler line: its label, directions and warnings are below */
         $__dHas = $d !== '' || $isPack; ?>
-      <details class="pd-more"<?= $__dHas ? '' : ' hidden' ?>><summary>Full description, directions and warnings</summary>
-      <div class="desc" id="details"<?= $__dHas ? ' style="margin-top:1.6rem;padding-top:1.4rem;border-top:1px solid var(--line)"' : ' hidden' ?>><?php
-        echo $d !== '' ? $d : ($isPack ? '<p>'.esc(($packC && $packC['bottles'] > 0) ? 'This pack ships as '.$packC['bottles'].' bottles: '.implode(', ', $packC['names']).'. Each bottle is the same bottle sold on its own, with the same label.' : 'This pack is sold as one order.').'</p>' : ''); ?></div>
-      </details>
     </div>
   </div>
 </div></section>
@@ -233,6 +231,16 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
   <p class="eyebrow">How <?= esc($p['product_name']) ?> works</p>
   <h2 id="banner-h"><?= esc(rtrim($__bline, '.')) ?>.<sup>&dagger;</sup></h2>
   <div class="pd-banner-cards"><?php foreach ($__copy['cards'] as [$__ct, $__cx]): ?><div class="pd-banner-card"><b><?= esc($__ct) ?></b><p><?= esc($__cx) ?><sup>&dagger;</sup></p></div><?php endforeach; ?></div>
+</div></section>
+<?php endif; ?>
+
+<?php if ($__dHas): /* the description, in view: what is in it, why, how to take it, the warnings */ ?>
+<section class="pd-about" aria-labelledby="about-h"><div class="wrap">
+  <div class="sec-head"><p class="sub">About</p><h2 class="h2" id="about-h">About <?= esc($p['product_name']) ?></h2></div>
+  <details class="pd-more" open<?= $__dHas ? '' : ' hidden' ?>><summary>Full description, directions and warnings</summary>
+      <div class="desc" id="details"<?= $__dHas ? ' style="margin-top:1.6rem;padding-top:1.4rem;border-top:1px solid var(--line)"' : ' hidden' ?>><?php
+        echo $d !== '' ? $d : ($isPack ? '<p>'.esc(($packC && $packC['bottles'] > 0) ? 'This pack ships as '.$packC['bottles'].' bottles: '.implode(', ', $packC['names']).'. Each bottle is the same bottle sold on its own, with the same label.' : 'This pack is sold as one order.').'</p>' : ''); ?></div>
+      </details>
 </div></section>
 <?php endif; ?>
 

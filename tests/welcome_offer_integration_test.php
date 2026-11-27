@@ -70,7 +70,7 @@ wo_check('the quiz answers the objections without apologising', !str_contains($s
 /* ---------- the pages ---------- */
 wo_check('the header carries the trust strip and the welcome pill', str_contains($src('m/inc/header.php'), 'mk-trust') && str_contains($src('m/inc/header.php'), 'welcome_offer()'));
 wo_check('the hero, the tiles and the goal chips speak the outcome lines', str_contains($src('m/index.php'), 'product_outcome(') && str_contains($src('m/inc/header.php'), 'goal_line(') && str_contains($src('m/inc/lib.php'), 'product_outcome('));
-wo_check('the product page sells a supply ladder with Smartship first', str_contains($src('m/product.php'), 'id="ladder"') && str_contains($src('m/product.php'), 'Start my Smartship') && str_contains($src('m/product.php'), 'pd-guar'));
+wo_check('the product page sells a supply ladder with Smartship first', str_contains($src('m/product.php'), 'id="ladder"') && str_contains($src('m/product.php'), 'Start my Smartship') && str_contains($src('m/product.php'), 'pd-reassure'));
 /* the bag's nudge comes from routine_nudge() (inc/offers.php), which never promises a saving on a pack: tests/offers_integration_test.php */
 wo_check('the bag says the next saving as an action', str_contains($src('m/cart.php'), 'routine_nudge($t)') && str_contains($src('m/inc/offers.php'), "'Add '.(int)\$next['need'].' more bottle'") && !str_contains($src('m/cart.php'), 'on everything in your bag'));
 wo_check('the quiz result can be shown without an email', str_contains($src('m/quiz.php'), "name=\"skip\"") && str_contains($src('m/quiz.php'), 'Skip, just show my routine'));

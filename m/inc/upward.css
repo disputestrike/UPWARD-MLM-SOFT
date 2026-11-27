@@ -1101,3 +1101,16 @@ p.pd-fda:not(#_),p.mk-fine:not(#_),p.quiz-disc:not(#_),p.disc:not(#_){max-width:
 
 /* Ingredients page hero: the heading sits on a dark photo and must stay light (the design layer had turned it dark brown). */
 .ic-hero h1:not(#_){color:#fff8f0}
+
+/* Product page, sell first (2026-11-27): one line of reassurance under the button, the label and the long description in fold-outs. */
+.pd-reassure{margin:.9rem 0 .2rem;font-size:.9rem;font-weight:600;color:var(--forest,#2f5d46)}
+.pd-reassure a{font-weight:500;color:var(--gray,#6e776e);text-decoration:underline;margin-left:.3rem}
+.pd-seelabel{margin:.6rem 0 0;font-size:.9rem}
+.pd-seelabel a{text-decoration:underline}
+.pd-more,.pd-label{margin-top:1.4rem;border:1px solid #dfe3de;border-radius:14px;background:#fff}
+.pd-more>summary,.pd-label>summary{cursor:pointer;list-style:none;padding:16px 18px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.pd-more>summary::-webkit-details-marker,.pd-label>summary::-webkit-details-marker{display:none}
+.pd-more>summary::after,.pd-label>summary::after{content:"+";font-size:1.3rem;font-weight:400;line-height:1}
+.pd-more[open]>summary::after,.pd-label[open]>summary::after{content:"‘2"}
+.pd-more>.desc{margin:0 !important;padding:0 18px 18px !important;border-top:0 !important}
+.pd-label>.pd-facts-grid{padding:4px 18px 18px}

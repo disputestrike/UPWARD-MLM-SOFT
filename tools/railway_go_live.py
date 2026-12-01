@@ -176,6 +176,6 @@ def main():
         say('   $ ' + cmd); say('   ' + out.strip()[-800:].replace('\n', '\n   '))
 
     say('6. live at ' + url)
-    say('   left for the owner: payment and email keys (railway variable set PAYSTACK_SECRET_KEY ... PAYSTACK_PUBLIC_KEY ... PAYPAL_CLIENT_ID ... PAYPAL_SECRET ... PAYPAL_WEBHOOK_ID ... PAYPAL_MERCHANT_ID ... PAYPAL_ENV=live ... RESEND_API_KEY ... RESEND_FROM ... RESEND_WEBHOOK_SECRET ... EMAIL_SENDING_ENABLED is on in Admin > Switches), the real domain (railway domain upwardint.com, then APP_URL), and the second named operator.')
+    say('   left for the owner: payment and email keys (railway variable set PAYSTACK_SECRET_KEY ... PAYSTACK_PUBLIC_KEY ... PAYPAL_CLIENT_ID ... PAYPAL_SECRET ... PAYPAL_WEBHOOK_ID ... PAYPAL_MERCHANT_ID ... PAYPAL_ENV=live ... RESEND_API_KEY ... RESEND_FROM ... RESEND_WEBHOOK_SECRET ... EMAIL_SENDING_ENABLED is on in Admin > Switches), the real domain (railway domain www.livingupward.com, then APP_URL=https://www.livingupward.com), and the second named operator.')
 
 if __name__ == '__main__': main()

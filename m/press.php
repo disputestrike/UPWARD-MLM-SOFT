@@ -25,7 +25,8 @@ require_once __DIR__.'/inc/header.php';
     <tr><th>Founded</th><td><?= (int)($n['since'] ?: 2023) ?></td></tr>
     <tr><th>What it sells</th><td>Focused dietary supplements, one job per bottle: <?= esc(implode(', ', array_map(static fn($e) => $e['name'], product_lineup()))) ?></td></tr>
     <tr><th>The standard</th><td>Every ingredient named on the label; the Supplement Facts on every product page; batch lab reports published on the <a href="/m/quality.php">Quality page</a> as they are released.</td></tr>
-    <tr><th>How it is sold</th><td><?php if (function_exists('mlm_shown') && mlm_shown()): ?>Direct at upwardint.com and through Brand Partners (<a href="/m/brand-partners.php">how the program works</a>, <a href="/m/income-disclosure.php">income disclosure</a>).<?php else: ?>Direct at upwardint.com.<?php endif; ?></td></tr>
+    <?php /* the site's own address, from APP_URL, so this line never names an old domain */ $__siteHost = (string)(parse_url((string)canonical_base_url(), PHP_URL_HOST) ?: ''); if ($__siteHost === '' || $__siteHost === 'localhost') $__siteHost = 'livingupward.com'; $__siteHost = (string)preg_replace('/^www\./i', '', $__siteHost); ?>
+    <tr><th>How it is sold</th><td><?php if (function_exists('mlm_shown') && mlm_shown()): ?>Direct at <?= esc($__siteHost) ?> and through Brand Partners (<a href="/m/brand-partners.php">how the program works</a>, <a href="/m/income-disclosure.php">income disclosure</a>).<?php else: ?>Direct at <?= esc($__siteHost) ?>.<?php endif; ?></td></tr>
     <tr><th>Press contact</th><td><a href="mailto:<?= esc($email) ?>"><?= esc($email) ?></a>, subject line "Press". We reply within one business day.</td></tr>
   </table>
 

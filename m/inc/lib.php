@@ -480,6 +480,9 @@ function pphoto($p){
      for CellifeIQ, the previous formula). Any other product keeps whatever photo it has. */
   if($img!=='' && !($entry && $art!=='' && strncmp(basename(trim((string)($p['image']??''))),'upw_',4)!==0)) return $img;
   if($art!=='') return $art;   /* the supplied pack photography */
+  /* A pack's picture is its own bottles, every one of them, drawn from its contents (m/pack-art.php). The supplied
+     group photo shows three bottles whatever is in the pack, so it is only the fallback. */
+  if(function_exists('product_is_pack')&&product_is_pack($p)&&function_exists('pack_art_url')&&($__packArt=pack_art_url($p))!=='') return $__packArt;
   /* A pack with no photo of its own shows the supplied group picture, not a drawn placeholder. */
   if(function_exists('product_is_pack')&&product_is_pack($p)&&is_file(dirname(__DIR__).'/assets/products/pack.jpg')) return '/m/assets/products/pack.jpg?v='.(int)@filemtime(dirname(__DIR__).'/assets/products/pack.jpg');
   return product_label_svg($p['product_name']??'Upward',pcolor($p),product_lineup_count($entry)); }

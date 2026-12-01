@@ -23,10 +23,18 @@ $cols = []; $r = $db->query('SHOW COLUMNS FROM eshop_products'); while ($r && ($
 foreach (['dp' => 'DECIMAL(10,2) NOT NULL DEFAULT 0', 'is_pack' => 'TINYINT NOT NULL DEFAULT 0', 'pack_pv' => 'DECIMAL(12,4) NOT NULL DEFAULT 0', 'product_type' => 'TINYINT NOT NULL DEFAULT 0', 'sku' => "VARCHAR(80) NOT NULL DEFAULT ''"] as $col => $def) if (!isset($cols[$col])) pk_sql($db, "ALTER TABLE eshop_products ADD COLUMN `{$col}` {$def}");
 pk_check('m_pack_items exists (migration 040)', pack_items_table_exists());
 pk_sql($db, 'DELETE FROM m_pack_items WHERE pack_product_id IN (900110,900111) OR product_id IN (900101,900102)');
+/* a photo for each test bottle, in the folder uploaded product photos are read from outside production: a dark bottle
+   shape on a white ground, so the pack picture has real pictures to draw */
+$photoDir = rtrim((string)(getenv('UPLOAD_DIR') ?: ''), '/'); if ($photoDir === '') $photoDir = sys_get_temp_dir().'/upward-product-images';   /* the folder pimg() and pack_art_files() read */
+if (!is_dir($photoDir)) mkdir($photoDir, 0777, true);
+foreach (['packtest-a.jpg' => [150, 60, 40], 'packtest-b.jpg' => [40, 90, 150]] as $photoName => [$r, $g, $bl]) {
+    $im = imagecreatetruecolor(400, 400); imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255));
+    imagefilledrectangle($im, 140, 60, 260, 360, imagecolorallocate($im, $r, $g, $bl)); imagejpeg($im, $photoDir.'/'.$photoName, 90);
+}
 pk_sql($db, 'DELETE FROM eshop_products WHERE product_id IN (900101,900102,900110,900111)');
 pk_sql($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,image,description,category,status,sku,is_pack,pack_pv,product_type) VALUES
- (900101,'PACKTEST Bottle A',30.00,25.00,25,25,10,'','A bottle','Heart & Circulation','1','PACKTEST-A',0,0,0),
- (900102,'PACKTEST Bottle B',30.00,25.00,25,25,3,'','A bottle','Healthy Blood Sugar','1','PACKTEST-B',0,0,0),
+ (900101,'PACKTEST Bottle A',30.00,25.00,25,25,10,'packtest-a.jpg','A bottle','Heart & Circulation','1','PACKTEST-A',0,0,0),
+ (900102,'PACKTEST Bottle B',30.00,25.00,25,25,3,'packtest-b.jpg','A bottle','Healthy Blood Sugar','1','PACKTEST-B',0,0,0),
  (900110,'PACKTEST Starter Pack',57.00,50.00,50,50,0,'','','Packs','1','PACKTEST-PACK',1,50,1),
  (900111,'PACKTEST Empty Pack',99.00,80.00,50,50,0,'','','Packs','1','PACKTEST-EMPTY',1,50,1)");
 if ($db->query("SHOW TABLES LIKE 'm_catalog_publications'")->num_rows > 0) {
@@ -82,9 +90,27 @@ $packClaims = pack_saving(product(900110)) > 0;
 pk_check('the pack page says two bottles, not capsule format, and claims a saving only when the bag would give one', strpos($page, '2 bottles') !== false && strpos($page, 'Capsule format') === false && (strpos($page, 'so you keep') !== false) === $packClaims && strpos($page, 'Bought one by one:') === false);
 pk_check('the pack page does not give capsule directions', strpos($page, '2 capsules daily with food') === false);
 
+/* ---- the picture of a pack shows every bottle in it (owner, 1 December 2026: "premium pack is 6 bottles but it is showing 3") */
+$packRow = product(900110); $artFiles = pack_art_files($packRow); $artUrl = pack_art_url($packRow);
+pk_check('a pack picture is made from the photo of each bottle in the pack, in order', count($artFiles) === 2 && basename($artFiles[0]) === 'packtest-a.jpg' && basename($artFiles[1]) === 'packtest-b.jpg');
+pk_check('the pack photo is that picture, not the supplied three-bottle group photo', (bool)preg_match('~^/m/pack-art\.php\?id=900110&v=[a-f0-9]{12}$~', $artUrl) && pphoto($packRow) === $artUrl);
+pk_sql($db, 'UPDATE m_pack_items SET qty=3 WHERE pack_product_id=900110 AND product_id=900101'); pack_items(900110, true);
+$more = pack_art_files(product(900110));
+pk_check('three of one bottle in a pack are three bottles in its picture, and the picture address changes with the contents', count($more) === 4 && pack_art_url(product(900110)) !== $artUrl);
+pk_sql($db, 'UPDATE m_pack_items SET qty=1 WHERE pack_product_id=900110 AND product_id=900101'); pack_items(900110, true);
+pk_check('a pack with no contents has no drawn picture and keeps the fallback', pack_art_files($emptyRow) === [] && pack_art_url($emptyRow) === '');
+$artRunner = sys_get_temp_dir().'/packs_art_'.getmypid().'.php';
+file_put_contents($artRunner, '<?php $_GET = ["id" => 900110]; $_SERVER["REQUEST_METHOD"] = "GET"; $_SERVER["REMOTE_ADDR"] = "198.51.100.10"; require (string)getenv("PK_SCRIPT");');
+putenv('PK_SCRIPT='.dirname(__DIR__).'/m/pack-art.php');
+$jpeg = (string)shell_exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($artRunner).' 2>/dev/null'); @unlink($artRunner);
+$drawn = $jpeg !== '' ? @imagecreatefromstring($jpeg) : false;
+$ink = static function ($im, int $x, int $y): bool { $c = imagecolorat($im, $x, $y); return ((($c >> 16) & 255) + (($c >> 8) & 255) + ($c & 255)) < 600; };
+pk_check('m/pack-art.php answers with a square JPEG that holds both bottles side by side', $drawn !== false && imagesx($drawn) === 1000 && imagesy($drawn) === 1000 && $ink($drawn, 270, 500) && $ink($drawn, 730, 500) && !$ink($drawn, 500, 500));
+
 /* ---- clean up */
 pk_sql($db, 'DELETE FROM m_pack_items WHERE pack_product_id IN (900110,900111)');
 if ($db->query("SHOW TABLES LIKE 'm_catalog_publications'")->num_rows > 0) pk_sql($db, 'DELETE FROM m_catalog_publications WHERE product_id IN (900101,900102,900110,900111)');
 pk_sql($db, 'DELETE FROM eshop_products WHERE product_id IN (900101,900102,900110,900111)');
+@unlink($photoDir.'/packtest-a.jpg'); @unlink($photoDir.'/packtest-b.jpg');
 echo $failures === 0 ? "\nPACKS PASS\n" : "\nPACKS FAIL ({$failures})\n";
 exit($failures === 0 ? 0 : 1);

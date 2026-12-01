@@ -276,5 +276,35 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
   document.addEventListener('submit',function(e){ if(e.target&&e.target.id==='buyForm'){ try{ if(window.upwEvent) upwEvent('AddToCart',{}); }catch(_){ } } });
 })();
 </script>
+<?php /* Click a picture to see it large (owner, 1 December 2026): any product photo, the pack picture, an ingredient
+   photo, and the Supplement Facts panel open in an enlarged view. A picture that is already a link or a button keeps
+   doing what it did. Closes with the X, a click outside, or Esc. */ ?>
+<dialog class="zoomx" id="zoomBox" aria-label="Enlarged view"><button type="button" class="zoomx-x" aria-label="Close">&times;</button><div class="zoomx-in" id="zoomIn"></div></dialog>
+<script>
+(function(){
+  var box=document.getElementById('zoomBox'), inn=document.getElementById('zoomIn');
+  if(!box||!inn||!box.showModal) return;
+  function target(t){
+    if(!t||!t.closest||t.closest('dialog')) return null;
+    var panel=t.closest('.sf'); if(panel) return panel;                       /* the Supplement Facts panel */
+    if(t.tagName!=='IMG') return null;
+    if(t.closest('a,button,label,summary,[data-photo],.chat-panel,#bagDrawer,.mk-bottomnav')) return null;   /* it already does something */
+    var r=t.getBoundingClientRect(); if(r.width<110||r.height<110) return null;   /* icons and small marks stay as they are */
+    return t;
+  }
+  function show(z){
+    inn.innerHTML=''; var c;
+    if(z.tagName==='IMG'){ c=new Image(); c.src=z.currentSrc||z.src; c.alt=z.alt||''; }
+    else { c=z.cloneNode(true); c.removeAttribute('id'); c.classList.remove('zoomx-can'); c.classList.add('zoomx-panel'); }
+    inn.appendChild(c); box.showModal();
+  }
+  document.addEventListener('click',function(e){ var z=target(e.target); if(!z) return; e.preventDefault(); show(z); });
+  document.addEventListener('keydown',function(e){ if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.classList&&e.target.classList.contains('zoomx-can')){ e.preventDefault(); show(e.target); } });
+  box.addEventListener('click',function(e){ if(e.target===box||e.target===inn||e.target.tagName==='IMG'||(e.target.closest&&e.target.closest('.zoomx-x'))) box.close(); });
+  /* what can be enlarged shows the zoom cursor and can be reached with the keyboard */
+  function mark(){ var all=document.querySelectorAll('img,.sf'); for(var i=0;i<all.length;i++){ var el=all[i]; if(el.classList.contains('zoomx-can')) continue; if(target(el)===el){ el.classList.add('zoomx-can'); el.setAttribute('tabindex','0'); if(!el.getAttribute('title')) el.setAttribute('title','Click to enlarge'); } } }
+  mark(); window.addEventListener('load',mark); document.addEventListener('toggle',mark,true);
+})();
+</script>
 </body>
 </html>

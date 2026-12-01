@@ -133,6 +133,38 @@ function pack_contents_label(array $pack): string {
   return $c['names'] ? implode(', ', $c['names']) : '';
 }
 
+/* The photo files that make a pack's picture: each bottle's own photo, once for every bottle of it in the pack (nine at
+   most), in the order the contents were added. A bottle of the line uses its supplied photo; any other bottle uses the
+   photo uploaded for it. [] when the pack has no contents or none of its bottles has a photo on disk. */
+function pack_art_files(array $pack): array {
+  $files = [];
+  $uploads = rtrim((string)(getenv('UPLOAD_DIR') ?: ''), '/\\');
+  if ($uploads === '' && function_exists('app_is_production') && !app_is_production()) $uploads = sys_get_temp_dir().'/upward-product-images';
+  foreach (pack_items((int)($pack['product_id'] ?? 0)) as $it) {
+    $row = $it['row']; $file = '';
+    $entry = function_exists('product_lineup_entry') ? product_lineup_entry($row) : null;
+    if ($entry && !empty($entry['slug'])) { $candidate = dirname(__DIR__).'/assets/products/'.basename((string)$entry['slug']).'.jpg'; if (is_file($candidate)) $file = $candidate; }
+    if ($file === '' && $uploads !== '') { $name = basename(trim((string)($row['image'] ?? ''))); if ($name !== '' && is_file($uploads.'/'.$name)) $file = $uploads.'/'.$name; }
+    if ($file === '') continue;
+    for ($n = 0; $n < (int)$it['qty'] && count($files) < 9; $n++) $files[] = $file;
+  }
+  return $files;
+}
+
+/* Changes whenever the contents or one of the photos change, so the picture's address can be kept for a year. */
+function pack_art_stamp(array $files): string {
+  $parts = ['layout-2'];   /* raise this when m/pack-art.php draws differently, so kept pictures are redrawn */
+  foreach ($files as $file) $parts[] = basename($file).':'.(int)@filemtime($file).':'.(int)@filesize($file);
+  return substr(hash('sha256', implode('|', $parts)), 0, 12);
+}
+
+/* The address of a pack's picture (m/pack-art.php draws every bottle in the pack), or '' when it cannot be drawn. */
+function pack_art_url(array $pack): string {
+  if (!function_exists('imagecreatetruecolor') || !function_exists('imagecreatefromstring')) return '';
+  $files = pack_art_files($pack);
+  return $files ? '/m/pack-art.php?id='.(int)($pack['product_id'] ?? 0).'&v='.pack_art_stamp($files) : '';
+}
+
 /* A pack with contents is on sale while every bottle in it is on sale with enough stock for one pack. A pack whose
    contents have not been set yet sells on its own stock count, as it always did. */
 function pack_available(array $pack): bool {

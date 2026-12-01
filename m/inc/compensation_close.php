@@ -475,3 +475,101 @@ SQL);
         return 0;
     }
 }
+
+/* ---------- the empty-week rule (go-live audit 2026-11-12, #130) ----------
+   A week in which nothing happened has nothing for two people to check: no sale, no volume, no award, nothing owed and
+   nothing recovered. The scheduler used to calculate such a week and then wait for one person to approve it and
+   another to post it, so before the first sale (and in any quiet week after) every later week queued behind it.
+   Now the scheduler closes an empty week itself. Any week with a sale, volume, an award, an instalment, a deferral,
+   a clawback, a delivery fee or a promotion still waits for one person to approve it and a different person to post it. */
+
+/* True when the stored week is calculated and nothing in it moves money or promotes anyone. The only thing an empty
+   week may carry is the weekly rank bookkeeping (each partner's qualification trail gets this week appended) and
+   carry that simply rolls forward. */
+function compensation_close_week_is_empty(mysqli $db, string $periodRef): bool
+{
+    $stmt = $db->prepare('SELECT * FROM m_compensation_periods WHERE period_ref=? LIMIT 1');
+    if (!$stmt) return false;
+    $stmt->bind_param('s', $periodRef);
+    if (!$stmt->execute()) return false;
+    $period = $stmt->get_result()->fetch_assoc();
+    if (!$period || (string)$period['status'] !== 'calculated') return false;
+    foreach (['award_count', 'gross_awards', 'sales_points', 'volume_points', 'trimmed_points', 'deferred_points', 'clawback_points'] as $column) {
+        if (abs((float)($period[$column] ?? 0)) > 0.00001) return false;
+    }
+    $none = static function (string $sql) use ($db, $periodRef): bool {
+        $count = $db->prepare($sql);
+        if (!$count) return false;
+        $count->bind_param('s', $periodRef);
+        if (!$count->execute()) return false;
+        return (int)($count->get_result()->fetch_row()[0] ?? 1) === 0;
+    };
+    if (!$none('SELECT COUNT(*) FROM m_compensation_awards WHERE period_ref=?')) return false;
+    if (!$none('SELECT COUNT(*) FROM m_comp_week_members WHERE period_ref=? AND (gross_points<>0 OR own_pv<>0 OR customer_pv<>0 OR left_pv<>0 OR right_pv<>0)')) return false;
+    if (!$none('SELECT COUNT(*) FROM m_binary_carry WHERE period_ref=? AND (earned_left_bv<>0 OR earned_right_bv<>0 OR consumed_left_bv<>0 OR consumed_right_bv<>0)')) return false;
+    $effects = $db->prepare('SELECT effect_type,payload_json FROM m_comp_period_effects WHERE period_ref=?');
+    if (!$effects) return false;
+    $effects->bind_param('s', $periodRef);
+    if (!$effects->execute()) return false;
+    $rows = $effects->get_result();
+    while ($effect = $rows->fetch_assoc()) {
+        if ((string)$effect['effect_type'] !== 'rank_status') return false;
+        $payload = json_decode((string)$effect['payload_json'], true);
+        if (!is_array($payload) || (int)($payload['title_rank'] ?? 0) > (int)($payload['previous_title'] ?? 0)) return false;   /* a promotion is for people to see */
+    }
+    return true;
+}
+
+/* Close one empty week without approval. It is checked against today's data first (a sale backdated into it since it
+   was calculated keeps it for people), its rank bookkeeping is applied as posting would apply it, and the close is
+   written to the audit trail. Returns false, and changes nothing, for any week that is not empty. */
+function compensation_close_empty_week(mysqli $db, string $periodRef): bool
+{
+    if (strncmp($periodRef, 'WEEK2-', 6) !== 0 || !compensation_close_week_is_empty($db, $periodRef)) return false;
+    if (!compensation_v2_verify($db, $periodRef)[0]) return false;
+    if (!$db->begin_transaction()) return false;
+    try {
+        $operator = 'system:empty-week';
+        $lock = $db->prepare('SELECT status,starts_at,ends_at FROM m_compensation_periods WHERE period_ref=? LIMIT 1 FOR UPDATE');
+        $lock->bind_param('s', $periodRef);
+        if (!$lock->execute()) throw new RuntimeException('empty_week_lookup_failed');
+        $period = $lock->get_result()->fetch_assoc();
+        if (!$period || (string)$period['status'] !== 'calculated' || !compensation_close_week_is_empty($db, $periodRef)) throw new RuntimeException('empty_week_changed');
+        compensation_v2_apply_effects($db, $periodRef, $operator);
+        $update = $db->prepare("UPDATE m_compensation_periods SET status='closed',closed_at=NOW() WHERE period_ref=? AND status='calculated'");
+        $update->bind_param('s', $periodRef);
+        if (!$update->execute() || $update->affected_rows !== 1) throw new RuntimeException('empty_week_update_failed');
+        $key = 'comp.empty_week_closed';
+        $old = json_encode(['period_ref' => $periodRef, 'starts_at' => $period['starts_at'], 'ends_at' => $period['ends_at'], 'status' => 'calculated']);
+        $new = json_encode(['status' => 'closed']);
+        $reason = 'No sales, volume, awards or payments in this week: closed by the scheduler without approval.';
+        $audit = $db->prepare('INSERT INTO m_settings_audit (setting_key,old_value_json,new_value_json,changed_by,reason) VALUES (?,?,?,?,?)');
+        if (!$audit) throw new RuntimeException('empty_week_audit_failed');
+        $audit->bind_param('sssss', $key, $old, $new, $operator, $reason);
+        if (!$audit->execute()) throw new RuntimeException('empty_week_audit_failed');
+        $db->commit();
+        return true;
+    } catch (Throwable $error) {
+        $db->rollback();
+        return false;
+    }
+}
+
+/* The scheduler's weekly close (m/cron.d/20-compensation.php): calculate the next finished week as before, and close
+   it at once when it is empty, so a run of quiet weeks is caught up (eight a run at most) and the first week with
+   activity is the one left waiting for people. Returns the log line. */
+function compensation_close_auto(mysqli $db, ?int $now = null): string
+{
+    $closed = [];
+    $line = '';
+    for ($i = 0; $i <= 8; $i++) {
+        $line = compensation_v2_auto_close($db, $now);
+        if ($i === 8) break;
+        $query = $db->query("SELECT period_ref,ends_at,status FROM m_compensation_periods WHERE period_ref LIKE 'WEEK2-%' ORDER BY ends_at DESC LIMIT 1");
+        $last = $query ? $query->fetch_assoc() : null;
+        if (!$last || (string)$last['status'] !== 'calculated' || !compensation_close_empty_week($db, (string)$last['period_ref'])) break;
+        $closed[] = substr((string)$last['ends_at'], 0, 10);
+    }
+    if (!$closed) return $line;
+    return 'Weekly close: '.count($closed).' week'.(count($closed) === 1 ? '' : 's').' with no activity closed without approval (ending '.implode(', ', $closed).'). '.$line;
+}

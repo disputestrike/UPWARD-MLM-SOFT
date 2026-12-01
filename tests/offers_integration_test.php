@@ -99,14 +99,29 @@ of_check('the 4 bottles in a pack count toward Mix & save: a single bottle besid
 of_check('pack + bottle costs what the same five bottles cost loose in one bag', of_near((float)$t['products_total'], (float)$loose['products_total']) && of_near((float)$t['products_total'], 132.41));
 of_check('the pack keeps its own price and its volume: 102.00 and 100 PV, not cut by the saving on the bottle beside it', of_near((float)$line($t, 900812)['net_line_sales'], 102.00) && of_near((float)$line($t, 900812)['line_bv'], 100.0) && of_near((float)$line($t, 900804)['net_line_sales'], 30.41));
 $t = $bag([900811 => 1, 900803 => 1]);
-of_check('a 2-bottle pack and one bottle reach the 3-bottle tier: the bottle takes 10%', of_near((float)$t['qty_savings'], 3.00) && of_near((float)$t['products_total'], 84.00));
+$loose3 = $bag([900801 => 1, 900802 => 1, 900803 => 1]);
+of_check('a 2-bottle pack and one bottle reach the 3-bottle tier, and the pack takes it too: 81.00, what the same three bottles cost loose', of_near((float)$t['products_total'], 81.00) && of_near((float)$t['products_total'], (float)$loose3['products_total']) && of_near((float)$t['qty_savings'], 6.00));
+of_check('the pack line then costs 54.00 and keeps its 50 PV: Mix & save does not cut the points of a pack', of_near((float)$line($t, 900811)['net_line_sales'], 54.00) && of_near((float)$line($t, 900811)['line_bv'], 50.0));
 $t = $bag([900812 => 1]);
 of_check('a pack alone takes no saving', of_near((float)$t['qty_savings'], 0.0) && of_near((float)$t['total'] - (float)$t['shipping'], 102.00));
 $p4 = product(900812); $p2 = product(900811); $pc = product(900813);
 of_check('what a pack\'s bottles cost loose is the bag\'s own figure: 102.00 for four, 57.00 for two', of_near(pack_loose_price($p4), 102.00) && of_near(pack_loose_price($p2), 57.00));
-of_check('no saving is claimed for a pack that costs what its bottles cost loose; a cheaper pack states the real difference', of_near(pack_saving($p4), 0.0) && of_near(pack_saving($p2), 0.0) && of_near(pack_saving($pc), 7.00));
+of_check('a pack costs what its bottles cost, whatever price is typed on it: the pack typed at 50.00 sells at 57.00, and none claims a saving', of_near((float)price_unit($pc, 'retail', country_get('US'))['local'], 57.00) && of_near(pack_saving($p4), 0.0) && of_near(pack_saving($p2), 0.0) && of_near(pack_saving($pc), 0.0));
+of_check('for a Brand Partner the pack is its bottles at the member price (2 x 25.00), and its points are the pack PV set on it', of_near((float)price_unit($p2, 'member_placed', country_get('US'))['usd'], 50.00) && of_near((float)price_unit($p2, 'retail', country_get('US'))['bv'], 50.0) && of_near((float)price_unit($p2, 'member_placed', country_get('US'))['bv'], 50.0));
+/* a price change goes live when the product is published again (its publication record must match the row) */
+$reprice = static function (float $price) use ($db): void {
+    of_sql($db, 'UPDATE eshop_products SET price='.number_format($price, 2, '.', '').' WHERE product_id=900801');
+    $row = $db->query('SELECT * FROM eshop_products WHERE product_id=900801')->fetch_assoc(); $digest = catalog_product_digest($row);
+    $st = $db->prepare('UPDATE m_catalog_publications SET approved_price=?,product_sha256=? WHERE product_id=900801'); $st->bind_param('ds', $price, $digest); $st->execute();
+    catalog_publications(true); pack_items(900811, true); pack_items(900812, true); pack_items(900813, true);
+};
+$reprice(39.99);
+of_check('when a bottle goes to 39.99 the packs holding it follow by themselves: 66.49 for two (37.99 + 28.50), though 57.00 is still typed on the pack', of_near((float)price_unit(product(900811), 'retail', country_get('US'))['local'], 66.49) && of_near(pack_loose_price(product(900811)), 66.49) && of_near((float)$db->query('SELECT price FROM eshop_products WHERE product_id=900811')->fetch_row()[0], 57.00));
+$tUp = $bag([900811 => 1]); $looseUp = $bag([900801 => 1, 900802 => 1]);
+of_check('and the bag charges that price: the pack alone costs what its two bottles cost loose', of_near((float)$tUp['products_total'], 66.49) && of_near((float)$tUp['products_total'], (float)$looseUp['products_total']));
+$reprice(30.00);
 ob_start(); pcard($p4); pcard($pc); $cardsHtml = (string)ob_get_clean();
-of_check('a pack card strikes through a price only when the pack is cheaper than its bottles loose', strpos($cardsHtml, '<s>$120.00</s>') === false && strpos($cardsHtml, '<s>$60.00</s>') === false && strpos($cardsHtml, '<s>$57.00</s>') !== false);
+of_check('a pack card strikes through no price: a pack costs what its bottles cost', strpos($cardsHtml, '<s>$120.00</s>') === false && strpos($cardsHtml, '<s>$60.00</s>') === false && strpos($cardsHtml, '<s>$57.00</s>') === false);
 $t = $bag([900812 => 1, 900804 => 1]); $nudge = routine_nudge($t);
 $t2 = $bag([900811 => 1, 900803 => 1]); $nudge2 = routine_nudge($t2);
 of_check('with a pack in the bag the nudge says the saving is on the single bottles, never "everything"', strpos($nudge, 'the single bottles in your bag') !== false && strpos($nudge2, 'save 15% on the single bottles in your bag') !== false && stripos($nudge.$nudge2, 'everything') === false);

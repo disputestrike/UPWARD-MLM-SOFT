@@ -8,7 +8,7 @@ if (!isset($catalog[$type])) { http_response_code(404); echo 'Report not found.'
 if (!report_allowed_for_role($type)) { http_response_code(403); echo 'Your operator role does not permit this report.'; exit; }
 $db = db();
 if (!$db) { http_response_code(503); echo 'Database unavailable.'; exit; }
-$rows = report_rows($db, $type, $_GET);
+$rows = report_rows_display(report_rows($db, $type, $_GET));   /* US-dollar values to the cent, on screen and in the CSV */
 $columns = report_columns($type);
 [$fromTs,$toTs,$from,$to] = reports_date_range($_GET);
 if (($_GET['csv'] ?? '') === '1') {
@@ -31,7 +31,7 @@ admin_pagehead(report_label($type), $from.' to '.$to);
     <button class="btn btn-teal" type="submit">Apply</button>
   </form>
   <table class="adm-table">
-    <thead><tr><?php foreach ($columns as $column): ?><th><?= esc(str_replace('_',' ',ucfirst($column))) ?></th><?php endforeach; ?></tr></thead>
+    <thead><tr><?php foreach ($columns as $column): ?><th><?= esc(report_column_label($type, $column)) ?></th><?php endforeach; ?></tr></thead>
     <tbody>
     <?php if (!$rows): ?>
       <tr><td colspan="<?= count($columns) ?>" class="adm-empty">No rows for this report.</td></tr>

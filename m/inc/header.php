@@ -83,6 +83,11 @@ $__curGoal = ($__onShop && is_string($_GET['goal'] ?? null)) ? preg_replace('/[^
 $__tag = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>';
 $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg>'; ?>
 <?php @include_once __DIR__.'/offers.php'; $__wo = function_exists('welcome_offer') ? welcome_offer() : null; ?>
+<?php /* one small notice for a visitor in a country the store does not deliver to, naming the countries it does (audit 2026-11-12, #101). No country links: prices follow the visitor (tests/geoip_integration_test.php). */
+$__deliverTo = (storefront_enabled() && function_exists('country_delivery_notice')) ? country_delivery_notice() : null;
+if ($__deliverTo): ?>
+<div class="mk-deliver" role="note" style="background:var(--bone);border-bottom:1px solid var(--line);font-size:.86rem;line-height:1.4;padding:.4rem 0;text-align:center"><div class="wrap">We deliver to <?= esc(countries_phrase($__deliverTo)) ?>.</div></div>
+<?php endif; ?>
 <div class="mk-strip"><div class="wrap mk-strip-in">
   <?php if ($__promo && storefront_enabled()): ?>
     <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span><?= esc($__promo['label']) ?> &middot; code <b><?= esc(strtoupper($__promo['code'])) ?></b></span><span aria-hidden="true">&rsaquo;</span></a>
@@ -104,7 +109,7 @@ $__globe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
     <span class="mk-gift">A friend sent you: your <b><?= $__amb ?>% welcome discount</b> applies at checkout</span>
   <?php endif; ?>
   <span class="mk-strip-end">
-    <?php if (pricing_partner_person()): ?><span class="mk-tag">Brand Partner prices</span><?php endif; ?>
+    <?php if (pricing_member_prices()): ?><span class="mk-tag">Brand Partner prices</span><?php endif; ?>
     <?php if ($businessPerson): ?><span class="mk-who"><a href="/m/distributor.php"><?= esc($businessPerson['legacy_distributor_id']) ?></a> &middot; <a href="/m/logout.php?t=<?= esc(csrf_token()) ?>">Sign out</a></span>
     <?php elseif ($cu): ?><span class="mk-who"><a href="/m/logout.php?t=<?= esc(csrf_token()) ?>">Sign out</a></span><?php endif; ?>
   </span>
@@ -185,7 +190,7 @@ if (storefront_enabled()) { $__tn = function_exists('brand_numbers') ? brand_num
   $__parts = [];
   if ((int)($__tn['orders'] ?? 0) >= 100) $__parts[] = '<b>'.number_format((int)$__tn['orders']).'+</b> orders shipped';
   if ($__mb !== '') $__parts[] = esc(ucfirst($__mb)).' on every product';
-  if ($__tt && !pricing_partner_person()) $__parts[] = esc(routine_statement());   /* every tier, from the tier settings; a Brand Partner pays member prices instead */
+  if ($__tt && !pricing_member_prices()) $__parts[] = esc(routine_statement());   /* every tier, from the tier settings; a Brand Partner pays member prices instead */
   if ($__freeShip) $__parts[] = esc(free_shipping_line($__shopCountry));
   if ($__parts) { echo '<div class="mk-trust" aria-label="Why people buy here"><div class="wrap mk-trust-in">'; foreach ($__parts as $__pt) echo '<span>'.$__ti.'<span>'.$__pt.'</span></span>'; echo '</div></div>'; } } ?>
 <?php if (($ACTIVE ?? '') === 'home' && function_exists('content_site_banner_html')) echo content_site_banner_html(); ?>

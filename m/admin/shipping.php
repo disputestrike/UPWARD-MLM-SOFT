@@ -92,6 +92,10 @@ if ($country && isset($_GET['t_value'])) {
     $dest = ['state' => (string)($_GET['t_state'] ?? ''), 'zip' => (string)($_GET['t_zip'] ?? ''), 'city' => (string)($_GET['t_city'] ?? '')];
     $test = shipping_for_destination($country, $tv, $tu, $dest);
 }
+/* The site-wide "Free shipping on orders of ..." line shows each shopper the level checkout will use for them. */
+$freeLevels = []; foreach ($zones as $z) if ((int)$z['active'] === 1) $freeLevels[] = (float)$z['free_over_local'];
+$freeDiffer = $freeLevels && min($freeLevels) !== max($freeLevels);
+$standard = null; foreach ($zones as $z) if ((int)$z['active'] === 1 && (string)$z['match_kind'] === 'rest') { $standard = $z; break; }
 $audit = settings_audit_recent(15, 'shipping.');
 $csrf = csrf_token();
 admin_head('Shipping', 'shipping');
@@ -109,6 +113,7 @@ if (!$countries) { echo '<div class="adm-panel">No country is approved yet. Appr
 <div class="adm-panel">
   <h2 class="adm-panel-h">Delivery zones for <?= esc($country['name']) ?> (prices in <?= esc($currency) ?>)</h2>
   <p class="adm-muted" style="margin:0 0 12px">A bag the same size or bigger than the &ldquo;free over&rdquo; value ships free. &ldquo;Extra per unit&rdquo; is added for each product after the first. Leave a ZIP, state or city list in the order of the examples.</p>
+  <?php if ($zones): ?><p class="adm-muted" style="margin:0 0 12px">Delivery for this country is set here and nowhere else. The &ldquo;Free shipping on orders of &hellip;&rdquo; line on the site shows each shopper the level for their own address<?= $standard ? ((float)$standard['free_over_local'] > 0 ? '; before they type one it shows '.esc($money($standard['free_over_local'])).', from the &ldquo;'.esc($standard['name']).'&rdquo; zone' : '; before they type one it is not shown, because the &ldquo;'.esc($standard['name']).'&rdquo; zone never delivers free') : '; before they type one it is not shown, because there is no &ldquo;rest of the country&rdquo; zone' ?>.<?= $freeDiffer ? ' <b>The zones below have different free-delivery levels</b> ('.esc($money(min(array_filter($freeLevels) ?: [0]))).' to '.esc($money(max($freeLevels))).(in_array(0.0, $freeLevels, true) ? ', and some never free' : '').').' : '' ?></p><?php endif; ?>
   <?php $kindWord = ['zip' => 'ZIP', 'state' => 'States', 'city' => 'Cities', 'rest' => 'Everywhere else']; foreach ($zones as $z): ?>
   <details style="border-top:1px solid var(--line);padding:10px 0">
   <summary style="cursor:pointer;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:baseline"><b><?= esc($z['name']) ?></b><span><?= esc($money($z['rate_local'])) ?><?= (float)$z['free_over_local'] > 0 ? ', free over '.esc($money($z['free_over_local'])) : '' ?></span><span class="adm-muted"><?= esc($kindWord[$z['match_kind']] ?? '') ?><?= $z['match_values'] !== '' ? ': '.esc(mb_strimwidth((string)$z['match_values'], 0, 60, '...')) : '' ?></span><?php if (!(int)$z['active']): ?><span class="apill warn">Off</span><?php endif; ?></summary>
@@ -134,7 +139,7 @@ if (!$countries) { echo '<div class="adm-panel">No country is approved yet. Appr
   </form>
   </details>
   <?php endforeach; ?>
-  <?php if (!$zones): ?><p class="adm-muted">No zones yet for this country. Without zones, delivery uses the single flat rate in Countries &amp; rates.</p><?php endif; ?>
+  <?php if (!$zones): ?><p class="adm-muted">No zones yet for this country. Until it has one, delivery uses the single flat rate in Countries &amp; rates.</p><?php endif; ?>
 </div>
 
 <?php if ($canEdit): ?>

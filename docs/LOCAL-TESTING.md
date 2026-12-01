@@ -2,6 +2,9 @@
 
 Two copies of the site run on this computer, in Docker, with the scheduled jobs on (every 15 minutes, as on the server).
 Nothing here can email a real person or take a real payment: no email or payment keys are set locally.
+**Never add email keys to the real-data copy.** Its outbox holds account emails addressed to real members. When email
+is switched on, waiting link emails older than 48 hours are marked expired and owner alerts go out as one digest, but
+every other waiting email would be sent.
 
 | Copy | Open | What is in it |
 |---|---|---|
@@ -37,7 +40,8 @@ Every approval needs a second person, so keep two windows: one signed in as admi
 
 1. **Admin > Scheduled jobs.** The scheduler calculates each finished week (Monday to Sunday, US Central) by itself.
    "Run all jobs now" does it at once. Each run is listed with what it did.
-2. **Admin > MLM compensation.** The week shows *Calculated*. Admin approves it.
+2. **Admin > MLM compensation.** The week shows *Calculated*. Admin approves it. A week with no sales, volume or
+   awards needs no approval: the scheduler closes it and it shows *Closed*.
 3. Finance posts it (the person who approved cannot post). Pay goes to *held*.
 4. *Mature return-cleared awards* moves it to *available* (the demo has no return hold; the server uses the plan's).
 5. **Partner (UP1001) > Payouts.** Available balance in naira. To be paid, the partner needs approved KYC and a verified

@@ -119,6 +119,20 @@ function email_sending_enabled(){
   return ops_flag('EMAIL_SENDING_ENABLED');
 }
 
+/* Can an email leave the site right now? The sending switch is on and both email keys are set. The sign-in help pages
+   ask this before they say "check your email" (go-live audit 2026-11-12, #15). */
+function mail_can_send(){
+  return email_sending_enabled() && trim((string)(getenv('RESEND_API_KEY') ?: '')) !== '' && trim((string)(getenv('RESEND_FROM') ?: '')) !== '';
+}
+
+/* What a sign-in help page says in place of "check your email" while no email can be sent (trusted HTML). */
+function mail_unavailable_notice(){
+  $support = function_exists('company_setting') ? trim((string)company_setting('support_email')) : '';
+  return '<b>Sign-in emails are not available yet.</b> '.($support !== ''
+    ? 'Write to <a href="mailto:'.esc($support).'">'.esc($support).'</a> and we will help you sign in.'
+    : 'Please <a href="/m/contact.php">contact us</a> and we will help you sign in.');
+}
+
 function crm_sync_contact($email, $name='', $source='', $stage='lead'){
   $l = mailer_db();
   $email = email_normalize($email);
@@ -318,6 +332,9 @@ function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUr
     'html' => $html,
     'text' => mail_html_to_text((string)$html),
   ];
+  /* a reply reaches the support mailbox from Site settings, not the sending address (go-live audit 2026-11-12, #121) */
+  $support = function_exists('company_setting') ? strtolower(trim((string)company_setting('support_email'))) : '';
+  if ($support !== '' && filter_var($support, FILTER_VALIDATE_EMAIL) && $support !== strtolower(trim((string)$to))) $payload['reply_to'] = $support;
   if ($unsubscribeUrl !== '') {
     $payload['headers'] = [
       'List-Unsubscribe' => '<'.$unsubscribeUrl.'>',
@@ -443,7 +460,18 @@ function mail_send_now($messageRef){
   return false;
 }
 
+/* The support mailbox from Site settings, as the last line every email carries ("Questions? Write to ..."), or ''. */
+function email_support_line(){
+  $support = function_exists('company_setting') ? trim((string)company_setting('support_email')) : '';
+  if ($support === '' || !filter_var($support, FILTER_VALIDATE_EMAIL)) return '';
+  return '<span style="font-size:13px;color:#39413c">Questions? Write to <a href="mailto:'.esc($support).'" style="color:#8a6420">'.esc($support).'</a>.</span><br>';
+}
+
+/* One layout for every email. $heading is plain text: an entity a caller wrote ("&mdash;") is turned into its character
+   before the heading is escaped, so no email shows a literal "&mdash;" (go-live audit 2026-11-12, #56). The footer gives
+   the support address, so every order email ends with how to reach a person (#121). */
 function email_layout($heading, $bodyHtml, $cta=null){
+  $heading = html_entity_decode((string)$heading, ENT_QUOTES | ENT_HTML5, 'UTF-8');
   $ctaHtml = '';
   if (is_array($cta) && !empty($cta['url']) && !empty($cta['label'])) {
     $ctaHtml = '<a href="'.esc($cta['url']).'" style="display:inline-block;background:#1c1a16;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 30px;border-radius:8px;font-family:Arial,Helvetica,sans-serif">'.esc($cta['label']).'</a>';
@@ -456,6 +484,7 @@ function email_layout($heading, $bodyHtml, $cta=null){
     .'<tr><td style="padding:0 32px 6px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#39413c">'.$bodyHtml.'</td></tr>'
     .($ctaHtml !== '' ? '<tr><td style="padding:8px 32px 30px">'.$ctaHtml.'</td></tr>' : '<tr><td style="height:18px"></td></tr>')
     .'<tr><td style="padding:18px 32px;background:#faf6ef;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#6b655c">'
+    .email_support_line()
     .esc(function_exists('company_setting') ? company_setting('legal_name', 'Upward Biotechnology International') : 'Upward Biotechnology International')
     .(function_exists('company_setting') && company_setting('address') !== '' ? '<br>'.esc(company_setting('address')) : '').'<br>{{FOOTER_NOTICE}}'
     .'</td></tr></table></td></tr></table></body></html>';
@@ -870,6 +899,82 @@ function mail_retry_plan(int $attempts): array {
    go out this many per run, after the fresh ones, so a backlog drains a batch at a time and not in one burst. */
 const MAIL_BACKLOG_BATCH = 50;
 
+/* ---------- what is sent when email is switched on (go-live audit 2026-11-12, #69 and #131) ----------
+   While email is off (the switch, or no keys) account emails and owner alerts wait in the queue. Sent days later, a
+   password or setup link is dead by the time it reaches the inbox, and a stack of alerts arrives all at once. So at
+   the start of every queue run, before anything goes out:
+     1. a waiting account email that answers a request with a link, older than 48 hours, is marked expired and is
+        never sent (the person asks again and gets a working link);
+     2. owner alerts that have waited more than an hour are folded into one digest email per alert address. */
+const MAIL_LINK_FLOWS = ['password_reset', 'verify', 'business_claim', 'account_member_ids'];
+const MAIL_LINK_MAX_AGE_HOURS = 48;
+
+/* Step 1. Returns how many messages were marked expired. */
+function mail_expire_stale_links(mysqli $l): int {
+  $flows = "'".implode("','", MAIL_LINK_FLOWS)."'";
+  $ok = mysqli_query($l, "UPDATE m_email_queue SET status='expired',delivery_status='expired',claimed_at=NULL,
+      error='not sent: its link was more than ".MAIL_LINK_MAX_AGE_HOURS." hours old when email was switched on'
+    WHERE status='queued' AND flow IN ({$flows}) AND created_at<NOW()-INTERVAL ".MAIL_LINK_MAX_AGE_HOURS." HOUR");
+  return $ok ? max(0, (int)mysqli_affected_rows($l)) : 0;
+}
+
+/* Step 2. Two or more waiting alerts to one address become one email that lists them, oldest first; the originals are
+   marked 'digested' and never sent on their own. One waiting alert is left to go out as it is. The digest is an
+   ordinary queued message, so the run that made it sends it. Returns how many alerts were folded in. */
+function mail_digest_owner_alerts(mysqli $l): int {
+  $folded = 0;
+  $addresses = mysqli_query($l, "SELECT to_email,COUNT(*) n FROM m_email_queue WHERE status='queued' AND flow='account_ops_alert'
+    AND scheduled_at<=NOW() AND created_at<NOW()-INTERVAL 1 HOUR GROUP BY to_email HAVING n>=2");
+  if (!$addresses) return 0;
+  $list = [];
+  while ($row = mysqli_fetch_assoc($addresses)) $list[] = (string)$row['to_email'];
+  foreach ($list as $to) {
+    mysqli_begin_transaction($l);
+    $stmt = mysqli_prepare($l, "SELECT id,subject,created_at FROM m_email_queue WHERE status='queued' AND flow='account_ops_alert' AND to_email=?
+      AND scheduled_at<=NOW() AND created_at<NOW()-INTERVAL 1 HOUR ORDER BY id FOR UPDATE SKIP LOCKED");
+    if (!$stmt) { mysqli_rollback($l); continue; }
+    mysqli_stmt_bind_param($stmt, 's', $to);
+    mysqli_stmt_execute($stmt);
+    $result = mysqli_stmt_get_result($stmt);
+    $alerts = [];
+    while ($result && ($row = mysqli_fetch_assoc($result))) $alerts[] = $row;
+    if (count($alerts) < 2) { mysqli_rollback($l); continue; }
+    $ids = array_map(static fn($a) => (int)$a['id'], $alerts);
+    $lines = '';
+    foreach (array_slice($alerts, 0, 60) as $alert) {
+      $subject = preg_replace('/^\[Upward\]\s*/', '', (string)$alert['subject']);
+      $lines .= '<tr><td style="padding:4px 12px 4px 0;white-space:nowrap;color:#6b655c;vertical-align:top">'.esc(substr((string)$alert['created_at'], 0, 16)).'</td><td style="padding:4px 0">'.esc((string)$subject).'</td></tr>';
+    }
+    $more = count($alerts) - 60;
+    $first = substr((string)$alerts[0]['created_at'], 0, 16); $last = substr((string)$alerts[count($alerts) - 1]['created_at'], 0, 16);
+    $body = '<p style="margin:0 0 14px">'.count($alerts).' alerts were waiting while email was off, from '.esc($first).' to '.esc($last).' (UTC). They are listed here once, oldest first, in place of '.count($alerts).' separate emails.</p>'
+      .'<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:1.45;margin:0 0 14px">'.$lines.'</table>'
+      .($more > 0 ? '<p style="margin:0 0 14px">And '.$more.' more.</p>' : '')
+      .'<p style="margin:0 0 6px">Page errors are listed in Admin &gt; Errors, job failures in Admin &gt; Scheduled jobs, payments to check in Admin &gt; Payments to review. New alerts arrive one by one from now on.</p>';
+    $base = app_url();
+    $html = email_layout(count($alerts).' alerts while email was off', $body, $base !== '' ? ['label' => 'Open the admin', 'url' => rtrim($base, '/').'/m/admin/dashboard.php'] : null);
+    $html = str_replace('{{FOOTER_NOTICE}}', 'You are receiving this essential account or order message because you used Upward.', $html);
+    $subject = '[Upward] '.count($alerts).' alerts while email was off';
+    $dedupe = 'owner-alert-digest:'.substr(hash('sha256', $to.'|'.implode(',', $ids)), 0, 40);
+    $messageRef = 'em_'.substr(hash('sha256', $dedupe), 0, 32);
+    $payloadHash = hash('sha256', $subject."\0".$html);
+    $insert = mysqli_prepare($l, "INSERT IGNORE INTO m_email_queue
+      (message_ref,to_email,to_name,flow,program_key,program_version,step_key,message_kind,subject,html,payload_sha256,status,delivery_status,dedupe_key,scheduled_at)
+      VALUES (?,?,'Upward owner','account_ops_alert','transactional','v1','account_ops_alert','transactional',?,?,?,'queued','pending',?,NOW())");
+    if (!$insert) { mysqli_rollback($l); continue; }
+    mysqli_stmt_bind_param($insert, 'ssssss', $messageRef, $to, $subject, $html, $payloadHash, $dedupe);
+    if (!mysqli_stmt_execute($insert) || mysqli_stmt_affected_rows($insert) !== 1) { mysqli_rollback($l); continue; }
+    $note = 'sent as part of one digest: '.$messageRef;
+    $mark = mysqli_prepare($l, "UPDATE m_email_queue SET status='digested',delivery_status='digested',claimed_at=NULL,error=? WHERE status='queued' AND id IN (".implode(',', $ids).")");
+    if (!$mark) { mysqli_rollback($l); continue; }
+    mysqli_stmt_bind_param($mark, 's', $note);
+    if (!mysqli_stmt_execute($mark) || mysqli_stmt_affected_rows($mark) !== count($ids)) { mysqli_rollback($l); continue; }
+    mysqli_commit($l);
+    $folded += count($ids);
+  }
+  return $folded;
+}
+
 function mail_process_queue($limit=50, &$log=null, array $kinds=[]){
   $l = mailer_db();
   if (!$l) {
@@ -885,6 +990,14 @@ function mail_process_queue($limit=50, &$log=null, array $kinds=[]){
   $failed = 0;
   $held = 0;
   $backlog = 0;
+  /* Before anything is sent: dead links are expired and waiting owner alerts become one digest. Only once the keys
+     are there too, so nothing is folded or expired while the queue cannot send anyway. A run limited to some flows
+     (the partner email page) leaves this to the scheduler's run. */
+  if (!$kinds && trim((string)(getenv('RESEND_API_KEY') ?: '')) !== '' && trim((string)(getenv('RESEND_FROM') ?: '')) !== '') {
+    $expired = mail_expire_stale_links($l);
+    $digested = mail_digest_owner_alerts($l);
+    if (is_array($log) && ($expired > 0 || $digested > 0)) $log[] = "email queue: expired old link emails={$expired}, owner alerts folded into a digest={$digested}";
+  }
   mysqli_query($l, "UPDATE m_email_queue SET status='queued',claimed_at=NULL
     WHERE status='processing' AND claimed_at<NOW()-INTERVAL 15 MINUTE");
   for ($i = 0; $i < $limit; $i++) {

@@ -17,6 +17,16 @@ require_once __DIR__.'/inc/content.php';
 $n = brand_numbers();
 $plan = content_page('compensation-plan');
 $mb = money_back_days();
+/* What joining costs: the packs a sponsor enrolls with, at the price enrollment charges in the visitor's country
+   (go-live audit 2026-11-12, #78). */
+$joinCountry = country_current();
+if (!country_mlm((string)$joinCountry['country_code'])) { foreach (countries_all(true) as $c) if (country_mlm((string)$c['country_code'])) { $joinCountry = $c; break; } }
+$joinPacks = [];
+if (function_exists('backoffice_packs')) foreach (backoffice_packs($joinCountry) as $pack) {
+    if (function_exists('pack_available') && !pack_available($pack['product'])) continue;
+    $joinPacks[] = (string)$pack['product']['product_name'].' '.money_in((float)$pack['unit']['local'], (string)$pack['unit']['currency']);
+}
+$joinPackText = count($joinPacks) > 1 ? implode(', ', array_slice($joinPacks, 0, -1)).' or '.end($joinPacks) : implode('', $joinPacks);
 ?>
 <div class="pagehead<?= people_photo('partners') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Brand Partners</div><h1>Share what you take. Get paid for it.</h1>
   <p class="pagehead-lead">Upward does not buy celebrities or ads. <?= $n['partners'] >= 100 ? number_format($n['partners']).' Brand Partners' : 'Brand Partners' ?> who use the products recommend them to the people around them, and earn when those people buy.</p>
@@ -38,8 +48,9 @@ $mb = money_back_days();
   <p class="eyebrow">What you need to know first</p>
   <h2 class="h2">Said plainly</h2>
   <ul class="bp-plain">
-    <li><b>This is a business, not a salary.</b> Most people who join earn little or nothing; what you earn depends on what is sold. Our <a href="/m/income-disclosure.php">income disclosure</a> is the only place we publish figures, and it is published as soon as we have a full period of data.</li>
-    <li><b>You never have to buy to stay active.</b> Product purchases are never required to earn commissions on what your customers buy.</li>
+    <li><b>This is a business, not a salary.</b> Most people who join earn little or nothing; what you earn depends on what is sold. Our <a href="/m/income-disclosure.php">income disclosure</a> says what to expect, and it is the only place we publish earnings figures.</li>
+    <li><b>Joining means buying one pack.</b> The pack is a product order, not an investment<?= $mb > 0 ? ', and it has the same '.$mb.'-day money-back guarantee as any order' : '' ?>. The packs and their prices are under <a href="#join">How to join</a>.</li>
+    <li><b>After that first pack, you never have to buy to stay active.</b> Product purchases are never required to earn commissions on what your customers buy.</li>
     <li><b>Customers can send it back.</b> <?= $mb > 0 ? 'Every customer has '.$mb.' days to return a product for a refund; commissions on a refunded order are reversed.' : 'Commissions on a refunded order are reversed.' ?></li>
     <li><b>Claims are limited to the label.</b> Partners describe products with the words on the label and this site; nothing about diseases, cures or guaranteed results. That protects you as much as it protects customers.</li>
     <li><b>The agreement is short and public.</b> You read and accept the <a href="/m/legal.php?doc=partner-agreement">Brand Partner Agreement</a> once, in your Business Center, before your first commission.</li>
@@ -50,9 +61,10 @@ $mb = money_back_days();
   <p class="eyebrow">How to join</p>
   <h2 class="h2">Two ways in</h2>
   <div class="story-cols" style="grid-template-columns:1fr 1fr;margin-top:18px">
-    <div class="story-col"><h3>Someone introduced you</h3><p>Ask the Brand Partner who told you about Upward to enroll you from their Business Center. You get an activation email, set your password, choose your starter pack and you are placed in their team.</p></div>
-    <div class="story-col"><h3>You found us on your own</h3><p><a href="/m/contact.php?topic=partner">Tell us where you are</a> and we connect you with a Brand Partner in your area, or enroll you directly. There is no fee to apply.</p></div>
+    <div class="story-col"><h3>Someone introduced you</h3><p>Ask the Brand Partner who told you about Upward to enroll you from their Business Center. You choose your pack, get an activation email with the link to pay for it, set your password and you are placed in their team.</p></div>
+    <div class="story-col"><h3>You found us on your own</h3><p><a href="/m/contact.php?topic=partner">Tell us where you are</a> and we connect you with a Brand Partner in your area, or enroll you directly.</p></div>
   </div>
+  <p style="margin-top:18px"><b>Joining means buying one pack.</b> <?= $joinPackText !== '' ? 'The packs are '.esc($joinPackText).', plus delivery and tax where they apply. ' : '' ?>The pack is paid before it ships.</p>
   <div class="mk-acts" style="margin-top:22px"><a class="btn" href="/m/contact.php?topic=partner">Ask to join</a><a class="btn btn-out" href="/m/business-claim.php">Already enrolled? Set up your access</a></div>
 </div></section>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

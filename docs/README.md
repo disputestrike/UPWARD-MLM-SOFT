@@ -1,6 +1,6 @@
 # Upward documentation source of truth
 
-Last reviewed: 2026-07-24
+Last reviewed: 2026-11-25
 
 Only the documents in the **Current** table are release inputs. Older strategy,
 revenue, and APEX documents are retained as historical discovery material; they
@@ -18,7 +18,9 @@ do not prove that a feature exists, works, is compliant, or is approved.
 | [Secure checkout](SECURE-CHECKOUT.md) | Financial invariants and activation gate |
 | [Production evidence](PRODUCTION-EVIDENCE-2026-07-24.md) | Commit, CI, deployment, migration, HTTP, database, and browser proof |
 | [Incident response](INCIDENT-RESPONSE-2026-07-24.md) | Containment evidence and owner actions |
-| [Railway deployment](../DEPLOY-RAILWAY.md) | Production deployment and environment controls |
+| [Go-live checklist](GO-LIVE.md) | What must be true before real orders, in order: the release, day one, switches, admin setup, data |
+| [Railway deployment](../DEPLOY-RAILWAY.md) | The server side of the go-live checklist: the image check, services and every server setting |
+| [Testing on this computer](LOCAL-TESTING.md) | The two local copies, their sign-ins and a commission week from start to finish |
 | [Local setup](../RUNNING-LOCALLY.md) | Safe local development |
 
 ## Historical only

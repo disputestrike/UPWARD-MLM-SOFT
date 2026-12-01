@@ -61,6 +61,12 @@ prt_sql($db, "DELETE FROM m_settings_audit WHERE changed_by='pricing-test'");
 prt_sql($db, "UPDATE m_settings SET value_json='\"US\"' WHERE setting_key='default_country'");
 prt_sql($db, "UPDATE m_countries SET sales_rate=1500,commission_rate=1000,shipping_flat_local=0,free_shipping_threshold_local=0,vat_rate=7.5,enabled=1 WHERE country_code='NG'");
 prt_sql($db, "UPDATE m_countries SET sales_rate=1,commission_rate=1,shipping_flat_local=0,free_shipping_threshold_local=0,vat_rate=0,enabled=1 WHERE country_code='US'");
+/* Brand Partner prices and PV exist only where the Brand Partner program runs (go-live audit 2026-11-12, #59, #77, #80),
+   so both countries this test prices in run it here; the switches are put back at the end. Retail-only countries are
+   proven in tests/program_fix2_integration_test.php. */
+$programBefore = [];
+foreach (['NG', 'US'] as $programCode) $programBefore[$programCode] = (int)(($r = $db->query("SELECT brand_partner_program FROM m_countries WHERE country_code='{$programCode}'")) ? ($r->fetch_row()[0] ?? 0) : 0);
+prt_sql($db, "UPDATE m_countries SET brand_partner_program=1 WHERE country_code IN ('NG','US')");
 settings_all(true); countries_all(false, true);
 
 prt_sql($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,image,description,category,status,sku,is_pack,pack_pv,product_type) VALUES
@@ -149,7 +155,7 @@ prt_check('a country can become the default (audited setting)', $makeDefault['ok
   && (int)prt_scalar($db, "SELECT COUNT(*) FROM m_settings_audit WHERE setting_key='default_country' AND changed_by='pricing-test' AND reason='Testland launch'") === 1);
 $disableDefault = pricing_country_save($db, array_merge($xt, ['sales_rate'=>'3','commission_rate'=>'2','enabled'=>'']), 'pricing-test', 'closing', false);
 prt_check('the default country cannot be disabled', !$disableDefault['ok'] && (int)country_get('XT')['enabled'] === 1);
-$usDefault = pricing_country_save($db, ['country_code'=>'US','name'=>$us['name'],'currency'=>'USD','currency_symbol'=>'$','sales_rate'=>'1','commission_rate'=>'1','payout_minimum_local'=>$us['payout_minimum_local'],'shipping_flat_local'=>'0','free_shipping_threshold_local'=>'0','vat_rate'=>'0','enabled'=>'1','sort_order'=>$us['sort_order'],'is_default'=>'1'], 'pricing-test', 'US default again', false);
+$usDefault = pricing_country_save($db, ['country_code'=>'US','name'=>$us['name'],'currency'=>'USD','currency_symbol'=>'$','sales_rate'=>'1','commission_rate'=>'1','payout_minimum_local'=>$us['payout_minimum_local'],'shipping_flat_local'=>'0','free_shipping_threshold_local'=>'0','vat_rate'=>'0','enabled'=>'1','brand_partner_program'=>'1','sort_order'=>$us['sort_order'],'is_default'=>'1'], 'pricing-test', 'US default again', false);
 prt_check('the default can be moved back to the United States', $usDefault['ok'] && setting('default_country') === 'US');
 
 /* ---------- shopper channel ---------- */
@@ -176,7 +182,7 @@ prt_check('a later rate change never rewrites a placed order', (float)prt_order(
 prt_sql($db, "UPDATE m_countries SET sales_rate=1500 WHERE country_code='NG'"); countries_all(false, true);
 prt_check('the confirmation email currency comes from the frozen order', order_currency_for($order['ref']) === 'NGN');
 
-$ship = pricing_country_save($db, ['country_code'=>'NG','name'=>$ng['name'],'currency'=>'NGN','currency_symbol'=>$ng['currency_symbol'],'sales_rate'=>'1500','commission_rate'=>'1000','payout_minimum_local'=>$ng['payout_minimum_local'],'shipping_flat_local'=>'2500','free_shipping_threshold_local'=>'100000','vat_rate'=>'7.5','enabled'=>'1','sort_order'=>$ng['sort_order']], 'pricing-test', 'Lagos courier rate', false);
+$ship = pricing_country_save($db, ['country_code'=>'NG','name'=>$ng['name'],'currency'=>'NGN','currency_symbol'=>$ng['currency_symbol'],'sales_rate'=>'1500','commission_rate'=>'1000','payout_minimum_local'=>$ng['payout_minimum_local'],'shipping_flat_local'=>'2500','free_shipping_threshold_local'=>'100000','vat_rate'=>'7.5','enabled'=>'1','brand_partner_program'=>'1','sort_order'=>$ng['sort_order']], 'pricing-test', 'Lagos courier rate', false);
 $t = cart_compute();
 prt_check('country flat shipping applies below the free-shipping threshold', $ship['ok'] && abs($t['shipping'] - 2500) < 0.01 && abs($t['total'] - 99250) < 0.01);
 $_SESSION['mcart'] = [900301 => 4];
@@ -278,6 +284,7 @@ prt_sql($db, "DELETE FROM m_country_rate_history WHERE country_code='XT' OR chan
 prt_sql($db, "DELETE FROM m_countries WHERE country_code='XT'");
 prt_sql($db, "DELETE FROM m_settings WHERE setting_key LIKE 'pricing.%'");
 prt_sql($db, "UPDATE m_settings SET value_json='\"US\"' WHERE setting_key='default_country'");
+foreach ($programBefore as $programCode => $programValue) prt_sql($db, "UPDATE m_countries SET brand_partner_program={$programValue} WHERE country_code='{$programCode}'");
 settings_all(true); countries_all(false, true);
 
 echo $failures === 0 ? "\nPRICING INTEGRATION PASS ({$passes} checks)\n" : "\n{$failures} PRICING FAILURE(S), {$passes} passed\n";

@@ -83,7 +83,7 @@ $commerceChecks = [
   readiness_check('Claims approval', readiness_present('CLAIMS_APPROVAL_REF'), 'CLAIMS_APPROVAL_REF'),
   readiness_check('Unit economics', readiness_present('PRICING_APPROVAL_REF'), 'PRICING_APPROVAL_REF'),
   readiness_check('Fulfillment and returns', readiness_present('FULFILLMENT_APPROVAL_REF'), 'FULFILLMENT_APPROVAL_REF'),
-  readiness_check('Shipping price configuration', shipping_config_ready(), 'explicit SHIPPING_FLAT_RATE; optional FREE_SHIPPING_THRESHOLD'),
+  readiness_check('Shipping price configuration', shipping_config_ready(), 'delivery zones in Admin > Shipping, and the Shipping and fulfilment approval'),
   readiness_check('Legal and tax review', readiness_present('LEGAL_APPROVAL_REF') && readiness_present('TAX_APPROVAL_REF'), 'LEGAL_APPROVAL_REF + TAX_APPROVAL_REF'),
   readiness_check('Support and incident ownership', readiness_present('SUPPORT_APPROVAL_REF'), 'SUPPORT_APPROVAL_REF'),
   readiness_check('PayPal live identity', readiness_present('PAYPAL_CLIENT_ID') && readiness_present('PAYPAL_SECRET') && readiness_present('PAYPAL_MERCHANT_ID') && strtolower((string)getenv('PAYPAL_ENV')) === 'live', 'live client, secret, merchant ID'),
@@ -128,7 +128,7 @@ $challengeChecks = [
   readiness_check('Versioned challenge schema', (int)a_scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'm_challenge_%'") === 14, '14 challenge tables migrated'),
   readiness_check('Two published programs', (int)a_scalar("SELECT COUNT(*) FROM m_challenge_templates WHERE status='published'") >= 2, '30-day flagship + 14-day kickstart'),
   readiness_check('Program approval', readiness_present('CHALLENGE_APPROVAL_REF'), 'CHALLENGE_APPROVAL_REF'),
-  readiness_check('Privacy notice version', readiness_present('CHALLENGE_PRIVACY_REF'), 'CHALLENGE_PRIVACY_REF'),
+  readiness_check('Privacy notice version', readiness_present('CHALLENGE_PRIVACY_REF'), 'Admin > Switches > Values > Challenge privacy notice version'),
   readiness_check('Community rules and moderation', readiness_present('CHALLENGE_COMMUNITY_APPROVAL_REF'), 'CHALLENGE_COMMUNITY_APPROVAL_REF'),
   readiness_check('Public results publication standard', readiness_present('CHALLENGE_PUBLIC_RESULTS_APPROVAL_REF'), 'CHALLENGE_PUBLIC_RESULTS_APPROVAL_REF'),
 ];
@@ -143,7 +143,7 @@ $capabilities = [
   ['name'=>'MLM weekly compensation', 'ready'=>readiness_all($mlmChecks), 'active'=>readiness_flag('COMMISSIONS_ENABLED'), 'flags'=>'COMMISSIONS_ENABLED'],
   ['name'=>'MLM payout operations', 'ready'=>readiness_all($mlmChecks), 'active'=>readiness_flag('COMMISSIONS_ENABLED') && readiness_flag('PAYOUTS_ENABLED'), 'flags'=>'COMMISSIONS_ENABLED + PAYOUTS_ENABLED'],
   ['name'=>'Subscriptions', 'ready'=>readiness_all($subscriptionChecks), 'active'=>readiness_flag('SUBSCRIPTIONS_ENABLED'), 'flags'=>'SUBSCRIPTIONS_ENABLED'],
-  ['name'=>'Free challenges', 'ready'=>readiness_all($challengeChecks), 'active'=>challenges_enabled() && challenge_enrollment_enabled(), 'flags'=>'CHALLENGES_ENABLED + CHALLENGE_ENROLLMENT_ENABLED'],
+  ['name'=>'Free challenges', 'ready'=>readiness_all($challengeChecks), 'active'=>challenges_enabled() && challenge_enrollment_enabled(), 'flags'=>'Free challenges switch (Admin > Switches)'],
   ['name'=>'Challenge community', 'ready'=>readiness_all($challengeChecks), 'active'=>challenge_community_enabled(), 'flags'=>'CHALLENGE_COMMUNITY_ENABLED'],
   ['name'=>'Public results leaderboard', 'ready'=>readiness_all($challengeChecks), 'active'=>challenge_public_results_enabled(), 'flags'=>'CHALLENGE_PUBLIC_RESULTS_ENABLED'],
 ];
@@ -156,7 +156,7 @@ $flags = [
 ];
 
 admin_head('Release readiness', 'readiness');
-admin_pagehead('Release readiness', 'Evidence and activation are separate. This page is read-only and cannot turn a capability on.');
+admin_pagehead('Release readiness', 'Evidence and activation are separate. This page only checks each part of the business: nothing here turns anything on. The short version is the Launch checklist.');
 ?>
 <div class="dpanel">
   <h3>Capability state</h3>
@@ -186,6 +186,6 @@ admin_pagehead('Release readiness', 'Evidence and activation are separate. This 
   <table class="dtable"><tr><th>Flag</th><th>State</th></tr>
     <?php foreach ($flags as $flag): ?><tr><td><code><?= esc($flag) ?></code></td><td><?= a_pill(readiness_flag($flag) ? 'enabled' : 'disabled') ?></td></tr><?php endforeach; ?>
   </table>
-  <p class="adm-muted" style="margin-top:1rem">A READY result does not activate a capability. Activation still requires an intentional Railway variable change, same-commit smoke evidence, and a recorded owner decision.</p>
+  <p class="adm-muted" style="margin-top:1rem">Ready means the checks above pass. It does not turn anything on: the owner does that in Admin &gt; Switches, and every change there is recorded with who made it.</p>
 </div>
 <?php admin_foot(); ?>

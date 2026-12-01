@@ -910,10 +910,13 @@ function compensation_v2_auto_close(mysqli $db, ?int $now = null): string
     }
 }
 
-/* Activity reminders 7 and 2 days before a partner's active status lapses, once per cycle each. */
+/* Activity reminders 7 and 2 days before a partner's active status lapses, once per cycle each. None is sent while
+   commissions are switched off, and only a partner whose own country runs the program gets one (go-live audit
+   2026-11-12, #83 and #128). */
 function compensation_v2_activity_reminders(mysqli $db, ?int $now = null): int
 {
     if (!function_exists('mail_enqueue')) return 0;
+    if (!function_exists('commissions_enabled') || !commissions_enabled()) return 0;
     $now ??= time();
     $rules = comp_rules_current($db);
     $sent = 0;
@@ -928,15 +931,16 @@ function compensation_v2_activity_reminders(mysqli $db, ?int $now = null): int
     if ($q) while ($r = $q->fetch_assoc()) $contacts[(string)$r['id']] = $r;
     foreach ($people as $id => $person) {
         if (!isset($contacts[$id]) || (string)$person['status'] !== 'active') continue;
+        if (function_exists('country_member_in_program') && !country_member_in_program((string)$id)) continue;
         $st = activity_status_from_sales($rules, $person, $byOwner[$id] ?? [], $now);
         if (!$st['active'] || $st['pv'] + 0.0000001 >= $st['pv_required']) continue;
         if (!in_array($st['days_left'], [7, 2], true)) continue;
         $need = max(0.0, $st['pv_required'] - $st['pv']);
         $name = (string)$contacts[$id]['display_name'];
         $html = '<p>Hi '.esc($name !== '' ? $name : 'there').',</p>'
-            .'<p>You are active until <b>'.esc(date('j M Y', strtotime($st['active_until']))).'</b> — '.(int)$st['days_left'].' days from now.</p>'
+            .'<p>You are active until <b>'.esc(date('j M Y', strtotime($st['active_until']))).'</b>, '.(int)$st['days_left'].' days from now.</p>'
             .'<p>This cycle you have <b>'.esc(number_format($st['pv'], 0)).' of '.esc(number_format($st['pv_required'], 0)).' PV</b>. '
-            .'Another '.esc(number_format($need, 0)).' PV from your own or your customers\' orders keeps you active and earning.</p>'
+            .'Another '.esc(number_format($need, 0)).' PV from your own or your customers\' orders keeps you active.</p>'
             .'<p><a href="'.esc(rtrim((string)(getenv('APP_URL') ?: ''), '/')).'/m/shop.php">Order now</a></p>';
         $key = 'activity-reminder:'.$id.':'.$st['cycle_start'].':'.$st['days_left'];
         if (mail_enqueue((string)$contacts[$id]['canonical_email'], $name, 'account_activity_reminder', 'Your Upward activity: '.(int)$st['days_left'].' days left', $html, $key)) $sent++;

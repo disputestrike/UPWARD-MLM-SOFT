@@ -5,6 +5,8 @@ require_once __DIR__.'/inc/partners.php';
 require_login('/m/partner-apply.php');
 $user = current_user();
 $profile = $user ? partner_application_for_user($user['user_id'] ?? '') : null;
+/* no partner program pages outside program countries; someone who already applied still sees their application (audit 2026-11-12, #79) */
+if (!$profile && !mlm_shown()) { header('X-Robots-Tag: noindex'); header('Location: /m/shop.php', true, 302); exit; }
 $applicationsOpen = partner_applications_enabled();
 $message = '';
 $error = '';

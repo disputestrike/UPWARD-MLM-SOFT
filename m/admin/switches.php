@@ -24,27 +24,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (!$db) $error = 'The database is not available.';
     elseif ($act === 'switch') {
         $name = (string)($_POST['name'] ?? ''); $value = (string)($_POST['value'] ?? '');
-        if (in_array($name, $needsReason, true) && $reason === '') $error = 'Say why in the box next to this switch (it is kept in the change log).';
+        if (ops_forced_by_server($name)) $error = 'This switch is set on the server; change it there. Nothing was saved.';   /* no dead button (go-live audit 2026-11-12, #39) */
+        elseif (in_array($name, $needsReason, true) && $reason === '') $error = 'Say why in the box next to this switch (it is kept in the change log).';
+        /* Free challenges opens joining, and every enrolment records the privacy notice the person accepted (#110) */
+        elseif ($name === 'CHALLENGES_ENABLED' && $value === '1' && ops_value('CHALLENGE_PRIVACY_REF') === '') $error = 'Fill in "Challenge privacy notice version" under Values first, then turn Free challenges on. It is saved with each enrollment.';
         else {
             try {
                 $changed = ops_save($db, $name, $value, $operator, $reason);
-                $message = ops_forced_by_server($name)
-                    ? 'Saved, but the server has its own value for this switch, and the server wins. Remove that server variable to use this page.'
-                    : ($changed ? 'Saved.' : 'No change.');
+                $message = $changed ? 'Saved.' : 'No change.';
             } catch (Throwable $e) { $error = 'That switch could not be saved.'; }
         }
     } elseif ($act === 'refs') {
         try {
             $n = 0;
             foreach (ops_approvals() as [$name]) {
-                if (!isset($_POST['ref'][$name])) continue;
+                if (!isset($_POST['ref'][$name]) || ops_forced_by_server($name)) continue;
                 if (ops_save($db, $name, (string)$_POST['ref'][$name], $operator, $reason !== '' ? $reason : 'Approval reference updated')) $n++;
             }
             $message = $n ? "Saved {$n} approval reference".($n === 1 ? '' : 's').'.' : 'No change.';
         } catch (Throwable $e) { $error = 'The approvals could not be saved.'; }
     } elseif ($act === 'value') {
-        try { $message = ops_save($db, (string)($_POST['name'] ?? ''), (string)($_POST['value'] ?? ''), $operator, $reason) ? 'Saved.' : 'No change.'; }
-        catch (Throwable $e) { $error = 'That value could not be saved.'; }
+        if (ops_forced_by_server((string)($_POST['name'] ?? ''))) $error = 'This value is set on the server; change it there. Nothing was saved.';
+        else {
+            try { $message = ops_save($db, (string)($_POST['name'] ?? ''), (string)($_POST['value'] ?? ''), $operator, $reason) ? 'Saved.' : 'No change.'; }
+            catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
+            catch (Throwable $e) { $error = 'That value could not be saved.'; }
+        }
     }
 }
 
@@ -61,6 +66,9 @@ $keysFor = static function (string $name) use ($country): array {   /* [state, n
         case 'EMAIL_SENDING_ENABLED': return trim((string)(getenv('RESEND_API_KEY') ?: '')) !== '' ? ['ok', 'Sending'] : ['wait', 'On, waiting for email keys'];
         case 'SUBSCRIPTIONS_ENABLED': return subscriptions_enabled() ? ['ok', 'Available at checkout'] : ['wait', 'On, needs Smartship approvals'];
         case 'COMMISSIONS_ENABLED': case 'PAYOUTS_ENABLED': return ['ok', 'On'];
+        case 'CHALLENGES_ENABLED':
+            @include_once __DIR__.'/../inc/challenges.php';
+            return (function_exists('challenge_enrollment_enabled') && challenge_enrollment_enabled()) ? ['ok', 'People can join'] : ['wait', 'On, but nobody can join yet'];
     }
     return ['ok', 'On'];
 };
@@ -81,9 +89,11 @@ if (!$canEdit) echo '<div class="auth-alert">You can read this page. To change a
   <?php foreach ($items as [$name, $label, $help]): [$state, $note] = $keysFor($name); $forced = ops_forced_by_server($name); ?>
     <tr>
       <td style="width:46%"><b><?= esc($label) ?></b><br><span class="adm-muted"><?= esc($help) ?></span></td>
-      <td style="width:24%"><span class="apill <?= $pill[$state] ?>"><?= esc($note) ?></span><?php if ($forced): ?><br><span class="adm-muted" style="font-size:.78rem">Set on the server, so the server decides.</span><?php endif; ?></td>
+      <td style="width:24%"><span class="apill <?= $pill[$state] ?>"><?= esc($note) ?></span></td>
       <td>
-        <?php if ($canEdit): ?>
+        <?php if ($forced): ?>
+        <span class="adm-muted">Set on the server; change it there.<br><span style="font-size:.78rem">Server variable <?= esc($name) ?></span></span>
+        <?php elseif ($canEdit): ?>
         <form method="post" action="/m/admin/switches.php" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="switch"><input type="hidden" name="name" value="<?= esc($name) ?>">
           <input type="hidden" name="value" value="<?= ops_flag($name) ? '0' : '1' ?>">
@@ -100,12 +110,12 @@ if (!$canEdit) echo '<div class="auth-alert">You can read this page. To change a
 
 <div class="adm-panel adm-form">
   <h2 class="adm-panel-h">Approvals</h2>
-  <p class="adm-muted" style="margin:0 0 12px">A name that points to the approval on record. The shop and the publish button check that each needed one is filled in. They start as OWNER-APPROVED-2026-10-11.</p>
+  <p class="adm-muted" style="margin:0 0 12px">A name that points to the approval on record: the document, the date or the person. The shop and the publish button check that each needed one is filled in. A box that still reads OWNER-APPROVED-2026-10-11 holds the starting placeholder: replace it with the real reference. The Launch checklist shows it amber until you do.</p>
   <form method="post" action="/m/admin/switches.php">
     <input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="refs">
     <div class="adm-grid">
       <?php foreach (ops_approvals() as [$name, $label]): ?>
-      <label class="field"><span><?= esc($label) ?></span><input type="text" name="ref[<?= esc($name) ?>]" value="<?= esc(ops_ref($name)) ?>" maxlength="120"<?= $canEdit && !ops_forced_by_server($name) ? '' : ' readonly' ?>></label>
+      <label class="field"><span><?= esc($label) ?><?= ops_forced_by_server($name) ? ' <span class="adm-muted">&middot; Set on the server; change it there.</span>' : '' ?></span><input type="text" name="ref[<?= esc($name) ?>]" value="<?= esc(ops_ref($name)) ?>" maxlength="120"<?= $canEdit && !ops_forced_by_server($name) ? '' : ' readonly' ?>></label>
       <?php endforeach; ?>
     </div>
     <?php if ($canEdit): ?><div class="adm-form-actions"><button class="btn" type="submit">Save approvals</button></div><?php endif; ?>
@@ -119,7 +129,8 @@ if (!$canEdit) echo '<div class="auth-alert">You can read this page. To change a
     <input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="value"><input type="hidden" name="name" value="<?= esc($name) ?>">
     <label class="field"><span><?= esc($label) ?> <span class="adm-muted">&middot; <?= esc($help) ?></span></span>
       <input type="text" name="value" value="<?= esc(ops_value($name)) ?>" maxlength="400"<?= $canEdit && !ops_forced_by_server($name) ? '' : ' readonly' ?>></label>
-    <?php if ($canEdit): ?><div class="adm-form-actions"><button class="btn bo-sm" type="submit">Save</button></div><?php endif; ?>
+    <?php if (ops_forced_by_server($name)): ?><p class="adm-muted" style="margin:.3rem 0 0">Set on the server; change it there. Server variable <?= esc($name) ?></p>
+    <?php elseif ($canEdit): ?><div class="adm-form-actions"><button class="btn bo-sm" type="submit">Save</button></div><?php endif; ?>
   </form>
   <?php endforeach; ?>
 </div>

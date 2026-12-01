@@ -14,15 +14,16 @@ $orderQuery = $depotOnly ? array_merge($_GET, ['location' => $depot]) : array_di
 if (($_GET['export'] ?? '') === 'csv') {
   $db = db();
   $cols = ['ref','created_at','email','name','status','payment_status','country_code','price_channel','currency','total','usd_total','source','is_subscription'];
+  /* the file is named for the dates it covers, the same ones the page shows in its date boxes (go-live audit 2026-11-12, #40) */
+  $filters = reports_orders_filters($orderQuery); $filters['per_page'] = 100;
   header('Content-Type: text/csv; charset=utf-8');
-  header('Content-Disposition: attachment; filename="upward-orders-'.date('Ymd').'.csv"');
+  header('Content-Disposition: attachment; filename="upward-orders-'.$filters['from'].'-to-'.$filters['to'].'.csv"');
   $out = fopen('php://output', 'w'); fputcsv($out, $cols);
   if ($db) {
-    $filters = reports_orders_filters($orderQuery); $filters['per_page'] = 100;
     $first = reports_orders_query($db, $filters);
     for ($page = 1; $page <= $first['pages']; $page++) {
       $filters['page'] = $page; $batch = $page === 1 ? $first : reports_orders_query($db, $filters);
-      foreach ($batch['rows'] as $row) { $line = []; foreach ($cols as $col) $line[] = $row[$col] ?? ''; fputcsv($out, csv_safe_row($line)); }
+      foreach (report_rows_display($batch['rows']) as $row) { $line = []; foreach ($cols as $col) $line[] = $row[$col] ?? ''; fputcsv($out, csv_safe_row($line)); }   /* US-dollar value to the cent, as in Reports */
     }
   }
   fclose($out); exit;
@@ -129,7 +130,11 @@ if ($id !== '') {
 $db = db();
 $query = $db ? reports_orders_query($db, $orderQuery) : ['rows'=>[], 'total'=>0, 'page'=>1, 'pages'=>1, 'per_page'=>25, 'filters'=>reports_orders_filters($orderQuery)];
 $orders = $query['rows']; $filters = $query['filters'];
-admin_pagehead('Orders', number_format((int)$query['total']).' matching orders.');
+/* The list covers the dates in the two date boxes. With none chosen that is the last 30 days, and the page says so:
+   the boxes used to look empty while older orders were quietly left out (go-live audit 2026-11-12, #40). */
+$rangeText = date('j M Y', strtotime($filters['from'])).' to '.date('j M Y', strtotime($filters['to']));
+$defaultDates = reports_orders_default_dates($orderQuery);
+admin_pagehead('Orders', number_format((int)$query['total']).' matching order'.((int)$query['total'] === 1 ? '' : 's').' placed '.$rangeText.($defaultDates ? ' (the last 30 days). Change the dates to see older orders.' : '.'));
 ?>
 <div class="adm-panel" style="margin-bottom:1rem">
   <form method="get" class="asearch" style="max-width:none;flex-wrap:wrap">
@@ -138,18 +143,18 @@ admin_pagehead('Orders', number_format((int)$query['total']).' matching orders.'
     <select name="payment_status"><option value="">Any payment</option><?php foreach (['unpaid','captured','partially_refunded','refunded','disputed'] as $s): ?><option value="<?= esc($s) ?>"<?= $filters['payment_status']===$s?' selected':'' ?>><?= esc(ucfirst(str_replace('_',' ',$s))) ?></option><?php endforeach; ?></select>
     <input type="text" name="country" value="<?= esc($filters['country']) ?>" placeholder="Country" style="max-width:90px">
     <input type="text" name="channel" value="<?= esc($filters['channel']) ?>" placeholder="Channel">
-    <input type="date" name="from" value="<?= esc($filters['from']) ?>">
-    <input type="date" name="to" value="<?= esc($filters['to']) ?>">
+    <label>From <input type="date" name="from" value="<?= esc($filters['from']) ?>"></label>
+    <label>To <input type="date" name="to" value="<?= esc($filters['to']) ?>"></label>
     <select name="per_page"><?php foreach ([25,50,100] as $n): ?><option value="<?= $n ?>"<?= (int)$filters['per_page']===$n?' selected':'' ?>><?= $n ?>/page</option><?php endforeach; ?></select>
     <button class="btn btn-teal" type="submit">Filter</button>
   </form>
 </div>
-<p style="margin:-6px 0 16px"><a class="btn btn-out" href="?<?= esc(http_build_query(array_merge($_GET, ['export'=>'csv']))) ?>">Download operational order CSV</a> <a class="btn btn-teal" href="/m/admin/order-entry.php">Enter support order</a></p>
+<p style="margin:-6px 0 16px"><a class="btn btn-out" href="?<?= esc(http_build_query(array_merge($_GET, ['from'=>$filters['from'], 'to'=>$filters['to'], 'export'=>'csv']))) ?>">Download these orders (CSV, <?= esc($rangeText) ?>)</a> <a class="btn btn-teal" href="/m/admin/order-entry.php">Enter support order</a></p>
 <div class="adm-panel">
   <table class="adm-table">
     <thead><tr><th>Ref</th><th>Customer</th><th>Source</th><th>Channel</th><th>Sub</th><th>Status</th><th>Payment</th><th class="r">Total</th><th class="r">When</th></tr></thead>
     <tbody>
-    <?php if (!$orders): ?><tr><td colspan="9" class="adm-empty">No orders match those filters.</td></tr>
+    <?php if (!$orders): ?><tr><td colspan="9" class="adm-empty">No orders match between <?= esc($rangeText) ?>. An older order is outside these dates: move the From date back.</td></tr>
     <?php else: foreach ($orders as $o): ?><tr>
       <td><a class="adm-link" href="/m/admin/orders.php?id=<?= esc($o['ref']) ?>"><?= esc($o['ref']) ?></a></td>
       <td><?= esc($o['name'] ?: $o['email']) ?><br><span class="adm-muted"><?= esc($o['email']) ?></span></td>

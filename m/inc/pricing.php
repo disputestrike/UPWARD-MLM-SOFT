@@ -146,6 +146,9 @@ function price_unit(array $product, string $channel, ?array $country = null): ar
 {
     $country = $country ?: country_current();
     if (!in_array($channel, pricing_channels(), true)) $channel = 'retail';
+    /* A pack that has contents costs what its bottles cost: see pack_derived_unit() in packs.php. The price typed on the
+       pack itself is used only while the pack has no contents. */
+    if (product_is_pack($product) && function_exists('pack_derived_unit') && ($__derived = pack_derived_unit($product, $channel, $country)) !== null) return $__derived;
     /* a country can be priced from its own dollar prices (m_product_country_prices); points and BV never change */
     $own = pricing_country_price((int)($product['product_id'] ?? 0), (string)($country['country_code'] ?? ''));
     $member = ($own && $own['member_usd'] !== null) ? (float)$own['member_usd'] : pricing_product_member_usd($product);
@@ -188,9 +191,19 @@ function pricing_partner_person(): ?array
     return $cache[$ref] = ($row ?: null);
 }
 
+/* Brand Partner prices apply only where the program runs: the signed-in partner's own country runs it (mlm_shown())
+   and so does the country they are shopping in. Everywhere else a partner pays the retail price, with the retail
+   offers, like any other shopper (go-live audit 2026-11-12, #80). */
+function pricing_member_prices(): bool
+{
+    if (!pricing_partner_person()) return false;
+    if (!function_exists('mlm_shown') || !function_exists('country_mlm')) return true;
+    return mlm_shown() && country_mlm((string)(country_current()['country_code'] ?? ''));
+}
+
 function price_channel_current(bool $subscription = false): string
 {
-    if (pricing_partner_person()) return $subscription ? 'member_smartship' : 'member_online';
+    if (pricing_member_prices()) return $subscription ? 'member_smartship' : 'member_online';
     return $subscription ? 'customer_smartship' : 'retail';
 }
 

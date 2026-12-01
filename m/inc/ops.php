@@ -20,7 +20,12 @@ function ops_value(string $name): string
     if ($env !== false && trim((string)$env) !== '') return trim((string)$env);
     if (!function_exists('setting')) return '';
     $saved = setting('ops.'.strtolower($name), '');
-    return is_scalar($saved) ? trim((string)$saved) : '';
+    $value = is_scalar($saved) ? trim((string)$saved) : '';
+    /* One switch for the free challenges (go-live audit 2026-11-12, #110): joining opens and closes with the
+       "Free challenges" switch, so the switch can never be on while nobody can join. A CHALLENGE_ENROLLMENT_ENABLED
+       variable set on the server still decides by itself (handled above). */
+    if ($value === '' && $name === 'CHALLENGE_ENROLLMENT_ENABLED') return ops_value('CHALLENGES_ENABLED');
+    return $value;
 }
 function ops_flag(string $name): bool { return ops_value($name) === '1'; }
 function ops_ref(string $name): string { return substr(ops_value($name), 0, 120); }
@@ -54,7 +59,7 @@ function ops_registry(): array
             ['NEW_ORDER_ALERTS', 'New order alerts', 'A short email to the alert address each time an order is paid: the order number, the amount and a link to it.', '1'],
         ],
         'Programs' => [
-            ['CHALLENGES_ENABLED', 'Free challenges', 'The free 14 and 30 day accountability challenges.', '1'],
+            ['CHALLENGES_ENABLED', 'Free challenges', 'People can join the free 14 and 30 day accountability challenges. While off, the challenge page says enrollment opens soon. Needs the challenge privacy notice version (Values, below).', '0'],
             ['CONCIERGE_ENABLED', 'Chat assistant', 'The "Ask Upward" button.', '0'],
             ['IMPACT_PROGRAM_ENABLED', 'Upward Revive giving program', 'Shows the giving message at checkout.', '0'],
             ['PARTNER_PROGRAM_ENABLED', 'Approved partners referral program', 'The affiliate-style referral program (separate from the Brand Partner business).', '0'],
@@ -96,6 +101,8 @@ function ops_values(): array
         ['GROWTH_CAC_USD', 'Cost to win a customer (USD)', 'Ad spend for a month divided by the new customers it brought, from the ad account. Blank until ads run; Admin > Growth numbers turns it into LTV:CAC.', ''],
         ['WELCOME_OFFER_CODE', 'Welcome offer code', 'The promo code an email address earns for a first order (Admin > Promos sets its percent). Blank to stop offering one.', 'WELCOME15'],
         ['OWNER_ALERT_EMAIL', 'Alert email', 'Where to send a note when a page breaks, a scheduled job fails or email stops going out. Blank uses the support address.', ''],
+        ['CHALLENGE_PRIVACY_REF', 'Challenge privacy notice version', 'The date or version of the Challenge Privacy page that people accept when they join, for example 2026-11-25. It is saved with each enrollment. Free challenges cannot be turned on while this is blank.', ''],
+        ['US_SALES_TAX', 'US sales tax', 'Type none once your tax adviser has confirmed that no US sales tax is due. To charge it, the server needs TAX_STATE and TAX_RATE. The Launch checklist stays red until one of the two is on record.', ''],
     ];
 }
 
@@ -110,7 +117,11 @@ function ops_save(mysqli $db, string $name, string $value, string $operator, str
     $value = trim($value);
     if ($known[$name] === 'flag' && !in_array($value, ['0', '1'], true)) throw new InvalidArgumentException('A switch is on or off.');
     if ($known[$name] === 'ref') $value = substr(preg_replace('/[^A-Za-z0-9 _.:\/#-]/', '', $value) ?? '', 0, 120);
-    if ($known[$name] === 'value') $value = substr(preg_replace('/[^A-Za-z0-9 _.,:\/#-]/', '', $value) ?? '', 0, 400);
+    /* an email address keeps its @ (it used to be stripped with the other punctuation, which left an alert address
+       nothing could be sent to); anything that is not one address is refused, blank clears it */
+    if ($known[$name] === 'value' && substr($name, -6) === '_EMAIL') {
+        if ($value !== '' && (!filter_var($value, FILTER_VALIDATE_EMAIL) || strlen($value) > 190)) throw new InvalidArgumentException('Enter one email address.');
+    } elseif ($known[$name] === 'value') $value = substr(preg_replace('/[^A-Za-z0-9 _.,:\/#-]/', '', $value) ?? '', 0, 400);
     $before = ops_value($name);
     setting_save($db, 'ops.'.strtolower($name), $value, $operator, $reason);
     return $before !== ops_value($name);

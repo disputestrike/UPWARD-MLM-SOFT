@@ -4,6 +4,9 @@ require_once __DIR__.'/inc/auth.php';
 public_storefront_guard();
 require_once __DIR__.'/inc/mailer.php';
 $done = false; $err = '';
+/* while the site cannot send email no reset link is issued, and the page says so in place of "check your inbox"
+   (go-live audit 2026-11-12, #15) */
+$mailOk = function_exists('mail_can_send') && mail_can_send();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok($_POST['csrf'] ?? '')) { $err = 'Your session expired. Please try again.'; }
   else {
@@ -15,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $st = mysqli_prepare($l, "select first_name from guest_registration where email=? limit 1");
       mysqli_stmt_bind_param($st, 's', $email); mysqli_stmt_execute($st);
       $row = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
-      if ($row) {
+      if ($row && $mailOk) {
         $token = bin2hex(random_bytes(32));
         $tokenHash = hash('sha256', $token);
         $exp = date('Y-m-d H:i:s', time() + 3600);
@@ -33,7 +36,11 @@ require_once __DIR__.'/inc/header.php';
 ?>
 <section><div class="auth-wrap">
   <div class="auth-card">
-    <?php if ($done): ?>
+    <?php if ($done && !$mailOk): ?>
+      <h1>Reset your password</h1>
+      <p class="sub"><?= mail_unavailable_notice() ?></p>
+      <a class="btn" style="width:100%;justify-content:center" href="/m/login.php">Back to sign in</a>
+    <?php elseif ($done): ?>
       <h1>Check your inbox</h1>
       <p class="sub">If an account exists for that email, we just sent a link to reset your password. It expires in one hour.</p>
       <a class="btn" style="width:100%;justify-content:center" href="/m/login.php">Back to sign in</a>
@@ -41,9 +48,10 @@ require_once __DIR__.'/inc/header.php';
       <h1>Reset your password</h1>
       <p class="sub">Enter your email and we will send you a secure link to choose a new one.</p>
       <?php if ($err): ?><div class="auth-alert"><?= esc($err) ?></div><?php endif; ?>
+      <?php if (!$mailOk): ?><div class="auth-alert"><?= mail_unavailable_notice() ?></div><?php endif; ?>
       <form method="post" action="/m/forgot.php">
         <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
-        <div class="field"><label>Email</label><input name="email" type="email" autocomplete="email" required autofocus></div>
+        <div class="field"><label for="forgotEmail">Email</label><input id="forgotEmail" name="email" type="email" autocomplete="email" required autofocus></div>
         <button class="btn" type="submit">Send reset link</button>
       </form>
       <p class="auth-meta"><a href="/m/login.php">Back to sign in</a></p>

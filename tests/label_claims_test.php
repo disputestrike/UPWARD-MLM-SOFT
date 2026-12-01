@@ -81,7 +81,18 @@ foreach (['200 mg', '100 mg', '2,000 FU', '300 mg', '250 mg'] as $amt) if (strpo
 lc('the CardioFlow amounts quoted beside the studies are the ones on its printed label', $match);
 lc('the study footnote and the medication caution stay, small, at the foot of the page', str_contains((string)$ev['footnote'], 'evaluated CardioFlow\'s ingredients') && str_contains((string)$ev['caution'], 'ask your doctor'));
 $sci = (string)file_get_contents($root.'/m/standard.php');
-lc('the Science page tells one story: the headline, the approach, the flagship, the proof badges, the research drawn as results, the questions and the FDA statement at the foot', str_contains($sci, 'Clinically studied. Clearly labeled.') && str_contains($sci, 'id="cellifeiq"') && str_contains($sci, 'class="sci-badges"') && str_contains($sci, "evidence_for('UPW-CARDIOFLOW-60')") && str_contains($sci, 'class="sci-chart"') && str_contains($sci, 'class="std-sec sci-faq"') && str_contains($sci, 'These statements have not been evaluated by the Food and Drug Administration'));
+lc('the Science page tells one story: the headline, the approach, the flagship, the proof badges, the research drawn as results, the questions and the FDA statement at the foot', str_contains($sci, 'Clinically studied ingredients. Clearly labeled.') && str_contains($sci, 'id="cellifeiq"') && str_contains($sci, 'class="sci-badges"') && str_contains($sci, "evidence_for('UPW-CARDIOFLOW-60')") && str_contains($sci, 'class="sci-chart"') && str_contains($sci, 'class="std-sec sci-faq"') && str_contains($sci, 'These statements have not been evaluated by the Food and Drug Administration'));
+/* 2026-12-01: "Clinically studied." alone read as a claim about the bottles, and no bottle has its own trial. Studies run
+   in patients stay in the evidence file and off the page (beside a Shop button they read as disease claims), two reports
+   of one trial are one study, and 38 is the number of ingredient guides, not of ingredients. */
+$evPatients = 0; $evTrials = [];
+foreach (($ev['studies'] ?? []) as $st) { if (!empty($st['patients'])) $evPatients++; if (!empty($st['trial'])) $evTrials[(string)$st['trial']] = ($evTrials[(string)$st['trial']] ?? 0) + 1; }
+lc('the headline says the ingredients are clinically studied, not the bottles', !str_contains($sci, '<b>Clinically studied. Clearly labeled.</b>'));
+lc('the three CardioFlow trials run in patients are marked, and the Science page leaves them off', $evPatients === 3 && str_contains($sci, "!empty(\$dRow['patients'])") && !str_contains($sci, "count(\$cvEv['studies']) ?> CardioFlow studies"));
+lc('the two reports of the FAITH trial are counted as one study', $evTrials === ['FAITH' => 2] && str_contains($sci, "\$dRow['trial'] ??"));
+lc('the Science page counts guides as guides and does not say every ingredient has an article', !str_contains($sci, 'ingredients, chosen from the research') && !str_contains($sci, 'Every ingredient has its own article') && !str_contains($sci, 'full labels on this page'));
+$storySrc = (string)file_get_contents($root.'/m/story.php');
+lc('the Story page does not tell every customer to take a serving every day for thirty days (MaxDetox is a seven-day program)', !str_contains($storySrc, 'Take any product for up to') && !str_contains($storySrc, 'One serving, every day') && !str_contains($storySrc, 'One serving a day, and'));
 lc('the Science page stays on the science: no per-capsule dose grid, no factory steps (they are on the Story page), no repeated checklist (it is on the Quality page)', !str_contains($sci, 'sci-bottles') && !str_contains($sci, 'std-steps') && !str_contains($sci, 'std-check') && str_contains((string)file_get_contents($root.'/m/story.php'), 'id="made"'));
 $chartsOk = 0;
 foreach (($ev['studies'] ?? []) as $st) {

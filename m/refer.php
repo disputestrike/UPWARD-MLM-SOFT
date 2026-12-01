@@ -6,6 +6,8 @@ public_storefront_guard();
 require_once __DIR__.'/inc/commission.php';
 $user = current_user();
 $profile = $user ? partner_profile_for_user($user['user_id'] ?? '') : null;
+/* no partner program pages outside program countries; an approved partner still reaches their own page (audit 2026-11-12, #79) */
+if (!$profile && !mlm_shown()) { header('X-Robots-Tag: noindex'); header('Location: /m/shop.php', true, 302); exit; }
 $application = $user ? partner_application_for_user($user['user_id'] ?? '') : null;
 $rate = $profile ? round(commission_rate() * 100, 2) : 0;
 $link = $profile ? canonical_base_url().'/m/register.php?ref='.rawurlencode($profile['partner_ref']) : '';

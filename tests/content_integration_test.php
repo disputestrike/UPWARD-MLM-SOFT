@@ -131,8 +131,13 @@ content_check('legal page text is back to its original after the test', (string)
 /* ---- income disclosure: only figures the owner entered */
 content_exec($db, "DELETE FROM m_income_disclosure_statements WHERE title LIKE 'CONTENT TEST%'");
 content_check('fresh database has no published income disclosure statement', (int)content_scalar($db, "SELECT COUNT(*) FROM m_income_disclosure_statements WHERE status='published'") === 0 && content_income_statement_published() === null);
+/* the page is shown only where the Brand Partner program runs (a retail visitor is sent to the shop), so the country
+   these renders see runs the program for this section; it is put back below */
+$incomeCountry = (string)(country_default()['country_code'] ?? 'US');
+$incomeProgram = (int)content_scalar($db, "SELECT brand_partner_program FROM m_countries WHERE country_code='".$db->real_escape_string($incomeCountry)."'");
+content_exec($db, "UPDATE m_countries SET brand_partner_program=1 WHERE country_code='".$db->real_escape_string($incomeCountry)."'");
 $prepared = content_section(content_render_page('income-disclosure.php'), '<div class="legal-body">', '</section>');
-content_check('with nothing published the page says the statement is being prepared', strpos($prepared, 'being prepared') !== false);
+content_check('with nothing published the page says in plain words what to expect, and that no figures are published yet', strpos($prepared, 'earn little or nothing') !== false && strpos($prepared, 'No earnings figures have been published yet') !== false && strpos($prepared, 'being prepared') === false);
 content_check('with nothing published the page shows no figures at all', $prepared !== '' && !preg_match('/\d/', strip_tags($prepared)));
 $rows = content_income_rows_from_input(['row_label'=>['CONTENT TEST Star', '', 'CONTENT TEST Manager'], 'row_partners'=>['12', '', '3'], 'row_share'=>['3.5', '', ''], 'row_average'=>['1,234.56', '', ''], 'row_median'=>['', '', '880'], 'row_low'=>['', '', ''], 'row_high'=>['', '', '']]);
 content_check('blank rows are ignored and blank cells stay empty', count($rows) === 2 && $rows[0]['partners'] === 12 && $rows[0]['median'] === null && $rows[1]['median'] === 880.0);
@@ -151,8 +156,11 @@ content_check('a published statement cannot be edited in place', content_throws(
 $copyId = content_income_statement_copy($db, $statementId, 'content:finance');
 content_check('copying a published statement makes an editable draft', (content_income_statement_find($db, $copyId)['status'] ?? '') === 'draft');
 content_income_statement_set_status($db, $statementId, 'withdraw', 'content:finance');
-content_check('a withdrawn statement is no longer shown', content_income_statement_published() === null && strpos(content_render_page('income-disclosure.php'), 'being prepared') !== false);
+content_check('a withdrawn statement is no longer shown', content_income_statement_published() === null && strpos(content_render_page('income-disclosure.php'), 'No earnings figures have been published yet') !== false);
 content_exec($db, "DELETE FROM m_income_disclosure_statements WHERE title LIKE 'CONTENT TEST%'");
+content_exec($db, "UPDATE m_countries SET brand_partner_program={$incomeProgram} WHERE country_code='".$db->real_escape_string($incomeCountry)."'");
+$retailVisitor = content_render_page('income-disclosure.php');
+content_check('where the program does not run the income disclosure page prints nothing (the visitor is sent to the shop)', $incomeProgram === 1 || strpos($retailVisitor, 'legal-body') === false);
 
 /* ---- contact form */
 $_SESSION['m_csrf'] = 'content-test-csrf';

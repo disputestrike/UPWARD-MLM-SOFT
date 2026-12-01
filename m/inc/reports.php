@@ -102,9 +102,71 @@ function report_rows(mysqli $db, string $type, array $filters = []): array
         'refunds' => reports_rows($db, "SELECT o.ref,o.created_at,o.payment_status,o.currency,o.amount_refunded,COALESCE(SUM(a.amount),0) adjustment_total,COUNT(a.id) adjustments FROM m_orders o LEFT JOIN m_payment_adjustments a ON a.order_ref=o.ref AND a.kind LIKE '%refund%' WHERE (o.amount_refunded>0 OR o.payment_status IN ('refunded','partially_refunded')) AND o.created_at>=? AND o.created_at<? GROUP BY o.id,o.ref,o.created_at,o.payment_status,o.currency,o.amount_refunded ORDER BY o.created_at DESC", 'ss', [$fromTs, $toTs]),
         'vat' => reports_rows($db, "SELECT o.country_code,o.currency,COUNT(*) orders,COALESCE(SUM(o.tax),0) tax_total,COALESCE(SUM(o.total),0) gross_total FROM m_orders o WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY o.country_code,o.currency ORDER BY tax_total DESC", 'ss', [$fromTs, $toTs]),
         'stock-movements' => reports_rows($db, "SELECT m.created_at,m.product_id,p.product_name,m.delta,m.qty_after,m.reason,m.reference,m.supplier,m.batch,m.expiry,m.operator FROM m_stock_movements m LEFT JOIN eshop_products p ON p.product_id=m.product_id WHERE m.created_at>=? AND m.created_at<? ORDER BY m.id DESC", 'ss', [$fromTs, $toTs]),
-        'low-stock' => function_exists('stock_low_items') ? stock_low_items($db) : [],
+        'low-stock' => reports_low_stock($db),
         default => [],
     };
+}
+
+/* Report rows as a person reads them: US-dollar values to the cent, never '470.875000' (go-live audit 2026-11-12, #111).
+   The stored amounts are not touched; this is the on-screen table and the CSV. */
+function report_rows_display(array $rows): array
+{
+    foreach ($rows as $i => $row) {
+        if (isset($row['usd_total']) && is_numeric($row['usd_total'])) $rows[$i]['usd_total'] = number_format((float)$row['usd_total'], 2, '.', '');
+    }
+    return $rows;
+}
+
+/* Column headings in plain words. "gross_total" is order totals (products, delivery and tax) in every report except
+   Sales by product and Brand Partner sales, where it is named for what it adds up. */
+function report_column_label(string $type, string $column): string
+{
+    $labels = [
+        'gross_total' => $type === 'sales-product' ? 'Product sales (no delivery or tax)' : 'Order totals (with delivery and tax)',
+        'usd_total' => 'US$ value',
+        'tax_total' => 'Tax / VAT',
+        'bv' => 'BV',
+        'qty' => 'In stock',
+        'threshold' => 'Alert at or under',
+        'sku' => 'SKU',
+        'ref' => 'Order',
+    ];
+    return $labels[$column] ?? str_replace('_', ' ', ucfirst($column));
+}
+
+/* Low stock as the shelf really is. A pack has no stock of its own: it ships as bottles, so it is counted by how many
+   of it the bottles in stock can make (pack_stock) and listed only when that number is at or under the alert level.
+   A pack row used to read 0 for ever, which taught the owner to ignore the alert (go-live audit 2026-11-12, #108). */
+function reports_low_stock(mysqli $db): array
+{
+    $rows = function_exists('stock_low_items') ? stock_low_items($db) : [];
+    if (!$rows || !function_exists('pack_stock') || !function_exists('pack_items')) return $rows;
+    $out = [];
+    foreach ($rows as $row) {
+        $id = (int)$row['product_id'];
+        if (pack_items($id)) {
+            $made = pack_stock(['product_id' => $id, 'qty' => $row['qty']]);
+            if ($made > (int)$row['threshold']) continue;
+            $row['qty'] = $made;
+        }
+        $out[] = $row;
+    }
+    usort($out, static fn(array $a, array $b): int => [(int)$a['qty'], (string)$a['product_name']] <=> [(int)$b['qty'], (string)$b['product_name']]);
+    return $out;
+}
+
+/* The dashboard's money line, in US-dollar value (each order at its own frozen sales rate), all time.
+   An order counts once it has been paid, whatever happened next: a partly refunded order keeps its captured amount
+   here and its refund comes off once, in 'refunded_usd' (it used to vanish from the captured figure while its refund
+   was still shown; go-live audit 2026-11-12, #41). net_usd = captured_usd - refunded_usd. */
+function reports_revenue_summary(mysqli $db): array
+{
+    $paid = "amount_captured>0 AND payment_status IN ('captured','partially_refunded','refunded')";
+    $row = reports_rows($db, "SELECT COUNT(*) orders,COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) captured,
+        COALESCE(SUM(amount_refunded/NULLIF(sales_rate,0)),0) refunded FROM m_orders WHERE {$paid}")[0] ?? [];
+    $captured = round((float)($row['captured'] ?? 0), 2);
+    $refunded = round((float)($row['refunded'] ?? 0), 2);
+    return ['orders' => (int)($row['orders'] ?? 0), 'captured_usd' => $captured, 'refunded_usd' => $refunded, 'net_usd' => round($captured - $refunded, 2)];
 }
 
 function reports_orders_filters(array $src): array
@@ -116,11 +178,19 @@ function reports_orders_filters(array $src): array
         'country' => strtoupper(substr(trim((string)($src['country'] ?? '')), 0, 2)),
         'channel' => substr(trim((string)($src['channel'] ?? '')), 0, 32),
         'location' => substr(trim((string)($src['location'] ?? '')), 0, 80),   /* the depot an order is routed to; Admin > Orders sets it for a stockist sign-in */
-        'from' => trim((string)($src['from'] ?? '')),
-        'to' => trim((string)($src['to'] ?? '')),
+        /* the dates the list really uses: with none chosen that is the last 30 days, and the page shows them in its
+           date boxes instead of leaving the boxes empty (go-live audit 2026-11-12, #40) */
+        'from' => reports_date_range($src)[2],
+        'to' => reports_date_range($src)[3],
         'per_page' => in_array((int)($src['per_page'] ?? 25), [25,50,100], true) ? (int)($src['per_page'] ?? 25) : 25,
         'page' => max(1, (int)($src['page'] ?? 1)),
     ];
+}
+
+/* True when the visitor chose no dates, so the list is on its standing 30-day window. */
+function reports_orders_default_dates(array $src): bool
+{
+    return !preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string)($src['from'] ?? ''))) && !preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string)($src['to'] ?? '')));
 }
 
 function reports_orders_where(array $filters): array

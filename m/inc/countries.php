@@ -137,12 +137,64 @@ function mlm_shown(): bool
     return country_mlm((string)(country_current()['country_code'] ?? ''));
 }
 
+/* PV follows the program: an order in a country that does not run the Brand Partner program carries no PV. This is the
+   rule the commission engine applies when the order is paid (compensation_capture_order_tx()); the order stores the
+   same figure, so partner pages, receipts and emails show the PV actually credited (go-live audit 2026-11-12, #59 and
+   #77). A country code the Countries table does not know keeps its PV, as it does in the engine. */
+function country_pv_counts(string $code): bool
+{
+    $code = strtoupper(trim($code));
+    if ($code === '' || country_get($code) === null) return true;
+    return country_mlm($code);
+}
+
+/* The partner's own country runs the Brand Partner program. Program emails (statements, team news, activity reminders)
+   go only to these partners; a partner with no country on their profile is not written to (audit 2026-11-12, #128). */
+function country_member_in_program(string $memberId): bool
+{
+    $home = country_for_member($memberId);
+    return $home !== '' && country_mlm($home);
+}
+
 function country_set_current(string $code): bool
 {
     $country = country_get($code);
     if (!$country || (int)$country['enabled'] !== 1) return false;
     $_SESSION['m_country'] = (string)$country['country_code'];
     return true;
+}
+
+/* The countries the store delivers to: open for selling and with at least one delivery zone. [code => name] */
+function countries_delivered(): array
+{
+    $out = [];
+    if (!function_exists('shipping_zones_for')) return $out;
+    foreach (countries_all(true) as $country) {
+        $code = (string)$country['country_code'];
+        if (shipping_zones_for($code)) $out[$code] = (string)$country['name'];
+    }
+    return $out;
+}
+
+/* "the United States and Nigeria": the delivered countries as a phrase. */
+function countries_phrase(array $names): string
+{
+    $names = array_values(array_map(static fn($n): string => (strncmp((string)$n, 'United ', 7) === 0 ? 'the ' : '').(string)$n, $names));
+    if (count($names) < 2) return (string)($names[0] ?? '');
+    return implode(', ', array_slice($names, 0, -1)).' and '.end($names);
+}
+
+/* A visitor whose own country has no delivery zone, and who has not chosen a country to shop in, is told where the
+   store delivers and offered those countries (go-live audit 2026-11-12, #101). Returns [code => name] of the countries
+   delivered to, or null when there is nothing to say. */
+function country_delivery_notice(): ?array
+{
+    if (!empty($_SESSION['m_country'])) return null;
+    $here = country_visitor_location();
+    if ($here === '') return null;
+    $to = countries_delivered();
+    if (!$to || isset($to[$here])) return null;
+    return $to;
 }
 
 /* A US-dollar price in the country's currency, rounded to its whole unit. */

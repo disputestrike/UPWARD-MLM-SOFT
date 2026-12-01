@@ -1,7 +1,14 @@
 <?php
-/* Income disclosure statement. Shows only figures the owner entered and published in admin
-   (Content > Income disclosure). With nothing published it says the statement is being
-   prepared and shows no numbers at all. */
+/* Income disclosure. The plain-words statement is always here: what the program pays for, that there is no earnings
+   history under this plan yet, and what most people earn. Figures appear only when the owner has entered and
+   published them in admin (Content > Income disclosure); with nothing published the page shows no numbers at all.
+   Like the Brand Partner page, it is shown only where the program runs (go-live audit 2026-11-12, #78 and #79). */
+require_once __DIR__.'/inc/lib.php';
+if (!mlm_shown()) {
+    header('X-Robots-Tag: noindex');
+    header('Location: /m/shop.php', true, 302);
+    exit;
+}
 require_once __DIR__.'/inc/content.php';
 $ACTIVE = 'income-disclosure';
 $PTITLE = 'Income Disclosure';
@@ -17,10 +24,16 @@ $columns = content_income_columns();
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / <a href="/m/legal.php">Legal</a></div><h1>Income Disclosure</h1></div></div>
 <section><div class="wrap" style="max-width:980px">
   <div class="legal-body">
+    <h2>What a Brand Partner can expect to earn</h2>
+    <ul>
+      <li><b>The program pays commission on product sales.</b> Nobody is paid for recruiting. Money moves only when a product is bought and paid for.</li>
+      <li><b>There is no earnings history to report yet.</b> The Brand Partner program has been relaunched under a new compensation plan, and no full period has been paid under it. <?= esc($legalName) ?> will publish earnings figures on this page after the first full period.</li>
+      <li><b>Most people who join a program like this earn little or nothing.</b> What a Brand Partner earns depends on the products they and their customers buy. Nobody is promised an income.</li>
+      <li><b>The pack you buy when you join is a product purchase.</b> It is not an investment and it does not buy a rank or a share of anyone's sales. It carries the same money-back guarantee as any other order.</li>
+    </ul>
+    <p>Questions? <a href="/m/contact.php?topic=partner">Contact us</a>.</p>
   <?php if (!$statement): ?>
-    <h2>The statement is being prepared</h2>
-    <p>Our income disclosure statement is being prepared and will be published on this page. Until it is, <?= esc($legalName) ?> publishes no earnings figures.</p>
-    <p>Questions? <a href="/m/contact.php">Contact us</a>.</p>
+    <p class="content-meta">No earnings figures have been published yet.</p>
   <?php else: $currency = (string)$statement['currency']; ?>
     <h2><?= esc($statement['title']) ?></h2>
     <p class="content-meta">Period: <?= esc(content_display_date($statement['period_start'])) ?> to <?= esc(content_display_date($statement['period_end'])) ?><?php if ($statement['published_at']): ?> &middot; Published <?= esc(content_display_date($statement['published_at'])) ?><?php endif; ?></p>

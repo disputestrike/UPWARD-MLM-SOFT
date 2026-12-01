@@ -7,7 +7,11 @@ declare(strict_types=1);
  * own one-click link to set a password. Sending runs from the email queue; "Send the next batch now"
  * pushes it along without waiting for the scheduler. Anyone who unsubscribes is skipped from then on.
  * Switched on with PARTNER_EMAIL_ENABLED=1 (and RESEND_API_KEY + EMAIL_SENDING_ENABLED=1 to deliver).
+ * The list starts on the countries that run the Brand Partner program; "All countries" is a choice the sender makes.
+ * One click of "Send the next batch now" sends at most PE_BATCH_MAX emails, the same number a scheduler run sends
+ * (go-live audit 2026-11-12, #68).
  */
+const PE_BATCH_MAX = 100;
 require_once __DIR__.'/inc.php';
 require_once __DIR__.'/../inc/mailer.php';
 require_once __DIR__.'/../inc/person_auth.php';
@@ -20,9 +24,20 @@ $enabled = ops_flag('PARTNER_EMAIL_ENABLED');
 /* ---------- audience ---------- */
 function pe_filters(array $src): array
 {
-    $country = strtoupper(preg_replace('/[^A-Za-z]/', '', (string)($src['country'] ?? '')));
+    /* country: 'program' (the countries that run the Brand Partner program, the default), 'all', or one country code */
+    $raw = strtolower(trim((string)($src['country'] ?? 'program')));
+    $code = strtoupper(preg_replace('/[^A-Za-z]/', '', $raw));
+    $country = $raw === 'all' ? 'all' : (strlen($code) === 2 ? $code : 'program');
     $setup = in_array((string)($src['setup'] ?? ''), ['yes', 'no'], true) ? (string)$src['setup'] : '';
-    return ['country' => strlen($country) === 2 ? $country : '', 'setup' => $setup, 'one_per_address' => isset($src['filters_set']) ? !empty($src['one_per_address']) : true];   /* on unless the form says otherwise */
+    return ['country' => $country, 'setup' => $setup, 'one_per_address' => isset($src['filters_set']) ? !empty($src['one_per_address']) : true];   /* on unless the form says otherwise */
+}
+
+/* The countries that run the Brand Partner program: [code => name]. */
+function pe_program_countries(): array
+{
+    $out = [];
+    foreach (countries_all(true) as $c) if (country_mlm((string)$c['country_code'])) $out[(string)$c['country_code']] = (string)$c['name'];
+    return $out;
 }
 
 /* Active Brand Partners with a valid email, newest filter applied, unsubscribed addresses removed. */
@@ -35,7 +50,11 @@ function pe_audience(mysqli $db, array $f): array
             LEFT JOIN m_account_credentials c ON c.person_ref=p.person_ref AND c.status='active'
             WHERE p.account_kind='distributor' AND p.status='active' AND p.canonical_email<>''";
     $types = ''; $params = [];
-    if ($f['country'] !== '') { $sql .= ' AND prof.country_code=?'; $types .= 's'; $params[] = $f['country']; }
+    if ($f['country'] === 'program') {
+        $codes = array_keys(pe_program_countries());
+        if (!$codes) $sql .= ' AND 1=0';
+        else { $sql .= ' AND prof.country_code IN ('.implode(',', array_fill(0, count($codes), '?')).')'; $types .= str_repeat('s', count($codes)); array_push($params, ...$codes); }
+    } elseif ($f['country'] !== 'all') { $sql .= ' AND prof.country_code=?'; $types .= 's'; $params[] = $f['country']; }
     if ($f['setup'] === 'yes') $sql .= ' AND c.person_ref IS NOT NULL';
     if ($f['setup'] === 'no') $sql .= ' AND c.person_ref IS NULL';
     $sql .= ' ORDER BY p.legacy_distributor_id';
@@ -73,8 +92,9 @@ if (($_GET['csv'] ?? '') === '1' && $db) {
 }
 
 /* ---------- compose and send ---------- */
-$form = ['subject' => 'Your Upward Business Center has moved: set your new password', 'body' =>
-"Hi {first_name},\n\nUpward has a new Business Center. Your member ID ({member_id}), your team, your rank and your history came with you.\n\nFor your security, passwords from the old site do not carry over. Set a new one here:\n{setup_link}\n\nThe link works for 7 days. After that, use \"Forgot your password?\" on the Business Center sign-in page.\n\nQuestions? Just reply to this email.",
+/* the default is a plain account notice: it reads the same to a partner in any country */
+$form = ['subject' => 'Your Upward account has moved: set your new password', 'body' =>
+"Hi {first_name},\n\nUpward has a new website, and your account has moved to it. Your member ID ({member_id}) is the same and your records came with you.\n\nFor your security, passwords from the old site do not carry over. Set a new one here:\n{setup_link}\n\nThe link works for 7 days. After that, use \"First time since the move? Set your password\" on the sign-in page.\n\nQuestions? Just reply to this email.",
     'test_email' => ''];
 $message = ''; $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -84,8 +104,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (!$enabled) $error = 'Partner email is switched off. Set PARTNER_EMAIL_ENABLED=1 on the server first.';
     elseif ($act === 'batch') {
         $deadline = microtime(true) + 40; $sent = 0; $failed = 0; $held = 0; $log = [];
-        while (microtime(true) < $deadline) {
-            [$s, $fl, $h] = mail_process_queue(25, $log, ['partner_notice']);
+        while (microtime(true) < $deadline && $sent + $failed + $held < PE_BATCH_MAX) {
+            [$s, $fl, $h] = mail_process_queue(min(25, PE_BATCH_MAX - ($sent + $failed + $held)), $log, ['partner_notice']);
             $sent += $s; $failed += $fl; $held += $h;
             if ($s + $fl + $h === 0 || $h > 0) break;
         }
@@ -143,12 +163,15 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
 if (!$enabled) echo '<div class="auth-alert">Partner email is <b>switched off</b>. You can pick people and download the list now. To send, set <code>PARTNER_EMAIL_ENABLED=1</code> (and the email keys) on the server.</div>';
 $count = count($audience['rows']);
 $qs = http_build_query(array_filter(['country' => $filters['country'], 'setup' => $filters['setup'], 'one_per_address' => $filters['one_per_address'] ? '1' : ''], static fn($v) => $v !== ''));
+$programNames = pe_program_countries();
+if (!function_exists('mail_can_send') || !mail_can_send()) echo '<div class="auth-alert">Email cannot leave the site yet: the email keys (RESEND_API_KEY, RESEND_FROM) or the sending switch (EMAIL_SENDING_ENABLED) are not set. Anything queued here waits, and a setup link that waits longer than 7 days stops working.</div>';
 ?>
 <div class="adm-panel adm-form">
   <h2 class="adm-panel-h">1. Who</h2>
   <form method="get" action="/m/admin/partner-email.php" class="field-row" style="align-items:end">
-    <label class="field"><span>Country</span><select name="country"><option value="">All countries</option>
-      <?php foreach ($countryRows as $cr): ?><option value="<?= esc($cr['c']) ?>"<?= $filters['country'] === $cr['c'] ? ' selected' : '' ?>><?= esc($cr['name']) ?> (<?= (int)$cr['n'] ?>)</option><?php endforeach; ?></select></label>
+    <label class="field"><span>Country</span><select name="country"><option value="program"<?= $filters['country'] === 'program' ? ' selected' : '' ?>>Brand Partner program countries<?= $programNames ? ' ('.esc(implode(', ', $programNames)).')' : '' ?></option>
+      <?php foreach ($countryRows as $cr): ?><option value="<?= esc($cr['c']) ?>"<?= $filters['country'] === $cr['c'] ? ' selected' : '' ?>><?= esc($cr['name']) ?> (<?= (int)$cr['n'] ?>)</option><?php endforeach; ?>
+      <option value="all"<?= $filters['country'] === 'all' ? ' selected' : '' ?>>All countries</option></select></label>
     <label class="field"><span>Business Center</span><select name="setup">
       <option value="">Everyone</option><option value="no"<?= $filters['setup'] === 'no' ? ' selected' : '' ?>>Not set up yet</option><option value="yes"<?= $filters['setup'] === 'yes' ? ' selected' : '' ?>>Already set up</option></select></label>
     <label class="field" style="flex-direction:row;gap:.5rem;align-items:center"><input type="hidden" name="filters_set" value="1"><input type="checkbox" name="one_per_address" value="1" style="width:auto"<?= $filters['one_per_address'] ? ' checked' : '' ?>><span>One email per address</span></label>
@@ -182,6 +205,6 @@ $qs = http_build_query(array_filter(['country' => $filters['country'], 'setup' =
   <p><b><?= number_format($queueLeft) ?></b> partner emails are waiting to be sent.</p>
   <form method="post" action="/m/admin/partner-email.php"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="batch">
     <button class="btn btn-out" type="submit"<?= $queueLeft === 0 ? ' disabled' : '' ?>>Send the next batch now</button>
-    <span class="adm-muted">About 40 seconds of sending per click. The scheduler also sends 100 every 15 minutes by itself.</span></form>
+    <span class="adm-muted">At most <?= PE_BATCH_MAX ?> emails per click. The scheduler also sends up to 100 every 15 minutes by itself.</span></form>
 </div>
 <?php admin_foot(); ?>

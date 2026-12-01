@@ -1,120 +1,93 @@
 # Deploying Upward to Railway
 
-> Authoritative go-live steps are in docs/GO-LIVE.md (section 0c). This file keeps the
-> service and variable reference. The owner decided on 2026-10-11 to carry the old data
-> forward: the old export IS loaded into the production database before the first deploy
-> (the migrations adopt it once); it is never committed to the repository.
+The server side of [docs/GO-LIVE.md](docs/GO-LIVE.md). Both documents name the same settings and the same order.
+The old export is loaded into the production database before the first deploy (owner decision, 2026-10-11) and is
+never committed to the repository or copied into the image.
+
+## The release, every time
+1. **Check the image.** It needs Docker only:
+
+       docker build --tag upward-containment:test .
+       CI_IMAGE_ONLY=1 bash tests/ci_integration.sh
+
+   The script runs the pre-deploy command from `railway.json`, starts the site the way Railway starts it (with an
+   empty volume at `/var/www/data`) and checks the health endpoint, the shop, a product page, a Learn article, the
+   scheduler and the upload folders. It must end with `PRODUCTION IMAGE PASS`. Leave `CI_IMAGE_ONLY` out to run every
+   integration test as well.
+2. **Merge to `main`.** The first release is pull request #25 (`wave1-integration` into `main`). Later changes reach
+   `main` the same way, through a pull request.
+3. **Back up** the database (`mysqldump --single-transaction`) before any deploy that carries a new migration, and
+   keep Railway's own database backups on.
+4. **Deploy from `main`.** `tools/railway_go_live.py` runs `railway up` from the folder it is started in, so start it
+   from a checkout of `main` at the merged commit. Never deploy `main` as it was before the merge.
 
 ## Services
+- **MySQL 9.4**, private networking. Create it first and load the old export from your own computer
+  (`mysql -h HOST -P PORT -u USER -p DATABASE < export.sql`) before the first deploy: the migrations adopt the old
+  products and carry the old data forward.
+- **Web**, built from the root `Dockerfile`, with a volume mounted at `/var/www/data` (product photos, payment
+  proofs, support files and lab reports live there and must survive a deploy).
+- **Scheduler**: runs inside the web service every 15 minutes (`CRON_IN_CONTAINER`, on unless set to `0`;
+  `CRON_INTERVAL_SECONDS`, default 900). A separate Railway cron that runs `php m/cron.php` also works; a database
+  lock keeps two runs from overlapping. An HTTP call to `m/cron.php` must be a POST with `CRON_SECRET` in the
+  `X-Cron-Secret` header.
 
-- Web: built from the root `Dockerfile`. The image contains the complete public
-  brand/storefront application and the readiness endpoint. Transactional
-  commerce remains controlled by separate release flags.
-- MySQL 9.4: managed database with private networking.
-- Cron: invokes `php m/cron.php` inside the application service. HTTP cron calls,
-  if unavoidable, must be POST requests with the secret in `X-Cron-Secret`.
+`railway.json` runs `php /opt/upward/bin/migrate.php && php /opt/upward/bin/launch-prepare.php` before each deploy
+and uses `/health.php` as the health check. A migration that fails blocks the release. An applied migration file is
+never edited: add a new one. The pre-deploy step refuses a database without the old export unless `FRESH_DB=1` is
+set for a deliberately fresh install. `/health.php` answers 200 only with a reachable database, an https `APP_URL`,
+an `APP_SECRET` of 32 characters or more and at least one named admin.
 
-## Database
+## Settings on the server
+**Required before the first deploy**
 
-Apply only reviewed, versioned schema migrations. The old export is loaded by the owner
-from their own machine before the first deploy (docs/GO-LIVE.md 0c) and is never committed
-to the repository or copied into the image.
-
-## Required variables
-
-| Variable | Requirement |
+| Variable | Value |
 |---|---|
 | `APP_ENV` | `production` |
-| `APP_URL` | Canonical HTTPS origin |
-| `APP_SECRET` | At least 32 random bytes |
-| `ADMIN_PASSWORD_HASH` | Output from PHP `password_hash()` |
-| `ADMIN_OPERATORS_JSON` | At least two distinct named operators before financial action execution |
-| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME` | Managed MySQL credentials |
-| `RESEND_API_KEY`, `RESEND_FROM` | Verified transactional-email sender |
-| `RESEND_WEBHOOK_SECRET` | Svix signing secret for provider events |
-| `CRON_SECRET` | At least 32 random bytes |
-| `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `PAYPAL_ENV`, `PAYPAL_WEBHOOK_ID` | Required before the payment gate can be tested |
-| `PAYPAL_MERCHANT_ID`, `PAYMENT_CURRENCY` | Exact capture recipient and currency validation |
-| `PUBLIC_PRODUCT_IDS` | Exact evidence-approved production catalog allowlist |
-| `SHIPPING_FLAT_RATE`, `FREE_SHIPPING_THRESHOLD` | Explicit approved shipping price; threshold optional |
+| `APP_URL` | The https address of the site. Use the address Railway gives the service at first (the health check needs it), then the real domain |
+| `APP_SECRET` | 32 or more random characters (`openssl rand -hex 32`) |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME` | The MySQL service's values |
+| `ADMIN_OPERATORS_JSON` | Two named admins, each with a `"totp_secret"` (the go-live run adds the secrets and writes each setup link to the credentials file). More people are invited in Admin > Admin users |
+| `CRON_SECRET` | 32 or more random characters |
+| `TRUST_PROXY_HEADERS` | `1` on Railway. `cloudflare` when the site is behind Cloudflare. Without it every visitor shares one address: sign-in limits count the whole site as one visitor and prices cannot follow the visitor's country |
 
-Optional analytics variables are `GA4_ID`, `META_PIXEL_ID`, and
-`META_CAPI_TOKEN`. Analytics remains dormant until a visitor affirmatively
-accepts the cookie banner.
+**Keys** (the site runs without them: shoppers can only reserve an order, and no email leaves)
 
-## Release flags
+| Variable | For |
+|---|---|
+| `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY` | Paystack, live keys (test keys are refused in production) |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_MERCHANT_ID`, `PAYPAL_ENV=live` | PayPal for US-dollar orders. `PAYPAL_MERCHANT_ID` is the account that must receive the money: a payment that names another merchant waits in Payments to review |
+| `RESEND_API_KEY`, `RESEND_FROM`, `RESEND_WEBHOOK_SECRET` | Email. Needed for sign-in: carried-over members set their password from an emailed link |
 
-Every flag defaults off. Each may be set to `1` only after its named gate
-passes and the same commit is smoke-tested:
+**Optional**
 
-- `STOREFRONT_ENABLED`
-- `CHECKOUT_ENABLED`
-- `PROMOTIONS_ENABLED`
-- `IMPACT_PROGRAM_ENABLED`
-- `SUBSCRIPTIONS_ENABLED`
-- `COMMISSIONS_ENABLED`
-- `PARTNER_APPLICATIONS_ENABLED`
-- `PARTNER_PROGRAM_ENABLED`
-- `PAYOUTS_ENABLED`
-- `CONCIERGE_ENABLED`
-- `LIFECYCLE_SCANS`
-- `EMAIL_SENDING_ENABLED`
-- `BROADCASTS_ENABLED`
+| Variable | For |
+|---|---|
+| `TAX_STATE`, `TAX_RATE` | US sales tax on orders shipped to one state. Without them none is charged, and the owner records "none" in Admin > Switches |
+| `MONEY_BACK_DAYS` | The money-back guarantee, 30 by default; 0 switches it off everywhere |
+| `GA4_ID`, `META_PIXEL_ID`, `META_CAPI_TOKEN` | Visitor analytics, only after a visitor accepts cookies |
+| `SMS_PROVIDER=termii`, `TERMII_API_KEY`, `TERMII_SENDER_ID` | SMS codes. Without them SMS is only logged |
+| `GEOIP_SOURCE_URL=off` | Stops the monthly download of the free IP-to-country list (not needed behind Cloudflare) |
+| `UPLOAD_DIR`, `MANUAL_PAYMENT_UPLOAD_DIR`, `SUPPORT_UPLOAD_DIR`, `LAB_REPORT_DIR` | Only to move a data folder. The image defaults all four to folders under `/var/www/data` |
 
-`STOREFRONT_ENABLED=1` is also insufficient by itself. Production requires a
-non-empty `PUBLIC_PRODUCT_IDS` allowlist, and each ID needs product, claim,
-inventory, pricing, and fulfillment approval.
+**Do not set on the server.** The owner sets these in Admin > Switches, where every change is recorded. A server
+variable of the same name wins and leaves the admin with no button for it. The go-live run removes the old ones.
+- Every switch: `STOREFRONT_ENABLED`, `CHECKOUT_ENABLED`, `PROMOTIONS_ENABLED`, `SUBSCRIPTIONS_ENABLED`,
+  `COMMISSIONS_ENABLED`, `PAYOUTS_ENABLED`, `EMAIL_SENDING_ENABLED`, `PARTNER_EMAIL_ENABLED`, `BROADCASTS_ENABLED`,
+  `LIFECYCLE_SCANS`, `NEW_ORDER_ALERTS`, `CHALLENGES_ENABLED`, `CONCIERGE_ENABLED`, `IMPACT_PROGRAM_ENABLED`,
+  `PARTNER_PROGRAM_ENABLED`, `PARTNER_APPLICATIONS_ENABLED`.
+- Every approval (`PRODUCT_APPROVAL_REF`, `CLAIMS_APPROVAL_REF`, `PRICING_APPROVAL_REF`, `FULFILLMENT_APPROVAL_REF`
+  and the others listed on that page) and the values there (`OWNER_ALERT_EMAIL`, `SUBSCRIPTION_DISCOUNT_PERCENT`,
+  `WELCOME_OFFER_CODE`, `CHALLENGE_PRIVACY_REF`, `US_SALES_TAX` and the rest).
+- `ADMIN_PASSWORD_HASH`: a setup login for a site with no named admin. The go-live run removes it.
+- `SHIPPING_FLAT_RATE`, `FREE_SHIPPING_THRESHOLD`, `PUBLIC_PRODUCT_IDS`: no longer needed. Delivery prices are in
+  Admin > Shipping and the shop shows the products published in Admin > Products.
 
-Marketing requires exact `program_version` entries in
-`APPROVED_MARKETING_PROGRAMS`; credentials alone cannot send. Partner earnings
-also require current `PARTNER_TERMS_VERSION`,
-`PARTNER_DISCLOSURE_VERSION`, and an explicit `COMMISSION_RATE`. Payouts require
-an explicit `PAYOUT_MIN` and two different named finance/admin operators.
-
-## Evidence references
-
-The read-only admin readiness matrix treats these values as stable references
-to reviewed internal evidence:
-
-- `PRODUCT_APPROVAL_REF`
-- `CLAIMS_APPROVAL_REF`
-- `PRICING_APPROVAL_REF`
-- `FULFILLMENT_APPROVAL_REF`
-- `LEGAL_APPROVAL_REF`
-- `TAX_APPROVAL_REF`
-- `SUPPORT_APPROVAL_REF`
-- `PAYMENT_SANDBOX_APPROVAL_REF`
-- `EMAIL_APPROVAL_REF`
-- `PARTNER_APPROVAL_REF`
-- `PAYOUT_APPROVAL_REF`
-- `SUBSCRIPTION_APPROVAL_REF`
-- `SUBSCRIPTION_PRICING_APPROVAL_REF`
-
-They are not secrets, do not replace the underlying records, and never activate
-a feature.
-
-## Readiness
-
-`/health.php` returns HTTP 503 until database connectivity, canonical URL,
-application secret, and hashed admin authentication are configured. A deployment
-must not be routed to public traffic while readiness is failing.
-
-Railway runs `php /opt/upward/bin/migrate.php` as a pre-deploy command. A
-migration failure blocks the release. Applied migration files are immutable:
-changing an applied checksum is an error; add a new migration version instead.
-
-Before every deploy, test the image Railway will build. It needs Docker only,
-not GitHub Actions:
-
-    docker build --tag upward-containment:test .
-    CI_IMAGE_ONLY=1 bash tests/ci_integration.sh
-
-The script runs the pre-deploy command from `railway.json`, starts the site the
-way Railway starts it (with an empty volume at `/var/www/data`) and checks the
-health endpoint, a product page, a Learn article, the scheduler and the upload
-folders. It must end with `PRODUCTION IMAGE PASS`. Leave `CI_IMAGE_ONLY` out to
-run every integration test as well.
-
-Run CI and an independent security review on the exact commit to be deployed.
-Do not enable revenue features without payment, webhook, concurrency, refund,
-permission, consent, and end-to-end tests.
+## By hand, in this order
+1. MySQL service, then load the old export.
+2. Web service from the repository with the volume at `/var/www/data`, and the required settings above.
+3. Check the image, merge, back up, deploy from `main`. `/health.php` must answer 200.
+4. In a Railway shell: `LEGACY_IMPORT_ENABLED=1 php /opt/upward/bin/legacy-preservation.php` (dry run), the same with
+   `--apply`, then `php /opt/upward/bin/legacy-repair.php` and `php /opt/upward/tools/legacy_data_checks.php`.
+5. Add the keys, point the domain, set `APP_URL` to it.
+6. Continue with docs/GO-LIVE.md from "After the run".

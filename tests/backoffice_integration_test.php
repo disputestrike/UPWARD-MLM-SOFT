@@ -187,8 +187,9 @@ function bot_cleanup(mysqli $db): void
         bot_x($db, "DELETE FROM m_sponsor_relationships WHERE member_id IN ({$list})");
         bot_x($db, "DELETE FROM m_people WHERE legacy_distributor_id IN ({$list})");
     }
-    if (bot_table($db, 'm_stock_movements')) bot_x($db, 'DELETE FROM m_stock_movements WHERE product_id IN (900401,900402)');
-    if (bot_table($db, 'eshop_products')) bot_x($db, 'DELETE FROM eshop_products WHERE product_id IN (900401,900402)');
+    if (bot_table($db, 'm_stock_movements')) bot_x($db, 'DELETE FROM m_stock_movements WHERE product_id IN (900401,900402,900403)');
+    if (bot_table($db, 'm_pack_items')) bot_x($db, 'DELETE FROM m_pack_items WHERE pack_product_id=900403');
+    if (bot_table($db, 'eshop_products')) bot_x($db, 'DELETE FROM eshop_products WHERE product_id IN (900401,900402,900403)');
     bot_x($db, "DELETE FROM m_bank_account_changes WHERE requested_by LIKE 'test-bo-%'");
     bot_x($db, "DELETE FROM m_bank_accounts WHERE created_by LIKE 'test-bo-%'");
     bot_x($db, "DELETE FROM m_rate WHERE rkey LIKE 'business-%'");
@@ -592,6 +593,32 @@ try {
     }
     $o = bot_page('m/business-calendar.php', $asRoot);
     bot_check('page: calendar shows the cycle and the Smartship prompt', str_contains($o, 'Cycle starts') && str_contains($o, 'Set up Smartship'), bot_snippet($o));
+
+    /* ------------------------------------------------------------ a pack's stock is its bottles' stock (go-live audit 2026-11-12, #76) */
+    /* The shop sells a pack while the bottles inside it are in stock (pack_available()), whatever the pack's own stock
+       number says; that number is 0 for a pack made of bottles. Enrollment must accept the same pack. */
+    if (bot_table($db, 'm_pack_items') && function_exists('pack_available')) {
+        bot_x($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,image,description,category,status,sku,is_pack,pack_pv,product_type) VALUES
+            (900403,'BO Bottles Pack',60,50,50,50,0,'','Backoffice test pack made of bottles','capsules','1','BOT-900403',1,50,1)");
+        bot_x($db, 'INSERT INTO m_pack_items (pack_product_id,product_id,qty) VALUES (900403,900402,2)');
+        catalog_publications(true);
+        pack_items(900403, true);
+        $bottlesBefore = (int)bot_v($db, 'SELECT qty FROM eshop_products WHERE product_id=900402');
+        $packRow = product(900403);
+        bot_check('pack stock: the shop counts a pack of bottles as in stock though its own stock number is 0', $packRow !== null && (int)$packRow['qty'] === 0 && pack_available($packRow) && $bottlesBefore >= 2, json_encode([$packRow['qty'] ?? null, $bottlesBefore]));
+        /* its own phone number: a phone holds at most two unpaid bank-transfer reservations, and the enrollments above used theirs */
+        $packBase = ['product_id' => '900403', 'phone' => '0803 555 0176'] + $base;
+        $packEnroll = backoffice_enroll($db, $rootPerson, $packBase + ['name' => 'Bola Bottlespack', 'email' => 'bot-new9'.BOT_DOMAIN, 'placement' => 'auto']);
+        bot_check('enroll: a pack whose bottles are in stock is accepted, not refused as out of stock', $packEnroll['ok'] && !str_contains((string)$packEnroll['message'], 'out of stock') && !empty($packEnroll['reserved']), (string)($packEnroll['message'] ?? ''));
+        bot_check('enroll: the reservation holds the two bottles, not the pack row', (int)bot_v($db, 'SELECT qty FROM eshop_products WHERE product_id=900402') === $bottlesBefore - 2 && (int)bot_v($db, 'SELECT qty FROM eshop_products WHERE product_id=900403') === 0);
+        /* with one bottle left the pack cannot be made: the shop stops selling it, and enrollment refuses it the same way */
+        bot_x($db, 'UPDATE eshop_products SET qty=1 WHERE product_id=900402');
+        pack_items(900403, true);
+        $peopleBefore = (int)bot_v($db, 'SELECT COUNT(*) FROM m_people');
+        $short = backoffice_enroll($db, $rootPerson, $packBase + ['name' => 'Short Stock', 'email' => 'bot-new10'.BOT_DOMAIN, 'placement' => 'auto']);
+        bot_check('enroll: the same pack is refused once its bottles run short, and nobody is created', product(900403) === null && !$short['ok'] && (int)bot_v($db, 'SELECT COUNT(*) FROM m_people') === $peopleBefore
+            && (int)bot_v($db, "SELECT COUNT(*) FROM m_people WHERE canonical_email='bot-new10".BOT_DOMAIN."'") === 0, (string)($short['message'] ?? ''));
+    }
 
     /* ------------------------------------------------------------ static checks on the pages */
     $root = dirname(__DIR__);

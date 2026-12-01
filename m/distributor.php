@@ -124,8 +124,9 @@ echo backoffice_styles();
       <?php endif; ?>
       <?php $mlmHome = function_exists('country_for_member') ? country_for_member($memberId) : ''; if ($mlmHome !== '' && function_exists('country_mlm') && !country_mlm($mlmHome)): $mlmCountry = country_get($mlmHome); ?>
       <p class="bo-muted bo-small"><b>The Brand Partner program is not open in <?= esc((string)($mlmCountry['name'] ?? $mlmHome)) ?>.</b> Your account, team and history are kept, and you can shop at retail. Orders here do not earn PV or commission, and you cannot enroll new partners, until the program opens in your country.</p>
-      <?php endif; ?>
+      <?php else:   /* the enroll link only for a partner who can enroll (go-live audit 2026-11-12, #82) */ ?>
       <p class="bo-muted bo-small">New Brand Partners are enrolled by you from <a href="/m/business-enroll.php">Enroll a Brand Partner</a>.</p>
+      <?php endif; ?>
     </section>
 
     <section class="bo-card" aria-labelledby="stk-h"><h2 id="stk-h">Stockist programme</h2>

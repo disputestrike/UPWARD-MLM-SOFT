@@ -52,11 +52,15 @@ function business_set_session(array $person): void
     }
 }
 
+/* The one answer to every failed Business Center sign-in. It never says whether the ID or email exists; it does say
+   what a member carried over from the original system needs to know (go-live audit 2026-11-12, #67). */
+const BUSINESS_LOGIN_FAILED = 'The ID/email or password is incorrect. First time since the move? Passwords from the old site do not carry over: use "Set your password" below.';
+
 function business_login(string $login, string $password): array
 {
     $db = db();
     $login = trim($login);
-    if (!$db || $login === '' || $password === '') return [false, 'The ID/email or password is incorrect.'];
+    if (!$db || $login === '' || $password === '') return [false, BUSINESS_LOGIN_FAILED];
     $email = strtolower($login);
     /* Some members from the original system share one email across several accounts; an email
        cannot say which of them is signing in, so those members sign in with their member ID. */
@@ -71,7 +75,7 @@ WHERE person.account_kind='distributor' AND person.status='active' AND credentia
 LIMIT 1
 SQL);
     $stmt->bind_param('ss', $login, $email);
-    if (!$stmt->execute()) return [false, 'The ID/email or password is incorrect.'];
+    if (!$stmt->execute()) return [false, BUSINESS_LOGIN_FAILED];
     $person = $stmt->get_result()->fetch_assoc();
     /* Member IDs are public (they are in every referral link), so wrong passwords must never lock the ACCOUNT: anyone
        could keep a partner, or a whole team, out of the Business Center (go-live audit 2026-11-12, #48). Wrong tries
@@ -81,7 +85,7 @@ SQL);
     if (signin_waiting('business-login', $who, 12, 8)) return [false, 'Too many attempts. Please wait before retrying.'];
     if (!$person || !password_verify($password, (string)$person['password_hash'])) {
         signin_failed('business-login', $who, 12, 8);
-        return [false, 'The ID/email or password is incorrect.'];
+        return [false, BUSINESS_LOGIN_FAILED];
     }
     $personRef = (string)$person['person_ref'];
     $success = $db->prepare('UPDATE m_account_credentials SET failed_attempts=0,locked_until=NULL,last_login_at=NOW() WHERE person_ref=?');
@@ -209,7 +213,7 @@ function business_claim_request(string $memberId, string $email): bool
     $name = trim((string)$person['display_name']);
     $url = app_url().'/m/business-claim.php?t='.$token;
     $body = '<p>Confirm this email to securely activate the Upward Business Center for member <b>'.esc($memberId).'</b>.</p>'
-      .'<p>This one-time link expires in one hour. Existing genealogy, order, volume, rank, and commission records are not changed by activation.</p>';
+      .'<p>This one-time link expires in one hour. Your account records are not changed by activation.</p>';
     $html = email_layout('Activate your Upward Business Center', $body, ['label' => 'Activate business access', 'url' => $url]);
     return (bool)mail_enqueue($email, $name, 'business_claim', 'Activate your Upward Business Center', $html, 'business-claim:'.$claimRef);
 }

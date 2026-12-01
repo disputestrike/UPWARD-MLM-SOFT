@@ -15,6 +15,10 @@ require_once __DIR__.'/../inc/pay.php';
 require_once __DIR__.'/../inc/payments.php';
 require_once __DIR__.'/../inc/paystack.php';
 require_once __DIR__.'/../inc/bank_transfer.php';
+require_once __DIR__.'/../inc/launch.php';
+require_once __DIR__.'/../inc/operations_control.php';   /* the payment-proof folder */
+@include_once __DIR__.'/../inc/support.php';             /* the support-file folder */
+@include_once __DIR__.'/../inc/trust.php';               /* the lab-report folder */
 admin_guard();
 $canEdit = admin_role_allows(['admin', 'finance', 'fulfilment']);
 if (!$canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') { http_response_code(403); exit('Sign in as a named admin, finance or fulfilment operator (ADMIN_OPERATORS_JSON) to save changes.'); }
@@ -50,6 +54,12 @@ foreach (product_lineup() as $entry) {
     if ($stmt) { $stmt->bind_param('ss', $entry['sku'], $entry['sku']); $stmt->execute(); }
     else { $stmt = $db->prepare('SELECT '.$cols.' FROM eshop_products WHERE sku=? LIMIT 1'); $stmt->bind_param('s', $entry['sku']); $stmt->execute(); }
     $row = $stmt->get_result()->fetch_assoc();
+    /* A catalogue that carries the product under another SKU (the demo's UPW-9101...) is matched by its name, the way
+       the shop itself matches it (product_lineup_entry() in inc/lib.php; go-live audit 2026-11-12, #107). */
+    if (!$row) {
+        $byName = $db->prepare('SELECT '.$cols.' FROM eshop_products WHERE LOWER(product_name)=LOWER(?) ORDER BY (status=\'1\') DESC,product_id LIMIT 1');
+        if ($byName) { $byName->bind_param('s', $entry['name']); if ($byName->execute()) $row = $byName->get_result()->fetch_assoc() ?: null; }
+    }
     $pub = $row ? (catalog_publication((int)$row['product_id'])['publication_status'] ?? '') : '';
     $needs = [];
     if (!$row) $needs[] = 'not in the catalogue';
@@ -70,23 +80,28 @@ $flag = static fn(string $name): bool => ops_flag($name);
 /* Getting paid: every row asks the same functions checkout asks when it decides which methods to offer
    (launch_payment_rows in inc/payments.php), so this page cannot show green while checkout offers nothing. */
 $paymentRows = launch_payment_rows(countries_all(true, true));
+/* Every other row is green only when the thing is truly ready (launch_row_* in inc/launch.php; go-live audit
+   2026-11-12, #36 and #37). An approval that still holds the starting placeholder shows amber, not green. */
 $groups = [
     'Selling at all' => [
-        ['Shop switch (Admin > Switches)', $flag('STOREFRONT_ENABLED'), 'Shows the shop and the bag. Needs at least one published product.'],
-        ['Checkout switch (Admin > Switches)', $flag('CHECKOUT_ENABLED'), 'Lets customers check out.'],
-        ['APP_URL (https address of the site)', $set('APP_URL') && stripos((string)getenv('APP_URL'), 'https://') === 0, 'Used in emails, receipts and share links.'],
+        launch_row_shop_open(),
+        launch_row_checkout_open(),
+        launch_row_site_address(),
         ['APP_SECRET (32 characters or more)', strlen((string)(getenv('APP_SECRET') ?: '')) >= 32, 'Signs receipt links, proof links and codes.'],
+        launch_row_approvers(),
+        launch_row_uploads(),
     ],
-    'Approvals (saved in Admin > Switches; they start as OWNER-APPROVED-2026-10-11)' => [
-        ['PRODUCT_APPROVAL_REF', $set('PRODUCT_APPROVAL_REF'), 'The products and their label text are approved.'],
-        ['CLAIMS_APPROVAL_REF', $set('CLAIMS_APPROVAL_REF'), 'The health claims are approved.'],
-        ['PRICING_APPROVAL_REF', $set('PRICING_APPROVAL_REF'), 'The prices are approved.'],
-        ['FULFILLMENT_APPROVAL_REF', $set('FULFILLMENT_APPROVAL_REF'), 'Shipping and fulfilment are ready.'],
+    'Approvals (Admin > Switches)' => [
+        launch_row_approval('PRODUCT_APPROVAL_REF', 'Products and label text', 'The products and their label text are approved.'),
+        launch_row_approval('CLAIMS_APPROVAL_REF', 'Health claims', 'The health claims are approved.'),
+        launch_row_approval('PRICING_APPROVAL_REF', 'Prices', 'The prices are approved.'),
+        launch_row_approval('FULFILLMENT_APPROVAL_REF', 'Shipping and fulfilment', 'Shipping and fulfilment are ready.'),
+        launch_row_sales_tax(),
     ],
     'Getting paid' => $paymentRows,
-    'Email (receipts, password links, campaigns)' => [
-        ['RESEND_API_KEY and RESEND_FROM (on the server)', $set('RESEND_API_KEY') && $set('RESEND_FROM'), 'Without these no email leaves the site, including password links.'],
-        ['Email switch (Admin > Switches)', $flag('EMAIL_SENDING_ENABLED'), 'The main email switch.'],
+    'Email (receipts, password links, alerts, campaigns)' => [
+        launch_row_email(),
+        launch_row_alert_address(),
         ['Email partners tool (Admin > Switches)', $flag('PARTNER_EMAIL_ENABLED'), 'Admin > Email partners.'],
     ],
     'Shipping' => [
@@ -132,7 +147,7 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
           <td><input type="number" name="qty[<?= (int)$row['product_id'] ?>]" min="0" step="1" placeholder="<?= (int)$row['qty'] ?>" style="width:90px;padding:.4rem .5rem;border:1px solid var(--line);border-radius:8px"></td>
           <td><?php if ($p['published']): ?><?= a_pill('active') ?> on sale<?php elseif ($p['needs']): ?><?= a_pill('blocked') ?> needs <?= esc(implode(', ', $p['needs'])) ?><?php else: ?><?= a_pill('ready') ?> ready to publish<?php endif; ?></td>
           <td><a class="adm-link" href="/m/admin/products.php?id=<?= (int)$row['product_id'] ?>">Open</a></td>
-        <?php else: ?><td colspan="7" class="adm-muted">Not in the catalogue yet. Run the database migrations.</td><td></td><?php endif; ?>
+        <?php else: ?><td colspan="7" class="adm-muted">Not in the catalogue. Add it in Admin &gt; Products.</td><td></td><?php endif; ?>
       </tr>
     <?php endforeach; ?>
     </tbody></table>
@@ -140,24 +155,28 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
   </form>
   <p style="margin-top:1rem">
     <button class="btn btn-teal" type="button" id="publish-all"<?= $readyIds ? '' : ' disabled' ?>>Publish all <?= count($readyIds) ?> ready product<?= count($readyIds) === 1 ? '' : 's' ?></button>
-    <span class="adm-muted" id="publish-note"><?= $readyIds ? 'Each one is published exactly as in Products > Publish. Publishing needs the four approval references below to be set on the server.' : 'Nothing is ready yet: enter stock above, or fix what the Status column says.' ?></span></p>
+    <span class="adm-muted" id="publish-note"><?= $readyIds ? 'Each one is published exactly as in Products > Publish. Publishing needs the four approvals below to be filled in.' : 'Nothing is ready yet: enter stock above, or fix what the Status column says.' ?></span></p>
 </div>
 
 <?php foreach ($groups as $title => $items): ?>
 <div class="adm-panel"><h2 class="adm-panel-h">2. <?= esc($title) ?></h2>
   <table class="adm-table"><tbody>
   <?php foreach ($items as [$name, $ok, $why]): ?>
-    <tr><td style="width:110px"><?= a_pill($ok ? 'ready' : 'blocked') ?></td><td><code><?= esc($name) ?></code></td><td class="adm-muted"><?= esc($why) ?></td></tr>
+    <tr><td style="width:110px"><?= $ok === 'amber' ? '<span class="apill warn">replace</span>' : a_pill($ok ? 'ready' : 'blocked') ?></td><td><code><?= esc($name) ?></code></td><td class="adm-muted"><?= esc($why) ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
 <?php endforeach; ?>
 
 <div class="adm-panel"><h2 class="adm-panel-h">3. Countries that can buy</h2>
   <table class="adm-table"><thead><tr><th>Country</th><th>Currency</th><th>Shipping</th><th></th></tr></thead><tbody>
-  <?php foreach ($approved as $code => $c): $ship = pricing_country_shipping_configured($c) || pricing_country_uses_env_shipping($c); ?>
+  <?php foreach ($approved as $code => $c):
+      /* delivery zones decide once a country has them; the country's own flat rate is only what applies without zones (#109) */
+      $zones = shipping_zones_for((string)$code); $ship = $zones || pricing_country_shipping_configured($c) || pricing_country_uses_env_shipping($c);
+      if ($zones) { $rates = array_map(static fn($z) => (float)$z['rate_local'], $zones); $shipText = count($zones).' delivery zone'.(count($zones) === 1 ? '' : 's').', '.money_in(min($rates), (string)$c['currency']).(max($rates) > min($rates) ? ' to '.money_in(max($rates), (string)$c['currency']) : ''); }
+      else $shipText = pricing_country_shipping_configured($c) ? money_in((float)$c['shipping_flat_local'], (string)$c['currency']).' flat' : 'the flat rate set on the server'; ?>
     <tr><td><?= esc($c['name']) ?></td><td><?= esc($c['currency']) ?></td>
-      <td><?= $ship ? a_pill('ready').' '.(pricing_country_shipping_configured($c) ? esc(money_in((float)$c['shipping_flat_local'], (string)$c['currency'])) : 'server default') : a_pill('blocked').' not set' ?></td>
-      <td><a class="adm-link" href="/m/admin/countries.php?code=<?= esc((string)$code) ?>">Edit</a></td></tr>
+      <td><?= $ship ? a_pill('ready').' '.esc($shipText) : a_pill('blocked').' not set' ?></td>
+      <td><a class="adm-link" href="<?= $zones ? '/m/admin/shipping.php?c='.esc((string)$code) : '/m/admin/countries.php?code='.esc((string)$code) ?>">Edit</a></td></tr>
   <?php endforeach; ?>
   </tbody></table>
   <p class="adm-muted" style="margin-top:.6rem">More countries: Admin &gt; Countries &amp; rates, then Approve.</p></div>

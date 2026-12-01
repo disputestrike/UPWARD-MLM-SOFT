@@ -450,6 +450,14 @@ function notify_partner_country(string $memberId): array
     return $country && (int)$country['enabled'] === 1 ? $country : country_default();
 }
 
+/* Program emails (statements, rank and team news, orders through a link) go only to a partner whose own country runs
+   the Brand Partner program (go-live audit 2026-11-12, #128). Payout emails are about the partner's money and go to
+   every partner. */
+function notify_partner_in_program(string $memberId): bool
+{
+    return function_exists('country_member_in_program') && country_member_in_program($memberId);
+}
+
 function notify_partner_contact(mysqli $db, string $memberId): ?array
 {
     $stmt = $db->prepare("SELECT display_name,canonical_email FROM m_people WHERE legacy_distributor_id=? AND account_kind='distributor' AND status='active' LIMIT 1");
@@ -474,6 +482,7 @@ function notify_scan_statements(mysqli $db): int
     if (!$res) return 0;
     $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
     while ($row = $res->fetch_assoc()) {
+        if (!notify_partner_in_program((string)$row['participant_id'])) continue;
         $contact = notify_partner_contact($db, (string)$row['participant_id']);
         if (!$contact) continue;
         $country = notify_partner_country((string)$row['participant_id']);
@@ -520,6 +529,7 @@ function notify_scan_ranks(mysqli $db): int
     if (!$res) return 0;
     $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
     while ($row = $res->fetch_assoc()) {
+        if (!notify_partner_in_program((string)$row['participant_id'])) continue;
         $contact = notify_partner_contact($db, (string)$row['participant_id']);
         if (!$contact) continue;
         $rank = function_exists('backoffice_rank_name') ? backoffice_rank_name((int)$row['achieved_rank']) : 'a new rank';
@@ -540,6 +550,7 @@ function notify_scan_team_joins(mysqli $db): int
     if (!$res) return 0;
     $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
     while ($row = $res->fetch_assoc()) {
+        if (!notify_partner_in_program((string)$row['sponsor_id'])) continue;
         $contact = notify_partner_contact($db, (string)$row['sponsor_id']);
         if (!$contact) continue;
         $paragraphs = [notify_fill('{name} ({id}) joined your team on {date}.', ['name' => notify_first_name((string)$row['display_name']) ?: 'A new Brand Partner', 'id' => $row['member_id'], 'date' => substr((string)$row['effective_at'], 0, 10)]),
@@ -550,7 +561,8 @@ function notify_scan_team_joins(mysqli $db): int
     return $sent;
 }
 
-/* A customer paid for an order through a partner's link (buyer's first name only). */
+/* A customer paid for an order through a partner's link (buyer's first name only). The PV in the email is the PV on the
+   order, which is 0 for an order outside a program country (order_insert()), so those orders are not announced. */
 function notify_scan_team_orders(mysqli $db): int
 {
     $sent = 0;
@@ -560,6 +572,7 @@ function notify_scan_team_orders(mysqli $db): int
     if (!$res) return 0;
     $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
     while ($row = $res->fetch_assoc()) {
+        if (!notify_partner_in_program((string)$row['compensation_sponsor_id'])) continue;
         $contact = notify_partner_contact($db, (string)$row['compensation_sponsor_id']);
         if (!$contact) continue;
         $paragraphs = [notify_fill('{name} paid for order {ref} through your link: {amount}, {pv} PV.', ['name' => notify_first_name((string)$row['name']) ?: 'A customer', 'ref' => $row['ref'],

@@ -10,6 +10,10 @@ business_require_login();
 $person = business_current_person();
 $db = db();
 $memberId = (string)$person['legacy_distributor_id'];
+/* A partner whose own country does not run the program cannot enroll anyone: the dashboard says so, and this page is
+   not offered to them (go-live audit 2026-11-12, #82). backoffice_enroll() refuses the same case on submit. */
+$enrollHome = function_exists('country_for_member') ? country_for_member($memberId) : '';
+if ($enrollHome !== '' && function_exists('country_mlm') && !country_mlm($enrollHome)) { header('Location: /m/distributor.php', true, 303); exit; }
 $message = '';
 $error = '';
 $result = null;

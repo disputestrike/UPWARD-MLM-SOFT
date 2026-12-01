@@ -71,6 +71,53 @@ function pack_loose_price(array $pack, ?array $country = null): float {
   return round($total, strtoupper((string)($country['currency'] ?? 'USD')) === 'USD' ? 2 : 0);
 }
 
+/* What the bottles in a pack cost at one Mix & save level (a percent), in the shopper's currency: each bottle line at
+   its retail price less that percent, rounded line by line exactly as the bag rounds single bottles (cart_compute()),
+   so a pack and the same bottles bought loose always come to the same cent. 0.0 for a pack with no contents. */
+function pack_price_at_tier(array $pack, ?array $country, int $pct): float {
+  $items = pack_items((int)($pack['product_id'] ?? 0));
+  if (!$items || !function_exists('price_unit')) return 0.0;
+  $country = $country ?: country_current();
+  $total = 0.0;
+  foreach ($items as $it) {
+    $line = pricing_round((float)price_unit($it['row'], 'retail', $country)['local'] * (int)$it['qty']);
+    $total += $line - ($pct > 0 ? round($line * $pct / 100, 2) : 0.0);
+  }
+  return round($total, strtoupper((string)($country['currency'] ?? 'USD')) === 'USD' ? 2 : 0);
+}
+
+/* The price of a pack, worked out from what is in it (owner, 1 December 2026). A pack is its bottles sold together, so
+   it costs what they cost, in every country and at every price level:
+     retail   each bottle at its retail price in that country, less the Mix & save level that many bottles reach
+              (two bottles 5%, four or more 15% today), which is what the same bottles cost loose in one bag;
+     member   each bottle at its member price for that channel, added up.
+   When a bottle's price changes, or a country has its own price for it, the pack follows by itself; a pack can never be
+   left at an old price, and never costs more than its bottles. Points do not come from here: a pack keeps the pack PV
+   set on it, so what the compensation plan pays on a pack does not move with retail prices. Returns null for a pack
+   with no contents yet, which sells at the price typed on it, as before. Same shape as price_unit(). */
+function pack_derived_unit(array $pack, string $channel, ?array $country = null): ?array {
+  $items = pack_items((int)($pack['product_id'] ?? 0));
+  if (!$items || !function_exists('price_unit')) return null;
+  $country = $country ?: country_current();
+  $memberChannel = in_array($channel, ['member_placed', 'member_online', 'member_smartship'], true);
+  $pct = 0;
+  if (!$memberChannel) {
+    @include_once __DIR__.'/offers.php';
+    $bottles = 0; foreach ($items as $it) $bottles += (int)$it['qty'];
+    $pct = function_exists('routine_pct') ? (int)routine_pct($bottles) : 0;
+  }
+  $usd = 0.0; $local = 0.0;
+  foreach ($items as $it) {
+    $unit = price_unit($it['row'], $memberChannel ? $channel : 'retail', $country);   /* contents are bottles, never a pack */
+    $qty = (int)$it['qty'];
+    $lineLocal = pricing_round((float)$unit['local'] * $qty); $lineUsd = round((float)$unit['usd'] * $qty, 2);
+    $local += $lineLocal - ($pct > 0 ? round($lineLocal * $pct / 100, 2) : 0.0);
+    $usd += $lineUsd - ($pct > 0 ? round($lineUsd * $pct / 100, 2) : 0.0);
+  }
+  $currency = strtoupper((string)($country['currency'] ?? 'USD'));
+  return ['usd' => round($usd, 2), 'local' => round($local, $currency === 'USD' ? 2 : 0), 'currency' => $currency, 'bv' => pricing_product_bv($pack), 'channel' => $channel];
+}
+
 /* What a shopper keeps by taking the pack instead of those bottles loose (retail price channel): 0.0 when the pack is
    not cheaper, and then no page prints a saving for it. */
 function pack_saving(array $pack, ?array $country = null): float {

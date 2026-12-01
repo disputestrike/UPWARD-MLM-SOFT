@@ -5,14 +5,20 @@
 require_once __DIR__.'/inc/content.php';
 $docs = ['privacy'=>'Privacy Policy','terms'=>'Terms of Service','challenge-privacy'=>'Challenge Privacy','challenge-terms'=>'Challenge & Community Terms','partner-agreement'=>'Brand Partner Agreement','partner-disclosure'=>'Partner Disclosure Policy','returns'=>'Returns & Refunds','shipping'=>'Shipping Policy'];
 $docs += ['prop65'=>'Proposition 65', 'privacy-choices'=>'Your privacy choices', 'financial-incentive'=>'Notice of financial incentive', 'promotions'=>'Promotional details', 'accessibility'=>'Accessibility'];
-/* the Brand Partner Agreement is listed only where the program runs; the page itself stays reachable for partners */
-$hiddenTabs = (function_exists('mlm_shown') && mlm_shown()) ? [] : ['partner-agreement'];
+/* the Brand Partner Agreement and the Partner Disclosure Policy are listed only where the program runs; the pages themselves stay reachable for partners */
+$hiddenTabs = (function_exists('mlm_shown') && mlm_shown()) ? [] : ['partner-agreement', 'partner-disclosure'];
 $d = (string)($_GET['doc'] ?? 'privacy');
 $notFound = !isset($docs[$d]);
 if ($notFound) http_response_code(404);
 $page = $notFound ? null : content_page_or_builtin($d);
 $title = $notFound ? 'Policy not found' : ($page ? $page['title'] : $docs[$d]);
 $PTITLE = $title;
+/* each policy describes itself with its own opening words, so thirteen policies do not share the site's default
+   description (go-live audit 2026-11-12, #146) */
+if ($page) {
+  $__lead = trim((string)preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string)preg_replace(['~</h[1-6]>~i', '~<(/p|/li|br\s*/?)>~i'], [': ', ' '], (string)$page['body_html'])), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+  if ($__lead !== '') { $__lead = $title.'. '.$__lead; $PDESC = mb_strlen($__lead) > 158 ? rtrim((string)preg_replace('/\s+\S*$/u', '', mb_substr($__lead, 0, 156)), ' ,;:.')."\u{2026}" : $__lead; }
+}
 require_once __DIR__.'/inc/header.php';
 $EMAIL = company_setting('support_email');
 ?>

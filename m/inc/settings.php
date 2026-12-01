@@ -66,6 +66,39 @@ function setting_save(mysqli $db, string $key, $value, string $operator, string 
     settings_all(true);
 }
 
+/*
+ * A change to something that is not a setting (a product's price, a promo code), written to the same audit trail:
+ * who, when, old and new (go-live audit 2026-11-12, #44). $key names the thing: "product.9101.price",
+ * "promo.summer20". $old is null when the thing is new. Nothing is saved in m_settings. Returns false when the record
+ * could not be written, so the caller can undo the change it belongs to.
+ */
+function settings_audit_record(mysqli $db, string $key, $old, $new, string $operator, string $reason = ''): bool
+{
+    $operator = substr(trim($operator), 0, 110);
+    if (!preg_match('/^[a-z0-9_.]{2,80}$/', $key) || $operator === '') return false;
+    $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+    $oldJson = $old === null ? null : json_encode($old, $flags);
+    $newJson = json_encode($new, $flags);
+    if ($newJson === false || $oldJson === false) return false;
+    $reason = substr(trim($reason), 0, 255);
+    $stmt = $db->prepare('INSERT INTO m_settings_audit (setting_key,old_value_json,new_value_json,changed_by,reason) VALUES (?,?,?,?,?)');
+    if (!$stmt) return false;
+    $stmt->bind_param('sssss', $key, $oldJson, $newJson, $operator, $reason);
+    return (bool)$stmt->execute();
+}
+
+/* A stored audit value as a person reads it: {"price":30,"dp":25} becomes "price 30, dp 25"; a plain value is shown as it is. */
+function settings_audit_text($json): string
+{
+    if ($json === null || $json === '') return '';
+    $value = json_decode((string)$json, true);
+    if (json_last_error() !== JSON_ERROR_NONE) return (string)$json;
+    if (!is_array($value)) return is_bool($value) ? ($value ? 'yes' : 'no') : (string)$value;
+    $parts = [];
+    foreach ($value as $name => $item) $parts[] = str_replace('_', ' ', (string)$name).' '.(is_scalar($item) ? (is_bool($item) ? ($item ? 'yes' : 'no') : (string)$item) : ($item === null ? 'none' : json_encode($item)));
+    return implode(', ', $parts);
+}
+
 function settings_audit_recent(int $limit = 50, string $keyPrefix = ''): array
 {
     $db = function_exists('db') ? db() : null;

@@ -103,7 +103,9 @@ function cart_compute($state='',$zip='',$city=''){
   $packBlocked=function_exists('pricing_buyer_has_paid_pack') && pricing_buyer_has_paid_pack((string)($packBuyer['canonical_email']??($packUser['email']??'')),(string)($packBuyer['legacy_distributor_id']??($packUser['user_id']??'')));
   /* Mix & save: every retail-priced single bottle that is not a Smartship line counts, and so does each bottle inside the
      pack in the bag, so a pack never leaves the bottles beside it on a lower tier than the same bottles bought loose
-     (go-live audit 2026-11-12, #21). The saving itself is taken on the single bottles only: a pack keeps its own price. */
+     (go-live audit 2026-11-12, #21). A pack's own price already holds the saving its own bottles reach; when the bag reaches
+     a higher level, the pack takes the difference too (below), so a pack and loose bottles together cost exactly what the
+     same bottles cost loose. */
   $routinePct=0; $mixUnits=0; $mixLoose=0;
   if($baseChannel==='retail' && function_exists('routine_pct')){
     $packCounted=false;
@@ -114,7 +116,7 @@ function cart_compute($state='',$zip='',$city=''){
     $mixUnits+=$mixLoose;
     $routinePct=$mixLoose>0 ? routine_pct($mixUnits) : 0;
   }
-  $packNet=0.0;   /* what the pack line costs after its own saving (a pack takes none today) */
+  $packNet=0.0; $packOwn=0.0;   /* what the pack line costs after its own saving, and that saving (the Mix & save level of the bag) */
   foreach($cart as $id=>$qty){ $p=product($id); $qty=(int)$qty; if(!$p || $qty<=0) continue;
     $isPack=product_is_pack($p);
     if($isPack){ if($packSeen || $packBlocked) continue; $packSeen=true; $qty=1; unset($subs[$id]); }
@@ -123,6 +125,8 @@ function cart_compute($state='',$zip='',$city=''){
     $unit=price_unit($p,$baseChannel,$country); $line=pricing_round($unit['local']*$qty); $own=0.0;
     if($isSub){ $subUnit=price_unit($p,$subChannel,$country); $own=pricing_round(max(0,$unit['local']-$subUnit['local'])*$qty); $sav+=$own; }
     elseif(function_exists('qty_break')){ $qb=qty_break($id,$qty); $pct=$qb?(int)$qb['discount_pct']:0; if($routinePct>$pct && !$isPack) $pct=$routinePct; if($pct>0){ $own=round($line*$pct/100,2); $qsav+=$own; } }  // quantity break or Mix & save, the larger one (doesn't stack with Smartship)
+    /* a pack beside single bottles: its bottles get the bag's Mix & save level, not only the level they reach alone */
+    if($isPack && $routinePct>0 && function_exists('pack_price_at_tier')){ $atTier=pack_price_at_tier($p,$country,(int)$routinePct); if($atTier>0 && $atTier<$line-$own-0.004){ $extra=round($line-$own-$atTier,2); $own+=$extra; $qsav+=$extra; $packOwn+=$extra; } }
     if(!$isSub) $allSub=false;
     if($isPack) $packNet+=$line-$own;
     $unitBv=(float)$unit['bv']; $lineBv=round($unitBv*$qty,4);
@@ -194,7 +198,8 @@ function cart_compute($state='',$zip='',$city=''){
   $paidBy=['pack'=>min($packPaid,$commissionable),'bottle'=>max(0,round($commissionable-min($packPaid,$commissionable),2))];
   $gross=['pack'=>0.0,'bottle'=>0.0]; $lines=['pack'=>0,'bottle'=>0];
   foreach($items as $item){ $g=!empty($item['is_pack'])?'pack':'bottle'; $gross[$g]+=(float)$item['line']; $lines[$g]++; }
-  $bvBase=['pack'=>$gross['pack'],'bottle'=>$gross['bottle']-$sav]; $seen=['pack'=>0,'bottle'=>0]; $given=['pack'=>0.0,'bottle'=>0.0];
+  /* a pack's points are the pack PV set on it: Mix & save on its bottles does not cut them (only a discount taken on packs does) */
+  $bvBase=['pack'=>$gross['pack']-$packOwn,'bottle'=>$gross['bottle']-$sav]; $seen=['pack'=>0,'bottle'=>0]; $given=['pack'=>0.0,'bottle'=>0.0];
   foreach($items as &$item){
     $g=!empty($item['is_pack'])?'pack':'bottle'; $seen[$g]++;
     $itemNet=$seen[$g]===$lines[$g]
@@ -418,6 +423,10 @@ function order_insert($l, $o, $ref){
   $currency=$ctx['currency']; $countryCode=$ctx['country_code']; $salesRate=(float)$ctx['sales_rate']; $commissionRate=(float)$ctx['commission_rate']; $channel=$ctx['price_channel'];
   $sub=(float)$o['subtotal']; $commissionable=max(0,(float)($o['commissionable_subtotal']??($sub-(float)($o['discount']??0))));
   $commissionableBv=max(0,(float)($o['commissionable_bv']??0));
+  /* PV follows the program: an order in a country without the Brand Partner program stores 0 PV, on the order and on
+     every line. The commission engine already counts it as 0 when the order is paid (go-live audit 2026-11-12, #59, #77). */
+  $pvCounts=!function_exists('country_pv_counts') || country_pv_counts($countryCode);
+  if(!$pvCounts) $commissionableBv=0.0;
   $personRef=(string)($o['purchaser_person_ref']??'');
   $sponsorId=order_compensation_sponsor($o,$em,$uid,$personRef,$channel);
   $dis=(float)($o['discount']??0); $shp=(float)($o['shipping']??0); $tax=(float)($o['tax']??0); $txs=(string)($o['tax_state']??''); $tot=(float)$o['total'];
@@ -432,6 +441,7 @@ function order_insert($l, $o, $ref){
   foreach(($o['items']??[]) as $it){
     $pid=(int)($it['product_id']??0); $inm=(string)($it['name']??''); $q=(int)($it['qty']??1); $pr=(float)($it['price']??0); $is=(int)($it['sub']??0);
     $unitBv=max(0,(float)($it['unit_bv']??0)); $lineBv=max(0,(float)($it['line_bv']??($unitBv*$q))); $netLine=max(0,(float)($it['net_line_sales']??($pr*$q)));
+    if(!$pvCounts){ $unitBv=0.0; $lineBv=0.0; }
     $isPack=!empty($it['is_pack'])?1:0; $lineChannel=(string)($it['price_channel']??$channel);
     if(!in_array($lineChannel, pricing_channels(), true)) $lineChannel=$channel;
     if ($pid <= 0 || $q <= 0 || $q > 100 || $pr < 0) return null;

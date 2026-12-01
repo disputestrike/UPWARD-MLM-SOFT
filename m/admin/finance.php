@@ -33,35 +33,37 @@ $topProducts = a_rows("SELECT oi.name, SUM(oi.qty) qty, IFNULL(SUM(oi.qty*oi.pri
   FROM m_order_items oi JOIN m_orders o ON o.id=oi.order_id AND o.amount_captured>0
   GROUP BY oi.name ORDER BY rev DESC LIMIT 10");
 $dbFin = db();
-$lowStock = $dbFin ? array_slice(stock_low_items($dbFin), 0, 8) : [];
+$lowStock = $dbFin ? array_slice(reports_low_stock($dbFin), 0, 8) : [];   /* a pack is counted by the bottles that make it */
+$errorsLink = !admin_operator_auth_requested() || admin_operator_role() === 'admin';
+$taxState = strtoupper(trim((string)(getenv('TAX_STATE') ?: ''))); $taxRate = (float)(getenv('TAX_RATE') ?: 0);
 $salesCountry = $dbFin ? report_rows($dbFin, 'sales-country', ['from'=>date('Y-m-d', strtotime('-29 days')), 'to'=>date('Y-m-d')]) : [];
 
 function fcard($label,$val,$sub=''){ echo '<div class="dstat"><div class="dlab">'.esc($label).'</div><div class="dval">'.$val.'</div>'.($sub!==''?'<div class="dsub">'.esc($sub).'</div>':'').'</div>'; }
 
 admin_head('Finance','finance');
-admin_pagehead('Finance','Provider-captured amounts, recorded refunds, liabilities, and the channels that drive them.');
+admin_pagehead('Finance','Money paid in, refunds, what is owed to partners, and where sales come from. In US dollars: each order at the rate it was sold at.');
 ?>
 <div class="dstats">
   <?php /* Amounts are US-dollar values: each order's own currency at its frozen sales rate. Per-country figures are in Reports. */ ?>
-  <?php fcard('Gross captured', money($revPaid), $nPaid.' captured orders'); ?>
+  <?php fcard('Paid in, before refunds', money($revPaid), $nPaid.' paid orders, all time'); ?>
   <?php fcard('Last 30 days', money($rev30)); ?>
   <?php fcard('Avg order value', money($aov)); ?>
-  <?php fcard('Reserved (unpaid)', money($revReserved), $nReserved.' orders — not collected'); ?>
-  <?php fcard('Provider refunds', money($revRefund)); ?>
+  <?php fcard('Reserved, not paid yet', money($revReserved), $nReserved.' orders waiting for payment'); ?>
+  <?php fcard('Refunded', money($revRefund), 'All time'); ?>
 </div>
 <div class="dstats" style="margin-top:14px">
-  <?php fcard('Partner commission liability', money($commEarn), 'immutable ledger · atomic balance projection'); ?>
-  <?php fcard('Commission pending', money($commPend), 'earns when orders are paid'); ?>
+  <?php fcard('Commission owed to partners', money($commEarn), 'Earned and not yet paid out'); ?>
+  <?php fcard('Commission pending', money($commPend), 'Becomes earned when the orders are paid'); ?>
   <?php fcard('Commission reversed', money($commRev)); ?>
-  <?php fcard('Payout requests open', money($payoutReq), $nPayoutReq.' requests to fulfil'); ?>
-  <?php fcard('Tax / VAT collected', money($taxCollected), (getenv('TAX_RATE') ? strtoupper((string)getenv('TAX_STATE')).' @ '.getenv('TAX_RATE').'%' : 'tax engine dormant — set TAX_STATE/TAX_RATE')); ?>
-  <?php fcard('Fatal errors (7d)', $errors7d === 0 ? '0 ✓' : (string)$errors7d, $errors7d === 0 ? 'no fatals recorded' : 'investigate m_errors'); ?>
-  <?php fcard('Subscription run-rate', money($subRunRate).'/mo', $subActive.' active subscriptions'); ?>
+  <?php fcard('Payout requests open', money($payoutReq), $nPayoutReq.' waiting to be paid'); ?>
+  <?php fcard('Tax / VAT collected', money($taxCollected), ($taxState !== '' && $taxRate > 0) ? 'US sales tax: '.rtrim(rtrim(number_format($taxRate, 3), '0'), '.').'% on orders shipped to '.$taxState : 'No US sales tax is charged. VAT follows each country (Countries & rates)'); ?>
+  <?php fcard('Page errors in the last 7 days', $errors7d === 0 ? '0' : ($errorsLink ? '<a href="/m/admin/errors.php" style="color:inherit">'.$errors7d.'</a>' : (string)$errors7d), $errors7d === 0 ? 'None recorded' : ($errorsLink ? 'Open the list in Admin > Errors' : 'An admin can open the list in Admin > Errors')); ?>
+  <?php fcard('Smartship each month', money($subRunRate), $subActive.' active Smartship orders'); ?>
 </div>
 
 <div class="dcols" style="margin-top:1.4rem">
   <div class="dpanel">
-    <h3>Captured revenue by channel</h3>
+    <h3>Sales by source</h3>
     <table class="dtable"><tr><th>Source</th><th class="r">Orders</th><th class="r">Revenue</th></tr>
     <?php if($byChan): foreach($byChan as $c): ?>
       <tr><td><?= esc($c['src']) ?></td><td class="r"><?= (int)$c['n'] ?></td><td class="r"><?= money($c['rev']) ?></td></tr>
@@ -78,7 +80,7 @@ admin_pagehead('Finance','Provider-captured amounts, recorded refunds, liabiliti
   </div>
 </div>
 <div class="dpanel" style="margin-top:1.4rem">
-  <h3>Captured revenue by day (last 30)</h3>
+  <h3>Sales by day (last 30 days)</h3>
   <table class="dtable"><tr><th>Date</th><th class="r">Orders</th><th class="r">Revenue</th></tr>
   <?php if($byDay): foreach($byDay as $d): ?>
     <tr><td><?= esc($d['d']) ?></td><td class="r"><?= (int)$d['n'] ?></td><td class="r"><?= money($d['rev']) ?></td></tr>
@@ -87,7 +89,7 @@ admin_pagehead('Finance','Provider-captured amounts, recorded refunds, liabiliti
 </div>
 <div class="dcols">
   <div class="dpanel">
-    <h3>Sales by country (last 30)</h3>
+    <h3>Sales by country (last 30 days)</h3>
     <table class="dtable"><tr><th>Country</th><th class="r">Orders</th><th>Currency</th><th class="r">Sales</th><th class="r">VAT</th></tr>
     <?php if($salesCountry): foreach(array_slice($salesCountry,0,8) as $row): ?>
       <tr><td><?= esc($row['country_code']) ?></td><td class="r"><?= (int)$row['orders'] ?></td><td><?= esc($row['currency']) ?></td><td class="r"><?= money_in((float)$row['gross_total'], $row['currency']) ?></td><td class="r"><?= money_in((float)$row['tax_total'], $row['currency']) ?></td></tr>
@@ -95,11 +97,11 @@ admin_pagehead('Finance','Provider-captured amounts, recorded refunds, liabiliti
     </table>
   </div>
   <div class="dpanel">
-    <h3>Low-stock alert</h3>
-    <table class="dtable"><tr><th>Product</th><th>SKU</th><th class="r">Qty</th></tr>
+    <h3>Low stock</h3>
+    <table class="dtable"><tr><th>Product</th><th>SKU</th><th class="r">In stock</th></tr>
     <?php if($lowStock): foreach($lowStock as $item): ?>
       <tr><td><?= esc($item['product_name']) ?></td><td><?= esc($item['sku'] ?? '') ?></td><td class="r"><?= (int)$item['qty'] ?></td></tr>
-    <?php endforeach; else: ?><tr><td colspan="3">No products are under the stock threshold.</td></tr><?php endif; ?>
+    <?php endforeach; else: ?><tr><td colspan="3">Nothing is running low. A pack is counted by the bottles that make it.</td></tr><?php endif; ?>
     </table>
   </div>
 </div>

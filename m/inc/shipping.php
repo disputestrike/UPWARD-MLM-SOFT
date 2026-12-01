@@ -211,15 +211,16 @@ function shipping_always_free(string $countryCode): bool
     return true;
 }
 
-/* The lowest "free over" value among a country's zones, for the "Free shipping over ..." line. null when none. */
-function shipping_free_from(string $countryCode): ?float
+/* The order value from which delivery is free, for the "Free shipping on orders of ..." line: the "free over" of the
+   zone checkout prices this shopper in. That is the zone of the address they last typed at checkout, else the standard
+   ("rest of the country") zone, chosen the way shipping_for_destination() chooses it. It used to be the lowest value of
+   any zone, which promised a level some addresses did not get (go-live audit 2026-11-12, #109). null when that zone
+   never delivers free. */
+function shipping_free_from(string $countryCode, ?array $dest = null): ?float
 {
-    $min = null;
-    foreach (shipping_zones_for($countryCode) as $z) {
-        $f = (float)$z['free_over_local'];
-        if ($f > 0 && ($min === null || $f < $min)) $min = $f;
-    }
-    return $min;
+    $zone = shipping_zone_for($countryCode, $dest ?? shipping_session_destination());
+    $free = $zone ? (float)$zone['free_over_local'] : 0.0;
+    return $free > 0 ? $free : null;
 }
 
 /* The destination the shopper last typed in checkout (kept in the session so the bag can use it). */

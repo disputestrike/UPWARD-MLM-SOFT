@@ -101,6 +101,11 @@ $credit = receipt_document_html(notify_order_load($db, 'UP-00000A01'), 'credit-n
 re_check('the credit note shows the refunded amount and the original total', strpos($credit, '₦10,000') !== false && strpos($credit, '₦45,000') !== false && strpos($credit, 'Credit note') !== false);
 
 /* ---------- partner events ---------- */
+/* program emails go only to a partner whose own country runs the Brand Partner program (go-live audit 2026-11-12, #128):
+   the sponsor's country, Nigeria, runs it here whatever an earlier test left; it is put back at the end of this section */
+$ngBefore = ($r = $db->query("SELECT enabled,brand_partner_program FROM m_countries WHERE country_code='NG'")) ? $r->fetch_assoc() : null;
+$db->query("UPDATE m_countries SET enabled=1,brand_partner_program=1 WHERE country_code='NG'");
+countries_all(false, true);
 $db->query("DELETE FROM m_people WHERE legacy_distributor_id IN ('RT-SPONSOR','RT-NEW')");
 $db->query("DELETE FROM m_sponsor_relationships WHERE member_id IN ('RT-SPONSOR','RT-NEW')");
 $db->query("DELETE FROM m_member_profiles WHERE member_id IN ('RT-SPONSOR','RT-NEW')");
@@ -144,6 +149,7 @@ notify_scan_ranks($db); notify_scan_ranks($db);
 $rank = re_queue($db, 'account_rank_achieved', 'sponsor@receipts.test');
 re_check('a rank-up is emailed once with the rank name', count($rank) === 1 && strpos($rank[0]['html'], 'Star') !== false);
 
+if ($ngBefore) { $db->query('UPDATE m_countries SET enabled='.(int)$ngBefore['enabled'].',brand_partner_program='.(int)$ngBefore['brand_partner_program']." WHERE country_code='NG'"); countries_all(false, true); }
 re_check('all of these are transactional account emails', mail_is_transactional('account_refund_issued') && mail_is_transactional('account_statement_posted') && mail_is_transactional('account_payout_status') && mail_is_transactional('account_payment_link'));
 re_check('no email body uses the old cream palette or a serif font', strpos(implode('', array_column(array_merge($delivered, $refund, $joined), 'html')), 'Georgia') === false);
 

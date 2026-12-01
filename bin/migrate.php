@@ -129,7 +129,7 @@ if ((getenv('APP_ENV') ?: '') === 'production' && (getenv('FRESH_DB') ?: '') !==
     $hasCatalogue = $db->query("SHOW TABLES LIKE 'eshop_products'");
     $adopted = $db->query("SELECT 1 FROM schema_migrations WHERE version='20260925_012' LIMIT 1");
     if ((!$hasCatalogue || $hasCatalogue->num_rows === 0) && (!$adopted || $adopted->num_rows === 0)) {
-        fwrite(STDERR, "Migration refused: this database does not hold the old Upward export (no eshop_products table). Load the export first (docs/GO-LIVE.md section 0c), or set FRESH_DB=1 for a deliberately fresh install.\n");
+        fwrite(STDERR, "Migration refused: this database does not hold the old Upward export (no eshop_products table). Load the export first (DEPLOY-RAILWAY.md, Services), or set FRESH_DB=1 for a deliberately fresh install.\n");
         exit(6);
     }
 }

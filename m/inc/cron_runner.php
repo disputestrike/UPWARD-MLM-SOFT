@@ -111,7 +111,7 @@ function cron_job_list(): array
     $plain = [
         '15-bank-transfer-expiry.php' => 'Cancels bank-transfer orders nobody paid within the hold time, puts the stock back and emails the customer. An order with a proof of payment waiting is left for staff.',
         '17-refund-commissions.php' => 'Takes back the affiliate commission on any fully refunded order that still has one.',
-        '20-compensation.php' => 'Calculates each finished commission week (Monday to Sunday, US Central), moves cleared pay to available, sends activity reminders. A person approves and posts the week.',
+        '20-compensation.php' => 'Calculates each finished commission week (Monday to Sunday, US Central), moves cleared pay to available, sends activity reminders. One person approves the week and another posts it; a week with no sales closes by itself.',
         '30-smartship.php' => 'Sends Smartship reminders and places the reorders that are due.',
         '40-support.php' => 'Closes answered support tickets after 14 days without a reply.',
         '45-backoffice.php' => 'Keeps pack orders reserved at sign-up in step with their payment.',

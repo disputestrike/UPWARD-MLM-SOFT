@@ -76,11 +76,21 @@ if ($new || ($editCode !== '' && isset($countries[$editCode]))) {
       <label class="field"><span>Payout minimum <span class="adm-muted">local currency</span></span><input type="number" name="payout_minimum_local" min="0" step="0.01" value="<?= esc(countries_field($row, $posted, 'payout_minimum_local', '0')) ?>" required></label>
       <label class="field"><span>VAT % <span class="adm-muted">added to the discounted product total, not shipping</span></span><input type="number" name="vat_rate" min="0" max="100" step="0.001" value="<?= esc(countries_field($row, $posted, 'vat_rate', '0')) ?>" required></label>
     </div>
+    <?php /* Delivery is edited in one place. Once a country has delivery zones (Admin > Shipping) the zones decide what
+             checkout charges, so the two numbers here are kept as they are and not offered for editing: changing them
+             did nothing (go-live audit 2026-11-12, #109). */
+    $zoneCount = (!$new && function_exists('shipping_zones_for')) ? count(shipping_zones_for($editCode)) : 0;
+    if ($zoneCount > 0): ?>
+    <input type="hidden" name="shipping_flat_local" value="<?= esc(countries_field($row, $posted, 'shipping_flat_local', '0')) ?>">
+    <input type="hidden" name="free_shipping_threshold_local" value="<?= esc(countries_field($row, $posted, 'free_shipping_threshold_local', '0')) ?>">
+    <p class="adm-muted" style="margin:0 0 12px"><b>Delivery prices:</b> set in <a class="adm-link" href="/m/admin/shipping.php?c=<?= esc($editCode) ?>">Admin &gt; Shipping</a> (<?= (int)$zoneCount ?> delivery zone<?= $zoneCount === 1 ? '' : 's' ?> for this country, each with its own price and free-delivery level).</p>
+    <?php else: ?>
     <div class="field-row">
       <label class="field"><span>Flat shipping <span class="adm-muted">local currency per order</span></span><input type="number" name="shipping_flat_local" min="0" step="0.01" value="<?= esc(countries_field($row, $posted, 'shipping_flat_local', '0')) ?>" required></label>
       <label class="field"><span>Free shipping from <span class="adm-muted">local order value; 0 = never free</span></span><input type="number" name="free_shipping_threshold_local" min="0" step="0.01" value="<?= esc(countries_field($row, $posted, 'free_shipping_threshold_local', '0')) ?>" required></label>
     </div>
-    <p class="adm-muted" style="margin:0 0 12px">A US-dollar country at a sales rate of 1 with both shipping numbers at 0 keeps the SHIPPING_FLAT_RATE and FREE_SHIPPING_THRESHOLD environment values. Any other country with both at 0 ships free.</p>
+    <p class="adm-muted" style="margin:0 0 12px">These two numbers apply while the country has no delivery zones. Add zones in Admin &gt; Shipping to price delivery by state, city or ZIP code; from then on the zones decide. A country with both numbers at 0 and no zones ships free.</p>
+    <?php endif; ?>
     <label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="enabled" value="1" style="width:auto"<?= $checked('enabled', false) ?>> <span>Enabled: shoppers can choose this country and see its prices</span></label>
     <label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="brand_partner_program" value="1" style="width:auto"<?= $checked('brand_partner_program', false) ?>> <span>Brand Partner program (MLM): people here can join, enroll and earn, and see the program on the website. Off = retail only: sales here earn no PV or commission.</span></label>
     <label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="is_default" value="1" style="width:auto"<?= $checked('is_default', $isDefault) ?>> <span>Default country for new visitors</span></label>
@@ -130,7 +140,7 @@ $showAll = isset($_GET['all']);
     <td class="r"><?= esc(countries_num($c['sales_rate'])) ?></td>
     <td class="r"><?= esc(countries_num($c['commission_rate'])) ?></td>
     <td class="r"><?= esc(money_in((float)$c['payout_minimum_local'], $cur)) ?></td>
-    <td class="r"><?php if (pricing_country_shipping_configured($c)): ?><?= esc(money_in((float)$c['shipping_flat_local'], $cur)) ?><?= (float)$c['free_shipping_threshold_local'] > 0 ? '<br><span class="adm-muted">free from '.esc(money_in((float)$c['free_shipping_threshold_local'], $cur)).'</span>' : '' ?><?php else: ?><span class="adm-muted">env default</span><?php endif; ?></td>
+    <td class="r"><?php if (function_exists('shipping_zones_for') && ($zoneRows = shipping_zones_for((string)$code))): ?><a class="adm-link" href="/m/admin/shipping.php?c=<?= esc((string)$code) ?>"><?= count($zoneRows) ?> zone<?= count($zoneRows) === 1 ? '' : 's' ?></a><br><span class="adm-muted">set in Shipping</span><?php elseif (pricing_country_shipping_configured($c)): ?><?= esc(money_in((float)$c['shipping_flat_local'], $cur)) ?><?= (float)$c['free_shipping_threshold_local'] > 0 ? '<br><span class="adm-muted">free from '.esc(money_in((float)$c['free_shipping_threshold_local'], $cur)).'</span>' : '' ?><?php else: ?><span class="adm-muted">not set</span><?php endif; ?></td>
     <td class="r"><?= esc(countries_num(number_format((float)$c['vat_rate'], 3))) ?>%</td>
     <?php else: ?><td colspan="4" class="adm-muted r">not set up</td><?php endif; ?>
     <td><?= a_pill($on ? 'active' : 'disabled') ?></td>

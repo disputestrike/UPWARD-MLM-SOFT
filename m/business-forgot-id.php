@@ -10,6 +10,10 @@ $PTITLE = 'Find your member ID';
 $ACTIVE = 'business';
 require_once __DIR__.'/inc/person_auth.php';
 $sent = false; $error = '';
+/* no program wording outside a program country (#79); no "check your inbox" while no email can be sent (#15) */
+$program = function_exists('mlm_shown') && mlm_shown();
+if (!$program) header('X-Robots-Tag: noindex');
+$mailOk = function_exists('mail_can_send') && mail_can_send();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = strtolower(trim((string)($_POST['email'] ?? '')));
     if (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Your session expired. Please retry.';
@@ -17,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (!rate_limit(rate_key('business-forgot-id'), 4, 3600)) $error = 'Too many requests. Please wait an hour, or contact support.';
     else {
         {
-            $rows = business_member_ids_for_email($email);
+            $rows = $mailOk ? business_member_ids_for_email($email) : [];
             if ($rows) {
                 $lines = array_map(static fn($r) => '<b>'.esc($r['member_id']).'</b>'.(trim((string)$r['display_name']) !== '' ? ' ('.esc(notify_first_name((string)$r['display_name'])).')' : ''), $rows);
                 $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
@@ -35,14 +39,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 require_once __DIR__.'/inc/header.php';
 ?>
 <section class="auth-section"><div class="auth-wrap"><div class="auth-card">
-<?php if ($sent): ?>
+<?php if ($sent && !$mailOk): ?>
+  <h1>Find your member ID</h1>
+  <p class="sub"><?= mail_unavailable_notice() ?></p>
+  <a class="btn" href="/m/business-login.php">Back to sign in</a>
+<?php elseif ($sent): ?>
   <h1>Check your inbox</h1>
-  <p class="sub">If that address belongs to a Brand Partner, we have emailed the member ID(s) on it. It can take a minute. Look in spam or promotions too.</p>
+  <p class="sub">If that address is on <?= $program ? 'a Brand Partner account' : 'an account' ?>, we have emailed the member ID(s) on it. It can take a minute. Look in spam or promotions too.</p>
   <a class="btn" href="/m/business-login.php">Back to sign in</a>
 <?php else: ?>
-  <div class="eyebrow">Brand Partners</div><h1>Find your member ID</h1>
+  <div class="eyebrow"><?= $program ? 'Brand Partners' : 'Members' ?></div><h1>Find your member ID</h1>
   <p class="sub">Enter the email address on your account and we will email you your member ID.</p>
   <?php if ($error): ?><div class="auth-alert"><?= esc($error) ?></div><?php endif; ?>
+  <?php if (!$mailOk): ?><div class="auth-alert"><?= mail_unavailable_notice() ?></div><?php endif; ?>
   <form method="post"><input type="hidden" name="csrf" value="<?= csrf_token() ?>">
     <div class="field"><label for="fid-email">Email on your account</label><input id="fid-email" name="email" type="email" autocomplete="email" required autofocus></div>
     <button class="btn" type="submit">Email me my member ID</button>

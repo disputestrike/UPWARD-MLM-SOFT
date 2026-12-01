@@ -12,7 +12,7 @@ return [
         'COMMISSIONS_ENABLED' => '0', 'PAYOUTS_ENABLED' => '0',
         'EMAIL_SENDING_ENABLED' => '1', 'PARTNER_EMAIL_ENABLED' => '1', 'BROADCASTS_ENABLED' => '1', 'LIFECYCLE_SCANS' => '1',
         'NEW_ORDER_ALERTS' => '1',
-        'CHALLENGES_ENABLED' => '1', 'CONCIERGE_ENABLED' => '0', 'IMPACT_PROGRAM_ENABLED' => '0',
+        'CHALLENGES_ENABLED' => '0', 'CONCIERGE_ENABLED' => '0', 'IMPACT_PROGRAM_ENABLED' => '0',
         'PARTNER_PROGRAM_ENABLED' => '0', 'PARTNER_APPLICATIONS_ENABLED' => '0',
     ],
     'approval' => 'OWNER-APPROVED-2026-10-11',
@@ -29,5 +29,7 @@ return [
         'GROWTH_CAC_USD' => '',
         'WELCOME_OFFER_CODE' => 'WELCOME15',
         'OWNER_ALERT_EMAIL' => '',
+        'CHALLENGE_PRIVACY_REF' => '',
+        'US_SALES_TAX' => '',
     ],
 ];

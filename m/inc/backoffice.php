@@ -418,7 +418,24 @@ function backoffice_legacy_record(mysqli $db, string $me, int $page = 1, int $pe
     $offset = ($page - 1) * $perPage;
     $entries = bo_rows($db, "SELECT entry_type,transaction_no,credit_amount,debit_amount,legacy_status,occurred_at FROM m_legacy_financial_entries
         WHERE participant_id=? ORDER BY occurred_at DESC,id DESC LIMIT {$perPage} OFFSET {$offset}", 's', [$me]);
-    return ['balance' => $balance, 'entries' => $entries, 'total' => $total, 'page' => $page, 'pages' => $pages];
+    return ['balance' => $balance, 'entries' => $entries, 'total' => $total, 'page' => $page, 'pages' => $pages, 'held' => backoffice_legacy_held($db, $me)];
+}
+
+/* Money the original software still shows on this partner's wallets: [label => amount], the latest figure of each
+   wallet, only those above zero. The statements page says earlier earnings "have been paid" only when this is empty;
+   otherwise it shows these amounts as held for review (go-live audit 2026-11-12, #81). Amounts are in the original
+   software's own units, so they are printed as it recorded them, without a currency sign. */
+function backoffice_legacy_held(mysqli $db, string $me): array
+{
+    $labels = ['payout' => 'Payout wallet', 'registration' => 'Registration wallet', 'guest' => 'Guest wallet', 'shopping' => 'Shopping wallet'];
+    $seen = []; $held = [];
+    foreach (bo_rows($db, 'SELECT balance_type,amount FROM m_legacy_balances WHERE participant_id=? ORDER BY id DESC', 's', [$me]) as $row) {
+        $type = (string)$row['balance_type'];
+        if (isset($seen[$type])) continue;
+        $seen[$type] = true;
+        if ((float)$row['amount'] > 0.004) $held[$labels[$type] ?? ucfirst(str_replace('_', ' ', $type)).' wallet'] = (float)$row['amount'];
+    }
+    return $held;
 }
 
 /* One CSV cell, with spreadsheet formulas neutralised. */
@@ -994,7 +1011,12 @@ function backoffice_enroll(mysqli $db, array $sponsor, array $input): array
     $product = $clean['product'];
     $quote = backoffice_pack_quote($product, $clean['country'], $clean['state']);
     if ((float)$quote['total'] <= 0) return ['ok' => false, 'message' => 'That pack has no member price in this country yet.'];
-    if ((int)(bo_value($db, 'SELECT CAST(qty AS SIGNED) FROM eshop_products WHERE product_id=? LIMIT 1', 'i', [(int)$product['product_id']]) ?? 0) < 1) {
+    /* A pack is in stock while the bottles inside it are, the rule the shop uses (pack_available() in inc/packs.php).
+       The pack's own stock number counts only for a pack whose contents are not set (go-live audit 2026-11-12, #76). */
+    $packInStock = function_exists('pack_available')
+        ? pack_available($product)
+        : (int)(bo_value($db, 'SELECT CAST(qty AS SIGNED) FROM eshop_products WHERE product_id=? LIMIT 1', 'i', [(int)$product['product_id']]) ?? 0) >= 1;
+    if (!$packInStock) {
         return ['ok' => false, 'message' => 'That pack is out of stock right now. Choose another pack or try again later.'];
     }
     $network = ['email' => $clean['email'], 'name' => $clean['name'], 'phone' => $clean['phone'], 'sponsor_id' => $sponsorId, 'country_code' => $clean['country_code']];
@@ -1023,7 +1045,9 @@ function backoffice_enroll(mysqli $db, array $sponsor, array $input): array
     backoffice_enrollment_event($db, $ref, $invited ? 'invite_sent' : 'invite_failed', '', $invited ? 'Activation and payment link emailed' : 'The activation email could not be queued', 'sponsor:'.$sponsorId);
     $message = 'Brand Partner '.$memberId.' is enrolled and placed. ';
     $message .= $reserve['ok'] ? $reserve['message'].' ' : 'The pack order could not be reserved: '.$reserve['message'].' You can reserve it again from your enrollments. ';
-    $message .= $invited ? 'An activation email with the payment link is on its way to '.$clean['email'].'.' : 'The activation email could not be queued; they can request one from the Business Center sign-in page.';
+    /* never "on its way" while no email can leave the site: the sponsor is told to pass the link on (go-live audit 2026-11-12, #15) */
+    if ($invited && function_exists('mail_can_send') && !mail_can_send()) $message .= 'Emails are not being sent yet, so the activation email will wait. Share the payment link below with them.';
+    else $message .= $invited ? 'An activation email with the payment link is on its way to '.$clean['email'].'.' : 'The activation email could not be queued; they can request one from the Business Center sign-in page.';
     return ['ok' => true, 'message' => trim($message), 'member_id' => $memberId, 'enrollment_ref' => $ref, 'order_ref' => (string)($reserve['order_ref'] ?? ''),
         'reserved' => (bool)$reserve['ok'], 'invited' => $invited, 'pay_url' => $payUrl];
 }

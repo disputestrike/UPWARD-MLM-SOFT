@@ -88,10 +88,25 @@ function content_free_shipping_line(): string
     if (!$parts) return $lead;
     return ($lead !== '' ? $lead.' ' : '').esc(implode(' and ', $parts).' ship free, counted after savings and codes.');
 }
-/* Fill the company placeholders in stored (already sanitised) HTML. */
+/* Fill the company placeholders in stored (already sanitised) HTML. A part of a page between {{program_only}} and
+   {{/program_only}} is printed only where the Brand Partner program runs (go-live audit 2026-11-12, #28 and #79). */
 function content_render(string $html): string
 {
+    if (strpos($html, '{{program_only}}') !== false) {
+        $shown = content_program_shown();
+        $html = (string)preg_replace('~<p>\s*(\{\{/?program_only\}\})\s*</p>~', '$1', $html);   /* a marker saved in a paragraph of its own */
+        $html = (string)preg_replace_callback('~\{\{program_only\}\}\n?(.*?)\{\{/program_only\}\}\n?~s',
+            static fn(array $m): string => $shown ? $m[1] : '', $html);
+    }
     return strtr($html, content_placeholders());
+}
+
+/* Who sees the program-only parts of a page: a visitor the site shows the Brand Partner program to (mlm_shown()), and
+   the admin editor's preview, which shows the whole page. */
+function content_program_shown(): bool
+{
+    if (strncmp((string)($_SERVER['SCRIPT_NAME'] ?? ''), '/m/admin/', 9) === 0) return true;
+    return function_exists('mlm_shown') && mlm_shown();
 }
 
 /* The name of the person saving, for audit columns. */
@@ -1139,10 +1154,12 @@ HTML],
 <p>All orders are subject to acceptance and availability. Prices are shown in the currency of the country you shop in and may change. We may cancel or refuse any order (e.g., suspected fraud or pricing errors).</p>
 <h2>Subscriptions</h2>
 <p>Subscriptions are offered only when the subscription feature is active. Before enrollment, the checkout must show the exact price, renewal interval, cancellation method, and any applicable savings. Changes apply to future orders.</p>
+{{program_only}}
 <h2>Approved partner program</h2>
 <p>Customer or Brand Partner status does not create a commission entitlement. Only a separately approved partner who accepted the current partner terms and disclosure policy may receive attribution. Refunds, fraud, self-referrals, and disqualified transactions do not earn commission.</p>
+{{/program_only}}
 <h2>Challenges</h2>
-<p>Challenge participation is available without a purchase. Participation, posting, inviting, or reporting a result never creates a commission. Challenge content is educational and motivational, not medical care or a promise of results.</p>
+<p>Challenge participation is available without a purchase. {{program_only}}Participation, posting, inviting, or reporting a result never creates a commission. {{/program_only}}Challenge content is educational and motivational, not medical care or a promise of results.</p>
 <h2>Dietary-supplement notice</h2>
 <p><b>*These statements have not been evaluated by the Food and Drug Administration. Our products are not intended to diagnose, treat, cure, or prevent any disease.</b> Consult your healthcare provider before use, especially if pregnant, nursing, taking medication, or managing a medical condition.</p>
 <h2>Intellectual property &amp; acceptable use</h2>
@@ -1196,7 +1213,7 @@ HTML],
 <h2>The warning</h2>
 <p><b>WARNING:</b> Consuming this product can expose you to chemicals including lead, which is known to the State of California to cause cancer and birth defects or other reproductive harm. For more information go to <a href="https://www.P65Warnings.ca.gov/food" rel="noopener">www.P65Warnings.ca.gov/food</a>.</p>
 <h2>What it means for an Upward bottle</h2>
-<ul><li>The warning applies where a product may expose a California consumer to a listed chemical above the state's threshold. It is not a statement that the product is unsafe or that it fails any federal standard.</li><li>Every Upward formula is made in a cGMP facility and tested for heavy metals; where an independent report has been published for a product, it is on the <a href="/m/quality.php">Quality &amp; lab reports</a> page.</li><li>Questions about a specific product go to <a href="mailto:{{support_email}}">{{support_email}}</a>.</li></ul>
+<ul><li>The warning applies where a product may expose a California consumer to a listed chemical above the state's threshold. It is not a statement that the product is unsafe or that it fails any federal standard.</li><li>Every Upward formula is made in a cGMP facility. Where an independent laboratory report has been published for a product, it is on the <a href="/m/quality.php">Quality</a> page.</li><li>Questions about a specific product go to <a href="mailto:{{support_email}}">{{support_email}}</a>.</li></ul>
 HTML],
         'privacy-choices' => ['title' => 'Your privacy choices', 'body_html' => <<<'HTML'
 <p>If you live in California or another state with a consumer privacy law, you can control how {{legal_name}} uses your personal information.</p>
@@ -1245,8 +1262,10 @@ HTML],
 <p>When subscriptions are offered, future renewals can be managed from the account before the next charge. A cancellation does not automatically refund an order already processed.</p>
 <h2>Damaged or wrong items</h2>
 <p>If an order arrives damaged or incorrect, contact support promptly with the order reference and photos when available so the team can review it.</p>
+{{program_only}}
 <h2>Brand Partner orders</h2>
 <p>The guarantee covers Brand Partner purchases too. A refund also reverses the volume and any commission earned on that order.</p>
+{{/program_only}}
 <p>This policy does not limit rights that cannot be waived under applicable law.</p>
 HTML],
         'shipping' => ['title' => 'Shipping Policy', 'body_html' => <<<'HTML'

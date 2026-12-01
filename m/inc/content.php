@@ -24,7 +24,7 @@ function company_defaults(): array
     return [
         'legal_name' => 'Upward Biotechnology International',
         'address' => '391 E. Las Colinas Blvd, Irving, TX 75039',
-        'support_email' => 'support@upwardint.com',
+        'support_email' => 'support@livingupward.com',
         'phone' => '',
         'whatsapp' => '',
         'statement' => 'UPWARD INTERNATIONAL',

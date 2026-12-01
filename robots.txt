@@ -35,7 +35,7 @@ Disallow: /razorpay/
 Disallow: /userpanel/
 Disallow: /franchisepanel/
 
-Sitemap: https://upwardint.com/m/sitemap.php
+Sitemap: https://www.livingupward.com/m/sitemap.php
 
 # AI search discovery and user-triggered retrieval are welcome on the public pages.
 User-agent: OAI-SearchBot

@@ -35,7 +35,7 @@ authenticator app (Google Authenticator, Microsoft Authenticator, Authy, 1Passwo
 The manual steps below are the same thing by hand.
 
 
-The old Railway address answered "Application not found" on 2026-10-10 and upwardint.com did not resolve, so the service has to be
+The old Railway address answered "Application not found" on 2026-10-10 and the earlier domain (upwardint.com) no longer exists; the site lives at www.livingupward.com (owner, December 2026), so the service has to be
 stood up (or re-pointed) from the `main` branch. In this order, because the first deploy runs the migrations once:
 1. **MySQL first.** Create the MySQL 9.4 service and load the old export into it from your computer
    (`mysql -h HOST -P PORT -u USER -p DATABASE < export.sql`, with the values Railway shows). The migrations adopt the old products and
@@ -76,7 +76,7 @@ Only the keys and infrastructure values (the first block of section 0c) must be 
 | `SUBSCRIPTIONS_ENABLED=1`, `SUBSCRIPTION_APPROVAL_REF`, `SUBSCRIPTION_PRICING_APPROVAL_REF` | Smartship stays off until the legal/pricing approval references are set |
 | `STOREFRONT_ENABLED=1`, `CHECKOUT_ENABLED=1`, `PRICING_APPROVAL_REF`, `FULFILLMENT_APPROVAL_REF`, `SHIPPING_FLAT_RATE` | The shop shows products and checkout opens only when all of these are set (the flat rate is the US-dollar fallback; countries use their own shipping) |
 - [ ] Railway volume mounted at `/var/www/data` so product photos and uploads survive deploys.
-- [ ] The live domain (upwardint.com) serves HTTPS; `APP_URL` matches it.
+- [ ] The live domain (www.livingupward.com) serves HTTPS; `APP_URL` is `https://www.livingupward.com`; livingupward.com without www redirects to it.
 
 ## 2. Admin setup (in this order)
 - [ ] **Countries & rates:** Nigeria sales rate ₦1,500/$ and commission rate ₦1,000/point are seeded;

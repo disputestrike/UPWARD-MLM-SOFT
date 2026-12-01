@@ -1185,3 +1185,19 @@ a.sd-ct img:not(#_):not(#__){padding-bottom:34px}
   body:has(#cookieBar:not([hidden])):has(.stickybar.show) .chat-fab,body:has(#cookieBar:not([hidden])):has(.stickybar.show) .totop{bottom:170px}
   body:has(#cookieBar:not([hidden])):has(.stickybar.show) .chat-panel{bottom:228px}
 }
+
+/* 26. click a picture to see it large (owner, 2026-12-01): product photos, pack pictures, ingredient photos and the
+   Supplement Facts panel open in an enlarged view (the script is at the foot of footer.php) */
+.zoomx-can{cursor:zoom-in}
+.zoomx-can:focus-visible{outline:2px solid var(--gold,#b8862b);outline-offset:3px}
+dialog.zoomx{border:0;padding:0;margin:auto;background:transparent;max-width:96vw;max-height:96vh;overflow:visible}
+dialog.zoomx::backdrop{background:rgba(28,26,22,.84)}
+.zoomx-in{display:flex;align-items:flex-start;justify-content:center;max-width:96vw;max-height:92vh;overflow:auto;border-radius:14px;background:#fff}
+.zoomx-in>img{display:block;max-width:96vw;max-height:92vh;width:auto;height:auto;object-fit:contain;background:#fff;cursor:zoom-out}
+.zoomx-in>.zoomx-panel{width:min(680px,92vw);margin:0;padding:20px 22px;background:#fff;font-size:1.1rem;cursor:default}
+.zoomx-x{position:fixed;top:14px;right:14px;z-index:2;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#1c1a16;font-size:26px;line-height:1;cursor:pointer}
+
+/* 27. the guarantee card under the buy button (owner, 2026-12-01): a shield, one bold line, one plain line */
+.pd-guar{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;font-size:.92rem;line-height:1.45;color:var(--ink,#1c1a16)}
+.pd-guar svg{flex:0 0 auto;margin-top:1px;color:var(--gold,#b8862b)}
+.pd-guar a{white-space:nowrap}

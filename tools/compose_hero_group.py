@@ -1,5 +1,5 @@
-"""Compose the home hero: a soft studio set (linen wall, window light, pale oak table and shelf) with the six real
-bottles in the new design: four on the table, two on the shelf behind them.
+"""Compose the home hero: a soft studio set (linen wall, window light, pale oak table) with the six real bottles in
+the new design standing in one row on the table.
 Every label is the real product photo; only the set is drawn.
 Usage: python tools/cut_bottles.py m/assets/products <cutdir>; CUT_DIR=<cutdir> python tools/compose_hero_group.py <out.jpg>
 (writes <out>.webp and <out>-phone.webp; save them as m/assets/products/hero-group.webp and hero-group-phone.webp)."""
@@ -9,7 +9,7 @@ from scipy import ndimage as ndi
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 2400, 1350
-TABLE_Y = 1010            # where the table's back edge meets the wall
+TABLE_Y = 870             # where the table's back edge meets the wall (raised so the row sits level with the headline)
 rng = np.random.default_rng(7)
 
 def lerp(a, b, t): return a + (b - a) * t
@@ -70,9 +70,6 @@ img = np.zeros((H, W, 3)); img[:TABLE_Y] = wall[:TABLE_Y]; img[TABLE_Y:] = col
 img[:TABLE_Y] = ndi.gaussian_filter(img[:TABLE_Y], (1.2, 1.2, 0))
 canvas = Image.fromarray(np.clip(img, 0, 255).astype('uint8')).convert('RGBA')
 
-# ---- the shelf: a short floating oak plank on the wall, behind and above the table row, so every label can be read
-SHELF_Y, SHELF_X0, SHELF_X1, SHELF_T = 690, 1392, 2012, 26      # top surface y, left, right, thickness
-
 def darken(canvas, mask, strength, tint=(0.55, 0.58, 0.62)):
     arr = np.asarray(canvas).astype(float)
     arr[..., :3] *= (1 - (np.asarray(mask).astype(float) / 255.0 * strength)[..., None] * np.array(tint))
@@ -86,39 +83,11 @@ def bottle(slug, hgt):
     arr = np.asarray(b).astype(float); arr[..., 1] *= 0.985; arr[..., 2] *= 0.95
     return Image.fromarray(np.clip(arr, 0, 255).astype('uint8'), 'RGBA'), bw
 
-# the plank's shadow on the wall (light from the upper left: it falls down and to the right)
-sh = Image.new('L', (W, H), 0); ds = ImageDraw.Draw(sh)
-ds.rectangle([SHELF_X0 + 26, SHELF_Y + SHELF_T - 6, SHELF_X1 + 46, SHELF_Y + SHELF_T + 64], fill=150)
-canvas = darken(canvas, sh.filter(ImageFilter.GaussianBlur(28)), 0.42)
-# the plank: pale oak front face, a lit top edge, a darker underside line, fine grain
-pw = SHELF_X1 - SHELF_X0
-face = lerp(np.array([214, 188, 148.]), np.array([192, 162, 120.]), np.linspace(0, 1, SHELF_T)[:, None, None] ** 0.9)
-face = np.broadcast_to(face, (SHELF_T, pw, 3)).copy()
-pg = ndi.gaussian_filter(rng.normal(0, 1, (SHELF_T, pw)), (0.5, 22))
-face += pg[..., None] * 5.0
-face[:3] = np.array([236, 216, 180.])            # lit top edge
-face[-2:] *= 0.86                                # underside
-plank = Image.fromarray(np.clip(face, 0, 255).astype('uint8')).convert('RGBA')
-canvas.alpha_composite(plank, (SHELF_X0, SHELF_Y))
-
-# ---- the bottles: (slug, centre x, base y, height). The six bottles in the new design and no others (owner,
-#      2026-12-02): four on the table, two on the shelf above the middle pair.
-shelf = [('primemax', 1548, SHELF_Y, 382), ('urobalance', 1856, SHELF_Y, 382)]
-table = [('cellifeiq', 1226, 1244, 532), ('pressbalance', 1548, 1236, 520),
-         ('cardioflow', 1856, 1236, 520), ('glucosemax', 2180, 1244, 532)]
-
-for slug, cx, by, hgt in shelf:
-    b, bw = bottle(slug, hgt)
-    x0 = int(cx - bw / 2); y0 = int(by - hgt)
-    # its shadow on the wall behind: the bottle's own outline, shifted down-right and softened
-    wall_sh = Image.new('L', (W, H), 0)
-    wall_sh.paste(b.getchannel('A').point(lambda v: int(v * 0.55)), (x0 + 44, y0 + 16))
-    canvas = darken(canvas, wall_sh.filter(ImageFilter.GaussianBlur(24)), 0.34)
-    # contact shadow on the plank
-    cs = Image.new('L', (W, H), 0); dc = ImageDraw.Draw(cs)
-    dc.ellipse([x0 + bw * 0.06, by - 5, x0 + bw * 1.10, by + 5], fill=200)
-    canvas = darken(canvas, cs.filter(ImageFilter.GaussianBlur(4)), 0.5)
-    canvas.alpha_composite(b, (x0, y0))
+# ---- the bottles: (slug, centre x, base y, height). The six bottles in the new design, in ONE row on the table (owner,
+#      2026-12-02: one row, smaller bottles, nothing above them). Every other bottle stands a little further back, the
+#      way the four-bottle picture did, so the row has depth; no label is covered by more than a sliver.
+table = [('cellifeiq', 1197, 1082, 430), ('pressbalance', 1405, 1026, 400), ('cardioflow', 1612, 1082, 430),
+         ('glucosemax', 1820, 1026, 400), ('primemax', 2027, 1082, 430), ('urobalance', 2235, 1026, 400)]
 
 for slug, cx, by, hgt in sorted(table, key=lambda g: g[2]):     # far first
     b, bw = bottle(slug, hgt)
@@ -151,7 +120,8 @@ dest = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'hero-group.jpg'
 out.save(dest.replace('.jpg', '.webp'), 'WEBP', quality=84, method=6)
 out.resize((W // 2, H // 2), Image.LANCZOS).save(os.path.join(HERE, 'preview.png'))
 print('saved', dest.replace('.jpg', '.webp'), os.path.getsize(dest.replace('.jpg', '.webp')))
-# the phone and tablet picture: the bottles alone, cropped from the same render (1072 x 776)
-phone = out.crop((1046, 300, 2386, 1270)).resize((1072, 776), Image.LANCZOS)
+# the phone and tablet picture: the row of bottles alone, cropped from the same render (1072 x 480; the page shows it
+# in a box of the same shape, m/inc/upward.css section 28)
+phone = out.crop((1046, 552, 2386, 1152)).resize((1072, 480), Image.LANCZOS)
 phone.save(dest.replace('.jpg', '-phone.webp'), 'WEBP', quality=84, method=6)
 print('saved', dest.replace('.jpg', '-phone.webp'), os.path.getsize(dest.replace('.jpg', '-phone.webp')))

@@ -1202,7 +1202,7 @@ dialog.zoomx::backdrop{background:rgba(28,26,22,.84)}
 .pd-guar svg{flex:0 0 auto;margin-top:1px;color:var(--gold,#b8862b)}
 .pd-guar a{white-space:nowrap}
 
-/* 28. The home hero shows the six bottles in the new design, four on the table and two on the shelf behind (owner,
-   2026-12-02). On a very wide screen the picture is scaled to the width, which would crop the shelf row's caps at the
-   top, so the hero grows with the width there and every bottle stays in view. */
-@media(min-width:1800px){.sd-hero:not(#_){min-height:45vw}}
+/* 28. The home hero shows the six bottles in the new design in one row on the table (owner, 2026-12-02). Below 1100px
+   the picture sits above the copy; it is a wide picture of the row alone, so its box is as wide and as low as the
+   picture and no bottle is cut at either end. */
+@media(max-width:1100px){.sd-hero-bg:not(#_){height:min(45vw,500px)}}

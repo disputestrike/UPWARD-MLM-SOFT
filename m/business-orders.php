@@ -52,7 +52,7 @@ echo backoffice_styles();
       <table class="bo-table"><thead><tr><th>Invoice</th><th>Status</th><th>Tracking</th><th class="bo-r">Total &middot; BV</th></tr></thead><tbody>
       <?php foreach ($list['legacy'] as $order): ?>
         <tr><td data-label="Invoice"><?= esc((string)$order['legacy_invoice_no']) ?><br><small><?= esc(backoffice_date((string)$order['purchased_at'])) ?></small></td>
-          <td data-label="Status"><span class="bo-pill"><?= esc(str_replace('_', ' ', (string)$order['fulfillment_status'])) ?></span></td>
+          <td data-label="Status"><span class="bo-pill"><?= esc(us_label(str_replace('_', ' ', (string)$order['fulfillment_status']))) ?></span></td>
           <td data-label="Tracking"><?= esc((string)$order['tracking_number'] !== '' ? (string)$order['tracking_number'] : '—') ?></td>
           <td data-label="Total &middot; BV" class="bo-r"><?= esc(money_in((float)$order['total_amount'], (string)$order['currency'])) ?><br><small><?= esc(number_format((float)$order['total_bv'], 2)) ?> BV</small></td></tr>
       <?php endforeach; ?>

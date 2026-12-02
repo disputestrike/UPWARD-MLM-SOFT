@@ -76,7 +76,7 @@ $q = static fn(array $c, float $net, int $units, array $dest) => shipping_for_de
 $r = $q($us, 60, 2, ['state' => 'TX', 'zip' => '75039', 'city' => 'Irving']);
 ss_check('an Irving ZIP falls in the Dallas and Fort Worth zone', $r && $r['zone'] === 'Dallas and Fort Worth area' && abs($r['amount'] - 5.95) < 0.001 && !$r['estimated']);
 $r = $q($us, 60, 2, ['state' => 'TX', 'zip' => '78701', 'city' => 'Austin']);
-ss_check('an Austin ZIP is Texas, not Dallas', $r['zone'] === 'Texas and neighbouring states' && abs($r['amount'] - 7.50) < 0.001);
+ss_check('an Austin ZIP is Texas, not Dallas', $r['zone'] === 'Texas and neighboring states' && abs($r['amount'] - 7.50) < 0.001);
 $r = $q($us, 60, 2, ['state' => 'Texas', 'zip' => '76102', 'city' => 'Fort Worth']);
 ss_check('a ZIP range (760 to 762) matches and a state typed as a name works', $r['zone'] === 'Dallas and Fort Worth area');
 ss_check('Alaska, a coast state and a central state are priced by their zones', abs($q($us, 60, 2, ['state' => 'AK'])['amount'] - 16.0) < 0.001 && abs($q($us, 60, 2, ['state' => 'CA'])['amount'] - 11.5) < 0.001 && abs($q($us, 60, 2, ['state' => 'IL'])['amount'] - 9.5) < 0.001);
@@ -85,7 +85,7 @@ ss_check('with no address the standard price is an estimate', $r['estimated'] &&
 ss_check('an order of $100 or more ships free in every zone', abs($q($us, 100, 2, ['state' => 'AK'])['amount']) < 0.001 && abs($q($us, 99.99, 2, ['state' => 'AK'])['amount'] - 16.0) < 0.001);
 $r = $q($ng, 30000, 1, ['state' => 'Lagos', 'city' => 'Ikeja']);
 ss_check('Lagos, Abuja (typed FCT) and Kano are priced separately in naira', abs($r['amount'] - 3000) < 0.001 && abs($q($ng, 30000, 1, ['state' => 'FCT'])['amount'] - 3500) < 0.001 && abs($q($ng, 30000, 1, ['state' => 'Kano'])['amount'] - 6500) < 0.001 && abs($q($ng, 150000, 1, ['state' => 'Kano'])['amount']) < 0.001);
-ss_sql($db, "UPDATE m_shipping_zones SET per_extra_unit_local=1.5 WHERE country_code='US' AND name='Texas and neighbouring states'"); shipping_zones_for('US', true);
+ss_sql($db, "UPDATE m_shipping_zones SET per_extra_unit_local=1.5 WHERE country_code='US' AND name='Texas and neighboring states'"); shipping_zones_for('US', true);
 ss_check('an extra price per unit after the first is added', abs($q($us, 60, 3, ['state' => 'TX', 'zip' => '78701'])['amount'] - 10.5) < 0.001);
 ss_sql($db, "UPDATE m_shipping_zones SET per_extra_unit_local=0 WHERE country_code='US'"); shipping_zones_for('US', true);
 ss_sql($db, "UPDATE m_shipping_zones SET active=0 WHERE country_code='US' AND match_kind='rest'"); shipping_zones_for('US', true);

@@ -542,7 +542,7 @@ function member_change_decide(mysqli $db, string $ref, string $decision, string 
             $stmt->execute();
             $request = $stmt->get_result()->fetch_assoc();
             if (!$request) throw new RuntimeException('Change request not found.');
-            if ((string)$request['status'] !== 'pending') throw new RuntimeException('This request was already decided ('.$request['status'].').');
+            if ((string)$request['status'] !== 'pending') throw new RuntimeException('This request was already decided ('.us_label((string)$request['status']).').');
             $isRequester = hash_equals((string)$request['requested_by'], $operator);
             if ($decision === 'cancel' && !$isRequester) throw new RuntimeException('Only the operator who asked can withdraw a request; reject it instead.');
             if ($decision !== 'cancel' && $isRequester) throw new RuntimeException('Two-person rule: a different operator must approve or reject this change.');
@@ -558,7 +558,7 @@ function member_change_decide(mysqli $db, string $ref, string $decision, string 
                 if (!$up->execute()) throw new RuntimeException('Could not record the decision.');
                 members_audit($db, 'member', $memberId, $type.'_change_'.$final, ['request_ref' => $ref], $noteText, $operator);
                 $db->commit();
-                return [true, 'Change '.$ref.' '.$final.'.'];
+                return [true, 'Change '.$ref.' '.us_label($final).'.'];
             }
             $lockMember = $db->prepare('SELECT 1 FROM m_people WHERE legacy_distributor_id=? FOR UPDATE');
             $lockMember->bind_param('s', $memberId);
@@ -1187,7 +1187,7 @@ function members_operator_cancel_invite(mysqli $db, string $operatorId, string $
         $up = $db->prepare("UPDATE m_admin_operators SET status='cancelled',session_version=session_version+1 WHERE operator_id=? AND status='invited'");
         $up->bind_param('s', $operatorId);
         $up->execute();
-        if ($up->affected_rows !== 1) throw new RuntimeException('Only an open invitation can be cancelled.');
+        if ($up->affected_rows !== 1) throw new RuntimeException('Only an open invitation can be canceled.');
         $cancel = $db->prepare('UPDATE m_admin_operator_invites SET cancelled_at=NOW() WHERE operator_id=? AND used_at IS NULL AND cancelled_at IS NULL');
         $cancel->bind_param('s', $operatorId);
         if (!$cancel->execute()) throw new RuntimeException('Could not withdraw the invitation.');
@@ -1198,7 +1198,7 @@ function members_operator_cancel_invite(mysqli $db, string $operatorId, string $
         return [false, $e->getMessage()];
     }
     members_operator_row($db, $operatorId, true);
-    return [true, 'Invitation cancelled. The link no longer works.'];
+    return [true, 'Invitation canceled. The link no longer works.'];
 }
 
 /* Checks before disabling an operator or ending their sessions (the writes themselves live in
@@ -1209,7 +1209,7 @@ function members_operator_disable_check(mysqli $db, string $operatorId, bool $di
     if ($operatorId === '' || hash_equals($operatorId, $actor)) return [false, 'You cannot modify your own active session here.', null];
     $row = members_operator_row($db, $operatorId, true);
     if (!$row) return [false, 'Operator not found.', null];
-    if ($disable && !in_array((string)$row['status'], ['active', 'invited'], true)) return [false, 'Operator is already '.$row['status'].'.', $row];
+    if ($disable && !in_array((string)$row['status'], ['active', 'invited'], true)) return [false, 'Operator is already '.us_label((string)$row['status']).'.', $row];
     if (!$disable && (string)$row['status'] !== 'active') return [false, 'Only active operators have sessions to revoke.', $row];
     if ($disable && (string)$row['role'] === 'admin' && (string)$row['status'] === 'active' && members_active_admin_count($db) <= 1) {
         return [false, 'This is the last active admin and cannot be disabled.', $row];

@@ -33,7 +33,7 @@ $id = trim((string)($_GET['id'] ?? ''));
 $msg = ''; $msgOk = true;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['act'] ?? '') === 'status') {
   $canFulfil = admin_role_allows(['fulfilment','admin']) || !admin_operator_auth_requested();
-  if (!$canFulfil) { http_response_code(403); $msg = 'Your operator role is read-only for fulfilment.'; $msgOk = false; }
+  if (!$canFulfil) { http_response_code(403); $msg = 'Your operator role is read-only for fulfillment.'; $msgOk = false; }
   elseif (csrf_ok($_POST['csrf'] ?? '')) {
     $allowed = ['reserved','processing','paid','shipped','delivered','cancelled','refunded'];
     $ns = in_array(($_POST['status'] ?? ''), $allowed, true) ? (string)$_POST['status'] : '';
@@ -99,7 +99,7 @@ if ($id !== '') {
     </table></div>
   </div>
   <div class="adm-panel">
-    <h2 class="adm-panel-h">Fulfilment</h2>
+    <h2 class="adm-panel-h">Fulfillment</h2>
     <?php if ($msg) echo '<div class="auth-alert'.($msgOk?' adm-ok':'').'" style="margin-bottom:.8rem">'.esc($msg).'</div>'; ?>
     <?php $canFulfil = admin_role_allows(['fulfilment','admin']) || !admin_operator_auth_requested(); ?>
     <?php if ($canFulfil): ?>
@@ -107,7 +107,7 @@ if ($id !== '') {
       <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="act" value="status"><input type="hidden" name="oid" value="<?= (int)$order['id'] ?>">
       <label style="font-weight:600">Status</label>
       <select name="status" style="padding:.55rem .8rem;border:1px solid var(--line);border-radius:8px;font-family:inherit">
-        <?php foreach (['reserved','processing','paid','shipped','delivered','cancelled','refunded'] as $s) if ($s === $order['status'] || order_transition_allowed($order['status'], $s)) echo '<option value="'.$s.'"'.(($order['status'] === $s) ? ' selected' : '').'>'.esc(ucfirst($s)).'</option>'; ?>
+        <?php foreach (['reserved','processing','paid','shipped','delivered','cancelled','refunded'] as $s) if ($s === $order['status'] || order_transition_allowed($order['status'], $s)) echo '<option value="'.$s.'"'.(($order['status'] === $s) ? ' selected' : '').'>'.esc(us_label(ucfirst($s))).'</option>'; ?>
       </select>
       <input type="text" name="carrier" value="<?= esc($order['carrier'] ?? '') ?>" placeholder="Carrier" style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit;width:170px">
       <input type="text" name="tracking_number" value="<?= esc($order['tracking_number'] ?? '') ?>" placeholder="Tracking #" style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit;width:160px">
@@ -139,7 +139,7 @@ admin_pagehead('Orders', number_format((int)$query['total']).' matching order'.(
 <div class="adm-panel" style="margin-bottom:1rem">
   <form method="get" class="asearch" style="max-width:none;flex-wrap:wrap">
     <input type="text" name="q" value="<?= esc($filters['q']) ?>" placeholder="Ref, email, or name">
-    <select name="status"><option value="">Any status</option><?php foreach (['reserved','processing','paid','shipped','delivered','cancelled','refunded'] as $s): ?><option value="<?= esc($s) ?>"<?= $filters['status']===$s?' selected':'' ?>><?= esc(ucfirst($s)) ?></option><?php endforeach; ?></select>
+    <select name="status"><option value="">Any status</option><?php foreach (['reserved','processing','paid','shipped','delivered','cancelled','refunded'] as $s): ?><option value="<?= esc($s) ?>"<?= $filters['status']===$s?' selected':'' ?>><?= esc(us_label(ucfirst($s))) ?></option><?php endforeach; ?></select>
     <select name="payment_status"><option value="">Any payment</option><?php foreach (['unpaid','captured','partially_refunded','refunded','disputed'] as $s): ?><option value="<?= esc($s) ?>"<?= $filters['payment_status']===$s?' selected':'' ?>><?= esc(ucfirst(str_replace('_',' ',$s))) ?></option><?php endforeach; ?></select>
     <input type="text" name="country" value="<?= esc($filters['country']) ?>" placeholder="Country" style="max-width:90px">
     <input type="text" name="channel" value="<?= esc($filters['channel']) ?>" placeholder="Channel">

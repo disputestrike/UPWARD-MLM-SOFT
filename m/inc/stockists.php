@@ -202,7 +202,7 @@ function stockist_decide(mysqli $db, string $stockistId, string $action, string 
             if (!$stmt) throw new RuntimeException('stockist_purchases_unavailable');
             $stmt->bind_param('s', $stockistId);
             $stmt->execute();
-            if ((int)$stmt->get_result()->fetch_row()[0] > 0) throw new RuntimeException('Fulfil or settle the paid stock purchases before closing this stockist.');
+            if ((int)$stmt->get_result()->fetch_row()[0] > 0) throw new RuntimeException('Fulfill or settle the paid stock purchases before closing this stockist.');
         }
         $update = $db->prepare('UPDATE m_stockists SET status=?,decided_by=?,decided_at=NOW(),decision_note=? WHERE stockist_id=? AND status=?');
         if (!$update) throw new RuntimeException('stockist_update_unavailable');
@@ -383,7 +383,7 @@ function stockist_company_stock_take_tx(mysqli $db, int $productId, int $qty, st
     $lock->bind_param('i', $productId);
     if (!$lock->execute()) throw new RuntimeException('stockist_catalogue_unavailable');
     $product = $lock->get_result()->fetch_assoc();
-    if (!$product) throw new RuntimeException('Product #'.$productId.' is not in the catalogue.');
+    if (!$product) throw new RuntimeException('Product #'.$productId.' is not in the catalog.');
     $onHand = (int)$product['qty'];
     if ($onHand < $qty) {
         $name = trim((string)$product['product_name']) ?: 'product #'.$productId;
@@ -425,7 +425,7 @@ function stockist_adjust(mysqli $db, string $stockistId, int $productId, int $de
     if ($delta === 0 || abs($delta) > STOCKIST_LINE_MAX_QTY) return [false, 'Enter the change in units (for example 5 or -2).'];
     if (strlen($reason) < 3) return [false, 'Give a reason for the adjustment.'];
     if (!stockist_get($db, $stockistId)) return [false, 'Stockist not found.'];
-    if (!stockist_product($db, $productId)) return [false, 'Choose a product from the catalogue.'];
+    if (!stockist_product($db, $productId)) return [false, 'Choose a product from the catalog.'];
     $ref = stockist_ref('SAJ');
     if (!$db->begin_transaction()) return [false, 'Could not start the adjustment.'];
     try {
@@ -586,7 +586,7 @@ function stockist_purchase_confirm_payment(mysqli $db, string $requestRef, strin
     if (!$stmt) return [false, 'Purchases are unavailable right now.'];
     $stmt->bind_param('sss', $paidReference, $operator, $requestRef);
     if (!$stmt->execute() || $stmt->affected_rows !== 1) return [false, 'Only a requested purchase can be marked paid.'];
-    return [true, 'Payment recorded. A different operator can now fulfil the request.'];
+    return [true, 'Payment recorded. A different operator can now fulfill the request.'];
 }
 
 /* Start a Paystack payment for a request (PAYMENTS package). Returns [true, authorization URL]. */
@@ -651,7 +651,7 @@ function stockist_purchase_paystack_apply(mysqli $db, array $details): array
         $update->bind_param('ss', $paidReference, $requestRef);
         if (!$update->execute() || $update->affected_rows !== 1) throw new RuntimeException('stockist_purchase_update_failed');
         if (!$db->commit()) throw new RuntimeException('stockist_commit_failed');
-        return [true, 'Payment confirmed. Your stock is released once an admin fulfils the request.'];
+        return [true, 'Payment confirmed. Your stock is released once an admin fulfills the request.'];
     } catch (Throwable $error) {
         @$db->rollback();
         return [false, stockist_error_message($error, 'The payment could not be recorded. Finance will review it.')];
@@ -664,7 +664,7 @@ function stockist_purchase_fulfil(mysqli $db, string $requestRef, string $operat
 {
     $operator = substr(trim($operator), 0, 110);
     if ($operator === '') return [false, 'A named operator is required.'];
-    if (!$db->begin_transaction()) return [false, 'Could not start fulfilment.'];
+    if (!$db->begin_transaction()) return [false, 'Could not start fulfillment.'];
     try {
         $stmt = $db->prepare('SELECT * FROM m_stockist_purchases WHERE request_ref=? LIMIT 1 FOR UPDATE');
         if (!$stmt) throw new RuntimeException('stockist_purchase_unavailable');
@@ -672,8 +672,8 @@ function stockist_purchase_fulfil(mysqli $db, string $requestRef, string $operat
         $stmt->execute();
         $request = $stmt->get_result()->fetch_assoc();
         if (!$request) throw new RuntimeException('Purchase request not found.');
-        if ((string)$request['status'] !== 'paid') throw new RuntimeException('Only a paid request can be fulfilled. This one is '.$request['status'].'.');
-        if (hash_equals((string)$request['paid_by'], $operator)) throw new RuntimeException('Maker-checker: the operator who recorded the payment cannot also fulfil it.');
+        if ((string)$request['status'] !== 'paid') throw new RuntimeException('Only a paid request can be fulfilled. This one is '.us_label((string)$request['status']).'.');
+        if (hash_equals((string)$request['paid_by'], $operator)) throw new RuntimeException('Maker-checker: the operator who recorded the payment cannot also fulfill it.');
         $stockist = stockist_get($db, (string)$request['stockist_id']);
         if (!$stockist || (string)$stockist['status'] !== 'active') throw new RuntimeException('The stockist account is not active.');
         $items = stockist_purchase_items($db, $requestRef);
@@ -692,7 +692,7 @@ function stockist_purchase_fulfil(mysqli $db, string $requestRef, string $operat
         return [true, 'Request fulfilled: company stock moved to '.$stockist['name'].'.'];
     } catch (Throwable $error) {
         @$db->rollback();
-        return [false, stockist_error_message($error, 'Fulfilment failed. No stock was moved.')];
+        return [false, stockist_error_message($error, 'Fulfillment failed. No stock was moved.')];
     }
 }
 
@@ -719,12 +719,12 @@ function stockist_purchase_reject(mysqli $db, string $requestRef, string $operat
 function stockist_purchase_cancel(mysqli $db, string $requestRef, string $stockistId, string $actor): array
 {
     $actor = substr(trim($actor), 0, 110);
-    $note = 'Cancelled by the stockist';
+    $note = 'Canceled by the stockist';
     $stmt = $db->prepare("UPDATE m_stockist_purchases SET status='cancelled',decided_by=?,decided_at=NOW(),decision_note=? WHERE request_ref=? AND stockist_id=? AND status='requested'");
     if (!$stmt) return [false, 'Purchases are unavailable right now.'];
     $stmt->bind_param('ssss', $actor, $note, $requestRef, $stockistId);
-    if (!$stmt->execute() || $stmt->affected_rows !== 1) return [false, 'Only a request still waiting for payment can be cancelled.'];
-    return [true, 'Request cancelled.'];
+    if (!$stmt->execute() || $stmt->affected_rows !== 1) return [false, 'Only a request still waiting for payment can be canceled.'];
+    return [true, 'Request canceled.'];
 }
 
 /* ---- Handover of routed orders ----------------------------------------------------------- */
@@ -754,7 +754,7 @@ function stockist_handover_blocker(array $order, string $stockistId): string
     if (!hash_equals('stockist:'.$stockistId, (string)$order['fulfillment_location'])) return 'This order is not routed to your stockist account.';
     if (!in_array((string)$order['payment_status'], ['captured', 'partially_refunded'], true)) return 'This order is not paid.';
     if ((string)$order['fulfillment_stockist_id'] !== '' || in_array((string)$order['fulfillment_stage'], ['delivered', 'returned'], true)) return 'This order has already been handed over.';
-    if (in_array((string)$order['status'], ['cancelled', 'refunded', 'returned', 'delivered'], true)) return 'This order is '.$order['status'].'.';
+    if (in_array((string)$order['status'], ['cancelled', 'refunded', 'returned', 'delivered'], true)) return 'This order is '.us_label((string)$order['status']).'.';
     return '';
 }
 
@@ -945,7 +945,7 @@ function stockist_counter_sale(mysqli $db, string $stockistId, array $buyer, arr
     $total = 0.0;
     foreach ($lines as $productId => $qty) {
         $product = stockist_product($db, $productId);
-        if (!$product) return [false, 'Product #'.$productId.' is not in the catalogue.'];
+        if (!$product) return [false, 'Product #'.$productId.' is not in the catalog.'];
         $price = stockist_unit_price($product, $country, $channel);
         if (!$price) return [false, trim((string)$product['product_name']).' has no price set.'];
         $items[] = [$productId, substr((string)$product['product_name'], 0, 190), $qty, $price['local']];
@@ -989,7 +989,7 @@ function stockist_transfer_request(mysqli $db, string $fromId, string $toId, int
     if (!$from || (string)$from['status'] !== 'active') return [false, 'An active stockist account is required.'];
     if (!$to || (string)$to['status'] !== 'active') return [false, 'The receiving stockist is not active.'];
     if ((string)$from['country_code'] !== (string)$to['country_code']) return [false, 'Transfers are only between stockists in the same country.'];
-    if (!stockist_product($db, $productId)) return [false, 'Choose a product from the catalogue.'];
+    if (!stockist_product($db, $productId)) return [false, 'Choose a product from the catalog.'];
     $onHand = stockist_on_hand($db, $fromId, $productId);
     if ($onHand < $qty) return [false, 'You have '.$onHand.' of '.stockist_product_name($db, $productId).' on hand.'];
     $ref = stockist_ref('STR');

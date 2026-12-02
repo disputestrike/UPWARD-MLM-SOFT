@@ -6,7 +6,7 @@ require_once __DIR__.'/../inc/stockists.php';
 
 if (!admin_role_allows(['fulfilment', 'admin'])) {
     http_response_code(403);
-    exit('A named fulfilment or admin operator is required.');
+    exit('A named fulfillment or admin operator is required.');
 }
 $db = db();
 $operator = admin_operator_id();

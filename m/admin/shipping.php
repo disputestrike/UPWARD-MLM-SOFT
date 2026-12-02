@@ -45,7 +45,7 @@ function shipping_clean_values(string $cc, string $kind, string $raw): array
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!$canEdit) { http_response_code(403); exit('Sign in as a named admin, finance or fulfilment operator (ADMIN_OPERATORS_JSON) to change delivery prices.'); }
+    if (!$canEdit) { http_response_code(403); exit('Sign in as a named admin, finance or fulfillment operator (ADMIN_OPERATORS_JSON) to change delivery prices.'); }
     $act = (string)($_POST['act'] ?? '');
     if (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Your session expired. Please retry.';
     elseif (!$db || !shipping_tables_ready() || !$country) $error = 'Delivery zones are not set up yet. Run the database migrations first.';
@@ -102,7 +102,7 @@ admin_head('Shipping', 'shipping');
 admin_pagehead('Shipping', 'What delivery costs, by where it is going. Each zone has its own price; the first zone that matches the address wins.');
 if ($message) echo '<div class="auth-alert adm-ok">'.esc($message).'</div>';
 if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
-if (!$canEdit) echo '<div class="auth-alert">You can read this page. To change prices, sign in as a named admin, finance or fulfilment operator.</div>';
+if (!$canEdit) echo '<div class="auth-alert">You can read this page. To change prices, sign in as a named admin, finance or fulfillment operator.</div>';
 if (!$countries) { echo '<div class="adm-panel">No country is approved yet. Approve one in Countries &amp; rates first.</div>'; admin_foot(); exit; }
 ?>
 <div class="filters" style="margin-bottom:18px">

@@ -485,7 +485,7 @@ $admin = static fn(string $id, string $role): array => [
 ];
 $adminEnv = ['env' => ['ADMIN_OPERATORS_JSON' => $operatorsJson]];
 $adminPages = [
-    ['m/admin/stockists.php', [], 'Programme settings'],
+    ['m/admin/stockists.php', [], 'Program settings'],
     ['m/admin/stockist-view.php', ['id' => $stockistA], 'Correct the count'],
     ['m/admin/stockist-purchases.php', [], 'Stockist stock purchases'],
     ['m/admin/stockist-transfers.php', ['status' => 'all'], 'Stockist transfers'],
@@ -498,13 +498,13 @@ foreach ($adminPages as [$page, $get, $needle]) {
 }
 stockist_check('every stockist admin page renders for an admin without errors', $adminOk);
 [$outViewer] = stockist_render('m/admin/stockists.php', $admin('OP-VIEW', 'viewer'), $adminEnv);
-stockist_check('a viewer operator cannot open the stockist admin pages', str_contains($outViewer, 'does not permit') && !str_contains($outViewer, 'Programme settings'));
+stockist_check('a viewer operator cannot open the stockist admin pages', str_contains($outViewer, 'does not permit') && !str_contains($outViewer, 'Program settings'));
 [$outFinTransfers] = stockist_render('m/admin/stockist-transfers.php', $admin('OP-FIN', 'finance'), $adminEnv);
 stockist_check('finance cannot open stockist transfers', str_contains($outFinTransfers, 'does not permit'));
 [, $finFulfilRef] = stockist_purchase_create($db, $stockistA, [917001 => 1], 'bank_transfer', '', 'partner:STKT-M1');
 stockist_purchase_confirm_payment($db, (string)$finFulfilRef, 'GTB-TRX-0009', 'OP-OTHER');
 [$outFinFulfil] = stockist_render('m/admin/stockist-purchases.php', $admin('OP-FIN', 'finance'), $adminEnv + ['post' => ['csrf' => $csrf, 'action' => 'fulfil', 'request_ref' => (string)$finFulfilRef]]);
-stockist_check('finance can see stock purchases but cannot fulfil them', str_contains($outFinFulfil, 'A fulfilment or admin operator fulfils')
+stockist_check('finance can see stock purchases but cannot fulfil them', str_contains($outFinFulfil, 'A fulfillment or admin operator fulfills')
     && stockist_value($db, 'SELECT status FROM m_stockist_purchases WHERE request_ref='.stockist_q($db, (string)$finFulfilRef)) === 'paid');
 [$outSettings] = stockist_render('m/admin/stockists.php', $admin('OP-FIN', 'finance'), $adminEnv + ['post' => ['csrf' => $csrf, 'action' => 'settings', 'enabled' => '', 'handover_code_minutes' => '60', 'delivery_fee_points_per_bottle' => '1', 'reason' => 'try']]);
 settings_all(true);

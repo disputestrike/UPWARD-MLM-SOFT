@@ -288,6 +288,9 @@ function db() {
 function csv_safe_cell($v){ $t=is_float($v)?number_format($v,2,'.',''):(string)$v; if($t!==''&&strpbrk($t[0],"=+-@\t\r")!==false&&!is_numeric($t)&&trim($t,'-')!=='') $t="'".$t; return $t; }
 function csv_safe_row(array $row): array { return array_map('csv_safe_cell',$row); }
 function esc($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+/* A stored status or role as an American reader sees it. The stored words never change (some are British:
+   "cancelled", "fulfilment"); only what is printed does. Wrap a stored value with this wherever it is echoed as words. */
+function us_label($s){ return strtr((string)$s, ['cancelled'=>'canceled','Cancelled'=>'Canceled','fulfilment'=>'fulfillment','Fulfilment'=>'Fulfillment']); }
 function money($n){ return '$'.number_format((float)$n, 2); }
 /* A commission week's first or last day as the plan counts it (Monday to Sunday, US Central). Weeks are stored as UTC
    boundaries, so the end is Monday 05:00 UTC: shown as stored it reads as Monday, the day after the week ended. */

@@ -139,7 +139,7 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
           <label style="display:flex;gap:.35rem;align-items:center"><input type="checkbox" name="paystack_currencies[]" value="<?= esc($code) ?>"<?= in_array($code, paystack_currencies(), true) ? ' checked' : '' ?>> <?= esc($code) ?></label>
         <?php endforeach; ?>
       </div>
-      <span class="adm-muted">Only tick currencies Paystack has enabled for the merchant account.</span>
+      <span class="adm-muted">Only check currencies Paystack has enabled for the merchant account.</span>
     </div>
     <label class="field"><span>Reason for the change</span><input name="reason" minlength="5" maxlength="255" required></label>
     <button class="btn btn-teal" type="submit">Save settings</button>

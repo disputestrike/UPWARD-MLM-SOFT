@@ -28,7 +28,7 @@ echo backoffice_styles();
 
     <section class="bo-card"><h2><?= esc((string)$r['name']) ?></h2>
       <p>Pay is worked out every week, in points. 1 point is worth <?= esc($local(1.0)) ?> in <?= esc((string)($money['country']['name'] ?? $money['currency'])) ?> at today's commission rate; points become money only when a payout is requested.<?= (string)($r['version'] ?? '') !== '' ? ' Plan version '.esc((string)$r['version']).'.' : '' ?></p>
-      <p>Total pay for a week is never more than <?= esc($pct((float)$r['aggregate_cap'])) ?> of that week's sales. When a week would go over, the Diamond pool is reduced first, then Team Binary at <?= esc($names[(int)$r['compress_min_rank']] ?? 'the top ranks') ?> and above; rank awards held back are paid in later weeks, never cancelled.</p>
+      <p>Total pay for a week is never more than <?= esc($pct((float)$r['aggregate_cap'])) ?> of that week's sales. When a week would go over, the Diamond pool is reduced first, then Team Binary at <?= esc($names[(int)$r['compress_min_rank']] ?? 'the top ranks') ?> and above; rank awards held back are paid in later weeks, never canceled.</p>
     </section>
 
     <div class="bo-grid">
@@ -81,7 +81,7 @@ echo backoffice_styles();
         <td data-label="Lifestyle Bonus" class="bo-r"><?= (float)$row['lifestyle_rate'] > 0 ? esc($pct((float)$row['lifestyle_rate'])) : '&mdash;' ?><?= (float)$row['lifestyle_cap_weekly'] > 0 ? '<br><small>up to '.esc($pts((float)$row['lifestyle_cap_weekly'])).' pts a week</small>' : '' ?></td>
         <td data-label="Rank award" class="bo-r"><?= (float)$row['award'] > 0 ? esc($pts((float)$row['award'])).' pts<br><small>'.esc($local((float)$row['award'])).'</small>' : '&mdash;' ?></td></tr><?php endforeach; ?>
       </tbody></table>
-      <p class="bo-muted bo-small">LTV is the lesser placement team&rsquo;s volume; STV is your sponsor team&rsquo;s volume with the biggest leg counted only up to a limit. The Lifestyle Bonus is a differential team bonus. Rank awards are paid once per title in <?= (int)$r['award_installments'] ?> instalments <?= (int)$r['award_installment_interval_weeks'] ?> weeks apart<?= !empty($r['award_requires_rank_held']) ? ', while the rank is held' : '' ?>; a skipped title&rsquo;s award is paid too.</p>
+      <p class="bo-muted bo-small">LTV is the lesser placement team&rsquo;s volume; STV is your sponsor team&rsquo;s volume with the biggest leg counted only up to a limit. The Lifestyle Bonus is a differential team bonus. Rank awards are paid once per title in <?= (int)$r['award_installments'] ?> installments <?= (int)$r['award_installment_interval_weeks'] ?> weeks apart<?= !empty($r['award_requires_rank_held']) ? ', while the rank is held' : '' ?>; a skipped title&rsquo;s award is paid too.</p>
     </section>
   <?php endif; ?>
 </div></main>

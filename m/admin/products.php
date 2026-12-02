@@ -92,7 +92,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     $input=product_input();if($problem=product_validate($input))throw new RuntimeException($problem);
     $values=[];foreach(product_required_columns($db)as$column=>$type)$values[$column]=product_blank_value($type);
     $values=array_merge($values,['product_name'=>$input['name'],'product_brand'=>'Upward','price'=>(string)$input['price'],'points'=>(string)$input['points'],'bv'=>(string)$input['bv'],'rp'=>(string)$input['price'],'dp'=>(string)$input['dp'],'wholesale_price'=>(string)$input['dp'],'discount'=>'0','qty'=>'0','product_type'=>(string)$input['product_type'],'status'=>'0','category'=>$input['category'],'description'=>$input['description'],'image'=>'','date'=>date('Y-m-d'),'add_date_time'=>date('Y-m-d H:i:s'),'sku'=>$input['sku']?:'UPW-'.strtoupper(substr(hash('sha256',$input['name']),0,8)),'is_pack'=>(string)$input['is_pack'],'pack_pv'=>(string)($input['is_pack']?$input['pack_pv']:0)]);
-    if(!product_has($db,'is_pack')&&$input['is_pack'])throw new RuntimeException('This catalogue has no pack columns yet. Run the database migrations, then add the pack.');
+    if(!product_has($db,'is_pack')&&$input['is_pack'])throw new RuntimeException('This catalog has no pack columns yet. Run the database migrations, then add the pack.');
     foreach(product_photo_changes($db)as$column=>$photo)$values[$column]=$photo;
     $values=array_filter($values,static function($column)use($db){return product_has($db,(string)$column);},ARRAY_FILTER_USE_KEY);
     if(!$db->begin_transaction())throw new RuntimeException('Could not start adding the product.');
@@ -110,7 +110,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    }
    if($action==='save'){
      if($productId<=0)throw new RuntimeException('Product not found.');$input=product_input();if($problem=product_validate($input))throw new RuntimeException($problem);
-     if(!product_has($db,'is_pack')&&$input['is_pack'])throw new RuntimeException('This catalogue has no pack columns yet. Run the database migrations, then mark the pack.');
+     if(!product_has($db,'is_pack')&&$input['is_pack'])throw new RuntimeException('This catalog has no pack columns yet. Run the database migrations, then mark the pack.');
      $fields=['product_name'=>[$input['name'],'s'],'price'=>[$input['price'],'d'],'points'=>[$input['points'],'d'],'bv'=>[$input['bv'],'d'],'sku'=>[$input['sku'],'s'],'description'=>[$input['description'],'s'],'category'=>[$input['category'],'s'],
        'rp'=>[$input['price'],'d'],'dp'=>[$input['dp'],'d'],'wholesale_price'=>[$input['dp'],'d'],'is_pack'=>[$input['is_pack'],'i'],'pack_pv'=>[$input['is_pack']?$input['pack_pv']:0.0,'d'],'product_type'=>[$input['product_type'],'i']];
      foreach(product_photo_changes($db)as$column=>$photo)$fields[$column]=[$photo,'s'];
@@ -183,7 +183,7 @@ function product_form_fields(mysqli $db,array $p,bool $isNew):void{
       echo '</tbody></table></div>';
     }
   }else{
-    echo '</div><p class="adm-muted">Pack fields appear after the pricing migration adds them to this catalogue.</p>';
+    echo '</div><p class="adm-muted">Pack fields appear after the pricing migration adds them to this catalog.</p>';
   }
   echo '<label class="field"><span>Description and label <span class="adm-muted">shown on the product page</span></span><textarea name="description" rows="14">'.$val('description').'</textarea><small class="adm-muted">Start with a sentence about what the product is. Then add sections with a line starting <b>## </b> (for example <b>## Ingredients</b>, <b>## Directions</b>, <b>## Warnings</b>), bullets with <b>- </b>, and <b>**bold**</b> for emphasis. Leave a blank line between paragraphs. Only approved label wording belongs here.</small></label>';
 }

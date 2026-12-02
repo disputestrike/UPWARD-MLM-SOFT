@@ -72,7 +72,7 @@ admin_pagehead('Smartship', ($counts['active'] ?? 0).' active automatic reorder 
 <?php if ($error): ?><div class="adm-note" style="border-color:#f0b8a8;color:#8a2f1d"><?= esc($error) ?></div><?php endif; ?>
 
 <div class="adm-filters">
-  <?php foreach (['active'=>'Active','paused'=>'Paused','cancelled'=>'Cancelled','failed'=>'Failed queue','all'=>'All'] as $k=>$lab): ?>
+  <?php foreach (['active'=>'Active','paused'=>'Paused','cancelled'=>'Canceled','failed'=>'Failed queue','all'=>'All'] as $k=>$lab): ?>
     <a href="/m/admin/subscriptions.php?f=<?= esc($k) ?>" class="<?= $filter===$k?'on':'' ?>"><?= esc($lab) ?> <span class="adm-count"><?= (int)($counts[$k] ?? 0) ?></span></a>
   <?php endforeach; ?>
 </div>
@@ -141,7 +141,7 @@ admin_pagehead('Smartship', ($counts['active'] ?? 0).' active automatic reorder 
       <?php $audit = $db ? $db->query('SELECT * FROM m_smartship_audit ORDER BY id DESC LIMIT 30') : null; if (!$audit || $audit->num_rows === 0): ?>
         <tr><td colspan="5" class="adm-empty">No audit entries yet.</td></tr>
       <?php else: while ($row = $audit->fetch_assoc()): ?>
-        <tr><td><?= esc($row['created_at']) ?></td><td>#<?= (int)$row['subscription_id'] ?></td><td><?= esc($row['action']) ?></td><td><?= esc($row['actor_type'].':'.$row['actor_id']) ?></td><td><?= esc($row['reason']) ?></td></tr>
+        <tr><td><?= esc($row['created_at']) ?></td><td>#<?= (int)$row['subscription_id'] ?></td><td><?= esc(us_label($row['action'])) ?></td><td><?= esc($row['actor_type'].':'.$row['actor_id']) ?></td><td><?= esc($row['reason']) ?></td></tr>
       <?php endwhile; endif; ?>
     </tbody>
   </table>

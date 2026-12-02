@@ -263,7 +263,7 @@ if ($flash) echo '<div class="auth-alert'.($flash[0] ? ' adm-ok' : '').'">'.esc(
 <div class="adm-panel"><h2 class="adm-panel-h">Audit trail</h2>
   <table class="adm-table"><tr><th>When</th><th>What</th><th>Details</th><th>Reason</th><th>Operator</th></tr>
   <?php if (!$audit): ?><tr><td colspan="5" class="adm-empty">No admin changes recorded yet.</td></tr><?php endif; ?>
-  <?php foreach ($audit as $row): ?><tr><td><?= esc($row['created_at']) ?></td><td><?= esc(str_replace('_', ' ', (string)$row['action'])) ?></td><td><code style="font-size:.72rem;overflow-wrap:anywhere"><?= esc(strlen((string)$row['detail_json']) > 400 ? substr((string)$row['detail_json'], 0, 400).'…' : (string)$row['detail_json']) ?></code></td><td><?= esc($row['reason']) ?></td><td><?= esc($row['operator_id']) ?></td></tr><?php endforeach; ?>
+  <?php foreach ($audit as $row): ?><tr><td><?= esc($row['created_at']) ?></td><td><?= esc(us_label(str_replace('_', ' ', (string)$row['action']))) ?></td><td><code style="font-size:.72rem;overflow-wrap:anywhere"><?= esc(strlen((string)$row['detail_json']) > 400 ? substr((string)$row['detail_json'], 0, 400).'…' : (string)$row['detail_json']) ?></code></td><td><?= esc($row['reason']) ?></td><td><?= esc($row['operator_id']) ?></td></tr><?php endforeach; ?>
   </table>
 </div>
 <?php admin_foot();

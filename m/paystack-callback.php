@@ -45,7 +45,7 @@ function paystack_callback_success(string $orderRef, array $intent, bool $ownSes
 }
 
 $title = 'We could not find that payment';
-$message = 'This payment link is not recognised. If money left your account, contact support with your bank receipt and we will trace it.';
+$message = 'This payment link is not recognized. If money left your account, contact support with your bank receipt and we will trace it.';
 $retry = false;
 $retryUrl = '/m/checkout.php'; $retryLabel = 'Back to checkout';
 if ($intent) {

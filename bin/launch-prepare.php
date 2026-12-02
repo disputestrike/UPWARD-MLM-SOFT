@@ -23,7 +23,7 @@ try {
     $db = db();
     if (!$db) { echo "launch-prepare: no database, skipped\n"; exit(0); }
     $has = $db->query("SHOW TABLES LIKE 'eshop_products'");
-    if (!$has || $has->num_rows === 0) { echo "launch-prepare: no catalogue yet, skipped\n"; exit(0); }
+    if (!$has || $has->num_rows === 0) { echo "launch-prepare: no catalog yet, skipped\n"; exit(0); }
 
     $stockTargets = [];   /* every bottle 500 (owner, 2026-10-17) */
     $evidence = ['PRODUCT_APPROVAL_REF', 'CLAIMS_APPROVAL_REF', 'PRICING_APPROVAL_REF', 'FULFILLMENT_APPROVAL_REF'];
@@ -33,7 +33,7 @@ try {
         $st = $db->prepare('SELECT * FROM eshop_products WHERE sku=? LIMIT 1');
         $st->bind_param('s', $sku); $st->execute();
         $row = $st->get_result()->fetch_assoc();
-        if (!$row) { $waiting[] = $entry['name'].' (not in the catalogue)'; continue; }
+        if (!$row) { $waiting[] = $entry['name'].' (not in the catalog)'; continue; }
         $pid = (int)$row['product_id'];
 
         $slug = strtolower(str_replace('-', '_', $sku));

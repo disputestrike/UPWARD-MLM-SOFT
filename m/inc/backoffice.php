@@ -92,11 +92,11 @@ function backoffice_rank_name(int $rank, ?array $ladder = null): string
 function backoffice_status_label(string $status): string
 {
     $labels = ['reserved' => 'Waiting for payment', 'paid' => 'Paid', 'processing' => 'Being packed', 'shipped' => 'Shipped', 'delivered' => 'Delivered',
-        'cancelled' => 'Cancelled', 'canceled' => 'Cancelled', 'refunded' => 'Refunded', 'captured' => 'Paid', 'unpaid' => 'Not paid',
+        'cancelled' => 'Canceled', 'canceled' => 'Canceled', 'refunded' => 'Refunded', 'captured' => 'Paid', 'unpaid' => 'Not paid',
         'partially_refunded' => 'Part refunded', 'posted' => 'Posted', 'closed' => 'Closed', 'approved' => 'Approved', 'held' => 'Held',
         'available' => 'Available', 'reversed' => 'Reversed', 'active' => 'Active', 'inactive' => 'Inactive', 'terminated' => 'Ended',
         'awaiting_payment' => 'Waiting for payment', 'no_order' => 'No pack order reserved'];
-    return $labels[strtolower($status)] ?? ucfirst(str_replace('_', ' ', $status));
+    return $labels[strtolower($status)] ?? us_label(ucfirst(str_replace('_', ' ', $status)));
 }
 
 function backoffice_pill_class(string $status): string
@@ -1163,13 +1163,13 @@ function backoffice_pack_reconcile(mysqli $db, array $enrollment, string $actor 
             require_once __DIR__.'/orders.php';
             $cancel = order_fulfillment_update($db, (int)$order['id'], 'cancelled', '', '', substr($actor, 0, 110));
             backoffice_enrollment_event($db, $ref, $cancel['ok'] ? 'reservation_replaced' : 'reservation_cancel_failed', (string)$order['ref'],
-                $cancel['ok'] ? 'Reservation cancelled: the pack was paid by card as order '.(string)$replacement['ref'] : (string)$cancel['message'], $actor);
+                $cancel['ok'] ? 'Reservation canceled: the pack was paid by card as order '.(string)$replacement['ref'] : (string)$cancel['message'], $actor);
         }
     } elseif ((string)$enrollment['status'] === 'awaiting_payment' && (!$order || in_array((string)$order['status'], ['cancelled', 'canceled', 'refunded'], true))) {
         $intent = backoffice_pack_intent($db, $enrollment);
         $inFlight = $intent && in_array((string)$intent['status'], ['initiating', 'awaiting_capture', 'manual_review'], true) && ((int)$intent['live'] === 1 || (string)$intent['status'] === 'manual_review');
         if (!$inFlight && bo_exec($db, "UPDATE m_backoffice_enrollments SET status='no_order' WHERE id=? AND status='awaiting_payment'", 'i', [$id]) === 1) {
-            backoffice_enrollment_event($db, $ref, 'reservation_lapsed', (string)($order['ref'] ?? ''), 'The reservation was released or cancelled before payment', $actor);
+            backoffice_enrollment_event($db, $ref, 'reservation_lapsed', (string)($order['ref'] ?? ''), 'The reservation was released or canceled before payment', $actor);
         }
     }
     return backoffice_enrollment($db, $ref) ?? $enrollment;

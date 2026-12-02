@@ -264,7 +264,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
   if(fl) fl.addEventListener('submit',function(e){ e.preventDefault();
     var em=document.getElementById('footLeadEmail').value.trim(), ok=document.getElementById('footLeadConsent').checked, msg=document.getElementById('footLeadMsg');
     if(!em){ msg.textContent='Enter your email address.'; msg.className='err'; return; }
-    if(!ok){ msg.textContent='Tick the box to confirm you want Upward email.'; msg.className='err'; return; }
+    if(!ok){ msg.textContent='Check the box to confirm you want Upward email.'; msg.className='err'; return; }
     msg.textContent='…'; msg.className='';
     fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'footer',csrf:<?= json_encode(csrf_token()) ?>,marketing_consent:1})})
       .then(function(r){return r.json();})

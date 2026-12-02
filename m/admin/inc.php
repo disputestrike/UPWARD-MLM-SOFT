@@ -285,7 +285,7 @@ function a_pill($status){
     'rejected'=>'bad','failed'=>'bad','fail'=>'bad','cancelled'=>'bad','canceled'=>'bad','error'=>'bad','suppressed'=>'bad',
   ];
   $cls = $map[$s] ?? 'neu';
-  return '<span class="apill '.$cls.'">'.esc($status===''?'—':$status).'</span>';
+  return '<span class="apill '.$cls.'">'.esc($status===''?'—':us_label($status)).'</span>';
 }
 
 /* The admin nav, grouped: section => [label => [href, active-key]]. Core pages are listed
@@ -304,7 +304,7 @@ function a_nav_sections(){
       'Returns / RMA' => ['/m/admin/returns.php',       'returns'],
       'Subscriptions' => ['/m/admin/subscriptions.php',  'subscriptions'],
     ],
-    'Catalogue' => [
+    'Catalog' => [
       'Products'      => ['/m/admin/products.php',       'products'],
       'Reviews'       => ['/m/admin/reviews.php',        'reviews'],
       'Claims'        => ['/m/admin/claims.php',         'claims'],

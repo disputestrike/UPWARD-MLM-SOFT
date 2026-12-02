@@ -227,7 +227,7 @@ function launch_row_checkout_open(): array
     $missing = [];
     if (!ops_flag('CHECKOUT_ENABLED')) $missing[] = 'the Checkout switch is off (Admin > Switches)';
     if (ops_ref('PRICING_APPROVAL_REF') === '') $missing[] = 'the Prices approval is blank';
-    if (ops_ref('FULFILLMENT_APPROVAL_REF') === '') $missing[] = 'the Shipping and fulfilment approval is blank';
+    if (ops_ref('FULFILLMENT_APPROVAL_REF') === '') $missing[] = 'the Shipping and fulfillment approval is blank';
     if (function_exists('shipping_zones_exist') && !shipping_zones_exist() && (!function_exists('shipping_flat_rate') || shipping_flat_rate() === null)) $missing[] = 'no delivery price is set (Admin > Shipping)';
     return ['Checkout is open', false, 'Customers cannot place orders: '.($missing ? implode('; ', $missing) : 'checkout is not ready').'.'];
 }

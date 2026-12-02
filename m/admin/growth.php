@@ -105,7 +105,7 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
   <div class="dpanel">
     <h3>How these are counted</h3>
     <p class="adm-muted" style="font-size:.9rem;line-height:1.55">
-      Orders: every carried-over order (paid in the old system, imported as legacy) plus every order captured here. Cancelled and unpaid orders here are left out.<br>
+      Orders: every carried-over order (paid in the old system, imported as legacy) plus every order captured here. Canceled and unpaid orders here are left out.<br>
       A customer is one buyer key: the member id on partner orders, otherwise the email address.<br>
       Revenue per customer is money already received divided by buyers, so it understates the lifetime value of people still buying. Treat it as the floor.<br>
       The 3 : 1 target and the order-value-before-discount rule come from the growth playbook (docs/GROWTH-PLAYBOOK.md).

@@ -848,7 +848,7 @@ function bank_transfer_queue_expired_email(mysqli $db, string $orderRef): bool {
   $order = bank_transfer_order_row($db, $orderRef);
   if (!$order) return false;
   $name = (string)$order['name'];
-  $body = '<p style="margin:0 0 14px">'.($name !== '' ? esc($name).', we' : 'We').' did not receive a bank transfer for order <b>'.esc($orderRef).'</b> in time, so the order has been cancelled and the reservation released. Nothing was charged.</p>'
+  $body = '<p style="margin:0 0 14px">'.($name !== '' ? esc($name).', we' : 'We').' did not receive a bank transfer for order <b>'.esc($orderRef).'</b> in time, so the order has been canceled and the reservation released. Nothing was charged.</p>'
     .'<p style="margin:0 0 14px">If you already sent the money, reply to this email with your bank receipt and we will sort it out.</p>'
     .'<p style="margin:0 0 14px">To order again, add the products to your bag and check out. It takes a few minutes.</p>';
   $html = email_layout('Reservation released', $body, ['label'=>'Shop again', 'url'=>app_url().'/m/shop.php']);
@@ -860,7 +860,7 @@ function bank_transfer_queue_expired_email(mysqli $db, string $orderRef): bool {
 function bank_transfer_instructions_html(array $info, bool $showProofLink = true): string {
   if (empty($info['available'])) return '';
   if (!$info['open']) {
-    $closed = ['paid'=>'Your bank transfer was received and the order is paid.', 'expired'=>'This reservation was released because no transfer arrived in time. Nothing was charged.', 'cancelled'=>'This reservation was cancelled. Nothing was charged.'];
+    $closed = ['paid'=>'Your bank transfer was received and the order is paid.', 'expired'=>'This reservation was released because no transfer arrived in time. Nothing was charged.', 'cancelled'=>'This reservation was canceled. Nothing was charged.'];
     return '<div class="ord-panel bt-panel"><p style="margin:0">'.esc($closed[$info['status']] ?? 'This reservation is closed.').'</p></div>';
   }
   $rows = [['Bank', $info['bank_name']], ['Account name', $info['account_name']], ['Account number', $info['account_number']]];

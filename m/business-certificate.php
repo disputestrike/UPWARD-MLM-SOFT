@@ -31,7 +31,7 @@ echo backoffice_styles();
   <?php if ($result['allowed']): $c = $result['certificate']; ?>
     <div class="bo-cert">
       <div class="k"><?= esc($c['company']) ?></div>
-      <p>This certificate recognises</p>
+      <p>This certificate recognizes</p>
       <h2><?= esc($c['name']) ?></h2>
       <p>Brand Partner <?= esc($c['member_id']) ?>, on reaching the title of</p>
       <div class="r"><?= esc($c['rank_name']) ?></div>

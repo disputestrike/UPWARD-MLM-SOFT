@@ -206,7 +206,7 @@ require_once __DIR__.'/inc/header.php';
     <div>
       <p class="eyebrow">Order <?= esc($order['ref']) ?></p>
       <h1 style="font-family:var(--font);font-weight:500;font-size:2rem;color:var(--ink)">Order details</h1>
-      <p style="color:var(--muted)"><?= $when ? 'Placed '.esc($when) : '' ?> &middot; <?= esc(ucfirst($status)) ?></p>
+      <p style="color:var(--muted)"><?= $when ? 'Placed '.esc($when) : '' ?> &middot; <?= esc(us_label(ucfirst($status))) ?></p>
     </div>
     <div class="ord-actions" style="display:flex;gap:.5rem;flex-wrap:wrap">
       <a class="btn btn-out" href="/m/account.php">&larr; Account</a>
@@ -226,7 +226,7 @@ require_once __DIR__.'/inc/header.php';
       <?php if ($canPayNow): ?><a class="btn btn-teal" style="margin-top:.8rem" href="/m/order.php?pay=1&amp;ref=<?= esc(rawurlencode((string)$order['ref'])) ?>">Pay now</a><?php endif; ?></div>
   <?php endif; ?>
   <?php if ($cancelled): ?>
-    <div class="ord-panel" style="text-align:center;color:var(--clay)"><b>This order was <?= esc($status) ?>.</b></div>
+    <div class="ord-panel" style="text-align:center;color:var(--clay)"><b>This order was <?= esc(us_label($status)) ?>.</b></div>
   <?php else: ?>
     <div class="ord-time">
       <?php foreach ($nodes as $i=>$n): ?>

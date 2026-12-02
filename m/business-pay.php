@@ -68,7 +68,7 @@ $hidden = '<input type="hidden" name="csrf" value="'.esc(csrf_token()).'"><input
 $eventLabels = ['enrolled' => 'Enrolled', 'reserved' => 'Pack order reserved', 'payment_link_sent' => 'Payment link emailed', 'payment_link_failed' => 'Payment link email failed',
     'invite_sent' => 'Activation email sent', 'invite_failed' => 'Activation email failed', 'paystack_started' => 'Card payment started', 'paystack_closed' => 'Card payment not completed',
     'paystack_failed_to_start' => 'Card payment could not start', 'paid' => 'Paid', 'reservation_replaced' => 'Reservation replaced by the card payment',
-    'reservation_cancel_failed' => 'Reservation could not be cancelled', 'reservation_lapsed' => 'Reservation released', 'duplicate_payment' => 'Paid twice: support will refund one'];
+    'reservation_cancel_failed' => 'Reservation could not be canceled', 'reservation_lapsed' => 'Reservation released', 'duplicate_payment' => 'Paid twice: support will refund one'];
 $ACTIVE = 'business';
 require_once __DIR__.'/inc/header.php';
 echo backoffice_styles();

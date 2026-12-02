@@ -54,7 +54,7 @@ function ops_registry(): array
         'Email' => [
             ['EMAIL_SENDING_ENABLED', 'Email is sent', 'The main email switch. Receipts, password links and campaigns send only when this is on and the email keys are on the server.', '1'],
             ['PARTNER_EMAIL_ENABLED', 'Email partners tool', 'Admin > Email partners: choose a country, send a message to partners.', '1'],
-            ['BROADCASTS_ENABLED', 'Email broadcasts to subscribers', 'Send a message to everyone who ticked the box on a signup form.', '1'],
+            ['BROADCASTS_ENABLED', 'Email broadcasts to subscribers', 'Send a message to everyone who checked the box on a signup form.', '1'],
             ['LIFECYCLE_SCANS', 'Reminders', 'Abandoned bag, win-back and repeat-order emails, only to people who agreed to marketing email.', '1'],
             ['NEW_ORDER_ALERTS', 'New order alerts', 'A short email to the alert address each time an order is paid: the order number, the amount and a link to it.', '1'],
         ],
@@ -75,7 +75,7 @@ function ops_approvals(): array
         ['PRODUCT_APPROVAL_REF', 'Products and label text'],
         ['CLAIMS_APPROVAL_REF', 'Health claims'],
         ['PRICING_APPROVAL_REF', 'Prices'],
-        ['FULFILLMENT_APPROVAL_REF', 'Shipping and fulfilment'],
+        ['FULFILLMENT_APPROVAL_REF', 'Shipping and fulfillment'],
         ['LEGAL_APPROVAL_REF', 'Legal review'],
         ['TAX_APPROVAL_REF', 'Tax review'],
         ['SUPPORT_APPROVAL_REF', 'Customer support ownership'],

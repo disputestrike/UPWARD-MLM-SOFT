@@ -891,7 +891,7 @@ function content_contact_topics(): array
     return [
         'order' => 'An order or delivery',
         'product' => 'A product question',
-        'partner' => 'The Brand Partner programme',
+        'partner' => 'The Brand Partner program',
         'account' => 'My account',
         'other' => 'Something else',
     ];
@@ -1218,7 +1218,7 @@ HTML],
         'privacy-choices' => ['title' => 'Your privacy choices', 'body_html' => <<<'HTML'
 <p>If you live in California or another state with a consumer privacy law, you can control how {{legal_name}} uses your personal information.</p>
 <h2>Opt out of sale or sharing</h2>
-<p>We do not sell personal information for money. Analytics and advertising cookies can count as "sharing" under some state laws. You can switch them off at any time with <b>Cookie preferences</b> at the bottom of every page, and we honour the Global Privacy Control signal sent by your browser.</p>
+<p>We do not sell personal information for money. Analytics and advertising cookies can count as "sharing" under some state laws. You can switch them off at any time with <b>Cookie preferences</b> at the bottom of every page, and we honor the Global Privacy Control signal sent by your browser.</p>
 <h2>Access, correction and deletion</h2>
 <p>Email <a href="mailto:{{support_email}}">{{support_email}}</a> from the address on your account to ask what we hold, to correct it, or to delete it. We verify the request by replying to that address and answer within 45 days. Order records we must keep for tax and payment rules are kept for the period the law requires and then removed.</p>
 <h2>Marketing email and text</h2>
@@ -1249,7 +1249,7 @@ HTML],
 <h2>Mix &amp; save</h2>
 <p>{{mix_save_line}}. The saving is automatic; no code is needed. It comes off every single bottle bought one-time in the order. The bottles inside a pack count toward the number of bottles, so a pack raises the saving on the single bottles beside it. The pack itself keeps its own price, and so does a Smartship delivery.</p>
 <h2>Smartship</h2>
-<p>Where Smartship is offered, it delivers every {{smartship_interval_days}} days. The Smartship saving applies to every delivery for as long as the Smartship stays active, and a Smartship can be paused, skipped or cancelled from your account at any time, with no reason asked.</p>
+<p>Where Smartship is offered, it delivers every {{smartship_interval_days}} days. The Smartship saving applies to every delivery for as long as the Smartship stays active, and a Smartship can be paused, skipped or canceled from your account at any time, with no reason asked.</p>
 <h2>In general</h2>
 <p>A promotion may be changed or ended at any time; an order already placed keeps the price it was placed at. Where a promotion has its own dates or conditions, they are shown with it. Questions go to <a href="mailto:{{support_email}}">{{support_email}}</a>.</p>
 HTML],

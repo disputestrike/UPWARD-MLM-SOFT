@@ -5,7 +5,7 @@ require_once __DIR__.'/inc/content.php';
 $ACTIVE='story';
 $story = content_page('our-story');
 $PTITLE = $story ? $story['title'] : 'Our Story';
-$PDESC = 'Upward is an American wellness company in Irving, Texas: one job per bottle, every ingredient on the label, third-party lab tested.';
+$PDESC = 'Living Upward: the story of Upward, an American wellness company in Irving, Texas. One job per bottle, every ingredient on the label, founded and formulated by Benjamin Peter, Ph.D.';
 require_once __DIR__.'/inc/header.php';
 if ($story): ?>
 <div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1><?= esc($story['title']) ?></h1></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
@@ -17,15 +17,56 @@ if ($story): ?>
 <?php else:
   $__n = brand_numbers(); $__since = $__n['since'] ?: 2023; $__orders = $__n['orders']; $__partners = $__n['partners'];
   $__founder = content_page('founder-note');
+  /* the plain facts of the company, in one strip under the headline: every figure is read from the catalogue and settings */
+  $__country = country_current(); $__lo = null; $__hi = null; $__bottles = 0;
+  foreach (products(" where status<>'0' and price>0 ") as $__p) {
+    if (function_exists('product_is_pack') && product_is_pack($__p)) continue;
+    $__bottles++; $__u = (float)price_unit($__p, 'retail', $__country)['local'];
+    $__lo = $__lo === null ? $__u : min($__lo, $__u); $__hi = $__hi === null ? $__u : max($__hi, $__u);
+  }
+  $__cur = strtoupper((string)($__country['currency'] ?? 'USD'));
+  $__storyFacts = array_values(array_filter([
+    company_setting('legal_name', 'Upward Biotechnology International'),
+    'Irving, Texas',
+    $__bottles > 0 ? $__bottles.' bottles, one job each' : '',
+    ($__lo !== null && $__hi !== null) ? ($__lo < $__hi ? money_in($__lo, $__cur).' to '.money_in($__hi, $__cur) : money_in($__lo, $__cur)) : '',
+    function_exists('free_shipping_line') ? (string)free_shipping_line($__country) : '',
+    money_back_line() !== '' ? ucfirst(money_back_line()) : '',
+    'Made in cGMP facilities',
+  ]));
 ?>
-<div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1>One bottle for the thing you're actually worried about.</h1>
-  <p class="pagehead-lead">Upward is an American wellness company in Irving, Texas. One job per bottle, every ingredient named on the label.</p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
+<div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1>Living upward.</h1>
+  <p class="pagehead-lead">Most people expect to feel a little worse every year. Upward is for the ones who would rather go the other way.</p>
+  <p class="pagehead-lead story-lead2">An American wellness company in Irving, Texas. One job per bottle, every ingredient named on the label.</p>
+  <p class="story-dare">You do not have to take our word for it. <a href="/m/standard.php#labels">Read every label</a> first.</p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
+
+<?php if ($__storyFacts): ?>
+<div class="story-facts" aria-label="Upward at a glance"><div class="wrap"><ul><?php foreach ($__storyFacts as $__sf): ?><li><?= esc($__sf) ?></li><?php endforeach; ?></ul></div></div>
+<?php endif; ?>
 
 <section><div class="wrap story-wrap">
   <p class="eyebrow">Why we exist</p>
-  <h2 class="h2">Most people are not chasing longevity. They have one thing on their mind.</h2>
+  <h2 class="h2">One bottle for the thing you're actually worried about.</h2>
+  <p class="story-kicker">Most people are not chasing longevity. They have one thing on their mind.</p>
   <p class="lead">A number the doctor watches. A night that keeps interrupting itself. An afternoon that falls apart at three. They want to know what to take, how much, and why, without a shelf of bottles and a paragraph of hedging. That is the whole company.</p>
-  <p class="lead">So every Upward bottle does one job, is built around a few ingredients at the amounts the studies used, and names every ingredient on the label where you can read it. Then we show you the label before you buy.</p>
+  <p class="lead">So every Upward bottle does one job, is built around a few ingredients studied in people, and names every ingredient on the label where you can read it. Then we show you the label before you buy.</p>
+</div></section>
+
+<section class="story-founder-sec" id="founder"><div class="wrap story-founder">
+  <?php if (people_photo('founder') !== ''): ?><div class="story-founder-pic"><img src="<?= esc(people_photo('founder')) ?>" alt="Benjamin Peter, Ph.D., founder of Upward" width="720" height="946" loading="lazy"></div><?php endif; ?>
+  <div class="story-founder-copy">
+    <p class="eyebrow">The founder</p>
+    <?php if ($__founder): /* a page with the slug "founder-note" published in admin replaces the biography below */ ?>
+      <h2 class="h2"><?= esc($__founder['title']) ?></h2>
+      <div class="legal-body story-note"><?= $__founder['body_html'] /* sanitised on save */ ?></div>
+    <?php else: ?>
+      <h2 class="h2">Benjamin Peter, Ph.D.</h2>
+      <p class="story-role">Founder, CEO and Master Formulator</p>
+      <p class="lead">Benjamin Peter started in 2008 as a financial analyst and moved to Vizient, in research and competitive intelligence. Then he went into wellness: vice president at Max International, and president for Europe, the Middle East and Africa at Puregen.</p>
+      <p class="lead">In those years he studied what his customers needed from a bottle, and began developing his own line to answer it, without compromising on the quality of the ingredients. That line is Upward.</p>
+      <p class="lead">He measures the company the way he did at the start: by the customer who gets the result they came for. The mission he set has not changed either. Impact a billion lives for good.</p>
+    <?php endif; ?>
+  </div>
 </div></section>
 
 <section class="story-band"><div class="wrap">
@@ -34,7 +75,7 @@ if ($story): ?>
   <div class="story-cols">
     <div class="story-col"><h3>Easy to find</h3><p>Tell us what is bothering you. Sixty seconds later you have the one bottle built for it, the printed dose, and the guide to read.</p></div>
     <div class="story-col"><h3>Easy to trust</h3><p>Every ingredient is on the label, the Supplement Facts are on every product page, and every bottle is third-party lab tested.</p></div>
-    <div class="story-col"><h3>Easy to keep taking</h3><p>One serving a day, and <?= money_back_days() > 0 ? (int)money_back_days().' days to feel it or your money back' : 'your money back if it is not for you' ?>.</p></div>
+    <div class="story-col"><h3>Easy to keep taking</h3><p>Simple directions on every label, and <?= money_back_days() > 0 ? (int)money_back_days().' days to feel it or your money back' : 'your money back if it is not for you' ?>.</p></div>
   </div>
 </div></section>
 
@@ -44,7 +85,7 @@ if ($story): ?>
   <ol class="story-values">
     <li><b>If it is not on the label, it is not in the ad.</b> The amount we print is the amount we say. Every claim we make is one the label carries.</li>
     <li><b>One bottle, one job.</b> One focused formula that does its job, built around clinically studied ingredients, instead of a stack that does a little of everything.</li>
-    <li><b>Proof before promise.</b> The amounts the research used, the study links on every ingredient page, the lab report when it is published, and the guarantee underneath.</li>
+    <li><b>Proof before promise.</b> Every study we cite is named and linked, every Supplement Facts panel is shown before you pay, and the guarantee sits underneath.</li>
     <li><b>Feel it, or we refund it.</b> <?= money_back_line() !== '' ? esc(ucfirst(money_back_line())) : 'A money-back guarantee' ?> on every product, counted from delivery.</li>
     <?php if (function_exists('mlm_shown') && mlm_shown()): ?><li><b>Recommended by people who take it.</b> The people who recommend Upward take it themselves and earn when they share it. Their terms are published, and so is the income disclosure.</li><?php else: ?><li><b>Recommended by people who take it.</b> Upward grows by word of mouth, from people who use it themselves.</li><?php endif; ?>
     <li><b>One standard, every country.</b> The same bottle and the same label, wherever you are.</li>
@@ -55,35 +96,54 @@ if ($story): ?>
   <p class="eyebrow">How a bottle gets made</p>
   <h2 class="h2">From the studies to your door, in four steps.</h2>
   <ol class="story-steps">
-    <li><b>The formula</b><span>Built around clinically studied ingredients, each chosen for one job, with the amounts printed on the label.</span></li>
+    <li><b>The formula</b><span>Built around clinically studied ingredients, each chosen for one job, and every one named on the label.</span></li>
     <li><b>The making</b><span>Made in cGMP facilities, with every amount verified against the formula before a label is printed.</span></li>
     <li><b>The label</b><span>The printed label is transcribed to the product page: every ingredient, the amount per serving, the directions and the warnings.</span></li>
     <li><b>The reports</b><span>Independent batch reports go on the <a href="/m/quality.php">Quality page</a> as each is released.</span></li>
   </ol>
 </div></section>
 
+<section class="story-band" id="living-upward"><div class="wrap">
+  <p class="eyebrow">Living upward</p>
+  <h2 class="h2">Upward is a direction. It comes down to three habits.</h2>
+  <div class="story-cols story-habits">
+    <div class="story-col"><span class="story-num" aria-hidden="true">1</span><h3>Know your one thing</h3><p>Pick the concern you want to work on first. Sixty seconds on the quiz finds the bottle built for it.</p><a class="sd-link" href="/m/quiz.php">Find your bottle <span aria-hidden="true">&rarr;</span></a></div>
+    <div class="story-col"><span class="story-num" aria-hidden="true">2</span><h3>Do one thing a day</h3><p>Take it the way the label says, at the same time each day, beside the coffee maker or the toothbrush. Small enough that you are still doing it in a month.</p><a class="sd-link" href="/m/shop.php">See the line <span aria-hidden="true">&rarr;</span></a></div>
+    <div class="story-col"><span class="story-num" aria-hidden="true">3</span><h3>Give it thirty days, alongside others</h3><p><?php if (function_exists('challenges_enabled') && challenges_enabled()): ?>Join the free 30-day challenge, check in each day and see how others are doing.<?php else: ?>Follow the label for a month and notice how you feel.<?php endif; ?><?= money_back_days() > 0 ? ' If the bottle is not for you, the '.(int)money_back_days().'-day guarantee covers it.' : '' ?></p><?php if (function_exists('challenges_enabled') && challenges_enabled()): ?><a class="sd-link" href="/m/challenge.php">Join the challenge <span aria-hidden="true">&rarr;</span></a><?php endif; ?></div>
+  </div>
+</div></section>
+
 <section><div class="wrap story-wrap">
   <p class="eyebrow">How we work</p>
   <h2 class="h2">Real people in Irving, Texas.</h2>
-  <p class="lead">Upward Biotechnology International has shipped since <?= (int)$__since ?><?= $__orders >= 100 ? ', more than '.number_format($__orders).' orders so far' : '' ?>. Support replies within one business day.</p>
-  <div class="mk-acts"><a class="btn" href="/m/quiz.php">Find your bottle in 60 seconds</a><a class="btn btn-out" href="/m/ingredients.php">Read every label</a></div>
+  <?php if ($__orders >= 100): /* the year and the count are read from the orders; a new shop says nothing until it has them */ ?><p class="lead">Upward Biotechnology International has shipped since <?= (int)$__since ?>, more than <?= number_format($__orders) ?> orders so far.</p><?php endif; ?>
+  <p class="lead"><?= esc(company_setting('legal_name', 'Upward Biotechnology International')) ?>, <?= esc(company_setting('address', '391 E. Las Colinas Blvd, Irving, TX 75039')) ?>: the address printed on every label.<?php if (company_setting('support_email', '') !== ''): ?> Write to <a href="mailto:<?= esc(company_setting('support_email', '')) ?>"><?= esc(company_setting('support_email', '')) ?></a> and a person replies within one business day.<?php else: ?> Support replies within one business day.<?php endif; ?></p>
 </div></section>
-
-<?php if ($__founder): ?>
-<section><div class="wrap story-wrap">
-  <p class="eyebrow">A note from the founder</p>
-  <h2 class="h2"><?= esc($__founder['title']) ?></h2>
-  <div class="legal-body story-note"><?= $__founder['body_html'] /* sanitised on save */ ?></div>
-</div></section>
-<?php endif; ?>
 
 <section class="stars-band"><div class="wrap" style="text-align:center">
   <p class="sub">The promise</p><h2 class="h2">Feel the lift, or get your money back.</h2>
-  <p class="lead" style="margin:10px auto 0;max-width:38rem"><?= money_back_days() > 0 ? 'Take any product for up to '.(int)money_back_days().' days. If it is not right for you, tell us and we refund the product.' : 'If a product is not right for you, tell us.' ?> No subscription is required to buy, and the ones you choose can be paused or cancelled from your account.</p>
-  <div class="mk-acts" style="margin-top:32px"><a class="btn" href="/m/shop.php">Shop the line</a><?php if (function_exists('mlm_shown') && mlm_shown()): ?><a class="btn btn-out" href="/m/brand-partners.php">Become a Brand Partner</a><?php endif; ?></div>
+  <p class="lead" style="margin:10px auto 0;max-width:38rem"><?= money_back_days() > 0 ? 'Every bottle carries the '.(int)money_back_days().'-day money-back guarantee. If it is not right for you, tell us and we refund the product.' : 'If a product is not right for you, tell us.' ?> You never have to subscribe, and if you do, you can pause or cancel from your account.</p>
+  <div class="mk-acts" style="margin-top:32px"><a class="btn" href="/m/quiz.php">Find your bottle in 60 seconds</a><a class="btn btn-out" href="/m/shop.php">Shop the line</a><a class="btn btn-out" href="/m/standard.php#labels">Read every label</a><?php if (function_exists('mlm_shown') && mlm_shown()): ?><a class="btn btn-out" href="/m/brand-partners.php">Become a Brand Partner</a><?php endif; ?></div>
 </div></section>
 <?php endif; ?>
 <style>
+.story-lead2{margin-top:10px;font-size:1.02rem;opacity:.9}
+.story-dare{margin:16px 0 0;font-weight:600}.story-dare a{color:inherit;text-decoration:underline;text-underline-offset:4px}
+.story-facts{background:var(--ink);color:#f3ebdc;padding:16px 0}
+.story-facts ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 26px;font-size:.92rem;font-weight:600;line-height:1.35}
+.story-facts li{position:relative}.story-facts li+li::before{content:"";position:absolute;left:-14px;top:50%;width:4px;height:4px;border-radius:50%;background:var(--gold);transform:translateY(-50%)}
+@media(max-width:640px){.story-facts ul{justify-content:flex-start;gap:6px 22px}}
+.story-kicker{font-size:1.25rem;line-height:1.45;color:var(--ink);margin:0 0 14px;font-weight:500}
+.story-num{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--ink);color:#fff;font-weight:700;font-size:.95rem;margin-bottom:12px}
+.story-habits .sd-link{display:inline-block;margin-top:10px}
+.story-founder-sec{padding:72px 0}
+.story-founder{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:56px;align-items:center}
+.story-founder-pic{background:var(--tile);border-radius:24px;overflow:hidden;padding:28px 28px 0;display:flex;align-items:flex-end;justify-content:center}
+.story-founder-pic img{display:block;width:100%;max-width:420px;height:auto}
+.story-role{font-family:var(--mono);font-size:.82rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-d);margin:-4px 0 16px}
+.story-founder-copy .lead{max-width:60ch;margin:0 0 14px}
+.story-wrap .lead a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:880px){.story-founder{grid-template-columns:1fr;gap:28px}.story-founder-pic{max-width:420px;margin:0 auto}.story-founder-sec{padding:48px 0}}
 .story-values{counter-reset:v;list-style:none;margin:0;padding:0;display:grid;gap:14px}
 .story-values li{position:relative;padding:16px 18px 16px 62px;background:var(--paper);border:1px solid var(--line);border-radius:14px;line-height:1.55;color:var(--muted)}
 .story-values li b{display:block;color:var(--ink);font-family:var(--font-display);font-weight:600;font-size:1.15rem;margin-bottom:3px}

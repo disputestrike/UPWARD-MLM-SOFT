@@ -1201,3 +1201,8 @@ dialog.zoomx::backdrop{background:rgba(28,26,22,.84)}
 .pd-guar{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;font-size:.92rem;line-height:1.45;color:var(--ink,#1c1a16)}
 .pd-guar svg{flex:0 0 auto;margin-top:1px;color:var(--gold,#b8862b)}
 .pd-guar a{white-space:nowrap}
+
+/* 28. The home hero shows all nine bottles, four on the table and five on the shelf behind (owner, 2026-12-02). On a
+   very wide screen the picture is scaled to the width, which would crop the shelf row's caps at the top, so the hero
+   grows with the width there and the whole line stays in view. */
+@media(min-width:1800px){.sd-hero:not(#_){min-height:45vw}}

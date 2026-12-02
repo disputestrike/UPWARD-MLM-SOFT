@@ -1,7 +1,8 @@
-"""Compose the home hero: a soft studio set (linen wall, window light, pale oak table) with the real bottles standing on it.
+"""Compose the home hero: a soft studio set (linen wall, window light, pale oak table and shelf) with all nine real bottles:
+four on the table, five on the shelf behind them.
 Every label is the real product photo; only the set is drawn.
 Usage: python tools/cut_bottles.py m/assets/products <cutdir>; CUT_DIR=<cutdir> python tools/compose_hero_group.py <out.jpg>
-(writes <out>.webp; then save it as m/assets/products/hero-group.webp and a phone crop as hero-group-phone.webp)."""
+(writes <out>.webp and <out>-phone.webp; save them as m/assets/products/hero-group.webp and hero-group-phone.webp)."""
 import numpy as np, os, sys
 from PIL import Image, ImageFilter, ImageDraw
 from scipy import ndimage as ndi
@@ -69,17 +70,58 @@ img = np.zeros((H, W, 3)); img[:TABLE_Y] = wall[:TABLE_Y]; img[TABLE_Y:] = col
 img[:TABLE_Y] = ndi.gaussian_filter(img[:TABLE_Y], (1.2, 1.2, 0))
 canvas = Image.fromarray(np.clip(img, 0, 255).astype('uint8')).convert('RGBA')
 
-# ---- the bottles: (slug, centre x, base y, height)
-group = [('cardioflow', 2140, 1118, 520), ('glucosemax', 1520, 1112, 530),
-         ('pressbalance', 1830, 1178, 600), ('cellifeiq', 1240, 1186, 610)]
-group.sort(key=lambda g: g[2])     # far first
-for slug, cx, by, hgt in group:
+# ---- the shelf: a floating oak plank on the wall, behind and above the table row, so all nine labels can be read
+SHELF_Y, SHELF_X0, SHELF_X1, SHELF_T = 668, 1085, 2338, 26      # top surface y, left, right, thickness
+
+def darken(canvas, mask, strength, tint=(0.55, 0.58, 0.62)):
+    arr = np.asarray(canvas).astype(float)
+    arr[..., :3] *= (1 - (np.asarray(mask).astype(float) / 255.0 * strength)[..., None] * np.array(tint))
+    return Image.fromarray(np.clip(arr, 0, 255).astype('uint8'), 'RGBA')
+
+def bottle(slug, hgt):
     b = Image.open(os.path.join(os.environ.get('CUT_DIR', os.path.join(HERE, 'cut')), slug + '.png'))
-    s = hgt / b.height; bw = int(b.width * s)
+    bw = int(b.width * hgt / b.height)
     b = b.resize((bw, hgt), Image.LANCZOS)
     # warm the studio light slightly so the glass sits in this room
-    arr = np.asarray(b).astype(float); arr[..., 0] *= 1.0; arr[..., 1] *= 0.985; arr[..., 2] *= 0.95
-    b = Image.fromarray(np.clip(arr, 0, 255).astype('uint8'), 'RGBA')
+    arr = np.asarray(b).astype(float); arr[..., 1] *= 0.985; arr[..., 2] *= 0.95
+    return Image.fromarray(np.clip(arr, 0, 255).astype('uint8'), 'RGBA'), bw
+
+# the plank's shadow on the wall (light from the upper left: it falls down and to the right)
+sh = Image.new('L', (W, H), 0); ds = ImageDraw.Draw(sh)
+ds.rectangle([SHELF_X0 + 26, SHELF_Y + SHELF_T - 6, SHELF_X1 + 46, SHELF_Y + SHELF_T + 64], fill=150)
+canvas = darken(canvas, sh.filter(ImageFilter.GaussianBlur(28)), 0.42)
+# the plank: pale oak front face, a lit top edge, a darker underside line, fine grain
+pw = SHELF_X1 - SHELF_X0
+face = lerp(np.array([214, 188, 148.]), np.array([192, 162, 120.]), np.linspace(0, 1, SHELF_T)[:, None, None] ** 0.9)
+face = np.broadcast_to(face, (SHELF_T, pw, 3)).copy()
+pg = ndi.gaussian_filter(rng.normal(0, 1, (SHELF_T, pw)), (0.5, 22))
+face += pg[..., None] * 5.0
+face[:3] = np.array([236, 216, 180.])            # lit top edge
+face[-2:] *= 0.86                                # underside
+plank = Image.fromarray(np.clip(face, 0, 255).astype('uint8')).convert('RGBA')
+canvas.alpha_composite(plank, (SHELF_X0, SHELF_Y))
+
+# ---- the bottles: (slug, centre x, base y, height). Five stand on the shelf, four on the table in front.
+shelf = [('primemax', 1183, SHELF_Y, 332), ('urobalance', 1446, SHELF_Y, 332), ('thrive', 1710, SHELF_Y, 332),
+         ('onfire', 1974, SHELF_Y, 332), ('maxdetox', 2238, SHELF_Y, 332)]
+table = [('cellifeiq', 1222, 1244, 536), ('pressbalance', 1546, 1236, 524),
+         ('cardioflow', 1868, 1236, 524), ('glucosemax', 2192, 1244, 536)]
+
+for slug, cx, by, hgt in shelf:
+    b, bw = bottle(slug, hgt)
+    x0 = int(cx - bw / 2); y0 = int(by - hgt)
+    # its shadow on the wall behind: the bottle's own outline, shifted down-right and softened
+    wall_sh = Image.new('L', (W, H), 0)
+    wall_sh.paste(b.getchannel('A').point(lambda v: int(v * 0.55)), (x0 + 44, y0 + 16))
+    canvas = darken(canvas, wall_sh.filter(ImageFilter.GaussianBlur(24)), 0.34)
+    # contact shadow on the plank
+    cs = Image.new('L', (W, H), 0); dc = ImageDraw.Draw(cs)
+    dc.ellipse([x0 + bw * 0.06, by - 5, x0 + bw * 1.10, by + 5], fill=200)
+    canvas = darken(canvas, cs.filter(ImageFilter.GaussianBlur(4)), 0.5)
+    canvas.alpha_composite(b, (x0, y0))
+
+for slug, cx, by, hgt in sorted(table, key=lambda g: g[2]):     # far first
+    b, bw = bottle(slug, hgt)
     x0 = int(cx - bw / 2); y0 = int(by - hgt)
     # cast shadow: soft, stretched back and to the right (window light from the upper left)
     sh = Image.new('L', (W, H), 0); ds = ImageDraw.Draw(sh)
@@ -89,10 +131,8 @@ for slug, cx, by, hgt in group:
     cs = Image.new('L', (W, H), 0); dc = ImageDraw.Draw(cs)
     dc.ellipse([x0 + bw * 0.04, by - 10, x0 + bw * 0.96, by + 9], fill=210)
     cs = cs.filter(ImageFilter.GaussianBlur(6))
-    shadow = np.maximum(np.asarray(sh).astype(float) * 0.55, np.asarray(cs).astype(float) * 0.62) / 255.0
-    base_arr = np.asarray(canvas).astype(float)
-    base_arr[..., :3] *= (1 - shadow[..., None] * np.array([0.55, 0.58, 0.62]))
-    canvas = Image.fromarray(np.clip(base_arr, 0, 255).astype('uint8'), 'RGBA')
+    shadow = Image.fromarray(np.maximum(np.asarray(sh).astype(float) * 0.55, np.asarray(cs).astype(float) * 0.62).astype('uint8'))
+    canvas = darken(canvas, shadow, 1.0)
     # faint reflection of the base on the oak
     refl = b.transpose(Image.FLIP_TOP_BOTTOM).crop((0, 0, bw, int(hgt * 0.12)))
     ra = np.asarray(refl).astype(float); fade = np.linspace(0.10, 0, ra.shape[0])[:, None]
@@ -111,3 +151,7 @@ dest = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'hero-group.jpg'
 out.save(dest.replace('.jpg', '.webp'), 'WEBP', quality=84, method=6)
 out.resize((W // 2, H // 2), Image.LANCZOS).save(os.path.join(HERE, 'preview.png'))
 print('saved', dest.replace('.jpg', '.webp'), os.path.getsize(dest.replace('.jpg', '.webp')))
+# the phone and tablet picture: the nine bottles alone, cropped from the same render (1072 x 776)
+phone = out.crop((1046, 300, 2386, 1270)).resize((1072, 776), Image.LANCZOS)
+phone.save(dest.replace('.jpg', '-phone.webp'), 'WEBP', quality=84, method=6)
+print('saved', dest.replace('.jpg', '-phone.webp'), os.path.getsize(dest.replace('.jpg', '-phone.webp')))

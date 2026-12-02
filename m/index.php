@@ -57,7 +57,7 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
    claim and picture comes from the catalogue, the labels and the records. */
 $scenes = [];
 $__group = __DIR__.'/assets/products/hero-group.webp';
-if (is_file($__group)) $scenes[] = ['/m/assets/products/hero-group.webp?v='.(int)@filemtime($__group), 'All nine Upward bottles together: four on an oak table and five on the shelf behind them'];
+if (is_file($__group)) $scenes[] = ['/m/assets/products/hero-group.webp?v='.(int)@filemtime($__group), 'CellifeIQ, PressBalance, CardioFlow and GlucoseMax on an oak table, with PrimeMax and UroBalance on the shelf behind them'];
 if (!$scenes) foreach (glob(__DIR__.'/assets/people/hero-*.webp') ?: [] as $f) $scenes[] = ['/m/assets/people/'.basename($f).'?v='.(int)@filemtime($f), 'Upward in daily life'];
 if (!$scenes) foreach (['home-hero' => 'A woman in her kitchen in the morning', 'story-hero' => 'Two friends talking over coffee at a kitchen table', 'challenge' => 'A group walking together in the morning', 'partners' => 'A woman on a call at a cafe table'] as $slug => $alt) { $u = people_photo($slug); if ($u !== '') $scenes[] = [$u, $alt]; }
 if (!$scenes && $lineupArt !== '') $scenes[] = [$lineupArt, 'The Upward line'];

@@ -89,6 +89,10 @@ VALUES (990002,'OVERLAP-TEST-001','retail@example.test','Retail','Customer','0',
 preservation_exec($db, "INSERT INTO customer_registration
   (id,user_id,email,first_name,last_name,user_status,password,t_code)
 VALUES (990003,'OVERLAP-TEST-001','preferred@example.test','Preferred','Customer','0','do-not-copy','secret-pin')");
+/* a customer who already set a password on the new site: a modern hash, which must be left alone */
+$modernHash = password_hash('a-new-site-password', PASSWORD_DEFAULT);
+preservation_exec($db, "INSERT INTO guest_registration (id,user_id,email,first_name,last_name,user_status,password,t_code)
+VALUES (990010,'HASHED-TEST-001','newsite@example.test','New','Customer','0','".$db->real_escape_string($modernHash)."','')");
 preservation_exec($db, "INSERT INTO matrix_downline (id,down_id,income_id,level,leg) VALUES (990004,'DIST-TEST-001','SPONSOR-TEST',1,'left')");
 preservation_exec($db, "INSERT INTO level_income_binary (id,down_id,income_id,level,leg) VALUES (990005,'DIST-TEST-001','PARENT-TEST',1,'left')");
 preservation_exec($db, "INSERT INTO credit_debit (id,user_id,transaction_no,credit_amt,debit_amt,ttype,status) VALUES (990006,'DIST-TEST-001','TX-TEST-001',48.91,0,'Fast Start Bonus','1')");
@@ -130,6 +134,50 @@ $payload = (string)preservation_scalar($db, "SELECT payload_json FROM m_legacy_r
 preservation_check('passwords and transaction PINs are not duplicated', !str_contains($payload, 'do-not-copy') && !str_contains($payload, 'secret-pin') && !str_contains($payload, 'password') && !str_contains($payload, 't_code'));
 preservation_check('both import runs reconcile exactly', (int)preservation_scalar($db, "SELECT COUNT(*) FROM m_legacy_import_runs WHERE started_by='integration-test' AND status='reconciled'") >= 2);
 preservation_check('replayed source digest is deterministic', (int)preservation_scalar($db, "SELECT COUNT(DISTINCT source_digest) FROM m_legacy_import_runs WHERE started_by='integration-test' AND status='reconciled'") === 1);
+
+
+/* ---- the old system's passwords and transaction codes are gone once a run is reconciled (2026-12-02) ---- */
+preservation_check('old passwords and transaction codes are blanked in the old tables after a reconciled run',
+    (int)preservation_scalar($db, "SELECT COUNT(*) FROM user_registration WHERE id=990001 AND password='' AND t_code=''") === 1
+    && (int)preservation_scalar($db, "SELECT COUNT(*) FROM guest_registration WHERE id=990002 AND password='' AND t_code=''") === 1
+    && (int)preservation_scalar($db, "SELECT COUNT(*) FROM customer_registration WHERE id=990003 AND password='' AND t_code=''") === 1);
+preservation_check('a password a customer set on the new site (a modern hash) is left alone', preservation_scalar($db, 'SELECT password FROM guest_registration WHERE id=990010') === $modernHash);
+preservation_check('the old bank details are removed only when that is asked for', strpos((string)file_get_contents((string)$script), '--blank-bank-details') !== false && legacy_blank_old_secrets($db) === legacy_blank_old_secrets($db, false));
+
+/* ---- running the import again does not undo work done on the new site ---- */
+$distRef = legacy_person_ref('distributor', 'DIST-TEST-001');
+preservation_exec($db, "UPDATE m_people SET canonical_email='corrected@example.test',email_sha256='".hash('sha256', 'corrected@example.test')."',display_name='Corrected Name',status='inactive',commission_eligible=0 WHERE person_ref='{$distRef}'");
+preservation_exec($db, "UPDATE m_sponsor_relationships SET sponsor_id='NEW-SPONSOR-TEST',relationship_status='inactive' WHERE member_id='DIST-TEST-001'");
+preservation_exec($db, "UPDATE m_binary_positions SET parent_id='NEW-PARENT-TEST',leg='R' WHERE member_id='DIST-TEST-001'");
+/* what a move on the new site does to the team paths (m/inc/network.php): the old paths go, new ones carry an "mcr:" id */
+preservation_exec($db, "DELETE FROM m_sponsor_closure WHERE source_row_id='matrix_downline:990004' OR source_row_id LIKE 'mcr:LPTEST:%'");
+preservation_exec($db, "DELETE FROM m_binary_closure WHERE source_row_id='level_income_binary:990005' OR source_row_id LIKE 'mcr:LPTEST:%'");
+preservation_exec($db, "INSERT INTO m_sponsor_closure (source_row_id,member_id,ancestor_id,depth,legacy_leg,source_record_sha256) VALUES ('mcr:LPTEST:s:1','DIST-TEST-001','NEW-SPONSOR-TEST',1,'','".hash('sha256', 'lptest')."')");
+preservation_exec($db, "INSERT INTO m_binary_closure (source_row_id,member_id,ancestor_id,leg,depth,source_record_sha256) VALUES ('mcr:LPTEST:b:1','DIST-TEST-001','NEW-PARENT-TEST','R',1,'".hash('sha256', 'lptest')."')");
+passthru($command, $thirdExit);
+$person = $db->query("SELECT canonical_email,display_name,status,CAST(commission_eligible AS CHAR) eligible FROM m_people WHERE person_ref='{$distRef}'")->fetch_assoc();
+preservation_check('a third run still reconciles', $thirdExit === 0 && (int)preservation_scalar($db, "SELECT COUNT(*) FROM m_legacy_import_runs WHERE started_by='integration-test' AND status='reconciled'") >= 3);
+preservation_check('an email, a name and a status corrected on the new site survive the run', $person === ['canonical_email' => 'corrected@example.test', 'display_name' => 'Corrected Name', 'status' => 'inactive', 'eligible' => '0']);
+preservation_check('a sponsor changed on the new site survives the run', preservation_scalar($db, "SELECT CONCAT(sponsor_id,':',relationship_status) FROM m_sponsor_relationships WHERE member_id='DIST-TEST-001'") === 'NEW-SPONSOR-TEST:inactive');
+preservation_check('a tree position changed on the new site survives the run', preservation_scalar($db, "SELECT CONCAT(parent_id,':',leg) FROM m_binary_positions WHERE member_id='DIST-TEST-001'") === 'NEW-PARENT-TEST:R');
+preservation_check('the old team paths of a moved member are not put back, and the new ones stay',
+    (int)preservation_scalar($db, "SELECT COUNT(*) FROM m_sponsor_closure WHERE source_row_id='matrix_downline:990004'") === 0
+    && (int)preservation_scalar($db, "SELECT COUNT(*) FROM m_binary_closure WHERE source_row_id='level_income_binary:990005'") === 0
+    && (int)preservation_scalar($db, "SELECT COUNT(*) FROM m_sponsor_closure WHERE source_row_id='mcr:LPTEST:s:1'") === 1
+    && (int)preservation_scalar($db, "SELECT COUNT(*) FROM m_binary_closure WHERE source_row_id='mcr:LPTEST:b:1'") === 1);
+
+/* ---- a newer export of the old system still flows through: the old record itself changed ---- */
+preservation_exec($db, "UPDATE user_registration SET email='newer-export@example.test',password='old-again',t_code='pin-again' WHERE id=990001");
+passthru($command, $fourthExit);
+preservation_check('when the old system\'s own record changes, the person follows it', $fourthExit === 0 && preservation_scalar($db, "SELECT canonical_email FROM m_people WHERE person_ref='{$distRef}'") === 'newer-export@example.test');
+preservation_check('and the secrets that came with the newer export are blanked again', (int)preservation_scalar($db, "SELECT COUNT(*) FROM user_registration WHERE id=990001 AND password='' AND t_code=''") === 1);
+
+/* ---- blanking on its own, for a database imported before this step existed ---- */
+preservation_exec($db, "UPDATE user_registration SET password='left-behind',t_code='left-behind' WHERE id=990001");
+passthru(escapeshellarg(PHP_BINARY).' '.escapeshellarg((string)$script).' --blank-old-secrets', $blankExit);
+preservation_check('--blank-old-secrets removes them without importing again', $blankExit === 0 && (int)preservation_scalar($db, "SELECT COUNT(*) FROM user_registration WHERE id=990001 AND password='' AND t_code=''") === 1);
+preservation_exec($db, "DELETE FROM m_sponsor_closure WHERE source_row_id LIKE 'mcr:LPTEST:%'");
+preservation_exec($db, "DELETE FROM m_binary_closure WHERE source_row_id LIKE 'mcr:LPTEST:%'");
 
 echo $failures === 0 ? "\nLEGACY PRESERVATION INTEGRATION PASS\n" : "\n{$failures} LEGACY PRESERVATION FAILURE(S)\n";
 exit($failures === 0 ? 0 : 1);

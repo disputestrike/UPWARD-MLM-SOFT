@@ -58,25 +58,18 @@ $buyerPersonRef = $businessPerson ? (string)$businessPerson['person_ref'] : '';
 $addr = $cu ? address_default($cu['user_id'] ?? '', $cu['email'] ?? '') : null;
 $err = ''; $notice = '';
 
-/* Country: prices, currency and payment methods follow the shopper's country. Choosing a
-   different country here re-prices the bag before anything is charged. */
-$countries = countries_all(true);
+/* Country: prices, currency and payment methods follow the shopper's country, which the site works out from where
+   they are (or, for a signed-in Brand Partner, from their profile). It is shown on this page and never chosen here
+   (owner, 2026-12-02): the United States pays in dollars, Nigeria in naira, and the two are never mixed. */
 $shopCountry = country_current();
 $pickupOptions = function_exists('stockist_pickup_options') ? (array)stockist_pickup_options((string)$shopCountry['country_code']) : [];
 
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 $post = $isPost;
 if ($post && csrf_ok($_POST['csrf'] ?? '')) {
-  $postedCountry = strtoupper(trim((string)($_POST['country'] ?? '')));
-  if ($postedCountry !== '' && $postedCountry !== (string)$shopCountry['country_code'] && isset($countries[$postedCountry])) {
-    country_set_current($postedCountry);
-    $shopCountry = country_current();
-    $pickupOptions = function_exists('stockist_pickup_options') ? (array)stockist_pickup_options((string)$shopCountry['country_code']) : [];
-    $notice = 'Prices are now shown for '.$shopCountry['name'].'. Check your total and payment method, then place your order.';
-    $post = false;   /* re-price only; nothing is ordered on a country change */
-  } elseif (($_POST['act'] ?? '') === 'country') {
-    $post = false;
-  }
+  /* a posted country is ignored: this page cannot change it. act=country only means "price the order again" (the page
+     asks for that when the state, ZIP, city or pickup choice changes); nothing is ordered. */
+  if (($_POST['act'] ?? '') === 'country') $post = false;
 }
 $countryCode = (string)$shopCountry['country_code'];
 $states = checkout_states_for($countryCode);
@@ -227,6 +220,7 @@ if ($post) {
       $__payOne = ' Pay one of them and upload your proof, or choose another way to pay.';
       $failures = [
         'bank_account_missing'=>'Bank transfer is not available for this country yet. Choose another way to pay.',
+        'bank_transfer_country_unsupported'=>'Bank transfer is not available for this country. Choose another way to pay.',
         'earnings_balance_insufficient'=>'Your earnings balance changed. Review the amount and try again.',
         'too_many_open_reservations'=>'You already have two bank-transfer orders waiting for payment.'.$__payOne.$__lapse,
         'too_many_open_reservations_phone'=>'Two bank-transfer orders with this phone number are already waiting for payment.'.$__payOne.$__lapse,
@@ -324,10 +318,7 @@ require_once __DIR__.'/inc/header.php';
         <h3>Delivery</h3>
         <?php if ($addr): ?><p style="font-size:.84rem;color:var(--forest);margin:-.3rem 0 .8rem">&#10003; Prefilled from your saved address &mdash; <a href="/m/addresses.php" style="color:var(--forest);font-weight:600;text-decoration:underline">change</a>.</p><?php endif; ?>
         <div class="field"><label>Country</label>
-          <select name="country" id="co-country" autocomplete="country">
-            <?php foreach ($countries as $c): ?><option value="<?= esc($c['country_code']) ?>"<?= $c['country_code'] === $countryCode ? ' selected' : '' ?>><?= esc($c['name']) ?> (<?= esc($c['currency']) ?>)</option><?php endforeach; ?>
-          </select>
-          <noscript><button class="btn btn-out" type="submit" name="act" value="country" style="margin-top:.4rem">Update prices for this country</button></noscript>
+          <p id="co-country" data-country="<?= esc($countryCode) ?>" style="margin:0;padding:.7rem .9rem;border:1px solid var(--line);border-radius:10px;background:var(--bone,#f6f1e7);color:var(--ink);font-weight:600"><?= esc((string)$shopCountry['name']) ?></p>
         </div>
         <div class="field-row">
           <div class="field"><label>First name<?= $req ?></label><input name="fname" autocomplete="given-name" maxlength="90" value="<?= esc($val('fname', (string)($cu['first_name'] ?? ''))) ?>" required></div>
@@ -432,10 +423,6 @@ require_once __DIR__.'/inc/header.php';
 (function(){
   var f=document.getElementById('checkout-form');if(!f)return;
   var each=function(list,fn){Array.prototype.forEach.call(list,fn);};
-
-  /* A new country re-prices the whole page (nothing is ordered). */
-  var s=document.getElementById('co-country');
-  if(s)s.addEventListener('change',function(){var a=document.createElement('input');a.type='hidden';a.name='act';a.value='country';f.appendChild(a);f.noValidate=true;f.submit();});
 
   /* One quote for everything. When the state, ZIP, city or pickup choice changes, the server prices the order again
      (nothing is ordered) and every figure on the page is replaced from that one reply: the order summary, the amount

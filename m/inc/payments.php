@@ -89,6 +89,18 @@ function checkout_states_for(string $countryCode): array {
     'Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara'];
 }
 
+/* ---- One payment route per launch country ------------------------------------------------
+   The United States and Nigeria are kept completely apart (owner, 2026-12-02): a US order is paid in dollars through
+   PayPal and nothing else; a Nigerian order is paid in naira through Paystack, bank transfer or (for a Brand Partner)
+   their earnings, and never through PayPal. The rule is by country, on top of the currency rules, so a wrong tick in
+   Admin > Payment settings cannot cross the two. A country not listed here keeps the currency rules alone.
+   Checked where the methods are listed (payment_methods_for) and again where each payment starts. */
+function payment_method_allowed_in(string $method, string $countryCode): bool {
+  static $routes = ['US' => ['paypal'], 'NG' => ['paystack', 'bank_transfer', 'earnings']];
+  $countryCode = strtoupper(trim($countryCode));
+  return !isset($routes[$countryCode]) || in_array($method, $routes[$countryCode], true);
+}
+
 /* ---- Payment methods offered at checkout ------------------------------------------------
    $country is the order country (an m_countries row); its currency is the order currency.
    Returns the methods that can take this order right now, in display order. */
@@ -110,7 +122,7 @@ function payment_methods_for(array $country, float $total, bool $isPartner): arr
   if ($isPartner && earnings_checkout_enabled()) {
     $methods[] = ['method'=>'earnings','label'=>'Pay from my earnings','description'=>'Use your available Brand Partner earnings balance for all or part of this order.','currency'=>$currency];
   }
-  return $methods;
+  return array_values(array_filter($methods, static fn(array $m): bool => payment_method_allowed_in((string)$m['method'], $countryCode)));
 }
 
 /* ---- Launch checklist: getting paid -----------------------------------------------------------

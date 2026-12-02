@@ -84,6 +84,11 @@ geo_check('the scheduled job reports the list as current once loaded', (bool)arr
 $footer = (string)file_get_contents(__DIR__.'/../m/inc/footer.php');
 $header = (string)file_get_contents(__DIR__.'/../m/inc/header.php');
 geo_check('no page offers a currency or country picker; prices follow the visitor', strpos($footer, 'shop_country') === false && strpos($footer, 'Prices for') === false && strpos($header, 'shop_country') === false);
+$checkoutSrc = (string)file_get_contents(__DIR__.'/../m/checkout.php'); $cartSrc = (string)file_get_contents(__DIR__.'/../m/cart.php'); $subSrc = (string)file_get_contents(__DIR__.'/../m/subscription.php');
+geo_check('checkout, the bag and the Smartship form offer no country or currency choice either (owner, 2026-12-02)', strpos($checkoutSrc, '<select name="country"') === false && strpos($checkoutSrc, 'country_set_current(') === false
+    && strpos($cartSrc, "'Prices in'") === false && strpos($cartSrc, 'Prices in <?=') === false && strpos($subSrc, 'name="country_code"') === false && strpos($subSrc, "\$_POST['country_code']") === false);
+$countriesSrc = (string)file_get_contents(__DIR__.'/../m/inc/countries.php');
+geo_check('an unknown location is not remembered for the whole visit: the next page looks again', strpos($countriesSrc, "if (\$code !== '' && session_status() === PHP_SESSION_ACTIVE) \$_SESSION['m_geo_country'] = \$code;") !== false);
 geo_check('the footer credits DB-IP only while its list is loaded', strpos($footer, 'IP geolocation by DB-IP') !== false && strpos($footer, 'geoip_loaded()') !== false);
 $webTree = '';
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../m', FilesystemIterator::SKIP_DOTS)) as $f) if ($f->isFile() && strtolower($f->getExtension()) === 'php') $webTree .= (string)file_get_contents($f->getPathname());

@@ -87,6 +87,7 @@ $groups = [
         launch_row_shop_open(),
         launch_row_checkout_open(),
         launch_row_site_address(),
+        launch_row_visitor_location(),
         ['APP_SECRET (32 characters or more)', strlen((string)(getenv('APP_SECRET') ?: '')) >= 32, 'Signs receipt links, proof links and codes.'],
         launch_row_approvers(),
         launch_row_uploads(),

@@ -65,7 +65,6 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
       <?php if (!empty($t['shipping_estimated'])): ?><p style="font-size:.78rem;color:var(--gray);margin:-.2rem 0 .5rem">Delivery is priced from your address at checkout.</p><?php endif; ?>
       <?php if((float)$t['tax']>0): ?><div class="line"><span><?= esc($t['tax_label']) ?><?= $t['tax_label']==='VAT' ? ' ('.esc(rtrim(rtrim(number_format((float)$t['vat_rate'],3),'0'),'.')).'%)' : '' ?></span><b><?= $m($t['tax']) ?></b></div><?php endif; ?>
       <div class="tot"><span>Total</span><span><?= $m($grand) ?></span></div>
-      <p style="font-size:.76rem;color:var(--gray);margin:.4rem 0 0;text-align:right">Prices in <?= esc($country['name'].' · '.$currency) ?></p>
       <?php if (money_back_line() !== ''): ?><p style="font-size:.84rem;color:var(--forest-d);font-weight:600;margin:.7rem 0 0;text-align:right"><?= esc(money_back_line()) ?></p><?php endif; ?>
       <a class="btn btn-teal" style="width:100%;justify-content:center;margin-top:1.1rem" href="/m/checkout.php">Checkout</a>
       <a class="btn btn-out" style="width:100%;justify-content:center;margin-top:.5rem" href="/m/shop.php">Continue shopping</a>

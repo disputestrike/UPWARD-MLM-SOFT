@@ -271,6 +271,9 @@ function paystack_checkout_start(array $totals, array $customer, string $currenc
     if (!paystack_ready()) return ['ok'=>false, 'code'=>'paystack_unavailable'];
     $currency = strtoupper(trim($currency));
     if (!in_array($currency, paystack_currencies(), true)) return ['ok'=>false, 'code'=>'paystack_currency_unsupported'];
+    /* one payment route per launch country (payment_method_allowed_in): a US order never goes to Paystack */
+    $orderCountry = (string)($totals['country_code'] ?? '');
+    if ($orderCountry !== '' && function_exists('payment_method_allowed_in') && !payment_method_allowed_in('paystack', $orderCountry)) return ['ok'=>false, 'code'=>'paystack_country_unsupported'];
     $callback = paystack_callback_url();
     if ($callback === '') return ['ok'=>false, 'code'=>'paystack_callback_unavailable'];
     $options = $earnings ? ['earnings'=>$earnings] : [];

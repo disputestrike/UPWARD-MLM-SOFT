@@ -39,7 +39,7 @@ if ($db && $_SERVER['REQUEST_METHOD'] === 'POST') {
         'name' => trim((string)($_POST['name'] ?? $actor['name'] ?? '')),
         'phone' => trim((string)($_POST['phone'] ?? '')),
         'address' => trim((string)($_POST['address'] ?? '')),
-        'country_code' => strtoupper((string)($_POST['country_code'] ?? '')),
+        'country_code' => (string)(country_current()['country_code'] ?? ''),   /* the visitor's own country; it is not chosen on this page */
       ];
       $result = smartship_create($db, $actor, $lines, (string)($_POST['payment_method'] ?? 'paystack'), (string)($_POST['next_run_at'] ?? ''), $profile);
     } elseif ($action === 'skip') {
@@ -81,7 +81,6 @@ if ($db) {
   }
 }
 $products = array_values(array_filter(products(" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_name"), static function($p) { return !product_is_pack($p) && smartship_eligible($p); }));   /* packs and short-program bottles are one-time only */
-$countries = countries_all(true);
 $country = country_current();
 $channel = $actor['owner_kind'] === 'partner' ? 'member_smartship' : 'customer_smartship';
 $discount = pricing_discount_percent($channel);
@@ -124,9 +123,7 @@ require_once __DIR__.'/inc/header.php';
           </select>
         </label>
         <label>Country
-          <select name="country_code" style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px">
-            <?php foreach ($countries as $c): ?><option value="<?= esc($c['country_code']) ?>"<?= $c['country_code']===$country['country_code']?' selected':'' ?>><?= esc($c['name'].' ('.$c['currency'].')') ?></option><?php endforeach; ?>
-          </select>
+          <span style="display:block;width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px;background:var(--bone,#f6f1e7);font-weight:600"><?= esc((string)$country['name']) ?></span>
         </label>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.6rem;margin-top:.6rem">

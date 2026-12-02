@@ -133,9 +133,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$ok) { $error = $message; $message = ''; }
             }
         } elseif ($act === 'queue') {
-            $tag = date('Ymd-His').'-'.substr(hash('sha256', $form['subject'].$form['body']), 0, 8);
-            $queued = 0; $notQueued = 0;
+            /* The batch is named from the message alone, never from the clock. Pressing Queue again for the same message
+               (a double click, a retry after a slow page, "to be sure") queues nobody a second time, and a partner who is
+               already queued keeps the link they were sent: a new link, which would cancel the earlier one, is issued
+               only for someone who is about to be queued (readiness check 2026-12-02). */
+            $tag = substr(hash('sha256', $form['subject']."\0".$form['body']), 0, 16);
+            $already = [];
+            $had = $db->prepare("SELECT dedupe_key FROM m_email_queue WHERE flow='partner_notice' AND dedupe_key LIKE ?");
+            if ($had) { $like = 'pn:'.$tag.':%'; $had->bind_param('s', $like); $had->execute(); $hr = $had->get_result(); while ($hr && ($h = $hr->fetch_row())) $already[(string)$h[0]] = true; }
+            $queued = 0; $notQueued = 0; $alreadyQueued = 0;
             foreach ($audience['rows'] as $r) {
+                if (isset($already['pn:'.$tag.':'.$r['id']])) { $alreadyQueued++; continue; }
                 $link = $base.'/m/business-login.php';
                 if (strpos($form['body'], '{setup_link}') !== false && !$r['setup']) {
                     $issued = business_claim_token_issue($db, (string)$r['person_ref'], 7 * 86400);
@@ -144,7 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 [$subject, $html] = $render($r, $link);
                 if (mail_enqueue($r['email'], (string)$r['name'], 'partner_notice', $subject, $html, 'pn:'.$tag.':'.$r['id'])) $queued++; else $notQueued++;
             }
-            $message = "Queued $queued emails".($notQueued ? " ($notQueued could not be queued)" : '').'. Use "Send the next batch now" to send them, or leave it to the scheduler (100 every 15 minutes).';
+            $message = "Queued $queued emails".($notQueued ? " ($notQueued could not be queued)" : '').($alreadyQueued ? ". $alreadyQueued partners already had this exact message queued or sent and were left alone" : '').'. Use "Send the next batch now" to send them, or leave it to the scheduler (100 every 15 minutes).';
             if ($operator !== '' && function_exists('log_error')) @log_error('partner_email_queued', $operator.' queued '.$queued.' ('.$tag.')');
         }
     }
@@ -186,7 +194,7 @@ if (!function_exists('mail_can_send') || !mail_can_send()) echo '<div class="aut
   <h2 class="adm-panel-h">2. What to say</h2>
   <form method="post" action="/m/admin/partner-email.php">
     <input type="hidden" name="csrf" value="<?= esc($csrf) ?>">
-    <input type="hidden" name="country" value="<?= esc($filters['country']) ?>"><input type="hidden" name="setup" value="<?= esc($filters['setup']) ?>"><?php if ($filters['one_per_address']): ?><input type="hidden" name="one_per_address" value="1"><?php endif; ?>
+    <input type="hidden" name="country" value="<?= esc($filters['country']) ?>"><input type="hidden" name="setup" value="<?= esc($filters['setup']) ?>"><input type="hidden" name="filters_set" value="1"><?php if ($filters['one_per_address']): ?><input type="hidden" name="one_per_address" value="1"><?php endif; ?>
     <label class="field"><span>Subject</span><input name="subject" value="<?= esc($form['subject']) ?>" required></label>
     <label class="field"><span>Message <span class="adm-muted">Plain text, or paste HTML. These fill in for each person: <code>{first_name}</code> <code>{member_id}</code> <code>{setup_link}</code> (their own link to set a password, valid 7 days; people already set up get the sign-in page instead). The Upward header, address and unsubscribe link are added.</span></span>
       <textarea name="body" rows="12" required><?= esc($form['body']) ?></textarea></label>

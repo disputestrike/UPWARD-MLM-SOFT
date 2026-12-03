@@ -36,7 +36,9 @@ la_check('with no proxy setting the socket address is used', client_ip() === '10
 putenv('TRUST_PROXY_HEADERS=1');
 la_check('behind Railway the LAST forwarded hop is the visitor (a client-supplied first value is ignored)', client_ip() === '203.0.113.7');
 putenv('TRUST_PROXY_HEADERS=cloudflare');
-la_check('behind Cloudflare the CF-Connecting-IP header is used', client_ip() === '198.51.100.3');
+la_check('a CF-Connecting-IP header from a request that did not come through Cloudflare is ignored (security review 2026-12-03)', client_ip() === '203.0.113.7');
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '1.2.3.4, 104.16.5.5';
+la_check('behind Cloudflare (the connecting hop is a Cloudflare edge address) the CF-Connecting-IP header is used', client_ip() === '198.51.100.3');
 $_SERVER['HTTP_X_FORWARDED_FOR'] = 'not-an-ip';
 putenv('TRUST_PROXY_HEADERS=1');
 la_check('a forwarded value that is not an address falls back to the socket', client_ip() === '10.0.0.9');

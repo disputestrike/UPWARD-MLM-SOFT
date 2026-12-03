@@ -18,11 +18,11 @@ define('HOSTNAME','localhost');
 
 //define database username name
 
-define('DB_USERNAME','kamlesh_lfi');
+define('DB_USERNAME','REMOVED-rotate-this-credential');
 
 //define database password
 
-define('DB_PASSWORD','Password@!@#$%');
+define('DB_PASSWORD','REMOVED-rotate-this-credential');
 
 //define database name
 

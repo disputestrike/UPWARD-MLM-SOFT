@@ -12,6 +12,9 @@ function addresses_db(){
 function addresses_for($uid, $email){
   $l = addresses_db(); if (!$l) return [];
   $uid = (string)$uid; $email = strtolower((string)$email); $rows = [];
+  /* addresses saved under an email belong to this account only once it has proved it owns that email (security
+     review 2026-12-03): otherwise anyone who registers with a shopper's address would see where they live */
+  if ($email !== '' && function_exists('customer_email_verified') && !customer_email_verified($email)) $email = '';
   $st = mysqli_prepare($l, "select * from m_addresses where (user_id<>'' and user_id=?) or (email<>'' and email=?) order by is_default desc, id desc");
   if (!$st) return [];
   mysqli_stmt_bind_param($st, 'ss', $uid, $email); mysqli_stmt_execute($st);

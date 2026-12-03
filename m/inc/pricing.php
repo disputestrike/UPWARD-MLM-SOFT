@@ -428,6 +428,9 @@ function pricing_identity_is_partner(string $email, string $userId = ''): bool
 }
 
 /* Record the session referral as this customer's owner (first touch: never overwritten). */
+/* How long a referral that has not led to a paid order keeps the customer (days). */
+if (!defined('CUSTOMER_SPONSOR_WINDOW_DAYS')) define('CUSTOMER_SPONSOR_WINDOW_DAYS', 30);
+
 function customer_sponsor_attach(string $email, string $userId = ''): void
 {
     $email = strtolower(trim($email));
@@ -439,8 +442,14 @@ function customer_sponsor_attach(string $email, string $userId = ''): void
     if (pricing_member_lookup($sponsor) === null) return;
     /* First touch per account too: an account that already has an owner keeps it. */
     if ($userId !== '' && ($existing = customer_sponsor_record('', $userId)) && strcasecmp((string)$existing['email'], $email) !== 0) return;
+    /* An email typed at checkout or on sign-up is not proof that the person behind it was referred: anyone can type
+       anyone's address. A claim that never led to a paid order lapses after the referral window, and the next referral
+       takes it (security review 2026-12-03). The assignments run in order, so first_touch_at is reset last. */
     $stmt = $db->prepare("INSERT INTO m_customer_sponsors (email,user_id,sponsor_member_id,source) VALUES (?,?,?,'referral_link')
-        ON DUPLICATE KEY UPDATE user_id=IF(user_id='',VALUES(user_id),user_id)");
+        ON DUPLICATE KEY UPDATE
+          sponsor_member_id=IF(locked_at IS NULL AND first_touch_at < NOW() - INTERVAL ".CUSTOMER_SPONSOR_WINDOW_DAYS." DAY, VALUES(sponsor_member_id), sponsor_member_id),
+          user_id=IF(user_id='',VALUES(user_id),user_id),
+          first_touch_at=IF(locked_at IS NULL AND first_touch_at < NOW() - INTERVAL ".CUSTOMER_SPONSOR_WINDOW_DAYS." DAY, NOW(), first_touch_at)");
     if (!$stmt) return;
     $stmt->bind_param('sss', $email, $userId, $sponsor);
     $stmt->execute();
@@ -464,14 +473,14 @@ function customer_sponsor_record(string $email, string $userId = ''): ?array
     $userId = pricing_clean_member_id($userId);
     /* A signed-in customer is found by account first, so a different email cannot move them to another owner. */
     if ($userId !== '') {
-        $stmt = $db->prepare('SELECT * FROM m_customer_sponsors WHERE user_id=? ORDER BY id LIMIT 1');
+        $stmt = $db->prepare('SELECT * FROM m_customer_sponsors WHERE user_id=? AND (locked_at IS NOT NULL OR first_touch_at >= NOW() - INTERVAL '.CUSTOMER_SPONSOR_WINDOW_DAYS.' DAY) ORDER BY id LIMIT 1');   /* a lapsed, never-paid claim is no owner */
         if ($stmt) {
             $stmt->bind_param('s', $userId);
             if ($stmt->execute() && ($row = $stmt->get_result()->fetch_assoc())) return $row;
         }
     }
     if ($email !== '') {
-        $stmt = $db->prepare('SELECT * FROM m_customer_sponsors WHERE email=? LIMIT 1');
+        $stmt = $db->prepare('SELECT * FROM m_customer_sponsors WHERE email=? AND (locked_at IS NOT NULL OR first_touch_at >= NOW() - INTERVAL '.CUSTOMER_SPONSOR_WINDOW_DAYS.' DAY) LIMIT 1');
         if ($stmt) {
             $stmt->bind_param('s', $email);
             if ($stmt->execute() && ($row = $stmt->get_result()->fetch_assoc())) return $row;
@@ -558,7 +567,42 @@ function pricing_settings_save(mysqli $db, array $input, string $operator, strin
 
 /* Add or edit a country. Any change needs a reason and writes m_country_rate_history with
    the rates now in force, the previous rates and every changed field. */
-function pricing_country_save(mysqli $db, array $input, string $operator, string $reason, bool $isNew): array
+/*
+ * A country's commission rate turns Brand Partner points into money they can spend or be paid. Where the program runs
+ * (or is being switched on), a change to it waits for a second finance or admin person: one admin alone could otherwise
+ * raise it, let a partner pay for goods with the inflated balance and set it back (security review 2026-12-03). The
+ * request is kept in the setting pricing.pending_commission.<cc>; pricing_commission_rate_decide() applies or drops it.
+ */
+function pricing_commission_rate_pending(string $code): ?array
+{
+    $value = function_exists('setting') ? setting('pricing.pending_commission.'.strtolower($code), null) : null;
+    return is_array($value) && isset($value['rate'], $value['by']) ? $value : null;
+}
+
+function pricing_commission_rate_decide(mysqli $db, string $code, string $operator, bool $approve): array
+{
+    $code = strtoupper(trim($code));
+    $pending = pricing_commission_rate_pending($code);
+    if (!$pending) return ['ok' => false, 'message' => 'No commission rate change is waiting for '.$code.'.'];
+    if (trim($operator) === '' || strcasecmp(trim($operator), (string)$pending['by']) === 0) {
+        return ['ok' => false, 'message' => 'A different finance or admin person must decide a commission rate change.'];
+    }
+    if ($approve) {
+        $row = countries_all(false, true)[$code] ?? null;
+        if (!$row) return ['ok' => false, 'message' => 'Country '.$code.' was not found.'];
+        $input = ['country_code' => $code, 'commission_rate' => (string)$pending['rate']];
+        foreach (['name', 'currency', 'currency_symbol', 'sales_rate', 'payout_minimum_local', 'shipping_flat_local', 'free_shipping_threshold_local', 'vat_rate', 'sort_order'] as $field) $input[$field] = (string)($row[$field] ?? '');
+        if ((int)($row['enabled'] ?? 0) === 1) $input['enabled'] = '1';
+        if ((int)($row['brand_partner_program'] ?? 0) === 1) $input['brand_partner_program'] = '1';
+        if (strtoupper((string)setting('default_country', 'US')) === $code) $input['is_default'] = '1';
+        $result = pricing_country_save($db, $input, $operator, substr('Approved the commission rate '.$pending['by'].' asked for: '.(string)($pending['reason'] ?? ''), 0, 255), false, true);
+        if (empty($result['ok'])) return $result;
+    }
+    setting_save($db, 'pricing.pending_commission.'.strtolower($code), '', $operator, ($approve ? 'Approved' : 'Rejected').' the commission rate change '.$pending['by'].' asked for');
+    return ['ok' => true, 'message' => $approve ? 'Commission rate for '.$code.' is now '.$pending['rate'].'.' : 'The commission rate change for '.$code.' was rejected. Nothing changed.'];
+}
+
+function pricing_country_save(mysqli $db, array $input, string $operator, string $reason, bool $isNew, bool $commissionApproved = false): array
 {
     $operator = trim($operator);
     $reason = trim($reason);
@@ -611,6 +655,13 @@ function pricing_country_save(mysqli $db, array $input, string $operator, string
         $existing = $lock->get_result()->fetch_assoc();
         if ($isNew && $existing) throw new DomainException('A country with code '.$code.' already exists. Edit it instead.');
         if (!$isNew && !$existing) throw new DomainException('Country '.$code.' was not found.');
+        /* a new commission rate where the program runs waits for a second person; everything else saves now */
+        $pendingCommission = null;
+        if ($existing && !$commissionApproved && abs((float)$existing['commission_rate'] - $values['commission_rate']) >= 0.00005
+            && ((int)($existing['brand_partner_program'] ?? 0) === 1 || $values['brand_partner_program'] === 1)) {
+            $pendingCommission = $values['commission_rate'];
+            $values['commission_rate'] = (float)$existing['commission_rate'];
+        }
 
         $changes = [];
         foreach ($values as $field => $value) {
@@ -620,6 +671,14 @@ function pricing_country_save(mysqli $db, array $input, string $operator, string
         }
         $defaultChanged = $makeDefault && $currentDefault !== $code;
         if ($defaultChanged) $changes['default_country'] = ['old' => $currentDefault, 'new' => $code];
+        if ($pendingCommission !== null) {
+            setting_save($db, 'pricing.pending_commission.'.strtolower($code), ['rate' => $pendingCommission, 'by' => $operator, 'at' => date('Y-m-d H:i:s'), 'reason' => substr($reason, 0, 200)], $operator, 'Commission rate change requested: '.substr($reason, 0, 200));
+            if (!$changes) {
+                if (!$db->commit()) throw new RuntimeException('country_commit_failed');
+                settings_all(true);
+                return ['ok' => true, 'message' => 'The new commission rate for '.$code.' waits for a second finance or admin person to approve it.', 'changes' => ['commission_rate_pending' => $pendingCommission]];
+            }
+        }
         if (!$changes) { $db->rollback(); return ['ok' => true, 'message' => 'No changes to save.', 'changes' => []]; }
 
         if ($existing) {

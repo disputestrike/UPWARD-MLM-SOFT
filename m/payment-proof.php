@@ -30,8 +30,11 @@ if ($linkValid && $db) {
   $stmt->execute();
   if ($row = $stmt->get_result()->fetch_assoc()) $orders[] = $row;
 } elseif (!$viaLink && $db) {
-  $stmt = $db->prepare("SELECT ref,total,currency,email,created_at FROM m_orders WHERE status='reserved' AND payment_status='unpaid' AND (user_id=? OR LOWER(email)=?) ORDER BY id DESC");
-  $stmt->bind_param('ss', $uid, $email);
+  /* an order placed under an email is this account's only once the account has proved it owns that email, the same rule
+     as the order page (security review 2026-12-03) */
+  $matchEmail = (function_exists('customer_email_verified') && customer_email_verified($email)) ? $email : '';
+  $stmt = $db->prepare("SELECT ref,total,currency,email,created_at FROM m_orders WHERE status='reserved' AND payment_status='unpaid' AND (user_id=? OR (?<>'' AND LOWER(email)=?)) ORDER BY id DESC");
+  $stmt->bind_param('sss', $uid, $matchEmail, $matchEmail);
   $stmt->execute();
   $res = $stmt->get_result();
   while ($row = $res->fetch_assoc()) $orders[] = $row;

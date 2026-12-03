@@ -28,7 +28,9 @@ if (!$LP) { header('Location: /m/'); exit; }
 /* ---- capture UTM params into the session (persist across the visit) ---- */
 $utm = [];
 foreach (['utm_source','utm_medium','utm_campaign','utm_content','utm_term'] as $k) {
-  $v = trim((string)($_GET[$k] ?? ''));
+  /* campaign tags are plain words: the same cleaning the site uses for its own attribution (lib.php), so no markup is
+     kept, logged or printed (security review 2026-12-03) */
+  $v = trim((string)preg_replace('~[^\w .,\-/+|@:]~u', '', (string)($_GET[$k] ?? '')));
   if ($v !== '') $utm[$k] = mb_substr($v, 0, 120);
 }
 if ($utm) {
@@ -149,7 +151,7 @@ require_once __DIR__.'/inc/header.php';
 
 <script>
 /* Fire a browser-side LandingView so GA4 / Meta Pixel see the campaign too. */
-(function(){ if(window.upwTrack) window.upwTrack('LandingView', <?= json_encode(array_merge(['slug'=>$slug], $utm), JSON_UNESCAPED_SLASHES) ?>);
+(function(){ if(window.upwTrack) window.upwTrack('LandingView', <?= json_encode(array_merge(['slug'=>$slug], $utm), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
   document.querySelectorAll('[data-lp-cta]').forEach(function(a){
     a.addEventListener('click',function(){ if(window.upwTrack) window.upwTrack('LandingCTA', {slug:<?= json_encode($slug) ?>}); });
   });

@@ -7,6 +7,8 @@ public_storefront_guard();
 $cart = $_SESSION['mcart'] ?? [];
 
 if (isset($_GET['code'])) {
+  /* codes cannot be guessed at speed: 20 tries an hour from one address (security review 2026-12-03) */
+  if (function_exists('rate_limit') && !rate_limit(rate_key('promo-code'), 20, 3600)) { $_SESSION['mcode_err'] = '1'; unset($_SESSION['mcode']); header('Location: /m/cart.php'); exit; }
   $c = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $_GET['code']));
   if (promotions_enabled() && $c !== '' && function_exists('promo_lookup') && promo_lookup($c)) { $_SESSION['mcode'] = $c; unset($_SESSION['mcode_err']); }
   else {

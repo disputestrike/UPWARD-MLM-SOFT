@@ -291,7 +291,10 @@ function welcome_offer_line(?array $offer = null): string {
   return (int)($offer['value'] ?? 0) > 0 ? (int)$offer['value'].'% off your first order' : '';
 }
 /* A first-order code is for people who have not bought before: true when this email (any letter case) or this account
-   already has a paid order. $userId null means the signed-in account of this request, so every caller checks both. */
+   already has a paid order. $userId null means the signed-in account of this request, so every caller checks both.
+   An unpaid reserved order that already carries this code counts too: otherwise one email could hold several reserved
+   orders, each with the code (security review 2026-12-03). Only reserved orders count. A Paystack payment that failed
+   leaves no order, so a shopper who tries again keeps the code. */
 function promo_first_order_blocked($promo, $email, $userId = null){
   if (!is_array($promo) || empty($promo['first_order_only'])) return false;
   $email = strtolower(trim((string)$email));
@@ -302,11 +305,13 @@ function promo_first_order_blocked($promo, $email, $userId = null){
   }
   $userId = trim((string)$userId);
   if ($email === '' && $userId === '') return false;
+  $code = strtoupper(trim((string)($promo['code'] ?? '')));
   $l = db(); if (!$l) return false;
-  $st = mysqli_prepare($l, "SELECT 1 FROM m_orders WHERE payment_status IN ('captured','partially_refunded') AND amount_captured>0
+  $st = mysqli_prepare($l, "SELECT 1 FROM m_orders WHERE ((payment_status IN ('captured','partially_refunded') AND amount_captured>0)
+          OR (?<>'' AND status='reserved' AND payment_status='unpaid' AND UPPER(code)=?))
         AND ((?<>'' AND LOWER(email)=?) OR (?<>'' AND user_id=?)) LIMIT 1");
   if (!$st) return false;
-  mysqli_stmt_bind_param($st, 'ssss', $email, $email, $userId, $userId); mysqli_stmt_execute($st);
+  mysqli_stmt_bind_param($st, 'ssssss', $code, $code, $email, $email, $userId, $userId); mysqli_stmt_execute($st);
   return (bool)mysqli_fetch_row(mysqli_stmt_get_result($st));
 }
 /* Every payment path asks this with the email typed at checkout, before it prices the order (checkout.php for Paystack,

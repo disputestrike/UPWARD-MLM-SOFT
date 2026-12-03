@@ -27,7 +27,8 @@ function company_defaults(): array
         'support_email' => 'support@livingupward.com',
         'phone' => '',
         'whatsapp' => '',
-        'ship_from_ng' => '', 'ship_phone_ng' => '',
+        /* the sender address on Nigerian shipping labels (owner, 2026-12-03); editable in Site settings */
+        'ship_from_ng' => '104 Obafemi Awolowo Street, Ikeja, Lagos, Nigeria', 'ship_phone_ng' => '',
         'statement' => 'UPWARD INTERNATIONAL',
         'instagram' => '', 'facebook' => '', 'tiktok' => '', 'youtube' => '', 'x' => '', 'pinterest' => '', 'linkedin' => '',
     ];

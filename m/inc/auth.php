@@ -53,6 +53,9 @@ function current_user(){
   mysqli_stmt_bind_param($st, 's', $id); mysqli_stmt_execute($st);
   $u = mysqli_fetch_assoc(mysqli_stmt_get_result($st)) ?: null;
   if ($u && !auth_session_password_current($u)) { auth_logout(); $u = null; }   /* the password changed since this session signed in */
+  /* the login was turned off (Admin > Customers) after this session signed in: the open session ends too, the same
+     check auth_login() makes at sign-in (security review 2026-12-03) */
+  if ($u && (string)($u['user_status'] ?? '0') !== '0') { auth_logout(); $u = null; }
   return $u;
 }
 function logged_in(){ return current_user() !== null; }

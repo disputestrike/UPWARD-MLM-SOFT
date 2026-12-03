@@ -167,6 +167,73 @@ function order_out_for_delivery_email(array $order): bool
     return (bool)mail_enqueue($email, $name, 'shipping', 'Your Upward order '.$ref.' is out for delivery', $html, 'ofd:'.$ref);
 }
 
+/* ---------- text messages for Nigerian orders ---------- */
+
+const ORDER_SMS_MAX_LENGTH = 160;   /* one text message */
+
+/* The text for a Nigerian order that shipped, is out for delivery or was delivered: one SMS (160 characters at most),
+   plain characters only. It carries the plain order-status address, where the customer types the order number and email.
+   The signed order-status link is never put in a text, because every text is kept in m_sms_log. A long carrier name or
+   tracking number is left out before anything else, so the text always fits. '' for any other event. */
+function order_shipment_sms_text(array $order, string $event): string
+{
+    $plain = static fn($value, int $max): string => rtrim(substr(trim((string)preg_replace('/\s+/', ' ', (string)preg_replace('/[^A-Za-z0-9\s.,:#\/()&+-]+/', '', (string)$value))), 0, $max), ' ,.');
+    $ref = $plain($order['ref'] ?? '', 24);
+    if ($ref === '') return '';
+    $carrier = $plain($order['carrier'] ?? '', 40); $tracking = $plain($order['tracking_number'] ?? '', 60);
+    $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
+    $url = $base === '' ? '' : $base.'/m/order-status.php';
+    $start = 'Upward: order '.$ref.' ';
+    $options = [];
+    if ($event === 'shipped') {
+        $with = $carrier !== '' ? ' with '.$carrier : '';
+        if ($tracking !== '') { $options[] = $start.'has shipped'.$with.', tracking '.$tracking.'.'; $options[] = $start.'has shipped. Tracking '.$tracking.'.'; }
+        if ($with !== '') $options[] = $start.'has shipped'.$with.'.';
+        $options[] = $start.'has shipped.';
+        $track = 'Track: ';
+    } elseif ($event === 'out_for_delivery') {
+        if ($carrier !== '') $options[] = $start.'is out for delivery today with '.$carrier.'. Keep your phone nearby.';
+        $options[] = $start.'is out for delivery today. Keep your phone nearby.';
+        $options[] = $start.'is out for delivery today.';
+        $track = 'Track: ';
+    } elseif ($event === 'delivered') {
+        $options[] = $start.'has been delivered. Thank you for your order.';
+        $options[] = $start.'has been delivered.';
+        $track = 'Order details: ';
+    } else {
+        return '';
+    }
+    /* the fullest wording that fits with the address, else the fullest that fits without it */
+    if ($url !== '') foreach ($options as $text) if (strlen($text.' '.$track.$url) <= ORDER_SMS_MAX_LENGTH) return $text.' '.$track.$url;
+    foreach ($options as $text) if (strlen($text) <= ORDER_SMS_MAX_LENGTH) return $text;
+    return '';
+}
+
+/*
+ * Texts a Nigerian customer that the order shipped, is out for delivery or was delivered, once per order and event.
+ * Only when texts really go out (sms_provider_live(): SMS_PROVIDER=termii and TERMII_API_KEY set), the order ships to
+ * Nigeria (ship_country, else country_code) and it has a phone number. Everyone else gets the email only. A text
+ * already sent for this order and event is in m_sms_log, so it is not sent again. $order is the saved m_orders row.
+ * Returns true when a text was sent now. A failed text is logged by sms_send() and changes nothing else.
+ */
+function order_shipment_sms(mysqli $db, array $order, string $event): bool
+{
+    if (!function_exists('sms_send') || !function_exists('sms_provider_live') || !sms_provider_live()) return false;
+    $country = strtoupper(trim((string)($order['ship_country'] ?? ''))) ?: strtoupper(trim((string)($order['country_code'] ?? '')));
+    $phone = trim((string)($order['phone'] ?? ''));
+    if ($country !== 'NG' || $phone === '') return false;
+    $to = sms_normalize_phone($phone);
+    $text = order_shipment_sms_text($order, $event);
+    if ($to === '' || $text === '') return false;
+    $purpose = 'order_'.$event;
+    $like = '% '.addcslashes((string)$order['ref'], '%_\\').' %';
+    $seen = $db->prepare("SELECT 1 FROM m_sms_log WHERE phone=? AND purpose=? AND status='sent' AND message_redacted LIKE ? LIMIT 1");
+    if (!$seen) return false;
+    $seen->bind_param('sss', $to, $purpose, $like);
+    if (!$seen->execute() || $seen->get_result()->fetch_row()) return false;
+    return sms_send($phone, $text, $purpose);
+}
+
 /*
  * An order was marked shipped, out for delivery or delivered. Every tool that can do that (the Orders status box,
  * Warehouse control, the pickup counter) calls this one function once its change is saved, so the
@@ -175,17 +242,19 @@ function order_out_for_delivery_email(array $order): bool
  *    number), so the email cannot disagree with the order;
  *  - when the Orders page made the change it moves the warehouse stage to match, so the Warehouse
  *    page does not offer that order for shipping again and can receive its return;
- *  - it queues the customer email, once per order (and per tracking number for a shipment).
- * $event is 'shipped', 'out_for_delivery' or 'delivered'. Returns ['ok'=>bool,'emailed'=>bool]. A failed email never
- * undoes the status change.
+ *  - it queues the customer email, once per order (and per tracking number for a shipment);
+ *  - a Nigerian customer also gets a text, once per order and event (order_shipment_sms), after the email.
+ * $event is 'shipped', 'out_for_delivery' or 'delivered'. Returns ['ok'=>bool,'emailed'=>bool,'texted'=>bool]. A
+ * failed email or text never undoes the status change, and a failed text never stops the email.
  */
 function order_shipment_recorded(mysqli $db, string $orderRef, string $event, string $actor = ''): array
 {
-    $out = ['ok' => false, 'emailed' => false];
+    $out = ['ok' => false, 'emailed' => false, 'texted' => false];
     $event = strtolower(trim($event)); $orderRef = strtoupper(trim($orderRef));
     if ($orderRef === '' || !in_array($event, ['shipped', 'out_for_delivery', 'delivered'], true)) return $out;
+    $order = null;
     try {
-        $stmt = $db->prepare('SELECT id,ref,email,name,status,carrier,tracking_number,fulfillment_location,fulfillment_stage FROM m_orders WHERE ref=? LIMIT 1');
+        $stmt = $db->prepare('SELECT id,ref,email,name,phone,status,carrier,tracking_number,fulfillment_location,fulfillment_stage,country_code,ship_country FROM m_orders WHERE ref=? LIMIT 1');
         if (!$stmt) return $out;
         $stmt->bind_param('s', $orderRef);
         if (!$stmt->execute()) return $out;
@@ -221,6 +290,13 @@ function order_shipment_recorded(mysqli $db, string $orderRef, string $event, st
         else $out['emailed'] = function_exists('notify_order_delivered') && notify_order_delivered($db, (string)$order['ref']);
     } catch (Throwable $error) {
         error_log('order_shipment_recorded '.$orderRef.' '.$event.': '.$error->getMessage());
+    }
+    if ($out['ok'] && is_array($order)) {
+        try {
+            $out['texted'] = order_shipment_sms($db, $order, $event);
+        } catch (Throwable $error) {
+            error_log('order_shipment_sms '.$orderRef.' '.$event.': '.$error->getMessage());
+        }
     }
     return $out;
 }

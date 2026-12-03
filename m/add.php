@@ -7,8 +7,10 @@ public_storefront_guard();
 $cart = $_SESSION['mcart'] ?? [];
 
 if (isset($_GET['code'])) {
-  /* codes cannot be guessed at speed: 20 tries an hour from one address (security review 2026-12-03) */
-  if (function_exists('rate_limit') && !rate_limit(rate_key('promo-code'), 20, 3600)) { $_SESSION['mcode_err'] = '1'; unset($_SESSION['mcode']); header('Location: /m/cart.php'); exit; }
+  /* Codes cannot be guessed at speed: after 20 codes that matched nothing in an hour, one address waits (security review
+     2026-12-03). Only misses count, so shoppers who share one mobile network address and type real codes are never
+     stopped. */
+  if (function_exists('rate_limit_blocked') && rate_limit_blocked(rate_key('promo-miss'), 20)) { $_SESSION['mcode_err'] = '1'; unset($_SESSION['mcode']); header('Location: /m/cart.php'); exit; }
   $c = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $_GET['code']));
   if (promotions_enabled() && $c !== '' && function_exists('promo_lookup') && promo_lookup($c)) { $_SESSION['mcode'] = $c; unset($_SESSION['mcode_err']); }
   else {
@@ -16,7 +18,11 @@ if (isset($_GET['code'])) {
     require_once __DIR__.'/inc/partners.php';
     if ($c !== '' && partner_capture_referral($c)) {
       unset($_SESSION['mcode_err'], $_SESSION['mcode']);
-    } else { $_SESSION['mcode_err'] = $c ?: '1'; unset($_SESSION['mcode']); }
+    } else {
+      /* neither a promo nor a partner code: this is the try that counts toward the limit above */
+      if (function_exists('rate_limit')) rate_limit(rate_key('promo-miss'), 20, 3600);
+      $_SESSION['mcode_err'] = $c ?: '1'; unset($_SESSION['mcode']);
+    }
   }
   header('Location: /m/cart.php'); exit;
 }

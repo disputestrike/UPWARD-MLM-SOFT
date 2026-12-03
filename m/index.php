@@ -36,10 +36,11 @@ usort($live, static fn($a, $b) => (($b['sku'] === 'UPW-CELLIFEIQ-60') <=> ($a['s
 $featured = array_slice(array_values(array_filter($live, static fn($x) => $x['facts'] !== null)), 0, 3);
 $buzz = buzz_ingredients();
 $doses = [];   /* the headline dose of each bottle whose label prints every active with its own amount (no blend line):
-                 owner-approved 2026-10-21, so the showcase never shows a blend total or a token amount as a dose */
+                 owner-approved 2026-10-21, so the showcase never shows a blend total or a token amount as a dose.
+                 Each row leads with the bottle's promise; the dose sits under it (owner, 2026-12-03: outcome first) */
 foreach ($live as $x) {
   if (!$x['facts'] || facts_has_blend($x['facts'])) continue;
-  foreach (product_highlights($x['sku'], 3) as $hl) { $a = ingredient_amount_in($x['sku'], $hl['key']); if ($a === '') continue; $doses[] = [$hl['name'], $a, (string)$x['row']['product_name']]; break; }
+  foreach (product_highlights($x['sku'], 3) as $hl) { $a = ingredient_amount_in($x['sku'], $hl['key']); if ($a === '') continue; $doses[] = [$hl['name'], $a, (string)$x['row']['product_name'], (string)product_outcome($x['sku'])['promise']]; break; }
 }
 $legacyDoses = [];   /* kept for the brand test; no longer rendered */
 foreach ([['UPW-CARDIOFLOW-60', 'nattokinase', 'Nattokinase', 'CardioFlow'], ['UPW-GLUCOSEMAX-60', 'dihydroberberine', 'Dihydroberberine', 'GlucoseMax'], ['UPW-PRESSBALANCE-60', 'aged-garlic', 'Aged garlic (1% SAC)', 'PressBalance'], ['UPW-PRIMEMAX-60', 'tongkat-ali', 'Tongkat ali (1% eurycomanone)', 'PrimeMax']] as [$sku, $key, $label, $prod]) {
@@ -237,22 +238,23 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       $parts = array_values(array_filter(array_map('trim', explode(',', (string)($r['parts'] ?? '')))));
       if ($parts) { $cfCount += count($parts); $cfBlends[] = ['n' => (string)$r['n'], 'a' => (string)$r['a'], 'parts' => $parts]; }
       else { $cfCount++; $cfMicro[] = trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$r['n'])).' '.(string)$r['a']; } }
-    $cfPic = product_lineup_art($cfX['entry'], 'pack') ?: pphoto($cfRow); $cfO = product_outcome($cfX['sku']); ?>
+    $cfPic = product_lineup_art($cfX['entry'], 'pack') ?: pphoto($cfRow); $cfDay = product_program($cfF) ? 0.0 : (float)$cfX['perDay']; ?>
   <section class="band-flag sd-band sd-light" aria-labelledby="flag-h">
     <div class="wrap">
       <div class="sd-panel"<?= $macro !== '' ? ' style="--bg:url(\''.esc($macro).'\')"' : '' ?>>
         <div class="sd-panel-copy">
           <p class="eyebrow"><span class="flag-dot" aria-hidden="true"></span> The flagship &middot; <?= esc($cfRow['product_name']) ?></p>
-          <h2 id="flag-h">Glutathione, two ways. Daily antioxidant and cellular support.<sup>&dagger;</sup></h2>
-          <p class="sd-panel-sub"><?= esc($cfO['lead'] !== '' ? $cfO['lead'] : $cfF['line']) ?></p>
+          <h2 id="flag-h">Daily antioxidant, immune and cellular support. Glutathione, two ways.<sup>&dagger;</sup></h2>
+          <p class="sd-panel-sub">Two capsules once a day, with or without food.<?= $mbDays > 0 ? ' '.(int)$mbDays.' days to feel it or your money back.' : '' ?></p>
           <div class="sd-acts"><a class="btn btn-light" href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>">Get <?= esc($cfRow['product_name']) ?> &middot; <?= esc(money_in($cfX['unit']['local'], $cfX['unit']['currency'])) ?></a><a class="sd-link" href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>#facts">Every ingredient and the Supplement Facts <span aria-hidden="true">&rsaquo;</span></a></div>
         </div>
         <div class="sd-panel-side">
           <div class="sd-panel-pic"><a href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>"><img src="<?= esc($cfPic) ?>" alt="<?= esc($cfRow['product_name']) ?> bottle and box" width="600" height="600" loading="lazy"></a></div>
           <div class="flag-calls">
-            <?php foreach (array_slice($cfBlends, 0, 2) as $i => $b): ?><div class="flag-call"><span><?= esc(strtoupper($b['n'])) ?> &middot; <?= esc(strtoupper($b['a'])) ?></span><p><?= $i === 0 ? 'Two forms of glutathione, L- and S-acetyl, with N-acetyl cysteine, the building block your cells use to make their own.' : 'NMN, the precursor your cells turn into NAD+, with beta glucan and astragalus for the cell\'s energy and defense systems.' ?></p></div><?php endforeach; ?>
+            <div class="flag-call"><span>Antioxidant support<sup>&dagger;</sup></span><p>Glutathione is the main antioxidant your cells make for themselves. <?= esc($cfRow['product_name']) ?> carries it in two forms: L-glutathione and S-acetyl glutathione.</p></div>
+            <div class="flag-call"><span>Cellular energy<sup>&dagger;</sup></span><p>NMN, the precursor your cells turn into NAD+, with beta glucan and astragalus for the cell&rsquo;s energy and defense systems.</p></div>
           </div>
-          <div class="flag-stats"><?php if ($cfCount >= 20): ?><div><b><?= (int)$cfCount ?></b><span>ingredients on the label, every one named</span></div><?php endif; ?><div><b><?= esc($cfBlends[0]['a'] ?? '') ?></b><span><?= esc(strtolower($cfBlends[0]['n'] ?? 'antioxidant blend')) ?> per serving</span></div></div>
+          <?php if ($cfCount >= 20 || $cfDay > 0): ?><div class="flag-stats"><?php if ($cfCount >= 20): ?><div><b><?= (int)$cfCount ?></b><span>ingredients in one daily serving</span></div><?php endif; ?><?php if ($cfDay > 0): ?><div><b><?= esc(money_in($cfDay, $cur)) ?></b><span>a day</span></div><?php endif; ?></div><?php endif; ?>
         </div>
       </div>
     </div>
@@ -276,9 +278,9 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
     <div class="wrap sd-split sd-split-rev">
       <div class="sd-split-copy">
         <p class="eyebrow">What&rsquo;s inside</p>
-        <h2 id="proof-h">The amounts that matter, printed.</h2>
-        <p>These formulas list every active with its own amount. Here is the headline dose of each, straight from the label.</p>
-        <ul class="sd-doses"><?php foreach ($doses as [$label, $amount, $prod]): ?><li><b><?= esc($amount) ?></b><span><?= esc($label) ?> &middot; <?= esc($prod) ?></span></li><?php endforeach; ?></ul>
+        <h2 id="proof-h">One job per bottle, and the dose behind it.</h2>
+        <p>Each bottle has one job. Here is each job with the dose behind it.</p>
+        <ul class="sd-doses"><?php foreach ($doses as [$label, $amount, $prod, $promise]): ?><li><?php if ($promise !== ''): ?><b><?= esc($promise) ?><sup>&dagger;</sup></b><span><?= esc($prod) ?> &middot; <?= esc($label) ?> <?= esc($amount) ?></span><?php else: ?><b><?= esc($amount) ?></b><span><?= esc($label) ?> &middot; <?= esc($prod) ?></span><?php endif; ?></li><?php endforeach; ?></ul>
         <div class="sd-acts"><a class="btn" href="/m/ingredients.php">See every ingredient</a><a class="sd-link" href="/m/story.php#made">How a bottle gets made <span aria-hidden="true">&rarr;</span></a></div>
       </div>
       <div class="sd-imgcard"><?php if ($macro !== ''): ?><img src="<?= esc($macro) ?>" alt="Hibiscus, aged garlic and capsules on slate" width="1536" height="1024" loading="lazy"><?php elseif ($lineupArt !== ''): ?><img src="<?= esc($lineupArt) ?>" alt="The Upward line" width="900" height="1200" loading="lazy"><?php endif; ?></div>
@@ -300,7 +302,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         <?php if ($n['orders'] >= 100): ?><li><b><?= number_format($n['orders']) ?>+</b><span>orders shipped<?= $n['since'] > 0 ? ' since '.(int)$n['since'] : '' ?></span></li><?php endif; ?>
         <?php if ($n['customers'] >= 100 && $n['repeat_rate'] >= 20): ?><li><b><?= (int)$n['repeat_rate'] ?>%</b><span>of customers order again</span></li><?php elseif ($n['customers'] >= 100): ?><li><b><?= number_format($n['customers']) ?>+</b><span>customers</span></li><?php endif; ?>
         <?php if ($mbDays > 0): ?><li><b><?= (int)$mbDays ?></b><span>day money-back guarantee</span></li><?php endif; ?>
-        <li><b><?= count(ingredients_all()) ?></b><span>ingredients, every one named</span></li>
+        <?php if (lab_report_count() > 0): ?><li><b><?= (int)lab_report_count() ?></b><span>lab reports published by batch</span></li><?php endif; ?>
         <?php if ($minDay > 0): ?><li><b>from <?= esc(money_in($minDay, $cur)) ?></b><span>a day</span></li><?php endif; ?>
       </ul>
       <?php if (count($homeReviews) >= 3): ?>
@@ -335,7 +337,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       <div class="sd-big sd-big-photo" role="img" aria-label="<?= $storyPhoto !== '' ? 'Friends together after a morning walk' : 'The Upward line' ?>" style="--bg:url('<?= esc($storyImg) ?>')">
         <span class="sd-big-in">
           <?php if ($founder): ?>
-          <small>A note from the founder</small><b><?= esc($founder['title']) ?></b><span class="sd-big-p story-note"><?= $founder['body_html'] /* sanitised on save */ ?></span>
+          <small>A note from our founders</small><b><?= esc($founder['title']) ?></b><span class="sd-big-p story-note"><?= $founder['body_html'] /* sanitised on save */ ?></span>
           <span class="sd-acts"><a class="btn btn-light" href="/m/story.php">Our story</a></span>
           <?php else: ?>
           <small>Our story</small><b>One bottle. One job. The whole label.</b>

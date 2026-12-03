@@ -9,10 +9,12 @@
  * numbers are the deck's own (45% = 32 vs 58; 41% = 191 → 113). Add a bottle when its evidence material is
  * supplied; never add a study that is not in the owner's material.
  *
- * What the Science page prints (m/standard.php, 2026-12-01). Every study stays in this file; three keys decide the page:
+ * What the Science page prints (m/standard.php, 2026-12-01). Every study stays in this file; four keys decide the page:
  *   'patients' => true   the trial was run in people being treated for a condition (diabetes, mixed hyperlipidemia,
  *                        heart failure). It is kept here as the record and left off the page: beside a Shop button a
  *                        patient trial reads as a disease claim for the bottle (the same rule as ingredient_studies.php).
+ *   'higher_dose' => true  the trial gave several times the amount on the label (FAITH: aged garlic extract 1,200 mg a
+ *                        day; CardioFlow prints 200 mg). Kept here as the record and left off the page the same way.
  *   'trial' => 'NAME'    two reports of one trial carry the same name and are printed, and counted, as one study.
  *   'key' + 'page'       a study in healthy adults at the bottle's own amount: 'key' is the ingredient's key in
  *                        ingredients.php and 'page' the plain record the Science page prints beside the bottle.
@@ -45,7 +47,7 @@ return [
        'dose' => 'Aged garlic extract 1,200 mg + CoQ10 120 mg a day.',
        'finding' => 'Coronary calcium progressed less with aged garlic and CoQ10 than with placebo (32 ± 6 vs 58 ± 8; P = 0.01). C-reactive protein changed −0.12 mg/L vs +0.91 mg/L (P < 0.05).',
        'ours' => 'CardioFlow carries aged garlic extract 200 mg and CoQ10 100 mg per serving.',
-       'cite' => 'Zeb I, et al. J Cardiovasc Dis Res. 2012;3(3):185–190.', 'doi' => '10.4103/0975-3583.98883', 'trial' => 'FAITH',
+       'cite' => 'Zeb I, et al. J Cardiovasc Dis Res. 2012;3(3):185–190.', 'doi' => '10.4103/0975-3583.98883', 'trial' => 'FAITH', 'higher_dose' => true,
        'chart' => ['big' => '45% less', 'say' => 'coronary calcium build-up than placebo over 12 months, with aged garlic extract and CoQ10.',
          'bars' => [['Aged garlic + CoQ10', 32, '32'], ['Placebo', 58, '58']],
          'caption' => 'Coronary calcium build-up over 12 months (progression score; lower is healthier).',
@@ -56,7 +58,7 @@ return [
        'dose' => 'Aged garlic extract with CoQ10 daily.',
        'finding' => 'The trial reported beneficial effects of aged garlic extract and CoQ10 on vascular elasticity and endothelial function, the flexibility and lining of the blood vessels.',
        'ours' => 'CardioFlow carries aged garlic extract 200 mg and CoQ10 100 mg per serving.',
-       'cite' => 'Larijani VN, et al. Nutrition. 2013;29(1):71–75.', 'doi' => '10.1016/j.nut.2012.03.016', 'trial' => 'FAITH'],
+       'cite' => 'Larijani VN, et al. Nutrition. 2013;29(1):71–75.', 'doi' => '10.1016/j.nut.2012.03.016', 'trial' => 'FAITH', 'higher_dose' => true],
       ['ingredient' => 'Aged garlic extract', 'stat' => '−0.2 vs +2.5', 'stat_label' => 'low-attenuation plaque, aged garlic vs placebo, 12 months',
        'h' => 'Aged garlic extract supported healthier arteries in a 12-month double-blind trial.',
        'design' => 'Randomized, double-blind, placebo-controlled trial in adults with diabetes: 80 enrolled, 66 completed, 12 months.',

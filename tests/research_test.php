@@ -27,7 +27,7 @@ $html = research_html('UPW-PRIMEMAX-60', 'PrimeMax');
 $check('a product with studied ingredients prints the section', strpos($html, 'pd-research') !== false && strpos($html, 'pubmed.ncbi.nlm.nih.gov/') !== false);
 $check('the amount studied sits next to the amount in the bottle', strpos($html, 'Amount studied') !== false && strpos($html, 'In this bottle') !== false);
 $check('the section says the studies are of ingredients, not the product, and promise nothing',
-    strpos($html, 'studies of single ingredients, not of PrimeMax itself') !== false);
+    strpos($html, 'Studies of single ingredients, not of PrimeMax itself') !== false);
 $check('only a study run at about the bottle amount is printed', strpos($html, 'Ashwagandha') !== false && strpos($html, 'Tongkat') === false && research_html('UPW-GLUCOSEMAX-60', 'GlucoseMax') === '');
 $check('a product with no study on file prints no section', research_html('UPW-MAXDETOX-60', 'MaxDetox') === '');
 

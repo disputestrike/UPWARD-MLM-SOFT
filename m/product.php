@@ -109,8 +109,8 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <h1><?= esc($p['product_name']) ?></h1>
       <?php $__po = (!$isPack && function_exists('product_outcome')) ? product_outcome(facts_sku($p)) : ['outcome' => '']; if ($__po['outcome'] !== ''): ?><p class="pd-outcome"><?= esc($__po['outcome']) ?><sup>&dagger;</sup></p><?php endif; ?>
       <?php $__copy = (!$isPack && function_exists('product_copy_parts')) ? product_copy_parts((string)($p['description'] ?? '')) : ['pitch' => '', 'supports' => [], 'cards' => []];
-      $__proof = trim((string)($__po['lead'] ?? ''));   /* the stored proof sentence: the amounts, the form, the directions */
-      if ($__copy['pitch'] !== '' && strcasecmp($__copy['pitch'], $p['product_name'].' dietary supplement.') !== 0): ?><p class="pd-pitch"><?= esc($__copy['pitch']) ?><sup>&dagger;</sup><?= $__proof !== '' ? ' '.esc($__proof) : '' ?></p><?php elseif ($__proof !== ''): ?><p class="pd-pitch"><?= esc($__proof) ?></p><?php endif; ?>
+      /* the buy box carries the pitch only; the doses (the stored lead sentence) open "What's inside" further down */
+      if ($__copy['pitch'] !== '' && strcasecmp($__copy['pitch'], $p['product_name'].' dietary supplement.') !== 0): ?><p class="pd-pitch"><?= esc($__copy['pitch']) ?><sup>&dagger;</sup></p><?php endif; ?>
       <?php if ($isPack && $packC && !empty($packC['names'])): /* a pack says what is in it, under its name */ ?><p class="pd-pitch"><?= esc($p['product_name'].': '.implode(', ', $packC['names']).' in one order, at one price. Each bottle is the same one sold on its own, with its own label.') ?></p><?php endif; ?>
       <?= render_summary($p['product_id']) ?>
       <?php if ($isPack): ?><div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php $__cnt = product_lineup_count(product_lineup_entry($p)); if ($__cnt !== ''): ?><span><?= esc($__cnt) ?></span><?php endif; ?></div><?php endif; ?>
@@ -132,7 +132,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?php endif; ?>
       <?php /* what the label claims, from the printed label; the description's key ingredients only for products without a transcribed label */
       $__sku = facts_sku($p); $__facts = $__sku !== '' ? supplement_facts($__sku) : null;
-      if ($__facts) { if (empty($__copy['supports'])) echo claims_html($__facts);   /* the benefits are listed under the button when the description has them */ echo '<p class="pd-with">'.esc($__facts['with']).'.</p>'; }
+      if ($__facts) { if (empty($__copy['supports'])) echo claims_html($__facts); }   /* the benefits are listed under the button when the description has them; the ingredients are in "What's inside" */
       else { $__ing = array_values(array_filter(product_key_ingredients((string)($p['description'] ?? ''), 8), static fn($x) => $x[1] !== ''));
       if (count($__ing) >= 2): ?><ul class="pd-ing" aria-label="Key ingredients"><?php foreach (array_slice($__ing, 0, 4) as [$__in, $__id]): ?><li><b><?= esc($__in) ?></b><span><?= esc($__id) ?></span></li><?php endforeach; ?></ul><?php endif; } ?>
       <?php $__lead = '';   /* the description is in the fold-out under the button, whole */ ?>
@@ -231,7 +231,8 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
   $__bphoto = ''; $__bfirst = '';
   foreach (product_highlights((string)$__sku, 6) as $__be) { $__bp = function_exists('ingredient_photo') ? ingredient_photo((string)$__be['key']) : ''; if ($__bp === '') continue; if ($__bfirst === '') $__bfirst = $__bp; if (!in_array(ingredient_motif((string)$__be['key']), ['capsule', 'molecule', 'mineral', 'sun', 'drop'], true)) { $__bphoto = $__bp; break; } }
   if ($__bphoto === '') $__bphoto = $__bfirst;
-  $__bline = (string)($__po['outcome'] ?? ''); if ($__bline === '' && $__facts) $__bline = (string)$__facts['line']; ?>
+  /* the banner line: the bottle's promise; else its outcome line; else the label's own line */
+  $__bline = trim((string)($__po['promise'] ?? '')); if ($__bline === '') $__bline = (string)($__po['outcome'] ?? ''); if ($__bline === '' && $__facts) $__bline = (string)$__facts['line']; ?>
 <section class="pd-banner<?= $__bphoto !== '' ? ' has-photo' : '' ?>"<?= $__bphoto !== '' ? ' style="--pd-banner:url(\''.esc($__bphoto).'\')"' : '' ?> aria-labelledby="banner-h"><div class="wrap">
   <p class="eyebrow">How <?= esc($p['product_name']) ?> works</p>
   <h2 id="banner-h"><?= esc(rtrim($__bline, '.')) ?>.<sup>&dagger;</sup></h2>
@@ -239,20 +240,10 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 </div></section>
 <?php endif; ?>
 
-<?php if ($__dHas): /* the description, in view: what is in it, why, how to take it, the warnings */ ?>
-<section class="pd-about" aria-labelledby="about-h"><div class="wrap">
-  <div class="sec-head"><p class="sub">About</p><h2 class="h2" id="about-h">About <?= esc($p['product_name']) ?></h2></div>
-  <details class="pd-more" open<?= $__dHas ? '' : ' hidden' ?>><summary>Full description, directions and warnings</summary>
-      <div class="desc" id="details"<?= $__dHas ? ' style="margin-top:1.6rem;padding-top:1.4rem;border-top:1px solid var(--line)"' : ' hidden' ?>><?php
-        echo $d !== '' ? $d : ($isPack ? '<p>'.esc(($packC && $packC['bottles'] > 0) ? 'This pack ships as '.$packC['bottles'].' bottles: '.implode(', ', $packC['names']).'. Each bottle is the same bottle sold on its own, with the same label.' : 'This pack is sold as one order.').'</p>' : ''); ?></div>
-      </details>
-</div></section>
-<?php endif; ?>
-
 <?php $__hasBlend = false; foreach ((array)($__facts['rows'] ?? []) as $__r) if (stripos((string)($__r['n'] ?? ''), 'proprietary') !== false) $__hasBlend = true;
 /* the thirty-day timeline is for a bottle taken daily; a short-program bottle has its label's steps under "How to take it" */
 if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exists('product_outcome') ? product_outcome($__sku) : ['outcome' => ''];
-  $__mbl2 = money_back_line(); $__hl2 = product_highlights($__sku, 1); $__hlA2 = $__hl2 ? ingredient_amount_in($__sku, $__hl2[0]['key']) : ''; ?>
+  $__mbl2 = money_back_line(); ?>
 <section class="pd-expect" aria-labelledby="expect-h"><div class="wrap">
   <?php if (!$program): ?>
   <div class="sec-head"><p class="sub">What to expect</p><h2 class="h2" id="expect-h">Give it thirty days. Here is how they usually go.</h2></div>
@@ -275,11 +266,8 @@ if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exis
       <?php else: ?>
       <tr><td>Every ingredient with its amount</td><td class="y">Printed, line by line</td><td>Often a proprietary blend</td></tr>
       <?php endif; ?>
-      <?php if ($__hl2 && $__hlA2 !== ''): ?><tr><td><?= esc(trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$__hl2[0]['name']))) ?></td><td class="y"><?= esc($__hlA2) ?> per serving</td><td>&ldquo;With <?= esc(strtolower(trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$__hl2[0]['name'])))) ?>&rdquo;, amount not stated</td></tr><?php endif; ?>
       <tr><td>Third-party lab tested</td><td class="y">Yes</td><td>Varies</td></tr>
       <?php if (!empty($__shipFree)): ?><tr><td>Delivery</td><td class="y">Free on every order</td><td>Often added at checkout</td></tr><?php endif; ?>
-      <tr><td>The Supplement Facts panel</td><td class="y">On this page, before you pay</td><td>On the box, after it arrives</td></tr>
-      <tr><td>A guide for every ingredient</td><td class="y">What it is, what the studies used, who should ask a doctor first</td><td>Rarely</td></tr>
       <?php if (money_back_days() > 0): ?><tr><td>Money-back guarantee</td><td class="y"><?= (int)money_back_days() ?> days, no return needed unless we ask</td><td>Varies</td></tr><?php endif; ?>
       <?php if (smartship_offered($shopCountry) && smartship_eligible($p)): ?><tr><td>Subscription</td><td class="y">Smartship: skip, pause or cancel in one tap</td><td>Varies</td></tr><?php endif; ?>
     </tbody>
@@ -290,7 +278,8 @@ if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exis
 
 <?php if ($__facts): /* the back of the bottle: highlights, the Supplement Facts panel, the ingredient guide and the label text */ ?>
 <section class="pd-facts" id="facts" aria-labelledby="facts-h"><div class="wrap">
-  <div class="pd-facts-head"><p class="eyebrow">What&rsquo;s inside</p><h2 id="facts-h">What is in <?= esc($p['product_name']) ?>, and why</h2><p><?= esc($__facts['with']) ?>. <?= esc($__facts['serving']) ?> a serving, <?= (int)$__facts['servings'] ?> servings a bottle.</p></div>
+  <?php $__inLead = trim((string)($__po['lead'] ?? ''));   /* the bottle's lead sentence: the key doses, the form, the directions */ ?>
+  <div class="pd-facts-head"><p class="eyebrow">What&rsquo;s inside</p><h2 id="facts-h">What is in <?= esc($p['product_name']) ?>, and why</h2><p><?php if ($__inLead !== ''): ?><?= esc($__inLead) ?><sup>&dagger;</sup><?php else: ?><?= esc($__facts['with']) ?>. <?= esc($__facts['serving']) ?> a serving, <?= (int)$__facts['servings'] ?> servings a bottle.<?php endif; ?></p></div>
   <?= highlights_html($__sku, 4) ?>
   <details class="pd-label" id="labelFold"><summary>Supplement Facts, every ingredient, directions and cautions</summary>
   <div class="pd-facts-grid">
@@ -315,6 +304,16 @@ if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exis
 <section class="mk-infosheet" aria-labelledby="info-h"><div class="wrap">
   <h2 id="info-h">Product details</h2>
   <img src="<?= esc($infoArt) ?>" alt="<?= esc($p['product_name']) ?>: what it supports, the ingredients and how it is made up" loading="lazy" width="1100" height="1375">
+</div></section>
+<?php endif; ?>
+
+<?php if ($__dHas): /* the description, one click away: what is in it, why, how to take it, the warnings. Closed. */ ?>
+<section class="pd-about" aria-labelledby="about-h"><div class="wrap">
+  <div class="sec-head"><p class="sub">About</p><h2 class="h2" id="about-h">About <?= esc($p['product_name']) ?></h2></div>
+  <details class="pd-more"<?= $__dHas ? '' : ' hidden' ?>><summary>Full description, directions and warnings</summary>
+      <div class="desc" id="details"<?= $__dHas ? ' style="margin-top:1.6rem;padding-top:1.4rem;border-top:1px solid var(--line)"' : ' hidden' ?>><?php
+        echo $d !== '' ? $d : ($isPack ? '<p>'.esc(($packC && $packC['bottles'] > 0) ? 'This pack ships as '.$packC['bottles'].' bottles: '.implode(', ', $packC['names']).'. Each bottle is the same bottle sold on its own, with the same label.' : 'This pack is sold as one order.').'</p>' : ''); ?></div>
+      </details>
 </div></section>
 <?php endif; ?>
 

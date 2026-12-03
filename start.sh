@@ -46,10 +46,11 @@ prepare_data_dir "${MANUAL_PAYMENT_UPLOAD_DIR:-${DATA_ROOT}/manual-payments}" 07
 prepare_data_dir "${SUPPORT_UPLOAD_DIR:-${DATA_ROOT}/support-files}" 0700
 prepare_data_dir "${LAB_REPORT_DIR:-${DATA_ROOT}/lab-reports}" 0755
 
-# Database schema, on every start, before Apache serves a page. railway.json asks Railway to run these two scripts
-# as the pre-deploy step, but on 2026-12-03 every deploy reached production without it (the Railway trial runtime
-# dropped the pre-deploy command and the health check), so the site ran on a connected, empty database and the
-# scheduler failed every 15 minutes. Running them here as well is safe: bin/migrate.php applies only what is new,
+# Database schema, on every start, before Apache serves a page. railway.json names these two scripts as the
+# pre-deploy step, but Railway no longer reads railway.json for a service created after 2026-08-28 ("Config as Code is
+# deprecated"; set the pre-deploy command and health check in the service's own settings instead). On 2026-12-03 every
+# deploy therefore reached production without them: the site ran on a connected, empty database and the scheduler
+# failed every 15 minutes. Running them here as well is safe: bin/migrate.php applies only what is new,
 # under a database lock, and refuses a production database without the old export unless FRESH_DB=1;
 # bin/launch-prepare.php publishes each product once. A failure is reported and the site still starts:
 # /health.php then answers 503 with "schema":false, which stops a deploy wherever the health check is on.

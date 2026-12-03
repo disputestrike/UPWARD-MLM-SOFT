@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 /*
- * Production on Railway, 2026-12-03: every deploy reached the live site without the pre-deploy step (the trial runtime
- * dropped it and the health check), so the database stayed empty, /health.php still said the database was fine, and
+ * Production on Railway, 2026-12-03: every deploy reached the live site without the pre-deploy step and health check
+ * (Railway ignores railway.json for services created after 2026-08-28), so the database stayed empty, /health.php still said the database was fine, and
  * the scheduler stopped every 15 minutes on "bind_param() on false". This test holds the four fixes:
  *   1. schema_status() tells an applied schema from a missing or half-applied one;
  *   2. /health.php reports "schema" and answers not-ok while a migration is missing;

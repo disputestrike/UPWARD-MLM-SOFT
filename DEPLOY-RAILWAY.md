@@ -33,11 +33,12 @@ never committed to the repository or copied into the image.
   `X-Cron-Secret` header.
 
 `railway.json` runs `php /opt/upward/bin/migrate.php && php /opt/upward/bin/launch-prepare.php` before each deploy
-and uses `/health.php` as the health check. A migration that fails blocks the release. An applied migration file is
+and uses `/health.php` as the health check. Railway reads it only for services that used it before 2026-08-28; on a
+newer service (the live one) set both in the service's Settings > Deploy instead. A migration that fails blocks the release. An applied migration file is
 never edited: add a new one. The pre-deploy step refuses a database without the old export unless `FRESH_DB=1` is
 set for a deliberately fresh install. `start.sh` runs the same two scripts again on every start, before Apache
-(`MIGRATE_ON_BOOT`, on unless `0`): on the Railway trial plan no deploy ran the pre-deploy step or the health check
-(2026-12-03), and the site ran for hours on an empty database. `/health.php` answers 200 only with a reachable
+(`MIGRATE_ON_BOOT`, on unless `0`): on 2026-12-03 no deploy ran the pre-deploy step or the health check, and the
+site ran for hours on an empty database. `/health.php` answers 200 only with a reachable
 database holding every migration (`"schema":true`), an https `APP_URL`, an `APP_SECRET` of 32 characters or more and
 at least one named admin.
 

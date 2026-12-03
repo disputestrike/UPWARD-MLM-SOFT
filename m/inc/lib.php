@@ -302,8 +302,8 @@ if (PHP_SAPI !== 'cli') register_shutdown_function(function(){
    defaults: a missing connection setting makes db() return null. */
 /* Is the database schema installed and current? A migration counts as applied when its version (the file name up to
    the second underscore, 20261203_061 for 20261203_061_label_directions.php) has a row in schema_migrations, which
-   bin/migrate.php writes. On 2026-12-03 production ran for hours on a connected but empty database because the
-   hosting plan skipped the pre-deploy step; health.php and the scheduler now say so instead of reporting healthy.
+   bin/migrate.php writes. On 2026-12-03 production ran for hours on a connected but empty database because Railway
+   no longer reads railway.json for new services, so the pre-deploy step never ran; health.php and the scheduler now say so instead of reporting healthy.
    Returns ['installed' => bool, 'pending' => int, 'total' => int]. */
 function schema_status($db) {
   $want = [];

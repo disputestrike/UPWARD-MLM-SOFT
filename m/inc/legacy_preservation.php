@@ -559,16 +559,24 @@ function legacy_blank_old_secrets(mysqli $db, bool $bankDetails = false): array
     $changed = [];
     foreach (['user_registration', 'customer_registration', 'guest_registration'] as $table) {
         if (!legacy_table_exists($db, $table)) continue;
-        $present = [];
+        $present = []; $keep = [];
         $res = $db->query('SHOW COLUMNS FROM '.legacy_preservation_identifier($table));
-        while ($res && ($c = $res->fetch_assoc())) $present[strtolower((string)$c['Field'])] = (string)$c['Field'];
+        while ($res && ($c = $res->fetch_assoc())) {
+            $present[strtolower((string)$c['Field'])] = (string)$c['Field'];
+            /* the old tables carry a `ts` column that MySQL moves to now whenever a row changes. Blanking a password must
+               not move it: `ts` is part of the record's fingerprint, so the next import would see every member as
+               changed in the old system and rewrite them, undoing corrections made on the new site (found in the
+               rehearsal on a copy of the real data, 2026-12-03). Setting it to itself keeps it. */
+            if (stripos((string)$c['Extra'], 'on update') !== false) $keep[] = legacy_preservation_identifier((string)$c['Field']);
+        }
+        $keepSql = $keep ? ','.implode(',', array_map(static fn($k) => "{$k}={$k}", $keep)) : '';
         foreach (array_merge($secretColumns, $bankDetails ? $bankColumns : []) as $column) {
             if (!isset($present[$column])) continue;
             $name = legacy_preservation_identifier($present[$column]);
             $where = "{$name}<>''";
             /* a customer who set a password on the new site keeps it */
             if ($table === 'guest_registration' && $column === 'password') $where .= " AND {$name} NOT REGEXP '^[$](2y|2a|2b|argon2)'";
-            if (!$db->query('UPDATE '.legacy_preservation_identifier($table)." SET {$name}='' WHERE {$where}")) {
+            if (!$db->query('UPDATE '.legacy_preservation_identifier($table)." SET {$name}=''{$keepSql} WHERE {$where}")) {
                 throw new RuntimeException('Could not blank '.$table.'.'.$column.'.');
             }
             $changed[$table.'.'.$column] = (int)$db->affected_rows;

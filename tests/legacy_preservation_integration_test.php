@@ -41,7 +41,8 @@ preservation_exec($db, "CREATE TABLE IF NOT EXISTS user_registration (
   binary_pos VARCHAR(16) NOT NULL DEFAULT '',email VARCHAR(190) NOT NULL DEFAULT '',first_name VARCHAR(80) NOT NULL DEFAULT '',
   middle_name VARCHAR(80) NOT NULL DEFAULT '',last_name VARCHAR(80) NOT NULL DEFAULT '',telephone VARCHAR(60) NOT NULL DEFAULT '',
   user_status VARCHAR(8) NOT NULL DEFAULT '0',`rank` INT NOT NULL DEFAULT 0,password VARCHAR(255) NOT NULL DEFAULT '',t_code VARCHAR(255) NOT NULL DEFAULT '',
-  registration_date DATETIME NULL,activation_date DATETIME NULL,registration_datetyme DATETIME NULL,ts DATETIME NULL
+  registration_date DATETIME NULL,activation_date DATETIME NULL,registration_datetyme DATETIME NULL,
+  ts TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 preservation_exec($db, "CREATE TABLE IF NOT EXISTS guest_registration (
   id BIGINT NOT NULL PRIMARY KEY,user_id VARCHAR(110) NOT NULL,ref_id VARCHAR(110) NOT NULL DEFAULT '',nom_id VARCHAR(110) NOT NULL DEFAULT '',
@@ -81,8 +82,8 @@ foreach (['user_registration','guest_registration','customer_registration','matr
 }
 
 preservation_exec($db, "INSERT INTO user_registration
-  (id,user_id,ref_id,nom_id,binary_pos,email,first_name,last_name,telephone,user_status,`rank`,password,t_code,registration_date)
-VALUES (990001,'DIST-TEST-001','SPONSOR-TEST','PARENT-TEST','left','distributor@example.test','Test','Distributor','5550100','0',5,'do-not-copy','secret-pin','2026-07-28 10:00:00')");
+  (id,user_id,ref_id,nom_id,binary_pos,email,first_name,last_name,telephone,user_status,`rank`,password,t_code,registration_date,ts)
+VALUES (990001,'DIST-TEST-001','SPONSOR-TEST','PARENT-TEST','left','distributor@example.test','Test','Distributor','5550100','0',5,'do-not-copy','secret-pin','2026-07-28 10:00:00','2026-04-24 09:00:00')");
 preservation_exec($db, "INSERT INTO guest_registration
   (id,user_id,email,first_name,last_name,user_status,password,t_code)
 VALUES (990002,'OVERLAP-TEST-001','retail@example.test','Retail','Customer','0','do-not-copy','secret-pin')");
@@ -141,6 +142,7 @@ preservation_check('old passwords and transaction codes are blanked in the old t
     (int)preservation_scalar($db, "SELECT COUNT(*) FROM user_registration WHERE id=990001 AND password='' AND t_code=''") === 1
     && (int)preservation_scalar($db, "SELECT COUNT(*) FROM guest_registration WHERE id=990002 AND password='' AND t_code=''") === 1
     && (int)preservation_scalar($db, "SELECT COUNT(*) FROM customer_registration WHERE id=990003 AND password='' AND t_code=''") === 1);
+preservation_check('blanking leaves the timestamp of the old row alone, so the next import does not see every member as changed', preservation_scalar($db, 'SELECT ts FROM user_registration WHERE id=990001') === '2026-04-24 09:00:00');
 preservation_check('a password a customer set on the new site (a modern hash) is left alone', preservation_scalar($db, 'SELECT password FROM guest_registration WHERE id=990010') === $modernHash);
 preservation_check('the old bank details are removed only when that is asked for', strpos((string)file_get_contents((string)$script), '--blank-bank-details') !== false && legacy_blank_old_secrets($db) === legacy_blank_old_secrets($db, false));
 

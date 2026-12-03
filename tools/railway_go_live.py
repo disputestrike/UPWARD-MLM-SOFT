@@ -77,7 +77,9 @@ def with_authenticators(operators_json, credentials_file):
     return json.dumps(ops, separators=(',', ':')), len(added)
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--export', default=''); ap.add_argument('--skip-export', action='store_true'); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument('--export', default=''); ap.add_argument('--skip-export', action='store_true')
+    ap.add_argument('--reimport', action='store_true', help='run the old-member import again even though an earlier run is reconciled')
+    a = ap.parse_args()
     code, out = cli('whoami'); say('railway: ' + out.strip().splitlines()[0] if out.strip() else 'railway: not logged in');
     if code != 0: sys.exit('log in first: railway login')
 
@@ -171,7 +173,16 @@ def main():
     if not ok: sys.exit(1)
 
     say('5. import, repair, checks (inside the web container)')
-    for cmd in ['LEGACY_IMPORT_ENABLED=1 php /opt/upward/bin/legacy-preservation.php --apply', 'php /opt/upward/bin/legacy-repair.php', 'php /opt/upward/bin/launch-prepare.php', 'php /opt/upward/tools/legacy_data_checks.php']:
+    # The import runs once. When an earlier run is already reconciled it is not repeated (ask with --reimport); the
+    # old system's passwords and transaction codes are still blanked, in case that run predates the step.
+    code, out = mysql_exec(creds, "select count(*) from m_legacy_import_runs where mode='apply' and status='reconciled'")
+    done = code == 0 and out.strip().split()[-1:] not in ([], ['0'])
+    if done and not a.reimport:
+        say('   an import run is already reconciled: not repeated (use --reimport to run it again)')
+        first = 'LEGACY_IMPORT_ENABLED=1 php /opt/upward/bin/legacy-preservation.php --blank-old-secrets'
+    else:
+        first = 'LEGACY_IMPORT_ENABLED=1 php /opt/upward/bin/legacy-preservation.php --apply'
+    for cmd in [first, 'php /opt/upward/bin/legacy-repair.php', 'php /opt/upward/bin/launch-prepare.php', 'php /opt/upward/tools/legacy_data_checks.php']:
         code, out = cli('ssh', '--service', WEB, '--', 'sh', '-c', cmd, timeout=1800)
         say('   $ ' + cmd); say('   ' + out.strip()[-800:].replace('\n', '\n   '))
 

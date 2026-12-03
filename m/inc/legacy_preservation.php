@@ -240,6 +240,14 @@ function legacy_country_code(array $row): string
     return preg_match('/^[A-Z]{2}$/', $prefix) ? $prefix : '';
 }
 
+/*
+ * Running the import again must not undo work done on the new site. After go-live the old tables are a frozen copy, so
+ * a second run reads exactly what the first one read. A person, a sponsor link and a tree position are therefore
+ * rewritten only when the old system's own record has changed since the last import (its fingerprint differs from the
+ * one stored beside the row): a newer export loaded before launch still flows through, while an email an operator
+ * corrected, a person they deactivated or a member they moved stays as it is. In each statement the fingerprint is
+ * assigned last, because MySQL applies the assignments in order and the tests above compare the stored one.
+ */
 function legacy_import_person(mysqli $db, string $typed, string $sourcePk, array $row, string $digest): void
 {
     $legacyId = trim((string)($row['user_id'] ?? ''));
@@ -266,9 +274,14 @@ INSERT INTO m_people
   (person_ref,account_kind,legacy_distributor_id,legacy_customer_source,legacy_customer_id,canonical_email,email_sha256,display_name,phone,current_rank,commission_eligible,status,source_record_sha256)
 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
 ON DUPLICATE KEY UPDATE
-  canonical_email=VALUES(canonical_email),email_sha256=VALUES(email_sha256),display_name=VALUES(display_name),
-  phone=VALUES(phone),current_rank=VALUES(current_rank),commission_eligible=VALUES(commission_eligible),
-  status=VALUES(status),source_record_sha256=VALUES(source_record_sha256)
+  canonical_email=IF(source_record_sha256<=>VALUES(source_record_sha256),canonical_email,VALUES(canonical_email)),
+  email_sha256=IF(source_record_sha256<=>VALUES(source_record_sha256),email_sha256,VALUES(email_sha256)),
+  display_name=IF(source_record_sha256<=>VALUES(source_record_sha256),display_name,VALUES(display_name)),
+  phone=IF(source_record_sha256<=>VALUES(source_record_sha256),phone,VALUES(phone)),
+  current_rank=IF(source_record_sha256<=>VALUES(source_record_sha256),current_rank,VALUES(current_rank)),
+  commission_eligible=IF(source_record_sha256<=>VALUES(source_record_sha256),commission_eligible,VALUES(commission_eligible)),
+  status=IF(source_record_sha256<=>VALUES(source_record_sha256),status,VALUES(status)),
+  source_record_sha256=VALUES(source_record_sha256)
 SQL);
     $stmt->bind_param('sssssssssiiss', $personRef, $typed, $distributorId, $customerSource, $customerId, $email, $emailHash, $displayName, $phone, $currentRank, $commissionEligible, $status, $digest);
     if (!$stmt->execute()) throw new RuntimeException('Could not import legacy identity.');
@@ -282,8 +295,11 @@ SQL);
 INSERT INTO m_sponsor_relationships
   (member_id,sponsor_id,source_row_id,source_record_sha256,relationship_status,effective_at)
 VALUES (?,?,?,?,?,?)
-ON DUPLICATE KEY UPDATE sponsor_id=VALUES(sponsor_id),source_record_sha256=VALUES(source_record_sha256),
-  relationship_status=VALUES(relationship_status),effective_at=VALUES(effective_at)
+ON DUPLICATE KEY UPDATE
+  sponsor_id=IF(source_record_sha256<=>VALUES(source_record_sha256),sponsor_id,VALUES(sponsor_id)),
+  relationship_status=IF(source_record_sha256<=>VALUES(source_record_sha256),relationship_status,VALUES(relationship_status)),
+  effective_at=IF(source_record_sha256<=>VALUES(source_record_sha256),effective_at,VALUES(effective_at)),
+  source_record_sha256=VALUES(source_record_sha256)
 SQL);
         $rel->bind_param('ssssss', $legacyId, $sponsor, $sourceRow, $digest, $relationshipStatus, $effective);
         if (!$rel->execute()) throw new RuntimeException('Could not import sponsor relationship.');
@@ -295,8 +311,12 @@ SQL);
 INSERT INTO m_binary_positions
   (member_id,parent_id,leg,source_row_id,source_record_sha256,position_status,effective_at)
 VALUES (?,?,?,?,?,?,?)
-ON DUPLICATE KEY UPDATE parent_id=VALUES(parent_id),leg=VALUES(leg),source_record_sha256=VALUES(source_record_sha256),
-  position_status=VALUES(position_status),effective_at=VALUES(effective_at)
+ON DUPLICATE KEY UPDATE
+  parent_id=IF(source_record_sha256<=>VALUES(source_record_sha256),parent_id,VALUES(parent_id)),
+  leg=IF(source_record_sha256<=>VALUES(source_record_sha256),leg,VALUES(leg)),
+  position_status=IF(source_record_sha256<=>VALUES(source_record_sha256),position_status,VALUES(position_status)),
+  effective_at=IF(source_record_sha256<=>VALUES(source_record_sha256),effective_at,VALUES(effective_at)),
+  source_record_sha256=VALUES(source_record_sha256)
 SQL);
         $position->bind_param('sssssss', $legacyId, $parent, $leg, $sourceRow, $digest, $relationshipStatus, $effective);
         if (!$position->execute()) throw new RuntimeException('Could not import binary position.');
@@ -332,6 +352,18 @@ SQL);
     }
 }
 
+/* The members whose team paths the new site has rewritten (a move, m/inc/network.php, writes its paths with a source
+   id that starts "mcr:"), read once per run for each tree. Usually nobody. */
+function legacy_moved_members(mysqli $db, string $closureTable): array
+{
+    static $cache = [];
+    if (isset($cache[$closureTable])) return $cache[$closureTable];
+    $moved = [];
+    $res = $db->query('SELECT DISTINCT member_id FROM '.legacy_preservation_identifier($closureTable)." WHERE source_row_id LIKE 'mcr:%'");
+    while ($res && ($r = $res->fetch_row())) $moved[(string)$r[0]] = true;
+    return $cache[$closureTable] = $moved;
+}
+
 function legacy_import_closure(mysqli $db, string $typed, string $sourcePk, array $row, string $digest): void
 {
     $member = trim((string)($row['down_id'] ?? ''));
@@ -339,6 +371,16 @@ function legacy_import_closure(mysqli $db, string $typed, string $sourcePk, arra
     $depth = max(0, (int)($row['level'] ?? 0));
     if ($member === '' || $ancestor === '') throw new RuntimeException('Legacy closure row has no member or ancestor.');
     $sourceRow = ($typed === 'sponsor_closure' ? 'matrix_downline:' : 'level_income_binary:').$sourcePk;
+    /* A member who was moved on the new site (alone or inside a team that moved) had the old paths to their former
+       upline deleted and new ones written. Importing again must not put the old paths back: for such a member only a
+       path that is still there is refreshed, and one that was removed stays removed. */
+    $closureTable = $typed === 'sponsor_closure' ? 'm_sponsor_closure' : 'm_binary_closure';
+    if (isset(legacy_moved_members($db, $closureTable)[$member])) {
+        $kept = $db->prepare('SELECT 1 FROM '.legacy_preservation_identifier($closureTable).' WHERE source_row_id=? LIMIT 1');
+        $kept->bind_param('s', $sourceRow);
+        if (!$kept->execute()) throw new RuntimeException('Could not check a genealogy path.');
+        if (!$kept->get_result()->fetch_row()) return;
+    }
     if ($typed === 'sponsor_closure') {
         $leg = trim((string)($row['leg'] ?? ''));
         $stmt = $db->prepare(<<<'SQL'
@@ -497,6 +539,50 @@ ON DUPLICATE KEY UPDATE participant_id=VALUES(participant_id),balance_type=VALUE
 SQL);
     $stmt->bind_param('sssssdss', $balanceRef, $sourceTable, $sourceRow, $participant, $balanceType, $amount, $status, $digest);
     if (!$stmt->execute()) throw new RuntimeException('Could not import legacy balance.');
+}
+
+/*
+ * The old system kept passwords and transaction codes unprotected, and the old export is loaded whole, so they sit in
+ * the old tables of the live database. The new site never accepts them (m/inc/auth.php, m/inc/person_auth.php): every
+ * returning member sets a new password from an emailed link. Once an import run is reconciled they are blanked, so a
+ * copy of the database no longer carries them. A modern password hash in guest_registration belongs to a customer of
+ * the new site and is left alone. The import's fingerprints never included these columns
+ * (legacy_preservation_redact()), so a later run reconciles exactly as before.
+ *
+ * Old bank details are blanked only when asked ($bankDetails): nothing on the new site reads them, but they cannot be
+ * brought back once removed, so that is the owner's call. Returns [table.column => rows changed]. Safe to run again.
+ */
+function legacy_blank_old_secrets(mysqli $db, bool $bankDetails = false): array
+{
+    $secretColumns = ['password', 't_code', 'tx_pin', 'transaction_pin'];
+    $bankColumns = ['acc_name', 'ac_no', 'bank_nm', 'branch_nm', 'swift_code', 'bank_name', 'account_name', 'account_number', 'acount_no', 'ifsc', 'iban'];
+    $changed = [];
+    foreach (['user_registration', 'customer_registration', 'guest_registration'] as $table) {
+        if (!legacy_table_exists($db, $table)) continue;
+        $present = []; $keep = [];
+        $res = $db->query('SHOW COLUMNS FROM '.legacy_preservation_identifier($table));
+        while ($res && ($c = $res->fetch_assoc())) {
+            $present[strtolower((string)$c['Field'])] = (string)$c['Field'];
+            /* the old tables carry a `ts` column that MySQL moves to now whenever a row changes. Blanking a password must
+               not move it: `ts` is part of the record's fingerprint, so the next import would see every member as
+               changed in the old system and rewrite them, undoing corrections made on the new site (found in the
+               rehearsal on a copy of the real data, 2026-12-03). Setting it to itself keeps it. */
+            if (stripos((string)$c['Extra'], 'on update') !== false) $keep[] = legacy_preservation_identifier((string)$c['Field']);
+        }
+        $keepSql = $keep ? ','.implode(',', array_map(static fn($k) => "{$k}={$k}", $keep)) : '';
+        foreach (array_merge($secretColumns, $bankDetails ? $bankColumns : []) as $column) {
+            if (!isset($present[$column])) continue;
+            $name = legacy_preservation_identifier($present[$column]);
+            $where = "{$name}<>''";
+            /* a customer who set a password on the new site keeps it */
+            if ($table === 'guest_registration' && $column === 'password') $where .= " AND {$name} NOT REGEXP '^[$](2y|2a|2b|argon2)'";
+            if (!$db->query('UPDATE '.legacy_preservation_identifier($table)." SET {$name}=''{$keepSql} WHERE {$where}")) {
+                throw new RuntimeException('Could not blank '.$table.'.'.$column.'.');
+            }
+            $changed[$table.'.'.$column] = (int)$db->affected_rows;
+        }
+    }
+    return $changed;
 }
 
 function legacy_import_typed(mysqli $db, string $table, array $config, string $sourcePk, array $row, string $digest): void

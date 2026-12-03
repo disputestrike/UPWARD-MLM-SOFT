@@ -11,7 +11,13 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $apply = in_array('--apply', $argv, true);
-if ($apply && (string)(getenv('LEGACY_IMPORT_ENABLED') ?: '') !== '1') {
+/* --blank-old-secrets alone removes the old system's passwords and transaction codes without importing again (for a
+   database whose import was reconciled before this step existed). --blank-bank-details also removes the old bank
+   details; --keep-old-secrets leaves everything. See legacy_blank_old_secrets() in m/inc/legacy_preservation.php. */
+$blankOnly = !$apply && in_array('--blank-old-secrets', $argv, true);
+$blankBank = in_array('--blank-bank-details', $argv, true);
+$keepSecrets = in_array('--keep-old-secrets', $argv, true);
+if (($apply || $blankOnly) && (string)(getenv('LEGACY_IMPORT_ENABLED') ?: '') !== '1') {
     fwrite(STDERR, "Apply mode requires LEGACY_IMPORT_ENABLED=1.\n");
     exit(2);
 }
@@ -22,6 +28,17 @@ if (!$db) {
     exit(3);
 }
 $db->set_charset('utf8mb4');
+
+if ($blankOnly) {
+    $last = $db->query("SELECT status FROM m_legacy_import_runs WHERE mode='apply' ORDER BY id DESC LIMIT 1");
+    $lastStatus = $last ? (string)($last->fetch_row()[0] ?? '') : '';
+    if ($lastStatus !== 'reconciled') {
+        fwrite(STDERR, "The last import run is not reconciled, so nothing was blanked. Run the import with --apply first.\n");
+        exit(5);
+    }
+    echo json_encode(['old_secrets_blanked' => legacy_blank_old_secrets($db, $blankBank)]), "\n";
+    exit(0);
+}
 
 $schemaRow = $db->query('SELECT DATABASE()')->fetch_row();
 $schema = (string)($schemaRow[0] ?? '');
@@ -172,6 +189,10 @@ WHERE run_ref=?
 SQL);
         $finish->bind_param('ssssis', $status, $targetCountsJson, $sourceDigest, $targetDigest, $exceptionCount, $runRef);
         if (!$finish->execute()) throw new RuntimeException('Could not finalize import run.');
+        /* the run is reconciled: the old system's passwords and transaction codes are no longer needed for anything */
+        if ($status === 'reconciled' && !$keepSecrets) {
+            echo json_encode(['old_secrets_blanked' => legacy_blank_old_secrets($db, $blankBank)]), "\n";
+        }
     }
     echo json_encode([
         'run_ref' => $runRef,

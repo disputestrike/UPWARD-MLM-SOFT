@@ -206,6 +206,10 @@ function business_claim_request(string $memberId, string $email): bool
     if (!$db || $memberId === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
     $person = business_claim_person($db, $memberId, $email);
     if (!$person) return true; // Enumeration-safe public response.
+    /* An address on more than two accounts is set up through support (see business_needs_setup()): the same rule on
+       this form, so the member-ID-and-email door cannot be used to open every account on a stacked mailbox. The
+       answer the page gives is the same either way. */
+    if (business_email_account_count($db, $email) > 2) return true;
 
     $issued = business_claim_token_issue($db, (string)$person['person_ref'], 3600);
     if (!$issued) return false;
@@ -216,6 +220,52 @@ function business_claim_request(string $memberId, string $email): bool
       .'<p>This one-time link expires in one hour. Your account records are not changed by activation.</p>';
     $html = email_layout('Activate your Upward Business Center', $body, ['label' => 'Activate business access', 'url' => $url]);
     return (bool)mail_enqueue($email, $name, 'business_claim', 'Activate your Upward Business Center', $html, 'business-claim:'.$claimRef);
+}
+
+/*
+ * Support sends one Brand Partner a link to set their password, to the email on their record (correct it first if it
+ * is wrong). Used from Admin > Brand Partners after support has checked who the person is, so it also works for an
+ * address shared by several accounts. The link lasts 48 hours and replaces any earlier one. Recorded in the member's
+ * history. Returns [ok, message].
+ */
+function business_setup_send_by_support(mysqli $db, string $memberId, string $operator): array
+{
+    $stmt = $db->prepare("SELECT person.person_ref,person.display_name,person.canonical_email,credentials.person_ref has_password FROM m_people person
+        LEFT JOIN m_account_credentials credentials ON credentials.person_ref=person.person_ref AND credentials.status='active'
+        WHERE person.account_kind='distributor' AND person.status='active' AND person.legacy_distributor_id=? LIMIT 1");
+    if (!$stmt) return [false, 'The member could not be read.'];
+    $stmt->bind_param('s', $memberId);
+    if (!$stmt->execute()) return [false, 'The member could not be read.'];
+    $person = $stmt->get_result()->fetch_assoc();
+    if (!$person) return [false, 'Only an active Brand Partner can be sent a link.'];
+    $email = strtolower(trim((string)$person['canonical_email']));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return [false, 'This member has no usable email address. Correct it in the profile first.'];
+    if (function_exists('mail_can_send') && !mail_can_send()) return [false, 'Email cannot be sent yet (Admin > Launch checklist, Email). Nothing was sent.'];
+    $issued = business_claim_token_issue($db, (string)$person['person_ref'], 48 * 3600);
+    if (!$issued) return [false, 'The link could not be made. Nothing was sent.'];
+    [$token, $claimRef] = $issued;
+    $url = app_url().'/m/business-claim.php?t='.$token;
+    $setUp = !empty($person['has_password']);
+    $body = '<p>Here is your link to '.($setUp ? 'set a new password for' : 'set up').' the Upward Business Center for member <b>'.esc($memberId).'</b>.</p>'
+        .'<p>It works once and lasts 48 hours. Your account, your team and your history are not changed.</p>';
+    $html = email_layout('Your Upward Business Center link', $body, ['label' => $setUp ? 'Set a new password' : 'Set your password', 'url' => $url]);
+    if (!mail_enqueue($email, trim((string)$person['display_name']), 'business_claim', 'Your Upward Business Center link', $html, 'business-claim:'.$claimRef)) return [false, 'The email could not be queued. Nothing was sent.'];
+    if (function_exists('members_audit')) {
+        try { members_audit($db, 'member', $memberId, 'setup_link_sent', ['to' => business_mask_email($email), 'claim_ref' => $claimRef], 'Sent by support', $operator); } catch (Throwable $e) { /* the email is already queued */ }
+    }
+    return [true, 'A link was sent to '.business_mask_email($email).'. It lasts 48 hours.'];
+}
+
+/* Has this Brand Partner set a password on the new Business Center, and when did they last sign in? */
+function business_setup_state(mysqli $db, string $memberId): array
+{
+    $stmt = $db->prepare("SELECT credentials.created_at,credentials.last_login_at FROM m_people person
+        JOIN m_account_credentials credentials ON credentials.person_ref=person.person_ref AND credentials.status='active'
+        WHERE person.account_kind='distributor' AND person.legacy_distributor_id=? LIMIT 1");
+    if (!$stmt) return ['set_up' => false, 'since' => '', 'last_login' => ''];
+    $stmt->bind_param('s', $memberId);
+    $row = $stmt->execute() ? $stmt->get_result()->fetch_assoc() : null;
+    return ['set_up' => (bool)$row, 'since' => (string)($row['created_at'] ?? ''), 'last_login' => (string)($row['last_login_at'] ?? '')];
 }
 
 /* Is this setup link still good (not used, not expired)? Lets the page say so before anyone types a password. */

@@ -271,6 +271,15 @@ function launch_row_alert_address(): array
     return ['Owner alert address', false, ($own !== '' ? '"'.$own.'" is not an email address. ' : 'Not set. ').$now.' Set it in Admin > Switches > Values > Alert email.'];
 }
 
+/* Bounces and spam complaints come back from Resend to m/resend-webhook.php, which stops the site writing to a dead or
+   complaining address again. Without the signing secret those reports are refused, and a first send to an old list
+   from a new domain can hurt every later email. */
+function launch_row_email_bounces(): array
+{
+    if (trim((string)(getenv('RESEND_WEBHOOK_SECRET') ?: '')) !== '') return ['Bounces and complaints come back', true, 'A bounced or complaining address is never emailed again.'];
+    return ['Bounces and complaints come back', false, 'Before the first email to the old partners: in Resend add a webhook to '.rtrim(canonical_base_url(), '/').'/m/resend-webhook.php (delivered, bounced, complained) and put its signing secret in RESEND_WEBHOOK_SECRET on the server.'];
+}
+
 /* Every folder the site saves files to, by what is kept there. The same four that start.sh prepares on each boot. */
 function launch_upload_folders(): array
 {

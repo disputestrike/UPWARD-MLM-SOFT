@@ -102,6 +102,7 @@ $groups = [
     'Getting paid' => $paymentRows,
     'Email (receipts, password links, alerts, campaigns)' => [
         launch_row_email(),
+        launch_row_email_bounces(),
         launch_row_alert_address(),
         ['Email partners tool (Admin > Switches)', $flag('PARTNER_EMAIL_ENABLED'), 'Admin > Email partners.'],
     ],

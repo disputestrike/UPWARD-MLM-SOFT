@@ -15,9 +15,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (!rate_limit(rate_key('forgot'), 5, 3600)) { $err = 'Too many requests. Please wait a while, then try again.'; }
     else {
       $l = mailer_db();
-      $st = mysqli_prepare($l, "select first_name from guest_registration where email=? limit 1");
-      mysqli_stmt_bind_param($st, 's', $email); mysqli_stmt_execute($st);
-      $row = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
+      /* a lookup that cannot run sends nothing, and the page answers as it always does (it never says whether an
+         account exists) instead of stopping with an error */
+      $st = $l ? @mysqli_prepare($l, "select first_name from guest_registration where email=? limit 1") : false;
+      $row = null;
+      if ($st) { mysqli_stmt_bind_param($st, 's', $email); if (@mysqli_stmt_execute($st)) $row = mysqli_fetch_assoc(mysqli_stmt_get_result($st)) ?: null; }
       if ($row && $mailOk) {
         $token = bin2hex(random_bytes(32));
         $tokenHash = hash('sha256', $token);

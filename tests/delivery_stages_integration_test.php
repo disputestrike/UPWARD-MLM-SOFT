@@ -9,8 +9,8 @@ declare(strict_types=1);
  *  B. Marking an order out for delivery, from Admin > Orders or the Warehouse page, emails the customer once and moves
  *     the warehouse stage; delivered still follows from either shipped or out for delivery.
  *  C. Admin > Orders shows the five stages with their counts; the customer's status page shows five steps.
- *  D. A printable 4 x 6 shipping label: from, to, phone, order number and tracking number with barcodes, pieces and
- *     "collect no money". Unpaid or closed orders get no label; a stockist prints only its own depot's orders; the
+ *  D. A printable 4 x 6 shipping label: from, to, phone, order number and tracking number with barcodes, and pieces
+ *     (the owner dropped the "paid, collect no money" line, 2026-12-03). Unpaid or closed orders get no label; a stockist prints only its own depot's orders; the
  *     Nigerian ship-from address is used for Nigerian orders; everything printed is escaped.
  */
 putenv('APP_ENV=test');
@@ -210,14 +210,16 @@ setting_save($db, 'content.company.ship_from_ng', '', 'OP-DS-ADMIN', 'delivery s
 setting_save($db, 'content.company.ship_phone_ng', '', 'OP-DS-ADMIN', 'delivery stages test');
 settings_all(true);
 [$label, $labelErr] = ds_render('m/admin/label.php', $admin, ['get' => ['ref' => $refs['wh']]]);
-ds_check('a label has the sender, the receiver, the phone, the order and tracking numbers with barcodes, pieces and "collect no money"', $labelErr === ''
-    && str_contains($label, '@page{size:4in 6in') && str_contains($label, esc(company_setting('legal_name'))) && str_contains($label, esc(company_setting('address')))
+ds_check('a label has the sender, the receiver, the phone, the order and tracking numbers with barcodes and pieces', $labelErr === ''
+    && str_contains($label, '@page{size:4in 6in') && str_contains($label, esc(company_setting('legal_name')))
     && str_contains($label, 'Bola &lt;b&gt;Rider&lt;/b&gt;') && !str_contains($label, '<b>Rider</b>')
     && str_contains($label, '2 Marina Road<br>') && str_contains($label, 'Lagos Island Lagos 101001<br>') && str_contains($label, 'Tel +2348012345678')
     && str_contains($label, '>'.$refs['wh'].'</div>') && str_contains($label, 'aria-label="Barcode '.$refs['wh'].'"')
-    && str_contains($label, 'Kwik KWK-55501') && str_contains($label, 'aria-label="Barcode KWK-55501"') && str_contains($label, 'Pieces: <b>3</b>') && str_contains($label, 'Collect no money on delivery'),
+    && str_contains($label, 'Kwik KWK-55501') && str_contains($label, 'aria-label="Barcode KWK-55501"') && str_contains($label, 'Pieces: <b>3</b>') && !str_contains($label, 'Collect no money') && !str_contains($label, 'PAID IN FULL'),
     $labelErr.' '.substr(strip_tags($label), 0, 400));
 
+ds_check('with nothing set in Site settings, a Nigerian label ships from 104 Obafemi Awolowo Street, Ikeja (owner, 2026-12-03)',
+    str_contains($label, '104 Obafemi Awolowo Street, Ikeja, Lagos, Nigeria') && !str_contains($label, esc(company_setting('address'))));
 setting_save($db, 'content.company.ship_from_ng', '7 Depot Road, Ikeja, Lagos', 'OP-DS-ADMIN', 'delivery stages test');
 setting_save($db, 'content.company.ship_phone_ng', '+234 800 000 0000', 'OP-DS-ADMIN', 'delivery stages test');
 settings_all(true);

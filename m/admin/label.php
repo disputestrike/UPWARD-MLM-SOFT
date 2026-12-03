@@ -4,13 +4,14 @@ declare(strict_types=1);
  * Printable shipping labels, 4 x 6 inches, one per page: the size thermal label printers and most couriers use.
  * Each label carries what a courier or dispatch rider needs and nothing more: who it is from (company name, ship-from
  * address and phone), who it goes to (name, address, phone), the order number and the carrier's tracking number, each
- * with a scannable barcode, the number of pieces and a "paid, collect nothing" line.
+ * with a scannable barcode, and the number of pieces.
  *
  *   /m/admin/label.php?ref=UP-XXXX            one order (Admin > Orders > Print shipping label)
  *   /m/admin/label.php?refs=UP-A,UP-B,...     up to 50 at once (Admin > Warehouse > Print labels for packed orders)
  *
  * Only paid orders that have not been delivered, canceled or refunded get a label. A stockist prints only orders routed
- * to its own depot. Nigerian orders use the Nigerian ship-from address from Site settings when one is set.
+ * to its own depot. Nigerian orders ship from the Nigerian address (104 Obafemi Awolowo Street, Ikeja, by default;
+ * editable in Site settings).
  */
 require_once __DIR__.'/inc.php';
 admin_guard();
@@ -90,7 +91,6 @@ body{margin:0;background:#e9e6df;color:#000;font-family:Arial,Helvetica,sans-ser
 .trk{font-family:"Courier New",Courier,monospace;font-size:12pt;font-weight:700}
 .bc{display:block;width:100%;height:.55in;margin-top:.04in}
 .meta{display:flex;justify-content:space-between;gap:.1in;font-size:9pt;margin-top:auto}
-.paid{font-size:10pt;font-weight:700;text-align:center;border:2px solid #000;padding:.04in}
 .empty{padding:40px 16px;text-align:center;font-size:15px}
 @media print{body{background:#fff}.bar,.skip{display:none}.sheet{display:block;padding:0}.label{border:0}}
 </style></head><body>
@@ -126,7 +126,6 @@ body{margin:0;background:#e9e6df;color:#000;font-family:Arial,Helvetica,sans-ser
       <?php else: ?><div class="note">Add the carrier and tracking number on the order, then print again.</div><?php endif; ?>
     </div>
     <div class="meta"><span>Pieces: <b><?= (int)$order['pieces'] ?></b></span><span>Ordered <?= esc(date('M j, Y', strtotime((string)$order['created_at']) ?: time())) ?></span></div>
-    <div class="paid">PAID IN FULL. Collect no money on delivery.</div>
   </section>
 <?php endforeach; ?>
 </div>

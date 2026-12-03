@@ -106,6 +106,9 @@ $groups = [
         launch_row_alert_address(),
         ['Email partners tool (Admin > Switches)', $flag('PARTNER_EMAIL_ENABLED'), 'Admin > Email partners.'],
     ],
+    'Text messages (order updates and pickup codes)' => [
+        launch_row_sms(),
+    ],
     'Shipping' => [
         ['Delivery zones (Admin > Shipping)', shipping_zones_exist(), 'Delivery is priced by ZIP code, state or city. The United States and Nigeria start with zones; the prices are starting values, so check them there.'],
     ],
@@ -164,7 +167,7 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
 <div class="adm-panel"><h2 class="adm-panel-h">2. <?= esc($title) ?></h2>
   <table class="adm-table"><tbody>
   <?php foreach ($items as [$name, $ok, $why]): ?>
-    <tr><td style="width:110px"><?= $ok === 'amber' ? '<span class="apill warn">replace</span>' : a_pill($ok ? 'ready' : 'blocked') ?></td><td><code><?= esc($name) ?></code></td><td class="adm-muted"><?= esc($why) ?></td></tr>
+    <tr><td style="width:110px"><?= $ok === 'amber' ? '<span class="apill warn">replace</span>' : ($ok === 'warn' ? '<span class="apill neu">warning</span>' : a_pill($ok ? 'ready' : 'blocked')) ?></td><td><code><?= esc($name) ?></code></td><td class="adm-muted"><?= esc($why) ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
 <?php endforeach; ?>

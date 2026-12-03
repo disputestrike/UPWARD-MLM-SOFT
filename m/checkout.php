@@ -251,8 +251,10 @@ if ($post) {
         $result = bank_transfer_reserve($t, $customer, $orderCountry, $currency, $quote);
         if (!empty($result['ok'])) $finish((string)$result['ref']);
         $err = $failureMessage((string)($result['code'] ?? '')) ?: 'We could not reserve your order. Nothing was taken; please try again.';
-      } elseif ($err === '' && $method === 'reserve' && !in_array('bank_transfer', $methodKeys, true) && !$quote) {
-        /* No way to pay online yet: reserve at this price, no stock held, no charge. */
+      } elseif ($err === '' && $method === 'reserve' && !array_intersect(['paystack','paypal','bank_transfer'], $methodKeys) && !$quote) {
+        /* No way to pay online yet: reserve at this price, no stock held, no charge. Refused whenever Paystack, PayPal or
+           bank transfer is offered, not only when the button is hidden: a hand-made reserve=1 post could otherwise hold
+           unpaid orders that each keep a first-order code (security review 2026-12-03). */
         $o = create_order(['email'=>$email,'name'=>$customer['name'],'phone'=>$customer['phone'],'address'=>$customer['address'],
           'user_id'=>$buyerId,'purchaser_person_ref'=>$buyerPersonRef,'items'=>$t['items'],'subtotal'=>$t['subtotal'],'commissionable_subtotal'=>$t['commissionable_subtotal'],'commissionable_bv'=>$t['commissionable_bv'],'discount'=>$t['discount'] + $t['savings'] + ($t['qty_savings'] ?? 0),
           'shipping'=>$t['shipping'],'tax'=>$t['tax'],'tax_state'=>$t['tax_state'],'total'=>$t['total'],'code'=>$t['code'],'is_subscription'=>$isSubOrder ? 1 : 0,'source'=>'web']

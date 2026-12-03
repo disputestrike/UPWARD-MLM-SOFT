@@ -18,6 +18,16 @@ $openPayouts = (float)a_scalar("SELECT COALESCE(SUM(amount),0) FROM m_payout_req
 $fatalErrors = (int)a_scalar("SELECT COUNT(*) FROM m_errors WHERE created_at>=NOW()-INTERVAL 24 HOUR");
 /* the counter opens the list of recorded errors, for the role that may open it (Admin > Errors) */
 $errorsLink = !admin_operator_auth_requested() || admin_operator_role() === 'admin';
+/* Paid orders not yet shipped, whatever their date: for the people who ship them (the fulfillment and admin roles, or
+   the single legacy admin), the same rule Admin > Orders uses for its status box. A stockist sees only its own depot
+   in Admin > Orders, so this all-depot count is not shown to it, nor to viewers. */
+$canFulfil = admin_role_allows(['fulfilment','admin']) || !admin_operator_auth_requested();
+$waitingToShip = ['paid' => 0, 'processing' => 0];
+if ($canFulfil) {
+  foreach (a_rows("SELECT status,COUNT(*) c FROM m_orders WHERE payment_status IN ('captured','partially_refunded') AND status IN ('paid','processing') GROUP BY status") as $waitingRow) {
+    $waitingToShip[(string)$waitingRow['status']] = (int)$waitingRow['c'];
+  }
+}
 
 $cohort = a_rows("SELECT COUNT(*) eligible,
     COALESCE(SUM(EXISTS(
@@ -65,6 +75,10 @@ if (function_exists('mail_can_send') && !mail_can_send()) echo '<div class="auth
 <div class="dgrid">
   <?php dcard('Customers who bought again within 60 days', number_format($secondPurchaseRate,1).'%', $repeated.' of '.$eligible.' customers whose first order was 60 or more days ago. Target: 35%'); ?>
   <?php dcard('Paid orders', number_format((int)$revenue['orders']), 'All time'); ?>
+  <?php if ($canFulfil): ?>
+  <div class="dstat" id="waiting-to-ship"><div class="dlab">Waiting to ship</div><div class="dval"><?= number_format($waitingToShip['paid'] + $waitingToShip['processing']) ?></div>
+    <div class="dsub">Paid, not shipped yet. <a href="/m/admin/orders.php?status=paid&amp;from=2000-01-01">Order received: <?= number_format($waitingToShip['paid']) ?></a>, <a href="/m/admin/orders.php?status=processing&amp;from=2000-01-01">Processing: <?= number_format($waitingToShip['processing']) ?></a></div></div>
+  <?php endif; ?>
   <?php dcard('Sales after refunds', money($revenue['net_usd']), money($revenue['captured_usd']).' paid in, '.money($revenue['refunded_usd']).' refunded. All time'); ?>
   <?php dcard('Refunded', money($revenue['refunded_usd']), 'All time'); ?>
   <?php dcard('People you can email', number_format($marketable), 'They agreed to marketing email. '.$customers.' people have bought'); ?>

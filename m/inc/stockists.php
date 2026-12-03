@@ -815,7 +815,9 @@ function stockist_handover_send_code(array $order, array $stockist, string $code
         $text = 'Upward: your pickup code for order '.$orderRef.' is '.$code.'. Give it to '.$stockist['name']
             .' only when you have your order. It expires in '.$minutes.' minutes.';
         try {
-            if (sms_send($phone, $text, 'handover')) $channels[] = 'SMS';
+            /* Without a live provider sms_send() only logs the text and still returns true, so the stockist is told
+               "by SMS" only when a text really went out. */
+            if (sms_send($phone, $text, 'handover') && function_exists('sms_provider_live') && sms_provider_live()) $channels[] = 'SMS';
         } catch (Throwable $error) {
             /* Email below is still tried. */
         }

@@ -142,6 +142,46 @@ function pricing_country_price(int $productId, string $countryCode, bool $refres
     return $all[$productId.':'.strtoupper($countryCode)] ?? null;
 }
 
+/* Set or clear a country's own price for a product, typed in that country's currency (what its shoppers see). It is
+   stored in US dollars at the country's sales rate, to six places, so the amount typed is the amount shown. A blank
+   (null) price uses the catalogue price converted at the sales rate. Written to the price history with who and when.
+   Returns [ok, message]. A pack is priced from its bottles everywhere and has no price of its own. */
+function pricing_country_price_save(mysqli $db, array $product, array $country, ?float $retailLocal, ?float $memberLocal, string $operator): array
+{
+    $productId = (int)($product['product_id'] ?? 0);
+    $code = strtoupper((string)($country['country_code'] ?? ''));
+    $rate = (float)($country['sales_rate'] ?? 0);
+    $name = (string)($country['name'] ?? $code);
+    if ($productId <= 0 || !preg_match('/^[A-Z]{2}$/', $code) || $rate <= 0) return [false, 'This country has no sales rate yet. Set it in Admin > Countries first.'];
+    if (product_is_pack($product)) return [false, 'A pack is priced from its bottles in every country. Change the bottles\' prices instead.'];
+    foreach ([$retailLocal, $memberLocal] as $value) if ($value !== null && $value <= 0) return [false, 'Enter a price above zero for '.$name.', or leave the box blank.'];
+    $retailUsd = $retailLocal === null ? null : round($retailLocal / $rate, 6);
+    $memberUsd = $memberLocal === null ? null : round($memberLocal / $rate, 6);
+    $effectiveRetail = $retailUsd ?? pricing_product_retail_usd($product);
+    $effectiveMember = $memberUsd ?? pricing_product_member_usd($product);
+    if ($effectiveMember > $effectiveRetail + 0.000001) return [false, 'In '.$name.' the member price would be higher than the retail price. Nothing was saved.'];
+    $before = pricing_country_price($productId, $code, true);
+    $beforeLocal = $before ? ['retail' => $before['retail_usd'] === null ? null : price_usd_to_local($before['retail_usd'], $country), 'member' => $before['member_usd'] === null ? null : price_usd_to_local($before['member_usd'], $country)] : null;
+    $afterLocal = ($retailUsd === null && $memberUsd === null) ? null : ['retail' => $retailLocal, 'member' => $memberLocal];
+    if ($beforeLocal == $afterLocal) return [true, ''];
+    if ($afterLocal === null) {
+        $stmt = $db->prepare('DELETE FROM m_product_country_prices WHERE product_id=? AND country_code=?');
+        if (!$stmt) return [false, 'Country prices are not available yet. Run the database migrations.'];
+        $stmt->bind_param('is', $productId, $code);
+    } else {
+        $stmt = $db->prepare('INSERT INTO m_product_country_prices (product_id,country_code,retail_usd,member_usd,updated_by) VALUES (?,?,?,?,?)
+            ON DUPLICATE KEY UPDATE retail_usd=VALUES(retail_usd),member_usd=VALUES(member_usd),updated_by=VALUES(updated_by)');
+        if (!$stmt) return [false, 'Country prices are not available yet. Run the database migrations.'];
+        $stmt->bind_param('isdds', $productId, $code, $retailUsd, $memberUsd, $operator);
+    }
+    if (!$stmt->execute()) return [false, 'The price for '.$name.' could not be saved.'];
+    if (function_exists('settings_audit_record') && !settings_audit_record($db, 'product.'.$productId.'.country.'.strtolower($code), $beforeLocal, $afterLocal ?? ['retail' => null, 'member' => null], $operator, 'Price in '.$name.' ('.strtoupper((string)$country['currency']).')')) {
+        return [false, 'The change could not be recorded, so it was not kept.'];
+    }
+    pricing_country_price($productId, $code, true);
+    return [true, $afterLocal === null ? $name.' now uses the catalogue price.' : 'Price in '.$name.' saved.'];
+}
+
 function price_unit(array $product, string $channel, ?array $country = null): array
 {
     $country = $country ?: country_current();
@@ -161,10 +201,14 @@ function price_unit(array $product, string $channel, ?array $country = null): ar
         case 'member_smartship':   $usd = $member * (1 - pricing_discount_percent('member_smartship') / 100); break;
         default:                   $usd = $retailBase;
     }
-    $usd = round(max(0.0, $usd), 2);
+    /* A country with its own price was typed in its own currency and stored to six places: its local amount is worked
+       out before the dollar figure is rounded to cents, so ₦47,500 typed is ₦47,500 shown. Everywhere else the amount
+       is worked out from the rounded dollar figure, as always. */
+    $exact = max(0.0, $usd);
+    $usd = round($exact, 2);
     return [
         'usd' => $usd,
-        'local' => price_usd_to_local($usd, $country),
+        'local' => price_usd_to_local($own ? $exact : $usd, $country),
         'currency' => strtoupper((string)$country['currency']),
         'bv' => pricing_product_bv($product),
         'channel' => $channel,

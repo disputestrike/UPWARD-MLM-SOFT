@@ -137,7 +137,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $queued = 0; $notQueued = 0;
             foreach ($audience['rows'] as $r) {
                 $link = $base.'/m/business-login.php';
-                if (strpos($form['body'], '{setup_link}') !== false && !$r['setup']) {
+                /* an address on more than two accounts is set up through support (business_needs_setup()): it gets the sign-in page */
+                if (strpos($form['body'], '{setup_link}') !== false && !$r['setup'] && business_email_account_count($db, (string)$r['email']) <= 2) {
                     $issued = business_claim_token_issue($db, (string)$r['person_ref'], 7 * 86400);
                     if ($issued) $link = $base.'/m/business-claim.php?t='.$issued[0];
                 }

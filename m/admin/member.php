@@ -6,6 +6,8 @@ declare(strict_types=1);
 require_once __DIR__.'/inc.php';
 admin_guard();
 require_once __DIR__.'/../inc/members.php';
+require_once __DIR__.'/../inc/person_auth.php';
+require_once __DIR__.'/../inc/mailer.php';
 members_page_guard();
 
 $db = db();
@@ -32,6 +34,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         else members_flash(member_change_decide($db, $ref, $decision, $operator, (string)($_POST['note'] ?? '')));
     } elseif (!$canEdit) {
         members_flash([false, 'Your role can view Brand Partners but not change them.']);
+    } elseif ($act === 'setup_link') {
+        /* support has checked who is asking: the link goes to the email on the record (owner, 2026-12-03) */
+        members_flash(business_setup_send_by_support($db, $memberId, $operator));
     } elseif ($act === 'profile') {
         $fields = ['display_name', 'canonical_email', 'phone', 'date_of_birth', 'address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country_code', 'nominee_name', 'nominee_relationship'];
         $input = [];
@@ -98,6 +103,12 @@ if ($flash) echo '<div class="auth-alert'.($flash[0] ? ' adm-ok' : '').'">'.esc(
   <div class="adm-stat"><span class="adm-stat-k">Rank</span><b style="font-size:1.3rem"><?= esc(member_rank_name((int)$member['current_rank'])) ?></b><span class="adm-stat-s">Rank <?= (int)$member['current_rank'] ?></span></div>
   <div class="adm-stat"><span class="adm-stat-k">Team (left / right)</span><b><?= number_format($stats['left_count']) ?> / <?= number_format($stats['right_count']) ?></b><span class="adm-stat-s"><?= number_format($stats['sponsored']) ?> personally enrolled · <?= number_format($stats['team']) ?> in sponsor team</span></div>
   <div class="adm-stat"><span class="adm-stat-k">28-day volume</span><b><?= number_format($stats['personal_pv'], 0) ?></b><span class="adm-stat-s">own PV · left <?= number_format($stats['left_pv'], 0) ?> · right <?= number_format($stats['right_pv'], 0) ?></span></div>
+</div>
+<?php $__setup = business_setup_state($db, $memberId); ?>
+<div class="adm-panel" style="display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between">
+  <div><b>Business Center:</b> <?= $__setup['set_up'] ? 'set up'.($__setup['since'] !== '' ? ' on '.esc(date('M j, Y', strtotime($__setup['since']))) : '').'; last sign-in '.($__setup['last_login'] !== '' ? esc(date('M j, Y g:i a', strtotime($__setup['last_login']))) : 'never') : 'not set up yet (no password on the new site)' ?>.
+    <br><span class="adm-muted">The link goes to the email on this record. Check who is asking, and correct the email below first if it is wrong.</span></div>
+  <?php if ($canEdit && (string)$member['status'] === 'active'): ?><form method="post" style="margin:0"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="id" value="<?= esc($memberId) ?>"><input type="hidden" name="act" value="setup_link"><button class="btn btn-teal"><?= $__setup['set_up'] ? 'Send a new-password link' : 'Send set-password link' ?></button></form><?php endif; ?>
 </div>
 <?php if ((string)$member['status_reason'] !== ''): ?><p class="adm-note">Latest status change: <?= esc($member['status_reason']) ?> (<?= esc($member['status_changed_by']) ?>, <?= esc((string)$member['status_changed_at']) ?>)</p><?php endif; ?>
 

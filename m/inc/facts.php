@@ -378,7 +378,7 @@ function research_html(string $sku, string $productName): string {
     $e = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
     $h = '<section class="pd-research" aria-labelledby="research-h"><div class="wrap">'
        . '<div class="sec-head"><p class="sub">The research</p><h2 class="h2" id="research-h">Published human studies on what is in '.$e($productName).'</h2></div>'
-       . '<p class="pd-research-lead">Each ingredient below has been studied in people. Here is what each study was, next to the amount in this bottle, with a link to the record on PubMed (U.S. National Library of Medicine).</p>'
+       . '<p class="pd-research-lead">Each study ran in people, at about the amount in this bottle.<sup>&dagger;</sup> Every one links to its PubMed record.</p>'
        . '<div class="pd-research-grid">';
     foreach ($rows as $r) {
         $s = $r['study']; $name = trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$r['entry']['name']));
@@ -391,8 +391,7 @@ function research_html(string $sku, string $productName): string {
             . '<div><dt>What was measured</dt><dd>'.$e($s['measured']).'</dd></div>'
             . '</dl><p class="pd-study-ref">'.$e($s['journal']).', '.(int)$s['year'].'. <a href="https://pubmed.ncbi.nlm.nih.gov/'.(int)$s['pmid'].'/" rel="noopener nofollow" target="_blank">Read the study on PubMed</a></p></article>';
     }
-    $h .= '</div><p class="pd-research-note">These are studies of single ingredients, not of '.$e($productName).' itself, and the amount studied can differ from the amount in the bottle; both are shown above. '
-        . 'They are listed so you can read the research yourself.&dagger;</p></div></section>';
+    $h .= '</div><p class="pd-research-note">&dagger;Studies of single ingredients, not of '.$e($productName).' itself.</p></div></section>';
     return $h;
 }
 

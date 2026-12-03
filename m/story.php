@@ -37,8 +37,8 @@ if ($story): ?>
 ?>
 <div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1>Living upward.</h1>
   <p class="pagehead-lead">Most people expect to feel a little worse every year. Upward is for the ones who would rather go the other way.</p>
-  <p class="pagehead-lead story-lead2">An American wellness company in Irving, Texas. One job per bottle, every ingredient named on the label.</p>
-  <p class="story-dare">You do not have to take our word for it. <a href="/m/standard.php#labels">Read every label</a> first.</p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
+  <p class="pagehead-lead story-lead2">An American wellness company in Irving, Texas. One bottle for each goal, from healthy circulation to drive and stamina.<sup>&dagger;</sup></p>
+  <p class="story-dare">Start with the one thing you want to change. <a href="/m/quiz.php">Find your bottle in 60 seconds</a>.</p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
 
 <?php if ($__storyFacts): ?>
 <div class="story-facts" aria-label="Upward at a glance"><div class="wrap"><ul><?php foreach ($__storyFacts as $__sf): ?><li><?= esc($__sf) ?></li><?php endforeach; ?></ul></div></div>
@@ -47,9 +47,9 @@ if ($story): ?>
 <section><div class="wrap story-wrap">
   <p class="eyebrow">Why we exist</p>
   <h2 class="h2">One bottle for the thing you're actually worried about.</h2>
-  <p class="story-kicker">Most people are not chasing longevity. They have one thing on their mind.</p>
-  <p class="lead">A number the doctor watches. A night that keeps interrupting itself. An afternoon that falls apart at three. They want to know what to take, how much, and why, without a shelf of bottles and a paragraph of hedging. That is the whole company.</p>
-  <p class="lead">So every Upward bottle does one job, is built around a few ingredients studied in people, and names every ingredient on the label where you can read it. Then we show you the label before you buy.</p>
+  <p class="story-kicker">Most people have one thing on their mind.</p>
+  <p class="lead">A number the doctor watches. A night that keeps interrupting itself. An afternoon that falls apart at three. They want the one bottle for it and a straight answer on why, without a shelf of bottles and a paragraph of hedging. That is the whole company.</p>
+  <p class="lead">So every Upward bottle does one job. PressBalance helps keep your numbers in the healthy range, UroBalance is for settled nights, GlucoseMax for steadier afternoons.<sup>&dagger;</sup> Each one is built around ingredients studied in people.</p>
 </div></section>
 
 <?php /* the people behind Upward, spoken of as a group: our founders, our scientists, our team (owner, 2026-12-03: no
@@ -69,7 +69,7 @@ if ($story): ?>
   </div>
   <div class="story-cols story-people">
     <div class="story-col"><h3>Our founders</h3><p>Years leading wellness companies and product lines. They set the standard every bottle meets: one job, studied ingredients, and a label you can read before you buy.</p></div>
-    <div class="story-col"><h3>Our scientists</h3><p>They choose each ingredient for the one job its bottle does, from studies in people, and check every amount against the formula before a label is printed.</p></div>
+    <div class="story-col"><h3>Our scientists</h3><p>They choose each ingredient for the one job its bottle does, from studies in people, and check each formula before its label is printed.</p></div>
     <div class="story-col"><h3>Our team</h3><p>They see every order through, from the batch report to your door, and they are the people who answer when you write to us.</p></div>
   </div>
 </div></section>
@@ -78,8 +78,8 @@ if ($story): ?>
   <p class="eyebrow">Our mission</p>
   <h2 class="h2">Make the right bottle easy to find, easy to trust and easy to keep taking.</h2>
   <div class="story-cols">
-    <div class="story-col"><h3>Easy to find</h3><p>Tell us what is bothering you. Sixty seconds later you have the one bottle built for it, the printed dose, and the guide to read.</p></div>
-    <div class="story-col"><h3>Easy to trust</h3><p>Every ingredient is on the label, the Supplement Facts are on every product page, and every bottle is third-party lab tested.</p></div>
+    <div class="story-col"><h3>Easy to find</h3><p>Tell us what is bothering you. Sixty seconds later you have the one bottle built for it and the guide to read.</p></div>
+    <div class="story-col"><h3>Easy to trust</h3><p>Clinically studied ingredients. Made in cGMP facilities and third-party lab tested. The full label sits one click from every price.</p></div>
     <div class="story-col"><h3>Easy to keep taking</h3><p>Simple directions on every label, and <?= money_back_days() > 0 ? (int)money_back_days().' days to feel it or your money back' : 'your money back if it is not for you' ?>.</p></div>
   </div>
 </div></section>
@@ -88,23 +88,12 @@ if ($story): ?>
   <p class="eyebrow">What we believe</p>
   <h2 class="h2">Six things we will not bend on.</h2>
   <ol class="story-values">
-    <li><b>If it is not on the label, it is not in the ad.</b> The amount we print is the amount we say. Every claim we make is one the label carries.</li>
+    <li><b>If it is not on the label, it is not in the ad.</b> Every claim we make is one the label carries.</li>
     <li><b>One bottle, one job.</b> One focused formula that does its job, built around clinically studied ingredients, instead of a stack that does a little of everything.</li>
     <li><b>Proof before promise.</b> Every study we cite is named and linked, every Supplement Facts panel is shown before you pay, and the guarantee sits underneath.</li>
     <li><b>Feel it, or we refund it.</b> <?= money_back_line() !== '' ? esc(ucfirst(money_back_line())) : 'A money-back guarantee' ?> on every product, counted from delivery.</li>
     <?php if (function_exists('mlm_shown') && mlm_shown()): ?><li><b>Recommended by people who take it.</b> The people who recommend Upward take it themselves and earn when they share it. Their terms are published, and so is the income disclosure.</li><?php else: ?><li><b>Recommended by people who take it.</b> Upward grows by word of mouth, from people who use it themselves.</li><?php endif; ?>
     <li><b>One standard, every country.</b> The same bottle and the same label, wherever you are.</li>
-  </ol>
-</div></section>
-
-<section class="story-band story-band-light" id="made"><div class="wrap">
-  <p class="eyebrow">How a bottle gets made</p>
-  <h2 class="h2">From the studies to your door, in four steps.</h2>
-  <ol class="story-steps">
-    <li><b>The formula</b><span>Built around clinically studied ingredients, each chosen for one job, and every one named on the label.</span></li>
-    <li><b>The making</b><span>Made in cGMP facilities, with every amount verified against the formula before a label is printed.</span></li>
-    <li><b>The label</b><span>The printed label is transcribed to the product page: every ingredient, the amount per serving, the directions and the warnings.</span></li>
-    <li><b>The reports</b><span>Independent batch reports go on the <a href="/m/quality.php">Quality page</a> as each is released.</span></li>
   </ol>
 </div></section>
 
@@ -114,8 +103,20 @@ if ($story): ?>
   <div class="story-cols story-habits">
     <div class="story-col"><span class="story-num" aria-hidden="true">1</span><h3>Know your one thing</h3><p>Pick the concern you want to work on first. Sixty seconds on the quiz finds the bottle built for it.</p><a class="sd-link" href="/m/quiz.php">Find your bottle <span aria-hidden="true">&rarr;</span></a></div>
     <div class="story-col"><span class="story-num" aria-hidden="true">2</span><h3>Do one thing a day</h3><p>Take it the way the label says, at the same time each day, beside the coffee maker or the toothbrush. Small enough that you are still doing it in a month.</p><a class="sd-link" href="/m/shop.php">See the line <span aria-hidden="true">&rarr;</span></a></div>
-    <div class="story-col"><span class="story-num" aria-hidden="true">3</span><h3>Give it thirty days, alongside others</h3><p><?php if (function_exists('challenges_enabled') && challenges_enabled()): ?>Join the free 30-day challenge, check in each day and see how others are doing.<?php else: ?>Follow the label for a month and notice how you feel.<?php endif; ?><?= money_back_days() > 0 ? ' If the bottle is not for you, the '.(int)money_back_days().'-day guarantee covers it.' : '' ?></p><?php if (function_exists('challenges_enabled') && challenges_enabled()): ?><a class="sd-link" href="/m/challenge.php">Join the challenge <span aria-hidden="true">&rarr;</span></a><?php endif; ?></div>
+    <?php $__challenge = function_exists('challenges_enabled') && challenges_enabled(); ?>
+    <div class="story-col"><span class="story-num" aria-hidden="true">3</span><h3><?= $__challenge ? 'Give it thirty days, alongside others' : 'Give it a fair trial' ?></h3><p><?php if ($__challenge): ?>Join the free 30-day challenge, check in each day and see how others are doing.<?php else: ?>Follow the label and notice how you feel.<?php endif; ?><?= money_back_days() > 0 ? ' If the bottle is not for you, the '.(int)money_back_days().'-day guarantee covers it.' : '' ?></p><?php if ($__challenge): ?><a class="sd-link" href="/m/challenge.php">Join the challenge <span aria-hidden="true">&rarr;</span></a><?php endif; ?></div>
   </div>
+</div></section>
+
+<section class="story-band story-band-light" id="made"><div class="wrap">
+  <p class="eyebrow">How a bottle gets made</p>
+  <h2 class="h2">From the studies to your door, in four steps.</h2>
+  <ol class="story-steps">
+    <li><b>The formula</b><span>Built around clinically studied ingredients, each chosen for one job, and every one named on the label.</span></li>
+    <li><b>The making</b><span>Made in cGMP facilities, with every amount verified against the formula before a label is printed.</span></li>
+    <li><b>The label</b><span>The printed label goes on the product page word for word, so you can read it before you pay.</span></li>
+    <li><b>The reports</b><span>Independent batch reports go on the <a href="/m/quality.php">Quality page</a> as each is released.</span></li>
+  </ol>
 </div></section>
 
 <section><div class="wrap story-wrap">
@@ -153,7 +154,7 @@ if ($story): ?>
 .story-values li b{display:block;color:var(--ink);font-family:var(--font-display);font-weight:600;font-size:1.15rem;margin-bottom:3px}
 .story-values li::before{counter-increment:v;content:counter(v);position:absolute;left:18px;top:16px;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#1c1a16;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:.9rem}
 .story-band-light{background:var(--t-gold)}
-.story-steps{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.story-steps{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .story-steps li{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px}.story-steps b{display:block;font-family:var(--font-display);font-weight:600;font-size:1.05rem;margin-bottom:4px}.story-steps span{font-size:.9rem;color:var(--muted);line-height:1.5}
 @media(max-width:900px){.story-steps{grid-template-columns:1fr 1fr}}@media(max-width:520px){.story-steps{grid-template-columns:1fr}}
 </style>

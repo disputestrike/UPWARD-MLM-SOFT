@@ -529,7 +529,7 @@ $weekClean(); $weekRefs = [];
  * ===================================================================================================== */
 $goLive = ax_src('docs/GO-LIVE.md'); $deploy = ax_src('DEPLOY-RAILWAY.md');
 $haystack = '';
-foreach (['m/inc/*.php', 'm/*.php', 'm/admin/*.php', 'bin/*.php', 'tools/railway_go_live.py', 'health.php', 'start.sh', 'Dockerfile', 'tests/ci_integration.sh', 'm/cron.php'] as $glob) foreach (glob(dirname(__DIR__).'/'.$glob) ?: [] as $file) $haystack .= (string)file_get_contents($file);
+foreach (['m/inc/*.php', 'm/*.php', 'm/admin/*.php', 'bin/*.php', 'tools/railway_go_live.py', 'deploy/autodeploy/autodeploy.py', 'health.php', 'start.sh', 'Dockerfile', 'tests/ci_integration.sh', 'm/cron.php'] as $glob) foreach (glob(dirname(__DIR__).'/'.$glob) ?: [] as $file) $haystack .= (string)file_get_contents($file);
 $unknown = [];
 foreach ([$goLive, $deploy] as $doc) { preg_match_all('/`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?:=[^`]*)?`/', $doc, $m); foreach (array_unique($m[1]) as $name) if (!str_contains($haystack, $name)) $unknown[$name] = true; }
 ax('54: every setting the runbooks name exists in the code', $unknown === [], implode(', ', array_keys($unknown)));

@@ -67,7 +67,9 @@ ErrorDocument 403 /m/404.php
 RewriteEngine On
 # Code and data that are never web pages. The production image keeps these folders outside the web root
 # (Dockerfile); this refuses them as well wherever the web root is the whole repository.
-RewriteRule ^(bin|database|tools|tests)(/|$) - [F,L]
+RewriteRule ^(bin|database|tools|tests|deploy)(/|$) - [F,L]
+# Railway's health check path field refuses a dot, so the live service checks /health (2026-12-03).
+RewriteRule ^health$ /health.php [L]
 RewriteRule ^sitemap\.xml$ /m/sitemap.php [L]
 RewriteRule ^llms\.txt$ /m/llms.php [L]
 RewriteRule ^llms-full\.txt$ /m/llms.php?full=1 [L]

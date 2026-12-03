@@ -10,6 +10,8 @@ declare(strict_types=1);
  *   2. Publish: every Upward product that has a price, a member price, PV, stock, label text and the product,
  *      claims, pricing and fulfilment approvals is published, so the shop shows the line without anyone pressing
  *      Publish. A product the owner later retires is not published again.
+ *   3. Packs: the three launch packs (migration 059) are published the same way, once every bottle in a pack is on
+ *      sale. A pack keeps no stock of its own.
  * Nothing here ever fails a deploy: problems are printed and the script exits 0.
  */
 
@@ -79,6 +81,46 @@ try {
             $db->commit();
         } catch (Throwable $e) { $db->rollback(); throw $e; }
         $published++;
+    }
+    /* 3. The launch packs (migration 059: Starter, Standard and Premium). A pack is published once every bottle in it
+          is on sale, with the same approvals a bottle needs. It keeps no stock of its own: it sells from its bottles
+          (pack_available() in m/inc/packs.php). Like the bottles, each pack is published once and then left alone. */
+    if (function_exists('pack_items') && function_exists('catalog_product_row_available')) {
+        catalog_publications(true);   /* the bottles published a moment ago count */
+        $packRows = $db->query("SELECT * FROM eshop_products WHERE is_pack=1 AND sku LIKE 'UPW-PACK-%' ORDER BY product_id");
+        while ($packRows && ($row = $packRows->fetch_assoc())) {
+            $pid = (int)$row['product_id'];
+            $pubKey = 'launch.published.'.strtolower(str_replace('-', '_', (string)$row['sku']));
+            if (setting($pubKey, '') === '1') continue;
+            $pq = $db->prepare("SELECT publication_status FROM m_catalog_publications WHERE product_id=? LIMIT 1");
+            $pq->bind_param('i', $pid); $pq->execute();
+            $current = (string)($pq->get_result()->fetch_assoc()['publication_status'] ?? '');
+            if ($current === 'published') { setting_save($db, $pubKey, '1', 'launch-setup', 'Already published'); continue; }
+            if ($current !== '') continue;   /* someone has already decided about this pack in the admin (retired, draft): leave it */
+            $missing = [];
+            foreach ($evidence as $ref) if (ops_ref($ref) === '') $missing[] = $ref;
+            if ((float)$row['price'] <= 0) $missing[] = 'price';
+            if ((float)$row['dp'] <= 0) $missing[] = 'member price';
+            if ((float)$row['bv'] <= 0) $missing[] = 'BV';
+            if (trim((string)($row['description'] ?? '')) === '') $missing[] = 'label text';
+            $items = pack_items($pid, true);
+            if (!$items) $missing[] = 'its bottles';
+            foreach ($items as $it) if (!catalog_product_row_available($it['row'])) $missing[] = (string)$it['row']['product_name'].' on sale';
+            if ($missing) { $waiting[] = (string)$row['product_name'].' (needs '.implode(', ', $missing).')'; continue; }
+
+            $row['status'] = '1';
+            $digest = catalog_product_digest($row);
+            $price = (float)$row['price']; $points = (float)$row['points']; $bv = (float)$row['bv']; $stock = (int)$row['qty']; $op = 'launch-setup';
+            $db->begin_transaction();
+            try {
+                $on = $db->prepare("UPDATE eshop_products SET status='1' WHERE product_id=?"); $on->bind_param('i', $pid); $on->execute();
+                $pub = $db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256,published_by,published_at) VALUES (?,'published',?,?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE publication_status='published',approved_price=VALUES(approved_price),approved_points=VALUES(approved_points),approved_bv=VALUES(approved_bv),approved_stock=VALUES(approved_stock),product_sha256=VALUES(product_sha256),published_by=VALUES(published_by),published_at=NOW(),retired_by='',retired_at=NULL");
+                $pub->bind_param('idddiss', $pid, $price, $points, $bv, $stock, $digest, $op); $pub->execute();
+                setting_save($db, $pubKey, '1', 'launch-setup', 'Published at launch');
+                $db->commit();
+            } catch (Throwable $e) { $db->rollback(); throw $e; }
+            $published++;
+        }
     }
     echo "launch-prepare: stocked {$stocked}, published {$published}".($waiting ? '; waiting: '.implode('; ', $waiting) : '')."\n";
 } catch (Throwable $e) {

@@ -137,8 +137,10 @@ opf_sql($db, "CREATE TABLE IF NOT EXISTS guest_registration (id BIGINT UNSIGNED 
   username VARCHAR(190) NOT NULL DEFAULT '', password VARCHAR(255) NOT NULL, first_name VARCHAR(80) NOT NULL DEFAULT '', last_name VARCHAR(80) NOT NULL DEFAULT '', email VARCHAR(190) NOT NULL, telephone VARCHAR(60) NOT NULL DEFAULT '',
   admin_status VARCHAR(8) NOT NULL DEFAULT '0', user_status VARCHAR(8) NOT NULL DEFAULT '0', registration_date DATETIME NULL, reg_from VARCHAR(40) NOT NULL DEFAULT 'storefront', dob DATE NULL,
   phone VARCHAR(32) NOT NULL DEFAULT '', phone_verified_at DATETIME NULL, UNIQUE KEY uq_guest_user_id (user_id), UNIQUE KEY uq_guest_email (email)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$guestHave = []; $guestCols = $db->query('SHOW COLUMNS FROM guest_registration');
-while ($guestCols && ($guestCol = $guestCols->fetch_assoc())) $guestHave[$guestCol['Field']] = true;
+/* an earlier test in the suite may leave this table behind with a plain id column: make it auto-numbered again */
+$guestHave = []; $guestIdAuto = true; $guestCols = $db->query('SHOW COLUMNS FROM guest_registration');
+while ($guestCols && ($guestCol = $guestCols->fetch_assoc())) { $guestHave[$guestCol['Field']] = true; if ($guestCol['Field'] === 'id') $guestIdAuto = stripos((string)$guestCol['Extra'], 'auto_increment') !== false; }
+if (!$guestIdAuto) opf_sql($db, 'ALTER TABLE guest_registration MODIFY id BIGINT NOT NULL AUTO_INCREMENT');
 foreach (['username' => "VARCHAR(190) NOT NULL DEFAULT ''", 'password' => "VARCHAR(255) NOT NULL DEFAULT ''", 'first_name' => "VARCHAR(80) NOT NULL DEFAULT ''", 'last_name' => "VARCHAR(80) NOT NULL DEFAULT ''"] as $col => $def) {
     if (!isset($guestHave[$col])) opf_sql($db, "ALTER TABLE guest_registration ADD COLUMN `{$col}` {$def}");
 }

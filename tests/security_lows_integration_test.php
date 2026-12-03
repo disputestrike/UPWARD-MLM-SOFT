@@ -32,6 +32,9 @@ $controlled = array_merge(array_keys($partnerEnv), ['PROMOTIONS_ENABLED', 'TRUST
 foreach ($controlled as $name) putenv($name);
 foreach ($partnerEnv as $name => $value) putenv($name.'='.$value);
 putenv('PROMOTIONS_ENABLED=1');
+/* checkout opens only with these switches; set them on the test servers so a switch another test left off in the
+   shared database cannot close checkout here */
+$checkoutEnv = ['CHECKOUT_ENABLED' => '1', 'PRICING_APPROVAL_REF' => 'lowsec-pricing', 'FULFILLMENT_APPROVAL_REF' => 'lowsec-fulfillment', 'SHIPPING_FLAT_RATE' => '5'];
 require_once __DIR__.'/../m/inc/auth.php';
 require_once __DIR__.'/../m/inc/offers.php';
 require_once __DIR__.'/../m/inc/orders.php';
@@ -199,7 +202,7 @@ $account = static function (string $email, string $first): string {
     return (string)$userId;
 };
 
-$store = ls_server(['PROMOTIONS_ENABLED' => '1']);
+$store = ls_server(['PROMOTIONS_ENABLED' => '1'] + $checkoutEnv);
 
 /* =====================================================================================================
  * 1. A login turned off in Admin > Customers ends the session that is already open
@@ -281,7 +284,7 @@ ls_http($store, 'GET', '/m/add.php?code=LOWSECFIRST', $s1, [], '203.0.113.170');
 $bag = ls_http($store, 'GET', '/m/cart.php', $s1, [], '203.0.113.170');
 ls_check('#2 the bag of the shopper who reserved says the code is not applied', str_contains($bag['body'], 'LOWSECFIRST is for a first order with us, so it is not applied'), substr(strip_tags($bag['body']), 0, 200));
 
-$paypal = ls_server(['PAYPAL_CLIENT_ID' => 'lowsec-client-id', 'PAYPAL_SECRET' => 'lowsec-client-secret', 'PAYPAL_WEBHOOK_ID' => 'WH-LOWSEC', 'PAYPAL_MERCHANT_ID' => 'LOWSECMERCHANT', 'PAYPAL_ENV' => 'sandbox']);
+$paypal = ls_server(['PAYPAL_CLIENT_ID' => 'lowsec-client-id', 'PAYPAL_SECRET' => 'lowsec-client-secret', 'PAYPAL_WEBHOOK_ID' => 'WH-LOWSEC', 'PAYPAL_MERCHANT_ID' => 'LOWSECMERCHANT', 'PAYPAL_ENV' => 'sandbox'] + $checkoutEnv);
 $s3 = []; $p3 = $checkoutPage($paypal, $s3, '203.0.113.172', '');
 ls_check('with PayPal offered, checkout shows the PayPal buttons and no reserve button', str_contains($p3['body'], 'id="paypal-buttons"') && !str_contains($p3['body'], 'name="reserve"'), $p3['status'].' '.ls_log($paypal));
 $handMade = ls_http($paypal, 'POST', '/m/checkout.php', $s3, $orderForm($p3, 'lowsec-handmade@example.test'), '203.0.113.172');

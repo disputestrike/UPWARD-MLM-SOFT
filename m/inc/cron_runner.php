@@ -28,6 +28,17 @@ function cron_lock_name(mysqli $db): string
 function cron_run_all(string $trigger = 'scheduler'): array
 {
     $db = function_exists('db') ? db() : null;
+    /* The jobs need the schema the migrations build. On a database the migrations have not reached (production on
+       2026-12-03: connected, no tables), every run used to stop on "Call to a member function bind_param() on false".
+       Say what is wrong instead, and touch nothing. */
+    if ($db && function_exists('schema_status')) {
+        $schema = schema_status($db);
+        if (empty($schema['installed'])) {
+            $line = 'Run stopped: the database schema is not installed ('.(int)$schema['pending'].' of '.(int)$schema['total']
+                  .' migrations not applied). Run php /opt/upward/bin/migrate.php (DEPLOY-RAILWAY.md).';
+            return ['status' => 'failed', 'log' => ['Upward lifecycle cron @ '.date('c'), $line], 'failures' => [$line]];
+        }
+    }
     $lockName = $db ? cron_lock_name($db) : '';
     $lockSql = $db ? "'".$db->real_escape_string($lockName)."'" : "''";
     $lock = $db ? $db->query("SELECT GET_LOCK({$lockSql}, 0) AS got") : false;

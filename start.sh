@@ -46,6 +46,26 @@ prepare_data_dir "${MANUAL_PAYMENT_UPLOAD_DIR:-${DATA_ROOT}/manual-payments}" 07
 prepare_data_dir "${SUPPORT_UPLOAD_DIR:-${DATA_ROOT}/support-files}" 0700
 prepare_data_dir "${LAB_REPORT_DIR:-${DATA_ROOT}/lab-reports}" 0755
 
+# Database schema, on every start, before Apache serves a page. railway.json names these two scripts as the
+# pre-deploy step, but Railway no longer reads railway.json for a service created after 2026-08-28 ("Config as Code is
+# deprecated"; set the pre-deploy command and health check in the service's own settings instead). On 2026-12-03 every
+# deploy therefore reached production without them: the site ran on a connected, empty database and the scheduler
+# failed every 15 minutes. Running them here as well is safe: bin/migrate.php applies only what is new,
+# under a database lock, and refuses a production database without the old export unless FRESH_DB=1;
+# bin/launch-prepare.php publishes each product once. A failure is reported and the site still starts:
+# /health.php then answers 503 with "schema":false, which stops a deploy wherever the health check is on.
+# MIGRATE_ON_BOOT=0 turns this off.
+if [ "${MIGRATE_ON_BOOT:-1}" = "1" ]; then
+  echo "[start] Database migrations (bin/migrate.php)"
+  migrate_rc=0
+  php /opt/upward/bin/migrate.php || migrate_rc=$?
+  if [ "${migrate_rc}" = "0" ]; then
+    php /opt/upward/bin/launch-prepare.php || echo "[start] WARNING: bin/launch-prepare.php failed; products are not published"
+  else
+    echo "[start] WARNING: migrations did not run (exit ${migrate_rc}); the site starts on the old schema and /health.php reports schema:false"
+  fi
+fi
+
 echo "[start] Forcing single MPM (prefork)..."
 rm -f /etc/apache2/mods-enabled/mpm_event.load  /etc/apache2/mods-enabled/mpm_event.conf  2>/dev/null || true
 rm -f /etc/apache2/mods-enabled/mpm_worker.load /etc/apache2/mods-enabled/mpm_worker.conf 2>/dev/null || true

@@ -14,10 +14,12 @@ inside the web container; 6 print what is left for the owner. Nothing secret is 
 import argparse, base64, json, os, re, secrets, subprocess, sys, time, urllib.parse, urllib.request
 
 RW = os.environ.get('RAILWAY_CLI', r'C:\Users\benxp\AppData\Roaming\npm\railway.cmd')
-PROJECT = 'e7425b56-03b2-4c62-a666-0d806aca993a'
-ENV = '50c957a8-8da1-4686-9cf6-0d6aa7a2ce7f'
-MYSQL_SERVICE = '3211a26d-be4c-4de8-bc4d-89d4e1476809'
-WEB = 'UPWARD-MLM-SOFT'
+# The live project since 2026-12-03 is "intelligent-courage" in the upwardbio workspace (the older "UPWARD" project,
+# e7425b56-..., never went live). Another project can be named without editing this file.
+PROJECT = os.environ.get('UPWARD_RAILWAY_PROJECT', '2d3d6eb3-35af-4b6d-a606-cb7cddc081be')
+ENV = os.environ.get('UPWARD_RAILWAY_ENVIRONMENT', '765521b8-0444-43d0-9b58-0511781b57f5')
+MYSQL_SERVICE = os.environ.get('UPWARD_RAILWAY_MYSQL_SERVICE', 'b966a620-53d5-4786-b151-ab6c202adc0b')
+WEB = os.environ.get('UPWARD_RAILWAY_WEB_SERVICE', 'UPWARD-MLM-SOFT')
 API = 'https://backboard.railway.com/graphql/v2'
 
 def token():

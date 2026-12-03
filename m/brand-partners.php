@@ -14,6 +14,7 @@ if (!mlm_shown()) {
 }
 require_once __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/content.php';
+require_once __DIR__.'/inc/compensation_rules.php';   /* the activity rule printed below is read from the plan in force */
 $n = brand_numbers();
 $plan = content_page('compensation-plan');
 $mb = money_back_days();
@@ -37,7 +38,7 @@ $joinPackText = count($joinPacks) > 1 ? implode(', ', array_slice($joinPacks, 0,
   <p class="eyebrow">How it works</p>
   <h2 class="h2">Three ways a Brand Partner earns</h2>
   <div class="story-cols" style="margin-top:18px">
-    <div class="story-col"><h3>1. Retail profit</h3><p>You buy at the partner price and sell at the retail price, or your customers order through your link and the difference is credited to you.</p></div>
+    <div class="story-col"><h3>1. Retail profit</h3><p>You buy at the partner price and sell at the retail price. When a customer orders through your link, you earn a customer commission on the points (PV) of that order.</p></div>
     <div class="story-col"><h3>2. Team volume</h3><p>Every product carries a points value (PV). When the people you introduce, and the people they introduce, buy products, their volume counts toward your team commissions. Statements are issued weekly and every line of them can be audited in your Business Center.</p></div>
     <div class="story-col"><h3>3. Ranks</h3><p>Ranks are earned on your own and your team's volume. A higher rank unlocks a larger share of the plan. No rank is bought, and nobody is paid for recruiting alone: money moves only when products are sold.</p></div>
   </div>
@@ -50,7 +51,10 @@ $joinPackText = count($joinPacks) > 1 ? implode(', ', array_slice($joinPacks, 0,
   <ul class="bp-plain">
     <li><b>This is a business, not a salary.</b> Most people who join earn little or nothing; what you earn depends on what is sold. Our <a href="/m/income-disclosure.php">income disclosure</a> says what to expect, and it is the only place we publish earnings figures.</li>
     <li><b>Joining means buying one pack.</b> The pack is a product order, not an investment<?= $mb > 0 ? ', and it has the same '.$mb.'-day money-back guarantee as any order' : '' ?>. The packs and their prices are under <a href="#join">How to join</a>.</li>
-    <li><b>After that first pack, you never have to buy to stay active.</b> Product purchases are never required to earn commissions on what your customers buy.</li>
+    <?php $__bpRules = function_exists('comp_rules_default') ? comp_rules_default() : []; $__bpDb = function_exists('db') ? db() : null;
+          if ($__bpDb && function_exists('comp_rules_current')) { try { $__bpRules = comp_rules_current($__bpDb) ?: $__bpRules; } catch (Throwable $e) {} }
+          $__bpPv = (float)($__bpRules['activity_pv'] ?? 50); $__bpDays = (int)($__bpRules['cycle_days'] ?? 28); ?>
+    <li><b>Being paid takes product volume, not recruiting.</b> To be paid in a <?= (int)$__bpDays ?>-day cycle you need <?= esc(rtrim(rtrim(number_format($__bpPv, 1), '0'), '.')) ?> PV in it, from your own orders, your customers' orders, or both. Customer orders alone can keep you active.</li>
     <li><b>Customers can send it back.</b> <?= $mb > 0 ? 'Every customer has '.$mb.' days to return a product for a refund; commissions on a refunded order are reversed.' : 'Commissions on a refunded order are reversed.' ?></li>
     <li><b>Claims are limited to the label.</b> Partners describe products with the words on the label and this site; nothing about diseases, cures or guaranteed results. That protects you as much as it protects customers.</li>
     <li><b>The agreement is short and public.</b> You read and accept the <a href="/m/legal.php?doc=partner-agreement">Brand Partner Agreement</a> once, in your Business Center, before your first commission.</li>

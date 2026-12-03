@@ -90,6 +90,7 @@ if ($action === 'create' && trim((string)($_POST['pay_order'] ?? '')) !== '') {
   $order = $db ? payment_reserved_order_for_payer($db, (string)$_POST['pay_order'], trim((string)($_POST['x'] ?? '')), trim((string)($_POST['s'] ?? ''))) : null;
   if (!$order) payment_json(['ok'=>false,'error'=>'This order is no longer waiting for payment. Reload the page to see where it stands.'], 409);
   if (strtoupper((string)$order['currency']) !== paypal_currency()) payment_json(['ok'=>false,'error'=>'PayPal takes payment in '.paypal_currency().' only.'], 422);
+  if (!payment_method_allowed_in('paypal', (string)($order['country_code'] ?? ''))) payment_json(['ok'=>false,'error'=>'PayPal is not offered for orders in this country. Choose the payment method shown on the order page.'], 422);
   $snapshot = payment_reserved_order_snapshot($db, $order);
   if (!$snapshot) payment_json(['ok'=>false,'error'=>'We could not read this order. Please contact us.'], 500);
   paypal_start_attempt($snapshot[0], $snapshot[1], (string)$order['ref']);
@@ -147,6 +148,7 @@ if ($action === 'create') {
   /* PayPal is charged in its own currency only: a naira bag must never be sent as dollars. */
   $bagCurrency = function_exists('payment_totals_currency') ? payment_totals_currency($totals) : strtoupper((string)($totals['currency'] ?? 'USD'));
   if ($bagCurrency !== paypal_currency()) payment_json(['ok'=>false,'error'=>'PayPal takes payment in '.paypal_currency().' only. Choose another payment method for a '.$bagCurrency.' order.'], 422);
+  if (!payment_method_allowed_in('paypal', $shopCountryCode)) payment_json(['ok'=>false,'error'=>'PayPal is not offered for orders in this country. Choose the payment method shown at checkout.'], 422);
   /* PayPal is asked for the amount the page showed, or for nothing. When the total worked out now is different (the
      address changed the delivery price, the bag changed in another tab), no intent and no PayPal order are created:
      the page is told why, shows the new total, and the shopper presses PayPal again. */

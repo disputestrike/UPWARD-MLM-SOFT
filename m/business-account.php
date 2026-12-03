@@ -67,7 +67,8 @@ echo backoffice_styles();
         </div>
         <div class="field-row">
           <div class="field"><label for="acc-zip">Postal code</label><input id="acc-zip" name="postal_code" maxlength="32" value="<?= esc($field('postal_code')) ?>"></div>
-          <div class="field"><label for="acc-country">Country</label><select id="acc-country" name="country_code"><option value="">Choose</option><?php foreach ($countries as $c): ?><option value="<?= esc((string)$c['country_code']) ?>"<?= (string)$c['country_code'] === $countryCode ? ' selected' : '' ?>><?= esc((string)$c['name']) ?></option><?php endforeach; ?></select><small>Your country sets the currency your Business Center shows.</small></div>
+          <?php $__homeCountry = strtoupper((string)($profile['country_code'] ?? '')); /* once set, the country changes only through support */ ?>
+          <div class="field"><label for="acc-country">Country</label><?php if ($__homeCountry !== ''): ?><input id="acc-country" value="<?= esc((string)($countries[$__homeCountry]['name'] ?? $__homeCountry)) ?>" readonly><input type="hidden" name="country_code" value="<?= esc($__homeCountry) ?>"><small>Your country sets your prices and currency. To change it, write to support.</small><?php else: ?><select id="acc-country" name="country_code"><option value="">Choose</option><?php foreach ($countries as $c): ?><option value="<?= esc((string)$c['country_code']) ?>"<?= (string)$c['country_code'] === $countryCode ? ' selected' : '' ?>><?= esc((string)$c['name']) ?></option><?php endforeach; ?></select><small>Your country sets the currency your Business Center shows.</small><?php endif; ?></div>
         </div>
         <button class="btn btn-teal" type="submit">Save details</button>
       </form>

@@ -296,8 +296,25 @@ $second = cg_request('POST', $base.'/m/checkout.php', $order($dblEmail, $next, [
 cg_check('a new page carries a new token and places a new order', $next['token'] !== $tp['token'] && $second['status'] === 303 && $second['location'] !== $a['location'] && (int)cg_scalar($db, 'SELECT COUNT(*) FROM m_orders WHERE email='.cg_q($db, $dblEmail)) === 2);
 
 /* ---- Nigeria: bank transfer ---- */
-$ng = [];
-cg_request('GET', $base.'/m/add.php?id=900041', [], $ng);
+/* The country is never chosen at checkout (owner, 2026-12-02): it is where the visitor is. A posted country changes
+   nothing, the page shows the country as words, and the United States and Nigeria never share a payment route. */
+$usOnly = [];
+cg_request('GET', $base.'/m/add.php?id=900041', [], $usOnly);
+$usFirstBody = cg_request('GET', $base.'/m/checkout.php', [], $usOnly)['body'];
+$usFirst = cg_page($usFirstBody);
+$usPosted = cg_page(cg_request('POST', $base.'/m/checkout.php', ['csrf'=>$usFirst['csrf'], 'act'=>'country', 'country'=>'NG'], $usOnly)['body']);
+cg_check('checkout has no country or currency list: the country is shown as words', strpos($usFirstBody, '<select name="country"') === false && strpos($usFirstBody, '(USD)') === false && strpos($usFirstBody, '(NGN)') === false && strpos($usFirstBody, 'id="co-country" data-country="US"') !== false);
+cg_check('a country posted to checkout from a United States visit changes nothing: the order stays in dollars', $usPosted['summary_total'] !== '' && strpos($usPosted['summary_total'], '$') !== false && $usPosted['summary_total'] === $usFirst['summary_total'], $usPosted['summary_total'].' / '.$usFirst['summary_total']);
+cg_check('one payment route per launch country: the United States pays by PayPal only, Nigeria never by PayPal',
+    payment_method_allowed_in('paypal', 'US') && !payment_method_allowed_in('paystack', 'US') && !payment_method_allowed_in('bank_transfer', 'US') && !payment_method_allowed_in('earnings', 'US')
+    && !payment_method_allowed_in('paypal', 'NG') && payment_method_allowed_in('paystack', 'NG') && payment_method_allowed_in('bank_transfer', 'NG') && payment_method_allowed_in('earnings', 'NG')
+    && payment_method_allowed_in('paypal', 'GH'));
+$usMethods = array_column(payment_methods_for($usRow, 50.0, true), 'method'); $ngMethods = array_column(payment_methods_for($ngRow, 50000.0, true), 'method');
+cg_check('the methods offered follow that rule whatever is ticked in Payment settings', !array_diff($usMethods, ['paypal']) && !in_array('paypal', $ngMethods, true), implode(',', $usMethods).' / '.implode(',', $ngMethods));
+cg_check('a bank transfer is refused for a United States order at the point it starts', (bank_transfer_reserve(['total'=>10, 'items'=>[['id'=>900041,'qty'=>1]]], ['email'=>'x@example.test'], $usRow, 'USD')['code'] ?? '') === 'bank_transfer_country_unsupported' || !bank_transfer_enabled());
+
+$ng = [];   /* a visitor in Nigeria (the test reaches Nigeria through the staff address ?shop_country=NG) */
+cg_request('GET', $base.'/m/add.php?id=900041&shop_country=NG', [], $ng);
 $ngFirst = cg_page(cg_request('GET', $base.'/m/checkout.php', [], $ng)['body']);
 $ngCountry = cg_page(cg_request('POST', $base.'/m/checkout.php', ['csrf'=>$ngFirst['csrf'], 'act'=>'country', 'country'=>'NG'], $ng)['body']);
 $ngUnit = (float)price_unit(product(900041), 'retail', $ngRow)['local'];
@@ -439,7 +456,7 @@ cg_check('a payment PayPal says went to another merchant is never marked paid: i
 $saveSetting('payments.paystack_enabled', true);
 $ps = [];
 $psEmail = 'co-paystack-'.$run.'@example.test';
-cg_request('GET', $gw.'/m/add.php?id=900041', [], $ps);
+cg_request('GET', $gw.'/m/add.php?id=900041&shop_country=NG', [], $ps);
 $psFirst = cg_page(cg_request('GET', $gw.'/m/checkout.php', [], $ps)['body']);
 $psCountry = cg_request('POST', $gw.'/m/checkout.php', ['csrf'=>$psFirst['csrf'], 'act'=>'country', 'country'=>'NG'], $ps);
 $psQuote = static fn(array $fields): array => cg_page(cg_request('POST', $gw.'/m/checkout.php', $fields + ['csrf'=>$psFirst['csrf'], 'act'=>'country', 'country'=>'NG'], $ps)['body']);

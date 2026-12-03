@@ -213,6 +213,24 @@ function launch_row_site_address(): array
         .' Set APP_URL on the server to the https address customers use.'];
 }
 
+/* Where a visitor is decides everything they see: the currency, the prices, the delivery form and the payment route
+   (naira and Paystack in Nigeria, dollars and PayPal in the United States). Nobody chooses a country by hand (owner,
+   2026-12-02), so this row is green only when the site can actually tell: a network in front of the site labels each
+   visit with its country (Cloudflare and others), or the IP-to-country list is loaded (m/cron.d/70-geoip.php). */
+function launch_row_visitor_location(): array
+{
+    $label = 'Visitor country is detected';
+    $routes = ' Nigeria sees naira and Paystack; the United States sees dollars and PayPal.';
+    foreach (['HTTP_CF_IPCOUNTRY' => 'Cloudflare', 'HTTP_CLOUDFRONT_VIEWER_COUNTRY' => 'CloudFront', 'HTTP_X_VERCEL_IP_COUNTRY' => 'Vercel', 'HTTP_FASTLY_GEO_COUNTRY' => 'Fastly'] as $header => $name) {
+        $seen = strtoupper(trim((string)($_SERVER[$header] ?? '')));
+        if (preg_match('/^[A-Z]{2}$/', $seen)) return [$label, true, $name.' labels each visit with its country (this visit: '.$seen.').'.$routes];
+    }
+    $loaded = function_exists('geoip_loaded_at') ? geoip_loaded_at() : 0;
+    if ($loaded > 0) return [$label, true, 'The IP-to-country list was loaded on '.date('F j, Y', $loaded).' and is refreshed every month.'.$routes];
+    return [$label, false, 'The site cannot tell where a visitor is, so everyone is treated as the default country: a shopper in Nigeria would see dollars and could not pay. '
+        .'Put the site behind Cloudflare, or let the scheduler load the IP list (Admin > Scheduled jobs; it loads within 15 minutes of the first start, or run php bin/geoip-import.php on the server).'];
+}
+
 function launch_row_shop_open(): array
 {
     $on = ops_flag('STOREFRONT_ENABLED');

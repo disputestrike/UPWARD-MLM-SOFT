@@ -1350,9 +1350,17 @@ function backoffice_profile_save(mysqli $db, array $person, array $input): array
     $phone = trim((string)($input['phone'] ?? ''));
     $digits = preg_replace('/\D/', '', $phone) ?? '';
     if ($phone !== '' && (strlen($digits) < 7 || strlen($digits) > 15)) return [false, 'Enter a phone number with 7 to 15 digits.'];
-    $country = strtoupper(trim((string)($input['country_code'] ?? '')));
+    /* The country on a partner's profile sets their prices, their currency and whether the program runs for them. Once
+       it is there it changes only through support, as the name and the email do (owner, 2026-12-02: the United States
+       and Nigeria are kept apart, and nobody switches between them by hand). */
+    $currentCountry = strtoupper(trim((string)($current['country_code'] ?? '')));
+    $country = strtoupper(trim((string)($input['country_code'] ?? $currentCountry)));
     $countries = function_exists('countries_all') ? countries_all(true) : [];
     if ($country !== '' && !isset($countries[$country])) return [false, 'Choose your country from the list.'];
+    if ($currentCountry !== '') {
+        if ($country !== '' && $country !== $currentCountry) return [false, 'Your country sets your prices and currency, so it can only be changed through support.'];
+        $country = $currentCountry;
+    }
     $state = trim((string)($input['state'] ?? ''));
     $states = backoffice_states_for($country);
     if ($states && $state !== '' && !in_array($state, $states, true)) return [false, 'Choose your state from the list.'];

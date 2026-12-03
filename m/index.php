@@ -57,7 +57,7 @@ $lineupArt = is_file(__DIR__.'/assets/products/lineup.jpg') ? '/m/assets/product
    claim and picture comes from the catalogue, the labels and the records. */
 $scenes = [];
 $__group = __DIR__.'/assets/products/hero-group.webp';
-if (is_file($__group)) $scenes[] = ['/m/assets/products/hero-group.webp?v='.(int)@filemtime($__group), 'CellifeIQ, GlucoseMax, PressBalance and CardioFlow standing together on an oak table'];
+if (is_file($__group)) $scenes[] = ['/m/assets/products/hero-group.webp?v='.(int)@filemtime($__group), 'The six Upward bottles standing in a row on an oak table: CellifeIQ, PressBalance, CardioFlow, GlucoseMax, PrimeMax and UroBalance'];
 if (!$scenes) foreach (glob(__DIR__.'/assets/people/hero-*.webp') ?: [] as $f) $scenes[] = ['/m/assets/people/'.basename($f).'?v='.(int)@filemtime($f), 'Upward in daily life'];
 if (!$scenes) foreach (['home-hero' => 'A woman in her kitchen in the morning', 'story-hero' => 'Two friends talking over coffee at a kitchen table', 'challenge' => 'A group walking together in the morning', 'partners' => 'A woman on a call at a cafe table'] as $slug => $alt) { $u = people_photo($slug); if ($u !== '') $scenes[] = [$u, $alt]; }
 if (!$scenes && $lineupArt !== '') $scenes[] = [$lineupArt, 'The Upward line'];
@@ -209,8 +209,19 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         <?php endif; ?>
       </div>
       <div class="sd-collage">
-        <?php $__packArt = is_file(__DIR__.'/assets/products/pack.jpg') ? '/m/assets/products/pack.jpg?v='.(int)@filemtime(__DIR__.'/assets/products/pack.jpg') : ($lineupArt ?: ''); ?>
-        <div class="sd-collage-big"><?php if ($__packArt !== ''): ?><a href="/m/bundles.php" aria-label="See the packs"><img src="<?= esc($__packArt) ?>" alt="Three Upward bottles together" width="900" height="900" loading="lazy"></a><?php endif; ?></div>
+        <?php /* the picture is the largest pack on sale, drawn from its own bottles (m/pack-art.php), so it shows every bottle
+                 in that pack (owner, 2026-12-02); the earlier three-bottle photograph stays as the fallback */
+        $__packBig = null; $__packBigN = 0;
+        if ($storeActive && function_exists('pack_contents') && function_exists('pack_art_url')) {
+          foreach (products(" where price>0 and status<>'0' and is_pack=1 ") as $__pk) {
+            if (!catalog_product_row_available($__pk)) continue;
+            $__pkN = (int)pack_contents($__pk)['bottles'];
+            if ($__pkN > $__packBigN && pack_art_url($__pk) !== '') { $__packBig = $__pk; $__packBigN = $__pkN; }
+          }
+        }
+        $__packArt = $__packBig ? pack_art_url($__packBig) : (is_file(__DIR__.'/assets/products/pack.jpg') ? '/m/assets/products/pack.jpg?v='.(int)@filemtime(__DIR__.'/assets/products/pack.jpg') : ($lineupArt ?: ''));
+        $__packAlt = $__packBig ? (string)$__packBig['product_name'].': '.$__packBigN.' bottles together' : 'Upward bottles together'; ?>
+        <div class="sd-collage-big"><?php if ($__packArt !== ''): ?><a href="/m/bundles.php" aria-label="See the packs"><img src="<?= esc($__packArt) ?>" alt="<?= esc($__packAlt) ?>" width="900" height="900" loading="lazy"></a><?php endif; ?></div>
         <div class="sd-collage-small">
           <?php /* three bottles, each the plain bottle and each a link to its page: a card or a tile never shows the box or the label panel */
           $__small = 0;

@@ -90,7 +90,9 @@ function country_visitor_location(): string
             }
         }
     }
-    if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['m_geo_country'] = $code;
+    /* only a country that was actually found is remembered: a visitor who arrives before the IP list has loaded (the
+       first minutes after a deploy) is looked up again on their next page instead of staying "unknown" all visit */
+    if ($code !== '' && session_status() === PHP_SESSION_ACTIVE) $_SESSION['m_geo_country'] = $code;
     return $code;
 }
 

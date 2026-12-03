@@ -283,6 +283,8 @@ function bank_transfer_reserve(array $totals, array $customer, array $country, s
   if (!bank_transfer_enabled()) return ['ok'=>false,'code'=>'bank_transfer_disabled'];
   $currency = strtoupper(trim($currency));
   $countryCode = strtoupper((string)($country['country_code'] ?? ''));
+  /* one payment route per launch country (payment_method_allowed_in): a US order is never held for a bank transfer */
+  if (function_exists('payment_method_allowed_in') && !payment_method_allowed_in('bank_transfer', $countryCode)) return ['ok'=>false,'code'=>'bank_transfer_country_unsupported'];
   $account = bank_account_for($countryCode, $currency);
   if (!$account) return ['ok'=>false,'code'=>'bank_account_missing'];
   $totalMinor = payment_minor_units($totals['total'] ?? null);

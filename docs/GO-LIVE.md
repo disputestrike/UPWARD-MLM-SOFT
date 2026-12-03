@@ -93,18 +93,13 @@ Only the keys and infrastructure values (the first block of section 0c) must be 
 
 ## 5. Data
 The old export is loaded before the first deploy; the migrations add the new tables beside the old ones and never
-change the old ones. One thing does change them: once an import run is reconciled, the import blanks the old system's
-passwords and transaction codes in `user_registration`, `customer_registration` and `guest_registration` (the old
-system kept them unprotected and the new site never accepts them; a password a customer set on the new site is kept).
-Old bank details are left unless you add `--blank-bank-details`; `--keep-old-secrets` leaves everything. Rehearsed on 2026-10-08 against the export of 24 April 2026: 1,701 Brand Partners, 84 customers
+change the old ones, except that a reconciled import blanks the old system's unprotected passwords and PINs (bank
+details only with `--blank-bank-details`). Rehearsed on 2026-10-08 against the export of 24 April 2026: 1,701 Brand Partners, 84 customers
 and every sponsor and placement link carried over and reconciled. If the old site took sign-ups or orders after
 24 April 2026, export it again first.
 1. `LEGACY_IMPORT_ENABLED=1 php /opt/upward/bin/legacy-preservation.php` is a dry run: every table must show `covered`
-   equal to `source`. Then the same with `--apply`. The last line must say `"status":"reconciled"`. Safe to run again: a member, a sponsor
-   link and a tree position are rewritten only when the old system's own record has changed since the last import, so
-   an email you corrected, a person you deactivated or a member you moved on the new site stays as you left it. For a
-   database imported before 2026-12-03, `LEGACY_IMPORT_ENABLED=1 php /opt/upward/bin/legacy-preservation.php
-   --blank-old-secrets` blanks the old passwords without importing again.
+   equal to `source`. Then the same with `--apply`. The last line must say `"status":"reconciled"`. Safe to run again:
+   changes made on the new site (emails, statuses, tree moves) are kept; `--blank-old-secrets` alone blanks old passwords.
 2. Check in the admin: Members, Genealogy from `123456`, and "View as" one partner.
 
 The Brand Partner program runs in Nigeria only (owner decision, 2026-10-19): Admin > Countries has the switch per

@@ -247,7 +247,7 @@ function ingredient_text_for(string $text, string $productName): string {
     foreach (facts_all() as $f) { $n = (string)($f['name'] ?? ''); if ($n !== '' && strcasecmp($n, $productName) !== 0) $others[] = preg_quote($n, '/'); }
     if (!$others) return $text;
     $keep = [];
-    foreach (preg_split('/(?<=[.!?])\s+/u', $text) ?: [$text] as $sentence) if (!preg_match('/\b('.implode('|', $others).')\b/i', $sentence)) $keep[] = $sentence;
+    foreach (preg_split('/(?<=[.!?]|[.!?]†)\s+/u', $text) ?: [$text] as $sentence) if (!preg_match('/\b('.implode('|', $others).')\b/i', $sentence)) $keep[] = $sentence;
     return $keep ? implode(' ', $keep) : $text;
 }
 
@@ -330,12 +330,12 @@ function breadcrumb_ld(array $trail): string {
    written from the printed claims. The customer is the subject of the line; the label is the proof under it. */
 function outcomes_all(): array {
     static $o = null;
-    if ($o === null) { $f = __DIR__.'/../../database/seed/outcomes.php'; $o = is_file($f) ? (array)require $f : []; $o += ['products' => [], 'goals' => []]; }
+    if ($o === null) { $f = __DIR__.'/../../database/seed/outcomes.php'; $o = is_file($f) ? (array)require $f : []; $o += ['products' => [], 'pages' => [], 'goals' => []]; }
     return $o;
 }
 function product_outcome(string $sku): array {
-    $p = outcomes_all()['products'][$sku] ?? [];
-    return $p + ['promise' => '', 'outcome' => '', 'lead' => '', 'sku' => $sku];
+    $p = (outcomes_all()['products'][$sku] ?? []) + (outcomes_all()['pages'][$sku] ?? []);
+    return $p + ['promise' => '', 'outcome' => '', 'lead' => '', 'band' => '', 'expect' => [], 'sku' => $sku];
 }
 function goal_line(string $goal): string { return (string)(outcomes_all()['goals'][$goal] ?? ''); }
 

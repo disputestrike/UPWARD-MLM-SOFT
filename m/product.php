@@ -231,8 +231,8 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
   $__bphoto = ''; $__bfirst = '';
   foreach (product_highlights((string)$__sku, 6) as $__be) { $__bp = function_exists('ingredient_photo') ? ingredient_photo((string)$__be['key']) : ''; if ($__bp === '') continue; if ($__bfirst === '') $__bfirst = $__bp; if (!in_array(ingredient_motif((string)$__be['key']), ['capsule', 'molecule', 'mineral', 'sun', 'drop'], true)) { $__bphoto = $__bp; break; } }
   if ($__bphoto === '') $__bphoto = $__bfirst;
-  /* the banner line: the bottle's promise; else its outcome line; else the label's own line */
-  $__bline = trim((string)($__po['promise'] ?? '')); if ($__bline === '') $__bline = (string)($__po['outcome'] ?? ''); if ($__bline === '' && $__facts) $__bline = (string)$__facts['line']; ?>
+  /* the banner line: the product page's own headline for the formula; else the bottle's promise; else its outcome line; else the label's own line */
+  $__bline = trim((string)($__po['band'] ?? '')); if ($__bline === '') $__bline = trim((string)($__po['promise'] ?? '')); if ($__bline === '') $__bline = (string)($__po['outcome'] ?? ''); if ($__bline === '' && $__facts) $__bline = (string)$__facts['line']; ?>
 <section class="pd-banner<?= $__bphoto !== '' ? ' has-photo' : '' ?>"<?= $__bphoto !== '' ? ' style="--pd-banner:url(\''.esc($__bphoto).'\')"' : '' ?> aria-labelledby="banner-h"><div class="wrap">
   <p class="eyebrow">How <?= esc($p['product_name']) ?> works</p>
   <h2 id="banner-h"><?= esc(rtrim($__bline, '.')) ?>.<sup>&dagger;</sup></h2>
@@ -248,11 +248,13 @@ if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exis
   <?php if (!$program): ?>
   <div class="sec-head"><p class="sub">What to expect</p><h2 class="h2" id="expect-h">Give it thirty days. Here is how they usually go.</h2></div>
   <ol class="expect-steps">
-    <li><em>Days 1 to 7</em><b>Build the habit.</b><span>Take <?= esc(strtolower((string)$__facts['serving'])) ?> with the same meal each day.<?php $__srv = (int)($__facts['servings'] ?? 30); $__need = (int)ceil(30 / max(1, $__srv)); $__ssOn = smartship_offered($shopCountry) && smartship_eligible($p);
+    <?php /* the bottle's own first week and first month (database/seed/outcomes.php 'expect'), else the routine every daily bottle shares */
+    $__ex = (array)($__po2['expect'] ?? []); $__ex1 = (array)($__ex['week'] ?? []); $__ex2 = (array)($__ex['month'] ?? []); ?>
+    <li><em>Days 1 to 7</em><b><?= esc((string)($__ex1[0] ?? 'Build the habit.')) ?></b><span><?= isset($__ex1[1]) ? esc((string)$__ex1[1]) : 'Take '.esc(strtolower((string)$__facts['serving'])).' with the same meal each day.' ?><?php $__srv = (int)($__facts['servings'] ?? 30); $__need = (int)ceil(30 / max(1, $__srv)); $__ssOn = smartship_offered($shopCountry) && smartship_eligible($p);
       /* a bottle that does not last thirty days says so here, and what Smartship sends: never "the next one before it runs out" unless the delivery covers the days between deliveries */
       if ($__need > 1) echo ' The bottle holds '.$__srv.' servings, so 30 days takes '.$__need.' bottles.';
       if ($__ssOn) echo ' Smartship sends '.(smartship_default_qty($p) > 1 ? (int)smartship_default_qty($p).' bottles' : 'the next one').' every '.(int)smartship_interval_days().' days'.($__srv * smartship_default_qty($p) >= smartship_interval_days() ? ', so you do not run out.' : '.'); ?></span></li>
-    <li><em>Weeks 2 to 4</em><b><?= esc($__po2['outcome'] !== '' ? $__po2['outcome'] : (string)$__facts['line']) ?><sup>&dagger;</sup></b><span>Stay consistent: the same serving, every day. Most people judge a routine at 30 days.</span></li>
+    <li><em>Weeks 2 to 4</em><b><?= esc(isset($__ex2[0]) ? (string)$__ex2[0] : ($__po2['outcome'] !== '' ? $__po2['outcome'] : (string)$__facts['line'])) ?><sup>&dagger;</sup></b><span><?= esc(isset($__ex2[1]) ? (string)$__ex2[1] : 'Stay consistent: the same serving, every day. Most people judge a routine at 30 days.') ?></span></li>
     <li><em>Day 30</em><b>Love it, or your money back.</b><span><?= $__mbl2 !== '' ? 'Not feeling it? Email us inside the '.esc($__mbl2).' window and we refund the bottle.' : 'Then decide for yourself.' ?></span></li>
   </ol>
   <?php endif; ?>

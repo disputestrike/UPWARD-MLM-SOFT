@@ -753,8 +753,8 @@ function stockist_handover_blocker(array $order, string $stockistId): string
 {
     if (!hash_equals('stockist:'.$stockistId, (string)$order['fulfillment_location'])) return 'This order is not routed to your stockist account.';
     if (!in_array((string)$order['payment_status'], ['captured', 'partially_refunded'], true)) return 'This order is not paid.';
-    if ((string)$order['fulfillment_stockist_id'] !== '' || in_array((string)$order['fulfillment_stage'], ['delivered', 'returned'], true)) return 'This order has already been handed over.';
-    if (in_array((string)$order['status'], ['cancelled', 'refunded', 'returned', 'delivered'], true)) return 'This order is '.us_label((string)$order['status']).'.';
+    if ((string)$order['fulfillment_stockist_id'] !== '' || in_array((string)$order['fulfillment_stage'], ['out_for_delivery', 'delivered', 'returned'], true)) return 'This order has already been handed over.';
+    if (in_array((string)$order['status'], ['cancelled', 'refunded', 'returned', 'out_for_delivery', 'delivered'], true)) return 'This order is '.us_label(str_replace('_', ' ', (string)$order['status'])).'.';
     return '';
 }
 

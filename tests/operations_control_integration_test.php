@@ -37,9 +37,9 @@ $db->query("INSERT INTO m_orders (ref,email,status,payment_status,fulfillment_lo
 $refundedId=(int)$db->insert_id;
 $db->query("INSERT INTO m_order_items (order_id,product_id,qty) VALUES ({$refundedId},900001,2)");
 $rma2=$db->prepare("INSERT INTO m_return_authorizations (rma_ref,order_ref,reason,status,requested_by,approved_by,approved_at) VALUES (?,?,?,'approved',?,?,NOW())");$rma2Ref='RMA-'.strtoupper(bin2hex(random_bytes(7)));$rma2Reason='Return after refund';$rma2By='OP-SUPPORT';$rma2Ok='OP-FINANCE';$rma2->bind_param('sssss',$rma2Ref,$refundedRef,$rma2Reason,$rma2By,$rma2Ok);$rma2->execute();
-$rmaEligible=(int)operations_scalar($db,"SELECT COUNT(*) FROM m_orders WHERE ref='{$refundedRef}' AND (status='delivered' OR (status='refunded' AND fulfillment_stage IN ('shipped','delivered')))")===1;
+$rmaEligible=(int)operations_scalar($db,"SELECT COUNT(*) FROM m_orders WHERE ref='{$refundedRef}' AND (status='delivered' OR (status='refunded' AND fulfillment_stage IN ('shipped','out_for_delivery','delivered')))")===1;
 $returnAfterRefund=fulfillment_stage_action($db,$refundedRef,'return','OP-WH','LAGOS-01');
-operations_check('a refunded order still in transit can get a return authorization',$rmaEligible&&strpos((string)file_get_contents(__DIR__.'/../m/admin/returns.php'),"status='refunded' AND fulfillment_stage IN ('shipped','delivered')")!==false);
+operations_check('a refunded order still in transit can get a return authorization',$rmaEligible&&strpos((string)file_get_contents(__DIR__.'/../m/admin/returns.php'),"status='refunded' AND fulfillment_stage IN ('shipped','out_for_delivery','delivered')")!==false);
 operations_check('a return can be received after a full refund, even before a delivery scan',!empty($returnAfterRefund['ok']));
 operations_check('receiving it puts the units back into stock',(int)operations_scalar($db,'SELECT qty FROM eshop_products WHERE product_id=900001')===$qtyBefore+2&&(int)operations_scalar($db,"SELECT stock_reversed FROM m_orders WHERE ref='{$refundedRef}'")===1);
 $db->query("DELETE FROM m_order_items WHERE order_id={$refundedId}");$db->query("DELETE FROM m_return_authorizations WHERE order_ref='{$refundedRef}'");$db->query("DELETE FROM m_fulfillment_actions WHERE order_ref='{$refundedRef}'");$db->query("DELETE FROM m_orders WHERE id={$refundedId}");

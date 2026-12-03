@@ -27,6 +27,7 @@ function company_defaults(): array
         'support_email' => 'support@livingupward.com',
         'phone' => '',
         'whatsapp' => '',
+        'ship_from_ng' => '', 'ship_phone_ng' => '',
         'statement' => 'UPWARD INTERNATIONAL',
         'instagram' => '', 'facebook' => '', 'tiktok' => '', 'youtube' => '', 'x' => '', 'pinterest' => '', 'linkedin' => '',
     ];
@@ -868,6 +869,9 @@ function content_site_settings_save(mysqli $db, array $post, string $operator): 
         'phone' => trim((string)($post['phone'] ?? '')),
         'whatsapp' => trim((string)($post['whatsapp'] ?? '')),
         'statement' => strtoupper(trim((string)($post['statement'] ?? ''))),
+        /* the return address printed on shipping labels for Nigerian orders; blank uses the address above */
+        'ship_from_ng' => trim((string)($post['ship_from_ng'] ?? '')),
+        'ship_phone_ng' => trim((string)($post['ship_phone_ng'] ?? '')),
     ];
     foreach (['instagram', 'facebook', 'tiktok', 'youtube', 'x', 'pinterest', 'linkedin'] as $social) {
         $url = trim((string)($post[$social] ?? ''));
@@ -880,6 +884,8 @@ function content_site_settings_save(mysqli $db, array $post, string $operator): 
     if (mb_strlen($company['address']) > 255) $errors[] = 'Keep the address to 255 characters.';
     if (!filter_var($company['support_email'], FILTER_VALIDATE_EMAIL) || strlen($company['support_email']) > 190) $errors[] = 'The support email must be a valid email address.';
     if ($company['phone'] !== '' && !preg_match('/^\+?[0-9 ().\-]{5,40}$/', $company['phone'])) $errors[] = 'The phone may contain digits, spaces, + ( ) . and - only.';
+    if (mb_strlen($company['ship_from_ng']) > 255) $errors[] = 'Keep the Nigerian ship-from address to 255 characters.';
+    if ($company['ship_phone_ng'] !== '' && !preg_match('/^\+?[0-9 ().\-]{5,40}$/', $company['ship_phone_ng'])) $errors[] = 'The Nigerian ship-from phone may contain digits, spaces, + ( ) . and - only.';
     [$links, $linkErrors] = content_footer_links_parse((array)($post['footer_label'] ?? []), (array)($post['footer_url'] ?? []));
     $errors = array_merge($errors, $linkErrors);
     if ($errors) return $errors;

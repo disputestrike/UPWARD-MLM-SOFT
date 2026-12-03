@@ -93,7 +93,7 @@ function payment_refund_restock_due(array $order): bool
 {
     $stage = (string)($order['fulfillment_stage'] ?? '');
     if ($stage === 'returned') return true;
-    $left = in_array((string)($order['status'] ?? ''), ['shipped', 'delivered'], true) || in_array($stage, ['shipped', 'delivered'], true);
+    $left = in_array((string)($order['status'] ?? ''), ['shipped', 'out_for_delivery', 'delivered'], true) || in_array($stage, ['shipped', 'out_for_delivery', 'delivered'], true);
     return !$left;
 }
 

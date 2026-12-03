@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['act'] ?? '') === 'status')
   $canFulfil = admin_role_allows(['fulfilment','admin']) || !admin_operator_auth_requested();
   if (!$canFulfil) { http_response_code(403); $msg = 'Your operator role is read-only for fulfillment.'; $msgOk = false; }
   elseif (csrf_ok($_POST['csrf'] ?? '')) {
-    $allowed = ['reserved','processing','paid','shipped','delivered','cancelled','refunded'];
+    $allowed = order_admin_statuses();
     $ns = in_array(($_POST['status'] ?? ''), $allowed, true) ? (string)$_POST['status'] : '';
     $oid = (int)($_POST['oid'] ?? 0); $tn = trim((string)($_POST['tracking_number'] ?? '')); $car = trim((string)($_POST['carrier'] ?? ''));
     if ($ns !== '' && $oid > 0) {
@@ -44,9 +44,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['act'] ?? '') === 'status')
       $msg = (string)$result['message']; $msgOk = !empty($result['ok']);
       /* A shipped or delivered order is reported by one function, the same one the Warehouse page uses
          (order_shipment_recorded in m/inc/order_mail.php): it emails the customer and moves the warehouse stage to match. */
-      if (!empty($result['ok']) && !empty($result['status_changed']) && ($ns==='shipped' || $ns==='delivered') && !empty($result['order']['ref'])) {
+      if (!empty($result['ok']) && !empty($result['status_changed']) && in_array($ns, ['shipped','out_for_delivery','delivered'], true) && !empty($result['order']['ref'])) {
         $told = order_shipment_recorded($db, (string)$result['order']['ref'], $ns, admin_operator_id() ?: 'legacy-admin');
-        if (!empty($told['emailed'])) $msg .= $ns==='shipped' ? ' Shipping email queued.' : ' Delivery email queued.';
+        if (!empty($told['emailed'])) $msg .= ['shipped'=>' Shipping email queued.','out_for_delivery'=>' Out-for-delivery email queued.','delivered'=>' Delivery email queued.'][$ns];
       }
       /* a cancelled order: the customer is told, once per order (order_cancelled_email in m/inc/order_mail.php) */
       if (!empty($result['ok']) && !empty($result['status_changed']) && $ns==='cancelled' && !empty($result['order']['ref']) && function_exists('order_cancelled_email')
@@ -72,7 +72,8 @@ if ($id !== '') {
   $res = $stmt->get_result(); while ($row = $res->fetch_assoc()) $items[] = $row;
   $cur = $order['currency'] ?? 'USD';
   admin_pagehead('Order '.$order['ref'], 'Placed '.$order['created_at']);
-  echo '<p style="margin:-8px 0 22px;display:flex;gap:.5rem;flex-wrap:wrap"><a class="btn btn-out" href="/m/admin/orders.php">Back to orders</a><a class="btn btn-teal" href="/m/invoice.php?ref='.rawurlencode($order['ref']).'" target="_blank" rel="noopener">Printable invoice</a></p>';
+  echo '<p style="margin:-8px 0 22px;display:flex;gap:.5rem;flex-wrap:wrap"><a class="btn btn-out" href="/m/admin/orders.php">Back to orders</a><a class="btn btn-teal" href="/m/invoice.php?ref='.rawurlencode($order['ref']).'" target="_blank" rel="noopener">Printable invoice</a>'
+    .(in_array((string)$order['status'], ['paid','processing','shipped','out_for_delivery'], true) ? '<a class="btn btn-teal" href="/m/admin/label.php?ref='.rawurlencode($order['ref']).'" target="_blank" rel="noopener">Print shipping label</a>' : '').'</p>';
   ?>
   <div class="adm-cols">
     <div class="adm-panel"><h2 class="adm-panel-h">Customer</h2><table class="adm-table kv">
@@ -107,7 +108,7 @@ if ($id !== '') {
       <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="act" value="status"><input type="hidden" name="oid" value="<?= (int)$order['id'] ?>">
       <label style="font-weight:600">Status</label>
       <select name="status" style="padding:.55rem .8rem;border:1px solid var(--line);border-radius:8px;font-family:inherit">
-        <?php foreach (['reserved','processing','paid','shipped','delivered','cancelled','refunded'] as $s) if ($s === $order['status'] || order_transition_allowed($order['status'], $s)) echo '<option value="'.$s.'"'.(($order['status'] === $s) ? ' selected' : '').'>'.esc(us_label(ucfirst($s))).'</option>'; ?>
+        <?php foreach (order_admin_statuses() as $s) if ($s === $order['status'] || order_transition_allowed($order['status'], $s)) echo '<option value="'.$s.'"'.(($order['status'] === $s) ? ' selected' : '').'>'.esc(order_status_label($s)).'</option>'; ?>
       </select>
       <input type="text" name="carrier" value="<?= esc($order['carrier'] ?? '') ?>" placeholder="Carrier" style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit;width:170px">
       <input type="text" name="tracking_number" value="<?= esc($order['tracking_number'] ?? '') ?>" placeholder="Tracking #" style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit;width:160px">
@@ -136,10 +137,28 @@ $rangeText = date('j M Y', strtotime($filters['from'])).' to '.date('j M Y', str
 $defaultDates = reports_orders_default_dates($orderQuery);
 admin_pagehead('Orders', number_format((int)$query['total']).' matching order'.((int)$query['total'] === 1 ? '' : 's').' placed '.$rangeText.($defaultDates ? ' (the last 30 days). Change the dates to see older orders.' : '.'));
 ?>
+<?php
+/* The order stages with how many orders sit in each right now, whatever their date: a paid order from last month that
+   has not shipped still needs work. Each count opens the list filtered to that stage. A stockist counts its own depot. */
+$stageCounts = [];
+if ($db) {
+  $countSql = "SELECT status,COUNT(*) c FROM m_orders WHERE status IN ('paid','processing','shipped','out_for_delivery','delivered')".($depotOnly ? ' AND fulfillment_location=?' : '').' GROUP BY status';
+  $countStmt = $db->prepare($countSql);
+  if ($countStmt) {
+    if ($depotOnly) $countStmt->bind_param('s', $depot);
+    if ($countStmt->execute()) foreach ($countStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $countRow) $stageCounts[(string)$countRow['status']] = (int)$countRow['c'];
+  }
+}
+?>
+<div class="adm-panel" style="margin-bottom:1rem;display:flex;flex-wrap:wrap;gap:.5rem" id="order-stages">
+  <?php foreach (['paid'=>'Order received','processing'=>'Processing','shipped'=>'Shipped','out_for_delivery'=>'Out for delivery','delivered'=>'Delivered'] as $stageKey => $stageName): ?>
+    <a class="btn <?= $filters['status']===$stageKey ? 'btn-teal' : 'btn-out' ?>" href="?<?= esc(http_build_query(['status'=>$stageKey, 'from'=>'2000-01-01', 'to'=>date('Y-m-d')])) ?>"><?= esc($stageName) ?> <b><?= number_format($stageCounts[$stageKey] ?? 0) ?></b></a>
+  <?php endforeach; ?>
+</div>
 <div class="adm-panel" style="margin-bottom:1rem">
   <form method="get" class="asearch" style="max-width:none;flex-wrap:wrap">
     <input type="text" name="q" value="<?= esc($filters['q']) ?>" placeholder="Ref, email, or name">
-    <select name="status"><option value="">Any status</option><?php foreach (['reserved','processing','paid','shipped','delivered','cancelled','refunded'] as $s): ?><option value="<?= esc($s) ?>"<?= $filters['status']===$s?' selected':'' ?>><?= esc(us_label(ucfirst($s))) ?></option><?php endforeach; ?></select>
+    <select name="status"><option value="">Any status</option><?php foreach (array_merge(order_admin_statuses(), ['returned']) as $s): ?><option value="<?= esc($s) ?>"<?= $filters['status']===$s?' selected':'' ?>><?= esc(order_status_label($s)) ?></option><?php endforeach; ?></select>
     <select name="payment_status"><option value="">Any payment</option><?php foreach (['unpaid','captured','partially_refunded','refunded','disputed'] as $s): ?><option value="<?= esc($s) ?>"<?= $filters['payment_status']===$s?' selected':'' ?>><?= esc(ucfirst(str_replace('_',' ',$s))) ?></option><?php endforeach; ?></select>
     <input type="text" name="country" value="<?= esc($filters['country']) ?>" placeholder="Country" style="max-width:90px">
     <input type="text" name="channel" value="<?= esc($filters['channel']) ?>" placeholder="Channel">

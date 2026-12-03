@@ -159,12 +159,12 @@ if ($itemStmt) {
 $cur = (string)($order['currency'] ?: 'USD');
 $fmt = static function ($amount) use ($cur) { return money_in((float)$amount, $cur); };
 $status = strtolower(trim((string)$order['status']));
-$labels = ['reserved'=>'Reserved', 'paid'=>'Paid', 'processing'=>'Processing', 'shipped'=>'Shipped', 'delivered'=>'Delivered',
+$labels = ['reserved'=>'Reserved', 'paid'=>'Paid', 'processing'=>'Processing', 'shipped'=>'Shipped', 'out_for_delivery'=>'Out for delivery', 'delivered'=>'Delivered',
     'cancelled'=>'Canceled', 'canceled'=>'Canceled', 'refunded'=>'Refunded', 'returned'=>'Returned'];
 $statusLabel = $labels[$status] ?? us_label(ucfirst($status));
 $closed = in_array($status, ['cancelled', 'canceled', 'refunded', 'returned'], true);
-$nodes = ['Placed', 'Processing', 'Shipped', 'Delivered'];
-$idx = ['paid'=>1, 'processing'=>1, 'shipped'=>2, 'delivered'=>3][$status] ?? 0;
+$nodes = ['Order received', 'Processing', 'Shipped', 'Out for delivery', 'Delivered'];
+$idx = ['paid'=>1, 'processing'=>1, 'shipped'=>2, 'out_for_delivery'=>3, 'delivered'=>4][$status] ?? 0;
 $when = !empty($order['created_at']) ? date('M j, Y', strtotime((string)$order['created_at'])) : '';
 $tracking = trim((string)($order['tracking_number'] ?? ''));
 $carrier = trim((string)($order['carrier'] ?? ''));

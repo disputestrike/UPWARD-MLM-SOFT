@@ -23,7 +23,7 @@ $owns = (!empty($_SESSION['mlast_ref']) && $_SESSION['mlast_ref'] === $order['re
      || ($cu && (string)($cu['user_id'] ?? '') !== '' && (string)$order['user_id'] === (string)($cu['user_id'] ?? ''))
      || ($cu && !empty($cu['email']) && strtolower($cu['email']) === strtolower($order['email']) && customer_email_verified((string)$cu['email']))   /* by email only once verified, as on m/order.php (audit 2026-11-12, #47) */
      || (function_exists('business_current_person') && ($tyPartner = business_current_person()) && (string)($tyPartner['legacy_distributor_id'] ?? '') !== '' && (string)$order['user_id'] === (string)$tyPartner['legacy_distributor_id']);
-$paid = in_array(($order['status'] ?? ''), ['paid','processing','shipped','delivered'], true);
+$paid = in_array(($order['status'] ?? ''), ['paid','processing','shipped','out_for_delivery','delivered'], true);
 $bankTransfer = bank_transfer_instructions($order);
 $cur = (string)($order['currency'] ?: 'USD');
 $fmt = static function ($amount) use ($cur) { return money_in((float)$amount, $cur); };

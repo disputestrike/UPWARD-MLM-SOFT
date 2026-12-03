@@ -151,7 +151,7 @@ In priority order, by impact:
 | | Why |
 |---|---|
 | **1. Find out why 78% never ordered** | It is the entire problem. Nothing else matters until it is understood. Ask the 367 who did buy, and the Star-and-above 18. |
-| **2. Nigerian payment rail (Paystack)** | Without it there is no business in Nigeria regardless of the plan. |
+| **2. Live Paystack keys** | Paystack and bank transfer are built. Without live keys there is still no business in Nigeria regardless of the plan. |
 | **3. The 50%-of-CV aggregate cap** | The only control that can bound the plan. Rates cannot. |
 | **4. NAFDAC** | Long lead time — start now, it gates everything. |
 | **5. Catalogue and pricing** | Built. Awaiting the USD list-price decision. |

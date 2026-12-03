@@ -291,6 +291,11 @@ function launch_row_sms(): array
         : (strtolower(trim((string)getenv('SMS_PROVIDER'))) === 'termii' && trim((string)getenv('TERMII_API_KEY')) !== '');
     if ($live) return [$label, true, 'Termii sends order updates (shipped, out for delivery, delivered) and stockist pickup codes to Nigerian phones.'];
     $termii = strtolower(trim((string)getenv('SMS_PROVIDER'))) === 'termii';
+    /* sign-up waits for a texted code when phone codes are required, so with no live SMS nobody could open an account */
+    if (function_exists('setting') && setting('auth.require_phone_otp', '0') === '1') {
+        return [$label, false, ($termii ? 'SMS_PROVIDER is termii, but TERMII_API_KEY is not set. ' : '')
+            .'Sign-up requires a phone code (Site settings), and no text can be sent, so nobody can open an account. Set SMS_PROVIDER=termii and TERMII_API_KEY on the server, or turn off the phone code requirement.'];
+    }
     return [$label, 'warn', ($termii ? 'SMS_PROVIDER is termii, but TERMII_API_KEY is not set. ' : '')
         .'Set SMS_PROVIDER=termii and TERMII_API_KEY on the server to send order and pickup texts in Nigeria. Until then no text goes out (pickup and phone codes are only logged) and customers get email only. You can launch without it.'];
 }

@@ -53,6 +53,14 @@ function sms_termii_endpoint(): string
     return $base.'/api/sms/send';
 }
 
+/* Termii's route: 'generic' (the default) or 'dnd', which also reaches numbers on the Do-Not-Disturb list and needs
+   Termii to switch it on for the account. TERMII_CHANNEL picks it; anything else falls back to 'generic'. */
+function sms_termii_channel(): string
+{
+    $channel = strtolower(trim((string)getenv('TERMII_CHANNEL')));
+    return in_array($channel, ['generic', 'dnd'], true) ? $channel : 'generic';
+}
+
 function sms_send(string $phone, string $message, string $purpose): bool
 {
     $db = db();
@@ -69,7 +77,7 @@ function sms_send(string $phone, string $message, string $purpose): bool
             'from' => trim((string)(getenv('TERMII_SENDER_ID') ?: '')) ?: 'Upward',
             'sms' => $message,
             'type' => 'plain',
-            'channel' => 'generic',
+            'channel' => sms_termii_channel(),
         ];
         $ch = curl_init(sms_termii_endpoint());
         curl_setopt_array($ch, [

@@ -224,6 +224,12 @@ os_check('the Termii address: the standard one, the base URL from the Termii das
     && (putenv('TERMII_BASE_URL=https://evil.example/path?x=1') && sms_termii_endpoint() === 'https://api.ng.termii.com/api/sms/send')
     && (putenv('TERMII_BASE_URL=http://127.0.0.1:'.$fakePort) && sms_termii_endpoint() === 'http://127.0.0.1:'.$fakePort.'/api/sms/send'));
 os_sms_env([]);
+os_check('the Termii route is generic unless TERMII_CHANNEL says dnd; anything else falls back to generic',
+    sms_termii_channel() === 'generic'
+    && (putenv('TERMII_CHANNEL=DND') && sms_termii_channel() === 'dnd')
+    && (putenv('TERMII_CHANNEL=whatsapp') && sms_termii_channel() === 'generic'));
+putenv('TERMII_CHANNEL');
+os_sms_env([]);
 os_check('texts count as sent only with SMS_PROVIDER=termii and TERMII_API_KEY', !sms_provider_live()
     && (os_sms_env(['SMS_PROVIDER' => 'log']) || true) && !sms_provider_live()
     && (os_sms_env(['SMS_PROVIDER' => 'Termii']) || true) && !sms_provider_live()
@@ -364,6 +370,17 @@ os_sms_env([]);
 os_check('the Text messages row is a warning until Termii is set up, and says what to set', $off[0] === 'Text messages (Nigeria)' && $off[1] === 'warn'
     && str_contains($off[2], 'Set SMS_PROVIDER=termii and TERMII_API_KEY') && str_contains($off[2], 'customers get email only') && str_contains($off[2], 'You can launch without it'), json_encode($off));
 os_check('termii without its key is still a warning and names the missing key; with both it is ready', $noKey[1] === 'warn' && str_starts_with($noKey[2], 'SMS_PROVIDER is termii, but TERMII_API_KEY is not set.') && $on[1] === true, json_encode([$noKey, $on]));
+/* when sign-up requires a texted phone code, no SMS means nobody can open an account: the row blocks launch */
+settings_all();
+$otpBefore = $GLOBALS['upward_settings_cache']['auth.require_phone_otp'] ?? null;
+$GLOBALS['upward_settings_cache']['auth.require_phone_otp'] = '1';
+$otpOff = launch_row_sms();
+os_sms_env(['SMS_PROVIDER' => 'termii', 'TERMII_API_KEY' => 'k']);
+$otpOn = launch_row_sms();
+os_sms_env([]);
+if ($otpBefore === null) unset($GLOBALS['upward_settings_cache']['auth.require_phone_otp']); else $GLOBALS['upward_settings_cache']['auth.require_phone_otp'] = $otpBefore;
+os_check('with phone codes required at sign-up, the row blocks launch until Termii is set up, and says why', $otpOff[1] === false
+    && str_contains($otpOff[2], 'nobody can open an account') && str_contains($otpOff[2], 'turn off the phone code requirement') && $otpOn[1] === true, json_encode([$otpOff, $otpOn]));
 /* the checklist lists the catalog: a database without the old product table gets an empty one for this page only */
 $madeProducts = !$db->query('SELECT 1 FROM eshop_products LIMIT 1');
 if ($madeProducts) $db->query("CREATE TABLE eshop_products (product_id BIGINT NOT NULL PRIMARY KEY, product_name VARCHAR(190) NOT NULL DEFAULT '', price DECIMAL(10,2) NOT NULL DEFAULT 0, dp DECIMAL(10,2) NOT NULL DEFAULT 0, points DECIMAL(12,4) NOT NULL DEFAULT 0, bv DECIMAL(12,4) NOT NULL DEFAULT 0, qty INT NOT NULL DEFAULT 0, image VARCHAR(255) NOT NULL DEFAULT '', description TEXT NULL, category VARCHAR(80) NOT NULL DEFAULT '', status VARCHAR(4) NOT NULL DEFAULT '1', sku VARCHAR(80) NOT NULL DEFAULT '', is_pack TINYINT NOT NULL DEFAULT 0, pack_pv DECIMAL(12,4) NOT NULL DEFAULT 0, product_type TINYINT NOT NULL DEFAULT 0)");

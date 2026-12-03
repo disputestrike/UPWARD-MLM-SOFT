@@ -178,12 +178,11 @@ $payLabels = ['paypal'=>'PayPal','paystack'=>'Paystack','bank_transfer'=>'Bank t
 $status = strtolower(trim($order['status']));
 $cancelled = in_array($status, ['cancelled','canceled','refunded','returned'], true);   /* a returned order is closed, like a refunded one */
 $nodes = ['Order received','Processing','Shipped','Out for delivery','Delivered'];
-$idx = 0;
-if (in_array($status, ['processing','paid'], true)) $idx = 1;
+$idx = 0;   /* reserved and paid: only "Order received" is ticked; "Processing" waits for the order to be processing */
+if ($status === 'processing') $idx = 1;
 elseif ($status === 'shipped') $idx = 2;
 elseif ($status === 'out_for_delivery') $idx = 3;
 elseif ($status === 'delivered') $idx = 4;
-elseif ($status === 'reserved') $idx = 0;
 
 /* carrier tracking link: order_carrier_track_url() in inc/order_mail.php, shared with the shipped email and the guest status page */
 $when = !empty($order['created_at']) ? date('M j, Y', strtotime($order['created_at'])) : '';

@@ -13,9 +13,12 @@
  * this session has proved are shown.
  *
  * It shows the order number, status, items, totals, carrier and tracking number, and the delivery
- * city, state and country. It never shows the street address, phone or email, and it has no
- * buttons that change anything. Signed-in customers keep their own pages (account.php, order.php);
- * the ownership rule there is not touched by this page.
+ * city, state and country. It never shows the street address, phone or email. Its one button,
+ * "Buy again", puts the order's products back in this visitor's bag as one-time lines: it never
+ * starts Smartship (that needs the signed-in reorder, m/reorder.php) and changes nothing on the
+ * order. While the order is on its way the page reloads itself every two minutes. Signed-in
+ * customers keep their own pages (account.php, order.php); the ownership rule there is not
+ * touched by this page.
  */
 $PTITLE = 'Track my order';
 $PDESC = 'See where your Upward order is with your order number and the email you used at checkout.';
@@ -26,6 +29,12 @@ const ORDER_STATUS_NOT_FOUND = 'We could not find an order with that order numbe
 const ORDER_STATUS_LOOKUPS = 10;      /* lookups allowed per address ... */
 const ORDER_STATUS_WINDOW = 900;      /* ... in this many seconds */
 const ORDER_STATUS_REMEMBER = 7200;   /* how long a proved order stays open in this session */
+/* "Buy again" is offered on a paid order that is still open. A reserved order is not paid yet (its own link pays it), and a
+   canceled, refunded or returned order is closed. */
+const ORDER_STATUS_BUY_AGAIN = ['paid', 'processing', 'shipped', 'out_for_delivery', 'delivered'];
+/* The page reloads itself every two minutes while the order is on its way, so a customer who leaves it open sees it move. */
+const ORDER_STATUS_REFRESH = ['paid', 'processing', 'shipped', 'out_for_delivery'];
+const ORDER_STATUS_REFRESH_SECONDS = 120;
 
 /* An order number as typed: any case, with or without spaces, "#" or the UP- prefix. '' when it cannot be one. */
 function order_status_ref_clean($raw): string
@@ -54,6 +63,43 @@ function order_status_destination(array $order): string
     return implode(', ', array_filter([$city, $state, $country], static function ($part) { return $part !== ''; }));
 }
 
+/* "Buy again": the products of one order that can be bought today, as product id => quantity. Only the product and the
+   quantity are read, so a Smartship line comes back as a one-time line. A retired or unavailable product is left out by
+   the same product() check m/reorder.php uses, and so is a line with no quantity. */
+function order_status_buy_again_lines(mysqli $db, int $orderId): array
+{
+    $lines = [];
+    $stmt = $db->prepare('SELECT product_id,qty FROM m_order_items WHERE order_id=? ORDER BY id');
+    if (!$stmt) return [];
+    $stmt->bind_param('i', $orderId);
+    if (!$stmt->execute()) return [];
+    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+        $pid = (int)$row['product_id']; $qty = (int)$row['qty'];
+        if ($pid <= 0 || $qty <= 0 || !product($pid)) continue;   /* skip retired products, as m/reorder.php does */
+        $lines[$pid] = min(20, ($lines[$pid] ?? 0) + $qty);
+    }
+    return $lines;
+}
+
+/* Adds those lines to a bag the way m/add.php adds a product: up to 20 of one product, and one pack per bag, so a pack
+   goes in at quantity one and takes the place of any other pack. The Smartship choices ($_SESSION['msub']) are not read
+   or written. */
+function order_status_bag_add(array $cart, array $lines): array
+{
+    foreach ($lines as $pid => $qty) {
+        $pid = (int)$pid; $qty = (int)$qty;
+        $row = $qty > 0 ? product($pid) : null;
+        if (!$row) continue;
+        if (product_is_pack($row)) {
+            foreach (array_keys($cart) as $other) { $otherRow = (int)$other !== $pid ? product($other) : null; if ($otherRow && product_is_pack($otherRow)) unset($cart[$other]); }
+            $cart[$pid] = 1;
+            continue;
+        }
+        $cart[$pid] = min(20, (int)($cart[$pid] ?? 0) + $qty);
+    }
+    return $cart;
+}
+
 $db = db();
 $loadOrder = static function (string $ref) use ($db): ?array {
     if (!$db || $ref === '') return null;
@@ -79,7 +125,23 @@ $expires = is_string($_GET['x'] ?? null) ? $_GET['x'] : '';
 $signature = is_string($_GET['s'] ?? null) ? $_GET['s'] : '';
 $error = ''; $order = null;
 
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['act'] ?? '') === 'buy_again') {
+    /* "Buy again" on an order this session has proved. It fills the bag and nothing else: product and quantity only, so
+       it never switches Smartship on (re-enrolling Smartship is why m/reorder.php needs a sign-in and a token). Without
+       the form token, or for an order this session has not proved, nothing changes and the visitor is sent back. */
+    public_storefront_guard();
+    $buyRef = order_status_ref_clean($_POST['ref'] ?? '');
+    $buyOrder = (csrf_ok($_POST['csrf'] ?? '') && $buyRef !== '' && isset($proved[$buyRef])) ? $loadOrder($buyRef) : null;
+    $buyStatus = $buyOrder ? strtolower(trim((string)$buyOrder['status'])) : '';
+    $buyLines = ($buyOrder && in_array($buyStatus, ORDER_STATUS_BUY_AGAIN, true)) ? order_status_buy_again_lines($db, (int)$buyOrder['id']) : [];
+    if (!$buyLines) {
+        header('Location: /m/order-status.php'.($buyRef !== '' ? '?o='.rawurlencode($buyRef) : ''), true, 303);
+        exit;
+    }
+    $_SESSION['mcart'] = order_status_bag_add((array)($_SESSION['mcart'] ?? []), $buyLines);
+    header('Location: /m/cart.php', true, 303);
+    exit;
+} elseif (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     /* The form: the order number AND the checkout email must both match. Every miss gets the same sentence, whether or
        not the order number exists, and an email alone never finds anything. */
     $ref = order_status_ref_clean($_POST['order'] ?? '');
@@ -164,7 +226,10 @@ $labels = ['reserved'=>'Reserved', 'paid'=>'Paid', 'processing'=>'Processing', '
 $statusLabel = $labels[$status] ?? us_label(ucfirst($status));
 $closed = in_array($status, ['cancelled', 'canceled', 'refunded', 'returned'], true);
 $nodes = ['Order received', 'Processing', 'Shipped', 'Out for delivery', 'Delivered'];
-$idx = ['paid'=>1, 'processing'=>1, 'shipped'=>2, 'out_for_delivery'=>3, 'delivered'=>4][$status] ?? 0;
+/* a paid order has been received and is not being worked on yet: only "Order received" is ticked until it is processing */
+$idx = ['reserved'=>0, 'paid'=>0, 'processing'=>1, 'shipped'=>2, 'out_for_delivery'=>3, 'delivered'=>4][$status] ?? 0;
+$buyAgain = storefront_enabled() && in_array($status, ORDER_STATUS_BUY_AGAIN, true) && order_status_buy_again_lines($db, (int)$order['id']);
+$refresh = in_array($status, ORDER_STATUS_REFRESH, true);
 $when = !empty($order['created_at']) ? date('M j, Y', strtotime((string)$order['created_at'])) : '';
 $tracking = trim((string)($order['tracking_number'] ?? ''));
 $carrier = trim((string)($order['carrier'] ?? ''));
@@ -193,6 +258,12 @@ require_once __DIR__.'/inc/header.php';
       <h1 style="font-family:var(--font);font-weight:500;font-size:2rem;color:var(--ink)">Order status</h1>
       <p style="color:var(--muted)"><?= $when !== '' ? 'Placed '.esc($when).' &middot; ' : '' ?><b><?= esc($statusLabel) ?></b></p>
     </div>
+    <?php if ($buyAgain): ?>
+    <form class="ord-buy-again" method="post" action="/m/order-status.php">
+      <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="act" value="buy_again"><input type="hidden" name="ref" value="<?= esc($order['ref']) ?>">
+      <button class="btn btn-teal" type="submit">Buy again</button>
+    </form>
+    <?php endif; ?>
   </div>
 
   <?php if ($status === 'reserved'): ?>
@@ -243,5 +314,10 @@ require_once __DIR__.'/inc/header.php';
     <?php endif; ?>
     <p style="color:var(--muted);font-size:.88rem;margin-top:.6rem">A question about this order? <a href="/m/contact.php?topic=order" style="color:var(--forest);font-weight:600">Contact us</a> with the order number.</p>
   </div>
+  <?php if ($refresh): /* inc/header.php has no way to add a tag to <head>, so this does the work of a meta refresh: reload after
+     two minutes, but only while the page is on screen. A tab in the background reloads when it is opened again. */ ?>
+  <script id="order-status-refresh">(function(){var wait=<?= (int)ORDER_STATUS_REFRESH_SECONDS ?>*1000;function shown(){return document.visibilityState!=='hidden';}
+  setTimeout(function(){if(shown()){location.reload();return;}document.addEventListener('visibilitychange',function(){if(shown())location.reload();});},wait);})();</script>
+  <?php endif; ?>
 </div></section><!-- /order-status -->
 <?php require_once __DIR__.'/inc/footer.php'; ?>

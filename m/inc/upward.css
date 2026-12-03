@@ -1206,3 +1206,7 @@ dialog.zoomx::backdrop{background:rgba(28,26,22,.84)}
    the picture sits above the copy; it is a wide picture of the row alone, so its box is as wide and as low as the
    picture and no bottle is cut at either end. */
 @media(max-width:1100px){.sd-hero-bg:not(#_){height:min(45vw,500px)}}
+/* 29. The flagship panel's picture is a photograph on white: it sits on a white tile, so no white square shows
+   inside the dark panel (owner, 2026-12-03: no pasted-on pictures). */
+.band-flag .sd-panel-pic:not(#_){background:#fff;border:0;padding:10px}
+.band-flag .sd-panel-pic img:not(#_){max-height:300px;filter:none}

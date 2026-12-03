@@ -21,7 +21,7 @@ function reconciliation_run(?mysqli $db=null,?string $businessDate=null,bool $fo
     ['captured_intent_missing_order','critical',"SELECT COUNT(*) FROM m_payment_intents i LEFT JOIN m_orders o ON o.ref=i.order_ref WHERE i.status='captured' AND o.id IS NULL"],
     ['duplicate_compensation_capture','critical',"SELECT COUNT(*) FROM (SELECT order_ref FROM m_compensation_events WHERE event_type='product_sale' GROUP BY order_ref HAVING COUNT(*)>1) x"],
     ['expired_inventory_hold','warning',"SELECT COUNT(*) FROM m_inventory_reservations WHERE status='held' AND expires_at<NOW()"],
-    ['shipment_missing_tracking','critical',"SELECT COUNT(*) FROM m_orders WHERE status='shipped' AND (carrier='' OR tracking_number='')"],
+    ['shipment_missing_tracking','critical',"SELECT COUNT(*) FROM m_orders WHERE status IN ('shipped','out_for_delivery') AND (carrier='' OR tracking_number='')"],
     ['manual_payment_review_backlog','warning',"SELECT COUNT(*) FROM m_manual_payment_submissions WHERE status IN ('submitted','verified') AND submitted_at<DATE_SUB(NOW(),INTERVAL 24 HOUR)"],
     ['financial_action_stuck','critical',"SELECT COUNT(*) FROM m_financial_actions WHERE status='executing' AND requested_at<DATE_SUB(NOW(),INTERVAL 1 HOUR)"],
     ['payout_missing_provider_reference','critical',"SELECT COUNT(*) FROM m_compensation_payout_requests WHERE status='paid' AND provider_ref=''"],

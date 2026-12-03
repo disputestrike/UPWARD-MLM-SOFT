@@ -9,6 +9,16 @@ function orders_db(){
 }
 function order_ref(){ return 'UP-'.strtoupper(bin2hex(random_bytes(4))); }
 
+/* The stages an order moves through, in order, as staff and the customer see them:
+   Order received (paid) > Processing > Shipped > Out for delivery > Delivered. "Out for delivery" is the day the
+   courier has the parcel on the van; it can be skipped (shipped > delivered) when a carrier does not report it. */
+function order_admin_statuses(): array { return ['reserved','paid','processing','shipped','out_for_delivery','delivered','cancelled','refunded']; }
+function order_status_label(string $status): string {
+  $labels = ['paid'=>'Paid','out_for_delivery'=>'Out for delivery'];
+  $status = strtolower(trim($status));
+  return $labels[$status] ?? us_label(ucfirst(str_replace('_', ' ', $status)));
+}
+
 function order_transition_allowed($current, $next){
   $current = strtolower(trim((string)$current));
   $next = strtolower(trim((string)$next));
@@ -17,7 +27,8 @@ function order_transition_allowed($current, $next){
     'reserved'=>['cancelled'],
     'paid'=>['processing'],
     'processing'=>['shipped'],
-    'shipped'=>['delivered'],
+    'shipped'=>['out_for_delivery','delivered'],
+    'out_for_delivery'=>['delivered'],
     'delivered'=>[],
     'cancelled'=>[],
     'refunded'=>[],
@@ -30,7 +41,7 @@ function order_transition_allowed($current, $next){
 function order_fulfillment_update(mysqli $db, int $orderId, string $nextStatus, string $carrier, string $trackingNumber, string $operatorId): array {
   $nextStatus=strtolower(trim($nextStatus));
   $carrier=trim($carrier); $trackingNumber=trim($trackingNumber); $operatorId=trim($operatorId);
-  $statuses=['reserved','processing','paid','shipped','delivered','cancelled','refunded'];
+  $statuses=order_admin_statuses();
   if($orderId<=0 || !in_array($nextStatus,$statuses,true))return['ok'=>false,'message'=>'Invalid order or status.'];
   if($operatorId==='')$operatorId='legacy-admin';
   if(strlen($carrier)>60 || strlen($trackingNumber)>120 || strlen($operatorId)>110)return['ok'=>false,'message'=>'Carrier, tracking number, or operator ID is too long.'];
@@ -519,7 +530,7 @@ function inventory_apply($ref){
     mysqli_stmt_bind_param($lock, 's', $ref);
     if (!mysqli_stmt_execute($lock)) throw new RuntimeException('inventory_order_lock');
     $order = mysqli_fetch_assoc(mysqli_stmt_get_result($lock));
-    if (!$order || !in_array($order['status'], ['paid','processing','shipped','delivered'], true) || (int)$order['stock_applied'] === 1) {
+    if (!$order || !in_array($order['status'], ['paid','processing','shipped','out_for_delivery','delivered'], true) || (int)$order['stock_applied'] === 1) {
       mysqli_rollback($l);
       return false;
     }
@@ -653,4 +664,35 @@ function queue_order_confirmation($email,$name,$ref,$items,$t,$paid=true,$dedupe
   $cta  = ($paid && $receipt !== '') ? ['label'=>'Open your receipt', 'url'=>$receipt] : ['label'=>'View your order', 'url'=>$statusUrl];
   $html=email_layout($head, $body, $cta);
   return mail_enqueue($email, $name, $paid?'order_confirmation':'order_reserved', $subj, $html, $dedupe!==null ? (string)$dedupe : 'oc:'.$ref);
+}
+
+/* A Code 128 (set B) barcode as inline SVG, for the printed shipping label (m/admin/label.php): a warehouse or courier
+   scanner reads the order number or tracking number off the label. Printable ASCII only; anything else returns ''.
+   The pattern table was checked symbol by symbol against ReportLab's Code 128 table (2026-12-03). */
+function code128_widths(string $text): array
+{
+    if ($text === '' || strlen($text) > 60 || preg_match('/[^\x20-\x7E]/', $text)) return [];
+    static $patterns = ['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'];
+    $codes = [104];
+    foreach (str_split($text) as $char) $codes[] = ord($char) - 32;
+    $sum = 104;
+    foreach (array_slice($codes, 1) as $position => $value) $sum += ($position + 1) * $value;
+    $codes[] = $sum % 103;
+    $codes[] = 106;
+    $widths = [];
+    foreach ($codes as $code) foreach (str_split($patterns[$code]) as $width) $widths[] = (int)$width;
+    return $widths;
+}
+
+function code128_svg(string $text, int $height = 60): string
+{
+    $widths = code128_widths($text);
+    if (!$widths) return '';
+    $x = 10; $bars = '';   /* a quiet zone of ten modules on each side */
+    foreach ($widths as $index => $width) {
+        if ($index % 2 === 0) $bars .= '<rect x="'.$x.'" y="0" width="'.$width.'" height="'.$height.'"/>';
+        $x += $width;
+    }
+    $total = $x + 10;
+    return '<svg xmlns="http://www.w3.org/2000/svg" class="bc" viewBox="0 0 '.$total.' '.$height.'" preserveAspectRatio="none" role="img" aria-label="Barcode '.esc($text).'"><rect width="'.$total.'" height="'.$height.'" fill="#fff"/><g fill="#000">'.$bars.'</g></svg>';
 }

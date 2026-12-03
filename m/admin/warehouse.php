@@ -17,7 +17,8 @@ $scope = $role === 'stockist'
    to their own depot. Routing an order to a depot is a fulfilment or admin step (go-live audit 2026-11-12, #43). */
 $depotOnly = $role === 'stockist';
 if ($depotOnly && $scope === '') { http_response_code(403); header('Content-Type: text/plain; charset=utf-8'); exit('No depot is set for this stockist sign-in. An admin sets it in Admin > Admin users.'); }
-$actions = ['assign','pick','pack','label','ship','deliver','return','issue_pickup','redeem_pickup'];
+$actions = ['assign','pick','pack','label','ship','out','deliver','return','issue_pickup','redeem_pickup'];
+$actionNames = ['out' => 'Out for delivery'];
 $msg = '';
 $error = '';
 
@@ -81,14 +82,25 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
     <label class="field"><span>Tracking</span><input name="tracking_number"></label>
     <label class="field"><span>Pickup code</span><input name="pickup_code"></label>
     <label class="field"><span>Action</span>
-      <select name="act"><?php foreach ($actions as $a) echo '<option value="'.esc($a).'">'.esc(ucwords(str_replace('_', ' ', $a))).'</option>'; ?></select>
+      <select name="act"><?php foreach ($actions as $a) echo '<option value="'.esc($a).'">'.esc($actionNames[$a] ?? ucwords(str_replace('_', ' ', $a))).'</option>'; ?></select>
     </label>
     <button class="btn btn-teal">Record</button>
   </form>
 </div>
+<?php
+/* one click prints a label for every paid order packed or waiting for its label in this list */
+$labelRefs = [];
+foreach ($rows as $row) {
+    if (in_array((string)$row['payment_status'], ['captured', 'partially_refunded'], true) && !str_starts_with((string)$row['fulfillment_location'], 'stockist:')
+        && in_array(fulfillment_effective_stage((string)$row['fulfillment_stage'], (string)$row['status']), ['packed', 'label_created'], true)) $labelRefs[] = (string)$row['ref'];
+}
+$labelRefs = array_slice($labelRefs, 0, 50);
+if ($labelRefs): ?>
+<p style="margin:0 0 1rem"><a class="btn btn-teal" href="/m/admin/label.php?refs=<?= esc(rawurlencode(implode(',', $labelRefs))) ?>" target="_blank" rel="noopener">Print labels for <?= count($labelRefs) ?> packed order<?= count($labelRefs) === 1 ? '' : 's' ?></a></p>
+<?php endif; ?>
 <div class="adm-panel">
   <table class="adm-table">
-    <tr><th>Order</th><th>Payment</th><th>Warehouse</th><th>Stage</th><th>Shipment</th></tr>
+    <tr><th>Order</th><th>Payment</th><th>Warehouse</th><th>Stage</th><th>Shipment</th><th>Label</th></tr>
     <?php foreach ($rows as $row): $location = (string)$row['fulfillment_location']; ?>
       <tr>
         <td><a class="adm-link" href="/m/admin/orders.php?id=<?= rawurlencode($row['ref']) ?>"><?= esc($row['ref']) ?></a><br><span class="adm-muted"><?= esc($row['email']) ?></span></td>
@@ -102,6 +114,7 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
         </td>
         <td><?= a_pill(fulfillment_effective_stage((string)$row['fulfillment_stage'], (string)$row['status'])) ?></td><?php /* an order shipped or delivered from the Orders page shows as that here too */ ?>
         <td><?= esc(trim($row['carrier'].' '.$row['tracking_number'])) ?></td>
+        <td><?php if (in_array((string)$row['payment_status'], ['captured', 'partially_refunded'], true) && !str_starts_with($location, 'stockist:') && in_array((string)$row['status'], ['paid', 'processing', 'shipped', 'out_for_delivery'], true)): ?><a class="adm-link" href="/m/admin/label.php?ref=<?= rawurlencode($row['ref']) ?>" target="_blank" rel="noopener">Print</a><?php endif; ?></td>
       </tr>
     <?php endforeach; ?>
   </table>

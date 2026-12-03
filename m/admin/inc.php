@@ -239,8 +239,8 @@ function admin_operator_route_allowed($script, $role){
   $routes = [
     'viewer'=>['dashboard.php','readiness.php','operations.php'],
     'support'=>['dashboard.php','readiness.php','orders.php','returns.php','challenges.php','operations.php'],
-    'fulfilment'=>['dashboard.php','readiness.php','orders.php','order-entry.php','warehouse.php','returns.php','operations.php'],
-    'stockist'=>['dashboard.php','readiness.php','orders.php','warehouse.php','operations.php'],
+    'fulfilment'=>['dashboard.php','readiness.php','orders.php','order-entry.php','warehouse.php','label.php','returns.php','operations.php'],
+    'stockist'=>['dashboard.php','readiness.php','orders.php','warehouse.php','label.php','operations.php'],
     'finance'=>['dashboard.php','readiness.php','finance.php','financial-actions.php','manual-payments.php','manual-proof.php','returns.php','reconciliation.php','compensation.php','payouts.php','orders.php','growth.php','operations.php','scheduled-jobs.php'],
     'marketing'=>['dashboard.php','readiness.php','crm.php','challenges.php','growth.php','press.php'],
   ];
@@ -285,7 +285,7 @@ function a_pill($status){
     'rejected'=>'bad','failed'=>'bad','fail'=>'bad','cancelled'=>'bad','canceled'=>'bad','error'=>'bad','suppressed'=>'bad',
   ];
   $cls = $map[$s] ?? 'neu';
-  return '<span class="apill '.$cls.'">'.esc($status===''?'—':us_label($status)).'</span>';
+  return '<span class="apill '.$cls.'">'.esc($status===''?'—':us_label(str_replace('_', ' ', (string)$status))).'</span>';
 }
 
 /* The admin nav, grouped: section => [label => [href, active-key]]. Core pages are listed

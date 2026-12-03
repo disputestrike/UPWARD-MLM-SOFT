@@ -80,12 +80,12 @@ function manual_payment_finalize(mysqli $db, int $submissionId, string $operator
    Orders page still read "unassigned" here and could be picked, packed and shipped a second time, while its return could
    not be received (go-live audit 2026-11-12). */
 function fulfillment_effective_stage(string $stage, string $status): string {
-  $rank=['unassigned'=>0,'assigned'=>1,'picked'=>2,'packed'=>3,'label_created'=>4,'shipped'=>5,'delivered'=>6,'returned'=>7];
+  $rank=['unassigned'=>0,'assigned'=>1,'picked'=>2,'packed'=>3,'label_created'=>4,'shipped'=>5,'out_for_delivery'=>6,'delivered'=>7,'returned'=>8];
   return isset($rank[$status])&&$rank[$status]>($rank[$stage]??0)?$status:$stage;
 }
 
 function fulfillment_stage_action(mysqli $db, string $orderRef, string $action, string $operatorId, string $scope='', array $data=[]): array {
-  $map=['assign'=>['unassigned','assigned'],'pick'=>['assigned','picked'],'pack'=>['picked','packed'],'label'=>['packed','label_created'],'ship'=>['label_created','shipped'],'deliver'=>['shipped','delivered'],'return'=>['delivered','returned']];
+  $map=['assign'=>['unassigned','assigned'],'pick'=>['assigned','picked'],'pack'=>['picked','packed'],'label'=>['packed','label_created'],'ship'=>['label_created','shipped'],'out'=>['shipped','out_for_delivery'],'deliver'=>['shipped','delivered'],'return'=>['delivered','returned']];
   if(!isset($map[$action])||$operatorId==='')return['ok'=>false,'message'=>'Invalid fulfillment action.'];
   if(!$db->begin_transaction())return['ok'=>false,'message'=>'Could not start fulfillment action.'];
   try{
@@ -96,14 +96,16 @@ function fulfillment_stage_action(mysqli $db, string $orderRef, string $action, 
     $returnAfterRefund=$action==='return'&&(string)$order['payment_status']==='refunded';   /* a return can arrive after its refund */
     if($action!=='assign'&&!$returnAfterRefund&&!in_array((string)$order['payment_status'],['captured','partially_refunded'],true))throw new RuntimeException('Unpaid or fully refunded orders cannot move through fulfillment.');
     /* goods refunded while still in transit can come back without a delivery scan: a refunded return may start from shipped */
-    if($returnAfterRefund&&$current==='shipped')$from='shipped';
+    if($returnAfterRefund&&in_array($current,['shipped','out_for_delivery'],true))$from=$current;
+    /* "Out for delivery" is optional: a parcel can be marked delivered from shipped or from out for delivery */
+    if($action==='deliver'&&$current==='out_for_delivery')$from='out_for_delivery';
     if(!hash_equals($from,$current))throw new RuntimeException('Action is out of sequence. Current stage: '.$current.'.');
     $carrier=substr(trim((string)($data['carrier']??'')),0,60);$tracking=substr(trim((string)($data['tracking_number']??'')),0,120);$note=substr(trim((string)($data['note']??'')),0,500);
     if(in_array($action,['label','ship'],true)&&($carrier===''||$tracking===''))throw new RuntimeException('Carrier and tracking are required.');
     $location=$scope!==''?$scope:(string)$order['fulfillment_location'];
     $orderId=(int)$order['id'];
-    $update=$db->prepare("UPDATE m_orders SET fulfillment_location=?,fulfillment_stage=?,carrier=CASE WHEN ?<>'' THEN ? ELSE carrier END,tracking_number=CASE WHEN ?<>'' THEN ? ELSE tracking_number END,status=CASE WHEN ?='ship' THEN 'shipped' WHEN ?='deliver' THEN 'delivered' WHEN ?='return' THEN 'returned' WHEN ?='pick' AND status='paid' THEN 'processing' ELSE status END,shipped_at=CASE WHEN ?='ship' THEN COALESCE(shipped_at,NOW()) ELSE shipped_at END,row_version=row_version+1 WHERE id=?");
-    $update->bind_param('sssssssssssi',$location,$to,$carrier,$carrier,$tracking,$tracking,$action,$action,$action,$action,$action,$orderId);$update->execute();if($update->affected_rows!==1)throw new RuntimeException('Fulfillment state was not updated.');
+    $update=$db->prepare("UPDATE m_orders SET fulfillment_location=?,fulfillment_stage=?,carrier=CASE WHEN ?<>'' THEN ? ELSE carrier END,tracking_number=CASE WHEN ?<>'' THEN ? ELSE tracking_number END,status=CASE WHEN ?='ship' THEN 'shipped' WHEN ?='out' THEN 'out_for_delivery' WHEN ?='deliver' THEN 'delivered' WHEN ?='return' THEN 'returned' WHEN ?='pick' AND status='paid' THEN 'processing' ELSE status END,shipped_at=CASE WHEN ?='ship' THEN COALESCE(shipped_at,NOW()) ELSE shipped_at END,row_version=row_version+1 WHERE id=?");
+    $update->bind_param('ssssssssssssi',$location,$to,$carrier,$carrier,$tracking,$tracking,$action,$action,$action,$action,$action,$action,$orderId);$update->execute();if($update->affected_rows!==1)throw new RuntimeException('Fulfillment state was not updated.');
     if($action==='return'){$rma=$db->prepare("SELECT id FROM m_return_authorizations WHERE order_ref=? AND status='approved' ORDER BY id DESC LIMIT 1 FOR UPDATE");$rma->bind_param('s',$orderRef);$rma->execute();$rmaRow=$rma->get_result()->fetch_assoc();if(!$rmaRow)throw new RuntimeException('An independently approved RMA is required before receiving a return.');$rmaId=(int)$rmaRow['id'];$receive=$db->prepare("UPDATE m_return_authorizations SET status='received',received_by=?,received_at=NOW() WHERE id=? AND status='approved'");$receive->bind_param('si',$operatorId,$rmaId);$receive->execute();
       /* the refund came first, so the goods were left out of stock until now: they are back on the shelf (gap 11) */
       if($returnAfterRefund){$flags=$db->prepare('SELECT id,stock_applied,stock_reversed FROM m_orders WHERE id=? LIMIT 1 FOR UPDATE');$flags->bind_param('i',$orderId);$flags->execute();$stockRow=$flags->get_result()->fetch_assoc();if($stockRow&&(int)$stockRow['stock_applied']===1)inventory_restock_tx($db,$stockRow);}}
@@ -113,9 +115,9 @@ function fulfillment_stage_action(mysqli $db, string $orderRef, string $action, 
   $message='Fulfillment action recorded: '.$to.'.';
   /* Shipped or delivered: the customer is told by the same function the Orders page uses (m/inc/order_mail.php), from
      the order as saved, so the tracking number in the email is the one on the order. */
-  if(in_array($action,['ship','deliver'],true)){
+  if(in_array($action,['ship','out','deliver'],true)){
     $told=order_shipment_recorded($db,(string)$order['ref'],$to,$operatorId);
-    if(!empty($told['emailed']))$message.=$action==='ship'?' Shipping email queued.':' Delivery email queued.';
+    if(!empty($told['emailed']))$message.=['ship'=>' Shipping email queued.','out'=>' Out-for-delivery email queued.','deliver'=>' Delivery email queued.'][$action];
   }
   return['ok'=>true,'message'=>$message];
 }

@@ -177,11 +177,12 @@ $payLabels = ['paypal'=>'PayPal','paystack'=>'Paystack','bank_transfer'=>'Bank t
 /* status timeline */
 $status = strtolower(trim($order['status']));
 $cancelled = in_array($status, ['cancelled','canceled','refunded','returned'], true);   /* a returned order is closed, like a refunded one */
-$nodes = ['Placed','Processing','Shipped','Delivered'];
+$nodes = ['Order received','Processing','Shipped','Out for delivery','Delivered'];
 $idx = 0;
 if (in_array($status, ['processing','paid'], true)) $idx = 1;
 elseif ($status === 'shipped') $idx = 2;
-elseif ($status === 'delivered') $idx = 3;
+elseif ($status === 'out_for_delivery') $idx = 3;
+elseif ($status === 'delivered') $idx = 4;
 elseif ($status === 'reserved') $idx = 0;
 
 /* carrier tracking link: order_carrier_track_url() in inc/order_mail.php, shared with the shipped email and the guest status page */
@@ -206,7 +207,7 @@ require_once __DIR__.'/inc/header.php';
     <div>
       <p class="eyebrow">Order <?= esc($order['ref']) ?></p>
       <h1 style="font-family:var(--font);font-weight:500;font-size:2rem;color:var(--ink)">Order details</h1>
-      <p style="color:var(--muted)"><?= $when ? 'Placed '.esc($when) : '' ?> &middot; <?= esc(us_label(ucfirst($status))) ?></p>
+      <p style="color:var(--muted)"><?= $when ? 'Placed '.esc($when) : '' ?> &middot; <?= esc(us_label(ucfirst(str_replace('_', ' ', $status)))) ?></p>
     </div>
     <div class="ord-actions" style="display:flex;gap:.5rem;flex-wrap:wrap">
       <a class="btn btn-out" href="/m/account.php">&larr; Account</a>

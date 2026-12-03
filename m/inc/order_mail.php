@@ -153,8 +153,22 @@ function order_shipped_email(array $order): bool
     return (bool)mail_enqueue($email, $name, 'shipping', 'Your Upward order '.$ref.' has shipped', $html, 'ship:'.$ref.':'.substr(md5($tracking), 0, 6));
 }
 
+/* The parcel is with the courier for delivery today. Once per order. */
+function order_out_for_delivery_email(array $order): bool
+{
+    $email = (string)($order['email'] ?? ''); $ref = (string)($order['ref'] ?? '');
+    if ($ref === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
+    $name = trim((string)($order['name'] ?? '')); $first = $name === '' ? '' : (string)explode(' ', $name)[0];
+    $carrier = trim((string)($order['carrier'] ?? '')); $tracking = trim((string)($order['tracking_number'] ?? ''));
+    $body = '<p style="margin:0 0 14px">'.($first !== '' ? esc($first).', your' : 'Your').' Upward order <b>'.esc($ref).'</b> is out for delivery and should reach you today.</p>'
+        .'<p style="margin:0 0 14px">Please keep your phone nearby in case the driver needs to call.</p>';
+    if ($tracking !== '') $body .= '<p style="margin:0 0 14px"><b>Carrier:</b> '.esc($carrier).'<br><b>Tracking number:</b> '.esc($tracking).'</p>';
+    $html = email_layout('Out for delivery today', $body, ['label' => 'Track your order', 'url' => order_status_url($ref)]);
+    return (bool)mail_enqueue($email, $name, 'shipping', 'Your Upward order '.$ref.' is out for delivery', $html, 'ofd:'.$ref);
+}
+
 /*
- * An order was marked shipped or delivered. Every tool that can do that (the Orders status box,
+ * An order was marked shipped, out for delivery or delivered. Every tool that can do that (the Orders status box,
  * Warehouse control, the pickup counter) calls this one function once its change is saved, so the
  * customer hears the same thing whichever tool staff used:
  *  - it reads the order as saved and reports only what the row says (status, carrier, tracking
@@ -162,14 +176,14 @@ function order_shipped_email(array $order): bool
  *  - when the Orders page made the change it moves the warehouse stage to match, so the Warehouse
  *    page does not offer that order for shipping again and can receive its return;
  *  - it queues the customer email, once per order (and per tracking number for a shipment).
- * $event is 'shipped' or 'delivered'. Returns ['ok'=>bool,'emailed'=>bool]. A failed email never
+ * $event is 'shipped', 'out_for_delivery' or 'delivered'. Returns ['ok'=>bool,'emailed'=>bool]. A failed email never
  * undoes the status change.
  */
 function order_shipment_recorded(mysqli $db, string $orderRef, string $event, string $actor = ''): array
 {
     $out = ['ok' => false, 'emailed' => false];
     $event = strtolower(trim($event)); $orderRef = strtoupper(trim($orderRef));
-    if ($orderRef === '' || !in_array($event, ['shipped', 'delivered'], true)) return $out;
+    if ($orderRef === '' || !in_array($event, ['shipped', 'out_for_delivery', 'delivered'], true)) return $out;
     try {
         $stmt = $db->prepare('SELECT id,ref,email,name,status,carrier,tracking_number,fulfillment_location,fulfillment_stage FROM m_orders WHERE ref=? LIMIT 1');
         if (!$stmt) return $out;
@@ -181,7 +195,8 @@ function order_shipment_recorded(mysqli $db, string $orderRef, string $event, st
 
         $stage = (string)$order['fulfillment_stage'];
         $earlier = ['', 'unassigned', 'assigned', 'picked', 'packed', 'label_created'];
-        if ($event === 'delivered') $earlier[] = 'shipped';
+        if ($event !== 'shipped') $earlier[] = 'shipped';
+        if ($event === 'delivered') $earlier[] = 'out_for_delivery';
         if (in_array($stage, $earlier, true)) {
             $orderId = (int)$order['id'];
             $sync = $db->prepare('UPDATE m_orders SET fulfillment_stage=?,row_version=row_version+1 WHERE id=? AND status=? AND fulfillment_stage=?');
@@ -191,7 +206,7 @@ function order_shipment_recorded(mysqli $db, string $orderRef, string $event, st
                     $audit = $db->prepare('INSERT INTO m_fulfillment_actions (action_ref,order_ref,warehouse_scope,action_type,from_stage,to_stage,carrier,tracking_number,note,actor_id) VALUES (?,?,?,?,?,?,?,?,?,?)');
                     if ($audit) {
                         $actionRef = 'WH-'.strtoupper(bin2hex(random_bytes(8)));
-                        $savedRef = (string)$order['ref']; $scope = (string)$order['fulfillment_location']; $type = $event === 'shipped' ? 'ship' : 'deliver';
+                        $savedRef = (string)$order['ref']; $scope = (string)$order['fulfillment_location']; $type = ['shipped' => 'ship', 'out_for_delivery' => 'out', 'delivered' => 'deliver'][$event];
                         $from = $stage === '' ? 'unassigned' : $stage; $carrier = (string)$order['carrier']; $tracking = (string)$order['tracking_number'];
                         $note = 'Marked '.$event.' on the Orders page'; $who = substr($actor !== '' ? $actor : 'legacy-admin', 0, 110);
                         $audit->bind_param('ssssssssss', $actionRef, $savedRef, $scope, $type, $from, $event, $carrier, $tracking, $note, $who);
@@ -201,9 +216,9 @@ function order_shipment_recorded(mysqli $db, string $orderRef, string $event, st
             }
         }
 
-        $out['emailed'] = $event === 'shipped'
-            ? order_shipped_email($order)
-            : (function_exists('notify_order_delivered') && notify_order_delivered($db, (string)$order['ref']));
+        if ($event === 'shipped') $out['emailed'] = order_shipped_email($order);
+        elseif ($event === 'out_for_delivery') $out['emailed'] = order_out_for_delivery_email($order);
+        else $out['emailed'] = function_exists('notify_order_delivered') && notify_order_delivered($db, (string)$order['ref']);
     } catch (Throwable $error) {
         error_log('order_shipment_recorded '.$orderRef.' '.$event.': '.$error->getMessage());
     }

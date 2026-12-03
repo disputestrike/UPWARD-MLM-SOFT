@@ -493,7 +493,7 @@ function customer_sponsor_for(string $email, string $userId = ''): ?string
         if ($row['locked_at'] === null && ($db = db())) {
             /* A paid order credited to the owner locks the ownership, even one finalised
                outside this request (a payment webhook or an operator applying a payment). */
-            $stmt = $db->prepare("SELECT ref FROM m_orders WHERE LOWER(email)=? AND compensation_sponsor_id=? AND (payment_status IN ('captured','paid') OR status IN ('paid','processing','shipped','delivered')) ORDER BY id LIMIT 1");
+            $stmt = $db->prepare("SELECT ref FROM m_orders WHERE LOWER(email)=? AND compensation_sponsor_id=? AND (payment_status IN ('captured','paid') OR status IN ('paid','processing','shipped','out_for_delivery','delivered')) ORDER BY id LIMIT 1");
             if ($stmt) {
                 $owner = (string)$row['email'];
                 $stmt->bind_param('ss', $owner, $sponsor);

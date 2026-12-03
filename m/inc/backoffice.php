@@ -91,7 +91,7 @@ function backoffice_rank_name(int $rank, ?array $ladder = null): string
 /* An order or account status in plain words. */
 function backoffice_status_label(string $status): string
 {
-    $labels = ['reserved' => 'Waiting for payment', 'paid' => 'Paid', 'processing' => 'Being packed', 'shipped' => 'Shipped', 'delivered' => 'Delivered',
+    $labels = ['reserved' => 'Waiting for payment', 'paid' => 'Paid', 'processing' => 'Being packed', 'shipped' => 'Shipped', 'out_for_delivery' => 'Out for delivery', 'delivered' => 'Delivered',
         'cancelled' => 'Canceled', 'canceled' => 'Canceled', 'refunded' => 'Refunded', 'captured' => 'Paid', 'unpaid' => 'Not paid',
         'partially_refunded' => 'Part refunded', 'posted' => 'Posted', 'closed' => 'Closed', 'approved' => 'Approved', 'held' => 'Held',
         'available' => 'Available', 'reversed' => 'Reversed', 'active' => 'Active', 'inactive' => 'Inactive', 'terminated' => 'Ended',
@@ -102,7 +102,7 @@ function backoffice_status_label(string $status): string
 function backoffice_pill_class(string $status): string
 {
     $status = strtolower($status);
-    if (in_array($status, ['paid', 'captured', 'delivered', 'shipped', 'posted', 'closed', 'active', 'approved', 'available', 'verified'], true)) return 'ok';
+    if (in_array($status, ['paid', 'captured', 'delivered', 'shipped', 'out_for_delivery', 'posted', 'closed', 'active', 'approved', 'available', 'verified'], true)) return 'ok';
     if (in_array($status, ['cancelled', 'canceled', 'refunded', 'reversed', 'rejected', 'terminated', 'inactive', 'no_order'], true)) return 'bad';
     return 'warn';
 }
@@ -746,7 +746,7 @@ function backoffice_customers(mysqli $db, string $me, int $page = 1, int $perPag
     $from = " FROM (SELECT email FROM m_customer_sponsors WHERE sponsor_member_id=? UNION SELECT LOWER(email) email FROM m_orders WHERE compensation_sponsor_id=? AND email<>'') c
         LEFT JOIN m_customer_sponsors cs ON cs.email=c.email
         LEFT JOIN (SELECT LOWER(email) email,COUNT(*) orders,
-              SUM(CASE WHEN payment_status IN ('captured','partially_refunded') OR status IN ('paid','processing','shipped','delivered') THEN commissionable_bv ELSE 0 END) pv,
+              SUM(CASE WHEN payment_status IN ('captured','partially_refunded') OR status IN ('paid','processing','shipped','out_for_delivery','delivered') THEN commissionable_bv ELSE 0 END) pv,
               MAX(created_at) last_order_at,SUBSTRING_INDEX(GROUP_CONCAT(name ORDER BY id DESC SEPARATOR '\\n'),'\\n',1) name
             FROM m_orders WHERE compensation_sponsor_id=? GROUP BY LOWER(email)) o ON o.email=c.email";
     $total = (int)(bo_value($db, 'SELECT COUNT(*)'.$from, 'sss', [$me, $me, $me]) ?? 0);
@@ -896,7 +896,7 @@ function backoffice_order_is_paid(?array $order): bool
 {
     if (!$order) return false;
     return in_array((string)$order['payment_status'], ['captured', 'partially_refunded', 'refunded'], true)
-        || in_array((string)$order['status'], ['paid', 'processing', 'shipped', 'delivered'], true);
+        || in_array((string)$order['status'], ['paid', 'processing', 'shipped', 'out_for_delivery', 'delivered'], true);
 }
 
 function backoffice_order_is_open(?array $order): bool

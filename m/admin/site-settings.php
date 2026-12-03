@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $company = [];
-foreach (['legal_name','address','support_email','phone','whatsapp','statement','instagram','facebook','tiktok','youtube','x','pinterest','linkedin'] as $key) $company[$key] = $posted !== null ? trim((string)($posted[$key] ?? '')) : company_setting($key);
+foreach (['legal_name','address','support_email','phone','whatsapp','ship_from_ng','ship_phone_ng','statement','instagram','facebook','tiktok','youtube','x','pinterest','linkedin'] as $key) $company[$key] = $posted !== null ? trim((string)($posted[$key] ?? '')) : company_setting($key);
 if ($posted !== null) {
   $links = [];
   foreach ((array)($posted['footer_label'] ?? []) as $i => $label) $links[] = ['label'=>(string)$label, 'url'=>(string)(((array)($posted['footer_url'] ?? []))[$i] ?? '')];
@@ -53,6 +53,8 @@ if ($errors) echo '<div class="auth-alert">'.implode('<br>', array_map('esc', $e
     <div class="field-row">
       <label class="field"><span>Address</span><input type="text" name="address" maxlength="255" value="<?= esc($company['address']) ?>"></label>
       <label class="field"><span>Phone (optional; hidden when blank)</span><input type="text" name="phone" maxlength="40" value="<?= esc($company['phone']) ?>"></label>
+      <label class="field"><span>Ship-from address on Nigerian shipping labels (blank uses the address above)</span><input type="text" name="ship_from_ng" maxlength="255" value="<?= esc($company['ship_from_ng']) ?>"></label>
+      <label class="field"><span>Ship-from phone on Nigerian shipping labels</span><input type="text" name="ship_phone_ng" maxlength="40" value="<?= esc($company['ship_phone_ng']) ?>"></label>
     </div>
   </div>
 

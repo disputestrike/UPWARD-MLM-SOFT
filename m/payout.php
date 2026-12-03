@@ -42,6 +42,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pp = strtolower(trim($_POST['paypal_email'] ?? ''));
     $amt = round((float)($_POST['amount'] ?? 0), 2);
     if (!filter_var($pp, FILTER_VALIDATE_EMAIL)) { $err = 'Enter the PayPal email to send your cash to.'; }
+    /* cash goes to the account's own email, or to another address only once that address is verified (security review 2026-12-03) */
+    elseif (!partner_payout_destination_ok($email, $pp)) { $__support = trim((string)company_setting('support_email')); $err = 'We send cash-outs to your account email, '.$email.'. A different PayPal address can be used only after it has been verified with us.'.($__support !== '' ? ' To set one up, write to '.$__support.'.' : ''); }
     elseif ($amt < $MIN) { $err = 'Minimum cash-out is '.money($MIN).'.'; }
     elseif ($amt > $available) { $err = 'That is more than your available balance ('.money($available).').'; }
     else {

@@ -311,12 +311,46 @@ function commission_reverse($orderRef){
   }
 }
 
+/* Where referral cash may be sent (security review 2026-12-03): the account's own email, or another PayPal address only
+   once its owner has opened our verification link for it (customer_email_verified() in inc/auth.php). An address that
+   was only typed into the form is refused, so a session someone else is using cannot send the balance to a stranger. */
+function partner_payout_destination_ok($accountEmail, $paypalEmail): bool {
+  $accountEmail = strtolower(trim((string)$accountEmail));
+  $paypalEmail = strtolower(trim((string)$paypalEmail));
+  if (!filter_var($paypalEmail, FILTER_VALIDATE_EMAIL)) return false;
+  if ($accountEmail !== '' && hash_equals($accountEmail, $paypalEmail)) return true;
+  require_once __DIR__.'/auth.php';
+  return customer_email_verified($paypalEmail);
+}
+
+/* Every cash-out request is told to the account's own email, whatever PayPal address it names, so its owner hears about
+   a request they did not make while two operators still have to approve it. Queued after the request is saved; a mail
+   problem never undoes the request. */
+function partner_payout_request_notice($accountEmail, $requestRef, $amount, $currency, $paypalEmail): bool {
+  try {
+    require_once __DIR__.'/mailer.php';
+    $to = email_normalize($accountEmail);
+    if ($to === '' || (string)$requestRef === '') return false;
+    $shown = $currency === 'USD' ? money($amount) : $currency.' '.number_format((float)$amount, 2);
+    $support = function_exists('company_setting') ? trim((string)company_setting('support_email')) : '';
+    $body = '<p style="margin:0 0 14px">We received a request to cash out <b>'.esc($shown).'</b> from your Upward referral balance to the PayPal account <b>'.esc((string)$paypalEmail).'</b>.</p>'
+      .'<p style="margin:0 0 14px">If you made this request, there is nothing to do. Two people on our team check every cash-out before it is sent.</p>'
+      .'<p style="margin:0 0 14px">If you did not make it, change your password now and '.($support !== '' ? 'write to '.esc($support) : 'contact us').' before it is paid.</p>';
+    $html = email_layout('Cash-out request received', $body, ['label' => 'See your cash-outs', 'url' => app_url().'/m/payout.php']);
+    return (bool)mail_enqueue($to, '', 'payout', 'Your Upward cash-out request', $html, 'payout-request:'.$requestRef);
+  } catch (Throwable $error) {
+    error_log('payout request notice failed: '.$error->getMessage());
+    return false;
+  }
+}
+
 function partner_payout_request($userId, $email, $paypalEmail, $amount){
   $profile = partner_profile_for_user($userId);
   $db = commission_db();
   $amount = round((float)$amount, 2);
   $paypalEmail = strtolower(trim((string)$paypalEmail));
   if (!$profile || !$db || $amount <= 0 || !filter_var($paypalEmail, FILTER_VALIDATE_EMAIL)) return null;
+  if (!partner_payout_destination_ok((string)$email, $paypalEmail)) return null;
   if (!mysqli_begin_transaction($db)) return null;
   try {
     $profileId = (int)$profile['id'];
@@ -362,6 +396,7 @@ function partner_payout_request($userId, $email, $paypalEmail, $amount){
       throw new RuntimeException('payout_balance_update_failed');
     }
     if (!mysqli_commit($db)) throw new RuntimeException('payout_request_commit_failed');
+    partner_payout_request_notice($email, $requestRef, $amount, $currency, $paypalEmail);
     return [
       'id'=>$requestId,
       'request_ref'=>$requestRef,

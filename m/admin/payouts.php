@@ -47,7 +47,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
 }
 
-$rows = a_rows("SELECT p.*,b.available,b.reserved
+/* last_paid_email: where this partner's most recent paid cash-out made before this one went. A request to a different
+   address is flagged in the Destination column (security review 2026-12-03). */
+$rows = a_rows("SELECT p.*,b.available,b.reserved,
+    (SELECT q.paypal_email FROM m_payout_requests q
+      WHERE q.status='paid' AND q.id<p.id
+        AND (q.partner_profile_id=p.partner_profile_id OR (p.partner_profile_id IS NULL AND q.user_id=p.user_id))
+      ORDER BY q.paid_at DESC,q.id DESC LIMIT 1) AS last_paid_email
   FROM m_payout_requests p
   LEFT JOIN m_partner_balances b ON b.partner_profile_id=p.partner_profile_id
   ORDER BY FIELD(p.status,'requested','approved','paid','rejected'),p.id DESC LIMIT 200");
@@ -67,7 +73,12 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
       <tr>
         <td><?= esc($row['request_ref'] ?: '#'.$row['id']) ?><br><span class="adm-muted"><?= esc($row['created_at']) ?></span></td>
         <td><?= esc($row['user_id']) ?><br><span class="adm-muted">available <?= money($row['available'] ?? 0) ?> · reserved <?= money($row['reserved'] ?? 0) ?></span></td>
-        <td><?= esc($row['paypal_email']) ?></td>
+        <td><?= esc($row['paypal_email']) ?>
+          <?php $lastPaid = strtolower(trim((string)($row['last_paid_email'] ?? ''))); if ($lastPaid !== '' && $lastPaid !== strtolower(trim((string)$row['paypal_email']))): ?>
+            <br><span class="apill bad" data-q="payout-new-destination">New PayPal address</span>
+            <br><span class="adm-muted">Last paid to <?= esc($lastPaid) ?>. Confirm with the partner before paying.</span>
+          <?php endif; ?>
+        </td>
         <td class="r"><b><?= esc($row['currency']).' '.number_format((float)$row['amount'], 2) ?></b></td>
         <td><?= a_pill($row['status']) ?>
           <?php if ($row['approved_by'] !== ''): ?><br><span class="adm-muted">approved by <?= esc($row['approved_by']) ?></span><?php endif; ?>

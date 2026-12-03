@@ -153,6 +153,9 @@ $payoutSource = commission_record([
     'referrer_id' => $application['partner_ref'],
     'subtotal' => 100.00,
 ], true);
+/* a PayPal address other than the account email must be a verified one (security review 2026-12-03) */
+mysqli_query($db, "DELETE FROM m_email_verify WHERE email='partner-paypal@example.test'");
+mysqli_query($db, "INSERT INTO m_email_verify (email,token,verified,created_at,verified_at) VALUES ('partner-paypal@example.test','',1,NOW(),NOW())");
 $payout = partner_payout_request('user-partner-1', 'partner@example.test', 'partner-paypal@example.test', 10.00);
 integration_check(
     'payout request atomically moves available funds into reserve',
@@ -185,6 +188,8 @@ integration_check(
         - (float)scalar($db, "SELECT COALESCE(SUM(available+reserved),0) FROM m_partner_balances")
     ) < 0.001
 );
+
+mysqli_query($db, "DELETE FROM m_email_verify WHERE email='partner-paypal@example.test'");
 
 echo $failures === 0 ? "\nLIFECYCLE/PARTNER INTEGRATION PASS\n" : "\n{$failures} LIFECYCLE/PARTNER FAILURE(S)\n";
 exit($failures === 0 ? 0 : 1);

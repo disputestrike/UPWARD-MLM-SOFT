@@ -57,8 +57,8 @@ $updated = learn_updated($art['slug']);
 $ld = ['@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $art['title'], 'description' => $art['summary'], 'author' => ['@type' => 'Organization', 'name' => 'Upward'], 'publisher' => ['@type' => 'Organization', 'name' => 'Upward'], 'dateModified' => date('c', $updated), 'datePublished' => date('c', $updated), 'mainEntityOfPage' => canonical_base_url().learn_url($art['slug'])];
 if ($faq) $ldFaq = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(static fn($q) => ['@type' => 'Question', 'name' => $q['q'], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $q['a']]], $faq)];
 ?>
-<script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script>
-<?php if (!empty($ldFaq)): ?><script type="application/ld+json"><?= json_encode($ldFaq, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script><?php endif; ?>
+<script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+<?php if (!empty($ldFaq)): ?><script type="application/ld+json"><?= json_encode($ldFaq, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script><?php endif; ?>
 <?= breadcrumb_ld(['Home' => '/m/index.php', 'Learn' => '/m/learn.php', $art['title'] => learn_url($art['slug'])]) ?>
 
 <div class="pagehead learn-head"><div class="wrap"><div>

@@ -55,7 +55,7 @@ if ($post) {
   if ($hero !== '' && strncmp($hero, 'data:', 5) !== 0) $ld['image'] = (strpos($hero, 'http') === 0 ? '' : $base).$hero;
   require_once __DIR__.'/inc/header.php';
   ?>
-<script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script>
+<script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?= breadcrumb_ld(['Home' => '/m/index.php', 'Blog' => '/m/blog.php', (string)$post['title'] => '/m/blog.php?post='.rawurlencode((string)$post['slug'])]) ?>
 <div class="pagehead post-head"><div class="wrap"><div>
   <div class="crumb"><a href="/m/index.php">Home</a> / <a href="/m/blog.php">Blog</a><?= $catLabel !== '' ? ' / <a href="/m/blog.php?category='.esc($cat).'">'.esc($catLabel).'</a>' : '' ?></div>

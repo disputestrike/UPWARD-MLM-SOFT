@@ -155,14 +155,40 @@ function request_is_https(){
 /* The visitor's address. Behind a proxy (Railway: TRUST_PROXY_HEADERS=1) the proxy APPENDS the real client to
    whatever X-Forwarded-For the client itself sent, so the trustworthy address is the LAST one, never the first.
    Behind Cloudflare set TRUST_PROXY_HEADERS=cloudflare and the CF-Connecting-IP header is used. */
+/* Is $ip inside the CIDR block $cidr (IPv4 or IPv6)? */
+function ip_in_cidr(string $ip, string $cidr): bool {
+  [$net, $bits] = array_pad(explode('/', $cidr, 2), 2, '');
+  $a = @inet_pton($ip); $b = @inet_pton($net);
+  if ($a === false || $b === false || strlen($a) !== strlen($b)) return false;
+  $bits = $bits === '' ? strlen($a) * 8 : (int)$bits;
+  $bytes = intdiv($bits, 8); $rest = $bits % 8;
+  if (strncmp($a, $b, $bytes) !== 0) return false;
+  if ($rest === 0) return true;
+  $mask = (0xFF << (8 - $rest)) & 0xFF;
+  return (ord($a[$bytes]) & $mask) === (ord($b[$bytes]) & $mask);
+}
+/* Cloudflare's published edge ranges (cloudflare.com/ips). CF-Connecting-IP is believed only from these, so a request
+   sent straight to the origin cannot choose its own address and slip past every rate limit (security review 2026-12-03). */
+function cloudflare_edge_ip(string $ip): bool {
+  static $ranges = ['173.245.48.0/20','103.21.244.0/22','103.22.200.0/22','103.31.4.0/22','141.101.64.0/18','108.162.192.0/18',
+    '190.93.240.0/20','188.114.96.0/20','197.234.240.0/22','198.41.128.0/17','162.158.0.0/15','104.16.0.0/13','104.24.0.0/14',
+    '172.64.0.0/13','131.0.72.0/22','2400:cb00::/32','2606:4700::/32','2803:f800::/32','2405:b500::/32','2405:8100::/32',
+    '2a06:98c0::/29','2c0f:f248::/32'];
+  foreach ($ranges as $cidr) if (ip_in_cidr($ip, $cidr)) return true;
+  return false;
+}
 function client_ip(){
   $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
   $trust = strtolower(trim((string)(getenv('TRUST_PROXY_HEADERS') ?: '')));
   if ($trust !== '' && $trust !== '0') {
-    $forwarded = $trust === 'cloudflare' ? (string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? '') : '';
-    if ($forwarded === '') {
-      $xff = (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
-      if ($xff !== '') { $parts = array_map('trim', explode(',', $xff)); $forwarded = (string)end($parts); }
+    /* the hop that connected to us: the last address the platform's proxy appended, or the socket itself */
+    $hop = $ip;
+    $xff = (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
+    if ($xff !== '') { $parts = array_map('trim', explode(',', $xff)); $hop = (string)end($parts); }
+    $forwarded = $hop;
+    if ($trust === 'cloudflare') {
+      $cf = trim((string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
+      if ($cf !== '' && filter_var($hop, FILTER_VALIDATE_IP) && cloudflare_edge_ip($hop)) $forwarded = $cf;
     }
     if (filter_var($forwarded, FILTER_VALIDATE_IP)) $ip = $forwarded;
   }

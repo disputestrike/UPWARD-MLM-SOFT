@@ -1662,17 +1662,10 @@ function earnings_ledger_tx(mysqli $db, string $entryRef, string $participantId,
 }
 
 /* Hold the quoted points for an order that the remainder method will settle later. */
-function earnings_reserve_tx(mysqli $db, string $orderRef, array $quote, string $currency): void {
-  $participant = (string)($quote['participant_id'] ?? '');
-  $points = round((float)($quote['apply_points'] ?? 0), 2);
-  $local = round((float)($quote['apply_local'] ?? 0), 2);
-  $rate = (float)($quote['commission_rate'] ?? 0);
-  $personRef = substr((string)($quote['person_ref'] ?? ''), 0, 40);
-  if ($participant === '' || $points <= 0 || $local <= 0 || $rate <= 0 || strtoupper((string)($quote['currency'] ?? '')) !== strtoupper($currency)) {
-    throw new RuntimeException('earnings_quote_invalid');
-  }
-  /* the quote may be older than a refund: spend only what is still covered, checked under the balance row's lock so two
-     reservations at the same moment cannot both pass */
+/* The quote may be older than a refund: spend only what is still covered, checked under the balance row's lock (inside
+   the caller's transaction) so two spends at the same moment cannot both pass. Used by every way earnings are spent:
+   part of an order (earnings_reserve_tx) and a whole order (earnings_pay_order_in_full) (security review 2026-12-03). */
+function earnings_assert_covered_tx(mysqli $db, string $participant, float $points): void {
   $lock = mysqli_prepare($db, 'SELECT available FROM m_compensation_balances WHERE participant_id=? LIMIT 1 FOR UPDATE');
   if (!$lock) throw new RuntimeException('earnings_balance_lock_failed');
   mysqli_stmt_bind_param($lock, 's', $participant);
@@ -1683,6 +1676,18 @@ function earnings_reserve_tx(mysqli $db, string $orderRef, array $quote, string 
     - (function_exists('compensation_open_clawbacks') ? compensation_open_clawbacks($db, $participant) : 0.0)
     - (function_exists('compensation_pending_refund_exposure') ? compensation_pending_refund_exposure($db, $participant) : 0.0);
   if ($points > $covered + 0.0001) throw new RuntimeException('earnings_quote_stale');
+}
+
+function earnings_reserve_tx(mysqli $db, string $orderRef, array $quote, string $currency): void {
+  $participant = (string)($quote['participant_id'] ?? '');
+  $points = round((float)($quote['apply_points'] ?? 0), 2);
+  $local = round((float)($quote['apply_local'] ?? 0), 2);
+  $rate = (float)($quote['commission_rate'] ?? 0);
+  $personRef = substr((string)($quote['person_ref'] ?? ''), 0, 40);
+  if ($participant === '' || $points <= 0 || $local <= 0 || $rate <= 0 || strtoupper((string)($quote['currency'] ?? '')) !== strtoupper($currency)) {
+    throw new RuntimeException('earnings_quote_invalid');
+  }
+  earnings_assert_covered_tx($db, $participant, $points);
   $entryRef = compensation_ref('LEDGER', 'EARNPAY', $orderRef, 'reserved');
   earnings_ledger_tx($db, $entryRef, $participant, 'earnings_checkout_reserved', $points, -$points, $points, 0.0, 0.0, 'member:'.$participant, $orderRef);
   $insert = mysqli_prepare($db, "INSERT INTO m_earnings_payments (order_ref,participant_id,person_ref,points,commission_rate,local_amount,currency,status) VALUES (?,?,?,?,?,?,?,'reserved')");
@@ -1782,6 +1787,7 @@ function earnings_pay_order_in_full(array $totals, array $customer, array $quote
       if (!mysqli_stmt_execute($decrement) || mysqli_stmt_affected_rows($decrement) !== 1) throw new RuntimeException('inventory_unavailable');
       if (function_exists('stock_movement_log_tx')) stock_movement_log_tx($db, (int)$productId, -$qty, 'sale', 'system:earnings', $orderRef);
     }
+    earnings_assert_covered_tx($db, $participant, $points);
     $entryRef = compensation_ref('LEDGER', 'EARNPAY', $orderRef, 'applied');
     earnings_ledger_tx($db, $entryRef, $participant, 'earnings_checkout_applied', $points, -$points, 0.0, -$points, $points, 'member:'.$participant, $orderRef);
     $rate = (float)$quote['commission_rate'];

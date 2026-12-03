@@ -97,6 +97,9 @@ function content_render(string $html): string
         $html = (string)preg_replace('~<p>\s*(\{\{/?program_only\}\})\s*</p>~', '$1', $html);   /* a marker saved in a paragraph of its own */
         $html = (string)preg_replace_callback('~\{\{program_only\}\}\n?(.*?)\{\{/program_only\}\}\n?~s',
             static fn(array $m): string => $shown ? $m[1] : '', $html);
+        /* removing a marker can cut an attribute in two (a marker hidden in a title, say): what is left is cleaned
+           again with the same rules as on save, so it can never become markup that runs (security review 2026-12-03) */
+        $html = content_sanitize_html($html);
     }
     return strtr($html, content_placeholders());
 }
@@ -221,7 +224,8 @@ function content_sanitize_attributes(string $tag, DOMElement $element): ?string
     $kept = [];
     foreach (content_allowed_tags()[$tag] as $name) {
         if (!$element->hasAttribute($name)) continue;
-        $value = trim($element->getAttribute($name));
+        /* a program marker belongs in text only: inside an attribute it could cut the attribute when the page renders */
+        $value = trim(str_replace(['{{program_only}}', '{{/program_only}}'], '', $element->getAttribute($name)));
         switch ($name) {
             case 'href': $value = content_url_allowed($value, false); break;
             case 'src': $value = content_url_allowed($value, true); break;

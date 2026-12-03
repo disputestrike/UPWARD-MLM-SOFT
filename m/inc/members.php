@@ -331,6 +331,14 @@ function member_profile_save(mysqli $db, string $memberId, array $input, string 
         $db->rollback();
         return [false, $e->getMessage()];
     }
+    /* the old address is told its account email changed, so a change the partner did not ask for is noticed at once */
+    $oldEmail = strtolower(trim((string)$member['canonical_email']));
+    if (isset($changes['canonical_email']) && filter_var($oldEmail, FILTER_VALIDATE_EMAIL) && function_exists('mail_enqueue') && function_exists('email_layout')) {
+        $support = function_exists('company_setting') ? trim((string)company_setting('support_email')) : '';
+        $body = '<p>The email on Upward Brand Partner account <b>'.esc($memberId).'</b> was changed by our team. Sign-in links now go to the new address.</p>'
+            .'<p>If you did not ask for this, reply to this email'.($support !== '' ? ' or write to '.esc($support) : '').' straight away and we will put it back.</p>';
+        @mail_enqueue($oldEmail, (string)$member['display_name'], 'business_claim', 'The email on your Upward account was changed', email_layout('The email on your Upward account was changed', $body, null), 'member-email-changed:'.$memberId.':'.hash('sha256', $oldEmail.'>'.$email));
+    }
     return [true, 'Profile saved ('.count($changes).' field'.(count($changes) === 1 ? '' : 's').' changed).'];
 }
 

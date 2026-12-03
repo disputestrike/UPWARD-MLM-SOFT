@@ -222,6 +222,7 @@ if ($post) {
         'bank_account_missing'=>'Bank transfer is not available for this country yet. Choose another way to pay.',
         'bank_transfer_country_unsupported'=>'Bank transfer is not available for this country. Choose another way to pay.',
         'earnings_balance_insufficient'=>'Your earnings balance changed. Review the amount and try again.',
+        'earnings_quote_stale'=>'Your earnings balance changed. Review the amount and try again.',
         'too_many_open_reservations'=>'You already have two bank-transfer orders waiting for payment.'.$__payOne.$__lapse,
         'too_many_open_reservations_phone'=>'Two bank-transfer orders with this phone number are already waiting for payment.'.$__payOne.$__lapse,
         'too_many_open_reservations_network'=>'Two bank-transfer orders placed from this internet connection are already waiting for payment.'.$__payOne.$__lapse,

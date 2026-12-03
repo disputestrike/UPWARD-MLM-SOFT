@@ -3,6 +3,14 @@
    Set GA4_ID and/or META_PIXEL_ID in the environment (Railway) to activate. */
 $GA4 = getenv('GA4_ID'); $PIXEL = getenv('META_PIXEL_ID');
 $consent = (($_COOKIE['upw_consent'] ?? '') === 'accepted');   /* GDPR/CCPA: load analytics/ads only after opt-in */
+/* Google and Meta record the full page address. A page whose address carries a one-time token or a signed link (password
+   reset, account setup, email check, pay and proof links, unsubscribe, receipts) never loads them, so the token can never
+   end up in an analytics report (security review 2026-12-03). The thank-you page keeps them: its address holds only the
+   order number, and the purchase is what the ads are measured on. */
+$__self = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+$__secretUrl = !empty($NO_ANALYTICS) || isset($_GET['t']) || isset($_GET['token'])
+    || in_array($__self, ['reset.php', 'business-claim.php', 'verify.php', 'business-pay.php', 'payment-proof.php', 'order.php', 'unsub.php', 'unsubscribe.php', 'invoice.php', 'receipt.php'], true);
+if ($__secretUrl) { $GA4 = ''; $PIXEL = ''; }
 if ($GA4 && $consent): ?>
 <script async src="https://www.googletagmanager.com/gtag/js?id=<?= esc($GA4) ?>"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','<?= esc($GA4) ?>');</script>

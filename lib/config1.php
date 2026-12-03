@@ -7,8 +7,8 @@ error_reporting(E_ERROR | E_WARNING | E_PARSE);
 @ini_set('error_reporting',1);
 define('HOSTNAME','localhost');
 
-define('DB_USERNAME','max233starlight_max');
-define('DB_PASSWORD','e7In}]9?mHg5');
+define('DB_USERNAME','REMOVED-rotate-this-credential');
+define('DB_PASSWORD','REMOVED-rotate-this-credential');
 define('DB_DATABASE','max233starlight_db');
 
 define('WEBSITE','Upward Biotechnology International');

@@ -41,7 +41,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $fields = ['display_name', 'canonical_email', 'phone', 'date_of_birth', 'address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country_code', 'nominee_name', 'nominee_relationship'];
         $input = [];
         foreach ($fields as $field) $input[$field] = (string)($_POST[$field] ?? '');
-        members_flash(member_profile_save($db, $memberId, $input, $operator, $reason));
+        /* the email is the key to the account (the set-password link goes there): only the admin role changes it, never
+           support alone (security review 2026-12-03) */
+        if (!members_can([]) && strtolower(trim($input['canonical_email'])) !== strtolower((string)$member['canonical_email'])) {
+            members_flash([false, 'Only the admin role can change the email of a Brand Partner. Nothing was saved.']);
+        } else {
+            members_flash(member_profile_save($db, $memberId, $input, $operator, $reason));
+        }
     } elseif ($act === 'status') {
         $to = (string)($_POST['to_status'] ?? '');
         if ($to === 'terminated' || (string)$member['status'] === 'terminated') {

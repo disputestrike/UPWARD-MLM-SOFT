@@ -84,7 +84,7 @@ if (strpos($img, 'data:') !== 0) $__ld['image'] = (strpos($img, 'http') === 0 ? 
 $__sum = function_exists('reviews_summary') ? reviews_summary($p['product_id']) : null;
 if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'=>(string)$__sum['avg'],'reviewCount'=>(string)$__sum['count']];
 ?>
-<script type="application/ld+json"><?= json_encode($__ld, JSON_UNESCAPED_SLASHES) ?></script>
+<script type="application/ld+json"><?= json_encode($__ld, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?= breadcrumb_ld(['Home' => '/m/index.php', 'Shop' => '/m/shop.php'] + (isset($GOAL_LABELS[product_goal($p)]) ? [$GOAL_LABELS[product_goal($p)] => '/m/shop.php?goal='.product_goal($p)] : []) + [(string)$p['product_name'] => '/m/product.php?id='.(int)$p['product_id']]) ?>
 <section class="v2-product-detail"><div class="wrap">
   <?php $__goal = product_goal($p); ?>

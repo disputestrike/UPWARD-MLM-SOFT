@@ -663,10 +663,10 @@ $mail->Port = 587;
 $mail->SMTPAuth = true;
 
 //Username to use for SMTP authentication
-$mail->Username = "jeera.update1@maxtratechnologies.in";
+$mail->Username = "REMOVED-rotate-this-credential";
 
 //Password to use for SMTP authentication
-$mail->Password = "b2E3NWZvdTFqZmcw";
+$mail->Password = "REMOVED-rotate-this-credential";
 
 $mail->SMTPSecure = 'tls';
 

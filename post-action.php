@@ -935,10 +935,10 @@ if($panno!='')
                     $mail->SMTPAuth = true;
                     
                     //Username to use for SMTP authentication
-                       $mail->Username = "upwardint.com";
+                       $mail->Username = "REMOVED-rotate-this-credential";
                     
                     //Password to use for SMTP authentication
-                     $mail->Password = "11wVnZwNtm8K5esU";
+                     $mail->Password = "REMOVED-rotate-this-credential";
                     
                     $mail->SMTPSecure = 'tls';
                     
@@ -1545,10 +1545,10 @@ if($unamecheck>0)
                     $mail->SMTPAuth = true;
                     
                     //Username to use for SMTP authentication
-                       $mail->Username = "upwardint.com";
+                       $mail->Username = "REMOVED-rotate-this-credential";
                     
                     //Password to use for SMTP authentication
-                     $mail->Password = "11wVnZwNtm8K5esU";
+                     $mail->Password = "REMOVED-rotate-this-credential";
                     
                     $mail->SMTPSecure = 'tls';
                     
@@ -2065,10 +2065,10 @@ if($unamecheck>0)
                     $mail->SMTPAuth = true;
                     
                     //Username to use for SMTP authentication
-                       $mail->Username = "upwardint.com";
+                       $mail->Username = "REMOVED-rotate-this-credential";
                     
                     //Password to use for SMTP authentication
-                     $mail->Password = "11wVnZwNtm8K5esU";
+                     $mail->Password = "REMOVED-rotate-this-credential";
                     
                     $mail->SMTPSecure = 'tls';
                     

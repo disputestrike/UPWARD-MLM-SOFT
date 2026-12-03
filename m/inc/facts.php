@@ -323,7 +323,7 @@ function related_products(string $sku, int $max = 3): array {
 function breadcrumb_ld(array $trail): string {
     $base = canonical_base_url(); $items = []; $i = 1;
     foreach ($trail as $label => $url) $items[] = ['@type' => 'ListItem', 'position' => $i++, 'name' => $label, 'item' => $base.$url];
-    return '<script type="application/ld+json">'.json_encode(['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => $items], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE).'</script>';
+    return '<script type="application/ld+json">'.json_encode(['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => $items], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP).'</script>';
 }
 
 /* The outcome lines (database/seed/outcomes.php): one promise, one outcome and one lead per bottle, one line per goal,

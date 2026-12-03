@@ -554,11 +554,20 @@ SQL);
  */
 function legacy_blank_old_secrets(mysqli $db, bool $bankDetails = false): array
 {
-    $secretColumns = ['password', 't_code', 'tx_pin', 'transaction_pin'];
-    $bankColumns = ['acc_name', 'ac_no', 'bank_nm', 'branch_nm', 'swift_code', 'bank_name', 'account_name', 'account_number', 'acount_no', 'ifsc', 'iban'];
+    $secretColumns = ['password', 'pass', 't_code', 'tx_pin', 'transaction_pin', 'transaction_pwd'];
+    $bankColumns = ['acc_name', 'ac_no', 'acc_no', 'acc_number', 'bank_nm', 'branch_nm', 'swift_code', 'bank_name', 'account_name', 'account_number', 'acount_no', 'ifsc', 'iban', 'id_card', 'id_no', 'ben_nric'];
+    /* Every old table, not only the three people tables: the old admin and franchise logins (`admin`, `poc_registration`)
+       kept their passwords unprotected too (security review 2026-12-03). The new site's own tables (m_*) are never
+       touched. In a table whose rows the import fingerprints, only a column the fingerprint already leaves out
+       (legacy_preservation_redact()) is blanked, so the next import still reconciles and changes nothing. */
+    $fingerprinted = array_change_key_case(array_flip(array_keys(legacy_preservation_tables_for_db($db))), CASE_LOWER);
+    $probe = ['x' => 'x'];
+    $tables = [];
+    $res = $db->query("SELECT DISTINCT TABLE_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME NOT LIKE 'm\_%' AND LOWER(COLUMN_NAME) IN ('".implode("','", array_merge($secretColumns, $bankColumns))."') ORDER BY TABLE_NAME");
+    while ($res && ($t = $res->fetch_row())) $tables[] = (string)$t[0];
     $changed = [];
-    foreach (['user_registration', 'customer_registration', 'guest_registration'] as $table) {
-        if (!legacy_table_exists($db, $table)) continue;
+    foreach ($tables as $table) {
+        if (!preg_match('/^[A-Za-z0-9_]+$/', $table)) continue;
         $present = []; $keep = [];
         $res = $db->query('SHOW COLUMNS FROM '.legacy_preservation_identifier($table));
         while ($res && ($c = $res->fetch_assoc())) {
@@ -572,6 +581,7 @@ function legacy_blank_old_secrets(mysqli $db, bool $bankDetails = false): array
         $keepSql = $keep ? ','.implode(',', array_map(static fn($k) => "{$k}={$k}", $keep)) : '';
         foreach (array_merge($secretColumns, $bankDetails ? $bankColumns : []) as $column) {
             if (!isset($present[$column])) continue;
+            if (isset($fingerprinted[strtolower($table)]) && isset(legacy_preservation_redact([$present[$column] => 'x'] + $probe)[$present[$column]])) continue;   /* part of the fingerprint: left as it is */
             $name = legacy_preservation_identifier($present[$column]);
             $where = "{$name}<>''";
             /* a customer who set a password on the new site keeps it */

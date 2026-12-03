@@ -18,14 +18,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!$canEdit) $error = 'Your role cannot change countries or rates.';
   elseif (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Your session expired. Please retry.';
   elseif (!$db) $error = 'The database is unavailable.';
-  else {
+  elseif ((string)($_POST['act'] ?? '') === 'commission_decide') {
+    /* a second finance or admin person decides a waiting commission rate change (pricing_commission_rate_decide) */
+    $result = pricing_commission_rate_decide($db, (string)($_POST['country_code'] ?? ''), admin_operator_id(), (string)($_POST['decision'] ?? '') === 'approve');
+    if ($result['ok']) { header('Location: /m/admin/countries.php?decided='.rawurlencode((string)$result['message'])); exit; }
+    $error = $result['message'];
+  } else {
     $result = pricing_country_save($db, $_POST, admin_operator_id() ?: 'legacy-admin', (string)($_POST['reason'] ?? ''), $isNew);
+    if ($result['ok'] && isset($result['changes']['commission_rate_pending'])) { header('Location: /m/admin/countries.php?decided='.rawurlencode((string)$result['message'])); exit; }
     if ($result['ok']) { header('Location: /m/admin/countries.php?saved='.rawurlencode(strtoupper((string)($_POST['country_code'] ?? ''))).(empty($result['changes']) ? '&nochange=1' : '')); exit; }
     $error = $result['message'];
   }
   $editCode = $isNew ? '' : strtoupper((string)($_POST['country_code'] ?? ''));
   $new = $isNew;
 }
+if (isset($_GET['decided'])) $message = substr((string)$_GET['decided'], 0, 200);
 if (isset($_GET['saved'])) $message = isset($_GET['nochange']) ? 'No changes to save.' : 'Country '.strtoupper(preg_replace('/[^A-Za-z]/', '', (string)$_GET['saved'])).' saved.';
 
 $csrf = csrf_token();
@@ -116,7 +123,12 @@ $approvedCount = count(array_filter($countries, static fn($c) => (int)$c['enable
 admin_pagehead('Countries & rates', count($countries).' countries listed, '.$approvedCount.' approved. Only approved countries show local prices and convert; everyone else sees the default country\'s prices (US dollars). To approve a country: open it, tick Approved, set the sales and commission rates, give a reason and save. Orders freeze both rates.');
 if ($message) echo '<div class="auth-alert adm-ok">'.esc($message).'</div>';
 if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
-?>
+foreach ($countries as $pc => $prow) { $pend = pricing_commission_rate_pending((string)$pc); if (!$pend) continue; ?>
+<div class="adm-panel" style="border-color:var(--gold,#b8862b)"><b>Commission rate change waiting for approval: <?= esc((string)$prow['name']) ?> (<?= esc((string)$pc) ?>)</b>
+  <p class="adm-muted" style="margin:.3rem 0 .6rem"><?= esc(countries_num($prow['commission_rate'])) ?> &rarr; <b><?= esc(countries_num($pend['rate'])) ?></b>, asked for by <?= esc((string)$pend['by']) ?> on <?= esc((string)$pend['at']) ?>: <?= esc((string)$pend['reason']) ?>. A different finance or admin person decides it.</p>
+  <?php if ($canEdit): ?><form method="post" style="display:flex;gap:8px;margin:0"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="commission_decide"><input type="hidden" name="country_code" value="<?= esc((string)$pc) ?>"><button class="btn btn-teal" name="decision" value="approve">Approve</button><button class="btn btn-out" name="decision" value="reject">Reject</button></form><?php endif; ?>
+</div>
+<?php } ?>
 <?php
 /* Partners per country (their profile), so it is clear which countries matter first. */
 $partnerCounts = [];

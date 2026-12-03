@@ -131,8 +131,11 @@ none is optional:
 
 1. **NAFDAC registration per SKU.** Unchanged, still the critical path, still
    ₦19–27m and 9–18 months. Nothing ships in Nigeria legally without it.
-2. **No Nigerian payment rail exists.** The code has PayPal only. No Paystack, no
-   Flutterwave. A Nigerian distributor cannot currently be paid or charged.
+2. **Nigeria pays by Paystack and bank transfer.** Both are built: Paystack takes
+   cards and transfers in naira, and bank transfer works against an approved
+   account. Live Paystack keys (PAYSTACK_SECRET_KEY and PAYSTACK_PUBLIC_KEY) are a
+   launch requirement: on the live site the Launch checklist keeps the Paystack
+   row red until live keys are set and Paystack is switched on in Payment settings.
 3. **The incident hold is still in force.** `docs/INCIDENT-RESPONSE-2026-07-24.md`
    prohibits launching, advertising, accepting payments or contacting historical
    records until the containment and legal gates close.

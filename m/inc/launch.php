@@ -177,8 +177,9 @@ SQL);
 /* ---------- Admin > Launch checklist: rows that are green only when the thing is truly ready ----------
    Go-live audit 2026-11-12, #36 and #37: the checklist showed "ready" for a switch that was on with nothing behind
    it, and had no row at all for the second approver, the alert address, the upload folders or sales tax.
-   A row is [label, state, note]. State is true (ready), false (not ready) or 'amber' (filled in, but with the
-   starting placeholder). The "Getting paid", admin sign-in and scheduler rows are built elsewhere. */
+   A row is [label, state, note]. State is true (ready), false (not ready), 'amber' (filled in, but with the
+   starting placeholder) or 'warn' (not set up, but selling does not wait for it). The "Getting paid", admin sign-in
+   and scheduler rows are built elsewhere. */
 
 /* The named people who can approve a money action: the admin and finance roles. */
 function launch_money_approvers(): array
@@ -278,6 +279,20 @@ function launch_row_email_bounces(): array
 {
     if (trim((string)(getenv('RESEND_WEBHOOK_SECRET') ?: '')) !== '') return ['Bounces and complaints come back', true, 'A bounced or complaining address is never emailed again.'];
     return ['Bounces and complaints come back', false, 'Before the first email to the old partners: in Resend add a webhook to '.rtrim(canonical_base_url(), '/').'/m/resend-webhook.php (delivered, bounced, complained) and put its signing secret in RESEND_WEBHOOK_SECRET on the server.'];
+}
+
+/* Text messages go out only through Termii (sms_provider_live() in m/inc/sms.php). Without it Nigerian customers get
+   order updates and pickup codes by email only; pickup and phone codes are only written to the log. Selling does not
+   wait for it, so this row is a warning ('warn'), never a blocker. */
+function launch_row_sms(): array
+{
+    $label = 'Text messages (Nigeria)';
+    $live = function_exists('sms_provider_live') ? sms_provider_live()
+        : (strtolower(trim((string)getenv('SMS_PROVIDER'))) === 'termii' && trim((string)getenv('TERMII_API_KEY')) !== '');
+    if ($live) return [$label, true, 'Termii sends order updates (shipped, out for delivery, delivered) and stockist pickup codes to Nigerian phones.'];
+    $termii = strtolower(trim((string)getenv('SMS_PROVIDER'))) === 'termii';
+    return [$label, 'warn', ($termii ? 'SMS_PROVIDER is termii, but TERMII_API_KEY is not set. ' : '')
+        .'Set SMS_PROVIDER=termii and TERMII_API_KEY on the server to send order and pickup texts in Nigeria. Until then no text goes out (pickup and phone codes are only logged) and customers get email only. You can launch without it.'];
 }
 
 /* Every folder the site saves files to, by what is kept there. The same four that start.sh prepares on each boot. */

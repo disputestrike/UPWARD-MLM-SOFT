@@ -47,10 +47,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['act'] ?? '') === 'status')
       if (!empty($result['ok']) && !empty($result['status_changed']) && in_array($ns, ['shipped','out_for_delivery','delivered'], true) && !empty($result['order']['ref'])) {
         $told = order_shipment_recorded($db, (string)$result['order']['ref'], $ns, admin_operator_id() ?: 'legacy-admin');
         if (!empty($told['emailed'])) $msg .= ['shipped'=>' Shipping email queued.','out_for_delivery'=>' Out-for-delivery email queued.','delivered'=>' Delivery email queued.'][$ns];
+        if (!empty($told['texted'])) $msg .= ' Text message sent.';
       }
       /* a cancelled order: the customer is told, once per order (order_cancelled_email in m/inc/order_mail.php) */
       if (!empty($result['ok']) && !empty($result['status_changed']) && $ns==='cancelled' && !empty($result['order']['ref']) && function_exists('order_cancelled_email')
           && order_cancelled_email($db, (string)$result['order']['ref'], 'staff')) $msg .= ' The customer has been emailed.';
+    } elseif ($oid > 0) {
+      /* a status this page does not set, such as Returned (the Warehouse page sets it when the return comes in): nothing is saved */
+      $msg = 'Nothing was changed. That status is not set on this page.'; $msgOk = false;
     }
   } else { $msg = 'Session expired - please retry.'; $msgOk = false; }
 }
@@ -108,7 +112,12 @@ if ($id !== '') {
       <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="act" value="status"><input type="hidden" name="oid" value="<?= (int)$order['id'] ?>">
       <label style="font-weight:600">Status</label>
       <select name="status" style="padding:.55rem .8rem;border:1px solid var(--line);border-radius:8px;font-family:inherit">
-        <?php foreach (order_admin_statuses() as $s) if ($s === $order['status'] || order_transition_allowed($order['status'], $s)) echo '<option value="'.$s.'"'.(($order['status'] === $s) ? ' selected' : '').'>'.esc(order_status_label($s)).'</option>'; ?>
+        <?php
+        /* the statuses this order can move to, and always its own status, selected: Returned is not a status staff
+           choose here, but the box still shows it instead of standing empty */
+        $statusOptions = array_values(array_filter(order_admin_statuses(), static fn($s) => $s === $order['status'] || order_transition_allowed($order['status'], $s)));
+        if (!in_array((string)$order['status'], $statusOptions, true)) array_unshift($statusOptions, (string)$order['status']);
+        foreach ($statusOptions as $s) echo '<option value="'.esc($s).'"'.(((string)$order['status'] === $s) ? ' selected' : '').'>'.esc(order_status_label($s)).'</option>'; ?>
       </select>
       <input type="text" name="carrier" value="<?= esc($order['carrier'] ?? '') ?>" placeholder="Carrier" style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit;width:170px">
       <input type="text" name="tracking_number" value="<?= esc($order['tracking_number'] ?? '') ?>" placeholder="Tracking #" style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit;width:160px">

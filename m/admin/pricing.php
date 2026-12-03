@@ -28,7 +28,7 @@ $example = $live[0] ?? ['product_id'=>0,'product_name'=>'Example bottle','price'
 $audit = settings_audit_recent(30, 'pricing.');
 
 admin_head('Pricing', 'pricing');
-admin_pagehead('Pricing', 'Channel discounts on the US-dollar catalogue price. Local prices follow each country\'s sales rate (Countries & rates).');
+admin_pagehead('Pricing', 'Channel discounts on the US-dollar catalog price. Local prices follow each country\'s sales rate (Countries & rates).');
 if ($message) echo '<div class="auth-alert adm-ok">'.esc($message).'</div>';
 if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
 ?>

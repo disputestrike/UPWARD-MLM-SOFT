@@ -24,5 +24,5 @@ $show('Member ID outside the country-code pattern (CC######)', $db->query("SELEC
 $show('Phone shared by more than two partner accounts', $db->query("SELECT phone FROM m_people WHERE account_kind='distributor' AND phone<>'' GROUP BY phone HAVING COUNT(*)>2"), 'phone');
 $show('No country on the profile', $db->query("SELECT legacy_distributor_id FROM m_people WHERE account_kind='distributor' AND status='active' AND (country_code IS NULL OR country_code='')"), 'legacy_distributor_id');
 $lb = $db->query("SHOW TABLES LIKE 'm_legacy_balances'");
-if ($lb && $lb->num_rows) $show('Legacy balance above 100,000 (check before honouring)', $db->query("SELECT CONCAT(participant_id,' ',amount) AS who FROM m_legacy_balances WHERE amount>100000"), 'who');
+if ($lb && $lb->num_rows) $show('Legacy balance above 100,000 (check before honoring)', $db->query("SELECT CONCAT(participant_id,' ',amount) AS who FROM m_legacy_balances WHERE amount>100000"), 'who');
 echo implode("\n", $out)."\n";

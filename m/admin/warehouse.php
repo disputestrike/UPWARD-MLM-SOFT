@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!in_array($act, $actions, true)) {
             $result = ['ok' => false, 'message' => 'Choose a valid action.'];
         } elseif ($depotOnly && !hash_equals($scope, $location)) {
-            $result = ['ok' => false, 'message' => 'This order is not routed to your depot. A fulfilment or admin operator routes orders to a depot.'];
+            $result = ['ok' => false, 'message' => 'This order is not routed to your depot. A fulfillment or admin operator routes orders to a depot.'];
         } elseif (str_starts_with($location, 'stockist:') && $act !== 'assign') {
             $result = ['ok' => false, 'message' => 'This order is collected from a stockist. The stockist hands it over in the stockist panel with the buyer\'s code.'];
         } elseif ($act === 'issue_pickup') {

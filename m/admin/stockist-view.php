@@ -6,7 +6,7 @@ require_once __DIR__.'/../inc/stockists.php';
 
 if (!admin_role_allows(['fulfilment', 'finance', 'admin'])) {
     http_response_code(403);
-    exit('A named fulfilment, finance or admin operator is required.');
+    exit('A named fulfillment, finance or admin operator is required.');
 }
 $db = db();
 $operator = admin_operator_id();
@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? '')) {
         $error = 'Your session expired. Please retry.';
     } elseif (!$canAdjust) {
-        $error = 'A fulfilment or admin operator changes stockist stock.';
+        $error = 'A fulfillment or admin operator changes stockist stock.';
     } elseif ($action === 'adjust') {
         [$ok, $result] = stockist_adjust($db, $stockistId, $productId, (int)($_POST['delta'] ?? 0), $reason, $operator);
         if ($ok) $message = 'Adjustment '.$result.' recorded.'; else $error = $result;
@@ -82,7 +82,7 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
   <section class="dpanel">
     <h3>Correct the count or write off damage</h3>
     <?php if (!$canAdjust): ?>
-      <p class="adm-muted">A fulfilment or admin operator can change stockist stock.</p>
+      <p class="adm-muted">A fulfillment or admin operator can change stockist stock.</p>
     <?php else: ?>
       <form method="post" style="margin-bottom:14px">
         <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">

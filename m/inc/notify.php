@@ -126,7 +126,7 @@ function receipt_document_html(array $order, string $mode = 'receipt'): string
     $payBits = [];
     if (notify_payment_label((string)$order['payment_provider']) !== '') $payBits[] = '<b>Payment method:</b> '.esc(notify_payment_label((string)$order['payment_provider']));
     if ($reference !== '') $payBits[] = '<b>Payment reference:</b> '.esc($reference);
-    $payBits[] = '<b>Payment status:</b> '.esc(ucfirst(str_replace('_', ' ', $status)));
+    $payBits[] = '<b>Payment status:</b> '.esc(us_label(ucfirst(str_replace('_', ' ', $status))));
     $payBits[] = '<b>Currency:</b> '.esc($currency);
     if ($isPartnerOrder && $mode !== 'credit-note') $payBits[] = '<b>PV earned:</b> '.esc(rtrim(rtrim(number_format($pv, 2), '0'), '.'));
 
@@ -299,7 +299,7 @@ function owner_alert_payment_review(string $orderRef, string $provider, string $
 function owner_alert_proof_submitted(string $orderRef, float $amount, string $currency, string $submissionRef = ''): bool
 {
     $body = 'A customer says they have paid '.money_in($amount, $currency).' by bank transfer for order '.$orderRef.' and has sent a proof of payment.'
-        ."\n\nOne person checks the bank account and marks it verified; a second person applies it. The order ships after that. The order is not cancelled while the proof waits.";
+        ."\n\nOne person checks the bank account and marks it verified; a second person applies it. The order ships after that. The order is not canceled while the proof waits.";
     return owner_alert('proof:'.$orderRef.':'.$submissionRef, 'Bank transfer proof to check: order '.$orderRef, $body, '/m/admin/manual-payments.php');
 }
 

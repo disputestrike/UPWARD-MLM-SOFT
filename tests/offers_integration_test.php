@@ -322,7 +322,7 @@ of_check('no paid renewal yet: 30 days from the start of the Smartship', smartsh
 $cancel = smartship_cancel($db, $sid, $actor, '');
 $row = $db->query("SELECT status,cancel_reason FROM m_subscriptions WHERE id={$sid}")->fetch_assoc();
 of_check('a Smartship is cancelled with no reason given', !empty($cancel['ok']) && smartship_clean_status((string)$row['status']) === 'cancelled');
-of_check('the cancel form has no reason box', strpos($src('m/subscription.php'), 'name="reason"') === false && (string)$row['cancel_reason'] === 'Cancelled by owner');
+of_check('the cancel form has no reason box', strpos($src('m/subscription.php'), 'name="reason"') === false && (string)$row['cancel_reason'] === 'Canceled by owner');
 
 /* ---------- the migration: 28 becomes 30, next dates stay, an edited policy is left alone ---------- */
 if (!function_exists('migration_table_exists')) {

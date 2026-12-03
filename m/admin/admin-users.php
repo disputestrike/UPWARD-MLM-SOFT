@@ -74,7 +74,7 @@ if($inviteUrl)echo '<div class="adm-panel"><b>One-time activation link</b><p sty
 <label class="field"><span>Email</span><input type="email" name="email" required></label>
 <label class="field"><span>Role</span><select name="role"><?php foreach($roles as $r)echo '<option>'.esc($r).'</option>';?></select></label>
 <label class="field"><span>Warehouse scope (required for stockist)</span><input name="warehouse_scope" maxlength="80" placeholder="LAGOS-01"></label><button class="btn btn-teal">Invite</button></form>
-<p class="mnote">A disabled or cancelled email can be invited again here; it starts over with no password, a new authenticator and default page access.</p></div>
+<p class="mnote">A disabled or canceled email can be invited again here; it starts over with no password, a new authenticator and default page access.</p></div>
 
 <?php if($editRow): $pages=members_operator_pages($editRow); $scope=members_clean_countries(explode(',',(string)$editRow['country_scope'])); ?>
 <div class="adm-panel"><h2 class="adm-panel-h">Page permissions and countries for <?=esc($editRow['email'])?></h2>
@@ -86,7 +86,7 @@ if($inviteUrl)echo '<div class="adm-panel"><b>One-time activation link</b><p sty
 <?php foreach($items as $script=>$label):?><label style="display:block;font-size:.86rem;margin:.15rem 0"><input type="checkbox" name="pages[]" value="<?=esc($script)?>"<?=in_array($script,$pages,true)?' checked':''?>> <?=esc($label)?> <span class="adm-muted"><?=admin_operator_route_allowed($script,$editRow['role'])?'':'(role does not allow)'?></span></label><?php endforeach;?></div><?php endforeach;?>
 </div>
 <div class="dsec-label">Countries</div>
-<p class="adm-muted" style="margin-bottom:.4rem">Tick nothing for all countries. A scoped operator sees only Brand Partners recorded in these countries.</p>
+<p class="adm-muted" style="margin-bottom:.4rem">Check nothing for all countries. A scoped operator sees only Brand Partners recorded in these countries.</p>
 <div style="display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;margin-bottom:1rem"><?php foreach($countries as $code=>$country):?><label style="font-size:.86rem"><input type="checkbox" name="countries[]" value="<?=esc($code)?>"<?=in_array($code,$scope,true)?' checked':''?>> <?=esc($country['name'])?> (<?=esc($code)?>)</label><?php endforeach;?><?php if(!$countries):?><span class="adm-muted">No countries set up yet.</span><?php endif;?></div>
 <div style="display:flex;gap:.5rem"><button class="btn btn-teal">Save access</button><a class="btn btn-out" href="/m/admin/admin-users.php">Close</a></div>
 </form></div>

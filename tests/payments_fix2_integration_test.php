@@ -241,7 +241,7 @@ fx2_check('18: a reserved order with a proof waiting is not cancelled either', $
 $cancelMail = fx2_mail($db, 'order-cancelled:'.$plainOld);
 $cancelText = fx2_text((string)($cancelMail[0]['html'] ?? ''));
 fx2_check('57: an unpaid reserved order is cancelled after 7 days and the customer is emailed once', fx2_order($db, $plainOld)['status'] === 'cancelled' && count($cancelMail) === 1 && $cancelMail[0]['to_email'] === "fx2-plainold-{$run}@example.test");
-fx2_check('57: the email says what happened and how to order again', str_contains($cancelText, 'was not paid for within 7 days, so we have cancelled it') && str_contains($cancelText, 'Nothing was charged') && str_contains($cancelText, 'To order again, add the products to your bag and check out'), $cancelText);
+fx2_check('57: the email says what happened and how to order again', str_contains($cancelText, 'was not paid for within 7 days, so we have canceled it') && str_contains($cancelText, 'Nothing was charged') && str_contains($cancelText, 'To order again, add the products to your bag and check out'), $cancelText);
 fx2_check('57: the cancellation is on the order history', (int)fx2_scalar($db, 'SELECT COUNT(*) FROM m_order_state_events WHERE order_ref='.fx2_q($db, $plainOld)." AND to_status='cancelled' AND reason='reserved_unpaid_7_days'") === 1);
 $reminder = $db->query('SELECT html FROM m_email_queue WHERE to_email='.fx2_q($db, "fx2-plainyoung-{$run}@example.test").' ORDER BY id DESC LIMIT 1')->fetch_assoc();
 fx2_check('57: the day-2 reminder opens the order pay page by a signed link, with no sign-in', $mailsTo("fx2-plainyoung-{$run}@example.test") === $plainYoungBefore + 1 && (bool)preg_match('#/m/order\.php\?pay=1&(amp;)?o='.preg_quote($plainYoung, '#').'&(amp;)?x=\d+&(amp;)?s=[a-f0-9]+#', (string)($reminder['html'] ?? '')));
@@ -253,14 +253,14 @@ $log = []; $job15($log); $job15($log);
 $expiredMail = fx2_mail($db, 'bt-expired:'.$btYoung['ref']);
 $expiredText = fx2_text((string)($expiredMail[0]['html'] ?? ''));
 fx2_check('57: an expired bank-transfer reservation emails the customer once, in plain words', fx2_order($db, (string)$btYoung['ref'])['status'] === 'cancelled' && count($expiredMail) === 1
-    && str_contains($expiredText, 'the order has been cancelled and the reservation released') && str_contains($expiredText, 'Nothing was charged') && str_contains($expiredText, 'To order again'), $expiredText);
+    && str_contains($expiredText, 'the order has been canceled and the reservation released') && str_contains($expiredText, 'Nothing was charged') && str_contains($expiredText, 'To order again'), $expiredText);
 /* staff cancel a bank-transfer order (the Orders page sets the status; the job closes the reservation) */
 fx2_sql($db, "UPDATE m_orders SET status='cancelled' WHERE ref=".fx2_q($db, (string)$btOpen['ref']));
 $qtyBeforeStaff = fx2_qty($db);
 bank_transfer_release_expired($db); bank_transfer_release_expired($db);
 $staffMail = fx2_mail($db, 'order-cancelled:'.$btOpen['ref']);
 $staffText = fx2_text((string)($staffMail[0]['html'] ?? ''));
-fx2_check('57: an order cancelled by staff emails the customer once and gives the stock back once', count($staffMail) === 1 && fx2_qty($db) === $qtyBeforeStaff + 1 && str_contains($staffText, 'We have cancelled your Upward order') && str_contains($staffText, 'If you already sent a bank transfer'), $staffText);
+fx2_check('57: an order cancelled by staff emails the customer once and gives the stock back once', count($staffMail) === 1 && fx2_qty($db) === $qtyBeforeStaff + 1 && str_contains($staffText, 'We have canceled your Upward order') && str_contains($staffText, 'If you already sent a bank transfer'), $staffText);
 $paidRef = fx2_reserved_order($db, "fx2-paidnocancel-{$run}@example.test", 1);
 fx2_sql($db, "UPDATE m_orders SET status='paid',payment_status='captured' WHERE ref=".fx2_q($db, $paidRef));
 fx2_check('57: no "cancelled" email for an order that is not cancelled', order_cancelled_email($db, $paidRef, 'staff') === false && fx2_mail($db, 'order-cancelled:'.$paidRef) === []);
@@ -733,7 +733,7 @@ $thanks = fx2_http('GET', $base.'/m/thankyou.php?ref='.$usdRef, [], $buyerJar);
 fx2_check('127 fixture: a paid order shows the tick and "Thank you"', $thanks['status'] === 200 && str_contains($thanks['body'], 'class="ty-check"') && str_contains($thanks['body'], '<h1>Thank you'), (string)$thanks['status']);
 fx2_sql($db, "UPDATE m_orders SET status='cancelled' WHERE ref=".fx2_q($db, $usdRef));
 $closedThanks = fx2_http('GET', $base.'/m/thankyou.php?ref='.$usdRef, [], $buyerJar);
-fx2_check('127: a cancelled order shows a plain heading and "Shop again", with no tick and no "Thank you"', $closedThanks['status'] === 200 && str_contains($closedThanks['body'], '<h1 data-ty="closed">This order was cancelled.</h1>') && str_contains($closedThanks['body'], '>Shop again</a>')
+fx2_check('127: a cancelled order shows a plain heading and "Shop again", with no tick and no "Thank you"', $closedThanks['status'] === 200 && str_contains($closedThanks['body'], '<h1 data-ty="closed">This order was canceled.</h1>') && str_contains($closedThanks['body'], '>Shop again</a>')
     && !str_contains($closedThanks['body'], 'class="ty-check"') && !str_contains($closedThanks['body'], '<h1>Thank you'), substr(fx2_text($closedThanks['body']), 0, 200));
 fx2_sql($db, "UPDATE m_orders SET status='refunded' WHERE ref=".fx2_q($db, $usdRef));
 $refundedThanks = fx2_http('GET', $base.'/m/thankyou.php?ref='.$usdRef, [], $buyerJar);

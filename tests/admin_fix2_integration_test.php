@@ -195,7 +195,7 @@ ax_sql($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points
 $page = ax_page('m/admin/launch.php', $owner);
 $text = ax_text($page);
 $at = strpos($page, '<b>PressBalance</b>'); $rowHtml = $at === false ? '' : substr($page, $at, 1400);
-ax('107: a product the catalogue carries under another SKU is matched by name, not reported missing', $at !== false && !str_contains(substr($rowHtml, 0, (int)strpos($rowHtml, '</tr>')), 'Not in the catalogue') && str_contains($rowHtml, 'products.php?id=900901'), ax_text(substr($rowHtml, 0, 300)));
+ax('107: a product the catalogue carries under another SKU is matched by name, not reported missing', $at !== false && !str_contains(substr($rowHtml, 0, (int)strpos($rowHtml, '</tr>')), 'Not in the catalog') && str_contains($rowHtml, 'products.php?id=900901'), ax_text(substr($rowHtml, 0, 300)));
 ax('37: the page shows the new rows', str_contains($text, 'Two people who can approve money actions') && str_contains($text, 'Owner alert address') && str_contains($text, 'Upload folders can be written to') && str_contains($text, 'US sales tax decision') && str_contains($text, 'Email can send'), substr($text, 0, 300));
 ax('37: a placeholder approval shows the amber "replace" pill, not "ready"', str_contains($page, '<span class="apill warn">replace</span>') && str_contains($text, 'replace with the real reference') && !str_contains($text, 'they start as OWNER-APPROVED'));
 ax_sql($db, 'DELETE FROM eshop_products WHERE product_id=900901');

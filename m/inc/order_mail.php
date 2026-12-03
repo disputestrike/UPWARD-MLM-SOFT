@@ -22,7 +22,7 @@ function order_payment_link_email(mysqli $db, string $orderRef): bool
     $link = order_pay_url((string)$order['ref']);
     $amount = function_exists('money_in') ? money_in((float)($order['total'] ?? 0), strtoupper((string)($order['currency'] ?: 'USD'))) : strtoupper((string)($order['currency'] ?? 'USD')).' '.number_format((float)($order['total'] ?? 0), 2);
     $body = '<p style="margin:0 0 14px">Your Upward order <b>'.esc($order['ref']).'</b> is reserved at the price you saw and is waiting for payment.</p>'
-        . '<p style="margin:0 0 14px">Amount due: <b>'.esc($amount).'</b>. The button below opens the order so you can pay it. An order that is not paid within 7 days of being placed is cancelled.</p>'
+        . '<p style="margin:0 0 14px">Amount due: <b>'.esc($amount).'</b>. The button below opens the order so you can pay it. An order that is not paid within 7 days of being placed is canceled.</p>'
         . order_status_email_line((string)$order['ref']);
     $html = email_layout('Complete your reserved order.', $body, ['label' => 'Pay for your order', 'url' => $link]);
     return mail_enqueue(
@@ -122,16 +122,16 @@ function order_cancelled_email(mysqli $db, string $orderRef, string $why = 'staf
     $name = trim((string)($order['name'] ?? '')); $first = $name === '' ? '' : (string)explode(' ', $name)[0];
     $placed = !empty($order['created_at']) ? date('j M Y', (int)strtotime((string)$order['created_at'])) : '';
     $what = $why === 'unpaid'
-        ? 'Your Upward order <b>'.esc($order['ref']).'</b>'.($placed !== '' ? ', reserved on '.esc($placed).',' : '').' was not paid for within 7 days, so we have cancelled it.'
-        : 'We have cancelled your Upward order <b>'.esc($order['ref']).'</b>'.($placed !== '' ? ', reserved on '.esc($placed) : '').'.';
+        ? 'Your Upward order <b>'.esc($order['ref']).'</b>'.($placed !== '' ? ', reserved on '.esc($placed).',' : '').' was not paid for within 7 days, so we have canceled it.'
+        : 'We have canceled your Upward order <b>'.esc($order['ref']).'</b>'.($placed !== '' ? ', reserved on '.esc($placed) : '').'.';
     $body = '<p style="margin:0 0 14px">'.($first !== '' ? 'Hi '.esc($first).',' : 'Hello,').'</p>'
         .'<p style="margin:0 0 14px">'.$what.' Nothing was charged.</p>';
     if ((string)$order['source'] === 'bank_transfer') {
         $body .= '<p style="margin:0 0 14px">If you already sent a bank transfer for this order, reply to this email with your bank receipt and we will sort it out.</p>';
     }
     $body .= '<p style="margin:0 0 14px">To order again, add the products to your bag and check out. It takes a few minutes.</p>';
-    $html = email_layout('Your order was cancelled', $body, ['label' => 'Shop again', 'url' => app_url().'/m/shop.php']);
-    return (bool)mail_enqueue((string)$order['email'], $name, 'order_reserved', 'Your Upward order '.$order['ref'].' was cancelled', $html, 'order-cancelled:'.$order['ref']);
+    $html = email_layout('Your order was canceled', $body, ['label' => 'Shop again', 'url' => app_url().'/m/shop.php']);
+    return (bool)mail_enqueue((string)$order['email'], $name, 'order_reserved', 'Your Upward order '.$order['ref'].' was canceled', $html, 'order-cancelled:'.$order['ref']);
 }
 
 /* ---------- shipped and delivered ---------- */

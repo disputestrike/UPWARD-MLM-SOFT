@@ -251,7 +251,7 @@ require_once __DIR__.'/inc/header.php';
         </div>
       <?php endif; ?>
       <?php if($legacyOrders): ?><h4 style="margin:1rem 0 .45rem;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">Preserved order history</h4>
-        <?php foreach($legacyOrders as $o): ?><div class="acct-row"><span><b style="color:var(--forest)"><?= esc($o['legacy_invoice_no']) ?></b><?php if($o['purchased_at']): ?> &middot; <span style="color:var(--muted)"><?= esc(date('M j, Y',strtotime($o['purchased_at']))) ?></span><?php endif; ?><br><small><?= esc(ucwords(str_replace('_',' ',$o['fulfillment_status']))) ?><?= $o['tracking_number']?' &middot; Tracking '.esc($o['tracking_number']):'' ?> &middot; <?= number_format((float)$o['total_bv'],2) ?> BV</small></span><b><?= money($o['total_amount']) ?></b></div><?php endforeach; ?>
+        <?php foreach($legacyOrders as $o): ?><div class="acct-row"><span><b style="color:var(--forest)"><?= esc($o['legacy_invoice_no']) ?></b><?php if($o['purchased_at']): ?> &middot; <span style="color:var(--muted)"><?= esc(date('M j, Y',strtotime($o['purchased_at']))) ?></span><?php endif; ?><br><small><?= esc(us_label(ucwords(str_replace('_',' ',$o['fulfillment_status'])))) ?><?= $o['tracking_number']?' &middot; Tracking '.esc($o['tracking_number']):'' ?> &middot; <?= number_format((float)$o['total_bv'],2) ?> BV</small></span><b><?= money($o['total_amount']) ?></b></div><?php endforeach; ?>
       <?php endif; ?>
     </div>
 

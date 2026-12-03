@@ -209,7 +209,7 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
    <td><?php if (!$isBlank && $i > 0): ?><input type="checkbox" name="ranks[<?= $i ?>][remove]" value="1"><?php endif; ?></td></tr>
  <?php endforeach; ?>
  </table></div>
- <label style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem"><input type="checkbox" name="award_requires_rank_held" value="1" <?= !empty($show['award_requires_rank_held']) ? 'checked' : '' ?>> Rank-award instalments are paid only while the rank is still held</label>
+ <label style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem"><input type="checkbox" name="award_requires_rank_held" value="1" <?= !empty($show['award_requires_rank_held']) ? 'checked' : '' ?>> Rank-award installments are paid only while the rank is still held</label>
 
  <h3 style="margin-top:1.4rem">The 40% rule</h3>
  <label>Measured against</label>

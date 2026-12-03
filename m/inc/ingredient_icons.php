@@ -107,5 +107,5 @@ function ingredient_photo_credits_html(): string
         $rows .= '<li><b>'.$e($entry['name'] ?? $key).':</b> <a href="'.$e($c['source']).'" rel="noopener nofollow" target="_blank">'.$e($c['title']).'</a>, by '.$e($c['author']).', '.$licence.'. Cropped and resized.</li>';
     }
     if ($rows === '') return '';
-    return '<details class="ig-item ing-credits"><summary><span>Photo credits</span></summary><div class="ig-body"><p>Ingredient photographs are from Wikimedia Commons, used under the licences shown. A vitamin, mineral or other compound is pictured by a food that supplies it.</p><ul>'.$rows.'</ul></div></details>';
+    return '<details class="ig-item ing-credits"><summary><span>Photo credits</span></summary><div class="ig-body"><p>Ingredient photographs are from Wikimedia Commons, used under the licenses shown. A vitamin, mineral or other compound is pictured by a food that supplies it.</p><ul>'.$rows.'</ul></div></details>';
 }

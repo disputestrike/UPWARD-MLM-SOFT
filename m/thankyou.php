@@ -52,7 +52,7 @@ $tyClosed = in_array((string)($order['status'] ?? ''), ['cancelled','canceled','
 <section class="ty-hero"><div class="wrap">
   <?php if ($tyClosed): $tyRefunded = (string)$order['status'] === 'refunded'; ?>
   <p class="eyebrow">Order <?= esc($order['ref']) ?></p>
-  <h1 data-ty="closed">This order was <?= $tyRefunded ? 'refunded' : 'cancelled' ?>.</h1>
+  <h1 data-ty="closed">This order was <?= $tyRefunded ? 'refunded' : 'canceled' ?>.</h1>
   <p class="lead"><?= $tyRefunded ? 'The refund goes back to the way you paid.' : 'Nothing was charged for it.' ?> To order again, add the products to your bag and check out.</p>
   <p style="margin-top:1.2rem"><a class="btn btn-teal" href="/m/shop.php">Shop again</a></p>
   <?php else: ?>

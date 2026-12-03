@@ -36,5 +36,5 @@ return static function (array &$log): void {
         if ($ev) { $ev->bind_param('s', $ref); $ev->execute(); }
         if (function_exists('order_cancelled_email') && order_cancelled_email($db, $ref, 'unpaid')) $emailed++;
     }
-    $log[] = "Reserved orders: {$reminded} reminded, {$cancelled} cancelled after 7 days, {$emailed} told by email";
+    $log[] = "Reserved orders: {$reminded} reminded, {$cancelled} canceled after 7 days, {$emailed} told by email";
 };

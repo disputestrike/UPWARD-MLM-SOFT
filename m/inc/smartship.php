@@ -930,9 +930,9 @@ function smartship_resume(mysqli $db, int $subscriptionId, array $actor): array
 function smartship_cancel(mysqli $db, int $subscriptionId, array $actor, string $reason = ''): array
 {
     $reason = trim($reason);
-    if ($reason === '') $reason = 'Cancelled by owner';
+    if ($reason === '') $reason = 'Canceled by owner';
     [$ok, $message] = smartship_update_status_or_date($db, $subscriptionId, $actor, 'cancelled', $reason);
-    return ['ok' => $ok, 'message' => $ok ? 'Smartship cancelled.' : $message];
+    return ['ok' => $ok, 'message' => $ok ? 'Smartship canceled.' : $message];
 }
 
 function smartship_admin_status(mysqli $db, int $subscriptionId, string $action, string $reason, string $operator): array

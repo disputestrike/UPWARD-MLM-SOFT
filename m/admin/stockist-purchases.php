@@ -6,7 +6,7 @@ require_once __DIR__.'/../inc/stockists.php';
 
 if (!admin_role_allows(['fulfilment', 'finance', 'admin'])) {
     http_response_code(403);
-    exit('A named fulfilment, finance or admin operator is required.');
+    exit('A named fulfillment, finance or admin operator is required.');
 }
 $db = db();
 $operator = admin_operator_id();
@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($ok) $message = $result; else $error = $result;
         }
     } elseif ($action === 'fulfil') {
-        if (!$canFulfil) $error = 'A fulfilment or admin operator fulfils stock purchases.';
+        if (!$canFulfil) $error = 'A fulfillment or admin operator fulfills stock purchases.';
         else {
             [$ok, $result] = stockist_purchase_fulfil($db, $requestRef, $operator);
             if ($ok) $message = $result; else $error = $result;
@@ -41,13 +41,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$statuses = ['requested' => 'Waiting for payment', 'paid' => 'Paid, to fulfil', 'fulfilled' => 'Fulfilled', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled'];
+$statuses = ['requested' => 'Waiting for payment', 'paid' => 'Paid, to fulfill', 'fulfilled' => 'Fulfilled', 'rejected' => 'Rejected', 'cancelled' => 'Canceled'];
 $status = (string)($_GET['status'] ?? '');
 if (!isset($statuses[$status])) $status = '';
 $requests = stockist_purchases($db, '', $status, 300);
 
 admin_head('Stockist purchases', 'stockist-purchases');
-admin_pagehead('Stockist stock purchases', 'Stockists buy at the member price in their currency. Finance records the payment; a different operator fulfils it, which moves company stock to the stockist in one step.');
+admin_pagehead('Stockist stock purchases', 'Stockists buy at the member price in their currency. Finance records the payment; a different operator fulfills it, which moves company stock to the stockist in one step.');
 if ($message) echo '<div class="auth-alert adm-ok" style="margin-bottom:1rem">'.esc($message).'</div>';
 if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($error).'</div>';
 ?>
@@ -89,7 +89,7 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
               <form method="post" style="margin-bottom:6px">
                 <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
                 <input type="hidden" name="request_ref" value="<?= esc($row['request_ref']) ?>">
-                <button class="abtn ok" name="action" value="fulfil"<?= $sameOperator ? ' disabled' : '' ?>>Fulfil: move stock</button>
+                <button class="abtn ok" name="action" value="fulfil"<?= $sameOperator ? ' disabled' : '' ?>>Fulfill: move stock</button>
                 <?php if ($sameOperator): ?><br><span class="adm-muted">Different operator required: you recorded the payment.</span><?php endif; ?>
               </form>
             <?php endif; ?>

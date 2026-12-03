@@ -21,7 +21,7 @@ require_once __DIR__.'/../inc/operations_control.php';   /* the payment-proof fo
 @include_once __DIR__.'/../inc/trust.php';               /* the lab-report folder */
 admin_guard();
 $canEdit = admin_role_allows(['admin', 'finance', 'fulfilment']);
-if (!$canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') { http_response_code(403); exit('Sign in as a named admin, finance or fulfilment operator (ADMIN_OPERATORS_JSON) to save changes.'); }
+if (!$canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') { http_response_code(403); exit('Sign in as a named admin, finance or fulfillment operator (ADMIN_OPERATORS_JSON) to save changes.'); }
 $db = db();
 $operator = admin_operator_id();
 $message = ''; $error = '';
@@ -62,7 +62,7 @@ foreach (product_lineup() as $entry) {
     }
     $pub = $row ? (catalog_publication((int)$row['product_id'])['publication_status'] ?? '') : '';
     $needs = [];
-    if (!$row) $needs[] = 'not in the catalogue';
+    if (!$row) $needs[] = 'not in the catalog';
     else {
         if (trim((string)$row['description']) === '') $needs[] = 'label text';
         if ((float)$row['price'] <= 0 || (float)$row['dp'] <= 0) $needs[] = 'price and member price';
@@ -96,7 +96,7 @@ $groups = [
         launch_row_approval('PRODUCT_APPROVAL_REF', 'Products and label text', 'The products and their label text are approved.'),
         launch_row_approval('CLAIMS_APPROVAL_REF', 'Health claims', 'The health claims are approved.'),
         launch_row_approval('PRICING_APPROVAL_REF', 'Prices', 'The prices are approved.'),
-        launch_row_approval('FULFILLMENT_APPROVAL_REF', 'Shipping and fulfilment', 'Shipping and fulfilment are ready.'),
+        launch_row_approval('FULFILLMENT_APPROVAL_REF', 'Shipping and fulfillment', 'Shipping and fulfillment are ready.'),
         launch_row_sales_tax(),
     ],
     'Getting paid' => $paymentRows,
@@ -148,7 +148,7 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
           <td><input type="number" name="qty[<?= (int)$row['product_id'] ?>]" min="0" step="1" placeholder="<?= (int)$row['qty'] ?>" style="width:90px;padding:.4rem .5rem;border:1px solid var(--line);border-radius:8px"></td>
           <td><?php if ($p['published']): ?><?= a_pill('active') ?> on sale<?php elseif ($p['needs']): ?><?= a_pill('blocked') ?> needs <?= esc(implode(', ', $p['needs'])) ?><?php else: ?><?= a_pill('ready') ?> ready to publish<?php endif; ?></td>
           <td><a class="adm-link" href="/m/admin/products.php?id=<?= (int)$row['product_id'] ?>">Open</a></td>
-        <?php else: ?><td colspan="7" class="adm-muted">Not in the catalogue. Add it in Admin &gt; Products.</td><td></td><?php endif; ?>
+        <?php else: ?><td colspan="7" class="adm-muted">Not in the catalog. Add it in Admin &gt; Products.</td><td></td><?php endif; ?>
       </tr>
     <?php endforeach; ?>
     </tbody></table>

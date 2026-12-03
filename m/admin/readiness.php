@@ -83,7 +83,7 @@ $commerceChecks = [
   readiness_check('Claims approval', readiness_present('CLAIMS_APPROVAL_REF'), 'CLAIMS_APPROVAL_REF'),
   readiness_check('Unit economics', readiness_present('PRICING_APPROVAL_REF'), 'PRICING_APPROVAL_REF'),
   readiness_check('Fulfillment and returns', readiness_present('FULFILLMENT_APPROVAL_REF'), 'FULFILLMENT_APPROVAL_REF'),
-  readiness_check('Shipping price configuration', shipping_config_ready(), 'delivery zones in Admin > Shipping, and the Shipping and fulfilment approval'),
+  readiness_check('Shipping price configuration', shipping_config_ready(), 'delivery zones in Admin > Shipping, and the Shipping and fulfillment approval'),
   readiness_check('Legal and tax review', readiness_present('LEGAL_APPROVAL_REF') && readiness_present('TAX_APPROVAL_REF'), 'LEGAL_APPROVAL_REF + TAX_APPROVAL_REF'),
   readiness_check('Support and incident ownership', readiness_present('SUPPORT_APPROVAL_REF'), 'SUPPORT_APPROVAL_REF'),
   readiness_check('PayPal live identity', readiness_present('PAYPAL_CLIENT_ID') && readiness_present('PAYPAL_SECRET') && readiness_present('PAYPAL_MERCHANT_ID') && strtolower((string)getenv('PAYPAL_ENV')) === 'live', 'live client, secret, merchant ID'),

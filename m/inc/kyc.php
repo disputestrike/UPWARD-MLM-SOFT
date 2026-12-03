@@ -23,7 +23,7 @@ declare(strict_types=1);
  */
 
 const KYC_DOC_TYPES = [
-    'id_document' => ['label' => 'Photo ID', 'inline' => 'photo ID', 'subtypes' => ['passport' => 'International passport', 'national_id' => 'National ID card', 'drivers_licence' => "Driver's licence", 'voters_card' => "Voter's card", 'residence_permit' => 'Residence permit']],
+    'id_document' => ['label' => 'Photo ID', 'inline' => 'photo ID', 'subtypes' => ['passport' => 'International passport', 'national_id' => 'National ID card', 'drivers_licence' => "Driver's license", 'voters_card' => "Voter's card", 'residence_permit' => 'Residence permit']],
     'proof_of_address' => ['label' => 'Proof of address', 'inline' => 'proof of address', 'subtypes' => ['utility_bill' => 'Utility bill (last 3 months)', 'bank_statement' => 'Bank statement (last 3 months)', 'tenancy' => 'Tenancy agreement', 'government_letter' => 'Government letter']],
 ];
 

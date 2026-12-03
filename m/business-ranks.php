@@ -26,12 +26,12 @@ require_once __DIR__.'/inc/header.php';
 echo backoffice_styles();
 ?>
 <main class="bo"><div class="wrap">
-  <?= backoffice_top('Rank achievers', 'Promotions in your organisation, newest first. A title is reached after qualifying for '.$hold.' weeks in a row.') ?>
+  <?= backoffice_top('Rank achievers', 'Promotions in your organization, newest first. A title is reached after qualifying for '.$hold.' weeks in a row.') ?>
   <?= backoffice_nav('ranks', $person) ?>
   <?php if ($error): ?><div class="bo-err" role="alert"><?= esc($error) ?></div><?php endif; ?>
 
   <section class="bo-card" aria-labelledby="ach-h"><h2 id="ach-h">Recent promotions</h2>
-    <?php if (!$achievers): ?><p class="bo-empty">No promotions in your organisation yet.</p>
+    <?php if (!$achievers): ?><p class="bo-empty">No promotions in your organization yet.</p>
     <?php else: ?><table class="bo-table"><thead><tr><th>Brand Partner</th><th>Title reached</th><th>Date</th></tr></thead><tbody>
       <?php foreach ($achievers as $row): $id = (string)$row['participant_id']; ?><tr>
         <td data-label="Brand Partner"><?= esc(hash_equals($memberId, $id) ? 'You' : ((string)$row['display_name'] !== '' ? (string)$row['display_name'] : $id)) ?><br><small><?= esc($id) ?></small></td>

@@ -129,11 +129,11 @@ echo backoffice_styles();
       <?php endif; ?>
     </section>
 
-    <section class="bo-card" aria-labelledby="stk-h"><h2 id="stk-h">Stockist programme</h2>
+    <section class="bo-card" aria-labelledby="stk-h"><h2 id="stk-h">Stockist program</h2>
       <?php if ($home['stockist']): ?><p>You are an approved stockist in <?= esc((string)($home['stockist']['city'] ?? '')) ?>.</p><a class="btn btn-teal bo-sm" href="/m/stockist/">Open the stockist panel</a>
       <?php elseif ($home['stockist_application']): ?><p class="bo-muted">Your stockist application is <?= esc(backoffice_status_label((string)$home['stockist_application']['status'])) ?>.</p><a class="btn btn-out bo-sm" href="/m/stockist/">View application</a>
       <?php elseif ($home['stockist_open']): ?><p class="bo-muted">Stockists hold stock in their city and hand orders to buyers.</p><a class="btn btn-out bo-sm" href="/m/stockist/apply.php">Become a stockist</a>
-      <?php else: ?><p class="bo-empty">The stockist programme is not open right now.</p><?php endif; ?>
+      <?php else: ?><p class="bo-empty">The stockist program is not open right now.</p><?php endif; ?>
     </section>
   </div>
 

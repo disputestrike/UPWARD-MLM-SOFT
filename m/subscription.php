@@ -147,12 +147,12 @@ require_once __DIR__.'/inc/header.php';
       $next = $s['next_run_at'] ?: (($s['next_ship'] ?? '') !== '' ? $s['next_ship'].' 00:00:00' : '');
     ?>
       <div class="acct-card sub-card" id="sub-<?= $sid ?>">
-        <div class="sub-card-top"><h3>Smartship #<?= $sid ?></h3><span class="sub-badge sub-<?= esc($status) ?>"><?= esc(ucfirst($status)) ?></span></div>
+        <div class="sub-card-top"><h3>Smartship #<?= $sid ?></h3><span class="sub-badge sub-<?= esc($status) ?>"><?= esc(us_label(ucfirst($status))) ?></span></div>
         <?php foreach ($items as $line): $p = product((int)$line['product_id']); if (!$p) continue; ?>
           <div class="acct-row"><span><?= esc($p['product_name']) ?></span><b>&times; <?= (int)$line['qty'] ?></b></div>
         <?php endforeach; ?>
         <div class="acct-row"><span>Payment</span><b><?= esc($s['payment_method'] === 'bank_transfer' ? 'Bank transfer' : 'Saved Paystack') ?></b></div>
-        <div class="acct-row"><span>Next renewal</span><b><?= $status === 'active' && $next ? esc(date('M j, Y', strtotime($next))) : esc(ucfirst($status)) ?></b></div>
+        <div class="acct-row"><span>Next renewal</span><b><?= $status === 'active' && $next ? esc(date('M j, Y', strtotime($next))) : esc(us_label(ucfirst($status))) ?></b></div>
 
         <?php if ($status !== 'cancelled'): ?>
         <div class="sub-actions">

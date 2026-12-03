@@ -13,7 +13,7 @@ if (!preg_match('~^/m/[A-Za-z0-9_./?&=%-]*$~', $next) || str_contains($next, 'bu
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Your session expired. Please retry.';
-    elseif (empty($_POST['accept'])) $error = 'Tick the box to accept the agreement.';
+    elseif (empty($_POST['accept'])) $error = 'Check the box to accept the agreement.';
     elseif (!bp_agreement_record($db, (string)$person['person_ref'], (string)$person['legacy_distributor_id'])) $error = 'Your acceptance could not be saved. Please try again.';
     else { header('Location: '.$next, true, 303); exit; }
 }

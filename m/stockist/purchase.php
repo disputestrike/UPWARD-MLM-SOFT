@@ -94,7 +94,7 @@ require_once __DIR__.'/../inc/header.php';
       <p class="biz-empty">No stock purchases yet.</p>
     <?php else: foreach ($requests as $request): ?>
       <div style="border-bottom:1px solid var(--line);padding:10px 0">
-        <b><?= esc($request['request_ref']) ?></b> <span class="biz-pill"><?= esc($request['status']) ?></span>
+        <b><?= esc($request['request_ref']) ?></b> <span class="biz-pill"><?= esc(us_label($request['status'])) ?></span>
         <span style="float:right"><?= esc(money_in((float)$request['total_local'], (string)$request['currency'])) ?></span>
         <div><small><?= esc(date('M j, Y', strtotime((string)$request['requested_at']))) ?> &middot; <?= esc($request['payment_method'] === 'paystack' ? 'Paystack' : 'Bank transfer') ?></small></div>
         <ul style="margin:6px 0 0 18px;font-size:.85rem">

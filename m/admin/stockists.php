@@ -6,7 +6,7 @@ require_once __DIR__.'/../inc/stockists.php';
 
 if (!admin_role_allows(['fulfilment', 'finance', 'admin'])) {
     http_response_code(403);
-    exit('A named fulfilment, finance or admin operator is required.');
+    exit('A named fulfillment, finance or admin operator is required.');
 }
 $db = db();
 $operator = admin_operator_id();
@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? '')) {
         $error = 'Your session expired. Please retry.';
     } elseif ($action === 'decide') {
-        if (!$canDecide) $error = 'A fulfilment or admin operator decides stockist accounts.';
+        if (!$canDecide) $error = 'A fulfillment or admin operator decides stockist accounts.';
         else {
             [$ok, $result] = stockist_decide($db, (string)($_POST['stockist_id'] ?? ''), (string)($_POST['decision'] ?? ''), $operator, (string)($_POST['note'] ?? ''));
             if ($ok) $message = $result; else $error = $result;
@@ -58,7 +58,7 @@ if ($message) echo '<div class="auth-alert adm-ok" style="margin-bottom:1rem">'.
 if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($error).'</div>';
 ?>
 <div class="dgrid">
-  <div class="dstat"><div class="dlab">Programme</div><div class="dval"><?= stockist_enabled() ? 'On' : 'Off' ?></div><div class="dsub">Checkout pickup and stock purchases</div></div>
+  <div class="dstat"><div class="dlab">Program</div><div class="dval"><?= stockist_enabled() ? 'On' : 'Off' ?></div><div class="dsub">Checkout pickup and stock purchases</div></div>
   <div class="dstat"><div class="dlab">Applications waiting</div><div class="dval"><?= number_format($counts['pending']) ?></div></div>
   <div class="dstat"><div class="dlab">Active stockists</div><div class="dval"><?= number_format($counts['active']) ?></div></div>
   <div class="dstat"><div class="dlab">Suspended</div><div class="dval"><?= number_format($counts['suspended']) ?></div></div>
@@ -102,7 +102,7 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
 
 <div class="dcols">
   <section class="dpanel">
-    <h3>Programme settings</h3>
+    <h3>Program settings</h3>
     <form method="post">
       <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
       <input type="hidden" name="action" value="settings">

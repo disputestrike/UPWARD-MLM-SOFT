@@ -32,6 +32,8 @@ return [
             'expect' => ['week' => ['Make it automatic.', 'Two capsules once a day, with or without food, at the same time each day.'],
                          'month' => ['Antioxidant support, every day', 'Two forms of glutathione, NAC and NMN, in the same two capsules each day. Each bottle is 15 days, so the month is two bottles.']]],
         'UPW-ONFIRE-60'       => ['band' => 'Built to work with your diet and exercise plan',
+            /* the search and browser-tab title: the label's three claims, weight loss first (the bottle's front line reads "Metabolic & Energy Support") */
+            'seo' => 'Weight Loss, Metabolism & Energy Support',
             'expect' => ['week' => ['Set the routine.', 'One capsule before breakfast and one before dinner, each with 8 ounces of water. Pair it with meals you can keep up and exercise you will repeat.'],
                          'month' => ['Weight-loss support, with your plan', 'OnFire supports weight loss as part of a diet and exercise program: the plan and the capsules go together, every day.']]],
         'UPW-CARDIOFLOW-60'   => ['expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal. If you take a blood thinner, aspirin or an antiplatelet medicine, ask your doctor before you start.'],

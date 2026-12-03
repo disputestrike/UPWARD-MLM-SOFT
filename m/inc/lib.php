@@ -195,6 +195,29 @@ function client_ip(){
   return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '0.0.0.0';
 }
 
+/* One address for the site. A visitor who reaches the www twin of the APP_URL host (www.example.com when APP_URL
+   names example.com, or the other way round) is sent to the APP_URL host for good, so links, sign-in cookies and
+   payment return pages all use one name. Any other host is left alone: Railway's health check arrives as
+   healthcheck.railway.app, and staging copies have names of their own. Only GET and HEAD are redirected; a POST
+   to the twin host is served as it is. */
+function canonical_host_redirect_target($appUrl, $host, $uri) {
+  $p = @parse_url((string)$appUrl);
+  if (!is_array($p) || empty($p['host']) || strtolower((string)($p['scheme'] ?? '')) !== 'https') return '';
+  $want = strtolower((string)$p['host']);
+  $have = strtolower(preg_replace('/:\d+$/', '', trim((string)$host)));
+  if ($have === '' || $have === $want) return '';
+  $bare = function ($h) { return strncmp($h, 'www.', 4) === 0 ? substr($h, 4) : $h; };
+  if ($bare($have) !== $bare($want) || $bare($want) === '') return '';
+  $path = (string)$uri;
+  if ($path === '' || $path[0] !== '/') $path = '/';
+  return 'https://'.$want.(isset($p['port']) ? ':'.(int)$p['port'] : '').$path;
+}
+if (PHP_SAPI !== 'cli' && app_is_production() && in_array(strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')), ['GET', 'HEAD'], true)) {
+  $__canon = canonical_host_redirect_target(getenv('APP_URL') ?: '', $_SERVER['HTTP_HOST'] ?? '', $_SERVER['REQUEST_URI'] ?? '/');
+  if ($__canon !== '' && !headers_sent()) { header('Location: '.$__canon, true, 301); header('Cache-Control: no-store'); exit; }
+  unset($__canon);
+}
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
   @ini_set('session.use_strict_mode', '1');
   @ini_set('session.use_only_cookies', '1');
@@ -277,6 +300,28 @@ if (PHP_SAPI !== 'cli') register_shutdown_function(function(){
 /* --- self-contained DB layer (env-aware for Railway, Docker defaults) --- */
 /* Resolve DB settings from common env schemes. Production has no credential
    defaults: a missing connection setting makes db() return null. */
+/* Is the database schema installed and current? A migration counts as applied when its version (the file name up to
+   the second underscore, 20261203_061 for 20261203_061_label_directions.php) has a row in schema_migrations, which
+   bin/migrate.php writes. On 2026-12-03 production ran for hours on a connected but empty database because the
+   hosting plan skipped the pre-deploy step; health.php and the scheduler now say so instead of reporting healthy.
+   Returns ['installed' => bool, 'pending' => int, 'total' => int]. */
+function schema_status($db) {
+  $want = [];
+  foreach (glob(__DIR__.'/../../database/migrations/*.php') ?: [] as $file) {
+    if (preg_match('/^(\d{8}_\d{3})_/', basename($file), $m)) $want[$m[1]] = true;
+  }
+  $total = count($want);
+  $have = null;
+  if ($db instanceof mysqli) {
+    try {
+      $q = @mysqli_query($db, 'SELECT version FROM schema_migrations');
+      if ($q) { $have = []; while ($row = mysqli_fetch_row($q)) $have[(string)$row[0]] = true; }
+    } catch (Throwable $e) { $have = null; }
+  }
+  if ($have === null) return ['installed' => false, 'pending' => $total, 'total' => $total];
+  $pending = count(array_diff_key($want, $have));
+  return ['installed' => $total > 0 && $pending === 0, 'pending' => $pending, 'total' => $total];
+}
 function db_config() {
   static $c = null;
   if ($c !== null) return $c;

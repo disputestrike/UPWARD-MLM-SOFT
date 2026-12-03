@@ -9,6 +9,7 @@ header('Cache-Control: no-store');
 
 $checks = [
   'database' => false,
+  'schema' => false,
   'app_url' => false,
   'app_secret' => false,
   'admin_auth' => false,
@@ -17,6 +18,10 @@ $checks = [
 $cfg = db_config();
 $l = db();
 $checks['database'] = !empty($cfg['configured']) && $l && @mysqli_ping($l);
+/* A reachable database is not enough: every migration this release ships must be applied (bin/migrate.php, run by
+   railway.json before the deploy and by start.sh on every start). Without this an empty database answered "ok". */
+$schema = $checks['database'] ? schema_status($l) : ['installed' => false];
+$checks['schema'] = !empty($schema['installed']);
 
 $appUrl = trim((string)(getenv('APP_URL') ?: ''));
 $parts = $appUrl === '' ? false : @parse_url($appUrl);

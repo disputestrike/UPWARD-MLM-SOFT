@@ -35,8 +35,11 @@ never committed to the repository or copied into the image.
 `railway.json` runs `php /opt/upward/bin/migrate.php && php /opt/upward/bin/launch-prepare.php` before each deploy
 and uses `/health.php` as the health check. A migration that fails blocks the release. An applied migration file is
 never edited: add a new one. The pre-deploy step refuses a database without the old export unless `FRESH_DB=1` is
-set for a deliberately fresh install. `/health.php` answers 200 only with a reachable database, an https `APP_URL`,
-an `APP_SECRET` of 32 characters or more and at least one named admin.
+set for a deliberately fresh install. `start.sh` runs the same two scripts again on every start, before Apache
+(`MIGRATE_ON_BOOT`, on unless `0`): on the Railway trial plan no deploy ran the pre-deploy step or the health check
+(2026-12-03), and the site ran for hours on an empty database. `/health.php` answers 200 only with a reachable
+database holding every migration (`"schema":true`), an https `APP_URL`, an `APP_SECRET` of 32 characters or more and
+at least one named admin.
 
 ## Settings on the server
 **Required before the first deploy**
@@ -90,5 +93,6 @@ variable of the same name wins and leaves the admin with no button for it. The g
 3. Check the image, merge, back up, deploy from `main`. `/health.php` must answer 200.
 4. In a Railway shell: `LEGACY_IMPORT_ENABLED=1 php /opt/upward/bin/legacy-preservation.php` (dry run), the same with
    `--apply`, then `php /opt/upward/bin/legacy-repair.php` and `php /opt/upward/tools/legacy_data_checks.php`.
-5. Add the keys, point the domain, set `APP_URL` to it.
+5. Add the keys, point the domain, set `APP_URL` to it. Add both `livingupward.com` and `www.livingupward.com` to the
+   service; the site sends visitors on the other one to the `APP_URL` host.
 6. Continue with docs/GO-LIVE.md from "After the run".

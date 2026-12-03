@@ -350,11 +350,19 @@ $cashOut = static function (string $paypalEmail, string $amount) use ($payouts, 
     return ls_http($payouts, 'POST', '/m/payout.php', $pjar, ['csrf' => ls_field($page['body'], 'csrf'), 'paypal_email' => $paypalEmail, 'amount' => $amount], '203.0.113.150');
 };
 $stranger = $cashOut('lowsec-stranger@example.test', '20');
-ls_check('#4 Cash out refuses a PayPal address that is not the account email and not verified, and says why', $stranger['status'] === 200 && str_contains(ls_alert($stranger['body']), 'We send cash-outs to your account email, '.$partnerEmail)
+ls_check('#4 Cash out refuses a PayPal address that is not the account email and not verified, and says why', $stranger['status'] === 200 && str_contains(ls_alert($stranger['body']), 'Cash-outs go to the PayPal account for your sign-in email, '.$partnerEmail)
+    && !str_contains(ls_alert($stranger['body']), 'write to')
     && $requests() === [] && $notices() === [], ls_alert($stranger['body']).' '.ls_log($payouts));
 $db->query("INSERT INTO m_email_verify (email,token,verified,created_at,verified_at) VALUES ('lowsec-pending@example.test','lowsec-token',0,NOW(),NULL)");
 $pending = $cashOut('lowsec-pending@example.test', '20');
-ls_check('#4 an address whose verification link was never opened is refused too', str_contains(ls_alert($pending['body']), 'We send cash-outs to your account email') && $requests() === []);
+ls_check('#4 an address whose verification link was never opened is refused too', str_contains(ls_alert($pending['body']), 'Cash-outs go to the PayPal account for your sign-in email') && $requests() === []);
+/* anyone can open an account and verify its email, so a verified address that is another account's sign-in is refused */
+$otherEmail = 'lowsec-other-account@example.test';
+$account($otherEmail, 'Oz');
+$db->query("INSERT INTO m_email_verify (email,token,verified,created_at,verified_at) VALUES (".ls_q($db, $otherEmail).",'',1,NOW(),NOW())");
+ls_check('#4 a verified address that is the sign-in email of another account is refused', !partner_payout_destination_ok($partnerEmail, strtoupper($otherEmail)));
+$toOther = $cashOut($otherEmail, '20');
+ls_check('#4 and Cash out refuses it', str_contains(ls_alert($toOther['body']), 'Cash-outs go to the PayPal account for your sign-in email') && $requests() === [], ls_alert($toOther['body']));
 
 $own = $cashOut('LowSec-Partner@Example.test', '20');
 $rows = $requests(); $mail = $notices();
@@ -369,6 +377,16 @@ $rows = $requests(); $mail = $notices();
 ls_check('#4 a verified PayPal address that is not the account email is allowed', str_contains(ls_alert($toAlt['body']), 'Cash-out request received') && count($rows) === 2 && $rows[1]['paypal_email'] === $alt, ls_alert($toAlt['body']));
 ls_check('#4 and that request is emailed to the account email, not to the new address', count($mail) === 2 && $mail[1]['to_email'] === $partnerEmail && str_contains((string)$mail[1]['html'], $alt)
     && str_contains((string)$mail[1]['html'], '$15.00') && (int)ls_scalar($db, 'SELECT COUNT(*) FROM m_email_queue WHERE to_email='.ls_q($db, $alt)) === 0, json_encode(array_column($mail, 'to_email')));
+
+/* before anything is paid, a request to an address other than the account email is flagged too */
+[$adminBefore, $adminBeforeErr] = ls_render('m/admin/payouts.php', $finance, ['PAYOUTS_ENABLED' => '1']);
+$altBefore = '';
+foreach (preg_split('~<tr>~', $adminBefore) ?: [] as $chunk) if (str_contains($chunk, (string)$rows[1]['request_ref'])) $altBefore = (string)strstr($chunk, '</tr>', true);
+$ownBefore = '';
+foreach (preg_split('~<tr>~', $adminBefore) ?: [] as $chunk) if (str_contains($chunk, (string)$rows[0]['request_ref'])) $ownBefore = (string)strstr($chunk, '</tr>', true);
+ls_check('#4 Admin > Payouts flags a first cash-out to an address that is not the account email, and names the account email', $altBefore !== ''
+    && str_contains($altBefore, 'data-q="payout-new-destination">Not the account email') && str_contains($altBefore, 'the account email is '.$partnerEmail)
+    && $ownBefore !== '' && !str_contains($ownBefore, 'payout-new-destination'), $adminBeforeErr.' '.substr(strip_tags($altBefore ?: $adminBefore), 0, 300));
 
 /* the first request was paid to the account email; the second names another address; a third goes back to the first */
 $db->query("UPDATE m_payout_requests SET status='paid',approved_by='OP-LS-A',paid_by='OP-LS-B',provider_ref='LOWSEC-PAY-0001',paid_at=NOW() WHERE id=".(int)$rows[0]['id']);

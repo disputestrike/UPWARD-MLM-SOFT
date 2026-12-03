@@ -74,9 +74,13 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
         <td><?= esc($row['request_ref'] ?: '#'.$row['id']) ?><br><span class="adm-muted"><?= esc($row['created_at']) ?></span></td>
         <td><?= esc($row['user_id']) ?><br><span class="adm-muted">available <?= money($row['available'] ?? 0) ?> · reserved <?= money($row['reserved'] ?? 0) ?></span></td>
         <td><?= esc($row['paypal_email']) ?>
-          <?php $lastPaid = strtolower(trim((string)($row['last_paid_email'] ?? ''))); if ($lastPaid !== '' && $lastPaid !== strtolower(trim((string)$row['paypal_email']))): ?>
+          <?php $lastPaid = strtolower(trim((string)($row['last_paid_email'] ?? ''))); $payTo = strtolower(trim((string)$row['paypal_email'])); $account = strtolower(trim((string)($row['email'] ?? '')));
+          if ($lastPaid !== '' && $lastPaid !== $payTo): ?>
             <br><span class="apill bad" data-q="payout-new-destination">New PayPal address</span>
             <br><span class="adm-muted">Last paid to <?= esc($lastPaid) ?>. Confirm with the partner before paying.</span>
+          <?php elseif ($lastPaid === '' && $account !== '' && $account !== $payTo): ?>
+            <br><span class="apill bad" data-q="payout-new-destination">Not the account email</span>
+            <br><span class="adm-muted">First cash-out, and the account email is <?= esc($account) ?>. Confirm with the partner before paying.</span>
           <?php endif; ?>
         </td>
         <td class="r"><b><?= esc($row['currency']).' '.number_format((float)$row['amount'], 2) ?></b></td>

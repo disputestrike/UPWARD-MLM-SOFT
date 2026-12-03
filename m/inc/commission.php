@@ -313,12 +313,26 @@ function commission_reverse($orderRef){
 
 /* Where referral cash may be sent (security review 2026-12-03): the account's own email, or another PayPal address only
    once its owner has opened our verification link for it (customer_email_verified() in inc/auth.php). An address that
-   was only typed into the form is refused, so a session someone else is using cannot send the balance to a stranger. */
+   was only typed into the form is refused, so a session someone else is using cannot send the balance to a stranger.
+   An address that is the sign-in email of another account is refused even when verified: anyone can open an account,
+   verify its email and then name it here, so only addresses that belong to no account can be added this way. */
 function partner_payout_destination_ok($accountEmail, $paypalEmail): bool {
   $accountEmail = strtolower(trim((string)$accountEmail));
   $paypalEmail = strtolower(trim((string)$paypalEmail));
   if (!filter_var($paypalEmail, FILTER_VALIDATE_EMAIL)) return false;
   if ($accountEmail !== '' && hash_equals($accountEmail, $paypalEmail)) return true;
+  $db = commission_db();
+  if (!$db) return false;
+  /* a database without the accounts table has no other account to collide with; any other lookup failure refuses */
+  $hasAccounts = mysqli_query($db, "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='guest_registration' LIMIT 1");
+  if (!$hasAccounts) return false;
+  if (mysqli_fetch_row($hasAccounts)) {
+    $other = mysqli_prepare($db, 'SELECT 1 FROM guest_registration WHERE email=? LIMIT 1');
+    if (!$other) return false;
+    mysqli_stmt_bind_param($other, 's', $paypalEmail);
+    if (!mysqli_stmt_execute($other)) return false;
+    if (mysqli_fetch_row(mysqli_stmt_get_result($other))) return false;
+  }
   require_once __DIR__.'/auth.php';
   return customer_email_verified($paypalEmail);
 }

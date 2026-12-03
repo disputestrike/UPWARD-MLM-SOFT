@@ -14,8 +14,8 @@ never committed to the repository or copied into the image.
    empty volume at `/var/www/data`) and checks the health endpoint, the shop, a product page, a Learn article, the
    scheduler and the upload folders. It must end with `PRODUCTION IMAGE PASS`. Leave `CI_IMAGE_ONLY` out to run every
    integration test as well.
-2. **Merge to `main`.** The first release is pull request #25 (`wave1-integration` into `main`). Later changes reach
-   `main` the same way, through a pull request.
+2. **Merge to `main`.** Changes reach `main` through a pull request. On the live project the `autodeploy` cron
+   service (below) deploys `main` within five minutes of a merge.
 3. **Back up** the database (`mysqldump --single-transaction`) before any deploy that carries a new migration, and
    keep Railway's own database backups on.
 4. **Deploy from `main`.** `tools/railway_go_live.py` runs `railway up` from the folder it is started in, so start it
@@ -27,6 +27,12 @@ never committed to the repository or copied into the image.
   products and carry the old data forward.
 - **Web**, built from the root `Dockerfile`, with a volume mounted at `/var/www/data` (product photos, payment
   proofs, support files and lab reports live there and must survive a deploy).
+- **www-redirect**: the `nginx:1.27-alpine` image with a start command that answers every request with a 301 to
+  `https://livingupward.com` plus the path. It holds `www.livingupward.com`: the trial plan allows one custom domain
+  per service, and the web service holds `livingupward.com`.
+- **autodeploy**: a cron service (`*/5 * * * *`) built from `deploy/autodeploy`. Railway's GitHub app cannot see this
+  repository from the live workspace, so merges do not deploy by themselves; it deploys `main` once when `main` moves.
+  Variables: `RAILWAY_DEPLOY_TOKEN` (project token), `TARGET_SERVICE_ID`, `TARGET_ENVIRONMENT_ID`.
 - **Scheduler**: runs inside the web service every 15 minutes (`CRON_IN_CONTAINER`, on unless set to `0`;
   `CRON_INTERVAL_SECONDS`, default 900). A separate Railway cron that runs `php m/cron.php` also works; a database
   lock keeps two runs from overlapping. An HTTP call to `m/cron.php` must be a POST with `CRON_SECRET` in the
@@ -34,7 +40,8 @@ never committed to the repository or copied into the image.
 
 `railway.json` runs `php /opt/upward/bin/migrate.php && php /opt/upward/bin/launch-prepare.php` before each deploy
 and uses `/health.php` as the health check. Railway reads it only for services that used it before 2026-08-28; on a
-newer service (the live one) set both in the service's Settings > Deploy instead. A migration that fails blocks the release. An applied migration file is
+newer service (the live one) set both in the service's Settings > Deploy instead; its health check path is
+`/health`, because that field refuses a dot (`.htaccess` maps `/health` to `/health.php`). A migration that fails blocks the release. An applied migration file is
 never edited: add a new one. The pre-deploy step refuses a database without the old export unless `FRESH_DB=1` is
 set for a deliberately fresh install. `start.sh` runs the same two scripts again on every start, before Apache
 (`MIGRATE_ON_BOOT`, on unless `0`): on 2026-12-03 no deploy ran the pre-deploy step or the health check, and the
@@ -94,6 +101,7 @@ variable of the same name wins and leaves the admin with no button for it. The g
 3. Check the image, merge, back up, deploy from `main`. `/health.php` must answer 200.
 4. In a Railway shell: `LEGACY_IMPORT_ENABLED=1 php /opt/upward/bin/legacy-preservation.php` (dry run), the same with
    `--apply`, then `php /opt/upward/bin/legacy-repair.php` and `php /opt/upward/tools/legacy_data_checks.php`.
-5. Add the keys, point the domain, set `APP_URL` to it. Add both `livingupward.com` and `www.livingupward.com` to the
-   service; the site sends visitors on the other one to the `APP_URL` host.
+5. Add the keys, point the domain, set `APP_URL` to it. `livingupward.com` is on the web service and
+   `www.livingupward.com` on www-redirect (CNAME and `_railway-verify.www` TXT at the registrar); on a plan with two
+   domains per service both can sit on the web service, which sends the other one to the `APP_URL` host.
 6. Continue with docs/GO-LIVE.md from "After the run".

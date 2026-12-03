@@ -171,6 +171,11 @@ for n in $(seq 1 60); do
 done
 # railway.json makes this the deploy's health check: a deploy only goes live when it answers 200.
 if [ "$(status_of health)" = '200' ] && grep -q '"ok":true' "${out}/health.html"; then pass '/health.php answers 200 in production mode'; else fail "/health.php answers 200 in production mode (got $(status_of health): $(cat "${out}/health.html" 2>/dev/null || true))"; fi
+# The live service's health check is /health: Railway's settings refuse a path with a dot (2026-12-03).
+fetch /health health_short
+if [ "$(status_of health_short)" = '200' ] && grep -q '"schema":true' "${out}/health_short.html"; then pass '/health answers like /health.php (the path Railway checks)'; else fail "/health answers like /health.php (got $(status_of health_short))"; fi
+fetch /deploy/autodeploy/autodeploy.py autodeploy_src
+if [ "$(status_of autodeploy_src)" = '403' ] || [ "$(status_of autodeploy_src)" = '404' ]; then pass 'the deploy folder is not served'; else fail "the deploy folder is not served (got $(status_of autodeploy_src))"; fi
 
 fetch / home
 fetch /m/shop.php shop

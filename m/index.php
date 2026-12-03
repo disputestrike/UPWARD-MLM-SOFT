@@ -292,8 +292,8 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       <div class="sd-head2"><div><p class="eyebrow">Why Upward</p><h2 id="simple-h">Simple to trust. Simple to take.</h2></div></div>
       <div class="simple-grid">
         <div class="simple-tile"><b>Easy to trust</b><p>Every ingredient named on the label, and the Supplement Facts on every product page before you buy.</p></div>
-        <div class="simple-tile"><b>Easy to take</b><p>One bottle, one job. A serving a day, no stack to manage.</p></div>
-        <div class="simple-tile"><b>Easy to understand</b><p>An article for every ingredient: what it is, the amount the studies used, who should ask a doctor first.</p></div>
+        <div class="simple-tile"><b>Easy to take</b><p>One bottle, one job. Simple directions on the label, no stack to manage.</p></div>
+        <div class="simple-tile"><b>Easy to understand</b><p>A guide to each lead ingredient: what it is, what the research tested, who should ask a doctor first.</p></div>
         <div class="simple-tile"><b>Easy to love</b><p><?= $mbDays > 0 ? (int)$mbDays.' days to feel it or your money back.' : 'Feel it, or tell us.' ?><?= smartship_offered() ? ' Smartship you can pause or cancel any time.' : '' ?></p></div>
       </div>
       <ul class="nums-row sd-nums">

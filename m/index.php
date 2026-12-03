@@ -335,7 +335,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       <div class="sd-big sd-big-photo" role="img" aria-label="<?= $storyPhoto !== '' ? 'Friends together after a morning walk' : 'The Upward line' ?>" style="--bg:url('<?= esc($storyImg) ?>')">
         <span class="sd-big-in">
           <?php if ($founder): ?>
-          <small>A note from the founder</small><b><?= esc($founder['title']) ?></b><span class="sd-big-p story-note"><?= $founder['body_html'] /* sanitised on save */ ?></span>
+          <small>A note from our founders</small><b><?= esc($founder['title']) ?></b><span class="sd-big-p story-note"><?= $founder['body_html'] /* sanitised on save */ ?></span>
           <span class="sd-acts"><a class="btn btn-light" href="/m/story.php">Our story</a></span>
           <?php else: ?>
           <small>Our story</small><b>One bottle. One job. The whole label.</b>

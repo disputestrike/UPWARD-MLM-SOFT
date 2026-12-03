@@ -5,7 +5,7 @@ require_once __DIR__.'/inc/content.php';
 $ACTIVE='story';
 $story = content_page('our-story');
 $PTITLE = $story ? $story['title'] : 'Our Story';
-$PDESC = 'Living Upward: the story of Upward, an American wellness company in Irving, Texas. One job per bottle, every ingredient on the label, founded and formulated by Benjamin Peter, Ph.D.';
+$PDESC = 'Living Upward: the story of Upward, an American wellness company in Irving, Texas. One job per bottle, built by founders with years in the wellness industry, working with our scientists and team.';
 require_once __DIR__.'/inc/header.php';
 if ($story): ?>
 <div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1><?= esc($story['title']) ?></h1></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
@@ -52,20 +52,25 @@ if ($story): ?>
   <p class="lead">So every Upward bottle does one job, is built around a few ingredients studied in people, and names every ingredient on the label where you can read it. Then we show you the label before you buy.</p>
 </div></section>
 
-<section class="story-founder-sec" id="founder"><div class="wrap story-founder">
-  <?php if (people_photo('founder') !== ''): ?><div class="story-founder-pic"><img src="<?= esc(people_photo('founder')) ?>" alt="Benjamin Peter, Ph.D., founder of Upward" width="720" height="946" loading="lazy"></div><?php endif; ?>
+<?php /* the people behind Upward, spoken of as a group: our founders, our scientists, our team (owner, 2026-12-03: no
+   founder name or photo on the site) */ ?>
+<section class="story-founder-sec" id="founders"><div class="wrap">
+  <span id="founder" aria-hidden="true"></span>
   <div class="story-founder-copy">
-    <p class="eyebrow">The founder</p>
-    <?php if ($__founder): /* a page with the slug "founder-note" published in admin replaces the biography below */ ?>
+    <p class="eyebrow">The people behind Upward</p>
+    <?php if ($__founder): /* a page with the slug "founder-note" published in admin replaces the text below */ ?>
       <h2 class="h2"><?= esc($__founder['title']) ?></h2>
       <div class="legal-body story-note"><?= $__founder['body_html'] /* sanitised on save */ ?></div>
     <?php else: ?>
-      <h2 class="h2">Benjamin Peter, Ph.D.</h2>
-      <p class="story-role">Founder, CEO and Master Formulator</p>
-      <p class="lead">Benjamin Peter started in 2008 as a financial analyst and moved to Vizient, in research and competitive intelligence. Then he went into wellness: vice president at Max International, and president for Europe, the Middle East and Africa at Puregen.</p>
-      <p class="lead">In those years he studied what his customers needed from a bottle, and began developing his own line to answer it, without compromising on the quality of the ingredients. That line is Upward.</p>
-      <p class="lead">He measures the company the way he did at the start: by the customer who gets the result they came for. The mission he set has not changed either. Impact a billion lives for good.</p>
+      <h2 class="h2">Built by people who know this industry from the inside.</h2>
+      <p class="lead">Our founders spent years in the wellness industry, leading teams, building product lines and listening to the people who bought them. They learned what customers want from a bottle, and how rarely they get it.</p>
+      <p class="lead">Upward is what they built next, with our scientists and our team. They measure it the way they did on day one: by the customer who gets the result they came for. The mission has not changed either. Impact a billion lives for good.</p>
     <?php endif; ?>
+  </div>
+  <div class="story-cols story-people">
+    <div class="story-col"><h3>Our founders</h3><p>Years leading wellness companies and product lines. They set the standard every bottle meets: one job, studied ingredients, and a label you can read before you buy.</p></div>
+    <div class="story-col"><h3>Our scientists</h3><p>They choose each ingredient for the one job its bottle does, from studies in people, and check every amount against the formula before a label is printed.</p></div>
+    <div class="story-col"><h3>Our team</h3><p>They see every order through, from the batch report to your door, and they are the people who answer when you write to us.</p></div>
   </div>
 </div></section>
 
@@ -137,13 +142,12 @@ if ($story): ?>
 .story-num{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--ink);color:#fff;font-weight:700;font-size:.95rem;margin-bottom:12px}
 .story-habits .sd-link{display:inline-block;margin-top:10px}
 .story-founder-sec{padding:72px 0}
-.story-founder{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:56px;align-items:center}
-.story-founder-pic{background:var(--tile);border-radius:24px;overflow:hidden;padding:28px 28px 0;display:flex;align-items:flex-end;justify-content:center}
-.story-founder-pic img{display:block;width:100%;max-width:420px;height:auto}
+.story-founder-copy{max-width:820px}
+.story-people{margin-top:36px}
 .story-role{font-family:var(--mono);font-size:.82rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-d);margin:-4px 0 16px}
 .story-founder-copy .lead{max-width:60ch;margin:0 0 14px}
 .story-wrap .lead a{color:inherit;text-decoration:underline;text-underline-offset:3px}
-@media(max-width:880px){.story-founder{grid-template-columns:1fr;gap:28px}.story-founder-pic{max-width:420px;margin:0 auto}.story-founder-sec{padding:48px 0}}
+@media(max-width:880px){.story-founder-sec{padding:48px 0}.story-people{margin-top:28px}}
 .story-values{counter-reset:v;list-style:none;margin:0;padding:0;display:grid;gap:14px}
 .story-values li{position:relative;padding:16px 18px 16px 62px;background:var(--paper);border:1px solid var(--line);border-radius:14px;line-height:1.55;color:var(--muted)}
 .story-values li b{display:block;color:var(--ink);font-family:var(--font-display);font-weight:600;font-size:1.15rem;margin-bottom:3px}

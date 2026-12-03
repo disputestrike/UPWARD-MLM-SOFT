@@ -285,14 +285,13 @@ require_once __DIR__.'/inc/header.php';
   </section>
   <?php endif; ?>
 
-<?php /* 9. the person behind the formulas (his story is on the Story page) */ ?>
+<?php /* 9. the people behind the formulas, as a group (their story is on the Story page) */ ?>
 <section class="sci-person" aria-labelledby="sci-person-h"><div class="wrap sci-person-in">
-  <?php if (people_photo('founder') !== ''): ?><div class="sci-person-pic"><img src="<?= esc(people_photo('founder')) ?>" alt="Benjamin Peter, Ph.D., founder and master formulator of Upward" width="720" height="946" loading="lazy"></div><?php endif; ?>
   <div>
     <p class="eyebrow">Who formulates Upward</p>
-    <h2 id="sci-person-h">Formulated by Benjamin Peter, Ph.D.</h2>
-    <p>Benjamin Peter is Upward's founder, chief executive and master formulator. He was vice president at Max International and president for Europe, the Middle East and Africa at Puregen before he developed his own line.</p>
-    <a class="sd-link" href="/m/story.php#founder">Read his story <span aria-hidden="true">&rarr;</span></a>
+    <h2 id="sci-person-h">Formulated by our founders and scientists.</h2>
+    <p>Our founders spent years in the wellness industry before they built their own line. Every Upward formula is developed with our scientists and product team, around ingredients studied in people, and every amount is checked against the formula before a label is printed.</p>
+    <a class="sd-link" href="/m/story.php#founders">The people behind Upward <span aria-hidden="true">&rarr;</span></a>
   </div>
 </div></section>
 
@@ -303,7 +302,7 @@ require_once __DIR__.'/inc/header.php';
     <li><b>Can I read the label before I pay?</b><span>Yes. <?= $labels ? 'All '.count($labels).' Supplement Facts panels are <a href="#labels">on this page</a>, and each one is on its product page.' : 'The Supplement Facts panel is on every product page.' ?></span></li>
     <li><b>Is every ingredient named?</b><span>Yes. Every ingredient in every bottle is on the label<?= $blendList !== '' ? ', including each ingredient inside the blends in '.esc($blendList) : '' ?>.</span></li>
     <li><b>Have the ingredients been studied in people?</b><span>Yes, ingredient by ingredient. <?= $studyCount > 0 ? 'The human studies are <a href="#research">named and linked on this page</a>, and the rest of the research is in the' : 'The research is in the' ?> <a href="/m/ingredients.php">ingredient guides</a>.</span></li>
-    <li><b>Who stands behind the formula?</b><span>Benjamin Peter, Ph.D., founder and master formulator. <a href="/m/story.php#founder">His story</a>.</span></li>
+    <li><b>Who stands behind the formula?</b><span>Our founders, after years in the wellness industry, working with our scientists and product team. <a href="/m/story.php#founders">Our story</a>.</span></li>
     <li><b>Can I take it with my medication?</b><span>Ask your doctor first, above all if you take blood-pressure medicine, a blood thinner or aspirin. The cautions are printed on every label and shown on every product page.</span></li>
     <li><b>What if it is not for me?</b><span><?= $guarantee > 0 ? 'Every bottle carries the '.(int)$guarantee.'-day money-back guarantee. If it is not right for you, tell us and we refund the product.' : 'Tell us, and we will make it right.' ?><?php if (function_exists('challenges_enabled') && challenges_enabled()): ?> Join the <a href="/m/challenge.php">free 30-day challenge</a> and keep your own record, day by day.<?php endif; ?></span></li>
   </ol>
@@ -386,13 +385,11 @@ require_once __DIR__.'/inc/header.php';
 .sci-match-facts{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px;color:var(--ink);line-height:1.45}
 .sci-match-facts li{border-top:1px solid var(--line);padding-top:8px}
 .sci-person{padding:72px 0}
-.sci-person-in{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,8fr);gap:48px;align-items:center}
-.sci-person-pic{background:var(--tile);border-radius:24px;overflow:hidden;padding:20px 20px 0;display:flex;align-items:flex-end;justify-content:center}
-.sci-person-pic img{display:block;width:100%;max-width:300px;height:auto}
+.sci-person-in{max-width:880px}
 .sci-person h2{font-size:clamp(1.8rem,3.4vw,2.6rem);line-height:1.12;margin:8px 0 14px}
 .sci-person p{font-size:1.1rem;line-height:1.6;max-width:62ch;margin:0 0 14px}
 @media(max-width:980px){.sci-method ol{grid-template-columns:1fr 1fr}.sci-sys-grid{grid-template-columns:1fr 1fr}.sci-sys:not(#_){grid-column:auto}.sci-sys:last-child:not(#_){grid-column:1/-1}}
-@media(max-width:640px){.sci-sys:last-child:not(#_){grid-column:auto}.sci-method ol,.sci-sys-grid,.sci-match{grid-template-columns:1fr}.sci-person-in{grid-template-columns:1fr;gap:24px}.sci-person-pic{max-width:300px}.sci-systems,.sci-person{padding:48px 0}}
+@media(max-width:640px){.sci-sys:last-child:not(#_){grid-column:auto}.sci-method ol,.sci-sys-grid,.sci-match{grid-template-columns:1fr}.sci-systems,.sci-person{padding:48px 0}}
 .std-sec{padding:72px 0}
 /* the dark bands: the site sets every h1/h2 to the brand brown with :not(#_), so these carry the same weight */
 .sci-dark:not(#_){background-color:var(--brand);color:var(--band-ink)}

@@ -167,17 +167,22 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
            not a supply to stock up on, so it gets the plain quantity field with no "Best value" rung. */
         $__rungs = [];
         if (!$isPack && !$program && !$memberPricing && $stk > 0 && function_exists('routine_pct') && routine_tiers()) foreach ([1, 2, 3] as $__n) { if ($__n > $stk) break; $__pct = routine_pct($__n);
-          $__rungs[] = ['n' => $__n, 'pct' => $__pct, 'one' => money_in(pricing_round($unit['local'] * $__n * (1 - $__pct / 100)), (string)$unit['currency']), 'sub' => $__sub ? money_in(pricing_round($subUnit['local'] * $__n), (string)$unit['currency']) : '']; }
+          $__rungs[] = ['n' => $__n, 'pct' => $__pct, 'one' => money_in(pricing_round($unit['local'] * $__n * (1 - $__pct / 100)), (string)$unit['currency']), 'sub' => $__sub ? money_in(pricing_round($subUnit['local'] * $__n), (string)$unit['currency']) : '',
+            /* the price a day at this rung, from the label's servings (Seed and IM8 sell a supply; the day price shows what it costs) */
+            'dayOne' => price_per_day(pricing_round($unit['local'] * $__n * (1 - $__pct / 100)) / $__n, $__facts, (string)$unit['currency']),
+            'daySub' => $__sub ? price_per_day(pricing_round($subUnit['local'] * $__n) / $__n, $__facts, (string)$unit['currency']) : '']; }
         $__days = (int)(($__facts['servings'] ?? 0) ?: 30); ?>
         <?php if ($__rungs): ?>
         <p class="pd-pick">Choose your supply</p>
         <div class="ladder" id="ladder" data-subqty="<?= (int)$__subQty ?>">
-          <?php $__first = in_array($__subQty, array_column($__rungs, 'n'), true) ? $__subQty : 1; foreach ($__rungs as $__i => $__r): ?>
+          <?php $__want = $__sub ? $__subQty : (int)ceil(30 / max(1, $__days));   /* a thirty-day supply first, as Seed sells one: the guarantee and the timeline both run 30 days */
+          $__first = in_array($__want, array_column($__rungs, 'n'), true) ? $__want : 1; foreach ($__rungs as $__i => $__r): ?>
           <label class="rung<?= $__r['n'] === $__first ? ' on' : '' ?>"><input type="radio" name="qty" value="<?= (int)$__r['n'] ?>"<?= $__r['n'] === $__first ? ' checked' : '' ?>>
             <?php if ($__r['n'] === 3): ?><span class="tag">Best value</span><?php endif; ?>
             <b><?= (int)$__r['n'] ?> bottle<?= $__r['n'] > 1 ? 's' : '' ?></b><span class="days"><?= $__days * (int)$__r['n'] ?> days</span>
             <span class="rp" data-one="<?= esc($__r['one']) ?>" data-sub="<?= esc($__r['sub']) ?>"><?= esc($__sub ? $__r['sub'] : $__r['one']) ?></span>
             <span class="save" data-one="<?= $__r['pct'] > 0 ? 'save '.(int)$__r['pct'].'%' : '' ?>" data-sub="<?= $__sub ? 'save '.(int)$subscriptionPercent.'%' : '' ?>"></span>
+            <?php if ($__r['dayOne'] !== ''): ?><span class="rday" data-one="<?= esc($__r['dayOne']) ?>" data-sub="<?= esc($__r['daySub']) ?>"><?= esc($__sub ? $__r['daySub'] : $__r['dayOne']) ?></span><?php endif; ?>
           </label>
           <?php endforeach; ?>
         </div>
@@ -230,7 +235,9 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       if ($__guarCard): ?><div class="pd-guar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><b><?= esc(ucfirst($__mbl)) ?>.</b> Not right for you? Email us and we refund the product. <a href="/m/legal.php?doc=returns">Details</a></span></div><?php endif; ?>
       <p class="pd-reassure"><?php $__re = array_filter([(!$__guarCard && $__mbl !== '') ? ucfirst($__mbl) : '', !empty($__shipFree) ? 'Free shipping' : (free_shipping_line($__shopCountry) ?: ''), 'Third-party lab tested']); echo esc(implode(' · ', $__re)); ?><?php if (!$__guarCard && $__mbl !== ''): ?> <a href="/m/legal.php?doc=returns">Details</a><?php endif; ?></p>
       <?php if ($__facts): ?><p class="pd-seelabel"><a href="#facts" data-open-label>Full Supplement Facts and every ingredient <span aria-hidden="true">&rsaquo;</span></a><?php if ($__labs): ?> &middot; <a href="/m/quality.php">Lab report<?= count($__labs) > 1 ? 's' : '' ?></a><?php endif; ?></p><?php endif; ?>
-      <?php if (!empty($__copy['supports'])): ?><div class="pd-benefits"><h2>Benefits</h2><ul><?php foreach (array_slice($__copy['supports'], 0, 5) as $__b): ?><li><?= esc($__b) ?><sup>&dagger;</sup></li><?php endforeach; ?></ul></div><?php endif; ?>
+      <?php if (!empty($__copy['supports'])): ?><div class="pd-benefits"><h2>Benefits</h2><ul><?php foreach (array_slice($__copy['supports'], 0, 5) as $__b): ?><li><?= esc($__b) ?><sup>&dagger;</sup></li><?php endforeach; ?></ul><?php $__nStudies = ($__sku !== '' && function_exists('product_research')) ? count(product_research($__sku, 6)) : 0;
+        /* Seed puts "View Clinical Trials" right under its benefits: the studies further down, one tap away */
+        if ($__nStudies > 0): ?><p class="pd-seelabel pd-trials"><a href="#research">See the <?= $__nStudies ?> published stud<?= $__nStudies === 1 ? 'y' : 'ies' ?> behind it <span aria-hidden="true">&rsaquo;</span></a></p><?php endif; ?></div><?php endif; ?>
       <?php $__shareUrl = share_url('/m/product.php?id='.(int)$p['product_id'], share_member_id());
       echo share_buttons($__shareUrl, share_message('Have a look at '.$p['product_name'].' from Upward:', $__shareUrl), (string)$p['product_name']); ?>
       <?php $d = product_description_html((!$isPack && function_exists('product_description_rest')) ? product_description_rest((string)($p['description'] ?? '')) : ($p['description'] ?? ''));
@@ -408,12 +415,12 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   var pOne=<?= json_encode($priceText) ?>, pSub=<?= json_encode(!empty($__sub) ? $subscriptionPriceText : $priceText) ?>;
   document.querySelectorAll('[data-photo]').forEach(function(b){b.addEventListener('click',function(){var m=document.getElementById('galMain'),u=b.getAttribute('data-photo');if(m){m.src=u;m.classList.toggle('scene',/-(pack|info)\.jpg|xmas-trio/.test(u));}});});
   function isSub(){var r=f.querySelector('input[name=sub]:checked');return r&&r.value==='1';}
-  function sync(){ if(sbP) sbP.textContent=isSub()?pSub:pOne; }
+  function sync(){ var c=f.querySelector('#ladder input[name=qty]:checked'),rp=c?c.parentNode.querySelector('.rp'):null,v=rp?rp.getAttribute('data-'+(isSub()?'sub':'one')):'';v=v||(isSub()?pSub:pOne);if(sbP)sbP.textContent=v;var sp=document.getElementById('pdStickyPrice');if(sp)sp.textContent=v; }
   function mode(){return isSub()?'sub':'one';}
-  function paint(){var m=mode();document.querySelectorAll('#ladder .rp').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});document.querySelectorAll('#ladder .save').forEach(function(e){var v=e.getAttribute('data-'+m)||'';e.textContent=v;e.hidden=!v;});var b=document.getElementById('addBtn');if(b&&b.getAttribute('data-'+m))b.textContent=b.getAttribute('data-'+m);document.querySelectorAll('#ladder .rung').forEach(function(r){r.classList.toggle('on',!!r.querySelector('input:checked'));});}
+  function paint(){var m=mode();document.querySelectorAll('#ladder .rp').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});document.querySelectorAll('#ladder .save').forEach(function(e){var v=e.getAttribute('data-'+m)||'';e.textContent=v;e.hidden=!v;});document.querySelectorAll('#ladder .rday').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});var b=document.getElementById('addBtn');if(b&&b.getAttribute('data-'+m))b.textContent=b.getAttribute('data-'+m);document.querySelectorAll('#ladder .rung').forEach(function(r){r.classList.toggle('on',!!r.querySelector('input:checked'));});}
   <?php /* choosing Smartship selects enough bottles to last until the next delivery (2 for a 15-serving bottle); the shopper can still change it */ ?>
 
-  f.addEventListener('change',function(e){if(e.target&&e.target.name==='sub'&&isSub()){var l=document.getElementById('ladder'),n=l?parseInt(l.getAttribute('data-subqty'),10)||1:1,c=f.querySelector('input[name=qty]:checked');if(c&&parseInt(c.value,10)<n){var r=f.querySelector('input[name=qty][value="'+n+'"]');if(r)r.checked=true;}}sync();paint();}); sync(); paint();
+  f.addEventListener('change',function(e){if(e.target&&e.target.name==='sub'&&isSub()){var l=document.getElementById('ladder'),n=l?parseInt(l.getAttribute('data-subqty'),10)||1:1,c=f.querySelector('input[name=qty]:checked');if(c&&parseInt(c.value,10)<n){var r=f.querySelector('input[name=qty][value="'+n+'"]');if(r)r.checked=true;}}sync();paint();}); sync(); paint(); document.addEventListener('DOMContentLoaded',sync);   /* the bottom bar comes after this script */
   if(sbA) sbA.addEventListener('click',function(){ f.submit(); });
   if(bar && 'IntersectionObserver' in window){
     new IntersectionObserver(function(es){es.forEach(function(e){bar.classList.toggle('show',!e.isIntersecting);});},{threshold:0}).observe(f);
@@ -421,6 +428,6 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   if(window.upwEvent) window.upwEvent('ViewContent',{product_id:<?= (int)$p['product_id'] ?>,value:<?= (float)$unit['local'] ?>,currency:<?= json_encode($unit['currency']) ?>});
 })();
 </script>
-<div class="pd-sticky" id="pdSticky" aria-hidden="true"><span><b><?= esc($p['product_name']) ?></b><small><?= esc($priceText) ?><?= ($isPack || $program) ? '' : ' &middot; '.esc(strtolower((string)($__facts['serving'] ?? 'one serving'))).' a day' ?></small></span><button type="button" class="btn" id="pdStickyBtn"><?= (int)($p['qty'] ?? 0) <= 0 ? 'Notify me' : 'Add to bag' ?></button></div>
+<div class="pd-sticky" id="pdSticky" aria-hidden="true"><span><b><?= esc($p['product_name']) ?></b><small><span id="pdStickyPrice"><?= esc($priceText) ?></span><?= ($isPack || $program) ? '' : ' &middot; '.esc(strtolower((string)($__facts['serving'] ?? 'one serving'))).' a day' ?></small></span><button type="button" class="btn" id="pdStickyBtn"><?= (int)($p['qty'] ?? 0) <= 0 ? 'Notify me' : 'Add to bag' ?></button></div>
 <script>(function(){var bar=document.getElementById('pdSticky'),box=document.getElementById('buyForm'),btn=document.getElementById('pdStickyBtn');if(!bar||!box)return;if(btn)btn.addEventListener('click',function(){var n=document.getElementById('notifyEmail')||document.getElementById('notifyBox');if(n){n.scrollIntoView({block:'center'});if(n.focus)n.focus();return;}var b=box.querySelector('button[type=submit],#addBtn');if(b)b.click();else box.submit();});if(!('IntersectionObserver' in window))return;new IntersectionObserver(function(es){es.forEach(function(e){var on=!e.isIntersecting;/* shown whenever the buy box is off screen, above or below: on a phone it starts below the first screen */bar.classList.toggle('is-on',on);bar.setAttribute('aria-hidden',on?'false':'true');});},{threshold:0}).observe(box);})();</script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

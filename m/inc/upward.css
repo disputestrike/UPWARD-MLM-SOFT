@@ -254,6 +254,8 @@ input,select,textarea,button{font-family:var(--sans)}
 .ladder .rung .rp{font-weight:500;margin-top:4px}
 .ladder .rung .save{display:inline-block;margin:6px auto 0;background:var(--gold);color:var(--ink);font-family:var(--mono);font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:var(--pill)}
 .ladder .rung .save:empty{display:none}
+.ladder .rung .rday{font-size:.74rem;color:var(--muted);margin-top:4px}
+.pd-trials{margin-top:.5rem}
 .popt{display:grid;gap:10px}
 .popt-row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;border:1.5px solid var(--line);border-radius:14px;padding:14px;background:#fff;cursor:pointer}
 .popt-row.popt-best{border-color:var(--ink);background:var(--canvas)}

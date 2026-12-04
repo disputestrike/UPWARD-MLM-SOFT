@@ -83,9 +83,35 @@ $heroSlides = array_slice($heroSlides, 0, 1);
 $duo = null;
 if ($storeActive && function_exists('pack_contents')) {
   foreach (products(" where price>0 and status<>'0' and is_pack=1 order by price asc ") as $pk) {
-    if (!catalog_product_row_available($pk)) continue;
+    if (!catalog_product_row_available($pk) || (function_exists('product_is_bundle') && product_is_bundle($pk))) continue;   /* the packs; a dated bundle has its own slide */
     $pcs = pack_contents($pk); if ($pcs['bottles'] < 2) continue;
     $duo = ['row' => $pk, 'c' => $pcs]; break;
+  }
+}
+/* The second hero slide (owner, 2026-12-04: "the first one is what we already have, and then ... a Christmas deal"): a
+   retail bundle on sale now, drawn from the bottles in the new design only, with its own picture (the real bottles on a
+   drawn Christmas set, tools/compose_christmas_trio.py). Its price, the saving and the end time come from the bundle
+   itself (bundle_offer() in inc/packs.php), so the slide says exactly what the bag charges. Outside the bundle's dates,
+   or without its picture, there is no second slide and the hero is exactly as before. */
+$xmas = null;
+$__xmasArt = ['UPW-BUNDLE-CHRISTMAS' => ['art' => 'xmas-trio', 'h' => 'Three bottles for the season, at a Christmas price.',
+  'lead' => 'CellifeIQ for healthy cells, GlucoseMax for healthy blood sugar and CardioFlow for healthy circulation, together through the holidays.']];
+$__newDesign = ['UPW-PRESSBALANCE-60', 'UPW-GLUCOSEMAX-60', 'UPW-CARDIOFLOW-60', 'UPW-CELLIFEIQ-60', 'UPW-UROBALANCE-60', 'UPW-PRIMEMAX-60'];
+if ($storeActive && function_exists('product_is_bundle') && function_exists('bundle_offer')) {
+  foreach (products(" where price>0 and status<>'0' and is_pack=1 and product_type=3 order by product_id ") as $__b) {
+    $__cfg = $__xmasArt[(string)($__b['sku'] ?? '')] ?? null; $__offer = bundle_offer($__b);
+    if (!$__cfg || !$__offer['live'] || !is_file(__DIR__.'/assets/products/'.$__cfg['art'].'.webp') || !is_file(__DIR__.'/assets/products/'.$__cfg['art'].'-phone.webp')) continue;
+    $__c = pack_contents($__b); $__raw = 0; $__l = db(); $__q = $__l ? @mysqli_query($__l, 'SELECT COUNT(*) FROM m_pack_items WHERE pack_product_id='.(int)$__b['product_id']) : false; if ($__q) $__raw = (int)mysqli_fetch_row($__q)[0];
+    if (!$__c['items'] || count($__c['items']) !== $__raw) continue;   /* every bottle in it is found */
+    $__ok = true; foreach ($__c['items'] as $__it) if (!in_array((string)($__it['row']['sku'] ?? ''), $__newDesign, true)) $__ok = false;
+    if (!$__ok) continue;
+    $__u = price_unit($__b, price_channel_current()); $__loose = pack_loose_price($__b);
+    $__member = pricing_is_member_channel($__u['channel']);
+    $__save = (!$__member && $__loose > (float)$__u['local'] + 0.009) ? round($__loose - (float)$__u['local'], 2) : 0.0;
+    $__dp = strtoupper((string)$__u['currency']) === 'USD' ? 2 : 0; $__each = round((float)$__u['local'] / max(1, $__c['bottles']), $__dp);
+    $xmas = ['row' => $__b, 'c' => $__c, 'cfg' => $__cfg, 'offer' => $__offer, 'unit' => $__u, 'loose' => $__loose, 'save' => $__save, 'member' => $__member,
+      'each' => abs($__each * $__c['bottles'] - (float)$__u['local']) < 0.005 ? $__each : 0.0];
+    break;
   }
 }
 $cfX = null; foreach ($live as $x) if ($x['sku'] === 'UPW-CELLIFEIQ-60' && $x['facts']) { $cfX = $x; break; }
@@ -98,7 +124,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
 <main class="mk-home sd-home">
 
   <!-- 1. the hero: the line itself on a table (as Seed shows its jars), the header over it, the approved copy on the left for the flagship -->
-  <section class="sd-hero band-hero" aria-label="Upward">
+  <section class="sd-hero band-hero" aria-label="Upward"<?= $xmas ? ' aria-roledescription="carousel"' : '' ?>>
     <div class="sd-hero-bg" id="heroScenes" aria-hidden="true">
       <?php foreach ($scenes as $i => [$u, $alt]): $__isGroup = strpos($u, 'hero-group') !== false; ?><?= $__isGroup ? '<picture><source media="(max-width:1100px)" srcset="/m/assets/products/hero-group-phone.webp?v='.(int)@filemtime(__DIR__.'/assets/products/hero-group-phone.webp').'">' : '' ?><img src="<?= esc($u) ?>" alt="" width="<?= $__isGroup ? 2400 : 1536 ?>" height="<?= $__isGroup ? 1350 : 1024 ?>"<?= $i === 0 ? ' class="on" fetchpriority="high"' : ' loading="lazy"' ?>><?= $__isGroup ? '</picture>' : '' ?><?php endforeach; ?>
     </div>
@@ -140,6 +166,44 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
 
     </div>
     <script>(function(){var sl=document.querySelectorAll('#heroRot .hero-slide'),pc=document.querySelectorAll('#heroProduct .hero-card'),dots=document.querySelectorAll('.hero-sdots button'),cta=document.getElementById('heroCta'),w=document.getElementById('heroScenes'),im=w?w.querySelectorAll('img'):[],n=sl.length,i=0,t;if(n<2)return;function go(k){sl[i].hidden=true;sl[i].classList.remove('on');if(pc[i]){pc[i].hidden=true;pc[i].classList.remove('on');}if(dots[i])dots[i].classList.remove('on');i=(k+n)%n;sl[i].hidden=false;sl[i].classList.add('on');if(pc[i]){pc[i].hidden=false;pc[i].classList.add('on');}if(dots[i])dots[i].classList.add('on');if(cta){cta.href=sl[i].getAttribute('data-url');cta.textContent='Get '+sl[i].getAttribute('data-name')+' · '+sl[i].getAttribute('data-price');}if(im.length>1){im.forEach(function(x,j){x.classList.toggle('on',j===i%im.length);});}}function arm(){clearInterval(t);t=setInterval(function(){go(i+1);},7000);}dots.forEach(function(d,k){d.addEventListener('click',function(){go(k);arm();});});if(!window.matchMedia||!window.matchMedia('(prefers-reduced-motion: reduce)').matches)arm();})();</script>
+    <?php if ($xmas): $__x = $xmas; $__cur = (string)$__x['unit']['currency']; $__art = '/m/assets/products/'.$__x['cfg']['art']; $__href = '/m/product.php?id='.(int)$__x['row']['product_id'];
+      $__v = (int)@filemtime(__DIR__.'/assets/products/'.$__x['cfg']['art'].'.webp'); $__vp = (int)@filemtime(__DIR__.'/assets/products/'.$__x['cfg']['art'].'-phone.webp'); ?>
+    <!-- 1b. the second slide: the dated bundle (owner, 2026-12-04). It lies over the first slide, which keeps its own size,
+         so the hero is the same height with or without it; only one slide is ever reachable by keyboard or screen reader. -->
+    <div class="hx-slide" id="hxSlide2" role="group" aria-roledescription="slide" aria-label="2 of 2: <?= esc($__x['row']['product_name']) ?>" aria-hidden="true" inert>
+      <div class="hx-bg" aria-hidden="true"><picture><source media="(max-width:1100px)" srcset="<?= esc($__art) ?>-phone.webp?v=<?= $__vp ?>"><img src="<?= esc($__art) ?>.webp?v=<?= $__v ?>" alt="" width="2400" height="1350" loading="lazy" decoding="async"></picture></div>
+      <div class="hx-in">
+        <div class="hx-copy">
+          <p class="hx-kicker"><?php if ($__x['save'] > 0): ?><span class="hx-seal">Save <?= esc(money_in($__x['save'], $__cur)) ?></span><?php endif; ?><span><?= esc($__x['row']['product_name']) ?> &middot; until <?= esc($__x['offer']['ends']->format('F j')) ?></span></p>
+          <h2 class="hx-h"><?= esc($__x['cfg']['h']) ?></h2>
+          <p class="hx-lead"><?= esc($__x['cfg']['lead']) ?><sup>&dagger;</sup></p>
+          <p class="hx-price"><b><?= esc(money_in((float)$__x['unit']['local'], $__cur)) ?></b><?php if ($__x['save'] > 0): ?> <s><?= esc(money_in($__x['loose'], $__cur)) ?></s><?php endif; ?> <span><?= (int)$__x['c']['bottles'] ?> bottles<?= ($__x['each'] > 0 && !$__x['member']) ? ' &middot; '.esc(money_in($__x['each'], $__cur)).' each' : '' ?></span></p>
+          <div class="sd-acts"><a class="btn" href="<?= esc($__href) ?>">Get the <?= esc($__x['row']['product_name']) ?></a><a class="sd-link" href="/m/add.php?id=<?= (int)$__x['row']['product_id'] ?>">Add to bag <span aria-hidden="true">&rarr;</span></a></div>
+          <p class="hx-fine">Bundle price until <?= esc(bundle_ends_text($__x['offer'])) ?>.<?= $__x['member'] ? '' : ' Promo codes do not apply to a bundle.' ?><?= $__x['save'] > 0 ? ' The struck price is the same bottles bought one by one in one bag.' : '' ?></p>
+        </div>
+      </div>
+    </div>
+    <div class="hx-nav" role="group" aria-label="Choose a slide">
+      <button type="button" class="hx-play" aria-label="Pause the slides" data-on="Pause the slides" data-off="Play the slides"></button>
+      <button type="button" class="hx-dot is-on" aria-label="Slide 1: Feel the lift, every day" aria-current="true"></button>
+      <button type="button" class="hx-dot" aria-label="Slide 2: <?= esc($__x['row']['product_name']) ?>" aria-current="false"></button>
+    </div>
+    <p class="mk-sr" id="hxLive" aria-live="polite"></p>
+    <script>(function(){var hero=document.getElementById('hxSlide2');if(!hero)return;hero=hero.parentNode;var one=hero.querySelector('.sd-hero-in'),two=document.getElementById('hxSlide2'),dots=hero.querySelectorAll('.hx-dot'),play=hero.querySelector('.hx-play'),live=document.getElementById('hxLive'),img=two.querySelector('img'),i=0,t=null,stopped=false,hov=false,foc=false,reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function show(k,said){i=k;var on2=k===1;hero.classList.toggle('hx-two',on2);two.setAttribute('aria-hidden',on2?'false':'true');if(on2){two.removeAttribute('inert');one.setAttribute('inert','');one.setAttribute('aria-hidden','true');}else{two.setAttribute('inert','');one.removeAttribute('inert');one.removeAttribute('aria-hidden');}
+        for(var j=0;j<dots.length;j++){dots[j].classList.toggle('is-on',j===k);dots[j].setAttribute('aria-current',j===k?'true':'false');}if(said&&live)live.textContent='Slide '+(k+1)+' of 2';}
+      function ui(){var on=!!t;play.classList.toggle('is-paused',!on);play.setAttribute('aria-label',on?play.getAttribute('data-on'):play.getAttribute('data-off'));}
+      function start(){if(stopped||reduce||t)return;t=setInterval(function(){if(!hov&&!foc&&!document.hidden)show(1-i,false);},7000);ui();}
+      function stop(){if(t){clearInterval(t);t=null;}ui();}
+      for(var d=0;d<dots.length;d++)(function(k){dots[k].addEventListener('click',function(){stopped=true;stop();show(k,true);});})(d);
+      play.addEventListener('click',function(){if(t){stopped=true;stop();}else{stopped=false;reduce=false;start();show(1-i,false);}});
+      hero.addEventListener('mouseenter',function(){hov=true;});hero.addEventListener('mouseleave',function(){hov=false;});
+      hero.addEventListener('focusin',function(){foc=true;});hero.addEventListener('focusout',function(e){if(!hero.contains(e.relatedTarget))foc=false;});
+      var x0=null,y0=0;hero.addEventListener('pointerdown',function(e){if(e.pointerType==='mouse')return;x0=e.clientX;y0=e.clientY;});
+      hero.addEventListener('pointerup',function(e){if(x0===null)return;var dx=e.clientX-x0,dy=e.clientY-y0;x0=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){stopped=true;stop();show(1-i,true);}});
+      window.addEventListener('load',function(){if(img)img.loading='eager';});
+      ui();start();})();</script>
+    <?php endif; ?>
   </section>
 
   <?php if ($pressLogos): ?>
@@ -219,7 +283,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         $__packBig = null; $__packBigN = 0;
         if ($storeActive && function_exists('pack_contents') && function_exists('pack_art_url')) {
           foreach (products(" where price>0 and status<>'0' and is_pack=1 ") as $__pk) {
-            if (!catalog_product_row_available($__pk)) continue;
+            if (!catalog_product_row_available($__pk) || (function_exists('product_is_bundle') && product_is_bundle($__pk))) continue;
             $__pkN = (int)pack_contents($__pk)['bottles'];
             if ($__pkN > $__packBigN && pack_art_url($__pk) !== '') { $__packBig = $__pk; $__packBigN = $__pkN; }
           }

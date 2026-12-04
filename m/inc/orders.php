@@ -119,41 +119,52 @@ function cart_compute($state='',$zip='',$city=''){
      same bottles cost loose. */
   $routinePct=0; $mixUnits=0; $mixLoose=0;
   if($baseChannel==='retail' && function_exists('routine_pct')){
-    $packCounted=false;
+    $packCounted=false; $multi=0;   /* lines that each hold several bottles: the pack once, every bundle in the bag */
     foreach($cart as $rid=>$rq){ $rp=product($rid); $rq=(int)$rq; if(!$rp || $rq<=0) continue;
-      if(product_is_pack($rp)){ if($packCounted || $packBlocked) continue; $packCounted=true; $mixUnits+=function_exists('pack_contents') ? (int)pack_contents($rp)['bottles'] : 0; continue; }
+      if(function_exists('product_is_bundle') && product_is_bundle($rp)){ $mixUnits+=(function_exists('pack_contents') ? (int)pack_contents($rp)['bottles'] : 0)*min($rq,20); $multi+=min($rq,20); continue; }   /* a bundle's bottles count too, every bundle in the bag */
+      if(product_is_pack($rp)){ if($packCounted || $packBlocked) continue; $packCounted=true; $multi++; $mixUnits+=function_exists('pack_contents') ? (int)pack_contents($rp)['bottles'] : 0; continue; }
       if(isset($subs[$rid])) continue;
       $mixLoose+=min($rq,20); }
     $mixUnits+=$mixLoose;
-    $routinePct=$mixLoose>0 ? routine_pct($mixUnits) : 0;
+    /* one pack or one bundle alone already holds the level its own bottles reach; a loose bottle, or a second pack or
+       bundle beside it, opens the level of every bottle in the bag (review 2026-12-04: a Starter Pack beside the
+       Christmas Trio otherwise cost more than the same two bottles loose in that bag) */
+    $routinePct=($mixLoose>0 || $multi>=2) ? routine_pct($mixUnits) : 0;
   }
   $packNet=0.0; $packOwn=0.0;   /* what the pack line costs after its own saving, and that saving (the Mix & save level of the bag) */
+  $bundleNet=0.0; $bundleOwn=0.0;   /* the same for retail bundles, which no code or friend discount reduces */
   foreach($cart as $id=>$qty){ $p=product($id); $qty=(int)$qty; if(!$p || $qty<=0) continue;
-    $isPack=product_is_pack($p);
+    /* a retail bundle is a pack for its price, picture and stock, but none of the Brand Partner pack rules apply: any
+       number of them, beside a pack or not, stored as is_pack=0 so no pack PV, Fast Start or one-pack rule reads it */
+    $isBundle=function_exists('product_is_bundle') && product_is_bundle($p); $isPack=product_is_pack($p) && !$isBundle;
     if($isPack){ if($packSeen || $packBlocked) continue; $packSeen=true; $qty=1; unset($subs[$id]); }
+    if($isBundle) unset($subs[$id]);
     $qty=min($qty,20);
     $isSub=isset($subs[$id]);
     $unit=price_unit($p,$baseChannel,$country); $line=pricing_round($unit['local']*$qty); $own=0.0;
     if($isSub){ $subUnit=price_unit($p,$subChannel,$country); $own=pricing_round(max(0,$unit['local']-$subUnit['local'])*$qty); $sav+=$own; }
-    elseif(function_exists('qty_break')){ $qb=qty_break($id,$qty); $pct=$qb?(int)$qb['discount_pct']:0; if($routinePct>$pct && !$isPack) $pct=$routinePct; if($pct>0){ $own=round($line*$pct/100,2); $qsav+=$own; } }  // quantity break or Mix & save, the larger one (doesn't stack with Smartship)
-    /* a pack beside single bottles: its bottles get the bag's Mix & save level, not only the level they reach alone */
-    if($isPack && $routinePct>0 && function_exists('pack_price_at_tier')){ $atTier=pack_price_at_tier($p,$country,(int)$routinePct); if($atTier>0 && $atTier<$line-$own-0.004){ $extra=round($line-$own-$atTier,2); $own+=$extra; $qsav+=$extra; $packOwn+=$extra; } }
+    elseif(!$isBundle && function_exists('qty_break')){ $qb=qty_break($id,$qty); $pct=$qb?(int)$qb['discount_pct']:0; if($routinePct>$pct && !$isPack) $pct=$routinePct; if($pct>0){ $own=round($line*$pct/100,2); $qsav+=$own; } }  // quantity break or Mix & save, the larger one (doesn't stack with Smartship)
+    /* a pack or bundle beside single bottles: its bottles get the bag's Mix & save level, not only the level they reach
+       alone (for every bundle of that kind in the bag; a bundle's own price is usually below it already) */
+    if(($isPack || $isBundle) && $routinePct>0 && function_exists('pack_price_at_tier')){ $atTier=round(pack_price_at_tier($p,$country,(int)$routinePct)*$qty,2); if($atTier>0 && $atTier<$line-$own-0.004){ $extra=round($line-$own-$atTier,2); $own+=$extra; $qsav+=$extra; if($isPack) $packOwn+=$extra; else $bundleOwn+=$extra; } }
     if(!$isSub) $allSub=false;
     if($isPack) $packNet+=$line-$own;
+    if($isBundle) $bundleNet+=$line-$own;
     $unitBv=(float)$unit['bv']; $lineBv=round($unitBv*$qty,4);
     $sub+=$line;
-    $items[]=['product_id'=>(int)$id,'name'=>substr($p['product_name'].(($isPack&&function_exists('pack_contents_label')&&pack_contents_label($p)!=='')?' ('.pack_contents_label($p).')':''),0,190),'qty'=>$qty,'price'=>$unit['local'],'sub'=>$isSub?1:0,'line'=>$line,'unit_bv'=>$unitBv,'line_bv'=>$lineBv,
-      'is_pack'=>$isPack?1:0,'unit_usd'=>$unit['usd'],'price_channel'=>$isSub?$subChannel:$baseChannel,
+    $items[]=['product_id'=>(int)$id,'name'=>substr($p['product_name'].((($isPack||$isBundle)&&function_exists('pack_contents_label')&&pack_contents_label($p)!=='')?' ('.pack_contents_label($p).')':''),0,190),'qty'=>$qty,'price'=>$unit['local'],'sub'=>$isSub?1:0,'line'=>$line,'unit_bv'=>$unitBv,'line_bv'=>$lineBv,
+      'is_pack'=>$isPack?1:0,'is_bundle'=>$isBundle?1:0,'unit_usd'=>$unit['usd'],'price_channel'=>$isSub?$subChannel:$baseChannel,
       'currency'=>$currency,'country_code'=>$countryCode,'sales_rate'=>$salesRate,'commission_rate'=>$commissionRate]; }
   /* Dollars keep cents; every other currency (naira, CFA) is whole units, as the unit prices already are, so a bank
      transfer can match the total exactly. */
   $dp=$currency==='USD' ? 2 : 0;
   $sub=round($sub,$dp); $sav=round($sav,$dp); $qsav=round($qsav,$dp);
   $net=$sub-$sav-$qsav; $code=promotions_enabled() ? ($_SESSION['mcode']??'') : ''; $disc=0;
-  $packNet=round(min($packNet,$net),$dp);
+  $packNet=round(min($packNet,$net),$dp); $bundleNet=round(min($bundleNet,max(0,$net-$packNet)),$dp);
   /* Promo codes and the friend discount are retail offers: a Brand Partner already pays the member price. A first-order
      (welcome) code takes its percent off the single bottles, at their price after Mix & save or the Smartship price, and
-     never off a pack. It is refused for an email address or an account that has bought before. */
+     never off a pack. It is refused for an email address or an account that has bought before. No code and no friend
+     discount comes off a retail bundle: its price is already the offer (bundle_offer() in packs.php). */
   $retailBag=!(function_exists('pricing_is_member_channel') && pricing_is_member_channel($baseChannel));
   $promoEmail=(string)(($packUser['email'] ?? '') ?: ($_SESSION['m_lead_email'] ?? ''));
   $discOnPacks=false; $freeShipCode=false; $codeNote='';
@@ -166,8 +177,9 @@ function cart_compute($state='',$zip='',$city=''){
         if($pr['kind']==='freeship') $freeShipCode=true;
         else {
           $firstOrder=!empty($pr['first_order_only']);
-          $disc=round(($firstOrder ? max(0,$net-$packNet) : $net)*max(0,(int)$pr['value'])/100,$dp); $discOnPacks=!$firstOrder;
+          $disc=round(max(0,$net-$bundleNet-($firstOrder ? $packNet : 0))*max(0,(int)$pr['value'])/100,$dp); $discOnPacks=!$firstOrder;
           if($firstOrder && $disc<=0 && $packNet>0) $codeNote='Code '.strtoupper((string)$code).' takes '.(int)$pr['value'].'% off single bottles. It does not apply to packs.';
+          elseif($disc<=0 && $bundleNet>0) $codeNote='Code '.strtoupper((string)$code).' does not apply to a bundle: its price is already the offer.';
         }
       }
     }
@@ -175,7 +187,7 @@ function cart_compute($state='',$zip='',$city=''){
   if(!$retailBag) $code='';
   /* Approved partner discount: explicit, capped, and separately promotion-gated. */
   $ambPct=function_exists('partner_friend_discount_percent') ? partner_friend_discount_percent() : 0;
-  if($retailBag && !empty($_SESSION['mref']) && $ambPct>0 && function_exists('partner_profile_for_candidate') && partner_profile_for_candidate($_SESSION['mref'])){ $ambDisc=round($net*$ambPct/100,$dp);
+  if($retailBag && !empty($_SESSION['mref']) && $ambPct>0 && function_exists('partner_profile_for_candidate') && partner_profile_for_candidate($_SESSION['mref'])){ $ambDisc=round(max(0,$net-$bundleNet)*$ambPct/100,$dp);
     if($ambDisc>$disc){ $disc=$ambDisc; $code='FRIEND'.$ambPct; $discOnPacks=true; $codeNote=''; } }
   /* What the shopper pays for the products: after every saving and code, before delivery and tax. Free shipping is
      measured on this one figure, and the bag, the drawer and checkout read it from here (audit 2026-11-12, #100). */
@@ -205,14 +217,17 @@ function cart_compute($state='',$zip='',$city=''){
      discount, a general code), never by Mix & save or a first-order code on the bottles beside it; the single bottles
      share the rest in proportion, as before. Volume follows the money the same way (Smartship keeps its own price
      channel and full BV), so a pack's PV is not cut by a saving on another line. */
-  $packPaid=max(0,round($packNet-(($discOnPacks && $net>0) ? $disc*$packNet/$net : 0),2));
-  $paidBy=['pack'=>min($packPaid,$commissionable),'bottle'=>max(0,round($commissionable-min($packPaid,$commissionable),2))];
-  $gross=['pack'=>0.0,'bottle'=>0.0]; $lines=['pack'=>0,'bottle'=>0];
-  foreach($items as $item){ $g=!empty($item['is_pack'])?'pack':'bottle'; $gross[$g]+=(float)$item['line']; $lines[$g]++; }
+  $discBase=$net-$bundleNet;   /* what a code or the friend discount was taken on: everything but bundles */
+  $packPaid=max(0,round($packNet-(($discOnPacks && $discBase>0) ? $disc*$packNet/$discBase : 0),2));
+  $packPaidC=min($packPaid,$commissionable); $bundlePaid=min(max(0,round($bundleNet,2)),max(0,round($commissionable-$packPaidC,2)));
+  $paidBy=['pack'=>$packPaidC,'bundle'=>$bundlePaid,'bottle'=>max(0,round($commissionable-$packPaidC-$bundlePaid,2))];
+  $group=static fn(array $item): string => !empty($item['is_pack']) ? 'pack' : (!empty($item['is_bundle']) ? 'bundle' : 'bottle');
+  $gross=['pack'=>0.0,'bundle'=>0.0,'bottle'=>0.0]; $lines=['pack'=>0,'bundle'=>0,'bottle'=>0];
+  foreach($items as $item){ $g=$group($item); $gross[$g]+=(float)$item['line']; $lines[$g]++; }
   /* a pack's points are the pack PV set on it: Mix & save on its bottles does not cut them (only a discount taken on packs does) */
-  $bvBase=['pack'=>$gross['pack']-$packOwn,'bottle'=>$gross['bottle']-$sav]; $seen=['pack'=>0,'bottle'=>0]; $given=['pack'=>0.0,'bottle'=>0.0];
+  $bvBase=['pack'=>$gross['pack']-$packOwn,'bundle'=>$gross['bundle'],'bottle'=>$gross['bottle']-$sav];   /* a bundle's BV follows its price: a Mix & save top-up on it cuts its BV in step (its unit BV already holds its own offer) */ $seen=['pack'=>0,'bundle'=>0,'bottle'=>0]; $given=['pack'=>0.0,'bundle'=>0.0,'bottle'=>0.0];
   foreach($items as &$item){
-    $g=!empty($item['is_pack'])?'pack':'bottle'; $seen[$g]++;
+    $g=$group($item); $seen[$g]++;
     $itemNet=$seen[$g]===$lines[$g]
       ? round($paidBy[$g]-$given[$g],2)
       : round($gross[$g]>0 ? $paidBy[$g]*((float)$item['line']/$gross[$g]) : 0,2);

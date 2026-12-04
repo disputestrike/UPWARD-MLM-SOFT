@@ -800,7 +800,7 @@ function backoffice_packs(array $country): array
     if (!function_exists('products') || !function_exists('product_is_pack') || !function_exists('price_unit')) return [];
     $out = [];
     foreach (products() as $product) {
-        if (!product_is_pack($product)) continue;
+        if (!product_is_enrollment_pack($product)) continue;   /* a retail bundle never enrolls anyone */
         $unit = price_unit($product, 'member_placed', $country);
         if ((float)$unit['local'] <= 0) continue;
         $out[] = ['product' => $product, 'unit' => $unit];
@@ -962,7 +962,7 @@ function backoffice_enroll_validate(mysqli $db, string $sponsorId, array $input)
     if ($states && !in_array($state, $states, true)) return [false, 'Choose the state from the list.'];
     if ($countryCode === 'US' && $zip === '') return [false, 'Enter the ZIP code.'];
     $product = function_exists('product') ? product($productId) : null;
-    if (!$product || !product_is_pack($product)) return [false, 'Choose a pack.'];
+    if (!$product || !product_is_enrollment_pack($product)) return [false, 'Choose a pack.'];
     $parent = '';
     $leg = '';
     if (in_array($placement, ['auto', 'auto_l', 'auto_r'], true)) {
@@ -1078,7 +1078,7 @@ function backoffice_pack_reserve(mysqli $db, ?array $enrollment, string $actor, 
         $country = country_get((string)$enrollment['country_code']);
         if (!$country || (int)$country['enabled'] !== 1) return ['ok' => false, 'message' => 'That country is not open for orders.'];
         $product = product((int)$enrollment['product_id']);
-        if (!$product || !product_is_pack($product)) return ['ok' => false, 'message' => 'That pack is no longer available. Ask the office to change it.'];
+        if (!$product || !product_is_enrollment_pack($product)) return ['ok' => false, 'message' => 'That pack is no longer available. Ask the office to change it.'];
         $state = (string)$enrollment['ship_state'];
         $quote = backoffice_pack_quote($product, $country, $state);
         if ((float)$quote['total'] <= 0) return ['ok' => false, 'message' => 'That pack has no member price in this country yet.'];

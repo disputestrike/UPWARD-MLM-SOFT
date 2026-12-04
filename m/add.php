@@ -32,8 +32,8 @@ if (isset($_GET['clearcode'])) { unset($_SESSION['mcode'], $_SESSION['mcode_err'
    different pack replaces the one already in the bag. */
 $addToCart = function(array &$cart, int $id, int $qty) {
   $p = product($id); if (!$p) return false;
-  if (product_is_pack($p)) {
-    foreach (array_keys($cart) as $other) { $op = product($other); if ((int)$other !== $id && $op && product_is_pack($op)) { unset($cart[$other], $_SESSION['msub'][$other]); } }
+  if (product_is_enrollment_pack($p)) {   /* a retail bundle is not a Brand Partner pack: it adds like a bottle */
+    foreach (array_keys($cart) as $other) { $op = product($other); if ((int)$other !== $id && $op && product_is_enrollment_pack($op)) { unset($cart[$other], $_SESSION['msub'][$other]); } }
     $cart[$id] = 1;
     return true;
   }
@@ -51,7 +51,7 @@ if (isset($_GET['remove'])) {
      1 to 20, the same limit an add applies. It carries the session token like a remove. A pack stays at one (one pack
      per person), a product that is not in the bag is not added, and taking a line out is the Remove control's job. */
   $sid = (int)$_GET['set']; $srow = $sid > 0 ? product($sid) : null;
-  if ($tokenOk && $srow && isset($cart[$sid]) && !product_is_pack($srow)) $cart[$sid] = max(1, min(20, (int)($_GET['qty'] ?? 1)));
+  if ($tokenOk && $srow && isset($cart[$sid]) && !product_is_enrollment_pack($srow)) $cart[$sid] = max(1, min(20, (int)($_GET['qty'] ?? 1)));
 } elseif (isset($_GET['ids'])) {                       // concierge "add routine" (comma list)
   foreach (explode(',', (string)$_GET['ids']) as $i) { $i=(int)$i; if ($i>0) $addToCart($cart, $i, 1); }
 } elseif (isset($_GET['id'])) {

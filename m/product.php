@@ -40,6 +40,8 @@ $unit = price_unit($p, price_channel_current(false), $shopCountry);
 $subUnit = price_unit($p, price_channel_current(true), $shopCountry);
 $retailUnit = price_unit($p, 'retail', $shopCountry);
 $isPack = product_is_pack($p);
+$isBundle = $isPack && function_exists('product_is_bundle') && product_is_bundle($p);   /* a retail bundle: a dated offer, sold like a pack */
+$bundleOffer = $isBundle ? bundle_offer($p) : null;
 $packC = ($isPack && function_exists('pack_contents')) ? pack_contents($p) : null;
 if ($isPack && $packC && $packC['items']) $p['qty'] = pack_available($p) ? max(1, pack_stock($p)) : 0;   /* a pack with contents: its stock is its bottles' stock */
 /* A bottle whose label sets a short program (product_program() in inc/facts.php) is presented as that program: sold
@@ -115,7 +117,7 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?php if ($isPack && $packC && !empty($packC['names'])): /* a pack says what is in it, under its name */ ?><p class="pd-pitch"><?= esc($p['product_name'].': '.implode(', ', $packC['names']).' in one order, at one price. Each bottle is the same one sold on its own, with its own label.') ?></p><?php endif; ?>
       <?= render_summary($p['product_id']) ?>
       <?php if ($isPack): ?><div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php $__cnt = product_lineup_count(product_lineup_entry($p)); if ($__cnt !== ''): ?><span><?= esc($__cnt) ?></span><?php endif; ?></div><?php endif; ?>
-      <div class="price"><?= esc($priceText) ?><?php if ($memberPricing): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
+      <div class="price"><?= esc($priceText) ?><?php if ($memberPricing && (float)$retailUnit['local'] > (float)$unit['local'] + 0.009): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
       <?php /* next to the price: what the owner confirms of every bottle (third-party lab tested, 2026-11-26), and free delivery where every zone is free */
       $__shipFree = function_exists('shipping_always_free') && shipping_always_free((string)($shopCountry['country_code'] ?? '')); ?>
       <?php $__sku0 = facts_sku($p); $__ppd = (!$isPack && $__sku0 !== '') ? price_per_day((float)$unit['local'], supplement_facts($__sku0), (string)$unit['currency']) : '';
@@ -124,11 +126,12 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?php if ($vatRate > 0): ?><p style="margin:-.5rem 0 .8rem;font-size:.82rem;color:var(--gray)">plus <?= esc($vatText) ?>% VAT at checkout</p><?php endif; ?>
       <?php if ($isPack && $memberPricing && product_pack_pv($p) > 0): /* points and the one-per-partner rule are a Brand Partner's business, not a shopper's */ ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; one pack per Brand Partner</p><?php endif; ?>
       <?php if ($isPack && $packC && $packC['items']): $__sep = pack_loose_price($p, $shopCountry);   /* the same bottles loose in one bag, after Mix & save: what the bag would charge */ ?>
-      <div class="pd-pack"><p class="eyebrow">What is in the pack</p><ul>
+      <div class="pd-pack"><p class="eyebrow">What is in the <?= $isBundle ? 'bundle' : 'pack' ?></p><ul>
         <?php foreach ($packC['items'] as $__it): $__o = function_exists('product_outcome') ? product_outcome(facts_sku($__it['row'])) : ['outcome' => '']; ?>
         <li><a href="/m/product.php?id=<?= (int)$__it['product_id'] ?>"><img src="<?= esc(pphoto($__it['row'])) ?>" alt="" width="56" height="56" loading="lazy"><span><b><?= $__it['qty'] > 1 ? (int)$__it['qty'].' &times; ' : '' ?><?= esc($__it['row']['product_name']) ?></b><?= $__o['outcome'] !== '' ? '<small>'.esc($__o['outcome']).'<sup>&dagger;</sup></small>' : '' ?></span></a></li>
         <?php endforeach; ?>
-      </ul><?php if (!$memberPricing && $__sep > (float)$unit['local'] + 0.009): ?><p class="pd-pack-save">The same bottles bought one by one in one bag: <s><?= esc(money_in($__sep, (string)$unit['currency'])) ?></s>. In the pack: <b><?= esc($priceText) ?></b>, so you keep <?= esc(money_in($__sep - (float)$unit['local'], (string)$unit['currency'])) ?>.</p><?php endif; ?>
+      </ul><?php if (!$memberPricing && $__sep > (float)$unit['local'] + 0.009): ?><p class="pd-pack-save">The same bottles bought one by one in one bag: <s><?= esc(money_in($__sep, (string)$unit['currency'])) ?></s>. In the <?= $isBundle ? 'bundle' : 'pack' ?>: <b><?= esc($priceText) ?></b>, so you keep <?= esc(money_in($__sep - (float)$unit['local'], (string)$unit['currency'])) ?>.</p><?php endif; ?>
+      <?php if ($bundleOffer && $bundleOffer['live'] && !$memberPricing): ?><p class="pd-pack-note"><b>Bundle price until <?= esc(bundle_ends_text($bundleOffer)) ?>.</b> Promo codes do not apply to a bundle.</p><?php endif; ?>
       <p class="pd-pack-note">Every bottle ships with its own label; the Supplement Facts, directions and warnings are on each bottle's page.</p></div>
       <?php endif; ?>
       <?php /* what the label claims, from the printed label; the description's key ingredients only for products without a transcribed label */
@@ -265,7 +268,8 @@ if (trim((string)($__st['h'] ?? '')) !== ''): ?>
 if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product_outcome($__sku) : ['outcome' => ''];
   $__mbl2 = money_back_line(); ?>
 <section class="pd-expect" aria-labelledby="expect-h"><div class="wrap">
-  <?php if (!$program): ?>
+  <?php if (!$program): $__lifePic = people_photo_html('home-hero', 'A woman holding a glass of water in her kitchen', 'pd-expect-photo'); ?>
+  <div class="pd-expect-grid<?= $__lifePic !== '' ? ' has-photo' : '' ?>"><div>
   <div class="sec-head"><p class="sub">What to expect</p><h2 class="h2" id="expect-h">Your first thirty days, step by step.</h2></div>
   <ol class="expect-steps">
     <?php /* the bottle's own first week and first month (database/seed/outcomes.php 'expect'), else the routine every daily bottle shares */
@@ -277,6 +281,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
     <li><em>Weeks 2 to 4</em><b><?= esc(isset($__ex2[0]) ? (string)$__ex2[0] : ($__po2['outcome'] !== '' ? $__po2['outcome'] : (string)$__facts['line'])) ?><sup>&dagger;</sup></b><span><?= esc(isset($__ex2[1]) ? (string)$__ex2[1] : 'Stay consistent: the same serving, every day. Most people judge a routine at 30 days.') ?></span></li>
     <li><em>Day 30</em><b>Love it, or your money back.</b><span><?= $__mbl2 !== '' ? 'Not feeling it? Email us inside the '.esc($__mbl2).' window and we refund the bottle.' : 'Then decide for yourself.' ?></span></li>
   </ol>
+  </div><?= $__lifePic ?></div>
   <?php endif; ?>
   <div class="sec-head"<?= $program ? '' : ' style="margin-top:44px"' ?>><p class="sub">How it compares</p><h2 class="h2"<?= $program ? ' id="expect-h"' : '' ?>><?= esc($p['product_name']) ?> next to a typical bottle on the shelf</h2></div>
   <div class="pd-compare-wrap"><table class="pd-compare">

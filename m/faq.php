@@ -8,7 +8,7 @@ $groups = content_faq_published();
 require_once __DIR__.'/inc/header.php';
 $EMAIL = company_setting('support_email');
 ?>
-<div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / FAQ</div><h1>Questions, answered.</h1><p class="pagehead-lead">Orders, shipping, returns, the challenge and your data. If yours is not here, the chat button or the contact page reaches a person.</p></div></div>
+<div class="pagehead<?= people_photo('contact') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / FAQ</div><h1>Questions, answered.</h1><p class="pagehead-lead">Orders, shipping, returns, the challenge and your data. If yours is not here, the chat button or the contact page reaches a person.</p></div><?= people_photo_html('contact', 'A smiling man on a headset call') ?></div></div>
 <section><div class="wrap" style="max-width:820px">
   <?php if (!$groups): ?>
     <p class="lead" style="text-align:center">The answers are being written. Until then, <a href="/m/contact.php" style="color:var(--forest);font-weight:600">send us your question</a> and we reply within one business day.</p>

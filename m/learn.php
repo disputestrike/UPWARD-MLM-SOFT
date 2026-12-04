@@ -14,8 +14,8 @@ if (!$art) {
   require_once __DIR__.'/inc/header.php';
   $ix = learn_index();
   ?>
-  <div class="pagehead"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Learn</div><h1>Learn</h1>
-    <p class="pagehead-lead">What each ingredient is, how your body uses it and what the research found. The science behind every Upward bottle, in plain words.</p></div></div></div>
+  <div class="pagehead<?= people_photo('story') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Learn</div><h1>Learn</h1>
+    <p class="pagehead-lead">What each ingredient is, how your body uses it and what the research found. The science behind every Upward bottle, in plain words.</p></div><?= people_photo_html('story', 'Three friends laughing on a porch after a walk') ?></div></div>
   <section><div class="wrap">
     <?php if ($ix['flagship']): ?>
     <div class="mk-sec-head"><h2>Start here</h2></div>

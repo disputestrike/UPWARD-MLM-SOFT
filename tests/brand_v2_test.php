@@ -43,7 +43,7 @@ brand_assert('Contact is out of the header; the blog is in it',strpos($header,'>
 brand_assert('the story carries a mission, values and how a bottle is made',strpos($story,'Our mission')!==false&&strpos($story,'What we believe')!==false&&strpos($story,'How a bottle gets made')!==false&&strpos($story,'supplement aisle')===false);
 brand_assert('a product tile reveals the promise, the claims and the button on hover',strpos($lib,'class="pov"')!==false&&strpos($lib,'pov-add')!==false);
 $productPage=(string)file_get_contents($root.'/m/product.php');
-brand_assert('a pack page says what is in it and never calls a pack a capsule format',strpos($productPage,'What is in the pack')!==false&&strpos($productPage,"\$isPack ? ((\$packC['bottles']")!==false);
+brand_assert('a pack page says what is in it and never calls a pack a capsule format',strpos($productPage,"What is in the <?= \$isBundle ? 'bundle' : 'pack' ?>")!==false&&strpos($productPage,"\$isPack ? ((\$packC['bottles']")!==false);
 brand_assert('a paid pack takes its bottles out of stock',strpos((string)file_get_contents($root.'/m/inc/payments.php'),'pack_expand_map')!==false&&strpos((string)file_get_contents($root.'/m/inc/operations_control.php'),'pack_expand_map')!==false);
 brand_assert('the blog is a dated list of posts with a category filter and a post page',is_file($root.'/m/blog.php')&&strpos((string)file_get_contents($root.'/m/blog.php'),'blog-card')!==false&&strpos((string)file_get_contents($root.'/m/blog.php'),'BlogPosting')!==false&&is_file($root.'/database/seed/blog_posts.php'));
 brand_assert('the home carries the line as cards with a price and a button each, the flagship marked, a bundle card and the flagship explained',strpos($home,'class="scard')!==false&&strpos($home,'Shop now')!==false&&strpos($home,'scard-badge">Flagship')!==false&&strpos($home,'band-duo')!==false&&strpos($home,'band-flag')!==false&&strpos($home,'Glutathione, two ways')!==false);
@@ -88,5 +88,11 @@ $launch=(string)file_get_contents($root.'/bin/launch-prepare.php');
 brand_assert('every bottle opens at 500 units (owner, 2026-10-17: "500 bottles of each"); no smaller launch target can come back',strpos($launch,'$stockTargets = [];')!==false&&strpos($launch,"=> 100")===false&&strpos($launch,"'launch.stock.all500.'")!==false&&strpos((string)file_get_contents($root.'/tools/dev_seed_lineup.php'),'fn(string $sku): int => 500;')!==false);
 brand_assert('a database outage shows a plain 503 page, never the shop as if every bottle were coming soon',strpos($header,"http_response_code(503)")!==false&&strpos($header,'Back in a moment.')!==false);
 
+
+/* people across the site (owner, 2026-12-04): the product timeline, Learn, FAQ and the blog carry a people photo; the
+   photos are generated, so none is captioned, named or placed beside reviews as if it were a customer */
+$pp=fn(string $f):string=>(string)file_get_contents($root.'/'.$f);
+brand_assert('people photos sit on the product timeline, Learn, FAQ and the blog',strpos($pp('m/product.php'),"people_photo_html('home-hero'")!==false&&strpos($pp('m/learn.php'),"people_photo_html('story'")!==false&&strpos($pp('m/faq.php'),"people_photo_html('contact'")!==false&&strpos($pp('m/blog.php'),"people_photo_html('story-hero'")!==false);
+brand_assert('no people photo is placed on the reviews page, where it would read as a customer',strpos($pp('m/reviews.php'),'people_photo')===false);
 echo $failures===0?"\nBRAND V3 TESTS PASS\n":"\n{$failures} BRAND V3 TEST FAILURE(S)\n";
 exit($failures===0?0:1);

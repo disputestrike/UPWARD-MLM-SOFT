@@ -89,6 +89,9 @@ function catalog_product_digest($row){
   if(array_key_exists('dp',$row)) $snapshot['dp']=number_format((float)$row['dp'],2,'.','');
   if(array_key_exists('is_pack',$row)) $snapshot['is_pack']=(string)(int)$row['is_pack'];
   if(array_key_exists('pack_pv',$row)) $snapshot['pack_pv']=number_format((float)$row['pack_pv'],4,'.','');
+  /* a retail bundle is reviewed as one: turning a pack into a bundle, or back, needs publishing again (only type 3 is
+     added, so every other product keeps the digest it was published with) */
+  if((int)($row['product_type']??0)===3) $snapshot['product_type']='3';
   return hash('sha256',json_encode($snapshot,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
 }
 /* Publications approved before member prices and packs joined the snapshot keep their
@@ -123,6 +126,7 @@ function catalog_product_row_available($row){
   $publication=catalog_publication((int)($row['product_id']??0));
   $publishedValid=!$publication||$publication['publication_status']!=='published'||catalog_publication_digest_matches($publication,$row);
   if($publishedValid&&function_exists('product_is_pack')&&product_is_pack($row)&&function_exists('pack_available')&&!pack_available($row)) return false;   /* a pack sells only while every bottle in it is in stock */
+  if($publishedValid&&function_exists('product_is_bundle')&&product_is_bundle($row)&&function_exists('bundle_offer')&&!bundle_offer($row)['live']) return false;   /* a bundle sells only inside its dates */
   return $publishedValid&&(string)($row['status']??'0') !== '0' && (float)($row['price']??0) > 0 && $name !== '' && $name !== 'aa';
 }
 function catalog_gate_ready(){
@@ -422,6 +426,13 @@ function product($id){ $l=db(); if(!$l) return null; $id=(int)$id;
   if(!catalog_product_allowed($id)) return null;
   $q=@mysqli_query($l, "select * from eshop_products where product_id=$id limit 1");
   $row=$q?mysqli_fetch_assoc($q):null; return catalog_product_row_available($row)?$row:null; }
+/* A product row as stored, on sale or not (retired, unpublished, out of its dates, out of stock). For stock moves and a
+   pack's contents only, which must still find a bottle or a pack after it leaves the shop: a refund in January puts a
+   Christmas bundle's bottles back, and a pack with a bottle off sale is itself off sale instead of selling short. Never
+   for selling: product() decides what is on sale. */
+function product_row($id){ $id=(int)$id; if($id<=0) return null; $l=db(); if(!$l) return null;
+  $q=@mysqli_query($l, "select * from eshop_products where product_id=$id limit 1");
+  $row=$q?mysqli_fetch_assoc($q):null; return $row?:null; }
 /* Only link a photo that is actually on disk: a DB filename whose file was lost (no volume, wiped on redeploy)
    would render as a broken image instead of the branded fallback. Mirrors img.php's directory resolution. */
 function pimg($row){ $f=trim($row['image']??''); if($f==='' || strtoupper($f)==='N/A') return '';
@@ -574,7 +585,7 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
   $unit=price_unit($p,price_channel_current()); $member=pricing_is_member_channel($unit['channel']);
   $retail=$member?price_unit($p,'retail'):null;
   $goal=product_goal($p); $goalLabel=$GLOBALS['GOAL_LABELS'][$goal]??'';
-  $pack=function_exists('product_is_pack')&&product_is_pack($p);
+  $pack=function_exists('product_is_pack')&&product_is_pack($p); $bundle=$pack&&function_exists('product_is_bundle')&&product_is_bundle($p);
   $altArt=(!$pack&&product_lineup_entry($p))?(string)product_lineup_art(product_lineup_entry($p),'pack'):''; if($altArt===pphoto($p)) $altArt='';
   $out=(!$pack&&function_exists('product_outcome'))?product_outcome(facts_sku($p)):['outcome'=>''];
   /* a pack: how many bottles, which ones, and what they cost one by one */
@@ -594,13 +605,13 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
   $rev=function_exists('reviews_summary')?reviews_summary($id):null;
   $pv=(float)$unit['bv'];
   $ppd=(!$pack&&function_exists('price_per_day'))?price_per_day((float)$unit['local'],supplement_facts(facts_sku($p)),(string)$unit['currency']):'';
-  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'">'.($pack?'<span class="pbadge">Pack</span>':'').'</a>'.$pov
+  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'">'.($pack?'<span class="pbadge">'.($bundle?'Bundle':'Pack').'</span>':'').'</a>'.$pov
      .'<div class="pb"><a class="pname" href="/m/product.php?id='.$id.'"><h3>'.$title.'</h3></a>'
      .($out['outcome']!==''?'<div class="pout">'.esc($out['outcome']).($pack?'':'<sup>&dagger;</sup>').'</div>':'')
      .($out['outcome']!==''&&$count!==''?'<div class="pcount">'.esc($count).'</div>':'').$touch
      .($rev?'<div class="prev" title="'.esc(number_format($rev['avg'],1)).' out of 5"><span class="s" aria-hidden="true">'.str_repeat('&#9733;',max(0,min(5,(int)floor($rev['avg']+0.5)))).str_repeat('&#9734;',5-max(0,min(5,(int)floor($rev['avg']+0.5)))).'</span> '.(int)$rev['count'].($rev['count']===1?' review':' reviews').'</div>':'')
-     .($member&&$pv>0?'<div class="pmeta">'.esc(rtrim(rtrim(number_format($pv,2),'0'),'.')).' PV &middot; Brand Partner price</div>':'')
-     .($promo?'<div class="ppromo">'.esc($promo['label']).': code '.esc(strtoupper((string)$promo['code'])).'</div>':'')
+     .($member&&$pv>0?'<div class="pmeta">'.esc(rtrim(rtrim(number_format($pv,2),'0'),'.')).' PV'.(($retail&&$retail['local']>$unit['local'])?' &middot; Brand Partner price':'').'</div>':'')
+     .($promo&&!$bundle?'<div class="ppromo">'.esc($promo['label']).': code '.esc(strtoupper((string)$promo['code'])).'</div>':'')
      .'<div class="price">'.esc(money_in($unit['local'],$unit['currency'])).($retail&&$retail['local']>$unit['local']?' <s>'.esc(money_in($retail['local'],$retail['currency'])).'</s>':(($pk&&!$member&&$sepLocal>(float)$unit['local']+0.009)?' <s>'.esc(money_in($sepLocal,$unit['currency'])).'</s>':'')).'</div>'
      .($ppd!==''?'<div class="pday">'.esc($ppd).'</div>':'')
      .((function_exists('product_sold_out')&&product_sold_out($p))?sold_out_button('btn add'):'<a class="btn add" href="/m/add.php?id='.$id.'">Add to bag</a>').'</div></div>'; }   /* a sold-out bottle says so in place of Add to bag (audit 2026-11-12, #61) */

@@ -123,8 +123,8 @@ $ix = learn_index();
 require_once __DIR__.'/inc/header.php';
 ?>
 <link rel="alternate" type="application/rss+xml" title="The Upward blog" href="/m/feed.php">
-<div class="pagehead"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Blog<?= $category !== '' ? ' / '.esc($cats[$category]) : '' ?></div><h1><?= $category !== '' ? esc($cats[$category]) : 'Straight answers, one bottle at a time.' ?></h1>
-  <p class="pagehead-lead"><?= $category !== '' ? esc($PDESC) : 'The science behind every bottle, the ingredients inside it and how to take it, from the team that formulates Upward.' ?></p></div></div></div>
+<div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Blog<?= $category !== '' ? ' / '.esc($cats[$category]) : '' ?></div><h1><?= $category !== '' ? esc($cats[$category]) : 'Straight answers, one bottle at a time.' ?></h1>
+  <p class="pagehead-lead"><?= $category !== '' ? esc($PDESC) : 'The science behind every bottle, the ingredients inside it and how to take it, from the team that formulates Upward.' ?></p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
 
 <section class="blog-sec"><div class="wrap">
   <nav class="blog-cats" aria-label="Categories">

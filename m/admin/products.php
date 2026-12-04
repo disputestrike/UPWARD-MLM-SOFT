@@ -16,7 +16,22 @@ function product_blank_value(string $type):string{if(in_array($type,['int','bigi
 function product_admin_columns(mysqli $db):array{static $columns=null;if($columns!==null)return $columns;$columns=[];$q=$db->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='eshop_products'");if($q)while($row=$q->fetch_row())$columns[(string)$row[0]]=true;return $columns;}
 function product_has(mysqli $db,string $column):bool{return isset(product_admin_columns($db)[$column]);}
 function product_photo_slots():array{return[1=>['image','image_file','remove_image'],2=>['image_2','image_file_2','remove_image_2'],3=>['image_3','image_file_3','remove_image_3'],4=>['image_4','image_file_4','remove_image_4']];}
-function product_types():array{return[0=>'Repurchase product',1=>'Activation pack',2=>'Upgrade pack'];}
+function product_types():array{return[0=>'Repurchase product',1=>'Activation pack',2=>'Upgrade pack',3=>'Retail bundle (a dated offer for shoppers)'];}
+/* A retail bundle's offer, as typed: percent off each bottle's retail price, start and end (date and time) and the zone
+   they are read in. Saved to the setting bundle.<id> (bundle_offer() in m/inc/packs.php). */
+function product_bundle_input():array{
+  $at=static function(string $date,string $time):string{$date=trim($date);$time=trim($time);if($date==='')return'';if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$date))return'!';if($time!==''&&!preg_match('/^\d{2}:\d{2}$/',$time))return'!';return $date.' '.($time!==''?$time:'00:00').':00';};
+  $zone=trim((string)($_POST['bundle_zone']??''))?:'America/Chicago';
+  return['percent'=>(int)($_POST['bundle_percent']??0),'starts_at'=>$at((string)($_POST['bundle_start_date']??''),(string)($_POST['bundle_start_time']??'')),'ends_at'=>$at((string)($_POST['bundle_end_date']??''),(string)($_POST['bundle_end_time']??'')),'zone'=>$zone];
+}
+function product_bundle_validate(array $offer):string{
+  if($offer['percent']<1||$offer['percent']>60)return'A bundle needs its percent off each bottle (1 to 60).';
+  if($offer['starts_at']==='!'||$offer['ends_at']==='!')return'Bundle dates are a date and an optional time (hours:minutes).';
+  if($offer['ends_at']==='')return'A bundle needs the date its price ends.';
+  if(!in_array($offer['zone'],DateTimeZone::listIdentifiers(),true))return'Choose the time zone the bundle dates are read in.';
+  if($offer['starts_at']!==''&&$offer['starts_at']>=$offer['ends_at'])return'A bundle must end after it starts.';
+  return'';
+}
 function product_upload_image(string $field='image_file'):?string{if(empty($_FILES[$field])||($_FILES[$field]['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK)return null;$file=$_FILES[$field];if((int)$file['size']<=0||(int)$file['size']>6*1024*1024)return null;$finfo=finfo_open(FILEINFO_MIME_TYPE);$mime=$finfo?finfo_file($finfo,$file['tmp_name']):'';if($finfo)finfo_close($finfo);$extensions=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];$extension=$extensions[$mime]??null;if(!$extension)return null;$directory=rtrim((string)(getenv('UPLOAD_DIR')?:''),'/\\');if($directory===''&&!app_is_production())$directory=sys_get_temp_dir().'/upward-product-images';if(!is_dir($directory))@mkdir($directory,0775,true);if(!is_dir($directory)||!is_writable($directory))return null;$name='upw_'.bin2hex(random_bytes(8)).'.'.$extension;return @move_uploaded_file($file['tmp_name'],$directory.'/'.$name)?$name:null;}
 function product_admin_find(mysqli $db,int $id):?array{$stmt=$db->prepare('SELECT * FROM eshop_products WHERE product_id=? LIMIT 1');$stmt->bind_param('i',$id);$stmt->execute();return $stmt->get_result()->fetch_assoc()?:null;}
 function product_release_evidence_ready():bool{if(!app_is_production())return true;foreach(['PRODUCT_APPROVAL_REF','CLAIMS_APPROVAL_REF','PRICING_APPROVAL_REF','FULFILLMENT_APPROVAL_REF']as$key)if(ops_ref($key)==='')return false;return true;}
@@ -33,9 +48,10 @@ function product_validate(array $input):string{
   if($input['dp']>$input['price'])return'Member price cannot be higher than the retail price.';
   if($input['bv']<=0)return'BV must be greater than zero.';
   if($input['product_type']<0)return'Choose a product type.';
-  if($input['is_pack']===1&&$input['pack_pv']<=0)return'A pack needs its pack PV (for example 50, 100 or 150).';
-  if($input['is_pack']===1&&$input['product_type']===0)return'A pack is an activation or upgrade pack: choose that product type.';
-  if($input['is_pack']===0&&$input['product_type']!==0)return'Activation and upgrade packs must be ticked as a pack with their pack PV.';
+  if($input['is_pack']===1&&$input['product_type']!==3&&$input['pack_pv']<=0)return'A pack needs its pack PV (for example 50, 100 or 150).';
+  if($input['is_pack']===1&&$input['product_type']===0)return'A pack is an activation or upgrade pack, or a retail bundle: choose that product type.';
+  if($input['is_pack']===0&&$input['product_type']!==0)return'Packs and retail bundles must be ticked as a pack and given their bottles.';
+  if($input['product_type']===3&&($problem=product_bundle_validate(product_bundle_input())))return$problem;
   return'';
 }
 /* Set a product's stock to $target inside the caller's transaction. The change is written to
@@ -91,7 +107,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    if($action==='add'){
     $input=product_input();if($problem=product_validate($input))throw new RuntimeException($problem);
     $values=[];foreach(product_required_columns($db)as$column=>$type)$values[$column]=product_blank_value($type);
-    $values=array_merge($values,['product_name'=>$input['name'],'product_brand'=>'Upward','price'=>(string)$input['price'],'points'=>(string)$input['points'],'bv'=>(string)$input['bv'],'rp'=>(string)$input['price'],'dp'=>(string)$input['dp'],'wholesale_price'=>(string)$input['dp'],'discount'=>'0','qty'=>'0','product_type'=>(string)$input['product_type'],'status'=>'0','category'=>$input['category'],'description'=>$input['description'],'image'=>'','date'=>date('Y-m-d'),'add_date_time'=>date('Y-m-d H:i:s'),'sku'=>$input['sku']?:'UPW-'.strtoupper(substr(hash('sha256',$input['name']),0,8)),'is_pack'=>(string)$input['is_pack'],'pack_pv'=>(string)($input['is_pack']?$input['pack_pv']:0)]);
+    $values=array_merge($values,['product_name'=>$input['name'],'product_brand'=>'Upward','price'=>(string)$input['price'],'points'=>(string)$input['points'],'bv'=>(string)$input['bv'],'rp'=>(string)$input['price'],'dp'=>(string)$input['dp'],'wholesale_price'=>(string)$input['dp'],'discount'=>'0','qty'=>'0','product_type'=>(string)$input['product_type'],'status'=>'0','category'=>$input['category'],'description'=>$input['description'],'image'=>'','date'=>date('Y-m-d'),'add_date_time'=>date('Y-m-d H:i:s'),'sku'=>$input['sku']?:'UPW-'.strtoupper(substr(hash('sha256',$input['name']),0,8)),'is_pack'=>(string)$input['is_pack'],'pack_pv'=>(string)(($input['is_pack']&&$input['product_type']!==3)?$input['pack_pv']:0)]);
     if(!product_has($db,'is_pack')&&$input['is_pack'])throw new RuntimeException('This catalog has no pack columns yet. Run the database migrations, then add the pack.');
     foreach(product_photo_changes($db)as$column=>$photo)$values[$column]=$photo;
     $values=array_filter($values,static function($column)use($db){return product_has($db,(string)$column);},ARRAY_FILTER_USE_KEY);
@@ -102,6 +118,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
       $types=str_repeat('s',count($columns));$params=array_values($values);$stmt->bind_param($types,...$params);if(!$stmt->execute())throw new RuntimeException('Product could not be added.');
       $newId=(int)$stmt->insert_id;
       if($input['is_pack']&&function_exists('pack_items_save'))pack_items_save($db,$newId,$input['pack_items']);
+      if($input['product_type']===3)setting_save($db,'bundle.'.$newId,product_bundle_input(),$operator,'Bundle offer saved: '.$input['name']);
       if($input['stock']>0)product_stock_set($db,$newId,$input['stock'],$input['stock_reason']!==''?$input['stock_reason']:'Opening stock',$operator,'product:'.$newId);
       product_price_audit($db,$newId,null,$values,$operator,'Product added as a draft: '.$input['name']);
       if(!$db->commit())throw new RuntimeException('Product could not be added.');
@@ -112,7 +129,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
      if($productId<=0)throw new RuntimeException('Product not found.');$input=product_input();if($problem=product_validate($input))throw new RuntimeException($problem);
      if(!product_has($db,'is_pack')&&$input['is_pack'])throw new RuntimeException('This catalog has no pack columns yet. Run the database migrations, then mark the pack.');
      $fields=['product_name'=>[$input['name'],'s'],'price'=>[$input['price'],'d'],'points'=>[$input['points'],'d'],'bv'=>[$input['bv'],'d'],'sku'=>[$input['sku'],'s'],'description'=>[$input['description'],'s'],'category'=>[$input['category'],'s'],
-       'rp'=>[$input['price'],'d'],'dp'=>[$input['dp'],'d'],'wholesale_price'=>[$input['dp'],'d'],'is_pack'=>[$input['is_pack'],'i'],'pack_pv'=>[$input['is_pack']?$input['pack_pv']:0.0,'d'],'product_type'=>[$input['product_type'],'i']];
+       'rp'=>[$input['price'],'d'],'dp'=>[$input['dp'],'d'],'wholesale_price'=>[$input['dp'],'d'],'is_pack'=>[$input['is_pack'],'i'],'pack_pv'=>[($input['is_pack']&&$input['product_type']!==3)?$input['pack_pv']:0.0,'d'],'product_type'=>[$input['product_type'],'i']];
      foreach(product_photo_changes($db)as$column=>$photo)$fields[$column]=[$photo,'s'];
      $fields=array_filter($fields,static function($column)use($db){return product_has($db,(string)$column);},ARRAY_FILTER_USE_KEY);
      if(!$db->begin_transaction())throw new RuntimeException('Could not start product update.');
@@ -123,6 +140,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
        $types=implode('',array_column($fields,1)).'i';$params=array_column($fields,0);$params[]=$productId;$stmt->bind_param($types,...$params);
        if(!$stmt->execute())throw new RuntimeException('Product could not be saved.');
        if(function_exists('pack_items_save'))pack_items_save($db,$productId,$input['is_pack']?$input['pack_items']:[]);
+       if($input['product_type']===3)setting_save($db,'bundle.'.$productId,product_bundle_input(),$operator,'Bundle offer saved: '.$input['name']);   /* takes effect once the bundle is published */
        /* the number typed is the on-hand count; what is held for unpaid orders is taken off it, never counted twice */
        $moved=product_stock_set($db,$productId,stock_available_for_on_hand($db,$productId,(int)$input['stock']),$input['stock_reason'],$operator,'product:'.$productId);
        $saved=product_admin_find($db,$productId);if(!$saved)throw new RuntimeException('Product not found.');
@@ -134,9 +152,12 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
        catalog_publications(true);$message='Saved as draft'.($moved!==0?' (stock '.($moved>0?'+':'').$moved.')':'').'. Review and publish to update the website and ordering engine.';$id=$productId;
      }catch(Throwable $failure){@$db->rollback();throw$failure;}
    }elseif($action==='publish'){
-    $row=product_admin_find($db,$productId);if(!$row)throw new RuntimeException('Product not found.');if(!product_release_evidence_ready())throw new RuntimeException('Production publication requires product, claims, pricing, and fulfillment approval references.');if((float)$row['price']<=0||(float)$row['bv']<=0||(int)$row['qty']<=0)throw new RuntimeException('Publishing requires positive price, BV, and stock.');
+    $row=product_admin_find($db,$productId);if(!$row)throw new RuntimeException('Product not found.');if(!product_release_evidence_ready())throw new RuntimeException('Production publication requires product, claims, pricing, and fulfillment approval references.');$packWithItems=product_is_pack($row)&&function_exists('pack_items')&&pack_items($productId,true);   /* a pack with contents sells from its bottles' stock, never a count typed on the pack */
+    if((float)$row['price']<=0||(float)$row['bv']<=0||(!$packWithItems&&(int)$row['qty']<=0))throw new RuntimeException('Publishing requires positive price, BV, and stock.');
+    if($packWithItems&&function_exists('pack_stock')&&pack_stock($row)<=0)throw new RuntimeException('Every bottle in this pack needs stock before it is published.');
+    if(product_is_bundle($row)&&($problem=product_bundle_validate((array)setting('bundle.'.$productId,[])+['percent'=>0,'starts_at'=>'','ends_at'=>'','zone'=>'America/Chicago'])))throw new RuntimeException($problem.' Save it on the bundle first.');
     if(array_key_exists('dp',$row)&&(float)$row['dp']<=0)throw new RuntimeException('Publishing requires a member price.');
-    if(product_is_pack($row)&&product_pack_pv($row)<=0)throw new RuntimeException('Publishing a pack requires its pack PV.');
+    if(product_is_enrollment_pack($row)&&product_pack_pv($row)<=0)throw new RuntimeException('Publishing a pack requires its pack PV.');
     if(product_is_pack($row)&&function_exists('pack_items')&&!pack_items($productId,true))throw new RuntimeException('A pack needs its contents (which bottles, how many) before it is published.');
     $previous=catalog_publication($productId);$wasPublished=($previous&&(string)$previous['publication_status']==='published')?['price'=>round((float)$previous['approved_price'],2),'pv'=>round((float)$previous['approved_points'],4),'bv'=>round((float)$previous['approved_bv'],4)]:null;
     $row['status']='1';$digest=catalog_product_digest($row);$operator=admin_operator_id()?:'legacy-admin';$price=(float)$row['price'];$points=(float)$row['points'];$bv=(float)$row['bv'];$stock=(int)$row['qty'];if(!$db->begin_transaction())throw new RuntimeException('Could not start publication.');try{$active=$db->prepare("UPDATE eshop_products SET status='1' WHERE product_id=?");$active->bind_param('i',$productId);if(!$active->execute())throw new RuntimeException('Activation failed.');$pub=$db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256,published_by,published_at) VALUES (?,'published',?,?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE publication_status='published',approved_price=VALUES(approved_price),approved_points=VALUES(approved_points),approved_bv=VALUES(approved_bv),approved_stock=VALUES(approved_stock),product_sha256=VALUES(product_sha256),published_by=VALUES(published_by),published_at=NOW(),retired_by='',retired_at=NULL");$pub->bind_param('idddiss',$productId,$price,$points,$bv,$stock,$digest,$operator);if(!$pub->execute())throw new RuntimeException('Publication failed.');if(!settings_audit_record($db,'product.'.$productId.'.published',$wasPublished,product_price_fields($row),$operator,'Published to the website: '.(string)$row['product_name']))throw new RuntimeException('The publication could not be recorded, so nothing was published.');$db->commit();catalog_publications(true);header('Location: /m/admin/products.php?id='.$productId.'&published=1');exit;}catch(Throwable $failure){$db->rollback();throw$failure;}
@@ -184,7 +205,16 @@ function product_form_fields(mysqli $db,array $p,bool $isNew):void{
   echo '</select></label>';
   if(product_has($db,'is_pack')){
     echo '<label class="field"><span>Pack PV <span class="adm-muted">packs only: Starter 50, Standard 100, Premium 150</span></span><input type="number" name="pack_pv" step="0.0001" min="0" value="'.$val('pack_pv','0').'"></label></div>';
-    echo '<label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="is_pack" value="1" style="width:auto"'.($isPack?' checked':'').'> <span style="margin:0">This product is a pack (one per Brand Partner; never on Smartship)</span></label>';
+    echo '<label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="is_pack" value="1" style="width:auto"'.($isPack?' checked':'').'> <span style="margin:0">This product is a pack or a retail bundle (never on Smartship; an activation or upgrade pack is one per Brand Partner)</span></label>';
+    /* a retail bundle's offer: shown for every pack, used only when the type is Retail bundle */
+    $offer=(array)setting('bundle.'.(int)($p['product_id']??0),[]);
+    $bv=static function(string $post,string $key,int $part)use($offer):string{if(isset($_POST[$post]))return esc((string)$_POST[$post]);$v=trim((string)($offer[$key]??''));if($v==='')return'';$bits=explode(' ',$v);return esc($part===0?$bits[0]:substr((string)($bits[1]??''),0,5));};
+    $zoneNow=esc((string)($_POST['bundle_zone']??($offer['zone']??'America/Chicago')));
+    echo '<fieldset class="field" style="border:1px solid var(--line);border-radius:10px;padding:12px 14px"><legend style="padding:0 6px">Retail bundle offer <span class="adm-muted">Retail bundle type only. The bundle sells at this percent off each bottle\'s retail price (or the Mix &amp; save level, if that is more) from the start to the end, and is off sale outside those times. No promo code or friend discount comes off it, it carries no pack PV, and it never enrolls anyone. Member prices are unchanged.</span></legend>'
+       .'<div class="field-row"><label class="field"><span>Percent off each bottle</span><input type="number" name="bundle_percent" min="0" max="60" value="'.esc((string)($_POST['bundle_percent']??($offer['percent']??''))).'"></label>'
+       .'<label class="field"><span>Time zone the dates are read in</span><input name="bundle_zone" value="'.$zoneNow.'" placeholder="America/Chicago"></label></div>'
+       .'<div class="field-row"><label class="field"><span>Starts (date, time)</span><span style="display:flex;gap:6px"><input type="date" name="bundle_start_date" value="'.$bv('bundle_start_date','starts_at',0).'"><input type="time" name="bundle_start_time" value="'.$bv('bundle_start_time','starts_at',1).'"></span></label>'
+       .'<label class="field"><span>Ends (date, time)</span><span style="display:flex;gap:6px"><input type="date" name="bundle_end_date" value="'.$bv('bundle_end_date','ends_at',0).'"><input type="time" name="bundle_end_time" value="'.$bv('bundle_end_time','ends_at',1).'"></span></label></div></fieldset>';
     if(function_exists('pack_items_table_exists')&&pack_items_table_exists()){
       $packId=(int)($p['product_id']??0);$current=[];if($packId>0)foreach(pack_items($packId,true)as$it)$current[$it['product_id']]=$it['qty'];
       $posted=(array)($_POST['pack_qty']??[]);

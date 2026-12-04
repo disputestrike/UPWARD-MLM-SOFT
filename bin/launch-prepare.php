@@ -10,8 +10,8 @@ declare(strict_types=1);
  *   2. Publish: every Upward product that has a price, a member price, PV, stock, label text and the product,
  *      claims, pricing and fulfilment approvals is published, so the shop shows the line without anyone pressing
  *      Publish. A product the owner later retires is not published again.
- *   3. Packs: the three launch packs (migration 059) are published the same way, once every bottle in a pack is on
- *      sale. A pack keeps no stock of its own.
+ *   3. Packs: the three launch packs (migration 059) and the Christmas Trio bundle (migration 067) are published the
+ *      same way, once every bottle in a pack is on sale. A pack keeps no stock of its own.
  * Nothing here ever fails a deploy: problems are printed and the script exits 0.
  */
 
@@ -87,7 +87,7 @@ try {
           (pack_available() in m/inc/packs.php). Like the bottles, each pack is published once and then left alone. */
     if (function_exists('pack_items') && function_exists('catalog_product_row_available')) {
         catalog_publications(true);   /* the bottles published a moment ago count */
-        $packRows = $db->query("SELECT * FROM eshop_products WHERE is_pack=1 AND sku LIKE 'UPW-PACK-%' ORDER BY product_id");
+        $packRows = $db->query("SELECT * FROM eshop_products WHERE is_pack=1 AND (sku LIKE 'UPW-PACK-%' OR sku='UPW-BUNDLE-CHRISTMAS') ORDER BY product_id");   /* the Christmas Trio of migration 067 only: a bundle added in the admin is published there, by a person (review 2026-12-04) */
         while ($packRows && ($row = $packRows->fetch_assoc())) {
             $pid = (int)$row['product_id'];
             $pubKey = 'launch.published.'.strtolower(str_replace('-', '_', (string)$row['sku']));

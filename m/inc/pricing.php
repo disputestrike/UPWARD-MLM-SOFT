@@ -93,6 +93,21 @@ function product_is_pack(array $product): bool
     return (int)($product['is_pack'] ?? 0) === 1;
 }
 
+/* A retail bundle (product type 3; owner, 4 December 2026: "a Christmas deal ... bundle some products"): a pack sold to
+   shoppers at a dated bundle price (bundle_offer() in packs.php). It is priced, pictured and stocked from its bottles like
+   any pack, but none of the Brand Partner pack rules touch it: it is not an enrollment pack, carries no pack PV, earns no
+   Fast Start, is not limited to one per person, and its order line is stored as is_pack=0. */
+function product_is_bundle(array $product): bool
+{
+    return product_is_pack($product) && (int)($product['product_type'] ?? 0) === 3;
+}
+
+/* A pack that joins someone to the Brand Partner program (activation or upgrade pack): every pack except a bundle. */
+function product_is_enrollment_pack(array $product): bool
+{
+    return product_is_pack($product) && !product_is_bundle($product);
+}
+
 /* One pack per person: true when this buyer already has a paid order containing a pack. */
 function pricing_buyer_has_paid_pack(string $email, string $userId = ''): bool
 {
@@ -109,7 +124,7 @@ function pricing_buyer_has_paid_pack(string $email, string $userId = ''): bool
 
 function product_pack_pv(array $product): float
 {
-    return product_is_pack($product) ? max(0.0, (float)($product['pack_pv'] ?? 0)) : 0.0;
+    return product_is_enrollment_pack($product) ? max(0.0, (float)($product['pack_pv'] ?? 0)) : 0.0;
 }
 
 /* PV carried by one unit: a pack's pack PV, else the product's BV. */

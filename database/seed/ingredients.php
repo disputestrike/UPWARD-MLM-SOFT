@@ -133,7 +133,7 @@ return [
   'nori' => ['name' => 'Nori', 'match' => ['nori'], 'what' => 'The red seaweed used to wrap sushi.', 'why' => 'A natural source of iodine and minerals.†'],
   'vitamin-e' => ['name' => 'Vitamin E', 'match' => ['vitamin e'], 'what' => 'd-alpha tocopherol, the natural form.', 'why' => 'Supports antioxidant protection of cell membranes.†', 'ref' => $ODS('VitaminE')],
   'selenium' => ['name' => 'Selenium', 'match' => ['selenium'], 'what' => 'A trace mineral the body builds into its antioxidant enzymes, including glutathione peroxidase.', 'why' => 'Supports antioxidant defense and thyroid function.†', 'ref' => $ODS('Selenium')],
-  'zinc' => ['name' => 'Zinc', 'match' => ['zinc'], 'what' => 'An essential mineral; PrimeMax uses zinc bisglycinate, a chelated form that is gentle on the stomach.', 'why' => 'Supports immune function, normal testosterone levels already within the normal range and skin health.†', 'ref' => $ODS('Zinc')],
+  'zinc' => ['name' => 'Zinc', 'match' => ['zinc'], 'what' => 'An essential mineral the body has no store of, so it needs a steady daily supply. It comes here as a chelate, bound to an amino acid, a form that is gentle on the stomach. PrimeMax uses zinc bisglycinate.', 'why' => 'Supports immune function, antioxidant defense and healthy skin.† In PrimeMax it also supports normal testosterone levels already within the normal range.†', 'ref' => $ODS('Zinc')],
 
   /* ---- men's vitality ---- */
   'tongkat-ali' => ['name' => 'Tongkat ali (Eurycoma longifolia)', 'buzz' => true, 'match' => ['tongkat'],

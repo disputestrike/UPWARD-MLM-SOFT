@@ -605,7 +605,7 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
      .($ppd!==''?'<div class="pday">'.esc($ppd).'</div>':'')
      .((function_exists('product_sold_out')&&product_sold_out($p))?sold_out_button('btn add'):'<a class="btn add" href="/m/add.php?id='.$id.'">Add to bag</a>').'</div></div>'; }   /* a sold-out bottle says so in place of Add to bag (audit 2026-11-12, #61) */
 
-$GOAL_LABELS=['pressure'=>'Healthy Blood Pressure','sugar'=>'Healthy Blood Sugar','heart'=>'Heart & Circulation','cellular'=>'Antioxidant Support','urinary'=>'Urinary Comfort','men'=>"Men's Vitality",'cleanse'=>'Cleanse & Digestive Support','daily'=>'Daily Nutrition','metabolism'=>'Metabolism & Energy'];
+$GOAL_LABELS=['pressure'=>'Healthy Blood Pressure','sugar'=>'Healthy Blood Sugar','heart'=>'Heart & Circulation','cellular'=>'Antioxidant Support','urinary'=>'Urinary Comfort','men'=>"Men's Vitality",'cleanse'=>'Cleanse & Digestive Support','daily'=>'Daily Nutrition','metabolism'=>'Weight Loss & Metabolism'];
 $GOAL_KW=['pressure'=>['pressbalance','blood pressure'],'sugar'=>['glucosemax','glucose','blood sugar'],'heart'=>['cardioflow','cardio','heart','circulation'],'cellular'=>['cellifeiq','cellife','antioxidant'],'urinary'=>['urobalance','urinary','bladder'],'men'=>['primemax',"men's"],'cleanse'=>['maxdetox','detox','cleanse','colon'],'daily'=>['thrive','multivitamin','mineral'],'metabolism'=>['onfire','fat burner','metabolic','metabolism']];
 
 /* Product LINES. Each line is a collection page (m/collection.php?line=key). */

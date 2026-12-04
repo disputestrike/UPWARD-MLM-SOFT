@@ -18,7 +18,7 @@ function quiz_problems(){
     'pressure'   => ['t' => 'My blood pressure numbers',          'd' => 'Support for healthy levels.',             'echo' => 'your blood pressure numbers'],
     'heart'      => ['t' => 'Heart and circulation',              'd' => 'Cold hands, long days sitting.',          'echo' => 'heart and circulation'],
     'cellular'   => ['t' => 'Feeling run down and aging faster',  'd' => 'Immune and cellular support.',            'echo' => 'feeling run down'],
-    'metabolism' => ['t' => 'Weight and a slow metabolism',       'd' => 'Energy for the work ahead.',              'echo' => 'weight and a slow metabolism'],
+    'metabolism' => ['t' => 'Weight and a slow metabolism',       'd' => 'Back the work you\'re putting in.',       'echo' => 'weight and a slow metabolism'],
     'cleanse'    => ['t' => 'Bloating and sluggish digestion',    'd' => 'A short reset.',                          'echo' => 'bloating and sluggish digestion'],
     'urinary'    => ['t' => 'Bladder and urinary comfort',        'd' => 'Night trips, urgency.',                   'echo' => 'bladder and urinary comfort'],
     'men'        => ['t' => 'Drive, stamina and vitality',        'd' => 'Men\'s daily performance.',               'echo' => 'drive, stamina and vitality'],

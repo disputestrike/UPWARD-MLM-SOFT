@@ -20,7 +20,32 @@ return [
         'UPW-PRIMEMAX-60'     => ['promise' => 'Drive, stamina, energy. Back.',            'outcome' => 'Drive, stamina & daily energy',                        'lead' => 'Tongkat ali 200 mg, ashwagandha 200 mg, maca 300 mg: three roots men have used for centuries, with the amounts printed.'],
         'UPW-MAXDETOX-60'     => ['promise' => 'A seven-day reset for a sluggish gut.',    'outcome' => 'A seven-day cleanse for a sluggish gut',               'lead' => 'Cascara, psyllium and fennel for a short herbal cleanse. Up to seven days, then a break.'],
         'UPW-THRIVE-60'       => ['promise' => 'The daily basics, done.',                  'outcome' => 'Daily vitamins, minerals & 42 fruits and vegetables',  'lead' => 'Methylcobalamin B12, vitamin D3 and a 42-fruit and vegetable blend, in two tablets a day.'],
-        'UPW-ONFIRE-60'       => ['promise' => 'Energy for the work ahead.',               'outcome' => 'Metabolism & energy support',                          'lead' => 'MCT, L-carnitine and garcinia for metabolism and energy support, alongside the diet and exercise you\'re already doing.'],
+        'UPW-ONFIRE-60'       => ['promise' => 'Back the work you\'re putting in.',        'outcome' => 'Supports weight loss, metabolism & energy',            'lead' => 'Garcinia cambogia standardized to 50% HCA, chromium and inositol: one capsule before breakfast and one before dinner, as part of a diet and exercise program.'],
+    ],
+    /* Product page only (m/product.php), so the home page, tiles and emails keep the lines above:
+         band    the "How <name> works" headline; empty = the promise
+         expect  the first week and the rest of the first month of "What to expect", [title, sentence] each, from the
+                 label's own directions; no result or timing is promised (no study of these bottles gives one).
+       A short-program bottle (MaxDetox) shows its label's program instead of a timeline. */
+    'pages' => [
+        'UPW-CELLIFEIQ-60'    => ['band' => 'Back up the antioxidant your cells make themselves',
+            'expect' => ['week' => ['Make it automatic.', 'Two capsules once a day, with or without food, at the same time each day.'],
+                         'month' => ['Antioxidant support, every day', 'Two forms of glutathione, NAC and NMN, in the same two capsules each day. Each bottle is 15 days, so the month is two bottles.']]],
+        'UPW-ONFIRE-60'       => ['band' => 'Built to work with your diet and exercise plan',
+            'expect' => ['week' => ['Set the routine.', 'One capsule before breakfast and one before dinner, each with 8 ounces of water. Pair it with meals you can keep up and exercise you will repeat.'],
+                         'month' => ['Weight-loss support, with your plan', 'OnFire supports weight loss as part of a diet and exercise program: the plan and the capsules go together, every day.']]],
+        'UPW-CARDIOFLOW-60'   => ['expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal. If you take a blood thinner, aspirin or an antiplatelet medicine, ask your doctor before you start.'],
+                         'month' => ['Heart and circulation support, every day', 'Nattokinase, two kinds of garlic, bergamot and CoQ10, in the same two capsules each day.']]],
+        'UPW-PRESSBALANCE-60' => ['expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal. If you take medication for blood pressure, ask your doctor before you start.'],
+                         'month' => ['Blood pressure support, every day', 'Aged garlic, hibiscus, olive leaf, beetroot, L-theanine and CoQ10, in the same two capsules each day.']]],
+        'UPW-GLUCOSEMAX-60'   => ['expect' => ['week' => ['Take it with a meal.', 'Two capsules a day, preferably with a meal. If you take medication for blood sugar, ask your doctor before you start.'],
+                         'month' => ['Blood sugar support, every day', 'Dihydroberberine, gymnema, alpha lipoic acid and benfotiamine, in the same two capsules each day.']]],
+        'UPW-PRIMEMAX-60'     => ['expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal. Pick the meal you never skip.'],
+                         'month' => ['Vitality and stamina support, every day', 'Tongkat ali, ashwagandha, maca and red ginseng, in the same two capsules each day.']]],
+        'UPW-UROBALANCE-60'   => ['expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal, and water through the day.'],
+                         'month' => ['Urinary comfort support, every day', 'Cranberry, cat\'s whiskers, pumpkin seed and eight more botanicals, in the same two capsules each day.']]],
+        'UPW-THRIVE-60'       => ['expect' => ['week' => ['Take them with food.', 'Two tablets a day with a meal and a full glass of water, never on an empty stomach.'],
+                         'month' => ['Daily nutrition, covered', '22 vitamins and minerals and 42 fruits and vegetables, in the same two tablets each day.']]],
     ],
     'goals' => [
         'pressure'   => 'Keep it in the healthy range',
@@ -31,6 +56,6 @@ return [
         'men'        => 'Drive, stamina, daily energy',
         'cleanse'    => 'A seven-day reset for a sluggish gut',
         'daily'      => 'The basics, done',
-        'metabolism' => 'Energy for the work ahead',
+        'metabolism' => 'Back the work you\'re putting in',
     ],
 ];

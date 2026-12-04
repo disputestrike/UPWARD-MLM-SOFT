@@ -13,17 +13,17 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Cysteine is the rarest of the three amino acids in glutathione and the one that runs out first. On its own it is unstable; put an acetyl group on it and you get NAC, a compound hospitals have used since the 1960s. It became a popular supplement for the same reason: it is the raw material for making glutathione."],
     ['h' => 'How the body uses it', 'p' => "NAC is absorbed, loses its acetyl cap and becomes cysteine inside cells, where it supports the body's own glutathione production and antioxidant defense.† It also supports healthy respiratory function.†"],
-    ['h' => 'What the research found', 'p' => "In an eight-day trial in healthy men, 1,200 mg of NAC a day raised glutathione by 31% and cut markers of oxidative damage by more than 30%. In a 30-day crossover trial on the same daily amount, adults who started with low glutathione had it restored. Their oxidative stress fell, and their VO2max, time-trial and sprint scores rose 11 to 15%. The NAC research is large and long-standing, and its glutathione findings are the most consistent of all."],
+    ['h' => 'What the research found', 'p' => "In an eight-day trial in healthy men, 1,200 mg of NAC a day raised glutathione by 33% and cut markers of oxidative damage by more than 30%. In a 30-day crossover trial on the same daily amount, adults who started with low glutathione had it restored. Their oxidative stress fell, and their VO2max, time-trial and sprint scores rose 11 to 15%. The NAC research is large and long-standing, and its glutathione findings are the most consistent of all."],
     ['h' => 'The forms, and the one we use', 'p' => "NAC capsules at 600 mg are the standard, with effervescent and sustained-release forms beside them. CellifeIQ carries NAC in its Tri-Glutathione Antioxidant Blend. Beside it sit the two glutathione forms it feeds: Opitac® reduced L-glutathione and Emothion® S-acetyl-L-glutathione."],
     ['h' => 'Who should ask a doctor first', 'p' => "Ask your doctor first if you take nitroglycerin or a blood thinner, have asthma, or are pregnant or nursing. NAC is well tolerated, and taken with food it is easy on the stomach."],
   ],
-  'studied' => 'In healthy men, 1,200 mg of NAC a day raised glutathione by 31% in eight days. In CellifeIQ, NAC works alongside Opitac® and Emothion® glutathione: the building block and the finished molecule, together.',
+  'studied' => 'In healthy men, 1,200 mg of NAC a day raised glutathione by 33% in eight days. In CellifeIQ, NAC sits beside Opitac® and Emothion® glutathione, the building block next to the finished molecule.',
   'faq' => [
-    ['q' => 'Why take NAC and glutathione together?', 'a' => 'One is the finished molecule, the other the building block to make more. Together they support the cell from both ends.'],
+    ['q' => 'Why take NAC and glutathione together?', 'a' => 'One is the finished molecule, the other the building block to make more. Together they support the cell from both ends.†'],
     ['q' => 'Does it smell?', 'a' => 'NAC powder smells of sulfur. Inside the capsule you will not notice.'],
     ['q' => 'When should I take it?', 'a' => 'CellifeIQ is two capsules once a day, with or without food. Pick a time you will keep.'],
   ],
-  'refs' => [$pm('N-acetylcysteine glutathione')],
+  'refs' => [['PubMed: NAC in healthy men', 'https://pubmed.ncbi.nlm.nih.gov/19093729/'], ['PubMed: NAC and low glutathione', 'https://pubmed.ncbi.nlm.nih.gov/29233792/']],
 ],
 
 'nmn' => ['kind' => 'ingredient', 'ingredient' => 'nmn', 'title' => 'NMN', 'kicker' => 'Cells & antioxidants',
@@ -41,25 +41,25 @@ return [
     ['q' => 'Is it a stimulant?', 'a' => 'No. NMN works at the cellular level, and its energy support builds over weeks of daily use.†'],
     ['q' => 'Does it need to be refrigerated?', 'a' => 'NMN powder prefers cool and dry. The capsules in a closed bottle in a cupboard are fine.'],
   ],
-  'refs' => [$pm('nicotinamide mononucleotide human trial')],
+  'refs' => [['PubMed: NMN in healthy middle-aged adults', 'https://pubmed.ncbi.nlm.nih.gov/36482258/'], ['PubMed: NMN in recreational runners', 'https://pubmed.ncbi.nlm.nih.gov/34238308/']],
 ],
 
 'sulforaphane' => ['kind' => 'ingredient', 'ingredient' => 'sulforaphane', 'title' => 'Sulforaphane (broccoli sprout)', 'kicker' => 'Cells & antioxidants',
   'summary' => 'The compound broccoli sprouts make when crushed, and the best-known switch for the body\'s own antioxidant enzymes. In CellifeIQ\'s Tri-Glutathione Antioxidant Blend.',
   'sections' => [
-    ['h' => 'What it is', 'p' => "In 1992 researchers at Johns Hopkins identified sulforaphane in broccoli, and in 1997 the same group showed that three-day-old sprouts hold twenty to fifty times more of its parent compound than the mature vegetable. Chew the sprout and an enzyme turns the stored form into sulforaphane. It is the reason broccoli sprouts moved from salad garnish to supplement aisle."],
+    ['h' => 'What it is', 'p' => "In 1992 researchers at Johns Hopkins identified sulforaphane in broccoli, and in 1997 the same group showed that three-day-old sprouts hold 10 to 100 times more of its parent compound, glucoraphanin, than the mature plant. Chew the sprout and an enzyme turns the stored form into sulforaphane. It is the reason broccoli sprouts moved from salad garnish to supplement aisle."],
     ['h' => 'How the body uses it', 'p' => "Sulforaphane switches on a protein called Nrf2, which turns on hundreds of the cell's own protective and detoxifying enzymes, including the ones that make and use glutathione. That is how it supports the body's own antioxidant and detoxification systems.†"],
     ['h' => 'What the research found', 'p' => "In a 24-week randomized trial in 70 healthy middle-aged adults whose liver enzymes ran high-normal, a glucoraphanin-rich broccoli sprout supplement improved the liver enzyme ALT versus placebo. Its mechanism, the Nrf2 switch, is among the best understood in nutrition, with hundreds of laboratory studies and a growing set of human trials of broccoli sprout extracts behind it."],
     ['h' => 'The forms, and the one we use', 'p' => "Fresh sprouts, sprout powder, and extracts standardized to glucoraphanin (the stored form) with or without the enzyme. CellifeIQ carries sulforaphane from broccoli sprout extract in its Tri-Glutathione Antioxidant Blend, where it works with glutathione and NAC."],
     ['h' => 'Who should ask a doctor first', 'p' => "It is a food compound with a good record. If you take thyroid medication, mention it to your doctor, since brassicas in very large amounts can affect iodine use."],
   ],
-  'studied' => 'Over 24 weeks, a broccoli sprout supplement improved the liver enzyme ALT versus placebo in healthy adults. In CellifeIQ, sulforaphane from broccoli sprout switches on the cell\'s own antioxidant defenses and works with glutathione and NAC.',
+  'studied' => 'Over 24 weeks, a broccoli sprout supplement improved the liver enzyme ALT versus placebo in healthy adults. In CellifeIQ, sulforaphane from broccoli sprout supports the cell\'s own antioxidant defenses and works with glutathione and NAC.†',
   'faq' => [
     ['q' => 'Does broccoli itself help?', 'a' => 'Yes, and sprouts even more so. Chew well: the enzyme that makes sulforaphane needs the plant cell broken open.'],
     ['q' => 'Why a switch instead of a straight antioxidant?', 'a' => 'Turning on the cell\'s own enzymes lasts longer than one molecule mopping up one radical.'],
     ['q' => 'Does cooking destroy it?', 'a' => 'Boiling kills the enzyme. Light steaming, or adding mustard powder to cooked broccoli, preserves the conversion.'],
   ],
-  'refs' => [$pm('sulforaphane Nrf2 human'), $pm('broccoli sprout glucoraphanin liver randomized')],
+  'refs' => [['PubMed: broccoli sprout supplement and liver enzymes', 'https://pubmed.ncbi.nlm.nih.gov/36618707/'], ['PubMed: glucoraphanin in broccoli sprouts', 'https://pubmed.ncbi.nlm.nih.gov/9294217/']],
 ],
 
 'resveratrol' => ['kind' => 'ingredient', 'ingredient' => 'resveratrol', 'title' => 'Resveratrol', 'kicker' => 'Cells & antioxidants',
@@ -67,7 +67,7 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Grapes make resveratrol in their skin to fight fungus, which is how it ended up in red wine and in the 1990s story about the French and their hearts. The commercial source is Japanese knotweed root, which contains far more, and the research has moved from the wine glass to the purified compound."],
     ['h' => 'How the body uses it', 'p' => "Resveratrol is absorbed quickly and acts on the sirtuins, the same longevity enzymes NAD+ feeds. It supports the body's antioxidant defenses and healthy aging.†"],
-    ['h' => 'What the research found', 'p' => "In a 26-week trial in healthy overweight adults aged 50 to 75, 200 mg of resveratrol a day, given with quercetin, improved word recall and the connectivity of the hippocampus, the brain's memory center, versus placebo. In a six-week crossover trial in otherwise healthy adults with a BMI above 30, 75 mg a day raised flow-mediated dilatation, a measure of how well arteries widen, by 23% versus placebo."],
+    ['h' => 'What the research found', 'p' => "In a 26-week trial in healthy overweight adults aged 50 to 75, 200 mg of resveratrol a day, given with quercetin, improved word recall and the connectivity of the hippocampus, the brain's memory center, versus placebo."],
     ['h' => 'The forms, and the one we use', 'p' => "Trans-resveratrol from knotweed, at 100 to 500 mg, in capsules. CellifeIQ carries resveratrol in its Tri-Glutathione Antioxidant Blend beside quercetin, grape seed and pomegranate."],
     ['h' => 'Who should ask a doctor first', 'p' => "People on blood thinners and anyone with a hormone-sensitive condition should ask first, since resveratrol has mild estrogen-like activity in the laboratory."],
   ],
@@ -75,9 +75,9 @@ return [
   'faq' => [
     ['q' => 'So should I drink red wine?', 'a' => 'Not for the resveratrol; a glass contains a tiny amount. Drink it, or don\'t, for other reasons.'],
     ['q' => 'Is it the same as grape seed extract?', 'a' => 'They are different molecules. Grape seed is rich in proanthocyanidins, and resveratrol comes from the skin. CellifeIQ carries both.'],
-    ['q' => 'Why resveratrol?', 'a' => 'Its antioxidant role is well established, and it rounds out a blend built to support the cell from several directions.'],
+    ['q' => 'Why resveratrol?', 'a' => 'Its antioxidant role is well established, and it rounds out a blend built to support the cell from several directions.†'],
   ],
-  'refs' => [$pm('resveratrol supplementation randomized')],
+  'refs' => [['PubMed: resveratrol with quercetin and memory', 'https://pubmed.ncbi.nlm.nih.gov/24899709/']],
 ],
 
 'quercetin' => ['kind' => 'ingredient', 'ingredient' => 'quercetin', 'title' => 'Quercetin', 'kicker' => 'Cells & antioxidants',
@@ -104,7 +104,7 @@ return [
     ['h' => 'What it is', 'p' => "Beta glucans are long chains of glucose that plants, fungi and yeast build their cell walls from. The ones from oats are famous for cholesterol. The ones from yeast have a different branching shape that the immune system's front-line cells recognize through a dedicated receptor. The supplement form is purified from ordinary baker's yeast."],
     ['h' => 'How the body uses it', 'p' => "Immune cells in the gut wall pick up yeast beta glucan and carry its fragments through the body. It supports a healthy immune response and resilience during stressful stretches.†"],
     ['h' => 'What the research found', 'p' => "In a 10-day placebo-controlled crossover trial in 60 recreationally active men and women, 250 mg of baker's yeast beta glucan a day raised circulating immune monocytes after about 50 minutes of cycling in the heat and boosted the output of immune signaling proteins versus placebo."],
-    ['h' => 'The forms, and the one we use', 'p' => "Purified yeast 1,3/1,6 beta glucan, usually 250 to 500 mg. Yeast beta glucan is the first ingredient of CellifeIQ's 455 mg NAD+ StemGen Blend, with astragalus, NMN, blue-green algae, aloe polymannose and L-glutamine."],
+    ['h' => 'The forms, and the one we use', 'p' => "Purified yeast 1,3/1,6 beta glucan, usually 250 to 500 mg. Yeast beta glucan is the first ingredient of CellifeIQ's NAD+ StemGen Blend, with astragalus, NMN, blue-green algae, aloe polymannose and L-glutamine."],
     ['h' => 'Who should ask a doctor first', 'p' => "Anyone on immune-suppressing medicines or with an autoimmune condition should ask before anything that supports immune activity."],
   ],
   'studied' => 'In 60 active adults, 250 mg of baker\'s yeast beta glucan a day raised circulating immune monocytes after strenuous exercise and boosted immune-signaling proteins versus placebo. In CellifeIQ, yeast beta glucan leads the NAD+ StemGen Blend and pairs immune support with NMN\'s cellular energy.†',
@@ -127,11 +127,11 @@ return [
   ],
   'studied' => 'In a two-week randomized trial in healthy young men, tongkat ali raised testosterone and free testosterone more than placebo. PrimeMax gives 200 mg a serving, standardized to 1% eurycomanone.',
   'faq' => [
-    ['q' => 'Is it a steroid?', 'a' => 'No. It is a plant extract that supports the body\'s own normal hormone balance, and it contains no hormones.'],
+    ['q' => 'Is it a steroid?', 'a' => 'No. It is a plant extract that supports the body\'s own normal hormone balance, and it contains no hormones.†'],
     ['q' => 'Will I feel it quickly?', 'a' => 'In the trials, testosterone rose within two weeks and cortisol fell within four. Take PrimeMax daily and give it the whole bottle.'],
     ['q' => 'Why is it bitter?', 'a' => 'The quassinoids that make it work are among the most bitter compounds in nature. The capsule spares you.'],
   ],
-  'refs' => [$pm('Eurycoma longifolia randomized')],
+  'refs' => [['PubMed: tongkat ali in healthy young men', 'https://pubmed.ncbi.nlm.nih.gov/33559971/'], ['PubMed: tongkat ali and stress hormones', 'https://pubmed.ncbi.nlm.nih.gov/23705671/']],
 ],
 
 'ashwagandha' => ['kind' => 'ingredient', 'ingredient' => 'ashwagandha', 'title' => 'Ashwagandha', 'kicker' => "Men's vitality",
@@ -146,7 +146,7 @@ return [
   'studied' => 'In a 60-day randomized trial, 240 mg a day of a standardized ashwagandha extract lowered morning cortisol, the body\'s main stress hormone, more than placebo. PrimeMax carries ashwagandha extract in every serving.',
   'faq' => [
     ['q' => 'Will it make me drowsy?', 'a' => 'It supports calm by day and restful sleep by night.† PrimeMax is taken with a meal, at whatever time of day suits you.'],
-    ['q' => 'How long should I take it?', 'a' => 'The trials ran daily for eight weeks to three months. Take PrimeMax every day and judge it over that span.'],
+    ['q' => 'How long should I take it?', 'a' => 'The trials ran daily for about two months. Take PrimeMax every day and judge it over that span.'],
     ['q' => 'Does it smell like a horse?', 'a' => 'The raw root does. The capsule does not.'],
   ],
   'refs' => [$nccih('ashwagandha', 'Ashwagandha')],
@@ -218,7 +218,7 @@ return [
   'studied' => 'Cranberry\'s A-type PACs support urinary tract health and everyday urinary comfort.† UroBalance gives 250 mg of high-PAC cranberry extract a serving, concentrated for the A-type PACs that cranberry research is built on.',
   'faq' => [
     ['q' => 'Is juice as good?', 'a' => 'Unsweetened juice helps, in large glasses. Cocktail is mostly sugar. The extract is the practical way to a steady daily amount.'],
-    ['q' => 'Can men take it?', 'a' => 'Yes. UroBalance is made for both, and the prostate-supporting botanicals in it are for men.'],
+    ['q' => 'Can men take it?', 'a' => 'Yes. UroBalance is made for both, and the prostate-supporting botanicals in it are for men.†'],
     ['q' => 'How long before it matters?', 'a' => 'Cranberry is a daily habit for urinary comfort, so take UroBalance every day.'],
   ],
   'refs' => [],
@@ -334,17 +334,17 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Blueberry, cranberry, grape seed, strawberry, raspberry, pomegranate, bilberry, alfalfa, carrot, beet, broccoli, acai, chokeberry, apple, apple pectin, maqui berry, grape skin, black cherry, tomato, barley grass, celery seed, chlorella, black currant, artichoke, mango, pineapple, spirulina, dandelion root, wheat grass, green tea, milk thistle, eleuthero, ashitaba, bing cherry, elderberry, goji, grapefruit, mangosteen, spinach, tart cherry, papaya and Asian pear: dried, powdered and blended. Thrive's label lists every one."],
     ['h' => 'How the body uses it', 'p' => "Each plant brings its own polyphenols, the colorful compounds that support the body's antioxidant defenses.† Thrive brings forty-two of them into every serving."],
-    ['h' => 'What the research found', 'p' => "Diets rich in fruit and vegetables are among the best-supported habits in nutrition science, and trials of concentrated fruit-and-vegetable powders have measured antioxidant and immune markers with favorable results. Thrive's 210 mg blend carries forty-two plants, from blueberry and pomegranate to broccoli and spinach, all named on the label."],
+    ['h' => 'What the research found', 'p' => "Diets rich in fruit and vegetables are among the best-supported habits in nutrition science. In 18 healthy adults, eight weeks of an encapsulated fruit, vegetable and berry juice powder raised blood levels of vitamin C, vitamin A and carotenoids such as lycopene. Thrive's 210 mg blend carries forty-two plants, from blueberry and pomegranate to broccoli and spinach, all named on the label."],
     ['h' => 'The forms, and the one we use', 'p' => "Greens powders by the scoop, capsules of concentrated juice, and blends inside multivitamins. Thrive carries the 42 Fruit & Vegetable Proprietary Blend, 210 mg, with every plant listed on its label."],
     ['h' => 'Who should ask a doctor first', 'p' => "Anyone with a known fruit allergy, since the blend contains many. People on blood thinners should know it includes green tea and grapefruit in small amounts."],
   ],
-  'studied' => 'Trials of concentrated fruit-and-vegetable powders have measured antioxidant and immune markers with favorable results. Thrive\'s 210 mg blend brings forty-two plants into every serving, each named on the label.',
+  'studied' => 'In 18 healthy adults, eight weeks of an encapsulated fruit, vegetable and berry juice powder raised blood levels of vitamin C, vitamin A and carotenoids such as lycopene. Thrive\'s 210 mg blend brings forty-two plants into every serving, each named on the label.',
   'faq' => [
     ['q' => 'How does Thrive fit with my diet?', 'a' => 'Thrive works alongside your plate: 22 vitamins and minerals and forty-two fruits and vegetables fill the gaps that busy days leave.†'],
     ['q' => 'Why 42?', 'a' => 'Variety. Each plant brings its own polyphenols, and forty-two cover the full color spectrum. Every one is listed on the label.'],
     ['q' => 'Is there grapefruit interaction risk?', 'a' => 'At 210 mg across forty-two plants, the grapefruit share is tiny. If you have been told to avoid grapefruit, mention it to your pharmacist anyway.'],
   ],
-  'refs' => [$pm('fruit vegetable powder supplementation')],
+  'refs' => [['PubMed: fruit and vegetable powder in healthy adults', 'https://pubmed.ncbi.nlm.nih.gov/31726948/']],
 ],
 
 ];

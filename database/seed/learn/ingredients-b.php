@@ -28,11 +28,11 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Gymnema is a woody climber from the forests of central and southern India. Its Hindi name, gurmar, means sugar destroyer, for a party trick that is real: chew a leaf and for an hour sugar tastes of nothing. The compounds responsible, gymnemic acids, sit on the tongue's sweet receptors and block them."],
     ['h' => 'How the body uses it', 'p' => "Gymnemic acids block sweet taste on the tongue and act in the gut, supporting healthy glucose metabolism and the body's normal handling of carbohydrate.† The taste effect is also why people use it against sugar cravings: dessert simply loses its appeal for a while."],
-    ['h' => 'What the research found', 'p' => "In adults with a sweet tooth, gymnema taken as a mint for 14 days cut sugar cravings by 28% and sugary drinks by 42% versus placebo, and in another trial one gymnema mint cut the chocolate people went on to eat by 21%."],
+    ['h' => 'What the research found', 'p' => "In adults with a sweet tooth, gymnema mints taken as wanted, up to six a day for 14 days, cut sugar cravings by 28% and sugary drinks by 42% versus placebo, and in another trial one gymnema mint cut the chocolate people went on to eat by 21%."],
     ['h' => 'The forms, and the one we use', 'p' => "Leaf powder, tea, and extracts standardized to 25% or 75% gymnemic acids. GlucoseMax uses 400 mg of 25% extract per serving, giving about 100 mg of gymnemic acids."],
     ['h' => 'Who should ask a doctor first', 'p' => "Anyone on blood sugar medicines, so the doctor can watch for additive effects. Not recommended in pregnancy or nursing."],
   ],
-  'studied' => 'In adults with a sweet tooth, gymnema taken as a mint for 14 days cut sugar cravings by 28% and sugary drinks by 42% versus placebo. GlucoseMax gives 400 mg of 25% extract a serving, about 100 mg of gymnemic acids.',
+  'studied' => 'Gymnemic acids block sweet taste on the tongue, and in the gut they support healthy glucose metabolism and the body\'s normal handling of carbohydrate.† GlucoseMax gives 400 mg of 25% extract a serving, about 100 mg of gymnemic acids.',
   'faq' => [
     ['q' => 'Will food stop tasting sweet?', 'a' => 'Only if the leaf touches your tongue. The capsule bypasses the mouth, so your morning coffee is safe.'],
     ['q' => 'How quickly does it work?', 'a' => 'GlucoseMax works with daily use. Take it with the same meal every day.'],
@@ -82,17 +82,17 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "White mulberry has been grown in China for five thousand years to feed silkworms, and its leaf tea has been drunk for nearly as long. The leaf contains 1-deoxynojirimycin, DNJ, a sugar-shaped molecule that fits into the enzymes in the gut that cut starch into glucose and slows them down."],
     ['h' => 'How the body uses it', 'p' => "Taken with a meal, DNJ acts in the gut rather than the blood: it supports healthy blood sugar after meals, already within the normal range, by letting starch digest more gradually.† This is why it belongs with food."],
-    ['h' => 'What the research found', 'p' => "Taken before a full meal, 200 to 250 mg of white mulberry leaf extract supported a 30 to 33% smaller rise in blood sugar and a 31 to 38% smaller rise in insulin in healthy adults.† Other well-controlled trials in healthy adults have found the same smaller, slower rise after a starchy meal. It is well tolerated apart from occasional gas, which is what slower starch digestion does."],
+    ['h' => 'What the research found', 'p' => "Taken before a full meal, a white mulberry leaf extract supported a 30 to 33% smaller rise in blood sugar and a 31 to 38% smaller rise in insulin in healthy adults.† Other well-controlled trials in healthy adults have found the same smaller, slower rise after a starchy meal. It is well tolerated apart from occasional gas, which is what slower starch digestion does."],
     ['h' => 'The forms, and the one we use', 'p' => "Leaf tea, leaf powder and extracts standardized to DNJ. GlucoseMax uses 200 mg of leaf extract standardized to 1% DNJ per serving, taken with a meal."],
     ['h' => 'Who should ask a doctor first', 'p' => "Anyone on blood sugar medicines, including the ones that work the same way, so your doctor can watch for additive effects."],
   ],
-  'studied' => 'Taken before a full meal, 200 to 250 mg of white mulberry leaf extract supported a 30 to 33% smaller rise in blood sugar in healthy adults.† GlucoseMax\'s white mulberry leaf is standardized to 1% DNJ, the compound behind mulberry\'s meal-test research, and is taken with food.',
+  'studied' => 'Taken before a full meal, white mulberry leaf extract supported a 30 to 33% smaller rise in blood sugar in healthy adults.† GlucoseMax\'s white mulberry leaf is standardized to 1% DNJ and is taken with food.',
   'faq' => [
     ['q' => 'Does it matter when I take it?', 'a' => 'Yes. It works on the meal in your stomach. Take GlucoseMax with your largest starchy meal.'],
     ['q' => 'Is it the same as the mulberry fruit?', 'a' => 'No. The fruit is a nice berry; the leaf is where the DNJ is.'],
     ['q' => 'Will it cause gas?', 'a' => 'A little, in some people, at first. It settles as the gut adjusts.'],
   ],
-  'refs' => [$pm('mulberry leaf DNJ postprandial')],
+  'refs' => [['PubMed: mulberry leaf extract and a full meal', 'https://pubmed.ncbi.nlm.nih.gov/38892603/']],
 ],
 
 'chromium' => ['kind' => 'ingredient', 'ingredient' => 'chromium', 'title' => 'Chromium', 'kicker' => 'Blood sugar & metabolism',
@@ -107,7 +107,7 @@ return [
   'studied' => 'In an eight-week trial in healthy overweight women with carbohydrate cravings, chromium picolinate reduced food intake, hunger and fat cravings versus placebo. GlucoseMax gives 200 mcg of chromium picolinate a serving.',
   'faq' => [
     ['q' => 'Picolinate or polynicotinate?', 'a' => 'Both have research behind them and both are absorbed better than chromium chloride.'],
-    ['q' => 'Can I take GlucoseMax and OnFire together?', 'a' => 'Yes; that is 300 mcg combined. Do not add a third chromium product.'],
+    ['q' => 'Can I take GlucoseMax and OnFire together?', 'a' => 'OnFire\'s label says to avoid taking it with other supplements high in chromium, and GlucoseMax carries 200 mcg. Ask your doctor before combining them.'],
     ['q' => 'Is it the chromium in chrome plating?', 'a' => 'Different form. Dietary chromium is trivalent and safe at these amounts; the industrial form is hexavalent and not in any food or supplement.'],
   ],
   'refs' => [$ods('Chromium', 'Chromium')],
@@ -126,7 +126,7 @@ return [
   'faq' => [
     ['q' => 'Should I get my level tested?', 'a' => 'It is a simple blood test and the only way to know. Many doctors include it in a yearly panel on request.'],
     ['q' => 'Can I take GlucoseMax and CellifeIQ together?', 'a' => 'Yes. That is 2,000 IU, half the upper limit, and within what many doctors suggest for adults in winter.'],
-    ['q' => 'Why is it in a blood sugar formula?', 'a' => 'Low vitamin D is common in the people GlucoseMax is made for, and adequate D is part of normal metabolic health.'],
+    ['q' => 'Why is it in a blood sugar formula?', 'a' => 'Vitamin D supports normal immune function and healthy calcium levels, and adequate D is part of normal metabolic health.†'],
   ],
   'refs' => [$ods('VitaminD', 'Vitamin D')],
 ],
@@ -136,17 +136,17 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Most dietary fat is long-chain and has to be packaged and shipped through the lymph before the body can use it. Medium-chain triglycerides, found in coconut and palm kernel oil, are short enough to go straight to the liver, which burns them for energy or turns them into ketones. That shortcut is why MCT oil became a staple of keto coffee."],
     ['h' => 'How the body uses it', 'p' => "MCTs are absorbed quickly and used for fuel rather than stored, supporting quick energy and weight loss as part of a diet and exercise program.† They are a food, and they work without any stimulant."],
-    ['h' => 'What the research found', 'p' => "Trials that swapped some long-chain fat for MCT oil within a controlled diet have measured energy expenditure, fullness and weight over weeks, with favorable results. In OnFire, MCT works alongside L-carnitine, garcinia and the rest of the formula."],
+    ['h' => 'What the research found', 'p' => "A review of the MCT research found that MCTs raise fat burning and energy expenditure and reduce food intake. In OnFire, MCT works alongside L-carnitine, garcinia and the rest of the formula."],
     ['h' => 'The forms, and the one we use', 'p' => "Liquid oil, powders made for stirring into coffee, and powdered MCT in capsules. OnFire carries 35 mg of MCT oil per serving within a formula built on chromium, inositol, L-carnitine, garcinia and a botanical blend."],
     ['h' => 'Who should ask a doctor first', 'p' => "MCT oil is gentle at OnFire's serving; take it with meals as the label directs."],
   ],
-  'studied' => 'Trials that swapped some dietary fat for MCT oil within a controlled diet measured energy expenditure, fullness and weight, with favorable results. OnFire pairs 35 mg of MCT with L-carnitine, the carrier that brings fats into the mitochondria to be burned for energy.†',
+  'studied' => 'A review of the MCT research found that MCTs raise fat burning and energy expenditure and reduce food intake. OnFire pairs 35 mg of MCT with L-carnitine, the carrier that brings fats into the mitochondria to be burned for energy.†',
   'faq' => [
     ['q' => 'Does OnFire fit a keto plan?', 'a' => 'OnFire fits any diet and exercise program, keto included: MCT and L-carnitine support the body\'s use of fat for energy.†'],
     ['q' => 'Should I add MCT oil to my coffee as well?', 'a' => 'If you enjoy it, yes. Start with a teaspoon.'],
     ['q' => 'Is coconut oil the same?', 'a' => 'Coconut oil is about half MCTs. MCT oil is the medium chains on their own.'],
   ],
-  'refs' => [$pm('medium chain triglycerides weight')],
+  'refs' => [['PubMed: a review of MCT research', 'https://pubmed.ncbi.nlm.nih.gov/20367215/']],
 ],
 
 'turmeric' => ['kind' => 'ingredient', 'ingredient' => 'turmeric', 'title' => 'Turmeric (curcuminoids)', 'kicker' => 'Cells & antioxidants',
@@ -158,13 +158,13 @@ return [
     ['h' => 'The forms, and the one we use', 'p' => "Ground spice, 95% extract, extract with piperine, phospholipid complexes and newer dispersible forms. CellifeIQ carries turmeric root extract and curcumin phospholipid with black pepper in its Tri-Glutathione Antioxidant Blend; OnFire carries 12.5 mg of 95% extract on its own line."],
     ['h' => 'Who should ask a doctor first', 'p' => "People on blood thinners, people with gallstones, and anyone about to have surgery. Piperine can also change how some medicines are absorbed; ask your pharmacist if your list is long."],
   ],
-  'studied' => 'Curcumin is one of the most researched plant compounds in the world. CellifeIQ pairs turmeric root extract with curcumin phospholipid in its Tri-Glutathione Antioxidant Blend, so turmeric works alongside glutathione, NAC and alpha lipoic acid, and OnFire carries 12.5 mg of 95% turmeric root extract.',
+  'studied' => 'Curcuminoids bound to phospholipid were absorbed about 29 times better than plain curcuminoids in a randomized crossover study. CellifeIQ carries curcumin phospholipid with turmeric root extract in its Tri-Glutathione Antioxidant Blend. OnFire carries 12.5 mg of 95% turmeric root extract.',
   'faq' => [
     ['q' => 'Why the black pepper?', 'a' => 'Piperine slows the liver\'s clearing of curcumin, raising blood levels many-fold in the classic study.'],
     ['q' => 'Can I cook with turmeric as well?', 'a' => 'Please do; it is a lovely spice, and the fat and pepper in a curry help it absorb.'],
     ['q' => 'Will it stain?', 'a' => 'The spice stains everything yellow. The capsule stains nothing.'],
   ],
-  'refs' => [['NIH NCCIH: Turmeric', 'https://www.nccih.nih.gov/health/turmeric']],
+  'refs' => [['NIH NCCIH: Turmeric', 'https://www.nccih.nih.gov/health/turmeric'], ['PubMed: phospholipid curcumin absorption', 'https://pubmed.ncbi.nlm.nih.gov/21413691/']],
 ],
 
 'glutathione' => ['kind' => 'ingredient', 'ingredient' => 'glutathione', 'title' => 'Glutathione', 'kicker' => 'Cells & antioxidants',
@@ -181,7 +181,7 @@ return [
     ['q' => 'Why glutathione two ways?', 'a' => 'Opitac® is reduced L-glutathione, the active form your cells use, made by yeast fermentation. Emothion® is S-acetyl-L-glutathione, and its acetyl group protects it through digestion. Together they bring glutathione in two ways, and NAC supplies the building block to make more.'],
     ['q' => 'How long until it matters?', 'a' => 'Steadily, with daily use: in the six-month trial, glutathione in the blood rose at one, three and six months.'],
   ],
-  'refs' => [$pm('oral glutathione supplementation'), $pm('S-acetyl glutathione')],
+  'refs' => [['PubMed: oral glutathione in healthy adults', 'https://pubmed.ncbi.nlm.nih.gov/24791752/'], ['PubMed: glutathione and exercise fatigue', 'https://pubmed.ncbi.nlm.nih.gov/25685110/']],
 ],
 
 ];

@@ -1,7 +1,9 @@
 <?php
 /* Packs. A pack is one product row (is_pack=1, product_type 1 or 2, pack PV) that ships as bottles. What is in it lives
    in m_pack_items (Admin > Products, on the pack). Nothing here invents contents: a pack with no items is not on sale,
-   and a paid pack order takes its bottles out of stock rather than a separate "pack" count. */
+   and a paid pack order takes its bottles out of stock rather than a separate "pack" count.
+   A retail bundle (product type 3, product_is_bundle() in pricing.php) is a pack too, sold at a dated bundle price:
+   see bundle_offer() below. */
 
 function packs_on_sale(): bool {
   static $onSale = null;
@@ -23,7 +25,10 @@ function pack_items_table_exists(): bool {
   return $exists;
 }
 
-/* The bottles in a pack: [['product_id'=>, 'qty'=>, 'row'=>product row], ...] in the order they were added. */
+/* The bottles in a pack: [['product_id'=>, 'qty'=>, 'row'=>product row], ...] in the order they were added. Every bottle
+   is listed whether or not it is on sale today (product_row()), so a pack with a bottle off sale is off sale itself
+   (pack_available()) instead of selling short, at a short price, with full pack PV (preview, 2026-12-04: the Standard
+   Pack sold as GlucoseMax alone while three bottles waited to be republished). */
 function pack_items(int $packId, bool $refresh = false): array {
   static $cache = [];
   if (!$refresh && isset($cache[$packId])) return $cache[$packId];
@@ -35,8 +40,8 @@ function pack_items(int $packId, bool $refresh = false): array {
       mysqli_stmt_bind_param($st, 'i', $packId); mysqli_stmt_execute($st);
       $res = mysqli_stmt_get_result($st);
       while ($res && ($r = mysqli_fetch_assoc($res))) {
-        $row = product((int)$r['product_id']);
-        if (!$row) continue;
+        $row = function_exists('product_row') ? product_row((int)$r['product_id']) : product((int)$r['product_id']);
+        if (!$row) continue;   /* a bottle deleted from the catalog */
         $items[] = ['product_id' => (int)$r['product_id'], 'qty' => max(1, (int)$r['qty']), 'row' => $row];
       }
     }
@@ -106,16 +111,64 @@ function pack_derived_unit(array $pack, string $channel, ?array $country = null)
     $bottles = 0; foreach ($items as $it) $bottles += (int)$it['qty'];
     $pct = function_exists('routine_pct') ? (int)routine_pct($bottles) : 0;
   }
-  $usd = 0.0; $local = 0.0;
+  /* a retail bundle inside its dates: its own percent off each bottle's retail price, or Mix & save if that is more */
+  $bundle = function_exists('product_is_bundle') && product_is_bundle($pack);
+  if ($bundle && !$memberChannel) { $offer = bundle_offer($pack); if ($offer['live']) $pct = max($pct, (int)$offer['percent']); }
+  $usd = 0.0; $local = 0.0; $listLocal = 0.0; $bv = 0.0;
   foreach ($items as $it) {
     $unit = price_unit($it['row'], $memberChannel ? $channel : 'retail', $country);   /* contents are bottles, never a pack */
     $qty = (int)$it['qty'];
     $lineLocal = pricing_round((float)$unit['local'] * $qty); $lineUsd = round((float)$unit['usd'] * $qty, 2);
     $local += $lineLocal - ($pct > 0 ? round($lineLocal * $pct / 100, 2) : 0.0);
     $usd += $lineUsd - ($pct > 0 ? round($lineUsd * $pct / 100, 2) : 0.0);
+    $listLocal += $lineLocal; $bv += (float)$unit['bv'] * $qty;
   }
   $currency = strtoupper((string)($country['currency'] ?? 'USD'));
-  return ['usd' => round($usd, 2), 'local' => round($local, $currency === 'USD' ? 2 : 0), 'currency' => $currency, 'bv' => pricing_product_bv($pack), 'channel' => $channel];
+  $local = round($local, $currency === 'USD' ? 2 : 0);
+  /* a Brand Partner never pays more for a live bundle than a shopper does: where the bundle price is below the member
+     prices added up (Nigeria, at 25% off), the partner pays the bundle price */
+  if ($bundle && $memberChannel && bundle_offer($pack)['live']) {
+    $deal = pack_derived_unit($pack, 'retail', $country);
+    if ($deal !== null && (float)$deal['local'] < $local) { $local = (float)$deal['local']; $usd = (float)$deal['usd']; }
+  }
+  /* a bundle carries no pack PV: its volume is its bottles' BV, cut in step with its price, as Mix & save cuts the BV of
+     loose bottles (cart_compute()) */
+  $unitBv = $bundle ? ($listLocal > 0 ? round($bv * min(1.0, $local / $listLocal), 4) : 0.0) : pricing_product_bv($pack);
+  return ['usd' => round($usd, 2), 'local' => $local, 'currency' => $currency, 'bv' => $unitBv, 'channel' => $channel];
+}
+
+/* A retail bundle's offer: the percent off each bottle's retail price and the window it runs in, from the setting
+   'bundle.<id>' ({"percent":25,"starts_at":"2026-12-04 00:00","ends_at":"2026-12-25 23:59:59","zone":"America/Chicago"},
+   Admin > Products, on the bundle). The times are read in the zone saved with them (US Central when none is), so the end
+   time the site prints is the one the bag applies, whatever the server clock's zone. live: a percent from 1 to 60, an end
+   time, and now inside the window. A bundle that is not live is not on sale (catalog_product_row_available()). */
+function bundle_offer(array $pack): array {
+  $raw = function_exists('setting') ? setting('bundle.'.(int)($pack['product_id'] ?? 0), null) : null;
+  $raw = is_array($raw) ? $raw : [];
+  $zoneName = trim((string)($raw['zone'] ?? '')) ?: 'America/Chicago';
+  try { $zone = new DateTimeZone($zoneName); } catch (Throwable $e) { $zoneName = 'America/Chicago'; $zone = new DateTimeZone($zoneName); }
+  $at = static function ($value) use ($zone): ?DateTimeImmutable {
+    $value = trim((string)$value);
+    if ($value === '' || !preg_match('/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$/', $value)) return null;
+    try { return new DateTimeImmutable($value, $zone); } catch (Throwable $e) { return null; }
+  };
+  $pct = (int)($raw['percent'] ?? 0);
+  $starts = $at($raw['starts_at'] ?? ''); $ends = $at($raw['ends_at'] ?? '');
+  $now = bundle_now();
+  $live = $pct >= 1 && $pct <= 60 && $ends !== null && $now <= $ends && ($starts === null || $now >= $starts) && ($starts === null || $starts < $ends);
+  return ['percent' => $pct, 'starts' => $starts, 'ends' => $ends, 'zone' => $zoneName, 'live' => $live];
+}
+
+/* The clock bundle_offer() reads. Tests set $GLOBALS['upward_bundle_now'] to a DateTimeImmutable. */
+function bundle_now(): DateTimeImmutable {
+  $now = $GLOBALS['upward_bundle_now'] ?? null;
+  return $now instanceof DateTimeImmutable ? $now : new DateTimeImmutable('now');
+}
+
+/* When a bundle's price ends, in words: "December 25 at 11:59 PM CST". '' when it has no end time. */
+function bundle_ends_text(array $offer): string {
+  $ends = $offer['ends'] ?? null;
+  return $ends instanceof DateTimeImmutable ? $ends->format('F j').' at '.$ends->format('g:i A T') : '';
 }
 
 /* What a shopper keeps by taking the pack instead of those bottles loose (retail price channel): 0.0 when the pack is
@@ -216,7 +269,9 @@ function pack_sale_lines(array $lines): array {
     $pid = (int)($line['product_id'] ?? 0); $qty = (int)($line['qty'] ?? 0);
     if ($pid <= 0 || $qty <= 0) continue;
     $isPack = !empty($line['is_pack']);
-    if (!$isPack) { $row = product($pid); $isPack = $row && function_exists('product_is_pack') && product_is_pack($row); }
+    /* a bundle's line is stored with is_pack=0 (it is not a Brand Partner pack), and a pack or bundle may be off sale by
+       the time of a refund or an approval: the stored row says what it is */
+    if (!$isPack) { $row = function_exists('product_row') ? product_row($pid) : product($pid); $isPack = $row && function_exists('product_is_pack') && product_is_pack($row); }
     $items = $isPack ? pack_items($pid) : [];
     if ($items) { foreach ($items as $it) $out[$it['product_id']] = ($out[$it['product_id']] ?? 0) + $it['qty'] * $qty; }
     else $out[$pid] = ($out[$pid] ?? 0) + $qty;

@@ -90,8 +90,8 @@ function order_status_bag_add(array $cart, array $lines): array
         $pid = (int)$pid; $qty = (int)$qty;
         $row = $qty > 0 ? product($pid) : null;
         if (!$row) continue;
-        if (product_is_pack($row)) {
-            foreach (array_keys($cart) as $other) { $otherRow = (int)$other !== $pid ? product($other) : null; if ($otherRow && product_is_pack($otherRow)) unset($cart[$other]); }
+        if (product_is_enrollment_pack($row)) {   /* a retail bundle goes back in like a bottle */
+            foreach (array_keys($cart) as $other) { $otherRow = (int)$other !== $pid ? product($other) : null; if ($otherRow && product_is_enrollment_pack($otherRow)) unset($cart[$other]); }
             $cart[$pid] = 1;
             continue;
         }

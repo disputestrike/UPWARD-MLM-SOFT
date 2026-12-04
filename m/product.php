@@ -40,6 +40,8 @@ $unit = price_unit($p, price_channel_current(false), $shopCountry);
 $subUnit = price_unit($p, price_channel_current(true), $shopCountry);
 $retailUnit = price_unit($p, 'retail', $shopCountry);
 $isPack = product_is_pack($p);
+$isBundle = $isPack && function_exists('product_is_bundle') && product_is_bundle($p);   /* a retail bundle: a dated offer, sold like a pack */
+$bundleOffer = $isBundle ? bundle_offer($p) : null;
 $packC = ($isPack && function_exists('pack_contents')) ? pack_contents($p) : null;
 if ($isPack && $packC && $packC['items']) $p['qty'] = pack_available($p) ? max(1, pack_stock($p)) : 0;   /* a pack with contents: its stock is its bottles' stock */
 /* A bottle whose label sets a short program (product_program() in inc/facts.php) is presented as that program: sold
@@ -124,11 +126,12 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?php if ($vatRate > 0): ?><p style="margin:-.5rem 0 .8rem;font-size:.82rem;color:var(--gray)">plus <?= esc($vatText) ?>% VAT at checkout</p><?php endif; ?>
       <?php if ($isPack && $memberPricing && product_pack_pv($p) > 0): /* points and the one-per-partner rule are a Brand Partner's business, not a shopper's */ ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; one pack per Brand Partner</p><?php endif; ?>
       <?php if ($isPack && $packC && $packC['items']): $__sep = pack_loose_price($p, $shopCountry);   /* the same bottles loose in one bag, after Mix & save: what the bag would charge */ ?>
-      <div class="pd-pack"><p class="eyebrow">What is in the pack</p><ul>
+      <div class="pd-pack"><p class="eyebrow">What is in the <?= $isBundle ? 'bundle' : 'pack' ?></p><ul>
         <?php foreach ($packC['items'] as $__it): $__o = function_exists('product_outcome') ? product_outcome(facts_sku($__it['row'])) : ['outcome' => '']; ?>
         <li><a href="/m/product.php?id=<?= (int)$__it['product_id'] ?>"><img src="<?= esc(pphoto($__it['row'])) ?>" alt="" width="56" height="56" loading="lazy"><span><b><?= $__it['qty'] > 1 ? (int)$__it['qty'].' &times; ' : '' ?><?= esc($__it['row']['product_name']) ?></b><?= $__o['outcome'] !== '' ? '<small>'.esc($__o['outcome']).'<sup>&dagger;</sup></small>' : '' ?></span></a></li>
         <?php endforeach; ?>
-      </ul><?php if (!$memberPricing && $__sep > (float)$unit['local'] + 0.009): ?><p class="pd-pack-save">The same bottles bought one by one in one bag: <s><?= esc(money_in($__sep, (string)$unit['currency'])) ?></s>. In the pack: <b><?= esc($priceText) ?></b>, so you keep <?= esc(money_in($__sep - (float)$unit['local'], (string)$unit['currency'])) ?>.</p><?php endif; ?>
+      </ul><?php if (!$memberPricing && $__sep > (float)$unit['local'] + 0.009): ?><p class="pd-pack-save">The same bottles bought one by one in one bag: <s><?= esc(money_in($__sep, (string)$unit['currency'])) ?></s>. In the <?= $isBundle ? 'bundle' : 'pack' ?>: <b><?= esc($priceText) ?></b>, so you keep <?= esc(money_in($__sep - (float)$unit['local'], (string)$unit['currency'])) ?>.</p><?php endif; ?>
+      <?php if ($bundleOffer && $bundleOffer['live'] && !$memberPricing): ?><p class="pd-pack-note"><b>Bundle price until <?= esc(bundle_ends_text($bundleOffer)) ?>.</b> Promo codes do not apply to a bundle.</p><?php endif; ?>
       <p class="pd-pack-note">Every bottle ships with its own label; the Supplement Facts, directions and warnings are on each bottle's page.</p></div>
       <?php endif; ?>
       <?php /* what the label claims, from the printed label; the description's key ingredients only for products without a transcribed label */

@@ -610,7 +610,7 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
      .($out['outcome']!==''?'<div class="pout">'.esc($out['outcome']).($pack?'':'<sup>&dagger;</sup>').'</div>':'')
      .($out['outcome']!==''&&$count!==''?'<div class="pcount">'.esc($count).'</div>':'').$touch
      .($rev?'<div class="prev" title="'.esc(number_format($rev['avg'],1)).' out of 5"><span class="s" aria-hidden="true">'.str_repeat('&#9733;',max(0,min(5,(int)floor($rev['avg']+0.5)))).str_repeat('&#9734;',5-max(0,min(5,(int)floor($rev['avg']+0.5)))).'</span> '.(int)$rev['count'].($rev['count']===1?' review':' reviews').'</div>':'')
-     .($member&&$pv>0?'<div class="pmeta">'.esc(rtrim(rtrim(number_format($pv,2),'0'),'.')).' PV &middot; Brand Partner price</div>':'')
+     .($member&&$pv>0?'<div class="pmeta">'.esc(rtrim(rtrim(number_format($pv,2),'0'),'.')).' PV'.(($retail&&$retail['local']>$unit['local'])?' &middot; Brand Partner price':'').'</div>':'')
      .($promo&&!$bundle?'<div class="ppromo">'.esc($promo['label']).': code '.esc(strtoupper((string)$promo['code'])).'</div>':'')
      .'<div class="price">'.esc(money_in($unit['local'],$unit['currency'])).($retail&&$retail['local']>$unit['local']?' <s>'.esc(money_in($retail['local'],$retail['currency'])).'</s>':(($pk&&!$member&&$sepLocal>(float)$unit['local']+0.009)?' <s>'.esc(money_in($sepLocal,$unit['currency'])).'</s>':'')).'</div>'
      .($ppd!==''?'<div class="pday">'.esc($ppd).'</div>':'')

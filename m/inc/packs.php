@@ -252,7 +252,7 @@ function pack_items_save(mysqli $db, int $packId, array $items): void {
   foreach ($items as $productId => $qty) {
     $productId = (int)$productId; $qty = (int)$qty;
     if ($productId <= 0 || $qty <= 0 || $productId === $packId) continue;
-    $row = product($productId);
+    $row = function_exists('product_row') ? product_row($productId) : product($productId);   /* a bottle off sale today stays in the pack, which then waits off sale with it (pack_available()) */
     if (!$row || (function_exists('product_is_pack') && product_is_pack($row))) continue;
     $qty = min($qty, 50);
     $ins->bind_param('iii', $packId, $productId, $qty);

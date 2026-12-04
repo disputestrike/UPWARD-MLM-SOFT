@@ -112,8 +112,9 @@ function sold_out_button(string $class = 'btn'): string
    the line asks for. Checkout would refuse the payment for it; the bag says so first, and says what to do. */
 function bag_stock_note(array $p, int $qty): string
 {
-    if (function_exists('product_is_pack') && product_is_pack($p)) return '';
-    $left = max(0, (int)($p['qty'] ?? 0));
+    $bundle = function_exists('product_is_bundle') && product_is_bundle($p);
+    if (!$bundle && function_exists('product_is_pack') && product_is_pack($p)) return '';   /* a Brand Partner pack is one per bag */
+    $left = $bundle ? (function_exists('pack_stock') ? pack_stock($p) : 0) : max(0, (int)($p['qty'] ?? 0));   /* a bundle: as many as its bottles can make */
     if ($left >= $qty) return '';
     $text = $left === 0 ? 'Sold out. Remove it to check out.' : 'Only '.$left.' left. Lower the quantity to check out.';
     return '<div class="bag-stock-note" role="status" style="color:var(--clay);font-size:.82rem;font-weight:700;margin-top:.3rem">'.esc($text).'</div>';

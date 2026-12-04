@@ -6,10 +6,12 @@ require_once __DIR__.'/inc/header.php';
 $all=products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by price desc ");
 $keywords=['bundle','reset','master','recharge','pack','hydrate','starter','club'];
 $items=array_values(array_filter($all,function($product)use($keywords){
+  if(function_exists('product_is_pack')&&product_is_pack($product))return true;   /* every pack and bundle on sale, whatever its name (a live bundle turns the Packs link on) */
   $name=strtolower((string)$product['product_name']);
   foreach($keywords as $keyword)if(strpos($name,$keyword)!==false)return true;
   return false;
 }));
+usort($items,function($a,$b){ $ab=function_exists('product_is_bundle')&&product_is_bundle($a); $bb=function_exists('product_is_bundle')&&product_is_bundle($b); return $ab===$bb ? 0 : ($ab ? -1 : 1); });   /* a dated bundle first */
 $joinUrl=challenge_enrollment_enabled()
   ? (logged_in()?'/m/challenge-enroll.php?challenge=reset-transformation-30':'/m/challenge-access.php?next='.urlencode('/m/challenge-enroll.php?challenge=reset-transformation-30'))
   : '/m/challenges.php';

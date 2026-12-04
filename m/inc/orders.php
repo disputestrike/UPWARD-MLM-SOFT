@@ -119,14 +119,17 @@ function cart_compute($state='',$zip='',$city=''){
      same bottles cost loose. */
   $routinePct=0; $mixUnits=0; $mixLoose=0;
   if($baseChannel==='retail' && function_exists('routine_pct')){
-    $packCounted=false;
+    $packCounted=false; $multi=0;   /* lines that each hold several bottles: the pack once, every bundle in the bag */
     foreach($cart as $rid=>$rq){ $rp=product($rid); $rq=(int)$rq; if(!$rp || $rq<=0) continue;
-      if(function_exists('product_is_bundle') && product_is_bundle($rp)){ $mixUnits+=(function_exists('pack_contents') ? (int)pack_contents($rp)['bottles'] : 0)*min($rq,20); continue; }   /* a bundle's bottles count too, every bundle in the bag */
-      if(product_is_pack($rp)){ if($packCounted || $packBlocked) continue; $packCounted=true; $mixUnits+=function_exists('pack_contents') ? (int)pack_contents($rp)['bottles'] : 0; continue; }
+      if(function_exists('product_is_bundle') && product_is_bundle($rp)){ $mixUnits+=(function_exists('pack_contents') ? (int)pack_contents($rp)['bottles'] : 0)*min($rq,20); $multi+=min($rq,20); continue; }   /* a bundle's bottles count too, every bundle in the bag */
+      if(product_is_pack($rp)){ if($packCounted || $packBlocked) continue; $packCounted=true; $multi++; $mixUnits+=function_exists('pack_contents') ? (int)pack_contents($rp)['bottles'] : 0; continue; }
       if(isset($subs[$rid])) continue;
       $mixLoose+=min($rq,20); }
     $mixUnits+=$mixLoose;
-    $routinePct=$mixLoose>0 ? routine_pct($mixUnits) : 0;
+    /* one pack or one bundle alone already holds the level its own bottles reach; a loose bottle, or a second pack or
+       bundle beside it, opens the level of every bottle in the bag (review 2026-12-04: a Starter Pack beside the
+       Christmas Trio otherwise cost more than the same two bottles loose in that bag) */
+    $routinePct=($mixLoose>0 || $multi>=2) ? routine_pct($mixUnits) : 0;
   }
   $packNet=0.0; $packOwn=0.0;   /* what the pack line costs after its own saving, and that saving (the Mix & save level of the bag) */
   $bundleNet=0.0; $bundleOwn=0.0;   /* the same for retail bundles, which no code or friend discount reduces */
@@ -222,7 +225,7 @@ function cart_compute($state='',$zip='',$city=''){
   $gross=['pack'=>0.0,'bundle'=>0.0,'bottle'=>0.0]; $lines=['pack'=>0,'bundle'=>0,'bottle'=>0];
   foreach($items as $item){ $g=$group($item); $gross[$g]+=(float)$item['line']; $lines[$g]++; }
   /* a pack's points are the pack PV set on it: Mix & save on its bottles does not cut them (only a discount taken on packs does) */
-  $bvBase=['pack'=>$gross['pack']-$packOwn,'bundle'=>$gross['bundle']-$bundleOwn,'bottle'=>$gross['bottle']-$sav]; $seen=['pack'=>0,'bundle'=>0,'bottle'=>0]; $given=['pack'=>0.0,'bundle'=>0.0,'bottle'=>0.0];
+  $bvBase=['pack'=>$gross['pack']-$packOwn,'bundle'=>$gross['bundle'],'bottle'=>$gross['bottle']-$sav];   /* a bundle's BV follows its price: a Mix & save top-up on it cuts its BV in step (its unit BV already holds its own offer) */ $seen=['pack'=>0,'bundle'=>0,'bottle'=>0]; $given=['pack'=>0.0,'bundle'=>0.0,'bottle'=>0.0];
   foreach($items as &$item){
     $g=$group($item); $seen[$g]++;
     $itemNet=$seen[$g]===$lines[$g]

@@ -146,6 +146,16 @@ $loose = $bag([900901 => 1, 900902 => 1, 900903 => 1], 'WELCOME15');
 bd_check('the bundle beats the same three bottles loose with the welcome code (91.77)', bd_near((float)$loose['products_total'], 91.77) && (float)$loose['products_total'] > 89.97);
 $t = $bag([900912 => 1, 900910 => 2]);
 bd_check('beside a Brand Partner pack both stay in the bag: the pack once, the bundles twice', (int)$line($t, 900912)['qty'] === 1 && (int)$line($t, 900912)['is_pack'] === 1 && (int)$line($t, 900910)['qty'] === 2);
+$t = $bag([900912 => 1, 900910 => 1]);
+$loose5 = $bag([900901 => 2, 900902 => 2, 900903 => 1]);
+bd_check('a Starter Pack beside the bundle reaches the 5-bottle level (15%): 67.98, what its two bottles cost loose in that bag', bd_near((float)$line($t, 900912)['net_line_sales'], 67.98) && (int)$t['mix_units'] === 5 && bd_near((float)$loose5['products_total'], 5 * 33.99));
+setting_save($db, 'bundle.900911', ['percent' => 5] + $offer, 'bundle-test', 'bundle integration fixture'); settings_all(true);
+$t = $bag([900911 => 2], '', 'NG'); $l = $line($t, 900911);
+$dU = price_unit($row(900904), 'retail', $NG); $eU = price_unit($row(900905), 'retail', $NG);
+$listNg = pricing_round((float)$dU['local']) + pricing_round((float)$eU['local']); $bvNg = (float)$dU['bv'] + (float)$eU['bv'];
+bd_check('two 5% bundles reach the 4-bottle level (15%) and are topped up to it', (int)$t['mix_units'] === 4 && (float)$t['qty_savings'] > 0 && abs((float)$l['net_line_sales'] - 2 * pack_price_at_tier($duoRow, $NG, 15)) < 1.0);
+bd_check('and their BV is cut in step with the price they are sold at', $bvNg > 0 && abs((float)$l['line_bv'] - $bvNg * (float)$l['net_line_sales'] / $listNg) < 0.01);
+setting_save($db, 'bundle.900911', $offer, 'bundle-test', 'bundle integration fixture'); settings_all(true);
 $t = $bag([900910 => 1], '', 'NG');
 bd_check('in Nigeria the bag charges the bundle price', bd_near((float)$line($t, 900910)['line'], (float)$ng['local']));
 
@@ -176,11 +186,23 @@ bd_sql($db, 'UPDATE eshop_products SET status=1 WHERE product_id=900903');
 pack_items(900910, true);
 bd_check('back on sale with the bottle', pack_available($trioRow) && product(900910) !== null);
 
+/* ---------- the bag's stock note (review 2026-12-04) ---------- */
+@include_once __DIR__.'/../m/inc/stock.php';
+bd_check('the bag warns when more bundles are asked for than their bottles can make (500 of each)', function_exists('bag_stock_note') && bag_stock_note($trioRow, 500) === '' && strpos(bag_stock_note($trioRow, 501), 'Only 500 left') !== false && bag_stock_note($starterRow, 1) === '');
+
 /* ---------- the pages and the admin ---------- */
 bd_check('the home page shows the bundle slide only for a live offer whose bottles all carry the new design', strpos($src('m/index.php'), "!\$__offer['live']") !== false && strpos($src('m/index.php'), '$__newDesign') !== false && strpos($src('m/index.php'), ' inert>') !== false);
+bd_check('a Brand Partner sees a struck retail price and the "Brand Partner price" label only when the member price is lower', strpos($src('m/product.php'), "if (\$memberPricing && (float)\$retailUnit['local'] > (float)\$unit['local'] + 0.009)") !== false);
+bd_check('the hero slides pause on hover and on keyboard focus apart, so leaving with the pointer never moves a focused slide', strpos($src('m/index.php'), 'if(!hov&&!foc&&!document.hidden)') !== false);
 bd_check('the product page says the bundle price ends and codes do not apply', strpos($src('m/product.php'), 'Promo codes do not apply to a bundle.') !== false);
 bd_check('Admin > Products keeps the percent between 1 and 60 and asks for an end date', strpos($src('m/admin/products.php'), 'function product_bundle_validate') !== false && strpos($src('m/admin/products.php'), "3=>'Retail bundle") !== false);
-bd_check('bin/launch-prepare.php publishes bundles with the packs', strpos($src('bin/launch-prepare.php'), "sku LIKE 'UPW-BUNDLE-%'") !== false);
+bd_check('bin/launch-prepare.php publishes the Christmas Trio with the packs, and never a bundle an admin added', strpos($src('bin/launch-prepare.php'), "sku='UPW-BUNDLE-CHRISTMAS'") !== false && strpos($src('bin/launch-prepare.php'), "UPW-BUNDLE-%") === false);
+pack_items_save($db, 900911, [900904 => 1, 900905 => 1]);
+bd_sql($db, 'UPDATE eshop_products SET status=0 WHERE product_id=900905');
+pack_items_save($db, 900911, [900904 => 1, 900905 => 1]);
+bd_check('saving a bundle keeps a bottle that is off sale today, and the bundle waits off sale with it', count(pack_items(900911, true)) === 2 && !pack_available($duoRow));
+bd_sql($db, 'UPDATE eshop_products SET status=1 WHERE product_id=900905'); pack_items(900911, true);
+bd_check('the Packs page lists every pack and bundle on sale, a bundle first, whatever its name', strpos($src('m/bundles.php'), "if(function_exists('product_is_pack')&&product_is_pack(\$product))return true;") !== false);
 bd_check('adding a bundle never removes a pack from the bag', strpos($src('m/add.php'), 'if (product_is_enrollment_pack($p))') !== false);
 
 /* ---------- put everything back ---------- */

@@ -87,7 +87,7 @@ try {
           (pack_available() in m/inc/packs.php). Like the bottles, each pack is published once and then left alone. */
     if (function_exists('pack_items') && function_exists('catalog_product_row_available')) {
         catalog_publications(true);   /* the bottles published a moment ago count */
-        $packRows = $db->query("SELECT * FROM eshop_products WHERE is_pack=1 AND (sku LIKE 'UPW-PACK-%' OR sku LIKE 'UPW-BUNDLE-%') ORDER BY product_id");
+        $packRows = $db->query("SELECT * FROM eshop_products WHERE is_pack=1 AND (sku LIKE 'UPW-PACK-%' OR sku='UPW-BUNDLE-CHRISTMAS') ORDER BY product_id");   /* the Christmas Trio of migration 067 only: a bundle added in the admin is published there, by a person (review 2026-12-04) */
         while ($packRows && ($row = $packRows->fetch_assoc())) {
             $pid = (int)$row['product_id'];
             $pubKey = 'launch.published.'.strtolower(str_replace('-', '_', (string)$row['sku']));

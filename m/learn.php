@@ -15,7 +15,7 @@ if (!$art) {
   $ix = learn_index();
   ?>
   <div class="pagehead"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Learn</div><h1>Learn</h1>
-    <p class="pagehead-lead">What the ingredients are, how the body uses them, what the research has looked at, and the dose in our bottles beside it. Written in plain words, with every support statement marked.</p></div></div></div>
+    <p class="pagehead-lead">What each ingredient is, how your body uses it and what the research found. The science behind every Upward bottle, in plain words.</p></div></div></div>
   <section><div class="wrap">
     <?php if ($ix['flagship']): ?>
     <div class="mk-sec-head"><h2>Start here</h2></div>
@@ -89,7 +89,7 @@ if ($faq) $ldFaq = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'm
         </div>
         <?php endforeach; ?>
       </div>
-      <?php if (!empty($art['studied']) && !preg_match('/not at this amount|below a|well below|far below|a fraction|modest|lower than|less than|smaller than/i', (string)$art['studied'])): ?><p class="learn-note"><b>The dose, in context.</b> <?= esc($art['studied']) ?></p><?php endif; ?>
+      <?php if (!empty($art['studied'])): ?><p class="learn-note"><b>What the research found.</b> <?= esc($art['studied']) ?></p><?php endif; ?>
     <?php endif; ?>
 
     <?php if (($kind === 'goal' || $kind === 'flagship') && $goalFacts): ?>

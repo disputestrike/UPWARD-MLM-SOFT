@@ -44,17 +44,25 @@ $__canonQuery = '';
 $__canonKey = $__canonKeys[basename($__canonPath)] ?? '';
 if ($__canonKey !== '' && is_string($_GET[$__canonKey] ?? null) && $_GET[$__canonKey] !== '') $__canonQuery = '?'.http_build_query([$__canonKey => $_GET[$__canonKey]]);
 $__canonical = ($__base !== '' ? $__base : 'https://upward.invalid').$__canonPath.$__canonQuery;
-$__desc = isset($PDESC) ? $PDESC : 'Focused daily supplements, one job per bottle. Third-party lab tested, every ingredient on the label, 30-day money-back guarantee.';
+$__mbDays = function_exists('money_back_days') ? money_back_days() : 30;
+$__desc = isset($PDESC) ? $PDESC : 'Daily supplements built on clinically studied ingredients, for heart, circulation, blood sugar, energy, drive and more. Third-party lab tested'.($__mbDays > 0 ? ', with a '.$__mbDays.'-day money-back guarantee.' : '.');
 ?>
 <meta name="description" content="<?= esc($__desc) ?>">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="<?= esc($__canonical) ?>">
 <meta name="robots" content="<?= esc($PROBOTS ?? 'index,follow') ?>">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward — Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__canonical) ?>"><?php /* Link previews (WhatsApp, Facebook, X): a page can set $OG_IMAGE (a product photo); the challenge pages
+<meta property="og:type" content="website"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__canonical) ?>"><?php /* Link previews (WhatsApp, Facebook, X): a page can set $OG_IMAGE (a product photo); the challenge pages
    keep their own photo; everything else shows the Upward brand card. */
-$__ogPath = !empty($OG_IMAGE) ? (string)$OG_IMAGE : ((($ACTIVE ?? '') === 'challenges' || strncmp(basename((string)parse_url($__path, PHP_URL_PATH)), 'challenge', 9) === 0) ? '/m/assets/challenge-accountability-hero.webp' : '/m/assets/og-upward.png');
-$__ogUrl = preg_match('~^https?://~i', $__ogPath) ? $__ogPath : $__scheme.'://'.$__host.$__ogPath; ?>
-<meta property="og:image" content="<?= esc($__ogUrl) ?>"><meta property="og:image:alt" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: focused supplements, one job each') ?>">
+$__ogDefault = '/m/assets/og-upward.png';
+$__ogPath = !empty($OG_IMAGE) ? (string)$OG_IMAGE : ((($ACTIVE ?? '') === 'challenges' || strncmp(basename((string)parse_url($__path, PHP_URL_PATH)), 'challenge', 9) === 0) ? '/m/assets/challenge-accountability-hero.webp' : $__ogDefault);
+$__ogIsDefault = ($__ogPath === $__ogDefault);
+/* WhatsApp and Facebook keep a card by its image URL: a local image carries its file time, so a redrawn card is fetched
+   fresh (a URL that already has a query, such as a versioned product photo, is left as it is) */
+$__ogFile = dirname(__DIR__, 2).$__ogPath;
+if ($__ogPath !== '' && $__ogPath[0] === '/' && strpos($__ogPath, '?') === false && strpos($__ogPath, '..') === false && is_file($__ogFile)) $__ogPath .= '?v='.(int)@filemtime($__ogFile);
+$__origin = $__scheme.'://'.$__host.(isset($__parts['port']) ? ':'.(int)$__parts['port'] : '');
+$__ogUrl = preg_match('~^https?://~i', $__ogPath) ? $__ogPath : $__origin.$__ogPath; ?>
+<meta property="og:image" content="<?= esc($__ogUrl) ?>"><?php if ($__ogIsDefault): ?><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/png"><?php endif; ?><meta property="og:image:alt" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: Feel the Lift. Daily supplements built on clinically studied ingredients.') ?>">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -65,7 +73,24 @@ $__ogUrl = preg_match('~^https?://~i', $__ogPath) ? $__ogPath : $__scheme.'://'.
 <link rel="stylesheet" href="/m/inc/upward.css?v=<?= @filemtime(__DIR__.'/upward.css') ?>">
 <?php if (!empty($EXTRA_CSS)): ?><link rel="stylesheet" href="<?= esc($EXTRA_CSS) ?>"><?php endif; ?>
 <script defer src="/m/inc/events.js?v=1"></script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":<?= json_encode($__legalName, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>,"alternateName":"Upward","url":"<?= esc($__scheme.'://'.$__host.'/') ?>","logo":"<?= esc($__scheme.'://'.$__host.'/m/assets/og-upward.png') ?>","slogan":"Feel the Lift"}</script>
+<?php
+  /* Who we are, for search: name, logo, how to reach us (the support inbox, and the phone once it is set) and our social
+     profiles where set. No street address, the same as the rest of the site. */
+  $__org = ['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => $__legalName, 'alternateName' => 'Upward',
+            'url' => $__origin.'/', 'logo' => $__origin.'/m/assets/og-upward.png', 'slogan' => 'Feel the Lift'];
+  if (function_exists('company_setting')) {
+    $__cp = ['@type' => 'ContactPoint', 'contactType' => 'customer support', 'email' => company_setting('support_email'), 'url' => $__origin.'/m/contact.php'];
+    if (company_setting('phone') !== '') $__cp['telephone'] = company_setting('phone');
+    $__org['contactPoint'] = [$__cp];
+    $__same = [];
+    foreach (['instagram', 'facebook', 'tiktok', 'youtube', 'x', 'pinterest', 'linkedin'] as $__s) {
+      $__u = company_setting($__s);
+      if (preg_match('~^https://~i', $__u)) $__same[] = $__u;
+    }
+    if ($__same) $__org['sameAs'] = $__same;
+  }
+?>
+<script type="application/ld+json"><?= json_encode($__org, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
 <?php @include __DIR__.'/analytics.php'; /* GA4 + Meta Pixel (gated on consent + env) */ ?>
 </head>
 <body>

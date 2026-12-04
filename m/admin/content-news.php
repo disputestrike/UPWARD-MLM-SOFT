@@ -50,7 +50,7 @@ if ($editId > 0 || $new) {
   }
   $values = $form ?? ($post ? ['id'=>(int)$post['id'], 'title'=>$post['title'], 'slug'=>$post['slug'], 'summary'=>$post['summary'], 'body'=>$post['body_html'], 'status'=>$post['status'], 'published_at'=>content_datetime_local($post['published_at']),
       'category'=>(string)($post['category'] ?? ''), 'author'=>(string)($post['author'] ?? ''), 'image'=>(string)($post['image'] ?? ''), 'product_sku'=>(string)($post['product_sku'] ?? '')]
-    : ['id'=>0, 'title'=>'', 'slug'=>'', 'summary'=>'', 'body'=>'', 'status'=>'draft', 'published_at'=>'', 'category'=>'', 'author'=>'The Upward label team', 'image'=>'', 'product_sku'=>'']);
+    : ['id'=>0, 'title'=>'', 'slug'=>'', 'summary'=>'', 'body'=>'', 'status'=>'draft', 'published_at'=>'', 'category'=>'', 'author'=>'The Upward team', 'image'=>'', 'product_sku'=>'']);
   $categories = content_blog_categories();
   admin_pagehead($post ? 'Edit post' : 'New post', 'Published posts show on /m/blog.php once the publish date has passed. Leave the date blank to publish now.');
   if ($message) echo '<div class="auth-alert adm-ok">'.esc($message).'</div>';
@@ -71,7 +71,7 @@ if ($editId > 0 || $new) {
         <label class="field"><span>The bottle it is about <span class="adm-muted">shown beside the post with Add to bag</span></span><select name="product_sku"><option value="">None</option><?php foreach (product_lineup() as $e): ?><option value="<?= esc($e['sku']) ?>"<?= $values['product_sku']===$e['sku']?' selected':'' ?>><?= esc($e['name']) ?></option><?php endforeach; ?></select></label>
       </div>
       <div class="field-row">
-        <label class="field"><span>Author line</span><input type="text" name="author" maxlength="80" value="<?= esc($values['author']) ?>" placeholder="The Upward label team"></label>
+        <label class="field"><span>Author line</span><input type="text" name="author" maxlength="80" value="<?= esc($values['author']) ?>" placeholder="The Upward team"></label>
         <label class="field"><span>Picture <span class="adm-muted">address of an image under /m/ or https://; blank uses the bottle's photo</span></span><input type="text" name="image" maxlength="255" value="<?= esc($values['image']) ?>" placeholder="/m/assets/people/blog-sleep.webp"></label>
       </div>
       <label class="field"><span>Body</span><textarea name="body" rows="14"><?= esc($values['body']) ?></textarea>

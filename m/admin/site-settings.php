@@ -38,7 +38,7 @@ for ($i = 0; $i < 3; $i++) $links[] = ['label'=>'', 'url'=>''];
 
 $csrf = csrf_token();
 admin_head('Site settings', 'site-settings');
-admin_pagehead('Site settings', 'Company details shown in the footer, on the contact page and in policy pages ({{legal_name}}, {{address}}, {{support_email}}, {{phone}}), and the footer Help links.');
+admin_pagehead('Site settings', 'Company details shown in the footer, on the contact page and in policy pages ({{legal_name}}, {{support_email}}, {{phone}}), and the footer Help links. The street address is printed in emails only.');
 if (isset($_GET['saved'])) echo '<div class="auth-alert adm-ok">Saved.</div>';
 if ($errors) echo '<div class="auth-alert">'.implode('<br>', array_map('esc', $errors)).'</div>';
 ?>
@@ -60,7 +60,7 @@ if ($errors) echo '<div class="auth-alert">'.implode('<br>', array_map('esc', $e
 
   <div class="adm-panel adm-form">
     <h2 class="adm-panel-h">Contact, card statement and social</h2>
-    <p class="adm-muted" style="font-size:.85rem">The street address stays off customer pages (it is in the policies and in every email, as the law asks). WhatsApp adds a button to the chat widget and the contact page. The statement name is what shoppers see on their card statement.</p>
+    <p class="adm-muted" style="font-size:.85rem">The street address stays off the website, as Seed, IM8 and UMZU do (it is printed in every email, as the law asks). WhatsApp adds a button to the chat widget and the contact page. The statement name is what shoppers see on their card statement.</p>
     <div class="field-row">
       <label class="field"><span>WhatsApp number (optional)</span><input type="text" name="whatsapp" maxlength="24" value="<?= esc($company['whatsapp']) ?>" placeholder="+1 972 555 0100"></label>
       <label class="field"><span>Card statement name</span><input type="text" name="statement" maxlength="40" value="<?= esc($company['statement']) ?>"></label>

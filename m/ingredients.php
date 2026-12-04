@@ -4,7 +4,7 @@
    Everything is read from the label transcriptions in database/seed; nothing here is typed by hand twice. */
 $ACTIVE = 'ingredients';
 $PTITLE = 'Ingredients';
-$PDESC = 'Every ingredient in every Upward product: what it is, how much is in a serving, and why it is in the bottle.';
+$PDESC = 'Every ingredient in every Upward formula: what it is, how much is in a serving, and the science behind it.';
 require_once __DIR__.'/inc/header.php';
 
 $CATS = [
@@ -63,9 +63,9 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
 <section class="ic-hero<?= people_photo('ingredients-hero') !== '' ? ' has-photo' : '' ?>"<?= people_photo('ingredients-hero') !== '' ? ' style="--ic-photo:url(\''.esc(people_photo('ingredients-hero')).'\')"' : '' ?>>
   <div class="wrap">
     <p class="ic-kicker">On the label. On the record.</p>
-    <h1>Every ingredient, at the dose that is printed.</h1>
-    <p class="ic-sub"><?= (int)$count ?> ingredients across the line. For each one: what it is, how much is in a serving, and why it is there. The amounts come from the Supplement Facts panels on the labels, word for word.</p>
-    <div class="ic-hero-nums"><div><b><?= (int)$count ?></b><span>ingredients</span></div><div><b>1</b><span>job per bottle</span></div><div><b><?= count($buzzFirst) ?></b><span>popular ingredients</span></div><div><b><?= count(array_filter(facts_all(), static fn($f) => !array_filter($f['rows'], static fn($r) => !empty($r['parts'])))) ?></b><span>bottles with every active dosed on its own line</span></div></div>
+    <h1>Every ingredient, and the science behind it.</h1>
+    <p class="ic-sub"><?= (int)$count ?> ingredients across the line. For each one: what it is, how much is in a serving, and why it earns its place in the formula.</p>
+    <div class="ic-hero-nums"><div><b><?= (int)$count ?></b><span>ingredients</span></div><div><b>1</b><span>job per bottle</span></div><div><b><?= count($buzzFirst) ?></b><span>popular ingredients</span></div><div><b><?= count($skuOrder) ?></b><span>focused formulas</span></div></div>
   </div>
 </section>
 
@@ -97,12 +97,11 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
   <p class="eyebrow">Questions people ask about ingredients</p>
   <h2 class="h2">Straight answers</h2>
   <div class="ig" style="margin-top:16px">
-    <details class="ig-item"><summary><span>Do you print the amount of every ingredient?</span></summary><div class="ig-body"><p>Five formulas list every active with its own amount. CellifeIQ, MaxDetox, Thrive and OnFire also carry blends, as printed on their labels: the blend's total, with every component named.</p></div></details>
-    <details class="ig-item"><summary><span>What does the † mean?</span></summary><div class="ig-body"><p>It marks a sentence about what an ingredient supports in the body. The FDA has not evaluated it, and no Upward product is meant to diagnose, treat, cure or prevent a disease. We use it exactly as the label does.</p></div></details>
-    <details class="ig-item"><summary><span>Why 2,000 FU of nattokinase?</span></summary><div class="ig-body"><p>Fibrinolytic units are how nattokinase activity is measured, and 2,000 FU a day is the amount most published studies used. CardioFlow gives that in two capsules. Because it supports normal blood flow, ask your doctor first if you take a blood thinner, aspirin or an antiplatelet medicine.</p></div></details>
+    <details class="ig-item"><summary><span>Is every ingredient on the label?</span></summary><div class="ig-body"><p>Yes. Every ingredient in every Upward formula is named on its Supplement Facts panel, and every panel is on this site before you buy.</p></div></details>
+    <details class="ig-item"><summary><span>What does 2,000 FU of nattokinase mean?</span></summary><div class="ig-body"><p>FU stands for fibrinolytic units, the measure of nattokinase activity. CardioFlow delivers 2,000 FU in every two-capsule serving to support healthy circulation and normal blood flow.<sup>&dagger;</sup> If you take a blood thinner, aspirin or an antiplatelet medicine, ask your doctor before you start.</p></div></details>
     <details class="ig-item"><summary><span>Are the capsules vegetarian?</span></summary><div class="ig-body"><p>PressBalance, CardioFlow, GlucoseMax, CellifeIQ, PrimeMax and UroBalance use hypromellose (plant) capsules. MaxDetox and OnFire use gelatin (bovine) capsules. Thrive is a tablet with a vegetable coating.</p></div></details>
-    <details class="ig-item"><summary><span>Can I take two Upward products together?</span></summary><div class="ig-body"><p>Most people combine them without trouble, and the routine savings exist for that reason. MaxDetox is a short cleanse, not a daily product. If you take medication, especially for blood pressure, blood sugar or blood clotting, show your doctor the Supplement Facts of each product first; they are all on this site.</p></div></details>
-    <details class="ig-item"><summary><span>Where are the lab reports?</span></summary><div class="ig-body"><p>On the <a href="/m/quality.php">Quality page</a>, published batch by batch as they come in. Where a report is not yet listed, the label is the record and nothing else is claimed.</p></div></details>
+    <details class="ig-item"><summary><span>Can I take two Upward products together?</span></summary><div class="ig-body"><p>Yes. Upward bottles are built to work together as a routine. MaxDetox is a seven-day program, taken on its own schedule. If you take a prescription medication, show your doctor the Supplement Facts of each product first; every panel is on this site.</p></div></details>
+    <details class="ig-item"><summary><span>Where are the lab reports?</span></summary><div class="ig-body"><p>On the <a href="/m/quality.php">Quality page</a>, published batch by batch. Every Upward bottle is third-party lab tested.</p></div></details>
     <?= function_exists('ingredient_photo_credits_html') ? ingredient_photo_credits_html() : '' ?>
   </div>
 </div></section>
@@ -117,10 +116,10 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
 <section class="ic-checks"><div class="wrap">
   <h2 class="h2" style="text-align:center">Upward checks the boxes</h2>
   <ul class="ic-check-list">
+    <li><b>The research, shown</b><span>Published human studies on our ingredients, each one linked.</span></li>
     <li><b>The full label up front</b><span>Every ingredient, dose and warning beside the price.</span></li>
-    <li><b>The research, shown</b><span>What the studies used, beside what each label prints.</span></li>
-    <li><b><?= money_back_days() > 0 ? (int)money_back_days().'-day money-back' : 'Money-back guarantee' ?></b><span>Not right for you? We refund the product.</span></li>
-    <li><b>One bottle, one job</b><span>Focused formulas instead of one kitchen sink.</span></li>
+    <?php if (money_back_days() > 0): ?><li><b><?= (int)money_back_days() ?>-day money-back</b><span>Not right for you? We refund the product.</span></li><?php else: ?><li><b>Third-party lab tested</b><span>Every Upward bottle, tested by an independent laboratory.</span></li><?php endif; ?>
+    <li><b>Built for your goal</b><span>A focused formula for each goal, with CellifeIQ as the synergistic flagship.</span></li>
   </ul>
 </div></section>
 

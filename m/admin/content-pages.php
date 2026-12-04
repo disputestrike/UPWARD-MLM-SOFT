@@ -97,7 +97,7 @@ if ($page || $new) {
       </div>
       <label class="field"><span>Body</span>
         <textarea name="body" rows="22" style="font-family:ui-monospace,Consolas,monospace;font-size:.86rem"><?= esc($values['body']) ?></textarea>
-        <small class="adm-muted">Plain text works: a blank line starts a new paragraph. HTML allowed: p, h2&ndash;h4, ul/ol/li, b/strong, i/em, a (http, https, mailto, tel or /m/... links), img (http(s) or /m/... images), table, blockquote, code. Company placeholders filled from Site settings: {{legal_name}}, {{address}}, {{support_email}}, {{phone}}.</small>
+        <small class="adm-muted">Plain text works: a blank line starts a new paragraph. HTML allowed: p, h2&ndash;h4, ul/ol/li, b/strong, i/em, a (http, https, mailto, tel or /m/... links), img (http(s) or /m/... images), table, blockquote, code. Company placeholders filled from Site settings: {{legal_name}}, {{support_email}}, {{phone}}. The street address is not printed on the website.</small>
       </label>
       <div class="field-row">
         <label class="field"><span>Status</span>

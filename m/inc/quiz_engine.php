@@ -32,7 +32,7 @@ function quiz_details(){
     'sugar'      => ['meals' => 'After meals', 'afternoon' => 'Mid-afternoon', 'morning' => 'First thing in the morning', 'allday' => 'Most of the day'],
     'pressure'   => ['doctor' => 'At check-ups', 'stress' => 'When I am stressed', 'allday' => 'Most of the time', 'proactive' => 'I am being proactive'],
     'heart'      => ['stairs' => 'On stairs and walks', 'sitting' => 'After long hours sitting', 'cold' => 'Cold hands and feet', 'proactive' => 'I am being proactive'],
-    'cellular'   => ['week' => 'After a long week', 'around' => 'When everyone around me is unwell', 'mirror' => 'In the mirror', 'proactive' => 'I am being proactive'],
+    'cellular'   => ['week' => 'After a long week', 'around' => 'When I am short on sleep', 'mirror' => 'In the mirror', 'proactive' => 'I am being proactive'],
     'metabolism' => ['afternoon' => 'Afternoon energy', 'workouts' => 'Workouts feel heavy', 'scale' => 'The scale will not move', 'proactive' => 'I am being proactive'],
     'cleanse'    => ['bigmeals' => 'After big meals', 'morning' => 'Every morning', 'allday' => 'Most of the day', 'fresh' => 'I want a fresh start'],
     'urinary'    => ['night' => 'At night', 'coffee' => 'After coffee', 'allday' => 'Most of the day', 'proactive' => 'I am being proactive'],
@@ -101,7 +101,7 @@ function quiz_detail_clause($goal, $key){
     'sugar'      => ['meals' => 'after meals', 'afternoon' => 'mid-afternoon', 'morning' => 'first thing in the morning', 'allday' => 'most of the day'],
     'pressure'   => ['doctor' => 'at check-ups', 'stress' => 'when you are stressed', 'allday' => 'most of the time'],
     'heart'      => ['stairs' => 'on stairs and walks', 'sitting' => 'after long hours sitting', 'cold' => 'as cold hands and feet'],
-    'cellular'   => ['week' => 'after a long week', 'around' => 'when everyone around you is unwell', 'mirror' => 'in the mirror'],
+    'cellular'   => ['week' => 'after a long week', 'around' => 'when you are short on sleep', 'mirror' => 'in the mirror'],
     'metabolism' => ['afternoon' => 'in the afternoon', 'workouts' => 'when workouts feel heavy', 'scale' => 'when the scale will not move'],
     'cleanse'    => ['bigmeals' => 'after big meals', 'morning' => 'every morning', 'allday' => 'most of the day'],
     'urinary'    => ['night' => 'at night', 'coffee' => 'after coffee', 'allday' => 'most of the day'],
@@ -185,11 +185,15 @@ function quiz_objection_answer($objection, array $rec){
   /* a bottle whose label sets a short program (product_program() in facts.php) is not a daily, thirty-day routine: its
      answers give the label's schedule, with no per-day price, no "same time every day" and no Smartship */
   $program = (!empty($rec['facts']) && function_exists('product_program')) ? product_program($rec['facts']) : null;
+  /* the answer to "not sure it works" leads with the science (owner, 2026-12-04), then the bottle's headline doses in the
+     label's own terms (an ingredient inside a blend is named with its blend, never given the blend's total); the
+     ingredient guide's articles link the published research */
+  $science = 'Clinically studied ingredients, every one named on the label.'.($doses !== '' ? ' '.$name.' leads with '.$doses.'.' : '').' The ingredient guide covers each one and links the published research.';
   if ($program) {
     $rule = program_rule($program);
     switch ((string)$objection) {
       case 'notsure':
-        return ['You said you were not sure it works.', 'Read the back, not the front. '.($doses !== '' ? $name.' prints '.$doses.' on its label, and the ingredient guide explains each one. ' : '').$rule.($rec['money_back'] !== '' ? ' Your order is covered by the '.$rec['money_back'].'.' : '')];
+        return ['You said you were not sure it works.', $science.' '.$rule.($rec['money_back'] !== '' ? ' Your order is covered by the '.$rec['money_back'].'.' : '')];
       case 'price':
         break;   /* the general answer below holds; price_per_day() gives no per-day price for a short program */
       case 'pills':
@@ -197,17 +201,12 @@ function quiz_objection_answer($objection, array $rec){
       case 'forget':
         return ['You said you forget to take them.', $name.' is a short program. '.$rule];
       default:
-        return ['New to this? Start with one bottle.', 'The label is the whole story: '.($doses !== '' ? $doses.'. ' : '').$rule];
+        return ['New to this? Start with one bottle.', ($doses !== '' ? 'Built on clinically studied ingredients: '.$doses.'. ' : 'Built on clinically studied ingredients. ').$rule];
     }
   }
   switch ((string)$objection) {
     case 'notsure':
-      /* a label with a blend prints the blend's total, not an amount for each ingredient in it: nothing is said there of
-         "the amounts the published research used" */
-      $printed = (function_exists('facts_has_blend') && facts_has_blend($rec['facts'] ?? null))
-        ? ($doses !== '' ? $name.' prints '.$doses.' on its label, and the ingredient guide links to the studies.' : 'The ingredient guide links to the studies.')
-        : ($doses !== '' ? $name.' prints '.$doses.': ' : '').'each ingredient is listed with its own amount, and the ingredient guide explains each one.';
-      return ['You said you were not sure it works.', 'Read the back, not the front. '.$printed.($rec['money_back'] !== '' ? ' Try it for the full '.$rec['money_back'].' window; not feeling it, you get your money back.' : '')];
+      return ['You said you were not sure it works.', $science.($rec['money_back'] !== '' ? ' Every order is backed by the '.$rec['money_back'].'.' : '')];
     case 'price':
       return ['You said the price stopped you.', ($perDay !== '' ? $name.' works out at '.$perDay.'. ' : '').($rec['saving'] !== '' ? $rec['saving'].' ' : '').'One bottle does one job, so you buy only the job you need.'];
     case 'pills':
@@ -215,7 +214,7 @@ function quiz_objection_answer($objection, array $rec){
     case 'forget':
       return ['You said you forget to take them.', 'Keep it beside the kettle or the toothbrush, same time every day. '.(function_exists('smartship_offered') && smartship_offered() ? 'Smartship delivers every '.(int)smartship_interval_days().' days, so there is nothing to remember to reorder, and you can pause or cancel any time.' : 'We will email a reminder when the bottle is close to running out.')];
     default:
-      return ['New to this? Start with one bottle.', 'The label is the whole story: '.($doses !== '' ? $doses.'. ' : '').'Take it as directed for 30 days, then decide for yourself.'];
+      return ['New to this? Start with one bottle.', ($doses !== '' ? 'Built on clinically studied ingredients: '.$doses.'. ' : 'Built on clinically studied ingredients. ').'Take it daily for 30 days'.($rec['money_back'] !== '' ? ', backed by the '.$rec['money_back'].'.' : '.')];
   }
 }
 

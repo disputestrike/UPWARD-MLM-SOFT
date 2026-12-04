@@ -16,7 +16,7 @@ if (!$items) foreach (learn_articles() as $slug => $a) {
 usort($items, static fn($p, $q) => $q['ts'] <=> $p['ts']);
 echo '<?xml version="1.0" encoding="UTF-8"?>'."\n";
 echo '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>'."\n";
-echo '<title>The Upward blog</title><link>'.$x($base.'/m/blog.php').'</link><description>Guides for every goal, an article for every ingredient with the amount the studies used, and what is new at Upward.</description><language>en-us</language>'."\n";
+echo '<title>The Upward blog</title><link>'.$x($base.'/m/blog.php').'</link><description>Guides for every goal, an article for every ingredient with what the research found, and what is new at Upward.</description><language>en-us</language>'."\n";
 echo '<atom:link href="'.$x($base.'/m/feed.php').'" rel="self" type="application/rss+xml"/>'."\n";
 foreach (array_slice($items, 0, 100) as $it) {
     echo '<item><title>'.$x($it['title']).'</title><link>'.$x($it['link']).'</link><guid isPermaLink="true">'.$x($it['link']).'</guid>'

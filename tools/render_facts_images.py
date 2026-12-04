@@ -115,10 +115,11 @@ def render(sku, f, slug, color, out_dir):
         panel_h = y - panel_top
     d.rectangle([px, panel_top, px + pw, panel_top + panel_h], fill=(255, 255, 255), outline=(0, 0, 0), width=2)
     layout(dry=False)
-    # the right column: directions and the manufactured-for line
+    # the right column: directions and the manufactured-for line. The company name only: the website shows no street
+    # address (owner, 2026-12-04, like Seed, IM8 and UMZU); the printed bottle keeps its own.
     rx = px + pw + 40; rw = (bg.width if scale < 1.0 else W) - rx - 60
     ry = panel_top
-    for head, body in (('SUGGESTED USE', f['use']), ('KEEP OUT OF REACH OF CHILDREN', 'Do not use if the safety seal is damaged or missing. Store in a cool, dry place.'), ('MANUFACTURED FOR', f['for'])):
+    for head, body in (('SUGGESTED USE', f['use']), ('KEEP OUT OF REACH OF CHILDREN', 'Do not use if the safety seal is damaged or missing. Store in a cool, dry place.'), ('MANUFACTURED FOR', f['for'].split(',')[0].strip())):
         d.text((rx, ry), head, font=font(True, 17), fill=mix(base, (0, 0, 0), 0.3)); ry += 26
         for ln in wrap(d, body, font(False, 18), rw):
             d.text((rx, ry), ln, font=font(False, 18), fill=(40, 36, 30)); ry += 24

@@ -46,7 +46,7 @@ if ($post) {
   $bottle = $blog_bottle((string)($post['product_sku'] ?? ''));
   $related = content_news_related($post, 3);
   $adjacent = content_news_adjacent($post);
-  $author = trim((string)($post['author'] ?? '')) !== '' ? (string)$post['author'] : 'The Upward label team';
+  $author = trim((string)($post['author'] ?? '')) !== '' ? (string)$post['author'] : 'The Upward team';
   $base = canonical_base_url();
   $ld = ['@context' => 'https://schema.org', '@type' => 'BlogPosting', 'headline' => (string)$post['title'], 'description' => (string)$post['summary'],
     'author' => ['@type' => 'Organization', 'name' => $author], 'publisher' => ['@type' => 'Organization', 'name' => 'Upward'],
@@ -118,13 +118,13 @@ $counts = content_news_category_counts();
 $featured = ($pageNo === 1 && $category === '' && count($posts) > 1) ? array_shift($posts) : null;
 $PTITLE = $category !== '' ? $cats[$category].' · The Upward blog' : 'Supplement guides and answers';
 if ($category !== '') $PROBOTS = 'noindex,follow';
-$PDESC = $category !== '' ? 'Every Upward post about '.strtolower($cats[$category]).': what the label says, what the studies used, and how to take it.' : 'Straight answers about the ingredients, the amounts and the routine, from the people who write the labels.';
+$PDESC = $category !== '' ? 'Every Upward post about '.strtolower($cats[$category]).': the science behind the bottle, the ingredients inside it and how to take it.' : 'The science behind every bottle, the ingredients inside it and how to take it, from the team that formulates Upward.';
 $ix = learn_index();
 require_once __DIR__.'/inc/header.php';
 ?>
 <link rel="alternate" type="application/rss+xml" title="The Upward blog" href="/m/feed.php">
 <div class="pagehead"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Blog<?= $category !== '' ? ' / '.esc($cats[$category]) : '' ?></div><h1><?= $category !== '' ? esc($cats[$category]) : 'Straight answers, one bottle at a time.' ?></h1>
-  <p class="pagehead-lead"><?= $category !== '' ? esc($PDESC) : 'What the label says, what the studies used, and how to take it. Written by the people who write the labels, one bottle at a time.' ?></p></div></div></div>
+  <p class="pagehead-lead"><?= $category !== '' ? esc($PDESC) : 'The science behind every bottle, the ingredients inside it and how to take it, from the team that formulates Upward.' ?></p></div></div></div>
 
 <section class="blog-sec"><div class="wrap">
   <nav class="blog-cats" aria-label="Categories">

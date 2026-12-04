@@ -7,13 +7,14 @@ $L = $LINES[$key];
 $ACTIVE = $key; $PTITLE = $L['brand'].' '.$L['name'];
 $items = (!$L['soon'] && !empty($L['where'])) ? products($L['where']." order by rand() limit 8") : [];
 
+$__core = [['Clinically studied ingredients','Every formula is built on ingredients tested in published human trials.'],['Built for your goal','A focused formula for each goal, from healthy circulation to cellular energy.<sup>&dagger;</sup>'],['Third-party lab tested','Made in cGMP facilities and tested by independent labs.']];
 $BEN = [
-  'capsules' => [['Straightforward format','A familiar format for people who prefer a simple, repeatable daily step.'],['Clear presentation','Review the product label, directions, and limitations before you decide.'],['Easy to organize','A focused collection designed to make comparison less overwhelming.']],
-  'gummies'  => [['Approachable format','A different way to build a daily ritual when capsules are not your preference.'],['Clear presentation','Review the product label, directions, and limitations before you decide.'],['Built for real life','A focused collection designed around simplicity and consistency.']],
-  'skincare' => [['A considered extension','We are exploring how Upward clarity can translate to everyday skincare.'],['Customer in control','Any future offer must make its use, limitations, and terms easy to understand.'],['No launch shortcuts','Products become saleable only after their quality and content evidence is approved.']],
-  'shysh'    => [['A considered extension','We are exploring a future bodywear line within the broader Upward family.'],['Comfort matters','Fit, material, sizing, and care information must be clear before launch.'],['No launch shortcuts','Products become saleable only after their quality and content evidence is approved.']],
+  'capsules' => $__core,
+  'gummies'  => [['A new format','A chewable way to build a daily ritual, for anyone who prefers it to capsules.'],['The Upward standard','Every Upward formula starts from clinically studied ingredients.'],['Built for real life','A focused collection designed around simplicity and consistency.']],
+  'skincare' => [['The next Upward line','The Upward standard, brought to everyday skincare.'],['Clear from the start','Every product launches with its full ingredient list and clear directions.'],['Worth the wait','Each product goes on sale once its formula and testing are complete.']],
+  'shysh'    => [['The next Upward line','Bodywear from the wider Upward family.'],['Comfort first','Fit, material, sizing and care, all spelled out at launch.'],['Worth the wait','Each piece goes on sale once its design and testing are complete.']],
 ];
-$bens = $BEN[$key] ?? [['Clear choices','Straightforward information.'],['Made for routines','A practical everyday experience.'],['Feel the lift','Less overwhelm, more momentum.']];
+$bens = $BEN[$key] ?? $__core;
 require_once __DIR__.'/inc/header.php';
 ?>
 <section class="line-hero<?= $L['soon']?' is-soon':'' ?>" style="--la:<?= esc($L['accent']) ?>;--lad:<?= esc($L['accentd']) ?>;--lt:<?= esc($L['tint']) ?>">
@@ -27,7 +28,7 @@ require_once __DIR__.'/inc/header.php';
         <p class="lh-fine">This line is not currently for sale.</p>
       <?php else: ?>
         <div class="cta2"><a class="btn" href="#shop-<?= esc($key) ?>">Explore <?= esc($L['name']) ?></a><a class="btn btn-out" href="/m/story.php">Why Upward</a></div>
-        <ul class="lh-icons"><li>Clear information</li><li>Practical formats</li><li>No surprise renewal</li></ul>
+        <ul class="lh-icons"><li>Clinically studied ingredients</li><li>Third-party lab tested</li><?php if (money_back_days() > 0): ?><li><?= (int)money_back_days() ?>-day money-back guarantee</li><?php endif; ?></ul>
       <?php endif; ?>
     </div>
     <div class="lh-art">
@@ -42,7 +43,7 @@ require_once __DIR__.'/inc/header.php';
 
 <?php if (!$L['soon'] && $items): ?>
 <section id="shop-<?= esc($key) ?>"><div class="wrap">
-  <div class="sec-head"><p class="eyebrow">The collection</p><h2 class="h2">Shop <?= esc($L['name']) ?></h2><p class="d">Use the routine quiz if you are not sure where to start, then review the label and ask a health professional when appropriate.</p></div>
+  <div class="sec-head"><p class="eyebrow">The collection</p><h2 class="h2">Shop <?= esc($L['name']) ?></h2><p class="d">Not sure where to start? The <a href="/m/quiz.php">60-second quiz</a> names the bottle built for your goal.</p></div>
   <div class="row"><?php foreach ($items as $p) pcard($p); ?></div>
   <div style="text-align:center;margin-top:36px"><a class="btn btn-out" href="/m/shop.php">Shop all products &rarr;</a></div>
 </div></section>
@@ -68,7 +69,7 @@ require_once __DIR__.'/inc/header.php';
   <div class="revive-copy">
     <p class="eyebrow">Why Upward</p>
     <h2 class="h2">Wellness should move life forward.</h2>
-    <p>We are building around clarity, consistency, and support without pressure.</p>
+    <p>Clinically studied ingredients, one focused formula per goal<?= money_back_days() > 0 ? ', and a money-back guarantee on every bottle' : '' ?>.</p>
     <a class="btn btn-wt" href="/m/story.php">Read our story &rarr;</a>
   </div>
   <div class="revive-stat"><b>FEEL<br>THE LIFT</b><span>clearer choices<br>stronger routines</span></div>

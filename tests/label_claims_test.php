@@ -7,7 +7,8 @@ declare(strict_types=1);
  *    twenty-ingredient blend);
  *  - "every amount printed" / "no blends" claims about the whole line are gone: four bottles (CellifeIQ, MaxDetox,
  *    OnFire, Thrive) carry blends;
- *  - the home page's dose showcase lists only bottles whose labels print every active on its own;
+ *  - the home page's dose showcase lists every bottle, the flagship included (owner, 2026-12-04), each by its lead dose:
+ *    an ingredient with its own printed amount, or a blend by its printed name and total (product_lead_dose());
  *  - one hero (the flagship), one product section on the home page; the moved sections live on the shop and Science pages.
  */
 require_once __DIR__.'/../m/inc/facts.php';
@@ -61,48 +62,56 @@ lc('no page or email says of the whole line that every amount is printed, in any
 
 /* the home page */
 $home = (string)file_get_contents($root.'/m/index.php');
-lc('the dose showcase lists only bottles without a blend line', str_contains($home, "if (!\$x['facts'] || facts_has_blend(\$x['facts'])) continue;"));
+lc('the dose showcase lists every bottle, the flagship included, by its lead dose in the label\'s own terms (never a blend total as one ingredient\'s amount)',
+    str_contains($home, "\$lead = product_lead_dose(\$x['sku']);") && !str_contains($home, "facts_has_blend(\$x['facts'])) continue;"));
 lc('one hero: the flagship', str_contains($home, '$heroSlides = array_slice($heroSlides, 0, 1);'));
 lc('one product section on the home page: the detailed cards moved to the shop, the ingredient cards to the Science page',
     !str_contains($home, 'sd-feats-sec') && !str_contains($home, 'id="buzz-h"')
     && str_contains((string)file_get_contents($root.'/m/shop.php'), 'line_feature_section_html(') && str_contains((string)file_get_contents($root.'/m/standard.php'), 'id="buzz-h"'));
 lc('each card in the strip shows its supply in days', str_contains($home, "-day supply"));
 
-/* the Science page (2026-10-25, laid out the way LiveMax lays out its science page, with the confidence of Seed, UMZU and
-   IM8): one story, the owner's own evidence drawn as results, the study footnote and the FDA statement at the foot */
+/* the Science page (rebuilt 2026-12-04 to Seed's level, owner: "our science is very weak, only talking about
+   ingredients"): results first, the numbered approach, CellifeIQ's synergistic formula, the research over time, every
+   bottle, what each study found (charts, then cards with the PubMed record), quality, the comparison and the questions */
 $ev = evidence_for('UPW-CARDIOFLOW-60');
 $complete = $ev !== null && count($ev['studies']) === 6;
-foreach (($ev['studies'] ?? []) as $st) foreach (['ingredient', 'stat', 'stat_label', 'h', 'design', 'dose', 'finding', 'ours', 'cite', 'doi'] as $k) if (trim((string)($st[$k] ?? '')) === '') $complete = false;
-lc('CardioFlow\'s six study highlights each carry a headline number and result, the design, the amount, the finding, our amount and a reference with a DOI', $complete);
-$cfLabel = implode(' ', array_map(static fn($r) => ($r['n'] ?? '').' '.($r['a'] ?? ''), supplement_facts('UPW-CARDIOFLOW-60')['rows']));
-$oursText = implode(' ', array_column($ev['studies'] ?? [], 'ours'));
-$match = true;
-foreach (['200 mg', '100 mg', '2,000 FU', '300 mg', '250 mg'] as $amt) if (strpos($cfLabel, $amt) === false || strpos($oursText, $amt) === false) $match = false;
-lc('the CardioFlow amounts quoted beside the studies are the ones on its printed label', $match);
-lc('the study footnote and the medication caution stay, small, at the foot of the page', str_contains((string)$ev['footnote'], 'evaluated CardioFlow\'s ingredients') && str_contains((string)$ev['caution'], 'ask your doctor'));
+foreach (($ev['studies'] ?? []) as $st) foreach (['ingredient', 'stat', 'stat_label', 'h', 'design', 'dose', 'finding', 'cite', 'doi', 'pmid'] as $k) if (trim((string)($st[$k] ?? '')) === '') $complete = false;
+lc('CardioFlow\'s six study highlights each carry a headline number and result, the design, the amount, the finding and a reference with a DOI and a PMID', $complete);
+$oursLeft = 0;
+foreach (($ev['studies'] ?? []) as $st) if (isset($st['ours']) || isset($st['higher_dose'])) $oursLeft++;
 $sci = (string)file_get_contents($root.'/m/standard.php');
-lc('the Science page tells one story: the headline, the approach, the flagship, the proof badges, the research drawn as results, the questions and the FDA statement at the foot', str_contains($sci, 'Clinically studied ingredients, chosen for how you want to feel.') && str_contains($sci, 'id="cellifeiq"') && str_contains($sci, 'class="sci-badges"') && str_contains($sci, "evidence_for('UPW-CARDIOFLOW-60')") && str_contains($sci, 'class="sci-chart"') && str_contains($sci, 'class="std-sec sci-faq"') && str_contains($sci, 'These statements have not been evaluated by the Food and Drug Administration'));
+lc('no dose bookkeeping: the deck keeps no "CardioFlow carries" line and no higher-dose exclusion, and the page sets no bottle amount beside a study amount', $oursLeft === 0 && !str_contains($sci, "higher_dose") && !str_contains($sci, 'The study used') && !str_contains($sci, 'The amount in the bottle, beside the amount in the study'));
+lc('the "Individual results vary" footnote is gone and the medication caution stays (in the questions)', empty($ev['footnote']) && str_contains((string)$ev['caution'], 'ask your doctor') && stripos($sci, 'results vary') === false && str_contains($sci, 'Can I take these with my medication?'));
+$sciCss = (string)@file_get_contents($root.'/m/inc/science.css');
+lc('the Science page tells one story: results first, the approach, the flagship, the timeline, every bottle, the charts and study cards, the proof badges, the comparison and the questions', str_contains($sci, 'Science that starts inside the cell.') && str_contains($sci, 'class="sci-stats"') && str_contains($sci, 'class="sci-steps"') && str_contains($sci, 'id="cellifeiq"') && str_contains($sci, 'class="sci-tl"') && str_contains($sci, 'id="bottles"') && str_contains($sci, 'id="research"') && str_contains($sci, 'class="sci-badges"') && str_contains($sci, "evidence_for('UPW-CARDIOFLOW-60')") && str_contains($sci, 'class="sci-chart"') && str_contains($sci, 'class="sci-card"') && str_contains($sci, 'How Upward compares') && str_contains($sci, 'class="std-sec sci-faq"') && str_contains($sci, "ingredient_studies_all()"));
+lc('the FDA statement is printed once per page, by the site footer, not again by the Science page', !str_contains($sci, 'These statements have not been evaluated by the Food and Drug Administration') && str_contains((string)file_get_contents($root.'/m/inc/footer.php'), 'These statements have not been evaluated by the Food and Drug Administration'));
+lc('CellifeIQ on the Science page: a synergistic formula, its branded forms named, glutathione two ways (never "three forms"), its blends only by label name and total', str_contains($sci, 'One synergistic formula') && str_contains($sci, 'Opitac®') && str_contains($sci, 'Emothion®') && str_contains($sci, 'TetraSOD®') && str_contains($sci, 'Glutathione, two ways') && stripos($sci, 'three forms') === false && str_contains($sci, "\$cfBlends[] = 'the '.\$r['a'].' '.\$r['n']"));
+lc('the Science page shows no street address and tells no place story', !preg_match('/irving|texas|las colinas|\bTX\b|75039/i', $sci) && !preg_match('/irving|texas|las colinas/i', $sciCss));
+lc('the Science page prints each study\'s finding and never captions a study as one of a brand it did not name', str_contains($sci, "\$s['found']") && str_contains($sci, "'SOD-rich Tetraselmis chuii, from TetraSOD®\\'s maker'") && str_contains($sci, "'Glutathione, with Opitac®\\'s maker'"));
+lc('weight wording goes only with the bottles whose label speaks to weight, always as part of a diet and exercise program', str_contains($sci, "\$weightSkus = ['UPW-ONFIRE-60', 'UPW-MAXDETOX-60']") && str_contains($sci, "', as part of a diet and exercise program'"));
 /* 2026-12-01: "Clinically studied." alone read as a claim about the bottles, and no bottle has its own trial. Studies run
    in patients stay in the evidence file and off the page (beside a Shop button they read as disease claims), two reports
    of one trial are one study, and 38 is the number of ingredient guides, not of ingredients. */
 $evPatients = 0; $evTrials = [];
 foreach (($ev['studies'] ?? []) as $st) { if (!empty($st['patients'])) $evPatients++; if (!empty($st['trial'])) $evTrials[(string)$st['trial']] = ($evTrials[(string)$st['trial']] ?? 0) + 1; }
 lc('the headline says the ingredients are clinically studied, not the bottles', !str_contains($sci, '<b>Clinically studied. Clearly labeled.</b>'));
-lc('the three CardioFlow trials run in patients are marked, and the Science page leaves them off', $evPatients === 3 && str_contains($sci, "!empty(\$dRow['patients'])") && !str_contains($sci, "count(\$cvEv['studies']) ?> CardioFlow studies"));
+lc('the five CardioFlow deck reports run in patients are marked (both FAITH reports enrolled people with coronary calcium), and the Science page leaves them off', $evPatients === 5 && str_contains($sci, "!empty(\$dRow['patients'])") && !str_contains($sci, "count(\$cvEv['studies']) ?> CardioFlow studies"));
 lc('the two reports of the FAITH trial are counted as one study', $evTrials === ['FAITH' => 2] && str_contains($sci, "\$dRow['trial'] ??"));
 lc('the Science page counts guides as guides and does not say every ingredient has an article', !str_contains($sci, 'ingredients, chosen from the research') && !str_contains($sci, 'Every ingredient has its own article') && !str_contains($sci, 'full labels on this page'));
 $storySrc = (string)file_get_contents($root.'/m/story.php');
 lc('the Story page does not tell every customer to take a serving every day for thirty days (MaxDetox is a seven-day program)', !str_contains($storySrc, 'Take any product for up to') && !str_contains($storySrc, 'One serving, every day') && !str_contains($storySrc, 'One serving a day, and'));
 lc('the Science page stays on the science: no per-capsule dose grid, no factory steps (they are on the Story page), no repeated checklist (it is on the Quality page)', !str_contains($sci, 'sci-bottles') && !str_contains($sci, 'std-steps') && !str_contains($sci, 'std-check') && str_contains((string)file_get_contents($root.'/m/story.php'), 'id="made"'));
-$chartsOk = 0;
+$chartsOk = 0; $chartsOff = 0;
 foreach (($ev['studies'] ?? []) as $st) {
     $c = $st['chart'] ?? null; if (!$c) continue;
-    $okc = trim((string)($c['big'] ?? '')) !== '' && trim((string)($c['caption'] ?? '')) !== '' && trim((string)($c['note'] ?? '')) !== '' && count((array)($c['bars'] ?? [])) >= 2;
+    if (!empty($st['patients'])) { $chartsOff++; continue; }
+    $okc = trim((string)($c['big'] ?? '')) !== '' && trim((string)($c['say'] ?? '')) !== '' && trim((string)($c['caption'] ?? '')) !== '' && trim((string)($c['note'] ?? '')) !== '' && (count((array)($c['bars'] ?? [])) >= 2 || count((array)($c['also'] ?? [])) >= 1);
     foreach ((array)($c['bars'] ?? []) as $bar) if (!is_array($bar) || count($bar) !== 3 || !is_numeric($bar[1]) || (float)$bar[1] <= 0) $okc = false;
     if ($okc) $chartsOk++;
 }
-lc('three CardioFlow results are drawn to scale, each with its bars, what they measure and the study note for the footnote', $chartsOk === 3, (string)$chartsOk);
-lc('the dark bands set their own heading colour (the site turns every h1/h2 brand brown with :not(#_))', str_contains($sci, '.sci-dark h1:not(#_),.sci-dark h2:not(#_){color:#fff}') && !str_contains($sci, 'band-dark'));
+$evText = strtolower(json_encode($ev, JSON_UNESCAPED_UNICODE) ?: '');
+lc('the CardioFlow result in healthy adults is drawn (nattokinase +44.5%); the FAITH chart stays in the record and off the page with its trial, and no coronary-calcium chart', $chartsOk === 1 && $chartsOff === 1 && str_contains($sci, "if (!empty(\$dRow['chart']) && empty(\$dRow['patients']))") && !str_contains($evText, '45% less') && !str_contains($evText, 'coronary calcium'), (string)$chartsOk);
+lc('the dark bands set their own heading colour (the site turns every h1/h2 brand brown with :not(#_))', str_contains($sciCss, '.sci-dark h1:not(#_),.sci-dark h2:not(#_){color:#fff}') && str_contains($sci, "\$EXTRA_CSS = '/m/inc/science.css") && !str_contains($sci, 'band-dark'));
 $evSrc = (string)file_get_contents($root.'/database/seed/evidence.php');
 lc('the evidence file holds no mortality claim and only studies from the owner\'s deck', stripos($evSrc, 'mortality') === false && substr_count($evSrc, "'doi' =>") === 6);
 
@@ -159,7 +168,7 @@ lc('on all nine labels a highlight card shows an ingredient\'s own printed amoun
 $productSrc = (string)file_get_contents($root.'/m/product.php');
 lc('the product page\'s comparison row says "every ingredient with its amount" only of a label without a blend',
     str_contains($productSrc, "<?php if (facts_has_blend(\$__facts)):") && str_contains($productSrc, '<tr><td>Every ingredient named</td><td class="y">Printed on the label, each blend with its total</td><td>Varies</td></tr>')
-    && strpos($productSrc, 'Every ingredient named') < strpos($productSrc, 'Every ingredient with its amount'));
+    && strpos($productSrc, '<tr><td>Every ingredient named</td>') < strpos($productSrc, 'Every ingredient with its amount'));
 lc('the ingredient guide page gives an ingredient inside a blend no amount of its own either', str_contains((string)file_get_contents($root.'/m/ingredients.php'), "blend_lists(\$r, \$e['key'])"));
 
 /* ---- a short program on a label (go-live audit 2026-11-12). MaxDetox's label says no more than 7 days, then 6 to 8
@@ -201,7 +210,7 @@ lc('the home and shop cards drop the per-day price, the days of supply and the S
 /* ---- second pass (reviewers, 2026-11-12): the surfaces the first pass left */
 $quizEngine = (string)file_get_contents($root.'/m/inc/quiz_engine.php'); $quizPage = (string)file_get_contents($root.'/m/quiz.php');
 lc('the quiz lists a blend label\'s ingredients in their named blends, and a blend call-out with its own total',
-    product_doses('UPW-CELLIFEIQ-60', 3) === [['Glutathione (L- and S-acetyl)', 'in the 465 mg Tri-Glutathione Antioxidant Blend'], ['NMN', 'in the 455 mg NAD+ StemGen Blend'], ['N-Acetyl-L-Cysteine (NAC)', 'in the 465 mg Tri-Glutathione Antioxidant Blend']]
+    product_doses('UPW-CELLIFEIQ-60', 3) === [['Glutathione (Opitac® + Emothion®)', 'in the 465 mg Tri-Glutathione Antioxidant Blend'], ['NMN', 'in the 455 mg NAD+ StemGen Blend'], ['N-Acetyl-L-Cysteine (NAC)', 'in the 465 mg Tri-Glutathione Antioxidant Blend']]
     && product_doses('UPW-THRIVE-60', 3) === [['Vitamin B12 (methylcobalamin)', '67 mcg'], ['Vitamin D3', '6.7 mcg'], ['42-fruit & vegetable blend', '210 mg']]
     && product_doses('UPW-CARDIOFLOW-60', 1) === [['Nattokinase', '2,000 FU']] && product_doses('UPW-NOT-A-LABEL', 3) === []);
 $doseFaults = [];
@@ -212,8 +221,8 @@ foreach (array_keys(facts_all()) as $sku) foreach (product_doses($sku, 6) as [$d
 lc('on all nine labels a quiz dose is the ingredient\'s own printed amount or its named blend, never a bare "in the blend"', !$doseFaults, implode(' | ', $doseFaults));
 lc('the quiz result and its card both read their doses from that one list', str_contains($quizEngine, "\$out['doses'] = product_doses(\$sku, 3);") && str_contains($quizPage, '$doses = $f ? product_doses($sku, 3) : [];')
     && !str_contains($quizEngine, "'in the blend'") && !str_contains($quizPage, "'in the blend'") && !str_contains($quizPage, 'ingredient_amount_in('));
-lc('the quiz says each ingredient has its own amount only of a label without a blend', substr_count($quizEngine, 'each ingredient is listed with its own amount, and the ingredient guide explains each one.') === 1
-    && str_contains($quizEngine, "(function_exists('facts_has_blend') && facts_has_blend(\$rec['facts'] ?? null))"));
+lc('the quiz answers "not sure it works" with the science and the label\'s own doses, and never says each ingredient has its own amount (four labels carry blends)',
+    str_contains($quizEngine, "\$science = 'Clinically studied ingredients, every one named on the label.'") && !str_contains($quizEngine, 'each ingredient is listed with its own amount'));
 lc('the quiz result of a short-program bottle carries the label\'s schedule in its reason, its echo, its title and its button',
     str_contains($quizEngine, "\$program = \$out['program'] = product_program(\$out['facts']);") && str_contains($quizEngine, "(\$program ? program_rule(\$program) : 'One job, every ingredient named.')")
     && str_contains($quizEngine, "\$clause = \$program ? '' : quiz_detail_clause(") && str_contains($quizEngine, "\$apart = \$program || product_program(\$out['pair']);")

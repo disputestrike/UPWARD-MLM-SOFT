@@ -31,7 +31,7 @@ if ($db) {
   <?php if (!$rows): ?>
   <div class="mk-none" style="margin-top:18px">
     <h2 style="margin:0 0 6px">Reviews appear here as customers write them</h2>
-    <p style="margin:0">Upward's new store opened in <?= date('F Y') ?>. We ask every customer for a review a week or two after their order ships, and publish each one as written once it is approved. <?php if ($live): ?>Bought something? <a href="/m/review.php">Write the first review</a>.<?php endif; ?></p>
+    <p style="margin:0">We ask every customer for a review a week or two after their order ships, and publish each one as written once it is approved. <?php if ($live): ?>Bought something? <a href="/m/review.php">Write the first review</a>.<?php endif; ?></p>
   </div>
   <?php else: ?>
   <div class="rv-grid">

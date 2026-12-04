@@ -21,7 +21,7 @@ $SIX_CAUTION = 'Do not exceed the recommended dose. Consult a qualified healthca
 $SIX_SEALS = ['cGMP-compliant facility', 'HACCP certified', 'ISO 22000:2018 certified', 'FDA-registered facility', 'Non-GMO', 'Formulated in the USA'];
 $VITA_SEALS = ['Formulated in the USA', 'GMP', 'Without GMO'];
 $VITA_FACILITY = 'This product is manufactured and packaged in a facility which may also process milk, soy, wheat, egg, peanuts, tree nuts, fish and crustacean shellfish.';
-$FOR = 'Upward Biotechnology International, 391 E Las Colinas Blvd, Irving, TX 75039';
+$FOR = 'Upward Biotechnology International';   /* the website prints the company name only (owner, 2026-12-04); the bottle keeps its own address */
 
 return [
 
@@ -96,7 +96,7 @@ return [
   ],
   'other' => 'Hypromellose vegetable capsule, magnesium stearate, silicon dioxide.',
   'claims' => ['Powerful antioxidant', 'Glutathione support', 'Immune and cellular health'],
-  'with' => 'With glutathione, NAC, NMN, resveratrol and sulforaphane',
+  'with' => 'With Opitac® and Emothion® glutathione, TetraSOD®, NAC, NMN and sulforaphane',
   'benefits' => ['Antioxidant support against free radicals', 'Glutathione and superoxide dismutase support', 'Immune and cellular health', 'Cellular energy and renewal'],
   'use' => 'Take 2 capsules once daily with or without food, or as directed by your healthcare provider.',
   'caution' => 'Not recommended for children under the age of 18 years. If you are pregnant, nursing or taking a prescription medication, or have a medical condition, consult a physician prior to using this product. Do not use if safety seal is broken or missing. Store in a cool, dry place. Not to exceed 30°C (86°F).',
@@ -171,7 +171,7 @@ return [
   'program' => ['max_days' => 7, 'wait' => '6 to 8 weeks', 'take' => '1 to 2 capsules at bedtime with 8 ounces of water'],
   'caution' => 'Do not exceed recommended dose. This product contains cascara sagrada, rhubarb, buckthorn bark, and senna leaves. This product should be consumed with at least a full glass of liquid. Consuming this product without enough liquid may cause choking. Do not consume this product if you have difficulty in swallowing. This product is not intended for pregnant or nursing mothers or children under the age of 18. Do not use this product if you have abdominal pain, diarrhea or loose stools. Rectal bleeding, abdominal cramping, and/or failure to have a bowel movement after the use of a laxative formula may be an indication of a more serious condition. Should this occur, or if you have a known medical condition and are taking medication, consult your physician prior to taking this or any dietary supplement. '.$VITA_FACILITY,
   'seals' => $VITA_SEALS, 'for' => $FOR,
-  'highlights' => ['cascara-sagrada', 'psyllium', 'fennel', 'ginger', 'acidophilus'],
+  'highlights' => ['psyllium', 'cascara-sagrada', 'fennel', 'ginger', 'acidophilus'],
 ],
 
 'UPW-ONFIRE-60' => [
@@ -195,13 +195,13 @@ return [
     ['n' => 'Proprietary Blend', 'a' => '315.5 mg', 'dv' => '', 'parts' => 'Spirulina Powder, L-Phenylalanine, L-Tyrosine, L-Methionine, Bromelain, Psyllium Husk Powder, Clove Bud Powder, Allspice, Kelp 10:1 Extract, Juniper Berry 4:1 Extract, Buchu Leaf 4:1 Extract, Uva Ursi Leaf (20% extract), Cinnamon Bark 10:1 Extract (Cinnamomum cassia), Cranberry Fruit Concentrate, and Grapefruit Fruit 4:1 Extract.'],
   ],
   'other' => 'Gelatin (bovine), rice flour, vegetable magnesium stearate, silicon dioxide, and chlorophyll.',
-  'claims' => ['Supports metabolism', 'Supports energy', 'Supports weight loss'],
-  'with' => 'With MCT, turmeric, coenzyme Q10 and L-carnitine',
+  'claims' => ['Supports metabolism', 'Supports energy', 'Supports weight loss as part of a diet and exercise program'],
+  'with' => 'With garcinia cambogia (50% HCA), chromium, inositol and L-carnitine',
   'benefits' => ['Supports metabolism', 'Supports energy', 'Supports weight loss as part of a diet and exercise program'],
   'use' => '2 capsules daily, preferably with meals, or as directed by a healthcare professional. For best results, take 1 capsule with 8 ounces of water before breakfast and again before dinner. This product should be used in conjunction with a sensible diet and exercise program.',
   'caution' => 'Do not exceed recommended dose. Avoid taking this product in conjunction with other dietary supplements which contain high levels of elemental chromium. This product is not intended for pregnant or nursing mothers or children under the age of 18. If you are diabetic, or have a known medical condition, consult your physician prior to taking this or any dietary supplement. '.$VITA_FACILITY,
   'seals' => $VITA_SEALS, 'for' => $FOR,
-  'highlights' => ['mct', 'l-carnitine', 'garcinia', 'chromium', 'turmeric', 'inositol'],
+  'highlights' => ['garcinia', 'chromium', 'inositol', 'l-carnitine', 'mct', 'turmeric'],
 ],
 
 'UPW-THRIVE-60' => [

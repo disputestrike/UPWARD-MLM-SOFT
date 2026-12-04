@@ -1,7 +1,9 @@
 <?php
+require_once __DIR__.'/inc/lib.php';   /* money_back_days() for the share text below; header.php loads the same file again */
 $ACTIVE = 'home';
-$PTITLE = 'Supplements for Everyday Wellness';
-$PDESC = 'Focused supplements for blood pressure, blood sugar, heart, cells, urinary comfort, men\'s vitality, cleansing, daily nutrition and energy. One job per bottle, third-party lab tested, 30-day money-back guarantee.';
+/* the homepage share card (WhatsApp, Facebook, search): the flagship and the line, in the owner's words (2026-12-04) */
+$PTITLE = 'Daily Supplements Built on Clinically Studied Ingredients';
+$PDESC = 'CellifeIQ, our flagship, and eight focused formulas for heart, circulation, blood sugar, energy, drive and more. Clinically studied ingredients, third-party lab tested'.(money_back_days() > 0 ? ', with a '.money_back_days().'-day money-back guarantee.' : '.');
 require_once __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/reviews.php';
 require_once __DIR__.'/inc/content.php';
@@ -35,12 +37,14 @@ foreach ($cards as $c) {
 usort($live, static fn($a, $b) => (($b['sku'] === 'UPW-CELLIFEIQ-60') <=> ($a['sku'] === 'UPW-CELLIFEIQ-60')));
 $featured = array_slice(array_values(array_filter($live, static fn($x) => $x['facts'] !== null)), 0, 3);
 $buzz = buzz_ingredients();
-$doses = [];   /* the headline dose of each bottle whose label prints every active with its own amount (no blend line):
-                 owner-approved 2026-10-21, so the showcase never shows a blend total or a token amount as a dose.
+$doses = [];   /* the headline dose of every live bottle, the flagship first (owner, 2026-12-04: the flagship is never left out):
+                 an ingredient with its own printed amount, or the blend by its printed name and total, never a blend total
+                 credited to one ingredient (product_lead_dose() in facts.php, the same rule as the hero).
                  Each row leads with the bottle's promise; the dose sits under it (owner, 2026-12-03: outcome first) */
 foreach ($live as $x) {
-  if (!$x['facts'] || facts_has_blend($x['facts'])) continue;
-  foreach (product_highlights($x['sku'], 3) as $hl) { $a = ingredient_amount_in($x['sku'], $hl['key']); if ($a === '') continue; $doses[] = [$hl['name'], $a, (string)$x['row']['product_name'], (string)product_outcome($x['sku'])['promise']]; break; }
+  if (!$x['facts']) continue;
+  $lead = product_lead_dose($x['sku']);
+  if ($lead) $doses[] = [(string)$lead['name'], (string)$lead['amount'], (string)$x['row']['product_name'], (string)product_outcome($x['sku'])['promise']];
 }
 $legacyDoses = [];   /* kept for the brand test; no longer rendered */
 foreach ([['UPW-CARDIOFLOW-60', 'nattokinase', 'Nattokinase', 'CardioFlow'], ['UPW-GLUCOSEMAX-60', 'dihydroberberine', 'Dihydroberberine', 'GlucoseMax'], ['UPW-PRESSBALANCE-60', 'aged-garlic', 'Aged garlic (1% SAC)', 'PressBalance'], ['UPW-PRIMEMAX-60', 'tongkat-ali', 'Tongkat ali (1% eurycomanone)', 'PrimeMax']] as [$sku, $key, $label, $prod]) {
@@ -100,7 +104,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
     </div>
     <div class="wrap sd-hero-in">
       <div class="sd-hero-copy hero-copy-sd">
-        <?php if ($quote): ?><blockquote class="hero-quote"><p>&ldquo;<?= esc(trim(strip_tags((string)$quote['body_html']))) ?>&rdquo;</p><cite>&mdash; <?= esc($quote['title']) ?></cite></blockquote><?php endif; ?>
+        <?php if ($quote): ?><blockquote class="hero-quote"><p>&ldquo;<?= esc(trim(strip_tags((string)$quote['body_html']))) ?>&rdquo;</p><cite><?= esc($quote['title']) ?></cite></blockquote><?php endif; ?>
         <h1 class="hero-kicker">Feel the lift, every day.</h1>
         <?php if ($heroSlides): ?>
         <div class="hero-rot" id="heroRot" aria-live="polite">
@@ -112,7 +116,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
             <p class="hero-lead"><?= esc($s['o']['lead']) ?></p>
             <?php else: ?>
             <p class="hero-h"><?= esc($s['ing']) ?>, <?= esc($s['amount']) ?>.</p>
-            <p class="hero-lead"><?= esc($s['what']) ?> <?= esc($s['why']) ?> The amount is printed on the label.</p>
+            <p class="hero-lead"><?= esc($s['what']) ?> <?= esc($s['why']) ?></p>
             <?php endif; ?>
           </div>
           <?php endforeach; ?>
@@ -129,7 +133,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
         <ul class="hero-ticks">
           <?php if ($n['customers'] >= 100 && $n['repeat_rate'] >= 20): ?><li><?= (int)$n['repeat_rate'] ?>% of customers order again</li><?php endif; ?>
           <?php if ($mbDays > 0): ?><li><?= (int)$mbDays ?>-day money-back guarantee</li><?php endif; ?>
-          <li>The full label up front</li>
+          <li>Clinically studied ingredients</li>
           <?php if ($__freeShip): ?><li><?= esc(free_shipping_line($__shopCountry)) ?></li><?php endif; ?>
         </ul>
       </div>
@@ -244,14 +248,14 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       <div class="sd-panel"<?= $macro !== '' ? ' style="--bg:url(\''.esc($macro).'\')"' : '' ?>>
         <div class="sd-panel-copy">
           <p class="eyebrow"><span class="flag-dot" aria-hidden="true"></span> The flagship &middot; <?= esc($cfRow['product_name']) ?></p>
-          <h2 id="flag-h">Daily antioxidant, immune and cellular support. Glutathione, two ways.<sup>&dagger;</sup></h2>
+          <h2 id="flag-h">Glutathione, two ways. One synergistic formula for antioxidant, immune and cellular support.<sup>&dagger;</sup></h2>
           <p class="sd-panel-sub">Two capsules once a day, with or without food.<?= $mbDays > 0 ? ' '.(int)$mbDays.' days to feel it or your money back.' : '' ?></p>
           <div class="sd-acts"><a class="btn btn-light" href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>">Get <?= esc($cfRow['product_name']) ?> &middot; <?= esc(money_in($cfX['unit']['local'], $cfX['unit']['currency'])) ?></a><a class="sd-link" href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>#facts">Every ingredient and the Supplement Facts <span aria-hidden="true">&rsaquo;</span></a></div>
         </div>
         <div class="sd-panel-side">
           <div class="sd-panel-pic"><a href="/m/product.php?id=<?= (int)$cfRow['product_id'] ?>"><img src="<?= esc($cfPic) ?>" alt="<?= esc($cfRow['product_name']) ?> bottle and box" width="600" height="600" loading="lazy"></a></div>
           <div class="flag-calls">
-            <div class="flag-call"><span>Antioxidant support<sup>&dagger;</sup></span><p>Glutathione is the main antioxidant your cells make for themselves. <?= esc($cfRow['product_name']) ?> carries it in two forms: L-glutathione and S-acetyl glutathione.</p></div>
+            <div class="flag-call"><span>Antioxidant support<sup>&dagger;</sup></span><p>Glutathione is the master antioxidant your cells make for themselves. <?= esc($cfRow['product_name']) ?> delivers it two ways, as Opitac&reg; reduced L-glutathione and Emothion&reg; S-acetyl-L-glutathione. Its Tri-Glutathione blend adds TetraSOD&reg;, a superoxide dismutase from the marine microalga <i>Tetraselmis chuii</i>, and NAC.</p></div>
             <div class="flag-call"><span>Cellular energy<sup>&dagger;</sup></span><p>NMN, the precursor your cells turn into NAD+, with beta glucan and astragalus for the cell&rsquo;s energy and defense systems.</p></div>
           </div>
           <?php if ($cfCount >= 20 || $cfDay > 0): ?><div class="flag-stats"><?php if ($cfCount >= 20): ?><div><b><?= (int)$cfCount ?></b><span>ingredients in one daily serving</span></div><?php endif; ?><?php if ($cfDay > 0): ?><div><b><?= esc(money_in($cfDay, $cur)) ?></b><span>a day</span></div><?php endif; ?></div><?php endif; ?>
@@ -295,7 +299,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       <div class="simple-grid">
         <div class="simple-tile"><b>Easy to trust</b><p>Every ingredient named on the label, and the Supplement Facts on every product page before you buy.</p></div>
         <div class="simple-tile"><b>Easy to take</b><p>One bottle, one job. Simple directions on the label, no stack to manage.</p></div>
-        <div class="simple-tile"><b>Easy to understand</b><p>A guide to each lead ingredient: what it is, what the research tested, who should ask a doctor first.</p></div>
+        <div class="simple-tile"><b>Easy to understand</b><p>A guide to each lead ingredient: what it is, how it works and what the research found.</p></div>
         <div class="simple-tile"><b>Easy to love</b><p><?= $mbDays > 0 ? (int)$mbDays.' days to feel it or your money back.' : 'Feel it, or tell us.' ?><?= smartship_offered() ? ' Smartship you can pause or cancel any time.' : '' ?></p></div>
       </div>
       <ul class="nums-row sd-nums">
@@ -320,7 +324,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
   <?php if (count($posts) >= 2): ?>
   <section class="sd-band sd-light sd-stories" aria-labelledby="stories-h">
     <div class="wrap">
-      <div class="sd-head2"><div><p class="eyebrow">From the blog</p><h2 id="stories-h">Straight answers from the people who write the labels.</h2></div><div class="sd-head2-r"><a class="sd-link" href="/m/blog.php">All posts <span aria-hidden="true">&rarr;</span></a></div></div>
+      <div class="sd-head2"><div><p class="eyebrow">From the blog</p><h2 id="stories-h">The science behind every bottle, from the team that formulates it.</h2></div><div class="sd-head2-r"><a class="sd-link" href="/m/blog.php">All posts <span aria-hidden="true">&rarr;</span></a></div></div>
       <div class="sd-tiles">
         <?php foreach ($posts as $post): $img = trim((string)($post['image'] ?? '')); if ($img === '' && trim((string)($post['product_sku'] ?? '')) !== '') foreach (product_lineup() as $e) if ($e['sku'] === $post['product_sku']) { $img = (($__tileN = ($__tileN ?? -1) + 1) % 2 === 0 ? product_lineup_art($e) : product_lineup_art($e, 'pack')) ?: product_lineup_art($e);   /* not $__ti: header.php holds the tick icon in that name */ break; } ?>
         <a class="sd-tile" href="/m/blog.php?post=<?= esc(rawurlencode((string)$post['slug'])) ?>"><?php if ($img !== ''): ?><img src="<?= esc($img) ?>" alt="" width="600" height="600" loading="lazy"><?php endif; ?><span><small><?= esc(content_blog_categories()[(string)($post['category'] ?? '')] ?? 'Upward') ?></small><b><?= esc((string)$post['title']) ?></b></span></a>
@@ -341,7 +345,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
           <span class="sd-acts"><a class="btn btn-light" href="/m/story.php">Our story</a></span>
           <?php else: ?>
           <small>Our story</small><b>One bottle. One job. The whole label.</b>
-          <span class="sd-big-p">Choose your goal. Get the bottle built for it, with every ingredient named where you can read it. No stack you didn't ask for. Upward is an American wellness company in Irving, Texas.</span>
+          <span class="sd-big-p">Choose your goal. Get the bottle built for it, made with clinically studied ingredients and every one named on the label. Upward is an American wellness company.</span>
           <span class="sd-acts"><a class="btn btn-light" href="/m/story.php">Read our story</a><?php if (function_exists('mlm_shown') && mlm_shown()): ?><a class="sd-link" href="/m/brand-partners.php">Become a Brand Partner <span aria-hidden="true">&rarr;</span></a><?php endif; ?></span>
           <?php endif; ?>
         </span>
@@ -370,7 +374,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       <?php elseif ($anyComingSoon): ?>
       <div class="mk-notice"><div><h2>Coming soon</h2><p>Formulas marked Coming soon are not on sale yet. Their label and price appear here when they are.</p></div><a class="btn btn-out" href="/m/shop.php">Shop what is available</a></div>
       <?php endif; ?>
-      <p class="mk-fine">*These statements have not been evaluated by the Food and Drug Administration. Products are not intended to diagnose, treat, cure, or prevent any disease. Always review the current product label and consult an appropriate professional when needed.</p>
+      <p class="mk-fine">*These statements have not been evaluated by the Food and Drug Administration. Products are not intended to diagnose, treat, cure, or prevent any disease.</p>
     </div>
   </section>
 </main>

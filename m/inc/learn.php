@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 /*
  * Learn: the educational pages. Three kinds, all read from database/seed/learn.php and the label seeds:
- *   ingredient  - one page per ingredient people ask about (what it is, how the body uses it, what research
- *                 looked at, the forms, our dose beside the studied range, who should ask a doctor, FAQs,
- *                 the bottles that carry it);
- *   goal        - one guide per wellness goal (the goal in plain words, the lifestyle basics, when to see a
- *                 doctor, the bottle for it and what each ingredient does);
+ *   ingredient  - one page per ingredient people ask about (what it is, how the body uses it, what the research
+ *                 found, the forms, who should ask a doctor first, FAQs, the bottles that carry it and a
+ *                 findings line beside them);
+ *   goal        - one guide per wellness goal (the goal in plain words, the lifestyle basics, the bottle for it
+ *                 and what each ingredient does);
  *   flagship    - the CellifeIQ story.
  * A published content page with the slug learn-<slug> (Admin > Content) replaces the written story on that
  * page, so every article is editable without touching code. Structure/function wording only; every page
@@ -25,7 +25,7 @@ function learn_article(string $slug): ?array {
 }
 function learn_url(string $slug): string { return '/m/learn.php?topic='.rawurlencode($slug); }
 
-/* The first sentences of an ingredient article's "What the research has looked at" section, for the Science page. */
+/* The first sentences of an ingredient article's "What the research found" section, for the Science page. */
 function learn_research_excerpt(array $article, int $sentences = 2): string {
     foreach ((array)($article['sections'] ?? []) as $s) {
         if (stripos((string)($s['h'] ?? ''), 'research') === false) continue;

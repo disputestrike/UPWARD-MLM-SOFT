@@ -5,7 +5,7 @@ require_once __DIR__.'/inc/content.php';
 $ACTIVE='story';
 $story = content_page('our-story');
 $PTITLE = $story ? $story['title'] : 'Our Story';
-$PDESC = 'Living Upward: the story of Upward, an American wellness company in Irving, Texas. One job per bottle, built by founders with years in the wellness industry, working with our scientists and team.';
+$PDESC = 'Living Upward: the story of Upward, an American wellness company. One job per bottle, built by founders with years in the wellness industry, working with our scientists and team.';
 require_once __DIR__.'/inc/header.php';
 if ($story): ?>
 <div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1><?= esc($story['title']) ?></h1></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
@@ -27,7 +27,6 @@ if ($story): ?>
   $__cur = strtoupper((string)($__country['currency'] ?? 'USD'));
   $__storyFacts = array_values(array_filter([
     company_setting('legal_name', 'Upward Biotechnology International'),
-    'Irving, Texas',
     $__bottles > 0 ? $__bottles.' bottles, one job each' : '',
     ($__lo !== null && $__hi !== null) ? ($__lo < $__hi ? money_in($__lo, $__cur).' to '.money_in($__hi, $__cur) : money_in($__lo, $__cur)) : '',
     function_exists('free_shipping_line') ? (string)free_shipping_line($__country) : '',
@@ -37,7 +36,7 @@ if ($story): ?>
 ?>
 <div class="pagehead<?= people_photo('story-hero') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Our Story</div><h1>Living upward.</h1>
   <p class="pagehead-lead">Most people expect to feel a little worse every year. Upward is for the ones who would rather go the other way.</p>
-  <p class="pagehead-lead story-lead2">An American wellness company in Irving, Texas. One bottle for each goal, from healthy circulation to drive and stamina.<sup>&dagger;</sup></p>
+  <p class="pagehead-lead story-lead2">An American wellness company with one bottle for each goal, from healthy circulation to drive and stamina.<sup>&dagger;</sup></p>
   <p class="story-dare">Start with the one thing you want to change. <a href="/m/quiz.php">Find your bottle in 60 seconds</a>.</p></div><?= people_photo_html('story-hero', 'Two friends talking over coffee at a kitchen table') ?></div></div>
 
 <?php if ($__storyFacts): ?>
@@ -88,7 +87,7 @@ if ($story): ?>
   <p class="eyebrow">What we believe</p>
   <h2 class="h2">Six things we will not bend on.</h2>
   <ol class="story-values">
-    <li><b>If it is not on the label, it is not in the ad.</b> Every claim we make is one the label carries.</li>
+    <li><b>Every ingredient, named.</b> What is in the bottle is on the label, and every label is on the site before you buy.</li>
     <li><b>One bottle, one job.</b> One focused formula that does its job, built around clinically studied ingredients, instead of a stack that does a little of everything.</li>
     <li><b>Proof before promise.</b> Every study we cite is named and linked, every Supplement Facts panel is shown before you pay, and the guarantee sits underneath.</li>
     <li><b>Feel it, or we refund it.</b> <?= money_back_line() !== '' ? esc(ucfirst(money_back_line())) : 'A money-back guarantee' ?> on every product, counted from delivery.</li>
@@ -121,9 +120,10 @@ if ($story): ?>
 
 <section><div class="wrap story-wrap">
   <p class="eyebrow">How we work</p>
-  <h2 class="h2">Real people in Irving, Texas.</h2>
-  <?php if ($__orders >= 100): /* the year and the count are read from the orders; a new shop says nothing until it has them */ ?><p class="lead">Upward Biotechnology International has shipped since <?= (int)$__since ?>, more than <?= number_format($__orders) ?> orders so far.</p><?php endif; ?>
-  <p class="lead"><?= esc(company_setting('legal_name', 'Upward Biotechnology International')) ?>, <?= esc(company_setting('address', '391 E. Las Colinas Blvd, Irving, TX 75039')) ?>: the address printed on every label.<?php if (company_setting('support_email', '') !== ''): ?> Write to <a href="mailto:<?= esc(company_setting('support_email', '')) ?>"><?= esc(company_setting('support_email', '')) ?></a> and a person replies within one business day.<?php else: ?> Support replies within one business day.<?php endif; ?></p>
+  <h2 class="h2">A real person answers every message.</h2>
+  <?php if ($__orders >= 100): /* the year and the count are read from the orders; a new shop says nothing until it has them */ ?><p class="lead"><?= esc(company_setting('legal_name', 'Upward Biotechnology International')) ?> has shipped since <?= (int)$__since ?>, more than <?= number_format($__orders) ?> orders so far.</p><?php endif; ?>
+  <?php /* no street address and no home town on the site (owner, 2026-12-04): Seed, IM8 and UMZU give a form, an email and a phone */ ?>
+  <p class="lead">Write to <?php if (company_setting('support_email', '') !== ''): ?><a href="mailto:<?= esc(company_setting('support_email', '')) ?>"><?= esc(company_setting('support_email', '')) ?></a> or use the <?php else: ?>us through the <?php endif; ?><a href="/m/contact.php">contact form</a>. Someone on our team replies within one business day.</p>
 </div></section>
 
 <section class="stars-band"><div class="wrap" style="text-align:center">

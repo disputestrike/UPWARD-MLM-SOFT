@@ -1,6 +1,7 @@
 <?php
 /* The published-research section on product pages: every study is a complete record of an ingredient the guide knows,
-   and the page states what a study was without printing a result or a claim. Reads the source; needs no database. */
+   says what it found without a disease claim, and the page leads with the science the way Seed does. Reads the source;
+   needs no database. */
 $root = dirname(__DIR__);
 require_once $root.'/m/inc/facts.php';
 $fail = 0;
@@ -11,25 +12,48 @@ $check = static function (string $name, bool $ok, string $detail = '') use (&$fa
 
 $studies = ingredient_studies_all();
 $check('there are studies on file', count($studies) >= 5);
-$missing = []; $unknown = []; $worded = [];
-/* words that would turn a description of a study into a result or a disease claim */
-$banned = '/\b(reduc|lower|improv|increas|decreas|boost|treat|cure|prevent|heal(s|ed|ing)?b|hypertens|diabet|disease|patients?|proven|effective)/i';
+$missing = []; $unknown = []; $worded = []; $claims = [];
+/* words that would turn a description of a study (design, people, amount, length, measure) into a result or a disease claim
+   ("reduced glutathione" and Reducose® are names, not results) */
+$banned = '/\b(reduc(?!ed glutathione|ose)|lower|improv|increas|decreas|boost|treat|cure|prevent|heal(s|ed|ing)?\b|hypertens|diabet|disease|patients?|proven|effective)/i';
+/* what a study found may describe its result, never a disease */
+$disease = '/\b(treat|cure|prevent|heal(s|ed|ing)?\b|hypertens|diabet|disease|cancer|patients?|proven)/i';
 foreach ($studies as $key => $s) {
     foreach (['pmid', 'journal', 'year', 'design', 'participants', 'dose', 'duration', 'measured'] as $field) if (trim((string)($s[$field] ?? '')) === '') $missing[] = $key.'.'.$field;
-    if (!ingredient_entry((string)$key)) $unknown[] = $key;
+    if (!ingredient_entry((string)($s['ingredient'] ?? $key))) $unknown[] = $key;
     foreach (['design', 'participants', 'dose', 'duration', 'measured'] as $field) if (preg_match($banned, (string)($s[$field] ?? ''))) $worded[] = $key.'.'.$field;
+    if (preg_match($disease, (string)($s['found'] ?? ''))) $claims[] = $key;
 }
 $check('every study names its PubMed record, journal, year, design, people, amount, length and measure', !$missing, implode(', ', $missing));
 $check('every study belongs to an ingredient in the guide', !$unknown, implode(', ', $unknown));
-$check('no study is worded as a result or a disease claim', !$worded, implode(', ', $worded));
+$check('no study record is worded as a result or a disease claim', !$worded, implode(', ', $worded));
+$check('what a study found names no disease', !$claims, implode(', ', $claims));
+$nofound = array_keys(array_filter($studies, static fn($s) => empty($s['null']) && trim((string)($s['found'] ?? '')) === ''));
+$check('every study shown says what it found', !$nofound, implode(', ', $nofound));
 
 $html = research_html('UPW-PRIMEMAX-60', 'PrimeMax');
 $check('a product with studied ingredients prints the section', strpos($html, 'pd-research') !== false && strpos($html, 'pubmed.ncbi.nlm.nih.gov/') !== false);
-$check('the amount studied sits next to the amount in the bottle', strpos($html, 'Amount studied') !== false && strpos($html, 'In this bottle') !== false);
-$check('the section says the studies are of ingredients, not the product, and promise nothing',
-    strpos($html, 'Studies of single ingredients, not of PrimeMax itself') !== false);
-$check('only a study run at about the bottle amount is printed', strpos($html, 'Ashwagandha') !== false && strpos($html, 'Tongkat') === false && research_html('UPW-GLUCOSEMAX-60', 'GlucoseMax') === '');
-$check('a product with no study on file prints no section', research_html('UPW-MAXDETOX-60', 'MaxDetox') === '');
+$check('each study card says what it found', strpos($html, 'pd-study-found') !== false);
+$check('the section leads with the science and carries no hedge',
+    strpos($html, 'The research behind PrimeMax') !== false
+    && !preg_match('/single ingredients|not of PrimeMax|part of a blend|blend total|studied separately|results may vary/i', $html));
+$check('studies at any dose are shown', strpos($html, 'Ashwagandha') !== false && strpos($html, 'Tongkat') !== false);
+$nullKeys = array_keys(array_filter($studies, static fn($s) => !empty($s['null'])));
+$shownNull = [];
+foreach (['UPW-CELLIFEIQ-60', 'UPW-ONFIRE-60', 'UPW-CARDIOFLOW-60', 'UPW-PRESSBALANCE-60', 'UPW-GLUCOSEMAX-60', 'UPW-PRIMEMAX-60', 'UPW-UROBALANCE-60', 'UPW-MAXDETOX-60', 'UPW-THRIVE-60'] as $sku)
+    foreach (product_research($sku, 6) as $r) if (!empty($r['study']['null'])) $shownNull[] = $sku;
+$check('a study whose main result was null is never shown', !$shownNull, implode(', ', $shownNull));
+/* a study run in patients (a diagnosis, or entry at a disease threshold) stays on file and is never shown: not on a
+   product page, not on the science page */
+$shownPatients = [];
+foreach (['UPW-CELLIFEIQ-60', 'UPW-ONFIRE-60', 'UPW-CARDIOFLOW-60', 'UPW-PRESSBALANCE-60', 'UPW-GLUCOSEMAX-60', 'UPW-PRIMEMAX-60', 'UPW-UROBALANCE-60', 'UPW-MAXDETOX-60', 'UPW-THRIVE-60'] as $sku)
+    foreach (product_research($sku, 8) as $r) if (!empty($r['study']['patients'])) $shownPatients[] = $sku.' '.$r['study']['pmid'];
+$check('a study run in patients is never shown on a product page', !$shownPatients, implode(', ', $shownPatients));
+$patientPmids = array_map(static fn($s) => (int)$s['pmid'], array_filter($studies, static fn($s) => is_array($s) && !empty($s['patients'])));
+$check('the patient studies are on file', count($patientPmids) >= 7, (string)count($patientPmids));
+$stdSrc = (string)file_get_contents(__DIR__.'/../m/standard.php');
+$onStd = array_values(array_filter($patientPmids, static fn($id) => preg_match('/\b'.$id.'\b/', $stdSrc)));
+$check('the science page cites no patient study by id', !$onStd, implode(', ', $onStd));
 
 echo $fail === 0 ? "RESEARCH PASS\n" : "RESEARCH FAIL\n";
 exit($fail === 0 ? 0 : 1);

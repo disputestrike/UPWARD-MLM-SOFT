@@ -1,11 +1,18 @@
 <?php
-/* The Science page, laid out the way LiveMax (Max International) lays out its science page, with the confidence of
-   Seed, UMZU and IM8 (read 2026-10-25): one story, top to bottom. Rebuilt 2026-12-01 as "the science of living
-   upward": a photo hero with a short headline and the page's numbers; the approach and how a formula earns its place;
-   the body systems and the bottle built for each; the human research, every study named and linked; the flagship's
-   science in plain words; a row of proof badges; the ingredients people ask about; who formulates; six questions to ask
-   of any supplement; every Supplement Facts panel, one click away; a short FAQ; the shop button; the FDA statement. How a bottle is
-   made is on the Story page (#made) and the lab reports on the Quality page, so this page stays on the science. */
+/* The Science page, built the way Seed builds its science page and IM8 its clinical page (owner, 2026-12-04: Seed is the
+   model, made better). One story, top to bottom:
+     1. a results-first hero: the big study numbers, each linked to its study;
+     2. five numbered steps from the research to the bottle;
+     3. CellifeIQ, the synergistic formula, part by part;
+     4. the research over time, from the first hours to six months;
+     5. every bottle with the studied forms inside it and its headline study;
+     6. what the studies found: two result charts, then every study as a card, grouped by bottle, with what it found and
+        its PubMed record;
+     7. formulation and quality; 8. how Upward compares; 9. the ingredients people ask about; 10. who formulates;
+     11. every label; 12. questions; 13. the shop button and the trademark line.
+   Studies are read at runtime from database/seed/ingredient_studies.php (through ingredient_studies_all()) and the
+   CardioFlow deck (database/seed/evidence.php). A fixed headline figure on this page (the hero, the timeline, the bottle
+   cards) is the PubMed-verified figure from the 2026-12-04 science review. The styles are in m/inc/science.css. */
 require_once __DIR__.'/inc/content.php';
 require_once __DIR__.'/inc/trust.php';
 require_once __DIR__.'/inc/facts.php';
@@ -13,253 +20,420 @@ require_once __DIR__.'/inc/learn.php';
 @include_once __DIR__.'/inc/ingredient_icons.php';
 $ACTIVE = 'standard';
 $PTITLE = 'The science';
-$PDESC = 'The science of living upward: the body systems each Upward bottle supports, how a formula earns its place, clinically studied ingredients, and the published research you can read yourself.';
+$PDESC = 'The science behind Upward: clinically studied ingredients in branded, standardized forms, CellifeIQ\'s synergistic formula, and the published human research with what each study found.';
+$EXTRA_CSS = '/m/inc/science.css?v='.(int)@filemtime(__DIR__.'/inc/science.css');
 $nums = brand_numbers();
 $guarantee = money_back_days();
 $reports = lab_reports_published();
 $advisors = content_page('advisors');
 $buzz = function_exists('buzz_ingredients') ? buzz_ingredients() : [];
 $cvEv = evidence_for('UPW-CARDIOFLOW-60');
-$learnCount = count(learn_index()['ingredient']);
 $heroPhoto = people_photo('ingredients-hero');
-/* a bottle's product page, by its name in this file ('' when it is not on sale) */
-$shopUrl = static function (string $name): string {
-    $name = (string)preg_replace('/[^A-Za-z0-9 ]/', '', $name);
-    foreach (products(" where product_name='".$name."' and status<>'0' and price>0 ") as $p) return '/m/product.php?id='.(int)$p['product_id'];
-    return '';
-};
-$cfSku = 'UPW-CELLIFEIQ-60';
-$cfHl = product_highlights($cfSku, 4);
-$cfArt = product_lineup_art(product_lineup_entry(['sku' => $cfSku]));
-/* The result charts (percent changes against placebo, from trials in patients at other doses) are not drawn: beside a
-   Shop button they read as disease claims for the bottle. The studies stay listed below with their references. */
-$charts = [];
-/* Living upward, inside the body: the systems the line supports, each with the bottles built for it. The sentence is
-   plain physiology; what each bottle is for is its own outcome line (database/seed/outcomes.php) and its lead
-   ingredients are read from its label, so nothing here can drift from the bottle. */
 $facts = facts_all();
-$systems = [];
-foreach ([
-    ['Circulation and blood pressure', 'Blood carries oxygen and nutrients to every cell. Relaxed, open vessels keep it moving.', ['UPW-CARDIOFLOW-60', 'UPW-PRESSBALANCE-60']],
-    ['Blood sugar and metabolism', 'How steadily the body turns food into fuel shapes your energy from breakfast to evening.', ['UPW-GLUCOSEMAX-60', 'UPW-ONFIRE-60']],
-    ['Cellular energy and antioxidant defense', 'Every cell makes its own antioxidant, glutathione, and its own energy molecule, NAD+.', ['UPW-CELLIFEIQ-60']],
-    ['Vitality and urinary comfort', 'Drive, stamina and everyday comfort are part of feeling like yourself.', ['UPW-PRIMEMAX-60', 'UPW-UROBALANCE-60']],
-    ['The foundation, and the reset', 'Daily vitamins and minerals are the base the rest stands on. A short cleanse is for the occasional reset.', ['UPW-THRIVE-60', 'UPW-MAXDETOX-60']],
-] as [$sysTitle, $sysLine, $sysSkus]) {
-    $bottles = [];
-    foreach ($sysSkus as $sysSku) {
-        if (empty($facts[$sysSku])) continue;
-        $o = function_exists('product_outcome') ? product_outcome($sysSku) : [];
-        $lead = [];
-        foreach (product_highlights($sysSku, 3) as $hl) $lead[] = trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$hl['name']));
-        $bottles[] = ['name' => (string)$facts[$sysSku]['name'], 'outcome' => (string)($o['outcome'] ?? ''), 'lead' => $lead, 'url' => $shopUrl((string)$facts[$sysSku]['name'])];
+$cfSku = 'UPW-CELLIFEIQ-60';
+
+/* a bottle's product page, by its name in the label file ('' when it is not on sale) */
+$shopUrl = static function (string $name): string {
+    static $seen = [];
+    $name = (string)preg_replace('/[^A-Za-z0-9 ]/', '', $name);
+    if (isset($seen[$name])) return $seen[$name];
+    foreach (products(" where product_name='".$name."' and status<>'0' and price>0 ") as $p) return $seen[$name] = '/m/product.php?id='.(int)$p['product_id'];
+    return $seen[$name] = '';
+};
+$slugOf = static fn(string $name): string => strtolower((string)preg_replace('/[^a-z0-9]/i', '', $name));
+$words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+$pubmed = static fn(int $pmid): string => 'https://pubmed.ncbi.nlm.nih.gov/'.$pmid.'/';
+/* a journal whose name carries a condition is cited by its year alone (the PubMed link carries the rest) */
+$journalShown = static fn(string $j): string => journal_shown($j);   /* m/inc/facts.php, shared with the product page */
+/* an ingredient's name without its label detail: "Glutathione (L- and S-acetyl)" reads "Glutathione"; a marker in
+   capitals stays ("Aged garlic extract (SAC)") */
+$plainName = static fn(string $n): string => trim((string)preg_replace('/\s*\((?![A-Z0-9%]+\))[^)]*\)/', '', $n));
+
+/* the bottles, flagship first */
+$weightSkus = ['UPW-ONFIRE-60', 'UPW-MAXDETOX-60'];   /* the two bottles whose label speaks to weight */
+$order = array_values(array_filter(['UPW-CELLIFEIQ-60', 'UPW-CARDIOFLOW-60', 'UPW-PRESSBALANCE-60', 'UPW-GLUCOSEMAX-60', 'UPW-PRIMEMAX-60', 'UPW-UROBALANCE-60', 'UPW-THRIVE-60', 'UPW-ONFIRE-60', 'UPW-MAXDETOX-60'], static fn($s) => isset($facts[$s])));
+foreach (array_keys($facts) as $s) if (!in_array($s, $order, true)) $order[] = (string)$s;
+$bottle = [];
+foreach ($order as $sku) {
+    $name = (string)$facts[$sku]['name'];
+    $outcome = trim((string)(product_outcome($sku)['outcome'] ?? ''));
+    if ($outcome !== '' && stripos($outcome, 'weight') !== false && stripos($outcome, 'diet and exercise') === false) $outcome .= ', as part of a diet and exercise program';
+    $bottle[$sku] = ['name' => $name, 'slug' => $slugOf($name), 'url' => $shopUrl($name), 'outcome' => $outcome, 'line' => (string)$facts[$sku]['line'],
+        'art' => product_lineup_art(product_lineup_entry(['sku' => $sku]))];
+}
+/* which bottles carry each ingredient: its place among a bottle's highlights (0, 1, ...), 100 for its own printed line,
+   200 when it is only listed inside a blend */
+$carry = [];
+foreach ($order as $sku) {
+    foreach (array_values((array)($facts[$sku]['highlights'] ?? [])) as $i => $k) $carry[(string)$k][$sku] = $i;
+    foreach (product_ingredient_guide($sku) as $gRow) {
+        if (empty($gRow['entry'])) continue;
+        $k = (string)$gRow['entry']['key'];
+        if (!isset($carry[$k][$sku])) $carry[$k][$sku] = $gRow['amount'] !== '' ? 100 : 200;
     }
-    if ($bottles) $systems[] = ['title' => $sysTitle, 'line' => $sysLine, 'bottles' => $bottles];
 }
-/* The human research on this page. Every study shown beside a bottle was run in people who were not being treated for
-   a condition, and each trial is counted once. Trials run in patients stay in database/seed/evidence.php and off this
-   page: beside a Shop button they read as disease claims for the bottle. A trial marked 'higher_dose' (several times
-   the amount on the label) stays in the file and off the page the same way.
-   1. Studies run at about the amount in a bottle (database/seed/ingredient_studies.php, each checked against PubMed).
-      Where the owner's evidence deck holds a study in healthy adults at the bottle's own amount, that one is shown. */
-$lower = static fn(string $t): string => (strlen($t) > 1 && ctype_upper($t[1])) ? $t : lcfirst($t);
-$studyLink = static fn(array $st): array => !empty($st['pmid'])
-    ? ['https://pubmed.ncbi.nlm.nih.gov/'.(int)$st['pmid'].'/', 'Read the study on PubMed']
-    : ['https://doi.org/'.(string)($st['doi'] ?? ''), 'Read the published study'];
-$deckStudies = (array)($cvEv['studies'] ?? []);
-$matched = []; $deckUsed = [];
-foreach ($facts as $mSku => $mFact) foreach (product_research((string)$mSku, 2) as $mRow) {
-    foreach ($deckStudies as $dI => $dRow) if (($dRow['key'] ?? '') === (string)$mRow['entry']['key'] && !empty($dRow['page']) && empty($dRow['patients']) && empty($dRow['higher_dose'])) { $mRow['study'] = $dRow['page'] + ['doi' => (string)($dRow['doi'] ?? '')]; $deckUsed[$dI] = true; }
-    $matched[] = $mRow + ['product' => (string)$mFact['name'], 'url' => $shopUrl((string)$mFact['name'])];
+/* each label's printed text, to find the bottles that print a study's own form ("Curcumin Phospholipid", "Zinc Bisglycinate") */
+$labelText = [];
+foreach ($order as $sku) $labelText[$sku] = strtolower(implode(' ', array_map(static fn($r) => (string)($r['n'] ?? '').' '.(string)($r['parts'] ?? ''), (array)$facts[$sku]['rows'])));
+/* the bottles a study is shown with: where the ingredient is a highlight or has its own line (a blend when that is the
+   only place it is); a study of one form goes with the bottles that print that form; a study that measured weight or
+   food intake goes only with the bottles whose label speaks to weight */
+$bottlesFor = static function (string $ing, string $text, string $form = '') use ($carry, $order, $weightSkus, $labelText): array {
+    $in = $carry[$ing] ?? [];
+    if ($form !== '') {
+        $byForm = [];
+        foreach ($labelText as $sku => $t) if (str_contains($t, strtolower($form))) $byForm[$sku] = $in[$sku] ?? 200;
+        if ($byForm) $in = $byForm;
+    }
+    $main = array_filter($in, static fn($r) => $r < 200);
+    $in = $main ?: $in;
+    if (preg_match('/weight|food intake|overweight|\bBMI\b|body fat|appetite|hunger/i', $text)) $in = array_intersect_key($in, array_flip($weightSkus));
+    $byPage = array_intersect_key(array_flip($order), $in);
+    uksort($in, static fn($a, $b) => [$in[$a], $byPage[$a]] <=> [$in[$b], $byPage[$b]]);
+    return $in;   /* sku => rank, the bottle it leads first */
+};
+/* a few studies are named by what they truly are: the brand's form, or its maker, never "a study of" a brand it did not name */
+$nameFix = [
+    24791752 => 'Reduced glutathione, the form Opitac® supplies',
+    25685110 => 'Glutathione, with Opitac®\'s maker',
+    43047195 => 'S-acetyl glutathione, the form Emothion® supplies',
+    40298824 => 'SOD-rich Tetraselmis chuii, from TetraSOD®\'s maker',
+    32635494 => 'Tetraselmis chuii marine microalgae',
+];
+
+/* ---- the studies on this page, one card per study ---- */
+$cards = [];
+$storyFirst = ['glutathione' => 0, 'superoxide-dismutase' => 1, 'nac' => 2, 'nmn' => 3];   /* CellifeIQ's relay leads its group */
+$n = 0;
+foreach (ingredient_studies_all() as $sKey => $s) {
+    if (!study_shown($s)) continue;   /* never a null result, never a study run in patients (study_shown() in m/inc/facts.php) */
+    $pmid = (int)$s['pmid'];
+    if (isset($cards[$pmid])) continue;
+    $ing = (string)($s['ingredient'] ?? $sKey);
+    $found = trim((string)($s['found'] ?? ''));
+    $in = $bottlesFor($ing, $found.' '.(string)($s['measured'] ?? ''), !empty($s['name']) ? $plainName((string)$s['name']) : '');
+    if (!$in) continue;
+    $guide = ingredients_all()[$ing] ?? [];
+    $name = $nameFix[$pmid] ?? (!empty($s['name']) ? (string)$s['name'] : $plainName((string)($guide['name'] ?? $ing)));
+    $journal = $journalShown((string)($s['journal'] ?? ''));
+    $cards[$pmid] = ['pmid' => $pmid, 'ing' => $ing, 'name' => $plainName($name),
+        'found' => $found, 'design' => (string)($s['design'] ?? ''), 'participants' => (string)($s['participants'] ?? ''), 'dose' => (string)($s['dose'] ?? ''),
+        'duration' => (string)($s['duration'] ?? ''), 'measured' => (string)($s['measured'] ?? ''),
+        'cites' => [[trim($journal.($journal !== '' ? ', ' : '').(int)($s['year'] ?? 0)), $pubmed($pmid), $pmid]],
+        'in' => $in, 'home' => (string)array_key_first($in), 'primary' => !isset($s['ingredient']) || $sKey === $ing, 'n' => $n++];
 }
-/* 2. the human studies on the flagship's ingredients */
-$cfStudies = [];
-foreach ($cfHl as $cfHlRow) { $cfStudy = ingredient_study((string)$cfHlRow['key']); if ($cfStudy) $cfStudies[] = ['name' => trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$cfHlRow['name'])), 'study' => $cfStudy]; }
-/* 3. the rest of the owner's CardioFlow deck: two reports of one trial are one study */
+/* the owner's CardioFlow deck: studies run in people being treated for a condition stay in the file, two reports of one
+   trial are one card (the first report leads), and a study already in the study file is shown once */
 $deckTrials = [];
-foreach ($deckStudies as $dI => $dRow) {
-    if (!empty($dRow['patients']) || !empty($dRow['higher_dose']) || isset($deckUsed[$dI])) continue;
-    $dKey = (string)($dRow['trial'] ?? $dRow['doi'] ?? $dRow['cite']);
-    if (!isset($deckTrials[$dKey])) $deckTrials[$dKey] = ['trial' => (string)($dRow['trial'] ?? ''), 'ingredient' => (string)$dRow['ingredient'], 'design' => (string)$dRow['design'], 'dose' => (string)$dRow['dose'], 'ours' => (string)$dRow['ours'], 'cites' => []];
-    $deckTrials[$dKey]['cites'][] = ['cite' => (string)$dRow['cite'], 'doi' => (string)($dRow['doi'] ?? '')];
+foreach ((array)($cvEv['studies'] ?? []) as $dRow) {
+    if (!empty($dRow['patients']) || empty($dRow['pmid']) || empty($dRow['key'])) continue;
+    $deckTrials[(string)($dRow['trial'] ?? $dRow['pmid'])][] = $dRow;
 }
-$studyCount = count($matched) + count($cfStudies) + count($deckTrials);
-/* every printed Supplement Facts panel, for the label wall (m/assets/products/<slug>-facts.jpg, drawn from the label seed) */
+foreach ($deckTrials as $dReports) {
+    $dPmids = array_map(static fn($r) => (int)$r['pmid'], $dReports);
+    if (array_intersect($dPmids, array_keys($cards))) continue;
+    $dLead = $dReports[0];
+    $in = $bottlesFor((string)$dLead['key'], '');
+    if (!isset($in['UPW-CARDIOFLOW-60'])) continue;   /* the deck is CardioFlow's */
+    $cites = [];
+    foreach ($dReports as $dr) { $j = $journalShown((string)($dr['page']['journal'] ?? '')); $cites[] = [trim($j.($j !== '' ? ', ' : '').(int)($dr['page']['year'] ?? 0)), $pubmed((int)$dr['pmid']), (int)$dr['pmid']]; }
+    $cards[(int)$dLead['pmid']] = ['pmid' => (int)$dLead['pmid'], 'ing' => (string)$dLead['key'], 'name' => str_replace(' + ', ' with ', (string)$dLead['ingredient']),
+        'found' => implode(' ', array_map(static fn($r) => trim((string)$r['finding']), $dReports)), 'design' => (string)$dLead['design'],
+        'participants' => (string)($dLead['page']['participants'] ?? ''), 'dose' => (string)$dLead['dose'], 'duration' => (string)($dLead['page']['duration'] ?? ''),
+        'measured' => '', 'cites' => $cites, 'in' => $in, 'home' => 'UPW-CARDIOFLOW-60', 'primary' => true, 'n' => $n++];
+}
+/* grouped by bottle, in page order; in each group the lead study of each ingredient comes first */
+$groups = [];
+foreach ($cards as $c) $groups[$c['home']][] = $c;
+foreach ($groups as $gSku => &$g) {
+    usort($g, static function ($a, $b) use ($gSku, $storyFirst) {
+        $ra = $gSku === 'UPW-CELLIFEIQ-60' && isset($storyFirst[$a['ing']]) ? $storyFirst[$a['ing']] - 10 : (int)($a['in'][$gSku] ?? 300);
+        $rb = $gSku === 'UPW-CELLIFEIQ-60' && isset($storyFirst[$b['ing']]) ? $storyFirst[$b['ing']] - 10 : (int)($b['in'][$gSku] ?? 300);
+        return [$ra, $a['primary'] ? 0 : 1, $a['n']] <=> [$rb, $b['primary'] ? 0 : 1, $b['n']];
+    });
+    $lead = []; $more = []; $seenIng = [];
+    foreach ($g as $c) { if (!isset($seenIng[$c['ing']]) && count($lead) < 3) { $lead[] = $c; $seenIng[$c['ing']] = true; } else $more[] = $c; }
+    $g = ['lead' => $lead, 'more' => $more];
+}
+unset($g);
+$groups = array_intersect_key(array_merge(array_flip($order), $groups), $groups);
+$studyCount = count($cards);
+$studyHref = static fn(int $pmid): string => isset($cards[$pmid]) ? '#study-'.$pmid : '#research';
+
+/* the result charts: the CardioFlow deck's results in healthy adults */
+$charts = [];
+foreach ((array)($cvEv['studies'] ?? []) as $dRow) if (!empty($dRow['chart']) && empty($dRow['patients'])) $charts[] = $dRow;
+
+/* 1. the hero: four results, each a PubMed-verified figure */
+$heroStats = [
+    ['Up to 35%', 'more glutathione in red cells, immune cells and plasma after six months of oral glutathione, 1,000 mg a day', $studyHref(24791752)],
+    ['+31%', 'glutathione after eight days of NAC', $studyHref(20354834)],
+    ['+44.5%', 'in a marker of natural fibrinolytic activity, six hours after one 2,000 FU dose of nattokinase', $charts ? '#chart-nattokinase' : $studyHref(26109079)],
+];
+$trust = [];
+if ($nums['orders'] >= 100) $trust[] = number_format((int)$nums['orders']).'+ orders';
+if ($nums['customers'] >= 100 && $nums['repeat_rate'] >= 20) $trust[] = (int)$nums['repeat_rate'].'% of customers order again';
+if ($guarantee > 0) $trust[] = (int)$guarantee.'-day money-back guarantee';
+
+/* 3. CellifeIQ: the blends by their label names and totals, read from the label */
+$cfBlends = [];
+foreach ((array)($facts[$cfSku]['rows'] ?? []) as $r) if (empty($r['hr']) && !empty($r['parts'])) $cfBlends[] = 'the '.$r['a'].' '.$r['n'];
+$cfParts = [
+    ['TetraSOD®', 'Meets the first spark', 'superoxide-dismutase', 'Superoxide dismutase-rich Tetraselmis chuii, a marine microalga from Fitoplancton Marino in Spain. In a randomized, double-blind trial, 25 mg a day of the company\'s SOD-rich microalga for two weeks raised muscle expression of NRF2, glutathione peroxidase and glutathione reductase compared with placebo.', 40298824],
+    ['Opitac® and Emothion®', 'Glutathione, two ways', 'glutathione', 'Opitac® is reduced L-glutathione, the active form cells use, made by fermentation. Emothion® is S-acetyl-L-glutathione: an acetyl group shields it through digestion and comes off inside the cell. In a six-month randomized trial, oral reduced glutathione raised glutathione in red cells, immune cells and plasma by up to 35%.', 24791752],
+    ['NAC', 'Refills from within', 'nac', 'N-acetyl-L-cysteine supplies cysteine, the building block cells run short of when they make glutathione. In a randomized trial in healthy men, eight days of NAC raised glutathione 31% and lowered markers of oxidative damage by more than 30%.', 20354834],
+    ['NMN', 'Recharges the cell', 'nmn', 'NMN is the direct precursor of NAD+, which every cell uses to turn food into energy. NAD+ is also the parent of NADPH, which keeps glutathione active. In a 60-day randomized trial in 80 healthy middle-aged adults, NMN raised blood NAD at every dose tested.', 36482258],
+];
+
+/* 4. the research over time: what the studies measured, from the first hours to six months */
+$timeline = [
+    ['6 hours', [['Nattokinase', 'One 2,000 FU dose raised D-dimer, a marker of the body\'s natural fibrinolytic activity, by 44.5%, within normal ranges.', 26109079]]],
+    ['8 days', [['NAC', '1,200 mg a day raised glutathione 31% and cut markers of oxidative damage by more than 30%.', 20354834]]],
+    ['2 weeks', [
+        ['SOD-rich microalga', 'Tetraselmis chuii from TetraSOD®\'s maker raised antioxidant gene expression in muscle compared with placebo, and peak oxygen uptake rose.', 40298824],
+        ['Glutathione', 'At 1 g a day, glutathione lowered blood lactate and fatigue after an hour of cycling.', 25685110],
+        ['Tongkat ali', 'Testosterone and free testosterone rose in healthy young men.', 33559971]]],
+    ['30 days', [['NMN', 'Blood NAD rose at every dose, and distance in a six-minute walk test rose more than with placebo.', 36482258]]],
+    ['60 days', [['Ashwagandha', 'At 240 mg a day, ashwagandha lowered morning cortisol, the body\'s main stress hormone, more than placebo.', 31517876]]],
+    ['12 weeks', [['Maca', 'Gelatinized maca improved self-reported sexual desire from week eight.', 12472620]]],
+    ['6 months', [['Glutathione', 'Daily oral glutathione raised glutathione in red cells, immune cells and plasma, by 30 to 35% at 1,000 mg a day.', 24791752]]],
+];
+
+/* 5. every bottle: the studied forms inside it (as its label prints them) and its headline study */
+$lineup = [
+    'UPW-CELLIFEIQ-60' => [['Opitac® reduced L-glutathione', 'Emothion® S-acetyl-L-glutathione', 'TetraSOD® superoxide dismutase', 'NAC', 'NMN', 'Sulforaphane'], 'Oral reduced glutathione raised glutathione in red cells, immune cells and plasma over six months.', 'European Journal of Nutrition, 2015', 24791752],
+    'UPW-CARDIOFLOW-60' => [['Nattokinase 2,000 FU', 'SAC-standardized aged garlic extract', 'High-allicin-yield garlic', 'Citrus bergamot polyphenolic fraction', 'CoQ10'], 'One dose of nattokinase raised a marker of natural fibrinolytic activity 44.5% within six hours.', 'Scientific Reports, 2015', 26109079],
+    'UPW-PRESSBALANCE-60' => [['Aged garlic extract, 1% SAC', 'Hibiscus', 'Olive leaf', 'Nitrate-standardized beetroot', 'L-theanine', 'Microencapsulated CoQ10'], 'Six weeks of aged garlic extract helped healthy adults\' arteries keep their ability to widen under strain, versus placebo.', 'The Journal of Nutrition, 2006', 16484556],
+    'UPW-GLUCOSEMAX-60' => [['Dihydroberberine', 'Gymnema, 25% gymnemic acids', 'Benfotiamine', 'Alpha lipoic acid', 'White mulberry, 1% DNJ', 'Chromium picolinate'], '100 mg of dihydroberberine put more berberine into the blood than 500 mg of plain berberine.', 'Nutrients, 2021', 35010998],
+    'UPW-PRIMEMAX-60' => [['Tongkat ali, 1% eurycomanone', 'Ashwagandha', 'Gelatinized maca 20:1', 'Korean red ginseng, 12% ginsenosides', 'Pine bark, 95% OPC', 'Zinc bisglycinate'], 'Tongkat ali raised testosterone and free testosterone in healthy young men within two weeks.', 'Andrologia, 2021', 33559971],
+    'UPW-UROBALANCE-60' => [['High-PAC cranberry', 'Cat\'s whiskers', 'Pumpkin seed', 'Nettle', 'Dandelion', 'Corn silk'], 'Horsetail extract increased 24-hour urine output versus placebo over four days in healthy men.', 'Evidence-Based Complementary and Alternative Medicine, 2014', 24723963],
+    'UPW-THRIVE-60' => [['Methylcobalamin B12', 'LactoSpore® probiotic with plant enzymes', 'Spirulina', '42-fruit & vegetable blend'], 'Against placebo, spirulina extended running time to fatigue and raised blood glutathione in trained men.', 'Medicine and Science in Sports and Exercise, 2010', 20010119],
+    'UPW-ONFIRE-60' => [['Garcinia cambogia, 50% HCA', 'Chromium polynicotinate', 'Inositol', 'L-carnitine', 'MCT'], 'Taken with carbohydrate for 24 weeks, L-carnitine raised muscle carnitine by about a fifth, and work output rose.', 'The Journal of Physiology, 2011', 21224234],
+    'UPW-MAXDETOX-60' => [['Cascara sagrada', 'Psyllium', 'Fennel', 'Ginger'], '', '', 0],
+];
+$lineup = array_intersect_key($lineup, $bottle);
+
+/* 7. quality: the seals, read from the labels */
+$sealBottles = []; $sealSet = [];
+foreach ($order as $sku) { $seals = (array)($facts[$sku]['seals'] ?? []); if (in_array('HACCP certified', $seals, true)) { $sealBottles[] = $bottle[$sku]['name']; if (!$sealSet) $sealSet = $seals; } }
+$listOf = static fn(array $xs): string => count($xs) > 1 ? implode(', ', array_slice($xs, 0, -1)).' and '.end($xs) : (string)($xs[0] ?? '');
+$badges = ['Clinically studied ingredients', 'Third-party lab tested', 'cGMP · HACCP · ISO 22000:2018', 'FDA-registered facility', 'Non-GMO', 'Formulated in the USA'];
+if ($nums['orders'] >= 100) $badges[] = number_format((int)$nums['orders']).'+ orders';
+if ($guarantee > 0) $badges[] = (int)$guarantee.'-day money-back guarantee';
+
+/* 8. how Upward compares */
+$compare = [
+    ['Branded ingredient forms', 'Opitac®, Emothion®, TetraSOD®, LactoSpore®', 'Rarely named'],
+    ['Standardized extracts', 'SAC, 1% eurycomanone, 25% gymnemic acids, 12% ginsenosides and 1% DNJ, printed on the label', 'Often unstandardized'],
+    ['Published human research', 'Named on this page, with what each study found, linked to PubMed', 'Rarely cited'],
+    ['Facility certifications', 'GMP on every label, with HACCP and ISO 22000:2018 on six', 'Varies'],
+    ['Third-party lab testing', 'Every formula', 'Varies'],
+    ['Full Supplement Facts before you buy', 'On every product page', 'Not always'],
+];
+if ($guarantee > 0) $compare[] = ['Money-back guarantee', (int)$guarantee.' days', 'Varies'];
+
+/* 11. every label, as printed: the Supplement Facts panels, drawn from the label file */
 $labels = [];
-foreach ($facts as $lSku => $lFact) {
-    $lArt = product_lineup_art(product_lineup_entry(['sku' => $lSku]), 'facts');
-    if ($lArt !== '') $labels[] = ['name' => (string)$lFact['name'], 'line' => (string)$lFact['line'], 'img' => $lArt, 'url' => $shopUrl((string)$lFact['name'])];
-}
-$sciNums = [[count($facts), 'bottles, one job each']];
-if ($nums['orders'] >= 100) $sciNums[] = [number_format((int)$nums['orders']).'+', 'orders'];   /* the same figure as the badge row */
-if ($learnCount > 0) $sciNums[] = [(int)$learnCount, 'ingredient guides'];
-if ($studyCount > 0) $sciNums[] = [(int)$studyCount, 'human studies, named and linked'];
-if ($guarantee > 0) $sciNums[] = [(int)$guarantee, 'day money-back guarantee'];
+foreach ($order as $lSku) $labels[] = ['sku' => $lSku, 'name' => $bottle[$lSku]['name'], 'line' => $bottle[$lSku]['line'], 'url' => $bottle[$lSku]['url'], 'slug' => $bottle[$lSku]['slug']];
+$cfUrl = $bottle[$cfSku]['url'] ?? '';
+$cfArt = $bottle[$cfSku]['art'] ?? '';
 require_once __DIR__.'/inc/header.php';
 ?>
-<!-- 1. the headline -->
+<!-- 1. the headline: results first -->
 <section class="sci-dark sci-hero<?= $heroPhoto !== '' ? ' has-photo' : '' ?>"<?= $heroPhoto !== '' ? ' style="--sci-photo:url(\''.esc($heroPhoto).'\')"' : '' ?>><div class="wrap">
   <div class="crumb"><a href="/m/index.php">Home</a> / Science</div>
-  <p class="eyebrow">The science</p>
-  <h1>The science of living upward.</h1>
-  <p class="sci-lead"><b>Clinically studied ingredients, chosen for how you want to feel.</b> Each Upward bottle does one job, from healthy circulation and steady blood sugar to cellular energy and everyday drive.&dagger; Every formula is built around ingredients tested in people.</p>
-  <div class="mk-acts"><a class="btn btn-light" href="#research">See the research</a><?php if ($systems): ?><a class="sci-hero-link" href="#systems">What each bottle is for <span aria-hidden="true">&rarr;</span></a><?php else: ?><a class="sci-hero-link" href="/m/ingredients.php">The ingredient guides <span aria-hidden="true">&rarr;</span></a><?php endif; ?></div>
-  <ul class="sci-nums" aria-label="Upward in numbers">
-    <?php foreach ($sciNums as [$sn, $sl]): ?><li><b><?= esc((string)$sn) ?></b><span><?= esc($sl) ?></span></li><?php endforeach; ?>
+  <p class="eyebrow">The science of living upward</p>
+  <h1>Science that starts inside the cell.</h1>
+  <p class="sci-lead">Clinically studied ingredients, in named and standardized forms, combined for one job per bottle. The research behind them is on this page, with what each study found and a link to the published record.<sup>&dagger;</sup></p>
+  <ul class="sci-stats" aria-label="What the studies found">
+    <?php foreach ($heroStats as [$hsBig, $hsSay, $hsHref]): ?><li><a href="<?= esc($hsHref) ?>"><b><?= esc($hsBig) ?></b><span><?= esc($hsSay) ?><sup>&dagger;</sup></span></a></li><?php endforeach; ?>
+    <?php if ($studyCount > 0): ?><li><a href="#research"><b><?= (int)$studyCount ?></b><span>published human studies, each linked to PubMed</span></a></li><?php endif; ?>
   </ul>
+  <div class="mk-acts"><a class="btn btn-light" href="#research">See what the studies found</a><a class="sci-hero-link" href="#cellifeiq">Inside CellifeIQ <span aria-hidden="true">&rarr;</span></a></div>
+  <?php if ($trust): ?><p class="sci-trust"><?= esc(implode(' · ', $trust)) ?></p><?php endif; ?>
 </div></section>
 
-<!-- 2. the approach -->
-<section class="sci-intro"><div class="wrap sci-intro-in">
-  <h2>Chosen from the research, one job at a time.</h2>
-  <div>
-    <p>Each Upward formula starts with one job: healthy blood pressure, steady blood sugar, healthy circulation, antioxidant defense.&dagger; We choose ingredients human studies have tested for that job, bring them together in one formula, and print every one on the label.</p>
-    <p><?= $learnCount > 0 ? 'The '.(int)$learnCount.' ingredients that lead our formulas each have a guide: what it is, what the human research tested, and the references.' : 'The ingredients that lead our formulas each have a guide, with the references.' ?></p>
-    <a class="sd-link" href="/m/ingredients.php">The ingredient guides <span aria-hidden="true">&rarr;</span></a>
-  </div>
-</div>
-<div class="wrap sci-method" id="method">
-  <h3>How a formula earns its place</h3>
-  <ol>
-    <li><b>One job.</b><span>Each bottle is built for one thing, so every ingredient in it is there for the same reason.</span></li>
-    <li><b>Studied in people.</b><span>We choose ingredients tested in human research and read each study: who took part, how much they took, and for how long.</span></li>
-    <li><b>The right form.</b><span>Garlic can be fresh, powdered or aged, and each is a different ingredient. Our labels name the form and how it is standardized, so you can hold the label against the study.</span></li>
-    <li><b>Judged by how you feel.</b><span><?= $guarantee > 0 ? 'Take it as the label directs. If it is not right for you, the '.(int)$guarantee.'-day money-back guarantee covers it.' : 'Take it as the label directs, and tell us how it is working for you.' ?></span></li>
+<!-- 2. the approach, in five numbered steps -->
+<section class="sci-approach" id="approach" aria-labelledby="sci-approach-h"><div class="wrap">
+  <div class="sci-head"><p class="eyebrow">Our scientific approach</p><h2 id="sci-approach-h">Five steps from the research to the bottle.</h2></div>
+  <ol class="sci-steps">
+    <li><span class="sci-step-n">01</span><h3>Start with the cell.</h3><p>Each formula begins with one job and the biology behind it: the enzymes and molecules your body relies on for energy, circulation, steady blood sugar and antioxidant defense.<sup>&dagger;</sup></p></li>
+    <li><span class="sci-step-n">02</span><h3>Choose the studied form.</h3><p>Form decides what the body can absorb and use, so we name it. Opitac® supplies reduced glutathione, Emothion® supplies S-acetyl-L-glutathione and TetraSOD® supplies superoxide dismutase. Dihydroberberine is the form of berberine the body takes up far better.</p></li>
+    <li><span class="sci-step-n">03</span><h3>Build for synergy.</h3><p>Ingredients that work the same pathway from different sides go in together, so each supplies what the next one needs. In CellifeIQ, the SOD enzyme, glutathione delivered two ways and NAC cover each step of the cell's antioxidant relay.<sup>&dagger;</sup></p></li>
+    <li><span class="sci-step-n">04</span><h3>Standardize what matters.</h3><p>We standardize key extracts to the compound the research measures: aged garlic to S-allyl-L-cysteine, tongkat ali to 1% eurycomanone, gymnema to 25% gymnemic acids, Korean red ginseng to 12% ginsenosides and white mulberry to 1% DNJ.</p></li>
+    <li><span class="sci-step-n">05</span><h3>Make it right. Show the research.</h3><p>Every formula is third-party lab tested and made to GMP standards. The studies behind our ingredients are on this page, each linked to PubMed.</p></li>
   </ol>
 </div></section>
 
-<?php /* 3. living upward, inside the body: the systems, and the bottle built for each */ ?>
-<?php if ($systems): ?>
-<section class="sci-systems" id="systems" aria-labelledby="sci-sys-h"><div class="wrap">
-  <div class="band-head"><p class="eyebrow">Living upward, inside the body</p><h2 id="sci-sys-h">A few systems decide how a day feels. Each bottle supports one.</h2></div>
-  <div class="sci-sys-grid">
-    <?php foreach ($systems as $sys): ?>
-    <article class="sci-sys">
-      <h3><?= esc($sys['title']) ?></h3>
-      <p class="sci-sys-line"><?= esc($sys['line']) ?></p>
-      <ul>
-        <?php foreach ($sys['bottles'] as $bt): ?>
-        <li><?php if ($bt['url'] !== ''): ?><a href="<?= esc($bt['url']) ?>"><b><?= esc($bt['name']) ?></b></a><?php else: ?><b><?= esc($bt['name']) ?></b><?php endif; ?><?php if ($bt['outcome'] !== ''): ?><span><?= esc($bt['outcome']) ?>.&dagger;</span><?php endif; ?><?php if ($bt['lead']): ?><small><?= implode(' &middot; ', array_map('esc', $bt['lead'])) ?></small><?php endif; ?></li>
-        <?php endforeach; ?>
-      </ul>
-    </article>
-    <?php endforeach; ?>
+<?php /* 3. the flagship: CellifeIQ, one synergistic formula */ ?>
+<?php if (isset($bottle[$cfSku])): ?>
+<section class="sci-flag" id="cellifeiq" aria-labelledby="sci-cf-h"><div class="wrap">
+  <div class="sci-flag-in">
+    <?php if ($cfArt !== ''): ?><figure class="sci-flag-pic"><img src="<?= esc($cfArt) ?>" alt="CellifeIQ bottle" width="800" height="800" loading="lazy"></figure><?php endif; ?>
+    <div class="sci-flag-copy">
+      <p class="eyebrow">The flagship &middot; CellifeIQ</p>
+      <h2 id="sci-cf-h">One synergistic formula for the cell's own defense and energy.</h2>
+      <p>Every cell runs an antioxidant relay. Superoxide, the first spark of oxidative stress, is turned into hydrogen peroxide by the enzyme superoxide dismutase. Glutathione then works with the enzyme glutathione peroxidase to turn that peroxide into water. The cell keeps its glutathione active with NADPH, a molecule built from NAD+.</p>
+      <p>CellifeIQ supplies every leg of that relay in one daily formula. TetraSOD® brings the SOD enzyme. Opitac® and Emothion® deliver glutathione two ways. NAC gives cells the building block to make their own. NMN refuels NAD+. Sulforaphane from broccoli sprout turns on Nrf2, the body's switch for its own antioxidant enzymes.<sup>&dagger;</sup></p>
+    </div>
   </div>
+  <ol class="sci-parts">
+    <?php foreach ($cfParts as $pi => [$pBrand, $pTitle, $pKey, $pText, $pPmid]): $pLearn = learn_for_ingredient($pKey); ?>
+    <li class="sci-part">
+      <span class="sci-part-n"><?= sprintf('%02d', $pi + 1) ?></span>
+      <p class="sci-part-brand"><?= esc($pBrand) ?></p>
+      <h3><?= esc($pTitle) ?></h3>
+      <p><?= esc($pText) ?><sup>&dagger;</sup></p>
+      <p class="sci-part-links"><a href="<?= esc($studyHref($pPmid) !== '#research' ? $studyHref($pPmid) : $pubmed($pPmid)) ?>">The study</a><?php if ($pLearn): ?> &middot; <a href="<?= esc(learn_url($pLearn['slug'])) ?>">The ingredient guide</a><?php endif; ?></p>
+    </li>
+    <?php endforeach; ?>
+  </ol>
+  <?php if ($cfBlends): ?><p class="sci-flag-label">On the label: <?= esc($listOf($cfBlends)) ?>, with vitamins C, D3 and E, selenium and zinc.</p><?php endif; ?>
+  <div class="mk-acts"><?php if ($cfUrl !== ''): ?><a class="btn" href="<?= esc($cfUrl) ?>">Shop CellifeIQ</a><?php endif; ?><a class="sd-link" href="/m/learn.php?topic=cellifeiq-story">The CellifeIQ story <span aria-hidden="true">&rarr;</span></a><?php if (!empty($groups[$cfSku])): ?><a class="sd-link" href="#studies-<?= esc($bottle[$cfSku]['slug']) ?>">Every CellifeIQ study <span aria-hidden="true">&rarr;</span></a><?php endif; ?></div>
 </div></section>
 <?php endif; ?>
 
-<?php /* 4. the human research: studies run in people, each named and linked, and each trial counted once. The sources
-        are the verified study file (ingredient_studies.php) and the owner's CardioFlow deck (evidence.php). */ ?>
-<?php if ($studyCount > 0): ?>
-<section class="std-sec sci-ev" id="research" aria-labelledby="sci-research-h"><div class="wrap" id="cardioflow">
-  <div class="band-head"><p class="eyebrow">In human research&dagger;</p><h2 id="sci-research-h">Studied in people. Named and linked.</h2><p class="sci-note">Each study below was run in people, on an ingredient in these bottles. We give who took part, how much they took and for how long, and link the published record so you can read it yourself.</p></div>
-  <?php if ($matched): ?>
-  <h3 class="sci-sub">The amount in the bottle, beside the amount in the study</h3>
-  <div class="sci-match">
-    <?php foreach ($matched as $mt): $st = $mt['study']; $mName = trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$mt['entry']['name'])); [$stUrl, $stText] = $studyLink($st); ?>
-    <article class="sci-match-card">
-      <p class="sci-chart-ing"><?= esc($mName) ?> &middot; in <?= esc($mt['product']) ?></p>
-      <p class="sci-chart-big"><?= esc($mt['amount'] !== '' ? $mt['amount'] : (string)$st['dose']) ?></p>
-      <p class="sci-chart-say"><?php if ($mt['amount'] !== ''): ?><?= esc($mt['product']) ?> carries <?= esc($mt['amount']) ?> of <?= esc($lower($mName)) ?> in every serving. The study used <?= esc($lower((string)$st['dose'])) ?>.<?php else: ?>A human study of <?= esc($lower($mName)) ?> at <?= esc($lower((string)$st['dose'])) ?>.<?php endif; ?></p>
-      <?php if (!empty($st['unit'])): ?><p class="sci-chart-unit"><?= esc((string)$st['unit']) ?></p><?php endif; ?>
-      <ul class="sci-match-facts">
-        <li><b><?= esc((string)$st['design']) ?></b></li>
-        <li><?= esc((string)$st['participants']) ?></li>
-        <li><?php if ((string)$st['duration'] !== ''): ?><?= esc(ucfirst((string)$st['duration'])) ?> &middot; measured: <?= esc($lower((string)$st['measured'])) ?><?php else: ?>Measured: <?= esc($lower((string)$st['measured'])) ?><?php endif; ?></li>
-      </ul>
-      <p class="sci-chart-cap"><?= esc((string)$st['journal']) ?>, <?= (int)$st['year'] ?>. <a href="<?= esc($stUrl) ?>" target="_blank" rel="noopener nofollow"><?= esc($stText) ?></a><?php if ($mt['url'] !== ''): ?> &middot; <a href="<?= esc($mt['url']) ?>"><?= esc($mt['product']) ?></a><?php endif; ?></p>
-    </article>
-    <?php endforeach; ?>
-  </div>
-  <?php endif; ?>
-  <?php if ($cfStudies || $deckTrials): $cfName = (string)($facts[$cfSku]['name'] ?? 'CellifeIQ'); ?>
-  <h3 class="sci-sub" id="studies"><?= $matched ? 'More human studies on what is in the bottles' : 'Human studies on what is in the bottles' ?></h3>
-  <ol class="sci-lib">
-    <?php foreach ($cfStudies as $cs): $st = $cs['study']; [$stUrl, $stText] = $studyLink($st); ?>
-    <li>
-      <p class="sci-chart-ing"><?= esc($cs['name']) ?> &middot; in <?= esc($cfName) ?></p>
-      <p><b><?= esc((string)$st['design']) ?></b> in <?= esc($lower((string)$st['participants'])) ?>.</p>
-      <p><?= esc(ucfirst((string)$st['dose'])) ?><?= (string)$st['duration'] !== '' ? ' for '.esc($lower((string)$st['duration'])) : '' ?>. Measured: <?= esc($lower((string)$st['measured'])) ?>.</p>
-      <p class="ev-cite"><?= esc((string)$st['journal']) ?>, <?= (int)$st['year'] ?>. <a href="<?= esc($stUrl) ?>" target="_blank" rel="noopener nofollow"><?= esc($stText) ?></a></p>
-    </li>
-    <?php endforeach; ?>
-    <?php foreach ($deckTrials as $dt): ?>
-    <li>
-      <p class="sci-chart-ing"><?= esc(str_replace(' + ', ' with ', $dt['ingredient'])) ?> &middot; in CardioFlow</p>
-      <p><?php if ($dt['trial'] !== ''): ?><b>The <?= esc($dt['trial']) ?> trial.</b> <?php endif; ?><?= esc($dt['design']) ?></p>
-      <p><?= esc($dt['dose']) ?> <?= esc($dt['ours']) ?></p>
-      <?php foreach ($dt['cites'] as $ct): ?><p class="ev-cite"><?= esc($ct['cite']) ?><?php if ($ct['doi'] !== ''): ?> <a href="https://doi.org/<?= esc($ct['doi']) ?>" target="_blank" rel="noopener nofollow">doi:<?= esc($ct['doi']) ?></a><?php endif; ?></p><?php endforeach; ?>
+<!-- 4. the research, over time -->
+<section class="sci-time" aria-labelledby="sci-time-h"><div class="wrap">
+  <div class="sci-head"><p class="eyebrow">The research, over time</p><h2 id="sci-time-h">What the studies measured, from the first hours to six months.</h2></div>
+  <ol class="sci-tl">
+    <?php foreach ($timeline as [$tWhen, $tItems]): ?>
+    <li class="sci-tl-step">
+      <p class="sci-tl-when"><?= esc($tWhen) ?></p>
+      <?php foreach ($tItems as [$tIng, $tText, $tPmid]): ?>
+      <p class="sci-tl-item"><b><?= esc($tIng) ?></b> <?= esc($tText) ?><sup>&dagger;</sup> <a href="<?= esc($studyHref($tPmid) !== '#research' ? $studyHref($tPmid) : $pubmed($tPmid)) ?>" aria-label="The study: <?= esc($tIng) ?>, <?= esc($tWhen) ?>">The study</a></p>
+      <?php endforeach; ?>
     </li>
     <?php endforeach; ?>
   </ol>
-  <?php endif; ?>
-  <?php if ($charts): /* result charts are not drawn (see $charts above); the markup stays for the day a study of the bottle itself exists */ ?>
+</div></section>
+
+<!-- 5. clinically studied ingredients, bottle by bottle -->
+<section class="sci-line" id="bottles" aria-labelledby="sci-line-h"><div class="wrap">
+  <div class="sci-head"><p class="eyebrow">Clinically studied ingredients, bottle by bottle</p><h2 id="sci-line-h"><?= esc(ucfirst($words[count($lineup)] ?? (string)count($lineup))) ?> formulas. The studied forms inside each.</h2></div>
+  <div class="sci-line-grid">
+    <?php foreach ($lineup as $lSku => [$lInside, $lFound, $lCite, $lPmid]): $b = $bottle[$lSku]; $gCount = isset($groups[$lSku]) ? count($groups[$lSku]['lead']) + count($groups[$lSku]['more']) : 0; ?>
+    <article class="sci-bt">
+      <div class="sci-bt-top">
+        <?php if ($b['art'] !== ''): ?><img src="<?= esc($b['art']) ?>" alt="<?= esc($b['name']) ?> bottle" width="800" height="800" loading="lazy"><?php endif; ?>
+        <div><h3><?php if ($b['url'] !== ''): ?><a href="<?= esc($b['url']) ?>"><?= esc($b['name']) ?></a><?php else: ?><?= esc($b['name']) ?><?php endif; ?></h3><?php if ($b['outcome'] !== ''): ?><p class="sci-bt-out"><?= esc($b['outcome']) ?>.<sup>&dagger;</sup></p><?php endif; ?></div>
+      </div>
+      <p class="sci-bt-k">Inside</p>
+      <ul class="sci-bt-in"><?php foreach ($lInside as $li): ?><li><?= esc($li) ?></li><?php endforeach; ?></ul>
+      <?php if ($lFound !== ''): ?>
+      <p class="sci-bt-k">The research</p>
+      <p class="sci-bt-found"><?= esc($lFound) ?><sup>&dagger;</sup> <span><?= esc($lCite) ?>.</span></p>
+      <p class="sci-bt-more"><a href="<?= esc($studyHref($lPmid) !== '#research' ? $studyHref($lPmid) : $pubmed($lPmid)) ?>">The study</a><?php if ($gCount > 1): ?> &middot; <a href="#studies-<?= esc($b['slug']) ?>"><?= $gCount === 2 ? 'Both' : 'All '.(int)$gCount ?> <?= esc($b['name']) ?> studies</a><?php endif; ?></p>
+      <?php else: ?>
+      <p class="sci-bt-more"><a href="/m/ingredients.php">The ingredient guides <span aria-hidden="true">&rarr;</span></a></p>
+      <?php endif; ?>
+    </article>
+    <?php endforeach; ?>
+  </div>
+</div></section>
+
+<?php /* 6. what the studies found: the result charts, then every study as a card, grouped by bottle */ ?>
+<?php if ($studyCount > 0): ?>
+<section class="std-sec sci-ev" id="research" aria-labelledby="sci-research-h"><div class="wrap">
+  <div class="sci-head"><p class="eyebrow">In human research&dagger;</p><h2 id="sci-research-h">What the studies found.</h2><p class="sci-note">Randomized trials, crossover studies and meta-analyses, published in journals from the European Journal of Nutrition to Scientific Reports. Each card gives the finding, who took part, the amount and the length, with a link to the PubMed record.</p></div>
+  <?php if ($charts): ?>
   <div class="sci-charts">
-    <?php foreach ($charts as $st): $c = $st['chart']; $max = max(array_map(static fn($b) => (float)$b[1], $c['bars'])) ?: 1; ?>
-    <article class="sci-chart">
-      <p class="sci-chart-ing"><?= esc((string)$st['ingredient']) ?></p>
+    <?php foreach ($charts as $st): $c = $st['chart']; ?>
+    <article class="sci-chart" id="chart-<?= esc((string)$st['key']) ?>">
+      <p class="sci-chart-ing"><?= esc(str_replace(' + ', ' with ', (string)$st['ingredient'])) ?></p>
       <p class="sci-chart-big"><?= esc((string)$c['big']) ?><sup>&dagger;</sup></p>
       <p class="sci-chart-say"><?= esc((string)$c['say']) ?></p>
-      <?php if (!empty($c['match'])): ?><p class="sci-chart-match"><?= esc((string)$c['match']) ?></p><?php endif; ?>
+      <?php if (!empty($c['bars'])): $max = max(array_map(static fn($b) => (float)$b[1], $c['bars'])) ?: 1; ?>
       <div class="sci-bars">
         <?php foreach ($c['bars'] as $i => $bar): ?>
         <div class="sci-bar<?= $i === 0 ? ' is-lead' : '' ?>"><span class="sci-bar-l"><?= esc((string)$bar[0]) ?></span><span class="sci-bar-t"><i style="width:<?= max(1.5, round(100 * (float)$bar[1] / $max, 1)) ?>%"></i></span><b><?= esc((string)$bar[2]) ?></b></div>
         <?php endforeach; ?>
       </div>
+      <?php endif; ?>
+      <?php foreach ((array)($c['also'] ?? []) as [$aBig, $aSay]): ?><p class="sci-chart-also"><b><?= esc((string)$aBig) ?></b><span><?= esc((string)$aSay) ?></span></p><?php endforeach; ?>
       <p class="sci-chart-cap"><?= esc((string)$c['caption']) ?></p>
+      <p class="sci-chart-note"><?= esc((string)$c['note']) ?> <a href="<?= esc($pubmed((int)$st['pmid'])) ?>" target="_blank" rel="noopener nofollow">Read the study on PubMed</a></p>
     </article>
     <?php endforeach; ?>
   </div>
-  <p class="sci-ev-foot">&dagger;<?= esc(implode(' ', array_map(static fn($s) => (string)$s['chart']['note'], $charts))) ?></p>
   <?php endif; ?>
-  <div class="mk-acts" style="margin-top:28px"><a class="btn" href="/m/shop.php">Shop the line</a><a class="sd-link" href="/m/ingredients.php">The research on each ingredient <span aria-hidden="true">&rarr;</span></a></div>
+  <?php foreach ($groups as $gSku => $grp): $b = $bottle[$gSku]; $gAll = count($grp['lead']) + count($grp['more']); ?>
+  <div class="sci-group" id="studies-<?= esc($b['slug']) ?>">
+    <div class="sci-group-head">
+      <h3<?= $b['slug'] !== 'cellifeiq' ? ' id="'.esc($b['slug']).'"' : '' ?>><?= esc($b['name']) ?></h3>
+      <p><?= (int)$gAll ?> <?= $gAll === 1 ? 'study' : 'studies' ?><?php if ($b['url'] !== ''): ?> &middot; <a href="<?= esc($b['url']) ?>">Shop <?= esc($b['name']) ?></a><?php endif; ?></p>
+    </div>
+    <?php foreach (['lead', 'more'] as $part): if (!$grp[$part]) continue; ?>
+    <?php if ($part === 'more'): ?><details class="sci-more"><summary>More <?= esc($b['name']) ?> studies (<?= count($grp['more']) ?>)</summary><?php endif; ?>
+    <div class="sci-cards">
+      <?php foreach ($grp[$part] as $c): $also = array_values(array_diff(array_keys($c['in']), [$gSku])); ?>
+      <article class="sci-card" id="study-<?= (int)$c['pmid'] ?>">
+        <?php foreach (array_slice($c['cites'], 1) as $ct): ?><span class="sci-anchor" id="study-<?= (int)$ct[2] ?>"></span><?php endforeach; ?>
+        <p class="sci-card-ing"><?= esc($c['name']) ?></p>
+        <?php if ($c['found'] !== ''): ?><p class="sci-card-found"><?= esc($c['found']) ?><sup>&dagger;</sup></p><?php endif; ?>
+        <dl class="sci-card-facts">
+          <?php if ($c['design'] !== ''): ?><div><dt>Study</dt><dd><?= esc($c['design']) ?></dd></div><?php endif; ?>
+          <?php if ($c['participants'] !== ''): ?><div><dt>Who took part</dt><dd><?= esc($c['participants']) ?></dd></div><?php endif; ?>
+          <?php if ($c['dose'] !== ''): ?><div><dt>Amount</dt><dd><?= esc($c['dose']) ?></dd></div><?php endif; ?>
+          <?php if ($c['duration'] !== ''): ?><div><dt>Length</dt><dd><?= esc($c['duration']) ?></dd></div><?php endif; ?>
+          <?php if ($c['found'] === '' && $c['measured'] !== ''): ?><div><dt>Measured</dt><dd><?= esc($c['measured']) ?></dd></div><?php endif; ?>
+        </dl>
+        <p class="sci-card-ref"><?php foreach ($c['cites'] as $ci => [$ctLabel, $ctUrl]): ?><?= $ci > 0 ? '<br>' : '' ?><?= esc($ctLabel) ?> &middot; <a href="<?= esc($ctUrl) ?>" target="_blank" rel="noopener nofollow">PubMed</a><?php endforeach; ?></p>
+        <?php if ($also): ?><p class="sci-card-in">Also in <?= esc($listOf(array_map(static fn($s) => $bottle[$s]['name'], $also))) ?></p><?php endif; ?>
+      </article>
+      <?php endforeach; ?>
+    </div>
+    <?php if ($part === 'more'): ?></details><?php endif; ?>
+    <?php endforeach; ?>
+  </div>
+  <?php endforeach; ?>
+  <div class="mk-acts sci-ev-acts"><a class="btn" href="/m/shop.php">Shop the line</a><a class="sd-link" href="/m/ingredients.php">The research on each ingredient <span aria-hidden="true">&rarr;</span></a></div>
 </div></section>
 <?php endif; ?>
 
-<?php /* 5. the flagship, in plain words */ ?>
-<?php if ($cfHl): $cfUrl = $shopUrl('CellifeIQ'); ?>
-<section class="sci-flag" id="cellifeiq" aria-labelledby="sci-cf-h"><div class="wrap sci-flag-in">
-  <?php if ($cfArt !== ''): ?><figure class="sci-flag-pic"><img src="<?= esc($cfArt) ?>" alt="CellifeIQ bottle and box" width="900" height="900" loading="lazy"></figure><?php endif; ?>
-  <div class="sci-flag-copy">
-    <p class="eyebrow">The flagship &middot; CellifeIQ</p>
-    <h2 id="sci-cf-h">Every cell makes its own defense and its own energy. CellifeIQ supports both.&dagger;</h2>
-    <p>Glutathione is the antioxidant every cell makes for itself. It defends cells against oxidative stress and supports the liver's natural detoxification pathways and immune resilience.&dagger; NAD+ is the molecule every cell uses to turn food into energy.</p>
-    <p>CellifeIQ carries glutathione in two forms, with NAC, the building block your body uses to make its own. It adds NMN, the precursor of NAD+. Antioxidant defense and cellular energy, in one daily formula.&dagger;</p>
-    <ul class="sci-flag-ings">
-      <?php foreach ($cfHl as $hl): $la = learn_for_ingredient($hl['key']); ?>
-      <li><b><?= esc((string)$hl['name']) ?></b><?php if (!empty($hl['why'])): ?><span><?= esc((string)$hl['why']) ?></span><?php endif; ?><?php if ($la): ?><a class="sd-link" href="<?= esc(learn_url($la['slug'])) ?>">The research <span aria-hidden="true">&rsaquo;</span></a><?php endif; ?></li>
-      <?php endforeach; ?>
-    </ul>
-    <div class="mk-acts"><?php if ($cfUrl !== ''): ?><a class="btn" href="<?= esc($cfUrl) ?>">Shop CellifeIQ</a><?php endif; ?><?php if ($cfStudies): ?><a class="sd-link" href="#studies">The human studies on these ingredients <span aria-hidden="true">&rarr;</span></a><?php endif; ?><a class="sd-link" href="/m/learn.php?topic=cellifeiq-story">The CellifeIQ story <span aria-hidden="true">&rarr;</span></a></div>
+<!-- 7. formulation and quality -->
+<section class="sci-quality" aria-labelledby="sci-q-h"><div class="wrap sci-quality-in">
+  <div>
+    <p class="eyebrow">Formulation and quality</p>
+    <h2 id="sci-q-h">Made to a standard you can read on the label.</h2>
+  </div>
+  <div>
+    <p>Every Upward formula is third-party lab tested, made to GMP standards, Non-GMO and formulated in the USA.<?php if ($sealBottles && $sealSet): ?> <?= esc($listOf($sealBottles)) ?> carry the full set of seals on the label: <?= esc($listOf($sealSet)) ?>.<?php endif; ?></p>
+    <p>Branded ingredients, from the companies behind them: Opitac® from Mitsubishi Corporation Life Sciences, Emothion® from Gnosis by Lesaffre, TetraSOD® from Fitoplancton Marino and LactoSpore® from Sabinsa.</p>
+    <?php if ($reports): ?><a class="sd-link" href="/m/quality.php">Independent batch reports <span aria-hidden="true">&rarr;</span></a><?php endif; ?>
   </div>
 </div></section>
-<?php endif; ?>
-
-<!-- 6. the proof, at a glance -->
 <section class="sci-badges" aria-label="Upward at a glance"><div class="wrap"><ul>
-  <?php
-  $badges = ['Clinically studied ingredients', 'Made in cGMP facilities', 'Formulated in the USA'];   /* the seal printed on all nine labels */
-  if ($reports) $badges[] = 'Independent batch reports';
-  if ($nums['orders'] >= 100) $badges[] = number_format((int)$nums['orders']).'+ orders';
-  if ($nums['customers'] >= 100 && $nums['repeat_rate'] >= 20) $badges[] = (int)$nums['repeat_rate'].'% of customers order again';
-  if ($guarantee > 0) $badges[] = (int)$guarantee.'-day money-back guarantee';
-  foreach (array_slice($badges, 0, 6) as $b): ?>
-  <li><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span><?= esc($b) ?></span></li>
+  <?php foreach (array_slice($badges, 0, 8) as $bd): ?>
+  <li><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span><?= esc($bd) ?></span></li>
   <?php endforeach; ?>
 </ul></div></section>
 
-  <!-- 7. the ingredients people are asking about: moved here from the home page (owner-approved 2026-10-21) -->
+<!-- 8. how Upward compares -->
+<section class="sci-compare" aria-labelledby="sci-cmp-h"><div class="wrap">
+  <div class="sci-head"><p class="eyebrow">Side by side</p><h2 id="sci-cmp-h">How Upward compares</h2></div>
+  <table class="sci-cmp">
+    <thead><tr><th scope="col"><span class="sr-only">What to look for</span></th><th scope="col">Upward</th><th scope="col">A typical supplement</th></tr></thead>
+    <tbody>
+      <?php foreach ($compare as [$cmpK, $cmpUs, $cmpThem]): ?>
+      <tr><th scope="row"><?= esc($cmpK) ?></th><td data-k="Upward"><?= esc($cmpUs) ?></td><td data-k="A typical supplement"><?= esc($cmpThem) ?></td></tr>
+      <?php endforeach; ?>
+    </tbody>
+  </table>
+</div></section>
+
+  <!-- 9. the ingredients people are asking about: moved here from the home page (owner-approved 2026-10-21) -->
   <?php if ($buzz): ?>
   <section class="sd-band sd-light band-ask" aria-labelledby="buzz-h">
     <div class="wrap">
       <div class="sd-head2"><div><p class="eyebrow">On the label. On the record.</p><h2 id="buzz-h">The ingredients people are asking about.</h2></div><div class="sd-head2-r"><p>Nattokinase, NMN, glutathione, dihydroberberine: the names you keep hearing are in these bottles, named on the panel, each with its own article on the research.</p><a class="sd-link" href="/m/ingredients.php">The full ingredient guide <span aria-hidden="true">&rarr;</span></a></div></div>
       <div class="ask-grid">
-        <?php foreach (array_slice($buzz, 0, 6) as $b): $la = learn_for_ingredient($b['key']); ?>
-        <a class="ask-card" href="<?= esc($la ? learn_url($la['slug']) : '/m/ingredients.php#ing-'.$b['key']) ?>">
-          <?= ingredient_card_picture_html($b['key'], $b['name'], 'ask-pic') ?>
-          <b><?= esc($b['name']) ?></b>
-          <p><?= esc($b['why']) ?></p>
-          <small>In <?= esc(implode(', ', array_map(static fn($x) => $x['name'], $b['in']))) ?></small>
+        <?php foreach (array_slice($buzz, 0, 6) as $bz): $la = learn_for_ingredient($bz['key']); ?>
+        <a class="ask-card" href="<?= esc($la ? learn_url($la['slug']) : '/m/ingredients.php#ing-'.$bz['key']) ?>">
+          <?= ingredient_card_picture_html($bz['key'], $bz['name'], 'ask-pic') ?>
+          <b><?= esc($bz['name']) ?></b>
+          <p><?= esc($bz['why']) ?></p>
+          <small>In <?= esc(implode(', ', array_map(static fn($x) => $x['name'], $bz['in']))) ?></small>
         </a>
         <?php endforeach; ?>
       </div>
@@ -267,65 +441,51 @@ require_once __DIR__.'/inc/header.php';
   </section>
   <?php endif; ?>
 
-<?php /* 8. the people behind the formulas, as a group (their story is on the Story page) */ ?>
+<?php /* 10. the people behind the formulas, as a group (their story is on the Story page) */ ?>
 <section class="sci-person" aria-labelledby="sci-person-h"><div class="wrap sci-person-in">
-  <div>
-    <p class="eyebrow">Who formulates Upward</p>
-    <h2 id="sci-person-h">Formulated by our founders and scientists.</h2>
-    <p>Our founders spent years in the wellness industry before they built their own line. Every Upward formula is developed with our scientists and product team, around ingredients studied in people.</p>
-    <a class="sd-link" href="/m/story.php#founders">The people behind Upward <span aria-hidden="true">&rarr;</span></a>
-  </div>
-</div></section>
-
-<?php /* 9. six questions to ask of any supplement, answered for ours */ ?>
-<section class="sci-ask" aria-labelledby="sci-ask-h"><div class="wrap">
-  <div class="band-head"><p class="eyebrow">Check us</p><h2 id="sci-ask-h">Six questions to ask of any supplement. Ask them of ours first.</h2></div>
-  <ol class="sci-ask-list">
-    <li><b>Can I read the label before I pay?</b><span>Yes. <?= $labels ? 'All '.count($labels).' Supplement Facts panels are <a href="#labels">on this page</a> and on each product page' : 'The Supplement Facts panel is on every product page' ?>, with every ingredient named, blends included.</span></li>
-    <li><b>Does it do one clear job?</b><span>Yes. Each Upward bottle is built for one goal, from healthy circulation to steady blood sugar and cellular energy.&dagger; <?php if ($systems): ?><a href="#systems">See what each one is for</a>, or <a href="/m/quiz.php">take the quiz</a>.<?php else: ?><a href="/m/quiz.php">Take the quiz</a> to find yours.<?php endif; ?></span></li>
-    <li><b>Have the ingredients been studied in people?</b><span>Yes, ingredient by ingredient. <?= $studyCount > 0 ? 'The human studies are <a href="#research">named and linked on this page</a>, and the rest of the research is in the' : 'The research is in the' ?> <a href="/m/ingredients.php">ingredient guides</a>.</span></li>
-    <li><b>Who stands behind the formula?</b><span>Our founders, after years in the wellness industry, working with our scientists and product team. <a href="/m/story.php#founders">Our story</a>.</span></li>
-    <li><b>Can I take it with my medication?</b><span>Ask your doctor first, above all if you take blood-pressure medicine, a blood thinner or aspirin. The cautions are printed on every label and shown on every product page.</span></li>
-    <li><b>What if it is not for me?</b><span><?= $guarantee > 0 ? 'Every bottle carries the '.(int)$guarantee.'-day money-back guarantee. If it is not right for you, tell us and we refund the product.' : 'Tell us, and we will make it right.' ?><?php if (function_exists('challenges_enabled') && challenges_enabled()): ?> Join the <a href="/m/challenge.php">free 30-day challenge</a> and keep your own record, day by day.<?php endif; ?></span></li>
-  </ol>
-</div></section>
-
-<?php /* 10. every label, one click away: open the wall, then select one to read it large */ ?>
-<?php if ($labels): ?>
-<section class="sci-labels" id="labels" aria-labelledby="sci-labels-h"><div class="wrap">
-  <div class="band-head"><p class="eyebrow">Every label</p><h2 id="sci-labels-h">Every label, one click away.</h2><p class="sci-note">All <?= count($labels) ?> Supplement Facts panels, as printed. Select one to read it full size.</p></div>
-  <details class="sci-label-all">
-    <summary>Show all <?= count($labels) ?> labels</summary>
-    <div class="sci-label-grid">
-      <?php foreach ($labels as $lb): ?>
-      <figure class="sci-label"><img src="<?= esc($lb['img']) ?>" alt="Supplement Facts panel for <?= esc($lb['name']) ?>" width="1200" height="1200" loading="lazy"><figcaption><?php if ($lb['url'] !== ''): ?><a href="<?= esc($lb['url']) ?>"><b><?= esc($lb['name']) ?></b></a><?php else: ?><b><?= esc($lb['name']) ?></b><?php endif; ?><span><?= esc($lb['line']) ?>&dagger;</span><small>Enlarge to read</small></figcaption></figure>
-      <?php endforeach; ?>
-    </div>
-  </details>
-  <script>/* a link to #labels opens the labels; a plain visit keeps them folded */(function(){var d=document.querySelector('.sci-label-all');function o(){if(d&&location.hash==='#labels')d.open=true;}o();addEventListener('hashchange',o);})();</script>
-</div></section>
-<?php endif; ?>
-
-<!-- 11. questions -->
-<section class="std-sec sci-faq" aria-labelledby="sci-faq-h"><div class="wrap sci-faq-in">
-  <div><p class="eyebrow">Questions</p><h2 id="sci-faq-h">About the science</h2></div>
-  <div class="sci-faq-list">
-    <details><summary>What does "clinically studied ingredient" mean?</summary><p>The ingredient itself has been tested in human clinical research: a study with participants, a set amount and measured results, like the studies above. Upward formulas are built around these ingredients, and the Supplement Facts panel is on every product page so you can set it beside the research.</p></details>
-    <details><summary>Where can I read the studies?</summary><p>Each study above links to its published record. The ingredients that lead our formulas each have a guide, with the research summarized and referenced, in the <a href="/m/ingredients.php">ingredient guide</a>.</p></details>
-    <details><summary>How is every bottle made?</summary><p>In cGMP facilities. Every ingredient is named on the label, and the Supplement Facts panel is on the product page before you buy. <a href="/m/story.php#made">How a bottle gets made</a> walks through each step, and independent batch reports go on the <a href="/m/quality.php">Quality page</a> as each is released.</p></details>
-    <?php if ($cvEv && !empty($cvEv['caution'])): ?><details><summary>Can I take CardioFlow with my medication?</summary><p><?= esc((string)$cvEv['caution']) ?></p></details><?php endif; ?>
-  </div>
+  <p class="eyebrow">Who formulates Upward</p>
+  <h2 id="sci-person-h">Formulated by our founders and scientists.</h2>
+  <p>Every Upward formula is developed by our founders, scientists and product team. We start from the published research, choose the form it studied, and build each bottle for one job.</p>
+  <a class="sd-link" href="/m/story.php#founders">The people behind Upward <span aria-hidden="true">&rarr;</span></a>
 </div></section>
 
 <?php if ($advisors): ?>
-<section class="std-sec" style="padding-top:0"><div class="wrap">
-  <div class="band-head"><p class="eyebrow">Who checks our work</p><h2><?= esc($advisors['title']) ?></h2></div>
+<section class="std-sec sci-advisors"><div class="wrap">
+  <div class="sci-head"><p class="eyebrow">Who checks our work</p><h2><?= esc($advisors['title']) ?></h2></div>
   <div class="legal-body" style="max-width:760px"><?= $advisors['body_html'] /* sanitised on save */ ?></div>
 </div></section>
 <?= content_body_css() ?>
 <?php endif; ?>
 
-<!-- 12. the shop button -->
+<?php /* 11. every label, one click away: the Supplement Facts panels as printed */ ?>
+<?php if ($labels): ?>
+<section class="sci-labels" id="labels" aria-labelledby="sci-labels-h"><div class="wrap">
+  <div class="sci-head"><p class="eyebrow">Every label</p><h2 id="sci-labels-h">Every label, one click away.</h2><p class="sci-note">All <?= count($labels) ?> Supplement Facts panels, as printed.</p></div>
+  <details class="sci-label-all">
+    <summary>Show all <?= count($labels) ?> labels</summary>
+    <div class="sci-label-grid">
+      <?php foreach ($labels as $lb): $lf = supplement_facts($lb['sku']); if (!$lf) continue; ?>
+      <figure class="sci-label"><figcaption><?php if ($lb['url'] !== ''): ?><a href="<?= esc($lb['url']) ?>"><b><?= esc($lb['name']) ?></b></a><?php else: ?><b><?= esc($lb['name']) ?></b><?php endif; ?><span><?= esc($lb['line']) ?>&dagger;</span></figcaption><?= facts_panel_html($lf, 'sf-'.$lb['slug']) ?></figure>
+      <?php endforeach; ?>
+    </div>
+  </details>
+</div></section>
+<?php endif; ?>
+
+<!-- 12. questions -->
+<section class="std-sec sci-faq" aria-labelledby="sci-faq-h"><div class="wrap sci-faq-in">
+  <div><p class="eyebrow">Questions</p><h2 id="sci-faq-h">About the science</h2></div>
+  <div class="sci-faq-list">
+    <details><summary>What does "clinically studied ingredient" mean?</summary><p>An ingredient tested in published human research: a trial with participants, a set amount, a set length and measured results. Every study on this page links to its PubMed record, and the <a href="/m/ingredients.php">ingredient guides</a> go deeper on each one.</p></details>
+    <details><summary>Why do the forms on your labels matter?</summary><p>Form decides what your body absorbs and uses. In a crossover trial, 100 mg of dihydroberberine put more berberine into the blood than 500 mg of plain berberine. Emothion® carries glutathione through digestion under a protective acetyl group, and Opitac® supplies the reduced form cells use directly. That is why our labels name forms and standardizations.</p></details>
+    <details><summary>How do CellifeIQ's ingredients work together?</summary><p>TetraSOD® SOD meets superoxide first and turns it into hydrogen peroxide. Glutathione from Opitac® and Emothion® helps clear that peroxide. NAC supplies the cysteine cells need to make more glutathione, and NMN feeds NAD+, the parent of the NADPH that keeps glutathione active. Each ingredient supports the next step.<sup>&dagger;</sup></p></details>
+    <details><summary>When will I feel something?</summary><p>The studies on our ingredients measured changes from the first hours with nattokinase, through the first week with NAC, to six months with glutathione. Take your formula as the label directs, and give a daily formula a month.<?= $guarantee > 0 ? ' Every bottle carries our '.(int)$guarantee.'-day money-back guarantee.' : '' ?></p></details>
+    <details><summary>Can I take these with my medication?</summary><p>Ask your doctor first, above all if you take blood-pressure medicine, a blood thinner, an antiplatelet medicine or aspirin, or have surgery planned. Each bottle's cautions are printed on the label and shown on its product page.</p></details>
+    <details><summary>How is every bottle made?</summary><p>To GMP standards and third-party lab tested, with every ingredient named on the Supplement Facts panel, which is on each product page before you buy. <a href="/m/story.php#made">How a bottle gets made</a> walks through each step, and independent batch reports go on the <a href="/m/quality.php">Quality page</a> as each is released.</p></details>
+  </div>
+</div></section>
+
+<!-- 13. the shop button -->
 <section class="sci-dark sci-cta"><div class="wrap">
   <h2>One job per bottle. Find yours.</h2>
   <p>Answer a few questions and we match you to the formula built for your goal.</p>
@@ -333,132 +493,7 @@ require_once __DIR__.'/inc/header.php';
 </div></section>
 
 <section class="sci-foot-wrap"><div class="wrap">
-  <p class="sci-foot"><?= $cvEv ? esc((string)$cvEv['footnote']).' '.esc((string)$cvEv['caution']).' ' : '' ?>&dagger;These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</p>
+  <p class="sci-foot">Opitac® is a trademark of Mitsubishi Corporation Life Sciences. Emothion® is a trademark of Gnosis by Lesaffre. TetraSOD® is a trademark of Fitoplancton Marino. LactoSpore® is a registered trademark of Sabinsa Corporation.</p>
 </div></section>
-<style>
-.sci-lead b{color:#fff;font-weight:600}
-.sci-nums{list-style:none;margin:40px auto 0;padding:26px 0 0;border-top:1px solid rgba(255,255,255,.22);display:flex;flex-wrap:wrap;justify-content:center;gap:14px 44px;max-width:1040px}
-.sci-nums li{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:120px}
-.sci-nums b{font-family:var(--font-display);font-size:clamp(2rem,3.6vw,2.8rem);line-height:1;color:#fff;font-weight:600;letter-spacing:-.02em}
-.sci-nums span{font-size:.9rem;color:#e6dcc8;line-height:1.3;max-width:16ch;text-align:center}
-.sci-labels{padding:72px 0 0}
-.sci-label-all{margin-top:22px}
-.sci-label-all summary{display:inline-flex;align-items:center;gap:10px;cursor:pointer;list-style:none;font-weight:600;border:1px solid var(--ink);border-radius:999px;padding:10px 22px;color:var(--ink)}
-.sci-label-all summary::-webkit-details-marker{display:none}
-.sci-label-all summary::after{content:"+";font-size:1.1rem;line-height:1}
-.sci-label-all[open] summary::after{content:"\2212"}
-.sci-label-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:28px}
-.sci-label{margin:0;background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px}
-.sci-label img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:contain;background:#fff;border-radius:10px;cursor:zoom-in}
-.sci-label figcaption{display:grid;gap:2px}.sci-label figcaption a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-.sci-label figcaption span{color:var(--muted);font-size:.88rem;line-height:1.35}
-.sci-label figcaption small{color:var(--gold-d);font-size:.78rem;font-weight:600;letter-spacing:.02em;margin-top:2px}
-.sci-ask{padding:72px 0;background:var(--tile)}
-.sci-ask-list{list-style:none;counter-reset:q;margin:28px 0 0;padding:0;display:grid;gap:0;max-width:900px}
-.sci-ask-list li{counter-increment:q;display:grid;grid-template-columns:44px minmax(0,5fr) minmax(0,7fr);gap:6px 22px;align-items:start;padding:20px 0;border-top:1px solid rgba(28,26,22,.15)}
-.sci-ask-list li:last-child{border-bottom:1px solid rgba(28,26,22,.15)}
-.sci-ask-list li::before{content:counter(q);display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--ink);color:#fff;font-weight:700;font-size:.95rem}
-.sci-ask-list b{font-size:1.12rem;line-height:1.35}.sci-ask-list span{color:var(--ink);line-height:1.6}.sci-ask-list a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-@media(max-width:900px){.sci-label-grid{grid-template-columns:1fr 1fr}.sci-ask-list li{grid-template-columns:44px minmax(0,1fr)}.sci-ask-list span{grid-column:2}}
-@media(max-width:520px){.sci-label-grid{grid-template-columns:1fr 1fr;gap:10px}.sci-label{padding:10px;border-radius:14px;gap:8px}.sci-label figcaption span{font-size:.8rem}.sci-ask{padding:48px 0}.sci-labels{padding:48px 0 0}.sci-nums{gap:14px 26px}}
-.sci-method{margin-top:44px;padding-top:36px;border-top:1px solid var(--line)}
-.sci-method h3{font-size:1.5rem;margin:0 0 20px}
-.sci-method ol{list-style:none;counter-reset:m;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
-.sci-method li{counter-increment:m;display:grid;gap:6px;align-content:start}
-.sci-method li::before{content:counter(m);display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--ink);color:#fff;font-weight:700;font-size:.95rem;margin-bottom:6px}
-.sci-method b{font-size:1.1rem}.sci-method span{color:var(--muted);line-height:1.55}
-.sci-systems{padding:72px 0;background:var(--tile)}
-.sci-sys-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px;margin-top:28px}
-.sci-sys{grid-column:span 2}.sci-sys:nth-child(4),.sci-sys:nth-child(5){grid-column:span 3}
-.sci-sys{background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:8px}
-.sci-sys h3{font-size:1.25rem;margin:0;line-height:1.2}
-.sci-sys-line{color:var(--muted);line-height:1.55;margin:0 0 6px}
-.sci-sys ul{list-style:none;margin:auto 0 0;padding:0;display:grid;gap:12px}
-.sci-sys li{display:grid;gap:2px;border-top:1px solid var(--line);padding-top:12px}
-.sci-sys li a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-.sci-sys li span{line-height:1.45}.sci-sys li small{color:var(--muted);font-size:.85rem;line-height:1.4}
-.sci-sub{font-size:1.35rem;line-height:1.25;margin:40px 0 0;scroll-margin-top:96px}
-.sci-chart-unit{margin:-4px 0 12px;font-size:.85rem;line-height:1.45;color:var(--muted)}
-.sci-lib{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;border-bottom:1px solid var(--line)}
-.sci-lib li{padding:18px 0;border-top:1px solid var(--line)}
-.sci-lib li p{margin:0 0 6px;color:var(--muted);font-size:.95rem;line-height:1.5}.sci-lib li p b{color:var(--ink);font-weight:600}
-@media(max-width:800px){.sci-lib{grid-template-columns:1fr}}
-.sci-match{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:16px 0 8px}
-.sci-match-card{border:1px solid var(--line);border-radius:20px;padding:26px;background:#fff}
-.sci-match-facts{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px;color:var(--ink);line-height:1.45}
-.sci-match-facts li{border-top:1px solid var(--line);padding-top:8px}
-.sci-person{padding:72px 0}
-.sci-person-in{max-width:880px}
-.sci-person h2{font-size:clamp(1.8rem,3.4vw,2.6rem);line-height:1.12;margin:8px 0 14px}
-.sci-person p{font-size:1.1rem;line-height:1.6;max-width:62ch;margin:0 0 14px}
-@media(max-width:980px){.sci-method ol{grid-template-columns:1fr 1fr}.sci-sys-grid{grid-template-columns:1fr 1fr}.sci-sys:not(#_){grid-column:auto}.sci-sys:last-child:not(#_){grid-column:1/-1}}
-@media(max-width:640px){.sci-sys:last-child:not(#_){grid-column:auto}.sci-method ol,.sci-sys-grid,.sci-match{grid-template-columns:1fr}.sci-systems,.sci-person{padding:48px 0}}
-.std-sec{padding:72px 0}
-/* the dark bands: the site sets every h1/h2 to the brand brown with :not(#_), so these carry the same weight */
-.sci-dark:not(#_){background-color:var(--brand);color:var(--band-ink)}
-.sci-dark h1:not(#_),.sci-dark h2:not(#_){color:#fff}
-.sci-dark .eyebrow:not(#_){color:var(--gold)}
-.sci-hero{position:relative;overflow:hidden;padding:88px 0 96px;text-align:center}
-.sci-hero.has-photo:not(#_){background:var(--brand) var(--sci-photo) center/cover no-repeat}
-.sci-hero.has-photo::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(28,20,6,.78),rgba(28,20,6,.62))}
-.sci-hero .wrap{position:relative;z-index:1}
-.sci-hero .crumb{margin-bottom:22px;color:#cbbfa6;font-size:.9rem}.sci-hero .crumb a{color:#f3ebdc}
-.sci-hero h1{font-size:clamp(2.4rem,6vw,4.4rem);line-height:1.04;letter-spacing:-.02em;margin:8px auto 18px;color:#fff;text-wrap:balance;max-width:18ch}
-.sci-lead{max-width:56ch;margin:0 auto 28px;font-size:1.2rem;line-height:1.55;color:#e6dcc8}
-.sci-hero .mk-acts,.sci-cta .mk-acts{justify-content:center;align-items:center}
-.sci-hero-link{color:#f3ebdc;font-weight:600;text-decoration:underline;text-underline-offset:4px}.sci-hero-link:hover{color:var(--gold)}
-.sci-intro{padding:80px 0 64px}
-.sci-intro-in{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start}
-.sci-intro h2{font-size:clamp(2rem,4vw,3rem);line-height:1.08;margin:0;text-wrap:balance}
-.sci-intro p{font-size:1.15rem;line-height:1.65;color:var(--ink);margin:0 0 14px;max-width:58ch}
-.sci-flag{background:var(--tile);padding:80px 0}
-.sci-flag-in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:56px;align-items:center}
-.sci-flag-pic{margin:0;border-radius:24px;overflow:hidden;background:#fff}.sci-flag-pic img{display:block;width:100%;height:auto}
-.sci-flag-copy h2{font-size:clamp(1.8rem,3.4vw,2.6rem);line-height:1.12;margin:8px 0 18px;text-wrap:balance}
-.sci-flag-copy>p{font-size:1.08rem;line-height:1.65;margin:0 0 14px;max-width:62ch}
-.sci-flag-ings{list-style:none;margin:22px 0 20px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:18px 28px}
-.sci-flag-ings li{display:grid;gap:4px;border-top:1px solid rgba(28,26,22,.15);padding-top:12px}
-.sci-flag-ings b{font-size:1.02rem}.sci-flag-ings span{color:var(--muted);font-size:.95rem;line-height:1.5}
-.sci-badges{background:var(--ink);color:#f3ebdc;padding:28px 0}
-.sci-badges ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:18px}
-.sci-badges li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;font-weight:600;font-size:.98rem;line-height:1.3}
-.sci-badges svg{color:var(--gold)}
-.sci-note{max-width:62ch;color:var(--muted);font-size:1.1rem;line-height:1.55}
-.sci-charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:28px}
-.sci-chart{border:1px solid var(--line);border-radius:20px;padding:26px;background:#fff;display:flex;flex-direction:column}
-.sci-chart-ing{font-family:var(--mono);font-size:.78rem;letter-spacing:.07em;text-transform:uppercase;color:var(--gold-d);margin:0 0 6px}
-.sci-chart-big{font-family:var(--font-display);font-size:clamp(2.8rem,5vw,4rem);line-height:1;margin:4px 0 10px;color:var(--ink);font-weight:600;letter-spacing:-.02em}
-.sci-chart-big sup{font-size:.35em;vertical-align:super;font-weight:400}
-.sci-chart-say{font-size:1.08rem;line-height:1.45;margin:0 0 12px}
-.sci-chart-match{align-self:flex-start;background:var(--tile);border-radius:999px;padding:5px 12px;font-size:.85rem;font-weight:600;margin:0 0 12px}
-.sci-bars{display:grid;gap:12px;margin:auto 0 0;padding-top:10px}
-.sci-bar{display:grid;grid-template-columns:1fr auto;gap:5px 12px;align-items:center}
-.sci-bar-l{grid-column:1/-1;font-size:.88rem;color:var(--muted)}
-.sci-bar-t{height:14px;border-radius:999px;background:#f1ece2;overflow:hidden}
-.sci-bar-t i{display:block;height:100%;border-radius:999px;background:#a8a092}
-.sci-bar.is-lead .sci-bar-t i{background:var(--gold-d)}
-.sci-bar b{font-variant-numeric:tabular-nums;font-size:.95rem;min-width:4.5ch;text-align:right}
-.sci-chart-cap{margin:14px 0 0;font-size:.85rem;line-height:1.45;color:var(--muted)}
-.sci-ev-foot{margin:18px 0 0;font-size:.82rem;line-height:1.55;color:var(--muted);max-width:110ch}
-.sci-all{margin-top:22px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 0}
-.sci-all summary{cursor:pointer;font-weight:600}
-.sci-all ol{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
-.sci-all li{padding:18px 0;border-top:1px solid var(--line)}
-.sci-all h3{font-size:1.08rem;line-height:1.35;margin:0 0 8px}
-.sci-all li p{margin:0 0 6px;color:var(--muted);font-size:.93rem;line-height:1.5}.sci-all li p b{color:var(--ink);font-weight:600}
-.ev-cite{font-size:.85rem}.ev-cite a{color:var(--ink);text-decoration:underline}
-.sci-faq-in{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:48px}
-.sci-faq h2{font-size:clamp(1.8rem,3.2vw,2.4rem);margin:6px 0 0}
-.sci-faq-list details{border-top:1px solid var(--line);padding:18px 0}.sci-faq-list details:last-child{border-bottom:1px solid var(--line)}
-.sci-faq-list summary{cursor:pointer;font-weight:600;font-size:1.08rem}
-.sci-faq-list p{margin:12px 0 0;color:var(--muted);line-height:1.6;max-width:66ch}.sci-faq-list a{color:var(--ink);text-decoration:underline}
-.sci-cta{padding:72px 0;text-align:center}
-.sci-cta h2{font-size:clamp(2rem,4vw,3rem);margin:0 0 12px;text-wrap:balance}
-.sci-cta p{color:#e6dcc8;font-size:1.12rem;margin:0 auto 24px;max-width:52ch}
-.sci-foot-wrap{padding:28px 0 40px}
-.sci-foot{margin:0;color:var(--muted);font-size:.82rem;line-height:1.55;max-width:110ch}
-@media(max-width:1000px){.sci-badges ul{grid-template-columns:repeat(3,1fr)}.sci-charts{grid-template-columns:1fr}.sci-chart{max-width:640px}}
-@media(max-width:800px){.sci-intro-in,.sci-flag-in,.sci-faq-in{grid-template-columns:1fr;gap:28px}.sci-flag-pic{max-width:420px}.sci-all ol{grid-template-columns:1fr}.sci-hero{padding:64px 0 72px}}
-@media(max-width:520px){.sci-badges ul{grid-template-columns:1fr 1fr}.sci-flag-ings{grid-template-columns:1fr}}
-</style>
+<script>/* a link to a study, or to #labels, opens what holds it; a plain visit keeps the extra studies and the labels folded */(function(){function o(){var h=location.hash.slice(1);if(!h)return;var t=document.getElementById(h);if(!t)return;var opened=false;for(var p=t.parentElement;p;p=p.parentElement){if(p.tagName==='DETAILS'&&!p.open){p.open=true;opened=true;}}var d=t.querySelector&&t.querySelector('details.sci-label-all');if(d&&!d.open){d.open=true;}if(opened&&t.scrollIntoView)t.scrollIntoView();}o();addEventListener('hashchange',o);})();</script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

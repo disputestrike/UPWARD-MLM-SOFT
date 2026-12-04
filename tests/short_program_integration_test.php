@@ -80,7 +80,7 @@ function sp_page(int $id, string $script = 'product.php'): string { global $runn
 function sp_between(string $html, string $from, string $to): string { $a = strpos($html, $from); if ($a === false) return ''; $b = strpos($html, $to, $a + strlen($from)); return $b === false ? substr($html, $a) : substr($html, $a, $b - $a); }
 
 $page = sp_page(SP_CLEANSE);
-$buy = sp_between($page, '<h1>SPTEST Cleanse</h1>', 'id="details"');
+$buy = sp_between($page, '<h1>SPTEST Cleanse</h1>', '</div></section>');   /* the buy column: the hero ends at its section (the story, comparison and facts follow) */
 $howto = sp_between($page, 'class="pd-howto"', '</section>');
 sp_check('the short-program page renders', $buy !== '' && $howto !== '' && strpos($page, 'Fatal error') === false && strpos($page, 'Warning:') === false, substr($page, 0, 300));
 sp_check('its buy box states the program where a daily bottle states its price per day', strpos($buy, 'A program of up to 7 days') !== false && strpos($buy, 'then at least 6 to 8 weeks before repeating') !== false && strpos($buy, ' a day') === false);
@@ -92,21 +92,21 @@ sp_check('one-time purchase is its only choice: no Smartship option, button or p
 sp_check('the guarantee is worded as a guarantee, not as thirty days of use', strpos($buy, 'class="pd-guar"') !== false && strpos($buy, '<b>30-day money-back guarantee.</b>') !== false && strpos($page, 'Try SPTEST Cleanse for') === false);
 sp_check('its steps are the label\'s: the dose, stop after 7 days, wait 6 to 8 weeks', strpos($howto, 'A short program: no more than 7 days at a time.') !== false && strpos($howto, '1. Take 1 to 2 capsules at bedtime with 8 ounces of water') !== false
     && strpos($howto, '2. Stop after 7 days') !== false && strpos($howto, '3. Wait 6 to 8 weeks before repeating') !== false && strpos($howto, 'Take for no more than 7 days continuously') !== false);
-sp_check('no daily-routine or thirty-day step is left on it', strpos($page, 'Thirty days') === false && strpos($page, 'Give it 30 days') === false && strpos($page, 'Give it thirty days') === false && strpos($page, 'Same time every day') === false && strpos($page, 'pd-expect') === false && strpos($page, '2 capsules daily with food') === false);
+sp_check('no daily-routine or thirty-day step is left on it', strpos($page, 'Thirty days') === false && strpos($page, 'Give it 30 days') === false && strpos($page, 'Give it thirty days') === false && strpos($page, 'Same time every day') === false && strpos($page, 'class="expect-steps"') === false && strpos($page, '2 capsules daily with food') === false);
 sp_check('the label\'s schedule is given once, in its own section, and "Good to know" no longer repeats it', strpos($page, 'A short program: no more than') !== false && strpos($page, 'Good to know') === false);
 sp_check('the sticky bar carries no "a day"', strpos(sp_between($page, 'id="pdSticky"', '</div>'), ' a day') === false && strpos(sp_between($page, 'id="pdSticky"', '</div>'), 'SPTEST Cleanse') !== false);
 
 $dailyPage = sp_page(SP_DAILY);
-$dailyBuy = sp_between($dailyPage, '<h1>SPTEST Daily</h1>', 'id="details"');
+$dailyBuy = sp_between($dailyPage, '<h1>SPTEST Daily</h1>', '</div></section>');
 sp_check('a daily bottle keeps its page: per-day price, Smartship first, the thirty-day steps', strpos($dailyBuy, '$1.00 a day') !== false && strpos($dailyBuy, 'Smartship, every '.smartship_interval_days().' days') !== false && strpos($dailyBuy, 'name="sub" value="1" checked') !== false
-    && strpos($dailyBuy, 'Start my Smartship') !== false && strpos($dailyBuy, 'class="pd-guar"') !== false && strpos($dailyBuy, '<b>30-day money-back guarantee.</b>') !== false && strpos($dailyPage, 'Three steps. Thirty days.') === false && strpos($dailyPage, 'Give it thirty days.') !== false
+    && strpos($dailyBuy, 'Start my Smartship') !== false && strpos($dailyBuy, 'class="pd-guar"') !== false && strpos($dailyBuy, '<b>30-day money-back guarantee.</b>') !== false && strpos($dailyPage, 'Three steps. Thirty days.') === false && strpos($dailyPage, 'Your first thirty days, step by step.') !== false
     && strpos($dailyPage, '<tr><td>Every ingredient with its amount</td><td class="y">Printed, line by line</td>') !== false && strpos($dailyPage, 'Smartship: skip, pause or cancel in one tap') !== false);
 sp_check('a daily bottle keeps its supply ladder and the strip under it', strpos($dailyBuy, 'Choose your supply') !== false && strpos($dailyBuy, 'Most chosen') === false && strpos($dailyBuy, 'Best value') !== false && strpos($dailyBuy, '<span class="days">30 days</span>') !== false
     && strpos($dailyPage, 'Build a routine') !== false && strpos($dailyPage, 'Bottles that go with this one') !== false);
 
 $flagPage = sp_page(SP_FLAGSHIP);
 $cards = sp_between($flagPage, 'aria-label="Ingredient highlights"', 'class="pd-facts-grid"');
-sp_check('the flagship page: no highlight card shows 465 mg (a blend total) as glutathione\'s amount', $cards !== '' && strpos($cards, '<span class="hl-amt">') === false && strpos($cards, 'Glutathione (L- and S-acetyl)</b></div><span class="hl-amt hl-in" style="white-space:normal">In the 465 mg Tri-Glutathione Antioxidant Blend</span>') !== false);
+sp_check('the flagship page: no highlight card shows 465 mg (a blend total) as glutathione\'s amount', $cards !== '' && strpos($cards, '<span class="hl-amt">') === false && strpos($cards, 'Glutathione (Opitac® + Emothion®)</b></div><span class="hl-amt hl-in" style="white-space:normal">In the 465 mg Tri-Glutathione Antioxidant Blend</span>') !== false);
 sp_check('the flagship page: the comparison row is true of a label with blends', strpos($flagPage, '<tr><td>Every ingredient named</td><td class="y">Printed on the label, each blend with its total</td><td>Varies</td></tr>') !== false && strpos($flagPage, 'Printed, line by line') === false && strpos($flagPage, 'Every ingredient with its amount') === false);
 sp_check('a bottle with nothing to add after its lead prints no filler line about a review still to come', strpos($page.$dailyPage.$flagPage, 'label and claims review') === false && strpos($page, '<details class="pd-more"') !== false);
 /* llms.txt, the list AI tools read first: the one line for a short-program bottle carries the label's limit */
@@ -151,23 +151,24 @@ foreach ($said as $part => $text) { if ($text === '') $quizBad[] = $part.': empt
 sp_check('the quiz result for a short-program bottle is posted back as a short program, with no per-day price', ($qz['ok'] ?? null) === true && ($qz['program'] ?? null) === true && (int)($qz['primary']['id'] ?? 0) === SP_CLEANSE && (string)($qz['primary']['per_day'] ?? 'x') === '', substr((string)$qz['raw'], 0, 300));
 sp_check('no line of it sells a thirty-day routine: not the echo, the reason, the pair line or the answer', !$quizBad, implode(' | ', $quizBad));
 sp_check('the echo and the reason give the label\'s schedule instead', $said['echo'] === 'You told us bloating and sluggish digestion. One bottle is built for that, as a short program. '.$rule
-    && substr($said['why'], -strlen($rule)) === $rule && strpos($said['why'], 'is the one bottle built for bloating and sluggish digestion. On the label: Cascara sagrada 35 mg, Psyllium husk 200 mg, Fennel seed 380 mg.') !== false, json_encode($said));
+    && substr($said['why'], -strlen($rule)) === $rule && strpos($said['why'], 'is the one bottle built for bloating and sluggish digestion. On the label: Psyllium husk 200 mg, Cascara sagrada 35 mg, Fennel seed 380 mg.') !== false, json_encode($said));
 sp_check('the pair is a separate bottle, and the saving is on the order', strpos($said['pair'], ' is a separate bottle with its own label and directions. Two bottles together save') !== false && substr($said['pair'], -14) === ' on the order.', $said['pair']);
 $quizPage = (string)file_get_contents(dirname(__DIR__).'/m/quiz.php');
 sp_check('the result page titles it without "routine" and its button reads "Add to bag"', strpos($quizPage, "(d.program ? ' match' : ' routine')") !== false && strpos($quizPage, "(d.program ? 'Add to bag' : 'Add my routine to bag')") !== false && strpos($quizPage, "'program'=>!empty(\$rec['program'])") !== false);
 $qzFlag = sp_quiz(['goal' => 'cellular', 'detail' => 'week', 'outcome' => 'myself', 'tried' => 'nothing', 'objection' => 'notsure', 'start' => 'one', 'who' => 'me']);
 sp_check('the quiz card of a blend label lists each ingredient in its named blend, never with an amount of its own and never a bare "in the blend"',
-    ($qzFlag['primary']['doses'] ?? null) === [['Glutathione (L- and S-acetyl)', 'in the 465 mg Tri-Glutathione Antioxidant Blend'], ['NMN', 'in the 455 mg NAD+ StemGen Blend'], ['N-Acetyl-L-Cysteine (NAC)', 'in the 465 mg Tri-Glutathione Antioxidant Blend']]
+    ($qzFlag['primary']['doses'] ?? null) === [['Glutathione (Opitac® + Emothion®)', 'in the 465 mg Tri-Glutathione Antioxidant Blend'], ['NMN', 'in the 455 mg NAD+ StemGen Blend'], ['N-Acetyl-L-Cysteine (NAC)', 'in the 465 mg Tri-Glutathione Antioxidant Blend']]
     && strpos((string)$qzFlag['raw'], 'in the blend') === false, substr((string)$qzFlag['raw'], 0, 400));
 sp_check('its "not sure" answer does not say the label prints "the amounts the published research used"; a daily result keeps its thirty-day echo', strpos((string)($qzFlag['objection_p'] ?? ''), 'amounts the published research used') === false
-    && strpos((string)($qzFlag['objection_p'] ?? ''), 'in the 465 mg Tri-Glutathione Antioxidant Blend on its label, and the ingredient guide links to the studies.') !== false
+    && strpos((string)($qzFlag['objection_p'] ?? ''), 'Clinically studied ingredients, every one named on the label.') === 0 && strpos((string)($qzFlag['objection_p'] ?? ''), ' in the 465 mg Tri-Glutathione Antioxidant Blend') !== false
+    && strpos((string)($qzFlag['objection_p'] ?? ''), 'The ingredient guide covers each one and links the published research.') !== false
     && ($qzFlag['program'] ?? null) === false && strpos((string)($qzFlag['echo'] ?? ''), 'In 30 days you want to feel more like yourself.') !== false, (string)($qzFlag['objection_p'] ?? ''));
 @unlink($quizRunner);
 /* the same rules in this process, for the labels and pairs the fixture does not put on sale */
 $recThrive = quiz_recommend(['goal' => 'daily', 'detail' => 'skip']); $recHeart = quiz_recommend(['goal' => 'heart', 'detail' => 'stairs']);
 sp_check('a blend that is a call-out in its own right keeps its printed total (Thrive, 210 mg), and that label makes no research-amount claim either', ($recThrive['doses'][2] ?? null) === ['42-fruit & vegetable blend', '210 mg']
-    && strpos(quiz_objection_answer('notsure', $recThrive)[1], 'amounts the published research used') === false && strpos(quiz_objection_answer('notsure', $recThrive)[1], '42-fruit & vegetable blend 210 mg on its label') !== false);
-sp_check('a label with no blend keeps its answer and its reason as before', strpos(quiz_objection_answer('notsure', $recHeart)[1], 'prints Nattokinase 2,000 FU') !== false && strpos(quiz_objection_answer('notsure', $recHeart)[1], ': each ingredient is listed with its own amount, and the ingredient guide explains each one.') !== false
+    && strpos(quiz_objection_answer('notsure', $recThrive)[1], 'amounts the published research used') === false && strpos(quiz_objection_answer('notsure', $recThrive)[1], '42-fruit & vegetable blend 210 mg') !== false);
+sp_check('a label with no blend leads its answer with the science and its own printed doses, and keeps its reason as before', strpos(quiz_objection_answer('notsure', $recHeart)[1], 'CardioFlow leads with Nattokinase 2,000 FU') !== false && strpos(quiz_objection_answer('notsure', $recHeart)[1], 'Clinically studied ingredients, every one named on the label.') === 0
     && strpos($recHeart['why_primary'], 'the kind that shows up on stairs and walks') !== false && substr($recHeart['why_primary'], -32) === 'One job, every ingredient named.' && $recHeart['program'] === null);
 sp_check('two daily bottles are still paired as before', $recHeart['pair'] !== null && (int)$recHeart['pair']['product_id'] === SP_FLAGSHIP && strpos($recHeart['why_pair'], 'SPTEST Flagship is the bottle people most often take beside CardioFlow.') !== false && substr($recHeart['why_pair'], -16) === ' on every order.', (string)$recHeart['why_pair']);
 sp_sql($db, "UPDATE eshop_products SET status='0' WHERE product_id=".SP_FLAGSHIP);

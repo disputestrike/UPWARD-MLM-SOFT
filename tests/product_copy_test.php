@@ -125,6 +125,11 @@ $o = product_outcome('UPW-ONFIRE-60');
 pc('OnFire\'s outcome line is the label\'s own claims, weight loss first', $o['outcome'] === 'Supports weight loss, metabolism & energy' && in_array('Supports weight loss', supplement_facts('UPW-ONFIRE-60')['claims'], true));
 pc('OnFire\'s lead names the diet and exercise program; its goal reads Weight Loss & Metabolism in the menu',
     stripos($o['lead'], 'as part of a diet and exercise program') !== false && str_contains($lib, "'metabolism'=>'Weight Loss & Metabolism'") && !str_contains($lib, "'Metabolism & Energy'"));
+/* the search result and browser tab: the label's three claims, weight loss first; the bottle's printed front line stays in the facts */
+$pdp = (string)file_get_contents(__DIR__.'/../m/product.php');
+pc('OnFire\'s page title in search and the browser tab leads with weight loss; every other bottle keeps its label line',
+    product_outcome('UPW-ONFIRE-60')['seo'] === 'Weight Loss, Metabolism & Energy Support' && (string)(supplement_facts('UPW-ONFIRE-60')['line'] ?? '') === 'Metabolic & Energy Support'
+    && str_contains($pdp, 'product_outcome($__seoSku)[\'seo\']') && product_outcome('UPW-CELLIFEIQ-60')['seo'] === '' && product_outcome('UPW-PRIMEMAX-60')['seo'] === '');
 pc('the old OnFire lines are gone from the seeds and the quiz', !str_contains((string)file_get_contents($root.'/database/seed/outcomes.php'), 'Energy for the work ahead') && !str_contains((string)file_get_contents($root.'/m/inc/quiz_engine.php'), 'Energy for the work ahead'));
 
 /* each daily bottle's own What to expect; MaxDetox shows its label program instead */

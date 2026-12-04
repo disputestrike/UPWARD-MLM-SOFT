@@ -64,6 +64,12 @@ if ($__facts !== '' && !in_array($__facts, $gallery, true)) $gallery[] = $__fact
 $__life = product_lineup_art(product_lineup_entry($p), 'life');
 if ($__life !== '' && !in_array($__life, $gallery, true)) $gallery[] = $__life;
 $related = ($__rs = facts_sku($p)) !== '' ? related_products($__rs, 4) : products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id limit 4 ");
+if ($isPack) {   /* a pack or bundle suggests the bottles that are not already in it (Seed's bundle page suggests none of its own) */
+  $__inPack = array_map(static fn($it) => (int)$it['product_id'], $packC['items'] ?? []);
+  $related = array_values(array_filter(products(" where product_id<>".(int)$p['product_id']." and is_pack=0 and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id "),
+    static fn($r) => !in_array((int)$r['product_id'], $__inPack, true) && catalog_product_row_available($r)));
+  $related = array_slice($related, 0, 4);
+}
 $productNameLower = strtolower((string)$p['product_name']);
 $productFormat = $isPack ? (($packC['bottles'] ?? 0) > 0 ? $packC['bottles'].' bottles' : 'Pack') : ((strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : ((function_exists('facts_sku') && ($__ff = supplement_facts(facts_sku($p))) && stripos((string)($__ff['count'] ?? ''), 'tablet') !== false) ? 'Tablet format' : 'Capsule format'));
 $productCategory = trim((string)($p['category'] ?? ''));
@@ -98,6 +104,11 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?php /* the tiles under the main picture: every other product photo (tap to see it large), then the lead ingredients */
       $__tiles = [];
       foreach (array_slice($gallery, 1, 4) as $__gi => $__gu) $__tiles[] = ['photo' => $__gu, 'cap' => '', 'alt' => $p['product_name'].', photo '.($__gi + 2), 'tap' => true];
+      if ($isPack && $packC && $packC['items']) {   /* a pack shows its bottles: the bundle's photo of the real bottles first (the hero's picture), then each bottle */
+        $__scene = ['UPW-BUNDLE-CHRISTMAS' => 'xmas-trio'][(string)($p['sku'] ?? '')] ?? '';
+        if ($__scene !== '' && is_file(__DIR__.'/assets/products/'.$__scene.'.webp')) $__tiles[] = ['photo' => '/m/assets/products/'.$__scene.'.webp?v='.(int)@filemtime(__DIR__.'/assets/products/'.$__scene.'.webp'), 'cap' => '', 'alt' => $p['product_name'].': '.implode(', ', $packC['names'] ?? []), 'tap' => true];
+        foreach ($packC['items'] as $__it) { if (count($__tiles) >= 4) break; $__tiles[] = ['photo' => pphoto($__it['row']), 'cap' => '', 'alt' => (string)$__it['row']['product_name'], 'tap' => true]; }
+      }
       $__gsku = function_exists('facts_sku') ? facts_sku($p) : '';
       if ($__gsku !== '' && !$isPack) foreach (product_highlights($__gsku, 4) as $__ge) {
         if (count($__tiles) >= 4) break;
@@ -117,7 +128,8 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
       <?php if ($isPack && $packC && !empty($packC['names'])): /* a pack says what is in it, under its name */ ?><p class="pd-pitch"><?= esc($p['product_name'].': '.implode(', ', $packC['names']).' in one order, at one price. Each bottle is the same one sold on its own, with its own label.') ?></p><?php endif; ?>
       <?= render_summary($p['product_id']) ?>
       <?php if ($isPack): ?><div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php $__cnt = product_lineup_count(product_lineup_entry($p)); if ($__cnt !== ''): ?><span><?= esc($__cnt) ?></span><?php endif; ?></div><?php endif; ?>
-      <div class="price"><?= esc($priceText) ?><?php if ($memberPricing && (float)$retailUnit['local'] > (float)$unit['local'] + 0.009): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
+      <?php $__sepTop = ($isPack && !$memberPricing && function_exists('pack_loose_price')) ? pack_loose_price($p, $shopCountry) : 0.0; ?>
+      <div class="price"><?= esc($priceText) ?><?php if ($__sepTop > (float)$unit['local'] + 0.009): ?> <s class="pd-was"><?= esc(money_in($__sepTop, (string)$unit['currency'])) ?></s> <span class="pd-badge"><?= $isBundle ? 'Bundle' : 'Pack' ?> + save <?= esc(money_short($__sepTop - (float)$unit['local'], (string)$unit['currency'])) ?></span><?php endif; ?><?php if ($memberPricing && (float)$retailUnit['local'] > (float)$unit['local'] + 0.009): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
       <?php /* next to the price: what the owner confirms of every bottle (third-party lab tested, 2026-11-26), and free delivery where every zone is free */
       $__shipFree = function_exists('shipping_always_free') && shipping_always_free((string)($shopCountry['country_code'] ?? '')); ?>
       <?php $__sku0 = facts_sku($p); $__ppd = (!$isPack && $__sku0 !== '') ? price_per_day((float)$unit['local'], supplement_facts($__sku0), (string)$unit['currency']) : '';
@@ -391,7 +403,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   var f=document.getElementById('buyForm'); if(!f) return;
   var bar=document.getElementById('stickyBar'), sbP=document.getElementById('sbPrice'), sbA=document.getElementById('sbAdd');
   var pOne=<?= json_encode($priceText) ?>, pSub=<?= json_encode(!empty($__sub) ? $subscriptionPriceText : $priceText) ?>;
-  document.querySelectorAll('[data-photo]').forEach(function(b){b.addEventListener('click',function(){var m=document.getElementById('galMain'),u=b.getAttribute('data-photo');if(m){m.src=u;m.classList.toggle('scene',/-(pack|info)\.jpg/.test(u));}});});
+  document.querySelectorAll('[data-photo]').forEach(function(b){b.addEventListener('click',function(){var m=document.getElementById('galMain'),u=b.getAttribute('data-photo');if(m){m.src=u;m.classList.toggle('scene',/-(pack|info)\.jpg|xmas-trio/.test(u));}});});
   function isSub(){var r=f.querySelector('input[name=sub]:checked');return r&&r.value==='1';}
   function sync(){ if(sbP) sbP.textContent=isSub()?pSub:pOne; }
   function mode(){return isSub()?'sub':'one';}

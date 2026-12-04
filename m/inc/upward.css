@@ -234,6 +234,9 @@ input,select,textarea,button{font-family:var(--sans)}
 .v2-product-tags span{font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;background:transparent;border:1px solid var(--line);border-radius:var(--pill);padding:4px 10px;color:var(--muted)}
 .v2-product-copy .price{font-weight:400;font-size:1.6rem;letter-spacing:-.01em}
 .pd-perday{color:var(--muted)}
+/* a pack or bundle cheaper than its bottles loose: the struck loose price and the saving beside the price, as Seed shows "Bundle + Save 25%" */
+.v2-product-copy .price .pd-was{font-size:1rem;color:var(--muted);margin-left:4px}
+.pd-badge{display:inline-block;vertical-align:middle;margin-left:8px;padding:3px 10px;border-radius:999px;background:#8f1d1d;color:#fbf6ea;font:600 .72rem/1.4 var(--mono,ui-monospace,monospace);letter-spacing:.06em;text-transform:uppercase}
 .pd-claims{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 8px}
 .pd-claims li{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:500;font-size:.9rem;line-height:1.3}
 .pd-claims li::before{content:"\2713";color:var(--gold-d);margin-right:7px;font-weight:600}

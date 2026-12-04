@@ -117,9 +117,14 @@ if ($__deliverTo): ?>
   <?php if ($__promo && storefront_enabled()): ?>
     <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span><?= esc($__promo['label']) ?> &middot; code <b><?= esc(strtoupper($__promo['code'])) ?></b></span><span aria-hidden="true">&rsaquo;</span></a>
   <?php else: ?>
-    <?php $__tiers = function_exists('routine_tiers') ? routine_tiers() : []; ?>
+    <?php $__tiers = function_exists('routine_tiers') ? routine_tiers() : [];
+      /* the season's offer leads the bar while it is on sale, as Seed's does; after its end date the bar is as before */
+      $__fb = (storefront_enabled() && function_exists('live_featured_bundle')) ? live_featured_bundle() : null; ?>
+    <?php if ($__fb): $__fbCur = (string)$__fb['unit']['currency']; ?>
+    <a class="mk-pill mk-pill-deal" href="/m/product.php?id=<?= (int)$__fb['row']['product_id'] ?>"><?= $__tag ?><span><?= esc($__fb['row']['product_name']) ?><?= $__fb['save'] > 0 ? ' &middot; Save '.esc(money_short($__fb['save'], $__fbCur)) : '' ?><span class="mk-pill-when"> until <?= esc($__fb['offer']['ends']->format('F j')) ?></span></span><span aria-hidden="true">&rsaquo;</span></a>
+    <?php endif; ?>
     <?php if ($__wo): ?>
-    <a class="mk-pill" href="#footLead" id="joinPill"><?= $__tag ?><span>Get <?= esc(welcome_offer_line($__wo)) ?></span><span aria-hidden="true">&rsaquo;</span></a>
+    <a class="mk-pill<?= $__fb ? ' mk-pill-2' : '' ?>" href="#footLead" id="joinPill"><?= $__tag ?><span>Get <?= esc(welcome_offer_line($__wo)) ?></span><span aria-hidden="true">&rsaquo;</span></a>
     <?php else: ?>
     <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span><?= $__tiers ? 'Mix &amp; save: up to '.(int)max($__tiers).'% off' : 'Feel the Lift' ?></span><span aria-hidden="true">&rsaquo;</span></a>
     <?php endif; ?>

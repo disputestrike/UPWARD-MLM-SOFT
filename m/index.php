@@ -27,10 +27,11 @@ $quote = content_page('partner-quote');   /* a real Brand Partner's words, publi
 $live = []; $minDay = 0.0;
 foreach ($cards as $c) {
   if (!is_array($c['row'])) { $anyComingSoon = true; continue; }
+  if (function_exists('product_is_bundle') && product_is_bundle($c['row'])) continue;   /* the dated bundle has the hero's second slide and the top bar */
   $sku = facts_sku($c['row']); $f = $sku !== '' ? supplement_facts($sku) : null;
   $u = price_unit($c['row'], price_channel_current());
   $perDay = ($f && (int)$f['servings'] > 0 && $u['local'] > 0) ? $u['local'] / (int)$f['servings'] : 0.0;
-  if ($perDay > 0 && ($minDay === 0.0 || $perDay < $minDay)) $minDay = $perDay;
+  if ($perDay > 0 && !product_program($f) && ($minDay === 0.0 || $perDay < $minDay)) $minDay = $perDay;   /* "from $x a day" comes from a daily bottle, never MaxDetox's seven-day program */
   $live[] = ['row' => $c['row'], 'entry' => $c['entry'], 'sku' => $sku, 'facts' => $f, 'unit' => $u, 'perDay' => $perDay];
 }
 /* the flagship leads: CellifeIQ first in the hero card, the spotlight and the featured three */
@@ -94,25 +95,13 @@ if ($storeActive && function_exists('pack_contents')) {
    itself (bundle_offer() in inc/packs.php), so the slide says exactly what the bag charges. Outside the bundle's dates,
    or without its picture, there is no second slide and the hero is exactly as before. */
 $xmas = null;
-$__xmasArt = ['UPW-BUNDLE-CHRISTMAS' => ['art' => 'xmas-trio', 'h' => 'Three bottles for the season, at a Christmas price.',
+$__xmasArt = ['UPW-BUNDLE-CHRISTMAS' => ['art' => 'xmas-trio',
+  'h' => 'Support healthy cells, blood sugar and circulation, with %s off this Christmas.',
+  'h0' => 'Support healthy cells, blood sugar and circulation this Christmas.',
   'lead' => 'CellifeIQ for healthy cells, GlucoseMax for healthy blood sugar and CardioFlow for healthy circulation, together through the holidays.']];
-$__newDesign = ['UPW-PRESSBALANCE-60', 'UPW-GLUCOSEMAX-60', 'UPW-CARDIOFLOW-60', 'UPW-CELLIFEIQ-60', 'UPW-UROBALANCE-60', 'UPW-PRIMEMAX-60'];
-if ($storeActive && function_exists('product_is_bundle') && function_exists('bundle_offer')) {
-  foreach (products(" where price>0 and status<>'0' and is_pack=1 and product_type=3 order by product_id ") as $__b) {
-    $__cfg = $__xmasArt[(string)($__b['sku'] ?? '')] ?? null; $__offer = bundle_offer($__b);
-    if (!$__cfg || !$__offer['live'] || !is_file(__DIR__.'/assets/products/'.$__cfg['art'].'.webp') || !is_file(__DIR__.'/assets/products/'.$__cfg['art'].'-phone.webp')) continue;
-    $__c = pack_contents($__b); $__raw = 0; $__l = db(); $__q = $__l ? @mysqli_query($__l, 'SELECT COUNT(*) FROM m_pack_items WHERE pack_product_id='.(int)$__b['product_id']) : false; if ($__q) $__raw = (int)mysqli_fetch_row($__q)[0];
-    if (!$__c['items'] || count($__c['items']) !== $__raw) continue;   /* every bottle in it is found */
-    $__ok = true; foreach ($__c['items'] as $__it) if (!in_array((string)($__it['row']['sku'] ?? ''), $__newDesign, true)) $__ok = false;
-    if (!$__ok) continue;
-    $__u = price_unit($__b, price_channel_current()); $__loose = pack_loose_price($__b);
-    $__member = pricing_is_member_channel($__u['channel']);
-    $__save = (!$__member && $__loose > (float)$__u['local'] + 0.009) ? round($__loose - (float)$__u['local'], 2) : 0.0;
-    $__dp = strtoupper((string)$__u['currency']) === 'USD' ? 2 : 0; $__each = round((float)$__u['local'] / max(1, $__c['bottles']), $__dp);
-    $xmas = ['row' => $__b, 'c' => $__c, 'cfg' => $__cfg, 'offer' => $__offer, 'unit' => $__u, 'loose' => $__loose, 'save' => $__save, 'member' => $__member,
-      'each' => abs($__each * $__c['bottles'] - (float)$__u['local']) < 0.005 ? $__each : 0.0];
-    break;
-  }
+if ($storeActive && function_exists('live_featured_bundle') && ($__fb = live_featured_bundle())) {
+  $__cfg = $__xmasArt[(string)($__fb['row']['sku'] ?? '')] ?? null;
+  if ($__cfg && is_file(__DIR__.'/assets/products/'.$__cfg['art'].'.webp') && is_file(__DIR__.'/assets/products/'.$__cfg['art'].'-phone.webp')) $xmas = $__fb + ['cfg' => $__cfg];
 }
 $cfX = null; foreach ($live as $x) if ($x['sku'] === 'UPW-CELLIFEIQ-60' && $x['facts']) { $cfX = $x; break; }
 $macro = people_photo('ingredients-hero');
@@ -174,19 +163,19 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       <div class="hx-bg" aria-hidden="true"><picture><source media="(max-width:1100px)" srcset="<?= esc($__art) ?>-phone.webp?v=<?= $__vp ?>"><img src="<?= esc($__art) ?>.webp?v=<?= $__v ?>" alt="" width="2400" height="1350" loading="lazy" decoding="async"></picture></div>
       <div class="hx-in">
         <div class="hx-copy">
-          <p class="hx-kicker"><?php if ($__x['save'] > 0): ?><span class="hx-seal">Save <?= esc(money_in($__x['save'], $__cur)) ?></span><?php endif; ?><span><?= esc($__x['row']['product_name']) ?> &middot; until <?= esc($__x['offer']['ends']->format('F j')) ?></span></p>
-          <h2 class="hx-h"><?= esc($__x['cfg']['h']) ?></h2>
+          <p class="hx-kicker"><?php if ($__x['save'] > 0): ?><span class="hx-seal">Save <?= esc(money_short($__x['save'], $__cur)) ?></span><?php endif; ?><span><?= esc($__x['row']['product_name']) ?> &middot; until <?= esc($__x['offer']['ends']->format('F j')) ?></span></p>
+          <h2 class="hx-h"><?= $__x['save'] > 0 ? sprintf(esc($__x['cfg']['h']), esc(money_short($__x['save'], $__cur))) : esc($__x['cfg']['h0']) ?><sup>&dagger;</sup></h2>
           <p class="hx-lead"><?= esc($__x['cfg']['lead']) ?><sup>&dagger;</sup></p>
           <p class="hx-price"><b><?= esc(money_in((float)$__x['unit']['local'], $__cur)) ?></b><?php if ($__x['save'] > 0): ?> <s><?= esc(money_in($__x['loose'], $__cur)) ?></s><?php endif; ?> <span><?= (int)$__x['c']['bottles'] ?> bottles<?= ($__x['each'] > 0 && !$__x['member']) ? ' &middot; '.esc(money_in($__x['each'], $__cur)).' each' : '' ?></span></p>
           <div class="sd-acts"><a class="btn" href="<?= esc($__href) ?>">Get the <?= esc($__x['row']['product_name']) ?></a><a class="sd-link" href="/m/add.php?id=<?= (int)$__x['row']['product_id'] ?>">Add to bag <span aria-hidden="true">&rarr;</span></a></div>
-          <p class="hx-fine">Bundle price until <?= esc(bundle_ends_text($__x['offer'])) ?>.<?= $__x['member'] ? '' : ' Promo codes do not apply to a bundle.' ?><?= $__x['save'] > 0 ? ' The struck price is the same bottles bought one by one in one bag.' : '' ?></p>
+          <p class="hx-fine">Until <?= esc(bundle_ends_text($__x['offer'])) ?>.<?= $__x['save'] > 0 ? ' Struck price: the same bottles bought one by one in one bag.' : '' ?></p>
         </div>
       </div>
     </div>
     <div class="hx-nav" role="group" aria-label="Choose a slide">
       <button type="button" class="hx-play" aria-label="Pause the slides" data-on="Pause the slides" data-off="Play the slides"></button>
-      <button type="button" class="hx-dot is-on" aria-label="Slide 1: Feel the lift, every day" aria-current="true"></button>
-      <button type="button" class="hx-dot" aria-label="Slide 2: <?= esc($__x['row']['product_name']) ?>" aria-current="false"></button>
+      <button type="button" class="hx-dot is-on" aria-current="true"><span class="mk-sr">Slide 1: </span>Feel the lift</button>
+      <button type="button" class="hx-dot" aria-current="false"><span class="mk-sr">Slide 2: </span><?= esc($__x['row']['product_name']) ?><?php if ($__x['save'] > 0): ?><span class="hx-dot-x"> &middot; Save <?= esc(money_short($__x['save'], $__cur)) ?></span><?php endif; ?></button>
     </div>
     <p class="mk-sr" id="hxLive" aria-live="polite"></p>
     <script>(function(){var hero=document.getElementById('hxSlide2');if(!hero)return;hero=hero.parentNode;var one=hero.querySelector('.sd-hero-in'),two=document.getElementById('hxSlide2'),dots=hero.querySelectorAll('.hx-dot'),play=hero.querySelector('.hx-play'),live=document.getElementById('hxLive'),img=two.querySelector('img'),i=0,t=null,stopped=false,hov=false,foc=false,reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -197,7 +186,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
       function stop(){if(t){clearInterval(t);t=null;}ui();}
       for(var d=0;d<dots.length;d++)(function(k){dots[k].addEventListener('click',function(){stopped=true;stop();show(k,true);});})(d);
       play.addEventListener('click',function(){if(t){stopped=true;stop();}else{stopped=false;reduce=false;start();show(1-i,false);}});
-      hero.addEventListener('mouseenter',function(){hov=true;});hero.addEventListener('mouseleave',function(){hov=false;});
+      [hero.querySelector('.sd-hero-copy'),two.querySelector('.hx-copy'),hero.querySelector('.hx-nav')].forEach(function(z){if(!z)return;z.addEventListener('mouseenter',function(){hov=true;});z.addEventListener('mouseleave',function(){hov=false;});});
       hero.addEventListener('focusin',function(){foc=true;});hero.addEventListener('focusout',function(e){if(!hero.contains(e.relatedTarget))foc=false;});
       var x0=null,y0=0;hero.addEventListener('pointerdown',function(e){if(e.pointerType==='mouse')return;x0=e.clientX;y0=e.clientY;});
       hero.addEventListener('pointerup',function(e){if(x0===null)return;var dx=e.clientX-x0,dy=e.clientY-y0;x0=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){stopped=true;stop();show(1-i,true);}});

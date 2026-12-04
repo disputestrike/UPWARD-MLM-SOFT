@@ -1116,13 +1116,15 @@ p.pd-fda:not(#_),p.mk-fine:not(#_),p.quiz-disc:not(#_),p.disc:not(#_){max-width:
 .pd-reassure a{font-weight:500;color:var(--gray,#6e776e);text-decoration:underline;margin-left:.3rem}
 .pd-seelabel{margin:.6rem 0 0;font-size:.9rem}
 .pd-seelabel a{text-decoration:underline}
-.pd-more,.pd-label{margin-top:1.4rem;border:1px solid #dfe3de;border-radius:14px;background:#fff}
-.pd-more>summary,.pd-label>summary{cursor:pointer;list-style:none;padding:16px 18px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:12px}
-.pd-more>summary::-webkit-details-marker,.pd-label>summary::-webkit-details-marker{display:none}
-.pd-more>summary::after,.pd-label>summary::after{content:"+";font-size:1.3rem;font-weight:400;line-height:1}
-.pd-more[open]>summary::after,.pd-label[open]>summary::after{content:"\2212"}
+.pd-more,.pd-label,.pd-guide-fold{margin-top:1.4rem;border:1px solid #dfe3de;border-radius:14px;background:#fff}
+.pd-more>summary,.pd-label>summary,.pd-guide-fold>summary{cursor:pointer;list-style:none;padding:16px 18px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.pd-more>summary::-webkit-details-marker,.pd-label>summary::-webkit-details-marker,.pd-guide-fold>summary::-webkit-details-marker{display:none}
+.pd-more>summary::after,.pd-label>summary::after,.pd-guide-fold>summary::after{content:"+";font-size:1.3rem;font-weight:400;line-height:1}
+.pd-more[open]>summary::after,.pd-label[open]>summary::after,.pd-guide-fold[open]>summary::after{content:"\2212"}
 .pd-more>.desc{margin:0 !important;padding:0 18px 18px !important;border-top:0 !important}
 .pd-label>.pd-facts-grid{padding:4px 18px 18px}
+.pd-guide-fold>.ig{padding:4px 18px 18px}
+.pd-guide-fold .ig-item{margin-bottom:8px}
 
 /* Product page, a full first screen (2026-11-27): the pitch sentence, the gallery tiles, the benefits list and the
    picture banner on how the formula works. */

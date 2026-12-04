@@ -63,6 +63,9 @@ if ($__facts !== '' && !in_array($__facts, $gallery, true)) $gallery[] = $__fact
 /* Someone using it: the fourth picture. */
 $__life = product_lineup_art(product_lineup_entry($p), 'life');
 if ($__life !== '' && !in_array($__life, $gallery, true)) $gallery[] = $__life;
+/* the printed product flyer, a tap away in the gallery (it used to fill the page between the buy box and the studies) */
+$__info = product_lineup_art(product_lineup_entry($p), 'info');
+if ($__info !== '' && !in_array($__info, $gallery, true)) $gallery[] = $__info;
 $related = ($__rs = facts_sku($p)) !== '' ? related_products($__rs, 4) : products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id limit 4 ");
 if ($isPack) {   /* a pack or bundle suggests the bottles that are not already in it (Seed's bundle page suggests none of its own) */
   $__inPack = array_map(static fn($it) => (int)$it['product_id'], $packC['items'] ?? []);
@@ -327,8 +330,9 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   <?php $__inLead = trim((string)($__po['lead'] ?? ''));   /* the bottle's lead sentence: the key doses, the form, the directions */ ?>
   <div class="pd-facts-head"><p class="eyebrow">What&rsquo;s inside</p><h2 id="facts-h">What is in <?= esc($p['product_name']) ?>, and why</h2><p><?php if ($__inLead !== ''): ?><?= esc($__inLead) ?><sup>&dagger;</sup><?php else: ?><?= esc($__facts['with']) ?>. <?= esc($__facts['serving']) ?> a serving, <?= (int)$__facts['servings'] ?> servings a bottle.<?php endif; ?></p></div>
   <?= highlights_html($__sku, 4) ?>
-  <?php $__guide = ingredient_guide_html($__sku); if ($__guide !== ''): /* every ingredient and what it does, open on the page the way Seed lists its formula */ ?>
-  <div class="pd-guide"><h3 class="pd-facts-sub">Every ingredient, and what it does</h3><?= $__guide ?></div>
+  <?php $__guide = ingredient_guide_html($__sku); if ($__guide !== ''): /* every ingredient and what it does, one tap away: Seed shows its blends and puts the full list behind "View Strains + Ingredients" */
+    $__nIng = substr_count($__guide, 'class="ig-item"'); ?>
+  <details class="pd-guide pd-guide-fold"><summary>View all <?= $__nIng ?> ingredients, and what each one does</summary><?= $__guide ?></details>
   <?php endif; ?>
   <details class="pd-label" id="labelFold"><summary>Supplement Facts, directions and cautions</summary>
   <div class="pd-facts-grid">
@@ -349,12 +353,6 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
 
 <?php if ($__facts && !$isPack) echo research_html($__sku, (string)$p['product_name']);   /* published human studies on the highlighted ingredients */ ?>
 
-<?php $infoArt = product_lineup_art(product_lineup_entry($p), 'info'); if ($infoArt !== ''): ?>
-<section class="mk-infosheet" aria-labelledby="info-h"><div class="wrap">
-  <h2 id="info-h">Product details</h2>
-  <img src="<?= esc($infoArt) ?>" alt="<?= esc($p['product_name']) ?>: what it supports, the ingredients and how it is made up" loading="lazy" width="1100" height="1375">
-</div></section>
-<?php endif; ?>
 
 <?php if ($__dHas): /* the description, one click away: what is in it, why, how to take it, the warnings. Closed. */ ?>
 <section class="pd-about" aria-labelledby="about-h"><div class="wrap">

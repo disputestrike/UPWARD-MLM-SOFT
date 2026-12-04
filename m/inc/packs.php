@@ -176,8 +176,11 @@ function money_short(float $amount, string $currency): string {
   return (string)preg_replace('/\.00$/', '', money_in($amount, $currency));
 }
 
-/* The bottles in the new label design, the only ones a featured bundle may show (the hero art uses the real bottles). */
+/* The bottles in the new label design, the only ones a featured bundle may show (the hero art uses the real bottles).
+   Tests set $GLOBALS['upward_new_design_skus'] to their own fixture SKUs. */
 function new_design_skus(): array {
+  $t = $GLOBALS['upward_new_design_skus'] ?? null;
+  if (is_array($t)) return $t;
   return ['UPW-PRESSBALANCE-60', 'UPW-GLUCOSEMAX-60', 'UPW-CARDIOFLOW-60', 'UPW-CELLIFEIQ-60', 'UPW-UROBALANCE-60', 'UPW-PRIMEMAX-60'];
 }
 

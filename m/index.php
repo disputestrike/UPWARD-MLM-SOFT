@@ -31,7 +31,7 @@ foreach ($cards as $c) {
   $sku = facts_sku($c['row']); $f = $sku !== '' ? supplement_facts($sku) : null;
   $u = price_unit($c['row'], price_channel_current());
   $perDay = ($f && (int)$f['servings'] > 0 && $u['local'] > 0) ? $u['local'] / (int)$f['servings'] : 0.0;
-  if ($perDay > 0 && !product_program($f) && ($minDay === 0.0 || $perDay < $minDay)) $minDay = $perDay;   /* "from $x a day" comes from a daily bottle, never MaxDetox's seven-day program */
+  if ($perDay > 0 && !product_program($f) && ($minDay === 0.0 || $perDay < $minDay)) $minDay = $perDay;   /* "from $x a day" comes from a daily bottle, never a short-program one */
   $live[] = ['row' => $c['row'], 'entry' => $c['entry'], 'sku' => $sku, 'facts' => $f, 'unit' => $u, 'perDay' => $perDay];
 }
 /* the flagship leads: CellifeIQ first in the hero card, the spotlight and the featured three */

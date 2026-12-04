@@ -3,22 +3,23 @@ declare(strict_types=1);
 
 /*
  * The first twelve blog posts, seeded once by migration 039 and editable afterwards in Admin > Content > Blog posts.
- * Every amount comes from the printed label (database/seed/facts.php). Structure/function language only; the page
- * adds the FDA line. Written by the label team, 2026.
+ * Later wording reaches stored posts through migrations 043, 044 and 065, and only where a post still reads as a seed
+ * wrote it. Every amount comes from the printed label (database/seed/supplement_facts.php); every study finding is a
+ * PubMed-checked result. Structure/function language only; the page adds the FDA line. Written by the Upward team.
  */
 
 return [
 
-['slug' => 'how-much-nattokinase-per-day', 'category' => 'heart', 'product_sku' => 'UPW-CARDIOFLOW-60', 'published_at' => '2026-10-12 09:00:00',
- 'title' => 'How much nattokinase per day? What the studies used, and what our label prints',
- 'summary' => 'Most published work on nattokinase used 2,000 FU a day. That is the amount in one serving of CardioFlow, and the unit matters more than the milligrams.',
+['slug' => 'how-much-nattokinase-per-day', 'category' => 'heart', 'product_sku' => 'UPW-CARDIOFLOW-60', 'published_at' => '2026-10-12 09:00:00', 'author' => 'The Upward team',
+ 'title' => 'How much nattokinase per day? Why CardioFlow carries 2,000 FU',
+ 'summary' => 'Nattokinase is measured in fibrinolytic units, FU, not milligrams. Here is what the unit means, what the research found, and what one serving of CardioFlow carries.',
  'body_html' => <<<'HTML'
-<p>You have seen nattokinase on a label, a number next to it, and two letters you did not expect: FU. Here is what the number means, what the research used, and how to check a bottle in ten seconds.</p>
+<p>You have seen nattokinase on a label, a number next to it, and two letters you did not expect: FU. Here is what the number means, what the research found, and how to read a bottle in ten seconds.</p>
 <h2>FU, not milligrams</h2>
-<p>Nattokinase is an enzyme from fermented soybeans. Enzymes are measured by what they do, not what they weigh, so the industry prints fibrinolytic units, FU, instead of milligrams. Two capsules can hold the same milligrams of powder and deliver very different activity. If a label gives you only milligrams of nattokinase, you cannot compare it with anything.</p>
-<p>So the first thing to look for is the unit. The second is the number.</p>
-<h2>What the studies used</h2>
-<p>The published work on nattokinase and healthy circulation mostly used 2,000 FU a day, taken as one or two servings with food, for eight weeks or longer. Smaller amounts appear in some studies, larger amounts in a few, but 2,000 FU is the number the research keeps coming back to. That is why it is the number on our label, and not a smaller amount hidden inside a blend.</p>
+<p>Nattokinase is an enzyme from fermented soybeans. Enzymes are measured by their activity, so the industry prints fibrinolytic units, FU, in place of milligrams. Two capsules can hold the same milligrams of powder and deliver very different activity. If a label gives you only milligrams of nattokinase, you cannot compare it with anything.</p>
+<p>So the first thing to look for is the unit. The second is the number. CardioFlow prints 2,000 FU per serving, the daily amount the Japan Nattokinase Association recommends.</p>
+<h2>What the research found</h2>
+<p>In a placebo-controlled crossover study in 12 healthy young men, a single dose of nattokinase raised markers of the body's natural fibrinolytic activity within hours. Every value stayed in the normal range.</p>
 <h2>What the label says</h2>
 <p>One serving of CardioFlow is two capsules. The Supplement Facts panel prints, per serving:</p>
 <ul>
@@ -28,26 +29,26 @@ return [
 <li>Citrus bergamot polyphenolic fraction, 300 mg</li>
 <li>Coenzyme Q10, 100 mg</li>
 </ul>
-<p>Thirty servings to a bottle. The same panel is on the product page, transcribed line for line, so you can read it before you pay.</p>
+<p>Thirty servings to a bottle. The same panel is on the product page, line for line, so you can read it before you buy.</p>
 <h2>Why garlic, bergamot and CoQ10 are in the same capsule</h2>
-<p>Nattokinase is the headline, but circulation is not one job. Aged garlic extract and the allicin-yield garlic powder support healthy circulation and vascular wellness. Citrus bergamot supports healthy cholesterol levels already within the normal range. Coenzyme Q10 supports the heart muscle's own energy supply and antioxidant defense. Each one is printed with its own amount, so you can see there is enough of each to matter.</p>
+<p>Nattokinase is the headline, and circulation is more than one job. Aged garlic extract and the allicin-yield garlic powder support healthy circulation and vascular wellness.† Citrus bergamot supports healthy cholesterol levels already within the normal range.† Coenzyme Q10 supports the heart muscle's own energy supply and antioxidant defense.† Each one sits on the panel at its own amount.</p>
 <h2>How to take it</h2>
-<p>Two capsules a day, preferably with a meal. Pick a meal you never skip and take it at the same time each day. The enzyme does its work quietly, so the habit matters more than the clock.</p>
-<p>Read the warning line too. If you take a medicine that affects how your blood clots, aspirin, or a medicine that affects blood pressure, ask your doctor before you start. The label says so, and so do we.</p>
-<h2>What to expect</h2>
-<p>Nothing dramatic on day one. Support for circulation builds over weeks, which is why the studies ran eight weeks or more. Give it a full bottle, keep your other habits steady, and judge it at the end of the month, not the end of the week.</p>
+<p>Two capsules a day, preferably with a meal. Pick a meal you never skip and take it at the same time each day.</p>
+<p>If you take aspirin or a medicine that affects blood clotting or blood pressure, ask your doctor before you start.</p>
+<h2>How it builds</h2>
+<p>Circulation support builds with daily use.† Take two capsules every day with a meal and keep the routine going.</p>
 <h2>Where to start</h2>
-<p>Start with CardioFlow: two capsules a day with a meal, 2,000 FU of nattokinase in every serving, every other amount printed beside it. If you are not sure circulation is your main concern, the sixty-second quiz on the home page will tell you which bottle to read first.</p>
+<p>Start with CardioFlow: two capsules a day with a meal, with 2,000 FU of nattokinase and its four partners in every serving. If you are not sure circulation is your main concern, the sixty-second quiz on the home page will tell you which bottle to read first.</p>
 HTML
 ],
 
-['slug' => 'the-3pm-crash', 'category' => 'sugar', 'product_sku' => 'UPW-GLUCOSEMAX-60', 'published_at' => '2026-10-05 09:00:00',
+['slug' => 'the-3pm-crash', 'category' => 'sugar', 'product_sku' => 'UPW-GLUCOSEMAX-60', 'published_at' => '2026-10-05 09:00:00', 'author' => 'The Upward team',
  'title' => 'Why your energy crashes at 3 p.m., and the afternoon fix that is not coffee',
- 'summary' => 'The mid-afternoon slump usually follows the morning you ate, not the night you slept. Here is what steadies it, and the printed amounts in GlucoseMax.',
+ 'summary' => 'The mid-afternoon slump usually follows the morning you ate, not the night you slept. Here is what steadies it, and what goes into GlucoseMax.',
  'body_html' => <<<'HTML'
 <p>It arrives around three. The screen goes blurry, the snack drawer opens itself, and the second coffee seems like the only reasonable answer. If that is most weekdays, the afternoon is not the problem. The morning is.</p>
 <h2>What is actually happening</h2>
-<p>A breakfast or lunch built on fast carbohydrates sends blood sugar up quickly. The body answers with insulin, and a couple of hours later the level dips, sometimes below where it started. That dip is the slump: tired, foggy, hungry for something sweet. Coffee covers the feeling for an hour and does nothing about the cause.</p>
+<p>A breakfast or lunch built on fast carbohydrates sends blood sugar up quickly. The body answers with insulin, and a couple of hours later the level dips, sometimes below where it started. That dip is the slump: tired, foggy, hungry for something sweet. Coffee covers the feeling for an hour and leaves the cause where it was.</p>
 <p>The fix has three parts. Change the meal, move after it, and give the body the nutrients it uses to handle sugar well.</p>
 <h2>The meal and the walk</h2>
 <p>Put protein and fiber in front of the carbohydrate. Eggs before toast, beans before rice, a salad before the pasta. The order slows the rise and softens the fall. Then walk for ten minutes after you eat. Muscle takes up sugar while it moves, and a short walk after lunch does more for the afternoon than a long one before breakfast.</p>
@@ -62,26 +63,31 @@ HTML
 <li>Chromium, as chromium picolinate, 200 mcg (571% of the Daily Value)</li>
 <li>Vitamin D3, 25 mcg (1,000 IU, 125% of the Daily Value)</li>
 </ul>
-<p>One detail to know before you buy: the bottle holds thirty capsules, which is fifteen servings at two a day. The product page says so, and so does the price-per-day line beside it.</p>
+<p>The bottle holds thirty capsules: fifteen servings at two a day.</p>
 <h2>What each one is doing there</h2>
-<p>Dihydroberberine supports healthy blood sugar levels already within the normal range and healthy insulin function. Gymnema has been used for centuries where sweet cravings are the problem, and supports healthy sugar metabolism. Alpha lipoic acid and benfotiamine, a fat-soluble form of vitamin B1, support the cells that use sugar for energy. White mulberry leaf supports a steadier response to a carbohydrate meal. Chromium is the mineral insulin works with. Every one of them is printed with its amount, because a blend called "glucose support complex, 900 mg" would tell you nothing.</p>
+<p>Dihydroberberine supports healthy blood sugar levels already within the normal range and healthy insulin function.† Gymnema has been used for centuries against sweet cravings and supports healthy sugar metabolism.† Alpha lipoic acid and benfotiamine, a well-absorbed form of vitamin B1, support the cells that use sugar for energy.† White mulberry leaf supports a steadier response to a carbohydrate meal.† Chromium is the mineral insulin works with. Every one of them sits on the panel at its own amount.</p>
+<h2>What the research found</h2>
+<p>In a randomized crossover trial, 100 mg of dihydroberberine put far more berberine into the blood than 500 mg of regular berberine. Taken before a full meal, 200 to 250 mg of white mulberry leaf extract supported a 30 to 33% smaller rise in blood sugar in healthy adults.† And in adults with a sweet tooth, gymnema taken as a mint for 14 days cut sugar cravings by 28% versus placebo.</p>
 <h2>How to take it</h2>
-<p>Two capsules a day, preferably with a meal. Most people take it with the meal that usually starts the slump, which for office hours is lunch. Keep the walk. Keep the protein first. The capsules support the habit; they do not replace it.</p>
-<p>If you take any medicine, including one for blood sugar, ask your doctor before you start. The label says so.</p>
+<p>Two capsules a day, preferably with a meal. Take it with the meal that usually starts the slump, which for office hours is lunch. Keep the walk and keep the protein first: GlucoseMax and those habits work together.</p>
+<p>If you take a medicine, including one for blood sugar, ask your doctor before you start.</p>
 <h2>Where to start</h2>
-<p>Start with GlucoseMax, two capsules with lunch, for two bottles. Judge the afternoons, not the mornings: the measure of success is a three o'clock that passes without you noticing it.</p>
+<p>Start with GlucoseMax, two capsules with lunch, every day. The goal is a three o'clock that passes without you noticing it.</p>
 HTML
 ],
 
-['slug' => 'glutathione-amount-matters', 'category' => 'cells', 'product_sku' => 'UPW-CELLIFEIQ-60', 'published_at' => '2026-09-28 09:00:00',
- 'title' => 'Glutathione: why the amount on the label matters more than the word',
- 'summary' => 'Glutathione is on hundreds of labels. What separates them is the amount, the form and what travels with it. CellifeIQ carries two forms of glutathione with NAC in a 465 mg antioxidant blend.',
+['slug' => 'glutathione-amount-matters', 'category' => 'cells', 'product_sku' => 'UPW-CELLIFEIQ-60', 'published_at' => '2026-09-28 09:00:00', 'author' => 'The Upward team',
+ 'title' => 'Glutathione, two ways: inside CellifeIQ\'s synergistic formula',
+ 'summary' => 'Glutathione is the antioxidant your cells make for themselves. CellifeIQ pairs Opitac® reduced glutathione and Emothion® S-acetyl glutathione with TetraSOD® superoxide dismutase and NAC in one synergistic formula.',
  'body_html' => <<<'HTML'
-<p>Glutathione is the antioxidant your cells make for themselves, and the one they lean on most. It is in nearly every cell, it recycles other antioxidants after they have done their work, and the body makes less of it as the years go by. That is why it is on so many labels. The word is easy to print. The amount is the part to read.</p>
-<h2>Why the amount is the whole story</h2>
-<p>A capsule can legally say "with glutathione" and hold a pinch. The published work on oral glutathione used hundreds of milligrams a day, not tens, for months rather than weeks. If the label does not tell you how many milligrams are in a serving, you cannot tell whether you are taking what the studies took or a tenth of it.</p>
-<h2>The form matters too</h2>
-<p>Plain reduced glutathione is a fragile molecule, and a good part of it is broken down before it is absorbed. That is why formulators pair it with its own building blocks and with protected forms. CellifeIQ carries two forms of glutathione, L-glutathione and S-acetyl-glutathione, in one blend, with N-acetyl cysteine, the amino acid the body uses to make its own glutathione, and a second blend built around NAD+ precursors, resveratrol and sulforaphane for the cell's energy and defense systems.</p>
+<p>Glutathione is the antioxidant your cells make for themselves, and the one they lean on most. It is in nearly every cell, it recycles other antioxidants after they have done their work, and the body makes less of it as the years go by. CellifeIQ is built around it.</p>
+<h2>What the research found</h2>
+<p>In a six-month randomized trial, adults who took reduced glutathione every day had more glutathione in their blood at one, three and six months. By six months, levels in red blood cells, plasma and immune cells were up 30 to 35% at the higher dose, and a marker of oxidative stress came down. Reduced glutathione is the form Opitac® supplies.</p>
+<p>The rest of the formula has a research record of its own. In healthy men, 1,200 mg of NAC a day raised glutathione by 31% and cut markers of oxidative damage by more than 30% within eight days. And in a 14-day placebo-controlled trial in active young men, SOD-rich Tetraselmis chuii from the maker of TetraSOD® raised muscle gene expression of the body's own antioxidant enzymes, and peak oxygen uptake rose.</p>
+<h2>Glutathione, two ways</h2>
+<p>CellifeIQ supplies glutathione two ways. Opitac is reduced L-glutathione, the active form your cells use, made by yeast fermentation. Emothion® is S-acetyl-L-glutathione, and its acetyl group protects it on the way through digestion. TetraSOD adds superoxide dismutase from marine microalgae, and NAC supplies the building block your cells use to make more.</p>
+<h2>Why a synergistic formula</h2>
+<p>Antioxidants work as a network. Glutathione, vitamins C and E, selenium and SOD hand off to one another, and alpha lipoic acid recharges glutathione after use. CellifeIQ puts that network in two capsules: glutathione two ways, TetraSOD, NAC and alpha lipoic acid in the Tri-Glutathione Antioxidant Blend, and NMN for the cell's energy side in the NAD+ StemGen Blend.</p>
 <h2>What the label says</h2>
 <p>One serving of CellifeIQ is two capsules. The Supplement Facts panel prints, per serving:</p>
 <ul>
@@ -93,29 +99,28 @@ HTML
 <li>Vitamin E, 5 mg</li>
 <li>Selenium, 13.8 mcg</li>
 </ul>
-<p>The glutathione sits inside the 465 mg blend, with NAC and the antioxidants and botanicals listed with it, so the label gives the blend's total rather than an amount for glutathione alone. Every ingredient in the blend is named on the panel.</p>
-<p>The bottle holds thirty capsules, fifteen servings at two a day, and the product page says so beside the price.</p>
+<p>Every ingredient in both blends is named on the panel, with the vitamins and minerals at their own amounts. The bottle holds thirty capsules, fifteen servings at two a day.</p>
 <h2>What it supports</h2>
-<p>Glutathione supports the body's antioxidant defense and normal immune function. Zinc, selenium and vitamins C, D and E are the minerals and vitamins the antioxidant system runs on, and they are printed in the amounts you would expect from a daily supplement rather than a megadose. The NAD+ blend supports cellular energy production. It is daily support for the body's own systems.† It is support for systems you already have.</p>
+<p>CellifeIQ supports the body's antioxidant defense, normal immune function and cellular energy production.† Zinc, selenium and vitamins C, D and E are the minerals and vitamins the antioxidant system runs on.</p>
 <h2>How to take it</h2>
-<p>Two capsules once a day, with or without food. Morning works for most people because the habit sticks. If you are pregnant, nursing, taking a prescription medicine or have a medical condition, ask your doctor first.</p>
+<p>Two capsules once a day, with or without food. Morning works well because the habit sticks. If you are pregnant, nursing, taking a prescription medicine or have a medical condition, ask your doctor first.</p>
 <h2>Where to start</h2>
-<p>Start with CellifeIQ, two capsules a day, and read the full ingredient list on its page before you buy: every ingredient named, with the vitamins and minerals at their own amounts and each blend at its total. If feeling run down is the thing on your mind, this is the bottle to read first.</p>
+<p>Start with CellifeIQ, two capsules a day. Every ingredient is named on its page. If feeling run down is the thing on your mind, this is the bottle to read first.</p>
 HTML
 ],
 
-['slug' => 'blood-pressure-support-ingredients', 'category' => 'pressure', 'product_sku' => 'UPW-PRESSBALANCE-60', 'published_at' => '2026-09-21 09:00:00',
- 'title' => 'The ingredients people take for blood pressure support, and the amounts that were studied',
- 'summary' => 'Aged garlic, hibiscus, olive leaf, beetroot, L-theanine and CoQ10 are the six the research keeps returning to. PressBalance prints all six with their amounts.',
+['slug' => 'blood-pressure-support-ingredients', 'category' => 'pressure', 'product_sku' => 'UPW-PRESSBALANCE-60', 'published_at' => '2026-09-21 09:00:00', 'author' => 'The Upward team',
+ 'title' => 'The six ingredients behind PressBalance, and what the research found',
+ 'summary' => 'Aged garlic, hibiscus, olive leaf, beetroot, L-theanine and CoQ10 each have human research behind them. PressBalance brings all six together in two capsules a day.',
  'body_html' => <<<'HTML'
-<p>If your doctor has mentioned your numbers, you have probably searched for what helps. The honest answer starts with the things that are not in a capsule: less salt, more walking, a weight you can hold, sleep, and the medicine your doctor prescribes if you need one. Then there are six ingredients that keep showing up in the research on healthy blood pressure, and the amounts that were studied.</p>
-<h2>The six, and why</h2>
-<p><strong>Aged garlic extract.</strong> The most studied of the group. Aging garlic changes its sulfur compounds into stable forms, and the published work on healthy blood pressure already within the normal range used several hundred milligrams a day for months.</p>
-<p><strong>Hibiscus.</strong> The deep red tea. Standardized extracts of the calyx have been studied for vascular tone and healthy circulation.</p>
-<p><strong>Olive leaf extract.</strong> The leaf, not the oil. Its polyphenols support healthy vascular function.</p>
-<p><strong>Beetroot, standardized for nitrate.</strong> Dietary nitrate is what the body turns into nitric oxide, the molecule that tells blood vessels to relax.</p>
-<p><strong>L-theanine.</strong> The amino acid from green tea, studied for calm focus, which matters because a tense afternoon shows up in the numbers.</p>
-<p><strong>Coenzyme Q10.</strong> The heart muscle uses more of it than any other tissue.</p>
+<p>Six ingredients with a human research record stand out for healthy blood pressure: aged garlic, hibiscus, olive leaf, beetroot, L-theanine and CoQ10. PressBalance carries all six in two capsules a day, working alongside the daily habits that keep your numbers in the healthy range.</p>
+<h2>The six, and what the research found</h2>
+<p><strong>Aged garlic extract.</strong> Aging garlic turns its sulfur compounds into stable S-allyl-cysteine, or SAC. In a 12-week randomized, placebo-controlled trial in 75 middle-aged recreational endurance athletes, aged garlic extract raised VO2max and lactate threshold and improved arterial flexibility versus placebo.†</p>
+<p><strong>Hibiscus.</strong> The deep red calyx behind hibiscus tea. In a six-month randomized crossover trial in 39 healthy adults, a roselle (hibiscus) drink supported healthy blood pressure and raised antioxidant markers in the blood.†</p>
+<p><strong>Olive leaf extract.</strong> The leaf of the olive tree, home of oleuropein, the polyphenol behind the peppery bite of good olive oil. Its polyphenols support healthy vascular function.†</p>
+<p><strong>Beetroot, standardized for nitrate.</strong> Dietary nitrate is what the body turns into nitric oxide, the molecule that tells blood vessels to relax.†</p>
+<p><strong>L-theanine.</strong> The amino acid from green tea. In a four-week randomized trial, 200 mg a day improved sleep quality and stress-related scores in healthy adults. A calm response to stress is part of a healthy cardiovascular picture.†</p>
+<p><strong>Coenzyme Q10.</strong> The heart muscle uses more of it than any other tissue, and CoQ10 supports the heart's own energy supply.†</p>
 <h2>What the label says</h2>
 <p>One serving of PressBalance is two capsules. The Supplement Facts panel prints, per serving:</p>
 <ul>
@@ -124,30 +129,28 @@ HTML
 <li>Olive leaf extract, 200 mg</li>
 <li>L-theanine, 200 mg</li>
 <li>Microencapsulated coenzyme Q10, 100 mg</li>
-<li>Nitrate-standardized beetroot extract, with the amount printed on the label</li>
+<li>Nitrate-standardized beetroot extract, 100 mg</li>
 </ul>
-<p>Thirty servings to a bottle. Nothing is folded into a blend; every line carries its own number.</p>
-<h2>What support means, and what it does not</h2>
-<p>These ingredients support blood pressure that is already within the normal range, healthy vascular tone and circulatory balance. They do not replace a medicine your doctor has prescribed, and PressBalance is not a reason to stop one. If you take a medicine for blood pressure, a blood thinner or aspirin, talk to your doctor before you start, because the label tells you to.</p>
+<p>Thirty servings to a bottle, each ingredient at its own amount.</p>
+<h2>What PressBalance supports</h2>
+<p>Blood pressure already in the healthy range, healthy vascular tone and circulatory balance.† If you take medication for blood pressure, talk to your doctor before you start.</p>
 <h2>How to take it</h2>
-<p>Two capsules a day with a meal. Take it with breakfast if you want the L-theanine for the workday. Measure at home at the same time each day if you track your numbers, and keep the log for your doctor. Give it a full bottle before you judge it.</p>
+<p>Two capsules a day with a meal. Take it with breakfast to have the L-theanine with you for the workday. If you track your numbers, measure at home at the same time each day and keep the log. Take it every day and keep the routine going.</p>
 <h2>Where to start</h2>
-<p>Start with PressBalance, two capsules a day. Read the six amounts on the product page, compare them with whatever bottle is in your cupboard now, and keep walking.</p>
+<p>Start with PressBalance, two capsules a day with breakfast. Read the six ingredients on the product page and keep up the daily walk.</p>
 HTML
 ],
 
-['slug' => 'urinary-comfort-after-40', 'category' => 'urinary', 'product_sku' => 'UPW-UROBALANCE-60', 'published_at' => '2026-09-14 09:00:00',
- 'title' => 'Urinary comfort after 40: the ingredients, the amounts, and what the first month looks like',
- 'summary' => 'Night trips and the feeling of not quite finishing are common after forty. UroBalance pairs high-PAC cranberry with cat\'s whiskers and pumpkin seed, every amount printed.',
+['slug' => 'urinary-comfort-after-40', 'category' => 'urinary', 'product_sku' => 'UPW-UROBALANCE-60', 'published_at' => '2026-09-14 09:00:00', 'author' => 'The Upward team',
+ 'title' => 'Urinary comfort after 40: the ingredients, the research and the routine',
+ 'summary' => 'Night trips and the feeling of not quite finishing are common after forty. UroBalance pairs high-PAC cranberry with cat\'s whiskers and pumpkin seed in two capsules a day.',
  'body_html' => <<<'HTML'
 <p>Somewhere after forty the bathroom starts to run the schedule. One trip at night becomes two. A long drive needs planning. You go, and you are not sure you finished. Most men never mention it, and most of them could do something about it.</p>
-<h2>First, the doctor</h2>
-<p>A change in how you urinate deserves one appointment. The visit is short, the check is simple, and it rules out the things a supplement cannot help with. Everything below assumes you have had that conversation or are about to.</p>
 <h2>The ingredients that keep showing up</h2>
-<p><strong>Cranberry, standardized for PACs.</strong> Proanthocyanidins are the compounds cranberry is known for. Juice is mostly sugar; a standardized extract tells you how much of the active part you are getting.</p>
-<p><strong>Cat's whiskers.</strong> Orthosiphon stamineus, a leaf used across Southeast Asia for urinary comfort and healthy kidney function.</p>
-<p><strong>Pumpkin seed.</strong> Studied for prostate wellness and the feeling of complete emptying.</p>
-<p><strong>Nettle leaf, corn silk, dandelion leaf and horsetail.</strong> Traditional herbs for urinary flow and comfort, each in a measured amount rather than a pinch.</p>
+<p><strong>Cranberry, standardized for PACs.</strong> Proanthocyanidins are the compounds cranberry is known for, and a standardized extract delivers them without the sugar of juice. Cranberry supports urinary tract health and everyday urinary comfort.†</p>
+<p><strong>Cat's whiskers.</strong> Orthosiphon stamineus, a leaf used across Southeast Asia for urinary comfort and healthy kidney function.†</p>
+<p><strong>Pumpkin seed.</strong> A traditional men's botanical, it supports prostate wellness and normal urinary flow.†</p>
+<p><strong>Nettle leaf, corn silk, dandelion leaf and horsetail.</strong> Traditional herbs for urinary flow and comfort, each at its own measured amount.</p>
 <h2>What the label says</h2>
 <p>One serving of UroBalance is two capsules. The Supplement Facts panel prints, per serving:</p>
 <ul>
@@ -160,28 +163,28 @@ HTML
 <li>Pine seed extract, 40 mg</li>
 <li>Horsetail, yam, nettle leaf and knotweed root extracts, 35 mg each</li>
 </ul>
-<p>Eleven botanicals, thirty servings to a bottle, no blend. The whole panel is on the product page.</p>
-<h2>What the first month looks like</h2>
-<p>Week one, nothing you would notice; the herbs are building up. Weeks two and three, many men report fewer interruptions at night and a steadier daytime pattern. By the end of the bottle you have a fair answer. Keep a simple tally on your phone, nights interrupted per week, so you are judging a number and not a mood.</p>
-<p>Drink water through the day, not all at night. Ease off coffee and alcohol after dinner. The capsules support comfort; the evening habits decide the night.</p>
+<p>Eleven botanicals, each at its own amount, thirty servings to a bottle. The whole panel is on the product page.</p>
+<h2>A daily routine</h2>
+<p>UroBalance supports urinary comfort with daily use.† Take it every day and keep a simple tally on your phone of nights interrupted per week, so you are tracking a number.</p>
+<p>Drink water through the day, not all at night. Ease off coffee and alcohol after dinner. UroBalance and your evening habits work together.</p>
 <h2>How to take it</h2>
-<p>Two capsules a day with a meal. If you take a medicine, including one for blood pressure, ask your doctor first. The label says so.</p>
+<p>Two capsules a day with a meal. If you take a medicine, including one for blood pressure, ask your doctor first.</p>
 <h2>Where to start</h2>
-<p>Start with UroBalance, two capsules a day for one bottle, and the tally. If the nights do not improve, you will know, and we refund the bottle under the guarantee printed on the product page.</p>
+<p>Start with UroBalance, two capsules a day, and the tally. A new change in how you urinate is worth one visit to your doctor.</p>
 HTML
 ],
 
-['slug' => 'tongkat-ali-vs-maca', 'category' => 'men', 'product_sku' => 'UPW-PRIMEMAX-60', 'published_at' => '2026-09-07 09:00:00',
+['slug' => 'tongkat-ali-vs-maca', 'category' => 'men', 'product_sku' => 'UPW-PRIMEMAX-60', 'published_at' => '2026-09-07 09:00:00', 'author' => 'The Upward team',
  'title' => 'Tongkat ali or maca? What each one does, and why one bottle carries both',
  'summary' => 'Tongkat ali is a root from Malaysia studied for male vitality; maca is a Peruvian root used for stamina. PrimeMax prints 200 mg of one and 300 mg of the other.',
  'body_html' => <<<'HTML'
-<p>Search for either name and you will find a thousand pages telling you it is the one. They are different plants from different continents, used for different reasons, and the sensible question is not which one but how much of each, and what else is in the capsule.</p>
+<p>Search for either name and you will find a thousand pages telling you it is the one. They are different plants from different continents, used for different reasons, and the sensible question is how much of each is in the capsule and what else sits beside them.</p>
 <h2>Tongkat ali</h2>
-<p>Eurycoma longifolia, a root from the forests of Malaysia and Indonesia. It has been used for generations for male vitality and stamina, and the modern work on it looked at drive, energy and the way men feel under stress. The research used standardized root extracts, a few hundred milligrams a day, for a month or more.</p>
+<p>Eurycoma longifolia, a root from the forests of Malaysia and Indonesia. It has been used for generations for male vitality and stamina, and the modern work on it looks at drive, energy and the way men feel under stress. In a two-week randomized trial in healthy young men, tongkat ali raised total and free testosterone more than placebo. In a four-week study of moderately stressed adults, it cut cortisol exposure by 16% and raised testosterone by 37%.</p>
 <h2>Maca</h2>
-<p>Lepidium meyenii, a root grown high in the Peruvian Andes. It is a food there, eaten daily, and the studies on it looked at stamina, mood and desire. Raw maca is hard to digest; gelatinized maca has had the starch removed, which is why a label that says "gelatinized" and gives a concentration ratio is telling you something useful.</p>
+<p>Lepidium meyenii, a root grown high in the Peruvian Andes. It is a food there, eaten daily, and the studies on it looked at stamina, mood and desire. In a 12-week trial in healthy men, gelatinized maca improved self-reported desire from week eight. Raw maca is hard to digest; gelatinized maca has had the starch removed, which is why a label that says "gelatinized" and gives a concentration ratio is telling you something useful.</p>
 <h2>Why one bottle carries both</h2>
-<p>Because drive and stamina are not the same job. Tongkat ali addresses the first, maca the second, and a man who feels flat usually wants both back. Ashwagandha, the third root in the capsule, supports a healthy response to stress, which is the thing that drains both in the first place.</p>
+<p>Because drive and stamina are two different jobs. Tongkat ali addresses the first, maca the second, and a man who feels flat usually wants both back. Ashwagandha, the third root in the capsule, supports a healthy response to stress, the thing that drains both in the first place.† Over 60 days, ashwagandha lowered morning cortisol, the body's main stress hormone, more than placebo.</p>
 <h2>What the label says</h2>
 <p>One serving of PrimeMax is two capsules. The Supplement Facts panel prints, per serving:</p>
 <ul>
@@ -195,15 +198,15 @@ HTML
 <li>Boron, 3 mg</li>
 <li>Black pepper extract (95% piperine), 5 mg</li>
 </ul>
-<p>Thirty servings to a bottle. Zinc and boron are the two minerals that matter most for male vitality, and they are printed, not implied. Black pepper is there to help the rest absorb.</p>
+<p>Thirty servings to a bottle. Zinc supports normal testosterone production, and boron joins it at its own amount.† Black pepper extract helps the rest absorb.</p>
 <h2>How to take it</h2>
-<p>Two capsules a day with a meal. Morning suits most men. Expect the stamina side to show first and the rest to follow over a month; the roots work with your own systems, and those take time to respond. If you have a medical condition or take a prescription medicine, ask your doctor before you start.</p>
+<p>Two capsules a day with a meal. Morning works well. The published trials on these roots ran from two to twelve weeks, so take it every day. If you have a medical condition or take a prescription medicine, ask your doctor before you start.</p>
 <h2>Where to start</h2>
-<p>Start with PrimeMax, two capsules a day. Do not take a tongkat ali bottle and a maca bottle on top of it; the amounts here are the amounts, and more is not the point.</p>
+<p>Start with PrimeMax, two capsules a day. It already carries tongkat ali and maca together, so there is no need for a separate bottle of either.</p>
 HTML
 ],
 
-['slug' => 'seven-day-cleanse-that-fits-a-work-week', 'category' => 'detox', 'product_sku' => 'UPW-MAXDETOX-60', 'published_at' => '2026-08-31 09:00:00',
+['slug' => 'seven-day-cleanse-that-fits-a-work-week', 'category' => 'detox', 'product_sku' => 'UPW-MAXDETOX-60', 'published_at' => '2026-08-31 09:00:00', 'author' => 'The Upward team',
  'title' => 'A seven-day cleanse that fits a work week',
  'summary' => 'A cleanse should be short, at bedtime, with a full glass of water, and then over. MaxDetox is built for seven nights, and the label says when to stop.',
  'body_html' => <<<'HTML'
@@ -222,23 +225,24 @@ HTML
 <li>Black walnut hull powder, 100 mg</li>
 <li>Rhubarb root powder, 100 mg</li>
 <li>Cascara sagrada bark, 10:1 extract, 35 mg</li>
-<li>A proprietary blend, 100.2 mg</li>
+<li>Proprietary Blend, 100.2 mg: citrus pectin, flaxseed, aloe vera leaf, cayenne, senna leaf, oat fiber, prune and Lactobacillus acidophilus</li>
 </ul>
-<p>One line on that panel is a blend without a breakdown. We print it as the label prints it, and we say so, because the rule is the label and not the brochure.</p>
+<p>Every ingredient is named, the blend included.</p>
 <h2>What each part is doing</h2>
-<p>Cascara, buckthorn and rhubarb are the traditional cleansing herbs; they are the reason this is a night-time, short-term program. Psyllium adds bulk, which is the gentle half of regularity. Fennel and ginger settle the stomach, which is why a serving of this does not feel like other cleanses. Licorice root and black walnut hull are long-standing digestive herbs, each at a printed amount.</p>
+<p>Cascara, buckthorn and rhubarb are the traditional cleansing herbs; they are the reason this is a night-time, short-term program. Psyllium adds gentle bulk. Fennel and ginger are there to settle the stomach. Licorice root and black walnut hull are long-standing digestive herbs, each at its own amount. Flaxseed, pectin and oat fiber add fiber, and acidophilus supports a healthy gut flora through the week.†</p>
+<p>MaxDetox supports intestinal cleansing, and it supports weight loss as part of a diet and exercise program.†</p>
 <h2>Who should not take it</h2>
-<p>The label is blunt, so we will be too. Not for anyone pregnant or nursing, nor for anyone under eighteen. Do not use it if you have abdominal pain, diarrhea or loose stools. Take every dose with a full glass of water, and do not take it if you have difficulty swallowing. If you have a medical condition or take medicine, ask your doctor first. If anything about the week feels wrong, stop and call them.</p>
+<p>The label is clear about who should skip it. Not for anyone pregnant or nursing, nor for anyone under eighteen. Do not use it if you have abdominal pain, diarrhea or loose stools. Take every dose with a full glass of water, and do not take it if you have difficulty swallowing. If you have a medical condition or take medicine, ask your doctor first. If anything about the week feels wrong, stop and call them.</p>
 <h2>Where to start</h2>
-<p>Start on a Sunday with MaxDetox, one capsule at bedtime with a full glass of water, two if the first night was easy. Seven nights, then put the bottle away for two months. The rest of the bottle is for the next program, not for next week.</p>
+<p>Start on a Sunday with MaxDetox, one capsule at bedtime with a full glass of water, two if the first night was easy. Seven nights, then put the bottle away for six to eight weeks. The rest of the bottle is for the next program.</p>
 HTML
 ],
 
-['slug' => 'do-you-need-a-multivitamin', 'category' => 'nutrition', 'product_sku' => 'UPW-THRIVE-60', 'published_at' => '2026-08-24 09:00:00',
- 'title' => 'Do you need a multivitamin if you eat well? An honest answer',
- 'summary' => 'If every day holds vegetables, fruit, whole grains and some sun, probably not. Most weeks do not. Thrive is the one tablet that covers the gaps, with every ingredient named on the label.',
+['slug' => 'do-you-need-a-multivitamin', 'category' => 'nutrition', 'product_sku' => 'UPW-THRIVE-60', 'published_at' => '2026-08-24 09:00:00', 'author' => 'The Upward team',
+ 'title' => 'Do you need a multivitamin if you eat well? What fills the gaps',
+ 'summary' => 'Even good eaters miss days. Thrive covers the gaps with 22 vitamins and minerals and 42 fruits and vegetables in two tablets, every ingredient named on the label.',
  'body_html' => <<<'HTML'
-<p>An honest answer has two halves. If you eat vegetables at every meal, fruit every day, whole grains, fish twice a week and you see the sun, you are probably getting what a multivitamin would give you. The second half: very few weeks look like that. There is the week of travel, the week the kids are sick, the month of deadlines. A multivitamin is not a substitute for food. It is insurance for the weeks food does not happen.</p>
+<p>Most weeks hold a skipped breakfast, a takeout dinner and too little sun. There is the week of travel, the week the kids are sick, the month of deadlines. A daily multivitamin is the steady base under all of it: the vitamins and minerals your body runs on, every day, whatever the week looks like.</p>
 <h2>What a good one covers</h2>
 <p>The vitamins you cannot store for long: C and the B group, which the body uses daily and does not keep. The ones that are hard to get from food: vitamin D, which comes mostly from sunlight, and B12, which comes only from animal foods. The minerals that quietly run short: zinc, magnesium, selenium and chromium. And then the plant part of a diet, the pigments and fibers in fruit and vegetables that no single vitamin stands in for.</p>
 <h2>What the label says</h2>
@@ -255,28 +259,28 @@ HTML
 <li>Spirulina, 333 mg</li>
 <li>A 42-fruit-and-vegetable blend, 210 mg</li>
 </ul>
-<p>Sixty tablets to a bottle, thirty servings. The full panel, forty-plus lines, is on the product page, including the one blend line printed as a blend.</p>
+<p>Sixty tablets to a bottle, thirty servings. The full panel, forty-plus lines, is on the product page.</p>
 <h2>What to notice on that panel</h2>
-<p>The B vitamins are generous, which is normal for a daily multivitamin and the reason the label warns that a few people feel a brief niacin flush. The vitamin D is a modest 33% of the Daily Value, not a megadose, so it sits comfortably beside the sun you do get. The minerals are in the amounts that top up a diet rather than replace one. There is no iron, which is right for most adults who are not told otherwise by a doctor.</p>
+<p>The B vitamins are generous, which is normal for a daily multivitamin and the reason the label notes that a few people feel a brief niacin flush. Vitamin D3 gives 33% of the Daily Value, a steady daily amount alongside the sun you get. The minerals come in everyday amounts. There is no iron, which is right for most adults who are not told otherwise by a doctor. The enzyme complex pairs four plant enzymes with LactoSpore® Bacillus coagulans, a spore-form probiotic built to reach the gut alive.</p>
 <h2>How to take it</h2>
 <p>Two tablets a day with a meal and a full glass of water. Not on an empty stomach; the label is clear about that, and your stomach will agree. If you are pregnant, nursing, or have a medical condition, ask your doctor first.</p>
 <h2>Where to start</h2>
-<p>Start with Thrive, two tablets with breakfast. Keep eating the vegetables. The tablet is for the days you do not, and there will be some.</p>
+<p>Start with Thrive, two tablets with breakfast, every day. Keep eating the vegetables; Thrive fills the gaps the busy days leave.</p>
 HTML
 ],
 
-['slug' => 'what-is-in-onfire', 'category' => 'metabolism', 'product_sku' => 'UPW-ONFIRE-60', 'published_at' => '2026-08-17 09:00:00',
+['slug' => 'what-is-in-onfire', 'category' => 'metabolism', 'product_sku' => 'UPW-ONFIRE-60', 'published_at' => '2026-08-17 09:00:00', 'author' => 'The Upward team',
  'title' => 'What supports a metabolism that has slowed down? The OnFire label, line by line',
- 'summary' => 'A metabolism formula should name its nutrients. OnFire prints chromium, B6, choline, inositol, MCT, CLA, garcinia and L-carnitine with their amounts, and one blend line.',
+ 'summary' => 'A metabolism formula should name its nutrients. OnFire prints chromium, B6, choline, inositol, MCT, CLA, garcinia and L-carnitine with their amounts, and names every ingredient in its blend.',
  'body_html' => <<<'HTML'
 <p>Metabolism formulas carry the loudest marketing on the shelf and the shortest Supplement Facts panels. So here is the panel for OnFire, line by line, and what each ingredient is doing.</p>
 <h2>The nutrients the body burns energy with</h2>
-<p><strong>Chromium.</strong> The mineral insulin works with. It supports healthy sugar metabolism, which is the first thing a slow afternoon is about.</p>
-<p><strong>Vitamin B6 and choline.</strong> B6 is a cofactor in the breakdown of protein and carbohydrate. Choline supports normal fat metabolism in the liver.</p>
+<p><strong>Chromium.</strong> The mineral insulin works with. It supports healthy sugar metabolism, which is the first thing a slow afternoon is about.†</p>
+<p><strong>Vitamin B6 and choline.</strong> B6 is a cofactor in the breakdown of protein and carbohydrate. Choline supports normal fat metabolism in the liver.†</p>
 <p><strong>Inositol.</strong> A sugar-like molecule the body uses in insulin signaling and in moving fat.</p>
 <p><strong>MCT oil.</strong> Medium-chain triglycerides are fats the body uses for energy quickly rather than storing.</p>
 <p><strong>CLA and L-carnitine.</strong> Conjugated linoleic acid, studied for body composition alongside exercise, and L-carnitine, the molecule that carries fat into the part of the cell that burns it.</p>
-<p><strong>Garcinia cambogia and gymnema.</strong> Two traditional botanicals for appetite and sugar cravings.</p>
+<p><strong>Garcinia cambogia and gymnema.</strong> Two traditional botanicals for appetite and sugar cravings. OnFire's garcinia is standardized to 50% hydroxycitric acid.</p>
 <h2>What the label says</h2>
 <p>One serving of OnFire is two capsules. The Supplement Facts panel prints, per serving:</p>
 <ul>
@@ -290,20 +294,22 @@ HTML
 <li>MCT oil, 35 mg</li>
 <li>Bladderwrack, 25 mg</li>
 <li>Gymnema, L-carnitine and turmeric, 12.5 mg each</li>
-<li>Coenzyme Q10, 2.5 mg</li>
-<li>A proprietary blend, 315.5 mg</li>
+<li>Coenzyme Q10 and GLA, 2.5 mg each</li>
+<li>Proprietary Blend, 315.5 mg: spirulina, L-phenylalanine, L-tyrosine, L-methionine, bromelain, psyllium husk, clove bud, allspice, kelp, juniper berry, buchu leaf, uva ursi leaf, cinnamon bark, cranberry and grapefruit</li>
 </ul>
-<p>Thirty servings to a bottle, with the blend shown exactly as the label prints it, because the product page is the label.</p>
-<h2>What support means here</h2>
-<p>OnFire supports metabolism and energy, and the label says it should be used with a sensible diet and exercise program. Read that as the whole sentence. A capsule supports a routine; it does not stand in for one, and no amount of chromium outruns a week of skipped walks.</p>
+<p>Thirty servings to a bottle. The Proprietary Blend names all fifteen of its ingredients.</p>
+<h2>What OnFire supports</h2>
+<p>OnFire supports metabolism and energy, and it supports weight loss as part of a diet and exercise program.† Garcinia, chromium, inositol, L-carnitine and MCT carry that work.</p>
+<h2>What the research found</h2>
+<p>In an eight-week trial in healthy overweight women with carbohydrate cravings, chromium, taken as chromium picolinate, reduced food intake, hunger and fat cravings versus placebo. OnFire carries chromium as chromium polynicotinate.</p>
 <h2>How to take it</h2>
 <p>Two capsules a day with meals, or one with a glass of water before breakfast and one before dinner, which the label suggests for best results. Do not stack it with another supplement that carries a lot of chromium. Not for anyone pregnant, nursing or under eighteen, and if you have a medical condition, ask your doctor before you start.</p>
 <h2>Where to start</h2>
-<p>Start with OnFire only if metabolism and energy are the thing on your mind. If the real problem is the afternoon slump, read the GlucoseMax post first; if it is a sluggish gut, the seven-day cleanse. One bottle, one job.</p>
+<p>Start with OnFire, two capsules a day with meals, alongside your diet and exercise program. If the afternoon slump is the bigger problem, read the GlucoseMax post first.</p>
 HTML
 ],
 
-['slug' => 'read-a-supplement-facts-label', 'category' => 'label', 'product_sku' => 'UPW-CARDIOFLOW-60', 'published_at' => '2026-08-10 09:00:00',
+['slug' => 'read-a-supplement-facts-label', 'category' => 'label', 'product_sku' => 'UPW-CARDIOFLOW-60', 'published_at' => '2026-08-10 09:00:00', 'author' => 'The Upward team',
  'title' => 'How to read a Supplement Facts label in 60 seconds',
  'summary' => 'Serving size first, then the amounts, then the blends. Four checks tell you whether a bottle is worth the money before you turn it around twice.',
  'body_html' => <<<'HTML'
@@ -319,11 +325,11 @@ HTML
 <li>Citrus bergamot polyphenolic fraction, 300 mg</li>
 <li>Coenzyme Q10, 100 mg</li>
 </ul>
-<p>Now compare each number with what the research used. You do not have to be a scientist; the amount a study used is usually in the first paragraph of its summary, and our ingredient pages quote it.</p>
+<p>Then look up what the research found. Our ingredient pages name each published human study, say what it found and link the record so you can read it yourself.</p>
 <h2>Check three: the blends</h2>
-<p>A "proprietary blend, 900 mg" line lists ingredients in descending order by weight and gives you one total. You cannot tell whether the first ingredient is 850 mg of the 900 or 300. Blends are legal and sometimes unavoidable in older formulas. Read them as a question, not a verdict: the rest of the panel tells you how the maker thinks.</p>
+<p>A blend line names ingredients chosen to work together and gives their combined amount, listed from most to least by weight. Read the names: they tell you what the formula is built to do.</p>
 <h2>Check four: the Daily Value column</h2>
-<p>For vitamins and minerals, the percentage tells you where the amount sits against the daily reference. A multivitamin at 100% of most lines is a top-up. A line at 2,000% is a therapeutic amount and deserves a reason. A botanical with no percentage is normal; there is no Daily Value for garlic.</p>
+<p>For vitamins and minerals, the percentage tells you where the amount sits against the daily reference. A multivitamin at 100% of most lines covers the day. Lines well above 100% are common for the B vitamins, which are water-soluble and used daily. A botanical with no percentage is normal; there is no Daily Value for garlic.</p>
 <h2>Then the lines under the panel</h2>
 <p>"Other ingredients" is the capsule and the fillers. Directions tell you with or without food. The warning line names the medicines to ask your doctor about. And the sentence that starts "These statements have not been evaluated" is required on every supplement in the United States, ours included; its absence is a bigger warning than its presence.</p>
 <h2>Where to start</h2>
@@ -331,27 +337,34 @@ HTML
 HTML
 ],
 
-['slug' => 'why-we-print-every-amount', 'category' => 'label', 'product_sku' => '', 'published_at' => '2026-08-03 09:00:00',
- 'title' => 'What a "proprietary blend" hides, and which of our bottles print every amount',
- 'summary' => 'A blend line is legal, and it keeps you from knowing what you paid for. Five of our bottles have none. Four carry blends, and we show them as printed.',
+['slug' => 'inside-our-formulas', 'category' => 'label', 'product_sku' => '', 'published_at' => '2026-08-03 09:00:00', 'author' => 'The Upward team',
+ 'title' => 'Inside our formulas: every ingredient named',
+ 'summary' => 'Every Upward label names every ingredient. Here is how our blends are built, why their ingredients sit together, and what the research on them found.',
  'body_html' => <<<'HTML'
-<p>Turn over almost any supplement bottle and you will find it: "Proprietary Blend, 1,250 mg", followed by a comma-separated list of six or eight ingredients and no amounts. It is legal. It is common. It tells you less than it looks like it does, and it is the single clearest signal of how a company thinks about you.</p>
-<h2>What the line is allowed to hide</h2>
-<p>The rules say a blend must list its ingredients in descending order by weight and give one total. That is all. The first ingredient could be nearly all of the total; the last could be a few milligrams for the sake of the name on the front. A blend with a famous ingredient at the end of its list is the oldest trick on the shelf, and nothing on the panel stops it.</p>
-<h2>What it costs you</h2>
-<p>Three things. You cannot compare the bottle with the research, because the research used an amount and the label does not give you one. You cannot compare it with another bottle, because the other bottle's blend is different. And you cannot tell what you are paying for, because a 1,250 mg blend of mostly rice flour and a 1,250 mg blend of mostly the good stuff cost the same at the register.</p>
-<h2>The rule we work to</h2>
-<p>The label is the proof. Five of our formulas, CardioFlow, PressBalance, GlucoseMax, UroBalance and PrimeMax, print every ingredient with its own amount. No blend lines. We transcribe the panel to the product page line for line, and the ingredient pages quote the amounts the studies used beside the amount in the capsule, so you can do the comparison yourself.</p>
-<h2>The four bottles with blends, shown in full</h2>
-<p>Four bottles carry blends. CellifeIQ, our flagship, prints its vitamins and minerals with their own amounts and carries two blends: the 465 mg Tri-Glutathione Antioxidant Blend and the 455 mg NAD+ StemGen Blend. Three older bottles came to us with their formulas: MaxDetox, OnFire and Thrive. Each prints most of its panel with amounts, and each carries blend lines: 100.2 mg in MaxDetox, 315.5 mg in OnFire, and in Thrive a 52.7 mg enzyme complex and a 210 mg fruit-and-vegetable blend. We show those lines exactly as the label prints them, and the product pages say so. Every blend is printed with its total and every ingredient in it named, so the whole panel is in front of you before you buy.</p>
-<h2>How to use this</h2>
-<p>When you pick up any bottle, ours or anyone's, find the blend lines first. Count them. Then look at the total of the blends against the total of the printed amounts. A panel that is mostly printed and a little blend is a company that mostly tells you. A panel that is mostly blend is a company that has decided you do not need to know.</p>
+<p>Turn over any Upward bottle and every ingredient is named on the Supplement Facts panel. Five of our formulas give each active its own line. Four, CellifeIQ, OnFire, MaxDetox and Thrive, also bring related ingredients together in named blends. Here is how those blends are built, and why.</p>
+<h2>How a blend is built</h2>
+<p>A blend groups ingredients that do one job together. The panel prints the blend's name, its combined amount and every ingredient in it, listed from most to least by weight. Read the names and you can see what the formula is built to do.</p>
+<p>CellifeIQ's Tri-Glutathione Antioxidant Blend, 465 mg, is built that way: twenty ingredients around one job, the cell's antioxidant defense. Its NAD+ StemGen Blend, 455 mg, brings six together for cellular energy and immune support.†</p>
+<h2>Why these ingredients sit together</h2>
+<p>Antioxidants work as a network, so CellifeIQ's blend is built as one. Glutathione arrives two ways, as Opitac® reduced L-glutathione and Emothion® S-acetyl-L-glutathione. NAC supplies the building block cells use to make more. Alpha lipoic acid recharges glutathione after use, and TetraSOD® superoxide dismutase catches superoxide first. Sulforaphane from broccoli sprout switches on the cell's own defenses, and black pepper extract helps turmeric and curcumin absorb.</p>
+<p>The NAD+ StemGen Blend pairs NMN, the direct precursor of NAD+, with yeast beta glucan, astragalus, blue-green algae, aloe polymannose and L-glutamine, so cellular energy and immune support come in the same two capsules.†</p>
+<h2>What the research found</h2>
+<ul>
+<li>In a six-month randomized trial, daily reduced glutathione, the form Opitac supplies, raised glutathione in the blood at one, three and six months.</li>
+<li>In healthy men, 1,200 mg of NAC a day raised glutathione by 31% within eight days.</li>
+<li>In a 60-day randomized trial in healthy middle-aged adults, NMN raised blood NAD at every dose tested, and six-minute walking distance rose more than with placebo.</li>
+<li>In a 10-day crossover trial in 60 recreationally active men and women, 250 mg of baker's yeast beta glucan a day raised circulating immune monocytes after hard exercise in the heat and boosted immune-signaling proteins versus placebo.</li>
+</ul>
+<h2>Our blends, shown in full</h2>
+<p>OnFire's Proprietary Blend, 315.5 mg, names fifteen ingredients, from spirulina and L-tyrosine to cinnamon and cranberry. MaxDetox's Proprietary Blend, 100.2 mg, names eight, from citrus pectin and flaxseed to Lactobacillus acidophilus. Thrive carries a 52.7 mg enzyme complex of four plant enzymes with LactoSpore®, and a 210 mg blend of forty-two fruits and vegetables, every one listed. Each product page shows its panel line for line.</p>
+<h2>How to read one</h2>
+<p>When you pick up any bottle, find the blend names and read the ingredients under them. They tell you what the formula is built to do and which ingredients were chosen to work together.</p>
 <h2>Where to start</h2>
-<p>Read the panel on any of the five on the product pages, then the ingredient pages behind them. If you want to see the difference for yourself, put one of them beside the bottle in your cupboard. The sixty-second quiz will tell you which bottle to read first.</p>
+<p>Read the full panel on any product page, then the ingredient guides behind it. If you are not sure which bottle fits you, the sixty-second quiz will tell you which one to read first.</p>
 HTML
 ],
 
-['slug' => 'thirty-day-routine', 'category' => 'routine', 'product_sku' => '', 'published_at' => '2026-07-27 09:00:00',
+['slug' => 'thirty-day-routine', 'category' => 'routine', 'product_sku' => '', 'published_at' => '2026-07-27 09:00:00', 'author' => 'The Upward team',
  'title' => 'The 30-day routine: why a bottle you finish beats a bottle you forget',
  'summary' => 'Most supplements fail in the cupboard, not in the capsule. The fix is a routine you can keep for a month: one bottle, one job, one time of day, one way to judge it.',
  'body_html' => <<<'HTML'

@@ -1,9 +1,10 @@
 <?php
-/* Company name, address and the "Help" links come from admin Site settings (m/inc/content.php). */
+/* Company name and the "Help" links come from admin Site settings (m/inc/content.php). The street address is on no web
+   page (owner, 2026-12-04: like Seed, IM8 and UMZU, the site gives a contact form, email and phone); emails still
+   carry it, as CAN-SPAM asks (m/inc/mailer.php). */
 require_once __DIR__.'/content.php';
 require_once __DIR__.'/packs.php';
 $__companyName = company_setting('legal_name');
-$__companyAddress = '';   /* the street address stays off customer pages: it lives in the policies and in every email, as the law asks */
 $__footerLinks = content_footer_links();
 /* outside a Brand Partner program country the footer carries no MLM links, whatever Site settings list */
 if (function_exists('mlm_shown') && !mlm_shown()) $__footerLinks = array_values(array_filter($__footerLinks, static fn(array $l): bool => !preg_match('~/m/(income-disclosure|brand-partners|business-login|refer|partner-apply)\.php|doc=partner-(disclosure|agreement)~', (string)$l['url'])));
@@ -28,7 +29,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
         <div class="logo" style="margin-bottom:.6rem"><svg class="sunburst" viewBox="0 0 40 40" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="20" y1="3.5" x2="20" y2="9"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(45 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(90 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(135 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(180 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(225 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(270 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(315 20 20)"/></g><circle cx="20" cy="20" r="5.6" fill="currentColor"/></svg><span class="wordmark" style="color:var(--ink);letter-spacing:0;text-transform:none;font-size:1.4rem">Upward</span></div>
         <p class="footer-tag">Focused supplements, one job each. The whole label beside the price, one standard in every country.</p>
         <a class="footer-start" href="/m/index.php#bestsellers">Shop the line <span aria-hidden="true">&rarr;</span></a>
-        <p class="footer-company"><?= esc($__companyName) ?><?php if ($__companyAddress !== ''): ?><br><?= esc($__companyAddress) ?><?php endif; ?></p>
+        <p class="footer-company"><?= esc($__companyName) ?></p>
       </div>
       <div><h4>Shop</h4><ul>
         <li><a href="/m/shop.php">All products</a></li>
@@ -85,7 +86,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
     <?= content_social_links_html() ?>
     <div class="footer-fda">
       <p>&dagger;These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</p>
-      <p>Results are not guaranteed and individual results will vary. Weight-related support applies only as part of an overall healthy lifestyle that includes a sensible diet and regular exercise.</p>
+      <p>Weight-loss statements apply to use as part of a diet and exercise program.</p>
       <p><b>WARNING:</b> Consult your physician before use if you are pregnant, nursing, have a medical condition, or are taking any medication. Keep out of the reach of children.</p>
     </div>
     <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved.</span><span><a href="/m/legal.php?doc=returns" style="color:inherit">Refund policy</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping policy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms of service</a> · <a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy policy</a> · <a href="/m/legal.php?doc=prop65" style="color:inherit">Prop 65</a> · <a href="/m/contact.php" style="color:inherit">Contact</a> · <?php if (function_exists('geoip_loaded') && geoip_loaded()): ?><a href="https://db-ip.com" rel="noopener nofollow" style="color:inherit">IP geolocation by DB-IP</a> · <?php endif; ?><button type="button" class="linklike" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();">Cookie preferences</button></span></div>
@@ -231,7 +232,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
       fetch('/m/lead.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,source:'popup',csrf:<?= json_encode(csrf_token()) ?>,marketing_consent:document.getElementById('leadConsent').checked?1:0})})
         .then(function(r){return r.json();})
         .then(function(d){ if(d.ok){ msg.innerHTML='✓ '+d.message; msg.className='modal-msg ok'; mark(); try{ if(window.upwEvent) upwEvent('Lead',{source:'popup'}); }catch(_){ } setTimeout(close,2400);} else { msg.textContent=d.error||'Something went wrong.'; msg.className='modal-msg err'; } })
-        .catch(function(){ msg.textContent='Network error — please try again.'; msg.className='modal-msg err'; });
+        .catch(function(){ msg.textContent='Network error. Please try again.'; msg.className='modal-msg err'; });
     });
   }
 })();
@@ -240,7 +241,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
 
 <!-- Cookie consent — gates analytics/ads until accepted (GDPR/CCPA) -->
 <div id="cookieBar" hidden style="position:fixed;left:0;right:0;bottom:0;z-index:300;background:var(--ink,#2a2018);color:#eee;padding:14px 18px;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:.84rem;box-shadow:0 -8px 30px rgba(0,0,0,.28)">
-  <span style="max-width:660px">We use essential cookies to run the store and — only with your consent — analytics &amp; ads. See our <a href="/m/legal.php?doc=privacy" style="color:var(--gold,#dca63f);font-weight:600">Privacy Policy</a>.</span>
+  <span style="max-width:660px">We use essential cookies to run the store. Analytics and ads load only with your consent. See our <a href="/m/legal.php?doc=privacy" style="color:var(--gold,#dca63f);font-weight:600">Privacy Policy</a>.</span>
   <span style="display:flex;gap:.5rem;flex-shrink:0">
     <button type="button" id="ckDecline" class="btn btn-out" style="border-color:#777;color:#eee;padding:.5rem 1rem">Decline</button>
     <button type="button" id="ckAccept" class="btn btn-teal" style="padding:.5rem 1.1rem">Accept all</button>

@@ -251,6 +251,16 @@ function ingredient_text_for(string $text, string $productName): string {
     return $keep ? implode(' ', $keep) : $text;
 }
 
+/* Does this text name an Upward bottle other than $productName? A product page talks about its own bottle only, so a
+   guide question that brings in another bottle ("with Thrive and PrimeMax") stays on the guide, off the product page. */
+function names_other_bottle(string $text, string $productName): bool {
+    foreach (facts_all() as $f) {
+        $n = (string)($f['name'] ?? '');
+        if ($n !== '' && strcasecmp($n, $productName) !== 0 && preg_match('/\b'.preg_quote($n, '/').'\b/i', $text)) return true;
+    }
+    return false;
+}
+
 /* Is this guide question one a shopper-facing page should print? A question that names a medicine or a condition, or
    that raises a use only to answer "we make no claim", reads as the very claim it denies, and it feeds the FAQ data
    search engines read. The label's own caution is printed separately as "Can I take it with my medication?". */
@@ -290,7 +300,8 @@ function label_text_html(array $f): string {
     $h .= '<h3>Caution</h3><p>'.$e($f['caution']).'</p>';
     $h .= '<p class="lt-keep">Keep out of the reach of children. Do not use if the safety seal is damaged or missing. Store in a cool, dry place.</p>';
     if (!empty($f['seals'])) { $h .= '<h3>On the label</h3><ul class="lt-seals">'; foreach ($f['seals'] as $s) $h .= '<li>'.$e($s).'</li>'; $h .= '</ul>'; }
-    $h .= '<p class="lt-for">Manufactured for and distributed by '.$e($f['for']).'. '.$e($f['count']).'. Dietary supplement.</p>';
+    /* the company name only: the website shows no street address (owner, 2026-12-04); the printed bottle keeps its own */
+    $h .= '<p class="lt-for">Manufactured for and distributed by '.$e(trim(strtok((string)$f['for'], ','))).'. '.$e($f['count']).'. Dietary supplement.</p>';
     return $h.'</div>';
 }
 
@@ -335,14 +346,13 @@ function outcomes_all(): array {
 }
 function product_outcome(string $sku): array {
     $p = (outcomes_all()['products'][$sku] ?? []) + (outcomes_all()['pages'][$sku] ?? []);
-    return $p + ['promise' => '', 'outcome' => '', 'lead' => '', 'band' => '', 'expect' => [], 'seo' => '', 'sku' => $sku];
+    return $p + ['promise' => '', 'outcome' => '', 'lead' => '', 'band' => '', 'expect' => [], 'seo' => '', 'story' => [], 'compare' => [], 'science' => [], 'sku' => $sku];
 }
 function goal_line(string $goal): string { return (string)(outcomes_all()['goals'][$goal] ?? ''); }
 
 /* ---------- published research on the ingredients (database/seed/ingredient_studies.php) ----------
-   One human study per ingredient, each checked against its PubMed record. The page states what the study was (design,
-   people, daily amount, length, what was measured) next to the amount in the bottle, and links the record. It prints
-   no result and no claim: these are studies of single ingredients, not of the product, and the page says so. */
+   Published human studies of the ingredients, each checked against its PubMed record. The page shows, the way Seed shows
+   its trials, what each study found, who took part, the amount studied, how long, what was measured, and the PubMed link. */
 function ingredient_studies_all(): array {
     static $all = null;
     if ($all === null) { $f = __DIR__.'/../../database/seed/ingredient_studies.php'; $all = is_file($f) ? (array)require $f : []; }
@@ -350,12 +360,39 @@ function ingredient_studies_all(): array {
 }
 function ingredient_study(string $key): ?array { $s = ingredient_studies_all()[$key] ?? null; return is_array($s) && !empty($s['pmid']) ? $s : null; }
 
+/* A study a page may show: on file with its PubMed id, a main result that held for the form (not 'null'), and run in
+   people without a diagnosis (not 'patients': citing a patient study on a supplement page reads as a disease claim). */
+/* A journal whose name carries a condition ("Journal of Hypertension", "Diabetes, Obesity and Metabolism") is cited by
+   its year alone; the PubMed link carries the rest. '' when the name should not print. */
+function journal_shown(string $journal): string {
+    return preg_match('/hypertens|diabet|obes|cancer|oncolog|tumou?r|heart fail|infect|disease|\bdis\b/i', $journal) ? '' : $journal;
+}
+
+function study_shown($study): bool {
+    return is_array($study) && !empty($study['pmid']) && empty($study['null']) && empty($study['patients']);
+}
+
 /* The studies for a product's highlighted ingredients, in label order: [['entry'=>guide entry,'amount'=>in the bottle,'study'=>record], ...] */
-function product_research(string $sku, int $max = 3): array {
+function product_research(string $sku, int $max = 6): array {
     $out = [];
+    /* a bottle that names the studies behind its story (database/seed/product_pages.php 'science') shows those, in that
+       order; a card shows the amount studied, never the bottle's amount beside it (no dose-match: owner, 2026-12-04) */
+    $science = function_exists('product_outcome') ? array_values(array_filter((array)(product_outcome($sku)['science'] ?? []), 'is_string')) : [];
+    if ($science) {
+        foreach ($science as $key) {
+            $study = ingredient_study($key); if (!study_shown($study)) continue;
+            $ing = (string)($study['ingredient'] ?? $key);   /* a branded ingredient's study names the guide entry it belongs to (Opitac®: glutathione) */
+            $entry = ['key' => $key] + (ingredients_all()[$ing] ?? []) + ['name' => $ing];
+            if (!empty($study['name'])) $entry['name'] = (string)$study['name'];
+            $amount = isset(ingredients_all()[$ing]) ? ingredient_amount_in($sku, $ing) : '';
+            $out[] = ['entry' => $entry, 'amount' => $amount, 'study' => $study];
+            if (count($out) >= max($max, 8)) break;   /* a story's science list runs to eight studies */
+        }
+        return $out;
+    }
     foreach (product_highlights($sku, 6) as $entry) {
         $study = ingredient_study((string)$entry['key']);
-        if (!$study || empty($study['match'])) continue;   /* only a study run at about the amount in the bottle is shown beside it */
+        if (!study_shown($study)) continue;   /* any dose (owner, 2026-12-04); never a null result or a patient study */
         $out[] = ['entry' => $entry, 'amount' => ingredient_amount_in($sku, (string)$entry['key']), 'study' => $study];
         if (count($out) >= $max) break;
     }
@@ -373,25 +410,28 @@ function product_research_window(string $sku): string {
 }
 
 function research_html(string $sku, string $productName): string {
-    $rows = product_research($sku);
+    $rows = product_research($sku, 6);
     if (!$rows) return '';
     $e = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    /* the science behind the formula, the way Seed shows its trials: the ingredient, the study, what it found, and the
+       PubMed record (owner, 2026-12-04: lead with the science, any dose, no hedging) */
     $h = '<section class="pd-research" aria-labelledby="research-h"><div class="wrap">'
-       . '<div class="sec-head"><p class="sub">The research</p><h2 class="h2" id="research-h">Published human studies on what is in '.$e($productName).'</h2></div>'
-       . '<p class="pd-research-lead">Each study ran in people, at about the amount in this bottle.<sup>&dagger;</sup> Every one links to its PubMed record.</p>'
+       . '<div class="sec-head"><p class="sub">The science</p><h2 class="h2" id="research-h">The research behind '.$e($productName).'</h2></div>'
+       . '<p class="pd-research-lead">Clinically studied ingredients, in published human studies. Every study links to its PubMed record.</p>'
        . '<div class="pd-research-grid">';
     foreach ($rows as $r) {
         $s = $r['study']; $name = trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$r['entry']['name']));
-        $h .= '<article class="pd-study"><h3>'.$e($name).'</h3><dl>'
+        $h .= '<article class="pd-study"><h3>'.$e($name).'</h3>'
+            . (trim((string)($s['found'] ?? '')) !== '' ? '<p class="pd-study-found">'.$e($s['found']).'<sup>&dagger;</sup></p>' : '')
+            . '<dl>'
             . '<div><dt>Kind of study</dt><dd>'.$e($s['design']).'</dd></div>'
             . '<div><dt>Who took part</dt><dd>'.$e($s['participants']).'</dd></div>'
             . '<div><dt>Amount studied</dt><dd>'.$e($s['dose']).'</dd></div>'
-            . ($r['amount'] !== '' ? '<div><dt>In this bottle</dt><dd>'.$e($r['amount']).' per serving</dd></div>' : '<div><dt>In this bottle</dt><dd>Part of a blend; the label gives the blend total</dd></div>')
             . '<div><dt>How long</dt><dd>'.$e($s['duration']).'</dd></div>'
             . '<div><dt>What was measured</dt><dd>'.$e($s['measured']).'</dd></div>'
-            . '</dl><p class="pd-study-ref">'.$e($s['journal']).', '.(int)$s['year'].'. <a href="https://pubmed.ncbi.nlm.nih.gov/'.(int)$s['pmid'].'/" rel="noopener nofollow" target="_blank">Read the study on PubMed</a></p></article>';
+            . '</dl><p class="pd-study-ref">'.(journal_shown((string)$s['journal']) !== '' ? $e($s['journal']).', ' : '').(int)$s['year'].'. <a href="https://pubmed.ncbi.nlm.nih.gov/'.(int)$s['pmid'].'/" rel="noopener nofollow" target="_blank">Read the study on PubMed</a></p></article>';
     }
-    $h .= '</div><p class="pd-research-note">&dagger;Studies of single ingredients, not of '.$e($productName).' itself.</p></div></section>';
+    $h .= '</div></div></section>';
     return $h;
 }
 
@@ -437,7 +477,10 @@ function product_description_rest(string $description): string {
             $skip = strpos($h, 'support') !== false || strpos($h, 'how the formula') !== false;
             if ($skip) continue;
         }
-        if (!$skip) $out[] = $line;
+        /* the stored text ends with the FDA statement (feeds and emails need it); the page prints it once, under the
+           facts, keyed with the dagger, so a claim's closing asterisk becomes that dagger here ('**bold**' is left alone) */
+        if (preg_match('/^\s*[*\x{2020}]?\s*These statements have not been evaluated by the Food and Drug Administration/u', $line)) continue;
+        if (!$skip) $out[] = (string)preg_replace('/(?<=[^\s*])\*(?=\s|$)/u', "\u{2020}", $line);
     }
     return implode("\n", $out);
 }

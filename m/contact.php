@@ -1,6 +1,7 @@
 <?php
-/* Contact page: company details from Site settings and a form that queues one email to the
-   support address (content_contact_submit: CSRF, honeypot, rate limits). */
+/* Contact page: the support email, phone and WhatsApp from Site settings and a form that queues one email to the
+   support address (content_contact_submit: CSRF, honeypot, rate limits). No street address, like Seed, IM8 and UMZU
+   (owner, 2026-12-04). */
 require_once __DIR__.'/inc/auth.php';      /* the form is handled before header.php loads: csrf_ok() must already exist */
 require_once __DIR__.'/inc/content.php';
 $ACTIVE = 'contact';
@@ -23,8 +24,6 @@ if (isset($_GET['sent']) && !empty($_SESSION['m_contact_flash'])) { $flash = (st
 require_once __DIR__.'/inc/header.php';
 if ($values['email'] === '' && is_array($cu) && !empty($cu['email'])) $values['email'] = (string)$cu['email'];
 if ($values['name'] === '' && is_array($cu)) $values['name'] = trim((string)($cu['first_name'] ?? '').' '.(string)($cu['last_name'] ?? ''));
-$legalName = company_setting('legal_name');
-$address = company_setting('address');
 $email = company_setting('support_email');
 $phone = company_setting('phone');
 $errors = $result['errors'] ?? [];

@@ -12,8 +12,9 @@
  * content_sanitize_html(): a fixed tag and attribute allowlist, no scripts, no event
  * handlers, no style attributes and no javascript:/data: URLs.
  *
- * Page bodies may use {{legal_name}}, {{address}}, {{support_email}} and {{phone}}; they are
- * replaced with the company details from Site settings whenever the page is shown.
+ * Page bodies may use {{legal_name}}, {{support_email}} and {{phone}}; they are replaced with the
+ * company details from Site settings whenever the page is shown. The street address is on no web page
+ * (owner, 2026-12-04): a page that still carries {{address}} prints nothing in its place.
  */
 require_once __DIR__.'/lib.php';
 
@@ -48,7 +49,6 @@ function content_placeholders(): array
 {
     return [
         '{{legal_name}}' => esc(company_setting('legal_name')),
-        '{{address}}' => esc(company_setting('address')),
         '{{support_email}}' => esc(company_setting('support_email')),
         '{{phone}}' => esc(company_setting('phone')),
         '{{money_back_days}}' => function_exists('money_back_days') ? (string)money_back_days() : '30',
@@ -103,6 +103,10 @@ function content_render(string $html): string
            again with the same rules as on save, so it can never become markup that runs (security review 2026-12-03) */
         $html = content_sanitize_html($html);
     }
+    /* the street address stays off the website, like Seed, IM8 and UMZU (owner, 2026-12-04): an {{address}} left in a
+       page goes, with the comma, dot or dash that led into it; a dash after it becomes a colon ("Name: email"). Emails
+       read the address from Site settings themselves, as CAN-SPAM asks (m/inc/mailer.php). */
+    if (strpos($html, '{{address}}') !== false) $html = (string)preg_replace(['~\s*(?:,|\x{00B7}|&middot;)?\s*\{\{address\}\}\s*(?:\x{2014}|&mdash;)\s*~u', '~\s*(?:,|\x{00B7}|&middot;|\x{2014}|&mdash;)?\s*\{\{address\}\}~u'], [': ', ''], $html);
     return strtr($html, content_placeholders());
 }
 
@@ -1144,7 +1148,7 @@ function content_builtin_pages(): array
 <ul>
 <li><b>You give us:</b> name, email, phone, shipping address, and order details when you create an account, subscribe, or check out.</li>
 <li><b>Automatically:</b> device/browser data, pages viewed, and cookies/pixels for analytics and advertising (only after you consent).</li>
-<li><b>Payment:</b> processed by our PCI-compliant payment providers — we never see or store your full card number.</li>
+<li><b>Payment:</b> processed by our PCI-compliant payment providers. We never see or store your full card number.</li>
 </ul>
 <h2>How we use it</h2>
 <ul><li>To process and ship orders, manage subscriptions, and provide support.</li><li>To send transactional email (confirmations, shipping, receipts).</li><li>To send marketing email/SMS <b>only with your consent</b>, which you can withdraw anytime.</li><li>To measure and improve the store, and (with consent) for advertising.</li></ul>
@@ -1157,7 +1161,7 @@ function content_builtin_pages(): array
 <h2>Challenge information</h2>
 <p>If you use Upward Challenges, we process your check-ins, optional measurements, cohort posts, reactions, reports, and result-publication choices to operate the program. Measurements are private by default. Approved partners do not receive your challenge health or measurement data.</p>
 <h2>Contact</h2>
-<p>{{legal_name}}, {{address}} — <a href="mailto:{{support_email}}">{{support_email}}</a>.</p>
+<p>Questions about this policy or your information: email <a href="mailto:{{support_email}}">{{support_email}}</a> or use the <a href="/m/contact.php">contact form</a>.</p>
 HTML],
         'terms' => ['title' => 'Terms of Service', 'body_html' => <<<'HTML'
 <p>By using this store you agree to these Terms. Please read them with our Privacy Policy.</p>
@@ -1178,7 +1182,7 @@ HTML],
 <h2>Limitation of liability</h2>
 <p>To the extent permitted by law, Upward is not liable for indirect or consequential damages. Nothing here limits rights you have under applicable consumer law.</p>
 <h2>Contact</h2>
-<p><a href="mailto:{{support_email}}">{{support_email}}</a> · {{address}}.</p>
+<p>Email <a href="mailto:{{support_email}}">{{support_email}}</a> or use the <a href="/m/contact.php">contact form</a>.</p>
 HTML],
         'challenge-privacy' => ['title' => 'Challenge Privacy', 'body_html' => <<<'HTML'
 <p>This notice adds to our general Privacy Policy and explains the information used by Upward Challenges.</p>

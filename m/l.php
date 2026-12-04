@@ -81,8 +81,8 @@ require_once __DIR__.'/inc/header.php';
         <a class="btn" href="<?= esc($ctaHref) ?>" data-lp-cta><?= esc($ctaText) ?></a>
       </div>
       <ul class="lh-icons">
-        <li>Full label on every product page</li>
-        <li>One standard in every country</li>
+        <li>Clinically studied ingredients</li>
+        <li>Third-party lab tested</li>
         <?php if (money_back_days() > 0): ?><li><?= (int)money_back_days() ?>-day money-back</li><?php endif; ?>
       </ul>
     </div>
@@ -99,9 +99,9 @@ require_once __DIR__.'/inc/header.php';
 <!-- ======================= TRUST ROW ======================= -->
 <section class="lp-trust"><div class="wrap">
   <div class="lp-trustrow">
-    <div class="lp-trust-i"><b>Clear</b><span>plain-language information</span></div>
-    <div class="lp-trust-i"><b>Current</b><span>price and availability</span></div>
-    <div class="lp-trust-i"><b>Reviewed</b><span>approved product language only</span></div>
+    <div class="lp-trust-i"><b>Clinically studied</b><span>ingredients in every formula</span></div>
+    <div class="lp-trust-i"><b>Third-party</b><span>lab tested</span></div>
+    <?php if (money_back_days() > 0): ?><div class="lp-trust-i"><b><?= (int)money_back_days() ?>-day</b><span>money-back guarantee</span></div><?php endif; ?>
     <div class="lp-trust-i"><b>Direct</b><span>customer support</span></div>
   </div>
 </div></section>
@@ -118,8 +118,16 @@ require_once __DIR__.'/inc/header.php';
       <h2 class="h2"><?= esc($prod['product_name']) ?></h2>
       <div class="price"><?php $__lu = price_unit($prod, price_channel_current()); echo esc(money_in($__lu['local'], $__lu['currency'])); ?></div>
       <p class="lp-offer-desc">
-        <?php $d = trim(strip_tags($prod['description'] ?? ''));
-              echo $d !== '' ? esc(mb_substr($d, 0, 240)) : 'Review the current product label, price, availability, and warnings before choosing this item.'; ?>
+        <?php /* the product's pitch (the first sentence of its copy, as on its own page and in its search snippet); with no
+                 copy, the bottle's own promise and outcome line (database/seed/outcomes.php). A weight-loss line always
+                 carries its diet-and-exercise wording. */
+              $d = product_summary($prod); $__dag = (bool)preg_match('/[*†]$/u', $d); $d = trim((string)preg_replace('/[*†]+$/u', '', $d));
+              $__lo = function_exists('product_outcome') ? product_outcome(facts_sku($prod)) : ['promise' => '', 'outcome' => ''];
+              $__lout = trim((string)$__lo['outcome']);
+              if ($__lout !== '' && stripos($__lout, 'weight') !== false && stripos($__lout, 'diet and exercise') === false) $__lout .= ' as part of a diet and exercise program';
+              if ($d !== '') echo esc($d).($__dag ? '<sup>&dagger;</sup>' : '');
+              elseif ($__lout !== '') echo esc(trim(trim((string)$__lo['promise']).' '.$__lout)).'.<sup>&dagger;</sup>';
+              else echo 'Clinically studied ingredients, third-party lab tested.'; ?>
       </p>
       <div class="cta2"><a class="btn" href="<?= esc($ctaHref) ?>" data-lp-cta><?= esc($ctaText) ?></a></div>
     </div>
@@ -130,11 +138,12 @@ require_once __DIR__.'/inc/header.php';
 <!-- ======================= BENEFIT BAND ======================= -->
 <section class="band reveal" style="--la:var(--forest);--lad:var(--forest-d)">
   <div class="wrap">
-    <div class="band-head"><p class="eyebrow light">Why Upward</p><h2 class="h2 light">Clarity before claims.</h2></div>
+    <div class="band-head"><p class="eyebrow light">Why Upward</p><h2 class="h2 light">Science you can feel.</h2></div>
     <div class="cols3">
-      <div class="band-card"><h3>Read the label</h3><p>Use the current serving information, ingredients, warnings, and directions.</p></div>
-      <div class="band-card"><h3>Check the evidence</h3><p>Rely only on quality and product claims approved for the exact item and batch.</p></div>
-      <div class="band-card"><h3>Ask when unsure</h3><p>Talk with a qualified health professional when you have questions about suitability.</p></div>
+      <div class="band-card"><h3>Clinically studied ingredients</h3><p>Every formula is built on ingredients tested in published human trials.</p></div>
+      <div class="band-card"><h3>Built for your goal</h3><p>A focused formula for the goal you care about, from healthy circulation to cellular energy.<sup>&dagger;</sup></p></div>
+      <?php if (money_back_days() > 0): ?><div class="band-card"><h3><?= (int)money_back_days() ?>-day money-back guarantee</h3><p>Not right for you? Our money-back guarantee has you covered for <?= (int)money_back_days() ?> days.</p></div>
+      <?php else: ?><div class="band-card"><h3>Third-party lab tested</h3><p>Every Upward bottle is tested by an independent laboratory.</p></div><?php endif; ?>
     </div>
   </div>
 </section>
@@ -147,7 +156,7 @@ require_once __DIR__.'/inc/header.php';
 </div></section>
 
 <!-- ======================= FDA DISCLAIMER ======================= -->
-<p class="disc">*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease. Results may vary.</p>
+<p class="disc">*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>
 
 <script>
 /* Fire a browser-side LandingView so GA4 / Meta Pixel see the campaign too. */

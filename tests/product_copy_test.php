@@ -2,10 +2,11 @@
 declare(strict_types=1);
 
 /*
- * The product copy the copy council settled (2026-12-03): the nine descriptions migration 20261203_063 writes
- * (database/seed/product_copy_063.php), OnFire's weight-loss lines, and each bottle's own "How it works" headline and
- * "What to expect" steps (database/seed/outcomes.php). The owner's complaint was weak copy; the owner's standing rule is
- * that the site says only what the printed labels support. This test holds both:
+ * The product copy: the nine Seed-style descriptions migration 20261204_064 writes (database/seed/product_copy_064.php,
+ * which replaced the copy council's 063 text), OnFire's weight-loss lines, and each bottle's own page blocks
+ * (database/seed/product_pages.php: the "How it works" headline, "What to expect", the story, the comparison rows and
+ * the studies behind the story). The owner's complaint was weak copy; the owner's standing rule is that the site says
+ * only what the printed labels support. This test holds both:
  *   - every pitch leads with the outcome and checkable facts, never "X is a daily dietary supplement for";
  *   - every amount, percentage, ratio and ingredient count in the copy is the label's (database/seed/supplement_facts.php);
  *   - weight loss only on the two bottles whose labels print it, and in descriptions always "as part of a diet and
@@ -19,7 +20,7 @@ require_once $root.'/m/inc/facts.php';
 $fails = 0;
 function pc(string $name, bool $ok, string $detail = ''): void { global $fails; echo ($ok ? 'PASS' : 'FAIL').' - '.$name.($ok || $detail === '' ? '' : ' ['.$detail.']')."\n"; if (!$ok) $fails++; }
 
-$copy = require $root.'/database/seed/product_copy_063.php';
+$copy = require $root.'/database/seed/product_copy_064.php';
 $skus = ['UPW-CARDIOFLOW-60', 'UPW-PRESSBALANCE-60', 'UPW-GLUCOSEMAX-60', 'UPW-CELLIFEIQ-60', 'UPW-UROBALANCE-60', 'UPW-PRIMEMAX-60', 'UPW-MAXDETOX-60', 'UPW-ONFIRE-60', 'UPW-THRIVE-60'];
 pc('the migration has a text and the digests it may replace for each of the nine bottles, and nothing else',
     array_keys($copy['text']) == $skus || (count($copy['text']) === 9 && !array_diff($skus, array_keys($copy['text'])) && !array_diff($skus, array_keys($copy['was']))));
@@ -88,7 +89,8 @@ foreach ($skus as $sku) {
     pc("{$name}: an ingredient count, where given, is the label's ({$total})", !$badCount, implode(', ', $badCount));
 
     /* the words */
-    $hits = []; foreach ($banned as $b) if (str_contains($body, strtolower($b))) $hits[] = $b;
+    /* "synergistic" is the formulator's own word for CellifeIQ (owner, 2026-12-04) and only there */
+    $hits = []; foreach ($banned as $b) if (str_contains($body, strtolower($b)) && !($b === 'synergistic' && $sku === 'UPW-CELLIFEIQ-60')) $hits[] = $b;
     pc("{$name}: none of the words the owner ruled out", !$hits, implode(' | ', $hits));
     $others = array_values(array_filter($names, static fn($n) => $n !== $name && preg_match('/\b'.preg_quote($n, '/').'\b/i', $text)));
     pc("{$name}: names no other bottle", !$others, implode(', ', $others));
@@ -112,6 +114,12 @@ $cell = $copy['text']['UPW-CELLIFEIQ-60']; $on = $copy['text']['UPW-ONFIRE-60'];
 pc('CellifeIQ: two forms of glutathione plus NAC, 31 ingredients, and the blends by their label names and totals',
     str_contains($cell, 'Two forms of glutathione') && str_contains($cell, '31-ingredient') && str_contains($cell, '**Tri-Glutathione Antioxidant Blend**, 465 mg') && str_contains($cell, '**NAD+ StemGen Blend**, 455 mg') && $labelCount('UPW-CELLIFEIQ-60') === 31);
 pc('CellifeIQ: "with or without food", as the label says (the old text said "with food")', str_contains($cell, 'with or without food') && !str_contains($cell, 'daily with food'));
+pc('CellifeIQ: the formulator\'s branded forms by name, Opitac®, Emothion® and TetraSOD®, in the text, the story and the lead',
+    str_contains($cell, 'Opitac®') && str_contains($cell, 'Emothion®') && str_contains($cell, 'TetraSOD®')
+    && str_contains(json_encode(product_outcome('UPW-CELLIFEIQ-60')['story'], JSON_UNESCAPED_UNICODE), 'Opitac®')
+    && str_contains(product_outcome('UPW-CELLIFEIQ-60')['lead'], 'Opitac®') && str_contains(product_outcome('UPW-CELLIFEIQ-60')['lead'], '465 mg antioxidant blend'));
+pc('CellifeIQ: the trademark line names each owner once, under the story',
+    str_contains((string)(product_outcome('UPW-CELLIFEIQ-60')['story']['tm'] ?? ''), 'Mitsubishi Corporation Life Sciences') && str_contains((string)product_outcome('UPW-CELLIFEIQ-60')['story']['tm'], 'Gnosis') && str_contains((string)product_outcome('UPW-CELLIFEIQ-60')['story']['tm'], 'Fitoplancton Marino'));
 pc('OnFire: the pitch opens with the label\'s weight-loss claim and its condition', str_starts_with($on, 'Supports weight loss as part of a diet and exercise program'));
 pc('OnFire: no caffeine on its label, so the copy may say so', !preg_match('/caffeine|guarana|coffee|green tea/i', $labelText('UPW-ONFIRE-60')) && str_contains($on, 'There is no caffeine in the formula.'));
 pc('PrimeMax: red ginseng is 12% ginsenosides, as printed (the old text said 10%)', str_contains($copy['text']['UPW-PRIMEMAX-60'], '12% ginsenosides') && !str_contains($copy['text']['UPW-PRIMEMAX-60'], '10% ginsenosides'));
@@ -122,7 +130,7 @@ pc('MaxDetox: the pitch says the 7-day limit and the 6 to 8 week break', str_con
 /* OnFire is the weight-loss bottle everywhere the line shows */
 $lib = (string)file_get_contents($root.'/m/inc/lib.php');
 $o = product_outcome('UPW-ONFIRE-60');
-pc('OnFire\'s outcome line is the label\'s own claims, weight loss first', $o['outcome'] === 'Supports weight loss, metabolism & energy' && in_array('Supports weight loss', supplement_facts('UPW-ONFIRE-60')['claims'], true));
+pc('OnFire\'s outcome line is the label\'s own claims, weight loss first', $o['outcome'] === 'Supports weight loss, metabolism & energy as part of a diet and exercise program' && in_array('Supports weight loss as part of a diet and exercise program', supplement_facts('UPW-ONFIRE-60')['claims'], true));
 pc('OnFire\'s lead names the diet and exercise program; its goal reads Weight Loss & Metabolism in the menu',
     stripos($o['lead'], 'as part of a diet and exercise program') !== false && str_contains($lib, "'metabolism'=>'Weight Loss & Metabolism'") && !str_contains($lib, "'Metabolism & Energy'"));
 /* the search result and browser tab: the label's three claims, weight loss first; the bottle's printed front line stays in the facts */
@@ -143,6 +151,41 @@ foreach ($skus as $sku) {
     pc("{$name}: its own first week and first month, from its label routine, naming no other bottle and promising no result",
         $ok && !$others && !preg_match('/\b(you will feel|you\'ll feel|notice|results?|guarantee|cure|treat|diabet|hypertens|clinically)\b/i', $all), $all);
 }
+/* each bottle's story (the way Seed tells DS-01's), its comparison rows and the studies behind it */
+$studies = require $root.'/database/seed/ingredient_studies.php';
+foreach ($skus as $sku) {
+    $p = product_outcome($sku); $name = $names[$sku]; $st = (array)($p['story'] ?? []);
+    $storyText = implode(' ', array_merge([(string)($st['eyebrow'] ?? ''), (string)($st['h'] ?? ''), (string)($st['p'] ?? '')], array_map(static fn($x) => implode(' ', (array)$x), (array)($st['parts'] ?? []))));
+    pc("{$name}: a story with its eyebrow, headline, lead and three to five named parts",
+        trim((string)($st['eyebrow'] ?? '')) !== '' && trim((string)($st['h'] ?? '')) !== '' && strlen((string)($st['p'] ?? '')) > 80
+        && count((array)($st['parts'] ?? [])) >= 3 && count((array)$st['parts']) <= 5 && !array_filter((array)$st['parts'], static fn($x) => !is_array($x) || count($x) !== 2 || trim((string)$x[0]) === '' || trim((string)$x[1]) === ''));
+    $rows = (array)($p['compare'] ?? []);
+    $cmpText = implode(' ', array_map(static fn($r) => implode(' ', (array)$r), $rows));
+    pc("{$name}: three to six comparison rows, each [what, this bottle, a typical bottle]", count($rows) >= 3 && count($rows) <= 6 && !array_filter($rows, static fn($r) => !is_array($r) || count($r) !== 3));
+    $all = strtolower($storyText.' '.$cmpText);
+    $hits = []; foreach ($banned as $b) if (str_contains($all, strtolower($b)) && !($b === 'synergistic' && $sku === 'UPW-CELLIFEIQ-60')) $hits[] = $b;
+    pc("{$name}: the story and comparison use none of the words the owner ruled out", !$hits, implode(' | ', $hits));
+    $others = array_values(array_filter($names, static fn($n) => $n !== $name && preg_match('/\b'.preg_quote($n, '/').'\b/i', $storyText.' '.$cmpText)));
+    pc("{$name}: the story and comparison name no other bottle", !$others, implode(', ', $others));
+    preg_match_all('/(\d[\d,]*(?:\.\d+)?)\s?(mg|mcg|iu|fu)\b/i', $storyText.' '.$cmpText, $m);
+    $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($labelText($sku), strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;
+    pc("{$name}: every amount in the story and comparison is one the label prints", !$off, implode(', ', array_unique($off)));
+    if (!in_array($sku, ['UPW-ONFIRE-60', 'UPW-MAXDETOX-60'], true)) pc("{$name}: the story makes no weight claim", stripos($storyText.' '.$cmpText, 'weight') === false);
+    $sci = (array)($p['science'] ?? []);
+    $bad = [];
+    foreach ($sci as $key) {
+        $s = $studies[$key] ?? null;
+        if (!is_array($s) || !empty($s['null']) || !empty($s['patients']) || trim((string)($s['found'] ?? '')) === '') { $bad[] = $key.' (no shown study)'; continue; }
+        $ing = (string)($s['ingredient'] ?? $key);
+        /* on the label: a guide row, or a named blend row ("Enzyme Complex", whose parts are listed one by one) */
+        $onLabel = array_map(static fn($r) => (string)($r['entry']['key'] ?? ''), product_ingredient_guide($sku));
+        foreach (supplement_facts($sku)['rows'] as $r) if (!empty($r['n']) && ($fe = ingredient_find((string)$r['n']))) $onLabel[] = (string)$fe['key'];
+        if (!in_array($ing, $onLabel, true)) $bad[] = $key.' ('.$ing.' is not on the label)';
+    }
+    pc("{$name}: two to eight studies behind the story, each a shown study of an ingredient on this label", count($sci) >= 2 && count($sci) <= 8 && count(array_unique($sci)) === count($sci) && !$bad, implode(', ', $bad));
+    pc("{$name}: the page prints every one of them", count(product_research($sku, 6)) === count($sci));
+}
+
 pc('the What to expect steps differ from bottle to bottle', count(array_unique(array_map(static fn($s) => json_encode(product_outcome($s)['expect']), $skus))) === 9);
 $page = (string)file_get_contents($root.'/m/product.php');
 pc('the product page reads the bottle\'s own headline and steps, and falls back to the shared ones',
@@ -151,8 +194,8 @@ pc('the product page reads the bottle\'s own headline and steps, and falls back 
 /* the ingredient guide: no bottle's page names another bottle (CellifeIQ once said "PrimeMax uses zinc bisglycinate") */
 $leak = [];
 foreach ($skus as $sku) foreach (product_ingredient_guide($sku) as $row) foreach (['what', 'why'] as $k) {
-    $t = ingredient_text_for((string)($row[$k] ?? ''), $names[$sku]);
-    foreach ($names as $n) if ($n !== $names[$sku] && preg_match('/\b'.preg_quote($n, '/').'\b/i', $t)) $leak[] = $names[$sku].'/'.$row['key'].': '.$n;
+    $t = ingredient_text_for((string)($row['entry'][$k] ?? ''), $names[$sku]);   /* a row's text is its guide entry's */
+    foreach ($names as $n) if ($n !== $names[$sku] && preg_match('/\b'.preg_quote($n, '/').'\b/i', $t)) $leak[] = $names[$sku].'/'.($row['entry']['key'] ?? $row['printed']).': '.$n;
 }
 pc('no ingredient text on a bottle\'s page names another bottle', !$leak, implode(' | ', $leak));
 $zinc = ingredient_text_for((string)(require $root.'/database/seed/ingredients.php')['zinc']['why'], 'CellifeIQ');

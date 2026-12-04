@@ -84,7 +84,7 @@ require_once __DIR__.'/inc/header.php';
     </div>
     <div class="ch-how">
       <div class="ch-step"><div class="num">01</div><h3>Create a free Challenge Pass</h3><p>Anyone 18+ can participate. An account keeps your daily progress private and secures the community.</p></div>
-      <div class="ch-step"><div class="num">02</div><h3>Track the day that happened</h3><p>Log meals, water, movement, reflection, gratitude, and optional product routine—without perfection scoring.</p></div>
+      <div class="ch-step"><div class="num">02</div><h3>Track the day that happened</h3><p>Log meals, water, movement, reflection, gratitude, and optional product routine, without perfection scoring.</p></div>
       <div class="ch-step"><div class="num">03</div><h3>Show up together</h3><p>Post to your cohort, react, comment, connect with a buddy, and use report, mute, or block controls when needed.</p></div>
       <div class="ch-step"><div class="num">04</div><h3>Choose what becomes public</h3><p>Measurements are private by default. Eligible results appear publicly only after you opt in and moderation approves them.</p></div>
     </div>

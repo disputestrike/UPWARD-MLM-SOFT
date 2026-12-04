@@ -241,13 +241,32 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
 </div></section>
 <?php endif; ?>
 
-<?php $__hasBlend = false; foreach ((array)($__facts['rows'] ?? []) as $__r) if (stripos((string)($__r['n'] ?? ''), 'proprietary') !== false) $__hasBlend = true;
+<?php /* The bottle's story, the way Seed tells DS-01's: a claim of difference, why it holds, and the forms that make it,
+   named one by one (database/seed/outcomes.php 'pages' story). Visible, right after the four tiles: the owner,
+   2026-12-04, "tell the story", never folded away at the bottom of the page. */
+$__st = (!$isPack && function_exists('product_outcome') && $__sku !== '') ? (array)(product_outcome((string)$__sku)['story'] ?? []) : [];
+if (trim((string)($__st['h'] ?? '')) !== ''): ?>
+<section class="pd-story" aria-labelledby="story-h"><div class="wrap">
+  <div class="pd-story-grid">
+    <div class="pd-story-copy">
+      <p class="eyebrow"><?= esc(trim((string)($__st['eyebrow'] ?? '')) !== '' ? (string)$__st['eyebrow'] : 'The '.$p['product_name'].' difference') ?></p>
+      <h2 id="story-h"><?= esc((string)$__st['h']) ?></h2>
+      <?php if (trim((string)($__st['p'] ?? '')) !== ''): ?><p class="pd-story-lead"><?= esc((string)$__st['p']) ?><sup>&dagger;</sup></p><?php endif; ?>
+    </div>
+    <?php $__parts = array_values(array_filter((array)($__st['parts'] ?? []), static fn($x) => is_array($x) && count($x) >= 2));
+    if ($__parts): ?><ol class="pd-story-parts"><?php foreach ($__parts as $__i => $__part): ?><li><span class="pd-story-n" aria-hidden="true"><?= sprintf('%02d', $__i + 1) ?></span><div><b><?= esc((string)$__part[0]) ?></b><p><?= esc((string)$__part[1]) ?><sup>&dagger;</sup></p></div></li><?php endforeach; ?></ol><?php endif; ?>
+  </div>
+  <?php if (trim((string)($__st['tm'] ?? '')) !== ''): ?><p class="pd-story-tm"><?= esc((string)$__st['tm']) ?></p><?php endif; ?>
+</div></section>
+<?php endif; ?>
+
+<?php
 /* the thirty-day timeline is for a bottle taken daily; a short-program bottle has its label's steps under "How to take it" */
-if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exists('product_outcome') ? product_outcome($__sku) : ['outcome' => ''];
+if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product_outcome($__sku) : ['outcome' => ''];
   $__mbl2 = money_back_line(); ?>
 <section class="pd-expect" aria-labelledby="expect-h"><div class="wrap">
   <?php if (!$program): ?>
-  <div class="sec-head"><p class="sub">What to expect</p><h2 class="h2" id="expect-h">Give it thirty days. Here is how they usually go.</h2></div>
+  <div class="sec-head"><p class="sub">What to expect</p><h2 class="h2" id="expect-h">Your first thirty days, step by step.</h2></div>
   <ol class="expect-steps">
     <?php /* the bottle's own first week and first month (database/seed/outcomes.php 'expect'), else the routine every daily bottle shares */
     $__ex = (array)($__po2['expect'] ?? []); $__ex1 = (array)($__ex['week'] ?? []); $__ex2 = (array)($__ex['month'] ?? []); ?>
@@ -259,15 +278,16 @@ if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exis
     <li><em>Day 30</em><b>Love it, or your money back.</b><span><?= $__mbl2 !== '' ? 'Not feeling it? Email us inside the '.esc($__mbl2).' window and we refund the bottle.' : 'Then decide for yourself.' ?></span></li>
   </ol>
   <?php endif; ?>
-  <?php if (!$__hasBlend): ?>
   <div class="sec-head"<?= $program ? '' : ' style="margin-top:44px"' ?>><p class="sub">How it compares</p><h2 class="h2"<?= $program ? ' id="expect-h"' : '' ?>><?= esc($p['product_name']) ?> next to a typical bottle on the shelf</h2></div>
   <div class="pd-compare-wrap"><table class="pd-compare">
     <thead><tr><th></th><th><?= esc($p['product_name']) ?></th><th>A typical bottle</th></tr></thead>
     <tbody>
-      <?php if (facts_has_blend($__facts)): /* a label with a blend prints the blend's total, not an amount for each ingredient in it */ ?>
+      <?php /* the bottle's own rows (database/seed/outcomes.php 'pages' compare): what its formula carries, next to a typical bottle */
+      foreach ((array)($__po2['compare'] ?? []) as $__cr): if (!is_array($__cr) || count($__cr) < 3) continue; ?><tr><td><?= esc((string)$__cr[0]) ?></td><td class="y"><?= esc((string)$__cr[1]) ?></td><td><?= esc((string)$__cr[2]) ?></td></tr><?php endforeach; ?>
+      <?php if (facts_has_blend($__facts)): ?>
       <tr><td>Every ingredient named</td><td class="y">Printed on the label, each blend with its total</td><td>Varies</td></tr>
       <?php else: ?>
-      <tr><td>Every ingredient with its amount</td><td class="y">Printed, line by line</td><td>Often a proprietary blend</td></tr>
+      <tr><td>Every ingredient with its amount</td><td class="y">Printed, line by line</td><td>Varies</td></tr>
       <?php endif; ?>
       <tr><td>Third-party lab tested</td><td class="y">Yes</td><td>Varies</td></tr>
       <?php if (!empty($__shipFree)): ?><tr><td>Delivery</td><td class="y">Free on every order</td><td>Often added at checkout</td></tr><?php endif; ?>
@@ -275,7 +295,6 @@ if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exis
       <?php if (smartship_offered($shopCountry) && smartship_eligible($p)): ?><tr><td>Subscription</td><td class="y">Smartship: skip, pause or cancel in one tap</td><td>Varies</td></tr><?php endif; ?>
     </tbody>
   </table></div>
-  <?php endif; ?>
 </div></section>
 <?php endif; ?>
 
@@ -284,10 +303,13 @@ if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exis
   <?php $__inLead = trim((string)($__po['lead'] ?? ''));   /* the bottle's lead sentence: the key doses, the form, the directions */ ?>
   <div class="pd-facts-head"><p class="eyebrow">What&rsquo;s inside</p><h2 id="facts-h">What is in <?= esc($p['product_name']) ?>, and why</h2><p><?php if ($__inLead !== ''): ?><?= esc($__inLead) ?><sup>&dagger;</sup><?php else: ?><?= esc($__facts['with']) ?>. <?= esc($__facts['serving']) ?> a serving, <?= (int)$__facts['servings'] ?> servings a bottle.<?php endif; ?></p></div>
   <?= highlights_html($__sku, 4) ?>
-  <details class="pd-label" id="labelFold"><summary>Supplement Facts, every ingredient, directions and cautions</summary>
+  <?php $__guide = ingredient_guide_html($__sku); if ($__guide !== ''): /* every ingredient and what it does, open on the page the way Seed lists its formula */ ?>
+  <div class="pd-guide"><h3 class="pd-facts-sub">Every ingredient, and what it does</h3><?= $__guide ?></div>
+  <?php endif; ?>
+  <details class="pd-label" id="labelFold"><summary>Supplement Facts, directions and cautions</summary>
   <div class="pd-facts-grid">
     <div><h3 class="pd-facts-sub">The back of the bottle</h3><?= facts_panel_html($__facts, 'supplement-facts') ?></div>
-    <div><h3 class="pd-facts-sub">Every ingredient, explained</h3><?= ingredient_guide_html($__sku) ?><?= label_text_html($__facts) ?></div>
+    <div><?= label_text_html($__facts) ?></div>
   </div>
   </details>
   <?php $__goalGuide = learn_for_goal(product_goal($p)); $__learnLinks = []; foreach (product_highlights($__sku, 6) as $__hl) { $__la = learn_for_ingredient($__hl['key']); if ($__la) $__learnLinks[] = $__la; } ?>
@@ -325,7 +347,7 @@ if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exis
   $__guide = function_exists('learn_for_goal') ? learn_for_goal(product_goal($p)) : null; $__qs = [];
   if ($__use !== '') $__qs[] = ['How do I take '.$p['product_name'].'?', $__use];
   if ($__caution !== '') $__qs[] = ['Can I take it with my medication?', 'Ask your doctor first. The label says: '.$__caution];
-  foreach ((array)($__guide['faq'] ?? []) as $__fq) if (!empty($__fq['q']) && !empty($__fq['a']) && faq_shopper_ok((string)$__fq['q'], (string)$__fq['a'])) $__qs[] = [(string)$__fq['q'], (string)$__fq['a']];
+  foreach ((array)($__guide['faq'] ?? []) as $__fq) if (!empty($__fq['q']) && !empty($__fq['a']) && faq_shopper_ok((string)$__fq['q'], (string)$__fq['a']) && !names_other_bottle($__fq['q'].' '.$__fq['a'], (string)$p['product_name'])) $__qs[] = [(string)$__fq['q'], (string)$__fq['a']];
   if (money_back_line() !== '') $__qs[] = ['What if it is not for me?', 'Email us within the '.money_back_line().' window and we refund the product. You do not need to send it back unless we ask.']; ?>
 <section class="pd-howto" aria-labelledby="howto-h"><div class="wrap">
   <?php if ($program): /* the label's own schedule: the dose, the most days in a row, the wait before repeating */ ?>
@@ -344,7 +366,7 @@ if (!$isPack && $__facts && (!$program || !$__hasBlend)): $__po2 = function_exis
 <?php endif; ?>
 
 <section class="reveal"<?= reviews_for($p['product_id']) ? '' : ' hidden' /* shown once the first approved review exists */ ?>><div class="wrap">
-  <div class="sec-head"><h2 class="h2">Reviews</h2><span class="pd-rev-note">Verified buyers. Individual results vary.</span></div>
+  <div class="sec-head"><h2 class="h2">Reviews</h2><span class="pd-rev-note">Verified buyers, in their own words.</span></div>
   <?php if (!reviews_for($p['product_id'])): ?><p><a class="btn btn-out" href="/m/review.php?id=<?= (int)$p['product_id'] ?>">Write a review</a></p><?php else: ?><?= render_reviews($p['product_id']) ?><?php endif; ?>
 </div></section>
 

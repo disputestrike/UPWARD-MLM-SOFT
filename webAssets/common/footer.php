@@ -6,7 +6,6 @@
                 <a href="index.php" class="logo d-flex align-items-center">
                     <img src="webAssets/img/logo.png" class="image-log">
                 </a>
-                <!--<p>Upward Biotechnology International 391 Las Colinas Blvd EIrving TX, 75039, USA.</p>-->
                 <div class="social-links d-flex mt-4 align-items-center">
                     <a href="https://x.com/upwardint?t=oCJG4VgDqW-sQyVPVbMkqg&s=09" class="twitter"><i class="bi bi-twitter"></i></a>
                     <a href="https://www.facebook.com/upwardint?mibextid=ZbWKwL" class="facebook"><i class="bi bi-facebook"></i></a>

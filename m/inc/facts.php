@@ -346,7 +346,7 @@ function outcomes_all(): array {
 }
 function product_outcome(string $sku): array {
     $p = (outcomes_all()['products'][$sku] ?? []) + (outcomes_all()['pages'][$sku] ?? []);
-    return $p + ['promise' => '', 'outcome' => '', 'lead' => '', 'band' => '', 'expect' => [], 'seo' => '', 'story' => [], 'compare' => [], 'science' => [], 'sku' => $sku];
+    return $p + ['promise' => '', 'outcome' => '', 'lead' => '', 'band' => '', 'expect' => [], 'feel' => [], 'seo' => '', 'story' => [], 'compare' => [], 'science' => [], 'sku' => $sku];
 }
 function goal_line(string $goal): string { return (string)(outcomes_all()['goals'][$goal] ?? ''); }
 

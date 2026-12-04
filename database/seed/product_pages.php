@@ -5,7 +5,10 @@ declare(strict_types=1);
  * Each bottle's own product-page blocks (read by database/seed/outcomes.php as 'pages'; m/product.php renders them):
  *   band     the headline over the four How it works points
  *   seo      the search and browser-tab title, where it differs from the label's front line
- *   expect   the first week and first month, from the label's routine; no result or timing is promised
+ *   expect   the first week and first month: the label's routine, and where the studies behind the ingredients
+ *            give time points, those time points (never a result claimed for the bottle itself)
+ *   feel     the first question in the bottle's FAQ, "When will I feel something?", answered from the same studies
+ *            (Seed opens DS-01's questions with it)
  *   story    the bottle's story the way Seed tells DS-01's: a claim of difference, why it holds, the forms that
  *            make it named one by one (parts), and the trademark line for any branded ingredient (tm)
  *   compare  rows for the How it compares table: [what, this bottle, a typical bottle]
@@ -17,7 +20,8 @@ return [
     'UPW-CELLIFEIQ-60' => [
         'band' => 'One antioxidant chain, supported link by link',
         'expect' => ['week' => ['Make it automatic.', 'Two capsules once a day, with or without food. Tie them to something you already do each day so the habit sticks.'],
-                     'month' => ['The whole chain, every day', 'Opitac®, Emothion®, TetraSOD®, NAC and NMN, together in the same two capsules each day.']],
+                     'month' => ['Your antioxidant defenses, building', 'In published studies, NAC raised glutathione 31% within eight days, and the SOD-rich microalga behind TetraSOD® raised the genes for the body\'s own antioxidant enzymes within 14 days. Opitac®, Emothion®, TetraSOD®, NAC and NMN work together in the same two capsules each day.']],
+        'feel' => ['When will I feel something?', 'Take two capsules every day and give it a full month. Your antioxidant defenses build over weeks: in published studies, NAC raised glutathione within eight days, the SOD-rich microalga behind TetraSOD® raised the genes for the body\'s own antioxidant enzymes within 14 days, and reduced glutathione raised blood glutathione within a month.'],
         'story' => [
             'eyebrow' => 'The CellifeIQ difference',
             'h' => 'Unlike most glutathione supplements, CellifeIQ backs the whole antioxidant chain.',

@@ -290,7 +290,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
       /* a bottle that does not last thirty days says so here, and what Smartship sends: never "the next one before it runs out" unless the delivery covers the days between deliveries */
       if ($__need > 1) echo ' The bottle holds '.$__srv.' servings, so 30 days takes '.$__need.' bottles.';
       if ($__ssOn) echo ' Smartship sends '.(smartship_default_qty($p) > 1 ? (int)smartship_default_qty($p).' bottles' : 'the next one').' every '.(int)smartship_interval_days().' days'.($__srv * smartship_default_qty($p) >= smartship_interval_days() ? ', so you do not run out.' : '.'); ?></span></li>
-    <li><em>Weeks 2 to 4</em><b><?= esc(isset($__ex2[0]) ? (string)$__ex2[0] : ($__po2['outcome'] !== '' ? $__po2['outcome'] : (string)$__facts['line'])) ?><sup>&dagger;</sup></b><span><?= esc(isset($__ex2[1]) ? (string)$__ex2[1] : 'Stay consistent: the same serving, every day. Most people judge a routine at 30 days.') ?></span></li>
+    <li><em>Weeks 2 to 4</em><b><?= esc(isset($__ex2[0]) ? (string)$__ex2[0] : ($__po2['outcome'] !== '' ? $__po2['outcome'] : (string)$__facts['line'])) ?><sup>&dagger;</sup></b><span><?= isset($__ex2[1]) ? esc((string)$__ex2[1]).'<sup>&dagger;</sup>' : 'Stay consistent: the same serving, every day. Most people judge a routine at 30 days.' ?></span></li>
     <li><em>Day 30</em><b>Love it, or your money back.</b><span><?= $__mbl2 !== '' ? 'Not feeling it? Email us inside the '.esc($__mbl2).' window and we refund the bottle.' : 'Then decide for yourself.' ?></span></li>
   </ol>
   </div><?= $__lifePic ?></div>
@@ -365,6 +365,9 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   if ($__use !== '') $__qs[] = ['How do I take '.$p['product_name'].'?', $__use];
   if ($__caution !== '') $__qs[] = ['Can I take it with my medication?', 'Ask your doctor first. The label says: '.$__caution];
   foreach ((array)($__guide['faq'] ?? []) as $__fq) if (!empty($__fq['q']) && !empty($__fq['a']) && faq_shopper_ok((string)$__fq['q'], (string)$__fq['a']) && !names_other_bottle($__fq['q'].' '.$__fq['a'], (string)$p['product_name'])) $__qs[] = [(string)$__fq['q'], (string)$__fq['a']];
+  /* Seed opens DS-01's questions with "When will I feel something?": a bottle whose page answers it from its studies puts it first */
+  $__feel = (array)(function_exists('product_outcome') && $__sku !== '' ? (product_outcome($__sku)['feel'] ?? []) : []);
+  if (!$isPack && isset($__feel[0], $__feel[1]) && $__feel[0] !== '' && $__feel[1] !== '') array_unshift($__qs, [(string)$__feel[0], (string)$__feel[1], true, money_back_line() !== '' ? ' Not right for you? The '.money_back_line().' covers you.' : '']);
   if (money_back_line() !== '') $__qs[] = ['What if it is not for me?', 'Email us within the '.money_back_line().' window and we refund the product. You do not need to send it back unless we ask.']; ?>
 <section class="pd-howto" aria-labelledby="howto-h"><div class="wrap">
   <?php if ($program): /* the label's own schedule: the dose, the most days in a row, the wait before repeating */ ?>
@@ -377,7 +380,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   <?php endif; ?>
   <?php if ($__qs): ?>
   <div class="sec-head pd-qhead"><p class="sub">Questions</p><h2 class="h2">Before you buy <?= esc($p['product_name']) ?></h2></div>
-  <div class="pd-faq"><?php foreach ($__qs as [$__q, $__a]): ?><details class="faq-item"><summary><?= esc($__q) ?></summary><div class="faq-answer"><p><?= esc($__a) ?></p></div></details><?php endforeach; ?></div>
+  <div class="pd-faq"><?php foreach ($__qs as $__qa): [$__q, $__a] = $__qa; ?><details class="faq-item"><summary><?= esc($__q) ?></summary><div class="faq-answer"><p><?= esc($__a) ?><?= !empty($__qa[2]) ? '<sup>&dagger;</sup>'.esc((string)($__qa[3] ?? '')) : '' ?></p></div></details><?php endforeach; ?></div>
   <?php endif; ?>
 </div></section>
 <?php endif; ?>

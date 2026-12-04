@@ -10,7 +10,8 @@ declare(strict_types=1);
  *   feel     the first question in the bottle's FAQ, "When will I feel something?", answered from the same studies
  *            (Seed opens DS-01's questions with it)
  *   story    the bottle's story the way Seed tells DS-01's: a claim of difference, why it holds, the forms that
- *            make it named one by one (parts), and the trademark line for any branded ingredient (tm)
+ *            make it named one by one (parts), and the trademark line for any branded ingredient (tm); 'diagram'
+ *            names a figure drawn under it (relay: m/inc/relay_figure.php)
  *   compare  rows for the How it compares table: [what, this bottle, a typical bottle]
  * Every amount and form is the printed label's (supplement_facts.php) or, for CellifeIQ's Emothion® and
  * TetraSOD®, the formulator's (2026-12-04). Structure/function only; the page adds the dagger.
@@ -24,6 +25,7 @@ return [
         'feel' => ['When will I feel something?', 'Take two capsules every day and give it a full month. Your antioxidant defenses build over weeks: in published studies, NAC raised glutathione within eight days, the SOD-rich microalga behind TetraSOD® raised the genes for the body\'s own antioxidant enzymes within 14 days, and reduced glutathione raised blood glutathione within a month.'],
         'story' => [
             'eyebrow' => 'The CellifeIQ difference',
+            'diagram' => 'relay',   /* m/inc/relay_figure.php draws the chain under the story */
             'h' => 'Unlike most glutathione supplements, CellifeIQ backs the whole antioxidant chain.',
             'p' => 'Your cells clear oxidative stress in a chain. SOD enzymes catch superoxide first. Glutathione, working through a selenium enzyme, turns the peroxide left behind into water. Then used glutathione is recharged, and vitamins C and E keep the chain turning. CellifeIQ is a synergistic formula built on three branded ingredients, Opitac®, Emothion® and TetraSOD®, with a partner for every link.',
             'parts' => [

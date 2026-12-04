@@ -281,6 +281,7 @@ if (trim((string)($__st['h'] ?? '')) !== ''): ?>
     <?php $__parts = array_values(array_filter((array)($__st['parts'] ?? []), static fn($x) => is_array($x) && count($x) >= 2));
     if ($__parts): ?><ol class="pd-story-parts"><?php foreach ($__parts as $__i => $__part): ?><li><span class="pd-story-n" aria-hidden="true"><?= sprintf('%02d', $__i + 1) ?></span><div><b><?= esc((string)$__part[0]) ?></b><p><?= esc((string)$__part[1]) ?><sup>&dagger;</sup></p></div></li><?php endforeach; ?></ol><?php endif; ?>
   </div>
+  <?php if ((string)($__st['diagram'] ?? '') === 'relay') { require_once __DIR__.'/inc/relay_figure.php'; echo relay_figure_html(); }   /* the story drawn as one figure, as Seed draws its science */ ?>
   <?php if (trim((string)($__st['tm'] ?? '')) !== ''): ?><p class="pd-story-tm"><?= esc((string)$__st['tm']) ?></p><?php endif; ?>
 </div></section>
 <?php endif; ?>

@@ -88,5 +88,11 @@ $launch=(string)file_get_contents($root.'/bin/launch-prepare.php');
 brand_assert('every bottle opens at 500 units (owner, 2026-10-17: "500 bottles of each"); no smaller launch target can come back',strpos($launch,'$stockTargets = [];')!==false&&strpos($launch,"=> 100")===false&&strpos($launch,"'launch.stock.all500.'")!==false&&strpos((string)file_get_contents($root.'/tools/dev_seed_lineup.php'),'fn(string $sku): int => 500;')!==false);
 brand_assert('a database outage shows a plain 503 page, never the shop as if every bottle were coming soon',strpos($header,"http_response_code(503)")!==false&&strpos($header,'Back in a moment.')!==false);
 
+
+/* people across the site (owner, 2026-12-04): the product timeline, Learn, FAQ and the blog carry a people photo; the
+   photos are generated, so none is captioned, named or placed beside reviews as if it were a customer */
+$pp=fn(string $f):string=>(string)file_get_contents($root.'/'.$f);
+brand_assert('people photos sit on the product timeline, Learn, FAQ and the blog',strpos($pp('m/product.php'),"people_photo_html('home-hero'")!==false&&strpos($pp('m/learn.php'),"people_photo_html('story'")!==false&&strpos($pp('m/faq.php'),"people_photo_html('contact'")!==false&&strpos($pp('m/blog.php'),"people_photo_html('story-hero'")!==false);
+brand_assert('no people photo is placed on the reviews page, where it would read as a customer',strpos($pp('m/reviews.php'),'people_photo')===false);
 echo $failures===0?"\nBRAND V3 TESTS PASS\n":"\n{$failures} BRAND V3 TEST FAILURE(S)\n";
 exit($failures===0?0:1);

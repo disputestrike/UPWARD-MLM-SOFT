@@ -268,7 +268,8 @@ if (trim((string)($__st['h'] ?? '')) !== ''): ?>
 if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product_outcome($__sku) : ['outcome' => ''];
   $__mbl2 = money_back_line(); ?>
 <section class="pd-expect" aria-labelledby="expect-h"><div class="wrap">
-  <?php if (!$program): ?>
+  <?php if (!$program): $__lifePic = people_photo_html('home-hero', 'A woman holding a glass of water in her kitchen', 'pd-expect-photo'); ?>
+  <div class="pd-expect-grid<?= $__lifePic !== '' ? ' has-photo' : '' ?>"><div>
   <div class="sec-head"><p class="sub">What to expect</p><h2 class="h2" id="expect-h">Your first thirty days, step by step.</h2></div>
   <ol class="expect-steps">
     <?php /* the bottle's own first week and first month (database/seed/outcomes.php 'expect'), else the routine every daily bottle shares */
@@ -280,6 +281,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
     <li><em>Weeks 2 to 4</em><b><?= esc(isset($__ex2[0]) ? (string)$__ex2[0] : ($__po2['outcome'] !== '' ? $__po2['outcome'] : (string)$__facts['line'])) ?><sup>&dagger;</sup></b><span><?= esc(isset($__ex2[1]) ? (string)$__ex2[1] : 'Stay consistent: the same serving, every day. Most people judge a routine at 30 days.') ?></span></li>
     <li><em>Day 30</em><b>Love it, or your money back.</b><span><?= $__mbl2 !== '' ? 'Not feeling it? Email us inside the '.esc($__mbl2).' window and we refund the bottle.' : 'Then decide for yourself.' ?></span></li>
   </ol>
+  </div><?= $__lifePic ?></div>
   <?php endif; ?>
   <div class="sec-head"<?= $program ? '' : ' style="margin-top:44px"' ?>><p class="sub">How it compares</p><h2 class="h2"<?= $program ? ' id="expect-h"' : '' ?>><?= esc($p['product_name']) ?> next to a typical bottle on the shelf</h2></div>
   <div class="pd-compare-wrap"><table class="pd-compare">

@@ -1270,3 +1270,16 @@ dialog.zoomx::backdrop{background:rgba(28,26,22,.84)}
 }
 /* on the narrowest phones the picture already names the three bottles, so the line that lists them gives way */
 @media(max-width:359px){.hx-lead{display:none}}
+
+/* 31. People on the product page (owner, 2026-12-04: "we need to have images of people ... across the website"): the
+   thirty-day timeline sits beside a photo of the daily habit, as Seed, IM8 and UMZU put people beside the routine.
+   The photo carries no caption and no name: it is never presented as a customer. */
+.pd-expect-grid.has-photo{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center}
+.pd-expect-photo{border-radius:18px;overflow:hidden;aspect-ratio:4/5;background:var(--bone2)}
+.pd-expect-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 40%}
+.pd-expect-grid.has-photo .sec-head:not(#_){text-align:left;margin:0 0 24px;max-width:none}
+.pd-expect-grid.has-photo .expect-steps:not(#_){grid-template-columns:1fr;gap:12px}
+.pd-expect-grid.has-photo .expect-steps li{grid-template-columns:118px 1fr;column-gap:18px;row-gap:4px;align-items:start}
+.pd-expect-grid.has-photo .expect-steps em{grid-row:span 2;padding-top:4px}
+@media(max-width:860px){.pd-expect-grid.has-photo{grid-template-columns:1fr;gap:24px}.pd-expect-photo{aspect-ratio:3/2;order:-1}}
+@media(max-width:520px){.pd-expect-grid.has-photo .expect-steps li{grid-template-columns:1fr}.pd-expect-grid.has-photo .expect-steps em{grid-row:auto;padding-top:0}}

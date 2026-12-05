@@ -20,7 +20,9 @@ $transactional = substr($mailer, (int)strpos($mailer, 'function mail_is_transact
 $check('a restock notice is not a transactional email: it always carries an unsubscribe link', strpos($transactional, 'back_in_stock') === false);
 $check('a restock notice never goes to an address that unsubscribed',
     (bool)preg_match("/'back_in_stock'\)\s*return\s*!is_suppressed\(/", $mailer));
-$check('the notice says why it was sent', strpos($mailer, 'You asked us to tell you when this product was back in stock') !== false);
+/* the footer notice of each email lives in the flow registry since the email foundations (m/inc/email_flows.php) */
+$flows = $read('m/inc/email_flows.php');
+$check('the notice says why it was sent', strpos($mailer.$flows, 'You asked us to tell you when this product was back in stock') !== false);
 $check('each request is emailed once (the queue key carries the request id)', strpos($mailer, "'back-in-stock-v1:'.(int)\$requestId") !== false);
 
 $check('the request form only accepts a POST with the visitor\'s own session token',

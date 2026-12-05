@@ -330,7 +330,7 @@ function mail_html_to_text($html){
   return trim($t);
 }
 
-function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUrl=''){
+function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUrl='', $replyTo=''){
   if (!email_sending_enabled()) return [false, 'SENDING_DISABLED'];
   $key = trim((string)(getenv('RESEND_API_KEY') ?: ''));
   $from = trim((string)(getenv('RESEND_FROM') ?: ''));
@@ -342,9 +342,12 @@ function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUr
     'html' => $html,
     'text' => mail_html_to_text((string)$html),
   ];
-  /* a reply reaches the support mailbox from Site settings, not the sending address (go-live audit 2026-11-12, #121) */
+  /* a reply reaches the support mailbox from Site settings, not the sending address (go-live audit 2026-11-12, #121);
+     a message queued with its own reply-to (the contact form: the person who wrote) replies there instead */
   $support = function_exists('company_setting') ? strtolower(trim((string)company_setting('support_email'))) : '';
-  if ($support !== '' && filter_var($support, FILTER_VALIDATE_EMAIL) && $support !== strtolower(trim((string)$to))) $payload['reply_to'] = $support;
+  $replyTo = strtolower(trim((string)$replyTo));
+  if ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) $payload['reply_to'] = $replyTo;
+  elseif ($support !== '' && filter_var($support, FILTER_VALIDATE_EMAIL) && $support !== strtolower(trim((string)$to))) $payload['reply_to'] = $support;
   if ($unsubscribeUrl !== '') {
     $payload['headers'] = [
       'List-Unsubscribe' => '<'.$unsubscribeUrl.'>',
@@ -377,29 +380,59 @@ function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUr
   return [false, 'http'.$code];
 }
 
-function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDays=0){
+/* Queue one email. The registry (m/inc/email_flows.php) gives each flow its kind, priority and send window; $opts can
+   set, for this message: country (2 letters; else the contact's), check_ref (truths confirmed at send time, see
+   email_send_checks()), expires_at (DateTimeImmutable or a database time: held past it, the message is dropped),
+   priority, scheduled_at (DateTimeImmutable or a database time; replaces $delayDays), reply_to, window ('instant',
+   'day' or 'none'), campaign (the utm_campaign of a broadcast) and step_key. A message in the 'day' window that would
+   fall in the reader's quiet hours is scheduled for their morning. Marketing never goes out without a postal address in
+   the footer (CAN-SPAM). */
+function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDays=0, array $opts=[]){
   $l = mailer_db();
   $to = email_normalize($to);
   $flow = substr(preg_replace('/[^a-z0-9_]/', '', strtolower((string)$flow)), 0, 40);
   if (!$l || $to === '' || $flow === '' || app_url() === '') return false;
   list($programKey, $programVersion, $stepKey) = email_program_for($flow);
+  $optStep = substr(preg_replace('/[^a-z0-9_]/', '', strtolower((string)($opts['step_key'] ?? ''))), 0, 40);
+  if ($optStep !== '') $stepKey = $optStep;
   $transactional = mail_is_transactional($flow);
+  $kind = $transactional ? 'transactional' : email_flow_kind($flow);
+  if ($kind === 'transactional' && !$transactional) $kind = 'marketing';
+  $entry = email_flow($flow);
   if (!$transactional) {
     if (!mail_marketing_allowed($to, $flow, $programKey, $programVersion)) return false;
+    if (trim((string)(function_exists('company_setting') ? company_setting('address') : '')) === '') {
+      error_log('email: postal address missing');
+      return false;
+    }
   }
   $unsubscribe = $transactional ? '' : unsub_url($to);
   if (!$transactional && $unsubscribe === '') return false;
   $html = str_replace('{{UNSUB}}', $unsubscribe, (string)$html);
-  $notice = $transactional
-    ? 'You are receiving this essential account or order message because you used Upward.'
-    : (((string)$flow === 'partner_notice')
-        ? 'You are receiving this because you are an Upward Brand Partner. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'
-        : (((string)$flow === 'back_in_stock')
-            ? 'You asked us to tell you when this product was back in stock. This is the only email that request sends. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'
-            : 'You opted in to Upward email. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'));
-  $html = str_replace('{{FOOTER_NOTICE}}', $notice, $html);
+  $html = str_replace('{{FOOTER_NOTICE}}', email_footer_notice($flow, $kind, $to, $unsubscribe), $html);
+  $clickToken = bin2hex(random_bytes(6));
+  $html = email_tag_links($html, $flow, $kind, $clickToken, (string)($opts['campaign'] ?? ''));
   $messageKind = $transactional ? 'transactional' : 'marketing';
   $delayDays = max(0, min(365, (int)$delayDays));
+  $priority = isset($opts['priority']) ? (int)$opts['priority'] : ($entry ? (int)$entry['priority'] : ($transactional ? 0 : 5));
+  $priority = max(0, min(255, $priority));
+  $country = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', (string)($opts['country'] ?? '')), 0, 2));
+  if (strlen($country) !== 2) $country = email_contact_country($to);
+  $window = (string)($opts['window'] ?? ($entry ? $entry['window'] : ($transactional ? 'instant' : 'day')));
+  if (!in_array($window, ['instant', 'day', 'none'], true)) $window = $transactional ? 'instant' : 'day';
+  $dbFormat = static function ($when): ?string {
+    $moment = email_moment($when);
+    return $moment ? $moment->setTimezone(email_db_zone())->format('Y-m-d H:i:s') : null;
+  };
+  /* null lets MySQL schedule it at NOW() plus the delay, on the same clock the queue reads */
+  $scheduledAt = isset($opts['scheduled_at']) ? $dbFormat($opts['scheduled_at']) : null;
+  if ($scheduledAt === null && $window === 'day') {
+    $due = email_now()->modify('+'.$delayDays.' days');
+    if (email_in_quiet_hours($country, $due)) $scheduledAt = email_next_send_at($country, $due)->format('Y-m-d H:i:s');
+  }
+  $expiresAt = isset($opts['expires_at']) ? $dbFormat($opts['expires_at']) : null;
+  $checkRef = substr(trim((string)($opts['check_ref'] ?? '')), 0, 190);
+  $replyTo = email_normalize((string)($opts['reply_to'] ?? ''));
   $dedupe = $dedupe === null ? null : substr((string)$dedupe, 0, 190);
   $messageRef = $dedupe === null
     ? 'em_'.bin2hex(random_bytes(16))
@@ -407,14 +440,15 @@ function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDa
   $payloadHash = hash('sha256', (string)$subject."\0".$html);
   $stmt = mysqli_prepare($l, "INSERT IGNORE INTO m_email_queue
     (message_ref,to_email,to_name,flow,program_key,program_version,step_key,message_kind,
-     subject,html,payload_sha256,status,delivery_status,dedupe_key,scheduled_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,'queued','pending',?,DATE_ADD(NOW(),INTERVAL ? DAY))");
+     subject,html,payload_sha256,status,delivery_status,dedupe_key,scheduled_at,
+     priority,country_code,expires_at,check_ref,reply_to,click_token)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,'queued','pending',?,COALESCE(?,DATE_ADD(NOW(),INTERVAL ? DAY)),?,?,?,?,?,?)");
   if (!$stmt) return false;
   $name = substr(trim((string)$name), 0, 190);
   $subject = substr(trim((string)$subject), 0, 255);
   mysqli_stmt_bind_param(
     $stmt,
-    'ssssssssssssi',
+    'sssssssssssssiisssss',
     $messageRef,
     $to,
     $name,
@@ -427,34 +461,46 @@ function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDa
     $html,
     $payloadHash,
     $dedupe,
-    $delayDays
+    $scheduledAt,
+    $delayDays,
+    $priority,
+    $country,
+    $expiresAt,
+    $checkRef,
+    $replyTo,
+    $clickToken
   );
   if (!mysqli_stmt_execute($stmt) || mysqli_stmt_affected_rows($stmt) !== 1) return false;
   lifecycle_event($to, $programKey, $programVersion, $stepKey, 'queued', 'queue:'.$messageRef);
-  if ($transactional && $delayDays === 0) mail_send_now($messageRef);
+  if ($delayDays === 0 && $scheduledAt === null && ($transactional || $window === 'instant')) mail_send_now($messageRef, $window === 'instant');
   return true;
 }
 
-/* Account emails (setup links, password resets, receipts) go out at once instead of waiting for
-   the next scheduled run, so a member who asks for a link gets it while they wait. If this send
-   fails the message stays queued and the scheduler retries it as before. */
-function mail_send_now($messageRef){
+/* Account emails (setup links, password resets, receipts) and instant marketing (the welcome email) go out at once
+   instead of waiting for the next scheduled run, so a person who asks for a link gets it while they wait. A marketing
+   message passes the same checks the queue run applies (mail_send_gate()). If this send fails the message stays queued
+   and the scheduler retries it as before. $instant: the caller queued it in the instant window. */
+function mail_send_now($messageRef, $instant=false){
   $l = mailer_db();
   if (!$l || !email_sending_enabled()) return false;
   if (trim((string)(getenv('RESEND_API_KEY') ?: '')) === '' || trim((string)(getenv('RESEND_FROM') ?: '')) === '') return false;
   mysqli_begin_transaction($l);
-  $stmt = mysqli_prepare($l, "SELECT * FROM m_email_queue WHERE message_ref=? AND status='queued' AND message_kind='transactional'
+  $stmt = mysqli_prepare($l, "SELECT * FROM m_email_queue WHERE message_ref=? AND status='queued'
     AND scheduled_at<=NOW() LIMIT 1 FOR UPDATE SKIP LOCKED");
   mysqli_stmt_bind_param($stmt, 's', $messageRef);
   mysqli_stmt_execute($stmt);
   $message = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-  if (!$message) { mysqli_commit($l); return false; }
+  $pickable = $message && ($message['message_kind'] === 'transactional' || $instant || (string)(email_flow((string)$message['flow'])['window'] ?? '') === 'instant');
+  if (!$pickable) { mysqli_commit($l); return false; }
   $claim = mysqli_prepare($l, "UPDATE m_email_queue SET status='processing',claimed_at=NOW() WHERE id=? AND status='queued'");
   mysqli_stmt_bind_param($claim, 'i', $message['id']);
   mysqli_stmt_execute($claim);
   if (mysqli_stmt_affected_rows($claim) !== 1) { mysqli_rollback($l); return false; }
   mysqli_commit($l);
-  list($ok, $result) = resend_send($message['to_email'], $message['to_name'], $message['subject'], $message['html'], $message['message_ref'], '');
+  $gate = mail_send_gate($l, $message, true);
+  if ($gate['action'] !== 'send') return false;
+  $unsubscribe = $message['message_kind'] === 'marketing' ? unsub_url($message['to_email']) : '';
+  list($ok, $result) = resend_send($message['to_email'], $message['to_name'], $message['subject'], $gate['html'], $message['message_ref'], $unsubscribe, (string)($message['reply_to'] ?? ''));
   if ($ok) {
     $done = mysqli_prepare($l, "UPDATE m_email_queue SET status='sent',delivery_status='submitted',provider_id=?,sent_at=NOW(),
       attempts=attempts+1,error=NULL,claimed_at=NULL WHERE id=? AND status='processing'");
@@ -468,6 +514,95 @@ function mail_send_now($messageRef){
   mysqli_stmt_bind_param($back, 'si', $error, $message['id']);
   mysqli_stmt_execute($back);
   return false;
+}
+
+/* Everything a claimed message ('processing') must pass just before it is sent, in this order: marketing permission
+   (consent, the owner switch, suppression), quiet hours in the reader's zone, the marketing frequency cap, then the
+   truth checks in check_ref. Returns ['action' => 'send', 'html' => ...] or ['action' => 'held'|'skipped'|'deferred',
+   'html' => ''] after updating the row. $instant: sent the moment it was queued, so quiet hours do not apply. */
+function mail_send_gate(mysqli $l, array $message, bool $instant=false): array {
+  $id = (int)$message['id'];
+  $flow = (string)$message['flow'];
+  $entry = email_flow($flow);
+  $kind = $message['message_kind'] === 'transactional' ? 'transactional' : email_flow_kind($flow);
+  if ($kind === 'transactional' && $message['message_kind'] !== 'transactional') $kind = 'marketing';
+  $set = static function (string $sql, string $types, ...$values) use ($l): void {
+    $stmt = mysqli_prepare($l, $sql);
+    if (!$stmt) return;
+    mysqli_stmt_bind_param($stmt, $types, ...$values);
+    mysqli_stmt_execute($stmt);
+  };
+  if ($message['message_kind'] === 'marketing'
+      && !mail_marketing_allowed($message['to_email'], $flow, $message['program_key'], $message['program_version'])) {
+    $set("UPDATE m_email_queue SET status='suppressed',delivery_status='suppressed',error='consent or program approval missing',claimed_at=NULL
+      WHERE id=? AND status='processing'", 'i', $id);
+    return ['action' => 'held', 'html' => ''];
+  }
+  $country = (string)($message['country_code'] ?? '');
+  if ($country === '' && $kind !== 'transactional') $country = email_contact_country((string)$message['to_email']);
+  $window = (string)($entry['window'] ?? ($kind === 'transactional' ? 'instant' : 'day'));
+  $now = email_now();
+  if (!$instant && $kind !== 'transactional' && $window === 'day' && email_in_quiet_hours($country, $now)) {
+    $later = email_next_send_at($country, $now)->format('Y-m-d H:i:s');
+    $set("UPDATE m_email_queue SET status='queued',claimed_at=NULL,scheduled_at=?,error='quiet hours: deferred' WHERE id=? AND status='processing'", 'si', $later, $id);
+    return ['action' => 'deferred', 'html' => ''];
+  }
+  if ($kind === 'marketing' && empty($entry['cap_exempt'])) {
+    $until = mail_cap_until($l, (string)$message['to_email'], $now);
+    if ($until !== null) {
+      $later = email_next_send_at($country, $until);
+      $limit = null;
+      if (!empty($message['expires_at'])) $limit = email_moment((string)$message['expires_at']);
+      elseif ((int)($entry['max_delay_days'] ?? 0) > 0 && !empty($message['created_at'])) $limit = email_moment((string)$message['created_at'])?->modify('+'.(int)$entry['max_delay_days'].' days');
+      if ($limit !== null && $later > $limit) {
+        $set("UPDATE m_email_queue SET status='capped',delivery_status='capped',error='frequency cap: expired',claimed_at=NULL WHERE id=? AND status='processing'", 'i', $id);
+        return ['action' => 'skipped', 'html' => ''];
+      }
+      $at = $later->format('Y-m-d H:i:s');
+      $set("UPDATE m_email_queue SET status='queued',claimed_at=NULL,scheduled_at=?,error='capped: deferred' WHERE id=? AND status='processing'", 'si', $at, $id);
+      return ['action' => 'deferred', 'html' => ''];
+    }
+  }
+  $checks = email_send_checks($message);
+  if (!$checks['ok']) {
+    $error = substr('check failed: '.$checks['reason'], 0, 500);
+    $set("UPDATE m_email_queue SET status='skipped',delivery_status='skipped',error=?,claimed_at=NULL WHERE id=? AND status='processing'", 'si', $error, $id);
+    return ['action' => 'skipped', 'html' => ''];
+  }
+  if ($checks['html'] !== (string)$message['html']) {
+    /* the row keeps what was actually sent (an ended code taken out) */
+    $set("UPDATE m_email_queue SET html=? WHERE id=? AND status='processing'", 'si', $checks['html'], $id);
+  }
+  return ['action' => 'send', 'html' => $checks['html']];
+}
+
+/* The marketing frequency cap (Admin > Emails > Settings: per day and per week). Counts the marketing emails sent to
+   this address (registry kind 'marketing'; order, account, requested and partner emails never count). null when one
+   more may go now, else the earliest moment both caps allow one. */
+function mail_cap_until(mysqli $l, string $to, DateTimeImmutable $now): ?DateTimeImmutable {
+  $capDay = (int)email_setting_value('cap_day');
+  $capWeek = (int)email_setting_value('cap_week');
+  if ($capDay <= 0 && $capWeek <= 0) return null;
+  $flows = [];
+  foreach (email_flows() as $key => $flowEntry) if ($flowEntry['kind'] === 'marketing') $flows[] = "'".mysqli_real_escape_string($l, $key)."'";
+  if (!$flows) return null;
+  $stmt = mysqli_prepare($l, "SELECT sent_at FROM m_email_queue WHERE to_email=? AND message_kind='marketing' AND status='sent'
+    AND sent_at>=NOW()-INTERVAL 7 DAY AND flow IN (".implode(',', $flows).") ORDER BY sent_at DESC LIMIT 20");
+  if (!$stmt) return null;
+  mysqli_stmt_bind_param($stmt, 's', $to);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $sent = [];
+  while ($result && ($row = mysqli_fetch_row($result))) { $m = email_moment((string)$row[0]); if ($m) $sent[] = $m; }
+  $until = null;
+  $dayAgo = $now->modify('-24 hours');
+  $inDay = array_values(array_filter($sent, static fn($m) => $m > $dayAgo));
+  if ($capDay > 0 && count($inDay) >= $capDay) $until = $inDay[$capDay - 1]->modify('+24 hours');
+  if ($capWeek > 0 && count($sent) >= $capWeek) {
+    $week = $sent[$capWeek - 1]->modify('+7 days');
+    if ($until === null || $week > $until) $until = $week;
+  }
+  return ($until !== null && $until > $now) ? $until : null;
 }
 
 /* The first line of every email's footer: how to reach a person (the support mailbox from Site settings), or ''. */
@@ -937,7 +1072,7 @@ function mail_digest_owner_alerts(mysqli $l): int {
     $lines = '';
     foreach (array_slice($alerts, 0, 60) as $alert) {
       $subject = preg_replace('/^\[Upward\]\s*/', '', (string)$alert['subject']);
-      $lines .= '<tr><td style="padding:4px 12px 4px 0;white-space:nowrap;color:#6b655c;vertical-align:top">'.esc(substr((string)$alert['created_at'], 0, 16)).'</td><td style="padding:4px 0">'.esc((string)$subject).'</td></tr>';
+      $lines .= '<tr><td style="padding:4px 12px 4px 0;white-space:nowrap;color:#6b5a3a;vertical-align:top">'.esc(substr((string)$alert['created_at'], 0, 16)).'</td><td style="padding:4px 0">'.esc((string)$subject).'</td></tr>';
     }
     $more = count($alerts) - 60;
     $first = substr((string)$alerts[0]['created_at'], 0, 16); $last = substr((string)$alerts[count($alerts) - 1]['created_at'], 0, 16);
@@ -947,14 +1082,14 @@ function mail_digest_owner_alerts(mysqli $l): int {
       .'<p style="margin:0 0 6px">Page errors are listed in Admin &gt; Errors, job failures in Admin &gt; Scheduled jobs, payments to check in Admin &gt; Payments to review. New alerts arrive one by one from now on.</p>';
     $base = app_url();
     $html = email_layout(count($alerts).' alerts while email was off', $body, $base !== '' ? ['label' => 'Open the admin', 'url' => rtrim($base, '/').'/m/admin/dashboard.php'] : null);
-    $html = str_replace('{{FOOTER_NOTICE}}', 'You are receiving this essential account or order message because you used Upward.', $html);
+    $html = str_replace('{{FOOTER_NOTICE}}', email_footer_notice('account_ops_alert', 'transactional', $to, ''), $html);
     $subject = '[Upward] '.count($alerts).' alerts while email was off';
     $dedupe = 'owner-alert-digest:'.substr(hash('sha256', $to.'|'.implode(',', $ids)), 0, 40);
     $messageRef = 'em_'.substr(hash('sha256', $dedupe), 0, 32);
     $payloadHash = hash('sha256', $subject."\0".$html);
     $insert = mysqli_prepare($l, "INSERT IGNORE INTO m_email_queue
-      (message_ref,to_email,to_name,flow,program_key,program_version,step_key,message_kind,subject,html,payload_sha256,status,delivery_status,dedupe_key,scheduled_at)
-      VALUES (?,?,'Upward owner','account_ops_alert','transactional','v1','account_ops_alert','transactional',?,?,?,'queued','pending',?,NOW())");
+      (message_ref,to_email,to_name,flow,program_key,program_version,step_key,message_kind,subject,html,payload_sha256,status,delivery_status,dedupe_key,scheduled_at,priority)
+      VALUES (?,?,'Upward owner','account_ops_alert','transactional','v1','account_ops_alert','transactional',?,?,?,'queued','pending',?,NOW(),0)");
     if (!$insert) { mysqli_rollback($l); continue; }
     mysqli_stmt_bind_param($insert, 'ssssss', $messageRef, $to, $subject, $html, $payloadHash, $dedupe);
     if (!mysqli_stmt_execute($insert) || mysqli_stmt_affected_rows($insert) !== 1) { mysqli_rollback($l); continue; }

@@ -169,9 +169,12 @@ function email_time($when, string $zone = 'America/Chicago'): string
     return $local->format('g:i A').' '.$abbr;
 }
 
-/* Quiet hours as [start, end, morning send hour]; start == end means none. */
+/* Quiet hours as [start, end, morning send hour]; start == end means none. Tests pin them through
+   $GLOBALS['upward_email_quiet_hours'] (same idea as the email transport hook); nothing in the application sets it. */
 function email_quiet_hours(): array
 {
+    $pinned = $GLOBALS['upward_email_quiet_hours'] ?? null;
+    if (is_array($pinned) && count($pinned) === 3) return array_map('intval', array_values($pinned));
     return [(int)email_setting_value('quiet_start'), (int)email_setting_value('quiet_end'), (int)email_setting_value('send_hour')];
 }
 
@@ -279,6 +282,165 @@ function email_welcome_code_for(string $email): ?array
     if (promo_first_order_blocked($promo, $email, '')) return null;
     if (email_is_partner($email)) return null;
     return $promo;
+}
+
+/* The Brand Partner member id on this address ('' when the address is not a partner's). */
+function email_partner_member_id(string $email): string
+{
+    $email = strtolower(trim($email));
+    $db = function_exists('db') ? db() : null;
+    if (!$db || $email === '') return '';
+    $stmt = @$db->prepare("SELECT legacy_distributor_id FROM m_people WHERE canonical_email=? AND account_kind='distributor' AND legacy_distributor_id IS NOT NULL ORDER BY id LIMIT 1");
+    if (!$stmt) return '';
+    $stmt->bind_param('s', $email);
+    if (!$stmt->execute()) return '';
+    return trim((string)($stmt->get_result()->fetch_row()[0] ?? ''));
+}
+
+/* ---------- the footer line that says why this email came ---------- */
+
+/* $unsubscribe is the person's own unsubscribe link ('' for an order or account email). */
+function email_footer_notice(string $flow, string $kind, string $to, string $unsubscribe): string
+{
+    $link = $unsubscribe !== '' ? ' <a href="'.esc($unsubscribe).'" style="color:#ecd27a;text-decoration:underline">Unsubscribe</a>.' : '';
+    if ($kind === 'transactional') return 'You are getting this email because of your Upward order or account.';
+    if ($kind === 'requested') {
+        $notice = trim((string)(email_flow($flow)['notice'] ?? ''));
+        return ($notice !== '' ? $notice : 'You asked us for this email.').$link;
+    }
+    if ($kind === 'partner') {
+        $member = email_partner_member_id($to);
+        $inProgram = $member !== '' && function_exists('country_member_in_program') && country_member_in_program($member);
+        return ($inProgram ? 'You are getting this because you are an Upward Brand Partner.' : 'You are getting this because you have an Upward account.').$link;
+    }
+    return 'You are getting this because you signed up for Upward email.'.$link;
+}
+
+/* ---------- link tags ---------- */
+
+/* Adds utm_source=email, utm_medium, utm_campaign and utm_content (the message's random click token) to every link to
+   this site, so a visit from an email is counted and marks the reader as engaged. Never tagged: the sign-in and setup
+   emails (their links carry one-time tokens), pages that open a document or an account with a signed link, and any
+   link whose query already carries a token. First-touch attribution stores the landing address, and it must never
+   store a token. A #fragment stays at the end. */
+function email_tag_links(string $html, string $flow, string $kind, string $token, string $campaign = ''): string
+{
+    if (!preg_match('/^[a-f0-9]{12}$/', $token)) return $html;
+    if (defined('MAIL_LINK_FLOWS') && in_array($flow, MAIL_LINK_FLOWS, true)) return $html;
+    $base = function_exists('app_url') ? rtrim((string)app_url(), '/') : '';
+    if ($base === '') return $html;
+    $medium = $flow === 'broadcast' ? 'campaign' : (in_array($kind, ['marketing', 'requested', 'partner'], true) ? 'lifecycle' : 'transactional');
+    $slug = trim(preg_replace('/[^a-z0-9_-]+/', '-', strtolower($campaign)), '-');
+    $name = $slug !== '' ? $slug : $flow;
+    $skipPages = '~/(reset|verify|business-claim|unsubscribe|unsub|receipt|credit-note|order-status|payment-proof|order|pay|business-pay|paypal|stay|birthday)\.php$~i';
+    $skipKeys = ['t', 's', 'k', 'x', 'o', 'token', 'sig'];
+    return (string)preg_replace_callback('~(<a\b[^>]*?\bhref=)(["\'])([^"\']*)\2~i', static function (array $m) use ($base, $medium, $name, $token, $skipPages, $skipKeys): string {
+        $raw = html_entity_decode($m[3], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if (stripos($raw, $base.'/') !== 0 && strcasecmp($raw, $base) !== 0) return $m[0];
+        $parts = parse_url($raw);
+        if ($parts === false) return $m[0];
+        if (preg_match($skipPages, (string)($parts['path'] ?? ''))) return $m[0];
+        parse_str((string)($parts['query'] ?? ''), $query);
+        foreach ($skipKeys as $key) if (array_key_exists($key, $query)) return $m[0];
+        foreach (array_keys($query) as $key) if (stripos((string)$key, 'utm_') === 0) return $m[0];
+        $fragment = '';
+        $hash = strpos($raw, '#');
+        if ($hash !== false) { $fragment = substr($raw, $hash); $raw = substr($raw, 0, $hash); }
+        $tags = 'utm_source=email&utm_medium='.rawurlencode($medium).'&utm_campaign='.rawurlencode($name).'&utm_content='.$token;
+        $url = $raw.(strpos($raw, '?') === false ? '?' : (substr($raw, -1) === '?' || substr($raw, -1) === '&' ? '' : '&')).$tags.$fragment;
+        return $m[1].$m[2].htmlspecialchars($url, ENT_QUOTES, 'UTF-8').$m[2];
+    }, $html);
+}
+
+/* ---------- truths confirmed just before sending ----------
+   A message's check_ref is a '|' list of rules ("nobuy|promo:WELCOME15|stock:12"). Each rule is a function
+   email_check_<rule>(array $message, string $arg): string returning '' when the email may go, or the reason it may not.
+   Later groups add rules by adding functions. The promo rule does not stop the email: it takes the ended code out. */
+
+/* ['ok' => bool, 'reason' => string, 'html' => the HTML to send]. An unknown rule fails closed. */
+function email_send_checks(array $message): array
+{
+    $html = (string)($message['html'] ?? '');
+    foreach (preg_split('/\|/', (string)($message['check_ref'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $rule) {
+        $rule = trim($rule);
+        if ($rule === '') continue;
+        [$name, $arg] = array_pad(explode(':', $rule, 2), 2, '');
+        $name = strtolower(trim($name));
+        if ($name === 'promo') {
+            $ended = email_check_promo($message, trim($arg));
+            if ($ended === '') continue;
+            if (!empty(email_flow((string)($message['flow'] ?? ''))['code_required'])) return ['ok' => false, 'reason' => $ended, 'html' => $html];
+            $html = (string)preg_replace('~<!--eu:code-->.*?<!--/eu:code-->~s', '', $html);
+            continue;
+        }
+        $fn = 'email_check_'.preg_replace('/[^a-z0-9_]/', '', $name);
+        if ($name === '' || !function_exists($fn)) return ['ok' => false, 'reason' => 'unknown rule '.$name, 'html' => $html];
+        $reason = (string)$fn($message, trim($arg));
+        if ($reason !== '') return ['ok' => false, 'reason' => $reason, 'html' => $html];
+    }
+    return ['ok' => true, 'reason' => '', 'html' => $html];
+}
+
+/* nobuy: the person has paid for an order since this email was queued. */
+function email_check_nobuy(array $message, string $arg): string
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return 'database unavailable';
+    $email = strtolower(trim((string)($message['to_email'] ?? '')));
+    $since = (string)($message['created_at'] ?? '');
+    $stmt = @$db->prepare("SELECT 1 FROM m_orders WHERE LOWER(email)=? AND payment_status IN ('captured','partially_refunded') AND amount_captured>0
+        AND COALESCE(paid_at,created_at)>=? LIMIT 1");
+    if (!$stmt) return 'orders unreadable';
+    $stmt->bind_param('ss', $email, $since);
+    if (!$stmt->execute()) return 'orders unreadable';
+    return $stmt->get_result()->fetch_row() ? 'bought since it was queued' : '';
+}
+
+/* promo:CODE: the code has ended, or it is a first-order code and this address has bought. */
+function email_check_promo(array $message, string $code): string
+{
+    @include_once __DIR__.'/offers.php';
+    if ($code === '' || !function_exists('promo_lookup')) return 'no code';
+    $promo = promo_lookup($code);
+    if (!$promo) return 'code '.strtoupper($code).' has ended';
+    if (promo_first_order_blocked($promo, (string)($message['to_email'] ?? ''), '')) return 'code '.strtoupper($code).' is for a first order';
+    return '';
+}
+
+/* stock:PID: the product is off sale, priced 0 or sold out (a pack: one of its bottles is). */
+function email_check_stock(array $message, string $arg): string
+{
+    $pid = (int)$arg;
+    $p = $pid > 0 && function_exists('product') ? product($pid) : null;
+    if (!$p || (string)($p['status'] ?? '1') === '0') return 'product '.$pid.' is not on sale';
+    if ((float)($p['price'] ?? 0) <= 0) return 'product '.$pid.' has no price';
+    if (function_exists('product_is_pack') && product_is_pack($p)) {
+        @include_once __DIR__.'/packs.php';
+        return (function_exists('pack_available') && pack_available($p)) ? '' : 'pack '.$pid.' is sold out';
+    }
+    return (int)($p['qty'] ?? 0) > 0 ? '' : 'product '.$pid.' is sold out';
+}
+
+/* partner:MEMBERID: the Brand Partner's country does not run the program. */
+function email_check_partner(array $message, string $memberId): string
+{
+    return (function_exists('country_member_in_program') && country_member_in_program($memberId)) ? '' : 'partner '.$memberId.' is not in a program country';
+}
+
+/* order:REF: the order was refunded, canceled or released. */
+function email_check_order(array $message, string $ref): string
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return 'database unavailable';
+    $ref = strtoupper(trim($ref));
+    $stmt = @$db->prepare('SELECT status,payment_status FROM m_orders WHERE ref=? LIMIT 1');
+    if (!$stmt) return 'orders unreadable';
+    $stmt->bind_param('s', $ref);
+    if (!$stmt->execute()) return 'orders unreadable';
+    $row = $stmt->get_result()->fetch_assoc();
+    if (!$row) return 'order '.$ref.' not found';
+    if (in_array((string)$row['status'], ['cancelled', 'released', 'expired', 'refunded'], true) || (string)$row['payment_status'] === 'refunded') return 'order '.$ref.' was '.((string)$row['payment_status'] === 'refunded' ? 'refunded' : $row['status']);
+    return '';
 }
 
 /* ---------- engagement ---------- */

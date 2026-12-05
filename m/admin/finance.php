@@ -34,8 +34,8 @@ $subRunRateText = $subRunRates ? implode(' + ', array_map(static fn($r) => money
 
 $byDay = a_rows("SELECT DATE(COALESCE(paid_at,created_at)) d, COUNT(*) n, COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) rev FROM m_orders
   WHERE amount_captured>0 AND COALESCE(paid_at,created_at) >= (NOW() - INTERVAL 30 DAY) AND {$sc} GROUP BY DATE(COALESCE(paid_at,created_at)) ORDER BY d DESC LIMIT 30");
-$byChan = a_rows("SELECT CASE WHEN utm_source IS NULL OR utm_source='' THEN 'direct' ELSE utm_source END src,
-  COUNT(*) n, COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) rev FROM m_orders WHERE amount_captured>0 AND {$sc} GROUP BY src ORDER BY rev DESC LIMIT 10");
+/* by first-touch source, campaign and ad click (reports_sales_by_source in inc/reports.php), inside the operator's countries */
+$byChan = ($dbChan = db()) ? reports_sales_by_source($dbChan, "amount_captured>0 AND {$sc}", 'amount_captured/NULLIF(sales_rate,0)', 10) : [];
 $topProducts = a_rows("SELECT oi.name, SUM(oi.qty) qty, IFNULL(SUM(oi.qty*oi.price/NULLIF(o.sales_rate,0)),0) rev
   FROM m_order_items oi JOIN m_orders o ON o.id=oi.order_id AND o.amount_captured>0 AND {$scO}
   GROUP BY oi.name ORDER BY rev DESC LIMIT 10");
@@ -71,10 +71,10 @@ admin_pagehead('Finance','Money paid in, refunds, what is owed to partners, and 
 <div class="dcols" style="margin-top:1.4rem">
   <div class="dpanel">
     <h3>Sales by source</h3>
-    <table class="dtable"><tr><th>Source</th><th class="r">Orders</th><th class="r">Revenue</th></tr>
+    <table class="dtable"><tr><th>Source</th><th>Campaign</th><th>Ad click</th><th class="r">Orders</th><th class="r">Revenue</th></tr>
     <?php if($byChan): foreach($byChan as $c): ?>
-      <tr><td><?= esc($c['src']) ?></td><td class="r"><?= (int)$c['n'] ?></td><td class="r"><?= money($c['rev']) ?></td></tr>
-    <?php endforeach; else: ?><tr><td colspan="3">No paid orders yet.</td></tr><?php endif; ?>
+      <tr><td><?= esc($c['source']) ?></td><td><?= esc($c['campaign']) ?></td><td><?= esc($c['ad_click']) ?></td><td class="r"><?= (int)$c['orders'] ?></td><td class="r"><?= money($c['revenue']) ?></td></tr>
+    <?php endforeach; else: ?><tr><td colspan="5">No paid orders yet.</td></tr><?php endif; ?>
     </table>
   </div>
   <div class="dpanel">

@@ -488,6 +488,8 @@ function order_insert($l, $o, $ref){
     $uco=(string)($a['content']??''); $ut=(string)($a['term']??''); $rf=(string)($a['referrer']??''); $ld=(string)($a['landing']??'');
     $ua=mysqli_prepare($l,"update m_orders set utm_source=?,utm_medium=?,utm_campaign=?,utm_content=?,utm_term=?,referrer=?,landing=? where id=?");
     if($ua){ mysqli_stmt_bind_param($ua,'sssssssi',$us,$um,$uc,$uco,$ut,$rf,$ld,$oid); @mysqli_stmt_execute($ua); }
+    /* and the ad click ids of that first touch (fbclid, gclid, gbraid, wbraid, ttclid, msclkid), in their own columns */
+    if (function_exists('attribution_save_click_ids')) attribution_save_click_ids($l, 'm_orders', 'id', (int)$oid, $a);
   }
   /* Smartship lines start a Smartship only once the order is paid (smartship_start_from_order). */
 

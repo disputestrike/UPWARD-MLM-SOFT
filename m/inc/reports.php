@@ -182,6 +182,28 @@ function reports_revenue_summary(mysqli $db): array
     return ['orders' => (int)($row['orders'] ?? 0), 'captured_usd' => $captured, 'refunded_usd' => $refunded, 'net_usd' => round($captured - $refunded, 2)];
 }
 
+/* Paid orders by where they came from: the first touch's UTM source and campaign, and whether that visit came from an ad
+   click (the click id the platform adds to the link: Meta, Google, TikTok, Microsoft). $where picks the orders and
+   $revenue is the money each counts (the dashboard takes refunds off, Finance does not). Each row: source ('direct'
+   when none), campaign, ad_click ('' when none), orders, revenue. A database without the click-id columns (migration
+   068 not run yet) gets the same rows with ad_click blank. */
+function reports_sales_by_source(mysqli $db, string $where, string $revenue, int $limit): array
+{
+    $limit = max(1, min(100, $limit));
+    $click = "CASE WHEN COALESCE(fbclid,'')<>'' THEN 'Meta click'
+        WHEN COALESCE(gclid,'')<>'' OR COALESCE(gbraid,'')<>'' OR COALESCE(wbraid,'')<>'' THEN 'Google click'
+        WHEN COALESCE(ttclid,'')<>'' THEN 'TikTok click' WHEN COALESCE(msclkid,'')<>'' THEN 'Microsoft click' ELSE '' END";
+    $sql = static function (string $clickSql) use ($where, $revenue, $limit): string {
+        return "SELECT COALESCE(NULLIF(utm_source,''),'direct') source, COALESCE(utm_campaign,'') campaign, {$clickSql} ad_click,
+            COUNT(*) orders, COALESCE(SUM({$revenue}),0) revenue
+            FROM m_orders WHERE {$where} GROUP BY 1,2,3 ORDER BY revenue DESC, orders DESC LIMIT {$limit}";
+    };
+    $stmt = @$db->prepare($sql($click));
+    if (!$stmt) return reports_rows($db, $sql("''"));
+    if (!$stmt->execute()) return [];
+    return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}
+
 function reports_orders_filters(array $src): array
 {
     return [

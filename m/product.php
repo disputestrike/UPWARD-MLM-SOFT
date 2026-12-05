@@ -24,6 +24,14 @@ if ($p) {
   /* A shared link previews the product's own photo once one is uploaded (the drawn bottle is an inline
      image a chat app cannot fetch, so those links use the Upward brand card). */
   $__ogPhoto = pphoto($p); if ($__ogPhoto !== '' && strncmp($__ogPhoto, 'data:', 5) !== 0) $OG_IMAGE = $__ogPhoto;
+  /* A shared link is a product (og:type product) with its retail price here, and the fields Meta's catalog reads from a
+     page: the same item id the product feed (m/catalog.php) and the pixel's content_ids use, stock, brand, condition. */
+  require_once __DIR__.'/inc/catalog_feed.php';
+  $__ogUnit = price_unit($p, 'retail', country_current());
+  $OG_TYPE = 'product';
+  $OG_META = ['product:price:amount' => number_format((float)$__ogUnit['local'], 2, '.', ''), 'product:price:currency' => (string)$__ogUnit['currency'],
+    'product:retailer_item_id' => catalog_feed_id($p), 'product:brand' => 'Upward', 'product:availability' => catalog_feed_in_stock($p) ? 'in stock' : 'out of stock',
+    'product:condition' => 'new'];
 }
 if (!$p) http_response_code(404);
 /* A product page states its offers once, next to the price: the welcome offer under the price and Mix & save under the
@@ -88,6 +96,7 @@ $__base = canonical_base_url();
 $__ld = [
   '@context'=>'https://schema.org','@type'=>'Product',
   'name'=>$p['product_name'],
+  'sku'=>catalog_feed_id($p),   /* the id the product feed and the pixel use */
   'description'=>trim(mb_strimwidth(product_summary($p), 0, 300, '…')) ?: ($p['product_name'].' product information from Upward.'),
   'brand'=>['@type'=>'Brand','name'=>'Upward'],
   'offers'=>['@type'=>'Offer','priceCurrency'=>$retailUnit['currency'],'price'=>number_format((float)$retailUnit['local'],2,'.',''),
@@ -370,7 +379,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   <div class="pd-facts-head"><p class="eyebrow">What&rsquo;s inside</p><h2 id="facts-h">What is in <?= esc($p['product_name']) ?>, and why</h2><p><?php if ($__inLead !== ''): ?><?= esc($__inLead) ?><sup>&dagger;</sup><?php else: ?><?= esc($__facts['with']) ?>. <?= esc($__facts['serving']) ?> a serving, <?= (int)$__facts['servings'] ?> servings a bottle.<?php endif; ?></p></div>
   <?= highlights_html($__sku, 4) ?>
   <?php $__guide = ingredient_guide_html($__sku); if ($__guide !== ''): /* every ingredient and what it does, one tap away: Seed shows its blends and puts the full list behind "View Strains + Ingredients" */
-    $__nIng = substr_count($__guide, 'class="ig-item"'); $__nAll = count(product_ingredient_guide($__sku));   /* a count only when it is every row on the printed label */ ?>
+    $__nIng = substr_count($__guide, 'class="ig-item"'); $__nAll = product_label_ingredient_count($__sku);   /* a count only when the guide shows every name printed on the label */ ?>
   <details class="pd-guide pd-guide-fold"><summary>View <?= $__nIng === $__nAll ? 'all '.$__nIng.' ingredients' : 'the ingredients' ?>, and what each one does</summary><?= $__guide ?></details>
   <?php endif; ?>
   <details class="pd-label" id="labelFold"><summary>Supplement Facts, directions and cautions</summary>

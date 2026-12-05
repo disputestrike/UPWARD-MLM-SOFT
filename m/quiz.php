@@ -31,7 +31,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $st = mysqli_prepare($l, "INSERT INTO m_leads (email,source,code,utm_source,utm_medium,utm_campaign,referrer,landing,created_at,updated_at)
       VALUES (?,'quiz','',?,?,?,?,?,NOW(),NOW())
       ON DUPLICATE KEY UPDATE source=VALUES(source),updated_at=NOW()");
-    if ($st) { mysqli_stmt_bind_param($st, 'ssssss', $email, $aSource, $aMedium, $aCampaign, $aRef, $aLanding); @mysqli_stmt_execute($st); }
+    if ($st) {
+      mysqli_stmt_bind_param($st, 'ssssss', $email, $aSource, $aMedium, $aCampaign, $aRef, $aLanding);
+      /* a new address (1 row inserted) also gets the first touch's ad click ids, as it gets the UTM columns */
+      if (@mysqli_stmt_execute($st) && mysqli_stmt_affected_rows($st) === 1) { attribution_save_click_ids($l, 'm_leads', 'email', $email, $attr); attribution_save_lead_content($l, $email, $attr); }
+    }
   }
 
   /* Sending the email is the opt-in: the step says so under the button. Skipping records nothing about the person. */
@@ -39,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($email !== '') {
     $_SESSION['m_lead_email'] = $email;                 // powers abandoned-cart + known_email()
     if (function_exists('consent_record')) @consent_record($email, true, 'quiz');
+    if (function_exists('snapshot_cart_if_known')) @snapshot_cart_if_known($email);   /* a bag already filled is saved for this address now */
     if (function_exists('crm_sync_contact')) @crm_sync_contact($email, '', 'quiz', 'lead');
     if (function_exists('queue_welcome')) @queue_welcome($email, '', 'quiz');
   }

@@ -106,5 +106,8 @@ brand_assert('Fig. 1, the antioxidant relay, is drawn on the Science page and un
 /* the product page states its offers next to the price (gap plan, pdp_first_screen); the home page never sets that switch,
    so its welcome pill and trust strip stay as they are */
 brand_assert('the home page never sets PDP_OFFERS_INLINE; only the product page does',strpos($home,'PDP_OFFERS_INLINE')===false&&strpos($pp('m/shop.php'),'PDP_OFFERS_INLINE')===false&&strpos($pp('m/product.php'),'$PDP_OFFERS_INLINE = true;')!==false);
+require_once $root.'/m/inc/facts.php';
+brand_assert('"View all N ingredients" counts every name printed on the label: CellifeIQ prints 31 names in 28 guide entries, so it says "the ingredients"; a bottle whose guide shows every name keeps "all N"',product_label_ingredient_count('UPW-CELLIFEIQ-60')===31&&count(product_ingredient_guide('UPW-CELLIFEIQ-60'))===28&&product_label_ingredient_count('UPW-PRIMEMAX-60')===count(product_ingredient_guide('UPW-PRIMEMAX-60'))&&strpos($pp('m/product.php'),'$__nAll = product_label_ingredient_count($__sku)')!==false);
+brand_assert("a product page's studies end with a link to every study for that bottle on the Science page",strpos(research_html('UPW-CELLIFEIQ-60','CellifeIQ'),'href="/m/standard.php#studies-cellifeiq"')!==false&&strpos($pp('m/standard.php'),"id=\"studies-<?= esc(\$b['slug']) ?>\"")!==false);
 echo $failures===0?"\nBRAND V3 TESTS PASS\n":"\n{$failures} BRAND V3 TEST FAILURE(S)\n";
 exit($failures===0?0:1);

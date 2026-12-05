@@ -37,11 +37,17 @@ $partnerProfile = $cu ? partner_profile_for_user($cu['user_id'] ?? '') : null;
 $refLink = $partnerProfile ? canonical_base_url().'/m/register.php?ref='.rawurlencode($partnerProfile['partner_ref']) : '';
 /* Server-side Purchase (Meta CAPI + first-party m_events). event_id keyed to the order ref
    so a page refresh de-dups instead of double-counting. Never breaks the page. The products go with it
-   (content_ids, contents, num_items), the same as the browser copy below. */
-$purchaseEventId = 'Purchase-'.$order['ref'];
-$purchaseProps = ['value' => (float)$order['total'], 'currency' => $cur, 'transaction_id' => (string)$order['ref']]
-  + track_contents(array_map(static function ($it) { return ['product_id' => (int)$it['product_id'], 'qty' => (int)$it['qty'], 'price' => (float)$it['price'], 'name' => (string)$it['name']]; }, $items));
-if ($paid) @track_server('Purchase', ['event_id' => $purchaseEventId, 'email' => $order['email']] + $purchaseProps);
+   (content_ids, contents, num_items), the same as the browser copy below. The payment confirmation usually sent it
+   already (ad_purchase_signal in inc/track_php.php): the order records that, and this page then sends nothing. */
+$purchaseEventId = track_purchase_event_id((string)$order['ref']);
+$purchaseProps = track_purchase_props($order, $items);
+if ($paid) {
+  $tyClaim = ad_purchase_claim($l, (string)$order['ref']);
+  if ($tyClaim !== false) {
+    $tySent = @track_server('Purchase', ['event_id' => $purchaseEventId, 'email' => $order['email']] + $purchaseProps);
+    if ($tyClaim) ad_purchase_record($l, (string)$order['ref'], (string)($tySent['capi'] ?? ''));
+  }
+}
 /* The browser copy is sent once per order: a refresh of this page, after the browser already sent it, sends nothing.
    It is also the Google Ads purchase conversion (send_to GOOGLE_ADS_ID/GOOGLE_ADS_PURCHASE_LABEL, value, currency,
    transaction_id) and TikTok's CompletePayment, both sent by upwTrack in inc/analytics.php, only for a paid order. */

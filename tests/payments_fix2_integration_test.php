@@ -604,7 +604,9 @@ fx2_check('141: the "Pay by bank transfer" heading has a valid style', str_conta
 fx2_check('122: Nigerian carriers and DHL open the right tracking page', order_carrier_track_url('GIG Logistics', 'G123') === 'https://giglogistics.com/track-shipment/' && order_carrier_track_url('GIGL', 'G123') === 'https://giglogistics.com/track-shipment/'
     && str_starts_with(order_carrier_track_url('DHL', 'D1'), 'https://www.dhl.com/global-en/') && str_contains(order_carrier_track_url('USPS', '9400'), 'tools.usps.com') && !str_contains(order_carrier_track_url('Gigantic Freight', 'X1'), 'giglogistics'));
 fx2_check('122: a returned order is shown as closed on the customer order page', str_contains($orderSource, "['cancelled','canceled','refunded','returned']"));
-fx2_check('124: the abandoned-bag scan ignores bags older than 7 days', (bool)preg_match("/status='active' AND reminded=0 AND updated_at<NOW\(\)-INTERVAL 2 HOUR AND updated_at>NOW\(\)-INTERVAL 7 DAY/", (string)file_get_contents(__DIR__.'/../m/inc/mailer.php')));
+/* timed from when the bag was saved since the three reminders (ads funnel group 4); the behaviour is proved in
+   tests/ads_funnel_integration_test.php section 12.6 */
+fx2_check('124: the abandoned-bag scan ignores bags older than 7 days', (bool)preg_match("/c\.saved_at>NOW\(\)-INTERVAL 7 DAY\s+AND c\.saved_at<=NOW\(\)-INTERVAL \(CASE c\.reminded WHEN 0 THEN 2 /", (string)file_get_contents(__DIR__.'/../m/inc/mailer.php')));
 $rateKey = 'checkout:fx2-'.$run;
 fx2_sql($db, 'INSERT INTO m_rate (rkey,hits,reset_at) VALUES ('.fx2_q($db, $rateKey).',26,NOW() + INTERVAL 1500 SECOND)');
 fx2_check('125: the "please wait" message says how long', payment_rate_wait_text($rateKey) === 'Please try again in about 25 minutes.' && payment_rate_wait_text('checkout:fx2-none-'.$run) === 'Please try again in about 60 minutes.', payment_rate_wait_text($rateKey));

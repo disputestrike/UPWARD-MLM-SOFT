@@ -403,6 +403,23 @@ function launch_row_google_signin(): array
     return [$label, 'optional', 'Not set. '.$how];
 }
 
+/* The product feed for catalog ads (m/catalog.php): an address to paste, not a setting, so the row is information. */
+function launch_row_catalog_feed(): array
+{
+    $base = function_exists('canonical_base_url') ? canonical_base_url() : '';
+    $url = $base.'/m/catalog.php';
+    $others = [];
+    foreach (countries_all(true) as $code => $c) {
+        if (strtoupper((string)$code) === 'US') continue;
+        $others[] = (string)$c['name'].' in '.strtoupper((string)$c['currency']).': '.$url.'?country='.strtoupper((string)$code);
+    }
+    return ['Product feed: '.$url, 'info',
+        'Paste this address into Meta Commerce Manager (Catalog > Data sources > Data feed, on a daily schedule) and Google Merchant Center'
+        .' (Products > Add products > From a file, by link, fetched daily). It lists every product on sale with its price in US dollars, stock and photo,'
+        .' and a dated bundle only while it is on sale, at its bundle price with its end date.'
+        .($others ? ' For another country: '.implode('; ', $others).'.' : '')];
+}
+
 /* US sales tax needs a decision on record: either it is charged (TAX_STATE and TAX_RATE on the server, read by
    tax_rate_for() in m/inc/orders.php), or the owner has recorded "none" in Admin > Switches > Values. */
 function launch_row_sales_tax(): array

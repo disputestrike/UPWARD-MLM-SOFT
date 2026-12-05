@@ -129,6 +129,8 @@ $groups['What shoppers see, and how visits are measured'] = [
 /* Google Analytics, the Meta pixel, Google Ads and TikTok: the IDs the pages print, read the way the pages read them (launch_rows_tracking in inc/launch.php) */
 foreach (launch_rows_tracking() as $__trackRow) $groups['What shoppers see, and how visits are measured'][] = $__trackRow;
 $groups['What shoppers see, and how visits are measured'][] = launch_row_google_signin();   /* optional: "Continue with Google" */
+/* the product feed's address, for Meta Commerce Manager and Google Merchant Center (launch_row_catalog_feed in inc/launch.php) */
+$groups['What shoppers see, and how visits are measured'][] = launch_row_catalog_feed();
 $approved = array_filter(countries_all(false, true), static fn($c) => (int)$c['enabled'] === 1);
 
 $csrf = csrf_token();
@@ -168,7 +170,7 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
 <div class="adm-panel"><h2 class="adm-panel-h">2. <?= esc($title) ?></h2>
   <table class="adm-table"><tbody>
   <?php foreach ($items as [$name, $ok, $why]): ?>
-    <tr><td style="width:110px"><?= $ok === 'amber' ? '<span class="apill warn">replace</span>' : ($ok === 'warn' ? '<span class="apill neu">warning</span>' : ($ok === 'optional' ? '<span class="apill neu">optional</span>' : a_pill($ok ? 'ready' : 'blocked'))) ?></td><td><code><?= esc($name) ?></code></td><td class="adm-muted"><?= esc($why) ?></td></tr>
+    <tr><td style="width:110px"><?= $ok === 'amber' ? '<span class="apill warn">replace</span>' : ($ok === 'warn' ? '<span class="apill neu">warning</span>' : ($ok === 'optional' ? '<span class="apill neu">optional</span>' : ($ok === 'info' ? '<span class="apill neu">info</span>' : a_pill($ok ? 'ready' : 'blocked')))) ?></td><td><code><?= esc($name) ?></code></td><td class="adm-muted"><?= esc($why) ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
 <?php endforeach; ?>

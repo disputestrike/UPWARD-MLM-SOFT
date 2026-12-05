@@ -486,6 +486,22 @@ require_once __DIR__.'/inc/header.php';
   /* the Smartship terms follow the way of paying chosen (a card renews on that card, a bank transfer by bank transfer) */
   each(f.querySelectorAll('input[name=method]'),function(e){e.addEventListener('change',function(){if(!e.checked)return;var ps=f.querySelectorAll('[data-terms-for]'),hit=false;each(ps,function(p){if(p.getAttribute('data-terms-for')===e.value)hit=true;});if(hit)each(ps,function(p){p.hidden=p.getAttribute('data-terms-for')!==e.value;});});});
 
+  /* Abandoned checkout: once the email is filled in and "Email me offers" is ticked, the bag is saved for that address
+     (m/save-bag.php), so a reminder can bring the shopper back if they leave. Nothing is sent without the tick; unticking
+     it takes back what was saved. */
+  (function(){
+    var em=f.elements.email,mk=f.elements.marketing,tk=f.elements.csrf,last='';
+    if(!em||!mk||!tk||!window.fetch||!window.FormData)return;
+    function post(email,on){var fd=new FormData();fd.append('csrf',tk.value);fd.append('email',email);fd.append('marketing_consent',on?'1':'0');
+      fetch('/m/save-bag.php',{method:'POST',body:fd,credentials:'same-origin',keepalive:true}).catch(function(){});}
+    function saveBag(){var v=String(em.value||'').trim().toLowerCase();
+      if(!mk.checked){if(last){post(last,false);last='';}return;}
+      if(!v||v===last||(em.checkValidity&&!em.checkValidity()))return;
+      last=v;post(v,true);}
+    em.addEventListener('blur',saveBag);em.addEventListener('change',saveBag);mk.addEventListener('change',saveBag);
+    if(mk.checked&&em.value)saveBag();
+  })();
+
   /* One order per click: the first submit shows "Placing your order" and later clicks do nothing. The buttons are
      disabled a moment later, not at once, so the clicked button's own value still goes with the form. */
   var sent=false;

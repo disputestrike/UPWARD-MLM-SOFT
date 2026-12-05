@@ -42,6 +42,10 @@ function email_settings_schema(): array
             'help' => 'Counted from the birthday, to the end of that day in the reader\'s time.'],
         'winback_offer_code' => ['label' => 'Win-back code (blank = none)', 'type' => 'code', 'default' => '',
             'help' => 'A code from Admin > Promos for the first win-back email. First-order and personal codes cannot be used here.'],
+        'pp_week1_days' => ['label' => 'Week-one email, days after delivery', 'type' => 'int', 'min' => 5, 'max' => 14, 'default' => 7,
+            'help' => 'First purchase to habit: the week-one email goes this many days after the order reached the customer.'],
+        'pp_month1_days' => ['label' => 'First-month email, days after delivery', 'type' => 'int', 'min' => 14, 'max' => 35, 'default' => 21,
+            'help' => 'First purchase to habit: the first-month email goes this many days after the order reached the customer.'],
         'journal_last_issue' => ['label' => 'Last Upward Journal issue', 'type' => 'readonly', 'default' => '',
             'help' => 'Set by the email series job when an issue goes out. The next issue has the posts published after it.'],
     ];

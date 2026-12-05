@@ -66,3 +66,172 @@ function email_cust_forward(): string
 {
     return eui_p('Know someone who would like Upward? Forward this email to them.');
 }
+
+/* "Seven" for 7 (one to ten), else the digits. */
+function email_cust_number_word(int $n): string
+{
+    $words = [1 => 'One', 2 => 'Two', 3 => 'Three', 4 => 'Four', 5 => 'Five', 6 => 'Six', 7 => 'Seven', 8 => 'Eight', 9 => 'Nine', 10 => 'Ten'];
+    return $words[$n] ?? (string)$n;
+}
+
+/* Is this order line OnFire (the one daily bottle whose page speaks of weight loss)? */
+function email_cust_is_onfire(array $line): bool
+{
+    return strtolower(preg_replace('/[^a-z]/i', '', (string)($line['name'] ?? ''))) === 'onfire'
+        || (string)($line['sku'] ?? '') === 'UPW-ONFIRE-60';
+}
+
+/* The goal guide of a product (learn_for_goal()), as [label, url]; the product page when it has no guide. */
+function email_cust_guide(array $line, array $view): array
+{
+    $goal = function_exists('product_goal') ? (string)product_goal((array)($line['row'] ?? [])) : '';
+    $guide = ($goal !== '' && function_exists('learn_for_goal')) ? learn_for_goal($goal) : null;
+    if ($guide && function_exists('learn_url')) return ['Read the '.$view['name'].' guide', learn_url((string)$guide['slug'])];
+    return ['See '.$view['name'], (string)$view['url']];
+}
+
+/* ---------- first purchase to habit (post_purchase_v1) ---------- */
+
+/* Week one (pp_week1), about a week after the order arrived. $lines are the bottles of the order this person is buying
+   for the first time that are taken daily, dearest first (journey_order_lines() entries: pid, name, qty, row, sku). The
+   email names the first, and the second when there is one; directions come from each label, the first week from each
+   product page. */
+function email_tpl_pp_week1(string $name, string $country, array $lines): ?array
+{
+    $lines = array_slice(array_values(array_filter($lines, static fn($l) => is_array($l) && trim((string)($l['name'] ?? '')) !== '')), 0, 2);
+    if (!$lines) return null;
+    $first = email_first_name($name);
+    $two = count($lines) > 1;
+    $views = array_map(static fn($l) => email_cust_view((int)$l['pid'], $country, (string)$l['name']), $lines);
+    $product = $views[0]['name'].($two ? ' and '.$views[1]['name'] : '');
+    $use = [];
+    $expect = [];
+    foreach ($lines as $i => $line) {
+        $label = email_label_use((array)$line['row']);
+        if ($label !== '') $use[] = ($two ? $views[$i]['name'].': ' : '').$label;
+        [, $week] = email_cust_expect((string)$line['sku'], 'week');
+        if ($week !== '') $expect[] = ($two ? $views[$i]['name'].': ' : '').$week;
+    }
+    $steps = [];
+    if ($use) $steps[] = ['title' => $two ? 'Take each as its label says' : 'Take it as the label says', 'text' => implode(' ', $use)];
+    $steps[] = ['title' => $two ? 'Keep them in sight' : 'Keep it in sight',
+        'text' => 'Most people keep the bottle next to something they use every day, like the coffee maker.'];
+    if ($expect) $steps[] = ['title' => 'Give it time', 'text' => implode(' ', $expect)];
+    $blocks = [eui_p('You have had '.esc($product).' for about a week. A few things help in the first weeks:'), eui_steps($steps)];
+    foreach ($lines as $i => $line) {
+        if (!email_cust_is_onfire($line)) continue;
+        $outcome = trim((string)(function_exists('product_outcome') ? product_outcome('UPW-ONFIRE-60')['outcome'] : ''));
+        if ($outcome !== '') $blocks[] = eui_p(esc($views[$i]['name']).': '.esc(rtrim($outcome, '.')).'.&dagger;');
+    }
+    $blocks[] = eui_p('Questions? Reply to this email and a person on our team will answer.');
+    [$label, $url] = email_cust_guide($lines[0], $views[0]);
+    $html = email_render([
+        'heading' => 'How is week one going?',
+        'eyebrow' => 'Week one',
+        'preheader' => 'How to get the most from your first weeks, straight from the label.',
+        'greeting' => $first,
+        'blocks' => $blocks,
+        'cta' => ['label' => $label, 'url' => $url],
+        'signoff' => true,
+    ]);
+    return ['Week one with '.$product, $html, ''];
+}
+
+/* The end of a short program (pp_detox_done), the day after its last day: the label's rule, when the next window opens
+   (49 days after the order arrived: the program, then the wait) and one daily formula for the weeks in between. $line
+   is the short-program bottle (journey_order_lines() entry). */
+function email_tpl_pp_detox_done(string $name, string $country, array $line, ?DateTimeImmutable $delivered, string $zone = ''): ?array
+{
+    $program = is_array($line['program'] ?? null) ? $line['program'] : (function_exists('product_program') ? product_program((array)($line['row'] ?? [])) : null);
+    if (!$program) return null;
+    $zone = $zone !== '' ? $zone : email_country_zone($country);
+    $first = email_first_name($name);
+    $view = email_cust_view((int)($line['pid'] ?? 0), $country, (string)($line['name'] ?? ''));
+    if ($view['name'] === '') return null;
+    $days = (int)$program['max_days'];
+    $blocks = [
+        eui_p('If you started '.esc($view['name']).' when it arrived, you have now finished the '.$days.' days the label sets.'),
+        eui_p(esc(program_rule($program))),
+    ];
+    $next = $delivered ? email_cust_date($delivered->modify('+49 days'), $zone) : '';
+    if ($next !== '') $blocks[] = eui_p('Your next window opens around '.esc($next).'. We will remind you then.');
+    $cross = email_cust_cross_view((int)($line['pid'] ?? 0), $country);
+    if ($cross) {
+        $blocks[] = eui_p('Many people keep a daily formula going in between.');
+        $blocks[] = eui_product($cross);
+    }
+    $html = email_render([
+        'heading' => email_cust_number_word($days).' days done',
+        'preheader' => 'What comes next, and when your next window opens.',
+        'greeting' => $first,
+        'blocks' => $blocks,
+        'cta' => ['label' => 'See daily formulas', 'url' => '/m/shop.php'],
+        'signoff' => true,
+    ]);
+    return ['You finished your '.$days.' days of '.$view['name'], $html, ''];
+}
+
+/* The first month (pp_month1), three weeks after the order arrived: the product page's first month, when the bottle
+   runs out by the label serving, and one formula that pairs with it (cross_sell_for(), taken daily) in the reader's
+   currency. $line is the dearest bottle of the order bought for the first time that is taken daily. */
+function email_tpl_pp_month1(string $name, string $country, array $line, ?DateTimeImmutable $delivered, string $zone = '', ?DateTimeImmutable $now = null): ?array
+{
+    $zone = $zone !== '' ? $zone : email_country_zone($country);
+    $now = $now ?? email_now();
+    $first = email_first_name($name);
+    $pid = (int)($line['pid'] ?? 0);
+    $view = email_cust_view($pid, $country, (string)($line['name'] ?? ''));
+    if ($view['name'] === '') return null;
+    $qty = max(1, (int)($line['qty'] ?? 1));
+    $blocks = [];
+    [, $month] = email_cust_expect((string)($line['sku'] ?? ''), 'month');
+    if ($month !== '') $blocks[] = eui_p(esc(rtrim($month, '.')).'.&dagger;');
+    $days = email_supply_days((array)($line['row'] ?? []), $qty);
+    if ($delivered && $days > 0) {
+        $end = $delivered->modify('+'.$days.' days');
+        $holds = $qty > 1 ? 'Your '.$qty.' bottles hold' : 'Your bottle holds';
+        $blocks[] = eui_p($holds.' about '.$days.' days at the label serving, '
+            .($end < $now ? 'so by our count it ran out around ' : 'so it runs out around ').esc(email_cust_date($end, $zone)).'.');
+    }
+    $cross = email_cust_cross_view($pid, $country);
+    $routine = email_cust_routine();
+    if ($cross) {
+        $blocks[] = eui_p('Pairs well with '.esc($cross['name']).':');
+        $blocks[] = eui_product($cross);
+    }
+    if ($routine !== '') $blocks[] = $routine;
+    $html = email_render([
+        'heading' => 'Your first month with '.$view['name'],
+        'eyebrow' => 'Your first month',
+        'preheader' => $cross ? 'Plus one formula that pairs well with it.' : 'What the first month looks like, and when your bottle runs out.',
+        'greeting' => $first,
+        'blocks' => $blocks,
+        'cta' => $cross ? ['label' => 'Shop '.$cross['name'], 'url' => (string)$cross['url']] : ['label' => 'Shop the formulas', 'url' => '/m/shop.php'],
+        'cta2' => ['label' => 'Reorder '.$view['name'], 'url' => (string)$view['url']],
+        'signoff' => true,
+    ]);
+    return ['What to expect from '.$view['name'].' this month', $html, ''];
+}
+
+/* The next window of a short program (detox_next_window), 49 days after the order arrived: the program, then the wait
+   the label sets. Directions from the label; the card in the reader's currency. Held when the bottle is not on sale. */
+function email_tpl_detox_next_window(string $name, string $country, array $line): ?array
+{
+    $first = email_first_name($name);
+    $pid = (int)($line['pid'] ?? 0);
+    $view = email_cust_view($pid, $country, (string)($line['name'] ?? ''));
+    if ($view['name'] === '' || $pid <= 0) return null;
+    $blocks = [eui_p('It has been about six weeks since you finished your last '.esc($view['name']).' program, so your next window is open.')];
+    $use = email_label_use((array)($line['row'] ?? []));
+    if ($use !== '') $blocks[] = eui_p('Directions: '.esc($use));
+    $blocks[] = eui_product($view);
+    $html = email_render([
+        'heading' => 'Ready for another '.(int)(($line['program']['max_days'] ?? 0) ?: 7).' days?',
+        'preheader' => 'About six weeks have passed since your last '.(int)(($line['program']['max_days'] ?? 0) ?: 7).' days.',
+        'greeting' => $first,
+        'blocks' => $blocks,
+        'cta' => ['label' => 'Reorder '.$view['name'], 'url' => (string)$view['url']],
+        'signoff' => true,
+    ]);
+    return ['Your next '.$view['name'].' window is open', $html, 'stock:'.$pid];
+}

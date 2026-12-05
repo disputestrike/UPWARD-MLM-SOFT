@@ -61,7 +61,21 @@ function journey_definitions(): array
             'version' => 'v1', 'label' => 'Do you still want our emails?', 'anchor' => 'sunset:<year>', 'exit_on_purchase' => false,
             'branches' => ['default' => [['sunset_ask', 0], ['sunset_close', 14]]],
         ],
+        'post_purchase' => [
+            'version' => 'v1', 'label' => 'First purchase to habit', 'anchor' => 'the order ref; days count from the day it was delivered', 'exit_on_purchase' => false,
+            'branches' => ['default' => journey_steps_by_day([['pp_week1', (int)email_setting_value('pp_week1_days')], ['pp_detox_done', 8],
+                ['pp_month1', (int)email_setting_value('pp_month1_days')], ['detox_next_window', 49]])],
+        ],
     ];
+}
+
+/* Steps in day order; steps on the same day keep their written order. */
+function journey_steps_by_day(array $steps): array
+{
+    $keyed = [];
+    foreach (array_values($steps) as $i => $step) $keyed[] = [$step, $i];
+    usort($keyed, static fn($a, $b) => [(int)$a[0][1], $a[1]] <=> [(int)$b[0][1], $b[1]]);
+    return array_column($keyed, 0);
 }
 
 /* The context an enrollment was started with. */
@@ -360,18 +374,47 @@ function journey_tick(mysqli $db, array &$log, int $limit = 200): void
    the tick moves every running series forward. A scan is a function journey_scan_<name>(mysqli, array &$log). */
 function journeys_scan(mysqli $db, array &$log): void
 {
-    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset'] as $scan) {
+    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset', 'post_purchase'] as $scan) {
         $fn = 'journey_scan_'.$scan;
         if (function_exists($fn)) $fn($db, $log);
     }
     journey_tick($db, $log);
 }
 
-/* A template's [subject, html, check_ref] as a builder's answer (null stays null). */
-function journey_tpl_result(?array $tpl): ?array
+/* A template's [subject, html, check_ref] as a builder's answer (null stays null). $checks are send checks the series
+   adds to the template's own. */
+function journey_tpl_result(?array $tpl, string ...$checks): ?array
 {
     if (!$tpl) return null;
-    return ['subject' => (string)($tpl[0] ?? ''), 'html' => (string)($tpl[1] ?? ''), 'check_ref' => (string)($tpl[2] ?? '')];
+    $all = array_values(array_filter(array_merge($checks, [(string)($tpl[2] ?? '')]), static fn($c) => trim((string)$c) !== ''));
+    return ['subject' => (string)($tpl[0] ?? ''), 'html' => (string)($tpl[1] ?? ''), 'check_ref' => implode('|', $all)];
+}
+
+/* A paid order that still stands: captured (or partly refunded) with money taken, not canceled, released or refunded. */
+function journey_order_paid(?array $order): bool
+{
+    if (!$order) return false;
+    return in_array((string)($order['payment_status'] ?? ''), ['captured', 'partially_refunded'], true) && (float)($order['amount_captured'] ?? 0) > 0
+        && !in_array((string)($order['status'] ?? ''), ['cancelled', 'released', 'expired', 'refunded'], true);
+}
+
+/* The lines of an order, one per product, dearest first: pid, name, qty (summed), row (the catalogue row with the order
+   line's name when the product is gone), sku, program (product_program(), null for a bottle taken daily). */
+function journey_order_lines(mysqli $db, int $orderId): array
+{
+    $lines = [];
+    $res = $db->query('SELECT oi.product_id line_pid, oi.name line_name, oi.qty line_qty, p.* FROM m_order_items oi
+        LEFT JOIN eshop_products p ON p.product_id=oi.product_id WHERE oi.order_id='.$orderId.' ORDER BY oi.price DESC, oi.id');
+    while ($res && ($line = $res->fetch_assoc())) {
+        $pid = (int)$line['line_pid'];
+        if ($pid <= 0) continue;
+        if ((string)($line['product_name'] ?? '') === '') $line['product_name'] = (string)$line['line_name'];
+        if (isset($lines[$pid])) { $lines[$pid]['qty'] += max(1, (int)$line['line_qty']); continue; }
+        $line['product_id'] = $pid;
+        $lines[$pid] = ['pid' => $pid, 'name' => trim((string)$line['product_name']), 'qty' => max(1, (int)$line['line_qty']), 'row' => $line,
+            'sku' => function_exists('facts_sku') ? facts_sku($line) : '', 'program' => function_exists('product_program') ? product_program($line) : null];
+    }
+    return array_values($lines);
 }
 
 /* ---------- the welcome series ---------- */
@@ -984,4 +1027,109 @@ function journeys_supersede_legacy_welcome(mysqli $db): int
     $db->query("UPDATE m_lifecycle_enrollments SET status='completed', exit_reason='replaced'
         WHERE program_key='brand_welcome' AND anchor_ref<>'' AND status='active'");
     return $replaced;
+}
+
+/* ---------- first purchase to habit ---------- */
+
+/* Paid orders that reached their customer in the last 3 days (email_order_delivered_at(): the first delivered step,
+   else five days after shipping) start the post-purchase series for a subscriber, from the moment it arrived. The
+   steps decide for themselves what applies to the order (journey_pp_order()), so a series whose program is off still
+   runs to its end, each step skipped as "program off". */
+function journey_scan_post_purchase(mysqli $db, array &$log): void
+{
+    $refs = [];
+    $res = $db->query("SELECT DISTINCT order_ref FROM m_fulfillment_actions WHERE to_stage='delivered' AND created_at>=NOW()-INTERVAL 3 DAY LIMIT 1000");
+    while ($res && ($r = $res->fetch_row())) $refs[strtoupper(trim((string)$r[0]))] = true;
+    $res = $db->query("SELECT ref FROM m_orders WHERE shipped_at BETWEEN NOW()-INTERVAL 8 DAY AND NOW()-INTERVAL 5 DAY
+        AND payment_status IN ('captured','partially_refunded') AND amount_captured>0 LIMIT 1000");
+    while ($res && ($r = $res->fetch_row())) $refs[strtoupper(trim((string)$r[0]))] = true;
+    unset($refs['']);
+    $now = email_now();
+    $started = 0;
+    foreach (array_keys($refs) as $ref) {
+        $order = email_order_row((string)$ref);
+        if (!journey_order_paid($order)) continue;
+        $delivered = email_order_delivered_at($order);
+        if (!$delivered || $delivered > $now || $delivered < $now->modify('-3 days')) continue;
+        $email = (string)$order['email'];
+        if (!consent_ok($email) || journey_enrolled($email, 'post_purchase', (string)$ref)) continue;
+        $context = ['ref' => (string)$ref, 'country' => strtoupper(trim((string)($order['country_code'] ?? ''))), 'name' => (string)($order['name'] ?? ''),
+            'delivered_at' => journey_db_time($delivered)];
+        if (journey_enroll($email, 'post_purchase', (string)$ref, 'default', $context, $delivered)) $started++;
+    }
+    $log[] = 'first purchase to habit: '.$started.' started';
+}
+
+/* What the post-purchase steps read about their order, at the moment they run: the order, its lines, the bottles
+   taken daily that this address is buying for the first time (dearest first), the short-program bottles, and when it
+   arrived. null when the order is gone. */
+function journey_pp_order(array $c): ?array
+{
+    $db = mailer_db();
+    $ref = strtoupper(trim((string)(($c['context']['ref'] ?? '') ?: ($c['row']['anchor_ref'] ?? ''))));
+    $order = ($db && $ref !== '') ? email_order_row($ref) : null;
+    if (!$order) return null;
+    $lines = journey_order_lines($db, (int)$order['id']);
+    $first = email_first_time_products($order);
+    $daily = [];
+    $programs = [];
+    foreach ($lines as $line) {
+        if ($line['program']) $programs[] = $line;
+        elseif (in_array((int)$line['pid'], $first, true)) $daily[] = $line;
+    }
+    $delivered = email_moment((string)($c['context']['delivered_at'] ?? '')) ?? email_moment((string)($c['row']['enrolled_at'] ?? ''));
+    return ['ref' => $ref, 'order' => $order, 'lines' => $lines, 'first_daily' => $daily, 'programs' => $programs, 'delivered' => $delivered];
+}
+
+/* Week one and the first month are about a bottle taken daily that is new to this person. */
+function journey_cond_pp_week1(array $c): bool
+{
+    return !empty(journey_pp_order($c)['first_daily']);
+}
+
+function journey_cond_pp_month1(array $c): bool
+{
+    return !empty(journey_pp_order($c)['first_daily']);
+}
+
+/* The end of a short program and the next window are about an order that holds a short-program bottle. */
+function journey_cond_pp_detox_done(array $c): bool
+{
+    return !empty(journey_pp_order($c)['programs']);
+}
+
+function journey_cond_detox_next_window(array $c): bool
+{
+    return !empty(journey_pp_order($c)['programs']);
+}
+
+function journey_build_pp_week1(array $c): ?array
+{
+    $o = journey_pp_order($c);
+    if (!$o) return null;
+    return journey_tpl_result(email_tpl_pp_week1((string)$c['name'], (string)$c['country'], $o['first_daily']), 'order:'.$o['ref']);
+}
+
+function journey_build_pp_detox_done(array $c): ?array
+{
+    $o = journey_pp_order($c);
+    if (!$o || !$o['programs']) return null;
+    return journey_tpl_result(email_tpl_pp_detox_done((string)$c['name'], (string)$c['country'], $o['programs'][0], $o['delivered'], (string)$c['zone']), 'order:'.$o['ref']);
+}
+
+function journey_build_pp_month1(array $c): ?array
+{
+    $o = journey_pp_order($c);
+    if (!$o || !$o['first_daily']) return null;
+    $now = email_now();
+    return journey_tpl_result(email_tpl_pp_month1((string)$c['name'], (string)$c['country'], $o['first_daily'][0], $o['delivered'], (string)$c['zone'],
+        $c['due'] > $now ? $c['due'] : $now), 'order:'.$o['ref']);
+}
+
+function journey_build_detox_next_window(array $c): ?array
+{
+    $o = journey_pp_order($c);
+    if (!$o || !$o['programs']) return null;
+    $line = $o['programs'][0];
+    return journey_tpl_result(email_tpl_detox_next_window((string)$c['name'], (string)$c['country'], $line), 'order:'.$o['ref'], 'reorder:'.(int)$line['pid'].':'.$o['ref']);
 }

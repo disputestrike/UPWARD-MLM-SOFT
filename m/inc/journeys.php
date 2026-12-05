@@ -382,7 +382,7 @@ function journey_tick(mysqli $db, array &$log, int $limit = 200): void
    the tick moves every running series forward. A scan is a function journey_scan_<name>(mysqli, array &$log). */
 function journeys_scan(mysqli $db, array &$log): void
 {
-    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset', 'post_purchase', 'replenishment', 'milestone'] as $scan) {
+    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset', 'post_purchase', 'replenishment', 'milestone', 'challenge'] as $scan) {
         $fn = 'journey_scan_'.$scan;
         if (function_exists($fn)) $fn($db, $log);
     }
@@ -1295,4 +1295,77 @@ function journey_build_milestone_year(array $c): ?array
 {
     $orders = (int)($c['contact']['paid_order_count'] ?? 0);
     return journey_tpl_result(email_tpl_milestone_year((string)$c['name'], email_moment((string)($c['context']['first_paid_at'] ?? '')), $orders, (string)$c['zone']));
+}
+
+/* ---------- challenges ---------- */
+
+/* A challenge enrollment joined to its template (title, duration_days), or null. */
+function journey_challenge_enrollment(mysqli $db, int $id): ?array
+{
+    $res = $db->query('SELECT e.*, t.title, t.duration_days FROM m_challenge_enrollments e JOIN m_challenge_templates t ON t.id=e.template_id WHERE e.id='.$id.' LIMIT 1');
+    return $res ? ($res->fetch_assoc() ?: null) : null;
+}
+
+/* Queues one challenge email for an enrollment: 'enrolled' (at once), 'checkin' (with its week) or 'finished', the two
+   last at the morning send hour in the reader's zone. Each goes once (dedupe challenge:<id>:enrolled,
+   challenge:<id>:checkin:<week>, challenge:<id>:finished). The person asked for these by joining: they go only while
+   CHALLENGES_ENABLED is on and never to an address that unsubscribed. Returns true when it was queued. */
+function queue_challenge_email(int $enrollmentId, string $which, int $week = 0): bool
+{
+    $db = mailer_db();
+    if (!$db || $enrollmentId <= 0 || !in_array($which, ['enrolled', 'checkin', 'finished'], true) || !ops_flag('CHALLENGES_ENABLED')) return false;
+    $e = journey_challenge_enrollment($db, $enrollmentId);
+    $email = email_normalize((string)($e['email'] ?? ''));
+    if (!$e || $email === '') return false;
+    $contact = journey_contact($email);
+    $display = trim((string)$e['display_name']);
+    $name = trim((string)($contact['first_name'] ?? '')) !== '' ? (string)$contact['first_name'] : ($display !== 'Upward member' ? $display : '');
+    $tpl = match ($which) {
+        'enrolled' => email_tpl_challenge_enrolled($name, $e),
+        'checkin' => email_tpl_challenge_checkin($name, $e, $week),
+        default => email_tpl_challenge_finished($name, $e),
+    };
+    if (!$tpl) return false;
+    $country = email_contact_country($email);
+    $opts = ['country' => $country, 'priority' => 3, 'step_key' => $which];
+    if ($which !== 'enrolled') {
+        try { $zone = new DateTimeZone(email_country_zone($country)); } catch (Throwable $ex) { $zone = new DateTimeZone('America/Chicago'); }
+        $now = email_now();
+        $morning = $now->setTimezone($zone)->setTime((int)(email_quiet_hours()[2] ?? 9), 0)->setTimezone(email_db_zone());
+        $opts['scheduled_at'] = email_next_send_at($country, $morning > $now ? $morning : $now);
+    }
+    $dedupe = 'challenge:'.$enrollmentId.':'.$which.($which === 'checkin' ? ':'.$week : '');
+    return (bool)mail_enqueue($email, $name, 'challenge_'.$which, (string)$tpl[0], (string)$tpl[1], $dedupe, 0, $opts);
+}
+
+/* The weekly check-in on each seventh day of an active challenge (in the enrollment's own time zone), until the day
+   before its last; the finish note on the day after its last day, or the day it is marked completed. */
+function journey_scan_challenge(mysqli $db, array &$log): void
+{
+    if (!ops_flag('CHALLENGES_ENABLED')) { $log[] = 'challenge emails: CHALLENGES_ENABLED is off'; return; }
+    $res = $db->query("SELECT e.id, e.status, e.start_date, e.timezone, e.completed_at, t.duration_days FROM m_challenge_enrollments e
+        JOIN m_challenge_templates t ON t.id=e.template_id
+        WHERE (e.status='active' AND e.start_date>=CURDATE()-INTERVAL 400 DAY) OR (e.status='completed' AND e.completed_at>=NOW()-INTERVAL 2 DAY)
+        ORDER BY e.id LIMIT 5000");
+    if (!$res) { $log[] = 'challenge emails: enrollments could not be read'; return; }
+    $checkins = 0; $finished = 0;
+    while ($e = $res->fetch_assoc()) {
+        try { $zone = new DateTimeZone((string)$e['timezone']); } catch (Throwable $ex) { $zone = new DateTimeZone('America/Chicago'); }
+        $today = (new DateTimeImmutable('now', $zone))->setTime(0, 0);
+        try { $start = new DateTimeImmutable((string)$e['start_date'].' 00:00:00', $zone); } catch (Throwable $ex) { continue; }
+        $day = (int)$start->diff($today)->format('%r%a');
+        $duration = (int)$e['duration_days'];
+        $id = (int)$e['id'];
+        if ((string)$e['status'] === 'completed') {
+            $done = email_moment((string)$e['completed_at']);
+            if ($done && $done->setTimezone($zone)->format('Y-m-d') === $today->format('Y-m-d') && queue_challenge_email($id, 'finished')) $finished++;
+            continue;
+        }
+        if ($duration > 0 && $day === $duration) {
+            if (queue_challenge_email($id, 'finished')) $finished++;
+        } elseif ($day >= 7 && $day % 7 === 0 && $day < $duration - 1) {
+            if (queue_challenge_email($id, 'checkin', intdiv($day, 7))) $checkins++;
+        }
+    }
+    $log[] = 'challenge emails: '.$checkins.' check-ins, '.$finished.' finished';
 }

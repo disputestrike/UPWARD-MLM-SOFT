@@ -181,6 +181,20 @@ function email_flows(): array
             'priority' => 2, 'window' => 'day', 'cap_exempt' => true, 'max_delay_days' => 3, 'needs_approval' => false,
             'notice' => 'You asked us to tell you when this product was back in stock. This is the only email that request sends.']),
 
+        /* ---------- challenges (requested: the person joined; only while CHALLENGES_ENABLED is on) ---------- */
+        'challenge_enrolled' => array_merge($d, ['label' => 'Challenge: you are in', 'group' => 'event', 'kind' => 'requested', 'program' => 'challenge', 'step' => 'enrolled',
+            'audience' => 'People who join an Upward challenge', 'trigger' => 'Someone joins a challenge (m/challenge-enroll.php)', 'timing' => 'At once',
+            'priority' => 3, 'window' => 'instant', 'cap_exempt' => true, 'max_delay_days' => 1, 'needs_approval' => false, 'flags' => ['CHALLENGES_ENABLED'],
+            'notice' => 'You are getting this because you joined an Upward challenge.', 'added' => 'G3']),
+        'challenge_checkin' => array_merge($d, ['label' => 'Challenge: weekly check-in', 'group' => 'event', 'kind' => 'requested', 'program' => 'challenge', 'step' => 'checkin',
+            'audience' => 'People in an active challenge', 'trigger' => 'Every seventh day of the challenge, until the day before its last (email series job)', 'timing' => 'That day, at their morning hour',
+            'priority' => 3, 'window' => 'day', 'cap_exempt' => true, 'max_delay_days' => 1, 'needs_approval' => false, 'flags' => ['CHALLENGES_ENABLED'], 'scan' => true,
+            'notice' => 'You are getting this because you joined an Upward challenge.', 'added' => 'G3']),
+        'challenge_finished' => array_merge($d, ['label' => 'Challenge: you finished', 'group' => 'event', 'kind' => 'requested', 'program' => 'challenge', 'step' => 'finished',
+            'audience' => 'People who finish a challenge', 'trigger' => 'The day after its last day, or the day it is marked completed (email series job)', 'timing' => 'That day, at their morning hour',
+            'priority' => 3, 'window' => 'day', 'cap_exempt' => true, 'max_delay_days' => 2, 'needs_approval' => false, 'flags' => ['CHALLENGES_ENABLED'], 'scan' => true,
+            'notice' => 'You are getting this because you joined an Upward challenge.', 'added' => 'G3']),
+
         /* ---------- Brand Partners ---------- */
         'partner_notice' => array_merge($d, ['label' => 'Email to Brand Partners', 'group' => 'partner', 'kind' => 'partner', 'program' => 'partner_notice', 'step' => 'one_off',
             'audience' => 'Brand Partners the sender picks', 'trigger' => 'Sent from Admin > Email partners', 'timing' => 'In batches of 100 every 15 minutes, or when the sender pushes a batch',

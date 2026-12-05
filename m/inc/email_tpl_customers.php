@@ -367,3 +367,76 @@ function email_tpl_milestone_year(string $name, ?DateTimeImmutable $firstPaid, i
     ]);
     return ['One year with Upward', $html, ''];
 }
+
+/* ---------- challenges (requested; only while CHALLENGES_ENABLED is on) ---------- */
+
+/* "the 14-day Reset" for a challenge, or just its title when the title already names its length ("Upward 14-Day Move &
+   Nourish Kickstart"). $e is the enrollment joined to its template (title, duration_days). */
+function email_cust_challenge_named(array $e, bool $withLength): string
+{
+    $title = trim((string)($e['title'] ?? ''));
+    $days = (int)($e['duration_days'] ?? 0);
+    if (!$withLength || $days <= 0 || stripos($title, $days.'-day') !== false || stripos($title, $days.' day') !== false) return 'the '.$title;
+    return 'the '.$days.'-day '.$title;
+}
+
+/* Joined: how long it runs and from when, and the weekly check-ins. */
+function email_tpl_challenge_enrolled(string $name, array $e): ?array
+{
+    $title = trim((string)($e['title'] ?? ''));
+    $days = (int)($e['duration_days'] ?? 0);
+    if ($title === '' || $days <= 0) return null;
+    $start = email_moment((string)($e['start_date'] ?? ''));
+    $html = email_render([
+        'heading' => 'Welcome to the '.$title,
+        'preheader' => 'It starts today. Here is how it works.',
+        'greeting' => email_first_name($name),
+        'blocks' => [
+            eui_p('You joined the '.esc($title).'. It runs '.$days.' days, starting today'.($start ? ', '.esc($start->format('M j, Y')) : '').'.'),
+            eui_p('Each week we will send a short check-in. Log your progress on the challenge page.'),
+        ],
+        'cta' => ['label' => 'Open my challenge', 'url' => '/m/challenge-progress.php'],
+        'signoff' => true,
+    ]);
+    return ['You are in: '.$title, $html, ''];
+}
+
+/* The weekly check-in: $week weeks done, the days to go. */
+function email_tpl_challenge_checkin(string $name, array $e, int $week): ?array
+{
+    $title = trim((string)($e['title'] ?? ''));
+    $left = (int)($e['duration_days'] ?? 0) - 7 * $week;
+    if ($title === '' || $week < 1 || $left < 1) return null;
+    $togo = $left.($left === 1 ? ' day' : ' days').' to go';
+    $html = email_render([
+        'heading' => 'Week '.$week.' check-in',
+        'preheader' => ucfirst($togo).'. Take a minute to log your progress.',
+        'greeting' => email_first_name($name),
+        'blocks' => [
+            eui_p('You are '.$week.($week === 1 ? ' week' : ' weeks').' into the '.esc($title).', with '.$togo.'.'),
+            eui_p('Take a minute to log your progress.'),
+        ],
+        'cta' => ['label' => 'Log my progress', 'url' => '/m/challenge-progress.php'],
+        'signoff' => true,
+    ]);
+    return ['Week '.$week.' of the '.$title, $html, ''];
+}
+
+/* Finished. */
+function email_tpl_challenge_finished(string $name, array $e): ?array
+{
+    $title = trim((string)($e['title'] ?? ''));
+    if ($title === '') return null;
+    $html = email_render([
+        'heading' => 'You did it',
+        'preheader' => 'Well done. Your results are ready.',
+        'greeting' => email_first_name($name),
+        'blocks' => [
+            eui_p('You finished '.esc(email_cust_challenge_named($e, true)).'. Well done.'),
+            eui_p('See your results, and share them if you like.'),
+        ],
+        'cta' => ['label' => 'See my results', 'url' => '/m/challenge-results.php'],
+        'signoff' => true,
+    ]);
+    return ['You finished the '.$title, $html, ''];
+}

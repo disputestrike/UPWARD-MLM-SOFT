@@ -11,6 +11,7 @@
  * - Provider idempotency and webhook replay protection are durable in MySQL.
  */
 require_once __DIR__.'/lib.php';
+require_once __DIR__.'/email_flows.php';
 
 function app_url(){
   return canonical_base_url();
@@ -90,7 +91,14 @@ function mail_marketing_allowed($email, $flow, $programKey, $programVersion){
   /* A restock notice is one email the shopper asked for on the sold-out product's page (m/notify-me.php). The request
      is the permission for that one message; it carries an unsubscribe link and never goes to a suppressed address. */
   if ((string)$flow === 'back_in_stock') return !is_suppressed(email_normalize($email));
-  return consent_ok($email) && marketing_program_approved($programKey, $programVersion);
+  /* Any other email the person asked for (kind 'requested' in m/inc/email_flows.php) follows the same rule, plus its own
+     gate, and the owner switch only when the registry asks for it. */
+  if (email_flow_kind((string)$flow) === 'requested') {
+    $entry = email_flow((string)$flow) ?? [];
+    if (is_suppressed(email_normalize($email)) || !email_flow_gate_ok((string)$email, (string)$flow)) return false;
+    return empty($entry['needs_approval']) || marketing_program_approved($programKey, $programVersion);
+  }
+  return consent_ok($email) && marketing_program_approved($programKey, $programVersion) && email_flow_gate_ok((string)$email, (string)$flow);
 }
 
 function mail_program_identifier($programKey, $programVersion){
@@ -372,7 +380,7 @@ function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDa
   $to = email_normalize($to);
   $flow = substr(preg_replace('/[^a-z0-9_]/', '', strtolower((string)$flow)), 0, 40);
   if (!$l || $to === '' || $flow === '' || app_url() === '') return false;
-  list($programKey, $programVersion, $stepKey) = mail_program($flow);
+  list($programKey, $programVersion, $stepKey) = email_program_for($flow);
   $transactional = mail_is_transactional($flow);
   if (!$transactional) {
     if (!mail_marketing_allowed($to, $flow, $programKey, $programVersion)) return false;

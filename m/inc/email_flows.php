@@ -1,0 +1,216 @@
+<?php
+/*
+ * Every email Upward sends, in one list: what it is, who gets it, what starts it, when it goes, and the rules it sends
+ * under. The queue (m/inc/mailer.php), Admin > Emails and the tests all read this list, so an email added anywhere
+ * without an entry here is caught by tests/email_foundations_integration_test.php.
+ *
+ * Fields of an entry:
+ *   label, audience, trigger, timing   plain words for Admin > Emails
+ *   group           order, account, finance, support, partner, lead, nurture, customer, winback, birthday, event,
+ *                   campaign or owner
+ *   kind            transactional (an order or account message: no consent needed, sent at once),
+ *                   marketing (needs the person's own opt-in and the owner's switch for its program),
+ *                   requested (one email the person asked for, such as a restock notice),
+ *                   partner (a company message to its own Brand Partners)
+ *   program, version, step   the program it belongs to ('' for transactional), as the owner switches it on:
+ *                   APPROVED_MARKETING_PROGRAMS holds <program>_<version>
+ *   countries       all, or program (only where the Brand Partner program runs)
+ *   priority        lower sends first
+ *   window          instant (sent when queued), day (held to the recipient's daytime: never in quiet hours),
+ *                   none (sent by the next queue run, whatever the hour)
+ *   cap_exempt      never held back by the frequency cap (it still counts toward it)
+ *   max_delay_days  how long a message held by the cap or quiet hours may wait before it is dropped (0: never dropped)
+ *   notice          the footer reason, for a requested email
+ *   needs_approval  waits for the owner switch of its program
+ *   gate            optional function name (email, flow): bool, an extra rule checked before queueing and sending
+ *   flags           switches (Admin > Switches) that must be on
+ *   scan            started by the lifecycle scan, so it needs LIFECYCLE_SCANS
+ *   code_required   when its code has ended the email is skipped (otherwise the code block is taken out and it sends)
+ *   owner_branch    the branch that owns its copy and timing until it merges ('' when none)
+ *   retired         replaced by a newer email; kept so old queue rows still read
+ *   added           the build group that added it (G1 to G4)
+ *   sample          function name returning [subject, html] for the Admin preview ('' until Group 4 adds it)
+ */
+
+/* The fields every entry has, with their defaults. */
+function email_flow_defaults(): array
+{
+    return [
+        'label' => '', 'group' => 'account', 'kind' => 'transactional', 'program' => '', 'version' => 'v1', 'step' => '',
+        'audience' => '', 'countries' => 'all', 'trigger' => '', 'timing' => 'At once', 'priority' => 0, 'window' => 'instant',
+        'cap_exempt' => false, 'max_delay_days' => 0, 'notice' => '', 'needs_approval' => false, 'gate' => '', 'flags' => [],
+        'scan' => false, 'code_required' => false, 'owner_branch' => '', 'retired' => false, 'added' => 'G1', 'sample' => '',
+    ];
+}
+
+function email_flows(): array
+{
+    static $flows = null;
+    if ($flows !== null) return $flows;
+    $d = email_flow_defaults();
+    /* an order or account email: transactional, first in line, sent at once */
+    $tx = static function (string $label, string $group, string $audience, string $trigger, array $more = []) use ($d): array {
+        return array_merge($d, ['label' => $label, 'group' => $group, 'audience' => $audience, 'trigger' => $trigger], $more);
+    };
+    /* a marketing email: the person's opt-in and the owner switch of its program */
+    $mk = static function (string $label, string $group, string $program, string $step, string $audience, string $trigger, string $timing, array $more = []) use ($d): array {
+        return array_merge($d, ['label' => $label, 'group' => $group, 'kind' => 'marketing', 'program' => $program, 'step' => $step,
+            'audience' => $audience, 'trigger' => $trigger, 'timing' => $timing, 'priority' => 5, 'window' => 'day', 'needs_approval' => true], $more);
+    };
+    $closeGap = ['owner_branch' => 'feat/close-gap'];
+    $adsFunnel = ['owner_branch' => 'feat/ads-funnel'];
+
+    $flows = [
+        /* ---------- orders ---------- */
+        'order_confirmation' => $tx('Order confirmed', 'order', 'The customer who paid', 'An order is paid: card, PayPal, Paystack, or a bank transfer we matched'),
+        'order_reserved' => $tx('Order reserved, bank transfer details, canceled or released', 'order', 'The customer', 'An order is reserved without payment, a bank-transfer order is placed, or a reserved order is canceled or released'),
+        'account_payment_link' => $tx('Payment link for a reserved order', 'order', 'The customer with an unpaid reserved order', 'Day 2 of an unpaid reserved order (reserved orders job)', ['timing' => 'Day 2 after the order was reserved']),
+        'shipping' => $tx('Shipped and out for delivery', 'order', 'The customer', 'Staff mark the order shipped or out for delivery'),
+        'account_order_delivered' => $tx('Delivered, with how to take each product', 'order', 'The customer', 'Staff mark the order delivered'),
+        'account_payment_proof_rejected' => $tx('Payment proof not accepted', 'order', 'The customer who paid by bank transfer', 'Staff reject a proof of payment'),
+        'account_payment_review' => $tx('We are checking your payment', 'order', 'The customer', 'A payment arrives that needs a person to check it (Admin > Payments to review)'),
+        'account_handover_code' => $tx('Pickup code', 'order', 'The customer collecting from a stockist', 'A stockist starts a pickup handover'),
+        'account_smartship_notice' => $tx('Smartship coming soon', 'order', 'Smartship customers', 'Days before each Smartship order', $closeGap + ['timing' => 'Before each Smartship order']),
+        'account_smartship_paused' => $tx('Smartship paused', 'order', 'Smartship customers', 'A Smartship is paused by the customer, by staff or after failed payments', $closeGap),
+        'account_smartship_retry' => $tx('Smartship payment did not go through', 'order', 'Smartship customers', 'A Smartship charge fails', $closeGap),
+        'account_smartship_started' => $tx('Smartship set up', 'order', 'Smartship customers', 'A Smartship starts from a paid order', $closeGap),
+
+        /* ---------- money ---------- */
+        'account_refund_issued' => $tx('Refund issued', 'finance', 'The customer', 'A refund is recorded (scan every 15 minutes)', ['timing' => 'Within 15 minutes']),
+        'payout' => $tx('Referral cash-out request received', 'finance', 'The referral partner', 'A cash-out is requested from the referral balance'),
+        'account_payout_status' => $tx('Brand Partner payout status', 'finance', 'Brand Partners', 'A payout request is received, approved, paid or declined (scan every 15 minutes)', ['timing' => 'Within 15 minutes']),
+        'account_statement_posted' => $tx('Weekly statement posted', 'finance', 'Brand Partners with points that week', 'A weekly commission statement is posted', ['countries' => 'program', 'timing' => 'Within 15 minutes']),
+        'account_payout_profile' => $tx('Payout account verified or needs attention', 'finance', 'Brand Partners', 'Staff verify, reject or withdraw a payout account'),
+
+        /* ---------- accounts ---------- */
+        'password_reset' => $tx('Reset your password', 'account', 'Customers with an account', 'The customer asks to reset their password'),
+        'verify' => $tx('Confirm your email', 'account', 'Customers with an account', 'A customer account is created or its email changes'),
+        'business_claim' => $tx('Business Center activation, sign-in link, welcome and email change', 'account', 'Brand Partners', 'A partner asks to activate, support sends a link, a sponsor enrolls someone, or staff change the account email'),
+        'account_password_changed' => $tx('Business Center password changed', 'account', 'Brand Partners', 'A partner changes their password'),
+        'account_member_ids' => $tx('Your member ID', 'account', 'Brand Partners', 'Someone asks for the member ID on an email address'),
+        'account_kyc_status' => $tx('Verification result', 'account', 'Brand Partners', 'Staff decide on an identity document'),
+
+        /* ---------- Brand Partner account notices (transactional, program countries only) ---------- */
+        'account_rank_achieved' => $tx('You reached a new rank', 'partner', 'Brand Partners', 'A partner moves up a rank (scan every 15 minutes)', ['countries' => 'program', 'timing' => 'Within 15 minutes']),
+        'account_team_enrolled' => $tx('A new Brand Partner joined your team', 'partner', 'Sponsors', 'Someone joins a partner\'s team (scan every 15 minutes)', ['countries' => 'program', 'timing' => 'Within 15 minutes']),
+        'account_team_order' => $tx('An order came through your link', 'partner', 'Brand Partners', 'A customer pays for an order through a partner\'s link (scan every 15 minutes)', ['countries' => 'program', 'timing' => 'Within 15 minutes']),
+        'account_activity_reminder' => $tx('Activity cycle reminder', 'partner', 'Active Brand Partners short of their PV', '7 days and 2 days before a partner\'s active status ends', ['countries' => 'program', 'timing' => '7 and 2 days before the cycle ends']),
+
+        /* ---------- support ---------- */
+        'account_ticket_opened' => $tx('Support ticket received', 'support', 'Brand Partners', 'A partner opens a support ticket'),
+        'account_ticket_reply' => $tx('Reply on a support ticket', 'support', 'Brand Partners', 'Support replies to a ticket'),
+        'account_ticket_closed' => $tx('Support ticket closed', 'support', 'Brand Partners', 'Support closes a ticket, or it closes after no reply'),
+        'account_contact_message' => $tx('Website message to support', 'support', 'The support mailbox', 'Someone sends the contact form'),
+        'account_contact_received' => $tx('We got your message', 'support', 'The person who sent the contact form', 'Someone sends the contact form'),
+
+        /* ---------- the owner ---------- */
+        'account_ops_alert' => $tx('Owner alerts', 'owner', 'The owner alert address', 'Something needs a person: a payment to review, a proof to check, a new paid order, the scheduler stopping'),
+        'account_email_test' => $tx('Test send', 'owner', 'The address an operator types', 'An operator sends a test from Admin'),
+
+        /* ---------- marketing ---------- */
+        'welcome' => $mk('Welcome, with the welcome code', 'lead', 'brand_welcome', 'day_0', 'New subscribers', 'Someone signs up for email', 'At once',
+            ['priority' => 3, 'window' => 'instant', 'cap_exempt' => true, 'max_delay_days' => 0]),
+        'welcome2' => $mk('Welcome 2: find your bottle', 'lead', 'brand_welcome', 'day_3', 'New subscribers', 'Sign-up', 'Day 3, in the morning',
+            ['priority' => 3, 'max_delay_days' => 3]),
+        'welcome3' => $mk('Welcome 3: how the saving works', 'lead', 'brand_welcome', 'day_10', 'New subscribers', 'Sign-up', 'Day 10, in the morning',
+            ['priority' => 3, 'max_delay_days' => 3]),
+        'abandoned_cart' => $mk('Abandoned bag 1', 'nurture', 'abandoned_cart', 'reminder_1', 'Subscribers who left a bag', 'A saved bag with no order (lifecycle scan)', '2 hours after the bag was saved',
+            $adsFunnel + ['priority' => 1, 'cap_exempt' => true, 'max_delay_days' => 1, 'scan' => true]),
+        'abandoned_cart2' => $mk('Abandoned bag 2', 'nurture', 'abandoned_cart', 'reminder_2', 'Subscribers who left a bag', 'A saved bag with no order (lifecycle scan)', '24 hours after the bag was saved',
+            $adsFunnel + ['priority' => 1, 'max_delay_days' => 1, 'scan' => true]),
+        'abandoned_cart3' => $mk('Abandoned bag 3', 'nurture', 'abandoned_cart', 'reminder_3', 'Subscribers who left a bag', 'A saved bag with no order (lifecycle scan)', '72 hours after the bag was saved',
+            $adsFunnel + ['priority' => 1, 'max_delay_days' => 1, 'scan' => true]),
+        'replenishment' => $mk('Time to reorder', 'customer', 'replenishment', 'reminder_1', 'Customers whose supply is running low', 'A paid order with no newer order (lifecycle scan)', '28 to 45 days after the order',
+            ['priority' => 4, 'max_delay_days' => 5, 'scan' => true]),
+        'winback' => $mk('Win-back', 'winback', 'winback', 'return_1', 'Customers who have not ordered in a while', 'Last paid order 90 to 180 days ago (lifecycle scan)', 'Once per last order',
+            ['priority' => 5, 'max_delay_days' => 7, 'scan' => true]),
+        'quiz_followup' => $mk('Quiz follow-up', 'nurture', 'quiz_followup', 'routine_1', 'Quiz takers who opted in and have not bought', 'The quiz, a day later (lifecycle scan)', 'About a day after the quiz',
+            ['priority' => 3, 'max_delay_days' => 3, 'scan' => true]),
+        'review_request' => $mk('Review request', 'customer', 'review_request', 'request_1', 'Customers whose order shipped', 'An order shipped 5 to 21 days ago (lifecycle scan)', '5 to 21 days after shipping',
+            $closeGap + ['priority' => 2, 'max_delay_days' => 7, 'scan' => true]),
+        'birthday' => $mk('Birthday', 'birthday', 'birthday', 'note_1', 'Subscribers who gave a birthday', 'Their birthday (lifecycle scan)', 'On the day, in the morning',
+            ['priority' => 3, 'cap_exempt' => true, 'max_delay_days' => 1, 'scan' => true]),
+        'broadcast' => $mk('Broadcast', 'campaign', 'broadcast', 'one_off', 'The audience the sender picks', 'Sent from Admin > Broadcast', 'When it is sent, in each person\'s morning or day',
+            ['priority' => 6, 'max_delay_days' => 2, 'flags' => ['BROADCASTS_ENABLED']]),
+
+        /* ---------- requested ---------- */
+        'back_in_stock' => array_merge($d, ['label' => 'Back in stock', 'group' => 'customer', 'kind' => 'requested', 'program' => 'back_in_stock', 'step' => 'notice_1',
+            'audience' => 'People who asked to hear when a product returns', 'trigger' => 'The product can be bought again (back in stock job)', 'timing' => 'When it is back, in the person\'s day',
+            'priority' => 2, 'window' => 'day', 'cap_exempt' => true, 'max_delay_days' => 3, 'needs_approval' => false,
+            'notice' => 'You asked us to tell you when this product was back in stock. This is the only email that request sends.']),
+
+        /* ---------- Brand Partners ---------- */
+        'partner_notice' => array_merge($d, ['label' => 'Email to Brand Partners', 'group' => 'partner', 'kind' => 'partner', 'program' => 'partner_notice', 'step' => 'one_off',
+            'audience' => 'Brand Partners the sender picks', 'trigger' => 'Sent from Admin > Email partners', 'timing' => 'In batches of 100 every 15 minutes, or when the sender pushes a batch',
+            'priority' => 5, 'window' => 'none', 'cap_exempt' => true, 'max_delay_days' => 0, 'needs_approval' => false, 'flags' => ['PARTNER_EMAIL_ENABLED']]),
+    ];
+    return $flows;
+}
+
+function email_flow(string $flow): ?array
+{
+    return email_flows()[$flow] ?? null;
+}
+
+/* The kind of a flow: the registry's, or for a flow it does not list, transactional when the name says so
+   (account_*, mail_is_transactional()) and marketing otherwise. */
+function email_flow_kind(string $flow): string
+{
+    $entry = email_flow($flow);
+    if ($entry) return (string)$entry['kind'];
+    return (function_exists('mail_is_transactional') && mail_is_transactional($flow)) ? 'transactional' : 'marketing';
+}
+
+/* [program, version, step] of a flow: mail_program()'s answer, unless that is its transactional fallback for a flow the
+   registry gives a program (a flow added after mail_program()'s list was written). */
+function email_program_for(string $flow): array
+{
+    $answer = function_exists('mail_program') ? mail_program($flow) : ['transactional', 'v1', $flow];
+    $entry = email_flow($flow);
+    if ($entry && (string)$entry['program'] !== '' && (string)($answer[0] ?? '') === 'transactional') {
+        return [(string)$entry['program'], (string)$entry['version'], (string)$entry['step']];
+    }
+    return $answer;
+}
+
+/* The flow's own extra rule (its 'gate' function, called with the address and the flow), checked before queueing and
+   again before sending. A flow without a gate passes; a gate that names a missing function fails closed. */
+function email_flow_gate_ok(string $email, string $flow): bool
+{
+    $gate = (string)(email_flow($flow)['gate'] ?? '');
+    if ($gate === '') return true;
+    return function_exists($gate) && (bool)$gate($email, $flow);
+}
+
+/* Is this flow able to go out right now, and if not, why? The first rule that fails is the reason, in the words Admin >
+   Emails prints. ['on' => bool, 'reason' => string, 'note' => string]. */
+function email_flow_status(string $flow): array
+{
+    $entry = email_flow($flow) ?? (email_flow_defaults() + ['kind' => email_flow_kind($flow)]);
+    $note = (string)$entry['owner_branch'] !== '' ? 'Copy and timing belong to '.$entry['owner_branch'].' until it merges.' : '';
+    $off = static fn(string $reason): array => ['on' => false, 'reason' => $reason, 'note' => $note];
+    if (!function_exists('email_sending_enabled') || !email_sending_enabled()) return $off('Email sending is off (EMAIL_SENDING_ENABLED).');
+    if (trim((string)(getenv('RESEND_API_KEY') ?: '')) === '' || trim((string)(getenv('RESEND_FROM') ?: '')) === '') return $off('The Resend key or sender is missing (RESEND_API_KEY, RESEND_FROM).');
+    if (!function_exists('app_url') || app_url() === '') return $off('APP_URL is not set.');
+    $kind = (string)$entry['kind'];
+    if ($kind !== 'transactional') {
+        if (strlen((string)(getenv('APP_SECRET') ?: '')) < 32) return $off('APP_SECRET is shorter than 32 characters, so unsubscribe links cannot be made.');
+        if (!function_exists('company_setting') || trim((string)company_setting('address')) === '') return $off('The company postal address is blank (Admin > Site settings), so marketing cannot go out.');
+    }
+    if (!empty($entry['scan']) && !(function_exists('ops_flag') && ops_flag('LIFECYCLE_SCANS'))) return $off('Lifecycle scans are off (Admin > Switches > LIFECYCLE_SCANS).');
+    foreach ((array)$entry['flags'] as $flag) {
+        if (!(function_exists('ops_flag') && ops_flag((string)$flag))) return $off($flag.' is off (Admin > Switches).');
+    }
+    if (!empty($entry['needs_approval']) && !(function_exists('marketing_program_approved') && marketing_program_approved((string)$entry['program'], (string)$entry['version']))) {
+        return $off('Waiting for the owner switch: '.$entry['program'].'_'.$entry['version'].' (Admin > Emails > Switches).');
+    }
+    if (!empty($entry['retired'])) return $off('Retired: replaced by a newer email.');
+    return ['on' => true, 'reason' => 'On', 'note' => $note];
+}
+
+/* The words Admin uses for a kind. */
+function email_kind_words(string $kind): string
+{
+    return ['transactional' => 'Order or account (always sent)', 'marketing' => 'Marketing (opt-in only)', 'requested' => 'Requested by the person',
+        'partner' => 'Brand Partner notice'][$kind] ?? $kind;
+}

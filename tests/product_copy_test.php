@@ -237,7 +237,13 @@ foreach ($skus as $sku) {
         pc("{$name}: no weight wording in the first screen (its label prints none)", !$weightLines, implode(' | ', $weightLines));
     }
 }
-pc('PressBalance: beetroot is named without an amount until the owner confirms the printed 100 mg', str_contains(implode(' ', (array)product_outcome('UPW-PRESSBALANCE-60')['pd_points']), 'nitrate-standardized beetroot')
+/* an amount names what the label prints with that amount: CardioFlow's label prints "Citrus Bergamot Polyphenolic
+   Fraction, 300 mg" (a fraction of the fruit, not 300 mg of polyphenols) */
+$cardioRows = array_column(supplement_facts('UPW-CARDIOFLOW-60')['rows'], 'a', 'n');
+$cardioPts = implode("\n", (array)product_outcome('UPW-CARDIOFLOW-60')['pd_points']);
+pc('CardioFlow: the first screen says "300 mg of citrus bergamot polyphenolic fraction", as the label prints it, never "300 mg of citrus bergamot polyphenols"',
+    ($cardioRows['Citrus Bergamot Polyphenolic Fraction'] ?? '') === '300 mg' && str_contains($cardioPts, '300 mg of citrus bergamot polyphenolic fraction') && !preg_match('/\d\s?mg of [^,\n]*polyphenols\b/i', $cardioPts), $cardioPts);
+pc('PressBalance: beetroot is named without an amount until the owner confirms the printed 100 mg',str_contains(implode(' ', (array)product_outcome('UPW-PRESSBALANCE-60')['pd_points']), 'nitrate-standardized beetroot')
     && !preg_match('/beetroot[^,]*\d/i', implode(' ', (array)product_outcome('UPW-PRESSBALANCE-60')['pd_points'])));
 /* the home page reads outcomes.php 'products' (promise, outcome, lead) and 'goals': none of it moved */
 $outcomeSnapshot = [

@@ -1137,7 +1137,7 @@ function mail_process_queue($limit=50, &$log=null, array $kinds=[]){
     $freshSql = $backlog >= MAIL_BACKLOG_BATCH ? ' AND created_at>=NOW()-INTERVAL 1 HOUR' : '';
     $query = mysqli_query($l, "SELECT *,(created_at<NOW()-INTERVAL 1 HOUR) is_backlog FROM m_email_queue
       WHERE status='queued' AND scheduled_at<=NOW()".$kindSql.$freshSql."
-      ORDER BY (created_at<NOW()-INTERVAL 1 HOUR),id LIMIT 1 FOR UPDATE SKIP LOCKED");
+      ORDER BY (created_at<NOW()-INTERVAL 1 HOUR),priority,id LIMIT 1 FOR UPDATE SKIP LOCKED");
     $message = $query ? mysqli_fetch_assoc($query) : null;
     if (!$message) {
       mysqli_commit($l);
@@ -1154,26 +1154,21 @@ function mail_process_queue($limit=50, &$log=null, array $kinds=[]){
     }
     mysqli_commit($l);
 
-    if ($message['message_kind'] === 'marketing') {
-      if (!mail_marketing_allowed($message['to_email'], $message['flow'], $message['program_key'], $message['program_version'])) {
-        $stmt = mysqli_prepare($l, "UPDATE m_email_queue
-          SET status='suppressed',delivery_status='suppressed',
-              error='consent or program approval missing',claimed_at=NULL
-          WHERE id=? AND status='processing'");
-        mysqli_stmt_bind_param($stmt, 'i', $message['id']);
-        mysqli_stmt_execute($stmt);
-        $held++;
-        continue;
-      }
+    /* marketing permission (as before), then quiet hours, the frequency cap and the truth checks: mail_send_gate() */
+    $gate = mail_send_gate($l, $message);
+    if ($gate['action'] !== 'send') {
+      $held++;
+      continue;
     }
     $unsubscribe = $message['message_kind'] === 'marketing' ? unsub_url($message['to_email']) : '';
     list($ok, $result) = resend_send(
       $message['to_email'],
       $message['to_name'],
       $message['subject'],
-      $message['html'],
+      $gate['html'],
       $message['message_ref'],
-      $unsubscribe
+      $unsubscribe,
+      (string)($message['reply_to'] ?? '')
     );
     if ($ok) {
       $stmt = mysqli_prepare($l, "UPDATE m_email_queue

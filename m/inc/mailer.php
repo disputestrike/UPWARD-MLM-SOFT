@@ -723,9 +723,13 @@ function tpl_review_request($name, $what, $pid){
   return ['How was your Upward experience?', email_layout('Share an honest review.', $body, ['label'=>'Write a review','url'=>app_url().'/m/review.php?id='.(int)$pid])];
 }
 
-function tpl_birthday($name, $code=''){
-  $body = '<p style="margin:0 0 14px">Happy birthday'.($name ? ', '.esc($name) : '').'. We hope the year ahead brings more clarity and more good days.</p>';
-  return ['A birthday note from Upward', email_layout('Happy birthday.', $body, ['label'=>'Visit Upward','url'=>app_url().'/m/index.php'])];
+/* The birthday note: [subject, html, check_ref] (m/inc/email_tpl_leads.php). With a gift code, what it takes off and
+   until when come from the code itself; a code that is not live leaves the gift out. */
+function tpl_birthday($name, $code='', $zone=''){
+  @include_once __DIR__.'/offers.php';
+  $code = strtoupper(trim((string)$code));
+  $promo = ($code !== '' && function_exists('promo_lookup')) ? promo_lookup($code) : null;
+  return email_tpl_birthday((string)$name, $promo ?: null, (string)$zone !== '' ? (string)$zone : (string)email_setting_value('zone_default'));
 }
 
 /* The reset link m/forgot.php makes lives one hour (time() + 3600 on the m_pw_resets row), so the email says one hour. */
@@ -880,9 +884,13 @@ function queue_review_request($email, $name, $what, $pid, $ref){
   return mail_enqueue($email, $name, 'review_request', $subject, $html, 'review-v1:'.$ref);
 }
 
-function queue_birthday($email, $name, $code, $year){
-  list($subject, $html) = tpl_birthday($name, $code);
-  return mail_enqueue($email, $name, 'birthday', $subject, $html, 'birthday-v1:'.strtolower($email).':'.$year);
+/* One birthday note a year. $opts go to mail_enqueue (scheduled_at, country, expires_at); a gift code adds its check, so
+   an ended code stops the note (the registry marks it code_required). */
+function queue_birthday($email, $name, $code, $year, array $opts = []){
+  $country = strtoupper((string)($opts['country'] ?? ''));
+  list($subject, $html, $check) = array_pad(tpl_birthday($name, $code, $country !== '' ? email_country_zone($country) : ''), 3, '');
+  if ($check !== '') $opts['check_ref'] = $check;
+  return mail_enqueue($email, $name, 'birthday', $subject, $html, 'birthday-v1:'.strtolower($email).':'.$year, 0, $opts);
 }
 
 function broadcast_audience($which){

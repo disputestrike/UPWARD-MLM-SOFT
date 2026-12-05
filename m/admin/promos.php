@@ -71,7 +71,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($msg === '') { header('Location: /m/admin/promos.php'); exit; }
 }
 
-$promos = a_rows("SELECT * FROM m_promos ORDER BY active DESC, id DESC LIMIT 300");
+/* Birthday gift codes (one per person, made by the email series) stay out of the list unless asked for. */
+$hasSource = (bool)a_rows("SHOW COLUMNS FROM m_promos LIKE 'source'");
+$showBirthday = $hasSource && (string)($_GET['birthday'] ?? '') === '1';
+$birthdayCodes = $hasSource ? (int)(a_rows("SELECT COUNT(*) n FROM m_promos WHERE source='birthday'")[0]['n'] ?? 0) : 0;
+$promos = a_rows("SELECT * FROM m_promos ".($hasSource && !$showBirthday ? "WHERE source<>'birthday' " : '')."ORDER BY active DESC, id DESC LIMIT 300");
 $promoHistory = settings_audit_recent(30, 'promo.');
 $csrf = csrf_token();
 admin_head('Promos', 'promos');
@@ -100,6 +104,9 @@ if ($msg) echo '<div class="auth-alert '.($msgClass==='ok'?'adm-ok':'').'">'.esc
 </div>
 
 <div class="adm-panel">
+  <?php if ($birthdayCodes > 0): ?>
+    <p class="adm-muted" style="margin:0 0 10px"><?php if ($showBirthday): ?><a href="/m/admin/promos.php">Hide birthday codes</a><?php else: ?><a href="/m/admin/promos.php?birthday=1">Show birthday codes (<?= (int)$birthdayCodes ?>)</a><?php endif; ?></p>
+  <?php endif; ?>
   <table class="adm-table">
     <thead><tr><th>Code</th><th>Type</th><th class="r">Value</th><th class="r">Min</th><th>Banner</th><th>Ends</th><th>Status</th><th class="r">Actions</th></tr></thead>
     <tbody>

@@ -296,6 +296,7 @@ function welcome_offer_line(?array $offer = null): string {
    orders, each with the code (security review 2026-12-03). Only reserved orders count. A Paystack payment that failed
    leaves no order, so a shopper who tries again keeps the code. */
 function promo_first_order_blocked($promo, $email, $userId = null){
+  if (is_array($promo) && promo_personal_block_reason($promo, (string)$email, $userId) !== '') return true;
   if (!is_array($promo) || empty($promo['first_order_only'])) return false;
   $email = strtolower(trim((string)$email));
   if ($userId === null) {
@@ -314,6 +315,25 @@ function promo_first_order_blocked($promo, $email, $userId = null){
   mysqli_stmt_bind_param($st, 'ssssss', $code, $code, $email, $email, $userId, $userId); mysqli_stmt_execute($st);
   return (bool)mysqli_fetch_row(mysqli_stmt_get_result($st));
 }
+/* A personal code (a birthday gift: m_promos.assigned_email) works only with the address it was made for, and a single-use
+   code only once. 'other_email' when the email at checkout is another one, 'used' when a paid order already carries the
+   code or an unpaid reserved order holds it, '' when it may be used. With no email yet (the bag before checkout) only the
+   use is checked; the payment step asks again with the email. */
+function promo_personal_block_reason($promo, $email, $userId = null): string {
+  if (!is_array($promo)) return '';
+  $assigned = strtolower(trim((string)($promo['assigned_email'] ?? '')));
+  $email = strtolower(trim((string)$email));
+  if ($assigned !== '' && $email !== '' && !hash_equals($assigned, $email)) return 'other_email';
+  if (empty($promo['single_use'])) return '';
+  $code = strtoupper(trim((string)($promo['code'] ?? '')));
+  $l = db();
+  if ($code === '' || !$l) return '';
+  $st = mysqli_prepare($l, "SELECT 1 FROM m_orders WHERE UPPER(code)=? AND ((payment_status IN ('captured','partially_refunded') AND amount_captured>0)
+          OR (status='reserved' AND payment_status='unpaid')) LIMIT 1");
+  if (!$st) return '';
+  mysqli_stmt_bind_param($st, 's', $code); mysqli_stmt_execute($st);
+  return mysqli_fetch_row(mysqli_stmt_get_result($st)) ? 'used' : '';
+}
 /* Every payment path asks this with the email typed at checkout, before it prices the order (checkout.php for Paystack,
    bank transfer and reserved orders; paypal.php for PayPal: go-live audit 2026-11-12, #88). When the code in the bag is a
    first-order code and this email or account has bought before, the code is taken out of the bag and the plain reason
@@ -324,6 +344,9 @@ function promo_first_order_refusal(string $email): string {
   $promo = promo_lookup($code);
   if (!$promo || !promo_first_order_blocked($promo, $email)) return '';
   unset($_SESSION['mcode']);
+  $personal = promo_personal_block_reason($promo, $email);
+  if ($personal === 'other_email') return 'Code '.$code.' belongs to a different email address. It has been removed; your bag is priced without it.';
+  if ($personal === 'used') return 'Code '.$code.' has already been used. It has been removed; your bag is priced without it.';
   return 'Code '.$code.' is for a first order with us. It has been removed; your bag is priced without it.';
 }
 

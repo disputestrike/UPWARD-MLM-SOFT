@@ -548,3 +548,48 @@ function email_tpl_winback2(string $name, string $email, string $country, array 
     ]);
     return ['Still here when you need us', $html, ''];
 }
+
+/* ---------- the birthday note ---------- */
+
+/* On the birthday. $promo is the reader's own gift code (m_promos row: kind, value, ends_at) or null for the note alone.
+   What the gift takes off and the last day come from the code. */
+function email_tpl_birthday(string $name, ?array $promo, string $zone): array
+{
+    $first = email_first_name($name);
+    $code = $promo ? strtoupper(trim((string)($promo['code'] ?? ''))) : '';
+    $gift = '';
+    if ($code !== '') {
+        if ((string)($promo['kind'] ?? '') === 'freeship') $gift = 'Free shipping on your next order';
+        elseif ((int)($promo['value'] ?? 0) > 0) $gift = (int)$promo['value'].'% off your next order';
+    }
+    $until = ($gift !== '' && !empty($promo['ends_at'])) ? email_lead_local_date((string)$promo['ends_at'], $zone) : '';
+    if ($gift === '' || $until === '') {
+        $html = email_render([
+            'heading' => $first !== '' ? 'Happy birthday, '.$first : 'Happy birthday',
+            'eyebrow' => 'Happy birthday',
+            'preheader' => 'Wishing you a great year ahead.',
+            'greeting' => $first,
+            'blocks' => [
+                eui_p('Everyone at Upward wishes you a happy birthday and a great year ahead.'),
+                eui_p('Thank you for being part of Upward.'),
+            ],
+            'cta' => ['label' => 'Visit Upward', 'url' => '/m/index.php'],
+            'signoff' => true,
+        ]);
+        return [$first !== '' ? 'Happy birthday, '.$first : 'Happy birthday from Upward', $html, ''];
+    }
+    $html = email_render([
+        'heading' => $first !== '' ? 'Happy birthday, '.$first : 'Happy birthday',
+        'eyebrow' => 'Happy birthday',
+        'preheader' => $gift.' with code '.$code.', good until '.$until.'.',
+        'greeting' => $first,
+        'blocks' => [
+            eui_p('Everyone at Upward wishes you a happy birthday and a great year ahead.'),
+            email_lead_code_block(eui_code($code, $gift), eui_p('Good until '.esc($until).'. One use, just for you.')),
+            eui_p('Thank you for being part of Upward.'),
+        ],
+        'cta' => ['label' => 'Use my gift', 'url' => '/m/shop.php'],
+        'signoff' => true,
+    ]);
+    return [$first !== '' ? 'Happy birthday, '.$first.'. A gift inside' : 'Happy birthday from Upward. A gift inside', $html, 'promo:'.$code];
+}

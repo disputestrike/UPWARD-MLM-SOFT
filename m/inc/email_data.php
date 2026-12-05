@@ -32,6 +32,13 @@ function email_settings_schema(): array
             'help' => '0 means no daily limit. Order and account emails never count.'],
         'cap_week' => ['label' => 'Marketing emails per person per week', 'type' => 'int', 'min' => 0, 'max' => 7, 'default' => 3,
             'help' => '0 means no weekly limit. The welcome email and the first bag reminder always go out, and they count.'],
+        'birthday_gift_kind' => ['label' => 'Birthday gift', 'type' => 'select',
+            'options' => ['none' => 'No gift, just the note', 'percent' => 'A percent off their next order', 'freeship' => 'Free shipping on their next order'], 'default' => 'none',
+            'help' => 'Each person gets their own code. It works once, and only with their email address.'],
+        'birthday_gift_value' => ['label' => 'Birthday gift percent', 'type' => 'int', 'min' => 1, 'max' => 30, 'default' => 10,
+            'help' => 'Used when the gift is a percent off.'],
+        'birthday_gift_days' => ['label' => 'Days the birthday code works', 'type' => 'int', 'min' => 7, 'max' => 60, 'default' => 14,
+            'help' => 'Counted from the birthday, to the end of that day in the reader\'s time.'],
     ];
 }
 

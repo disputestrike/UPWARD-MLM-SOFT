@@ -575,6 +575,130 @@ function journey_build_winback2(array $c): ?array
     return journey_tpl_result(email_tpl_winback2((string)$c['name'], (string)$c['email'], (string)$c['country'], (array)$c['context']));
 }
 
+/* ---------- birthdays ---------- */
+
+/* Saves a birthday (month and day; the year is never needed) on the contact record. False for a date that does not exist
+   (Feb 29 is fine). */
+function journey_save_birthday(string $email, int $month, int $day): bool
+{
+    $db = mailer_db();
+    $email = email_normalize($email);
+    if (!$db || $email === '' || !checkdate($month, $day, 2000)) return false;
+    crm_sync_contact($email);
+    $stmt = $db->prepare('UPDATE m_crm_contacts SET birth_month=?, birth_day=? WHERE email=?');
+    if (!$stmt) return false;
+    $stmt->bind_param('iis', $month, $day, $email);
+    return $stmt->execute();
+}
+
+/* The birthday gift the owner chose in Admin > Emails > Settings, as ['kind' => 'percent' or 'freeship', 'value' (the
+   percent), 'days' (how long the code works after the birthday)], or null for no gift or while promotions are off. */
+function journey_birthday_gift(): ?array
+{
+    @include_once __DIR__.'/offers.php';
+    $kind = (string)email_setting_value('birthday_gift_kind');
+    if ($kind === 'none' || !function_exists('promotions_enabled') || !promotions_enabled() || !promos_table_ready()) return null;
+    return ['kind' => $kind, 'value' => $kind === 'percent' ? (int)email_setting_value('birthday_gift_value') : 0, 'days' => (int)email_setting_value('birthday_gift_days')];
+}
+
+/* What the welcome series asks about a birthday: the signed link to add one (only when the contact has none and birthday
+   notes are on) and whether a gift comes with the note. */
+function journey_birthday_ask(array $c): array
+{
+    $email = (string)($c['email'] ?? '');
+    $contact = is_array($c['contact'] ?? null) ? $c['contact'] : journey_contact($email);
+    if ($email === '' || !empty($contact['birth_month']) || !marketing_program_approved('birthday', 'v1')) return ['url' => '', 'gift' => false];
+    return ['url' => email_signed_url('birthday', $email, 'birthday.php'), 'gift' => journey_birthday_gift() !== null];
+}
+
+/* A personal birthday code: BDAY and eight letters or digits (the cart keeps letters and digits only), for this address
+   only and good once, until the end of the reader's own day $gift['days'] after the birthday. '' when none could be made. */
+function journey_birthday_code(mysqli $db, string $email, array $gift, DateTimeImmutable $birthday, string $zone): string
+{
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    try { $lastDay = new DateTimeImmutable($birthday->format('Y-m-d').' 23:59:59', new DateTimeZone($zone)); } catch (Throwable $e) { return ''; }
+    $ends = journey_db_time($lastDay->modify('+'.max(1, (int)$gift['days']).' days'));
+    $kind = (string)$gift['kind'] === 'freeship' ? 'freeship' : 'percent';
+    $value = $kind === 'percent' ? max(1, (int)$gift['value']) : 0;
+    $stmt = $db->prepare("INSERT INTO m_promos (code,kind,value,label,min_subtotal,active,starts_at,ends_at,first_order_only,assigned_email,single_use,source)
+        VALUES (?,?,?,'',0,1,NOW(),?,0,?,1,'birthday')");
+    if (!$stmt) return '';
+    for ($try = 0; $try < 5; $try++) {
+        $code = 'BDAY';
+        for ($i = 0; $i < 8; $i++) $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        $stmt->bind_param('ssiss', $code, $kind, $value, $ends, $email);
+        try { $ok = $stmt->execute(); $errno = $ok ? 0 : (int)$stmt->errno; } catch (mysqli_sql_exception $e) { $ok = false; $errno = (int)$e->getCode(); }
+        if ($ok) return $code;
+        if ($errno !== 1062) return '';
+    }
+    return '';
+}
+
+/* Birthday notes: on each subscriber's birthday (by the Central-time date; a Feb 29 birthday is kept on Feb 28 in other
+   years), one note at their morning hour, with the owner's gift as their own code when one is set. The birthday comes from
+   the contact record, else from the date saved in the account (guest_registration.dob, when that table exists). One a
+   year per person, 500 a run. */
+function journey_scan_birthday(mysqli $db, array &$log, ?DateTimeImmutable $today = null): void
+{
+    if (!marketing_program_approved('birthday', 'v1')) { $log[] = 'birthday: program off'; return; }
+    $today = ($today ?? new DateTimeImmutable('now'))->setTimezone(new DateTimeZone('America/Chicago'));
+    $month = (int)$today->format('n');
+    $day = (int)$today->format('j');
+    $year = $today->format('Y');
+    $leap = ($month === 2 && $day === 28 && $today->format('L') === '0') ? 1 : 0;
+    $candidates = [];
+    $stmt = $db->prepare("SELECT email, TRIM(CONCAT(first_name,' ',last_name)) name, country_code FROM m_crm_contacts
+        WHERE consent_status='granted' AND suppressed=0 AND sunset_status<>'sunset'
+          AND ((birth_month=? AND birth_day=?) OR (?=1 AND birth_month=2 AND birth_day=29)) ORDER BY email LIMIT 2000");
+    if ($stmt) {
+        $stmt->bind_param('iii', $month, $day, $leap);
+        if ($stmt->execute()) {
+            $res = $stmt->get_result();
+            while ($row = $res->fetch_assoc()) $candidates[(string)$row['email']] = ['name' => (string)$row['name'], 'country' => (string)$row['country_code']];
+        }
+    }
+    $has = $db->query("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='guest_registration' AND column_name IN ('email','dob')");
+    if ($has && (int)$has->fetch_row()[0] === 2) {
+        $pattern = sprintf('%%-%02d-%02d%%', $month, $day);
+        $saved = $db->prepare("SELECT LOWER(TRIM(email)) email, CAST(dob AS CHAR) dob FROM guest_registration
+            WHERE dob IS NOT NULL AND email LIKE '%@%' AND (CAST(dob AS CHAR) LIKE ? OR (?=1 AND CAST(dob AS CHAR) LIKE '%-02-29%')) LIMIT 2000");
+        if ($saved) {
+            $saved->bind_param('si', $pattern, $leap);
+            if ($saved->execute()) {
+                $res = $saved->get_result();
+                while ($row = $res->fetch_assoc()) {
+                    $email = email_normalize((string)$row['email']);
+                    if ($email === '' || isset($candidates[$email]) || !preg_match('/^\d{4}-(\d{2})-(\d{2})/', trim((string)$row['dob']), $m)) continue;
+                    if (!(((int)$m[1] === $month && (int)$m[2] === $day) || ($leap && (int)$m[1] === 2 && (int)$m[2] === 29))) continue;
+                    $contact = journey_contact($email);
+                    if (!$contact || (string)$contact['consent_status'] !== 'granted' || (int)$contact['suppressed'] !== 0 || (string)($contact['sunset_status'] ?? '') === 'sunset' || !empty($contact['birth_month'])) continue;
+                    $candidates[$email] = ['name' => trim((string)$contact['first_name'].' '.(string)$contact['last_name']), 'country' => (string)$contact['country_code']];
+                }
+            }
+        }
+    }
+    $gift = journey_birthday_gift();
+    $hour = (int)email_quiet_hours()[2];
+    $now = email_now();
+    $queued = 0;
+    foreach ($candidates as $email => $who) {
+        if ($queued >= 500) break;
+        if (journey_dedupe_exists('birthday-v1:'.strtolower($email).':'.$year) || !consent_ok($email)) continue;
+        $country = $who['country'] !== '' ? strtoupper($who['country']) : email_contact_country($email);
+        $zone = email_country_zone($country);
+        try { $morning = new DateTimeImmutable($today->format('Y-m-d').sprintf(' %02d:00:00', $hour), new DateTimeZone($zone)); } catch (Throwable $e) { continue; }
+        $at = email_next_send_at($country, $morning < $now ? $now : $morning);
+        $code = $gift ? journey_birthday_code($db, $email, $gift, $today, $zone) : '';
+        if ($gift && $code === '') continue;
+        if (queue_birthday($email, $who['name'], $code, $year, ['scheduled_at' => $at, 'country' => $country, 'expires_at' => $at->modify('+1 day')])) { $queued++; continue; }
+        if ($code !== '') {
+            $drop = $db->prepare("DELETE FROM m_promos WHERE code=? AND source='birthday'");
+            if ($drop) { $drop->bind_param('s', $code); $drop->execute(); }
+        }
+    }
+    $log[] = 'birthday: '.$queued.' queued';
+}
+
 /* ---------- signed one-click links (keep me on the list, add my birthday) ----------
    A link carries the contact's random token (m_crm_contacts.contact_token) and a signature for its purpose, never the
    email address: k=<token>&s=<hmac of purpose|token>. */

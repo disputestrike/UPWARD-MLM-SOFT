@@ -155,7 +155,8 @@ $actions = [];
 foreach (a_rows('SELECT DISTINCT action FROM m_member_audit ORDER BY action LIMIT 200') as $a) $actions[(string)$a['action']] = true;
 $actions['setting_changed'] = true;
 ksort($actions);
-$labels = ['signin' => 'Signed in', 'signin_failed' => 'Sign-in refused', 'setting_changed' => 'Setting changed'];
+$labels = ['signin' => 'Signed in', 'signin_failed' => 'Sign-in refused', 'setting_changed' => 'Setting changed',
+    'google_signin' => 'Shopper signed in with Google', 'google_signin_failed' => 'Shopper Google sign-in refused'];
 
 admin_head('Audit log', 'audit');
 admin_pagehead('Audit log', 'Sign-ins, refused sign-ins, Admin users and team changes, switch and setting changes, and Brand Partner, customer and KYC decisions. '.count($rows).' entr'.(count($rows) === 1 ? 'y' : 'ies').' from '.$filters['from'].' to '.$filters['to'].'.');

@@ -384,6 +384,25 @@ function launch_rows_tracking(): array
     return $rows;
 }
 
+/* "Continue with Google" for shoppers (m/inc/google_signin.php): offered only with both server values set. Optional: the
+   shop sells without it, so a blank pair is 'optional' and half a pair is a 'warn', never a blocker. */
+function launch_row_google_signin(): array
+{
+    $label = 'Google sign-in for shoppers (optional)';
+    $id = trim((string)(getenv('GOOGLE_CLIENT_ID') ?: ''));
+    $secret = trim((string)(getenv('GOOGLE_CLIENT_SECRET') ?: ''));
+    $base = rtrim(canonical_base_url(), '/');
+    $redirect = (str_starts_with($base, 'https://') ? $base : 'https://livingupward.com').'/m/google-callback.php';
+    if ($id !== '' && $secret !== '') return [$label, true, 'On: shoppers see "Continue with Google" on Sign in, Create account and the Smartship account step at checkout. '
+        .'The Google client must list '.$redirect.' as an authorized redirect URI. The Business Center and the admin never use it.'];
+    $how = 'To offer "Continue with Google": in Google Cloud Console go to APIs & Services > OAuth consent screen and set the app name Upward, the support email and the scopes openid, email and profile. '
+        .'Then go to Credentials > Create OAuth client ID > Web application and add the authorized redirect URI '.$redirect.'. '
+        .'Put the client ID in GOOGLE_CLIENT_ID and the client secret in GOOGLE_CLIENT_SECRET on the server (Railway variables). You can launch without it.';
+    if ($id !== '' || $secret !== '') return [$label, 'warn', ($id === '' ? 'GOOGLE_CLIENT_SECRET is set but GOOGLE_CLIENT_ID is not' : 'GOOGLE_CLIENT_ID is set but GOOGLE_CLIENT_SECRET is not')
+        .', so the button stays hidden. '.$how];
+    return [$label, 'optional', 'Not set. '.$how];
+}
+
 /* US sales tax needs a decision on record: either it is charged (TAX_STATE and TAX_RATE on the server, read by
    tax_rate_for() in m/inc/orders.php), or the owner has recorded "none" in Admin > Switches > Values. */
 function launch_row_sales_tax(): array

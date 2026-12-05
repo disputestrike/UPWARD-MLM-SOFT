@@ -388,6 +388,7 @@ require_once __DIR__.'/inc/header.php';
             <div class="mk-acts" style="display:flex;gap:.6rem;flex-wrap:wrap">
               <a class="btn btn-teal" href="/m/login.php?next=/m/checkout.php">Sign in</a>
               <a class="btn btn-out" href="/m/register.php?next=/m/checkout.php">Create account</a>
+              <?php if (!function_exists('google_signin_button')) require_once __DIR__.'/inc/google_signin.php'; echo google_signin_button('/m/checkout.php', 'login', false); /* only with GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET set */ ?>
               <a class="btn btn-out" href="/m/add.php?subset=all&amp;sub=0&amp;t=<?= esc(csrf_token()) ?>">Buy one-time instead</a>
             </div>
           </div>

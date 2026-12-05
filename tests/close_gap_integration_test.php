@@ -49,6 +49,19 @@ declare(strict_types=1);
  *   (e)  Admin > Audit log lists a sign-in and the team changes, filters by person, downloads a CSV, hides secrets, and
  *        refuses anyone but the admin role.
  *
+ * google signin (fixture prefix gapgo-, product 931401): "Continue with Google" for shoppers, through a stand-in token
+ * endpoint (tests/fixtures/google_token_stub.php, reached under APP_ENV=test through GOOGLE_OAUTH_TOKEN_URL):
+ *   (a)  the button shows on Sign in and Create account only with GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET set;
+ *   (b)  the start sends PKCE S256, a state, a nonce, openid email profile and <APP_URL>/m/google-callback.php, no secret;
+ *   (c)  a state this browser did not start, a reused or missing one, Cancel at Google, another nonce, another audience,
+ *        an expired token and an unverified email are each refused, with the page saying why, and make no account;
+ *   (d)  a new Google account opens a shopper account with no password, its email confirmed and no marketing consent,
+ *        a new session id, CompleteRegistration once, and never the Business Center;
+ *   (e)  a known Google account signs in to its own account; (f) an existing account on the same email is linked (its
+ *        password cleared when that email was never confirmed); (g) the bag stays; (h) with phone codes required
+ *        Google makes no account and says why; (i) a turned-off login stays off; (j) the callback is rate limited;
+ *   (k)  every sign-in and refusal is in the audit log, without a secret, code or token; the launch checklist row is optional.
+ *
  * Paystack and PayPal are stand-ins (tests/fixtures/checkout_gateway_stub.php in the web server and the admin pages, a
  * transport here that replays PayPal's documented replies). Nothing reaches the network.
  */
@@ -899,6 +912,304 @@ $rbCleanup();
 gap_restore($db);
 gap_check('(cleanup) the admin rbac rows are gone', (int)gap_scalar($db, "SELECT COUNT(*) FROM m_admin_operators WHERE operator_id LIKE 'OP-GAPRB-%'") === 0 && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_orders WHERE ref LIKE 'GAPRB%'") === 0
     && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_admin_teams WHERE name LIKE 'GAPRB %'") === 0);
+
+/* ================================================= google signin ================================================= */
+echo "-- google signin\n";
+require_once __DIR__.'/../m/inc/google_signin.php';
+require_once __DIR__.'/../m/inc/launch.php';
+require_once __DIR__.'/../m/inc/mailer.php';
+$go = strtolower(bin2hex(random_bytes(3)));
+$goClient = 'gapgo-client-'.$go.'.apps.googleusercontent.com';
+$goSecret = 'GOCSPX-gapgo-'.bin2hex(random_bytes(10));
+$goDir = sys_get_temp_dir().'/close_gap_google_'.getmypid();
+@mkdir($goDir, 0700, true);
+@unlink($goDir.'/calls.log');
+$goSince = (string)gap_scalar($db, 'SELECT NOW() - INTERVAL 2 SECOND');
+const GAP_GO_BOTTLE = 931401;
+$goCreatedUsers = false;
+if ((int)gap_scalar($db, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='guest_registration'") === 0) {
+    $goCreatedUsers = true;
+    gap_sql($db, "CREATE TABLE guest_registration (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id VARCHAR(110) NOT NULL, ref_id VARCHAR(110) NOT NULL DEFAULT '', nom_id VARCHAR(110) NOT NULL DEFAULT '', username VARCHAR(190) NOT NULL DEFAULT '', password VARCHAR(255) NOT NULL, first_name VARCHAR(80) NOT NULL DEFAULT '', last_name VARCHAR(80) NOT NULL DEFAULT '', email VARCHAR(190) NOT NULL, telephone VARCHAR(60) NOT NULL DEFAULT '', admin_status VARCHAR(8) NOT NULL DEFAULT '0', user_status VARCHAR(8) NOT NULL DEFAULT '0', registration_date DATETIME NULL, reg_from VARCHAR(40) NOT NULL DEFAULT 'storefront', dob DATE NULL, UNIQUE KEY uq_guest_user (user_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+gap_sql($db, "CREATE TABLE IF NOT EXISTS eshop_products (product_id BIGINT NOT NULL PRIMARY KEY, product_name VARCHAR(190) NOT NULL DEFAULT '', price DECIMAL(10,2) NOT NULL DEFAULT 0, dp DECIMAL(10,2) NOT NULL DEFAULT 0, points DECIMAL(12,4) NOT NULL DEFAULT 0, bv DECIMAL(12,4) NOT NULL DEFAULT 0, qty INT NOT NULL DEFAULT 0, image VARCHAR(255) NOT NULL DEFAULT '', description TEXT NULL, category VARCHAR(80) NOT NULL DEFAULT '', status VARCHAR(4) NOT NULL DEFAULT '1', sku VARCHAR(80) NOT NULL DEFAULT '', is_pack TINYINT NOT NULL DEFAULT 0, pack_pv DECIMAL(12,4) NOT NULL DEFAULT 0, product_type TINYINT NOT NULL DEFAULT 0)");
+$goCleanup = static function () use ($db, $goSince): void {
+    foreach (["DELETE FROM m_oauth_identities WHERE provider='google' AND subject LIKE 'gapgo-%'",
+              "DELETE FROM m_email_verify WHERE email LIKE 'gapgo-%@example.test'",
+              "DELETE FROM m_marketing_consent_events WHERE email LIKE 'gapgo-%@example.test'",
+              "DELETE FROM m_customer_sponsors WHERE email LIKE 'gapgo-%@example.test'",
+              "DELETE FROM m_member_audit WHERE subject_type='customer' AND action IN ('google_signin','google_signin_failed') AND created_at>=".gap_q($db, $goSince),
+              "DELETE FROM m_carts WHERE email LIKE 'gapgo-%@example.test'",
+              "DELETE FROM m_rate WHERE rkey LIKE 'google-callback:%'",
+              "DELETE FROM guest_registration WHERE email LIKE 'gapgo-%@example.test'",
+              'DELETE FROM m_catalog_publications WHERE product_id='.GAP_GO_BOTTLE, 'DELETE FROM eshop_products WHERE product_id='.GAP_GO_BOTTLE] as $sql) @$db->query($sql);
+};
+$goCleanup();
+gap_check('(fixture) migration 076: m_oauth_identities exists with one row per provider + subject', (int)gap_scalar($db, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='m_oauth_identities' AND column_name IN ('provider','subject','user_id','email','created_at','last_used_at')") === 6
+    && (int)gap_scalar($db, "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='m_oauth_identities' AND index_name='uq_oauth_provider_subject' AND non_unique=0") === 2);
+
+/* the claims Google checks we make, in this process */
+gap_env('GOOGLE_CLIENT_ID', $goClient);
+$okClaims = ['iss' => 'https://accounts.google.com', 'aud' => $goClient, 'azp' => $goClient, 'sub' => 'gapgo-sub-x', 'email' => 'gapgo-x@example.test', 'email_verified' => true, 'exp' => time() + 600, 'nonce' => 'n-1'];
+gap_check('(claims) a good set passes; iss accounts.google.com without https passes too', google_id_token_problem($okClaims, 'n-1') === '' && google_id_token_problem(['iss' => 'accounts.google.com'] + $okClaims, 'n-1') === '');
+gap_check('(claims) another issuer, another audience, an expired token, another nonce and an unverified email are each refused',
+    google_id_token_problem(['iss' => 'https://accounts.google.com.evil.test'] + $okClaims, 'n-1') === 'iss' && google_id_token_problem(['aud' => 'other.apps.googleusercontent.com'] + $okClaims, 'n-1') === 'aud'
+    && google_id_token_problem(['aud' => [$goClient, 'other'], 'azp' => 'other'] + $okClaims, 'n-1') === 'aud' && google_id_token_problem(['exp' => time() - 1] + $okClaims, 'n-1') === 'exp'
+    && google_id_token_problem($okClaims, 'n-2') === 'nonce' && google_id_token_problem(['email_verified' => false] + $okClaims, 'n-1') === 'unverified'
+    && google_id_token_problem(['email_verified' => 'false'] + $okClaims, 'n-1') === 'unverified' && google_id_token_problem(null, 'n-1') === 'malformed');
+gap_env('GOOGLE_OAUTH_TOKEN_URL', 'http://127.0.0.1:1/token');
+gap_env('APP_ENV', 'production');
+gap_check('(claims) outside APP_ENV=test the token endpoint is always Google\'s own', google_endpoint('token') === 'https://oauth2.googleapis.com/token' && google_endpoint('auth') === 'https://accounts.google.com/o/oauth2/v2/auth');
+gap_env('APP_ENV', 'test');
+gap_check('(claims) under APP_ENV=test a stand-in endpoint can be set', google_endpoint('token') === 'http://127.0.0.1:1/token');
+
+/* ---- the launch checklist row (optional, never blocking) ---- */
+gap_env('GOOGLE_CLIENT_ID', null); gap_env('GOOGLE_CLIENT_SECRET', null);
+$row = launch_row_google_signin();
+gap_check('(launch) without the two values the row is optional and says where to create the client and which values to set', $row[1] === 'optional' && str_contains($row[0], 'Google sign-in')
+    && str_contains($row[2], 'APIs & Services > OAuth consent screen') && str_contains($row[2], 'app name Upward') && str_contains($row[2], 'openid, email and profile')
+    && str_contains($row[2], 'Credentials > Create OAuth client ID > Web application') && str_contains($row[2], 'https://livingupward.com/m/google-callback.php')
+    && str_contains($row[2], 'GOOGLE_CLIENT_ID') && str_contains($row[2], 'GOOGLE_CLIENT_SECRET') && str_contains($row[2], 'You can launch without it.'), json_encode($row));
+gap_env('GOOGLE_CLIENT_ID', $goClient);
+$half = launch_row_google_signin();
+gap_env('GOOGLE_CLIENT_SECRET', $goSecret);
+$full = launch_row_google_signin();
+gap_check('(launch) half a pair is a warning; both set is ready; the secret is never shown', $half[1] === 'warn' && str_contains($half[2], 'GOOGLE_CLIENT_SECRET is not') && $full[1] === true
+    && !str_contains(json_encode([$half, $full]), $goSecret) && !str_contains(json_encode([$half, $full]), $goClient), json_encode([$half[1], $full[1]]));
+gap_env('GOOGLE_CLIENT_ID', null); gap_env('GOOGLE_CLIENT_SECRET', null);
+$goOp = 'OP-GAPGO-ADM-'.strtoupper($go);
+$st = $db->prepare("INSERT INTO m_admin_operators (operator_id,email,password_hash,role,warehouse_scope,status,mfa_secret_encrypted,session_version,invited_by,country_scope) VALUES (?,?,'set','admin','','active','',1,'test-close-gap','')");
+$goOpEmail = strtolower($goOp).'@example.test';
+$st->bind_param('ss', $goOp, $goOpEmail); $st->execute();
+$launchPage = gap_rb_page('admin/launch.php', [], [], $rbSession($goOp));
+$launchRow = gap_between($launchPage, 'Google sign-in for shoppers (optional)', '</tr>');
+gap_check('(launch) Admin > Launch checklist shows the row as optional, with the instructions', gap_rb_clean($launchPage) && $launchRow !== '' && str_contains(gap_between($launchPage, '<tr><td style="width:110px"><span class="apill neu">optional</span></td><td><code>Google sign-in', '</tr>'), 'OAuth consent screen'), gap_rb_snip($launchPage));
+$db->query('DELETE FROM m_admin_operators WHERE operator_id='.gap_q($db, $goOp));
+$db->query('DELETE FROM m_member_audit WHERE operator_id='.gap_q($db, $goOp).' OR subject_id='.gap_q($db, $goOp));
+
+/* ---- two web servers (with and without Google) and the stand-in token endpoint ---- */
+$goProcs = [];
+$goServe = static function (array $command, array $env) use (&$goProcs, $goDir): string {
+    $port = random_int(21000, 21900);
+    $command = str_replace('{port}', (string)$port, $command);
+    $proc = proc_open($command, [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'a'], 2 => ['file', $goDir.'/server-'.count($goProcs).'.log', 'a']], $pipes, dirname(__DIR__), $env);
+    $goProcs[] = $proc;
+    for ($i = 0; $i < 60; $i++) { $s = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.2); if ($s) { fclose($s); return 'http://127.0.0.1:'.$port; } usleep(100000); }
+    return '';
+};
+$baseEnv = getenv();
+foreach (['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_TOKEN_URL', 'GOOGLE_OAUTH_AUTH_URL', 'SUBSCRIPTIONS_ENABLED', 'SUBSCRIPTION_DISCOUNT_PERCENT', 'TRUST_PROXY_HEADERS'] as $drop) unset($baseEnv[$drop]);
+$baseEnv['APP_ENV'] = 'test';
+$stubBase = $goServe([PHP_BINARY, '-S', '127.0.0.1:{port}', __DIR__.'/fixtures/google_token_stub.php'], array_merge($baseEnv, ['GOOGLE_STUB_DIR' => $goDir, 'GOOGLE_CLIENT_ID' => $goClient, 'GOOGLE_CLIENT_SECRET' => $goSecret]));
+$goBase = $goServe([PHP_BINARY, '-d', 'display_errors=0', '-d', 'error_reporting=E_ALL', '-d', 'log_errors=1', '-d', 'html_errors=0', '-S', '127.0.0.1:{port}', '-t', dirname(__DIR__)], array_merge($baseEnv, ['PHP_CLI_SERVER_WORKERS' => '2', 'GOOGLE_CLIENT_ID' => $goClient, 'GOOGLE_CLIENT_SECRET' => $goSecret, 'GOOGLE_OAUTH_TOKEN_URL' => $stubBase.'/token']));
+$plainBase = $goServe([PHP_BINARY, '-d', 'display_errors=0', '-d', 'error_reporting=E_ALL', '-d', 'log_errors=1', '-d', 'html_errors=0', '-S', '127.0.0.1:{port}', '-t', dirname(__DIR__)], $baseEnv);
+gap_check('(fixture) the stand-in token endpoint and both web servers are running', $stubBase !== '' && $goBase !== '' && $plainBase !== '');
+$goCalls = static function () use ($goDir): array { $log = @file($goDir.'/calls.log', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []; return array_map(static fn($l) => json_decode($l, true) ?: [], $log); };
+$goStart = static function (array &$jar, string $next = '', string $from = 'login') use (&$goBase): array {
+    $r = gap_request('GET', $goBase.'/m/google-start.php?'.http_build_query(array_filter(['from' => $from, 'next' => $next])), [], $jar);
+    $params = []; parse_str((string)parse_url($r['location'], PHP_URL_QUERY), $params);
+    return ['status' => $r['status'], 'location' => $r['location'], 'params' => $params];
+};
+/* Google sends the browser back with a code; the stand-in endpoint will answer that code with these claims */
+$goFinish = static function (array &$jar, array $start, array $claims, array $query = []) use (&$goBase, $goDir, $goClient): array {
+    $code = 'gapgo-code-'.bin2hex(random_bytes(6));
+    $claims += ['iss' => 'https://accounts.google.com', 'aud' => $goClient, 'azp' => $goClient, 'iat' => time(), 'exp' => time() + 3600, 'nonce' => (string)($start['params']['nonce'] ?? ''), 'email_verified' => true];
+    file_put_contents($goDir.'/code-'.$code.'.json', json_encode(['challenge' => (string)($start['params']['code_challenge'] ?? ''), 'redirect_uri' => (string)($start['params']['redirect_uri'] ?? ''), 'claims' => $claims]));
+    return gap_request('GET', $goBase.'/m/google-callback.php?'.http_build_query($query + ['state' => (string)($start['params']['state'] ?? ''), 'code' => $code, 'scope' => 'email profile openid']), [], $jar);
+};
+$goAlert = static function (array &$jar, string $location) use (&$goBase): string { return gap_page(gap_request('GET', $goBase.$location, [], $jar)['body'])['alert']; };
+$goSignedIn = static function (array &$jar) use (&$goBase): array { $r = gap_request('GET', $goBase.'/m/account.php', [], $jar); return ['in' => $r['status'] === 200, 'body' => $r['body']]; };
+$goUsers = static fn(string $email): int => (int)gap_scalar($db, 'SELECT COUNT(*) FROM guest_registration WHERE email='.gap_q($db, $email));
+
+/* ---- (a) the button: only with both values on the server ---- */
+$v = [];
+$plainLogin = gap_request('GET', $plainBase.'/m/login.php', [], $v);
+$plainRegister = gap_request('GET', $plainBase.'/m/register.php', [], $v);
+$plainStart = gap_request('GET', $plainBase.'/m/google-start.php?from=register', [], $v);
+gap_check('(a) without GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, Sign in and Create account show no Google button, and the start page goes back',
+    $plainLogin['status'] === 200 && $plainRegister['status'] === 200 && !str_contains($plainLogin['body'], 'google-start.php') && !str_contains($plainRegister['body'], 'google-start.php')
+    && !str_contains($plainLogin['body'], 'Continue with Google') && str_contains($plainLogin['body'], 'name="password"') && $plainStart['status'] === 302 && $plainStart['location'] === '/m/register.php', 'start '.$plainStart['status'].' '.$plainStart['location']);
+$v = [];
+$goLogin = gap_request('GET', $goBase.'/m/login.php?next=%2Fm%2Fcheckout.php', [], $v);
+$goRegister = gap_request('GET', $goBase.'/m/register.php', [], $v);
+gap_check('(a) with both set, Sign in and Create account show "Continue with Google" (the sign-in keeps ?next), and the secret is not in either page',
+    str_contains($goLogin['body'], 'href="/m/google-start.php?from=login&amp;next=%2Fm%2Fcheckout.php"') && str_contains($goLogin['body'], 'Continue with Google') && str_contains($goLogin['body'], 'or sign in with your email')
+    && str_contains($goRegister['body'], 'href="/m/google-start.php?from=register"') && !str_contains($goLogin['body'].$goRegister['body'], $goSecret), substr(strip_tags(gap_between($goLogin['body'], '<h1>', '</form>')), 0, 300));
+
+/* ---- (b) the start: PKCE S256, state and nonce, the right scopes and redirect URI, no secret ---- */
+$j = [];
+$s = $goStart($j);
+$p = $s['params'];
+$wantRedirect = rtrim((string)getenv('APP_URL'), '/').'/m/google-callback.php';
+gap_check('(b) the start sends the browser to Google with code + PKCE S256, a state, a nonce, openid email profile and <APP_URL>/m/google-callback.php',
+    $s['status'] === 302 && str_starts_with($s['location'], 'https://accounts.google.com/o/oauth2/v2/auth?') && ($p['client_id'] ?? '') === $goClient && ($p['response_type'] ?? '') === 'code'
+    && ($p['scope'] ?? '') === 'openid email profile' && ($p['redirect_uri'] ?? '') === $wantRedirect && ($p['code_challenge_method'] ?? '') === 'S256'
+    && preg_match('/^[A-Za-z0-9_-]{43}$/', (string)($p['code_challenge'] ?? '')) === 1 && preg_match('/^[a-f0-9]{32}$/', (string)($p['state'] ?? '')) === 1
+    && preg_match('/^[a-f0-9]{32}$/', (string)($p['nonce'] ?? '')) === 1 && !str_contains($s['location'], $goSecret) && !isset($p['client_secret']), $s['location']);
+
+/* ---- (c) refusals ---- */
+$callsBefore = count($goCalls());
+$r = $goFinish($j, $s, ['sub' => 'gapgo-sub-state-'.$go, 'email' => 'gapgo-state-'.$go.'@example.test'], ['state' => 'not-the-state-'.$go]);
+gap_check('(c) a state this browser did not start is refused before any token request, and nobody is signed in', $r['status'] === 302 && $r['location'] === '/m/login.php?google=state'
+    && count($goCalls()) === $callsBefore && !$goSignedIn($j)['in'] && $goUsers('gapgo-state-'.$go.'@example.test') === 0, $r['status'].' '.$r['location']);
+gap_check('(c) the sign-in page says so', str_contains($goAlert($j, '/m/login.php?google=state'), 'could not match that Google sign-in to this browser'));
+$fresh = [];
+$r = $goFinish($fresh, $s, ['sub' => 'gapgo-sub-state-'.$go, 'email' => 'gapgo-state-'.$go.'@example.test']);
+gap_check('(c) another browser bringing back this browser\'s state gets "expired" (it has no sign-in in progress)', $r['location'] === '/m/login.php?google=expired' && count($goCalls()) === $callsBefore, $r['location']);
+$r = $goFinish($j, $s, [], ['error' => 'access_denied', 'code' => '']);
+gap_check('(c) "Cancel" at Google comes back as cancelled, and the page says so', $r['location'] === '/m/login.php?google=cancelled' && str_contains($goAlert($j, $r['location']), 'Google sign-in was canceled.'), $r['location']);
+$r = $goFinish($j, $s, ['sub' => 'gapgo-sub-state-'.$go, 'email' => 'gapgo-state-'.$go.'@example.test']);
+gap_check('(c) a state is used once: the same one again is refused', $r['location'] === '/m/login.php?google=expired' && count($goCalls()) === $callsBefore, $r['location']);
+
+$s = $goStart($j);
+$r = $goFinish($j, $s, ['sub' => 'gapgo-sub-nonce-'.$go, 'email' => 'gapgo-nonce-'.$go.'@example.test', 'nonce' => 'not-the-nonce']);
+$calls = $goCalls(); $last = end($calls) ?: [];
+gap_check('(c) an ID token with another nonce is refused; no account is made', $r['location'] === '/m/login.php?google=failed' && $goUsers('gapgo-nonce-'.$go.'@example.test') === 0 && !$goSignedIn($j)['in'], $r['location']);
+gap_check('(c) the code went to the token endpoint server to server: authorization_code, our client id, the secret, the redirect URI, a PKCE verifier, form-encoded',
+    ($last['grant_type'] ?? '') === 'authorization_code' && ($last['client_id'] ?? '') === $goClient && ($last['secret_matched'] ?? false) === true && ($last['redirect_uri'] ?? '') === $wantRedirect
+    && (int)($last['verifier_length'] ?? 0) >= 43 && str_starts_with((string)($last['content_type'] ?? ''), 'application/x-www-form-urlencoded'), json_encode($last));
+$s = $goStart($j);
+$r = $goFinish($j, $s, ['sub' => 'gapgo-sub-aud-'.$go, 'email' => 'gapgo-aud-'.$go.'@example.test', 'aud' => 'someone-else.apps.googleusercontent.com', 'azp' => 'someone-else.apps.googleusercontent.com']);
+gap_check('(c) an ID token for another client (aud) is refused; no account is made', $r['location'] === '/m/login.php?google=failed' && $goUsers('gapgo-aud-'.$go.'@example.test') === 0, $r['location']);
+$s = $goStart($j);
+$r = $goFinish($j, $s, ['sub' => 'gapgo-sub-exp-'.$go, 'email' => 'gapgo-exp-'.$go.'@example.test', 'exp' => time() - 5]);
+gap_check('(c) an expired ID token is refused', $r['location'] === '/m/login.php?google=failed' && $goUsers('gapgo-exp-'.$go.'@example.test') === 0, $r['location']);
+$s = $goStart($j, '', 'register');
+$r = $goFinish($j, $s, ['sub' => 'gapgo-sub-unv-'.$go, 'email' => 'gapgo-unverified-'.$go.'@example.test', 'email_verified' => false]);
+gap_check('(c) an email Google has not verified is refused, back on Create account, with the reason', $r['location'] === '/m/register.php?google=unverified' && $goUsers('gapgo-unverified-'.$go.'@example.test') === 0
+    && str_contains($goAlert($j, $r['location']), 'not verified with Google'), $r['location']);
+
+/* ---- (d) a new shopper account: no password, email confirmed, no marketing consent ---- */
+$newEmail = 'gapgo-new-'.$go.'@example.test'; $newSub = 'gapgo-sub-new-'.$go;
+$j = ['upw_consent' => 'accepted'];
+gap_request('GET', $goBase.'/m/login.php', [], $j);
+$sessionBefore = (string)($j['upward_session'] ?? '');
+$s = $goStart($j);
+$r = $goFinish($j, $s, ['sub' => $newSub, 'email' => strtoupper($newEmail), 'given_name' => 'Newbie'.$go, 'family_name' => 'Google', 'name' => 'Newbie'.$go.' Google']);
+$newRow = $db->query('SELECT * FROM guest_registration WHERE email='.gap_q($db, $newEmail))->fetch_assoc() ?: [];
+$identity = $db->query("SELECT * FROM m_oauth_identities WHERE provider='google' AND subject=".gap_q($db, $newSub))->fetch_assoc() ?: [];
+gap_check('(d) a Google account nobody has seen opens a new shopper account and lands on the account page', $r['status'] === 302 && $r['location'] === '/m/account.php?welcome=1' && $newRow
+    && $goUsers($newEmail) === 1 && (string)$newRow['first_name'] === 'Newbie'.$go && (string)$newRow['last_name'] === 'Google' && (string)$newRow['user_status'] === '0', $r['status'].' '.$r['location']);
+gap_check('(d) the account has no password, and the link to it is kept (provider, subject, account, email, when)', $newRow && (string)$newRow['password'] === '' && $identity
+    && (string)$identity['user_id'] === (string)$newRow['user_id'] && (string)$identity['email'] === $newEmail && (string)$identity['created_at'] !== '' && (string)$identity['last_used_at'] !== '');
+gap_check('(d) the email is marked confirmed, and no marketing consent is recorded', (int)gap_scalar($db, 'SELECT COUNT(*) FROM m_email_verify WHERE verified=1 AND email='.gap_q($db, $newEmail)) === 1
+    && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_marketing_consent_events WHERE action='granted' AND email=".gap_q($db, $newEmail)) === 0 && !consent_ok($newEmail));
+gap_check('(d) the session id is new after sign-in (session_regenerate_id), as with a password', $sessionBefore !== '' && (string)($j['upward_session'] ?? '') !== '' && (string)($j['upward_session'] ?? '') !== $sessionBefore);
+$acct = $goSignedIn($j);
+gap_check('(d) signed in: the account page opens, fires CompleteRegistration (method google) once, and offers a password by email instead of "Change password"', $acct['in']
+    && str_contains($acct['body'], 'Newbie'.$go) && substr_count($acct['body'], 'upwEvent("CompleteRegistration"') === 1 && str_contains($acct['body'], '"method":"google"')
+    && str_contains($acct['body'], 'You sign in with Google.') && !str_contains($acct['body'], 'name="current_password"'), gap_rb_snip($acct['body']));
+$again = $goSignedIn($j);
+gap_check('(d) the event is sent once', $again['in'] && !str_contains($again['body'], 'upwEvent("CompleteRegistration"'));
+$bc = gap_request('GET', $goBase.'/m/business-orders.php', [], $j);
+gap_check('(d) a Google sign-in never opens the Business Center', $bc['status'] === 302 && str_contains($bc['location'], '/m/business-login.php'), $bc['status'].' '.$bc['location']);
+
+/* ---- (e) the same Google account again: signs in, nothing new is made, even with a changed email ---- */
+$j2 = [];
+$s = $goStart($j2);
+$r = $goFinish($j2, $s, ['sub' => $newSub, 'email' => 'gapgo-renamed-'.$go.'@example.test', 'given_name' => 'Renamed']);
+$identity2 = $db->query("SELECT * FROM m_oauth_identities WHERE provider='google' AND subject=".gap_q($db, $newSub))->fetch_assoc() ?: [];
+$acct = $goSignedIn($j2);
+gap_check('(e) a known Google account signs in to its own account; no second account, and its new email is noted on the link', $r['location'] === '/m/account.php' && $acct['in'] && str_contains($acct['body'], 'Newbie'.$go)
+    && $goUsers('gapgo-renamed-'.$go.'@example.test') === 0 && $goUsers($newEmail) === 1 && (string)($identity2['user_id'] ?? '') === (string)$newRow['user_id'] && (string)($identity2['email'] ?? '') === 'gapgo-renamed-'.$go.'@example.test'
+    && !str_contains($acct['body'], 'upwEvent("CompleteRegistration"'), $r['location']);
+
+/* ---- (f) an existing shopper account on the same email: linked, then signed in ---- */
+$linkEmail = 'gapgo-linked-'.$go.'@example.test'; $linkId = 'GAPGOL'.strtoupper($go); $linkPassword = 'Gapgo-'.bin2hex(random_bytes(6));
+$hash = password_hash($linkPassword, PASSWORD_DEFAULT);
+$st = $db->prepare("INSERT INTO guest_registration (user_id,username,password,first_name,last_name,email,telephone,registration_date) VALUES (?,?,?,?,'Shopper',?,'',NOW())");
+$linkFirst = 'Linked'.$go;
+$st->bind_param('sssss', $linkId, $linkEmail, $hash, $linkFirst, $linkEmail); $st->execute();
+gap_sql($db, 'INSERT INTO m_email_verify (email,token,verified,created_at,verified_at) VALUES ('.gap_q($db, $linkEmail).",'gapgo-token-linked',1,NOW(),NOW())");
+$j3 = [];
+$s = $goStart($j3, '/m/checkout.php');
+$r = $goFinish($j3, $s, ['sub' => 'gapgo-sub-linked-'.$go, 'email' => $linkEmail, 'given_name' => 'Somebody']);
+$acct = $goSignedIn($j3);
+gap_check('(f) a new Google account on an existing shopper\'s verified email links to that account and signs in (to ?next)', $r['location'] === '/m/checkout.php' && $acct['in'] && str_contains($acct['body'], $linkFirst)
+    && (string)gap_scalar($db, "SELECT user_id FROM m_oauth_identities WHERE provider='google' AND subject=".gap_q($db, 'gapgo-sub-linked-'.$go)) === $linkId && $goUsers($linkEmail) === 1, $r['location']);
+$jp = [];
+$pg = gap_request('GET', $goBase.'/m/login.php', [], $jp);
+$pw = gap_request('POST', $goBase.'/m/login.php', ['csrf' => gap_page($pg['body'])['csrf'], 'login' => $linkEmail, 'password' => $linkPassword], $jp);
+gap_check('(f) its password still works (the email was already confirmed)', $pw['status'] === 302 && password_verify($linkPassword, (string)gap_scalar($db, 'SELECT password FROM guest_registration WHERE user_id='.gap_q($db, $linkId))), $pw['status'].' '.$pw['location']);
+$hijEmail = 'gapgo-early-'.$go.'@example.test'; $hijId = 'GAPGOE'.strtoupper($go);
+$st = $db->prepare("INSERT INTO guest_registration (user_id,username,password,first_name,last_name,email,telephone,registration_date) VALUES (?,?,?,'Early','Bird',?,'',NOW())");
+$st->bind_param('ssss', $hijId, $hijEmail, $hash, $hijEmail); $st->execute();
+$j4 = [];
+$s = $goStart($j4);
+$r = $goFinish($j4, $s, ['sub' => 'gapgo-sub-early-'.$go, 'email' => $hijEmail]);
+gap_check('(f) an account whose email was never confirmed is linked too, and its password is cleared (whoever registered the address first keeps no way in)', $r['location'] === '/m/account.php'
+    && (string)gap_scalar($db, 'SELECT password FROM guest_registration WHERE user_id='.gap_q($db, $hijId)) === '' && $goSignedIn($j4)['in']
+    && (int)gap_scalar($db, 'SELECT COUNT(*) FROM m_email_verify WHERE verified=1 AND email='.gap_q($db, $hijEmail)) === 1, $r['location']);
+
+/* ---- (g) the bag stays through the sign-in ---- */
+gap_sql($db, 'INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,image,description,category,status,sku,is_pack,pack_pv,product_type) VALUES ('.GAP_GO_BOTTLE.",'GAPGO Bag Bottle',30.00,25.00,25,25,60,'','A daily bottle.','Heart & Circulation','1','UPW-CARDIOFLOW-60',0,0,0)");
+if (function_exists('catalog_publications')) catalog_publications(true);
+$j5 = [];
+gap_request('GET', $goBase.'/m/add.php?id='.GAP_GO_BOTTLE, [], $j5);
+$bagBefore = gap_request('GET', $goBase.'/m/cart.php', [], $j5);
+$s = $goStart($j5);
+$r = $goFinish($j5, $s, ['sub' => $newSub, 'email' => $newEmail]);
+$bagAfter = gap_request('GET', $goBase.'/m/cart.php', [], $j5);
+gap_check('(g) with something in the bag, a Google sign-in goes to the bag and the bag is still there', str_contains($bagBefore['body'], 'GAPGO Bag Bottle') && $r['location'] === '/m/cart.php'
+    && str_contains($bagAfter['body'], 'GAPGO Bag Bottle') && $goSignedIn($j5)['in'], $r['location'].' before:'.(int)str_contains($bagBefore['body'], 'GAPGO Bag Bottle'));
+
+/* ---- (h) phone codes required: Google signs in and links, but makes no account, and says why ---- */
+gap_setting($db, 'auth.require_phone_otp', '1');
+$j6 = [];
+$regOtp = gap_request('GET', $goBase.'/m/register.php', [], $j6);
+$s = $goStart($j6);
+$r = $goFinish($j6, $s, ['sub' => 'gapgo-sub-otp-'.$go, 'email' => 'gapgo-otp-'.$go.'@example.test']);
+gap_check('(h) with phone codes required, a new Google account makes no shopper account, and the page says why', $r['location'] === '/m/login.php?google=phone_required' && $goUsers('gapgo-otp-'.$go.'@example.test') === 0
+    && str_contains($goAlert($j6, $r['location']), 'New accounts need a phone number confirmed by text, which Google sign-in cannot do.'), $r['location']);
+gap_check('(h) Create account offers no Google button while phone codes are required', $regOtp['status'] === 200 && !str_contains($regOtp['body'], 'google-start.php'));
+$s = $goStart($j6);
+$r = $goFinish($j6, $s, ['sub' => 'gapgo-sub-linked-'.$go, 'email' => $linkEmail]);
+gap_check('(h) a known Google account still signs in', $r['location'] === '/m/account.php' && $goSignedIn($j6)['in'], $r['location']);
+gap_setting($db, 'auth.require_phone_otp', null);
+
+/* ---- (i) a login turned off in Admin > Customers stays off ---- */
+gap_sql($db, "UPDATE guest_registration SET user_status='1' WHERE user_id=".gap_q($db, $linkId));
+$j7 = [];
+$s = $goStart($j7);
+$r = $goFinish($j7, $s, ['sub' => 'gapgo-sub-linked-'.$go, 'email' => $linkEmail]);
+gap_check('(i) a turned-off account cannot sign in with Google', $r['location'] === '/m/login.php?google=disabled' && !$goSignedIn($j7)['in'], $r['location']);
+gap_sql($db, "UPDATE guest_registration SET user_status='0' WHERE user_id=".gap_q($db, $linkId));
+
+/* ---- (j) the callback is rate limited per address ---- */
+$refusedSoFar = (int)gap_scalar($db, "SELECT COUNT(*) FROM m_member_audit WHERE subject_type='customer' AND action='google_signin_failed' AND created_at>=".gap_q($db, $goSince));
+gap_check('(j) only refusals count toward the limit: the address has as many counted as there were refusals, none for the sign-ins that worked',
+    $refusedSoFar >= 9 && (int)gap_scalar($db, "SELECT COALESCE(MAX(hits),0) FROM m_rate WHERE rkey='google-callback:127.0.0.1'") === $refusedSoFar, 'refusals '.$refusedSoFar);
+gap_sql($db, "INSERT INTO m_rate (rkey,hits,reset_at) VALUES ('google-callback:127.0.0.1',30,NOW()+INTERVAL 900 SECOND) ON DUPLICATE KEY UPDATE hits=30,reset_at=NOW()+INTERVAL 900 SECOND");
+$j8 = [];
+$s = $goStart($j8);
+$callsBefore = count($goCalls());
+$r = $goFinish($j8, $s, ['sub' => $newSub, 'email' => $newEmail]);
+gap_check('(j) past 30 refusals in 15 minutes from one address, the callback waits: no token request, nobody signed in', $r['location'] === '/m/login.php?google=busy' && count($goCalls()) === $callsBefore && !$goSignedIn($j8)['in'], $r['location']);
+$db->query("DELETE FROM m_rate WHERE rkey='google-callback:127.0.0.1'");
+
+/* ---- (k) the audit log ---- */
+$audit = [];
+$ar = $db->query("SELECT subject_id,action,detail_json,operator_id FROM m_member_audit WHERE subject_type='customer' AND action IN ('google_signin','google_signin_failed') AND created_at>=".gap_q($db, $goSince));
+while ($ar && ($row = $ar->fetch_assoc())) $audit[] = $row;
+$whys = array_map(static fn($a) => (string)(json_decode($a['detail_json'], true)['why'] ?? ''), array_filter($audit, static fn($a) => $a['action'] === 'google_signin_failed'));
+$hows = array_map(static fn($a) => (string)(json_decode($a['detail_json'], true)['how'] ?? ''), array_filter($audit, static fn($a) => $a['action'] === 'google_signin'));
+gap_check('(k) every refusal is in the audit log with its reason', !array_diff(['state_mismatch', 'no_sign_in_in_progress', 'cancelled_at_google', 'id_token_nonce', 'id_token_aud', 'id_token_exp', 'id_token_unverified', 'phone_code_required', 'account_disabled'], $whys), implode(',', $whys));
+gap_check('(k) every sign-in is in the audit log: created, known and linked, with the customer as the actor', in_array('created', $hows, true) && in_array('known', $hows, true) && in_array('linked', $hows, true)
+    && (bool)array_filter($audit, static fn($a) => $a['action'] === 'google_signin' && $a['operator_id'] === 'customer:'.(string)$newRow['user_id'] && $a['subject_id'] === $newEmail), implode(',', $hows));
+$auditText = json_encode($audit);
+gap_check('(k) no secret, code or token is written to the audit log', !str_contains($auditText, $goSecret) && !str_contains($auditText, 'gapgo-code-') && !str_contains($auditText, 'ya29.') && !str_contains($auditText, 'stub-signature'));
+
+$serverErrors = [];
+foreach (glob($goDir.'/server-*.log') ?: [] as $logFile) foreach (@file($logFile, FILE_IGNORE_NEW_LINES) ?: [] as $line) if (preg_match('/PHP (Warning|Notice|Deprecated|Fatal error|Parse error)/', $line)) $serverErrors[] = $line;
+gap_check('(k) the pages logged no PHP warning, notice or error along the way', $serverErrors === [], implode(' | ', array_slice(array_unique($serverErrors), 0, 5)));
+
+/* ---- clean up ---- */
+foreach ($goProcs as $proc) { if (is_resource($proc)) { proc_terminate($proc); proc_close($proc); } }
+$goCleanup();
+if ($goCreatedUsers) $db->query('DROP TABLE guest_registration');
+array_map('unlink', glob($goDir.'/*') ?: []); @rmdir($goDir);
+gap_restore($db);
+gap_check('(cleanup) the google signin rows are gone', (int)gap_scalar($db, "SELECT COUNT(*) FROM m_oauth_identities WHERE subject LIKE 'gapgo-%'") === 0 && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_email_verify WHERE email LIKE 'gapgo-%'") === 0
+    && (int)gap_scalar($db, 'SELECT COUNT(*) FROM eshop_products WHERE product_id='.GAP_GO_BOTTLE) === 0);
 
 echo $failures === 0 ? "\nCLOSE GAP INTEGRATION PASS\n" : "\n{$failures} CLOSE GAP INTEGRATION FAILURE(S)\n";
 exit($failures === 0 ? 0 : 1);

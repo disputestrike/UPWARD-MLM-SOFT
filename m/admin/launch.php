@@ -128,6 +128,7 @@ $groups['What shoppers see, and how visits are measured'] = [
 ];
 /* Google Analytics, the Meta pixel, Google Ads and TikTok: the IDs the pages print, read the way the pages read them (launch_rows_tracking in inc/launch.php) */
 foreach (launch_rows_tracking() as $__trackRow) $groups['What shoppers see, and how visits are measured'][] = $__trackRow;
+$groups['What shoppers see, and how visits are measured'][] = launch_row_google_signin();   /* optional: "Continue with Google" */
 $approved = array_filter(countries_all(false, true), static fn($c) => (int)$c['enabled'] === 1);
 
 $csrf = csrf_token();

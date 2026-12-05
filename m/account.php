@@ -161,6 +161,9 @@ require_once __DIR__.'/inc/header.php';
           <button class="btn btn-out" type="submit">Save details</button>
         </form>
       </details>
+      <?php if ((string)($cu['password'] ?? '') === ''): /* opened with "Continue with Google": no password yet, so there is none to type here */ ?>
+      <p style="color:var(--muted);font-size:.84rem;margin:.5rem 0">You sign in with Google. To sign in with a password as well, <a href="/m/forgot.php">set one by email</a>.</p>
+      <?php else: ?>
       <details class="acct-edit" style="margin:.5rem 0"><summary style="cursor:pointer;color:var(--forest);font-weight:600;font-size:.9rem">Change password</summary>
         <form method="post" action="/m/account.php" style="margin-top:.6rem">
           <input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="do" value="password">
@@ -172,6 +175,7 @@ require_once __DIR__.'/inc/header.php';
           <p style="color:var(--muted);font-size:.8rem;margin:.5rem 0 0">Your other phones and browsers are signed out when the password changes.</p>
         </form>
       </details>
+      <?php endif; ?>
       <?php if ($bdayMsg): ?><div style="margin-top:.6rem;font-size:.85rem;color:var(--forest);font-weight:600"><?= esc($bdayMsg) ?></div><?php endif; ?>
       <?php if ($dob): ?>
         <div class="acct-row"><span>Birthday</span><b><?= esc(date('M j', strtotime($dob))) ?></b></div>

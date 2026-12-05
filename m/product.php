@@ -24,12 +24,21 @@ if ($p) {
   /* A shared link previews the product's own photo once one is uploaded (the drawn bottle is an inline
      image a chat app cannot fetch, so those links use the Upward brand card). */
   $__ogPhoto = pphoto($p); if ($__ogPhoto !== '' && strncmp($__ogPhoto, 'data:', 5) !== 0) $OG_IMAGE = $__ogPhoto;
+  /* A shared link is a product (og:type product) with its retail price here, and the fields Meta's catalog reads from a
+     page: the same item id the product feed (m/catalog.php) and the pixel's content_ids use, stock, brand, condition. */
+  require_once __DIR__.'/inc/catalog_feed.php';
+  $__ogUnit = price_unit($p, 'retail', country_current());
+  $OG_TYPE = 'product';
+  $OG_META = ['product:price:amount' => number_format((float)$__ogUnit['local'], 2, '.', ''), 'product:price:currency' => (string)$__ogUnit['currency'],
+    'product:retailer_item_id' => catalog_feed_id($p), 'product:brand' => 'Upward', 'product:availability' => catalog_feed_in_stock($p) ? 'in stock' : 'out of stock',
+    'product:condition' => 'new'];
 }
 if (!$p) http_response_code(404);
 require_once __DIR__.'/inc/header.php';
 if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p style="margin:.6rem 0 1rem">It may have been removed or renamed.</p><a class="btn" href="/m/shop.php">Back to Shop</a></div></section>'; require_once __DIR__.'/inc/footer.php'; exit; }
 require_once __DIR__.'/inc/reviews.php';
 require_once __DIR__.'/inc/offers.php';
+require_once __DIR__.'/inc/track_php.php';   /* track_product_payload(): ViewContent with the product's id, price and name */
 $img = pphoto($p); $pts = (int)ppoints($p);
 /* Prices in the shopper's currency on their channel: retail, or the member price for a
    signed-in Brand Partner. Smartship is priced on the Smartship channel. */
@@ -83,6 +92,7 @@ $__base = canonical_base_url();
 $__ld = [
   '@context'=>'https://schema.org','@type'=>'Product',
   'name'=>$p['product_name'],
+  'sku'=>catalog_feed_id($p),   /* the id the product feed and the pixel use */
   'description'=>trim(mb_strimwidth(product_summary($p), 0, 300, '…')) ?: ($p['product_name'].' product information from Upward.'),
   'brand'=>['@type'=>'Brand','name'=>'Upward'],
   'offers'=>['@type'=>'Offer','priceCurrency'=>$retailUnit['currency'],'price'=>number_format((float)$retailUnit['local'],2,'.',''),
@@ -424,7 +434,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   if(bar && 'IntersectionObserver' in window){
     new IntersectionObserver(function(es){es.forEach(function(e){bar.classList.toggle('show',!e.isIntersecting);});},{threshold:0}).observe(f);
   }
-  if(window.upwEvent) window.upwEvent('ViewContent',{product_id:<?= (int)$p['product_id'] ?>,value:<?= (float)$unit['local'] ?>,currency:<?= json_encode($unit['currency']) ?>});
+  if(window.upwEvent) window.upwEvent('ViewContent',<?= json_encode(track_product_payload($p, (float)$unit['local'], (string)$unit['currency']), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
 })();
 </script>
 <div class="pd-sticky" id="pdSticky" aria-hidden="true"><span><b><?= esc($p['product_name']) ?></b><small><span id="pdStickyPrice"><?= esc($priceText) ?></span><?= ($isPack || $program) ? '' : ' &middot; '.esc(strtolower((string)($__facts['serving'] ?? 'one serving'))).' a day' ?></small></span><button type="button" class="btn" id="pdStickyBtn"><?= (int)($p['qty'] ?? 0) <= 0 ? 'Notify me' : 'Add to bag' ?></button></div>

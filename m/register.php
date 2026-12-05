@@ -5,6 +5,7 @@ public_storefront_guard();
 @include_once __DIR__.'/inc/mailer.php';   // for queue_welcome() once the mailer exists
 require_once __DIR__.'/inc/partners.php';
 require_once __DIR__.'/inc/otp.php';
+require_once __DIR__.'/inc/track_php.php';   // track_queue_browser_event(): CompleteRegistration after the redirect
 if (logged_in()) { header('Location: /m/account.php'); exit; }
 
 $err = '';
@@ -92,11 +93,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       } else {
       $marketing = !empty($_POST['marketing']);
       if (function_exists('consent_record')) @consent_record($d['email'], $marketing, 'register');
+      if ($marketing && function_exists('snapshot_cart_if_known')) @snapshot_cart_if_known($d['email'], (string)$d['first_name']);   /* the bag filled before signing up */
       /* The Brand Partner whose referral link brought this shopper owns them (first touch). */
       if (function_exists('customer_sponsor_attach')) customer_sponsor_attach($d['email'], (string)$msg);
       if ($marketing && function_exists('queue_welcome')) @queue_welcome($d['email'], $d['first_name'], 'register');
       if (function_exists('queue_verify')) @queue_verify($d['email'], $d['first_name']);
-      $to = !empty($_SESSION['mcart']) ? '/m/cart.php' : ($nextOk ?: '/m/account.php?welcome=1');
+      /* CompleteRegistration (Meta) / sign_up (Google) on the page the new account lands on; one id per account */
+      track_queue_browser_event('CompleteRegistration', ['method' => 'email', 'status' => true], 'CompleteRegistration-'.substr(hash('sha256', (string)$msg), 0, 20));
+      $to =!empty($_SESSION['mcart']) ? '/m/cart.php' : ($nextOk ?: '/m/account.php?welcome=1');
       header('Location: '.$to); exit;
       }
     }

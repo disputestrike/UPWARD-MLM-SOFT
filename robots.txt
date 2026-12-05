@@ -37,6 +37,14 @@ Disallow: /franchisepanel/
 
 Sitemap: https://www.livingupward.com/m/sitemap.php
 
+# Product photos: Google's image crawler fetches the pictures the product feed (/m/catalog.php) and the product pages
+# name, uploaded photos (/m/img.php) included, for Shopping ads, Merchant Center and image search.
+User-agent: Googlebot-Image
+Allow: /m/img.php
+Allow: /m/pack-art.php
+Allow: /m/assets/
+Disallow: /m/admin/
+
 # AI search discovery and user-triggered retrieval are welcome on the public pages.
 User-agent: OAI-SearchBot
 Allow: /

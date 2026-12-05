@@ -36,14 +36,22 @@ if (!$owns) {
 $partnerProfile = $cu ? partner_profile_for_user($cu['user_id'] ?? '') : null;
 $refLink = $partnerProfile ? canonical_base_url().'/m/register.php?ref='.rawurlencode($partnerProfile['partner_ref']) : '';
 /* Server-side Purchase (Meta CAPI + first-party m_events). event_id keyed to the order ref
-   so a page refresh de-dups instead of double-counting. Never breaks the page. */
-if ($paid) @track_server('Purchase', [
-  'event_id'       => 'Purchase-'.$order['ref'],
-  'value'          => (float)$order['total'],
-  'currency'       => $cur,
-  'email'          => $order['email'],
-  'transaction_id' => $order['ref'],
-]);
+   so a page refresh de-dups instead of double-counting. Never breaks the page. The products go with it
+   (content_ids, contents, num_items), the same as the browser copy below. The payment confirmation usually sent it
+   already (ad_purchase_signal in inc/track_php.php): the order records that, and this page then sends nothing. */
+$purchaseEventId = track_purchase_event_id((string)$order['ref']);
+$purchaseProps = track_purchase_props($order, $items);
+if ($paid) {
+  $tyClaim = ad_purchase_claim($l, (string)$order['ref']);
+  if ($tyClaim !== false) {
+    $tySent = @track_server('Purchase', ['event_id' => $purchaseEventId, 'email' => $order['email']] + $purchaseProps);
+    if ($tyClaim) ad_purchase_record($l, (string)$order['ref'], (string)($tySent['capi'] ?? ''));
+  }
+}
+/* The browser copy is sent once per order: a refresh of this page, after the browser already sent it, sends nothing.
+   It is also the Google Ads purchase conversion (send_to GOOGLE_ADS_ID/GOOGLE_ADS_PURCHASE_LABEL, value, currency,
+   transaction_id) and TikTok's CompletePayment, both sent by upwTrack in inc/analytics.php, only for a paid order. */
+$purchaseInBrowser = $paid && !(($__evl = events_db()) && track_seen($__evl, $purchaseEventId, 'web'));
 require_once __DIR__.'/inc/header.php';
 ?>
 <?php /* A cancelled, expired or refunded order gets a plain heading and a way to order again: no green tick, no
@@ -115,7 +123,7 @@ $tyClosed = in_array((string)($order['status'] ?? ''), ['cancelled','canceled','
     <?= render_post_purchase($order) ?>
   </div>
 </div></div></section>
-<script>
-  <?php if ($paid): ?>if (window.upwEvent) upwEvent('Purchase', { event_id: <?= json_encode('Purchase-'.$order['ref']) ?>, value: <?= (float)$order['total'] ?>, currency: <?= json_encode($cur) ?>, transaction_id: <?= json_encode($order['ref']) ?>, num_items: <?= count($items) ?> });<?php endif; ?>
-</script>
+<?php if ($purchaseInBrowser): ?>
+<script>if (window.upwEvent) upwEvent('Purchase', <?= json_encode(['event_id' => $purchaseEventId] + $purchaseProps, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);</script>
+<?php endif; ?>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

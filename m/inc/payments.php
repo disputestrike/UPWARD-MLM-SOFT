@@ -421,6 +421,34 @@ function inventory_consume_intent(mysqli $db, int $intentId): void {
   }
 }
 
+/* What a server Purchase needs when PayPal or Paystack confirms this payment later, with no browser in front of it
+   (ad_purchase_signal in inc/track_php.php): the shopper's choice on the cookie notice now ('accepted', or 'declined'
+   when they declined, have not chosen, or send Global Privacy Control) and, only when they accepted, Meta's browser
+   cookies (_fbp, _fbc), their network address and browser. The visit's ad click ids go on the intent as they go on
+   the order. Best effort: a database without these columns (migration 068 not run yet) loses only them, never the
+   payment. */
+function payment_intent_ad_context(): array {
+  $accepted = function_exists('analytics_consent_granted') && analytics_consent_granted();
+  if (!$accepted) return ['consent'=>'declined', 'fbp'=>null, 'fbc'=>null, 'ip'=>null, 'ua'=>null];
+  $cookie = static function (string $name, int $max): ?string {
+    $value = substr((string)preg_replace('/[^A-Za-z0-9._-]/', '', (string)($_COOKIE[$name] ?? '')), 0, $max);
+    return preg_match('/^fb\.\d\.\d{10,13}\./', $value) ? $value : null;
+  };
+  $ip = function_exists('client_ip') ? (string)client_ip() : '';
+  $ua = trim(substr((string)preg_replace('/[\x00-\x1F\x7F]/', '', (string)($_SERVER['HTTP_USER_AGENT'] ?? '')), 0, 512));
+  return ['consent'=>'accepted', 'fbp'=>$cookie('_fbp', 255), 'fbc'=>$cookie('_fbc', 512),
+    'ip'=>($ip !== '' && $ip !== '0.0.0.0') ? $ip : null, 'ua'=>$ua !== '' ? $ua : null];
+}
+function payment_intent_save_ad_context(mysqli $db, int $intentId, array $attribution): void {
+  $ctx = payment_intent_ad_context();
+  $stmt = @mysqli_prepare($db, 'UPDATE m_payment_intents SET ad_consent=?,ad_fbp=?,ad_fbc=?,ad_client_ip=?,ad_user_agent=? WHERE id=?');
+  if ($stmt) {
+    mysqli_stmt_bind_param($stmt, 'sssssi', $ctx['consent'], $ctx['fbp'], $ctx['fbc'], $ctx['ip'], $ctx['ua'], $intentId);
+    @mysqli_stmt_execute($stmt);
+  }
+  if (function_exists('attribution_save_click_ids')) attribution_save_click_ids($db, 'm_payment_intents', 'id', $intentId, $attribution);
+}
+
 /* Store an immutable intent and hold its stock inside the caller's transaction.
    $options: expected_amount (the amount the provider must collect; default the cart total),
    order_ref, status (default 'initiating'), expires_hours (bank transfer) or expires_minutes
@@ -454,7 +482,8 @@ function payment_intent_insert_tx(mysqli $db, array $totals, array $customer, st
 
   $cartJson = json_encode($totals, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
   $customerJson = json_encode($customer, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-  $attributionJson = json_encode(function_exists('attribution') ? attribution() : [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  $attribution = function_exists('attribution') ? attribution() : [];
+  $attributionJson = json_encode($attribution, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
   if ($cartJson === false || $customerJson === false || $attributionJson === false) throw new RuntimeException('intent_snapshot_invalid');
 
   $expected = $expectedMinor / 100;
@@ -465,6 +494,7 @@ function payment_intent_insert_tx(mysqli $db, array $totals, array $customer, st
   mysqli_stmt_bind_param($stmt, 'ssssdsssssi', $intentRef, $orderRef, $provider, $idempotencyKey, $expected, $currency, $cartJson, $customerJson, $attributionJson, $status, $holdMinutes);
   if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('intent_insert_failed');
   $intentId = (int)mysqli_insert_id($db);
+  payment_intent_save_ad_context($db, $intentId, $attribution);
   inventory_hold_for_intent($db, $intentId, $totals['items'], empty($options['no_hold_limit']) && empty($totals['pays_order_ref']));
   if ($earnings) earnings_reserve_tx($db, $orderRef, $earnings, $currency);
 
@@ -948,6 +978,16 @@ function payment_after_settle(array $orderInput, array $order, array $cart, bool
       }
     }
   }
+  payment_after_paid_signal((string)$order['ref']);
+}
+
+/* The server Purchase for a confirmed payment (Meta Conversions API, once per order, only with the consent saved at
+   checkout): ad_purchase_signal() in inc/track_php.php. Called after the payment's transaction commits; never throws. */
+function payment_after_paid_signal(string $orderRef): void {
+  try {
+    @include_once __DIR__.'/track_php.php';
+    if (function_exists('ad_purchase_signal')) ad_purchase_signal($orderRef);
+  } catch (Throwable $error) { /* tracking never changes what happened to the payment */ }
 }
 
 function payment_finalize_capture(

@@ -31,5 +31,11 @@ return [
         'OWNER_ALERT_EMAIL' => '',
         'CHALLENGE_PRIVACY_REF' => '',
         'US_SALES_TAX' => '',
+        'META_GRAPH_API_VERSION' => '',
+        'GA4_ID' => '',
+        'META_PIXEL_ID' => '',
+        'GOOGLE_ADS_ID' => '',
+        'GOOGLE_ADS_PURCHASE_LABEL' => '',
+        'TIKTOK_PIXEL_ID' => '',
     ],
 ];

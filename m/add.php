@@ -4,7 +4,9 @@ require_once __DIR__.'/inc/auth.php';          // session + current_user (for ab
 public_storefront_guard();
 @include_once __DIR__.'/inc/mailer.php';
 @include_once __DIR__.'/inc/offers.php';  // promo_lookup() for admin-managed codes
+require_once __DIR__.'/inc/track_php.php';  // track_cart_add_payload(): the AddToCart event for what was really added
 $cart = $_SESSION['mcart'] ?? [];
+$added = [];   /* product_id => how many this request put in the bag (a full line or a pack already there adds nothing) */
 
 if (isset($_GET['code'])) {
   /* Codes cannot be guessed at speed: after 20 codes that matched nothing in an hour, one address waits (security review
@@ -52,8 +54,15 @@ if (isset($_GET['remove'])) {
      per person), a product that is not in the bag is not added, and taking a line out is the Remove control's job. */
   $sid = (int)$_GET['set']; $srow = $sid > 0 ? product($sid) : null;
   if ($tokenOk && $srow && isset($cart[$sid]) && !product_is_enrollment_pack($srow)) $cart[$sid] = max(1, min(20, (int)($_GET['qty'] ?? 1)));
+} elseif (isset($_GET['restore'])) {
+  /* The button in an abandoned-bag email (inc/mailer.php, bag_restore_url()): a signed link that puts the saved bag back
+     in whatever browser opens it. Only what is still on sale comes back, a line already in this bag is left as it is,
+     and nothing about the person is set from the link. It sends no AddToCart: nothing new was chosen. */
+  if (function_exists('bag_restore_items')) foreach (bag_restore_items((int)$_GET['restore'], (string)($_GET['t'] ?? '')) as $rid => $rq) {
+    if (!isset($cart[$rid])) $addToCart($cart, (int)$rid, (int)$rq);
+  }
 } elseif (isset($_GET['ids'])) {                       // concierge "add routine" (comma list)
-  foreach (explode(',', (string)$_GET['ids']) as $i) { $i=(int)$i; if ($i>0) $addToCart($cart, $i, 1); }
+  foreach (explode(',', (string)$_GET['ids']) as $i) { $i=(int)$i; $before = (int)($cart[$i] ?? 0); if ($i>0 && $addToCart($cart, $i, 1)) $added[$i] = ($added[$i] ?? 0) + max(0, (int)$cart[$i] - $before); }
 } elseif (isset($_GET['id'])) {
   $i = (int)$_GET['id']; $q = max(1, min(20, (int)($_GET['qty'] ?? 1)));
   $row = $i > 0 ? product($i) : null;
@@ -73,7 +82,9 @@ if (isset($_GET['remove'])) {
     header('Location: /m/product.php?id='.$i.'#buyForm');
     exit;
   }
+  $before = (int)($cart[$i] ?? 0);
   if ($i > 0 && $addToCart($cart, $i, $q)) {
+    $added[$i] = max(0, (int)$cart[$i] - $before);
     $packLine = product_is_pack($row ?: []);   /* a pack is a one-time order, never Smartship */
     /* only a request carrying the token changes the line's Smartship choice (on or off); a plain add-to-bag link leaves it
        as it was. A pack, a short-program bottle, or a shopper Smartship is not offered to (smartship_offered() in
@@ -89,12 +100,16 @@ if (isset($_GET['remove'])) {
 
 $_SESSION['mcart'] = $cart;
 if (function_exists('snapshot_cart_if_known')) @snapshot_cart_if_known();
+/* AddToCart is sent once per add, after it succeeded, with what was added: the drawer sends it from this reply; a plain
+   add (no script, or the sticky bar's button) leaves it for the bag page to send. A quantity change or a remove sends none. */
+$addEvent = track_cart_add_payload($added);
 if (isset($_GET['ajax'])) {   /* the bag drawer: the same numbers as the bag page, without leaving the page */
   require_once __DIR__.'/inc/drawer.php';
   header('Content-Type: application/json; charset=utf-8');
   header('Cache-Control: no-store');
-  echo json_encode(['count' => array_sum(array_map('intval', $cart)), 'html' => cart_drawer_html()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  echo json_encode(['count' => array_sum(array_map('intval', $cart)), 'html' => cart_drawer_html(), 'added' => $addEvent], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
   exit;
 }
+if ($addEvent) track_queue_browser_event('AddToCart', $addEvent);
 header('Location: /m/cart.php');
 exit;

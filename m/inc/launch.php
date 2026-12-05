@@ -339,6 +339,68 @@ function launch_row_approval(string $name, string $label, string $what): array
     return [$label, true, $value.'. '.$what];
 }
 
+/* How visits and sales are measured: the same IDs the pages print, read the same way (tracking_id() in inc/track_php.php:
+   the server variable if set, else Admin > Switches > Values, checked against the platform's format). A value that is
+   filled in but malformed loads nothing on the site, so it is named here instead of passing as set. Google Analytics or
+   the Meta pixel is needed to see what visitors do (blocking); Google Ads and TikTok are optional ('optional' when
+   blank, 'warn' when half set or malformed), and never block the launch. */
+function launch_rows_tracking(): array
+{
+    if (!function_exists('tracking_id')) require_once __DIR__.'/track_php.php';
+    $bad = static function (string $name): string {
+        $raw = ops_value($name);
+        if ($raw === '' || tracking_id($name) !== '') return '';
+        return $name.' is "'.substr($raw, 0, 40).'", which is not in the form the platform gives out, so nothing loads ('
+            .(ops_forced_by_server($name) ? 'set on the server; change it there' : 'fix it in Admin > Switches > Values').'). ';
+    };
+    $where = static fn(string $name): string => ops_forced_by_server($name) ? ' (server variable)' : ' (Admin > Switches > Values)';
+    $consent = ' Loads only for visitors who accept cookies and whose browser does not send Global Privacy Control.';
+
+    $ga4 = tracking_id('GA4_ID'); $pixel = tracking_id('META_PIXEL_ID');
+    $on = [];
+    if ($ga4 !== '') $on[] = 'Google Analytics '.$ga4.$where('GA4_ID');
+    if ($pixel !== '') $on[] = 'Meta pixel '.$pixel.$where('META_PIXEL_ID').(trim((string)getenv('META_CAPI_TOKEN')) !== ''
+        ? ', with purchases also sent from the server (META_CAPI_TOKEN is set)'
+        : '; set META_CAPI_TOKEN on the server to send purchases from the server too, which ad blockers cannot stop');
+    $rows = [[
+        'Visitor analytics: Google Analytics 4 and/or Meta pixel',
+        $on !== [],
+        $bad('GA4_ID').$bad('META_PIXEL_ID').($on ? 'On: '.implode('. ', $on).'.' : 'Neither is set. Enter GA4_ID or META_PIXEL_ID in Admin > Switches > Values.')
+            .' Page views, add to bag, checkout and purchase.'.$consent.' Email sign-ups and order sources are stored regardless.',
+    ]];
+
+    $aw = tracking_id('GOOGLE_ADS_ID'); $label = tracking_id('GOOGLE_ADS_PURCHASE_LABEL');
+    $awBad = $bad('GOOGLE_ADS_ID').$bad('GOOGLE_ADS_PURCHASE_LABEL');
+    if ($aw !== '' && $label !== '') $rows[] = ['Google Ads purchase conversions (optional)', true, 'Each paid order is counted as a conversion in Google Ads ('.$aw.'/'.$label.$where('GOOGLE_ADS_ID').').'.$consent];
+    elseif ($aw !== '' || $label !== '' || $awBad !== '') $rows[] = ['Google Ads purchase conversions (optional)', 'warn', $awBad
+        .($aw === '' ? 'The conversion ID (GOOGLE_ADS_ID, AW-...) is missing. ' : '').($label === '' ? 'The purchase conversion label (GOOGLE_ADS_PURCHASE_LABEL) is missing. ' : '')
+        .'No purchase is counted in Google Ads until both are set in Admin > Switches > Values. You can launch without it.'];
+    else $rows[] = ['Google Ads purchase conversions (optional)', 'optional', 'Not set. To count paid orders in Google Ads, enter GOOGLE_ADS_ID (AW-...) and GOOGLE_ADS_PURCHASE_LABEL in Admin > Switches > Values. You can launch without it.'];
+
+    $tt = tracking_id('TIKTOK_PIXEL_ID'); $ttBad = $bad('TIKTOK_PIXEL_ID');
+    if ($tt !== '') $rows[] = ['TikTok pixel (optional)', true, 'TikTok pixel '.$tt.$where('TIKTOK_PIXEL_ID').': product views, add to bag, checkout, payment info, purchases (CompletePayment) and sign-ups.'.$consent];
+    elseif ($ttBad !== '') $rows[] = ['TikTok pixel (optional)', 'warn', $ttBad.'You can launch without it.'];
+    else $rows[] = ['TikTok pixel (optional)', 'optional', 'Not set. To measure TikTok ads, enter TIKTOK_PIXEL_ID in Admin > Switches > Values. You can launch without it.'];
+    return $rows;
+}
+
+/* The product feed for catalog ads (m/catalog.php): an address to paste, not a setting, so the row is information. */
+function launch_row_catalog_feed(): array
+{
+    $base = function_exists('canonical_base_url') ? canonical_base_url() : '';
+    $url = $base.'/m/catalog.php';
+    $others = [];
+    foreach (countries_all(true) as $code => $c) {
+        if (strtoupper((string)$code) === 'US') continue;
+        $others[] = (string)$c['name'].' in '.strtoupper((string)$c['currency']).': '.$url.'?country='.strtoupper((string)$code);
+    }
+    return ['Product feed: '.$url, 'info',
+        'Paste this address into Meta Commerce Manager (Catalog > Data sources > Data feed, on a daily schedule) and Google Merchant Center'
+        .' (Products > Add products > From a file, by link, fetched daily). It lists every product on sale with its price in US dollars, stock and photo,'
+        .' and a dated bundle only while it is on sale, at its bundle price with its end date.'
+        .($others ? ' For another country: '.implode('; ', $others).'.' : '')];
+}
+
 /* US sales tax needs a decision on record: either it is charged (TAX_STATE and TAX_RATE on the server, read by
    tax_rate_for() in m/inc/orders.php), or the owner has recorded "none" in Admin > Switches > Values. */
 function launch_row_sales_tax(): array

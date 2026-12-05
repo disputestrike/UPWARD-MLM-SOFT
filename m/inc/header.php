@@ -51,7 +51,7 @@ $__desc = isset($PDESC) ? $PDESC : 'Daily supplements built on clinically studie
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="<?= esc($__canonical) ?>">
 <meta name="robots" content="<?= esc($PROBOTS ?? 'index,follow') ?>">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__canonical) ?>"><?php /* Link previews (WhatsApp, Facebook, X): a page can set $OG_IMAGE (a product photo); the challenge pages
+<meta property="og:type" content="<?= esc((string)($OG_TYPE ?? 'website')) ?>"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__canonical) ?>"><?php /* Link previews (WhatsApp, Facebook, X): a page can set $OG_IMAGE (a product photo); the challenge pages
    keep their own photo; everything else shows the Upward brand card. */
 $__ogDefault = '/m/assets/og-upward.png';
 $__ogPath = !empty($OG_IMAGE) ? (string)$OG_IMAGE : ((($ACTIVE ?? '') === 'challenges' || strncmp(basename((string)parse_url($__path, PHP_URL_PATH)), 'challenge', 9) === 0) ? '/m/assets/challenge-accountability-hero.webp' : $__ogDefault);
@@ -63,6 +63,8 @@ if ($__ogPath !== '' && $__ogPath[0] === '/' && strpos($__ogPath, '?') === false
 $__origin = $__scheme.'://'.$__host.(isset($__parts['port']) ? ':'.(int)$__parts['port'] : '');
 $__ogUrl = preg_match('~^https?://~i', $__ogPath) ? $__ogPath : $__origin.$__ogPath; ?>
 <meta property="og:image" content="<?= esc($__ogUrl) ?>"><?php if ($__ogIsDefault): ?><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/png"><?php endif; ?><meta property="og:image:alt" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: Feel the Lift. Daily supplements built on clinically studied ingredients.') ?>">
+<?php /* a page can add its own Open Graph properties (the product page: product:price:amount and the rest Meta's catalog reads) */
+foreach ((is_array($OG_META ?? null) ? $OG_META : []) as $__ogProp => $__ogValue): ?><meta property="<?= esc((string)$__ogProp) ?>" content="<?= esc((string)$__ogValue) ?>"><?php endforeach; ?>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -72,7 +74,7 @@ $__ogUrl = preg_match('~^https?://~i', $__ogPath) ? $__ogPath : $__origin.$__ogP
 <link rel="stylesheet" href="/m/inc/market.css?v=<?= @filemtime(__DIR__.'/market.css') ?>">
 <link rel="stylesheet" href="/m/inc/upward.css?v=<?= @filemtime(__DIR__.'/upward.css') ?>">
 <?php if (!empty($EXTRA_CSS)): ?><link rel="stylesheet" href="<?= esc($EXTRA_CSS) ?>"><?php endif; ?>
-<script defer src="/m/inc/events.js?v=1"></script>
+<script defer src="/m/inc/events.js?v=<?= @filemtime(__DIR__.'/events.js') ?>"></script>
 <?php
   /* Who we are, for search: name, logo, how to reach us (the support inbox, and the phone once it is set) and our social
      profiles where set. No street address, the same as the rest of the site. */

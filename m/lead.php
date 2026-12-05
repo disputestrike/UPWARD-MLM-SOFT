@@ -60,12 +60,17 @@ if (!$stmt) {
   exit;
 }
 mysqli_stmt_bind_param($stmt, 'sssssss', $email, $source, $aSource, $aMedium, $aCampaign, $aRef, $aLanding);
-if (!mysqli_stmt_execute($stmt) || !consent_record($email, true, $source)) {
+$saved = mysqli_stmt_execute($stmt);
+$newLead = $saved && mysqli_stmt_affected_rows($stmt) === 1;   /* 1 = a new address; 2 or 0 = one we already had */
+if (!$saved || !consent_record($email, true, $source)) {
   http_response_code(503);
   echo json_encode(['ok'=>false,'error'=>'Email signup is unavailable right now.']);
   exit;
 }
+/* the ad click ids of the same first touch, only for a new address, as for the UTM columns */
+if ($newLead) { attribution_save_click_ids($l, 'm_leads', 'email', $email, $attr); attribution_save_lead_content($l, $email, $attr); }
 $_SESSION['m_lead_email'] = $email;
+snapshot_cart_if_known($email);   /* a bag already filled is saved for this address now, so its reminder can follow */
 queue_welcome($email, '', $source);
 $offer = function_exists('welcome_offer') ? welcome_offer() : null;
 $code = $offer ? strtoupper((string)$offer['code']) : '';

@@ -1,11 +1,12 @@
 <?php require_once __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/track_php.php';   /* analytics_consent_granted(): the LandingView row needs consent */
 /* ---------------------------------------------------------------------------
    l.php — Campaign LANDING-PAGE template
    Renders a single campaign landing page by ?slug= from the m_landing table:
      full-bleed sunrise hero (headline, subhead, hero_image OR a product photo),
      a trust row, ONE primary CTA, a single product/offer focus, a benefit band
      and the FDA disclaimer.
-   Captures UTM params into $_SESSION['utm'] and logs a 'LandingView' m_event.
+   Captures UTM params into $_SESSION['utm'] and, with cookie consent, logs a 'LandingView' m_event.
    Missing / unknown / unpublished slug  ->  redirect to /m/.
    Mobile-first; reuses the existing .line-hero / .band sunrise styling.
 --------------------------------------------------------------------------- */
@@ -51,8 +52,11 @@ $ctaHref = $prod ? ('/m/product.php?id='.(int)$prod['product_id']) : '/m/checkou
 $heroImg = trim((string)($LP['hero_image'] ?? ''));
 if ($heroImg === '' && $prod) $heroImg = pphoto($prod);
 
-/* ---- log the LandingView event (props = utm + slug), prepared statement ---- */
-if ($l) {
+/* ---- log the LandingView event (props = utm + slug), prepared statement ----
+   Only with consent, like every other event (m/track.php): a visitor who has not pressed Accept, or whose browser sends
+   the Global Privacy Control signal, is not logged. The campaign tags above stay in the session either way: they are
+   the order's own record of where it came from, not tracking. */
+if ($l && analytics_consent_granted()) {
   $props = json_encode(array_merge(['slug' => $slug], $utm), JSON_UNESCAPED_SLASHES);
   $eid   = bin2hex(random_bytes(8));
   $em    = ($cu = current_user()) ? (string)($cu['email'] ?? '') : '';

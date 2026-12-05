@@ -50,6 +50,8 @@ function email_settings_schema(): array
             'help' => 'Counted from when the order arrived and the label serving, so the bottle arrives before the last one is empty.'],
         'reorder_late_days' => ['label' => 'Second reorder reminder, days after a bottle runs out', 'type' => 'int', 'min' => 1, 'max' => 14, 'default' => 3,
             'help' => 'Sent only when the second reminder is switched on and nothing was reordered.'],
+        'partner_onboarding_from' => ['label' => 'Brand Partner onboarding emails start with partners who joined after', 'type' => 'readonly', 'default' => '',
+            'help' => 'Set once by migration 092, so the partners who joined before it never get the onboarding emails.'],
         'journal_last_issue' => ['label' => 'Last Upward Journal issue', 'type' => 'readonly', 'default' => '',
             'help' => 'Set by the email series job when an issue goes out. The next issue has the posts published after it.'],
     ];

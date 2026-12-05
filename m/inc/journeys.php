@@ -79,6 +79,11 @@ function journey_definitions(): array
             'needs_consent' => false, 'exit_check' => 'journey_exit_partner_applicant',
             'branches' => ['default' => [['partner_applicant1', 3], ['partner_applicant2', 10]]],
         ],
+        'partner_onboarding' => [
+            'version' => 'v1', 'label' => 'A new Brand Partner\'s first month', 'anchor' => 'the member id', 'exit_on_purchase' => false,
+            'needs_consent' => false, 'exit_check' => 'journey_exit_partner_onboarding',
+            'branches' => ['default' => [['po_day1', 1], ['po_day2', 2], ['po_day7', 7], ['po_day14', 14], ['po_day30', 30]]],
+        ],
     ];
 }
 
@@ -387,7 +392,7 @@ function journey_tick(mysqli $db, array &$log, int $limit = 200): void
    the tick moves every running series forward. A scan is a function journey_scan_<name>(mysqli, array &$log). */
 function journeys_scan(mysqli $db, array &$log): void
 {
-    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset', 'post_purchase', 'replenishment', 'milestone', 'challenge', 'partner_applicant'] as $scan) {
+    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset', 'post_purchase', 'replenishment', 'milestone', 'challenge', 'partner_applicant', 'partner_onboarding'] as $scan) {
         $fn = 'journey_scan_'.$scan;
         if (function_exists($fn)) $fn($db, $log);
     }
@@ -1443,3 +1448,58 @@ function journey_build_partner_applicant2(array $c): ?array
 {
     return journey_tpl_result(email_tpl_partner_applicant2((string)$c['name']), 'interest:'.(string)$c['email']);
 }
+
+/* ---------- a new Brand Partner's first month ---------- */
+
+/* Brand Partners created after email.partner_onboarding_from (the moment migration 092 ran, so the partners who joined
+   before never get these) and in the last 7 days, active, with a valid address, whose own country runs the program,
+   start the onboarding series from the moment they joined: days 1, 2, 7, 14 and 30. The series needs no opt-in (a
+   company message to its own partners, the partner_notice rule) and every email is held at send when the partner's
+   country stops running the program. */
+function journey_scan_partner_onboarding(mysqli $db, array &$log): void
+{
+    $from = (string)email_setting_value('partner_onboarding_from');
+    if (!email_moment($from) || trim($from) === '') { $log[] = 'partner onboarding: no start date (migration 092)'; return; }
+    $from = journey_db_time(email_moment($from));
+    $stmt = $db->prepare("SELECT legacy_distributor_id, canonical_email, display_name, created_at FROM m_people
+        WHERE account_kind='distributor' AND status='active' AND created_at>=? AND created_at>=NOW()-INTERVAL 7 DAY
+          AND canonical_email LIKE '%@%' AND COALESCE(legacy_distributor_id,'')<>''
+        ORDER BY created_at, id LIMIT 500");
+    if (!$stmt) { $log[] = 'partner onboarding: partners could not be read'; return; }
+    $stmt->bind_param('s', $from);
+    $res = $stmt->execute() ? $stmt->get_result() : null;
+    $started = 0;
+    while ($res && ($person = $res->fetch_assoc())) {
+        $member = (string)$person['legacy_distributor_id'];
+        $email = email_normalize((string)$person['canonical_email']);
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || !country_member_in_program($member)) continue;
+        if (journey_enrolled($email, 'partner_onboarding', $member)) continue;
+        $context = ['name' => (string)$person['display_name'], 'country' => country_for_member($member), 'member' => $member];
+        if (journey_enroll($email, 'partner_onboarding', $member, '', $context, email_moment((string)$person['created_at']))) $started++;
+    }
+    $log[] = 'partner onboarding: '.$started.' started';
+}
+
+/* The onboarding series ends when the partner is no longer active or their country stops running the program. */
+function journey_exit_partner_onboarding(array $row): string
+{
+    $member = (string)($row['anchor_ref'] ?? '');
+    if ($member === '' || !country_member_in_program($member)) return 'not in a program country';
+    $db = mailer_db();
+    $stmt = $db ? $db->prepare("SELECT status FROM m_people WHERE legacy_distributor_id=? AND account_kind='distributor' LIMIT 1") : null;
+    if (!$stmt) return '';
+    $stmt->bind_param('s', $member);
+    $status = $stmt->execute() ? (string)($stmt->get_result()->fetch_row()[0] ?? '') : 'active';
+    return $status === 'active' ? '' : 'partner '.($status !== '' ? $status : 'gone');
+}
+
+function journey_partner_check(array $c): string
+{
+    return 'partner:'.(string)($c['row']['anchor_ref'] ?? '');
+}
+
+function journey_build_po_day1(array $c): ?array { return journey_tpl_result(email_tpl_po_day1((string)$c['name']), journey_partner_check($c)); }
+function journey_build_po_day2(array $c): ?array { return journey_tpl_result(email_tpl_po_day2((string)$c['name']), journey_partner_check($c)); }
+function journey_build_po_day7(array $c): ?array { return journey_tpl_result(email_tpl_po_day7((string)$c['name']), journey_partner_check($c)); }
+function journey_build_po_day14(array $c): ?array { return journey_tpl_result(email_tpl_po_day14((string)$c['name']), journey_partner_check($c)); }
+function journey_build_po_day30(array $c): ?array { return journey_tpl_result(email_tpl_po_day30((string)$c['name']), journey_partner_check($c)); }

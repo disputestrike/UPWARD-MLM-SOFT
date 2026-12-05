@@ -439,9 +439,10 @@ function email_lead_local_date(string $when, string $zone): string
 }
 
 /* The win-back code the owner chose (Admin > Emails > Settings, winback_offer_code) as ['code', 'line', 'check'], or null
-   when none is set, promotions are off, or the code is not live. A first-order code, a personal code or a single-use
-   code is never offered here. The line says what it takes off, any minimum and the end date. */
-function email_winback_offer(string $country, string $zone): ?array
+   when none is set, promotions are off, the code is not live or this reader may not use it. A first-order code, a
+   personal code or a single-use code is never offered here. The line says what it takes off, any minimum (in dollars
+   for a reader who pays in dollars) and the end date: "Use BACK10 for 10% off, through Jan 9, 2027." */
+function email_winback_offer(string $email, string $country, string $zone): ?array
 {
     @include_once __DIR__.'/offers.php';
     if (!function_exists('promo_lookup') || !function_exists('promotions_enabled') || !promotions_enabled()) return null;
@@ -449,18 +450,20 @@ function email_winback_offer(string $country, string $zone): ?array
     if ($code === '') return null;
     $promo = promo_lookup($code);
     if (!$promo || !empty($promo['first_order_only']) || trim((string)($promo['assigned_email'] ?? '')) !== '' || !empty($promo['single_use'])) return null;
-    if ((string)($promo['kind'] ?? '') === 'freeship') $line = 'Free shipping on your next order';
-    elseif ((int)($promo['value'] ?? 0) > 0) $line = (int)$promo['value'].'% off your next order';
+    if ($email !== '' && function_exists('promo_first_order_blocked') && promo_first_order_blocked($promo, $email, '')) return null;
+    if ((string)($promo['kind'] ?? '') === 'freeship') $what = 'free shipping';
+    elseif ((int)($promo['value'] ?? 0) > 0) $what = (int)$promo['value'].'% off';
     else return null;
+    $line = 'Use '.$code.' for '.$what;
     $min = (float)($promo['min_subtotal'] ?? 0);
     if ($min > 0) {
         $countryRow = ($country !== '' && function_exists('country_get')) ? country_get($country) : null;
         $currency = strtoupper((string)($countryRow['currency'] ?? ''));
-        $line .= ($currency === 'USD' && function_exists('money_in')) ? ' of '.money_in($min, 'USD').' or more' : '. A minimum order applies';
+        $line .= ($currency === 'USD' && function_exists('money_in')) ? ' on orders of '.money_in($min, 'USD').' or more' : ' (a minimum order applies)';
     }
     $ends = !empty($promo['ends_at']) ? email_lead_local_date((string)$promo['ends_at'], $zone) : '';
     if ($ends !== '') $line .= ', through '.$ends;
-    return ['code' => $code, 'line' => $line, 'check' => 'promo:'.$code];
+    return ['code' => $code, 'line' => $line.'.', 'check' => 'promo:'.$code];
 }
 
 /* The product a win-back shows: the card view when the product from the last order is still on sale, else null. */
@@ -505,7 +508,7 @@ function email_tpl_winback(string $name, string $email, string $country, array $
     if ($view) $blocks[] = eui_product($view);
     $routine = function_exists('routine_statement') ? routine_statement() : '';
     if ($routine !== '') $blocks[] = eui_p(esc($routine).'.');
-    $offer = email_winback_offer($country, $zone);
+    $offer = email_winback_offer($email, $country, $zone);
     if ($offer) $blocks[] = eui_code($offer['code'], $offer['line']);
     $money = function_exists('money_back_line') ? money_back_line() : '';
     if ($money !== '') $blocks[] = eui_p('Every order is backed by our '.esc($money).'.');

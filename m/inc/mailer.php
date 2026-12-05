@@ -199,9 +199,16 @@ function suppress_email($email, $reason='recipient_request', $source=''){
   $reason = substr(preg_replace('/[^a-z0-9_.-]/', '_', strtolower((string)$reason)), 0, 80);
   $source = substr(preg_replace('/[^a-zA-Z0-9_.:-]/', '_', (string)$source), 0, 80);
   if ($reason === '') $reason = 'recipient_request';
+  /* A 'withdrawn' (an unticked box, at checkout or elsewhere) never replaces a stronger suppression already on file (a
+     bounce, a complaint, an unsubscribe request): review_request_open() sets aside only a checkout 'withdrawn', so a
+     complaint overwritten by one would let a review request through. source is assigned before reason because MySQL
+     applies these left to right, and both tests must read the reason on file. */
   $stmt = mysqli_prepare($l, "INSERT INTO m_suppress (email,reason,source,created_at,updated_at)
     VALUES (?,?,?,NOW(),NOW())
-    ON DUPLICATE KEY UPDATE reason=VALUES(reason),source=VALUES(source),updated_at=NOW()");
+    ON DUPLICATE KEY UPDATE
+      source=IF(VALUES(reason)='withdrawn' AND reason<>'withdrawn',source,VALUES(source)),
+      reason=IF(VALUES(reason)='withdrawn' AND reason<>'withdrawn',reason,VALUES(reason)),
+      updated_at=NOW()");
   if (!$stmt) return false;
   mysqli_stmt_bind_param($stmt, 'sss', $email, $reason, $source);
   $ok = (bool)mysqli_stmt_execute($stmt);

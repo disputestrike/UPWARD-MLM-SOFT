@@ -431,6 +431,21 @@ rv_check('(b) with US listed, a US buyer who only left the checkout box unticked
 consent_record($b['email'], false, 'unsubscribe_link');
 rv_check('(b) after unsubscribing, the waiting request is withdrawn and nothing more is allowed', (string)rv_scalar($db, 'SELECT status FROM m_email_queue WHERE dedupe_key='.rv_q($db, 'review-v1:'.$b['ref'])) === 'suppressed'
     && !mail_marketing_allowed($b['email'], 'review_request', 'review_request', 'v1'));
+/* a complaint or a bounce on file is never replaced by a later unticked checkout box (suppress_email() keeps the stronger
+   reason), so the country rule cannot let a review request through to that address */
+$suppressRow = static fn(string $email): array => $db->query('SELECT reason,source FROM m_suppress WHERE email='.rv_q($db, $email))->fetch_assoc() ?: [];
+$bc = $order('bc', [[RV_CARDIO, 30]]); consent_record($bc['email'], true, 'account'); suppress_email($bc['email'], 'complained', 'resend_webhook'); consent_record($bc['email'], false, 'checkout'); $at($bc, 21);
+$bb = $order('bb', [[RV_CARDIO, 30]]); suppress_email($bb['email'], 'bounced', 'resend_webhook'); consent_record($bb['email'], false, 'checkout'); $at($bb, 21);
+$scan();
+rv_check('(b) a complaint or a bounce stays on file when the checkout box is later left unticked, and no review request goes to either', $suppressRow($bc['email']) === ['reason' => 'complained', 'source' => 'resend_webhook']
+    && $suppressRow($bb['email']) === ['reason' => 'bounced', 'source' => 'resend_webhook'] && !review_request_open($bc['email']) && !review_request_open($bb['email']) && $queued($bc) === 0 && $queued($bb) === 0,
+    json_encode([$suppressRow($bc['email']), $suppressRow($bb['email'])]));
+$bw = 'gaprv-bw-'.$run.'@example.test';
+consent_record($bw, false, 'register'); consent_record($bw, false, 'checkout');
+$withdrawnTwice = $suppressRow($bw);
+suppress_email($bw, 'bounced', 'resend_webhook');
+rv_check('(b) a later withdrawal still updates an earlier one, and a bounce still replaces a withdrawal', $withdrawnTwice === ['reason' => 'withdrawn', 'source' => 'checkout'] && $suppressRow($bw) === ['reason' => 'bounced', 'source' => 'resend_webhook'],
+    json_encode([$withdrawnTwice, $suppressRow($bw)]));
 rv_env('REVIEW_REQUEST_COUNTRIES', '');
 
 /* (c) the short bottles at 10 days; (d) refunded or already reviewed; (e) shipped without a delivery date; (g) old */

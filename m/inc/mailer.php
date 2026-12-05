@@ -14,6 +14,7 @@ require_once __DIR__.'/lib.php';
 require_once __DIR__.'/email_flows.php';
 require_once __DIR__.'/email_data.php';
 require_once __DIR__.'/email_ui.php';
+require_once __DIR__.'/journeys.php';
 
 function app_url(){
   return canonical_base_url();
@@ -1079,39 +1080,8 @@ function lifecycle_generate(&$log){
   }
   $log[] = 'replenishment queued: '.$replenishment;
 
-  $winback = 0;
-  $query = mysqli_query($l, "SELECT c.email,c.first_name,c.last_order_ref
-    FROM m_crm_contacts c
-    WHERE c.paid_order_count>0
-      AND c.last_paid_at BETWEEN NOW()-INTERVAL 180 DAY AND NOW()-INTERVAL 90 DAY
-      AND c.consent_status='granted' AND c.suppressed=0
-    ORDER BY c.last_paid_at ASC LIMIT 25");
-  if ($query) while ($contact = mysqli_fetch_assoc($query)) {
-    if (queue_winback($contact['email'], $contact['first_name'], (string)$contact['last_order_ref'])) $winback++;
-  }
-  $log[] = 'win-back queued: '.$winback;
-
-  /* Quiz follow-up: a day after the quiz, opted in, no order since. Marked followed up whether or not a
-     message could be queued, so nobody is scanned twice. */
-  $quizFollow = 0;
-  @include_once __DIR__.'/quiz_engine.php';
-  if (function_exists('quiz_followup_due')) foreach (quiz_followup_due($l, 50) as $row) {
-    if (queue_quiz_followup($row)) $quizFollow++;
-    quiz_mark_followed($l, (int)$row['id']);
-  }
-  $log[] = 'quiz follow-up queued: '.$quizFollow;
-
-  /* Birthdays: customers who gave a date of birth in their account. mail_enqueue() sends only to
-     people with marketing consent when the birthday program is approved; the year in the key
-     means one note a year. The date is stored as text, so it is matched on month and day. */
-  $birthdays = 0;
-  $query = mysqli_query($l, "SELECT email,first_name FROM guest_registration
-    WHERE dob IS NOT NULL AND dob<>'' AND email<>'' AND DATE_FORMAT(STR_TO_DATE(dob,'%Y-%m-%d'),'%m-%d')=DATE_FORMAT(CURDATE(),'%m-%d')
-    ORDER BY id LIMIT 200");
-  if ($query) while ($customer = mysqli_fetch_assoc($query)) {
-    if (queue_birthday($customer['email'], $customer['first_name'], '', date('Y'))) $birthdays++;
-  }
-  $log[] = 'birthdays queued: '.$birthdays;
+  /* win-back, the quiz follow-up and birthdays are email series now: m/cron.d/52-email-journeys.php (m/inc/journeys.php) */
+  $log[] = 'win-back, quiz follow-up and birthday emails: see the email journeys job';
 }
 
 /* After a send fails: ['queued', minutes to wait] or ['failed', 0]. $attempts counts this failure. The waits grow

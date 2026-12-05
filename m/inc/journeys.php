@@ -1,0 +1,431 @@
+<?php
+/*
+ * Email series: the welcome series for people who joined the list and have not bought, the quiz follow-up, win-back
+ * and the yearly "do you still want our emails?" check, with the scans that start them, the birthday note and the
+ * monthly journal (owner, 2026-12-05: nurture the visitors who did not buy, birthdays, everything the top brands send).
+ *
+ * An enrollment (m_lifecycle_enrollments) is one person in one series. program_key names the series, anchor_ref what it
+ * hangs on (a quiz answer id, an order ref, a year; '' for the welcome series), branch how the person joined (the free
+ * guide, the quiz or any other sign-up), context_json what the series was started with, current_step the last step
+ * handled and next_action_at when the next one is due.
+ *
+ * journey_tick() moves each due enrollment forward by at most one email a run. It ends the series when the person
+ * withdrew consent, or bought (for a series that stops on purchase). It skips a step whose program the owner has not
+ * switched on, whose day passed more than its max_delay_days ago, or whose condition says it has nothing to say, and
+ * records why in m_lifecycle_events. Otherwise it queues the step's email under the dedupe key journey:<id>:<flow>, so
+ * a second run never sends twice, scheduled for the step's morning in the reader's own time zone.
+ *
+ * Every step is a flow in the registry (m/inc/email_flows.php). Its builder (default journey_build_<flow>) writes the
+ * email from the step context and returns ['subject', 'html', 'check_ref'] or null; its condition (optional) is a
+ * function of the same context that says whether the step applies. A step the registry does not list, with a function
+ * journey_action_<flow>, is an action rather than an email (sunset_close). journey_after_<flow> runs after a step's
+ * email is queued.
+ */
+
+/* The series, their branches and steps: [flow, day]. Day 0 is the moment of enrollment; any other day is that many
+   days later, at the morning send hour in the reader's zone. */
+function journey_definitions(): array
+{
+    return [
+        'brand_welcome' => [
+            'version' => 'v1', 'label' => 'Welcome series', 'anchor' => 'none', 'exit_on_purchase' => true,
+            'branches' => [
+                'generic' => [['welcome', 0], ['welcome_find', 2], ['welcome_science', 5], ['welcome_howto', 9], ['welcome_proof', 14], ['welcome_lastcall', 18]],
+                'squeeze' => [['free_guide', 0], ['welcome_find', 3], ['welcome_howto', 9], ['welcome_proof', 14], ['welcome_lastcall', 18]],
+                'quiz' => [['welcome', 0], ['welcome_science', 5], ['welcome_howto', 9], ['welcome_proof', 14], ['welcome_lastcall', 18]],
+            ],
+        ],
+        'quiz_followup' => [
+            'version' => 'v1', 'label' => 'Quiz follow-up', 'anchor' => 'the quiz answer id; days count from when the quiz was taken', 'exit_on_purchase' => true,
+            'branches' => ['default' => [['quiz_followup', 1], ['quiz_objection', 4]]],
+        ],
+        'winback' => [
+            'version' => 'v1', 'label' => 'Win-back', 'anchor' => 'the ref of the last paid order', 'exit_on_purchase' => true,
+            'branches' => ['default' => [['winback', 0], ['winback2', 30]]],
+        ],
+        'sunset' => [
+            'version' => 'v1', 'label' => 'Do you still want our emails?', 'anchor' => 'sunset:<year>', 'exit_on_purchase' => false,
+            'branches' => ['default' => [['sunset_ask', 0], ['sunset_close', 14]]],
+        ],
+    ];
+}
+
+/* The context an enrollment was started with. */
+function journey_enrollment_context(array $enrollment): array
+{
+    if (isset($enrollment['context']) && is_array($enrollment['context'])) return $enrollment['context'];
+    $context = json_decode((string)($enrollment['context_json'] ?? ''), true);
+    return is_array($context) ? $context : [];
+}
+
+/* The reader's country: their contact record (kept current from their orders), else the country the series was started
+   with, else '' (unknown: the Settings default zone, no prices). */
+function journey_country(array $enrollment): string
+{
+    $cc = email_contact_country((string)($enrollment['email'] ?? ''));
+    if ($cc !== '') return $cc;
+    $saved = strtoupper(trim((string)(journey_enrollment_context($enrollment)['country'] ?? '')));
+    return preg_match('/^[A-Z]{2}$/', $saved) ? $saved : '';
+}
+
+/* When a step of this enrollment is due, in the database's zone: day 0 is the moment of enrollment; day N is the
+   morning send hour (Admin > Emails > Settings) N days after the enrollment date, in the reader's zone. */
+function journey_due_at(array $enrollment, int $dayOffset): DateTimeImmutable
+{
+    $start = email_moment((string)($enrollment['enrolled_at'] ?? '')) ?? email_now();
+    if ($dayOffset <= 0) return $start->setTimezone(email_db_zone());
+    try { $zone = new DateTimeZone(email_country_zone(journey_country($enrollment))); } catch (Throwable $e) { $zone = new DateTimeZone('America/Chicago'); }
+    $sendHour = (int)(email_quiet_hours()[2] ?? 9);
+    return $start->setTimezone($zone)->setTime(0, 0)->modify('+'.$dayOffset.' days')->setTime($sendHour, 0)->setTimezone(email_db_zone());
+}
+
+/* A database time string for a moment. */
+function journey_db_time(DateTimeImmutable $moment): string
+{
+    return $moment->setTimezone(email_db_zone())->format('Y-m-d H:i:s');
+}
+
+/* Starts a series for a person. $sentStep is a step already sent outside the tick (the day-0 welcome), so the series
+   continues after it. Every series is marketing: no consent, no enrollment. Returns true when a new enrollment was
+   written (false when this person is already in this series with this anchor). */
+function journey_enroll(string $email, string $journey, string $anchor, string $branch, array $context, ?DateTimeImmutable $start = null, string $sentStep = ''): bool
+{
+    $db = mailer_db();
+    $email = email_normalize($email);
+    $def = journey_definitions()[$journey] ?? null;
+    if (!$db || $email === '' || !$def || !consent_ok($email)) return false;
+    if (!isset($def['branches'][$branch])) $branch = (string)array_key_first($def['branches']);
+    $steps = $def['branches'][$branch];
+    $anchor = substr($anchor, 0, 80);
+    $enrolledAt = journey_db_time($start ?? email_now());
+    $position = -1;
+    foreach ($steps as $i => $step) if ($sentStep !== '' && $step[0] === $sentStep) $position = $i;
+    $current = $position >= 0 ? (string)$steps[$position][0] : '';
+    $next = $steps[$position + 1] ?? null;
+    $status = $next ? 'active' : 'completed';
+    $row = ['email' => $email, 'enrolled_at' => $enrolledAt, 'context' => $context];
+    $nextAt = $next ? journey_db_time(journey_due_at($row, (int)$next[1])) : null;
+    $json = json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($json === false) $json = '{}';
+    $version = (string)$def['version'];
+    $stmt = $db->prepare("INSERT IGNORE INTO m_lifecycle_enrollments
+        (email,program_key,program_version,anchor_ref,branch,context_json,current_step,status,enrolled_at,next_action_at,completed_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,IF(?='completed',NOW(),NULL))");
+    if (!$stmt) return false;
+    $stmt->bind_param('sssssssssss', $email, $journey, $version, $anchor, $branch, $json, $current, $status, $enrolledAt, $nextAt, $status);
+    if (!$stmt->execute() || $stmt->affected_rows !== 1) return false;
+    lifecycle_event($email, $journey, $version, $current, 'enrolled', 'journey-enroll:'.hash('sha256', $email.'|'.$journey.'|'.$version.'|'.$anchor), substr($branch, 0, 80));
+    return true;
+}
+
+/* Ends every running enrollment of this person in this series ('purchased', 'no_consent', 'replaced', ...). */
+function journey_exit(string $email, string $journey, string $reason): void
+{
+    $db = mailer_db();
+    $email = email_normalize($email);
+    if (!$db || $email === '') return;
+    $reason = substr($reason, 0, 40);
+    $find = $db->prepare("SELECT * FROM m_lifecycle_enrollments WHERE email=? AND program_key=? AND status='active'");
+    if (!$find) return;
+    $find->bind_param('ss', $email, $journey);
+    if (!$find->execute()) return;
+    $result = $find->get_result();
+    while ($row = $result->fetch_assoc()) journey_close($db, $row, 'exited', $reason);
+}
+
+/* Closes one enrollment ('completed' or 'exited') with its reason, and records it. */
+function journey_close(mysqli $db, array $row, string $status, string $reason): void
+{
+    $status = $status === 'completed' ? 'completed' : 'exited';
+    $reason = substr($reason, 0, 40);
+    $id = (int)$row['id'];
+    $stmt = $db->prepare("UPDATE m_lifecycle_enrollments SET status=?, exit_reason=?, next_action_at=NULL, completed_at=NOW() WHERE id=? AND status='active'");
+    if (!$stmt) return;
+    $stmt->bind_param('ssi', $status, $reason, $id);
+    if ($stmt->execute() && $stmt->affected_rows === 1 && $status === 'exited') {
+        lifecycle_event((string)$row['email'], (string)$row['program_key'], (string)$row['program_version'], (string)$row['current_step'], 'exited', 'journey:'.$id.':exit', $reason);
+    }
+}
+
+/* Has this address paid for an order at or after this database time? */
+function journey_paid_since(string $email, string $since): bool
+{
+    $db = mailer_db();
+    $email = strtolower(trim($email));
+    if (!$db || $email === '' || $since === '') return false;
+    $stmt = $db->prepare("SELECT 1 FROM m_orders WHERE LOWER(email)=? AND payment_status IN ('captured','partially_refunded') AND amount_captured>0
+        AND COALESCE(paid_at,created_at)>=? LIMIT 1");
+    if (!$stmt) return false;
+    $stmt->bind_param('ss', $email, $since);
+    if (!$stmt->execute()) return false;
+    return (bool)$stmt->get_result()->fetch_row();
+}
+
+/* The contact record of an address ([] when there is none). */
+function journey_contact(string $email): array
+{
+    $db = mailer_db();
+    $email = email_normalize($email);
+    if (!$db || $email === '') return [];
+    $stmt = $db->prepare('SELECT * FROM m_crm_contacts WHERE email=? LIMIT 1');
+    if (!$stmt) return [];
+    $stmt->bind_param('s', $email);
+    if (!$stmt->execute()) return [];
+    return $stmt->get_result()->fetch_assoc() ?: [];
+}
+
+/* Is a message with this dedupe key already in the queue? */
+function journey_dedupe_exists(string $dedupe): bool
+{
+    $db = mailer_db();
+    if (!$db || $dedupe === '') return false;
+    $stmt = $db->prepare('SELECT 1 FROM m_email_queue WHERE dedupe_key=? LIMIT 1');
+    if (!$stmt) return false;
+    $stmt->bind_param('s', $dedupe);
+    if (!$stmt->execute()) return false;
+    return (bool)$stmt->get_result()->fetch_row();
+}
+
+/* What a builder, a condition or an action is given: the reader (email, first name, country, currency, zone), the
+   enrollment row and its context, the flow and the moment the step was due. */
+function journey_step_context(array $row, string $flow, DateTimeImmutable $due, array $context = []): array
+{
+    $email = (string)$row['email'];
+    $context = $context ?: journey_enrollment_context($row);
+    $country = journey_country(['email' => $email, 'context' => $context]);
+    $contact = journey_contact($email);
+    $currency = '';
+    $countryRow = ($country !== '' && function_exists('country_get')) ? country_get($country) : null;
+    if ($countryRow) $currency = strtoupper((string)($countryRow['currency'] ?? ''));
+    if ($currency === '') $currency = strtoupper(trim((string)($contact['currency'] ?? '')));
+    if (!preg_match('/^[A-Z]{3}$/', $currency)) $currency = 'USD';
+    return [
+        'email' => $email,
+        'name' => email_first_name((string)($contact['first_name'] ?? '')),
+        'country' => $country,
+        'currency' => $currency,
+        'zone' => email_country_zone($country),
+        'contact' => $contact,
+        'row' => $row,
+        'context' => $context,
+        'branch' => (string)($row['branch'] ?? ''),
+        'flow' => $flow,
+        'due' => $due,
+    ];
+}
+
+/* Runs one due step. Returns 'sent' (queued), 'skipped' (with the reason recorded) or 'action'. */
+function journey_run_step(array $row, array $def, string $flow, DateTimeImmutable $due, DateTimeImmutable $now, array $context): string
+{
+    $email = (string)$row['email'];
+    $id = (int)$row['id'];
+    $entry = email_flow($flow);
+    $event = static function (string $type, string $detail) use ($row, $entry, $flow, $id, $email): void {
+        lifecycle_event($email, (string)($entry['program'] ?? $row['program_key']), (string)($entry['version'] ?? $row['program_version']), $flow, $type,
+            'journey:'.$id.':'.$flow.':'.$type, $detail);
+    };
+    $ctx = journey_step_context($row, $flow, $due, $context);
+    if (!$entry) {
+        $action = 'journey_action_'.$flow;
+        if (!function_exists($action)) { $event('skipped', 'no such step'); return 'skipped'; }
+        $action($ctx);
+        $event('action', '');
+        return 'action';
+    }
+    if (!empty($entry['retired'])) { $event('skipped', 'retired'); return 'skipped'; }
+    if (!empty($entry['needs_approval']) && !marketing_program_approved((string)$entry['program'], (string)$entry['version'])) { $event('skipped', 'program off'); return 'skipped'; }
+    $maxDelay = (int)$entry['max_delay_days'];
+    if ($maxDelay > 0 && $due->modify('+'.$maxDelay.' days') < $now) { $event('skipped', 'late'); return 'skipped'; }
+    $condition = (string)($entry['condition'] ?? '');
+    if ($condition !== '' && (!function_exists($condition) || !$condition($ctx))) { $event('skipped', 'condition'); return 'skipped'; }
+    $builder = (string)($entry['builder'] ?? '');
+    if ($builder === '') $builder = 'journey_build_'.$flow;
+    $built = function_exists($builder) ? $builder($ctx) : null;
+    if (!is_array($built) || trim((string)($built['subject'] ?? '')) === '' || trim((string)($built['html'] ?? '')) === '') { $event('skipped', 'nothing to send'); return 'skipped'; }
+    $checks = array_values(array_filter([!empty($def['exit_on_purchase']) ? 'nobuy' : '', trim((string)($built['check_ref'] ?? ''))]));
+    $opts = [
+        'scheduled_at' => email_next_send_at((string)$ctx['country'], $due < $now ? $now : $due, (string)$entry['window'] === 'instant'),
+        'country' => (string)$ctx['country'],
+        'priority' => (int)$entry['priority'],
+        'check_ref' => implode('|', $checks),
+    ];
+    if ($maxDelay > 0) $opts['expires_at'] = $due->modify('+'.$maxDelay.' days');
+    $dedupe = 'journey:'.$id.':'.$flow;
+    $queued = mail_enqueue($email, (string)$ctx['name'], $flow, (string)$built['subject'], (string)$built['html'], $dedupe, 0, $opts);
+    if (!$queued && !journey_dedupe_exists($dedupe)) { $event('skipped', 'not queued'); return 'skipped'; }
+    $after = 'journey_after_'.$flow;
+    if (function_exists($after)) $after($ctx);
+    return 'sent';
+}
+
+/* Moves one due enrollment forward. Returns [sent, skipped, exited]. */
+function journey_advance(mysqli $db, array $row, DateTimeImmutable $now): array
+{
+    $def = journey_definitions()[(string)$row['program_key']] ?? null;
+    if (!$def) return [0, 0, 0];
+    $email = (string)$row['email'];
+    if (!consent_ok($email)) { journey_close($db, $row, 'exited', 'no_consent'); return [0, 0, 1]; }
+    if (!empty($def['exit_on_purchase']) && journey_paid_since($email, (string)$row['enrolled_at'])) { journey_close($db, $row, 'exited', 'purchased'); return [0, 0, 1]; }
+    $branch = isset($def['branches'][(string)$row['branch']]) ? (string)$row['branch'] : (string)array_key_first($def['branches']);
+    $steps = $def['branches'][$branch];
+    $was = (string)$row['current_step'];
+    $position = -1;
+    if ($was !== '') {
+        foreach ($steps as $i => $step) if ($step[0] === $was) $position = $i;
+        if ($position < 0) { journey_close($db, $row, 'exited', 'unknown step'); return [0, 0, 1]; }
+    }
+    $context = journey_enrollment_context($row);
+    $sent = 0; $skipped = 0; $nextAt = null;
+    while (isset($steps[$position + 1])) {
+        [$flow, $offset] = $steps[$position + 1];
+        $due = journey_due_at(['email' => $email, 'enrolled_at' => $row['enrolled_at'], 'context' => $context], (int)$offset);
+        /* one email a run: a step already due after a send waits for the next run */
+        if ($due > $now || $sent > 0) { $nextAt = $due; break; }
+        $position++;
+        $result = journey_run_step($row, $def, (string)$flow, $due, $now, $context);
+        if ($result === 'sent') $sent++;
+        elseif ($result === 'skipped') $skipped++;
+    }
+    $current = $position >= 0 ? (string)$steps[$position][0] : '';
+    $done = !isset($steps[$position + 1]);
+    $status = $done ? 'completed' : 'active';
+    $next = $done || $nextAt === null ? null : journey_db_time($nextAt);
+    $id = (int)$row['id'];
+    $stmt = $db->prepare("UPDATE m_lifecycle_enrollments SET current_step=?, status=?, next_action_at=?, completed_at=IF(?='completed',NOW(),completed_at)
+        WHERE id=? AND status='active' AND current_step=?");
+    if ($stmt) {
+        $stmt->bind_param('ssssis', $current, $status, $next, $status, $id, $was);
+        $stmt->execute();
+    }
+    return [$sent, $skipped, 0];
+}
+
+/* Moves every due enrollment forward (at most $limit a run) and logs "journeys: <n> sent, <n> skipped, <n> exited". */
+function journey_tick(mysqli $db, array &$log, int $limit = 200): void
+{
+    $keys = implode(',', array_map(static fn($k) => "'".$db->real_escape_string((string)$k)."'", array_keys(journey_definitions())));
+    $res = $db->query("SELECT * FROM m_lifecycle_enrollments WHERE status='active' AND next_action_at IS NOT NULL AND next_action_at<=NOW()
+        AND program_key IN ({$keys}) ORDER BY next_action_at, id LIMIT ".max(1, min(2000, $limit)));
+    if (!$res) { $log[] = 'journeys: the enrollments could not be read'; return; }
+    $now = email_now();
+    $sent = 0; $skipped = 0; $exited = 0;
+    while ($row = $res->fetch_assoc()) {
+        [$s, $k, $e] = journey_advance($db, $row, $now);
+        $sent += $s; $skipped += $k; $exited += $e;
+    }
+    $log[] = 'journeys: '.$sent.' sent, '.$skipped.' skipped, '.$exited.' exited';
+}
+
+/* The scheduled run (m/cron.d/52-email-journeys.php): each scan starts the series and yearly emails that are due, then
+   the tick moves every running series forward. A scan is a function journey_scan_<name>(mysqli, array &$log). */
+function journeys_scan(mysqli $db, array &$log): void
+{
+    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset'] as $scan) {
+        $fn = 'journey_scan_'.$scan;
+        if (function_exists($fn)) $fn($db, $log);
+    }
+    journey_tick($db, $log);
+}
+
+/* ---------- win-back ---------- */
+
+/* What a last order tells the win-back emails: its paid date, the item to name (the dearest line that is not a
+   short-program bottle, and its product id), and when that supply ran out: five days of delivery plus the label's
+   servings times the quantity (one serving a day); paid + 12 days for an order of short-program bottles only; paid + 35
+   days when the order has no lines on record. null when the order is not a paid one. */
+function journey_winback_order(mysqli $db, string $ref): ?array
+{
+    $ref = strtoupper(trim($ref));
+    if ($ref === '') return null;
+    $stmt = $db->prepare("SELECT id, COALESCE(paid_at,created_at) paid FROM m_orders WHERE ref=? AND payment_status IN ('captured','partially_refunded') AND amount_captured>0 LIMIT 1");
+    if (!$stmt) return null;
+    $stmt->bind_param('s', $ref);
+    if (!$stmt->execute()) return null;
+    $order = $stmt->get_result()->fetch_assoc();
+    $paid = $order ? email_moment((string)$order['paid']) : null;
+    if (!$order || !$paid) return null;
+    $out = ['ref' => $ref, 'paid_at' => journey_db_time($paid), 'product' => '', 'pid' => 0, 'program_only' => false, 'lines' => 0, 'supply_end' => ''];
+    $lines = $db->query('SELECT oi.name line_name, oi.qty line_qty, oi.product_id line_pid, p.* FROM m_order_items oi LEFT JOIN eshop_products p ON p.product_id=oi.product_id
+        WHERE oi.order_id='.(int)$order['id'].' ORDER BY oi.price DESC, oi.id');
+    $days = 0;
+    $programs = 0;
+    while ($lines && ($line = $lines->fetch_assoc())) {
+        $out['lines']++;
+        if ((string)($line['product_name'] ?? '') === '') $line['product_name'] = (string)$line['line_name'];
+        if (function_exists('product_program') && product_program($line)) { $programs++; continue; }
+        if ($out['product'] !== '') continue;
+        $out['product'] = trim((string)$line['product_name']);
+        $out['pid'] = (int)$line['line_pid'];
+        $days = email_supply_days($line, max(1, (int)$line['line_qty']));
+    }
+    if ($out['product'] !== '') $end = $paid->modify('+'.(5 + $days).' days');
+    elseif ($programs > 0) { $out['program_only'] = true; $end = $paid->modify('+12 days'); }
+    else $end = $paid->modify('+35 days');
+    $out['supply_end'] = journey_db_time($end);
+    return $out;
+}
+
+/* Starts win-back for customers whose last paid order was 90 days to two years ago: once per last order, on the later of
+   90 days after it and 30 days after its supply ran out, and only within 30 days of that day (so switching it on never
+   writes to someone who lapsed long ago). Never to an active Smartship customer, or to anyone who did not answer the
+   yearly list check. A customer who got the older single win-back email for this order goes straight to the second. */
+function journey_scan_winback(mysqli $db, array &$log): void
+{
+    if (!marketing_program_approved('winback', 'v1')) { $log[] = 'win-back: program off'; return; }
+    if (function_exists('crm_refresh_purchase_summaries')) crm_refresh_purchase_summaries();
+    $res = $db->query("SELECT c.email, c.last_order_ref, c.last_paid_at, c.country_code FROM m_crm_contacts c
+        WHERE c.paid_order_count>0 AND c.last_paid_at BETWEEN NOW()-INTERVAL 730 DAY AND NOW()-INTERVAL 90 DAY
+          AND c.consent_status='granted' AND c.suppressed=0 AND c.sunset_status<>'sunset' AND c.last_order_ref<>''
+          AND NOT EXISTS (SELECT 1 FROM m_lifecycle_enrollments e WHERE e.email=c.email AND e.program_key='winback' AND e.anchor_ref=c.last_order_ref)
+        ORDER BY c.last_paid_at DESC LIMIT 500");
+    if (!$res) { $log[] = 'win-back: contacts could not be read'; return; }
+    $now = email_now();
+    $active = $db->prepare("SELECT 1 FROM m_subscriptions WHERE LOWER(email)=? AND status='active' LIMIT 1");
+    $old = $db->prepare("SELECT sent_at FROM m_email_queue WHERE dedupe_key=? AND status='sent' LIMIT 1");
+    $enrolled = 0;
+    while (($contact = $res->fetch_assoc()) && $enrolled < 100) {
+        $email = (string)$contact['email'];
+        if (!consent_ok($email)) continue;
+        if ($active) {
+            $active->bind_param('s', $email);
+            if ($active->execute() && $active->get_result()->fetch_row()) continue;
+        }
+        $order = journey_winback_order($db, (string)$contact['last_order_ref']);
+        if (!$order) continue;
+        $context = ['country' => (string)$contact['country_code']] + $order;
+        $start = null; $sentStep = '';
+        $legacy = 'winback-v1:'.strtolower($email).':'.$order['ref'];
+        if ($old) {
+            $old->bind_param('s', $legacy);
+            $sentAt = ($old->execute() && ($r = $old->get_result()->fetch_row())) ? email_moment((string)$r[0]) : null;
+            if ($sentAt) { $start = $sentAt; $sentStep = 'winback'; }
+        }
+        if ($start === null) {
+            $paid = email_moment($order['paid_at']);
+            $end = email_moment($order['supply_end']);
+            if (!$paid || !$end) continue;
+            $due = max($paid->modify('+90 days'), $end->modify('+30 days'));
+            if ($due > $now || $due < $now->modify('-30 days')) continue;
+        }
+        if (journey_enroll($email, 'winback', $order['ref'], 'default', $context, $start, $sentStep)) $enrolled++;
+    }
+    $log[] = 'win-back: '.$enrolled.' started';
+}
+
+/* The old welcome emails 2 and 3 still waiting give way to the new series (the same three steps migration 091 ran, for
+   rows queued by a deploy that ran the old code after the migration). Returns how many waiting rows were replaced. */
+function journeys_supersede_legacy_welcome(mysqli $db): int
+{
+    $db->query("INSERT IGNORE INTO m_lifecycle_enrollments
+            (email,program_key,program_version,anchor_ref,branch,current_step,status,enrolled_at,next_action_at)
+        SELECT to_email,'brand_welcome','v1','','generic','welcome','active',MIN(created_at),GREATEST(NOW(),MIN(created_at)+INTERVAL 2 DAY)
+        FROM m_email_queue
+        WHERE flow IN ('welcome2','welcome3') AND status='queued'
+        GROUP BY to_email");
+    $db->query("UPDATE m_email_queue SET status='superseded', error='replaced by the new welcome series'
+        WHERE flow IN ('welcome2','welcome3') AND status='queued'");
+    $replaced = max(0, (int)$db->affected_rows);
+    $db->query("UPDATE m_lifecycle_enrollments SET status='completed', exit_reason='replaced'
+        WHERE program_key='brand_welcome' AND anchor_ref<>'' AND status='active'");
+    return $replaced;
+}

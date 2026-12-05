@@ -30,6 +30,9 @@
  *   retired         replaced by a newer email; kept so old queue rows still read
  *   added           the build group that added it (G1 to G4)
  *   sample          function name returning [subject, html] for the Admin preview ('' until Group 4 adds it)
+ *   builder         for a step of an email series (m/inc/journeys.php): the function that writes it from the step
+ *                   context and returns ['subject', 'html', 'check_ref'] or null ('' means journey_build_<flow>)
+ *   condition       for a step of an email series: a function of the step context; false skips the step
  */
 
 /* The fields every entry has, with their defaults. */
@@ -40,6 +43,7 @@ function email_flow_defaults(): array
         'audience' => '', 'countries' => 'all', 'trigger' => '', 'timing' => 'At once', 'priority' => 0, 'window' => 'instant',
         'cap_exempt' => false, 'max_delay_days' => 0, 'notice' => '', 'needs_approval' => false, 'gate' => '', 'flags' => [],
         'scan' => false, 'code_required' => false, 'owner_branch' => '', 'retired' => false, 'added' => 'G1', 'sample' => '',
+        'builder' => '', 'condition' => '',
     ];
 }
 

@@ -565,6 +565,76 @@ function journey_scan_winback(mysqli $db, array &$log): void
     $log[] = 'win-back: '.$enrolled.' started';
 }
 
+/* ---------- the monthly journal ---------- */
+
+/* The posts of an issue: published, newer than the last issue (the last 35 days when there has been none), newest
+   first, at most three. On a second run the same day the issue keeps the posts it started with. */
+function journal_issue_posts(mysqli $db, string $today): array
+{
+    $last = trim((string)email_setting('journal_last_issue', ''));
+    $cols = 'id,slug,title,summary,published_at';
+    if ($last === $today) {
+        $ids = array_values(array_filter(array_map('intval', (array)email_setting('journal_issue_posts', [])), static fn($id) => $id > 0));
+        if (!$ids) return [];
+        $res = $db->query("SELECT {$cols} FROM m_content_news WHERE id IN (".implode(',', $ids).") AND status='published' ORDER BY published_at DESC, id DESC LIMIT 3");
+        return $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
+    }
+    $since = preg_match('/^\d{4}-\d{2}-\d{2}$/', $last) ? $last.' 00:00:00' : email_now()->modify('-35 days')->format('Y-m-d H:i:s');
+    $stmt = $db->prepare("SELECT {$cols} FROM m_content_news WHERE status='published' AND published_at IS NOT NULL AND published_at<=NOW() AND published_at>?
+        ORDER BY published_at DESC, id DESC LIMIT 3");
+    if (!$stmt) return [];
+    $stmt->bind_param('s', $since);
+    if (!$stmt->execute()) return [];
+    return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}
+
+/* The Upward Journal goes out on the first Tuesday of each month (Central time) when there are new posts since the
+   last issue: to every subscriber, at 10:00 in their own time, dropped if it cannot go within three days. At most 2,000
+   are queued a run; the rest follow on the next runs of the same day (the dedupe key journal:<year-month>:<email> sends
+   each person one issue a month). $today is for tests. */
+function journey_scan_journal(mysqli $db, array &$log, ?DateTimeImmutable $today = null): void
+{
+    if (!marketing_program_approved('journal', 'v1')) { $log[] = 'journal: program off'; return; }
+    $day = ($today ?? new DateTimeImmutable('now', new DateTimeZone('America/Chicago')))->setTimezone(new DateTimeZone('America/Chicago'));
+    if ((int)$day->format('N') !== 2 || (int)$day->format('j') > 7) { $log[] = 'journal: not an issue day'; return; }
+    $date = $day->format('Y-m-d');
+    $posts = journal_issue_posts($db, $date);
+    if (!$posts) { $log[] = 'journal: no new posts'; return; }
+    if ((string)email_setting('journal_last_issue', '') !== $date && function_exists('setting_save')) {
+        try {
+            setting_save($db, 'email.journal_last_issue', $date, 'scheduler', 'journal issue');
+            setting_save($db, 'email.journal_issue_posts', array_map(static fn($p) => (int)$p['id'], $posts), 'scheduler', 'journal issue');
+        } catch (Throwable $e) {
+            $log[] = 'journal: the issue date could not be saved';
+            return;
+        }
+    }
+    $month = $day->format('Y-m');
+    $prefix = 'journal:'.$month.':';
+    $stmt = $db->prepare("SELECT c.email, c.first_name, c.country_code FROM m_crm_contacts c
+        WHERE c.consent_status='granted' AND c.suppressed=0 AND c.sunset_status<>'sunset'
+          AND NOT EXISTS (SELECT 1 FROM m_email_queue q WHERE q.dedupe_key=CONCAT(?, c.email))
+        ORDER BY c.email LIMIT 2500");
+    if (!$stmt) { $log[] = 'journal: subscribers could not be read'; return; }
+    $stmt->bind_param('s', $prefix);
+    if (!$stmt->execute()) { $log[] = 'journal: subscribers could not be read'; return; }
+    $res = $stmt->get_result();
+    $now = email_now();
+    $queued = 0;
+    while (($contact = $res->fetch_assoc()) && $queued < 2000) {
+        $email = (string)$contact['email'];
+        $cc = strtoupper((string)$contact['country_code']);
+        $tpl = email_tpl_journal($posts, (string)$contact['first_name'], $day);
+        if (!$tpl) break;
+        try { $zone = new DateTimeZone(email_country_zone($cc)); } catch (Throwable $e) { $zone = new DateTimeZone('America/Chicago'); }
+        $at = (new DateTimeImmutable($date.' 10:00:00', $zone));
+        if ($at < $now) $at = email_next_send_at($cc, $now);
+        if (mail_enqueue($email, email_first_name((string)$contact['first_name']), 'journal', $tpl[0], $tpl[1], $prefix.$email, 0,
+            ['scheduled_at' => $at, 'expires_at' => $at->modify('+3 days'), 'country' => $cc, 'priority' => (int)(email_flow('journal')['priority'] ?? 7)])) $queued++;
+    }
+    $log[] = 'journal: '.$queued.' queued for '.$day->format('F Y');
+}
+
 /* The old welcome emails 2 and 3 still waiting give way to the new series (the same three steps migration 091 ran, for
    rows queued by a deploy that ran the old code after the migration). Returns how many waiting rows were replaced. */
 function journeys_supersede_legacy_welcome(mysqli $db): int

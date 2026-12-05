@@ -150,6 +150,8 @@ function email_flows(): array
             $closeGap + ['priority' => 2, 'max_delay_days' => 7, 'scan' => true]),
         'birthday' => $mk('Birthday', 'birthday', 'birthday', 'note_1', 'Subscribers who gave a birthday', 'Their birthday (lifecycle scan)', 'On the day, in the morning',
             ['priority' => 3, 'cap_exempt' => true, 'max_delay_days' => 1, 'scan' => true]),
+        'journal' => $mk('The Upward Journal (monthly)', 'campaign', 'journal', 'issue', 'Subscribers', 'New journal posts since the last issue (email series job)', 'The first Tuesday of each month, 10:00 in the reader\'s time',
+            ['priority' => 7, 'max_delay_days' => 3, 'scan' => true, 'added' => 'G2']),
         'broadcast' => $mk('Broadcast', 'campaign', 'broadcast', 'one_off', 'The audience the sender picks', 'Sent from Admin > Broadcast', 'When it is sent, in each person\'s morning or day',
             ['priority' => 6, 'max_delay_days' => 2, 'flags' => ['BROADCASTS_ENABLED']]),
 

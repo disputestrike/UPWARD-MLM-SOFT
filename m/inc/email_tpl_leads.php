@@ -373,3 +373,36 @@ function email_tpl_quiz_objection(array $row, array $rec, string $country = '', 
     ]);
     return ['A straight answer about '.$p['name'], $html, ''];
 }
+
+/* ---------- the monthly journal ---------- */
+
+/* The Upward Journal: the newest posts since the last issue (at most three), each with its title, a short summary and a
+   link. $posts are published m_content_news rows (slug, title, summary), newest first; $issue is the issue date. */
+function email_tpl_journal(array $posts, string $name, DateTimeImmutable $issue): ?array
+{
+    $posts = array_slice(array_values(array_filter($posts, static fn($p) => is_array($p) && trim((string)($p['title'] ?? '')) !== '' && trim((string)($p['slug'] ?? '')) !== '')), 0, 3);
+    if (!$posts) return null;
+    $titles = array_map(static fn($p) => eu_no_dashes(trim((string)$p['title'])), $posts);
+    $blocks = [];
+    foreach ($posts as $i => $post) {
+        $url = '/m/blog.php?post='.rawurlencode((string)$post['slug']);
+        $summary = trim((string)preg_replace('/\s+/u', ' ', strip_tags((string)($post['summary'] ?? ''))));
+        if (mb_strlen($summary) > 160) {
+            $cut = mb_substr($summary, 0, 160);
+            $space = mb_strrpos($cut, ' ');
+            $summary = rtrim(mb_substr($cut, 0, $space !== false ? $space : 160), ' ,.;:').'...';
+        }
+        $blocks[] = eui_p('<b>'.eui_link($titles[$i], $url).'</b>'.($summary !== '' ? '<br>'.esc($summary) : '').'<br>'.eui_link('Read it', $url));
+    }
+    $also = array_slice($titles, 1);
+    $html = email_render([
+        'heading' => 'New this month',
+        'eyebrow' => 'The Upward Journal · '.$issue->format('F Y'),
+        'preheader' => $also ? 'Also this month: '.email_lead_join($also).'.' : 'New from the Upward journal.',
+        'greeting' => email_first_name($name),
+        'blocks' => $blocks,
+        'cta' => ['label' => 'Read the journal', 'url' => '/m/blog.php'],
+        'signoff' => true,
+    ]);
+    return [$titles[0], $html, ''];
+}

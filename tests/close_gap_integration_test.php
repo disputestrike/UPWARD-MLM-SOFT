@@ -62,6 +62,18 @@ declare(strict_types=1);
  *        Google makes no account and says why; (i) a turned-off login stays off; (j) the callback is rate limited;
  *   (k)  every sign-in and refusal is in the audit log, without a secret, code or token; the launch checklist row is optional.
  *
+ * pdp first screen (fixture prefix gappd-, products 931501-931511): the product page's first screen, rendered in its own PHP
+ * process (gap_rb_page) for a visitor, a returning buyer and a Brand Partner:
+ *   (a)  every bottle opens with its outcome headline and three label benefits, each with its dagger, above the price;
+ *        the pitch moves under the button to open the Benefits block;
+ *   (b)  one welcome offer by the price and Mix & save stated once under the supply ladder; the header leaves its pill
+ *        and the trust strip's Mix & save statement off on product pages only;
+ *   (c)  CellifeIQ, MaxDetox (no ladder, the weight line with its condition) and Thrive each show their own lines;
+ *   (d)  a pack says Mix & save is already in its price (with a bottle price only when it splits to the cent), on its
+ *        page, its card and the Packs page, with no struck price;
+ *   (e)  a Brand Partner sees neither the offer nor Mix & save; (f) a shopper with a paid order is not offered the
+ *        first-order code; (g) the home page and the shop keep their header, and the Thrive card reads "60 Tablets".
+ *
  * Paystack and PayPal are stand-ins (tests/fixtures/checkout_gateway_stub.php in the web server and the admin pages, a
  * transport here that replays PayPal's documented replies). Nothing reaches the network.
  */
@@ -1210,6 +1222,166 @@ array_map('unlink', glob($goDir.'/*') ?: []); @rmdir($goDir);
 gap_restore($db);
 gap_check('(cleanup) the google signin rows are gone', (int)gap_scalar($db, "SELECT COUNT(*) FROM m_oauth_identities WHERE subject LIKE 'gapgo-%'") === 0 && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_email_verify WHERE email LIKE 'gapgo-%'") === 0
     && (int)gap_scalar($db, 'SELECT COUNT(*) FROM eshop_products WHERE product_id='.GAP_GO_BOTTLE) === 0);
+
+/* ================================================ pdp first screen ================================================ */
+echo "-- pdp first screen\n";
+require_once __DIR__.'/../m/inc/auth.php';
+require_once __DIR__.'/../m/inc/offers.php';
+const GAP_PD_PRESS = 931501; const GAP_PD_CELL = 931502; const GAP_PD_DETOX = 931503; const GAP_PD_THRIVE = 931504; const GAP_PD_PACK4 = 931510; const GAP_PD_PACK2 = 931511;
+$pdIds = implode(',', [GAP_PD_PRESS, GAP_PD_CELL, GAP_PD_DETOX, GAP_PD_THRIVE, GAP_PD_PACK4, GAP_PD_PACK2]);
+$pdBuyerEmail = 'gappd-buyer@example.test'; $pdBuyerId = 'GAPPDBUYER'; $pdPartnerRef = 'GAPPD-PERSON-PARTNER';
+$pdCleanup = static function () use ($db, $pdIds, $pdBuyerEmail, $pdPartnerRef): void {
+    foreach (["DELETE FROM m_pack_items WHERE pack_product_id IN ({$pdIds}) OR product_id IN ({$pdIds})", "DELETE FROM m_catalog_publications WHERE product_id IN ({$pdIds})", "DELETE FROM eshop_products WHERE product_id IN ({$pdIds})",
+              "DELETE FROM m_orders WHERE ref LIKE 'GAPPD-%'", "DELETE FROM m_account_credentials WHERE person_ref=".gap_q($db, $pdPartnerRef), "DELETE FROM m_people WHERE person_ref=".gap_q($db, $pdPartnerRef)] as $sql) @$db->query($sql);
+    if ((int)gap_scalar($db, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='guest_registration'") > 0) @$db->query('DELETE FROM guest_registration WHERE email='.gap_q($db, $pdBuyerEmail));
+};
+$pdCleanup();
+
+/* ---- fixtures: four bottles on their real labels (PressBalance, CellifeIQ and MaxDetox carry their approved 064 text), a
+   4-bottle and a 2-bottle pack, Mix & save at 2/3/4 bottles = 5/10/15%, WELCOME15 live and first-order only ---- */
+$pdCopy = require __DIR__.'/../database/seed/product_copy_064.php';
+$pdIns = $db->prepare("INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,image,description,category,status,sku,is_pack,pack_pv,product_type) VALUES (?,?,?,?,25,25,?,'',?,?,'1',?,?,0,?)");
+foreach ([[GAP_PD_PRESS, 'GAPPD Press', 39.99, 33.00, 50, (string)$pdCopy['text']['UPW-PRESSBALANCE-60'], 'Healthy Blood Pressure', 'UPW-PRESSBALANCE-60', 0, 0],
+          [GAP_PD_CELL, 'GAPPD Cell', 39.99, 33.00, 50, (string)$pdCopy['text']['UPW-CELLIFEIQ-60'], 'Antioxidant Support', 'UPW-CELLIFEIQ-60', 0, 0],
+          [GAP_PD_DETOX, 'GAPPD Detox', 35.78, 30.00, 50, (string)$pdCopy['text']['UPW-MAXDETOX-60'], 'Cleanse & Digestive Support', 'UPW-MAXDETOX-60', 0, 0],
+          [GAP_PD_THRIVE, 'GAPPD Thrive', 30.00, 25.00, 50, 'A daily multivitamin.', 'Daily Nutrition', 'UPW-THRIVE-60', 0, 0],
+          [GAP_PD_PACK4, 'GAPPD Four Pack', 150.00, 120.00, 0, 'Four bottles.', 'Packs', 'GAPPD-PACK4', 1, 1],
+          [GAP_PD_PACK2, 'GAPPD Two Pack', 70.00, 55.00, 0, 'Two bottles.', 'Packs', 'GAPPD-PACK2', 1, 1]] as [$pid, $name, $price, $dp, $qty, $desc, $cat, $sku, $isPack, $type]) {
+    $pdIns->bind_param('isddisssii', $pid, $name, $price, $dp, $qty, $desc, $cat, $sku, $isPack, $type);
+    if (!$pdIns->execute()) throw new RuntimeException('pdp fixture failed: '.$db->error);
+}
+pack_items_save($db, GAP_PD_PACK4, [GAP_PD_PRESS => 2, GAP_PD_CELL => 2]);   /* 4 bottles at 39.99 less 15%: 33.99 each, 135.96 */
+pack_items_save($db, GAP_PD_PACK2, [GAP_PD_THRIVE => 1, GAP_PD_DETOX => 1]); /* 30.00 and 35.78 less 5%: 62.49, which does not split evenly */
+if (function_exists('catalog_publications')) catalog_publications(true);
+$pdOffers = []; $r = $db->query("SELECT id,active FROM m_offers WHERE type='routine'"); while ($r && ($row = $r->fetch_assoc())) $pdOffers[(int)$row['id']] = (int)$row['active'];
+gap_sql($db, "UPDATE m_offers SET active=1 WHERE type='routine'"); routine_tiers(true);
+$pdPromo = $db->query("SELECT value,active,first_order_only,kind FROM m_promos WHERE code='WELCOME15'")->fetch_assoc();
+gap_sql($db, "UPDATE m_promos SET value=15,active=1,first_order_only=1,kind='percent' WHERE code='WELCOME15'");
+gap_setting($db, 'ops.welcome_offer_code', 'WELCOME15');
+gap_setting($db, 'ops.promotions_enabled', '1');
+gap_env('WELCOME_OFFER_CODE', null); gap_env('PROMOTIONS_ENABLED', null);
+$pdNgProgram = (int)gap_scalar($db, "SELECT brand_partner_program FROM m_countries WHERE country_code='NG'");
+gap_sql($db, "UPDATE m_countries SET brand_partner_program=1 WHERE country_code='NG'"); countries_all(false, true);
+$pdUs = country_get('US');
+$pdPack4 = product(GAP_PD_PACK4); $pdPack2 = product(GAP_PD_PACK2);
+$pdU4 = $pdPack4 ? price_unit($pdPack4, 'retail', $pdUs) : ['local' => 0]; $pdU2 = $pdPack2 ? price_unit($pdPack2, 'retail', $pdUs) : ['local' => 0];
+gap_check('(fixture) Mix & save is 2/3/4 bottles = 5/10/15%, WELCOME15 is the 15% first-order welcome offer, and the packs cost their bottles less Mix & save',
+    routine_tiers() === [2 => 5, 3 => 10, 4 => 15] && welcome_offer_line() === '15% off your first order' && !empty(welcome_offer()['first_order_only'])
+    && abs((float)$pdU4['local'] - 135.96) < 0.001 && abs((float)$pdU2['local'] - 62.49) < 0.001 && pack_saving($pdPack4, $pdUs) === 0.0,
+    json_encode(['tiers' => routine_tiers(), 'welcome' => welcome_offer_line(), 'pack4' => $pdU4['local'], 'pack2' => $pdU2['local']]));
+
+/* the renderer marks every PHP warning and fatal (PHP-ERROR, PHP-FATAL); the page text itself may say "Notice:" (Thrive's label does) */
+$pdClean = static fn(string $html): bool => $html !== '' && preg_match('/PHP-(ERROR|FATAL)|Fatal error/', $html) !== 1;
+$pdPage = static fn(int $id, array $session = []): string => gap_rb_page('product.php', ['id' => $id], [], $session + ['m_country' => 'US']);
+$pdHero = static fn(string $html): string => gap_between($html, '<body>', '<section class="pd-banner');   /* the strip, the header and the buy column */
+
+/* ---- PressBalance: the outcome headline and three benefits, then the price, the one offer, the button ---- */
+$press = $pdPage(GAP_PD_PRESS);
+$pressOut = product_outcome('UPW-PRESSBALANCE-60');
+$head = esc((string)$pressOut['pd_head']);
+gap_check('(a) the PressBalance page renders cleanly', $pdClean($press) && str_contains($press, '<h1>GAPPD Press</h1>'), gap_rb_snip($press));
+gap_check('(a) its outcome headline shows once, with its dagger', substr_count($press, $head) === 1 && str_contains($press, '<p class="pd-outcome">'.$head.'<sup>&dagger;</sup></p>'));
+$points = gap_between($press, '<ul class="pd-points">', '</ul>');
+preg_match_all('~<li>(.*?)</li>~s', $points, $pli);
+gap_check('(a) three benefits under it, each a label claim ending in its dagger', count($pli[0]) === 3 && !array_filter($pli[0], static fn($li) => !str_ends_with($li, '<sup>&dagger;</sup></li>'))
+    && str_contains($points, 'with 400 mg of aged garlic (4 mg SAC) and 300 mg of hibiscus<sup>&dagger;</sup>'), $points);
+$pos = []; foreach (['h1' => '<h1>GAPPD Press</h1>', 'outcome' => 'class="pd-outcome"', 'points' => 'class="pd-points"', 'price' => 'class="price"', 'button' => 'id="addBtn"', 'pitch' => 'class="pd-pitch"', 'benefits' => '<h2>Benefits</h2>'] as $k => $needle) $pos[$k] = strpos($press, $needle);
+$ordered = !in_array(false, $pos, true); $prev = -1; foreach ($pos as $at) { if ($at === false || $at <= $prev) { $ordered = false; break; } $prev = $at; }
+gap_check('(a) in order: name, headline, benefits, price, button, then the pitch opening the Benefits block', $ordered && substr_count($press, 'class="pd-pitch"') === 1, json_encode($pos));
+$pressHero = $pdHero($press);
+$woAt = strpos($pressHero, '15% off your first order');
+gap_check('(b) the welcome offer is stated once on the first screen, between the price and the supply ladder, with a link that opens the sign-up box',
+    substr_count($pressHero, '15% off your first order') === 1 && $woAt !== false && $woAt > (int)strpos($pressHero, 'class="price"') && $woAt < (int)strpos($pressHero, 'id="ladder"')
+    && str_contains($pressHero, '<p class="pd-offer">New here? Take <b>15% off your first order</b>. <a href="#footLead" class="js-join">Get the code</a></p>'), substr_count($pressHero, '15% off your first order').' at '.var_export($woAt, true));
+/* the link works as the header pill does: it opens the sign-up popup when the footer prints one (that depends on the
+   visitor's country being ready for checkout, which earlier suites in a full run change) and otherwise jumps to the
+   footer's sign-up box, which is always there */
+gap_check('(b) the header leaves its welcome pill off on the product page; the sign-up box the link opens is still in the footer', !str_contains($press, 'id="joinPill"') && str_contains($press, 'id="footLead"'));
+gap_check('(b) Mix & save is stated once on the page, under the supply ladder', substr_count($press, 'Mix &amp; save: any 2 bottles') === 1
+    && str_contains($press, '<p class="pd-mix">Mix &amp; save: any 2 bottles save 5%, 3 save 10%, 4 or more save 15%. Applied in your bag.</p>') && strpos($press, 'class="pd-mix"') > strpos($press, 'id="ladder"'));
+$trust = gap_between($press, '<div class="mk-trust"', '</div></div>');
+gap_check('(b) the trust strip keeps orders, the guarantee and free shipping, and drops only the Mix & save statement here', $trust === '' || (!str_contains($trust, 'Mix &amp; save') && (str_contains($trust, 'money-back') || str_contains($trust, 'shipping') || str_contains($trust, 'orders shipped'))), strip_tags($trust));
+
+/* ---- CellifeIQ, MaxDetox and Thrive: their own first screens ---- */
+$cell = $pdPage(GAP_PD_CELL);
+gap_check('(c) CellifeIQ opens with its own headline and the branded forms, and never a glutathione amount', $pdClean($cell) && str_contains($cell, '<p class="pd-outcome">'.esc((string)product_outcome('UPW-CELLIFEIQ-60')['pd_head']).'<sup>&dagger;</sup></p>')
+    && str_contains(gap_between($cell, '<ul class="pd-points">', '</ul>'), 'Opitac® and Emothion®') && stripos($cell, ' mg of glutathione') === false, gap_rb_snip($cell));
+$detox = $pdPage(GAP_PD_DETOX);
+$detoxPts = gap_between($detox, '<ul class="pd-points">', '</ul>');
+gap_check('(c) MaxDetox: its seven-night headline, three benefits, the weight-loss one with its condition, and still no supply ladder',
+    $pdClean($detox) && str_contains($detox, 'A seven-night herbal cleanse with a clear start and a clear finish<sup>&dagger;</sup>') && substr_count($detoxPts, '<li>') === 3
+    && str_contains($detoxPts, '<li>Supports weight loss as part of a diet and exercise program<sup>&dagger;</sup></li>') && !str_contains($detox, 'id="ladder"') && str_contains($detox, 'A program of up to 7 days'), gap_rb_snip($detox));
+gap_check('(c) MaxDetox states Mix & save once by its button, since its one-time bottles take it too', substr_count($detox, 'Mix &amp; save: any 2 bottles') === 1 && str_contains($detox, 'class="pd-mix"'));
+$thrive = $pdPage(GAP_PD_THRIVE);
+gap_check('(c) Thrive: its headline and three benefits; a product with no description keeps its pitch where it was', $pdClean($thrive) && str_contains($thrive, '<p class="pd-outcome">The daily basics, in the forms that matter<sup>&dagger;</sup></p>')
+    && substr_count(gap_between($thrive, '<ul class="pd-points">', '</ul>'), '<li>') === 3 && !str_contains($thrive, '<h2>Benefits</h2>') && str_contains($thrive, '<p class="pd-pitch">A daily multivitamin.<sup>&dagger;</sup></p>'), gap_rb_snip($thrive));
+gap_check('(c) with the three benefits up top, the label claim chips are not printed again under them', !str_contains($thrive, 'class="pd-claims"') && !str_contains($press, 'class="pd-claims"'));
+
+/* ---- packs: Mix & save is already in the price, said so; no offer, no benefits list, no struck price ---- */
+$pack4 = $pdPage(GAP_PD_PACK4);
+gap_check('(d) the 4-bottle pack page says Mix & save 15% is already in its price, with the bottle price it splits into',
+    $pdClean($pack4) && str_contains($pack4, '<p class="pd-perday"><b>Mix &amp; save 15% is already in this price</b> &middot; 4 bottles at $33.99 each</p>'), gap_rb_snip($pack4));
+gap_check('(d) the pack page has no first-screen benefits, no welcome offer, no struck price and no "so you keep"', !str_contains($pack4, 'class="pd-points"') && !str_contains($pack4, 'class="pd-offer"')
+    && !str_contains($pack4, 'class="pd-was"') && !str_contains($pack4, 'so you keep') && !str_contains($pack4, 'id="joinPill"'));
+$pack2 = $pdPage(GAP_PD_PACK2);
+gap_check('(d) the 2-bottle pack shows 5%, and no per-bottle price because 62.49 does not split evenly', $pdClean($pack2) && str_contains($pack2, '<p class="pd-perday"><b>Mix &amp; save 5% is already in this price</b></p>') && !str_contains($pack2, 'bottles at '), gap_rb_snip($pack2));
+$bundlesPage = gap_rb_page('bundles.php', [], [], ['m_country' => 'US']);
+$card4 = gap_between($bundlesPage, 'GAPPD Four Pack</h3>', '</div></div>'); $card2 = gap_between($bundlesPage, 'GAPPD Two Pack</h3>', '</div></div>');
+gap_check('(d) on the Packs page the cards say Mix & save is included (with the bottle price only where it splits evenly), and the page says it once',
+    $pdClean($bundlesPage) && str_contains($card4, '<div class="pday">Mix &amp; save 15% included &middot; $33.99 a bottle</div>') && str_contains($card2, '<div class="pday">Mix &amp; save 5% included</div>') && !str_contains($card4, '<s>')
+    && str_contains($bundlesPage, 'A pack costs what its bottles cost together in one bag, with Mix &amp; save already taken off. Its bottles also count toward Mix &amp; save on any single bottles you add.'), gap_rb_snip($bundlesPage).' | '.strip_tags($card4));
+
+/* ---- a Brand Partner at member prices: no welcome offer, no Mix & save ---- */
+$pdHash = hash('sha256', 'gappd-partner@example.test');
+$st = $db->prepare("INSERT INTO m_people (person_ref,account_kind,legacy_distributor_id,canonical_email,email_sha256,display_name,status,source_record_sha256) VALUES (?,'distributor','GAPPD-PARTNER','gappd-partner@example.test',?,'GAPPD Partner','active',?)");
+$pdSource = hash('sha256', 'close-gap|pdp|partner'); $st->bind_param('sss', $pdPartnerRef, $pdHash, $pdSource); $st->execute();
+$pdPw = password_hash('not-used-in-this-test', PASSWORD_DEFAULT);
+$st = $db->prepare("INSERT INTO m_account_credentials (person_ref,password_hash,status,email_verified_at) VALUES (?,?,'active',NOW())"); $st->bind_param('ss', $pdPartnerRef, $pdPw); $st->execute();
+$partnerSession = ['m_person_ref' => $pdPartnerRef, 'm_business_login_at' => time(), 'm_last_seen' => time(), 'm_country' => 'NG'];
+$member = $pdPage(GAP_PD_PRESS, $partnerSession);
+gap_check('(e) at Brand Partner prices the page shows the member price and neither the welcome offer nor Mix & save', $pdClean($member) && str_contains($member, 'Brand Partner price') && !str_contains($member, 'class="pd-offer"')
+    && !str_contains($member, 'class="pd-mix"') && !str_contains($member, 'Mix &amp; save: any') && str_contains($member, 'class="pd-points"'), gap_rb_snip($member));
+$memberPack = $pdPage(GAP_PD_PACK4, $partnerSession);
+gap_check('(e) a pack at Brand Partner prices does not claim Mix & save', $pdClean($memberPack) && !str_contains($memberPack, 'is already in this price'), gap_rb_snip($memberPack));
+
+/* ---- a signed-in shopper who has bought before: no welcome offer ---- */
+$pdCreatedUsers = false;
+if ((int)gap_scalar($db, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='guest_registration'") === 0) {
+    $pdCreatedUsers = true;
+    gap_sql($db, "CREATE TABLE guest_registration (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id VARCHAR(110) NOT NULL, ref_id VARCHAR(110) NOT NULL DEFAULT '', nom_id VARCHAR(110) NOT NULL DEFAULT '', username VARCHAR(190) NOT NULL DEFAULT '', password VARCHAR(255) NOT NULL, first_name VARCHAR(80) NOT NULL DEFAULT '', last_name VARCHAR(80) NOT NULL DEFAULT '', email VARCHAR(190) NOT NULL, telephone VARCHAR(60) NOT NULL DEFAULT '', admin_status VARCHAR(8) NOT NULL DEFAULT '0', user_status VARCHAR(8) NOT NULL DEFAULT '0', registration_date DATETIME NULL, reg_from VARCHAR(40) NOT NULL DEFAULT 'storefront', UNIQUE KEY uq_guest_user (user_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+$pdBuyerHash = password_hash('Gap-'.bin2hex(random_bytes(6)), PASSWORD_DEFAULT);
+$st = $db->prepare("INSERT INTO guest_registration (user_id,username,password,first_name,last_name,email,telephone,registration_date) VALUES (?,?,?,'Gap','Returning',?,'',NOW())");
+$st->bind_param('ssss', $pdBuyerId, $pdBuyerEmail, $pdBuyerHash, $pdBuyerEmail); $st->execute();
+$buyerSession = ['m_uid' => $pdBuyerId, 'customerr_id' => $pdBuyerId, 'login_time' => time(), 'm_last_seen' => time(), 'm_pwfp' => auth_password_fingerprint($pdBuyerHash)];
+$newBuyer = $pdPage(GAP_PD_PRESS, $buyerSession);
+gap_check('(f) signed in with no order yet, the shopper still sees the welcome offer', $pdClean($newBuyer) && str_contains($newBuyer, 'Sign out') && str_contains($newBuyer, 'class="pd-offer"'), gap_rb_snip($newBuyer));
+gap_sql($db, "INSERT INTO m_orders (ref,email,name,status,payment_status,total,amount_captured,sales_rate,currency,paid_at,created_at,price_channel) VALUES ('GAPPD-1',".gap_q($db, $pdBuyerEmail).",'Gap Returning','paid','captured',39.99,39.99,1,'USD',NOW(),NOW(),'retail')");
+$returning = $pdPage(GAP_PD_PRESS, $buyerSession);
+gap_check('(f) once that shopper has a paid order, the page offers no first-order code', $pdClean($returning) && str_contains($returning, 'Sign out') && !str_contains($returning, 'class="pd-offer"') && !str_contains($pdHero($returning), 'off your first order'), gap_rb_snip($returning));
+
+/* ---- the home page and the shop keep their header as it was; the shop card reads the label's count ---- */
+$home = gap_rb_page('index.php', [], [], ['m_country' => 'US']);
+$homeTrust = gap_between($home, '<div class="mk-trust"', '</div></div>');
+gap_check('(g) the home page keeps its welcome pill and the trust strip\'s Mix & save statement, and has no product-page offer line', $pdClean($home) && str_contains($home, 'id="joinPill"')
+    && str_contains($homeTrust, 'Mix &amp; save: any 2 bottles save 5%, 3 save 10%, 4 or more save 15%') && !str_contains($home, 'class="pd-offer"') && !str_contains($home, 'class="pd-mix"'), gap_rb_snip($home));
+$shop = gap_rb_page('shop.php', [], [], ['m_country' => 'US']);
+$thriveCard = gap_between($shop, 'GAPPD Thrive</h3>', '</div></div>');
+gap_check('(g) the shop keeps its welcome pill and Mix & save statement, and the Thrive card reads "60 Tablets", as its label does',
+    $pdClean($shop) && str_contains($shop, 'id="joinPill"') && str_contains(gap_between($shop, '<div class="mk-trust"', '</div></div>'), 'Mix &amp; save: any 2 bottles') && str_contains($thriveCard, '<div class="pcount">60 Tablets</div>') && !str_contains($thriveCard, 'Capsules'), gap_rb_snip($shop).' | '.strip_tags($thriveCard));
+$pressCard = gap_between($shop, 'GAPPD Press</h3>', '</div></div>');
+gap_check('(g) a capsule bottle\'s card still reads its capsule count', str_contains($pressCard, '<div class="pcount">60 Capsules</div>'), strip_tags($pressCard));
+
+/* ---- clean up ---- */
+$pdCleanup();
+if ($pdCreatedUsers) $db->query('DROP TABLE guest_registration');
+foreach ($pdOffers as $id => $active) $db->query("UPDATE m_offers SET active={$active} WHERE id={$id}");
+routine_tiers(true);
+if ($pdPromo) $db->query("UPDATE m_promos SET value=".(int)$pdPromo['value'].",active=".(int)$pdPromo['active'].",first_order_only=".(int)$pdPromo['first_order_only'].",kind=".gap_q($db, (string)$pdPromo['kind'])." WHERE code='WELCOME15'");
+$db->query("UPDATE m_countries SET brand_partner_program={$pdNgProgram} WHERE country_code='NG'"); countries_all(false, true);
+gap_restore($db);
+gap_check('(cleanup) the pdp first screen rows are gone', (int)gap_scalar($db, "SELECT COUNT(*) FROM eshop_products WHERE product_id IN ({$pdIds})") === 0 && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_pack_items WHERE pack_product_id IN ({$pdIds})") === 0
+    && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_orders WHERE ref LIKE 'GAPPD-%'") === 0 && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_people WHERE person_ref=".gap_q($db, $pdPartnerRef)) === 0);
 
 echo $failures === 0 ? "\nCLOSE GAP INTEGRATION PASS\n" : "\n{$failures} CLOSE GAP INTEGRATION FAILURE(S)\n";
 exit($failures === 0 ? 0 : 1);

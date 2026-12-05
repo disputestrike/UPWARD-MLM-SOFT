@@ -103,5 +103,8 @@ brand_assert('the studies section has an anchor and the buy box links to it unde
 brand_assert('a bottle that lasts fewer than 30 days opens on a 30-day supply, and every option shows its price a day',strpos($pp('m/product.php'),'(int)ceil(30 / max(1, $__days))')!==false&&strpos($pp('m/product.php'),'class="rday"')!==false);
 brand_assert('the 28-row ingredient list sits behind "View all ingredients"; the flyer is a gallery picture, not a full-width block',strpos($pp('m/product.php'),'class="pd-guide pd-guide-fold"><summary>View <?= $__nIng === $__nAll')!==false&&strpos($pp('m/product.php'),'mk-infosheet')===false&&strpos($pp('m/product.php'),"product_lineup_art(product_lineup_entry(\$p), 'info')")!==false);
 brand_assert('Fig. 1, the antioxidant relay, is drawn on the Science page and under the CellifeIQ story',strpos($pp('m/standard.php'),'relay_figure_html($studyHref)')!==false&&($cf['story']['diagram']??'')==='relay'&&strpos($pp('m/inc/relay_figure.php'),'Fig. 1.')!==false);
+/* the product page states its offers next to the price (gap plan, pdp_first_screen); the home page never sets that switch,
+   so its welcome pill and trust strip stay as they are */
+brand_assert('the home page never sets PDP_OFFERS_INLINE; only the product page does',strpos($home,'PDP_OFFERS_INLINE')===false&&strpos($pp('m/shop.php'),'PDP_OFFERS_INLINE')===false&&strpos($pp('m/product.php'),'$PDP_OFFERS_INLINE = true;')!==false);
 echo $failures===0?"\nBRAND V3 TESTS PASS\n":"\n{$failures} BRAND V3 TEST FAILURE(S)\n";
 exit($failures===0?0:1);

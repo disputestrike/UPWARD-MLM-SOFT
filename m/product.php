@@ -26,6 +26,10 @@ if ($p) {
   $__ogPhoto = pphoto($p); if ($__ogPhoto !== '' && strncmp($__ogPhoto, 'data:', 5) !== 0) $OG_IMAGE = $__ogPhoto;
 }
 if (!$p) http_response_code(404);
+/* A product page states its offers once, next to the price: the welcome offer under the price and Mix & save under the
+   supply ladder. The header leaves its welcome pill and the trust strip's Mix & save statement off here (home and shop
+   never set this). */
+if ($p) $PDP_OFFERS_INLINE = true;
 require_once __DIR__.'/inc/header.php';
 if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p style="margin:.6rem 0 1rem">It may have been removed or renamed.</p><a class="btn" href="/m/shop.php">Back to Shop</a></div></section>'; require_once __DIR__.'/inc/footer.php'; exit; }
 require_once __DIR__.'/inc/reviews.php';
@@ -131,20 +135,40 @@ if ($__sum) {
       <div class="clab"><?= esc($GOAL_LABELS[$__goal] ?? 'Upward') ?></div>
       <h1><?= esc($p['product_name']) ?></h1>
       <?php $__rvSum = render_summary($p['product_id']); if ($__rvSum !== ''): /* stars under the title, approved customer reviews only; nothing at zero */ ?><a href="#reviews" class="rv-jump"><?= $__rvSum ?></a><?php endif; ?>
-      <?php $__po = (!$isPack && function_exists('product_outcome')) ? product_outcome(facts_sku($p)) : ['outcome' => '']; if ($__po['outcome'] !== ''): ?><p class="pd-outcome"><?= esc($__po['outcome']) ?><sup>&dagger;</sup></p><?php endif; ?>
+      <?php $__po = (!$isPack && function_exists('product_outcome')) ? product_outcome(facts_sku($p)) : ['outcome' => ''];
+      /* the first screen, as Seed, IM8 and Bloom open theirs: an outcome headline and three benefits above the price
+         (database/seed/product_pages.php pd_head and pd_points, from the printed label). A product with none set (one
+         added in Admin) keeps its outcome line. */
+      $__head = trim((string)($__po['pd_head'] ?? '')); if ($__head === '') $__head = (string)$__po['outcome'];
+      $__pts = array_slice(array_values(array_filter(array_map(static fn($x) => trim((string)$x), (array)($__po['pd_points'] ?? [])), 'strlen')), 0, 3);
+      if ($__head !== ''): ?><p class="pd-outcome"><?= esc($__head) ?><sup>&dagger;</sup></p><?php endif; ?>
+      <?php if ($__pts): ?><ul class="pd-points"><?php foreach ($__pts as $__pt): ?><li><?= esc($__pt) ?><sup>&dagger;</sup></li><?php endforeach; ?></ul><?php endif; ?>
       <?php $__copy = (!$isPack && function_exists('product_copy_parts')) ? product_copy_parts((string)($p['description'] ?? '')) : ['pitch' => '', 'supports' => [], 'cards' => []];
-      /* the buy box carries the pitch only; the doses (the stored lead sentence) open "What's inside" further down */
-      if ($__copy['pitch'] !== '' && strcasecmp($__copy['pitch'], $p['product_name'].' dietary supplement.') !== 0): ?><p class="pd-pitch"><?= esc($__copy['pitch']) ?><sup>&dagger;</sup></p><?php endif; ?>
+      /* the buy box carries the pitch only; the doses (the stored lead sentence) open "What's inside" further down. With the
+         three benefits up top, the pitch opens the Benefits block under the button instead (nothing is dropped). */
+      $__pitch = ($__copy['pitch'] !== '' && strcasecmp($__copy['pitch'], $p['product_name'].' dietary supplement.') !== 0) ? $__copy['pitch'] : '';
+      $__pitchBelow = $__pitch !== '' && $__pts && !empty($__copy['supports']);
+      if ($__pitch !== '' && !$__pitchBelow): ?><p class="pd-pitch"><?= esc($__pitch) ?><sup>&dagger;</sup></p><?php endif; ?>
       <?php if ($isPack && $packC && !empty($packC['names'])): /* a pack says what is in it, under its name */ ?><p class="pd-pitch"><?= esc($p['product_name'].': '.implode(', ', $packC['names']).' in one order, at one price. Each bottle is the same one sold on its own, with its own label.') ?></p><?php endif; ?>
       <?php if ($isPack): ?><div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php $__cnt = product_lineup_count(product_lineup_entry($p)); if ($__cnt !== ''): ?><span><?= esc($__cnt) ?></span><?php endif; ?></div><?php endif; ?>
       <?php $__sepTop = ($isPack && !$memberPricing && function_exists('pack_loose_price')) ? pack_loose_price($p, $shopCountry) : 0.0; ?>
       <div class="price"><?= esc($priceText) ?><?php if ($__sepTop > (float)$unit['local'] + 0.009): ?> <s class="pd-was"><?= esc(money_in($__sepTop, (string)$unit['currency'])) ?></s> <span class="pd-badge"><?= $isBundle ? 'Bundle' : 'Pack' ?> + save <?= esc(money_short($__sepTop - (float)$unit['local'], (string)$unit['currency'])) ?></span><?php endif; ?><?php if ($memberPricing && (float)$retailUnit['local'] > (float)$unit['local'] + 0.009): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
+      <?php /* a pack's price already has Mix & save taken off (pack_mix_included()): it says so, with no struck price */
+      $__packMix = ($isPack && function_exists('pack_mix_included')) ? pack_mix_included($p, $unit) : null;
+      if ($__packMix): ?><p class="pd-perday"><b>Mix &amp; save <?= (int)$__packMix['pct'] ?>% is already in this price</b><?= $__packMix['each'] !== '' ? ' &middot; '.(int)$__packMix['bottles'].' bottles at '.esc($__packMix['each']).' each' : '' ?></p><?php endif; ?>
       <?php /* next to the price: what the owner confirms of every bottle (third-party lab tested, 2026-11-26), and free delivery where every zone is free */
       $__shipFree = function_exists('shipping_always_free') && shipping_always_free((string)($shopCountry['country_code'] ?? '')); ?>
       <?php $__sku0 = facts_sku($p); $__ppd = (!$isPack && $__sku0 !== '') ? price_per_day((float)$unit['local'], supplement_facts($__sku0), (string)$unit['currency']) : '';
       if ($__ppd !== ''): ?><p class="pd-perday"><b><?= esc($__ppd) ?></b><?php $__c0 = (string)(supplement_facts($__sku0)['count'] ?? ''); ?><?= $__c0 !== '' ? ' &middot; '.esc($__c0) : '' ?>, <?= esc(strtolower((string)supplement_facts($__sku0)['serving'])) ?> a day</p><?php endif; ?>
       <?php if ($program): ?><p class="pd-perday"><b>A program of up to <?= (int)$program['max_days'] ?> days</b><?= $program['wait'] !== '' ? ', then at least '.esc($program['wait']).' before repeating' : '' ?></p><?php endif; ?>
       <?php if ($vatRate > 0): ?><p style="margin:-.5rem 0 .8rem;font-size:.82rem;color:var(--gray)">plus <?= esc($vatText) ?>% VAT at checkout</p><?php endif; ?>
+      <?php /* the one offer, next to the price (the header leaves its pill off on this page: $PDP_OFFERS_INLINE). The percent
+         is the welcome promo's own (Admin > Promos); never on a pack (a first-order code never comes off one), at Brand
+         Partner prices, or for someone who has bought before. */
+      $__pdWo = (!$isPack && !$memberPricing && function_exists('welcome_offer')) ? welcome_offer() : null;
+      if ($__pdWo && promo_first_order_blocked($__pdWo, (string)(current_user()['email'] ?? ''))) $__pdWo = null;
+      $__pdWoLine = $__pdWo ? welcome_offer_line($__pdWo) : '';
+      if ($__pdWoLine !== ''): ?><p class="pd-offer">New here? Take <b><?= esc($__pdWoLine) ?></b>. <a href="#footLead" class="js-join">Get the code</a></p><?php endif; ?>
       <?php if ($isPack && $memberPricing && product_pack_pv($p) > 0): /* points and the one-per-partner rule are a Brand Partner's business, not a shopper's */ ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; one pack per Brand Partner</p><?php endif; ?>
       <?php if ($isPack && $packC && $packC['items']): $__sep = pack_loose_price($p, $shopCountry);   /* the same bottles loose in one bag, after Mix & save: what the bag would charge */ ?>
       <div class="pd-pack"><p class="eyebrow">What is in the <?= $isBundle ? 'bundle' : 'pack' ?></p><ul>
@@ -157,7 +181,7 @@ if ($__sum) {
       <?php endif; ?>
       <?php /* what the label claims, from the printed label; the description's key ingredients only for products without a transcribed label */
       $__sku = facts_sku($p); $__facts = $__sku !== '' ? supplement_facts($__sku) : null;
-      if ($__facts) { if (empty($__copy['supports'])) echo claims_html($__facts); }   /* the benefits are listed under the button when the description has them; the ingredients are in "What's inside" */
+      if ($__facts) { if (empty($__copy['supports']) && !$__pts) echo claims_html($__facts); }   /* the benefits are listed under the button when the description has them, and the three up top already carry the label's claims; the ingredients are in "What's inside" */
       else { $__ing = array_values(array_filter(product_key_ingredients((string)($p['description'] ?? ''), 8), static fn($x) => $x[1] !== ''));
       if (count($__ing) >= 2): ?><ul class="pd-ing" aria-label="Key ingredients"><?php foreach (array_slice($__ing, 0, 4) as [$__in, $__id]): ?><li><b><?= esc($__in) ?></b><span><?= esc($__id) ?></span></li><?php endforeach; ?></ul><?php endif; } ?>
       <?php $__lead = '';   /* the description is in the fold-out under the button, whole */ ?>
@@ -196,6 +220,10 @@ if ($__sum) {
           <?php endforeach; ?>
         </div>
         <?php endif; ?>
+        <?php /* Mix & save, stated once on this page, under the supply it prices (the trust strip leaves it out here): a single
+           bottle in stock at the retail price, one-time (hidden while Smartship, which has its own saving, is chosen) */
+        $__mixLine = (!$isPack && !$memberPricing && $stk > 0 && function_exists('routine_line')) ? routine_line() : '';
+        if ($__mixLine !== ''): ?><p class="pd-mix"<?= $__sub ? ' hidden' : '' ?>><?= esc($__mixLine) ?></p><?php endif; ?>
         <div class="popt">
           <?php if ($__sub): ?>
           <?php /* Subscribe & save, chosen first as Seed, Bloom and IM8 do; the binding agreement is the unticked terms box at
@@ -248,7 +276,7 @@ if ($__sum) {
       if ($__guarCard): ?><div class="pd-guar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><b><?= esc(ucfirst($__mbl)) ?>.</b> Not right for you? Email us and we refund the product. <a href="/m/legal.php?doc=returns">Details</a></span></div><?php endif; ?>
       <p class="pd-reassure"><?php $__re = array_filter([(!$__guarCard && $__mbl !== '') ? ucfirst($__mbl) : '', !empty($__shipFree) ? 'Free shipping' : (free_shipping_line($__shopCountry) ?: ''), 'Third-party lab tested']); echo esc(implode(' · ', $__re)); ?><?php if (!$__guarCard && $__mbl !== ''): ?> <a href="/m/legal.php?doc=returns">Details</a><?php endif; ?></p>
       <?php if ($__facts): ?><p class="pd-seelabel"><a href="#facts" data-open-label>Full Supplement Facts and every ingredient <span aria-hidden="true">&rsaquo;</span></a><?php if ($__labs): ?> &middot; <a href="/m/quality.php">Lab report<?= count($__labs) > 1 ? 's' : '' ?></a><?php endif; ?></p><?php endif; ?>
-      <?php if (!empty($__copy['supports'])): ?><div class="pd-benefits"><h2>Benefits</h2><ul><?php foreach (array_slice($__copy['supports'], 0, 5) as $__b): ?><li><?= esc($__b) ?><sup>&dagger;</sup></li><?php endforeach; ?></ul><?php $__nStudies = ($__sku !== '' && function_exists('product_research')) ? count(product_research($__sku, 6)) : 0;
+      <?php if (!empty($__copy['supports'])): ?><div class="pd-benefits"><?php if ($__pitchBelow): ?><p class="pd-pitch"><?= esc($__pitch) ?><sup>&dagger;</sup></p><?php endif; ?><h2>Benefits</h2><ul><?php foreach (array_slice($__copy['supports'], 0, 5) as $__b): ?><li><?= esc($__b) ?><sup>&dagger;</sup></li><?php endforeach; ?></ul><?php $__nStudies = ($__sku !== '' && function_exists('product_research')) ? count(product_research($__sku, 6)) : 0;
         /* Seed puts "View Clinical Trials" right under its benefits: the studies further down, one tap away */
         if ($__nStudies > 0): ?><p class="pd-seelabel pd-trials"><a href="#research">See the <?= $__nStudies ?> published stud<?= $__nStudies === 1 ? 'y' : 'ies' ?> behind it <span aria-hidden="true">&rsaquo;</span></a></p><?php endif; ?></div><?php endif; ?>
       <?php $__shareUrl = share_url('/m/product.php?id='.(int)$p['product_id'], share_member_id());
@@ -427,7 +455,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   function isSub(){var r=f.querySelector('input[name=sub]:checked');return r&&r.value==='1';}
   function sync(){ var c=f.querySelector('#ladder input[name=qty]:checked'),rp=c?c.parentNode.querySelector('.rp'):null,v=rp?rp.getAttribute('data-'+(isSub()?'sub':'one')):'';v=v||(isSub()?pSub:pOne);if(sbP)sbP.textContent=v;var sp=document.getElementById('pdStickyPrice');if(sp)sp.textContent=v; }
   function mode(){return isSub()?'sub':'one';}
-  function paint(){var m=mode();document.querySelectorAll('#ladder .rp').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});document.querySelectorAll('#ladder .save').forEach(function(e){var v=e.getAttribute('data-'+m)||'';e.textContent=v;e.hidden=!v;});document.querySelectorAll('#ladder .rday').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});var b=document.getElementById('addBtn');if(b&&b.getAttribute('data-'+m))b.textContent=b.getAttribute('data-'+m);rungs();document.querySelectorAll('#ladder .rung').forEach(function(r){r.classList.toggle('on',!!r.querySelector('input:checked'));});}
+  function paint(){var m=mode();document.querySelectorAll('#ladder .rp').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});document.querySelectorAll('#ladder .save').forEach(function(e){var v=e.getAttribute('data-'+m)||'';e.textContent=v;e.hidden=!v;});document.querySelectorAll('#ladder .rday').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});var b=document.getElementById('addBtn');if(b&&b.getAttribute('data-'+m))b.textContent=b.getAttribute('data-'+m);var mx=f.querySelector('.pd-mix');if(mx)mx.hidden=(m==='sub');rungs();document.querySelectorAll('#ladder .rung').forEach(function(r){r.classList.toggle('on',!!r.querySelector('input:checked'));});}
   <?php /* Subscribe & save sends one supply per delivery: only the rung that lasts until the next delivery shows, and it is
      selected (2 for a 15-serving bottle), so a Smartship never ships three bottles a delivery by accident. One-time
      brings back the 1, 2, 3 ladder. */ ?>

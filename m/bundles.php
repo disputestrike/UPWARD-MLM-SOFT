@@ -28,7 +28,12 @@ $joinUrl=challenge_enrollment_enabled()
   <section class="v2-catalog"><div class="wrap">
     <div class="v2-section-head">
       <div><p class="v2-kicker"><span></span> Upward packs</p><h2><?= $items?'The packs.':'Packs are coming.' ?></h2></div>
-      <p><?= $items?'Each pack lists the bottles in it. The bottles inside count toward Mix & save for any single bottles in the same bag.':'Until then, every bottle is sold on its own.' ?></p>
+      <?php /* a pack costs its bottles less the Mix & save level they reach together (pack_derived_unit()): said once here, at
+         the retail price only (a Brand Partner pays member prices, which carry no Mix & save) */
+      $__packMixNote = $items && function_exists('routine_tiers') && routine_tiers() && !pricing_member_prices(); ?>
+      <p><?= !$items ? 'Until then, every bottle is sold on its own.' : esc($__packMixNote
+        ? 'A pack costs what its bottles cost together in one bag, with Mix & save already taken off. Its bottles also count toward Mix & save on any single bottles you add.'
+        : 'Each pack lists the bottles in it. The bottles inside count toward Mix & save for any single bottles in the same bag.') ?></p>
     </div>
 
     <?php if($items): ?>

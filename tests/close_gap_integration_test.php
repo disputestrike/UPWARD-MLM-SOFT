@@ -520,7 +520,7 @@ gap_request('GET', $base.'/m/add.php?id='.GAP_SS_DAILY.'&sub=1&t='.rawurlencode(
 $ssCheckout = $usQuoteFor();
 $ssQuote = gap_page($ssCheckout['body']);
 gap_check('(i) a Smartship bag pays with a PayPal account only: no guest card, no Pay Later, and the page says renewals use the same PayPal account', $ssCheckout['status'] === 200 && str_contains($ssCheckout['body'], '&disable-funding=card,paylater"')
-    && str_contains($ssCheckout['body'], 'Pay with your PayPal account. Smartship renews through the same PayPal account.') && !str_contains($ssCheckout['body'], 'any major card &mdash; no account required')
+    && str_contains($ssCheckout['body'], 'Pay with your PayPal account. Smartship renews through the same PayPal account.') && !str_contains($ssCheckout['body'], 'any major card. No PayPal account needed.')
     && str_contains($ssCheckout['body'], esc('charged to your PayPal account, until you cancel.')) && $ssQuote['shown_total'] !== '', 'status '.$ssCheckout['status'].' '.$ssQuote['alert']);
 $created = gap_request('POST', $base.'/m/paypal.php?action=create', $usFields($ssQuote, $users['ppus']['email'], ['smartship_consent'=>'1']), $buyer);
 $createdJson = (array)json_decode($created['body'], true);
@@ -547,8 +547,8 @@ $oneToken = $token(gap_request('GET', $base.'/m/product.php?id='.GAP_SS_DAILY.'&
 gap_request('GET', $base.'/m/add.php?id='.GAP_SS_DAILY.'&sub=0&t='.rawurlencode($oneToken), [], $buyer);
 $oneCheckout = $usQuoteFor();
 $oneQuote = gap_page($oneCheckout['body']);
-gap_check('(i) a one-time bag keeps PayPal\'s card and Pay Later buttons and the usual words', $oneCheckout['status'] === 200 && !str_contains($oneCheckout['body'], 'disable-funding') && str_contains($oneCheckout['body'], 'securely with <b>PayPal</b> or any major card &mdash; no account required.')
-    && !str_contains($oneCheckout['body'], 'Smartship renews through the same PayPal account.'), 'status '.$oneCheckout['status'].' '.$oneQuote['alert']);
+gap_check('(i) a one-time bag keeps PayPal\'s card and Pay Later buttons and the usual words, with no dash in the note', $oneCheckout['status'] === 200 && !str_contains($oneCheckout['body'], 'disable-funding') && str_contains($oneCheckout['body'], 'securely with <b>PayPal</b> or any major card. No PayPal account needed.')
+    && !str_contains($oneCheckout['body'], 'any major card &mdash;') && !str_contains($oneCheckout['body'], 'no account required') && !str_contains($oneCheckout['body'], 'Smartship renews through the same PayPal account.'), 'status '.$oneCheckout['status'].' '.$oneQuote['alert']);
 $oneCreated = gap_request('POST', $base.'/m/paypal.php?action=create', $usFields($oneQuote, $users['ppus']['email']), $buyer);
 $oneId = (string)(((array)json_decode($oneCreated['body'], true))['id'] ?? '');
 $oneStub = $stubCalls('create'); $oneStub = $oneStub ? end($oneStub) : [];

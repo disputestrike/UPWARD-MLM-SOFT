@@ -426,9 +426,10 @@ function inventory_consume_intent(mysqli $db, int $intentId): void {
    when they declined, have not chosen, or send Global Privacy Control) and, only when they accepted, Meta's browser
    cookies (_fbp, _fbc), their network address and browser. The visit's ad click ids go on the intent as they go on
    the order. Best effort: a database without these columns (migration 068 not run yet) loses only them, never the
-   payment. */
-function payment_intent_ad_context(): array {
-  $accepted = function_exists('analytics_consent_granted') && analytics_consent_granted();
+   payment. $shopper false (a Smartship renewal, charged by the scheduler or by an operator's Retry in Admin, never in
+   the customer's own visit): 'declined' and nothing from this request, whose cookies and browser are not the customer's. */
+function payment_intent_ad_context(bool $shopper = true): array {
+  $accepted = $shopper && function_exists('analytics_consent_granted') && analytics_consent_granted();
   if (!$accepted) return ['consent'=>'declined', 'fbp'=>null, 'fbc'=>null, 'ip'=>null, 'ua'=>null];
   $cookie = static function (string $name, int $max): ?string {
     $value = substr((string)preg_replace('/[^A-Za-z0-9._-]/', '', (string)($_COOKIE[$name] ?? '')), 0, $max);
@@ -439,8 +440,8 @@ function payment_intent_ad_context(): array {
   return ['consent'=>'accepted', 'fbp'=>$cookie('_fbp', 255), 'fbc'=>$cookie('_fbc', 512),
     'ip'=>($ip !== '' && $ip !== '0.0.0.0') ? $ip : null, 'ua'=>$ua !== '' ? $ua : null];
 }
-function payment_intent_save_ad_context(mysqli $db, int $intentId, array $attribution): void {
-  $ctx = payment_intent_ad_context();
+function payment_intent_save_ad_context(mysqli $db, int $intentId, array $attribution, bool $shopper = true): void {
+  $ctx = payment_intent_ad_context($shopper);
   $stmt = @mysqli_prepare($db, 'UPDATE m_payment_intents SET ad_consent=?,ad_fbp=?,ad_fbc=?,ad_client_ip=?,ad_user_agent=? WHERE id=?');
   if ($stmt) {
     mysqli_stmt_bind_param($stmt, 'sssssi', $ctx['consent'], $ctx['fbp'], $ctx['fbc'], $ctx['ip'], $ctx['ua'], $intentId);
@@ -482,7 +483,10 @@ function payment_intent_insert_tx(mysqli $db, array $totals, array $customer, st
 
   $cartJson = json_encode($totals, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
   $customerJson = json_encode($customer, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-  $attribution = function_exists('attribution') ? attribution() : [];
+  /* A Smartship renewal (smartship_build_totals) is not started in the customer's visit: the request's visit
+     attribution, cookie choice and browser belong to no one (the scheduler) or to the operator who pressed Retry. */
+  $shopper = empty($totals['smartship_renewal_of']);
+  $attribution = ($shopper && function_exists('attribution')) ? attribution() : [];
   $attributionJson = json_encode($attribution, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
   if ($cartJson === false || $customerJson === false || $attributionJson === false) throw new RuntimeException('intent_snapshot_invalid');
 
@@ -494,7 +498,7 @@ function payment_intent_insert_tx(mysqli $db, array $totals, array $customer, st
   mysqli_stmt_bind_param($stmt, 'ssssdsssssi', $intentRef, $orderRef, $provider, $idempotencyKey, $expected, $currency, $cartJson, $customerJson, $attributionJson, $status, $holdMinutes);
   if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('intent_insert_failed');
   $intentId = (int)mysqli_insert_id($db);
-  payment_intent_save_ad_context($db, $intentId, $attribution);
+  payment_intent_save_ad_context($db, $intentId, $attribution, $shopper);
   inventory_hold_for_intent($db, $intentId, $totals['items'], empty($options['no_hold_limit']) && empty($totals['pays_order_ref']));
   if ($earnings) earnings_reserve_tx($db, $orderRef, $earnings, $currency);
 

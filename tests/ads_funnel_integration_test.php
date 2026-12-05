@@ -806,6 +806,25 @@ $gpcCtx = payment_intent_ad_context();
 af_check('11.7 Global Privacy Control at checkout counts as declined, whatever the cookie says, and nothing about the browser is kept', $gpcCtx['consent'] === 'declined' && $gpcCtx['ip'] === null && $gpcCtx['fbp'] === null && $gpcCtx['ua'] === null);
 unset($_SERVER['HTTP_SEC_GPC']);
 
+/* 11.7b a Smartship renewal charged in an operator's browser (Admin > Smartship > Retry) who once accepted cookies on the
+   storefront and came from an ad: the renewal takes none of the operator's choice, browser or visit, and no Purchase goes */
+$checkoutAs(['upw_consent' => 'accepted', '_fbp' => 'fb.1.1764900000000.999'], ['source' => 'facebook', 'medium' => 'paid_social', 'campaign' => 'operator-visit', 'content' => '', 'term' => '',
+    'referrer' => '', 'landing' => '/m/l.php?fbclid=IwAR0OPERATOR1', 'ts' => time() - 120, 'fbclid' => 'IwAR0OPERATOR1', 'gclid' => 'CjOPERATOR1'], ['HTTP_USER_AGENT' => 'OperatorBrowser/1.0']);
+$rnIntent = payment_intent_create($ft3Totals + ['smartship_renewal_of' => 987654], $ft3Buyer('renewal'), 'paypal', 'USD', ['no_hold_limit' => true]);
+$rnOrder = 'FTPP'.strtoupper($run3).'R1'; $rnCapture = 'FTCAP'.strtoupper($run3).'R1';
+$rnReady = is_array($rnIntent) && payment_intent_attach_provider_order((string)$rnIntent['intent_ref'], $rnOrder);
+$irn = $rnReady ? $intentRow((string)$rnIntent['intent_ref']) : [];
+af_check('11.7b a renewal intent made in an operator\'s browser saves "declined", no Meta cookie, address or browser, no click id and no visit attribution',
+    $rnReady && ($irn['ad_consent'] ?? '') === 'declined' && $irn['ad_fbp'] === null && $irn['ad_fbc'] === null && $irn['ad_client_ip'] === null && $irn['ad_user_agent'] === null
+    && $irn['fbclid'] === null && $irn['gclid'] === null && json_decode((string)$irn['attribution_snapshot'], true) === [], payment_intent_create_error().' '.json_encode($irn));
+$capiBefore = count($GLOBALS['af_capi']);
+$rnRes = $rnReady ? payment_finalize_capture($rnOrder, $ppPayload($rnOrder, $rnCapture), 'browser:'.$rnCapture, 'BROWSER.CAPTURE.COMPLETED', hash('sha256', 'ft3r-'.$rnOrder)) : [];
+$rnRef = (string)($rnIntent['order_ref'] ?? '');
+$rno = $orderRow($rnRef);
+af_check('11.7b captured in that same request: nothing goes to Meta, and the renewal order is credited to no ad source or click',
+    !empty($rnRes['ok']) && count($GLOBALS['af_capi']) === $capiBefore && ($rno['ad_purchase_status'] ?? '') === 'skip:noconsent' && ($rno['source'] ?? '') === 'smartship'
+    && (string)($rno['utm_source'] ?? '') === '' && (string)($rno['utm_campaign'] ?? '') === '' && ($rno['fbclid'] ?? null) === null && ($rno['gclid'] ?? null) === null, json_encode($rnRes).' '.json_encode($rno));
+
 /* 11.8 the shopper's own browser declined between checkout and payment: their latest choice wins */
 $checkoutAs(['upw_consent' => 'accepted', '_fbp' => 'fb.1.1764900000000.777'], ['source' => 'google', 'medium' => 'cpc', 'campaign' => 'brand', 'content' => '', 'term' => '', 'referrer' => '',
     'landing' => '/m/index.php', 'ts' => time() - 30, 'gclid' => 'CjWITHDRAW1']);

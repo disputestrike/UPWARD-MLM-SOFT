@@ -308,8 +308,12 @@ emf_check('18: the contact form queues the message to support with the sender as
 
 /* ---------- 19. the activity reminder ---------- */
 $comp = (string)file_get_contents(dirname(__DIR__).'/m/inc/compensation_v2.php');
-$start = strpos($comp, 'function compensation_v2_activity_reminders(');
-$body19 = $start === false ? '' : substr($comp, $start, (int)strpos($comp, "\n}\n", $start) - $start);
+/* the sender (compensation_v2_activity_reminders) and the builder it calls (compensation_v2_activity_reminder_email) */
+$body19 = '';
+foreach (['function compensation_v2_activity_reminders(', 'function compensation_v2_activity_reminder_email('] as $fn19) {
+    $start = strpos($comp, $fn19);
+    $body19 .= $start === false ? '' : substr($comp, $start, (int)strpos($comp, "\n}\n", $start) - $start);
+}
 emf_check('19: the activity reminder is built in the shared layout (#3b2a0a) with links from app_url() (rendered with partner fixtures in tests/program_fix2_integration_test.php)',
     strpos($body19, 'email_render(') !== false && strpos($body19, 'app_url()') !== false && strpos($body19, 'email_layout(') === false && strpos(email_render(['heading' => 'x']), '#3b2a0a') !== false);
 

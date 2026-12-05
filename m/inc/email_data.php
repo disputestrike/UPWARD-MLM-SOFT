@@ -656,6 +656,21 @@ function email_check_interest(array $message, string $arg): string
     return (string)$status === 'new' ? '' : 'partner question is '.$status;
 }
 
+/* How many test sends this operator has left this hour (mail_send_test() allows 20). */
+function email_test_sends_left(string $operatorRef): int
+{
+    $db = function_exists('db') ? db() : null;
+    $operatorRef = substr(trim($operatorRef), 0, 110);
+    if (!$db || $operatorRef === '') return 0;
+    $stmt = @$db->prepare('SELECT hits FROM m_rate WHERE rkey=? AND reset_at>=NOW() LIMIT 1');
+    if (!$stmt) return 0;
+    $key = substr('email-test:'.$operatorRef, 0, 160);
+    $stmt->bind_param('s', $key);
+    if (!$stmt->execute()) return 0;
+    $hits = (int)($stmt->get_result()->fetch_row()[0] ?? 0);
+    return max(0, 20 - $hits);
+}
+
 /* bundle:PID: the bundle's dated price has ended or not started, or the bundle is off sale (a campaign built around
    the Christmas Trio never goes out after the Trio ends). */
 function email_check_bundle(array $message, string $arg): string

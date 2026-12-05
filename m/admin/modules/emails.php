@@ -1,11 +1,13 @@
 <?php
-/* EMAILS: every email Upward sends, who gets it, and whether it is on (Flows), and the send settings: heading font,
-   time zone, morning send hour, quiet hours and the marketing frequency cap (Settings). Marketing and admin roles. */
+/* EMAILS: every email Upward sends (Admin > Emails: health, flows, the owner switches for each marketing program,
+   previews, test sends, the outbox, the gallery and the send settings) and the seasonal and one-off campaigns (Admin >
+   Campaigns: write, preview, test and schedule). Marketing and admin roles. */
 return [
   'items' => [
     ['section' => 'Marketing', 'label' => 'Emails', 'href' => '/m/admin/emails.php', 'key' => 'emails'],
+    ['section' => 'Marketing', 'label' => 'Campaigns', 'href' => '/m/admin/campaigns.php', 'key' => 'campaigns'],
   ],
   'routes' => [
-    'marketing' => ['emails.php'],
+    'marketing' => ['emails.php', 'campaigns.php'],
   ],
 ];

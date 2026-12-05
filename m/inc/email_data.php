@@ -13,7 +13,8 @@ function email_setting(string $key, $default = null)
     return function_exists('setting') ? setting('email.'.$key, $default) : $default;
 }
 
-/* Every setting the Settings tab shows: label, type (select or int), choices or range, default and a line of help. */
+/* Every setting the Settings tab shows: label, type (select, int, code: blank or a code from Admin > Promos, readonly: shown,
+   never saved from the form), choices or range, default and a line of help. */
 function email_settings_schema(): array
 {
     return [
@@ -39,6 +40,10 @@ function email_settings_schema(): array
             'help' => 'Used when the gift is a percent off.'],
         'birthday_gift_days' => ['label' => 'Days the birthday code works', 'type' => 'int', 'min' => 7, 'max' => 60, 'default' => 14,
             'help' => 'Counted from the birthday, to the end of that day in the reader\'s time.'],
+        'winback_offer_code' => ['label' => 'Win-back code (blank = none)', 'type' => 'code', 'default' => '',
+            'help' => 'A code from Admin > Promos for the first win-back email. First-order and personal codes cannot be used here.'],
+        'journal_last_issue' => ['label' => 'Last Upward Journal issue', 'type' => 'readonly', 'default' => '',
+            'help' => 'Set by the email series job when an issue goes out. The next issue has the posts published after it.'],
     ];
 }
 
@@ -48,6 +53,11 @@ function email_setting_value(string $key)
     $field = email_settings_schema()[$key] ?? null;
     if (!$field) return email_setting($key);
     $value = email_setting($key, $field['default']);
+    if ($field['type'] === 'readonly') return is_scalar($value) ? (string)$value : (string)$field['default'];
+    if ($field['type'] === 'code') {
+        $code = strtoupper(trim(is_scalar($value) ? (string)$value : ''));
+        return preg_match('/^[A-Z0-9]{1,40}$/', $code) ? $code : '';
+    }
     if ($field['type'] === 'select') return isset($field['options'][(string)$value]) ? (string)$value : $field['default'];
     if (!is_numeric($value)) return $field['default'];
     $value = (int)$value;

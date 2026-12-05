@@ -27,9 +27,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         /* check every field first; save only when all of them are valid */
         $changes = []; $bad = [];
         foreach ($schema as $key => $field) {
-            if (!array_key_exists($key, $_POST)) continue;
+            if ($field['type'] === 'readonly' || !array_key_exists($key, $_POST)) continue;
             $raw = trim((string)$_POST[$key]);
-            if ($field['type'] === 'select') {
+            if ($field['type'] === 'code') {
+                /* blank, or a live code from Admin > Promos that anyone may use (not a first-order or personal code) */
+                $value = strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', $raw));
+                if ($value !== '') {
+                    $promo = null;
+                    $find = $db->prepare('SELECT first_order_only, assigned_email, single_use FROM m_promos WHERE code=? LIMIT 1');
+                    if ($find) { $find->bind_param('s', $value); if ($find->execute()) $promo = $find->get_result()->fetch_assoc(); }
+                    if (!$promo || !empty($promo['first_order_only']) || trim((string)($promo['assigned_email'] ?? '')) !== '' || !empty($promo['single_use'])) {
+                        $bad[] = $field['label'].' (blank, or a code from Admin > Promos that is not a first-order or personal code)';
+                        continue;
+                    }
+                }
+            } elseif ($field['type'] === 'select') {
                 if (!isset($field['options'][$raw])) { $bad[] = $field['label']; continue; }
                 $value = $raw;
             } else {
@@ -98,7 +110,11 @@ if ($error !== '') echo '<div class="auth-alert">'.esc($error).'</div>';
     <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
     <?php foreach ($schema as $key => $field): $current = email_setting_value($key); ?>
       <label class="field"><span><?= esc($field['label']) ?></span>
-        <?php if ($field['type'] === 'select'): ?>
+        <?php if ($field['type'] === 'readonly'): ?>
+          <b><?= (string)$current !== '' ? esc(email_date((string)$current) ?: (string)$current) : 'None yet' ?></b>
+        <?php elseif ($field['type'] === 'code'): ?>
+          <input type="text" name="<?= esc($key) ?>" value="<?= esc((string)$current) ?>" maxlength="40" style="text-transform:uppercase" autocomplete="off">
+        <?php elseif ($field['type'] === 'select'): ?>
           <select name="<?= esc($key) ?>">
             <?php foreach ($field['options'] as $value => $label): ?><option value="<?= esc((string)$value) ?>"<?= (string)$current === (string)$value ? ' selected' : '' ?>><?= esc($label) ?></option><?php endforeach; ?>
           </select>

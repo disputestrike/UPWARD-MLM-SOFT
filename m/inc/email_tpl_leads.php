@@ -445,7 +445,7 @@ function email_winback_offer(string $country, string $zone): ?array
 {
     @include_once __DIR__.'/offers.php';
     if (!function_exists('promo_lookup') || !function_exists('promotions_enabled') || !promotions_enabled()) return null;
-    $code = strtoupper(trim((string)email_setting('winback_offer_code', '')));
+    $code = (string)email_setting_value('winback_offer_code');
     if ($code === '') return null;
     $promo = promo_lookup($code);
     if (!$promo || !empty($promo['first_order_only']) || trim((string)($promo['assigned_email'] ?? '')) !== '' || !empty($promo['single_use'])) return null;

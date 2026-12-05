@@ -22,10 +22,18 @@ function env_decimal($name, $minimum=0.0, $maximum=null){
   if ($value < (float)$minimum || ($maximum !== null && $value > (float)$maximum)) return null;
   return $value;
 }
-function subscription_discount_percent(){ return env_decimal('SUBSCRIPTION_DISCOUNT_PERCENT', 0, 30); }
-/* The customer Smartship saving shown to shoppers: the admin Pricing page when present. */
+/* The customer Smartship saving: the percent the owner saved in Admin > Pricing (pricing.customer_smartship_discount_percent),
+   or null while it has not been saved or is 0. It is the one figure for Smartship: the price charged (price_unit on the
+   customer_smartship channel), every page and email that prints the saving, and the release gate in
+   subscriptions_enabled() all follow it, so they cannot disagree. The SUBSCRIPTION_DISCOUNT_PERCENT value is no longer read. */
+function subscription_discount_percent(){
+  if (!function_exists('pricing_discount_saved') || !function_exists('pricing_discount_percent')) return null;
+  if (!pricing_discount_saved('customer_smartship')) return null;
+  $percent = pricing_discount_percent('customer_smartship');
+  return $percent > 0 ? (float)$percent : null;
+}
+/* The customer Smartship saving shown to shoppers: the same figure. */
 function smartship_display_percent(){
-  if (function_exists('pricing_discount_percent')) return pricing_discount_percent('customer_smartship');
   return subscription_discount_percent();
 }
 function subscription_discount_rate(){

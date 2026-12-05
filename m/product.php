@@ -193,10 +193,14 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
         <?php endif; ?>
         <div class="popt">
           <?php if ($__sub): ?>
+          <?php /* Subscribe & save, chosen first as Seed, Bloom and IM8 do; the binding agreement is the unticked terms box at
+             checkout. The saving is the one Smartship percent (Admin > Pricing). */
+          $__subDay = price_per_day((float)$subUnit['local'], $__facts, (string)$unit['currency']);
+          $__subShip = (function_exists('shipping_always_free') && shipping_always_free((string)($shopCountry['country_code'] ?? ''))) ? 'Free shipping' : free_shipping_line($shopCountry); ?>
           <label class="popt-row popt-best">
             <input type="radio" name="sub" value="1" checked>
-            <span class="popt-main"><b>Smartship, every <?= $__every ?> days</b><ul class="popt-why"><?php if ($__subQty > 1): ?><li>This bottle holds <?= (int)$__days ?> servings, so Smartship starts at <?= (int)$__subQty ?> bottles per delivery to last the <?= $__every ?> days. You can change it above.</li><?php endif; ?><li>Save <?= esc(number_format($subscriptionPercent, 0)) ?>% today and on every delivery</li><li>A reminder before each one ships</li><li>Pause, skip or cancel online, any time</li><?php $__mbl0 = money_back_line(); if ($__mbl0 !== ''): ?><li><?= esc(ucfirst($__mbl0)) ?></li><?php endif; ?></ul></span>
-            <span class="popt-price"><span class="was"><?= $subUnit['local'] < $unit['local'] ? esc($priceText) : '' ?></span><?= esc($subscriptionPriceText) ?></span>
+            <span class="popt-main"><b>Subscribe &amp; save <?= esc(number_format($subscriptionPercent, 0)) ?>%</b><span class="popt-note" style="display:block">Smartship, delivered every <?= $__every ?> days</span><ul class="popt-why"><li>Save <?= esc(number_format($subscriptionPercent, 0)) ?>% on every delivery</li><?php if ($__subShip !== ''): ?><li><?= esc($__subShip) ?></li><?php endif; ?><li>Swap bottles, skip, pause or cancel online</li><li>A reminder before each delivery</li><?php $__mbl0 = money_back_line(); if ($__mbl0 !== ''): ?><li><?= esc(ucfirst($__mbl0)) ?></li><?php endif; ?><?php if ($__subQty > 1): ?><li>This bottle holds <?= (int)$__days ?> servings, so Smartship sends <?= (int)$__subQty ?> bottles per delivery to last the <?= $__every ?> days.</li><?php endif; ?></ul><span class="popt-note popt-renew" style="display:block;margin-top:.35rem">Renews every <?= $__every ?> days until you cancel. Cancel online any time.</span></span>
+            <span class="popt-price"><span class="was"><?= $subUnit['local'] < $unit['local'] ? esc($priceText) : '' ?></span><?= esc($subscriptionPriceText) ?><?php if ($__subDay !== ''): ?><small class="popt-day" style="display:block;font-size:.78rem;color:var(--muted);font-weight:500"><?= esc($__subDay) ?></small><?php endif; ?></span>
           </label>
           <label class="popt-row">
             <input type="radio" name="sub" value="0">
@@ -417,10 +421,14 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   function isSub(){var r=f.querySelector('input[name=sub]:checked');return r&&r.value==='1';}
   function sync(){ var c=f.querySelector('#ladder input[name=qty]:checked'),rp=c?c.parentNode.querySelector('.rp'):null,v=rp?rp.getAttribute('data-'+(isSub()?'sub':'one')):'';v=v||(isSub()?pSub:pOne);if(sbP)sbP.textContent=v;var sp=document.getElementById('pdStickyPrice');if(sp)sp.textContent=v; }
   function mode(){return isSub()?'sub':'one';}
-  function paint(){var m=mode();document.querySelectorAll('#ladder .rp').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});document.querySelectorAll('#ladder .save').forEach(function(e){var v=e.getAttribute('data-'+m)||'';e.textContent=v;e.hidden=!v;});document.querySelectorAll('#ladder .rday').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});var b=document.getElementById('addBtn');if(b&&b.getAttribute('data-'+m))b.textContent=b.getAttribute('data-'+m);document.querySelectorAll('#ladder .rung').forEach(function(r){r.classList.toggle('on',!!r.querySelector('input:checked'));});}
-  <?php /* choosing Smartship selects enough bottles to last until the next delivery (2 for a 15-serving bottle); the shopper can still change it */ ?>
+  function paint(){var m=mode();document.querySelectorAll('#ladder .rp').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});document.querySelectorAll('#ladder .save').forEach(function(e){var v=e.getAttribute('data-'+m)||'';e.textContent=v;e.hidden=!v;});document.querySelectorAll('#ladder .rday').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});var b=document.getElementById('addBtn');if(b&&b.getAttribute('data-'+m))b.textContent=b.getAttribute('data-'+m);rungs();document.querySelectorAll('#ladder .rung').forEach(function(r){r.classList.toggle('on',!!r.querySelector('input:checked'));});}
+  <?php /* Subscribe & save sends one supply per delivery: only the rung that lasts until the next delivery shows, and it is
+     selected (2 for a 15-serving bottle), so a Smartship never ships three bottles a delivery by accident. One-time
+     brings back the 1, 2, 3 ladder. */ ?>
+  function rungs(){var l=document.getElementById('ladder');if(!l)return;var n=parseInt(l.getAttribute('data-subqty'),10)||1,s=isSub();
+    l.querySelectorAll('.rung').forEach(function(r){var i=r.querySelector('input[name=qty]');if(!i)return;var keep=!s||parseInt(i.value,10)===n;r.hidden=!keep;if(s&&keep)i.checked=true;});}
 
-  f.addEventListener('change',function(e){if(e.target&&e.target.name==='sub'&&isSub()){var l=document.getElementById('ladder'),n=l?parseInt(l.getAttribute('data-subqty'),10)||1:1,c=f.querySelector('input[name=qty]:checked');if(c&&parseInt(c.value,10)<n){var r=f.querySelector('input[name=qty][value="'+n+'"]');if(r)r.checked=true;}}sync();paint();}); sync(); paint(); document.addEventListener('DOMContentLoaded',sync);   /* the bottom bar comes after this script */
+  f.addEventListener('change',function(){paint();sync();}); paint(); sync(); document.addEventListener('DOMContentLoaded',sync);   /* the bottom bar comes after this script */
   if(sbA) sbA.addEventListener('click',function(){ f.submit(); });
   if(bar && 'IntersectionObserver' in window){
     new IntersectionObserver(function(es){es.forEach(function(e){bar.classList.toggle('show',!e.isIntersecting);});},{threshold:0}).observe(f);

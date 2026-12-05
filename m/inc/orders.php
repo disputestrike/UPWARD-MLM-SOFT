@@ -95,9 +95,8 @@ function tax_rate_for($state){
    on the shopper's channel (retail, or the member price for a signed-in Brand Partner).
    Each line also carries the frozen pricing context (currency, country, both rates,
    channel) so the order keeps it however the cart reaches order_insert().
-   Smartship lines are priced on the Smartship channel from the admin Pricing page; the
-   SUBSCRIPTION_DISCOUNT_PERCENT environment value (subscription_discount_rate()) stays only
-   the release gate inside subscriptions_enabled().
+   Smartship lines are priced on the Smartship channel from the admin Pricing page, the same
+   saved percent the release gate inside subscriptions_enabled() reads.
    $state = destination state (2-letter) when known; '' computes without US sales tax. */
 function cart_compute($state='',$zip='',$city=''){
   @include_once __DIR__.'/offers.php';

@@ -20,6 +20,12 @@ $country = country_current();
 $freeShip = free_shipping_progress($t);
 $memberPricing = pricing_is_member_channel(price_channel_current());
 $smartshipPercent = pricing_discount_percent(price_channel_current(true));
+/* a one-time line that could be on Smartship gets "Subscribe & save": a bottle (not a pack or bundle) whose label allows a
+   schedule, where Smartship is offered, with a saving to show */
+$smartshipCan = smartship_offered() && $smartshipPercent > 0;
+$smartshipSwitch = static function (array $it, array $p) use ($smartshipCan): bool {
+  return $smartshipCan && empty($it['sub']) && empty($it['is_pack']) && empty($it['is_bundle']) && !product_is_pack($p) && smartship_eligible($p);
+};
 ?>
 <div class="pagehead"><div class="wrap"><h1>Your Bag</h1></div></div>
 <section><div class="wrap">
@@ -38,7 +44,7 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
       <?php foreach ($items as $it){ $p=$products[(int)$it['product_id']]; $img=pphoto($p); /* the same picture as the shop and the product page */ ?>
       <div class="citem">
         <a class="ci" href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><?= $img ? '<img src="'.esc($img).'" alt="">' : pbottle($p['product_name'], ptint($p['product_id'])) ?></a>
-        <div><a href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><div class="nm"><?= esc($p['product_name']) ?></div></a><div style="color:var(--gray);font-size:.82rem"><?= $m($it['price']) ?> each<?= !empty($it['is_pack']) ? ' &middot; Pack' : (!empty($it['is_bundle']) ? ' &middot; Bundle' : '') ?></div><?= bag_qty_control($it, (string)$p['product_name']) ?><?= function_exists('bag_stock_note') ? bag_stock_note($p, (int)$it['qty']) : '' ?><?php if($it['sub']): ?><div style="margin-top:.3rem"><span class="subtag">↻ Smartship<?= $smartshipPercent > 0 ? ' · save '.esc(number_format($smartshipPercent, 0)).'%' : '' ?></span></div><?php endif; ?></div>
+        <div><a href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><div class="nm"><?= esc($p['product_name']) ?></div></a><div style="color:var(--gray);font-size:.82rem"><?= $m($it['price']) ?> each<?= !empty($it['is_pack']) ? ' &middot; Pack' : (!empty($it['is_bundle']) ? ' &middot; Bundle' : '') ?></div><?= bag_qty_control($it, (string)$p['product_name']) ?><?= function_exists('bag_stock_note') ? bag_stock_note($p, (int)$it['qty']) : '' ?><?php if($it['sub']): ?><div style="margin-top:.3rem"><span class="subtag">↻ Smartship<?= $smartshipPercent > 0 ? ' · save '.esc(number_format($smartshipPercent, 0)).'%' : '' ?></span> <a class="textlink" style="font-size:.82rem" href="/m/add.php?subset=<?= (int)$p['product_id'] ?>&amp;sub=0&amp;t=<?= esc(csrf_token()) ?>">Switch to one-time</a></div><?php elseif ($smartshipSwitch($it, $p)): ?><div style="margin-top:.3rem"><a class="textlink" style="font-size:.82rem" href="/m/add.php?subset=<?= (int)$p['product_id'] ?>&amp;sub=1&amp;t=<?= esc(csrf_token()) ?>">Subscribe &amp; save <?= esc(number_format($smartshipPercent, 0)) ?>%</a></div><?php endif; ?></div>
         <div class="pr"><?= $m($it['line']) ?></div>
         <a href="/m/add.php?remove=<?= (int)$p['product_id'] ?>&amp;t=<?= esc(csrf_token()) ?>" title="Remove" aria-label="Remove <?= esc($p['product_name']) ?>" class="citem-rm" style="color:var(--gray);font-weight:700;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px">✕</a>
       </div>

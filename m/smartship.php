@@ -44,7 +44,7 @@ require_once __DIR__.'/inc/header.php';
   </ol>
   <h2 class="h2" style="margin:40px 0 14px">Questions</h2>
   <details class="faq-item"><summary>Do I save on every order or just the first?</summary><div class="faq-answer"><p>Every order, for as long as the Smartship stays active.</p></div></details>
-  <details class="faq-item"><summary>Can I change the bottle?</summary><div class="faq-answer"><p>Yes. Cancel the one you have and start another from its product page, or email us and we will swap it for you.</p></div></details>
+  <details class="faq-item"><summary>Can I change the bottle?</summary><div class="faq-answer"><p>Yes. Swap or add bottles from your Smartship page.</p></div></details>
   <?php if ($cardRenews): ?><details class="faq-item"><summary>When is my card charged?</summary><div class="faq-answer"><p>If you paid by card while signed in, on the day each delivery ships, at the Smartship price shown on your account; the reminder email arrives before that. If you paid another way, or as a guest, we email you the order and how to pay it a few days before each delivery.</p></div></details>
   <?php else: ?><details class="faq-item"><summary>How do I pay for each delivery?</summary><div class="faq-answer"><p>A few days before each delivery we email you the order at the Smartship price and how to pay it. Nothing is charged automatically, and the delivery ships once it is paid.</p></div></details><?php endif; ?>
   <details class="faq-item"><summary>What if I want to stop?</summary><div class="faq-answer"><p>Cancel from your account any time. Deliveries already shipped follow the <a href="/m/legal.php?doc=returns">returns and guarantee policy</a>.</p></div></details>

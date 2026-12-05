@@ -40,10 +40,15 @@ function cart_drawer_html(): string
         $h .= '<div class="bag-ship">'.($ship['free'] ? 'You have <b>free shipping</b>' : 'You are <b>'.$m($ship['short']).'</b> from free shipping').'<div class="bag-track"><i style="width:'.(int)$ship['pct'].'%"></i></div></div>';
     }
     $h .= '<div class="bag-lines">';
+    /* each line can switch between Smartship and one-time (add.php?subset=), with the quantity kept */
+    $ssPercent = pricing_discount_percent(price_channel_current(true));
+    $ssCan = function_exists('smartship_offered') && smartship_offered() && $ssPercent > 0;
     foreach ($items as $it) {
         $p = $products[(int)$it['product_id']]; $img = pphoto($p); /* the same picture as the shop and the product page (pimg alone is blank, or the old label, for the nine bottles) */ $name = (string)$p['product_name'];
         $h .= '<div class="bag-line"><a class="bag-pic" href="/m/product.php?id='.(int)$p['product_id'].'">'.($img !== '' ? '<img src="'.esc($img).'" alt="">' : '').'</a>'
-            .'<div class="bag-main"><a href="/m/product.php?id='.(int)$p['product_id'].'"><b>'.esc($name).'</b></a><span>'.$m($it['price']).' each'.(!empty($it['sub']) ? ' &middot; Smartship' : '').(!empty($it['is_pack']) ? ' &middot; Pack' : (!empty($it['is_bundle']) ? ' &middot; Bundle' : '')).'</span>'.bag_qty_control($it, $name).(function_exists('bag_stock_note') ? bag_stock_note($p, (int)$it['qty']) : '').'</div>'
+            .'<div class="bag-main"><a href="/m/product.php?id='.(int)$p['product_id'].'"><b>'.esc($name).'</b></a><span>'.$m($it['price']).' each'.(!empty($it['sub']) ? ' &middot; Smartship' : '').(!empty($it['is_pack']) ? ' &middot; Pack' : (!empty($it['is_bundle']) ? ' &middot; Bundle' : '')).'</span>'.bag_qty_control($it, $name).(function_exists('bag_stock_note') ? bag_stock_note($p, (int)$it['qty']) : '')
+            .(!empty($it['sub']) ? '<a class="textlink bag-subswitch" href="/m/add.php?subset='.(int)$p['product_id'].'&amp;sub=0&amp;t='.esc(csrf_token()).'">Switch to one-time</a>'
+              : (($ssCan && empty($it['is_pack']) && empty($it['is_bundle']) && !product_is_pack($p) && smartship_eligible($p)) ? '<a class="textlink bag-subswitch" href="/m/add.php?subset='.(int)$p['product_id'].'&amp;sub=1&amp;t='.esc(csrf_token()).'">Subscribe &amp; save '.esc(number_format($ssPercent, 0)).'%</a>' : '')).'</div>'
             .'<div class="bag-right"><b>'.$m($it['line']).'</b><a href="/m/add.php?remove='.(int)$p['product_id'].'&amp;t='.esc(csrf_token()).'" class="bag-rm" data-bag-remove="'.(int)$p['product_id'].'" aria-label="Remove '.esc($name).'">Remove</a></div></div>';
     }
     $h .= '</div>';

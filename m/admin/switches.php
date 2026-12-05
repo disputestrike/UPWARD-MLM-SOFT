@@ -124,7 +124,12 @@ if (!$canEdit) echo '<div class="auth-alert">You can read this page. To change a
 
 <div class="adm-panel adm-form">
   <h2 class="adm-panel-h">Values</h2>
-  <?php foreach (ops_values() as [$name, $label, $help]): ?>
+  <?php foreach (ops_values() as [$name, $label, $help]):
+    if ($name === 'SUBSCRIPTION_DISCOUNT_PERCENT') {   /* the Smartship saving is one figure, kept in Admin > Pricing (subscription_discount_percent()) */
+      $__ssPct = subscription_discount_percent();
+      echo '<p class="field" style="margin:0 0 14px"><b>Smartship saving</b>: set in <a href="/m/admin/pricing.php">Admin &gt; Pricing</a> (now '.esc($__ssPct !== null ? rtrim(rtrim(number_format((float)$__ssPct, 2), '0'), '.').'%' : 'not set').')</p>';
+      continue;
+    } ?>
   <form method="post" action="/m/admin/switches.php" style="margin-bottom:14px">
     <input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="value"><input type="hidden" name="name" value="<?= esc($name) ?>">
     <label class="field"><span><?= esc($label) ?> <span class="adm-muted">&middot; <?= esc($help) ?></span></span>

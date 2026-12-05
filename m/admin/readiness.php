@@ -121,7 +121,7 @@ $mlmChecks = [
 $subscriptionChecks = [
   readiness_check('Recurring-billing approval', readiness_present('SUBSCRIPTION_APPROVAL_REF'), 'cancellation, notices, provider, and support evidence'),
   readiness_check('Approved recurring price', readiness_present('SUBSCRIPTION_PRICING_APPROVAL_REF'), 'SUBSCRIPTION_PRICING_APPROVAL_REF'),
-  readiness_check('Explicit subscription discount', subscription_discount_percent() !== null, 'SUBSCRIPTION_DISCOUNT_PERCENT; 0–30, no default'),
+  readiness_check('Customer Smartship discount saved in Admin > Pricing', function_exists('pricing_discount_saved') && pricing_discount_saved('customer_smartship'), 'Admin > Pricing'),
   readiness_check('Commerce prerequisite', readiness_all($commerceChecks), 'DTC commerce ready first'),
 ];
 $challengeChecks = [

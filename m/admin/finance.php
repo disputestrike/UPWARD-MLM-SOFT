@@ -23,7 +23,10 @@ $nPayoutReq = (int)  a_scalar("SELECT COUNT(*) FROM m_payout_requests WHERE stat
 $taxCollected = (float)a_scalar("SELECT COALESCE(SUM(tax/NULLIF(sales_rate,0)),0) FROM m_orders WHERE amount_captured>0");
 $errors7d = (int)a_scalar("SELECT COUNT(*) FROM m_errors WHERE created_at >= (NOW() - INTERVAL 7 DAY)");
 $subActive  = (int)  a_scalar("SELECT COUNT(*) FROM m_subscriptions WHERE status='active'");
-$subRunRate = (float)a_scalar("SELECT COALESCE(SUM(price*qty),0) FROM m_subscriptions WHERE status='active'");
+/* m_subscriptions.price is what one delivery costs, delivery and tax included (smartship_store_price), in the
+   Smartship's own currency: one figure per currency, never added across currencies */
+$subRunRates = a_rows("SELECT currency, COALESCE(SUM(price),0) total FROM m_subscriptions WHERE status='active' GROUP BY currency ORDER BY currency");
+$subRunRateText = $subRunRates ? implode(' + ', array_map(static fn($r) => money_in((float)$r['total'], (string)($r['currency'] ?: 'USD')), $subRunRates)) : money(0);
 
 $byDay = a_rows("SELECT DATE(COALESCE(paid_at,created_at)) d, COUNT(*) n, COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) rev FROM m_orders
   WHERE amount_captured>0 AND COALESCE(paid_at,created_at) >= (NOW() - INTERVAL 30 DAY) GROUP BY DATE(COALESCE(paid_at,created_at)) ORDER BY d DESC LIMIT 30");
@@ -58,7 +61,7 @@ admin_pagehead('Finance','Money paid in, refunds, what is owed to partners, and 
   <?php fcard('Payout requests open', money($payoutReq), $nPayoutReq.' waiting to be paid'); ?>
   <?php fcard('Tax / VAT collected', money($taxCollected), ($taxState !== '' && $taxRate > 0) ? 'US sales tax: '.rtrim(rtrim(number_format($taxRate, 3), '0'), '.').'% on orders shipped to '.$taxState : 'No US sales tax is charged. VAT follows each country (Countries & rates)'); ?>
   <?php fcard('Page errors in the last 7 days', $errors7d === 0 ? '0' : ($errorsLink ? '<a href="/m/admin/errors.php" style="color:inherit">'.$errors7d.'</a>' : (string)$errors7d), $errors7d === 0 ? 'None recorded' : ($errorsLink ? 'Open the list in Admin > Errors' : 'An admin can open the list in Admin > Errors')); ?>
-  <?php fcard('Smartship each month', money($subRunRate), $subActive.' active Smartship orders'); ?>
+  <?php fcard('Smartship each delivery', esc($subRunRateText), $subActive.' active Smartship orders'); ?>
 </div>
 
 <div class="dcols" style="margin-top:1.4rem">

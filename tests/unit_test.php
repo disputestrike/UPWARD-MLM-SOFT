@@ -55,15 +55,20 @@ putenv('FREE_SHIPPING_THRESHOLD');
 putenv('FULFILLMENT_APPROVAL_REF');
 putenv('PRICING_APPROVAL_REF');
 
+/* The Smartship saving is the percent saved in Admin > Pricing (pricing.customer_smartship_discount_percent); the
+   SUBSCRIPTION_DISCOUNT_PERCENT server value is no longer read. No database here: the settings cache stands in. */
 putenv('SUBSCRIPTIONS_ENABLED=1');
-putenv('SUBSCRIPTION_DISCOUNT_PERCENT');
+putenv('SUBSCRIPTION_DISCOUNT_PERCENT=12.5');
 putenv('SUBSCRIPTION_APPROVAL_REF');
 putenv('SUBSCRIPTION_PRICING_APPROVAL_REF');
-check('subscription: flag alone cannot activate and has no discount default', !subscriptions_enabled() && subscription_discount_percent() === null);
-putenv('SUBSCRIPTION_DISCOUNT_PERCENT=12.5');
+$GLOBALS['upward_settings_cache'] = [];
+check('subscription: flag alone cannot activate and has no discount default (the server value is not read)', !subscriptions_enabled() && subscription_discount_percent() === null);
 putenv('SUBSCRIPTION_APPROVAL_REF=subscription-controls-test');
 putenv('SUBSCRIPTION_PRICING_APPROVAL_REF=subscription-pricing-test');
+check('subscription: approvals without a saved Pricing percent stay off', !subscriptions_enabled());
+$GLOBALS['upward_settings_cache'] = ['pricing.customer_smartship_discount_percent' => 12.5];
 check('subscription: explicit approved 12.5% price is used', subscriptions_enabled() && abs(subscription_discount_rate() - 0.125) < 0.0001);
+unset($GLOBALS['upward_settings_cache']);
 putenv('SUBSCRIPTIONS_ENABLED');
 putenv('SUBSCRIPTION_DISCOUNT_PERCENT');
 putenv('SUBSCRIPTION_APPROVAL_REF');

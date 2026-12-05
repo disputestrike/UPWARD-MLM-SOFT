@@ -752,6 +752,8 @@ function payment_order_input_from_snapshot(string $orderRef, array $cart, array 
   foreach (['currency','country_code','sales_rate','commission_rate','price_channel','compensation_sponsor_id'] as $key) {
     if (array_key_exists($key, $cart) && !array_key_exists($key, $input)) $input[$key] = $cart[$key];
   }
+  /* a Smartship renewal (smartship_build_totals) is written as source 'smartship', so it never starts another Smartship */
+  if (!empty($cart['smartship_renewal_of'])) $input['source'] = 'smartship';
   return $input;
 }
 

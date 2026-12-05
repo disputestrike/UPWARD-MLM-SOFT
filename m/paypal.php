@@ -99,6 +99,11 @@ if ($action === 'create' && trim((string)($_POST['pay_order'] ?? '')) !== '') {
 if ($action === 'create') {
   $current = current_user();
   $businessPerson = business_current_person();
+  /* A bag with a Smartship line: an account and the ticked terms box first, the same rules as checkout.php, before any
+     intent or PayPal order exists. */
+  $smartshipBag = function_exists('subscriptions_enabled') && subscriptions_enabled() && function_exists('smartship_bag_lines') && smartship_bag_lines();
+  if ($smartshipBag && !$current && !$businessPerson) payment_json(['ok'=>false,'error'=>'Smartship needs an account. Sign in or create one, or buy one-time instead.'], 422);
+  if ($smartshipBag && (string)($_POST['smartship_consent'] ?? '') !== '1') payment_json(['ok'=>false,'error'=>'Please tick the box to agree to the Smartship terms, or buy one-time.'], 422);
   $email = strtolower(trim((string)($_POST['email'] ?? ($businessPerson['canonical_email'] ?? ($current['email'] ?? '')))));
   $name = trim((string)($_POST['fname'] ?? '').' '.(string)($_POST['lname'] ?? ''));
   $line1 = trim((string)($_POST['address'] ?? ''));
@@ -169,6 +174,7 @@ if ($action === 'create') {
     'purchaser_person_ref'=>$businessPerson ? (string)$businessPerson['person_ref'] : '',
     'marketing'=>!empty($_POST['marketing']),
   ];
+  if ($smartshipBag) $customer['smartship_consent'] = smartship_consent_record(smartship_bag_terms($totals, 'paypal'));
   /* Referral credit decided in the shopper's request, not in a later webhook without a session. */
   if (function_exists('order_compensation_sponsor')) {
     $totals['compensation_sponsor_id'] = order_compensation_sponsor($totals + ['ambassador_ref' => substr((string)($_SESSION['mref'] ?? ''), 0, 40)], $email, (string)$customer['user_id'], (string)$customer['purchaser_person_ref'], (string)($totals['price_channel'] ?? 'retail'));

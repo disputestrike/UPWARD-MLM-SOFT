@@ -36,7 +36,7 @@ $seed = require __DIR__.'/../database/seed/ops.php';
 $names = []; foreach (ops_registry() as $items) foreach ($items as $i) $names[$i[0]] = $i[3];
 $refs = array_column(ops_approvals(), 0); $vals = []; foreach (ops_values() as $v) $vals[$v[0]] = $v[3];
 ss_check('the seed file matches the switches, approvals and values the page lists', $seed['switches'] === $names && $seed['approvals'] === $refs && $seed['values'] === $vals);
-ss_check('a saved value is used by the code that used to read the server variable', subscription_discount_percent() === 10.0 && approved_marketing_programs() !== [] && marketing_program_approved('brand_welcome', 'v1'));
+ss_check('a saved value is used by the code that used to read the server variable', (string)ops_value('SUBSCRIPTION_DISCOUNT_PERCENT') === '10' && approved_marketing_programs() !== [] && marketing_program_approved('brand_welcome', 'v1'));
 putenv('STOREFRONT_ENABLED=0');
 ss_check('a server variable that is set wins over the saved switch', !ops_flag('STOREFRONT_ENABLED') && ops_forced_by_server('STOREFRONT_ENABLED'));
 putenv('STOREFRONT_ENABLED');

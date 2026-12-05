@@ -15,7 +15,7 @@ putenv('APP_ENV=test');
 if ((string)getenv('APP_URL') === '') putenv('APP_URL=http://upward.test');
 if ((string)getenv('APP_SECRET') === '') putenv('APP_SECRET=short-program-test-secret-at-least-32-bytes');
 putenv('SUBSCRIPTIONS_ENABLED=1');
-putenv('SUBSCRIPTION_DISCOUNT_PERCENT=10');
+/* the Smartship saving is the Admin > Pricing percent saved below (pricing.customer_smartship_discount_percent) */
 putenv('SUBSCRIPTION_APPROVAL_REF=test-short-program-approval');
 putenv('SUBSCRIPTION_PRICING_APPROVAL_REF=test-short-program-pricing');
 putenv('COMMISSIONS_ENABLED=0');
@@ -98,7 +98,7 @@ sp_check('the sticky bar carries no "a day"', strpos(sp_between($page, 'id="pdSt
 
 $dailyPage = sp_page(SP_DAILY);
 $dailyBuy = sp_between($dailyPage, '<h1>SPTEST Daily</h1>', '</div></section>');
-sp_check('a daily bottle keeps its page: per-day price, Smartship first, the thirty-day steps', strpos($dailyBuy, '$1.00 a day') !== false && strpos($dailyBuy, 'Smartship, every '.smartship_interval_days().' days') !== false && strpos($dailyBuy, 'name="sub" value="1" checked') !== false
+sp_check('a daily bottle keeps its page: per-day price, Smartship first, the thirty-day steps', strpos($dailyBuy, '$1.00 a day') !== false && strpos($dailyBuy, 'Smartship, delivered every '.smartship_interval_days().' days') !== false && strpos($dailyBuy, 'Subscribe &amp; save 10%') !== false && strpos($dailyBuy, 'name="sub" value="1" checked') !== false
     && strpos($dailyBuy, 'Start my Smartship') !== false && strpos($dailyBuy, 'class="pd-guar"') !== false && strpos($dailyBuy, '<b>30-day money-back guarantee.</b>') !== false && strpos($dailyPage, 'Three steps. Thirty days.') === false && strpos($dailyPage, 'Your first thirty days, step by step.') !== false
     && strpos($dailyPage, '<tr><td>Every ingredient with its amount</td><td class="y">Printed, line by line</td>') !== false && strpos($dailyPage, 'Smartship: skip, pause or cancel in one tap') !== false);
 sp_check('a daily bottle keeps its supply ladder and the strip under it', strpos($dailyBuy, 'Choose your supply') !== false && strpos($dailyBuy, 'Most chosen') === false && strpos($dailyBuy, 'Best value') !== false && strpos($dailyBuy, '<span class="days">30 days</span>') !== false

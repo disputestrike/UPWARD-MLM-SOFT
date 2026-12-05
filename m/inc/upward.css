@@ -49,9 +49,9 @@ input,select,textarea,button{font-family:var(--sans)}
 .mk-strip-quiz:hover{text-decoration-color:var(--band-ink)}
 .mk-strip-link,.mk-ship,.mk-who,.mk-tag{font-weight:500;color:var(--band-ink)}
 @media(max-width:720px){.mk-strip-quiz,.mk-strip-link,.mk-strip-end .mk-ship{display:none}}
-/* with the season's offer up, a phone shows that pill alone; the welcome offer stays in its pop-up and the footer form */
-@media(max-width:720px){.mk-pill-2{display:none}}
-@media(min-width:721px) and (max-width:1060px){.mk-pill-deal~.mk-strip-link,.mk-pill-deal~.mk-strip-quiz{display:none}}
+/* with the season's offer up the bar keeps every link it had and wraps onto a second line where it must (owner: nothing on
+   the home page is taken out without approval) */
+@media(max-width:1060px){.mk-pill-deal~*{flex-shrink:0}.mk-strip:has(.mk-pill-deal) .mk-strip-in{flex-wrap:wrap;row-gap:6px}}
 @media(max-width:420px){.mk-pill-when{display:none}}
 
 /* ---- the header: 56px, sticky, linen */

@@ -124,7 +124,7 @@ if ($__deliverTo): ?>
     <a class="mk-pill mk-pill-deal" href="/m/product.php?id=<?= (int)$__fb['row']['product_id'] ?>"><?= $__tag ?><span><?= esc($__fb['row']['product_name']) ?><?= $__fb['save'] > 0 ? ' &middot; Save '.esc(money_short($__fb['save'], $__fbCur)) : '' ?><span class="mk-pill-when"> until <?= esc($__fb['offer']['ends']->format('F j')) ?></span></span><span aria-hidden="true">&rsaquo;</span></a>
     <?php endif; ?>
     <?php if ($__wo): ?>
-    <a class="mk-pill<?= $__fb ? ' mk-pill-2' : '' ?>" href="#footLead" id="joinPill"><?= $__tag ?><span>Get <?= esc(welcome_offer_line($__wo)) ?></span><span aria-hidden="true">&rsaquo;</span></a>
+    <a class="mk-pill" href="#footLead" id="joinPill"><?= $__tag ?><span>Get <?= esc(welcome_offer_line($__wo)) ?></span><span aria-hidden="true">&rsaquo;</span></a>
     <?php else: ?>
     <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span><?= $__tiers ? 'Mix &amp; save: up to '.(int)max($__tiers).'% off' : 'Feel the Lift' ?></span><span aria-hidden="true">&rsaquo;</span></a>
     <?php endif; ?>

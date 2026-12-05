@@ -27,7 +27,6 @@ $quote = content_page('partner-quote');   /* a real Brand Partner's words, publi
 $live = []; $minDay = 0.0;
 foreach ($cards as $c) {
   if (!is_array($c['row'])) { $anyComingSoon = true; continue; }
-  if (function_exists('product_is_bundle') && product_is_bundle($c['row'])) continue;   /* the dated bundle has the hero's second slide and the top bar */
   $sku = facts_sku($c['row']); $f = $sku !== '' ? supplement_facts($sku) : null;
   $u = price_unit($c['row'], price_channel_current());
   $perDay = ($f && (int)$f['servings'] > 0 && $u['local'] > 0) ? $u['local'] / (int)$f['servings'] : 0.0;

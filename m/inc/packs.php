@@ -192,7 +192,7 @@ function new_design_skus(): array {
 function live_featured_bundle(): ?array {
   if (!function_exists('product_is_bundle') || !function_exists('products') || !function_exists('price_unit')) return null;
   static $memo = [];
-  $channel = price_channel_current(); $country = function_exists('country_current') ? (country_current()['code'] ?? '') : '';
+  $channel = price_channel_current(); $country = function_exists('country_current') ? (country_current()['country_code'] ?? '') : '';
   $key = $channel.'|'.$country.'|'.intdiv((int)bundle_now()->format('U'), 60);
   if (array_key_exists($key, $memo)) return $memo[$key];
   $found = null;

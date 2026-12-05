@@ -101,7 +101,7 @@ admin_pagehead('Smartship', ($counts['active'] ?? 0).' active automatic reorder 
             <div><?= esc($p['product_name'] ?? ('#'.(int)$line['product_id'])) ?> &times; <?= (int)$line['qty'] ?></div>
           <?php endforeach; ?>
         </td>
-        <td><?= esc($s['payment_method'] === 'bank_transfer' ? 'Bank transfer' : 'Paystack') ?><br><span class="adm-muted"><?= esc($s['country_code'].' '.$s['currency']) ?></span></td>
+        <td><?= esc($s['payment_method'] === 'bank_transfer' ? 'Bank transfer' : ($s['payment_method'] === 'paypal' ? 'PayPal saved payments' : 'Paystack')) ?><br><span class="adm-muted"><?= esc($s['country_code'].' '.$s['currency']) ?></span></td>
         <td><?= esc($s['next_run_at'] ?: $s['next_ship'] ?: '—') ?></td>
         <td><?= a_pill($status) ?><?php if ($s['paused_reason']): ?><br><span class="adm-muted"><?= esc($s['paused_reason']) ?></span><?php endif; ?></td>
         <td><?= (int)$s['failure_count'] ?></td>

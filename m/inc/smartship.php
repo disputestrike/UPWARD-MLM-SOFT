@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__.'/payments.php';
 require_once __DIR__.'/paystack.php';
 require_once __DIR__.'/bank_transfer.php';
+require_once __DIR__.'/paypal_vault.php';
 
 /* Whether a bottle may be sent on Smartship. A bottle whose label sets a short program (a few days of use, then weeks
    before repeating: product_program() in facts.php) is never sent on a schedule; it is sold one-time only. Every path
@@ -14,17 +15,51 @@ function smartship_eligible(array $product): bool
     return !(function_exists('product_program') && product_program($product) !== null);
 }
 
+/* How a Smartship in $country renews by itself, chosen per country: 'paystack' (a card saved with Paystack, Nigeria),
+   'paypal' (a PayPal account saved with PayPal Vault, the United States, only once the owner's "Check PayPal saved
+   payments" passed for the keys in use: paypal_vault_ready() in paypal_vault.php), or '' (no way to renew there yet).
+   The country's one payment route (payment_method_allowed_in) still decides, so a route never crosses countries. */
+function smartship_renewal_method(array $country): string
+{
+    $code = strtoupper(trim((string)($country['country_code'] ?? '')));
+    $currency = strtoupper(trim((string)($country['currency'] ?? '')));
+    if (smartship_renews_by_saved_card($country) && payment_method_allowed_in('paystack', $code)) return 'paystack';
+    if ($currency === 'USD' && paypal_vault_ready() && payment_method_allowed_in('paypal', $code)) return 'paypal';
+    return '';
+}
+
+/* The renewal route of a country in a few words, for Admin > Switches and the readiness page. */
+function smartship_route_phrase(array $country): string
+{
+    $method = smartship_renewal_method($country);
+    if ($method === 'paystack') return 'Paystack saved card';
+    if ($method === 'paypal') return 'PayPal saved payments';
+    $code = strtoupper(trim((string)($country['country_code'] ?? '')));
+    if (strtoupper((string)($country['currency'] ?? '')) === 'USD' && payment_method_allowed_in('paypal', $code) && !payment_method_allowed_in('paystack', $code)) return 'waiting for PayPal saved payments';
+    if (payment_method_allowed_in('paystack', $code)) return 'waiting for Paystack';
+    return 'no way to renew yet';
+}
+
+/* 'Nigeria: Paystack saved card. United States: waiting for PayPal saved payments.' for every enabled country. */
+function smartship_routes_text(): string
+{
+    $parts = [];
+    foreach ((function_exists('countries_all') ? countries_all(true) : []) as $country) {
+        $parts[] = (string)($country['name'] ?? $country['country_code'] ?? '').': '.smartship_route_phrase($country).'.';
+    }
+    return implode(' ', $parts);
+}
+
 /* Whether Smartship is offered to a shopper in $country (the visitor's country when null). It is offered only where a
-   renewal can really be charged: the switch is on and the country pays by a saved-card method (Paystack today,
-   smartship_renews_by_saved_card() in paystack.php). The United States pays by PayPal, which has no renewal route yet,
-   so nothing there offers Smartship (go-live audit 2026-11-12, #87). Every page that shows a Smartship option, price or
-   button, and every server path that can start one (the bag, add.php, an order's Smartship lines, the account page),
-   asks here. To open another country later, change this one line. */
+   renewal can really be charged: the switch is on and the country has a renewal route (smartship_renewal_method():
+   Paystack saved card in Nigeria, PayPal saved payments in the United States once checked). Without one, nothing there
+   offers Smartship (go-live audit 2026-11-12, #87). Every page that shows a Smartship option, price or button, and every
+   server path that can start one (the bag, add.php, an order's Smartship lines, the account page), asks here. */
 function smartship_offered(?array $country = null): bool
 {
     if (!function_exists('subscriptions_enabled') || !subscriptions_enabled()) return false;
     $country = $country ?: (function_exists('country_current') ? country_current() : null);
-    return is_array($country) && function_exists('smartship_renews_by_saved_card') && smartship_renews_by_saved_card($country);
+    return is_array($country) && smartship_renewal_method($country) !== '';
 }
 
 /* Why Smartship cannot be started here, in plain words, for the shopper. */
@@ -450,18 +485,19 @@ function smartship_queue_paused_email(array $subscription, string $reason): bool
         $html = email_layout('Your Smartship is paused', $body, ['label' => 'Manage Smartship', 'url' => app_url().'/m/subscription.php']);
         return (bool)mail_enqueue($email, $name, 'account_smartship_paused', 'Your Upward Smartship is paused', $html, 'smartship-paused:'.(int)$subscription['id'].':'.date('YmdHis'));
     }
+    $byPaypal = (string)($subscription['payment_method'] ?? '') === 'paypal';
     $body = '<p style="margin:0 0 14px">We could not renew your Upward Smartship after the scheduled retry attempts, so it has been paused.</p>'
-        .'<p style="margin:0 0 14px">'.(smartship_failure_is_stock($reason) ? 'This delivery was held because a bottle is out of stock. Nothing was charged.' : 'Your card payment did not go through, so nothing was charged.').'</p>'
-        .'<p style="margin:0 0 14px">To use a different card, pay for any order with it while signed in, and Smartship uses that card next time. You can also resume, change the date, or cancel from your Smartship page.</p>';
+        .'<p style="margin:0 0 14px">'.(smartship_failure_is_stock($reason) ? 'This delivery was held because a bottle is out of stock. Nothing was charged.' : ($byPaypal ? 'Your PayPal payment did not go through, so nothing was charged.' : 'Your card payment did not go through, so nothing was charged.')).'</p>'
+        .'<p style="margin:0 0 14px">'.($byPaypal ? 'Check the payment method in your PayPal account, then resume.' : 'To use a different card, pay for any order with it while signed in, and Smartship uses that card next time.').' You can also resume, change the date, or cancel from your Smartship page.</p>';
     $html = email_layout('Your Smartship is paused', $body, ['label' => 'Manage Smartship', 'url' => app_url().'/m/subscription.php']);
     return (bool)mail_enqueue($email, $name, 'account_smartship_paused', 'Your Upward Smartship is paused', $html, 'smartship-paused:'.(int)$subscription['id'].':'.date('YmdHis'));
 }
 
-/* Is this Smartship renewed by charging a saved card? Anything else (bank transfer) is an order the customer pays
-   themselves, so no email about it may say a charge was tried. */
+/* Is this Smartship renewed by charging a saved payment method (a Paystack card or a saved PayPal)? Anything else (bank
+   transfer) is an order the customer pays themselves, so no email about it may say a charge was tried. */
 function smartship_pays_by_card(array $subscription): bool
 {
-    return (string)($subscription['payment_method'] ?? 'paystack') === 'paystack';
+    return in_array((string)($subscription['payment_method'] ?? 'paystack'), ['paystack', 'paypal'], true);
 }
 
 /* The Smartship charge failed and will be tried again: tell the customer before it pauses. A Smartship that is not paid
@@ -488,6 +524,15 @@ function smartship_queue_retry_email(array $subscription, string $nextRetry, str
             ['label' => 'Manage Smartship', 'url' => $base.'/m/subscription.php'], 'smartship-retry:'.(int)$subscription['id'].':'.substr($nextRetry, 0, 10));
     }
     $cost = isset($subscription['currency']) ? (string)$subscription['currency'] : '';
+    if ((string)($subscription['payment_method'] ?? '') === 'paypal') {
+        return notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_retry',
+            'Your Upward Smartship payment did not go through', 'Your Smartship payment did not go through',
+            ['We tried to charge your PayPal account for your next Smartship order and it did not go through. Nothing was charged.',
+             notify_fill('We will try again on {date}.', ['date' => substr($nextRetry, 0, 10)]),
+             'Check the payment method in your PayPal account.',
+             'If it keeps failing, your Smartship pauses. Nothing is lost and you can restart it any time.'],
+            ['label' => 'Manage Smartship', 'url' => $base.'/m/subscription.php'], 'smartship-retry:'.(int)$subscription['id'].':'.substr($nextRetry, 0, 10));
+    }
     return notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_retry',
         'Your Upward Smartship payment did not go through', 'Your Smartship payment did not go through',
         ['We tried to charge your card for your next Smartship order and it did not go through'.($cost !== '' ? ' ('.esc($cost).')' : '').'. Nothing was charged.',
@@ -622,8 +667,9 @@ function smartship_order_consent(mysqli $db, string $orderRef): ?array
 /*
  * Start a Smartship from a paid order that had Smartship lines (checkout "Subscribe & Save").
  * Runs at the paid moment for every payment route; once per order (unique source_order_ref).
- * The saved card is used only when it belongs to the buyer's signed-in account; otherwise the
- * renewals are paid by bank transfer. Returns the new subscription id, or null.
+ * A saved card or saved PayPal is used only when it belongs to the buyer's signed-in account;
+ * otherwise the renewals are paid by bank transfer where the country takes it, and nothing
+ * starts where it does not. Returns the new subscription id, or null.
  */
 function smartship_start_from_order(mysqli $db, string $orderRef): ?int
 {
@@ -657,7 +703,22 @@ function smartship_start_from_order(mysqli $db, string $orderRef): ?int
     $personRef = (string)$order['purchaser_person_ref'];
     $owner = $personRef !== '' ? 'partner' : 'customer';
     $memberId = $owner === 'partner' ? $userId : '';
-    $method = ((string)$order['payment_provider'] === 'paystack' && $userId !== '' && paystack_authorization_for($db, '', $userId)) ? 'paystack' : 'bank_transfer';
+    /* Renewals use what this order saved for the buyer's own account: the Paystack card, or the PayPal account PayPal
+       saved (paypal_store_vault, just before this runs). Otherwise bank transfer, only where the country takes it. Where
+       it does not (the United States), nothing starts and the buyer is told the order was one-time. */
+    $provider = (string)$order['payment_provider'];
+    if ($provider === 'paystack' && $userId !== '' && paystack_authorization_for($db, '', $userId)) $method = 'paystack';
+    elseif ($provider === 'paypal' && $userId !== '' && paypal_vault_for($db, $userId)) $method = 'paypal';
+    elseif (payment_method_allowed_in('bank_transfer', (string)$order['country_code'])) $method = 'bank_transfer';
+    else {
+        error_log('smartship_not_started_no_saved_payment order='.$orderRef.' provider='.$provider);
+        $base = function_exists('app_url') ? rtrim((string)app_url(), '/') : '';
+        notify_send(strtolower((string)$order['email']), (string)$order['name'], 'account_smartship_not_started',
+            'Your Upward order is one-time', 'Smartship was not set up',
+            [($provider === 'paypal' ? 'We could not save your PayPal for Smartship' : 'We could not save your payment method for Smartship').', so this order was one-time. You can start Smartship again from your account.'],
+            ['label' => 'Go to my account', 'url' => $base.'/m/account.php'], 'smartship-not-started:'.$orderRef);
+        return null;
+    }
     $interval = smartship_interval_days();
     $nextRun = date('Y-m-d 00:00:00', strtotime('today +'.$interval.' days'));
     $nextShip = substr($nextRun, 0, 10);
@@ -696,7 +757,10 @@ function smartship_start_from_order(mysqli $db, string $orderRef): ?int
     }
 }
 
-/* The outcome of an earlier renewal whose payment result was not known at the time. */
+/* The outcome of an earlier renewal whose payment result was not known at the time, for every provider: 'paid' once the
+   order is captured (the Paystack webhook, or PayPal's capture webhook, which finds a timed-out PayPal renewal by its
+   custom_id: paypal_vault_claim_capture), 'failed' once the intent failed or expired, else 'pending' (still waiting, or
+   parked for a person, so it is never charged again). */
 function smartship_pending_outcome(mysqli $db, string $orderRef): string
 {
     if ($orderRef === '') return 'failed';
@@ -771,8 +835,8 @@ function smartship_run_one(mysqli $db, int $subscriptionId, ?string $now = null)
         return ['ok' => false, 'code' => $error->getMessage()];
     }
 
-    /* An earlier renewal whose Paystack result was unknown is resolved first, so a card is
-       never charged twice for the same renewal. */
+    /* An earlier renewal whose Paystack or PayPal result was unknown is resolved first, so a card
+       or PayPal account is never charged twice for the same renewal. */
     $pendingQ = $db->prepare("SELECT id,order_ref,run_date FROM m_smartship_runs WHERE subscription_id=? AND outcome='pending' AND id<>? ORDER BY id DESC LIMIT 1");
     $pendingQ->bind_param('ii', $subscriptionId, $runId);
     $pendingQ->execute();
@@ -802,9 +866,9 @@ function smartship_run_one(mysqli $db, int $subscriptionId, ?string $now = null)
         $customer = smartship_customer_from_subscription($subscription);
         $country = smartship_country_for($subscription);
         $method = (string)($subscription['payment_method'] ?? 'paystack');
-        $result = $method === 'bank_transfer'
-            ? bank_transfer_reserve($totals, $customer, $country, (string)$totals['currency'])
-            : paystack_pay_with_saved_authorization($totals, $customer, (string)$totals['currency']);
+        if ($method === 'bank_transfer') $result = bank_transfer_reserve($totals, $customer, $country, (string)$totals['currency']);
+        elseif ($method === 'paypal') $result = paypal_pay_with_saved_vault($totals, $customer, (string)$totals['currency']);
+        else $result = paystack_pay_with_saved_authorization($totals, $customer, (string)$totals['currency']);
         if (empty($result['ok'])) {
             /* A charge whose result is unknown (timeout, provider error) is not retried: it may
                have gone through. It waits for the webhook or the checkout's expiry. */
@@ -978,12 +1042,17 @@ function smartship_create(mysqli $db, array $actor, array $lines, string $paymen
         if ($lineProduct) $cleanLines[$productId] = ($cleanLines[$productId] ?? 0) + $qty;
     }
     if (!$cleanLines) return ['ok' => false, 'message' => 'Choose at least one product.'];
-    $paymentMethod = in_array($paymentMethod, ['paystack', 'bank_transfer'], true) ? $paymentMethod : 'paystack';
+    $paymentMethod = in_array($paymentMethod, ['paystack', 'paypal', 'bank_transfer'], true) ? $paymentMethod : 'paystack';
     if ($paymentMethod === 'paystack' && !paystack_authorization_for($db, $email, (string)($actor['user_id'] ?? ''))) {
         return ['ok' => false, 'message' => 'Paystack Smartship needs a saved card from a previous Paystack order.'];
     }
+    if ($paymentMethod === 'paypal' && !paypal_vault_for($db, (string)($actor['user_id'] ?? ''))) {
+        return ['ok' => false, 'message' => 'Smartship by PayPal needs your PayPal saved from an earlier Smartship order. Choose Subscribe & save on a product page and pay with PayPal while signed in.'];
+    }
     $country = country_get((string)($profile['country_code'] ?? '')) ?: country_current();
     if (!smartship_offered($country)) return ['ok' => false, 'message' => smartship_unoffered_text($country).' Every bottle can be ordered one-time from the shop.'];
+    /* one payment route per country: a United States Smartship renews through PayPal, a Nigerian one never does */
+    if (!payment_method_allowed_in($paymentMethod, (string)$country['country_code'])) return ['ok' => false, 'message' => 'That way of paying is not offered for Smartship in '.(string)($country['name'] ?? 'this country').'.'];
     $nextRun = date('Y-m-d 00:00:00', max(strtotime('today'), strtotime($nextDate) ?: time()));
     $nextShip = date('Y-m-d', strtotime($nextRun));
     $interval = smartship_interval_days();

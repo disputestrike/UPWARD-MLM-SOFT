@@ -8,6 +8,7 @@ require_once __DIR__.'/inc/lib.php';
 require_once __DIR__.'/inc/pay.php';
 require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/payments.php';
+require_once __DIR__.'/inc/paypal_vault.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -50,19 +51,12 @@ function paypal_verify_webhook(string $webhookId, array $event): bool {
   ], JSON_UNESCAPED_SLASHES);
   if ($payload === false) return false;
 
-  $ch = curl_init(paypal_api_base().'/v1/notifications/verify-webhook-signature');
-  curl_setopt_array($ch, [
-    CURLOPT_POST=>true,
-    CURLOPT_RETURNTRANSFER=>true,
-    CURLOPT_TIMEOUT=>20,
-    CURLOPT_CONNECTTIMEOUT=>5,
-    CURLOPT_HTTPHEADER=>['Content-Type: application/json','Authorization: Bearer '.$token],
-    CURLOPT_POSTFIELDS=>$payload,
-  ]);
-  $response = curl_exec($ch);
-  $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-  $body = json_decode((string)$response, true);
-  return $status >= 200 && $status < 300 && (($body['verification_status'] ?? '') === 'SUCCESS');
+  /* through paypal_http() like every other PayPal call (m/inc/pay.php), so tests replay PayPal's answer; the check is
+     unchanged: PayPal itself must answer verification_status SUCCESS for this webhook id and these headers */
+  $reply = paypal_http('POST', paypal_api_base().'/v1/notifications/verify-webhook-signature', ['Content-Type: application/json','Authorization: Bearer '.$token], $payload, 20);
+  $status = (int)$reply['status'];
+  $body = json_decode($reply['body'], true);
+  return $status >= 200 && $status < 300 && is_array($body) && (($body['verification_status'] ?? '') === 'SUCCESS');
 }
 
 if (!paypal_verify_webhook(paypal_webhook_id(), $event)) {
@@ -83,6 +77,12 @@ if ($eventType === 'PAYMENT.CAPTURE.COMPLETED') {
   /* a lookup that could not run is a passing failure, never "no such order" */
   if (empty($lookup['ok'])) webhook_json(['ok'=>false,'action'=>'retry'], 503);
   $intent = $lookup['row'];
+  /* a Smartship renewal whose create call timed out before PayPal's order id came back names itself in custom_id */
+  if (!$intent && paypal_vault_claim_capture($db, (array)($event['resource'] ?? []), $providerOrderId)) {
+    $lookup = payment_intent_lookup($db, $providerOrderId);
+    if (empty($lookup['ok'])) webhook_json(['ok'=>false,'action'=>'retry'], 503);
+    $intent = $lookup['row'];
+  }
   if (!$intent) {
     $recorded = payment_record_unmatched_event(
       $eventId,
@@ -127,6 +127,14 @@ if ($eventType === 'PAYMENT.CAPTURE.COMPLETED') {
 }
 
 $resource = $event['resource'] ?? [];
+/* Saved PayPal for Smartship renewals: a token created during a Smartship purchase is kept for that buyer; a deleted one
+   is never charged again. No money moves here. */
+if ($eventType === 'VAULT.PAYMENT-TOKEN.CREATED' || $eventType === 'VAULT.PAYMENT-TOKEN.DELETED') {
+  $db = orders_db();
+  if (!$db || !@mysqli_query($db, 'SELECT 1')) webhook_json(['ok'=>false,'action'=>'retry'], 503);
+  $action = paypal_vault_webhook($db, $eventType, is_array($resource) ? $resource : []);
+  webhook_json(['ok'=>$action !== 'retry','action'=>$action], $action === 'retry' ? 503 : 200);
+}
 if ($eventType === 'PAYMENT.CAPTURE.REFUNDED') {
   $result = payment_reconcile_refund($eventId, $eventType, $resource, $payloadHash);
   if (!empty($result['ok']) && in_array((string)($result['action']??''), ['refund_full','refund_partial','duplicate'], true)) {

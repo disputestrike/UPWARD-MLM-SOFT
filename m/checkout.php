@@ -421,7 +421,7 @@ require_once __DIR__.'/inc/header.php';
         <?php if (in_array('paypal', $methodKeys, true)): ?>
           <?= $termsBlock() ?>
           <?= $totalLine() ?>
-          <p class="co-paynote" style="margin-top:1rem"><?= $placeMethods ? 'Or pay' : 'Pay' ?> securely with <b>PayPal</b> or any major card &mdash; no account required.<?= $earningsUsable ? ' PayPal cannot be combined with your earnings balance.' : '' ?></p>
+          <p class="co-paynote" style="margin-top:1rem"><?php if ($isSubOrder): /* a guest card cannot be saved for renewals: a Smartship bag pays with a PayPal account */ ?>Pay with your PayPal account. Smartship renews through the same PayPal account.<?php else: ?><?= $placeMethods ? 'Or pay' : 'Pay' ?> securely with <b>PayPal</b> or any major card &mdash; no account required.<?php endif; ?><?= $earningsUsable ? ' PayPal cannot be combined with your earnings balance.' : '' ?></p>
           <div id="paypal-buttons"></div>
           <div id="pp-err" class="auth-alert" style="display:none;margin-top:.7rem" role="alert"></div>
           <noscript><div class="auth-alert" style="margin-top:.7rem">PayPal needs JavaScript. Turn it on in your browser, then reload this page to pay.</div></noscript>
@@ -501,7 +501,7 @@ require_once __DIR__.'/inc/header.php';
 })();
 </script>
 <?php if (in_array('paypal', $methodKeys, true)): ?>
-<script src="https://www.paypal.com/sdk/js?client-id=<?= esc(paypal_client_id()) ?>&currency=<?= esc(paypal_currency()) ?>"></script>
+<script src="https://www.paypal.com/sdk/js?client-id=<?= esc(paypal_client_id()) ?>&currency=<?= esc(paypal_currency()) ?><?= $isSubOrder ? '&disable-funding=card,paylater' : '' /* Smartship: only a PayPal account can be saved for the renewals */ ?>"></script>
 <script>
 (function(){
   var form=document.getElementById('checkout-form'),box=document.getElementById('pp-err'),told=false,stage='';

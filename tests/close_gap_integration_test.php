@@ -17,8 +17,27 @@ declare(strict_types=1);
  *   (l)  a line switches between Smartship and one-time with one link, keeping its quantity, only with the session token;
  *   (m)  with the switch off, an owner still opens their Smartship page and cancels online; anyone else gets a 404.
  *
- * Paystack and PayPal are stand-ins (tests/fixtures/checkout_gateway_stub.php in the web server, a transport here that
- * answers 404). Nothing reaches the network.
+ * smartship paypal (fixture prefix gappp-, the same two products): a United States Smartship renews through PayPal saved
+ * payments (Vault v3 payment tokens), and only once the owner's check passed:
+ *   (e)  before the check the United States sees one-time only; after it Smartship is offered there; new keys (another
+ *        client id, the other mode) need a new check; one payment route per country still holds;
+ *   (g)  "Check PayPal saved payments": a refusal saves nothing, a pass saves the date, the mode and a hash of the client id;
+ *        Admin > Payment settings, Switches and the launch checklist say where each country stands;
+ *   (h)  a Smartship bag asks PayPal to save the PayPal account (store_in_vault ON_SUCCESS); a one-time bag never does;
+ *   (i)  a Smartship bag pays with a PayPal account only (no guest card, no Pay Later), and the page says so;
+ *   (a)  paying a Smartship bag with PayPal while signed in keeps the vault id for that account and starts the Smartship
+ *        on PayPal; the vault id never reaches the browser; when PayPal saves nothing the order stays one-time and the
+ *        buyer is told by email;
+ *   (b)  a renewal posts one CAPTURE order paid by the vault id, for the renewal total, with the intent's idempotency key,
+ *        and settles as a Smartship order without starting another Smartship;
+ *   (c)  PayPal refusing the renewal fails the payment, schedules the retry and tells the buyer about PayPal (not a card);
+ *   (d)  a timeout charges nothing twice: the renewal waits, the next run posts nothing, the capture webhook (found by its
+ *        custom_id) settles it, and the run after that counts it as paid;
+ *   (f)  the vault webhooks: a forged signature is refused, CREATED keeps the token for the buyer of that Smartship order,
+ *        DELETED revokes it and the next renewal posts nothing to PayPal.
+ *
+ * Paystack and PayPal are stand-ins (tests/fixtures/checkout_gateway_stub.php in the web server and the admin pages, a
+ * transport here that replays PayPal's documented replies). Nothing reaches the network.
  */
 putenv('APP_ENV=test');
 if ((string)getenv('APP_URL') === '') putenv('APP_URL=http://upward.test');
@@ -316,6 +335,338 @@ $nobody = [];
 $guestPage = gap_request('GET', $base.'/m/subscription.php', [], $nobody);
 gap_check('(m) a signed-in stranger and a guest get a 404', $strangerPage['status'] === 404 && $guestPage['status'] === 404, $strangerPage['status'].' / '.$guestPage['status']);
 
+/* ================================================= smartship paypal ================================================= */
+echo "\n-- smartship paypal\n";
+$ppCleanup = static function () use ($db): void {
+    $subs = "SELECT id FROM (SELECT id FROM m_subscriptions WHERE email LIKE 'gappp-%@example.test') s";
+    $orders = "SELECT id FROM (SELECT id FROM m_orders WHERE email LIKE 'gappp-%@example.test') o";
+    $intents = "SELECT id FROM (SELECT id FROM m_payment_intents WHERE customer_snapshot LIKE '%gappp-%@example.test%') i";
+    $paypalOrders = "SELECT provider_order_id FROM (SELECT provider_order_id FROM m_payment_intents WHERE customer_snapshot LIKE '%gappp-%@example.test%' AND provider_order_id IS NOT NULL) p";
+    foreach (["DELETE FROM m_subscription_items WHERE subscription_id IN ({$subs})", "DELETE FROM m_smartship_audit WHERE subscription_id IN ({$subs})", "DELETE FROM m_smartship_runs WHERE subscription_id IN ({$subs})",
+              "DELETE FROM m_smartship_notices WHERE subscription_id IN ({$subs})", "DELETE FROM m_subscriptions WHERE email LIKE 'gappp-%@example.test'",
+              "DELETE FROM m_order_items WHERE order_id IN ({$orders})", "DELETE FROM m_orders WHERE email LIKE 'gappp-%@example.test'",
+              "DELETE FROM m_payment_events WHERE provider='paypal' AND (event_id LIKE 'WH-GAPPP-%' OR provider_order_id IN ({$paypalOrders}))",
+              "DELETE FROM m_inventory_reservations WHERE payment_intent_id IN ({$intents})", "DELETE FROM m_payment_intents WHERE customer_snapshot LIKE '%gappp-%@example.test%'",
+              "DELETE FROM m_payment_authorizations WHERE email LIKE 'gappp-%@example.test'", "DELETE FROM m_email_queue WHERE to_email LIKE 'gappp-%@example.test'",
+              "DELETE FROM m_addresses WHERE email LIKE 'gappp-%@example.test'"] as $sql) @$db->query($sql);
+};
+$ppCleanup();
+gap_env('PAYPAL_CLIENT_ID', 'test-client-id');   /* the same keys the web server has */
+gap_env('PAYPAL_SECRET', 'test-client-secret');
+gap_env('PAYPAL_WEBHOOK_ID', 'WH-TEST');
+gap_env('PAYPAL_MERCHANT_ID', 'MERCHANT-TEST');
+gap_env('PAYPAL_ENV', 'sandbox');
+gap_env('PAYMENT_CURRENCY', null);
+gap_setting($db, 'payments.paypal_vault_verified', null);
+gap_setting($db, 'ops.subscriptions_enabled', '1');
+@unlink($stubDir.'/paypal-vault-refused');
+
+/* PayPal, replayed in this process: every call is kept; a renewal order is answered as PayPal documents a vault payment
+   (COMPLETED at once), a refusal (422 INSTRUMENT_DECLINED) or no answer in time (504) */
+$pp = ['calls'=>[], 'setup'=>201, 'order'=>'completed'];
+paypal_http_set(static function (string $method, string $url, array $headers, ?string $body) use (&$pp): array {
+    $path = (string)parse_url($url, PHP_URL_PATH);
+    $pp['calls'][] = ['method'=>$method, 'path'=>$path, 'headers'=>$headers, 'body'=>(string)$body];
+    if ($path === '/v1/oauth2/token') return ['status'=>200, 'body'=>json_encode(['access_token'=>'A21-close-gap-token', 'token_type'=>'Bearer', 'expires_in'=>32400])];
+    if ($method === 'POST' && $path === '/v3/vault/setup-tokens') {
+        return $pp['setup'] === 201 ? ['status'=>201, 'body'=>json_encode(['id'=>'5C991763VB2781612', 'status'=>'CREATED', 'customer'=>['id'=>'CUSTOMERSETUP1']])]
+            : ['status'=>403, 'body'=>json_encode(['name'=>'NOT_AUTHORIZED', 'message'=>'Authorization failed due to insufficient permissions.'])];
+    }
+    if ($method === 'POST' && $path === '/v2/checkout/orders') {
+        if ($pp['order'] === 'timeout') return ['status'=>504, 'body'=>''];
+        if ($pp['order'] === 'declined') return ['status'=>422, 'body'=>json_encode(['name'=>'UNPROCESSABLE_ENTITY', 'details'=>[['issue'=>'INSTRUMENT_DECLINED', 'description'=>'The instrument presented was either declined by the processor or bank.']]])];
+        $sent = (array)json_decode((string)$body, true);
+        $unit = (array)($sent['purchase_units'][0] ?? []);
+        $amount = (array)($unit['amount'] ?? []);
+        $reply = ['id'=>'VR'.strtoupper(bin2hex(random_bytes(7))), 'status'=>'COMPLETED', 'purchase_units'=>[[
+            'reference_id'=>(string)($unit['reference_id'] ?? ''), 'custom_id'=>(string)($unit['custom_id'] ?? ''), 'amount'=>$amount,
+            'payee'=>['email_address'=>'merchant@example.test', 'merchant_id'=>'MERCHANT-TEST'],
+            'payments'=>['captures'=>[['id'=>'CAP'.strtoupper(bin2hex(random_bytes(7))), 'status'=>'COMPLETED', 'amount'=>$amount, 'final_capture'=>true]]]]]];
+        if (isset($sent['payment_source']['paypal']['vault_id'])) $reply['payment_source'] = ['paypal'=>['attributes'=>['vault'=>['id'=>(string)$sent['payment_source']['paypal']['vault_id'], 'status'=>'VAULTED']]]];
+        return ['status'=>201, 'body'=>json_encode($reply)];
+    }
+    return ['status'=>404, 'body'=>json_encode(['name'=>'RESOURCE_NOT_FOUND'])];
+});
+$ppPosts = static function (string $path) use (&$pp): array { return array_values(array_filter($pp['calls'], static fn(array $c): bool => $c['method'] === 'POST' && $c['path'] === $path)); };
+$ppHeader = static function (array $call, string $name): string { foreach ($call['headers'] as $h) if (stripos($h, $name.':') === 0) return trim(substr($h, strlen($name) + 1)); return ''; };
+/* the web server's PayPal stand-in writes each call to calls.log */
+$stubCalls = static function (string $call) use ($stubDir): array {
+    $out = [];
+    foreach ((array)@file($stubDir.'/calls.log', FILE_IGNORE_NEW_LINES) as $line) { $entry = json_decode((string)$line, true); if (is_array($entry) && ($entry['provider'] ?? '') === 'paypal' && ($entry['call'] ?? '') === $call) $out[] = $entry; }
+    return $out;
+};
+/* a PayPal webhook, signed (or not) the way the stand-in's verify-webhook-signature checks */
+$ppWebhook = static function (array $event, string $signature) use ($base): array {
+    $body = (string)json_encode($event, JSON_UNESCAPED_SLASHES);
+    $ch = curl_init($base.'/m/paypal-webhook.php');
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_POST=>true, CURLOPT_POSTFIELDS=>$body, CURLOPT_TIMEOUT=>90, CURLOPT_HTTPHEADER=>['Content-Type: application/json', 'Expect:',
+        'PAYPAL-AUTH-ALGO: SHA256withRSA', 'PAYPAL-CERT-URL: https://api-m.sandbox.paypal.com/v1/notifications/certs/CERT-close-gap', 'PAYPAL-TRANSMISSION-ID: '.bin2hex(random_bytes(8)),
+        'PAYPAL-TRANSMISSION-SIG: '.$signature, 'PAYPAL-TRANSMISSION-TIME: '.gmdate('Y-m-d\TH:i:s\Z')]]);
+    $raw = (string)curl_exec($ch);
+    return ['status'=>(int)curl_getinfo($ch, CURLINFO_HTTP_CODE), 'json'=>(array)(json_decode($raw, true) ?: []), 'body'=>$raw];
+};
+$ppIntent = static fn(string $orderRef): array => ($db->query('SELECT intent_ref,idempotency_key,status,failure_code,provider_order_id,expected_amount,currency FROM m_payment_intents WHERE order_ref='.gap_q($db, $orderRef).' ORDER BY id DESC LIMIT 1')->fetch_assoc() ?: []);
+$us = country_get('US') ?: [];
+$ng = country_get('NG') ?: [];
+gap_check('(fixture) PayPal takes dollar payments here (keys, webhook id, merchant id) and Nigeria still renews by Paystack', payment_release_ready() && ($us['currency'] ?? '') === 'USD' && smartship_renewal_method($ng) === 'paystack', payment_paypal_unavailable_reason());
+
+/* ---- (e) before the owner's check: one-time only in the United States ---- */
+$usGuest = [];
+$usBefore = gap_between(gap_request('GET', $base.'/m/product.php?id='.GAP_SS_DAILY.'&shop_country=US', [], $usGuest)['body'], 'id="buyForm"', '</form>');
+gap_check('(e) before the check the United States has no renewal route, Smartship is not offered and the product page sells one-time only', paypal_vault_check_state() === 'none' && !paypal_vault_ready() && smartship_renewal_method($us) === '' && !smartship_offered($us)
+    && smartship_route_phrase($us) === 'waiting for PayPal saved payments' && $usBefore !== '' && !str_contains($usBefore, 'name="sub" value="1"') && str_contains($usBefore, '<input type="hidden" name="sub" value="0">'), substr(strip_tags($usBefore), 0, 200));
+
+/* ---- (g) the check: a refusal saves nothing, a pass saves the date, the mode and a hash of the client id ---- */
+$pp['setup'] = 403;
+$refused = paypal_vault_probe($db, 'test-close-gap');
+settings_all(true);
+gap_check('(g) PayPal refusing the check (403 NOT_AUTHORIZED) saves nothing and says so', empty($refused['ok']) && ($refused['error'] ?? '') === 'NOT_AUTHORIZED' && paypal_vault_verified() === null && !smartship_offered($us)
+    && ($refused['message'] ?? '') === 'PayPal refused the check (NOT_AUTHORIZED). Nothing was saved. Ask PayPal to enable Vault (save payment methods) on this app, then check again.', json_encode($refused));
+$pp['setup'] = 201; $pp['calls'] = [];
+$passed = paypal_vault_probe($db, 'test-close-gap');
+settings_all(true);
+$setupCall = $ppPosts('/v3/vault/setup-tokens')[0] ?? ['headers'=>[], 'body'=>''];
+$setupBody = (array)json_decode((string)$setupCall['body'], true);
+$saved = paypal_vault_verified() ?: [];
+gap_check('(g) a pass saves when, which mode and a hash of the client id (never the id or the secret)', !empty($passed['ok']) && ($saved['env'] ?? '') === 'sandbox' && ($saved['client'] ?? '') === substr(hash('sha256', 'test-client-id'), 0, 16)
+    && (string)($saved['at'] ?? '') !== '' && !str_contains((string)json_encode($saved), 'test-client') && ($passed['message'] ?? '') === 'PayPal saved payments check passed (sandbox keys). Smartship can now be offered in the United States.', json_encode($passed).' '.json_encode($saved));
+gap_check('(g) the check asks PayPal for a merchant setup token, with a request id and the bearer token, and nothing else', ($setupBody['payment_source']['paypal']['usage_type'] ?? '') === 'MERCHANT'
+    && ($setupBody['payment_source']['paypal']['experience_context']['return_url'] ?? '') === rtrim((string)app_url(), '/').'/m/account.php' && (bool)preg_match('/^[a-f0-9]{32}$/', $ppHeader($setupCall, 'PayPal-Request-Id'))
+    && $ppHeader($setupCall, 'Authorization') === 'Bearer A21-close-gap-token' && count($ppPosts('/v2/checkout/orders')) === 0, json_encode($setupBody));
+
+/* ---- (e) after the check ---- */
+gap_check('(e) once checked, the United States renews by PayPal saved payments and Smartship is offered there; Nigeria still by Paystack', paypal_vault_ready() && smartship_renewal_method($us) === 'paypal' && smartship_offered($us)
+    && smartship_route_phrase($us) === 'PayPal saved payments' && smartship_renewal_method($ng) === 'paystack' && smartship_offered($ng));
+gap_env('PAYPAL_CLIENT_ID', 'another-client-id');
+$otherClient = [paypal_vault_check_state(), smartship_offered($us)];
+gap_env('PAYPAL_CLIENT_ID', 'test-client-id');
+gap_env('PAYPAL_ENV', 'live');
+$otherMode = [paypal_vault_check_state(), smartship_offered($us)];
+gap_env('PAYPAL_ENV', 'sandbox');
+gap_check('(e) keys for another PayPal app, or the other mode, need a new check: until then the United States is one-time only', $otherClient === ['stale', false] && $otherMode === ['stale', false] && paypal_vault_check_state() === 'current' && smartship_offered($us), json_encode([$otherClient, $otherMode]));
+$usAfter = gap_between(gap_request('GET', $base.'/m/product.php?id='.GAP_SS_DAILY.'&shop_country=US', [], $usGuest)['body'], 'id="buyForm"', '</form>');
+gap_check('(e) the product page now offers Subscribe & save in the United States', str_contains($usAfter, 'name="sub" value="1"') && str_contains($usAfter, 'Subscribe &amp; save 15%'), substr(strip_tags($usAfter), 0, 200));
+
+/* ---- (h) what a PayPal order asks for ---- */
+$pp['calls'] = [];
+$withVault = paypal_create_order(30, 'GAPPP-REF-1', 'gappp-request-1', true);
+$plain = paypal_create_order(30, 'GAPPP-REF-2', 'gappp-request-2');
+$orderPosts = $ppPosts('/v2/checkout/orders');
+$vaultBody = (array)json_decode((string)($orderPosts[0]['body'] ?? ''), true);
+$plainBody = (array)json_decode((string)($orderPosts[1]['body'] ?? ''), true);
+gap_check('(h) a Smartship order asks PayPal to save the PayPal account on success, for merchant-started renewals; a plain order never does', $withVault !== '' && $plain !== ''
+    && ($vaultBody['payment_source']['paypal']['attributes']['vault'] ?? null) === ['store_in_vault'=>'ON_SUCCESS', 'usage_type'=>'MERCHANT', 'customer_type'=>'CONSUMER']
+    && ($vaultBody['payment_source']['paypal']['experience_context']['return_url'] ?? '') === rtrim((string)app_url(), '/').'/m/checkout.php' && !array_key_exists('payment_source', $plainBody), json_encode([$vaultBody, $plainBody]));
+
+/* ---- a signed-in United States buyer pays a Smartship bag with PayPal ---- */
+$vaultId = 'VT'.strtoupper($run).'GAPPP';
+$vaultCustomer = 'CUS'.strtoupper($run);
+file_put_contents($stubDir.'/paypal-vault-id', $vaultId);
+file_put_contents($stubDir.'/paypal-vault-customer', $vaultCustomer);
+$users['ppus'] = ['id'=>'GAPPPUS'.strtoupper($run), 'email'=>'gappp-us-'.$run.'@example.test', 'password'=>'Gap-'.bin2hex(random_bytes(6))];
+$ppHash = password_hash($users['ppus']['password'], PASSWORD_DEFAULT);
+$insert = $db->prepare("INSERT INTO guest_registration (user_id,username,password,first_name,last_name,email,telephone,registration_date) VALUES (?,?,?,'Gap','Paypal',?,'',NOW())");
+$insert->bind_param('ssss', $users['ppus']['id'], $users['ppus']['email'], $ppHash, $users['ppus']['email']);
+$insert->execute();
+$buyer = $login($users['ppus']);
+gap_check('(fixture) the United States buyer signs in', ($buyer['__status'] ?? '') === '302');
+unset($buyer['__status']);
+$usFields = static fn(array $page, string $email, array $extra = []): array => $extra + ['csrf'=>$page['csrf'], 'checkout_token'=>$page['token'], 'country'=>'US', 'email'=>$email, 'fname'=>'Gap', 'lname'=>'Paypal',
+    'address'=>'100 Main St', 'city'=>'Irving', 'state'=>'TX', 'zip'=>'75038', 'phone'=>'214555'.random_int(1000, 9999), 'method'=>'', 'shown_total'=>$page['shown_total'], 'shown_shipping'=>$page['shown_shipping']];
+$usQuoteFor = static function () use ($base, &$buyer): array {
+    $first = gap_page(gap_request('GET', $base.'/m/checkout.php', [], $buyer)['body']);
+    return gap_request('POST', $base.'/m/checkout.php', ['csrf'=>$first['csrf'], 'act'=>'country', 'country'=>'US', 'state'=>'TX', 'city'=>'Irving', 'zip'=>'75038'], $buyer);
+};
+$buyerToken = $token(gap_request('GET', $base.'/m/product.php?id='.GAP_SS_DAILY.'&shop_country=US', [], $buyer));
+gap_request('GET', $base.'/m/add.php?id='.GAP_SS_DAILY.'&sub=1&t='.rawurlencode($buyerToken), [], $buyer);
+$ssCheckout = $usQuoteFor();
+$ssQuote = gap_page($ssCheckout['body']);
+gap_check('(i) a Smartship bag pays with a PayPal account only: no guest card, no Pay Later, and the page says renewals use the same PayPal account', $ssCheckout['status'] === 200 && str_contains($ssCheckout['body'], '&disable-funding=card,paylater"')
+    && str_contains($ssCheckout['body'], 'Pay with your PayPal account. Smartship renews through the same PayPal account.') && !str_contains($ssCheckout['body'], 'any major card &mdash; no account required')
+    && str_contains($ssCheckout['body'], esc('charged to your PayPal account, until you cancel.')) && $ssQuote['shown_total'] !== '', 'status '.$ssCheckout['status'].' '.$ssQuote['alert']);
+$created = gap_request('POST', $base.'/m/paypal.php?action=create', $usFields($ssQuote, $users['ppus']['email'], ['smartship_consent'=>'1']), $buyer);
+$createdJson = (array)json_decode($created['body'], true);
+$ppOrderId = (string)($createdJson['id'] ?? '');
+$stubCreate = $stubCalls('create'); $stubCreate = $stubCreate ? end($stubCreate) : [];
+gap_check('(h) over the real page, the Smartship bag\'s PayPal order asks PayPal to save the PayPal account', $created['status'] === 200 && $ppOrderId !== '' && ($stubCreate['id'] ?? '') === $ppOrderId
+    && ($stubCreate['store_in_vault'] ?? '') === 'ON_SUCCESS' && ($stubCreate['usage_type'] ?? '') === 'MERCHANT', $created['status'].' '.$created['body'].' '.json_encode($stubCreate));
+$captured = gap_request('POST', $base.'/m/paypal.php?action=capture', ['csrf'=>$ssQuote['csrf'], 'order'=>$ppOrderId], $buyer);
+$capturedJson = (array)json_decode($captured['body'], true);
+$ppRef = (string)($capturedJson['ref'] ?? '');
+$vaultRow = $db->query("SELECT user_id,authorization_code,signature,status,reusable,currency,source_order_ref FROM m_payment_authorizations WHERE provider='paypal' AND email=".gap_q($db, $users['ppus']['email']))->fetch_all(MYSQLI_ASSOC);
+$ppSub = $db->query('SELECT id,payment_method,country_code,currency,status,user_id FROM m_subscriptions WHERE source_order_ref='.gap_q($db, $ppRef))->fetch_assoc() ?: [];
+$ppSid = (int)($ppSub['id'] ?? 0);
+gap_check('(a) once PayPal captures, the vault id is kept for that signed-in account (with PayPal\'s customer id) and the Smartship starts on PayPal in dollars', !empty($capturedJson['ok']) && $ppRef !== '' && count($vaultRow) === 1
+    && ($vaultRow[0]['user_id'] ?? '') === $users['ppus']['id'] && ($vaultRow[0]['authorization_code'] ?? '') === $vaultId && ($vaultRow[0]['signature'] ?? '') === $vaultCustomer && ($vaultRow[0]['status'] ?? '') === 'active'
+    && (int)($vaultRow[0]['reusable'] ?? 0) === 1 && ($vaultRow[0]['source_order_ref'] ?? '') === $ppRef && $ppSid > 0 && ($ppSub['payment_method'] ?? '') === 'paypal' && ($ppSub['country_code'] ?? '') === 'US' && ($ppSub['currency'] ?? '') === 'USD',
+    $captured['status'].' '.$captured['body'].' '.json_encode($vaultRow).' '.json_encode($ppSub));
+$ownPage = gap_request('GET', $base.'/m/subscription.php', [], $buyer);
+gap_check('(a) the vault id never reaches the browser: not in the payment reply, not on the Smartship page, which says PayPal', !str_contains($captured['body'], $vaultId) && $ownPage['status'] === 200 && str_contains($ownPage['body'], 'id="sub-'.$ppSid.'"')
+    && !str_contains($ownPage['body'], $vaultId) && !str_contains($ownPage['body'], $vaultCustomer), 'status '.$ownPage['status']);
+
+/* a one-time bag from the same buyer: cards and Pay Later stay, and PayPal is never asked to save anything */
+$oneToken = $token(gap_request('GET', $base.'/m/product.php?id='.GAP_SS_DAILY.'&shop_country=US', [], $buyer));
+gap_request('GET', $base.'/m/add.php?id='.GAP_SS_DAILY.'&sub=0&t='.rawurlencode($oneToken), [], $buyer);
+$oneCheckout = $usQuoteFor();
+$oneQuote = gap_page($oneCheckout['body']);
+gap_check('(i) a one-time bag keeps PayPal\'s card and Pay Later buttons and the usual words', $oneCheckout['status'] === 200 && !str_contains($oneCheckout['body'], 'disable-funding') && str_contains($oneCheckout['body'], 'securely with <b>PayPal</b> or any major card &mdash; no account required.')
+    && !str_contains($oneCheckout['body'], 'Smartship renews through the same PayPal account.'), 'status '.$oneCheckout['status'].' '.$oneQuote['alert']);
+$oneCreated = gap_request('POST', $base.'/m/paypal.php?action=create', $usFields($oneQuote, $users['ppus']['email']), $buyer);
+$oneId = (string)(((array)json_decode($oneCreated['body'], true))['id'] ?? '');
+$oneStub = $stubCalls('create'); $oneStub = $oneStub ? end($oneStub) : [];
+gap_check('(h) the one-time bag\'s PayPal order carries no payment_source: nothing is saved', $oneCreated['status'] === 200 && $oneId !== '' && ($oneStub['id'] ?? '') === $oneId && ($oneStub['payment_source'] ?? true) === false && ($oneStub['store_in_vault'] ?? 'x') === '', $oneCreated['body'].' '.json_encode($oneStub));
+gap_request('POST', $base.'/m/paypal.php?action=cancel', ['csrf'=>$oneQuote['csrf'], 'order'=>$oneId], $buyer);
+
+/* ---- (e) one payment route per country, for a Smartship started from the account page ---- */
+$ppActor = ['owner_kind'=>'customer', 'email'=>$users['ppus']['email'], 'user_id'=>$users['ppus']['id']];
+$ppProfile = static fn(string $code): array => ['country_code'=>$code, 'email'=>$users['ppus']['email'], 'name'=>'Gap Paypal', 'phone'=>'2145550100', 'address'=>'100 Main St, Irving, TX 75038'];
+$usBank = smartship_create($db, $ppActor, [['product_id'=>GAP_SS_DAILY, 'qty'=>1]], 'bank_transfer', date('Y-m-d', strtotime('+10 days')), $ppProfile('US'));
+$ngPaypal = smartship_create($db, $ppActor, [['product_id'=>GAP_SS_DAILY, 'qty'=>1]], 'paypal', date('Y-m-d', strtotime('+10 days')), $ppProfile('NG'));
+gap_check('(e) a United States Smartship cannot renew by bank transfer and a Nigerian one cannot renew by PayPal', empty($usBank['ok']) && ($usBank['message'] ?? '') === 'That way of paying is not offered for Smartship in '.(string)($us['name'] ?? '').'.'
+    && empty($ngPaypal['ok']) && ($ngPaypal['message'] ?? '') === 'That way of paying is not offered for Smartship in '.(string)($ng['name'] ?? '').'.' && (int)gap_scalar($db, 'SELECT COUNT(*) FROM m_subscriptions WHERE email='.gap_q($db, $users['ppus']['email'])) === 1, json_encode([$usBank, $ngPaypal]));
+
+/* ---- (b) a renewal paid by the saved PayPal ---- */
+$ppRow = smartship_subscription($db, $ppSid) ?: [];
+$renewAt = substr((string)($ppRow['next_run_at'] ?? ''), 0, 10);
+$expectTotal = $ppRow ? (float)smartship_build_totals($db, $ppRow)['total'] : -1.0;
+$pp['order'] = 'completed'; $pp['calls'] = [];
+$renewed = smartship_run_one($db, $ppSid, $renewAt.' 08:00:00');
+$renewPosts = $ppPosts('/v2/checkout/orders');
+$renewBody = (array)json_decode((string)($renewPosts[0]['body'] ?? ''), true);
+$renewIntent = $ppIntent((string)($renewed['order_ref'] ?? ''));
+$renewOrder = $db->query('SELECT payment_status,source,payment_provider,currency FROM m_orders WHERE ref='.gap_q($db, (string)($renewed['order_ref'] ?? '')))->fetch_assoc() ?: [];
+gap_check('(b) the renewal posts one CAPTURE order paid by the vault id, for the renewal total, under the intent\'s idempotency key and its intent ref', ($renewed['code'] ?? '') === 'renewed' && count($renewPosts) === 1
+    && ($renewBody['intent'] ?? '') === 'CAPTURE' && ($renewBody['payment_source'] ?? null) === ['paypal'=>['vault_id'=>$vaultId]] && ($renewBody['purchase_units'][0]['amount'] ?? null) === ['currency_code'=>'USD', 'value'=>number_format($expectTotal, 2, '.', '')]
+    && ($renewBody['purchase_units'][0]['reference_id'] ?? '') === ($renewed['order_ref'] ?? 'none') && ($renewBody['purchase_units'][0]['custom_id'] ?? '') === ($renewIntent['intent_ref'] ?? 'none')
+    && $ppHeader($renewPosts[0] ?? ['headers'=>[]], 'PayPal-Request-Id') === ($renewIntent['idempotency_key'] ?? 'none') && $ppHeader($renewPosts[0] ?? ['headers'=>[]], 'Prefer') === 'return=representation', json_encode($renewed).' '.json_encode($renewBody));
+gap_check('(b) it settles as a paid Smartship order through PayPal, starts no second Smartship and adds no second saved PayPal', ($renewIntent['status'] ?? '') === 'captured' && ($renewOrder['payment_status'] ?? '') === 'captured' && ($renewOrder['source'] ?? '') === 'smartship'
+    && ($renewOrder['payment_provider'] ?? '') === 'paypal' && ($renewOrder['currency'] ?? '') === 'USD' && (int)gap_scalar($db, 'SELECT COUNT(*) FROM m_subscriptions WHERE email='.gap_q($db, $users['ppus']['email'])) === 1
+    && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_payment_authorizations WHERE provider='paypal' AND email=".gap_q($db, $users['ppus']['email'])) === 1, json_encode($renewIntent).' '.json_encode($renewOrder));
+
+/* ---- (c) PayPal refuses the renewal ---- */
+$ppRow = smartship_subscription($db, $ppSid) ?: [];
+$declineAt = substr((string)($ppRow['next_run_at'] ?? ''), 0, 10);
+$pp['order'] = 'declined'; $pp['calls'] = [];
+$declined = smartship_run_one($db, $ppSid, $declineAt.' 08:00:00');
+$declinedIntent = $db->query('SELECT status,failure_code FROM m_payment_intents WHERE customer_snapshot LIKE '.gap_q($db, '%'.$users['ppus']['email'].'%').' ORDER BY id DESC LIMIT 1')->fetch_assoc() ?: [];
+$retryMail = (string)gap_scalar($db, "SELECT html FROM m_email_queue WHERE flow='account_smartship_retry' AND to_email=".gap_q($db, $users['ppus']['email']).' ORDER BY id DESC LIMIT 1');
+gap_check('(c) a refused renewal (422) fails the payment, schedules the retry and tells the buyer it was their PayPal account, not a card', ($declined['code'] ?? '') === 'retry_scheduled' && ($declined['error'] ?? '') === 'paypal_declined' && count($ppPosts('/v2/checkout/orders')) === 1
+    && ($declinedIntent['status'] ?? '') === 'failed' && ($declinedIntent['failure_code'] ?? '') === 'paypal_declined' && str_contains($retryMail, 'We tried to charge your PayPal account for your next Smartship order and it did not go through. Nothing was charged.')
+    && str_contains($retryMail, 'Check the payment method in your PayPal account.') && !str_contains($retryMail, 'charge your card'), json_encode($declined).' '.json_encode($declinedIntent));
+
+/* ---- (d) no answer in time: never charged twice ---- */
+$ppRow = smartship_subscription($db, $ppSid) ?: [];
+$timeoutAt = substr((string)($ppRow['next_run_at'] ?? ''), 0, 10);
+$pp['order'] = 'timeout'; $pp['calls'] = [];
+$waiting = smartship_run_one($db, $ppSid, $timeoutAt.' 08:00:00');
+$pendingRef = (string)($waiting['order_ref'] ?? '');
+$pendingIntent = $ppIntent($pendingRef);
+$stillWaiting = smartship_run_one($db, $ppSid, date('Y-m-d', strtotime($timeoutAt.' +1 day')).' 09:00:00');
+gap_check('(d) PayPal not answering (504) leaves the renewal waiting, and the next run posts nothing to PayPal', ($waiting['code'] ?? '') === 'pending_confirmation' && $pendingRef !== '' && ($pendingIntent['status'] ?? '') === 'initiating' && array_key_exists('provider_order_id', $pendingIntent) && $pendingIntent['provider_order_id'] === null
+    && ($stillWaiting['code'] ?? '') === 'pending_confirmation' && ($stillWaiting['order_ref'] ?? '') === $pendingRef && count($ppPosts('/v2/checkout/orders')) === 1, json_encode([$waiting, $stillWaiting, $pendingIntent]));
+$lateOrderId = 'VR'.strtoupper(bin2hex(random_bytes(7)));
+$captureEvent = ['id'=>'WH-GAPPP-'.strtoupper(bin2hex(random_bytes(6))), 'event_type'=>'PAYMENT.CAPTURE.COMPLETED', 'resource_type'=>'capture', 'create_time'=>gmdate('Y-m-d\TH:i:s\Z'),
+    'resource'=>['id'=>'CAP'.strtoupper(bin2hex(random_bytes(7))), 'status'=>'COMPLETED', 'amount'=>['currency_code'=>'USD', 'value'=>number_format((float)($pendingIntent['expected_amount'] ?? 0), 2, '.', '')], 'final_capture'=>true,
+        'custom_id'=>(string)($pendingIntent['intent_ref'] ?? ''), 'payee'=>['email_address'=>'merchant@example.test', 'merchant_id'=>'MERCHANT-TEST'], 'supplementary_data'=>['related_ids'=>['order_id'=>$lateOrderId]]]];
+$lateHook = $ppWebhook($captureEvent, 'stub-valid-signature');
+$lateIntent = $ppIntent($pendingRef);
+gap_check('(d) PayPal\'s capture webhook finds the renewal by its custom_id and settles it', $lateHook['status'] === 200 && ($lateHook['json']['action'] ?? '') === 'settled' && ($lateHook['json']['ref'] ?? '') === $pendingRef
+    && ($lateIntent['status'] ?? '') === 'captured' && ($lateIntent['provider_order_id'] ?? '') === $lateOrderId, $lateHook['status'].' '.$lateHook['body'].' '.json_encode($lateIntent));
+$counted = smartship_run_one($db, $ppSid, date('Y-m-d', strtotime($timeoutAt.' +2 days')).' 10:00:00');
+$ppRow = smartship_subscription($db, $ppSid) ?: [];
+gap_check('(d) the run after that counts the renewal as paid, without posting to PayPal again, and moves to the next delivery', ($counted['code'] ?? '') === 'renewed' && ($counted['order_ref'] ?? '') === $pendingRef && count($ppPosts('/v2/checkout/orders')) === 1
+    && strtotime((string)($ppRow['next_run_at'] ?? '')) > strtotime($timeoutAt.' +20 days') && (int)($ppRow['failure_count'] ?? -1) === 0, json_encode($counted).' '.($ppRow['next_run_at'] ?? ''));
+
+/* ---- (f) the vault webhooks ---- */
+$tokenEvent = static fn(string $type, array $resource): array => ['id'=>'WH-GAPPP-'.strtoupper(bin2hex(random_bytes(6))), 'event_type'=>$type, 'resource_type'=>'payment_token', 'create_time'=>gmdate('Y-m-d\TH:i:s\Z'), 'resource'=>$resource];
+$vaultStatus = static fn(): string => (string)gap_scalar($db, "SELECT GROUP_CONCAT(status ORDER BY id) FROM m_payment_authorizations WHERE provider='paypal' AND email=".gap_q($db, $users['ppus']['email']));
+$forged = $ppWebhook($tokenEvent('VAULT.PAYMENT-TOKEN.DELETED', ['id'=>$vaultId]), 'forged-signature');
+gap_check('(f) a vault webhook with a forged signature is refused and changes nothing', $forged['status'] === 401 && $vaultStatus() === 'active', $forged['status'].' '.$vaultStatus());
+gap_sql($db, "DELETE FROM m_payment_authorizations WHERE provider='paypal' AND email=".gap_q($db, $users['ppus']['email']));   /* as if the capture reply had not named the vault */
+$createdHook = $ppWebhook($tokenEvent('VAULT.PAYMENT-TOKEN.CREATED', ['id'=>$vaultId, 'customer'=>['id'=>$vaultCustomer], 'metadata'=>['order_id'=>$ppOrderId],
+    'payment_source'=>['paypal'=>['email_address'=>'buyer@example.test', 'usage_type'=>'MERCHANT']]]), 'stub-valid-signature');
+$restored = $db->query("SELECT user_id,authorization_code,signature,status,source_order_ref FROM m_payment_authorizations WHERE provider='paypal' AND email=".gap_q($db, $users['ppus']['email']))->fetch_assoc() ?: [];
+gap_check('(f) VAULT.PAYMENT-TOKEN.CREATED for a paid Smartship order keeps the token for that order\'s signed-in buyer', $createdHook['status'] === 200 && ($createdHook['json']['action'] ?? '') === 'stored' && ($restored['user_id'] ?? '') === $users['ppus']['id']
+    && ($restored['authorization_code'] ?? '') === $vaultId && ($restored['signature'] ?? '') === $vaultCustomer && ($restored['status'] ?? '') === 'active' && ($restored['source_order_ref'] ?? '') === $ppRef, $createdHook['status'].' '.$createdHook['body'].' '.json_encode($restored));
+$deletedHook = $ppWebhook($tokenEvent('VAULT.PAYMENT-TOKEN.DELETED', ['id'=>$vaultId]), 'stub-valid-signature');
+$ppRow = smartship_subscription($db, $ppSid) ?: [];
+$pp['order'] = 'completed'; $pp['calls'] = [];
+$afterRevoke = smartship_run_one($db, $ppSid, substr((string)($ppRow['next_run_at'] ?? ''), 0, 10).' 08:00:00');
+gap_check('(f) VAULT.PAYMENT-TOKEN.DELETED revokes it, and the next renewal posts nothing to PayPal', $deletedHook['status'] === 200 && ($deletedHook['json']['action'] ?? '') === 'revoked' && $vaultStatus() === 'revoked' && paypal_vault_for($db, $users['ppus']['id']) === null
+    && ($afterRevoke['code'] ?? '') === 'retry_scheduled' && ($afterRevoke['error'] ?? '') === 'no_saved_paypal' && count($ppPosts('/v2/checkout/orders')) === 0, $deletedHook['body'].' '.json_encode($afterRevoke));
+$noSaved = gap_request('GET', $base.'/m/subscription.php', [], $buyer);
+gap_check('(f) with no saved PayPal the account page explains how to start a Smartship instead of offering a form', $noSaved['status'] === 200 && str_contains($noSaved['body'], 'Smartship renews through your PayPal account. To start one, choose Subscribe &amp; save on a <a href="/m/shop.php">product page</a> and pay with PayPal while signed in.')
+    && !str_contains($noSaved['body'], '<option value="paypal" selected>Saved PayPal</option>'), 'status '.$noSaved['status']);
+
+/* ---- (a) PayPal takes a Smartship payment but saves nothing: the order stays one-time and the buyer is told ---- */
+touch($stubDir.'/paypal-vault-not-saved');
+$subsBefore = (int)gap_scalar($db, 'SELECT COUNT(*) FROM m_subscriptions WHERE email='.gap_q($db, $users['ppus']['email']));
+$againToken = $token(gap_request('GET', $base.'/m/product.php?id='.GAP_SS_DAILY.'&shop_country=US', [], $buyer));
+gap_request('GET', $base.'/m/add.php?id='.GAP_SS_DAILY.'&sub=1&t='.rawurlencode($againToken), [], $buyer);
+$againQuote = gap_page($usQuoteFor()['body']);
+$againCreated = gap_request('POST', $base.'/m/paypal.php?action=create', $usFields($againQuote, $users['ppus']['email'], ['smartship_consent'=>'1']), $buyer);
+$againId = (string)(((array)json_decode($againCreated['body'], true))['id'] ?? '');
+$earlyToken = $ppWebhook($tokenEvent('VAULT.PAYMENT-TOKEN.CREATED', ['id'=>'VTEARLY'.strtoupper($run), 'customer'=>['id'=>$vaultCustomer], 'metadata'=>['order_id'=>$againId]]), 'stub-valid-signature');
+gap_check('(f) a VAULT.PAYMENT-TOKEN.CREATED that arrives before its order is captured is answered 503, so PayPal sends it again, and keeps nothing yet', $againId !== '' && $earlyToken['status'] === 503
+    && ($earlyToken['json']['action'] ?? '') === 'retry' && paypal_vault_for($db, $users['ppus']['id']) === null, $earlyToken['status'].' '.$earlyToken['body']);
+$againCaptured = gap_request('POST', $base.'/m/paypal.php?action=capture', ['csrf'=>$againQuote['csrf'], 'order'=>$againId], $buyer);
+$againRef = (string)(((array)json_decode($againCaptured['body'], true))['ref'] ?? '');
+$notStartedMail = (string)gap_scalar($db, "SELECT html FROM m_email_queue WHERE flow='account_smartship_not_started' AND to_email=".gap_q($db, $users['ppus']['email']).' ORDER BY id DESC LIMIT 1');
+gap_check('(a) when PayPal saves nothing, the order is paid one-time, no Smartship starts (no bank transfer in the United States) and the buyer is told', $againId !== '' && $againRef !== ''
+    && (string)gap_scalar($db, 'SELECT payment_status FROM m_orders WHERE ref='.gap_q($db, $againRef)) === 'captured' && (int)gap_scalar($db, 'SELECT COUNT(*) FROM m_subscriptions WHERE source_order_ref='.gap_q($db, $againRef)) === 0
+    && (int)gap_scalar($db, 'SELECT COUNT(*) FROM m_subscriptions WHERE email='.gap_q($db, $users['ppus']['email'])) === $subsBefore && paypal_vault_for($db, $users['ppus']['id']) === null
+    && str_contains($notStartedMail, 'We could not save your PayPal for Smartship, so this order was one-time. You can start Smartship again from your account.'), $againCreated['body'].' '.$againCaptured['body'].' '.substr(strip_tags($notStartedMail), 0, 200));
+@unlink($stubDir.'/paypal-vault-not-saved');
+
+/* ---- (g) the admin pages: a child PHP process with a named admin operator, PayPal answered by the stand-in ---- */
+$ppOperators = (string)json_encode([['id'=>'OP-GAPPP-ADMIN', 'email'=>'op-gappp-admin@example.test', 'password_hash'=>password_hash('gappp-operator', PASSWORD_BCRYPT, ['cost'=>4]), 'role'=>'admin']], JSON_UNESCAPED_SLASHES);
+$ppCsrf = 'close-gap-paypal-admin-csrf';
+$ppAdmin = static function (string $page, array $post = []) use ($ppOperators, $ppCsrf, $stubDir): array {
+    $root = dirname(__DIR__);
+    $payload = base64_encode((string)json_encode(['root'=>$root, 'file'=>$root.'/'.$page, 'script'=>'/'.$page, 'post'=>$post, 'method'=>$post ? 'POST' : 'GET',
+        'session'=>['m_admin'=>1, 'm_admin_last_seen'=>time(), 'm_admin_authenticated_at'=>time(), 'm_admin_operator_id'=>'OP-GAPPP-ADMIN', 'm_admin_role'=>'admin',
+            'm_admin_email'=>'op-gappp-admin@example.test', 'm_admin_session_version'=>1, 'm_csrf'=>$ppCsrf]]));
+    $code = <<<'PHP'
+$s = json_decode(base64_decode($argv[1]), true);
+$_SERVER['REQUEST_METHOD'] = $s['method']; $_SERVER['SCRIPT_NAME'] = $s['script']; $_SERVER['PHP_SELF'] = $s['script']; $_SERVER['REQUEST_URI'] = $s['script'];
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'upward.test';
+$_GET = []; $_POST = $s['post'];
+require $s['root'].'/tests/fixtures/checkout_gateway_stub.php';
+require $s['root'].'/m/inc/lib.php';
+foreach ($s['session'] as $key => $value) $_SESSION[$key] = $value;
+chdir(dirname($s['file']));
+require $s['file'];
+PHP;
+    $env = array_merge(getenv(), ['APP_ENV'=>'test', 'ADMIN_OPERATORS_JSON'=>$ppOperators, 'CHECKOUT_STUB_DIR'=>$stubDir]);
+    $errorFile = (string)tempnam(sys_get_temp_dir(), 'gappp');
+    $process = proc_open([PHP_BINARY, '-d', 'error_reporting=E_ALL', '-d', 'log_errors=1', '-d', 'html_errors=0', '-r', $code, '--', $payload], [0=>['pipe', 'r'], 1=>['pipe', 'w'], 2=>['file', $errorFile, 'w']], $pipes, $root, $env);
+    if (!is_resource($process)) return ['', 'could not start php'];
+    fclose($pipes[0]);
+    $output = (string)stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    proc_close($process);
+    $errors = (string)file_get_contents($errorFile);
+    @unlink($errorFile);
+    return [$output, $errors];
+};
+gap_setting($db, 'payments.paypal_vault_verified', null);
+[$settingsBefore, $settingsErr] = $ppAdmin('m/admin/payment-settings.php');
+gap_check('(g) Admin > Payment settings: not checked yet, the United States one-time only, and the check button', str_contains($settingsBefore, '<span class="apill warn">not checked</span> The United States is offered one-time purchase only until this check passes.')
+    && str_contains($settingsBefore, '<input type="hidden" name="act" value="paypal_vault_check">') && str_contains($settingsBefore, 'Check PayPal saved payments</button>') && !str_contains($settingsBefore, 'test-client-secret'), substr(trim(strip_tags($settingsErr)), 0, 300));
+[$settingsPost, $postErr] = $ppAdmin('m/admin/payment-settings.php', ['csrf'=>$ppCsrf, 'act'=>'paypal_vault_check']);
+settings_all(true);
+[$settingsAfter] = $ppAdmin('m/admin/payment-settings.php');
+gap_check('(g) pressing the button asks PayPal, says it passed, saves it, and the row shows when and with which keys', str_contains($settingsPost, 'PayPal saved payments check passed (sandbox keys). Smartship can now be offered in the United States.') && paypal_vault_check_state() === 'current'
+    && (string)(paypal_vault_verified()['at'] ?? '') !== '' && str_contains($settingsAfter, '<span class="apill ok">checked</span> on '.esc((string)(paypal_vault_verified()['at'] ?? 'none')).' with the sandbox keys.') && count($stubCalls('setup-token')) >= 1, substr(trim(strip_tags($postErr)), 0, 300));
+[$switchesPage, $switchesErr] = $ppAdmin('m/admin/switches.php');
+[$readinessPage, $readinessErr] = $ppAdmin('m/admin/readiness.php');
+gap_check('(g) Admin > Switches says how each country renews, and the launch checklist checks a route per country and the scheduler', str_contains($switchesPage, esc((string)($us['name'] ?? '')).': PayPal saved payments.') && str_contains($switchesPage, esc((string)($ng['name'] ?? '')).': Paystack saved card.')
+    && str_contains($readinessPage, 'Renewal route for each enabled country') && str_contains($readinessPage, 'Scheduler ran in the last hour'), substr(trim(strip_tags($switchesErr.' '.$readinessErr)), 0, 300));
+[$smartshipAdmin, $smartshipAdminErr] = $ppAdmin('m/admin/subscriptions.php');
+$ppAdminRow = gap_between($smartshipAdmin, $users['ppus']['email'], '</tr>');
+gap_check('(g) Admin > Smartship names the PayPal Smartship as paid by PayPal saved payments, not Paystack', $ppAdminRow !== '' && str_contains($ppAdminRow, 'PayPal saved payments') && !str_contains($ppAdminRow, 'Paystack'), substr(trim(strip_tags($smartshipAdminErr ?: $ppAdminRow)), 0, 300));
+paypal_http_set(null);
+
 /* ---- clean up ---- */
 if (is_resource($server)) { proc_terminate($server); proc_close($server); }
 foreach ((array)glob($stubDir.'/*') as $file) @unlink((string)$file);
@@ -324,6 +675,8 @@ $sr = $db->query('SELECT token_key FROM m_checkout_submissions'); while ($sr && 
 foreach ($zonesBefore as $zoneId => $active) $db->query('UPDATE m_shipping_zones SET active='.(int)$active.' WHERE id='.(int)$zoneId);
 if ($createdUsers) $db->query('DROP TABLE guest_registration');
 else foreach ($users as $user) $db->query('DELETE FROM guest_registration WHERE user_id='.gap_q($db, $user['id']));
+$ppCleanup();
+gap_check('(cleanup) the smartship paypal rows are gone', (int)gap_scalar($db, "SELECT COUNT(*) FROM m_payment_intents WHERE customer_snapshot LIKE '%gappp-%@example.test%'") === 0 && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_payment_authorizations WHERE email LIKE 'gappp-%@example.test'") === 0);
 $ssCleanup();
 gap_restore($db);
 

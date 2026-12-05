@@ -1114,6 +1114,13 @@ function payment_finalize_capture_run(
     return ['ok'=>false,'code'=>$error->getMessage()];
   }
 
+  /* A Smartship bag paid with PayPal: keep the saved PayPal (vault id) the reply carries, before payment_after_settle()
+     starts the Smartship, which renews through it. Browser and webhook captures both pass here. Never fails the capture.
+     A renewal already pays with the saved PayPal: nothing new to keep. */
+  if (!empty($settled['cart']['is_subscription']) && empty($settled['cart']['smartship_renewal_of']) && function_exists('paypal_store_vault')) {
+    try { paypal_store_vault($db, $capturePayload, (array)$settled['customer'], (string)$settled['order']['ref']); }
+    catch (Throwable $error) { error_log('paypal_store_vault failed for order '.(string)$settled['order']['ref'].': '.$error->getMessage()); }
+  }
   payment_after_settle($settled['order_input'], $settled['order'], $settled['cart'], !empty($settled['existing']));
   return ['ok'=>true,'ref'=>$settled['order']['ref'],'duplicate'=>false];
 }

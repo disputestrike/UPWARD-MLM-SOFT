@@ -92,6 +92,8 @@ $country = country_current();
 $channel = $actor['owner_kind'] === 'partner' ? 'member_smartship' : 'customer_smartship';
 $discount = pricing_discount_percent($channel);
 $hasSavedCard = $db ? (bool)paystack_authorization_for($db, (string)$actor['email'], (string)($actor['user_id'] ?? '')) : false;
+$renewalRoute = smartship_renewal_method($country);   /* 'paystack' (Nigeria), 'paypal' (the United States) or '' */
+$hasSavedPaypal = $db && $renewalRoute === 'paypal' ? (bool)paypal_vault_for($db, (string)($actor['user_id'] ?? '')) : false;
 
 require_once __DIR__.'/inc/header.php';
 ?>
@@ -105,7 +107,8 @@ require_once __DIR__.'/inc/header.php';
   <?php if ($flash): ?><div class="<?= $flashType === 'ok' ? 'sub-flash' : 'auth-alert' ?>"><?= esc($flash) ?></div><?php endif; ?>
 
   <?php $canStart = smartship_offered($country);   /* a new Smartship only where a renewal can be charged; an existing one can always be managed and cancelled below */
-  if (!$canStart): ?><div class="acct-card" style="margin-bottom:18px"><h3>Smartship</h3><p style="color:var(--muted)"><?= esc(smartship_unoffered_text($country)) ?> Every bottle can be ordered one-time from the <a href="/m/shop.php">shop</a>.</p></div><?php else: ?>
+  if (!$canStart): ?><div class="acct-card" style="margin-bottom:18px"><h3>Smartship</h3><p style="color:var(--muted)"><?= esc(smartship_unoffered_text($country)) ?> Every bottle can be ordered one-time from the <a href="/m/shop.php">shop</a>.</p></div>
+  <?php elseif ($renewalRoute === 'paypal' && !$hasSavedPaypal): /* a PayPal account is saved only when a Smartship order is paid with it */ ?><div class="acct-card" style="margin-bottom:18px"><h3>Start a Smartship</h3><p style="color:var(--muted)">Smartship renews through your PayPal account. To start one, choose Subscribe &amp; save on a <a href="/m/shop.php">product page</a> and pay with PayPal while signed in.</p></div><?php else: ?>
   <div class="acct-card" style="margin-bottom:18px">
     <h3>Start a Smartship</h3>
     <form method="post" action="/m/subscription.php">
@@ -125,8 +128,10 @@ require_once __DIR__.'/inc/header.php';
         <label>Next renewal <input type="date" name="next_run_at" min="<?= esc(date('Y-m-d')) ?>" value="<?= esc(date('Y-m-d', strtotime('+'.smartship_interval_days().' days'))) ?>" required style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"></label>
         <label>Payment method
           <select name="payment_method" style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px">
+            <?php if ($renewalRoute === 'paypal'): ?><option value="paypal" selected>Saved PayPal</option><?php else: ?>
             <option value="paystack"<?= $hasSavedCard ? '' : ' disabled' ?>>Saved Paystack card<?= $hasSavedCard ? '' : ' (pay once with Paystack first)' ?></option>
             <option value="bank_transfer">Bank transfer reserve</option>
+            <?php endif; ?>
           </select>
         </label>
         <label>Country

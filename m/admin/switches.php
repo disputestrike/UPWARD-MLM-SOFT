@@ -64,7 +64,10 @@ $keysFor = static function (string $name) use ($country): array {   /* [state, n
             if (!checkout_enabled()) return ['wait', 'On, needs delivery prices'];
             return payment_methods_for($country, 100.0, false) ? ['ok', 'Taking payments'] : ['wait', 'Open, waiting for payment keys'];
         case 'EMAIL_SENDING_ENABLED': return trim((string)(getenv('RESEND_API_KEY') ?: '')) !== '' ? ['ok', 'Sending'] : ['wait', 'On, waiting for email keys'];
-        case 'SUBSCRIPTIONS_ENABLED': return subscriptions_enabled() ? ['ok', 'Available at checkout'] : ['wait', 'On, needs Smartship approvals'];
+        case 'SUBSCRIPTIONS_ENABLED':   /* on, approved, and how each enabled country renews (smartship_renewal_method) */
+            if (!subscriptions_enabled()) return ['wait', 'On, needs Smartship approvals'];
+            $routed = false; foreach (countries_all(true) as $__c) if (smartship_renewal_method($__c) !== '') $routed = true;
+            return [$routed ? 'ok' : 'wait', smartship_routes_text()];
         case 'COMMISSIONS_ENABLED': case 'PAYOUTS_ENABLED': return ['ok', 'On'];
         case 'CHALLENGES_ENABLED':
             @include_once __DIR__.'/../inc/challenges.php';

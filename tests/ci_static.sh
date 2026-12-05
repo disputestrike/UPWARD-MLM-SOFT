@@ -24,6 +24,7 @@ php tests/back_in_stock_test.php
 php tests/research_test.php
 php tests/undiminished_posts_test.php
 php tests/email_copy_test.php
+php tests/email_campaign_drafts_test.php
 
 if git grep -I -n \
   -e 'root@max05' \

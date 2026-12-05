@@ -74,6 +74,11 @@ function journey_definitions(): array
             'version' => 'v1', 'label' => 'Thank-you notes', 'anchor' => 'second, third or year1: once per person', 'exit_on_purchase' => false,
             'branches' => ['second' => [['milestone_second', 'date:on']], 'third' => [['milestone_third', 'date:on']], 'year1' => [['milestone_year', 'date:on']]],
         ],
+        'partner_applicant' => [
+            'version' => 'v1', 'label' => 'Brand Partner questions', 'anchor' => 'the m_partner_interest id of the question', 'exit_on_purchase' => false,
+            'needs_consent' => false, 'exit_check' => 'journey_exit_partner_applicant',
+            'branches' => ['default' => [['partner_applicant1', 3], ['partner_applicant2', 10]]],
+        ],
     ];
 }
 
@@ -382,7 +387,7 @@ function journey_tick(mysqli $db, array &$log, int $limit = 200): void
    the tick moves every running series forward. A scan is a function journey_scan_<name>(mysqli, array &$log). */
 function journeys_scan(mysqli $db, array &$log): void
 {
-    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset', 'post_purchase', 'replenishment', 'milestone', 'challenge'] as $scan) {
+    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset', 'post_purchase', 'replenishment', 'milestone', 'challenge', 'partner_applicant'] as $scan) {
         $fn = 'journey_scan_'.$scan;
         if (function_exists($fn)) $fn($db, $log);
     }
@@ -1368,4 +1373,73 @@ function journey_scan_challenge(mysqli $db, array &$log): void
         }
     }
     $log[] = 'challenge emails: '.$checkins.' check-ins, '.$finished.' finished';
+}
+
+/* ---------- people who asked about the Brand Partner program ---------- */
+
+/* May the applicant emails go to this address? Its latest question with the box ticked is still open ('new') and was
+   asked from a country that still runs the program. The gate of partner_applicant1 and partner_applicant2, checked
+   when each is queued and again when it is sent. */
+function email_gate_partner_applicant(string $email, string $flow = ''): bool
+{
+    $db = mailer_db();
+    $email = email_normalize($email);
+    if (!$db || $email === '') return false;
+    $stmt = $db->prepare('SELECT status, country_code FROM m_partner_interest WHERE email=? AND consent=1 ORDER BY id DESC LIMIT 1');
+    if (!$stmt) return false;
+    $stmt->bind_param('s', $email);
+    if (!$stmt->execute()) return false;
+    $row = $stmt->get_result()->fetch_assoc();
+    return $row && (string)$row['status'] === 'new' && function_exists('country_mlm') && country_mlm((string)$row['country_code']);
+}
+
+/* Marks this address's open questions 'joined' (a Brand Partner record with the address appeared). */
+function journey_partner_interest_joined(string $email): void
+{
+    $db = mailer_db();
+    $email = email_normalize($email);
+    if (!$db || $email === '') return;
+    $stmt = $db->prepare("UPDATE m_partner_interest SET status='joined' WHERE email=? AND status='new'");
+    if (!$stmt) return;
+    $stmt->bind_param('s', $email);
+    $stmt->execute();
+}
+
+/* The exit check of the applicant series: it ends ('joined') once the person is a Brand Partner. */
+function journey_exit_partner_applicant(array $row): string
+{
+    $email = (string)($row['email'] ?? '');
+    if (!email_is_partner($email)) return '';
+    journey_partner_interest_joined($email);
+    return 'joined';
+}
+
+/* Open questions whose address became a Brand Partner are marked 'joined' (the series itself ends at its next step). */
+function journey_scan_partner_applicant(mysqli $db, array &$log): void
+{
+    $res = $db->query("SELECT DISTINCT email FROM m_partner_interest WHERE status='new' ORDER BY email LIMIT 1000");
+    $joined = 0;
+    while ($res && ($row = $res->fetch_row())) {
+        if (!email_is_partner((string)$row[0])) continue;
+        journey_partner_interest_joined((string)$row[0]);
+        $joined++;
+    }
+    $log[] = 'Brand Partner questions: '.$joined.' joined';
+}
+
+/* The country the question was asked from (the series context), else the reader's. */
+function journey_applicant_country(array $c): string
+{
+    $cc = strtoupper(trim((string)($c['context']['country'] ?? '')));
+    return preg_match('/^[A-Z]{2}$/', $cc) ? $cc : (string)$c['country'];
+}
+
+function journey_build_partner_applicant1(array $c): ?array
+{
+    return journey_tpl_result(email_tpl_partner_applicant1((string)$c['name'], journey_applicant_country($c)), 'interest:'.(string)$c['email']);
+}
+
+function journey_build_partner_applicant2(array $c): ?array
+{
+    return journey_tpl_result(email_tpl_partner_applicant2((string)$c['name']), 'interest:'.(string)$c['email']);
 }

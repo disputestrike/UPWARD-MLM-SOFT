@@ -195,6 +195,18 @@ function email_flows(): array
             'priority' => 3, 'window' => 'day', 'cap_exempt' => true, 'max_delay_days' => 2, 'needs_approval' => false, 'flags' => ['CHALLENGES_ENABLED'], 'scan' => true,
             'notice' => 'You are getting this because you joined an Upward challenge.', 'added' => 'G3']),
 
+        /* ---------- people who asked about the Brand Partner program (requested; program countries only) ---------- */
+        'partner_applicant1' => array_merge($d, ['label' => 'Brand Partner question: how it works', 'group' => 'partner', 'kind' => 'requested', 'program' => 'partner_applicant', 'step' => 'how',
+            'audience' => 'People in a program country who asked about the Brand Partner program on the contact form and ticked the box for program email', 'countries' => 'program',
+            'trigger' => 'The contact form, topic Brand Partner program, box ticked (email series job)', 'timing' => 'Day 3 after the question, in the morning',
+            'priority' => 4, 'window' => 'day', 'max_delay_days' => 3, 'needs_approval' => true, 'gate' => 'email_gate_partner_applicant', 'scan' => true,
+            'notice' => 'You are getting this because you asked about the Upward Brand Partner program.', 'added' => 'G3']),
+        'partner_applicant2' => array_merge($d, ['label' => 'Brand Partner question: any questions?', 'group' => 'partner', 'kind' => 'requested', 'program' => 'partner_applicant', 'step' => 'questions',
+            'audience' => 'People who got the first Brand Partner question email and have not joined', 'countries' => 'program',
+            'trigger' => 'The Brand Partner questions series', 'timing' => 'Day 10 after the question, in the morning',
+            'priority' => 4, 'window' => 'day', 'max_delay_days' => 3, 'needs_approval' => true, 'gate' => 'email_gate_partner_applicant', 'scan' => true,
+            'notice' => 'You are getting this because you asked about the Upward Brand Partner program.', 'added' => 'G3']),
+
         /* ---------- Brand Partners ---------- */
         'partner_notice' => array_merge($d, ['label' => 'Email to Brand Partners', 'group' => 'partner', 'kind' => 'partner', 'program' => 'partner_notice', 'step' => 'one_off',
             'audience' => 'Brand Partners the sender picks', 'trigger' => 'Sent from Admin > Email partners', 'timing' => 'In batches of 100 every 15 minutes, or when the sender pushes a batch',

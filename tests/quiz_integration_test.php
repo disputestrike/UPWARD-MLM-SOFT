@@ -96,18 +96,24 @@ $due = array_values(array_filter(quiz_followup_due($db, 100), static fn($r) => s
 qz_check('a day later only the opted-in taker who has not bought is due', count($due) === 1 && $due[0]['email'] === 'quiz-test-one@example.test');
 consent_record('quiz-test-one@example.test', true, 'quiz-test');
 $db->query("DELETE FROM m_email_queue WHERE to_email='quiz-test-one@example.test'");
+/* group 2: the follow-up is the first step of the quiz follow-up series (m/inc/journeys.php); its day comes, then the tick queues it */
+$db->query("DELETE FROM m_lifecycle_enrollments WHERE email LIKE 'quiz-test-%@example.test'");
 $queued = queue_quiz_followup($due[0]);
+qz_sql($db, "UPDATE m_lifecycle_enrollments SET enrolled_at=enrolled_at-INTERVAL 1 DAY, next_action_at=NOW()-INTERVAL 1 MINUTE WHERE email='quiz-test-one@example.test' AND program_key='quiz_followup'");
+$tickLog = []; journey_tick($db, $tickLog);
 $mail = $db->query("SELECT subject,html,flow,message_kind FROM m_email_queue WHERE to_email='quiz-test-one@example.test' ORDER BY id DESC LIMIT 1");
 $mail = $mail ? $mail->fetch_assoc() : null;
 qz_check('the follow-up is queued as marketing, says what they told us and names the bottle', $queued && $mail && $mail['flow'] === 'quiz_followup' && $mail['message_kind'] === 'marketing'
     && strpos($mail['subject'], 'Steady sugar') !== false && strpos($mail['subject'], 'GlucoseMax') !== false && strpos($mail['html'], 'energy crashes and sugar cravings') !== false && stripos($mail['html'], 'dihydroberberine') !== false && strpos($mail['html'], 'mid-afternoon') !== false);
 quiz_mark_followed($db, (int)$due[0]['id']);
 qz_check('once followed up it is not scanned again', !array_filter(quiz_followup_due($db, 100), static fn($r) => strpos($r['email'], 'quiz-test-') === 0));
-$log = []; lifecycle_generate($log);
-qz_check('the lifecycle scan reports the quiz follow-up line', (bool)array_filter($log, static fn($l) => strpos($l, 'quiz follow-up') !== false));
+$log = []; journeys_scan($db, $log);
+qz_check('the email series job reports its run', (bool)array_filter($log, static fn($l) => strpos($l, 'journeys:') !== false));
 
 /* ---------- clean up ---------- */
 $db->query("DELETE FROM m_email_queue WHERE to_email LIKE 'quiz-test-%@example.test'");
+$db->query("DELETE FROM m_lifecycle_enrollments WHERE email LIKE 'quiz-test-%@example.test'");
+$db->query("DELETE FROM m_lifecycle_events WHERE email LIKE 'quiz-test-%@example.test'");
 $db->query("DELETE FROM m_quiz_answers WHERE email LIKE 'quiz-test-%@example.test'");
 $db->query("DELETE FROM m_orders WHERE ref LIKE 'QZ-TEST-%'");
 $db->query("DELETE FROM m_crm_contacts WHERE email LIKE 'quiz-test-%@example.test'");

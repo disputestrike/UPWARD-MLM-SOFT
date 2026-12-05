@@ -135,7 +135,8 @@ of_check('the welcome offer is one phrase built from the code\'s own percent', w
 of_sql($db, "UPDATE m_promos SET value=20 WHERE code='WELCOME15'");
 of_check('a changed percent changes the phrase', welcome_offer_line() === '20% off your first order');
 of_sql($db, "UPDATE m_promos SET value=15 WHERE code='WELCOME15'");
-$said = ''; foreach (['m/inc/header.php', 'm/inc/footer.php', 'm/lead.php', 'm/blog.php', 'm/inc/mailer.php'] as $f) if (strpos($src($f), 'welcome_offer_line(') === false) $said .= $f.' ';
+/* the welcome emails print it from m/inc/email_tpl_leads.php since the welcome series (feat/emails group 2) */
+$said = ''; foreach (['m/inc/header.php', 'm/inc/footer.php', 'm/lead.php', 'm/blog.php', 'm/inc/email_tpl_leads.php'] as $f) if (strpos($src($f), 'welcome_offer_line(') === false) $said .= $f.' ';
 of_check('the pill, the sign-up box, the exit box, the sign-up reply, the blog and the emails all print that phrase', $said === '');
 $firstBottle = '';
 foreach (array_merge(glob($root.'/m/*.php') ?: [], glob($root.'/m/inc/*.php') ?: []) as $f) { $body = (string)file_get_contents($f); if (preg_match('/off your first bottle|on your first bottle|to your first bottle/i', $body)) $firstBottle .= basename($f).' '; }

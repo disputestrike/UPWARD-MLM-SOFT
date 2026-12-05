@@ -247,7 +247,11 @@ $e13 = emf_addr('quiz');
 $consent($e13);
 queue_welcome($e13, '', 'quiz');
 $flows13 = array_column($queueRows($e13), 'flow');
-emf_check('13: a quiz sign-up gets the welcome and the third email, not the take-the-quiz email', in_array('welcome', $flows13, true) && in_array('welcome3', $flows13, true) && !in_array('welcome2', $flows13, true), json_encode($flows13));
+/* group 2: the later emails come from the welcome series (m/inc/journeys.php); a quiz sign-up runs its quiz branch */
+$branch13 = (string)emf_scalar($db, "SELECT branch FROM m_lifecycle_enrollments WHERE email=".emf_q($db, $e13)." AND program_key='brand_welcome' AND status='active'");
+$steps13 = array_column(journey_definitions()['brand_welcome']['branches'][$branch13 !== '' ? $branch13 : 'generic'] ?? [], 0);
+emf_check('13: a quiz sign-up gets the welcome and the quiz branch of the series, never the take-the-quiz email', $flows13 === ['welcome'] && $branch13 === 'quiz'
+    && !in_array('welcome_find', $steps13, true) && !in_array('welcome2', $flows13, true) && !in_array('welcome3', $flows13, true), json_encode([$flows13, $branch13]));
 
 /* ---------- 14. one win-back per last order ---------- */
 $e14 = emf_addr('winback');

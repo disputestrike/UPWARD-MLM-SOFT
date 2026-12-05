@@ -1284,24 +1284,30 @@ function resend_webhook_process($body, $svixId){
     'email.failed' => 'failed',
     'email.suppressed' => 'suppressed',
   ];
-  $deliveryStatus = $statusMap[$type] ?? 'received';
+  /* An open or a click says the person read it: the contact is marked engaged and the delivery status stays what it
+     was. Any other event this list does not know leaves the delivery status alone too. */
+  $engagement = ['email.opened' => 'opened', 'email.clicked' => 'clicked'];
+  $deliveryStatus = $statusMap[$type] ?? null;
   $queue = null;
   if ($providerId !== '') {
     $find = mysqli_prepare($l, "SELECT * FROM m_email_queue WHERE provider_id=? LIMIT 1");
     mysqli_stmt_bind_param($find, 's', $providerId);
     mysqli_stmt_execute($find);
     $queue = mysqli_fetch_assoc(mysqli_stmt_get_result($find));
-    $update = mysqli_prepare($l, "UPDATE m_email_queue SET delivery_status=? WHERE provider_id=?");
-    mysqli_stmt_bind_param($update, 'ss', $deliveryStatus, $providerId);
-    mysqli_stmt_execute($update);
+    if ($deliveryStatus !== null) {
+      $update = mysqli_prepare($l, "UPDATE m_email_queue SET delivery_status=? WHERE provider_id=?");
+      mysqli_stmt_bind_param($update, 'ss', $deliveryStatus, $providerId);
+      mysqli_stmt_execute($update);
+    }
   }
+  if ($queue && isset($engagement[$type])) email_mark_engaged((string)$queue['to_email']);
   if ($queue) {
     lifecycle_event(
       $queue['to_email'],
       $queue['program_key'],
       $queue['program_version'],
       $queue['step_key'],
-      $deliveryStatus,
+      $deliveryStatus ?? ($engagement[$type] ?? 'received'),
       'provider:'.$svixId
     );
     if (in_array($deliveryStatus, ['bounced','complained','suppressed'], true)) {

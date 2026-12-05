@@ -4,6 +4,23 @@
    of the legacy plaintext passwords on first successful login). */
 require_once __DIR__.'/lib.php';
 
+/* A visit from a tracked Upward email link (utm_source=email, utm_content = the message's random 12-character click
+   token) marks the contact who got that email as engaged, once per session. It can never break a page. */
+if (($_GET['utm_source'] ?? '') === 'email' && is_string($_GET['utm_content'] ?? null) && preg_match('/^[a-f0-9]{12}$/', (string)$_GET['utm_content'])) {
+  $emailClickToken = (string)$_GET['utm_content'];
+  if (session_status() === PHP_SESSION_ACTIVE && !isset($_SESSION['m_email_clicks'][$emailClickToken])) {
+    try {
+      if (!function_exists('email_record_click')) @include_once __DIR__.'/mailer.php';
+      if (function_exists('email_record_click')) email_record_click($emailClickToken);
+    } catch (Throwable $e) {
+      /* engagement is a nicety; the page goes on */
+    }
+    if (count((array)($_SESSION['m_email_clicks'] ?? [])) >= 50) $_SESSION['m_email_clicks'] = [];
+    $_SESSION['m_email_clicks'][$emailClickToken] = 1;
+  }
+  unset($emailClickToken);
+}
+
 /* Session lifetime for customers and Business Center partners alike: stay signed in while
    active, sign out after a period of inactivity (customers 30 minutes, partners 60) and
    always after 12 hours. Every page view refreshes the activity clock. Returns false when

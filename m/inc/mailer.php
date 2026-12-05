@@ -15,6 +15,7 @@ require_once __DIR__.'/email_flows.php';
 require_once __DIR__.'/email_data.php';
 require_once __DIR__.'/email_ui.php';
 require_once __DIR__.'/journeys.php';
+require_once __DIR__.'/email_tpl_leads.php';
 
 function app_url(){
   return canonical_base_url();
@@ -656,18 +657,11 @@ function email_layout($heading, $bodyHtml, $cta=null){
   return email_render(['heading' => (string)$heading, 'blocks' => [(string)$bodyHtml], 'cta' => is_array($cta) ? $cta : null]);
 }
 
-function tpl_welcome($name){
-  @include_once __DIR__.'/offers.php';
-  $offer = function_exists('welcome_offer') ? welcome_offer() : null;
-  $hello = $name ? ' '.esc($name) : '';
-  if ($offer) {
-    $code = strtoupper((string)$offer['code']); $pct = (int)$offer['value'];
-    $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. Here is your code: <b style="font-size:18px">'.esc($code).'</b>, '.esc(welcome_offer_line($offer)).'.</p>'
-      .'<p style="margin:0 0 14px">Enter it in your bag. It comes off the single bottles in that order; a pack keeps its own price. Every bottle does one job, and every ingredient is named on the label where you can read it.</p>';
-    return ['Your '.$pct.'% is inside.', email_layout('One bottle. One job. The whole label.', $body, ['label'=>'Pick your bottle','url'=>app_url().'/m/shop.php'])];
-  }
-  $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. Pick the thing that is bothering you, and we show you the one bottle built for it, with every ingredient named on the label.</p>';
-  return ['Welcome to Upward.', email_layout('One bottle. One job. The whole label.', $body, ['label'=>'Pick your bottle','url'=>app_url().'/m/shop.php'])];
+/* The day-0 welcome: [subject, html, check_ref] (m/inc/email_tpl_leads.php). $email (optional) is the reader's, so the
+   code is offered only when they may use it and the goal tiles follow their country. */
+function tpl_welcome($name, $email=''){
+  $email = email_normalize($email);
+  return email_tpl_welcome((string)$name, $email, $email !== '' ? email_contact_country($email) : '');
 }
 
 function tpl_welcome2($name){
@@ -740,27 +734,42 @@ function tpl_password_reset($name, $link){
   return ['Reset your Upward password', $html];
 }
 
+/* A sign-up starts the welcome series (m/inc/journeys.php): the day-0 email now, the rest on their days. The branch
+   follows where the person joined: the free guide page (squeeze: the guide at once, then find your formula on day 3),
+   the quiz (no take-the-quiz email) or anywhere else. The series is for people who have not bought: a checkout sign-up
+   or an address with a paid order is kept in the CRM but gets no welcome emails. Returns whether the day-0 email was
+   queued. */
 function queue_welcome($email, $name='', $source=''){
   $email = email_normalize($email);
   if ($email === '') return false;
-  /* The welcome series (and its first-order code) is for people who have not bought: a checkout sign-up or an address
-     with a paid order is kept in the CRM but gets no welcome emails. */
-  if ((string)$source === 'checkout' || email_has_paid_order($email)) {
-    crm_sync_contact($email, $name, $source);
-    return false;
+  $source = (string)$source;
+  crm_sync_contact($email, $name, $source);
+  /* the country the person signed up from, for their time zone and prices, when the contact has none yet */
+  $db = mailer_db();
+  if ($db && function_exists('country_current') && email_contact_country($email) === '') {
+    $here = country_current();
+    $code = strtoupper(substr((string)($here['country_code'] ?? ''), 0, 2));
+    $currency = strtoupper(substr((string)($here['currency'] ?? ''), 0, 3));
+    if (preg_match('/^[A-Z]{2}$/', $code)) {
+      $stmt = mysqli_prepare($db, "UPDATE m_crm_contacts SET country_code=?, currency=? WHERE email=? AND country_code=''");
+      if ($stmt) { mysqli_stmt_bind_param($stmt, 'sss', $code, $currency, $email); mysqli_stmt_execute($stmt); }
+    }
+  }
+  if ($source === 'checkout' || email_has_paid_order($email)) return false;
+  $branch = $source === 'squeeze' ? 'squeeze' : ($source === 'quiz' ? 'quiz' : 'generic');
+  $country = email_contact_country($email);
+  $context = ['source' => substr($source, 0, 40), 'country' => $country];
+  if ($branch === 'squeeze') {
+    /* the guide was asked for: it goes whether or not the welcome series is switched on */
+    list($subject, $html, $check) = email_tpl_free_guide((string)$name, $email, $country);
+    $sent = mail_enqueue($email, $name, 'free_guide', $subject, $html, 'free-guide-v1:'.$email.':'.date('Y-m-d'), 0, ['check_ref' => $check]);
+    if (consent_ok($email) && marketing_program_approved('brand_welcome', 'v1')) journey_enroll($email, 'brand_welcome', '', 'squeeze', $context, null, 'free_guide');
+    return $sent;
   }
   if (!consent_ok($email) || !marketing_program_approved('brand_welcome', 'v1')) return false;
-  crm_sync_contact($email, $name, $source);
-  lifecycle_enroll($email, 'brand_welcome', 'v1', substr((string)$source, 0, 80));
-  list($subject1, $html1) = tpl_welcome($name);
-  $first = mail_enqueue($email, $name, 'welcome', $subject1, $html1, 'brand-welcome-v1:day0:'.$email, 0);
-  /* someone who just took the quiz is not sent the take-the-quiz email (welcome 2) */
-  if ((string)$source !== 'quiz') {
-    list($subject2, $html2) = tpl_welcome2($name);
-    mail_enqueue($email, $name, 'welcome2', $subject2, $html2, 'brand-welcome-v1:day3:'.$email, 3);
-  }
-  list($subject3, $html3) = tpl_welcome3($name);
-  mail_enqueue($email, $name, 'welcome3', $subject3, $html3, 'brand-welcome-v1:day10:'.$email, 10);
+  list($subject, $html, $check) = tpl_welcome($name, $email);
+  $first = mail_enqueue($email, $name, 'welcome', $subject, $html, 'brand-welcome-v1:day0:'.$email, 0, ['check_ref' => $check]);
+  journey_enroll($email, 'brand_welcome', '', $branch, $context, null, 'welcome');
   return $first;
 }
 

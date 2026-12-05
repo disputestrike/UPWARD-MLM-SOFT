@@ -248,6 +248,7 @@ function journey_run_step(array $row, array $def, string $flow, DateTimeImmutabl
         'country' => (string)$ctx['country'],
         'priority' => (int)$entry['priority'],
         'check_ref' => implode('|', $checks),
+        'step_key' => (string)$entry['step'],
     ];
     if ($maxDelay > 0) $opts['expires_at'] = $due->modify('+'.$maxDelay.' days');
     $dedupe = 'journey:'.$id.':'.$flow;
@@ -325,6 +326,95 @@ function journeys_scan(mysqli $db, array &$log): void
         if (function_exists($fn)) $fn($db, $log);
     }
     journey_tick($db, $log);
+}
+
+/* A template's [subject, html, check_ref] as a builder's answer (null stays null). */
+function journey_tpl_result(?array $tpl): ?array
+{
+    if (!$tpl) return null;
+    return ['subject' => (string)($tpl[0] ?? ''), 'html' => (string)($tpl[1] ?? ''), 'check_ref' => (string)($tpl[2] ?? '')];
+}
+
+/* ---------- the welcome series ---------- */
+
+function journey_build_welcome_find(array $c): ?array
+{
+    return journey_tpl_result(email_tpl_welcome_find((string)$c['name'], (string)$c['email'], (string)$c['country']));
+}
+
+function journey_build_welcome_science(array $c): ?array
+{
+    return journey_tpl_result(email_tpl_welcome_science((string)$c['name'], (string)$c['email'], (string)$c['country']));
+}
+
+function journey_build_welcome_howto(array $c): ?array
+{
+    $ask = function_exists('journey_birthday_ask') ? journey_birthday_ask($c) : ['url' => '', 'gift' => false];
+    return journey_tpl_result(email_tpl_welcome_howto((string)$c['name'], (string)$c['email'], (string)$c['country'], (string)$ask['url'], (bool)$ask['gift']));
+}
+
+function journey_build_welcome_proof(array $c): ?array
+{
+    return journey_tpl_result(email_tpl_welcome_proof((string)$c['name'], (string)$c['email'], (string)$c['country'], journey_review_pick()));
+}
+
+function journey_build_welcome_lastcall(array $c): ?array
+{
+    return journey_tpl_result(email_tpl_welcome_lastcall((string)$c['name'], (string)$c['email'], (string)$c['country']));
+}
+
+/* Find your formula is for people who have not taken the quiz (and did not get the older take-the-quiz email). */
+function journey_cond_welcome_find(array $c): bool
+{
+    $db = mailer_db();
+    $email = strtolower((string)$c['email']);
+    if (!$db || $email === '') return false;
+    $quiz = $db->prepare('SELECT 1 FROM m_quiz_answers WHERE LOWER(email)=? LIMIT 1');
+    if ($quiz) {
+        $quiz->bind_param('s', $email);
+        if ($quiz->execute() && $quiz->get_result()->fetch_row()) return false;
+    }
+    $old = $db->prepare("SELECT 1 FROM m_email_queue WHERE to_email=? AND flow='welcome2' AND status='sent' LIMIT 1");
+    if ($old) {
+        $old->bind_param('s', $email);
+        if ($old->execute() && $old->get_result()->fetch_row()) return false;
+    }
+    return true;
+}
+
+/* The last call goes only while the welcome code this reader may use has an end date in the next seven days. */
+function journey_cond_welcome_lastcall(array $c): bool
+{
+    $code = email_lead_code((string)$c['email']);
+    $ends = ($code && !empty($code['promo']['ends_at'])) ? email_moment((string)$code['promo']['ends_at']) : null;
+    if (!$ends) return false;
+    $now = email_now();
+    return $ends > $now && $ends <= $now->modify('+7 days');
+}
+
+/* One recent approved review that is safe to quote in marketing: four stars or more, at least 20 characters, and no word
+   that reads as a disease, medical or weight claim. ['text' => up to about 280 characters, 'who' => "Ada on GlucoseMax"],
+   or null. */
+function journey_review_pick(): ?array
+{
+    @include_once __DIR__.'/reviews.php';
+    if (!function_exists('recent_reviews')) return null;
+    $claims = '/\b(cur(e|es|ed|ing)|treat\w*|prevent\w*|diagnos\w*|disease\w*|medic\w*|doctor\w*|diabet\w*|cancer\w*|hypertens\w*|heal(s|ed|ing)?|prescri\w*|insulin|weight\w*|pounds?|lbs?|kgs?|kilos?)\b/i';
+    foreach (recent_reviews(5) as $review) {
+        if ((int)($review['rating'] ?? 0) < 4) continue;
+        $text = trim((string)preg_replace('/\s+/u', ' ', strip_tags((string)($review['body'] ?? ''))));
+        if (mb_strlen($text) < 20 || preg_match($claims, $text.' '.(string)($review['title'] ?? ''))) continue;
+        if (mb_strlen($text) > 280) {
+            $cut = mb_substr($text, 0, 280);
+            $space = mb_strrpos($cut, ' ');
+            $text = rtrim(mb_substr($cut, 0, $space !== false ? $space : 280), ' ,.;:').'...';
+        }
+        $who = email_first_name((string)($review['name'] ?? ''));
+        $product = trim((string)($review['pname'] ?? ''));
+        $line = $who !== '' ? $who.($product !== '' ? ' on '.$product : '') : ($product !== '' ? 'A customer on '.$product : '');
+        return ['text' => $text, 'who' => $line];
+    }
+    return null;
 }
 
 /* ---------- win-back ---------- */

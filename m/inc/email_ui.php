@@ -276,7 +276,8 @@ function eui_lines(array $items, string $currency): string
     return $out === '' ? '' : '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">'.$out.'</table>';
 }
 
-/* Numbered steps. Each: ['title' => ..., 'text' => ...] (plain text) or a plain string. */
+/* Numbered steps. Each: ['title' => ..., 'text' => ...] (plain text) or a plain string. A step may carry
+   'link' => [label, url]: a link on its own line under the text. */
 function eui_steps(array $steps): string
 {
     $out = '';
@@ -285,11 +286,15 @@ function eui_steps(array $steps): string
         $n++;
         $title = is_array($step) ? (string)($step['title'] ?? '') : (string)$step;
         $text = is_array($step) ? (string)($step['text'] ?? '') : '';
+        $link = (is_array($step) && is_array($step['link'] ?? null)) ? array_values($step['link']) : [];
+        $linkHtml = (trim((string)($link[0] ?? '')) !== '' && trim((string)($link[1] ?? '')) !== '')
+            ? '<br><span style="font-size:15px">'.eui_link((string)$link[0], (string)$link[1]).'</span>' : '';
         $out .= '<tr><td valign="top" width="36" style="width:36px;padding:0 0 14px">'
             .'<div style="width:24px;height:24px;border-radius:12px;background:#3b2a0a;color:#ffffff;font-family:'.EU_SANS.';font-size:13px;font-weight:700;line-height:24px;text-align:center">'.$n.'</div></td>'
             .'<td valign="top" style="padding:0 0 14px;font-family:'.EU_SANS.';font-size:16px;line-height:1.5;color:#2f2208">'
             .($title !== '' ? '<strong>'.eu_text($title).'</strong>' : '')
             .($text !== '' ? ($title !== '' ? '<br>' : '').'<span style="font-size:15px;color:#2f2208">'.eu_text($text).'</span>' : '')
+            .$linkHtml
             .'</td></tr>';
     }
     return $out === '' ? '' : '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">'.$out.'</table>';

@@ -240,11 +240,21 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
 <?php endif; ?>
 
 <!-- Cookie consent — gates analytics/ads until accepted (GDPR/CCPA) -->
-<div id="cookieBar" hidden style="position:fixed;left:0;right:0;bottom:0;z-index:300;background:var(--ink,#2a2018);color:#eee;padding:14px 18px;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:.84rem;box-shadow:0 -8px 30px rgba(0,0,0,.28)">
-  <span style="max-width:660px">We use essential cookies to run the store. Analytics and ads load only with your consent. See our <a href="/m/legal.php?doc=privacy" style="color:var(--gold,#dca63f);font-weight:600">Privacy Policy</a>.</span>
+<?php /* A browser that sends the Global Privacy Control signal has already said no (the privacy policy promises to honor
+   it, and analytics_consent_granted() and events.js treat it as declined), so it is not offered an Accept button at
+   all: the notice says analytics and ads stay off, and OK records that. The header decides on the server; a browser
+   that reports navigator.globalPrivacyControl without the header gets the same notice from the script below. */
+$__gpc = function_exists('analytics_gpc_signal') ? analytics_gpc_signal() : trim((string)($_SERVER['HTTP_SEC_GPC'] ?? '')) === '1'; ?>
+<div id="cookieBar" hidden data-gpc="<?= $__gpc ? '1' : '0' ?>" style="position:fixed;left:0;right:0;bottom:0;z-index:300;background:var(--ink,#2a2018);color:#eee;padding:14px 18px;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:.84rem;box-shadow:0 -8px 30px rgba(0,0,0,.28)">
+  <span id="ckAsk" style="max-width:660px"<?= $__gpc ? ' hidden' : '' ?>>We use essential cookies to run the store. Analytics and ads load only with your consent. See our <a href="/m/legal.php?doc=privacy" style="color:var(--gold,#dca63f);font-weight:600">Privacy Policy</a>.</span>
+  <span id="ckGpc" style="max-width:660px"<?= $__gpc ? '' : ' hidden' ?>>Your browser sends a Global Privacy Control signal, so analytics and ads stay off here. The store uses only the essential cookies it needs to run. See our <a href="/m/legal.php?doc=privacy" style="color:var(--gold,#dca63f);font-weight:600">Privacy Policy</a>.</span>
   <span style="display:flex;gap:.5rem;flex-shrink:0">
+    <?php if ($__gpc): ?>
+    <button type="button" id="ckGpcOk" class="btn btn-out" style="border-color:#777;color:#eee;padding:.5rem 1rem">OK</button>
+    <?php else: ?>
     <button type="button" id="ckDecline" class="btn btn-out" style="border-color:#777;color:#eee;padding:.5rem 1rem">Decline</button>
     <button type="button" id="ckAccept" class="btn btn-teal" style="padding:.5rem 1.1rem">Accept all</button>
+    <?php endif; ?>
   </span>
 </div>
 <script>
@@ -252,14 +262,25 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
   function getC(n){return (document.cookie.match('(^|;)\\s*'+n+'\\s*=\\s*([^;]+)')||[])[2];}
   function setC(n,v){document.cookie=n+'='+v+';path=/;max-age=31536000;samesite=lax';}
   var bar=document.getElementById('cookieBar');
+  /* Global Privacy Control: the header (the server already left Accept out) or the browser's own flag. Either way there
+     is no Accept to press, and an earlier Accept no longer counts (events.js and the server ignore it too). */
+  var gpc=false; try{ gpc=(bar&&bar.getAttribute('data-gpc')==='1')||navigator.globalPrivacyControl===true; }catch(e){}
+  var a=document.getElementById('ckAccept'), d=document.getElementById('ckDecline'), ok=document.getElementById('ckGpcOk');
+  if(gpc && bar && a){
+    var ask=document.getElementById('ckAsk'), note=document.getElementById('ckGpc');
+    if(ask) ask.hidden=true; if(note) note.hidden=false;
+    a.parentNode.removeChild(a); a=null;
+    if(d){ d.textContent='OK'; ok=d; d=null; }
+  }
   /* --ck-h is the notice's height while it is open (0 when closed): on a phone the buy bar and the chat button sit on top of it (upward.css) */
   function ckH(){ if(bar) document.documentElement.style.setProperty('--ck-h',(bar.hidden?0:bar.offsetHeight)+'px'); }
-  if(bar && !getC('upw_consent')) bar.hidden=false;
+  var choice=getC('upw_consent');
+  if(bar && (!choice || (gpc && choice==='accepted'))) bar.hidden=false;
   ckH(); window.addEventListener('resize',ckH);
   function done(v){ setC('upw_consent',v); if(bar) bar.hidden=true; ckH(); if(v==='accepted') location.reload(); }
-  var a=document.getElementById('ckAccept'), d=document.getElementById('ckDecline');
   if(a) a.onclick=function(){done('accepted');};
   if(d) d.onclick=function(){done('declined');};
+  if(ok) ok.onclick=function(){done('declined');};
   /* footer email signup: explicit consent, same endpoint as the popup */
   var fl=document.getElementById('footLead');
   if(fl) fl.addEventListener('submit',function(e){ e.preventDefault();

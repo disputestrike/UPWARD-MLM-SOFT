@@ -13,6 +13,10 @@ declare(strict_types=1);
  *   - Lead only when an email was given (quiz, free guide), CompleteRegistration after a sign-up;
  *   - the Graph API version is a value in Admin > Switches, not a number in the code;
  *   - a browser sending Global Privacy Control counts as declined.
+ * Group 2 (section 10): the public ad IDs are values in Admin > Switches (the server variable still wins), checked
+ * against each platform's format when saved and when read; Google Ads counts the paid order as a conversion; the TikTok
+ * pixel gets its standard events with the event id; the CSP lists both; Global Privacy Control visitors are offered no
+ * Accept button and the campaign landing page logs nothing without consent; the Launch checklist reads the same IDs.
  * The browser side runs in Node (tests/fixtures/ads_funnel_events_harness.js) where node is installed.
  * It sets up every product, order and setting it needs and puts them back afterwards.
  */
@@ -43,6 +47,13 @@ $cleanup = static function () use ($db, $ref): void {
     $db->query("DELETE FROM m_settings WHERE setting_key='ops.meta_graph_api_version'");
     $db->query("DELETE FROM m_settings_audit WHERE setting_key='ops.meta_graph_api_version' AND changed_by='funnel-test'");
     $db->query("DELETE FROM m_rate WHERE rkey LIKE '%198.51.100.23%'");
+    /* group 2: the ad IDs saved in Admin, the extra thank-you orders, the landing page */
+    $db->query("DELETE FROM m_settings WHERE setting_key IN ('ops.ga4_id','ops.meta_pixel_id','ops.google_ads_id','ops.google_ads_purchase_label','ops.tiktok_pixel_id')");
+    $db->query("DELETE FROM m_settings_audit WHERE changed_by='funnel-test'");
+    $db->query("DELETE FROM m_order_items WHERE order_id IN (SELECT id FROM (SELECT id FROM m_orders WHERE ref IN ('UP-FA0000A2','UP-FA0000A3')) x)");
+    $db->query("DELETE FROM m_orders WHERE ref IN ('UP-FA0000A2','UP-FA0000A3')");
+    $db->query("DELETE FROM m_events WHERE event_id LIKE '%UP-FA0000A2%' OR event_id LIKE '%UP-FA0000A3%' OR (name='LandingView' AND props_json LIKE '%funneltest-lp%')");
+    if ($db->query("SHOW TABLES LIKE 'm_landing'")->num_rows > 0) $db->query("DELETE FROM m_landing WHERE slug='funneltest-lp'");
     settings_all(true);
 };
 $cleanup();
@@ -305,7 +316,8 @@ if ($up) {
 $st = $db->prepare("INSERT INTO m_orders (ref,email,name,status,payment_status,subtotal,total,currency,amount_expected,amount_captured) VALUES (?,'funnel-buyer@example.test','Funnel Buyer','paid','captured',60,60,'USD',60,60)");
 $st->bind_param('s', $ref); $st->execute(); $oid = (int)$db->insert_id;
 af_sql($db, "INSERT INTO m_order_items (order_id,product_id,name,qty,price) VALUES ({$oid},900301,'FUNNELTEST Bottle',2,30.00)");
-$renderThanks = static function () use ($root, $ref): array {
+$renderThanks = static function (string $orderRef = '') use ($root, $ref): array {
+    $orderRef = $orderRef !== '' ? $orderRef : $ref;
     $code = <<<'PHP'
 $s = json_decode(base64_decode($argv[1]), true);
 $_SERVER['REQUEST_METHOD'] = 'GET'; $_SERVER['SCRIPT_NAME'] = '/m/thankyou.php'; $_SERVER['PHP_SELF'] = '/m/thankyou.php'; $_SERVER['REQUEST_URI'] = '/m/thankyou.php?ref='.$s['ref'];
@@ -317,7 +329,7 @@ require $s['root'].'/m/thankyou.php';
 PHP;
     $err = tempnam(sys_get_temp_dir(), 'afty');
     $env = getenv(); unset($env['META_PIXEL_ID'], $env['META_CAPI_TOKEN']);
-    $p = proc_open([PHP_BINARY, '-d', 'error_reporting=E_ALL', '-d', 'log_errors=1', '-d', 'html_errors=0', '-r', $code, '--', base64_encode((string)json_encode(['root' => $root, 'ref' => $ref]))],
+    $p = proc_open([PHP_BINARY, '-d', 'error_reporting=E_ALL', '-d', 'log_errors=1', '-d', 'html_errors=0', '-r', $code, '--', base64_encode((string)json_encode(['root' => $root, 'ref' => $orderRef]))],
         [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', $err, 'w']], $pipes, $root, $env);
     fclose($pipes[0]); $out = (string)stream_get_contents($pipes[1]); fclose($pipes[1]); proc_close($p);
     $e = (string)file_get_contents($err); @unlink($err);
@@ -337,6 +349,183 @@ track_insert($db, 'Purchase', 'Purchase-'.$ref, '', null, 60, 'USD', [], 'web');
 [$ty2] = $renderThanks();
 af_check('after the browser copy arrived, a refresh sends no second Purchase and the server sends none either',
     $events($ty2, 'Purchase') === [] && strpos($ty2, 'Thank you') !== false && (int)$db->query("SELECT COUNT(*) FROM m_events WHERE event_id='Purchase-{$ref}' AND source='server'")->fetch_row()[0] === 1);
+
+/* =====================================================================================================
+ * 10. Group 2: the ad IDs in Admin, Google Ads, TikTok, the CSP, Global Privacy Control, the Launch checklist
+ * ===================================================================================================== */
+$adIds = ['GA4_ID', 'META_PIXEL_ID', 'GOOGLE_ADS_ID', 'GOOGLE_ADS_PURCHASE_LABEL', 'TIKTOK_PIXEL_ID'];
+foreach (array_merge($adIds, ['META_CAPI_TOKEN']) as $n) putenv($n);
+unset($_SERVER['HTTP_SEC_GPC']);
+$_COOKIE['upw_consent'] = 'accepted';
+
+/* 10.1 listed in Admin > Switches > Values, with where to find each; the token is not */
+$values = []; foreach (ops_values() as $v) $values[$v[0]] = $v;
+$seedValues = (require __DIR__.'/../database/seed/ops.php')['values'];
+af_check('the five public ad IDs are values in Admin > Switches, each with a label and help text, blank in the seed file',
+    array_filter($adIds, static fn($n) => !isset($values[$n]) || trim((string)$values[$n][1]) === '' || strlen((string)$values[$n][2]) < 60 || ($seedValues[$n] ?? null) !== '') === []);
+af_check('the help says where each one is found', strpos($values['GA4_ID'][2], 'Data streams') !== false && strpos($values['META_PIXEL_ID'][2], 'Events Manager') !== false
+    && strpos($values['GOOGLE_ADS_ID'][2], 'Tag setup') !== false && strpos($values['GOOGLE_ADS_PURCHASE_LABEL'][2], 'send_to') !== false && strpos($values['TIKTOK_PIXEL_ID'][2], 'TikTok Ads Manager') !== false);
+$tp = $src('m/inc/track_php.php');
+af_check('the Conversions API token is not one of them: it stays a server variable, and the pixel is read like the page reads it',
+    !isset($values['META_CAPI_TOKEN']) && strpos($tp, "getenv('META_CAPI_TOKEN')") !== false && strpos($tp, "\$pixel = tracking_id('META_PIXEL_ID')") !== false && strpos($tp, "getenv('META_PIXEL_ID')") === false
+    && strpos($src('m/inc/analytics.php'), 'getenv(') === false);
+
+/* 10.2 checked when saved */
+$saved = static function (string $name, string $value) use ($db): string { ops_save($db, $name, $value, 'funnel-test', 'test'); return ops_value($name); };
+af_check('saved IDs keep the platform\'s shape: G- and AW- in capitals, AW- added to a bare number, the label taken out of a pasted send_to',
+    $saved('GA4_ID', ' g-funnel2ab ') === 'G-FUNNEL2AB' && $saved('META_PIXEL_ID', '1234567890123') === '1234567890123'
+    && $saved('GOOGLE_ADS_ID', '987654321') === 'AW-987654321' && $saved('GOOGLE_ADS_PURCHASE_LABEL', 'AW-987654321/AbC-D_efG12') === 'AbC-D_efG12'
+    && $saved('TIKTOK_PIXEL_ID', 'CFUNNELTEST1234567AB') === 'CFUNNELTEST1234567AB');
+$notRefused = [];
+foreach (['GA4_ID' => "G-ABC123');alert(1);//", 'META_PIXEL_ID' => '123456abc', 'GOOGLE_ADS_ID' => 'AW-98765x', 'GOOGLE_ADS_PURCHASE_LABEL' => 'AbC"><script>', 'TIKTOK_PIXEL_ID' => "C123'+alert(1)+'", 'GA4_ID ' => 'UA-12345-1'] as $n => $bad) {
+    $n = trim($n); $before = ops_value($n); $refused = false;
+    try { ops_save($db, $n, $bad, 'funnel-test', 'test'); } catch (InvalidArgumentException $e) { $refused = strpos($e->getMessage(), 'Nothing was saved') !== false; }
+    if (!$refused || ops_value($n) !== $before) $notRefused[] = $n.'='.$bad;
+}
+af_check('an invalid ID is refused with a plain message and nothing is saved (a typo or a quote cannot add script)', $notRefused === [], implode(', ', $notRefused));
+af_check('blank clears an ID', $saved('TIKTOK_PIXEL_ID', '') === '' && $saved('TIKTOK_PIXEL_ID', 'CFUNNELTEST1234567AB') === 'CFUNNELTEST1234567AB');
+
+/* 10.3 read the same way everywhere: the server variable wins, a malformed one turns the tracker off */
+af_check('the pages read the IDs saved in Admin', tracking_id('GA4_ID') === 'G-FUNNEL2AB' && tracking_id('META_PIXEL_ID') === '1234567890123' && tracking_id('GOOGLE_ADS_ID') === 'AW-987654321'
+    && tracking_id('GOOGLE_ADS_PURCHASE_LABEL') === 'AbC-D_efG12' && tracking_id('TIKTOK_PIXEL_ID') === 'CFUNNELTEST1234567AB');
+putenv('GA4_ID=G-SERVER99');
+af_check('a server variable wins, as for every value', tracking_id('GA4_ID') === 'G-SERVER99');
+putenv("GA4_ID=G-X');alert(1);//");
+$injected = $renderHead();
+af_check('a malformed server variable turns that tracker off: nothing of it reaches the page, the others still load',
+    tracking_id('GA4_ID') === '' && strpos($injected, 'alert(1)') === false && strpos($injected, 'G-X') === false && strpos($injected, "fbq('init','1234567890123')") !== false);
+putenv('GA4_ID');
+
+/* 10.4 the head: all four with consent; nothing at all without it, with GPC, or on a page with a token */
+$all = $renderHead();
+af_check('with consent the saved IDs load all four: one Google tag (Analytics and Ads), the Meta pixel, the TikTok pixel',
+    strpos($all, 'googletagmanager.com/gtag/js?id=G-FUNNEL2AB') !== false && substr_count($all, 'googletagmanager.com/gtag/js') === 1
+    && strpos($all, "gtag('config','G-FUNNEL2AB',{send_page_view:false})") !== false && strpos($all, "gtag('config','AW-987654321');") !== false
+    && strpos($all, "fbq('init','1234567890123')") !== false && strpos($all, "ttq.load('CFUNNELTEST1234567AB')") !== false && substr_count($all, 'ttq.page()') === 1 && strpos($all, "if(ev==='PageView'){ttq.page();}") !== false, substr($all, 0, 400));   /* the loader sends no page view of its own: events.js sends the one PageView */
+af_check('upwTrack knows the purchase conversion (ID/label), the Analytics ID it addresses and the TikTok names',
+    strpos($all, 'AWC="AW-987654321/AbC-D_efG12"') !== false && strpos($all, 'GAID="G-FUNNEL2AB"') !== false
+    && strpos($all, 'TT='.json_encode(track_tiktok_names(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) !== false);
+af_check('TikTok gets its standard names: Purchase is CompletePayment, Lead is SubmitForm; our own events are not sent',
+    track_tiktok_names()['Purchase'] === 'CompletePayment' && track_tiktok_names()['Lead'] === 'SubmitForm' && track_tiktok_names()['InitiateCheckout'] === 'InitiateCheckout'
+    && track_tiktok_names()['AddPaymentInfo'] === 'AddPaymentInfo' && !isset(track_tiktok_names()['QuizStart']) && !isset(track_tiktok_names()['ViewCart']));
+$trackerBits = ['googletagmanager', "gtag('config'", "fbq('init'", 'ttq.load(', 'analytics.tiktok.com', 'connect.facebook.net', 'G-FUNNEL2AB', 'AW-987654321', '1234567890123', 'CFUNNELTEST1234567AB'];
+$leaks = static function (string $html) use ($trackerBits): array { return array_values(array_filter($trackerBits, static fn($b) => strpos($html, $b) !== false)); };
+$noConsent = $renderHead([], false);
+af_check('without consent: no tracker HTML at all, and no ID in the page', $leaks($noConsent) === [], implode(', ', $leaks($noConsent)));
+$gpcAll = $renderHead(['HTTP_SEC_GPC' => '1']);
+af_check('with Global Privacy Control (Sec-GPC: 1): none either, even with the cookie accepted', $leaks($gpcAll) === [], implode(', ', $leaks($gpcAll)));
+$_SERVER['SCRIPT_NAME'] = '/m/reset.php'; $_GET = ['t' => 'abc'];
+ob_start(); include __DIR__.'/../m/inc/analytics.php'; $secretHead = (string)ob_get_clean(); $_GET = [];
+af_check('a page with a token in its address loads none of the four', $leaks($secretHead) === [], implode(', ', $leaks($secretHead)));
+ops_save($db, 'GA4_ID', '', 'funnel-test', 'test');
+$awOnly = $renderHead();
+af_check('Google Ads alone: the Google tag under the Ads ID, no Analytics config, no Analytics events',
+    strpos($awOnly, 'gtag/js?id=AW-987654321') !== false && strpos($awOnly, "gtag('config','G-") === false && strpos($awOnly, 'GAID=""') !== false && strpos($awOnly, "gtag('config','AW-987654321');") !== false);
+ops_save($db, 'GOOGLE_ADS_PURCHASE_LABEL', '', 'funnel-test', 'test');
+af_check('without the purchase label there is no conversion to send', strpos($renderHead(), 'AWC=""') !== false);
+ops_save($db, 'GA4_ID', 'G-FUNNEL2AB', 'funnel-test', 'test'); ops_save($db, 'GOOGLE_ADS_PURCHASE_LABEL', 'AbC-D_efG12', 'funnel-test', 'test');
+$all = $renderHead();
+
+/* 10.5 the browser side with all four, run for real where node is installed */
+if ($node !== '') {
+    $tmp = tempnam(sys_get_temp_dir(), 'afall');
+    file_put_contents($tmp, $all);
+    $out = []; $code = 1;
+    exec(escapeshellarg($node).' '.escapeshellarg(__DIR__.'/fixtures/ads_funnel_events_harness.js').' '.escapeshellarg($tmp).' '.escapeshellarg($root.'/m/inc/events.js').' 2>&1', $out, $code);
+    @unlink($tmp);
+    foreach ($out as $line) if (preg_match('/^(PASS|FAIL) - /', $line)) echo '  js(all four): '.$line."\n";
+    af_check('Google Ads conversion and TikTok events behave in the browser (node harness)', $code === 0, implode(' | ', array_filter($out, static fn($l) => strpos($l, 'FAIL') === 0)));
+} else {
+    echo "SKIP - node is not installed here; the Google Ads and TikTok browser checks run with: node tests/fixtures/ads_funnel_events_harness.js <analytics output with all four IDs> m/inc/events.js\n";
+}
+
+/* 10.6 the Conversions API: a malformed pixel never reaches its address */
+putenv('META_PIXEL_ID=12345x'); putenv('META_CAPI_TOKEN=not-a-real-token');
+af_check('a malformed pixel ID is not used for the Conversions API (no call is made)', capi_forward('Purchase', 'FunnelTest-capi2', '', 10, 'USD') === 'skip:noenv');
+putenv('META_PIXEL_ID'); putenv('META_CAPI_TOKEN');
+af_check('without the server token nothing goes to the Conversions API, whatever Admin holds', tracking_id('META_PIXEL_ID') !== '' && capi_forward('Purchase', 'FunnelTest-capi3', '', 10, 'USD') === 'skip:noenv');
+
+/* 10.7 the Launch checklist reads the same IDs */
+require_once __DIR__.'/../m/inc/launch.php';
+$trackRows = static function (): array { $o = []; foreach (launch_rows_tracking() as $r) $o[$r[0]] = $r; return $o; };
+$an = 'Visitor analytics: Google Analytics 4 and/or Meta pixel'; $gads = 'Google Ads purchase conversions (optional)'; $tt = 'TikTok pixel (optional)';
+$r = $trackRows();
+af_check('Launch checklist: with the saved IDs all three tracking rows are ready and say where each ID comes from',
+    ($r[$an][1] ?? null) === true && ($r[$gads][1] ?? null) === true && ($r[$tt][1] ?? null) === true
+    && strpos($r[$an][2], 'Google Analytics G-FUNNEL2AB (Admin > Switches > Values)') !== false && strpos($r[$gads][2], 'AW-987654321/AbC-D_efG12') !== false, json_encode($r));
+ops_save($db, 'GOOGLE_ADS_PURCHASE_LABEL', '', 'funnel-test', 'test');
+$r = $trackRows();
+af_check('Google Ads with the ID but no label is a warning that names the missing label, never a blocker', ($r[$gads][1] ?? null) === 'warn' && strpos($r[$gads][2], 'GOOGLE_ADS_PURCHASE_LABEL') !== false);
+foreach ($adIds as $n) ops_save($db, $n, '', 'funnel-test', 'test');
+$r = $trackRows();
+af_check('nothing set: analytics blocks, Google Ads and TikTok are optional', ($r[$an][1] ?? null) === false && ($r[$gads][1] ?? null) === 'optional' && ($r[$tt][1] ?? null) === 'optional', json_encode($r));
+putenv('TIKTOK_PIXEL_ID=not an id!');
+$r = $trackRows();
+af_check('a malformed server variable is named as such (set on the server) instead of passing as set', ($r[$tt][1] ?? null) === 'warn' && strpos($r[$tt][2], 'not in the form') !== false && strpos($r[$tt][2], 'set on the server') !== false);
+putenv('TIKTOK_PIXEL_ID'); putenv('META_PIXEL_ID=1234567890123');
+$r = $trackRows();
+af_check('a server variable counts for the analytics row, as it does for the page', ($r[$an][1] ?? null) === true && strpos($r[$an][2], 'Meta pixel 1234567890123 (server variable)') !== false && strpos($r[$an][2], 'META_CAPI_TOKEN') !== false);
+putenv('META_PIXEL_ID');
+$launchSrc = $src('m/admin/launch.php');
+af_check('the Launch page shows these rows (the old env-only GA4/pixel row is gone) and draws the optional state', strpos($launchSrc, 'launch_rows_tracking()') !== false
+    && strpos($launchSrc, "\$set('GA4_ID')") === false && strpos($launchSrc, "\$ok === 'optional' ? '<span class=\"apill neu\">optional</span>'") !== false);
+$saved('GA4_ID', 'G-FUNNEL2AB'); $saved('META_PIXEL_ID', '1234567890123'); $saved('GOOGLE_ADS_ID', 'AW-987654321'); $saved('GOOGLE_ADS_PURCHASE_LABEL', 'AbC-D_efG12'); $saved('TIKTOK_PIXEL_ID', 'CFUNNELTEST1234567AB');
+
+/* 10.8 the CSP lists Google Ads and TikTok, and stays report-only */
+$ht = $src('.htaccess');
+$csp = preg_match('~Header always set Content-Security-Policy-Report-Only "([^"]+)"~', $ht, $cm) ? $cm[1] : '';
+$cspDir = static function (string $name) use ($csp): string { return preg_match('~(?:^|;\s*)'.preg_quote($name, '~').'\s+([^;]+)~', $csp, $m) ? ' '.$m[1].' ' : ''; };
+af_check('CSP script-src allows the Google Ads and TikTok scripts', strpos($cspDir('script-src'), ' https://www.googleadservices.com ') !== false && strpos($cspDir('script-src'), ' https://googleads.g.doubleclick.net ') !== false
+    && strpos($cspDir('script-src'), ' https://analytics.tiktok.com ') !== false && strpos($cspDir('script-src'), ' https://www.googletagmanager.com ') !== false);
+af_check('CSP connect-src allows what they send to', strpos($cspDir('connect-src'), ' https://www.google.com ') !== false && strpos($cspDir('connect-src'), ' https://www.googleadservices.com ') !== false
+    && strpos($cspDir('connect-src'), ' https://googleads.g.doubleclick.net ') !== false && strpos($cspDir('connect-src'), ' https://analytics.tiktok.com ') !== false && strpos($cspDir('connect-src'), ' https://www.facebook.com ') !== false);
+af_check('it is still report-only: no enforced Content-Security-Policy header', $csp !== '' && preg_match('~Header always set Content-Security-Policy "~', $ht) === 0 && substr_count($ht, 'Content-Security-Policy-Report-Only') === 1);
+
+/* 10.9 real pages: the trackers from Admin, Global Privacy Control, the cookie notice, the landing page */
+if ($up) {
+    $wj = ['upw_consent' => 'accepted'];
+    $pg = af_http($port, 'GET', '/m/product.php?id=900301', $wj);
+    af_check('a real page with consent loads the four trackers from the IDs saved in Admin', $pg['status'] === 200 && strpos($pg['body'], 'gtag/js?id=G-FUNNEL2AB') !== false
+        && strpos($pg['body'], "gtag('config','AW-987654321');") !== false && strpos($pg['body'], "fbq('init','1234567890123')") !== false && strpos($pg['body'], "ttq.load('CFUNNELTEST1234567AB')") !== false, $pg['status'].' '.$serverErrors());
+    $gj = ['upw_consent' => 'accepted'];
+    $gp = af_http($port, 'GET', '/m/product.php?id=900301', $gj, null, ['Sec-GPC: 1']);
+    af_check('with Sec-GPC: 1 the same page has no tracker HTML and no ID, even with the cookie accepted', $gp['status'] === 200 && $leaks($gp['body']) === [], implode(', ', $leaks($gp['body'])));
+    af_check('and its cookie notice offers no Accept: it says analytics and ads stay off, with one OK', strpos($gp['body'], 'id="ckAccept"') === false && strpos($gp['body'], 'id="ckDecline"') === false
+        && strpos($gp['body'], 'id="ckGpcOk"') !== false && strpos($gp['body'], 'Global Privacy Control signal, so analytics and ads stay off here') !== false && strpos($gp['body'], 'data-gpc="1"') !== false);
+    $nj = [];
+    $np = af_http($port, 'GET', '/m/product.php?id=900301', $nj);
+    af_check('without consent no tracker HTML either, and the notice offers Decline and Accept', $np['status'] === 200 && $leaks($np['body']) === [] && strpos($np['body'], 'id="ckAccept"') !== false
+        && strpos($np['body'], 'id="ckDecline"') !== false && strpos($np['body'], 'data-gpc="0"') !== false, implode(', ', $leaks($np['body'])));
+    af_check('the notice\'s script also honors navigator.globalPrivacyControl: Accept removed, an earlier Accept shown again as declined', strpos($np['body'], 'navigator.globalPrivacyControl===true') !== false
+        && strpos($np['body'], 'a.parentNode.removeChild(a)') !== false && strpos($np['body'], "(gpc && choice==='accepted')") !== false);
+
+    af_sql($db, "INSERT INTO m_landing (slug,title,headline,product_id,status) VALUES ('funneltest-lp','Funnel test','Feel the lift.',900301,'published')");
+    $landingViews = static function () use ($db): array { $o = []; $q = $db->query("SELECT props_json FROM m_events WHERE name='LandingView' AND props_json LIKE '%funneltest-lp%'"); while ($q && ($row = $q->fetch_row())) $o[] = json_decode((string)$row[0], true); return $o; };
+    $lj = [];
+    $l1 = af_http($port, 'GET', '/m/l.php?slug=funneltest-lp&utm_source=funneltest', $lj);
+    af_check('the campaign landing page logs no LandingView without consent (it used to)', $l1['status'] === 200 && $landingViews() === [], $l1['status'].' '.$serverErrors());
+    $lg = ['upw_consent' => 'accepted'];
+    $l2 = af_http($port, 'GET', '/m/l.php?slug=funneltest-lp&utm_source=funneltest', $lg, null, ['Sec-GPC: 1']);
+    af_check('nor with Global Privacy Control, even with the cookie accepted', $l2['status'] === 200 && $landingViews() === []);
+    $la = ['upw_consent' => 'accepted'];
+    $l3 = af_http($port, 'GET', '/m/l.php?slug=funneltest-lp&utm_source=funneltest', $la);
+    $lvs = $landingViews();
+    af_check('with consent it logs one, with the slug and the campaign tag', $l3['status'] === 200 && count($lvs) === 1 && ($lvs[0]['slug'] ?? '') === 'funneltest-lp' && ($lvs[0]['utm_source'] ?? '') === 'funneltest', json_encode($lvs));
+}
+
+/* 10.10 thank-you: a paid order is a Google Ads conversion; an unpaid one is not */
+foreach ([['UP-FA0000A2', 'paid', 'captured', 45], ['UP-FA0000A3', 'pending', 'pending', 0]] as [$tref, $tstatus, $tpay, $tcap]) {
+    $st = $db->prepare("INSERT INTO m_orders (ref,email,name,status,payment_status,subtotal,total,currency,amount_expected,amount_captured) VALUES (?,'funnel-buyer@example.test','Funnel Buyer',?,?,45,45,'USD',45,?)");
+    $st->bind_param('sssd', $tref, $tstatus, $tpay, $tcap); $st->execute(); $toid = (int)$db->insert_id;
+    af_sql($db, "INSERT INTO m_order_items (order_id,product_id,name,qty,price) VALUES ({$toid},900301,'FUNNELTEST Bottle',1,45.00)");
+}
+[$tyAds, $tyAdsErr] = $renderThanks('UP-FA0000A2');
+$puAds = $events($tyAds, 'Purchase');
+af_check('thank-you for a paid order: the Google tag loads the Ads ID, upwTrack holds the conversion, Purchase carries the transaction_id, value and currency',
+    strpos($tyAds, "gtag('config','AW-987654321');") !== false && strpos($tyAds, 'AWC="AW-987654321/AbC-D_efG12"') !== false && count($puAds) === 1
+    && ($puAds[0]['transaction_id'] ?? '') === 'UP-FA0000A2' && (float)($puAds[0]['value'] ?? 0) === 45.0 && ($puAds[0]['currency'] ?? '') === 'USD', substr($tyAdsErr, 0, 300));
+[$tyUnpaid, $tyUnpaidErr] = $renderThanks('UP-FA0000A3');
+af_check('an unpaid order sends no Purchase, so Google Ads counts nothing', strpos($tyUnpaid, 'Order UP-FA0000A3') !== false && $events($tyUnpaid, 'Purchase') === [], substr($tyUnpaidErr, 0, 300));
 
 /* ---------- clean up ---------- */
 $cleanup();

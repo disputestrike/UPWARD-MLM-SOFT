@@ -26,11 +26,26 @@ function _capi_hash_email($email){
   if ($e === '') return null;
   return hash('sha256', $e);
 }
+/* The browser sends the Global Privacy Control signal (the Sec-GPC: 1 header). */
+function analytics_gpc_signal(): bool {
+  return trim((string)($_SERVER['HTTP_SEC_GPC'] ?? '')) === '1';
+}
 /* Analytics and ads run only after the visitor pressed Accept on the cookie notice. A browser that sends the Global
    Privacy Control signal (Sec-GPC: 1) counts as declined, whatever the cookie says: the privacy policy promises it. */
 function analytics_consent_granted(){
-  if (trim((string)($_SERVER['HTTP_SEC_GPC'] ?? '')) === '1') return false;
+  if (analytics_gpc_signal()) return false;
   return (string)($_COOKIE['upw_consent'] ?? '') === 'accepted';
+}
+
+/* A public ad or analytics ID (GA4_ID, META_PIXEL_ID, GOOGLE_ADS_ID, GOOGLE_ADS_PURCHASE_LABEL, TIKTOK_PIXEL_ID): the
+   server variable if set, else the value saved in Admin > Switches > Values (ops_value), in the shape the platform gives
+   out, or '' when it is blank or not one (ops_tracking_id_normalize in inc/ops.php). The ID is printed into the page's
+   script, so a malformed value, from Admin or from the server, turns that tracker off instead of reaching the page.
+   The Conversions API access token is a secret and is never read here: it stays a server variable (META_CAPI_TOKEN). */
+function tracking_id(string $name): string {
+  $raw = function_exists('ops_value') ? ops_value($name) : trim((string)getenv($name));
+  if (!function_exists('ops_tracking_id_normalize')) return '';
+  return ops_tracking_id_normalize($name, (string)$raw);
 }
 
 /* ---------- One event vocabulary for the site, Meta and Google ----------
@@ -44,6 +59,11 @@ function track_ga4_names(): array {
   return ['PageView'=>'page_view','ViewContent'=>'view_item','ViewCart'=>'view_cart','AddToCart'=>'add_to_cart',
           'InitiateCheckout'=>'begin_checkout','AddPaymentInfo'=>'add_payment_info','Purchase'=>'purchase',
           'Lead'=>'generate_lead','CompleteRegistration'=>'sign_up','Search'=>'search'];
+}
+/* TikTok's standard event names for ours. PageView is ttq.page(); an event not listed here is not sent to TikTok. */
+function track_tiktok_names(): array {
+  return ['ViewContent'=>'ViewContent','AddToCart'=>'AddToCart','InitiateCheckout'=>'InitiateCheckout','AddPaymentInfo'=>'AddPaymentInfo',
+          'Purchase'=>'CompletePayment','Lead'=>'SubmitForm','CompleteRegistration'=>'CompleteRegistration','Search'=>'Search'];
 }
 /* Every event the site sends to /m/track.php. Anything else is dropped there. */
 function track_allowed_events(): array {
@@ -186,8 +206,9 @@ function capi_custom_data(array $props, $value, $currency): array {
 function capi_forward($name, $event_id, $email, $value, $currency, $event_source_url='', array $props=[]){
   if (!analytics_consent_granted()) return 'skip:noconsent';
   if (in_array((string)$name, track_capi_skipped(), true)) return 'skip:browseronly';
-  $pixel = getenv('META_PIXEL_ID'); $token = getenv('META_CAPI_TOKEN');
-  if (!$pixel || !$token) return 'skip:noenv';
+  $pixel = tracking_id('META_PIXEL_ID');                    /* public: Admin > Switches > Values, or the server variable */
+  $token = trim((string)getenv('META_CAPI_TOKEN'));          /* secret: the server variable only */
+  if ($pixel === '' || $token === '') return 'skip:noenv';
   $event = capi_event($name, $event_id, $email, $value, $currency, $event_source_url, $props);
   $url = capi_endpoint((string)$pixel).'?access_token='.rawurlencode((string)$token);
   $payload = json_encode(['data' => [$event]]);

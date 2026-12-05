@@ -42,7 +42,9 @@ $purchaseEventId = 'Purchase-'.$order['ref'];
 $purchaseProps = ['value' => (float)$order['total'], 'currency' => $cur, 'transaction_id' => (string)$order['ref']]
   + track_contents(array_map(static function ($it) { return ['product_id' => (int)$it['product_id'], 'qty' => (int)$it['qty'], 'price' => (float)$it['price'], 'name' => (string)$it['name']]; }, $items));
 if ($paid) @track_server('Purchase', ['event_id' => $purchaseEventId, 'email' => $order['email']] + $purchaseProps);
-/* The browser copy is sent once per order: a refresh of this page, after the browser already sent it, sends nothing. */
+/* The browser copy is sent once per order: a refresh of this page, after the browser already sent it, sends nothing.
+   It is also the Google Ads purchase conversion (send_to GOOGLE_ADS_ID/GOOGLE_ADS_PURCHASE_LABEL, value, currency,
+   transaction_id) and TikTok's CompletePayment, both sent by upwTrack in inc/analytics.php, only for a paid order. */
 $purchaseInBrowser = $paid && !(($__evl = events_db()) && track_seen($__evl, $purchaseEventId, 'web'));
 require_once __DIR__.'/inc/header.php';
 ?>

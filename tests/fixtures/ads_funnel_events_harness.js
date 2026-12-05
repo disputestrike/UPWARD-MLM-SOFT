@@ -111,13 +111,54 @@ check('the Purchase beacon carries the same event id and the products', purchase
 const pvBeacon = JSON.parse(P.beacons[0].body);
 check('the PageView beacon and the pixel PageView share one event id', pvBeacon.event_id === pv[0][3].eventID);
 
+/* ---------- Google Analytics only gets Analytics events; Google Ads gets the purchase conversion ---------- */
+const configs = (C.dataLayer || []).map((a) => Array.prototype.slice.call(a)).filter((a) => a[0] === 'config');
+const gaId = (configs.find((a) => /^G-/.test(a[1])) || [])[1] || '';
+const awId = (configs.find((a) => /^AW-/.test(a[1])) || [])[1] || '';
+const conv = ga.filter((e) => e[1] === 'conversion');
+if (gaId) check('every Analytics event is addressed to Analytics (send_to), so Google Ads does not count it', ga.filter((e) => e[1] !== 'conversion').every((e) => e[2] && e[2].send_to === gaId), JSON.stringify(ga.map((e) => [e[1], e[2] && e[2].send_to])));
+if (awId) {
+  check('Google Ads: one purchase conversion, send_to ID/label, with value, currency and transaction_id',
+    conv.length === 1 && conv[0][2].send_to.indexOf(awId + '/') === 0 && conv[0][2].send_to.length > awId.length + 1 && conv[0][2].value === 60
+    && conv[0][2].currency === 'USD' && conv[0][2].transaction_id === 'UP-FUNNEL1', JSON.stringify(conv));
+  check('Google Ads keeps its own page view (no send_page_view:false on its config)', configs.some((a) => a[1] === awId && !a[2]));
+  const before = gtagEvents(C).filter((e) => e[1] === 'conversion').length;
+  C.upwEvent('Purchase', { value: 10, currency: 'USD' });
+  check('a Purchase without an order number is no conversion', gtagEvents(C).filter((e) => e[1] === 'conversion').length === before);
+} else {
+  check('without a Google Ads ID there is no conversion event', conv.length === 0);
+}
+
+/* ---------- TikTok: its standard names, the products, the event id ---------- */
+if (C.ttq) {
+  const tt = Array.prototype.slice.call(C.ttq).map((a) => Array.prototype.slice.call(a));
+  const tr = (name) => tt.filter((c) => c[0] === 'track' && c[1] === name);
+  check('TikTok gets one page() for the PageView', tt.filter((c) => c[0] === 'page').length === 1, JSON.stringify(tt.map((c) => c[0] + ':' + (c[1] || ''))));
+  const tvc = tr('ViewContent');
+  check('TikTok ViewContent: contents (content_id = SKU, content_type, price, quantity, name), value, currency, and the same event id Meta got',
+    tvc.length === 1 && tvc[0][2].contents[0].content_id === 'FUNNELTEST-A' && tvc[0][2].contents[0].content_type === 'product' && tvc[0][2].contents[0].price === 30
+    && tvc[0][2].contents[0].quantity === 1 && tvc[0][2].contents[0].content_name === 'Funnel Bottle' && tvc[0][2].content_type === 'product' && tvc[0][2].value === 30
+    && tvc[0][2].currency === 'USD' && tvc[0][3] && tvc[0][3].event_id === vc[0][3].eventID, JSON.stringify(tvc));
+  check('TikTok AddToCart, InitiateCheckout (from the old BeginCheckout too) and AddPaymentInfo',
+    tr('AddToCart').length === 1 && tr('AddToCart')[0][2].contents[0].quantity === 2 && tr('InitiateCheckout').length === 1 && tr('BeginCheckout').length === 0 && tr('AddPaymentInfo').length === 1);
+  const tcp = tr('CompletePayment');
+  check('TikTok CompletePayment for a Purchase, with the order\'s fixed event id', tcp.length >= 1 && tcp[0][3].event_id === 'Purchase-UP-FUNNEL1' && tcp[0][2].value === 60 && tr('Purchase').length === 0, JSON.stringify(tcp));
+  check('TikTok SubmitForm for a Lead, CompleteRegistration with its id, Search with the query',
+    tr('SubmitForm').length === 1 && tr('Lead').length === 0 && tr('CompleteRegistration').length === 1 && tr('CompleteRegistration')[0][3].event_id === 'CompleteRegistration-abc'
+    && tr('Search').length === 1 && tr('Search')[0][2].query === 'heart');
+  check('our own events (QuizStart, ViewCart) are not sent to TikTok', tr('QuizStart').length === 0 && tr('ViewCart').length === 0 && tr('quiz_start').length === 0);
+} else {
+  check('without a TikTok ID the TikTok pixel is not on the page', !html.includes('analytics.tiktok.com') && !html.includes('ttq.load('));
+}
+
 /* ---------- Global Privacy Control, and no consent ---------- */
 const G = page({ cookie: 'upw_consent=accepted', gpc: true });
-loadEvents(G); G.ctx.upwEvent('AddToCart', cart);
-check('a browser with Global Privacy Control on sends nothing, even with the cookie accepted', G.beacons.length === 0 && fbqCalls(G.ctx).every((c) => c[0] === 'init') && gtagEvents(G.ctx).length === 0);
+loadEvents(G); G.ctx.upwEvent('AddToCart', cart); G.ctx.upwEvent('Purchase', { event_id: 'Purchase-UP-GPC', value: 60, currency: 'USD', transaction_id: 'UP-GPC' });
+check('a browser with Global Privacy Control on sends nothing, even with the cookie accepted', G.beacons.length === 0 && fbqCalls(G.ctx).every((c) => c[0] === 'init') && gtagEvents(G.ctx).length === 0
+  && (!G.ctx.ttq || G.ctx.ttq.length === 0));
 const N = page({ cookie: '' });
 loadEvents(N); N.ctx.upwEvent('AddToCart', cart);
-check('without consent nothing is sent', N.beacons.length === 0 && fbqCalls(N.ctx).every((c) => c[0] === 'init') && gtagEvents(N.ctx).length === 0);
+check('without consent nothing is sent', N.beacons.length === 0 && fbqCalls(N.ctx).every((c) => c[0] === 'init') && gtagEvents(N.ctx).length === 0 && (!N.ctx.ttq || N.ctx.ttq.length === 0));
 
 console.log(failures === 0 ? '\nEVENTS JS PASS' : '\nEVENTS JS FAIL (' + failures + ')');
 process.exit(failures === 0 ? 0 : 1);

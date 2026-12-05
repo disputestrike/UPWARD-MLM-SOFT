@@ -1,6 +1,6 @@
 /* Upward unified event layer (browser).
    upwEvent(name, props) does three things:
-     1. forwards to upwTrack() if present  -> GA4 (gtag) + Meta Pixel (fbq), names mapped per platform
+     1. forwards to upwTrack() if present  -> GA4 and Google Ads (gtag), Meta Pixel (fbq), TikTok (ttq), names mapped per platform
      2. mints a collision-resistant event_id on the client
      3. POSTs JSON to /m/track.php -> first-party m_events row + server-side Meta CAPI
    The client event_id goes to the pixel as fbq's fourth argument ({eventID}) and to the server,

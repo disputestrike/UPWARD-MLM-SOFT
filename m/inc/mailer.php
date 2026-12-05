@@ -12,6 +12,7 @@
  */
 require_once __DIR__.'/lib.php';
 require_once __DIR__.'/email_flows.php';
+require_once __DIR__.'/email_data.php';
 require_once __DIR__.'/email_ui.php';
 
 function app_url(){

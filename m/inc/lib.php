@@ -610,6 +610,7 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
         .'<span class="pov-actions"><a class="btn pov-more" href="/m/product.php?id='.$id.'">Learn more</a>'.((function_exists('product_sold_out')&&product_sold_out($p))?sold_out_button('btn pov-add'):'<a class="btn pov-add" href="/m/add.php?id='.$id.'">Add to bag</a>').'</span></div>'; }
   $count=product_lineup_entry($p)?product_lineup_count(product_lineup_entry($p),true):(($pk&&$pk['names'])?implode(', ',$pk['names']):'');
   $title=$nm.($goalLabel!==''&&!$pack&&$out['outcome']===''?', '.esc($goalLabel):'').($out['outcome']===''&&$count!==''?', '.$count:'');
+  if(!function_exists('reviews_summary')) @include_once __DIR__.'/reviews.php';   /* every page with cards shows approved-review stars (one query a page) */
   $rev=function_exists('reviews_summary')?reviews_summary($id):null;
   $pv=(float)$unit['bv'];
   $ppd=(!$pack&&function_exists('price_per_day'))?price_per_day((float)$unit['local'],supplement_facts(facts_sku($p)),(string)$unit['currency']):'';

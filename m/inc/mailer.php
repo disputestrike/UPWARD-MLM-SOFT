@@ -90,6 +90,9 @@ function mail_marketing_allowed($email, $flow, $programKey, $programVersion){
   /* A restock notice is one email the shopper asked for on the sold-out product's page (m/notify-me.php). The request
      is the permission for that one message; it carries an unsubscribe link and never goes to a suppressed address. */
   if ((string)$flow === 'back_in_stock') return !is_suppressed(email_normalize($email));
+  /* A review request (one per order, one reminder) goes to buyers who opted in, and also, in the countries the owner
+     lists in REVIEW_REQUEST_COUNTRIES, to buyers who simply did not tick the checkout box (review_request_open()). */
+  if ((string)$flow === 'review_request') return marketing_program_approved($programKey, $programVersion) && (consent_ok($email) || review_request_open($email));
   return consent_ok($email) && marketing_program_approved($programKey, $programVersion);
 }
 
@@ -386,7 +389,9 @@ function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDa
         ? 'You are receiving this because you are an Upward Brand Partner. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'
         : (((string)$flow === 'back_in_stock')
             ? 'You asked us to tell you when this product was back in stock. This is the only email that request sends. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'
-            : 'You opted in to Upward email. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'));
+            : (((string)$flow === 'review_request')
+                ? 'You are receiving this because you ordered from Upward. We ask once per order, with one reminder. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'
+                : 'You opted in to Upward email. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.')));
   $html = str_replace('{{FOOTER_NOTICE}}', $notice, $html);
   $messageKind = $transactional ? 'transactional' : 'marketing';
   $delayDays = max(0, min(365, (int)$delayDays));
@@ -547,10 +552,59 @@ function tpl_winback($name){
   return ['A check-in from Upward', email_layout('Your routine may have changed.', $body, ['label'=>'See what is current','url'=>app_url().'/m/shop.php'])];
 }
 
-function tpl_review_request($name, $what, $pid){
-  $body = '<p style="margin:0 0 14px">Hi'.($name ? ' '.esc($name) : '').'. How was your experience with <b>'.esc($what).'</b>?</p>'
-    .'<p style="margin:0 0 14px">An honest review helps us improve. Please describe your own experience and avoid medical or treatment claims.</p>';
-  return ['How was your Upward experience?', email_layout('Share an honest review.', $body, ['label'=>'Write a review','url'=>app_url().'/m/review.php?id='.(int)$pid])];
+/* The review request: up to three bottles of one order (review_request_items() in inc/reviews.php), each with five
+   stars that open the review form for that order with the rating chosen. No discount, no pitch. */
+function tpl_review_request($name, array $items, $ref){
+  @include_once __DIR__.'/reviews.php';
+  $first = trim((string)(preg_split('/\s+/', trim((string)$name))[0] ?? ''));
+  $rows = '';
+  foreach ($items as $item) {
+    $stars = '';
+    for ($n = 1; $n <= 5; $n++) {
+      $link = function_exists('review_link') ? review_link($ref, (int)$item['pid'], $n) : '';
+      if ($link !== '') $stars .= '<a href="'.esc($link).'" aria-label="'.$n.' star'.($n > 1 ? 's' : '').'" style="color:#b8862b;text-decoration:none;font-size:28px;line-height:1;padding:0 2px">&#9733;</a>';
+    }
+    $rows .= '<tr><td style="padding:10px 0;border-bottom:1px solid #efe7d6"><b>'.esc((string)$item['name']).'</b><br>'.$stars.'</td></tr>';
+  }
+  $what = (string)($items[0]['name'] ?? 'your order');
+  $body = '<p style="margin:0 0 14px">Hi'.($first !== '' ? ' '.esc($first) : '').'. How is '.esc($what).' working for you? Tap a star to rate it, then add a few words if you like.</p>'
+    .'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px">'.$rows.'</table>'
+    .'<p style="margin:0 0 14px">Share your own experience. If you name a medical condition or medicine, we show your star rating only.</p>';
+  $cta = function_exists('review_link') ? review_link($ref, (int)($items[0]['pid'] ?? 0)) : '';
+  return ['How is '.$what.' working for you?', email_layout('Tell us how it is going.', $body, $cta !== '' ? ['label'=>'Write a review','url'=>$cta] : null)];
+}
+
+/* Buyers who did not tick the checkout box may still get a review request where the owner allows it: the email has a
+   paid order shipped to a country in REVIEW_REQUEST_COUNTRIES, and has never unsubscribed, opted out in the account,
+   bounced or complained. Not ticking the box at checkout (a 'withdrawn' event and suppression from 'checkout') is the
+   only "no" this sets aside. Blank countries: nobody without opt-in. */
+function review_request_countries(){
+  $out = [];
+  foreach (preg_split('/[\s,;]+/', strtoupper(function_exists('ops_value') ? ops_value('REVIEW_REQUEST_COUNTRIES') : ''), -1, PREG_SPLIT_NO_EMPTY) as $code) if (preg_match('/^[A-Z]{2}$/', $code)) $out[$code] = $code;
+  return array_values($out);
+}
+function review_request_open($email){
+  $l = mailer_db();
+  $email = email_normalize($email);
+  $countries = review_request_countries();
+  if (!$l || $email === '' || !$countries) return false;
+  $in = "'".implode("','", $countries)."'";   /* two capital letters each, checked above */
+  $order = mysqli_prepare($l, "SELECT 1 FROM m_orders WHERE email=? AND payment_status='captured'
+    AND (CASE WHEN ship_country<>'' THEN ship_country ELSE country_code END) IN ({$in}) LIMIT 1");
+  if (!$order) return false;
+  mysqli_stmt_bind_param($order, 's', $email);
+  if (!mysqli_stmt_execute($order) || !mysqli_fetch_row(mysqli_stmt_get_result($order))) return false;
+  $suppressed = mysqli_prepare($l, "SELECT reason,source FROM m_suppress WHERE email=? LIMIT 1");
+  if (!$suppressed) return false;
+  mysqli_stmt_bind_param($suppressed, 's', $email);
+  if (!mysqli_stmt_execute($suppressed)) return false;
+  $row = mysqli_fetch_assoc(mysqli_stmt_get_result($suppressed));
+  if ($row && !((string)$row['reason'] === 'withdrawn' && (string)$row['source'] === 'checkout')) return false;
+  $withdrawn = mysqli_prepare($l, "SELECT 1 FROM m_marketing_consent_events WHERE email=? AND channel='email' AND action='withdrawn' AND source<>'checkout' LIMIT 1");
+  if (!$withdrawn) return false;
+  mysqli_stmt_bind_param($withdrawn, 's', $email);
+  if (!mysqli_stmt_execute($withdrawn)) return false;
+  return !mysqli_fetch_row(mysqli_stmt_get_result($withdrawn));
 }
 
 function tpl_birthday($name, $code=''){
@@ -653,9 +707,11 @@ function queue_back_in_stock($email, $what, $pid, $requestId){
   return mail_enqueue($email, '', 'back_in_stock', $subject, $html, 'back-in-stock-v1:'.(int)$requestId);
 }
 
-function queue_review_request($email, $name, $what, $pid, $ref){
-  list($subject, $html) = tpl_review_request($name, $what, $pid);
-  return mail_enqueue($email, $name, 'review_request', $subject, $html, 'review-v1:'.$ref);
+/* One request per order ('review-v1:'.ref) and one reminder ('review-v1:r2:'.ref); the keys make a third impossible. */
+function queue_review_request($email, $name, array $items, $ref, $reminder = false){
+  if (!$items) return false;
+  list($subject, $html) = tpl_review_request($name, $items, $ref);
+  return mail_enqueue($email, $name, 'review_request', $subject, $html, ($reminder ? 'review-v1:r2:' : 'review-v1:').$ref);
 }
 
 function queue_birthday($email, $name, $code, $year){
@@ -818,19 +874,34 @@ function lifecycle_generate(&$log){
   }
   $log[] = 'abandoned-cart queued: '.$abandoned;
 
-  $reviews = 0;
-  $query = mysqli_query($l, "SELECT o.ref,o.email,o.name,
-      (SELECT oi.name FROM m_order_items oi WHERE oi.order_id=o.id ORDER BY oi.price DESC LIMIT 1) item,
-      (SELECT oi.product_id FROM m_order_items oi WHERE oi.order_id=o.id ORDER BY oi.price DESC LIMIT 1) pid
+  /* Review request: some weeks after the order arrives (delivered_at, or 7 days after shipping when no delivery was
+     recorded), timed by its first bottle (review_delay_days() in inc/reviews.php). Only arrivals in the last 60 days, so
+     switching this on never emails old buyers; never once the order has a review; one reminder when the request was
+     sent 7 or more days ago, then nothing. Ages are worked out by MySQL, so PHP's time zone cannot shift them. */
+  $reviews = 0; $reminders = 0;
+  @include_once __DIR__.'/reviews.php';
+  $firstRef = "CONCAT('em_',LEFT(SHA2(CONCAT('review-v1:',o.ref),256),32))";   /* the message_ref mail_enqueue() gives that dedupe key */
+  $query = function_exists('review_request_items') ? mysqli_query($l, "SELECT o.id,o.ref,o.email,o.name,
+      TIMESTAMPDIFF(SECOND,COALESCE(o.delivered_at,o.shipped_at+INTERVAL 7 DAY),NOW()) since_arrival,
+      (SELECT TIMESTAMPDIFF(SECOND,q.sent_at,NOW()) FROM m_email_queue q WHERE q.message_ref={$firstRef} AND q.status='sent' LIMIT 1) since_first,
+      EXISTS(SELECT 1 FROM m_email_queue q WHERE q.message_ref={$firstRef}) first_queued
     FROM m_orders o
-    WHERE o.payment_status='captured' AND o.amount_captured>0
-      AND o.shipped_at BETWEEN NOW()-INTERVAL 21 DAY AND NOW()-INTERVAL 5 DAY
-    ORDER BY o.shipped_at DESC LIMIT 50");
+    WHERE o.payment_status='captured' AND o.amount_refunded=0 AND o.status IN ('shipped','out_for_delivery','delivered')
+      AND COALESCE(o.delivered_at,o.shipped_at+INTERVAL 7 DAY) BETWEEN NOW()-INTERVAL 60 DAY AND NOW()
+      AND NOT EXISTS (SELECT 1 FROM m_reviews r WHERE r.order_ref=o.ref)
+      AND NOT EXISTS (SELECT 1 FROM m_email_queue q WHERE q.message_ref=CONCAT('em_',LEFT(SHA2(CONCAT('review-v1:r2:',o.ref),256),32)))
+    ORDER BY since_arrival DESC LIMIT 500") : false;
   if ($query) while ($order = mysqli_fetch_assoc($query)) {
-    $what = $order['item'] ?: 'your Upward order';
-    if (queue_review_request($order['email'], $order['name'], $what, (int)$order['pid'], $order['ref'])) $reviews++;
+    if ((int)$order['first_queued'] === 0) {
+      $items = review_request_items($l, (int)$order['id']);
+      if (!$items || (int)$order['since_arrival'] < review_delay_days($items[0]['row']) * 86400) continue;
+      if (queue_review_request($order['email'], $order['name'], $items, $order['ref'])) $reviews++;
+    } elseif ($order['since_first'] !== null && (int)$order['since_first'] >= 7 * 86400) {
+      $items = review_request_items($l, (int)$order['id']);
+      if ($items && queue_review_request($order['email'], $order['name'], $items, $order['ref'], true)) $reminders++;
+    }
   }
-  $log[] = 'review-request queued: '.$reviews;
+  $log[] = 'review-request queued: '.$reviews.', reminders: '.$reminders;
 
   $replenishment = 0;
   $query = mysqli_query($l, "SELECT o.id,o.ref,o.email,o.name

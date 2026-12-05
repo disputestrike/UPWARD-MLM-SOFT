@@ -24,6 +24,7 @@ return [
     ],
     'values' => [
         'APPROVED_MARKETING_PROGRAMS' => 'abandoned_cart_v1,birthday_v1,brand_welcome_v1,broadcast_v1,partner_notice_v1,quiz_followup_v1,replenishment_v1,review_request_v1,winback_v1',
+        'REVIEW_REQUEST_COUNTRIES' => '',
         'SUBSCRIPTION_DISCOUNT_PERCENT' => '10',
         'BP_AGREEMENT_VERSION' => '2026-10-11',
         'GROWTH_CAC_USD' => '',

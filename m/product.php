@@ -94,8 +94,13 @@ if (money_back_days() > 0) $__ld['offers']['hasMerchantReturnPolicy'] = ['@type'
 /* Only a real, crawlable photo goes into structured data; the drawn label used before a
    photo is uploaded is an inline data: URI and is left out. */
 if (strpos($img, 'data:') !== 0) $__ld['image'] = (strpos($img, 'http') === 0 ? '' : $__base).$img;
-$__sum = function_exists('reviews_summary') ? reviews_summary($p['product_id']) : null;
-if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'=>(string)$__sum['avg'],'reviewCount'=>(string)$__sum['count']];
+$__sum = function_exists('reviews_summary') ? reviews_summary($p['product_id']) : null;   /* approved customer reviews only: Brand Partner and staff reviews are not counted */
+if ($__sum) {
+  $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'=>number_format((float)$__sum['avg'], 1, '.', ''),'ratingCount'=>(string)$__sum['count'],'bestRating'=>'5','worstRating'=>'1'];
+  if ((int)$__sum['texts'] > 0) $__ld['aggregateRating']['reviewCount'] = (string)$__sum['texts'];   /* reviews whose words show; a rating-only review is a rating */
+  $__ldReviews = reviews_schema_items((int)$p['product_id'], 5);
+  if ($__ldReviews) $__ld['review'] = $__ldReviews;
+}
 ?>
 <script type="application/ld+json"><?= json_encode($__ld, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?= breadcrumb_ld(['Home' => '/m/index.php', 'Shop' => '/m/shop.php'] + (isset($GOAL_LABELS[product_goal($p)]) ? [$GOAL_LABELS[product_goal($p)] => '/m/shop.php?goal='.product_goal($p)] : []) + [(string)$p['product_name'] => '/m/product.php?id='.(int)$p['product_id']]) ?>
@@ -125,12 +130,12 @@ if ($__sum) $__ld['aggregateRating'] = ['@type'=>'AggregateRating','ratingValue'
     <div class="v2-product-copy">
       <div class="clab"><?= esc($GOAL_LABELS[$__goal] ?? 'Upward') ?></div>
       <h1><?= esc($p['product_name']) ?></h1>
+      <?php $__rvSum = render_summary($p['product_id']); if ($__rvSum !== ''): /* stars under the title, approved customer reviews only; nothing at zero */ ?><a href="#reviews" class="rv-jump"><?= $__rvSum ?></a><?php endif; ?>
       <?php $__po = (!$isPack && function_exists('product_outcome')) ? product_outcome(facts_sku($p)) : ['outcome' => '']; if ($__po['outcome'] !== ''): ?><p class="pd-outcome"><?= esc($__po['outcome']) ?><sup>&dagger;</sup></p><?php endif; ?>
       <?php $__copy = (!$isPack && function_exists('product_copy_parts')) ? product_copy_parts((string)($p['description'] ?? '')) : ['pitch' => '', 'supports' => [], 'cards' => []];
       /* the buy box carries the pitch only; the doses (the stored lead sentence) open "What's inside" further down */
       if ($__copy['pitch'] !== '' && strcasecmp($__copy['pitch'], $p['product_name'].' dietary supplement.') !== 0): ?><p class="pd-pitch"><?= esc($__copy['pitch']) ?><sup>&dagger;</sup></p><?php endif; ?>
       <?php if ($isPack && $packC && !empty($packC['names'])): /* a pack says what is in it, under its name */ ?><p class="pd-pitch"><?= esc($p['product_name'].': '.implode(', ', $packC['names']).' in one order, at one price. Each bottle is the same one sold on its own, with its own label.') ?></p><?php endif; ?>
-      <?= render_summary($p['product_id']) ?>
       <?php if ($isPack): ?><div class="v2-product-tags"><span><?= esc($productFormat) ?></span><?php $__cnt = product_lineup_count(product_lineup_entry($p)); if ($__cnt !== ''): ?><span><?= esc($__cnt) ?></span><?php endif; ?></div><?php endif; ?>
       <?php $__sepTop = ($isPack && !$memberPricing && function_exists('pack_loose_price')) ? pack_loose_price($p, $shopCountry) : 0.0; ?>
       <div class="price"><?= esc($priceText) ?><?php if ($__sepTop > (float)$unit['local'] + 0.009): ?> <s class="pd-was"><?= esc(money_in($__sepTop, (string)$unit['currency'])) ?></s> <span class="pd-badge"><?= $isBundle ? 'Bundle' : 'Pack' ?> + save <?= esc(money_short($__sepTop - (float)$unit['local'], (string)$unit['currency'])) ?></span><?php endif; ?><?php if ($memberPricing && (float)$retailUnit['local'] > (float)$unit['local'] + 0.009): ?> <small style="font-size:.8rem;font-weight:600;color:var(--forest)">Brand Partner price</small> <small style="font-size:.78rem;color:var(--gray);text-decoration:line-through"><?= esc(money_in($retailUnit['local'], $retailUnit['currency'])) ?></small><?php endif; ?></div>
@@ -396,9 +401,10 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
 </div></section>
 <?php endif; ?>
 
-<section class="reveal"<?= reviews_for($p['product_id']) ? '' : ' hidden' /* shown once the first approved review exists */ ?>><div class="wrap">
-  <div class="sec-head"><h2 class="h2">Reviews</h2><span class="pd-rev-note">Verified buyers, in their own words.</span></div>
-  <?php if (!reviews_for($p['product_id'])): ?><p><a class="btn btn-out" href="/m/review.php?id=<?= (int)$p['product_id'] ?>">Write a review</a></p><?php else: ?><?= render_reviews($p['product_id']) ?><?php endif; ?>
+<?php $__rvShown = reviews_shown_count((int)$p['product_id']);   /* every approved review, Brand Partner and staff reviews included */ ?>
+<section class="reveal" id="reviews"<?= $__rvShown > 0 ? '' : ' hidden' /* shown once the first approved review exists */ ?>><div class="wrap">
+  <div class="sec-head"><h2 class="h2">In their own words.</h2></div>
+  <?php if ($__rvShown < 1): ?><p><a class="btn btn-out" href="/m/review.php?id=<?= (int)$p['product_id'] ?>">Write a review</a></p><?php else: ?><?= render_reviews($p['product_id'], $_GET) ?><?php endif; ?>
 </div></section>
 
 <?php if ($related) { ?>

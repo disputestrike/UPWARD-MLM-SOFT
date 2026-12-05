@@ -261,6 +261,11 @@ function order_shipment_recorded(mysqli $db, string $orderRef, string $event, st
         $order = $stmt->get_result()->fetch_assoc();
         if (!$order || (string)$order['status'] !== $event) return $out;
         $out['ok'] = true;
+        /* the first time it is marked delivered, kept: the review request is timed from it (lifecycle_generate) */
+        if ($event === 'delivered') {
+            $delivered = $db->prepare('UPDATE m_orders SET delivered_at=COALESCE(delivered_at,NOW()) WHERE id=?');
+            if ($delivered) { $deliveredId = (int)$order['id']; $delivered->bind_param('i', $deliveredId); $delivered->execute(); }
+        }
 
         $stage = (string)$order['fulfillment_stage'];
         $earlier = ['', 'unassigned', 'assigned', 'picked', 'packed', 'label_created'];

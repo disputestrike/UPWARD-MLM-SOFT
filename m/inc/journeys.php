@@ -70,6 +70,10 @@ function journey_definitions(): array
             'version' => 'v1', 'label' => 'Reorder reminders', 'anchor' => 'REF:PID, one line of a one-time order; each step on its own date', 'exit_on_purchase' => false,
             'branches' => ['default' => [['replenishment', 'date:r1'], ['replenishment2', 'date:r2']]],
         ],
+        'milestone' => [
+            'version' => 'v1', 'label' => 'Thank-you notes', 'anchor' => 'second, third or year1: once per person', 'exit_on_purchase' => false,
+            'branches' => ['second' => [['milestone_second', 'date:on']], 'third' => [['milestone_third', 'date:on']], 'year1' => [['milestone_year', 'date:on']]],
+        ],
     ];
 }
 
@@ -378,7 +382,7 @@ function journey_tick(mysqli $db, array &$log, int $limit = 200): void
    the tick moves every running series forward. A scan is a function journey_scan_<name>(mysqli, array &$log). */
 function journeys_scan(mysqli $db, array &$log): void
 {
-    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset', 'post_purchase', 'replenishment'] as $scan) {
+    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset', 'post_purchase', 'replenishment', 'milestone'] as $scan) {
         $fn = 'journey_scan_'.$scan;
         if (function_exists($fn)) $fn($db, $log);
     }
@@ -1227,4 +1231,68 @@ function journey_build_replenishment2(array $c): ?array
     $line = journey_reorder_line($c);
     if (!$line) return null;
     return journey_tpl_result(email_tpl_replenishment2((string)$c['name'], (string)$c['country'], $line), ...journey_reorder_checks($c));
+}
+
+/* ---------- thank-you notes ---------- */
+
+/* Subscribers whose second or third paid order (the contact's paid_order_count) came in the last 14 days get a thank-you
+   note two days after it, at their morning hour; subscribers whose first paid order was 365 days ago (by the Central-time
+   date) get one that day. Each note goes once per person (the anchor is second, third or year1). No reward is offered. */
+function journey_scan_milestone(mysqli $db, array &$log): void
+{
+    if (function_exists('crm_refresh_purchase_summaries')) crm_refresh_purchase_summaries();
+    $started = 0;
+    $res = $db->query("SELECT c.email, c.last_order_ref, c.last_paid_at, c.paid_order_count, c.country_code FROM m_crm_contacts c
+        WHERE c.paid_order_count IN (2,3) AND c.last_paid_at>=NOW()-INTERVAL 14 DAY AND c.last_order_ref<>''
+          AND c.consent_status='granted' AND c.suppressed=0
+          AND NOT EXISTS (SELECT 1 FROM m_lifecycle_enrollments e WHERE e.email=c.email AND e.program_key='milestone'
+            AND e.anchor_ref=IF(c.paid_order_count=2,'second','third'))
+        ORDER BY c.last_paid_at LIMIT 500");
+    while ($res && ($contact = $res->fetch_assoc())) {
+        $email = (string)$contact['email'];
+        $paid = email_moment((string)$contact['last_paid_at']);
+        if (!$paid || !consent_ok($email)) continue;
+        $which = (int)$contact['paid_order_count'] === 2 ? 'second' : 'third';
+        $country = strtoupper(trim((string)$contact['country_code']));
+        try { $zone = new DateTimeZone(email_country_zone(journey_country(['email' => $email, 'context' => ['country' => $country]]))); }
+        catch (Throwable $e) { $zone = new DateTimeZone('America/Chicago'); }
+        $context = ['ref' => strtoupper((string)$contact['last_order_ref']), 'country' => $country, 'on' => $paid->setTimezone($zone)->modify('+2 days')->format('Y-m-d')];
+        if (journey_enroll($email, 'milestone', $which, $which, $context, $paid)) $started++;
+    }
+    $chicago = new DateTimeZone('America/Chicago');
+    $today = (new DateTimeImmutable('now', $chicago))->setTime(0, 0);
+    $day = $today->modify('-365 days');
+    $from = journey_db_time($day);
+    $to = journey_db_time($day->modify('+1 day'));
+    $stmt = $db->prepare("SELECT c.email, c.first_paid_at, c.paid_order_count, c.country_code FROM m_crm_contacts c
+        WHERE c.paid_order_count>0 AND c.first_paid_at>=? AND c.first_paid_at<? AND c.consent_status='granted' AND c.suppressed=0
+          AND NOT EXISTS (SELECT 1 FROM m_lifecycle_enrollments e WHERE e.email=c.email AND e.program_key='milestone' AND e.anchor_ref='year1')
+        LIMIT 500");
+    if ($stmt) {
+        $stmt->bind_param('ss', $from, $to);
+        $rows = $stmt->execute() ? $stmt->get_result() : null;
+        while ($rows && ($contact = $rows->fetch_assoc())) {
+            $email = (string)$contact['email'];
+            if (!consent_ok($email)) continue;
+            $context = ['country' => strtoupper(trim((string)$contact['country_code'])), 'first_paid_at' => (string)$contact['first_paid_at'], 'on' => $today->format('Y-m-d')];
+            if (journey_enroll($email, 'milestone', 'year1', 'year1', $context)) $started++;
+        }
+    }
+    $log[] = 'thank-you notes: '.$started.' started';
+}
+
+function journey_build_milestone_second(array $c): ?array
+{
+    return journey_tpl_result(email_tpl_milestone_second((string)$c['name'], (string)$c['country']), 'order:'.(string)($c['context']['ref'] ?? ''));
+}
+
+function journey_build_milestone_third(array $c): ?array
+{
+    return journey_tpl_result(email_tpl_milestone_third((string)$c['name']), 'order:'.(string)($c['context']['ref'] ?? ''));
+}
+
+function journey_build_milestone_year(array $c): ?array
+{
+    $orders = (int)($c['contact']['paid_order_count'] ?? 0);
+    return journey_tpl_result(email_tpl_milestone_year((string)$c['name'], email_moment((string)($c['context']['first_paid_at'] ?? '')), $orders, (string)$c['zone']));
 }

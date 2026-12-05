@@ -306,3 +306,64 @@ function email_tpl_replenishment2(string $name, string $country, array $line): ?
     ]);
     return ['Did you run out of '.$view['name'].'?', $html, ''];
 }
+
+/* ---------- thank-you notes (milestones_v1) ---------- */
+
+/* Two days after a second paid order. No reward is offered. */
+function email_tpl_milestone_second(string $name, string $country): array
+{
+    $first = email_first_name($name);
+    $blocks = [eui_p('Your second order is on its way, and we noticed. Thank you.')];
+    $routine = email_cust_routine();
+    if ($routine !== '') $blocks[] = $routine;
+    $smartship = email_smartship_line($country);
+    if ($smartship !== '') $blocks[] = eui_p(esc($smartship));
+    $blocks[] = email_cust_forward();
+    $html = email_render([
+        'heading' => 'Thank you for your second order',
+        'preheader' => 'Your second order is on its way.',
+        'greeting' => $first,
+        'blocks' => $blocks,
+        'cta' => ['label' => 'Visit your account', 'url' => '/m/account.php'],
+        'signoff' => true,
+    ]);
+    return [$first !== '' ? 'Thanks for coming back, '.$first : 'Thanks for coming back', $html, ''];
+}
+
+/* Two days after a third paid order. No reward is offered. */
+function email_tpl_milestone_third(string $name): array
+{
+    $first = email_first_name($name);
+    $html = email_render([
+        'heading' => 'You are one of our regulars',
+        'preheader' => 'Thanks for making Upward part of your routine.',
+        'greeting' => $first,
+        'blocks' => [
+            eui_p('This is your third order with us. Thank you for making Upward part of your routine.'),
+            eui_p('If you ever have a question about your formulas, reply to this email. A person on our team will answer.'),
+            email_cust_forward(),
+        ],
+        'cta' => ['label' => 'Shop Upward', 'url' => '/m/shop.php'],
+        'signoff' => true,
+    ]);
+    return ['Three orders in. Thank you.', $html, ''];
+}
+
+/* One year after the first paid order: its date in the reader's zone and how many paid orders since. */
+function email_tpl_milestone_year(string $name, ?DateTimeImmutable $firstPaid, int $orders, string $zone): ?array
+{
+    if (!$firstPaid) return null;
+    $first = email_first_name($name);
+    $blocks = [eui_p('It has been one year since your first Upward order on '.esc(email_cust_date($firstPaid, $zone)).'. Thank you for being with us.')];
+    if ($orders > 0) $blocks[] = eui_p($orders.($orders === 1 ? ' order' : ' orders').' so far.');
+    $blocks[] = email_cust_forward();
+    $html = email_render([
+        'heading' => $first !== '' ? 'Happy one year, '.$first : 'Happy one year',
+        'preheader' => 'Thank you for a year with us.',
+        'greeting' => $first,
+        'blocks' => $blocks,
+        'cta' => ['label' => 'Shop Upward', 'url' => '/m/shop.php'],
+        'signoff' => true,
+    ]);
+    return ['One year with Upward', $html, ''];
+}

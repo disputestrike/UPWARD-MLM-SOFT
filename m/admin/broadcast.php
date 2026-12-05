@@ -40,6 +40,7 @@ admin_head('Broadcast', 'broadcast');
 admin_pagehead('Email broadcast', 'Compose a one-off blast. Sends through the email queue — opt-outs are always skipped.');
 if ($msg) echo '<div class="auth-alert '.($msgClass==='ok'?'adm-ok':'').'">'.$msg.'</div>';
 ?>
+<p class="adm-muted" style="margin:0 0 14px">For scheduled or seasonal emails, use <a href="/m/admin/campaigns.php">Campaigns</a>.</p>
 <div class="adm-panel adm-form">
   <form method="post" action="/m/admin/broadcast.php">
     <input type="hidden" name="csrf" value="<?= esc($csrf) ?>">

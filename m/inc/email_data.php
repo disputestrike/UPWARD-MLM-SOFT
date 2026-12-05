@@ -656,6 +656,42 @@ function email_check_interest(array $message, string $arg): string
     return (string)$status === 'new' ? '' : 'partner question is '.$status;
 }
 
+/* bundle:PID: the bundle's dated price has ended or not started, or the bundle is off sale (a campaign built around
+   the Christmas Trio never goes out after the Trio ends). */
+function email_check_bundle(array $message, string $arg): string
+{
+    @include_once __DIR__.'/pricing.php';
+    @include_once __DIR__.'/packs.php';
+    $pid = (int)$arg;
+    $row = $pid > 0 && function_exists('product_row') ? product_row($pid) : null;
+    if (!$row || !function_exists('product_is_bundle') || !product_is_bundle($row) || !function_exists('bundle_offer')) return 'bundle '.$pid.' not found';
+    if ((string)($row['status'] ?? '1') === '0' || (float)($row['price'] ?? 0) <= 0) return 'bundle '.$pid.' is not on sale';
+    return bundle_offer($row)['live'] ? '' : 'bundle '.$pid.' offer has ended';
+}
+
+/* campaign:ID: the campaign was canceled or stopped (back to a draft) after this email was queued, or its code or
+   bundle is no longer live. */
+function email_check_campaign(array $message, string $arg): string
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return 'database unavailable';
+    $id = (int)$arg;
+    $stmt = @$db->prepare('SELECT status, promo_code, bundle_product_id FROM m_email_campaigns WHERE id=? LIMIT 1');
+    if (!$stmt) return 'campaigns unreadable';
+    $stmt->bind_param('i', $id);
+    if (!$stmt->execute()) return 'campaigns unreadable';
+    $row = $stmt->get_result()->fetch_assoc();
+    if (!$row) return 'campaign '.$id.' not found';
+    if (!in_array((string)$row['status'], ['sending', 'sent'], true)) return 'campaign '.$id.' is '.$row['status'];
+    $code = strtoupper(trim((string)($row['promo_code'] ?? '')));
+    if ($code !== '') {
+        @include_once __DIR__.'/offers.php';
+        if (!function_exists('promo_lookup') || !promo_lookup($code)) return 'code '.$code.' has ended';
+    }
+    if ((int)($row['bundle_product_id'] ?? 0) > 0) return email_check_bundle($message, (string)(int)$row['bundle_product_id']);
+    return '';
+}
+
 /* ---------- engagement ---------- */
 
 /* A tracked email link was opened: mark the contact who got that email as engaged. The token is random (step 5 of the

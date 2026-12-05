@@ -34,6 +34,9 @@ $n = growth_numbers($period);
 $cacValue = ops_value('GROWTH_CAC_USD');
 $g = growth_verdict($n, growth_cac());
 $quiz = quiz_summary($period === '90d' ? 90 : ($period === '12m' ? 365 : 0));
+/* the funnel by ad source, for the dates chosen (the last 30 days when none are) */
+$funnel = $db ? growth_funnel($db, ['from' => is_string($_GET['from'] ?? null) ? $_GET['from'] : '', 'to' => is_string($_GET['to'] ?? null) ? $_GET['to'] : '']) : null;
+$pct = static fn(?float $v): string => $v === null ? '-' : number_format($v, 1).'%';
 
 $usd = static fn(float $v): string => '$'.number_format($v, 2);
 function gcard(string $label, string $value, string $sub = ''): void {
@@ -112,6 +115,39 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
     </p>
   </div>
 </div>
+<?php if ($funnel): $ft = $funnel['total']; $clickCol = $funnel['has_clicks']; ?>
+<div class="dsec-label">By ad source</div>
+<div class="adm-panel">
+  <form method="get" action="/m/admin/growth.php" style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:1rem">
+    <input type="hidden" name="period" value="<?= esc($period) ?>">
+    <label class="field" style="margin:0"><span>From</span><input type="date" name="from" value="<?= esc($funnel['from']) ?>"></label>
+    <label class="field" style="margin:0"><span>To</span><input type="date" name="to" value="<?= esc($funnel['to']) ?>"></label>
+    <button class="btn bo-sm" type="submit">Show</button>
+    <span class="adm-muted" style="margin-left:auto"><?= esc($funnel['from']) ?> to <?= esc($funnel['to']) ?></span>
+  </form>
+  <div style="overflow-x:auto">
+  <table class="dtable" id="funnel-by-source"><thead><tr><th>Source</th><th>Campaign</th><th>Ad (utm_content)</th><th class="r">Sessions</th><th class="r">Product views</th><th class="r">Add to bag</th><th class="r">Checkouts</th><th class="r">Orders</th><th class="r">Revenue</th><th class="r">Leads</th><th class="r">Conversion</th><th class="r">Revenue per session</th><?php if ($clickCol): ?><th class="r">Orders from an ad click</th><?php endif; ?></tr></thead><tbody>
+  <?php if (!$funnel['rows']): ?><tr><td colspan="<?= $clickCol ? 13 : 12 ?>" class="adm-muted">No visits, orders or sign-ups in these dates.</td></tr>
+  <?php else: foreach ($funnel['rows'] as $fr): ?>
+    <tr><td><?= esc($fr['source']) ?></td><td><?= $fr['campaign'] !== '' ? esc($fr['campaign']) : '<span class="adm-muted">none</span>' ?></td><td><?= $fr['content'] !== '' ? esc($fr['content']) : '<span class="adm-muted">none</span>' ?></td>
+      <td class="r"><?= number_format($fr['sessions']) ?></td><td class="r"><?= number_format($fr['views']) ?></td><td class="r"><?= number_format($fr['carts']) ?></td><td class="r"><?= number_format($fr['checkouts']) ?></td>
+      <td class="r"><?= number_format($fr['orders']) ?></td><td class="r"><?= esc($usd((float)$fr['revenue'])) ?></td><td class="r"><?= number_format($fr['leads']) ?></td>
+      <td class="r"><?= esc($pct($fr['conversion'])) ?></td><td class="r"><?= $fr['per_session'] === null ? '-' : esc($usd((float)$fr['per_session'])) ?></td><?php if ($clickCol): ?><td class="r"><?= esc($pct($fr['click_share'])) ?></td><?php endif; ?></tr>
+  <?php endforeach; ?>
+    <tr><td colspan="3"><b>All sources</b></td><td class="r"><b><?= number_format($ft['sessions']) ?></b></td><td class="r"><b><?= number_format($ft['views']) ?></b></td><td class="r"><b><?= number_format($ft['carts']) ?></b></td><td class="r"><b><?= number_format($ft['checkouts']) ?></b></td>
+      <td class="r"><b><?= number_format($ft['orders']) ?></b></td><td class="r"><b><?= esc($usd((float)$ft['revenue'])) ?></b></td><td class="r"><b><?= number_format($ft['leads']) ?></b></td>
+      <td class="r"><b><?= esc($pct($ft['conversion'])) ?></b></td><td class="r"><b><?= $ft['per_session'] === null ? '-' : esc($usd((float)$ft['per_session'])) ?></b></td><?php if ($clickCol): ?><td class="r"><b><?= esc($pct($ft['click_share'])) ?></b></td><?php endif; ?></tr>
+  <?php endif; ?>
+  </tbody></table>
+  </div>
+  <?php if ($funnel['more'] > 0): ?><p class="adm-muted" style="margin-top:.6rem"><?= number_format($funnel['more']) ?> smaller rows are not shown; the totals include them.</p><?php endif; ?>
+  <p class="adm-muted" style="margin-top:.8rem;font-size:.85rem;line-height:1.55">
+    Each visit, order and sign-up is credited to the first touch: the utm_source, utm_campaign and utm_content of the link that first brought the person (a visit from another site with no tags shows as referral, no tags at all as direct). Tag every ad link with all three.<br>
+    Sessions, product views, adds to bag and checkouts come only from visitors who accepted cookies, since the others send no events, and only from <?= $funnel['has_visits'] ? 'the day this table was added' : 'once the database is updated (migration 070)' ?>. Orders and leads count everyone, so conversion and revenue per session read high. Compare rows with each other, not with the ad platform.<br>
+    Orders: paid orders placed in these dates. Revenue: in US dollars at each order's own rate, after refunds. Leads: email addresses first signed up in these dates.<?= $clickCol ? ' Orders from an ad click: the share whose first visit came through an ad link carrying the platform\'s click id (Meta, Google, TikTok, Microsoft).' : '' ?>
+  </p>
+</div>
+<?php endif; ?>
 <div class="dsec-label">What the quiz says</div>
 <div class="adm-panel" style="display:flex;gap:1.5rem;flex-wrap:wrap;align-items:baseline">
   <span><b><?= number_format($quiz['takers']) ?></b> <span class="adm-muted">people finished the routine finder</span></span>

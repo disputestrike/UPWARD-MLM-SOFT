@@ -372,6 +372,16 @@ function attribution_save_click_ids(mysqli $l, string $table, string $keyColumn,
   mysqli_stmt_bind_param($st, str_repeat('s', count($clicks)).($keyColumn === 'id' ? 'i' : 's'), ...$values);
   return (bool)@mysqli_stmt_execute($st);
 }
+/* A new lead's utm_content (the ad within the campaign), for the funnel by ad source. Its own statement, for the same
+   reason as the click ids: a database where migration 070 has not run yet loses only this. */
+function attribution_save_lead_content(mysqli $l, string $email, ?array $a = null): bool {
+  $content = substr((string)(($a ?? attribution())['content'] ?? ''), 0, 120);
+  if ($content === '' || $email === '') return false;
+  $st = @mysqli_prepare($l, 'UPDATE m_leads SET utm_content=? WHERE email=?');
+  if (!$st) return false;
+  mysqli_stmt_bind_param($st, 'ss', $content, $email);
+  return (bool)@mysqli_stmt_execute($st);
+}
 
 /* Tell the owner something broke: one email per subject per hour, to OWNER_ALERT_EMAIL (Admin > Switches)
    or the support address. Never throws. */

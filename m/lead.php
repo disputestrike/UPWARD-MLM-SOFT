@@ -68,7 +68,7 @@ if (!$saved || !consent_record($email, true, $source)) {
   exit;
 }
 /* the ad click ids of the same first touch, only for a new address, as for the UTM columns */
-if ($newLead) attribution_save_click_ids($l, 'm_leads', 'email', $email, $attr);
+if ($newLead) { attribution_save_click_ids($l, 'm_leads', 'email', $email, $attr); attribution_save_lead_content($l, $email, $attr); }
 $_SESSION['m_lead_email'] = $email;
 snapshot_cart_if_known($email);   /* a bag already filled is saved for this address now, so its reminder can follow */
 queue_welcome($email, '', $source);

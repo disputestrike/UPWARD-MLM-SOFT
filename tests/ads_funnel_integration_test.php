@@ -28,6 +28,12 @@ declare(strict_types=1);
  * with the box ticked), only with marketing consent and in the shopper's own currency; reminders go at 2, 24 and 72 hours,
  * stop on a purchase or an unsubscribe, at most one a day; a bundle keeps its bundle price and is left out once it ends;
  * the email button brings the bag back in any browser.
+ * Group 5 (section 13): the product feed (m/catalog.php) is well-formed RSS with the g: namespace, lists only what is on
+ * sale under the pixel's id, priced as the bag prices it (dollars, or naira on ?country=NG), in or out of stock, with the
+ * approved copy as plain text and no disease sentence; a bundle only inside its dates, at its bundle price as the sale
+ * price with its window; cacheable with an ETag and no cookie. The product page is og:type product with its price and SKU
+ * (also in the structured data). The Launch checklist names the feed. Admin > Growth numbers shows sessions, steps,
+ * orders, revenue, leads and rates by first-touch source, campaign and ad, from events that carry their visit.
  * It sets up every product, order and setting it needs and puts them back afterwards.
  */
 putenv('APP_ENV=test');
@@ -91,6 +97,17 @@ $cleanup = static function () use ($db, $ref): void {
     $db->query("DELETE FROM m_settings WHERE setting_key='bundle.900303'");
     $db->query("DELETE FROM m_promos WHERE code='FT4WELCOME'");
     if ($db->query("SHOW TABLES LIKE 'guest_registration'")->num_rows > 0) $db->query("DELETE FROM guest_registration WHERE email LIKE 'ft4-%@example.test'");
+    /* group 5: the feed's products and bundle, the funnel's events, orders and leads (every address is ft5-...@example.test) */
+    $db->query("DELETE FROM m_events WHERE event_id LIKE 'FT5-%'");
+    $db->query("DELETE FROM m_order_items WHERE order_id IN (SELECT id FROM (SELECT id FROM m_orders WHERE email LIKE 'ft5-%@example.test') x)");
+    $db->query("DELETE FROM m_orders WHERE email LIKE 'ft5-%@example.test'");
+    foreach (['m_leads', 'm_marketing_consent_events', 'm_crm_contacts', 'm_lifecycle_enrollments', 'm_lifecycle_events', 'm_carts'] as $t) $db->query("DELETE FROM {$t} WHERE email LIKE 'ft5-%@example.test'");
+    $db->query("DELETE FROM m_email_queue WHERE to_email LIKE 'ft5-%@example.test'");
+    $db->query("DELETE FROM m_rate WHERE rkey LIKE '%198.51.100.5_%'");
+    $db->query('DELETE FROM m_pack_items WHERE pack_product_id=900505');
+    if ($db->query("SHOW TABLES LIKE 'm_catalog_publications'")->num_rows > 0) $db->query('DELETE FROM m_catalog_publications WHERE product_id BETWEEN 900501 AND 900506');
+    $db->query('DELETE FROM eshop_products WHERE product_id BETWEEN 900501 AND 900506');
+    $db->query("DELETE FROM m_settings WHERE setting_key='bundle.900505'");
     settings_all(true);
 };
 $cleanup();
@@ -1126,6 +1143,287 @@ countries_all(false, true);
 unset($GLOBALS['upward_bundle_now']);
 $_SESSION = [];
 putenv('APPROVED_MARKETING_PROGRAMS'); putenv('LIFECYCLE_SCANS'); putenv('PROMOTIONS_ENABLED'); putenv('WELCOME_OFFER_CODE');
+
+/* ---------- 13. the product feed, product share tags and the funnel by ad source (group 5) ----------
+   m/catalog.php lists what the shop sells, priced as the bag prices it, under the id the pixel sends; a bundle only
+   inside its dates, at its bundle price as the sale price with its window; the approved copy as plain text with no
+   disease sentence. The product page is og:type product with its price and SKU. Admin > Growth numbers groups visits,
+   steps, orders and leads by first-touch source, campaign and ad. */
+require_once __DIR__.'/../m/inc/catalog_feed.php';
+require_once __DIR__.'/../m/inc/growth.php';
+$chicago5 = new DateTimeZone('America/Chicago');
+$keepCountries5 = []; $r = $db->query("SELECT country_code,sales_rate,commission_rate,enabled FROM m_countries WHERE country_code IN ('US','NG')");
+while ($r && ($row = $r->fetch_assoc())) $keepCountries5[$row['country_code']] = $row;
+af_sql($db, "UPDATE m_countries SET sales_rate=1,commission_rate=1,enabled=1 WHERE country_code='US'");
+af_sql($db, "UPDATE m_countries SET sales_rate=1500,commission_rate=1000,enabled=1 WHERE country_code='NG'");
+countries_all(false, true);
+$ft5Desc = "Steady daily energy from B vitamins and green tea.*\n\nThis formula cures the common cold.\n\nTwo capsules with breakfast.*\n\n## What it supports\n- Supports healthy energy*\n- **Supports focus**, with green tea*\n\n"
+    ."## Core ingredients\n- **Vitamin B12**, 500 mcg: supports energy.*\n\n## Warnings\nDo not exceed the recommended dose.\n\n*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.";
+$ins5 = $db->prepare("INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,image,description,category,status,sku,is_pack,pack_pv,product_type) VALUES (?,?,?,?,?,?,?,'',?,?,?,?,?,0,?)");
+foreach ([
+    [900501, 'FT5 Energy', 30.00, 25.00, 12, $ft5Desc, 'Daily Nutrition', '1', 'FT5-ENERGY', 0, 0],
+    [900502, 'FT5 Empty', 40.00, 30.00, 0, 'An empty shelf.', 'Daily Nutrition', '1', 'FT5-EMPTY', 0, 0],
+    [900503, 'FT5 Hidden', 30.00, 25.00, 10, 'Taken off sale.', 'Daily Nutrition', '0', 'FT5-HIDDEN', 0, 0],
+    [900504, 'FT5 Draft', 30.00, 25.00, 10, 'Not published.', 'Daily Nutrition', '1', 'FT5-DRAFT', 0, 0],
+    [900505, 'FT5 Gift Set', 70.00, 55.00, 0, 'Two bottles for the season.', 'Packs', '1', 'FT5-GIFT', 1, 3],
+    [900506, 'FT5 Second', 40.00, 30.00, 9, 'A second bottle.', 'Daily Nutrition', '1', 'FT5-SECOND', 0, 0],
+] as [$pid, $name, $price, $dp, $qty, $desc, $cat, $status, $sku, $isPack, $type]) {
+    $ins5->bind_param('isddddissssii', $pid, $name, $price, $dp, $dp, $dp, $qty, $desc, $cat, $status, $sku, $isPack, $type);
+    $ins5->execute();
+}
+$hasPublications5 = $db->query("SHOW TABLES LIKE 'm_catalog_publications'")->num_rows > 0;
+if ($hasPublications5) {
+    foreach ([900501 => 'published', 900502 => 'published', 900503 => 'published', 900504 => 'draft', 900505 => 'published', 900506 => 'published'] as $pid => $state) {
+        $row = $db->query("SELECT * FROM eshop_products WHERE product_id={$pid}")->fetch_assoc();
+        $digest = catalog_product_digest($row); $price = (float)$row['price']; $points = (float)$row['points']; $bv = (float)$row['bv']; $qty = (int)$row['qty'];
+        $st = $db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256,published_by,published_at) VALUES (?,?,?,?,?,?,?,'funnel:test',NOW())");
+        $st->bind_param('isdddis', $pid, $state, $price, $points, $bv, $qty, $digest); $st->execute();
+    }
+    catalog_publications(true);
+}
+af_sql($db, 'INSERT INTO m_pack_items (pack_product_id,product_id,qty) VALUES (900505,900501,1),(900505,900506,1)');
+setting_save($db, 'bundle.900505', ['percent' => 25, 'starts_at' => '2026-12-04 00:00:00', 'ends_at' => '2026-12-25 23:59:59', 'zone' => 'America/Chicago'], 'funnel-test', 'group 5 fixture');
+settings_all(true); pack_items(900505, true);
+
+/* 13.1 the feed: well-formed, only what is on sale, the right prices, stock and copy */
+$us5 = catalog_feed_country(''); $ng5 = catalog_feed_country('ng');
+af_check('13.1 the feed is the US in dollars by default and Nigeria in naira on ?country=NG; a country not open for selling has none',
+    ($us5['country_code'] ?? '') === 'US' && ($us5['currency'] ?? '') === 'USD' && ($ng5['currency'] ?? '') === 'NGN' && catalog_feed_country('ZZ') === null && catalog_feed_country('FR') === null && catalog_feed_country('U$') === null);
+$ft5Feed = static function (array $country, string $when) use ($chicago5): array {
+    $GLOBALS['upward_bundle_now'] = new DateTimeImmutable($when, $chicago5);
+    $xml = catalog_feed_xml(catalog_feed_items($country, 'http://upward.test'), $country, 'http://upward.test');
+    libxml_use_internal_errors(true); $doc = new DOMDocument(); $ok = $doc->loadXML($xml); $errors = libxml_get_errors(); libxml_clear_errors();
+    $items = [];
+    if ($ok) {
+        $xp = new DOMXPath($doc);
+        foreach ($xp->query('/rss/channel/item') as $node) {
+            $f = [];
+            foreach ($node->childNodes as $c) if ($c instanceof DOMElement) { $k = ((string)$c->prefix !== '' ? $c->prefix.':' : '').$c->localName; if ($k === 'g:additional_image_link') $f[$k][] = $c->textContent; else $f[$k] = $c->textContent; }
+            $items[(string)($f['g:id'] ?? '')] = $f;
+        }
+    }
+    return ['xml' => $xml, 'valid' => $ok && !$errors, 'items' => $items, 'doc' => $doc];
+};
+$f5 = $ft5Feed($us5, '2026-12-10 12:00:00');
+af_check('13.1 the feed is well-formed XML: RSS 2.0 with the Google namespace', $f5['valid'] && $f5['doc']->documentElement->nodeName === 'rss' && $f5['doc']->documentElement->getAttribute('version') === '2.0'
+    && $f5['doc']->documentElement->lookupNamespaceURI('g') === 'http://base.google.com/ns/1.0', substr($f5['xml'], 0, 300));
+$e5 = $f5['items']['FT5-ENERGY'] ?? [];
+af_check('13.1 a bottle on sale: its SKU as the id (what the pixel sends), the canonical page, 30.00 USD, in stock, Upward, new, the supplements category, no GTIN',
+    ($e5['link'] ?? '') === 'http://upward.test/m/product.php?id=900501' && ($e5['g:price'] ?? '') === '30.00 USD' && ($e5['g:availability'] ?? '') === 'in stock'
+    && ($e5['g:brand'] ?? '') === 'Upward' && ($e5['g:condition'] ?? '') === 'new' && ($e5['g:google_product_category'] ?? '') === 'Health & Beauty > Health Care > Fitness & Nutrition > Vitamins & Supplements'
+    && ($e5['g:identifier_exists'] ?? '') === 'no' && !isset($e5['g:sale_price']) && ($e5['title'] ?? '') === 'FT5 Energy' && catalog_feed_id(product_row(900501)) === track_content_id(product_row(900501)), json_encode($e5));
+$d5 = (string)($e5['description'] ?? '');
+af_check('13.1 the description is the approved copy as plain text: the opening and what it supports, then the FDA statement once',
+    strpos($d5, 'Steady daily energy from B vitamins and green tea.*') === 0 && strpos($d5, 'Supports healthy energy.*') !== false && strpos($d5, 'Supports focus, with green tea.*') !== false
+    && substr($d5, -strlen('*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.')) === '*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.'
+    && substr_count($d5, 'These statements have not been evaluated') === 1, $d5);
+af_check('13.1 no disease sentence, no warnings or ingredient list, no markdown', strpos($d5, 'cures') === false && strpos($d5, 'common cold') === false && strpos($d5, 'Do not exceed') === false
+    && strpos($d5, 'Vitamin B12') === false && strpos($d5, '**') === false && strpos($d5, '##') === false && catalog_feed_disease_sentence('This formula cures the common cold.') && !catalog_feed_disease_sentence('Supports healthy energy.*'), $d5);
+af_check('13.1 a bottle with no stock is listed as out of stock; one taken off sale, and one not published, are not listed',
+    ($f5['items']['FT5-EMPTY']['g:availability'] ?? '') === 'out of stock' && !isset($f5['items']['FT5-HIDDEN']) && (!$hasPublications5 || !isset($f5['items']['FT5-DRAFT'])));
+$offSale5 = []; $relative5 = [];
+foreach ($f5['items'] as $id => $it) {
+    $st = $db->prepare('SELECT * FROM eshop_products WHERE sku=? OR product_id=? ORDER BY product_id LIMIT 1'); $pidGuess = ctype_digit((string)$id) ? (int)$id : 0; $sid = (string)$id;
+    $st->bind_param('si', $sid, $pidGuess); $st->execute(); $row = $st->get_result()->fetch_assoc();
+    if (!$row || !catalog_product_row_available($row)) $offSale5[] = $id;
+    foreach (array_merge([(string)($it['g:image_link'] ?? 'http://')], $it['g:additional_image_link'] ?? []) as $u) if (strncmp($u, 'http://', 7) !== 0 && strncmp($u, 'https://', 8) !== 0) $relative5[] = $id;
+}
+af_check('13.1 every item in the feed is a product on sale, and every picture address is absolute (a drawn placeholder is never sent)', $offSale5 === [] && $relative5 === [] && count($f5['items']) >= 4, json_encode([$offSale5, $relative5]));
+
+/* 13.2 the Christmas-style bundle: only inside its dates, at its bundle price, with its window */
+$b5 = $f5['items']['FT5-GIFT'] ?? [];
+$bRow5 = product_row(900505); $GLOBALS['upward_bundle_now'] = new DateTimeImmutable('2026-12-10 12:00:00', $chicago5);
+$loose5 = pack_loose_price($bRow5, $us5); $deal5 = (float)price_unit($bRow5, 'retail', $us5)['local'];
+af_check('13.2 inside its dates the bundle is listed at its bundle price as the sale price (25% off each bottle: 52.50), against the same bottles loose, with its window in US Central time',
+    ($b5['g:sale_price'] ?? '') === '52.50 USD' && abs($deal5 - 52.50) < 0.001 && ($b5['g:price'] ?? '') === catalog_feed_price($loose5, 'USD') && $loose5 > 52.50
+    && ($b5['g:sale_price_effective_date'] ?? '') === '2026-12-04T00:00-0600/2026-12-25T23:59-0600' && ($b5['g:availability'] ?? '') === 'in stock'
+    && ($b5['title'] ?? '') === 'FT5 Gift Set: FT5 Energy, FT5 Second' && ($b5['g:product_type'] ?? '') === 'Supplements > Packs', json_encode($b5));
+$last5 = $ft5Feed($us5, '2026-12-25 23:58:00'); $after5 = $ft5Feed($us5, '2026-12-26 00:00:01'); $before5 = $ft5Feed($us5, '2026-12-03 23:59:00');
+af_check('13.2 the bundle is listed up to its last minute and not after its end or before its start; its bottles stay',
+    isset($last5['items']['FT5-GIFT']) && !isset($after5['items']['FT5-GIFT']) && !isset($before5['items']['FT5-GIFT']) && isset($after5['items']['FT5-ENERGY']) && isset($before5['items']['FT5-SECOND']) && $after5['valid'] && $before5['valid']);
+
+/* 13.3 the Nigerian feed */
+$n5 = $ft5Feed($ng5, '2026-12-10 12:00:00');
+af_check('13.3 ?country=NG: naira prices (30 dollars at 1,500 is 45000.00 NGN), the bundle in naira, links that open the page in Nigeria',
+    ($n5['items']['FT5-ENERGY']['g:price'] ?? '') === '45000.00 NGN' && ($n5['items']['FT5-ENERGY']['link'] ?? '') === 'http://upward.test/m/product.php?id=900501&shop_country=NG'
+    && ($n5['items']['FT5-GIFT']['g:sale_price'] ?? '') === catalog_feed_price((float)price_unit($bRow5, 'retail', $ng5)['local'], 'NGN') && ($n5['items']['FT5-GIFT']['g:sale_price'] ?? '') === '78750.00 NGN' && $n5['valid'],
+    json_encode($n5['items']['FT5-GIFT'] ?? []));
+unset($GLOBALS['upward_bundle_now']);
+
+/* 13.4 through the web server: the feed's headers, the product page's share tags, the Launch checklist row */
+if ($up) {
+    $ft5Get = static function (string $path, array $headers = []) use ($port): array {
+        $ctx = stream_context_create(['http' => ['method' => 'GET', 'ignore_errors' => true, 'timeout' => 60, 'follow_location' => 0,
+            'header' => implode("\r\n", array_merge(['X-Forwarded-For: 198.51.100.51'], $headers))."\r\n"]]);
+        $body = @file_get_contents('http://127.0.0.1:'.$port.$path, false, $ctx);
+        $lines = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : ($http_response_header ?? []);
+        $status = 0; $h = [];
+        foreach ($lines as $line) { if (preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $m)) { $status = (int)$m[1]; $h = []; } elseif (strpos($line, ':') !== false) { [$k, $v] = explode(':', $line, 2); $h[strtolower(trim($k))][] = trim($v); } }
+        return ['status' => $status, 'h' => $h, 'body' => (string)$body];
+    };
+    $feed5 = $ft5Get('/m/catalog.php');
+    $etag5 = (string)($feed5['h']['etag'][0] ?? '');
+    af_check('13.4 /m/catalog.php answers XML that lists the bottle and leaves out what is off sale, cacheable for an hour, with an ETag and no cookie',
+        $feed5['status'] === 200 && strpos((string)($feed5['h']['content-type'][0] ?? ''), 'application/xml') === 0 && ($feed5['h']['cache-control'][0] ?? '') === 'public, max-age=3600'
+        && preg_match('/^"[a-f0-9]{32}"$/', $etag5) === 1 && !isset($feed5['h']['set-cookie']) && !isset($feed5['h']['pragma']) && strpos($feed5['body'], '<g:id>FT5-ENERGY</g:id>') !== false
+        && strpos($feed5['body'], '<g:price>30.00 USD</g:price>') !== false && strpos($feed5['body'], 'FT5-HIDDEN') === false && @simplexml_load_string($feed5['body']) !== false,
+        $feed5['status'].' '.json_encode($feed5['h']).' '.$serverErrors());
+    $again5 = $ft5Get('/m/catalog.php', ['If-None-Match: '.$etag5]);
+    af_check('13.4 a fetch with the same ETag gets 304 and no body', $again5['status'] === 304 && $again5['body'] === '');
+    $ngFeed5 = $ft5Get('/m/catalog.php?country=NG'); $zz5 = $ft5Get('/m/catalog.php?country=ZZ');
+    af_check('13.4 ?country=NG gives naira; a country not open for selling is a 404', $ngFeed5['status'] === 200 && strpos($ngFeed5['body'], '<g:price>45000.00 NGN</g:price>') !== false && $zz5['status'] === 404);
+
+    $j5 = [];
+    $pp5 = af_http($port, 'GET', '/m/product.php?id=900501', $j5, null, [], '198.51.100.51');
+    $meta5 = static function (string $html, string $prop): ?string { return preg_match('~<meta property="'.preg_quote($prop, '~').'" content="([^"]*)">~', $html, $m) ? html_entity_decode($m[1], ENT_QUOTES) : null; };
+    $ld5 = null; preg_match_all('~<script type="application/ld\+json">(.*?)</script>~s', $pp5['body'], $lm);
+    foreach ($lm[1] as $j) { $d = json_decode($j, true); if (($d['@type'] ?? '') === 'Product') $ld5 = $d; }
+    af_check('13.4 the product page is og:type product with its price, currency, item id, stock, brand and condition',
+        $pp5['status'] === 200 && $meta5($pp5['body'], 'og:type') === 'product' && $meta5($pp5['body'], 'product:price:amount') === '30.00' && $meta5($pp5['body'], 'product:price:currency') === 'USD'
+        && $meta5($pp5['body'], 'product:retailer_item_id') === 'FT5-ENERGY' && $meta5($pp5['body'], 'product:availability') === 'in stock' && $meta5($pp5['body'], 'product:brand') === 'Upward'
+        && $meta5($pp5['body'], 'product:condition') === 'new' && substr_count($pp5['body'], 'property="og:type"') === 1, $pp5['status'].' '.$serverErrors());
+    af_check('13.4 the Product structured data carries the SKU and the brand', is_array($ld5) && ($ld5['sku'] ?? '') === 'FT5-ENERGY' && ($ld5['brand']['name'] ?? '') === 'Upward' && ($ld5['offers']['price'] ?? '') === '30.00', json_encode($ld5));
+    $pe5 = af_http($port, 'GET', '/m/product.php?id=900502', $j5, null, [], '198.51.100.51');
+    $home5 = af_http($port, 'GET', '/m/index.php', $j5, null, [], '198.51.100.51');
+    af_check('13.4 a bottle with no stock says out of stock; other pages stay og:type website with no product tags',
+        $meta5($pe5['body'], 'product:availability') === 'out of stock' && $meta5($home5['body'], 'og:type') === 'website' && $meta5($home5['body'], 'product:price:amount') === null);
+}
+$lr5 = launch_row_catalog_feed();
+af_check('13.4 the Launch checklist row: the feed address as information, where to paste it, and the naira feed',
+    $lr5[0] === 'Product feed: http://upward.test/m/catalog.php' && $lr5[1] === 'info' && strpos($lr5[2], 'Meta Commerce Manager') !== false && strpos($lr5[2], 'Google Merchant Center') !== false
+    && strpos($lr5[2], 'http://upward.test/m/catalog.php?country=NG') !== false, json_encode($lr5));
+$launch5 = $adminPage('m/admin/launch.php');
+af_check('13.4 Admin > Launch checklist shows the row with an info pill, with no PHP error', strpos($launch5, 'Product feed: http://upward.test/m/catalog.php') !== false && strpos($launch5, '<span class="apill neu">info</span>') !== false
+    && preg_match('/(Fatal error|Warning:|Notice:|Deprecated:|Uncaught)/', $launch5) === 0, substr((string)preg_replace('/\s+/', ' ', strip_tags($launch5)), 0, 400));
+
+/* 13.5 the funnel by ad source, from seeded events, orders and leads in a past week only they occupy */
+$ev5 = $db->prepare("INSERT INTO m_events (name,event_id,email,product_id,value,currency,props_json,source,visit_id,utm_source,utm_campaign,utm_content,created_at) VALUES (?,?,'',0,0,'USD','{}',?,?,?,?,?,?)");
+$va = str_repeat('a', 32); $vb = str_repeat('b', 32); $vc = str_repeat('c', 32); $vd = str_repeat('d', 32);
+foreach ([
+    ['PageView', 'FT5-f1', 'web', $va, 'facebook', 'xmas', 'video-a', '2026-01-10 10:00:00'],
+    ['PageView', 'FT5-f2', 'web', $va, 'facebook', 'xmas', 'video-a', '2026-01-10 10:05:00'],
+    ['ViewContent', 'FT5-f3', 'web', $va, 'facebook', 'xmas', 'video-a', '2026-01-10 10:01:00'],
+    ['ViewContent', 'FT5-f4', 'web', $va, 'facebook', 'xmas', 'video-a', '2026-01-10 10:06:00'],
+    ['AddToCart', 'FT5-f5', 'web', $va, 'facebook', 'xmas', 'video-a', '2026-01-10 10:07:00'],
+    ['InitiateCheckout', 'FT5-f6', 'web', $va, 'facebook', 'xmas', 'video-a', '2026-01-10 10:08:00'],
+    ['PageView', 'FT5-f7', 'web', $vb, 'facebook', 'xmas', 'video-a', '2026-01-11 09:00:00'],
+    ['PageView', 'FT5-f8', 'web', $vc, '', '', '', '2026-01-11 12:00:00'],
+    ['PageView', 'FT5-f9', 'web', null, null, null, null, '2026-01-11 12:30:00'],                 /* recorded before the report: no visit */
+    ['PageView', 'FT5-f10', 'web', $vd, 'facebook', 'xmas', 'video-a', '2026-01-14 09:00:00'],    /* after the dates */
+    ['Purchase', 'FT5-f11', 'server', null, null, null, null, '2026-01-10 11:00:00'],
+] as $ev) { $ev5->bind_param('ssssssss', ...$ev); $ev5->execute(); }
+$oi5 = $db->prepare("INSERT INTO m_orders (ref,email,name,status,payment_status,total,amount_captured,amount_refunded,sales_rate,currency,paid_at,created_at,price_channel,utm_source,utm_campaign,utm_content) VALUES (?,?,'FT5 Buyer','paid',?,?,?,?,?,?,?,?,'retail',?,?,?)");
+foreach ([
+    ['UP-FA0005A1', 'ft5-o1@example.test', 'captured', 45000.0, 45000.0, 0.0, 1500.0, 'NGN', '2026-01-10 11:00:00', 'facebook', 'xmas', 'video-a'],
+    ['UP-FA0005A2', 'ft5-o2@example.test', 'partially_refunded', 60.0, 60.0, 10.0, 1.0, 'USD', '2026-01-11 11:00:00', 'facebook', 'xmas', 'video-a'],
+    ['UP-FA0005A3', 'ft5-o3@example.test', 'pending', 30.0, 0.0, 0.0, 1.0, 'USD', '2026-01-11 11:00:00', '', '', ''],
+    ['UP-FA0005A4', 'ft5-o4@example.test', 'captured', 40.0, 40.0, 0.0, 1.0, 'USD', '2026-01-12 23:00:00', 'google', 'brand', ''],
+    ['UP-FA0005A5', 'ft5-o5@example.test', 'captured', 99.0, 99.0, 0.0, 1.0, 'USD', '2026-01-13 00:00:01', 'facebook', 'xmas', 'video-a'],
+] as [$oref, $oem, $ops, $otot, $ocap, $oref2, $orate, $ocur, $oat, $ous, $ouc, $ouco]) {
+    $oi5->bind_param('sssddddssssss', $oref, $oem, $ops, $otot, $ocap, $oref2, $orate, $ocur, $oat, $oat, $ous, $ouc, $ouco);
+    if (!$oi5->execute()) af_check('13.5 fixture order '.$oref, false, $oi5->error);
+}
+$db->query("UPDATE m_orders SET fbclid='FT5FBCLID' WHERE ref='UP-FA0005A1'");
+$db->query("UPDATE m_orders SET gclid='FT5GCLID' WHERE ref='UP-FA0005A4'");
+$li5 = $db->prepare("INSERT INTO m_leads (email,source,code,utm_source,utm_medium,utm_campaign,referrer,landing,created_at,updated_at) VALUES (?,'test','',?,'',?,'','',?,?)");
+foreach ([['ft5-l1@example.test', 'facebook', 'xmas', '2026-01-11 08:00:00'], ['ft5-l2@example.test', 'Facebook', 'XMAS', '2026-01-11 08:30:00'],
+          ['ft5-l3@example.test', 'tiktok', 'winter', '2026-01-12 08:00:00'], ['ft5-l4@example.test', 'facebook', 'xmas', '2026-01-20 08:00:00']] as [$lem, $lus, $luc, $lat]) {
+    $li5->bind_param('sssss', $lem, $lus, $luc, $lat, $lat); $li5->execute();
+}
+$saved5 = attribution_save_lead_content($db, 'ft5-l1@example.test', ['content' => 'video-a']) && attribution_save_lead_content($db, 'ft5-l2@example.test', ['content' => 'Video-A'])
+    && attribution_save_lead_content($db, 'ft5-l4@example.test', ['content' => 'video-a']) && !attribution_save_lead_content($db, 'ft5-l3@example.test', ['content' => '']);
+af_check('13.5 a new lead keeps its utm_content (the ad), written apart from the other columns, and the sign-up pages call it',
+    $saved5 && (string)$db->query("SELECT utm_content FROM m_leads WHERE email='ft5-l1@example.test'")->fetch_row()[0] === 'video-a'
+    && strpos($src('m/lead.php'), 'attribution_save_lead_content($l, $email, $attr)') !== false && strpos($src('m/quiz.php'), 'attribution_save_lead_content($l, $email, $attr)') !== false
+    && strpos($src('m/save-bag.php'), 'attribution_save_lead_content($l, $email, $attr)') !== false && strpos($src('m/free.php'), 'attribution_save_lead_content($l, $email, $attr)') !== false);
+$g5 = growth_funnel($db, ['from' => '2026-01-10', 'to' => '2026-01-12']);
+$byKey5 = []; foreach ($g5['rows'] as $gr) $byKey5[strtolower($gr['source'].'|'.$gr['campaign'].'|'.$gr['content'])] = $gr;
+$fb5 = $byKey5['facebook|xmas|video-a'] ?? ['sessions' => -1, 'views' => -1, 'carts' => -1, 'checkouts' => -1, 'orders' => -1, 'revenue' => -1.0, 'leads' => -1, 'clicked' => -1, 'conversion' => null, 'per_session' => null, 'click_share' => null];
+af_check('13.5 facebook / xmas / video-a: 2 sessions (3 page views in 2 visits), 2 product views, 1 add to bag, 1 checkout',
+    $fb5['sessions'] === 2 && $fb5['views'] === 2 && $fb5['carts'] === 1 && $fb5['checkouts'] === 1, json_encode($fb5));
+af_check('13.5 its 2 paid orders, revenue in dollars after refunds (45000 NGN at 1,500 is 30, plus 60 less 10 refunded: 80), 2 leads whatever the letter case, 1 order from an ad click',
+    $fb5['orders'] === 2 && abs($fb5['revenue'] - 80.0) < 0.005 && $fb5['leads'] === 2 && $fb5['clicked'] === 1, json_encode($fb5));
+af_check('13.5 its rates: conversion 100% (2 orders in 2 sessions), 40.00 revenue per session, 50% of orders from an ad click',
+    $fb5['conversion'] !== null && abs($fb5['conversion'] - 100.0) < 0.001 && $fb5['per_session'] !== null && abs($fb5['per_session'] - 40.0) < 0.001 && $fb5['click_share'] !== null && abs($fb5['click_share'] - 50.0) < 0.001);
+$direct5 = $byKey5['direct||'] ?? null; $google5 = $byKey5['google|brand|'] ?? null; $tiktok5 = $byKey5['tiktok|winter|'] ?? null;
+af_check('13.5 a visit with no tags is direct; an order with no visit still counts, with no conversion rate; a lead alone has its own row',
+    $direct5 && $direct5['sessions'] === 1 && $direct5['orders'] === 0 && $google5 && $google5['orders'] === 1 && abs($google5['revenue'] - 40.0) < 0.005 && $google5['conversion'] === null
+    && $google5['click_share'] !== null && abs($google5['click_share'] - 100.0) < 0.001 && $tiktok5 && $tiktok5['leads'] === 1 && $tiktok5['sessions'] === 0, json_encode($g5['rows']));
+af_check('13.5 the dates hold: the unpaid order, what came after the range and events with no visit are left out; four rows, sessions counted once in the total',
+    count($g5['rows']) === 4 && $g5['total']['sessions'] === 3 && $g5['total']['orders'] === 3 && abs($g5['total']['revenue'] - 120.0) < 0.005 && $g5['total']['leads'] === 3
+    && $g5['total']['views'] === 2 && $g5['from'] === '2026-01-10' && $g5['to'] === '2026-01-12' && $g5['has_visits'] && $g5['has_clicks'], json_encode($g5['total']));
+$growthPage5 = static function (array $get) use ($root, $adminSession): string {
+    $spec = ['root' => $root, 'get' => $get, 'session' => $adminSession, 'env' => ['APP_ENV' => 'test', 'APP_URL' => (string)getenv('APP_URL'), 'APP_SECRET' => (string)getenv('APP_SECRET'),
+        'ADMIN_OPERATORS_JSON' => (string)json_encode([['id' => 'ft3-owner', 'email' => 'ft3-owner@example.test', 'password_hash' => password_hash('ft3-password', PASSWORD_BCRYPT, ['cost' => 4]), 'role' => 'admin']])]];
+    $code = <<<'PHP'
+$s = json_decode(base64_decode($argv[1]), true);
+foreach ($s['env'] as $k => $v) putenv($k.'='.$v);
+$_SERVER['REQUEST_METHOD'] = 'GET'; $_SERVER['SCRIPT_NAME'] = '/m/admin/growth.php'; $_SERVER['PHP_SELF'] = '/m/admin/growth.php'; $_SERVER['REQUEST_URI'] = '/m/admin/growth.php?'.http_build_query($s['get']);
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'upward.test'; $_GET = $s['get']; $_POST = [];
+require $s['root'].'/m/inc/lib.php';
+foreach ($s['session'] as $k => $v) $_SESSION[$k] = $v;
+chdir($s['root'].'/m/admin');
+require $s['root'].'/m/admin/growth.php';
+PHP;
+    $out = []; exec(escapeshellarg(PHP_BINARY).' -d display_errors=1 -d error_reporting=E_ALL -r '.escapeshellarg($code).' -- '.escapeshellarg(base64_encode((string)json_encode($spec))).' 2>&1', $out);
+    return implode("\n", $out);
+};
+$gp5 = $growthPage5(['from' => '2026-01-10', 'to' => '2026-01-12']);
+$fbRow5 = preg_match('~<tr><td>facebook</td><td>xmas</td><td>video-a</td>(.*?)</tr>~s', $gp5, $rm5) ? $rm5[1] : '';
+$cells5 = preg_match_all('~<td class="r">(.*?)</td>~s', $fbRow5, $cm5) ? array_map('strip_tags', $cm5[1]) : [];
+af_check('13.5 Admin > Growth numbers shows the table for the chosen dates: sessions, views, adds, checkouts, orders, revenue, leads, conversion, per session, ad click share',
+    strpos($gp5, 'id="funnel-by-source"') !== false && strpos($gp5, 'value="2026-01-10"') !== false && strpos($gp5, 'value="2026-01-12"') !== false
+    && $cells5 === ['2', '2', '1', '1', '2', '$80.00', '2', '100.0%', '$40.00', '50.0%'] && strpos($gp5, '<b>All sources</b>') !== false
+    && preg_match('/(Fatal error|Warning:|Notice:|Deprecated:|Uncaught)/', $gp5) === 0, json_encode($cells5).' '.substr((string)preg_replace('/\s+/', ' ', strip_tags($gp5)), 0, 300));
+
+/* 13.6 the events carry their visit and first touch */
+if (session_status() !== PHP_SESSION_ACTIVE) @session_start();
+$_SESSION = ['m_attr' => ['source' => 'ft5track', 'medium' => 'paid', 'campaign' => 'winter', 'content' => 'carousel-2', 'ts' => time()]];
+track_insert($db, 'PageView', 'FT5-t1', '', null, null, 'USD', ['path' => '/'], 'web');
+track_insert($db, 'ViewContent', 'FT5-t2', '', 900501, 30, 'USD', [], 'web');
+$_SESSION['upw_visit']['at'] = time() - 1900;
+track_insert($db, 'PageView', 'FT5-t3', '', null, null, 'USD', [], 'web');
+track_insert($db, 'Purchase', 'FT5-t4', '', null, 30, 'USD', [], 'server');
+$tr5 = []; $res5 = $db->query("SELECT event_id,visit_id,utm_source,utm_campaign,utm_content FROM m_events WHERE event_id IN ('FT5-t1','FT5-t2','FT5-t3','FT5-t4')");
+while ($res5 && ($x = $res5->fetch_assoc())) $tr5[$x['event_id']] = $x;
+af_check('13.6 an event the browser sends records its visit and where the visitor first came from (source, campaign, ad)', session_status() === PHP_SESSION_ACTIVE
+    && preg_match('/^[a-f0-9]{32}$/', (string)($tr5['FT5-t1']['visit_id'] ?? '')) === 1 && ($tr5['FT5-t1']['utm_source'] ?? '') === 'ft5track' && ($tr5['FT5-t1']['utm_campaign'] ?? '') === 'winter'
+    && ($tr5['FT5-t1']['utm_content'] ?? '') === 'carousel-2', json_encode($tr5));
+af_check('13.6 one visit until 30 minutes pass without an event, then a new one', ($tr5['FT5-t2']['visit_id'] ?? '') === ($tr5['FT5-t1']['visit_id'] ?? 'x')
+    && preg_match('/^[a-f0-9]{32}$/', (string)($tr5['FT5-t3']['visit_id'] ?? '')) === 1 && ($tr5['FT5-t3']['visit_id'] ?? '') !== ($tr5['FT5-t1']['visit_id'] ?? ''));
+af_check('13.6 an event the server sends has no visit, and the visit is kept in the session, never in a cookie of its own',
+    array_key_exists('FT5-t4', $tr5) && $tr5['FT5-t4']['visit_id'] === null && $tr5['FT5-t4']['utm_source'] === null && strpos($src('m/inc/track_php.php'), "setcookie('upw_visit'") === false && isset($_SESSION['upw_visit']['id']));
+$_SESSION = [];
+if ($up) {
+    $w5 = ['upw_consent' => 'accepted'];
+    af_http($port, 'GET', '/m/index.php?utm_source=ft5web&utm_campaign=launch&utm_content=reel-b', $w5, null, [], '198.51.100.52');
+    af_http($port, 'POST', '/m/track.php', $w5, ['__json' => ['name' => 'PageView', 'event_id' => 'FT5-w1', 'props' => ['path' => '/m/index.php']]], [], '198.51.100.52');
+    af_http($port, 'POST', '/m/track.php', $w5, ['__json' => ['name' => 'PageView', 'event_id' => 'FT5-w2']], ['Sec-GPC: 1'], '198.51.100.52');
+    $none5 = [];
+    af_http($port, 'GET', '/m/index.php?utm_source=ft5web&utm_campaign=launch&utm_content=reel-b', $none5, null, [], '198.51.100.52');
+    af_http($port, 'POST', '/m/track.php', $none5, ['__json' => ['name' => 'PageView', 'event_id' => 'FT5-w3']], [], '198.51.100.52');
+    $w1 = $db->query("SELECT visit_id,utm_source,utm_campaign,utm_content FROM m_events WHERE event_id='FT5-w1'")->fetch_assoc();
+    af_check('13.6 through the site: a visitor who accepted cookies and landed from an ad has the page view recorded with its visit, source, campaign and ad',
+        is_array($w1) && preg_match('/^[a-f0-9]{32}$/', (string)$w1['visit_id']) === 1 && $w1['utm_source'] === 'ft5web' && $w1['utm_campaign'] === 'launch' && $w1['utm_content'] === 'reel-b', json_encode($w1).' '.$serverErrors());
+    af_check('13.6 with Global Privacy Control, or without consent, nothing is recorded', (int)$db->query("SELECT COUNT(*) FROM m_events WHERE event_id IN ('FT5-w2','FT5-w3')")->fetch_row()[0] === 0);
+
+    /* 13.7 the free guide keeps the first touch now (it kept none before) */
+    $fg5 = [];
+    $fp5 = af_http($port, 'GET', '/m/free.php?utm_source=ft5free&utm_campaign=guide&utm_content=static-1&fbclid=FT5FBCLID1', $fg5, null, [], '198.51.100.53');
+    $fcsrf5 = preg_match('/name="csrf" value="([a-f0-9]+)"/', $fp5['body'], $cm) ? $cm[1] : '';
+    $fd5 = af_http($port, 'POST', '/m/free.php', $fg5, ['csrf' => $fcsrf5, 'email' => 'ft5-guide@example.test', 'marketing_consent' => '1'], [], '198.51.100.53');
+    $gl5 = $db->query("SELECT utm_source,utm_campaign,utm_content,fbclid FROM m_leads WHERE email='ft5-guide@example.test'")->fetch_assoc();
+    af_check('13.7 a free guide sign-up keeps its source, campaign, ad and click id, like every other sign-up',
+        $fd5['status'] === 200 && is_array($gl5) && $gl5['utm_source'] === 'ft5free' && $gl5['utm_campaign'] === 'guide' && $gl5['utm_content'] === 'static-1' && $gl5['fbclid'] === 'FT5FBCLID1', json_encode($gl5).' '.$serverErrors());
+}
+af_check('13.8 robots.txt lets the image crawler fetch the product photos the feed names (uploaded photos come through /m/img.php)',
+    preg_match('~User-agent: Googlebot-Image\s+Allow: /m/img.php~', $src('robots.txt')) === 1);
+
+foreach ($keepCountries5 as $code => $row) {
+    $st = $db->prepare('UPDATE m_countries SET sales_rate=?,commission_rate=?,enabled=? WHERE country_code=?');
+    $sr = (float)$row['sales_rate']; $cr = (float)$row['commission_rate']; $en = (int)$row['enabled']; $st->bind_param('ddis', $sr, $cr, $en, $code); $st->execute();
+}
+countries_all(false, true);
 
 /* ---------- clean up ---------- */
 $cleanup();

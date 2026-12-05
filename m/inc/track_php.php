@@ -299,13 +299,42 @@ function track_insert($l, $name, $event_id, $email, $product_id, $value, $curren
   $pj     = substr($pj, 0, 60000);
   $src    = substr((string)$source, 0, 10);
 
-  $st = mysqli_prepare($l, "insert into m_events
+  /* An event the browser sent (only ever with consent: m/track.php stops before this without it) also records its visit
+     and where that visitor first came from, for the funnel by ad source (Admin > Growth numbers). A database without
+     those columns yet (migration 070 not run) keeps the event without them. */
+  $st = false;
+  if ($src === 'web') {
+    $visit = track_visit_id();
+    $a = function_exists('attribution') ? attribution() : [];
+    $us = substr((string)($a['source'] ?? ''), 0, 120); $uc = substr((string)($a['campaign'] ?? ''), 0, 120); $uco = substr((string)($a['content'] ?? ''), 0, 120);
+    if ($visit !== '' && ($st = @mysqli_prepare($l, "insert into m_events
+        (name,event_id,email,product_id,value,currency,props_json,source,visit_id,utm_source,utm_campaign,utm_content)
+        values (?,?,?,?,?,?,?,?,?,?,?,?)"))) {
+      mysqli_stmt_bind_param($st, 'sssidsssssss', $name, $eid, $email, $pid, $val, $cur, $pj, $src, $visit, $us, $uc, $uco);
+    }
+  }
+  if (!$st) {
+    $st = mysqli_prepare($l, "insert into m_events
         (name,event_id,email,product_id,value,currency,props_json,source)
         values (?,?,?,?,?,?,?,?)");
-  if (!$st) return 0;
-  mysqli_stmt_bind_param($st, 'sssidsss', $name, $eid, $email, $pid, $val, $cur, $pj, $src);
+    if (!$st) return 0;
+    mysqli_stmt_bind_param($st, 'sssidsss', $name, $eid, $email, $pid, $val, $cur, $pj, $src);
+  }
   @mysqli_stmt_execute($st);
   return (int)mysqli_stmt_affected_rows($st) > 0 ? (int)mysqli_insert_id($l) : 0;
+}
+
+/* The visit an event belongs to: a random id kept in the session (never a cookie of its own), renewed after 30 minutes
+   without an event, the way Google Analytics counts a session. '' without a session. Called only for an event the
+   visitor consented to. */
+function track_visit_id(): string {
+  if (session_status() !== PHP_SESSION_ACTIVE) return '';
+  $now = time();
+  $v = $_SESSION['upw_visit'] ?? null;
+  if (!is_array($v) || !preg_match('/^[a-f0-9]{32}$/', (string)($v['id'] ?? '')) || $now - (int)($v['at'] ?? 0) > 1800) $v = ['id' => bin2hex(random_bytes(16))];
+  $v['at'] = $now;
+  $_SESSION['upw_visit'] = $v;
+  return (string)$v['id'];
 }
 
 /* True if an event with this id+source already exists (server-side de-dup guard,

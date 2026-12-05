@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($st) {
       mysqli_stmt_bind_param($st, 'ssssss', $email, $aSource, $aMedium, $aCampaign, $aRef, $aLanding);
       /* a new address (1 row inserted) also gets the first touch's ad click ids, as it gets the UTM columns */
-      if (@mysqli_stmt_execute($st) && mysqli_stmt_affected_rows($st) === 1) attribution_save_click_ids($l, 'm_leads', 'email', $email, $attr);
+      if (@mysqli_stmt_execute($st) && mysqli_stmt_affected_rows($st) === 1) { attribution_save_click_ids($l, 'm_leads', 'email', $email, $attr); attribution_save_lead_content($l, $email, $attr); }
     }
   }
 

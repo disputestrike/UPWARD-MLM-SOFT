@@ -57,7 +57,7 @@ $st = mysqli_prepare($l, "INSERT INTO m_leads (email,source,code,utm_source,utm_
 if (!$st) $reply(503, ['ok' => false]);
 mysqli_stmt_bind_param($st, 'ssssss', $email, $aSource, $aMedium, $aCampaign, $aRef, $aLanding);
 if (!mysqli_stmt_execute($st)) $reply(503, ['ok' => false]);
-if (mysqli_stmt_affected_rows($st) === 1) attribution_save_click_ids($l, 'm_leads', 'email', $email, $attr);
+if (mysqli_stmt_affected_rows($st) === 1) { attribution_save_click_ids($l, 'm_leads', 'email', $email, $attr); attribution_save_lead_content($l, $email, $attr); }
 if (!$had && !consent_record($email, true, 'checkout_email')) $reply(503, ['ok' => false]);
 crm_sync_contact($email, '', 'checkout', 'lead');
 $saved = snapshot_cart_if_known($email);

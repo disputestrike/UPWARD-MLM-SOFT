@@ -869,6 +869,11 @@ $oc = gap_rb_page('admin/report.php', ['type' => 'sales-country', 'from' => date
 gap_check('(a) Reports: the orders report and sales by country cover Nigeria only', str_contains($o, $rbOrderNg) && !str_contains($o, $rbOrderUs) && gap_rb_clean($oc) && str_contains($oc, '<td>NG</td>') && !str_contains($oc, '<td>US</td>'), gap_rb_snip($oc));
 $o = gap_rb_page('admin/dashboard.php', [], [], $asFin);
 gap_check('(a) Dashboard: their countries\' latest orders, the line that says so, and no company-wide email figures', gap_rb_clean($o) && str_contains($o, $rbOrderNg) && !str_contains($o, $rbOrderUs) && str_contains($o, 'in your countries. Your access covers NG only.') && !str_contains($o, 'People you can email'), gap_rb_snip($o));
+$o = gap_rb_page('admin/growth.php', [], [], $asFin);
+$oAll = gap_rb_page('admin/growth.php', [], [], $asAdmin);
+gap_check('(a) Growth numbers cover every country: the limited operator sees only a line saying so (no totals, no funnel by ad source); the admin sees the page', gap_rb_clean($o)
+    && str_contains($o, 'data-q="growth-limited"') && str_contains($o, 'Your access covers NG only.') && !str_contains($o, 'funnel-by-source') && !str_contains($o, 'Average order value') && !str_contains($o, 'LTV : CAC')
+    && gap_rb_clean($oAll) && str_contains($oAll, 'funnel-by-source') && str_contains($oAll, 'Average order value') && !str_contains($oAll, 'data-q="growth-limited"'), gap_rb_snip($o).' / '.gap_rb_snip($oAll));
 $o = gap_rb_page('admin/financial-actions.php', [], ['act' => 'request', 'order_ref' => $rbOrderUs, 'amount' => '10', 'reason' => 'Close gap scope test refund'], $asFin);
 gap_check('(a) a refund request on the US order is refused on the server ("Order not found") and nothing is recorded', str_contains($o, 'Order not found.') && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_financial_actions WHERE order_ref='{$rbOrderUs}'") === 0, gap_rb_snip($o));
 $o = gap_rb_page('admin/orders.php', ['from' => date('Y-m-d', strtotime('-2 days')), 'to' => date('Y-m-d')], [], $rbSession($rbOps['admng']));

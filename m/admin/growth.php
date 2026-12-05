@@ -10,6 +10,16 @@ require_once __DIR__.'/inc.php';
 require_once __DIR__.'/../inc/growth.php';
 require_once __DIR__.'/../inc/quiz_engine.php';
 admin_guard();
+/* Every figure here covers every country: the carried-over orders, visits, sign-ups and quiz answers record no country,
+   and the cost to win a customer is one company figure. So an operator limited to some countries (admin_country_scope()
+   in inc.php) is told so and shown none of them, as docs/ADMIN-ROLES.md says. */
+if (admin_country_limited()) {
+    admin_head('Growth numbers', 'growth');
+    admin_pagehead('Growth numbers', 'What a customer is worth, what one costs, and whether the ratio allows more ad spend.');
+    echo '<div class="adm-panel" data-q="growth-limited"><p>These numbers cover every country, so only an operator without a country limit sees them. '.esc(admin_country_scope_label()).' Your countries\' paid orders by source are on the Dashboard.</p></div>';
+    admin_foot();
+    return;
+}
 $db = db();
 $canEdit = admin_role_allows(['admin']);
 $operator = function_exists('admin_operator_id') ? (string)admin_operator_id() : '';

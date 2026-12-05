@@ -62,8 +62,10 @@ refund, applying a payment, moving an order, deciding a return or changing a Sma
 
 Some things cover every country, so a country-limited person does not do them: the weekly commission run and plan
 versions (calculate, approve, post, mature), the Plan editor (drafts, approving a plan version, and the plan settings:
-Fast Start cutover, hold days, stockist delivery fee; the page is read-only for them), referral payouts (a referral payout request records no country), and the
-company-wide email and partner-balance figures on the Dashboard. A record with no country recorded is outside every limit.
+Fast Start cutover, hold days, stockist delivery fee; the page is read-only for them), referral payouts (a referral payout request records no country),
+Growth numbers (carried-over orders, visits, sign-ups and quiz answers record no country, and the cost to win a customer is one
+company figure, so the page shows them nothing but a line saying so), and the company-wide email and partner-balance figures on
+the Dashboard. A record with no country recorded is outside every limit.
 The admin role always sees every country, even if countries are ticked for that person. Customers, Leads and Partner
 earnings are admin-only pages, so they always show every country. Leads and the CRM record no country.
 

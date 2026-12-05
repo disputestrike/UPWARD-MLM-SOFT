@@ -710,10 +710,11 @@ function tpl_replenishment($name, $what){
   return ['Time to review your Upward routine?', email_layout('A simple routine check-in.', $body, ['label'=>'Review the collection','url'=>app_url().'/m/shop.php'])];
 }
 
-function tpl_winback($name){
-  $body = '<p style="margin:0 0 14px">Hi'.($name ? ' '.esc($name) : '').'. It has been a while since your last Upward order.</p>'
-    .'<p style="margin:0 0 14px">If your needs have changed, review the current collection and product information before choosing your next step.</p>';
-  return ['A check-in from Upward', email_layout('Your routine may have changed.', $body, ['label'=>'See what is current','url'=>app_url().'/m/shop.php'])];
+/* The first win-back email: [subject, html, check_ref] (m/inc/email_tpl_leads.php). $order is journey_winback_order()
+   plus the reader's 'email'; without an order it speaks of the last order in general. */
+function tpl_winback($name, array $order = []){
+  $email = email_normalize((string)($order['email'] ?? ''));
+  return email_tpl_winback((string)$name, $email, $email !== '' ? email_contact_country($email) : '', $order);
 }
 
 function tpl_review_request($name, $what, $pid){
@@ -813,9 +814,13 @@ function queue_replenishment($email, $name, $what, $key){
 /* One win-back per last order: the key carries the ref of the person's latest paid order, so the same lapse is never
    written to twice, and a new order that lapses in turn can be. The month is the key only when no ref is known. */
 function queue_winback($email, $name, $lastOrderRef=''){
-  list($subject, $html) = tpl_winback($name);
   $ref = strtoupper(trim((string)$lastOrderRef));
-  return mail_enqueue($email, $name, 'winback', $subject, $html, 'winback-v1:'.strtolower($email).':'.($ref !== '' ? $ref : date('Ym')));
+  $db = mailer_db();
+  $order = ($db && $ref !== '') ? (journey_winback_order($db, $ref) ?? []) : [];
+  list($subject, $html, $check) = array_pad(tpl_winback($name, $order + ['email' => (string)$email]), 3, '');
+  $opts = ['step_key' => 'wb1'];
+  if ($check !== '') $opts['check_ref'] = $check;
+  return mail_enqueue($email, $name, 'winback', $subject, $html, 'winback-v1:'.strtolower($email).':'.($ref !== '' ? $ref : date('Ym')), 0, $opts);
 }
 
 /* The quiz follow-up (day 1 after the quiz): [subject, html, check_ref] (m/inc/email_tpl_leads.php). It repeats what

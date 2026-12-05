@@ -427,3 +427,124 @@ function email_tpl_sunset_ask(string $name, string $stayUrl, string $unsubscribe
     ]);
     return ['Do you still want our emails?', $html, ''];
 }
+
+/* ---------- win-back ---------- */
+
+/* "M j, Y" of a database time in the reader's zone ('' when unknown). */
+function email_lead_local_date(string $when, string $zone): string
+{
+    $moment = email_moment($when);
+    if (!$moment) return '';
+    try { return $moment->setTimezone(new DateTimeZone($zone))->format('M j, Y'); } catch (Throwable $e) { return $moment->format('M j, Y'); }
+}
+
+/* The win-back code the owner chose (Admin > Emails > Settings, winback_offer_code) as ['code', 'line', 'check'], or null
+   when none is set, promotions are off, or the code is not live. A first-order code, a personal code or a single-use
+   code is never offered here. The line says what it takes off, any minimum and the end date. */
+function email_winback_offer(string $country, string $zone): ?array
+{
+    @include_once __DIR__.'/offers.php';
+    if (!function_exists('promo_lookup') || !function_exists('promotions_enabled') || !promotions_enabled()) return null;
+    $code = strtoupper(trim((string)email_setting('winback_offer_code', '')));
+    if ($code === '') return null;
+    $promo = promo_lookup($code);
+    if (!$promo || !empty($promo['first_order_only']) || trim((string)($promo['assigned_email'] ?? '')) !== '' || !empty($promo['single_use'])) return null;
+    if ((string)($promo['kind'] ?? '') === 'freeship') $line = 'Free shipping on your next order';
+    elseif ((int)($promo['value'] ?? 0) > 0) $line = (int)$promo['value'].'% off your next order';
+    else return null;
+    $min = (float)($promo['min_subtotal'] ?? 0);
+    if ($min > 0) {
+        $countryRow = ($country !== '' && function_exists('country_get')) ? country_get($country) : null;
+        $currency = strtoupper((string)($countryRow['currency'] ?? ''));
+        $line .= ($currency === 'USD' && function_exists('money_in')) ? ' of '.money_in($min, 'USD').' or more' : '. A minimum order applies';
+    }
+    $ends = !empty($promo['ends_at']) ? email_lead_local_date((string)$promo['ends_at'], $zone) : '';
+    if ($ends !== '') $line .= ', through '.$ends;
+    return ['code' => $code, 'line' => $line, 'check' => 'promo:'.$code];
+}
+
+/* The product a win-back shows: the card view when the product from the last order is still on sale, else null. */
+function email_lead_winback_view(array $order, string $country): ?array
+{
+    $pid = (int)($order['pid'] ?? 0);
+    if ($pid <= 0 || !function_exists('product') || !product($pid)) return null;
+    $view = email_product_view($pid, $country);
+    if (trim((string)$view['name']) === '') $view['name'] = trim((string)($order['product'] ?? ''));
+    return trim((string)$view['name']) !== '' && (string)$view['url'] !== '' ? $view : null;
+}
+
+/* Win-back 1: when the last order's supply has run out (journey_winback_order() gives $order: ref, paid_at, product,
+   pid, program_only, supply_end). Names the product and when it ran out, shows it to reorder with the saving, the
+   owner's win-back code when one is set and the money-back line. */
+function email_tpl_winback(string $name, string $email, string $country, array $order, string $zone = '', ?DateTimeImmutable $now = null): array
+{
+    @include_once __DIR__.'/offers.php';
+    @include_once __DIR__.'/trust.php';
+    $zone = $zone !== '' ? $zone : email_country_zone($country);
+    $now = $now ?? email_now();
+    $first = email_first_name($name);
+    $product = trim((string)($order['product'] ?? ''));
+    $paid = (string)($order['paid_at'] ?? '');
+    $view = email_lead_winback_view($order, $country);
+    $blocks = [];
+    $paidDate = $paid !== '' ? email_lead_local_date($paid, $zone) : '';
+    $endMoment = email_moment((string)($order['supply_end'] ?? ''));
+    if ($product !== '' && $paidDate !== '') {
+        $line = 'Your last order was '.$product.' on '.$paidDate.'.';
+        if ($endMoment && $endMoment < $now) $line .= ' By our count, that supply ran out around '.email_lead_local_date((string)$order['supply_end'], $zone).'.';
+        $blocks[] = eui_p(esc($line));
+    } else {
+        $paidMoment = email_moment($paid);
+        $months = 0;
+        if ($paidMoment && $paidMoment < $now) {
+            $gap = $paidMoment->diff($now);
+            $months = $gap->y * 12 + $gap->m;
+        }
+        $blocks[] = eui_p($months >= 2 ? 'It has been '.$months.' months since your last order.' : 'It has been a while since your last order.');
+    }
+    if ($view) $blocks[] = eui_product($view);
+    $routine = function_exists('routine_statement') ? routine_statement() : '';
+    if ($routine !== '') $blocks[] = eui_p(esc($routine).'.');
+    $offer = email_winback_offer($country, $zone);
+    if ($offer) $blocks[] = eui_code($offer['code'], $offer['line']);
+    $money = function_exists('money_back_line') ? money_back_line() : '';
+    if ($money !== '') $blocks[] = eui_p('Every order is backed by our '.esc($money).'.');
+    $html = email_render([
+        'heading' => 'Ready to pick it back up?',
+        'eyebrow' => 'Welcome back',
+        'preheader' => $product !== '' ? 'Your '.$product.' likely ran out. Here is how to pick it back up.' : 'Your last order was a while ago. Here is how to pick it back up.',
+        'greeting' => $first,
+        'blocks' => $blocks,
+        'cta' => $view ? ['label' => 'Reorder '.$view['name'], 'url' => (string)$view['url']] : ['label' => 'Shop Upward', 'url' => '/m/shop.php'],
+        'cta2' => $view ? ['label' => 'Or see everything we make', 'url' => '/m/shop.php'] : null,
+        'signoff' => true,
+    ]);
+    return [$first !== '' ? 'It has been a while, '.$first : 'It has been a while', $html, $offer ? $offer['check'] : ''];
+}
+
+/* Win-back 2, 30 days after the first: the last note about their routine for now, an open door to reply, and the way
+   back to their product. */
+function email_tpl_winback2(string $name, string $email, string $country, array $order): array
+{
+    @include_once __DIR__.'/trust.php';
+    $view = email_lead_winback_view($order, $country);
+    $blocks = [
+        eui_p('This is our last note about your routine for now.'),
+        eui_p('If something did not work for you, reply and tell us. A person on our team reads every reply.'),
+        eui_p($view
+            ? 'When you are ready to start again, your '.eui_link((string)$view['name'], (string)$view['url']).' is one click away.'
+            : 'When you are ready to start again, everything we make is one click away.'),
+    ];
+    $money = function_exists('money_back_line') ? money_back_line() : '';
+    if ($money !== '') $blocks[] = eui_p('Every order is backed by our '.esc($money).'.');
+    $html = email_render([
+        'heading' => 'We are still here',
+        'preheader' => 'Our last note about your routine for now.',
+        'hero' => email_lead_hero('people-contact.jpg', 'A smiling man wearing a headset', '/m/shop.php'),
+        'greeting' => email_first_name($name),
+        'blocks' => $blocks,
+        'cta' => ['label' => 'Shop Upward', 'url' => '/m/shop.php'],
+        'signoff' => true,
+    ]);
+    return ['Still here when you need us', $html, ''];
+}

@@ -565,6 +565,16 @@ function journey_scan_winback(mysqli $db, array &$log): void
     $log[] = 'win-back: '.$enrolled.' started';
 }
 
+function journey_build_winback(array $c): ?array
+{
+    return journey_tpl_result(email_tpl_winback((string)$c['name'], (string)$c['email'], (string)$c['country'], (array)$c['context'], (string)$c['zone'], $c['due'] > email_now() ? $c['due'] : email_now()));
+}
+
+function journey_build_winback2(array $c): ?array
+{
+    return journey_tpl_result(email_tpl_winback2((string)$c['name'], (string)$c['email'], (string)$c['country'], (array)$c['context']));
+}
+
 /* ---------- signed one-click links (keep me on the list, add my birthday) ----------
    A link carries the contact's random token (m_crm_contacts.contact_token) and a signature for its purpose, never the
    email address: k=<token>&s=<hmac of purpose|token>. */

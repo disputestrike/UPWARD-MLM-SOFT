@@ -917,6 +917,30 @@ $oAdmin = gap_rb_page('admin/ranks.php', [], [], $asAdmin);
 gap_check('(b2) the Nigerian override is approved by the same operator; the admin role sees both Brand Partners', (string)gap_scalar($db, "SELECT status FROM m_rank_overrides WHERE id={$ovrNg}") === 'approved'
     && (string)gap_scalar($db, "SELECT decided_by FROM m_rank_overrides WHERE id={$ovrNg}") === $rbOps['fin'] && str_contains($oAdmin, $rbMemberNg) && str_contains($oAdmin, $rbMemberUs), gap_rb_snip($o));
 
+/* ---- (b3) the plan editor: plan versions and plan settings cover every country, so a limited operator changes nothing ---- */
+require_once __DIR__.'/../m/inc/compensation_close.php';   /* comp_plan_create_draft(), comp_rules_current() */
+[$planOk, $planVersion] = comp_plan_create_draft($db, 'gaprb-plan-'.strtolower($rb), date('Y-m-d H:i:s', strtotime('+30 days')), comp_rules_current($db), 'OP-GAPRB-OTHER');
+$planId = (int)gap_scalar($db, 'SELECT id FROM m_compensation_plan_versions WHERE plan_version='.gap_q($db, (string)$planVersion));
+$planSettings = static fn(): string => (string)json_encode([setting('comp.cutover_date', ''), setting('comp.hold_days', ''), setting('stockist.delivery_fee_points_per_bottle', '')]);
+settings_all(true); $settingsBefore = $planSettings();
+$limitedLine = 'Plan versions and plan settings cover every country. An operator without a country limit does them.';
+$o = gap_rb_page('admin/plan-editor.php', [], [], $asFin);
+gap_check('(b3) the plan editor says so for a Nigeria-limited operator and shows neither the plan form, the approve button nor the settings form', gap_rb_clean($o) && str_contains($o, $limitedLine)
+    && !str_contains($o, 'value="save_draft"') && !str_contains($o, 'name="action" value="settings"') && !str_contains($o, 'name="action" value="decide"') && str_contains($o, 'gaprb-plan-'), gap_rb_snip($o));
+$o = gap_rb_page('admin/plan-editor.php', [], ['action' => 'settings', 'cutover_date' => '2027-01-04T00:00', 'hold_days' => '77', 'delivery_fee' => '9', 'reason' => 'Close gap scope test'], $asFin);
+settings_all(true);
+gap_check('(b3) posting the plan settings is refused on the server: the cutover, hold days and delivery fee are unchanged and nothing is audited', str_contains($o, $limitedLine) && $planSettings() === $settingsBefore
+    && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_settings_audit WHERE changed_by=".gap_q($db, $rbOps['fin'])." AND setting_key IN ('comp.cutover_date','comp.hold_days','stockist.delivery_fee_points_per_bottle')") === 0, gap_rb_snip($o).' '.$planSettings());
+$o = gap_rb_page('admin/plan-editor.php', [], ['action' => 'decide', 'plan_id' => (string)$planId, 'decision' => 'approve'], $asFin);
+$oPreview = gap_rb_page('admin/plan-editor.php', [], ['action' => 'save_draft', 'plan_version' => 'gaprb-plan-x'.strtolower($rb), 'effective_from' => date('Y-m-d\TH:i', strtotime('+40 days')), 'name' => 'Gaprb plan'], $asFin);
+gap_check('(b3) approving a plan version and saving a draft are refused on the server; the draft stays a draft', $planOk && $planId > 0 && str_contains($o, $limitedLine) && str_contains($oPreview, $limitedLine)
+    && (string)gap_scalar($db, "SELECT status FROM m_compensation_plan_versions WHERE id={$planId}") === 'draft'
+    && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_compensation_plan_versions WHERE plan_version=".gap_q($db, 'gaprb-plan-x'.strtolower($rb))) === 0, gap_rb_snip($o));
+$oAdmin = gap_rb_page('admin/plan-editor.php', [], [], $asAdmin);
+gap_check('(b3) an operator without a country limit still has the plan form, the approve button and the settings form', gap_rb_clean($oAdmin) && !str_contains($oAdmin, $limitedLine)
+    && str_contains($oAdmin, 'value="save_draft"') && str_contains($oAdmin, 'name="action" value="settings"') && str_contains($oAdmin, 'name="action" value="decide"'), gap_rb_snip($oAdmin));
+gap_sql($db, "DELETE FROM m_compensation_plan_versions WHERE plan_version LIKE 'gaprb-plan-%'");
+
 /* ---- (c) teams ---- */
 $selectableAll = ['orders.php', 'warehouse.php', 'returns.php', 'order-entry.php', 'finance.php', 'switches.php', 'label.php'];
 [$okAdminTeam, $msgAdminTeam] = members_team_save($db, 0, ['name' => 'GAPRB Admins', 'role' => 'admin'], $selectableAll, $rbOps['admin']);

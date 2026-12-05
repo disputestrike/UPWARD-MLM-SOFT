@@ -12,7 +12,13 @@ if (!$canRead) { http_response_code(403); exit('Subscription access denied.'); }
 
 $msg = '';
 $error = '';
-if ($db && $_SERVER['REQUEST_METHOD'] === 'POST') {
+/* a country-limited operator sees and changes their countries' Smartships only (admin_country_scope() in inc.php) */
+$scope = admin_country_scope_sql('country_code');
+$scopeS = admin_country_scope_sql('s.country_code');
+if ($db && $_SERVER['REQUEST_METHOD'] === 'POST' && admin_country_limited() && (int)a_scalar('SELECT COUNT(*) FROM m_subscriptions WHERE id='.(int)($_POST['id'] ?? 0).' AND '.$scope, 0) !== 1) {
+  http_response_code(404);
+  $error = 'Smartship not found.';
+} elseif ($db && $_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok($_POST['csrf'] ?? '')) {
     $error = 'Your session expired. Please try again.';
   } elseif (!$canAct) {
@@ -42,14 +48,14 @@ if (!in_array($filter, ['active', 'paused', 'cancelled', 'failed', 'all'], true)
 $subs = [];
 if ($db) {
   if ($filter === 'failed') {
-    $sql = "SELECT s.* FROM m_subscriptions s WHERE s.failure_count>0 OR EXISTS (SELECT 1 FROM m_smartship_runs r WHERE r.subscription_id=s.id AND r.outcome IN ('failed','paused') AND r.created_at>DATE_SUB(NOW(),INTERVAL 30 DAY)) ORDER BY s.failure_count DESC,s.next_run_at ASC LIMIT 300";
+    $sql = "SELECT s.* FROM m_subscriptions s WHERE (s.failure_count>0 OR EXISTS (SELECT 1 FROM m_smartship_runs r WHERE r.subscription_id=s.id AND r.outcome IN ('failed','paused') AND r.created_at>DATE_SUB(NOW(),INTERVAL 30 DAY))) AND {$scopeS} ORDER BY s.failure_count DESC,s.next_run_at ASC LIMIT 300";
     $res = $db->query($sql);
   } elseif ($filter === 'all') {
-    $res = $db->query("SELECT * FROM m_subscriptions ORDER BY id DESC LIMIT 300");
+    $res = $db->query("SELECT * FROM m_subscriptions WHERE {$scope} ORDER BY id DESC LIMIT 300");
   } elseif ($filter === 'cancelled') {
-    $res = $db->query("SELECT * FROM m_subscriptions WHERE status IN ('cancelled','canceled') ORDER BY COALESCE(next_run_at, CONCAT(next_ship,' 00:00:00')) ASC,id DESC LIMIT 300");
+    $res = $db->query("SELECT * FROM m_subscriptions WHERE status IN ('cancelled','canceled') AND {$scope} ORDER BY COALESCE(next_run_at, CONCAT(next_ship,' 00:00:00')) ASC,id DESC LIMIT 300");
   } else {
-    $stmt = $db->prepare('SELECT * FROM m_subscriptions WHERE status=? ORDER BY COALESCE(next_run_at, CONCAT(next_ship," 00:00:00")) ASC,id DESC LIMIT 300');
+    $stmt = $db->prepare('SELECT * FROM m_subscriptions WHERE status=? AND '.$scope.' ORDER BY COALESCE(next_run_at, CONCAT(next_ship," 00:00:00")) ASC,id DESC LIMIT 300');
     $stmt->bind_param('s', $filter);
     $stmt->execute();
     $res = $stmt->get_result();
@@ -58,9 +64,9 @@ if ($db) {
 }
 $counts = ['all'=>0,'active'=>0,'paused'=>0,'cancelled'=>0,'failed'=>0];
 if ($db) {
-  $res = $db->query('SELECT status,COUNT(*) c FROM m_subscriptions GROUP BY status');
+  $res = $db->query('SELECT status,COUNT(*) c FROM m_subscriptions WHERE '.$scope.' GROUP BY status');
   if ($res) while ($row = $res->fetch_assoc()) { $counts[smartship_clean_status((string)$row['status'])] = (int)$row['c']; $counts['all'] += (int)$row['c']; }
-  $res = $db->query("SELECT COUNT(*) c FROM m_subscriptions WHERE failure_count>0");
+  $res = $db->query("SELECT COUNT(*) c FROM m_subscriptions WHERE failure_count>0 AND {$scope}");
   if ($res && ($row = $res->fetch_assoc())) $counts['failed'] = (int)$row['c'];
 }
 $csrf = csrf_token();
@@ -138,7 +144,7 @@ admin_pagehead('Smartship', ($counts['active'] ?? 0).' active automatic reorder 
   <table class="adm-table">
     <thead><tr><th>When</th><th>Subscription</th><th>Action</th><th>Actor</th><th>Reason</th></tr></thead>
     <tbody>
-      <?php $audit = $db ? $db->query('SELECT * FROM m_smartship_audit ORDER BY id DESC LIMIT 30') : null; if (!$audit || $audit->num_rows === 0): ?>
+      <?php $audit = $db ? $db->query('SELECT a.* FROM m_smartship_audit a WHERE EXISTS (SELECT 1 FROM m_subscriptions s WHERE s.id=a.subscription_id AND '.$scopeS.') OR '.(admin_country_limited() ? '1=0' : '1=1').' ORDER BY a.id DESC LIMIT 30') : null; if (!$audit || $audit->num_rows === 0): ?>
         <tr><td colspan="5" class="adm-empty">No audit entries yet.</td></tr>
       <?php else: while ($row = $audit->fetch_assoc()): ?>
         <tr><td><?= esc($row['created_at']) ?></td><td>#<?= (int)$row['subscription_id'] ?></td><td><?= esc(us_label($row['action'])) ?></td><td><?= esc($row['actor_type'].':'.$row['actor_id']) ?></td><td><?= esc($row['reason']) ?></td></tr>

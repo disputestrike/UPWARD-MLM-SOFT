@@ -36,6 +36,19 @@ declare(strict_types=1);
  *   (f)  the vault webhooks: a forged signature is refused, CREATED keeps the token for the buyer of that Smartship order,
  *        DELETED revokes it and the next renewal posts nothing to PayPal.
  *
+ * admin rbac (fixture prefix gaprb-): teams, country limits everywhere, the audit log. Pages are rendered in a separate
+ * PHP process as a signed-in database operator, with the real admin_guard(), routes, page lists and CSRF:
+ *   (a)  a finance operator limited to Nigeria sees the Nigerian order and not the US one in Orders (list, detail, CSV),
+ *        the invoice, a report, the dashboard and Financial actions, and cannot request a refund on the US order;
+ *   (b)  the same operator sees and approves the Nigerian Brand Partner payout and cannot see or approve the US one (the
+ *        list, the POST, the payout file); referral payouts and the weekly run are not theirs; the admin role sees all;
+ *   (c)  a team: created with its role, pages and countries, a person put on it takes them (role change ends sessions),
+ *        editing the team changes its member's access at once, the member cannot get a role or pages outside it, and
+ *        moves orders in the team's countries only;
+ *   (d)  admin-only pages (Switches, Admin users, Audit log) refuse a team member;
+ *   (e)  Admin > Audit log lists a sign-in and the team changes, filters by person, downloads a CSV, hides secrets, and
+ *        refuses anyone but the admin role.
+ *
  * Paystack and PayPal are stand-ins (tests/fixtures/checkout_gateway_stub.php in the web server and the admin pages, a
  * transport here that replays PayPal's documented replies). Nothing reaches the network.
  */
@@ -679,6 +692,213 @@ $ppCleanup();
 gap_check('(cleanup) the smartship paypal rows are gone', (int)gap_scalar($db, "SELECT COUNT(*) FROM m_payment_intents WHERE customer_snapshot LIKE '%gappp-%@example.test%'") === 0 && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_payment_authorizations WHERE email LIKE 'gappp-%@example.test'") === 0);
 $ssCleanup();
 gap_restore($db);
+
+/* ================================================== admin rbac ================================================== */
+echo "-- admin rbac\n";
+/* Render one admin page (path under m/) in its own PHP process as a signed-in operator: the real admin_guard(), role
+   routes, page lists, country limits and CSRF. PHP warnings and fatals are written into the output with a PHP-ERROR /
+   PHP-FATAL marker. */
+function gap_rb_page(string $path, array $get, array $post, array $session, bool $validCsrf = true): string
+{
+    $root = dirname(__DIR__);
+    $config = base64_encode((string)json_encode(['root' => $root, 'page' => $root.'/m/'.$path, 'script' => '/m/'.$path, 'get' => $get, 'post' => $post,
+        'session' => $session, 'csrf' => $validCsrf], JSON_UNESCAPED_SLASHES));
+    $code = <<<'PHP'
+putenv('APP_ENV=test');
+error_reporting(E_ALL);
+set_error_handler(static function (int $no, string $message, string $file, int $line): bool { echo PHP_EOL.'PHP-ERROR: '.$message.' @ '.basename($file).':'.$line.PHP_EOL; return true; });
+register_shutdown_function(static function (): void { $e = error_get_last(); if ($e && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) echo PHP_EOL.'PHP-FATAL: '.$e['message'].' @ '.basename($e['file']).':'.$e['line'].PHP_EOL; });
+$c = json_decode(base64_decode($argv[1]), true);
+$_GET = $c['get']; $_POST = $c['post']; $_REQUEST = $_GET + $_POST;
+$_SERVER['REQUEST_METHOD'] = $c['post'] ? 'POST' : 'GET';
+$_SERVER['SCRIPT_NAME'] = $c['script']; $_SERVER['PHP_SELF'] = $c['script']; $_SERVER['REQUEST_URI'] = $c['script'];
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'upward.test';
+require $c['root'].'/m/inc/auth.php';
+foreach ($c['session'] as $k => $v) $_SESSION[$k] = $v;
+if ($c['post']) $_POST['csrf'] = $c['csrf'] ? csrf_token() : 'not-the-token';
+chdir(dirname($c['page']));
+try { require $c['page']; } catch (Throwable $e) { echo PHP_EOL.'PHP-FATAL: '.get_class($e).': '.$e->getMessage().' @ '.basename($e->getFile()).':'.$e->getLine().PHP_EOL; }
+PHP;
+    $out = [];
+    exec(escapeshellarg(PHP_BINARY).' -d display_errors=0 -r '.escapeshellarg($code).' '.escapeshellarg($config).' 2>&1', $out);
+    return implode(PHP_EOL, $out);
+}
+function gap_rb_clean(string $html): bool { return $html !== '' && preg_match('/PHP-(ERROR|FATAL)|Fatal error|Warning:|Notice:|Deprecated:/', $html) !== 1; }
+function gap_rb_snip(string $html): string {
+    if (preg_match('/PHP-(ERROR|FATAL)[^\r\n]*/', $html, $m)) return $m[0];
+    $text = trim((string)preg_replace('/\s+/', ' ', strip_tags($html)));
+    return $text === '' ? '(no output)' : substr($text, 0, 300);
+}
+
+$rb = strtoupper(bin2hex(random_bytes(3)));
+$rbOrderNg = 'GAPRBNG'.$rb; $rbOrderUs = 'GAPRBUS'.$rb;
+$rbMemberNg = 'GAPRB-NG-'.$rb; $rbMemberUs = 'GAPRB-US-'.$rb;
+$rbOps = ['admin' => 'OP-GAPRB-ADM-'.$rb, 'fin' => 'OP-GAPRB-FIN-'.$rb, 'ship' => 'OP-GAPRB-SHIP-'.$rb, 'admng' => 'OP-GAPRB-ADMNG-'.$rb];
+$rbCleanup = static function () use ($db): void {
+    foreach (["DELETE FROM m_order_state_events WHERE order_ref LIKE 'GAPRB%'", "DELETE FROM m_financial_actions WHERE order_ref LIKE 'GAPRB%'", "DELETE FROM m_orders WHERE ref LIKE 'GAPRB%'",
+              "DELETE FROM m_compensation_payout_requests WHERE request_ref LIKE 'GAPRB-%'", "DELETE FROM m_member_profiles WHERE member_id LIKE 'GAPRB-%'",
+              "DELETE FROM m_payout_requests WHERE request_ref LIKE 'GAPRB-%'", "DELETE FROM m_member_audit WHERE operator_id LIKE 'OP-GAPRB-%' OR subject_id LIKE 'OP-GAPRB-%'",
+              "DELETE FROM m_member_audit WHERE subject_type='team' AND subject_id IN (SELECT id FROM (SELECT id FROM m_admin_teams WHERE name LIKE 'GAPRB %') t)",
+              "DELETE FROM m_member_audit WHERE action='signin_failed' AND detail_json LIKE '%gaprb-stranger-%'", "DELETE FROM m_settings_audit WHERE setting_key='ops.gaprb_audit_probe'",
+              "DELETE FROM m_admin_teams WHERE name LIKE 'GAPRB %'", "DELETE FROM m_admin_operators WHERE operator_id LIKE 'OP-GAPRB-%'"] as $sql) @$db->query($sql);
+};
+$rbCleanup();
+gap_env('ADMIN_OPERATORS_JSON', null);
+gap_env('PAYOUTS_ENABLED', '1');
+gap_check('(fixture) migration 075: the teams table and the team column exist', members_team_ready($db)
+    && (int)gap_scalar($db, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='m_admin_teams' AND column_name IN ('name','role','warehouse_scope','page_permissions','country_scope','status')") === 6);
+gap_check('(fixture) Nigeria and the United States are in Countries & rates', members_valid_country($db, 'NG') && members_valid_country($db, 'US'));
+
+/* operators: an admin, a finance operator limited to Nigeria, a viewer who will join a team, an admin with NG ticked */
+foreach ([['admin', 'admin', ''], ['fin', 'finance', 'NG'], ['ship', 'viewer', ''], ['admng', 'admin', 'NG']] as [$key, $role, $scope]) {
+    $id = $rbOps[$key]; $email = strtolower($id).'@example.test';
+    $st = $db->prepare("INSERT INTO m_admin_operators (operator_id,email,password_hash,role,warehouse_scope,status,mfa_secret_encrypted,session_version,invited_by,country_scope) VALUES (?,?,'set',?,'','active','',1,'test-close-gap',?)");
+    $st->bind_param('ssss', $id, $email, $role, $scope); $st->execute();
+}
+$rbSession = static function (string $operatorId) use ($db): array {
+    members_operator_row($db, $operatorId, true);
+    $r = $db->query('SELECT operator_id,email,role,session_version FROM m_admin_operators WHERE operator_id='.gap_q($db, $operatorId))->fetch_assoc();
+    return ['m_admin' => 1, 'm_admin_last_seen' => time(), 'm_admin_authenticated_at' => time(), 'm_admin_operator_id' => $r['operator_id'], 'm_admin_role' => $r['role'],
+        'm_admin_email' => $r['email'], 'm_admin_session_version' => (int)$r['session_version']];
+};
+$asAdmin = $rbSession($rbOps['admin']);
+$asFin = $rbSession($rbOps['fin']);
+
+/* two paid orders, one Nigerian and one American; two Brand Partners and a payout request each */
+foreach ([[$rbOrderNg, 'NG', 'NGN', 45000], [$rbOrderUs, 'US', 'USD', 60]] as [$ref, $cc, $cur, $amt]) {
+    gap_sql($db, 'INSERT INTO m_orders (ref,email,name,status,payment_status,subtotal,total,currency,amount_expected,amount_captured,country_code,sales_rate,commission_rate,paid_at,created_at,payment_provider)
+        VALUES ('.gap_q($db, $ref).','.gap_q($db, 'gaprb-'.strtolower($cc).'-'.$rb.'@example.test').",'Gaprb Buyer','paid','captured',{$amt},{$amt},".gap_q($db, $cur).",{$amt},{$amt},".gap_q($db, $cc).",1,1,NOW(),NOW(),'paystack')");
+}
+foreach ([[$rbMemberNg, 'NG'], [$rbMemberUs, 'US']] as [$member, $cc]) {
+    gap_sql($db, 'INSERT INTO m_member_profiles (member_id,country_code) VALUES ('.gap_q($db, $member).','.gap_q($db, $cc).')');
+    gap_sql($db, "INSERT INTO m_compensation_payout_requests (request_ref,participant_id,amount,currency,status,requested_by,country_code,local_amount,local_currency) VALUES ("
+        .gap_q($db, 'GAPRB-PAY-'.$cc.'-'.$rb).','.gap_q($db, $member).",10,'USD','requested',".gap_q($db, $member).','.gap_q($db, $cc).",10,'USD')");
+}
+$payNg = (int)gap_scalar($db, "SELECT id FROM m_compensation_payout_requests WHERE request_ref='GAPRB-PAY-NG-{$rb}'");
+$payUs = (int)gap_scalar($db, "SELECT id FROM m_compensation_payout_requests WHERE request_ref='GAPRB-PAY-US-{$rb}'");
+
+/* ---- (a) orders, invoice, report, dashboard, refunds ---- */
+$o = gap_rb_page('admin/orders.php', ['from' => date('Y-m-d', strtotime('-2 days')), 'to' => date('Y-m-d')], [], $asFin);
+gap_check('(a) Orders list for the Nigeria-limited finance operator: the Nigerian order, not the US one, and the sidebar says so', gap_rb_clean($o) && str_contains($o, $rbOrderNg) && !str_contains($o, $rbOrderUs) && str_contains($o, 'Your access covers NG only.'), gap_rb_snip($o));
+$o = gap_rb_page('admin/orders.php', ['id' => $rbOrderUs], [], $asFin);
+$oNg = gap_rb_page('admin/orders.php', ['id' => $rbOrderNg], [], $asFin);
+gap_check('(a) order page: the US order answers "Order not found", the Nigerian one opens', gap_rb_clean($o) && str_contains($o, 'Order not found') && !str_contains($o, 'gaprb-us-') && str_contains($oNg, 'Order '.$rbOrderNg), gap_rb_snip($o));
+$o = gap_rb_page('admin/orders.php', ['export' => 'csv', 'from' => date('Y-m-d', strtotime('-2 days')), 'to' => date('Y-m-d')], [], $asFin);
+gap_check('(a) Orders CSV carries the Nigerian order only', str_contains($o, $rbOrderNg) && !str_contains($o, $rbOrderUs) && str_starts_with(trim($o), 'ref,created_at'), gap_rb_snip($o));
+$o = gap_rb_page('invoice.php', ['ref' => $rbOrderUs], [], $asFin);
+$oNg = gap_rb_page('invoice.php', ['ref' => $rbOrderNg], [], $asFin);
+gap_check('(a) the US invoice does not open for them; the Nigerian one does', trim($o) === 'Not found.' && !str_contains($oNg, 'Not found.') && str_contains($oNg, $rbOrderNg), gap_rb_snip($o).' / '.gap_rb_snip($oNg));
+$o = gap_rb_page('admin/report.php', ['type' => 'orders', 'from' => date('Y-m-d', strtotime('-2 days')), 'to' => date('Y-m-d'), 'csv' => '1'], [], $asFin);
+$oc = gap_rb_page('admin/report.php', ['type' => 'sales-country', 'from' => date('Y-m-d', strtotime('-2 days')), 'to' => date('Y-m-d')], [], $asFin);
+gap_check('(a) Reports: the orders report and sales by country cover Nigeria only', str_contains($o, $rbOrderNg) && !str_contains($o, $rbOrderUs) && gap_rb_clean($oc) && str_contains($oc, '<td>NG</td>') && !str_contains($oc, '<td>US</td>'), gap_rb_snip($oc));
+$o = gap_rb_page('admin/dashboard.php', [], [], $asFin);
+gap_check('(a) Dashboard: their countries\' latest orders, the line that says so, and no company-wide email figures', gap_rb_clean($o) && str_contains($o, $rbOrderNg) && !str_contains($o, $rbOrderUs) && str_contains($o, 'in your countries. Your access covers NG only.') && !str_contains($o, 'People you can email'), gap_rb_snip($o));
+$o = gap_rb_page('admin/financial-actions.php', [], ['act' => 'request', 'order_ref' => $rbOrderUs, 'amount' => '10', 'reason' => 'Close gap scope test refund'], $asFin);
+gap_check('(a) a refund request on the US order is refused on the server ("Order not found") and nothing is recorded', str_contains($o, 'Order not found.') && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_financial_actions WHERE order_ref='{$rbOrderUs}'") === 0, gap_rb_snip($o));
+$o = gap_rb_page('admin/orders.php', ['from' => date('Y-m-d', strtotime('-2 days')), 'to' => date('Y-m-d')], [], $rbSession($rbOps['admng']));
+gap_check('(a) the admin role sees every country, even with Nigeria ticked for that person', gap_rb_clean($o) && str_contains($o, $rbOrderNg) && str_contains($o, $rbOrderUs) && !str_contains($o, 'Your access covers'), gap_rb_snip($o));
+
+/* ---- (b) Brand Partner payouts ---- */
+$o = gap_rb_page('admin/compensation.php', [], [], $asFin);
+gap_check('(b) Compensation lists the Nigerian payout request and not the US one; the weekly run is not theirs', gap_rb_clean($o) && str_contains($o, 'GAPRB-PAY-NG-'.$rb) && !str_contains($o, 'GAPRB-PAY-US-'.$rb) && str_contains($o, 'The weekly run and plan versions are done by an operator without a country limit.'), gap_rb_snip($o));
+$o = gap_rb_page('admin/compensation.php', [], ['action' => 'approve_payout', 'payout_id' => (string)$payUs, 'note' => 'scope test'], $asFin);
+gap_check('(b) approving the US payout is refused on the server ("Payout not found") and it stays requested', str_contains($o, 'Payout not found.') && (string)gap_scalar($db, "SELECT status FROM m_compensation_payout_requests WHERE id={$payUs}") === 'requested', gap_rb_snip($o));
+$o = gap_rb_page('admin/compensation.php', [], ['action' => 'approve_payout', 'payout_id' => (string)$payNg, 'note' => 'scope test'], $asFin);
+gap_check('(b) the Nigerian payout is approved by the same operator', (string)gap_scalar($db, "SELECT status FROM m_compensation_payout_requests WHERE id={$payNg}") === 'approved' && (string)gap_scalar($db, "SELECT approved_by FROM m_compensation_payout_requests WHERE id={$payNg}") === $rbOps['fin'], gap_rb_snip($o));
+$o = gap_rb_page('admin/compensation.php', [], ['action' => 'calculate', 'week' => '2026-11-23 06:00:00|2026-11-30 06:00:00'], $asFin);
+gap_check('(b) the weekly run is refused for a country-limited operator', str_contains($o, 'The weekly run and plan versions cover every country.'), gap_rb_snip($o));
+gap_sql($db, "UPDATE m_compensation_payout_requests SET status='approved',approved_by='OP-GAPRB-OTHER',approved_at=NOW() WHERE id={$payUs}");
+$o = gap_rb_page('admin/compensation.php', [], ['action' => 'export_payouts'], $asFin);
+$batchNg = (string)gap_scalar($db, "SELECT batch_ref FROM m_compensation_payout_requests WHERE id={$payNg}");
+gap_check('(b) the payout file they create holds the Nigerian payout only; the US one stays out of it', $batchNg !== '' && (string)gap_scalar($db, "SELECT batch_ref FROM m_compensation_payout_requests WHERE id={$payUs}") === '', gap_rb_snip($o));
+$oAdmin = gap_rb_page('admin/compensation.php', ['download_batch' => $batchNg, 'format' => 'csv'], [], $asAdmin);
+$o = gap_rb_page('admin/payouts.php', [], ['decision' => 'approve', 'id' => '1', 'note' => 'x'], $asFin);
+gap_check('(b) the payout file downloads for the admin; referral payouts (no country) are not decided by a limited operator', str_contains($oAdmin, 'GAPRB-PAY-NG-'.$rb) && str_contains($o, 'Payout not found.') && str_contains($o, 'Referral payout requests record no country'), gap_rb_snip($o));
+$oAdmin = gap_rb_page('admin/compensation.php', [], [], $asAdmin);
+gap_check('(b) the admin role sees both payout requests', gap_rb_clean($oAdmin) && str_contains($oAdmin, 'GAPRB-PAY-NG-'.$rb) && str_contains($oAdmin, 'GAPRB-PAY-US-'.$rb), gap_rb_snip($oAdmin));
+
+/* ---- (c) teams ---- */
+$selectableAll = ['orders.php', 'warehouse.php', 'returns.php', 'order-entry.php', 'finance.php', 'switches.php', 'label.php'];
+[$okAdminTeam, $msgAdminTeam] = members_team_save($db, 0, ['name' => 'GAPRB Admins', 'role' => 'admin'], $selectableAll, $rbOps['admin']);
+[$okTeam, $msgTeam, $teamId] = members_team_save($db, 0, ['name' => 'GAPRB Shipping - Nigeria', 'role' => 'fulfilment', 'pages' => ['orders.php', 'warehouse.php', 'finance.php', 'switches.php'], 'countries' => ['NG']], $selectableAll, $rbOps['admin']);
+$team = members_team_get($db, (int)$teamId);
+gap_check('(c) a team cannot carry the admin role; a fulfilment team keeps only pages its role allows (finance and Switches dropped)', !$okAdminTeam && $okTeam && $team
+    && members_operator_pages(['page_permissions' => (string)$team['page_permissions']]) === ['orders.php', 'warehouse.php'] && (string)$team['country_scope'] === 'NG', $msgAdminTeam.' / '.$msgTeam);
+$svBefore = (int)gap_scalar($db, 'SELECT session_version FROM m_admin_operators WHERE operator_id='.gap_q($db, $rbOps['ship']));
+$o = gap_rb_page('admin/admin-users.php', [], ['act' => 'team_assign', 'operator_id' => $rbOps['ship'], 'team_id' => (string)$teamId], $asAdmin);
+$shipRow = members_operator_row($db, $rbOps['ship'], true);
+gap_check('(c) put on the team in Admin users, the person takes its role, pages and countries, and their sessions end (new role)', (int)($shipRow['team_id'] ?? 0) === (int)$teamId && $shipRow['role'] === 'fulfilment'
+    && members_operator_pages($shipRow) === ['orders.php', 'warehouse.php'] && $shipRow['country_scope'] === 'NG' && (int)$shipRow['session_version'] === $svBefore + 1, gap_rb_snip($o));
+gap_check('(c) the team and the assignment are in the audit trail', (int)gap_scalar($db, "SELECT COUNT(*) FROM m_member_audit WHERE subject_type='team' AND subject_id='".(int)$teamId."' AND action='team_created'") === 1
+    && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_member_audit WHERE subject_type='operator' AND subject_id=".gap_q($db, $rbOps['ship'])." AND action='team_assigned'") === 1);
+$asShip = $rbSession($rbOps['ship']);
+$o = gap_rb_page('admin/admin-users.php', ['access' => $rbOps['ship']], [], $asAdmin);
+gap_check('(c) Admin users shows the team, its members and that the person\'s access comes from it', gap_rb_clean($o) && str_contains($o, 'GAPRB Shipping - Nigeria') && str_contains($o, 'Team: GAPRB Shipping - Nigeria') && str_contains($o, 'so their role, pages and countries come from the team'), gap_rb_snip($o));
+gap_check('(c) on a team, the person\'s own role and access cannot be set', members_operator_set_role($db, $rbOps['ship'], 'finance', '', $rbOps['admin'])[0] === false
+    && members_operator_access_save($db, $rbOps['ship'], ['returns.php'], ['US'], $selectableAll, $rbOps['admin'])[0] === false);
+$o = gap_rb_page('admin/orders.php', ['from' => date('Y-m-d', strtotime('-2 days')), 'to' => date('Y-m-d')], [], $asShip);
+$oRet = gap_rb_page('admin/returns.php', [], [], $asShip);
+gap_check('(c) the team member sees Nigerian orders only, and Returns (a fulfilment page not on the team\'s list) is refused', gap_rb_clean($o) && str_contains($o, $rbOrderNg) && !str_contains($o, $rbOrderUs) && str_contains($oRet, 'does not permit this admin route'), gap_rb_snip($o).' / '.gap_rb_snip($oRet));
+$ngId = (int)gap_scalar($db, "SELECT id FROM m_orders WHERE ref='{$rbOrderNg}'"); $usId = (int)gap_scalar($db, "SELECT id FROM m_orders WHERE ref='{$rbOrderUs}'");
+$o = gap_rb_page('admin/orders.php', ['id' => $rbOrderUs], ['act' => 'status', 'oid' => (string)$usId, 'status' => 'processing', 'carrier' => '', 'tracking_number' => ''], $asShip);
+$oNg = gap_rb_page('admin/orders.php', ['id' => $rbOrderNg], ['act' => 'status', 'oid' => (string)$ngId, 'status' => 'processing', 'carrier' => '', 'tracking_number' => ''], $asShip);
+gap_check('(c) the team member cannot move the US order (server refuses, still paid) and moves the Nigerian one', (string)gap_scalar($db, "SELECT status FROM m_orders WHERE id={$usId}") === 'paid'
+    && (string)gap_scalar($db, "SELECT status FROM m_orders WHERE id={$ngId}") === 'processing', gap_rb_snip($o).' / '.gap_rb_snip($oNg));
+$svMember = (int)gap_scalar($db, 'SELECT session_version FROM m_admin_operators WHERE operator_id='.gap_q($db, $rbOps['ship']));
+$o = gap_rb_page('admin/admin-users.php', [], ['act' => 'team_save', 'team_id' => (string)$teamId, 'name' => 'GAPRB Shipping - United States', 'role' => 'fulfilment', 'warehouse_scope' => '', 'pages' => ['orders.php', 'returns.php'], 'countries' => ['US']], $asAdmin);
+$shipRow = members_operator_row($db, $rbOps['ship'], true);
+gap_check('(c) editing the team in Admin users changes its member at once: pages and countries follow, and the same role keeps their session', $shipRow['country_scope'] === 'US' && members_operator_pages($shipRow) === ['orders.php', 'returns.php']
+    && (int)$shipRow['session_version'] === $svMember && str_contains($o, '1 person on it now has its access.')
+    && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_member_audit WHERE subject_type='operator' AND subject_id=".gap_q($db, $rbOps['ship'])." AND action='team_access_applied'") === 1, gap_rb_snip($o));
+$asShip = $rbSession($rbOps['ship']);
+$o = gap_rb_page('admin/orders.php', ['from' => date('Y-m-d', strtotime('-2 days')), 'to' => date('Y-m-d')], [], $asShip);
+$oRet = gap_rb_page('admin/returns.php', [], [], $asShip);
+gap_check('(c) after the edit the member sees the US order and not the Nigerian one, and Returns opens', gap_rb_clean($o) && str_contains($o, $rbOrderUs) && !str_contains($o, $rbOrderNg) && gap_rb_clean($oRet) && str_contains($oRet, 'Returns and RMA'), gap_rb_snip($o).' / '.gap_rb_snip($oRet));
+[$okRoleTeam] = members_team_save($db, (int)$teamId, ['name' => 'GAPRB Shipping - United States', 'role' => 'support', 'pages' => ['orders.php'], 'countries' => ['US']], $selectableAll, $rbOps['admin']);
+gap_check('(c) a new team role reaches its member and ends their sessions', $okRoleTeam && members_operator_row($db, $rbOps['ship'], true)['role'] === 'support' && (int)members_operator_row($db, $rbOps['ship'], true)['session_version'] === $svMember + 1);
+$asShip = $rbSession($rbOps['ship']);
+
+/* ---- (d) admin-only pages refuse a team member ---- */
+$refused = [];
+foreach (['admin/switches.php', 'admin/admin-users.php', 'admin/audit.php', 'admin/site-settings.php'] as $page) {
+    $o = gap_rb_page($page, [], [], $asShip);
+    if (!(str_contains($o, 'does not permit this admin route') || str_contains($o, 'Admin role required'))) $refused[] = $page.': '.gap_rb_snip($o);
+}
+gap_check('(d) Switches, Admin users, Audit log and Site settings refuse a team member', $refused === [], implode(' | ', $refused));
+
+/* ---- (e) the audit log ---- */
+admin_signin_audit('signin', $rbOps['admin'], ['email' => strtolower($rbOps['admin']).'@example.test', 'with' => 'password and authenticator code']);
+admin_signin_audit('signin_failed', 'unknown', ['email' => 'gaprb-stranger-'.strtolower($rb).'@example.test', 'why' => 'wrong password or code']);
+gap_setting($db, 'ops.gaprb_audit_probe', 'on');
+$o = gap_rb_page('admin/audit.php', ['person' => strtolower($rbOps['admin']).'@example.test'], [], $asAdmin);
+gap_check('(e) the audit log lists the admin\'s sign-in, filtered by that person', gap_rb_clean($o) && str_contains($o, 'Signed in') && str_contains($o, strtolower($rbOps['admin']).'@example.test') && str_contains($o, 'password and authenticator code'), gap_rb_snip($o));
+$o = gap_rb_page('admin/audit.php', ['action' => 'signin_failed'], [], $asAdmin);
+gap_check('(e) a refused sign-in shows with its email and reason', gap_rb_clean($o) && str_contains($o, 'gaprb-stranger-'.strtolower($rb).'@example.test') && str_contains($o, 'Sign-in refused'), gap_rb_snip($o));
+$o = gap_rb_page('admin/audit.php', ['area' => 'access', 'person' => $rbOps['ship']], [], $asAdmin);
+$rowsHtml = gap_between($o, '<tbody>', '</tbody>');
+gap_check('(e) team changes and assignments are listed under Admin users and teams', gap_rb_clean($o) && str_contains($rowsHtml, 'team assigned') && str_contains($rowsHtml, 'team access applied') && str_contains($rowsHtml, 'GAPRB Shipping'), gap_rb_snip($o));
+$o = gap_rb_page('admin/audit.php', ['area' => 'access', 'action' => 'team_created'], [], $asAdmin);
+gap_check('(e) a team being created is listed with its name', gap_rb_clean($o) && str_contains(gap_between($o, '<tbody>', '</tbody>'), 'GAPRB Shipping - Nigeria'), gap_rb_snip($o));
+$o = gap_rb_page('admin/audit.php', ['area' => 'settings'], [], $asAdmin);
+$rowsHtml = gap_between($o, '<tbody>', '</tbody>');
+gap_check('(e) setting changes are listed with the old and new value', gap_rb_clean($o) && str_contains($rowsHtml, 'ops.gaprb_audit_probe') && str_contains($rowsHtml, 'Setting changed') && str_contains($rowsHtml, 'from unset to'), gap_rb_snip($o));
+$csv = gap_rb_page('admin/audit.php', ['csv' => '1', 'area' => 'signin'], [], $asAdmin);
+gap_check('(e) the CSV carries the sign-ins', str_starts_with(trim($csv), 'when,who,area,action,subject,detail,reason') && str_contains($csv, ',signin,') && str_contains($csv, strtolower($rbOps['admin']).'@example.test'), substr($csv, 0, 200));
+$all = gap_rb_page('admin/audit.php', ['csv' => '1'], [], $asAdmin);
+gap_check('(e) no password hash or authenticator secret in the audit log', !str_contains($all, 'password_hash') && !str_contains($all, 'mfa_secret') && !preg_match('/\$2y\$/', $all));
+gap_sql($db, 'INSERT INTO m_member_audit (subject_type,subject_id,action,detail_json,reason,operator_id) VALUES (\'operator\','.gap_q($db, $rbOps['ship']).",'gaprb_probe',"
+    .gap_q($db, (string)json_encode(['password' => 'hunter2-gaprb', 'api_key' => 'sk-gaprb-probe', 'tax_id' => '123-45-gaprb', 'reset' => ['token' => 'tok-gaprb'], 'note' => 'kept-gaprb'])).",'probe',".gap_q($db, $rbOps['admin']).')');
+$probe = gap_rb_page('admin/audit.php', ['csv' => '1', 'action' => 'gaprb_probe'], [], $asAdmin);
+gap_check('(e) values named like a password, key, tax ID or token are shown as [hidden]; ordinary values stay', str_contains($probe, 'kept-gaprb') && str_contains($probe, '[hidden]')
+    && !str_contains($probe, 'hunter2-gaprb') && !str_contains($probe, 'sk-gaprb-probe') && !str_contains($probe, '123-45-gaprb') && !str_contains($probe, 'tok-gaprb'), substr($probe, 0, 300));
+$o = gap_rb_page('admin/audit.php', [], [], $asFin);
+gap_check('(e) the audit log refuses a finance operator', str_contains($o, 'does not permit this admin route') || str_contains($o, 'Admin role required'), gap_rb_snip($o));
+
+/* ---- clean up ---- */
+$rbCleanup();
+gap_restore($db);
+gap_check('(cleanup) the admin rbac rows are gone', (int)gap_scalar($db, "SELECT COUNT(*) FROM m_admin_operators WHERE operator_id LIKE 'OP-GAPRB-%'") === 0 && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_orders WHERE ref LIKE 'GAPRB%'") === 0
+    && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_admin_teams WHERE name LIKE 'GAPRB %'") === 0);
 
 echo $failures === 0 ? "\nCLOSE GAP INTEGRATION PASS\n" : "\n{$failures} CLOSE GAP INTEGRATION FAILURE(S)\n";
 exit($failures === 0 ? 0 : 1);

@@ -31,6 +31,18 @@ function reports_scalar(mysqli $db, string $sql, string $types = '', array $para
     return (int)reset($row);
 }
 
+/* Inside the admin, the signed-in operator's country limit as SQL (admin_country_scope_sql() in m/admin/inc.php): every
+   report, the Orders list and its CSV, and the dashboard money line cover the operator's countries only. '1=1' with no
+   limit and outside the admin. */
+function reports_scope_sql(string $column): string
+{
+    return function_exists('admin_country_scope_sql') ? admin_country_scope_sql($column) : '1=1';
+}
+function reports_member_scope_sql(string $memberIdColumn): string
+{
+    return function_exists('admin_member_scope_sql') ? admin_member_scope_sql($memberIdColumn) : '1=1';
+}
+
 function reports_catalog(): array
 {
     return [
@@ -86,7 +98,8 @@ function report_columns(string $type): array
 function report_rows(mysqli $db, string $type, array $filters = []): array
 {
     [$fromTs, $toTs] = reports_date_range($filters);
-    $paid = "o.amount_captured>0 AND o.payment_status IN ('captured','partially_refunded','refunded')";
+    /* a country-limited operator's reports cover their countries only (reports_scope_sql) */
+    $paid = "o.amount_captured>0 AND o.payment_status IN ('captured','partially_refunded','refunded') AND ".reports_scope_sql('o.country_code');
     return match ($type) {
         'sales-day' => reports_rows($db, "SELECT DATE(COALESCE(o.paid_at,o.created_at)) day,COUNT(*) orders,o.currency,COALESCE(SUM(o.total),0) gross_total,COALESCE(SUM(o.total/NULLIF(o.sales_rate,0)),0) usd_total FROM m_orders o WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY day,o.currency ORDER BY day", 'ss', [$fromTs, $toTs]),
         'sales-month' => reports_rows($db, "SELECT DATE_FORMAT(COALESCE(o.paid_at,o.created_at),'%Y-%m') month,COUNT(*) orders,o.currency,COALESCE(SUM(o.total),0) gross_total,COALESCE(SUM(o.total/NULLIF(o.sales_rate,0)),0) usd_total FROM m_orders o WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY month,o.currency ORDER BY month", 'ss', [$fromTs, $toTs]),
@@ -95,11 +108,11 @@ function report_rows(mysqli $db, string $type, array $filters = []): array
         'sales-channel' => reports_rows($db, "SELECT o.price_channel,o.currency,COUNT(*) orders,COALESCE(SUM(o.total),0) gross_total,COALESCE(SUM(o.total/NULLIF(o.sales_rate,0)),0) usd_total FROM m_orders o WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY o.price_channel,o.currency ORDER BY gross_total DESC", 'ss', [$fromTs, $toTs]),
         'orders' => reports_orders_query($db, $filters)['rows'],
         'partner-sales' => reports_rows($db, "SELECT o.user_id member_id,COALESCE(NULLIF(p.display_name,''),o.user_id) display_name,COUNT(*) orders,o.currency,COALESCE(SUM(o.total),0) gross_total,COALESCE(SUM(o.total/NULLIF(o.sales_rate,0)),0) usd_total,COALESCE(SUM(o.commissionable_bv),0) bv FROM m_orders o JOIN m_people p ON p.legacy_distributor_id=o.user_id AND p.account_kind='distributor' WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY o.user_id,display_name,o.currency ORDER BY gross_total DESC", 'ss', [$fromTs, $toTs]),
-        'team-volume' => reports_rows($db, "SELECT participant_id,volume_type,leg,COUNT(*) events,COALESCE(SUM(bv),0) bv FROM m_volume_events WHERE occurred_at>=? AND occurred_at<? AND status='captured' GROUP BY participant_id,volume_type,leg ORDER BY bv DESC", 'ss', [$fromTs, $toTs]),
-        'joining' => reports_rows($db, "SELECT legacy_distributor_id member_id,display_name,canonical_email email,'' country,status,created_at FROM m_people WHERE account_kind='distributor' AND created_at>=? AND created_at<? ORDER BY created_at DESC", 'ss', [$fromTs, $toTs]),
-        'commission-stream' => reports_rows($db, "SELECT a.period_ref,p.starts_at week_start,p.ends_at week_end,a.bonus_type,COUNT(*) awards,COALESCE(SUM(a.gross_amount-a.reversed_amount),0) points FROM m_compensation_awards a JOIN m_compensation_periods p ON p.period_ref=a.period_ref WHERE p.starts_at>=? AND p.starts_at<? GROUP BY a.period_ref,p.starts_at,p.ends_at,a.bonus_type ORDER BY p.starts_at DESC,a.bonus_type", 'ss', [$fromTs, $toTs]),
-        'payouts' => reports_rows($db, "SELECT request_ref,participant_id,amount,currency,status,requested_at,approved_at,paid_at FROM m_compensation_payout_requests WHERE requested_at>=? AND requested_at<? ORDER BY requested_at DESC", 'ss', [$fromTs, $toTs]),
-        'refunds' => reports_rows($db, "SELECT o.ref,o.created_at,o.payment_status,o.currency,o.amount_refunded,COALESCE(SUM(a.amount),0) adjustment_total,COUNT(a.id) adjustments FROM m_orders o LEFT JOIN m_payment_adjustments a ON a.order_ref=o.ref AND a.kind LIKE '%refund%' WHERE (o.amount_refunded>0 OR o.payment_status IN ('refunded','partially_refunded')) AND o.created_at>=? AND o.created_at<? GROUP BY o.id,o.ref,o.created_at,o.payment_status,o.currency,o.amount_refunded ORDER BY o.created_at DESC", 'ss', [$fromTs, $toTs]),
+        'team-volume' => reports_rows($db, "SELECT participant_id,volume_type,leg,COUNT(*) events,COALESCE(SUM(bv),0) bv FROM m_volume_events WHERE occurred_at>=? AND occurred_at<? AND status='captured' AND ".reports_member_scope_sql('participant_id')." GROUP BY participant_id,volume_type,leg ORDER BY bv DESC", 'ss', [$fromTs, $toTs]),
+        'joining' => reports_rows($db, "SELECT legacy_distributor_id member_id,display_name,canonical_email email,'' country,status,created_at FROM m_people WHERE account_kind='distributor' AND created_at>=? AND created_at<? AND ".reports_member_scope_sql('legacy_distributor_id')." ORDER BY created_at DESC", 'ss', [$fromTs, $toTs]),
+        'commission-stream' => reports_rows($db, "SELECT a.period_ref,p.starts_at week_start,p.ends_at week_end,a.bonus_type,COUNT(*) awards,COALESCE(SUM(a.gross_amount-a.reversed_amount),0) points FROM m_compensation_awards a JOIN m_compensation_periods p ON p.period_ref=a.period_ref WHERE p.starts_at>=? AND p.starts_at<? AND ".reports_member_scope_sql('a.participant_id')." GROUP BY a.period_ref,p.starts_at,p.ends_at,a.bonus_type ORDER BY p.starts_at DESC,a.bonus_type", 'ss', [$fromTs, $toTs]),
+        'payouts' => reports_rows($db, "SELECT request_ref,participant_id,amount,currency,status,requested_at,approved_at,paid_at FROM m_compensation_payout_requests WHERE requested_at>=? AND requested_at<? AND ".(function_exists('admin_payout_scope_sql') ? admin_payout_scope_sql('country_code', 'participant_id') : '1=1')." ORDER BY requested_at DESC", 'ss', [$fromTs, $toTs]),
+        'refunds' => reports_rows($db, "SELECT o.ref,o.created_at,o.payment_status,o.currency,o.amount_refunded,COALESCE(SUM(a.amount),0) adjustment_total,COUNT(a.id) adjustments FROM m_orders o LEFT JOIN m_payment_adjustments a ON a.order_ref=o.ref AND a.kind LIKE '%refund%' WHERE (o.amount_refunded>0 OR o.payment_status IN ('refunded','partially_refunded')) AND o.created_at>=? AND o.created_at<? AND ".reports_scope_sql('o.country_code')." GROUP BY o.id,o.ref,o.created_at,o.payment_status,o.currency,o.amount_refunded ORDER BY o.created_at DESC", 'ss', [$fromTs, $toTs]),
         'vat' => reports_rows($db, "SELECT o.country_code,o.currency,COUNT(*) orders,COALESCE(SUM(o.tax),0) tax_total,COALESCE(SUM(o.total),0) gross_total FROM m_orders o WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY o.country_code,o.currency ORDER BY tax_total DESC", 'ss', [$fromTs, $toTs]),
         'stock-movements' => reports_rows($db, "SELECT m.created_at,m.product_id,p.product_name,m.delta,m.qty_after,m.reason,m.reference,m.supplier,m.batch,m.expiry,m.operator FROM m_stock_movements m LEFT JOIN eshop_products p ON p.product_id=m.product_id WHERE m.created_at>=? AND m.created_at<? ORDER BY m.id DESC", 'ss', [$fromTs, $toTs]),
         'low-stock' => reports_low_stock($db),
@@ -161,7 +174,7 @@ function reports_low_stock(mysqli $db): array
    was still shown; go-live audit 2026-11-12, #41). net_usd = captured_usd - refunded_usd. */
 function reports_revenue_summary(mysqli $db): array
 {
-    $paid = "amount_captured>0 AND payment_status IN ('captured','partially_refunded','refunded')";
+    $paid = "amount_captured>0 AND payment_status IN ('captured','partially_refunded','refunded') AND ".reports_scope_sql('country_code');
     $row = reports_rows($db, "SELECT COUNT(*) orders,COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) captured,
         COALESCE(SUM(amount_refunded/NULLIF(sales_rate,0)),0) refunded FROM m_orders WHERE {$paid}")[0] ?? [];
     $captured = round((float)($row['captured'] ?? 0), 2);
@@ -196,7 +209,7 @@ function reports_orders_default_dates(array $src): bool
 function reports_orders_where(array $filters): array
 {
     [$fromTs, $toTs] = reports_date_range($filters);
-    $where = ['o.created_at>=?', 'o.created_at<?'];
+    $where = ['o.created_at>=?', 'o.created_at<?', reports_scope_sql('o.country_code')];
     $types = 'ss';
     $params = [$fromTs, $toTs];
     foreach (['status'=>'status','payment_status'=>'payment_status','country'=>'country_code','channel'=>'price_channel','location'=>'fulfillment_location'] as $key => $column) {
@@ -276,7 +289,9 @@ function invoice_order_allowed(array $order): bool
         /* a live-site sign-in with no authenticator code opens Admin > Admin users only, so no invoices (audit 2026-11-12, #9) */
         && !(function_exists('admin_session_setup_only') && admin_session_setup_only())
         /* a stockist opens the invoices of orders routed to its own depot, as in Admin > Orders (audit 2026-11-12, #43) */
-        && ($role !== 'stockist' || (function_exists('admin_operator_warehouse_scope') && ($depot = admin_operator_warehouse_scope()) !== '' && hash_equals($depot, (string)($order['fulfillment_location'] ?? ''))))) {
+        && ($role !== 'stockist' || (function_exists('admin_operator_warehouse_scope') && ($depot = admin_operator_warehouse_scope()) !== '' && hash_equals($depot, (string)($order['fulfillment_location'] ?? ''))))
+        /* a country-limited operator opens the invoices of their countries' orders only, as in Admin > Orders */
+        && (!function_exists('admin_country_allowed') || admin_country_allowed((string)($order['country_code'] ?? '')))) {
         $operator = (function_exists('admin_operator_id') ? admin_operator_id() : '') ?: 'admin';
     }
     $cu = function_exists('current_user') ? current_user() : null;

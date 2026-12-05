@@ -44,7 +44,7 @@ $stmt = $db->prepare('SELECT o.*,(SELECT COALESCE(SUM(i.qty),0) FROM m_order_ite
 foreach ($refs as $ref) {
     $order = null;
     if ($stmt) { $stmt->bind_param('s', $ref); if ($stmt->execute()) $order = $stmt->get_result()->fetch_assoc() ?: null; }
-    if (!$order || ($depotOnly && !hash_equals($depot, (string)$order['fulfillment_location']))) { $skipped[] = $ref.': no such order'; continue; }
+    if (!$order || ($depotOnly && !hash_equals($depot, (string)$order['fulfillment_location'])) || !admin_country_allowed((string)($order['country_code'] ?? ''))) { $skipped[] = $ref.': no such order'; continue; }
     if (!in_array((string)$order['payment_status'], ['captured', 'partially_refunded'], true)) { $skipped[] = $ref.': not paid, so no label'; continue; }
     if (!in_array((string)$order['status'], ['paid', 'processing', 'shipped', 'out_for_delivery'], true)) { $skipped[] = $ref.': '.order_status_label((string)$order['status']).', so no label'; continue; }
     $labels[] = $order;

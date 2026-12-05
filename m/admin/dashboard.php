@@ -9,6 +9,10 @@ $dbDash = db();
 $revenue = $dbDash ? reports_revenue_summary($dbDash) : ['orders' => 0, 'captured_usd' => 0.0, 'refunded_usd' => 0.0, 'net_usd' => 0.0];
 /* an order that was paid and not fully refunded: the same rule for the repeat-purchase figure and the sources table */
 $paidSql = "amount_captured>0 AND payment_status IN ('captured','partially_refunded')";
+/* A country-limited operator sees their countries' orders and money only (admin_country_scope() in inc.php); the
+   company-wide figures with no country (email, partner balances) are left out for them. */
+$scopeSql = admin_country_scope_sql('country_code');
+$limited = admin_country_limited();
 $marketable = (int)a_scalar("SELECT COUNT(*) FROM m_crm_contacts WHERE consent_status='granted' AND suppressed=0");
 $customers = (int)a_scalar("SELECT COUNT(*) FROM m_crm_contacts WHERE paid_order_count>0");
 $emailQueued = (int)a_scalar("SELECT COUNT(*) FROM m_email_queue WHERE status IN ('queued','processing')");
@@ -24,7 +28,7 @@ $errorsLink = !admin_operator_auth_requested() || admin_operator_role() === 'adm
 $canFulfil = admin_role_allows(['fulfilment','admin']) || !admin_operator_auth_requested();
 $waitingToShip = ['paid' => 0, 'processing' => 0];
 if ($canFulfil) {
-  foreach (a_rows("SELECT status,COUNT(*) c FROM m_orders WHERE payment_status IN ('captured','partially_refunded') AND status IN ('paid','processing') GROUP BY status") as $waitingRow) {
+  foreach (a_rows("SELECT status,COUNT(*) c FROM m_orders WHERE payment_status IN ('captured','partially_refunded') AND status IN ('paid','processing') AND {$scopeSql} GROUP BY status") as $waitingRow) {
     $waitingToShip[(string)$waitingRow['status']] = (int)$waitingRow['c'];
   }
 }
@@ -40,7 +44,7 @@ $cohort = a_rows("SELECT COUNT(*) eligible,
   FROM (
     SELECT LOWER(email) email,MIN(COALESCE(paid_at,created_at)) first_paid_at
     FROM m_orders
-    WHERE {$paidSql} AND email LIKE '%@%'
+    WHERE {$paidSql} AND email LIKE '%@%' AND {$scopeSql}
     GROUP BY LOWER(email)
   ) first_order
   WHERE first_order.first_paid_at<=NOW()-INTERVAL 60 DAY");
@@ -49,10 +53,10 @@ $repeated = (int)($cohort[0]['repeated'] ?? 0);
 $secondPurchaseRate = $eligible > 0 ? 100 * $repeated / $eligible : 0.0;
 
 $recent = a_rows("SELECT ref,total,currency,payment_status,status,created_at
-  FROM m_orders ORDER BY id DESC LIMIT 8");
+  FROM m_orders WHERE {$scopeSql} ORDER BY id DESC LIMIT 8");
 $channels = a_rows("SELECT COALESCE(NULLIF(utm_source,''),'direct') source,
     COUNT(*) orders,COALESCE(SUM((amount_captured-amount_refunded)/NULLIF(sales_rate,0)),0) revenue
-  FROM m_orders WHERE {$paidSql}
+  FROM m_orders WHERE {$paidSql} AND {$scopeSql}
   GROUP BY COALESCE(NULLIF(utm_source,''),'direct') ORDER BY revenue DESC LIMIT 8");
 $journeys = a_rows("SELECT program_key,program_version,status,COUNT(*) contacts
   FROM m_lifecycle_enrollments GROUP BY program_key,program_version,status
@@ -66,7 +70,7 @@ function dcard($label,$value,$sub=''){
 }
 
 admin_head('Dashboard','dashboard');
-admin_pagehead('Dashboard','Sales, repeat customers, email and what needs attention. Money is shown in US dollars: each order at the rate it was sold at.');
+admin_pagehead('Dashboard', $limited ? 'Sales, repeat customers and what needs attention in your countries. '.admin_country_scope_label().' Money is shown in US dollars: each order at the rate it was sold at.' : 'Sales, repeat customers, email and what needs attention. Money is shown in US dollars: each order at the rate it was sold at.');
 ?>
 <?php /* while no email can leave the site the sign-in help pages tell people to write to support instead (go-live audit 2026-11-12, #15) */
 @include_once __DIR__.'/../inc/mailer.php';
@@ -81,9 +85,11 @@ if (function_exists('mail_can_send') && !mail_can_send()) echo '<div class="auth
   <?php endif; ?>
   <?php dcard('Sales after refunds', money($revenue['net_usd']), money($revenue['captured_usd']).' paid in, '.money($revenue['refunded_usd']).' refunded. All time'); ?>
   <?php dcard('Refunded', money($revenue['refunded_usd']), 'All time'); ?>
+  <?php if (!$limited): ?>
   <?php dcard('People you can email', number_format($marketable), 'They agreed to marketing email. '.$customers.' people have bought'); ?>
   <?php dcard('Emails waiting to send', number_format($emailQueued), $emailFailed.' could not be delivered'); ?>
   <?php dcard('Owed to partners', money($partnerLiability), money($openPayouts).' in payout requests not yet paid'); ?>
+  <?php endif; ?>
   <?php dcard('Page errors in the last 24 hours', $errorsLink ? '<a href="/m/admin/errors.php" style="color:inherit">'.number_format($fatalErrors).'</a>' : number_format($fatalErrors), $errorsLink ? 'Open the list in Admin > Errors' : ''); ?>
 </div>
 
@@ -132,6 +138,7 @@ if (function_exists('mail_can_send') && !mail_can_send()) echo '<div class="auth
   </div>
 </div>
 
+<?php if (!$limited): ?>
 <div class="dpanel" style="margin-top:1.4rem">
   <h3>Automatic email series</h3>
   <table class="dtable"><tr><th>Series</th><th>Status</th><th>People</th></tr>
@@ -141,4 +148,5 @@ if (function_exists('mail_can_send') && !mail_can_send()) echo '<div class="auth
     </tr><?php endforeach; else: ?><tr><td colspan="3">Nobody is in an email series yet.</td></tr><?php endif; ?>
   </table>
 </div>
+<?php endif; ?>
 <?php admin_foot(); ?>

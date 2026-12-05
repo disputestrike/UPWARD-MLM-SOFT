@@ -12,7 +12,13 @@ $message = ''; $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$canOperate) $error = 'A named finance or admin operator is required.';
     elseif (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Your session expired. Please retry.';
-    else {
+    elseif (admin_country_limited() && !admin_member_in_scope($db, (string)($_POST['action'] ?? '') === 'request'
+        ? strtoupper(trim((string)($_POST['member_id'] ?? '')))
+        : (string)a_scalar('SELECT participant_id FROM m_comp_adjustments WHERE id='.(int)($_POST['adjustment_id'] ?? 0), ''))) {
+        /* a Brand Partner outside this operator's countries (admin_country_scope() in inc.php) */
+        http_response_code(404);
+        $error = 'Brand Partner not found.';
+    } else {
         $action = (string)($_POST['action'] ?? '');
         if ($action === 'request') {
             $points = (float)($_POST['points'] ?? 0) * ((string)($_POST['direction'] ?? 'credit') === 'debit' ? -1 : 1);
@@ -24,8 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else $error = 'Choose a valid action.';
     }
 }
-$open = a_rows("SELECT a.*,p.display_name FROM m_comp_adjustments a LEFT JOIN m_people p ON p.legacy_distributor_id=a.participant_id WHERE a.status='requested' ORDER BY a.id");
-$done = a_rows("SELECT a.*,p.display_name FROM m_comp_adjustments a LEFT JOIN m_people p ON p.legacy_distributor_id=a.participant_id WHERE a.status<>'requested' ORDER BY a.id DESC LIMIT 50");
+$open = a_rows("SELECT a.*,p.display_name FROM m_comp_adjustments a LEFT JOIN m_people p ON p.legacy_distributor_id=a.participant_id WHERE a.status='requested' AND ".admin_member_scope_sql('a.participant_id')." ORDER BY a.id");
+$done = a_rows("SELECT a.*,p.display_name FROM m_comp_adjustments a LEFT JOIN m_people p ON p.legacy_distributor_id=a.participant_id WHERE a.status<>'requested' AND ".admin_member_scope_sql('a.participant_id')." ORDER BY a.id DESC LIMIT 50");
 $fieldStyle = 'style="width:100%;padding:.45rem .5rem;border:1px solid var(--line);border-radius:6px;font-family:inherit"';
 
 admin_head('Point adjustments', 'adjustments');

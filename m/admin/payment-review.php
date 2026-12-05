@@ -16,6 +16,11 @@ if (!admin_role_allows(['finance', 'admin'])) { http_response_code(403); exit('F
 $db = db();
 $operator = admin_operator_id();
 $message = ''; $error = '';
+/* A checkout's country is the one in its cart (the order's country). A country-limited operator sees and closes their
+   countries' checkouts only; provider events record no country, so only an operator without a limit sees them. */
+$limited = admin_country_limited();
+$intentCountry = "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(cart_snapshot,'$.country_code')),''),(SELECT scope_io.country_code FROM m_orders scope_io WHERE scope_io.ref=m_payment_intents.order_ref LIMIT 1))";
+$intentScope = admin_country_scope_sql($intentCountry);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $intentId = (int)($_POST['intent_id'] ?? 0);
@@ -26,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (!$db->begin_transaction()) $error = 'Could not start.';
     else {
         try {
-            $st = $db->prepare("SELECT id,intent_ref,order_ref,status,failure_code FROM m_payment_intents WHERE id=? LIMIT 1 FOR UPDATE");
+            $st = $db->prepare("SELECT id,intent_ref,order_ref,status,failure_code FROM m_payment_intents WHERE id=? AND {$intentScope} LIMIT 1 FOR UPDATE");
             $st->bind_param('i', $intentId); $st->execute();
             $intent = $st->get_result()->fetch_assoc();
             if (!$intent || (string)$intent['status'] !== 'manual_review') throw new RuntimeException('Only a payment waiting for review can be closed.');
@@ -52,10 +57,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $open = a_rows("SELECT id,intent_ref,order_ref,provider,provider_order_id,provider_capture_id,expected_amount,captured_amount,currency,failure_code,
-    JSON_UNQUOTE(JSON_EXTRACT(customer_snapshot,'$.email')) email,created_at,updated_at FROM m_payment_intents WHERE status='manual_review' ORDER BY updated_at");
+    JSON_UNQUOTE(JSON_EXTRACT(customer_snapshot,'$.email')) email,created_at,updated_at FROM m_payment_intents WHERE status='manual_review' AND {$intentScope} ORDER BY updated_at");
 $events = a_rows("SELECT provider,event_id,event_type,provider_order_id,provider_capture_id,amount,currency,detail_code,processed_at FROM m_payment_events
-    WHERE outcome='manual_review' AND processed_at>=NOW()-INTERVAL 60 DAY ORDER BY processed_at DESC LIMIT 100");
-$closed = a_rows("SELECT setting_key,old_value_json,changed_by,reason,changed_at FROM m_settings_audit WHERE setting_key='payments.manual_review_closed' ORDER BY id DESC LIMIT 20");
+    WHERE outcome='manual_review' AND processed_at>=NOW()-INTERVAL 60 DAY".($limited ? ' AND 1=0' : '')." ORDER BY processed_at DESC LIMIT 100");
+$closed = a_rows("SELECT setting_key,old_value_json,changed_by,reason,changed_at FROM m_settings_audit WHERE setting_key='payments.manual_review_closed' AND ".admin_order_scope_sql("JSON_UNQUOTE(JSON_EXTRACT(old_value_json,'$.order_ref'))")." ORDER BY id DESC LIMIT 20");
 $explain = [
     'amount_mismatch' => 'The provider took a different amount or currency than the checkout expected.',
     'captured_after_expiry' => 'The customer paid after the checkout had expired and its stock was released.',

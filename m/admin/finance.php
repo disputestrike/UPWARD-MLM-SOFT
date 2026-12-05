@@ -4,36 +4,40 @@
    Read-only aggregates over m_orders / m_commissions / m_payout_requests / m_subscriptions. */
 require_once __DIR__.'/inc.php';
 admin_guard();
+/* a country-limited operator sees their countries' figures only (admin_country_scope() in inc.php) */
+$sc = admin_country_scope_sql('country_code');
+$scO = admin_country_scope_sql('o.country_code');
 
-$revPaid    = (float)a_scalar("SELECT COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) FROM m_orders WHERE amount_captured>0");
-$nPaid      = (int)  a_scalar("SELECT COUNT(*) FROM m_orders WHERE amount_captured>0");
-$revReserved= (float)a_scalar("SELECT IFNULL(SUM(total/NULLIF(sales_rate,0)),0) FROM m_orders WHERE status IN ('reserved','awaiting_payment')");
-$nReserved  = (int)  a_scalar("SELECT COUNT(*) FROM m_orders WHERE status IN ('reserved','awaiting_payment')");
-$revRefund  = (float)a_scalar("SELECT COALESCE(SUM(amount_refunded/NULLIF(sales_rate,0)),0) FROM m_orders");
+$revPaid    = (float)a_scalar("SELECT COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) FROM m_orders WHERE amount_captured>0 AND {$sc}");
+$nPaid      = (int)  a_scalar("SELECT COUNT(*) FROM m_orders WHERE amount_captured>0 AND {$sc}");
+$revReserved= (float)a_scalar("SELECT IFNULL(SUM(total/NULLIF(sales_rate,0)),0) FROM m_orders WHERE status IN ('reserved','awaiting_payment') AND {$sc}");
+$nReserved  = (int)  a_scalar("SELECT COUNT(*) FROM m_orders WHERE status IN ('reserved','awaiting_payment') AND {$sc}");
+$revRefund  = (float)a_scalar("SELECT COALESCE(SUM(amount_refunded/NULLIF(sales_rate,0)),0) FROM m_orders WHERE {$sc}");
 $aov        = $nPaid > 0 ? $revPaid / $nPaid : 0;
-$rev30      = (float)a_scalar("SELECT COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) FROM m_orders WHERE amount_captured>0 AND COALESCE(paid_at,created_at) >= (NOW() - INTERVAL 30 DAY)");
+$rev30      = (float)a_scalar("SELECT COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) FROM m_orders WHERE amount_captured>0 AND COALESCE(paid_at,created_at) >= (NOW() - INTERVAL 30 DAY) AND {$sc}");
 
-$commPend   = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='pending'");
-$commEarn   = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='earned'");
-$commRev    = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='reversed'");
+$commPend   = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='pending' AND ".admin_order_scope_sql('order_ref'));
+$commEarn   = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='earned' AND ".admin_order_scope_sql('order_ref'));
+$commRev    = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_commissions WHERE status='reversed' AND ".admin_order_scope_sql('order_ref'));
 
-$payoutReq  = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_payout_requests WHERE status IN ('requested','approved')");
-$nPayoutReq = (int)  a_scalar("SELECT COUNT(*) FROM m_payout_requests WHERE status IN ('requested','approved')");
+/* referral payout requests carry no country, so a country-limited operator does not see them */
+$payoutReq  = (float)a_scalar("SELECT IFNULL(SUM(amount),0) FROM m_payout_requests WHERE status IN ('requested','approved')".(admin_country_limited() ? ' AND 1=0' : ''));
+$nPayoutReq = (int)  a_scalar("SELECT COUNT(*) FROM m_payout_requests WHERE status IN ('requested','approved')".(admin_country_limited() ? ' AND 1=0' : ''));
 
-$taxCollected = (float)a_scalar("SELECT COALESCE(SUM(tax/NULLIF(sales_rate,0)),0) FROM m_orders WHERE amount_captured>0");
+$taxCollected = (float)a_scalar("SELECT COALESCE(SUM(tax/NULLIF(sales_rate,0)),0) FROM m_orders WHERE amount_captured>0 AND {$sc}");
 $errors7d = (int)a_scalar("SELECT COUNT(*) FROM m_errors WHERE created_at >= (NOW() - INTERVAL 7 DAY)");
-$subActive  = (int)  a_scalar("SELECT COUNT(*) FROM m_subscriptions WHERE status='active'");
+$subActive  = (int)  a_scalar("SELECT COUNT(*) FROM m_subscriptions WHERE status='active' AND {$sc}");
 /* m_subscriptions.price is what one delivery costs, delivery and tax included (smartship_store_price), in the
    Smartship's own currency: one figure per currency, never added across currencies */
-$subRunRates = a_rows("SELECT currency, COALESCE(SUM(price),0) total FROM m_subscriptions WHERE status='active' GROUP BY currency ORDER BY currency");
+$subRunRates = a_rows("SELECT currency, COALESCE(SUM(price),0) total FROM m_subscriptions WHERE status='active' AND {$sc} GROUP BY currency ORDER BY currency");
 $subRunRateText = $subRunRates ? implode(' + ', array_map(static fn($r) => money_in((float)$r['total'], (string)($r['currency'] ?: 'USD')), $subRunRates)) : money(0);
 
 $byDay = a_rows("SELECT DATE(COALESCE(paid_at,created_at)) d, COUNT(*) n, COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) rev FROM m_orders
-  WHERE amount_captured>0 AND COALESCE(paid_at,created_at) >= (NOW() - INTERVAL 30 DAY) GROUP BY DATE(COALESCE(paid_at,created_at)) ORDER BY d DESC LIMIT 30");
+  WHERE amount_captured>0 AND COALESCE(paid_at,created_at) >= (NOW() - INTERVAL 30 DAY) AND {$sc} GROUP BY DATE(COALESCE(paid_at,created_at)) ORDER BY d DESC LIMIT 30");
 $byChan = a_rows("SELECT CASE WHEN utm_source IS NULL OR utm_source='' THEN 'direct' ELSE utm_source END src,
-  COUNT(*) n, COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) rev FROM m_orders WHERE amount_captured>0 GROUP BY src ORDER BY rev DESC LIMIT 10");
+  COUNT(*) n, COALESCE(SUM(amount_captured/NULLIF(sales_rate,0)),0) rev FROM m_orders WHERE amount_captured>0 AND {$sc} GROUP BY src ORDER BY rev DESC LIMIT 10");
 $topProducts = a_rows("SELECT oi.name, SUM(oi.qty) qty, IFNULL(SUM(oi.qty*oi.price/NULLIF(o.sales_rate,0)),0) rev
-  FROM m_order_items oi JOIN m_orders o ON o.id=oi.order_id AND o.amount_captured>0
+  FROM m_order_items oi JOIN m_orders o ON o.id=oi.order_id AND o.amount_captured>0 AND {$scO}
   GROUP BY oi.name ORDER BY rev DESC LIMIT 10");
 $dbFin = db();
 $lowStock = $dbFin ? array_slice(reports_low_stock($dbFin), 0, 8) : [];   /* a pack is counted by the bottles that make it */
@@ -44,7 +48,7 @@ $salesCountry = $dbFin ? report_rows($dbFin, 'sales-country', ['from'=>date('Y-m
 function fcard($label,$val,$sub=''){ echo '<div class="dstat"><div class="dlab">'.esc($label).'</div><div class="dval">'.$val.'</div>'.($sub!==''?'<div class="dsub">'.esc($sub).'</div>':'').'</div>'; }
 
 admin_head('Finance','finance');
-admin_pagehead('Finance','Money paid in, refunds, what is owed to partners, and where sales come from. In US dollars: each order at the rate it was sold at.');
+admin_pagehead('Finance','Money paid in, refunds, what is owed to partners, and where sales come from. In US dollars: each order at the rate it was sold at.'.(admin_country_limited() ? ' '.admin_country_scope_label() : ''));
 ?>
 <div class="dstats">
   <?php /* Amounts are US-dollar values: each order's own currency at its frozen sales rate. Per-country figures are in Reports. */ ?>

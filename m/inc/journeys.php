@@ -2,7 +2,9 @@
 /*
  * Email series: the welcome series for people who joined the list and have not bought, the quiz follow-up, win-back
  * and the yearly "do you still want our emails?" check, with the scans that start them, the birthday note and the
- * monthly journal (owner, 2026-12-05: nurture the visitors who did not buy, birthdays, everything the top brands send).
+ * monthly journal (owner, 2026-12-05: nurture the visitors who did not buy, birthdays, everything the top brands send);
+ * and for customers, events and Brand Partners: first purchase to habit, the reorder reminders, the thank-you notes,
+ * the challenge emails, the Brand Partner question emails, partner onboarding and the partner birthday note.
  *
  * An enrollment (m_lifecycle_enrollments) is one person in one series. program_key names the series, anchor_ref what it
  * hangs on (a quiz answer id, an order ref, a year; '' for the welcome series), branch how the person joined (the free

@@ -113,3 +113,17 @@ never typed into the copy.
 
 The delivered email (`notify_order_delivered()`, m/inc/notify.php) no longer asks for a review, so this email is the
 only review ask and its timing is set by feat/close-gap.
+
+## Review request timing (feat/close-gap)
+
+feat/emails G3 adds `email_order_delivered_at()` (m/inc/email_data.php): when an order reached its customer, read from
+the first `delivered` step in `m_fulfillment_actions`, else five days after it shipped. The review request should use it:
+
+- Send it 14 days after delivery (`email_order_delivered_at()`), once per order (dedupe on the order ref).
+- Skip it when the order was refunded (send check `order:REF`), or when a review of that product already exists from
+  that address.
+- Send it at 9:00 AM in the reader's own time (the morning send hour in Admin > Emails > Settings, `email_next_send_at()`).
+- Priority 2, as in the registry today.
+
+The first-purchase emails of G3 (week one on day 7, the first month on day 21) are timed from the same delivered date,
+so a customer never gets the review request and a G3 email on the same morning.

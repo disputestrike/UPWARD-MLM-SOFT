@@ -90,6 +90,20 @@ function product_ingredient_guide(string $sku): array {
     return $out;
 }
 
+/* How many ingredient names the printed label carries, counted the way the guide splits a blend but without merging two
+   printed forms of one ingredient (CellifeIQ prints 31 names; its guide shows 28 entries). The page says "all N" only
+   when the guide shows every printed name. */
+function product_label_ingredient_count(string $sku): int {
+    $f = supplement_facts($sku); if (!$f) return 0;
+    $n = 0;
+    foreach ($f['rows'] as $r) {
+        if (!empty($r['hr'])) continue;
+        if (!empty($r['parts'])) { foreach (preg_split('/,\s*(?![^()]*\))/', rtrim((string)$r['parts'], '.')) as $part) { if (preg_replace('/^and\s+/i', '', trim($part)) !== '') $n++; } }
+        elseif (trim((string)$r['n']) !== '') $n++;
+    }
+    return $n;
+}
+
 /* Ingredients people search for, with the products that carry them: the strip at the top of the guide. */
 function buzz_ingredients(): array {
     $out = [];
@@ -431,7 +445,13 @@ function research_html(string $sku, string $productName): string {
             . '<div><dt>What was measured</dt><dd>'.$e($s['measured']).'</dd></div>'
             . '</dl><p class="pd-study-ref">'.(journal_shown((string)$s['journal']) !== '' ? $e($s['journal']).', ' : '').(int)$s['year'].'. <a href="https://pubmed.ncbi.nlm.nih.gov/'.(int)$s['pmid'].'/" rel="noopener nofollow" target="_blank">Read the study on PubMed</a></p></article>';
     }
-    $h .= '</div></div></section>';
+    $h .= '</div>';
+    /* the page shows the lead studies; the Science page carries every one, so the counts never read as a contradiction */
+    if (is_file(__DIR__.'/../standard.php')) {
+        $slug = strtolower((string)preg_replace('/[^a-z0-9]/i', '', (string)(supplement_facts($sku)['name'] ?? $productName)));   /* the Science page's anchor, from the label name */
+        $h .= '<p class="pd-research-more"><a href="/m/standard.php#studies-'.$e($slug).'">Every '.$e($productName).' study, on the Science page <span aria-hidden="true">&rsaquo;</span></a></p>';
+    }
+    $h .= '</div></section>';
     return $h;
 }
 

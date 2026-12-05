@@ -425,7 +425,7 @@ PHP);
 };
 register_shutdown_function(static function (): void { @unlink(sys_get_temp_dir().DIRECTORY_SEPARATOR.'email-foundations-harness-'.getmypid().'.php'); });
 $asSupport = $page('m/admin/emails.php', $session('emf-support', 'support'));
-$asMarketing = $page('m/admin/emails.php', $session('emf-marketing', 'marketing'));
+$asMarketing = $page('m/admin/emails.php', $session('emf-marketing', 'marketing'), ['tab' => 'flows']);
 emf_check('22: Admin > Emails refuses a support operator', strpos($asSupport, 'Every email Upward sends') === false, substr($asSupport, 0, 200));
 $listed = true; $why = '';
 foreach (email_flows() as $key => $flow) {

@@ -99,6 +99,16 @@ function mail_marketing_allowed($email, $flow, $programKey, $programVersion){
      gate, and the owner switch only when the registry asks for it. */
   if (email_flow_kind((string)$flow) === 'requested') {
     $entry = email_flow((string)$flow) ?? [];
+    foreach ((array)($entry['flags'] ?? []) as $flag) if (!ops_flag((string)$flag)) return false;
+    if (is_suppressed(email_normalize($email)) || !email_flow_gate_ok((string)$email, (string)$flow)) return false;
+    return empty($entry['needs_approval']) || marketing_program_approved($programKey, $programVersion);
+  }
+  /* Any other company message to its own Brand Partners (kind 'partner' in m/inc/email_flows.php: onboarding, the
+     partner birthday note) follows the partner_notice rule: no opt-in, an unsubscribe link, never to an address that
+     unsubscribed, and only while its switches (PARTNER_EMAIL_ENABLED) are on; plus its own gate and owner switch. */
+  if (email_flow_kind((string)$flow) === 'partner') {
+    $entry = email_flow((string)$flow) ?? [];
+    foreach ((array)($entry['flags'] ?? []) as $flag) if (!ops_flag((string)$flag)) return false;
     if (is_suppressed(email_normalize($email)) || !email_flow_gate_ok((string)$email, (string)$flow)) return false;
     return empty($entry['needs_approval']) || marketing_program_approved($programKey, $programVersion);
   }

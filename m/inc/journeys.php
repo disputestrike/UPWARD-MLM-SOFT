@@ -20,10 +20,24 @@
  * function of the same context that says whether the step applies. A step the registry does not list, with a function
  * journey_action_<flow>, is an action rather than an email (sunset_close). journey_after_<flow> runs after a step's
  * email is queued.
+ *
+ * A series is for subscribers (needs_consent, the default: the person's own opt-in) or, with needs_consent false, for
+ * people who asked for it or for the company's own Brand Partners: then the rule is only that the address never
+ * unsubscribed. A series may name an exit_check: a function of the enrollment row returning a reason to end it ('' to go
+ * on), asked before each step.
+ *
+ * The emails for customers, Brand Partners and events (first purchase to habit, reorder, milestones, challenges, the
+ * partner applicant and onboarding emails and the partner birthday) are written in m/inc/email_tpl_customers.php and
+ * m/inc/email_tpl_partners.php.
  */
 
+require_once __DIR__.'/email_tpl_customers.php';
+require_once __DIR__.'/email_tpl_partners.php';
+
 /* The series, their branches and steps: [flow, day]. Day 0 is the moment of enrollment; any other day is that many
-   days later, at the morning send hour in the reader's zone. */
+   days later, at the morning send hour in the reader's zone. A day written 'date:<key>' is an absolute date instead:
+   the enrollment context holds it under <key> as Y-m-d, and the step is due at the morning send hour of that date in
+   the reader's zone (the reorder reminders, timed from when each bottle runs out). */
 function journey_definitions(): array
 {
     return [
@@ -69,14 +83,32 @@ function journey_country(array $enrollment): string
 }
 
 /* When a step of this enrollment is due, in the database's zone: day 0 is the moment of enrollment; day N is the
-   morning send hour (Admin > Emails > Settings) N days after the enrollment date, in the reader's zone. */
-function journey_due_at(array $enrollment, int $dayOffset): DateTimeImmutable
+   morning send hour (Admin > Emails > Settings) N days after the enrollment date, in the reader's zone; 'date:<key>' is
+   the morning send hour of the date the enrollment context holds under <key> (the moment of enrollment when that date
+   is missing). */
+function journey_due_at(array $enrollment, int|string $dayOffset): DateTimeImmutable
 {
     $start = email_moment((string)($enrollment['enrolled_at'] ?? '')) ?? email_now();
-    if ($dayOffset <= 0) return $start->setTimezone(email_db_zone());
     try { $zone = new DateTimeZone(email_country_zone(journey_country($enrollment))); } catch (Throwable $e) { $zone = new DateTimeZone('America/Chicago'); }
     $sendHour = (int)(email_quiet_hours()[2] ?? 9);
+    if (is_string($dayOffset) && strncmp($dayOffset, 'date:', 5) === 0) {
+        $date = trim((string)(journey_enrollment_context($enrollment)[substr($dayOffset, 5)] ?? ''));
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) return $start->setTimezone(email_db_zone());
+        try { $day = new DateTimeImmutable($date.' 00:00:00', $zone); } catch (Throwable $e) { return $start->setTimezone(email_db_zone()); }
+        return $day->setTime($sendHour, 0)->setTimezone(email_db_zone());
+    }
+    $dayOffset = (int)$dayOffset;
+    if ($dayOffset <= 0) return $start->setTimezone(email_db_zone());
     return $start->setTimezone($zone)->setTime(0, 0)->modify('+'.$dayOffset.' days')->setTime($sendHour, 0)->setTimezone(email_db_zone());
+}
+
+/* May this series write to this address? A subscriber series needs the person's own opt-in; a requested or Brand
+   Partner series needs only that the address never unsubscribed. */
+function journey_may_write(string $email, array $def): bool
+{
+    if (!array_key_exists('needs_consent', $def) || !empty($def['needs_consent'])) return consent_ok($email);
+    $email = email_normalize($email);
+    return $email !== '' && !is_suppressed($email);
 }
 
 /* A database time string for a moment. */
@@ -86,14 +118,15 @@ function journey_db_time(DateTimeImmutable $moment): string
 }
 
 /* Starts a series for a person. $sentStep is a step already sent outside the tick (the day-0 welcome), so the series
-   continues after it. Every series is marketing: no consent, no enrollment. Returns true when a new enrollment was
-   written (false when this person is already in this series with this anchor). */
+   continues after it. A subscriber series needs consent; a requested or Brand Partner series needs an address that
+   never unsubscribed (journey_may_write()). Returns true when a new enrollment was written (false when this person is
+   already in this series with this anchor). */
 function journey_enroll(string $email, string $journey, string $anchor, string $branch, array $context, ?DateTimeImmutable $start = null, string $sentStep = ''): bool
 {
     $db = mailer_db();
     $email = email_normalize($email);
     $def = journey_definitions()[$journey] ?? null;
-    if (!$db || $email === '' || !$def || !consent_ok($email)) return false;
+    if (!$db || $email === '' || !$def || !journey_may_write($email, $def)) return false;
     if (!isset($def['branches'][$branch])) $branch = (string)array_key_first($def['branches']);
     $steps = $def['branches'][$branch];
     $anchor = substr($anchor, 0, 80);
@@ -104,7 +137,7 @@ function journey_enroll(string $email, string $journey, string $anchor, string $
     $next = $steps[$position + 1] ?? null;
     $status = $next ? 'active' : 'completed';
     $row = ['email' => $email, 'enrolled_at' => $enrolledAt, 'context' => $context];
-    $nextAt = $next ? journey_db_time(journey_due_at($row, (int)$next[1])) : null;
+    $nextAt = $next ? journey_db_time(journey_due_at($row, $next[1])) : null;
     $json = json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     if ($json === false) $json = '{}';
     $version = (string)$def['version'];
@@ -187,7 +220,8 @@ function journey_dedupe_exists(string $dedupe): bool
 }
 
 /* What a builder, a condition or an action is given: the reader (email, first name, country, currency, zone), the
-   enrollment row and its context, the flow and the moment the step was due. */
+   enrollment row and its context, the flow and the moment the step was due. The first name is the contact record's,
+   else the 'name' the series was started with (a Brand Partner or a contact-form applicant may have no contact record). */
 function journey_step_context(array $row, string $flow, DateTimeImmutable $due, array $context = []): array
 {
     $email = (string)$row['email'];
@@ -201,7 +235,7 @@ function journey_step_context(array $row, string $flow, DateTimeImmutable $due, 
     if (!preg_match('/^[A-Z]{3}$/', $currency)) $currency = 'USD';
     return [
         'email' => $email,
-        'name' => email_first_name((string)($contact['first_name'] ?? '')),
+        'name' => email_first_name(trim((string)($contact['first_name'] ?? '')) !== '' ? (string)$contact['first_name'] : (string)($context['name'] ?? '')),
         'country' => $country,
         'currency' => $currency,
         'zone' => email_country_zone($country),
@@ -234,6 +268,9 @@ function journey_run_step(array $row, array $def, string $flow, DateTimeImmutabl
     }
     if (!empty($entry['retired'])) { $event('skipped', 'retired'); return 'skipped'; }
     if (!empty($entry['needs_approval']) && !marketing_program_approved((string)$entry['program'], (string)$entry['version'])) { $event('skipped', 'program off'); return 'skipped'; }
+    foreach ((array)($entry['flags'] ?? []) as $flag) {
+        if (!ops_flag((string)$flag)) { $event('skipped', 'switch off'); return 'skipped'; }
+    }
     $maxDelay = (int)$entry['max_delay_days'];
     if ($maxDelay > 0 && $due->modify('+'.$maxDelay.' days') < $now) { $event('skipped', 'late'); return 'skipped'; }
     $condition = (string)($entry['condition'] ?? '');
@@ -265,8 +302,10 @@ function journey_advance(mysqli $db, array $row, DateTimeImmutable $now): array
     $def = journey_definitions()[(string)$row['program_key']] ?? null;
     if (!$def) return [0, 0, 0];
     $email = (string)$row['email'];
-    if (!consent_ok($email)) { journey_close($db, $row, 'exited', 'no_consent'); return [0, 0, 1]; }
+    if (!journey_may_write($email, $def)) { journey_close($db, $row, 'exited', 'no_consent'); return [0, 0, 1]; }
     if (!empty($def['exit_on_purchase']) && journey_paid_since($email, (string)$row['enrolled_at'])) { journey_close($db, $row, 'exited', 'purchased'); return [0, 0, 1]; }
+    $exitCheck = (string)($def['exit_check'] ?? '');
+    if ($exitCheck !== '' && function_exists($exitCheck) && ($why = (string)$exitCheck($row)) !== '') { journey_close($db, $row, 'exited', $why); return [0, 0, 1]; }
     $branch = isset($def['branches'][(string)$row['branch']]) ? (string)$row['branch'] : (string)array_key_first($def['branches']);
     $steps = $def['branches'][$branch];
     $was = (string)$row['current_step'];
@@ -279,7 +318,7 @@ function journey_advance(mysqli $db, array $row, DateTimeImmutable $now): array
     $sent = 0; $skipped = 0; $nextAt = null;
     while (isset($steps[$position + 1])) {
         [$flow, $offset] = $steps[$position + 1];
-        $due = journey_due_at(['email' => $email, 'enrolled_at' => $row['enrolled_at'], 'context' => $context], (int)$offset);
+        $due = journey_due_at(['email' => $email, 'enrolled_at' => $row['enrolled_at'], 'context' => $context], $offset);
         /* one email a run: a step already due after a send waits for the next run */
         if ($due > $now || $sent > 0) { $nextAt = $due; break; }
         $position++;

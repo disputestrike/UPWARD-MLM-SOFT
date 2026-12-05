@@ -360,6 +360,114 @@ function email_partner_member_id(string $email): string
     return trim((string)($stmt->get_result()->fetch_row()[0] ?? ''));
 }
 
+/* ---------- orders and Smartship ---------- */
+
+/* The order row for a reference (null when there is none). */
+function email_order_row(string $ref): ?array
+{
+    $ref = strtoupper(trim($ref));
+    $db = function_exists('db') ? db() : null;
+    if (!$db || $ref === '') return null;
+    $stmt = @$db->prepare('SELECT * FROM m_orders WHERE ref=? LIMIT 1');
+    if (!$stmt) return null;
+    $stmt->bind_param('s', $ref);
+    if (!$stmt->execute()) return null;
+    return $stmt->get_result()->fetch_assoc() ?: null;
+}
+
+/* When an order reached the customer: the first 'delivered' step recorded for it (the Orders page, a stockist
+   handover), else five days after it shipped, else null (not shipped yet). $order needs its ref; shipped_at is read
+   from the order when it is not given. */
+function email_order_delivered_at(array $order): ?DateTimeImmutable
+{
+    $ref = strtoupper(trim((string)($order['ref'] ?? '')));
+    $db = function_exists('db') ? db() : null;
+    if ($db && $ref !== '') {
+        $stmt = @$db->prepare("SELECT MIN(created_at) FROM m_fulfillment_actions WHERE order_ref=? AND to_stage='delivered'");
+        if ($stmt) {
+            $stmt->bind_param('s', $ref);
+            if ($stmt->execute()) {
+                $at = email_moment((string)($stmt->get_result()->fetch_row()[0] ?? ''));
+                if ($at) return $at;
+            }
+        }
+    }
+    if (!array_key_exists('shipped_at', $order) && $ref !== '') $order = email_order_row($ref) ?? $order;
+    $shipped = email_moment((string)($order['shipped_at'] ?? ''));
+    return $shipped ? $shipped->modify('+5 days') : null;
+}
+
+/* The products of this order that the same address had in no earlier paid order, dearest line first. $order needs its
+   ref (or id, email and paid_at). */
+function email_first_time_products(array $order): array
+{
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return [];
+    if (empty($order['id']) || !array_key_exists('email', $order)) $order = email_order_row((string)($order['ref'] ?? '')) ?? [];
+    $id = (int)($order['id'] ?? 0);
+    $email = strtolower(trim((string)($order['email'] ?? '')));
+    $paid = (string)(($order['paid_at'] ?? '') ?: ($order['created_at'] ?? ''));
+    if ($id <= 0 || $email === '' || $paid === '') return [];
+    $lines = $db->query('SELECT product_id, MAX(price) price, MIN(id) first FROM m_order_items WHERE order_id='.$id.' AND product_id>0 GROUP BY product_id ORDER BY price DESC, first');
+    if (!$lines) return [];
+    $earlier = @$db->prepare("SELECT 1 FROM m_orders o JOIN m_order_items oi ON oi.order_id=o.id
+        WHERE LOWER(o.email)=? AND o.id<>? AND oi.product_id=? AND o.payment_status IN ('captured','partially_refunded','refunded') AND o.amount_captured>0
+          AND (COALESCE(o.paid_at,o.created_at)<? OR (COALESCE(o.paid_at,o.created_at)=? AND o.id<?)) LIMIT 1");
+    if (!$earlier) return [];
+    $out = [];
+    while ($line = $lines->fetch_assoc()) {
+        $pid = (int)$line['product_id'];
+        $earlier->bind_param('siissi', $email, $id, $pid, $paid, $paid, $id);
+        if ($earlier->execute() && !$earlier->get_result()->fetch_row()) $out[] = $pid;
+    }
+    return $out;
+}
+
+/* This address has an active Smartship that sends this product (a line of the Smartship, or its main product). */
+function email_smartship_has(string $email, int $pid): bool
+{
+    $email = strtolower(trim($email));
+    $db = function_exists('db') ? db() : null;
+    if (!$db || $email === '' || $pid <= 0) return false;
+    $stmt = @$db->prepare("SELECT 1 FROM m_subscriptions s WHERE LOWER(s.email)=? AND s.status='active'
+        AND (s.product_id=? OR EXISTS (SELECT 1 FROM m_subscription_items i WHERE i.subscription_id=s.id AND i.product_id=?)) LIMIT 1");
+    if (!$stmt) return false;
+    $stmt->bind_param('sii', $email, $pid, $pid);
+    if (!$stmt->execute()) return false;
+    return (bool)$stmt->get_result()->fetch_row();
+}
+
+/* A paid order of this address, newer than the order $ref, holds this product. */
+function email_reordered_since(string $email, int $pid, string $ref): bool
+{
+    $db = function_exists('db') ? db() : null;
+    $email = strtolower(trim($email));
+    $order = email_order_row($ref);
+    if (!$db || $email === '' || $pid <= 0 || !$order) return false;
+    $id = (int)$order['id'];
+    $paid = (string)(($order['paid_at'] ?? '') ?: ($order['created_at'] ?? ''));
+    $stmt = @$db->prepare("SELECT 1 FROM m_orders o JOIN m_order_items oi ON oi.order_id=o.id
+        WHERE LOWER(o.email)=? AND o.id<>? AND oi.product_id=? AND o.payment_status IN ('captured','partially_refunded') AND o.amount_captured>0
+          AND (COALESCE(o.paid_at,o.created_at)>? OR (COALESCE(o.paid_at,o.created_at)=? AND o.id>?)) LIMIT 1");
+    if (!$stmt) return false;
+    $stmt->bind_param('siissi', $email, $id, $pid, $paid, $paid, $id);
+    if (!$stmt->execute()) return false;
+    return (bool)$stmt->get_result()->fetch_row();
+}
+
+/* The Smartship sentence for a reader's country, or '' where Smartship is not offered (smartship_offered()): the
+   interval and the saving come from the Smartship and Pricing settings. */
+function email_smartship_line(string $cc): string
+{
+    @include_once __DIR__.'/smartship.php';
+    $country = ($cc !== '' && function_exists('country_get')) ? country_get($cc) : null;
+    if (!$country || !function_exists('smartship_offered') || !smartship_offered($country)) return '';
+    $pct = function_exists('smartship_display_percent') ? (float)smartship_display_percent() : (float)(function_exists('subscription_discount_percent') ? subscription_discount_percent() : 0);
+    $days = function_exists('smartship_interval_days') ? smartship_interval_days() : 30;
+    if ($pct <= 0) return 'Never run out: Smartship sends it every '.$days.' days, with a reminder before each one. Pause or cancel online any time.';
+    return 'Never run out: Smartship sends it every '.$days.' days at '.rtrim(rtrim(number_format($pct, 1), '0'), '.').'% off, with a reminder before each one. Pause or cancel online any time.';
+}
+
 /* ---------- the footer line that says why this email came ---------- */
 
 /* $unsubscribe is the person's own unsubscribe link ('' for an order or account email). */
@@ -504,6 +612,38 @@ function email_check_order(array $message, string $ref): string
     if (!$row) return 'order '.$ref.' not found';
     if (in_array((string)$row['status'], ['cancelled', 'released', 'expired', 'refunded'], true) || (string)$row['payment_status'] === 'refunded') return 'order '.$ref.' was '.((string)$row['payment_status'] === 'refunded' ? 'refunded' : $row['status']);
     return '';
+}
+
+/* reorder:PID:REF: the person has paid for a newer order (than REF) that holds the product. */
+function email_check_reorder(array $message, string $arg): string
+{
+    [$pid, $ref] = array_pad(explode(':', $arg, 2), 2, '');
+    if ((int)$pid <= 0 || trim($ref) === '') return 'reorder check incomplete';
+    return email_reordered_since((string)($message['to_email'] ?? ''), (int)$pid, trim($ref)) ? 'product '.(int)$pid.' was reordered' : '';
+}
+
+/* smartship:PID: an active Smartship already sends the product. */
+function email_check_smartship(array $message, string $arg): string
+{
+    return email_smartship_has((string)($message['to_email'] ?? ''), (int)$arg) ? 'product '.(int)$arg.' is on an active Smartship' : '';
+}
+
+/* interest:EMAIL: the person who asked about the Brand Partner program became a Brand Partner, or their question is no
+   longer open (staff closed it). Checked for the address the message goes to. */
+function email_check_interest(array $message, string $arg): string
+{
+    $email = strtolower(trim((string)($message['to_email'] ?? '')));
+    if ($email === '') $email = strtolower(trim($arg));
+    if (email_is_partner($email)) return 'already a Brand Partner';
+    $db = function_exists('db') ? db() : null;
+    if (!$db) return 'database unavailable';
+    $stmt = @$db->prepare('SELECT status FROM m_partner_interest WHERE email=? ORDER BY id DESC LIMIT 1');
+    if (!$stmt) return 'partner questions unreadable';
+    $stmt->bind_param('s', $email);
+    if (!$stmt->execute()) return 'partner questions unreadable';
+    $status = $stmt->get_result()->fetch_row()[0] ?? null;
+    if ($status === null) return 'no partner question on file';
+    return (string)$status === 'new' ? '' : 'partner question is '.$status;
 }
 
 /* ---------- engagement ---------- */

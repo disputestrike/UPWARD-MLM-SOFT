@@ -342,7 +342,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   <div class="pd-facts-head"><p class="eyebrow">What&rsquo;s inside</p><h2 id="facts-h">What is in <?= esc($p['product_name']) ?>, and why</h2><p><?php if ($__inLead !== ''): ?><?= esc($__inLead) ?><sup>&dagger;</sup><?php else: ?><?= esc($__facts['with']) ?>. <?= esc($__facts['serving']) ?> a serving, <?= (int)$__facts['servings'] ?> servings a bottle.<?php endif; ?></p></div>
   <?= highlights_html($__sku, 4) ?>
   <?php $__guide = ingredient_guide_html($__sku); if ($__guide !== ''): /* every ingredient and what it does, one tap away: Seed shows its blends and puts the full list behind "View Strains + Ingredients" */
-    $__nIng = substr_count($__guide, 'class="ig-item"'); $__nAll = count(product_ingredient_guide($__sku));   /* a count only when it is every row on the printed label */ ?>
+    $__nIng = substr_count($__guide, 'class="ig-item"'); $__nAll = product_label_ingredient_count($__sku);   /* a count only when the guide shows every name printed on the label */ ?>
   <details class="pd-guide pd-guide-fold"><summary>View <?= $__nIng === $__nAll ? 'all '.$__nIng.' ingredients' : 'the ingredients' ?>, and what each one does</summary><?= $__guide ?></details>
   <?php endif; ?>
   <details class="pd-label" id="labelFold"><summary>Supplement Facts, directions and cautions</summary>

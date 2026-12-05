@@ -102,7 +102,10 @@ function mail_marketing_allowed($email, $flow, $programKey, $programVersion){
     if (is_suppressed(email_normalize($email)) || !email_flow_gate_ok((string)$email, (string)$flow)) return false;
     return empty($entry['needs_approval']) || marketing_program_approved($programKey, $programVersion);
   }
-  return consent_ok($email) && marketing_program_approved($programKey, $programVersion) && email_flow_gate_ok((string)$email, (string)$flow);
+  /* A subscriber who let the yearly list check run out (sunset_status 'sunset', m/inc/journeys.php) gets no more
+     marketing email until they open or click one, buy, or sign up again. */
+  return consent_ok($email) && marketing_program_approved($programKey, $programVersion) && email_flow_gate_ok((string)$email, (string)$flow)
+    && !email_contact_sunset((string)$email);
 }
 
 function mail_program_identifier($programKey, $programVersion){
@@ -262,6 +265,12 @@ function consent_record($email, $granted, $source=''){
   if ($granted) {
     unsuppress_email($email);
     crm_set_consent($email, is_suppressed($email) ? 'suppressed' : 'granted');
+    /* Signing up again answers the yearly list check. */
+    $reset = mysqli_prepare($l, "UPDATE m_crm_contacts SET sunset_status='', sunset_at=NULL WHERE email=? AND sunset_status<>''");
+    if ($reset) {
+      mysqli_stmt_bind_param($reset, 's', $email);
+      mysqli_stmt_execute($reset);
+    }
   } else {
     suppress_email($email, 'withdrawn', $source);
     crm_set_consent($email, 'withdrawn');
@@ -875,7 +884,7 @@ function broadcast_audience($which){
   $l = mailer_db();
   if (!$l || !ops_flag('BROADCASTS_ENABLED') || !marketing_program_approved('broadcast', 'v1')) return [];
   $which = in_array($which, ['all','customers','leads','subscribers'], true) ? $which : 'all';
-  $where = "consent_status='granted' AND suppressed=0";
+  $where = "consent_status='granted' AND suppressed=0 AND sunset_status<>'sunset'";
   if ($which === 'customers') $where .= ' AND paid_order_count>0';
   if ($which === 'leads') $where .= ' AND paid_order_count=0';
   if ($which === 'subscribers') $where .= " AND stage='subscriber'";

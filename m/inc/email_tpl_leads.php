@@ -406,3 +406,24 @@ function email_tpl_journal(array $posts, string $name, DateTimeImmutable $issue)
     ]);
     return [$titles[0], $html, ''];
 }
+
+/* The yearly list check (sunset_ask): a subscriber who has not opened, clicked or bought in 180 days is asked once whether
+   they still want marketing email. One click keeps them; no answer in 14 days stops it. */
+function email_tpl_sunset_ask(string $name, string $stayUrl, string $unsubscribeUrl): ?array
+{
+    if ($stayUrl === '' || $unsubscribeUrl === '') return null;
+    $html = email_render([
+        'heading' => 'Should we keep writing?',
+        'eyebrow' => 'A quick question',
+        'preheader' => 'One click keeps you on the list.',
+        'greeting' => email_first_name($name),
+        'blocks' => [
+            eui_p('We have not heard from you in a while, and we only want to send email you want to read.'),
+            eui_p('To keep getting our emails, click below. If we do not hear from you in 14 days, we will stop sending marketing email. Your order and account emails will still come.'),
+        ],
+        'cta' => ['label' => 'Yes, keep me on the list', 'url' => $stayUrl],
+        'cta2' => ['label' => 'Unsubscribe now', 'url' => $unsubscribeUrl],
+        'signoff' => true,
+    ]);
+    return ['Do you still want our emails?', $html, ''];
+}

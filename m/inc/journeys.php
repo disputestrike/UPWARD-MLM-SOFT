@@ -565,6 +565,162 @@ function journey_scan_winback(mysqli $db, array &$log): void
     $log[] = 'win-back: '.$enrolled.' started';
 }
 
+/* ---------- signed one-click links (keep me on the list, add my birthday) ----------
+   A link carries the contact's random token (m_crm_contacts.contact_token) and a signature for its purpose, never the
+   email address: k=<token>&s=<hmac of purpose|token>. */
+
+/* The contact's token, made (and the contact record with it) the first time it is needed. '' when it cannot be. */
+function email_contact_token(string $email): string
+{
+    $db = mailer_db();
+    $email = email_normalize($email);
+    if (!$db || $email === '') return '';
+    $token = trim((string)(journey_contact($email)['contact_token'] ?? ''));
+    if (preg_match('/^[a-f0-9]{24}$/', $token)) return $token;
+    crm_sync_contact($email);
+    for ($try = 0; $try < 3; $try++) {
+        $token = bin2hex(random_bytes(12));
+        $stmt = $db->prepare('UPDATE m_crm_contacts SET contact_token=? WHERE email=? AND contact_token IS NULL');
+        if (!$stmt) return '';
+        $stmt->bind_param('ss', $token, $email);
+        try { $ok = $stmt->execute(); } catch (Throwable $e) { $ok = false; }
+        if ($ok && $stmt->affected_rows === 1) return $token;
+        $saved = trim((string)(journey_contact($email)['contact_token'] ?? ''));
+        if (preg_match('/^[a-f0-9]{24}$/', $saved)) return $saved;
+    }
+    return '';
+}
+
+function email_signed_sig(string $purpose, string $token): string
+{
+    $secret = _app_secret();
+    return ($secret === '' || $token === '') ? '' : substr(hash_hmac('sha256', $purpose.'|'.$token, $secret), 0, 32);
+}
+
+/* The signed link to one of the one-click pages for this address ('' when no token or secret). */
+function email_signed_url(string $purpose, string $email, string $page): string
+{
+    $token = email_contact_token($email);
+    $sig = email_signed_sig($purpose, $token);
+    $base = app_url();
+    if ($token === '' || $sig === '' || $base === '') return '';
+    return $base.'/m/'.$page.'?k='.$token.'&s='.$sig;
+}
+
+/* The address a signed link belongs to, or '' when the link is incomplete or its signature does not match. */
+function email_signed_email(string $purpose, string $token, string $sig): string
+{
+    $token = strtolower(trim($token));
+    if (!preg_match('/^[a-f0-9]{24}$/', $token) || $sig === '') return '';
+    $expected = email_signed_sig($purpose, $token);
+    if ($expected === '' || !hash_equals($expected, $sig)) return '';
+    $db = mailer_db();
+    if (!$db) return '';
+    $stmt = $db->prepare('SELECT email FROM m_crm_contacts WHERE contact_token=? LIMIT 1');
+    if (!$stmt) return '';
+    $stmt->bind_param('s', $token);
+    if (!$stmt->execute()) return '';
+    return (string)($stmt->get_result()->fetch_row()[0] ?? '');
+}
+
+/* ---------- the yearly list check (sunset) ---------- */
+
+/* Did this contact let the list check run out (no answer in 14 days)? Then no marketing email goes to them until they
+   engage, buy or sign up again. */
+function email_contact_sunset(string $email): bool
+{
+    return (string)(journey_contact($email)['sunset_status'] ?? '') === 'sunset';
+}
+
+/* Subscribers who have had marketing email in the last 180 days but have not opened, clicked, bought or signed up again
+   in that time are asked once a year whether they still want it (200 a day at most). */
+function journey_scan_sunset(mysqli $db, array &$log): void
+{
+    if (!marketing_program_approved('sunset', 'v1')) { $log[] = 'list check: program off'; return; }
+    $anchor = 'sunset:'.date('Y');
+    $today = $db->query("SELECT COUNT(*) FROM m_lifecycle_enrollments WHERE program_key='sunset' AND enrolled_at>=CURDATE()");
+    $room = 200 - (int)($today ? $today->fetch_row()[0] : 0);
+    if ($room <= 0) { $log[] = 'list check: 0 started (200 today already)'; return; }
+    $stmt = $db->prepare("SELECT c.email, c.country_code FROM m_crm_contacts c
+        WHERE c.consent_status='granted' AND c.suppressed=0 AND c.sunset_status IN ('','kept')
+          AND c.first_seen_at<NOW()-INTERVAL 180 DAY
+          AND COALESCE(c.last_engaged_at,'1970-01-01')<NOW()-INTERVAL 180 DAY
+          AND COALESCE(c.consent_updated_at,'1970-01-01')<NOW()-INTERVAL 180 DAY
+          AND COALESCE(c.last_paid_at,'1970-01-01')<NOW()-INTERVAL 180 DAY
+          AND EXISTS (SELECT 1 FROM m_email_queue q WHERE q.to_email=c.email AND q.message_kind='marketing' AND q.status='sent' AND q.sent_at>=NOW()-INTERVAL 180 DAY)
+          AND NOT EXISTS (SELECT 1 FROM m_lifecycle_enrollments e WHERE e.email=c.email AND e.program_key='sunset' AND e.anchor_ref=?)
+        ORDER BY c.last_engaged_at, c.first_seen_at LIMIT ".(int)$room);
+    if (!$stmt) { $log[] = 'list check: contacts could not be read'; return; }
+    $stmt->bind_param('s', $anchor);
+    if (!$stmt->execute()) { $log[] = 'list check: contacts could not be read'; return; }
+    $res = $stmt->get_result();
+    $started = 0;
+    while ($contact = $res->fetch_assoc()) {
+        if (journey_enroll((string)$contact['email'], 'sunset', $anchor, 'default', ['country' => (string)$contact['country_code']])) $started++;
+    }
+    $log[] = 'list check: '.$started.' started';
+}
+
+function journey_build_sunset_ask(array $c): ?array
+{
+    $stay = email_signed_url('stay', (string)$c['email'], 'stay.php');
+    $unsubscribe = unsub_url((string)$c['email']);
+    if ($stay === '' || $unsubscribe === '') return null;
+    return journey_tpl_result(email_tpl_sunset_ask((string)$c['name'], $stay, $unsubscribe));
+}
+
+/* Once the question is queued, the contact is waiting for an answer. */
+function journey_after_sunset_ask(array $c): void
+{
+    $db = mailer_db();
+    $email = (string)$c['email'];
+    if (!$db || $email === '') return;
+    $stmt = $db->prepare("UPDATE m_crm_contacts SET sunset_status='asked', sunset_at=NOW() WHERE email=?");
+    if (!$stmt) return;
+    $stmt->bind_param('s', $email);
+    $stmt->execute();
+}
+
+/* Day 14: no click, no open and no order since the question went out ends marketing email ('sunset'); any of those, or
+   the "keep me" link, keeps them ('kept'). A question that never went out changes nothing. */
+function journey_action_sunset_close(array $c): void
+{
+    $db = mailer_db();
+    $email = (string)$c['email'];
+    if (!$db || $email === '') return;
+    $dedupe = 'journey:'.(int)$c['row']['id'].':sunset_ask';
+    $find = $db->prepare("SELECT sent_at FROM m_email_queue WHERE dedupe_key=? AND status='sent' LIMIT 1");
+    $sentAt = null;
+    if ($find) {
+        $find->bind_param('s', $dedupe);
+        if ($find->execute() && ($row = $find->get_result()->fetch_row())) $sentAt = (string)$row[0];
+    }
+    $contact = journey_contact($email);
+    $status = (string)($contact['sunset_status'] ?? '');
+    if ($sentAt === null) {
+        $set = $status === 'asked' ? '' : $status;
+    } else {
+        $engaged = !empty($contact['last_engaged_at']) && (string)$contact['last_engaged_at'] >= $sentAt;
+        $set = ($status === 'asked' && !$engaged && !journey_paid_since($email, $sentAt)) ? 'sunset' : 'kept';
+    }
+    $stmt = $db->prepare('UPDATE m_crm_contacts SET sunset_status=?, sunset_at=NOW() WHERE email=?');
+    if (!$stmt) return;
+    $stmt->bind_param('ss', $set, $email);
+    $stmt->execute();
+}
+
+/* The "keep me on the list" link was opened: the contact stays and counts as engaged. */
+function journey_sunset_keep(string $email): bool
+{
+    $db = mailer_db();
+    $email = email_normalize($email);
+    if (!$db || $email === '') return false;
+    $stmt = $db->prepare("UPDATE m_crm_contacts SET sunset_status='kept', sunset_at=NOW(), last_engaged_at=NOW() WHERE email=?");
+    if (!$stmt) return false;
+    $stmt->bind_param('s', $email);
+    return $stmt->execute();
+}
+
 /* ---------- the monthly journal ---------- */
 
 /* The posts of an issue: published, newer than the last issue (the last 35 days when there has been none), newest

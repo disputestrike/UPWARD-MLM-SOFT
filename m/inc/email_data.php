@@ -508,13 +508,15 @@ function email_record_click(string $token): void
     email_mark_engaged($email);
 }
 
-/* The contact opened or clicked an email. */
+/* The contact opened or clicked an email. That also answers the yearly list check: a contact waiting on it ('asked') or
+   whose marketing email stopped ('sunset') is back to normal. */
 function email_mark_engaged(string $email): void
 {
     $email = strtolower(trim($email));
     $db = function_exists('db') ? db() : null;
     if (!$db || $email === '') return;
-    $stmt = @$db->prepare('UPDATE m_crm_contacts SET last_engaged_at=NOW() WHERE email=?');
+    $stmt = @$db->prepare("UPDATE m_crm_contacts SET last_engaged_at=NOW(),
+        sunset_status=IF(sunset_status IN ('asked','sunset'),'',sunset_status) WHERE email=?");
     if (!$stmt) return;
     $stmt->bind_param('s', $email);
     @$stmt->execute();

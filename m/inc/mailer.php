@@ -576,6 +576,31 @@ function mail_send_gate(mysqli $l, array $message, bool $instant=false): array {
   return ['action' => 'send', 'html' => $checks['html']];
 }
 
+/* A test of any email to an address an operator types: it goes out at once (flow account_email_test, transactional, so
+   no consent is needed), with '[TEST]' in the subject and the footer notice of the email being tested. Its unsubscribe
+   link carries no token, so a test can never unsubscribe anyone. 20 tests per operator per hour; each is written to
+   the settings audit trail with the address masked. Returns [bool ok, string message for the operator]. */
+function mail_send_test(string $to, string $flow, string $subject, string $html, string $operatorRef): array {
+  $to = email_normalize($to);
+  $flow = substr(preg_replace('/[^a-z0-9_]/', '', strtolower($flow)), 0, 40);
+  $operatorRef = substr(trim($operatorRef), 0, 110);
+  if ($to === '') return [false, 'Enter a valid email address for the test.'];
+  if ($flow === '' || $operatorRef === '') return [false, 'The test could not be sent: the email or the operator is missing.'];
+  if (!rate_limit('email-test:'.$operatorRef, 20, 3600)) return [false, 'You have sent 20 tests in the last hour. Try again later.'];
+  $kind = mail_is_transactional($flow) ? 'transactional' : email_flow_kind($flow);
+  $subject = trim($subject);
+  if (stripos($subject, '[TEST]') !== 0) $subject = '[TEST] '.$subject;
+  $unsubscribe = $kind === 'transactional' ? '' : app_url().'/unsubscribe.php';
+  $html = str_replace('{{FOOTER_NOTICE}}', email_footer_notice($flow, $kind, $to, $unsubscribe), str_replace('{{UNSUB}}', $unsubscribe, $html));
+  $ok = mail_enqueue($to, 'Test', 'account_email_test', $subject, $html, null, 0, ['step_key' => $flow]);
+  $db = mailer_db();
+  if ($ok && $db && function_exists('settings_audit_record')) {
+    settings_audit_record($db, 'email.test_send', '', json_encode(['to' => email_mask($to), 'flow' => $flow]), $operatorRef, 'test send');
+  }
+  if (!$ok) return [false, 'The test could not be queued. Check Admin > Emails for what is switched off.'];
+  return [true, mail_can_send() ? 'Test sent to '.$to.'.' : 'Test queued to '.$to.'. It goes out once email sending is switched on.'];
+}
+
 /* The marketing frequency cap (Admin > Emails > Settings: per day and per week). Counts the marketing emails sent to
    this address (registry kind 'marketing'; order, account, requested and partner emails never count). null when one
    more may go now, else the earliest moment both caps allow one. */

@@ -24,10 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       if (!filter_var($te, FILTER_VALIDATE_EMAIL)) { $msg = 'Enter a valid test email.'; $msgClass = 'bad'; }
       else {
         $html = email_layout($f['subject'], $bodyHtml, null);
-        $queued = mail_enqueue($te, 'Test', 'broadcast', '[TEST] '.$f['subject'], $html, 'bctest:'.$te.':'.substr(hash('sha256', $f['subject'].$f['body']), 0, 12));
-        $msg = $queued
-          ? 'Test email queued. It sends when the independently enabled email worker runs.'
-          : 'Test not queued. The address must have active marketing consent and all email gates must be approved.';
+        /* a test reaches any typed address at once, with no consent needed (mail_send_test()) */
+        [$queued, $testMessage] = mail_send_test($te, 'broadcast', $f['subject'], $html, (string)(admin_operator_id() ?: 'admin'));
+        $msg = esc($testMessage);
         if (!$queued) $msgClass = 'bad';
       }
     } else {

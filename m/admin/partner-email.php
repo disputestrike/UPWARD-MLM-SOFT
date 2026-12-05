@@ -128,8 +128,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!filter_var($te, FILTER_VALIDATE_EMAIL)) $error = 'Enter your own email address to send a test.';
             else {
                 [$subject, $html] = $render(['name' => 'Test Partner', 'id' => 'NG123456'], $base.'/m/business-claim.php?t=TEST-LINK-ONLY');
-                $ok = mail_enqueue($te, 'Test', 'partner_notice', '[TEST] '.$subject, $html, 'pntest:'.$te.':'.substr(hash('sha256', $form['subject'].$form['body']), 0, 12).':'.time());
-                $message = $ok ? 'Test queued to '.$te.'. Use "Send the next batch now" to deliver it. The setup link in a test does not work.' : 'The test could not be queued (is the address unsubscribed?).';
+                /* a test reaches any typed address at once (mail_send_test()) */
+                [$ok, $testMessage] = mail_send_test($te, 'partner_notice', $subject, $html, $operator !== '' ? $operator : 'admin');
+                $message = $ok ? $testMessage.' The setup link in a test does not work.' : $testMessage;
                 if (!$ok) { $error = $message; $message = ''; }
             }
         } elseif ($act === 'queue') {

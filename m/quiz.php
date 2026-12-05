@@ -31,7 +31,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $st = mysqli_prepare($l, "INSERT INTO m_leads (email,source,code,utm_source,utm_medium,utm_campaign,referrer,landing,created_at,updated_at)
       VALUES (?,'quiz','',?,?,?,?,?,NOW(),NOW())
       ON DUPLICATE KEY UPDATE source=VALUES(source),updated_at=NOW()");
-    if ($st) { mysqli_stmt_bind_param($st, 'ssssss', $email, $aSource, $aMedium, $aCampaign, $aRef, $aLanding); @mysqli_stmt_execute($st); }
+    if ($st) {
+      mysqli_stmt_bind_param($st, 'ssssss', $email, $aSource, $aMedium, $aCampaign, $aRef, $aLanding);
+      /* a new address (1 row inserted) also gets the first touch's ad click ids, as it gets the UTM columns */
+      if (@mysqli_stmt_execute($st) && mysqli_stmt_affected_rows($st) === 1) attribution_save_click_ids($l, 'm_leads', 'email', $email, $attr);
+    }
   }
 
   /* Sending the email is the opt-in: the step says so under the button. Skipping records nothing about the person. */

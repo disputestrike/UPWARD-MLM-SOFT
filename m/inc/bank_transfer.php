@@ -652,6 +652,8 @@ function bank_transfer_apply_verified_payment(mysqli $db, int $submissionId, str
   @include_once __DIR__.'/commission.php';
   if (function_exists('commission_capture')) @commission_capture($orderRef);
   bank_transfer_queue_paid_email($db, $orderRef);
+  /* the order's server Purchase, with the choice the customer made when they reserved it (never this operator's cookies) */
+  if (function_exists('payment_after_paid_signal')) payment_after_paid_signal($orderRef);
   return ['ok'=>true,'message'=>'Payment applied. Order is paid; the held stock and compensation were updated once.','order_ref'=>$orderRef];
 }
 

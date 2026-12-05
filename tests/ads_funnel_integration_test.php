@@ -18,9 +18,16 @@ declare(strict_types=1);
  * pixel gets its standard events with the event id; the CSP lists both; Global Privacy Control visitors are offered no
  * Accept button and the campaign landing page logs nothing without consent; the Launch checklist reads the same IDs.
  * The browser side runs in Node (tests/fixtures/ads_funnel_events_harness.js) where node is installed.
+ * Group 3 (section 11): the first touch keeps the ad click ids (fbclid, gclid, gbraid, wbraid, ttclid, msclkid) and,
+ * only after consent, lives on in upw_attr, a signed 90-day cookie that is refused when changed and removed on decline
+ * or GPC; the click ids reach the order, the lead and the payment intent; Meta's fbc is built from the fbclid when the
+ * cookie is missing; a payment PayPal or Paystack confirms with no browser sends one server Purchase ('Purchase-<ref>',
+ * the thank-you page's id) with the consent and match data saved at checkout, never twice and never without consent;
+ * the dashboard and Finance show campaign and ad click beside the source.
  * It sets up every product, order and setting it needs and puts them back afterwards.
  */
 putenv('APP_ENV=test');
+if (strlen((string)getenv('APP_SECRET')) < 32) putenv('APP_SECRET=ads-funnel-test-secret-at-least-32-characters');   /* upw_attr is signed with it */
 if ((string)getenv('APP_URL') === '') putenv('APP_URL=http://upward.test');
 require_once __DIR__.'/../m/admin/inc.php';
 require_once __DIR__.'/../m/inc/track_php.php';
@@ -54,6 +61,18 @@ $cleanup = static function () use ($db, $ref): void {
     $db->query("DELETE FROM m_orders WHERE ref IN ('UP-FA0000A2','UP-FA0000A3')");
     $db->query("DELETE FROM m_events WHERE event_id LIKE '%UP-FA0000A2%' OR event_id LIKE '%UP-FA0000A3%' OR (name='LandingView' AND props_json LIKE '%funneltest-lp%')");
     if ($db->query("SHOW TABLES LIKE 'm_landing'")->num_rows > 0) $db->query("DELETE FROM m_landing WHERE slug='funneltest-lp'");
+    /* group 3: the leads, payments and orders of section 11 (every address is ft3-...@example.test) */
+    $ft3Refs = "SELECT ref FROM m_orders WHERE email LIKE 'ft3-%@example.test' OR ref IN ('UP-FA0000B1','UP-FA0000B2')";
+    $db->query("DELETE FROM m_events WHERE event_id IN (SELECT CONCAT('Purchase-',ref) FROM ({$ft3Refs}) x) OR email LIKE 'ft3-%@example.test'");
+    $db->query("DELETE FROM m_order_items WHERE order_id IN (SELECT id FROM (SELECT id FROM m_orders WHERE email LIKE 'ft3-%@example.test' OR ref IN ('UP-FA0000B1','UP-FA0000B2')) x)");
+    $db->query("DELETE FROM m_order_state_events WHERE order_ref IN (SELECT ref FROM ({$ft3Refs}) x)");
+    $db->query("DELETE FROM m_inventory_reservations WHERE payment_intent_id IN (SELECT id FROM (SELECT id FROM m_payment_intents WHERE JSON_UNQUOTE(JSON_EXTRACT(customer_snapshot,'$.email')) LIKE 'ft3-%@example.test' OR order_ref IN ('UP-FA0000B1','UP-FA0000B2')) x)");
+    $db->query("DELETE FROM m_payment_events WHERE event_id LIKE 'WH-FT3-%' OR event_id LIKE 'browser:FTCAP%' OR provider_order_id LIKE 'FTPP%' OR event_id LIKE 'charge.success:73%'");
+    $db->query("DELETE FROM m_payment_intents WHERE JSON_UNQUOTE(JSON_EXTRACT(customer_snapshot,'$.email')) LIKE 'ft3-%@example.test' OR order_ref IN ('UP-FA0000B1','UP-FA0000B2')");
+    $db->query("DELETE FROM m_orders WHERE email LIKE 'ft3-%@example.test' OR ref IN ('UP-FA0000B1','UP-FA0000B2')");
+    foreach (['m_leads', 'm_marketing_consent_events', 'm_crm_contacts', 'm_lifecycle_enrollments', 'm_quiz_answers'] as $t) $db->query("DELETE FROM {$t} WHERE email LIKE 'ft3-%@example.test'");
+    $db->query("DELETE FROM m_email_queue WHERE to_email LIKE 'ft3-%@example.test'");
+    $db->query("DELETE FROM m_rate WHERE rkey LIKE '%198.51.100.7%'");
     settings_all(true);
 };
 $cleanup();
@@ -526,6 +545,299 @@ af_check('thank-you for a paid order: the Google tag loads the Ads ID, upwTrack 
     && ($puAds[0]['transaction_id'] ?? '') === 'UP-FA0000A2' && (float)($puAds[0]['value'] ?? 0) === 45.0 && ($puAds[0]['currency'] ?? '') === 'USD', substr($tyAdsErr, 0, 300));
 [$tyUnpaid, $tyUnpaidErr] = $renderThanks('UP-FA0000A3');
 af_check('an unpaid order sends no Purchase, so Google Ads counts nothing', strpos($tyUnpaid, 'Order UP-FA0000A3') !== false && $events($tyUnpaid, 'Purchase') === [], substr($tyUnpaidErr, 0, 300));
+
+/* =====================================================================================================
+ * 11. Group 3: attribution that survives the in-app browser, and a Purchase for every paid order
+ * ===================================================================================================== */
+require_once __DIR__.'/../m/inc/pay.php';
+require_once __DIR__.'/../m/inc/payments.php';
+require_once __DIR__.'/../m/inc/paystack.php';
+putenv('COMMISSIONS_ENABLED=0');
+$appSecret = (string)getenv('APP_SECRET');
+$run3 = strtolower(bin2hex(random_bytes(3)));
+unset($_SERVER['HTTP_SEC_GPC']);
+$_COOKIE = ['upw_consent' => 'accepted'];
+
+/* 11.1 the first touch keeps the click ids */
+$touch = attribution_from_request(['utm_source' => 'facebook', 'utm_campaign' => 'xmas-trio', 'fbclid' => 'IwAR0Fun_nel-1', 'gclid' => 'Cj0KCQ.test~1', 'gbraid' => '0AAAAA-gb',
+    'wbraid' => 'CjkKwb', 'ttclid' => 'E.C.P.tt_1', 'msclkid' => '3f2a1b0c4d5e6f70', 'other' => 'x'], ['REQUEST_URI' => '/m/l.php?slug=x&fbclid=IwAR0Fun_nel-1', 'HTTP_HOST' => 'upward.test']);
+af_check('11.1 the first touch keeps the six ad click ids beside the UTM tags, with the landing page and the time',
+    $touch['source'] === 'facebook' && $touch['campaign'] === 'xmas-trio' && $touch['fbclid'] === 'IwAR0Fun_nel-1' && $touch['gclid'] === 'Cj0KCQ.test~1' && $touch['gbraid'] === '0AAAAA-gb'
+    && $touch['wbraid'] === 'CjkKwb' && $touch['ttclid'] === 'E.C.P.tt_1' && $touch['msclkid'] === '3f2a1b0c4d5e6f70' && !isset($touch['other'])
+    && $touch['landing'] === '/m/l.php?slug=x&fbclid=IwAR0Fun_nel-1' && abs($touch['ts'] - time()) < 5, json_encode($touch));
+$bare = attribution_from_request(['fbclid' => 'IwAR0OnlyClick'], ['REQUEST_URI' => '/m/index.php?fbclid=IwAR0OnlyClick']);
+af_check('11.1 a click id alone is a first touch (an in-app browser sends no referrer, and an ad may carry no UTM tags)', ($bare['fbclid'] ?? '') === 'IwAR0OnlyClick' && ($bare['source'] ?? null) === '');
+af_check('11.1 a click id keeps only the characters the platforms use, at most 255', attribution_clean_click_id('abc<script>"x') === 'abcscriptx' && attribution_clean_click_id(['a']) === ''
+    && strlen(attribution_clean_click_id(str_repeat('a', 400))) === 255 && attribution_from_request(['gclid' => ['x']], []) === []);
+
+/* 11.2 the cookie is signed, and refused when changed */
+$signed = attribution_cookie_encode($touch);
+$back = attribution_cookie_decode($signed);
+af_check('11.2 upw_attr is signed with APP_SECRET and reads back the same first touch', $signed !== '' && is_array($back) && $back['source'] === 'facebook' && $back['campaign'] === 'xmas-trio'
+    && $back['fbclid'] === 'IwAR0Fun_nel-1' && $back['msclkid'] === '3f2a1b0c4d5e6f70' && $back['landing'] === $touch['landing'] && $back['ts'] === $touch['ts'], $signed);
+$forge = static function (string $cookie, array $change): string {
+    [$body, $sig] = explode('.', $cookie, 2);
+    return attribution_b64url((string)json_encode($change + (array)json_decode((string)base64_decode(strtr($body, '-_', '+/')), true), JSON_UNESCAPED_SLASHES)).'.'.$sig;
+};
+[$sBody, $sSig] = explode('.', $signed, 2);
+af_check('11.2 a cookie whose contents were changed (another source, another click id) is refused', attribution_cookie_decode($forge($signed, ['source' => 'google'])) === null
+    && attribution_cookie_decode($forge($signed, ['fbclid' => 'IwAR0Stolen'])) === null);
+af_check('11.2 a changed signature, a missing one, or anything not in the signed form is refused', attribution_cookie_decode($sBody.'.'.(($sSig[0] === 'A' ? 'B' : 'A').substr($sSig, 1))) === null
+    && attribution_cookie_decode($sBody) === null && attribution_cookie_decode('') === null && attribution_cookie_decode('abc.def') === null);
+putenv('APP_SECRET=another-site-secret-entirely-at-least-32-characters'); $otherSite = attribution_cookie_encode($touch); putenv('APP_SECRET='.$appSecret);
+af_check('11.2 a cookie signed with another secret is refused', $otherSite !== '' && attribution_cookie_decode($otherSite) === null);
+af_check('11.2 a first touch older than 90 days is refused; one of 89 days is read', attribution_cookie_decode(attribution_cookie_encode(['source' => 'old', 'ts' => time() - 91 * 86400])) === null
+    && is_array(attribution_cookie_decode(attribution_cookie_encode(['source' => 'recent', 'ts' => time() - 89 * 86400]))));
+putenv('APP_SECRET=short'); $unsigned = attribution_cookie_encode($touch); putenv('APP_SECRET='.$appSecret);
+af_check('11.2 without APP_SECRET no cookie is made at all (nothing unsigned is kept)', $unsigned === '');
+$opt = attribution_cookie_options(time() + 90 * 86400);
+$_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https'; $secureOpt = attribution_cookie_options(0)['secure']; unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
+putenv('APP_ENV=production'); $prodOpt = attribution_cookie_options(0)['secure']; putenv('APP_ENV=test');
+af_check('11.2 the cookie is HttpOnly, SameSite=Lax, for the whole site, 90 days; Secure on HTTPS and always in production', $opt['httponly'] === true && $opt['samesite'] === 'Lax'
+    && $opt['path'] === '/' && abs($opt['expires'] - time() - 90 * 86400) < 5 && $secureOpt === true && $prodOpt === true);
+
+/* 11.3 through a real web server: no cookie without consent, written after Accept, read back on a later visit */
+$leadRow = static function (string $email) use ($db): ?array {
+    $st = $db->prepare('SELECT utm_source,utm_campaign,fbclid,gclid,ttclid,msclkid FROM m_leads WHERE email=?'); $st->bind_param('s', $email); $st->execute();
+    return $st->get_result()->fetch_assoc() ?: null;
+};
+if ($up) {
+    $rawAttr = static function (string $path, array $cookies, array $headers, string $ip) use ($port): array {
+        $h = array_merge(['Accept: text/html', 'X-Forwarded-For: '.$ip], $headers);
+        if ($cookies) $h[] = 'Cookie: '.implode('; ', array_map(static fn($k, $v) => $k.'='.$v, array_keys($cookies), $cookies));
+        @file_get_contents('http://127.0.0.1:'.$port.$path, false, stream_context_create(['http' => ['method' => 'GET', 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 60, 'header' => implode("\r\n", $h)."\r\n"]]));
+        $lines = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : ($http_response_header ?? []);
+        return array_values(array_filter($lines, static fn($l) => stripos($l, 'Set-Cookie: upw_attr=') === 0));
+    };
+    $vjar = [];
+    af_http($port, 'GET', '/m/free.php?utm_source=fttest&utm_campaign=spring-sale&fbclid=IwAR0FTEST1&gclid=CjFTEST1', $vjar, null, [], '198.51.100.71');
+    af_check('11.3 an ad click before any choice on the cookie notice: no upw_attr cookie, the first touch waits in the session', !isset($vjar['upw_attr']) && isset($vjar['upward_session']), json_encode($vjar));
+    $vjar['upw_consent'] = 'accepted';
+    af_http($port, 'GET', '/m/free.php', $vjar, null, [], '198.51.100.71');
+    $kept = attribution_cookie_decode((string)($vjar['upw_attr'] ?? ''));
+    af_check('11.3 after Accept the next page writes upw_attr, signed, holding that first touch with its click ids', is_array($kept) && $kept['source'] === 'fttest' && $kept['campaign'] === 'spring-sale'
+        && ($kept['fbclid'] ?? '') === 'IwAR0FTEST1' && ($kept['gclid'] ?? '') === 'CjFTEST1', (string)($vjar['upw_attr'] ?? '').' '.$serverErrors());
+    $hdr = $rawAttr('/m/free.php?utm_source=fthdr&fbclid=IwAR0HDR', ['upw_consent' => 'accepted'], [], '198.51.100.72');
+    $hdrS = $rawAttr('/m/free.php?utm_source=fthdr&fbclid=IwAR0HDR', ['upw_consent' => 'accepted'], ['X-Forwarded-Proto: https'], '198.51.100.72');
+    af_check('11.3 the header says HttpOnly, SameSite=Lax, path /, 90 days (Max-Age=7776000), and Secure over HTTPS', count($hdr) === 1 && stripos($hdr[0], '; HttpOnly') !== false
+        && stripos($hdr[0], 'SameSite=Lax') !== false && stripos($hdr[0], 'Max-Age=7776000') !== false && stripos($hdr[0], 'path=/') !== false && stripos($hdr[0], '; secure') === false
+        && count($hdrS) === 1 && stripos($hdrS[0], '; secure') !== false, implode(' | ', array_merge($hdr, $hdrS)));
+    $noneH = $rawAttr('/m/free.php?utm_source=fthdr&fbclid=IwAR0HDR', [], [], '198.51.100.72');
+    $declH = $rawAttr('/m/free.php?utm_source=fthdr&fbclid=IwAR0HDR', ['upw_consent' => 'declined'], [], '198.51.100.72');
+    $gpcH = $rawAttr('/m/free.php?utm_source=fthdr&fbclid=IwAR0HDR', ['upw_consent' => 'accepted'], ['Sec-GPC: 1'], '198.51.100.72');
+    af_check('11.3 no upw_attr without a choice, when declined, or with Global Privacy Control (even with the cookie accepted)', $noneH === [] && $declH === [] && $gpcH === [], implode(' | ', array_merge($noneH, $declH, $gpcH)));
+    $goneG = $rawAttr('/m/free.php', ['upw_consent' => 'accepted', 'upw_attr' => $vjar['upw_attr'] ?? ''], ['Sec-GPC: 1'], '198.51.100.73');
+    $goneD = $rawAttr('/m/free.php', ['upw_consent' => 'declined', 'upw_attr' => $vjar['upw_attr'] ?? ''], [], '198.51.100.73');
+    af_check('11.3 a visitor who declines later, or sends Global Privacy Control, has the cookie removed', count($goneG) === 1 && strpos($goneG[0], 'upw_attr=deleted;') !== false
+        && count($goneD) === 1 && strpos($goneD[0], 'upw_attr=deleted;') !== false, implode(' | ', array_merge($goneG, $goneD)));
+
+    $leadVia = static function (array $jar, string $email, string $ip, array $headers = []) use ($port): array {
+        $page = af_http($port, 'GET', '/m/free.php', $jar, null, $headers, $ip);
+        $csrf = preg_match('/name="csrf" value="([a-f0-9]+)"/', $page['body'], $m) ? $m[1] : '';
+        $r = af_http($port, 'POST', '/m/lead.php', $jar, ['__json' => ['email' => $email, 'marketing_consent' => true, 'csrf' => $csrf, 'source' => 'funnel_test']], $headers, $ip);
+        return [$r, $jar];
+    };
+    $e1 = "ft3-back-{$run3}@example.test";
+    [$r1] = $leadVia(['upw_consent' => 'accepted', 'upw_attr' => (string)($vjar['upw_attr'] ?? '')], $e1, '198.51.100.74');
+    $row1 = $leadRow($e1);
+    af_check('11.3 a later visit in a new session (as when an in-app browser hands over to another) reads the first touch back from the cookie: the lead is credited, click ids included',
+        $r1['status'] === 200 && $row1 && $row1['utm_source'] === 'fttest' && $row1['utm_campaign'] === 'spring-sale' && $row1['fbclid'] === 'IwAR0FTEST1' && $row1['gclid'] === 'CjFTEST1',
+        $r1['body'].' '.json_encode($row1).' '.$serverErrors());
+    $e2 = "ft3-forged-{$run3}@example.test";
+    [$r2, $j2] = $leadVia(['upw_consent' => 'accepted', 'upw_attr' => $forge((string)($vjar['upw_attr'] ?? ''), ['source' => 'google', 'fbclid' => 'IwAR0Stolen'])], $e2, '198.51.100.75');
+    $row2 = $leadRow($e2);
+    af_check('11.3 a changed cookie is removed and credits nothing', $r2['status'] === 200 && ($j2['upw_attr'] ?? '') === 'deleted' && $row2 && $row2['utm_source'] === '' && $row2['fbclid'] === null, json_encode([$row2, $j2]));
+    $e3 = "ft3-gpc-{$run3}@example.test";
+    [$r3, $j3] = $leadVia(['upw_consent' => 'accepted', 'upw_attr' => (string)($vjar['upw_attr'] ?? '')], $e3, '198.51.100.76', ['Sec-GPC: 1']);
+    $row3 = $leadRow($e3);
+    af_check('11.3 with Global Privacy Control the cookie is never read: removed, and the lead is not credited from it', $r3['status'] === 200 && ($j3['upw_attr'] ?? '') === 'deleted'
+        && $row3 && $row3['utm_source'] === '' && $row3['fbclid'] === null, json_encode([$row3, $j3]));
+
+    /* 11.4 the quiz stores the click id on a new lead; an address already on the list keeps its first touch */
+    $quizLead = static function (string $query, string $email, string $ip) use ($port): ?array {
+        $jar = ['upw_consent' => 'accepted'];
+        $page = af_http($port, 'GET', '/m/quiz.php'.$query, $jar, null, [], $ip);
+        $csrf = preg_match('/name="csrf" value="([a-f0-9]+)"/', $page['body'], $m) ? $m[1] : '';
+        return json_decode(af_http($port, 'POST', '/m/quiz.php', $jar, ['csrf' => $csrf, 'goal' => 'sugar', 'email' => $email], [], $ip)['body'], true);
+    };
+    $qe = "ft3-quiz-{$run3}@example.test";
+    $q1 = $quizLead('?utm_source=ftquiz&ttclid=E.C.P.FTQUIZ1', $qe, '198.51.100.77');
+    $qrow = $leadRow($qe);
+    af_check('11.4 the quiz stores the click id on a new lead, beside its UTM tags', ($q1['ok'] ?? false) === true && $qrow && $qrow['utm_source'] === 'ftquiz' && $qrow['ttclid'] === 'E.C.P.FTQUIZ1', json_encode([$q1, $qrow]));
+    $q2 = $quizLead('?utm_source=ftother&msclkid=FTMSCLK2', $qe, '198.51.100.78');
+    $qrow2 = $leadRow($qe);
+    af_check('11.4 a later visit with another click id does not overwrite the first touch of an address already on the list', ($q2['ok'] ?? false) === true && $qrow2
+        && $qrow2['utm_source'] === 'ftquiz' && $qrow2['ttclid'] === 'E.C.P.FTQUIZ1' && $qrow2['msclkid'] === null, json_encode($qrow2));
+}
+
+/* 11.5 Meta's fbc from the fbclid when the _fbc cookie is missing */
+$_COOKIE = ['upw_consent' => 'accepted']; $_GET = [];
+$_SESSION['m_attr'] = ['source' => 'facebook', 'ts' => 1764900000, 'fbclid' => 'IwAR0FBC1'];
+$fbcEvent = capi_event('Lead', 'FunnelTest-fbc1', '', null, 'USD');
+af_check('11.5 no _fbc cookie but an fbclid known: fbc is fb.1.<time of the click in ms>.<fbclid>', ($fbcEvent['user_data']['fbc'] ?? '') === 'fb.1.1764900000000.IwAR0FBC1', json_encode($fbcEvent['user_data']));
+$_GET = ['fbclid' => 'IwAR0FROMLINK'];
+$linkEvent = capi_event('Lead', 'FunnelTest-fbc2', '', null, 'USD');
+af_check('11.5 a click id in this very link is the newest click', preg_match('/^fb\.1\.\d{13}\.IwAR0FROMLINK$/', (string)($linkEvent['user_data']['fbc'] ?? '')) === 1, json_encode($linkEvent['user_data']));
+$_GET = []; $_COOKIE['_fbc'] = 'fb.1.1764000000000.IwAR0COOKIE'; $_COOKIE['_fbp'] = 'fb.1.1764000000000.987654321';
+$cookieEvent = capi_event('Lead', 'FunnelTest-fbc3', '', null, 'USD');
+af_check('11.5 the _fbc cookie, when the pixel wrote one, is used as it is', ($cookieEvent['user_data']['fbc'] ?? '') === 'fb.1.1764000000000.IwAR0COOKIE' && ($cookieEvent['user_data']['fbp'] ?? '') === 'fb.1.1764000000000.987654321');
+$_COOKIE['_fbc'] = 'x"><script>'; unset($_SESSION['m_attr']['fbclid']);
+af_check('11.5 a _fbc cookie not in Meta\'s form is not passed on', !isset(capi_event('Lead', 'FunnelTest-fbc4', '', null, 'USD')['user_data']['fbc']));
+$_SESSION['m_attr'] = [];
+
+/* 11.6 a payment confirmed by PayPal's webhook: one server Purchase, with what was saved at checkout */
+putenv('PAYPAL_MERCHANT_ID=MERCHANT-FUNNEL'); putenv('META_CAPI_TOKEN=funnel-test-token');
+$GLOBALS['af_capi'] = [];
+$GLOBALS['upward_capi_transport'] = static function (string $url, string $json): array { $GLOBALS['af_capi'][] = ['url' => $url, 'body' => json_decode($json, true)]; return [200, '{"events_received":1}']; };
+$checkoutAs = static function (array $cookies, array $attr, array $server = []): void {
+    $_COOKIE = $cookies; $_GET = []; $_SESSION['m_attr'] = $attr;
+    unset($_SESSION['m_open_intent'], $_SERVER['HTTP_SEC_GPC']);
+    $_SERVER['REMOTE_ADDR'] = '203.0.113.77'; $_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (iPhone) FunnelTest [FBAN/FBIOS]';
+    foreach ($server as $k => $v) $_SERVER[$k] = $v;
+};
+$webhookAs = static function (): void {   /* what a provider's server-to-server call looks like: no cookies, no session of the shopper */
+    $_COOKIE = []; $_GET = []; $_SESSION['m_attr'] = []; unset($_SESSION['m_open_intent'], $_SERVER['HTTP_SEC_GPC']);
+    $_SERVER['REMOTE_ADDR'] = '173.0.82.126'; $_SERVER['HTTP_USER_AGENT'] = 'PayPal/AUHD-214.0-58443520';
+};
+$ft3Totals = ['items' => [['product_id' => 900301, 'name' => 'FUNNELTEST Bottle', 'qty' => 2, 'price' => 30.00, 'sub' => 0, 'line' => 60.00, 'unit_bv' => 25.0, 'line_bv' => 50.0, 'net_line_sales' => 60.00]],
+    'subtotal' => 60.00, 'commissionable_subtotal' => 60.00, 'commissionable_bv' => 50.0, 'savings' => 0, 'qty_savings' => 0, 'discount' => 0, 'shipping' => 0, 'tax' => 0, 'tax_state' => '',
+    'total' => 60.00, 'is_subscription' => 0, 'code' => ''];
+$ft3Buyer = static fn(string $tag): array => ['email' => "ft3-{$tag}-{$run3}@example.test", 'name' => 'Funnel Buyer', 'phone' => '2145550100', 'address' => '1 Test Way, Irving TX 75038',
+    'line1' => '1 Test Way', 'city' => 'Irving', 'state' => 'TX', 'zip' => '75038', 'user_id' => ''];
+$intentRow = static function (string $intentRef) use ($db): array { $st = $db->prepare('SELECT * FROM m_payment_intents WHERE intent_ref=?'); $st->bind_param('s', $intentRef); $st->execute(); return $st->get_result()->fetch_assoc() ?: []; };
+$orderRow = static function (string $ref) use ($db): array { $st = $db->prepare('SELECT * FROM m_orders WHERE ref=?'); $st->bind_param('s', $ref); $st->execute(); return $st->get_result()->fetch_assoc() ?: []; };
+$serverRows = static function (string $ref) use ($db): int { $id = 'Purchase-'.$ref; $st = $db->prepare("SELECT COUNT(*) FROM m_events WHERE event_id=? AND source='server'"); $st->bind_param('s', $id); $st->execute(); return (int)$st->get_result()->fetch_row()[0]; };
+$ppPayload = static fn(string $orderId, string $captureId): array => ['id' => $orderId, 'status' => 'COMPLETED', 'purchase_units' => [['payee' => ['merchant_id' => 'MERCHANT-FUNNEL'],
+    'payments' => ['captures' => [['id' => $captureId, 'status' => 'COMPLETED', 'amount' => ['currency_code' => 'USD', 'value' => '60.00'], 'final_capture' => true]]]]]];
+
+$ppTs = time() - 600;
+$checkoutAs(['upw_consent' => 'accepted', '_fbp' => 'fb.1.1764900000000.1234567890'], ['source' => 'facebook', 'medium' => 'paid_social', 'campaign' => 'xmas-trio', 'content' => '', 'term' => '',
+    'referrer' => '', 'landing' => '/m/l.php?slug=xmas&fbclid=IwAR0PAYPAL1', 'ts' => $ppTs, 'fbclid' => 'IwAR0PAYPAL1', 'gclid' => 'CjPAYPAL1']);
+$ppIntent = payment_intent_create($ft3Totals, $ft3Buyer('paypal'));
+$ppOrder = 'FTPP'.strtoupper($run3).'A1'; $ppCapture = 'FTCAP'.strtoupper($run3).'A1';
+$ppReady = is_array($ppIntent) && payment_intent_attach_provider_order((string)$ppIntent['intent_ref'], $ppOrder);
+$ir = $ppReady ? $intentRow((string)$ppIntent['intent_ref']) : [];
+af_check('11.6 at checkout the intent keeps the choice (accepted), the _fbp cookie, the address and the browser, and the click ids beside the UTM snapshot',
+    $ppReady && ($ir['ad_consent'] ?? '') === 'accepted' && $ir['ad_fbp'] === 'fb.1.1764900000000.1234567890' && $ir['ad_fbc'] === null && $ir['ad_client_ip'] === '203.0.113.77'
+    && strpos((string)$ir['ad_user_agent'], 'FBAN/FBIOS') !== false && $ir['fbclid'] === 'IwAR0PAYPAL1' && $ir['gclid'] === 'CjPAYPAL1' && $ir['ttclid'] === null
+    && (json_decode((string)$ir['attribution_snapshot'], true)['campaign'] ?? '') === 'xmas-trio', payment_intent_create_error().' '.json_encode($ir));
+$webhookAs();
+$ppRes = $ppReady ? payment_finalize_capture($ppOrder, $ppPayload($ppOrder, $ppCapture), 'WH-FT3-'.$run3.'-A', 'PAYMENT.CAPTURE.COMPLETED', hash('sha256', 'ft3-'.$ppOrder)) : [];
+$ppRef = (string)($ppIntent['order_ref'] ?? '');
+$calls = $GLOBALS['af_capi'];
+$ev = $calls[0]['body']['data'][0] ?? [];
+af_check('11.6 PayPal\'s webhook settles the order and one server Purchase goes, with the id the thank-you page uses', !empty($ppRes['ok']) && count($calls) === 1
+    && ($ev['event_name'] ?? '') === 'Purchase' && ($ev['event_id'] ?? '') === 'Purchase-'.$ppRef, json_encode($ppRes).' calls='.count($calls));
+af_check('11.6 it carries the address, browser and _fbp saved at checkout (not the webhook\'s own), and fbc built from the fbclid and the time of the click',
+    ($ev['user_data']['client_ip_address'] ?? '') === '203.0.113.77' && strpos((string)($ev['user_data']['client_user_agent'] ?? ''), 'FBAN/FBIOS') !== false
+    && ($ev['user_data']['fbp'] ?? '') === 'fb.1.1764900000000.1234567890' && ($ev['user_data']['fbc'] ?? '') === 'fb.1.'.($ppTs * 1000).'.IwAR0PAYPAL1'
+    && ($ev['user_data']['em'][0] ?? '') === hash('sha256', "ft3-paypal-{$run3}@example.test"), json_encode($ev['user_data'] ?? []));
+af_check('11.6 and the money and products: value, currency, order_id, content_ids, num_items; action_source website',
+    (float)($ev['custom_data']['value'] ?? 0) === 60.0 && ($ev['custom_data']['currency'] ?? '') === 'USD' && ($ev['custom_data']['order_id'] ?? '') === $ppRef
+    && ($ev['custom_data']['content_ids'] ?? null) === ['FUNNELTEST-A'] && ($ev['custom_data']['num_items'] ?? 0) === 2 && ($ev['action_source'] ?? '') === 'website', json_encode($ev['custom_data'] ?? []));
+af_check('11.6 the token goes only in the address of the call, never in the event', strpos((string)($calls[0]['url'] ?? ''), '/1234567890123/events?access_token=funnel-test-token') !== false
+    && strpos((string)json_encode($calls[0]['body'] ?? []), 'funnel-test-token') === false);
+$po = $orderRow($ppRef);
+af_check('11.6 the order carries the first touch: UTM source and campaign, fbclid and gclid in their own columns', ($po['utm_source'] ?? '') === 'facebook' && $po['utm_campaign'] === 'xmas-trio'
+    && $po['fbclid'] === 'IwAR0PAYPAL1' && $po['gclid'] === 'CjPAYPAL1' && $po['gbraid'] === null && $po['msclkid'] === null, json_encode($po));
+af_check('11.6 the order records that its Purchase went, and our own table has one Purchase row for it', $po['ad_purchase_at'] !== null && $po['ad_purchase_status'] === 'sent' && $serverRows($ppRef) === 1);
+$again = payment_finalize_capture($ppOrder, $ppPayload($ppOrder, $ppCapture), 'WH-FT3-'.$run3.'-A2', 'PAYMENT.CAPTURE.COMPLETED', hash('sha256', 'ft3-'.$ppOrder.'-2'));
+$late = payment_finalize_capture($ppOrder, $ppPayload($ppOrder, $ppCapture), 'browser:'.$ppCapture, 'BROWSER.CAPTURE.COMPLETED', hash('sha256', 'ft3b-'.$ppOrder));
+af_check('11.6 PayPal sending it again, or the shopper\'s browser coming back after, sends nothing more', !empty($again['duplicate']) && !empty($late['duplicate']) && count($GLOBALS['af_capi']) === 1);
+af_check('11.6 asked again directly, it answers that it was already sent', ad_purchase_signal($ppRef) === 'skip:claimed' && count($GLOBALS['af_capi']) === 1 && $serverRows($ppRef) === 1);
+[$tyPp, $tyPpErr] = $renderThanks($ppRef);
+$tyPu = $events($tyPp, 'Purchase');
+af_check('11.6 the thank-you page then sends no second server copy, and its browser copy has the same event id, so Meta keeps one',
+    count($tyPu) === 1 && ($tyPu[0]['event_id'] ?? '') === 'Purchase-'.$ppRef && $serverRows($ppRef) === 1 && ($orderRow($ppRef)['ad_purchase_status'] ?? '') === 'sent', substr($tyPpErr, 0, 300));
+
+/* 11.7 declined at checkout: Paystack's webhook settles the order and nothing goes to Meta */
+$checkoutAs(['upw_consent' => 'declined', '_fbp' => 'fb.1.1764900000000.555'], ['source' => 'tiktok', 'medium' => 'paid', 'campaign' => 'winter', 'content' => '', 'term' => '', 'referrer' => '',
+    'landing' => '/m/index.php', 'ts' => time() - 60, 'ttclid' => 'E.C.P.PSDECLINED1']);
+$psIntent = payment_intent_create($ft3Totals, $ft3Buyer('paystack'), 'paystack', 'USD');
+$psRefIntent = (string)($psIntent['intent_ref'] ?? '');
+$psReady = $psRefIntent !== '' && paystack_intent_attach($psRefIntent);
+$ir2 = $psReady ? $intentRow($psRefIntent) : [];
+af_check('11.7 declined at checkout: the intent says so and keeps no Meta cookie, address or browser; the click id is kept first-party, like the UTM tags',
+    $psReady && ($ir2['ad_consent'] ?? '') === 'declined' && $ir2['ad_fbp'] === null && $ir2['ad_client_ip'] === null && $ir2['ad_user_agent'] === null && $ir2['ttclid'] === 'E.C.P.PSDECLINED1', json_encode($ir2));
+$webhookAs();
+$psData = ['id' => 7300000 + random_int(1, 99999), 'domain' => 'test', 'status' => 'success', 'reference' => $psRefIntent, 'amount' => 6000, 'currency' => 'USD', 'paid_at' => gmdate('Y-m-d\TH:i:s.000\Z'),
+    'channel' => 'card', 'gateway_response' => 'Successful', 'customer' => ['email' => "ft3-paystack-{$run3}@example.test"], 'authorization' => ['reusable' => false]];
+$psRes = $psReady ? payment_finalize_paystack($psRefIntent, $psData, 'charge.success:'.$psData['id'], 'PAYSTACK.CHARGE.SUCCESS', hash('sha256', (string)json_encode($psData))) : [];
+$psRef = (string)($psIntent['order_ref'] ?? '');
+af_check('11.7 Paystack\'s webhook settles the order; nothing goes to Meta and the order records why', !empty($psRes['ok']) && count($GLOBALS['af_capi']) === 1
+    && ($orderRow($psRef)['ad_purchase_status'] ?? '') === 'skip:noconsent' && ($orderRow($psRef)['ttclid'] ?? '') === 'E.C.P.PSDECLINED1', json_encode($psRes));
+$checkoutAs(['upw_consent' => 'accepted', '_fbp' => 'fb.1.1764900000000.555'], [], ['HTTP_SEC_GPC' => '1']);
+$gpcCtx = payment_intent_ad_context();
+af_check('11.7 Global Privacy Control at checkout counts as declined, whatever the cookie says, and nothing about the browser is kept', $gpcCtx['consent'] === 'declined' && $gpcCtx['ip'] === null && $gpcCtx['fbp'] === null && $gpcCtx['ua'] === null);
+unset($_SERVER['HTTP_SEC_GPC']);
+
+/* 11.8 the shopper's own browser declined between checkout and payment: their latest choice wins */
+$checkoutAs(['upw_consent' => 'accepted', '_fbp' => 'fb.1.1764900000000.777'], ['source' => 'google', 'medium' => 'cpc', 'campaign' => 'brand', 'content' => '', 'term' => '', 'referrer' => '',
+    'landing' => '/m/index.php', 'ts' => time() - 30, 'gclid' => 'CjWITHDRAW1']);
+$wIntent = payment_intent_create($ft3Totals, $ft3Buyer('withdrawn'));
+$wOrder = 'FTPP'.strtoupper($run3).'B2'; $wCapture = 'FTCAP'.strtoupper($run3).'B2';
+$wReady = is_array($wIntent) && payment_intent_attach_provider_order((string)$wIntent['intent_ref'], $wOrder);
+$_SESSION['m_open_intent'] = (string)($wIntent['intent_ref'] ?? '');   /* this browser started the payment */
+$_COOKIE = ['upw_consent' => 'declined'];                               /* and pressed Cookie preferences > Decline since */
+$wRes = $wReady ? payment_finalize_capture($wOrder, $ppPayload($wOrder, $wCapture), 'browser:'.$wCapture, 'BROWSER.CAPTURE.COMPLETED', hash('sha256', 'ft3w-'.$wOrder)) : [];
+$wRef = (string)($wIntent['order_ref'] ?? '');
+af_check('11.8 the payment settles in the shopper\'s browser after they declined: nothing goes to Meta', !empty($wRes['ok']) && count($GLOBALS['af_capi']) === 1 && ($orderRow($wRef)['ad_purchase_status'] ?? '') === 'skip:noconsent', json_encode($wRes));
+unset($_SESSION['m_open_intent']);
+
+/* 11.9 a bank transfer applied in Admin: the customer's saved choice counts, never the operator's cookies; no saved choice leaves it to the thank-you page */
+af_sql($db, "INSERT INTO m_orders (ref,email,name,status,payment_status,subtotal,total,currency,amount_expected,amount_captured,utm_source,utm_campaign,gclid) VALUES ('UP-FA0000B1','ft3-bank-{$run3}@example.test','Funnel Bank','paid','captured',45,45,'USD',45,45,'google','brand','CjBANK1')");
+$bOid = (int)$db->insert_id;
+af_sql($db, "INSERT INTO m_order_items (order_id,product_id,name,qty,price) VALUES ({$bOid},900301,'FUNNELTEST Bottle',1,45.00)");
+$bKey = hash('sha256', 'ft3-bank-'.$run3); $bSnap = (string)json_encode(['source' => 'google', 'campaign' => 'brand', 'ts' => time() - 3600, 'gclid' => 'CjBANK1']);
+$st = $db->prepare("INSERT INTO m_payment_intents (intent_ref,order_ref,provider,idempotency_key,expected_amount,currency,cart_snapshot,customer_snapshot,attribution_snapshot,status,expires_at,captured_at,ad_consent,ad_fbc,ad_client_ip,ad_user_agent,gclid)
+    VALUES (?,'UP-FA0000B1','bank_transfer',?,45,'USD','{}',?,?,'captured',NOW(),NOW(),'accepted','fb.1.1764900000000.IwAR0BANK','198.51.100.99','FunnelTest Bank Browser','CjBANK1')");
+$bIntentRef = 'PI-FT3BANK'.strtoupper($run3); $bCustomer = (string)json_encode(['email' => "ft3-bank-{$run3}@example.test"]);
+$st->bind_param('ssss', $bIntentRef, $bKey, $bCustomer, $bSnap); $st->execute();
+$_COOKIE = ['upw_consent' => 'declined']; $_SESSION['m_open_intent'] = 'PI-SOMEOTHERPAYMENT00000000';
+$_SERVER['REMOTE_ADDR'] = '10.9.9.9'; $_SERVER['HTTP_USER_AGENT'] = 'Operator Browser';
+payment_after_paid_signal('UP-FA0000B1');
+$bEv = $GLOBALS['af_capi'][1]['body']['data'][0] ?? [];
+af_check('11.9 an operator applying a bank transfer: the Purchase goes on the customer\'s saved choice, with their saved address, browser and fbc, not the operator\'s',
+    count($GLOBALS['af_capi']) === 2 && ($bEv['event_id'] ?? '') === 'Purchase-UP-FA0000B1' && ($bEv['user_data']['client_ip_address'] ?? '') === '198.51.100.99'
+    && ($bEv['user_data']['client_user_agent'] ?? '') === 'FunnelTest Bank Browser' && ($bEv['user_data']['fbc'] ?? '') === 'fb.1.1764900000000.IwAR0BANK'
+    && ($orderRow('UP-FA0000B1')['ad_purchase_status'] ?? '') === 'sent', json_encode($bEv));
+af_sql($db, "INSERT INTO m_orders (ref,email,name,status,payment_status,subtotal,total,currency,amount_expected,amount_captured) VALUES ('UP-FA0000B2','ft3-earnings-{$run3}@example.test','Funnel Earnings','paid','captured',30,30,'USD',30,30)");
+$b2Signal = ad_purchase_signal('UP-FA0000B2'); $b2 = $orderRow('UP-FA0000B2');
+af_check('11.9 an order with no saved choice (paid from earnings) is left to the thank-you page: not claimed, nothing sent', $b2Signal === 'skip:nochoice'
+    && array_key_exists('ad_purchase_at', $b2) && $b2['ad_purchase_at'] === null && count($GLOBALS['af_capi']) === 2, $b2Signal);
+unset($_SESSION['m_open_intent']);
+$GLOBALS['upward_capi_transport'] = null; putenv('META_CAPI_TOKEN'); putenv('PAYPAL_MERCHANT_ID');
+
+/* 11.10 the dashboard and Finance: campaign and ad click beside the source */
+$mine = "amount_captured>0 AND ref IN ('".implode("','", array_map([$db, 'real_escape_string'], [$ppRef, $psRef, $wRef, 'UP-FA0000B1', $ref]))."')";
+$bySource = [];
+foreach (reports_sales_by_source($db, $mine, 'amount_captured/NULLIF(sales_rate,0)', 10) as $row) $bySource[$row['source'].'|'.$row['campaign'].'|'.$row['ad_click']] = [(int)$row['orders'], round((float)$row['revenue'], 2)];
+af_check('11.10 sales by source come with the campaign and whether the visit was an ad click (Meta, Google, TikTok), and orders without one stay apart',
+    ($bySource['facebook|xmas-trio|Meta click'] ?? null) === [1, 60.0] && ($bySource['tiktok|winter|TikTok click'] ?? null) === [1, 60.0]
+    && ($bySource['google|brand|Google click'] ?? null) === [2, 105.0] && ($bySource['direct||'] ?? null) === [1, 60.0] && count($bySource) === 4, json_encode($bySource));
+$adminSession = ['m_admin' => 1, 'm_admin_last_seen' => time(), 'm_admin_authenticated_at' => time(), 'm_admin_operator_id' => 'ft3-owner', 'm_admin_role' => 'admin',
+    'm_admin_email' => 'ft3-owner@example.test', 'm_admin_session_version' => 1, 'm_csrf' => 'ft3csrf0123456789abcdef0123456789'];
+$adminPage = static function (string $page) use ($root, $adminSession): string {
+    $spec = ['root' => $root, 'page' => $page, 'session' => $adminSession, 'env' => ['APP_ENV' => 'test', 'APP_URL' => (string)getenv('APP_URL'), 'APP_SECRET' => (string)getenv('APP_SECRET'),
+        'ADMIN_OPERATORS_JSON' => (string)json_encode([['id' => 'ft3-owner', 'email' => 'ft3-owner@example.test', 'password_hash' => password_hash('ft3-password', PASSWORD_BCRYPT, ['cost' => 4]), 'role' => 'admin']])]];
+    $code = <<<'PHP'
+$s = json_decode(base64_decode($argv[1]), true);
+foreach ($s['env'] as $k => $v) putenv($k.'='.$v);
+$_SERVER['REQUEST_METHOD'] = 'GET'; $_SERVER['SCRIPT_NAME'] = '/'.$s['page']; $_SERVER['PHP_SELF'] = '/'.$s['page']; $_SERVER['REQUEST_URI'] = '/'.$s['page'];
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'upward.test'; $_GET = []; $_POST = [];
+require $s['root'].'/m/inc/lib.php';
+foreach ($s['session'] as $k => $v) $_SESSION[$k] = $v;
+chdir(dirname($s['root'].'/'.$s['page']));
+require $s['root'].'/'.$s['page'];
+PHP;
+    $out = []; exec(escapeshellarg(PHP_BINARY).' -d display_errors=1 -d error_reporting=E_ALL -r '.escapeshellarg($code).' -- '.escapeshellarg(base64_encode((string)json_encode($spec))).' 2>&1', $out);
+    return implode("\n", $out);
+};
+foreach (['m/admin/dashboard.php' => 'Sales after refunds', 'm/admin/finance.php' => 'Revenue'] as $pagePath => $moneyHead) {
+    $html = $adminPage($pagePath);
+    af_check("11.10 {$pagePath} shows Source, Campaign and Ad click columns, with no PHP error", strpos($html, '<th>Source</th><th>Campaign</th><th>Ad click</th>') !== false && strpos($html, $moneyHead) !== false
+        && preg_match('/(Fatal error|Warning:|Notice:|Deprecated:|Uncaught)/', $html) === 0, substr((string)preg_replace('/\s+/', ' ', strip_tags($html)), 0, 400));
+}
 
 /* ---------- clean up ---------- */
 $cleanup();

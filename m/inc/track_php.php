@@ -26,16 +26,8 @@ function _capi_hash_email($email){
   if ($e === '') return null;
   return hash('sha256', $e);
 }
-/* The browser sends the Global Privacy Control signal (the Sec-GPC: 1 header). */
-function analytics_gpc_signal(): bool {
-  return trim((string)($_SERVER['HTTP_SEC_GPC'] ?? '')) === '1';
-}
-/* Analytics and ads run only after the visitor pressed Accept on the cookie notice. A browser that sends the Global
-   Privacy Control signal (Sec-GPC: 1) counts as declined, whatever the cookie says: the privacy policy promises it. */
-function analytics_consent_granted(){
-  if (analytics_gpc_signal()) return false;
-  return (string)($_COOKIE['upw_consent'] ?? '') === 'accepted';
-}
+/* analytics_gpc_signal() and analytics_consent_granted() live in inc/lib.php: the first-touch cookie needs them before
+   any page code runs. */
 
 /* A public ad or analytics ID (GA4_ID, META_PIXEL_ID, GOOGLE_ADS_ID, GOOGLE_ADS_PURCHASE_LABEL, TIKTOK_PIXEL_ID): the
    server variable if set, else the value saved in Admin > Switches > Values (ops_value), in the shape the platform gives
@@ -202,17 +194,28 @@ function capi_custom_data(array $props, $value, $currency): array {
 }
 
 /* Forward one event to Meta CAPI. Returns a short status string ('sent','skip:noenv','http<code>','curl:<e>').
-   $event_source_url is the page URL the action happened on (optional); $props carries the products (capi_custom_data). */
-function capi_forward($name, $event_id, $email, $value, $currency, $event_source_url='', array $props=[]){
-  if (!analytics_consent_granted()) return 'skip:noconsent';
+   $event_source_url is the page URL the action happened on (optional); $props carries the products (capi_custom_data).
+   $saved is for an event sent with no browser in front of it (a payment confirmed by PayPal or Paystack): the choice the
+   shopper made on the cookie notice at checkout and the match data kept then (ad_purchase_saved_context), used instead
+   of this request's cookies. Nothing is sent unless that choice was 'accepted'.
+   Tests replace the network with $GLOBALS['upward_capi_transport'] = function (string $url, string $json): array {
+   return [http status, body]; }. */
+function capi_forward($name, $event_id, $email, $value, $currency, $event_source_url='', array $props=[], ?array $saved=null){
+  if ($saved === null ? !analytics_consent_granted() : (string)($saved['consent'] ?? '') !== 'accepted') return 'skip:noconsent';
   if (in_array((string)$name, track_capi_skipped(), true)) return 'skip:browseronly';
   $pixel = tracking_id('META_PIXEL_ID');                    /* public: Admin > Switches > Values, or the server variable */
   $token = trim((string)getenv('META_CAPI_TOKEN'));          /* secret: the server variable only */
   if ($pixel === '' || $token === '') return 'skip:noenv';
-  $event = capi_event($name, $event_id, $email, $value, $currency, $event_source_url, $props);
+  $event = capi_event($name, $event_id, $email, $value, $currency, $event_source_url, $props, $saved);
   $url = capi_endpoint((string)$pixel).'?access_token='.rawurlencode((string)$token);
   $payload = json_encode(['data' => [$event]]);
 
+  $transport = $GLOBALS['upward_capi_transport'] ?? null;
+  if (is_callable($transport)) {
+    $reply = $transport($url, (string)$payload);
+    $code = is_array($reply) ? (int)($reply[0] ?? 0) : 0;
+    return ($code >= 200 && $code < 300) ? 'sent' : ('http'.$code);
+  }
   $ch = curl_init($url);
   curl_setopt_array($ch, [
     CURLOPT_POST           => true,
@@ -227,16 +230,45 @@ function capi_forward($name, $event_id, $email, $value, $currency, $event_source
   return ($code >= 200 && $code < 300) ? 'sent' : ('http'.$code);
 }
 
-/* The one event object the Conversions API receives (no network: capi_forward sends it). */
-function capi_event($name, $event_id, $email, $value, $currency, $event_source_url='', array $props=[]): array {
+/* A Meta browser cookie (_fbp, _fbc) as Meta writes it: fb.1.<time>.<value>, letters, digits, dot, dash, underscore. */
+function capi_cookie_value($value, int $max = 500): string {
+  if (!is_scalar($value)) return '';
+  $v = substr((string)preg_replace('/[^A-Za-z0-9._-]/', '', (string)$value), 0, $max);
+  return preg_match('/^fb\.\d\.\d{10,13}\./', $v) ? $v : '';
+}
+/* The _fbc value Meta's pixel would have written for a click: fb.1.<unix milliseconds of the click>.<fbclid>. Used when the
+   cookie is missing (an in-app browser that dropped it, a payment confirmed with no browser) but the fbclid is known. */
+function capi_fbc_from_fbclid(string $fbclid, int $clickMs = 0): string {
+  $fbclid = attribution_clean_click_id($fbclid);
+  if ($fbclid === '') return '';
+  if ($clickMs <= 0) $clickMs = (int)floor(microtime(true) * 1000);
+  return 'fb.1.'.$clickMs.'.'.$fbclid;
+}
+/* The match signals this request carries: network address, browser, Meta's cookies, and the fbclid of this visit (the
+   link's own, or the first touch's, with the time it was seen). */
+function capi_match_from_request(): array {
+  $a = function_exists('attribution') ? attribution() : [];
+  $fbclid = attribution_clean_click_id($_GET['fbclid'] ?? '');
+  $clickMs = 0;
+  if ($fbclid === '') { $fbclid = attribution_clean_click_id($a['fbclid'] ?? ''); $clickMs = max(0, (int)($a['ts'] ?? 0)) * 1000; }
+  return ['ip' => function_exists('client_ip') ? client_ip() : '', 'ua' => substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 512),
+          'fbp' => capi_cookie_value($_COOKIE['_fbp'] ?? ''), 'fbc' => capi_cookie_value($_COOKIE['_fbc'] ?? ''), 'fbclid' => $fbclid, 'fbclid_ms' => $clickMs];
+}
+
+/* The one event object the Conversions API receives (no network: capi_forward sends it). $saved: see capi_forward. */
+function capi_event($name, $event_id, $email, $value, $currency, $event_source_url='', array $props=[], ?array $saved=null): array {
+  $match = $saved ?? capi_match_from_request();
   $user_data = [];
   $emHash = _capi_hash_email($email);
   if ($emHash) $user_data['em'] = [$emHash];   // Meta expects an array of hashes
   /* Best-effort additional match signals (improve match quality; all optional). */
-  if (function_exists('client_ip'))        $user_data['client_ip_address']  = client_ip();
-  if (!empty($_SERVER['HTTP_USER_AGENT'])) $user_data['client_user_agent']  = $_SERVER['HTTP_USER_AGENT'];
-  if (!empty($_COOKIE['_fbp']))            $user_data['fbp']                = $_COOKIE['_fbp'];
-  if (!empty($_COOKIE['_fbc']))            $user_data['fbc']                = $_COOKIE['_fbc'];
+  $ip = (string)($match['ip'] ?? '');
+  if ($ip !== '' && $ip !== '0.0.0.0' && filter_var($ip, FILTER_VALIDATE_IP)) $user_data['client_ip_address'] = $ip;
+  if (($ua = trim((string)($match['ua'] ?? ''))) !== '') $user_data['client_user_agent'] = $ua;
+  if (($fbp = capi_cookie_value($match['fbp'] ?? '')) !== '') $user_data['fbp'] = $fbp;
+  $fbc = capi_cookie_value($match['fbc'] ?? '');
+  if ($fbc === '' && (string)($match['fbclid'] ?? '') !== '') $fbc = capi_fbc_from_fbclid((string)$match['fbclid'], (int)($match['fbclid_ms'] ?? 0));
+  if ($fbc !== '') $user_data['fbc'] = $fbc;
 
   $event = [
     'event_name'    => (string)$name,
@@ -310,4 +342,94 @@ function track_server($name, $arr = []){
   if ($l) track_insert($l, $name, $event_id, $email, $pid, $value, $currency, $stored, 'server', $capi);
 
   return ['ok'=>true, 'event_id'=>$event_id, 'capi'=>$capi];
+}
+
+/* ---------- The Purchase of a paid order: one per order, from the thank-you page or the payment confirmation ----------
+   The event id is 'Purchase-<order ref>' wherever it is sent from (the thank-you page's browser copy uses the same), so
+   Meta keeps one. A payment confirmed by PayPal or Paystack (the webhook, or the shopper's browser coming back), or a
+   bank transfer applied in Admin, sends the server copy at once through ad_purchase_signal(), with the choice and match
+   data saved on the payment intent at checkout: a shopper whose in-app browser never reaches the thank-you page is
+   still counted, and only when they accepted analytics and ads. The order row records that it was sent
+   (m_orders.ad_purchase_at, ad_purchase_status), so it never goes twice, whichever of the two gets there first. */
+function track_purchase_event_id(string $orderRef): string { return 'Purchase-'.$orderRef; }
+/* value, currency, transaction_id and the products, for the browser copy, the server copy and m_events alike. */
+function track_purchase_props(array $order, array $items): array {
+  return ['value' => (float)($order['total'] ?? 0), 'currency' => (string)(($order['currency'] ?? '') ?: 'USD'), 'transaction_id' => (string)($order['ref'] ?? '')]
+    + track_contents(array_map(static function ($it) { return ['product_id' => (int)$it['product_id'], 'qty' => (int)$it['qty'], 'price' => (float)$it['price'], 'name' => (string)$it['name']]; }, $items));
+}
+/* Claim the order's one server Purchase. true: this caller sends it. false: it was already claimed. null: the database
+   has no such column yet (migration 068 not run), and the m_events check in track_server() is the only guard. */
+function ad_purchase_claim(mysqli $l, string $orderRef): ?bool {
+  $st = @mysqli_prepare($l, "UPDATE m_orders SET ad_purchase_at=NOW(),ad_purchase_status='claimed' WHERE ref=? AND ad_purchase_at IS NULL");
+  if (!$st) return null;
+  mysqli_stmt_bind_param($st, 's', $orderRef);
+  if (!@mysqli_stmt_execute($st)) return null;
+  return mysqli_stmt_affected_rows($st) === 1;
+}
+function ad_purchase_record(mysqli $l, string $orderRef, string $status): void {
+  $st = @mysqli_prepare($l, 'UPDATE m_orders SET ad_purchase_status=? WHERE ref=?');
+  if (!$st) return;
+  $status = substr($status !== '' ? $status : 'done', 0, 40);
+  mysqli_stmt_bind_param($st, 'ss', $status, $orderRef);
+  @mysqli_stmt_execute($st);
+}
+/* The shopper's choice for this payment: what they chose on the cookie notice when the payment started (saved on the
+   intent; Global Privacy Control counted as declined then). When the request in hand comes from their own browser
+   (the session that started this payment), their choice now counts too: consent withdrawn since, or a Global Privacy
+   Control signal, is a no. A webhook, the scheduler or an operator in Admin never stands in for the shopper. */
+function ad_purchase_consent(array $intent): string {
+  if ((string)($intent['ad_consent'] ?? '') !== 'accepted') return 'declined';
+  $open = session_status() === PHP_SESSION_ACTIVE ? (string)($_SESSION['m_open_intent'] ?? '') : '';
+  if ($open !== '' && hash_equals($open, (string)($intent['intent_ref'] ?? '')) && !analytics_consent_granted()) return 'declined';
+  return 'accepted';
+}
+/* What capi_forward() sends for a payment confirmed with no browser: the choice above and, only when it is 'accepted',
+   the address, browser and Meta cookies saved at checkout and the visit's fbclid with the time it was seen. */
+function ad_purchase_saved_context(array $intent): array {
+  $consent = ad_purchase_consent($intent);
+  if ($consent !== 'accepted') return ['consent' => $consent];
+  $snap = json_decode((string)($intent['attribution_snapshot'] ?? ''), true);
+  $snap = is_array($snap) ? $snap : [];
+  $fbclid = attribution_clean_click_id(($intent['fbclid'] ?? '') ?: ($snap['fbclid'] ?? ''));
+  $seen = max(0, (int)($snap['ts'] ?? 0));
+  if ($seen <= 0 && !empty($intent['created_at'])) $seen = (int)strtotime((string)$intent['created_at']);
+  return ['consent' => 'accepted', 'ip' => (string)($intent['ad_client_ip'] ?? ''), 'ua' => (string)($intent['ad_user_agent'] ?? ''),
+          'fbp' => (string)($intent['ad_fbp'] ?? ''), 'fbc' => (string)($intent['ad_fbc'] ?? ''), 'fbclid' => $fbclid, 'fbclid_ms' => $seen * 1000];
+}
+/* The server Purchase for an order whose payment was just confirmed. Returns what happened: 'sent', 'skip:noconsent',
+   'skip:noenv', 'http<code>' (it went, the order records the answer), or why nothing was done: 'skip:unpaid',
+   'skip:nochoice' (no intent with a saved choice, an earnings payment or an intent from before this change: the
+   thank-you page decides, with the shopper's browser in front of it), 'skip:claimed' or 'skip:dup' (already sent).
+   Never throws: a payment never waits on Meta. */
+function ad_purchase_signal(string $orderRef): string {
+  try {
+    $orderRef = strtoupper(trim($orderRef));
+    $l = events_db();
+    if (!$l || !preg_match('/^UP-[A-F0-9]{8}$/', $orderRef)) return 'skip:nodb';
+    $st = mysqli_prepare($l, 'SELECT * FROM m_orders WHERE ref=? LIMIT 1');
+    if (!$st) return 'skip:nodb';
+    mysqli_stmt_bind_param($st, 's', $orderRef); mysqli_stmt_execute($st);
+    $order = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
+    if (!$order || !in_array((string)$order['status'], ['paid','processing','shipped','out_for_delivery','delivered'], true)) return 'skip:unpaid';
+    $st = mysqli_prepare($l, "SELECT * FROM m_payment_intents WHERE order_ref=? AND status='captured' ORDER BY id DESC LIMIT 1");
+    if (!$st) return 'skip:nochoice';
+    mysqli_stmt_bind_param($st, 's', $orderRef); mysqli_stmt_execute($st);
+    $intent = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
+    if (!$intent || !in_array((string)($intent['ad_consent'] ?? ''), ['accepted', 'declined'], true)) return 'skip:nochoice';
+    $claim = ad_purchase_claim($l, $orderRef);
+    if ($claim === false) return 'skip:claimed';
+    $eventId = track_purchase_event_id($orderRef);
+    if (track_seen($l, $eventId, 'server')) { if ($claim) ad_purchase_record($l, $orderRef, 'skip:dup'); return 'skip:dup'; }
+    $items = [];
+    $res = mysqli_query($l, 'SELECT product_id,name,qty,price FROM m_order_items WHERE order_id='.(int)$order['id'].' ORDER BY id');
+    while ($res && ($row = mysqli_fetch_assoc($res))) $items[] = $row;
+    $props = track_purchase_props($order, $items);
+    $base = function_exists('canonical_base_url') ? canonical_base_url() : '';
+    $capi = capi_forward('Purchase', $eventId, (string)$order['email'], $props['value'], $props['currency'], $base !== '' ? $base.'/m/checkout.php' : '', $props, ad_purchase_saved_context($intent));
+    track_insert($l, 'Purchase', $eventId, (string)$order['email'], null, $props['value'], $props['currency'], $props + ['sent_from' => 'payment'], 'server', $capi);
+    if ($claim) ad_purchase_record($l, $orderRef, $capi);
+    return $capi;
+  } catch (Throwable $e) {
+    return 'skip:error';
+  }
 }

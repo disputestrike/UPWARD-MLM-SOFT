@@ -50,10 +50,8 @@ $secondPurchaseRate = $eligible > 0 ? 100 * $repeated / $eligible : 0.0;
 
 $recent = a_rows("SELECT ref,total,currency,payment_status,status,created_at
   FROM m_orders ORDER BY id DESC LIMIT 8");
-$channels = a_rows("SELECT COALESCE(NULLIF(utm_source,''),'direct') source,
-    COUNT(*) orders,COALESCE(SUM((amount_captured-amount_refunded)/NULLIF(sales_rate,0)),0) revenue
-  FROM m_orders WHERE {$paidSql}
-  GROUP BY COALESCE(NULLIF(utm_source,''),'direct') ORDER BY revenue DESC LIMIT 8");
+/* by first-touch source, campaign and ad click (reports_sales_by_source in inc/reports.php) */
+$channels = $dbDash ? reports_sales_by_source($dbDash, $paidSql, '(amount_captured-amount_refunded)/NULLIF(sales_rate,0)', 8) : [];
 $journeys = a_rows("SELECT program_key,program_version,status,COUNT(*) contacts
   FROM m_lifecycle_enrollments GROUP BY program_key,program_version,status
   ORDER BY program_key,program_version,status");
@@ -105,10 +103,10 @@ if (function_exists('mail_can_send') && !mail_can_send()) echo '<div class="auth
   </div>
   <div class="dpanel">
     <h3>Where paid orders came from</h3>
-    <table class="dtable"><tr><th>Source</th><th>Orders</th><th>Sales after refunds</th></tr>
+    <table class="dtable"><tr><th>Source</th><th>Campaign</th><th>Ad click</th><th>Orders</th><th>Sales after refunds</th></tr>
       <?php if ($channels): foreach ($channels as $channel): ?><tr>
-        <td><?= esc($channel['source']) ?></td><td><?= number_format((int)$channel['orders']) ?></td><td><?= money($channel['revenue']) ?></td>
-      </tr><?php endforeach; else: ?><tr><td colspan="3">No paid orders yet.</td></tr><?php endif; ?>
+        <td><?= esc($channel['source']) ?></td><td><?= esc($channel['campaign']) ?></td><td><?= esc($channel['ad_click']) ?></td><td><?= number_format((int)$channel['orders']) ?></td><td><?= money($channel['revenue']) ?></td>
+      </tr><?php endforeach; else: ?><tr><td colspan="5">No paid orders yet.</td></tr><?php endif; ?>
     </table>
   </div>
 </div>

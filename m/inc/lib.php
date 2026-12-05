@@ -239,29 +239,139 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) { header('Cache-Control: no-store, no
 /* Ambassador attribution: remember a ?ref= link visit so the eventual sale pays the right referrer. */
 if (PHP_SAPI !== 'cli' && !empty($_GET['ref'])) { $mref = preg_replace('~[^A-Za-z0-9_-]~', '', (string)$_GET['ref']); if ($mref !== '' && stripos($mref, 'UP-') !== 0) $_SESSION['mref'] = substr($mref, 0, 40); } /* UP-… is an order reference (thank-you, order and invoice links), not a referral */
 
-/* First-touch marketing attribution: remember HOW a visitor first arrived (UTM tags +
-   external referrer + landing page) so every order/lead can be credited to the channel
-   that drove it. First meaningful touch wins — never overwritten once set this session. */
-if (PHP_SAPI !== 'cli' && empty($_SESSION['m_attr'])) {
-  $clean = function($v){ return substr(preg_replace('~[^\w .,\-/+|@:]~u', '', (string)$v), 0, 120); };
-  $utm = [];
-  foreach (['utm_source','utm_medium','utm_campaign','utm_content','utm_term'] as $k) { if (!empty($_GET[$k])) $utm[$k] = $clean($_GET[$k]); }
-  $extRef = substr((string)($_SERVER['HTTP_REFERER'] ?? ''), 0, 300);
-  $host = $_SERVER['HTTP_HOST'] ?? '';
-  if ($extRef !== '' && $host !== '' && stripos($extRef, $host) !== false) $extRef = ''; // ignore same-site
-  if ($utm || $extRef !== '') {
-    $_SESSION['m_attr'] = [
-      'source'   => $utm['utm_source']   ?? ($extRef !== '' ? 'referral' : ''),
-      'medium'   => $utm['utm_medium']   ?? '',
-      'campaign' => $utm['utm_campaign'] ?? '',
-      'content'  => $utm['utm_content']  ?? '',
-      'term'     => $utm['utm_term']     ?? '',
-      'referrer' => $extRef,
-      'landing'  => substr((string)($_SERVER['REQUEST_URI'] ?? ''), 0, 200),
-    ];
-  }
+/* The browser sends the Global Privacy Control signal (the Sec-GPC: 1 header). */
+function analytics_gpc_signal(): bool {
+  return trim((string)($_SERVER['HTTP_SEC_GPC'] ?? '')) === '1';
 }
-function attribution(){ return $_SESSION['m_attr'] ?? []; }
+/* Analytics and ads run only after the visitor pressed Accept on the cookie notice. A browser that sends the Global
+   Privacy Control signal (Sec-GPC: 1) counts as declined, whatever the cookie says: the privacy policy promises it.
+   Here (not in inc/track_php.php) because the first-touch block below needs it before any page code runs. */
+function analytics_consent_granted(){
+  if (analytics_gpc_signal()) return false;
+  return (string)($_COOKIE['upw_consent'] ?? '') === 'accepted';
+}
+
+/* ---------- First-touch marketing attribution ----------
+   How a visitor first arrived (UTM tags, external referrer, landing page, the time, and the click id an ad platform
+   adds to the link: fbclid Meta, gclid/gbraid/wbraid Google, ttclid TikTok, msclkid Microsoft), so every order, lead
+   and payment can be credited to the channel that earned it. The first meaningful touch wins and is never overwritten.
+   Before consent it lives in the session only. Once the visitor accepts analytics and ads, it is also kept for 90 days
+   in upw_attr, a first-party cookie signed with APP_SECRET (HttpOnly, Secure, SameSite=Lax), so a visitor who comes
+   back later, or whose in-app browser lost the session, is still credited. A visitor who declines, withdraws consent
+   or sends Global Privacy Control has the cookie removed, and it is never read for them. */
+const UPW_ATTR_COOKIE = 'upw_attr';
+const UPW_ATTR_DAYS = 90;
+function attribution_click_id_keys(): array { return ['fbclid', 'gclid', 'gbraid', 'wbraid', 'ttclid', 'msclkid']; }
+/* A click id as the platform writes it (letters, digits, - _ . ~), at most 255 characters; '' for anything else. */
+function attribution_clean_click_id($value): string {
+  if (!is_scalar($value)) return '';
+  return substr((string)preg_replace('/[^A-Za-z0-9._~-]/', '', (string)$value), 0, 255);
+}
+/* The click ids an attribution array carries, by name, only those present. */
+function attribution_click_ids(array $a): array {
+  $out = [];
+  foreach (attribution_click_id_keys() as $k) { $v = attribution_clean_click_id($a[$k] ?? ''); if ($v !== '') $out[$k] = $v; }
+  return $out;
+}
+/* This request's first touch, or [] when it carries none (no UTM tag, no outside referrer, no click id). */
+function attribution_from_request(array $get, array $server): array {
+  $clean = static function ($v) { return is_scalar($v) ? substr((string)preg_replace('~[^\w .,\-/+|@:]~u', '', (string)$v), 0, 120) : ''; };
+  $utm = [];
+  foreach (['utm_source','utm_medium','utm_campaign','utm_content','utm_term'] as $k) { if (!empty($get[$k]) && ($v = $clean($get[$k])) !== '') $utm[$k] = $v; }
+  $clicks = attribution_click_ids($get);
+  $extRef = substr((string)($server['HTTP_REFERER'] ?? ''), 0, 300);
+  $host = (string)($server['HTTP_HOST'] ?? '');
+  if ($extRef !== '' && $host !== '' && stripos($extRef, $host) !== false) $extRef = ''; // ignore same-site
+  if (!$utm && $extRef === '' && !$clicks) return [];
+  return [
+    'source'   => $utm['utm_source']   ?? ($extRef !== '' ? 'referral' : ''),
+    'medium'   => $utm['utm_medium']   ?? '',
+    'campaign' => $utm['utm_campaign'] ?? '',
+    'content'  => $utm['utm_content']  ?? '',
+    'term'     => $utm['utm_term']     ?? '',
+    'referrer' => $extRef,
+    'landing'  => substr((string)($server['REQUEST_URI'] ?? ''), 0, 200),
+    'ts'       => time(),
+  ] + $clicks;
+}
+function attribution_cookie_secret(): string {
+  $secret = (string)(getenv('APP_SECRET') ?: '');
+  return strlen($secret) >= 32 ? $secret : '';
+}
+function attribution_b64url(string $raw): string { return rtrim(strtr(base64_encode($raw), '+/', '-_'), '='); }
+/* Only the fields the cookie may hold, each cleaned and bounded the way the first-touch block writes them. */
+function attribution_cookie_fields(array $a): array {
+  $out = [];
+  foreach (['source' => 120, 'medium' => 120, 'campaign' => 120, 'content' => 120, 'term' => 120, 'referrer' => 300, 'landing' => 200] as $k => $max) {
+    $v = $a[$k] ?? '';
+    $out[$k] = is_scalar($v) ? substr((string)preg_replace('/[\x00-\x1F\x7F]/', '', (string)$v), 0, $max) : '';
+  }
+  $out['ts'] = max(0, (int)($a['ts'] ?? 0));
+  return $out + attribution_click_ids($a);
+}
+/* The cookie's value: base64url(JSON) "." base64url(HMAC-SHA256), or '' without APP_SECRET (nothing unsigned is kept). */
+function attribution_cookie_encode(array $a): string {
+  $secret = attribution_cookie_secret();
+  if ($secret === '') return '';
+  $fields = attribution_cookie_fields($a);
+  if (strlen((string)json_encode($fields, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) > 2400) $fields['referrer'] = '';   /* a browser keeps about 4 KB a cookie */
+  $json = json_encode($fields, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  if ($json === false || strlen($json) > 2700) return '';
+  $body = attribution_b64url($json);
+  return $body.'.'.attribution_b64url(hash_hmac('sha256', UPW_ATTR_COOKIE.'|'.$body, $secret, true));
+}
+/* The attribution a cookie holds, or null when it is not one this site signed, was changed, or is past 90 days. */
+function attribution_cookie_decode(string $raw): ?array {
+  $secret = attribution_cookie_secret();
+  if ($secret === '' || strlen($raw) > 4000 || !preg_match('/^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{43})$/', $raw, $m)) return null;
+  if (!hash_equals(attribution_b64url(hash_hmac('sha256', UPW_ATTR_COOKIE.'|'.$m[1], $secret, true)), $m[2])) return null;
+  $data = json_decode((string)base64_decode(strtr($m[1], '-_', '+/'), true), true);
+  if (!is_array($data)) return null;
+  $a = attribution_cookie_fields($data);
+  if ($a['ts'] <= 0 || $a['ts'] < time() - UPW_ATTR_DAYS * 86400 || $a['ts'] > time() + 300) return null;
+  return $a;
+}
+/* setcookie() options for upw_attr: 90 days, the whole site, HttpOnly, SameSite=Lax, Secure on HTTPS and always in production. */
+function attribution_cookie_options(int $expires): array {
+  return ['expires' => $expires, 'path' => '/', 'secure' => request_is_https() || app_is_production(), 'httponly' => true, 'samesite' => 'Lax'];
+}
+function attribution_cookie_write(array $a): bool {
+  if (headers_sent() || !analytics_consent_granted()) return false;
+  $value = attribution_cookie_encode($a);
+  if ($value === '') return false;
+  $_COOKIE[UPW_ATTR_COOKIE] = $value;
+  return setcookie(UPW_ATTR_COOKIE, $value, attribution_cookie_options(time() + UPW_ATTR_DAYS * 86400));
+}
+function attribution_cookie_forget(): void {
+  unset($_COOKIE[UPW_ATTR_COOKIE]);
+  if (!headers_sent()) setcookie(UPW_ATTR_COOKIE, '', attribution_cookie_options(time() - 86400));
+}
+/* Runs once per request, before any page code (see below). */
+function attribution_capture(): void {
+  $consent = analytics_consent_granted();
+  $raw = (string)($_COOKIE[UPW_ATTR_COOKIE] ?? '');
+  $kept = ($consent && $raw !== '') ? attribution_cookie_decode($raw) : null;
+  if ($raw !== '' && !$kept) attribution_cookie_forget();   /* declined, withdrawn, GPC, or not a cookie this site signed */
+  if (empty($_SESSION['m_attr']) && $kept) $_SESSION['m_attr'] = $kept;   /* a later visit: the first touch comes back */
+  if (empty($_SESSION['m_attr'])) { $touch = attribution_from_request($_GET, $_SERVER); if ($touch) $_SESSION['m_attr'] = $touch; }
+  if ($consent && !$kept && !empty($_SESSION['m_attr']) && is_array($_SESSION['m_attr'])) attribution_cookie_write($_SESSION['m_attr']);
+}
+if (PHP_SAPI !== 'cli') attribution_capture();
+function attribution(){ return is_array($_SESSION['m_attr'] ?? null) ? $_SESSION['m_attr'] : []; }
+/* Write the visit's ad click ids onto one row: an order (by id), a lead (by email) or a payment intent (by id). Kept
+   apart from the UTM columns on purpose: a database where migration 068 has not run yet loses only these. */
+function attribution_save_click_ids(mysqli $l, string $table, string $keyColumn, $key, ?array $a = null): bool {
+  $allowed = ['m_orders' => 'id', 'm_leads' => 'email', 'm_payment_intents' => 'id'];
+  if (($allowed[$table] ?? '') !== $keyColumn) return false;
+  $clicks = attribution_click_ids($a ?? attribution());
+  if (!$clicks) return false;
+  $sets = implode(',', array_map(static function ($k) { return '`'.$k.'`=?'; }, array_keys($clicks)));
+  $st = @mysqli_prepare($l, 'UPDATE `'.$table.'` SET '.$sets.' WHERE `'.$keyColumn.'`=?');
+  if (!$st) return false;
+  $values = array_values($clicks); $values[] = $keyColumn === 'id' ? (int)$key : (string)$key;
+  mysqli_stmt_bind_param($st, str_repeat('s', count($clicks)).($keyColumn === 'id' ? 'i' : 's'), ...$values);
+  return (bool)@mysqli_stmt_execute($st);
+}
 
 /* Tell the owner something broke: one email per subject per hour, to OWNER_ALERT_EMAIL (Admin > Switches)
    or the support address. Never throws. */

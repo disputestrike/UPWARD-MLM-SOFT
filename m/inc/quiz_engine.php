@@ -175,11 +175,25 @@ function quiz_recommend($answers, $GOAL_KW = null, $GOAL_LABELS = null){
   return $out;
 }
 
-/* The answer to what stopped the person before, built from the match. Returns [heading, paragraph]. */
-function quiz_objection_answer($objection, array $rec){
+/* The answer to what stopped the person before, built from the match. Returns [heading, paragraph]. $currency is the
+   reader's (an email to someone in Nigeria quotes naira); the quiz page keeps the default, dollars. */
+function quiz_objection_answer($objection, array $rec, string $currency = 'USD'){
   $name = $rec['entry']['name'] ?? 'this bottle';
   $price = $rec['primary'] ? (float)$rec['primary']['price'] : 0.0;
-  $perDay = ($price > 0 && $rec['facts'] && function_exists('price_per_day')) ? price_per_day($price, $rec['facts'], 'USD') : '';
+  $currency = strtoupper(trim($currency)) ?: 'USD';
+  if ($currency !== 'USD') {
+    /* the catalogue price is in dollars: price it in a country that uses this currency, or give no per-day price */
+    $local = 0.0;
+    if ($rec['primary'] && function_exists('countries_all') && function_exists('price_unit')) {
+      foreach (countries_all(true) as $country) {
+        if (strtoupper((string)$country['currency']) !== $currency) continue;
+        $local = (float)price_unit($rec['primary'], 'retail', $country)['local'];
+        break;
+      }
+    }
+    $price = $local;
+  }
+  $perDay = ($price > 0 && $rec['facts'] && function_exists('price_per_day')) ? price_per_day($price, $rec['facts'], $currency) : '';
   $serving = (string)($rec['facts']['serving'] ?? '');
   $doses = $rec['doses'] ? implode(', ', array_map(static fn($d) => $d[0].' '.$d[1], $rec['doses'])) : '';
   /* a bottle whose label sets a short program (product_program() in facts.php) is not a daily, thirty-day routine: its
@@ -256,11 +270,12 @@ function quiz_summary($days = 0){
   return $out;
 }
 
-/* Quiz takers who opted in, answered more than 20 hours ago, were not followed up and have not bought since. */
+/* Quiz takers who opted in, answered between 20 hours and 7 days ago, were not followed up and have not bought since.
+   The 7-day edge means switching the scans on never writes to people who took the quiz long ago. */
 function quiz_followup_due(mysqli $l, $limit = 50){
   $out = [];
   $q = @mysqli_query($l, "SELECT q.* FROM m_quiz_answers q
-    WHERE q.followed_up=0 AND q.consent=1 AND q.created_at<NOW()-INTERVAL 20 HOUR
+    WHERE q.followed_up=0 AND q.consent=1 AND q.created_at<NOW()-INTERVAL 20 HOUR AND q.created_at>NOW()-INTERVAL 7 DAY
       AND NOT EXISTS (SELECT 1 FROM m_orders o WHERE o.email=q.email AND o.payment_status='captured' AND o.amount_captured>0 AND COALESCE(o.paid_at,o.created_at)>=q.created_at)
     ORDER BY q.id LIMIT ".max(1, (int)$limit));
   if ($q) while ($r = mysqli_fetch_assoc($q)) $out[] = $r;

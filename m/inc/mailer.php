@@ -243,6 +243,10 @@ function consent_record($email, $granted, $source=''){
   if (!$l || $email === '' || $secret === '') return false;
   $source = substr(preg_replace('/[^a-zA-Z0-9_.:-]/', '_', (string)$source), 0, 80);
   if ($source === '') $source = 'unspecified';
+  /* An unticked "email me offers" box at checkout or sign-up is not a request to unsubscribe: it records nothing, so an
+     existing subscriber stays subscribed. Only the unsubscribe page, the account preference and admin actions
+     withdraw. (Checkout, PayPal and Paystack all pass 'checkout'; the sign-up page passes 'register'.) */
+  if (!$granted && in_array(strtolower($source), ['checkout', 'register', 'paypal', 'paystack'], true)) return true;
   $action = $granted ? 'granted' : 'withdrawn';
   $legal = substr(trim((string)(getenv('MARKETING_LEGAL_VERSION') ?: 'privacy-2026-07')), 0, 40);
   $ipHash = hash_hmac('sha256', client_ip(), $secret);
@@ -313,7 +317,13 @@ function lifecycle_enroll($email, $programKey, $programVersion, $anchorRef=''){
 /* The plain-text twin of an HTML email (links kept as "label (url)"). Mail without a text part is
    more often filtered as spam and cannot be read by text-only apps. */
 function mail_html_to_text($html){
-  $t = preg_replace('~<(script|style)\b.*?</\1>~is', '', (string)$html);
+  /* the head (title, fonts, styles), the hidden preview text with its spacer characters, the header band and the small
+     eyebrow are for the HTML view only, so the text version starts with the heading */
+  $t = preg_replace('~<head\b.*?</head>~is', '', (string)$html);
+  $t = preg_replace('~<(script|style)\b.*?</\1>~is', '', $t);
+  $t = preg_replace('~<!--eu:(head|eyebrow)-->.*?<!--/eu:\1-->~s', '', $t);
+  $t = preg_replace('~<div\b[^>]*display:\s*none[^>]*>.*?</div>~is', '', $t);
+  $t = str_replace(['&#847;', '&#x34f;', '&#x34F;', '&zwnj;', '&#8204;'], '', $t);
   $t = preg_replace_callback('~<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>~is', static function($m){
     $label = trim(html_entity_decode(strip_tags($m[2]), ENT_QUOTES, 'UTF-8'));
     $url = html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
@@ -323,6 +333,7 @@ function mail_html_to_text($html){
   $t = preg_replace('~</(p|h[1-6]|tr|table|div|li)>~i', "\n", $t);
   $t = preg_replace('~</t[dh]>~i', ' ', $t);
   $t = html_entity_decode(strip_tags($t), ENT_QUOTES, 'UTF-8');
+  $t = str_replace(["\u{034F}", "\u{200C}"], '', $t);
   $t = str_replace("\xC2\xA0", ' ', $t);
   $t = preg_replace('~[ \t]+~', ' ', $t);
   $t = preg_replace('~ ?\n ?~', "\n", $t);
@@ -720,13 +731,23 @@ function tpl_password_reset($name, $link){
 
 function queue_welcome($email, $name='', $source=''){
   $email = email_normalize($email);
-  if ($email === '' || !consent_ok($email) || !marketing_program_approved('brand_welcome', 'v1')) return false;
+  if ($email === '') return false;
+  /* The welcome series (and its first-order code) is for people who have not bought: a checkout sign-up or an address
+     with a paid order is kept in the CRM but gets no welcome emails. */
+  if ((string)$source === 'checkout' || email_has_paid_order($email)) {
+    crm_sync_contact($email, $name, $source);
+    return false;
+  }
+  if (!consent_ok($email) || !marketing_program_approved('brand_welcome', 'v1')) return false;
   crm_sync_contact($email, $name, $source);
   lifecycle_enroll($email, 'brand_welcome', 'v1', substr((string)$source, 0, 80));
   list($subject1, $html1) = tpl_welcome($name);
   $first = mail_enqueue($email, $name, 'welcome', $subject1, $html1, 'brand-welcome-v1:day0:'.$email, 0);
-  list($subject2, $html2) = tpl_welcome2($name);
-  mail_enqueue($email, $name, 'welcome2', $subject2, $html2, 'brand-welcome-v1:day3:'.$email, 3);
+  /* someone who just took the quiz is not sent the take-the-quiz email (welcome 2) */
+  if ((string)$source !== 'quiz') {
+    list($subject2, $html2) = tpl_welcome2($name);
+    mail_enqueue($email, $name, 'welcome2', $subject2, $html2, 'brand-welcome-v1:day3:'.$email, 3);
+  }
   list($subject3, $html3) = tpl_welcome3($name);
   mail_enqueue($email, $name, 'welcome3', $subject3, $html3, 'brand-welcome-v1:day10:'.$email, 10);
   return $first;
@@ -760,9 +781,12 @@ function queue_replenishment($email, $name, $what, $key){
   return mail_enqueue($email, $name, 'replenishment', $subject, $html, 'replenishment-v1:'.$key);
 }
 
-function queue_winback($email, $name){
+/* One win-back per last order: the key carries the ref of the person's latest paid order, so the same lapse is never
+   written to twice, and a new order that lapses in turn can be. The month is the key only when no ref is known. */
+function queue_winback($email, $name, $lastOrderRef=''){
   list($subject, $html) = tpl_winback($name);
-  return mail_enqueue($email, $name, 'winback', $subject, $html, 'winback-v1:'.strtolower($email).':'.date('Ym'));
+  $ref = strtoupper(trim((string)$lastOrderRef));
+  return mail_enqueue($email, $name, 'winback', $subject, $html, 'winback-v1:'.strtolower($email).':'.($ref !== '' ? $ref : date('Ym')));
 }
 
 /* The quiz follow-up: a day after the quiz, to someone who opted in and has not bought. It repeats what they
@@ -775,13 +799,14 @@ function tpl_quiz_followup($row, $rec){
   $o = (function_exists('product_outcome') && !empty($rec['entry']['sku'])) ? product_outcome((string)$rec['entry']['sku']) : ['promise' => '', 'outcome' => '', 'lead' => ''];
   $doses = $rec['doses'] ? implode(', ', array_map(static fn($d) => $d[0].' '.$d[1], $rec['doses'])) : '';
   $pid = $rec['primary'] ? (int)$rec['primary']['product_id'] : 0;
-  $price = $rec['primary'] ? money((float)$rec['primary']['price']) : '';
+  /* the price in the reader's own currency, or none when their country is not known (never a guessed dollar price) */
+  $price = $pid ? (string)email_product_view($pid, email_contact_country((string)$row['email']))['price_text'] : '';
   $offer = function_exists('welcome_offer') ? welcome_offer() : null;
   $body = '<p style="margin:0 0 14px">Yesterday you told us '.esc($problem).esc(quiz_detail_clause((string)$row['goal'], (string)$row['detail'])).'. Here is where we would start.</p>'
     .'<p style="margin:0 0 14px"><b>'.esc($name).'</b>'.($o['lead'] !== '' ? ': '.esc($o['lead']) : ($doses !== '' ? ' prints '.esc($doses).' on the label.' : '.')).($o['outcome'] !== '' ? ' '.esc($o['outcome']).'&dagger;' : '').'</p>';
   if ($offer) $body .= '<p style="margin:0 0 14px">Your welcome code <b>'.esc(strtoupper((string)$offer['code'])).'</b> takes '.esc(welcome_offer_line($offer)).'.</p>';
-  if (!empty($rec['learn'])) $body .= '<p style="margin:0 0 14px;color:#6e776e;font-size:13px">Read how it works first: <a href="'.esc(app_url().learn_url($rec['learn']['slug'])).'">'.esc($rec['learn']['title']).'</a>.'.(!empty($rec['money_back']) ? ' '.esc(ucfirst((string)$rec['money_back'])).'.' : '').'</p>';
-  $body .= '<p style="margin:0;color:#6e776e;font-size:12px">&dagger; These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>';
+  if (!empty($rec['learn'])) $body .= eui_note('Read how it works first: '.eui_link((string)$rec['learn']['title'], app_url().learn_url($rec['learn']['slug'])).'.'.(!empty($rec['money_back']) ? ' '.esc(ucfirst((string)$rec['money_back'])).'.' : ''));
+  /* the FDA statement for the dagger is added once by the footer (email_footnotes()) */
   $cta = $pid ? ['label'=>'Get '.$name.($price !== '' ? ' · '.$price : ''), 'url'=>app_url().'/m/product.php?id='.$pid] : ['label'=>'Find your routine', 'url'=>app_url().'/m/quiz.php'];
   $subject = ($o['promise'] !== '' ? $o['promise'].' ' : 'Here is the bottle for it. ').$name.'.';
   return [$subject, email_layout($o['promise'] !== '' ? $o['promise'] : 'The one bottle for what you told us.', $body, $cta)];
@@ -1005,14 +1030,14 @@ function lifecycle_generate(&$log){
   $log[] = 'replenishment queued: '.$replenishment;
 
   $winback = 0;
-  $query = mysqli_query($l, "SELECT c.email,c.first_name
+  $query = mysqli_query($l, "SELECT c.email,c.first_name,c.last_order_ref
     FROM m_crm_contacts c
     WHERE c.paid_order_count>0
       AND c.last_paid_at BETWEEN NOW()-INTERVAL 180 DAY AND NOW()-INTERVAL 90 DAY
       AND c.consent_status='granted' AND c.suppressed=0
     ORDER BY c.last_paid_at ASC LIMIT 25");
   if ($query) while ($contact = mysqli_fetch_assoc($query)) {
-    if (queue_winback($contact['email'], $contact['first_name'])) $winback++;
+    if (queue_winback($contact['email'], $contact['first_name'], (string)$contact['last_order_ref'])) $winback++;
   }
   $log[] = 'win-back queued: '.$winback;
 

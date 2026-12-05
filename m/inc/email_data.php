@@ -88,6 +88,19 @@ function email_is_partner(string $email): bool
     return (bool)$stmt->get_result()->fetch_row();
 }
 
+/* This address has a paid order (any letter case). */
+function email_has_paid_order(string $email): bool
+{
+    $email = strtolower(trim($email));
+    $db = function_exists('db') ? db() : null;
+    if (!$db || $email === '') return false;
+    $stmt = @$db->prepare("SELECT 1 FROM m_orders WHERE LOWER(email)=? AND payment_status IN ('captured','partially_refunded','refunded') AND amount_captured>0 LIMIT 1");
+    if (!$stmt) return false;
+    $stmt->bind_param('s', $email);
+    if (!$stmt->execute()) return false;
+    return (bool)$stmt->get_result()->fetch_row();
+}
+
 /* The country of a person: their contact record, else their latest order, else '' (unknown: leave prices out). */
 function email_contact_country(string $email): string
 {

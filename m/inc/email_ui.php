@@ -65,7 +65,7 @@ function email_render(array $o): string
 
     $body = '';
     if ($eyebrow !== '') {
-        $body .= '<p style="margin:0 0 10px;font-family:'.EU_MONO.';font-size:11px;line-height:1.4;text-transform:uppercase;letter-spacing:.14em;color:#8a6420">'.eu_text($eyebrow).'</p>';
+        $body .= '<!--eu:eyebrow--><p style="margin:0 0 10px;font-family:'.EU_MONO.';font-size:11px;line-height:1.4;text-transform:uppercase;letter-spacing:.14em;color:#8a6420">'.eu_text($eyebrow).'</p><!--/eu:eyebrow-->';
     }
     if ($heading !== '') {
         $body .= '<h1 class="eu-h1" style="margin:0 0 18px;font-family:'.eu_heading_font().';font-size:28px;line-height:1.2;font-weight:700;color:#3b2a0a">'.esc($heading).'</h1>';

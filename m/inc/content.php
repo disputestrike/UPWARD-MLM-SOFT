@@ -957,7 +957,8 @@ function content_contact_submit(array $post): array
         .'<div style="white-space:normal;border-left:3px solid #e8e0d0;padding:4px 0 4px 12px">'.nl2br(esc($message), false).'</div>';
     $subject = 'Website message: '.$topics[$topicKey].' from '.$name;
     $dedupe = 'contact:'.hash('sha256', $email."\0".$message);
-    $queued = function_exists('mail_enqueue') && mail_enqueue($to, company_setting('legal_name').' support', 'account_contact_message', $subject, email_layout('New message from the website', $body), $dedupe);
+    /* reply_to: support answers the sender by replying to this email */
+    $queued = function_exists('mail_enqueue') && mail_enqueue($to, company_setting('legal_name').' support', 'account_contact_message', $subject, email_layout('New message from the website', $body), $dedupe, 0, ['reply_to' => $email]);
     if (!$queued) {
         $db = db();
         $existing = $db ? content_row($db, 'SELECT id FROM m_email_queue WHERE dedupe_key=? LIMIT 1', 's', [$dedupe]) : null;

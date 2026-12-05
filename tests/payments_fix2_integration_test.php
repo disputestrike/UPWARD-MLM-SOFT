@@ -357,6 +357,9 @@ fx2_check('85: an attempt still in progress at Paystack, or one Paystack cannot 
 $expire((string)$slow['reference'], '25 HOUR'); $expire((string)$down['reference'], '25 HOUR');
 payment_release_expired_intents(100);
 fx2_check('85: after a day past its expiry such an attempt is closed, so a hold never lasts for good', fx2_intent($db, (string)$slow['reference'])['status'] === 'failed' && fx2_intent($db, (string)$down['reference'])['status'] === 'failed' && fx2_qty($db) === $qtyHeld + 3);
+fx2_check('85: it is closed as unconfirmed (Paystack never said it was unpaid), unlike the one Paystack said was never paid', fx2_intent($db, (string)$slow['reference'])['failure_code'] === 'intent_expired_unconfirmed'
+    && fx2_intent($db, (string)$down['reference'])['failure_code'] === 'intent_expired_unconfirmed' && fx2_intent($db, (string)$left['reference'])['failure_code'] === 'intent_expired',
+    fx2_intent($db, (string)$slow['reference'])['failure_code'].' / '.fx2_intent($db, (string)$down['reference'])['failure_code'].' / '.fx2_intent($db, (string)$left['reference'])['failure_code']);
 /* Paystack is down: the run asks once and leaves the rest for the next run, instead of waiting on a timeout for each */
 $downAttempts = [];
 foreach (['down1', 'down2', 'down3'] as $__tag) { fx2_new_session(); $downAttempts[] = fx2_start(fx2_totals(1), fx2_buyer($__tag)); }

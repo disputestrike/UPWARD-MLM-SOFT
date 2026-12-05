@@ -776,9 +776,10 @@ function smartship_start_from_order(mysqli $db, string $orderRef): ?int
    custom_id: paypal_vault_claim_capture), 'failed' once the intent failed or a person closed it in Payments to review,
    else 'pending' (still waiting, or parked for a person, so it is never charged again).
    A PayPal renewal that expired is not a failure: payment_release_expired_intents() fails it after 12 hours without
-   asking PayPal, and a renewal whose create call got no answer may have been charged. It stays 'pending' and waits for a
-   person (smartship_pending_flag_review() puts it in Payments to review; Admin > Smartship flags it); a late
-   PAYMENT.CAPTURE.COMPLETED lands in manual review. */
+   asking PayPal, and a renewal whose create call got no answer may have been charged. Nor is a Paystack renewal that
+   release job failed while Paystack still said it was in progress, or could not be reached (intent_expired_unconfirmed).
+   Either stays 'pending' and waits for a person (smartship_pending_flag_review() puts it in Payments to review; Admin >
+   Smartship flags it); a late capture or charge.success lands in manual review. */
 function smartship_pending_outcome(mysqli $db, string $orderRef): string
 {
     if ($orderRef === '') return 'failed';
@@ -795,22 +796,30 @@ function smartship_pending_outcome(mysqli $db, string $orderRef): string
     return 'pending';
 }
 
-/* A PayPal renewal payment that expired with no answer from PayPal (status failed, failure_code intent_expired): it may
-   have been charged, so only a person may settle it. */
+/* A renewal payment that expired with no answer from the provider: a PayPal one (status failed, failure_code
+   intent_expired, failed without asking PayPal) or a Paystack one Paystack never called unpaid (failure_code
+   intent_expired_unconfirmed). It may have been charged, so only a person may settle it. */
 function smartship_intent_unanswered(array $intent): bool
 {
-    return (string)($intent['provider'] ?? '') === 'paypal' && (string)($intent['status'] ?? '') === 'failed' && (string)($intent['failure_code'] ?? '') === 'intent_expired';
+    if ((string)($intent['status'] ?? '') !== 'failed') return false;
+    $provider = (string)($intent['provider'] ?? ''); $code = (string)($intent['failure_code'] ?? '');
+    return ($provider === 'paypal' && $code === 'intent_expired') || ($provider === 'paystack' && $code === 'intent_expired_unconfirmed');
+}
+/* The same test in SQL, for the intent table alias $alias (chosen by the code, never input). */
+function smartship_intent_unanswered_sql(string $alias): string
+{
+    return "({$alias}.status='failed' AND (({$alias}.provider='paypal' AND {$alias}.failure_code='intent_expired') OR ({$alias}.provider='paystack' AND {$alias}.failure_code='intent_expired_unconfirmed')))";
 }
 
-/* An earlier renewal waiting on a payment only a person can settle: a PayPal renewal that expired unanswered is moved to
+/* An earlier renewal waiting on a payment only a person can settle: a renewal that expired unanswered is moved to
    manual review (failure_code renewal_result_unknown), so it is listed in Admin > Payments to review, where finance checks
-   PayPal and closes it; closing it lets the next run charge again. True when the renewal's payment is waiting for a
+   the provider and closes it; closing it lets the next run charge again. True when the renewal's payment is waiting for a
    person there (manual_review), for whatever reason it was parked. */
 function smartship_pending_flag_review(mysqli $db, string $orderRef): bool
 {
     if ($orderRef === '') return false;
-    $flag = $db->prepare("UPDATE m_payment_intents SET status='manual_review',failure_code='renewal_result_unknown'
-        WHERE order_ref=? AND provider='paypal' AND status='failed' AND failure_code='intent_expired'");
+    $flag = $db->prepare("UPDATE m_payment_intents flag_i SET flag_i.status='manual_review',flag_i.failure_code='renewal_result_unknown'
+        WHERE flag_i.order_ref=? AND ".smartship_intent_unanswered_sql('flag_i'));
     if ($flag) { $flag->bind_param('s', $orderRef); @$flag->execute(); }
     $st = $db->prepare("SELECT 1 FROM m_payment_intents WHERE order_ref=? AND status='manual_review' LIMIT 1");
     if (!$st) return false;
@@ -820,13 +829,13 @@ function smartship_pending_flag_review(mysqli $db, string $orderRef): bool
 }
 
 /* SQL for "this Smartship has a renewal waiting for a person": an earlier renewal still pending whose payment is in manual
-   review, or a PayPal renewal that expired unanswered and has not been moved there yet. $subscriptionIdColumn is a column
+   review, or a renewal that expired unanswered and has not been moved there yet. $subscriptionIdColumn is a column
    name chosen by the code, never input. */
 function smartship_needs_review_sql(string $subscriptionIdColumn): string
 {
     return "EXISTS (SELECT 1 FROM m_smartship_runs review_r JOIN m_payment_intents review_i ON review_i.order_ref=review_r.order_ref
         WHERE review_r.subscription_id={$subscriptionIdColumn} AND review_r.outcome='pending' AND review_r.order_ref<>''
-          AND (review_i.status='manual_review' OR (review_i.provider='paypal' AND review_i.status='failed' AND review_i.failure_code='intent_expired')))";
+          AND (review_i.status='manual_review' OR ".smartship_intent_unanswered_sql('review_i')."))";
 }
 
 /* The order ref of this Smartship's renewal that waits for a person, or ''. */
@@ -834,7 +843,7 @@ function smartship_needs_review_ref(mysqli $db, int $subscriptionId): string
 {
     $st = $db->prepare("SELECT review_r.order_ref FROM m_smartship_runs review_r JOIN m_payment_intents review_i ON review_i.order_ref=review_r.order_ref
         WHERE review_r.subscription_id=? AND review_r.outcome='pending' AND review_r.order_ref<>''
-          AND (review_i.status='manual_review' OR (review_i.provider='paypal' AND review_i.status='failed' AND review_i.failure_code='intent_expired'))
+          AND (review_i.status='manual_review' OR ".smartship_intent_unanswered_sql('review_i').")
         ORDER BY review_r.id DESC LIMIT 1");
     if (!$st) return '';
     $st->bind_param('i', $subscriptionId);

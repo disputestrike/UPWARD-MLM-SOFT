@@ -36,6 +36,11 @@ paystack_http_set(static function (string $method, string $url, array $headers, 
     $payload = $body === null ? [] : (json_decode($body, true) ?: []);
     $GLOBALS['ss_paystack_log'][] = ['url'=>$url, 'payload'=>$payload];
     $path = (string)parse_url($url, PHP_URL_PATH);
+    /* Paystack's verify, when a test sets an answer: 'unreachable', or a transaction status ('ongoing', 'abandoned') */
+    if (str_starts_with($path, '/transaction/verify/') && (string)($GLOBALS['ss_verify'] ?? '') !== '') {
+        if ($GLOBALS['ss_verify'] === 'unreachable') return ['status'=>0, 'body'=>''];
+        return ['status'=>200, 'body'=>json_encode(['status'=>true, 'message'=>'Verification successful', 'data'=>['status'=>(string)$GLOBALS['ss_verify'], 'reference'=>rawurldecode(substr($path, strlen('/transaction/verify/')))]])];
+    }
     if ($path !== '/transaction/charge_authorization') return ['status'=>404, 'body'=>json_encode(['status'=>false, 'message'=>'Not found'])];
     if ($GLOBALS['ss_paystack_mode'] === 'timeout') return ['status'=>504, 'body'=>''];
     if ($GLOBALS['ss_paystack_mode'] === 'fail') {
@@ -84,7 +89,7 @@ ss_exec($db, "DELETE FROM m_bank_accounts WHERE country_code='NG' AND currency='
 ss_exec($db, "INSERT INTO m_bank_accounts (country_code,currency,bank_name,account_name,account_number,bank_code,instructions,status,sort_order,created_by,approved_by,approved_at) VALUES ('NG','NGN','Smartship Bank','Upward International LLC','0123456789','058','Use the payment reference.','active',1,'test-smartship','test-smartship-checker',NOW())");
 ss_exec($db, "DELETE FROM m_payment_authorizations WHERE email LIKE 'smartship-%@example.test'");
 ss_exec($db, "DELETE FROM m_email_queue WHERE to_email LIKE 'smartship-%@example.test'");
-foreach (['buyer','fail','bank','notice','owner','other','partner','strict','interval'] as $name) {
+foreach (['buyer','fail','bank','notice','owner','other','partner','strict','interval','expire','abandon'] as $name) {
     ss_exec($db, "INSERT INTO m_payment_authorizations (provider,email,user_id,authorization_code,signature,last4,exp_month,exp_year,currency,reusable,status,last_used_at) VALUES ('paystack','smartship-{$name}@example.test','SS-".strtoupper($name)."','AUTH_smartship01','SIG_{$name}','4081','12','2030','NGN',1,'active',NOW())");
 }
 
@@ -203,6 +208,60 @@ $u2 = smartship_run_one($db, $unknownId, ss_d(1, '08:00:00'));
 $chargesAfter = count(array_filter($GLOBALS['ss_paystack_log'], static fn($c) => str_ends_with((string)$c['url'], '/transaction/charge_authorization')));
 ss_check('once the webhook confirms it, the renewal counts without a second charge', !empty($settledLate['ok']) && ($u2['code'] ?? '') === 'renewed' && ($u2['order_ref'] ?? '') === $pendingOrder && $chargesAfter === $chargesBefore + 1);
 ss_check('the schedule advances from the original renewal date', substr((string)ss_sub($db, $unknownId)['next_run_at'], 0, 10) === ss_d(30));
+
+/* ---------- an unknown charge that expires while Paystack never says it was unpaid is not charged again ---------- */
+/* payment_release_expired_intents() fails a Paystack attempt a day past its expiry when Paystack still says it is in
+   progress, or cannot be reached (failed, intent_expired_unconfirmed). It may have been charged: the next run must not
+   charge the saved card again, and a late charge.success must not settle a second order. */
+$chargeCount = static fn(): int => count(array_filter($GLOBALS['ss_paystack_log'], static fn($c) => str_ends_with((string)$c['url'], '/transaction/charge_authorization')));
+$expireRenewal = static function (string $orderRef) use ($db): array {
+    ss_exec($db, 'UPDATE m_payment_intents SET expires_at=NOW()-INTERVAL 25 HOUR WHERE order_ref='.ss_q($db, $orderRef));
+    for ($i = 0; $i < 5 && (string)ss_scalar($db, 'SELECT status FROM m_payment_intents WHERE order_ref='.ss_q($db, $orderRef)) === 'awaiting_capture'; $i++) payment_release_expired_intents(200);
+    return $db->query('SELECT * FROM m_payment_intents WHERE order_ref='.ss_q($db, $orderRef))->fetch_assoc() ?: [];
+};
+$GLOBALS['ss_paystack_mode'] = 'timeout';
+$exp = smartship_create($db, ['owner_kind'=>'customer','user_id'=>'SS-EXPIRE','email'=>'smartship-expire@example.test','name'=>'Expired Unknown'], [['product_id'=>925001,'qty'=>1]], 'paystack', ss_d(0), ['name'=>'Expired Unknown','country_code'=>'NG']);
+$expId = (int)($exp['id'] ?? 0);
+$e1 = smartship_run_one($db, $expId, ss_d(0, '08:00:00'));
+$eRef = (string)($e1['order_ref'] ?? '');
+$GLOBALS['ss_verify'] = 'ongoing';
+$eIntent = $expireRenewal($eRef);
+$GLOBALS['ss_verify'] = '';
+$GLOBALS['ss_paystack_mode'] = 'success';
+$chargesBeforeE = $chargeCount();
+$e2 = smartship_run_one($db, $expId, ss_d(1, '08:00:00'));
+$eFlagged = $db->query('SELECT status,failure_code FROM m_payment_intents WHERE order_ref='.ss_q($db, $eRef))->fetch_assoc() ?: [];
+ss_check('a Paystack renewal that expired with Paystack still saying "ongoing" is failed as unconfirmed, and the next run charges nothing',
+    ($e1['code'] ?? '') === 'pending_confirmation' && $eRef !== '' && ($eIntent['status'] ?? '') === 'failed' && ($eIntent['failure_code'] ?? '') === 'intent_expired_unconfirmed'
+    && ($e2['code'] ?? '') === 'pending_confirmation' && ($e2['order_ref'] ?? '') === $eRef && $chargeCount() === $chargesBeforeE, json_encode([$e1, $eIntent['failure_code'] ?? null, $e2]));
+ss_check('it waits for a person: the payment moves to Payments to review (renewal_result_unknown) and Admin > Smartship flags it',
+    !empty($e2['needs_review']) && ($eFlagged['status'] ?? '') === 'manual_review' && ($eFlagged['failure_code'] ?? '') === 'renewal_result_unknown' && smartship_needs_review_ref($db, $expId) === $eRef, json_encode($eFlagged));
+$eRow = $db->query('SELECT intent_ref,expected_amount FROM m_payment_intents WHERE order_ref='.ss_q($db, $eRef))->fetch_assoc() ?: [];
+$GLOBALS['ss_next_tx']++;
+$eLate = ['id'=>$GLOBALS['ss_next_tx'],'domain'=>'test','status'=>'success','reference'=>(string)($eRow['intent_ref'] ?? ''),'amount'=>(int)round((float)($eRow['expected_amount'] ?? 0) * 100),'currency'=>'NGN',
+    'paid_at'=>gmdate('Y-m-d\TH:i:s.000\Z'),'channel'=>'card','gateway_response'=>'Successful','customer'=>['email'=>'smartship-expire@example.test'],
+    'authorization'=>['authorization_code'=>'AUTH_smartship01','last4'=>'4081','exp_month'=>'12','exp_year'=>'2030','channel'=>'card','card_type'=>'visa','bank'=>'TEST BANK','reusable'=>true,'signature'=>'SIG_expire']];
+$eLateResult = payment_finalize_paystack((string)($eRow['intent_ref'] ?? ''), $eLate, 'charge.success:'.$eLate['id'], 'PAYSTACK.CHARGE.SUCCESS', hash('sha256', json_encode($eLate)));
+$e3 = smartship_run_one($db, $expId, ss_d(2, '08:00:00'));
+ss_check('a charge.success that arrives after that lands in manual review: no order is settled and the card is not charged again',
+    empty($eLateResult['ok']) && ($eLateResult['code'] ?? '') === 'intent_already_quarantined' && (string)(ss_order($db, $eRef)['payment_status'] ?? '') !== 'captured'
+    && ($e3['code'] ?? '') === 'pending_confirmation' && $chargeCount() === $chargesBeforeE, json_encode([$eLateResult, $e3]));
+ss_exec($db, "UPDATE m_payment_intents SET status='review_closed',failure_code='renewal_result_unknown|closed' WHERE order_ref=".ss_q($db, $eRef)." AND status='manual_review'");   /* a person closes it in Payments to review */
+$e4 = smartship_run_one($db, $expId, ss_d(3, '08:00:00'));
+ss_check('once a person closes it, the next run charges the saved card once', ($e4['code'] ?? '') === 'renewed' && ($e4['order_ref'] ?? '') !== $eRef && $chargeCount() === $chargesBeforeE + 1 && smartship_needs_review_ref($db, $expId) === '', json_encode($e4));
+/* a definite answer that it was never paid (abandoned) is a failure as before: the next run charges again */
+$GLOBALS['ss_paystack_mode'] = 'timeout';
+$ab = smartship_create($db, ['owner_kind'=>'customer','user_id'=>'SS-ABANDON','email'=>'smartship-abandon@example.test','name'=>'Abandoned Unknown'], [['product_id'=>925001,'qty'=>1]], 'paystack', ss_d(0), ['name'=>'Abandoned Unknown','country_code'=>'NG']);
+$abId = (int)($ab['id'] ?? 0);
+$a1 = smartship_run_one($db, $abId, ss_d(0, '08:00:00'));
+$GLOBALS['ss_verify'] = 'abandoned';
+$aIntent = $expireRenewal((string)($a1['order_ref'] ?? ''));
+$GLOBALS['ss_verify'] = '';
+$GLOBALS['ss_paystack_mode'] = 'success';
+$chargesBeforeA = $chargeCount();
+$a2 = smartship_run_one($db, $abId, ss_d(1, '08:00:00'));
+ss_check('a renewal Paystack says was abandoned expires as intent_expired and the next run charges the card again', ($a1['code'] ?? '') === 'pending_confirmation'
+    && ($aIntent['status'] ?? '') === 'failed' && ($aIntent['failure_code'] ?? '') === 'intent_expired' && ($a2['code'] ?? '') === 'renewed' && $chargeCount() === $chargesBeforeA + 1, json_encode([$a1, $aIntent['failure_code'] ?? null, $a2]));
 
 /* ---------- packs never renew ---------- */
 ss_exec($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,status,sku,category,description,image,is_pack,pack_pv) VALUES (925003,'Smartship Pack',120,100,100,100,50,'1','SS-925003','test','Pack fixture','',1,100) ON DUPLICATE KEY UPDATE is_pack=1,pack_pv=100,status='1'");

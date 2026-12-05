@@ -70,6 +70,7 @@ $explain = [
     'unexpected_capture_state' => 'The checkout was in a state that cannot be settled automatically.',
     /* smartship_pending_flag_review() in inc/smartship.php */
     'renewal_result_unknown' => 'A Smartship renewal sent to PayPal got no answer, and no payment was confirmed before it expired. It is not charged again until you close it. Check the customer\'s PayPal payments: if they were charged, refund it in PayPal. Closing it lets the Smartship renew on its next run.',
+    'paystack:renewal_result_unknown' => 'A Smartship renewal charged to a saved card got no final answer from Paystack (still in progress, or Paystack could not be reached) before its checkout was closed. It is not charged again until you close it. Look up this reference in the Paystack dashboard: if the card was charged, refund it in Paystack. Closing it lets the Smartship renew on its next run.',
 ];
 
 admin_head('Payments to review', 'payment-review');
@@ -84,7 +85,7 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
 <td><?= esc((string)$row['email']) ?></td>
 <td class="r"><?= esc(money_in((float)$row['expected_amount'], (string)$row['currency'])) ?></td>
 <td class="r"><?= (float)$row['captured_amount'] > 0 ? esc(money_in((float)$row['captured_amount'], (string)$row['currency'])) : '—' ?></td>
-<td><?= esc($explain[$why] ?? str_replace('_', ' ', $why)) ?></td>
+<td><?= esc($explain[(string)$row['provider'].':'.$why] ?? $explain[$why] ?? str_replace('_', ' ', $why)) ?></td>
 <td><?= esc((string)$row['provider']) ?><br><span class="adm-muted"><?= esc((string)($row['provider_capture_id'] ?: $row['provider_order_id'] ?: '—')) ?></span></td>
 <td><form method="post"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="intent_id" value="<?= (int)$row['id'] ?>"><input name="reason" required minlength="10" maxlength="255" placeholder="What you checked and did"> <button class="abtn ok">Close</button></form></td></tr>
 <?php endforeach; endif; ?></table></div>

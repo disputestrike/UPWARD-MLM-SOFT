@@ -417,6 +417,69 @@ function journey_review_pick(): ?array
     return null;
 }
 
+/* ---------- the quiz follow-up ---------- */
+
+/* The quiz answer and the match a quiz step writes from: [row, rec], or null when the goal is unknown. */
+function journey_quiz_answer(array $c): ?array
+{
+    @include_once __DIR__.'/quiz_engine.php';
+    $context = (array)$c['context'];
+    $goal = (string)($context['goal'] ?? '');
+    if (!function_exists('quiz_recommend') || !isset(quiz_problems()[$goal])) return null;
+    $row = ['id' => (int)($context['quiz_id'] ?? 0), 'email' => (string)$c['email'], 'goal' => $goal, 'detail' => (string)($context['detail'] ?? ''),
+        'objection' => (string)($context['objection'] ?? ''), 'created_at' => (string)($context['quiz_at'] ?? '')];
+    $rec = quiz_recommend(['goal' => $goal, 'detail' => $row['detail']]);
+    return !empty($rec['entry']) ? [$row, $rec] : null;
+}
+
+function journey_build_quiz_followup(array $c): ?array
+{
+    $answer = journey_quiz_answer($c);
+    if (!$answer) return null;
+    return journey_tpl_result(email_tpl_quiz_followup($answer[0], $answer[1], (string)$c['country'], (string)$c['name']));
+}
+
+function journey_build_quiz_objection(array $c): ?array
+{
+    $answer = journey_quiz_answer($c);
+    if (!$answer) return null;
+    return journey_tpl_result(email_tpl_quiz_objection($answer[0], $answer[1], (string)$c['country'], (string)$c['currency'], (string)$c['name']));
+}
+
+/* The straight answer goes only to someone who told us what held them back. */
+function journey_cond_quiz_objection(array $c): bool
+{
+    return trim((string)($c['context']['objection'] ?? '')) !== '';
+}
+
+/* Is this person in this series with this anchor (running or finished)? */
+function journey_enrolled(string $email, string $journey, string $anchor): bool
+{
+    $db = mailer_db();
+    $email = email_normalize($email);
+    if (!$db || $email === '') return false;
+    $stmt = $db->prepare('SELECT 1 FROM m_lifecycle_enrollments WHERE email=? AND program_key=? AND anchor_ref=? LIMIT 1');
+    if (!$stmt) return false;
+    $stmt->bind_param('sss', $email, $journey, $anchor);
+    if (!$stmt->execute()) return false;
+    return (bool)$stmt->get_result()->fetch_row();
+}
+
+/* Quiz takers who opted in, took the quiz 20 hours to 7 days ago and have not bought since (quiz_followup_due()) start
+   the quiz follow-up series. Each answer is marked followed up, so it is never scanned twice. */
+function journey_scan_quiz(mysqli $db, array &$log): void
+{
+    @include_once __DIR__.'/quiz_engine.php';
+    if (!function_exists('quiz_followup_due')) return;
+    if (!marketing_program_approved('quiz_followup', 'v1')) { $log[] = 'quiz follow-up: program off'; return; }
+    $started = 0;
+    foreach (quiz_followup_due($db, 100) as $row) {
+        if (queue_quiz_followup($row)) $started++;
+        quiz_mark_followed($db, (int)$row['id']);
+    }
+    $log[] = 'quiz follow-up: '.$started.' started';
+}
+
 /* ---------- win-back ---------- */
 
 /* What a last order tells the win-back emails: its paid date, the item to name (the dearest line that is not a

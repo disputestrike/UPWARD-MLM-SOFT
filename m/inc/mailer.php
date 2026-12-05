@@ -809,36 +809,28 @@ function queue_winback($email, $name, $lastOrderRef=''){
   return mail_enqueue($email, $name, 'winback', $subject, $html, 'winback-v1:'.strtolower($email).':'.($ref !== '' ? $ref : date('Ym')));
 }
 
-/* The quiz follow-up: a day after the quiz, to someone who opted in and has not bought. It repeats what they
-   told us and shows the one bottle for it with its printed doses. $row is the m_quiz_answers record. */
+/* The quiz follow-up (day 1 after the quiz): [subject, html, check_ref] (m/inc/email_tpl_leads.php). It repeats what
+   they told us and shows the one formula for it, priced in the reader's own currency, or with no price when their
+   country is not known (never a guessed dollar price). $row is the m_quiz_answers record. */
 function tpl_quiz_followup($row, $rec){
-  @include_once __DIR__.'/offers.php';
-  $problem = quiz_problems()[$row['goal']]['echo'] ?? 'your goal';
-  $detail = quiz_answer_label('detail', (string)$row['detail'], (string)$row['goal']);
-  $name = (string)($rec['entry']['name'] ?? 'the bottle for it');
-  $o = (function_exists('product_outcome') && !empty($rec['entry']['sku'])) ? product_outcome((string)$rec['entry']['sku']) : ['promise' => '', 'outcome' => '', 'lead' => ''];
-  $doses = $rec['doses'] ? implode(', ', array_map(static fn($d) => $d[0].' '.$d[1], $rec['doses'])) : '';
-  $pid = $rec['primary'] ? (int)$rec['primary']['product_id'] : 0;
-  /* the price in the reader's own currency, or none when their country is not known (never a guessed dollar price) */
-  $price = $pid ? (string)email_product_view($pid, email_contact_country((string)$row['email']))['price_text'] : '';
-  $offer = function_exists('welcome_offer') ? welcome_offer() : null;
-  $body = '<p style="margin:0 0 14px">Yesterday you told us '.esc($problem).esc(quiz_detail_clause((string)$row['goal'], (string)$row['detail'])).'. Here is where we would start.</p>'
-    .'<p style="margin:0 0 14px"><b>'.esc($name).'</b>'.($o['lead'] !== '' ? ': '.esc($o['lead']) : ($doses !== '' ? ' prints '.esc($doses).' on the label.' : '.')).($o['outcome'] !== '' ? ' '.esc($o['outcome']).'&dagger;' : '').'</p>';
-  if ($offer) $body .= '<p style="margin:0 0 14px">Your welcome code <b>'.esc(strtoupper((string)$offer['code'])).'</b> takes '.esc(welcome_offer_line($offer)).'.</p>';
-  if (!empty($rec['learn'])) $body .= eui_note('Read how it works first: '.eui_link((string)$rec['learn']['title'], app_url().learn_url($rec['learn']['slug'])).'.'.(!empty($rec['money_back']) ? ' '.esc(ucfirst((string)$rec['money_back'])).'.' : ''));
-  /* the FDA statement for the dagger is added once by the footer (email_footnotes()) */
-  $cta = $pid ? ['label'=>'Get '.$name.($price !== '' ? ' · '.$price : ''), 'url'=>app_url().'/m/product.php?id='.$pid] : ['label'=>'Find your routine', 'url'=>app_url().'/m/quiz.php'];
-  $subject = ($o['promise'] !== '' ? $o['promise'].' ' : 'Here is the bottle for it. ').$name.'.';
-  return [$subject, email_layout($o['promise'] !== '' ? $o['promise'] : 'The one bottle for what you told us.', $body, $cta)];
+  $email = email_normalize((string)($row['email'] ?? ''));
+  return email_tpl_quiz_followup((array)$row, (array)$rec, $email !== '' ? email_contact_country($email) : '');
 }
 
+/* A quiz taker who opted in starts the quiz follow-up series (m/inc/journeys.php): the follow-up on day 1 and the
+   straight answer to what held them back on day 4, counted from when they took the quiz. Returns true once they are in
+   the series for this quiz answer. */
 function queue_quiz_followup($row){
   @include_once __DIR__.'/quiz_engine.php';
-  if (!function_exists('quiz_recommend')) return false;
-  $rec = quiz_recommend(['goal'=>(string)$row['goal'], 'detail'=>(string)$row['detail']]);
-  if (!$rec['entry']) return false;
-  list($subject, $html) = tpl_quiz_followup($row, $rec);
-  return mail_enqueue($row['email'], '', 'quiz_followup', $subject, $html, 'quiz-followup-v1:'.strtolower((string)$row['email']).':'.(int)$row['id']);
+  $email = email_normalize((string)($row['email'] ?? ''));
+  $id = (int)($row['id'] ?? 0);
+  $goal = (string)($row['goal'] ?? '');
+  if ($email === '' || $id <= 0 || !function_exists('quiz_problems') || !isset(quiz_problems()[$goal])) return false;
+  $taken = email_moment((string)($row['created_at'] ?? '')) ?? email_now();
+  $context = ['quiz_id' => $id, 'goal' => $goal, 'detail' => (string)($row['detail'] ?? ''), 'objection' => (string)($row['objection'] ?? ''),
+    'quiz_at' => journey_db_time($taken), 'country' => email_contact_country($email)];
+  if (journey_enroll($email, 'quiz_followup', (string)$id, 'default', $context, $taken)) return true;
+  return journey_enrolled($email, 'quiz_followup', (string)$id);
 }
 
 /* The restock notice. $email (optional) is the reader's, so the product card can show the price in their country. */

@@ -284,3 +284,92 @@ function email_tpl_welcome_lastcall(string $name, string $email = '', string $co
     ]);
     return ['Your welcome code ends '.$short, $html, 'promo:'.$code['code']];
 }
+
+/* ---------- the quiz follow-up ---------- */
+
+/* What a quiz follow-up shows of the formula: the product card view (null when it is not on sale), the button and the
+   label's directions. $rec is quiz_recommend(). */
+function email_lead_quiz_product(array $rec, string $country): array
+{
+    $name = (string)($rec['entry']['name'] ?? '');
+    $sku = (string)($rec['entry']['sku'] ?? '');
+    $pid = !empty($rec['primary']) ? (int)$rec['primary']['product_id'] : 0;
+    $view = $pid ? email_product_view($pid, $country) : null;
+    if ($view && trim((string)$view['name']) === '') $view['name'] = $name;
+    $use = !empty($rec['primary']) ? email_label_use((array)$rec['primary']) : ($sku !== '' ? email_label_use(['sku' => $sku]) : '');
+    return ['name' => $name, 'sku' => $sku, 'pid' => $pid, 'view' => $view, 'use' => $use];
+}
+
+/* Day 1 after the quiz: what they told us, the formula built for it with its lead, outcome and directions, the saving,
+   the welcome code when they may use it, the goal guide and the money-back line. $row is the m_quiz_answers record
+   (goal, detail, email, created_at), $rec is quiz_recommend(). */
+function email_tpl_quiz_followup(array $row, array $rec, string $country = '', string $name = ''): array
+{
+    @include_once __DIR__.'/offers.php';
+    @include_once __DIR__.'/trust.php';
+    $goal = (string)($row['goal'] ?? '');
+    $echo = (string)(function_exists('quiz_problems') ? (quiz_problems()[$goal]['echo'] ?? 'your goal') : 'your goal');
+    $clause = function_exists('quiz_detail_clause') ? (string)quiz_detail_clause($goal, (string)($row['detail'] ?? '')) : '';
+    $when = 'When you took our quiz, you told us about';
+    $taken = email_moment((string)($row['created_at'] ?? ''));
+    if ($taken) {
+        $zone = new DateTimeZone(email_country_zone($country));
+        if ($taken->setTimezone($zone)->format('Y-m-d') === email_now()->setTimezone($zone)->modify('-1 day')->format('Y-m-d')) $when = 'Yesterday you told us about';
+    }
+    $p = email_lead_quiz_product($rec, $country);
+    $outcome = function_exists('product_outcome') && $p['sku'] !== '' ? product_outcome($p['sku']) : ['promise' => '', 'outcome' => '', 'lead' => ''];
+    $promise = trim((string)$outcome['promise']);
+    $code = email_lead_code((string)($row['email'] ?? ''));
+    $blocks = [eui_p(esc($when.' '.$echo.$clause).'. Based on your answers, here is where we would start.')];
+    if ($p['view']) $blocks[] = eui_product($p['view']);
+    $lead = trim((string)$outcome['lead']);
+    $result = trim((string)$outcome['outcome']);
+    if ($lead !== '' || $result !== '') $blocks[] = eui_p(trim(($lead !== '' ? esc($lead) : '').($result !== '' ? ' '.esc(rtrim($result, '.')).'.&dagger;' : '')));
+    if ($p['use'] !== '') $blocks[] = eui_p('<b>How to take it:</b> '.esc($p['use']));
+    $routine = function_exists('routine_statement') ? routine_statement() : '';
+    if ($routine !== '') $blocks[] = eui_p(esc($routine).'.');
+    $blocks[] = email_lead_code_reminder($code);
+    if (!empty($rec['learn']) && function_exists('learn_url')) $blocks[] = eui_p('Read how it works first: '.eui_link((string)$rec['learn']['title'], learn_url((string)$rec['learn']['slug'])).'.');
+    $money = function_exists('money_back_line') ? money_back_line() : '';
+    if ($money !== '') $blocks[] = eui_p('Every order is backed by our '.esc($money).'.');
+    $price = $p['view'] ? trim((string)$p['view']['price_text']) : '';
+    $cta = $p['view'] ? ['label' => 'Get '.$p['name'].($price !== '' ? ' · '.$price : ''), 'url' => (string)$p['view']['url']] : ['label' => 'Shop Upward', 'url' => '/m/shop.php'];
+    $html = email_render([
+        'heading' => $promise !== '' ? $promise : 'Your quiz result',
+        'eyebrow' => 'Your quiz result',
+        'preheader' => 'Based on your answers, here is where we would start, and how to take it.',
+        'greeting' => email_first_name($name),
+        'blocks' => $blocks,
+        'cta' => $cta,
+        'signoff' => true,
+    ]);
+    $subject = $promise !== '' ? rtrim($promise, '.').': meet '.$p['name'] : 'Your quiz result: '.$p['name'];
+    return [$subject, $html, email_lead_check($code)];
+}
+
+/* Day 4 after the quiz: a straight answer to what held them back before (their quiz answer), priced in their currency.
+   null when they gave no answer to that question. */
+function email_tpl_quiz_objection(array $row, array $rec, string $country = '', string $currency = 'USD', string $name = ''): ?array
+{
+    @include_once __DIR__.'/trust.php';
+    $objection = (string)($row['objection'] ?? '');
+    $phrases = ['notsure' => 'not being sure it works', 'price' => 'the price', 'pills' => 'too many pills', 'forget' => 'forgetting to take them'];
+    if ($objection === '' || !function_exists('quiz_objection_answer') || ($objection !== 'new' && !isset($phrases[$objection]))) return null;
+    $p = email_lead_quiz_product($rec, $country);
+    [, $answer] = quiz_objection_answer($objection, $rec, $currency);
+    $opening = $objection === 'new' ? 'When you took the quiz, you told us you are new to this.' : 'When you took the quiz, you told us what held you back before: '.$phrases[$objection].'.';
+    $blocks = [eui_p(esc($opening)), eui_p(esc((string)$answer))];
+    $money = function_exists('money_back_line') ? money_back_line() : '';
+    if ($money !== '' && stripos((string)$answer, 'money-back') === false) $blocks[] = eui_p('Every order is backed by our '.esc($money).'.');
+    if ($p['view']) $blocks[] = eui_product($p['view']);
+    $html = email_render([
+        'heading' => 'The question you asked',
+        'eyebrow' => 'Your quiz result',
+        'preheader' => 'You told us what held you back. Here is our answer.',
+        'greeting' => email_first_name($name),
+        'blocks' => $blocks,
+        'cta' => $p['view'] ? ['label' => 'See '.$p['name'], 'url' => (string)$p['view']['url']] : ['label' => 'Shop Upward', 'url' => '/m/shop.php'],
+        'signoff' => true,
+    ]);
+    return ['A straight answer about '.$p['name'], $html, ''];
+}

@@ -251,7 +251,7 @@ $_SESSION = ['m_country' => 'US', 'mcart' => [900801 => 1, 900802 => 1]];
 $html = cart_drawer_html();
 of_check('the drawer calls the saving Mix & save', strpos($html, '<span>Mix &amp; save</span>') !== false && strpos($html, '<span>Savings</span>') === false);
 of_check('the bag, checkout and the order email use the same two names', strpos($src('m/cart.php'), '<span>Mix &amp; save</span>') !== false && strpos($src('m/cart.php'), 'Smartship saving (') !== false && strpos($src('m/checkout.php'), '<span>Mix &amp; save</span>') !== false && strpos($src('m/checkout.php'), '<span>Smartship saving</span>') !== false
-    && strpos($src('m/checkout.php'), 'Subscribe &amp; Save') === false && strpos($src('m/inc/orders.php'), 'Mix &amp; save: &minus;') !== false && strpos($src('m/inc/orders.php'), 'Smartship saving: &minus;') !== false);
+    && strpos($src('m/checkout.php'), 'Subscribe &amp; Save') === false && strpos($src('m/inc/orders.php'), "'label'=>'Mix & save'") !== false && strpos($src('m/inc/orders.php'), "'label'=>'Smartship saving'") !== false);
 of_check('the product page no longer labels a rung "Most chosen"', strpos($src('m/product.php'), 'Most chosen') === false);
 $builtin = content_builtin_pages();
 $promoPage = content_render((string)$builtin['promotions']['body_html']);

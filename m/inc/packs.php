@@ -171,6 +171,51 @@ function bundle_ends_text(array $offer): string {
   return $ends instanceof DateTimeImmutable ? $ends->format('F j').' at '.$ends->format('g:i A T') : '';
 }
 
+/* A saving with no cents printed when it has none: "$18", not "$18.00" (the hero and the top bar, as Seed prints them). */
+function money_short(float $amount, string $currency): string {
+  return (string)preg_replace('/\.00$/', '', money_in($amount, $currency));
+}
+
+/* The bottles in the new label design, the only ones a featured bundle may show (the hero art uses the real bottles).
+   Tests set $GLOBALS['upward_new_design_skus'] to their own fixture SKUs. */
+function new_design_skus(): array {
+  $t = $GLOBALS['upward_new_design_skus'] ?? null;
+  if (is_array($t)) return $t;
+  return ['UPW-PRESSBALANCE-60', 'UPW-GLUCOSEMAX-60', 'UPW-CARDIOFLOW-60', 'UPW-CELLIFEIQ-60', 'UPW-UROBALANCE-60', 'UPW-PRIMEMAX-60'];
+}
+
+/* The dated bundle the site features while it is on sale (owner, 2026-12-04: a Christmas deal on the home page; Seed puts
+   its season's offer in the hero and the top bar): the first retail bundle that is on sale now, whose bottles are all
+   found and all in the new label design. The figures are the ones the bag charges: unit (the bundle's price in this
+   country and channel), loose (the same bottles bought one by one in one bag), save (0 for a Brand Partner, who never sees
+   a struck price), each (the price per bottle when it divides evenly). null outside the bundle's dates. */
+function live_featured_bundle(): ?array {
+  if (!function_exists('product_is_bundle') || !function_exists('products') || !function_exists('price_unit')) return null;
+  static $memo = [];
+  $channel = price_channel_current(); $country = function_exists('country_current') ? (country_current()['country_code'] ?? '') : '';
+  $key = $channel.'|'.$country.'|'.intdiv((int)bundle_now()->format('U'), 60);
+  if (array_key_exists($key, $memo)) return $memo[$key];
+  $found = null;
+  foreach (products(" where price>0 and status<>'0' and is_pack=1 and product_type=3 order by product_id ") as $b) {
+    $offer = bundle_offer($b);
+    if (!$offer['live'] || (function_exists('catalog_product_row_available') && !catalog_product_row_available($b))) continue;
+    $c = pack_contents($b); $raw = 0; $l = db();
+    $q = $l ? @mysqli_query($l, 'SELECT COUNT(*) FROM m_pack_items WHERE pack_product_id='.(int)$b['product_id']) : false;
+    if ($q) $raw = (int)mysqli_fetch_row($q)[0];
+    if (!$c['items'] || count($c['items']) !== $raw) continue;   /* every bottle in it is found */
+    $ok = true; foreach ($c['items'] as $it) if (!in_array((string)($it['row']['sku'] ?? ''), new_design_skus(), true)) $ok = false;
+    if (!$ok) continue;
+    $u = price_unit($b, $channel); $loose = pack_loose_price($b);
+    $member = pricing_is_member_channel($u['channel']);
+    $save = (!$member && $loose > (float)$u['local'] + 0.009) ? round($loose - (float)$u['local'], 2) : 0.0;
+    $dp = strtoupper((string)$u['currency']) === 'USD' ? 2 : 0; $each = round((float)$u['local'] / max(1, $c['bottles']), $dp);
+    $found = ['row' => $b, 'c' => $c, 'offer' => $offer, 'unit' => $u, 'loose' => $loose, 'save' => $save, 'member' => $member,
+      'each' => abs($each * $c['bottles'] - (float)$u['local']) < 0.005 ? $each : 0.0];
+    break;
+  }
+  return $memo[$key] = $found;
+}
+
 /* What a shopper keeps by taking the pack instead of those bottles loose (retail price channel): 0.0 when the pack is
    not cheaper, and then no page prints a saving for it. */
 function pack_saving(array $pack, ?array $country = null): float {

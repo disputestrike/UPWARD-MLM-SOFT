@@ -191,7 +191,7 @@ bd_check('back on sale with the bottle', pack_available($trioRow) && product(900
 bd_check('the bag warns when more bundles are asked for than their bottles can make (500 of each)', function_exists('bag_stock_note') && bag_stock_note($trioRow, 500) === '' && strpos(bag_stock_note($trioRow, 501), 'Only 500 left') !== false && bag_stock_note($starterRow, 1) === '');
 
 /* ---------- the pages and the admin ---------- */
-bd_check('the home page shows the bundle slide only for a live offer whose bottles all carry the new design', strpos($src('m/index.php'), "!\$__offer['live']") !== false && strpos($src('m/index.php'), '$__newDesign') !== false && strpos($src('m/index.php'), ' inert>') !== false);
+bd_check('the home page shows the bundle slide only for a live offer whose bottles all carry the new design', strpos($src('m/inc/packs.php'), "if (!\$offer['live']") !== false && strpos($src('m/inc/packs.php'), 'new_design_skus(), true)') !== false && strpos($src('m/index.php'), 'live_featured_bundle()') !== false && strpos($src('m/index.php'), ' inert>') !== false);
 bd_check('a Brand Partner sees a struck retail price and the "Brand Partner price" label only when the member price is lower', strpos($src('m/product.php'), "if (\$memberPricing && (float)\$retailUnit['local'] > (float)\$unit['local'] + 0.009)") !== false);
 bd_check('the hero slides pause on hover and on keyboard focus apart, so leaving with the pointer never moves a focused slide', strpos($src('m/index.php'), 'if(!hov&&!foc&&!document.hidden)') !== false);
 bd_check('the product page says the bundle price ends and codes do not apply', strpos($src('m/product.php'), 'Promo codes do not apply to a bundle.') !== false);
@@ -204,6 +204,26 @@ bd_check('saving a bundle keeps a bottle that is off sale today, and the bundle 
 bd_sql($db, 'UPDATE eshop_products SET status=1 WHERE product_id=900905'); pack_items(900911, true);
 bd_check('the Packs page lists every pack and bundle on sale, a bundle first, whatever its name', strpos($src('m/bundles.php'), "if(function_exists('product_is_pack')&&product_is_pack(\$product))return true;") !== false);
 bd_check('adding a bundle never removes a pack from the bag', strpos($src('m/add.php'), 'if (product_is_enrollment_pack($p))') !== false);
+
+/* ---------- the featured bundle: the hero's second slide and the top bar (Seed puts its season's offer in both) ---------- */
+$GLOBALS['upward_new_design_skus'] = ['BDT-900901', 'BDT-900902', 'BDT-900903'];
+$GLOBALS['upward_bundle_now'] = $at('2026-12-10 12:00:00');
+$_SESSION = ['m_country' => 'US'];
+$fb = live_featured_bundle();
+bd_check('inside its dates the featured bundle is the Trio, at the price the bag charges, with the saving against the same bottles loose', is_array($fb) && (int)$fb['row']['product_id'] === 900910 && abs((float)$fb['unit']['local'] - 89.97) < 0.005 && abs($fb['loose'] - 107.97) < 0.005 && abs($fb['save'] - 18.0) < 0.005 && abs($fb['each'] - 29.99) < 0.005);
+bd_check('a saving prints without cents when it has none ($18), and with them when it has ($18.50)', money_short(18.0, 'USD') === '$18' && money_short(18.5, 'USD') === '$18.50');
+$GLOBALS['upward_new_design_skus'] = ['BDT-900901', 'BDT-900902'];
+$GLOBALS['upward_bundle_now'] = $at('2026-12-10 12:01:00');
+bd_check('a bundle with a bottle outside the new design is never featured', live_featured_bundle() === null);
+$GLOBALS['upward_new_design_skus'] = ['BDT-900901', 'BDT-900902', 'BDT-900903'];
+$GLOBALS['upward_bundle_now'] = $at('2026-12-26 06:00:00', new DateTimeZone('UTC'));
+bd_check('after its end the featured bundle is gone, so the hero and the top bar are as before', live_featured_bundle() === null);
+unset($GLOBALS['upward_new_design_skus']);
+bd_check('the top bar leads with the featured bundle while it is on sale, and keeps every link it had', strpos($src('m/inc/header.php'), "live_featured_bundle()") !== false && strpos($src('m/inc/header.php'), 'mk-pill mk-pill-deal') !== false && strpos($src('m/inc/header.php'), 'Packs: the line together') !== false && strpos($src('m/inc/header.php'), '<a class="mk-pill" href="#footLead" id="joinPill">') !== false);
+bd_check('with the deal up, no rule hides a top-bar link at any width (the bar wraps instead)', strpos($src('m/inc/upward.css'), '.mk-pill-2') === false && strpos($src('m/inc/upward.css'), '.mk-pill-deal~.mk-strip-link') === false && strpos($src('m/inc/upward.css'), '.mk-strip:has(.mk-pill-deal) .mk-strip-in{flex-wrap:wrap') !== false);
+bd_check('the hero headline names the benefits and the saving; the slide tabs carry words', strpos($src('m/index.php'), "'h' => 'Support healthy cells, blood sugar and circulation, with %s off this Christmas.'") !== false && strpos($src('m/index.php'), '<span class="mk-sr">Slide 2: </span>') !== false);
+bd_check('the home bottle strip keeps every card it had (the bundle too), and "from $x a day" comes from a daily bottle', strpos($src('m/index.php'), "product_is_bundle(\$c['row'])) continue;") === false && strpos($src('m/index.php'), '!product_program($f)') !== false);
+bd_check('a pack or bundle page shows the saving at the price and suggests only bottles that are not in it', strpos($src('m/product.php'), 'class="pd-badge"') !== false && strpos($src('m/product.php'), "!in_array((int)\$r['product_id'], \$__inPack, true)") !== false);
 
 /* ---------- put everything back ---------- */
 unset($GLOBALS['upward_bundle_now']);

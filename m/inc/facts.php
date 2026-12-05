@@ -346,7 +346,7 @@ function outcomes_all(): array {
 }
 function product_outcome(string $sku): array {
     $p = (outcomes_all()['products'][$sku] ?? []) + (outcomes_all()['pages'][$sku] ?? []);
-    return $p + ['promise' => '', 'outcome' => '', 'lead' => '', 'band' => '', 'expect' => [], 'seo' => '', 'story' => [], 'compare' => [], 'science' => [], 'sku' => $sku];
+    return $p + ['promise' => '', 'outcome' => '', 'lead' => '', 'band' => '', 'expect' => [], 'feel' => [], 'seo' => '', 'story' => [], 'compare' => [], 'science' => [], 'sku' => $sku];
 }
 function goal_line(string $goal): string { return (string)(outcomes_all()['goals'][$goal] ?? ''); }
 
@@ -415,7 +415,7 @@ function research_html(string $sku, string $productName): string {
     $e = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
     /* the science behind the formula, the way Seed shows its trials: the ingredient, the study, what it found, and the
        PubMed record (owner, 2026-12-04: lead with the science, any dose, no hedging) */
-    $h = '<section class="pd-research" aria-labelledby="research-h"><div class="wrap">'
+    $h = '<section class="pd-research" id="research" aria-labelledby="research-h"><div class="wrap">'
        . '<div class="sec-head"><p class="sub">The science</p><h2 class="h2" id="research-h">The research behind '.$e($productName).'</h2></div>'
        . '<p class="pd-research-lead">Clinically studied ingredients, in published human studies. Every study links to its PubMed record.</p>'
        . '<div class="pd-research-grid">';

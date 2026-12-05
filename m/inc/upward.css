@@ -49,6 +49,10 @@ input,select,textarea,button{font-family:var(--sans)}
 .mk-strip-quiz:hover{text-decoration-color:var(--band-ink)}
 .mk-strip-link,.mk-ship,.mk-who,.mk-tag{font-weight:500;color:var(--band-ink)}
 @media(max-width:720px){.mk-strip-quiz,.mk-strip-link,.mk-strip-end .mk-ship{display:none}}
+/* with the season's offer up the bar keeps every link it had and wraps onto a second line where it must (owner: nothing on
+   the home page is taken out without approval) */
+@media(max-width:1060px){.mk-pill-deal~*{flex-shrink:0}.mk-strip:has(.mk-pill-deal) .mk-strip-in{flex-wrap:wrap;row-gap:6px}}
+@media(max-width:420px){.mk-pill-when{display:none}}
 
 /* ---- the header: 56px, sticky, linen */
 .uh{position:sticky;top:0;z-index:60;background:rgba(251,249,244,.92);backdrop-filter:saturate(1.2) blur(10px);-webkit-backdrop-filter:saturate(1.2) blur(10px);border-bottom:1px solid var(--line)}
@@ -230,6 +234,9 @@ input,select,textarea,button{font-family:var(--sans)}
 .v2-product-tags span{font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;background:transparent;border:1px solid var(--line);border-radius:var(--pill);padding:4px 10px;color:var(--muted)}
 .v2-product-copy .price{font-weight:400;font-size:1.6rem;letter-spacing:-.01em}
 .pd-perday{color:var(--muted)}
+/* a pack or bundle cheaper than its bottles loose: the struck loose price and the saving beside the price, as Seed shows "Bundle + Save 25%" */
+.v2-product-copy .price .pd-was{font-size:1rem;color:var(--muted);margin-left:4px}
+.pd-badge{display:inline-block;vertical-align:middle;margin-left:8px;padding:3px 10px;border-radius:999px;background:#8f1d1d;color:#fbf6ea;font:600 .72rem/1.4 var(--mono,ui-monospace,monospace);letter-spacing:.06em;text-transform:uppercase}
 .pd-claims{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 8px}
 .pd-claims li{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:500;font-size:.9rem;line-height:1.3}
 .pd-claims li::before{content:"\2713";color:var(--gold-d);margin-right:7px;font-weight:600}
@@ -247,6 +254,8 @@ input,select,textarea,button{font-family:var(--sans)}
 .ladder .rung .rp{font-weight:500;margin-top:4px}
 .ladder .rung .save{display:inline-block;margin:6px auto 0;background:var(--gold);color:var(--ink);font-family:var(--mono);font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:var(--pill)}
 .ladder .rung .save:empty{display:none}
+.ladder .rung .rday{font-size:.74rem;color:var(--muted);margin-top:4px}
+.pd-trials{margin-top:.5rem}
 .popt{display:grid;gap:10px}
 .popt-row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;border:1.5px solid var(--line);border-radius:14px;padding:14px;background:#fff;cursor:pointer}
 .popt-row.popt-best{border-color:var(--ink);background:var(--canvas)}
@@ -1107,13 +1116,15 @@ p.pd-fda:not(#_),p.mk-fine:not(#_),p.quiz-disc:not(#_),p.disc:not(#_){max-width:
 .pd-reassure a{font-weight:500;color:var(--gray,#6e776e);text-decoration:underline;margin-left:.3rem}
 .pd-seelabel{margin:.6rem 0 0;font-size:.9rem}
 .pd-seelabel a{text-decoration:underline}
-.pd-more,.pd-label{margin-top:1.4rem;border:1px solid #dfe3de;border-radius:14px;background:#fff}
-.pd-more>summary,.pd-label>summary{cursor:pointer;list-style:none;padding:16px 18px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:12px}
-.pd-more>summary::-webkit-details-marker,.pd-label>summary::-webkit-details-marker{display:none}
-.pd-more>summary::after,.pd-label>summary::after{content:"+";font-size:1.3rem;font-weight:400;line-height:1}
-.pd-more[open]>summary::after,.pd-label[open]>summary::after{content:"\2212"}
+.pd-more,.pd-label,.pd-guide-fold{margin-top:1.4rem;border:1px solid #dfe3de;border-radius:14px;background:#fff}
+.pd-more>summary,.pd-label>summary,.pd-guide-fold>summary{cursor:pointer;list-style:none;padding:16px 18px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.pd-more>summary::-webkit-details-marker,.pd-label>summary::-webkit-details-marker,.pd-guide-fold>summary::-webkit-details-marker{display:none}
+.pd-more>summary::after,.pd-label>summary::after,.pd-guide-fold>summary::after{content:"+";font-size:1.3rem;font-weight:400;line-height:1}
+.pd-more[open]>summary::after,.pd-label[open]>summary::after,.pd-guide-fold[open]>summary::after{content:"\2212"}
 .pd-more>.desc{margin:0 !important;padding:0 18px 18px !important;border-top:0 !important}
 .pd-label>.pd-facts-grid{padding:4px 18px 18px}
+.pd-guide-fold>.ig{padding:4px 18px 18px}
+.pd-guide-fold .ig-item{margin-bottom:8px}
 
 /* Product page, a full first screen (2026-11-27): the pitch sentence, the gallery tiles, the benefits list and the
    picture banner on how the formula works. */
@@ -1249,11 +1260,12 @@ dialog.zoomx::backdrop{background:rgba(28,26,22,.84)}
 .hx-nav{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 8px 24px -14px rgba(47,34,8,.5)}
 .hx-nav button{width:32px;height:32px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--brand);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .hx-nav button:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
-.hx-dot::before{content:"";width:8px;height:8px;border-radius:999px;background:rgba(59,42,10,.28);transition:width .2s ease,background .2s ease}
-.hx-dot.is-on::before{width:20px;background:var(--brand)}
+.hx-nav .hx-dot{width:auto;padding:0 14px;border-radius:999px;font:500 .8rem/32px var(--sans,inherit);white-space:nowrap;transition:background .2s ease,color .2s ease}
+.hx-nav .hx-dot:hover{background:rgba(59,42,10,.08)}
+.hx-nav .hx-dot.is-on{background:var(--brand);color:#fbf6ea}
 .hx-play::before{content:"";width:10px;height:12px;background:linear-gradient(90deg,currentColor 0 35%,transparent 35% 65%,currentColor 65%)}
 .hx-play.is-paused::before{width:0;height:0;background:none;border-style:solid;border-width:6px 0 6px 10px;border-color:transparent transparent transparent currentColor;margin-left:2px}
-@media(prefers-reduced-motion:reduce){.hx-slide,.sd-hero.hx-two .hx-slide,.hx-dot::before{transition:none}}
+@media(prefers-reduced-motion:reduce){.hx-slide,.sd-hero.hx-two .hx-slide,.hx-nav .hx-dot{transition:none}}
 @media(max-width:1100px){
   .hx-slide{flex-direction:column;align-items:stretch}
   .hx-bg{position:relative;inset:auto;height:min(45vw,500px);flex:none}
@@ -1270,6 +1282,8 @@ dialog.zoomx::backdrop{background:rgba(28,26,22,.84)}
 }
 /* on the narrowest phones the picture already names the three bottles, so the line that lists them gives way */
 @media(max-width:359px){.hx-lead{display:none}}
+/* the slide tabs on a phone: the bundle's name alone, so both tabs and the pause button fit beside each other */
+@media(max-width:560px){.hx-dot-x{display:none}.hx-nav .hx-dot{padding:0 11px;font-size:.76rem}}
 
 /* 31. People on the product page (owner, 2026-12-04: "we need to have images of people ... across the website"): the
    thirty-day timeline sits beside a photo of the daily habit, as Seed, IM8 and UMZU put people beside the routine.
@@ -1283,3 +1297,31 @@ dialog.zoomx::backdrop{background:rgba(28,26,22,.84)}
 .pd-expect-grid.has-photo .expect-steps em{grid-row:span 2;padding-top:4px}
 @media(max-width:860px){.pd-expect-grid.has-photo{grid-template-columns:1fr;gap:24px}.pd-expect-photo{aspect-ratio:3/2;order:-1}}
 @media(max-width:520px){.pd-expect-grid.has-photo .expect-steps li{grid-template-columns:1fr}.pd-expect-grid.has-photo .expect-steps em{grid-row:auto;padding-top:0}}
+
+/* 32. Fig. 1, the antioxidant relay (m/inc/relay_figure.php): the Science page and the CellifeIQ story. A row of
+   molecules and the steps between them, arrows drawn in CSS; three feed-ins under it. Stacked below 900px. */
+.relay{margin:40px 0 8px;padding:28px;border:1px solid var(--line);border-radius:18px;background:#fffaf1}
+.relay-row{list-style:none;margin:0;padding:0;display:flex;align-items:stretch;gap:30px}
+.relay-row>li{position:relative;flex:1 1 0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:14px 12px;border-radius:14px;min-width:0}
+.relay-row>li:not(:last-child)::after{content:"\2192";position:absolute;right:-24px;top:50%;transform:translateY(-50%);color:var(--brand);font-size:1.15rem;line-height:1}
+.relay-mol{background:#fff;border:1px solid var(--line)}
+.relay-mol b{font-size:1rem;font-weight:500}
+.relay-mol small{display:block;font-size:.76rem;color:var(--muted);margin-top:4px}
+.relay-end{background:var(--brand);border-color:var(--brand);color:#fbf6ea}
+.relay-step{border:1.5px dashed rgba(59,42,10,.35)}
+.relay-enz{font-size:.86rem;font-weight:500}
+.relay-ing{display:inline-block;margin-top:8px;font:600 .7rem/1.35 var(--mono,ui-monospace,monospace);letter-spacing:.06em;text-transform:uppercase;color:#8f1d1d}
+.relay-ing a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.relay-feeds{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.relay-feeds li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:4px;align-content:start}
+.relay-feeds li>b{font:600 .7rem/1.2 var(--mono,ui-monospace,monospace);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.relay-feeds li>span:not(.relay-ing){font-size:.9rem;line-height:1.45}
+.relay-feeds .relay-ing{margin-top:4px}
+.relay figcaption{margin-top:16px;font-size:.84rem;color:var(--muted)}
+.relay figcaption a{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:899px){
+  .relay{padding:20px}
+  .relay-row{flex-direction:column;gap:26px}
+  .relay-row>li:not(:last-child)::after{content:"\2193";right:auto;left:50%;top:auto;bottom:-22px;transform:translateX(-50%)}
+  .relay-feeds{grid-template-columns:1fr}
+}

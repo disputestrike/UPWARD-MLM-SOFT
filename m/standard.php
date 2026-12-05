@@ -17,6 +17,7 @@ require_once __DIR__.'/inc/content.php';
 require_once __DIR__.'/inc/trust.php';
 require_once __DIR__.'/inc/facts.php';
 require_once __DIR__.'/inc/learn.php';
+require_once __DIR__.'/inc/relay_figure.php';
 @include_once __DIR__.'/inc/ingredient_icons.php';
 $ACTIVE = 'standard';
 $PTITLE = 'The science';
@@ -277,6 +278,7 @@ require_once __DIR__.'/inc/header.php';
       <p>CellifeIQ supplies every leg of that relay in one daily formula. TetraSOD® brings the SOD enzyme. Opitac® and Emothion® deliver glutathione two ways. NAC gives cells the building block to make their own. NMN refuels NAD+. Sulforaphane from broccoli sprout turns on Nrf2, the body's switch for its own antioxidant enzymes.<sup>&dagger;</sup></p>
     </div>
   </div>
+  <?= relay_figure_html($studyHref) ?>
   <ol class="sci-parts">
     <?php foreach ($cfParts as $pi => [$pBrand, $pTitle, $pKey, $pText, $pPmid]): $pLearn = learn_for_ingredient($pKey); ?>
     <li class="sci-part">

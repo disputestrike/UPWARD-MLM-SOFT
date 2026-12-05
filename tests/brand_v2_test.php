@@ -94,5 +94,14 @@ brand_assert('a database outage shows a plain 503 page, never the shop as if eve
 $pp=fn(string $f):string=>(string)file_get_contents($root.'/'.$f);
 brand_assert('people photos sit on the product timeline, Learn, FAQ and the blog',strpos($pp('m/product.php'),"people_photo_html('home-hero'")!==false&&strpos($pp('m/learn.php'),"people_photo_html('story'")!==false&&strpos($pp('m/faq.php'),"people_photo_html('contact'")!==false&&strpos($pp('m/blog.php'),"people_photo_html('story-hero'")!==false);
 brand_assert('no people photo is placed on the reviews page, where it would read as a customer',strpos($pp('m/reviews.php'),'people_photo')===false);
+
+/* the Seed match, round two (2026-12-04): what Seed's DS-01 page does that ours did not */
+$pg=require $root.'/database/seed/product_pages.php';
+$cf=$pg['UPW-CELLIFEIQ-60']??[];
+brand_assert('CellifeIQ answers "When will I feel something?" first, from its studies, and the timeline gives their time points',($cf['feel'][0]??'')==='When will I feel something?'&&strpos((string)($cf['feel'][1]??''),'within eight days')!==false&&strpos((string)($cf['expect']['month'][1]??''),'31% within eight days')!==false&&strpos($pp('m/product.php'),'array_unshift($__qs')!==false);
+brand_assert('the studies section has an anchor and the buy box links to it under Benefits',strpos($pp('m/inc/facts.php'),'class="pd-research" id="research"')!==false&&strpos($pp('m/product.php'),'<a href="#research">See the <?= $__nStudies ?> published stud')!==false);
+brand_assert('a bottle that lasts fewer than 30 days opens on a 30-day supply, and every option shows its price a day',strpos($pp('m/product.php'),'(int)ceil(30 / max(1, $__days))')!==false&&strpos($pp('m/product.php'),'class="rday"')!==false);
+brand_assert('the 28-row ingredient list sits behind "View all ingredients"; the flyer is a gallery picture, not a full-width block',strpos($pp('m/product.php'),'class="pd-guide pd-guide-fold"><summary>View <?= $__nIng === $__nAll')!==false&&strpos($pp('m/product.php'),'mk-infosheet')===false&&strpos($pp('m/product.php'),"product_lineup_art(product_lineup_entry(\$p), 'info')")!==false);
+brand_assert('Fig. 1, the antioxidant relay, is drawn on the Science page and under the CellifeIQ story',strpos($pp('m/standard.php'),'relay_figure_html($studyHref)')!==false&&($cf['story']['diagram']??'')==='relay'&&strpos($pp('m/inc/relay_figure.php'),'Fig. 1.')!==false);
 echo $failures===0?"\nBRAND V3 TESTS PASS\n":"\n{$failures} BRAND V3 TEST FAILURE(S)\n";
 exit($failures===0?0:1);

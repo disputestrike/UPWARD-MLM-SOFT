@@ -182,6 +182,19 @@ function email_time($when, string $zone = 'America/Chicago'): string
     return $local->format('g:i A').' '.$abbr;
 }
 
+/* The lifetime sentence of a one-time sign-in link, from the seconds the token was issued for (never guessed). */
+function email_link_lifetime_line(int $seconds): string
+{
+    $hours = max(1, (int)round($seconds / 3600));
+    return 'This link works once and expires in '.$hours.' '.($hours === 1 ? 'hour' : 'hours').'. If it has expired, ask for a new one on the sign-in page.';
+}
+
+/* A member ID, order reference or code set in the mono face so it reads character by character. */
+function email_mono(string $text, bool $bold = true): string
+{
+    return '<span style="font-family:'.(defined('EU_MONO') ? EU_MONO : 'monospace').';font-weight:'.($bold ? '700' : '500').';letter-spacing:.04em">'.esc($text).'</span>';
+}
+
 /* Quiet hours as [start, end, morning send hour]; start == end means none. Tests pin them through
    $GLOBALS['upward_email_quiet_hours'] (same idea as the email transport hook); nothing in the application sets it. */
 function email_quiet_hours(): array
@@ -213,6 +226,26 @@ function email_next_send_at(string $cc, ?DateTimeImmutable $due = null, bool $in
     $morning = max($sendHour, $end);
     $day = ($start > $end && $hour >= $start) ? $local->modify('+1 day') : $local;
     return $day->setTime($morning, 0, 0)->setTimezone($db);
+}
+
+/* "3 to 5 business days": the delivery time of the shipping zone an order goes to, from the order's own totals when
+   checkout stored it, else from its country and state; '' when no zone gives one (the email then says nothing). */
+function email_order_eta(string $ref, array $totals = []): string
+{
+    $eta = trim((string)($totals['shipping_eta'] ?? ''));
+    if ($eta !== '') return $eta;
+    $db = function_exists('db') ? db() : null;
+    if (!$db || $ref === '' || !function_exists('shipping_zone_for')) return '';
+    $stmt = @$db->prepare('SELECT * FROM m_orders WHERE ref=? LIMIT 1');
+    if (!$stmt) return '';
+    $stmt->bind_param('s', $ref);
+    if (!$stmt->execute()) return '';
+    $order = $stmt->get_result()->fetch_assoc();
+    if (!$order) return '';
+    $cc = strtoupper(trim((string)($order['ship_country'] ?? '') ?: (string)($order['country_code'] ?? '')));
+    if ($cc === '') return '';
+    $zone = shipping_zone_for($cc, ['state' => (string)($order['ship_state'] ?? '')]);
+    return $zone ? trim((string)($zone['eta_text'] ?? '')) : '';
 }
 
 /* ---------- money and products ---------- */

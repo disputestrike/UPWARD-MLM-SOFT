@@ -436,9 +436,12 @@ function support_ticket_open(mysqli $db, string $personRef, string $category, st
         $db->rollback();
         return ['ok' => false, 'message' => 'Could not open the ticket right now.'];
     }
-    support_notify_member($db, $personRef, 'account_ticket_opened', 'Support ticket '.$ref.' received',
-        'We received your support ticket <b>'.esc($ref).'</b> ('.esc($subject).'). Our support team will reply in your Business Center and by email.',
-        ['label' => 'View the ticket', 'path' => '/m/business-support-ticket.php?ref='.rawurlencode($ref)], 'ticket-opened:'.$ref);
+    support_notify_member($db, $personRef, 'account_ticket_opened', 'We got your message (ticket '.$ref.')', '',
+        ['label' => 'Open your ticket', 'path' => '/m/business-support-ticket.php?ref='.rawurlencode($ref)], 'ticket-opened:'.$ref,
+        ['heading' => 'We got your message', 'preheader' => 'A person on our team will reply by email.', 'blocks' => [
+            eui_p('Your ticket <b>'.esc($ref).'</b> ('.esc($subject).') is open. A person on our team will reply by email and in your Business Center.'),
+            eui_p('To add anything, reply to this email or open the ticket.'),
+        ]]);
     return ['ok' => true, 'message' => 'Ticket '.$ref.' is open. Our support team will reply here and by email.', 'ticket_ref' => $ref, 'ticket_id' => $ticketId];
 }
 
@@ -480,10 +483,15 @@ function support_ticket_reply(mysqli $db, string $ticketRef, string $actorType, 
         return ['ok' => false, 'message' => 'Could not save the reply.'];
     }
     if ($actorType === 'staff' && !$internal) {
-        support_notify_member($db, (string)$ticket['person_ref'], 'account_ticket_reply', 'Reply on support ticket '.$ticketRef,
-            'Our support team replied to your ticket <b>'.esc($ticketRef).'</b> ('.esc((string)$ticket['subject']).').',
-            ['label' => 'Read the reply', 'path' => '/m/business-support-ticket.php?ref='.rawurlencode($ticketRef)],
-            'ticket-reply:'.$ticketRef.':'.$messageId);
+        $plain = trim((string)preg_replace('/\s+/u', ' ', $body));
+        support_notify_member($db, (string)$ticket['person_ref'], 'account_ticket_reply', 'New reply on ticket '.$ticketRef, '',
+            ['label' => 'Open your ticket', 'path' => '/m/business-support-ticket.php?ref='.rawurlencode($ticketRef)],
+            'ticket-reply:'.$ticketRef.':'.$messageId,
+            ['heading' => 'We replied to your ticket', 'preheader' => mb_substr($plain, 0, 90), 'blocks' => [
+                eui_p('There is a new reply on ticket <b>'.esc($ticketRef).'</b> ('.esc((string)$ticket['subject']).'):'),
+                eui_quote($body),
+                eui_p('Reply to this email or open the ticket to answer.'),
+            ]]);
     }
     return ['ok' => true, 'message' => $internal ? 'Internal note saved.' : 'Reply sent.', 'message_id' => $messageId];
 }
@@ -514,10 +522,12 @@ function support_ticket_close(mysqli $db, string $ticketRef, string $actorType, 
     }
     if ($actorType !== 'member') {
         $days = support_settings()['ticket_reopen_days'];
-        support_notify_member($db, (string)$ticket['person_ref'], 'account_ticket_closed', 'Support ticket '.$ticketRef.' closed',
-            'Your support ticket <b>'.esc($ticketRef).'</b> ('.esc((string)$ticket['subject']).') has been closed.'.($note !== '' ? ' '.esc($note) : '')
-            .($days > 0 ? ' If you still need help you can reopen it within '.$days.' days.' : ''),
-            ['label' => 'View the ticket', 'path' => '/m/business-support-ticket.php?ref='.rawurlencode($ticketRef)], 'ticket-closed:'.$ticketRef.':'.$messageId);
+        $closedBlocks = [eui_p('We closed ticket <b>'.esc($ticketRef).'</b> ('.esc((string)$ticket['subject']).'). If you still need help, reply to this email and we will pick it up.'
+            .($days > 0 ? ' You can also reopen it within '.$days.' days.' : ''))];
+        if ($note !== '') $closedBlocks[] = eui_quote($note);
+        support_notify_member($db, (string)$ticket['person_ref'], 'account_ticket_closed', 'Ticket '.$ticketRef.' is closed', '',
+            ['label' => 'Open your ticket', 'path' => '/m/business-support-ticket.php?ref='.rawurlencode($ticketRef)], 'ticket-closed:'.$ticketRef.':'.$messageId,
+            ['heading' => 'Your ticket is closed', 'preheader' => 'Still need help? Just reply.', 'blocks' => $closedBlocks]);
     }
     return ['ok' => true, 'message' => 'Ticket closed.'];
 }
@@ -615,16 +625,27 @@ function support_ticket_counts(mysqli $db): array
 
 /* ---------- partner notifications ---------- */
 
-/** Queues an account_* (transactional) email to the partner. Never throws; returns whether it was queued. */
-function support_notify_member(mysqli $db, string $personRef, string $flow, string $subject, string $bodyHtml, ?array $cta, string $dedupe): bool
+/**
+ * Queues an account_* (transactional) email to the partner in the shared layout, with "Hi {first}," and "The Upward
+ * team". $bodyHtml is one trusted paragraph; $opts may give heading (default: the subject), preheader and blocks (used
+ * as the body in place of $bodyHtml). Never throws; returns whether it was queued.
+ */
+function support_notify_member(mysqli $db, string $personRef, string $flow, string $subject, string $bodyHtml, ?array $cta, string $dedupe, array $opts = []): bool
 {
     try {
         $person = support_person($db, $personRef);
         if (!$person || (string)$person['canonical_email'] === '') return false;
         if (!function_exists('mail_enqueue')) require_once __DIR__.'/mailer.php';
-        if (!function_exists('mail_enqueue') || !function_exists('email_layout') || !function_exists('app_url')) return false;
+        if (!function_exists('mail_enqueue') || !function_exists('email_render') || !function_exists('app_url')) return false;
         if (is_array($cta) && isset($cta['path'])) $cta = ['label' => (string)$cta['label'], 'url' => app_url().(string)$cta['path']];
-        $html = email_layout($subject, '<p>Hello '.esc((string)($person['display_name'] ?: 'Brand Partner')).',</p><p>'.$bodyHtml.'</p>', $cta);
+        $html = email_render([
+            'heading' => (string)($opts['heading'] ?? $subject),
+            'preheader' => (string)($opts['preheader'] ?? ''),
+            'greeting' => email_first_name((string)$person['display_name']),
+            'blocks' => isset($opts['blocks']) ? (array)$opts['blocks'] : [eui_p($bodyHtml)],
+            'cta' => $cta,
+            'signoff' => true,
+        ]);
         return (bool)mail_enqueue((string)$person['canonical_email'], (string)$person['display_name'], $flow, $subject, $html, $dedupe);
     } catch (Throwable $error) {
         return false;

@@ -723,10 +723,20 @@ function tpl_birthday($name, $code=''){
   return ['A birthday note from Upward', email_layout('Happy birthday.', $body, ['label'=>'Visit Upward','url'=>app_url().'/m/index.php'])];
 }
 
+/* The reset link m/forgot.php makes lives one hour (time() + 3600 on the m_pw_resets row), so the email says one hour. */
 function tpl_password_reset($name, $link){
-  $body = '<p style="margin:0 0 14px">Hi'.($name ? ' '.esc($name) : '').'. We received a request to reset your password. This link expires in one hour.</p>'
-    .'<p style="margin:0 0 14px">If you did not request this, you can ignore this email.</p>';
-  return ['Reset your Upward password', email_layout('Reset your password.', $body, ['label'=>'Choose a new password','url'=>$link])];
+  $html = email_render([
+    'heading' => 'Reset your password',
+    'preheader' => 'This link works for one hour.',
+    'greeting' => email_first_name((string)$name),
+    'blocks' => [
+      eui_p('We got a request to reset the password for your Upward account. The button below works for one hour.'),
+      eui_p('Did not ask for this? You can ignore this email and your password stays the same.'),
+    ],
+    'cta' => ['label' => 'Choose a new password', 'url' => (string)$link],
+    'signoff' => true,
+  ]);
+  return ['Reset your Upward password', $html];
 }
 
 function queue_welcome($email, $name='', $source=''){
@@ -821,15 +831,32 @@ function queue_quiz_followup($row){
   return mail_enqueue($row['email'], '', 'quiz_followup', $subject, $html, 'quiz-followup-v1:'.strtolower((string)$row['email']).':'.(int)$row['id']);
 }
 
-function tpl_back_in_stock($what, $pid){
-  $body = '<p style="margin:0 0 14px"><b>'.esc($what).'</b> is back in stock.</p>'
-    .'<p style="margin:0 0 14px">You asked us to let you know. Stock is not held for you, so it is first come, first served.</p>';
-  return [$what.' is back in stock', email_layout('It is back.', $body, ['label'=>'See it','url'=>app_url().'/m/product.php?id='.(int)$pid])];
+/* The restock notice. $email (optional) is the reader's, so the product card can show the price in their country. */
+function tpl_back_in_stock($what, $pid, $email = ''){
+  $what = (string)$what;
+  $view = function_exists('email_product_view') ? email_product_view((int)$pid, $email !== '' ? email_contact_country((string)$email) : '') : [];
+  if (trim((string)($view['name'] ?? '')) === '') $view['name'] = $what;
+  if (trim((string)($view['url'] ?? '')) === '') $view['url'] = app_url().'/m/product.php?id='.(int)$pid;
+  $html = email_render([
+    'heading' => $what.' is back',
+    'preheader' => 'You asked us to tell you. It is ready to order.',
+    'eyebrow' => 'Back in stock',
+    'greeting' => '',
+    'blocks' => [
+      eui_p('You asked us to email you when '.esc($what).' was back. It is in stock now.'),
+      eui_product($view),
+      eui_p('Stock is not held, so it is first come, first served.'),
+    ],
+    'cta' => ['label' => 'Shop '.$what, 'url' => (string)$view['url']],
+    'kind' => 'requested',
+  ]);
+  return [$what.' is back in stock', $html];
 }
 
+/* The send check stock:{pid} drops the notice if the product sold out again before it went. */
 function queue_back_in_stock($email, $what, $pid, $requestId){
-  list($subject, $html) = tpl_back_in_stock($what, $pid);
-  return mail_enqueue($email, '', 'back_in_stock', $subject, $html, 'back-in-stock-v1:'.(int)$requestId);
+  list($subject, $html) = tpl_back_in_stock($what, $pid, (string)$email);
+  return mail_enqueue($email, '', 'back_in_stock', $subject, $html, 'back-in-stock-v1:'.(int)$requestId, 0, ['check_ref' => 'stock:'.(int)$pid]);
 }
 
 function queue_review_request($email, $name, $what, $pid, $ref){
@@ -863,10 +890,24 @@ function broadcast_count($which){
   return count(broadcast_audience($which));
 }
 
+/* A broadcast message as email blocks: pasted HTML as it is, plain text as one paragraph per blank-line block. */
+function broadcast_body_html($body){
+  $body = trim((string)$body);
+  if (strpos($body, '<') !== false) return $body;
+  $out = '';
+  foreach (preg_split('/\r?\n\s*\r?\n/', $body) as $part) if (trim($part) !== '') $out .= eui_p(nl2br(esc(trim($part)), false));
+  return $out;
+}
+
+/* A broadcast in the shared layout; the footer (consent line, unsubscribe link, postal address) is filled per reader at send time. */
+function broadcast_html($subject, $bodyHtml){
+  return email_render(['heading' => (string)$subject, 'blocks' => [(string)$bodyHtml], 'kind' => 'marketing']);
+}
+
 function mail_broadcast($which, $subject, $bodyHtml, $tag){
   if (!ops_flag('BROADCASTS_ENABLED') || !marketing_program_approved('broadcast', 'v1')) return [0,0];
   $recipients = broadcast_audience($which);
-  $html = email_layout($subject, $bodyHtml, null);
+  $html = broadcast_html($subject, $bodyHtml);
   $queued = 0;
   foreach ($recipients as $email => $name) {
     if (mail_enqueue($email, $name, 'broadcast', $subject, $html, 'broadcast-v1:'.$tag.':'.$email)) $queued++;
@@ -886,8 +927,17 @@ function queue_verify($email, $name=''){
   mysqli_stmt_bind_param($stmt, 'ss', $email, $token);
   if (!mysqli_stmt_execute($stmt)) return false;
   $link = app_url().'/m/verify.php?e='.rawurlencode($email).'&t='.rawurlencode($token);
-  $body = '<p style="margin:0 0 14px">Confirm this email address to finish securing your Upward account.</p>';
-  $html = email_layout('Confirm your email.', $body, ['label'=>'Confirm email','url'=>$link]);
+  $html = email_render([
+    'heading' => 'Confirm your email',
+    'preheader' => 'One click and you are set.',
+    'greeting' => email_first_name((string)$name),
+    'blocks' => [
+      eui_p('Please confirm this is your email address so your order and account emails reach you.'),
+      eui_p('If you did not create an Upward account, you can ignore this email.'),
+    ],
+    'cta' => ['label' => 'Confirm my email', 'url' => $link],
+    'signoff' => true,
+  ]);
   return mail_enqueue($email, $name, 'verify', 'Confirm your Upward email', $html, 'verify:'.hash('sha256', $email.'|'.$token));
 }
 

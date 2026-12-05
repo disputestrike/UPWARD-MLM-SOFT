@@ -950,15 +950,21 @@ function content_contact_submit(array $post): array
     $to = company_setting('support_email');
     $rows = [['Name', $name], ['Email', $email], ['Topic', $topics[$topicKey]]];
     if ($order !== '') $rows[] = ['Order reference', $order];
-    $table = '';
-    foreach ($rows as [$label, $value]) $table .= '<tr><td style="padding:4px 12px 4px 0;color:#6e776e">'.esc($label).'</td><td style="padding:4px 0"><b>'.esc($value).'</b></td></tr>';
-    $body = '<p style="margin:0 0 12px">A message was sent from the contact form on the website. Reply to the sender at their email address below.</p>'
-        .'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px;font-size:14px">'.$table.'</table>'
-        .'<div style="white-space:normal;border-left:3px solid #e8e0d0;padding:4px 0 4px 12px">'.nl2br(esc($message), false).'</div>';
-    $subject = 'Website message: '.$topics[$topicKey].' from '.$name;
+    /* to support: the fields, the message, and replies go straight to the sender; no greeting or sign-off */
+    $html = email_render([
+        'heading' => 'New message from the website',
+        'blocks' => [
+            eui_p('A message was sent from the contact form on the website.'),
+            eui_rows($rows),
+            eui_quote($message),
+            eui_p('Reply to this email to answer '.esc($name).' directly.'),
+        ],
+    ]);
+    $subject = 'Website message from '.$name.': '.$topics[$topicKey];
     $dedupe = 'contact:'.hash('sha256', $email."\0".$message);
     /* reply_to: support answers the sender by replying to this email */
-    $queued = function_exists('mail_enqueue') && mail_enqueue($to, company_setting('legal_name').' support', 'account_contact_message', $subject, email_layout('New message from the website', $body), $dedupe, 0, ['reply_to' => $email]);
+    $queued = function_exists('mail_enqueue') && mail_enqueue($to, company_setting('legal_name').' support', 'account_contact_message', $subject, $html, $dedupe, 0, ['reply_to' => $email]);
+    if ($queued) content_contact_receipt($email, $name, (string)$topics[$topicKey], $message);
     if (!$queued) {
         $db = db();
         $existing = $db ? content_row($db, 'SELECT id FROM m_email_queue WHERE dedupe_key=? LIMIT 1', 's', [$dedupe]) : null;
@@ -966,6 +972,34 @@ function content_contact_submit(array $post): array
         return ['ok' => false, 'message' => 'Your message could not be sent just now. Please email '.$to.' directly.', 'errors' => []];
     }
     return ['ok' => true, 'message' => 'Thank you, '.$name.'. We have received your message and replies will go to '.$email.'.', 'errors' => []];
+}
+
+/* The sender's copy (account_contact_received, transactional): we got the message and a person will reply. One per
+   message, and none when this address already got one in the last 10 minutes, so the form cannot be used to send
+   strangers a stream of email. Never throws. */
+function content_contact_receipt(string $email, string $name, string $topic, string $message): bool
+{
+    try {
+        $db = db();
+        if (!$db || !function_exists('mail_enqueue') || !function_exists('email_render')) return false;
+        $recent = content_row($db, "SELECT id FROM m_email_queue WHERE to_email=? AND flow='account_contact_received' AND created_at>=NOW()-INTERVAL 10 MINUTE LIMIT 1", 's', [$email]);
+        if ($recent) return false;
+        $excerpt = mb_strlen($message) > 300 ? rtrim(mb_substr($message, 0, 300)).'...' : $message;
+        $html = email_render([
+            'heading' => 'We got your message',
+            'preheader' => 'A person on our team will reply to this address.',
+            'greeting' => email_first_name($name),
+            'blocks' => [
+                eui_p('Thanks for writing to us. A person on our team will reply to this address.'),
+                eui_quote($excerpt, 'Topic: '.$topic),
+                eui_p('To add anything, reply to this email.'),
+            ],
+            'signoff' => true,
+        ]);
+        return (bool)mail_enqueue($email, $name, 'account_contact_received', 'We got your message', $html, 'contact-received:'.hash('sha256', $email.'|'.$message));
+    } catch (Throwable $error) {
+        return false;
+    }
 }
 
 /* ---------------------------------------------------------------- income disclosure */

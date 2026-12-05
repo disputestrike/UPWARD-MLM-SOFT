@@ -774,6 +774,7 @@ function bank_transfer_extend_hold(mysqli $db, string $orderRef, int $hours, str
 
 /* ---- Customer emails (transactional) ------------------------------------------------------ */
 
+/* The order lines of a bank-transfer order as email rows (eui_lines()). */
 function bank_transfer_email_items(mysqli $db, array $order): string {
   $stmt = mysqli_prepare($db, 'SELECT name,qty,price FROM m_order_items WHERE order_id=? ORDER BY id');
   $orderId = (int)$order['id'];
@@ -781,11 +782,11 @@ function bank_transfer_email_items(mysqli $db, array $order): string {
   mysqli_stmt_execute($stmt);
   $result = mysqli_stmt_get_result($stmt);
   $currency = (string)$order['currency'];
-  $html = '';
+  $lines = [];
   while ($item = mysqli_fetch_assoc($result)) {
-    $html .= '<tr><td style="padding:7px 0;border-bottom:1px solid #efe7d6;font-family:Arial;font-size:14px;color:#3a463d">'.esc($item['name']).' &times; '.(int)$item['qty'].'</td><td align="right" style="padding:7px 0;border-bottom:1px solid #efe7d6;font-family:Arial;font-size:14px;color:#1d2a23">'.esc(money_in((float)$item['price'] * (int)$item['qty'], $currency)).'</td></tr>';
+    $lines[] = ['name' => (string)$item['name'], 'qty' => (int)$item['qty'], 'amount' => (float)$item['price'] * (int)$item['qty']];
   }
-  return '<table role="presentation" width="100%" style="margin:6px 0 14px">'.$html.'</table>';
+  return eui_lines($lines, $currency);
 }
 
 function bank_transfer_order_row(mysqli $db, string $orderRef): ?array {
@@ -797,7 +798,7 @@ function bank_transfer_order_row(mysqli $db, string $orderRef): ?array {
 }
 
 function bank_transfer_queue_reserved_email(mysqli $db, string $orderRef): bool {
-  if (!function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
+  if (!function_exists('mail_enqueue') || !function_exists('email_render')) return false;
   $order = bank_transfer_order_row($db, $orderRef);
   if (!$order) return false;
   $info = bank_transfer_instructions($order);
@@ -805,55 +806,81 @@ function bank_transfer_queue_reserved_email(mysqli $db, string $orderRef): bool 
   $name = (string)$order['name'];
   $currency = (string)$order['currency'];
   $deadline = (string)$info['deadline'];
+  $mono = static fn(string $v): string => '<span style="font-family:'.EU_MONO.';font-weight:600">'.esc($v).'</span>';
   $rows = [
-    ['Bank', $info['bank_name']],
-    ['Account name', $info['account_name']],
-    ['Account number', $info['account_number']],
+    ['label' => 'Bank', 'value' => $info['bank_name']],
+    ['label' => 'Account name', 'value' => $info['account_name']],
+    ['label' => 'Account number', 'value_html' => $mono((string)$info['account_number'])],
   ];
-  if ($info['bank_code'] !== '') $rows[] = ['Bank code', $info['bank_code']];
-  $rows[] = ['Amount to transfer', $info['amount_display']];
-  $rows[] = ['Payment reference', $info['payment_reference']];
-  $table = '';
-  foreach ($rows as [$label, $value]) {
-    $table .= '<tr><td style="padding:6px 0;font-size:14px;color:#6e776e">'.esc($label).'</td><td align="right" style="padding:6px 0;font-size:15px;font-weight:bold;color:#1d2a23">'.esc($value).'</td></tr>';
-  }
-  $body = '<p style="margin:0 0 14px">Thanks'.($name !== '' ? ', '.esc($name) : '').'. Your Upward order <b>'.esc($orderRef).'</b> is reserved. Nothing has been charged.</p>'
-    .bank_transfer_email_items($db, $order)
-    .'<p style="margin:0 0 5px;font-size:14px">Order total: '.esc(money_in((float)$order['total'], $currency)).'</p>'
-    .($info['earnings_applied'] > 0 ? '<p style="margin:0 0 5px;font-size:14px;color:#15573e">Paid from your earnings: '.esc(money_in((float)$info['earnings_applied'], $currency)).'</p>' : '')
-    .'<p style="margin:14px 0 6px;font-weight:bold">Transfer to this account</p>'
-    .'<table role="presentation" width="100%" style="margin:0 0 14px;border-top:1px solid #efe7d6;border-bottom:1px solid #efe7d6">'.$table.'</table>'
-    .'<p style="margin:0 0 10px">Write the payment reference <b>'.esc($info['payment_reference']).'</b> in the transfer narration so we can match your payment. Transfer the exact amount by <b>'.esc($deadline).'</b>; after that the reservation is released.</p>'
-    .($info['instructions'] !== '' ? '<p style="margin:0 0 10px;font-size:14px">'.nl2br(esc($info['instructions'])).'</p>' : '')
-    .'<p style="margin:0 0 14px">Once you have paid, upload your receipt. We confirm the payment with the bank and then ship your order.</p>'
-    .(function_exists('order_status_email_line') ? order_status_email_line((string)$order['ref']) : '');   /* guests have no account: the signed order-status page */
-  $cta = $info['proof_url'] !== '' ? ['label'=>'Upload proof of payment', 'url'=>$info['proof_url']] : ['label'=>'View your order', 'url'=>function_exists('order_status_url') ? order_status_url((string)$order['ref']) : app_url().'/m/account.php'];
-  $html = email_layout('Order reserved: pay by bank transfer', $body, $cta);
+  if ($info['bank_code'] !== '') $rows[] = ['label' => 'Bank code', 'value' => $info['bank_code']];
+  $rows[] = ['label' => 'Amount to transfer', 'value' => $info['amount_display']];
+  $rows[] = ['label' => 'Payment reference', 'value_html' => '<span style="font-family:'.EU_MONO.';font-weight:700;letter-spacing:.06em">'.esc((string)$info['payment_reference']).'</span>', 'total' => true];
+  $totals = [['label' => 'Order total', 'value' => money_in((float)$order['total'], $currency)]];
+  if ($info['earnings_applied'] > 0) $totals[] = ['label' => 'Paid from your earnings', 'value' => money_in((float)$info['earnings_applied'], $currency)];
+  $blocks = [
+    eui_p('Your order <b>'.esc($orderRef).'</b> is reserved until <b>'.esc($deadline).'</b>. Nothing has been charged. To complete it, transfer <b>'.esc((string)$info['amount_display']).'</b> to the account below and use the payment reference exactly as shown.'),
+    eui_rows($rows),
+    bank_transfer_email_items($db, $order),
+    eui_rows($totals),
+  ];
+  if ($info['instructions'] !== '') $blocks[] = eui_note(nl2br(esc($info['instructions']), false));
+  $blocks[] = eui_p('After you pay, upload your bank receipt with the button below. We email you as soon as the payment is confirmed.');
+  $blocks[] = eui_p('If the order is not paid by '.esc($deadline).', it is released and nothing is owed.');
+  if (function_exists('order_status_email_line')) $blocks[] = order_status_email_line((string)$order['ref']);   /* guests have no account: the signed order-status page */
+  $cta = $info['proof_url'] !== '' ? ['label'=>'Upload your receipt', 'url'=>$info['proof_url']] : ['label'=>'View your order', 'url'=>function_exists('order_status_url') ? order_status_url((string)$order['ref']) : app_url().'/m/account.php'];
+  $html = email_render([
+    'heading' => 'Pay by bank transfer',
+    'preheader' => 'Your order is reserved. Use the payment reference below so we can match your transfer.',
+    'eyebrow' => 'Order '.$orderRef,
+    'greeting' => email_first_name($name),
+    'blocks' => $blocks,
+    'cta' => $cta,
+    'signoff' => true,
+  ]);
   return (bool)mail_enqueue((string)$order['email'], $name, 'order_reserved', 'Pay by bank transfer for your Upward order '.$orderRef, $html, 'bt:'.$orderRef);
 }
 
 function bank_transfer_queue_paid_email(mysqli $db, string $orderRef): bool {
-  if (!function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
+  if (!function_exists('mail_enqueue') || !function_exists('email_render')) return false;
   $order = bank_transfer_order_row($db, $orderRef);
   if (!$order) return false;
   $name = (string)$order['name'];
-  $body = '<p style="margin:0 0 14px">Thanks'.($name !== '' ? ', '.esc($name) : '').'. We received your bank transfer and your Upward order <b>'.esc($orderRef).'</b> is paid.</p>'
-    .bank_transfer_email_items($db, $order)
-    .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1d2a23">Total: '.esc(money_in((float)$order['total'], (string)$order['currency'])).'</p>'
-    .'<p style="margin:0 0 14px">We will email you again when your order is on its way.</p>';
-  $html = email_layout('Payment received', $body, ['label'=>'Track your order', 'url'=>function_exists('order_status_url') ? order_status_url((string)$order['ref']) : app_url().'/m/account.php']);
+  $html = email_render([
+    'heading' => 'Payment received',
+    'preheader' => 'We matched your transfer. Your order is in line to be packed.',
+    'eyebrow' => 'Order '.$orderRef,
+    'greeting' => email_first_name($name),
+    'blocks' => [
+      eui_p('We matched your bank transfer to order <b>'.esc($orderRef).'</b>. It is paid and in line to be packed. We pack orders within 2 business days and email tracking when it ships.'),
+      bank_transfer_email_items($db, $order),
+      eui_rows([['label' => 'Total', 'value' => money_in((float)$order['total'], (string)$order['currency']), 'total' => true]]),
+    ],
+    'cta' => ['label'=>'View your order', 'url'=>function_exists('order_status_url') ? order_status_url((string)$order['ref']) : app_url().'/m/account.php'],
+    'signoff' => true,
+  ]);
   return (bool)mail_enqueue((string)$order['email'], $name, 'order_confirmation', 'Your Upward order '.$orderRef.' is paid', $html, 'oc:'.$orderRef);
 }
 
 function bank_transfer_queue_expired_email(mysqli $db, string $orderRef): bool {
-  if (!function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
+  if (!function_exists('mail_enqueue') || !function_exists('email_render')) return false;
   $order = bank_transfer_order_row($db, $orderRef);
   if (!$order) return false;
   $name = (string)$order['name'];
-  $body = '<p style="margin:0 0 14px">'.($name !== '' ? esc($name).', we' : 'We').' did not receive a bank transfer for order <b>'.esc($orderRef).'</b> in time, so the order has been canceled and the reservation released. Nothing was charged.</p>'
-    .'<p style="margin:0 0 14px">If you already sent the money, reply to this email with your bank receipt and we will sort it out.</p>'
-    .'<p style="margin:0 0 14px">To order again, add the products to your bag and check out. It takes a few minutes.</p>';
-  $html = email_layout('Reservation released', $body, ['label'=>'Shop again', 'url'=>app_url().'/m/shop.php']);
+  $info = bank_transfer_instructions($order);
+  $deadline = trim((string)($info['deadline'] ?? ''));
+  $html = email_render([
+    'heading' => 'Your reservation ended',
+    'preheader' => 'The pay-by time passed, so the reservation ended. Nothing is owed.',
+    'eyebrow' => 'Order '.$orderRef,
+    'greeting' => email_first_name($name),
+    'blocks' => [
+      eui_p('We did not receive a transfer for order <b>'.esc($orderRef).'</b>'.($deadline !== '' ? ' by '.esc($deadline) : ' in time').', so the reservation ended. Nothing is owed.'),
+      eui_p('If you already sent the money, reply to this email with your bank receipt and we will sort it out.'),
+      eui_p('To order again, add the products to your bag and check out.'),
+    ],
+    'cta' => ['label'=>'Shop again', 'url'=>app_url().'/m/shop.php'],
+    'signoff' => true,
+  ]);
   return (bool)mail_enqueue((string)$order['email'], $name, 'order_reserved', 'Your reserved Upward order '.$orderRef.' was released', $html, 'bt-expired:'.$orderRef);
 }
 

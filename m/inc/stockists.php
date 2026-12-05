@@ -825,12 +825,18 @@ function stockist_handover_send_code(array $order, array $stockist, string $code
     $email = trim((string)$order['email']);
     if ($email !== '') {
         require_once __DIR__.'/mailer.php';
-        $body = '<p>Your order <b>'.esc($orderRef).'</b> is waiting for you at '.esc($place).'.</p>'
-            .'<p>When you collect it, give the stockist this code:</p>'
-            .'<p style="font-size:28px;letter-spacing:6px;font-weight:bold;margin:8px 0 16px">'.esc($code).'</p>'
-            .'<p>Give the code only once you have your order in hand. It works once and expires in '.(int)$minutes.' minutes. '
-            .'If you are not collecting an order, ignore this email.</p>';
-        $html = email_layout('Your pickup code', $body);
+        $html = email_render([
+            'heading' => 'Your pickup code',
+            'preheader' => 'Show this code when you collect your order.',
+            'greeting' => email_first_name((string)$order['name']),
+            'blocks' => [
+                eui_p('Your order <b>'.esc($orderRef).'</b> is waiting for you at '.esc($place).'. Show this code when you collect order '.esc($orderRef).'.'),
+                eui_code($code, 'Pickup code for order '.$orderRef),
+                eui_p('Give the code to the stockist only once you have your order in hand. It works once and expires in '.(int)$minutes.' minutes. If you are not collecting an order, ignore this email.'),
+                eui_p('Only share this code with the person collecting the order.'),
+            ],
+            'signoff' => true,
+        ]);
         $dedupe = 'stockist-handover:'.$orderRef.':'.bin2hex(random_bytes(8));
         if (mail_enqueue($email, (string)$order['name'], 'account_handover_code', 'Your Upward pickup code for order '.$orderRef, $html, $dedupe)) {
             $channels[] = 'email';

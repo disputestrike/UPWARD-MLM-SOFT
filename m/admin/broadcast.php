@@ -16,14 +16,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   elseif ($f['subject'] === '' || $f['body'] === '') { $msg = 'Add a subject and a message.'; $msgClass = 'bad'; }
   else {
     $which = isset($audiences[$f['audience']]) ? $f['audience'] : 'customers';
-    $bodyHtml = (strpos($f['body'], '<') !== false)
-      ? $f['body']                                                   // admin pasted HTML
-      : '<p style="margin:0 0 14px">'.nl2br(esc($f['body'])).'</p>'; // plain text -> paragraphs
+    $bodyHtml = broadcast_body_html($f['body']);   // pasted HTML as it is, plain text as paragraphs
     if (!empty($_POST['send_test'])) {
       $te = strtolower($f['test_email']);
       if (!filter_var($te, FILTER_VALIDATE_EMAIL)) { $msg = 'Enter a valid test email.'; $msgClass = 'bad'; }
       else {
-        $html = email_layout($f['subject'], $bodyHtml, null);
+        $html = broadcast_html($f['subject'], $bodyHtml);
         /* a test reaches any typed address at once, with no consent needed (mail_send_test()) */
         [$queued, $testMessage] = mail_send_test($te, 'broadcast', $f['subject'], $html, (string)(admin_operator_id() ?: 'admin'));
         $msg = esc($testMessage);

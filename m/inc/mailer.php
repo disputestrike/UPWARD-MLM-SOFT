@@ -821,9 +821,44 @@ function replenishment_item(mysqli $l, int $orderId): ?string {
   return null;
 }
 
+/* The first reorder reminder for one product, named as on the order line ($what), for the order whose ref is $key:
+   email_tpl_replenishment() (m/inc/email_tpl_customers.php), queued once per order. With the order on file (and the
+   same address) it says what the order held, when it was paid and when the bottle runs out; it is held at send when that
+   product was ordered again, an active Smartship sends it, or it is off sale. The reorder series sends the reminders
+   itself (journey_scan_replenishment() in m/inc/journeys.php); this stays for a caller that names a product. */
 function queue_replenishment($email, $name, $what, $key){
-  list($subject, $html) = tpl_replenishment($name, $what);
-  return mail_enqueue($email, $name, 'replenishment', $subject, $html, 'replenishment-v1:'.$key);
+  $l = mailer_db();
+  $what = trim((string)$what);
+  $email = email_normalize($email);
+  if (!$l || $what === '' || $email === '') return false;
+  $stmt = mysqli_prepare($l, "SELECT * FROM eshop_products WHERE product_name=? ORDER BY status='1' DESC, product_id LIMIT 1");
+  if (!$stmt) return false;
+  mysqli_stmt_bind_param($stmt, 's', $what);
+  if (!mysqli_stmt_execute($stmt)) return false;
+  $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+  if (!$row || product_program($row)) return false;
+  $pid = (int)$row['product_id'];
+  $line = ['pid' => $pid, 'name' => (string)$row['product_name'], 'qty' => 1, 'row' => $row];
+  $ref = strtoupper(trim((string)$key));
+  $order = $ref !== '' ? email_order_row($ref) : null;
+  if ($order && email_normalize((string)$order['email']) !== $email) $order = null;
+  $paid = null; $end = null;
+  $checks = [];
+  if ($order) {
+    foreach (journey_order_lines($l, (int)$order['id']) as $orderLine) if ((int)$orderLine['pid'] === $pid) $line['qty'] = (int)$orderLine['qty'];
+    $paid = email_moment((string)(($order['paid_at'] ?? '') ?: ($order['created_at'] ?? '')));
+    $start = email_order_delivered_at($order) ?? ($paid ? $paid->modify('+5 days') : null);
+    if ($start) $end = $start->modify('+'.email_supply_days($row, (int)$line['qty']).' days');
+    $checks[] = 'reorder:'.$pid.':'.$ref;
+  }
+  $country = email_contact_country($email);
+  if ($country === '' && $order) $country = strtoupper(trim((string)($order['country_code'] ?? '')));
+  $tpl = email_tpl_replenishment((string)$name, $country, $line, $paid, $end);
+  if (!$tpl) return false;
+  $checks[] = 'smartship:'.$pid;
+  $checks[] = 'stock:'.$pid;
+  return mail_enqueue($email, $name, 'replenishment', $tpl[0], $tpl[1], 'replenishment-v1:'.$key, 0,
+    ['check_ref' => implode('|', $checks), 'country' => $country, 'step_key' => 'reminder_1']);
 }
 
 /* One win-back per last order: the key carries the ref of the person's latest paid order, so the same lapse is never
@@ -1096,23 +1131,8 @@ function lifecycle_generate(&$log){
   }
   $log[] = 'review-request queued: '.$reviews;
 
-  $replenishment = 0;
-  $query = mysqli_query($l, "SELECT o.id,o.ref,o.email,o.name
-    FROM m_orders o
-    WHERE o.payment_status='captured' AND o.amount_captured>0 AND o.is_subscription=0
-      AND COALESCE(o.paid_at,o.created_at) BETWEEN NOW()-INTERVAL 45 DAY AND NOW()-INTERVAL 28 DAY
-      AND NOT EXISTS (
-        SELECT 1 FROM m_orders newer
-        WHERE newer.email=o.email AND newer.payment_status='captured' AND newer.amount_captured>0
-          AND COALESCE(newer.paid_at,newer.created_at)>COALESCE(o.paid_at,o.created_at)
-      )
-    ORDER BY COALESCE(o.paid_at,o.created_at) DESC LIMIT 50");
-  if ($query) while ($order = mysqli_fetch_assoc($query)) {
-    $what = replenishment_item($l, (int)$order['id']);
-    if ($what === null) continue;   /* the order holds only short-program bottles: there is no supply to review */
-    if (queue_replenishment($order['email'], $order['name'], $what !== '' ? $what : 'your Upward routine', $order['ref'])) $replenishment++;
-  }
-  $log[] = 'replenishment queued: '.$replenishment;
+  /* the reorder reminders are an email series now, timed from when each bottle runs out: journey_scan_replenishment() */
+  $log[] = 'reorder reminders: see the email journeys job';
 
   /* win-back, the quiz follow-up and birthdays are email series now: m/cron.d/52-email-journeys.php (m/inc/journeys.php) */
   $log[] = 'win-back, quiz follow-up and birthday emails: see the email journeys job';

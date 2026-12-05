@@ -270,9 +270,9 @@ sp_check('an order with it beside a daily bottle starts a Smartship for the dail
     && (int)sp_scalar($db, "SELECT product_id FROM m_subscription_items WHERE subscription_id={$started}") === SP_DAILY && (int)sp_scalar($db, "SELECT product_id FROM m_subscriptions WHERE id={$started}") === SP_DAILY);
 sp_check('no Smartship row anywhere carries the short-program bottle except the one this test wrote by hand', (int)sp_scalar($db, "SELECT COUNT(*) FROM m_subscription_items WHERE product_id=".SP_CLEANSE) === 1 && (int)sp_scalar($db, "SELECT subscription_id FROM m_subscription_items WHERE product_id=".SP_CLEANSE) === $sid);
 
-/* ---- the reorder reminder (reviewers, 2026-11-12): 28 to 45 days after a one-time order the lifecycle scan mails "It may
-   be time to review your supply of <the dearest item>". That is inside the label's wait for a short-program bottle, so
-   the mail never names one, and an order holding nothing else gets no reminder. */
+/* ---- the reorder reminder (reviewers, 2026-11-12; an email series since feat/emails G3): about a week before a bottle of a
+   one-time order runs out, the reorder series mails "Running low on <the bottle>?". A short-program bottle is inside the
+   label's wait, so the mail never names one, and an order holding nothing else gets no reminder. */
 $reorder = static function (string $ref, string $who, array $lines) use ($db): int {
     sp_sql($db, "INSERT INTO m_orders (ref,email,name,status,payment_status,payment_provider,total,amount_captured,currency,country_code,user_id,is_subscription,paid_at,created_at)
       VALUES ('{$ref}','short-program-reorder-{$who}@example.test','Reorder {$who}','paid','captured','bank_transfer',65.78,65.78,'USD','US','SP-RE-{$who}',0,NOW()-INTERVAL 30 DAY,NOW()-INTERVAL 30 DAY)");
@@ -289,12 +289,12 @@ sp_check('the item a reminder names: never the short-program bottle, even as the
     replenishment_item($db, $oidOnly) === null && replenishment_item($db, $oidMixed) === 'SPTEST Daily' && replenishment_item($db, $oidDaily) === 'SPTEST Daily' && replenishment_item($db, $oidGone) === null && replenishment_item($db, $oidEmpty) === '');
 foreach (['a', 'b', 'c', 'd'] as $who) consent_record('short-program-reorder-'.$who.'@example.test', true, 'short-program-test');
 putenv('APPROVED_MARKETING_PROGRAMS=replenishment_v1'); putenv('LIFECYCLE_SCANS=1');
-$scanLog = []; lifecycle_generate($scanLog);
+$scanLog = []; journeys_scan($db, $scanLog); journey_tick($db, $scanLog);
 putenv('APPROVED_MARKETING_PROGRAMS'); putenv('LIFECYCLE_SCANS');
 $queued = static fn(string $who): int => (int)sp_scalar($db, "SELECT COUNT(*) FROM m_email_queue WHERE flow='replenishment' AND to_email='short-program-reorder-{$who}@example.test'");
 $mixedMail = (string)sp_scalar($db, "SELECT html FROM m_email_queue WHERE flow='replenishment' AND to_email='short-program-reorder-b@example.test' ORDER BY id DESC LIMIT 1");
 sp_check('the scan sends no reminder for an order holding only a short-program bottle', $queued('a') === 0 && $queued('d') === 0, implode(' / ', $scanLog));
-sp_check('a mixed order is reminded of its daily bottle, and a daily order as before', $queued('b') === 1 && $queued('c') === 1 && strpos($mixedMail, 'review your supply of <b>SPTEST Daily</b>') !== false && strpos($mixedMail, 'SPTEST Cleanse') === false, implode(' / ', $scanLog));
+sp_check('a mixed order is reminded of its daily bottle, and a daily order as before', $queued('b') === 1 && $queued('c') === 1 && strpos($mixedMail, 'Running low on SPTEST Daily?') !== false && strpos($mixedMail, 'SPTEST Cleanse') === false, implode(' / ', $scanLog));
 
 /* ---- clean up */
 $cleanup();

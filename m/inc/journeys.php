@@ -66,6 +66,10 @@ function journey_definitions(): array
             'branches' => ['default' => journey_steps_by_day([['pp_week1', (int)email_setting_value('pp_week1_days')], ['pp_detox_done', 8],
                 ['pp_month1', (int)email_setting_value('pp_month1_days')], ['detox_next_window', 49]])],
         ],
+        'replenishment' => [
+            'version' => 'v1', 'label' => 'Reorder reminders', 'anchor' => 'REF:PID, one line of a one-time order; each step on its own date', 'exit_on_purchase' => false,
+            'branches' => ['default' => [['replenishment', 'date:r1'], ['replenishment2', 'date:r2']]],
+        ],
     ];
 }
 
@@ -374,7 +378,7 @@ function journey_tick(mysqli $db, array &$log, int $limit = 200): void
    the tick moves every running series forward. A scan is a function journey_scan_<name>(mysqli, array &$log). */
 function journeys_scan(mysqli $db, array &$log): void
 {
-    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset', 'post_purchase'] as $scan) {
+    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset', 'post_purchase', 'replenishment'] as $scan) {
         $fn = 'journey_scan_'.$scan;
         if (function_exists($fn)) $fn($db, $log);
     }
@@ -1132,4 +1136,95 @@ function journey_build_detox_next_window(array $c): ?array
     if (!$o || !$o['programs']) return null;
     $line = $o['programs'][0];
     return journey_tpl_result(email_tpl_detox_next_window((string)$c['name'], (string)$c['country'], $line), 'order:'.$o['ref'], 'reorder:'.(int)$line['pid'].':'.$o['ref']);
+}
+
+/* ---------- reorder reminders ---------- */
+
+/* For each line of a one-time paid order of the last 120 days that is taken daily (a short-program bottle, by
+   product_program(), is not a supply to top up), the supply runs from when the order arrived (else five days after it
+   was paid) for the label's servings times the quantity. The first reminder is due email.reorder_lead_days before it
+   runs out and the second email.reorder_late_days after, each at the morning hour of its date in the reader's zone. A
+   line starts the series when its first reminder falls between 14 days ago and tomorrow, for a subscriber with no
+   newer order of that product, no active Smartship sending it and no older reminder already sent for that order (the
+   replenishment-v1:REF emails of the lifecycle scan). 200 lines a run at most. */
+function journey_scan_replenishment(mysqli $db, array &$log): void
+{
+    $lead = (int)email_setting_value('reorder_lead_days');
+    $late = (int)email_setting_value('reorder_late_days');
+    $now = email_now();
+    $res = $db->query("SELECT o.* FROM m_orders o JOIN m_crm_contacts c ON c.email=LOWER(o.email)
+        WHERE o.payment_status IN ('captured','partially_refunded') AND o.amount_captured>0 AND o.is_subscription=0
+          AND COALESCE(o.paid_at,o.created_at)>=NOW()-INTERVAL 120 DAY AND o.status NOT IN ('cancelled','released','expired','refunded')
+          AND c.consent_status='granted' AND c.suppressed=0
+        ORDER BY COALESCE(o.paid_at,o.created_at) DESC, o.id DESC LIMIT 5000");
+    if (!$res) { $log[] = 'reorder reminders: orders could not be read'; return; }
+    $old = $db->prepare("SELECT 1 FROM m_email_queue WHERE dedupe_key=? AND status='sent' LIMIT 1");
+    $started = 0;
+    while (($order = $res->fetch_assoc()) && $started < 200) {
+        $ref = strtoupper(trim((string)$order['ref']));
+        $email = email_normalize((string)$order['email']);
+        if ($ref === '' || $email === '' || !consent_ok($email)) continue;
+        if ($old) {
+            $legacy = 'replenishment-v1:'.$ref;
+            $old->bind_param('s', $legacy);
+            if ($old->execute() && $old->get_result()->fetch_row()) continue;
+        }
+        $paid = email_moment((string)(($order['paid_at'] ?? '') ?: ($order['created_at'] ?? '')));
+        if (!$paid) continue;
+        $start = email_order_delivered_at($order) ?? $paid->modify('+5 days');
+        $country = strtoupper(trim((string)($order['country_code'] ?? '')));
+        try { $zone = new DateTimeZone(email_country_zone(journey_country(['email' => $email, 'context' => ['country' => $country]]))); }
+        catch (Throwable $e) { $zone = new DateTimeZone('America/Chicago'); }
+        foreach (journey_order_lines($db, (int)$order['id']) as $line) {
+            if ($line['program']) continue;
+            $pid = (int)$line['pid'];
+            $anchor = $ref.':'.$pid;
+            $days = email_supply_days((array)$line['row'], (int)$line['qty']);
+            $end = $start->modify('+'.$days.' days');
+            $first = $end->modify('-'.$lead.' days');
+            if ($first < $now->modify('-14 days') || $first > $now->modify('+1 day')) continue;
+            if (journey_enrolled($email, 'replenishment', $anchor) || email_reordered_since($email, $pid, $ref) || email_smartship_has($email, $pid)) continue;
+            $context = ['ref' => $ref, 'pid' => $pid, 'qty' => (int)$line['qty'], 'name' => (string)($order['name'] ?? ''), 'country' => $country,
+                'paid_at' => journey_db_time($paid), 'supply_end' => journey_db_time($end), 'days' => $days,
+                'r1' => $first->setTimezone($zone)->format('Y-m-d'), 'r2' => $end->modify('+'.$late.' days')->setTimezone($zone)->format('Y-m-d')];
+            if (journey_enroll($email, 'replenishment', $anchor, 'default', $context)) $started++;
+        }
+    }
+    $log[] = 'reorder reminders: '.$started.' started';
+}
+
+/* The order line a reorder step is about (journey_order_lines() entry), or null when the order or the line is gone. */
+function journey_reorder_line(array $c): ?array
+{
+    $db = mailer_db();
+    $ref = strtoupper(trim((string)($c['context']['ref'] ?? '')));
+    $pid = (int)($c['context']['pid'] ?? 0);
+    $order = ($db && $ref !== '' && $pid > 0) ? email_order_row($ref) : null;
+    if (!$order) return null;
+    foreach (journey_order_lines($db, (int)$order['id']) as $line) if ((int)$line['pid'] === $pid && !$line['program']) return $line;
+    return null;
+}
+
+/* Every reorder email is held at send when the product was ordered again, an active Smartship sends it, or it is off
+   sale. */
+function journey_reorder_checks(array $c): array
+{
+    $pid = (int)($c['context']['pid'] ?? 0);
+    return ['reorder:'.$pid.':'.strtoupper(trim((string)($c['context']['ref'] ?? ''))), 'smartship:'.$pid, 'stock:'.$pid];
+}
+
+function journey_build_replenishment(array $c): ?array
+{
+    $line = journey_reorder_line($c);
+    if (!$line) return null;
+    $now = email_now();
+    return journey_tpl_result(email_tpl_replenishment((string)$c['name'], (string)$c['country'], $line, email_moment((string)($c['context']['paid_at'] ?? '')),
+        email_moment((string)($c['context']['supply_end'] ?? '')), (string)$c['zone'], $c['due'] > $now ? $c['due'] : $now), ...journey_reorder_checks($c));
+}
+
+function journey_build_replenishment2(array $c): ?array
+{
+    $line = journey_reorder_line($c);
+    if (!$line) return null;
+    return journey_tpl_result(email_tpl_replenishment2((string)$c['name'], (string)$c['country'], $line), ...journey_reorder_checks($c));
 }

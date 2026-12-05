@@ -235,3 +235,74 @@ function email_tpl_detox_next_window(string $name, string $country, array $line)
     ]);
     return ['Your next '.$view['name'].' window is open', $html, 'stock:'.$pid];
 }
+
+/* ---------- reorder (replenishment_v1, replenishment2_v1) ---------- */
+
+/* "about a week left" from 6 to 8 days, else the count. */
+function email_cust_days_left(int $days): string
+{
+    if ($days >= 6 && $days <= 8) return 'By our count you have about a week left.';
+    if ($days <= 1) return 'By our count you have a day or so left.';
+    return 'By our count you have about '.$days.' days left.';
+}
+
+/* The first reorder reminder (replenishment), about a week before a bottle runs out by the label serving: what the
+   order held and when, how long it lasts, the card in the reader's currency, Smartship where it is offered and the
+   Mix & save line. $line is a journey_order_lines() entry (pid, name, qty, row); $paidAt the order's paid time;
+   $supplyEnd when it runs out (null when the order is not known: the email then leaves the dates out). */
+function email_tpl_replenishment(string $name, string $country, array $line, ?DateTimeImmutable $paidAt, ?DateTimeImmutable $supplyEnd, string $zone = '', ?DateTimeImmutable $now = null): ?array
+{
+    $zone = $zone !== '' ? $zone : email_country_zone($country);
+    $now = $now ?? email_now();
+    $first = email_first_name($name);
+    $pid = (int)($line['pid'] ?? 0);
+    $view = email_cust_view($pid, $country, (string)($line['name'] ?? ''));
+    if ($view['name'] === '' || $pid <= 0) return null;
+    $qty = max(1, (int)($line['qty'] ?? 1));
+    $days = email_supply_days((array)($line['row'] ?? []), $qty);
+    $blocks = [];
+    if ($paidAt && $supplyEnd) {
+        $blocks[] = eui_p('Your '.esc($view['name']).($qty > 1 ? ' ('.$qty.' bottles)' : '').' from '.esc(email_cust_date($paidAt, $zone)).' holds '.$days
+            .' days at the label serving. '.email_cust_days_left((int)ceil(($supplyEnd->getTimestamp() - $now->getTimestamp()) / 86400)));
+    }
+    $blocks[] = eui_product($view);
+    $smartship = email_smartship_line($country);
+    if ($smartship !== '') $blocks[] = eui_p(esc($smartship));
+    $routine = email_cust_routine();
+    if ($routine !== '') $blocks[] = $routine;
+    $local = null;
+    if ($supplyEnd) {
+        try { $local = $supplyEnd->setTimezone(new DateTimeZone($zone)); } catch (Throwable $e) { $local = $supplyEnd; }
+    }
+    $html = email_render([
+        'heading' => 'Running low on '.$view['name'].'?',
+        'eyebrow' => 'Time to reorder',
+        'preheader' => 'Reorder now and it arrives before you run out.',
+        'greeting' => $first,
+        'blocks' => $blocks,
+        'cta' => ['label' => 'Reorder '.$view['name'], 'url' => (string)$view['url']],
+        'signoff' => true,
+    ]);
+    return [$local ? 'Your '.$view['name'].' runs out around '.$local->format('M j') : 'Running low on '.$view['name'].'?', $html, ''];
+}
+
+/* The second reorder reminder (replenishment2), a few days after a bottle ran out by the label serving. */
+function email_tpl_replenishment2(string $name, string $country, array $line): ?array
+{
+    $first = email_first_name($name);
+    $pid = (int)($line['pid'] ?? 0);
+    $view = email_cust_view($pid, $country, (string)($line['name'] ?? ''));
+    if ($view['name'] === '' || $pid <= 0) return null;
+    $html = email_render([
+        'heading' => 'Still taking '.$view['name'].'?',
+        'preheader' => 'If you are still taking it, here is the quickest way to restock.',
+        'greeting' => $first,
+        'blocks' => [
+            eui_p('By our count your '.esc($view['name']).' ran out a few days ago. If you are still taking it, you can reorder below. If you stopped, we would like to know why: just reply.'),
+            eui_product($view),
+        ],
+        'cta' => ['label' => 'Reorder '.$view['name'], 'url' => (string)$view['url']],
+        'signoff' => true,
+    ]);
+    return ['Did you run out of '.$view['name'].'?', $html, ''];
+}

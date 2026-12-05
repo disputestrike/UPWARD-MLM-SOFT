@@ -46,6 +46,10 @@ function email_settings_schema(): array
             'help' => 'First purchase to habit: the week-one email goes this many days after the order reached the customer.'],
         'pp_month1_days' => ['label' => 'First-month email, days after delivery', 'type' => 'int', 'min' => 14, 'max' => 35, 'default' => 21,
             'help' => 'First purchase to habit: the first-month email goes this many days after the order reached the customer.'],
+        'reorder_lead_days' => ['label' => 'First reorder reminder, days before a bottle runs out', 'type' => 'int', 'min' => 3, 'max' => 14, 'default' => 7,
+            'help' => 'Counted from when the order arrived and the label serving, so the bottle arrives before the last one is empty.'],
+        'reorder_late_days' => ['label' => 'Second reorder reminder, days after a bottle runs out', 'type' => 'int', 'min' => 1, 'max' => 14, 'default' => 3,
+            'help' => 'Sent only when the second reminder is switched on and nothing was reordered.'],
         'journal_last_issue' => ['label' => 'Last Upward Journal issue', 'type' => 'readonly', 'default' => '',
             'help' => 'Set by the email series job when an issue goes out. The next issue has the posts published after it.'],
     ];

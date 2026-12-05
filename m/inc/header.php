@@ -72,7 +72,7 @@ $__ogUrl = preg_match('~^https?://~i', $__ogPath) ? $__ogPath : $__origin.$__ogP
 <link rel="stylesheet" href="/m/inc/market.css?v=<?= @filemtime(__DIR__.'/market.css') ?>">
 <link rel="stylesheet" href="/m/inc/upward.css?v=<?= @filemtime(__DIR__.'/upward.css') ?>">
 <?php if (!empty($EXTRA_CSS)): ?><link rel="stylesheet" href="<?= esc($EXTRA_CSS) ?>"><?php endif; ?>
-<script defer src="/m/inc/events.js?v=1"></script>
+<script defer src="/m/inc/events.js?v=<?= @filemtime(__DIR__.'/events.js') ?>"></script>
 <?php
   /* Who we are, for search: name, logo, how to reach us (the support inbox, and the phone once it is set) and our social
      profiles where set. No street address, the same as the rest of the site. */

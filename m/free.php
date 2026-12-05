@@ -40,6 +40,8 @@ require_once __DIR__.'/inc/header.php';
         <p style="margin:.4rem 0 0">We recorded your email preference. You can unsubscribe at any time.</p>
         <a class="btn" style="margin-top:1rem" href="/m/shop.php">Start shopping</a>
       </div>
+      <script>if(window.upwEvent) upwEvent('Lead',{source:'free_guide'});</script>
+
     <?php else: ?>
       <form class="squeeze-form" method="post" action="/m/free.php">
         <?php if ($err): ?><div class="auth-alert" style="margin-bottom:.7rem"><?= esc($err) ?></div><?php endif; ?>

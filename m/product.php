@@ -30,6 +30,7 @@ require_once __DIR__.'/inc/header.php';
 if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p style="margin:.6rem 0 1rem">It may have been removed or renamed.</p><a class="btn" href="/m/shop.php">Back to Shop</a></div></section>'; require_once __DIR__.'/inc/footer.php'; exit; }
 require_once __DIR__.'/inc/reviews.php';
 require_once __DIR__.'/inc/offers.php';
+require_once __DIR__.'/inc/track_php.php';   /* track_product_payload(): ViewContent with the product's id, price and name */
 $img = pphoto($p); $pts = (int)ppoints($p);
 /* Prices in the shopper's currency on their channel: retail, or the member price for a
    signed-in Brand Partner. Smartship is priced on the Smartship channel. */
@@ -424,7 +425,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   if(bar && 'IntersectionObserver' in window){
     new IntersectionObserver(function(es){es.forEach(function(e){bar.classList.toggle('show',!e.isIntersecting);});},{threshold:0}).observe(f);
   }
-  if(window.upwEvent) window.upwEvent('ViewContent',{product_id:<?= (int)$p['product_id'] ?>,value:<?= (float)$unit['local'] ?>,currency:<?= json_encode($unit['currency']) ?>});
+  if(window.upwEvent) window.upwEvent('ViewContent',<?= json_encode(track_product_payload($p, (float)$unit['local'], (string)$unit['currency']), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
 })();
 </script>
 <div class="pd-sticky" id="pdSticky" aria-hidden="true"><span><b><?= esc($p['product_name']) ?></b><small><span id="pdStickyPrice"><?= esc($priceText) ?></span><?= ($isPack || $program) ? '' : ' &middot; '.esc(strtolower((string)($__facts['serving'] ?? 'one serving'))).' a day' ?></small></span><button type="button" class="btn" id="pdStickyBtn"><?= (int)($p['qty'] ?? 0) <= 0 ? 'Notify me' : 'Add to bag' ?></button></div>

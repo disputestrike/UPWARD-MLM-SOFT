@@ -31,5 +31,6 @@ return [
         'OWNER_ALERT_EMAIL' => '',
         'CHALLENGE_PRIVACY_REF' => '',
         'US_SALES_TAX' => '',
+        'META_GRAPH_API_VERSION' => '',
     ],
 ];

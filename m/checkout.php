@@ -10,6 +10,7 @@ require_once __DIR__.'/inc/paystack.php';
 require_once __DIR__.'/inc/bank_transfer.php';
 require_once __DIR__.'/inc/addresses.php';
 require_once __DIR__.'/inc/person_auth.php';
+require_once __DIR__.'/inc/track_php.php';   /* track_contents(): the products InitiateCheckout and AddPaymentInfo carry */
 
 if (!checkout_enabled()) {
   http_response_code(503);
@@ -472,6 +473,7 @@ require_once __DIR__.'/inc/header.php';
       say('');stage='';
       var bad=form.querySelector('input:invalid,select:invalid,textarea:invalid');
       if(bad){say('Fill in your '+fieldName(bad)+' before you pay.');if(form.reportValidity)form.reportValidity();try{bad.focus();}catch(e){}return actions.reject();}
+      if(window.upwAddPaymentInfo)window.upwAddPaymentInfo('paypal');
       return actions.resolve();
     },
     createOrder:function(){
@@ -521,5 +523,19 @@ require_once __DIR__.'/inc/header.php';
 })();
 </script>
 <?php endif; ?>
-<script>try{ if(window.upwEvent) upwEvent('BeginCheckout',{value:<?= json_encode((float)$grand) ?>,currency:<?= json_encode((string)($t['currency'] ?? '')) ?>,num_items:<?= (int)array_sum(array_column($items, 'qty')) ?>}); }catch(e){}</script>
+<?php
+/* InitiateCheckout (Meta) / begin_checkout (Google) when the page opens, not again when a placed order comes back with a
+   message. AddPaymentInfo once, when the shopper picks how to pay: a payment choice, the PayPal button, or placing the
+   order with the method already chosen. Both carry the bag's products. */
+$checkoutTrack = ['value' => round((float)$grand, 2), 'currency' => (string)$currency]
+  + track_contents(array_map(static function ($it) { return ['product_id' => (int)$it['product_id'], 'qty' => (int)$it['qty'], 'price' => (float)$it['price'], 'name' => (string)$it['name']]; }, $items));
+?>
+<script>(function(){try{
+  var base=<?= json_encode($checkoutTrack, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,picked=false;
+  <?php if (!$isPost): ?>if(window.upwEvent)upwEvent('InitiateCheckout',base);<?php endif; ?>
+  window.upwAddPaymentInfo=function(method){if(picked||!method||!window.upwEvent)return;picked=true;var p={},k;for(k in base)if(Object.prototype.hasOwnProperty.call(base,k))p[k]=base[k];p.payment_type=String(method);upwEvent('AddPaymentInfo',p);};
+  var f=document.getElementById('checkout-form');if(!f)return;
+  f.addEventListener('change',function(e){var t=e.target;if(t&&t.name==='method'&&t.checked)window.upwAddPaymentInfo(t.value);});
+  f.addEventListener('submit',function(){var c=f.querySelector('input[name=method]:checked'),en=f.querySelector('input[name=apply_earnings]:checked');if(c)window.upwAddPaymentInfo(c.value);else if(en)window.upwAddPaymentInfo('earnings');});
+}catch(e){}})();</script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

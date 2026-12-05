@@ -103,6 +103,7 @@ function ops_values(): array
         ['OWNER_ALERT_EMAIL', 'Alert email', 'Where to send a note when a page breaks, a scheduled job fails or email stops going out. Blank uses the support address.', ''],
         ['CHALLENGE_PRIVACY_REF', 'Challenge privacy notice version', 'The date or version of the Challenge Privacy page that people accept when they join, for example 2026-11-25. It is saved with each enrollment. Free challenges cannot be turned on while this is blank.', ''],
         ['US_SALES_TAX', 'US sales tax', 'Type none once your tax adviser has confirmed that no US sales tax is due. To charge it, the server needs TAX_STATE and TAX_RATE. The Launch checklist stays red until one of the two is on record.', ''],
+        ['META_GRAPH_API_VERSION', 'Meta Conversions API version', 'The Graph API version purchases and sign-ups are sent to Meta on, for example v24.0. Blank uses v24.0. Change it when Meta announces the version is retiring.', ''],
     ];
 }
 
@@ -121,6 +122,11 @@ function ops_save(mysqli $db, string $name, string $value, string $operator, str
        nothing could be sent to); anything that is not one address is refused, blank clears it */
     if ($known[$name] === 'value' && substr($name, -6) === '_EMAIL') {
         if ($value !== '' && (!filter_var($value, FILTER_VALIDATE_EMAIL) || strlen($value) > 190)) throw new InvalidArgumentException('Enter one email address.');
+    } elseif ($name === 'META_GRAPH_API_VERSION') {
+        /* it becomes part of the address the Conversions API is called on: a version number and nothing else */
+        $value = strtolower($value);
+        if ($value !== '' && !preg_match('/^v?\d{1,3}\.\d{1,2}$/', $value)) throw new InvalidArgumentException('Enter a version like v24.0, or leave it blank.');
+        if ($value !== '' && $value[0] !== 'v') $value = 'v'.$value;
     } elseif ($known[$name] === 'value') $value = substr(preg_replace('/[^A-Za-z0-9 _.,:\/#-]/', '', $value) ?? '', 0, 400);
     $before = ops_value($name);
     setting_save($db, 'ops.'.strtolower($name), $value, $operator, $reason);

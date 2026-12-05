@@ -72,7 +72,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'why'=>$why, 'url'=>'/m/product.php?id='.$id, 'add'=>'/m/add.php?id='.$id];
   };
 
-  $payload = ['ok'=>true, 'goal'=>$rec['goal'], 'label'=>$rec['label'], 'echo'=>$echo, 'program'=>!empty($rec['program']), 'objection'=>$answers['objection'],
+  /* 'lead' is true only when an email was given: the page sends a Lead event for that and for nothing else */
+  $payload = ['ok'=>true, 'lead'=>$email !== '', 'goal'=>$rec['goal'], 'label'=>$rec['label'], 'echo'=>$echo, 'program'=>!empty($rec['program']), 'objection'=>$answers['objection'],
               'code'=>$offer ? strtoupper((string)$offer['code']) : '', 'percent'=>$offer ? (int)$offer['value'] : 0,
               'objection_h'=>$objection[0], 'objection_p'=>$objection[1], 'saving'=>$rec['saving'], 'money_back'=>$rec['money_back'],
               'learn'=>$rec['learn'] ? ['title'=>$rec['learn']['title'], 'url'=>learn_url($rec['learn']['slug'])] : null,
@@ -242,9 +243,9 @@ $countQ = count($questions);
   var hint = document.getElementById('qHint');
   var errBox = document.getElementById('qErr');
 
+  /* upwEvent sends to our own table, Meta and Google at once (events.js); calling upwTrack as well counted every step twice */
   function track(ev, props){
     try{ if(typeof window.upwEvent==='function') window.upwEvent(ev, props||{}); }catch(e){}
-    try{ if(typeof window.upwTrack==='function') window.upwTrack(ev, props||{}); }catch(e){}
   }
 
   /* The branch question shows only the set for the chosen problem. */
@@ -317,7 +318,7 @@ $countQ = count($questions);
           btn.disabled = false; btn.textContent = 'Show my routine →'; return;
         }
         track('QuizComplete', {goal:d.goal, objection:d.objection});
-        track('Lead', {source:'quiz', goal:d.goal, objection:d.objection});
+        if(d.lead===true) track('Lead', {source:'quiz', goal:d.goal, objection:d.objection});   /* a skipped email is no lead */
         reveal(d);
       })
       .catch(function(){

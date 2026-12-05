@@ -2,6 +2,7 @@
 require_once __DIR__.'/inc/offers.php';
 require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/drawer.php';   /* bag_qty_control(): the same quantity control as the drawer */
+require_once __DIR__.'/inc/track_php.php';   /* track_contents(): ViewCart carries the bag's products */
 /* Every number on this page comes from cart_compute(): the shopper's country currency, their
    price channel (Brand Partners pay member prices), the country's shipping and VAT. */
 $cart = $_SESSION['mcart'] ?? [];
@@ -73,5 +74,6 @@ $smartshipPercent = pricing_discount_percent(price_channel_current(true));
   </div>
 <?php } ?>
 </div></section>
-<script>if(window.upwEvent) window.upwEvent('ViewCart');</script>
+<?php if ($items): ?><script>if(window.upwEvent) window.upwEvent('ViewCart',<?= json_encode(['value' => round((float)$grand, 2), 'currency' => (string)$currency]
+  + track_contents(array_map(static function ($it) { return ['product_id' => (int)$it['product_id'], 'qty' => (int)$it['qty'], 'price' => (float)$it['price'], 'name' => (string)$it['name']]; }, $items)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);</script><?php endif; ?>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

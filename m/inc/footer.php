@@ -128,7 +128,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
 function open(){d.hidden=false;requestAnimationFrame(function(){d.classList.add('is-open');});document.body.classList.add('bag-open');var x=document.getElementById('bagX');if(x)x.focus();}
 function close(){d.classList.remove('is-open');document.body.classList.remove('bag-open');setTimeout(function(){d.hidden=true;},260);}
 function count(n){document.querySelectorAll('#cartCount').forEach(function(c){c.textContent=n;if(n>0)c.removeAttribute('data-zero');else c.setAttribute('data-zero','');});var b=document.querySelector('.mk-bottomnav a[href="/m/cart.php"] i');if(b)b.textContent=n;}
-function load(url){var u=url+(url.indexOf('?')>-1?'&':'?')+'ajax=1';return fetch(u,{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(r){if(!r.ok)throw new Error('bag');return r.json();}).then(function(j){body.innerHTML=j.html;count(j.count);open();if(window.upwEvent&&/[?&]id=/.test(url))try{upwEvent('AddToCart');}catch(e){}});}
+function load(url){var u=url+(url.indexOf('?')>-1?'&':'?')+'ajax=1';return fetch(u,{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(r){if(!r.ok)throw new Error('bag');return r.json();}).then(function(j){body.innerHTML=j.html;count(j.count);open();/* AddToCart once, after the add succeeded, with what add.php says it added (none for a quantity change or a remove) */if(j.added&&window.upwEvent)try{upwEvent('AddToCart',j.added);}catch(e){}});}
 document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href*="/m/add.php?"]');if(!a)return;var h=a.getAttribute('href')||'';if(/[?&](code|clearcode)=/.test(h))return;if(location.pathname==='/m/cart.php'&&!d.contains(a))return;/* on the bag page a change reloads the bag itself */if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();load(h).catch(function(){window.location.href=h;});},true);
 var f=document.getElementById('buyForm');if(f)f.addEventListener('submit',function(e){e.preventDefault();var q=new URLSearchParams(new FormData(f)).toString();load('/m/add.php?'+q).catch(function(){f.submit();});});
 d.addEventListener('click',function(e){if(e.target.id==='bagX'||e.target.id==='bagBack')close();});
@@ -272,11 +272,12 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
       .then(function(d){ if(d.ok){ msg.textContent=d.message||'You are in.'; msg.className='ok'; fl.reset(); try{ if(window.upwEvent) upwEvent('Lead',{source:'footer'}); }catch(_){ } } else { msg.textContent=d.error||'Something went wrong. Please try again.'; msg.className='err'; } })
       .catch(function(){ msg.textContent='Something went wrong. Please try again.'; msg.className='err'; });
   });
-  /* AddToCart analytics event — fire when an add-to-bag link is clicked or the product form submits */
-  document.addEventListener('click',function(e){ var el=e.target.closest&&e.target.closest('a[href*="/m/add.php?id="]'); if(el){ try{ if(window.upwEvent) upwEvent('AddToCart',{}); }catch(_){ } } });
-  document.addEventListener('submit',function(e){ if(e.target&&e.target.id==='buyForm'){ try{ if(window.upwEvent) upwEvent('AddToCart',{}); }catch(_){ } } });
+  /* AddToCart is sent by the bag drawer once the add has succeeded (above), or by the next page after a plain add
+     (track_pending_events_script() below), never on the click itself. */
 })();
 </script>
+<?php /* events a redirect left for this page: an add to the bag without the drawer, a new account (inc/track_php.php) */
+if (function_exists('track_pending_events_script')) echo track_pending_events_script(); ?>
 <?php /* Click a picture to see it large (owner, 1 December 2026): any product photo, the pack picture, an ingredient
    photo, and the Supplement Facts panel open in an enlarged view. A picture that is already a link or a button keeps
    doing what it did. Closes with the X, a click outside, or Esc. */ ?>

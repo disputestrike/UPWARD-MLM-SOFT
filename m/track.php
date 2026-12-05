@@ -26,9 +26,9 @@ $raw  = file_get_contents('php://input');
 $data = json_decode((string)$raw, true);
 if (!is_array($data)) $data = [];
 
-$name = isset($data['name']) ? (string)$data['name'] : '';
-$allowed = ['PageView','ViewContent','AddToCart','BeginCheckout','Purchase','Lead','QuizStart','QuizComplete','Search'];
-if (!in_array($name, $allowed, true)) {
+/* The site's events (track_allowed_events() in inc/track_php.php); the old name BeginCheckout is read as InitiateCheckout. */
+$name = track_event_name(isset($data['name']) ? (string)$data['name'] : '');
+if ($name === '') {
   echo json_encode(['ok'=>false, 'event_id'=>null]);
   exit;
 }
@@ -45,11 +45,15 @@ $email = '';
 $u = current_user();
 if ($u && !empty($u['email'])) $email = $u['email'];
 
-/* Forward to Meta CAPI first (so we can record its status), then persist. */
-$srcUrl = function_exists('app_url') ? app_url().'/m/'.basename((string)(parse_url((string)($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_PATH) ?: '')) : '';
-$capi = capi_forward($name, $event_id, $email, $value, $currency, $srcUrl);
-
 $l = events_db();
+/* The same event twice (a refreshed thank-you page sends Purchase-<order> again): counted once, sent to Meta once. */
+if ($l && track_seen($l, $event_id, 'web')) { echo json_encode(['ok'=>true, 'event_id'=>$event_id, 'dup'=>true]); exit; }
+
+/* Forward to Meta CAPI first (so we can record its status), then persist. When the server already sent this event
+   itself (the thank-you page sends Purchase on its own), Meta has it: the browser's copy is only logged. */
+$srcUrl = function_exists('app_url') ? app_url().'/m/'.basename((string)(parse_url((string)($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_PATH) ?: '')) : '';
+$capi = ($l && track_seen($l, $event_id, 'server')) ? 'skip:server' : capi_forward($name, $event_id, $email, $value, $currency, $srcUrl, $props);
+
 if ($l) {
   track_insert($l, $name, $event_id, $email, $product_id, $value, $currency, $props, 'web', $capi);
 }

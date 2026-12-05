@@ -615,6 +615,85 @@ $ppRow = smartship_subscription($db, $ppSid) ?: [];
 gap_check('(d) the run after that counts the renewal as paid, without posting to PayPal again, and moves to the next delivery', ($counted['code'] ?? '') === 'renewed' && ($counted['order_ref'] ?? '') === $pendingRef && count($ppPosts('/v2/checkout/orders')) === 1
     && strtotime((string)($ppRow['next_run_at'] ?? '')) > strtotime($timeoutAt.' +20 days') && (int)($ppRow['failure_count'] ?? -1) === 0, json_encode($counted).' '.($ppRow['next_run_at'] ?? ''));
 
+/* ---- the admin pages, for (d2) and (g): a child PHP process with a named admin operator, PayPal answered by the stand-in ---- */
+$ppOperators = (string)json_encode([['id'=>'OP-GAPPP-ADMIN', 'email'=>'op-gappp-admin@example.test', 'password_hash'=>password_hash('gappp-operator', PASSWORD_BCRYPT, ['cost'=>4]), 'role'=>'admin']], JSON_UNESCAPED_SLASHES);
+$ppCsrf = 'close-gap-paypal-admin-csrf';
+$ppAdmin = static function (string $page, array $post = [], array $get = []) use ($ppOperators, $ppCsrf, $stubDir): array {
+    $root = dirname(__DIR__);
+    $payload = base64_encode((string)json_encode(['root'=>$root, 'file'=>$root.'/'.$page, 'script'=>'/'.$page, 'post'=>$post, 'get'=>$get, 'method'=>$post ? 'POST' : 'GET',
+        'session'=>['m_admin'=>1, 'm_admin_last_seen'=>time(), 'm_admin_authenticated_at'=>time(), 'm_admin_operator_id'=>'OP-GAPPP-ADMIN', 'm_admin_role'=>'admin',
+            'm_admin_email'=>'op-gappp-admin@example.test', 'm_admin_session_version'=>1, 'm_csrf'=>$ppCsrf]]));
+    $code = <<<'PHP'
+$s = json_decode(base64_decode($argv[1]), true);
+$_SERVER['REQUEST_METHOD'] = $s['method']; $_SERVER['SCRIPT_NAME'] = $s['script']; $_SERVER['PHP_SELF'] = $s['script']; $_SERVER['REQUEST_URI'] = $s['script'];
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'upward.test';
+$_GET = $s['get']; $_POST = $s['post'];
+require $s['root'].'/tests/fixtures/checkout_gateway_stub.php';
+require $s['root'].'/m/inc/lib.php';
+foreach ($s['session'] as $key => $value) $_SESSION[$key] = $value;
+chdir(dirname($s['file']));
+require $s['file'];
+PHP;
+    $env = array_merge(getenv(), ['APP_ENV'=>'test', 'ADMIN_OPERATORS_JSON'=>$ppOperators, 'CHECKOUT_STUB_DIR'=>$stubDir]);
+    $errorFile = (string)tempnam(sys_get_temp_dir(), 'gappp');
+    $process = proc_open([PHP_BINARY, '-d', 'error_reporting=E_ALL', '-d', 'log_errors=1', '-d', 'html_errors=0', '-r', $code, '--', $payload], [0=>['pipe', 'r'], 1=>['pipe', 'w'], 2=>['file', $errorFile, 'w']], $pipes, $root, $env);
+    if (!is_resource($process)) return ['', 'could not start php'];
+    fclose($pipes[0]);
+    $output = (string)stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    proc_close($process);
+    $errors = (string)file_get_contents($errorFile);
+    @unlink($errorFile);
+    return [$output, $errors];
+};
+
+/* ---- (d2) no answer, and the checkout expires before any capture arrives: never charged again, flagged for a person ---- */
+/* payment_release_expired_intents() fails an expired PayPal renewal (failed, intent_expired) without asking PayPal, and a
+   renewal whose create call got no answer may have been charged: the next run must not charge the saved PayPal again */
+$ppRow = smartship_subscription($db, $ppSid) ?: [];
+$expireAt = substr((string)($ppRow['next_run_at'] ?? ''), 0, 10);
+$pp['order'] = 'timeout'; $pp['calls'] = [];
+$unanswered = smartship_run_one($db, $ppSid, $expireAt.' 08:00:00');
+$unansweredRef = (string)($unanswered['order_ref'] ?? '');
+gap_sql($db, 'UPDATE m_payment_intents SET expires_at=NOW()-INTERVAL 1 MINUTE WHERE order_ref='.gap_q($db, $unansweredRef));
+payment_release_expired_intents(200);
+$expiredIntent = $ppIntent($unansweredRef);
+$pp['order'] = 'completed';
+$afterExpiry = smartship_run_one($db, $ppSid, date('Y-m-d', strtotime($expireAt.' +1 day')).' 09:00:00');
+$againAfter = smartship_run_one($db, $ppSid, date('Y-m-d', strtotime($expireAt.' +2 days')).' 09:00:00');
+gap_check('(d2) PayPal never answered and the renewal expired (failed, intent_expired): the next runs charge the saved PayPal nothing', $unansweredRef !== '' && ($unanswered['code'] ?? '') === 'pending_confirmation'
+    && ($expiredIntent['status'] ?? '') === 'failed' && ($expiredIntent['failure_code'] ?? '') === 'intent_expired'
+    && ($afterExpiry['code'] ?? '') === 'pending_confirmation' && ($afterExpiry['order_ref'] ?? '') === $unansweredRef && ($againAfter['code'] ?? '') === 'pending_confirmation'
+    && count($ppPosts('/v2/checkout/orders')) === 1, json_encode([$unanswered, $expiredIntent, $afterExpiry, $againAfter]));
+$flaggedIntent = $ppIntent($unansweredRef);
+$flagRun = $db->query('SELECT outcome,order_ref,error FROM m_smartship_runs WHERE id='.(int)($afterExpiry['run_id'] ?? 0))->fetch_assoc() ?: [];
+gap_check('(d2) it waits for a person: the payment moves to Payments to review (renewal_result_unknown) and the run is marked manual_review', !empty($afterExpiry['needs_review'])
+    && ($flaggedIntent['status'] ?? '') === 'manual_review' && ($flaggedIntent['failure_code'] ?? '') === 'renewal_result_unknown' && ($flagRun['outcome'] ?? '') === 'manual_review'
+    && ($flagRun['order_ref'] ?? '') === $unansweredRef && smartship_needs_review_ref($db, $ppSid) === $unansweredRef, json_encode([$flaggedIntent, $flagRun]));
+[$ssQueue, $ssQueueErr] = $ppAdmin('m/admin/subscriptions.php', [], ['f' => 'failed']);
+$ssQueueRow = gap_between($ssQueue, $users['ppus']['email'], '</tr>');
+[$reviewPage, $reviewPageErr] = $ppAdmin('m/admin/payment-review.php');
+gap_check('(d2) Admin > Smartship lists it in the failed queue with "payment needs review" and a link to Payments to review, which explains it', $ssQueueRow !== '' && str_contains($ssQueueRow, 'payment needs review')
+    && str_contains($ssQueueRow, $unansweredRef) && str_contains($ssQueueRow, 'href="/m/admin/payment-review.php"')
+    && str_contains($reviewPage, (string)($flaggedIntent['intent_ref'] ?? 'none')) && str_contains($reviewPage, 'A Smartship renewal sent to PayPal got no answer'), substr(trim(strip_tags($ssQueueErr.' '.$reviewPageErr.' '.$ssQueueRow)), 0, 300));
+$lateOrderId2 = 'VR'.strtoupper(bin2hex(random_bytes(7)));
+$lateEvent2 = ['id'=>'WH-GAPPP-'.strtoupper(bin2hex(random_bytes(6))), 'event_type'=>'PAYMENT.CAPTURE.COMPLETED', 'resource_type'=>'capture', 'create_time'=>gmdate('Y-m-d\TH:i:s\Z'),
+    'resource'=>['id'=>'CAP'.strtoupper(bin2hex(random_bytes(7))), 'status'=>'COMPLETED', 'amount'=>['currency_code'=>'USD', 'value'=>number_format((float)($flaggedIntent['expected_amount'] ?? 0), 2, '.', '')], 'final_capture'=>true,
+        'custom_id'=>(string)($flaggedIntent['intent_ref'] ?? ''), 'payee'=>['email_address'=>'merchant@example.test', 'merchant_id'=>'MERCHANT-TEST'], 'supplementary_data'=>['related_ids'=>['order_id'=>$lateOrderId2]]]];
+$lateHook2 = $ppWebhook($lateEvent2, 'stub-valid-signature');
+gap_check('(d2) a capture that arrives after that lands in manual review: no order is settled and nothing is charged', $lateHook2['status'] === 202 && ($lateHook2['json']['action'] ?? '') === 'manual_review'
+    && ($ppIntent($unansweredRef)['status'] ?? '') === 'manual_review' && (string)gap_scalar($db, 'SELECT payment_status FROM m_orders WHERE ref='.gap_q($db, $unansweredRef)) !== 'captured'
+    && (int)gap_scalar($db, "SELECT COUNT(*) FROM m_payment_events WHERE provider='paypal' AND event_id=".gap_q($db, $lateEvent2['id'])." AND outcome='manual_review'") === 1, $lateHook2['status'].' '.$lateHook2['body']);
+/* the person checks PayPal and closes it: only then does the Smartship renew again */
+[$closedPage] = $ppAdmin('m/admin/payment-review.php', ['csrf'=>$ppCsrf, 'intent_id'=>(string)gap_scalar($db, 'SELECT id FROM m_payment_intents WHERE order_ref='.gap_q($db, $unansweredRef)), 'reason'=>'Checked PayPal: refunded the late capture, renewal can run again']);
+$pp['calls'] = [];
+$afterClose = smartship_run_one($db, $ppSid, date('Y-m-d', strtotime($expireAt.' +3 days')).' 09:00:00');
+[$ssAfter] = $ppAdmin('m/admin/subscriptions.php', [], ['f' => 'failed']);
+gap_check('(d2) once a person closes it in Payments to review, the next run charges the saved PayPal once and the flag is gone', str_contains($closedPage, 'Closed '.(string)($flaggedIntent['intent_ref'] ?? 'none'))
+    && ($ppIntent($unansweredRef)['status'] ?? '') === 'review_closed' && ($afterClose['code'] ?? '') === 'renewed' && count($ppPosts('/v2/checkout/orders')) === 1
+    && smartship_needs_review_ref($db, $ppSid) === '' && !str_contains(gap_between($ssAfter, $users['ppus']['email'], '</tr>'), 'payment needs review')
+    && (string)gap_scalar($db, "SELECT outcome FROM m_smartship_runs WHERE subscription_id={$ppSid} AND order_ref=".gap_q($db, $unansweredRef)." ORDER BY id ASC LIMIT 1") === 'failed', json_encode($afterClose));
+
 /* ---- (f) the vault webhooks ---- */
 $tokenEvent = static fn(string $type, array $resource): array => ['id'=>'WH-GAPPP-'.strtoupper(bin2hex(random_bytes(6))), 'event_type'=>$type, 'resource_type'=>'payment_token', 'create_time'=>gmdate('Y-m-d\TH:i:s\Z'), 'resource'=>$resource];
 $vaultStatus = static fn(): string => (string)gap_scalar($db, "SELECT GROUP_CONCAT(status ORDER BY id) FROM m_payment_authorizations WHERE provider='paypal' AND email=".gap_q($db, $users['ppus']['email']));
@@ -656,37 +735,7 @@ gap_check('(a) when PayPal saves nothing, the order is paid one-time, no Smartsh
     && str_contains($notStartedMail, 'We could not save your PayPal for Smartship, so this order was one-time. You can start Smartship again from your account.'), $againCreated['body'].' '.$againCaptured['body'].' '.substr(strip_tags($notStartedMail), 0, 200));
 @unlink($stubDir.'/paypal-vault-not-saved');
 
-/* ---- (g) the admin pages: a child PHP process with a named admin operator, PayPal answered by the stand-in ---- */
-$ppOperators = (string)json_encode([['id'=>'OP-GAPPP-ADMIN', 'email'=>'op-gappp-admin@example.test', 'password_hash'=>password_hash('gappp-operator', PASSWORD_BCRYPT, ['cost'=>4]), 'role'=>'admin']], JSON_UNESCAPED_SLASHES);
-$ppCsrf = 'close-gap-paypal-admin-csrf';
-$ppAdmin = static function (string $page, array $post = []) use ($ppOperators, $ppCsrf, $stubDir): array {
-    $root = dirname(__DIR__);
-    $payload = base64_encode((string)json_encode(['root'=>$root, 'file'=>$root.'/'.$page, 'script'=>'/'.$page, 'post'=>$post, 'method'=>$post ? 'POST' : 'GET',
-        'session'=>['m_admin'=>1, 'm_admin_last_seen'=>time(), 'm_admin_authenticated_at'=>time(), 'm_admin_operator_id'=>'OP-GAPPP-ADMIN', 'm_admin_role'=>'admin',
-            'm_admin_email'=>'op-gappp-admin@example.test', 'm_admin_session_version'=>1, 'm_csrf'=>$ppCsrf]]));
-    $code = <<<'PHP'
-$s = json_decode(base64_decode($argv[1]), true);
-$_SERVER['REQUEST_METHOD'] = $s['method']; $_SERVER['SCRIPT_NAME'] = $s['script']; $_SERVER['PHP_SELF'] = $s['script']; $_SERVER['REQUEST_URI'] = $s['script'];
-$_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'upward.test';
-$_GET = []; $_POST = $s['post'];
-require $s['root'].'/tests/fixtures/checkout_gateway_stub.php';
-require $s['root'].'/m/inc/lib.php';
-foreach ($s['session'] as $key => $value) $_SESSION[$key] = $value;
-chdir(dirname($s['file']));
-require $s['file'];
-PHP;
-    $env = array_merge(getenv(), ['APP_ENV'=>'test', 'ADMIN_OPERATORS_JSON'=>$ppOperators, 'CHECKOUT_STUB_DIR'=>$stubDir]);
-    $errorFile = (string)tempnam(sys_get_temp_dir(), 'gappp');
-    $process = proc_open([PHP_BINARY, '-d', 'error_reporting=E_ALL', '-d', 'log_errors=1', '-d', 'html_errors=0', '-r', $code, '--', $payload], [0=>['pipe', 'r'], 1=>['pipe', 'w'], 2=>['file', $errorFile, 'w']], $pipes, $root, $env);
-    if (!is_resource($process)) return ['', 'could not start php'];
-    fclose($pipes[0]);
-    $output = (string)stream_get_contents($pipes[1]);
-    fclose($pipes[1]);
-    proc_close($process);
-    $errors = (string)file_get_contents($errorFile);
-    @unlink($errorFile);
-    return [$output, $errors];
-};
+/* ---- (g) the admin pages (the $ppAdmin helper is defined above, before (d2)) ---- */
 gap_setting($db, 'payments.paypal_vault_verified', null);
 [$settingsBefore, $settingsErr] = $ppAdmin('m/admin/payment-settings.php');
 gap_check('(g) Admin > Payment settings: not checked yet, the United States one-time only, and the check button', str_contains($settingsBefore, '<span class="apill warn">not checked</span> The United States is offered one-time purchase only until this check passes.')

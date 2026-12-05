@@ -48,7 +48,8 @@ if (!in_array($filter, ['active', 'paused', 'cancelled', 'failed', 'all'], true)
 $subs = [];
 if ($db) {
   if ($filter === 'failed') {
-    $sql = "SELECT s.* FROM m_subscriptions s WHERE (s.failure_count>0 OR EXISTS (SELECT 1 FROM m_smartship_runs r WHERE r.subscription_id=s.id AND r.outcome IN ('failed','paused') AND r.created_at>DATE_SUB(NOW(),INTERVAL 30 DAY))) AND {$scopeS} ORDER BY s.failure_count DESC,s.next_run_at ASC LIMIT 300";
+    /* a renewal whose payment waits for a person (smartship_needs_review_sql) is in this queue until it is settled */
+    $sql = "SELECT s.* FROM m_subscriptions s WHERE (s.failure_count>0 OR ".smartship_needs_review_sql('s.id')." OR EXISTS (SELECT 1 FROM m_smartship_runs r WHERE r.subscription_id=s.id AND r.outcome IN ('failed','paused') AND r.created_at>DATE_SUB(NOW(),INTERVAL 30 DAY))) AND {$scopeS} ORDER BY s.failure_count DESC,s.next_run_at ASC LIMIT 300";
     $res = $db->query($sql);
   } elseif ($filter === 'all') {
     $res = $db->query("SELECT * FROM m_subscriptions WHERE {$scope} ORDER BY id DESC LIMIT 300");
@@ -66,7 +67,7 @@ $counts = ['all'=>0,'active'=>0,'paused'=>0,'cancelled'=>0,'failed'=>0];
 if ($db) {
   $res = $db->query('SELECT status,COUNT(*) c FROM m_subscriptions WHERE '.$scope.' GROUP BY status');
   if ($res) while ($row = $res->fetch_assoc()) { $counts[smartship_clean_status((string)$row['status'])] = (int)$row['c']; $counts['all'] += (int)$row['c']; }
-  $res = $db->query("SELECT COUNT(*) c FROM m_subscriptions WHERE failure_count>0 AND {$scope}");
+  $res = $db->query("SELECT COUNT(*) c FROM m_subscriptions s WHERE (s.failure_count>0 OR ".smartship_needs_review_sql('s.id').") AND {$scopeS}");
   if ($res && ($row = $res->fetch_assoc())) $counts['failed'] = (int)$row['c'];
 }
 $csrf = csrf_token();
@@ -94,6 +95,9 @@ admin_pagehead('Smartship', ($counts['active'] ?? 0).' active automatic reorder 
       $status = smartship_clean_status((string)$s['status']);
       $items = $db ? smartship_items($db, $s) : [];
       $runs = [];
+      /* an earlier renewal whose payment only a person can settle (a PayPal renewal that got no answer, or a payment parked
+         in Payments to review): it is never charged again until that is done */
+      $reviewRef = $db ? smartship_needs_review_ref($db, $sid) : '';
       if ($db) {
         $stmt = $db->prepare('SELECT * FROM m_smartship_runs WHERE subscription_id=? ORDER BY id DESC LIMIT 3');
         $stmt->bind_param('i', $sid); $stmt->execute(); $rr = $stmt->get_result();
@@ -109,7 +113,7 @@ admin_pagehead('Smartship', ($counts['active'] ?? 0).' active automatic reorder 
         </td>
         <td><?= esc($s['payment_method'] === 'bank_transfer' ? 'Bank transfer' : ($s['payment_method'] === 'paypal' ? 'PayPal saved payments' : 'Paystack')) ?><br><span class="adm-muted"><?= esc($s['country_code'].' '.$s['currency']) ?></span></td>
         <td><?= esc($s['next_run_at'] ?: $s['next_ship'] ?: '—') ?></td>
-        <td><?= a_pill($status) ?><?php if ($s['paused_reason']): ?><br><span class="adm-muted"><?= esc($s['paused_reason']) ?></span><?php endif; ?></td>
+        <td><?= a_pill($status) ?><?php if ($s['paused_reason']): ?><br><span class="adm-muted"><?= esc($s['paused_reason']) ?></span><?php endif; ?><?php if ($reviewRef !== ''): ?><br><span class="apill warn">payment needs review</span><br><span class="adm-muted">Renewal <?= esc($reviewRef) ?> got no confirmed result and is not charged again. Check it with the provider, then close it in <a href="/m/admin/payment-review.php">Payments to review</a>.</span><?php endif; ?></td>
         <td><?= (int)$s['failure_count'] ?></td>
         <td>
           <?php if (!$runs): ?><span class="adm-muted">No runs</span><?php else: foreach ($runs as $run): ?>

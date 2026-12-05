@@ -68,6 +68,8 @@ $explain = [
     'provider_capture_reused' => 'The provider transaction was already used for another order.',
     'provider_event_conflict' => 'The provider reported something that contradicts what was recorded.',
     'unexpected_capture_state' => 'The checkout was in a state that cannot be settled automatically.',
+    /* smartship_pending_flag_review() in inc/smartship.php */
+    'renewal_result_unknown' => 'A Smartship renewal sent to PayPal got no answer, and no payment was confirmed before it expired. It is not charged again until you close it. Check the customer\'s PayPal payments: if they were charged, refund it in PayPal. Closing it lets the Smartship renew on its next run.',
 ];
 
 admin_head('Payments to review', 'payment-review');

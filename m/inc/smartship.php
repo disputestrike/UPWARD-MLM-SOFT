@@ -759,8 +759,12 @@ function smartship_start_from_order(mysqli $db, string $orderRef): ?int
 
 /* The outcome of an earlier renewal whose payment result was not known at the time, for every provider: 'paid' once the
    order is captured (the Paystack webhook, or PayPal's capture webhook, which finds a timed-out PayPal renewal by its
-   custom_id: paypal_vault_claim_capture), 'failed' once the intent failed or expired, else 'pending' (still waiting, or
-   parked for a person, so it is never charged again). */
+   custom_id: paypal_vault_claim_capture), 'failed' once the intent failed or a person closed it in Payments to review,
+   else 'pending' (still waiting, or parked for a person, so it is never charged again).
+   A PayPal renewal that expired is not a failure: payment_release_expired_intents() fails it after 12 hours without
+   asking PayPal, and a renewal whose create call got no answer may have been charged. It stays 'pending' and waits for a
+   person (smartship_pending_flag_review() puts it in Payments to review; Admin > Smartship flags it); a late
+   PAYMENT.CAPTURE.COMPLETED lands in manual review. */
 function smartship_pending_outcome(mysqli $db, string $orderRef): string
 {
     if ($orderRef === '') return 'failed';
@@ -768,11 +772,60 @@ function smartship_pending_outcome(mysqli $db, string $orderRef): string
     $st->bind_param('s', $orderRef); $st->execute();
     $order = $st->get_result()->fetch_assoc();
     if ($order && in_array((string)$order['payment_status'], ['captured', 'partially_refunded'], true)) return 'paid';
-    $st = $db->prepare('SELECT status FROM m_payment_intents WHERE order_ref=? LIMIT 1');
+    $st = $db->prepare('SELECT status,provider,failure_code FROM m_payment_intents WHERE order_ref=? LIMIT 1');
     $st->bind_param('s', $orderRef); $st->execute();
     $intent = $st->get_result()->fetch_assoc();
-    if (!$intent || in_array((string)$intent['status'], ['failed', 'review_closed'], true)) return 'failed';
+    if (!$intent) return 'failed';
+    if (smartship_intent_unanswered($intent)) return 'pending';
+    if (in_array((string)$intent['status'], ['failed', 'review_closed'], true)) return 'failed';
     return 'pending';
+}
+
+/* A PayPal renewal payment that expired with no answer from PayPal (status failed, failure_code intent_expired): it may
+   have been charged, so only a person may settle it. */
+function smartship_intent_unanswered(array $intent): bool
+{
+    return (string)($intent['provider'] ?? '') === 'paypal' && (string)($intent['status'] ?? '') === 'failed' && (string)($intent['failure_code'] ?? '') === 'intent_expired';
+}
+
+/* An earlier renewal waiting on a payment only a person can settle: a PayPal renewal that expired unanswered is moved to
+   manual review (failure_code renewal_result_unknown), so it is listed in Admin > Payments to review, where finance checks
+   PayPal and closes it; closing it lets the next run charge again. True when the renewal's payment is waiting for a
+   person there (manual_review), for whatever reason it was parked. */
+function smartship_pending_flag_review(mysqli $db, string $orderRef): bool
+{
+    if ($orderRef === '') return false;
+    $flag = $db->prepare("UPDATE m_payment_intents SET status='manual_review',failure_code='renewal_result_unknown'
+        WHERE order_ref=? AND provider='paypal' AND status='failed' AND failure_code='intent_expired'");
+    if ($flag) { $flag->bind_param('s', $orderRef); @$flag->execute(); }
+    $st = $db->prepare("SELECT 1 FROM m_payment_intents WHERE order_ref=? AND status='manual_review' LIMIT 1");
+    if (!$st) return false;
+    $st->bind_param('s', $orderRef);
+    if (!$st->execute()) return false;
+    return (bool)$st->get_result()->fetch_row();
+}
+
+/* SQL for "this Smartship has a renewal waiting for a person": an earlier renewal still pending whose payment is in manual
+   review, or a PayPal renewal that expired unanswered and has not been moved there yet. $subscriptionIdColumn is a column
+   name chosen by the code, never input. */
+function smartship_needs_review_sql(string $subscriptionIdColumn): string
+{
+    return "EXISTS (SELECT 1 FROM m_smartship_runs review_r JOIN m_payment_intents review_i ON review_i.order_ref=review_r.order_ref
+        WHERE review_r.subscription_id={$subscriptionIdColumn} AND review_r.outcome='pending' AND review_r.order_ref<>''
+          AND (review_i.status='manual_review' OR (review_i.provider='paypal' AND review_i.status='failed' AND review_i.failure_code='intent_expired')))";
+}
+
+/* The order ref of this Smartship's renewal that waits for a person, or ''. */
+function smartship_needs_review_ref(mysqli $db, int $subscriptionId): string
+{
+    $st = $db->prepare("SELECT review_r.order_ref FROM m_smartship_runs review_r JOIN m_payment_intents review_i ON review_i.order_ref=review_r.order_ref
+        WHERE review_r.subscription_id=? AND review_r.outcome='pending' AND review_r.order_ref<>''
+          AND (review_i.status='manual_review' OR (review_i.provider='paypal' AND review_i.status='failed' AND review_i.failure_code='intent_expired'))
+        ORDER BY review_r.id DESC LIMIT 1");
+    if (!$st) return '';
+    $st->bind_param('i', $subscriptionId);
+    if (!$st->execute()) return '';
+    return (string)(($st->get_result()->fetch_row() ?: [''])[0] ?? '');
 }
 
 /* The scheduled date a renewal belongs to, before any retry moved it (no drift after a retry). */
@@ -852,11 +905,16 @@ function smartship_run_one(mysqli $db, int $subscriptionId, ?string $now = null)
             return ['ok' => true, 'code' => 'renewed', 'order_ref' => (string)$pending['order_ref'], 'run_id' => (int)$pending['id'], 'next_run_at' => $nextRun];
         }
         if ($outcome === 'pending') {
+            /* waiting for a person (Payments to review), not for PayPal or Paystack: the run says so, and Admin > Smartship
+               flags the Smartship (smartship_needs_review_sql) until the payment is settled or closed there */
+            $review = smartship_pending_flag_review($db, (string)$pending['order_ref']);
             $later = date('Y-m-d H:i:s', strtotime($nowSql.' +1 day'));
             $st = $db->prepare('UPDATE m_subscriptions SET next_run_at=?,updated_at=NOW() WHERE id=?');
             $st->bind_param('si', $later, $subscriptionId); $st->execute();
-            smartship_run_mark($db, $runId, 'waiting', (string)$pending['order_ref'], 'earlier renewal payment not yet confirmed');
-            return ['ok' => true, 'code' => 'pending_confirmation', 'order_ref' => (string)$pending['order_ref'], 'run_id' => $runId];
+            smartship_run_mark($db, $runId, $review ? 'manual_review' : 'waiting', (string)$pending['order_ref'], $review
+                ? 'earlier renewal payment needs review: check it with the provider, then close it in Payments to review'
+                : 'earlier renewal payment not yet confirmed');
+            return ['ok' => true, 'code' => 'pending_confirmation', 'order_ref' => (string)$pending['order_ref'], 'run_id' => $runId, 'needs_review' => $review];
         }
         smartship_run_mark($db, (int)$pending['id'], 'failed', (string)$pending['order_ref'], 'payment did not complete');
     }

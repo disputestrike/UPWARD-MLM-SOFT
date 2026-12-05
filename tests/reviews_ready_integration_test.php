@@ -446,6 +446,17 @@ $withdrawnTwice = $suppressRow($bw);
 suppress_email($bw, 'bounced', 'resend_webhook');
 rv_check('(b) a later withdrawal still updates an earlier one, and a bounce still replaces a withdrawal', $withdrawnTwice === ['reason' => 'withdrawn', 'source' => 'checkout'] && $suppressRow($bw) === ['reason' => 'bounced', 'source' => 'resend_webhook'],
     json_encode([$withdrawnTwice, $suppressRow($bw)]));
+/* ticking "Email me offers" at checkout and unticking it before paying (save-bag.php grants, then takes it back as
+   'checkout_untick') is the same "no" as never ticking it: the country rule treats both alike */
+$bu = $order('bu', [[RV_CARDIO, 30]]); consent_record($bu['email'], true, 'checkout_email'); consent_record($bu['email'], false, 'checkout_untick'); consent_record($bu['email'], false, 'checkout'); $at($bu, 21);
+$bu2 = $order('bu2', [[RV_CARDIO, 30]]); consent_record($bu2['email'], true, 'checkout_email'); consent_record($bu2['email'], false, 'checkout_untick'); $at($bu2, 21);
+$bn = $order('bn', [[RV_CARDIO, 30]]); consent_record($bn['email'], false, 'checkout'); $at($bn, 21);
+$scan();
+rv_check('(b) a buyer who ticked and then unticked the checkout box gets the request just like one who never ticked it', review_request_open($bu['email']) && review_request_open($bu2['email']) && review_request_open($bn['email'])
+    && mail_marketing_allowed($bu['email'], 'review_request', 'review_request', 'v1') && $queued($bu) === 1 && $queued($bu2) === 1 && $queued($bn) === 1,
+    json_encode([$suppressRow($bu['email']), $suppressRow($bu2['email']), $queued($bu), $queued($bu2), $queued($bn)]));
+consent_record($bu['email'], false, 'unsubscribe_link');
+rv_check('(b) and unsubscribing afterwards still stops it', !review_request_open($bu['email']) && !mail_marketing_allowed($bu['email'], 'review_request', 'review_request', 'v1'));
 rv_env('REVIEW_REQUEST_COUNTRIES', '');
 
 /* (c) the short bottles at 10 days; (d) refunded or already reviewed; (e) shipped without a delivery date; (g) old */

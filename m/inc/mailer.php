@@ -623,7 +623,8 @@ function tpl_review_request($name, array $items, $ref){
 /* Buyers who did not tick the checkout box may still get a review request where the owner allows it: the email has a
    paid order shipped to a country in REVIEW_REQUEST_COUNTRIES, and has never unsubscribed, opted out in the account,
    bounced or complained. Not ticking the box at checkout (a 'withdrawn' event and suppression from 'checkout') is the
-   only "no" this sets aside. Blank countries: nobody without opt-in. */
+   only "no" this sets aside, with its other form: ticking the box and unticking it again before paying (save-bag.php
+   takes its own grant back as 'checkout_untick'). Blank countries: nobody without opt-in. */
 function review_request_countries(){
   $out = [];
   foreach (preg_split('/[\s,;]+/', strtoupper(function_exists('ops_value') ? ops_value('REVIEW_REQUEST_COUNTRIES') : ''), -1, PREG_SPLIT_NO_EMPTY) as $code) if (preg_match('/^[A-Z]{2}$/', $code)) $out[$code] = $code;
@@ -645,8 +646,8 @@ function review_request_open($email){
   mysqli_stmt_bind_param($suppressed, 's', $email);
   if (!mysqli_stmt_execute($suppressed)) return false;
   $row = mysqli_fetch_assoc(mysqli_stmt_get_result($suppressed));
-  if ($row && !((string)$row['reason'] === 'withdrawn' && (string)$row['source'] === 'checkout')) return false;
-  $withdrawn = mysqli_prepare($l, "SELECT 1 FROM m_marketing_consent_events WHERE email=? AND channel='email' AND action='withdrawn' AND source<>'checkout' LIMIT 1");
+  if ($row && !((string)$row['reason'] === 'withdrawn' && in_array((string)$row['source'], ['checkout', 'checkout_untick'], true))) return false;
+  $withdrawn = mysqli_prepare($l, "SELECT 1 FROM m_marketing_consent_events WHERE email=? AND channel='email' AND action='withdrawn' AND source NOT IN ('checkout','checkout_untick') LIMIT 1");
   if (!$withdrawn) return false;
   mysqli_stmt_bind_param($withdrawn, 's', $email);
   if (!mysqli_stmt_execute($withdrawn)) return false;

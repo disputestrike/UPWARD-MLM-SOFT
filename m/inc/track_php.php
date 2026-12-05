@@ -325,16 +325,24 @@ function track_insert($l, $name, $event_id, $email, $product_id, $value, $curren
 }
 
 /* The visit an event belongs to: a random id kept in the session (never a cookie of its own), renewed after 30 minutes
-   without an event, the way Google Analytics counts a session. '' without a session. Called only for an event the
-   visitor consented to. */
+   without an event, the way Google Analytics counts a session. Called only for an event the visitor consented to.
+   The session is written only for a new visit or when the last mark is over 5 minutes old, so most beacons leave it
+   byte-identical (lazy_write then only touches the timestamp) and cannot overwrite a checkout or bag change made by
+   another request at the same moment (the session handler takes no lock). Once a request has closed its session
+   (m/track.php does, before the Meta call), the id worked out earlier in that request is returned; '' if there was none. */
 function track_visit_id(): string {
-  if (session_status() !== PHP_SESSION_ACTIVE) return '';
+  static $last = '';
+  if (session_status() !== PHP_SESSION_ACTIVE) return $last;
   $now = time();
   $v = $_SESSION['upw_visit'] ?? null;
-  if (!is_array($v) || !preg_match('/^[a-f0-9]{32}$/', (string)($v['id'] ?? '')) || $now - (int)($v['at'] ?? 0) > 1800) $v = ['id' => bin2hex(random_bytes(16))];
-  $v['at'] = $now;
-  $_SESSION['upw_visit'] = $v;
-  return (string)$v['id'];
+  if (!is_array($v) || !preg_match('/^[a-f0-9]{32}$/', (string)($v['id'] ?? '')) || $now - (int)($v['at'] ?? 0) > 1800) {
+    $v = ['id' => bin2hex(random_bytes(16)), 'at' => $now];
+    $_SESSION['upw_visit'] = $v;
+  } elseif ($now - (int)($v['at'] ?? 0) > 300) {
+    $v['at'] = $now;
+    $_SESSION['upw_visit'] = $v;
+  }
+  return $last = (string)$v['id'];
 }
 
 /* True if an event with this id+source already exists (server-side de-dup guard,

@@ -44,6 +44,11 @@ $props      = isset($data['props']) && is_array($data['props']) ? $data['props']
 $email = '';
 $u = current_user();
 if ($u && !empty($u['email'])) $email = $u['email'];
+/* Work out the visit, then let go of the session before the database and the Meta call (up to 6 seconds). The session
+   handler takes no lock, so a session held open across that wait would be written back late and could undo a checkout
+   or a bag change another request made meanwhile. $_SESSION stays readable after this. */
+track_visit_id();
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
 
 $l = events_db();
 /* The same event twice (a refreshed thank-you page sends Purchase-<order> again): counted once, sent to Meta once. */

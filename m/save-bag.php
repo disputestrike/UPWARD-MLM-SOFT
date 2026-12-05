@@ -4,7 +4,7 @@
    for it (snapshot_cart_if_known() in inc/mailer.php), so the abandoned-bag reminders can bring them back. Without the
    tick nothing is saved. Unticking, or changing the address, takes back what this page saved in this visit: that bag
    gets no reminders, and a consent this page recorded is withdrawn. It takes the visitor's own session token, like the
-   email sign-up, and one network address may call it 30 times an hour. */
+   email sign-up, and one network address may save 30 times an hour (an untick is never refused). */
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 @ini_set('display_errors', '0');
@@ -22,7 +22,6 @@ if (!csrf_ok((string)($_POST['csrf'] ?? ''))) $reply(403, ['ok' => false, 'error
 $email = email_normalize($_POST['email'] ?? '');
 $consent = (string)($_POST['marketing_consent'] ?? '') === '1';
 if ($email === '') $reply(422, ['ok' => false, 'error' => 'Please enter a valid email address.']);
-if (!rate_limit(rate_key('save_bag'), 30, 3600)) $reply(429, ['ok' => false, 'error' => 'Please try again in a little while.']);
 $l = db();
 if (!$l) $reply(503, ['ok' => false]);
 
@@ -41,6 +40,9 @@ if (!$consent) {
   if (($mine['email'] ?? '') === $email) { $takeBack($mine); unset($_SESSION['m_bag_saved']); }
   $reply(200, ['ok' => true, 'saved' => false]);
 }
+/* Only saves are throttled. A withdrawal (above) acts only on what this visit saved and is never refused, so an untick
+   always takes effect even when many shoppers share one network address. */
+if (!rate_limit(rate_key('save_bag'), 30, 3600)) $reply(429, ['ok' => false, 'error' => 'Please try again in a little while.']);
 if (disposable_email($email)) $reply(422, ['ok' => false, 'error' => 'Please use a permanent email address.']);
 if (empty($_SESSION['mcart'])) $reply(200, ['ok' => true, 'saved' => false]);   /* nothing to save, so nothing is recorded */
 /* a corrected address: the one saved before it (a typo, most often) gets nothing */

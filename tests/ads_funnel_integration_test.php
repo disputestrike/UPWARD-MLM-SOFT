@@ -989,6 +989,19 @@ if ($up) {
     af_check('12.3 a corrected address: the mistyped one gets nothing, the corrected one is saved', ($ft4Cart('ft4-typo@example.test')['status'] ?? '') === 'withdrawn' && !consent_ok('ft4-typo@example.test')
         && ($ft4Cart('ft4-fixed@example.test')['status'] ?? '') === 'active' && consent_ok('ft4-fixed@example.test'));
     af_check('12.3 it is rate-limited and needs a POST', strpos($src('m/save-bag.php'), "rate_limit(rate_key('save_bag'), 30, 3600)") !== false && af_http($port, 'GET', '/m/save-bag.php', $cj, null, [], $ip)['status'] === 405);
+    /* an untick is never refused: shoppers behind one network address can use up the saves, and an untick must still work */
+    $rj = ['upw_consent' => 'accepted']; $rip = '198.51.100.47';
+    af_http($port, 'GET', '/m/add.php?id=900302', $rj, null, [], $rip);
+    $rcop = af_http($port, 'GET', '/m/checkout.php', $rj, null, [], $rip);
+    $rc = preg_match('/name="csrf" value="([a-f0-9]+)"/', $rcop['body'], $rcm) ? $rcm[1] : '';
+    $rsave = static function (string $consent) use ($port, &$rj, $rip, $rc): int {
+        return af_http($port, 'POST', '/m/save-bag.php', $rj, ['csrf' => $rc, 'email' => 'ft4-ratecap@example.test', 'marketing_consent' => $consent], [], $rip)['status'];
+    };
+    $rcodes = []; for ($ri = 0; $ri < 31; $ri++) $rcodes[] = $rsave('1');
+    $runtick = $rsave('0');
+    af_check('12.3 once one network address has used up its saves, an untick still takes the bag and the consent back',
+        $rcodes[0] === 200 && end($rcodes) === 429 && $runtick === 200 && ($ft4Cart('ft4-ratecap@example.test')['status'] ?? '') === 'withdrawn' && !consent_ok('ft4-ratecap@example.test'),
+        json_encode([array_count_values($rcodes), $runtick]).' '.$serverErrors());
 
     /* the free guide, the quiz and sign-in save a bag already filled */
     $gj = ['upw_consent' => 'accepted']; $ip = '198.51.100.45';
@@ -1393,6 +1406,19 @@ af_check('13.6 one visit until 30 minutes pass without an event, then a new one'
     && preg_match('/^[a-f0-9]{32}$/', (string)($tr5['FT5-t3']['visit_id'] ?? '')) === 1 && ($tr5['FT5-t3']['visit_id'] ?? '') !== ($tr5['FT5-t1']['visit_id'] ?? ''));
 af_check('13.6 an event the server sends has no visit, and the visit is kept in the session, never in a cookie of its own',
     array_key_exists('FT5-t4', $tr5) && $tr5['FT5-t4']['visit_id'] === null && $tr5['FT5-t4']['utm_source'] === null && strpos($src('m/inc/track_php.php'), "setcookie('upw_visit'") === false && isset($_SESSION['upw_visit']['id']));
+/* 13.6b a beacon leaves the session as it was unless the visit is new or its mark is over 5 minutes old, and m/track.php
+   lets go of the session before the Meta call, so a late write cannot undo a checkout or a bag change (no session lock) */
+$vid5 = (string)($_SESSION['upw_visit']['id'] ?? '');
+$_SESSION['upw_visit']['at'] = time() - 100; $before5 = $_SESSION['upw_visit'];
+$again5 = track_visit_id();
+$same5 = $_SESSION['upw_visit'] === $before5;
+$_SESSION['upw_visit']['at'] = time() - 400; $again5b = track_visit_id(); $moved5 = (int)$_SESSION['upw_visit']['at'] >= time() - 5;
+$trackSrc5 = $src('m/track.php');
+af_check('13.6 a beacon within 5 minutes of the last mark leaves the session untouched; after 5 minutes the mark moves and the visit stays the same',
+    $again5 === $vid5 && $same5 && $again5b === $vid5 && $moved5, json_encode([$vid5, $again5, $again5b, $_SESSION['upw_visit']]));
+af_check('13.6 m/track.php closes the session before the database work and the Meta call, and the visit id is still known after that',
+    ($p1 = strpos($trackSrc5, 'session_write_close()')) !== false && ($p2 = strpos($trackSrc5, 'capi_forward($name')) !== false && $p1 < $p2
+    && strpos($trackSrc5, 'track_visit_id();') !== false && strpos($trackSrc5, 'track_visit_id();') < $p1);
 $_SESSION = [];
 if ($up) {
     $w5 = ['upw_consent' => 'accepted'];

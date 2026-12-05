@@ -292,6 +292,32 @@ $annual1 = smartship_send_annual_reminders($db, ss_d(0, '07:00:00'));
 $annual2 = smartship_send_annual_reminders($db, ss_d(0, '08:00:00'));
 $annualMail = $db->query("SELECT html FROM m_email_queue WHERE flow='account_smartship_annual' AND to_email='smartship-annual@example.test'")->fetch_all(MYSQLI_ASSOC);
 ss_check('the yearly reminder goes once a year, however often the job runs', $annual1 >= 1 && $annual2 === 0 && count($annualMail) === 1 && str_contains((string)($annualMail[0]['html'] ?? ''), 'Smartship page</a>'), $annual1.'/'.$annual2.'/'.count($annualMail));
+/* the anniversary is matched over the last 7 days: 29 February in a year without one, a day the job did not run, the turn
+   of the year; one reminder per anniversary, also when one went out under the earlier key (the year it was sent) */
+$annualSub = static function (string $tag, string $createdAt) use ($db): int {
+    $made = smartship_create($db, ['owner_kind'=>'customer','user_id'=>'SS-ANNUAL-'.strtoupper($tag),'email'=>'smartship-annual-'.$tag.'@example.test','name'=>'Annual Buyer'], [['product_id'=>925001,'qty'=>1]], 'bank_transfer', ss_d(5), ['name'=>'Annual Buyer','country_code'=>'NG']);
+    $id = (int)($made['id'] ?? 0);
+    ss_exec($db, "UPDATE m_subscriptions SET created_at=".ss_q($db, $createdAt)." WHERE id={$id}");
+    return $id;
+};
+$annualKeys = static fn(string $tag): array => array_column($db->query("SELECT dedupe_key FROM m_email_queue WHERE flow='account_smartship_annual' AND to_email=".ss_q($db, 'smartship-annual-'.$tag.'@example.test').' ORDER BY id')->fetch_all(MYSQLI_ASSOC), 'dedupe_key');
+$leapId = $annualSub('leap', '2024-02-29 09:00:00');
+smartship_send_annual_reminders($db, '2027-02-28 07:00:00');
+smartship_send_annual_reminders($db, '2027-03-02 07:00:00');
+ss_check('a Smartship started on 29 February gets its yearly reminder on 28 February in a year without a 29th, once', $annualKeys('leap') === ['smartship-annual:'.$leapId.':2027-02-28'], json_encode($annualKeys('leap')));
+$missedDay = date('Y-m-d', strtotime('today -3 days'));
+$missedId = $annualSub('missed', date('Y-m-d', strtotime($missedDay.' -1 year')).' 10:00:00');
+smartship_send_annual_reminders($db, ss_d(0, '07:00:00'));
+smartship_send_annual_reminders($db, ss_d(2, '07:00:00'));
+ss_check('an anniversary on a day the job did not run is caught up within 7 days, and only once', $annualKeys('missed') === ['smartship-annual:'.$missedId.':'.$missedDay], json_encode($annualKeys('missed')));
+$newYearId = $annualSub('newyear', '2024-12-30 09:00:00');
+smartship_send_annual_reminders($db, '2025-12-30 07:00:00');
+smartship_send_annual_reminders($db, '2026-01-02 07:00:00');
+ss_check('across the turn of the year the anniversary is still reminded once (keyed by its date, not the year the job runs)', $annualKeys('newyear') === ['smartship-annual:'.$newYearId.':2025-12-30'], json_encode($annualKeys('newyear')));
+$legacyId = $annualSub('legacy', '2025-06-10 09:00:00');
+notify_send('smartship-annual-legacy@example.test', 'Annual Buyer', 'account_smartship_annual', 'Your Upward Smartship: a yearly reminder', 'Your Smartship, one year on', ['An earlier reminder.'], null, 'smartship-annual:'.$legacyId.':2026');
+smartship_send_annual_reminders($db, '2026-06-12 07:00:00');
+ss_check('a reminder already sent this year under the earlier key (the year) is not sent again', $annualKeys('legacy') === ['smartship-annual:'.$legacyId.':2026'], json_encode($annualKeys('legacy')));
 ss_exec($db, "UPDATE m_subscriptions SET price=1 WHERE id={$annualId}");
 $annualRow = ss_sub($db, $annualId);
 $annualNext = (float)smartship_build_totals($db, $annualRow)['total'];

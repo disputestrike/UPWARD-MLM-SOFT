@@ -608,29 +608,43 @@ function smartship_queue_cancelled_email(array $subscription): bool
         ['label' => 'Go to my account', 'url' => $base.'/m/account.php'], 'smartship-cancelled:'.(int)($subscription['id'] ?? 0).':'.date('Y-m-d'));
 }
 
-/* Once a year, on the day it started, every active Smartship gets a reminder of what it is and how to cancel it. */
+/* Once a year, on the day it started, every active Smartship gets a reminder of what it is and how to cancel it.
+   Anniversaries of the last 7 days are matched, so a day the job did not run is caught up; one started on 29 February has
+   its anniversary on 28 February in other years. One reminder per anniversary (the dedupe key names its date). */
 function smartship_send_annual_reminders(mysqli $db, ?string $now = null): int
 {
     $today = smartship_date_sql($now);
-    $monthDay = substr($today, 5, 5);
+    $anniversaries = [];   /* the month-day a Smartship started => the date of its anniversary in the last 7 days */
+    for ($back = 6; $back >= 0; $back--) {
+        $day = date('Y-m-d', strtotime($today.' -'.$back.' days'));
+        $anniversaries[substr($day, 5, 5)] = $day;
+        if (substr($day, 5, 5) === '02-28' && !checkdate(2, 29, (int)substr($day, 0, 4))) $anniversaries['02-29'] = $day;
+    }
     $cutoff = date('Y-m-d H:i:s', strtotime($today.' -300 days'));
-    $stmt = $db->prepare("SELECT * FROM m_subscriptions WHERE status='active' AND DATE_FORMAT(created_at,'%m-%d')=? AND created_at<? ORDER BY id LIMIT 500");
+    $monthDays = array_map('strval', array_keys($anniversaries));
+    $marks = implode(',', array_fill(0, count($monthDays), '?'));
+    $stmt = $db->prepare("SELECT * FROM m_subscriptions WHERE status='active' AND DATE_FORMAT(created_at,'%m-%d') IN ({$marks}) AND created_at<? ORDER BY id LIMIT 2000");
     if (!$stmt) return 0;
-    $stmt->bind_param('ss', $monthDay, $cutoff);
+    $params = array_merge($monthDays, [$cutoff]);
+    $stmt->bind_param(str_repeat('s', count($params)), ...$params);
     if (!$stmt->execute()) return 0;
     $base = function_exists('app_url') ? app_url() : '';
     $manage = $base.'/m/subscription.php';
-    $year = substr($today, 0, 4);
     $sent = 0;
     $result = $stmt->get_result();
     while ($subscription = $result->fetch_assoc()) {
+        $anniversary = (string)($anniversaries[substr((string)$subscription['created_at'], 5, 5)] ?? '');
+        if ($anniversary === '') continue;
+        $id = (int)$subscription['id'];
+        /* a reminder sent before this rule was keyed by the year of the day it went, which is the anniversary's year */
+        if (function_exists('mail_dedupe_exists') && mail_dedupe_exists('smartship-annual:'.$id.':'.substr($anniversary, 0, 4))) continue;
         $paragraphs = array_merge(['A yearly note about your Smartship, which is still active.'], smartship_email_facts($db, $subscription), [
             esc(smartship_subscription_terms($db, $subscription)),
             'Cancel any time from your <a href="'.esc($manage).'">Smartship page</a>.',
         ]);
         if (notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_annual',
             'Your Upward Smartship: a yearly reminder', 'Your Smartship, one year on', $paragraphs,
-            ['label' => 'Manage Smartship', 'url' => $manage], 'smartship-annual:'.(int)$subscription['id'].':'.$year)) $sent++;
+            ['label' => 'Manage Smartship', 'url' => $manage], 'smartship-annual:'.$id.':'.$anniversary)) $sent++;
     }
     return $sent;
 }

@@ -475,8 +475,21 @@ if ($git === 'true') {
     exec('git -C '.escapeshellarg(dirname(__DIR__)).' diff --quiet HEAD -- m/index.php', $o0, $diffStatus);
     rv_check('m/index.php has no uncommitted change', $diffStatus === 0);
 } else echo "SKIP - git is not available here; the home page's own file is checked in the commit (git diff origin/main -- m/index.php)\n";
+/* the home page's "What customers say" (recent_reviews() in inc/reviews.php) prints each review's words with no label:
+   customer reviews whose words show, only, never a rating-only review's words or a Brand Partner's review; m/index.php
+   itself is not changed */
+$homeShown = [];
+foreach ([1, 2, 3] as $n) $homeShown[] = $review(RV_CELL, 5, 'GAPRV home words shown '.$n, ['created' => 'NOW()+INTERVAL 30 MINUTE', 'name' => 'Home Buyer '.$n]);
+$homeOut = [$review(RV_CELL, 4, 'GAPRV home hidden words about my medicine', ['text_hidden' => 1, 'created' => 'NOW()+INTERVAL 1 HOUR']),
+    $review(RV_CELL, 5, 'GAPRV home partner words', ['is_partner' => 1, 'created' => 'NOW()+INTERVAL 1 HOUR', 'name' => 'Partner P.']),
+    $review(RV_CELL, 5, '   ', ['created' => 'NOW()+INTERVAL 1 HOUR', 'name' => 'Blank Stars'])];
+$recentBodies = array_column(recent_reviews(3), 'body'); sort($recentBodies);
+rv_check('recent reviews for the home page are the newest customer reviews with words shown: no rating-only words, no Brand Partner review, no blank one', $recentBodies === ['GAPRV home words shown 1', 'GAPRV home words shown 2', 'GAPRV home words shown 3'], json_encode($recentBodies));
 $home = rv_request('GET', $base.'/m/index.php', [], $v);
 rv_check('the home page renders', $home['status'] === 200 && !str_contains($home['body'], 'Fatal error') && !str_contains($home['body'], 'Warning:'), (string)$home['status']);
+rv_check('the home page shows those three customer reviews and never the rating-only words or the Brand Partner\'s words', str_contains($home['body'], 'GAPRV home words shown 1') && str_contains($home['body'], 'GAPRV home words shown 3')
+    && !str_contains($home['body'], 'GAPRV home hidden words') && !str_contains($home['body'], 'GAPRV home partner words'), (string)$home['status']);
+rv_sql($db, 'DELETE FROM m_reviews WHERE id IN ('.implode(',', array_merge($homeShown, $homeOut)).')');
 
 /* ================================================= clean up ================================================= */
 if (is_resource($server)) { proc_terminate($server); proc_close($server); }

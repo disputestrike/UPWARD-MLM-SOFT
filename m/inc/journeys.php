@@ -766,8 +766,9 @@ function email_contact_sunset(string $email): bool
     return (string)(journey_contact($email)['sunset_status'] ?? '') === 'sunset';
 }
 
-/* Subscribers who have had marketing email in the last 180 days but have not opened, clicked, bought or signed up again
-   in that time are asked once a year whether they still want it (200 a day at most). */
+/* Subscribers who signed up 180 or more days ago, have had at least four marketing emails, and have not opened, clicked
+   or bought in 180 days are asked whether they still want marketing email: once, and again a year after they said yes
+   (200 a day at most). */
 function journey_scan_sunset(mysqli $db, array &$log): void
 {
     if (!marketing_program_approved('sunset', 'v1')) { $log[] = 'list check: program off'; return; }
@@ -775,15 +776,18 @@ function journey_scan_sunset(mysqli $db, array &$log): void
     $today = $db->query("SELECT COUNT(*) FROM m_lifecycle_enrollments WHERE program_key='sunset' AND enrolled_at>=CURDATE()");
     $room = 200 - (int)($today ? $today->fetch_row()[0] : 0);
     if ($room <= 0) { $log[] = 'list check: 0 started (200 today already)'; return; }
+    $flows = [];
+    foreach (email_flows() as $key => $entry) if ((string)$entry['kind'] === 'marketing') $flows[] = "'".$db->real_escape_string((string)$key)."'";
+    if (!$flows) { $log[] = 'list check: 0 started'; return; }
     $stmt = $db->prepare("SELECT c.email, c.country_code FROM m_crm_contacts c
-        WHERE c.consent_status='granted' AND c.suppressed=0 AND c.sunset_status IN ('','kept')
-          AND c.first_seen_at<NOW()-INTERVAL 180 DAY
-          AND COALESCE(c.last_engaged_at,'1970-01-01')<NOW()-INTERVAL 180 DAY
-          AND COALESCE(c.consent_updated_at,'1970-01-01')<NOW()-INTERVAL 180 DAY
-          AND COALESCE(c.last_paid_at,'1970-01-01')<NOW()-INTERVAL 180 DAY
-          AND EXISTS (SELECT 1 FROM m_email_queue q WHERE q.to_email=c.email AND q.message_kind='marketing' AND q.status='sent' AND q.sent_at>=NOW()-INTERVAL 180 DAY)
+        WHERE c.consent_status='granted' AND c.suppressed=0
+          AND (c.sunset_status='' OR (c.sunset_status='kept' AND c.sunset_at<NOW()-INTERVAL 365 DAY))
+          AND c.consent_updated_at<=NOW()-INTERVAL 180 DAY
+          AND (c.last_engaged_at IS NULL OR c.last_engaged_at<=NOW()-INTERVAL 180 DAY)
+          AND (c.last_paid_at IS NULL OR c.last_paid_at<=NOW()-INTERVAL 180 DAY)
+          AND (SELECT COUNT(*) FROM m_email_queue q WHERE q.to_email=c.email AND q.status='sent' AND q.flow IN (".implode(',', $flows)."))>=4
           AND NOT EXISTS (SELECT 1 FROM m_lifecycle_enrollments e WHERE e.email=c.email AND e.program_key='sunset' AND e.anchor_ref=?)
-        ORDER BY c.last_engaged_at, c.first_seen_at LIMIT ".(int)$room);
+        ORDER BY c.last_engaged_at, c.consent_updated_at LIMIT ".(int)$room);
     if (!$stmt) { $log[] = 'list check: contacts could not be read'; return; }
     $stmt->bind_param('s', $anchor);
     if (!$stmt->execute()) { $log[] = 'list check: contacts could not be read'; return; }

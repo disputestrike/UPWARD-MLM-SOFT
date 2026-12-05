@@ -102,10 +102,11 @@ function mail_marketing_allowed($email, $flow, $programKey, $programVersion){
     if (is_suppressed(email_normalize($email)) || !email_flow_gate_ok((string)$email, (string)$flow)) return false;
     return empty($entry['needs_approval']) || marketing_program_approved($programKey, $programVersion);
   }
-  /* A subscriber who let the yearly list check run out (sunset_status 'sunset', m/inc/journeys.php) gets no more
-     marketing email until they open or click one, buy, or sign up again. */
+  /* A subscriber who let the list check run out (sunset_status 'sunset', m/inc/journeys.php) gets no more marketing email
+     until they open or click one, or sign up again. The question itself and a reminder about a bag they just left still go. */
+  $sunsetExempt = (string)$flow === 'sunset_ask' || strncmp((string)$flow, 'abandoned_cart', 14) === 0;
   return consent_ok($email) && marketing_program_approved($programKey, $programVersion) && email_flow_gate_ok((string)$email, (string)$flow)
-    && !email_contact_sunset((string)$email);
+    && ($sunsetExempt || !email_contact_sunset((string)$email));
 }
 
 function mail_program_identifier($programKey, $programVersion){

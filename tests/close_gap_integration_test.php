@@ -814,7 +814,9 @@ $rbCleanup = static function () use ($db): void {
               "DELETE FROM m_payout_requests WHERE request_ref LIKE 'GAPRB-%'", "DELETE FROM m_member_audit WHERE operator_id LIKE 'OP-GAPRB-%' OR subject_id LIKE 'OP-GAPRB-%'",
               "DELETE FROM m_member_audit WHERE subject_type='team' AND subject_id IN (SELECT id FROM (SELECT id FROM m_admin_teams WHERE name LIKE 'GAPRB %') t)",
               "DELETE FROM m_member_audit WHERE action='signin_failed' AND detail_json LIKE '%gaprb-stranger-%'", "DELETE FROM m_settings_audit WHERE setting_key='ops.gaprb_audit_probe'",
-              "DELETE FROM m_admin_teams WHERE name LIKE 'GAPRB %'", "DELETE FROM m_admin_operators WHERE operator_id LIKE 'OP-GAPRB-%'"] as $sql) @$db->query($sql);
+              "DELETE FROM m_admin_teams WHERE name LIKE 'GAPRB %'", "DELETE FROM m_admin_operators WHERE operator_id LIKE 'OP-GAPRB-%'",
+              "DELETE FROM m_rank_overrides WHERE participant_id LIKE 'GAPRB-%'", "DELETE FROM m_rank_status WHERE participant_id LIKE 'GAPRB-%'",
+              "DELETE FROM m_people WHERE legacy_distributor_id LIKE 'GAPRB-%'", "DELETE FROM m_compensation_plan_versions WHERE plan_version LIKE 'gaprb-plan-%'"] as $sql) @$db->query($sql);
 };
 $rbCleanup();
 gap_env('ADMIN_OPERATORS_JSON', null);
@@ -890,6 +892,30 @@ $o = gap_rb_page('admin/payouts.php', [], ['decision' => 'approve', 'id' => '1',
 gap_check('(b) the payout file downloads for the admin; referral payouts (no country) are not decided by a limited operator', str_contains($oAdmin, 'GAPRB-PAY-NG-'.$rb) && str_contains($o, 'Payout not found.') && str_contains($o, 'Referral payout requests record no country'), gap_rb_snip($o));
 $oAdmin = gap_rb_page('admin/compensation.php', [], [], $asAdmin);
 gap_check('(b) the admin role sees both payout requests', gap_rb_clean($oAdmin) && str_contains($oAdmin, 'GAPRB-PAY-NG-'.$rb) && str_contains($oAdmin, 'GAPRB-PAY-US-'.$rb), gap_rb_snip($oAdmin));
+
+/* ---- (b2) rank overrides: a Nigeria-limited finance operator sees and decides Nigerian Brand Partners only ---- */
+foreach ([[$rbMemberNg, 'NG'], [$rbMemberUs, 'US']] as [$member, $cc]) {
+    gap_sql($db, "INSERT INTO m_people (person_ref,account_kind,legacy_distributor_id,display_name,source_record_sha256) VALUES (".gap_q($db, 'PGAPRB'.$cc.$rb).",'distributor',".gap_q($db, $member).','.gap_q($db, 'Gaprb Partner '.$cc).','.gap_q($db, hash('sha256', $member)).')');
+    gap_sql($db, "INSERT INTO m_rank_overrides (override_ref,participant_id,previous_rank,requested_rank,reason,status,requested_by) VALUES (".gap_q($db, 'GAPRB-OVR-'.$cc.'-'.$rb).','.gap_q($db, $member).",0,2,'Close gap scope test override','requested','OP-GAPRB-OTHER')");
+}
+$ovrNg = (int)gap_scalar($db, "SELECT id FROM m_rank_overrides WHERE override_ref='GAPRB-OVR-NG-{$rb}'");
+$ovrUs = (int)gap_scalar($db, "SELECT id FROM m_rank_overrides WHERE override_ref='GAPRB-OVR-US-{$rb}'");
+$o = gap_rb_page('admin/ranks.php', [], [], $asFin);
+gap_check('(b2) Ranks lists the Nigerian override waiting for approval and not the US one', gap_rb_clean($o) && str_contains($o, $rbMemberNg) && !str_contains($o, $rbMemberUs), gap_rb_snip($o));
+$o = gap_rb_page('admin/ranks.php', ['member' => $rbMemberUs], [], $asFin);
+$oNg = gap_rb_page('admin/ranks.php', ['member' => $rbMemberNg], [], $asFin);
+gap_check('(b2) looking up the US Brand Partner says "Brand Partner not found." and shows no rank; the Nigerian one opens', gap_rb_clean($o) && str_contains($o, 'Brand Partner not found.') && !str_contains($o, 'paid as <b>')
+    && str_contains($oNg, '<b>'.$rbMemberNg.'</b>: paid as'), gap_rb_snip($o));
+$o = gap_rb_page('admin/ranks.php', [], ['action' => 'request', 'member_id' => $rbMemberUs, 'rank' => '3', 'reason' => 'Close gap scope test request'], $asFin);
+gap_check('(b2) requesting an override for the US Brand Partner is refused on the server and nothing is recorded', str_contains($o, 'Brand Partner not found.')
+    && (int)gap_scalar($db, 'SELECT COUNT(*) FROM m_rank_overrides WHERE participant_id='.gap_q($db, $rbMemberUs).' AND requested_by='.gap_q($db, $rbOps['fin'])) === 0, gap_rb_snip($o));
+$o = gap_rb_page('admin/ranks.php', [], ['action' => 'decide', 'override_id' => (string)$ovrUs, 'decision' => 'approve', 'note' => 'scope test'], $asFin);
+gap_check('(b2) approving the US override is refused on the server and it stays requested, with no rank floor set', str_contains($o, 'Brand Partner not found.')
+    && (string)gap_scalar($db, "SELECT status FROM m_rank_overrides WHERE id={$ovrUs}") === 'requested' && gap_scalar($db, 'SELECT override_rank FROM m_rank_status WHERE participant_id='.gap_q($db, $rbMemberUs)) === null, gap_rb_snip($o));
+$o = gap_rb_page('admin/ranks.php', [], ['action' => 'decide', 'override_id' => (string)$ovrNg, 'decision' => 'approve', 'note' => 'scope test'], $asFin);
+$oAdmin = gap_rb_page('admin/ranks.php', [], [], $asAdmin);
+gap_check('(b2) the Nigerian override is approved by the same operator; the admin role sees both Brand Partners', (string)gap_scalar($db, "SELECT status FROM m_rank_overrides WHERE id={$ovrNg}") === 'approved'
+    && (string)gap_scalar($db, "SELECT decided_by FROM m_rank_overrides WHERE id={$ovrNg}") === $rbOps['fin'] && str_contains($oAdmin, $rbMemberNg) && str_contains($oAdmin, $rbMemberUs), gap_rb_snip($o));
 
 /* ---- (c) teams ---- */
 $selectableAll = ['orders.php', 'warehouse.php', 'returns.php', 'order-entry.php', 'finance.php', 'switches.php', 'label.php'];

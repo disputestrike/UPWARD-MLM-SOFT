@@ -49,7 +49,7 @@ download and in every total:
   the Dashboard money figures, the 1099 report (only for a limit that includes the United States).
 - **Returns:** the list, new return requests and decisions.
 - **Brand Partners and pay:** Brand Partners, Genealogy, Brand Partner detail, KYC and payout accounts, Point adjustments,
-  Compensation (awards, balances, payout requests and payout files), Commission reports (the week-by-week streams, one week
+  Ranks (the look-up, rank override requests and decisions, the override lists and recent promotions), Compensation (awards, balances, payout requests and payout files), Commission reports (the week-by-week streams, one week
   in detail and a partner's statement). A Brand Partner's country is their profile country, or the country of their newest
   verified payout account; a Brand Partner payout request counts in the country it is paid in.
 - **Smartship:** the list, the counts and the audit, and pause, cancel and retry.

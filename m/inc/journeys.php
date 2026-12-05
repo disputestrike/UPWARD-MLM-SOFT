@@ -392,7 +392,7 @@ function journey_tick(mysqli $db, array &$log, int $limit = 200): void
    the tick moves every running series forward. A scan is a function journey_scan_<name>(mysqli, array &$log). */
 function journeys_scan(mysqli $db, array &$log): void
 {
-    foreach (['quiz', 'winback', 'birthday', 'journal', 'sunset', 'post_purchase', 'replenishment', 'milestone', 'challenge', 'partner_applicant', 'partner_onboarding'] as $scan) {
+    foreach (['quiz', 'winback', 'birthday', 'partner_birthday', 'journal', 'sunset', 'post_purchase', 'replenishment', 'milestone', 'challenge', 'partner_applicant', 'partner_onboarding'] as $scan) {
         $fn = 'journey_scan_'.$scan;
         if (function_exists($fn)) $fn($db, $log);
     }
@@ -1503,3 +1503,47 @@ function journey_build_po_day2(array $c): ?array { return journey_tpl_result(ema
 function journey_build_po_day7(array $c): ?array { return journey_tpl_result(email_tpl_po_day7((string)$c['name']), journey_partner_check($c)); }
 function journey_build_po_day14(array $c): ?array { return journey_tpl_result(email_tpl_po_day14((string)$c['name']), journey_partner_check($c)); }
 function journey_build_po_day30(array $c): ?array { return journey_tpl_result(email_tpl_po_day30((string)$c['name']), journey_partner_check($c)); }
+
+/* ---------- the partner birthday note ---------- */
+
+/* Brand Partners whose birthday (m_member_profiles.date_of_birth) is today by the Central-time date (Feb 29 birthdays on
+   Feb 28 in a common year), active, in a country that runs the program, never to an address that unsubscribed, get a
+   short note at their morning hour. It shares the customer birthday note's key (birthday-v1:<email>:<year>) and runs
+   after it, so a partner who is also a subscriber gets one note a year. Only while PARTNER_EMAIL_ENABLED is on. */
+function journey_scan_partner_birthday(mysqli $db, array &$log, ?DateTimeImmutable $today = null): void
+{
+    if (!ops_flag('PARTNER_EMAIL_ENABLED')) { $log[] = 'partner birthday: PARTNER_EMAIL_ENABLED is off'; return; }
+    if (!marketing_program_approved('partner_birthday', 'v1')) { $log[] = 'partner birthday: program off'; return; }
+    $today = ($today ?? new DateTimeImmutable('now'))->setTimezone(new DateTimeZone('America/Chicago'));
+    $month = (int)$today->format('n');
+    $day = (int)$today->format('j');
+    $year = $today->format('Y');
+    $leap = ($month === 2 && $day === 28 && $today->format('L') === '0') ? 1 : 0;
+    $stmt = $db->prepare("SELECT mp.member_id, p.canonical_email, p.display_name FROM m_member_profiles mp
+        JOIN m_people p ON p.legacy_distributor_id=mp.member_id AND p.account_kind='distributor' AND p.status='active'
+        WHERE mp.date_of_birth IS NOT NULL AND ((MONTH(mp.date_of_birth)=? AND DAY(mp.date_of_birth)=?) OR (?=1 AND MONTH(mp.date_of_birth)=2 AND DAY(mp.date_of_birth)=29))
+        ORDER BY mp.member_id LIMIT 2000");
+    if (!$stmt) { $log[] = 'partner birthday: profiles could not be read'; return; }
+    $stmt->bind_param('iii', $month, $day, $leap);
+    $res = $stmt->execute() ? $stmt->get_result() : null;
+    $hour = (int)email_quiet_hours()[2];
+    $now = email_now();
+    $queued = 0;
+    while ($res && ($row = $res->fetch_assoc()) && $queued < 500) {
+        $member = (string)$row['member_id'];
+        $email = email_normalize((string)$row['canonical_email']);
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || is_suppressed($email) || !country_member_in_program($member)) continue;
+        $dedupe = 'birthday-v1:'.strtolower($email).':'.$year;
+        if (journey_dedupe_exists($dedupe)) continue;
+        $country = country_for_member($member);
+        $zone = email_country_zone($country);
+        try { $morning = new DateTimeImmutable($today->format('Y-m-d').sprintf(' %02d:00:00', $hour), new DateTimeZone($zone)); } catch (Throwable $e) { continue; }
+        $at = email_next_send_at($country, $morning < $now ? $now : $morning);
+        $contact = journey_contact($email);
+        $name = trim((string)($contact['first_name'] ?? '')) !== '' ? (string)$contact['first_name'] : (string)$row['display_name'];
+        [$subject, $html] = email_tpl_partner_birthday($name);
+        if (mail_enqueue($email, $name, 'partner_birthday', $subject, $html, $dedupe, 0,
+            ['scheduled_at' => $at, 'country' => $country, 'expires_at' => $at->modify('+1 day'), 'check_ref' => 'partner:'.$member])) $queued++;
+    }
+    $log[] = 'partner birthday: '.$queued.' queued';
+}

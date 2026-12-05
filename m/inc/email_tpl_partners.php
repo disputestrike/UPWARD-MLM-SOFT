@@ -178,3 +178,18 @@ function email_tpl_po_day30(string $name): array
     ]);
     return ['Your first month as a Brand Partner', $html, ''];
 }
+
+/* ---------- the partner birthday note (partner_birthday_v1) ---------- */
+
+function email_tpl_partner_birthday(string $name): array
+{
+    $first = email_first_name($name);
+    $html = email_render([
+        'heading' => 'Happy birthday from the Upward team',
+        'preheader' => 'From all of us at Upward.',
+        'greeting' => $first,
+        'blocks' => [eui_p('Everyone at Upward wishes you a happy birthday and a great year ahead. Thank you for being part of the team.')],
+        'signoff' => true,
+    ]);
+    return [$first !== '' ? 'Happy birthday, '.$first : 'Happy birthday', $html, ''];
+}

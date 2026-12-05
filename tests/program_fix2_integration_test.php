@@ -228,7 +228,8 @@ if ($need > 0) {
     compensation_v2_activity_reminders($db, $thenFor('PG-NG1'));
     compensation_v2_activity_reminders($db, $thenFor('PG-US1'));
     $reminder = $queued('account_activity_reminder', 'pg-ng1@example.test');
-    pg('#83 with commissions on, the partner in a program country is reminded, and the email never says "earning"', count($reminder) === 1 && stripos($reminder[0]['html'], 'earning') === false && strpos($reminder[0]['html'], 'keeps you active') !== false, json_encode(array_column($reminder, 'subject')));
+    pg('#83 with commissions on, the partner in a program country is reminded, and the email never says "earning"', count($reminder) === 1 && stripos($reminder[0]['html'], 'earning') === false && strpos($reminder[0]['html'], 'keeps you active') !== false
+        && strpos($reminder[0]['html'], '#3b2a0a') !== false && strpos($reminder[0]['html'], rtrim((string)app_url(), '/').'/m/business-login.php') !== false, json_encode(array_column($reminder, 'subject')));
     pg('#128 a partner whose own country does not run the program gets no activity reminder', $queued('account_activity_reminder', 'pg-us1@example.test') === []);
     putenv('COMMISSIONS_ENABLED');
 } else {

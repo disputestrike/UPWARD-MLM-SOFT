@@ -62,6 +62,9 @@ function email_render(array $o): string
     $signoff = !empty($o['signoff']);
     $sans = EU_SANS;
     $home = eu_url('/m/index.php');
+    /* an email built without a preheader shows its first sentence in the inbox (what the inbox would show anyway),
+       never the logo's alt text or the greeting */
+    if ($preheader === '') $preheader = eu_first_sentence($blocks);
 
     $body = '';
     if ($eyebrow !== '') {
@@ -139,6 +142,31 @@ function email_render(array $o): string
         .'<tr><td class="eu-pad eu-text" style="padding:32px 32px 8px;font-family:'.$sans.';font-size:16px;line-height:1.6;color:#2f2208">'.$body.'</td></tr>'
         .'<tr><td class="eu-pad" bgcolor="#3b2a0a" style="background:#3b2a0a;padding:24px 32px;font-family:'.$sans.';font-size:12px;line-height:1.6;color:#f3ebdc">'.$footer.'</td></tr>'
         .'</table></td></tr></table></body></html>';
+}
+
+/* The first sentence of an email body as plain text, at most 140 characters ('' when there is none). Code panels and
+   tables are skipped: the first paragraph speaks. */
+function eu_first_sentence(string $blocksHtml): string
+{
+    $html = (string)preg_replace('~<!--eu:code-->.*?<!--/eu:code-->~s', '', $blocksHtml);
+    if (!preg_match_all('~<p\b[^>]*>(.*?)</p>~s', $html, $all)) return '';
+    $text = '';
+    foreach ($all[1] as $inner) {
+        $plain = trim((string)preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace(['<br>', '<br/>', '<br />'], ' ', $inner)), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        /* a paragraph that is only a greeting ("Hi Ada.") says nothing in an inbox preview */
+        $plain = trim((string)preg_replace('/^(hi|hello|dear)\b[^.!?,]{0,40}[.!?,]\s*/iu', '', $plain));
+        if ($plain !== '') { $text = $plain; break; }
+    }
+    if ($text === '') return '';
+    /* the first sentence, and the next one too when the first is a single word or two ("Congratulations.") */
+    preg_match_all('/.+?(?:[.!?](?=\s|$)|$)/u', $text, $parts);
+    $out = '';
+    foreach ($parts[0] as $sentence) {
+        $out = trim($out.' '.trim($sentence));
+        if (mb_strlen($out) >= 30) break;
+    }
+    if (mb_strlen($out) > 140) $out = rtrim(mb_substr($out, 0, 137)).'...';
+    return $out;
 }
 
 /* The footnotes an email needs, from what its body says: the FDA statement when a structure/function claim carries a

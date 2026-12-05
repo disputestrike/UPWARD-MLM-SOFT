@@ -23,17 +23,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         {
             $rows = $mailOk ? business_member_ids_for_email($email) : [];
             if ($rows) {
-                $one = count($rows) === 1;
-                $lines = array_map(static fn($r) => email_mono((string)$r['member_id']).(trim((string)$r['display_name']) !== '' ? ' ('.esc(notify_first_name((string)$r['display_name'])).')' : ''), $rows);
-                $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
-                notify_send($email, (string)$rows[0]['display_name'], 'account_member_ids', 'Your Upward member ID',
-                    $one ? 'Your member ID' : 'Your member IDs', [],
-                    ['label' => 'Go to sign in', 'url' => $base.'/m/business-login.php'], 'memberids:'.hash('sha256', $email).':'.date('YmdH'),
-                    ['preheader' => $one ? 'The member ID linked to this email.' : 'The member IDs linked to this email.', 'blocks' => [
-                        eui_p($one ? 'Here is the member ID linked to this email:' : 'Here are the member IDs linked to this email:'),
-                        eui_p(implode('<br>', $lines)),
-                        eui_p('Use '.($one ? 'it' : 'one').' with your password to sign in to the Business Center. If you have not set a password yet, or forgot it, use the link on the sign-in page and we will email you a new one. If you did not ask for this, you can ignore this email.'),
-                    ]]);
+                $m = business_member_ids_message($rows);
+                notify_send($email, (string)$rows[0]['display_name'], 'account_member_ids', $m['subject'],
+                    $m['heading'], $m['paragraphs'], $m['cta'], 'memberids:'.hash('sha256', $email).':'.date('YmdH'), $m['opts']);
             }
         }
         $sent = true;

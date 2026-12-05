@@ -421,6 +421,12 @@ function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUr
    fall in the reader's quiet hours is scheduled for their morning. Marketing never goes out without a postal address in
    the footer (CAN-SPAM). */
 function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDays=0, array $opts=[]){
+  /* the Admin preview and the gallery (m/inc/email_samples.php) set $GLOBALS['upward_email_capture'] to an array: the
+     email is recorded there as built, nothing is written and nothing is sent */
+  if (is_array($GLOBALS['upward_email_capture'] ?? null)) {
+    $GLOBALS['upward_email_capture'][] = ['to' => (string)$to, 'name' => (string)$name, 'flow' => (string)$flow, 'subject' => (string)$subject, 'html' => (string)$html, 'opts' => $opts];
+    return true;
+  }
   $l = mailer_db();
   $to = email_normalize($to);
   $flow = substr(preg_replace('/[^a-z0-9_]/', '', strtolower((string)$flow)), 0, 40);
@@ -997,6 +1003,12 @@ function queue_verify($email, $name=''){
   mysqli_stmt_bind_param($stmt, 'ss', $email, $token);
   if (!mysqli_stmt_execute($stmt)) return false;
   $link = app_url().'/m/verify.php?e='.rawurlencode($email).'&t='.rawurlencode($token);
+  list($subject, $html) = tpl_verify($name, $link);
+  return mail_enqueue($email, $name, 'verify', $subject, $html, 'verify:'.hash('sha256', $email.'|'.$token));
+}
+
+/* The confirm-your-email message: [subject, html] for this name and link. */
+function tpl_verify($name, $link){
   $html = email_render([
     'heading' => 'Confirm your email',
     'preheader' => 'One click and you are set.',
@@ -1005,10 +1017,10 @@ function queue_verify($email, $name=''){
       eui_p('Please confirm this is your email address so your order and account emails reach you.'),
       eui_p('If you did not create an Upward account, you can ignore this email.'),
     ],
-    'cta' => ['label' => 'Confirm my email', 'url' => $link],
+    'cta' => ['label' => 'Confirm my email', 'url' => (string)$link],
     'signoff' => true,
   ]);
-  return mail_enqueue($email, $name, 'verify', 'Confirm your Upward email', $html, 'verify:'.hash('sha256', $email.'|'.$token));
+  return ['Confirm your Upward email', $html];
 }
 
 function known_email(){

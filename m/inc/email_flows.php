@@ -29,7 +29,7 @@
  *   owner_branch    the branch that owns its copy and timing until it merges ('' when none)
  *   retired         replaced by a newer email; kept so old queue rows still read
  *   added           the build group that added it (G1 to G4)
- *   sample          function name returning [subject, html] for the Admin preview ('' until Group 4 adds it)
+ *   sample          the function that builds its Admin preview from fixture data (m/inc/email_samples.php): email_sample_<flow>
  *   builder         for a step of an email series (m/inc/journeys.php): the function that writes it from the step
  *                   context and returns ['subject', 'html', 'check_ref'] or null ('' means journey_build_<flow>)
  *   condition       for a step of an email series: a function of the step context; false skips the step
@@ -236,6 +236,8 @@ function email_flows(): array
             'trigger' => 'A new Brand Partner record (email series job)', 'timing' => 'Day 30 after joining, in the morning',
             'priority' => 5, 'window' => 'day', 'max_delay_days' => 3, 'needs_approval' => true, 'flags' => ['PARTNER_EMAIL_ENABLED'], 'scan' => true, 'added' => 'G3']),
     ];
+    /* the Admin preview and gallery build each email with email_sample_<flow>() (m/inc/email_samples.php) */
+    foreach ($flows as $key => $entry) if ($entry['sample'] === '' && empty($entry['retired'])) $flows[$key]['sample'] = 'email_sample_'.$key;
     return $flows;
 }
 

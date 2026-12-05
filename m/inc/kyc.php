@@ -140,12 +140,21 @@ function kyc_review(mysqli $db, int $documentId, string $decision, string $reaso
     }
     $label = KYC_DOC_TYPES[(string)$document['doc_type']]['label'] ?? 'Document';
     $inline = KYC_DOC_TYPES[(string)$document['doc_type']]['inline'] ?? 'document';
-    $body = $decision === 'approved'
-        ? 'Your '.esc($inline).' has been approved.'.(kyc_status($db, (string)$document['person_ref']) === 'approved' ? ' Your verification is complete.' : '')
-        : 'Your '.esc($inline).' could not be approved: '.esc($reason).' Please upload a new copy in your Business Center.';
-    support_notify_member($db, (string)$document['person_ref'], 'account_kyc_status', 'Verification update: '.$label.' '.$decision, $body,
-        ['label' => 'Open verification', 'path' => '/m/business-kyc.php'], 'kyc-result:'.$documentId.':'.$decision);
+    $complete = $decision === 'approved' && kyc_status($db, (string)$document['person_ref']) === 'approved';
+    $m = kyc_status_message($label, $inline, $decision, $reason, $complete);
+    support_notify_member($db, (string)$document['person_ref'], 'account_kyc_status', $m['subject'], $m['body'], $m['cta'],
+        'kyc-result:'.$documentId.':'.$decision, $m['opts']);
     return ['ok' => true, 'message' => $label.' '.$decision.'.'];
+}
+
+/* Returns the verification decision email fields from reviewed values. */
+function kyc_status_message(string $label, string $inline, string $decision, string $reason, bool $complete): array
+{
+    $body = $decision === 'approved'
+        ? 'Your '.esc($inline).' has been approved.'.($complete ? ' Your verification is complete.' : '')
+        : 'Your '.esc($inline).' could not be approved: '.esc($reason).' Please upload a new copy in your Business Center.';
+    return ['subject' => 'Verification update: '.$label.' '.$decision, 'body' => $body,
+        'cta' => ['label' => 'Open verification', 'path' => '/m/business-kyc.php'], 'opts' => []];
 }
 
 /** Admin KYC queue. $status: pending|approved|rejected|superseded; $q matches member ID, name or person ref. */
@@ -395,14 +404,22 @@ function payout_profile_review(mysqli $db, int $profileId, string $action, strin
         return ['ok' => false, 'message' => 'Could not record the decision.'];
     }
     if ($action !== 'check') {
-        $masked = esc((string)$profile['bank_name']).' account ending '.esc(substr((string)$profile['account_number'], -4));
-        $body = $action === 'verify'
-            ? 'Your payout account ('.$masked.') is verified. Future payouts will be paid into it.'
-            : 'Your payout account ('.$masked.') could not be verified: '.esc($reason).' Please update it in your Business Center.';
-        support_notify_member($db, $personRef, 'account_payout_profile', $action === 'verify' ? 'Payout account verified' : 'Payout account needs attention', $body,
-            ['label' => 'Open payout account', 'path' => '/m/business-profile.php'], 'payout-profile:'.$profileId.':'.$action);
+        $m = payout_profile_message($action, (string)$profile['bank_name'], (string)$profile['account_number'], $reason);
+        support_notify_member($db, $personRef, 'account_payout_profile', $m['subject'], $m['body'], $m['cta'],
+            'payout-profile:'.$profileId.':'.$action, $m['opts']);
     }
     return ['ok' => true, 'message' => $action === 'check' ? 'Checked. A second operator must now verify it.' : ($action === 'verify' ? 'Payout account verified.' : 'Payout account rejected.')];
+}
+
+/* Returns the payout profile review email fields from account details. */
+function payout_profile_message(string $action, string $bankName, string $accountNumber, string $reason): array
+{
+    $masked = esc($bankName).' account ending '.esc(substr($accountNumber, -4));
+    $body = $action === 'verify'
+        ? 'Your payout account ('.$masked.') is verified. Future payouts will be paid into it.'
+        : 'Your payout account ('.$masked.') could not be verified: '.esc($reason).' Please update it in your Business Center.';
+    return ['subject' => $action === 'verify' ? 'Payout account verified' : 'Payout account needs attention', 'body' => $body,
+        'cta' => ['label' => 'Open payout account', 'path' => '/m/business-profile.php'], 'opts' => []];
 }
 
 /**
@@ -435,11 +452,19 @@ function payout_profile_revoke(mysqli $db, int $profileId, string $operatorId, s
         $db->rollback();
         return ['ok' => false, 'message' => 'Could not withdraw the payout account.'];
     }
-    $masked = esc((string)$profile['bank_name']).' account ending '.esc(substr((string)$profile['account_number'], -4));
-    support_notify_member($db, (string)$profile['person_ref'], 'account_payout_profile', 'Payout account withdrawn',
-        'Your payout account ('.$masked.') can no longer be used for payouts: '.esc($reason).' Please add a new payout account in your Business Center.',
-        ['label' => 'Open payout account', 'path' => '/m/business-profile.php'], 'payout-profile:'.$profileId.':revoke');
+    $m = payout_profile_withdrawn_message((string)$profile['bank_name'], (string)$profile['account_number'], $reason);
+    support_notify_member($db, (string)$profile['person_ref'], 'account_payout_profile', $m['subject'], $m['body'], $m['cta'],
+        'payout-profile:'.$profileId.':revoke', $m['opts']);
     return ['ok' => true, 'message' => 'Payout account withdrawn. Payouts stop until a new account is verified.'];
+}
+
+/* Returns the withdrawn payout account email fields from account details. */
+function payout_profile_withdrawn_message(string $bankName, string $accountNumber, string $reason): array
+{
+    $masked = esc($bankName).' account ending '.esc(substr($accountNumber, -4));
+    return ['subject' => 'Payout account withdrawn',
+        'body' => 'Your payout account ('.$masked.') can no longer be used for payouts: '.esc($reason).' Please add a new payout account in your Business Center.',
+        'cta' => ['label' => 'Open payout account', 'path' => '/m/business-profile.php'], 'opts' => []];
 }
 
 /** Interface §4: the verified bank account in the partner's own name, or null. */

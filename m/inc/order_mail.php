@@ -17,6 +17,20 @@ function order_payment_link_email(mysqli $db, string $orderRef): bool
     if (!in_array((string)$order['status'], ['reserved','pending'], true) || !in_array((string)$order['payment_status'], ['unpaid','pending','reserved'], true)) return false;
     $base = app_url();
     if ($base === '') return false;
+    [$subject, $html] = order_payment_link_build($order);
+    return mail_enqueue(
+        (string)$order['email'],
+        (string)($order['name'] ?? ''),
+        'account_payment_link',
+        $subject,
+        $html,
+        'payment-link:'.$order['ref']
+    );
+}
+
+/* Returns the payment link email subject and HTML from an order row. */
+function order_payment_link_build(array $order): array
+{
     /* the pay page of this order, opened by a signed link: no sign-in, and paying there pays this order at its saved
        price (go-live audit 2026-11-12, #33 and #57) */
     $link = order_pay_url((string)$order['ref']);
@@ -40,14 +54,7 @@ function order_payment_link_email(mysqli $db, string $orderRef): bool
         'cta' => ['label' => 'Pay for your order', 'url' => $link],
         'signoff' => true,
     ]);
-    return mail_enqueue(
-        (string)$order['email'],
-        (string)($order['name'] ?? ''),
-        'account_payment_link',
-        'Complete payment for Upward order '.$order['ref'],
-        $html,
-        'payment-link:'.$order['ref']
-    );
+    return ['Complete payment for Upward order '.$order['ref'], $html];
 }
 
 /* ---------- order status without signing in ---------- */

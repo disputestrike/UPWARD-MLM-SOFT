@@ -335,19 +335,26 @@ function member_profile_save(mysqli $db, string $memberId, array $input, string 
     $oldEmail = strtolower(trim((string)$member['canonical_email']));
     if (isset($changes['canonical_email']) && filter_var($oldEmail, FILTER_VALIDATE_EMAIL) && function_exists('mail_enqueue') && function_exists('email_render')) {
         $masked = function_exists('email_mask') ? email_mask((string)$email) : 'a new address';
-        $html = email_render([
-            'heading' => 'Your account email was changed',
-            'preheader' => 'If this was not you, reply right away.',
-            'greeting' => email_first_name((string)$member['display_name']),
-            'blocks' => [
-                eui_p('Our team changed the email address on your Upward account (member '.email_mono($memberId, false).') to '.esc($masked).' on '.esc(email_date(time())).'. Sign-in links now go to the new address.'),
-                eui_p('If you asked for this change, there is nothing to do. If you did not, reply to this email right away and our team will help you secure the account.'),
-            ],
-            'signoff' => true,
-        ]);
-        @mail_enqueue($oldEmail, (string)$member['display_name'], 'business_claim', 'The email on your Upward account was changed', $html, 'member-email-changed:'.$memberId.':'.hash('sha256', $oldEmail.'>'.$email));
+        [$subject, $html] = member_email_changed_email((string)$member['display_name'], $memberId, $masked, time());
+        @mail_enqueue($oldEmail, (string)$member['display_name'], 'business_claim', $subject, $html, 'member-email-changed:'.$memberId.':'.hash('sha256', $oldEmail.'>'.$email));
     }
     return [true, 'Profile saved ('.count($changes).' field'.(count($changes) === 1 ? '' : 's').' changed).'];
+}
+
+/* Returns the account email change subject and HTML from member details. */
+function member_email_changed_email(string $displayName, string $memberId, string $masked, int $changedAt): array
+{
+    $html = email_render([
+        'heading' => 'Your account email was changed',
+        'preheader' => 'If this was not you, reply right away.',
+        'greeting' => email_first_name($displayName),
+        'blocks' => [
+            eui_p('Our team changed the email address on your Upward account (member '.email_mono($memberId, false).') to '.esc($masked).' on '.esc(email_date($changedAt)).'. Sign-in links now go to the new address.'),
+            eui_p('If you asked for this change, there is nothing to do. If you did not, reply to this email right away and our team will help you secure the account.'),
+        ],
+        'signoff' => true,
+    ]);
+    return ['The email on your Upward account was changed', $html];
 }
 
 /* Change the status inside the caller's transaction. Never deletes anything: the person, their

@@ -948,19 +948,7 @@ function content_contact_submit(array $post): array
     }
 
     $to = company_setting('support_email');
-    $rows = [['Name', $name], ['Email', $email], ['Topic', $topics[$topicKey]]];
-    if ($order !== '') $rows[] = ['Order reference', $order];
-    /* to support: the fields, the message, and replies go straight to the sender; no greeting or sign-off */
-    $html = email_render([
-        'heading' => 'New message from the website',
-        'blocks' => [
-            eui_p('A message was sent from the contact form on the website.'),
-            eui_rows($rows),
-            eui_quote($message),
-            eui_p('Reply to this email to answer '.esc($name).' directly.'),
-        ],
-    ]);
-    $subject = 'Website message from '.$name.': '.$topics[$topicKey];
+    [$subject, $html] = content_contact_message_email($name, $email, (string)$topics[$topicKey], $order, $message);
     $dedupe = 'contact:'.hash('sha256', $email."\0".$message);
     /* reply_to: support answers the sender by replying to this email */
     $queued = function_exists('mail_enqueue') && mail_enqueue($to, company_setting('legal_name').' support', 'account_contact_message', $subject, $html, $dedupe, 0, ['reply_to' => $email]);
@@ -980,6 +968,24 @@ function content_contact_submit(array $post): array
         return ['ok' => false, 'message' => 'Your message could not be sent just now. Please email '.$to.' directly.', 'errors' => []];
     }
     return ['ok' => true, 'message' => 'Thank you, '.$name.'. We have received your message and replies will go to '.$email.'.', 'errors' => []];
+}
+
+/* Returns the support contact email subject and HTML from submitted fields. */
+function content_contact_message_email(string $name, string $email, string $topic, string $order, string $message): array
+{
+    $rows = [['Name', $name], ['Email', $email], ['Topic', $topic]];
+    if ($order !== '') $rows[] = ['Order reference', $order];
+    /* to support: the fields, the message, and replies go straight to the sender; no greeting or sign-off */
+    $html = email_render([
+        'heading' => 'New message from the website',
+        'blocks' => [
+            eui_p('A message was sent from the contact form on the website.'),
+            eui_rows($rows),
+            eui_quote($message),
+            eui_p('Reply to this email to answer '.esc($name).' directly.'),
+        ],
+    ]);
+    return ['Website message from '.$name.': '.$topic, $html];
 }
 
 /* A question about the Brand Partner program from a country that runs it ($country): kept in m_partner_interest with a

@@ -938,26 +938,33 @@ function compensation_v2_activity_reminders(mysqli $db, ?int $now = null): int
         $need = max(0.0, $st['pv_required'] - $st['pv']);
         $name = (string)$contacts[$id]['display_name'];
         $days = (int)$st['days_left'];
-        $until = email_date((string)$st['active_until']);
-        $base = rtrim((string)app_url(), '/');
-        $html = email_render([
-            'heading' => $days.' days left in your activity cycle',
-            'preheader' => 'Your activity cycle ends '.$until.'.',
-            'greeting' => email_first_name($name),
-            'blocks' => [
-                eui_p('Your current activity cycle ends on <b>'.esc($until).'</b>.'),
-                eui_p('So far this cycle you have <b>'.esc(number_format($st['pv'], 0)).' of '.esc(number_format($st['pv_required'], 0)).' PV</b>. '
-                    .'Another '.esc(number_format($need, 0)).' PV from your own orders or your customers\' orders keeps you active.'),
-                eui_p('You can see where you stand any time in your Business Center, and order from the '.eui_link('shop', $base.'/m/shop.php').'.'),
-            ],
-            'cta' => ['label' => 'Open the Business Center', 'url' => $base.'/m/business-login.php'],
-            'signoff' => true,
-            'kind' => 'transactional',
-        ]);
+        [$subject, $html] = compensation_v2_activity_reminder_email($name, $days, (float)$st['pv'], (float)$st['pv_required'], $need, (string)$st['active_until']);
         $key = 'activity-reminder:'.$id.':'.$st['cycle_start'].':'.$st['days_left'];
-        if (mail_enqueue((string)$contacts[$id]['canonical_email'], $name, 'account_activity_reminder', 'Your Upward activity: '.$days.' days left', $html, $key)) $sent++;
+        if (mail_enqueue((string)$contacts[$id]['canonical_email'], $name, 'account_activity_reminder', $subject, $html, $key)) $sent++;
     }
     return $sent;
+}
+
+/* Returns the activity reminder subject and HTML from cycle figures and dates. */
+function compensation_v2_activity_reminder_email(string $name, int $days, float $pv, float $pvRequired, float $need, string $activeUntil): array
+{
+    $until = email_date($activeUntil);
+    $base = rtrim((string)app_url(), '/');
+    $html = email_render([
+        'heading' => $days.' days left in your activity cycle',
+        'preheader' => 'Your activity cycle ends '.$until.'.',
+        'greeting' => email_first_name($name),
+        'blocks' => [
+            eui_p('Your current activity cycle ends on <b>'.esc($until).'</b>.'),
+            eui_p('So far this cycle you have <b>'.esc(number_format($pv, 0)).' of '.esc(number_format($pvRequired, 0)).' PV</b>. '
+                .'Another '.esc(number_format($need, 0)).' PV from your own orders or your customers\' orders keeps you active.'),
+            eui_p('You can see where you stand any time in your Business Center, and order from the '.eui_link('shop', $base.'/m/shop.php').'.'),
+        ],
+        'cta' => ['label' => 'Open the Business Center', 'url' => $base.'/m/business-login.php'],
+        'signoff' => true,
+        'kind' => 'transactional',
+    ]);
+    return ['Your Upward activity: '.$days.' days left', $html];
 }
 
 

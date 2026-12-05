@@ -113,6 +113,21 @@ function business_member_ids_for_email(string $email): array
     return $stmt->execute() ? $stmt->get_result()->fetch_all(MYSQLI_ASSOC) : [];
 }
 
+/* Returns the member ID reminder message fields from matching account rows. */
+function business_member_ids_message(array $rows): array
+{
+    $one = count($rows) === 1;
+    $lines = array_map(static fn($r) => email_mono((string)$r['member_id']).(trim((string)$r['display_name']) !== '' ? ' ('.esc(notify_first_name((string)$r['display_name'])).')' : ''), $rows);
+    $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
+    return ['subject' => 'Your Upward member ID', 'heading' => $one ? 'Your member ID' : 'Your member IDs',
+        'paragraphs' => [], 'cta' => ['label' => 'Go to sign in', 'url' => $base.'/m/business-login.php'],
+        'opts' => ['preheader' => $one ? 'The member ID linked to this email.' : 'The member IDs linked to this email.', 'blocks' => [
+            eui_p($one ? 'Here is the member ID linked to this email:' : 'Here are the member IDs linked to this email:'),
+            eui_p(implode('<br>', $lines)),
+            eui_p('Use '.($one ? 'it' : 'one').' with your password to sign in to the Business Center. If you have not set a password yet, or forgot it, use the link on the sign-in page and we will email you a new one. If you did not ask for this, you can ignore this email.'),
+        ]]];
+}
+
 /* j*****@gmail.com: enough for a member to recognise their own address. */
 function business_mask_email(string $email): string
 {
@@ -217,6 +232,13 @@ function business_claim_request(string $memberId, string $email): bool
     [$token, $claimRef] = $issued;
     $name = trim((string)$person['display_name']);
     $url = app_url().'/m/business-claim.php?t='.$token;
+    [$subject, $html] = business_claim_email($name, $memberId, $url, $lifetime);
+    return (bool)mail_enqueue($email, $name, 'business_claim', $subject, $html, 'business-claim:'.$claimRef);
+}
+
+/* Returns the account activation email subject and HTML from claim details. */
+function business_claim_email(string $name, string $memberId, string $url, int $lifetime): array
+{
     $html = email_render([
         'heading' => 'Activate your Business Center',
         'preheader' => 'Set your password to open your Business Center.',
@@ -229,7 +251,7 @@ function business_claim_request(string $memberId, string $email): bool
         'cta' => ['label' => 'Set my password', 'url' => $url],
         'signoff' => true,
     ]);
-    return (bool)mail_enqueue($email, $name, 'business_claim', 'Activate your Upward Business Center', $html, 'business-claim:'.$claimRef);
+    return ['Activate your Upward Business Center', $html];
 }
 
 /*
@@ -257,10 +279,21 @@ function business_setup_send_by_support(mysqli $db, string $memberId, string $op
     [$token, $claimRef] = $issued;
     $url = app_url().'/m/business-claim.php?t='.$token;
     $setUp = !empty($person['has_password']);
+    [$subject, $html] = business_setup_link_email((string)$person['display_name'], $memberId, $url, $lifetime, $setUp);
+    if (!mail_enqueue($email, trim((string)$person['display_name']), 'business_claim', $subject, $html, 'business-claim:'.$claimRef)) return [false, 'The email could not be queued. Nothing was sent.'];
+    if (function_exists('members_audit')) {
+        try { members_audit($db, 'member', $memberId, 'setup_link_sent', ['to' => business_mask_email($email), 'claim_ref' => $claimRef], 'Sent by support', $operator); } catch (Throwable $e) { /* the email is already queued */ }
+    }
+    return [true, 'A link was sent to '.business_mask_email($email).'. It lasts 48 hours.'];
+}
+
+/* Returns the support setup link email subject and HTML from account details. */
+function business_setup_link_email(string $displayName, string $memberId, string $url, int $lifetime, bool $setUp): array
+{
     $html = email_render([
         'heading' => 'Your Business Center link',
         'preheader' => 'Here is the sign-in link you asked for.',
-        'greeting' => email_first_name((string)$person['display_name']),
+        'greeting' => email_first_name($displayName),
         'blocks' => [
             eui_p('Here is the link you asked for. It lets you '.($setUp ? 'set a new password for' : 'set up').' your Business Center. '.email_link_lifetime_line($lifetime)),
             eui_rows([['label' => 'Member ID', 'value_html' => email_mono($memberId)]]),
@@ -269,11 +302,7 @@ function business_setup_send_by_support(mysqli $db, string $memberId, string $op
         'cta' => ['label' => 'Open my Business Center', 'url' => $url],
         'signoff' => true,
     ]);
-    if (!mail_enqueue($email, trim((string)$person['display_name']), 'business_claim', 'Your Upward Business Center link', $html, 'business-claim:'.$claimRef)) return [false, 'The email could not be queued. Nothing was sent.'];
-    if (function_exists('members_audit')) {
-        try { members_audit($db, 'member', $memberId, 'setup_link_sent', ['to' => business_mask_email($email), 'claim_ref' => $claimRef], 'Sent by support', $operator); } catch (Throwable $e) { /* the email is already queued */ }
-    }
-    return [true, 'A link was sent to '.business_mask_email($email).'. It lasts 48 hours.'];
+    return ['Your Upward Business Center link', $html];
 }
 
 /* Has this Brand Partner set a password on the new Business Center, and when did they last sign in? */
@@ -357,6 +386,13 @@ function business_welcome_invite(string $memberId, string $email, string $sponso
     [$token, $claimRef] = $issued;
     $name = trim((string)$person['display_name']);
     $url = app_url().'/m/business-claim.php?t='.$token;
+    [$subject, $html] = business_welcome_email($name, $memberId, $sponsorName, $payUrl, $url, $lifetime);
+    return (bool)mail_enqueue($email, $name, 'business_claim', $subject, $html, 'business-welcome:'.$claimRef);
+}
+
+/* Returns the welcome activation email subject and HTML from invite details. */
+function business_welcome_email(string $name, string $memberId, string $sponsorName, string $payUrl, string $url, int $lifetime): array
+{
     $blocks = [
         eui_p('Your Brand Partner account is ready. Set your password to open your Business Center, where you see your team, orders, statements and payouts.'),
         eui_rows(array_merge([['label' => 'Member ID', 'value_html' => email_mono($memberId)]], trim($sponsorName) !== '' ? [['label' => 'Enrolled by', 'value' => trim($sponsorName)]] : [])),
@@ -373,7 +409,7 @@ function business_welcome_invite(string $memberId, string $email, string $sponso
         'cta' => ['label' => 'Activate my Business Center', 'url' => $url],
         'signoff' => true,
     ]);
-    return (bool)mail_enqueue($email, $name, 'business_claim', 'Welcome to Upward: activate your Business Center', $html, 'business-welcome:'.$claimRef);
+    return ['Welcome to Upward: activate your Business Center', $html];
 }
 
 /*
@@ -419,18 +455,25 @@ function business_change_password(string $personRef, string $current, string $ne
     $email = (string)$row['canonical_email'];
     if (filter_var($email, FILTER_VALIDATE_EMAIL) && function_exists('mail_enqueue') && function_exists('email_render')) {
         $now = time();
-        $html = email_render([
-            'heading' => 'Your password was changed',
-            'preheader' => 'If this was not you, reset it now.',
-            'greeting' => email_first_name((string)$row['display_name']),
-            'blocks' => [
-                eui_p('The password for your Business Center (member '.email_mono($memberId, false).') was changed on '.esc(email_date($now)).' at '.esc(email_time($now)).'. Other phones and browsers were signed out.'),
-                eui_p('If this was you, you are all set. If it was not, reset your password now and reply to this email so we can help.'),
-            ],
-            'cta' => ['label' => 'Open the Business Center', 'url' => app_url().'/m/business-login.php'],
-            'signoff' => true,
-        ]);
-        @mail_enqueue($email, (string)$row['display_name'], 'account_password_changed', 'Your Business Center password was changed', $html, 'password-changed:'.$personRef.':'.$now);
+        [$subject, $html] = business_password_changed_email((string)$row['display_name'], $memberId, $now);
+        @mail_enqueue($email, (string)$row['display_name'], 'account_password_changed', $subject, $html, 'password-changed:'.$personRef.':'.$now);
     }
     return [true, 'Password changed. Other phones and browsers were signed out.'];
+}
+
+/* Returns the password change email subject and HTML from member details. */
+function business_password_changed_email(string $displayName, string $memberId, int $now): array
+{
+    $html = email_render([
+        'heading' => 'Your password was changed',
+        'preheader' => 'If this was not you, reset it now.',
+        'greeting' => email_first_name($displayName),
+        'blocks' => [
+            eui_p('The password for your Business Center (member '.email_mono($memberId, false).') was changed on '.esc(email_date($now)).' at '.esc(email_time($now)).'. Other phones and browsers were signed out.'),
+            eui_p('If this was you, you are all set. If it was not, reset your password now and reply to this email so we can help.'),
+        ],
+        'cta' => ['label' => 'Open the Business Center', 'url' => app_url().'/m/business-login.php'],
+        'signoff' => true,
+    ]);
+    return ['Your Business Center password was changed', $html];
 }

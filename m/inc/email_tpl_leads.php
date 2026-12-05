@@ -19,6 +19,8 @@
    'promo' => the promo row], or null. With no address (an Admin preview), the live welcome offer. */
 function email_lead_code(string $email): ?array
 {
+    /* the Admin preview passes a sample code when no welcome code is live (m/inc/email_samples.php) */
+    if (is_array($GLOBALS['upward_email_sample_code'] ?? null)) return $GLOBALS['upward_email_sample_code'];
     @include_once __DIR__.'/offers.php';
     if ($email !== '') $promo = email_welcome_code_for($email);
     else $promo = (function_exists('welcome_offer') && function_exists('promotions_enabled') && promotions_enabled()) ? welcome_offer() : null;

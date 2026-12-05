@@ -18,6 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     mysqli_stmt_bind_param($st, 'ss', $email, $src); @mysqli_stmt_execute($st);
     $_SESSION['m_lead_email'] = $email;
     if (function_exists('consent_record')) @consent_record($email, true, 'squeeze');
+    snapshot_cart_if_known($email);   /* a bag already filled is saved for this address now */
     queue_welcome($email, '', 'squeeze');
     $done = true;
   }

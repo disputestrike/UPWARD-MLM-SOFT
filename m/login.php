@@ -19,6 +19,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   } else {
     list($ok, $msg) = auth_login($_POST['login'] ?? '', $_POST['password'] ?? '');
     if ($ok) {
+      /* the bag filled before signing in is saved for the account's address (only with its marketing consent) */
+      @include_once __DIR__.'/inc/mailer.php';
+      if (function_exists('snapshot_cart_for_user')) @snapshot_cart_for_user((string)$msg);
       $to = $nextOk ?: '/m/account.php';
       if ($nextOk === '' && !empty($_SESSION['mcart'])) $to = '/m/cart.php';
       header('Location: '.$to); exit;

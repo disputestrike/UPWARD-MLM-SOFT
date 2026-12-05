@@ -54,6 +54,13 @@ if (isset($_GET['remove'])) {
      per person), a product that is not in the bag is not added, and taking a line out is the Remove control's job. */
   $sid = (int)$_GET['set']; $srow = $sid > 0 ? product($sid) : null;
   if ($tokenOk && $srow && isset($cart[$sid]) && !product_is_enrollment_pack($srow)) $cart[$sid] = max(1, min(20, (int)($_GET['qty'] ?? 1)));
+} elseif (isset($_GET['restore'])) {
+  /* The button in an abandoned-bag email (inc/mailer.php, bag_restore_url()): a signed link that puts the saved bag back
+     in whatever browser opens it. Only what is still on sale comes back, a line already in this bag is left as it is,
+     and nothing about the person is set from the link. It sends no AddToCart: nothing new was chosen. */
+  if (function_exists('bag_restore_items')) foreach (bag_restore_items((int)$_GET['restore'], (string)($_GET['t'] ?? '')) as $rid => $rq) {
+    if (!isset($cart[$rid])) $addToCart($cart, (int)$rid, (int)$rq);
+  }
 } elseif (isset($_GET['ids'])) {                       // concierge "add routine" (comma list)
   foreach (explode(',', (string)$_GET['ids']) as $i) { $i=(int)$i; $before = (int)($cart[$i] ?? 0); if ($i>0 && $addToCart($cart, $i, 1)) $added[$i] = ($added[$i] ?? 0) + max(0, (int)$cart[$i] - $before); }
 } elseif (isset($_GET['id'])) {

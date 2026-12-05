@@ -93,6 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       } else {
       $marketing = !empty($_POST['marketing']);
       if (function_exists('consent_record')) @consent_record($d['email'], $marketing, 'register');
+      if ($marketing && function_exists('snapshot_cart_if_known')) @snapshot_cart_if_known($d['email'], (string)$d['first_name']);   /* the bag filled before signing up */
       /* The Brand Partner whose referral link brought this shopper owns them (first touch). */
       if (function_exists('customer_sponsor_attach')) customer_sponsor_attach($d['email'], (string)$msg);
       if ($marketing && function_exists('queue_welcome')) @queue_welcome($d['email'], $d['first_name'], 'register');

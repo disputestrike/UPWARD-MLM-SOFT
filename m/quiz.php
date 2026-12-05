@@ -43,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($email !== '') {
     $_SESSION['m_lead_email'] = $email;                 // powers abandoned-cart + known_email()
     if (function_exists('consent_record')) @consent_record($email, true, 'quiz');
+    if (function_exists('snapshot_cart_if_known')) @snapshot_cart_if_known($email);   /* a bag already filled is saved for this address now */
     if (function_exists('crm_sync_contact')) @crm_sync_contact($email, '', 'quiz', 'lead');
     if (function_exists('queue_welcome')) @queue_welcome($email, '', 'quiz');
   }

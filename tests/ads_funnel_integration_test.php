@@ -24,6 +24,10 @@ declare(strict_types=1);
  * cookie is missing; a payment PayPal or Paystack confirms with no browser sends one server Purchase ('Purchase-<ref>',
  * the thank-you page's id) with the consent and match data saved at checkout, never twice and never without consent;
  * the dashboard and Finance show campaign and ad click beside the source.
+ * Group 4 (section 12): the bag is saved once an address is known (sign-up, quiz, free guide, sign-in, checkout's email
+ * with the box ticked), only with marketing consent and in the shopper's own currency; reminders go at 2, 24 and 72 hours,
+ * stop on a purchase or an unsubscribe, at most one a day; a bundle keeps its bundle price and is left out once it ends;
+ * the email button brings the bag back in any browser.
  * It sets up every product, order and setting it needs and puts them back afterwards.
  */
 putenv('APP_ENV=test');
@@ -73,6 +77,20 @@ $cleanup = static function () use ($db, $ref): void {
     foreach (['m_leads', 'm_marketing_consent_events', 'm_crm_contacts', 'm_lifecycle_enrollments', 'm_quiz_answers'] as $t) $db->query("DELETE FROM {$t} WHERE email LIKE 'ft3-%@example.test'");
     $db->query("DELETE FROM m_email_queue WHERE to_email LIKE 'ft3-%@example.test'");
     $db->query("DELETE FROM m_rate WHERE rkey LIKE '%198.51.100.7%'");
+    /* group 4: the saved bags, leads, orders and emails of section 12 (every address is ft4-...@example.test; a bag the
+       earlier sections' sign-ups saved too), the bundle, the welcome code and the signed-in shopper */
+    $db->query("DELETE FROM m_carts WHERE email LIKE 'ft4-%@example.test' OR email LIKE 'ft3-%@example.test' OR email LIKE 'funnel-%@example.test'");
+    $db->query("DELETE FROM m_order_items WHERE order_id IN (SELECT id FROM (SELECT id FROM m_orders WHERE email LIKE 'ft4-%@example.test') x)");
+    $db->query("DELETE FROM m_orders WHERE email LIKE 'ft4-%@example.test'");
+    foreach (['m_leads', 'm_marketing_consent_events', 'm_crm_contacts', 'm_lifecycle_enrollments', 'm_lifecycle_events', 'm_quiz_answers', 'm_suppress'] as $t) $db->query("DELETE FROM {$t} WHERE email LIKE 'ft4-%@example.test'");
+    $db->query("DELETE FROM m_email_queue WHERE to_email LIKE 'ft4-%@example.test'");
+    $db->query("DELETE FROM m_rate WHERE rkey LIKE '%198.51.100.4_'");
+    $db->query('DELETE FROM m_pack_items WHERE pack_product_id=900303');
+    if ($db->query("SHOW TABLES LIKE 'm_catalog_publications'")->num_rows > 0) $db->query('DELETE FROM m_catalog_publications WHERE product_id=900303');
+    $db->query('DELETE FROM eshop_products WHERE product_id=900303');
+    $db->query("DELETE FROM m_settings WHERE setting_key='bundle.900303'");
+    $db->query("DELETE FROM m_promos WHERE code='FT4WELCOME'");
+    if ($db->query("SHOW TABLES LIKE 'guest_registration'")->num_rows > 0) $db->query("DELETE FROM guest_registration WHERE email LIKE 'ft4-%@example.test'");
     settings_all(true);
 };
 $cleanup();
@@ -838,6 +856,276 @@ foreach (['m/admin/dashboard.php' => 'Sales after refunds', 'm/admin/finance.php
     af_check("11.10 {$pagePath} shows Source, Campaign and Ad click columns, with no PHP error", strpos($html, '<th>Source</th><th>Campaign</th><th>Ad click</th>') !== false && strpos($html, $moneyHead) !== false
         && preg_match('/(Fatal error|Warning:|Notice:|Deprecated:|Uncaught)/', $html) === 0, substr((string)preg_replace('/\s+/', ' ', strip_tags($html)), 0, 400));
 }
+
+/* ---------- 12. abandoned bags and checkout that reach people (group 4) ----------
+   A bag is saved for an address once it is known (add to bag, sign-up, quiz, free guide, sign-in, checkout's email with
+   the box ticked), only with marketing consent, in the shopper's own currency. Up to three reminders follow: 2 hours,
+   24 hours and 72 hours after the bag was saved, each only while the bag was not bought, the person did not unsubscribe
+   and no other abandoned-bag email went in the last day. A bundle keeps its bundle price; once it ends, no email offers it. */
+putenv('APPROVED_MARKETING_PROGRAMS=abandoned_cart_v1,brand_welcome_v1');
+putenv('LIFECYCLE_SCANS=1');
+putenv('PROMOTIONS_ENABLED=1');
+putenv('WELCOME_OFFER_CODE=FT4WELCOME');
+$chicago4 = new DateTimeZone('America/Chicago');
+$GLOBALS['upward_bundle_now'] = new DateTimeImmutable('2026-12-10 12:00:00', $chicago4);
+$keepCountries4 = []; $r = $db->query("SELECT country_code,sales_rate,commission_rate,enabled FROM m_countries WHERE country_code IN ('US','NG')");
+while ($r && ($row = $r->fetch_assoc())) $keepCountries4[$row['country_code']] = $row;
+af_sql($db, "UPDATE m_countries SET sales_rate=1,commission_rate=1,enabled=1 WHERE country_code='US'");
+af_sql($db, "UPDATE m_countries SET sales_rate=1500,commission_rate=1000,enabled=1 WHERE country_code='NG'");
+countries_all(false, true);
+af_sql($db, "INSERT INTO m_promos (code,kind,value,label,min_subtotal,active,first_order_only) VALUES ('FT4WELCOME','percent',15,'',0,1,1)");
+/* a retail bundle of the two test bottles at 25% off each until December 25 (60.00 loose, 45.00 bundled) */
+af_sql($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,image,description,category,status,sku,is_pack,pack_pv,product_type) VALUES (900303,'FUNNELTEST Duo',60.00,50.00,50,50,0,'','A bundle','Packs','1','FUNNELTEST-DUO',1,0,3)");
+af_sql($db, 'INSERT INTO m_pack_items (pack_product_id,product_id,qty) VALUES (900303,900301,1),(900303,900302,1)');
+if ($db->query("SHOW TABLES LIKE 'm_catalog_publications'")->num_rows > 0) {
+    $row = $db->query('SELECT * FROM eshop_products WHERE product_id=900303')->fetch_assoc();
+    $digest = catalog_product_digest($row); $pid = 900303; $price = 60.0; $points = 50.0; $bv = 50.0; $qty = 0;
+    $st = $db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256,published_by,published_at) VALUES (?,'published',?,?,?,?,?,'funnel:test',NOW())");
+    $st->bind_param('idddis', $pid, $price, $points, $bv, $qty, $digest); $st->execute();
+    catalog_publications(true);
+}
+setting_save($db, 'bundle.900303', ['percent' => 25, 'starts_at' => '2026-12-04 00:00:00', 'ends_at' => '2026-12-25 23:59:59', 'zone' => 'America/Chicago'], 'funnel-test', 'group 4 fixture');
+settings_all(true); pack_items(900303, true);
+
+$ft4Cart = static function (string $email) use ($db): ?array { $st = $db->prepare('SELECT * FROM m_carts WHERE email=?'); $st->bind_param('s', $email); $st->execute(); return $st->get_result()->fetch_assoc() ?: null; };
+$ft4Mail = static function (string $email) use ($db): array { $st = $db->prepare("SELECT flow,step_key,subject,html FROM m_email_queue WHERE to_email=? AND program_key='abandoned_cart' ORDER BY id"); $st->bind_param('s', $email); $st->execute(); return $st->get_result()->fetch_all(MYSQLI_ASSOC); };
+/* the bag was saved $saved hours ago; the last abandoned-bag email went $last hours ago (null: none) */
+$ft4Age = static function (string $email, int $saved, ?int $last = null) use ($db): void {
+    $st = $db->prepare('UPDATE m_carts SET saved_at=NOW()-INTERVAL ? HOUR, last_reminded_at=IF(?<0,NULL,NOW()-INTERVAL ? HOUR), updated_at=updated_at WHERE email=?');
+    $l = $last ?? -1; $st->bind_param('iiis', $saved, $l, $l, $email); $st->execute();
+};
+$ft4Scan = static fn(): int => abandoned_carts_scan($db);
+$ft4Bag = static function (array $cart, string $country = 'US'): void { $_SESSION = ['m_country' => $country, 'mcart' => $cart]; };
+$ft4Count = static function (string $sql) use ($db): int { $r = $db->query($sql); return $r ? (int)$r->fetch_row()[0] : -1; };
+$ft4Latest = static function (string $email) use ($db): array { $st = $db->prepare("SELECT action,source FROM m_marketing_consent_events WHERE email=? ORDER BY id DESC LIMIT 1"); $st->bind_param('s', $email); $st->execute(); return $st->get_result()->fetch_assoc() ?: []; };
+$ft4Href = static function (string $html): string { return preg_match('~href="(https?://[^"]*/m/add\.php\?restore=[^"]+)"~', $html, $m) ? html_entity_decode($m[1], ENT_QUOTES) : ''; };
+
+$mc = []; $r = $db->query('SHOW COLUMNS FROM m_carts'); while ($r && ($c = $r->fetch_assoc())) $mc[$c['Field']] = true;
+af_check('12.0 migration 069 gives a saved bag its saved time, currency, country, price level and last reminder time', isset($mc['saved_at'], $mc['currency'], $mc['country_code'], $mc['price_channel'], $mc['last_reminded_at']));
+
+/* 12.1 to 12.4 through the test web server */
+if ($up) {
+    /* a sign-up after an add to the bag */
+    $lj = ['upw_consent' => 'accepted']; $ip = '198.51.100.41';
+    af_http($port, 'GET', '/m/add.php?id=900301&qty=2', $lj, null, [], $ip);
+    $fp = af_http($port, 'GET', '/m/free.php', $lj, null, [], $ip);
+    $c4 = preg_match('/name="csrf" value="([a-f0-9]+)"/', $fp['body'], $cm) ? $cm[1] : '';
+    $lr = json_decode(af_http($port, 'POST', '/m/lead.php', $lj, ['__json' => ['csrf' => $c4, 'email' => 'ft4-lead@example.test', 'marketing_consent' => true, 'source' => 'footer']], [], $ip)['body'], true);
+    $cart = $ft4Cart('ft4-lead@example.test');
+    $items = $cart ? (json_decode((string)$cart['items_json'], true) ?: []) : [];
+    af_check('12.1 a sign-up after an add to the bag saves the bag for that address, priced as the bag priced it, in dollars',
+        ($lr['ok'] ?? false) === true && $cart && $cart['status'] === 'active' && (int)$cart['reminded'] === 0 && $cart['currency'] === 'USD' && $cart['saved_at'] !== null
+        && count($items) === 1 && (int)$items[0]['id'] === 900301 && (int)$items[0]['qty'] === 2 && abs((float)$items[0]['line'] - 60.0) < 0.005, json_encode([$lr, $cart]).' '.$serverErrors());
+    $ft4Scan();
+    af_check('12.1 nothing is sent before two hours', $ft4Mail('ft4-lead@example.test') === []);
+    $ft4Age('ft4-lead@example.test', 3);
+    $ft4Scan();
+    $mail = $ft4Mail('ft4-lead@example.test'); $html = (string)($mail[0]['html'] ?? '');
+    $after = $ft4Cart('ft4-lead@example.test');
+    af_check('12.1 two hours after the bag was saved reminder 1 is queued: the bag with its prices and one button back to it',
+        count($mail) === 1 && $mail[0]['flow'] === 'abandoned_cart' && $mail[0]['step_key'] === 'reminder_1' && $mail[0]['subject'] === 'You left something in your bag'
+        && strpos($html, 'FUNNELTEST Bottle') !== false && strpos($html, '$60.00') !== false && substr_count($html, 'Back to my bag') === 1 && $ft4Href($html) !== '', substr(strip_tags($html), 0, 500));
+    af_check('12.1 the bag records it: one reminder, when it went', $after && (int)$after['reminded'] === 1 && $after['status'] === 'emailed' && $after['last_reminded_at'] !== null);
+
+    /* the button brings the bag back in another browser */
+    $href = $ft4Href($html); $rpath = (string)parse_url($href, PHP_URL_PATH).'?'.(string)parse_url($href, PHP_URL_QUERY);
+    $fresh = ['upw_consent' => 'accepted'];
+    $rr = af_http($port, 'GET', $rpath, $fresh, null, [], '198.51.100.42');
+    $rb = af_http($port, 'GET', '/m/cart.php', $fresh, null, [], '198.51.100.42');
+    $rvc = $events($rb['body'], 'ViewCart');
+    af_check('12.2 the email button brings the saved bag back in another browser, and sends no AddToCart', $rr['status'] === 302 && ($rvc[0]['content_ids'] ?? null) === ['FUNNELTEST-A'] && ($rvc[0]['num_items'] ?? 0) === 2
+        && $events($rb['body'], 'AddToCart') === [], $rr['status'].' '.json_encode($rvc).' '.$serverErrors());
+    $bad = ['upw_consent' => 'accepted'];
+    af_http($port, 'GET', '/m/add.php?restore='.(int)$after['id'].'&t='.str_repeat('0', 32), $bad, null, [], '198.51.100.43');
+    $bb = af_http($port, 'GET', '/m/cart.php', $bad, null, [], '198.51.100.43');
+    $bvc = $events($bb['body'], 'ViewCart');
+    $tok = preg_match('/[?&]t=([a-f0-9]{32})/', $href, $tm) ? $tm[1] : '';
+    af_check('12.2 a changed link brings nothing back', !in_array('FUNNELTEST-A', (array)($bvc[0]['content_ids'] ?? []), true) && bag_restore_items((int)$after['id'], str_repeat('0', 32)) === []
+        && bag_restore_items((int)$after['id'], $tok) === [900301 => 2]);
+
+    /* checkout: the email field, with and without the box */
+    $cj = ['upw_consent' => 'accepted']; $ip = '198.51.100.44';
+    af_http($port, 'GET', '/m/add.php?id=900302', $cj, null, [], $ip);
+    $cop = af_http($port, 'GET', '/m/checkout.php', $cj, null, [], $ip);
+    $cc = preg_match('/name="csrf" value="([a-f0-9]+)"/', $cop['body'], $cm) ? $cm[1] : '';
+    af_check('12.3 checkout posts the email when it is filled in and the box is ticked (leaving the field, or ticking), and takes it back when unticked',
+        $cop['status'] === 200 && strpos($cop['body'], "fetch('/m/save-bag.php'") !== false && strpos($cop['body'], "em.addEventListener('blur',saveBag)") !== false
+        && strpos($cop['body'], "mk.addEventListener('change',saveBag)") !== false && strpos($cop['body'], 'if(!mk.checked){if(last){post(last,false);') !== false, $cop['status'].' '.$serverErrors());
+    $save = static function (string $email, string $consent, string $csrf) use ($port, &$cj, $ip): array {
+        $res = af_http($port, 'POST', '/m/save-bag.php', $cj, ['csrf' => $csrf, 'email' => $email, 'marketing_consent' => $consent], [], $ip);
+        return ['status' => $res['status'], 'json' => json_decode($res['body'], true)];
+    };
+    $no = $save('ft4-checkout@example.test', '0', $cc);
+    af_check('12.3 without the box ticked nothing is saved: no bag, no lead, no consent', $no['status'] === 200 && ($no['json']['saved'] ?? null) === false && $ft4Cart('ft4-checkout@example.test') === null
+        && $ft4Count("SELECT COUNT(*) FROM m_leads WHERE email='ft4-checkout@example.test'") === 0 && $ft4Count("SELECT COUNT(*) FROM m_marketing_consent_events WHERE email='ft4-checkout@example.test'") === 0, json_encode($no));
+    $forged = $save('ft4-checkout@example.test', '1', 'not-the-token');
+    af_check('12.3 without the session token it is refused and nothing is saved', $forged['status'] === 403 && $ft4Cart('ft4-checkout@example.test') === null);
+    $yes = $save('ft4-checkout@example.test', '1', $cc);
+    $cart = $ft4Cart('ft4-checkout@example.test');
+    af_check('12.3 with the box ticked the bag is saved, the address is a lead and its consent is recorded',
+        $yes['status'] === 200 && ($yes['json']['saved'] ?? null) === true && $cart && $cart['status'] === 'active' && strpos((string)$cart['items_json'], '900302') !== false
+        && $ft4Count("SELECT COUNT(*) FROM m_leads WHERE email='ft4-checkout@example.test' AND source='checkout'") === 1 && $ft4Latest('ft4-checkout@example.test') === ['action' => 'granted', 'source' => 'checkout_email'], json_encode([$yes, $cart]).' '.$serverErrors());
+    $off = $save('ft4-checkout@example.test', '0', $cc);
+    af_check('12.3 unticking takes it back: that bag gets no reminders and the consent this page recorded is withdrawn',
+        ($off['json']['saved'] ?? null) === false && ($ft4Cart('ft4-checkout@example.test')['status'] ?? '') === 'withdrawn' && ($ft4Latest('ft4-checkout@example.test')['action'] ?? '') === 'withdrawn' && !consent_ok('ft4-checkout@example.test'));
+    $save('ft4-typo@example.test', '1', $cc); $save('ft4-fixed@example.test', '1', $cc);
+    af_check('12.3 a corrected address: the mistyped one gets nothing, the corrected one is saved', ($ft4Cart('ft4-typo@example.test')['status'] ?? '') === 'withdrawn' && !consent_ok('ft4-typo@example.test')
+        && ($ft4Cart('ft4-fixed@example.test')['status'] ?? '') === 'active' && consent_ok('ft4-fixed@example.test'));
+    af_check('12.3 it is rate-limited and needs a POST', strpos($src('m/save-bag.php'), "rate_limit(rate_key('save_bag'), 30, 3600)") !== false && af_http($port, 'GET', '/m/save-bag.php', $cj, null, [], $ip)['status'] === 405);
+
+    /* the free guide, the quiz and sign-in save a bag already filled */
+    $gj = ['upw_consent' => 'accepted']; $ip = '198.51.100.45';
+    af_http($port, 'GET', '/m/add.php?id=900301', $gj, null, [], $ip);
+    $gp = af_http($port, 'GET', '/m/free.php', $gj, null, [], $ip);
+    $gc = preg_match('/name="csrf" value="([a-f0-9]+)"/', $gp['body'], $cm) ? $cm[1] : '';
+    af_http($port, 'POST', '/m/free.php', $gj, ['csrf' => $gc, 'email' => 'ft4-guide@example.test', 'marketing_consent' => '1'], [], $ip);
+    af_check('12.4 the free guide saves a bag already filled for the address it was given', ($ft4Cart('ft4-guide@example.test')['status'] ?? '') === 'active', $serverErrors());
+    $qj = ['upw_consent' => 'accepted']; $ip = '198.51.100.46';
+    af_http($port, 'GET', '/m/add.php?id=900302', $qj, null, [], $ip);
+    $qp = af_http($port, 'GET', '/m/quiz.php', $qj, null, [], $ip);
+    $qc = preg_match('/name="csrf" value="([a-f0-9]+)"/', $qp['body'], $cm) ? $cm[1] : '';
+    af_http($port, 'POST', '/m/quiz.php', $qj, ['csrf' => $qc, 'goal' => 'sugar', 'email' => 'ft4-quiz@example.test'], [], $ip);
+    af_check('12.4 so does the quiz', strpos((string)($ft4Cart('ft4-quiz@example.test')['items_json'] ?? ''), '900302') !== false, $serverErrors());
+    $madeUsers = false;
+    if ($db->query("SHOW TABLES LIKE 'guest_registration'")->num_rows === 0) {
+        $madeUsers = true;
+        af_sql($db, "CREATE TABLE guest_registration (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id VARCHAR(110) NOT NULL, ref_id VARCHAR(110) NOT NULL DEFAULT '', nom_id VARCHAR(110) NOT NULL DEFAULT '', username VARCHAR(190) NOT NULL DEFAULT '', password VARCHAR(255) NOT NULL, first_name VARCHAR(80) NOT NULL DEFAULT '', last_name VARCHAR(80) NOT NULL DEFAULT '', email VARCHAR(190) NOT NULL, telephone VARCHAR(60) NOT NULL DEFAULT '', admin_status VARCHAR(8) NOT NULL DEFAULT '0', user_status VARCHAR(8) NOT NULL DEFAULT '0', registration_date DATETIME NULL, reg_from VARCHAR(40) NOT NULL DEFAULT 'storefront', UNIQUE KEY uq_guest_user (user_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
+    $pw = 'Ft4-'.bin2hex(random_bytes(6)); $hash = password_hash($pw, PASSWORD_DEFAULT); $mem = 'ft4-member@example.test';
+    $iu = $db->prepare("INSERT INTO guest_registration (user_id,username,password,first_name,last_name,email,telephone,registration_date) VALUES ('FT4MEMBER',?,?,'Ada','Member',?,'',NOW())");
+    $iu->bind_param('sss', $mem, $hash, $mem);
+    if ($iu->execute()) {
+        consent_record($mem, true, 'funnel-test');
+        $mj = ['upw_consent' => 'accepted']; $ip = '198.51.100.47';
+        af_http($port, 'GET', '/m/add.php?id=900301', $mj, null, [], $ip);
+        $lp = af_http($port, 'GET', '/m/login.php', $mj, null, [], $ip);
+        $lc = preg_match('/name="csrf" value="([a-f0-9]+)"/', $lp['body'], $cm) ? $cm[1] : '';
+        $in = af_http($port, 'POST', '/m/login.php', $mj, ['csrf' => $lc, 'login' => $mem, 'password' => $pw], [], $ip);
+        $mc4 = $ft4Cart($mem);
+        af_check('12.4 signing in saves the bag filled before it for the account (with its first name)', $in['status'] === 302 && $mc4 && $mc4['status'] === 'active' && $mc4['name'] === 'Ada', $in['status'].' '.json_encode($mc4).' '.$serverErrors());
+    } else {
+        echo "SKIP - 12.4 sign-in: this database's guest_registration takes no test account\n";
+    }
+    if ($madeUsers) $db->query('DROP TABLE guest_registration');
+    af_check('12.4 a new account with the email box ticked saves the bag too', strpos($src('m/register.php'), "if (\$marketing && function_exists('snapshot_cart_if_known')) @snapshot_cart_if_known(\$d['email']") !== false);
+}
+
+/* 12.5 the three reminders: timing, once a day at most, the same bag saved again */
+$GLOBALS['upward_bundle_now'] = new DateTimeImmutable('2026-12-10 12:00:00', $chicago4);
+$ft4Bag([900301 => 1]);
+af_check('12.5 no marketing consent: no bag is saved at all', snapshot_cart_if_known('ft4-noconsent@example.test') === false && $ft4Cart('ft4-noconsent@example.test') === null);
+consent_record('ft4-steps@example.test', true, 'funnel-test');
+af_check('12.5 with consent the bag is saved', snapshot_cart_if_known('ft4-steps@example.test', 'Ada') === true && $ft4Cart('ft4-steps@example.test') !== null);
+$e = 'ft4-steps@example.test';
+$ft4Age($e, 1); $ft4Scan();
+af_check('12.5 at one hour nothing is sent', $ft4Mail($e) === []);
+$ft4Age($e, 3); $ft4Scan();
+af_check('12.5 at two hours reminder 1', count($ft4Mail($e)) === 1 && (int)$ft4Cart($e)['reminded'] === 1);
+$savedBefore = (string)$ft4Cart($e)['saved_at'];
+snapshot_cart_if_known($e, 'Ada');
+$again = $ft4Cart($e);
+af_check('12.5 saving the same bag again leaves its reminders where they are', (int)$again['reminded'] === 1 && (string)$again['saved_at'] === $savedBefore && $again['status'] === 'emailed');
+$ft4Scan();
+af_check('12.5 a second run sends nothing more', count($ft4Mail($e)) === 1);
+$ft4Age($e, 25, 23); $ft4Scan();
+af_check('12.5 at 24 hours reminder 2 waits while the last abandoned-bag email is under a day old', count($ft4Mail($e)) === 1);
+$ft4Age($e, 25, 25); $ft4Scan(); $m = $ft4Mail($e);
+af_check('12.5 then reminder 2 goes, with its own step and words', count($m) === 2 && $m[1]['flow'] === 'abandoned_cart2' && $m[1]['step_key'] === 'reminder_2' && $m[1]['subject'] === 'Your bag is still here'
+    && strpos($m[1]['html'], 'Your picks are still in your bag.') !== false && strpos($m[1]['html'], 'Hi Ada.') !== false && strpos($m[1]['html'], '$30.00') !== false);
+$ft4Age($e, 50, 25); $ft4Scan();
+af_check('12.5 reminder 3 is not due before 72 hours', count($ft4Mail($e)) === 2);
+$ft4Age($e, 73, 25); $ft4Scan(); $m = $ft4Mail($e);
+af_check('12.5 at 72 hours reminder 3, the last one, offers the welcome code to someone who has not ordered', count($m) === 3 && $m[2]['flow'] === 'abandoned_cart3' && $m[2]['step_key'] === 'reminder_3'
+    && $m[2]['subject'] === 'One last note about your bag' && strpos($m[2]['html'], 'FT4WELCOME') !== false && strpos($m[2]['html'], '15% off your first order') !== false
+    && strpos($m[2]['html'], 'This is the last email we will send about this bag.') !== false, substr(strip_tags((string)($m[2]['html'] ?? '')), 0, 600));
+af_check('12.5 reminders 1 and 2 never mention a code', strpos($m[0]['html'], 'FT4WELCOME') === false && strpos($m[1]['html'], 'FT4WELCOME') === false);
+$ft4Age($e, 100, 30); $ft4Scan();
+af_check('12.5 after reminder 3 nothing more is sent', count($ft4Mail($e)) === 3);
+$ft4Bag([900301 => 2]); snapshot_cart_if_known($e, 'Ada');
+af_check('12.5 a changed bag starts the reminders again', (int)$ft4Cart($e)['reminded'] === 0 && $ft4Cart($e)['status'] === 'active');
+$ft4Age($e, 3, 5); $ft4Scan();
+af_check('12.5 and still at most one abandoned-bag email a day', count($ft4Mail($e)) === 3);
+
+/* 12.6 what stops them */
+$ft4Bag([900301 => 1]);
+consent_record('ft4-unsub@example.test', true, 'funnel-test'); snapshot_cart_if_known('ft4-unsub@example.test');
+suppress_email('ft4-unsub@example.test', 'recipient_request', 'funnel-test');
+$ft4Age('ft4-unsub@example.test', 3); $ft4Scan();
+af_check('12.6 unsubscribed: no reminder, and the bag is not looked at again', $ft4Mail('ft4-unsub@example.test') === [] && ($ft4Cart('ft4-unsub@example.test')['status'] ?? '') === 'no_consent');
+consent_record('ft4-bought@example.test', true, 'funnel-test'); snapshot_cart_if_known('ft4-bought@example.test');
+$ft4Age('ft4-bought@example.test', 3);
+af_sql($db, "INSERT INTO m_orders (ref,email,name,status,payment_status,subtotal,total,currency,amount_expected,amount_captured) VALUES ('UP-FA0000C1','FT4-Bought@example.test','Ft Four','paid','captured',30,30,'USD',30,30)");
+$ft4Scan();
+af_check('12.6 bought since the bag was saved (any letter case): no reminder, and the bag counts as recovered', $ft4Mail('ft4-bought@example.test') === [] && ($ft4Cart('ft4-bought@example.test')['status'] ?? '') === 'recovered');
+consent_record('ft4-repeat@example.test', true, 'funnel-test'); snapshot_cart_if_known('ft4-repeat@example.test');
+af_sql($db, "INSERT INTO m_orders (ref,email,name,status,payment_status,subtotal,total,currency,amount_expected,amount_captured,created_at,paid_at) VALUES ('UP-FA0000C2','ft4-repeat@example.test','Ft Four','delivered','captured',30,30,'USD',30,30,NOW()-INTERVAL 30 DAY,NOW()-INTERVAL 30 DAY)");
+$ft4Age('ft4-repeat@example.test', 3); $ft4Scan();
+af_check('12.6 an order from before the bag was saved does not stop the reminders', count($ft4Mail('ft4-repeat@example.test')) === 1);
+af_sql($db, "UPDATE m_carts SET reminded=2 WHERE email='ft4-repeat@example.test'");
+$ft4Age('ft4-repeat@example.test', 73, 25); $ft4Scan(); $m = $ft4Mail('ft4-repeat@example.test');
+af_check('12.6 reminder 3 offers no welcome code to someone who has ordered before', count($m) === 2 && $m[1]['step_key'] === 'reminder_3' && strpos($m[1]['html'], 'FT4WELCOME') === false);
+consent_record('ft4-old@example.test', true, 'funnel-test'); snapshot_cart_if_known('ft4-old@example.test');
+$ft4Age('ft4-old@example.test', 8 * 24); $ft4Scan();
+af_check('12.6 a bag saved more than seven days ago gets none', $ft4Mail('ft4-old@example.test') === []);
+putenv('APPROVED_MARKETING_PROGRAMS=brand_welcome_v1');
+consent_record('ft4-unapproved@example.test', true, 'funnel-test'); snapshot_cart_if_known('ft4-unapproved@example.test');
+$ft4Age('ft4-unapproved@example.test', 3);
+af_check('12.6 with the program not approved in Admin nothing is sent', $ft4Scan() === 0 && $ft4Mail('ft4-unapproved@example.test') === []);
+putenv('APPROVED_MARKETING_PROGRAMS=abandoned_cart_v1,brand_welcome_v1');
+$log4 = []; lifecycle_generate($log4);
+af_check('12.6 the scheduler runs it (lifecycle_generate)', preg_grep('/^abandoned-cart queued: [1-9]/', $log4) !== [] && count($ft4Mail('ft4-unapproved@example.test')) === 1, json_encode($log4));
+
+/* 12.7 the shopper's own currency */
+consent_record('ft4-naira@example.test', true, 'funnel-test');
+$ft4Bag([900301 => 2], 'NG'); $t4 = cart_compute();
+$want = round((float)$t4['subtotal'] - (float)$t4['qty_savings'], 0); $lineNg = (float)($t4['items'][0]['line'] ?? 0);
+snapshot_cart_if_known('ft4-naira@example.test', 'Ngozi');
+$c = $ft4Cart('ft4-naira@example.test');
+af_check('12.7 a Nigerian bag is saved in naira, at the bag page\'s own subtotal, not the dollar price', $c && $c['currency'] === 'NGN' && $c['country_code'] === 'NG' && $want > 1000 && abs((float)$c['subtotal'] - $want) < 0.5, json_encode([$c, $want]));
+$ft4Age('ft4-naira@example.test', 3); $ft4Scan(); $m = $ft4Mail('ft4-naira@example.test');
+af_check('12.7 and its email shows naira', count($m) === 1 && strpos($m[0]['html'], esc(money_in($lineNg, 'NGN'))) !== false && strpos($m[0]['html'], esc(money_in($want, 'NGN'))) !== false
+    && strpos($m[0]['html'], '$60.00') === false && strpos($m[0]['html'], '$30.00') === false, substr(strip_tags((string)($m[0]['html'] ?? '')), 0, 400));
+
+/* 12.8 the Christmas bundle */
+consent_record('ft4-bundle@example.test', true, 'funnel-test');
+$ft4Bag([900303 => 1, 900302 => 1]); $t4 = cart_compute();
+$bl = 0.0; foreach ($t4['items'] as $it) if ((int)$it['product_id'] === 900303) $bl = (float)$it['line'];
+snapshot_cart_if_known('ft4-bundle@example.test');
+$saved = []; foreach (json_decode((string)($ft4Cart('ft4-bundle@example.test')['items_json'] ?? '[]'), true) ?: [] as $it) $saved[(int)$it['id']] = $it;
+af_check('12.8 a bundle line is saved at its bundle price (25% off each bottle: 45.00, not 60.00)', abs($bl - 45.0) < 0.005 && (int)($saved[900303]['bundle'] ?? 0) === 1 && abs((float)($saved[900303]['line'] ?? 0) - 45.0) < 0.005, json_encode($saved));
+$ft4Age('ft4-bundle@example.test', 3); $ft4Scan(); $m = $ft4Mail('ft4-bundle@example.test');
+af_check('12.8 its email shows the bundle price and when it ends', count($m) === 1 && strpos($m[0]['html'], 'FUNNELTEST Duo') !== false && strpos($m[0]['html'], '$45.00') !== false
+    && strpos($m[0]['html'], 'Bundle price until December 25 at 11:59 PM CST') !== false, substr(strip_tags((string)($m[0]['html'] ?? '')), 0, 500));
+$GLOBALS['upward_bundle_now'] = new DateTimeImmutable('2026-12-26 09:00:00', $chicago4);
+$ft4Age('ft4-bundle@example.test', 25, 25); $ft4Scan(); $m = $ft4Mail('ft4-bundle@example.test');
+$h2 = (string)($m[1]['html'] ?? '');
+af_check('12.8 after the bundle ends the email offers no old price: the bundle is left out and said to have ended, the rest keeps its price',
+    count($m) === 2 && strpos($h2, '$45.00') === false && strpos($h2, 'Bundle price until') === false && strpos($h2, 'The FUNNELTEST Duo offer has ended, so it is no longer in your bag.') !== false
+    && strpos($h2, 'FUNNELTEST Second') !== false && strpos($h2, '<b>$30.00</b>') !== false, substr(strip_tags($h2), 0, 500));
+af_check('12.8 the restore link leaves the ended bundle out (the bag adds only what is on sale)', product(900303) === null);
+$GLOBALS['upward_bundle_now'] = new DateTimeImmutable('2026-12-10 12:00:00', $chicago4);
+consent_record('ft4-bundleonly@example.test', true, 'funnel-test');
+$ft4Bag([900303 => 1]); snapshot_cart_if_known('ft4-bundleonly@example.test');
+af_sql($db, "UPDATE m_carts SET reminded=2 WHERE email='ft4-bundleonly@example.test'");
+$ft4Age('ft4-bundleonly@example.test', 73, 25); $ft4Scan(); $m = $ft4Mail('ft4-bundleonly@example.test');
+af_check('12.8 reminder 3 for a bag holding only a bundle names no code (a code never comes off a bundle)', count($m) === 1 && $m[0]['step_key'] === 'reminder_3' && strpos($m[0]['html'], 'FT4WELCOME') === false);
+
+/* 12.9 the words */
+$copy = '';
+foreach ([1, 2, 3] as $s) { [$subj, $body] = tpl_abandoned('Ada', [['name' => 'FUNNELTEST Bottle', 'qty' => 1, 'line' => 30.0]], 30.0, 'USD', $s, ['url' => 'http://upward.test/m/cart.php', 'offer' => '']); $copy .= $subj."\n".$body; }
+af_check('12.9 the three emails: no em dash, one button each, no disease words', strpos($copy, "\u{2014}") === false && stripos($copy, '&mdash;') === false && substr_count($copy, 'Back to my bag') === 3
+    && preg_match('/\b(cure|treat|prevent|disease|diagnos)/i', strip_tags($copy)) === 0);
+af_check('12.9 sign-in and the sign-up pages call the bag save', strpos($src('m/login.php'), 'snapshot_cart_for_user((string)$msg)') !== false && strpos($src('m/lead.php'), 'snapshot_cart_if_known($email)') !== false
+    && strpos($src('m/free.php'), 'snapshot_cart_if_known($email)') !== false && strpos($src('m/quiz.php'), 'snapshot_cart_if_known($email)') !== false);
+
+foreach ($keepCountries4 as $code => $row) {
+    $st = $db->prepare('UPDATE m_countries SET sales_rate=?,commission_rate=?,enabled=? WHERE country_code=?');
+    $sr = (float)$row['sales_rate']; $cr = (float)$row['commission_rate']; $en = (int)$row['enabled']; $st->bind_param('ddis', $sr, $cr, $en, $code); $st->execute();
+}
+countries_all(false, true);
+unset($GLOBALS['upward_bundle_now']);
+$_SESSION = [];
+putenv('APPROVED_MARKETING_PROGRAMS'); putenv('LIFECYCLE_SCANS'); putenv('PROMOTIONS_ENABLED'); putenv('WELCOME_OFFER_CODE');
 
 /* ---------- clean up ---------- */
 $cleanup();

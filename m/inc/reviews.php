@@ -141,13 +141,15 @@ function reviews_schema_items(int $pid, int $limit = 5): array {
 
 /* Recent approved customer reviews across the whole catalog, for the home page's "What customers say". The home page
    prints each one's words with no label, so only reviews whose words may show without one: a customer's (never a Brand
-   Partner's or staff review, is_partner), with its words shown (never a rating-only review, text_hidden) and words to
-   show. Returns [] when there are none, so the home page can fall back to honest copy. */
+   Partner's or staff review, is_partner, nor one of a product the reviewer got free, incentivized, which is shown
+   marked "Got this product free" on the product page and the reviews wall only), with its words shown (never a
+   rating-only review, text_hidden) and words to show. Returns [] when there are none, so the home page can fall back to
+   honest copy. */
 function recent_reviews($limit=3){
   $out = []; $l = db(); if (!$l) return $out; $limit = max(1, (int)$limit);
   $q = @mysqli_query($l, "select r.name, r.rating, r.title, r.body, r.product_id,
         (select product_name from eshop_products p where p.product_id=r.product_id limit 1) pname
-        from m_reviews r where r.status='approved' and r.is_partner=0 and r.text_hidden=0 and trim(r.body)<>''
+        from m_reviews r where r.status='approved' and r.is_partner=0 and r.incentivized=0 and r.text_hidden=0 and trim(r.body)<>''
         order by r.created_at desc, r.id desc limit ".$limit);
   if ($q) while ($x = mysqli_fetch_assoc($q)) $out[] = $x;
   return $out;

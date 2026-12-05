@@ -12,6 +12,7 @@
  */
 require_once __DIR__.'/lib.php';
 require_once __DIR__.'/email_flows.php';
+require_once __DIR__.'/email_ui.php';
 
 function app_url(){
   return canonical_base_url();
@@ -468,34 +469,18 @@ function mail_send_now($messageRef){
   return false;
 }
 
-/* The support mailbox from Site settings, as the last line every email carries ("Questions? Write to ..."), or ''. */
+/* The first line of every email's footer: how to reach a person (the support mailbox from Site settings), or ''. */
 function email_support_line(){
   $support = function_exists('company_setting') ? trim((string)company_setting('support_email')) : '';
   if ($support === '' || !filter_var($support, FILTER_VALIDATE_EMAIL)) return '';
-  return '<span style="font-size:13px;color:#39413c">Questions? Write to <a href="mailto:'.esc($support).'" style="color:#8a6420">'.esc($support).'</a>.</span><br>';
+  return '<p style="margin:0 0 10px;color:#f3ebdc">Questions? Reply to this email or write to <a href="mailto:'.esc($support).'" style="color:#ecd27a;text-decoration:underline">'.esc($support).'</a>.</p>';
 }
 
-/* One layout for every email. $heading is plain text: an entity a caller wrote ("&mdash;") is turned into its character
-   before the heading is escaped, so no email shows a literal "&mdash;" (go-live audit 2026-11-12, #56). The footer gives
-   the support address, so every order email ends with how to reach a person (#121). */
+/* The older way to build an email, kept so every caller still works: a heading, a body of HTML and an optional button,
+   in the one layout every email shares (m/inc/email_ui.php). $heading is plain text: an entity a caller wrote is turned
+   into its character before it is escaped, so no email shows a literal entity (go-live audit 2026-11-12, #56). */
 function email_layout($heading, $bodyHtml, $cta=null){
-  $heading = html_entity_decode((string)$heading, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-  $ctaHtml = '';
-  if (is_array($cta) && !empty($cta['url']) && !empty($cta['label'])) {
-    $ctaHtml = '<a href="'.esc($cta['url']).'" style="display:inline-block;background:#1c1a16;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 30px;border-radius:8px;font-family:Arial,Helvetica,sans-serif">'.esc($cta['label']).'</a>';
-  }
-  /* Same look as the site: a green band with the Upward name, white body, plain sans-serif. */
-  return '<!doctype html><html><body style="margin:0;background:#faf6ef"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf6ef"><tr><td align="center" style="padding:30px 14px">'
-    .'<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e8e1d4">'
-    .'<tr><td style="padding:18px 32px;background:#1c1a16"><span style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:bold;color:#ffffff"><span style="color:#b8862b">&#9728;</span> Upward</span></td></tr>'
-    .'<tr><td style="padding:26px 32px 0"><h1 style="font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:24px;line-height:1.25;color:#1c1a16;margin:0 0 14px">'.esc($heading).'</h1></td></tr>'
-    .'<tr><td style="padding:0 32px 6px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#39413c">'.$bodyHtml.'</td></tr>'
-    .($ctaHtml !== '' ? '<tr><td style="padding:8px 32px 30px">'.$ctaHtml.'</td></tr>' : '<tr><td style="height:18px"></td></tr>')
-    .'<tr><td style="padding:18px 32px;background:#faf6ef;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#6b655c">'
-    .email_support_line()
-    .esc(function_exists('company_setting') ? company_setting('legal_name', 'Upward Biotechnology International') : 'Upward Biotechnology International')
-    .(function_exists('company_setting') && company_setting('address') !== '' ? '<br>'.esc(company_setting('address')) : '').'<br>{{FOOTER_NOTICE}}'
-    .'</td></tr></table></td></tr></table></body></html>';
+  return email_render(['heading' => (string)$heading, 'blocks' => [(string)$bodyHtml], 'cta' => is_array($cta) ? $cta : null]);
 }
 
 function tpl_welcome($name){

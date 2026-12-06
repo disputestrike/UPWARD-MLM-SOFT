@@ -38,11 +38,24 @@ function email_lead_code_block(string ...$blocks): string
     return '<!--eu:code-->'.str_replace(['<!--eu:code-->', '<!--/eu:code-->'], '', implode('', $blocks)).'<!--/eu:code-->';
 }
 
+/* Is this code a free-shipping code (not a percent off)? */
+function email_lead_code_freeship(?array $code): bool
+{
+    return $code !== null && (string)($code['promo']['kind'] ?? '') === 'freeship';
+}
+
+/* The verb before the code's line: a percent code "takes 15% off your first order", a free-shipping code "gets you free
+   shipping on your first order". */
+function email_lead_code_verb(?array $code): string
+{
+    return email_lead_code_freeship($code) ? 'gets you' : 'takes';
+}
+
 /* "Your welcome code WELCOME15 takes 15% off your first order." ('' without a code) */
 function email_lead_code_reminder(?array $code): string
 {
     if (!$code) return '';
-    return email_lead_code_block(eui_p('Your welcome code <b>'.esc($code['code']).'</b> takes '.esc($code['line']).'.'));
+    return email_lead_code_block(eui_p('Your welcome code <b>'.esc($code['code']).'</b> '.email_lead_code_verb($code).' '.esc($code['line']).'.'));
 }
 
 function email_lead_check(?array $code): string
@@ -81,15 +94,16 @@ function email_tpl_welcome(string $name, string $email = '', string $country = '
     $code = email_lead_code($email);
     $blocks = [eui_p('Thanks for joining us.')];
     if ($code) {
+        /* a percent code comes off single bottles only; free shipping covers the whole order */
         $blocks[] = email_lead_code_block(
             eui_p('Here is your welcome code:'),
             eui_code($code['code'], ucfirst($code['line'])),
-            eui_p('Enter it in your bag at checkout. It comes off single bottles; packs already carry their own price.')
+            eui_p('Enter it in your bag at checkout.'.(email_lead_code_freeship($code) ? '' : ' It comes off single bottles; packs already carry their own price.'))
         );
     }
     $blocks[] = eui_p('Every Upward formula is built around one goal, and every ingredient is named on the label. Start with the goal that matters most to you:');
     $blocks[] = eui_goal_grid($country);
-    $freeship = $code && (string)($code['promo']['kind'] ?? '') === 'freeship';
+    $freeship = email_lead_code_freeship($code);
     $subject = !$code ? 'Welcome to Upward' : ($freeship ? 'Your free shipping code is inside' : 'Your '.(int)($code['promo']['value'] ?? 0).'% welcome code is inside');
     $html = email_render([
         'heading' => 'Welcome to Upward',
@@ -201,7 +215,8 @@ function email_tpl_welcome_howto(string $name, string $email = '', string $count
     $routine = function_exists('routine_statement') ? routine_statement() : '';
     if ($routine !== '') { $steps[] = ['title' => 'Save when you mix', 'text' => $routine.'.']; $parts[] = 'Mix & save'; }
     $countryRow = ($country !== '' && function_exists('country_get')) ? country_get($country) : null;
-    $pct = ($countryRow && function_exists('smartship_offered') && smartship_offered($countryRow) && function_exists('subscription_discount_percent')) ? (float)subscription_discount_percent() : 0.0;
+    /* the saving checkout charges (Admin > Pricing), as email_smartship_line() shows it */
+    $pct = ($countryRow && function_exists('smartship_offered') && smartship_offered($countryRow) && function_exists('smartship_display_percent')) ? (float)smartship_display_percent() : 0.0;
     if ($pct > 0) {
         $steps[] = ['title' => 'Smartship', 'text' => rtrim(rtrim(number_format($pct, 1), '0'), '.').'% off every delivery, a reminder before each one, and you can pause or cancel online any time.'];
         $parts[] = 'Smartship';
@@ -274,10 +289,10 @@ function email_tpl_welcome_lastcall(string $name, string $email = '', string $co
     $time = email_time($ends, $zone);
     $html = email_render([
         'heading' => 'Your code ends '.$short,
-        'preheader' => $code['code'].' takes '.$code['line'].' until '.$date.' at '.$time.'.',
+        'preheader' => $code['code'].' '.email_lead_code_verb($code).' '.$code['line'].' until '.$date.' at '.$time.'.',
         'greeting' => email_first_name($name),
         'blocks' => [
-            eui_p('A quick reminder: your welcome code <b>'.esc($code['code']).'</b> takes '.esc($code['line']).' and ends on '.esc($date).' at '.esc($time).'.'),
+            eui_p('A quick reminder: your welcome code <b>'.esc($code['code']).'</b> '.email_lead_code_verb($code).' '.esc($code['line']).' and ends on '.esc($date).' at '.esc($time).'.'),
             eui_code($code['code'], ucfirst($code['line'])),
             eui_p('Enter it in your bag at checkout.'),
         ],
@@ -337,7 +352,8 @@ function email_tpl_quiz_followup(array $row, array $rec, string $country = '', s
     $price = $p['view'] ? trim((string)$p['view']['price_text']) : '';
     $cta = $p['view'] ? ['label' => 'Get '.$p['name'].($price !== '' ? ' · '.$price : ''), 'url' => (string)$p['view']['url']] : ['label' => 'Shop Upward', 'url' => '/m/shop.php'];
     $html = email_render([
-        'heading' => $promise !== '' ? $promise : 'Your quiz result',
+        /* the promise is a structure/function claim: its dagger points to the FDA statement in the footer */
+        'heading' => $promise !== '' ? rtrim($promise)."\u{2020}" : 'Your quiz result',
         'eyebrow' => 'Your quiz result',
         'preheader' => 'Based on your answers, here is where we would start, and how to take it.',
         'greeting' => email_first_name($name),

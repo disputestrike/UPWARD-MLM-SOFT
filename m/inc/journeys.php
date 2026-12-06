@@ -45,6 +45,7 @@ function journey_definitions(): array
     return [
         'brand_welcome' => [
             'version' => 'v1', 'label' => 'Welcome series', 'anchor' => 'none', 'exit_on_purchase' => true,
+            'exit_check' => 'journey_exit_welcome_buyer',
             'branches' => [
                 'generic' => [['welcome', 0], ['welcome_find', 2], ['welcome_science', 5], ['welcome_howto', 9], ['welcome_proof', 14], ['welcome_lastcall', 18]],
                 'squeeze' => [['free_guide', 0], ['welcome_find', 3], ['welcome_howto', 9], ['welcome_proof', 14], ['welcome_lastcall', 18]],
@@ -636,7 +637,9 @@ function journey_scan_winback(mysqli $db, array &$log): void
     if (!$res) { $log[] = 'win-back: contacts could not be read'; return; }
     $now = email_now();
     $active = $db->prepare("SELECT 1 FROM m_subscriptions WHERE LOWER(email)=? AND status='active' LIMIT 1");
-    $old = $db->prepare("SELECT sent_at FROM m_email_queue WHERE dedupe_key=? AND status='sent' LIMIT 1");
+    /* the older single win-back email was keyed by month (winback-v1:EMAIL:YYYYMM), not by order: any win-back sent to
+       this address since the last order was paid counts */
+    $old = $db->prepare("SELECT sent_at FROM m_email_queue WHERE to_email=? AND flow='winback' AND status='sent' AND sent_at>=? ORDER BY sent_at DESC LIMIT 1");
     $enrolled = 0;
     while (($contact = $res->fetch_assoc()) && $enrolled < 100) {
         $email = (string)$contact['email'];
@@ -649,9 +652,8 @@ function journey_scan_winback(mysqli $db, array &$log): void
         if (!$order) continue;
         $context = ['country' => (string)$contact['country_code']] + $order;
         $start = null; $sentStep = '';
-        $legacy = 'winback-v1:'.strtolower($email).':'.$order['ref'];
         if ($old) {
-            $old->bind_param('s', $legacy);
+            $old->bind_param('ss', $email, $order['paid_at']);
             $sentAt = ($old->execute() && ($r = $old->get_result()->fetch_row())) ? email_moment((string)$r[0]) : null;
             if ($sentAt) { $start = $sentAt; $sentStep = 'winback'; }
         }
@@ -1031,6 +1033,14 @@ function journey_scan_journal(mysqli $db, array &$log, ?DateTimeImmutable $today
     $log[] = 'journal: '.$queued.' queued for '.$day->format('F Y');
 }
 
+/* The welcome series is for people who have not bought: it ends for anyone with a paid order at any time, also one
+   paid before they joined it (the old welcome emails 2 and 3 went to checkout sign-ups and past buyers too, and those
+   rows moved into this series in migration 091). */
+function journey_exit_welcome_buyer(array $row): string
+{
+    return email_has_paid_order((string)($row['email'] ?? '')) ? 'purchased' : '';
+}
+
 /* The old welcome emails 2 and 3 still waiting give way to the new series (the same three steps migration 091 ran, for
    rows queued by a deploy that ran the old code after the migration). Returns how many waiting rows were replaced. */
 function journeys_supersede_legacy_welcome(mysqli $db): int
@@ -1157,12 +1167,13 @@ function journey_build_detox_next_window(array $c): ?array
 /* ---------- reorder reminders ---------- */
 
 /* For each line of a one-time paid order of the last 120 days that is taken daily (a short-program bottle, by
-   product_program(), is not a supply to top up), the supply runs from when the order arrived (else five days after it
-   was paid) for the label's servings times the quantity. The first reminder is due email.reorder_lead_days before it
-   runs out and the second email.reorder_late_days after, each at the morning hour of its date in the reader's zone. A
-   line starts the series when its first reminder falls between 14 days ago and tomorrow, for a subscriber with no
-   newer order of that product, no active Smartship sending it and no older reminder already sent for that order (the
-   replenishment-v1:REF emails of the lifecycle scan). 200 lines a run at most. */
+   product_program(), and a pack or bundle, by product_is_pack(), are not a supply to top up), the supply runs from
+   when the order arrived (else five days after it was paid) for the label's servings times the quantity. The first
+   reminder is due email.reorder_lead_days before it runs out and the second email.reorder_late_days after, each at
+   the morning hour of its date in the reader's zone. A line starts the series when its first reminder falls between
+   14 days ago and tomorrow, for a subscriber with no newer order of that product, no active Smartship sending it and
+   no older reminder already sent for that order (the replenishment-v1:REF emails of the lifecycle scan). 200 lines a
+   run at most. */
 function journey_scan_replenishment(mysqli $db, array &$log): void
 {
     $lead = (int)email_setting_value('reorder_lead_days');
@@ -1193,6 +1204,8 @@ function journey_scan_replenishment(mysqli $db, array &$log): void
         catch (Throwable $e) { $zone = new DateTimeZone('America/Chicago'); }
         foreach (journey_order_lines($db, (int)$order['id']) as $line) {
             if ($line['program']) continue;
+            /* a pack or bundle is not a supply to top up (an enrollment pack can only be bought once) */
+            if (function_exists('product_is_pack') && product_is_pack((array)$line['row'])) continue;
             $pid = (int)$line['pid'];
             $anchor = $ref.':'.$pid;
             $days = email_supply_days((array)$line['row'], (int)$line['qty']);
@@ -1217,16 +1230,17 @@ function journey_reorder_line(array $c): ?array
     $pid = (int)($c['context']['pid'] ?? 0);
     $order = ($db && $ref !== '' && $pid > 0) ? email_order_row($ref) : null;
     if (!$order) return null;
-    foreach (journey_order_lines($db, (int)$order['id']) as $line) if ((int)$line['pid'] === $pid && !$line['program']) return $line;
+    foreach (journey_order_lines($db, (int)$order['id']) as $line) if ((int)$line['pid'] === $pid && !(function_exists('product_is_pack') && product_is_pack((array)$line['row'])) && !$line['program']) return $line;
     return null;
 }
 
-/* Every reorder email is held at send when the product was ordered again, an active Smartship sends it, or it is off
-   sale. */
+/* Every reorder email is held at send when the order was refunded or cancelled, the product was ordered again, an
+   active Smartship sends it, or it is off sale. */
 function journey_reorder_checks(array $c): array
 {
     $pid = (int)($c['context']['pid'] ?? 0);
-    return ['reorder:'.$pid.':'.strtoupper(trim((string)($c['context']['ref'] ?? ''))), 'smartship:'.$pid, 'stock:'.$pid];
+    $ref = strtoupper(trim((string)($c['context']['ref'] ?? '')));
+    return ['order:'.$ref, 'reorder:'.$pid.':'.$ref, 'smartship:'.$pid, 'stock:'.$pid];
 }
 
 function journey_build_replenishment(array $c): ?array

@@ -327,7 +327,20 @@ foreach (['welcome2', 'welcome3'] as $legacyFlow) {
     $db->query("INSERT INTO m_email_queue (to_email,flow,program_key,program_version,step_key,message_kind,subject,html,status,dedupe_key,created_at,scheduled_at)
         VALUES (".emj_q($db, $e12).",'{$legacyFlow}','brand_welcome','v1','{$legacyFlow}','marketing','Old','<p>old</p>','queued',".emj_q($db, 'emj-legacy:'.$legacyFlow.':'.$e12).",NOW()-INTERVAL 1 DAY,NOW()+INTERVAL 2 DAY)");
 }
+/* the old code queued welcome 2 and 3 for checkout sign-ups too: a customer who paid before the row was queued */
+$e12b = emj_addr('legacywelcome-buyer');
+$consent($e12b);
+$paidOrder('UP-EMJ-LWB1', $e12b, 2);
+foreach (['welcome2', 'welcome3'] as $legacyFlow) {
+    $db->query("INSERT INTO m_email_queue (to_email,flow,program_key,program_version,step_key,message_kind,subject,html,status,dedupe_key,created_at,scheduled_at)
+        VALUES (".emj_q($db, $e12b).",'{$legacyFlow}','brand_welcome','v1','{$legacyFlow}','marketing','Old','<p>old</p>','queued',".emj_q($db, 'emj-legacy:'.$legacyFlow.':'.$e12b).",NOW()-INTERVAL 1 DAY,NOW()+INTERVAL 2 DAY)");
+}
 $replaced = journeys_supersede_legacy_welcome($db);
+$advance($e12b, 'brand_welcome');
+$en12b = $enrollment($e12b, 'brand_welcome');
+emj_check('9: a customer who paid before their old welcome rows were queued leaves the welcome series at its first step (purchased) and gets none of its emails',
+    ($en12b['status'] ?? '') === 'exited' && ($en12b['exit_reason'] ?? '') === 'purchased' && array_column($queueRows($e12b), 'status') === ['superseded', 'superseded'],
+    json_encode([$en12b['status'] ?? null, $en12b['exit_reason'] ?? null, array_column($queueRows($e12b), 'flow')]));
 $status12 = array_column($queueRows($e12), 'status');
 $count12 = (int)emj_scalar($db, "SELECT COUNT(*) FROM m_lifecycle_enrollments WHERE email=".emj_q($db, $e12)." AND program_key='brand_welcome' AND status='active'");
 $again = journeys_supersede_legacy_welcome($db);
@@ -351,7 +364,7 @@ $winbackContact($e16, 95, 'UP-EMJ-WB16');
 $winbackContact($e17, 95, 'UP-EMJ-WB17');
 $db->query("INSERT INTO m_subscriptions (email,product_id,status,created_by) VALUES (".emj_q($db, $e16).",905402,'active','emj-test')");
 $db->query("INSERT INTO m_email_queue (to_email,flow,program_key,program_version,step_key,message_kind,subject,html,status,dedupe_key,created_at,scheduled_at,sent_at)
-    VALUES (".emj_q($db, $e17).",'winback','winback','v1','return_1','marketing','Old win-back','<p>old</p>','sent',".emj_q($db, 'winback-v1:'.$e17.':UP-EMJ-WB17').",NOW()-INTERVAL 10 DAY,NOW()-INTERVAL 10 DAY,NOW()-INTERVAL 10 DAY)");
+    VALUES (".emj_q($db, $e17).",'winback','winback','v1','return_1','marketing','Old win-back','<p>old</p>','sent',".emj_q($db, 'winback-v1:'.$e17.':'.date('Ym', strtotime('-10 days'))).",NOW()-INTERVAL 10 DAY,NOW()-INTERVAL 10 DAY,NOW()-INTERVAL 10 DAY)");
 $log = []; journey_scan_winback($db, $log);
 $log = []; journey_tick($db, $log);
 $wb13 = $queueRows($e13)[0] ?? [];
@@ -371,7 +384,7 @@ $en14 = $enrollment($e14, 'winback');
 emj_check('10: a purchase ends win-back before the second email', ($en14['status'] ?? '') === 'exited' && ($en14['exit_reason'] ?? '') === 'purchased' && $flowsOf($e14) === ['winback'], json_encode([$en14['status'] ?? null, $flowsOf($e14)]));
 emj_check('10: lapsed 400 days or on an active Smartship: no win-back', $enrollment($e15, 'winback') === null && $enrollment($e16, 'winback') === null && $queueRows($e15) === [] && $queueRows($e16) === []);
 $en17 = $enrollment($e17, 'winback');
-emj_check('10: an old win-back already sent for the same order starts the series at the second email', $en17 && $en17['current_step'] === 'winback' && $en17['status'] === 'active'
+emj_check('10: an old win-back already sent since the last order (the live code keyed it by month, winback-v1:EMAIL:YYYYMM) starts the series at the second email', $en17 && $en17['current_step'] === 'winback' && $en17['status'] === 'active'
     && $flowsOf($e17) === ['winback'] && emj_local($en17['next_action_at']) !== '' && email_moment((string)$en17['next_action_at']) > email_now(), json_encode($en17));
 
 /* ---------- 11. birthdays ---------- */
@@ -532,6 +545,36 @@ foreach (['US' => [emj_addr('render-us'), 'Ada Okafor', 'America/Chicago'], 'NG'
 }
 emj_check('15: every template of the group, for a US and a Nigerian reader: no dash, local currency, the footnote with any dagger, unsubscribe and postal address, utm on shop links',
     $problems === [] && $rendered === 30, implode('; ', array_slice($problems, 0, 12)).' (rendered '.$rendered.')');
+
+/* ---------- 16. copy that must say what is true ---------- */
+/* the free guide page signs the reader up for the welcome series: it must not promise one email */
+$freePage = $page('m/free.php');
+emj_check('16: the free guide page does not promise "one email" (it starts the welcome series)', strpos($freePage, 'The Honest Supplement Guide') !== false
+    && stripos($freePage, 'One email') === false, substr(strip_tags($freePage), 0, 300));
+/* a free-shipping welcome code: never "comes off single bottles" (free shipping covers the whole order), and it
+   "gets you" free shipping, not "takes" it */
+$GLOBALS['upward_email_sample_code'] = ['code' => 'SHIPFREE', 'line' => 'free shipping on your first order',
+    'promo' => ['code' => 'SHIPFREE', 'kind' => 'freeship', 'value' => 0, 'ends_at' => journey_db_time(email_now()->modify('+3 days'))]];
+$fsWelcome = email_tpl_welcome('Ada', '', 'US');
+$fsReminder = email_lead_code_reminder(email_lead_code(''));
+$fsLast = email_tpl_welcome_lastcall('Ada', '', 'US');
+$GLOBALS['upward_email_sample_code'] = ['code' => 'WELCOME15', 'line' => '15% off your first order',
+    'promo' => ['code' => 'WELCOME15', 'kind' => 'percent', 'value' => 15, 'ends_at' => journey_db_time(email_now()->modify('+3 days'))]];
+$pctWelcome = email_tpl_welcome('Ada', '', 'US');
+$pctReminder = email_lead_code_reminder(email_lead_code(''));
+unset($GLOBALS['upward_email_sample_code']);
+emj_check('16: a free-shipping welcome code reads "gets you free shipping" and never "comes off single bottles"; a percent code still "takes 15% off" and comes off single bottles',
+    $fsWelcome[0] === 'Your free shipping code is inside' && strpos($fsWelcome[1], 'comes off single bottles') === false
+    && strpos($fsReminder, 'gets you free shipping on your first order') !== false && strpos($fsReminder, 'takes free shipping') === false
+    && is_array($fsLast) && strpos($fsLast[1], 'gets you free shipping on your first order') !== false && strpos($fsLast[1], 'takes free shipping') === false
+    && strpos($pctWelcome[1], 'It comes off single bottles; packs already carry their own price.') !== false && strpos($pctReminder, 'takes 15% off your first order') !== false,
+    json_encode([$fsWelcome[0], strip_tags($fsReminder), strip_tags($pctReminder)]));
+/* the quiz follow-up's heading is the formula's promise, a structure/function claim: it carries its dagger */
+$quizMail = email_tpl_quiz_followup(['goal' => 'sugar', 'detail' => 'afternoon', 'email' => '', 'created_at' => journey_db_time(email_now()->modify('-1 day'))], $rec5, 'US', 'Ada');
+$quizPromise = trim((string)(product_outcome('UPW-GLUCOSEMAX-60')['promise'] ?? ''));
+emj_check('16: the quiz follow-up heading (the product promise) carries its dagger, and the FDA statement is in the footer',
+    $quizPromise !== '' && preg_match('~<h1[^>]*>'.preg_quote(esc(rtrim($quizPromise)), '~')."\u{2020}</h1>~u", $quizMail[1]) === 1
+    && strpos($quizMail[1], 'These statements have not been evaluated by the Food and Drug Administration') !== false, $quizPromise);
 
 /* ---------- clean up ---------- */
 $cleanup();

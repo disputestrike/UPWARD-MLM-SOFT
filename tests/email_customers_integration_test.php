@@ -32,6 +32,7 @@ require_once __DIR__.'/../m/inc/offers.php';
 require_once __DIR__.'/../m/inc/content.php';
 require_once __DIR__.'/../m/inc/smartship.php';
 require_once __DIR__.'/../m/inc/challenges.php';
+require_once __DIR__.'/../m/inc/person_auth.php';
 
 $db = db();
 if (!$db) { fwrite(STDERR, "FAIL - integration database unavailable\n"); exit(1); }
@@ -77,7 +78,7 @@ $db->query("CREATE TABLE IF NOT EXISTS guest_registration (
   registration_date DATETIME NOT NULL, reg_from VARCHAR(40) NOT NULL DEFAULT '', UNIQUE KEY uq_guest_user_id(user_id), UNIQUE KEY uq_guest_email(email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-const EMC_GLUCOSE = 905501; const EMC_CARDIO = 905502; const EMC_DETOX = 905503; const EMC_ONFIRE = 905504;
+const EMC_GLUCOSE = 905501; const EMC_CARDIO = 905502; const EMC_DETOX = 905503; const EMC_ONFIRE = 905504; const EMC_PACK = 905505;
 $cleanup = static function () use ($db): void {
     $db->query("DELETE FROM m_subscription_items WHERE subscription_id IN (SELECT id FROM (SELECT id FROM m_subscriptions WHERE email LIKE 'emc-test-%') s)");
     foreach (['m_email_queue' => 'to_email', 'm_marketing_consent_events' => 'email', 'm_suppress' => 'email', 'm_crm_contacts' => 'email',
@@ -92,12 +93,13 @@ $cleanup = static function () use ($db): void {
     $db->query("DELETE FROM m_member_profiles WHERE member_id LIKE 'EMC-%'");
     $db->query("DELETE FROM m_people WHERE person_ref LIKE 'PER-EMC-%'");
     $db->query("DELETE FROM m_rate WHERE rkey='contact-form:203.0.113.93' OR rkey LIKE 'contact-email:%'");
-    $db->query('DELETE FROM eshop_products WHERE product_id IN ('.EMC_GLUCOSE.','.EMC_CARDIO.','.EMC_DETOX.','.EMC_ONFIRE.')');
+    $db->query('DELETE FROM eshop_products WHERE product_id IN ('.EMC_GLUCOSE.','.EMC_CARDIO.','.EMC_DETOX.','.EMC_ONFIRE.','.EMC_PACK.')');
 };
 $cleanup();
 $db->query("INSERT INTO eshop_products (product_id,product_name,price,qty,status,sku) VALUES
     (".EMC_GLUCOSE.",'GlucoseMax',30,50,'1','UPW-GLUCOSEMAX-60'),(".EMC_CARDIO.",'CardioFlow',30,50,'1','UPW-CARDIOFLOW-60'),
     (".EMC_DETOX.",'MaxDetox',30,50,'1','UPW-MAXDETOX-60'),(".EMC_ONFIRE.",'OnFire',30,50,'1','UPW-ONFIRE-60')");
+$db->query("INSERT INTO eshop_products (product_id,product_name,price,qty,status,sku,is_pack,pack_pv) VALUES (".EMC_PACK.",'EMC Starter Pack',150,50,'1','UPW-EMC-PACK',1,100)");
 
 /* ---------- 7 (first part, before anything reads the signed-in user): joining a challenge ---------- */
 $challengeEmail = 'emc-test-challenge@example.test';
@@ -105,6 +107,7 @@ putenv('CHALLENGES_ENABLED=1'); putenv('CHALLENGE_ENROLLMENT_ENABLED=1');
 [$registered] = auth_register(['first_name' => 'Taylor', 'last_name' => 'Test', 'email' => $challengeEmail, 'password' => 'ChallengePass!2345', 'source' => 'challenge']);
 [$joined, $joinMessage, $joinedRow] = $registered ? challenge_enroll('move-nourish-14', 'Taylor T.', true, true) : [false, 'not registered', null];
 $challengeId = (int)($joinedRow['id'] ?? 0);
+$customerSession = array_filter($_SESSION ?? [], 'is_scalar');   /* the signed-in customer, for the account page below */
 putenv('CHALLENGES_ENABLED=0'); putenv('CHALLENGE_ENROLLMENT_ENABLED=0');
 
 /* the settings and countries this test changes, put back at the end */
@@ -225,10 +228,11 @@ $glucose = $productRow(EMC_GLUCOSE);
 $use1 = email_label_use($glucose);
 [, $weekText] = email_cust_expect('UPW-GLUCOSEMAX-60', 'week');
 $advance($e1, 'post_purchase', 'UP-EMC1B');
-emc_check('1: week one goes at 09:00 local seven days after delivery for a first-time GlucoseMax, with the label directions and the first week from the product page; a later order of the same bottle gets none',
+emc_check('1: week one goes at 09:00 local seven days after delivery for a first-time GlucoseMax, with the label directions once (not the product page\'s first-week text, which repeats them with "before you start"); a later order of the same bottle gets none',
     $started === [2, 1, 1, 1] && $week1 && $en1 && emc_local((string)$week1['scheduled_at']) === emc_day((string)$en1['enrolled_at'], 7)
     && (string)$week1['subject'] === 'Week one with GlucoseMax' && $use1 !== '' && strpos((string)$week1['html'], eu_text($use1)) !== false
-    && $weekText !== '' && strpos((string)$week1['html'], eu_text($weekText)) !== false && strpos((string)$week1['check_ref'], 'order:UP-EMC1A') !== false
+    && $weekText !== '' && strpos((string)$week1['html'], eu_text($weekText)) === false && stripos((string)$week1['html'], 'before you start') === false
+    && strpos((string)$week1['html'], 'Give it time') === false && strpos((string)$week1['check_ref'], 'order:UP-EMC1A') !== false
     && count($queueRows($e1, 'pp_week1')) === 1 && $skipped($e1, 'pp_week1') === 'condition',
     json_encode([$started, $week1['subject'] ?? null, emc_local($week1['scheduled_at'] ?? null), $en1 ? emc_day((string)$en1['enrolled_at'], 7) : null, $skipped($e1, 'pp_week1'), implode(' / ', $log)]));
 
@@ -271,13 +275,22 @@ emc_check('4: an email naming OnFire says "as part of a diet and exercise progra
     && strpos($week4, 'Weight-loss statements apply to use as part of a diet and exercise program.') !== false
     && strpos($week4, 'These statements have not been evaluated by the Food and Drug Administration') !== false, substr(strip_tags($week4), 0, 300));
 
+/* the directions are the label's, said once: OnFire's label already ends with its diet and exercise sentence, and
+   MaxDetox's label already states its 7-day limit and the 6 to 8 week wait */
+$onfireUse = email_label_use($productRow(EMC_ONFIRE));
+$detoxUse = email_label_use($productRow(EMC_DETOX));
+emc_check('4: the label directions carry the diet and exercise sentence once for OnFire, and MaxDetox\'s day limit once (the label\'s own words)',
+    substr_count(strtolower($onfireUse), 'diet and exercise program') === 1 && $detoxUse === (string)(supplement_facts('UPW-MAXDETOX-60')['use'] ?? 'x')
+    && strpos($detoxUse, 'days in a row') === false, json_encode([$onfireUse, $detoxUse]));
+
 /* ---------- 5. reorder reminders ---------- */
 $e5 = emc_addr('reorder'); $e5s = emc_addr('reorder-smartship'); $e5c = emc_addr('reorder-again'); $e5d = emc_addr('reorder-detox');
-$e5n = emc_addr('reorder-ng'); $e5h = emc_addr('reorder-old');
-foreach ([$e5, $e5s, $e5c, $e5d, $e5n, $e5h] as $who) $consent($who);
+$e5n = emc_addr('reorder-ng'); $e5h = emc_addr('reorder-old'); $e5p = emc_addr('reorder-pack');
+foreach ([$e5, $e5s, $e5c, $e5d, $e5n, $e5h, $e5p] as $who) $consent($who);
 $setCountry($e5n, 'NG');
 foreach ([[$e5, 'UP-EMC5', EMC_CARDIO, 'CardioFlow', 'US'], [$e5s, 'UP-EMC5S', EMC_CARDIO, 'CardioFlow', 'US'], [$e5c, 'UP-EMC5C', EMC_CARDIO, 'CardioFlow', 'US'],
-    [$e5d, 'UP-EMC5D', EMC_DETOX, 'MaxDetox', 'US'], [$e5n, 'UP-EMC5N', EMC_CARDIO, 'CardioFlow', 'NG'], [$e5h, 'UP-EMC5H', EMC_CARDIO, 'CardioFlow', 'US']] as [$who, $ref, $pid, $name, $cc]) {
+    [$e5d, 'UP-EMC5D', EMC_DETOX, 'MaxDetox', 'US'], [$e5n, 'UP-EMC5N', EMC_CARDIO, 'CardioFlow', 'NG'], [$e5h, 'UP-EMC5H', EMC_CARDIO, 'CardioFlow', 'US'],
+    [$e5p, 'UP-EMC5P', EMC_PACK, 'EMC Starter Pack', 'US']] as [$who, $ref, $pid, $name, $cc]) {
     $order($ref, $who, '27 DAY', [[$pid, $name, 1]], $cc);
     $deliver($ref, '25 DAY');
 }
@@ -309,6 +322,13 @@ setting_save($db, 'payments.paystack_currencies', ['NGN', 'USD'], 'emc-test', 'f
 settings_all(true);
 $smartshipOn = smartship_offered(country_get('US'));
 $withSmartship = (string)(email_tpl_replenishment('Ada', 'US', $line(EMC_CARDIO), email_now()->modify('-27 days'), email_now()->modify('+5 days'))[1] ?? '');
+/* the welcome how-to states the Smartship saving checkout charges (Admin > Pricing), not the SUBSCRIPTION_DISCOUNT_PERCENT
+   value, even when the two differ */
+putenv('SUBSCRIPTION_DISCOUNT_PERCENT=17');
+$chargedPct = rtrim(rtrim(number_format((float)smartship_display_percent(), 1), '0'), '.');
+$howtoHtml = (string)(email_tpl_welcome_howto('Ada', '', 'US')[1] ?? '');
+putenv('SUBSCRIPTION_DISCOUNT_PERCENT=10');
+$howtoPctOk = $chargedPct !== '17' && (float)$chargedPct > 0 && strpos($howtoHtml, $chargedPct.'% off every delivery') !== false && strpos($howtoHtml, '17% off every delivery') === false;
 foreach (['SUBSCRIPTIONS_ENABLED=0', 'SUBSCRIPTION_DISCOUNT_PERCENT', 'SUBSCRIPTION_APPROVAL_REF', 'SUBSCRIPTION_PRICING_APPROVAL_REF', 'PAYSTACK_SECRET_KEY', 'PAYSTACK_PUBLIC_KEY'] as $pair) putenv($pair);
 foreach (['payments.paystack_enabled', 'payments.paystack_currencies'] as $key) {
     if ($keptSettings[$key] === null) $db->query('DELETE FROM m_settings WHERE setting_key='.emc_q($db, $key));
@@ -319,7 +339,8 @@ $parts5 = [
     'r1 subject' => $r1 && strpos((string)$r1['subject'], 'Your CardioFlow runs out around ') === 0,
     'r1 heading' => $r1 && strpos((string)$r1['html'], 'Running low on CardioFlow?') !== false,
     'r1 days left' => $r1 && preg_match('/By our count you have about \d+ days left\./', (string)$r1['html']) === 1,
-    'r1 checks' => $r1 && (string)$r1['check_ref'] === 'reorder:'.EMC_CARDIO.':UP-EMC5|smartship:'.EMC_CARDIO.'|stock:'.EMC_CARDIO,
+    'r1 checks' => $r1 && (string)$r1['check_ref'] === 'order:UP-EMC5|reorder:'.EMC_CARDIO.':UP-EMC5|smartship:'.EMC_CARDIO.'|stock:'.EMC_CARDIO,
+    'pack skips' => !$enrolled5($e5p, 'UP-EMC5P', EMC_PACK) && $queueRows($e5p) === [],
     'smartship skips' => !$enrolled5($e5s, 'UP-EMC5S', EMC_CARDIO),
     'detox skips' => !$enrolled5($e5d, 'UP-EMC5D', EMC_DETOX),
     'old reminder skips' => $oldQueued && !$enrolled5($e5h, 'UP-EMC5H', EMC_CARDIO),
@@ -329,9 +350,14 @@ $parts5 = [
     'naira' => $r1n && strpos((string)$r1n['html'], '₦') !== false && strpos((string)$r1n['html'], '$') === false,
     'smartship line follows the offer' => $r1 && (strpos((string)$r1['html'], 'Never run out: Smartship') !== false) === $smartshipUs,
     'smartship line when offered' => $smartshipOn && strpos($withSmartship, 'Never run out: Smartship sends it every ') !== false,
+    'welcome how-to states the charged Smartship percent' => $smartshipOn && $howtoPctOk,
 ];
-emc_check('5: reorder: a 30-serving bottle delivered 25 days ago gets reminder 1 ("runs out around"), never with an active Smartship for it, a MaxDetox-only order or an order whose old reminder was sent; a newer order holds a queued reminder at send; reminder 2 only when switched on; naira for Nigeria; the Smartship line only where Smartship is offered',
+emc_check('5: reorder: a 30-serving bottle delivered 25 days ago gets reminder 1 ("runs out around"), never with an active Smartship for it, a MaxDetox-only order, a pack or an order whose old reminder was sent; a newer order holds a queued reminder at send; reminder 2 only when switched on; naira for Nigeria; the Smartship line only where Smartship is offered',
     !in_array(false, $parts5, true), implode(', ', array_keys(array_filter($parts5, static fn($ok) => !$ok))).' '.json_encode([$r1['subject'] ?? null, $heldC['reason'] ?? null, $smartshipUs, $smartshipOn, implode(' / ', $log)]));
+/* the order is refunded after reminder 1 was queued (a money-back claim around run-out): the reminder is held at send */
+$db->query("UPDATE m_orders SET status='refunded', payment_status='refunded' WHERE ref='UP-EMC5'");
+$heldRefund = $r1 ? email_send_checks($r1) : ['ok' => true, 'reason' => 'no R1'];
+emc_check('5: a reorder reminder whose order was refunded after it was queued is held at send', !$heldRefund['ok'] && strpos((string)$heldRefund['reason'], 'refunded') !== false, json_encode($heldRefund));
 
 /* ---------- 6. thank-you notes ---------- */
 $e6 = emc_addr('second'); $e6y = emc_addr('year');
@@ -378,6 +404,11 @@ emc_check('7: with CHALLENGES_ENABLED on, joining queues "you are in", day 7 the
     && count($finished) === 1 && (string)$finished[0]['subject'] === 'You finished the '.$ctitle
     && strpos((string)$finished[0]['html'], 'You finished the '.esc($ctitle).'. Well done.') !== false,
     json_encode([$joined, $joinMessage, $challengeId, $enrolledMail['subject'] ?? null, $checkin['subject'] ?? null, count($finished), $offCheckins, $offQueue, implode(' / ', $log)]));
+$challengeRef = (string)emc_scalar($db, 'SELECT enrollment_ref FROM m_challenge_enrollments WHERE id='.$challengeId);
+$finishedHtml = (string)($finished[0]['html'] ?? '');
+emc_check('7: "you finished" opens the participant\'s own progress page for this enrollment, where the result is added, never the public leaderboard',
+    $challengeRef !== '' && strpos($finishedHtml, '/m/challenge-progress.php?e='.rawurlencode($challengeRef)) !== false && strpos($finishedHtml, 'challenge-results.php') === false
+    && strpos($finishedHtml, 'Add my result') !== false && strpos($finishedHtml, 'Your results are ready') === false, substr(strip_tags($finishedHtml), 0, 300));
 
 /* ---------- 8. Brand Partner questions from the contact form ---------- */
 $_SESSION['m_csrf'] = 'emc-test-csrf';
@@ -421,6 +452,23 @@ $parts8 = [
 emc_check('8: a Nigerian visitor who ticks the box: the question is kept with consent, the acknowledgment says the next steps, and the two applicant emails follow; a US visitor sees no box and gets no partner line or emails; joining ends the series',
     !in_array(false, $parts8, true), implode(', ', array_keys(array_filter($parts8, static fn($ok) => !$ok))).' '.json_encode([$enX['status'] ?? null, $enX['exit_reason'] ?? null,
         $flowsOf($e8), $flowsOf($e8u)]));
+
+/* the password-changed email: date and time both in the partner's own zone (a Lagos partner at 3:30 AM WAT on Dec 6 is
+   02:30 UTC, 8:30 PM CT on Dec 5) */
+$mPw = $partner('PW', emc_addr('password-ng'), '1 DAY', 'NG');
+[, $pwHtml] = business_password_changed_email('Chidi Okafor', $mPw, gmmktime(2, 30, 0, 12, 6, 2026));
+emc_check('8: the password-changed email gives the date and time together in the partner\'s own zone (Lagos)',
+    strpos($pwHtml, 'was changed on Dec 6, 2026 at 3:30 AM WAT.') !== false && strpos($pwHtml, ' CT.') === false, substr(strip_tags($pwHtml), 0, 400));
+
+/* the account page promises a birthday note only to someone who will get one: the birthday note on and their yes to
+   marketing email */
+$accountNoConsent = $page('m/account.php', $customerSession);
+consent_record($challengeEmail, true, 'emc-test');
+$accountConsent = $page('m/account.php', $customerSession);
+emc_check('8: the account page promises a birthday note only to a customer who said yes to marketing email (and while the note is on)',
+    strpos($accountNoConsent, 'Add your birthday.') !== false && strpos($accountNoConsent, 'we will send you a note on the day') === false
+    && strpos($accountConsent, 'Add your birthday and we will send you a note on the day.') !== false,
+    substr(strip_tags($accountNoConsent), 0, 300));
 
 /* ---------- 9. a new Brand Partner's first month ---------- */
 setting_save($db, 'email.partner_onboarding_from', journey_db_time(email_now()->modify('-2 days')), 'emc-test', 'email customers test');

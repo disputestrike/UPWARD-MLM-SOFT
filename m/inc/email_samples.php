@@ -316,7 +316,7 @@ function email_sample_account_password_changed(array $f): ?array
 {
     @include_once __DIR__.'/person_auth.php';
     if (!function_exists('business_password_changed_email')) return null;
-    return business_password_changed_email($f['name'], $f['member'], $f['now']->getTimestamp());
+    return business_password_changed_email($f['name'], $f['member'], $f['now']->getTimestamp(), $f['cc']);
 }
 
 function email_sample_account_member_ids(array $f): ?array

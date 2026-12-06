@@ -28,7 +28,7 @@ require_once __DIR__.'/inc/header.php';
   <div class="squeeze-copy">
     <div class="eyebrow">Free guide</div>
     <h1>The Honest Supplement Guide</h1>
-    <p class="lead" style="margin:1rem 0 1.6rem;color:var(--muted)">How to read a supplement label, what goes into our formulas, and how to match a formula to your goal. One email, free.</p>
+    <p class="lead" style="margin:1rem 0 1.6rem;color:var(--muted)">How to read a supplement label, what goes into our formulas, and how to match a formula to your goal. Free, straight to your inbox.</p>
     <ul class="squeeze-list">
       <li><span class="ck">&#10003;</span> How to read a Supplement Facts label in about a minute</li>
       <li><span class="ck">&#10003;</span> Every ingredient in our formulas, named, and why it is there</li>

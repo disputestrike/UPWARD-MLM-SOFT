@@ -94,8 +94,8 @@ function email_cust_guide(array $line, array $view): array
 
 /* Week one (pp_week1), about a week after the order arrived. $lines are the bottles of the order this person is buying
    for the first time that are taken daily, dearest first (journey_order_lines() entries: pid, name, qty, row, sku). The
-   email names the first, and the second when there is one; directions come from each label, the first week from each
-   product page. */
+   email names the first, and the second when there is one; directions come from each label. (The product page's "first
+   week" text repeats those directions with a caution to read before starting, so a week in it is left out.) */
 function email_tpl_pp_week1(string $name, string $country, array $lines): ?array
 {
     $lines = array_slice(array_values(array_filter($lines, static fn($l) => is_array($l) && trim((string)($l['name'] ?? '')) !== '')), 0, 2);
@@ -105,18 +105,14 @@ function email_tpl_pp_week1(string $name, string $country, array $lines): ?array
     $views = array_map(static fn($l) => email_cust_view((int)$l['pid'], $country, (string)$l['name']), $lines);
     $product = $views[0]['name'].($two ? ' and '.$views[1]['name'] : '');
     $use = [];
-    $expect = [];
     foreach ($lines as $i => $line) {
         $label = email_label_use((array)$line['row']);
         if ($label !== '') $use[] = ($two ? $views[$i]['name'].': ' : '').$label;
-        [, $week] = email_cust_expect((string)$line['sku'], 'week');
-        if ($week !== '') $expect[] = ($two ? $views[$i]['name'].': ' : '').$week;
     }
     $steps = [];
     if ($use) $steps[] = ['title' => $two ? 'Take each as its label says' : 'Take it as the label says', 'text' => implode(' ', $use)];
     $steps[] = ['title' => $two ? 'Keep them in sight' : 'Keep it in sight',
         'text' => 'Most people keep the bottle next to something they use every day, like the coffee maker.'];
-    if ($expect) $steps[] = ['title' => 'Give it time', 'text' => implode(' ', $expect)];
     $blocks = [eui_p('You have had '.esc($product).' for about a week. A few things help in the first weeks:'), eui_steps($steps)];
     foreach ($lines as $i => $line) {
         if (!email_cust_is_onfire($line)) continue;
@@ -422,20 +418,22 @@ function email_tpl_challenge_checkin(string $name, array $e, int $week): ?array
     return ['Week '.$week.' of the '.$title, $html, ''];
 }
 
-/* Finished. */
+/* Finished: the participant's own progress page, where the final measurement goes in and the result is saved (the
+   results page is the public leaderboard). */
 function email_tpl_challenge_finished(string $name, array $e): ?array
 {
     $title = trim((string)($e['title'] ?? ''));
     if ($title === '') return null;
+    $ref = trim((string)($e['enrollment_ref'] ?? ''));
     $html = email_render([
         'heading' => 'You did it',
-        'preheader' => 'Well done. Your results are ready.',
+        'preheader' => 'Well done. Add your final measurement to see your result.',
         'greeting' => email_first_name($name),
         'blocks' => [
             eui_p('You finished '.esc(email_cust_challenge_named($e, true)).'. Well done.'),
-            eui_p('See your results, and share them if you like.'),
+            eui_p('Add your final measurement to see your result.'),
         ],
-        'cta' => ['label' => 'See my results', 'url' => '/m/challenge-results.php'],
+        'cta' => ['label' => 'Add my result', 'url' => '/m/challenge-progress.php'.($ref !== '' ? '?e='.rawurlencode($ref) : '')],
         'signoff' => true,
     ]);
     return ['You finished the '.$title, $html, ''];

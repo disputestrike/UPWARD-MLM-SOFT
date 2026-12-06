@@ -461,15 +461,21 @@ function business_change_password(string $personRef, string $current, string $ne
     return [true, 'Password changed. Other phones and browsers were signed out.'];
 }
 
-/* Returns the password change email subject and HTML from member details. */
-function business_password_changed_email(string $displayName, string $memberId, int $now): array
+/* Returns the password change email subject and HTML from member details. The date and the time are both in the
+   partner's own zone (their profile country; the Settings default zone when it is not set). $country, when given,
+   stands in for the profile country (the Admin preview's sample member has no profile). */
+function business_password_changed_email(string $displayName, string $memberId, int $now, string $country = ''): array
 {
+    if ($country === '' && function_exists('country_for_member')) $country = (string)country_for_member($memberId);
+    $zone = email_country_zone($country);
+    try { $local = (new DateTimeImmutable('@'.$now))->setTimezone(new DateTimeZone($zone)); }
+    catch (Throwable $error) { $zone = 'America/Chicago'; $local = (new DateTimeImmutable('@'.$now))->setTimezone(new DateTimeZone($zone)); }
     $html = email_render([
         'heading' => 'Your password was changed',
         'preheader' => 'If this was not you, reset it now.',
         'greeting' => email_first_name($displayName),
         'blocks' => [
-            eui_p('The password for your Business Center (member '.email_mono($memberId, false).') was changed on '.esc(email_date($now)).' at '.esc(email_time($now)).'. Other phones and browsers were signed out.'),
+            eui_p('The password for your Business Center (member '.email_mono($memberId, false).') was changed on '.esc($local->format('M j, Y')).' at '.esc(email_time($now, $zone)).'. Other phones and browsers were signed out.'),
             eui_p('If this was you, you are all set. If it was not, reset your password now and reply to this email so we can help.'),
         ],
         'cta' => ['label' => 'Open the Business Center', 'url' => app_url().'/m/business-login.php'],

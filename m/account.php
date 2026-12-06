@@ -57,6 +57,10 @@ if ($vl = db()) {
 /* Birthday: load it, and let the customer add or change it. It is kept on the account and, as month and day, on the
    contact record, where the birthday note reads it (m/inc/journeys.php). */
 $bdayMsg = ''; $dob = '';
+/* the note goes only while the birthday note is switched on and to someone who said yes to marketing email
+   (journey_scan_birthday() in m/inc/journeys.php), so only they are promised one */
+$bdayNote = function_exists('marketing_program_approved') && marketing_program_approved('birthday', 'v1')
+  && function_exists('consent_ok') && consent_ok((string)($cu['email'] ?? ''));
 if ($bl = db()) {
   if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'bday' && csrf_ok($_POST['csrf'] ?? '')) {
     $raw = trim($_POST['dob'] ?? ''); $ts = $raw ? strtotime($raw) : 0;
@@ -65,7 +69,7 @@ if ($bl = db()) {
       $st = mysqli_prepare($bl, "update guest_registration set dob=? where user_id=?");
       if ($st) { mysqli_stmt_bind_param($st, 'ss', $bd, $cu['user_id']); @mysqli_stmt_execute($st); }
       if (function_exists('journey_save_birthday')) journey_save_birthday((string)($cu['email'] ?? ''), (int)date('n', $ts), (int)date('j', $ts));
-      $bdayMsg = 'Birthday saved. Watch your inbox on the day.';
+      $bdayMsg = $bdayNote ? 'Birthday saved. Watch your inbox on the day.' : 'Birthday saved.';
     }
   }
   $st = mysqli_prepare($bl, "select dob from guest_registration where user_id=? limit 1");
@@ -181,7 +185,7 @@ require_once __DIR__.'/inc/header.php';
       <?php else: ?>
         <form method="post" action="/m/account.php" style="margin-top:.7rem">
           <input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="do" value="bday">
-          <label style="font-size:.82rem;color:var(--muted)">Add your birthday and we will send you a note on the day.</label>
+          <label style="font-size:.82rem;color:var(--muted)"><?= $bdayNote ? 'Add your birthday and we will send you a note on the day.' : 'Add your birthday.' ?></label>
           <div style="display:flex;gap:.4rem;margin-top:.3rem"><input type="date" name="dob" max="<?= date('Y-m-d') ?>" required style="flex:1;padding:.5rem;border:1px solid var(--line,#e7e0d2);border-radius:8px"><button class="btn btn-out" type="submit">Save</button></div>
         </form>
       <?php endif; ?>

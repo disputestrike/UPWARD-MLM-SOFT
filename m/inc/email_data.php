@@ -295,8 +295,9 @@ function email_supply_days(array $product, int $qty): int
     return ($servings > 0 ? $servings : 30) * $qty;
 }
 
-/* The label's own directions for a product, plus the program rule for a short-program bottle and the diet and exercise
-   line for OnFire. '' when the label is not on file. */
+/* The label's own directions for a product, plus the program rule for a short-program bottle when the label does not
+   already state its day limit. (OnFire's label already ends with its diet and exercise sentence.) '' when the label is
+   not on file. */
 function email_label_use(array $product): string
 {
     $sku = function_exists('facts_sku') ? facts_sku($product) : '';
@@ -304,9 +305,7 @@ function email_label_use(array $product): string
     $use = trim((string)($facts['use'] ?? ''));
     if ($use === '') return '';
     $program = function_exists('product_program') ? product_program($product) : null;
-    if ($program) $use .= ' '.program_rule($program);
-    $name = strtolower(preg_replace('/[^a-z]/i', '', (string)($facts['name'] ?? ($product['product_name'] ?? ''))));
-    if ($name === 'onfire') $use .= ' Use it as part of a diet and exercise program.';
+    if ($program && stripos($use, (int)$program['max_days'].' days') === false) $use .= ' '.program_rule($program);
     return $use;
 }
 

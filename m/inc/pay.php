@@ -47,14 +47,25 @@ function paypal_token(){
   return ($r['status'] > 0 && $r['status'] < 300 && !empty($j['access_token'])) ? $j['access_token'] : '';
 }
 /* Create a PayPal order for an amount. PayPal-Request-Id makes retries safe. Only the order id is read from the
-   reply, and PayPal's minimal create reply (id, status, links) carries it, so this call needs no fuller reply. */
-function paypal_create_order($amount, $ref, $requestId=''){
+   reply, and PayPal's minimal create reply (id, status, links) carries it, so this call needs no fuller reply.
+   $vault (a Smartship bag, once PayPal saved payments are checked: paypal_vault_ready() in paypal_vault.php) asks PayPal
+   to save the buyer's PayPal when the payment succeeds ("save PayPal during purchase"); the capture reply then carries
+   payment_source.paypal.attributes.vault, which payment_finalize_capture_run() keeps for the renewals. */
+function paypal_create_order($amount, $ref, $requestId='', bool $vault=false){
   $t = paypal_token(); if (!$t) return '';
-  $payload = json_encode(['intent'=>'CAPTURE','purchase_units'=>[[
+  $order = ['intent'=>'CAPTURE','purchase_units'=>[[
     'reference_id'=>$ref,
     'custom_id'=>$ref,
     'amount'=>['currency_code'=>paypal_currency(),'value'=>number_format((float)$amount,2,'.','')]
-  ]]]);
+  ]]];
+  if ($vault) {
+    $back = (function_exists('app_url') ? rtrim((string)app_url(), '/') : '').'/m/checkout.php';
+    $order['payment_source'] = ['paypal'=>[
+      'attributes'=>['vault'=>['store_in_vault'=>'ON_SUCCESS','usage_type'=>'MERCHANT','customer_type'=>'CONSUMER']],
+      'experience_context'=>['return_url'=>$back,'cancel_url'=>$back],
+    ]];
+  }
+  $payload = json_encode($order);
   $headers = ['Content-Type: application/json','Authorization: Bearer '.$t];
   if ($requestId !== '') $headers[] = 'PayPal-Request-Id: '.substr((string)$requestId, 0, 108);
   $r = paypal_http('POST', paypal_api_base().'/v2/checkout/orders', $headers, (string)$payload, 25);

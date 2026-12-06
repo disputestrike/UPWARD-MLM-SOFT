@@ -8,6 +8,7 @@ require_once __DIR__.'/inc/auth.php';
 require_once __DIR__.'/inc/pay.php';
 require_once __DIR__.'/inc/orders.php';
 require_once __DIR__.'/inc/payments.php';
+require_once __DIR__.'/inc/paypal_vault.php';
 require_once __DIR__.'/inc/person_auth.php';
 
 public_storefront_guard();
@@ -37,8 +38,9 @@ if ($action !== 'cancel' && !rate_limit(rate_key('paypal'), 30, 3600)) {
 }
 
 /* What every PayPal attempt does once its bag and customer are known: close the attempt this browser left open (its
-   stock goes back on sale first), hold the stock, create the PayPal order for exactly the intent's amount. */
-function paypal_start_attempt(array $totals, array $customer, string $paypalReference=''): void {
+   stock goes back on sale first), hold the stock, create the PayPal order for exactly the intent's amount. $vault asks
+   PayPal to save the buyer's PayPal for Smartship renewals. */
+function paypal_start_attempt(array $totals, array $customer, string $paypalReference='', bool $vault=false): void {
   if (($limit = payment_hold_limit_message($totals)) !== '') payment_json(['ok'=>false,'error'=>$limit], 422);
   $previousRef = (string)($_SESSION['m_open_intent'] ?? '');
   $replaced = payment_attempt_replace_previous();
@@ -55,7 +57,8 @@ function paypal_start_attempt(array $totals, array $customer, string $paypalRefe
   $providerOrderId = paypal_create_order(
     $intent['expected_amount'],
     $paypalReference !== '' ? $paypalReference : $intent['order_ref'],
-    $intent['idempotency_key']
+    $intent['idempotency_key'],
+    $vault
   );
   if ($providerOrderId === '') {
     payment_intent_fail($intent['intent_ref'], 'provider_create_failed');
@@ -99,6 +102,11 @@ if ($action === 'create' && trim((string)($_POST['pay_order'] ?? '')) !== '') {
 if ($action === 'create') {
   $current = current_user();
   $businessPerson = business_current_person();
+  /* A bag with a Smartship line: an account and the ticked terms box first, the same rules as checkout.php, before any
+     intent or PayPal order exists. */
+  $smartshipBag = function_exists('subscriptions_enabled') && subscriptions_enabled() && function_exists('smartship_bag_lines') && smartship_bag_lines();
+  if ($smartshipBag && !$current && !$businessPerson) payment_json(['ok'=>false,'error'=>'Smartship needs an account. Sign in or create one, or buy one-time instead.'], 422);
+  if ($smartshipBag && (string)($_POST['smartship_consent'] ?? '') !== '1') payment_json(['ok'=>false,'error'=>'Please tick the box to agree to the Smartship terms, or buy one-time.'], 422);
   $email = strtolower(trim((string)($_POST['email'] ?? ($businessPerson['canonical_email'] ?? ($current['email'] ?? '')))));
   $name = trim((string)($_POST['fname'] ?? '').' '.(string)($_POST['lname'] ?? ''));
   $line1 = trim((string)($_POST['address'] ?? ''));
@@ -169,11 +177,13 @@ if ($action === 'create') {
     'purchaser_person_ref'=>$businessPerson ? (string)$businessPerson['person_ref'] : '',
     'marketing'=>!empty($_POST['marketing']),
   ];
+  if ($smartshipBag) $customer['smartship_consent'] = smartship_consent_record(smartship_bag_terms($totals, 'paypal'));
   /* Referral credit decided in the shopper's request, not in a later webhook without a session. */
   if (function_exists('order_compensation_sponsor')) {
     $totals['compensation_sponsor_id'] = order_compensation_sponsor($totals + ['ambassador_ref' => substr((string)($_SESSION['mref'] ?? ''), 0, 40)], $email, (string)$customer['user_id'], (string)$customer['purchaser_person_ref'], (string)($totals['price_channel'] ?? 'retail'));
   }
-  paypal_start_attempt($totals, $customer);
+  /* a Smartship bag asks PayPal to save the buyer's PayPal for the renewals, once saved payments are checked */
+  paypal_start_attempt($totals, $customer, '', !empty($totals['is_subscription']) && paypal_vault_ready());
 }
 
 if ($action === 'capture') {

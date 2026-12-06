@@ -15,7 +15,7 @@ $threshold = 600.0;
 $rows = [];
 if ($db) {
     $st = $db->prepare("SELECT r.participant_id, SUM(r.amount) AS points, SUM(r.local_amount) AS local_amount, MAX(r.local_currency) AS local_currency, COUNT(*) AS payouts
-        FROM m_compensation_payout_requests r WHERE r.status='paid' AND r.country_code='US' AND YEAR(COALESCE(r.paid_at, r.requested_at))=? GROUP BY r.participant_id HAVING SUM(r.local_amount) >= ? ORDER BY local_amount DESC");
+        FROM m_compensation_payout_requests r WHERE r.status='paid' AND r.country_code='US' AND ".admin_country_scope_sql('r.country_code')." AND YEAR(COALESCE(r.paid_at, r.requested_at))=? GROUP BY r.participant_id HAVING SUM(r.local_amount) >= ? ORDER BY local_amount DESC");
     $st->bind_param('id', $year, $threshold);
     $st->execute();
     $res = $st->get_result();

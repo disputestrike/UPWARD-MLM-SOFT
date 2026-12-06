@@ -15,14 +15,19 @@ putenv('APP_ENV=test');
 if ((string)getenv('APP_URL') === '') putenv('APP_URL=http://upward.test');
 if ((string)getenv('APP_SECRET') === '') putenv('APP_SECRET=short-program-test-secret-at-least-32-bytes');
 putenv('SUBSCRIPTIONS_ENABLED=1');
-putenv('SUBSCRIPTION_DISCOUNT_PERCENT=10');
+/* the Smartship saving is the Admin > Pricing percent saved below (pricing.customer_smartship_discount_percent) */
 putenv('SUBSCRIPTION_APPROVAL_REF=test-short-program-approval');
 putenv('SUBSCRIPTION_PRICING_APPROVAL_REF=test-short-program-pricing');
 putenv('COMMISSIONS_ENABLED=0');
-/* Smartship is offered only where a renewal can be charged to a saved card (smartship_offered(), go-live audit 2026-11-12 #87). These pages are
-   rendered for a US visitor, so the test gives US dollars a saved-card method for its own run and puts the settings back when it ends. */
-putenv('PAYSTACK_SECRET_KEY=sk_test_short_program_0001');
-putenv('PAYSTACK_PUBLIC_KEY=pk_test_short_program_0001');
+/* Smartship is offered only where a renewal can be charged (smartship_offered(), go-live audit 2026-11-12 #87). These pages are
+   rendered for a US visitor, and the United States renews only through PayPal saved payments (smartship_renewal_method()), so
+   the test gives this run PayPal keys and a passed "Check PayPal saved payments" for them, and puts the setting back at the end.
+   Nothing here calls PayPal. */
+putenv('PAYPAL_CLIENT_ID=test-short-program-client');
+putenv('PAYPAL_SECRET=test-short-program-secret');
+putenv('PAYPAL_WEBHOOK_ID=WH-SHORT-PROGRAM');
+putenv('PAYPAL_MERCHANT_ID=MERCHANT-SHORT-PROGRAM');
+putenv('PAYPAL_ENV=sandbox');
 require_once __DIR__.'/../m/admin/inc.php';
 require_once __DIR__.'/../m/inc/smartship.php';
 require_once __DIR__.'/../m/inc/drawer.php';
@@ -33,14 +38,19 @@ require_once __DIR__.'/../m/inc/mailer.php';
 $db = db();
 if (!$db) { fwrite(STDERR, "FAIL - integration database unavailable\n"); exit(1); }
 $spKeep = [];
-foreach (['payments.paystack_enabled', 'payments.paystack_currencies'] as $spKey) { $spRow = $db->query("SELECT value_json FROM m_settings WHERE setting_key='".$db->real_escape_string($spKey)."'"); $spVal = $spRow ? $spRow->fetch_row() : null; $spKeep[$spKey] = $spVal ? (string)$spVal[0] : null; }
-setting_save($db, 'payments.paystack_enabled', true, 'short-program-test', 'fixture'); setting_save($db, 'payments.paystack_currencies', ['NGN', 'USD'], 'short-program-test', 'fixture'); settings_all(true);
-register_shutdown_function(static function () use ($db, $spKeep): void {
+foreach (['payments.paypal_vault_verified'] as $spKey) { $spRow = $db->query("SELECT value_json FROM m_settings WHERE setting_key='".$db->real_escape_string($spKey)."'"); $spVal = $spRow ? $spRow->fetch_row() : null; $spKeep[$spKey] = $spVal ? (string)$spVal[0] : null; }
+setting_save($db, 'payments.paypal_vault_verified', ['at'=>gmdate('c'), 'env'=>'sandbox', 'client'=>substr(hash('sha256', 'test-short-program-client'), 0, 16)], 'short-program-test', 'fixture'); settings_all(true);
+/* PayPal takes payments only while checkout is open, and checkout opens only with delivery prices: every seeded zone on for
+   this run (a test before it may have switched them off), each put back as it was at the end */
+$spZones = []; $spZr = $db->query('SELECT id,active FROM m_shipping_zones'); while ($spZr && ($spZone = $spZr->fetch_assoc())) $spZones[(int)$spZone['id']] = (int)$spZone['active'];
+$db->query('UPDATE m_shipping_zones SET active=1');
+register_shutdown_function(static function () use ($db, $spKeep, $spZones): void {
     foreach ($spKeep as $key => $json) {
         $k = $db->real_escape_string($key);
         if ($json === null) $db->query("DELETE FROM m_settings WHERE setting_key='{$k}'");
         else $db->query("INSERT INTO m_settings (setting_key,value_json,updated_by) VALUES ('{$k}','".$db->real_escape_string($json)."','short-program-test') ON DUPLICATE KEY UPDATE value_json=VALUES(value_json)");
     }
+    foreach ($spZones as $zoneId => $active) $db->query('UPDATE m_shipping_zones SET active='.(int)$active.' WHERE id='.(int)$zoneId);
 });
 $failures = 0;
 function sp_check(string $name, bool $condition, string $detail = ''): void { global $failures; echo ($condition ? 'PASS' : 'FAIL')." - {$name}".($condition || $detail === '' ? '' : ' ['.$detail.']')."\n"; if (!$condition) $failures++; }
@@ -57,7 +67,7 @@ $cleanup = static function () use ($db, $ids): void {
     $subs = "SELECT id FROM (SELECT id FROM m_subscriptions WHERE email LIKE 'short-program-%@example.test') s";
     foreach (["DELETE FROM m_subscription_items WHERE subscription_id IN ({$subs})", "DELETE FROM m_smartship_audit WHERE subscription_id IN ({$subs})", "DELETE FROM m_subscriptions WHERE email LIKE 'short-program-%@example.test'",
               "DELETE FROM m_order_items WHERE order_id IN (SELECT id FROM (SELECT id FROM m_orders WHERE ref LIKE 'UP-SPTEST%') o)", "DELETE FROM m_orders WHERE ref LIKE 'UP-SPTEST%'",
-              "DELETE FROM m_email_queue WHERE to_email LIKE 'short-program-%@example.test'", "DELETE FROM m_marketing_consent_events WHERE email LIKE 'short-program-%@example.test'", "DELETE FROM m_crm_contacts WHERE email LIKE 'short-program-%@example.test'",
+              "DELETE FROM m_email_queue WHERE to_email LIKE 'short-program-%@example.test'", "DELETE FROM m_payment_authorizations WHERE email LIKE 'short-program-%@example.test'", "DELETE FROM m_marketing_consent_events WHERE email LIKE 'short-program-%@example.test'", "DELETE FROM m_crm_contacts WHERE email LIKE 'short-program-%@example.test'",
               "DELETE FROM m_quiz_answers WHERE email='' AND product_id IN ({$ids})", "DELETE FROM m_rate WHERE rkey='quiz_submit:198.51.100.11'",
               "DELETE FROM m_catalog_publications WHERE product_id IN ({$ids})", "DELETE FROM eshop_products WHERE product_id IN ({$ids})"] as $sql) @$db->query($sql);
 };
@@ -68,9 +78,14 @@ sp_sql($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points
  (".SP_FLAGSHIP.",'SPTEST Flagship',30.00,25.00,25,25,50,'','The flagship.','Antioxidant Support','1','UPW-CELLIFEIQ-60',0,0,0)");
 if (function_exists('catalog_publications')) catalog_publications(true);
 foreach (['pricing.customer_smartship_discount_percent' => 10, 'pricing.smartship_discount_percent' => 10] as $key => $value) setting_save($db, $key, $value, 'test-short-program', 'short program integration fixture');
+/* a United States Smartship renews through a saved PayPal: the account-page buyer and the order buyer each have one */
+sp_sql($db, "INSERT INTO m_payment_authorizations (provider,email,user_id,authorization_code,signature,channel,currency,reusable,status,last_used_at) VALUES
+ ('paypal','short-program-buyer@example.test','SP-BUYER','SPVAULTBUYER','SPCUSTOMER1','paypal','USD',1,'active',NOW()),
+ ('paypal','short-program-order@example.test','SP-ORDER-2','SPVAULTORDER2','SPCUSTOMER2','paypal','USD',1,'active',NOW())");
 
 $cleanse = product(SP_CLEANSE); $daily = product(SP_DAILY);
-sp_check('the fixture: Smartship is switched on, and the two bottles read their real labels by SKU', subscriptions_enabled() && $cleanse && $daily && facts_sku($cleanse) === 'UPW-MAXDETOX-60' && facts_sku($daily) === 'UPW-CARDIOFLOW-60');
+sp_check('the fixture: Smartship is switched on and offered in the United States, and the two bottles read their real labels by SKU', subscriptions_enabled() && smartship_offered(country_get('US')) && $cleanse && $daily && facts_sku($cleanse) === 'UPW-MAXDETOX-60' && facts_sku($daily) === 'UPW-CARDIOFLOW-60',
+    'PayPal: '.(payment_paypal_unavailable_reason() ?: 'ready').', saved payments check: '.paypal_vault_check_state());
 sp_check('one helper: the cleanse is a short program and not eligible for Smartship; the daily bottle is the opposite', product_program($cleanse) !== null && !smartship_eligible($cleanse) && product_program($daily) === null && smartship_eligible($daily));
 
 /* ---- the product page, rendered in a child process as a visitor gets it */
@@ -98,7 +113,7 @@ sp_check('the sticky bar carries no "a day"', strpos(sp_between($page, 'id="pdSt
 
 $dailyPage = sp_page(SP_DAILY);
 $dailyBuy = sp_between($dailyPage, '<h1>SPTEST Daily</h1>', '</div></section>');
-sp_check('a daily bottle keeps its page: per-day price, Smartship first, the thirty-day steps', strpos($dailyBuy, '$1.00 a day') !== false && strpos($dailyBuy, 'Smartship, every '.smartship_interval_days().' days') !== false && strpos($dailyBuy, 'name="sub" value="1" checked') !== false
+sp_check('a daily bottle keeps its page: per-day price, Smartship first, the thirty-day steps', strpos($dailyBuy, '$1.00 a day') !== false && strpos($dailyBuy, 'Smartship, delivered every '.smartship_interval_days().' days') !== false && strpos($dailyBuy, 'Subscribe &amp; save 10%') !== false && strpos($dailyBuy, 'name="sub" value="1" checked') !== false
     && strpos($dailyBuy, 'Start my Smartship') !== false && strpos($dailyBuy, 'class="pd-guar"') !== false && strpos($dailyBuy, '<b>30-day money-back guarantee.</b>') !== false && strpos($dailyPage, 'Three steps. Thirty days.') === false && strpos($dailyPage, 'Your first thirty days, step by step.') !== false
     && strpos($dailyPage, '<tr><td>Every ingredient with its amount</td><td class="y">Printed, line by line</td>') !== false && strpos($dailyPage, 'Smartship: skip, pause or cancel in one tap') !== false);
 sp_check('a daily bottle keeps its supply ladder and the strip under it', strpos($dailyBuy, 'Choose your supply') !== false && strpos($dailyBuy, 'Most chosen') === false && strpos($dailyBuy, 'Best value') !== false && strpos($dailyBuy, '<span class="days">30 days</span>') !== false
@@ -234,11 +249,11 @@ sp_check('the bag page shows it as a one-time line, keeps the daily bottle on Sm
 $actor = ['owner_kind' => 'customer', 'user_id' => 'SP-BUYER', 'email' => 'short-program-buyer@example.test', 'name' => 'Short Program Buyer'];
 $profile = ['name' => 'Short Program Buyer', 'phone' => '2145550100', 'address' => '1 Test Way'];
 $tomorrow = date('Y-m-d', strtotime('+1 day'));
-$no = smartship_create($db, $actor, [['product_id' => SP_CLEANSE, 'qty' => 1]], 'bank_transfer', $tomorrow, $profile);
-$mixed = smartship_create($db, $actor, [['product_id' => SP_DAILY, 'qty' => 1], ['product_id' => SP_CLEANSE, 'qty' => 1]], 'bank_transfer', $tomorrow, $profile);
+$no = smartship_create($db, $actor, [['product_id' => SP_CLEANSE, 'qty' => 1]], 'paypal', $tomorrow, $profile);
+$mixed = smartship_create($db, $actor, [['product_id' => SP_DAILY, 'qty' => 1], ['product_id' => SP_CLEANSE, 'qty' => 1]], 'paypal', $tomorrow, $profile);
 sp_check('a Smartship cannot be made with a short-program bottle, alone or beside another, and says why', empty($no['ok']) && empty($mixed['ok']) && strpos((string)$no['message'], 'SPTEST Cleanse is not sent on Smartship.') === 0 && strpos((string)$no['message'], 'Order it one-time from its product page.') !== false
     && (int)sp_scalar($db, "SELECT COUNT(*) FROM m_subscriptions WHERE email='short-program-buyer@example.test'") === 0, json_encode([$no, $mixed]));
-$yes = smartship_create($db, $actor, [['product_id' => SP_DAILY, 'qty' => 1]], 'bank_transfer', $tomorrow, $profile);
+$yes = smartship_create($db, $actor, [['product_id' => SP_DAILY, 'qty' => 1]], 'paypal', $tomorrow, $profile);
 $sid = (int)($yes['id'] ?? 0);
 sp_check('a Smartship with a daily bottle is made as before', !empty($yes['ok']) && $sid > 0, json_encode($yes));
 $change = smartship_change_items($db, $sid, $actor, [['product_id' => SP_CLEANSE, 'qty' => 1]]);
@@ -257,7 +272,7 @@ sp_check('a Smartship holding nothing else builds no renewal at all', $threw ===
 
 /* ---- a paid order whose lines say Smartship (written by hand, or placed before this rule) */
 $order = static function (string $ref, array $lines) use ($db): void {
-    sp_sql($db, "INSERT INTO m_orders (ref,email,name,status,payment_status,payment_provider,total,currency,country_code,user_id) VALUES ('{$ref}','short-program-order@example.test','Short Program Order','paid','captured','bank_transfer',65.78,'USD','US','SP-ORDER-".substr($ref, -1)."')");
+    sp_sql($db, "INSERT INTO m_orders (ref,email,name,status,payment_status,payment_provider,total,currency,country_code,user_id) VALUES ('{$ref}','short-program-order@example.test','Short Program Order','paid','captured','paypal',65.78,'USD','US','SP-ORDER-".substr($ref, -1)."')");
     $oid = (int)sp_scalar($db, "SELECT id FROM m_orders WHERE ref='{$ref}'");
     foreach ($lines as $pid => $name) sp_sql($db, "INSERT INTO m_order_items (order_id,product_id,name,qty,price,is_sub) VALUES ({$oid},{$pid},'{$name}',1,30,1)");
 };

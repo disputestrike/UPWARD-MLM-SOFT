@@ -17,7 +17,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   } else {
     $act = (string)($_POST['act'] ?? '');
     $id = (int)($_POST['id'] ?? 0);
-    if ($act === 'verify') {
+    /* the order behind the proof or the reservation must be in a country this operator may see (admin_country_scope()) */
+    $outOfScope = false;
+    if (admin_country_limited() && in_array($act, ['verify','reject','apply','extend'], true)) {
+      $scopeRef = strtoupper(trim((string)($_POST['order_ref'] ?? '')));
+      if ($act !== 'extend') {
+        $refStmt = $db->prepare('SELECT order_ref FROM m_manual_payment_submissions WHERE id=? LIMIT 1');
+        $refStmt->bind_param('i', $id); $refStmt->execute();
+        $scopeRef = (string)(($refStmt->get_result()->fetch_row() ?: [''])[0]);
+      }
+      $outOfScope = !admin_order_in_scope($db, $scopeRef);
+    }
+    if ($outOfScope) {
+      http_response_code(404);
+      $error = 'Payment not found.';
+    } elseif ($act === 'verify') {
       [$ok, $text] = payment_proof_verify($db, $id, $operator, (string)($_POST['verification_method'] ?? ''), (string)($_POST['verification_reference'] ?? ''), (string)($_POST['note'] ?? ''));
       if ($ok) $msg = $text; else $error = $text;
     } elseif ($act === 'reject') {
@@ -45,19 +59,20 @@ $rows = a_rows("SELECT s.*,o.total order_total,o.payment_status,o.email,b.paymen
   FROM m_manual_payment_submissions s
   LEFT JOIN m_orders o ON o.ref=s.order_ref
   LEFT JOIN m_bank_transfer_orders b ON b.order_ref=s.order_ref
+  WHERE ".admin_order_scope_sql('s.order_ref')."
   ORDER BY FIELD(s.status,'submitted','verified','applied','rejected'),s.id DESC LIMIT 250");
 $search = strtoupper(trim((string)($_GET['q'] ?? '')));
 $reservations = [];
 if ($db) {
   if ($search !== '') {
     $like = '%'.$search.'%';
-    $stmt = $db->prepare("SELECT b.*,o.name,o.total FROM m_bank_transfer_orders b LEFT JOIN m_orders o ON o.ref=b.order_ref WHERE b.payment_reference LIKE ? OR b.order_ref LIKE ? OR UPPER(b.email) LIKE ? ORDER BY b.id DESC LIMIT 100");
+    $stmt = $db->prepare("SELECT b.*,o.name,o.total FROM m_bank_transfer_orders b LEFT JOIN m_orders o ON o.ref=b.order_ref WHERE (b.payment_reference LIKE ? OR b.order_ref LIKE ? OR UPPER(b.email) LIKE ?) AND ".admin_order_scope_sql('b.order_ref')." ORDER BY b.id DESC LIMIT 100");
     $stmt->bind_param('sss', $like, $like, $like);
     $stmt->execute();
     $result = $stmt->get_result();
     while ($row = $result->fetch_assoc()) $reservations[] = $row;
   } else {
-    $reservations = a_rows("SELECT b.*,o.name,o.total FROM m_bank_transfer_orders b LEFT JOIN m_orders o ON o.ref=b.order_ref WHERE b.status IN ('awaiting_payment','proof_submitted') ORDER BY b.hold_expires_at LIMIT 200");
+    $reservations = a_rows("SELECT b.*,o.name,o.total FROM m_bank_transfer_orders b LEFT JOIN m_orders o ON o.ref=b.order_ref WHERE b.status IN ('awaiting_payment','proof_submitted') AND ".admin_order_scope_sql('b.order_ref')." ORDER BY b.hold_expires_at LIMIT 200");
   }
 }
 

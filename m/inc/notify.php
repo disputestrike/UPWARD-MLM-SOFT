@@ -199,7 +199,11 @@ function notify_order_delivered(mysqli $db, string $orderRef): bool
     $status = function_exists('order_status_link') ? order_status_link((string)$order['ref']) : '';   /* opens without signing in (m/inc/order_mail.php) */
     if ($status !== '') $paragraphs[] = 'You can check on this order at any time: <a href="'.esc($status).'">order status</a>.';
     if ($first && !empty($first['product_id'])) {
-        $paragraphs[] = 'If you would like, tell others what you think of '.esc($first['name']).': <a href="'.esc(rtrim(canonical_base_url(), '/').'/m/product.php?id='.(int)$first['product_id']).'">write a review</a>.';
+        /* the review form for this order's first bottle (a pack opens into its bottles), signed for this order */
+        if (!function_exists('review_link')) @include_once __DIR__.'/reviews.php';
+        $reviewItems = function_exists('review_request_items') ? review_request_items($db, (int)$order['id']) : [];
+        $reviewLink = function_exists('review_link') ? review_link((string)$order['ref'], (int)($reviewItems[0]['pid'] ?? $first['product_id'])) : '';
+        if ($reviewLink !== '') $paragraphs[] = 'After a couple of weeks with it, tell others what you think: <a href="'.esc($reviewLink).'">write a review</a>.';
     }
     if ($receipt !== '') $paragraphs[] = 'Your receipt is here whenever you need it: <a href="'.esc($receipt).'">open receipt</a>.';
     return notify_send((string)$order['email'], (string)$order['name'], 'account_order_delivered', 'Your Upward order '.$order['ref'].' was delivered',
@@ -314,6 +318,23 @@ function owner_alert_proofs_waiting(mysqli $db): int
         ."\n\nThese customers say they have paid and are waiting for their orders. Open Admin > Manual payments: one person verifies each transfer with the bank, a second person applies it.";
     owner_alert('proofs-waiting:'.gmdate('Y-m-d'), 'Payment proofs waiting more than 24 hours: '.$count, $body, '/m/admin/manual-payments.php');
     return $count;
+}
+
+/* Reviews waiting more than 48 hours for a decision in Admin > Reviews: one alert a day while any wait. Returns 1 when
+   an alert was queued by this call, else 0. */
+function owner_alert_reviews_waiting(mysqli $db): int
+{
+    $res = $db->query("SELECT COUNT(*) n,MIN(created_at) oldest FROM m_reviews WHERE status='pending' AND created_at < NOW() - INTERVAL 48 HOUR");
+    $row = $res ? $res->fetch_assoc() : null;
+    $count = (int)($row['n'] ?? 0);
+    if ($count < 1) return 0;
+    $body = $count.' customer review'.($count === 1 ? ' has' : 's have').' waited more than 48 hours for a decision. The oldest was written on '.substr((string)$row['oldest'], 0, 16).' UTC.'
+        ."\n\nOpen Admin > Reviews. Approve each one, approve the rating only when it names a medical condition or medicine, or reject it for one of the listed reasons. A review is never rejected for its rating.";
+    return owner_alert('reviews-waiting:'.gmdate('Y-m-d'), 'Reviews waiting more than 48 hours: '.$count, $body, '/m/admin/reviews.php') ? 1 : 0;
+}
+function notify_scan_reviews_waiting(mysqli $db): int
+{
+    return owner_alert_reviews_waiting($db);
 }
 
 /* The "New order alerts" switch (Admin > Switches). On unless it has been turned off. */
@@ -587,7 +608,7 @@ function notify_scan_team_orders(mysqli $db): int
 /* Everything above, each isolated. Called from m/cron.d/50-notifications.php. */
 function notify_run_scans(mysqli $db, array &$log): void
 {
-    foreach (['refunds', 'statements', 'payouts', 'ranks', 'team_joins', 'team_orders', 'new_orders'] as $scan) {
+    foreach (['refunds', 'statements', 'payouts', 'ranks', 'team_joins', 'team_orders', 'new_orders', 'reviews_waiting'] as $scan) {
         try {
             $count = ('notify_scan_'.$scan)($db);
             $log[] = 'Notifications '.$scan.': '.$count.' queued';

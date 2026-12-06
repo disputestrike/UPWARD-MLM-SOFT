@@ -14,7 +14,13 @@ require_once __DIR__.'/../m/inc/auth.php';
 require_once __DIR__.'/../m/admin/inc.php';
 
 $db = db();
-/* These totals are list prices without delivery zones; zones are tested in switches_shipping_integration_test.php. */
+/* These totals are list prices without delivery zones; zones are tested in switches_shipping_integration_test.php. The
+   zones are switched back to how they were when this test ends, however it ends, so the tests after it see them. */
+$zonesBefore = []; $__z = $db ? @$db->query('SELECT id,active FROM m_shipping_zones') : false;
+while ($__z && ($__row = $__z->fetch_assoc())) $zonesBefore[(int)$__row['id']] = (int)$__row['active'];
+register_shutdown_function(static function () use ($db, $zonesBefore): void {
+    foreach ($zonesBefore as $zoneId => $active) @$db->query('UPDATE m_shipping_zones SET active='.(int)$active.' WHERE id='.(int)$zoneId);
+});
 @$db->query("UPDATE m_shipping_zones SET active=0");
 if (!$db) { fwrite(STDERR, "FAIL - integration database unavailable\n"); exit(1); }
 $failures = 0; $passes = 0;

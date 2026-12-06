@@ -15,6 +15,11 @@ admin_guard();
 $db = db();
 $operator = admin_operator_id();
 $canEdit = $operator !== '' && admin_role_allows(['finance', 'admin']);
+/* Plan versions and the plan settings (cutover, hold days, stockist delivery fee) apply to every country, so an operator
+   limited to some countries (admin_country_scope() in inc.php) reads this page but changes nothing on it, as in
+   Admin > Compensation. */
+$limited = admin_country_limited();
+$limitedMessage = 'Plan versions and plan settings cover every country. An operator without a country limit does them.';
 $message = ''; $error = '';
 $current = comp_rules_current($db);
 
@@ -90,6 +95,7 @@ $posted = null; $diff = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$canEdit) $error = 'A named finance or admin operator is required.';
     elseif (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Your session expired. Please retry.';
+    elseif ($limited) $error = $limitedMessage;   /* every action below: plan versions, their approval and the plan settings */
     else {
         $action = (string)($_POST['action'] ?? '');
         try {
@@ -128,12 +134,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $show = $posted ?? $current;
-$versions = a_rows("SELECT id,plan_version,effective_from,status,created_by,approved_by,created_at,approved_at FROM m_compensation_plan_versions WHERE rules_json LIKE '%\"plan_family\":\"upward40\"%' ORDER BY effective_from DESC,id DESC LIMIT 30");
+$versions = a_rows("SELECT id,plan_version,effective_from,status,created_by,approved_by,created_at,approved_at FROM m_compensation_plan_versions WHERE JSON_UNQUOTE(JSON_EXTRACT(rules_json,'$.plan_family'))='upward40' ORDER BY effective_from DESC,id DESC LIMIT 30");
 $nextMonday = (new DateTimeImmutable('next monday 00:00:00', new DateTimeZone('America/Chicago')))->format('Y-m-d\TH:i');
 $fieldStyle = 'style="width:100%;padding:.45rem .5rem;border:1px solid var(--line);border-radius:6px;font-family:inherit"';
 
 admin_head('Plan editor', 'plan-editor');
-admin_pagehead('Compensation plan editor', 'Every number in the plan. Changes are saved as a dated draft and take effect only after a different admin approves them.');
+admin_pagehead('Compensation plan editor', 'Every number in the plan. Changes are saved as a dated draft and take effect only after a different admin approves them.'.($limited ? ' '.admin_country_scope_label().' '.$limitedMessage : ''));
 if ($message) echo '<div class="auth-alert adm-ok" style="margin-bottom:1rem">'.esc($message).'</div>';
 if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($error).'</div>';
 ?>
@@ -150,6 +156,7 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
 </table><p class="adm-muted">Rates are stored as decimals here (0.2 = 20%).</p></div>
 <?php endif; ?>
 
+<?php if (!$limited): /* the plan form, for an operator without a country limit */ ?>
 <form method="post" class="dpanel" style="margin-top:18px">
  <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
  <h3>Plan numbers</h3>
@@ -228,6 +235,7 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
   <button class="btn btn-teal" name="action" value="save_draft" <?= $canEdit ? '' : 'disabled' ?>>Save draft for approval</button>
  </div>
 </form>
+<?php endif; ?>
 
 <div class="dcols">
  <section class="dpanel"><h3>Plan versions</h3>
@@ -235,14 +243,18 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
   <?php if (!$versions): ?><tr><td colspan="5">The built-in Upward 40 plan is in force. No edited versions yet.</td></tr><?php endif; ?>
   <?php foreach ($versions as $v): ?>
    <tr><td><?= esc($v['plan_version']) ?></td><td><?= esc($v['effective_from']) ?></td><td><?= a_pill($v['status']) ?></td><td><?= esc($v['created_by']) ?><?= $v['approved_by'] ? '<br><span class="adm-muted">'.esc($v['approved_by']).'</span>' : '' ?></td>
-    <td><?php if ($v['status'] === 'draft' && $canEdit && $v['created_by'] !== $operator): ?>
+    <td><?php if ($v['status'] === 'draft' && $canEdit && !$limited && $v['created_by'] !== $operator): ?>
      <form method="post" style="display:flex;gap:.3rem"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="action" value="decide"><input type="hidden" name="plan_id" value="<?= (int)$v['id'] ?>">
       <button class="btn btn-teal" name="decision" value="approve">Approve</button><button class="btn btn-out" name="decision" value="reject">Reject</button></form>
-    <?php elseif ($v['status'] === 'draft'): ?><span class="adm-muted">Waiting for a different admin</span><?php endif; ?></td></tr>
+    <?php elseif ($v['status'] === 'draft'): ?><span class="adm-muted"><?= $limited ? 'Decided by an operator without a country limit' : 'Waiting for a different admin' ?></span><?php endif; ?></td></tr>
   <?php endforeach; ?>
   </table>
  </section>
  <section class="dpanel"><h3>Plan settings</h3>
+  <?php if ($limited): ?>
+  <p>Fast Start cutover: <?= esc(comp_cutover_date() !== '' ? comp_cutover_date() : 'not set') ?>. Days before weekly pay can be withdrawn: <?= (int)comp2_hold_days() ?>. Stockist delivery fee: <?= esc(plan_editor_num(setting('stockist.delivery_fee_points_per_bottle', 1))) ?> points per bottle.</p>
+  <p class="adm-muted"><?= esc($limitedMessage) ?></p>
+  <?php else: ?>
   <form method="post"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="action" value="settings">
    <label>Fast Start cutover: people enrolled before this never create Fast Start or Mentorship</label>
    <input type="datetime-local" name="cutover_date" value="<?= esc(comp_cutover_date() !== '' ? date('Y-m-d\TH:i', strtotime(comp_cutover_date())) : '') ?>" <?= $fieldStyle ?>>
@@ -254,6 +266,7 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
    <button class="btn btn-teal" style="margin-top:.8rem" <?= $canEdit ? '' : 'disabled' ?>>Save settings</button>
   </form>
   <p class="adm-muted" style="margin-top:.6rem">Every change is recorded with who made it and why.</p>
+  <?php endif; ?>
  </section>
 </div>
 <?php admin_foot(); ?>

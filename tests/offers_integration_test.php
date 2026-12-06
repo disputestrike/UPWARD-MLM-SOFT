@@ -14,7 +14,7 @@ putenv('APP_URL=http://upward.test');
 putenv('APP_SECRET=offers-integration-secret-at-least-32-characters');
 putenv('PROMOTIONS_ENABLED=1');
 putenv('SUBSCRIPTIONS_ENABLED=1');
-putenv('SUBSCRIPTION_DISCOUNT_PERCENT=10');
+/* the Smartship saving is the Admin > Pricing percent saved below (pricing.customer_smartship_discount_percent) */
 putenv('SUBSCRIPTION_APPROVAL_REF=test-offers-approval');
 putenv('SUBSCRIPTION_PRICING_APPROVAL_REF=test-offers-pricing');
 putenv('PAYSTACK_SECRET_KEY=sk_test_offers_integration_0001');
@@ -219,9 +219,9 @@ $usJar = []; $usProduct = of_http('GET', $web.'/m/product.php?id=900805&shop_cou
 $ngJar = []; $ngProduct = of_http('GET', $web.'/m/product.php?id=900805&shop_country=NG', [], $ngJar)['body'];
 of_check('a US visitor is offered no Smartship on the product page: no option, no price, no "Start my Smartship", and the button adds to the bag', strpos($usProduct, 'id="buyForm"') !== false && stripos($usProduct, 'Smartship') === false && strpos($usProduct, 'name="sub" value="1"') === false && preg_match('~id="addBtn"[^>]*>Add to bag<~', $usProduct) === 1);
 of_check('the 15-serving bottle is a 15-day supply on the ladder and is never "tried for 30 days" on one bottle', preg_match('~<b>1 bottle</b><span class="days">15 days</span>~', $usProduct) === 1 && preg_match('~<b>2 bottles</b><span class="days">30 days</span>~', $usProduct) === 1 && strpos($usProduct, 'Try Offers Fifteen for 30 days') === false && strpos($usProduct, 'The bottle holds 15 servings, so 30 days takes 2 bottles.') !== false && stripos($usProduct, 'before it runs out') === false);
-of_check('a Nigerian visitor is offered Smartship every 30 days, and it is still the pre-selected option (owner decision, #149)', strpos($ngProduct, 'name="sub" value="1" checked') !== false && strpos($ngProduct, '<b>Smartship, every 30 days</b>') !== false && strpos($ngProduct, 'data-sub="Start my Smartship"') !== false);
+of_check('a Nigerian visitor is offered Smartship every 30 days, and it is still the pre-selected option (owner decision, #149)', strpos($ngProduct, 'name="sub" value="1" checked') !== false && strpos($ngProduct, '<b>Subscribe &amp; save 10%</b>') !== false && strpos($ngProduct, 'Smartship, delivered every 30 days') !== false && strpos($ngProduct, 'Renews every 30 days until you cancel. Cancel online any time.') !== false && strpos($ngProduct, 'data-sub="Start my Smartship"') !== false);
 of_check('for the 15-serving bottle Smartship starts at 2 bottles per delivery, selected by default, and the page says so in plain words', strpos($ngProduct, 'data-subqty="2"') !== false && strpos($ngProduct, 'name="qty" value="2" checked') !== false && strpos($ngProduct, 'name="qty" value="1" checked') === false
-    && strpos($ngProduct, 'This bottle holds 15 servings, so Smartship starts at 2 bottles per delivery to last the 30 days. You can change it above.') !== false && strpos($ngProduct, 'Smartship sends 2 bottles every 30 days, so you do not run out.') !== false && stripos($ngProduct, 'before it runs out') === false);
+    && strpos($ngProduct, 'This bottle holds 15 servings, so Smartship sends 2 bottles per delivery to last the 30 days.') !== false && strpos($ngProduct, 'Smartship sends 2 bottles every 30 days, so you do not run out.') !== false && stripos($ngProduct, 'before it runs out') === false);
 if (is_resource($server)) { proc_terminate($server); proc_close($server); }
 foreach ((array)glob($stubDir.'/*') as $f) @unlink((string)$f);
 @rmdir($stubDir);
@@ -266,7 +266,7 @@ of_check('the Story and Smartship pages state the guarantee as the policy does: 
 
 /* ---------- #4 #87: Smartship every 30 days, and only where a renewal can be charged ---------- */
 of_check('Smartship renews every 30 days when no other number is set', smartship_interval_days() === 30);
-of_check('every page prints the interval from that one number', strpos($src('m/product.php'), "Smartship, every <?= \$__every ?> days") !== false && strpos($src('m/product.php'), 'every 30 days') === false && strpos($src('m/smartship.php'), 'every 30 days') === false && strpos($src('m/subscription.php'), '28-day') === false);
+of_check('every page prints the interval from that one number', strpos($src('m/product.php'), "Smartship, delivered every <?= \$__every ?> days") !== false && strpos($src('m/product.php'), 'every 30 days') === false && strpos($src('m/smartship.php'), 'every 30 days') === false && strpos($src('m/subscription.php'), '28-day') === false);
 $us = country_get('US'); $ng = country_get('NG');
 of_check('Smartship is offered in Nigeria (saved card by Paystack) and not in the United States (PayPal has no renewal route)', smartship_offered($ng) && !smartship_offered($us));
 putenv('SUBSCRIPTIONS_ENABLED=0');
@@ -298,7 +298,7 @@ of_check('a saved-card renewal keeps its own email', $cardMail !== '' && stripos
 
 /* ---------- #23: a bottle with fewer servings than the interval ---------- */
 of_check('a 15-serving bottle starts Smartship at 2 bottles per delivery; a 30-serving bottle at 1', smartship_default_qty(['product_name' => 'GlucoseMax', 'sku' => 'UPW-GLUCOSEMAX-60']) === 2 && smartship_default_qty(['product_name' => 'CellifeIQ', 'sku' => 'UPW-CELLIFEIQ-60']) === 2 && smartship_default_qty(['product_name' => 'CardioFlow', 'sku' => 'UPW-CARDIOFLOW-60']) === 1);
-of_check('the product page selects that many when Smartship is chosen and says so; it no longer promises "the next one before it runs out" for every bottle', strpos($src('m/product.php'), 'data-subqty="<?= (int)$__subQty ?>"') !== false && strpos($src('m/product.php'), 'so Smartship starts at <?= (int)$__subQty ?> bottles per delivery') !== false && strpos($src('m/product.php'), 'servings; Smartship sends the next one before it runs out.') === false);
+of_check('the product page selects that many when Smartship is chosen and says so; it no longer promises "the next one before it runs out" for every bottle', strpos($src('m/product.php'), 'data-subqty="<?= (int)$__subQty ?>"') !== false && strpos($src('m/product.php'), 'so Smartship sends <?= (int)$__subQty ?> bottles per delivery to last the <?= $__every ?> days.') !== false && strpos($src('m/product.php'), 'servings; Smartship sends the next one before it runs out.') === false);
 
 /* ---------- #30: resume keeps the date the customer chose ---------- */
 $chosen = date('Y-m-d', strtotime('+45 days'));

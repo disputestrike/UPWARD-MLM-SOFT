@@ -22,10 +22,18 @@ function env_decimal($name, $minimum=0.0, $maximum=null){
   if ($value < (float)$minimum || ($maximum !== null && $value > (float)$maximum)) return null;
   return $value;
 }
-function subscription_discount_percent(){ return env_decimal('SUBSCRIPTION_DISCOUNT_PERCENT', 0, 30); }
-/* The customer Smartship saving shown to shoppers: the admin Pricing page when present. */
+/* The customer Smartship saving: the percent the owner saved in Admin > Pricing (pricing.customer_smartship_discount_percent),
+   or null while it has not been saved or is 0. It is the one figure for Smartship: the price charged (price_unit on the
+   customer_smartship channel), every page and email that prints the saving, and the release gate in
+   subscriptions_enabled() all follow it, so they cannot disagree. The SUBSCRIPTION_DISCOUNT_PERCENT value is no longer read. */
+function subscription_discount_percent(){
+  if (!function_exists('pricing_discount_saved') || !function_exists('pricing_discount_percent')) return null;
+  if (!pricing_discount_saved('customer_smartship')) return null;
+  $percent = pricing_discount_percent('customer_smartship');
+  return $percent > 0 ? (float)$percent : null;
+}
+/* The customer Smartship saving shown to shoppers: the same figure. */
 function smartship_display_percent(){
-  if (function_exists('pricing_discount_percent')) return pricing_discount_percent('customer_smartship');
   return subscription_discount_percent();
 }
 function subscription_discount_rate(){
@@ -720,11 +728,16 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
     $pov='<div class="pov" aria-hidden="true"><b>'.esc(($out['promise']??'')!==''?$out['promise']:$out['outcome']).'<sup>&dagger;</sup></b>'
         .($claims?'<ul>'.implode('',array_map(static fn($c)=>'<li>'.esc($c).'<sup>&dagger;</sup></li>',$claims)).'</ul>':'')
         .'<span class="pov-actions"><a class="btn pov-more" href="/m/product.php?id='.$id.'">Learn more</a>'.((function_exists('product_sold_out')&&product_sold_out($p))?sold_out_button('btn pov-add'):'<a class="btn pov-add" href="/m/add.php?id='.$id.'">Add to bag</a>').'</span></div>'; }
-  $count=product_lineup_entry($p)?product_lineup_count(product_lineup_entry($p),true):(($pk&&$pk['names'])?implode(', ',$pk['names']):'');
+  /* a bottle's count as its printed label says it ("60 Tablets" for Thrive); the line's capsule count only where no label is on file */
+  $entry0=product_lineup_entry($p); $fcount=($entry0&&!$pack&&function_exists('supplement_facts')&&function_exists('facts_sku'))?trim((string)(supplement_facts(facts_sku($p))['count']??'')):'';
+  $count=$entry0?($fcount!==''?ucwords($fcount):product_lineup_count($entry0,true)):(($pk&&$pk['names'])?implode(', ',$pk['names']):'');
   $title=$nm.($goalLabel!==''&&!$pack&&$out['outcome']===''?', '.esc($goalLabel):'').($out['outcome']===''&&$count!==''?', '.$count:'');
+  if(!function_exists('reviews_summary')) @include_once __DIR__.'/reviews.php';   /* every page with cards shows approved-review stars (one query a page) */
   $rev=function_exists('reviews_summary')?reviews_summary($id):null;
   $pv=(float)$unit['bv'];
   $ppd=(!$pack&&function_exists('price_per_day'))?price_per_day((float)$unit['local'],supplement_facts(facts_sku($p)),(string)$unit['currency']):'';
+  /* a pack (not a bundle) at the retail price: Mix & save is already in its price, so the card says so (inc/packs.php) */
+  $pmix=($pack&&function_exists('pack_mix_included'))?pack_mix_included($p,$unit):null;
   echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'">'.($pack?'<span class="pbadge">'.($bundle?'Bundle':'Pack').'</span>':'').'</a>'.$pov
      .'<div class="pb"><a class="pname" href="/m/product.php?id='.$id.'"><h3>'.$title.'</h3></a>'
      .($out['outcome']!==''?'<div class="pout">'.esc($out['outcome']).($pack?'':'<sup>&dagger;</sup>').'</div>':'')
@@ -734,6 +747,7 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
      .($promo&&!$bundle?'<div class="ppromo">'.esc($promo['label']).': code '.esc(strtoupper((string)$promo['code'])).'</div>':'')
      .'<div class="price">'.esc(money_in($unit['local'],$unit['currency'])).($retail&&$retail['local']>$unit['local']?' <s>'.esc(money_in($retail['local'],$retail['currency'])).'</s>':(($pk&&!$member&&$sepLocal>(float)$unit['local']+0.009)?' <s>'.esc(money_in($sepLocal,$unit['currency'])).'</s>':'')).'</div>'
      .($ppd!==''?'<div class="pday">'.esc($ppd).'</div>':'')
+     .($pmix?'<div class="pday">Mix &amp; save '.(int)$pmix['pct'].'% included'.($pmix['each']!==''?' &middot; '.esc($pmix['each']).' a bottle':'').'</div>':'')
      .((function_exists('product_sold_out')&&product_sold_out($p))?sold_out_button('btn add'):'<a class="btn add" href="/m/add.php?id='.$id.'">Add to bag</a>').'</div></div>'; }   /* a sold-out bottle says so in place of Add to bag (audit 2026-11-12, #61) */
 
 $GOAL_LABELS=['pressure'=>'Healthy Blood Pressure','sugar'=>'Healthy Blood Sugar','heart'=>'Heart & Circulation','cellular'=>'Antioxidant Support','urinary'=>'Urinary Comfort','men'=>"Men's Vitality",'cleanse'=>'Cleanse & Digestive Support','daily'=>'Daily Nutrition','metabolism'=>'Weight Loss & Metabolism'];

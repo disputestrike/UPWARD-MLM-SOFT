@@ -36,9 +36,16 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
   <h2 class="adm-panel-h">Discounts by channel</h2>
   <form method="post" action="/m/admin/pricing.php">
     <input type="hidden" name="csrf" value="<?= esc($csrf) ?>">
-    <?php foreach (pricing_percent_settings() as $key => $meta): ?>
-      <label class="field"><span><?= esc($meta['label']) ?> (%) <span class="adm-muted"><?= esc($meta['help']) ?> Default <?= esc(number_format((float)$meta['default'], 0)) ?>.</span></span>
+    <?php foreach (pricing_percent_settings() as $key => $meta):
+      /* the customer Smartship percent is never filled in from the code default: it stays empty until the owner saves one */
+      $__unset = $meta['channel'] === 'customer_smartship' && !pricing_discount_saved('customer_smartship'); ?>
+      <label class="field"><span><?= esc($meta['label']) ?> (%) <span class="adm-muted"><?= esc($meta['help']) ?><?= $__unset ? '' : ' Default '.esc(number_format((float)$meta['default'], 0)).'.' ?></span></span>
+        <?php if ($__unset): ?>
+        <input type="number" name="<?= esc(str_replace('.', '_', $key)) ?>" min="0" max="50" step="0.01" value="" placeholder="Not set"<?= $canEdit ? '' : ' disabled' ?>></label>
+        <p class="adm-muted" data-smartship-unsaved>Not saved yet. Smartship stays off until you enter and save a percent.</p>
+        <?php else: ?>
         <input type="number" name="<?= esc(str_replace('.', '_', $key)) ?>" min="0" max="50" step="0.01" value="<?= esc((string)pricing_discount_percent($meta['channel'])) ?>" required<?= $canEdit ? '' : ' disabled' ?>></label>
+        <?php endif; ?>
     <?php endforeach; ?>
     <label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="pricing_retail_member_price_allowed" value="1" style="width:auto"<?= pricing_retail_member_price_allowed() ? ' checked' : '' ?><?= $canEdit ? '' : ' disabled' ?>> <span>Retail customers buy at the member price (off by default)</span></label>
     <label class="field"><span>Reason for the change (kept in the audit log)</span><input name="reason" maxlength="255" required<?= $canEdit ? '' : ' disabled' ?>></label>

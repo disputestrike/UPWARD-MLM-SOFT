@@ -22,9 +22,15 @@ if (!payouts_enabled() || $operatorId === '' || !admin_role_allows(['finance','a
 
 $msg = '';
 $error = '';
+/* A referral payout request records no country, so an operator limited to some countries neither sees nor decides one;
+   an operator without a country limit, or the admin role, does. */
+$limited = admin_country_limited();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok($_POST['csrf'] ?? '')) {
     $error = 'Session expired. Please retry.';
+  } elseif ($limited) {
+    http_response_code(404);
+    $error = 'Payout not found.';
   } else {
     $decision = strtolower(trim((string)($_POST['decision'] ?? '')));
     $requestId = (int)($_POST['id'] ?? 0);
@@ -56,12 +62,14 @@ $rows = a_rows("SELECT p.*,b.available,b.reserved,
       ORDER BY q.paid_at DESC,q.id DESC LIMIT 1) AS last_paid_email
   FROM m_payout_requests p
   LEFT JOIN m_partner_balances b ON b.partner_profile_id=p.partner_profile_id
+  WHERE ".($limited ? '1=0' : '1=1')."
   ORDER BY FIELD(p.status,'requested','approved','paid','rejected'),p.id DESC LIMIT 200");
 
 admin_head('Payouts', 'payouts');
 admin_pagehead('Referral program payouts', 'The approved-partner (affiliate) referral program only. Brand Partner commissions and payouts are in Admin > Compensation.');
 if ($msg) echo '<div class="auth-alert adm-ok" style="margin-bottom:1rem">'.esc($msg).'</div>';
 if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($error).'</div>';
+if ($limited) echo '<div class="adm-panel"><p class="adm-note">'.esc(admin_country_scope_label()).' Referral payout requests record no country, so an operator without a country limit handles them.</p></div>';
 ?>
 <div class="adm-panel">
   <table class="adm-table">

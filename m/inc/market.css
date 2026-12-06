@@ -928,3 +928,25 @@ footer .fg ul li a:hover{color:var(--gold)}
 @media(hover:hover) and (pointer:fine){.ptouch{display:none}}
 @media(max-width:980px){.flag{grid-template-columns:1fr}.flag-copy{padding:40px 24px 48px}.flag-pic{padding:28px}.flag-pic img{max-height:380px}.duo{grid-template-columns:1fr;padding:24px}.expect-steps{grid-template-columns:1fr}}
 @media(max-width:560px){.scard{flex-basis:260px}.band-cards .strip-nav{display:none}}
+/* Reviews (gap plan, December 2026): stars under the product title, the customer summary with a bar per star, the sort
+   chips, the marks a review carries, Upward's reply and the rules. Scoped .rv-* classes; the home strip (.rcard, .rev3,
+   .sd-rev) is not touched. */
+.rv-jump{display:inline-block;margin:2px 0 8px;color:inherit;text-decoration:none}.rv-jump:hover .rev-cnt{text-decoration:underline}
+.rv-sum{display:grid;grid-template-columns:minmax(150px,auto) minmax(220px,1fr) auto;gap:14px 28px;align-items:center;padding-bottom:18px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+.rv-sum .rv-avg{display:flex;flex-direction:column;gap:2px}.rv-sum .rv-avg b{font-size:2.2rem;line-height:1;color:var(--ink)}.rv-sum .rv-avg .s{color:var(--gold);letter-spacing:2px;font-size:1.15rem}.rv-sum .rv-avg span{color:var(--muted);font-size:.9rem}
+.rv-bars{display:grid;gap:4px}
+.rv-bar{display:grid;grid-template-columns:44px 1fr 34px;gap:10px;align-items:center;color:var(--ink);text-decoration:none;font-size:.88rem}.rv-bar:hover .rv-bar-n{text-decoration:underline}
+.rv-track{height:8px;border-radius:999px;background:var(--line);overflow:hidden}.rv-track i{display:block;height:100%;background:var(--gold);border-radius:999px}
+.rv-bar-c{text-align:right;color:var(--muted)}
+.rv-note{grid-column:1/-1;margin:0;color:var(--muted);font-size:.86rem}
+.rv-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 4px}.rv-chips a{border:1px solid var(--line);border-radius:999px;padding:6px 13px;font-weight:700;font-size:.88rem;color:var(--ink);background:#fff;text-decoration:none}.rv-chips a.on{background:var(--ink);color:#fff;border-color:var(--ink)}.rv-chip-note{color:var(--muted);font-size:.86rem}
+.rv-badge{background:var(--t-gold);color:var(--gold-d);border-radius:999px;padding:.12rem .55rem;font-size:.72rem;font-weight:700}
+.rv-hidden{color:var(--muted);font-style:italic}
+.rv-reply{margin-top:.8rem;padding:10px 14px;border-left:3px solid var(--gold);background:#faf6ef;border-radius:0 10px 10px 0;font-size:.9rem}.rv-reply b{display:block;font-size:.8rem;color:var(--gold-d);margin-bottom:2px}.rv-reply p{margin:0;line-height:1.55}
+.rv-pager{display:flex;gap:10px;justify-content:center;margin-top:18px}
+.rv-none{color:var(--muted)}
+.rv-card .rev-item{border:0;padding:0;background:none}.rv-card .rev-by a{color:var(--link)}
+.rv-choose{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}.rv-choose a{font-weight:700;color:var(--link)}
+.rv-conn{border:0;padding:0;margin:0 0 16px}.rv-conn legend{font-weight:700;margin-bottom:6px}.rv-conn-opt{display:flex;gap:8px;align-items:center;font-weight:400;margin:4px 0}
+.rv-rules{margin-top:36px;padding:22px 24px;border:1px solid var(--line);border-radius:14px;background:#fff}.rv-rules h2{margin:0 0 8px;font-size:1.2rem}.rv-rules ul{margin:6px 0 12px;padding-left:20px}.rv-rules p{margin:0 0 8px;line-height:1.55}
+@media(max-width:720px){.rv-sum{grid-template-columns:1fr}}

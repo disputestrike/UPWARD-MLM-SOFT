@@ -64,7 +64,10 @@ $keysFor = static function (string $name) use ($country): array {   /* [state, n
             if (!checkout_enabled()) return ['wait', 'On, needs delivery prices'];
             return payment_methods_for($country, 100.0, false) ? ['ok', 'Taking payments'] : ['wait', 'Open, waiting for payment keys'];
         case 'EMAIL_SENDING_ENABLED': return trim((string)(getenv('RESEND_API_KEY') ?: '')) !== '' ? ['ok', 'Sending'] : ['wait', 'On, waiting for email keys'];
-        case 'SUBSCRIPTIONS_ENABLED': return subscriptions_enabled() ? ['ok', 'Available at checkout'] : ['wait', 'On, needs Smartship approvals'];
+        case 'SUBSCRIPTIONS_ENABLED':   /* on, approved, and how each enabled country renews (smartship_renewal_method) */
+            if (!subscriptions_enabled()) return ['wait', 'On, needs Smartship approvals'];
+            $routed = false; foreach (countries_all(true) as $__c) if (smartship_renewal_method($__c) !== '') $routed = true;
+            return [$routed ? 'ok' : 'wait', smartship_routes_text()];
         case 'COMMISSIONS_ENABLED': case 'PAYOUTS_ENABLED': return ['ok', 'On'];
         case 'CHALLENGES_ENABLED':
             @include_once __DIR__.'/../inc/challenges.php';
@@ -124,7 +127,12 @@ if (!$canEdit) echo '<div class="auth-alert">You can read this page. To change a
 
 <div class="adm-panel adm-form">
   <h2 class="adm-panel-h">Values</h2>
-  <?php foreach (ops_values() as [$name, $label, $help]): ?>
+  <?php foreach (ops_values() as [$name, $label, $help]):
+    if ($name === 'SUBSCRIPTION_DISCOUNT_PERCENT') {   /* the Smartship saving is one figure, kept in Admin > Pricing (subscription_discount_percent()) */
+      $__ssPct = subscription_discount_percent();
+      echo '<p class="field" style="margin:0 0 14px"><b>Smartship saving</b>: set in <a href="/m/admin/pricing.php">Admin &gt; Pricing</a> (now '.esc($__ssPct !== null ? rtrim(rtrim(number_format((float)$__ssPct, 2), '0'), '.').'%' : 'not set').')</p>';
+      continue;
+    } ?>
   <form method="post" action="/m/admin/switches.php" style="margin-bottom:14px">
     <input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="value"><input type="hidden" name="name" value="<?= esc($name) ?>">
     <label class="field"><span><?= esc($label) ?> <span class="adm-muted">&middot; <?= esc($help) ?></span></span>

@@ -40,6 +40,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if (!in_array($act, $actions, true)) {
             $result = ['ok' => false, 'message' => 'Choose a valid action.'];
+        } elseif (!admin_order_in_scope($db, $orderRef)) {
+            $result = ['ok' => false, 'message' => 'Order not found.'];   /* a country outside this operator's limit */
         } elseif ($depotOnly && !hash_equals($scope, $location)) {
             $result = ['ok' => false, 'message' => 'This order is not routed to your depot. A fulfillment or admin operator routes orders to a depot.'];
         } elseif (str_starts_with($location, 'stockist:') && $act !== 'assign') {
@@ -59,13 +61,13 @@ $sql = 'SELECT ref,email,status,payment_status,fulfillment_location,fulfillment_
 $rows = [];
 if ($scope !== '') {
     /* fulfilment and admin see the chosen warehouse's orders and the ones not routed yet; a stockist sees its own depot's */
-    $stmt = $db->prepare($sql.($depotOnly ? ' WHERE fulfillment_location=?' : " WHERE fulfillment_location=? OR fulfillment_location=''").' ORDER BY id DESC LIMIT 200');
+    $stmt = $db->prepare($sql.($depotOnly ? ' WHERE fulfillment_location=?' : " WHERE (fulfillment_location=? OR fulfillment_location='')").' AND '.admin_country_scope_sql('country_code').' ORDER BY id DESC LIMIT 200');
     if ($stmt) {
         $stmt->bind_param('s', $scope);
         if ($stmt->execute()) $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     }
 } else {
-    $rows = a_rows($sql.' ORDER BY id DESC LIMIT 200');
+    $rows = a_rows($sql.' WHERE '.admin_country_scope_sql('country_code').' ORDER BY id DESC LIMIT 200');
 }
 
 admin_head('Warehouse', 'warehouse');

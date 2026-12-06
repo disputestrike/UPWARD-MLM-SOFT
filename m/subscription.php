@@ -5,22 +5,23 @@ require_once __DIR__.'/inc/auth.php';
 require_once __DIR__.'/inc/person_auth.php';
 require_once __DIR__.'/inc/smartship.php';
 public_storefront_guard();
-if (!subscriptions_enabled()) {
-  http_response_code(404);
-  header('Content-Type: text/plain; charset=utf-8');
-  echo 'Subscriptions are not currently offered.';
-  exit;
-}
 
 $cu = current_user();
 $bp = business_current_person();
-if (!$cu && !$bp) require_login('/m/subscription.php');
-
 $actor = $bp
   ? ['owner_kind'=>'partner','person_ref'=>(string)$bp['person_ref'],'member_id'=>(string)$bp['legacy_distributor_id'],'email'=>strtolower((string)$bp['canonical_email']),'name'=>(string)$bp['display_name'],'user_id'=>(string)$bp['legacy_distributor_id']]
   /* a Smartship started as a guest is matched to this account by email only once that email is verified, as on m/order.php */
   : ['owner_kind'=>'customer','user_id'=>(string)($cu['user_id'] ?? ''),'email'=>strtolower((string)($cu['email'] ?? '')),'email_verified'=>customer_email_verified((string)($cu['email'] ?? '')),'name'=>trim((string)($cu['first_name'] ?? '').' '.(string)($cu['last_name'] ?? ''))];
 $db = db();
+/* With the Smartship switch off, the page still opens for anyone who owns an active or paused Smartship, so it can always
+   be managed and canceled online. Everyone else gets a 404, as before. */
+if (!subscriptions_enabled() && !(($cu || $bp) && $db && smartship_actor_has($db, $actor))) {
+  http_response_code(404);
+  header('Content-Type: text/plain; charset=utf-8');
+  echo 'Subscriptions are not currently offered.';
+  exit;
+}
+if (!$cu && !$bp) require_login('/m/subscription.php');
 $flash = '';
 $flashType = 'ok';
 
@@ -41,7 +42,9 @@ if ($db && $_SERVER['REQUEST_METHOD'] === 'POST') {
         'address' => trim((string)($_POST['address'] ?? '')),
         'country_code' => (string)(country_current()['country_code'] ?? ''),   /* the visitor's own country; it is not chosen on this page */
       ];
-      $result = smartship_create($db, $actor, $lines, (string)($_POST['payment_method'] ?? 'paystack'), (string)($_POST['next_run_at'] ?? ''), $profile);
+      /* a new Smartship only while it is offered; with the switch off an existing one is managed and canceled, nothing more */
+      $result = smartship_offered() ? smartship_create($db, $actor, $lines, (string)($_POST['payment_method'] ?? 'paystack'), (string)($_POST['next_run_at'] ?? ''), $profile)
+        : ['ok'=>false,'message'=>smartship_unoffered_text().' Every bottle can be ordered one-time from the shop.'];
     } elseif ($action === 'skip') {
       $result = smartship_skip_next($db, $sid, $actor);
     } elseif ($action === 'pause') {
@@ -52,6 +55,10 @@ if ($db && $_SERVER['REQUEST_METHOD'] === 'POST') {
       $result = smartship_cancel($db, $sid, $actor, (string)($_POST['reason'] ?? ''));
     } elseif ($action === 'date') {
       $result = smartship_change_date($db, $sid, $actor, (string)($_POST['next_run_at'] ?? ''));
+    } elseif ($action === 'interval') {
+      $result = smartship_change_interval($db, $sid, $actor, (int)($_POST['interval_days'] ?? 0));
+    } elseif ($action === 'payment') {
+      $result = smartship_change_payment($db, $sid, $actor, (string)($_POST['payment_method'] ?? ''));
     } elseif ($action === 'items') {
       $lineProducts = (array)($_POST['product_id'] ?? []);
       $lineQty = (array)($_POST['qty'] ?? []);
@@ -85,6 +92,8 @@ $country = country_current();
 $channel = $actor['owner_kind'] === 'partner' ? 'member_smartship' : 'customer_smartship';
 $discount = pricing_discount_percent($channel);
 $hasSavedCard = $db ? (bool)paystack_authorization_for($db, (string)$actor['email'], (string)($actor['user_id'] ?? '')) : false;
+$renewalRoute = smartship_renewal_method($country);   /* 'paystack' (Nigeria), 'paypal' (the United States) or '' */
+$hasSavedPaypal = $db && $renewalRoute === 'paypal' ? (bool)paypal_vault_for($db, (string)($actor['user_id'] ?? '')) : false;
 
 require_once __DIR__.'/inc/header.php';
 ?>
@@ -98,7 +107,8 @@ require_once __DIR__.'/inc/header.php';
   <?php if ($flash): ?><div class="<?= $flashType === 'ok' ? 'sub-flash' : 'auth-alert' ?>"><?= esc($flash) ?></div><?php endif; ?>
 
   <?php $canStart = smartship_offered($country);   /* a new Smartship only where a renewal can be charged; an existing one can always be managed and cancelled below */
-  if (!$canStart): ?><div class="acct-card" style="margin-bottom:18px"><h3>Smartship</h3><p style="color:var(--muted)"><?= esc(smartship_unoffered_text($country)) ?> Every bottle can be ordered one-time from the <a href="/m/shop.php">shop</a>.</p></div><?php else: ?>
+  if (!$canStart): ?><div class="acct-card" style="margin-bottom:18px"><h3>Smartship</h3><p style="color:var(--muted)"><?= esc(smartship_unoffered_text($country)) ?> Every bottle can be ordered one-time from the <a href="/m/shop.php">shop</a>.</p></div>
+  <?php elseif ($renewalRoute === 'paypal' && !$hasSavedPaypal): /* a PayPal account is saved only when a Smartship order is paid with it */ ?><div class="acct-card" style="margin-bottom:18px"><h3>Start a Smartship</h3><p style="color:var(--muted)">Smartship renews through your PayPal account. To start one, choose Subscribe &amp; save on a <a href="/m/shop.php">product page</a> and pay with PayPal while signed in.</p></div><?php else: ?>
   <div class="acct-card" style="margin-bottom:18px">
     <h3>Start a Smartship</h3>
     <form method="post" action="/m/subscription.php">
@@ -118,8 +128,10 @@ require_once __DIR__.'/inc/header.php';
         <label>Next renewal <input type="date" name="next_run_at" min="<?= esc(date('Y-m-d')) ?>" value="<?= esc(date('Y-m-d', strtotime('+'.smartship_interval_days().' days'))) ?>" required style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"></label>
         <label>Payment method
           <select name="payment_method" style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px">
+            <?php if ($renewalRoute === 'paypal'): ?><option value="paypal" selected>Saved PayPal</option><?php else: ?>
             <option value="paystack"<?= $hasSavedCard ? '' : ' disabled' ?>>Saved Paystack card<?= $hasSavedCard ? '' : ' (pay once with Paystack first)' ?></option>
             <option value="bank_transfer">Bank transfer reserve</option>
+            <?php endif; ?>
           </select>
         </label>
         <label>Country
@@ -151,7 +163,10 @@ require_once __DIR__.'/inc/header.php';
         <?php foreach ($items as $line): $p = product((int)$line['product_id']); if (!$p) continue; ?>
           <div class="acct-row"><span><?= esc($p['product_name']) ?></span><b>&times; <?= (int)$line['qty'] ?></b></div>
         <?php endforeach; ?>
-        <div class="acct-row"><span>Payment</span><b><?= esc($s['payment_method'] === 'bank_transfer' ? 'Bank transfer' : 'Saved Paystack') ?></b></div>
+        <?php $perDelivery = null; try { $__t = smartship_build_totals($db, $s); $perDelivery = money_in((float)$__t['total'], (string)$__t['currency']); } catch (Throwable $e) { $perDelivery = null; } ?>
+        <?php if ($perDelivery !== null): ?><div class="acct-row"><span>Each delivery</span><b><?= esc($perDelivery) ?> <small style="font-weight:400;color:var(--muted)">delivery and tax included</small></b></div><?php endif; ?>
+        <div class="acct-row"><span>How often</span><b>Every <?= (int)(((int)$s['interval_days']) ?: smartship_interval_days()) ?> days</b></div>
+        <div class="acct-row"><span>Payment</span><b><?= esc(smartship_payment_text($db, $s)) ?></b></div>
         <div class="acct-row"><span>Next renewal</span><b><?= $status === 'active' && $next ? esc(date('M j, Y', strtotime($next))) : esc(us_label(ucfirst($status))) ?></b></div>
 
         <?php if ($status !== 'cancelled'): ?>
@@ -177,8 +192,32 @@ require_once __DIR__.'/inc/header.php';
               <input type="number" name="qty[]" min="0" max="20" value="<?= (int)$line['qty'] ?>" style="padding:.55rem;border:1px solid var(--line);border-radius:8px">
             </div>
           <?php endforeach; ?>
+          <?php /* an empty row to add a bottle (a quantity of 0 is ignored) */ ?>
+          <div style="display:grid;grid-template-columns:2fr 88px;gap:.5rem;margin:.35rem 0" data-add-bottle>
+            <select name="product_id[]" aria-label="Add a bottle" style="padding:.55rem;border:1px solid var(--line);border-radius:8px"><option value="0">Add a bottle</option><?php foreach ($products as $p): ?><option value="<?= (int)$p['product_id'] ?>"><?= esc($p['product_name']) ?></option><?php endforeach; ?></select>
+            <input type="number" name="qty[]" min="0" max="20" value="0" aria-label="How many" style="padding:.55rem;border:1px solid var(--line);border-radius:8px">
+          </div>
           <button class="btn btn-out" type="submit">Save items</button>
         </form>
+        <form method="post" style="margin-top:.7rem">
+          <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $sid ?>"><input type="hidden" name="action" value="interval">
+          <?php $__curInterval = (int)(((int)$s['interval_days']) ?: smartship_interval_days()); $__choices = smartship_interval_choices(); ?>
+          <label>Deliver every <select name="interval_days" style="width:100%;padding:.55rem;border:1px solid var(--line);border-radius:8px">
+            <?php if (!in_array($__curInterval, $__choices, true)): ?><option value="<?= $__curInterval ?>" selected disabled><?= $__curInterval ?> days (now)</option><?php endif; ?>
+            <?php foreach ($__choices as $__d): ?><option value="<?= (int)$__d ?>"<?= $__d === $__curInterval ? ' selected' : '' ?>><?= (int)$__d ?> days</option><?php endforeach; ?>
+          </select></label>
+          <button class="btn btn-out" type="submit" style="margin-top:.45rem">Save how often</button>
+        </form>
+        <?php if (smartship_payment_choice_offered($s)): $__hasCard = (bool)paystack_authorization_for($db, '', (string)$s['user_id']); ?>
+        <form method="post" style="margin-top:.7rem">
+          <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $sid ?>"><input type="hidden" name="action" value="payment">
+          <label>Pay each delivery by <select name="payment_method" style="width:100%;padding:.55rem;border:1px solid var(--line);border-radius:8px">
+            <?php if ($__hasCard || $s['payment_method'] === 'paystack'): ?><option value="paystack"<?= $s['payment_method'] === 'paystack' ? ' selected' : '' ?><?= $__hasCard ? '' : ' disabled' ?>>Saved card</option><?php endif; ?>
+            <option value="bank_transfer"<?= $s['payment_method'] === 'bank_transfer' ? ' selected' : '' ?>>Bank transfer</option>
+          </select></label>
+          <button class="btn btn-out" type="submit" style="margin-top:.45rem">Save payment</button>
+        </form>
+        <?php endif; ?>
         <form method="post" style="margin-top:.7rem">
           <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $sid ?>"><input type="hidden" name="action" value="cancel">
           <button class="btn btn-clay" type="submit" onclick="return confirm('Cancel this Smartship? No more deliveries will be sent.')">Cancel Smartship</button>

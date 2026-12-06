@@ -9,6 +9,7 @@ require_once __DIR__.'/../inc/pay.php';
 require_once __DIR__.'/../inc/payments.php';
 require_once __DIR__.'/../inc/paystack.php';
 require_once __DIR__.'/../inc/bank_transfer.php';
+require_once __DIR__.'/../inc/paypal_vault.php';
 
 $operator = admin_operator_id();
 if ($operator === '' || !admin_role_allows(['finance','admin'])) {
@@ -60,6 +61,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           $error = 'Settings could not be saved: '.$e->getMessage();
         }
       }
+    } elseif ($act === 'paypal_vault_check') {
+      /* asks PayPal whether this app may save PayPal accounts; only a pass is saved (with the date and the mode) */
+      $probe = paypal_vault_probe($db, $operator);
+      if (!empty($probe['ok'])) $msg = (string)$probe['message']; else $error = (string)$probe['message'];
     } elseif (in_array($act, ['account_create','account_update','account_disable'], true)) {
       [$ok, $text] = bank_account_propose($db, substr($act, 8), (int)($_POST['account_id'] ?? 0), $_POST, $reason, $operator);
       if ($ok) $msg = 'Change '.$text.' recorded. A different finance or admin operator must approve it before customers see it.';
@@ -104,7 +109,18 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
     <tr>
       <td><b>PayPal</b></td>
       <td><?= payment_release_ready() ? '<span class="apill ok">taking payments</span>' : '<span class="apill warn">not taking payments</span>' ?></td>
-      <td><span class="adm-muted">US dollar orders only. Needs PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID and PAYPAL_MERCHANT_ID; live mode in production.</span></td>
+      <td><span class="adm-muted">US dollar orders only. Needs PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID and PAYPAL_MERCHANT_ID; live mode in production.</span>
+        <?php $vaultState = paypal_vault_check_state(); $vaultSaved = paypal_vault_verified(); ?>
+        <br><b>Saved payments (Smartship renewals in the United States):</b>
+        <?php if ($vaultState === 'current'): ?><span class="apill ok">checked</span> on <?= esc((string)$vaultSaved['at']) ?> with the <?= esc((string)$vaultSaved['env']) ?> keys.
+        <?php elseif ($vaultState === 'stale'): ?><span class="apill warn">check again</span> The last pass (<?= esc((string)$vaultSaved['at']) ?>, <?= esc((string)($vaultSaved['env'] ?? '')) ?> keys) was for other PayPal keys, so the United States is offered one-time purchase only.
+        <?php else: ?><span class="apill warn">not checked</span> The United States is offered one-time purchase only until this check passes.<?php endif; ?>
+        <form method="post" action="/m/admin/payment-settings.php" style="margin-top:.45rem">
+          <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="act" value="paypal_vault_check">
+          <button class="btn btn-out" type="submit">Check PayPal saved payments</button>
+        </form>
+        <span class="adm-muted">Asks PayPal whether this app may save PayPal accounts (Vault). Nothing is charged. Add VAULT.PAYMENT-TOKEN.CREATED and VAULT.PAYMENT-TOKEN.DELETED to the PayPal webhook.</span>
+      </td>
     </tr>
     <tr>
       <td><b>Bank transfer</b></td>

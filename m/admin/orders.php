@@ -18,12 +18,12 @@ if (($_GET['export'] ?? '') === 'csv') {
   $filters = reports_orders_filters($orderQuery); $filters['per_page'] = 100;
   header('Content-Type: text/csv; charset=utf-8');
   header('Content-Disposition: attachment; filename="upward-orders-'.$filters['from'].'-to-'.$filters['to'].'.csv"');
-  $out = fopen('php://output', 'w'); fputcsv($out, $cols);
+  $out = fopen('php://output', 'w'); fputcsv($out, $cols, ',', '"', '\\');
   if ($db) {
     $first = reports_orders_query($db, $filters);
     for ($page = 1; $page <= $first['pages']; $page++) {
       $filters['page'] = $page; $batch = $page === 1 ? $first : reports_orders_query($db, $filters);
-      foreach (report_rows_display($batch['rows']) as $row) { $line = []; foreach ($cols as $col) $line[] = $row[$col] ?? ''; fputcsv($out, csv_safe_row($line)); }   /* US-dollar value to the cent, as in Reports */
+      foreach (report_rows_display($batch['rows']) as $row) { $line = []; foreach ($cols as $col) $line[] = $row[$col] ?? ''; fputcsv($out, csv_safe_row($line), ',', '"', '\\'); }   /* US-dollar value to the cent, as in Reports */
     }
   }
   fclose($out); exit;
@@ -38,7 +38,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['act'] ?? '') === 'status')
     $allowed = order_admin_statuses();
     $ns = in_array(($_POST['status'] ?? ''), $allowed, true) ? (string)$_POST['status'] : '';
     $oid = (int)($_POST['oid'] ?? 0); $tn = trim((string)($_POST['tracking_number'] ?? '')); $car = trim((string)($_POST['carrier'] ?? ''));
-    if ($ns !== '' && $oid > 0) {
+    if ($ns !== '' && $oid > 0 && ($db = db()) && !admin_order_in_scope($db, '', $oid)) {
+      /* an order from a country outside this operator's limit: refused on the server, the same answer as the page */
+      http_response_code(404); $msg = 'Order not found.'; $msgOk = false;
+    } elseif ($ns !== '' && $oid > 0) {
       $db = db();
       $result = $db ? order_fulfillment_update($db, $oid, $ns, $car, $tn, admin_operator_id() ?: 'legacy-admin') : ['ok'=>false,'message'=>'Database unavailable.'];
       $msg = (string)$result['message']; $msgOk = !empty($result['ok']);
@@ -68,6 +71,7 @@ if ($id !== '') {
     else { $stmt = $db->prepare('SELECT * FROM m_orders WHERE ref=? LIMIT 1'); $stmt->bind_param('s', $id); }
     $stmt->execute(); $order = $stmt->get_result()->fetch_assoc() ?: null;
     if ($order && $depotOnly && !hash_equals($depot, (string)($order['fulfillment_location'] ?? ''))) $order = null;   /* another depot's order, or one not routed yet */
+    if ($order && !admin_country_allowed((string)($order['country_code'] ?? ''))) $order = null;   /* a country outside this operator's limit */
   }
   if (!$order) { admin_pagehead('Order not found'); echo '<div class="adm-panel"><p class="adm-empty">No order matches <b>'.esc($id).'</b>.</p><p style="margin-top:12px"><a class="btn btn-out" href="/m/admin/orders.php">Back to orders</a></p></div>'; admin_foot(); exit; }
   $items = [];
@@ -151,7 +155,7 @@ admin_pagehead('Orders', number_format((int)$query['total']).' matching order'.(
    has not shipped still needs work. Each count opens the list filtered to that stage. A stockist counts its own depot. */
 $stageCounts = [];
 if ($db) {
-  $countSql = "SELECT status,COUNT(*) c FROM m_orders WHERE status IN ('paid','processing','shipped','out_for_delivery','delivered')".($depotOnly ? ' AND fulfillment_location=?' : '').' GROUP BY status';
+  $countSql = "SELECT status,COUNT(*) c FROM m_orders WHERE status IN ('paid','processing','shipped','out_for_delivery','delivered') AND ".admin_country_scope_sql('country_code').($depotOnly ? ' AND fulfillment_location=?' : '').' GROUP BY status';
   $countStmt = $db->prepare($countSql);
   if ($countStmt) {
     if ($depotOnly) $countStmt->bind_param('s', $depot);

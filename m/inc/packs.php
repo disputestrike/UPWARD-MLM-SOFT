@@ -226,6 +226,23 @@ function pack_saving(array $pack, ?array $country = null): float {
   return ($loose > 0 && $loose > $price + 0.009) ? round($loose - $price, 2) : 0.0;
 }
 
+/* What a pack's retail price already holds: a pack costs its bottles less the Mix & save level they reach together
+   (pack_derived_unit()), so its saving is in the price and pack_saving() is 0. This says so, so a pack never reads as
+   having no saving: ['pct' => the Mix & save percent, 'bottles' => how many, 'each' => one bottle's share as money, only
+   when the price splits evenly to the cent, else '']. null for a bundle (it has its own dated price), a pack with no
+   contents, any price but retail, or no Mix & save level. $unit is the pack's price_unit(). */
+function pack_mix_included(array $pack, array $unit): ?array {
+  if (!function_exists('product_is_pack') || !product_is_pack($pack) || (function_exists('product_is_bundle') && product_is_bundle($pack))) return null;
+  if ((string)($unit['channel'] ?? '') !== 'retail') return null;
+  $c = pack_contents($pack); $n = (int)$c['bottles'];
+  if (!$c['items'] || $n < 1) return null;
+  @include_once __DIR__.'/offers.php';
+  $pct = function_exists('routine_pct') ? (int)routine_pct($n) : 0;
+  if ($pct <= 0) return null;
+  $local = (float)($unit['local'] ?? 0); $each = round($local / $n, 2);
+  return ['pct' => $pct, 'bottles' => $n, 'each' => ($local > 0 && abs($each * $n - $local) < 0.005) ? money_in($each, (string)($unit['currency'] ?? 'USD')) : ''];
+}
+
 function pack_contents_label(array $pack): string {
   $c = pack_contents($pack);
   return $c['names'] ? implode(', ', $c['names']) : '';

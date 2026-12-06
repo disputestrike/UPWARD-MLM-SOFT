@@ -46,7 +46,30 @@ $addToCart = function(array &$cart, int $id, int $qty) {
 /* Removing a line or switching Smartship on carries the session token: a link on another site must not change a shopper's
    bag or start a subscription intent (audit 2026-10-18, gap 14). A plain add-to-bag link needs none. */
 $tokenOk = csrf_ok((string)($_GET['t'] ?? ''));
-if (isset($_GET['remove'])) {
+$redirect = '/m/cart.php';
+if (isset($_GET['subset'])) {
+  /* Switch a line in the bag between Smartship and one-time, without touching its quantity: ?subset=<id>&sub=1|0, or
+     ?subset=all&sub=0 to make every line one-time (checkout's "Buy one-time instead"). It carries the session token like a
+     remove. Turning Smartship on asks the same questions as an add: a bottle that may be on Smartship, a shopper it is
+     offered to, never a pack or bundle. The shopper goes back to the page they came from. */
+  $subset = (string)$_GET['subset']; $wantSub = (string)($_GET['sub'] ?? '') === '1';
+  if ($tokenOk) {
+    if ($subset === 'all') { if (!$wantSub) unset($_SESSION['msub']); }
+    elseif (ctype_digit($subset) && isset($cart[(int)$subset])) {
+      $sid = (int)$subset; $srow = product($sid);
+      if (!$wantSub) unset($_SESSION['msub'][$sid]);
+      elseif ($srow && !product_is_pack($srow) && smartship_eligible($srow) && smartship_offered()) $_SESSION['msub'][$sid] = 1;
+    }
+  }
+  $back = (string)($_SERVER['HTTP_REFERER'] ?? '');
+  $backPath = (string)(parse_url($back, PHP_URL_PATH) ?? '');
+  $backHost = (string)(parse_url($back, PHP_URL_HOST) ?? '');
+  $ownHost = (string)(parse_url((string)($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST) ?: (string)($_SERVER['HTTP_HOST'] ?? ''));
+  if (strncmp($backPath, '/m/', 3) === 0 && $backPath !== '/m/add.php' && ($backHost === '' || strcasecmp($backHost, preg_replace('/:\d+$/', '', $ownHost)) === 0)) {
+    $query = (string)(parse_url($back, PHP_URL_QUERY) ?? '');
+    $redirect = $backPath.($query !== '' ? '?'.$query : '');
+  }
+} elseif (isset($_GET['remove'])) {
   $rid = (int)$_GET['remove']; if ($tokenOk) { unset($cart[$rid]); unset($_SESSION['msub'][$rid]); }
 } elseif (isset($_GET['set'])) {
   /* The bag's and the drawer's quantity control (go-live audit 2026-11-12, #75): set a line that is already in the bag to
@@ -111,5 +134,5 @@ if (isset($_GET['ajax'])) {   /* the bag drawer: the same numbers as the bag pag
   exit;
 }
 if ($addEvent) track_queue_browser_event('AddToCart', $addEvent);
-header('Location: /m/cart.php');
+header('Location: '.$redirect);
 exit;

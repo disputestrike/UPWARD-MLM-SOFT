@@ -426,9 +426,10 @@ function inventory_consume_intent(mysqli $db, int $intentId): void {
    when they declined, have not chosen, or send Global Privacy Control) and, only when they accepted, Meta's browser
    cookies (_fbp, _fbc), their network address and browser. The visit's ad click ids go on the intent as they go on
    the order. Best effort: a database without these columns (migration 068 not run yet) loses only them, never the
-   payment. */
-function payment_intent_ad_context(): array {
-  $accepted = function_exists('analytics_consent_granted') && analytics_consent_granted();
+   payment. $shopper false (a Smartship renewal, charged by the scheduler or by an operator's Retry in Admin, never in
+   the customer's own visit): 'declined' and nothing from this request, whose cookies and browser are not the customer's. */
+function payment_intent_ad_context(bool $shopper = true): array {
+  $accepted = $shopper && function_exists('analytics_consent_granted') && analytics_consent_granted();
   if (!$accepted) return ['consent'=>'declined', 'fbp'=>null, 'fbc'=>null, 'ip'=>null, 'ua'=>null];
   $cookie = static function (string $name, int $max): ?string {
     $value = substr((string)preg_replace('/[^A-Za-z0-9._-]/', '', (string)($_COOKIE[$name] ?? '')), 0, $max);
@@ -439,8 +440,8 @@ function payment_intent_ad_context(): array {
   return ['consent'=>'accepted', 'fbp'=>$cookie('_fbp', 255), 'fbc'=>$cookie('_fbc', 512),
     'ip'=>($ip !== '' && $ip !== '0.0.0.0') ? $ip : null, 'ua'=>$ua !== '' ? $ua : null];
 }
-function payment_intent_save_ad_context(mysqli $db, int $intentId, array $attribution): void {
-  $ctx = payment_intent_ad_context();
+function payment_intent_save_ad_context(mysqli $db, int $intentId, array $attribution, bool $shopper = true): void {
+  $ctx = payment_intent_ad_context($shopper);
   $stmt = @mysqli_prepare($db, 'UPDATE m_payment_intents SET ad_consent=?,ad_fbp=?,ad_fbc=?,ad_client_ip=?,ad_user_agent=? WHERE id=?');
   if ($stmt) {
     mysqli_stmt_bind_param($stmt, 'sssssi', $ctx['consent'], $ctx['fbp'], $ctx['fbc'], $ctx['ip'], $ctx['ua'], $intentId);
@@ -482,7 +483,10 @@ function payment_intent_insert_tx(mysqli $db, array $totals, array $customer, st
 
   $cartJson = json_encode($totals, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
   $customerJson = json_encode($customer, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-  $attribution = function_exists('attribution') ? attribution() : [];
+  /* A Smartship renewal (smartship_build_totals) is not started in the customer's visit: the request's visit
+     attribution, cookie choice and browser belong to no one (the scheduler) or to the operator who pressed Retry. */
+  $shopper = empty($totals['smartship_renewal_of']);
+  $attribution = ($shopper && function_exists('attribution')) ? attribution() : [];
   $attributionJson = json_encode($attribution, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
   if ($cartJson === false || $customerJson === false || $attributionJson === false) throw new RuntimeException('intent_snapshot_invalid');
 
@@ -494,7 +498,7 @@ function payment_intent_insert_tx(mysqli $db, array $totals, array $customer, st
   mysqli_stmt_bind_param($stmt, 'ssssdsssssi', $intentRef, $orderRef, $provider, $idempotencyKey, $expected, $currency, $cartJson, $customerJson, $attributionJson, $status, $holdMinutes);
   if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('intent_insert_failed');
   $intentId = (int)mysqli_insert_id($db);
-  payment_intent_save_ad_context($db, $intentId, $attribution);
+  payment_intent_save_ad_context($db, $intentId, $attribution, $shopper);
   inventory_hold_for_intent($db, $intentId, $totals['items'], empty($options['no_hold_limit']) && empty($totals['pays_order_ref']));
   if ($earnings) earnings_reserve_tx($db, $orderRef, $earnings, $currency);
 
@@ -615,7 +619,9 @@ function payment_intent_load(mysqli $db, string $providerOrderId, bool $forUpdat
    A Paystack attempt is not closed on the clock alone: Paystack is asked first whether it was paid
    (the webhook may never have reached us; go-live audit 2026-11-12, #85). Paid: it becomes the order.
    Still in progress at Paystack, or Paystack cannot be reached: it is left for the next run, for at
-   most a day past its expiry. $log, when given, receives one line per attempt that turned out paid. */
+   most a day past its expiry, and then failed as 'intent_expired_unconfirmed' (Paystack never said it
+   was unpaid; a Smartship renewal in that state waits for a person: smartship_intent_unanswered).
+   $log, when given, receives one line per attempt that turned out paid. */
 function payment_release_expired_intents(int $limit=50, ?array &$log=null): int {
   $db = orders_db();
   if (!$db) return 0;
@@ -625,15 +631,21 @@ function payment_release_expired_intents(int $limit=50, ?array &$log=null): int 
     ORDER BY id LIMIT {$limit}");
   if (!$result) return 0;
   $ids = [];
+  $unconfirmed = [];   /* intent id => true: sent to Paystack, and Paystack never said it was unpaid */
   $canAskPaystack = function_exists('paystack_settle_if_paid') && function_exists('paystack_secret_key') && paystack_secret_key() !== '';
   $paystackDown = false;   /* once Paystack has not answered, the rest of this run's attempts wait for the next run */
   while ($row = mysqli_fetch_assoc($result)) {
-    if ($canAskPaystack && (string)$row['provider'] === 'paystack' && (string)$row['status'] === 'awaiting_capture' && (string)$row['provider_order_id'] !== '') {
-      $asked = $paystackDown ? ['pending'=>true] : paystack_settle_if_paid((string)$row['provider_order_id']);
-      if (!empty($asked['unreachable'])) $paystackDown = true;
-      if (!empty($asked['paid'])) { if (is_array($log)) $log[] = 'Paystack payment found for an expiring checkout: order '.(string)$asked['ref'].' is paid'; continue; }
-      if (!empty($asked['review'])) continue;   /* paid, and parked for a person */
-      if (!empty($asked['pending']) && (int)$row['long_overdue'] !== 1) continue;
+    if ((string)$row['provider'] === 'paystack' && (string)$row['status'] === 'awaiting_capture' && (string)$row['provider_order_id'] !== '') {
+      if ($canAskPaystack) {
+        $asked = $paystackDown ? ['pending'=>true] : paystack_settle_if_paid((string)$row['provider_order_id']);
+        if (!empty($asked['unreachable'])) $paystackDown = true;
+        if (!empty($asked['paid'])) { if (is_array($log)) $log[] = 'Paystack payment found for an expiring checkout: order '.(string)$asked['ref'].' is paid'; continue; }
+        if (!empty($asked['review'])) continue;   /* paid, and parked for a person */
+        if (!empty($asked['pending']) && (int)$row['long_overdue'] !== 1) continue;
+        if (!empty($asked['pending'])) $unconfirmed[(int)$row['id']] = true;
+      } else {
+        $unconfirmed[(int)$row['id']] = true;   /* Paystack could not be asked */
+      }
     }
     $ids[] = (int)$row['id'];
   }
@@ -654,9 +666,10 @@ function payment_release_expired_intents(int $limit=50, ?array &$log=null): int 
       }
       inventory_release_intent($db, $intentId);
       earnings_release_tx($db, (string)$intent['order_ref'], 'intent_expired');
+      $expiredCode = !empty($unconfirmed[$intentId]) ? 'intent_expired_unconfirmed' : 'intent_expired';
       $expire = mysqli_prepare($db, "UPDATE m_payment_intents
-        SET status='failed',failure_code='intent_expired' WHERE id=?");
-      mysqli_stmt_bind_param($expire, 'i', $intentId);
+        SET status='failed',failure_code=? WHERE id=?");
+      mysqli_stmt_bind_param($expire, 'si', $expiredCode, $intentId);
       if (!mysqli_stmt_execute($expire)) throw new RuntimeException('expiry_update_failed');
       mysqli_commit($db);
       $releasedCount++;
@@ -782,6 +795,8 @@ function payment_order_input_from_snapshot(string $orderRef, array $cart, array 
   foreach (['currency','country_code','sales_rate','commission_rate','price_channel','compensation_sponsor_id'] as $key) {
     if (array_key_exists($key, $cart) && !array_key_exists($key, $input)) $input[$key] = $cart[$key];
   }
+  /* a Smartship renewal (smartship_build_totals) is written as source 'smartship', so it never starts another Smartship */
+  if (!empty($cart['smartship_renewal_of'])) $input['source'] = 'smartship';
   return $input;
 }
 
@@ -1152,6 +1167,13 @@ function payment_finalize_capture_run(
     return ['ok'=>false,'code'=>$error->getMessage()];
   }
 
+  /* A Smartship bag paid with PayPal: keep the saved PayPal (vault id) the reply carries, before payment_after_settle()
+     starts the Smartship, which renews through it. Browser and webhook captures both pass here. Never fails the capture.
+     A renewal already pays with the saved PayPal: nothing new to keep. */
+  if (!empty($settled['cart']['is_subscription']) && empty($settled['cart']['smartship_renewal_of']) && function_exists('paypal_store_vault')) {
+    try { paypal_store_vault($db, $capturePayload, (array)$settled['customer'], (string)$settled['order']['ref']); }
+    catch (Throwable $error) { error_log('paypal_store_vault failed for order '.(string)$settled['order']['ref'].': '.$error->getMessage()); }
+  }
   payment_after_settle($settled['order_input'], $settled['order'], $settled['cart'], !empty($settled['existing']));
   return ['ok'=>true,'ref'=>$settled['order']['ref'],'duplicate'=>false];
 }

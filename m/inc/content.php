@@ -1016,8 +1016,10 @@ function content_partner_interest(string $email, string $name, string $country, 
 
 /* The sender's copy (account_contact_received, transactional): we got the message and a person will reply. One per
    message, and none when this address already got one in the last 10 minutes, so the form cannot be used to send
-   strangers a stream of email. A question about the Brand Partner program from a country that runs it
-   ($partnerCountry) says the next steps for that country will follow. Never throws. */
+   strangers a stream of email. Nothing proves the sender owns the address, so the copy carries none of their words:
+   no name and no message, only fixed sentences and the topic they picked from our list. A question about the Brand
+   Partner program from a country that runs it ($partnerCountry) says the next steps for that country will follow.
+   Never throws. */
 function content_contact_receipt(string $email, string $name, string $topic, string $message, string $partnerCountry = ''): bool
 {
     try {
@@ -1025,22 +1027,20 @@ function content_contact_receipt(string $email, string $name, string $topic, str
         if (!$db || !function_exists('mail_enqueue') || !function_exists('email_render')) return false;
         $recent = content_row($db, "SELECT id FROM m_email_queue WHERE to_email=? AND flow='account_contact_received' AND created_at>=NOW()-INTERVAL 10 MINUTE LIMIT 1", 's', [$email]);
         if ($recent) return false;
-        $excerpt = mb_strlen($message) > 300 ? rtrim(mb_substr($message, 0, 300)).'...' : $message;
         $place = '';
         if ($partnerCountry !== '' && function_exists('country_get')) $place = trim((string)(country_get($partnerCountry)['name'] ?? ''));
         $html = email_render([
             'heading' => 'We got your message',
             'preheader' => 'A person on our team will reply to this address.',
-            'greeting' => email_first_name($name),
             'blocks' => [
                 eui_p('Thanks for writing to us. A person on our team will reply to this address.'),
                 $place !== '' ? eui_p('You asked about becoming a Brand Partner. We will reply with the next steps for '.esc($place).'.') : '',
-                eui_quote($excerpt, 'Topic: '.$topic),
+                eui_rows([['Topic', $topic]]),
                 eui_p('To add anything, reply to this email.'),
             ],
             'signoff' => true,
         ]);
-        return (bool)mail_enqueue($email, $name, 'account_contact_received', 'We got your message', $html, 'contact-received:'.hash('sha256', $email.'|'.$message));
+        return (bool)mail_enqueue($email, '', 'account_contact_received', 'We got your message', $html, 'contact-received:'.hash('sha256', $email.'|'.$message));
     } catch (Throwable $error) {
         return false;
     }

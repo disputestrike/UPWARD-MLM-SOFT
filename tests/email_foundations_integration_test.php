@@ -139,6 +139,17 @@ emf_check('3: the layout has no dash in any form, the site palette, presentation
     preg_match('/\x{2014}|\x{2013}|&mdash;|&ndash;|&#8212;|&#8211;|&#x2014;|&#x2013;/iu', $layout) === 0 && strpos($layout, '#3b2a0a') !== false && strpos($layout, '#ecd27a') !== false
     && strpos($layout, 'role="presentation"') !== false && strpos($layout, 'width="600"') !== false && strpos($layout, '>Go<') !== false
     && strpos($layout, '#1c1a16') === false && strpos($layout, '&#9728;') === false && strpos($layout, '#6e776e') === false);
+/* on a phone each two-column cell becomes a full-width row: its padding must stay inside the card (border-box), or the
+   product card's text runs past its right border */
+$cardHtml = email_render(['heading' => 'x', 'blocks' => [eui_product(['name' => 'GlucoseMax', 'url' => '/m/shop.php', 'img' => '', 'promise' => 'Steady sugar.', 'price_text' => '$30'])]]);
+preg_match('/\.eu-col\{([^}]*)\}/', $cardHtml, $colRule);
+emf_check('3: the phone rule that stacks the columns keeps their padding inside the card (box-sizing:border-box)',
+    strpos($cardHtml, 'class="eu-col"') !== false && strpos((string)($colRule[1] ?? ''), 'width:100%!important') !== false && strpos((string)($colRule[1] ?? ''), 'box-sizing:border-box!important') !== false,
+    (string)($colRule[0] ?? 'no .eu-col rule'));
+/* Outlook for Windows ignores padding on a link: the button cell carries it for Outlook, the link keeps it elsewhere */
+$button = eui_button('Pay for your order', '/m/shop.php');
+emf_check('3: the main button cell carries its padding for Outlook (mso-padding-alt) and the link keeps its own for every other app',
+    preg_match('/<td [^>]*style="[^"]*mso-padding-alt:14px 28px[^"]*"/', $button) === 1 && preg_match('/<a [^>]*style="[^"]*padding:14px 28px/', $button) === 1, $button);
 
 /* ---------- 4. footnotes ---------- */
 $fdaWords = 'These statements have not been evaluated by the Food and Drug Administration.';
@@ -305,6 +316,12 @@ $toSender = array_values(array_filter($queueRows($e18), static fn($r) => $r['flo
 emf_check('18: the contact form queues the message to support with the sender as reply-to, and a copy to the sender',
     !empty($contact['ok']) && ($toSupport['reply_to'] ?? '') === $e18 && strpos((string)($toSupport['subject'] ?? ''), 'Website message from EMF Tester: ') === 0 && count($toSender) === 1
     && strpos((string)$toSender[0]['html'], 'A person on our team will reply to this address.') !== false, json_encode([$contact, $toSupport['subject'] ?? null]));
+/* nothing proves the sender owns the address, so their copy carries none of the words they typed (a forged
+   submission must not put a stranger's text or link in our email): no message, no name, the topic from our list only */
+$senderHtml = (string)($toSender[0]['html'] ?? '');
+emf_check('18: the copy to the sender quotes none of their words: no message, no name in the greeting or the To line, only the topic',
+    $senderHtml !== '' && strpos($senderHtml, 'Where is my order') === false && strpos($senderHtml, 'EMF Tester') === false && strpos($senderHtml, 'Hi EMF') === false
+    && (string)($toSender[0]['to_name'] ?? 'x') === '' && strpos($senderHtml, 'An order or delivery') !== false, substr(strip_tags($senderHtml), 0, 400));
 
 /* ---------- 19. the activity reminder ---------- */
 $comp = (string)file_get_contents(dirname(__DIR__).'/m/inc/compensation_v2.php');

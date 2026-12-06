@@ -112,7 +112,7 @@ function email_render(array $o): string
     $ogsc = preg_replace('~(^|\})\s*([^{}]+)\{~', '$1[data-ogsc] $2{', $dark);
     $ogsc = str_replace(',', ',[data-ogsc] ', (string)$ogsc);
     $style = '@media (max-width:620px){.eu-wrap{width:100%!important;border-radius:0!important}.eu-pad{padding-left:20px!important;padding-right:20px!important}'
-        .'.eu-h1{font-size:24px!important}.eu-col{display:block!important;width:100%!important}.eu-img{width:100%!important;height:auto!important}}'
+        .'.eu-h1{font-size:24px!important}.eu-col{display:block!important;width:100%!important;box-sizing:border-box!important}.eu-img{width:100%!important;height:auto!important}}'
         .'@media (prefers-color-scheme:dark){'.$dark.'}'.$ogsc;
 
     $pre = '';
@@ -220,11 +220,13 @@ function eui_p(string $html): string
     return '<p style="margin:0 0 16px;font-family:'.EU_SANS.';font-size:16px;line-height:1.6;color:#2f2208">'.$html.'</p>';
 }
 
-/* The main button: a table cell with the bronze fill, so it shows in every email app (Outlook included). */
+/* The main button: a table cell with the bronze fill, so it shows in every email app (Outlook included). Outlook for
+   Windows ignores padding on a link, so the cell carries it there (mso-padding-alt, which only Outlook reads); every
+   other app pads the link itself, so the whole button is the tap target. */
 function eui_button(string $label, string $url): string
 {
     return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr>'
-        .'<td align="center" bgcolor="#3b2a0a" style="background:#3b2a0a;border-radius:999px">'
+        .'<td align="center" bgcolor="#3b2a0a" style="background:#3b2a0a;border-radius:999px;mso-padding-alt:14px 28px">'
         .'<a href="'.esc(eu_url($url)).'" style="display:inline-block;padding:14px 28px;font-family:'.EU_SANS.';font-weight:600;font-size:15px;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:999px">'.eu_text($label).'</a>'
         .'</td></tr></table>';
 }

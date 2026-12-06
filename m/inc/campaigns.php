@@ -738,6 +738,13 @@ function campaign_run(mysqli $db, array $c, array &$log): void
     if ((int)($c['bundle_product_id'] ?? 0) > 0) $check[] = 'bundle:'.(int)$c['bundle_product_id'];
     $check[] = 'campaign:'.$id;
     $expires = $sendAt->modify('+2 days');
+    /* {days_left} is counted from the send day, so an email the frequency cap holds past that day would show a stale
+       count: it is dropped at the end of the send day (Central) instead */
+    if (strpos(implode(' ', [(string)$c['subject'], (string)$c['preheader'], (string)$c['eyebrow'], (string)$c['heading'], (string)$c['body_html'], (string)$c['cta_label']]), '{days_left}') !== false) {
+        $central = new DateTimeZone(CAMPAIGN_ZONE);
+        $dayEnd = (new DateTimeImmutable($sendAt->setTimezone($central)->format('Y-m-d').' 23:59:59', $central))->setTimezone(email_db_zone());
+        if ($dayEnd < $expires) $expires = $dayEnd;
+    }
     $bases = [];
     $queued = 0; $failed = 0;
     foreach ($rows as $row) {
@@ -757,10 +764,17 @@ function campaign_run(mysqli $db, array $c, array &$log): void
     $lastEmail = $rows ? (string)end($rows)['email'] : (string)$c['last_email'];
     $done = count($rows) < CAMPAIGN_BATCH;
     $newStatus = $done ? 'sent' : 'sending';
-    $save = $db->prepare('UPDATE m_email_campaigns SET queued_count=queued_count+?, last_email=?, status=?, updated_by=\'email campaigns job\' WHERE id=?');
+    /* only while it is still sending: a cancel during this run stays cancelled, and the send-time check (campaign:ID)
+       then stops every email this run queued after it */
+    $save = $db->prepare('UPDATE m_email_campaigns SET queued_count=queued_count+?, last_email=?, status=?, updated_by=\'email campaigns job\' WHERE id=? AND status=\'sending\'');
     $save->bind_param('issi', $queued, $lastEmail, $newStatus, $id);
     $save->execute();
+    $saved = $save->affected_rows === 1;
     if ($failed > 0) campaign_log($db, $id, 'email campaigns job', 'render_failed', $failed.' email(s) could not be filled and were left out');
+    if (!$saved) {
+        $log[] = 'Campaigns: '.$c['slug'].' was canceled or changed during this run; it was left as it is';
+        return;
+    }
     if ($done) {
         $total = (int)$c['queued_count'] + $queued;
         campaign_record($db, $c, 'email campaigns job', 'sent', $total.' email(s) queued', ['status' => 'sending'], ['status' => 'sent', 'queued' => $total]);

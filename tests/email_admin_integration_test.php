@@ -63,6 +63,7 @@ $cleanup = static function () use ($db): void {
     $db->query('DELETE FROM eshop_products WHERE product_id IN ('.EMA_PRODUCT.','.EMA_BUNDLE.')');
     $db->query("DELETE FROM m_settings WHERE setting_key='bundle.".EMA_BUNDLE."'");
     $db->query("DELETE FROM m_rate WHERE rkey LIKE 'email-test:ema-%'");
+    $db->query("DELETE FROM m_promos WHERE code='EMADAYS10'");
 };
 $cleanup();
 $keptPrograms = ema_scalar($db, "SELECT value_json FROM m_settings WHERE setting_key='ops.approved_marketing_programs'");
@@ -159,6 +160,10 @@ $adminOverview = $page('m/admin/emails.php', 'admin');
 $adminCampaigns = $page('m/admin/campaigns.php', 'admin');
 ema_check('1: an admin opens Admin > Emails (Overview first) and Admin > Campaigns', strpos($adminOverview, 'Each email, last 7 and 30 days') !== false && strpos($adminCampaigns, 'Drafts never send until you schedule them.') !== false
     && !$phpError($adminOverview.$adminCampaigns), substr(strip_tags($adminCampaigns), 0, 300));
+
+/* the seeded Father's Day draft ("For Dad") shows men, not the free guide's photo of a woman reading a bottle */
+$fathersHero = (string)ema_scalar($db, "SELECT hero_image FROM m_email_campaigns WHERE slug='fathers_day'");
+ema_check("1: the seeded Father's Day draft has the group photo with two men as its hero, not a woman reading a bottle", $fathersHero === 'people-challenge.jpg', $fathersHero);
 
 /* ---------- 2. a campaign's blocking problems, scheduling in Central time, canceling ---------- */
 $later = email_now()->modify('+3 days');
@@ -266,6 +271,35 @@ $pulled = (int)ema_scalar($db, "SELECT COUNT(*) FROM m_email_queue WHERE dedupe_
 $check = email_send_checks(['check_ref' => 'campaign:'.$stopId, 'flow' => 'broadcast', 'html' => 'x']);
 ema_check('4: canceling a sending campaign takes its unsent emails off the queue and the send-time check refuses the rest', $stop['ok'] && $pulled === 4 && !$check['ok']
     && strpos($check['reason'], 'is cancelled') !== false, json_encode([$stop, $pulled, $check]));
+
+/* a cancel that lands while a run is building its batch: the run (holding the row it read before the cancel) must not
+   write 'sending' or 'sent' back over 'cancelled', so the emails it queued after the cancel are refused at send time */
+$raceId = $campaign('ema_test_race', ['status' => 'sending', 'segment_json' => campaign_segment_json('all', ['ZY'], [])]);
+$db->query("UPDATE m_email_campaigns SET send_at=NOW()-INTERVAL 1 MINUTE WHERE id={$raceId}");
+$raceRow = campaign_get($db, $raceId);
+$db->query("UPDATE m_email_campaigns SET status='cancelled' WHERE id={$raceId}");
+$log = [];
+campaign_run($db, $raceRow, $log);
+$raceAfter = campaign_get($db, $raceId);
+$raceCheck = email_send_checks(['check_ref' => 'campaign:'.$raceId, 'flow' => 'broadcast', 'html' => 'x']);
+ema_check('4: a campaign canceled during a run stays cancelled, records no "sent", and the send-time check refuses what that run queued',
+    ($raceAfter['status'] ?? '') === 'cancelled' && (int)ema_scalar($db, "SELECT COUNT(*) FROM m_email_campaign_log WHERE campaign_id={$raceId} AND action='sent'") === 0
+    && !$raceCheck['ok'] && strpos($raceCheck['reason'], 'is cancelled') !== false, json_encode([$raceAfter['status'] ?? null, $raceCheck, $log]));
+
+/* {days_left} is fixed at the send time: an email the frequency cap holds is dropped at the end of the send day (Central)
+   instead of going a day or two later with a stale count */
+$db->query("INSERT INTO m_promos (code,kind,value,label,active,ends_at) VALUES ('EMADAYS10','percent',10,'',1,NOW()+INTERVAL 6 DAY)");
+$daysId = $campaign('ema_test_days', ['status' => 'scheduled', 'promo_code' => 'EMADAYS10', 'promo_required' => 1, 'subject' => '{days_left} days left, {first}',
+    'body_html' => "Use code {code} for {promo_line}.\n\nOnly {days_left} days left.", 'segment_json' => campaign_segment_json('all', ['ZY'], [])]);
+$db->query("UPDATE m_email_campaigns SET send_at=NOW()-INTERVAL 1 MINUTE WHERE id={$daysId}");
+$log = [];
+campaigns_job($db, $log);
+$daysRow = campaign_get($db, $daysId);
+$daysSend = email_moment((string)($daysRow['send_at'] ?? ''));
+$dayEnd = $daysSend ? (new DateTimeImmutable($daysSend->setTimezone($chicago)->format('Y-m-d').' 23:59:59', $chicago))->setTimezone(email_db_zone())->format('Y-m-d H:i:s') : '';
+$daysExpiry = array_values(array_unique(array_column(ema_rows($db, "SELECT expires_at FROM m_email_queue WHERE dedupe_key LIKE 'campaign:{$daysId}:%'"), 'expires_at')));
+ema_check('4: a campaign using {days_left} expires at the end of its send day in Central time, not 2 days later',
+    $dayEnd !== '' && $daysExpiry === [$dayEnd], json_encode([$daysExpiry, $dayEnd, $daysRow['status'] ?? null, $log]));
 
 /* ---------- 5. a bundle campaign after the bundle has ended ---------- */
 $bundleSetting = static function (string $ends) use ($db): void {

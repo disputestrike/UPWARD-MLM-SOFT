@@ -3,11 +3,11 @@ design only) on a pale oak table against a warm linen wall, dressed for Christma
 and a few ornaments. Every label is the real product photo; only the set is drawn. The copy, the price and the offer
 are HTML on the page, never in the picture, so they always match what the bag charges.
 Usage: python tools/cut_bottles.py m/assets/products <cutdir>; CUT_DIR=<cutdir> python tools/compose_christmas_trio.py m/assets/products/xmas-trio.jpg
-(writes xmas-trio.webp, 2400 x 1350, and xmas-trio-phone.webp, 1072 x 480, the same shapes as the hero group picture).
+(writes xmas-trio.webp, 2400 x 1350, and xmas-trio-phone.webp, the same shapes as the hero group picture).
 Options (environment), as in compose_hero_group.py:
   SCALE=1.3      draw the whole set larger (every size, position, radius and blur multiplied); a bottle is never drawn
                  taller than its cutout (the script stops instead).
-  PHONE_W=1340   width of the phone picture (default 1072; its height keeps the 1072 x 480 shape).
+  PHONE_W=1340   width of the phone picture (default 1072; its height keeps the shape of its crop, about 16:9).
   PHONE_ONLY=1   write only xmas-trio-phone.webp (the desktop picture stays as it is).
   RENDER_OUT=<file.png>  also save the whole render, lossless, for tools/build_image_ladders.py to crop from.
 tools/build_image_ladders.py hero runs this with SCALE=1.3 PHONE_ONLY=1."""
@@ -228,9 +228,10 @@ if os.environ.get('RENDER_OUT'): out.save(os.environ['RENDER_OUT'], 'PNG')
 if not PHONE_ONLY:
     out.save(dest.replace('.jpg', '.webp'), 'WEBP', quality=84, method=6)
     print('saved', dest.replace('.jpg', '.webp'), os.path.getsize(dest.replace('.jpg', '.webp')))
-# the phone and tablet picture: the trio and its dressing, cropped from the same render (1072 x 480)
-box = tuple(int(round(v * S)) for v in (975, 520, 2375, 1147))
+# the phone and tablet picture: the trio and its dressing, cropped from the same render down to the table's front edge,
+# the same shape as the hero group's phone picture (about 16:9), so the slide tabs sit on the table under the bottles
+box = tuple(int(round(v * S)) for v in (975, 566, 2376, 1350))
 if PHONE_W > box[2] - box[0]: sys.exit('the phone picture would be enlarged: PHONE_W %d is wider than the %d px crop' % (PHONE_W, box[2] - box[0]))
-phone = out.crop(box).resize((PHONE_W, int(round(PHONE_W * 480 / 1072))), Image.LANCZOS)
+phone = out.crop(box).resize((PHONE_W, int(round(PHONE_W * (box[3] - box[1]) / (box[2] - box[0])))), Image.LANCZOS)
 phone.save(dest.replace('.jpg', '-phone.webp'), 'WEBP', quality=84, method=6)
 print('saved', dest.replace('.jpg', '-phone.webp'), os.path.getsize(dest.replace('.jpg', '-phone.webp')))

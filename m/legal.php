@@ -27,7 +27,7 @@ $EMAIL = company_setting('support_email');
   <div class="filters" style="margin-bottom:30px">
     <?php foreach ($docs as $k=>$lab){ if (in_array($k, $hiddenTabs, true) && $k !== $d) continue; echo '<a href="/m/legal.php?doc='.esc($k).'" class="'.(!$notFound && $d===$k?'on':'').'">'.esc($lab).'</a>'; } ?>
     <?php if (function_exists('mlm_shown') && mlm_shown()): ?><a href="/m/income-disclosure.php">Income Disclosure</a><?php endif; ?>
-  </div>
+  </div><script>/* on a phone this row scrolls sideways (upward.css section 36): bring the chosen one into view */(function(){var r=document.currentScript.previousElementSibling,a=r&&r.querySelector('a.on');if(a&&r.scrollWidth>r.clientWidth+2)r.scrollLeft=a.getBoundingClientRect().left-r.getBoundingClientRect().left+r.scrollLeft-(r.clientWidth-a.offsetWidth)/2;})();</script>
   <div class="legal-body">
     <?php if ($page): ?>
     <p class="content-meta">Last updated: <?= esc(content_display_date($page['updated_at'])) ?></p>

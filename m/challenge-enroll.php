@@ -1,5 +1,5 @@
 <?php
-$PTITLE='Join a Challenge';$ACTIVE='challenges';$EXTRA_CSS='/m/inc/challenge.css?v=1';
+$PTITLE='Join a Challenge';$ACTIVE='challenges';$EXTRA_CSS='/m/inc/challenge.css?v='.(int)@filemtime(__DIR__.'/inc/challenge.css');
 require_once __DIR__.'/inc/challenges.php';
 $slug=$_GET['challenge']??($_POST['challenge']??'reset-transformation-30');
 $template=challenge_template($slug);

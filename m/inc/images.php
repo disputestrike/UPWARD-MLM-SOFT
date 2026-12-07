@@ -74,6 +74,9 @@ function img_largest(array $variant): string
  *   priority            true for the page's main picture: loaded first (fetchpriority high), never lazily
  *   width, height       for an address the manifest does not know
  *   attrs               more attributes for <img>, name => value (data-zoom and the like)
+ *   phone               ['kind' => ..., 'sizes' => ..., 'media' => ...]: another kind of copy for small screens, first in
+ *                       the <picture> (the Ingredients page draws its photos as 64 px squares on a phone: the square
+ *                       thumbnails there, the 4:3 copies elsewhere)
  */
 function img_html(string $url, array $o = []): string
 {
@@ -99,5 +102,10 @@ function img_html(string $url, array $o = []): string
     $img .= '>';
     if (!$variant) return $img;
     $sizes = (string)($o['sizes'] ?? '100vw');
-    return '<picture class="upw-pic"><source type="image/webp" srcset="'.$e(img_srcset($variant)).'" sizes="'.$e($sizes).'">'.$img.'</picture>';
+    $phone = '';
+    if (is_array($o['phone'] ?? null)) {
+        $pv = img_variant($url, (string)($o['phone']['kind'] ?? 'thumb'));
+        if ($pv && $pv !== $variant) $phone = '<source media="'.$e($o['phone']['media'] ?? '(max-width: 600px)').'" type="image/webp" srcset="'.$e(img_srcset($pv)).'" sizes="'.$e($o['phone']['sizes'] ?? '100vw').'">';
+    }
+    return '<picture class="upw-pic">'.$phone.'<source type="image/webp" srcset="'.$e(img_srcset($variant)).'" sizes="'.$e($sizes).'">'.$img.'</picture>';
 }

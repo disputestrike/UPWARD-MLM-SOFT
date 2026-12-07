@@ -74,11 +74,14 @@ function ingredient_photo(string $key): string
 }
 
 /* The wide picture for a card: the photograph when it exists (4:3, edge to edge), else the drawn mark in a tinted field. */
-function ingredient_card_picture_html(string $key, string $alt, string $cls = 'ic-photo'): string
+function ingredient_card_picture_html(string $key, string $alt, string $cls = 'ic-photo', bool $phoneThumb = false): string
 {
     $u = ingredient_photo($key);
-    /* sized copies (m/inc/images.php): a 356 px card on a phone gets the 720 px WebP, a desktop card at 1x the 360 px one */
-    if ($u !== '' && function_exists('img_html')) return '<div class="'.$cls.'">'.img_html($u, ['alt' => $alt, 'sizes' => '(min-width: 1100px) 360px, (min-width: 700px) 45vw, calc(100vw - 34px)', 'width' => 720, 'height' => 540]).'</div>';
+    /* sized copies (m/inc/images.php): a 356 px card on a phone gets the 720 px WebP, a desktop card at 1x the 360 px one;
+       $phoneThumb: the Ingredients page draws each photo as a 64 px square on a phone (a row per ingredient), so a phone
+       gets the 160 or 240 px square thumbnail there */
+    if ($u !== '' && function_exists('img_html')) return '<div class="'.$cls.'">'.img_html($u, ['alt' => $alt, 'sizes' => '(min-width: 1100px) 360px, (min-width: 700px) 45vw, calc(100vw - 34px)', 'width' => 720, 'height' => 540,
+        'phone' => $phoneThumb ? ['kind' => 'thumb', 'sizes' => '64px', 'media' => '(max-width: 600px)'] : null]).'</div>';
     if ($u !== '') return '<div class="'.$cls.'"><img src="'.htmlspecialchars($u, ENT_QUOTES, 'UTF-8').'" alt="'.htmlspecialchars($alt, ENT_QUOTES, 'UTF-8').'" width="720" height="540" loading="lazy"></div>';
     return '<div class="'.$cls.' is-mark is-'.ingredient_motif($key).'">'.ingredient_icon_html($key, $alt, 72).'</div>';
 }

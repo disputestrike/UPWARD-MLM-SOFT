@@ -6,7 +6,7 @@ Usage: python tools/cut_bottles.py m/assets/products <cutdir>; CUT_DIR=<cutdir> 
 Options (environment):
   SCALE=1.5      draw the whole set larger: every size, position, radius and blur is multiplied, so the picture is the
                  same scene at more pixels. A bottle is never drawn taller than its cutout (the script stops instead).
-  PHONE_W=1340   width of the phone picture (default 1072; its height keeps the 1072 x 480 shape).
+  PHONE_W=1340   width of the phone picture (default 1072; its height keeps the 1340 x 750 shape of its crop).
   PHONE_ONLY=1   write only <out>-phone.webp (the desktop picture stays as it is).
 tools/build_image_ladders.py hero runs this with SCALE=1.5 PHONE_ONLY=1 for the phone picture."""
 import numpy as np, os, sys
@@ -132,10 +132,12 @@ if not PHONE_ONLY:
     out.save(dest.replace('.jpg', '.webp'), 'WEBP', quality=84, method=6)
     out.resize((W // 2, H // 2), Image.LANCZOS).save(os.path.join(HERE, 'preview.png'))
     print('saved', dest.replace('.jpg', '.webp'), os.path.getsize(dest.replace('.jpg', '.webp')))
-# the phone and tablet picture: the row of bottles alone, cropped from the same render (1072 x 480; the page shows it
-# in a box of the same shape, m/inc/upward.css section 28)
-box = tuple(int(round(v * S)) for v in (1046, 552, 2386, 1152))
+# the phone and tablet picture: the row of bottles, cropped from the same render with a strip of the table under it
+# (1340 x 750 at 1x, about 16:9; the page shows it in a box of the same shape, m/inc/upward.css sections 28 and 36). The
+# slide tabs sit on that strip of table, so they never cover a bottle (mobile build, 2026-12-07: it was a 1072 x 480 band
+# and the tabs covered the labels of four bottles).
+box = tuple(int(round(v * S)) for v in (1046, 552, 2386, 1302))
 if PHONE_W > box[2] - box[0]: sys.exit('the phone picture would be enlarged: PHONE_W %d is wider than the %d px crop' % (PHONE_W, box[2] - box[0]))
-phone = out.crop(box).resize((PHONE_W, int(round(PHONE_W * 480 / 1072))), Image.LANCZOS)
+phone = out.crop(box).resize((PHONE_W, int(round(PHONE_W * (box[3] - box[1]) / (box[2] - box[0])))), Image.LANCZOS)
 phone.save(dest.replace('.jpg', '-phone.webp'), 'WEBP', quality=84, method=6)
 print('saved', dest.replace('.jpg', '-phone.webp'), os.path.getsize(dest.replace('.jpg', '-phone.webp')))

@@ -1,5 +1,5 @@
 <?php
-$PROBOTS='noindex,follow';$PTITLE='Challenge Results Leaderboard';$PDESC='Opt-in, moderated, participant-reported results from Upward wellness challenges.';$ACTIVE='challenges';$EXTRA_CSS='/m/inc/challenge.css?v=1';
+$PROBOTS='noindex,follow';$PTITLE='Challenge Results Leaderboard';$PDESC='Opt-in, moderated, participant-reported results from Upward wellness challenges.';$ACTIVE='challenges';$EXTRA_CSS='/m/inc/challenge.css?v='.(int)@filemtime(__DIR__.'/inc/challenge.css');
 require_once __DIR__.'/inc/challenges.php';
 $results=challenge_public_results(100);
 require_once __DIR__.'/inc/header.php';

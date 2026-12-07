@@ -1,5 +1,5 @@
 <?php
-$PTITLE='My Challenge';$ACTIVE='challenges';$EXTRA_CSS='/m/inc/challenge.css?v=1';
+$PTITLE='My Challenge';$ACTIVE='challenges';$EXTRA_CSS='/m/inc/challenge.css?v='.(int)@filemtime(__DIR__.'/inc/challenge.css');
 require_once __DIR__.'/inc/challenges.php';require_once __DIR__.'/inc/challenge-ui.php';
 challenge_require_login('/m/challenge.php');
 $u=current_user();$ref=$_GET['e']??($_POST['e']??'');

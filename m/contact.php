@@ -72,13 +72,13 @@ if ($result === null && is_string($_GET['topic'] ?? null) && isset($topics[$_GET
 .contact-card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:24px}
 .contact-card h2{font-family:var(--font);font-weight:600;font-size:1.3rem;color:var(--ink);margin-bottom:1rem}
 .contact-line{display:flex;flex-direction:column;margin-bottom:.9rem;color:var(--ink);word-break:break-word}
-.contact-line span{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.contact-line span{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
 .contact-line a,.contact-note a{color:var(--forest);font-weight:600}
 .contact-note{font-size:.85rem;color:var(--muted);margin:.6rem 0 1rem}
 .contact-form{display:flex;flex-direction:column;gap:14px}
 .contact-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .contact-field{display:flex;flex-direction:column;gap:6px;font-size:.85rem;font-weight:600;color:var(--ink)}
-.contact-field input,.contact-field select,.contact-field textarea{font:inherit;font-weight:400;border:1px solid var(--line);border-radius:10px;padding:.7rem .8rem;background:#fff;width:100%}
+.contact-field input,.contact-field select,.contact-field textarea{font:inherit;font-size:16px;font-weight:400;border:1px solid var(--line);border-radius:10px;padding:.7rem .8rem;background:#fff;width:100%}
 .contact-field em{font-style:normal;color:#a33a2a;font-weight:500;font-size:.8rem}
 .contact-alert{border-radius:12px;padding:.9rem 1rem;margin-bottom:1rem;background:#fbecea;color:#7c2a1e;border:1px solid #efc9c2}
 .contact-alert.ok{background:#e9f4ee;color:#175c43;border-color:#c7e2d3}

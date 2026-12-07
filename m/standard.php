@@ -143,7 +143,9 @@ foreach ($deckTrials as $dReports) {
         'participants' => (string)($dLead['page']['participants'] ?? ''), 'dose' => (string)$dLead['dose'], 'duration' => (string)($dLead['page']['duration'] ?? ''),
         'measured' => '', 'cites' => $cites, 'in' => $in, 'home' => 'UPW-CARDIOFLOW-60', 'primary' => true, 'n' => $n++];
 }
-/* grouped by bottle, in page order; in each group the lead study of each ingredient comes first */
+/* grouped by bottle, in page order; in each group the lead study of each ingredient comes first. On a phone only the
+   first study of each bottle shows and the other two leads join the rest behind "More ... studies" (the script at the
+   end moves them): the full lists made the page 41 screens on a phone (mobile build, 2026-12-07). */
 $groups = [];
 foreach ($cards as $c) $groups[$c['home']][] = $c;
 foreach ($groups as $gSku => &$g) {
@@ -317,7 +319,7 @@ require_once __DIR__.'/inc/header.php';
     <?php foreach ($lineup as $lSku => [$lInside, $lFound, $lCite, $lPmid]): $b = $bottle[$lSku]; $gCount = isset($groups[$lSku]) ? count($groups[$lSku]['lead']) + count($groups[$lSku]['more']) : 0; ?>
     <article class="sci-bt">
       <div class="sci-bt-top">
-        <?php if ($b['art'] !== ''): ?><img src="<?= esc($b['art']) ?>" alt="<?= esc($b['name']) ?> bottle" width="800" height="800" loading="lazy"><?php endif; ?>
+        <?php if ($b['art'] !== ''): ?><?= function_exists('img_html') ? img_html($b['art'], ['kind' => 'tight', 'alt' => $b['name'].' bottle', 'sizes' => '64px', 'width' => 800, 'height' => 800]) : '<img src="'.esc($b['art']).'" alt="'.esc($b['name']).' bottle" width="800" height="800" loading="lazy">' ?><?php endif; ?>
         <div><h3><?php if ($b['url'] !== ''): ?><a href="<?= esc($b['url']) ?>"><?= esc($b['name']) ?></a><?php else: ?><?= esc($b['name']) ?><?php endif; ?></h3><?php if ($b['outcome'] !== ''): ?><p class="sci-bt-out"><?= esc($b['outcome']) ?>.<sup>&dagger;</sup></p><?php endif; ?></div>
       </div>
       <p class="sci-bt-k">Inside</p>
@@ -366,7 +368,7 @@ require_once __DIR__.'/inc/header.php';
       <p><?= (int)$gAll ?> <?= $gAll === 1 ? 'study' : 'studies' ?><?php if ($b['url'] !== ''): ?> &middot; <a href="<?= esc($b['url']) ?>">Shop <?= esc($b['name']) ?></a><?php endif; ?></p>
     </div>
     <?php foreach (['lead', 'more'] as $part): if (!$grp[$part]) continue; ?>
-    <?php if ($part === 'more'): ?><details class="sci-more"><summary>More <?= esc($b['name']) ?> studies (<?= count($grp['more']) ?>)</summary><?php endif; ?>
+    <?php if ($part === 'more'): ?><details class="sci-more"><summary>More <?= esc($b['name']) ?> studies (<span class="sci-more-n"><?= count($grp['more']) ?></span>)</summary><?php endif; ?>
     <div class="sci-cards">
       <?php foreach ($grp[$part] as $c): $also = array_values(array_diff(array_keys($c['in']), [$gSku])); ?>
       <article class="sci-card" id="study-<?= (int)$c['pmid'] ?>">
@@ -497,5 +499,7 @@ require_once __DIR__.'/inc/header.php';
 <section class="sci-foot-wrap"><div class="wrap">
   <p class="sci-foot">Opitac® is a trademark of Mitsubishi Corporation Life Sciences. Emothion® is a trademark of Gnosis by Lesaffre. TetraSOD® is a trademark of Fitoplancton Marino. LactoSpore® is a registered trademark of Sabinsa Corporation.</p>
 </div></section>
+<script>/* on a phone each bottle shows its first study; its other studies sit behind one "More ... studies" fold (the extra
+   leads go to the top of it, and a bottle with no fold gets one) */(function(){if(!(window.matchMedia&&matchMedia('(max-width: 600px)').matches))return;[].forEach.call(document.querySelectorAll('.sci-group'),function(g){var lead=g.querySelector(':scope>.sci-cards');if(!lead||lead.children.length<2)return;var extra=[].slice.call(lead.children,1),d=g.querySelector(':scope>details.sci-more');if(!d){var h=g.querySelector('.sci-group-head h3');d=document.createElement('details');d.className='sci-more';d.innerHTML='<summary>More <span></span> '+(extra.length===1?'study':'studies')+' (<span class="sci-more-n">0</span>)</summary><div class="sci-cards"></div>';d.querySelector('summary span').textContent=h?h.textContent:'';g.appendChild(d);}var more=d.querySelector('.sci-cards'),n=d.querySelector('.sci-more-n');for(var i=extra.length-1;i>=0;i--)more.insertBefore(extra[i],more.firstChild);n.textContent=String(parseInt(n.textContent,10)+extra.length);});})();</script>
 <script>/* a link to a study, or to #labels, opens what holds it; a plain visit keeps the extra studies and the labels folded */(function(){function o(){var h=location.hash.slice(1);if(!h)return;var t=document.getElementById(h);if(!t)return;var opened=false;for(var p=t.parentElement;p;p=p.parentElement){if(p.tagName==='DETAILS'&&!p.open){p.open=true;opened=true;}}var d=t.querySelector&&t.querySelector('details.sci-label-all');if(d&&!d.open){d.open=true;}if(opened&&t.scrollIntoView)t.scrollIntoView();}o();addEventListener('hashchange',o);})();</script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

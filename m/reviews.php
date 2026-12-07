@@ -22,7 +22,7 @@ $base = '/m/reviews.php'.($pid > 0 ? '?product='.$pid : '');
 
 <section id="reviews"><div class="wrap">
   <?php if (count($live) > 1): ?>
-  <nav class="rv-filter" aria-label="Filter by product"><a href="/m/reviews.php" class="<?= $pid === 0 ? 'on' : '' ?>">All products</a><?php foreach ($live as $r): ?><a href="/m/reviews.php?product=<?= (int)$r['product_id'] ?>" class="<?= $pid === (int)$r['product_id'] ? 'on' : '' ?>"><?= esc($r['product_name']) ?></a><?php endforeach; ?></nav>
+  <nav class="rv-filter" aria-label="Filter by product"><a href="/m/reviews.php" class="<?= $pid === 0 ? 'on' : '' ?>">All products</a><?php foreach ($live as $r): ?><a href="/m/reviews.php?product=<?= (int)$r['product_id'] ?>" class="<?= $pid === (int)$r['product_id'] ? 'on' : '' ?>"><?= esc($r['product_name']) ?></a><?php endforeach; ?></nav><script>/* on a phone this row scrolls sideways (upward.css section 36): bring the chosen one into view */(function(){var r=document.currentScript.previousElementSibling,a=r&&r.querySelector('a.on');if(a&&r.scrollWidth>r.clientWidth+2)r.scrollLeft=a.getBoundingClientRect().left-r.getBoundingClientRect().left+r.scrollLeft-(r.clientWidth-a.offsetWidth)/2;})();</script>
   <?php endif; ?>
 
   <?php if (reviews_shown_count($pid) < 1): ?>

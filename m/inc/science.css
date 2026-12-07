@@ -76,7 +76,7 @@
 .sci-tl-step::before{content:"";position:absolute;left:-29px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px var(--canvas,#fbf9f4)}
 .sci-tl-when{margin:0 0 6px;font-family:var(--font-display);font-size:1.5rem;line-height:1;font-weight:600;color:var(--brand);letter-spacing:-.01em}
 .sci-tl-item{margin:0 0 10px;line-height:1.5;font-size:.97rem}
-.sci-tl-item b{display:block;font-family:var(--mono);font-size:.74rem;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--gold-d);margin-bottom:2px}
+.sci-tl-item b{display:block;font-family:var(--mono);font-size:.75rem;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--gold-d);margin-bottom:2px}
 .sci-tl-item a{color:var(--ink);font-size:.85rem;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 @media(min-width:900px){
   .sci-time{padding:80px 0}
@@ -89,13 +89,15 @@
 .sci-line{padding:56px 0;background:var(--tile)}
 .sci-line-grid{display:grid;grid-template-columns:1fr;gap:14px}
 .sci-bt{background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;min-width:0}
-.sci-bt-top{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:12px}
-.sci-bt-top img{width:72px;height:72px;object-fit:contain;border-radius:12px;background:#fbf9f4}
+/* the bottle cropped to the bottle (the tight copy, m/inc/images.php), so it fills its box: it was a 72 px square of a
+   photo that is mostly white, the bottle about 30 px tall (mobile build, 2026-12-07) */
+.sci-bt-top{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:12px}
+.sci-bt-top img{width:64px;height:88px;object-fit:contain;background:#fff}
 .sci-bt-top>div:only-child{grid-column:1/-1}
 .sci-bt h3:not(#_){font-size:1.3rem;margin:0;color:var(--brand)}
 .sci-bt h3 a{color:inherit;text-decoration:none}.sci-bt h3 a:hover{text-decoration:underline}
 .sci-bt-out{margin:4px 0 0;font-size:.92rem;line-height:1.4;color:var(--muted)}
-.sci-bt-k{margin:10px 0 6px;font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-d)}
+.sci-bt-k{margin:10px 0 6px;font-family:var(--mono);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-d)}
 .sci-bt-in{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .sci-bt-in li{background:#f6f1e7;border-radius:999px;padding:4px 10px;font-size:.84rem;line-height:1.35}
 .sci-bt-found{margin:0;line-height:1.5;font-size:.97rem}
@@ -171,7 +173,7 @@
 .sci-cmp tbody tr:last-child{border-bottom:1px solid var(--line)}
 .sci-cmp th[scope=row]{grid-column:1/-1;text-align:left;font-weight:600;font-size:1rem}
 .sci-cmp td{padding:0}
-.sci-cmp td::before{content:attr(data-k);display:block;font-family:var(--mono);font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.sci-cmp td::before{content:attr(data-k);display:block;font-family:var(--mono);font-size:.75rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .sci-cmp td:first-of-type{color:var(--ink);font-weight:600}
 .sci-cmp td:first-of-type::before{color:var(--gold-d)}
 .sci-cmp td:last-of-type{color:var(--muted)}

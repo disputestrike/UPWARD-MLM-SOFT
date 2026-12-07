@@ -401,7 +401,7 @@ body.bag-open{overflow:hidden}
 .qq{font-size:clamp(1.6rem,3vw,2.2rem);font-weight:400;letter-spacing:-.02em;margin:8px 0 6px}
 .qhelp{color:var(--muted)}
 .qopt{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:16px 18px;text-align:left;cursor:pointer;transition:border-color .15s,transform .15s;font-family:var(--sans)}
-.qopt:hover{border-color:var(--ink);transform:translateY(-2px)}
+@media(hover:hover){.qopt:hover{border-color:var(--ink);transform:translateY(-2px)}}
 .qopt.is-on,.qopt[aria-pressed="true"]{border-color:var(--ink);background:var(--bone)}
 .qopt-t{display:block;font-weight:500;font-size:1.02rem}.qopt-d{display:block;color:var(--muted);font-size:.88rem;margin-top:2px}
 .qemail-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px}
@@ -1736,3 +1736,128 @@ html.modal-lock,html.modal-lock body{overflow:hidden}
 .nf-b small{font-size:.8rem;color:var(--muted);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .nf-b>span:last-child{font-weight:500;font-size:.95rem}
 .nf-deal{max-width:640px;margin:0 auto 22px}
+
+/* 36. The content pages on a phone, and text that had gone invisible (mobile build, 2026-12-07). Measured at 375 x 667,
+   390 x 844 and 430 x 932 against the live site; the home page changes here only through this file and its pictures.
+   a. Light text on the dark bands. "h1:not(#_),h2:not(#_){color:var(--brand)}" above paints every heading brown, which
+      outranks a band's own light heading: "Upward checks the boxes" on Ingredients and the shop's "Start with the
+      bottle built for you." were brown or white on the wrong ground (1.1:1). The line hero (the Brand Partner page,
+      the collections, landing pages) had no colour at all when a page set no --la/--lad (theme.css now falls back to
+      the brand browns), so its cream lead line sat on the cream page; its heading, label and outline button are light.
+      The challenge pages' bands are in challenge.css. */
+.ic-checks .h2:not(#_){color:#fff}
+.mk-shop .sd-dark:not(#_){background:var(--brand)}
+.line-hero h1:not(#_),.band .h2.light:not(#_){color:#fff8f0}
+.line-hero .eyebrow:not(#_),.band .eyebrow.light:not(#_){color:rgba(255,248,240,.85)}
+.line-hero .cta2 .btn-out:not(#_){background:transparent;color:#fff8f0;border-color:rgba(255,248,240,.55)}
+.line-hero .cta2 .btn-out:not(#_):hover{background:#fff8f0;color:var(--brand);border-color:#fff8f0}
+
+/* b. Text at least 12 px. The labels below were 10.2 to 11.8 px (.64 to .74rem); the login and sign-up lines under the
+      heading were forced into 11.8 px mono capitals by ".sub:not(#_)" (line 23), which outranked theme.css's plain
+      .auth-card .sub. The logo's "Feel the Lift" stays as drawn: it is part of the logotype. */
+.sd-card .scard-badge:not(#_),.scard-badge:not(#_),.sd-code:not(#_),.sd-tile small:not(#_),.sd-big-in small:not(#_),
+.nums-row span:not(#_),.sd-nums span:not(#_),.hero-prod:not(#_),.sd-feat-ing:not(#_),.sd-feat-label:not(#_),
+.auth-fine:not(#_),.qkicker:not(#_),.qnav-hint:not(#_),.quiz-prog-meta:not(#_),.crumb:not(#_),.pagehead .crumb:not(#_),
+.ic-tag:not(#_){font-size:.75rem}
+.auth-card .sub:not(#_){font-family:var(--sans);font-weight:400;font-size:.95rem;line-height:1.5;letter-spacing:0;text-transform:none;color:var(--muted);margin-bottom:1.5rem}
+
+/* c. The home hero below 1100px (P04). The phone pictures are now 1340 x 750 (about 16:9, tools/compose_hero_group.py
+      and compose_christmas_trio.py): the same row of bottles, as wide as before, with a strip of the table under it.
+      The box takes the picture's own shape, so nothing is cut at either end, and the slide tabs sit on that strip of
+      table: they covered the labels of four bottles on slide 1 and two on slide 2. Both slides keep one height. On a
+      tablet the box stops at 500 px, as before, so the heading stays on the first screen; the picture is then trimmed
+      a little, more from the table than from above the caps. */
+@media(max-width:1100px){
+  .sd-hero-bg:not(#_):not(#__),.hx-bg:not(#_){height:min(calc(100vw * 750 / 1340),500px)}
+  .sd-hero-bg img:not(#_):not(#__),.hx-bg img:not(#_){object-position:center 25%}
+  .hx-nav:not(#_){top:calc(min(calc(100vw * 750 / 1340),500px) - 50px)}
+}
+
+/* d. The home "Our story" card on a phone (P08): the photo whole at the top of the card and the words under it on the
+      dark brown, where they ran across the three faces. The card's padding-top is the photo's height (2:3 of its width:
+      a percentage padding is a share of the width), and the shade only meets the photo's lowest strip. */
+@media(max-width:760px){
+  .sd-big-photo:not(#_){background:var(--bg) center top/100% auto no-repeat,#2a1d06;padding-top:calc(66.667% + 6px);min-height:0}
+  .sd-big-photo::before{bottom:auto;height:0;padding-top:calc(66.667% + 2px);background:linear-gradient(rgba(42,29,6,0) 72%,#2a1d06 100%)}
+}
+
+/* e. The quiz on a phone (P12): the first question's answers start on the first screen of a 375 x 667 phone (they
+      started at 755 px, under the bar at 609); no words are left out. Hover marks only where there is a mouse
+      (theme.css and the .qopt rule above), so a tap no longer leaves the next answer looking chosen. */
+@media(max-width:600px){
+  .quiz-hero:not(#_){padding-top:18px;padding-bottom:10px}
+  .quiz-hero h1:not(#_){font-size:1.55rem;line-height:1.12;margin-top:.35rem}
+  .quiz-sub:not(#_){font-size:.94rem;line-height:1.5;margin-top:.45rem}
+  .quiz-prog:not(#_){margin-bottom:12px}
+  .qstep-head:not(#_){margin-bottom:12px}
+  .qq:not(#_){font-size:1.35rem;margin:4px 0 2px}
+  .qhelp:not(#_){font-size:.9rem;margin-top:.2rem}
+  .qopts:not(#_){gap:8px}
+  .qopt:not(#_){padding:11px 14px}
+}
+
+/* f. Rows of filters scroll sideways on a phone (P19): the legal documents, the FAQ groups, the review products, the
+      blog categories and the Ingredients filters took a screen of wrapped pills before any content. The chosen one is
+      brought into view by a line of script after each row (legal.php, reviews.php, blog.php). */
+@media(max-width:600px){
+  .filters:not(.blog-pages):not(#_),.rv-filter:not(#_),.blog-cats:not(#_),.ic-row:not(#_){flex-wrap:nowrap;justify-content:flex-start;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin-left:-16px;margin-right:-16px;padding:2px 16px 6px;scroll-padding-inline:16px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+  .filters::-webkit-scrollbar,.rv-filter::-webkit-scrollbar,.blog-cats::-webkit-scrollbar,.ic-row::-webkit-scrollbar{display:none}
+  .filters:not(.blog-pages) a:not(#_),.rv-filter a:not(#_),.blog-cats a:not(#_),.ic-row>button:not(#_){flex:none;white-space:nowrap;min-height:44px;display:inline-flex;align-items:center}
+  .ic-az-b:not(#_){min-width:40px;justify-content:center}
+  .ic-filters:not(#_){gap:6px}
+}
+
+/* g. Ingredients on a phone (P05): one row per ingredient, the way Seed and AG1 list theirs: the photo a 64 px square (its
+      160 or 240 px thumbnail, not the 720 px photo: m/inc/ingredient_icons.php), the name, and the amount in each bottle
+      that carries it. A tap on the row opens the rest in place: the form printed on the label, what it does, the Daily
+      Value, the full story and the About fold (ingredients.php wraps them in .ic-fold, which is display:contents on a
+      computer, and its script adds .is-fold; without the script every row stays open). A link to #ing-... opens its
+      row. "The bottles" below is one row to swipe. The page was 84 screens of full-width photo cards (70,636 px at
+      390) and 10.9 MB of pictures. */
+.ic-fold{display:contents}
+.ic-open{display:none}
+@media(max-width:600px){
+  .ic-grid:not(#_){grid-template-columns:minmax(0,1fr);gap:8px}
+  .ic-card:not(#_){position:relative;display:grid;grid-template-columns:64px minmax(0,1fr) 22px;grid-template-rows:auto auto 1fr;gap:0 12px;align-items:start;padding:12px}
+  .ic-card>.ic-photo:not(#_){grid-column:1;grid-row:1 / span 3;width:64px;height:64px;aspect-ratio:1/1;margin:0;border-radius:12px}
+  .ic-card>.ic-photo.is-mark .ing-ic:not(#_){width:44px;height:44px}
+  .ic-card>h3:not(#_){grid-column:2;grid-row:1;font-size:1.02rem;line-height:1.25;margin:1px 0 0}
+  .ic-card>.ic-top:not(#_){grid-column:2;grid-row:3;justify-self:start;margin:6px 0 0}
+  .ic-fold>.ic-amt:not(#_){grid-column:2;grid-row:2;display:flex;flex-wrap:wrap;gap:2px 12px;margin:3px 0 0;padding:0;border:0}
+  .ic-fold>.ic-amt div:not(#_){display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:0 5px;font-size:.86rem;line-height:1.45}
+  .ic-fold>.ic-amt dd:not(#_){text-align:left;font-weight:600;color:var(--ink)}
+  .ic-fold>.ic-amt dd small:not(#_){display:inline;font-size:.75rem}
+  .ic-fold>.ic-amt a{position:relative;z-index:2}
+  .ic-fold>.ic-form:not(#_),.ic-fold>.ic-why:not(#_),.ic-fold>.ic-learn:not(#_),.ic-fold>.ic-more:not(#_){grid-column:1 / -1}
+  .ic-fold>.ic-form:not(#_){margin:12px 0 0}
+  .ic-fold>.ic-why:not(#_){margin:6px 0 0;font-size:.92rem;line-height:1.5}
+  .ic-fold>.ic-form+.ic-why:not(#_){margin-top:2px}
+  .ic-fold>.ic-why:first-child:not(#_){margin-top:12px}
+  .ic-fold>.ic-learn:not(#_){display:inline-flex;align-items:center;min-height:44px;justify-self:start;margin:2px 0 0}
+  .ic-fold>.ic-more:not(#_){margin:0;padding:0}
+  .ic-more summary:not(#_){display:flex;align-items:center;min-height:44px}
+  .ic-grid.is-fold .ic-open:not(#_){display:block;grid-column:1 / -1;grid-row:1 / span 3;align-self:stretch;position:relative;z-index:1;margin:-12px -12px 0;padding:0;border:0;border-radius:16px 16px 0 0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .ic-grid.is-fold .ic-card:not(.is-open) .ic-open:not(#_){margin-bottom:-12px;border-radius:16px}
+  .ic-grid.is-fold .ic-open::after{content:"";position:absolute;right:16px;top:50%;width:9px;height:9px;border-right:2px solid var(--gold-d);border-bottom:2px solid var(--gold-d);transform:translateY(-70%) rotate(45deg);transition:transform .2s}
+  .ic-grid.is-fold .ic-card.is-open .ic-open::after{transform:translateY(-30%) rotate(-135deg)}
+  .ic-grid.is-fold .ic-open:focus-visible{outline:2px solid var(--gold-d);outline-offset:-3px}
+  .ic-grid.is-fold .ic-card:not(.is-open) :is(.ic-form,.ic-why,.ic-learn,.ic-more):not(#_):not(#__),
+  .ic-grid.is-fold .ic-card:not(.is-open) .ic-amt dd small:not(#_):not(#__){display:none}
+  .ic-bottles .mk-grid:not(#_){display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -16px;padding:8px 16px 12px;scroll-padding:0 16px}
+  .ic-bottles .mk-grid::-webkit-scrollbar{display:none}
+  .ic-bottles .mk-grid>*:not(#_){flex:0 0 72%;min-width:0;scroll-snap-align:start}
+}
+
+/* h. The blog (P06, P07). "The bottle for this" card: its picture carried height="400", which beat aspect-ratio and
+      left a 190 x 400 box with the bottle in the middle. A post shows its picture on a phone too (it was hidden under
+      980 px), product pictures sit in a 4:3 box on a phone so the bottle reads, and a post with no picture shows the
+      line on its table (blog.php) instead of an empty sand box. */
+.post-bottle img:not(#_){height:auto;max-width:240px}
+.blog-pic.is-line:not(#_){aspect-ratio:1340/750;background:#efe6d6}
+.blog-pic.is-line img:not(#_),.post-hero img.is-line:not(#_){object-fit:cover;padding:0;background:none}
+.post-hero img.is-line:not(#_){aspect-ratio:auto}
+@media(max-width:980px){.post-hero:not(#_){display:block}}
+@media(max-width:560px){
+  .blog-pic:not(.is-line):not(#_){aspect-ratio:4/3;min-height:0}
+  .blog-pic img[src*="/assets/products/"]:not(#_){padding:6px}
+}

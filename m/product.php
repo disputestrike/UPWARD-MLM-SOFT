@@ -121,24 +121,45 @@ if ($__sum) {
   <?php $__goal = product_goal($p); ?>
   <nav class="mk-crumb" aria-label="Breadcrumb"><a href="/m/index.php">Home</a><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php">Shop</a><?php if (isset($GOAL_LABELS[$__goal])): ?><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php?goal=<?= esc($__goal) ?>"><?= esc($GOAL_LABELS[$__goal]) ?></a><?php endif; ?><span aria-hidden="true">&rsaquo;</span><span><?= esc($p['product_name']) ?></span></nav>
   <div class="pd">
-    <div class="pd-galcol"><div class="gal cover" style="--gal:<?= esc(ptint_hex(pcolor($p), 0.12)) ?>"><img id="galMain"<?= strncmp($img, 'data:', 5) !== 0 ? ' class="ph"' : '' ?> src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager" width="800" height="800">
+    <?php /* The gallery, as Seed and IM8 lay out a product on a phone (mobile build, 2026-12-06): one large picture and one
+       row of square thumbnails of the product's own photos, the first thumbnail being the picture shown at first, so a
+       shopper can always come back to it. The ingredient photos that used to fill half the thumbnails (they did not
+       change the picture) are in "What's inside". A bottle photo is shown cropped to the bottle so the bottle fills
+       its box; the flyer and the Supplement Facts are shown whole and open large in the enlarged view. Every picture
+       comes at the size it is drawn (m/inc/images.php). */
+    $__slideOf = static function (string $u, string $alt): array {
+      $k = img_key($u);
+      $kind = preg_match('~^products/[a-z0-9]+\.jpg$~', $k) ? 'tight' : ($k === 'products/xmas-trio.webp' ? 'square' : 'full');
+      $v = img_variant($u, $kind);
+      return ['u' => $u, 'alt' => $alt, 'v' => $v, 'kind' => $kind,
+        'scene' => (bool)preg_match('~-(info|facts)\.jpg$|^products/xmas-trio\.webp$~', $k),   /* shown edge to edge, not blended into the sand */
+        'detail' => (bool)preg_match('~-(info|facts)\.jpg$~', $k),                             /* small print: the enlarged view opens at full size */
+        'sizes' => $kind === 'tight' ? '(min-width: 981px) 270px, (min-width: 600px) 45vw, calc((100vw - 32px) * .6)' : '(min-width: 981px) 528px, calc(100vw - 32px)',   /* the bottle's drawn width, rounded up so a 2x phone takes the 464 px copy */
+        'photo' => $v && !empty($v['jpg']) ? img_copy_url($v['jpg']) : $u, 'zoom' => $v ? img_largest($v) : $u];
+    };
+    $__pn = (string)$p['product_name'];
+    $__altOf = static function (string $u) use ($__pn): string {
+      if (preg_match('~-pack\.jpg~', $u)) return $__pn.' bottle and box';
+      if (preg_match('~-facts\.jpg~', $u)) return $__pn.' Supplement Facts';
+      if (preg_match('~-info\.jpg~', $u)) return $__pn.' product flyer';
+      return $__pn;
+    };
+    $__slides = [];
+    if ($isPack && $packC && $packC['items']) {   /* a pack: the bundle's photo of the real bottles first (the hero's picture), the pack picture, then each bottle */
+      $__scene = ['UPW-BUNDLE-CHRISTMAS' => 'xmas-trio'][(string)($p['sku'] ?? '')] ?? '';
+      $__packAlt = $__pn.': '.implode(', ', $packC['names'] ?? []);
+      if ($__scene !== '' && is_file(__DIR__.'/assets/products/'.$__scene.'.webp')) $__slides[] = $__slideOf('/m/assets/products/'.$__scene.'.webp?v='.(int)@filemtime(__DIR__.'/assets/products/'.$__scene.'.webp'), $__packAlt);
+      foreach ($gallery as $__gu) $__slides[] = $__slideOf($__gu, $__packAlt);
+      foreach ($packC['items'] as $__it) $__slides[] = $__slideOf(pphoto($__it['row']), (string)$__it['row']['product_name']);
+    } else {
+      foreach ($gallery as $__gu) $__slides[] = $__slideOf($__gu, $__altOf($__gu));
+    }
+    $__slides = array_slice($__slides, 0, 7);
+    $__m0 = $__slides[0]; ?>
+    <div class="pd-galcol"><div class="gal cover" style="--gal:<?= esc(ptint_hex(pcolor($p), 0.12)) ?>"><?= img_html($__m0['u'], ['kind' => $__m0['kind'], 'id' => 'galMain', 'alt' => $__m0['alt'], 'priority' => true, 'sizes' => $__m0['sizes'], 'width' => 800, 'height' => 800,
+      'class' => trim((strncmp($__m0['u'], 'data:', 5) !== 0 ? 'ph' : '').($__m0['scene'] ? ' scene' : '')), 'attrs' => ['data-zoom' => $__m0['zoom'], 'data-detail' => $__m0['detail'] ? '1' : null]]) ?>
     </div>
-      <?php /* the tiles under the main picture: every other product photo (tap to see it large), then the lead ingredients */
-      $__tiles = [];
-      foreach (array_slice($gallery, 1, 4) as $__gi => $__gu) $__tiles[] = ['photo' => $__gu, 'cap' => '', 'alt' => $p['product_name'].', photo '.($__gi + 2), 'tap' => true];
-      if ($isPack && $packC && $packC['items']) {   /* a pack shows its bottles: the bundle's photo of the real bottles first (the hero's picture), then each bottle */
-        $__scene = ['UPW-BUNDLE-CHRISTMAS' => 'xmas-trio'][(string)($p['sku'] ?? '')] ?? '';
-        if ($__scene !== '' && is_file(__DIR__.'/assets/products/'.$__scene.'.webp')) $__tiles[] = ['photo' => '/m/assets/products/'.$__scene.'.webp?v='.(int)@filemtime(__DIR__.'/assets/products/'.$__scene.'.webp'), 'cap' => '', 'alt' => $p['product_name'].': '.implode(', ', $packC['names'] ?? []), 'tap' => true];
-        foreach ($packC['items'] as $__it) { if (count($__tiles) >= 4) break; $__tiles[] = ['photo' => pphoto($__it['row']), 'cap' => '', 'alt' => (string)$__it['row']['product_name'], 'tap' => true]; }
-      }
-      $__gsku = function_exists('facts_sku') ? facts_sku($p) : '';
-      if ($__gsku !== '' && !$isPack) foreach (product_highlights($__gsku, 4) as $__ge) {
-        if (count($__tiles) >= 4) break;
-        $__gp = function_exists('ingredient_photo') ? ingredient_photo((string)$__ge['key']) : '';
-        if ($__gp !== '') $__tiles[] = ['photo' => $__gp, 'cap' => trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$__ge['name'])), 'alt' => (string)$__ge['name'], 'tap' => false];
-      }
-      if (count($__tiles) % 2 === 1) array_pop($__tiles);   /* an even grid */
-      if ($__tiles): ?><div class="pd-tiles"><?php foreach ($__tiles as $__t): ?><?php if ($__t['tap']): ?><button type="button" class="pd-tile" data-photo="<?= esc($__t['photo']) ?>" aria-label="<?= esc($__t['alt']) ?>"><img src="<?= esc($__t['photo']) ?>" alt="" loading="lazy" width="400" height="300"></button><?php else: ?><figure class="pd-tile is-ing"><img src="<?= esc($__t['photo']) ?>" alt="<?= esc($__t['alt']) ?>" loading="lazy" width="400" height="300"><figcaption><?= esc($__t['cap']) ?></figcaption></figure><?php endif; ?><?php endforeach; ?></div><?php endif; ?>
+      <?php if (count($__slides) > 1): ?><div class="pd-tiles" role="group" aria-label="<?= esc($__pn) ?> photos"><?php foreach ($__slides as $__si => $__s): ?><button type="button" class="pd-tile<?= $__s['scene'] ? ' is-scene' : '' ?>" aria-pressed="<?= $__si === 0 ? 'true' : 'false' ?>" aria-label="<?= esc($__s['alt']) ?>" data-photo="<?= esc($__s['photo']) ?>" data-srcset="<?= esc($__s['v'] ? img_srcset($__s['v']) : '') ?>" data-sizes="<?= esc($__s['sizes']) ?>" data-zoom="<?= esc($__s['zoom']) ?>" data-scene="<?= $__s['scene'] ? '1' : '' ?>" data-detail="<?= $__s['detail'] ? '1' : '' ?>" data-w="<?= (int)($__s['v']['w'] ?? 800) ?>" data-h="<?= (int)($__s['v']['h'] ?? 800) ?>"><?= img_html($__s['u'], ['kind' => 'thumb', 'alt' => '', 'sizes' => '80px', 'width' => 160, 'height' => 160]) ?></button><?php endforeach; ?></div><?php endif; ?>
     </div>
     <div class="v2-product-copy">
       <div class="clab"><?= esc($GOAL_LABELS[$__goal] ?? 'Upward') ?></div>
@@ -460,7 +481,20 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   var f=document.getElementById('buyForm'); if(!f) return;
   var bar=document.getElementById('stickyBar'), sbP=document.getElementById('sbPrice'), sbA=document.getElementById('sbAdd');
   var pOne=<?= json_encode($priceText) ?>, pSub=<?= json_encode(!empty($__sub) ? $subscriptionPriceText : $priceText) ?>;
-  document.querySelectorAll('[data-photo]').forEach(function(b){b.addEventListener('click',function(){var m=document.getElementById('galMain'),u=b.getAttribute('data-photo');if(m){m.src=u;m.classList.toggle('scene',/-(pack|info)\.jpg|xmas-trio/.test(u));}});});
+  <?php /* a thumbnail shows its photo in the large box: the WebP sizes (or none, for an upload), the JPEG for a browser
+     without WebP, and what the enlarged view opens */ ?>
+  document.querySelectorAll('.pd-tile[data-photo]').forEach(function(b){b.addEventListener('click',function(){
+    var m=document.getElementById('galMain'); if(!m) return;
+    var pic=m.parentNode&&m.parentNode.tagName==='PICTURE'?m.parentNode:null, ss=b.getAttribute('data-srcset')||'';
+    if(ss&&!pic){pic=document.createElement('picture');pic.className='upw-pic';m.parentNode.insertBefore(pic,m);pic.appendChild(m);}
+    var so=pic?pic.querySelector('source'):null;
+    if(ss){if(!so){so=document.createElement('source');so.type='image/webp';pic.insertBefore(so,m);}so.setAttribute('sizes',b.getAttribute('data-sizes')||'100vw');so.setAttribute('srcset',ss);}else if(so){so.parentNode.removeChild(so);}
+    m.setAttribute('width',b.getAttribute('data-w')||'800');m.setAttribute('height',b.getAttribute('data-h')||'800');
+    m.src=b.getAttribute('data-photo');m.alt=b.getAttribute('aria-label')||m.alt;
+    m.setAttribute('data-zoom',b.getAttribute('data-zoom')||'');if(b.getAttribute('data-detail'))m.setAttribute('data-detail','1');else m.removeAttribute('data-detail');
+    m.classList.toggle('scene',b.getAttribute('data-scene')==='1');
+    document.querySelectorAll('.pd-tile[aria-pressed]').forEach(function(t){t.setAttribute('aria-pressed',t===b?'true':'false');});
+  });});
   function isSub(){var r=f.querySelector('input[name=sub]:checked');return r&&r.value==='1';}
   function sync(){ var c=f.querySelector('#ladder input[name=qty]:checked'),rp=c?c.parentNode.querySelector('.rp'):null,v=rp?rp.getAttribute('data-'+(isSub()?'sub':'one')):'';v=v||(isSub()?pSub:pOne);if(sbP)sbP.textContent=v;var sp=document.getElementById('pdStickyPrice');if(sp)sp.textContent=v; }
   function mode(){return isSub()?'sub':'one';}

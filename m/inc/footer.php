@@ -301,11 +301,14 @@ $__gpc = function_exists('analytics_gpc_signal') ? analytics_gpc_signal() : trim
 if (function_exists('track_pending_events_script')) echo track_pending_events_script(); ?>
 <?php /* Click a picture to see it large (owner, 1 December 2026): any product photo, the pack picture, an ingredient
    photo, and the Supplement Facts panel open in an enlarged view. A picture that is already a link or a button keeps
-   doing what it did. Closes with the X, a click outside, or Esc. */ ?>
-<dialog class="zoomx" id="zoomBox" aria-label="Enlarged view"><button type="button" class="zoomx-x" aria-label="Close">&times;</button><div class="zoomx-in" id="zoomIn"></div></dialog>
+   doing what it did. Closes with the X, a click outside, or Esc. A picture larger than the screen opens to fit and a
+   tap shows it at full size, to move round with a finger or pinch (mobile build, 2026-12-06); the flyer and the
+   Supplement Facts (data-detail) open at full size, since their small print cannot be read fitted to a phone. The
+   largest copy of the picture is opened (data-zoom), not the small one the page drew. */ ?>
+<dialog class="zoomx" id="zoomBox" aria-label="Enlarged view"><button type="button" class="zoomx-x" aria-label="Close">&times;</button><div class="zoomx-in" id="zoomIn"></div><p class="zoomx-hint" id="zoomHint" hidden></p></dialog>
 <script>
 (function(){
-  var box=document.getElementById('zoomBox'), inn=document.getElementById('zoomIn');
+  var box=document.getElementById('zoomBox'), inn=document.getElementById('zoomIn'), hint=document.getElementById('zoomHint');
   if(!box||!inn||!box.showModal) return;
   function target(t){
     if(!t||!t.closest||t.closest('dialog')) return null;
@@ -315,15 +318,37 @@ if (function_exists('track_pending_events_script')) echo track_pending_events_sc
     var r=t.getBoundingClientRect(); if(r.width<110||r.height<110) return null;   /* icons and small marks stay as they are */
     return t;
   }
+  function say(t){ if(!hint) return; hint.textContent=t; hint.hidden=!t; }
+  /* full size: the picture at its own width, at most 1200 px and on a phone about two and a half screens across (small
+     print reads at 15-16 px), the box scrolled so the point tapped stays in view */
+  function wide(c){ return Math.min(c.naturalWidth,1200,Math.max(820,Math.round(window.innerWidth*2.3))); }
+  function full(c,on,fx,fy){
+    inn.classList.toggle('is-full',on); c.classList.toggle('can-zoom',!on);
+    if(on){ c.style.width=wide(c)+'px'; inn.scrollLeft=Math.max(0,fx*c.offsetWidth-inn.clientWidth/2); inn.scrollTop=Math.max(0,fy*c.offsetHeight-inn.clientHeight/2); say(verb+' to fit'); }
+    else { c.style.width=''; say(verb+' to zoom'); }
+  }
+  function zoomable(c){ return wide(c)>c.getBoundingClientRect().width*1.25; }
+  var verb=(window.matchMedia&&matchMedia('(hover:hover)').matches)?'Click':'Tap';
   function show(z){
-    inn.innerHTML=''; var c;
-    if(z.tagName==='IMG'){ c=new Image(); c.src=z.currentSrc||z.src; c.alt=z.alt||''; }
+    inn.innerHTML=''; inn.classList.remove('is-full'); inn.scrollTop=0; inn.scrollLeft=0; say(''); var c;
+    if(z.tagName==='IMG'){
+      c=new Image(); c.alt=z.alt||'';
+      var detail=z.getAttribute('data-detail')==='1';
+      c.addEventListener('load',function(){ if(!zoomable(c)) return; if(detail) full(c,true,0.25,0); else full(c,false); });
+      c.src=z.getAttribute('data-zoom')||z.currentSrc||z.src;
+    }
     else { c=z.cloneNode(true); c.removeAttribute('id'); c.classList.remove('zoomx-can'); c.classList.add('zoomx-panel'); }
     inn.appendChild(c); box.showModal();
   }
   document.addEventListener('click',function(e){ var z=target(e.target); if(!z) return; e.preventDefault(); show(z); });
   document.addEventListener('keydown',function(e){ if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.classList&&e.target.classList.contains('zoomx-can')){ e.preventDefault(); show(e.target); } });
-  box.addEventListener('click',function(e){ if(e.target===box||e.target===inn||e.target.tagName==='IMG'||(e.target.closest&&e.target.closest('.zoomx-x'))) box.close(); });
+  box.addEventListener('click',function(e){
+    var t=e.target;
+    if(t.tagName==='IMG'&&(inn.classList.contains('is-full')||t.classList.contains('can-zoom'))){   /* tap: full size, tap again: fit */
+      var r=t.getBoundingClientRect(); full(t,!inn.classList.contains('is-full'),(e.clientX-r.left)/Math.max(1,r.width),(e.clientY-r.top)/Math.max(1,r.height)); return;
+    }
+    if(t===box||t===inn||t.tagName==='IMG'||(t.closest&&t.closest('.zoomx-x'))) box.close();
+  });
   /* what can be enlarged shows the zoom cursor and can be reached with the keyboard */
   function mark(){ var all=document.querySelectorAll('img,.sf'); for(var i=0;i<all.length;i++){ var el=all[i]; if(el.classList.contains('zoomx-can')) continue; if(target(el)===el){ el.classList.add('zoomx-can'); el.setAttribute('tabindex','0'); if(!el.getAttribute('title')) el.setAttribute('title','Click to enlarge'); } } }
   mark(); window.addEventListener('load',mark); document.addEventListener('toggle',mark,true);

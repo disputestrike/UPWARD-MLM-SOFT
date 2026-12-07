@@ -8,8 +8,8 @@ declare(strict_types=1);
  *
  * Fails when: a file the manifest names is missing or not the size it says; a copy is wider than its source (nothing
  * may ever be enlarged); a source changed after the build (the copies would show the old picture); img_html() stops
- * printing srcset, sizes, width and height, or loads the page's main picture lazily; the product cards, the bag or the
- * Learn and ingredient pictures go back to the full-size photos.
+ * printing srcset, sizes, width and height, or loads the page's main picture lazily; the product gallery shows
+ * ingredient photos among its thumbnails again; the enlarged view opens the small copy instead of the largest.
  */
 
 $root = dirname(__DIR__);
@@ -70,6 +70,9 @@ il2('no srcset offers a copy larger than the largest one on disk', strpos(img_sr
     && strpos(img_srcset(img_variant('/m/assets/products/pressbalance.jpg', 'full') ?? ['webp' => []]), ' 1200w') === false);
 
 /* where it is used */
+$product = (string)file_get_contents($root.'/m/product.php');
+il2('the product gallery prints its pictures through img_html() and its thumbnails are product photos only', strpos($product, "'id' => 'galMain'") !== false && strpos($product, "'kind' => 'thumb'") !== false
+    && strpos($product, 'is-ing') === false && strpos($product, "ingredient_photo((string)\$__ge['key'])") === false);
 $lib = (string)file_get_contents($root.'/m/inc/lib.php');
 il2('product cards, the bag and the Learn and ingredient pictures use the sized copies', strpos($lib, "img_html(\$ph,['kind'=>'tight'") !== false
     && strpos((string)file_get_contents($root.'/m/cart.php'), "img_html(\$img, ['kind' => 'tight'") !== false
@@ -79,6 +82,8 @@ il2('product cards, the bag and the Learn and ingredient pictures use the sized 
 il2('the shop\'s bottle-by-bottle cards and the bag\'s "Add to your order" strip use the sized copies, not the 800 px photo',
     strpos((string)file_get_contents($root.'/m/inc/line_cards.php'), '<a class="sd-feat-pic" href="/m/product.php?id=\'.$id.\'">\'.img_html(pphoto($row)') !== false
     && strpos((string)file_get_contents($root.'/m/inc/offers.php'), '<a class="upsell-pic cover" href="/m/product.php?id=\'.$id.\'">\'.img_html(pphoto($p), [\'kind\' => \'thumb\'') !== false);
+$footer = (string)file_get_contents($root.'/m/inc/footer.php');
+il2('the enlarged view opens the largest copy, and the flyer and facts at full size', strpos($footer, "z.getAttribute('data-zoom')||z.currentSrc||z.src") !== false && strpos($footer, "data-detail") !== false);
 il2('lib.php loads images.php', strpos($lib, "require_once __DIR__.'/images.php';") !== false);
 $css = (string)file_get_contents($root.'/m/inc/upward.css');
 il2('the <picture> wrapper takes no box and its <source> takes no grid cell (the bag upsell row once lost its first column to it)',

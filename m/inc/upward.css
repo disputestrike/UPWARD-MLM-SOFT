@@ -1342,6 +1342,25 @@ dialog.zoomx::backdrop{background:rgba(28,26,22,.84)}
 .upw-pic{display:contents}
 /* Chrome gives <source> a box of its own (display:block, 0x0): inside a grid it would take the first cell and push the picture along */
 .upw-pic>source{display:none}
+/* the large picture: a square that the picture is contained in, never cut off (the 4:5 flyer used to lose its bottom
+   fifth: the image took its own height inside the square box), the bottle about three quarters of the box's height
+   (it was three fifths: the photo's own white margin, then 4% 10% padding, then 18 px round the box) */
+.pd .gal{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.pd .gal img#galMain{display:block;width:100%;height:auto;max-width:100%;aspect-ratio:1/1;object-fit:contain;padding:9%;background:transparent}
+.pd .gal img#galMain.scene{padding:0;mix-blend-mode:normal}
+@media(max-width:980px){.pd .pd-galcol>.gal{padding:0}.pd .gal img#galMain{padding:9.5%}}
+/* a tablet shows the gallery across the whole column: the bottle a little smaller there, so the 800 px photo is no
+   more enlarged than it was */
+@media(min-width:600px) and (max-width:980px){.pd .gal img#galMain{padding:14%}}
+/* one row of square thumbnails of the product's own photos, the current one outlined; a long pack row scrolls */
+.pd-tiles{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:2px;margin:-2px}
+.pd-tiles::-webkit-scrollbar{display:none}
+.pd-tile{flex:0 0 64px;width:64px;height:64px;aspect-ratio:1/1;border-radius:12px;background:var(--bone);border:2px solid transparent;overflow:hidden}
+.pd-tile[aria-pressed="true"]{border-color:var(--ink)}
+.pd-tile:focus-visible{outline:2px solid var(--gold,#b8862b);outline-offset:2px}
+button.pd-tile img{width:100%;height:100%;object-fit:cover;padding:0;mix-blend-mode:multiply}
+button.pd-tile.is-scene img{mix-blend-mode:normal}
+@media(min-width:981px){.pd-tile{flex-basis:80px;width:80px;height:80px}}
 /* cards: a bottle cropped to the bottle (its file name ends -tight) sits in its square with the same room round it as
    the 800 px photo had; a pack picture keeps its own padding */
 .pcard .pic img.ph[src*="-tight."]:not(#_),.pcard .pic.cover img.ph[src*="-tight."]:not(#_){padding:9.5%;height:auto;aspect-ratio:1/1}
@@ -1351,3 +1370,9 @@ dialog.zoomx::backdrop{background:rgba(28,26,22,.84)}
 .citem .ci{padding:4px}.citem .ci img{height:auto;aspect-ratio:1/1}
 @media(max-width:560px){.citem{grid-template-columns:80px minmax(0,1fr) auto}.citem .ci{width:80px;height:80px}}
 .bag-pic img{padding:3px}
+/* the enlarged view: a picture larger than the screen can be tapped to see it at full size and moved with a finger
+   (or pinched); the flyer and the Supplement Facts open at full size, so their small print can be read */
+.zoomx-in.is-full{display:block;width:96vw;height:92vh;touch-action:pan-x pan-y pinch-zoom}
+.zoomx-in.is-full>img{max-width:none;max-height:none;cursor:zoom-out}
+.zoomx-in>img.can-zoom{cursor:zoom-in}
+.zoomx-hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);margin:0;padding:6px 14px;border-radius:999px;background:rgba(28,26,22,.78);color:#fff;font-size:.86rem;pointer-events:none}

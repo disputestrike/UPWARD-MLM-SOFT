@@ -708,7 +708,7 @@ function ptint_hex($hex,$amt=0.12){ $hex=ltrim((string)$hex,'#'); if(strlen($hex
    there are any, the live promo code, the price (a partner also sees retail struck through and
    the PV), then Add to bag. Nothing on the card is invented: no counts, badges or ratings
    that the catalogue and approved reviews do not hold. */
-function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=pcolor($p); $pt=ptint_hex($pc);
+function pcard($p,array $opt=[]){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=pcolor($p); $pt=ptint_hex($pc);
   static $promo=false; if($promo===false) $promo=(function_exists('active_promo')&&storefront_enabled())?active_promo():null;
   $unit=price_unit($p,price_channel_current()); $member=pricing_is_member_channel($unit['channel']);
   $retail=$member?price_unit($p,'retail'):null;
@@ -738,7 +738,15 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
   $ppd=(!$pack&&function_exists('price_per_day'))?price_per_day((float)$unit['local'],supplement_facts(facts_sku($p)),(string)$unit['currency']):'';
   /* a pack (not a bundle) at the retail price: Mix & save is already in its price, so the card says so (inc/packs.php) */
   $pmix=($pack&&function_exists('pack_mix_included'))?pack_mix_included($p,$unit):null;
-  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'">'.($pack?'<span class="pbadge">'.($bundle?'Bundle':'Pack').'</span>':'').'</a>'.$pov
+  /* the picture: the bottle cropped to the bottle, sized for the card (m/inc/images.php); the first card of a page that
+     asks for it ($PCARD_LCP, the shop) loads first, every other card lazily */
+  static $cardN=0; $lead=($cardN++===0)&&!empty($GLOBALS['PCARD_LCP']); $ph=pphoto($p);
+  /* a pack's picture is a square drawn by m/pack-art.php and fills more of the card than a bottle: drawn 39% of a phone or
+     tablet, 26% of a laptop, 316 px from 1240 px (the shop, measured), so its own sizes pick its smaller copies */
+  $isPackArt=strncmp($ph,'/m/pack-art.php?',16)===0;
+  $pic=img_html($ph,['kind'=>'tight','alt'=>(string)$p['product_name'],'class'=>strncmp($ph,'data:',5)!==0?'ph':'','priority'=>$lead,'width'=>800,'height'=>800,
+    'sizes'=>$isPackArt?(string)($opt['pack_sizes']??'(min-width: 1240px) 320px, (min-width: 981px) 26vw, 39vw'):(string)($opt['sizes']??'(min-width: 1100px) 200px, (min-width: 700px) 28vw, calc((100vw - 34px) * .6)')]);
+  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'">'.$pic.($pack?'<span class="pbadge">'.($bundle?'Bundle':'Pack').'</span>':'').'</a>'.$pov
      .'<div class="pb"><a class="pname" href="/m/product.php?id='.$id.'"><h3>'.$title.'</h3></a>'
      .($out['outcome']!==''?'<div class="pout">'.esc($out['outcome']).($pack?'':'<sup>&dagger;</sup>').'</div>':'')
      .($out['outcome']!==''&&$count!==''?'<div class="pcount">'.esc($count).'</div>':'').$touch
@@ -749,6 +757,17 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
      .($ppd!==''?'<div class="pday">'.esc($ppd).'</div>':'')
      .($pmix?'<div class="pday">Mix &amp; save '.(int)$pmix['pct'].'% included'.($pmix['each']!==''?' &middot; '.esc($pmix['each']).' a bottle':'').'</div>':'')
      .((function_exists('product_sold_out')&&product_sold_out($p))?sold_out_button('btn add'):'<a class="btn add" href="/m/add.php?id='.$id.'">Add to bag</a>').'</div></div>'; }   /* a sold-out bottle says so in place of Add to bag (audit 2026-11-12, #61) */
+
+/* The words a product is found by in the site search: its name, goal, category and approved summary and, for a bottle,
+   every ingredient its printed label names (the search box says "bottles, ingredients, goals"). One source for the
+   results page (m/shop.php) and the suggestions under the search box (m/inc/header.php), so what the suggestions show
+   as the shopper types is what the results page lists (mobile build, 2026-12-07). */
+function product_search_text(array $p): string {
+  $parts=[(string)($p['product_name']??''),$GLOBALS['GOAL_LABELS'][product_goal($p)]??'',(string)($p['category']??''),product_summary($p)];
+  $sku=function_exists('facts_sku')?facts_sku($p):''; $f=($sku!==''&&function_exists('supplement_facts'))?supplement_facts($sku):null;
+  foreach((array)($f['rows']??[]) as $r) if(is_array($r)&&trim((string)($r['n']??''))!=='') $parts[]=trim((string)$r['n']);
+  return implode(' ',array_filter($parts,static fn($s)=>$s!==''));
+}
 
 $GOAL_LABELS=['pressure'=>'Healthy Blood Pressure','sugar'=>'Healthy Blood Sugar','heart'=>'Heart & Circulation','cellular'=>'Antioxidant Support','urinary'=>'Urinary Comfort','men'=>"Men's Vitality",'cleanse'=>'Cleanse & Digestive Support','daily'=>'Daily Nutrition','metabolism'=>'Weight Loss & Metabolism'];
 $GOAL_KW=['pressure'=>['pressbalance','blood pressure'],'sugar'=>['glucosemax','glucose','blood sugar'],'heart'=>['cardioflow','cardio','heart','circulation'],'cellular'=>['cellifeiq','cellife','antioxidant'],'urinary'=>['urobalance','urinary','bladder'],'men'=>['primemax',"men's"],'cleanse'=>['maxdetox','detox','cleanse','colon'],'daily'=>['thrive','multivitamin','mineral'],'metabolism'=>['onfire','fat burner','metabolic','metabolism']];
@@ -785,6 +804,7 @@ require_once __DIR__.'/share.php';
 require_once __DIR__.'/notify.php';
 require_once __DIR__.'/member_ids.php';
 require_once __DIR__.'/ops.php';
+require_once __DIR__.'/images.php';
 /* People photos: m/assets/people/<slug>.webp. '' until the photo has been added, so every slot is optional. */
 function people_photo(string $slug): string {
   $f = __DIR__.'/../assets/people/'.$slug.'.webp';

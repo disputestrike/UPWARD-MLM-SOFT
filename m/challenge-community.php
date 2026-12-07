@@ -1,5 +1,5 @@
 <?php
-$PTITLE='Challenge Community';$ACTIVE='challenges';$EXTRA_CSS='/m/inc/challenge.css?v=1';
+$PTITLE='Challenge Community';$ACTIVE='challenges';$EXTRA_CSS='/m/inc/challenge.css?v='.(int)@filemtime(__DIR__.'/inc/challenge.css');
 require_once __DIR__.'/inc/challenges.php';require_once __DIR__.'/inc/challenge-ui.php';
 challenge_require_login('/m/challenge-community.php');
 $u=current_user();$ref=$_GET['e']??($_POST['e']??'');$enrollment=$ref?challenge_enrollment($ref,$u['user_id']):challenge_current_enrollment($u['user_id']);

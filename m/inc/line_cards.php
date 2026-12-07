@@ -39,7 +39,7 @@ function line_feature_card_html(array $x, bool $wide, string $cur): string
     $id = (int)$row['product_id']; $nm = esc((string)$row['product_name']); $flag = $x['sku'] === 'UPW-CELLIFEIQ-60';
     $h = '<article class="sd-feat'.($wide ? ' sd-feat-wide' : '').'" style="--pc:'.esc(pcolor($row)).'">'
        .($flag ? '<span class="scard-badge sd-feat-badge">Flagship</span>' : '')
-       .'<a class="sd-feat-pic" href="/m/product.php?id='.$id.'"><img src="'.esc(pphoto($row)).'" alt="'.$nm.' bottle" width="600" height="600" loading="lazy"></a>'
+       .'<a class="sd-feat-pic" href="/m/product.php?id='.$id.'">'.img_html(pphoto($row), ['alt' => (string)$row['product_name'].' bottle', 'sizes' => '320px', 'width' => 600, 'height' => 600]).'</a>'   /* drawn at most 320 px square (upward.css .sd-feat-pic): the 400 or 800 px WebP (m/inc/images.php) */
        .'<div class="sd-feat-copy"><span class="sd-code">'.esc($GLOBALS['GOAL_LABELS'][$goal] ?? ($f['line'] ?? 'Upward')).'</span>'
        .'<h3><a href="/m/product.php?id='.$id.'">'.$nm.'</a></h3>'
        .(!empty($f['line']) ? '<p class="sd-feat-label">'.esc((string)$f['line']).'</p>' : '')

@@ -291,7 +291,7 @@ $disc = $t['discount']; $ship = $t['shipping']; $grand = $t['total']; $code = $t
 $shipUnmatched = !$pickup && !empty($t['shipping_unmatched']);
 $shipEstimated = checkout_quote_is_estimate($t, $dest, $pickup);
 $totalFirm = !$shipEstimated && !$shipUnmatched;
-$buttonAmount = $totalFirm ? ' &mdash; '.esc($fmt($grand)) : '';
+$buttonAmount = $totalFirm ? ' &middot; '.esc($fmt($grand)) : '';
 $formToken = ($keepToken && preg_match('/^[a-f0-9]{32}$/', $checkoutToken)) ? $checkoutToken : checkout_token_new();
 $val = static function (string $key, string $default = '') { return isset($_POST[$key]) ? (string)$_POST[$key] : $default; };
 $firstOf = static function (...$values): string { foreach ($values as $v) { $v = trim((string)($v ?? '')); if ($v !== '') return $v; } return ''; };
@@ -326,6 +326,7 @@ $termsBlock = static function () use (&$termsShown, $isSubOrder, $t, $placeMetho
   $html .= '<label style="display:flex;gap:.55rem;align-items:flex-start;font-weight:600;cursor:pointer"><input type="checkbox" name="smartship_consent" value="1" required style="margin-top:.2rem;width:auto"> I agree to the Smartship terms above.</label></div>';
   return $html;
 };
+$CHECKOUT_MODE = true;   /* the page frame keeps the logo, "Secure checkout" and the bag only (m/inc/header.php); the form below is unchanged */
 require_once __DIR__.'/inc/header.php';
 ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/cart.php">Bag</a> / Checkout</div><h1>Checkout</h1></div></div>
@@ -347,7 +348,7 @@ require_once __DIR__.'/inc/header.php';
       </div>
       <div class="co-block">
         <h3>Delivery</h3>
-        <?php if ($addr): ?><p style="font-size:.84rem;color:var(--forest);margin:-.3rem 0 .8rem">&#10003; Prefilled from your saved address &mdash; <a href="/m/addresses.php" style="color:var(--forest);font-weight:600;text-decoration:underline">change</a>.</p><?php endif; ?>
+        <?php if ($addr): ?><p style="font-size:.84rem;color:var(--forest);margin:-.3rem 0 .8rem">&#10003; Prefilled from your saved address &middot; <a href="/m/addresses.php" style="color:var(--forest);font-weight:600;text-decoration:underline">change</a>.</p><?php endif; ?>
         <div class="field"><label>Country</label>
           <p id="co-country" data-country="<?= esc($countryCode) ?>" style="margin:0;padding:.7rem .9rem;border:1px solid var(--line);border-radius:10px;background:var(--bone,#f6f1e7);color:var(--ink);font-weight:600"><?= esc((string)$shopCountry['name']) ?></p>
         </div>
@@ -429,7 +430,7 @@ require_once __DIR__.'/inc/header.php';
         <?php endif; ?>
         <?php if (!in_array('bank_transfer', $methodKeys, true)): ?>
           <?php if (!$methods): ?>
-            <p class="co-paynote">&#128274; Online payment is opening shortly. Reserve your order now at this price &mdash; <b>you won&rsquo;t be charged yet</b>. We&rsquo;ll email you a secure link to complete payment, then it ships.</p>
+            <p class="co-paynote">&#128274; Online payment is opening shortly. Reserve your order now at this price: <b>you won&rsquo;t be charged yet</b>. We&rsquo;ll email you a secure link to complete payment, then it ships.</p>
             <?= $termsBlock() ?>
             <?= $totalLine() ?>
             <button class="btn btn-teal co-submit" type="submit" name="reserve" value="1" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem"><span data-q="reserve-label">Reserve my order<?= $buttonAmount ?></span></button>
@@ -442,8 +443,8 @@ require_once __DIR__.'/inc/header.php';
     <aside class="co-side">
       <div class="csum" data-q="summary">
         <h3 style="font-family:var(--font);font-weight:600;font-size:1.3rem;margin-bottom:1rem">Your order</h3>
-        <?php foreach ($items as $it): ?>
-          <div class="acct-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= $it['sub']?' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>':'' ?></span><b><?= esc($fmt($it['line'])) ?></b></div>
+        <?php foreach ($items as $it): $__ip = product((int)$it['product_id']); /* each line with its picture, 48 px (mobile build, 2026-12-07) */ ?>
+          <div class="acct-row co-li"><span class="co-li-n"><?php if ($__ip): ?><span class="co-li-pic"><?= product_small_pic_html($__ip, '44px') ?></span><?php endif; ?><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= $it['sub']?' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>':'' ?></span></span><b><?= esc($fmt($it['line'])) ?></b></div>
         <?php endforeach; ?>
         <div class="line" style="margin-top:.8rem"><span>Subtotal</span><b><?= esc($fmt($sub)) ?></b></div>
         <?php if ($subSavings>0): ?><div class="line" style="color:var(--forest)"><span>Smartship saving</span><b>&minus;<?= esc($fmt($subSavings)) ?></b></div><?php endif; ?>

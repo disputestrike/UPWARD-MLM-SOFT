@@ -121,28 +121,51 @@ if ($__sum) {
   <?php $__goal = product_goal($p); ?>
   <nav class="mk-crumb" aria-label="Breadcrumb"><a href="/m/index.php">Home</a><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php">Shop</a><?php if (isset($GOAL_LABELS[$__goal])): ?><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php?goal=<?= esc($__goal) ?>"><?= esc($GOAL_LABELS[$__goal]) ?></a><?php endif; ?><span aria-hidden="true">&rsaquo;</span><span><?= esc($p['product_name']) ?></span></nav>
   <div class="pd">
-    <div class="pd-galcol"><div class="gal cover" style="--gal:<?= esc(ptint_hex(pcolor($p), 0.12)) ?>"><img id="galMain"<?= strncmp($img, 'data:', 5) !== 0 ? ' class="ph"' : '' ?> src="<?= esc($img) ?>" alt="<?= esc($p['product_name']) ?>" loading="eager" width="800" height="800">
+    <?php /* The gallery, as Seed and IM8 lay out a product on a phone (mobile build, 2026-12-06): one large picture and one
+       row of square thumbnails of the product's own photos, the first thumbnail being the picture shown at first, so a
+       shopper can always come back to it. The ingredient photos that used to fill half the thumbnails (they did not
+       change the picture) are in "What's inside". A bottle photo is shown cropped to the bottle so the bottle fills
+       its box; the flyer and the Supplement Facts are shown whole and open large in the enlarged view. Every picture
+       comes at the size it is drawn (m/inc/images.php). */
+    $__slideOf = static function (string $u, string $alt): array {
+      $k = img_key($u);
+      $kind = preg_match('~^products/[a-z0-9]+\.jpg$~', $k) ? 'tight' : ($k === 'products/xmas-trio.webp' ? 'square' : 'full');
+      $v = img_variant($u, $kind);
+      return ['u' => $u, 'alt' => $alt, 'v' => $v, 'kind' => $kind,
+        'scene' => (bool)preg_match('~-(info|facts)\.jpg$|^products/xmas-trio\.webp$~', $k),   /* shown edge to edge, not blended into the sand */
+        'detail' => preg_match('~-(info|facts)\.jpg$~', $k, $__dm) ? $__dm[1] : '',             /* small print: the enlarged view opens it large (footer.php) */
+        'sizes' => $kind === 'tight' ? '(min-width: 981px) 270px, (min-width: 600px) 45vw, calc((100vw - 32px) * .6)' : '(min-width: 981px) 528px, calc(100vw - 32px)',   /* the bottle's drawn width, rounded up so a 2x phone takes the 464 px copy */
+        'photo' => $v && !empty($v['jpg']) ? img_copy_url($v['jpg']) : $u, 'zoom' => $v ? img_largest($v) : $u];
+    };
+    $__pn = (string)$p['product_name'];
+    $__altOf = static function (string $u) use ($__pn): string {
+      if (preg_match('~-pack\.jpg~', $u)) return $__pn.' bottle and box';
+      if (preg_match('~-facts\.jpg~', $u)) return $__pn.' Supplement Facts';
+      if (preg_match('~-info\.jpg~', $u)) return $__pn.' product flyer';
+      return $__pn;
+    };
+    $__slides = [];
+    if ($isPack && $packC && $packC['items']) {   /* a pack: the bundle's photo of the real bottles first (the hero's picture), the pack picture, then each bottle */
+      $__scene = ['UPW-BUNDLE-CHRISTMAS' => 'xmas-trio'][(string)($p['sku'] ?? '')] ?? '';
+      $__packAlt = $__pn.': '.implode(', ', $packC['names'] ?? []);
+      if ($__scene !== '' && is_file(__DIR__.'/assets/products/'.$__scene.'.webp')) $__slides[] = $__slideOf('/m/assets/products/'.$__scene.'.webp?v='.(int)@filemtime(__DIR__.'/assets/products/'.$__scene.'.webp'), $__packAlt);
+      foreach ($gallery as $__gu) $__slides[] = $__slideOf($__gu, $__packAlt);
+      foreach ($packC['items'] as $__it) $__slides[] = $__slideOf(pphoto($__it['row']), (string)$__it['row']['product_name']);
+    } else {
+      foreach ($gallery as $__gu) $__slides[] = $__slideOf($__gu, $__altOf($__gu));
+    }
+    $__slides = array_slice($__slides, 0, 7);
+    $__m0 = $__slides[0]; ?>
+    <div class="pd-galcol"><div class="gal cover" style="--gal:<?= esc(ptint_hex(pcolor($p), 0.12)) ?>"><?= img_html($__m0['u'], ['kind' => $__m0['kind'], 'id' => 'galMain', 'alt' => $__m0['alt'], 'priority' => true, 'sizes' => $__m0['sizes'], 'width' => 800, 'height' => 800,
+      'class' => trim((strncmp($__m0['u'], 'data:', 5) !== 0 ? 'ph' : '').($__m0['scene'] ? ' scene' : '')), 'attrs' => ['data-zoom' => $__m0['zoom'], 'data-detail' => $__m0['detail'] !== '' ? $__m0['detail'] : null]]) ?>
     </div>
-      <?php /* the tiles under the main picture: every other product photo (tap to see it large), then the lead ingredients */
-      $__tiles = [];
-      foreach (array_slice($gallery, 1, 4) as $__gi => $__gu) $__tiles[] = ['photo' => $__gu, 'cap' => '', 'alt' => $p['product_name'].', photo '.($__gi + 2), 'tap' => true];
-      if ($isPack && $packC && $packC['items']) {   /* a pack shows its bottles: the bundle's photo of the real bottles first (the hero's picture), then each bottle */
-        $__scene = ['UPW-BUNDLE-CHRISTMAS' => 'xmas-trio'][(string)($p['sku'] ?? '')] ?? '';
-        if ($__scene !== '' && is_file(__DIR__.'/assets/products/'.$__scene.'.webp')) $__tiles[] = ['photo' => '/m/assets/products/'.$__scene.'.webp?v='.(int)@filemtime(__DIR__.'/assets/products/'.$__scene.'.webp'), 'cap' => '', 'alt' => $p['product_name'].': '.implode(', ', $packC['names'] ?? []), 'tap' => true];
-        foreach ($packC['items'] as $__it) { if (count($__tiles) >= 4) break; $__tiles[] = ['photo' => pphoto($__it['row']), 'cap' => '', 'alt' => (string)$__it['row']['product_name'], 'tap' => true]; }
-      }
-      $__gsku = function_exists('facts_sku') ? facts_sku($p) : '';
-      if ($__gsku !== '' && !$isPack) foreach (product_highlights($__gsku, 4) as $__ge) {
-        if (count($__tiles) >= 4) break;
-        $__gp = function_exists('ingredient_photo') ? ingredient_photo((string)$__ge['key']) : '';
-        if ($__gp !== '') $__tiles[] = ['photo' => $__gp, 'cap' => trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$__ge['name'])), 'alt' => (string)$__ge['name'], 'tap' => false];
-      }
-      if (count($__tiles) % 2 === 1) array_pop($__tiles);   /* an even grid */
-      if ($__tiles): ?><div class="pd-tiles"><?php foreach ($__tiles as $__t): ?><?php if ($__t['tap']): ?><button type="button" class="pd-tile" data-photo="<?= esc($__t['photo']) ?>" aria-label="<?= esc($__t['alt']) ?>"><img src="<?= esc($__t['photo']) ?>" alt="" loading="lazy" width="400" height="300"></button><?php else: ?><figure class="pd-tile is-ing"><img src="<?= esc($__t['photo']) ?>" alt="<?= esc($__t['alt']) ?>" loading="lazy" width="400" height="300"><figcaption><?= esc($__t['cap']) ?></figcaption></figure><?php endif; ?><?php endforeach; ?></div><?php endif; ?>
+      <?php if (count($__slides) > 1): ?><div class="pd-tiles" role="group" aria-label="<?= esc($__pn) ?> photos"><?php foreach ($__slides as $__si => $__s): ?><button type="button" class="pd-tile<?= $__s['scene'] ? ' is-scene' : '' ?>" aria-pressed="<?= $__si === 0 ? 'true' : 'false' ?>" aria-label="<?= esc($__s['alt']) ?>" data-photo="<?= esc($__s['photo']) ?>" data-srcset="<?= esc($__s['v'] ? img_srcset($__s['v']) : '') ?>" data-sizes="<?= esc($__s['sizes']) ?>" data-zoom="<?= esc($__s['zoom']) ?>" data-scene="<?= $__s['scene'] ? '1' : '' ?>" data-detail="<?= esc($__s['detail']) ?>" data-w="<?= (int)($__s['v']['w'] ?? 800) ?>" data-h="<?= (int)($__s['v']['h'] ?? 800) ?>"><?= img_html($__s['u'], ['kind' => 'thumb', 'alt' => '', 'sizes' => '80px', 'width' => 160, 'height' => 160]) ?></button><?php endforeach; ?></div><?php endif; ?>
     </div>
     <div class="v2-product-copy">
       <div class="clab"><?= esc($GOAL_LABELS[$__goal] ?? 'Upward') ?></div>
-      <h1><?= esc($p['product_name']) ?></h1>
+      <?php /* a phone or tablet shows the price beside the name, so both are on the first screen under the gallery (mobile
+         build, 2026-12-07); the price itself, read out once, stays under the benefits (upward.css section 34) */ ?>
+      <div class="pd-title"><h1><?= esc($p['product_name']) ?></h1><p class="pd-hprice" aria-hidden="true"><?= esc($priceText) ?></p></div>
       <?php $__rvSum = render_summary($p['product_id']); if ($__rvSum !== ''): /* stars under the title, approved customer reviews only; nothing at zero */ ?><a href="#reviews" class="rv-jump"><?= $__rvSum ?></a><?php endif; ?>
       <?php $__po = (!$isPack && function_exists('product_outcome')) ? product_outcome(facts_sku($p)) : ['outcome' => ''];
       /* the first screen, as Seed, IM8 and Bloom open theirs: an outcome headline and three benefits above the price
@@ -182,7 +205,7 @@ if ($__sum) {
       <?php if ($isPack && $packC && $packC['items']): $__sep = pack_loose_price($p, $shopCountry);   /* the same bottles loose in one bag, after Mix & save: what the bag would charge */ ?>
       <div class="pd-pack"><p class="eyebrow">What is in the <?= $isBundle ? 'bundle' : 'pack' ?></p><ul>
         <?php foreach ($packC['items'] as $__it): $__o = function_exists('product_outcome') ? product_outcome(facts_sku($__it['row'])) : ['outcome' => '']; ?>
-        <li><a href="/m/product.php?id=<?= (int)$__it['product_id'] ?>"><img src="<?= esc(pphoto($__it['row'])) ?>" alt="" width="56" height="56" loading="lazy"><span><b><?= $__it['qty'] > 1 ? (int)$__it['qty'].' &times; ' : '' ?><?= esc($__it['row']['product_name']) ?></b><?= $__o['outcome'] !== '' ? '<small>'.esc($__o['outcome']).'<sup>&dagger;</sup></small>' : '' ?></span></a></li>
+        <li><a href="/m/product.php?id=<?= (int)$__it['product_id'] ?>"><?= img_html(pphoto($__it['row']), ['kind' => 'tight', 'sizes' => '36px', 'width' => 56, 'height' => 56]) ?><span><b><?= $__it['qty'] > 1 ? (int)$__it['qty'].' &times; ' : '' ?><?= esc($__it['row']['product_name']) ?></b><?= $__o['outcome'] !== '' ? '<small>'.esc($__o['outcome']).'<sup>&dagger;</sup></small>' : '' ?></span></a></li>
         <?php endforeach; ?>
       </ul><?php if (!$memberPricing && $__sep > (float)$unit['local'] + 0.009): ?><p class="pd-pack-save">The same bottles bought one by one in one bag: <s><?= esc(money_in($__sep, (string)$unit['currency'])) ?></s>. In the <?= $isBundle ? 'bundle' : 'pack' ?>: <b><?= esc($priceText) ?></b>, so you keep <?= esc(money_in($__sep - (float)$unit['local'], (string)$unit['currency'])) ?>.</p><?php endif; ?>
       <?php if ($bundleOffer && $bundleOffer['live'] && !$memberPricing): ?><p class="pd-pack-note"><b>Bundle price until <?= esc(bundle_ends_text($bundleOffer)) ?>.</b> Promo codes do not apply to a bundle.</p><?php endif; ?>
@@ -434,6 +457,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   <?php if ($__qs): ?>
   <div class="sec-head pd-qhead"><p class="sub">Questions</p><h2 class="h2">Before you buy <?= esc($p['product_name']) ?></h2></div>
   <div class="pd-faq"><?php foreach ($__qs as $__qa): [$__q, $__a] = $__qa; ?><details class="faq-item"><summary><?= esc($__q) ?></summary><div class="faq-answer"><p><?= esc($__a) ?><?= !empty($__qa[2]) ? '<sup>&dagger;</sup>'.esc((string)($__qa[3] ?? '')) : '' ?></p></div></details><?php endforeach; ?></div>
+  <?php if (storefront_enabled()): /* the chat, from the questions (on a phone its floating button is off this page: it sat on the buttons) */ ?><p class="pd-ask">Another question? <button type="button" class="linklike js-chat">Ask us</button>. We reply within one business day.</p><?php endif; ?>
   <?php endif; ?>
 </div></section>
 <?php endif; ?>
@@ -447,24 +471,45 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
 <?php if ($related) { ?>
 <section class="stars-band"><div class="wrap">
   <div class="sec-head"><?php if ($program): /* nothing is taken with a short program, or built into a routine around it */ ?><p class="sub">The Upward line</p><h2 class="h2">Other bottles in the line</h2><?php else: ?><p class="sub">Build a routine</p><h2 class="h2">Bottles that go with this one</h2><?php endif; ?></div>
-  <div class="row"><?php foreach ($related as $rp) pcard($rp); ?></div>
+  <div class="row"><?php foreach ($related as $rp) pcard($rp, ['sizes' => '(min-width: 1100px) 150px, (min-width: 700px) 28vw, calc((100vw - 44px) * .3)']); ?></div>
 </div></section>
 <?php } ?>
 <script>(function(){function open(){var d=document.getElementById('labelFold');if(d)d.open=true;}if(location.hash==='#facts')open();document.querySelectorAll('a[href="#facts"]').forEach(function(a){a.addEventListener('click',open);});})();</script>
+<?php /* the buy bars, first drawn as the script below sets them: the supply chosen at first, with its bottle count when it
+   is more than one bottle */
+$__stickyPrice = !empty($__sub) ? $subscriptionPriceText : $priceText; $__stickyN = 1;
+if (!empty($__rungs)) foreach ($__rungs as $__r) if ($__r['n'] === ($__first ?? 1)) { $__stickyN = (int)$__r['n']; $__stickyPrice = ($__stickyN > 1 ? $__stickyN.' bottles, ' : '').(!empty($__sub) ? $__r['sub'] : $__r['one']); } ?>
 <div class="stickybar" id="stickyBar"><div class="wrap">
-  <div class="sb-info"><b><?= esc($p['product_name']) ?></b><span id="sbPrice"><?= esc($priceText) ?></span></div>
-  <button class="btn btn-teal" type="button" id="sbAdd">Add to bag</button>
+  <div class="sb-info"><b><?= esc($p['product_name']) ?></b><span id="sbPrice"><?= esc($__stickyPrice) ?></span></div>
+  <button class="btn btn-teal" type="button" id="sbAdd"><?= !empty($__sub) && (int)($p['qty'] ?? 0) > 0 ? 'Start my Smartship' : 'Add to bag' ?></button>
 </div></div>
 <script>
 (function(){
   var f=document.getElementById('buyForm'); if(!f) return;
   var bar=document.getElementById('stickyBar'), sbP=document.getElementById('sbPrice'), sbA=document.getElementById('sbAdd');
   var pOne=<?= json_encode($priceText) ?>, pSub=<?= json_encode(!empty($__sub) ? $subscriptionPriceText : $priceText) ?>;
-  document.querySelectorAll('[data-photo]').forEach(function(b){b.addEventListener('click',function(){var m=document.getElementById('galMain'),u=b.getAttribute('data-photo');if(m){m.src=u;m.classList.toggle('scene',/-(pack|info)\.jpg|xmas-trio/.test(u));}});});
+  <?php /* a thumbnail shows its photo in the large box: the WebP sizes (or none, for an upload), the JPEG for a browser
+     without WebP, and what the enlarged view opens */ ?>
+  document.querySelectorAll('.pd-tile[data-photo]').forEach(function(b){b.addEventListener('click',function(){
+    var m=document.getElementById('galMain'); if(!m) return;
+    var pic=m.parentNode&&m.parentNode.tagName==='PICTURE'?m.parentNode:null, ss=b.getAttribute('data-srcset')||'';
+    if(ss&&!pic){pic=document.createElement('picture');pic.className='upw-pic';m.parentNode.insertBefore(pic,m);pic.appendChild(m);}
+    var so=pic?pic.querySelector('source'):null;
+    if(ss){if(!so){so=document.createElement('source');pic.insertBefore(so,m);}so.type='image/webp';so.setAttribute('sizes',b.getAttribute('data-sizes')||'100vw');so.setAttribute('srcset',ss);}else if(so){so.parentNode.removeChild(so);}
+    m.setAttribute('width',b.getAttribute('data-w')||'800');m.setAttribute('height',b.getAttribute('data-h')||'800');
+    m.src=b.getAttribute('data-photo');m.alt=b.getAttribute('aria-label')||m.alt;
+    m.setAttribute('data-zoom',b.getAttribute('data-zoom')||'');if(b.getAttribute('data-detail'))m.setAttribute('data-detail',b.getAttribute('data-detail'));else m.removeAttribute('data-detail');
+    m.classList.toggle('scene',b.getAttribute('data-scene')==='1');
+    document.querySelectorAll('.pd-tile[aria-pressed]').forEach(function(t){t.setAttribute('aria-pressed',t===b?'true':'false');});
+  });});
   function isSub(){var r=f.querySelector('input[name=sub]:checked');return r&&r.value==='1';}
-  function sync(){ var c=f.querySelector('#ladder input[name=qty]:checked'),rp=c?c.parentNode.querySelector('.rp'):null,v=rp?rp.getAttribute('data-'+(isSub()?'sub':'one')):'';v=v||(isSub()?pSub:pOne);if(sbP)sbP.textContent=v;var sp=document.getElementById('pdStickyPrice');if(sp)sp.textContent=v; }
+  <?php /* the bars say what one tap adds: "2 bottles, $75.98" when the supply chosen is more than one bottle (a 15-serving
+     bottle starts at two), the bottle's price alone for one; on the phone bar the bottle count takes the place of the
+     daily serving, which no longer fits beside it (upward.css section 34) */ ?>
+  function sync(){ var c=f.querySelector('#ladder input[name=qty]:checked'),rp=c?c.parentNode.querySelector('.rp'):null,v=rp?rp.getAttribute('data-'+(isSub()?'sub':'one')):'';v=v||(isSub()?pSub:pOne);var n=c?(parseInt(c.value,10)||1):1;if(n>1)v=n+' bottles, '+v;if(sbP)sbP.textContent=v;var sp=document.getElementById('pdStickyPrice');if(sp)sp.textContent=v;var pb=document.getElementById('pdSticky');if(pb)pb.classList.toggle('has-count',n>1); }
   function mode(){return isSub()?'sub':'one';}
-  function paint(){var m=mode();document.querySelectorAll('#ladder .rp').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});document.querySelectorAll('#ladder .save').forEach(function(e){var v=e.getAttribute('data-'+m)||'';e.textContent=v;e.hidden=!v;});document.querySelectorAll('#ladder .rday').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});var b=document.getElementById('addBtn');if(b&&b.getAttribute('data-'+m))b.textContent=b.getAttribute('data-'+m);var mx=f.querySelector('.pd-mix');if(mx)mx.hidden=(m==='sub');rungs();document.querySelectorAll('#ladder .rung').forEach(function(r){r.classList.toggle('on',!!r.querySelector('input:checked'));});}
+  <?php /* a rung with no saving keeps an empty place for the chip, so the three prices and day prices line up (upward.css section 34) */ ?>
+  function paint(){var m=mode();document.querySelectorAll('#ladder .rp').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});var sv=document.querySelectorAll('#ladder .save'),any=[].some.call(sv,function(e){return !!e.getAttribute('data-'+m);});sv.forEach(function(e){var v=e.getAttribute('data-'+m)||'';e.textContent=v;e.hidden=!v&&!any;e.classList.toggle('is-off',!v);});document.querySelectorAll('#ladder .rday').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});var b=document.getElementById('addBtn');if(b&&b.getAttribute('data-'+m))b.textContent=b.getAttribute('data-'+m);var mx=f.querySelector('.pd-mix');if(mx)mx.hidden=(m==='sub');rungs();document.querySelectorAll('#ladder .rung').forEach(function(r){r.classList.toggle('on',!!r.querySelector('input:checked'));});}
   <?php /* Subscribe & save sends one supply per delivery: only the rung that lasts until the next delivery shows, and it is
      selected (2 for a 15-serving bottle), so a Smartship never ships three bottles a delivery by accident. One-time
      brings back the 1, 2, 3 ladder. */ ?>
@@ -473,12 +518,20 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
 
   f.addEventListener('change',function(){paint();sync();}); paint(); sync(); document.addEventListener('DOMContentLoaded',sync);   /* the bottom bar comes after this script */
   if(sbA) sbA.addEventListener('click',function(){ f.submit(); });
-  if(bar && 'IntersectionObserver' in window){
-    new IntersectionObserver(function(es){es.forEach(function(e){bar.classList.toggle('show',!e.isIntersecting);});},{threshold:0}).observe(f);
-  }
+  <?php /* the bar comes up once the buy box has been passed (it is above the screen), as Seed and IM8 do, never before the
+     shopper has reached it: on a phone it opened at once and covered the gallery */ ?>
+  <?php /* read from the box's place on every scroll frame, so a jump from below the box to above it (or back) is never missed */ ?>
+  if(bar){ var sbT=false,sbU=function(){sbT=false;bar.classList.toggle('show',f.getBoundingClientRect().bottom<0);}; window.addEventListener('scroll',function(){if(!sbT){sbT=true;requestAnimationFrame(sbU);}},{passive:true}); window.addEventListener('resize',sbU); sbU(); }
+  <?php /* "See all N studies" on a phone shows the studies after the first two (m/inc/facts.php research_html) */ ?>
+  document.querySelectorAll('.pd-research-all').forEach(function(b){b.addEventListener('click',function(){var g=document.getElementById(b.getAttribute('aria-controls'));if(!g)return;g.classList.add('is-all');b.setAttribute('aria-expanded','true');b.hidden=true;var h=g.querySelector('.pd-study-more h3');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true});}});});
   if(window.upwEvent) window.upwEvent('ViewContent',<?= json_encode(track_product_payload($p, (float)$unit['local'], (string)$unit['currency']), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
 })();
 </script>
-<div class="pd-sticky" id="pdSticky" aria-hidden="true"><span><b><?= esc($p['product_name']) ?></b><small><span id="pdStickyPrice"><?= esc($priceText) ?></span><?= ($isPack || $program) ? '' : ' &middot; '.esc(strtolower((string)($__facts['serving'] ?? 'one serving'))).' a day' ?></small></span><button type="button" class="btn" id="pdStickyBtn"><?= (int)($p['qty'] ?? 0) <= 0 ? 'Notify me' : 'Add to bag' ?></button></div>
-<script>(function(){var bar=document.getElementById('pdSticky'),box=document.getElementById('buyForm'),btn=document.getElementById('pdStickyBtn');if(!bar||!box)return;if(btn)btn.addEventListener('click',function(){var n=document.getElementById('notifyEmail')||document.getElementById('notifyBox');if(n){n.scrollIntoView({block:'center'});if(n.focus)n.focus();return;}var b=box.querySelector('button[type=submit],#addBtn');if(b)b.click();else box.submit();});if(!('IntersectionObserver' in window))return;new IntersectionObserver(function(es){es.forEach(function(e){var on=!e.isIntersecting;/* shown whenever the buy box is off screen, above or below: on a phone it starts below the first screen */bar.classList.toggle('is-on',on);bar.setAttribute('aria-hidden',on?'false':'true');});},{threshold:0}).observe(box);})();</script>
+<div class="pd-sticky<?= $__stickyN > 1 ? ' has-count' : '' ?>" id="pdSticky" aria-hidden="true"><span><b><?= esc($p['product_name']) ?></b><small><span id="pdStickyPrice"><?= esc($__stickyPrice) ?></span><?= ($isPack || $program) ? '' : '<span class="pd-sticky-dose"> &middot; '.esc(strtolower((string)($__facts['serving'] ?? 'one serving'))).' a day</span>' ?></small></span><button type="button" class="btn" id="pdStickyBtn"><?= (int)($p['qty'] ?? 0) <= 0 ? 'Notify me' : (!empty($__sub) ? 'Start my Smartship' : 'Add to bag') ?></button></div>
+<?php /* the bar comes up once the buy box has scrolled above the screen (it used to open at once, before the box was ever
+   seen, over the gallery), read from the box's place on every scroll frame so a jump past it is never missed, and its
+   button says what the main button says (Smartship or Add to bag) */ ?>
+<script>(function(){var bar=document.getElementById('pdSticky'),box=document.getElementById('buyForm'),btn=document.getElementById('pdStickyBtn');if(!bar||!box)return;if(btn)btn.addEventListener('click',function(){var n=document.getElementById('notifyEmail')||document.getElementById('notifyBox');if(n){n.scrollIntoView({block:'center'});if(n.focus)n.focus();return;}var b=box.querySelector('button[type=submit],#addBtn');if(b)b.click();else box.submit();});
+var add=document.getElementById('addBtn'),sb=document.getElementById('sbAdd');function label(){if(!add)return;var t=add.textContent;if(btn&&t)btn.textContent=t;if(sb&&t)sb.textContent=t;}box.addEventListener('change',label);label();
+var tk=false;function upd(){tk=false;var on=box.getBoundingClientRect().bottom<0;if(on===bar.classList.contains('is-on'))return;bar.classList.toggle('is-on',on);bar.setAttribute('aria-hidden',on?'false':'true');}window.addEventListener('scroll',function(){if(!tk){tk=true;requestAnimationFrame(upd);}},{passive:true});window.addEventListener('resize',upd);upd();})();</script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

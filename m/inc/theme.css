@@ -389,7 +389,7 @@ footer{color:#c8bca8}.footer-tag{color:#b4aa94}footer ul a:hover{color:var(--gol
 .pcard:hover .pic.cover img{transform:scale(1.06)}
 
 /* full-bleed product-line hero */
-.line-hero{position:relative;background:linear-gradient(150deg,var(--la),var(--lad));color:#fff8f0;overflow:hidden}
+.line-hero{position:relative;background:linear-gradient(150deg,var(--la,var(--forest)),var(--lad,var(--forest-d)));color:#fff8f0;overflow:hidden}
 .line-hero::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 82% 8%,rgba(255,255,255,.16),transparent 60%);pointer-events:none}
 .line-hero-in{position:relative;z-index:1;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;padding:78px 0 72px}
 .line-hero .eyebrow{color:rgba(255,248,240,.85)}
@@ -609,7 +609,7 @@ footer{color:#c8bca8}.footer-tag{color:#b4aa94}footer ul a:hover{color:var(--gol
 .qopts-grid{grid-template-columns:repeat(2,1fr)}
 .qopts-3{grid-template-columns:repeat(3,1fr)}
 .qopt{display:flex;flex-direction:column;align-items:center;gap:.4rem;text-align:center;background:var(--paper);border:1.5px solid var(--line);border-radius:16px;padding:22px 16px;cursor:pointer;font-family:inherit;color:var(--ink);transition:transform .18s,border-color .18s,box-shadow .18s,background .18s}
-.qopt:hover{transform:translateY(-3px);border-color:var(--clay);box-shadow:0 22px 44px -30px rgba(184,134,43,.5)}
+@media(hover:hover){.qopt:hover{transform:translateY(-3px);border-color:var(--clay);box-shadow:0 22px 44px -30px rgba(184,134,43,.5)}}
 .qopt.sel{border-color:var(--forest);background:var(--t-sage);box-shadow:0 0 0 3px rgba(184,134,43,.14)}
 .qopt-ic{font-size:1.7rem;line-height:1}
 .qopt-t{font-family:var(--font);font-weight:600;font-size:1.05rem}
@@ -636,14 +636,14 @@ footer{color:#c8bca8}.footer-tag{color:#b4aa94}footer ul a:hover{color:var(--gol
 .qr-code{display:inline-block;margin-top:1rem;background:var(--t-gold);border:1px solid var(--line);border-radius:999px;padding:.5rem 1.1rem;font-size:.85rem;color:var(--ink)}.qr-code b{color:var(--forest);letter-spacing:.12em}
 .qr-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:22px;margin-top:8px}
 .qr-card{position:relative;background:var(--paper);border:1.5px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;transition:transform .25s,box-shadow .25s,border-color .25s}
-.qr-card:hover{transform:translateY(-5px);box-shadow:0 34px 70px -42px rgba(29,42,35,.5);border-color:#d8ccb5}
+@media(hover:hover){.qr-card:hover{transform:translateY(-5px);box-shadow:0 34px 70px -42px rgba(29,42,35,.5);border-color:#d8ccb5}}
 .qr-primary{border-color:var(--forest)}
-.qr-flag{position:absolute;top:14px;left:14px;z-index:2;background:var(--forest);color:#fff;font-family:var(--font);font-weight:600;font-size:.8rem;padding:.32rem .7rem;border-radius:999px}
+.qr-flag{position:static;order:1;align-self:flex-start;margin:16px 20px 0;background:var(--forest);color:#fff;font-family:var(--font);font-weight:600;font-size:.8rem;padding:.32rem .7rem;border-radius:999px}
 .qr-flag-alt{background:var(--clay)}
 .qr-pic{aspect-ratio:4/3;display:block;overflow:hidden;background:#ece2cf}
-.qr-pic img{width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
-.qr-card:hover .qr-pic img{transform:scale(1.05)}
-.qr-body{padding:20px 20px 22px;display:flex;flex-direction:column;gap:.5rem;flex:1}
+.qr-pic img{width:100%;height:100%;object-fit:contain;padding:8px 0;mix-blend-mode:multiply;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+@media(hover:hover){.qr-card:hover .qr-pic img{transform:scale(1.05)}}
+.qr-body{order:2;padding:10px 20px 22px;display:flex;flex-direction:column;gap:.5rem;flex:1}
 .qr-body h3{font-family:var(--font);font-weight:600;font-size:1.18rem;color:var(--ink);line-height:1.2}
 .qr-price{font-family:var(--font);font-weight:600;font-size:1.25rem;color:var(--ink);font-variant-numeric:tabular-nums}
 .qr-why{font-size:.88rem;color:var(--muted);line-height:1.55;flex:1}.qr-why b{color:var(--forest)}
@@ -834,7 +834,7 @@ footer .footer-fda p{margin:0 0 6px}footer .footer-fda p:last-child{margin:0}foo
   .chat-fab{bottom:74px;right:12px;padding:10px 14px}.chat-fab span{display:none}.chat-panel{bottom:126px;right:12px}
   .totop{bottom:74px;left:12px}
   #cookieBar{bottom:62px !important}
-  .mk-suggest{display:none}
+  .mk-suggest:not(.is-rows){display:none}
 }
 /* as seen in */
 .band-press .press-logos{display:flex;flex-wrap:wrap;gap:22px 44px;justify-content:center;align-items:center;margin-top:14px}

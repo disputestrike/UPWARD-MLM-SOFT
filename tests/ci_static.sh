@@ -20,9 +20,12 @@ php tests/session_password_test.php
 php tests/payout_file_test.php
 php tests/label_claims_test.php
 php tests/image_layout_test.php
+php tests/image_ladders_test.php
 php tests/back_in_stock_test.php
 php tests/research_test.php
 php tests/undiminished_posts_test.php
+php tests/mobile_product_test.php
+php tests/mobile_shop_flow_test.php
 php tests/email_copy_test.php
 php tests/email_campaign_drafts_test.php
 

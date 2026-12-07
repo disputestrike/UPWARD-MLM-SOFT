@@ -25,7 +25,7 @@ $matches = static function (string $haystack) use ($words): bool {
   foreach ($words as $word) if (mb_strpos($haystack, $word) === false) return false;
   return true;
 };
-$searchable = static fn($p) => implode(' ', [(string)$p['product_name'], $GLOBALS['GOAL_LABELS'][product_goal($p)] ?? '', (string)($p['category'] ?? ''), product_summary($p)]);
+$searchable = static fn($p) => product_search_text($p);   /* name, goal, category, summary and the label's ingredients (inc/lib.php), as the suggestions under the search box */
 $inFormat = static fn($p) => $format === '' || ($format === 'packs') === $isPack($p);
 $inSearch = static fn($p) => !$words || $matches($searchable($p));
 $goalCounts = array_fill_keys(array_keys($GOAL_LABELS), 0); $allCount = 0;
@@ -41,7 +41,13 @@ $previewItems = $format === 'packs' ? [] : array_values(array_filter(product_lin
   return !isset($liveSkus[$entry['sku']]) && ($goal === '' || $entry['goal'] === $goal) && (!$words || $matches($entry['name'].' '.($GOAL_LABELS[$entry['goal']] ?? '')));
 }));
 /* "Men's Vitality, 1 result" beside a quiz card is a dead end: with one bottle for the goal, go to the bottle */
-if ($goal !== '' && $q === '' && $format === '' && count($items) === 1 && storefront_enabled()) { header('Location: /m/product.php?id='.(int)$items[0]['product_id'], true, 302); exit; }
+/* An email's or an ad's tracking tags (utm_*, gclid, fbclid, ttclid) go along to the bottle, so the analytics on the product
+   page still see where the visit came from (mobile build, 2026-12-07: the redirect dropped them; the first-touch record
+   the server keeps was already taken on this request). Plain string values only. */
+if ($goal !== '' && $q === '' && $format === '' && count($items) === 1 && storefront_enabled()) {
+  $__tags = array_filter(array_intersect_key($_GET, array_flip(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'fbclid', 'ttclid'])), static fn($v) => is_string($v) && $v !== '');
+  header('Location: /m/product.php?id='.(int)$items[0]['product_id'].($__tags ? '&'.http_build_query($__tags) : ''), true, 302); exit;
+}
 $heading = $q !== '' ? 'Results for "'.$q.'"' : ($goal !== '' ? $GOAL_LABELS[$goal] : ($format === 'packs' ? 'Packs' : 'All products'));
 $resultCount = count($items) + count($previewItems);
 $link = static function (array $set) use ($goal, $format, $q): string {
@@ -57,9 +63,10 @@ require_once __DIR__.'/inc/header.php';
     <div class="mk-shop-grid">
       <div class="mk-filterbar" aria-label="Filter products">
         <div class="mk-goalrow">
-          <a class="mk-gchip<?= $goal===''?' on':'' ?>" href="<?= esc($link(['goal' => ''])) ?>">All products <span><?= (int)$allCount ?></span></a>
+          <?php /* no count on the chips: every goal has one bottle, so each said "1" (mobile build, 2026-12-07); the heading says how many results */ ?>
+          <a class="mk-gchip<?= $goal===''?' on':'' ?>" href="<?= esc($link(['goal' => ''])) ?>">All products</a>
           <?php foreach ($GOAL_LABELS as $key => $label): if ((int)$goalCounts[$key] === 0 && $goal !== $key) continue; ?>
-          <a class="mk-gchip<?= $goal===$key?' on':'' ?>" href="<?= esc($link(['goal' => $key])) ?>"><?= esc($label) ?> <span><?= (int)$goalCounts[$key] ?></span></a>
+          <a class="mk-gchip<?= $goal===$key?' on':'' ?>" href="<?= esc($link(['goal' => $key])) ?>"><?= esc($label) ?></a>
           <?php endforeach; ?>
         </div>
         <div class="mk-chips">
@@ -79,7 +86,7 @@ require_once __DIR__.'/inc/header.php';
         <?php @include_once __DIR__.'/inc/offers.php'; if (storefront_enabled() && !pricing_partner_person() && function_exists('routine_line') && routine_line() !== ''): ?><p class="cart-save"><?= esc(routine_line()) ?></p><?php endif; ?>
         <?php if ($items || $previewItems): ?>
         <div class="mk-grid">
-          <?php foreach ($items as $product) pcard($product); ?>
+          <?php $PCARD_LCP = true;   /* the first card is the page's main picture on a computer: loaded first */ foreach ($items as $product) pcard($product, ['sizes' => '(min-width: 1100px) 200px, 25vw']);   /* the bottle is drawn about a quarter of the screen wide: two cards a row on a phone, three on a computer */ ?>
           <?php if (storefront_enabled() && $items): ?><a class="pcard pcard-quiz" href="/m/quiz.php"><span class="pcard-quiz-in"><span class="eyebrow">Not sure which?</span><b>Sixty seconds, one answer.</b><span>Tell us what is bothering you and the quiz names the bottle built for it, with the printed dose.</span><em>Take the quiz &rarr;</em></span></a><?php endif; ?>
           <?php foreach ($previewItems as $item): ?>
           <div class="pcard is-soon">

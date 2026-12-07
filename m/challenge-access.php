@@ -1,7 +1,7 @@
 <?php
 $PTITLE='Free Challenge Pass';
 $ACTIVE='challenges';
-$EXTRA_CSS='/m/inc/challenge.css?v=1';
+$EXTRA_CSS='/m/inc/challenge.css?v='.(int)@filemtime(__DIR__.'/inc/challenge.css');
 require_once __DIR__.'/inc/challenges.php';
 @include_once __DIR__.'/inc/mailer.php';
 if(!challenges_enabled()){http_response_code(503);header('Retry-After: 3600');echo 'Challenge access is not open yet.';exit;}

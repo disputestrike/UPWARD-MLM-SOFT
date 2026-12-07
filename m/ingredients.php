@@ -45,9 +45,14 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
     $k = $e['key']; $skus = array_values(array_filter($skuOrder, static fn($s) => isset($amounts[$k][$s])));
     $letter = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $e['name']), 0, 1));
     $h = '<article class="ic-card'.(!empty($e['buzz']) ? ' is-buzz' : '').'" data-cat="'.esc($catOf[$k] ?? 'greens').'" data-skus="'.esc(implode(' ', $skus)).'" data-letter="'.esc($letter).'" id="ing-'.esc($k).'">';
-    $h .= ingredient_card_picture_html($k, $e['name']);
+    $h .= ingredient_card_picture_html($k, $e['name'], 'ic-photo', true);
     if (!empty($e['buzz'])) $h .= '<div class="ic-top"><span class="ic-tag">Popular</span></div>';
     $h .= '<h3>'.esc($e['name']).'</h3>';
+    /* On a phone each ingredient is one row (picture, name, the amount in each bottle) that opens on a tap to what it
+       does and the rest (upward.css section 36, the script below); the button is not drawn on a computer, and the fold
+       is display:contents there, so the card is as it was. Without the script every row stays open. */
+    $h .= '<button type="button" class="ic-open" aria-expanded="false" aria-controls="ingf-'.esc($k).'" aria-label="'.esc($e['name']).'"></button>';
+    $h .= '<div class="ic-fold" id="ingf-'.esc($k).'">';
     if (isset($printed[$k]) && strcasecmp($printed[$k], $e['name']) !== 0) $h .= '<p class="ic-form">'.esc($printed[$k]).'</p>';
     $h .= '<p class="ic-why">'.esc($e['why']).'</p>';
     $h .= '<dl class="ic-amt">';
@@ -57,7 +62,7 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
     $la = learn_for_ingredient($k);
     if ($la) $h .= '<a class="ic-learn" href="'.esc(learn_url($la['slug'])).'">Read the full story <span aria-hidden="true">&rsaquo;</span></a>';
     $h .= '<details class="ic-more"><summary>About '.esc($e['name']).'</summary><p>'.esc($e['what']).'</p>'.(!empty($e['ref']) ? '<p class="ig-ref">Read more: <a href="'.esc($e['ref'][1]).'" rel="noopener nofollow" target="_blank">'.esc($e['ref'][0]).'</a></p>' : '').'</details>';
-    return $h.'</article>';
+    return $h.'</div></article>';
 };
 ?>
 <section class="ic-hero<?= people_photo('ingredients-hero') !== '' ? ' has-photo' : '' ?>"<?= people_photo('ingredients-hero') !== '' ? ' style="--ic-photo:url(\''.esc(people_photo('ingredients-hero')).'\')"' : '' ?>>
@@ -128,7 +133,11 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
   var f={sku:'',cat:'',letter:''};var cards=[].slice.call(document.querySelectorAll('.ic-card'));var count=document.getElementById('icCount');var none=document.getElementById('icNone');
   function apply(){var n=0;cards.forEach(function(c){var ok=true;if(f.sku&&(' '+c.getAttribute('data-skus')+' ').indexOf(' '+f.sku+' ')<0)ok=false;if(f.cat==='buzz'){if(!c.classList.contains('is-buzz'))ok=false;}else if(f.cat&&c.getAttribute('data-cat')!==f.cat)ok=false;if(f.letter&&c.getAttribute('data-letter')!==f.letter)ok=false;c.hidden=!ok;if(ok)n++;});count.textContent=n+' of '+cards.length+' ingredients';none.hidden=n>0;}
   document.getElementById('icFilters').addEventListener('click',function(e){var b=e.target.closest('[data-f]');if(!b)return;var k=b.getAttribute('data-f');f[k]=b.getAttribute('data-v')||'';[].forEach.call(b.parentNode.querySelectorAll('[data-f]'),function(x){x.classList.toggle('on',x===b);});apply();});
-  var h=location.hash.replace('#','');if(h){var el=document.getElementById(h);if(el){el.classList.add('is-hit');setTimeout(function(){el.scrollIntoView({block:'center'});},50);}}
+  /* a row per ingredient on a phone: its button opens the rest (upward.css section 36) */
+  var grid=document.getElementById('icGrid');grid.classList.add('is-fold');
+  function openCard(c,on){c.classList.toggle('is-open',on);var b=c.querySelector('.ic-open');if(b)b.setAttribute('aria-expanded',on?'true':'false');}
+  grid.addEventListener('click',function(e){var b=e.target.closest('.ic-open');if(!b)return;var c=b.closest('.ic-card');openCard(c,!c.classList.contains('is-open'));});
+  var h=location.hash.replace('#','');if(h){var el=document.getElementById(h);if(el){el.classList.add('is-hit');if(el.classList.contains('ic-card'))openCard(el,true);setTimeout(function(){el.scrollIntoView({block:'center'});},50);}}
   apply();
 })();
 </script>

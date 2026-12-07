@@ -26,13 +26,26 @@ $blog_bottle = static function (string $sku): ?array {
     foreach (products(" where product_name<>'' and status<>'0' and price>0 ") as $row) if (facts_sku($row) === $sku && (!function_exists('catalog_product_row_available') || catalog_product_row_available($row))) return $row;
     return null;
 };
-$blog_card = static function (array $p, bool $big = false) use ($blog_image, $cats): string {
+/* A post with no picture and no bottle shows the line itself (the six bottles on the table, the home hero's phone
+   picture) instead of an empty sand box with its category (mobile build, 2026-12-07). */
+$__lineFile = __DIR__.'/assets/products/hero-group-phone.webp';
+$blog_line = is_file($__lineFile) ? '/m/assets/products/hero-group-phone.webp?v='.(int)@filemtime($__lineFile) : '';
+/* One card picture: the sized WebP copies when the picture has them (m/inc/images.php), else the file as it is. */
+$blog_pic = static function (string $img, string $sizes, bool $line): string {
+    if ($line) return '<img class="is-line" src="'.esc($img).'" alt="" loading="lazy" decoding="async" width="1340" height="750">';
+    if (function_exists('img_html')) return img_html($img, ['alt' => '', 'sizes' => $sizes, 'width' => 800, 'height' => 500]);
+    return '<img src="'.esc($img).'" alt="" loading="lazy" width="800" height="500">';
+};
+$blog_card = static function (array $p, bool $big = false) use ($blog_image, $cats, $blog_line, $blog_pic): string {
     $img = $blog_image($p, $big ? 'life' : ((($__bi = ($__bi ?? -1) + 1) % 2 === 0) ? 'bottle' : 'pack'));
+    $line = $img === '' && $blog_line !== '';
+    if ($line) $img = $blog_line;
     $cat = (string)($p['category'] ?? ''); $catLabel = $cats[$cat] ?? '';
     $url = '/m/blog.php?post='.rawurlencode((string)$p['slug']);
     $meta = content_display_date($p['published_at']).((int)($p['read_minutes'] ?? 0) > 0 ? ' &middot; '.(int)$p['read_minutes'].' min read' : '');
+    $sizes = $big ? '(min-width: 981px) 52vw, calc(100vw - 32px)' : '(min-width: 981px) 380px, (min-width: 561px) 46vw, calc(100vw - 32px)';
     return '<a class="blog-card'.($big ? ' is-big' : '').'" href="'.esc($url).'">'
-        .'<span class="blog-pic'.($img === '' ? ' is-empty' : '').'">'.($img !== '' ? '<img src="'.esc($img).'" alt="" loading="lazy" width="800" height="500">' : '<b>'.esc($catLabel !== '' ? $catLabel : 'Upward').'</b>').'</span>'
+        .'<span class="blog-pic'.($img === '' ? ' is-empty' : '').($line ? ' is-line' : '').'">'.($img !== '' ? $blog_pic($img, $sizes, $line) : '<b>'.esc($catLabel !== '' ? $catLabel : 'Upward').'</b>').'</span>'
         .'<span class="blog-body">'.($catLabel !== '' ? '<span class="blog-cat">'.esc($catLabel).'</span>' : '')
         .'<h3>'.esc((string)$p['title']).'</h3>'.(trim((string)$p['summary']) !== '' ? '<p>'.esc((string)$p['summary']).'</p>' : '')
         .'<span class="blog-meta">'.$meta.'</span></span></a>';
@@ -62,7 +75,7 @@ if ($post) {
   <h1><?= esc((string)$post['title']) ?></h1>
   <?php if (trim((string)$post['summary']) !== ''): ?><p class="pagehead-lead"><?= esc((string)$post['summary']) ?></p><?php endif; ?>
   <p class="learn-meta">By <?= esc($author) ?> &middot; <time datetime="<?= esc(substr((string)$post['published_at'], 0, 10)) ?>"><?= esc(content_display_date($post['published_at'])) ?></time><?= (int)($post['read_minutes'] ?? 0) > 0 ? ' &middot; '.(int)$post['read_minutes'].' min read' : '' ?><?= !empty($post['updated_at']) && substr((string)$post['updated_at'], 0, 10) > substr((string)$post['published_at'], 0, 10) ? ' &middot; Updated '.esc(content_display_date($post['updated_at'])) : '' ?></p>
-</div><?php if ($hero !== ''): ?><div class="post-hero"><img src="<?= esc($hero) ?>" alt="" width="800" height="600" loading="eager"></div><?php endif; ?></div></div>
+</div><?php $__heroLine = $hero === '' && $blog_line !== ''; $__heroImg = $__heroLine ? $blog_line : $hero; if ($__heroImg !== ''): /* the post's picture loads first, as the sized WebP copies when it has them (m/inc/images.php) */ ?><div class="post-hero"><?php if ($__heroLine): ?><img class="is-line" src="<?= esc($__heroImg) ?>" alt="" width="1340" height="750" loading="eager"><?php else: ?><?= img_html($__heroImg, ['alt' => '', 'priority' => true, 'sizes' => '(min-width: 981px) 460px, calc(100vw - 32px)', 'width' => 800, 'height' => 600]) ?><?php endif; ?></div><?php endif; ?></div></div>
 
 <section class="post-sec"><div class="wrap post-cols">
   <article class="legal-body post-body"><?= function_exists('learn_autolink') ? learn_autolink((string)$post['body_html']) : $post['body_html'] /* sanitised on save; products, ingredient guides and the quiz are linked on the way out */ ?>
@@ -130,7 +143,7 @@ require_once __DIR__.'/inc/header.php';
   <nav class="blog-cats" aria-label="Categories">
     <a href="/m/blog.php" class="<?= $category === '' ? 'on' : '' ?>">All posts</a>
     <?php foreach ($cats as $key => $label): if (empty($counts[$key])) continue; ?><a href="/m/blog.php?category=<?= esc($key) ?>" class="<?= $category === $key ? 'on' : '' ?>"><?= esc($label) ?> <span><?= (int)$counts[$key] ?></span></a><?php endforeach; ?>
-  </nav>
+  </nav><script>/* on a phone this row scrolls sideways (upward.css section 36): bring the chosen one into view */(function(){var r=document.currentScript.previousElementSibling,a=r&&r.querySelector('a.on');if(a&&r.scrollWidth>r.clientWidth+2)r.scrollLeft=a.getBoundingClientRect().left-r.getBoundingClientRect().left+r.scrollLeft-(r.clientWidth-a.offsetWidth)/2;})();</script>
 
   <?php if ($slug !== ''): ?><div class="contact-alert" style="border-radius:12px;padding:.9rem 1rem;margin:0 0 1.4rem;background:#fbecea;color:#7c2a1e">That post is not published. Here is the latest.</div><?php endif; ?>
   <?php if (!$posts && !$featured): ?>

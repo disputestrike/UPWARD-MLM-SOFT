@@ -43,14 +43,14 @@ $smartshipSwitch = static function (array $it, array $p) use ($smartshipCan): bo
       <?php elseif ($freeShip): ?><div class="ship-bar">You've unlocked <b>free shipping</b><div class="track"><div class="fill" style="width:100%"></div></div></div><?php endif; ?>
       <?php foreach ($items as $it){ $p=$products[(int)$it['product_id']]; $img=pphoto($p); /* the same picture as the shop and the product page */ ?>
       <div class="citem">
-        <a class="ci" href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><?= $img ? '<img src="'.esc($img).'" alt="">' : pbottle($p['product_name'], ptint($p['product_id'])) ?></a>
+        <a class="ci" href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><?= $img ? img_html($img, ['kind' => 'tight', 'sizes' => '(max-width: 560px) 46px, 42px', 'width' => 80, 'height' => 80]) : pbottle($p['product_name'], ptint($p['product_id'])) ?></a>
         <div><a href="/m/product.php?id=<?= (int)$p['product_id'] ?>"><div class="nm"><?= esc($p['product_name']) ?></div></a><div style="color:var(--gray);font-size:.82rem"><?= $m($it['price']) ?> each<?= !empty($it['is_pack']) ? ' &middot; Pack' : (!empty($it['is_bundle']) ? ' &middot; Bundle' : '') ?></div><?= bag_qty_control($it, (string)$p['product_name']) ?><?= function_exists('bag_stock_note') ? bag_stock_note($p, (int)$it['qty']) : '' ?><?php if($it['sub']): ?><div style="margin-top:.3rem"><span class="subtag">↻ Smartship<?= $smartshipPercent > 0 ? ' · save '.esc(number_format($smartshipPercent, 0)).'%' : '' ?></span> <a class="textlink" style="font-size:.82rem" href="/m/add.php?subset=<?= (int)$p['product_id'] ?>&amp;sub=0&amp;t=<?= esc(csrf_token()) ?>">Switch to one-time</a></div><?php elseif ($smartshipSwitch($it, $p)): ?><div style="margin-top:.3rem"><a class="textlink" style="font-size:.82rem" href="/m/add.php?subset=<?= (int)$p['product_id'] ?>&amp;sub=1&amp;t=<?= esc(csrf_token()) ?>">Subscribe &amp; save <?= esc(number_format($smartshipPercent, 0)) ?>%</a></div><?php endif; ?></div>
         <div class="pr"><?= $m($it['line']) ?></div>
         <a href="/m/add.php?remove=<?= (int)$p['product_id'] ?>&amp;t=<?= esc(csrf_token()) ?>" title="Remove" aria-label="Remove <?= esc($p['product_name']) ?>" class="citem-rm" style="color:var(--gray);font-weight:700;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px">✕</a>
       </div>
       <?php } ?>
     </div>
-    <div><?= render_cart_upsell(array_keys($cart)) ?><div class="csum">
+    <div class="cart-side"><?= render_cart_upsell(array_keys($cart)) ?><div class="csum">
       <h3 style="font-family:var(--font);font-weight:600;font-size:1.3rem;margin-bottom:1rem">Summary</h3>
       <?php $sessCode = $_SESSION['mcode'] ?? '';
       $codeApplied = promotions_enabled() && $sessCode !== '' && function_exists('promo_lookup') && promo_lookup($sessCode);

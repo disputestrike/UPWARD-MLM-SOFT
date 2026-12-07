@@ -9,10 +9,11 @@ $__footerLinks = content_footer_links();
 /* outside a Brand Partner program country the footer carries no MLM links, whatever Site settings list */
 if (function_exists('mlm_shown') && !mlm_shown()) $__footerLinks = array_values(array_filter($__footerLinks, static fn(array $l): bool => !preg_match('~/m/(income-disclosure|brand-partners|business-login|refer|partner-apply)\.php|doc=partner-(disclosure|agreement)~', (string)$l['url'])));
 $__newsCount = function_exists('content_news_published_count') ? content_news_published_count() : null;
+$__co = !empty($CHECKOUT_MODE);   /* checkout mode (m/inc/header.php): the disclaimers and the policy links stay; the sign-up box, the link columns, the chat, the bottom bar and the popup do not */
 ?>
 <footer>
   <div class="wrap">
-    <?php if (storefront_enabled()): ?>
+    <?php if (storefront_enabled() && !$__co): ?>
     <form class="fsignup" id="footLead" novalidate>
       <?php @include_once __DIR__.'/offers.php'; $__wo = function_exists('welcome_offer') ? welcome_offer() : null; ?>
       <div><b><?= $__wo ? 'Get '.esc(welcome_offer_line($__wo)).'.' : 'Routine tips, in your inbox.' ?></b><span><?= $__wo ? 'Drop your email, we send the code straight away. Then the occasional note on what is in the bottles, and nothing else.' : 'The occasional note on what is in the bottles, and nothing else.' ?></span></div>
@@ -24,6 +25,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
       </div>
     </form>
     <?php endif; ?>
+    <?php if (!$__co): ?>
     <div class="fg fg7">
       <div>
         <div class="logo" style="margin-bottom:.6rem"><svg class="sunburst" viewBox="0 0 40 40" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="20" y1="3.5" x2="20" y2="9"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(45 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(90 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(135 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(180 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(225 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(270 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(315 20 20)"/></g><circle cx="20" cy="20" r="5.6" fill="currentColor"/></svg><span class="wordmark" style="color:var(--ink);letter-spacing:0;text-transform:none;font-size:1.4rem">Upward</span></div>
@@ -84,6 +86,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
     </div>
     <div class="footer-giant" aria-hidden="true">UPWARD</div>
     <?= content_social_links_html() ?>
+    <?php endif; /* checkout mode */ ?>
     <div class="footer-fda">
       <p>&dagger;These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</p>
       <p>Weight-loss statements apply to use as part of a diet and exercise program.</p>
@@ -92,9 +95,18 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
     <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved.</span><span><a href="/m/legal.php?doc=returns" style="color:inherit">Refund policy</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping policy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms of service</a> · <a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy policy</a> · <a href="/m/legal.php?doc=prop65" style="color:inherit">Prop 65</a> · <a href="/m/contact.php" style="color:inherit">Contact</a> · <?php if (function_exists('geoip_loaded') && geoip_loaded()): ?><a href="https://db-ip.com" rel="noopener nofollow" style="color:inherit">IP geolocation by DB-IP</a> · <?php endif; ?><button type="button" class="linklike" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();">Cookie preferences</button></span></div>
   </div>
 </footer>
+<?php if (($ACTIVE ?? '') !== 'home'): /* On a phone the link columns fold into one line each, closed, as Seed's and IM8's footers do
+   (mobile build, 2026-12-07: they ran to about 1,500 px on every page). The links stay in the page; a tap on a heading
+   opens its column. Built here from the same markup, so a computer, and a browser without scripts, show every column
+   open as before. The home page keeps its footer as it is (an owner decision). Styles: upward.css section 34. */ ?>
+<script>(function(){var fg=document.querySelector('footer .fg');if(!fg||!window.matchMedia)return;var mq=matchMedia('(max-width:600px)'),made=false;
+function make(){if(made)return;made=true;[].forEach.call(fg.children,function(col,i){var h=col.querySelector(':scope>h4'),ul=col.querySelector(':scope>ul');if(!h||!ul)return;ul.id='fgList'+i;var b=document.createElement('button');b.type='button';b.className='fg-tog';b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls',ul.id);while(h.firstChild)b.appendChild(h.firstChild);h.appendChild(b);col.classList.add('fg-col');b.addEventListener('click',function(){var o=col.classList.toggle('is-open');b.setAttribute('aria-expanded',o?'true':'false');});});}
+function set(){if(mq.matches){make();fg.classList.add('fg-acc');}else fg.classList.remove('fg-acc');}set();if(mq.addEventListener)mq.addEventListener('change',set);})();</script>
+<?php endif; ?>
 <style>footer .footer-company{font-size:.84rem;margin-top:1rem;line-height:1.5}@media(min-width:981px){footer .fg.fg5{grid-template-columns:1.3fr 1fr 1fr 1fr 1fr}footer .fg.fg7{grid-template-columns:1.2fr repeat(6,1fr)}}@media(max-width:980px){footer .fg.fg7{grid-template-columns:1fr 1fr}}</style>
 
 <?php if (storefront_enabled()): $__waNum = preg_replace('/[^0-9]/', '', company_setting('whatsapp')); $__bagCount = array_sum(array_map('intval', $_SESSION['mcart'] ?? [])); ?>
+<?php if (!$__co): ?>
 <!-- the chat widget: quick answers, a message to support, WhatsApp when a number is set -->
 <button type="button" class="chat-fab" id="chatFab" aria-controls="chatPanel" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Chat</span></button>
 <div class="chat-panel" id="chatPanel" hidden role="dialog" aria-label="Chat with Upward">
@@ -113,6 +125,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
     <p class="chat-msg" id="chatMsg" role="status" aria-live="polite"></p>
   </form>
 </div>
+<?php endif; /* checkout mode */ ?>
 <!-- the bag drawer: opens on Add to bag, filled by /m/add.php?ajax=1 -->
 <style>/* the drawer sits above the bottom menu bar (115), the chat button (120), the product page's sticky bar and the cookie notice (300), so nothing covers its total or its Checkout button (go-live audit 2026-11-12, #72) */
 .bag-drawer:not(#_){z-index:400}
@@ -134,6 +147,7 @@ var f=document.getElementById('buyForm');if(f)f.addEventListener('submit',functi
 d.addEventListener('click',function(e){if(e.target.id==='bagX'||e.target.id==='bagBack')close();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)close();});
 })();</script>
+<?php if (!$__co): ?>
 <nav class="mk-bottomnav" aria-label="Quick navigation">
   <a href="/m/index.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg><span>Home</span></a>
   <a href="/m/shop.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Shop</span></a>
@@ -142,6 +156,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
   <a href="<?= $cu ? '/m/account.php' : '/m/login.php' ?>"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Account</span></a>
 </nav>
 <button type="button" class="totop" id="toTop" aria-label="Back to top" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+<?php endif; /* checkout mode */ ?>
 <?php endif; ?>
 
 <?php if (concierge_enabled()): ?><a class="fab" href="/m/index.php#concierge">✦ Ask Upward</a><?php endif; ?>
@@ -160,6 +175,9 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
   if(cf&&cp){
     var ct=function(o){ cp.hidden=!o; cf.setAttribute('aria-expanded',o?'true':'false'); if(o){ var f=cp.querySelector('input[name=name]'); if(f) setTimeout(function(){ f.focus(); },60); } };
     cf.addEventListener('click',function(){ ct(cp.hidden); }); if(cx) cx.addEventListener('click',function(){ ct(false); });
+    /* "Chat with us" in the menu and "Ask us" under a product's questions open the same panel (on a phone the floating
+       button is off every page but home) */
+    document.addEventListener('click',function(e){ var j=e.target.closest&&e.target.closest('.js-chat'); if(!j) return; e.preventDefault(); if(window.upwMenuClose) window.upwMenuClose(); else { var up=document.getElementById('uhPanel'),um=document.getElementById('uhMenu'); if(up&&!up.hidden){ up.hidden=true; if(um) um.setAttribute('aria-expanded','false'); } } ct(true); });
     var frm=document.getElementById('chatForm');
     if(frm) frm.addEventListener('submit',function(e){ e.preventDefault(); var m=document.getElementById('chatMsg'); m.textContent='Sending…'; m.className='chat-msg';
       fetch('/m/chat.php',{method:'POST',body:new URLSearchParams(new FormData(frm))}).then(function(r){ return r.json(); })
@@ -171,7 +189,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
   if(tt){ window.addEventListener('scroll',function(){ tt.hidden=window.scrollY<700; },{passive:true}); tt.addEventListener('click',function(){ window.scrollTo({top:0,behavior:'smooth'}); }); }
   /* search suggestions */
   var sq=document.getElementById('mkq'),sg=document.getElementById('mkSuggest');
-  if(sq&&sg){ sq.addEventListener('focus',function(){ sg.hidden=false; }); document.addEventListener('click',function(e){ if(!(e.target.closest&&e.target.closest('.mk-search'))) sg.hidden=true; }); sq.addEventListener('keydown',function(e){ if(e.key==='Escape') sg.hidden=true; }); }
+  if(sq&&sg){ sq.addEventListener('focus',function(){ sg.hidden=false; }); document.addEventListener('click',function(e){ if(!(e.target.closest&&e.target.closest('.mk-search,#uhSearchBtn'))) sg.hidden=true; });   /* the tap on the search icon that opens the box is not a tap outside it (it closed the suggestions as they opened) */ sq.addEventListener('keydown',function(e){ if(e.key==='Escape') sg.hidden=true; }); }
 
   /* Share buttons: the phone's share sheet where the browser has one, and Copy link everywhere. */
   document.querySelectorAll('.share-native').forEach(function(b){ if(navigator.share) b.hidden=false; });
@@ -193,11 +211,16 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
 })();
 </script>
 
-<?php if (storefront_enabled() && checkout_enabled() && promotions_enabled()): ?>
+<?php if (storefront_enabled() && checkout_enabled() && promotions_enabled() && !$__co): ?>
 <!-- Email-capture popup: shown only when commerce and promotions are approved. -->
+<?php /* the box opens with the line photo cropped to a band round the six bottles (mobile build, 2026-12-07); the home
+   page's box stays text only until the owner decides (an owner decision) */
+$__bandFile = __DIR__.'/../assets/products/hero-group.webp';
+$__band = (($ACTIVE ?? '') !== 'home' && is_file($__bandFile)) ? img_html('/m/assets/products/hero-group.webp?v='.(int)@filemtime($__bandFile), ['kind' => 'band', 'alt' => '', 'sizes' => '(max-width: 520px) calc(100vw - 40px), 460px', 'width' => 1380, 'height' => 755]) : ''; ?>
 <div class="modal" id="leadModal" hidden>
-  <div class="modal-card">
+  <div class="modal-card<?= $__band !== '' ? ' has-band' : '' ?>">
     <button class="modal-x" id="leadX" type="button" aria-label="Close">&times;</button>
+    <?php if ($__band !== ''): ?><div class="modal-band"><?= $__band ?></div><?php endif; ?>
     <?php $__wo2 = function_exists('welcome_offer') ? welcome_offer() : null; ?>
     <div class="modal-eyebrow"><?= $__wo2 ? 'Before you go' : 'Stay close' ?></div>
     <h3 class="modal-h"><?= $__wo2 ? 'Get '.esc(welcome_offer_line($__wo2)).'.' : 'Routine tips, in your inbox.' ?></h3>
@@ -214,13 +237,15 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
   /* email capture popup — timed + exit-intent, once per ~7 days */
   var m=document.getElementById('leadModal');
   /* the offer pill at the top of every page (and any .js-join link) opens this box: un-hide it AND add the class that makes it visible (go-live audit 2026-11-12, #20) */
-  if(m){ document.addEventListener('click',function(e){ var j=e.target.closest&&e.target.closest('#joinPill,.js-join'); if(!j) return; e.preventDefault(); m.hidden=false; requestAnimationFrame(function(){ m.classList.add('in'); }); var i=document.getElementById('leadEmail'); if(i) setTimeout(function(){ i.focus(); },80); }); }
+  /* while the box is open the page behind it stays put (it scrolled under the box) */
+  function lockPage(on){ document.documentElement.classList.toggle('modal-lock',on); }
+  if(m){ document.addEventListener('click',function(e){ var j=e.target.closest&&e.target.closest('#joinPill,.js-join'); if(!j) return; e.preventDefault(); m.hidden=false; lockPage(true); requestAnimationFrame(function(){ m.classList.add('in'); }); var i=document.getElementById('leadEmail'); if(i) setTimeout(function(){ i.focus(); },80); }); }
   if(m){
     var KEY='upw_lead_seen';
     function seen(){try{var t=+localStorage.getItem(KEY);return t&&(Date.now()-t)<6048e5;}catch(e){return false;}}
     function mark(){try{localStorage.setItem(KEY,Date.now());}catch(e){}}
-    function open(){ if(seen()) return; m.hidden=false; requestAnimationFrame(function(){m.classList.add('in');}); }
-    function close(){ m.classList.remove('in'); setTimeout(function(){m.hidden=true;},250); mark(); }
+    function open(){ if(seen()) return; m.hidden=false; lockPage(true); requestAnimationFrame(function(){m.classList.add('in');}); }
+    function close(){ m.classList.remove('in'); lockPage(false); setTimeout(function(){m.hidden=true;},250); mark(); }
     var t=0;   /* exit intent only: no popup while someone is still reading (the footer form is always there) */
     document.addEventListener('mouseout',function(e){ if(e.clientY<=0 && !e.relatedTarget && !seen()){ clearTimeout(t); open(); } });
     document.getElementById('leadX').onclick=close;
@@ -301,11 +326,14 @@ $__gpc = function_exists('analytics_gpc_signal') ? analytics_gpc_signal() : trim
 if (function_exists('track_pending_events_script')) echo track_pending_events_script(); ?>
 <?php /* Click a picture to see it large (owner, 1 December 2026): any product photo, the pack picture, an ingredient
    photo, and the Supplement Facts panel open in an enlarged view. A picture that is already a link or a button keeps
-   doing what it did. Closes with the X, a click outside, or Esc. */ ?>
-<dialog class="zoomx" id="zoomBox" aria-label="Enlarged view"><button type="button" class="zoomx-x" aria-label="Close">&times;</button><div class="zoomx-in" id="zoomIn"></div></dialog>
+   doing what it did. Closes with the X, a click outside, or Esc. A picture larger than the screen opens to fit and a
+   tap shows it at full size, to move round with a finger or pinch (mobile build, 2026-12-06); the flyer and the
+   Supplement Facts (data-detail) open at full size, since their small print cannot be read fitted to a phone. The
+   largest copy of the picture is opened (data-zoom), not the small one the page drew. */ ?>
+<dialog class="zoomx" id="zoomBox" aria-label="Enlarged view"><button type="button" class="zoomx-x" aria-label="Close">&times;</button><div class="zoomx-in" id="zoomIn"></div><p class="zoomx-hint" id="zoomHint" hidden></p></dialog>
 <script>
 (function(){
-  var box=document.getElementById('zoomBox'), inn=document.getElementById('zoomIn');
+  var box=document.getElementById('zoomBox'), inn=document.getElementById('zoomIn'), hint=document.getElementById('zoomHint');
   if(!box||!inn||!box.showModal) return;
   function target(t){
     if(!t||!t.closest||t.closest('dialog')) return null;
@@ -315,15 +343,42 @@ if (function_exists('track_pending_events_script')) echo track_pending_events_sc
     var r=t.getBoundingClientRect(); if(r.width<110||r.height<110) return null;   /* icons and small marks stay as they are */
     return t;
   }
+  function say(t){ if(!hint) return; hint.textContent=t; hint.hidden=!t; }
+  /* full size: the picture at its own width, at most 1200 px and on a phone about two and a half screens across (small
+     print reads at 15-16 px), the box scrolled so the point tapped stays in view. The Supplement Facts are drawn so
+     their panel (10% to 68% across every facts picture) spans the screen: each ingredient beside its amount, read
+     without moving sideways (at two and a half screens the amounts were off to the right). */
+  function wide(c){
+    if(c.getAttribute('data-detail')==='facts') return Math.min(c.naturalWidth,Math.round(inn.clientWidth/0.615));
+    return Math.min(c.naturalWidth,1200,Math.max(820,Math.round(window.innerWidth*2.3)));
+  }
+  function full(c,on,fx,fy){
+    inn.classList.toggle('is-full',on); c.classList.toggle('can-zoom',!on);
+    if(on){ c.style.width=wide(c)+'px'; inn.scrollLeft=Math.max(0,fx*c.offsetWidth-inn.clientWidth/2); inn.scrollTop=Math.max(0,fy*c.offsetHeight-inn.clientHeight/2); say(verb+' to fit'); }
+    else { c.style.width=''; say(verb+' to zoom'); }
+  }
+  function zoomable(c){ return wide(c)>c.getBoundingClientRect().width*1.25; }
+  var verb=(window.matchMedia&&matchMedia('(hover:hover)').matches)?'Click':'Tap';
   function show(z){
-    inn.innerHTML=''; var c;
-    if(z.tagName==='IMG'){ c=new Image(); c.src=z.currentSrc||z.src; c.alt=z.alt||''; }
+    inn.innerHTML=''; inn.classList.remove('is-full'); inn.scrollTop=0; inn.scrollLeft=0; say(''); var c;
+    if(z.tagName==='IMG'){
+      c=new Image(); c.alt=z.alt||'';
+      var detail=z.getAttribute('data-detail')||''; if(detail) c.setAttribute('data-detail',detail);
+      c.addEventListener('load',function(){ if(!zoomable(c)) return; if(detail) full(c,true,detail==='facts'?0.39:0.25,0); else full(c,false); });
+      c.src=z.getAttribute('data-zoom')||z.currentSrc||z.src;
+    }
     else { c=z.cloneNode(true); c.removeAttribute('id'); c.classList.remove('zoomx-can'); c.classList.add('zoomx-panel'); }
     inn.appendChild(c); box.showModal();
   }
   document.addEventListener('click',function(e){ var z=target(e.target); if(!z) return; e.preventDefault(); show(z); });
   document.addEventListener('keydown',function(e){ if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.classList&&e.target.classList.contains('zoomx-can')){ e.preventDefault(); show(e.target); } });
-  box.addEventListener('click',function(e){ if(e.target===box||e.target===inn||e.target.tagName==='IMG'||(e.target.closest&&e.target.closest('.zoomx-x'))) box.close(); });
+  box.addEventListener('click',function(e){
+    var t=e.target;
+    if(t.tagName==='IMG'&&(inn.classList.contains('is-full')||t.classList.contains('can-zoom'))){   /* tap: full size, tap again: fit */
+      var r=t.getBoundingClientRect(); full(t,!inn.classList.contains('is-full'),(e.clientX-r.left)/Math.max(1,r.width),(e.clientY-r.top)/Math.max(1,r.height)); return;
+    }
+    if(t===box||t===inn||t.tagName==='IMG'||(t.closest&&t.closest('.zoomx-x'))) box.close();
+  });
   /* what can be enlarged shows the zoom cursor and can be reached with the keyboard */
   function mark(){ var all=document.querySelectorAll('img,.sf'); for(var i=0;i<all.length;i++){ var el=all[i]; if(el.classList.contains('zoomx-can')) continue; if(target(el)===el){ el.classList.add('zoomx-can'); el.setAttribute('tabindex','0'); if(!el.getAttribute('title')) el.setAttribute('title','Click to enlarge'); } } }
   mark(); window.addEventListener('load',mark); document.addEventListener('toggle',mark,true);

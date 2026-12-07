@@ -6,7 +6,10 @@
  * showed three. This draws the picture from the pack's own contents: each bottle's own photo, once per bottle in the
  * pack, on a white ground. It follows the contents, so a pack edited in Admin > Products changes its picture with it.
  *
- *   /m/pack-art.php?id=<pack product id>&v=<stamp>
+ *   /m/pack-art.php?id=<pack product id>&v=<stamp>[&w=160|320|480|720]
+ *
+ * w: a smaller copy of the 1000 px picture, for where it is drawn small (a shop card, a thumbnail, the bag): img_html()
+ * offers the copies as a srcset (m/inc/images.php, PACK_ART_WIDTHS). Any other w is the full 1000 px picture.
  *
  * pphoto() builds the address (pack_art_url() in inc/packs.php); the stamp changes when the contents or a bottle photo
  * change, so the picture can be kept by browsers for a year. Drawn once and kept on disk. A pack that is not on sale,
@@ -22,7 +25,10 @@ if (!$files || !function_exists('imagecreatetruecolor') || !function_exists('ima
 
 $stamp = pack_art_stamp($files);
 $dir = rtrim(sys_get_temp_dir(), '/\\').'/upward-pack-art';
-$cached = $dir.'/pack-'.$id.'-'.$stamp.'.jpg';
+$cachedFull = $dir.'/pack-'.$id.'-'.$stamp.'.jpg';
+$w = (int)($_GET['w'] ?? 0);
+if (!in_array($w, PACK_ART_WIDTHS, true)) $w = 1000;
+$cached = $w === 1000 ? $cachedFull : $dir.'/pack-'.$id.'-'.$stamp.'-'.$w.'.jpg';
 $send = static function (string $bytes): void {
     header('Content-Type: image/jpeg');
     header('Content-Length: '.strlen($bytes));
@@ -32,6 +38,24 @@ $send = static function (string $bytes): void {
     exit;
 };
 if (is_file($cached) && ($bytes = @file_get_contents($cached)) !== false && $bytes !== '') $send($bytes);
+/* JPEG bytes of a picture, kept on disk under $path */
+$keep = static function ($img, string $path) use ($dir): string {
+    ob_start();
+    imagejpeg($img, null, 88);
+    $bytes = (string)ob_get_clean();
+    if ($bytes !== '') { if (!is_dir($dir)) @mkdir($dir, 0775, true); @file_put_contents($path, $bytes, LOCK_EX); }
+    return $bytes;
+};
+/* the smaller copy: the full picture resampled down to w (never up) */
+$smaller = static function ($full) use ($w) {
+    $out = imagecreatetruecolor($w, $w);
+    imagecopyresampled($out, $full, 0, 0, 0, 0, $w, $w, imagesx($full), imagesy($full));
+    return $out;
+};
+if ($w < 1000 && is_file($cachedFull) && ($full = @imagecreatefromstring((string)@file_get_contents($cachedFull)))) {
+    $bytes = $keep($smaller($full), $cached);
+    if ($bytes !== '') $send($bytes);
+}
 
 /* Where the bottle sits in its photo: the box around everything that is not the white ground. Read from a small copy
    so six photos are scanned in a few milliseconds. */
@@ -84,10 +108,7 @@ foreach ($files as $i => $file) {
     $drawn++;
 }
 if ($drawn === 0) { http_response_code(404); exit; }
-ob_start();
-imagejpeg($canvas, null, 88);
-$bytes = (string)ob_get_clean();
+$bytes = $keep($canvas, $cachedFull);
+if ($bytes !== '' && $w < 1000) $bytes = $keep($smaller($canvas), $cached);
 if ($bytes === '') { http_response_code(404); exit; }
-if (!is_dir($dir)) @mkdir($dir, 0775, true);
-@file_put_contents($cached, $bytes, LOCK_EX);
 $send($bytes);

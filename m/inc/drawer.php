@@ -45,7 +45,7 @@ function cart_drawer_html(): string
     $ssCan = function_exists('smartship_offered') && smartship_offered() && $ssPercent > 0;
     foreach ($items as $it) {
         $p = $products[(int)$it['product_id']]; $img = pphoto($p); /* the same picture as the shop and the product page (pimg alone is blank, or the old label, for the nine bottles) */ $name = (string)$p['product_name'];
-        $h .= '<div class="bag-line"><a class="bag-pic" href="/m/product.php?id='.(int)$p['product_id'].'">'.($img !== '' ? '<img src="'.esc($img).'" alt="">' : '').'</a>'
+        $h .= '<div class="bag-line"><a class="bag-pic" href="/m/product.php?id='.(int)$p['product_id'].'">'.($img !== '' ? img_html($img, ['kind' => 'tight', 'sizes' => '36px', 'width' => 64, 'height' => 64]) : '').'</a>'
             .'<div class="bag-main"><a href="/m/product.php?id='.(int)$p['product_id'].'"><b>'.esc($name).'</b></a><span>'.$m($it['price']).' each'.(!empty($it['sub']) ? ' &middot; Smartship' : '').(!empty($it['is_pack']) ? ' &middot; Pack' : (!empty($it['is_bundle']) ? ' &middot; Bundle' : '')).'</span>'.bag_qty_control($it, $name).(function_exists('bag_stock_note') ? bag_stock_note($p, (int)$it['qty']) : '')
             .(!empty($it['sub']) ? '<a class="textlink bag-subswitch" href="/m/add.php?subset='.(int)$p['product_id'].'&amp;sub=0&amp;t='.esc(csrf_token()).'">Switch to one-time</a>'
               : (($ssCan && empty($it['is_pack']) && empty($it['is_bundle']) && !product_is_pack($p) && smartship_eligible($p)) ? '<a class="textlink bag-subswitch" href="/m/add.php?subset='.(int)$p['product_id'].'&amp;sub=1&amp;t='.esc(csrf_token()).'">Subscribe &amp; save '.esc(number_format($ssPercent, 0)).'%</a>' : '')).'</div>'
@@ -58,7 +58,7 @@ function cart_drawer_html(): string
     $up = function_exists('cart_upsells') ? array_slice((array)cart_upsells(array_map('intval', array_column($items, 'product_id'))), 0, 1) : [];
     if ($up) {
         $u = $up[0]; $uu = price_unit($u, price_channel_current());
-        $h .= '<div class="bag-up"><span class="eyebrow">People pair it with</span><div class="bag-up-row"><img src="'.esc(pphoto($u)).'" alt=""><div><b>'.esc((string)$u['product_name']).'</b><span>'.esc(money_in($uu['local'], $uu['currency'])).'</span></div><a class="btn btn-out" href="/m/add.php?id='.(int)$u['product_id'].'" data-bag-add="1">Add</a></div></div>';
+        $h .= '<div class="bag-up"><span class="eyebrow">People pair it with</span><div class="bag-up-row">'.img_html(pphoto($u), ['kind' => 'tight', 'sizes' => '30px', 'width' => 48, 'height' => 48]).'<div><b>'.esc((string)$u['product_name']).'</b><span>'.esc(money_in($uu['local'], $uu['currency'])).'</span></div><a class="btn btn-out" href="/m/add.php?id='.(int)$u['product_id'].'" data-bag-add="1">Add</a></div></div>';
     }
     $h .= '<div class="bag-tot"><div><span>Subtotal</span><b>'.$m($t['subtotal']).'</b></div>'
         .((float)$t['savings'] > 0 ? '<div class="is-save"><span>Smartship saving</span><b>&minus;'.$m($t['savings']).'</b></div>' : '')

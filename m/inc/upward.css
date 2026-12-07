@@ -20,7 +20,7 @@ body{font-family:var(--sans);background:var(--canvas);color:var(--ink);font-size
 h1:not(#_),h2:not(#_),h3:not(#_),h4:not(#_),.h2:not(#_){font-family:var(--sans);font-weight:400;letter-spacing:-.02em;line-height:1.1}
 h3:not(#_),h4:not(#_){font-weight:500;letter-spacing:-.01em;line-height:1.2}
 .h2,h2{font-size:clamp(1.7rem,3.2vw,2.25rem)}
-.eyebrow:not(#_),.sub:not(#_),.clab,.blog-cat,.scard-goal,.flag-call span,.expect-steps em,.pd-pick,.band-head .eyebrow,.learn-meta,.content-meta,.mk-sec-head a,.feat-card .eyebrow,.pd-facts-head .eyebrow,.post-side .eyebrow,.pd-pack .eyebrow{font-family:var(--mono);font-weight:500;font-size:.74rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d)}
+.eyebrow:not(#_),.sub:not(#_),.clab,.blog-cat,.scard-goal,.flag-call span,.expect-steps em,.pd-pick,.band-head .eyebrow,.learn-meta,.content-meta,.mk-sec-head a,.feat-card .eyebrow,.pd-facts-head .eyebrow,.post-side .eyebrow,.pd-pack .eyebrow{font-family:var(--mono);font-weight:500;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d)}
 .lead,.pagehead-lead,.band-sub,.hero-lead,.flag-sub{font-weight:400;color:var(--muted)}
 b,strong{font-weight:600}
 a{color:inherit}
@@ -298,17 +298,17 @@ input,select,textarea,button{font-family:var(--sans)}
 .pd-fda{color:var(--muted);font-size:.8rem}
 .pd-pack{background:#fff;border-radius:14px}
 /* the phone's sticky buy bar */
-.pd-sticky{position:fixed;left:0;right:0;bottom:64px;z-index:55;display:none;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
-.pd-sticky span{display:grid;line-height:1.2;min-width:0}
+.pd-sticky{position:fixed;left:0;right:0;bottom:calc(var(--bn-h,58px) + env(safe-area-inset-bottom,0px));z-index:55;display:none;align-items:center;justify-content:space-between;gap:12px;padding:7px 16px;background:#fff;border-top:1px solid var(--line)}
+.pd-sticky>span{display:grid;line-height:1.2;min-width:0}
 .pd-sticky span b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pd-sticky span small{color:var(--muted)}
-.pd-sticky .btn:not(#_){margin:0;width:auto;padding:.75rem 1.2rem;flex:none}
+.pd-sticky .btn:not(#_){margin:0;width:auto;min-height:44px;padding:.7rem 1.2rem;flex:none}
 @media(max-width:768px){.pd-sticky.is-on{display:flex}body:has(.pd-sticky.is-on) .chat-fab,body:has(.pd-sticky.is-on) .totop{bottom:132px}
   /* One buy bar on a phone. The older .stickybar sits at bottom:0 under the bottom navigation (z-index 80 against 115), so only a sliver of it showed. */
   .stickybar{display:none}
   /* While the cookie notice is open it sits just above the bottom navigation (theme.css: bottom 62px), where the buy bar
      goes; the buy bar and the chat button move on top of it (--ck-h is the notice's measured height, set in footer.php). */
-  body:has(#cookieBar:not([hidden])) .pd-sticky{bottom:calc(62px + var(--ck-h,100px))}
+  body:has(#cookieBar:not([hidden])) .pd-sticky{bottom:calc(var(--bn-h,58px) + var(--ck-h,100px))}
   body:has(#cookieBar:not([hidden])) .chat-fab{bottom:calc(74px + var(--ck-h,100px))}
   body:has(#cookieBar:not([hidden])):has(.pd-sticky.is-on) .chat-fab,body:has(#cookieBar:not([hidden])):has(.pd-sticky.is-on) .totop{bottom:calc(138px + var(--ck-h,100px))}
   /* A shorter cookie notice on a phone: same words and the same two buttons, less of the screen (the notice is styled inline, hence !important). */
@@ -401,7 +401,7 @@ body.bag-open{overflow:hidden}
 .qq{font-size:clamp(1.6rem,3vw,2.2rem);font-weight:400;letter-spacing:-.02em;margin:8px 0 6px}
 .qhelp{color:var(--muted)}
 .qopt{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:16px 18px;text-align:left;cursor:pointer;transition:border-color .15s,transform .15s;font-family:var(--sans)}
-.qopt:hover{border-color:var(--ink);transform:translateY(-2px)}
+@media(hover:hover){.qopt:hover{border-color:var(--ink);transform:translateY(-2px)}}
 .qopt.is-on,.qopt[aria-pressed="true"]{border-color:var(--ink);background:var(--bone)}
 .qopt-t{display:block;font-weight:500;font-size:1.02rem}.qopt-d{display:block;color:var(--muted);font-size:.88rem;margin-top:2px}
 .qemail-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px}
@@ -1333,4 +1333,590 @@ dialog.zoomx::backdrop{background:rgba(28,26,22,.84)}
   .relay-row{flex-direction:column;gap:26px}
   .relay-row>li:not(:last-child)::after{content:"\2193";right:auto;left:50%;top:auto;bottom:-22px;transform:translateX(-50%)}
   .relay-feeds{grid-template-columns:1fr}
+}
+
+/* 33. Pictures at the size they are drawn, and the product gallery on a phone (mobile build, 2026-12-06).
+   img_html() (m/inc/images.php) wraps a picture in <picture class="upw-pic"> for its WebP sizes; the wrapper takes no
+   box, so every rule written for the <img> still lays it out. A bottle photo comes cropped to the bottle (only white
+   is cut away, never any of the bottle, rule 25), so the padding below sets how much of its box the bottle fills. */
+.upw-pic{display:contents}
+/* Chrome gives <source> a box of its own (display:block, 0x0): inside a grid it would take the first cell and push the picture along */
+.upw-pic>source{display:none}
+/* the large picture: a square that the picture is contained in, never cut off (the 4:5 flyer used to lose its bottom
+   fifth: the image took its own height inside the square box), the bottle about three quarters of the box's height
+   (it was three fifths: the photo's own white margin, then 4% 10% padding, then 18 px round the box) */
+.pd .gal{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.pd .gal img#galMain{display:block;width:100%;height:auto;max-width:100%;aspect-ratio:1/1;object-fit:contain;padding:9%;background:transparent}
+.pd .gal img#galMain.scene{padding:0;mix-blend-mode:normal}
+@media(max-width:980px){.pd .pd-galcol>.gal{padding:0}.pd .gal img#galMain{padding:9.5%}}
+/* a tablet shows the gallery across the whole column: the bottle a little smaller there, so the 800 px photo is no
+   more enlarged than it was */
+@media(min-width:600px) and (max-width:980px){.pd .gal img#galMain{padding:14%}}
+/* one row of square thumbnails of the product's own photos, the current one outlined; a long pack row scrolls */
+.pd-tiles{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:2px;margin:-2px}
+.pd-tiles::-webkit-scrollbar{display:none}
+.pd-tile{flex:0 0 64px;width:64px;height:64px;aspect-ratio:1/1;border-radius:12px;background:var(--bone);border:2px solid transparent;overflow:hidden}
+.pd-tile[aria-pressed="true"]{border-color:var(--ink)}
+.pd-tile:focus-visible{outline:2px solid var(--gold,#b8862b);outline-offset:2px}
+button.pd-tile img{width:100%;height:100%;object-fit:cover;padding:0;mix-blend-mode:multiply}
+button.pd-tile.is-scene img{mix-blend-mode:normal}
+@media(min-width:981px){.pd-tile{flex-basis:80px;width:80px;height:80px}}
+/* cards: a bottle cropped to the bottle (its file name ends -tight) sits in its square with the same room round it as
+   the 800 px photo had; a pack picture keeps its own padding */
+.pcard .pic img.ph[src*="-tight."]:not(#_),.pcard .pic.cover img.ph[src*="-tight."]:not(#_){padding:9.5%;height:auto;aspect-ratio:1/1}
+/* the bag: a picture large enough to tell the bottles apart (a 56 px box with 6 px padding left a bottle 15 px wide) */
+/* (the picture is square like its box: a cropped bottle's own shape would otherwise set the height of the grid row the
+   box gives it and run past the box, the way the flyer did in the gallery) */
+.citem .ci{padding:4px}.citem .ci img{height:auto;aspect-ratio:1/1}
+@media(max-width:560px){.citem{grid-template-columns:80px minmax(0,1fr) auto}.citem .ci{width:80px;height:80px}}
+.bag-pic img{padding:3px}
+/* the enlarged view: a picture larger than the screen can be tapped to see it at full size and moved with a finger
+   (or pinched); the flyer and the Supplement Facts open at full size, so their small print can be read */
+.zoomx-in.is-full{display:block;width:96vw;height:92vh;touch-action:pan-x pan-y pinch-zoom}
+.zoomx-in.is-full>img{max-width:none;max-height:none;cursor:zoom-out}
+.zoomx-in>img.can-zoom{cursor:zoom-in}
+.zoomx-hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);margin:0;padding:6px 14px;border-radius:999px;background:rgba(28,26,22,.78);color:#fff;font-size:.86rem;pointer-events:none}
+
+/* 34. The product page and the site's frame on a phone (mobile build, 2026-12-07). Measured on PressBalance at 390 x 844
+   before: the name at 728 px and the price at 1,052 px down, a buy bar that opened at once over the gallery and wrapped
+   to 75 px with a 6 px gap above the bottom bar, the last footer line under both bars, the chat and back-to-top buttons
+   on buttons and totals, a comparison table with its second column off screen, controls under 44 px, labels under 12 px
+   and a page 16,750 px long. */
+:root{--bn-h:58px}
+/* the bottom bar is one fixed height, so the buy bar sits flush on it with nothing showing between them; the page ends
+   above it, the phone's home-indicator inset included */
+@media(max-width:760px){
+  body{padding-bottom:calc(var(--bn-h) + env(safe-area-inset-bottom,0px))}
+  .mk-bottomnav:not(#_){height:calc(var(--bn-h) + env(safe-area-inset-bottom,0px));box-sizing:border-box;align-items:center;background:var(--canvas)}
+  .mk-bottomnav a:not(#_){font-size:.75rem;line-height:1.5}
+  #cookieBar{bottom:var(--bn-h) !important}
+  /* the floating chat and back-to-top buttons sat on buttons, prices and totals; on a phone the bottom bar is there, and
+     the chat is in the menu (and under a product's questions). The home page keeps both buttons (an owner decision). */
+  body:not(:has(.mk-home)) .chat-fab,body:not(:has(.mk-home)) .totop{display:none !important}
+  /* on home, where both buttons stay, the page's last lines end above them (they covered "Privacy policy") */
+  body:has(.mk-home) footer:not(#_):not(#__){padding-bottom:calc(28px + 44px)}
+  body:not(:has(.mk-home)) .chat-panel{bottom:calc(var(--bn-h) + 12px + env(safe-area-inset-bottom,0px))}
+  body:not(:has(.mk-home)):has(#pdSticky.is-on) .chat-panel{bottom:calc(var(--bn-h) + 72px + env(safe-area-inset-bottom,0px))}
+}
+/* between 761 and 768 px the phone's buy bar shows with no bottom bar under it */
+@media(min-width:761px) and (max-width:768px){.pd-sticky{bottom:0}}
+/* a product page's last lines (the copyright, the policies, Cookie preferences) end above the 59 px buy bar too */
+@media(max-width:768px){body:has(#pdSticky) footer:not(#_):not(#__){padding-bottom:calc(28px + 59px)}}
+/* with the menu open the chat button goes behind it (it covered "Sign in") and the buy bar is off */
+body:has(#uhPanel:not([hidden])) .chat-fab{z-index:59}
+body:has(#uhPanel:not([hidden])) #pdSticky{display:none !important}
+.uh-panel-chat{display:block;width:100%;text-align:left;padding:11px 8px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;font-size:1.05rem;font-weight:500;color:var(--ink);cursor:pointer}
+/* the buy bar: the name over one line of price, the bottle count when the supply is more than one bottle (it then takes
+   the place of the daily serving), 59 px tall */
+.pd-sticky small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.84rem}
+.pd-sticky small>span{display:inline}
+.pd-sticky.has-count .pd-sticky-dose{display:none}
+/* a computer's buy bar ends the page above it too */
+@media(min-width:769px){body:has(#stickyBar) footer:not(#_):not(#__){padding-bottom:calc(28px + var(--sb-h,68px))}}
+
+/* the first screen: the price beside the name under the gallery (both on screen at 390 x 844 and 430 x 932) */
+.pd-hprice{display:none}
+@media(max-width:980px){
+  .pd-title{display:flex;align-items:baseline;justify-content:space-between;gap:14px}
+  .pd-title h1{min-width:0}
+  .pd-hprice{display:block;flex:none;margin:0;font-size:1.3rem;font-weight:500;color:var(--ink);white-space:nowrap}
+}
+@media(max-width:600px){
+  .v2-product-detail:not(#_){padding-top:4px}
+  /* the breadcrumb on one line, each link 44 px to tap; the product's own name is the heading just below */
+  .mk-crumb{flex-wrap:nowrap;gap:6px;margin-bottom:4px;white-space:nowrap;font-size:.75rem;min-width:0}
+  .mk-crumb a{display:block;line-height:44px;flex:none;padding:0 7px;margin:0 -7px}
+  .mk-crumb a:last-of-type{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .mk-crumb>span[aria-hidden]{flex:none}
+  .mk-crumb>span:last-child,.mk-crumb>span[aria-hidden]:nth-last-child(2){display:none}
+  /* the trust strip fades at the right edge instead of cutting a word: it scrolls sideways */
+  .mk-trust-in:not(#_):not(#__){padding-right:32px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+}
+/* a short phone (an iPhone SE, 375 x 667): the gallery box a little shorter than it is wide, with less room above and
+   below the bottle, the thumbnails 52 px and the gap under them closer, so the name and the price end above the bottom
+   bar there too (they were at 678 to 715 px, the bar at 609). The bottle loses about a tenth of its height. */
+@media(max-width:600px) and (max-height:700px){
+  .pd .pd-galcol>.gal:not(#_){aspect-ratio:auto}
+  .pd .gal img#galMain:not(#_){aspect-ratio:auto;height:clamp(220px,calc(100vh - 398px),343px);height:clamp(220px,calc(100svh - 398px),343px)}
+  .pd .gal img#galMain:not(.scene):not(#_){padding:4% 9.5%}
+  .pd-tile:not(#_){flex-basis:52px;width:52px;height:52px}
+  .v2-product-detail .pd:not(#_){gap:14px}
+}
+
+/* the supply picker: the three prices and day prices on one line (a rung with no saving keeps the chip's place) */
+.ladder .rung{align-content:start}
+.ladder .rung .save.is-off{display:inline-block;visibility:hidden}
+.ladder .rung .save.is-off::before{content:"\00a0"}
+.ladder .rung .tag{font-size:.75rem;letter-spacing:.04em}
+.ladder .rung .save{font-size:.75rem}
+.ladder .rung .rday{font-size:.78rem}
+
+/* the comparison on a phone: every row is its label, then the two answers side by side, so "A typical bottle" is always
+   on screen (the table was 560 px wide in a 358 px box and cut its words) */
+@media(max-width:600px){
+  .pd-compare-wrap{overflow:visible}
+  .pd-compare:not(#_){min-width:0;display:block}
+  .pd-compare thead,.pd-compare tbody{display:block}
+  .pd-compare tr{display:grid;grid-template-columns:1fr 1fr}
+  .pd-compare th:first-child{display:none}
+  .pd-compare th{padding:10px 12px;font-size:.75rem}
+  .pd-compare td{padding:10px 12px;font-size:.9rem;line-height:1.4}
+  .pd-compare td:first-child{grid-column:1 / -1;width:auto;padding:14px 0 6px;border-bottom:0;font-size:.88rem}
+  .pd-compare td.y::before{margin-right:5px}
+}
+
+/* small controls made 44 px to tap on a phone or tablet (a computer's layout stays as it was) */
+@media(max-width:980px){
+  .uh-ic,.uh-cart,.uh-menu{width:44px;height:44px}
+  .uh-logo.logo{min-height:44px;display:inline-flex;align-items:center}
+  .uh-start.btn:not(#_){min-height:44px}
+}
+@media(max-width:430px){.uh-right{gap:0}}
+@media(max-width:600px){
+  .mk-pill:not(#_){position:relative;padding-top:5px;padding-bottom:5px}
+  .mk-pill::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}
+}
+@media(max-width:980px){
+  .pd-seelabel a,.pd-learn-ings a{display:inline-flex;align-items:center;gap:.3em;min-height:44px}
+  .share-btn{min-height:44px;padding-top:9px;padding-bottom:9px}
+  .hl-more{display:inline-flex;align-items:center;gap:.3em;min-height:44px;margin-top:0}
+  .pd .qty input{min-height:44px}
+  footer .fbot .linklike{padding:12px 0;margin:-12px 0}
+  footer .footer-start:not(#_){display:inline-flex;align-items:center;min-height:44px}
+  footer .fsignup label:has(#footLeadConsent){display:flex;align-items:center;gap:10px;min-height:44px}
+  #footLeadConsent{width:20px;height:20px;flex:none}
+}
+.pd-ask{max-width:820px;margin:18px auto 0;color:var(--muted)}   /* lined up under the questions (.pd-faq), which sit centred on a computer */
+.pd-ask .linklike{background:none;border:0;padding:12px 0;margin:-12px 0;font:inherit;font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+/* labels at 12 px at least */
+.hl-tag{font-size:.75rem}
+footer .fg h4:not(#_){font-size:.75rem}
+.v2-product-copy .v2-product-tags span,.v2-product-copy .pd-badge{font-size:.75rem}
+.relay-ing,.relay-feeds li>b{font-size:.75rem}
+/* the links under the studies and under Fig. 1, 44 px to tap on a phone or tablet */
+@media(max-width:980px){.pd-research-more a,.relay figcaption a{display:inline-flex;align-items:center;gap:.3em;min-height:44px}}
+
+/* What's inside on a phone: the ingredient cards in one row to swipe, the next card showing at the edge (four full
+   cards with photos ran to 2,000 px) */
+@media(max-width:600px){
+  .pd-facts .hl{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -16px;padding:2px 16px 8px;scroll-padding:0 16px}
+  .pd-facts .hl::-webkit-scrollbar{display:none}
+  .pd-facts .hl-card{flex:0 0 84%;scroll-snap-align:start}
+}
+
+/* the studies on a phone: the first two, then "See all N studies" (m/inc/facts.php research_html); a computer shows all */
+.pd-research-all{display:none}
+@media(max-width:600px){
+  .pd-research-grid:not(.is-all) .pd-study-more{display:none}
+  .pd-research-all{display:flex;justify-content:center;width:100%;min-height:48px;margin-top:16px}
+  .pd-study dl div{padding:6px 0}
+}
+
+/* "Bottles that go with this one" on a phone: compact two-up cards */
+@media(max-width:600px){
+  .v2-product-detail ~ .stars-band .row{gap:12px}
+  .v2-product-detail ~ .stars-band .pcard .pb:not(#_){padding:10px 12px 14px;gap:2px}
+  .v2-product-detail ~ .stars-band .pcard .pname{display:flex;align-items:center;min-height:44px}
+  .v2-product-detail ~ .stars-band .pcard .pname h3:not(#_){font-size:1.1rem;line-height:1.15}
+  .v2-product-detail ~ .stars-band .pcard .pout{font-size:.86rem;line-height:1.35}
+  .v2-product-detail ~ .stars-band .pcard .pcount{font-size:.75rem;margin-top:2px}
+  .v2-product-detail ~ .stars-band .pcard .price{font-size:1.15rem;margin-top:6px}
+  .v2-product-detail ~ .stars-band .pcard .pday{font-size:.78rem}
+  .v2-product-detail ~ .stars-band .pcard .add:not(#_){margin-top:10px;min-height:44px;padding:.6rem .8rem;font-size:.92rem}
+}
+
+/* the footer on a phone (every page but home): each link column is one line that opens on a tap (m/inc/footer.php) */
+footer .fg-tog{all:unset;display:inline;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:default}
+@media(max-width:600px){
+  footer .fg.fg-acc:not(#_):not(#__){grid-template-columns:1fr;row-gap:0}
+  footer .fg.fg-acc>div:first-child{margin-bottom:24px}
+  footer .fg.fg-acc>.fg-col{border-top:1px solid rgba(251,246,234,.16)}
+  footer .fg.fg-acc>.fg-col:last-child{border-bottom:1px solid rgba(251,246,234,.16)}
+  footer .fg.fg-acc .fg-col>h4:not(#_){margin:0}
+  footer .fg.fg-acc .fg-tog{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;cursor:pointer;box-sizing:border-box}
+  footer .fg.fg-acc .fg-tog::after{content:"+";font-family:var(--sans);font-size:1.3rem;letter-spacing:0;line-height:1}
+  footer .fg.fg-acc .fg-col.is-open .fg-tog::after{content:"\2212"}
+  footer .fg.fg-acc .fg-tog:focus-visible{outline:2px solid var(--brand-bright);outline-offset:2px}
+  footer .fg.fg-acc .fg-col:not(.is-open)>ul{display:none}
+  footer .fg.fg-acc .fg-col>ul{padding-bottom:10px}
+  footer .fg.fg-acc li:not(#_){margin:0}
+  footer .fg.fg-acc li a{display:inline-flex;align-items:center;min-height:44px}
+}
+/* a product page on a phone spaces its sections a little closer (40 px, was 48) and its cards a little tighter */
+.pd-story-tm{font-size:.75rem}
+@media(max-width:600px){
+  body:has(.v2-product-detail){--sp:40px}
+  .pd-banner,.pd-story{padding:40px 0}
+  .pd-story-parts li{padding:16px;gap:12px}
+  .expect-steps li{padding:16px}
+  .pd-compare td{padding:8px 10px}
+  .pd-compare td:first-child{padding:12px 0 4px}
+}
+
+/* 35. The shop, the search, the menu, the bag and checkout on a phone, and the frame above every page (mobile build,
+   2026-12-07). Measured at 390 x 844 before: the shop 19,323 px long, one card a row (716 px each), the goal chips on
+   eight rows so the first bottle sat at 940 px; the search showed nothing as the shopper typed; the menu ran under the
+   bottom bar with the page scrolling behind it; the bag's Checkout 1,249 px down, below "People pair it with"; the
+   checkout carried the whole site round its form and cut the State box to "Choose a st"; controls under 44 px in the
+   cookie notice and the 15%-off box. */
+
+/* the breadcrumb: the separator goes only with the crumb it stands before (a product's name), so the shop's
+   "Home > Shop" keeps its separator (section 34 hid the last separator of every breadcrumb) */
+@media(max-width:600px){
+  .mk-crumb>span[aria-hidden]:nth-last-child(2){display:inline}
+  .mk-crumb>span[aria-hidden]:has(+ span:last-child){display:none}
+}
+
+/* the shop on a phone: the goal chips, the formats and the quiz in one row to swipe (the formats first, after All
+   products), two compact cards a row (picture, name, the outcome, price, Add to bag), the line's detailed cards in
+   one row to swipe. The outcome is never cut short: it is a structure/function claim, and its dagger (the mark that ties
+   it to the FDA note) is its last character; the price and Add to bag sit at the foot of each card, so a row's prices
+   line up whatever the outcome's length. */
+@media(max-width:600px){
+  .mk-shop:not(#_){padding-top:4px}
+  .mk-shop .mk-crumb{margin-bottom:0}
+  .mk-filterbar:not(#_){flex-direction:row;flex-wrap:nowrap;align-items:center;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 16px;scrollbar-width:none;margin:0 -16px 10px;padding:2px 16px 4px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+  .mk-filterbar::-webkit-scrollbar{display:none}
+  .mk-filterbar::after{content:"";flex:0 0 16px;order:9}
+  .mk-filterbar>.mk-goalrow,.mk-filterbar>.mk-chips{display:contents}
+  .mk-filterbar .mk-gchip:not(#_),.mk-filterbar .mk-chip:not(#_){flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;font-size:.92rem;white-space:nowrap;scroll-snap-align:start}
+  .mk-filterbar .mk-goalrow>.mk-gchip:first-child{order:0}
+  .mk-filterbar .mk-chips>.mk-chip{order:1}
+  .mk-filterbar .mk-goalrow>.mk-gchip{order:2}
+  .mk-filterbar .mk-goalrow>.mk-gchip:first-child{order:0}
+  .mk-filterbar .mk-chips>.mk-chip-quiz{order:3}
+  .mk-filterbar .mk-chips>.mk-chip[aria-label^="Clear search"]{order:-1}
+  .mk-results-head:not(#_){margin-bottom:10px;gap:4px 10px}
+  .mk-results-head h1:not(#_){font-size:1.5rem}
+  .mk-shop .shop-guide{margin:0;font-size:.9rem}
+  .mk-shop .cart-save:not(#_){margin:0 0 12px;padding:8px 12px;font-size:.84rem;line-height:1.4}
+  .mk-shop .mk-grid:not(#_){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .mk-shop .mk-grid .pcard{border-radius:16px}
+  .mk-shop .mk-grid .pcard .pb:not(#_){padding:8px 12px 12px;gap:2px}
+  .mk-shop .mk-grid .pcard .pname{display:flex;align-items:center;min-height:44px}
+  .mk-shop .mk-grid .pcard .pname h3:not(#_){font-size:1.08rem;line-height:1.15}
+  .mk-shop .mk-grid .pcard .pout{font-size:.82rem;line-height:1.35}
+  .mk-shop .mk-grid .pcard .pcount,.mk-shop .mk-grid .pcard .ptouch{display:none}
+  .mk-shop .mk-grid .pcard .prev,.mk-shop .mk-grid .pcard .pmeta,.mk-shop .mk-grid .pcard .ppromo{font-size:.78rem}
+  .mk-shop .mk-grid .pcard .price:not(#_){font-size:1.12rem;margin-top:auto;padding-top:6px}
+  .mk-shop .mk-grid .pcard .price s{font-size:.8rem;margin-left:4px}
+  .mk-shop .mk-grid .pcard .pday:not(#_){font-size:.75rem;margin:0;line-height:1.35}
+  .mk-shop .mk-grid .pcard .add:not(#_){margin-top:8px;min-height:44px;padding:.5rem .6rem;font-size:.9rem}
+  .mk-shop .mk-grid .pcard .pbadge{top:8px;left:8px;font-size:.75rem;padding:3px 8px}
+  .mk-shop .mk-grid .pcard-quiz:not(#_){padding:18px 14px}
+  .mk-shop .mk-grid .pcard-quiz b{font-size:1.15rem}
+  .mk-shop .mk-grid .pcard-quiz-in>span:not(.eyebrow){font-size:.84rem;line-height:1.4}
+  .mk-shop .mk-grid .pcard-quiz em{font-size:.9rem}
+  .mk-shop .sd-feats:not(#_){display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -16px;padding:2px 16px 8px;scroll-padding:0 16px}
+  .mk-shop .sd-feats::-webkit-scrollbar{display:none}
+  .mk-shop .sd-feats>*:not(#_){flex:0 0 84%;min-width:0;scroll-snap-align:start}
+}
+
+/* the frame above the page on a phone: the delivery line, the offer bar and the trust strip each one line with less
+   padding. Away from home the offers sit in one row to swipe, fading at the edge (on home they keep their two rows: the
+   home page changes only with the owner). No message is dropped or merged. */
+@media(max-width:600px){
+  .mk-deliver:not(#_){padding:3px 0 !important;font-size:.78rem !important;line-height:1.35 !important}
+  .mk-trust-in:not(#_):not(#__){padding-top:7px;padding-bottom:7px;font-size:.8rem}
+  body:not(:has(.mk-home)) .mk-strip-in:not(#_){flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;min-height:0;padding:5px 12px;gap:8px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+  body:not(:has(.mk-home)) .mk-strip-in::-webkit-scrollbar{display:none}
+  body:not(:has(.mk-home)) .mk-strip-in>*{flex:none}
+  body:not(:has(.mk-home)) .mk-strip-in>:first-child{margin-left:auto}
+  body:not(:has(.mk-home)) .mk-strip-in::after{content:"";flex:0 0 16px;margin-right:auto}
+  body:not(:has(.mk-home)) .mk-pill:not(#_){min-height:34px;white-space:nowrap}
+  body:not(:has(.mk-home)) .mk-pill::after{top:-6px;bottom:-6px}   /* from the pill's border edge: the row's full 44 px */
+}
+
+/* the search: every bottle and pack as a row (photo, name, outcome, price), filtered as the shopper types (header.php),
+   on a phone as on a computer; a scrolling list no taller than the screen */
+.mk-suggest.is-rows:not(#_){display:block;padding:6px;max-height:min(70vh,560px);overflow-y:auto;overscroll-behavior:contain}
+.mk-suggest.is-rows[hidden]:not(#_){display:none}
+.mk-suggest.is-rows .mk-sg-h:not(#_){display:block;font-family:var(--mono);font-size:.75rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d);margin:6px 8px 4px}
+.mk-suggest.is-rows .mk-sg-h[hidden]{display:none}
+.mk-suggest.is-rows a.mk-sg:not(#_){display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:60px;padding:6px 8px;border:0;border-radius:12px;font-size:1rem;font-weight:400;color:var(--ink)}
+.mk-suggest.is-rows a.mk-sg[hidden]:not(#_){display:none}
+.mk-suggest.is-rows a.mk-sg:hover,.mk-suggest.is-rows a.mk-sg:focus-visible{background:var(--bone);color:var(--ink)}
+.mk-suggest.is-rows .mk-sg span:not(#_){font:inherit;letter-spacing:0;text-transform:none;color:inherit;margin:0}
+.mk-suggest.is-rows .mk-sg .mk-sg-pic:not(#_){width:48px;height:48px;border-radius:10px;background:var(--bone);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.mk-sg-pic img,.uh-pb-pic img,.co-li-pic img,.nf-b-pic img{display:block;height:86%;width:auto;max-width:100%;object-fit:contain;mix-blend-mode:multiply}
+.mk-sg-t{display:grid;min-width:0;line-height:1.25}
+.mk-sg-t b{font-weight:500}
+.mk-suggest.is-rows .mk-sg-t small{font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-suggest.is-rows .mk-sg .mk-sg-p:not(#_){font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mk-sg-none{margin:10px 8px;color:var(--muted)}
+.uh-search .mk-search .mk-sg-all:not(#_){display:flex;width:100%;height:auto;min-height:44px;align-items:center;justify-content:flex-start;padding:0 8px;border:0;border-radius:10px;background:none;font:inherit;font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.uh-search .mk-search .mk-sg-all[hidden]:not(#_){display:none}
+.mk-suggest.is-rows .mk-suggest-quiz:not(#_){display:flex;align-items:center;min-height:44px;margin:2px 0 0;padding:0 8px;border:0;font-weight:500}
+/* a pack's small picture: its bottles side by side, overlapping a little */
+.pic-stack{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
+.pic-stack img:not(#_){height:80%;width:auto;flex:none;margin:0 -4px;object-fit:contain;mix-blend-mode:multiply}
+@media(min-width:761px){.mk-suggest.is-rows:not(#_){max-width:680px}}
+@media(max-width:760px){
+  .mk-suggest:not(#_){left:12px;right:12px}
+  .mk-suggest.is-rows:not(#_){max-height:min(62vh,520px)}
+}
+
+/* the menu on a phone or tablet: a panel from the header's lower edge to the bottom of the screen that scrolls on its
+   own, the page behind it held still and dimmed beside it on a tablet; its last link ends above the bottom bar and the
+   cookie notice. The header's frosted glass makes it the frame of anything fixed inside it, so the glass is off while the
+   menu is open. Only the page's root is held still: with body held too, body became the scroller, the sticky header
+   went back to the top of the page (off screen once the page was scrolled) and the menu button, the panel's only close
+   control, went with it. */
+@media(max-width:980px){
+  html.uh-lock{overflow:hidden}
+  html.uh-lock .uh:not(#_):not(#__){backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--canvas)}
+  .uh-panel:not([hidden]){position:fixed;left:0;right:0;top:var(--uh-top,56px);bottom:0;z-index:5;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:12px 16px calc(24px + var(--ck-h,0px));box-shadow:0 0 0 100vmax rgba(28,26,22,.45);clip-path:inset(0 -100vmax -100vmax -100vmax)}
+  .uh-panel .uh-panel-h{font-size:.75rem}
+}
+@media(min-width:601px) and (max-width:980px){.uh-panel:not([hidden]){right:auto;width:min(420px,100%);border-right:1px solid var(--line)}}
+@media(max-width:760px){.uh-panel:not([hidden]){padding-bottom:calc(var(--bn-h,58px) + var(--ck-h,0px) + 24px + env(safe-area-inset-bottom,0px))}}
+/* the season's bundle (while it is on sale) and the line's bottles at the top of the menu; the same bundle tile on the
+   page-not-found page */
+.uh-panel .uh-deal:not(#_),.nf-deal{display:grid;grid-template-columns:72px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px 10px 10px;margin:2px 0 8px;border:1px solid var(--line);border-radius:14px;background:var(--bone);font-size:1rem;font-weight:400;color:var(--ink);text-align:left}
+.deal-pic{display:flex;align-items:center;justify-content:center;width:72px;height:72px;border-radius:10px;overflow:hidden;background:#fff}
+.deal-pic img{display:block;width:100%;height:100%;object-fit:cover}
+.deal-pic .pic-stack img{height:80%;width:auto;object-fit:contain}
+.deal-t{display:grid;gap:2px;min-width:0;line-height:1.25}
+.deal-t b{font-weight:500}
+.deal-t small{font-size:.84rem;color:var(--gold-d)}
+.deal-p{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* the panel scrolls with a set height, so its rows are sized to their content (a scrolling row would otherwise fold to nothing) */
+.uh-panel{grid-auto-rows:max-content}
+.uh-pb{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 16px;scrollbar-width:none;margin:0 -16px 4px;padding:4px 16px 8px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+.uh-pb::-webkit-scrollbar{display:none}
+.uh-pb::after{content:"";flex:0 0 8px}
+.uh-panel .uh-pb a:not(#_){flex:0 0 78px;display:grid;justify-items:center;align-content:start;gap:6px;padding:0;border:0;font-size:.78rem;font-weight:500;line-height:1.2;text-align:center;scroll-snap-align:start}
+.uh-pb-pic{display:flex;align-items:center;justify-content:center;width:78px;height:96px;border-radius:12px;background:#fff;border:1px solid var(--line);overflow:hidden}
+
+/* the bag on a phone: the summary and Checkout straight after the bag's lines, then "People pair it with"; the bottle
+   pictures 80 px; the code field at 16 px (an iPhone zooms the page into a smaller field) and 44 px to tap. The side
+   column may shrink below its content only once the bag is one column (980 px and down): on a computer the two
+   "People pair it with" cards need their width, and a shrunk column pushed them 87 to 219 px off the screen */
+@media(max-width:980px){.cart-side{min-width:0}}
+.code-form input:not(#_){font-size:16px;min-height:44px}
+.code-form button:not(#_){min-height:44px;padding-left:1rem;padding-right:1rem}
+@media(max-width:560px){
+  .cart-side{display:flex;flex-direction:column}
+  .cart-side>.csum:not(#_){order:-1;position:static;padding:20px}
+  .cart-side>.csum h3:not(#_){font-size:1.15rem;margin-bottom:.8rem}
+  .cart-side>.cart-upsell:not(#_){margin:18px 0 0}
+  .citem .ci:not(#_){padding:0}
+}
+
+/* checkout: the logo, "Secure checkout" and the bag above the form; the disclaimers and policy links below it; nothing
+   floats over it. On a phone the State box has its own row (it showed "Choose a st"); every line of the order shows
+   its picture. */
+.uh-co .uh-secure{display:inline-flex;align-items:center;gap:6px;margin-right:6px;font-size:.88rem;font-weight:500;color:var(--muted);white-space:nowrap}
+body.is-checkout:not(#_){padding-bottom:env(safe-area-inset-bottom,0px)}
+body.is-checkout #cookieBar:not(#_){bottom:0 !important}
+body.is-checkout footer:not(#_):not(#__){padding-top:28px}
+@media(max-width:600px){.co-grid .field-row:has(select[name=state]){grid-template-columns:1fr}}
+.co-li.acct-row{align-items:center}
+.co-li .co-li-n{display:flex;align-items:center;gap:10px;min-width:0}
+.co-li .co-li-pic{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:10px;background:#fff;border:1px solid var(--line);overflow:hidden}
+
+/* 44 px to tap on a phone or tablet: the cookie notice's buttons, the 15%-off box's close, "No thanks" and its
+   consent box, and on pages whose footer columns stay open (home) every footer link; the policy line under the footer */
+@media(max-width:980px){
+  #cookieBar .btn:not(#_){min-height:44px !important;padding:.55rem 1.1rem !important}
+  footer .fg:not(.fg-acc) ul:not(#_){gap:0}
+  footer .fg:not(.fg-acc) li:not(#_){margin:0}
+  footer .fg:not(.fg-acc) li a{display:inline-flex;align-items:center;min-height:44px}
+  footer .fbot span a{display:inline-block;padding:12px 0}
+}
+.modal-x:not(#_){width:44px;height:44px;top:6px;right:6px;display:grid;place-items:center;border-radius:50%;z-index:2}
+.modal-no:not(#_){padding:12px 16px;min-height:44px;margin-top:.4rem}
+#leadForm label:has(#leadConsent){min-height:44px;align-items:center !important;text-align:left}
+#leadConsent{width:22px;height:22px;flex:none}
+/* the 15%-off box: the line's six bottles in a band across its top, the plain wall above them (the close button sits on
+   the wall, clear of UroBalance's cap); the page behind holds still while it is open */
+html.modal-lock{overflow:hidden}
+.modal{overflow-y:auto}
+.modal-card.has-band:not(#_){padding:0 34px 28px;overflow:hidden}
+.modal-band{margin:0 -34px 18px;aspect-ratio:1380/755;background:#efe6d3}
+.modal-band img{display:block;width:100%;height:100%;object-fit:cover}
+.modal-card.has-band .modal-x:not(#_){background:rgba(251,249,244,.9);color:var(--ink)}
+@media(max-width:600px){
+  .modal-card.has-band:not(#_){padding:0 22px 20px}
+  .modal-band{margin:0 -22px 14px}
+  .modal-card.has-band .modal-h:not(#_){font-size:1.6rem}
+}
+
+/* the page-not-found page: the search box, three bottles of the line, the season's bundle */
+.nf .nf-search:not(#_){max-width:520px;height:52px;margin:8px auto 28px;border:1px solid var(--line);background:#fff;padding:0 6px 0 20px}
+.nf .nf-search input:not(#_){font-size:16px}
+.nf-h:not(#_){font-size:1.3rem;margin:0 0 14px;color:var(--ink)}
+.nf-best{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:640px;margin:0 auto 14px;text-align:left}
+.nf-b{display:grid;gap:3px;align-content:start;color:var(--ink)}
+.nf-b-pic{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:6px;overflow:hidden}
+.nf-b b{font-weight:500;font-size:1rem;line-height:1.2}
+.nf-b small{font-size:.8rem;color:var(--muted);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nf-b>span:last-child{font-weight:500;font-size:.95rem}
+.nf-deal{max-width:640px;margin:0 auto 22px}
+
+/* 36. The content pages on a phone, and text that had gone invisible (mobile build, 2026-12-07). Measured at 375 x 667,
+   390 x 844 and 430 x 932 against the live site; the home page changes here only through this file and its pictures.
+   a. Light text on the dark bands. "h1:not(#_),h2:not(#_){color:var(--brand)}" above paints every heading brown, which
+      outranks a band's own light heading: "Upward checks the boxes" on Ingredients and the shop's "Start with the
+      bottle built for you." were brown or white on the wrong ground (1.1:1). The line hero (the Brand Partner page,
+      the collections, landing pages) had no colour at all when a page set no --la/--lad (theme.css now falls back to
+      the brand browns), so its cream lead line sat on the cream page; its heading, label and outline button are light.
+      The challenge pages' bands are in challenge.css. */
+.ic-checks .h2:not(#_){color:#fff}
+.mk-shop .sd-dark:not(#_){background:var(--brand)}
+.line-hero h1:not(#_),.band .h2.light:not(#_){color:#fff8f0}
+.line-hero .eyebrow:not(#_),.band .eyebrow.light:not(#_){color:rgba(255,248,240,.85)}
+.line-hero .cta2 .btn-out:not(#_){background:transparent;color:#fff8f0;border-color:rgba(255,248,240,.55)}
+.line-hero .cta2 .btn-out:not(#_):hover{background:#fff8f0;color:var(--brand);border-color:#fff8f0}
+
+/* b. Text at least 12 px. The labels below were 10.2 to 11.8 px (.64 to .74rem); the login and sign-up lines under the
+      heading were forced into 11.8 px mono capitals by ".sub:not(#_)" (line 23), which outranked theme.css's plain
+      .auth-card .sub. The logo's "Feel the Lift" stays as drawn: it is part of the logotype. */
+.sd-card .scard-badge:not(#_),.scard-badge:not(#_),.sd-code:not(#_),.sd-tile small:not(#_),.sd-big-in small:not(#_),
+.nums-row span:not(#_),.sd-nums span:not(#_),.hero-prod:not(#_),.sd-feat-ing:not(#_),.sd-feat-label:not(#_),
+.auth-fine:not(#_),.qkicker:not(#_),.qnav-hint:not(#_),.quiz-prog-meta:not(#_),.crumb:not(#_),.pagehead .crumb:not(#_),
+.ic-tag:not(#_),.post-nav a small:not(#_){font-size:.75rem}
+.hx-kicker:not(#_){font-size:.75rem}
+/*    The goal chip on a home card at 12 px: as wide as its card allows, its letters a little closer, and on two lines
+      where it still does not fit (beside the Flagship badge on a narrow card). At 12 px inside the old cap of 60% of the
+      card it ended in "..." ("Healthy Blood Pres..."); at .64rem it already did on six cards on a phone. */
+.sd-card .sd-code:not(#_):not(#__){max-width:100%;min-width:0;letter-spacing:.02em;white-space:normal;text-wrap:balance;line-height:1.3}
+@media(max-width:1100px){.hx-fine:not(#_){font-size:.75rem}}
+.auth-card .sub:not(#_){font-family:var(--sans);font-weight:400;font-size:.95rem;line-height:1.5;letter-spacing:0;text-transform:none;color:var(--muted);margin-bottom:1.5rem}
+
+/* c. The home hero below 1100px (P04). The phone pictures are now 1340 x 750 (about 16:9, tools/compose_hero_group.py
+      and compose_christmas_trio.py): the same row of bottles, as wide as before, with a strip of the table under it.
+      The box takes the picture's own shape, so nothing is cut at either end, and the slide tabs sit on that strip of
+      table: they covered the labels of four bottles on slide 1 and two on slide 2. Both slides keep one height. On a
+      tablet the box stops at 500 px, as before, so the heading stays on the first screen; the picture is then trimmed
+      a little, more from the table than from above the caps. */
+@media(max-width:1100px){
+  .sd-hero-bg:not(#_):not(#__),.hx-bg:not(#_){height:min(calc(100vw * 750 / 1340),500px)}
+  .sd-hero-bg img:not(#_):not(#__),.hx-bg img:not(#_){object-position:center 25%}
+  .hx-nav:not(#_){top:calc(min(calc(100vw * 750 / 1340),500px) - 50px)}
+}
+/*    The whole picture is about 42 px taller on a phone than the old cut one, so the words under it sit a little closer
+      together there: at 390 x 844 "Shop the line" ends above the bottom bar again (it had slipped under it). The
+      Christmas slide's "Add to bag" link goes under its button where the two would reach the chat button's column
+      (up to 410 px wide); beside the button it ran under the chat button. */
+@media(max-width:560px){
+  .sd-hero-in:not(#_):not(#__){padding-top:16px}
+  .hx-in:not(#_){padding-top:16px}
+  .sd-hero-copy .hero-kicker:not(#_){margin-bottom:12px}
+  .sd-hero-copy .sd-acts:not(#_){margin-top:16px;row-gap:12px}
+  .sd-hero-copy .hero-shop:not(#_){margin-top:12px}
+  .hx-kicker:not(#_){margin-bottom:8px}
+  .hx-h:not(#_):not(#__){margin-bottom:8px}
+  .hx-lead:not(#_){margin-bottom:10px}
+  .hx-price:not(#_){margin-bottom:10px}
+}
+@media(max-width:410px){.hx-copy .sd-acts:not(#_){flex-direction:column;align-items:flex-start;row-gap:8px}}
+
+/* d. The home "Our story" card on a phone (P08): the photo whole at the top of the card and the words under it on the
+      dark brown, where they ran across the three faces. The card's padding-top is the photo's height (2:3 of its width:
+      a percentage padding is a share of the width); the shade darkens only the photo's lowest strip and runs 2 px past
+      its last row, so no raw edge of the photo shows above the words. */
+@media(max-width:760px){
+  .sd-big-photo:not(#_){background:var(--bg) center top/100% auto no-repeat,#2a1d06;padding-top:calc(66.667% + 6px);min-height:0}
+  .sd-big-photo::before{bottom:auto;height:0;padding-top:calc(66.667% + 2px);background:linear-gradient(rgba(42,29,6,0) 72%,#2a1d06 100%)}
+}
+
+/* e. The quiz on a phone (P12): the first question's answers start on the first screen of a 375 x 667 phone (they
+      started at 755 px, under the bar at 609); no words are left out. Hover marks only where there is a mouse
+      (theme.css and the .qopt rule above), so a tap no longer leaves the next answer looking chosen. */
+@media(max-width:600px){
+  .quiz-hero:not(#_){padding-top:18px;padding-bottom:10px}
+  .quiz-hero h1:not(#_){font-size:1.55rem;line-height:1.12;margin-top:.35rem}
+  .quiz-sub:not(#_){font-size:.94rem;line-height:1.5;margin-top:.45rem}
+  .quiz-prog:not(#_){margin-bottom:12px}
+  .qstep-head:not(#_){margin-bottom:12px}
+  .qq:not(#_){font-size:1.35rem;margin:4px 0 2px}
+  .qhelp:not(#_){font-size:.9rem;margin-top:.2rem}
+  .qopts:not(#_){gap:8px}
+  .qopt:not(#_){padding:11px 14px}
+}
+
+/* f. Rows of filters scroll sideways on a phone (P19): the legal documents, the FAQ groups, the review products, the
+      blog categories and the Ingredients filters took a screen of wrapped pills before any content. The chosen one is
+      brought into view by a line of script after each row (legal.php, reviews.php, blog.php). */
+@media(max-width:600px){
+  .filters:not(.blog-pages):not(#_),.rv-filter:not(#_),.blog-cats:not(#_),.ic-row:not(#_){flex-wrap:nowrap;justify-content:flex-start;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin-left:-16px;margin-right:-16px;padding:2px 16px 6px;scroll-padding-inline:16px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+  .filters::-webkit-scrollbar,.rv-filter::-webkit-scrollbar,.blog-cats::-webkit-scrollbar,.ic-row::-webkit-scrollbar{display:none}
+  .filters:not(.blog-pages) a:not(#_),.rv-filter a:not(#_),.blog-cats a:not(#_),.ic-row>button:not(#_){flex:none;white-space:nowrap;min-height:44px;display:inline-flex;align-items:center}
+  .ic-az-b:not(#_){min-width:44px;justify-content:center}
+  .ic-filters:not(#_){gap:6px}
+}
+
+/* g. Ingredients on a phone (P05): one row per ingredient, the way Seed and AG1 list theirs: the photo a 64 px square (its
+      160 or 240 px thumbnail, not the 720 px photo: m/inc/ingredient_icons.php), the name, and the amount in each bottle
+      that carries it. A tap on the row opens the rest in place: the form printed on the label, what it does, the Daily
+      Value, the full story and the About fold (ingredients.php wraps them in .ic-fold, which is display:contents on a
+      computer, and its script adds .is-fold; without the script every row stays open). A link to #ing-... opens its
+      row. "The bottles" below is one row to swipe. The page was 84 screens of full-width photo cards (70,636 px at
+      390) and 10.9 MB of pictures. */
+.ic-fold{display:contents}
+.ic-open{display:none}
+@media(max-width:600px){
+  .ic-grid:not(#_){grid-template-columns:minmax(0,1fr);gap:8px}
+  .ic-card:not(#_){position:relative;display:grid;grid-template-columns:64px minmax(0,1fr) 22px;grid-template-rows:auto auto 1fr;gap:0 12px;align-items:start;padding:12px}
+  .ic-card>.ic-photo:not(#_){grid-column:1;grid-row:1 / span 3;width:64px;height:64px;aspect-ratio:1/1;margin:0;border-radius:12px}
+  .ic-card>.ic-photo.is-mark .ing-ic:not(#_){width:44px;height:44px}
+  .ic-card>h3:not(#_){grid-column:2;grid-row:1;font-size:1.02rem;line-height:1.25;margin:1px 0 0}
+  .ic-card>.ic-top:not(#_){grid-column:2;grid-row:3;justify-self:start;margin:6px 0 0}
+  .ic-fold>.ic-amt:not(#_){grid-column:2;grid-row:2;display:flex;flex-wrap:wrap;gap:2px 12px;margin:3px 0 0;padding:0;border:0}
+  .ic-fold>.ic-amt div:not(#_){display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:0 5px;font-size:.86rem;line-height:1.45}
+  .ic-fold>.ic-amt dd:not(#_){text-align:left;font-weight:600;color:var(--ink)}
+  .ic-fold>.ic-amt dd small:not(#_){display:inline;font-size:.75rem}
+  .ic-fold>.ic-amt a{position:relative;z-index:2}
+  /* a closed row is one target: a tap on a bottle's name opens the row (the names were 18 px links over the row's own
+     button); in an open row each bottle's name is a link 44 px tall */
+  .ic-fold>.ic-amt a:not(#_){display:inline-block;padding:12px 0}
+  .ic-grid.is-fold .ic-card:not(.is-open) .ic-amt a:not(#_):not(#__){padding:0;pointer-events:none}
+  .ic-fold>.ic-form:not(#_),.ic-fold>.ic-why:not(#_),.ic-fold>.ic-learn:not(#_),.ic-fold>.ic-more:not(#_){grid-column:1 / -1}
+  .ic-fold>.ic-form:not(#_){margin:12px 0 0}
+  .ic-fold>.ic-why:not(#_){margin:6px 0 0;font-size:.92rem;line-height:1.5}
+  .ic-fold>.ic-form+.ic-why:not(#_){margin-top:2px}
+  .ic-fold>.ic-why:first-child:not(#_){margin-top:12px}
+  .ic-fold>.ic-learn:not(#_){display:inline-flex;align-items:center;min-height:44px;justify-self:start;margin:2px 0 0}
+  .ic-fold>.ic-more:not(#_){margin:0;padding:0}
+  .ic-more summary:not(#_){display:flex;align-items:center;min-height:44px}
+  .ic-grid.is-fold .ic-open:not(#_){display:block;grid-column:1 / -1;grid-row:1 / span 3;align-self:stretch;position:relative;z-index:1;margin:-12px -12px 0;padding:0;border:0;border-radius:16px 16px 0 0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .ic-grid.is-fold .ic-card:not(.is-open) .ic-open:not(#_){margin-bottom:-12px;border-radius:16px}
+  .ic-grid.is-fold .ic-open::after{content:"";position:absolute;right:16px;top:50%;width:9px;height:9px;border-right:2px solid var(--gold-d);border-bottom:2px solid var(--gold-d);transform:translateY(-70%) rotate(45deg);transition:transform .2s}
+  .ic-grid.is-fold .ic-card.is-open .ic-open::after{transform:translateY(-30%) rotate(-135deg)}
+  .ic-grid.is-fold .ic-open:focus-visible{outline:2px solid var(--gold-d);outline-offset:-3px}
+  .ic-grid.is-fold .ic-card:not(.is-open) :is(.ic-form,.ic-why,.ic-learn,.ic-more):not(#_):not(#__),
+  .ic-grid.is-fold .ic-card:not(.is-open) .ic-amt dd small:not(#_):not(#__){display:none}
+  .ic-bottles .mk-grid:not(#_){display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -16px;padding:8px 16px 12px;scroll-padding:0 16px}
+  .ic-bottles .mk-grid::-webkit-scrollbar{display:none}
+  .ic-bottles .mk-grid>*:not(#_){flex:0 0 72%;min-width:0;scroll-snap-align:start}
+}
+
+/* g2. The Science page's "ingredients people are asking about" on a phone: a row each, the photo a 64 px square (its
+      160 or 240 px thumbnail) beside the name, what it does and the bottles it is in. They were six full-width cards of
+      427 px with the 720 px photos drawn at 356 px, enlarged 1.48 times on a 390 px phone at 3x. */
+@media(max-width:600px){
+  .ask-grid:not(#_){grid-template-columns:minmax(0,1fr);gap:10px}
+  .ask-card:not(#_){display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:2px 12px;align-items:start;padding:12px}
+  .ask-card>.ask-pic:not(#_){grid-column:1;grid-row:1 / span 4;width:64px;height:64px;aspect-ratio:1/1;margin:0;border-radius:12px}
+  .ask-card>.ask-pic img:not(#_){width:100%;height:100%;object-fit:cover}
+  .ask-card>.ask-pic.is-mark .ing-ic:not(#_){width:44px;height:44px}
+  .ask-card>:not(.ask-pic):not(#_){grid-column:2;min-width:0}
+  .ask-card b:not(#_){font-size:1.05rem;line-height:1.25}
+  .ask-card p:not(#_){font-size:.9rem;line-height:1.45}
+}
+
+/* h. The blog (P06, P07). "The bottle for this" card: its picture carried height="400", which beat aspect-ratio and
+      left a 190 x 400 box with the bottle in the middle. A post shows its picture on a phone too (it was hidden under
+      980 px; a tablet still hides it), product pictures sit in a 4:3 box on a phone so the bottle reads, and a post with no picture shows the
+      line on its table (blog.php) instead of an empty sand box. */
+.post-bottle img:not(#_){height:auto;max-width:240px}
+.blog-pic.is-line:not(#_){aspect-ratio:1340/750;background:#efe6d6}
+.blog-pic.is-line img:not(#_),.post-hero img.is-line:not(#_){object-fit:cover;padding:0;background:none}
+.post-hero img.is-line:not(#_){aspect-ratio:auto}
+/* on a phone only: a tablet keeps the article on its first screen, as before (a 720 x 540 picture pushed it down) */
+@media(max-width:560px){.post-hero:not(#_){display:block}}
+@media(max-width:560px){
+  .blog-pic:not(.is-line):not(#_){aspect-ratio:4/3;min-height:0}
+  .blog-pic img[src*="/assets/products/"]:not(#_){padding:6px}
 }

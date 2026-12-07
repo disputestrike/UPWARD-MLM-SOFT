@@ -163,7 +163,9 @@ if ($__sum) {
     </div>
     <div class="v2-product-copy">
       <div class="clab"><?= esc($GOAL_LABELS[$__goal] ?? 'Upward') ?></div>
-      <h1><?= esc($p['product_name']) ?></h1>
+      <?php /* a phone or tablet shows the price beside the name, so both are on the first screen under the gallery (mobile
+         build, 2026-12-07); the price itself, read out once, stays under the benefits (upward.css section 34) */ ?>
+      <div class="pd-title"><h1><?= esc($p['product_name']) ?></h1><p class="pd-hprice" aria-hidden="true"><?= esc($priceText) ?></p></div>
       <?php $__rvSum = render_summary($p['product_id']); if ($__rvSum !== ''): /* stars under the title, approved customer reviews only; nothing at zero */ ?><a href="#reviews" class="rv-jump"><?= $__rvSum ?></a><?php endif; ?>
       <?php $__po = (!$isPack && function_exists('product_outcome')) ? product_outcome(facts_sku($p)) : ['outcome' => ''];
       /* the first screen, as Seed, IM8 and Bloom open theirs: an outcome headline and three benefits above the price
@@ -455,6 +457,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   <?php if ($__qs): ?>
   <div class="sec-head pd-qhead"><p class="sub">Questions</p><h2 class="h2">Before you buy <?= esc($p['product_name']) ?></h2></div>
   <div class="pd-faq"><?php foreach ($__qs as $__qa): [$__q, $__a] = $__qa; ?><details class="faq-item"><summary><?= esc($__q) ?></summary><div class="faq-answer"><p><?= esc($__a) ?><?= !empty($__qa[2]) ? '<sup>&dagger;</sup>'.esc((string)($__qa[3] ?? '')) : '' ?></p></div></details><?php endforeach; ?></div>
+  <?php if (storefront_enabled()): /* the chat, from the questions (on a phone its floating button is off this page: it sat on the buttons) */ ?><p class="pd-ask">Another question? <button type="button" class="linklike js-chat">Ask us</button>. We reply within one business day.</p><?php endif; ?>
   <?php endif; ?>
 </div></section>
 <?php endif; ?>
@@ -472,9 +475,13 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
 </div></section>
 <?php } ?>
 <script>(function(){function open(){var d=document.getElementById('labelFold');if(d)d.open=true;}if(location.hash==='#facts')open();document.querySelectorAll('a[href="#facts"]').forEach(function(a){a.addEventListener('click',open);});})();</script>
+<?php /* the buy bars, first drawn as the script below sets them: the supply chosen at first, with its bottle count when it
+   is more than one bottle */
+$__stickyPrice = !empty($__sub) ? $subscriptionPriceText : $priceText; $__stickyN = 1;
+if (!empty($__rungs)) foreach ($__rungs as $__r) if ($__r['n'] === ($__first ?? 1)) { $__stickyN = (int)$__r['n']; $__stickyPrice = ($__stickyN > 1 ? $__stickyN.' bottles, ' : '').(!empty($__sub) ? $__r['sub'] : $__r['one']); } ?>
 <div class="stickybar" id="stickyBar"><div class="wrap">
-  <div class="sb-info"><b><?= esc($p['product_name']) ?></b><span id="sbPrice"><?= esc($priceText) ?></span></div>
-  <button class="btn btn-teal" type="button" id="sbAdd">Add to bag</button>
+  <div class="sb-info"><b><?= esc($p['product_name']) ?></b><span id="sbPrice"><?= esc($__stickyPrice) ?></span></div>
+  <button class="btn btn-teal" type="button" id="sbAdd"><?= !empty($__sub) && (int)($p['qty'] ?? 0) > 0 ? 'Start my Smartship' : 'Add to bag' ?></button>
 </div></div>
 <script>
 (function(){
@@ -496,9 +503,13 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
     document.querySelectorAll('.pd-tile[aria-pressed]').forEach(function(t){t.setAttribute('aria-pressed',t===b?'true':'false');});
   });});
   function isSub(){var r=f.querySelector('input[name=sub]:checked');return r&&r.value==='1';}
-  function sync(){ var c=f.querySelector('#ladder input[name=qty]:checked'),rp=c?c.parentNode.querySelector('.rp'):null,v=rp?rp.getAttribute('data-'+(isSub()?'sub':'one')):'';v=v||(isSub()?pSub:pOne);if(sbP)sbP.textContent=v;var sp=document.getElementById('pdStickyPrice');if(sp)sp.textContent=v; }
+  <?php /* the bars say what one tap adds: "2 bottles, $75.98" when the supply chosen is more than one bottle (a 15-serving
+     bottle starts at two), the bottle's price alone for one; on the phone bar the bottle count takes the place of the
+     daily serving, which no longer fits beside it (upward.css section 34) */ ?>
+  function sync(){ var c=f.querySelector('#ladder input[name=qty]:checked'),rp=c?c.parentNode.querySelector('.rp'):null,v=rp?rp.getAttribute('data-'+(isSub()?'sub':'one')):'';v=v||(isSub()?pSub:pOne);var n=c?(parseInt(c.value,10)||1):1;if(n>1)v=n+' bottles, '+v;if(sbP)sbP.textContent=v;var sp=document.getElementById('pdStickyPrice');if(sp)sp.textContent=v;var pb=document.getElementById('pdSticky');if(pb)pb.classList.toggle('has-count',n>1); }
   function mode(){return isSub()?'sub':'one';}
-  function paint(){var m=mode();document.querySelectorAll('#ladder .rp').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});document.querySelectorAll('#ladder .save').forEach(function(e){var v=e.getAttribute('data-'+m)||'';e.textContent=v;e.hidden=!v;});document.querySelectorAll('#ladder .rday').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});var b=document.getElementById('addBtn');if(b&&b.getAttribute('data-'+m))b.textContent=b.getAttribute('data-'+m);var mx=f.querySelector('.pd-mix');if(mx)mx.hidden=(m==='sub');rungs();document.querySelectorAll('#ladder .rung').forEach(function(r){r.classList.toggle('on',!!r.querySelector('input:checked'));});}
+  <?php /* a rung with no saving keeps an empty place for the chip, so the three prices and day prices line up (upward.css section 34) */ ?>
+  function paint(){var m=mode();document.querySelectorAll('#ladder .rp').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});var sv=document.querySelectorAll('#ladder .save'),any=[].some.call(sv,function(e){return !!e.getAttribute('data-'+m);});sv.forEach(function(e){var v=e.getAttribute('data-'+m)||'';e.textContent=v;e.hidden=!v&&!any;e.classList.toggle('is-off',!v);});document.querySelectorAll('#ladder .rday').forEach(function(e){var v=e.getAttribute('data-'+m);if(v)e.textContent=v;});var b=document.getElementById('addBtn');if(b&&b.getAttribute('data-'+m))b.textContent=b.getAttribute('data-'+m);var mx=f.querySelector('.pd-mix');if(mx)mx.hidden=(m==='sub');rungs();document.querySelectorAll('#ladder .rung').forEach(function(r){r.classList.toggle('on',!!r.querySelector('input:checked'));});}
   <?php /* Subscribe & save sends one supply per delivery: only the rung that lasts until the next delivery shows, and it is
      selected (2 for a 15-serving bottle), so a Smartship never ships three bottles a delivery by accident. One-time
      brings back the 1, 2, 3 ladder. */ ?>
@@ -507,12 +518,20 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
 
   f.addEventListener('change',function(){paint();sync();}); paint(); sync(); document.addEventListener('DOMContentLoaded',sync);   /* the bottom bar comes after this script */
   if(sbA) sbA.addEventListener('click',function(){ f.submit(); });
-  if(bar && 'IntersectionObserver' in window){
-    new IntersectionObserver(function(es){es.forEach(function(e){bar.classList.toggle('show',!e.isIntersecting);});},{threshold:0}).observe(f);
-  }
+  <?php /* the bar comes up once the buy box has been passed (it is above the screen), as Seed and IM8 do, never before the
+     shopper has reached it: on a phone it opened at once and covered the gallery */ ?>
+  <?php /* read from the box's place on every scroll frame, so a jump from below the box to above it (or back) is never missed */ ?>
+  if(bar){ var sbT=false,sbU=function(){sbT=false;bar.classList.toggle('show',f.getBoundingClientRect().bottom<0);}; window.addEventListener('scroll',function(){if(!sbT){sbT=true;requestAnimationFrame(sbU);}},{passive:true}); window.addEventListener('resize',sbU); sbU(); }
+  <?php /* "See all N studies" on a phone shows the studies after the first two (m/inc/facts.php research_html) */ ?>
+  document.querySelectorAll('.pd-research-all').forEach(function(b){b.addEventListener('click',function(){var g=document.getElementById(b.getAttribute('aria-controls'));if(!g)return;g.classList.add('is-all');b.setAttribute('aria-expanded','true');b.hidden=true;var h=g.querySelector('.pd-study-more h3');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true});}});});
   if(window.upwEvent) window.upwEvent('ViewContent',<?= json_encode(track_product_payload($p, (float)$unit['local'], (string)$unit['currency']), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
 })();
 </script>
-<div class="pd-sticky" id="pdSticky" aria-hidden="true"><span><b><?= esc($p['product_name']) ?></b><small><span id="pdStickyPrice"><?= esc($priceText) ?></span><?= ($isPack || $program) ? '' : ' &middot; '.esc(strtolower((string)($__facts['serving'] ?? 'one serving'))).' a day' ?></small></span><button type="button" class="btn" id="pdStickyBtn"><?= (int)($p['qty'] ?? 0) <= 0 ? 'Notify me' : 'Add to bag' ?></button></div>
-<script>(function(){var bar=document.getElementById('pdSticky'),box=document.getElementById('buyForm'),btn=document.getElementById('pdStickyBtn');if(!bar||!box)return;if(btn)btn.addEventListener('click',function(){var n=document.getElementById('notifyEmail')||document.getElementById('notifyBox');if(n){n.scrollIntoView({block:'center'});if(n.focus)n.focus();return;}var b=box.querySelector('button[type=submit],#addBtn');if(b)b.click();else box.submit();});if(!('IntersectionObserver' in window))return;new IntersectionObserver(function(es){es.forEach(function(e){var on=!e.isIntersecting;/* shown whenever the buy box is off screen, above or below: on a phone it starts below the first screen */bar.classList.toggle('is-on',on);bar.setAttribute('aria-hidden',on?'false':'true');});},{threshold:0}).observe(box);})();</script>
+<div class="pd-sticky<?= $__stickyN > 1 ? ' has-count' : '' ?>" id="pdSticky" aria-hidden="true"><span><b><?= esc($p['product_name']) ?></b><small><span id="pdStickyPrice"><?= esc($__stickyPrice) ?></span><?= ($isPack || $program) ? '' : '<span class="pd-sticky-dose"> &middot; '.esc(strtolower((string)($__facts['serving'] ?? 'one serving'))).' a day</span>' ?></small></span><button type="button" class="btn" id="pdStickyBtn"><?= (int)($p['qty'] ?? 0) <= 0 ? 'Notify me' : (!empty($__sub) ? 'Start my Smartship' : 'Add to bag') ?></button></div>
+<?php /* the bar comes up once the buy box has scrolled above the screen (it used to open at once, before the box was ever
+   seen, over the gallery), read from the box's place on every scroll frame so a jump past it is never missed, and its
+   button says what the main button says (Smartship or Add to bag) */ ?>
+<script>(function(){var bar=document.getElementById('pdSticky'),box=document.getElementById('buyForm'),btn=document.getElementById('pdStickyBtn');if(!bar||!box)return;if(btn)btn.addEventListener('click',function(){var n=document.getElementById('notifyEmail')||document.getElementById('notifyBox');if(n){n.scrollIntoView({block:'center'});if(n.focus)n.focus();return;}var b=box.querySelector('button[type=submit],#addBtn');if(b)b.click();else box.submit();});
+var add=document.getElementById('addBtn'),sb=document.getElementById('sbAdd');function label(){if(!add)return;var t=add.textContent;if(btn&&t)btn.textContent=t;if(sb&&t)sb.textContent=t;}box.addEventListener('change',label);label();
+var tk=false;function upd(){tk=false;var on=box.getBoundingClientRect().bottom<0;if(on===bar.classList.contains('is-on'))return;bar.classList.toggle('is-on',on);bar.setAttribute('aria-hidden',on?'false':'true');}window.addEventListener('scroll',function(){if(!tk){tk=true;requestAnimationFrame(upd);}},{passive:true});window.addEventListener('resize',upd);upd();})();</script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

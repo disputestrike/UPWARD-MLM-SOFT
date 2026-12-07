@@ -92,6 +92,14 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
     <div class="fbot"><span>© <?= date('Y') ?> <?= esc($__companyName) ?>. All rights reserved.</span><span><a href="/m/legal.php?doc=returns" style="color:inherit">Refund policy</a> · <a href="/m/legal.php?doc=shipping" style="color:inherit">Shipping policy</a> · <a href="/m/legal.php?doc=terms" style="color:inherit">Terms of service</a> · <a href="/m/legal.php?doc=privacy" style="color:inherit">Privacy policy</a> · <a href="/m/legal.php?doc=prop65" style="color:inherit">Prop 65</a> · <a href="/m/contact.php" style="color:inherit">Contact</a> · <?php if (function_exists('geoip_loaded') && geoip_loaded()): ?><a href="https://db-ip.com" rel="noopener nofollow" style="color:inherit">IP geolocation by DB-IP</a> · <?php endif; ?><button type="button" class="linklike" onclick="try{document.cookie='upw_consent=;path=/;max-age=0';}catch(e){};location.reload();">Cookie preferences</button></span></div>
   </div>
 </footer>
+<?php if (($ACTIVE ?? '') !== 'home'): /* On a phone the link columns fold into one line each, closed, as Seed's and IM8's footers do
+   (mobile build, 2026-12-07: they ran to about 1,500 px on every page). The links stay in the page; a tap on a heading
+   opens its column. Built here from the same markup, so a computer, and a browser without scripts, show every column
+   open as before. The home page keeps its footer as it is (an owner decision). Styles: upward.css section 34. */ ?>
+<script>(function(){var fg=document.querySelector('footer .fg');if(!fg||!window.matchMedia)return;var mq=matchMedia('(max-width:600px)'),made=false;
+function make(){if(made)return;made=true;[].forEach.call(fg.children,function(col,i){var h=col.querySelector(':scope>h4'),ul=col.querySelector(':scope>ul');if(!h||!ul)return;ul.id='fgList'+i;var b=document.createElement('button');b.type='button';b.className='fg-tog';b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls',ul.id);while(h.firstChild)b.appendChild(h.firstChild);h.appendChild(b);col.classList.add('fg-col');b.addEventListener('click',function(){var o=col.classList.toggle('is-open');b.setAttribute('aria-expanded',o?'true':'false');});});}
+function set(){if(mq.matches){make();fg.classList.add('fg-acc');}else fg.classList.remove('fg-acc');}set();if(mq.addEventListener)mq.addEventListener('change',set);})();</script>
+<?php endif; ?>
 <style>footer .footer-company{font-size:.84rem;margin-top:1rem;line-height:1.5}@media(min-width:981px){footer .fg.fg5{grid-template-columns:1.3fr 1fr 1fr 1fr 1fr}footer .fg.fg7{grid-template-columns:1.2fr repeat(6,1fr)}}@media(max-width:980px){footer .fg.fg7{grid-template-columns:1fr 1fr}}</style>
 
 <?php if (storefront_enabled()): $__waNum = preg_replace('/[^0-9]/', '', company_setting('whatsapp')); $__bagCount = array_sum(array_map('intval', $_SESSION['mcart'] ?? [])); ?>
@@ -160,6 +168,9 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
   if(cf&&cp){
     var ct=function(o){ cp.hidden=!o; cf.setAttribute('aria-expanded',o?'true':'false'); if(o){ var f=cp.querySelector('input[name=name]'); if(f) setTimeout(function(){ f.focus(); },60); } };
     cf.addEventListener('click',function(){ ct(cp.hidden); }); if(cx) cx.addEventListener('click',function(){ ct(false); });
+    /* "Chat with us" in the menu and "Ask us" under a product's questions open the same panel (on a phone the floating
+       button is off every page but home) */
+    document.addEventListener('click',function(e){ var j=e.target.closest&&e.target.closest('.js-chat'); if(!j) return; e.preventDefault(); var up=document.getElementById('uhPanel'),um=document.getElementById('uhMenu'); if(up&&!up.hidden){ up.hidden=true; if(um) um.setAttribute('aria-expanded','false'); } ct(true); });
     var frm=document.getElementById('chatForm');
     if(frm) frm.addEventListener('submit',function(e){ e.preventDefault(); var m=document.getElementById('chatMsg'); m.textContent='Sending…'; m.className='chat-msg';
       fetch('/m/chat.php',{method:'POST',body:new URLSearchParams(new FormData(frm))}).then(function(r){ return r.json(); })

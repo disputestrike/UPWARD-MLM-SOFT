@@ -432,10 +432,12 @@ function research_html(string $sku, string $productName): string {
     $h = '<section class="pd-research" id="research" aria-labelledby="research-h"><div class="wrap">'
        . '<div class="sec-head"><p class="sub">The science</p><h2 class="h2" id="research-h">The research behind '.$e($productName).'</h2></div>'
        . '<p class="pd-research-lead">Clinically studied ingredients, in published human studies. Every study links to its PubMed record.</p>'
-       . '<div class="pd-research-grid">';
-    foreach ($rows as $r) {
+       . '<div class="pd-research-grid" id="researchGrid">';
+    /* a phone shows the first two studies and "See all N studies" for the rest (mobile build, 2026-12-07: the section ran
+       to 2,600-5,000 px there); a computer or tablet shows every one, as before (upward.css section 34) */
+    foreach ($rows as $ri => $r) {
         $s = $r['study']; $name = trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$r['entry']['name']));
-        $h .= '<article class="pd-study"><h3>'.$e($name).'</h3>'
+        $h .= '<article class="pd-study'.($ri >= 2 ? ' pd-study-more' : '').'"><h3>'.$e($name).'</h3>'
             . (trim((string)($s['found'] ?? '')) !== '' ? '<p class="pd-study-found">'.$e($s['found']).'<sup>&dagger;</sup></p>' : '')
             . '<dl>'
             . '<div><dt>Kind of study</dt><dd>'.$e($s['design']).'</dd></div>'
@@ -446,6 +448,7 @@ function research_html(string $sku, string $productName): string {
             . '</dl><p class="pd-study-ref">'.(journal_shown((string)$s['journal']) !== '' ? $e($s['journal']).', ' : '').(int)$s['year'].'. <a href="https://pubmed.ncbi.nlm.nih.gov/'.(int)$s['pmid'].'/" rel="noopener nofollow" target="_blank">Read the study on PubMed</a></p></article>';
     }
     $h .= '</div>';
+    if (count($rows) > 2) $h .= '<button type="button" class="btn btn-out pd-research-all" aria-expanded="false" aria-controls="researchGrid">See all '.count($rows).' studies</button>';
     /* the page shows the lead studies; the Science page carries every one, so the counts never read as a contradiction */
     if (is_file(__DIR__.'/../standard.php')) {
         $slug = strtolower((string)preg_replace('/[^a-z0-9]/i', '', (string)(supplement_facts($sku)['name'] ?? $productName)));   /* the Science page's anchor, from the label name */

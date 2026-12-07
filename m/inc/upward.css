@@ -1851,6 +1851,20 @@ html.modal-lock,html.modal-lock body{overflow:hidden}
   .ic-bottles .mk-grid>*:not(#_){flex:0 0 72%;min-width:0;scroll-snap-align:start}
 }
 
+/* g2. The Science page's "ingredients people are asking about" on a phone: a row each, the photo a 64 px square (its
+      160 or 240 px thumbnail) beside the name, what it does and the bottles it is in. They were six full-width cards of
+      427 px with the 720 px photos drawn at 356 px, enlarged 1.48 times on a 390 px phone at 3x. */
+@media(max-width:600px){
+  .ask-grid:not(#_){grid-template-columns:minmax(0,1fr);gap:10px}
+  .ask-card:not(#_){display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:2px 12px;align-items:start;padding:12px}
+  .ask-card>.ask-pic:not(#_){grid-column:1;grid-row:1 / span 4;width:64px;height:64px;aspect-ratio:1/1;margin:0;border-radius:12px}
+  .ask-card>.ask-pic img:not(#_){width:100%;height:100%;object-fit:cover}
+  .ask-card>.ask-pic.is-mark .ing-ic:not(#_){width:44px;height:44px}
+  .ask-card>:not(.ask-pic):not(#_){grid-column:2;min-width:0}
+  .ask-card b:not(#_){font-size:1.05rem;line-height:1.25}
+  .ask-card p:not(#_){font-size:.9rem;line-height:1.45}
+}
+
 /* h. The blog (P06, P07). "The bottle for this" card: its picture carried height="400", which beat aspect-ratio and
       left a 190 x 400 box with the bottle in the middle. A post shows its picture on a phone too (it was hidden under
       980 px), product pictures sit in a 4:3 box on a phone so the bottle reads, and a post with no picture shows the

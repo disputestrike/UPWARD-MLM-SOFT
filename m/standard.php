@@ -434,7 +434,7 @@ require_once __DIR__.'/inc/header.php';
       <div class="ask-grid">
         <?php foreach (array_slice($buzz, 0, 6) as $bz): $la = learn_for_ingredient($bz['key']); ?>
         <a class="ask-card" href="<?= esc($la ? learn_url($la['slug']) : '/m/ingredients.php#ing-'.$bz['key']) ?>">
-          <?= ingredient_card_picture_html($bz['key'], $bz['name'], 'ask-pic') ?>
+          <?= ingredient_card_picture_html($bz['key'], $bz['name'], 'ask-pic', true) /* a 64 px square on a phone (upward.css section 36) */ ?>
           <b><?= esc($bz['name']) ?></b>
           <p><?= esc($bz['why']) ?></p>
           <small>In <?= esc(implode(', ', array_map(static fn($x) => $x['name'], $bz['in']))) ?></small>

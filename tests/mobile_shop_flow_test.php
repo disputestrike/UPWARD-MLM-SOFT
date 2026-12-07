@@ -61,7 +61,11 @@ sf('the tap on the search icon that opens the box does not close the list', str_
 
 /* 4. the menu */
 sf('the open menu is a fixed panel from the header to the bottom of the screen', str_contains($s35, '.uh-panel:not([hidden]){position:fixed;left:0;right:0;top:var(--uh-top,56px);bottom:0;') && str_contains($s35, 'overflow-y:auto;overscroll-behavior:contain;'));
-sf('the page behind holds still and the header glass is off while it is open', str_contains($s35, 'html.uh-lock,html.uh-lock body{overflow:hidden}') && str_contains($s35, 'html.uh-lock .uh:not(#_):not(#__){backdrop-filter:none;') && str_contains($header, "function lock(on){de.classList.toggle('uh-lock',on);"));
+sf('the page behind holds still and the header glass is off while it is open', str_contains($s35, 'html.uh-lock{overflow:hidden}') && str_contains($s35, 'html.uh-lock .uh:not(#_):not(#__){backdrop-filter:none;') && str_contains($header, "de.classList.toggle('uh-lock',on);"));
+/* only the root is held: with body held too, body became the scroller and the sticky header (the menu's only close
+   control) scrolled off with the page once it had been scrolled (VP-01) */
+sf("the menu holds the root only, never body, and the panel starts at the header's lower edge as it stands", !str_contains($s35, 'html.uh-lock body') && !str_contains($s35, 'uh-lock body{')
+    && str_contains($header, "if(on&&h)de.style.setProperty('--uh-top',Math.max(0,Math.round(h.getBoundingClientRect().bottom))+'px');de.classList.toggle('uh-lock',on);"));
 sf('its last link ends above the bottom bar and the cookie notice', str_contains($s35, '@media(max-width:760px){.uh-panel:not([hidden]){padding-bottom:calc(var(--bn-h,58px) + var(--ck-h,0px) + 24px + env(safe-area-inset-bottom,0px))}}'));
 sf('its rows are sized to their content (the bottle row folded to nothing)', str_contains($s35, '.uh-panel{grid-auto-rows:max-content}'));
 sf('Escape, a tap outside and Chat with us close it and free the page', str_contains($header, 'window.upwMenuClose=shut;') && str_contains($footer, 'if(window.upwMenuClose) window.upwMenuClose();'));
@@ -86,7 +90,7 @@ sf('the checkout form itself is not restyled away (field names stay)', str_conta
 
 /* 7. the 15%-off box */
 sf('close, "No thanks" and the consent box are 44 px targets', str_contains($s35, '.modal-x:not(#_){width:44px;height:44px;') && str_contains($s35, '.modal-no:not(#_){padding:12px 16px;min-height:44px;') && str_contains($s35, '#leadForm label:has(#leadConsent){min-height:44px;'));
-sf('the page behind holds still while it is open', str_contains($footer, "function lockPage(on){ document.documentElement.classList.toggle('modal-lock',on); }") && substr_count($footer, 'lockPage(') >= 4 && str_contains($s35, 'html.modal-lock,html.modal-lock body{overflow:hidden}'));
+sf('the page behind holds still while it is open', str_contains($footer, "function lockPage(on){ document.documentElement.classList.toggle('modal-lock',on); }") && substr_count($footer, 'lockPage(') >= 4 && str_contains($s35, 'html.modal-lock{overflow:hidden}') && !str_contains($s35, 'html.modal-lock body'));
 sf('the band is the line\'s own photo, built locally', str_contains($footer, '<div class="modal-band">') && is_file($root.'/m/assets/d/products/hero-group-band-720.webp') && is_file($root.'/m/assets/d/products/hero-group-band.jpg'));
 
 /* 8. page not found */

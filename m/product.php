@@ -133,7 +133,7 @@ if ($__sum) {
       $v = img_variant($u, $kind);
       return ['u' => $u, 'alt' => $alt, 'v' => $v, 'kind' => $kind,
         'scene' => (bool)preg_match('~-(info|facts)\.jpg$|^products/xmas-trio\.webp$~', $k),   /* shown edge to edge, not blended into the sand */
-        'detail' => (bool)preg_match('~-(info|facts)\.jpg$~', $k),                             /* small print: the enlarged view opens at full size */
+        'detail' => preg_match('~-(info|facts)\.jpg$~', $k, $__dm) ? $__dm[1] : '',             /* small print: the enlarged view opens it large (footer.php) */
         'sizes' => $kind === 'tight' ? '(min-width: 981px) 270px, (min-width: 600px) 45vw, calc((100vw - 32px) * .6)' : '(min-width: 981px) 528px, calc(100vw - 32px)',   /* the bottle's drawn width, rounded up so a 2x phone takes the 464 px copy */
         'photo' => $v && !empty($v['jpg']) ? img_copy_url($v['jpg']) : $u, 'zoom' => $v ? img_largest($v) : $u];
     };
@@ -157,9 +157,9 @@ if ($__sum) {
     $__slides = array_slice($__slides, 0, 7);
     $__m0 = $__slides[0]; ?>
     <div class="pd-galcol"><div class="gal cover" style="--gal:<?= esc(ptint_hex(pcolor($p), 0.12)) ?>"><?= img_html($__m0['u'], ['kind' => $__m0['kind'], 'id' => 'galMain', 'alt' => $__m0['alt'], 'priority' => true, 'sizes' => $__m0['sizes'], 'width' => 800, 'height' => 800,
-      'class' => trim((strncmp($__m0['u'], 'data:', 5) !== 0 ? 'ph' : '').($__m0['scene'] ? ' scene' : '')), 'attrs' => ['data-zoom' => $__m0['zoom'], 'data-detail' => $__m0['detail'] ? '1' : null]]) ?>
+      'class' => trim((strncmp($__m0['u'], 'data:', 5) !== 0 ? 'ph' : '').($__m0['scene'] ? ' scene' : '')), 'attrs' => ['data-zoom' => $__m0['zoom'], 'data-detail' => $__m0['detail'] !== '' ? $__m0['detail'] : null]]) ?>
     </div>
-      <?php if (count($__slides) > 1): ?><div class="pd-tiles" role="group" aria-label="<?= esc($__pn) ?> photos"><?php foreach ($__slides as $__si => $__s): ?><button type="button" class="pd-tile<?= $__s['scene'] ? ' is-scene' : '' ?>" aria-pressed="<?= $__si === 0 ? 'true' : 'false' ?>" aria-label="<?= esc($__s['alt']) ?>" data-photo="<?= esc($__s['photo']) ?>" data-srcset="<?= esc($__s['v'] ? img_srcset($__s['v']) : '') ?>" data-sizes="<?= esc($__s['sizes']) ?>" data-zoom="<?= esc($__s['zoom']) ?>" data-scene="<?= $__s['scene'] ? '1' : '' ?>" data-detail="<?= $__s['detail'] ? '1' : '' ?>" data-w="<?= (int)($__s['v']['w'] ?? 800) ?>" data-h="<?= (int)($__s['v']['h'] ?? 800) ?>"><?= img_html($__s['u'], ['kind' => 'thumb', 'alt' => '', 'sizes' => '80px', 'width' => 160, 'height' => 160]) ?></button><?php endforeach; ?></div><?php endif; ?>
+      <?php if (count($__slides) > 1): ?><div class="pd-tiles" role="group" aria-label="<?= esc($__pn) ?> photos"><?php foreach ($__slides as $__si => $__s): ?><button type="button" class="pd-tile<?= $__s['scene'] ? ' is-scene' : '' ?>" aria-pressed="<?= $__si === 0 ? 'true' : 'false' ?>" aria-label="<?= esc($__s['alt']) ?>" data-photo="<?= esc($__s['photo']) ?>" data-srcset="<?= esc($__s['v'] ? img_srcset($__s['v']) : '') ?>" data-sizes="<?= esc($__s['sizes']) ?>" data-zoom="<?= esc($__s['zoom']) ?>" data-scene="<?= $__s['scene'] ? '1' : '' ?>" data-detail="<?= esc($__s['detail']) ?>" data-w="<?= (int)($__s['v']['w'] ?? 800) ?>" data-h="<?= (int)($__s['v']['h'] ?? 800) ?>"><?= img_html($__s['u'], ['kind' => 'thumb', 'alt' => '', 'sizes' => '80px', 'width' => 160, 'height' => 160]) ?></button><?php endforeach; ?></div><?php endif; ?>
     </div>
     <div class="v2-product-copy">
       <div class="clab"><?= esc($GOAL_LABELS[$__goal] ?? 'Upward') ?></div>
@@ -495,10 +495,10 @@ if (!empty($__rungs)) foreach ($__rungs as $__r) if ($__r['n'] === ($__first ?? 
     var pic=m.parentNode&&m.parentNode.tagName==='PICTURE'?m.parentNode:null, ss=b.getAttribute('data-srcset')||'';
     if(ss&&!pic){pic=document.createElement('picture');pic.className='upw-pic';m.parentNode.insertBefore(pic,m);pic.appendChild(m);}
     var so=pic?pic.querySelector('source'):null;
-    if(ss){if(!so){so=document.createElement('source');so.type='image/webp';pic.insertBefore(so,m);}so.setAttribute('sizes',b.getAttribute('data-sizes')||'100vw');so.setAttribute('srcset',ss);}else if(so){so.parentNode.removeChild(so);}
+    if(ss){if(!so){so=document.createElement('source');pic.insertBefore(so,m);}so.type='image/webp';so.setAttribute('sizes',b.getAttribute('data-sizes')||'100vw');so.setAttribute('srcset',ss);}else if(so){so.parentNode.removeChild(so);}
     m.setAttribute('width',b.getAttribute('data-w')||'800');m.setAttribute('height',b.getAttribute('data-h')||'800');
     m.src=b.getAttribute('data-photo');m.alt=b.getAttribute('aria-label')||m.alt;
-    m.setAttribute('data-zoom',b.getAttribute('data-zoom')||'');if(b.getAttribute('data-detail'))m.setAttribute('data-detail','1');else m.removeAttribute('data-detail');
+    m.setAttribute('data-zoom',b.getAttribute('data-zoom')||'');if(b.getAttribute('data-detail'))m.setAttribute('data-detail',b.getAttribute('data-detail'));else m.removeAttribute('data-detail');
     m.classList.toggle('scene',b.getAttribute('data-scene')==='1');
     document.querySelectorAll('.pd-tile[aria-pressed]').forEach(function(t){t.setAttribute('aria-pressed',t===b?'true':'false');});
   });});

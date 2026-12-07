@@ -251,8 +251,9 @@ if ($ACTIVE !== 'home' && !$CHECKOUT_MODE && storefront_enabled() && $__liveRows
   </div>
   <script>(function(){var b=document.getElementById('uhSearchBtn'),s=document.getElementById('uhSearch'),m=document.getElementById('uhMenu'),p=document.getElementById('uhPanel'),h=document.getElementById('uh'),de=document.documentElement;
   /* the menu on a phone or tablet is a panel from under the header to the bottom of the screen, scrolled on its own while
-     the page behind stays put (upward.css section 35); --uh-top is where the header ends when it opens */
-  function lock(on){de.classList.toggle('uh-lock',on);if(on&&h)de.style.setProperty('--uh-top',Math.max(0,Math.round(h.getBoundingClientRect().bottom))+'px');}
+     the page behind stays put (upward.css section 35); --uh-top is where the header ends when it opens, read before the
+     page is held still */
+  function lock(on){if(on&&h)de.style.setProperty('--uh-top',Math.max(0,Math.round(h.getBoundingClientRect().bottom))+'px');de.classList.toggle('uh-lock',on);}
   function tog(btn,el,focus){var open=el.hidden;el.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');if(el===p)lock(open);if(open&&focus){var i=el.querySelector('input');if(i)i.focus();}}
   function shut(){if(p&&!p.hidden){p.hidden=true;m&&m.setAttribute('aria-expanded','false');lock(false);}}
   window.upwMenuClose=shut;

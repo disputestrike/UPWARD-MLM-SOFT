@@ -67,7 +67,7 @@ if ($faq) $ldFaq = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'm
   <h1><?= esc($art['title']) ?></h1>
   <p class="pagehead-lead"><?= esc($art['summary']) ?></p>
   <p class="learn-meta">By the Upward team &middot; Updated <?= esc(date('F Y', $updated)) ?><?= $reviewed !== '' ? ' &middot; Reviewed by '.esc($reviewed) : '' ?></p>
-</div><?php if ($ing): ?><div class="learn-mark"><?= ingredient_icon_html((string)$art['ingredient'], $art['title'], 120) ?></div><?php elseif ($goalEntry): ?><div class="learn-bottle"><?php $__lb = product_lineup_art($goalEntry, 'pack'); ?><?= img_html($__lb !== '' ? $__lb : product_lineup_art($goalEntry), ['kind' => $__lb !== '' ? 'full' : 'tight', 'alt' => $goalEntry['name'], 'sizes' => $__lb !== '' ? '220px' : '134px', 'width' => 600, 'height' => 600]) ?></div><?php endif; ?></div></div>
+</div><?php if ($ing): ?><div class="learn-mark"><?= ingredient_icon_html((string)$art['ingredient'], $art['title'], 120) ?></div><?php elseif ($goalEntry): ?><div class="learn-bottle"><?php $__lb = product_lineup_art($goalEntry, 'pack'); ?><?= img_html($__lb !== '' ? $__lb : product_lineup_art($goalEntry), ['kind' => $__lb !== '' ? 'full' : 'tight', 'alt' => $goalEntry['name'], 'priority' => true, 'sizes' => $__lb !== '' ? '220px' : '134px', 'width' => 600, 'height' => 600]) ?></div><?php endif; ?></div></div>
 
 <section class="learn-body"><div class="wrap learn-cols">
   <article class="learn-main">

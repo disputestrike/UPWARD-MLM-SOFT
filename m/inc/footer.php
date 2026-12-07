@@ -216,7 +216,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
 <?php /* the box opens with the line photo cropped to a band round the six bottles (mobile build, 2026-12-07); the home
    page's box stays text only until the owner decides (an owner decision) */
 $__bandFile = __DIR__.'/../assets/products/hero-group.webp';
-$__band = (($ACTIVE ?? '') !== 'home' && is_file($__bandFile)) ? img_html('/m/assets/products/hero-group.webp?v='.(int)@filemtime($__bandFile), ['kind' => 'band', 'alt' => '', 'sizes' => '(max-width: 520px) calc(100vw - 40px), 460px', 'width' => 1380, 'height' => 575]) : ''; ?>
+$__band = (($ACTIVE ?? '') !== 'home' && is_file($__bandFile)) ? img_html('/m/assets/products/hero-group.webp?v='.(int)@filemtime($__bandFile), ['kind' => 'band', 'alt' => '', 'sizes' => '(max-width: 520px) calc(100vw - 40px), 460px', 'width' => 1380, 'height' => 755]) : ''; ?>
 <div class="modal" id="leadModal" hidden>
   <div class="modal-card<?= $__band !== '' ? ' has-band' : '' ?>">
     <button class="modal-x" id="leadX" type="button" aria-label="Close">&times;</button>
@@ -345,8 +345,13 @@ if (function_exists('track_pending_events_script')) echo track_pending_events_sc
   }
   function say(t){ if(!hint) return; hint.textContent=t; hint.hidden=!t; }
   /* full size: the picture at its own width, at most 1200 px and on a phone about two and a half screens across (small
-     print reads at 15-16 px), the box scrolled so the point tapped stays in view */
-  function wide(c){ return Math.min(c.naturalWidth,1200,Math.max(820,Math.round(window.innerWidth*2.3))); }
+     print reads at 15-16 px), the box scrolled so the point tapped stays in view. The Supplement Facts are drawn so
+     their panel (10% to 68% across every facts picture) spans the screen: each ingredient beside its amount, read
+     without moving sideways (at two and a half screens the amounts were off to the right). */
+  function wide(c){
+    if(c.getAttribute('data-detail')==='facts') return Math.min(c.naturalWidth,Math.round(inn.clientWidth/0.615));
+    return Math.min(c.naturalWidth,1200,Math.max(820,Math.round(window.innerWidth*2.3)));
+  }
   function full(c,on,fx,fy){
     inn.classList.toggle('is-full',on); c.classList.toggle('can-zoom',!on);
     if(on){ c.style.width=wide(c)+'px'; inn.scrollLeft=Math.max(0,fx*c.offsetWidth-inn.clientWidth/2); inn.scrollTop=Math.max(0,fy*c.offsetHeight-inn.clientHeight/2); say(verb+' to fit'); }
@@ -358,8 +363,8 @@ if (function_exists('track_pending_events_script')) echo track_pending_events_sc
     inn.innerHTML=''; inn.classList.remove('is-full'); inn.scrollTop=0; inn.scrollLeft=0; say(''); var c;
     if(z.tagName==='IMG'){
       c=new Image(); c.alt=z.alt||'';
-      var detail=z.getAttribute('data-detail')==='1';
-      c.addEventListener('load',function(){ if(!zoomable(c)) return; if(detail) full(c,true,0.25,0); else full(c,false); });
+      var detail=z.getAttribute('data-detail')||''; if(detail) c.setAttribute('data-detail',detail);
+      c.addEventListener('load',function(){ if(!zoomable(c)) return; if(detail) full(c,true,detail==='facts'?0.39:0.25,0); else full(c,false); });
       c.src=z.getAttribute('data-zoom')||z.currentSrc||z.src;
     }
     else { c=z.cloneNode(true); c.removeAttribute('id'); c.classList.remove('zoomx-can'); c.classList.add('zoomx-panel'); }

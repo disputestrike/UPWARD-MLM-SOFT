@@ -246,6 +246,28 @@ consent_record($e11, false, 'checkout');
 $afterCheckout = consent_ok($e11);
 consent_record($e11, false, 'unsubscribe');
 emf_check('11: an unticked box at checkout keeps the subscription; the unsubscribe link ends it', $afterCheckout && !consent_ok($e11));
+/* main's m/save-bag.php records a consent when the checkout box is ticked for an address that had none, and takes it back
+   on an untick ('checkout_untick'). An order placed with the box unticked takes back that same consent of this visit even
+   when the untick never reached save-bag.php; an order placed with the box ticked makes it the shopper's own, so a later
+   unticked box in the visit keeps it. Neither touches a subscriber who had said yes before (save-bag's granted false). */
+$latest11 = static fn(string $email): string => (string)emf_scalar($db, "SELECT CONCAT(action,'/',source) FROM m_marketing_consent_events WHERE email=".emf_q($db, $email).' ORDER BY id DESC LIMIT 1');
+$e11u = emf_addr('untick');
+consent_record($e11u, true, 'checkout_email'); $_SESSION['m_bag_saved'] = ['email' => $e11u, 'granted' => true];
+consent_record($e11u, false, 'checkout');
+$untick11 = [consent_ok($e11u), $latest11($e11u), isset($_SESSION['m_bag_saved'])];
+$e11t = emf_addr('ticked');
+consent_record($e11t, true, 'checkout_email'); $_SESSION['m_bag_saved'] = ['email' => $e11t, 'granted' => true];
+consent_record($e11t, true, 'checkout');
+consent_record($e11t, false, 'checkout');
+$ticked11 = [consent_ok($e11t), $latest11($e11t), $_SESSION['m_bag_saved'] ?? null];
+$e11s = emf_addr('subscriber');
+$consent($e11s); $_SESSION['m_bag_saved'] = ['email' => $e11s, 'granted' => false];
+consent_record($e11s, false, 'checkout');
+$sub11 = consent_ok($e11s);
+unset($_SESSION['m_bag_saved']);
+emf_check('11: an order placed with the box unticked takes back only the consent save-bag recorded in this visit; a ticked order or an earlier yes keeps it',
+    $untick11 === [false, 'withdrawn/checkout_untick', false] && $ticked11 === [true, 'granted/checkout', ['email' => $e11t, 'granted' => false]] && $sub11,
+    json_encode([$untick11, $ticked11, $sub11]));
 
 /* ---------- 12. and 13. the welcome series ---------- */
 $e12 = emf_addr('checkout'); $e12b = emf_addr('buyer');

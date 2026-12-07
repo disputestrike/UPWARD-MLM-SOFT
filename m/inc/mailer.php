@@ -276,7 +276,18 @@ function consent_record($email, $granted, $source=''){
   if ($source === '') $source = 'unspecified';
   /* An unticked "email me offers" box at checkout or sign-up is not a request to unsubscribe: it records nothing, so an
      existing subscriber stays subscribed. Only the unsubscribe page, the account preference and admin actions
-     withdraw. (Checkout, PayPal and Paystack all pass 'checkout'; the sign-up page passes 'register'.) */
+     withdraw. (Checkout, PayPal and Paystack all pass 'checkout'; the sign-up page passes 'register'.)
+     The one consent an unticked checkout box takes back is the one m/save-bag.php recorded earlier in this same visit
+     for an address that had none ($_SESSION['m_bag_saved'] granted): unticking the box on the page takes it back as
+     'checkout_untick', and an order placed with the box unticked does the same, so the shopper's last answer counts even
+     when that untick never reached save-bag.php. An order placed with the box ticked makes that consent the shopper's
+     own: no later unticked box in the visit takes it back. */
+  $checkoutBox = in_array(strtolower($source), ['checkout', 'paypal', 'paystack'], true);
+  $bagSaved = $checkoutBox && is_array($_SESSION['m_bag_saved'] ?? null) ? $_SESSION['m_bag_saved'] : [];
+  if ($bagSaved && !empty($bagSaved['granted']) && email_normalize($bagSaved['email'] ?? '') === $email) {
+    if ($granted) $_SESSION['m_bag_saved']['granted'] = false;
+    else { unset($_SESSION['m_bag_saved']); $source = 'checkout_untick'; }
+  }
   if (!$granted && in_array(strtolower($source), ['checkout', 'register', 'paypal', 'paystack'], true)) return true;
   $action = $granted ? 'granted' : 'withdrawn';
   $legal = substr(trim((string)(getenv('MARKETING_LEGAL_VERSION') ?: 'privacy-2026-07')), 0, 40);

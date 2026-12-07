@@ -437,8 +437,10 @@ rv_check('(b) after unsubscribing, the waiting request is withdrawn and nothing 
 /* a complaint or a bounce on file is never replaced by a later unticked checkout box (suppress_email() keeps the stronger
    reason), so the country rule cannot let a review request through to that address */
 $suppressRow = static fn(string $email): array => $db->query('SELECT reason,source FROM m_suppress WHERE email='.rv_q($db, $email))->fetch_assoc() ?: [];
-$bc = $order('bc', [[RV_CARDIO, 30]]); consent_record($bc['email'], true, 'account'); suppress_email($bc['email'], 'complained', 'resend_webhook'); consent_record($bc['email'], false, 'checkout'); $at($bc, 21);
-$bb = $order('bb', [[RV_CARDIO, 30]]); suppress_email($bb['email'], 'bounced', 'resend_webhook'); consent_record($bb['email'], false, 'checkout'); $at($bb, 21);
+/* since feat/emails G1.9 an unticked box records nothing, so each address also gets the withdrawal a checkout still
+   writes: the box ticked and unticked again (save-bag.php's 'checkout_untick'), which must not replace the stronger reason */
+$bc = $order('bc', [[RV_CARDIO, 30]]); consent_record($bc['email'], true, 'account'); suppress_email($bc['email'], 'complained', 'resend_webhook'); consent_record($bc['email'], false, 'checkout'); consent_record($bc['email'], false, 'checkout_untick'); $at($bc, 21);
+$bb = $order('bb', [[RV_CARDIO, 30]]); suppress_email($bb['email'], 'bounced', 'resend_webhook'); consent_record($bb['email'], false, 'checkout'); consent_record($bb['email'], false, 'checkout_untick'); $at($bb, 21);
 $scan();
 rv_check('(b) a complaint or a bounce stays on file when the checkout box is later left unticked, and no review request goes to either', $suppressRow($bc['email']) === ['reason' => 'complained', 'source' => 'resend_webhook']
     && $suppressRow($bb['email']) === ['reason' => 'bounced', 'source' => 'resend_webhook'] && !review_request_open($bc['email']) && !review_request_open($bb['email']) && $queued($bc) === 0 && $queued($bb) === 0,

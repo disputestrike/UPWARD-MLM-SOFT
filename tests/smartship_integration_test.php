@@ -382,7 +382,7 @@ $annualRow = ss_sub($db, $annualId);
 $annualNext = (float)smartship_build_totals($db, $annualRow)['total'];
 smartship_queue_notice($db, $annualRow, ss_d(7));
 $noticeHtml = (string)ss_scalar($db, "SELECT html FROM m_email_queue WHERE flow='account_smartship_notice' AND to_email='smartship-annual@example.test' ORDER BY id DESC LIMIT 1");
-ss_check('a reminder after a price change names the old and the new price, and links to cancel', str_contains($noticeHtml, 'Your price for this delivery changes from '.esc(money_in(1, 'NGN')).' to '.esc(money_in($annualNext, 'NGN')).'.') && str_contains($noticeHtml, '>Cancel</a>') && str_contains($noticeHtml, 'Your Upward Smartship renews on <b>'.date('F j, Y', strtotime(ss_d(7))).'</b>.'), substr(strip_tags($noticeHtml), 0, 400));
+ss_check('a reminder after a price change names the old and the new price, and links to cancel', str_contains($noticeHtml, 'Your price for this delivery changes from '.esc(money_in(1, 'NGN')).' to '.esc(money_in($annualNext, 'NGN')).'.') && str_contains($noticeHtml, '>Cancel</a>') && str_contains($noticeHtml, 'Your next Smartship order is scheduled for <b>'.date('M j, Y', strtotime(ss_d(7))).'</b>:'), substr(strip_tags($noticeHtml), 0, 400));
 ss_check('the reminder is sent 7 days ahead even though 3 is stored', (int)setting('smartship.notice_days', 0) === 3 && smartship_notice_days() === 7);
 
 /* put back what this test changed for the tests after it: the delivery zones, and no fixture bottles left on sale */

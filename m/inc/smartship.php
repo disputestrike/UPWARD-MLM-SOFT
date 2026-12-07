@@ -472,25 +472,39 @@ function smartship_audit(mysqli $db, int $subscriptionId, string $action, string
     @$stmt->execute();
 }
 
+/* The Smartship paused after its last renewal attempt failed (copy: docs/email-after-merge.md, section B, Paused). The
+   reason sentence says what happened, in plain words: a bottle out of stock or a Smartship not paid by a saved card was
+   never charged, and a card or PayPal payment that did not go through charged nothing. */
+function smartship_paused_message(array $subscription, string $reason): array
+{
+    $byPaypal = (string)($subscription['payment_method'] ?? '') === 'paypal';
+    if (!smartship_pays_by_card($subscription)) {
+        $why = 'We could not set up your next Smartship order, so your Smartship is paused. Nothing was charged';
+        $help = 'You can order any bottle one-time from the shop, or cancel the Smartship from your Smartship page.';
+    } elseif (smartship_failure_is_stock($reason)) {
+        $why = 'Your next Smartship delivery was held because a bottle is out of stock, so your Smartship is paused. Nothing was charged';
+        $help = 'You can swap the bottle, change the date or cancel from your Smartship page.';
+    } else {
+        $why = ($byPaypal ? 'Your PayPal payment' : 'Your card payment').' did not go through after the scheduled retry attempts, so your Smartship is paused. Nothing was charged';
+        $help = $byPaypal ? 'Check the payment method in your PayPal account, then resume.' : 'To use a different card, pay for any order with it while signed in, and Smartship uses that card next time.';
+    }
+    return [
+        'subject' => 'Your Smartship is paused',
+        'heading' => 'Your Smartship is paused',
+        'preheader' => 'Nothing is charged until you resume it.',
+        'blocks' => [eui_p(esc($why).', and nothing will be until you resume it.'), eui_p(esc($help)), eui_p('You can resume it any time from your account.')],
+        'cta' => ['label' => 'Resume Smartship', 'url' => app_url().'/m/subscription.php'],
+    ];
+}
+
 function smartship_queue_paused_email(array $subscription, string $reason): bool
 {
-    if (!function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
+    if (!function_exists('notify_send')) return false;
     $email = strtolower((string)$subscription['email']);
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
-    $name = (string)($subscription['name'] ?? '');
-    /* A Smartship that is not paid by a saved card was never charged: say what happened in plain words, not a code. */
-    if (!smartship_pays_by_card($subscription)) {
-        $body = '<p style="margin:0 0 14px">We could not set up your next Upward Smartship order, so your Smartship has been paused. Nothing was charged.</p>'
-            .'<p style="margin:0 0 14px">You can order any bottle one-time from the shop, or cancel the Smartship from your Smartship page.</p>';
-        $html = email_layout('Your Smartship is paused', $body, ['label' => 'Manage Smartship', 'url' => app_url().'/m/subscription.php']);
-        return (bool)mail_enqueue($email, $name, 'account_smartship_paused', 'Your Upward Smartship is paused', $html, 'smartship-paused:'.(int)$subscription['id'].':'.date('YmdHis'));
-    }
-    $byPaypal = (string)($subscription['payment_method'] ?? '') === 'paypal';
-    $body = '<p style="margin:0 0 14px">We could not renew your Upward Smartship after the scheduled retry attempts, so it has been paused.</p>'
-        .'<p style="margin:0 0 14px">'.(smartship_failure_is_stock($reason) ? 'This delivery was held because a bottle is out of stock. Nothing was charged.' : ($byPaypal ? 'Your PayPal payment did not go through, so nothing was charged.' : 'Your card payment did not go through, so nothing was charged.')).'</p>'
-        .'<p style="margin:0 0 14px">'.($byPaypal ? 'Check the payment method in your PayPal account, then resume.' : 'To use a different card, pay for any order with it while signed in, and Smartship uses that card next time.').' You can also resume, change the date, or cancel from your Smartship page.</p>';
-    $html = email_layout('Your Smartship is paused', $body, ['label' => 'Manage Smartship', 'url' => app_url().'/m/subscription.php']);
-    return (bool)mail_enqueue($email, $name, 'account_smartship_paused', 'Your Upward Smartship is paused', $html, 'smartship-paused:'.(int)$subscription['id'].':'.date('YmdHis'));
+    $m = smartship_paused_message($subscription, $reason);
+    return notify_send($email, (string)($subscription['name'] ?? ''), 'account_smartship_paused', $m['subject'], $m['heading'], [], $m['cta'],
+        'smartship-paused:'.(int)$subscription['id'].':'.date('YmdHis'), ['preheader' => $m['preheader'], 'blocks' => $m['blocks']]);
 }
 
 /* Is this Smartship renewed by charging a saved payment method (a Paystack card or a saved PayPal)? Anything else (bank
@@ -500,46 +514,44 @@ function smartship_pays_by_card(array $subscription): bool
     return in_array((string)($subscription['payment_method'] ?? 'paystack'), ['paystack', 'paypal'], true);
 }
 
-/* The Smartship charge failed and will be tried again: tell the customer before it pauses. A Smartship that is not paid
-   by a saved card (one started in a country with no card renewal, such as the United States before go-live audit
-   2026-11-12 #87) was never charged, and its email says so. */
-function smartship_queue_retry_email(array $subscription, string $nextRetry, string $reason = ''): bool
+/* The Smartship charge failed and will be tried again: tell the customer before it pauses (copy:
+   docs/email-after-merge.md, section B, Retry). A Smartship that is not paid by a saved card (one started in a country
+   with no card renewal, such as the United States before go-live audit 2026-11-12 #87) was never charged, nor was one
+   held for a bottle out of stock, and their emails say so. $amount is what the renewal tried to charge and $triedOn the
+   day it tried, when known. */
+function smartship_retry_message(array $subscription, string $nextRetry, string $reason = '', ?float $amount = null, string $triedOn = ''): array
 {
     $base = function_exists('app_url') ? app_url() : '';
+    $manage = ['label' => 'Manage my Smartship', 'url' => $base.'/m/subscription.php'];
+    $again = notify_fill('We will try again on {date}.', ['date' => email_date(substr($nextRetry, 0, 10))]);
     /* a bottle out of stock: nothing was tried on the card */
     if (smartship_failure_is_stock($reason)) {
-        return notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_retry',
-            'Your next Upward Smartship delivery is on hold', 'Your next Smartship delivery is on hold',
-            ['This delivery was held because a bottle is out of stock. Nothing was charged.',
-             notify_fill('We will try again on {date}.', ['date' => substr($nextRetry, 0, 10)]),
-             'If it still cannot ship, your Smartship pauses. You can swap the bottle, skip, or cancel from your Smartship page.'],
-            ['label' => 'Manage Smartship', 'url' => $base.'/m/subscription.php'], 'smartship-retry:'.(int)$subscription['id'].':'.substr($nextRetry, 0, 10));
+        return ['subject' => 'Your next Smartship delivery is on hold', 'heading' => 'Your next delivery is on hold', 'preheader' => 'A bottle is out of stock. Nothing was charged.',
+            'blocks' => [eui_p('This delivery was held because a bottle is out of stock. Nothing was charged. '.$again),
+                eui_p('If it still cannot ship, your Smartship pauses. You can swap the bottle, skip, or cancel from your Smartship page.')], 'cta' => $manage];
     }
     if (!smartship_pays_by_card($subscription)) {
-        return notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_retry',
-            'Your next Upward Smartship order is not set up yet', 'Your next Smartship order is not set up yet',
-            ['We could not set up your next Smartship order for payment. Nothing was charged.',
-             notify_fill('We will try again on {date}.', ['date' => substr($nextRetry, 0, 10)]),
-             'If it still cannot be set up, your Smartship pauses. You can order any bottle one-time from the shop at any time.'],
-            ['label' => 'Manage Smartship', 'url' => $base.'/m/subscription.php'], 'smartship-retry:'.(int)$subscription['id'].':'.substr($nextRetry, 0, 10));
+        return ['subject' => 'Your next Smartship order is not set up yet', 'heading' => 'Your next order is not set up yet', 'preheader' => 'Nothing was charged.',
+            'blocks' => [eui_p('We could not set up your next Smartship order for payment. Nothing was charged. '.$again),
+                eui_p('If it still cannot be set up, your Smartship pauses. You can order any bottle one-time from the shop at any time.')], 'cta' => $manage];
     }
-    $cost = isset($subscription['currency']) ? (string)$subscription['currency'] : '';
-    if ((string)($subscription['payment_method'] ?? '') === 'paypal') {
-        return notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_retry',
-            'Your Upward Smartship payment did not go through', 'Your Smartship payment did not go through',
-            ['We tried to charge your PayPal account for your next Smartship order and it did not go through. Nothing was charged.',
-             notify_fill('We will try again on {date}.', ['date' => substr($nextRetry, 0, 10)]),
-             'Check the payment method in your PayPal account.',
-             'If it keeps failing, your Smartship pauses. Nothing is lost and you can restart it any time.'],
-            ['label' => 'Manage Smartship', 'url' => $base.'/m/subscription.php'], 'smartship-retry:'.(int)$subscription['id'].':'.substr($nextRetry, 0, 10));
-    }
-    return notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_retry',
-        'Your Upward Smartship payment did not go through', 'Your Smartship payment did not go through',
-        ['We tried to charge your card for your next Smartship order and it did not go through'.($cost !== '' ? ' ('.esc($cost).')' : '').'. Nothing was charged.',
-         notify_fill('We will try again on {date}.', ['date' => substr($nextRetry, 0, 10)]),
-         'To use a different card, pay for any order with it while signed in, and Smartship uses that card next time.',
-         'If it keeps failing, your Smartship pauses. Nothing is lost and you can restart it any time.'],
-        ['label' => 'Manage Smartship', 'url' => $base.'/m/subscription.php'], 'smartship-retry:'.(int)$subscription['id'].':'.substr($nextRetry, 0, 10));
+    $currency = (string)($subscription['currency'] ?? '') ?: (string)(smartship_country_for($subscription)['currency'] ?? 'USD');
+    $byPaypal = (string)($subscription['payment_method'] ?? '') === 'paypal';
+    $what = ($amount !== null && $amount > 0 ? esc(money_in($amount, $currency)).' ' : '').($byPaypal ? 'to your PayPal account' : 'to your card');
+    $when = $triedOn !== '' ? ' on '.esc(email_date($triedOn)) : '';
+    return ['subject' => 'We could not charge your Smartship', 'heading' => 'Please check your payment', 'preheader' => 'We will try again on '.email_date(substr($nextRetry, 0, 10)).'.',
+        'blocks' => [
+            eui_p('We tried to charge '.$what.' for your Smartship'.$when.' and the payment did not go through. Nothing was charged. '.$again),
+            eui_p('To keep your delivery on time, update your payment method. '.($byPaypal ? 'Check the payment method in your PayPal account.' : 'To use a different card, pay for any order with it while signed in, and Smartship uses that card next time.')),
+            eui_p('If it keeps failing, your Smartship pauses. Nothing is lost and you can restart it any time.'),
+        ], 'cta' => $manage];
+}
+
+function smartship_queue_retry_email(array $subscription, string $nextRetry, string $reason = '', ?float $amount = null, string $triedOn = ''): bool
+{
+    $m = smartship_retry_message($subscription, $nextRetry, $reason, $amount, $triedOn);
+    return notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_retry', $m['subject'], $m['heading'], [], $m['cta'],
+        'smartship-retry:'.(int)$subscription['id'].':'.substr($nextRetry, 0, 10), ['preheader' => $m['preheader'], 'blocks' => $m['blocks']]);
 }
 
 /* Did the renewal fail because a bottle was out of stock (no charge was tried)? */
@@ -581,21 +593,71 @@ function smartship_subscription_terms(mysqli $db, array $subscription): string
     return smartship_terms_text($subtotal, $currency, $days, (string)($subscription['payment_method'] ?? 'paystack'), $next);
 }
 
+/* One Smartship delivery as its emails show it: the bottles with their amounts, delivery, tax and the total, in the
+   Smartship's currency (smartship_build_totals() unless the caller has the totals). null when it cannot be priced. */
+function smartship_email_order(mysqli $db, array $subscription, ?array $totals = null): ?array
+{
+    if ($totals === null) {
+        try { $totals = smartship_build_totals($db, $subscription); } catch (Throwable $error) { return null; }
+    }
+    $lines = [];
+    foreach ((array)($totals['items'] ?? []) as $item) $lines[] = ['name' => (string)$item['name'], 'qty' => (int)$item['qty'], 'amount' => (float)$item['line']];
+    if (!$lines) return null;
+    return ['lines' => $lines, 'shipping' => (float)($totals['shipping'] ?? 0), 'tax' => (float)($totals['tax'] ?? 0), 'tax_label' => (string)($totals['tax_label'] ?? 'Tax'),
+        'total' => (float)($totals['total'] ?? 0), 'currency' => strtoupper((string)($totals['currency'] ?? 'USD'))];
+}
+
+/* The bottles and the total of one delivery as email blocks. */
+function smartship_email_order_blocks(array $order): array
+{
+    $currency = (string)$order['currency'];
+    $rows = [];
+    $rows[] = ['label' => 'Delivery', 'value' => (float)$order['shipping'] > 0 ? money_in((float)$order['shipping'], $currency) : 'Free'];
+    if ((float)$order['tax'] > 0) $rows[] = ['label' => (string)$order['tax_label'], 'value' => money_in((float)$order['tax'], $currency)];
+    $rows[] = ['label' => 'Total', 'value' => money_in((float)$order['total'], $currency), 'total' => true];
+    return [eui_lines((array)$order['lines'], $currency), eui_rows($rows)];
+}
+
+/* "GlucoseMax (2 bottles) and CardioFlow (1 bottle)" */
+function smartship_email_items_phrase(array $lines): string
+{
+    $parts = [];
+    foreach ($lines as $line) $parts[] = (string)$line['name'].' ('.(int)$line['qty'].' bottle'.((int)$line['qty'] === 1 ? '' : 's').')';
+    if (count($parts) < 2) return (string)($parts[0] ?? 'your bottles');
+    return implode(', ', array_slice($parts, 0, -1)).' and '.end($parts);
+}
+
+/* The Smartship-is-set-up email (copy: docs/email-after-merge.md, section B, Started), plus what the auto-renewal rules
+   ask the confirmation to repeat: what one delivery costs, the first date, how it is paid, the terms agreed to and how
+   to cancel. The interval, the saving and the notice days come from the Smartship and Pricing settings. */
+function smartship_started_message(array $subscription, ?array $order, string $terms, string $payment): array
+{
+    $manage = (function_exists('app_url') ? app_url() : '').'/m/subscription.php';
+    $days = max(1, (int)(($subscription['interval_days'] ?? 0) ?: smartship_interval_days()));
+    $pct = smartship_channel_for($subscription) === 'customer_smartship' && function_exists('smartship_display_percent') ? (float)(smartship_display_percent() ?? 0) : 0.0;
+    $items = $order ? smartship_email_items_phrase((array)$order['lines']) : 'your bottles';
+    $blocks = [eui_p(esc('Your Smartship is set up. Every '.$days.' days we send '.$items.($pct > 0 ? ' at '.rtrim(rtrim(number_format($pct, 1), '0'), '.').'% off' : '')
+        .', and we email you '.smartship_notice_days().' days before each one.'))];
+    $rows = [];
+    if ($order && (float)$order['total'] > 0) $rows[] = ['label' => 'Each delivery, with delivery and tax', 'value' => money_in((float)$order['total'], (string)$order['currency'])];
+    $next = (string)(($subscription['next_run_at'] ?? '') ?: ($subscription['next_ship'] ?? ''));
+    if ($next !== '') $rows[] = ['label' => 'First Smartship order', 'value' => email_date($next)];
+    if ($payment !== '') $rows[] = ['label' => 'Payment', 'value' => $payment];
+    if ($rows) $blocks[] = eui_rows($rows);
+    if ($terms !== '') $blocks[] = eui_note(esc($terms));
+    $blocks[] = eui_p('Pause, skip or cancel online any time from your '.eui_link('Smartship page', $manage).'.');
+    return ['subject' => 'Your Smartship is set up', 'heading' => 'Smartship is on', 'preheader' => 'Every '.$days.' days, with an email before each one.',
+        'blocks' => $blocks, 'cta' => ['label' => 'Manage my Smartship', 'url' => $manage]];
+}
+
 /* A Smartship has just been set up: what it sends, what it costs, when, how it is paid, the terms, and how to cancel. */
 function smartship_queue_started_email(mysqli $db, int $subscriptionId): bool
 {
     $subscription = smartship_subscription($db, $subscriptionId);
     if (!$subscription) return false;
-    $base = function_exists('app_url') ? app_url() : '';
-    $manage = $base.'/m/subscription.php';
-    $paragraphs = array_merge(['Your Smartship is active.'], smartship_email_facts($db, $subscription, null, 'First renewal'), [
-        esc(smartship_subscription_terms($db, $subscription)),
-        'You will get a reminder before each delivery.',
-        'Cancel any time from your <a href="'.esc($manage).'">Smartship page</a>.',
-    ]);
+    $m = smartship_started_message($subscription, smartship_email_order($db, $subscription), smartship_subscription_terms($db, $subscription), smartship_payment_text($db, $subscription));
     return notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_started',
-        'Your Upward Smartship is set up', 'Your Smartship is set up', $paragraphs,
-        ['label' => 'Manage Smartship', 'url' => $manage], 'smartship-started:'.$subscriptionId);
+        $m['subject'], $m['heading'], [], $m['cta'], 'smartship-started:'.$subscriptionId, ['preheader' => $m['preheader'], 'blocks' => $m['blocks']]);
 }
 
 /* The Smartship was canceled (by its owner or by staff): say so, once a day at most. */
@@ -606,6 +668,17 @@ function smartship_queue_cancelled_email(array $subscription): bool
         'Your Upward Smartship is canceled', 'Your Smartship is canceled',
         ['Your Smartship is canceled. No more deliveries or charges.', 'You can restart it any time from your account.'],
         ['label' => 'Go to my account', 'url' => $base.'/m/account.php'], 'smartship-cancelled:'.(int)($subscription['id'] ?? 0).':'.date('Y-m-d'));
+}
+
+/* The yearly reminder's words: what the Smartship sends, what it costs, when and how it is paid, the terms and how to
+   cancel. */
+function smartship_annual_paragraphs(mysqli $db, array $subscription): array
+{
+    $manage = (function_exists('app_url') ? app_url() : '').'/m/subscription.php';
+    return array_merge(['A yearly note about your Smartship, which is still active.'], smartship_email_facts($db, $subscription), [
+        esc(smartship_subscription_terms($db, $subscription)),
+        'Cancel any time from your <a href="'.esc($manage).'">Smartship page</a>.',
+    ]);
 }
 
 /* Once a year, on the day it started, every active Smartship gets a reminder of what it is and how to cancel it.
@@ -638,15 +711,20 @@ function smartship_send_annual_reminders(mysqli $db, ?string $now = null): int
         $id = (int)$subscription['id'];
         /* a reminder sent before this rule was keyed by the year of the day it went, which is the anniversary's year */
         if (function_exists('mail_dedupe_exists') && mail_dedupe_exists('smartship-annual:'.$id.':'.substr($anniversary, 0, 4))) continue;
-        $paragraphs = array_merge(['A yearly note about your Smartship, which is still active.'], smartship_email_facts($db, $subscription), [
-            esc(smartship_subscription_terms($db, $subscription)),
-            'Cancel any time from your <a href="'.esc($manage).'">Smartship page</a>.',
-        ]);
         if (notify_send(strtolower((string)$subscription['email']), (string)($subscription['name'] ?? ''), 'account_smartship_annual',
-            'Your Upward Smartship: a yearly reminder', 'Your Smartship, one year on', $paragraphs,
+            'Your Upward Smartship: a yearly reminder', 'Your Smartship, one year on', smartship_annual_paragraphs($db, $subscription),
             ['label' => 'Manage Smartship', 'url' => $manage], 'smartship-annual:'.$id.':'.$anniversary)) $sent++;
     }
     return $sent;
+}
+
+/* A Smartship order was paid but no payment method could be saved for its renewals: the order was one-time. */
+function smartship_queue_not_started_email(string $email, string $name, string $provider, string $orderRef): bool
+{
+    $base = function_exists('app_url') ? rtrim((string)app_url(), '/') : '';
+    return notify_send($email, $name, 'account_smartship_not_started', 'Your Upward order is one-time', 'Smartship was not set up',
+        [($provider === 'paypal' ? 'We could not save your PayPal for Smartship' : 'We could not save your payment method for Smartship').', so this order was one-time. You can start Smartship again from your account.'],
+        ['label' => 'Go to my account', 'url' => $base.'/m/account.php'], 'smartship-not-started:'.$orderRef);
 }
 
 function smartship_failure_next_date(string $scheduled, int $failureCount): ?string
@@ -726,11 +804,7 @@ function smartship_start_from_order(mysqli $db, string $orderRef): ?int
     elseif (payment_method_allowed_in('bank_transfer', (string)$order['country_code'])) $method = 'bank_transfer';
     else {
         error_log('smartship_not_started_no_saved_payment order='.$orderRef.' provider='.$provider);
-        $base = function_exists('app_url') ? rtrim((string)app_url(), '/') : '';
-        notify_send(strtolower((string)$order['email']), (string)$order['name'], 'account_smartship_not_started',
-            'Your Upward order is one-time', 'Smartship was not set up',
-            [($provider === 'paypal' ? 'We could not save your PayPal for Smartship' : 'We could not save your payment method for Smartship').', so this order was one-time. You can start Smartship again from your account.'],
-            ['label' => 'Go to my account', 'url' => $base.'/m/account.php'], 'smartship-not-started:'.$orderRef);
+        smartship_queue_not_started_email(strtolower((string)$order['email']), (string)$order['name'], $provider, $orderRef);
         return null;
     }
     $interval = smartship_interval_days();
@@ -998,7 +1072,7 @@ function smartship_run_one(mysqli $db, int $subscriptionId, ?string $now = null)
         }
         smartship_run_mark($db, $runId, 'failed', '', $errorCode);
         smartship_audit($db, $subscriptionId, 'failed', 'system', 'cron:smartship', $errorCode, $subscription, ['next_run_at' => $nextRetry, 'failure_count' => $failureCount]);
-        smartship_queue_retry_email($subscription, $nextRetry, $errorCode);
+        smartship_queue_retry_email($subscription, $nextRetry, $errorCode, isset($totals['total']) ? (float)$totals['total'] : null, smartship_date_sql($nowSql));
         return ['ok' => false, 'code' => 'retry_scheduled', 'error' => $errorCode, 'next_run_at' => $nextRetry, 'run_id' => $runId];
     }
 }
@@ -1027,27 +1101,40 @@ function smartship_notice_links(int $subscriptionId): array
     ];
 }
 
+/* The reminder before a renewal (copy: docs/email-after-merge.md, section B, Notice): the date, the bottles and the
+   total, a line when the price differs from the last delivery's ($oldPrice, m_subscriptions.price), how it is paid, and
+   links to skip, change, pause or cancel before it runs. The renewal runs on the scheduled date, so a change is in time
+   any time before it. */
+function smartship_notice_message(array $subscription, string $scheduledDate, ?array $order, string $payment, float $oldPrice, array $links): array
+{
+    $date = email_date($scheduledDate);
+    $blocks = [eui_p('Your next Smartship order is scheduled for <b>'.esc($date).'</b>:')];
+    if ($order) {
+        $blocks = array_merge($blocks, smartship_email_order_blocks($order));
+        $next = (float)$order['total'];
+        if ($oldPrice > 0 && abs($oldPrice - $next) >= 0.005) {
+            $blocks[] = eui_p('<b>'.notify_fill('Your price for this delivery changes from {old} to {new}.', ['old' => money_in($oldPrice, (string)$order['currency']), 'new' => money_in($next, (string)$order['currency'])]).'</b>');
+        }
+    } else {
+        $days = max(1, (int)(($subscription['interval_days'] ?? 0) ?: smartship_interval_days()));
+        $blocks[] = eui_p(notify_fill('A delivery every {days} days.', ['days' => $days]));
+    }
+    if ($payment !== '') $blocks[] = eui_p(notify_fill('Payment: {payment}.', ['payment' => $payment]));
+    $blocks[] = eui_p(notify_fill('Want a change? Swap products, change the date, skip one or pause any time before {cutoff}.', ['cutoff' => $date]));
+    $blocks[] = eui_p(eui_link('Skip next', $links['skip']).' &nbsp;|&nbsp; '.eui_link('Change items or date', $links['change']).' &nbsp;|&nbsp; '.eui_link('Pause', $links['pause']).' &nbsp;|&nbsp; '.eui_link('Cancel', $links['cancel']));
+    return ['subject' => 'Your Smartship renews on '.$date, 'heading' => 'Your next Smartship is coming', 'preheader' => 'Change, skip or pause before '.$date.'.',
+        'blocks' => $blocks, 'cta' => ['label' => 'Manage my Smartship', 'url' => $links['change']]];
+}
+
 function smartship_queue_notice(mysqli $db, array $subscription, string $scheduledDate): bool
 {
-    if (!function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
+    if (!function_exists('notify_send')) return false;
     $email = strtolower((string)$subscription['email']);
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
-    $links = smartship_notice_links((int)$subscription['id']);
-    /* what this delivery will cost now, and whether that differs from the last delivery's price (m_subscriptions.price) */
-    $next = null;
-    try { $next = (float)smartship_build_totals($db, $subscription)['total']; } catch (Throwable $error) { $next = null; }
-    $currency = (string)($subscription['currency'] ?? '') ?: (string)(smartship_country_for($subscription)['currency'] ?? 'USD');
-    $old = (float)($subscription['price'] ?? 0);
-    $facts = smartship_email_facts($db, ['next_run_at' => '', 'next_ship' => ''] + $subscription, $next);   /* the date is the first line */
-    $body = '<p style="margin:0 0 14px">Your Upward Smartship renews on <b>'.esc(date('F j, Y', strtotime($scheduledDate))).'</b>.</p>';
-    foreach ($facts as $fact) $body .= '<p style="margin:0 0 14px">'.$fact.'</p>';
-    if ($next !== null && $old > 0 && abs($old - $next) >= 0.005) {
-        $body .= '<p style="margin:0 0 14px"><b>'.notify_fill('Your price for this delivery changes from {old} to {new}.', ['old' => money_in($old, $currency), 'new' => money_in($next, $currency)]).'</b></p>';
-    }
-    $body .= '<p style="margin:0 0 14px">You can skip this renewal, change bottles or quantities, choose another date, pause, or cancel before it runs.</p>'
-        .'<p style="margin:0 0 14px"><a href="'.esc($links['skip']).'">Skip next</a> &nbsp;|&nbsp; <a href="'.esc($links['change']).'">Change items or date</a> &nbsp;|&nbsp; <a href="'.esc($links['pause']).'">Pause</a> &nbsp;|&nbsp; <a href="'.esc($links['cancel']).'">Cancel</a></p>';
-    $html = email_layout('Your Smartship renews soon', $body, ['label' => 'Manage Smartship', 'url' => $links['change']]);
-    return (bool)mail_enqueue($email, (string)($subscription['name'] ?? ''), 'account_smartship_notice', 'Your Upward Smartship renews '.date('j M', strtotime($scheduledDate)), $html, 'smartship-notice:'.(int)$subscription['id'].':'.$scheduledDate);
+    $m = smartship_notice_message($subscription, $scheduledDate, smartship_email_order($db, $subscription), smartship_payment_text($db, $subscription),
+        (float)($subscription['price'] ?? 0), smartship_notice_links((int)$subscription['id']));
+    return notify_send($email, (string)($subscription['name'] ?? ''), 'account_smartship_notice', $m['subject'], $m['heading'], [], $m['cta'],
+        'smartship-notice:'.(int)$subscription['id'].':'.$scheduledDate, ['preheader' => $m['preheader'], 'blocks' => $m['blocks']]);
 }
 
 function smartship_send_notices(mysqli $db, ?string $now = null, int $limit = 200): int

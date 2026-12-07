@@ -23,14 +23,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         {
             $rows = $mailOk ? business_member_ids_for_email($email) : [];
             if ($rows) {
-                $lines = array_map(static fn($r) => '<b>'.esc($r['member_id']).'</b>'.(trim((string)$r['display_name']) !== '' ? ' ('.esc(notify_first_name((string)$r['display_name'])).')' : ''), $rows);
-                $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
-                notify_send($email, (string)$rows[0]['display_name'], 'account_member_ids', 'Your Upward member ID',
-                    count($rows) === 1 ? 'Your member ID' : 'Your member IDs',
-                    [count($rows) === 1 ? 'The Upward member ID on this email address is:' : 'The Upward member IDs on this email address are:',
-                     implode('<br>', $lines),
-                     'Sign in to the Business Center with your member ID. If you have not set a password yet, or forgot it, use the link on the sign-in page and we will email you a new one.'],
-                    ['label' => 'Go to sign in', 'url' => $base.'/m/business-login.php'], 'memberids:'.hash('sha256', $email).':'.date('YmdH'));
+                $m = business_member_ids_message($rows);
+                notify_send($email, (string)$rows[0]['display_name'], 'account_member_ids', $m['subject'],
+                    $m['heading'], $m['paragraphs'], $m['cta'], 'memberids:'.hash('sha256', $email).':'.date('YmdH'), $m['opts']);
             }
         }
         $sent = true;

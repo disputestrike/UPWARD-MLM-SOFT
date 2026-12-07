@@ -72,7 +72,7 @@ ld_check('ordinary marketing still needs the person to have opted in', !mail_mar
 $db->query("DELETE FROM m_email_queue WHERE to_email='p1@launch.test'");
 $queued = mail_enqueue('p1@launch.test', 'Partner One', 'partner_notice', 'Hello partner', email_layout('Hello partner', '<p>Hi</p>', null), 'launch-test-1');
 $row = $db->query("SELECT html,message_kind FROM m_email_queue WHERE to_email='p1@launch.test' ORDER BY id DESC LIMIT 1")->fetch_assoc();
-ld_check('a partner email is queued with an unsubscribe link and the right footer', $queued && $row && strpos($row['html'], 'unsubscribe') !== false && strpos($row['html'], 'Upward Brand Partner') !== false && strpos($row['html'], 'You opted in') === false);
+ld_check('a partner email is queued with an unsubscribe link and the right footer', $queued && $row && strpos($row['html'], 'unsubscribe') !== false && strpos($row['html'], 'You are getting this because you have an Upward account.') !== false && strpos($row['html'], 'signed up for Upward email') === false);
 suppress_email('p1@launch.test', 'recipient_request', 'test');
 ld_check('once someone unsubscribes they are never partner-emailed again', !mail_marketing_allowed('p1@launch.test', 'partner_notice', 'partner_notice', 'v1') && !mail_enqueue('p1@launch.test', 'Partner One', 'partner_notice', 'Again', email_layout('Again', '<p>Hi</p>', null), 'launch-test-2'));
 $db->query("DELETE FROM m_suppress WHERE email='p1@launch.test'");

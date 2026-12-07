@@ -171,6 +171,11 @@ function challenge_enroll($templateSlug,$displayName,$ageConfirmed,$communityAcc
   if(!mysqli_stmt_execute($st)) return [false,'Could not enroll right now.',null];
   $eid=(int)mysqli_insert_id($l);
   challenge_event('enrollment.created',$eid,$uid,['template'=>$template['challenge_key'],'cohort_ref'=>$cohort['cohort_ref']]);
+  /* the "you are in" email (queue_challenge_email() in m/inc/journeys.php); an email problem never stops the enrollment */
+  try {
+    if(!function_exists('queue_challenge_email')) @include_once __DIR__.'/mailer.php';
+    if(function_exists('queue_challenge_email')) queue_challenge_email($eid,'enrolled');
+  } catch (Throwable $mailError) {}
   return [true,'Welcome to the challenge.',challenge_enrollment($ref,$uid)];
 }
 function challenge_day_number($enrollment) {

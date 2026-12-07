@@ -7,7 +7,7 @@ function order_payment_link_email(mysqli $db, string $orderRef): bool
 {
     $orderRef = strtoupper(trim($orderRef));
     if ($orderRef === '') return false;
-    $stmt = mysqli_prepare($db, "SELECT ref,email,name,status,payment_status,total,currency FROM m_orders WHERE ref=? LIMIT 1");
+    $stmt = mysqli_prepare($db, "SELECT ref,email,name,status,payment_status,total,currency,created_at FROM m_orders WHERE ref=? LIMIT 1");
     if (!$stmt) return false;
     mysqli_stmt_bind_param($stmt, 's', $orderRef);
     if (!mysqli_stmt_execute($stmt)) return false;
@@ -17,22 +17,44 @@ function order_payment_link_email(mysqli $db, string $orderRef): bool
     if (!in_array((string)$order['status'], ['reserved','pending'], true) || !in_array((string)$order['payment_status'], ['unpaid','pending','reserved'], true)) return false;
     $base = app_url();
     if ($base === '') return false;
-    /* the pay page of this order, opened by a signed link: no sign-in, and paying there pays this order at its saved
-       price (go-live audit 2026-11-12, #33 and #57) */
-    $link = order_pay_url((string)$order['ref']);
-    $amount = function_exists('money_in') ? money_in((float)($order['total'] ?? 0), strtoupper((string)($order['currency'] ?: 'USD'))) : strtoupper((string)($order['currency'] ?? 'USD')).' '.number_format((float)($order['total'] ?? 0), 2);
-    $body = '<p style="margin:0 0 14px">Your Upward order <b>'.esc($order['ref']).'</b> is reserved at the price you saw and is waiting for payment.</p>'
-        . '<p style="margin:0 0 14px">Amount due: <b>'.esc($amount).'</b>. The button below opens the order so you can pay it. An order that is not paid within 7 days of being placed is canceled.</p>'
-        . order_status_email_line((string)$order['ref']);
-    $html = email_layout('Complete your reserved order.', $body, ['label' => 'Pay for your order', 'url' => $link]);
+    [$subject, $html] = order_payment_link_build($order);
     return mail_enqueue(
         (string)$order['email'],
         (string)($order['name'] ?? ''),
         'account_payment_link',
-        'Complete payment for Upward order '.$order['ref'],
+        $subject,
         $html,
         'payment-link:'.$order['ref']
     );
+}
+
+/* Returns the payment link email subject and HTML from an order row. */
+function order_payment_link_build(array $order): array
+{
+    /* the pay page of this order, opened by a signed link: no sign-in, and paying there pays this order at its saved
+       price (go-live audit 2026-11-12, #33 and #57) */
+    $link = order_pay_url((string)$order['ref']);
+    $amount = function_exists('money_in') ? money_in((float)($order['total'] ?? 0), strtoupper((string)($order['currency'] ?: 'USD'))) : strtoupper((string)($order['currency'] ?? 'USD')).' '.number_format((float)($order['total'] ?? 0), 2);
+    /* an order not paid within 7 days of being placed is canceled (the reserved orders job) */
+    $placed = email_moment((string)($order['created_at'] ?? ''));
+    $payBy = $placed ? email_date($placed->modify('+7 days')) : '';
+    $rows = [['label' => 'Amount due', 'value' => $amount, 'total' => true]];
+    if ($payBy !== '') $rows[] = ['label' => 'Pay by', 'value' => $payBy];
+    $html = email_render([
+        'heading' => 'Complete your order',
+        'preheader' => 'Your order is held at the price you saw. Paying takes a few minutes.',
+        'eyebrow' => 'Order '.$order['ref'],
+        'greeting' => email_first_name((string)($order['name'] ?? '')),
+        'blocks' => [
+            eui_p('Your order <b>'.esc($order['ref']).'</b> is reserved at the price you saw and is waiting for payment.'),
+            eui_rows($rows),
+            eui_p('The button opens your order so you can pay securely. If it is not paid by '.($payBy !== '' ? esc($payBy) : '7 days after it was placed').', it is canceled and nothing is charged.'),
+            order_status_email_line((string)$order['ref']),
+        ],
+        'cta' => ['label' => 'Pay for your order', 'url' => $link],
+        'signoff' => true,
+    ]);
+    return ['Complete payment for Upward order '.$order['ref'], $html];
 }
 
 /* ---------- order status without signing in ---------- */
@@ -84,7 +106,9 @@ function order_status_email_line(string $orderRef): string
 {
     $link = order_status_link($orderRef);
     if ($link === '') return '';
-    return '<p style="margin:0 0 14px">You can check on this order at any time: <a href="'.esc($link).'" style="color:#8a6420">order status</a>.</p>';
+    return function_exists('eui_p')
+        ? eui_p('You can check on this order at any time: '.eui_link('order status', $link).'.')
+        : '<p style="margin:0 0 14px">You can check on this order at any time: <a href="'.esc($link).'" style="color:#8a6420">order status</a>.</p>';
 }
 
 /* The carrier's own tracking page for a parcel. Carriers whose tracking page takes the number in its address open on
@@ -119,18 +143,25 @@ function order_cancelled_email(mysqli $db, string $orderRef, string $why = 'staf
     if (!mysqli_stmt_execute($stmt)) return false;
     $order = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
     if (!$order || (string)$order['status'] !== 'cancelled' || (string)$order['payment_status'] === 'captured' || !filter_var((string)$order['email'], FILTER_VALIDATE_EMAIL)) return false;
-    $name = trim((string)($order['name'] ?? '')); $first = $name === '' ? '' : (string)explode(' ', $name)[0];
-    $placed = !empty($order['created_at']) ? date('j M Y', (int)strtotime((string)$order['created_at'])) : '';
+    $name = trim((string)($order['name'] ?? ''));
+    $placed = !empty($order['created_at']) ? email_date((string)$order['created_at']) : '';
     $what = $why === 'unpaid'
-        ? 'Your Upward order <b>'.esc($order['ref']).'</b>'.($placed !== '' ? ', reserved on '.esc($placed).',' : '').' was not paid for within 7 days, so we have canceled it.'
-        : 'We have canceled your Upward order <b>'.esc($order['ref']).'</b>'.($placed !== '' ? ', reserved on '.esc($placed) : '').'.';
-    $body = '<p style="margin:0 0 14px">'.($first !== '' ? 'Hi '.esc($first).',' : 'Hello,').'</p>'
-        .'<p style="margin:0 0 14px">'.$what.' Nothing was charged.</p>';
+        ? 'Your order <b>'.esc($order['ref']).'</b>'.($placed !== '' ? ', reserved on '.esc($placed).',' : '').' was not paid within 7 days, so we canceled it. Nothing was charged.'
+        : 'We canceled your order <b>'.esc($order['ref']).'</b>'.($placed !== '' ? ', reserved on '.esc($placed) : '').'. Nothing was charged.';
+    $blocks = [eui_p($what)];
     if ((string)$order['source'] === 'bank_transfer') {
-        $body .= '<p style="margin:0 0 14px">If you already sent a bank transfer for this order, reply to this email with your bank receipt and we will sort it out.</p>';
+        $blocks[] = eui_p('If you already sent a bank transfer for this order, reply to this email with your bank receipt and we will sort it out.');
     }
-    $body .= '<p style="margin:0 0 14px">To order again, add the products to your bag and check out. It takes a few minutes.</p>';
-    $html = email_layout('Your order was canceled', $body, ['label' => 'Shop again', 'url' => app_url().'/m/shop.php']);
+    $blocks[] = eui_p('Want it again? Add the products to your bag and check out in a few minutes.');
+    $html = email_render([
+        'heading' => 'Your order was canceled',
+        'preheader' => $why === 'unpaid' ? 'It was not paid within 7 days, so we canceled it. Nothing was charged.' : 'Nothing was charged.',
+        'eyebrow' => 'Order '.$order['ref'],
+        'greeting' => email_first_name($name),
+        'blocks' => $blocks,
+        'cta' => ['label' => 'Shop again', 'url' => app_url().'/m/shop.php'],
+        'signoff' => true,
+    ]);
     return (bool)mail_enqueue((string)$order['email'], $name, 'order_reserved', 'Your Upward order '.$order['ref'].' was canceled', $html, 'order-cancelled:'.$order['ref']);
 }
 
@@ -142,14 +173,29 @@ function order_shipped_email(array $order): bool
 {
     $email = (string)($order['email'] ?? ''); $ref = (string)($order['ref'] ?? '');
     if ($ref === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
-    $name = trim((string)($order['name'] ?? '')); $first = $name === '' ? '' : (string)explode(' ', $name)[0];
+    $name = trim((string)($order['name'] ?? ''));
     $carrier = trim((string)($order['carrier'] ?? '')); $tracking = trim((string)($order['tracking_number'] ?? ''));
-    $body = '<p style="margin:0 0 14px">'.($first !== '' ? esc($first).', your' : 'Your').' Upward order <b>'.esc($ref).'</b> is on its way.</p>'
-        .'<p style="margin:0 0 14px"><b>Carrier:</b> '.esc($carrier).'<br><b>Tracking number:</b> '.esc($tracking).'</p>';
+    $blocks = [
+        eui_p('Your order <b>'.esc($ref).'</b> has shipped.'),
+        eui_rows(array_values(array_filter([
+            $carrier !== '' ? ['label' => 'Carrier', 'value' => $carrier] : null,
+            $tracking !== '' ? ['label' => 'Tracking number', 'value_html' => '<span style="font-family:'.EU_MONO.';font-weight:600">'.esc($tracking).'</span>'] : null,
+        ]))),
+    ];
     if ($tracking !== '') {
-        $body .= '<p style="margin:0 0 14px"><a href="'.esc(order_carrier_track_url($carrier, $tracking)).'" style="color:#8a6420">Follow the parcel with '.esc($carrier !== '' ? $carrier : 'the carrier').'</a>. The button below opens your order status.</p>';
+        $blocks[] = eui_p(eui_link('Follow the parcel with '.($carrier !== '' ? $carrier : 'the carrier'), order_carrier_track_url($carrier, $tracking)).'. The button below opens your order status.');
     }
-    $html = email_layout('Your order shipped', $body, ['label' => 'Track your order', 'url' => order_status_url($ref)]);
+    $eta = function_exists('email_order_eta') ? email_order_eta($ref, $order) : '';
+    if ($eta !== '') $blocks[] = eui_p('Most orders arrive in '.esc($eta).'.');
+    $html = email_render([
+        'heading' => 'Your order is on its way',
+        'preheader' => $tracking !== '' ? 'Tracking number '.$tracking.($carrier !== '' ? ' with '.$carrier : '').'.' : 'Your order has shipped.',
+        'eyebrow' => 'Order '.$ref,
+        'greeting' => email_first_name($name),
+        'blocks' => $blocks,
+        'cta' => ['label' => 'Track your order', 'url' => order_status_url($ref)],
+        'signoff' => true,
+    ]);
     return (bool)mail_enqueue($email, $name, 'shipping', 'Your Upward order '.$ref.' has shipped', $html, 'ship:'.$ref.':'.substr(md5($tracking), 0, 6));
 }
 
@@ -158,12 +204,24 @@ function order_out_for_delivery_email(array $order): bool
 {
     $email = (string)($order['email'] ?? ''); $ref = (string)($order['ref'] ?? '');
     if ($ref === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
-    $name = trim((string)($order['name'] ?? '')); $first = $name === '' ? '' : (string)explode(' ', $name)[0];
+    $name = trim((string)($order['name'] ?? ''));
     $carrier = trim((string)($order['carrier'] ?? '')); $tracking = trim((string)($order['tracking_number'] ?? ''));
-    $body = '<p style="margin:0 0 14px">'.($first !== '' ? esc($first).', your' : 'Your').' Upward order <b>'.esc($ref).'</b> is out for delivery and should reach you today.</p>'
-        .'<p style="margin:0 0 14px">Please keep your phone nearby in case the driver needs to call.</p>';
-    if ($tracking !== '') $body .= '<p style="margin:0 0 14px"><b>Carrier:</b> '.esc($carrier).'<br><b>Tracking number:</b> '.esc($tracking).'</p>';
-    $html = email_layout('Out for delivery today', $body, ['label' => 'Track your order', 'url' => order_status_url($ref)]);
+    $blocks = [eui_p('Your order <b>'.esc($ref).'</b> is out for delivery and should reach you today. Please keep your phone nearby in case the driver calls.')];
+    if ($tracking !== '') {
+        $blocks[] = eui_rows(array_values(array_filter([
+            $carrier !== '' ? ['label' => 'Carrier', 'value' => $carrier] : null,
+            ['label' => 'Tracking number', 'value_html' => '<span style="font-family:'.EU_MONO.';font-weight:600">'.esc($tracking).'</span>'],
+        ])));
+    }
+    $html = email_render([
+        'heading' => 'Arriving today',
+        'preheader' => 'It should reach you today. Keep your phone nearby.',
+        'eyebrow' => 'Order '.$ref,
+        'greeting' => email_first_name($name),
+        'blocks' => $blocks,
+        'cta' => ['label' => 'Track your order', 'url' => order_status_url($ref)],
+        'signoff' => true,
+    ]);
     return (bool)mail_enqueue($email, $name, 'shipping', 'Your Upward order '.$ref.' is out for delivery', $html, 'ofd:'.$ref);
 }
 

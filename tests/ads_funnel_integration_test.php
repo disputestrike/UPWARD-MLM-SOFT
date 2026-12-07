@@ -1079,14 +1079,14 @@ af_check('12.5 a second run sends nothing more', count($ft4Mail($e)) === 1);
 $ft4Age($e, 25, 23); $ft4Scan();
 af_check('12.5 at 24 hours reminder 2 waits while the last abandoned-bag email is under a day old', count($ft4Mail($e)) === 1);
 $ft4Age($e, 25, 25); $ft4Scan(); $m = $ft4Mail($e);
-af_check('12.5 then reminder 2 goes, with its own step and words', count($m) === 2 && $m[1]['flow'] === 'abandoned_cart2' && $m[1]['step_key'] === 'reminder_2' && $m[1]['subject'] === 'Your bag is still here'
-    && strpos($m[1]['html'], 'Your picks are still in your bag.') !== false && strpos($m[1]['html'], 'Hi Ada.') !== false && strpos($m[1]['html'], '$30.00') !== false);
+af_check('12.5 then reminder 2 goes, with its own step and words (docs/email-after-merge.md, AB2)', count($m) === 2 && $m[1]['flow'] === 'abandoned_cart2' && $m[1]['step_key'] === 'reminder_2' && $m[1]['subject'] === 'Still thinking it over?'
+    && strpos($m[1]['html'], 'Questions before you order?') !== false && strpos($m[1]['html'], 'Hi Ada,') !== false && strpos($m[1]['html'], '$30.00') !== false);
 $ft4Age($e, 50, 25); $ft4Scan();
 af_check('12.5 reminder 3 is not due before 72 hours', count($ft4Mail($e)) === 2);
 $ft4Age($e, 73, 25); $ft4Scan(); $m = $ft4Mail($e);
 af_check('12.5 at 72 hours reminder 3, the last one, offers the welcome code to someone who has not ordered', count($m) === 3 && $m[2]['flow'] === 'abandoned_cart3' && $m[2]['step_key'] === 'reminder_3'
-    && $m[2]['subject'] === 'One last note about your bag' && strpos($m[2]['html'], 'FT4WELCOME') !== false && strpos($m[2]['html'], '15% off your first order') !== false
-    && strpos($m[2]['html'], 'This is the last email we will send about this bag.') !== false, substr(strip_tags((string)($m[2]['html'] ?? '')), 0, 600));
+    && $m[2]['subject'] === 'Last reminder about your bag' && strpos($m[2]['html'], 'FT4WELCOME') !== false && strpos($m[2]['html'], '15% off your first order') !== false
+    && strpos($m[2]['html'], 'This is the last email we will send about it.') !== false, substr(strip_tags((string)($m[2]['html'] ?? '')), 0, 600));
 af_check('12.5 reminders 1 and 2 never mention a code', strpos($m[0]['html'], 'FT4WELCOME') === false && strpos($m[1]['html'], 'FT4WELCOME') === false);
 $ft4Age($e, 100, 30); $ft4Scan();
 af_check('12.5 after reminder 3 nothing more is sent', count($ft4Mail($e)) === 3);
@@ -1162,7 +1162,7 @@ af_check('12.8 reminder 3 for a bag holding only a bundle names no code (a code 
 /* 12.9 the words */
 $copy = '';
 foreach ([1, 2, 3] as $s) { [$subj, $body] = tpl_abandoned('Ada', [['name' => 'FUNNELTEST Bottle', 'qty' => 1, 'line' => 30.0]], 30.0, 'USD', $s, ['url' => 'http://upward.test/m/cart.php', 'offer' => '']); $copy .= $subj."\n".$body; }
-af_check('12.9 the three emails: no em dash, one button each, no disease words', strpos($copy, "\u{2014}") === false && stripos($copy, '&mdash;') === false && substr_count($copy, 'Back to my bag') === 3
+af_check('12.9 the three emails: no em dash, one button each (reminder 3: "Finish my order", docs/email-after-merge.md), no disease words', strpos($copy, "\u{2014}") === false && stripos($copy, '&mdash;') === false && substr_count($copy, 'Back to my bag') === 2 && substr_count($copy, 'Finish my order') === 1
     && preg_match('/\b(cure|treat|prevent|disease|diagnos)/i', strip_tags($copy)) === 0);
 af_check('12.9 sign-in and the sign-up pages call the bag save', strpos($src('m/login.php'), 'snapshot_cart_for_user((string)$msg)') !== false && strpos($src('m/lead.php'), 'snapshot_cart_if_known($email)') !== false
     && strpos($src('m/free.php'), 'snapshot_cart_if_known($email)') !== false && strpos($src('m/quiz.php'), 'snapshot_cart_if_known($email)') !== false);

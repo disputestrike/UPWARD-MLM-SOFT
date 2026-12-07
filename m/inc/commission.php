@@ -345,13 +345,23 @@ function partner_payout_request_notice($accountEmail, $requestRef, $amount, $cur
     require_once __DIR__.'/mailer.php';
     $to = email_normalize($accountEmail);
     if ($to === '' || (string)$requestRef === '') return false;
-    $shown = $currency === 'USD' ? money($amount) : $currency.' '.number_format((float)$amount, 2);
+    $shown = function_exists('money_in') ? money_in((float)$amount, (string)$currency) : ($currency === 'USD' ? money($amount) : $currency.' '.number_format((float)$amount, 2));
     $support = function_exists('company_setting') ? trim((string)company_setting('support_email')) : '';
-    $body = '<p style="margin:0 0 14px">We received a request to cash out <b>'.esc($shown).'</b> from your Upward referral balance to the PayPal account <b>'.esc((string)$paypalEmail).'</b>.</p>'
-      .'<p style="margin:0 0 14px">If you made this request, there is nothing to do. Two people on our team check every cash-out before it is sent.</p>'
-      .'<p style="margin:0 0 14px">If you did not make it, change your password now and '.($support !== '' ? 'write to '.esc($support) : 'contact us').' before it is paid.</p>';
-    $html = email_layout('Cash-out request received', $body, ['label' => 'See your cash-outs', 'url' => app_url().'/m/payout.php']);
-    return (bool)mail_enqueue($to, '', 'payout', 'Your Upward cash-out request', $html, 'payout-request:'.$requestRef);
+    /* a referral cash-out (m/payout.php): it has no status emails of its own, so the email points to the cash-outs page
+       instead of promising updates */
+    $html = email_render([
+      'heading' => 'Cash-out request received',
+      'preheader' => 'Reference '.$requestRef.'. Two people on our team check it before it is sent.',
+      'greeting' => '',
+      'blocks' => [
+        eui_p('We received your request to cash out <b>'.esc($shown).'</b> from your Upward referral balance to the PayPal account <b>'.esc((string)$paypalEmail).'</b>. Your reference is '.email_mono((string)$requestRef, false).'.'),
+        eui_p('If you made this request, there is nothing to do. Two people on our team check every cash-out before it is sent, and you can follow it on your cash-outs page.'),
+        eui_p('If you did not make it, change your password now and '.($support !== '' ? 'write to '.esc($support) : 'reply to this email').' before it is paid.'),
+      ],
+      'cta' => ['label' => 'Open your cash-outs', 'url' => app_url().'/m/payout.php'],
+      'signoff' => true,
+    ]);
+    return (bool)mail_enqueue($to, '', 'payout', 'We received your cash-out request', $html, 'payout-request:'.$requestRef);
   } catch (Throwable $error) {
     error_log('payout request notice failed: '.$error->getMessage());
     return false;

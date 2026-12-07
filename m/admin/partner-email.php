@@ -113,14 +113,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     elseif ($form['subject'] === '' || $form['body'] === '') $error = 'Add a subject and a message.';
     else {
+        /* {setup_link} on a line of its own becomes the button 'Set my new password'; inside a sentence it becomes the
+           words 'set your new password', linked. Plain text keeps its paragraphs (a blank line starts a new one). */
         $render = static function (array $r, string $setupLink) use ($form): array {
             $first = notify_first_name((string)$r['name']) ?: 'there';
             $values = ['first_name' => $first, 'member_id' => (string)$r['id']];
-            $body = strpos($form['body'], '<') !== false ? $form['body'] : '<p style="margin:0 0 14px">'.nl2br(esc($form['body'])).'</p>';
-            foreach ($values as $k => $v) $body = str_replace('{'.$k.'}', esc($v), $body);
-            $body = str_replace('{setup_link}', '<a href="'.esc($setupLink).'" style="color:#8a6420;font-weight:bold">'.esc($setupLink).'</a>', $body);
+            $button = eui_button('Set my new password', $setupLink);
+            $inline = eui_link('set your new password', $setupLink);
+            if (strpos($form['body'], '<') !== false) {
+                $body = $form['body'];
+                foreach ($values as $k => $v) $body = str_replace('{'.$k.'}', esc($v), $body);
+                $body = (string)preg_replace('~<p\b[^>]*>\s*\{setup_link\}\s*</p>~i', $button, $body);
+                $body = str_replace('{setup_link}', $inline, $body);
+            } else {
+                $blocks = [];
+                $lines = [];
+                $flush = static function () use (&$lines, &$blocks, $values, $inline): void {
+                    if (!$lines) return;
+                    $text = nl2br(esc(implode("\n", $lines)), false);
+                    foreach ($values as $k => $v) $text = str_replace('{'.$k.'}', esc($v), $text);
+                    $blocks[] = eui_p(str_replace('{setup_link}', $inline, $text));
+                    $lines = [];
+                };
+                foreach (preg_split('/\R/', $form['body']) as $line) {
+                    if (trim($line) === '{setup_link}') { $flush(); $blocks[] = $button; continue; }
+                    if (trim($line) === '') { $flush(); continue; }
+                    $lines[] = rtrim($line);
+                }
+                $flush();
+                $body = implode('', $blocks);
+            }
             $subject = str_replace(array_map(static fn($k) => '{'.$k.'}', array_keys($values)), array_values($values), $form['subject']);
-            return [$subject, email_layout($subject, $body, null)];
+            return [$subject, email_render(['heading' => $subject, 'blocks' => [$body], 'kind' => 'partner'])];
         };
         $base = rtrim(canonical_base_url(), '/');
         if ($act === 'test') {
@@ -128,8 +152,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!filter_var($te, FILTER_VALIDATE_EMAIL)) $error = 'Enter your own email address to send a test.';
             else {
                 [$subject, $html] = $render(['name' => 'Test Partner', 'id' => 'NG123456'], $base.'/m/business-claim.php?t=TEST-LINK-ONLY');
-                $ok = mail_enqueue($te, 'Test', 'partner_notice', '[TEST] '.$subject, $html, 'pntest:'.$te.':'.substr(hash('sha256', $form['subject'].$form['body']), 0, 12).':'.time());
-                $message = $ok ? 'Test queued to '.$te.'. Use "Send the next batch now" to deliver it. The setup link in a test does not work.' : 'The test could not be queued (is the address unsubscribed?).';
+                /* a test reaches any typed address at once (mail_send_test()) */
+                [$ok, $testMessage] = mail_send_test($te, 'partner_notice', $subject, $html, $operator !== '' ? $operator : 'admin');
+                $message = $ok ? $testMessage.' The setup link in a test does not work.' : $testMessage;
                 if (!$ok) { $error = $message; $message = ''; }
             }
         } elseif ($act === 'queue') {
@@ -180,7 +205,8 @@ if (!function_exists('mail_can_send') || !mail_can_send()) echo '<div class="aut
   <form method="get" action="/m/admin/partner-email.php" class="field-row" style="align-items:end">
     <label class="field"><span>Country</span><select name="country"><option value="program"<?= $filters['country'] === 'program' ? ' selected' : '' ?>>Brand Partner program countries<?= $programNames ? ' ('.esc(implode(', ', $programNames)).')' : '' ?></option>
       <?php foreach ($countryRows as $cr): ?><option value="<?= esc($cr['c']) ?>"<?= $filters['country'] === $cr['c'] ? ' selected' : '' ?>><?= esc($cr['name']) ?> (<?= (int)$cr['n'] ?>)</option><?php endforeach; ?>
-      <option value="all"<?= $filters['country'] === 'all' ? ' selected' : '' ?>>All countries</option></select></label>
+      <option value="all"<?= $filters['country'] === 'all' ? ' selected' : '' ?>>All countries</option></select>
+      <span class="adm-muted" style="font-size:.82rem">All countries: Sends to every country. Use it only for account notices, never for business opportunity content.</span></label>
     <label class="field"><span>Business Center</span><select name="setup">
       <option value="">Everyone</option><option value="no"<?= $filters['setup'] === 'no' ? ' selected' : '' ?>>Not set up yet</option><option value="yes"<?= $filters['setup'] === 'yes' ? ' selected' : '' ?>>Already set up</option></select></label>
     <label class="field" style="flex-direction:row;gap:.5rem;align-items:center"><input type="hidden" name="filters_set" value="1"><input type="checkbox" name="one_per_address" value="1" style="width:auto"<?= $filters['one_per_address'] ? ' checked' : '' ?>><span>One email per address</span></label>

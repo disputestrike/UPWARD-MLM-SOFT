@@ -228,9 +228,15 @@ lc('the quiz result of a short-program bottle carries the label\'s schedule in i
     && str_contains($quizEngine, "\$clause = \$program ? '' : quiz_detail_clause(") && str_contains($quizEngine, "\$apart = \$program || product_program(\$out['pair']);")
     && str_contains($quizPage, "if (!empty(\$rec['program'])) \$echo = ") && str_contains($quizPage, "(d.program ? ' match' : ' routine')") && str_contains($quizPage, "(d.program ? 'Add to bag' : 'Add my routine to bag')"));
 $mailer = (string)file_get_contents($root.'/m/inc/mailer.php');
+$journeysSrc = (string)file_get_contents($root.'/m/inc/journeys.php');
+/* the reorder reminders are an email series since feat/emails G3 (journey_scan_replenishment() in m/inc/journeys.php):
+   each order line carries product_program(), the scan skips a short-program line, and replenishment_item() is unchanged */
 lc('the reorder reminder asks which line to name, and is not sent when an order holds only short-program bottles',
     str_contains($mailer, 'function replenishment_item(mysqli $l, int $orderId): ?string') && str_contains($mailer, 'if (!product_program($line)) return (string)$line[\'line_name\'];')
-    && str_contains($mailer, '$what = replenishment_item($l, (int)$order[\'id\']);') && str_contains($mailer, 'if ($what === null) continue;') && str_contains($mailer, "\$what !== '' ? \$what : 'your Upward routine', \$order['ref'])"));
+    && str_contains($journeysSrc, "'program' => function_exists('product_program') ? product_program(\$line) : null")
+    && preg_match('/function journey_scan_replenishment\(.*?as \$line\) \{\s*if \(\$line\[\'program\'\]\) continue;/s', $journeysSrc) === 1
+    && preg_match('/function journey_reorder_line\(.*?!\$line\[\'program\'\]\) return \$line;\s*return null;/s', $journeysSrc) === 1
+    && str_contains($mailer, 'if (!$row || product_program($row)) return false;'));
 $llmsSrc = (string)file_get_contents($root.'/m/llms.php');
 lc('llms.txt gives a short-program bottle the label\'s limit in place of a count of servings', str_contains($llmsSrc, '$g = product_program($f);') && str_contains($llmsSrc, "(\$g ? '. '.program_rule(\$g) : ', '.(int)\$f['servings'].' servings.')"));
 lc('a short-program bottle has no supply ladder, and the strips under it do not build a routine around it',

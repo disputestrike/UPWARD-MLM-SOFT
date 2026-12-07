@@ -10,8 +10,10 @@ $PDESC = 'Write to Upward support. We reply within one business day, Monday to F
 
 $result = null;
 $values = ['name'=>'', 'email'=>'', 'topic'=>'order', 'order_ref'=>'', 'message'=>''];
+$partnerInfo = false;
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
   foreach ($values as $key => $_) $values[$key] = trim((string)($_POST[$key] ?? ''));
+  $partnerInfo = !empty($_POST['partner_info']);
   $result = content_contact_submit($_POST);
   if ($result['ok']) {
     $_SESSION['m_contact_flash'] = $result['message'];
@@ -31,6 +33,8 @@ $topics = content_contact_topics();
 if (!(function_exists('mlm_shown') && mlm_shown())) unset($topics['partner']);   /* no MLM topic outside program countries */
 /* A link can open the form with its topic chosen: "Ask to join" on the Brand Partner page uses ?topic=partner. */
 if ($result === null && is_string($_GET['topic'] ?? null) && isset($topics[$_GET['topic']])) $values['topic'] = $_GET['topic'];
+/* where the Brand Partner program runs, someone asking about it may ask for the program emails (content_partner_interest()) */
+$partnerBox = isset($topics['partner']) && function_exists('country_mlm') && country_mlm((string)(country_current()['country_code'] ?? ''));
 ?>
 <div class="pagehead<?= people_photo('contact') !== '' ? ' has-photo' : '' ?>"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Contact</div><h1>Talk to a real person.</h1><p class="pagehead-lead">Write to us about an order<?= (function_exists('mlm_shown') && mlm_shown()) ? ', a bottle, or the Brand Partner program' : ' or a bottle' ?>. A person replies within one business day, Monday to Friday.</p></div><?= people_photo_html('contact', 'A member of the Upward support team on a call') ?></div></div>
 <section><div class="wrap contact-grid">
@@ -62,6 +66,7 @@ if ($result === null && is_string($_GET['topic'] ?? null) && isset($topics[$_GET
         <label class="contact-field"><span>Order reference (optional)</span><input type="text" name="order_ref" maxlength="60" value="<?= esc($values['order_ref']) ?>"><?php if (isset($errors['order_ref'])): ?><em><?= esc($errors['order_ref']) ?></em><?php endif; ?></label>
       </div>
       <label class="contact-field"><span>Message</span><textarea name="message" rows="7" maxlength="5000" required><?= esc($values['message']) ?></textarea><?php if (isset($errors['message'])): ?><em><?= esc($errors['message']) ?></em><?php endif; ?></label>
+      <?php if ($partnerBox): ?><label class="contact-check" id="contact-partner-info"<?= $values['topic'] === 'partner' ? '' : ' hidden' ?>><input type="checkbox" name="partner_info" value="1"<?= $partnerInfo ? ' checked' : '' ?>> <span>Send me information about the Brand Partner program by email.</span></label><?php endif; ?>
       <p class="contact-note">The <a href="/m/legal.php?doc=privacy">Privacy Policy</a> explains how we handle what you send.</p>
       <button class="btn" type="submit">Send message</button>
     </form>
@@ -83,6 +88,13 @@ if ($result === null && is_string($_GET['topic'] ?? null) && isset($topics[$_GET
 .contact-alert{border-radius:12px;padding:.9rem 1rem;margin-bottom:1rem;background:#fbecea;color:#7c2a1e;border:1px solid #efc9c2}
 .contact-alert.ok{background:#e9f4ee;color:#175c43;border-color:#c7e2d3}
 .contact-hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.contact-check{display:flex;gap:10px;align-items:flex-start;font-size:.9rem;color:var(--ink)}
+.contact-check[hidden]{display:none}
+.contact-check input{margin-top:.2rem}
 @media(max-width:820px){.contact-grid,.contact-row{grid-template-columns:1fr}}
 </style>
+<?php if ($partnerBox): ?><script>
+(function(){var s=document.querySelector('.contact-form select[name="topic"]'),b=document.getElementById('contact-partner-info');if(!s||!b)return;
+function t(){b.hidden=s.value!=='partner';if(b.hidden){var c=b.querySelector('input');if(c)c.checked=false;}}s.addEventListener('change',t);t();})();
+</script><?php endif; ?>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

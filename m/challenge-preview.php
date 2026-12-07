@@ -72,7 +72,7 @@ require_once __DIR__.'/inc/header.php';
         </div>
         <div class="ch-preview-score">
           <div class="ch-ring" aria-label="Sample daily completion 72 percent"></div>
-          <div><b>Day <?=$day?> of <?=$duration?></b><span>Sample day—not participant data</span></div>
+          <div><b>Day <?=$day?> of <?=$duration?></b><span>Sample day, not participant data</span></div>
         </div>
         <div class="ch-preview-mini-grid">
           <div><b>7</b><span>core areas</span></div>
@@ -146,7 +146,7 @@ require_once __DIR__.'/inc/header.php';
             <div class="ch-preview-layout">
               <form class="ch-preview-form" id="challengePreviewForm">
                 <section class="ch-card">
-                  <div class="ch-preview-section-title"><div><span>01</span><h3>What did you eat?</h3></div><small>Free-text notes—not calorie counting</small></div>
+                  <div class="ch-preview-section-title"><div><span>01</span><h3>What did you eat?</h3></div><small>Free-text notes, not calorie counting</small></div>
                   <p class="ch-muted">Type a simple meal description. The category guide stays beside the tracker to help you remember the meal pattern.</p>
                   <div class="ch-form-grid" style="margin-top:18px">
                     <div class="ch-field"><label for="previewBreakfast">Breakfast</label><textarea id="previewBreakfast" placeholder="What did you eat?">Eggs, oats, berries, and yogurt</textarea><small>Guide: protein, carb, vegetables/fruit, healthy fat.</small></div>
@@ -211,7 +211,7 @@ require_once __DIR__.'/inc/header.php';
 
           <section id="preview-food" class="ch-preview-panel" role="tabpanel" data-preview-panel="food" hidden>
             <div class="ch-preview-screen-head">
-              <div><span>Reference screen</span><h2>Food guide</h2><p>A simple meal-building reference—never a diagnosis or personalized medical diet.</p></div>
+              <div><span>Reference screen</span><h2>Food guide</h2><p>A simple meal-building reference, never a diagnosis or personalized medical diet.</p></div>
               <span class="ch-preview-badge dark">Visible beside daily log</span>
             </div>
             <section class="ch-card">
@@ -220,7 +220,7 @@ require_once __DIR__.'/inc/header.php';
                 <div class="head">Meal</div><div class="head">Protein</div><div class="head">Carb</div><div class="head">Vegetables / fruit</div><div class="head">Healthy fat</div>
                 <b>Breakfast</b><span>2 servings</span><span>1 serving</span><span>2 servings</span><span>1 serving</span>
                 <b>Lunch</b><span>2 servings</span><span>1 serving</span><span>2 servings</span><span>1 serving</span>
-                <b>Snack</b><span>1 serving</span><span>—</span><span>1 fruit or vegetable</span><span>Optional</span>
+                <b>Snack</b><span>1 serving</span><span>–</span><span>1 fruit or vegetable</span><span>Optional</span>
                 <b>Dinner</b><span>2 servings</span><span>1 serving</span><span>2 servings</span><span>1 serving</span>
               </div>
             </section>
@@ -335,7 +335,7 @@ require_once __DIR__.'/inc/header.php';
             <section class="ch-card">
               <div class="ch-preview-section-title"><div><span>06</span><h3>Public weight-change leaderboard</h3></div><small>Opt-in · moderated · withdrawable</small></div>
               <div class="ch-preview-board-example">
-                <div><span>Rank</span><b>#—</b></div><div><span>Participant</span><b>Your display name</b></div><div><span>Challenge</span><b><?=esc($program['short'])?></b></div><div><span>Weight change</span><b>Self-reported</b></div><div><span>Days logged</span><b>Verified count</b></div>
+                <div><span>Rank</span><b>#–</b></div><div><span>Participant</span><b>Your display name</b></div><div><span>Challenge</span><b><?=esc($program['short'])?></b></div><div><span>Weight change</span><b>Self-reported</b></div><div><span>Days logged</span><b>Verified count</b></div>
               </div>
               <p class="ch-muted">This row illustrates the fields only. It is not a participant result. The live leaderboard displays only approved, participant-submitted entries.</p>
             </section>

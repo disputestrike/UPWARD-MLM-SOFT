@@ -481,6 +481,46 @@ foreach (email_flows() as $key => $flow) {
 }
 emf_check('22: Admin > Emails opens for marketing and lists every flow with its exact on or off reason', strpos($asMarketing, 'Every email Upward sends, who gets it, and whether it is on.') !== false && $listed, $why !== '' ? 'missing '.$why : substr(strip_tags($asMarketing), 0, 300));
 
+/* ---------- 23. main's abandoned-bag reminders and review request keep main's timing ----------
+   On main (PR 64, PR 65) they go out on the next queue run once consent and the program switch pass. Since the merge the
+   frequency cap never holds or drops them and quiet hours never move them (docs/email-after-merge.md); they still count
+   toward the cap for the other marketing emails, so a broadcast queued beside them waits. */
+putenv('APPROVED_MARKETING_PROGRAMS=brand_welcome_v1,broadcast_v1,winback_v1,quiz_followup_v1,abandoned_cart_v1,review_request_v1');
+$e23 = emf_addr('mainflows');
+$consent($e23);
+/* the week so far: the welcome 74 hours ago, bag reminder 1 72 hours ago, bag reminder 2 48 hours ago */
+foreach ([['welcome', 74], ['abandoned_cart', 72], ['abandoned_cart2', 48]] as [$flow23, $hours23]) {
+    mail_enqueue($e23, 'Ada', $flow23, 'Week: '.$flow23, $layoutHtml, 'emf-23:'.$flow23.':'.$e23);
+    $db->query("UPDATE m_email_queue SET status='sent',delivery_status='submitted',sent_at=NOW()-INTERVAL {$hours23} HOUR,created_at=NOW()-INTERVAL {$hours23} HOUR,scheduled_at=NOW()-INTERVAL {$hours23} HOUR
+        WHERE dedupe_key=".emf_q($db, 'emf-23:'.$flow23.':'.$e23));
+}
+mail_enqueue($e23, 'Ada', 'abandoned_cart3', 'Bag reminder 3', $layoutHtml, 'emf-23:bag3:'.$e23);
+mail_enqueue($e23, 'Ada', 'review_request', 'Review request', $layoutHtml, 'emf-23:review:'.$e23);
+mail_enqueue($e23, 'Ada', 'broadcast', 'Broadcast', $layoutHtml, 'emf-23:broadcast:'.$e23, 0, ['expires_at' => email_now()->modify('+10 days')]);
+$log = []; mail_process_queue(100, $log, ['abandoned_cart3', 'review_request', 'broadcast']);
+$by23 = static function (string $email) use ($queueRows): array { $out = []; foreach ($queueRows($email) as $r) $out[$r['subject']] = [$r['status'], (string)$r['error']]; return $out; };
+$week23 = $by23($e23);
+emf_check('23: three marketing emails already this week: bag reminder 3 and the review request still go on the next run; a broadcast waits for the cap',
+    ($week23['Bag reminder 3'] ?? null) === ['sent', ''] && ($week23['Review request'] ?? null) === ['sent', ''] && ($week23['Broadcast'] ?? null) === ['queued', 'capped: deferred'], json_encode($week23));
+/* every hour quiet: the bag reminder 2 hours after the bag was saved and the review request go on the next run anyway */
+$GLOBALS['upward_email_quiet_hours'] = [0, 24, 9];
+$e23q = emf_addr('mainquiet');
+$consent($e23q);
+mail_enqueue($e23q, 'Ada', 'abandoned_cart', 'Bag reminder 1 at night', $layoutHtml, 'emf-23q:bag1:'.$e23q);
+mail_enqueue($e23q, 'Ada', 'review_request', 'Review request at night', $layoutHtml, 'emf-23q:review:'.$e23q);
+mail_enqueue($e23q, 'Ada', 'broadcast', 'Broadcast at night', $layoutHtml, 'emf-23q:broadcast:'.$e23q);
+$log = []; mail_process_queue(100, $log, ['abandoned_cart', 'review_request', 'broadcast']);
+$GLOBALS['upward_email_quiet_hours'] = [0, 0, 9];
+$quiet23 = $by23($e23q);
+emf_check('23: in quiet hours bag reminder 1 and the review request still go on the next run; a broadcast waits for the morning',
+    ($quiet23['Bag reminder 1 at night'][0] ?? '') === 'sent' && ($quiet23['Review request at night'][0] ?? '') === 'sent' && ($quiet23['Broadcast at night'][0] ?? '') === 'queued', json_encode($quiet23));
+$main23 = ['abandoned_cart', 'abandoned_cart2', 'abandoned_cart3', 'review_request'];
+$registry23 = [];
+foreach ($main23 as $flow23) { $entry23 = email_flow($flow23) ?? []; $registry23[$flow23] = [!empty($entry23['cap_exempt']), (string)($entry23['window'] ?? '')]; }
+emf_check('23: in the registry the three bag reminders and the review request are cap-exempt and go whatever the hour (window none)',
+    $registry23 === array_fill_keys($main23, [true, 'none']), json_encode($registry23));
+putenv('APPROVED_MARKETING_PROGRAMS=brand_welcome_v1,broadcast_v1,winback_v1,quiz_followup_v1');
+
 /* ---------- clean up ---------- */
 $cleanup();
 foreach ($keptSettings as $key => $json) {

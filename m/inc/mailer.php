@@ -274,9 +274,11 @@ function consent_record($email, $granted, $source=''){
   if (!$l || $email === '' || $secret === '') return false;
   $source = substr(preg_replace('/[^a-zA-Z0-9_.:-]/', '_', (string)$source), 0, 80);
   if ($source === '') $source = 'unspecified';
-  /* An unticked "email me offers" box at checkout or sign-up is not a request to unsubscribe: it records nothing, so an
-     existing subscriber stays subscribed. Only the unsubscribe page, the account preference and admin actions
-     withdraw. (Checkout, PayPal and Paystack all pass 'checkout'; the sign-up page passes 'register'.)
+  /* An unticked "email me offers" box at checkout or sign-up is not a request to unsubscribe: an existing subscriber stays
+     subscribed, and an unticked checkout box records nothing. Only the unsubscribe page, the account preference and
+     admin actions unsubscribe. (Checkout, PayPal and Paystack all pass 'checkout'; the sign-up page passes 'register'.)
+     An unticked sign-up box from anyone who has not said yes is still main's "no" for review requests: it records the
+     withdrawal from 'register' that review_request_open() never sets aside, with no suppression, so it unsubscribes nobody.
      The one consent an unticked checkout box takes back is the one m/save-bag.php recorded earlier in this same visit
      for an address that had none ($_SESSION['m_bag_saved'] granted): unticking the box on the page takes it back as
      'checkout_untick', and an order placed with the box unticked does the same, so the shopper's last answer counts even
@@ -288,7 +290,9 @@ function consent_record($email, $granted, $source=''){
     if ($granted) $_SESSION['m_bag_saved']['granted'] = false;
     else { unset($_SESSION['m_bag_saved']); $source = 'checkout_untick'; }
   }
-  if (!$granted && in_array(strtolower($source), ['checkout', 'register', 'paypal', 'paystack'], true)) return true;
+  if (!$granted && in_array(strtolower($source), ['checkout', 'paypal', 'paystack'], true)) return true;
+  $signUpNo = !$granted && strtolower($source) === 'register';
+  if ($signUpNo && consent_ok($email)) return true;
   $action = $granted ? 'granted' : 'withdrawn';
   $legal = substr(trim((string)(getenv('MARKETING_LEGAL_VERSION') ?: 'privacy-2026-07')), 0, 40);
   $ipHash = hash_hmac('sha256', client_ip(), $secret);
@@ -309,7 +313,7 @@ function consent_record($email, $granted, $source=''){
       mysqli_stmt_execute($reset);
     }
   } else {
-    suppress_email($email, 'withdrawn', $source);
+    if (!$signUpNo) suppress_email($email, 'withdrawn', $source);
     crm_set_consent($email, 'withdrawn');
   }
   return true;

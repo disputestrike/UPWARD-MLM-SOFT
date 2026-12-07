@@ -437,8 +437,8 @@ rv_check('(b) after unsubscribing, the waiting request is withdrawn and nothing 
 /* a complaint or a bounce on file is never replaced by a later unticked checkout box (suppress_email() keeps the stronger
    reason), so the country rule cannot let a review request through to that address */
 $suppressRow = static fn(string $email): array => $db->query('SELECT reason,source FROM m_suppress WHERE email='.rv_q($db, $email))->fetch_assoc() ?: [];
-/* since feat/emails G1.9 an unticked box records nothing, so each address also gets the withdrawal a checkout still
-   writes: the box ticked and unticked again (save-bag.php's 'checkout_untick'), which must not replace the stronger reason */
+/* since feat/emails G1.9 an unticked checkout box records nothing, so each address also gets the withdrawal a checkout
+   still writes: the box ticked and unticked again (save-bag.php's 'checkout_untick'), which must not replace the stronger reason */
 $bc = $order('bc', [[RV_CARDIO, 30]]); consent_record($bc['email'], true, 'account'); suppress_email($bc['email'], 'complained', 'resend_webhook'); consent_record($bc['email'], false, 'checkout'); consent_record($bc['email'], false, 'checkout_untick'); $at($bc, 21);
 $bb = $order('bb', [[RV_CARDIO, 30]]); suppress_email($bb['email'], 'bounced', 'resend_webhook'); consent_record($bb['email'], false, 'checkout'); consent_record($bb['email'], false, 'checkout_untick'); $at($bb, 21);
 $scan();
@@ -446,8 +446,8 @@ rv_check('(b) a complaint or a bounce stays on file when the checkout box is lat
     && $suppressRow($bb['email']) === ['reason' => 'bounced', 'source' => 'resend_webhook'] && !review_request_open($bc['email']) && !review_request_open($bb['email']) && $queued($bc) === 0 && $queued($bb) === 0,
     json_encode([$suppressRow($bc['email']), $suppressRow($bb['email'])]));
 $bw = 'gaprv-bw-'.$run.'@example.test';
-/* an unticked box at sign-up or checkout records nothing since feat/emails G1.9, so the two withdrawals are written as
-   consent_record() wrote them before: suppress_email() with the reason 'withdrawn' */
+/* an unticked box at sign-up or checkout writes no suppression since feat/emails G1.9, so the two withdrawals are
+   written as consent_record() wrote them before: suppress_email() with the reason 'withdrawn' */
 suppress_email($bw, 'withdrawn', 'register'); suppress_email($bw, 'withdrawn', 'checkout');
 $withdrawnTwice = $suppressRow($bw);
 suppress_email($bw, 'bounced', 'resend_webhook');
@@ -464,6 +464,16 @@ rv_check('(b) a buyer who ticked and then unticked the checkout box gets the req
     json_encode([$suppressRow($bu['email']), $suppressRow($bu2['email']), $queued($bu), $queued($bu2), $queued($bn)]));
 consent_record($bu['email'], false, 'unsubscribe_link');
 rv_check('(b) and unsubscribing afterwards still stops it', !review_request_open($bu['email']) && !mail_marketing_allowed($bu['email'], 'review_request', 'review_request', 'v1'));
+/* main's sign-up box: an account made with "Email me offers" unticked is a "no" the country rule never sets aside (a
+   withdrawal from 'register'), so that buyer gets no review request; since feat/emails G1.9 the untick unsubscribes
+   nobody: it writes no suppression, and someone who had already said yes keeps getting the request by their own opt-in */
+$br = $order('br', [[RV_CARDIO, 30]]); consent_record($br['email'], false, 'register'); consent_record($br['email'], false, 'checkout'); $at($br, 21);
+$bs = $order('bs', [[RV_CARDIO, 30]]); consent_record($bs['email'], true, 'account'); consent_record($bs['email'], false, 'register'); $at($bs, 21);
+$scan();
+rv_check('(b) a US buyer who signed up with the box unticked gets no review request, as on main, and is not suppressed; a subscriber who signs up with it unticked stays subscribed and gets it',
+    !review_request_open($br['email']) && !mail_marketing_allowed($br['email'], 'review_request', 'review_request', 'v1') && $queued($br) === 0 && !is_suppressed($br['email'])
+    && consent_ok($bs['email']) && $queued($bs) === 1,
+    json_encode([$suppressRow($br['email']), $queued($br), consent_ok($bs['email']), $queued($bs)]));
 rv_env('REVIEW_REQUEST_COUNTRIES', '');
 
 /* (c) the short bottles at 10 days; (d) refunded or already reviewed; (e) shipped without a delivery date; (g) old */

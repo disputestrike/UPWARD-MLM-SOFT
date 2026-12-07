@@ -216,6 +216,45 @@ function live_featured_bundle(): ?array {
   return $memo[$key] = $found;
 }
 
+/* The photo a bundle has of its real bottles together (the Christmas Trio's scene, as its product page leads with), or
+   '' when it has none. */
+function bundle_scene_url(array $row): string {
+  $scene = ['UPW-BUNDLE-CHRISTMAS' => 'xmas-trio'][(string)($row['sku'] ?? '')] ?? '';
+  $file = dirname(__DIR__).'/assets/products/'.$scene.'.webp';
+  return ($scene !== '' && is_file($file)) ? '/m/assets/products/'.$scene.'.webp?v='.(int)@filemtime($file) : '';
+}
+
+/* A product's picture for a small square (the search suggestions, the menu): a bottle cropped to the bottle; a bundle with
+   a photo of its bottles, that photo's square thumbnail; any other pack, its bottles side by side, up to three (the drawn
+   pack picture is a 1000 px file, 130 to 190 KB, too heavy for a 48 px square). Loaded lazily (m/inc/images.php). */
+function product_small_pic_html(array $p, string $sizes = '48px'): string {
+  if (!function_exists('img_html')) return '';
+  $scene = bundle_scene_url($p);
+  if ($scene !== '') return img_html($scene, ['kind' => 'thumb', 'alt' => '', 'sizes' => $sizes, 'width' => 160, 'height' => 160]);
+  if (function_exists('product_is_pack') && product_is_pack($p)) {
+    $seen = []; $h = '';
+    foreach (pack_contents($p)['items'] as $it) {
+      $id = (int)($it['row']['product_id'] ?? 0); if ($id <= 0 || isset($seen[$id])) continue; $seen[$id] = true;
+      $h .= img_html(pphoto($it['row']), ['kind' => 'tight', 'alt' => '', 'sizes' => '24px', 'width' => 160, 'height' => 264]);
+      if (count($seen) === 3) break;
+    }
+    if ($h !== '') return '<span class="pic-stack">'.$h.'</span>';
+  }
+  return img_html(pphoto($p), ['kind' => 'tight', 'alt' => '', 'sizes' => $sizes, 'width' => 160, 'height' => 264]);
+}
+
+/* The season's bundle as one tile (the menu on a phone, the page-not-found page): its photo, name, the saving and end date
+   the top bar states, and its price, all from live_featured_bundle(); nothing when no bundle is on sale. */
+function featured_bundle_tile_html(?array $fb, string $class): string {
+  if (!$fb) return '';
+  $row = $fb['row']; $cur = (string)$fb['unit']['currency'];
+  $when = ($fb['offer']['ends'] ?? null) instanceof DateTimeInterface ? ' until '.$fb['offer']['ends']->format('F j') : '';
+  $note = ($fb['save'] > 0 ? 'Save '.money_short((float)$fb['save'], $cur) : (string)$fb['c']['bottles'].' bottles, one order').$when;
+  return '<a class="'.esc($class).'" href="/m/product.php?id='.(int)$row['product_id'].'"><span class="deal-pic">'.product_small_pic_html($row, '96px').'</span>'
+       .'<span class="deal-t"><b>'.esc((string)$row['product_name']).'</b><small>'.esc($note).'</small></span>'
+       .'<span class="deal-p">'.esc(money_in((float)$fb['unit']['local'], $cur)).'</span></a>';
+}
+
 /* What a shopper keeps by taking the pack instead of those bottles loose (retail price channel): 0.0 when the pack is
    not cheaper, and then no page prints a saving for it. */
 function pack_saving(array $pack, ?array $country = null): float {

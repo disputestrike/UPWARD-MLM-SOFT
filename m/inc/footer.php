@@ -9,10 +9,11 @@ $__footerLinks = content_footer_links();
 /* outside a Brand Partner program country the footer carries no MLM links, whatever Site settings list */
 if (function_exists('mlm_shown') && !mlm_shown()) $__footerLinks = array_values(array_filter($__footerLinks, static fn(array $l): bool => !preg_match('~/m/(income-disclosure|brand-partners|business-login|refer|partner-apply)\.php|doc=partner-(disclosure|agreement)~', (string)$l['url'])));
 $__newsCount = function_exists('content_news_published_count') ? content_news_published_count() : null;
+$__co = !empty($CHECKOUT_MODE);   /* checkout mode (m/inc/header.php): the disclaimers and the policy links stay; the sign-up box, the link columns, the chat, the bottom bar and the popup do not */
 ?>
 <footer>
   <div class="wrap">
-    <?php if (storefront_enabled()): ?>
+    <?php if (storefront_enabled() && !$__co): ?>
     <form class="fsignup" id="footLead" novalidate>
       <?php @include_once __DIR__.'/offers.php'; $__wo = function_exists('welcome_offer') ? welcome_offer() : null; ?>
       <div><b><?= $__wo ? 'Get '.esc(welcome_offer_line($__wo)).'.' : 'Routine tips, in your inbox.' ?></b><span><?= $__wo ? 'Drop your email, we send the code straight away. Then the occasional note on what is in the bottles, and nothing else.' : 'The occasional note on what is in the bottles, and nothing else.' ?></span></div>
@@ -24,6 +25,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
       </div>
     </form>
     <?php endif; ?>
+    <?php if (!$__co): ?>
     <div class="fg fg7">
       <div>
         <div class="logo" style="margin-bottom:.6rem"><svg class="sunburst" viewBox="0 0 40 40" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="20" y1="3.5" x2="20" y2="9"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(45 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(90 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(135 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(180 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(225 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(270 20 20)"/><line x1="20" y1="3.5" x2="20" y2="9" transform="rotate(315 20 20)"/></g><circle cx="20" cy="20" r="5.6" fill="currentColor"/></svg><span class="wordmark" style="color:var(--ink);letter-spacing:0;text-transform:none;font-size:1.4rem">Upward</span></div>
@@ -84,6 +86,7 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
     </div>
     <div class="footer-giant" aria-hidden="true">UPWARD</div>
     <?= content_social_links_html() ?>
+    <?php endif; /* checkout mode */ ?>
     <div class="footer-fda">
       <p>&dagger;These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease.</p>
       <p>Weight-loss statements apply to use as part of a diet and exercise program.</p>
@@ -103,6 +106,7 @@ function set(){if(mq.matches){make();fg.classList.add('fg-acc');}else fg.classLi
 <style>footer .footer-company{font-size:.84rem;margin-top:1rem;line-height:1.5}@media(min-width:981px){footer .fg.fg5{grid-template-columns:1.3fr 1fr 1fr 1fr 1fr}footer .fg.fg7{grid-template-columns:1.2fr repeat(6,1fr)}}@media(max-width:980px){footer .fg.fg7{grid-template-columns:1fr 1fr}}</style>
 
 <?php if (storefront_enabled()): $__waNum = preg_replace('/[^0-9]/', '', company_setting('whatsapp')); $__bagCount = array_sum(array_map('intval', $_SESSION['mcart'] ?? [])); ?>
+<?php if (!$__co): ?>
 <!-- the chat widget: quick answers, a message to support, WhatsApp when a number is set -->
 <button type="button" class="chat-fab" id="chatFab" aria-controls="chatPanel" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Chat</span></button>
 <div class="chat-panel" id="chatPanel" hidden role="dialog" aria-label="Chat with Upward">
@@ -121,6 +125,7 @@ function set(){if(mq.matches){make();fg.classList.add('fg-acc');}else fg.classLi
     <p class="chat-msg" id="chatMsg" role="status" aria-live="polite"></p>
   </form>
 </div>
+<?php endif; /* checkout mode */ ?>
 <!-- the bag drawer: opens on Add to bag, filled by /m/add.php?ajax=1 -->
 <style>/* the drawer sits above the bottom menu bar (115), the chat button (120), the product page's sticky bar and the cookie notice (300), so nothing covers its total or its Checkout button (go-live audit 2026-11-12, #72) */
 .bag-drawer:not(#_){z-index:400}
@@ -142,6 +147,7 @@ var f=document.getElementById('buyForm');if(f)f.addEventListener('submit',functi
 d.addEventListener('click',function(e){if(e.target.id==='bagX'||e.target.id==='bagBack')close();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)close();});
 })();</script>
+<?php if (!$__co): ?>
 <nav class="mk-bottomnav" aria-label="Quick navigation">
   <a href="/m/index.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg><span>Home</span></a>
   <a href="/m/shop.php"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Shop</span></a>
@@ -150,6 +156,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
   <a href="<?= $cu ? '/m/account.php' : '/m/login.php' ?>"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Account</span></a>
 </nav>
 <button type="button" class="totop" id="toTop" aria-label="Back to top" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+<?php endif; /* checkout mode */ ?>
 <?php endif; ?>
 
 <?php if (concierge_enabled()): ?><a class="fab" href="/m/index.php#concierge">✦ Ask Upward</a><?php endif; ?>
@@ -170,7 +177,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
     cf.addEventListener('click',function(){ ct(cp.hidden); }); if(cx) cx.addEventListener('click',function(){ ct(false); });
     /* "Chat with us" in the menu and "Ask us" under a product's questions open the same panel (on a phone the floating
        button is off every page but home) */
-    document.addEventListener('click',function(e){ var j=e.target.closest&&e.target.closest('.js-chat'); if(!j) return; e.preventDefault(); var up=document.getElementById('uhPanel'),um=document.getElementById('uhMenu'); if(up&&!up.hidden){ up.hidden=true; if(um) um.setAttribute('aria-expanded','false'); } ct(true); });
+    document.addEventListener('click',function(e){ var j=e.target.closest&&e.target.closest('.js-chat'); if(!j) return; e.preventDefault(); if(window.upwMenuClose) window.upwMenuClose(); else { var up=document.getElementById('uhPanel'),um=document.getElementById('uhMenu'); if(up&&!up.hidden){ up.hidden=true; if(um) um.setAttribute('aria-expanded','false'); } } ct(true); });
     var frm=document.getElementById('chatForm');
     if(frm) frm.addEventListener('submit',function(e){ e.preventDefault(); var m=document.getElementById('chatMsg'); m.textContent='Sending…'; m.className='chat-msg';
       fetch('/m/chat.php',{method:'POST',body:new URLSearchParams(new FormData(frm))}).then(function(r){ return r.json(); })
@@ -182,7 +189,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
   if(tt){ window.addEventListener('scroll',function(){ tt.hidden=window.scrollY<700; },{passive:true}); tt.addEventListener('click',function(){ window.scrollTo({top:0,behavior:'smooth'}); }); }
   /* search suggestions */
   var sq=document.getElementById('mkq'),sg=document.getElementById('mkSuggest');
-  if(sq&&sg){ sq.addEventListener('focus',function(){ sg.hidden=false; }); document.addEventListener('click',function(e){ if(!(e.target.closest&&e.target.closest('.mk-search'))) sg.hidden=true; }); sq.addEventListener('keydown',function(e){ if(e.key==='Escape') sg.hidden=true; }); }
+  if(sq&&sg){ sq.addEventListener('focus',function(){ sg.hidden=false; }); document.addEventListener('click',function(e){ if(!(e.target.closest&&e.target.closest('.mk-search,#uhSearchBtn'))) sg.hidden=true; });   /* the tap on the search icon that opens the box is not a tap outside it (it closed the suggestions as they opened) */ sq.addEventListener('keydown',function(e){ if(e.key==='Escape') sg.hidden=true; }); }
 
   /* Share buttons: the phone's share sheet where the browser has one, and Copy link everywhere. */
   document.querySelectorAll('.share-native').forEach(function(b){ if(navigator.share) b.hidden=false; });
@@ -204,11 +211,16 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
 })();
 </script>
 
-<?php if (storefront_enabled() && checkout_enabled() && promotions_enabled()): ?>
+<?php if (storefront_enabled() && checkout_enabled() && promotions_enabled() && !$__co): ?>
 <!-- Email-capture popup: shown only when commerce and promotions are approved. -->
+<?php /* the box opens with the line photo cropped to a band round the six bottles (mobile build, 2026-12-07); the home
+   page's box stays text only until the owner decides (an owner decision) */
+$__bandFile = __DIR__.'/../assets/products/hero-group.webp';
+$__band = (($ACTIVE ?? '') !== 'home' && is_file($__bandFile)) ? img_html('/m/assets/products/hero-group.webp?v='.(int)@filemtime($__bandFile), ['kind' => 'band', 'alt' => '', 'sizes' => '(max-width: 520px) calc(100vw - 40px), 460px', 'width' => 1380, 'height' => 575]) : ''; ?>
 <div class="modal" id="leadModal" hidden>
-  <div class="modal-card">
+  <div class="modal-card<?= $__band !== '' ? ' has-band' : '' ?>">
     <button class="modal-x" id="leadX" type="button" aria-label="Close">&times;</button>
+    <?php if ($__band !== ''): ?><div class="modal-band"><?= $__band ?></div><?php endif; ?>
     <?php $__wo2 = function_exists('welcome_offer') ? welcome_offer() : null; ?>
     <div class="modal-eyebrow"><?= $__wo2 ? 'Before you go' : 'Stay close' ?></div>
     <h3 class="modal-h"><?= $__wo2 ? 'Get '.esc(welcome_offer_line($__wo2)).'.' : 'Routine tips, in your inbox.' ?></h3>
@@ -225,13 +237,15 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
   /* email capture popup — timed + exit-intent, once per ~7 days */
   var m=document.getElementById('leadModal');
   /* the offer pill at the top of every page (and any .js-join link) opens this box: un-hide it AND add the class that makes it visible (go-live audit 2026-11-12, #20) */
-  if(m){ document.addEventListener('click',function(e){ var j=e.target.closest&&e.target.closest('#joinPill,.js-join'); if(!j) return; e.preventDefault(); m.hidden=false; requestAnimationFrame(function(){ m.classList.add('in'); }); var i=document.getElementById('leadEmail'); if(i) setTimeout(function(){ i.focus(); },80); }); }
+  /* while the box is open the page behind it stays put (it scrolled under the box) */
+  function lockPage(on){ document.documentElement.classList.toggle('modal-lock',on); }
+  if(m){ document.addEventListener('click',function(e){ var j=e.target.closest&&e.target.closest('#joinPill,.js-join'); if(!j) return; e.preventDefault(); m.hidden=false; lockPage(true); requestAnimationFrame(function(){ m.classList.add('in'); }); var i=document.getElementById('leadEmail'); if(i) setTimeout(function(){ i.focus(); },80); }); }
   if(m){
     var KEY='upw_lead_seen';
     function seen(){try{var t=+localStorage.getItem(KEY);return t&&(Date.now()-t)<6048e5;}catch(e){return false;}}
     function mark(){try{localStorage.setItem(KEY,Date.now());}catch(e){}}
-    function open(){ if(seen()) return; m.hidden=false; requestAnimationFrame(function(){m.classList.add('in');}); }
-    function close(){ m.classList.remove('in'); setTimeout(function(){m.hidden=true;},250); mark(); }
+    function open(){ if(seen()) return; m.hidden=false; lockPage(true); requestAnimationFrame(function(){m.classList.add('in');}); }
+    function close(){ m.classList.remove('in'); lockPage(false); setTimeout(function(){m.hidden=true;},250); mark(); }
     var t=0;   /* exit intent only: no popup while someone is still reading (the footer form is always there) */
     document.addEventListener('mouseout',function(e){ if(e.clientY<=0 && !e.relatedTarget && !seen()){ clearTimeout(t); open(); } });
     document.getElementById('leadX').onclick=close;

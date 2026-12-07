@@ -755,6 +755,17 @@ function pcard($p,array $opt=[]){ $id=(int)$p['product_id']; $nm=esc($p['product
      .($pmix?'<div class="pday">Mix &amp; save '.(int)$pmix['pct'].'% included'.($pmix['each']!==''?' &middot; '.esc($pmix['each']).' a bottle':'').'</div>':'')
      .((function_exists('product_sold_out')&&product_sold_out($p))?sold_out_button('btn add'):'<a class="btn add" href="/m/add.php?id='.$id.'">Add to bag</a>').'</div></div>'; }   /* a sold-out bottle says so in place of Add to bag (audit 2026-11-12, #61) */
 
+/* The words a product is found by in the site search: its name, goal, category and approved summary and, for a bottle,
+   every ingredient its printed label names (the search box says "bottles, ingredients, goals"). One source for the
+   results page (m/shop.php) and the suggestions under the search box (m/inc/header.php), so what the suggestions show
+   as the shopper types is what the results page lists (mobile build, 2026-12-07). */
+function product_search_text(array $p): string {
+  $parts=[(string)($p['product_name']??''),$GLOBALS['GOAL_LABELS'][product_goal($p)]??'',(string)($p['category']??''),product_summary($p)];
+  $sku=function_exists('facts_sku')?facts_sku($p):''; $f=($sku!==''&&function_exists('supplement_facts'))?supplement_facts($sku):null;
+  foreach((array)($f['rows']??[]) as $r) if(is_array($r)&&trim((string)($r['n']??''))!=='') $parts[]=trim((string)$r['n']);
+  return implode(' ',array_filter($parts,static fn($s)=>$s!==''));
+}
+
 $GOAL_LABELS=['pressure'=>'Healthy Blood Pressure','sugar'=>'Healthy Blood Sugar','heart'=>'Heart & Circulation','cellular'=>'Antioxidant Support','urinary'=>'Urinary Comfort','men'=>"Men's Vitality",'cleanse'=>'Cleanse & Digestive Support','daily'=>'Daily Nutrition','metabolism'=>'Weight Loss & Metabolism'];
 $GOAL_KW=['pressure'=>['pressbalance','blood pressure'],'sugar'=>['glucosemax','glucose','blood sugar'],'heart'=>['cardioflow','cardio','heart','circulation'],'cellular'=>['cellifeiq','cellife','antioxidant'],'urinary'=>['urobalance','urinary','bladder'],'men'=>['primemax',"men's"],'cleanse'=>['maxdetox','detox','cleanse','colon'],'daily'=>['thrive','multivitamin','mineral'],'metabolism'=>['onfire','fat burner','metabolic','metabolism']];
 

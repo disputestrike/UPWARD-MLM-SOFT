@@ -326,6 +326,7 @@ $termsBlock = static function () use (&$termsShown, $isSubOrder, $t, $placeMetho
   $html .= '<label style="display:flex;gap:.55rem;align-items:flex-start;font-weight:600;cursor:pointer"><input type="checkbox" name="smartship_consent" value="1" required style="margin-top:.2rem;width:auto"> I agree to the Smartship terms above.</label></div>';
   return $html;
 };
+$CHECKOUT_MODE = true;   /* the page frame keeps the logo, "Secure checkout" and the bag only (m/inc/header.php); the form below is unchanged */
 require_once __DIR__.'/inc/header.php';
 ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/cart.php">Bag</a> / Checkout</div><h1>Checkout</h1></div></div>
@@ -442,8 +443,8 @@ require_once __DIR__.'/inc/header.php';
     <aside class="co-side">
       <div class="csum" data-q="summary">
         <h3 style="font-family:var(--font);font-weight:600;font-size:1.3rem;margin-bottom:1rem">Your order</h3>
-        <?php foreach ($items as $it): ?>
-          <div class="acct-row"><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= $it['sub']?' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>':'' ?></span><b><?= esc($fmt($it['line'])) ?></b></div>
+        <?php foreach ($items as $it): $__ip = product((int)$it['product_id']); /* each line with its picture, 48 px (mobile build, 2026-12-07) */ ?>
+          <div class="acct-row co-li"><span class="co-li-n"><?php if ($__ip): ?><span class="co-li-pic"><?= product_small_pic_html($__ip, '44px') ?></span><?php endif; ?><span><?= esc($it['name']) ?> &times; <?= (int)$it['qty'] ?><?= $it['sub']?' <span class="subtag" style="font-size:.6rem">&#8635; Sub</span>':'' ?></span></span><b><?= esc($fmt($it['line'])) ?></b></div>
         <?php endforeach; ?>
         <div class="line" style="margin-top:.8rem"><span>Subtotal</span><b><?= esc($fmt($sub)) ?></b></div>
         <?php if ($subSavings>0): ?><div class="line" style="color:var(--forest)"><span>Smartship saving</span><b>&minus;<?= esc($fmt($subSavings)) ?></b></div><?php endif; ?>

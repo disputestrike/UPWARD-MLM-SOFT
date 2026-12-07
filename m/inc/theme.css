@@ -834,7 +834,7 @@ footer .footer-fda p{margin:0 0 6px}footer .footer-fda p:last-child{margin:0}foo
   .chat-fab{bottom:74px;right:12px;padding:10px 14px}.chat-fab span{display:none}.chat-panel{bottom:126px;right:12px}
   .totop{bottom:74px;left:12px}
   #cookieBar{bottom:62px !important}
-  .mk-suggest{display:none}
+  .mk-suggest:not(.is-rows){display:none}
 }
 /* as seen in */
 .band-press .press-logos{display:flex;flex-wrap:wrap;gap:22px 44px;justify-content:center;align-items:center;margin-top:14px}

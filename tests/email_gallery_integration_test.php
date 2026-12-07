@@ -161,6 +161,22 @@ $welcomeSample = email_sample('welcome', 'US');
 putenv('PROMOTIONS_ENABLED=1');
 emg_check('1: with no welcome offer live the welcome sample shows the sample code WELCOME15 and says so', $welcomeSample['code_sample'] === true && strpos($welcomeSample['html'], 'WELCOME15') !== false);
 
+/* main's emails in the house layout say only what is true, once: bag reminder 3 offers the welcome code as new (a shopper
+   whose bag was saved at checkout never got a welcome email), the Smartship notice names the date it renews (the order is
+   placed and charged that day; the bottles ship after), the review request and the paused email say each thing once */
+$bag3 = email_sample('abandoned_cart3', 'US');
+$code3 = $GLOBALS['upward_email_sample_code'] ?? email_sample_code();
+emg_check('1: bag reminder 3 offers the welcome code as new ("Code ... gives you ..."), never as one the reader already has',
+    (string)$code3['code'] !== '' && strpos($bag3['text'], 'Code '.$code3['code'].' gives you '.$code3['line'].'.') !== false && stripos($bag3['text'], 'still takes') === false && stripos($bag3['text'], 'your welcome code') === false, $bag3['text']);
+$notice = email_sample('account_smartship_notice', 'US');
+emg_check('1: the Smartship notice subject says the day it renews, not that it ships that day', preg_match('/^Your Smartship renews on [A-Z][a-z]{2} \d{1,2}, \d{4}$/', $notice['subject']) === 1, $notice['subject']);
+$reviewAsk = email_sample('review_request', 'US');
+$paused = email_sample('account_smartship_paused', 'US');
+emg_check('1: the review request and the paused email say each thing once ("Share your own experience." alone; "Nothing was charged, and nothing will be until you resume it.")',
+    strpos($reviewAsk['text'], 'Share your own experience. If you name a medical condition or medicine, we show your star rating only.') !== false && strpos($reviewAsk['text'], 'Write it in your own words.') === false
+    && strpos($paused['text'], 'so your Smartship is paused. Nothing was charged, and nothing will be until you resume it.') !== false && stripos($paused['text'].$paused['preheader'], 'nothing more') === false,
+    $reviewAsk['text']."\n".$paused['preheader']."\n".$paused['text']);
+
 /* ---------- 2. Admin > Emails: Preview and Gallery ---------- */
 $hash = password_hash('emg-admin-password', PASSWORD_BCRYPT, ['cost' => 4]);
 $operators = (string)json_encode([['id' => 'emg-marketing', 'email' => 'emg-marketing@example.test', 'password_hash' => $hash, 'role' => 'marketing']], JSON_UNESCAPED_SLASHES);

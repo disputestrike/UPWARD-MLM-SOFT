@@ -771,7 +771,8 @@ function abandoned_bag_table(array $items, float $subtotal, string $currency): s
    (abandoned_cart_lines()): id, name, qty, line, and for a bundle inside its dates 'ends' (when its bundle price ends,
    in words). $opts: url (the button), dropped (lines no longer on sale: [name, bundle]), code and code_line (reminder 3
    only: the welcome code and what it takes, or ''; the code panel carries the whole offer, so the send check
-   promo:CODE takes it all out when the code ends). */
+   promo:CODE takes it all out when the code ends). The code is offered as new: a shopper whose bag was saved at
+   checkout (m/save-bag.php) never got the welcome email. */
 function tpl_abandoned($name, $items, $subtotal, $currency = 'USD', $step = 1, array $opts = []){
   @include_once __DIR__.'/trust.php';
   $currency = strtoupper((string)$currency) ?: 'USD';
@@ -803,7 +804,7 @@ function tpl_abandoned($name, $items, $subtotal, $currency = 'USD', $step = 1, a
     $codeLine = trim((string)($opts['code_line'] ?? ''));
     $offer = '';
     if ($code !== '' && $codeLine !== '') {
-      $offer = str_replace('<!--eu:code-->', '<!--eu:code-->'.eui_p('Your welcome code '.esc($code).' still takes '.esc($codeLine).'.'),
+      $offer = str_replace('<!--eu:code-->', '<!--eu:code-->'.eui_p('Code '.esc($code).' gives you '.esc($codeLine).'.'),
         eui_code($code, 'Enter it in your bag. It comes off the single bottles; a bundle or pack keeps its own price.'));
     }
     $html = email_render(['heading' => 'One last reminder', 'preheader' => 'We will not email about this bag again.', 'greeting' => $first,
@@ -856,7 +857,7 @@ function tpl_review_request($name, array $items, $ref){
     'blocks' => [
       eui_p('You have had '.esc($all).' for a few weeks now. Would you tell other people how it is going for you? Tap a star to rate it.'),
       $rows !== '' ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">'.$rows.'</table>' : '',
-      eui_p('Write it in your own words. Share your own experience. If you name a medical condition or medicine, we show your star rating only.'),
+      eui_p('Share your own experience. If you name a medical condition or medicine, we show your star rating only.'),
     ],
     'cta' => $cta !== '' ? ['label' => 'Write a review', 'url' => $cta] : null,
     'signoff' => true,

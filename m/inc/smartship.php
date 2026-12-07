@@ -491,8 +491,8 @@ function smartship_paused_message(array $subscription, string $reason): array
     return [
         'subject' => 'Your Smartship is paused',
         'heading' => 'Your Smartship is paused',
-        'preheader' => 'Nothing more will be charged until you resume it.',
-        'blocks' => [eui_p(esc($why).'. Nothing more will be charged until you resume it.'), eui_p(esc($help)), eui_p('You can resume it any time from your account.')],
+        'preheader' => 'Nothing is charged until you resume it.',
+        'blocks' => [eui_p(esc($why).', and nothing will be until you resume it.'), eui_p(esc($help)), eui_p('You can resume it any time from your account.')],
         'cta' => ['label' => 'Resume Smartship', 'url' => app_url().'/m/subscription.php'],
     ];
 }
@@ -1122,7 +1122,7 @@ function smartship_notice_message(array $subscription, string $scheduledDate, ?a
     if ($payment !== '') $blocks[] = eui_p(notify_fill('Payment: {payment}.', ['payment' => $payment]));
     $blocks[] = eui_p(notify_fill('Want a change? Swap products, change the date, skip one or pause any time before {cutoff}.', ['cutoff' => $date]));
     $blocks[] = eui_p(eui_link('Skip next', $links['skip']).' &nbsp;|&nbsp; '.eui_link('Change items or date', $links['change']).' &nbsp;|&nbsp; '.eui_link('Pause', $links['pause']).' &nbsp;|&nbsp; '.eui_link('Cancel', $links['cancel']));
-    return ['subject' => 'Your Smartship ships on '.$date, 'heading' => 'Your next Smartship is coming', 'preheader' => 'Change, skip or pause before '.$date.'.',
+    return ['subject' => 'Your Smartship renews on '.$date, 'heading' => 'Your next Smartship is coming', 'preheader' => 'Change, skip or pause before '.$date.'.',
         'blocks' => $blocks, 'cta' => ['label' => 'Manage my Smartship', 'url' => $links['change']]];
 }
 

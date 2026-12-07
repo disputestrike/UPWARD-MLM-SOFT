@@ -14,10 +14,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   elseif (!rate_limit(rate_key('lead'), 15, 3600)) { $err = 'Too many requests. Please try again later.'; }
   else {
     $src = 'squeeze';
-    $st = mysqli_prepare($l, "insert into m_leads (email,source,code,created_at,updated_at) values (?,?,'',NOW(),NOW()) on duplicate key update source=values(source),updated_at=NOW()");
-    mysqli_stmt_bind_param($st, 'ss', $email, $src); @mysqli_stmt_execute($st);
+    /* where the person first came from, as every other sign-up keeps it (a new address only; an address we already had
+       keeps its first touch) */
+    $attr = function_exists('attribution') ? attribution() : [];
+    $aSource = substr((string)($attr['source'] ?? ''), 0, 120); $aMedium = substr((string)($attr['medium'] ?? ''), 0, 120); $aCampaign = substr((string)($attr['campaign'] ?? ''), 0, 120);
+    $aRef = substr((string)($attr['referrer'] ?? ''), 0, 300); $aLanding = substr((string)($attr['landing'] ?? ''), 0, 200);
+    $st = mysqli_prepare($l, "insert into m_leads (email,source,code,utm_source,utm_medium,utm_campaign,referrer,landing,created_at,updated_at) values (?,?,'',?,?,?,?,?,NOW(),NOW()) on duplicate key update source=values(source),updated_at=NOW()");
+    mysqli_stmt_bind_param($st, 'sssssss', $email, $src, $aSource, $aMedium, $aCampaign, $aRef, $aLanding);
+    if (@mysqli_stmt_execute($st) && mysqli_stmt_affected_rows($st) === 1) { attribution_save_click_ids($l, 'm_leads', 'email', $email, $attr); attribution_save_lead_content($l, $email, $attr); }
     $_SESSION['m_lead_email'] = $email;
     if (function_exists('consent_record')) @consent_record($email, true, 'squeeze');
+    snapshot_cart_if_known($email);   /* a bag already filled is saved for this address now */
     queue_welcome($email, '', 'squeeze');
     $done = true;
   }
@@ -40,6 +47,8 @@ require_once __DIR__.'/inc/header.php';
         <p style="margin:.4rem 0 0">We recorded your email preference. You can unsubscribe at any time.</p>
         <a class="btn" style="margin-top:1rem" href="/m/shop.php">Start shopping</a>
       </div>
+      <script>if(window.upwEvent) upwEvent('Lead',{source:'free_guide'});</script>
+
     <?php else: ?>
       <form class="squeeze-form" method="post" action="/m/free.php">
         <?php if ($err): ?><div class="auth-alert" style="margin-bottom:.7rem"><?= esc($err) ?></div><?php endif; ?>

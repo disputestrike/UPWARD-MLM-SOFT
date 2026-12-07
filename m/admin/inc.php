@@ -254,6 +254,75 @@ function admin_operator_route_allowed($script, $role){
   return in_array($script, $routes[$role]??[], true) && (!function_exists('members_operator_page_allowed') || members_operator_page_allowed(admin_operator_id(), $script));
 }
 
+/* ---- Country limits (Admin > Admin users, person by person or through a team) ----
+   A named operator below the admin role can be limited to some countries. Every admin page that lists or changes
+   orders, payments, refunds, returns, payouts, commissions, Smartships or Brand Partners applies the same limit: on
+   screen, in its downloads and totals, and on every save. A record from another country reads "not found" and cannot
+   be changed. No limit means every country; the admin role, the single setup login and operators configured in
+   ADMIN_OPERATORS_JSON always see every country. A record with no country recorded is outside every limit, the rule
+   Admin > Brand Partners already used. */
+function admin_country_scope(): array {
+  $id = admin_operator_id();
+  if ($id === '' || admin_operator_role() === 'admin') return [];
+  $scope = function_exists('members_operator_country_scope') ? members_operator_country_scope($id) : [];
+  return array_values(array_filter($scope, static fn($code) => is_string($code) && preg_match('/^[A-Z]{2}$/', $code) === 1));
+}
+function admin_country_limited(): bool { return admin_country_scope() !== []; }
+/* SQL for "this country column is inside the operator's limit"; '1=1' when there is no limit. The codes are two
+   capital letters (checked above), so they are written into the SQL as literals and every query shape can use it.
+   $column is always a column name chosen by the code, never input. */
+function admin_country_scope_sql(string $column): string {
+  $scope = admin_country_scope();
+  return $scope ? $column." IN ('".implode("','", $scope)."')" : '1=1';
+}
+function admin_country_allowed(?string $code): bool {
+  $scope = admin_country_scope();
+  return !$scope || in_array(strtoupper(trim((string)$code)), $scope, true);
+}
+/* An order's country is the country it was sold in (m_orders.country_code). */
+function admin_order_scope_sql(string $orderRefColumn): string {
+  return admin_country_limited() ? 'EXISTS (SELECT 1 FROM m_orders scope_o WHERE scope_o.ref='.$orderRefColumn.' AND '.admin_country_scope_sql('scope_o.country_code').')' : '1=1';
+}
+/* A Brand Partner's country: the member profile country, else the country of their newest verified payout account
+   (the rule support_person_visible() in m/inc/support.php uses). */
+function admin_member_country_sql(string $memberIdColumn): string {
+  return "COALESCE(NULLIF((SELECT scope_p.country_code FROM m_member_profiles scope_p WHERE scope_p.member_id={$memberIdColumn} LIMIT 1),''),"
+    ."(SELECT scope_v.country_code FROM m_people scope_pp JOIN m_payout_profiles scope_v ON scope_v.person_ref=scope_pp.person_ref AND scope_v.status='verified' "
+    ."WHERE scope_pp.legacy_distributor_id={$memberIdColumn} ORDER BY scope_v.id DESC LIMIT 1))";
+}
+function admin_member_scope_sql(string $memberIdColumn): string {
+  return admin_country_limited() ? admin_country_scope_sql(admin_member_country_sql($memberIdColumn)) : '1=1';
+}
+/* A Brand Partner payout request: the country it is paid in, else the partner's country. */
+function admin_payout_scope_sql(string $countryColumn, string $memberIdColumn): string {
+  return admin_country_limited() ? admin_country_scope_sql("COALESCE(NULLIF({$countryColumn},''),".admin_member_country_sql($memberIdColumn).')') : '1=1';
+}
+/* Single records, for the saves: true when the operator may see and change it. */
+function admin_order_in_scope(mysqli $db, string $orderRef, int $orderId = 0): bool {
+  if (!admin_country_limited()) return true;
+  $stmt = $orderId > 0 ? $db->prepare('SELECT country_code FROM m_orders WHERE id=? LIMIT 1') : $db->prepare('SELECT country_code FROM m_orders WHERE ref=? LIMIT 1');
+  if (!$stmt) return false;
+  if ($orderId > 0) $stmt->bind_param('i', $orderId); else $stmt->bind_param('s', $orderRef);
+  if (!$stmt->execute()) return false;
+  $row = $stmt->get_result()->fetch_row();
+  return $row !== null && admin_country_allowed((string)$row[0]);
+}
+function admin_member_in_scope(mysqli $db, string $memberId): bool {
+  if (!admin_country_limited()) return true;
+  if ($memberId === '') return false;
+  $stmt = $db->prepare('SELECT '.admin_member_country_sql('?').' c');
+  if (!$stmt) return false;
+  $stmt->bind_param('ss', $memberId, $memberId);
+  if (!$stmt->execute()) return false;
+  $code = (string)(($stmt->get_result()->fetch_row() ?: [''])[0] ?? '');
+  return $code !== '' && admin_country_allowed($code);
+}
+/* The plain-words line a limited operator sees in the sidebar and on pages whose totals cover their countries only. */
+function admin_country_scope_label(): string {
+  $scope = admin_country_scope();
+  return $scope ? 'Your access covers '.implode(', ', $scope).' only.' : '';
+}
+
 /* Admin modules: every file in m/admin/modules/ returns
      ['items'=>[['section'=>'Money','label'=>'Countries & rates','href'=>'/m/admin/countries.php','key'=>'countries'], ...],
       'routes'=>['finance'=>['countries.php'], ...]]
@@ -337,6 +406,7 @@ function a_nav_sections(){
     ],
     'Settings' => [
       'Admin users'   => ['/m/admin/admin-users.php',   'admin-users'],
+      'Audit log'     => ['/m/admin/audit.php',         'audit'],
     ],
   ];
   foreach (admin_modules() as $module) {
@@ -395,6 +465,7 @@ function admin_head($title, $active=''){
   /* sidebar */
   echo '<aside class="adm-side">';
   echo '<a class="adm-brand" href="/m/admin/dashboard.php"><span class="adm-mark">&#9728;</span><span>Upward<small>Admin</small></span></a>';
+  if (admin_country_limited()) echo '<p class="adm-scope" data-q="country-scope" style="font-size:.8rem;color:var(--muted);margin:.2rem .7rem .4rem">'.esc(admin_country_scope_label()).'</p>';
   echo '<nav class="adm-nav">';
   /* a sign-in with no authenticator code on the live site sees only the one page it can open */
   $navSections = admin_session_setup_only() ? ['Settings' => ['Admin users' => ['/m/admin/admin-users.php', 'admin-users']]] : a_nav_sections();

@@ -31,7 +31,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $st = mysqli_prepare($l, "INSERT INTO m_leads (email,source,code,utm_source,utm_medium,utm_campaign,referrer,landing,created_at,updated_at)
       VALUES (?,'quiz','',?,?,?,?,?,NOW(),NOW())
       ON DUPLICATE KEY UPDATE source=VALUES(source),updated_at=NOW()");
-    if ($st) { mysqli_stmt_bind_param($st, 'ssssss', $email, $aSource, $aMedium, $aCampaign, $aRef, $aLanding); @mysqli_stmt_execute($st); }
+    if ($st) {
+      mysqli_stmt_bind_param($st, 'ssssss', $email, $aSource, $aMedium, $aCampaign, $aRef, $aLanding);
+      /* a new address (1 row inserted) also gets the first touch's ad click ids, as it gets the UTM columns */
+      if (@mysqli_stmt_execute($st) && mysqli_stmt_affected_rows($st) === 1) { attribution_save_click_ids($l, 'm_leads', 'email', $email, $attr); attribution_save_lead_content($l, $email, $attr); }
+    }
   }
 
   /* Sending the email is the opt-in: the step says so under the button. Skipping records nothing about the person. */
@@ -39,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($email !== '') {
     $_SESSION['m_lead_email'] = $email;                 // powers abandoned-cart + known_email()
     if (function_exists('consent_record')) @consent_record($email, true, 'quiz');
+    if (function_exists('snapshot_cart_if_known')) @snapshot_cart_if_known($email);   /* a bag already filled is saved for this address now */
     if (function_exists('crm_sync_contact')) @crm_sync_contact($email, '', 'quiz', 'lead');
     if (function_exists('queue_welcome')) @queue_welcome($email, '', 'quiz');
   }
@@ -72,7 +77,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'why'=>$why, 'url'=>'/m/product.php?id='.$id, 'add'=>'/m/add.php?id='.$id];
   };
 
-  $payload = ['ok'=>true, 'goal'=>$rec['goal'], 'label'=>$rec['label'], 'echo'=>$echo, 'program'=>!empty($rec['program']), 'objection'=>$answers['objection'],
+  /* 'lead' is true only when an email was given: the page sends a Lead event for that and for nothing else */
+  $payload = ['ok'=>true, 'lead'=>$email !== '', 'goal'=>$rec['goal'], 'label'=>$rec['label'], 'echo'=>$echo, 'program'=>!empty($rec['program']), 'objection'=>$answers['objection'],
               'code'=>$offer ? strtoupper((string)$offer['code']) : '', 'percent'=>$offer ? (int)$offer['value'] : 0,
               'objection_h'=>$objection[0], 'objection_p'=>$objection[1], 'saving'=>$rec['saving'], 'money_back'=>$rec['money_back'],
               'learn'=>$rec['learn'] ? ['title'=>$rec['learn']['title'], 'url'=>learn_url($rec['learn']['slug'])] : null,
@@ -242,9 +248,9 @@ $countQ = count($questions);
   var hint = document.getElementById('qHint');
   var errBox = document.getElementById('qErr');
 
+  /* upwEvent sends to our own table, Meta and Google at once (events.js); calling upwTrack as well counted every step twice */
   function track(ev, props){
     try{ if(typeof window.upwEvent==='function') window.upwEvent(ev, props||{}); }catch(e){}
-    try{ if(typeof window.upwTrack==='function') window.upwTrack(ev, props||{}); }catch(e){}
   }
 
   /* The branch question shows only the set for the chosen problem. */
@@ -317,7 +323,7 @@ $countQ = count($questions);
           btn.disabled = false; btn.textContent = 'Show my routine →'; return;
         }
         track('QuizComplete', {goal:d.goal, objection:d.objection});
-        track('Lead', {source:'quiz', goal:d.goal, objection:d.objection});
+        if(d.lead===true) track('Lead', {source:'quiz', goal:d.goal, objection:d.objection});   /* a skipped email is no lead */
         reveal(d);
       })
       .catch(function(){

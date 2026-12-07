@@ -96,6 +96,7 @@ function ops_values(): array
 {
     return [
         ['APPROVED_MARKETING_PROGRAMS', 'Email programs that may send', 'Comma list. Marketing email also needs the person\'s consent.', 'abandoned_cart_v1,birthday_v1,brand_welcome_v1,broadcast_v1,partner_notice_v1,quiz_followup_v1,replenishment_v1,review_request_v1,winback_v1'],
+        ['REVIEW_REQUEST_COUNTRIES', 'Review requests without opt-in', 'Two-letter country codes, comma list. In these countries every buyer who has not unsubscribed gets one review request per order and one reminder. Elsewhere only buyers who opted in to email get it. Blank means opt-in only everywhere.', ''],
         ['SUBSCRIPTION_DISCOUNT_PERCENT', 'Smartship saving (percent)', 'The percent off for repeat orders, 0 to 30.', '10'],
         ['BP_AGREEMENT_VERSION', 'Brand Partner Agreement version', 'Change it after editing the agreement text; every partner then accepts the new version on their next sign-in.', '2026-10-11'],
         ['GROWTH_CAC_USD', 'Cost to win a customer (USD)', 'Ad spend for a month divided by the new customers it brought, from the ad account. Blank until ads run; Admin > Growth numbers turns it into LTV:CAC.', ''],
@@ -103,7 +104,46 @@ function ops_values(): array
         ['OWNER_ALERT_EMAIL', 'Alert email', 'Where to send a note when a page breaks, a scheduled job fails or email stops going out. Blank uses the support address.', ''],
         ['CHALLENGE_PRIVACY_REF', 'Challenge privacy notice version', 'The date or version of the Challenge Privacy page that people accept when they join, for example 2026-11-25. It is saved with each enrollment. Free challenges cannot be turned on while this is blank.', ''],
         ['US_SALES_TAX', 'US sales tax', 'Type none once your tax adviser has confirmed that no US sales tax is due. To charge it, the server needs TAX_STATE and TAX_RATE. The Launch checklist stays red until one of the two is on record.', ''],
+        ['META_GRAPH_API_VERSION', 'Meta Conversions API version', 'The Graph API version purchases and sign-ups are sent to Meta on, for example v24.0. Blank uses v24.0. Change it when Meta announces the version is retiring.', ''],
+        /* Public ad and analytics IDs: they are printed into every page anyway, so they may live here. Each is checked
+           against the platform's format when saved (ops_tracking_id_rules below). The Conversions API access token
+           (META_CAPI_TOKEN) is a secret and stays on the server. */
+        ['GA4_ID', 'Google Analytics 4 measurement ID', 'Starts with G-. In Google Analytics: Admin > Data streams > your website; the Measurement ID is at the top right. Loads only for visitors who accept cookies. Blank turns Google Analytics off.', ''],
+        ['META_PIXEL_ID', 'Meta pixel ID (Facebook and Instagram ads)', 'Digits only. In Meta Events Manager: Data sources > your pixel; the ID is under the pixel name. Loads only for visitors who accept cookies. Purchases also go to Meta from the server once META_CAPI_TOKEN is set on the server.', ''],
+        ['GOOGLE_ADS_ID', 'Google Ads conversion ID', 'Starts with AW-. In Google Ads: Goals > Conversions > Summary > your purchase action > Tag setup > Install the tag yourself; it is the AW- number in the tag. Loads only for visitors who accept cookies.', ''],
+        ['GOOGLE_ADS_PURCHASE_LABEL', 'Google Ads purchase conversion label', 'The part after the slash in send_to (AW-123456789/AbC-D_efG12), in the same Tag setup screen. With the conversion ID it counts each paid order in Google Ads.', ''],
+        ['TIKTOK_PIXEL_ID', 'TikTok pixel ID', 'Letters and digits. In TikTok Ads Manager: Tools > Events > Web events > your pixel; the ID is under the pixel name. Loads only for visitors who accept cookies. Blank turns the TikTok pixel off.', ''],
     ];
+}
+
+/* The public ad and analytics IDs and the one shape each platform gives out: [pattern, message when refused].
+   They are printed into the page's script, so anything else is refused when saved (ops_save) and ignored when read
+   (tracking_id() in inc/track_php.php), whether it came from Admin or from the server variable. */
+function ops_tracking_id_rules(): array
+{
+    return [
+        'GA4_ID' => ['/^G-[A-Z0-9]{4,20}$/D', 'Enter the measurement ID as Google Analytics shows it, like G-AB12CD34EF.'],
+        'META_PIXEL_ID' => ['/^[0-9]{6,20}$/D', 'Enter the pixel ID as Meta shows it: digits only, like 123456789012345.'],
+        'GOOGLE_ADS_ID' => ['/^AW-[0-9]{6,15}$/D', 'Enter the conversion ID as Google Ads shows it, like AW-123456789.'],
+        'GOOGLE_ADS_PURCHASE_LABEL' => ['/^[A-Za-z0-9_-]{4,64}$/D', 'Enter the conversion label, the part after the slash in send_to, like AbC-D_efG12.'],
+        'TIKTOK_PIXEL_ID' => ['/^[A-Za-z0-9]{10,32}$/D', 'Enter the pixel ID as TikTok shows it: letters and digits, like C4ABCDEFGH1234567890.'],
+    ];
+}
+/* The ID in the shape the platform uses, or '' when it is not one: spaces dropped, G- and AW- in capitals, AW- added to
+   a bare conversion number, and the label taken out of a pasted send_to (AW-123456789/label). */
+function ops_tracking_id_normalize(string $name, string $value): string
+{
+    $rules = ops_tracking_id_rules();
+    if (!isset($rules[$name])) return '';
+    $v = (string)(preg_replace('/\s+/', '', $value) ?? '');
+    if ($v === '') return '';
+    if ($name === 'GA4_ID') $v = strtoupper($v);
+    elseif ($name === 'GOOGLE_ADS_ID') {
+        $v = strtoupper($v);
+        if (preg_match('~^(AW-[0-9]+)/~', $v, $m)) $v = $m[1];
+        elseif (ctype_digit($v)) $v = 'AW-'.$v;
+    } elseif ($name === 'GOOGLE_ADS_PURCHASE_LABEL' && preg_match('~^AW-[0-9]+/(.+)$~i', $v, $m)) $v = $m[1];
+    return preg_match($rules[$name][0], $v) === 1 ? $v : '';
 }
 
 /* Save one switch, reference or value from the admin page. Returns true when it changed. */
@@ -121,6 +161,16 @@ function ops_save(mysqli $db, string $name, string $value, string $operator, str
        nothing could be sent to); anything that is not one address is refused, blank clears it */
     if ($known[$name] === 'value' && substr($name, -6) === '_EMAIL') {
         if ($value !== '' && (!filter_var($value, FILTER_VALIDATE_EMAIL) || strlen($value) > 190)) throw new InvalidArgumentException('Enter one email address.');
+    } elseif ($name === 'META_GRAPH_API_VERSION') {
+        /* it becomes part of the address the Conversions API is called on: a version number and nothing else */
+        $value = strtolower($value);
+        if ($value !== '' && !preg_match('/^v?\d{1,3}\.\d{1,2}$/', $value)) throw new InvalidArgumentException('Enter a version like v24.0, or leave it blank.');
+        if ($value !== '' && $value[0] !== 'v') $value = 'v'.$value;
+    } elseif (isset(ops_tracking_id_rules()[$name])) {
+        /* printed into every page's script: the platform's own format and nothing else, so a typo cannot add code */
+        $clean = ops_tracking_id_normalize($name, $value);
+        if ($value !== '' && $clean === '') throw new InvalidArgumentException(ops_tracking_id_rules()[$name][1].' Nothing was saved.');
+        $value = $clean;
     } elseif ($known[$name] === 'value') $value = substr(preg_replace('/[^A-Za-z0-9 _.,:\/#-]/', '', $value) ?? '', 0, 400);
     $before = ops_value($name);
     setting_save($db, 'ops.'.strtolower($name), $value, $operator, $reason);

@@ -76,9 +76,10 @@ at least one named admin.
 |---|---|
 | `TAX_STATE`, `TAX_RATE` | US sales tax on orders shipped to one state. Without them none is charged, and the owner records "none" in Admin > Switches |
 | `MONEY_BACK_DAYS` | The money-back guarantee, 30 by default; 0 switches it off everywhere |
-| `GA4_ID`, `META_PIXEL_ID`, `META_CAPI_TOKEN` | Visitor analytics, only after a visitor accepts cookies |
+| `META_CAPI_TOKEN` | Purchases and sign-ups sent to Meta from the server (the Conversions API). A secret, so a server variable only. The public IDs (`GA4_ID`, `META_PIXEL_ID`, `GOOGLE_ADS_ID`, `GOOGLE_ADS_PURCHASE_LABEL`, `TIKTOK_PIXEL_ID`) are entered in Admin > Switches > Values; a server variable of the same name still wins. All of them load only after a visitor accepts cookies, never with Global Privacy Control |
 | `SMS_PROVIDER=termii`, `TERMII_API_KEY`, `TERMII_SENDER_ID` | Nigerian order texts (shipped, out for delivery, delivered), phone codes, pickup codes. Without them SMS is only logged |
 | `TERMII_BASE_URL`, `TERMII_CHANNEL` (optional) | API base URL from the Termii dashboard (blank = https://api.ng.termii.com); route `generic` (default) or `dnd` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Continue with Google" for shoppers (never the Business Center or admin). Both or the button stays hidden. Create a Web application OAuth client in Google Cloud Console with the redirect URI `https://livingupward.com/m/google-callback.php`; Admin > Launch checklist has the steps. The secret is a server variable only |
 | `GEOIP_SOURCE_URL=off` | Stops the monthly download of the free IP-to-country list (not needed behind Cloudflare) |
 | `UPLOAD_DIR`, `MANUAL_PAYMENT_UPLOAD_DIR`, `SUPPORT_UPLOAD_DIR`, `LAB_REPORT_DIR` | Only to move a data folder. The image defaults all four to folders under `/var/www/data` |
 

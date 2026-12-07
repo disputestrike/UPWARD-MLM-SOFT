@@ -23,8 +23,6 @@ const EMAIL_SAMPLE_NAME = 'Ada Johnson';
 const EMAIL_SAMPLE_REF = 'UP-00001234';
 const EMAIL_SAMPLE_TRACKING = '1Z999AA10123456784';
 const EMAIL_SAMPLE_TOKEN = 'a1b2c3d4e5f6';
-/* what a builder may say when it has no sample on this branch: the email is written on its owner branch */
-const EMAIL_SAMPLE_ELSEWHERE = 'Written on its owner branch: no template on this branch yet.';
 
 /* Flow => the function that builds its sample: the registry's 'sample' field, for every flow that is not retired. */
 function email_flow_samples(): array
@@ -127,7 +125,7 @@ function email_sample_member(array $f, array $m): ?array
  * One flow's sample for one country: ['subject', 'html' (footer filled, links tagged as a real send tags them), 'text',
  * 'preheader', 'kind', 'error', 'code_sample' (true when the welcome code shown is the sample code), 'raw' (the HTML as
  * the builder returned it, for a test send, which fills the footer and tags the links itself)]. 'error' says why
- * there is no sample (a Brand Partner email outside a program country, or an email written on its owner branch).
+ * there is no sample (a Brand Partner email outside a program country, or a builder that failed).
  */
 function email_sample(string $flow, string $cc): array
 {
@@ -218,43 +216,91 @@ function email_sample_account_handover_code(array $f): ?array
     return stockist_handover_email($f['order'], ['id' => 1, 'name' => 'Upward pickup point, Lekki', 'display_name' => 'Upward pickup point, Lekki', 'address' => '12 Admiralty Way, Lekki, Lagos', 'city' => 'Lagos', 'phone' => ''], '482913', 30);
 }
 
+/* The fixture Smartship: GlucoseMax x2 from the fixture order, every 30 days (id 0, so nothing on file is read for it). */
 function email_sample_smartship(array $f): array
 {
-    return ['id' => 1001, 'email' => $f['email'], 'name' => $f['name'], 'payment_method' => $f['cc'] === 'NG' ? 'paystack' : 'bank_transfer', 'currency' => $f['currency'],
-        'next_run_at' => $f['now']->modify('+30 days')->format('Y-m-d H:i:s'), 'next_ship' => $f['now']->modify('+30 days')->format('Y-m-d')];
+    $first = $f['items'][0] ?? ['product_id' => 0, 'qty' => 1];
+    return ['id' => 0, 'email' => $f['email'], 'name' => $f['name'], 'payment_method' => $f['cc'] === 'NG' ? 'paystack' : 'paypal', 'currency' => $f['currency'],
+        'country_code' => $f['cc'], 'owner_kind' => 'customer', 'user_id' => '', 'person_ref' => '', 'product_id' => (int)$first['product_id'], 'qty' => (int)$first['qty'],
+        'interval_days' => 30, 'price' => 0, 'source_order_ref' => '',
+        'next_run_at' => $f['now']->modify('+30 days')->format('Y-m-d 00:00:00'), 'next_ship' => $f['now']->modify('+30 days')->format('Y-m-d')];
+}
+
+/* One fixture delivery: the fixture order's lines at the Smartship saving, free delivery. */
+function email_sample_smartship_order(array $f): array
+{
+    $pct = function_exists('smartship_display_percent') ? (float)(smartship_display_percent() ?? 0) : 0.0;
+    $lines = [];
+    foreach ($f['items'] as $item) $lines[] = ['name' => $item['name'], 'qty' => $item['qty'], 'amount' => round((float)$item['line'] * (100 - $pct) / 100, $f['currency'] === 'USD' ? 2 : 0)];
+    $total = array_sum(array_column($lines, 'amount'));
+    return ['lines' => $lines, 'shipping' => 0.0, 'tax' => 0.0, 'tax_label' => 'Tax', 'total' => $total, 'currency' => $f['currency']];
+}
+
+/* A Smartship message array (subject, heading, preheader, blocks, cta) as notify_send() sends it. */
+function email_sample_smartship_message(string $flow, array $f, array $m): ?array
+{
+    return email_sample_notify($flow, $f, ['subject' => $m['subject'], 'heading' => $m['heading'], 'paragraphs' => [], 'cta' => $m['cta'],
+        'opts' => ['preheader' => $m['preheader'], 'blocks' => $m['blocks']]]);
 }
 
 function email_sample_account_smartship_notice(array $f): ?array
 {
     @include_once __DIR__.'/smartship.php';
-    $db = db();
-    if (!$db || !function_exists('smartship_queue_notice')) return null;
-    return email_sample_capture(static fn() => smartship_queue_notice($db, email_sample_smartship($f), $f['now']->modify('+5 days')->format('Y-m-d')));
+    if (!function_exists('smartship_notice_message')) return null;
+    $sub = email_sample_smartship($f);
+    $date = $f['now']->modify('+7 days')->format('Y-m-d');
+    return email_sample_smartship_message('account_smartship_notice', $f,
+        smartship_notice_message($sub, $date, email_sample_smartship_order($f), $f['cc'] === 'NG' ? 'Card ending 4081' : 'PayPal', 0.0, smartship_notice_links(1001)));
 }
 
 function email_sample_account_smartship_paused(array $f): ?array
 {
     @include_once __DIR__.'/smartship.php';
-    if (!function_exists('smartship_queue_paused_email')) return null;
-    return email_sample_capture(static fn() => smartship_queue_paused_email(email_sample_smartship($f), 'The card was declined'));
+    if (!function_exists('smartship_paused_message')) return null;
+    return email_sample_smartship_message('account_smartship_paused', $f, smartship_paused_message(email_sample_smartship($f), 'card_declined'));
 }
 
 function email_sample_account_smartship_retry(array $f): ?array
 {
     @include_once __DIR__.'/smartship.php';
-    if (!function_exists('smartship_queue_retry_email')) return null;
-    return email_sample_capture(static fn() => smartship_queue_retry_email(email_sample_smartship($f), $f['now']->modify('+3 days')->format('Y-m-d H:i:s')));
+    if (!function_exists('smartship_retry_message')) return null;
+    $order = email_sample_smartship_order($f);
+    return email_sample_smartship_message('account_smartship_retry', $f, smartship_retry_message(email_sample_smartship($f), $f['now']->modify('+2 days')->format('Y-m-d H:i:s'),
+        'card_declined', (float)$order['total'], $f['now']->format('Y-m-d')));
 }
 
-/* smartship_queue_started_email() reads the Smartship from the database (m/inc/smartship.php, feat/close-gap): these
-   are the words it sends, with the fixture's next date. */
 function email_sample_account_smartship_started(array $f): ?array
 {
-    $next = $f['now']->modify('+30 days')->format('Y-m-d');
-    return email_sample_notify('account_smartship_started', $f, ['subject' => 'Your Upward Smartship is set up', 'heading' => 'Your Smartship is set up',
-        'paragraphs' => [notify_fill('Your Smartship is active. Your next order ships on {date}.', ['date' => $next]),
-            'You will get a reminder before each order. You can skip, pause, change the date or cancel from your account at any time.'],
-        'cta' => ['label' => 'Manage Smartship', 'url' => app_url().'/m/subscription.php']]);
+    @include_once __DIR__.'/smartship.php';
+    if (!function_exists('smartship_started_message')) return null;
+    $sub = email_sample_smartship($f);
+    $order = email_sample_smartship_order($f);
+    $terms = smartship_terms_text((float)$order['total'], $f['currency'], 30, (string)$sub['payment_method'], (string)$sub['next_ship']);
+    return email_sample_smartship_message('account_smartship_started', $f, smartship_started_message($sub, $order, $terms, $f['cc'] === 'NG' ? 'Card ending 4081' : 'PayPal'));
+}
+
+function email_sample_account_smartship_cancelled(array $f): ?array
+{
+    @include_once __DIR__.'/smartship.php';
+    if (!function_exists('smartship_queue_cancelled_email')) return null;
+    return email_sample_capture(static fn() => smartship_queue_cancelled_email(email_sample_smartship($f)));
+}
+
+/* The yearly reminder reads the fixture Smartship's bottle from the catalog (it has no lines on file). */
+function email_sample_account_smartship_annual(array $f): ?array
+{
+    @include_once __DIR__.'/smartship.php';
+    $db = db();
+    if (!$db || !function_exists('smartship_annual_paragraphs')) return null;
+    return email_sample_notify('account_smartship_annual', $f, ['subject' => 'Your Upward Smartship: a yearly reminder', 'heading' => 'Your Smartship, one year on',
+        'paragraphs' => smartship_annual_paragraphs($db, email_sample_smartship($f)), 'cta' => ['label' => 'Manage Smartship', 'url' => app_url().'/m/subscription.php']]);
+}
+
+function email_sample_account_smartship_not_started(array $f): ?array
+{
+    @include_once __DIR__.'/smartship.php';
+    if (!function_exists('smartship_queue_not_started_email')) return null;
+    return email_sample_capture(static fn() => smartship_queue_not_started_email($f['email'], $f['name'], $f['cc'] === 'NG' ? 'paystack' : 'paypal', $f['ref']));
 }
 
 /* ---------- money ---------- */
@@ -431,14 +477,32 @@ function email_sample_welcome_lastcall(array $f): ?array
     return email_tpl_welcome_lastcall($f['name'], $f['email'], $f['cc']);
 }
 
-function email_sample_abandoned_cart(array $f): array
+/* The fixture bag (the fixture order's lines, at the Mix & save subtotal) and its signed restore link. */
+function email_sample_bag(array $f): array
 {
-    return tpl_abandoned($f['first'], array_map(static fn($i) => ['name' => $i['name'], 'qty' => $i['qty']], $f['items']), (float)$f['t']['subtotal']);
+    $items = array_map(static fn($i) => ['id' => (int)$i['product_id'], 'name' => $i['name'], 'qty' => $i['qty'], 'line' => (float)$i['line'], 'bundle' => 0, 'pack' => 0], $f['items']);
+    $subtotal = round((float)$f['t']['subtotal'] - (float)$f['t']['qty_savings'], $f['currency'] === 'USD' ? 2 : 0);
+    $url = bag_restore_url(['id' => 1001, 'saved_at' => $f['now']->modify('-2 hours')->format('Y-m-d H:i:s')]);
+    return [$items, $subtotal, $url];
 }
 
-/* Bag reminders 2 and 3 are written on feat/ads-funnel; this branch has no template for them. */
-function email_sample_abandoned_cart2(array $f): string { return EMAIL_SAMPLE_ELSEWHERE; }
-function email_sample_abandoned_cart3(array $f): string { return EMAIL_SAMPLE_ELSEWHERE; }
+function email_sample_abandoned_cart(array $f): array
+{
+    [$items, $subtotal, $url] = email_sample_bag($f);
+    return tpl_abandoned($f['first'], $items, $subtotal, $f['currency'], 1, ['url' => $url]);
+}
+function email_sample_abandoned_cart2(array $f): array
+{
+    [$items, $subtotal, $url] = email_sample_bag($f);
+    return tpl_abandoned($f['first'], $items, $subtotal, $f['currency'], 2, ['url' => $url]);
+}
+/* Reminder 3 shows the welcome code (the live one, or the sample code). */
+function email_sample_abandoned_cart3(array $f): array
+{
+    [$items, $subtotal, $url] = email_sample_bag($f);
+    $code = $GLOBALS['upward_email_sample_code'] ?? email_sample_code();
+    return tpl_abandoned($f['first'], $items, $subtotal, $f['currency'], 3, ['url' => $url, 'code' => (string)$code['code'], 'code_line' => (string)$code['line']]);
+}
 
 function email_sample_replenishment(array $f): ?array
 {
@@ -474,8 +538,13 @@ function email_sample_quiz_objection(array $f): ?array { [$quiz, $rec] = email_s
 
 function email_sample_review_request(array $f): array
 {
-    $line = email_sample_line('UPW-GLUCOSEMAX-60');
-    return tpl_review_request($f['first'], $line['name'] !== '' ? $line['name'] : 'GlucoseMax', $line['pid']);
+    $items = [];
+    foreach (['UPW-GLUCOSEMAX-60', 'UPW-CARDIOFLOW-60'] as $sku) {
+        $line = email_sample_line($sku);
+        if ($line['pid'] > 0) $items[] = ['pid' => $line['pid'], 'name' => $line['name'], 'row' => $line['row']];
+    }
+    if (!$items) $items[] = ['pid' => 1, 'name' => 'GlucoseMax', 'row' => []];
+    return tpl_review_request($f['first'], $items, $f['ref']);
 }
 
 function email_sample_birthday(array $f): ?array

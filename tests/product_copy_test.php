@@ -201,5 +201,68 @@ pc('no ingredient text on a bottle\'s page names another bottle', !$leak, implod
 $zinc = ingredient_text_for((string)(require $root.'/database/seed/ingredients.php')['zinc']['why'], 'CellifeIQ');
 pc('zinc on CellifeIQ speaks of immune health and skin, not testosterone', stripos($zinc, 'testosterone') === false && stripos($zinc, 'immune') !== false);
 
+/* the product page's first screen (gap plan, pdp_first_screen): an outcome headline and three benefits per bottle, written
+   only from the printed label and the approved 064 copy (database/seed/product_pages.php pd_head and pd_points). The page
+   adds the dagger; the home page, tiles and emails keep the 'outcome' and 'promise' lines of outcomes.php. */
+$pages = require $root.'/database/seed/product_pages.php';
+foreach ($skus as $sku) {
+    $p = product_outcome($sku); $name = $names[$sku]; $label = $labelText($sku);
+    $head = (string)($p['pd_head'] ?? ''); $pts = $p['pd_points'] ?? null;
+    pc("{$name}: a first-screen headline, at most 90 characters", trim($head) !== '' && mb_strlen($head) <= 90 && $head === (string)($pages[$sku]['pd_head'] ?? ''), mb_strlen($head).': '.$head);
+    pc("{$name}: exactly three first-screen benefits, each at most 140 characters, with no trailing period and no dagger",
+        is_array($pts) && count($pts) === 3 && !array_filter($pts, static fn($x) => !is_string($x) || trim($x) === '' || mb_strlen($x) > 140 || str_ends_with(rtrim($x), '.') || str_contains($x, '†') || str_contains($x, '&dagger;') || str_contains($x, '*')),
+        json_encode($pts, JSON_UNESCAPED_UNICODE));
+    $lines = array_merge([$head], array_map('strval', (array)$pts));
+    $all = implode("\n", $lines);
+    preg_match_all('/(\d[\d,]*(?:\.\d+)?)\s?(mg|mcg|iu|fu)\b/i', $all, $m);
+    $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($label, strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;
+    pc("{$name}: every amount in the first screen is one its label prints", !$off, implode(', ', array_unique($off)));
+    preg_match_all('/(\d+(?:\.\d+)?%|\d+:1)/', $all, $m);
+    $offPct = array_values(array_filter(array_unique($m[1]), static fn($x) => !str_contains($label, strtolower($x))));
+    pc("{$name}: every percentage and extract ratio in the first screen is one its label prints", !$offPct, implode(', ', $offPct));
+    /* a blend's total is only ever given as the blend's ("a 210 mg blend"), never as one ingredient's amount */
+    $blendBad = [];
+    foreach (supplement_facts($sku)['rows'] as $r) if (isset($r['parts'], $r['a']) && preg_match('/'.preg_quote((string)$r['a'], '/').'(?! blend)/i', $all)) $blendBad[] = (string)$r['a'];
+    pc("{$name}: no blend total is quoted as an ingredient's amount", !$blendBad, implode(', ', $blendBad));
+    $hits = []; foreach ($banned as $b) if (str_contains(strtolower($all), strtolower($b))) $hits[] = $b;
+    pc("{$name}: the first screen uses none of the words the owner ruled out", !$hits, implode(' | ', $hits));
+    pc("{$name}: the first screen never says \" mg of glutathione\"", stripos($all, ' mg of glutathione') === false);
+    $others = array_values(array_filter($names, static fn($n) => $n !== $name && preg_match('/\b'.preg_quote($n, '/').'\b/i', $all)));
+    pc("{$name}: the first screen names no other bottle", !$others, implode(', ', $others));
+    $weightLines = array_values(array_filter($lines, static fn($l) => stripos($l, 'weight') !== false));
+    if (in_array($sku, ['UPW-ONFIRE-60', 'UPW-MAXDETOX-60'], true)) {
+        $bare = array_values(array_filter($weightLines, static fn($l) => stripos($l, 'as part of a diet and exercise program') === false));
+        pc("{$name}: its first-screen weight-loss line carries \"as part of a diet and exercise program\"", $weightLines && !$bare, implode(' | ', $bare));
+    } else {
+        pc("{$name}: no weight wording in the first screen (its label prints none)", !$weightLines, implode(' | ', $weightLines));
+    }
+}
+/* an amount names what the label prints with that amount: CardioFlow's label prints "Citrus Bergamot Polyphenolic
+   Fraction, 300 mg" (a fraction of the fruit, not 300 mg of polyphenols) */
+$cardioRows = array_column(supplement_facts('UPW-CARDIOFLOW-60')['rows'], 'a', 'n');
+$cardioPts = implode("\n", (array)product_outcome('UPW-CARDIOFLOW-60')['pd_points']);
+pc('CardioFlow: the first screen says "300 mg of citrus bergamot polyphenolic fraction", as the label prints it, never "300 mg of citrus bergamot polyphenols"',
+    ($cardioRows['Citrus Bergamot Polyphenolic Fraction'] ?? '') === '300 mg' && str_contains($cardioPts, '300 mg of citrus bergamot polyphenolic fraction') && !preg_match('/\d\s?mg of [^,\n]*polyphenols\b/i', $cardioPts), $cardioPts);
+pc('PressBalance: beetroot is named without an amount until the owner confirms the printed 100 mg',str_contains(implode(' ', (array)product_outcome('UPW-PRESSBALANCE-60')['pd_points']), 'nitrate-standardized beetroot')
+    && !preg_match('/beetroot[^,]*\d/i', implode(' ', (array)product_outcome('UPW-PRESSBALANCE-60')['pd_points'])));
+/* the home page reads outcomes.php 'products' (promise, outcome, lead) and 'goals': none of it moved */
+$outcomeSnapshot = [
+    'UPW-CARDIOFLOW-60' => 'Support healthy circulation & blood flow',
+    'UPW-PRESSBALANCE-60' => 'Blood pressure support, in the healthy range',
+    'UPW-GLUCOSEMAX-60' => 'Steady blood sugar, steadier afternoons',
+    'UPW-CELLIFEIQ-60' => 'Antioxidant, immune & cellular support',
+    'UPW-UROBALANCE-60' => 'Urinary & prostate comfort',
+    'UPW-PRIMEMAX-60' => 'Drive, stamina & daily energy',
+    'UPW-MAXDETOX-60' => 'A seven-day cleanse for a sluggish gut',
+    'UPW-ONFIRE-60' => 'Supports weight loss, metabolism & energy as part of a diet and exercise program',
+    'UPW-THRIVE-60' => 'Daily vitamins, minerals & 42 fruits and vegetables',
+];
+$outcomeNow = []; foreach ($skus as $sku) $outcomeNow[$sku] = product_outcome($sku)['outcome'];
+pc('home guard: the nine outcome lines the home page and tiles show are unchanged', $outcomeNow == $outcomeSnapshot, json_encode(array_diff_assoc($outcomeNow, $outcomeSnapshot)));
+pc('home guard: CellifeIQ\'s promise is still "Feel like yourself again."', product_outcome('UPW-CELLIFEIQ-60')['promise'] === 'Feel like yourself again.');
+$outcomesSeed = require $root.'/database/seed/outcomes.php';
+pc('home guard: the first-screen lines live with the product page blocks only, never in outcomes.php products or goals',
+    !array_filter((array)$outcomesSeed['products'], static fn($b) => isset($b['pd_head']) || isset($b['pd_points'])) && !str_contains(json_encode($outcomesSeed['goals']), 'pd_'));
+
 echo $fails === 0 ? "\nPRODUCT COPY PASS\n" : "\n{$fails} PRODUCT COPY FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

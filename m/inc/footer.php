@@ -128,8 +128,8 @@ $__newsCount = function_exists('content_news_published_count') ? content_news_pu
 function open(){d.hidden=false;requestAnimationFrame(function(){d.classList.add('is-open');});document.body.classList.add('bag-open');var x=document.getElementById('bagX');if(x)x.focus();}
 function close(){d.classList.remove('is-open');document.body.classList.remove('bag-open');setTimeout(function(){d.hidden=true;},260);}
 function count(n){document.querySelectorAll('#cartCount').forEach(function(c){c.textContent=n;if(n>0)c.removeAttribute('data-zero');else c.setAttribute('data-zero','');});var b=document.querySelector('.mk-bottomnav a[href="/m/cart.php"] i');if(b)b.textContent=n;}
-function load(url){var u=url+(url.indexOf('?')>-1?'&':'?')+'ajax=1';return fetch(u,{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(r){if(!r.ok)throw new Error('bag');return r.json();}).then(function(j){body.innerHTML=j.html;count(j.count);open();if(window.upwEvent&&/[?&]id=/.test(url))try{upwEvent('AddToCart');}catch(e){}});}
-document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href*="/m/add.php?"]');if(!a)return;var h=a.getAttribute('href')||'';if(/[?&](code|clearcode)=/.test(h))return;if(location.pathname==='/m/cart.php'&&!d.contains(a))return;/* on the bag page a change reloads the bag itself */if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();load(h).catch(function(){window.location.href=h;});},true);
+function load(url){var u=url+(url.indexOf('?')>-1?'&':'?')+'ajax=1';return fetch(u,{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(r){if(!r.ok)throw new Error('bag');return r.json();}).then(function(j){body.innerHTML=j.html;count(j.count);open();/* AddToCart once, after the add succeeded, with what add.php says it added (none for a quantity change or a remove) */if(j.added&&window.upwEvent)try{upwEvent('AddToCart',j.added);}catch(e){}});}
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href*="/m/add.php?"]');if(!a)return;var h=a.getAttribute('href')||'';if(/[?&](code|clearcode)=|[?&]subset=all/.test(h))return;/* a code, or "Buy one-time instead" at checkout: the page itself reloads */if(location.pathname==='/m/cart.php'&&!d.contains(a))return;/* on the bag page a change reloads the bag itself */if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();load(h).catch(function(){window.location.href=h;});},true);
 var f=document.getElementById('buyForm');if(f)f.addEventListener('submit',function(e){e.preventDefault();var q=new URLSearchParams(new FormData(f)).toString();load('/m/add.php?'+q).catch(function(){f.submit();});});
 d.addEventListener('click',function(e){if(e.target.id==='bagX'||e.target.id==='bagBack')close();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)close();});
@@ -240,11 +240,21 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
 <?php endif; ?>
 
 <!-- Cookie consent — gates analytics/ads until accepted (GDPR/CCPA) -->
-<div id="cookieBar" hidden style="position:fixed;left:0;right:0;bottom:0;z-index:300;background:var(--ink,#2a2018);color:#eee;padding:14px 18px;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:.84rem;box-shadow:0 -8px 30px rgba(0,0,0,.28)">
-  <span style="max-width:660px">We use essential cookies to run the store. Analytics and ads load only with your consent. See our <a href="/m/legal.php?doc=privacy" style="color:var(--gold,#dca63f);font-weight:600">Privacy Policy</a>.</span>
+<?php /* A browser that sends the Global Privacy Control signal has already said no (the privacy policy promises to honor
+   it, and analytics_consent_granted() and events.js treat it as declined), so it is not offered an Accept button at
+   all: the notice says analytics and ads stay off, and OK records that. The header decides on the server; a browser
+   that reports navigator.globalPrivacyControl without the header gets the same notice from the script below. */
+$__gpc = function_exists('analytics_gpc_signal') ? analytics_gpc_signal() : trim((string)($_SERVER['HTTP_SEC_GPC'] ?? '')) === '1'; ?>
+<div id="cookieBar" hidden data-gpc="<?= $__gpc ? '1' : '0' ?>" style="position:fixed;left:0;right:0;bottom:0;z-index:300;background:var(--ink,#2a2018);color:#eee;padding:14px 18px;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:.84rem;box-shadow:0 -8px 30px rgba(0,0,0,.28)">
+  <span id="ckAsk" style="max-width:660px"<?= $__gpc ? ' hidden' : '' ?>>We use essential cookies to run the store. Analytics and ads load only with your consent. See our <a href="/m/legal.php?doc=privacy" style="color:var(--gold,#dca63f);font-weight:600">Privacy Policy</a>.</span>
+  <span id="ckGpc" style="max-width:660px"<?= $__gpc ? '' : ' hidden' ?>>Your browser sends a Global Privacy Control signal, so analytics and ads stay off here. The store uses only the essential cookies it needs to run. See our <a href="/m/legal.php?doc=privacy" style="color:var(--gold,#dca63f);font-weight:600">Privacy Policy</a>.</span>
   <span style="display:flex;gap:.5rem;flex-shrink:0">
+    <?php if ($__gpc): ?>
+    <button type="button" id="ckGpcOk" class="btn btn-out" style="border-color:#777;color:#eee;padding:.5rem 1rem">OK</button>
+    <?php else: ?>
     <button type="button" id="ckDecline" class="btn btn-out" style="border-color:#777;color:#eee;padding:.5rem 1rem">Decline</button>
     <button type="button" id="ckAccept" class="btn btn-teal" style="padding:.5rem 1.1rem">Accept all</button>
+    <?php endif; ?>
   </span>
 </div>
 <script>
@@ -252,14 +262,25 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
   function getC(n){return (document.cookie.match('(^|;)\\s*'+n+'\\s*=\\s*([^;]+)')||[])[2];}
   function setC(n,v){document.cookie=n+'='+v+';path=/;max-age=31536000;samesite=lax';}
   var bar=document.getElementById('cookieBar');
+  /* Global Privacy Control: the header (the server already left Accept out) or the browser's own flag. Either way there
+     is no Accept to press, and an earlier Accept no longer counts (events.js and the server ignore it too). */
+  var gpc=false; try{ gpc=(bar&&bar.getAttribute('data-gpc')==='1')||navigator.globalPrivacyControl===true; }catch(e){}
+  var a=document.getElementById('ckAccept'), d=document.getElementById('ckDecline'), ok=document.getElementById('ckGpcOk');
+  if(gpc && bar && a){
+    var ask=document.getElementById('ckAsk'), note=document.getElementById('ckGpc');
+    if(ask) ask.hidden=true; if(note) note.hidden=false;
+    a.parentNode.removeChild(a); a=null;
+    if(d){ d.textContent='OK'; ok=d; d=null; }
+  }
   /* --ck-h is the notice's height while it is open (0 when closed): on a phone the buy bar and the chat button sit on top of it (upward.css) */
   function ckH(){ if(bar) document.documentElement.style.setProperty('--ck-h',(bar.hidden?0:bar.offsetHeight)+'px'); }
-  if(bar && !getC('upw_consent')) bar.hidden=false;
+  var choice=getC('upw_consent');
+  if(bar && (!choice || (gpc && choice==='accepted'))) bar.hidden=false;
   ckH(); window.addEventListener('resize',ckH);
   function done(v){ setC('upw_consent',v); if(bar) bar.hidden=true; ckH(); if(v==='accepted') location.reload(); }
-  var a=document.getElementById('ckAccept'), d=document.getElementById('ckDecline');
   if(a) a.onclick=function(){done('accepted');};
   if(d) d.onclick=function(){done('declined');};
+  if(ok) ok.onclick=function(){done('declined');};
   /* footer email signup: explicit consent, same endpoint as the popup */
   var fl=document.getElementById('footLead');
   if(fl) fl.addEventListener('submit',function(e){ e.preventDefault();
@@ -272,11 +293,12 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!d.hidden)c
       .then(function(d){ if(d.ok){ msg.textContent=d.message||'You are in.'; msg.className='ok'; fl.reset(); try{ if(window.upwEvent) upwEvent('Lead',{source:'footer'}); }catch(_){ } } else { msg.textContent=d.error||'Something went wrong. Please try again.'; msg.className='err'; } })
       .catch(function(){ msg.textContent='Something went wrong. Please try again.'; msg.className='err'; });
   });
-  /* AddToCart analytics event — fire when an add-to-bag link is clicked or the product form submits */
-  document.addEventListener('click',function(e){ var el=e.target.closest&&e.target.closest('a[href*="/m/add.php?id="]'); if(el){ try{ if(window.upwEvent) upwEvent('AddToCart',{}); }catch(_){ } } });
-  document.addEventListener('submit',function(e){ if(e.target&&e.target.id==='buyForm'){ try{ if(window.upwEvent) upwEvent('AddToCart',{}); }catch(_){ } } });
+  /* AddToCart is sent by the bag drawer once the add has succeeded (above), or by the next page after a plain add
+     (track_pending_events_script() below), never on the click itself. */
 })();
 </script>
+<?php /* events a redirect left for this page: an add to the bag without the drawer, a new account (inc/track_php.php) */
+if (function_exists('track_pending_events_script')) echo track_pending_events_script(); ?>
 <?php /* Click a picture to see it large (owner, 1 December 2026): any product photo, the pack picture, an ingredient
    photo, and the Supplement Facts panel open in an enlarged view. A picture that is already a link or a button keeps
    doing what it did. Closes with the X, a click outside, or Esc. */ ?>

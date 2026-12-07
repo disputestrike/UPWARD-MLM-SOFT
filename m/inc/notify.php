@@ -201,8 +201,9 @@ function notify_send(string $to, string $name, string $flow, string $subject, st
 /* ---------- customer events ---------- */
 
 /* The customer's order was marked delivered (called by admin when the status changes). The email carries each
-   product's directions as printed on its label (at most four products), the order status and the receipt. The review
-   ask is not here: when to ask for a review belongs to the review flow. */
+   product's directions as printed on its label (at most four products), one link to the review form for this order's
+   first bottle (signed for this order, as feat/close-gap made it; the review request email follows weeks later), the
+   order status and the receipt. */
 function notify_order_delivered(mysqli $db, string $orderRef): bool
 {
     $order = notify_order_load($db, $orderRef);
@@ -226,6 +227,14 @@ function notify_order_delivered(mysqli $db, string $orderRef): bool
         $blocks[] = eui_p('Tip: keep the bottle where you will see it at the time the label gives.');
     } else {
         $blocks[] = eui_p(notify_fill('Your order {order_ref} was delivered. The directions are printed on every label.', ['order_ref' => $ref]));
+    }
+    /* the review form for this order's first bottle (a pack opens into its bottles), signed for this order */
+    $first = $order['_items'][0] ?? null;
+    if ($first && !empty($first['product_id'])) {
+        if (!function_exists('review_link')) @include_once __DIR__.'/reviews.php';
+        $reviewItems = function_exists('review_request_items') ? review_request_items($db, (int)($order['id'] ?? 0)) : [];
+        $reviewLink = function_exists('review_link') ? review_link($ref, (int)($reviewItems[0]['pid'] ?? $first['product_id'])) : '';
+        if ($reviewLink !== '') $blocks[] = eui_p('After a couple of weeks with it, tell others what you think: '.eui_link('write a review', $reviewLink).'.');
     }
     $blocks[] = eui_p('Anything missing or damaged? Reply to this email and we will put it right.');
     $links = [];
@@ -356,6 +365,23 @@ function owner_alert_proofs_waiting(mysqli $db): int
         ."\n\nThese customers say they have paid and are waiting for their orders. Open Admin > Manual payments: one person verifies each transfer with the bank, a second person applies it.";
     owner_alert('proofs-waiting:'.gmdate('Y-m-d'), 'Payment proofs waiting more than 24 hours: '.$count, $body, '/m/admin/manual-payments.php');
     return $count;
+}
+
+/* Reviews waiting more than 48 hours for a decision in Admin > Reviews: one alert a day while any wait. Returns 1 when
+   an alert was queued by this call, else 0. */
+function owner_alert_reviews_waiting(mysqli $db): int
+{
+    $res = $db->query("SELECT COUNT(*) n,MIN(created_at) oldest FROM m_reviews WHERE status='pending' AND created_at < NOW() - INTERVAL 48 HOUR");
+    $row = $res ? $res->fetch_assoc() : null;
+    $count = (int)($row['n'] ?? 0);
+    if ($count < 1) return 0;
+    $body = $count.' customer review'.($count === 1 ? ' has' : 's have').' waited more than 48 hours for a decision. The oldest was written on '.substr((string)$row['oldest'], 0, 16).' UTC.'
+        ."\n\nOpen Admin > Reviews. Approve each one, approve the rating only when it names a medical condition or medicine, or reject it for one of the listed reasons. A review is never rejected for its rating.";
+    return owner_alert('reviews-waiting:'.gmdate('Y-m-d'), 'Reviews waiting more than 48 hours: '.$count, $body, '/m/admin/reviews.php') ? 1 : 0;
+}
+function notify_scan_reviews_waiting(mysqli $db): int
+{
+    return owner_alert_reviews_waiting($db);
 }
 
 /* The "New order alerts" switch (Admin > Switches). On unless it has been turned off. */
@@ -679,7 +705,7 @@ function notify_team_order_message(array $row): array
 /* Everything above, each isolated. Called from m/cron.d/50-notifications.php. */
 function notify_run_scans(mysqli $db, array &$log): void
 {
-    foreach (['refunds', 'statements', 'payouts', 'ranks', 'team_joins', 'team_orders', 'new_orders'] as $scan) {
+    foreach (['refunds', 'statements', 'payouts', 'ranks', 'team_joins', 'team_orders', 'new_orders', 'reviews_waiting'] as $scan) {
         try {
             $count = ('notify_scan_'.$scan)($db);
             $log[] = 'Notifications '.$scan.': '.$count.' queued';

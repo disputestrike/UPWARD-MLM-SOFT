@@ -73,6 +73,8 @@ function mail_program($flow){
     'welcome2' => ['brand_welcome','v1','day_3'],
     'welcome3' => ['brand_welcome','v1','day_10'],
     'abandoned_cart' => ['abandoned_cart','v1','reminder_1'],
+    'abandoned_cart2' => ['abandoned_cart','v1','reminder_2'],
+    'abandoned_cart3' => ['abandoned_cart','v1','reminder_3'],
     'replenishment' => ['replenishment','v1','reminder_1'],
     'winback' => ['winback','v1','return_1'],
     'quiz_followup' => ['quiz_followup','v1','routine_1'],
@@ -115,6 +117,12 @@ function mail_marketing_allowed($email, $flow, $programKey, $programVersion){
   /* A subscriber who let the list check run out (sunset_status 'sunset', m/inc/journeys.php) gets no more marketing email
      until they open or click one, or sign up again. The question itself and a reminder about a bag they just left still go. */
   $sunsetExempt = (string)$flow === 'sunset_ask' || strncmp((string)$flow, 'abandoned_cart', 14) === 0;
+  /* A review request (one per order, one reminder) goes to buyers who opted in, and also, in the countries the owner
+     lists in REVIEW_REQUEST_COUNTRIES, to buyers who simply did not tick the checkout box (review_request_open()). */
+  if ((string)$flow === 'review_request') {
+    if (!marketing_program_approved($programKey, $programVersion) || !email_flow_gate_ok((string)$email, (string)$flow)) return false;
+    return (consent_ok($email) && !email_contact_sunset((string)$email)) || review_request_open($email);
+  }
   return consent_ok($email) && marketing_program_approved($programKey, $programVersion) && email_flow_gate_ok((string)$email, (string)$flow)
     && ($sunsetExempt || !email_contact_sunset((string)$email));
 }
@@ -220,9 +228,16 @@ function suppress_email($email, $reason='recipient_request', $source=''){
   $reason = substr(preg_replace('/[^a-z0-9_.-]/', '_', strtolower((string)$reason)), 0, 80);
   $source = substr(preg_replace('/[^a-zA-Z0-9_.:-]/', '_', (string)$source), 0, 80);
   if ($reason === '') $reason = 'recipient_request';
+  /* A 'withdrawn' (an unticked box, at checkout or elsewhere) never replaces a stronger suppression already on file (a
+     bounce, a complaint, an unsubscribe request): review_request_open() sets aside only a checkout 'withdrawn', so a
+     complaint overwritten by one would let a review request through. source is assigned before reason because MySQL
+     applies these left to right, and both tests must read the reason on file. */
   $stmt = mysqli_prepare($l, "INSERT INTO m_suppress (email,reason,source,created_at,updated_at)
     VALUES (?,?,?,NOW(),NOW())
-    ON DUPLICATE KEY UPDATE reason=VALUES(reason),source=VALUES(source),updated_at=NOW()");
+    ON DUPLICATE KEY UPDATE
+      source=IF(VALUES(reason)='withdrawn' AND reason<>'withdrawn',source,VALUES(source)),
+      reason=IF(VALUES(reason)='withdrawn' AND reason<>'withdrawn',reason,VALUES(reason)),
+      updated_at=NOW()");
   if (!$stmt) return false;
   mysqli_stmt_bind_param($stmt, 'sss', $email, $reason, $source);
   $ok = (bool)mysqli_stmt_execute($stmt);
@@ -710,15 +725,81 @@ function tpl_welcome3($name){
   return ['How the saving works.', email_layout('Two bottles, one saving.', $body, ['label'=>'Build my routine','url'=>app_url().'/m/shop.php'])];
 }
 
-function tpl_abandoned($name, $items, $subtotal){
-  $lines = '';
-  foreach ((array)$items as $item) {
-    $lines .= '<tr><td style="padding:7px 0;border-bottom:1px solid #efe7d6">'.esc($item['name'] ?? 'Item').' &times; '.max(1, (int)($item['qty'] ?? 1)).'</td></tr>';
+/* The bag as the abandoned-bag emails show it: each line still on sale with its photo, name, quantity and the price it was
+   saved at (a bundle with when its bundle price ends), the Mix & save saving, and the subtotal, in the bag's currency. */
+function abandoned_bag_table(array $items, float $subtotal, string $currency): string {
+  $fmt = static function ($n) use ($currency) { return function_exists('money_in') ? money_in((float)$n, $currency) : money($n); };
+  $cell = 'padding:10px 0;border-bottom:1px solid #e8dfca;font-family:'.EU_SANS.';font-size:15px;line-height:1.4;color:#2f2208;vertical-align:middle';
+  $rows = ''; $gross = 0.0;
+  foreach ($items as $item) {
+    $line = (float)($item['line'] ?? 0); $gross += $line;
+    $ends = trim((string)($item['ends'] ?? ''));
+    $view = (!empty($item['id']) && function_exists('email_product_view')) ? email_product_view((int)$item['id'], '') : [];
+    $img = trim((string)($view['img'] ?? ''));
+    $name = (string)($item['name'] ?? 'Item');
+    $photo = $img !== '' ? '<img src="'.esc(eu_url($img)).'" width="56" height="56" alt="'.esc($name).'" style="display:block;width:56px;height:56px;border:0;border-radius:6px">' : '';
+    $rows .= '<tr>'.($photo !== '' ? '<td width="68" style="'.$cell.';width:68px">'.$photo.'</td>' : '<td width="1" style="'.$cell.';width:1px"></td>')
+      .'<td style="'.$cell.'">'.esc($name).' &times; '.max(1, (int)($item['qty'] ?? 1))
+      .($ends !== '' ? '<br><span style="font-size:13px;color:#8a6420">Bundle price until '.esc($ends).'</span>' : '')
+      .'</td><td align="right" style="'.$cell.';white-space:nowrap;padding-left:12px;text-align:right">'.esc($fmt($line)).'</td></tr>';
   }
-  $body = '<p style="margin:0 0 14px">Your Upward bag is still available'.($name ? ', '.esc($name) : '').'.</p>'
-    .'<table role="presentation" width="100%" style="margin:6px 0 12px">'.$lines.'</table>'
-    .'<p style="margin:0 0 14px">Review current product details, price, and availability before continuing.</p>';
-  return ['Your Upward bag is waiting', email_layout('Pick up where you left off.', $body, ['label'=>'Review your bag','url'=>app_url().'/m/cart.php'])];
+  $foot = 'padding:10px 0 0;font-family:'.EU_SANS.';font-size:15px;line-height:1.4;color:#2f2208';
+  $saving = round($gross - $subtotal, 2);
+  if ($saving >= 0.01) $rows .= '<tr><td></td><td style="'.$foot.';color:#8a6420">You save</td><td align="right" style="'.$foot.';color:#8a6420;white-space:nowrap;text-align:right">&minus;'.esc($fmt($saving)).'</td></tr>';
+  $rows .= '<tr><td></td><td style="'.$foot.'"><b>Subtotal</b></td><td align="right" style="'.$foot.';white-space:nowrap;text-align:right"><b>'.esc($fmt($subtotal)).'</b></td></tr>';
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">'.$rows.'</table>';
+}
+
+/* The abandoned-bag emails (copy: docs/email-after-merge.md, section A): reminder 1 two hours after the bag was saved,
+   2 after a day, 3 after three days (lifecycle_generate()). Each shows the bag with its prices in the shopper's own
+   currency, as the bag showed them, and one button that brings the bag back. $items are the lines still on sale
+   (abandoned_cart_lines()): id, name, qty, line, and for a bundle inside its dates 'ends' (when its bundle price ends,
+   in words). $opts: url (the button), dropped (lines no longer on sale: [name, bundle]), code and code_line (reminder 3
+   only: the welcome code and what it takes, or ''; the code panel carries the whole offer, so the send check
+   promo:CODE takes it all out when the code ends). */
+function tpl_abandoned($name, $items, $subtotal, $currency = 'USD', $step = 1, array $opts = []){
+  @include_once __DIR__.'/trust.php';
+  $currency = strtoupper((string)$currency) ?: 'USD';
+  $table = abandoned_bag_table(array_values((array)$items), (float)$subtotal, $currency);
+  $gone = '';
+  foreach ((array)($opts['dropped'] ?? []) as $d) {
+    $gone .= eui_note(!empty($d[1])
+      ? 'The '.esc($d[0]).' offer has ended, so it is no longer in your bag.'
+      : esc($d[0]).' is not available right now, so we left it out.');
+  }
+  $url = (string)($opts['url'] ?? '') ?: app_url().'/m/cart.php';
+  $guarantee = function_exists('money_back_line') ? money_back_line() : '';
+  $guaranteeLine = $guarantee !== '' ? 'Your order comes with our '.$guarantee.'.' : '';
+  $first = email_first_name((string)$name);
+  $step = max(1, min(3, (int)$step));
+  if ($step === 2) {
+    $faq = [
+      ['title' => 'How do I take it?', 'text' => 'The directions are printed on every label and on every product page.'],
+      ['title' => 'What is in it?', 'text' => 'Every ingredient is named on the label, and the full Supplement Facts panel is on each product page.'],
+    ];
+    if ($guaranteeLine !== '') $faq[] = ['title' => 'What if it is not for me?', 'text' => $guaranteeLine];
+    $html = email_render(['heading' => 'Questions before you order?', 'preheader' => 'Answers to what people ask before they order.', 'greeting' => $first,
+      'blocks' => [eui_p('Your bag is still saved:'), $table, $gone, eui_p(count($faq) === 3 ? 'Three things people ask us:' : 'What people ask us:'), eui_steps($faq)],
+      'cta' => ['label' => 'Back to my bag', 'url' => $url], 'signoff' => true]);
+    return ['Still thinking it over?', $html];
+  }
+  if ($step === 3) {
+    $code = strtoupper(trim((string)($opts['code'] ?? '')));
+    $codeLine = trim((string)($opts['code_line'] ?? ''));
+    $offer = '';
+    if ($code !== '' && $codeLine !== '') {
+      $offer = str_replace('<!--eu:code-->', '<!--eu:code-->'.eui_p('Your welcome code '.esc($code).' still takes '.esc($codeLine).'.'),
+        eui_code($code, 'Enter it in your bag. It comes off the single bottles; a bundle or pack keeps its own price.'));
+    }
+    $html = email_render(['heading' => 'One last reminder', 'preheader' => 'We will not email about this bag again.', 'greeting' => $first,
+      'blocks' => [eui_p('Your bag is still saved. This is the last email we will send about it.'), $table, $gone, $offer],
+      'cta' => ['label' => 'Finish my order', 'url' => $url], 'signoff' => true]);
+    return ['Last reminder about your bag', $html];
+  }
+  $html = email_render(['heading' => 'Your bag is saved', 'preheader' => 'Your bag is saved. Pick up where you left off.', 'greeting' => $first,
+    'blocks' => [eui_p('You left these in your bag:'), $table, $gone, eui_p('Your bag is saved, so checkout takes a minute.'), $guaranteeLine !== '' ? eui_p(esc($guaranteeLine)) : ''],
+    'cta' => ['label' => 'Back to my bag', 'url' => $url], 'signoff' => true]);
+  return ['You left something in your bag', $html];
 }
 
 function tpl_replenishment($name, $what){
@@ -734,10 +815,72 @@ function tpl_winback($name, array $order = []){
   return email_tpl_winback((string)$name, $email, $email !== '' ? email_contact_country($email) : '', $order);
 }
 
-function tpl_review_request($name, $what, $pid){
-  $body = '<p style="margin:0 0 14px">Hi'.($name ? ' '.esc($name) : '').'. How was your experience with <b>'.esc($what).'</b>?</p>'
-    .'<p style="margin:0 0 14px">An honest review helps us improve. Please describe your own experience and avoid medical or treatment claims.</p>';
-  return ['How was your Upward experience?', email_layout('Share an honest review.', $body, ['label'=>'Write a review','url'=>app_url().'/m/review.php?id='.(int)$pid])];
+/* The review request (copy: docs/email-after-merge.md, section C): up to three bottles of one order
+   (review_request_items() in inc/reviews.php), each with five stars that open the review form for that order with the
+   rating chosen, and a button to the form for the first. No discount, no pitch. The reminder sends the same email. */
+function tpl_review_request($name, array $items, $ref){
+  @include_once __DIR__.'/reviews.php';
+  $rows = '';
+  $names = [];
+  foreach ($items as $item) {
+    $names[] = (string)$item['name'];
+    $stars = '';
+    for ($n = 1; $n <= 5; $n++) {
+      $link = function_exists('review_link') ? review_link($ref, (int)$item['pid'], $n) : '';
+      if ($link !== '') $stars .= '<a href="'.esc($link).'" aria-label="'.$n.' star'.($n > 1 ? 's' : '').'" style="color:#b8862b;text-decoration:none;font-size:28px;line-height:1;padding:0 2px">&#9733;</a>';
+    }
+    $rows .= '<tr><td style="padding:10px 0;border-bottom:1px solid #e8dfca;font-family:'.EU_SANS.';font-size:15px;line-height:1.4;color:#2f2208"><b>'.esc((string)$item['name']).'</b><br>'.$stars.'</td></tr>';
+  }
+  $what = (string)($items[0]['name'] ?? 'your order');
+  $all = count($names) > 1 ? implode(', ', array_slice($names, 0, -1)).' and '.end($names) : $what;
+  $cta = function_exists('review_link') ? review_link($ref, (int)($items[0]['pid'] ?? 0)) : '';
+  $html = email_render([
+    'heading' => 'How is it going?',
+    'preheader' => 'Two minutes, in your own words.',
+    'greeting' => email_first_name((string)$name),
+    'blocks' => [
+      eui_p('You have had '.esc($all).' for a few weeks now. Would you tell other people how it is going for you? Tap a star to rate it.'),
+      $rows !== '' ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">'.$rows.'</table>' : '',
+      eui_p('Write it in your own words. Share your own experience. If you name a medical condition or medicine, we show your star rating only.'),
+    ],
+    'cta' => $cta !== '' ? ['label' => 'Write a review', 'url' => $cta] : null,
+    'signoff' => true,
+  ]);
+  return ['How is '.$what.' going?', $html];
+}
+
+/* Buyers who did not tick the checkout box may still get a review request where the owner allows it: the email has a
+   paid order shipped to a country in REVIEW_REQUEST_COUNTRIES, and has never unsubscribed, opted out in the account,
+   bounced or complained. Not ticking the box at checkout (a 'withdrawn' event and suppression from 'checkout') is the
+   only "no" this sets aside, with its other form: ticking the box and unticking it again before paying (save-bag.php
+   takes its own grant back as 'checkout_untick'). Blank countries: nobody without opt-in. */
+function review_request_countries(){
+  $out = [];
+  foreach (preg_split('/[\s,;]+/', strtoupper(function_exists('ops_value') ? ops_value('REVIEW_REQUEST_COUNTRIES') : ''), -1, PREG_SPLIT_NO_EMPTY) as $code) if (preg_match('/^[A-Z]{2}$/', $code)) $out[$code] = $code;
+  return array_values($out);
+}
+function review_request_open($email){
+  $l = mailer_db();
+  $email = email_normalize($email);
+  $countries = review_request_countries();
+  if (!$l || $email === '' || !$countries) return false;
+  $in = "'".implode("','", $countries)."'";   /* two capital letters each, checked above */
+  $order = mysqli_prepare($l, "SELECT 1 FROM m_orders WHERE email=? AND payment_status='captured'
+    AND (CASE WHEN ship_country<>'' THEN ship_country ELSE country_code END) IN ({$in}) LIMIT 1");
+  if (!$order) return false;
+  mysqli_stmt_bind_param($order, 's', $email);
+  if (!mysqli_stmt_execute($order) || !mysqli_fetch_row(mysqli_stmt_get_result($order))) return false;
+  $suppressed = mysqli_prepare($l, "SELECT reason,source FROM m_suppress WHERE email=? LIMIT 1");
+  if (!$suppressed) return false;
+  mysqli_stmt_bind_param($suppressed, 's', $email);
+  if (!mysqli_stmt_execute($suppressed)) return false;
+  $row = mysqli_fetch_assoc(mysqli_stmt_get_result($suppressed));
+  if ($row && !((string)$row['reason'] === 'withdrawn' && in_array((string)$row['source'], ['checkout', 'checkout_untick'], true))) return false;
+  $withdrawn = mysqli_prepare($l, "SELECT 1 FROM m_marketing_consent_events WHERE email=? AND channel='email' AND action='withdrawn' AND source NOT IN ('checkout','checkout_untick') LIMIT 1");
+  if (!$withdrawn) return false;
+  mysqli_stmt_bind_param($withdrawn, 's', $email);
+  if (!mysqli_stmt_execute($withdrawn)) return false;
+  return !mysqli_fetch_row(mysqli_stmt_get_result($withdrawn));
 }
 
 /* The birthday note: [subject, html, check_ref] (m/inc/email_tpl_leads.php). With a gift code, what it takes off and
@@ -809,9 +952,129 @@ function queue_password_reset($email, $name, $link){
   return mail_enqueue($email, $name, 'password_reset', $subject, $html, null);
 }
 
-function queue_abandoned($email, $name, $items, $subtotal, $cartId){
-  list($subject, $html) = tpl_abandoned($name, $items, $subtotal);
-  return mail_enqueue($email, $name, 'abandoned_cart', $subject, $html, 'abandoned-v1:'.$cartId);
+/* ---------- abandoned bags ----------
+   A bag is saved (m_carts, one row per address) only for someone who agreed to marketing email, when their address
+   becomes known: an add to the bag, the email sign-up, the quiz, the free guide, sign-in, a new account, or the email
+   typed at checkout with "Email me offers" ticked (m/save-bag.php). lifecycle_generate() then sends up to three
+   reminders, timed from saved_at. */
+
+/* The signed link in an abandoned-bag email that brings the saved bag back in any browser (m/add.php?restore=). It names
+   the saved bag (its id and when it was saved), so a bag saved again gets a new link. '' without APP_SECRET. */
+function bag_restore_token($cartId, $savedAt){
+  $secret = _app_secret();
+  return $secret === '' ? '' : substr(hash_hmac('sha256', 'bag-restore|'.(int)$cartId.'|'.(string)$savedAt, $secret), 0, 32);
+}
+function bag_restore_url(array $cart){
+  $token = bag_restore_token($cart['id'] ?? 0, $cart['saved_at'] ?? '');
+  return $token === '' ? app_url().'/m/cart.php' : app_url().'/m/add.php?restore='.(int)$cart['id'].'&t='.$token;
+}
+/* What a restore link puts back: [product_id => qty] of the saved bag, or [] when the link is not one this site signed
+   for that bag. m/add.php adds only what is still on sale. */
+function bag_restore_items($cartId, $token){
+  $l = mailer_db();
+  $cartId = (int)$cartId; $token = (string)$token;
+  if (!$l || $cartId <= 0 || !preg_match('/^[a-f0-9]{32}$/', $token)) return [];
+  $st = mysqli_prepare($l, "SELECT id,items_json,saved_at FROM m_carts WHERE id=? LIMIT 1");
+  if (!$st) return [];
+  mysqli_stmt_bind_param($st, 'i', $cartId);
+  if (!mysqli_stmt_execute($st)) return [];
+  $cart = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
+  if (!$cart) return [];
+  $want = bag_restore_token($cart['id'], (string)$cart['saved_at']);
+  if ($want === '' || !hash_equals($want, $token)) return [];
+  $out = [];
+  foreach ((array)(json_decode((string)$cart['items_json'], true) ?: []) as $item) {
+    $id = (int)($item['id'] ?? 0); $qty = max(1, min(20, (int)($item['qty'] ?? 1)));
+    if ($id > 0) $out[$id] = $qty;
+  }
+  return $out;
+}
+
+/* The saved lines an email may still show: each line still on sale keeps the price it was saved with (a bundle keeps its
+   bundle price, with when that price ends). A line no longer on sale, a bundle past its dates among them, is left out
+   and named in $dropped ([name, is_bundle]), so no email offers an ended price. Returns [lines, dropped]. */
+function abandoned_cart_lines(array $cart){
+  $kept = []; $dropped = [];
+  foreach ((array)(json_decode((string)($cart['items_json'] ?? ''), true) ?: []) as $item) {
+    $id = (int)($item['id'] ?? 0);
+    $row = $id > 0 ? product($id) : null;
+    $bundle = !empty($item['bundle']) || ($row && function_exists('product_is_bundle') && product_is_bundle($row));
+    if (!$row) {
+      $stored = $id > 0 && function_exists('product_row') ? product_row($id) : null;
+      $dropped[] = [(string)($stored['product_name'] ?? ($item['name'] ?? 'An item')), $bundle || ($stored && function_exists('product_is_bundle') && product_is_bundle($stored))];
+      continue;
+    }
+    $line = ['id'=>$id, 'name'=>(string)($item['name'] ?? $row['product_name']), 'qty'=>max(1, (int)($item['qty'] ?? 1)), 'line'=>(float)($item['line'] ?? 0),
+             'bundle'=>$bundle ? 1 : 0, 'pack'=>!empty($item['pack']) ? 1 : 0];
+    if ($bundle && function_exists('bundle_offer')) { $offer = bundle_offer($row); $line['ends'] = $offer['live'] ? bundle_ends_text($offer) : ''; }
+    $kept[] = $line;
+  }
+  return [$kept, $dropped];
+}
+
+/* Has a message with this dedupe key been queued already? */
+function mail_dedupe_exists($dedupe){
+  $l = mailer_db();
+  if (!$l) return false;
+  $dedupe = substr((string)$dedupe, 0, 190);
+  $st = mysqli_prepare($l, "SELECT 1 FROM m_email_queue WHERE dedupe_key=? LIMIT 1");
+  if (!$st) return false;
+  mysqli_stmt_bind_param($st, 's', $dedupe);
+  if (!mysqli_stmt_execute($st)) return false;
+  return (bool)mysqli_fetch_row(mysqli_stmt_get_result($st));
+}
+
+/* Queue the next reminder for one saved bag that lifecycle_generate() found due. The bag's row is marked whether or not
+   an email could go, so the scan moves on: 'no_consent' when the person unsubscribed or withdrew, 'expired' when
+   nothing in it is on sale any more. Returns true when a reminder was queued. */
+function abandoned_cart_remind(mysqli $l, array $cart){
+  $step = (int)$cart['reminded'] + 1;
+  if ($step < 1 || $step > 3) return false;
+  $id = (int)$cart['id']; $was = $step - 1;
+  $mark = static function (string $sql, string $types, ...$args) use ($l) {
+    $st = mysqli_prepare($l, $sql);
+    if (!$st) return false;
+    mysqli_stmt_bind_param($st, $types, ...$args);
+    return (bool)mysqli_stmt_execute($st);
+  };
+  $email = email_normalize($cart['email'] ?? '');
+  /* bought: an order from this address since the bag was saved (any letter case; asked with a bound value, so the two
+     tables' collations never meet) */
+  $bought = mysqli_prepare($l, "SELECT 1 FROM m_orders WHERE email=? AND created_at>=? LIMIT 1");
+  if (!$bought) return false;
+  $savedAt = (string)$cart['saved_at'];
+  mysqli_stmt_bind_param($bought, 'ss', $email, $savedAt);
+  if (!mysqli_stmt_execute($bought)) return false;
+  if (mysqli_fetch_row(mysqli_stmt_get_result($bought))) { $mark("UPDATE m_carts SET status='recovered' WHERE id=? AND reminded=?", 'ii', $id, $was); return false; }
+  if ($email === '' || !consent_ok($email)) { $mark("UPDATE m_carts SET status='no_consent' WHERE id=? AND reminded=?", 'ii', $id, $was); return false; }
+  list($items, $dropped) = abandoned_cart_lines($cart);
+  if (!$items) { $mark("UPDATE m_carts SET status='expired' WHERE id=? AND reminded=?", 'ii', $id, $was); return false; }
+  /* the saved subtotal holds the Mix & save of the whole bag; with a line gone it is the lines that are left */
+  $subtotal = $dropped ? round(array_sum(array_column($items, 'line')), 2) : (float)$cart['subtotal'];
+  $code = ''; $codeLine = '';
+  if ($step === 3) {
+    @include_once __DIR__.'/offers.php';
+    $retail = !(function_exists('pricing_is_member_channel') && pricing_is_member_channel((string)($cart['price_channel'] ?? 'retail')));
+    $bottle = false; foreach ($items as $it) if (empty($it['bundle']) && empty($it['pack'])) $bottle = true;
+    $welcome = ($retail && $bottle && function_exists('welcome_offer')) ? welcome_offer() : null;
+    /* the welcome code only for a first order, never to a Brand Partner (email_welcome_code_for()) */
+    if ($welcome && function_exists('promo_first_order_blocked') && !promo_first_order_blocked($welcome, $email, '') && welcome_offer_line($welcome) !== ''
+        && email_welcome_code_for($email) !== null) {
+      $code = strtoupper((string)$welcome['code']);
+      $codeLine = welcome_offer_line($welcome);
+    }
+  }
+  list($subject, $html) = tpl_abandoned((string)$cart['name'], $items, $subtotal, (string)($cart['currency'] ?? 'USD'), $step,
+    ['url' => bag_restore_url($cart), 'dropped' => $dropped, 'code' => $code, 'code_line' => $codeLine]);
+  $flow = $step === 1 ? 'abandoned_cart' : 'abandoned_cart'.$step;
+  $dedupe = 'abandoned-v1:'.$id.':r'.$step.':'.(string)$cart['saved_at'];
+  /* the send check promo:CODE takes the code panel out if the code ends before the reminder goes */
+  $queued = mail_enqueue($email, (string)$cart['name'], $flow, $subject, $html, $dedupe, 0,
+    ['country' => (string)($cart['country_code'] ?? ''), 'check_ref' => $code !== '' ? 'promo:'.$code : '']);
+  if ($queued || mail_dedupe_exists($dedupe)) {
+    $mark("UPDATE m_carts SET reminded=?,status='emailed',last_reminded_at=NOW() WHERE id=? AND reminded=?", 'iii', $step, $id, $was);
+  }
+  return $queued;
 }
 
 /* The item a reorder reminder names for an order: its dearest line, leaving out any bottle whose label sets a short
@@ -931,9 +1194,11 @@ function queue_back_in_stock($email, $what, $pid, $requestId){
   return mail_enqueue($email, '', 'back_in_stock', $subject, $html, 'back-in-stock-v1:'.(int)$requestId, 0, ['check_ref' => 'stock:'.(int)$pid]);
 }
 
-function queue_review_request($email, $name, $what, $pid, $ref){
-  list($subject, $html) = tpl_review_request($name, $what, $pid);
-  return mail_enqueue($email, $name, 'review_request', $subject, $html, 'review-v1:'.$ref);
+/* One request per order ('review-v1:'.ref) and one reminder ('review-v1:r2:'.ref); the keys make a third impossible. */
+function queue_review_request($email, $name, array $items, $ref, $reminder = false){
+  if (!$items) return false;
+  list($subject, $html) = tpl_review_request($name, $items, $ref);
+  return mail_enqueue($email, $name, 'review_request', $subject, $html, ($reminder ? 'review-v1:r2:' : 'review-v1:').$ref);
 }
 
 /* One birthday note a year. $opts go to mail_enqueue (scheduled_at, country, expires_at); a gift code adds its check, so
@@ -1032,39 +1297,96 @@ function known_email(){
   return [null, null];
 }
 
-function snapshot_cart_if_known(){
+/* This session's bag as the bag page shows it: every line priced in the shopper's own currency and at their own price
+   level by cart_compute() (orders.php), a bundle at its bundle price, and the subtotal after Mix & save (before any code,
+   delivery or tax). A Smartship line is kept at its one-time price: the email's link brings it back as a one-time line.
+   null when the bag is empty or nothing in it is on sale. */
+function cart_snapshot(){
+  if (empty($_SESSION['mcart'])) return null;
+  @include_once __DIR__.'/orders.php';
+  if (!function_exists('cart_compute')) return null;
+  $t = cart_compute();
+  $items = [];
+  foreach ((array)($t['items'] ?? []) as $it) {
+    $items[] = ['id'=>(int)$it['product_id'], 'name'=>(string)$it['name'], 'qty'=>(int)$it['qty'], 'price'=>(float)$it['price'], 'line'=>(float)$it['line'],
+                'bundle'=>!empty($it['is_bundle']) ? 1 : 0, 'pack'=>!empty($it['is_pack']) ? 1 : 0];
+  }
+  if (!$items) return null;
+  $currency = strtoupper((string)($t['currency'] ?? 'USD')) ?: 'USD';
+  return ['items'=>$items, 'subtotal'=>round(max(0, (float)$t['subtotal'] - (float)($t['qty_savings'] ?? 0)), $currency === 'USD' ? 2 : 0),
+          'currency'=>$currency, 'country_code'=>substr(strtoupper((string)($t['country_code'] ?? '')), 0, 2), 'price_channel'=>substr((string)($t['price_channel'] ?? 'retail'), 0, 32)];
+}
+
+/* Save this session's bag for an address so the abandoned-bag reminders can bring the shopper back. $email defaults to
+   the one this visit knows (the signed-in account, else the address given on a form). Saved only for someone with
+   marketing consent: without it nothing is stored. Saving the same bag again leaves its reminders where they are; a
+   changed bag starts them again. An empty bag marks the saved one as done. */
+function snapshot_cart_if_known($email = null, $name = ''){
   $l = mailer_db();
   if (!$l) return false;
-  list($email, $name) = known_email();
+  if ($email === null) list($email, $name) = known_email();
   $email = email_normalize($email);
   if ($email === '') return false;
-  $cart = $_SESSION['mcart'] ?? [];
-  if (!$cart) {
-    $stmt = mysqli_prepare($l, "UPDATE m_carts SET status='recovered' WHERE email=?");
-    if (!$stmt) return false;
-    mysqli_stmt_bind_param($stmt, 's', $email);
-    return (bool)mysqli_stmt_execute($stmt);
+  $name = substr(trim((string)$name), 0, 190);
+  $bag = cart_snapshot();
+  if (!$bag) {
+    $stmt = mysqli_prepare($l, "UPDATE m_carts SET status='recovered' WHERE email=? AND status IN ('active','emailed')");
+    if ($stmt) { mysqli_stmt_bind_param($stmt, 's', $email); mysqli_stmt_execute($stmt); }
+    return false;   /* nothing was saved */
   }
-  $items = [];
-  $subtotal = 0.0;
-  foreach ($cart as $id => $quantity) {
-    $product = product($id);
-    if (!$product) continue;
-    $line = (float)$product['price'] * (int)$quantity;
-    $subtotal += $line;
-    $items[] = ['id'=>(int)$id,'name'=>$product['product_name'],'qty'=>(int)$quantity,'line'=>$line];
-  }
-  if (!$items) return false;
-  $json = json_encode($items, JSON_UNESCAPED_SLASHES);
+  if (!consent_ok($email)) return false;
+  $json = json_encode($bag['items'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  if ($json === false) return false;
+  $subtotal = (float)$bag['subtotal'];
+  /* MySQL applies these left to right: the "same bag" test reads the old status and items, so it comes before them */
+  $same = "(status IN ('active','emailed') AND items_json=CAST(VALUES(items_json) AS JSON) AND currency=VALUES(currency))";
   $stmt = mysqli_prepare($l, "INSERT INTO m_carts
-    (email,name,items_json,subtotal,status,reminded,updated_at,created_at)
-    VALUES (?,?,?,?,'active',0,NOW(),NOW())
+    (email,name,items_json,subtotal,currency,country_code,price_channel,status,reminded,saved_at,updated_at,created_at)
+    VALUES (?,?,?,?,?,?,?,'active',0,NOW(),NOW(),NOW())
     ON DUPLICATE KEY UPDATE
-      name=VALUES(name),items_json=VALUES(items_json),subtotal=VALUES(subtotal),
-      status='active',reminded=0,updated_at=NOW()");
+      saved_at=IF($same,saved_at,NOW()),
+      reminded=IF($same,reminded,0),
+      status=IF($same,status,'active'),
+      name=IF(VALUES(name)<>'',VALUES(name),name),
+      items_json=VALUES(items_json),subtotal=VALUES(subtotal),currency=VALUES(currency),
+      country_code=VALUES(country_code),price_channel=VALUES(price_channel)");
   if (!$stmt) return false;
-  mysqli_stmt_bind_param($stmt, 'sssd', $email, $name, $json, $subtotal);
+  mysqli_stmt_bind_param($stmt, 'sssdsss', $email, $name, $json, $subtotal, $bag['currency'], $bag['country_code'], $bag['price_channel']);
   return (bool)mysqli_stmt_execute($stmt);
+}
+
+/* The abandoned-bag reminders, run by lifecycle_generate(): reminder 1 two hours after the bag was saved, 2 after 24
+   hours, 3 after 72 hours. Each only while the bag was not bought (no order from that address since it was saved), the
+   person has not unsubscribed (both asked in abandoned_cart_remind()), and no other abandoned-bag email went to them in
+   the last 24 hours. A bag saved more than 7 days ago gets none: when Reminders is first switched on, nobody is emailed
+   about a bag they left weeks ago. Returns how many were queued. */
+function abandoned_carts_scan(mysqli $l): int {
+  if (!marketing_program_approved('abandoned_cart', 'v1')) return 0;
+  $queued = 0;
+  $query = mysqli_query($l, "SELECT c.* FROM m_carts c
+    WHERE c.status IN ('active','emailed') AND c.reminded<3 AND c.saved_at IS NOT NULL
+      AND c.saved_at>NOW()-INTERVAL 7 DAY
+      AND c.saved_at<=NOW()-INTERVAL (CASE c.reminded WHEN 0 THEN 2 WHEN 1 THEN 24 ELSE 72 END) HOUR
+      AND (c.last_reminded_at IS NULL OR c.last_reminded_at<=NOW()-INTERVAL 24 HOUR)
+    ORDER BY c.saved_at LIMIT 100");
+  if ($query) while ($cart = mysqli_fetch_assoc($query)) {
+    if (abandoned_cart_remind($l, $cart)) $queued++;
+  }
+  return $queued;
+}
+
+/* At sign-in: the bag filled before signing in is saved for the account's address. By user id, because the page asked
+   current_user() before the sign-in and that answer is kept for the rest of the request. */
+function snapshot_cart_for_user($userId){
+  $l = mailer_db();
+  $userId = trim((string)$userId);
+  if (!$l || $userId === '') return false;
+  $st = mysqli_prepare($l, "SELECT email,first_name FROM guest_registration WHERE user_id=? LIMIT 1");
+  if (!$st) return false;
+  mysqli_stmt_bind_param($st, 's', $userId);
+  if (!mysqli_stmt_execute($st)) return false;
+  $row = mysqli_fetch_assoc(mysqli_stmt_get_result($st));
+  return $row ? snapshot_cart_if_known((string)$row['email'], (string)($row['first_name'] ?? '')) : false;
 }
 
 function crm_refresh_purchase_summaries(){
@@ -1112,36 +1434,37 @@ function lifecycle_generate(&$log){
     return;
   }
 
-  $abandoned = 0;
-  /* a bag left between 2 hours and 7 days ago: when Reminders is first switched on, nobody is emailed about a bag
-     they left weeks ago */
-  $query = mysqli_query($l, "SELECT * FROM m_carts
-    WHERE status='active' AND reminded=0 AND updated_at<NOW()-INTERVAL 2 HOUR AND updated_at>NOW()-INTERVAL 7 DAY
-    ORDER BY id LIMIT 100");
-  if ($query) while ($cart = mysqli_fetch_assoc($query)) {
-    $items = json_decode((string)$cart['items_json'], true) ?: [];
-    if (queue_abandoned($cart['email'], $cart['name'], $items, (float)$cart['subtotal'], $cart['id'])) {
-      $stmt = mysqli_prepare($l, "UPDATE m_carts SET reminded=1,status='emailed' WHERE id=? AND reminded=0");
-      mysqli_stmt_bind_param($stmt, 'i', $cart['id']);
-      mysqli_stmt_execute($stmt);
-      $abandoned++;
+  if (!marketing_program_approved('abandoned_cart', 'v1')) $log[] = 'abandoned-cart: program not approved';
+  $log[] = 'abandoned-cart queued: '.abandoned_carts_scan($l);
+
+  /* Review request: some weeks after the order arrives (delivered_at, or 7 days after shipping when no delivery was
+     recorded), timed by its first bottle (review_delay_days() in inc/reviews.php). Only arrivals in the last 60 days, so
+     switching this on never emails old buyers; never once the order has a review; one reminder when the request was
+     sent 7 or more days ago, then nothing. Ages are worked out by MySQL, so PHP's time zone cannot shift them. */
+  $reviews = 0; $reminders = 0;
+  @include_once __DIR__.'/reviews.php';
+  $firstRef = "CONCAT('em_',LEFT(SHA2(CONCAT('review-v1:',o.ref),256),32))";   /* the message_ref mail_enqueue() gives that dedupe key */
+  $query = function_exists('review_request_items') ? mysqli_query($l, "SELECT o.id,o.ref,o.email,o.name,
+      TIMESTAMPDIFF(SECOND,COALESCE(o.delivered_at,o.shipped_at+INTERVAL 7 DAY),NOW()) since_arrival,
+      (SELECT TIMESTAMPDIFF(SECOND,q.sent_at,NOW()) FROM m_email_queue q WHERE q.message_ref={$firstRef} AND q.status='sent' LIMIT 1) since_first,
+      EXISTS(SELECT 1 FROM m_email_queue q WHERE q.message_ref={$firstRef}) first_queued
+    FROM m_orders o
+    WHERE o.payment_status='captured' AND o.amount_refunded=0 AND o.status IN ('shipped','out_for_delivery','delivered')
+      AND COALESCE(o.delivered_at,o.shipped_at+INTERVAL 7 DAY) BETWEEN NOW()-INTERVAL 60 DAY AND NOW()
+      AND NOT EXISTS (SELECT 1 FROM m_reviews r WHERE r.order_ref=o.ref)
+      AND NOT EXISTS (SELECT 1 FROM m_email_queue q WHERE q.message_ref=CONCAT('em_',LEFT(SHA2(CONCAT('review-v1:r2:',o.ref),256),32)))
+    ORDER BY since_arrival DESC LIMIT 500") : false;
+  if ($query) while ($order = mysqli_fetch_assoc($query)) {
+    if ((int)$order['first_queued'] === 0) {
+      $items = review_request_items($l, (int)$order['id']);
+      if (!$items || (int)$order['since_arrival'] < review_delay_days($items[0]['row']) * 86400) continue;
+      if (queue_review_request($order['email'], $order['name'], $items, $order['ref'])) $reviews++;
+    } elseif ($order['since_first'] !== null && (int)$order['since_first'] >= 7 * 86400) {
+      $items = review_request_items($l, (int)$order['id']);
+      if ($items && queue_review_request($order['email'], $order['name'], $items, $order['ref'], true)) $reminders++;
     }
   }
-  $log[] = 'abandoned-cart queued: '.$abandoned;
-
-  $reviews = 0;
-  $query = mysqli_query($l, "SELECT o.ref,o.email,o.name,
-      (SELECT oi.name FROM m_order_items oi WHERE oi.order_id=o.id ORDER BY oi.price DESC LIMIT 1) item,
-      (SELECT oi.product_id FROM m_order_items oi WHERE oi.order_id=o.id ORDER BY oi.price DESC LIMIT 1) pid
-    FROM m_orders o
-    WHERE o.payment_status='captured' AND o.amount_captured>0
-      AND o.shipped_at BETWEEN NOW()-INTERVAL 21 DAY AND NOW()-INTERVAL 5 DAY
-    ORDER BY o.shipped_at DESC LIMIT 50");
-  if ($query) while ($order = mysqli_fetch_assoc($query)) {
-    $what = $order['item'] ?: 'your Upward order';
-    if (queue_review_request($order['email'], $order['name'], $what, (int)$order['pid'], $order['ref'])) $reviews++;
-  }
-  $log[] = 'review-request queued: '.$reviews;
+  $log[] = 'review-request queued: '.$reviews.', reminders: '.$reminders;
 
   /* the reorder reminders are an email series now, timed from when each bottle runs out: journey_scan_replenishment() */
   $log[] = 'reorder reminders: see the email journeys job';

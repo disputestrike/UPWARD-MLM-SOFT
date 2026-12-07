@@ -13,6 +13,11 @@ declare(strict_types=1);
  *            make it named one by one (parts), and the trademark line for any branded ingredient (tm); 'diagram'
  *            names a figure drawn under it (relay: m/inc/relay_figure.php)
  *   compare  rows for the How it compares table: [what, this bottle, a typical bottle]
+ *   pd_head  the outcome headline right under the name on the product page, above the price (Seed, IM8 and Bloom open
+ *            with one); the home page, tiles and emails keep the 'outcome' line in outcomes.php
+ *   pd_points the three benefits under that headline: each a label claim with the label's own amounts, no trailing
+ *            period and no dagger (the page adds it). Not named outcome, promise or lead: product_outcome() merges
+ *            outcomes.php 'products' over these blocks, so those names would be silently ignored.
  * Every amount and form is the printed label's (supplement_facts.php) or, for CellifeIQ's Emothion® and
  * TetraSOD®, the formulator's (2026-12-04). Structure/function only; the page adds the dagger.
  */
@@ -20,6 +25,12 @@ declare(strict_types=1);
 return [
     'UPW-CELLIFEIQ-60' => [
         'band' => 'One antioxidant chain, supported link by link',
+        'pd_head' => 'Backs your cells\' own antioxidant defenses, link by link',
+        'pd_points' => [
+            'Glutathione support from two forms, Opitac® and Emothion®, plus NAC so your cells can make their own',
+            'Supports your body\'s own antioxidant enzymes, with TetraSOD® and sulforaphane from broccoli sprouts',
+            'Supports immune health and cellular energy, with vitamin D3 25 mcg (1,000 IU), zinc 10 mg and NMN for NAD+',
+        ],
         'expect' => ['week' => ['Make it automatic.', 'Two capsules once a day, with or without food. Tie them to something you already do each day so the habit sticks.'],
                      'month' => ['Your antioxidant defenses, building', 'In published studies, NAC raised glutathione 31% within eight days, and the SOD-rich microalga behind TetraSOD® raised the genes for the body\'s own antioxidant enzymes within 14 days. Opitac®, Emothion®, TetraSOD®, NAC and NMN work together in the same two capsules each day.']],
         'feel' => ['When will I feel something?', 'Take two capsules every day and give it a full month. Your antioxidant defenses build over weeks: in published studies, NAC raised glutathione within eight days, the SOD-rich microalga behind TetraSOD® raised the genes for the body\'s own antioxidant enzymes within 14 days, and reduced glutathione raised blood glutathione within a month.'],
@@ -46,6 +57,12 @@ return [
     ],
     'UPW-ONFIRE-60' => [
         'band' => 'Built to work with your diet and exercise plan',
+        'pd_head' => 'Back the work you\'re putting in, with caffeine-free metabolic support',
+        'pd_points' => [
+            'Supports weight loss as part of a diet and exercise program, with garcinia standardized to 50% HCA',
+            'Supports a healthy metabolism, with niacin-bound chromium (100 mcg, 286% DV) and 250 mg of inositol',
+            'Supports daily energy and the body\'s use of fat for fuel, with L-carnitine and MCT oil',
+        ],
         /* the search and browser-tab title: the label's three claims, weight loss first (the bottle's front line reads "Metabolic & Energy Support") */
         'seo' => 'Weight Loss, Metabolism & Energy Support',
         'expect' => ['week' => ['Set the routine.', 'One capsule before breakfast and one before dinner, each with 8 ounces of water. Pair it with meals you can keep up and exercise you will repeat.'],
@@ -71,6 +88,12 @@ return [
     ],
     'UPW-CARDIOFLOW-60' => [
         'band' => 'Four jobs for a heart that never takes a day off',
+        'pd_head' => 'Heart health and healthy circulation, covered four ways in two capsules',
+        'pd_points' => [
+            'Supports healthy circulation and normal blood flow, with 2,000 FU of nattokinase',
+            'Supports healthy blood vessels, with garlic two ways: 250 mg allicin-yield powder and 200 mg SAC-standardized aged extract',
+            'Supports heart-cell energy with 100 mg of CoQ10, and antioxidant defense with 300 mg of citrus bergamot polyphenolic fraction',
+        ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal, which suits the CoQ10. If you take a blood thinner, aspirin or an antiplatelet medicine, ask your doctor before you start.'],
                      'month' => ['Heart and circulation support, every day', 'Nattokinase, garlic two ways, bergamot and CoQ10 in the same two capsules each day. Four daily jobs, one daily habit.']],
         'story' => [
@@ -94,6 +117,13 @@ return [
     ],
     'UPW-PRESSBALANCE-60' => [
         'band' => 'Built for your vessels and your stress response',
+        /* beetroot is named without an amount until the owner confirms the printed 100 mg */
+        'pd_head' => 'Blood pressure support for relaxed vessels and a calmer response to stress',
+        'pd_points' => [
+            'Supports healthy blood pressure, with 400 mg of aged garlic (4 mg SAC) and 300 mg of hibiscus',
+            'Supports healthy vascular tone and circulatory balance, with olive leaf and nitrate-standardized beetroot',
+            'Supports a calm response to everyday stress, with 200 mg of L-theanine',
+        ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal. If you take medication for blood pressure, ask your doctor before you start.'],
                      'month' => ['Blood pressure support, every day', 'Garlic, hibiscus, olive leaf and beetroot for your vessels, L-theanine for calm and CoQ10 for energy, in the same two capsules each day.']],
         'story' => [
@@ -117,6 +147,12 @@ return [
     ],
     'UPW-GLUCOSEMAX-60' => [
         'band' => 'Follow your meal from the gut to the cell',
+        'pd_head' => 'Healthy blood sugar support that follows your meal, from the gut to the cell',
+        'pd_points' => [
+            'Supports healthy blood sugar already within the normal range, with 200 mg of dihydroberberine, the better-absorbed form of berberine',
+            'Supports healthy insulin function, with 300 mg of alpha lipoic acid and 200 mcg of chromium',
+            'Supports healthy sugar metabolism after meals, with white mulberry leaf (1% DNJ) and 400 mg of gymnema (25% gymnemic acids)',
+        ],
         'expect' => ['week' => ['Take it with a meal.', 'Two capsules a day, preferably with a meal. If you take medication for blood sugar, ask your doctor before you start.'],
                      'month' => ['Blood sugar support, every day', 'Dihydroberberine, gymnema, white mulberry, alpha lipoic acid and benfotiamine, in the same two capsules each day.']],
         'story' => [
@@ -140,6 +176,12 @@ return [
     ],
     'UPW-PRIMEMAX-60' => [
         'band' => 'Hormones, stress and desire: drive needs all three',
+        'pd_head' => 'Drive, stamina and energy, backed from three sides: hormones, stress and desire',
+        'pd_points' => [
+            'Supports healthy testosterone levels, with 200 mg of tongkat ali (1% eurycomanone) and 15 mg of zinc bisglycinate',
+            'Supports a healthy response to stress, with 200 mg of ashwagandha',
+            'Supports drive, desire and daily energy, with 300 mg of gelatinized maca (20:1) and Korean red ginseng (12% ginsenosides)',
+        ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal. Pick the meal you never skip.'],
                      'month' => ['Vitality support, every day', 'Tongkat ali, ashwagandha, maca, red ginseng and zinc, in the same two capsules each day. One bottle covers 30 days.']],
         'story' => [
@@ -163,6 +205,12 @@ return [
     ],
     'UPW-UROBALANCE-60' => [
         'band' => 'Two jobs, one routine: the lining and the flow',
+        'pd_head' => 'Urinary comfort and healthy flow, supported from two directions',
+        'pd_points' => [
+            'Supports urinary tract health and bladder comfort, with 250 mg of high-PAC cranberry',
+            'Supports normal urinary flow and kidney wellness, with 150 mg of cat\'s whiskers and four more flow botanicals',
+            'Supports prostate wellness, with 100 mg of pumpkin seed, a traditional men\'s botanical',
+        ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal, and water through the day.'],
                      'month' => ['Urinary comfort support, every day', 'Cranberry, cat\'s whiskers, pumpkin seed and eight more botanicals, in the same two capsules each day.']],
         'story' => [
@@ -185,6 +233,12 @@ return [
     ],
     'UPW-MAXDETOX-60' => [
         'band' => 'Seven nights of cleansing, fiber and comfort, then a break',
+        'pd_head' => 'A seven-night herbal cleanse with a clear start and a clear finish',
+        'pd_points' => [
+            'Supports intestinal cleansing and the removal of colonic waste, with cascara sagrada, buckthorn and rhubarb at bedtime',
+            'Supports regularity and digestive comfort, with 200 mg of psyllium husk, 380 mg of fennel seed and 120 mg of ginger root',
+            'Supports weight loss as part of a diet and exercise program',
+        ],
         'story' => [
             'eyebrow' => 'The MaxDetox difference',
             'h' => 'A seven-night herbal cleanse, timed to do its work overnight.',
@@ -206,6 +260,12 @@ return [
     ],
     'UPW-THRIVE-60' => [
         'band' => 'The daily basics, in the forms that matter',
+        'pd_head' => 'The daily basics, in the forms that matter',
+        'pd_points' => [
+            'Essential vitamins and minerals in one daily serving, with B12 as methylcobalamin and natural d-alpha vitamin E',
+            'Supports daily wellness and energy, with the full B-vitamin group',
+            'Supports digestion, with plant enzymes and the LactoSpore® probiotic, plus a 210 mg blend of 42 fruits and vegetables',
+        ],
         'expect' => ['week' => ['Take them with food.', 'Two tablets a day with a meal and a full glass of water, never on an empty stomach.'],
                      'month' => ['Daily nutrition, covered', '22 essential nutrients, 42 fruits and vegetables and LactoSpore®, in the same two tablets each day. One bottle is 30 days.']],
         'story' => [

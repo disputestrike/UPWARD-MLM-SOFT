@@ -58,6 +58,16 @@ function financial_action_open_minor(mysqli $db, string $orderRef, int $excludeI
 }
 
 /* The payment provider of the order an action refunds ('' when unknown). */
+/* The order a refund form is about: the order reference typed in for a new request, else the order of the action. */
+function financial_action_scope_ref(mysqli $db): string {
+  if ((string)($_POST['act'] ?? '') === 'request') return strtoupper(trim((string)($_POST['order_ref'] ?? '')));
+  $actionId = (int)($_POST['action_id'] ?? 0);
+  $stmt = mysqli_prepare($db, 'SELECT order_ref FROM m_financial_actions WHERE id=? LIMIT 1');
+  if (!$stmt || $actionId <= 0) return '';
+  mysqli_stmt_bind_param($stmt, 'i', $actionId);
+  mysqli_stmt_execute($stmt);
+  return (string)((mysqli_fetch_row(mysqli_stmt_get_result($stmt)) ?: [''])[0]);
+}
 function financial_action_provider(mysqli $db, int $actionId): string {
   if ($actionId <= 0) return '';
   $stmt = mysqli_prepare($db, 'SELECT o.payment_provider FROM m_financial_actions f JOIN m_orders o ON o.ref=f.order_ref WHERE f.id=? LIMIT 1');
@@ -72,6 +82,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $error = 'Session expired. Please retry.';
   } elseif (!$db) {
     $error = 'Database unavailable.';
+  } elseif (admin_country_limited() && !admin_order_in_scope($db, financial_action_scope_ref($db))) {
+    /* a refund for an order outside this operator's countries is refused on the server, whatever the form sent */
+    http_response_code(404);
+    $error = 'Order not found.';
   } else {
     $action = (string)($_POST['act'] ?? '');
     if ($action === 'request') {
@@ -240,6 +254,7 @@ if ($db) {
   $query = mysqli_query($db, "SELECT f.*,o.email,o.amount_captured,o.amount_refunded,o.payment_status,o.payment_provider,o.provider_transaction_id
     FROM m_financial_actions f
     LEFT JOIN m_orders o ON o.ref=f.order_ref
+    WHERE ".admin_order_scope_sql('f.order_ref')."
     ORDER BY FIELD(f.status,'requested','approved','executing','manual_review','rejected','executed'),f.id DESC
     LIMIT 250");
   if ($query) while ($row = mysqli_fetch_assoc($query)) $actions[] = $row;

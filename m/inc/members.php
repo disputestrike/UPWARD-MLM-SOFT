@@ -17,6 +17,8 @@ declare(strict_types=1);
  *   customer_admin_save()                         retail customer detail editing
  *   members_operator_*()                          admin users: invite, resend, cancel, re-invite,
  *                                                 change role, per-page permissions, country scope
+ *   members_team_*()                              admin teams: a named group with a role, pages and
+ *                                                 countries; its members take its access
  *
  * Every change writes m_member_audit (who, when, before/after, reason).
  */
@@ -976,7 +978,7 @@ function members_operator_row(mysqli $db, string $operatorId, bool $refresh = fa
     if ($refresh) $cache = [];
     if (array_key_exists($operatorId, $cache)) return $cache[$operatorId];
     try {
-        $stmt = $db->prepare('SELECT operator_id,email,role,warehouse_scope,status,page_permissions,country_scope,session_version FROM m_admin_operators WHERE operator_id=? LIMIT 1');
+        $stmt = $db->prepare('SELECT operator_id,email,role,warehouse_scope,status,page_permissions,country_scope,session_version'.(members_team_ready($db) ? ',team_id' : '').' FROM m_admin_operators WHERE operator_id=? LIMIT 1');
         if (!$stmt) return $cache[$operatorId] = null;
         $stmt->bind_param('s', $operatorId);
         $stmt->execute();
@@ -1036,6 +1038,7 @@ function members_operator_access_save(mysqli $db, string $operatorId, array $pag
 {
     $row = members_operator_row($db, $operatorId, true);
     if (!$row) return [false, 'Operator not found.'];
+    if ($team = members_operator_team($db, $row)) return [false, "This person's pages and countries come from the team ".$team['name'].'. Edit the team, or take them off it first.'];
     $selectable = array_map('basename', $selectable);
     $cleanPages = [];
     foreach ($pages as $page) {
@@ -1088,6 +1091,7 @@ function members_operator_set_role(mysqli $db, string $operatorId, string $role,
     $row = members_operator_row($db, $operatorId, true);
     if (!$row) return [false, 'Operator not found.'];
     if (!in_array((string)$row['status'], ['active', 'invited'], true)) return [false, 'Re-invite this operator to give them a role.'];
+    if ($team = members_operator_team($db, $row)) return [false, "This person's role comes from the team ".$team['name'].'. Edit the team, or take them off it first.'];
     if ((string)$row['role'] === $role && (string)$row['warehouse_scope'] === $warehouseScope) return [true, 'No changes to save.'];
     if ((string)$row['role'] === 'admin' && $role !== 'admin' && (string)$row['status'] === 'active' && members_active_admin_count($db) <= 1) {
         return [false, 'This is the last active admin; make someone else admin first.'];
@@ -1156,7 +1160,7 @@ function members_operator_invite(mysqli $db, string $email, string $role, string
             if ($status === 'active') throw new RuntimeException('That email already has an active operator account.');
             if ($status === 'invited') throw new RuntimeException('That email already has an open invitation; use Resend invite.');
             $operatorId = (string)$existing['operator_id'];
-            $up = $db->prepare("UPDATE m_admin_operators SET role=?,warehouse_scope=?,status='invited',password_hash='',page_permissions=NULL,country_scope='',
+            $up = $db->prepare("UPDATE m_admin_operators SET role=?,warehouse_scope=?,status='invited',password_hash='',page_permissions=NULL,country_scope='',".(members_team_ready($db) ? 'team_id=NULL,' : '')."
                 disabled_at=NULL,activated_at=NULL,invited_by=?,session_version=session_version+1 WHERE operator_id=?");
             $up->bind_param('ssss', $role, $warehouseScope, $actor, $operatorId);
             if (!$up->execute()) throw new RuntimeException('Could not re-invite the operator.');
@@ -1258,6 +1262,218 @@ function members_operator_selectable_pages(array $navSections): array
     return $out;
 }
 
+/* ---------------------------------------------------------------- admin teams */
+
+/* Roles a team can carry. The admin role is given person by person, never through a team, so the money switches and
+   Admin users stay with the admin role. */
+const MEMBERS_TEAM_ROLES = ['viewer', 'support', 'fulfilment', 'stockist', 'finance', 'marketing'];
+
+/* True once migration 075 has run (the m_admin_teams table and m_admin_operators.team_id). */
+function members_team_ready(mysqli $db): bool
+{
+    static $ready = null;
+    if ($ready !== null) return $ready;
+    try {
+        $q = $db->query("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='m_admin_operators' AND column_name='team_id'");
+        $t = $db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='m_admin_teams'");
+        return $ready = ($q && (int)$q->fetch_row()[0] === 1 && $t && (int)$t->fetch_row()[0] === 1);
+    } catch (Throwable $e) {
+        return $ready = false;
+    }
+}
+
+function members_team_get(mysqli $db, int $teamId): ?array
+{
+    if ($teamId <= 0 || !members_team_ready($db)) return null;
+    $stmt = $db->prepare('SELECT * FROM m_admin_teams WHERE id=? LIMIT 1');
+    $stmt->bind_param('i', $teamId);
+    $stmt->execute();
+    return $stmt->get_result()->fetch_assoc() ?: null;
+}
+
+/* The active team an operator row belongs to, or null. */
+function members_operator_team(mysqli $db, ?array $row): ?array
+{
+    $teamId = (int)($row['team_id'] ?? 0);
+    if ($teamId <= 0) return null;
+    $team = members_team_get($db, $teamId);
+    return $team && (string)$team['status'] === 'active' ? $team : null;
+}
+
+/* Active teams with how many active or invited people are on each. */
+function members_teams(mysqli $db): array
+{
+    if (!members_team_ready($db)) return [];
+    $result = $db->query("SELECT t.*,(SELECT COUNT(*) FROM m_admin_operators o WHERE o.team_id=t.id AND o.status IN ('active','invited')) members
+        FROM m_admin_teams t WHERE t.status='active' ORDER BY t.name,t.id");
+    return $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+}
+
+/* A team's form, checked: a name, a team role, a warehouse for a stockist team, pages the role allows (others are
+   dropped, so a team is never wider than its role) and countries from Countries & rates. Returns [ok, message, clean]. */
+function members_team_clean(mysqli $db, int $teamId, array $input, array $selectable): array
+{
+    $name = trim(preg_replace('/\s+/', ' ', (string)($input['name'] ?? '')) ?? '');
+    $role = strtolower(trim((string)($input['role'] ?? '')));
+    $warehouse = substr(trim((string)($input['warehouse_scope'] ?? '')), 0, 80);
+    if (strlen($name) < 2 || strlen($name) > 120) return [false, 'Give the team a name (2 to 120 characters).', []];
+    if (!in_array($role, MEMBERS_TEAM_ROLES, true)) return [false, 'Choose the team\'s role. The admin role is given person by person, not through a team.', []];
+    if ($role === 'stockist' && $warehouse === '') return [false, 'A stockist team needs a warehouse scope.', []];
+    if ($role !== 'stockist') $warehouse = '';
+    $dup = $db->prepare("SELECT id FROM m_admin_teams WHERE name=? AND status='active' AND id<>? LIMIT 1");
+    $dup->bind_param('si', $name, $teamId);
+    $dup->execute();
+    if ($dup->get_result()->fetch_row()) return [false, 'Another team already has that name.', []];
+    $selectable = array_map('basename', $selectable);
+    $pages = [];
+    foreach ((array)($input['pages'] ?? []) as $page) {
+        $page = basename((string)$page);
+        if (!preg_match('/^[a-z0-9_-]+\.php$/', $page) || !in_array($page, $selectable, true)) continue;
+        if (function_exists('admin_operator_route_allowed') && !admin_operator_route_allowed($page, $role)) continue;
+        $pages[$page] = $page;
+    }
+    $pages = array_values($pages);
+    sort($pages);
+    $countries = [];
+    foreach (members_clean_countries((array)($input['countries'] ?? [])) as $code) {
+        if (!members_valid_country($db, $code)) return [false, 'Unknown country '.$code.'. Add it in Countries & rates first.', []];
+        $countries[] = $code;
+    }
+    sort($countries);
+    return [true, '', ['name' => $name, 'role' => $role, 'warehouse_scope' => $warehouse, 'pages' => $pages, 'countries' => $countries]];
+}
+
+/* Copy a team's role, warehouse, pages and countries onto one of its members. A role change ends their sessions (they
+   sign in again with the new role, as a person-by-person role change does); pages and countries apply at once. */
+function members_team_apply(mysqli $db, array $team, string $operatorId, string $actor, string $action): void
+{
+    $row = members_operator_row($db, $operatorId, true);
+    if (!$row) throw new RuntimeException('Operator not found.');
+    $pages = members_operator_pages(['page_permissions' => (string)$team['page_permissions']]);
+    $pagesJson = $pages ? json_encode($pages, JSON_UNESCAPED_SLASHES) : null;
+    $scope = implode(',', members_clean_countries(explode(',', (string)$team['country_scope'])));
+    $role = (string)$team['role'];
+    $warehouse = (string)$team['warehouse_scope'];
+    $teamId = (int)$team['id'];
+    $roleChanged = (string)$row['role'] !== $role || (string)$row['warehouse_scope'] !== $warehouse;
+    $stmt = $db->prepare('UPDATE m_admin_operators SET team_id=?,role=?,warehouse_scope=?,page_permissions=?,country_scope=?'.($roleChanged ? ',session_version=session_version+1' : '').' WHERE operator_id=?');
+    $stmt->bind_param('isssss', $teamId, $role, $warehouse, $pagesJson, $scope, $operatorId);
+    if (!$stmt->execute()) throw new RuntimeException('Could not apply the team to '.$row['email'].'.');
+    members_audit($db, 'operator', $operatorId, $action, ['team' => ['id' => $teamId, 'name' => (string)$team['name']],
+        'from' => ['team_id' => (int)($row['team_id'] ?? 0), 'role' => (string)$row['role'], 'warehouse_scope' => (string)$row['warehouse_scope'], 'pages' => members_operator_pages($row), 'countries' => members_clean_countries(explode(',', (string)$row['country_scope']))],
+        'to' => ['team_id' => $teamId, 'role' => $role, 'warehouse_scope' => $warehouse, 'pages' => $pages, 'countries' => members_clean_countries(explode(',', $scope))],
+        'sessions_ended' => $roleChanged], 'Access from team '.$team['name'], $actor);
+}
+
+/* Create ($teamId 0) or edit a team. Editing changes the access of everyone on it, in the same transaction, and each
+   change is written to the audit trail. Returns [ok, message, teamId]. */
+function members_team_save(mysqli $db, int $teamId, array $input, array $selectable, string $actor): array
+{
+    if (!members_team_ready($db)) return [false, 'Teams are not installed yet; run the migrations.', 0];
+    $before = null;
+    if ($teamId > 0) {
+        $before = members_team_get($db, $teamId);
+        if (!$before || (string)$before['status'] !== 'active') return [false, 'Team not found.', 0];
+    }
+    [$ok, $message, $clean] = members_team_clean($db, $teamId, $input, $selectable);
+    if (!$ok) return [false, $message, $teamId];
+    $pagesJson = $clean['pages'] ? json_encode($clean['pages'], JSON_UNESCAPED_SLASHES) : null;
+    $scope = implode(',', $clean['countries']);
+    $old = $before ? ['name' => (string)$before['name'], 'role' => (string)$before['role'], 'warehouse_scope' => (string)$before['warehouse_scope'],
+        'pages' => members_operator_pages(['page_permissions' => (string)$before['page_permissions']]), 'countries' => members_clean_countries(explode(',', (string)$before['country_scope']))] : null;
+    if ($old !== null && $old == $clean) return [true, 'No changes to save.', $teamId];
+    $members = 0;
+    $db->begin_transaction();
+    try {
+        if ($teamId > 0) {
+            $stmt = $db->prepare('UPDATE m_admin_teams SET name=?,role=?,warehouse_scope=?,page_permissions=?,country_scope=?,updated_by=? WHERE id=? AND status=\'active\'');
+            $stmt->bind_param('ssssssi', $clean['name'], $clean['role'], $clean['warehouse_scope'], $pagesJson, $scope, $actor, $teamId);
+            if (!$stmt->execute()) throw new RuntimeException('Could not save the team.');
+        } else {
+            $stmt = $db->prepare('INSERT INTO m_admin_teams (name,role,warehouse_scope,page_permissions,country_scope,status,created_by,updated_by) VALUES (?,?,?,?,?,\'active\',?,?)');
+            $stmt->bind_param('sssssss', $clean['name'], $clean['role'], $clean['warehouse_scope'], $pagesJson, $scope, $actor, $actor);
+            if (!$stmt->execute()) throw new RuntimeException('Could not create the team.');
+            $teamId = (int)$db->insert_id;
+        }
+        members_audit($db, 'team', (string)$teamId, $old === null ? 'team_created' : 'team_updated', ['from' => $old, 'to' => $clean], $old === null ? 'Team created' : 'Team edited', $actor);
+        $team = members_team_get($db, $teamId);
+        $list = $db->prepare("SELECT operator_id FROM m_admin_operators WHERE team_id=? AND status IN ('active','invited') ORDER BY id");
+        $list->bind_param('i', $teamId);
+        $list->execute();
+        foreach ($list->get_result()->fetch_all(MYSQLI_ASSOC) as $member) {
+            members_team_apply($db, $team, (string)$member['operator_id'], $actor, 'team_access_applied');
+            $members++;
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        $db->rollback();
+        return [false, $e->getMessage(), $teamId];
+    }
+    return [true, ($old === null ? 'Team '.$clean['name'].' created.' : 'Team '.$clean['name'].' saved.').($members ? ' '.$members.' '.($members === 1 ? 'person on it now has' : 'people on it now have').' its access.' : ''), $teamId];
+}
+
+/* Put a person on a team ($teamId > 0) or take them off ($teamId 0). On a team they take its role, pages and
+   countries. Taken off, they keep that access as their own until it is changed person by person, so nobody gains pages
+   by leaving a team. Never yourself, and never the last active admin. Returns [ok, message]. */
+function members_team_assign(mysqli $db, string $operatorId, int $teamId, string $actor): array
+{
+    if (!members_team_ready($db)) return [false, 'Teams are not installed yet; run the migrations.'];
+    if ($operatorId === '' || hash_equals($operatorId, $actor)) return [false, 'You cannot change your own team.'];
+    $row = members_operator_row($db, $operatorId, true);
+    if (!$row) return [false, 'Operator not found.'];
+    if (!in_array((string)$row['status'], ['active', 'invited'], true)) return [false, 'Re-invite this operator before putting them on a team.'];
+    $current = (int)($row['team_id'] ?? 0);
+    if ($teamId === $current) return [true, 'No changes to save.'];
+    $db->begin_transaction();
+    try {
+        if ($teamId > 0) {
+            $team = members_team_get($db, $teamId);
+            if (!$team || (string)$team['status'] !== 'active') throw new RuntimeException('Team not found.');
+            if ((string)$row['role'] === 'admin' && (string)$row['status'] === 'active' && members_active_admin_count($db) <= 1) {
+                throw new RuntimeException('This is the last active admin; make someone else admin first.');
+            }
+            members_team_apply($db, $team, $operatorId, $actor, 'team_assigned');
+            $message = $row['email'].' is now on '.$team['name'].' ('.$team['role'].').';
+        } else {
+            $old = members_team_get($db, $current);
+            $stmt = $db->prepare('UPDATE m_admin_operators SET team_id=NULL WHERE operator_id=?');
+            $stmt->bind_param('s', $operatorId);
+            if (!$stmt->execute()) throw new RuntimeException('Could not take them off the team.');
+            members_audit($db, 'operator', $operatorId, 'team_removed', ['team' => ['id' => $current, 'name' => (string)($old['name'] ?? '')]], 'Taken off team '.($old['name'] ?? ''), $actor);
+            $message = $row['email'].' is off the team and keeps the same access until you change it.';
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        $db->rollback();
+        return [false, $e->getMessage()];
+    }
+    members_operator_row($db, $operatorId, true);
+    return [true, $message];
+}
+
+/* Archive a team nobody is on any more. Its history stays in the audit trail. */
+function members_team_archive(mysqli $db, int $teamId, string $actor): array
+{
+    $team = members_team_get($db, $teamId);
+    if (!$team || (string)$team['status'] !== 'active') return [false, 'Team not found.'];
+    $count = $db->prepare("SELECT COUNT(*) FROM m_admin_operators WHERE team_id=? AND status IN ('active','invited')");
+    $count->bind_param('i', $teamId);
+    $count->execute();
+    if ((int)$count->get_result()->fetch_row()[0] > 0) return [false, 'Take everyone off the team before archiving it.'];
+    $db->begin_transaction();
+    try {
+        $stmt = $db->prepare("UPDATE m_admin_teams SET status='archived',updated_by=? WHERE id=? AND status='active'");
+        $stmt->bind_param('si', $actor, $teamId);
+        if (!$stmt->execute() || $stmt->affected_rows !== 1) throw new RuntimeException('The team was not changed.');
+        members_audit($db, 'team', (string)$teamId, 'team_archived', ['name' => (string)$team['name']], 'Team archived', $actor);
+        $db->commit();
+    } catch (Throwable $e) {
+        $db->rollback();
+        return [false, $e->getMessage()];
+    }
+    return [true, 'Team '.$team['name'].' archived.'];
+}
+
 /* ---------------------------------------------------------------- page helpers */
 
 /* Page guard for the members pages: enforces the per-page list for this package's pages
@@ -1274,8 +1490,11 @@ function members_page_guard(): void
     }
 }
 
+/* The signed-in operator's country limit; the admin role always sees every country (admin_country_scope() in
+   m/admin/inc.php, which every other admin page uses too). */
 function members_current_scope(): array
 {
+    if (function_exists('admin_country_scope')) return admin_country_scope();
     $operator = function_exists('admin_operator_id') ? (string)admin_operator_id() : '';
     return members_operator_country_scope($operator);
 }

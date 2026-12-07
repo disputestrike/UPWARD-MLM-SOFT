@@ -254,7 +254,17 @@ function auth_register($d){
   mysqli_stmt_bind_param($st, 's', $email); mysqli_stmt_execute($st);
   if (mysqli_fetch_assoc(mysqli_stmt_get_result($st))) return [false, 'An account with that email already exists — try signing in.'];
 
-  // Build a complete row: blank-fill every required column, then overlay the real values.
+  list($ok, $uid) = auth_insert_customer($l, $email, password_hash($pw, PASSWORD_DEFAULT), $d);
+  if (!$ok) return [false, $uid];
+
+  _auth_set_session(['user_id'=>$uid, 'username'=>$email, 'first_name'=>$fn, 'last_name'=>$ln, 'email'=>$email]);
+  return [true, $uid];
+}
+
+/* Write one new customer row: every required legacy column blank-filled, then the real values. $passwordHash '' makes an
+   account with no password yet (made by "Continue with Google"): password sign-in cannot open it until its owner sets
+   one with "Forgot your password?". $d: first_name, last_name, phone, ref, dob, source. Returns [ok, user_id or message]. */
+function auth_insert_customer($l, string $email, string $passwordHash, array $d): array {
   $vals = [];
   foreach (_guest_required_cols($l) as $c => $t) $vals[$c] = _col_blank($t);
   /* The original numbering: country code + 6 digits (GH415964). Falls back to a random ID if that cannot be made. */
@@ -268,9 +278,9 @@ function auth_register($d){
     'ref_id'            => trim($d['ref'] ?? ''),   // single-level affiliate referrer
     'nom_id'            => '',
     'username'          => $email,
-    'password'          => password_hash($pw, PASSWORD_DEFAULT),
-    'first_name'        => $fn,
-    'last_name'         => $ln,
+    'password'          => $passwordHash,
+    'first_name'        => trim($d['first_name'] ?? ''),
+    'last_name'         => trim($d['last_name'] ?? ''),
     'email'             => $email,
     'telephone'         => trim($d['phone'] ?? ''),
     'admin_status'      => '0',   // 0 = approved
@@ -290,8 +300,6 @@ function auth_register($d){
   if (!$st) return [false, 'Could not create your account right now. Please try again.'];
   mysqli_stmt_bind_param($st, $types, ...array_values($vals));
   if (!mysqli_stmt_execute($st)) return [false, 'Could not create your account right now. Please try again.'];
-
-  _auth_set_session(['user_id'=>$uid, 'username'=>$email, 'first_name'=>$fn, 'last_name'=>$ln, 'email'=>$email]);
   return [true, $uid];
 }
 

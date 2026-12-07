@@ -51,7 +51,7 @@ $__desc = isset($PDESC) ? $PDESC : 'Daily supplements built on clinically studie
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="<?= esc($__canonical) ?>">
 <meta name="robots" content="<?= esc($PROBOTS ?? 'index,follow') ?>">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__canonical) ?>"><?php /* Link previews (WhatsApp, Facebook, X): a page can set $OG_IMAGE (a product photo); the challenge pages
+<meta property="og:type" content="<?= esc((string)($OG_TYPE ?? 'website')) ?>"><meta property="og:site_name" content="Upward"><meta property="og:title" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: Feel the Lift') ?>"><meta property="og:description" content="<?= esc($__desc) ?>"><meta property="og:url" content="<?= esc($__canonical) ?>"><?php /* Link previews (WhatsApp, Facebook, X): a page can set $OG_IMAGE (a product photo); the challenge pages
    keep their own photo; everything else shows the Upward brand card. */
 $__ogDefault = '/m/assets/og-upward.png';
 $__ogPath = !empty($OG_IMAGE) ? (string)$OG_IMAGE : ((($ACTIVE ?? '') === 'challenges' || strncmp(basename((string)parse_url($__path, PHP_URL_PATH)), 'challenge', 9) === 0) ? '/m/assets/challenge-accountability-hero.webp' : $__ogDefault);
@@ -63,6 +63,8 @@ if ($__ogPath !== '' && $__ogPath[0] === '/' && strpos($__ogPath, '?') === false
 $__origin = $__scheme.'://'.$__host.(isset($__parts['port']) ? ':'.(int)$__parts['port'] : '');
 $__ogUrl = preg_match('~^https?://~i', $__ogPath) ? $__ogPath : $__origin.$__ogPath; ?>
 <meta property="og:image" content="<?= esc($__ogUrl) ?>"><?php if ($__ogIsDefault): ?><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/png"><?php endif; ?><meta property="og:image:alt" content="<?= esc($PTITLE ? $PTITLE.' · Upward' : 'Upward: Feel the Lift. Daily supplements built on clinically studied ingredients.') ?>">
+<?php /* a page can add its own Open Graph properties (the product page: product:price:amount and the rest Meta's catalog reads) */
+foreach ((is_array($OG_META ?? null) ? $OG_META : []) as $__ogProp => $__ogValue): ?><meta property="<?= esc((string)$__ogProp) ?>" content="<?= esc((string)$__ogValue) ?>"><?php endforeach; ?>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -72,7 +74,7 @@ $__ogUrl = preg_match('~^https?://~i', $__ogPath) ? $__ogPath : $__origin.$__ogP
 <link rel="stylesheet" href="/m/inc/market.css?v=<?= @filemtime(__DIR__.'/market.css') ?>">
 <link rel="stylesheet" href="/m/inc/upward.css?v=<?= @filemtime(__DIR__.'/upward.css') ?>">
 <?php if (!empty($EXTRA_CSS)): ?><link rel="stylesheet" href="<?= esc($EXTRA_CSS) ?>"><?php endif; ?>
-<script defer src="/m/inc/events.js?v=1"></script>
+<script defer src="/m/inc/events.js?v=<?= @filemtime(__DIR__.'/events.js') ?>"></script>
 <?php
   /* Who we are, for search: name, logo, how to reach us (the support inbox, and the phone once it is set) and our social
      profiles where set. No street address, the same as the rest of the site. */
@@ -123,14 +125,14 @@ if ($__deliverTo): ?>
     <?php if ($__fb): $__fbCur = (string)$__fb['unit']['currency']; ?>
     <a class="mk-pill mk-pill-deal" href="/m/product.php?id=<?= (int)$__fb['row']['product_id'] ?>"><?= $__tag ?><span><?= esc($__fb['row']['product_name']) ?><?= $__fb['save'] > 0 ? ' &middot; Save '.esc(money_short($__fb['save'], $__fbCur)) : '' ?><span class="mk-pill-when"> until <?= esc($__fb['offer']['ends']->format('F j')) ?></span></span><span aria-hidden="true">&rsaquo;</span></a>
     <?php endif; ?>
-    <?php if ($__wo): ?>
+    <?php if (!empty($PDP_OFFERS_INLINE)): /* a product page states the welcome offer and Mix & save next to its price instead (m/product.php); every other page prints this line exactly as before */ elseif ($__wo): ?>
     <a class="mk-pill" href="#footLead" id="joinPill"><?= $__tag ?><span>Get <?= esc(welcome_offer_line($__wo)) ?></span><span aria-hidden="true">&rsaquo;</span></a>
     <?php else: ?>
     <a class="mk-pill" href="/m/shop.php"><?= $__tag ?><span><?= $__tiers ? 'Mix &amp; save: up to '.(int)max($__tiers).'% off' : 'Feel the Lift' ?></span><span aria-hidden="true">&rsaquo;</span></a>
     <?php endif; ?>
   <?php endif; ?>
   <?php if (storefront_enabled()): ?><a class="mk-strip-quiz" href="/m/quiz.php">Find your bottle in 60 seconds <span aria-hidden="true">&rarr;</span></a><?php endif; ?>
-  <?php $__mb = money_back_line(); if ($__mb !== '' && !$__wo): /* with the welcome pill up, the guarantee sits in the trust strip below instead */ ?>
+  <?php $__mb = money_back_line(); if ($__mb !== '' && !$__wo && empty($PDP_OFFERS_INLINE)): /* with the welcome pill up, the guarantee sits in the trust strip below instead; a product page has its guarantee card under the button */ ?>
   <a class="mk-strip-link" href="/m/legal.php?doc=returns"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><?= esc($__mb) ?></span><span aria-hidden="true">&rsaquo;</span></a>
   <?php elseif ($__packsOnSale): ?>
   <a class="mk-strip-link" href="/m/bundles.php"><?= $__tag ?><span>Packs: the line together</span><span aria-hidden="true">&rsaquo;</span></a>
@@ -220,7 +222,7 @@ if (storefront_enabled()) { $__tn = function_exists('brand_numbers') ? brand_num
   $__parts = [];
   if ((int)($__tn['orders'] ?? 0) >= 100) $__parts[] = '<b>'.number_format((int)$__tn['orders']).'+</b> orders shipped';
   if ($__mb !== '') $__parts[] = esc(ucfirst($__mb)).' on every product';
-  if ($__tt && !pricing_member_prices()) $__parts[] = esc(routine_statement());   /* every tier, from the tier settings; a Brand Partner pays member prices instead */
+  if ($__tt && !pricing_member_prices() && empty($PDP_OFFERS_INLINE)) $__parts[] = esc(routine_statement());   /* every tier, from the tier settings; a Brand Partner pays member prices instead; a product page states it under its supply ladder */
   if ($__freeShip) $__parts[] = esc(free_shipping_line($__shopCountry));
   if ($__parts) { echo '<div class="mk-trust" aria-label="Why people buy here"><div class="wrap mk-trust-in">'; foreach ($__parts as $__pt) echo '<span>'.$__ti.'<span>'.$__pt.'</span></span>'; echo '</div></div>'; } } ?>
 <?php if (($ACTIVE ?? '') === 'home' && function_exists('content_site_banner_html')) echo content_site_banner_html(); ?>

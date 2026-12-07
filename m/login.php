@@ -2,12 +2,14 @@
 $PTITLE = 'Sign In';
 require_once __DIR__.'/inc/auth.php';
 public_storefront_guard();
+require_once __DIR__.'/inc/google_signin.php';   /* "Continue with Google" when GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set */
 if (logged_in()) { header('Location: /m/account.php'); exit; }
 
 $err = ''; $login = $_GET['e'] ?? '';
 $next = $_GET['next'] ?? '';
 $nextOk = preg_match('~^/m/[A-Za-z0-9_./?=&%-]*$~', $next) ? $next : '';
 $nextQ = $nextOk ? ('?next='.urlencode($nextOk)) : '';
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') $err = google_signin_error_message((string)($_GET['google'] ?? ''));   /* a Google sign-in that came back refused */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok($_POST['csrf'] ?? '')) {
@@ -19,6 +21,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   } else {
     list($ok, $msg) = auth_login($_POST['login'] ?? '', $_POST['password'] ?? '');
     if ($ok) {
+      /* the bag filled before signing in is saved for the account's address (only with its marketing consent) */
+      @include_once __DIR__.'/inc/mailer.php';
+      if (function_exists('snapshot_cart_for_user')) @snapshot_cart_for_user((string)$msg);
       $to = $nextOk ?: '/m/account.php';
       if ($nextOk === '' && !empty($_SESSION['mcart'])) $to = '/m/cart.php';
       header('Location: '.$to); exit;
@@ -34,6 +39,10 @@ require_once __DIR__.'/inc/header.php';
     <h1>Welcome back</h1>
     <p class="sub">Sign in to track your orders and manage your account.</p>
     <?php if ($err): ?><div class="auth-alert"><?= esc($err) ?></div><?php endif; ?>
+    <?php if (($google = google_signin_button($nextOk)) !== ''): ?>
+      <?= $google ?>
+      <div class="auth-or" style="display:flex;align-items:center;gap:.75rem;margin:1rem 0;color:var(--muted);font-size:.82rem"><span style="flex:1;height:1px;background:var(--line)"></span>or sign in with your email<span style="flex:1;height:1px;background:var(--line)"></span></div>
+    <?php endif; ?>
     <form method="post" action="/m/login.php<?= $nextQ ?>">
       <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
       <div class="field"><label for="login">Email or username</label>

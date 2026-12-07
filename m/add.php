@@ -4,7 +4,9 @@ require_once __DIR__.'/inc/auth.php';          // session + current_user (for ab
 public_storefront_guard();
 @include_once __DIR__.'/inc/mailer.php';
 @include_once __DIR__.'/inc/offers.php';  // promo_lookup() for admin-managed codes
+require_once __DIR__.'/inc/track_php.php';  // track_cart_add_payload(): the AddToCart event for what was really added
 $cart = $_SESSION['mcart'] ?? [];
+$added = [];   /* product_id => how many this request put in the bag (a full line or a pack already there adds nothing) */
 
 if (isset($_GET['code'])) {
   /* Codes cannot be guessed at speed: after 20 codes that matched nothing in an hour, one address waits (security review
@@ -44,7 +46,30 @@ $addToCart = function(array &$cart, int $id, int $qty) {
 /* Removing a line or switching Smartship on carries the session token: a link on another site must not change a shopper's
    bag or start a subscription intent (audit 2026-10-18, gap 14). A plain add-to-bag link needs none. */
 $tokenOk = csrf_ok((string)($_GET['t'] ?? ''));
-if (isset($_GET['remove'])) {
+$redirect = '/m/cart.php';
+if (isset($_GET['subset'])) {
+  /* Switch a line in the bag between Smartship and one-time, without touching its quantity: ?subset=<id>&sub=1|0, or
+     ?subset=all&sub=0 to make every line one-time (checkout's "Buy one-time instead"). It carries the session token like a
+     remove. Turning Smartship on asks the same questions as an add: a bottle that may be on Smartship, a shopper it is
+     offered to, never a pack or bundle. The shopper goes back to the page they came from. */
+  $subset = (string)$_GET['subset']; $wantSub = (string)($_GET['sub'] ?? '') === '1';
+  if ($tokenOk) {
+    if ($subset === 'all') { if (!$wantSub) unset($_SESSION['msub']); }
+    elseif (ctype_digit($subset) && isset($cart[(int)$subset])) {
+      $sid = (int)$subset; $srow = product($sid);
+      if (!$wantSub) unset($_SESSION['msub'][$sid]);
+      elseif ($srow && !product_is_pack($srow) && smartship_eligible($srow) && smartship_offered()) $_SESSION['msub'][$sid] = 1;
+    }
+  }
+  $back = (string)($_SERVER['HTTP_REFERER'] ?? '');
+  $backPath = (string)(parse_url($back, PHP_URL_PATH) ?? '');
+  $backHost = (string)(parse_url($back, PHP_URL_HOST) ?? '');
+  $ownHost = (string)(parse_url((string)($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST) ?: (string)($_SERVER['HTTP_HOST'] ?? ''));
+  if (strncmp($backPath, '/m/', 3) === 0 && $backPath !== '/m/add.php' && ($backHost === '' || strcasecmp($backHost, preg_replace('/:\d+$/', '', $ownHost)) === 0)) {
+    $query = (string)(parse_url($back, PHP_URL_QUERY) ?? '');
+    $redirect = $backPath.($query !== '' ? '?'.$query : '');
+  }
+} elseif (isset($_GET['remove'])) {
   $rid = (int)$_GET['remove']; if ($tokenOk) { unset($cart[$rid]); unset($_SESSION['msub'][$rid]); }
 } elseif (isset($_GET['set'])) {
   /* The bag's and the drawer's quantity control (go-live audit 2026-11-12, #75): set a line that is already in the bag to
@@ -52,8 +77,15 @@ if (isset($_GET['remove'])) {
      per person), a product that is not in the bag is not added, and taking a line out is the Remove control's job. */
   $sid = (int)$_GET['set']; $srow = $sid > 0 ? product($sid) : null;
   if ($tokenOk && $srow && isset($cart[$sid]) && !product_is_enrollment_pack($srow)) $cart[$sid] = max(1, min(20, (int)($_GET['qty'] ?? 1)));
+} elseif (isset($_GET['restore'])) {
+  /* The button in an abandoned-bag email (inc/mailer.php, bag_restore_url()): a signed link that puts the saved bag back
+     in whatever browser opens it. Only what is still on sale comes back, a line already in this bag is left as it is,
+     and nothing about the person is set from the link. It sends no AddToCart: nothing new was chosen. */
+  if (function_exists('bag_restore_items')) foreach (bag_restore_items((int)$_GET['restore'], (string)($_GET['t'] ?? '')) as $rid => $rq) {
+    if (!isset($cart[$rid])) $addToCart($cart, (int)$rid, (int)$rq);
+  }
 } elseif (isset($_GET['ids'])) {                       // concierge "add routine" (comma list)
-  foreach (explode(',', (string)$_GET['ids']) as $i) { $i=(int)$i; if ($i>0) $addToCart($cart, $i, 1); }
+  foreach (explode(',', (string)$_GET['ids']) as $i) { $i=(int)$i; $before = (int)($cart[$i] ?? 0); if ($i>0 && $addToCart($cart, $i, 1)) $added[$i] = ($added[$i] ?? 0) + max(0, (int)$cart[$i] - $before); }
 } elseif (isset($_GET['id'])) {
   $i = (int)$_GET['id']; $q = max(1, min(20, (int)($_GET['qty'] ?? 1)));
   $row = $i > 0 ? product($i) : null;
@@ -73,7 +105,9 @@ if (isset($_GET['remove'])) {
     header('Location: /m/product.php?id='.$i.'#buyForm');
     exit;
   }
+  $before = (int)($cart[$i] ?? 0);
   if ($i > 0 && $addToCart($cart, $i, $q)) {
+    $added[$i] = max(0, (int)$cart[$i] - $before);
     $packLine = product_is_pack($row ?: []);   /* a pack is a one-time order, never Smartship */
     /* only a request carrying the token changes the line's Smartship choice (on or off); a plain add-to-bag link leaves it
        as it was. A pack, a short-program bottle, or a shopper Smartship is not offered to (smartship_offered() in
@@ -89,12 +123,16 @@ if (isset($_GET['remove'])) {
 
 $_SESSION['mcart'] = $cart;
 if (function_exists('snapshot_cart_if_known')) @snapshot_cart_if_known();
+/* AddToCart is sent once per add, after it succeeded, with what was added: the drawer sends it from this reply; a plain
+   add (no script, or the sticky bar's button) leaves it for the bag page to send. A quantity change or a remove sends none. */
+$addEvent = track_cart_add_payload($added);
 if (isset($_GET['ajax'])) {   /* the bag drawer: the same numbers as the bag page, without leaving the page */
   require_once __DIR__.'/inc/drawer.php';
   header('Content-Type: application/json; charset=utf-8');
   header('Cache-Control: no-store');
-  echo json_encode(['count' => array_sum(array_map('intval', $cart)), 'html' => cart_drawer_html()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  echo json_encode(['count' => array_sum(array_map('intval', $cart)), 'html' => cart_drawer_html(), 'added' => $addEvent], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
   exit;
 }
-header('Location: /m/cart.php');
+if ($addEvent) track_queue_browser_event('AddToCart', $addEvent);
+header('Location: '.$redirect);
 exit;

@@ -21,7 +21,7 @@ putenv('APPROVED_MARKETING_PROGRAMS='.EMC_PROGRAMS);
 putenv('LIFECYCLE_SCANS=1');
 putenv('PARTNER_EMAIL_ENABLED=1');
 foreach (['CHALLENGES_ENABLED', 'CHALLENGE_ENROLLMENT_ENABLED', 'SUBSCRIPTIONS_ENABLED', 'PROMOTIONS_ENABLED', 'COMMISSIONS_ENABLED'] as $__name) putenv($__name.'=0');
-foreach (['PUBLIC_PRODUCT_IDS', 'WELCOME_OFFER_CODE', 'PAYSTACK_SECRET_KEY', 'PAYSTACK_PUBLIC_KEY'] as $__name) putenv($__name);
+foreach (['PUBLIC_PRODUCT_IDS', 'WELCOME_OFFER_CODE', 'PAYSTACK_SECRET_KEY', 'PAYSTACK_PUBLIC_KEY', 'PAYPAL_CLIENT_ID', 'PAYPAL_SECRET', 'PAYPAL_WEBHOOK_ID', 'PAYPAL_MERCHANT_ID'] as $__name) putenv($__name);
 putenv('CHALLENGE_APPROVAL_REF=OWNER-APPROVED-2026-07-28');
 putenv('CHALLENGE_PRIVACY_REF=challenge-privacy-2026-07-28');
 putenv('CHALLENGE_COMMUNITY_APPROVAL_REF=community-2026-07-28');
@@ -112,7 +112,7 @@ putenv('CHALLENGES_ENABLED=0'); putenv('CHALLENGE_ENROLLMENT_ENABLED=0');
 
 /* the settings and countries this test changes, put back at the end */
 $keptSettings = [];
-foreach (['email.cap_day', 'email.cap_week', 'email.partner_onboarding_from', 'payments.paystack_enabled', 'payments.paystack_currencies'] as $key) {
+foreach (['email.cap_day', 'email.cap_week', 'email.partner_onboarding_from', 'payments.paypal_vault_verified', 'pricing.customer_smartship_discount_percent'] as $key) {
     $keptSettings[$key] = emc_scalar($db, 'SELECT value_json FROM m_settings WHERE setting_key='.emc_q($db, $key));
 }
 setting_save($db, 'email.cap_day', 0, 'emc-test', 'email customers test');
@@ -314,11 +314,19 @@ $advance($e5c, 'replenishment', 'UP-EMC5C:'.EMC_CARDIO);   /* R2, switched off *
 putenv('APPROVED_MARKETING_PROGRAMS='.EMC_PROGRAMS);
 $r2 = $queueRows($e5, 'replenishment2')[0] ?? null;
 $smartshipUs = smartship_offered(country_get('US'));
-/* the Smartship sentence where Smartship is offered: US dollars renewing by a saved card (as tests/short_program_integration_test.php) */
+/* the Smartship sentence where Smartship is offered. Since main's PR 65 the United States renews only through PayPal saved
+   payments (smartship_renewal_method()), so, as tests/short_program_integration_test.php does, this run gets PayPal keys,
+   a passed "Check PayPal saved payments" for them and every delivery zone on (PayPal takes payments only while checkout
+   is open), all put back below. Nothing here calls PayPal. */
 foreach (['SUBSCRIPTIONS_ENABLED=1', 'SUBSCRIPTION_DISCOUNT_PERCENT=10', 'SUBSCRIPTION_APPROVAL_REF=emc-test-approval', 'SUBSCRIPTION_PRICING_APPROVAL_REF=emc-test-pricing',
-    'PAYSTACK_SECRET_KEY=sk_test_emc_0001', 'PAYSTACK_PUBLIC_KEY=pk_test_emc_0001'] as $pair) putenv($pair);
-setting_save($db, 'payments.paystack_enabled', true, 'emc-test', 'fixture');
-setting_save($db, 'payments.paystack_currencies', ['NGN', 'USD'], 'emc-test', 'fixture');
+    'PAYPAL_CLIENT_ID=emc-test-client', 'PAYPAL_SECRET=emc-test-secret', 'PAYPAL_WEBHOOK_ID=WH-EMC-TEST', 'PAYPAL_MERCHANT_ID=MERCHANT-EMC-TEST', 'PAYPAL_ENV=sandbox'] as $pair) putenv($pair);
+setting_save($db, 'payments.paypal_vault_verified', ['at' => gmdate('c'), 'env' => 'sandbox', 'client' => substr(hash('sha256', 'emc-test-client'), 0, 16)], 'emc-test', 'fixture');
+/* and the Smartship saving checkout charges, saved in Admin > Pricing (since main's PR 65 the one figure Smartship uses) */
+setting_save($db, 'pricing.customer_smartship_discount_percent', 12, 'emc-test', 'fixture');
+$zones5 = [];
+$zoneRows5 = $db->query('SELECT id,active FROM m_shipping_zones');
+while ($zoneRows5 && ($zone5 = $zoneRows5->fetch_assoc())) $zones5[(int)$zone5['id']] = (int)$zone5['active'];
+$db->query('UPDATE m_shipping_zones SET active=1');
 settings_all(true);
 $smartshipOn = smartship_offered(country_get('US'));
 $withSmartship = (string)(email_tpl_replenishment('Ada', 'US', $line(EMC_CARDIO), email_now()->modify('-27 days'), email_now()->modify('+5 days'))[1] ?? '');
@@ -329,8 +337,9 @@ $chargedPct = rtrim(rtrim(number_format((float)smartship_display_percent(), 1), 
 $howtoHtml = (string)(email_tpl_welcome_howto('Ada', '', 'US')[1] ?? '');
 putenv('SUBSCRIPTION_DISCOUNT_PERCENT=10');
 $howtoPctOk = $chargedPct !== '17' && (float)$chargedPct > 0 && strpos($howtoHtml, $chargedPct.'% off every delivery') !== false && strpos($howtoHtml, '17% off every delivery') === false;
-foreach (['SUBSCRIPTIONS_ENABLED=0', 'SUBSCRIPTION_DISCOUNT_PERCENT', 'SUBSCRIPTION_APPROVAL_REF', 'SUBSCRIPTION_PRICING_APPROVAL_REF', 'PAYSTACK_SECRET_KEY', 'PAYSTACK_PUBLIC_KEY'] as $pair) putenv($pair);
-foreach (['payments.paystack_enabled', 'payments.paystack_currencies'] as $key) {
+foreach (['SUBSCRIPTIONS_ENABLED=0', 'SUBSCRIPTION_DISCOUNT_PERCENT', 'SUBSCRIPTION_APPROVAL_REF', 'SUBSCRIPTION_PRICING_APPROVAL_REF', 'PAYPAL_CLIENT_ID', 'PAYPAL_SECRET', 'PAYPAL_WEBHOOK_ID', 'PAYPAL_MERCHANT_ID', 'PAYPAL_ENV'] as $pair) putenv($pair);
+foreach ($zones5 as $zoneId => $active) $db->query('UPDATE m_shipping_zones SET active='.(int)$active.' WHERE id='.(int)$zoneId);
+foreach (['payments.paypal_vault_verified', 'pricing.customer_smartship_discount_percent'] as $key) {
     if ($keptSettings[$key] === null) $db->query('DELETE FROM m_settings WHERE setting_key='.emc_q($db, $key));
     else $db->query('UPDATE m_settings SET value_json='.emc_q($db, (string)$keptSettings[$key]).' WHERE setting_key='.emc_q($db, $key));
 }

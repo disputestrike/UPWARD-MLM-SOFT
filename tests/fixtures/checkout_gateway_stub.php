@@ -13,6 +13,14 @@ declare(strict_types=1);
  * "Prefer: return=representation", exactly as the Orders v2 reference describes. Two files in CHECKOUT_STUB_DIR
  * change that for one payment: "paypal-minimal-only" (PayPal ignores the Prefer header) and "paypal-payee" (the
  * merchant PayPal names as paid, instead of PAYPAL_MERCHANT_ID).
+ *
+ * PayPal saved payments (tests/close_gap_integration_test.php, smartship paypal): an order created with
+ * payment_source.paypal.attributes.vault.store_in_vault is captured with payment_source.paypal.attributes.vault
+ * {id, status VAULTED, customer.id}; the files "paypal-vault-id" and "paypal-vault-customer" name them, and the file
+ * "paypal-vault-not-saved" leaves the vault out (PayPal took the payment but saved nothing). A webhook
+ * signature is verified (verification_status SUCCESS) only when its PAYPAL-TRANSMISSION-SIG is "stub-valid-signature".
+ * The saved-payments check (POST /v3/vault/setup-tokens) answers 201 with a setup token, or 403 NOT_AUTHORIZED when
+ * the file "paypal-vault-refused" exists.
  */
 $stubDir = (string)getenv('CHECKOUT_STUB_DIR');
 if ($stubDir === '' || !is_dir($stubDir)) return;
@@ -24,11 +32,22 @@ $stubLog = static function (array $entry) use ($stubDir): void {
 $GLOBALS['upward_paypal_http'] = static function (string $method, string $url, array $headers, ?string $body) use ($stubDir, $stubLog): array {
     $path = (string)parse_url($url, PHP_URL_PATH);
     if ($path === '/v1/oauth2/token') return ['status'=>200, 'body'=>json_encode(['access_token'=>'A21-stub-token', 'token_type'=>'Bearer', 'expires_in'=>32400])];
+    if ($method === 'POST' && $path === '/v1/notifications/verify-webhook-signature') {
+        $sent = json_decode((string)$body, true);
+        $valid = is_array($sent) && ($sent['transmission_sig'] ?? '') === 'stub-valid-signature' && ($sent['webhook_id'] ?? '') === (string)getenv('PAYPAL_WEBHOOK_ID');
+        $stubLog(['provider'=>'paypal', 'call'=>'verify-webhook', 'valid'=>$valid]);
+        return ['status'=>200, 'body'=>json_encode(['verification_status'=>$valid ? 'SUCCESS' : 'FAILURE'])];
+    }
+    if ($method === 'POST' && $path === '/v3/vault/setup-tokens') {
+        $stubLog(['provider'=>'paypal', 'call'=>'setup-token']);
+        if (is_file($stubDir.'/paypal-vault-refused')) return ['status'=>403, 'body'=>json_encode(['name'=>'NOT_AUTHORIZED', 'message'=>'Authorization failed due to insufficient permissions.'])];
+        return ['status'=>201, 'body'=>json_encode(['id'=>'STUBSETUP'.strtoupper(bin2hex(random_bytes(5))), 'status'=>'CREATED', 'customer'=>['id'=>'STUBCUSTOMER']])];
+    }
     $payee = is_file($stubDir.'/paypal-payee') ? trim((string)file_get_contents($stubDir.'/paypal-payee')) : (string)getenv('PAYPAL_MERCHANT_ID');
     $full = in_array('Prefer: return=representation', $headers, true) && !is_file($stubDir.'/paypal-minimal-only');
     $file = static fn(string $id): string => $stubDir.'/paypal-order-'.$id.'.json';
     /* the order as PayPal returns it: minimal, or the full representation with amount, payee and custom_id */
-    $order = static function (array $held, bool $representation) use ($payee): array {
+    $order = static function (array $held, bool $representation) use ($payee, $stubDir): array {
         $unit = ['reference_id'=>$held['reference_id']];
         if ($representation) {
             $unit['amount'] = ['currency_code'=>$held['currency'], 'value'=>$held['amount']];
@@ -39,16 +58,27 @@ $GLOBALS['upward_paypal_http'] = static function (string $method, string $url, a
             $unit['payments'] = ['captures'=>[['id'=>$held['capture_id'], 'status'=>'COMPLETED', 'amount'=>['currency_code'=>$held['currency'], 'value'=>$held['amount']],
                 'final_capture'=>true, 'disbursement_mode'=>'INSTANT', 'seller_protection'=>['status'=>'ELIGIBLE']]]];
         }
-        return ['id'=>$held['id'], 'status'=>$held['capture_id'] !== '' ? 'COMPLETED' : 'CREATED', 'purchase_units'=>[$unit],
+        $reply = ['id'=>$held['id'], 'status'=>$held['capture_id'] !== '' ? 'COMPLETED' : 'CREATED', 'purchase_units'=>[$unit],
             'links'=>[['href'=>'https://api-m.sandbox.paypal.com/v2/checkout/orders/'.$held['id'], 'rel'=>'self', 'method'=>'GET']]];
+        /* saved during purchase: the capture reply names the vault (PayPal's "save PayPal during purchase") */
+        if (!empty($held['vault']) && $held['capture_id'] !== '' && !is_file($stubDir.'/paypal-vault-not-saved')) {
+            $vaultId = is_file($stubDir.'/paypal-vault-id') ? trim((string)file_get_contents($stubDir.'/paypal-vault-id')) : 'STUBVAULT'.strtoupper(substr($held['id'], 4, 6));
+            $customerId = is_file($stubDir.'/paypal-vault-customer') ? trim((string)file_get_contents($stubDir.'/paypal-vault-customer')) : 'STUBCUSTOMER';
+            $reply['payment_source'] = ['paypal'=>['email_address'=>'buyer@example.test', 'account_id'=>'QYR5Z8XDVJNXQ',
+                'attributes'=>['vault'=>['id'=>$vaultId, 'status'=>'VAULTED', 'customer'=>['id'=>$customerId]]]]];
+        }
+        return $reply;
     };
     if ($method === 'POST' && $path === '/v2/checkout/orders') {
         $sent = json_decode((string)$body, true);
         $unit = is_array($sent) ? (array)($sent['purchase_units'][0] ?? []) : [];
+        $storeInVault = is_array($sent) ? (string)($sent['payment_source']['paypal']['attributes']['vault']['store_in_vault'] ?? '') : '';
         $held = ['id'=>'STUB'.strtoupper(bin2hex(random_bytes(7))), 'reference_id'=>(string)($unit['reference_id'] ?? ''),
-            'amount'=>(string)($unit['amount']['value'] ?? ''), 'currency'=>(string)($unit['amount']['currency_code'] ?? ''), 'capture_id'=>''];
+            'amount'=>(string)($unit['amount']['value'] ?? ''), 'currency'=>(string)($unit['amount']['currency_code'] ?? ''), 'capture_id'=>'', 'vault'=>$storeInVault === 'ON_SUCCESS'];
         file_put_contents($file($held['id']), json_encode($held), LOCK_EX);
-        $stubLog(['provider'=>'paypal', 'call'=>'create', 'id'=>$held['id'], 'amount'=>$held['amount'], 'currency'=>$held['currency'], 'reference_id'=>$held['reference_id']]);
+        $stubLog(['provider'=>'paypal', 'call'=>'create', 'id'=>$held['id'], 'amount'=>$held['amount'], 'currency'=>$held['currency'], 'reference_id'=>$held['reference_id'],
+            'payment_source'=>is_array($sent) && array_key_exists('payment_source', $sent), 'store_in_vault'=>$storeInVault,
+            'usage_type'=>is_array($sent) ? (string)($sent['payment_source']['paypal']['attributes']['vault']['usage_type'] ?? '') : '']);
         /* PayPal's minimal create reply: id, status and links */
         return ['status'=>201, 'body'=>json_encode(['id'=>$held['id'], 'status'=>'CREATED', 'links'=>[['href'=>'https://www.sandbox.paypal.com/checkoutnow?token='.$held['id'], 'rel'=>'approve', 'method'=>'GET']]])];
     }

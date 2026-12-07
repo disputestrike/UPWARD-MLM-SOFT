@@ -24,12 +24,17 @@ function commission_report_weeks(mysqli $db, int $limit): array
     if (!$periods) return [];
     $refs = array_keys($periods);
     $marks = implode(',', array_fill(0, count($refs), '?'));
-    $st = $db->prepare("SELECT period_ref,bonus_type,SUM(gross_amount) gross,SUM(reversed_amount) reversed FROM m_compensation_awards WHERE period_ref IN ({$marks}) GROUP BY period_ref,bonus_type");
+    /* a country-limited operator: the pay streams of their countries' Brand Partners only, and none of the week-wide
+       figures (sales, the 40% limit, trimmed, deferred), which cover every country */
+    $limited = admin_country_limited();
+    if ($limited) foreach ($periods as $ref => $row) { $periods[$ref]['gross_awards'] = 0.0; foreach (['sales_points', 'cap_points', 'trimmed_points', 'deferred_points'] as $k) $periods[$ref][$k] = null; }
+    $st = $db->prepare("SELECT period_ref,bonus_type,SUM(gross_amount) gross,SUM(reversed_amount) reversed FROM m_compensation_awards WHERE period_ref IN ({$marks}) AND ".admin_member_scope_sql('participant_id')." GROUP BY period_ref,bonus_type");
     $st->bind_param(str_repeat('s', count($refs)), ...$refs); $st->execute();
     $res = $st->get_result();
     while ($row = $res->fetch_assoc()) {
         $periods[(string)$row['period_ref']]['streams'][(string)$row['bonus_type']] = round((float)$row['gross'], 2);
         $periods[(string)$row['period_ref']]['reversed'] += (float)$row['reversed'];
+        if ($limited) $periods[(string)$row['period_ref']]['gross_awards'] += round((float)$row['gross'], 2);
     }
     return array_values($periods);
 }
@@ -39,7 +44,7 @@ function commission_report_period(mysqli $db, string $periodRef): array
 {
     $st = $db->prepare("SELECT a.participant_id,COALESCE(person.display_name,'') display_name,a.bonus_type,COUNT(*) lines_count,SUM(a.base_amount) base,SUM(a.gross_amount) gross,SUM(a.reversed_amount) reversed,MIN(a.status) status
         FROM m_compensation_awards a LEFT JOIN m_people person ON person.legacy_distributor_id=a.participant_id AND person.account_kind='distributor'
-        WHERE a.period_ref=? GROUP BY a.participant_id,person.display_name,a.bonus_type ORDER BY a.participant_id,a.bonus_type");
+        WHERE a.period_ref=? AND ".admin_member_scope_sql('a.participant_id')." GROUP BY a.participant_id,person.display_name,a.bonus_type ORDER BY a.participant_id,a.bonus_type");
     $st->bind_param('s', $periodRef); $st->execute();
     return $st->get_result()->fetch_all(MYSQLI_ASSOC);
 }
@@ -60,6 +65,10 @@ $weeksBack = max(1, min(104, (int)($_GET['weeks'] ?? 12)));
 $periodRef = substr(trim((string)($_GET['period'] ?? '')), 0, 120);
 $memberId = substr(trim((string)($_GET['member'] ?? '')), 0, 110);
 $csv = (string)($_GET['csv'] ?? '');
+/* a Brand Partner outside a country-limited operator's countries reads as not found, on screen and in the CSV */
+$memberHidden = $memberId !== '' && !admin_member_in_scope($db, $memberId);
+$fmt = static fn($v): string => $v === null ? '' : number_format((float)$v, 2, '.', '');
+$show = static fn($v): string => $v === null ? '—' : number_format((float)$v, 2);
 
 $weeks = commission_report_weeks($db, $weeksBack);
 $period = null;
@@ -72,10 +81,10 @@ if ($periodRef !== '') {
 if ($csv === 'weeks') {
     $rows = [];
     foreach ($weeks as $w) {
-        $line = [$w['period_ref'], substr((string)$w['starts_at'], 0, 10), $w['status'], number_format((float)$w['sales_points'], 2, '.', ''), number_format((float)$w['cap_points'], 2, '.', '')];
+        $line = [$w['period_ref'], substr((string)$w['starts_at'], 0, 10), $w['status'], $fmt($w['sales_points']), $fmt($w['cap_points'])];
         foreach (array_keys($streams) as $k) $line[] = number_format((float)($w['streams'][$k] ?? 0), 2, '.', '');
-        $line[] = number_format((float)$w['gross_awards'], 2, '.', ''); $line[] = number_format((float)$w['trimmed_points'], 2, '.', '');
-        $line[] = number_format((float)$w['deferred_points'], 2, '.', ''); $line[] = number_format($w['reversed'], 2, '.', '');
+        $line[] = $fmt($w['gross_awards']); $line[] = $fmt($w['trimmed_points']);
+        $line[] = $fmt($w['deferred_points']); $line[] = number_format($w['reversed'], 2, '.', '');
         $rows[] = $line;
     }
     commission_report_csv('upward-commission-weeks', array_merge(['period_ref', 'week_start', 'status', 'sales_points', 'limit_40pct'], array_keys($streams), ['total_paid', 'trimmed', 'deferred', 'clawed_back']), $rows);
@@ -88,9 +97,9 @@ if ($csv === 'period') {
         number_format((float)$r['base'], 2, '.', ''), number_format((float)$r['gross'], 2, '.', ''), number_format((float)$r['reversed'], 2, '.', ''), $r['status']];
     commission_report_csv('upward-commission-'.$periodRef, ['period_ref', 'member_id', 'member_name', 'stream', 'lines', 'base_points', 'paid_points', 'clawed_back_points', 'status'], $rows);
 }
-$statement = $memberId !== '' ? compensation_member_statement($db, $memberId, $weeksBack) : [];
+$statement = $memberId !== '' && !$memberHidden ? compensation_member_statement($db, $memberId, $weeksBack) : [];
 if ($csv === 'member') {
-    if ($memberId === '') { http_response_code(404); exit('Member not found.'); }
+    if ($memberId === '' || $memberHidden) { http_response_code(404); exit('Member not found.'); }
     $rows = [];
     foreach ($statement as $w) {
         $line = [$memberId, $w['period_ref'], substr((string)$w['starts_at'], 0, 10), $w['status']];
@@ -102,7 +111,7 @@ if ($csv === 'member') {
 }
 
 $member = null; $rank = null; $activity = null; $balance = null;
-if ($memberId !== '') {
+if ($memberId !== '' && !$memberHidden) {
     $st = $db->prepare("SELECT display_name,canonical_email,legacy_distributor_id FROM m_people WHERE legacy_distributor_id=? AND account_kind='distributor' LIMIT 1");
     $st->bind_param('s', $memberId); $st->execute();
     $member = $st->get_result()->fetch_assoc() ?: null;
@@ -139,14 +148,15 @@ admin_pagehead('Commission reports', 'What each pay stream paid, week by week, w
 <div class="dpanel" style="margin-top:18px"><h3>By week and stream <a class="adm-link" style="float:right;font-size:.8rem" href="<?= esc($qs(['csv' => 'weeks'])) ?>">Download CSV</a></h3>
 <div style="overflow-x:auto"><table class="dtable"><tr><th>Week (US Central)</th><th>Status</th><th class="r">Sales pts</th><th class="r">40% limit</th><?php foreach ($streams as $label): ?><th class="r"><?= esc($label) ?></th><?php endforeach; ?><th class="r">Total</th><th class="r">Trimmed</th><th class="r">Deferred</th><th class="r">Clawed back</th></tr>
 <?php if (!$weeks): ?><tr><td colspan="<?= 8 + count($streams) ?>">No weeks have been calculated yet.</td></tr><?php else: foreach ($weeks as $w): ?>
-<tr><td><a class="adm-link" href="<?= esc($qs(['period' => $w['period_ref']])) ?>"><?= esc($weekLabel($w)) ?></a></td><td><?= a_pill($w['status']) ?></td><td class="r"><?= esc(number_format((float)$w['sales_points'], 2)) ?></td><td class="r"><?= esc(number_format((float)$w['cap_points'], 2)) ?></td>
+<tr><td><a class="adm-link" href="<?= esc($qs(['period' => $w['period_ref']])) ?>"><?= esc($weekLabel($w)) ?></a></td><td><?= a_pill($w['status']) ?></td><td class="r"><?= esc($show($w['sales_points'])) ?></td><td class="r"><?= esc($show($w['cap_points'])) ?></td>
 <?php foreach (array_keys($streams) as $k): ?><td class="r"><?= isset($w['streams'][$k]) ? esc(number_format((float)$w['streams'][$k], 2)) : '—' ?></td><?php endforeach; ?>
-<td class="r"><b><?= esc(number_format((float)$w['gross_awards'], 2)) ?></b></td><td class="r"><?= esc(number_format((float)$w['trimmed_points'], 2)) ?></td><td class="r"><?= esc(number_format((float)$w['deferred_points'], 2)) ?></td><td class="r"><?= esc(number_format($w['reversed'], 2)) ?></td></tr>
+<td class="r"><b><?= esc($show($w['gross_awards'])) ?></b></td><td class="r"><?= esc($show($w['trimmed_points'])) ?></td><td class="r"><?= esc($show($w['deferred_points'])) ?></td><td class="r"><?= esc(number_format($w['reversed'], 2)) ?></td></tr>
 <?php endforeach; endif; ?></table></div></div>
 
 <?php if ($period): ?>
 <div class="dpanel" style="margin-top:18px"><h3>Week of <?= esc($weekLabel($period)) ?> · <?= a_pill((string)$period['status']) ?> <a class="adm-link" style="float:right;font-size:.8rem" href="<?= esc($qs(['csv' => 'period'])) ?>">Download CSV</a></h3>
-<p class="adm-muted">Plan <?= esc((string)$period['plan_version']) ?>. Sales <?= esc(number_format((float)$period['sales_points'], 2)) ?> points; 40% limit <?= esc(number_format((float)$period['cap_points'], 2)) ?>; paid <?= esc(number_format((float)$period['gross_awards'], 2)) ?>; trimmed <?= esc(number_format((float)$period['trimmed_points'], 2)) ?>; deferred <?= esc(number_format((float)$period['deferred_points'], 2)) ?>.</p>
+<?php if (admin_country_limited()): ?><p class="adm-muted">Plan <?= esc((string)$period['plan_version']) ?>. <?= esc(admin_country_scope_label()) ?> The rows below are your countries' Brand Partners; the week's sales, 40% limit and trims cover every country.</p><?php else: ?>
+<p class="adm-muted">Plan <?= esc((string)$period['plan_version']) ?>. Sales <?= esc(number_format((float)$period['sales_points'], 2)) ?> points; 40% limit <?= esc(number_format((float)$period['cap_points'], 2)) ?>; paid <?= esc(number_format((float)$period['gross_awards'], 2)) ?>; trimmed <?= esc(number_format((float)$period['trimmed_points'], 2)) ?>; deferred <?= esc(number_format((float)$period['deferred_points'], 2)) ?>.</p><?php endif; ?>
 <table class="dtable"><tr><th>Brand Partner</th><th>Stream</th><th class="r">Lines</th><th class="r">Base pts</th><th class="r">Paid pts</th><th class="r">Clawed back</th><th>Status</th></tr>
 <?php if (!$periodRows): ?><tr><td colspan="7">No awards in this week.</td></tr><?php else: foreach ($periodRows as $r): ?>
 <tr><td><a class="adm-link" href="<?= esc($qs(['member' => $r['participant_id']])) ?>"><?= esc($r['display_name'] !== '' ? $r['display_name'] : $r['participant_id']) ?></a><br><span class="adm-muted"><?= esc($r['participant_id']) ?></span></td><td><?= esc($streams[$r['bonus_type']] ?? str_replace('_', ' ', $r['bonus_type'])) ?></td><td class="r"><?= (int)$r['lines_count'] ?></td><td class="r"><?= esc(number_format((float)$r['base'], 2)) ?></td><td class="r"><?= esc(number_format((float)$r['gross'], 2)) ?></td><td class="r"><?= esc(number_format((float)$r['reversed'], 2)) ?></td><td><?= a_pill((string)$r['status']) ?></td></tr>

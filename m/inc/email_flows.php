@@ -20,15 +20,18 @@
  *                   none (sent by the next queue run, whatever the hour)
  *   cap_exempt      never held back by the frequency cap (it still counts toward it)
  *   max_delay_days  how long a message held by the cap or quiet hours may wait before it is dropped (0: never dropped)
- *   notice          the footer reason, for a requested email
+ *   notice          the footer reason, for a requested email, or for a marketing email that can reach people who never
+ *                   signed up (the review request)
  *   needs_approval  waits for the owner switch of its program
  *   gate            optional function name (email, flow): bool, an extra rule checked before queueing and sending
  *   flags           switches (Admin > Switches) that must be on
  *   scan            started by the lifecycle scan, so it needs LIFECYCLE_SCANS
  *   code_required   when its code has ended the email is skipped (otherwise the code block is taken out and it sends)
- *   owner_branch    the branch that owns its copy and timing until it merges ('' when none)
+ *   owner_branch    the branch that owns its copy and timing until it merges ('' when none; none since feat/ads-funnel and
+ *                   feat/close-gap merged)
  *   retired         replaced by a newer email; kept so old queue rows still read
- *   added           the build group that added it (G1 to G4)
+ *   added           the build group that added it (G1 to G4; G5: the emails that arrived with feat/ads-funnel and
+ *                   feat/close-gap, rendered in this layout when they merged)
  *   sample          the function that builds its Admin preview from fixture data (m/inc/email_samples.php): email_sample_<flow>
  *   builder         for a step of an email series (m/inc/journeys.php): the function that writes it from the step
  *                   context and returns ['subject', 'html', 'check_ref'] or null ('' means journey_build_<flow>)
@@ -61,9 +64,6 @@ function email_flows(): array
         return array_merge($d, ['label' => $label, 'group' => $group, 'kind' => 'marketing', 'program' => $program, 'step' => $step,
             'audience' => $audience, 'trigger' => $trigger, 'timing' => $timing, 'priority' => 5, 'window' => 'day', 'needs_approval' => true], $more);
     };
-    $closeGap = ['owner_branch' => 'feat/close-gap'];
-    $adsFunnel = ['owner_branch' => 'feat/ads-funnel'];
-
     $flows = [
         /* ---------- orders ---------- */
         'order_confirmation' => $tx('Order confirmed', 'order', 'The customer who paid', 'An order is paid: card, PayPal, Paystack, or a bank transfer we matched'),
@@ -74,10 +74,13 @@ function email_flows(): array
         'account_payment_proof_rejected' => $tx('Payment proof not accepted', 'order', 'The customer who paid by bank transfer', 'Staff reject a proof of payment'),
         'account_payment_review' => $tx('We are checking your payment', 'order', 'The customer', 'A payment arrives that needs a person to check it (Admin > Payments to review)'),
         'account_handover_code' => $tx('Pickup code', 'order', 'The customer collecting from a stockist', 'A stockist starts a pickup handover'),
-        'account_smartship_notice' => $tx('Smartship coming soon', 'order', 'Smartship customers', 'Days before each Smartship order', $closeGap + ['timing' => 'Before each Smartship order']),
-        'account_smartship_paused' => $tx('Smartship paused', 'order', 'Smartship customers', 'A Smartship is paused by the customer, by staff or after failed payments', $closeGap),
-        'account_smartship_retry' => $tx('Smartship payment did not go through', 'order', 'Smartship customers', 'A Smartship charge fails', $closeGap),
-        'account_smartship_started' => $tx('Smartship set up', 'order', 'Smartship customers', 'A Smartship starts from a paid order', $closeGap),
+        'account_smartship_notice' => $tx('Smartship coming soon', 'order', 'Smartship customers', 'Each active Smartship, the notice days before its next order (Smartship job, Admin setting smartship.notice_days, at least 7)', ['timing' => 'At least 7 days before each Smartship order', 'added' => 'G5']),
+        'account_smartship_paused' => $tx('Smartship paused', 'order', 'Smartship customers', 'The last renewal attempt fails (the retry days run out) and the Smartship pauses', ['added' => 'G5']),
+        'account_smartship_retry' => $tx('Smartship payment did not go through', 'order', 'Smartship customers', 'A renewal fails and another try is scheduled (Admin setting smartship.retry_days)', ['added' => 'G5']),
+        'account_smartship_started' => $tx('Smartship set up', 'order', 'Smartship customers', 'A Smartship starts from a paid order, or one is created from the account', ['added' => 'G5']),
+        'account_smartship_cancelled' => $tx('Smartship canceled', 'order', 'Smartship customers', 'The customer or staff cancel a Smartship (one email a day at most)', ['added' => 'G5']),
+        'account_smartship_annual' => $tx('Smartship yearly reminder', 'order', 'Customers with an active Smartship', 'The anniversary of the day the Smartship started (Smartship job; a missed day is caught up within 7 days)', ['timing' => 'Once a year', 'added' => 'G5']),
+        'account_smartship_not_started' => $tx('Smartship not set up, order was one-time', 'order', 'Buyers who chose Smartship', 'A Smartship order is paid but no payment method could be saved for renewals', ['added' => 'G5']),
 
         /* ---------- money ---------- */
         'account_refund_issued' => $tx('Refund issued', 'finance', 'The customer', 'A refund is recorded (scan every 15 minutes)', ['timing' => 'Within 15 minutes']),
@@ -132,12 +135,13 @@ function email_flows(): array
             ['priority' => 3, 'max_delay_days' => 3, 'scan' => true, 'added' => 'G2']),
         'welcome_lastcall' => $mk('Welcome: last call for the welcome code', 'nurture', 'nurture', 'lastcall', 'New subscribers who have not bought, while the welcome code has an end date in the next 7 days', 'The welcome series', 'Day 18, in the morning',
             ['priority' => 3, 'max_delay_days' => 1, 'scan' => true, 'code_required' => true, 'condition' => 'journey_cond_welcome_lastcall', 'added' => 'G2']),
-        'abandoned_cart' => $mk('Abandoned bag 1', 'nurture', 'abandoned_cart', 'reminder_1', 'Subscribers who left a bag', 'A saved bag with no order (lifecycle scan)', '2 hours after the bag was saved',
-            $adsFunnel + ['priority' => 1, 'cap_exempt' => true, 'max_delay_days' => 1, 'scan' => true]),
-        'abandoned_cart2' => $mk('Abandoned bag 2', 'nurture', 'abandoned_cart', 'reminder_2', 'Subscribers who left a bag', 'A saved bag with no order (lifecycle scan)', '24 hours after the bag was saved',
-            $adsFunnel + ['priority' => 1, 'max_delay_days' => 1, 'scan' => true]),
-        'abandoned_cart3' => $mk('Abandoned bag 3', 'nurture', 'abandoned_cart', 'reminder_3', 'Subscribers who left a bag', 'A saved bag with no order (lifecycle scan)', '72 hours after the bag was saved',
-            $adsFunnel + ['priority' => 1, 'max_delay_days' => 1, 'scan' => true]),
+        'abandoned_cart' => $mk('Abandoned bag 1', 'nurture', 'abandoned_cart', 'reminder_1', 'Subscribers who left a bag',
+            'A bag saved for an address with marketing consent (add to bag, sign-up, quiz, free guide, sign-in, or checkout with "Email me offers" ticked) and no order from it since (lifecycle scan); bags saved more than 7 days ago get none', '2 hours after the bag was saved',
+            ['priority' => 1, 'cap_exempt' => true, 'max_delay_days' => 1, 'scan' => true]),
+        'abandoned_cart2' => $mk('Abandoned bag 2', 'nurture', 'abandoned_cart', 'reminder_2', 'Subscribers who left a bag', 'The same saved bag, still not bought (lifecycle scan), at least 24 hours after the last bag reminder', '24 hours after the bag was saved',
+            ['priority' => 1, 'max_delay_days' => 1, 'scan' => true, 'added' => 'G5']),
+        'abandoned_cart3' => $mk('Abandoned bag 3', 'nurture', 'abandoned_cart', 'reminder_3', 'Subscribers who left a bag', 'The same saved bag, still not bought (lifecycle scan); the welcome code for a first order with a single bottle in the bag', '72 hours after the bag was saved',
+            ['priority' => 1, 'max_delay_days' => 1, 'scan' => true, 'added' => 'G5']),
         'replenishment' => $mk('Reorder reminder 1: running low', 'customer', 'replenishment', 'reminder_1', 'Subscribers with a bottle taken daily from a one-time order, with no newer order of it and no Smartship sending it', 'The reorder series (email series job), one per order line', 'About a week before the bottle runs out by the label serving (Admin > Emails > Settings), in the morning',
             ['priority' => 4, 'max_delay_days' => 5, 'scan' => true]),
         'replenishment2' => $mk('Reorder reminder 2: did you run out?', 'customer', 'replenishment2', 'reminder_2', 'Subscribers who got reorder reminder 1 and have not reordered that bottle', 'The reorder series (email series job)', 'A few days after the bottle ran out (Admin > Emails > Settings), in the morning',
@@ -164,8 +168,11 @@ function email_flows(): array
             ['priority' => 3, 'max_delay_days' => 3, 'scan' => true]),
         'quiz_objection' => $mk('Quiz follow-up: a straight answer to what held you back', 'nurture', 'nurture', 'objection', 'Quiz takers who opted in, answered what held them back, and have not bought', 'The quiz follow-up series', 'Day 4 after the quiz, in the morning',
             ['priority' => 3, 'max_delay_days' => 3, 'scan' => true, 'condition' => 'journey_cond_quiz_objection', 'added' => 'G2']),
-        'review_request' => $mk('Review request', 'customer', 'review_request', 'request_1', 'Customers whose order shipped', 'An order shipped 5 to 21 days ago (lifecycle scan)', '5 to 21 days after shipping',
-            $closeGap + ['priority' => 2, 'max_delay_days' => 7, 'scan' => true]),
+        'review_request' => $mk('Review request, and its one reminder', 'customer', 'review_request', 'request_1',
+            'Buyers who opted in, and in the countries listed in REVIEW_REQUEST_COUNTRIES buyers who only left the checkout box unticked',
+            'A paid order arrived (delivered, or 7 days after it shipped) in the last 60 days, with no refund and no review yet (lifecycle scan)',
+            'As many days after arrival as its first bottle needs (10 to 21, from the label servings); one reminder 7 days after the request',
+            ['priority' => 2, 'max_delay_days' => 7, 'scan' => true, 'notice' => 'You are receiving this because you ordered from Upward. We ask once per order, with one reminder.']),
         'birthday' => $mk('Birthday note', 'birthday', 'birthday', 'note_1', 'Subscribers who gave a birthday (in their account or from the welcome series link)', 'Their birthday by the Central-time date (email series job); with the gift set in Settings, their own one-use code', 'On the day, at their morning hour',
             ['priority' => 3, 'cap_exempt' => true, 'max_delay_days' => 1, 'scan' => true, 'code_required' => true]),
         'sunset_ask' => $mk('Do you still want our emails?', 'nurture', 'sunset', 'ask', 'Subscribers with no open, click, order or new sign-up in 180 days who had marketing email in that time', 'The yearly list check (email series job), 200 a day at most', 'Once a year; marketing email stops if there is no answer in 14 days',

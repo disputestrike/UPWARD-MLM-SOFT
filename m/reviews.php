@@ -1,49 +1,65 @@
 <?php
-/* The reviews wall: every approved customer review, newest first, filterable by product. A review is marked
-   "Verified buyer" only when it was written through an order. Nothing appears here until a customer writes it. */
+/* The reviews wall: every approved review, newest first, filterable by product and by star, 10 a page. A review is
+   marked "Verified buyer" only when it was written through a paid order for that product. Brand Partner and staff
+   reviews are shown and marked, and left out of the average. Nothing appears here until a customer writes it. */
 $ACTIVE = 'reviews';
 $PTITLE = 'Customer reviews';
-if (function_exists('recent_reviews') ? !recent_reviews(1) : true) $PROBOTS = 'noindex,follow';   /* an empty reviews page is not worth a search result */
+require_once __DIR__.'/inc/auth.php';
+require_once __DIR__.'/inc/reviews.php';
+if (reviews_shown_count(0) < 1) $PROBOTS = 'noindex,follow';   /* an empty reviews page is not worth a search result */
 $PDESC = 'What customers say about Upward supplements, in their own words. Only approved reviews from real customers appear here.';
 require_once __DIR__.'/inc/header.php';
-require_once __DIR__.'/inc/reviews.php';
-$db = db();
 $pid = (int)($_GET['product'] ?? 0);
 $live = products(" where product_name<>'' and status<>'0' and price>0 order by product_id ");
 $byId = []; foreach ($live as $r) $byId[(int)$r['product_id']] = $r;
-$rows = []; $total = 0; $avg = 0.0;
-if ($db) {
-    $q = $db->prepare("SELECT r.*, p.product_name FROM m_reviews r LEFT JOIN eshop_products p ON p.product_id=r.product_id WHERE r.status='approved'".($pid > 0 ? ' AND r.product_id=?' : '')." ORDER BY r.created_at DESC LIMIT 200");
-    if ($pid > 0) $q->bind_param('i', $pid);
-    $q->execute(); $rows = $q->get_result()->fetch_all(MYSQLI_ASSOC);
-    $s = $db->query("SELECT COUNT(*) c, AVG(rating) a FROM m_reviews WHERE status='approved'");
-    if ($s && ($x = $s->fetch_assoc())) { $total = (int)$x['c']; $avg = (float)$x['a']; }
-}
+if ($pid > 0 && !isset($byId[$pid])) $pid = 0;
+$list = reviews_list($pid, $_GET);
+$sum = $pid > 0 ? reviews_summary($pid) : reviews_summary_total();
+$base = '/m/reviews.php'.($pid > 0 ? '?product='.$pid : '');
 ?>
 <div class="pagehead"><div class="wrap"><div><div class="crumb"><a href="/m/index.php">Home</a> / Reviews</div><h1>In their own words</h1>
-  <p class="pagehead-lead"><?= $total > 0 ? number_format($total).' approved review'.($total === 1 ? '' : 's').', averaging '.number_format($avg, 1).' out of 5. ' : '' ?>Every review here was written by a customer and approved as written; we do not edit them, and a star only appears when someone gives it.</p></div></div></div>
+  <p class="pagehead-lead">Every review here was written by a customer and approved as written; we do not edit them, and a star only appears when someone gives it. We publish every review that follows our rules, good or bad, and never hide one for its rating.</p></div></div></div>
 
-<section><div class="wrap">
+<section id="reviews"><div class="wrap">
   <?php if (count($live) > 1): ?>
   <nav class="rv-filter" aria-label="Filter by product"><a href="/m/reviews.php" class="<?= $pid === 0 ? 'on' : '' ?>">All products</a><?php foreach ($live as $r): ?><a href="/m/reviews.php?product=<?= (int)$r['product_id'] ?>" class="<?= $pid === (int)$r['product_id'] ? 'on' : '' ?>"><?= esc($r['product_name']) ?></a><?php endforeach; ?></nav>
   <?php endif; ?>
 
-  <?php if (!$rows): ?>
+  <?php if (reviews_shown_count($pid) < 1): ?>
   <div class="mk-none" style="margin-top:18px">
     <h2 style="margin:0 0 6px">Reviews appear here as customers write them</h2>
-    <p style="margin:0">We ask every customer for a review a week or two after their order ships, and publish each one as written once it is approved. <?php if ($live): ?>Bought something? <a href="/m/review.php">Write the first review</a>.<?php endif; ?></p>
+    <p style="margin:0">We ask customers for a review a few weeks after their order arrives, and publish each one as written once it is approved.</p>
+    <?php $toReview = $pid > 0 ? [$byId[$pid]] : $live; if ($toReview): ?>
+    <p style="margin:10px 0 0">Bought something? Write the first review:</p>
+    <ul class="rv-choose"><?php foreach ($toReview as $r): ?><li><a href="/m/review.php?id=<?= (int)$r['product_id'] ?>">Review <?= esc($r['product_name']) ?></a></li><?php endforeach; ?></ul>
+    <?php endif; ?>
   </div>
   <?php else: ?>
+  <?= render_review_summary($sum, $base, $pid) ?>
+  <?= render_review_controls($list, $base) ?>
   <div class="rv-grid">
-    <?php foreach ($rows as $r): $stars = max(1, min(5, (int)round((float)$r['rating']))); ?>
-    <article class="rcard rv-card">
-      <div class="s" aria-label="<?= $stars ?> out of 5"><?= str_repeat('&#9733;', $stars).str_repeat('&#9734;', 5 - $stars) ?></div>
-      <?php if (!empty($r['title'])): ?><h3><?= esc($r['title']) ?></h3><?php endif; ?>
-      <p><?= nl2br(esc($r['body'])) ?></p>
-      <footer><b><?= esc($r['name'] !== '' ? $r['name'] : 'Customer') ?></b><?php if (!empty($r['verified'])): ?> <span class="rv-verified">Verified buyer</span><?php endif; ?><?php if (!empty($r['product_name'])): ?> &middot; <a href="/m/product.php?id=<?= (int)$r['product_id'] ?>"><?= esc($r['product_name']) ?></a><?php endif; ?> &middot; <time datetime="<?= esc(substr((string)$r['created_at'], 0, 10)) ?>"><?= esc(date('M Y', strtotime((string)$r['created_at']))) ?></time></footer>
-    </article>
+    <?php foreach ($list['rows'] as $r): ?>
+    <div class="rv-card"><?= render_review_item($r, true) ?></div>
     <?php endforeach; ?>
   </div>
+  <?php if (!$list['rows']): ?><p class="rv-none"><?= $list['rf'] > 0 ? 'No '.(int)$list['rf'].'-star reviews yet.' : 'No reviews on this page.' ?></p><?php endif; ?>
+  <?= render_review_pager($list, $base) ?>
   <?php endif; ?>
+
+  <div class="rv-rules" id="rules">
+    <h2>Our review rules</h2>
+    <p>We publish every review that follows these rules, good or bad, and never hide one for its rating. We do not publish a review that is:</p>
+    <ul>
+      <li>fake, or not from a real customer</li>
+      <li>not about the product</li>
+      <li>abusive, obscene or discriminatory</li>
+      <li>sharing someone else&rsquo;s private information</li>
+      <li>spam or a duplicate</li>
+      <li>clearly false or misleading</li>
+    </ul>
+    <p>If a review names a medical condition or a medicine, we publish its star rating only.</p>
+    <p>Reviews from Upward Brand Partners, who earn commission on sales, and from Upward staff and their families are shown and marked, and are not counted in the average. A review of a product the reviewer got free is marked.</p>
+    <p>Nobody is paid or rewarded for writing a review.</p>
+  </div>
 </div></section>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

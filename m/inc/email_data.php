@@ -385,8 +385,9 @@ function email_order_row(string $ref): ?array
 }
 
 /* When an order reached the customer: the first 'delivered' step recorded for it (the Orders page, a stockist
-   handover), else five days after it shipped, else null (not shipped yet). $order needs its ref; shipped_at is read
-   from the order when it is not given. */
+   handover), else the moment it was first marked delivered (m_orders.delivered_at, kept by order_shipment_recorded()
+   since feat/close-gap), else five days after it shipped, else null (not shipped yet). $order needs its ref; shipped_at
+   and delivered_at are read from the order when they are not given. */
 function email_order_delivered_at(array $order): ?DateTimeImmutable
 {
     $ref = strtoupper(trim((string)($order['ref'] ?? '')));
@@ -401,7 +402,9 @@ function email_order_delivered_at(array $order): ?DateTimeImmutable
             }
         }
     }
-    if (!array_key_exists('shipped_at', $order) && $ref !== '') $order = email_order_row($ref) ?? $order;
+    if ((!array_key_exists('shipped_at', $order) || !array_key_exists('delivered_at', $order)) && $ref !== '') $order = $order + (email_order_row($ref) ?? []);
+    $delivered = email_moment((string)($order['delivered_at'] ?? ''));
+    if ($delivered) return $delivered;
     $shipped = email_moment((string)($order['shipped_at'] ?? ''));
     return $shipped ? $shipped->modify('+5 days') : null;
 }
@@ -493,6 +496,10 @@ function email_footer_notice(string $flow, string $kind, string $to, string $uns
         $inProgram = $member !== '' && function_exists('country_member_in_program') && country_member_in_program($member);
         return ($inProgram ? 'You are getting this because you are an Upward Brand Partner.' : 'You are getting this because you have an Upward account.').$link;
     }
+    /* a marketing email that can reach people who never signed up (the review request, under REVIEW_REQUEST_COUNTRIES)
+       says why it came in its own registry notice */
+    $notice = trim((string)(email_flow($flow)['notice'] ?? ''));
+    if ($notice !== '') return $notice.$link;
     return 'You are getting this because you signed up for Upward email.'.$link;
 }
 

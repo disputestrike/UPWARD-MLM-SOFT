@@ -55,6 +55,19 @@ function pricing_percent_settings(): array
     ];
 }
 
+/* Whether the owner has saved this channel's percent in Admin > Pricing (the code default alone does not count). The
+   customer Smartship percent is the one figure for Smartship: the price charged, every page and email that prints the
+   saving, and the release gate (subscription_discount_percent() in lib.php) all read it, and Smartship stays off until it
+   is saved. */
+function pricing_discount_saved(string $channel): bool
+{
+    $all = function_exists('settings_all') ? settings_all() : [];
+    foreach (pricing_percent_settings() as $key => $meta) {
+        if ($meta['channel'] === $channel) return array_key_exists($key, $all) && is_numeric($all[$key]);
+    }
+    return false;
+}
+
 function pricing_discount_percent(string $channel): float
 {
     foreach (pricing_percent_settings() as $key => $meta) {
@@ -553,6 +566,10 @@ function pricing_settings_save(mysqli $db, array $input, string $operator, strin
     $values = [];
     foreach (pricing_percent_settings() as $key => $meta) {
         $raw = trim((string)($input[$key] ?? ''));
+        /* The customer Smartship percent is the owner's own choice: while it has never been saved, a blank field is
+           accepted and nothing is saved for it (saving the page for another reason must not set it from the default).
+           Once saved, it is required like the others. */
+        if ($raw === '' && $meta['channel'] === 'customer_smartship' && !pricing_discount_saved('customer_smartship')) continue;
         if ($raw === '' || !is_numeric($raw)) return ['ok' => false, 'message' => $meta['label'].' must be a number.'];
         $value = round((float)$raw, 2);
         if ($value < 0 || $value > 50) return ['ok' => false, 'message' => $meta['label'].' must be between 0 and 50 percent.'];

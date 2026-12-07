@@ -75,7 +75,6 @@ $readyIds = array_values(array_map(static fn($p) => (int)$p['row']['product_id']
 $publishedCount = count(array_filter($products, static fn($p) => $p['published']));
 
 /* ---------- settings only the owner can supply ---------- */
-$set = static fn(string $name): bool => ops_value($name) !== '';   /* the server variable, else the value saved in Admin > Switches; "0" counts as set */
 $flag = static fn(string $name): bool => ops_flag($name);
 /* Getting paid: every row asks the same functions checkout asks when it decides which methods to offer
    (launch_payment_rows in inc/payments.php), so this page cannot show green while checkout offers nothing. */
@@ -126,8 +125,12 @@ $groups['What shoppers see, and how visits are measured'] = [
     [money_back_days() > 0 ? 'Money-back guarantee: '.money_back_days().' days' : 'Money-back guarantee: off', money_back_days() > 0, 'Top bar, product pages, the bag, checkout and the returns policy. Set the days with MONEY_BACK_DAYS (0 turns it off).'],
     [function_exists('routine_line') && routine_line() !== '' ? 'Mix & save: '.preg_replace('/^Mix & save: |\. Applied in your bag\.$/', '', routine_line()) : 'Mix & save: none', function_exists('routine_tiers') && (bool)routine_tiers(), 'Home page, shop, product pages and the bag. Edit or switch off in Admin > Offers.'],
     ['Lab reports published: '.lab_report_count(), lab_report_count() > 0, 'Add them in Admin > Lab reports. Until one is published the site makes no lab claim.'],
-    ['GA4_ID and/or META_PIXEL_ID', $set('GA4_ID') || $set('META_PIXEL_ID'), 'Visitor analytics (page views, add to bag, checkout, purchase). Starts only after a visitor accepts cookies. Email sign-ups and order sources are stored regardless.'],
 ];
+/* Google Analytics, the Meta pixel, Google Ads and TikTok: the IDs the pages print, read the way the pages read them (launch_rows_tracking in inc/launch.php) */
+foreach (launch_rows_tracking() as $__trackRow) $groups['What shoppers see, and how visits are measured'][] = $__trackRow;
+$groups['What shoppers see, and how visits are measured'][] = launch_row_google_signin();   /* optional: "Continue with Google" */
+/* the product feed's address, for Meta Commerce Manager and Google Merchant Center (launch_row_catalog_feed in inc/launch.php) */
+$groups['What shoppers see, and how visits are measured'][] = launch_row_catalog_feed();
 $approved = array_filter(countries_all(false, true), static fn($c) => (int)$c['enabled'] === 1);
 
 $csrf = csrf_token();
@@ -167,7 +170,7 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
 <div class="adm-panel"><h2 class="adm-panel-h">2. <?= esc($title) ?></h2>
   <table class="adm-table"><tbody>
   <?php foreach ($items as [$name, $ok, $why]): ?>
-    <tr><td style="width:110px"><?= $ok === 'amber' ? '<span class="apill warn">replace</span>' : ($ok === 'warn' ? '<span class="apill neu">warning</span>' : a_pill($ok ? 'ready' : 'blocked')) ?></td><td><code><?= esc($name) ?></code></td><td class="adm-muted"><?= esc($why) ?></td></tr>
+    <tr><td style="width:110px"><?= $ok === 'amber' ? '<span class="apill warn">replace</span>' : ($ok === 'warn' ? '<span class="apill neu">warning</span>' : ($ok === 'optional' ? '<span class="apill neu">optional</span>' : ($ok === 'info' ? '<span class="apill neu">info</span>' : a_pill($ok ? 'ready' : 'blocked')))) ?></td><td><code><?= esc($name) ?></code></td><td class="adm-muted"><?= esc($why) ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
 <?php endforeach; ?>

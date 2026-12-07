@@ -112,7 +112,7 @@ $challengeEnrollment = challenges_enabled() ? challenge_current_enrollment($cu['
 /* the line under the greeting names only what this customer has on this page (audit #106): no "rewards" for a retail
    customer, no Smartship where Smartship is off */
 $acctManage = ['orders', 'addresses'];
-if (subscriptions_enabled() && (!function_exists('smartship_offered') || smartship_offered() || smartship_account_has((string)($cu['user_id'] ?? '')))) $acctManage[] = 'Smartship';   /* the same rule as the Smartship card below */
+if (smartship_offered() || smartship_account_has((string)($cu['user_id'] ?? ''))) $acctManage[] = 'Smartship';   /* the same rule as the Smartship card below */
 if ($partnerProfile) $acctManage[] = 'partner earnings';
 $acctManageLine = 'Manage your '.implode(', ', array_slice($acctManage, 0, -1)).' and '.end($acctManage).'.';
 require_once __DIR__.'/inc/header.php';
@@ -168,6 +168,9 @@ require_once __DIR__.'/inc/header.php';
           <button class="btn btn-out" type="submit">Save details</button>
         </form>
       </details>
+      <?php if ((string)($cu['password'] ?? '') === ''): /* opened with "Continue with Google": no password yet, so there is none to type here */ ?>
+      <p style="color:var(--muted);font-size:.84rem;margin:.5rem 0">You sign in with Google. To sign in with a password as well, <a href="/m/forgot.php">set one by email</a>.</p>
+      <?php else: ?>
       <details class="acct-edit" style="margin:.5rem 0"><summary style="cursor:pointer;color:var(--forest);font-weight:600;font-size:.9rem">Change password</summary>
         <form method="post" action="/m/account.php" style="margin-top:.6rem">
           <input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="do" value="password">
@@ -179,6 +182,7 @@ require_once __DIR__.'/inc/header.php';
           <p style="color:var(--muted);font-size:.8rem;margin:.5rem 0 0">Your other phones and browsers are signed out when the password changes.</p>
         </form>
       </details>
+      <?php endif; ?>
       <?php if ($bdayMsg): ?><div style="margin-top:.6rem;font-size:.85rem;color:var(--forest);font-weight:600"><?= esc($bdayMsg) ?></div><?php endif; ?>
       <?php if ($dob): ?>
         <div class="acct-row"><span>Birthday</span><b><?= esc(date('M j', strtotime($dob))) ?></b></div>
@@ -208,8 +212,8 @@ require_once __DIR__.'/inc/header.php';
       <?php endif; ?>
     </div>
 
-    <?php $__ssOffered = smartship_offered();   /* shown where Smartship is offered, and to a customer who already has one (to manage or cancel it) */
-    if (subscriptions_enabled() && ($__ssOffered || smartship_account_has((string)($cu['user_id'] ?? '')))): ?><div class="acct-card">
+    <?php $__ssOffered = smartship_offered();   /* shown where Smartship is offered, and to a customer who already has one (to manage or cancel it), even with the switch off */
+    if ($__ssOffered || smartship_account_has((string)($cu['user_id'] ?? ''))): ?><div class="acct-card">
       <h3>Smartship</h3>
       <p style="color:var(--muted);font-size:.92rem;margin-bottom:.4rem">Review your approved recurring price, next date, notices, and cancellation controls<?= (smartship_display_percent() ?? 0) > 0 ? ' · current savings <b style="color:var(--forest)">'.esc(number_format(smartship_display_percent(),0)).'%</b>' : '' ?>.</p>
       <a class="btn" style="width:100%;justify-content:center;margin-top:.6rem" href="/m/subscription.php">Manage subscriptions</a>

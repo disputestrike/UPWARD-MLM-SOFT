@@ -92,7 +92,7 @@ $tokenKeys = ['t', 's', 'k', 'x', 'o', 'token', 'sig'];
 /* the one link off this site: the shipping email's button opens the carrier's own tracking page for the parcel */
 $carrierLink = function_exists('order_carrier_track_url') ? order_carrier_track_url('UPS', EMAIL_SAMPLE_TRACKING) : '';
 $before = $counts();
-$built = 0; $problems = []; $partnerOk = true; $partnerWhy = ''; $elsewhere = [];
+$built = 0; $problems = []; $partnerOk = true; $partnerWhy = ''; $bagBuilt = [];
 foreach (email_flows() as $key => $flow) {
     if (!empty($flow['retired'])) continue;
     foreach (['US', 'NG'] as $cc) {
@@ -103,11 +103,11 @@ foreach (email_flows() as $key => $flow) {
             continue;
         }
         if ($s['error'] !== '') {
-            if (in_array($key, ['abandoned_cart2', 'abandoned_cart3'], true) && $s['error'] === EMAIL_SAMPLE_ELSEWHERE) { $elsewhere[] = $where; continue; }
             $problems[] = $where.': no sample ('.$s['error'].')';
             continue;
         }
         $built++;
+        if (in_array($key, ['abandoned_cart2', 'abandoned_cart3'], true) && $s['subject'] !== '' && $s['html'] !== '') $bagBuilt[] = $where;
         $html = $s['html'];
         $subject = $s['subject'];
         if (trim($subject) === '' || mb_strlen($subject) > 78) $problems[] = $where.': subject "'.$subject.'" ('.mb_strlen($subject).' characters)';
@@ -151,7 +151,8 @@ emg_check('1: every email that is not retired builds for the US and Nigeria', $b
 emg_check('1: every email follows the house rules (subject, preheader, dashes, tags, colors, links, pictures, footnotes, unsubscribe and address, link tags, plain text, Brand Partner words)',
     !$problems, implode("\n", array_slice($problems, 0, 40)));
 emg_check('1: Brand Partner emails are built for Nigeria only', $partnerOk, $partnerWhy);
-emg_check('1: bag reminders 2 and 3 are reported as written on their owner branch (no template here)', count($elsewhere) === 4, implode(', ', $elsewhere));
+/* feat/ads-funnel's bag reminders 2 and 3 are written in the house layout since the merge: both build in both countries */
+emg_check('1: bag reminders 2 and 3 build for the US and Nigeria', count($bagBuilt) === 4, implode(', ', $bagBuilt));
 emg_check('1: building every sample writes nothing to the database', $before === $after, json_encode(array_diff_assoc($after, $before)));
 
 /* a sample shows the sample code only when no welcome code is live */
@@ -206,7 +207,7 @@ foreach (email_flows() as $key => $flow) {
     if (strpos($galleryNg, 'id="email-'.esc((string)$key).'"') === false) $missingCards[] = $key;
 }
 $ngSamples = 0;
-foreach (email_flows() as $key => $flow) if (empty($flow['retired']) && !in_array($key, ['abandoned_cart2', 'abandoned_cart3'], true)) $ngSamples++;
+foreach (email_flows() as $key => $flow) if (empty($flow['retired'])) $ngSamples++;
 emg_check('2: the Gallery tab has a card for every email that is not retired, phone and desktop', !$missingCards && substr_count($galleryNg, '<iframe ') === 2 * $ngSamples
     && preg_match('/(Warning|Fatal error|Notice|Deprecated): /', $galleryNg.$galleryUs) !== 1, implode(', ', $missingCards).' '.substr(strip_tags($galleryNg), 0, 300));
 emg_check('2: in the US gallery the Brand Partner emails say Nigeria only', strpos($galleryUs, 'Brand Partner program countries only: choose Nigeria.') !== false
@@ -221,7 +222,6 @@ $filesOk = true; $filesWhy = '';
 foreach (email_flows() as $key => $flow) {
     if (!empty($flow['retired'])) continue;
     if (strpos($index, '>'.$key.' &middot;') === false && strpos($index, '>'.$key.' ') === false) { $filesOk = false; $filesWhy = 'index misses '.$key; break; }
-    if (in_array($key, ['abandoned_cart2', 'abandoned_cart3'], true)) continue;
     $us = is_file($dir.'/'.$key.'-us.html'); $ng = is_file($dir.'/'.$key.'-ng.html');
     if (!$ng || $us === $partnerish($flow)) { $filesOk = false; $filesWhy = $key.' us='.(int)$us.' ng='.(int)$ng; break; }
 }

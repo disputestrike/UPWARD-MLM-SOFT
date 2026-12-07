@@ -14,7 +14,13 @@ $message = ''; $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$canDecide) $error = 'A named finance or admin operator is required.';
     elseif (!csrf_ok($_POST['csrf'] ?? '')) $error = 'Your session expired. Please retry.';
-    else {
+    elseif (admin_country_limited() && !admin_member_in_scope($db, (string)($_POST['action'] ?? '') === 'request'
+        ? trim((string)($_POST['member_id'] ?? ''))
+        : (string)a_scalar('SELECT participant_id FROM m_rank_overrides WHERE id='.(int)($_POST['override_id'] ?? 0), ''))) {
+        /* a Brand Partner outside this operator's countries (admin_country_scope() in inc.php), as in Admin > Point adjustments */
+        http_response_code(404);
+        $error = 'Brand Partner not found.';
+    } else {
         $action = (string)($_POST['action'] ?? '');
         if ($action === 'request') {
             $rankRaw = trim((string)($_POST['rank'] ?? ''));
@@ -30,11 +36,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $rules = comp_rules_current($db);
 $counts = rank_counts($db);
 $achievers = rank_achievers($db, 1, 100);
-$open = a_rows("SELECT o.*,p.display_name FROM m_rank_overrides o LEFT JOIN m_people p ON p.legacy_distributor_id=o.participant_id WHERE o.status='requested' ORDER BY o.id");
-$recent = a_rows("SELECT o.*,p.display_name FROM m_rank_overrides o LEFT JOIN m_people p ON p.legacy_distributor_id=o.participant_id WHERE o.status<>'requested' ORDER BY o.id DESC LIMIT 20");
+if (admin_country_limited()) $achievers = array_values(array_filter($achievers, static fn($r) => admin_member_in_scope($db, (string)$r['participant_id'])));
+/* a country-limited operator sees their countries' Brand Partners only (admin_member_scope_sql() in inc.php) */
+$open = a_rows("SELECT o.*,p.display_name FROM m_rank_overrides o LEFT JOIN m_people p ON p.legacy_distributor_id=o.participant_id WHERE o.status='requested' AND ".admin_member_scope_sql('o.participant_id')." ORDER BY o.id");
+$recent = a_rows("SELECT o.*,p.display_name FROM m_rank_overrides o LEFT JOIN m_people p ON p.legacy_distributor_id=o.participant_id WHERE o.status<>'requested' AND ".admin_member_scope_sql('o.participant_id')." ORDER BY o.id DESC LIMIT 20");
 $lookup = strtoupper(trim((string)($_GET['member'] ?? '')));
-$status = null; $activity = null;
-if ($lookup !== '') { $status = rank_status($db, $lookup); $activity = activity_status($db, $lookup); }
+$status = null; $activity = null; $lookupHidden = false;
+if ($lookup !== '' && admin_country_limited() && !admin_member_in_scope($db, $lookup)) $lookupHidden = true;
+elseif ($lookup !== '') { $status = rank_status($db, $lookup); $activity = activity_status($db, $lookup); }
 $fieldStyle = 'style="width:100%;padding:.45rem .5rem;border:1px solid var(--line);border-radius:6px;font-family:inherit"';
 
 admin_head('Ranks', 'ranks');
@@ -50,6 +59,7 @@ if ($error) echo '<div class="auth-alert" style="margin-bottom:1rem">'.esc($erro
 <div class="dcols">
  <section class="dpanel"><h3>Look up a Brand Partner</h3>
   <form method="get" class="asearch"><input name="member" value="<?= esc($lookup) ?>" placeholder="Member ID"><button class="btn btn-out">Show</button></form>
+  <?php if ($lookupHidden): ?><p class="adm-muted">Brand Partner not found.</p><?php endif; ?>
   <?php if ($status): ?>
    <p><b><?= esc($lookup) ?></b>: paid as <b><?= esc($status['paid_as_name']) ?></b>, title <b><?= esc($status['title_name']) ?></b><?= $status['override_rank'] !== null ? ' (override floor: rank '.(int)$status['override_rank'].')' : '' ?>.</p>
    <?php if ($status['next']): $nx = $status['next']; ?>

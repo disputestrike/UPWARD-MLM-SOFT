@@ -10,6 +10,7 @@ require_once __DIR__.'/inc/paystack.php';
 require_once __DIR__.'/inc/bank_transfer.php';
 require_once __DIR__.'/inc/addresses.php';
 require_once __DIR__.'/inc/person_auth.php';
+require_once __DIR__.'/inc/track_php.php';   /* track_contents(): the products InitiateCheckout and AddPaymentInfo carry */
 
 if (!checkout_enabled()) {
   http_response_code(503);
@@ -57,6 +58,10 @@ $buyerId = $businessPerson ? (string)$businessPerson['legacy_distributor_id'] : 
 $buyerPersonRef = $businessPerson ? (string)$businessPerson['person_ref'] : '';
 $addr = $cu ? address_default($cu['user_id'] ?? '', $cu['email'] ?? '') : null;
 $err = ''; $notice = '';
+/* Smartship needs an account, so it can be skipped, paused or canceled online: a guest with a Smartship line is asked to
+   sign in, create an account or buy one-time, and the order is refused below before any payment exists. */
+$smartshipGuest = $isSubOrder && !$cu && !$businessPerson;
+$smartshipConsentMessage = 'Please tick the box to agree to the Smartship terms, or buy one-time.';
 
 /* Country: prices, currency and payment methods follow the shopper's country, which the site works out from where
    they are (or, for a signed-in Brand Partner, from their profile). It is shown on this page and never chosen here
@@ -133,7 +138,8 @@ if ($post) {
     $method = !empty($_POST['reserve']) ? 'reserve' : (string)($_POST['method'] ?? '');
     $applyEarnings = !empty($_POST['apply_earnings']) && $earningsUsable;
     /* every field fits and is readable text, or the page says which one is not, before anything is ordered */
-    if (($__field = checkout_fields_error($_POST)) !== '') $err = $__field;
+    if ($smartshipGuest) $err = 'Smartship needs an account. Sign in or create one, or buy one-time instead.';
+    elseif (($__field = checkout_fields_error($_POST)) !== '') $err = $__field;
     elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) $err = 'Please enter a valid email address.';
     elseif (promotions_enabled() && (string)($_SESSION['mcode'] ?? '') !== '' && function_exists('promo_first_order_blocked') && function_exists('promo_lookup') && promo_first_order_blocked(promo_lookup((string)$_SESSION['mcode']), $email)) {
       $err = 'Code '.strtoupper((string)$_SESSION['mcode']).' is for a first order with us. It has been removed; your bag is priced without it.'; unset($_SESSION['mcode']);
@@ -151,6 +157,8 @@ if ($post) {
        with the new total and says why. */
     elseif (($__changed = checkout_total_changed($_POST['shown_total'] ?? null, $_POST['shown_shipping'] ?? null, $t, $destName, $pickup)) !== '') $err = $__changed;
     elseif ($submissionKey === '') $err = 'This page was out of date. Check your order below, then place it again.';
+    /* the unticked Smartship box must be ticked by the buyer: no payment starts without it */
+    elseif ($isSubOrder && (string)($_POST['smartship_consent'] ?? '') !== '1') $err = $smartshipConsentMessage;
     /* an unpaid hold carries at most 12 of one product: said here, with the product named, before a payment starts */
     elseif (in_array($method, ['paystack','bank_transfer'], true) && ($__limit = payment_hold_limit_message($t)) !== '') $err = $__limit;
     /* counted last, so only attempts that reach payment use up the allowance */
@@ -165,6 +173,9 @@ if ($post) {
         'fulfillment'=>$fulfillment === 'ship' ? '' : $fulfillment,
         'user_id'=>$buyerId, 'purchaser_person_ref'=>$buyerPersonRef, 'marketing'=>!empty($_POST['marketing']),
       ];
+      /* the consent record: the exact Smartship terms shown beside the button for this way of paying, kept in the
+         payment's customer snapshot and copied to the Smartship's audit trail when it starts */
+      if ($isSubOrder) $customer['smartship_consent'] = smartship_consent_record(smartship_bag_terms($t, $method));
       /* The referring Brand Partner is decided here, in the shopper's request: a Paystack webhook
          that settles the order later has no session. */
       if (function_exists('order_compensation_sponsor')) {
@@ -298,6 +309,23 @@ $totalLine = static function () use (&$totalLineShown, $shipEstimated, $shipUnma
   else $html = '<span>Total</span><b>'.esc($fmt($grand)).'</b><span class="co-total-note">'.($pickup ? 'Pickup order, no delivery charge.' : ($ship == 0 ? 'Includes free delivery.' : 'Includes '.esc($fmt($ship)).' delivery.')).'</span>';
   return '<p class="co-total-line" data-q="total-line">'.$html.'</p>';
 };
+/* The Smartship terms beside the order button, with an unticked box the buyer must tick (auto-renewal laws: the terms
+   next to the button, consent given separately). One sentence per way of paying; the one for the chosen way shows, and
+   the server keeps the sentence for the way actually used (smartship_bag_terms). Printed once. */
+$termsShown = false;
+$termsBlock = static function () use (&$termsShown, $isSubOrder, $t, $placeMethods, $methodKeys, $selectedMethod, $earningsUsable): string {
+  if ($termsShown || !$isSubOrder) return '';
+  $termsShown = true;
+  $ways = array_column($placeMethods, 'method');
+  if (in_array('paypal', $methodKeys, true)) $ways[] = 'paypal';
+  if (!$ways || $earningsUsable) $ways[] = 'bank_transfer';
+  $ways = array_values(array_unique($ways));
+  $show = in_array($selectedMethod, $ways, true) ? $selectedMethod : $ways[0];
+  $html = '<div class="co-terms" id="co-smartship-terms" style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:.6rem 0;font-size:.88rem;line-height:1.5">';
+  foreach ($ways as $way) $html .= '<p data-terms-for="'.esc($way).'" style="margin:0 0 .6rem"'.($way === $show ? '' : ' hidden').'>'.esc(smartship_bag_terms($t, $way)).'</p>';
+  $html .= '<label style="display:flex;gap:.55rem;align-items:flex-start;font-weight:600;cursor:pointer"><input type="checkbox" name="smartship_consent" value="1" required style="margin-top:.2rem;width:auto"> I agree to the Smartship terms above.</label></div>';
+  return $html;
+};
 require_once __DIR__.'/inc/header.php';
 ?>
 <div class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/cart.php">Bag</a> / Checkout</div><h1>Checkout</h1></div></div>
@@ -353,6 +381,18 @@ require_once __DIR__.'/inc/header.php';
       </div>
       <div class="co-block co-pay">
         <h3>Payment</h3>
+        <?php if ($smartshipGuest): /* no pay controls for a guest Smartship: an account first, or one-time */ ?>
+          <div class="co-smartship-guest" style="border:1px solid var(--line);border-radius:12px;padding:14px 16px">
+            <h4 style="margin:0 0 .3rem">Smartship needs an account</h4>
+            <p style="margin:0 0 .8rem;color:var(--muted)">So you can skip, pause or cancel online any time.</p>
+            <div class="mk-acts" style="display:flex;gap:.6rem;flex-wrap:wrap">
+              <a class="btn btn-teal" href="/m/login.php?next=/m/checkout.php">Sign in</a>
+              <a class="btn btn-out" href="/m/register.php?next=/m/checkout.php">Create account</a>
+              <?php if (!function_exists('google_signin_button')) require_once __DIR__.'/inc/google_signin.php'; echo google_signin_button('/m/checkout.php', 'login', false); /* only with GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET set */ ?>
+              <a class="btn btn-out" href="/m/add.php?subset=all&amp;sub=0&amp;t=<?= esc(csrf_token()) ?>">Buy one-time instead</a>
+            </div>
+          </div>
+        <?php else: ?>
         <?php if ($earningsUsable): ?>
           <div style="border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:1rem">
             <label style="display:flex;gap:.6rem;align-items:flex-start;cursor:pointer">
@@ -371,15 +411,18 @@ require_once __DIR__.'/inc/header.php';
             </label>
           <?php endforeach; ?>
           </div>
+          <?= $termsBlock() ?>
           <?= $totalLine() ?>
           <button class="btn btn-teal co-submit" type="submit" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem;margin-top:.4rem"><span data-q="place-label">Place order<?= $buttonAmount ?></span></button>
         <?php elseif ($earningsUsable && !empty($earningsQuote['covers_total'])): ?>
+          <?= $termsBlock() ?>
           <?= $totalLine() ?>
           <button class="btn btn-teal co-submit" type="submit" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem"><span data-q="earnings-label">Pay<?= $totalFirm ? ' '.esc($fmt($grand)) : '' ?> from my earnings</span></button>
         <?php endif; ?>
         <?php if (in_array('paypal', $methodKeys, true)): ?>
+          <?= $termsBlock() ?>
           <?= $totalLine() ?>
-          <p class="co-paynote" style="margin-top:1rem"><?= $placeMethods ? 'Or pay' : 'Pay' ?> securely with <b>PayPal</b> or any major card &mdash; no account required.<?= $earningsUsable ? ' PayPal cannot be combined with your earnings balance.' : '' ?></p>
+          <p class="co-paynote" style="margin-top:1rem"><?php if ($isSubOrder): /* a guest card cannot be saved for renewals: a Smartship bag pays with a PayPal account */ ?>Pay with your PayPal account. Smartship renews through the same PayPal account.<?php else: ?><?= $placeMethods ? 'Or pay' : 'Pay' ?> securely with <b>PayPal</b> or any major card. No PayPal account needed.<?php endif; ?><?= $earningsUsable ? ' PayPal cannot be combined with your earnings balance.' : '' ?></p>
           <div id="paypal-buttons"></div>
           <div id="pp-err" class="auth-alert" style="display:none;margin-top:.7rem" role="alert"></div>
           <noscript><div class="auth-alert" style="margin-top:.7rem">PayPal needs JavaScript. Turn it on in your browser, then reload this page to pay.</div></noscript>
@@ -387,10 +430,12 @@ require_once __DIR__.'/inc/header.php';
         <?php if (!in_array('bank_transfer', $methodKeys, true)): ?>
           <?php if (!$methods): ?>
             <p class="co-paynote">&#128274; Online payment is opening shortly. Reserve your order now at this price &mdash; <b>you won&rsquo;t be charged yet</b>. We&rsquo;ll email you a secure link to complete payment, then it ships.</p>
+            <?= $termsBlock() ?>
             <?= $totalLine() ?>
             <button class="btn btn-teal co-submit" type="submit" name="reserve" value="1" style="width:100%;justify-content:center;font-size:1rem;padding:1.05rem"><span data-q="reserve-label">Reserve my order<?= $buttonAmount ?></span></button>
           <?php endif; ?>
         <?php endif; ?>
+        <?php endif; /* $smartshipGuest */ ?>
         <p class="auth-fine">By placing your order you agree to our <a href="/m/legal.php?doc=terms">Terms</a>, <a href="/m/legal.php?doc=shipping">Shipping policy</a> and <a href="/m/legal.php?doc=returns">Returns &amp; guarantee</a>.<?php if (array_intersect($methodKeys, ['paypal', 'paystack'])): /* only where a card or PayPal can be used: not on a reserved or bank-transfer order (go-live audit #136) */ ?> If you pay by card or PayPal, your statement will show <b><?= esc(company_setting('statement')) ?></b>.<?php endif; ?> These statements have not been evaluated by the FDA.</p>
       </div>
     </div>
@@ -438,6 +483,24 @@ require_once __DIR__.'/inc/header.php';
   window.upwCheckoutRequote=requote;
   ['state','zip','city'].forEach(function(n){var e=f.elements[n];if(e&&e.addEventListener)e.addEventListener('change',requote);});
   each(f.querySelectorAll('input[name=fulfillment]'),function(e){e.addEventListener('change',requote);});
+  /* the Smartship terms follow the way of paying chosen (a card renews on that card, a bank transfer by bank transfer) */
+  each(f.querySelectorAll('input[name=method]'),function(e){e.addEventListener('change',function(){if(!e.checked)return;var ps=f.querySelectorAll('[data-terms-for]'),hit=false;each(ps,function(p){if(p.getAttribute('data-terms-for')===e.value)hit=true;});if(hit)each(ps,function(p){p.hidden=p.getAttribute('data-terms-for')!==e.value;});});});
+
+  /* Abandoned checkout: once the email is filled in and "Email me offers" is ticked, the bag is saved for that address
+     (m/save-bag.php), so a reminder can bring the shopper back if they leave. Nothing is sent without the tick; unticking
+     it takes back what was saved. */
+  (function(){
+    var em=f.elements.email,mk=f.elements.marketing,tk=f.elements.csrf,last='';
+    if(!em||!mk||!tk||!window.fetch||!window.FormData)return;
+    function post(email,on){var fd=new FormData();fd.append('csrf',tk.value);fd.append('email',email);fd.append('marketing_consent',on?'1':'0');
+      fetch('/m/save-bag.php',{method:'POST',body:fd,credentials:'same-origin',keepalive:true}).catch(function(){});}
+    function saveBag(){var v=String(em.value||'').trim().toLowerCase();
+      if(!mk.checked){if(last){post(last,false);last='';}return;}
+      if(!v||v===last||(em.checkValidity&&!em.checkValidity()))return;
+      last=v;post(v,true);}
+    em.addEventListener('blur',saveBag);em.addEventListener('change',saveBag);mk.addEventListener('change',saveBag);
+    if(mk.checked&&em.value)saveBag();
+  })();
 
   /* One order per click: the first submit shows "Placing your order" and later clicks do nothing. The buttons are
      disabled a moment later, not at once, so the clicked button's own value still goes with the form. */
@@ -455,7 +518,7 @@ require_once __DIR__.'/inc/header.php';
 })();
 </script>
 <?php if (in_array('paypal', $methodKeys, true)): ?>
-<script src="https://www.paypal.com/sdk/js?client-id=<?= esc(paypal_client_id()) ?>&currency=<?= esc(paypal_currency()) ?>"></script>
+<script src="https://www.paypal.com/sdk/js?client-id=<?= esc(paypal_client_id()) ?>&currency=<?= esc(paypal_currency()) ?><?= $isSubOrder ? '&disable-funding=card,paylater' : '' /* Smartship: only a PayPal account can be saved for the renewals */ ?>"></script>
 <script>
 (function(){
   var form=document.getElementById('checkout-form'),box=document.getElementById('pp-err'),told=false,stage='';
@@ -471,7 +534,8 @@ require_once __DIR__.'/inc/header.php';
     onClick:function(data,actions){
       say('');stage='';
       var bad=form.querySelector('input:invalid,select:invalid,textarea:invalid');
-      if(bad){say('Fill in your '+fieldName(bad)+' before you pay.');if(form.reportValidity)form.reportValidity();try{bad.focus();}catch(e){}return actions.reject();}
+      if(bad){say(bad.name==='smartship_consent'?<?= json_encode($smartshipConsentMessage) ?>:'Fill in your '+fieldName(bad)+' before you pay.');if(form.reportValidity)form.reportValidity();try{bad.focus();}catch(e){}return actions.reject();}
+      if(window.upwAddPaymentInfo)window.upwAddPaymentInfo('paypal');
       return actions.resolve();
     },
     createOrder:function(){
@@ -521,5 +585,19 @@ require_once __DIR__.'/inc/header.php';
 })();
 </script>
 <?php endif; ?>
-<script>try{ if(window.upwEvent) upwEvent('BeginCheckout',{value:<?= json_encode((float)$grand) ?>,currency:<?= json_encode((string)($t['currency'] ?? '')) ?>,num_items:<?= (int)array_sum(array_column($items, 'qty')) ?>}); }catch(e){}</script>
+<?php
+/* InitiateCheckout (Meta) / begin_checkout (Google) when the page opens, not again when a placed order comes back with a
+   message. AddPaymentInfo once, when the shopper picks how to pay: a payment choice, the PayPal button, or placing the
+   order with the method already chosen. Both carry the bag's products. */
+$checkoutTrack = ['value' => round((float)$grand, 2), 'currency' => (string)$currency]
+  + track_contents(array_map(static function ($it) { return ['product_id' => (int)$it['product_id'], 'qty' => (int)$it['qty'], 'price' => (float)$it['price'], 'name' => (string)$it['name']]; }, $items));
+?>
+<script>(function(){try{
+  var base=<?= json_encode($checkoutTrack, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,picked=false;
+  <?php if (!$isPost): ?>if(window.upwEvent)upwEvent('InitiateCheckout',base);<?php endif; ?>
+  window.upwAddPaymentInfo=function(method){if(picked||!method||!window.upwEvent)return;picked=true;var p={},k;for(k in base)if(Object.prototype.hasOwnProperty.call(base,k))p[k]=base[k];p.payment_type=String(method);upwEvent('AddPaymentInfo',p);};
+  var f=document.getElementById('checkout-form');if(!f)return;
+  f.addEventListener('change',function(e){var t=e.target;if(t&&t.name==='method'&&t.checked)window.upwAddPaymentInfo(t.value);});
+  f.addEventListener('submit',function(){var c=f.querySelector('input[name=method]:checked'),en=f.querySelector('input[name=apply_earnings]:checked');if(c)window.upwAddPaymentInfo(c.value);else if(en)window.upwAddPaymentInfo('earnings');});
+}catch(e){}})();</script>
 <?php require_once __DIR__.'/inc/footer.php'; ?>

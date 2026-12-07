@@ -400,7 +400,10 @@ foreach ($rendered as $label => $html) {
 }
 emf_check('21: no dash, no FREE, no old colors or serif, no unreplaced {, a capital after the greeting, and a clean text part that starts with the heading', !$problems && $greeted >= 15, implode('; ', $problems).' greeted='.$greeted);
 $delivered21 = array_values(array_filter($queueRows($e21), static fn($r) => $r['flow'] === 'account_order_delivered'))[0]['html'] ?? '';
-emf_check('21: the delivered email carries the label directions and no review ask', $delivered21 !== '' && strpos($delivered21, 'as printed on its label') !== false && stripos($delivered21, 'review') === false);
+/* main (PR 65, reviews_ready) links the signed review form from the delivered email; the merge keeps that live link, so
+   the delivered email carries the label directions and exactly one review ask: the signed form, never the product page */
+emf_check('21: the delivered email carries the label directions and one signed review link, never the product page', $delivered21 !== '' && strpos($delivered21, 'as printed on its label') !== false
+    && substr_count($delivered21, '/m/review.php?id=905201&amp;o=UP-EMF0001A&amp;t=') === 1 && strpos($delivered21, '/m/product.php') === false);
 $confirmed21 = array_values(array_filter($queueRows($e21), static fn($r) => $r['flow'] === 'order_confirmation'))[0]['html'] ?? '';
 emf_check('21: the order confirmation shows Free shipping, the discount with its code and a receipt link', strpos($confirmed21, '>Free<') !== false && strpos($confirmed21, 'Discount (EMFCODE)') !== false && strpos($confirmed21, '/m/receipt.php?o=UP-EMF0001A') !== false);
 

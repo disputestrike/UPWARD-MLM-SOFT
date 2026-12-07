@@ -95,9 +95,8 @@ function tax_rate_for($state){
    on the shopper's channel (retail, or the member price for a signed-in Brand Partner).
    Each line also carries the frozen pricing context (currency, country, both rates,
    channel) so the order keeps it however the cart reaches order_insert().
-   Smartship lines are priced on the Smartship channel from the admin Pricing page; the
-   SUBSCRIPTION_DISCOUNT_PERCENT environment value (subscription_discount_rate()) stays only
-   the release gate inside subscriptions_enabled().
+   Smartship lines are priced on the Smartship channel from the admin Pricing page, the same
+   saved percent the release gate inside subscriptions_enabled() reads.
    $state = destination state (2-letter) when known; '' computes without US sales tax. */
 function cart_compute($state='',$zip='',$city=''){
   @include_once __DIR__.'/offers.php';
@@ -489,6 +488,8 @@ function order_insert($l, $o, $ref){
     $uco=(string)($a['content']??''); $ut=(string)($a['term']??''); $rf=(string)($a['referrer']??''); $ld=(string)($a['landing']??'');
     $ua=mysqli_prepare($l,"update m_orders set utm_source=?,utm_medium=?,utm_campaign=?,utm_content=?,utm_term=?,referrer=?,landing=? where id=?");
     if($ua){ mysqli_stmt_bind_param($ua,'sssssssi',$us,$um,$uc,$uco,$ut,$rf,$ld,$oid); @mysqli_stmt_execute($ua); }
+    /* and the ad click ids of that first touch (fbclid, gclid, gbraid, wbraid, ttclid, msclkid), in their own columns */
+    if (function_exists('attribution_save_click_ids')) attribution_save_click_ids($l, 'm_orders', 'id', (int)$oid, $a);
   }
   /* Smartship lines start a Smartship only once the order is paid (smartship_start_from_order). */
 

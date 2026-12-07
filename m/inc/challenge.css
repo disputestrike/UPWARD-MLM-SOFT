@@ -50,3 +50,4 @@
    headline and its closing "Ready to make the tracker yours?" were brown on near-black (1.1:1) at every width.
    Every font size in this file is at least .75rem (12 px); the preview's labels were 8.8 to 11.8 px. */
 .ch-hero h1:not(#_),.ch-preview-hero h1:not(#_),.ch-access-copy h1:not(#_),.ch-preview-cta h2:not(#_){color:#fff}
+.ch-comment small{font-size:.75rem}

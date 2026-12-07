@@ -6,7 +6,8 @@ thumbnail gets a 160 or 320 px file instead of the 800-1375 px original, and old
 original JPEG. Nothing here is ever enlarged: every output is as wide as its source (or its crop of the source) or
 narrower, and the build stops if a size would need more pixels than the source has.
 
-    python -I tools/build_image_ladders.py site     the product photos, packs, facts, flyers and ingredient photos
+    python -I tools/build_image_ladders.py site     the product photos, packs, facts, flyers and ingredient photos, and
+                                                    the band of the line photo for the 15%-off box
     python -I tools/build_image_ladders.py hero     the home hero and Christmas Trio phone pictures, re-rendered
                                                     larger (SCALE) under the same names, and the Trio crops for its
                                                     product page (needs the compose scripts' numpy/scipy stack)
@@ -21,6 +22,7 @@ bytes. Kinds of copy, per source:
   thumb  a square 160 and 320 px thumbnail (160 and 240 for ingredient icons) of what matters in the picture: the bottle, the bottle and box, the top of
          the Supplement Facts panel, the top of the flyer, the middle of an ingredient photo, the three Trio bottles
   square the Christmas Trio scene cropped square around the three bottles (its product page's main picture)
+  band   the line photo cropped to a short band round its six bottles (the top of the 15%-off box)
 """
 import hashlib, io, json, os, subprocess, sys, tempfile
 
@@ -180,6 +182,19 @@ def build_ingredients(manifest):
     print('ingredients', n)
 
 
+def build_scenes(manifest):
+    """The line photo (hero-group.webp: the six bottles on the table, on the right of a wide picture) as a short band round
+    the bottles, 2.4:1: the top of the 15%-off box (m/inc/footer.php). Only this crop has copies; the home page prints the
+    whole picture itself."""
+    src = os.path.join(ASSETS, 'products', 'hero-group.webp')
+    img = Image.open(src).convert('RGB')
+    band = img.crop((1020, 560, 2400, 1135))   # the bottles stand from x 1075 to 2340, y 620 to 1085
+    base = os.path.join(OUT, 'products', 'hero-group-band')
+    manifest[rel(src)] = {'w': img.width, 'h': img.height, 'md5': md5_file(src),
+                          'v': {'band': ladder(band, base, [480, 720, 1080], 80, jpg=True, jpg_q=80)}}
+    print('hero-group band', band.size)
+
+
 def run(cmd, env=None):
     e = dict(os.environ); e.update(env or {})
     r = subprocess.run(cmd, env=e, cwd=ROOT)
@@ -273,7 +288,7 @@ def main():
     if what not in ('site', 'hero', 'all'): raise SystemExit(__doc__)
     manifest = load()
     if what in ('site', 'all'):
-        build_bottles(manifest); build_packs_facts_info(manifest); build_ingredients(manifest)
+        build_bottles(manifest); build_packs_facts_info(manifest); build_ingredients(manifest); build_scenes(manifest)
     if what in ('hero', 'all'):
         build_hero(manifest)
     write(manifest)

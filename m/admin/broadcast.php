@@ -16,18 +16,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   elseif ($f['subject'] === '' || $f['body'] === '') { $msg = 'Add a subject and a message.'; $msgClass = 'bad'; }
   else {
     $which = isset($audiences[$f['audience']]) ? $f['audience'] : 'customers';
-    $bodyHtml = (strpos($f['body'], '<') !== false)
-      ? $f['body']                                                   // admin pasted HTML
-      : '<p style="margin:0 0 14px">'.nl2br(esc($f['body'])).'</p>'; // plain text -> paragraphs
+    $bodyHtml = broadcast_body_html($f['body']);   // pasted HTML as it is, plain text as paragraphs
     if (!empty($_POST['send_test'])) {
       $te = strtolower($f['test_email']);
       if (!filter_var($te, FILTER_VALIDATE_EMAIL)) { $msg = 'Enter a valid test email.'; $msgClass = 'bad'; }
       else {
-        $html = email_layout($f['subject'], $bodyHtml, null);
-        $queued = mail_enqueue($te, 'Test', 'broadcast', '[TEST] '.$f['subject'], $html, 'bctest:'.$te.':'.substr(hash('sha256', $f['subject'].$f['body']), 0, 12));
-        $msg = $queued
-          ? 'Test email queued. It sends when the independently enabled email worker runs.'
-          : 'Test not queued. The address must have active marketing consent and all email gates must be approved.';
+        $html = broadcast_html($f['subject'], $bodyHtml);
+        /* a test reaches any typed address at once, with no consent needed (mail_send_test()) */
+        [$queued, $testMessage] = mail_send_test($te, 'broadcast', $f['subject'], $html, (string)(admin_operator_id() ?: 'admin'));
+        $msg = esc($testMessage);
         if (!$queued) $msgClass = 'bad';
       }
     } else {
@@ -43,6 +40,7 @@ admin_head('Broadcast', 'broadcast');
 admin_pagehead('Email broadcast', 'Compose a one-off blast. Sends through the email queue — opt-outs are always skipped.');
 if ($msg) echo '<div class="auth-alert '.($msgClass==='ok'?'adm-ok':'').'">'.$msg.'</div>';
 ?>
+<p class="adm-muted" style="margin:0 0 14px">For scheduled or seasonal emails, use <a href="/m/admin/campaigns.php">Campaigns</a>.</p>
 <div class="adm-panel adm-form">
   <form method="post" action="/m/admin/broadcast.php">
     <input type="hidden" name="csrf" value="<?= esc($csrf) ?>">

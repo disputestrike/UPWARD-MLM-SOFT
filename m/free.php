@@ -33,17 +33,17 @@ require_once __DIR__.'/inc/header.php';
 ?>
 <section class="squeeze"><div class="wrap"><div class="squeeze-grid">
   <div class="squeeze-copy">
-    <div class="eyebrow">Free guide &middot; no cost, no spam</div>
+    <div class="eyebrow">Free guide</div>
     <h1>The Honest Supplement Guide</h1>
-    <p class="lead" style="margin:1rem 0 1.6rem;color:var(--muted)">What actually works, what is marketing, and how to build a routine around <em>your</em> goals &mdash; from the team that only recommends what you need.</p>
+    <p class="lead" style="margin:1rem 0 1.6rem;color:var(--muted)">How to read a supplement label, what goes into our formulas, and how to match a formula to your goal. Free, straight to your inbox.</p>
     <ul class="squeeze-list">
-      <li><span class="ck">&#10003;</span> The 5 ingredients with real clinical backing (and the doses that matter)</li>
-      <li><span class="ck">&#10003;</span> How to read a Supplement Facts label</li>
-      <li><span class="ck">&#10003;</span> A simple framework to match supplements to your goal</li>
+      <li><span class="ck">&#10003;</span> How to read a Supplement Facts label in about a minute</li>
+      <li><span class="ck">&#10003;</span> Every ingredient in our formulas, named, and why it is there</li>
+      <li><span class="ck">&#10003;</span> A seven-question quiz that matches a formula to your goal</li>
     </ul>
     <?php if ($done): ?>
       <div class="squeeze-ok">
-        <b>Check your inbox &mdash; it is on the way.</b>
+        <b>Check your inbox. The guide is on its way.</b>
         <p style="margin:.4rem 0 0">We recorded your email preference. You can unsubscribe at any time.</p>
         <a class="btn" style="margin-top:1rem" href="/m/shop.php">Start shopping</a>
       </div>

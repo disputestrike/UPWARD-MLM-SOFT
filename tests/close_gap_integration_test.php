@@ -325,7 +325,9 @@ $startedId = (int)gap_scalar($db, 'SELECT COALESCE(MAX(id),0) FROM m_subscriptio
 $createdAudit = json_decode((string)gap_scalar($db, "SELECT after_json FROM m_smartship_audit WHERE action='created' AND subscription_id={$startedId} ORDER BY id DESC LIMIT 1"), true) ?: [];
 gap_check('(k) once Paystack confirms the charge the Smartship starts, and its audit trail holds the same consent', !empty($settled['ok']) && $startedId > 0 && ($createdAudit['smartship_consent']['sha256'] ?? '') === ($consent['sha256'] ?? 'none') && ($createdAudit['smartship_consent']['text'] ?? '') === ($consent['text'] ?? 'none'), json_encode($settled).' sub '.$startedId);
 $startedMail = (string)gap_scalar($db, "SELECT html FROM m_email_queue WHERE flow='account_smartship_started' AND to_email=".gap_q($db, $users['owner']['email']).' ORDER BY id DESC LIMIT 1');
-gap_check('(k) the confirmation email repeats the terms agreed to and says how to cancel', str_contains($startedMail, esc((string)($consent['text'] ?? 'none'))) && str_contains($startedMail, 'Cancel any time from your <a href="') && str_contains($startedMail, '/m/subscription.php">Smartship page</a>.'), substr(strip_tags($startedMail), 0, 300));
+/* the copy is docs/email-after-merge.md (Started); the link to the Smartship page carries the email's click tags */
+gap_check('(k) the confirmation email repeats the terms agreed to and says how to cancel', str_contains($startedMail, esc((string)($consent['text'] ?? 'none'))) && str_contains($startedMail, 'Pause, skip or cancel online any time from your <a href="')
+    && preg_match('~/m/subscription\.php(\?[^"]*)?" style="[^"]*">Smartship page</a>\.~', $startedMail) === 1, substr(strip_tags($startedMail), 0, 300));
 
 /* ---- (l) one link switches a line between Smartship and one-time ---- */
 $bag = [];
@@ -589,7 +591,7 @@ $declined = smartship_run_one($db, $ppSid, $declineAt.' 08:00:00');
 $declinedIntent = $db->query('SELECT status,failure_code FROM m_payment_intents WHERE customer_snapshot LIKE '.gap_q($db, '%'.$users['ppus']['email'].'%').' ORDER BY id DESC LIMIT 1')->fetch_assoc() ?: [];
 $retryMail = (string)gap_scalar($db, "SELECT html FROM m_email_queue WHERE flow='account_smartship_retry' AND to_email=".gap_q($db, $users['ppus']['email']).' ORDER BY id DESC LIMIT 1');
 gap_check('(c) a refused renewal (422) fails the payment, schedules the retry and tells the buyer it was their PayPal account, not a card', ($declined['code'] ?? '') === 'retry_scheduled' && ($declined['error'] ?? '') === 'paypal_declined' && count($ppPosts('/v2/checkout/orders')) === 1
-    && ($declinedIntent['status'] ?? '') === 'failed' && ($declinedIntent['failure_code'] ?? '') === 'paypal_declined' && str_contains($retryMail, 'We tried to charge your PayPal account for your next Smartship order and it did not go through. Nothing was charged.')
+    && ($declinedIntent['status'] ?? '') === 'failed' && ($declinedIntent['failure_code'] ?? '') === 'paypal_declined' && preg_match('~We tried to charge \S+ to your PayPal account for your Smartship on [A-Z][a-z]{2} \d{1,2}, \d{4} and the payment did not go through\. Nothing was charged\.~', $retryMail) === 1
     && str_contains($retryMail, 'Check the payment method in your PayPal account.') && !str_contains($retryMail, 'charge your card'), json_encode($declined).' '.json_encode($declinedIntent));
 
 /* ---- (d) no answer in time: never charged twice ---- */

@@ -19,6 +19,7 @@ $docker = contents($root, 'Dockerfile');
 $lib = contents($root, 'm/inc/lib.php');
 $auth = contents($root, 'm/inc/auth.php');
 $mailer = contents($root, 'm/inc/mailer.php');
+$journeys = contents($root, 'm/inc/journeys.php');
 $events = contents($root, 'm/inc/events.js');
 $tracking = contents($root, 'm/inc/track_php.php');
 $admin = contents($root, 'm/admin/inc.php');
@@ -163,7 +164,7 @@ invariant('marketing programs require an explicit versioned allowlist', strpos($
 invariant('Resend delivery carries a durable provider idempotency key', strpos($mailer, 'Idempotency-Key:') !== false && strpos($migration004, 'message_ref') !== false);
 invariant('Resend webhook verifies Svix, rejects replay, and stores no raw payload', strpos($resendWebhook, 'resend_webhook_signature_valid') !== false && strpos($migration004, 'uq_email_provider_svix') !== false && strpos($migration004, 'payload_sha256') !== false);
 invariant('public unsubscribe uses signed POST confirmation', strpos($unsubscribe, "REQUEST_METHOD'] === 'POST'") !== false && strpos($unsubscribe, 'hash_equals(unsub_token') !== false);
-invariant('lifecycle win-back is purchase-based, never login-inactivity based', strpos($mailer, "last_paid_at BETWEEN") !== false && strpos($mailer, 'current_login_date') === false);
+invariant('lifecycle win-back is purchase-based, never login-inactivity based', strpos($journeys, "last_paid_at BETWEEN") !== false && strpos($mailer.$journeys, 'current_login_date') === false);
 invariant('partner eligibility requires current terms, disclosure, and written approval', strpos($partners, "status='approved'") !== false && strpos($partners, 'terms_accepted_at IS NOT NULL') !== false && strpos($partners, 'disclosure_accepted_at IS NOT NULL') !== false);
 invariant('partner discounts are separately promotion-gated and have no default', strpos($partners, '!promotions_enabled()') !== false && strpos($partners, "getenv('AMBASSADOR_WELCOME') ?: ''") !== false);
 invariant('launch waitlist is deployed through a versioned migration', strpos($migration003, 'm_launch_waitlist') !== false && strpos($migration003, 'm_marketing_consent_events') !== false);

@@ -809,7 +809,6 @@ function stockist_handover_send_code(array $order, array $stockist, string $code
 {
     $channels = [];
     $orderRef = (string)$order['ref'];
-    $place = trim((string)$stockist['name'].', '.(string)$stockist['city'], ', ');
     $phone = trim((string)$order['phone']);
     if ($phone !== '' && function_exists('sms_send')) {
         $text = 'Upward: your pickup code for order '.$orderRef.' is '.$code.'. Give it to '.$stockist['name']
@@ -825,18 +824,33 @@ function stockist_handover_send_code(array $order, array $stockist, string $code
     $email = trim((string)$order['email']);
     if ($email !== '') {
         require_once __DIR__.'/mailer.php';
-        $body = '<p>Your order <b>'.esc($orderRef).'</b> is waiting for you at '.esc($place).'.</p>'
-            .'<p>When you collect it, give the stockist this code:</p>'
-            .'<p style="font-size:28px;letter-spacing:6px;font-weight:bold;margin:8px 0 16px">'.esc($code).'</p>'
-            .'<p>Give the code only once you have your order in hand. It works once and expires in '.(int)$minutes.' minutes. '
-            .'If you are not collecting an order, ignore this email.</p>';
-        $html = email_layout('Your pickup code', $body);
+        [$subject, $html] = stockist_handover_email($order, $stockist, $code, $minutes);
         $dedupe = 'stockist-handover:'.$orderRef.':'.bin2hex(random_bytes(8));
-        if (mail_enqueue($email, (string)$order['name'], 'account_handover_code', 'Your Upward pickup code for order '.$orderRef, $html, $dedupe)) {
+        if (mail_enqueue($email, (string)$order['name'], 'account_handover_code', $subject, $html, $dedupe)) {
             $channels[] = 'email';
         }
     }
     return $channels;
+}
+
+/* Returns the pickup code email subject and HTML from order and stockist details. */
+function stockist_handover_email(array $order, array $stockist, string $code, int $minutes): array
+{
+    $orderRef = (string)$order['ref'];
+    $place = trim((string)$stockist['name'].', '.(string)$stockist['city'], ', ');
+    $html = email_render([
+        'heading' => 'Your pickup code',
+        'preheader' => 'Show this code when you collect your order.',
+        'greeting' => email_first_name((string)$order['name']),
+        'blocks' => [
+            eui_p('Your order <b>'.esc($orderRef).'</b> is waiting for you at '.esc($place).'. Show this code when you collect order '.esc($orderRef).'.'),
+            eui_code($code, 'Pickup code for order '.$orderRef),
+            eui_p('Give the code to the stockist only once you have your order in hand. It works once and expires in '.(int)$minutes.' minutes. If you are not collecting an order, ignore this email.'),
+            eui_p('Only share this code with the person collecting the order.'),
+        ],
+        'signoff' => true,
+    ]);
+    return ['Your Upward pickup code for order '.$orderRef, $html];
 }
 
 /* The buyer gives the stockist the code; a correct code hands the order over in one transaction:

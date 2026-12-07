@@ -11,6 +11,11 @@
  * - Provider idempotency and webhook replay protection are durable in MySQL.
  */
 require_once __DIR__.'/lib.php';
+require_once __DIR__.'/email_flows.php';
+require_once __DIR__.'/email_data.php';
+require_once __DIR__.'/email_ui.php';
+require_once __DIR__.'/journeys.php';
+require_once __DIR__.'/email_tpl_leads.php';
 
 function app_url(){
   return canonical_base_url();
@@ -92,10 +97,34 @@ function mail_marketing_allowed($email, $flow, $programKey, $programVersion){
   /* A restock notice is one email the shopper asked for on the sold-out product's page (m/notify-me.php). The request
      is the permission for that one message; it carries an unsubscribe link and never goes to a suppressed address. */
   if ((string)$flow === 'back_in_stock') return !is_suppressed(email_normalize($email));
+  /* Any other email the person asked for (kind 'requested' in m/inc/email_flows.php) follows the same rule, plus its own
+     gate, and the owner switch only when the registry asks for it. */
+  if (email_flow_kind((string)$flow) === 'requested') {
+    $entry = email_flow((string)$flow) ?? [];
+    foreach ((array)($entry['flags'] ?? []) as $flag) if (!ops_flag((string)$flag)) return false;
+    if (is_suppressed(email_normalize($email)) || !email_flow_gate_ok((string)$email, (string)$flow)) return false;
+    return empty($entry['needs_approval']) || marketing_program_approved($programKey, $programVersion);
+  }
+  /* Any other company message to its own Brand Partners (kind 'partner' in m/inc/email_flows.php: onboarding, the
+     partner birthday note) follows the partner_notice rule: no opt-in, an unsubscribe link, never to an address that
+     unsubscribed, and only while its switches (PARTNER_EMAIL_ENABLED) are on; plus its own gate and owner switch. */
+  if (email_flow_kind((string)$flow) === 'partner') {
+    $entry = email_flow((string)$flow) ?? [];
+    foreach ((array)($entry['flags'] ?? []) as $flag) if (!ops_flag((string)$flag)) return false;
+    if (is_suppressed(email_normalize($email)) || !email_flow_gate_ok((string)$email, (string)$flow)) return false;
+    return empty($entry['needs_approval']) || marketing_program_approved($programKey, $programVersion);
+  }
+  /* A subscriber who let the list check run out (sunset_status 'sunset', m/inc/journeys.php) gets no more marketing email
+     until they open or click one, or sign up again. The question itself and a reminder about a bag they just left still go. */
+  $sunsetExempt = (string)$flow === 'sunset_ask' || strncmp((string)$flow, 'abandoned_cart', 14) === 0;
   /* A review request (one per order, one reminder) goes to buyers who opted in, and also, in the countries the owner
      lists in REVIEW_REQUEST_COUNTRIES, to buyers who simply did not tick the checkout box (review_request_open()). */
-  if ((string)$flow === 'review_request') return marketing_program_approved($programKey, $programVersion) && (consent_ok($email) || review_request_open($email));
-  return consent_ok($email) && marketing_program_approved($programKey, $programVersion);
+  if ((string)$flow === 'review_request') {
+    if (!marketing_program_approved($programKey, $programVersion) || !email_flow_gate_ok((string)$email, (string)$flow)) return false;
+    return (consent_ok($email) && !email_contact_sunset((string)$email)) || review_request_open($email);
+  }
+  return consent_ok($email) && marketing_program_approved($programKey, $programVersion) && email_flow_gate_ok((string)$email, (string)$flow)
+    && ($sunsetExempt || !email_contact_sunset((string)$email));
 }
 
 function mail_program_identifier($programKey, $programVersion){
@@ -245,6 +274,25 @@ function consent_record($email, $granted, $source=''){
   if (!$l || $email === '' || $secret === '') return false;
   $source = substr(preg_replace('/[^a-zA-Z0-9_.:-]/', '_', (string)$source), 0, 80);
   if ($source === '') $source = 'unspecified';
+  /* An unticked "email me offers" box at checkout or sign-up is not a request to unsubscribe: an existing subscriber stays
+     subscribed, and an unticked checkout box records nothing. Only the unsubscribe page, the account preference and
+     admin actions unsubscribe. (Checkout, PayPal and Paystack all pass 'checkout'; the sign-up page passes 'register'.)
+     An unticked sign-up box from anyone who has not said yes is still main's "no" for review requests: it records the
+     withdrawal from 'register' that review_request_open() never sets aside, with no suppression, so it unsubscribes nobody.
+     The one consent an unticked checkout box takes back is the one m/save-bag.php recorded earlier in this same visit
+     for an address that had none ($_SESSION['m_bag_saved'] granted): unticking the box on the page takes it back as
+     'checkout_untick', and an order placed with the box unticked does the same, so the shopper's last answer counts even
+     when that untick never reached save-bag.php. An order placed with the box ticked makes that consent the shopper's
+     own: no later unticked box in the visit takes it back. */
+  $checkoutBox = in_array(strtolower($source), ['checkout', 'paypal', 'paystack'], true);
+  $bagSaved = $checkoutBox && is_array($_SESSION['m_bag_saved'] ?? null) ? $_SESSION['m_bag_saved'] : [];
+  if ($bagSaved && !empty($bagSaved['granted']) && email_normalize($bagSaved['email'] ?? '') === $email) {
+    if ($granted) $_SESSION['m_bag_saved']['granted'] = false;
+    else { unset($_SESSION['m_bag_saved']); $source = 'checkout_untick'; }
+  }
+  if (!$granted && in_array(strtolower($source), ['checkout', 'paypal', 'paystack'], true)) return true;
+  $signUpNo = !$granted && strtolower($source) === 'register';
+  if ($signUpNo && consent_ok($email)) return true;
   $action = $granted ? 'granted' : 'withdrawn';
   $legal = substr(trim((string)(getenv('MARKETING_LEGAL_VERSION') ?: 'privacy-2026-07')), 0, 40);
   $ipHash = hash_hmac('sha256', client_ip(), $secret);
@@ -258,8 +306,14 @@ function consent_record($email, $granted, $source=''){
   if ($granted) {
     unsuppress_email($email);
     crm_set_consent($email, is_suppressed($email) ? 'suppressed' : 'granted');
+    /* Signing up again answers the yearly list check. */
+    $reset = mysqli_prepare($l, "UPDATE m_crm_contacts SET sunset_status='', sunset_at=NULL WHERE email=? AND sunset_status<>''");
+    if ($reset) {
+      mysqli_stmt_bind_param($reset, 's', $email);
+      mysqli_stmt_execute($reset);
+    }
   } else {
-    suppress_email($email, 'withdrawn', $source);
+    if (!$signUpNo) suppress_email($email, 'withdrawn', $source);
     crm_set_consent($email, 'withdrawn');
   }
   return true;
@@ -315,7 +369,13 @@ function lifecycle_enroll($email, $programKey, $programVersion, $anchorRef=''){
 /* The plain-text twin of an HTML email (links kept as "label (url)"). Mail without a text part is
    more often filtered as spam and cannot be read by text-only apps. */
 function mail_html_to_text($html){
-  $t = preg_replace('~<(script|style)\b.*?</\1>~is', '', (string)$html);
+  /* the head (title, fonts, styles), the hidden preview text with its spacer characters, the header band and the small
+     eyebrow are for the HTML view only, so the text version starts with the heading */
+  $t = preg_replace('~<head\b.*?</head>~is', '', (string)$html);
+  $t = preg_replace('~<(script|style)\b.*?</\1>~is', '', $t);
+  $t = preg_replace('~<!--eu:(head|eyebrow)-->.*?<!--/eu:\1-->~s', '', $t);
+  $t = preg_replace('~<div\b[^>]*display:\s*none[^>]*>.*?</div>~is', '', $t);
+  $t = str_replace(['&#847;', '&#x34f;', '&#x34F;', '&zwnj;', '&#8204;'], '', $t);
   $t = preg_replace_callback('~<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>~is', static function($m){
     $label = trim(html_entity_decode(strip_tags($m[2]), ENT_QUOTES, 'UTF-8'));
     $url = html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
@@ -325,6 +385,7 @@ function mail_html_to_text($html){
   $t = preg_replace('~</(p|h[1-6]|tr|table|div|li)>~i', "\n", $t);
   $t = preg_replace('~</t[dh]>~i', ' ', $t);
   $t = html_entity_decode(strip_tags($t), ENT_QUOTES, 'UTF-8');
+  $t = str_replace(["\u{034F}", "\u{200C}"], '', $t);
   $t = str_replace("\xC2\xA0", ' ', $t);
   $t = preg_replace('~[ \t]+~', ' ', $t);
   $t = preg_replace('~ ?\n ?~', "\n", $t);
@@ -332,7 +393,7 @@ function mail_html_to_text($html){
   return trim($t);
 }
 
-function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUrl=''){
+function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUrl='', $replyTo=''){
   if (!email_sending_enabled()) return [false, 'SENDING_DISABLED'];
   $key = trim((string)(getenv('RESEND_API_KEY') ?: ''));
   $from = trim((string)(getenv('RESEND_FROM') ?: ''));
@@ -344,9 +405,12 @@ function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUr
     'html' => $html,
     'text' => mail_html_to_text((string)$html),
   ];
-  /* a reply reaches the support mailbox from Site settings, not the sending address (go-live audit 2026-11-12, #121) */
+  /* a reply reaches the support mailbox from Site settings, not the sending address (go-live audit 2026-11-12, #121);
+     a message queued with its own reply-to (the contact form: the person who wrote) replies there instead */
   $support = function_exists('company_setting') ? strtolower(trim((string)company_setting('support_email'))) : '';
-  if ($support !== '' && filter_var($support, FILTER_VALIDATE_EMAIL) && $support !== strtolower(trim((string)$to))) $payload['reply_to'] = $support;
+  $replyTo = strtolower(trim((string)$replyTo));
+  if ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) $payload['reply_to'] = $replyTo;
+  elseif ($support !== '' && filter_var($support, FILTER_VALIDATE_EMAIL) && $support !== strtolower(trim((string)$to))) $payload['reply_to'] = $support;
   if ($unsubscribeUrl !== '') {
     $payload['headers'] = [
       'List-Unsubscribe' => '<'.$unsubscribeUrl.'>',
@@ -379,31 +443,65 @@ function resend_send($to, $name, $subject, $html, $messageRef='', $unsubscribeUr
   return [false, 'http'.$code];
 }
 
-function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDays=0){
+/* Queue one email. The registry (m/inc/email_flows.php) gives each flow its kind, priority and send window; $opts can
+   set, for this message: country (2 letters; else the contact's), check_ref (truths confirmed at send time, see
+   email_send_checks()), expires_at (DateTimeImmutable or a database time: held past it, the message is dropped),
+   priority, scheduled_at (DateTimeImmutable or a database time; replaces $delayDays), reply_to, window ('instant',
+   'day' or 'none'), campaign (the utm_campaign of a broadcast) and step_key. A message in the 'day' window that would
+   fall in the reader's quiet hours is scheduled for their morning. Marketing never goes out without a postal address in
+   the footer (CAN-SPAM). */
+function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDays=0, array $opts=[]){
+  /* the Admin preview and the gallery (m/inc/email_samples.php) set $GLOBALS['upward_email_capture'] to an array: the
+     email is recorded there as built, nothing is written and nothing is sent */
+  if (is_array($GLOBALS['upward_email_capture'] ?? null)) {
+    $GLOBALS['upward_email_capture'][] = ['to' => (string)$to, 'name' => (string)$name, 'flow' => (string)$flow, 'subject' => (string)$subject, 'html' => (string)$html, 'opts' => $opts];
+    return true;
+  }
   $l = mailer_db();
   $to = email_normalize($to);
   $flow = substr(preg_replace('/[^a-z0-9_]/', '', strtolower((string)$flow)), 0, 40);
   if (!$l || $to === '' || $flow === '' || app_url() === '') return false;
-  list($programKey, $programVersion, $stepKey) = mail_program($flow);
+  list($programKey, $programVersion, $stepKey) = email_program_for($flow);
+  $optStep = substr(preg_replace('/[^a-z0-9_]/', '', strtolower((string)($opts['step_key'] ?? ''))), 0, 40);
+  if ($optStep !== '') $stepKey = $optStep;
   $transactional = mail_is_transactional($flow);
+  $kind = $transactional ? 'transactional' : email_flow_kind($flow);
+  if ($kind === 'transactional' && !$transactional) $kind = 'marketing';
+  $entry = email_flow($flow);
   if (!$transactional) {
     if (!mail_marketing_allowed($to, $flow, $programKey, $programVersion)) return false;
+    if (trim((string)(function_exists('company_setting') ? company_setting('address') : '')) === '') {
+      error_log('email: postal address missing');
+      return false;
+    }
   }
   $unsubscribe = $transactional ? '' : unsub_url($to);
   if (!$transactional && $unsubscribe === '') return false;
   $html = str_replace('{{UNSUB}}', $unsubscribe, (string)$html);
-  $notice = $transactional
-    ? 'You are receiving this essential account or order message because you used Upward.'
-    : (((string)$flow === 'partner_notice')
-        ? 'You are receiving this because you are an Upward Brand Partner. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'
-        : (((string)$flow === 'back_in_stock')
-            ? 'You asked us to tell you when this product was back in stock. This is the only email that request sends. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'
-            : (((string)$flow === 'review_request')
-                ? 'You are receiving this because you ordered from Upward. We ask once per order, with one reminder. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.'
-                : 'You opted in to Upward email. <a href="'.$unsubscribe.'" style="color:#6e776e">Unsubscribe</a>.')));
-  $html = str_replace('{{FOOTER_NOTICE}}', $notice, $html);
+  $html = str_replace('{{FOOTER_NOTICE}}', email_footer_notice($flow, $kind, $to, $unsubscribe), $html);
+  $clickToken = bin2hex(random_bytes(6));
+  $html = email_tag_links($html, $flow, $kind, $clickToken, (string)($opts['campaign'] ?? ''));
   $messageKind = $transactional ? 'transactional' : 'marketing';
   $delayDays = max(0, min(365, (int)$delayDays));
+  $priority = isset($opts['priority']) ? (int)$opts['priority'] : ($entry ? (int)$entry['priority'] : ($transactional ? 0 : 5));
+  $priority = max(0, min(255, $priority));
+  $country = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', (string)($opts['country'] ?? '')), 0, 2));
+  if (strlen($country) !== 2) $country = email_contact_country($to);
+  $window = (string)($opts['window'] ?? ($entry ? $entry['window'] : ($transactional ? 'instant' : 'day')));
+  if (!in_array($window, ['instant', 'day', 'none'], true)) $window = $transactional ? 'instant' : 'day';
+  $dbFormat = static function ($when): ?string {
+    $moment = email_moment($when);
+    return $moment ? $moment->setTimezone(email_db_zone())->format('Y-m-d H:i:s') : null;
+  };
+  /* null lets MySQL schedule it at NOW() plus the delay, on the same clock the queue reads */
+  $scheduledAt = isset($opts['scheduled_at']) ? $dbFormat($opts['scheduled_at']) : null;
+  if ($scheduledAt === null && $window === 'day') {
+    $due = email_now()->modify('+'.$delayDays.' days');
+    if (email_in_quiet_hours($country, $due)) $scheduledAt = email_next_send_at($country, $due)->format('Y-m-d H:i:s');
+  }
+  $expiresAt = isset($opts['expires_at']) ? $dbFormat($opts['expires_at']) : null;
+  $checkRef = substr(trim((string)($opts['check_ref'] ?? '')), 0, 190);
+  $replyTo = email_normalize((string)($opts['reply_to'] ?? ''));
   $dedupe = $dedupe === null ? null : substr((string)$dedupe, 0, 190);
   $messageRef = $dedupe === null
     ? 'em_'.bin2hex(random_bytes(16))
@@ -411,14 +509,15 @@ function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDa
   $payloadHash = hash('sha256', (string)$subject."\0".$html);
   $stmt = mysqli_prepare($l, "INSERT IGNORE INTO m_email_queue
     (message_ref,to_email,to_name,flow,program_key,program_version,step_key,message_kind,
-     subject,html,payload_sha256,status,delivery_status,dedupe_key,scheduled_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,'queued','pending',?,DATE_ADD(NOW(),INTERVAL ? DAY))");
+     subject,html,payload_sha256,status,delivery_status,dedupe_key,scheduled_at,
+     priority,country_code,expires_at,check_ref,reply_to,click_token)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,'queued','pending',?,COALESCE(?,DATE_ADD(NOW(),INTERVAL ? DAY)),?,?,?,?,?,?)");
   if (!$stmt) return false;
   $name = substr(trim((string)$name), 0, 190);
   $subject = substr(trim((string)$subject), 0, 255);
   mysqli_stmt_bind_param(
     $stmt,
-    'ssssssssssssi',
+    'sssssssssssssiisssss',
     $messageRef,
     $to,
     $name,
@@ -431,34 +530,46 @@ function mail_enqueue($to, $name, $flow, $subject, $html, $dedupe=null, $delayDa
     $html,
     $payloadHash,
     $dedupe,
-    $delayDays
+    $scheduledAt,
+    $delayDays,
+    $priority,
+    $country,
+    $expiresAt,
+    $checkRef,
+    $replyTo,
+    $clickToken
   );
   if (!mysqli_stmt_execute($stmt) || mysqli_stmt_affected_rows($stmt) !== 1) return false;
   lifecycle_event($to, $programKey, $programVersion, $stepKey, 'queued', 'queue:'.$messageRef);
-  if ($transactional && $delayDays === 0) mail_send_now($messageRef);
+  if ($delayDays === 0 && $scheduledAt === null && ($transactional || $window === 'instant')) mail_send_now($messageRef, $window === 'instant');
   return true;
 }
 
-/* Account emails (setup links, password resets, receipts) go out at once instead of waiting for
-   the next scheduled run, so a member who asks for a link gets it while they wait. If this send
-   fails the message stays queued and the scheduler retries it as before. */
-function mail_send_now($messageRef){
+/* Account emails (setup links, password resets, receipts) and instant marketing (the welcome email) go out at once
+   instead of waiting for the next scheduled run, so a person who asks for a link gets it while they wait. A marketing
+   message passes the same checks the queue run applies (mail_send_gate()). If this send fails the message stays queued
+   and the scheduler retries it as before. $instant: the caller queued it in the instant window. */
+function mail_send_now($messageRef, $instant=false){
   $l = mailer_db();
   if (!$l || !email_sending_enabled()) return false;
   if (trim((string)(getenv('RESEND_API_KEY') ?: '')) === '' || trim((string)(getenv('RESEND_FROM') ?: '')) === '') return false;
   mysqli_begin_transaction($l);
-  $stmt = mysqli_prepare($l, "SELECT * FROM m_email_queue WHERE message_ref=? AND status='queued' AND message_kind='transactional'
+  $stmt = mysqli_prepare($l, "SELECT * FROM m_email_queue WHERE message_ref=? AND status='queued'
     AND scheduled_at<=NOW() LIMIT 1 FOR UPDATE SKIP LOCKED");
   mysqli_stmt_bind_param($stmt, 's', $messageRef);
   mysqli_stmt_execute($stmt);
   $message = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-  if (!$message) { mysqli_commit($l); return false; }
+  $pickable = $message && ($message['message_kind'] === 'transactional' || $instant || (string)(email_flow((string)$message['flow'])['window'] ?? '') === 'instant');
+  if (!$pickable) { mysqli_commit($l); return false; }
   $claim = mysqli_prepare($l, "UPDATE m_email_queue SET status='processing',claimed_at=NOW() WHERE id=? AND status='queued'");
   mysqli_stmt_bind_param($claim, 'i', $message['id']);
   mysqli_stmt_execute($claim);
   if (mysqli_stmt_affected_rows($claim) !== 1) { mysqli_rollback($l); return false; }
   mysqli_commit($l);
-  list($ok, $result) = resend_send($message['to_email'], $message['to_name'], $message['subject'], $message['html'], $message['message_ref'], '');
+  $gate = mail_send_gate($l, $message, true);
+  if ($gate['action'] !== 'send') return false;
+  $unsubscribe = $message['message_kind'] === 'marketing' ? unsub_url($message['to_email']) : '';
+  list($ok, $result) = resend_send($message['to_email'], $message['to_name'], $message['subject'], $gate['html'], $message['message_ref'], $unsubscribe, (string)($message['reply_to'] ?? ''));
   if ($ok) {
     $done = mysqli_prepare($l, "UPDATE m_email_queue SET status='sent',delivery_status='submitted',provider_id=?,sent_at=NOW(),
       attempts=attempts+1,error=NULL,claimed_at=NULL WHERE id=? AND status='processing'");
@@ -474,48 +585,139 @@ function mail_send_now($messageRef){
   return false;
 }
 
-/* The support mailbox from Site settings, as the last line every email carries ("Questions? Write to ..."), or ''. */
+/* Everything a claimed message ('processing') must pass just before it is sent, in this order: marketing permission
+   (consent, the owner switch, suppression), quiet hours in the reader's zone, the marketing frequency cap, then the
+   truth checks in check_ref. Returns ['action' => 'send', 'html' => ...] or ['action' => 'held'|'skipped'|'deferred',
+   'html' => ''] after updating the row. $instant: sent the moment it was queued, so quiet hours do not apply. */
+function mail_send_gate(mysqli $l, array $message, bool $instant=false): array {
+  $id = (int)$message['id'];
+  $flow = (string)$message['flow'];
+  $entry = email_flow($flow);
+  $kind = $message['message_kind'] === 'transactional' ? 'transactional' : email_flow_kind($flow);
+  if ($kind === 'transactional' && $message['message_kind'] !== 'transactional') $kind = 'marketing';
+  $set = static function (string $sql, string $types, ...$values) use ($l): void {
+    $stmt = mysqli_prepare($l, $sql);
+    if (!$stmt) return;
+    mysqli_stmt_bind_param($stmt, $types, ...$values);
+    mysqli_stmt_execute($stmt);
+  };
+  if ($message['message_kind'] === 'marketing'
+      && !mail_marketing_allowed($message['to_email'], $flow, $message['program_key'], $message['program_version'])) {
+    $set("UPDATE m_email_queue SET status='suppressed',delivery_status='suppressed',error='consent or program approval missing',claimed_at=NULL
+      WHERE id=? AND status='processing'", 'i', $id);
+    return ['action' => 'held', 'html' => ''];
+  }
+  $country = (string)($message['country_code'] ?? '');
+  if ($country === '' && $kind !== 'transactional') $country = email_contact_country((string)$message['to_email']);
+  $window = (string)($entry['window'] ?? ($kind === 'transactional' ? 'instant' : 'day'));
+  $now = email_now();
+  if (!$instant && $kind !== 'transactional' && $window === 'day' && email_in_quiet_hours($country, $now)) {
+    $later = email_next_send_at($country, $now)->format('Y-m-d H:i:s');
+    $set("UPDATE m_email_queue SET status='queued',claimed_at=NULL,scheduled_at=?,error='quiet hours: deferred' WHERE id=? AND status='processing'", 'si', $later, $id);
+    return ['action' => 'deferred', 'html' => ''];
+  }
+  if ($kind === 'marketing' && empty($entry['cap_exempt'])) {
+    $until = mail_cap_until($l, (string)$message['to_email'], $now);
+    if ($until !== null) {
+      $later = email_next_send_at($country, $until);
+      $limit = null;
+      if (!empty($message['expires_at'])) $limit = email_moment((string)$message['expires_at']);
+      elseif ((int)($entry['max_delay_days'] ?? 0) > 0 && !empty($message['created_at'])) $limit = email_moment((string)$message['created_at'])?->modify('+'.(int)$entry['max_delay_days'].' days');
+      if ($limit !== null && $later > $limit) {
+        $set("UPDATE m_email_queue SET status='capped',delivery_status='capped',error='frequency cap: expired',claimed_at=NULL WHERE id=? AND status='processing'", 'i', $id);
+        return ['action' => 'skipped', 'html' => ''];
+      }
+      $at = $later->format('Y-m-d H:i:s');
+      $set("UPDATE m_email_queue SET status='queued',claimed_at=NULL,scheduled_at=?,error='capped: deferred' WHERE id=? AND status='processing'", 'si', $at, $id);
+      return ['action' => 'deferred', 'html' => ''];
+    }
+  }
+  $checks = email_send_checks($message);
+  if (!$checks['ok']) {
+    $error = substr('check failed: '.$checks['reason'], 0, 500);
+    $set("UPDATE m_email_queue SET status='skipped',delivery_status='skipped',error=?,claimed_at=NULL WHERE id=? AND status='processing'", 'si', $error, $id);
+    return ['action' => 'skipped', 'html' => ''];
+  }
+  if ($checks['html'] !== (string)$message['html']) {
+    /* the row keeps what was actually sent (an ended code taken out) */
+    $set("UPDATE m_email_queue SET html=? WHERE id=? AND status='processing'", 'si', $checks['html'], $id);
+  }
+  return ['action' => 'send', 'html' => $checks['html']];
+}
+
+/* A test of any email to an address an operator types: it goes out at once (flow account_email_test, transactional, so
+   no consent is needed), with '[TEST]' in the subject and the footer notice of the email being tested. Its unsubscribe
+   link carries no token, so a test can never unsubscribe anyone. 20 tests per operator per hour; each is written to
+   the settings audit trail with the address masked. Returns [bool ok, string message for the operator]. */
+function mail_send_test(string $to, string $flow, string $subject, string $html, string $operatorRef): array {
+  $to = email_normalize($to);
+  $flow = substr(preg_replace('/[^a-z0-9_]/', '', strtolower($flow)), 0, 40);
+  $operatorRef = substr(trim($operatorRef), 0, 110);
+  if ($to === '') return [false, 'Enter a valid email address for the test.'];
+  if ($flow === '' || $operatorRef === '') return [false, 'The test could not be sent: the email or the operator is missing.'];
+  if (!rate_limit('email-test:'.$operatorRef, 20, 3600)) return [false, 'You have sent 20 tests in the last hour. Try again later.'];
+  $kind = mail_is_transactional($flow) ? 'transactional' : email_flow_kind($flow);
+  $subject = trim($subject);
+  if (stripos($subject, '[TEST]') !== 0) $subject = '[TEST] '.$subject;
+  $unsubscribe = $kind === 'transactional' ? '' : app_url().'/unsubscribe.php';
+  $html = str_replace('{{FOOTER_NOTICE}}', email_footer_notice($flow, $kind, $to, $unsubscribe), str_replace('{{UNSUB}}', $unsubscribe, $html));
+  $ok = mail_enqueue($to, 'Test', 'account_email_test', $subject, $html, null, 0, ['step_key' => $flow]);
+  $db = mailer_db();
+  if ($ok && $db && function_exists('settings_audit_record')) {
+    settings_audit_record($db, 'email.test_send', '', json_encode(['to' => email_mask($to), 'flow' => $flow]), $operatorRef, 'test send');
+  }
+  if (!$ok) return [false, 'The test could not be queued. Check Admin > Emails for what is switched off.'];
+  return [true, mail_can_send() ? 'Test sent to '.$to.'.' : 'Test queued to '.$to.'. It goes out once email sending is switched on.'];
+}
+
+/* The marketing frequency cap (Admin > Emails > Settings: per day and per week). Counts the marketing emails sent to
+   this address (registry kind 'marketing'; order, account, requested and partner emails never count). null when one
+   more may go now, else the earliest moment both caps allow one. */
+function mail_cap_until(mysqli $l, string $to, DateTimeImmutable $now): ?DateTimeImmutable {
+  $capDay = (int)email_setting_value('cap_day');
+  $capWeek = (int)email_setting_value('cap_week');
+  if ($capDay <= 0 && $capWeek <= 0) return null;
+  $flows = [];
+  foreach (email_flows() as $key => $flowEntry) if ($flowEntry['kind'] === 'marketing') $flows[] = "'".mysqli_real_escape_string($l, $key)."'";
+  if (!$flows) return null;
+  $stmt = mysqli_prepare($l, "SELECT sent_at FROM m_email_queue WHERE to_email=? AND message_kind='marketing' AND status='sent'
+    AND sent_at>=NOW()-INTERVAL 7 DAY AND flow IN (".implode(',', $flows).") ORDER BY sent_at DESC LIMIT 20");
+  if (!$stmt) return null;
+  mysqli_stmt_bind_param($stmt, 's', $to);
+  mysqli_stmt_execute($stmt);
+  $result = mysqli_stmt_get_result($stmt);
+  $sent = [];
+  while ($result && ($row = mysqli_fetch_row($result))) { $m = email_moment((string)$row[0]); if ($m) $sent[] = $m; }
+  $until = null;
+  $dayAgo = $now->modify('-24 hours');
+  $inDay = array_values(array_filter($sent, static fn($m) => $m > $dayAgo));
+  if ($capDay > 0 && count($inDay) >= $capDay) $until = $inDay[$capDay - 1]->modify('+24 hours');
+  if ($capWeek > 0 && count($sent) >= $capWeek) {
+    $week = $sent[$capWeek - 1]->modify('+7 days');
+    if ($until === null || $week > $until) $until = $week;
+  }
+  return ($until !== null && $until > $now) ? $until : null;
+}
+
+/* The first line of every email's footer: how to reach a person (the support mailbox from Site settings), or ''. */
 function email_support_line(){
   $support = function_exists('company_setting') ? trim((string)company_setting('support_email')) : '';
   if ($support === '' || !filter_var($support, FILTER_VALIDATE_EMAIL)) return '';
-  return '<span style="font-size:13px;color:#39413c">Questions? Write to <a href="mailto:'.esc($support).'" style="color:#8a6420">'.esc($support).'</a>.</span><br>';
+  return '<p style="margin:0 0 10px;color:#f3ebdc">Questions? Reply to this email or write to <a href="mailto:'.esc($support).'" style="color:#ecd27a;text-decoration:underline">'.esc($support).'</a>.</p>';
 }
 
-/* One layout for every email. $heading is plain text: an entity a caller wrote ("&mdash;") is turned into its character
-   before the heading is escaped, so no email shows a literal "&mdash;" (go-live audit 2026-11-12, #56). The footer gives
-   the support address, so every order email ends with how to reach a person (#121). */
+/* The older way to build an email, kept so every caller still works: a heading, a body of HTML and an optional button,
+   in the one layout every email shares (m/inc/email_ui.php). $heading is plain text: an entity a caller wrote is turned
+   into its character before it is escaped, so no email shows a literal entity (go-live audit 2026-11-12, #56). */
 function email_layout($heading, $bodyHtml, $cta=null){
-  $heading = html_entity_decode((string)$heading, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-  $ctaHtml = '';
-  if (is_array($cta) && !empty($cta['url']) && !empty($cta['label'])) {
-    $ctaHtml = '<a href="'.esc($cta['url']).'" style="display:inline-block;background:#1c1a16;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 30px;border-radius:8px;font-family:Arial,Helvetica,sans-serif">'.esc($cta['label']).'</a>';
-  }
-  /* Same look as the site: a green band with the Upward name, white body, plain sans-serif. */
-  return '<!doctype html><html><body style="margin:0;background:#faf6ef"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf6ef"><tr><td align="center" style="padding:30px 14px">'
-    .'<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e8e1d4">'
-    .'<tr><td style="padding:18px 32px;background:#1c1a16"><span style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:bold;color:#ffffff"><span style="color:#b8862b">&#9728;</span> Upward</span></td></tr>'
-    .'<tr><td style="padding:26px 32px 0"><h1 style="font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:24px;line-height:1.25;color:#1c1a16;margin:0 0 14px">'.esc($heading).'</h1></td></tr>'
-    .'<tr><td style="padding:0 32px 6px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#39413c">'.$bodyHtml.'</td></tr>'
-    .($ctaHtml !== '' ? '<tr><td style="padding:8px 32px 30px">'.$ctaHtml.'</td></tr>' : '<tr><td style="height:18px"></td></tr>')
-    .'<tr><td style="padding:18px 32px;background:#faf6ef;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#6b655c">'
-    .email_support_line()
-    .esc(function_exists('company_setting') ? company_setting('legal_name', 'Upward Biotechnology International') : 'Upward Biotechnology International')
-    .(function_exists('company_setting') && company_setting('address') !== '' ? '<br>'.esc(company_setting('address')) : '').'<br>{{FOOTER_NOTICE}}'
-    .'</td></tr></table></td></tr></table></body></html>';
+  return email_render(['heading' => (string)$heading, 'blocks' => [(string)$bodyHtml], 'cta' => is_array($cta) ? $cta : null]);
 }
 
-function tpl_welcome($name){
-  @include_once __DIR__.'/offers.php';
-  $offer = function_exists('welcome_offer') ? welcome_offer() : null;
-  $hello = $name ? ' '.esc($name) : '';
-  if ($offer) {
-    $code = strtoupper((string)$offer['code']); $pct = (int)$offer['value'];
-    $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. Here is your code: <b style="font-size:18px">'.esc($code).'</b>, '.esc(welcome_offer_line($offer)).'.</p>'
-      .'<p style="margin:0 0 14px">Enter it in your bag. It comes off the single bottles in that order; a pack keeps its own price. Every bottle does one job, and every ingredient is named on the label where you can read it.</p>';
-    return ['Your '.$pct.'% is inside.', email_layout('One bottle. One job. The whole label.', $body, ['label'=>'Pick your bottle','url'=>app_url().'/m/shop.php'])];
-  }
-  $body = '<p style="margin:0 0 14px">Welcome to Upward'.$hello.'. Pick the thing that is bothering you, and we show you the one bottle built for it, with every ingredient named on the label.</p>';
-  return ['Welcome to Upward.', email_layout('One bottle. One job. The whole label.', $body, ['label'=>'Pick your bottle','url'=>app_url().'/m/shop.php'])];
+/* The day-0 welcome: [subject, html, check_ref] (m/inc/email_tpl_leads.php). $email (optional) is the reader's, so the
+   code is offered only when they may use it and the goal tiles follow their country. */
+function tpl_welcome($name, $email=''){
+  $email = email_normalize($email);
+  return email_tpl_welcome((string)$name, $email, $email !== '' ? email_contact_country($email) : '');
 }
 
 function tpl_welcome2($name){
@@ -538,52 +740,82 @@ function tpl_welcome3($name){
   return ['How the saving works.', email_layout('Two bottles, one saving.', $body, ['label'=>'Build my routine','url'=>app_url().'/m/shop.php'])];
 }
 
-/* The abandoned-bag emails: reminder 1 two hours after the bag was saved, 2 after a day, 3 after three days
-   (lifecycle_generate()). Each shows the bag with its prices in the shopper's own currency, as the bag showed them, and
-   one button that brings the bag back. $items are the lines still on sale (abandoned_cart_lines()): name, qty, line, and
-   for a bundle inside its dates 'ends' (when its bundle price ends, in words). $opts: url (the button), dropped (lines
-   no longer on sale: [name, bundle]), offer (reminder 3 only: the welcome code sentence, or ''). */
-function tpl_abandoned($name, $items, $subtotal, $currency = 'USD', $step = 1, array $opts = []){
-  $currency = strtoupper((string)$currency) ?: 'USD';
+/* The bag as the abandoned-bag emails show it: each line still on sale with its photo, name, quantity and the price it was
+   saved at (a bundle with when its bundle price ends), the Mix & save saving, and the subtotal, in the bag's currency. */
+function abandoned_bag_table(array $items, float $subtotal, string $currency): string {
   $fmt = static function ($n) use ($currency) { return function_exists('money_in') ? money_in((float)$n, $currency) : money($n); };
-  $cell = 'padding:9px 0;border-bottom:1px solid #efe7d6;vertical-align:top';
+  $cell = 'padding:10px 0;border-bottom:1px solid #e8dfca;font-family:'.EU_SANS.';font-size:15px;line-height:1.4;color:#2f2208;vertical-align:middle';
   $rows = ''; $gross = 0.0;
-  foreach ((array)$items as $item) {
+  foreach ($items as $item) {
     $line = (float)($item['line'] ?? 0); $gross += $line;
     $ends = trim((string)($item['ends'] ?? ''));
-    $rows .= '<tr><td style="'.$cell.'">'.esc($item['name'] ?? 'Item').' &times; '.max(1, (int)($item['qty'] ?? 1))
+    $view = (!empty($item['id']) && function_exists('email_product_view')) ? email_product_view((int)$item['id'], '') : [];
+    $img = trim((string)($view['img'] ?? ''));
+    $name = (string)($item['name'] ?? 'Item');
+    $photo = $img !== '' ? '<img src="'.esc(eu_url($img)).'" width="56" height="56" alt="'.esc($name).'" style="display:block;width:56px;height:56px;border:0;border-radius:6px">' : '';
+    $rows .= '<tr>'.($photo !== '' ? '<td width="68" style="'.$cell.';width:68px">'.$photo.'</td>' : '<td width="1" style="'.$cell.';width:1px"></td>')
+      .'<td style="'.$cell.'">'.esc($name).' &times; '.max(1, (int)($item['qty'] ?? 1))
       .($ends !== '' ? '<br><span style="font-size:13px;color:#8a6420">Bundle price until '.esc($ends).'</span>' : '')
-      .'</td><td align="right" style="'.$cell.';white-space:nowrap;padding-left:12px">'.esc($fmt($line)).'</td></tr>';
+      .'</td><td align="right" style="'.$cell.';white-space:nowrap;padding-left:12px;text-align:right">'.esc($fmt($line)).'</td></tr>';
   }
-  $saving = round($gross - (float)$subtotal, 2);
-  if ($saving >= 0.01) $rows .= '<tr><td style="padding:9px 0 0;color:#2f6b4f">You save</td><td align="right" style="padding:9px 0 0;color:#2f6b4f;white-space:nowrap">&minus;'.esc($fmt($saving)).'</td></tr>';
-  $rows .= '<tr><td style="padding:9px 0 0"><b>Subtotal</b></td><td align="right" style="padding:9px 0 0;white-space:nowrap"><b>'.esc($fmt($subtotal)).'</b></td></tr>';
-  $table = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 16px">'.$rows.'</table>';
+  $foot = 'padding:10px 0 0;font-family:'.EU_SANS.';font-size:15px;line-height:1.4;color:#2f2208';
+  $saving = round($gross - $subtotal, 2);
+  if ($saving >= 0.01) $rows .= '<tr><td></td><td style="'.$foot.';color:#8a6420">You save</td><td align="right" style="'.$foot.';color:#8a6420;white-space:nowrap;text-align:right">&minus;'.esc($fmt($saving)).'</td></tr>';
+  $rows .= '<tr><td></td><td style="'.$foot.'"><b>Subtotal</b></td><td align="right" style="'.$foot.';white-space:nowrap;text-align:right"><b>'.esc($fmt($subtotal)).'</b></td></tr>';
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">'.$rows.'</table>';
+}
+
+/* The abandoned-bag emails (copy: docs/email-after-merge.md, section A): reminder 1 two hours after the bag was saved,
+   2 after a day, 3 after three days (lifecycle_generate()). Each shows the bag with its prices in the shopper's own
+   currency, as the bag showed them, and one button that brings the bag back. $items are the lines still on sale
+   (abandoned_cart_lines()): id, name, qty, line, and for a bundle inside its dates 'ends' (when its bundle price ends,
+   in words). $opts: url (the button), dropped (lines no longer on sale: [name, bundle]), code and code_line (reminder 3
+   only: the welcome code and what it takes, or ''; the code panel carries the whole offer, so the send check
+   promo:CODE takes it all out when the code ends). The code is offered as new: a shopper whose bag was saved at
+   checkout (m/save-bag.php) never got the welcome email. */
+function tpl_abandoned($name, $items, $subtotal, $currency = 'USD', $step = 1, array $opts = []){
+  @include_once __DIR__.'/trust.php';
+  $currency = strtoupper((string)$currency) ?: 'USD';
+  $table = abandoned_bag_table(array_values((array)$items), (float)$subtotal, $currency);
   $gone = '';
   foreach ((array)($opts['dropped'] ?? []) as $d) {
-    $gone .= '<p style="margin:0 0 14px;font-size:14px;color:#6b655c">'.(!empty($d[1])
+    $gone .= eui_note(!empty($d[1])
       ? 'The '.esc($d[0]).' offer has ended, so it is no longer in your bag.'
-      : esc($d[0]).' is not available right now, so we left it out.').'</p>';
+      : esc($d[0]).' is not available right now, so we left it out.');
   }
-  $hi = 'Hi '.($name ? esc($name) : 'there').'.';
-  $cta = ['label' => 'Back to my bag', 'url' => (string)($opts['url'] ?? '') ?: app_url().'/m/cart.php'];
+  $url = (string)($opts['url'] ?? '') ?: app_url().'/m/cart.php';
+  $guarantee = function_exists('money_back_line') ? money_back_line() : '';
+  $guaranteeLine = $guarantee !== '' ? 'Your order comes with our '.$guarantee.'.' : '';
+  $first = email_first_name((string)$name);
   $step = max(1, min(3, (int)$step));
   if ($step === 2) {
-    $guarantee = function_exists('money_back_line') ? money_back_line() : '';
-    $body = '<p style="margin:0 0 14px">'.$hi.' Your bag is still saved, just as you left it.</p>'.$table.$gone
-      .'<p style="margin:0 0 14px">Each bottle does one job, and every ingredient is named on the label.'.($guarantee !== '' ? ' Your order comes with our '.esc($guarantee).'.' : '').'</p>';
-    return ['Your bag is still here', email_layout('Your picks are still in your bag.', $body, $cta)];
+    $faq = [
+      ['title' => 'How do I take it?', 'text' => 'The directions are printed on every label and on every product page.'],
+      ['title' => 'What is in it?', 'text' => 'Every ingredient is named on the label, and the full Supplement Facts panel is on each product page.'],
+    ];
+    if ($guaranteeLine !== '') $faq[] = ['title' => 'What if it is not for me?', 'text' => $guaranteeLine];
+    $html = email_render(['heading' => 'Questions before you order?', 'preheader' => 'Answers to what people ask before they order.', 'greeting' => $first,
+      'blocks' => [eui_p('Your bag is still saved:'), $table, $gone, eui_p(count($faq) === 3 ? 'Three things people ask us:' : 'What people ask us:'), eui_steps($faq)],
+      'cta' => ['label' => 'Back to my bag', 'url' => $url], 'signoff' => true]);
+    return ['Still thinking it over?', $html];
   }
   if ($step === 3) {
-    $offer = trim((string)($opts['offer'] ?? ''));
-    $body = '<p style="margin:0 0 14px">'.$hi.' This is the last email we will send about this bag.</p>'.$table.$gone
-      .($offer !== '' ? '<p style="margin:0 0 14px">'.$offer.'</p>' : '')
-      .'<p style="margin:0 0 14px">If now is not the right time, that is fine. The button below brings your bag back whenever you are ready.</p>';
-    return ['One last note about your bag', email_layout('One last note about your bag.', $body, $cta)];
+    $code = strtoupper(trim((string)($opts['code'] ?? '')));
+    $codeLine = trim((string)($opts['code_line'] ?? ''));
+    $offer = '';
+    if ($code !== '' && $codeLine !== '') {
+      $offer = str_replace('<!--eu:code-->', '<!--eu:code-->'.eui_p('Code '.esc($code).' gives you '.esc($codeLine).'.'),
+        eui_code($code, 'Enter it in your bag. It comes off the single bottles; a bundle or pack keeps its own price.'));
+    }
+    $html = email_render(['heading' => 'One last reminder', 'preheader' => 'We will not email about this bag again.', 'greeting' => $first,
+      'blocks' => [eui_p('Your bag is still saved. This is the last email we will send about it.'), $table, $gone, $offer],
+      'cta' => ['label' => 'Finish my order', 'url' => $url], 'signoff' => true]);
+    return ['Last reminder about your bag', $html];
   }
-  $body = '<p style="margin:0 0 14px">'.$hi.' We saved your bag, so it is ready when you are.</p>'.$table.$gone
-    .'<p style="margin:0 0 14px">The full label is on every product page, so you can check each dose before you order.</p>';
-  return ['You left something in your bag', email_layout('Your bag is saved.', $body, $cta)];
+  $html = email_render(['heading' => 'Your bag is saved', 'preheader' => 'Your bag is saved. Pick up where you left off.', 'greeting' => $first,
+    'blocks' => [eui_p('You left these in your bag:'), $table, $gone, eui_p('Your bag is saved, so checkout takes a minute.'), $guaranteeLine !== '' ? eui_p(esc($guaranteeLine)) : ''],
+    'cta' => ['label' => 'Back to my bag', 'url' => $url], 'signoff' => true]);
+  return ['You left something in your bag', $html];
 }
 
 function tpl_replenishment($name, $what){
@@ -592,32 +824,45 @@ function tpl_replenishment($name, $what){
   return ['Time to review your Upward routine?', email_layout('A simple routine check-in.', $body, ['label'=>'Review the collection','url'=>app_url().'/m/shop.php'])];
 }
 
-function tpl_winback($name){
-  $body = '<p style="margin:0 0 14px">Hi'.($name ? ' '.esc($name) : '').'. It has been a while since your last Upward order.</p>'
-    .'<p style="margin:0 0 14px">If your needs have changed, review the current collection and product information before choosing your next step.</p>';
-  return ['A check-in from Upward', email_layout('Your routine may have changed.', $body, ['label'=>'See what is current','url'=>app_url().'/m/shop.php'])];
+/* The first win-back email: [subject, html, check_ref] (m/inc/email_tpl_leads.php). $order is journey_winback_order()
+   plus the reader's 'email'; without an order it speaks of the last order in general. */
+function tpl_winback($name, array $order = []){
+  $email = email_normalize((string)($order['email'] ?? ''));
+  return email_tpl_winback((string)$name, $email, $email !== '' ? email_contact_country($email) : '', $order);
 }
 
-/* The review request: up to three bottles of one order (review_request_items() in inc/reviews.php), each with five
-   stars that open the review form for that order with the rating chosen. No discount, no pitch. */
+/* The review request (copy: docs/email-after-merge.md, section C): up to three bottles of one order
+   (review_request_items() in inc/reviews.php), each with five stars that open the review form for that order with the
+   rating chosen, and a button to the form for the first. No discount, no pitch. The reminder sends the same email. */
 function tpl_review_request($name, array $items, $ref){
   @include_once __DIR__.'/reviews.php';
-  $first = trim((string)(preg_split('/\s+/', trim((string)$name))[0] ?? ''));
   $rows = '';
+  $names = [];
   foreach ($items as $item) {
+    $names[] = (string)$item['name'];
     $stars = '';
     for ($n = 1; $n <= 5; $n++) {
       $link = function_exists('review_link') ? review_link($ref, (int)$item['pid'], $n) : '';
       if ($link !== '') $stars .= '<a href="'.esc($link).'" aria-label="'.$n.' star'.($n > 1 ? 's' : '').'" style="color:#b8862b;text-decoration:none;font-size:28px;line-height:1;padding:0 2px">&#9733;</a>';
     }
-    $rows .= '<tr><td style="padding:10px 0;border-bottom:1px solid #efe7d6"><b>'.esc((string)$item['name']).'</b><br>'.$stars.'</td></tr>';
+    $rows .= '<tr><td style="padding:10px 0;border-bottom:1px solid #e8dfca;font-family:'.EU_SANS.';font-size:15px;line-height:1.4;color:#2f2208"><b>'.esc((string)$item['name']).'</b><br>'.$stars.'</td></tr>';
   }
   $what = (string)($items[0]['name'] ?? 'your order');
-  $body = '<p style="margin:0 0 14px">Hi'.($first !== '' ? ' '.esc($first) : '').'. How is '.esc($what).' working for you? Tap a star to rate it, then add a few words if you like.</p>'
-    .'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px">'.$rows.'</table>'
-    .'<p style="margin:0 0 14px">Share your own experience. If you name a medical condition or medicine, we show your star rating only.</p>';
+  $all = count($names) > 1 ? implode(', ', array_slice($names, 0, -1)).' and '.end($names) : $what;
   $cta = function_exists('review_link') ? review_link($ref, (int)($items[0]['pid'] ?? 0)) : '';
-  return ['How is '.$what.' working for you?', email_layout('Tell us how it is going.', $body, $cta !== '' ? ['label'=>'Write a review','url'=>$cta] : null)];
+  $html = email_render([
+    'heading' => 'How is it going?',
+    'preheader' => 'Two minutes, in your own words.',
+    'greeting' => email_first_name((string)$name),
+    'blocks' => [
+      eui_p('You have had '.esc($all).' for a few weeks now. Would you tell other people how it is going for you? Tap a star to rate it.'),
+      $rows !== '' ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">'.$rows.'</table>' : '',
+      eui_p('Share your own experience. If you name a medical condition or medicine, we show your star rating only.'),
+    ],
+    'cta' => $cta !== '' ? ['label' => 'Write a review', 'url' => $cta] : null,
+    'signoff' => true,
+  ]);
+  return ['How is '.$what.' going?', $html];
 }
 
 /* Buyers who did not tick the checkout box may still get a review request where the owner allows it: the email has a
@@ -654,28 +899,67 @@ function review_request_open($email){
   return !mysqli_fetch_row(mysqli_stmt_get_result($withdrawn));
 }
 
-function tpl_birthday($name, $code=''){
-  $body = '<p style="margin:0 0 14px">Happy birthday'.($name ? ', '.esc($name) : '').'. We hope the year ahead brings more clarity and more good days.</p>';
-  return ['A birthday note from Upward', email_layout('Happy birthday.', $body, ['label'=>'Visit Upward','url'=>app_url().'/m/index.php'])];
+/* The birthday note: [subject, html, check_ref] (m/inc/email_tpl_leads.php). With a gift code, what it takes off and
+   until when come from the code itself; a code that is not live leaves the gift out. */
+function tpl_birthday($name, $code='', $zone=''){
+  @include_once __DIR__.'/offers.php';
+  $code = strtoupper(trim((string)$code));
+  $promo = ($code !== '' && function_exists('promo_lookup')) ? promo_lookup($code) : null;
+  return email_tpl_birthday((string)$name, $promo ?: null, (string)$zone !== '' ? (string)$zone : (string)email_setting_value('zone_default'));
 }
 
+/* The reset link m/forgot.php makes lives one hour (time() + 3600 on the m_pw_resets row), so the email says one hour. */
 function tpl_password_reset($name, $link){
-  $body = '<p style="margin:0 0 14px">Hi'.($name ? ' '.esc($name) : '').'. We received a request to reset your password. This link expires in one hour.</p>'
-    .'<p style="margin:0 0 14px">If you did not request this, you can ignore this email.</p>';
-  return ['Reset your Upward password', email_layout('Reset your password.', $body, ['label'=>'Choose a new password','url'=>$link])];
+  $html = email_render([
+    'heading' => 'Reset your password',
+    'preheader' => 'This link works for one hour.',
+    'greeting' => email_first_name((string)$name),
+    'blocks' => [
+      eui_p('We got a request to reset the password for your Upward account. The button below works for one hour.'),
+      eui_p('Did not ask for this? You can ignore this email and your password stays the same.'),
+    ],
+    'cta' => ['label' => 'Choose a new password', 'url' => (string)$link],
+    'signoff' => true,
+  ]);
+  return ['Reset your Upward password', $html];
 }
 
+/* A sign-up starts the welcome series (m/inc/journeys.php): the day-0 email now, the rest on their days. The branch
+   follows where the person joined: the free guide page (squeeze: the guide at once, then find your formula on day 3),
+   the quiz (no take-the-quiz email) or anywhere else. The series is for people who have not bought: a checkout sign-up
+   or an address with a paid order is kept in the CRM but gets no welcome emails. Returns whether the day-0 email was
+   queued. */
 function queue_welcome($email, $name='', $source=''){
   $email = email_normalize($email);
-  if ($email === '' || !consent_ok($email) || !marketing_program_approved('brand_welcome', 'v1')) return false;
+  if ($email === '') return false;
+  $source = (string)$source;
   crm_sync_contact($email, $name, $source);
-  lifecycle_enroll($email, 'brand_welcome', 'v1', substr((string)$source, 0, 80));
-  list($subject1, $html1) = tpl_welcome($name);
-  $first = mail_enqueue($email, $name, 'welcome', $subject1, $html1, 'brand-welcome-v1:day0:'.$email, 0);
-  list($subject2, $html2) = tpl_welcome2($name);
-  mail_enqueue($email, $name, 'welcome2', $subject2, $html2, 'brand-welcome-v1:day3:'.$email, 3);
-  list($subject3, $html3) = tpl_welcome3($name);
-  mail_enqueue($email, $name, 'welcome3', $subject3, $html3, 'brand-welcome-v1:day10:'.$email, 10);
+  /* the country the person signed up from, for their time zone and prices, when the contact has none yet */
+  $db = mailer_db();
+  if ($db && function_exists('country_current') && email_contact_country($email) === '') {
+    $here = country_current();
+    $code = strtoupper(substr((string)($here['country_code'] ?? ''), 0, 2));
+    $currency = strtoupper(substr((string)($here['currency'] ?? ''), 0, 3));
+    if (preg_match('/^[A-Z]{2}$/', $code)) {
+      $stmt = mysqli_prepare($db, "UPDATE m_crm_contacts SET country_code=?, currency=? WHERE email=? AND country_code=''");
+      if ($stmt) { mysqli_stmt_bind_param($stmt, 'sss', $code, $currency, $email); mysqli_stmt_execute($stmt); }
+    }
+  }
+  if ($source === 'checkout' || email_has_paid_order($email)) return false;
+  $branch = $source === 'squeeze' ? 'squeeze' : ($source === 'quiz' ? 'quiz' : 'generic');
+  $country = email_contact_country($email);
+  $context = ['source' => substr($source, 0, 40), 'country' => $country];
+  if ($branch === 'squeeze') {
+    /* the guide was asked for: it goes whether or not the welcome series is switched on */
+    list($subject, $html, $check) = email_tpl_free_guide((string)$name, $email, $country);
+    $sent = mail_enqueue($email, $name, 'free_guide', $subject, $html, 'free-guide-v1:'.$email.':'.date('Y-m-d'), 0, ['check_ref' => $check]);
+    if (consent_ok($email) && marketing_program_approved('brand_welcome', 'v1')) journey_enroll($email, 'brand_welcome', '', 'squeeze', $context, null, 'free_guide');
+    return $sent;
+  }
+  if (!consent_ok($email) || !marketing_program_approved('brand_welcome', 'v1')) return false;
+  list($subject, $html, $check) = tpl_welcome($name, $email);
+  $first = mail_enqueue($email, $name, 'welcome', $subject, $html, 'brand-welcome-v1:day0:'.$email, 0, ['check_ref' => $check]);
+  journey_enroll($email, 'brand_welcome', '', $branch, $context, null, 'welcome');
   return $first;
 }
 
@@ -783,22 +1067,26 @@ function abandoned_cart_remind(mysqli $l, array $cart){
   if (!$items) { $mark("UPDATE m_carts SET status='expired' WHERE id=? AND reminded=?", 'ii', $id, $was); return false; }
   /* the saved subtotal holds the Mix & save of the whole bag; with a line gone it is the lines that are left */
   $subtotal = $dropped ? round(array_sum(array_column($items, 'line')), 2) : (float)$cart['subtotal'];
-  $offer = '';
+  $code = ''; $codeLine = '';
   if ($step === 3) {
     @include_once __DIR__.'/offers.php';
     $retail = !(function_exists('pricing_is_member_channel') && pricing_is_member_channel((string)($cart['price_channel'] ?? 'retail')));
     $bottle = false; foreach ($items as $it) if (empty($it['bundle']) && empty($it['pack'])) $bottle = true;
     $welcome = ($retail && $bottle && function_exists('welcome_offer')) ? welcome_offer() : null;
-    if ($welcome && function_exists('promo_first_order_blocked') && !promo_first_order_blocked($welcome, $email, '') && welcome_offer_line($welcome) !== '') {
-      $offer = 'First order with us? Code <b>'.esc(strtoupper((string)$welcome['code'])).'</b> gives you '.esc(welcome_offer_line($welcome))
-        .'. Enter it in your bag. It comes off the single bottles; a bundle or pack keeps its own price.';
+    /* the welcome code only for a first order, never to a Brand Partner (email_welcome_code_for()) */
+    if ($welcome && function_exists('promo_first_order_blocked') && !promo_first_order_blocked($welcome, $email, '') && welcome_offer_line($welcome) !== ''
+        && email_welcome_code_for($email) !== null) {
+      $code = strtoupper((string)$welcome['code']);
+      $codeLine = welcome_offer_line($welcome);
     }
   }
   list($subject, $html) = tpl_abandoned((string)$cart['name'], $items, $subtotal, (string)($cart['currency'] ?? 'USD'), $step,
-    ['url' => bag_restore_url($cart), 'dropped' => $dropped, 'offer' => $offer]);
+    ['url' => bag_restore_url($cart), 'dropped' => $dropped, 'code' => $code, 'code_line' => $codeLine]);
   $flow = $step === 1 ? 'abandoned_cart' : 'abandoned_cart'.$step;
   $dedupe = 'abandoned-v1:'.$id.':r'.$step.':'.(string)$cart['saved_at'];
-  $queued = mail_enqueue($email, (string)$cart['name'], $flow, $subject, $html, $dedupe);
+  /* the send check promo:CODE takes the code panel out if the code ends before the reminder goes */
+  $queued = mail_enqueue($email, (string)$cart['name'], $flow, $subject, $html, $dedupe, 0,
+    ['country' => (string)($cart['country_code'] ?? ''), 'check_ref' => $code !== '' ? 'promo:'.$code : '']);
   if ($queued || mail_dedupe_exists($dedupe)) {
     $mark("UPDATE m_carts SET reminded=?,status='emailed',last_reminded_at=NOW() WHERE id=? AND reminded=?", 'iii', $step, $id, $was);
   }
@@ -818,56 +1106,108 @@ function replenishment_item(mysqli $l, int $orderId): ?string {
   return null;
 }
 
+/* The first reorder reminder for one product, named as on the order line ($what), for the order whose ref is $key:
+   email_tpl_replenishment() (m/inc/email_tpl_customers.php), queued once per order. With the order on file (and the
+   same address) it says what the order held, when it was paid and when the bottle runs out; it is held at send when that
+   product was ordered again, an active Smartship sends it, or it is off sale. The reorder series sends the reminders
+   itself (journey_scan_replenishment() in m/inc/journeys.php); this stays for a caller that names a product. */
 function queue_replenishment($email, $name, $what, $key){
-  list($subject, $html) = tpl_replenishment($name, $what);
-  return mail_enqueue($email, $name, 'replenishment', $subject, $html, 'replenishment-v1:'.$key);
+  $l = mailer_db();
+  $what = trim((string)$what);
+  $email = email_normalize($email);
+  if (!$l || $what === '' || $email === '') return false;
+  $stmt = mysqli_prepare($l, "SELECT * FROM eshop_products WHERE product_name=? ORDER BY status='1' DESC, product_id LIMIT 1");
+  if (!$stmt) return false;
+  mysqli_stmt_bind_param($stmt, 's', $what);
+  if (!mysqli_stmt_execute($stmt)) return false;
+  $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+  if (!$row || product_program($row)) return false;
+  $pid = (int)$row['product_id'];
+  $line = ['pid' => $pid, 'name' => (string)$row['product_name'], 'qty' => 1, 'row' => $row];
+  $ref = strtoupper(trim((string)$key));
+  $order = $ref !== '' ? email_order_row($ref) : null;
+  if ($order && email_normalize((string)$order['email']) !== $email) $order = null;
+  $paid = null; $end = null;
+  $checks = [];
+  if ($order) {
+    foreach (journey_order_lines($l, (int)$order['id']) as $orderLine) if ((int)$orderLine['pid'] === $pid) $line['qty'] = (int)$orderLine['qty'];
+    $paid = email_moment((string)(($order['paid_at'] ?? '') ?: ($order['created_at'] ?? '')));
+    $start = email_order_delivered_at($order) ?? ($paid ? $paid->modify('+5 days') : null);
+    if ($start) $end = $start->modify('+'.email_supply_days($row, (int)$line['qty']).' days');
+    $checks[] = 'reorder:'.$pid.':'.$ref;
+  }
+  $country = email_contact_country($email);
+  if ($country === '' && $order) $country = strtoupper(trim((string)($order['country_code'] ?? '')));
+  $tpl = email_tpl_replenishment((string)$name, $country, $line, $paid, $end);
+  if (!$tpl) return false;
+  $checks[] = 'smartship:'.$pid;
+  $checks[] = 'stock:'.$pid;
+  return mail_enqueue($email, $name, 'replenishment', $tpl[0], $tpl[1], 'replenishment-v1:'.$key, 0,
+    ['check_ref' => implode('|', $checks), 'country' => $country, 'step_key' => 'reminder_1']);
 }
 
-function queue_winback($email, $name){
-  list($subject, $html) = tpl_winback($name);
-  return mail_enqueue($email, $name, 'winback', $subject, $html, 'winback-v1:'.strtolower($email).':'.date('Ym'));
+/* One win-back per last order: the key carries the ref of the person's latest paid order, so the same lapse is never
+   written to twice, and a new order that lapses in turn can be. The month is the key only when no ref is known. */
+function queue_winback($email, $name, $lastOrderRef=''){
+  $ref = strtoupper(trim((string)$lastOrderRef));
+  $db = mailer_db();
+  $order = ($db && $ref !== '') ? (journey_winback_order($db, $ref) ?? []) : [];
+  list($subject, $html, $check) = array_pad(tpl_winback($name, $order + ['email' => (string)$email]), 3, '');
+  $opts = ['step_key' => 'wb1'];
+  if ($check !== '') $opts['check_ref'] = $check;
+  return mail_enqueue($email, $name, 'winback', $subject, $html, 'winback-v1:'.strtolower($email).':'.($ref !== '' ? $ref : date('Ym')), 0, $opts);
 }
 
-/* The quiz follow-up: a day after the quiz, to someone who opted in and has not bought. It repeats what they
-   told us and shows the one bottle for it with its printed doses. $row is the m_quiz_answers record. */
+/* The quiz follow-up (day 1 after the quiz): [subject, html, check_ref] (m/inc/email_tpl_leads.php). It repeats what
+   they told us and shows the one formula for it, priced in the reader's own currency, or with no price when their
+   country is not known (never a guessed dollar price). $row is the m_quiz_answers record. */
 function tpl_quiz_followup($row, $rec){
-  @include_once __DIR__.'/offers.php';
-  $problem = quiz_problems()[$row['goal']]['echo'] ?? 'your goal';
-  $detail = quiz_answer_label('detail', (string)$row['detail'], (string)$row['goal']);
-  $name = (string)($rec['entry']['name'] ?? 'the bottle for it');
-  $o = (function_exists('product_outcome') && !empty($rec['entry']['sku'])) ? product_outcome((string)$rec['entry']['sku']) : ['promise' => '', 'outcome' => '', 'lead' => ''];
-  $doses = $rec['doses'] ? implode(', ', array_map(static fn($d) => $d[0].' '.$d[1], $rec['doses'])) : '';
-  $pid = $rec['primary'] ? (int)$rec['primary']['product_id'] : 0;
-  $price = $rec['primary'] ? money((float)$rec['primary']['price']) : '';
-  $offer = function_exists('welcome_offer') ? welcome_offer() : null;
-  $body = '<p style="margin:0 0 14px">Yesterday you told us '.esc($problem).esc(quiz_detail_clause((string)$row['goal'], (string)$row['detail'])).'. Here is where we would start.</p>'
-    .'<p style="margin:0 0 14px"><b>'.esc($name).'</b>'.($o['lead'] !== '' ? ': '.esc($o['lead']) : ($doses !== '' ? ' prints '.esc($doses).' on the label.' : '.')).($o['outcome'] !== '' ? ' '.esc($o['outcome']).'&dagger;' : '').'</p>';
-  if ($offer) $body .= '<p style="margin:0 0 14px">Your welcome code <b>'.esc(strtoupper((string)$offer['code'])).'</b> takes '.esc(welcome_offer_line($offer)).'.</p>';
-  if (!empty($rec['learn'])) $body .= '<p style="margin:0 0 14px;color:#6e776e;font-size:13px">Read how it works first: <a href="'.esc(app_url().learn_url($rec['learn']['slug'])).'">'.esc($rec['learn']['title']).'</a>.'.(!empty($rec['money_back']) ? ' '.esc(ucfirst((string)$rec['money_back'])).'.' : '').'</p>';
-  $body .= '<p style="margin:0;color:#6e776e;font-size:12px">&dagger; These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.</p>';
-  $cta = $pid ? ['label'=>'Get '.$name.($price !== '' ? ' · '.$price : ''), 'url'=>app_url().'/m/product.php?id='.$pid] : ['label'=>'Find your routine', 'url'=>app_url().'/m/quiz.php'];
-  $subject = ($o['promise'] !== '' ? $o['promise'].' ' : 'Here is the bottle for it. ').$name.'.';
-  return [$subject, email_layout($o['promise'] !== '' ? $o['promise'] : 'The one bottle for what you told us.', $body, $cta)];
+  $email = email_normalize((string)($row['email'] ?? ''));
+  return email_tpl_quiz_followup((array)$row, (array)$rec, $email !== '' ? email_contact_country($email) : '');
 }
 
+/* A quiz taker who opted in starts the quiz follow-up series (m/inc/journeys.php): the follow-up on day 1 and the
+   straight answer to what held them back on day 4, counted from when they took the quiz. Returns true once they are in
+   the series for this quiz answer. */
 function queue_quiz_followup($row){
   @include_once __DIR__.'/quiz_engine.php';
-  if (!function_exists('quiz_recommend')) return false;
-  $rec = quiz_recommend(['goal'=>(string)$row['goal'], 'detail'=>(string)$row['detail']]);
-  if (!$rec['entry']) return false;
-  list($subject, $html) = tpl_quiz_followup($row, $rec);
-  return mail_enqueue($row['email'], '', 'quiz_followup', $subject, $html, 'quiz-followup-v1:'.strtolower((string)$row['email']).':'.(int)$row['id']);
+  $email = email_normalize((string)($row['email'] ?? ''));
+  $id = (int)($row['id'] ?? 0);
+  $goal = (string)($row['goal'] ?? '');
+  if ($email === '' || $id <= 0 || !function_exists('quiz_problems') || !isset(quiz_problems()[$goal])) return false;
+  $taken = email_moment((string)($row['created_at'] ?? '')) ?? email_now();
+  $context = ['quiz_id' => $id, 'goal' => $goal, 'detail' => (string)($row['detail'] ?? ''), 'objection' => (string)($row['objection'] ?? ''),
+    'quiz_at' => journey_db_time($taken), 'country' => email_contact_country($email)];
+  if (journey_enroll($email, 'quiz_followup', (string)$id, 'default', $context, $taken)) return true;
+  return journey_enrolled($email, 'quiz_followup', (string)$id);
 }
 
-function tpl_back_in_stock($what, $pid){
-  $body = '<p style="margin:0 0 14px"><b>'.esc($what).'</b> is back in stock.</p>'
-    .'<p style="margin:0 0 14px">You asked us to let you know. Stock is not held for you, so it is first come, first served.</p>';
-  return [$what.' is back in stock', email_layout('It is back.', $body, ['label'=>'See it','url'=>app_url().'/m/product.php?id='.(int)$pid])];
+/* The restock notice. $email (optional) is the reader's, so the product card can show the price in their country. */
+function tpl_back_in_stock($what, $pid, $email = ''){
+  $what = (string)$what;
+  $view = function_exists('email_product_view') ? email_product_view((int)$pid, $email !== '' ? email_contact_country((string)$email) : '') : [];
+  if (trim((string)($view['name'] ?? '')) === '') $view['name'] = $what;
+  if (trim((string)($view['url'] ?? '')) === '') $view['url'] = app_url().'/m/product.php?id='.(int)$pid;
+  $html = email_render([
+    'heading' => $what.' is back',
+    'preheader' => 'You asked us to tell you. It is ready to order.',
+    'eyebrow' => 'Back in stock',
+    'greeting' => '',
+    'blocks' => [
+      eui_p('You asked us to email you when '.esc($what).' was back. It is in stock now.'),
+      eui_product($view),
+      eui_p('Stock is not held, so it is first come, first served.'),
+    ],
+    'cta' => ['label' => 'Shop '.$what, 'url' => (string)$view['url']],
+    'kind' => 'requested',
+  ]);
+  return [$what.' is back in stock', $html];
 }
 
+/* The send check stock:{pid} drops the notice if the product sold out again before it went. */
 function queue_back_in_stock($email, $what, $pid, $requestId){
-  list($subject, $html) = tpl_back_in_stock($what, $pid);
-  return mail_enqueue($email, '', 'back_in_stock', $subject, $html, 'back-in-stock-v1:'.(int)$requestId);
+  list($subject, $html) = tpl_back_in_stock($what, $pid, (string)$email);
+  return mail_enqueue($email, '', 'back_in_stock', $subject, $html, 'back-in-stock-v1:'.(int)$requestId, 0, ['check_ref' => 'stock:'.(int)$pid]);
 }
 
 /* One request per order ('review-v1:'.ref) and one reminder ('review-v1:r2:'.ref); the keys make a third impossible. */
@@ -877,16 +1217,20 @@ function queue_review_request($email, $name, array $items, $ref, $reminder = fal
   return mail_enqueue($email, $name, 'review_request', $subject, $html, ($reminder ? 'review-v1:r2:' : 'review-v1:').$ref);
 }
 
-function queue_birthday($email, $name, $code, $year){
-  list($subject, $html) = tpl_birthday($name, $code);
-  return mail_enqueue($email, $name, 'birthday', $subject, $html, 'birthday-v1:'.strtolower($email).':'.$year);
+/* One birthday note a year. $opts go to mail_enqueue (scheduled_at, country, expires_at); a gift code adds its check, so
+   an ended code stops the note (the registry marks it code_required). */
+function queue_birthday($email, $name, $code, $year, array $opts = []){
+  $country = strtoupper((string)($opts['country'] ?? ''));
+  list($subject, $html, $check) = array_pad(tpl_birthday($name, $code, $country !== '' ? email_country_zone($country) : ''), 3, '');
+  if ($check !== '') $opts['check_ref'] = $check;
+  return mail_enqueue($email, $name, 'birthday', $subject, $html, 'birthday-v1:'.strtolower($email).':'.$year, 0, $opts);
 }
 
 function broadcast_audience($which){
   $l = mailer_db();
   if (!$l || !ops_flag('BROADCASTS_ENABLED') || !marketing_program_approved('broadcast', 'v1')) return [];
   $which = in_array($which, ['all','customers','leads','subscribers'], true) ? $which : 'all';
-  $where = "consent_status='granted' AND suppressed=0";
+  $where = "consent_status='granted' AND suppressed=0 AND sunset_status<>'sunset'";
   if ($which === 'customers') $where .= ' AND paid_order_count>0';
   if ($which === 'leads') $where .= ' AND paid_order_count=0';
   if ($which === 'subscribers') $where .= " AND stage='subscriber'";
@@ -903,10 +1247,24 @@ function broadcast_count($which){
   return count(broadcast_audience($which));
 }
 
+/* A broadcast message as email blocks: pasted HTML as it is, plain text as one paragraph per blank-line block. */
+function broadcast_body_html($body){
+  $body = trim((string)$body);
+  if (strpos($body, '<') !== false) return $body;
+  $out = '';
+  foreach (preg_split('/\r?\n\s*\r?\n/', $body) as $part) if (trim($part) !== '') $out .= eui_p(nl2br(esc(trim($part)), false));
+  return $out;
+}
+
+/* A broadcast in the shared layout; the footer (consent line, unsubscribe link, postal address) is filled per reader at send time. */
+function broadcast_html($subject, $bodyHtml){
+  return email_render(['heading' => (string)$subject, 'blocks' => [(string)$bodyHtml], 'kind' => 'marketing']);
+}
+
 function mail_broadcast($which, $subject, $bodyHtml, $tag){
   if (!ops_flag('BROADCASTS_ENABLED') || !marketing_program_approved('broadcast', 'v1')) return [0,0];
   $recipients = broadcast_audience($which);
-  $html = email_layout($subject, $bodyHtml, null);
+  $html = broadcast_html($subject, $bodyHtml);
   $queued = 0;
   foreach ($recipients as $email => $name) {
     if (mail_enqueue($email, $name, 'broadcast', $subject, $html, 'broadcast-v1:'.$tag.':'.$email)) $queued++;
@@ -926,9 +1284,24 @@ function queue_verify($email, $name=''){
   mysqli_stmt_bind_param($stmt, 'ss', $email, $token);
   if (!mysqli_stmt_execute($stmt)) return false;
   $link = app_url().'/m/verify.php?e='.rawurlencode($email).'&t='.rawurlencode($token);
-  $body = '<p style="margin:0 0 14px">Confirm this email address to finish securing your Upward account.</p>';
-  $html = email_layout('Confirm your email.', $body, ['label'=>'Confirm email','url'=>$link]);
-  return mail_enqueue($email, $name, 'verify', 'Confirm your Upward email', $html, 'verify:'.hash('sha256', $email.'|'.$token));
+  list($subject, $html) = tpl_verify($name, $link);
+  return mail_enqueue($email, $name, 'verify', $subject, $html, 'verify:'.hash('sha256', $email.'|'.$token));
+}
+
+/* The confirm-your-email message: [subject, html] for this name and link. */
+function tpl_verify($name, $link){
+  $html = email_render([
+    'heading' => 'Confirm your email',
+    'preheader' => 'One click and you are set.',
+    'greeting' => email_first_name((string)$name),
+    'blocks' => [
+      eui_p('Please confirm this is your email address so your order and account emails reach you.'),
+      eui_p('If you did not create an Upward account, you can ignore this email.'),
+    ],
+    'cta' => ['label' => 'Confirm my email', 'url' => (string)$link],
+    'signoff' => true,
+  ]);
+  return ['Confirm your Upward email', $html];
 }
 
 function known_email(){
@@ -1109,57 +1482,11 @@ function lifecycle_generate(&$log){
   }
   $log[] = 'review-request queued: '.$reviews.', reminders: '.$reminders;
 
-  $replenishment = 0;
-  $query = mysqli_query($l, "SELECT o.id,o.ref,o.email,o.name
-    FROM m_orders o
-    WHERE o.payment_status='captured' AND o.amount_captured>0 AND o.is_subscription=0
-      AND COALESCE(o.paid_at,o.created_at) BETWEEN NOW()-INTERVAL 45 DAY AND NOW()-INTERVAL 28 DAY
-      AND NOT EXISTS (
-        SELECT 1 FROM m_orders newer
-        WHERE newer.email=o.email AND newer.payment_status='captured' AND newer.amount_captured>0
-          AND COALESCE(newer.paid_at,newer.created_at)>COALESCE(o.paid_at,o.created_at)
-      )
-    ORDER BY COALESCE(o.paid_at,o.created_at) DESC LIMIT 50");
-  if ($query) while ($order = mysqli_fetch_assoc($query)) {
-    $what = replenishment_item($l, (int)$order['id']);
-    if ($what === null) continue;   /* the order holds only short-program bottles: there is no supply to review */
-    if (queue_replenishment($order['email'], $order['name'], $what !== '' ? $what : 'your Upward routine', $order['ref'])) $replenishment++;
-  }
-  $log[] = 'replenishment queued: '.$replenishment;
+  /* the reorder reminders are an email series now, timed from when each bottle runs out: journey_scan_replenishment() */
+  $log[] = 'reorder reminders: see the email journeys job';
 
-  $winback = 0;
-  $query = mysqli_query($l, "SELECT c.email,c.first_name
-    FROM m_crm_contacts c
-    WHERE c.paid_order_count>0
-      AND c.last_paid_at BETWEEN NOW()-INTERVAL 180 DAY AND NOW()-INTERVAL 90 DAY
-      AND c.consent_status='granted' AND c.suppressed=0
-    ORDER BY c.last_paid_at ASC LIMIT 25");
-  if ($query) while ($contact = mysqli_fetch_assoc($query)) {
-    if (queue_winback($contact['email'], $contact['first_name'])) $winback++;
-  }
-  $log[] = 'win-back queued: '.$winback;
-
-  /* Quiz follow-up: a day after the quiz, opted in, no order since. Marked followed up whether or not a
-     message could be queued, so nobody is scanned twice. */
-  $quizFollow = 0;
-  @include_once __DIR__.'/quiz_engine.php';
-  if (function_exists('quiz_followup_due')) foreach (quiz_followup_due($l, 50) as $row) {
-    if (queue_quiz_followup($row)) $quizFollow++;
-    quiz_mark_followed($l, (int)$row['id']);
-  }
-  $log[] = 'quiz follow-up queued: '.$quizFollow;
-
-  /* Birthdays: customers who gave a date of birth in their account. mail_enqueue() sends only to
-     people with marketing consent when the birthday program is approved; the year in the key
-     means one note a year. The date is stored as text, so it is matched on month and day. */
-  $birthdays = 0;
-  $query = mysqli_query($l, "SELECT email,first_name FROM guest_registration
-    WHERE dob IS NOT NULL AND dob<>'' AND email<>'' AND DATE_FORMAT(STR_TO_DATE(dob,'%Y-%m-%d'),'%m-%d')=DATE_FORMAT(CURDATE(),'%m-%d')
-    ORDER BY id LIMIT 200");
-  if ($query) while ($customer = mysqli_fetch_assoc($query)) {
-    if (queue_birthday($customer['email'], $customer['first_name'], '', date('Y'))) $birthdays++;
-  }
-  $log[] = 'birthdays queued: '.$birthdays;
+  /* win-back, the quiz follow-up and birthdays are email series now: m/cron.d/52-email-journeys.php (m/inc/journeys.php) */
+  $log[] = 'win-back, quiz follow-up and birthday emails: see the email journeys job';
 }
 
 /* After a send fails: ['queued', minutes to wait] or ['failed', 0]. $attempts counts this failure. The waits grow
@@ -1220,7 +1547,7 @@ function mail_digest_owner_alerts(mysqli $l): int {
     $lines = '';
     foreach (array_slice($alerts, 0, 60) as $alert) {
       $subject = preg_replace('/^\[Upward\]\s*/', '', (string)$alert['subject']);
-      $lines .= '<tr><td style="padding:4px 12px 4px 0;white-space:nowrap;color:#6b655c;vertical-align:top">'.esc(substr((string)$alert['created_at'], 0, 16)).'</td><td style="padding:4px 0">'.esc((string)$subject).'</td></tr>';
+      $lines .= '<tr><td style="padding:4px 12px 4px 0;white-space:nowrap;color:#6b5a3a;vertical-align:top">'.esc(substr((string)$alert['created_at'], 0, 16)).'</td><td style="padding:4px 0">'.esc((string)$subject).'</td></tr>';
     }
     $more = count($alerts) - 60;
     $first = substr((string)$alerts[0]['created_at'], 0, 16); $last = substr((string)$alerts[count($alerts) - 1]['created_at'], 0, 16);
@@ -1230,14 +1557,14 @@ function mail_digest_owner_alerts(mysqli $l): int {
       .'<p style="margin:0 0 6px">Page errors are listed in Admin &gt; Errors, job failures in Admin &gt; Scheduled jobs, payments to check in Admin &gt; Payments to review. New alerts arrive one by one from now on.</p>';
     $base = app_url();
     $html = email_layout(count($alerts).' alerts while email was off', $body, $base !== '' ? ['label' => 'Open the admin', 'url' => rtrim($base, '/').'/m/admin/dashboard.php'] : null);
-    $html = str_replace('{{FOOTER_NOTICE}}', 'You are receiving this essential account or order message because you used Upward.', $html);
+    $html = str_replace('{{FOOTER_NOTICE}}', email_footer_notice('account_ops_alert', 'transactional', $to, ''), $html);
     $subject = '[Upward] '.count($alerts).' alerts while email was off';
     $dedupe = 'owner-alert-digest:'.substr(hash('sha256', $to.'|'.implode(',', $ids)), 0, 40);
     $messageRef = 'em_'.substr(hash('sha256', $dedupe), 0, 32);
     $payloadHash = hash('sha256', $subject."\0".$html);
     $insert = mysqli_prepare($l, "INSERT IGNORE INTO m_email_queue
-      (message_ref,to_email,to_name,flow,program_key,program_version,step_key,message_kind,subject,html,payload_sha256,status,delivery_status,dedupe_key,scheduled_at)
-      VALUES (?,?,'Upward owner','account_ops_alert','transactional','v1','account_ops_alert','transactional',?,?,?,'queued','pending',?,NOW())");
+      (message_ref,to_email,to_name,flow,program_key,program_version,step_key,message_kind,subject,html,payload_sha256,status,delivery_status,dedupe_key,scheduled_at,priority)
+      VALUES (?,?,'Upward owner','account_ops_alert','transactional','v1','account_ops_alert','transactional',?,?,?,'queued','pending',?,NOW(),0)");
     if (!$insert) { mysqli_rollback($l); continue; }
     mysqli_stmt_bind_param($insert, 'ssssss', $messageRef, $to, $subject, $html, $payloadHash, $dedupe);
     if (!mysqli_stmt_execute($insert) || mysqli_stmt_affected_rows($insert) !== 1) { mysqli_rollback($l); continue; }
@@ -1285,7 +1612,7 @@ function mail_process_queue($limit=50, &$log=null, array $kinds=[]){
     $freshSql = $backlog >= MAIL_BACKLOG_BATCH ? ' AND created_at>=NOW()-INTERVAL 1 HOUR' : '';
     $query = mysqli_query($l, "SELECT *,(created_at<NOW()-INTERVAL 1 HOUR) is_backlog FROM m_email_queue
       WHERE status='queued' AND scheduled_at<=NOW()".$kindSql.$freshSql."
-      ORDER BY (created_at<NOW()-INTERVAL 1 HOUR),id LIMIT 1 FOR UPDATE SKIP LOCKED");
+      ORDER BY (created_at<NOW()-INTERVAL 1 HOUR),priority,id LIMIT 1 FOR UPDATE SKIP LOCKED");
     $message = $query ? mysqli_fetch_assoc($query) : null;
     if (!$message) {
       mysqli_commit($l);
@@ -1302,26 +1629,21 @@ function mail_process_queue($limit=50, &$log=null, array $kinds=[]){
     }
     mysqli_commit($l);
 
-    if ($message['message_kind'] === 'marketing') {
-      if (!mail_marketing_allowed($message['to_email'], $message['flow'], $message['program_key'], $message['program_version'])) {
-        $stmt = mysqli_prepare($l, "UPDATE m_email_queue
-          SET status='suppressed',delivery_status='suppressed',
-              error='consent or program approval missing',claimed_at=NULL
-          WHERE id=? AND status='processing'");
-        mysqli_stmt_bind_param($stmt, 'i', $message['id']);
-        mysqli_stmt_execute($stmt);
-        $held++;
-        continue;
-      }
+    /* marketing permission (as before), then quiet hours, the frequency cap and the truth checks: mail_send_gate() */
+    $gate = mail_send_gate($l, $message);
+    if ($gate['action'] !== 'send') {
+      $held++;
+      continue;
     }
     $unsubscribe = $message['message_kind'] === 'marketing' ? unsub_url($message['to_email']) : '';
     list($ok, $result) = resend_send(
       $message['to_email'],
       $message['to_name'],
       $message['subject'],
-      $message['html'],
+      $gate['html'],
       $message['message_ref'],
-      $unsubscribe
+      $unsubscribe,
+      (string)($message['reply_to'] ?? '')
     );
     if ($ok) {
       $stmt = mysqli_prepare($l, "UPDATE m_email_queue
@@ -1412,24 +1734,30 @@ function resend_webhook_process($body, $svixId){
     'email.failed' => 'failed',
     'email.suppressed' => 'suppressed',
   ];
-  $deliveryStatus = $statusMap[$type] ?? 'received';
+  /* An open or a click says the person read it: the contact is marked engaged and the delivery status stays what it
+     was. Any other event this list does not know leaves the delivery status alone too. */
+  $engagement = ['email.opened' => 'opened', 'email.clicked' => 'clicked'];
+  $deliveryStatus = $statusMap[$type] ?? null;
   $queue = null;
   if ($providerId !== '') {
     $find = mysqli_prepare($l, "SELECT * FROM m_email_queue WHERE provider_id=? LIMIT 1");
     mysqli_stmt_bind_param($find, 's', $providerId);
     mysqli_stmt_execute($find);
     $queue = mysqli_fetch_assoc(mysqli_stmt_get_result($find));
-    $update = mysqli_prepare($l, "UPDATE m_email_queue SET delivery_status=? WHERE provider_id=?");
-    mysqli_stmt_bind_param($update, 'ss', $deliveryStatus, $providerId);
-    mysqli_stmt_execute($update);
+    if ($deliveryStatus !== null) {
+      $update = mysqli_prepare($l, "UPDATE m_email_queue SET delivery_status=? WHERE provider_id=?");
+      mysqli_stmt_bind_param($update, 'ss', $deliveryStatus, $providerId);
+      mysqli_stmt_execute($update);
+    }
   }
+  if ($queue && isset($engagement[$type])) email_mark_engaged((string)$queue['to_email']);
   if ($queue) {
     lifecycle_event(
       $queue['to_email'],
       $queue['program_key'],
       $queue['program_version'],
       $queue['step_key'],
-      $deliveryStatus,
+      $deliveryStatus ?? ($engagement[$type] ?? 'received'),
       'provider:'.$svixId
     );
     if (in_array($deliveryStatus, ['bounced','complained','suppressed'], true)) {

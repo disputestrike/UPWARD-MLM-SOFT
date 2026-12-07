@@ -49,7 +49,7 @@ function company_qty(mysqli $db, int $productId): int
 function latest_code(mysqli $db, string $email): string
 {
     $html = (string)stockist_value($db, "SELECT html FROM m_email_queue WHERE to_email=".stockist_q($db, $email)." AND flow='account_handover_code' ORDER BY id DESC LIMIT 1");
-    return preg_match('/letter-spacing:6px[^>]*>(\d{6})</', $html, $match) ? $match[1] : '';
+    return preg_match('/<!--eu:code-->.*?>(\d{6})</s', $html, $match) ? $match[1] : '';
 }
 function wrong_code(string $code): string
 {

@@ -49,6 +49,8 @@ function notify_doc_valid(string $purpose, string $orderRef, string $expires, st
 
 function notify_order_load(mysqli $db, string $orderRef): ?array
 {
+    $sample = $GLOBALS['upward_email_sample_order'] ?? null;
+    if (is_array($sample) && isset($sample['ref']) && strcasecmp((string)$sample['ref'], strtoupper(trim($orderRef))) === 0) return $sample;
     $stmt = $db->prepare('SELECT * FROM m_orders WHERE ref=? LIMIT 1');
     $ref = strtoupper(trim($orderRef));
     $stmt->bind_param('s', $ref);
@@ -168,18 +170,28 @@ function notify_fill(string $template, array $values): string
 }
 
 /*
- * Build and queue one account email. $paragraphs are trusted HTML (use notify_fill for anything
- * with a customer's values). Returns false, never throws, when it could not queue.
+ * Build and queue one account email in the shared layout (m/inc/email_ui.php): heading, "Hi {first}," (or "Hi there,"),
+ * the paragraphs, the button and "The Upward team". $paragraphs are trusted HTML (use notify_fill for anything with a
+ * customer's values). $opts: preheader, eyebrow, cta2 (a text link under the button) and blocks (building blocks used as
+ * the body in place of $paragraphs, for an email that needs rows or lists). Returns false, never throws, when it could
+ * not queue.
  */
-function notify_send(string $to, string $name, string $flow, string $subject, string $heading, array $paragraphs, ?array $cta, string $dedupe): bool
+function notify_send(string $to, string $name, string $flow, string $subject, string $heading, array $paragraphs, ?array $cta, string $dedupe, array $opts = []): bool
 {
     try {
-        if (strncmp($flow, 'account_', 8) !== 0 || !filter_var($to, FILTER_VALIDATE_EMAIL) || !function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
-        $first = notify_first_name($name);
-        $body = '<p style="margin:0 0 14px">'.($first !== '' ? 'Hi '.esc($first).',' : 'Hello,').'</p>';
-        foreach ($paragraphs as $paragraph) $body .= '<p style="margin:0 0 14px">'.$paragraph.'</p>';
-        $body .= '<p style="margin:0 0 6px">The Upward team</p>';
-        return (bool)mail_enqueue($to, $name, $flow, $subject, email_layout($heading, $body, $cta), $dedupe);
+        if (strncmp($flow, 'account_', 8) !== 0 || !filter_var($to, FILTER_VALIDATE_EMAIL) || !function_exists('mail_enqueue') || !function_exists('email_render')) return false;
+        $blocks = isset($opts['blocks']) ? array_map('strval', (array)$opts['blocks']) : array_map(static fn($p): string => eui_p((string)$p), $paragraphs);
+        $html = email_render([
+            'heading' => $heading,
+            'preheader' => (string)($opts['preheader'] ?? ''),
+            'eyebrow' => (string)($opts['eyebrow'] ?? ''),
+            'greeting' => email_first_name($name),
+            'blocks' => $blocks,
+            'cta' => $cta,
+            'cta2' => is_array($opts['cta2'] ?? null) ? $opts['cta2'] : null,
+            'signoff' => true,
+        ]);
+        return (bool)mail_enqueue($to, $name, $flow, $subject, $html, $dedupe);
     } catch (Throwable $error) {
         if (function_exists('log_error')) @log_error('notify_failed', $flow.': '.$error->getMessage());
         return false;
@@ -188,30 +200,55 @@ function notify_send(string $to, string $name, string $flow, string $subject, st
 
 /* ---------- customer events ---------- */
 
-/* The customer's order was marked delivered (called by admin when the status changes). */
+/* The customer's order was marked delivered (called by admin when the status changes). The email carries each
+   product's directions as printed on its label (at most four products), one link to the review form for this order's
+   first bottle (signed for this order, as feat/close-gap made it; the review request email follows weeks later), the
+   order status and the receipt. */
 function notify_order_delivered(mysqli $db, string $orderRef): bool
 {
     $order = notify_order_load($db, $orderRef);
     if (!$order) return false;
-    $first = $order['_items'][0] ?? null;
-    $receipt = notify_doc_link('receipt', (string)$order['ref']);
-    $paragraphs = [notify_fill('Your order {order_ref} is marked delivered.', ['order_ref' => $order['ref']])];
-    $status = function_exists('order_status_link') ? order_status_link((string)$order['ref']) : '';   /* opens without signing in (m/inc/order_mail.php) */
-    if ($status !== '') $paragraphs[] = 'You can check on this order at any time: <a href="'.esc($status).'">order status</a>.';
-    if ($first && !empty($first['product_id'])) {
-        /* the review form for this order's first bottle (a pack opens into its bottles), signed for this order */
-        if (!function_exists('review_link')) @include_once __DIR__.'/reviews.php';
-        $reviewItems = function_exists('review_request_items') ? review_request_items($db, (int)$order['id']) : [];
-        $reviewLink = function_exists('review_link') ? review_link((string)$order['ref'], (int)($reviewItems[0]['pid'] ?? $first['product_id'])) : '';
-        if ($reviewLink !== '') $paragraphs[] = 'After a couple of weeks with it, tell others what you think: <a href="'.esc($reviewLink).'">write a review</a>.';
+    $ref = (string)$order['ref'];
+    $receipt = notify_doc_link('receipt', $ref);
+    $status = function_exists('order_status_link') ? order_status_link($ref) : '';   /* opens without signing in (m/inc/order_mail.php) */
+    $uses = [];
+    foreach ($order['_items'] as $item) {
+        $pid = (int)($item['product_id'] ?? 0);
+        if ($pid <= 0 || isset($uses[$pid]) || count($uses) >= 4) continue;
+        $view = function_exists('email_product_view') ? email_product_view($pid, '') : [];
+        $use = trim((string)($view['use'] ?? ''));
+        if ($use === '') continue;
+        $uses[$pid] = '<b>'.esc(trim((string)($view['name'] ?? '')) ?: (string)$item['name']).'</b><br>'.esc($use);
     }
-    if ($receipt !== '') $paragraphs[] = 'Your receipt is here whenever you need it: <a href="'.esc($receipt).'">open receipt</a>.';
-    return notify_send((string)$order['email'], (string)$order['name'], 'account_order_delivered', 'Your Upward order '.$order['ref'].' was delivered',
-        'Your order was delivered', $paragraphs, $receipt !== '' ? ['label' => 'Open your receipt', 'url' => $receipt] : null, 'delivered:'.$order['ref']);
+    $blocks = [];
+    if ($uses) {
+        $blocks[] = eui_p(notify_fill('Your order {order_ref} was delivered. Here is how to take each product, as printed on its label:', ['order_ref' => $ref]));
+        foreach ($uses as $html) $blocks[] = eui_p($html);
+        $blocks[] = eui_p('Tip: keep the bottle where you will see it at the time the label gives.');
+    } else {
+        $blocks[] = eui_p(notify_fill('Your order {order_ref} was delivered. The directions are printed on every label.', ['order_ref' => $ref]));
+    }
+    /* the review form for this order's first bottle (a pack opens into its bottles), signed for this order */
+    $first = $order['_items'][0] ?? null;
+    if ($first && !empty($first['product_id'])) {
+        if (!function_exists('review_link')) @include_once __DIR__.'/reviews.php';
+        $reviewItems = function_exists('review_request_items') ? review_request_items($db, (int)($order['id'] ?? 0)) : [];
+        $reviewLink = function_exists('review_link') ? review_link($ref, (int)($reviewItems[0]['pid'] ?? $first['product_id'])) : '';
+        if ($reviewLink !== '') $blocks[] = eui_p('After a couple of weeks with it, tell others what you think: '.eui_link('write a review', $reviewLink).'.');
+    }
+    $blocks[] = eui_p('Anything missing or damaged? Reply to this email and we will put it right.');
+    $links = [];
+    if ($status !== '') $links[] = eui_link('Order status', $status);
+    if ($receipt !== '') $links[] = eui_link('Receipt', $receipt);
+    if ($links) $blocks[] = eui_p(implode(' &middot; ', $links));
+    $view = $status !== '' ? $status : (function_exists('order_status_url') ? order_status_url($ref) : '');
+    return notify_send((string)$order['email'], (string)$order['name'], 'account_order_delivered', 'Your Upward order '.$ref.' was delivered',
+        'Your order arrived', [], $view !== '' ? ['label' => 'View your order', 'url' => $view] : null, 'delivered:'.$ref,
+        ['preheader' => 'How to take what is in the box, straight from the label.', 'eyebrow' => 'Delivered', 'blocks' => $blocks]);
 }
 
 /* A bank-transfer proof was not accepted. The customer paid once, so the email says that the same receipt and bank
-   reference can be sent again, and until when (the reservation's pay-by time, which a rejection moves to at least a
+   reference can be uploaded again, and until when (the reservation's pay-by time, which a rejection moves to at least a
    day ahead). $key tells one rejection of an order from the next, so a second rejection is emailed too. */
 function notify_proof_rejected(mysqli $db, string $orderRef, string $reason, string $key = ''): bool
 {
@@ -225,13 +262,15 @@ function notify_proof_rejected(mysqli $db, string $orderRef, string $reason, str
     } elseif (function_exists('bank_transfer_proof_link')) {
         $link = bank_transfer_proof_link((string)$order['ref'], time() + 3 * 86400);
     }
+    $why = rtrim(trim($reason !== '' ? $reason : 'it could not be matched to a payment in our bank account'), '.');
     $paragraphs = [
         notify_fill('We could not accept the payment proof you sent for order {order_ref}.', ['order_ref' => $order['ref']]),
-        notify_fill('Reason: {reason}', ['reason' => $reason !== '' ? $reason : 'it could not be matched to a payment in our bank account']),
-        'Your order is still reserved'.($until !== '' ? notify_fill(' until {until}', ['until' => $until]) : '').'. If your transfer has gone through, send the same receipt and bank reference again. If something on it was wrong, send the corrected one. The same bank details and payment reference apply.',
+        notify_fill('Reason: {reason}.', ['reason' => $why]),
+        'Your order is still reserved'.($until !== '' ? notify_fill(' until {until}', ['until' => $until]) : '').'. If your transfer went through, upload the same receipt and bank reference again. If something on it was wrong, upload the corrected one. The bank details and payment reference stay the same.',
     ];
     return notify_send((string)$order['email'], (string)$order['name'], 'account_payment_proof_rejected', 'Please send your payment proof again for order '.$order['ref'],
-        'We need your payment proof again', $paragraphs, $link !== '' ? ['label' => 'Upload your proof', 'url' => $link] : null, 'proofrej:'.$order['ref'].':'.substr(md5($reason.'|'.$key), 0, 8));
+        'We need your payment proof again', $paragraphs, $link !== '' ? ['label' => 'Upload your proof', 'url' => $link] : null, 'proofrej:'.$order['ref'].':'.substr(md5($reason.'|'.$key), 0, 8),
+        ['preheader' => 'Your order is still reserved. Here is what to send.']);
 }
 
 /* A payment arrived that could not be turned into an order by itself and is waiting for a person (Admin > Payments to
@@ -239,12 +278,11 @@ function notify_proof_rejected(mysqli $db, string $orderRef, string $reason, str
 function notify_payment_under_review(string $email, string $name, string $orderRef, string $amountText): bool
 {
     $paragraphs = [
-        notify_fill('We received your payment of {amount} for order {order_ref}.', ['amount' => $amountText, 'order_ref' => $orderRef]),
-        'It needs a check by our team before the order is confirmed. You do not need to do anything, and please do not pay again.',
+        notify_fill('We received your payment of {amount} for order {order_ref}. Our team needs to check it before the order is confirmed. You do not need to do anything, and please do not pay again.', ['amount' => $amountText, 'order_ref' => $orderRef]),
         'We will email you as soon as it is confirmed. If the order cannot go ahead, the payment is refunded in full.',
     ];
     return notify_send($email, $name, 'account_payment_review', 'We are checking your payment for order '.$orderRef,
-        'We are checking your payment', $paragraphs, null, 'payrev:'.$orderRef);
+        'We are checking your payment', $paragraphs, null, 'payrev:'.$orderRef, ['preheader' => 'Your payment reached us. Please do not pay again.']);
 }
 
 /* ---------- owner alerts ---------- */
@@ -270,14 +308,23 @@ function owner_alert(string $onceKey, string $subject, string $body, string $adm
         $to = owner_alert_address();
         if ($to === '' || $onceKey === '') return false;
         if (!function_exists('mail_enqueue')) @include_once __DIR__.'/mailer.php';
-        if (!function_exists('mail_enqueue') || !function_exists('email_layout')) return false;
-        $base = function_exists('app_url') ? rtrim((string)app_url(), '/') : '';
-        $cta = ($adminPath !== '' && $base !== '') ? ['label' => 'Open in admin', 'url' => $base.$adminPath] : null;
-        $html = email_layout($subject, '<p style="white-space:pre-wrap">'.esc($body).'</p>', $cta);
+        if (!function_exists('mail_enqueue') || !function_exists('email_render')) return false;
+        $html = owner_alert_html($subject, $body, $adminPath);
         return (bool)mail_enqueue($to, 'Upward owner', 'account_ops_alert', '[Upward] '.$subject, $html, 'owner-alert:'.substr(hash('sha256', $onceKey), 0, 40));
     } catch (Throwable $error) {
         return false;
     }
+}
+
+/* Returns the owner alert HTML for a subject, body and optional admin link. */
+function owner_alert_html(string $subject, string $body, string $adminPath = ''): string
+{
+    $base = function_exists('app_url') ? rtrim((string)app_url(), '/') : '';
+    $cta = ($adminPath !== '' && $base !== '') ? ['label' => 'Open in admin', 'url' => $base.$adminPath] : null;
+    /* the shared layout, without a greeting or sign-off: one paragraph per blank-line block of the body */
+    $blocks = [];
+    foreach (preg_split('/\n\s*\n/', trim($body)) as $part) if (trim($part) !== '') $blocks[] = eui_p(nl2br(esc(trim($part)), false));
+    return email_render(['heading' => $subject, 'blocks' => $blocks, 'cta' => $cta]);
 }
 
 /* Money was taken but no order could be made from it (amount or merchant did not match, the payment came after its
@@ -450,17 +497,27 @@ function notify_scan_refunds(mysqli $db): int
         $order = notify_order_load($db, (string)$row['order_ref']);
         if (!$order) continue;
         $currency = (string)($row['currency'] ?: $order['currency']);
-        $credit = notify_doc_link('credit-note', (string)$order['ref']);
-        $method = notify_payment_label((string)$order['payment_provider']);
-        $paragraphs = [
-            notify_fill('We refunded {amount} for order {order_ref}.', ['amount' => money_in((float)$row['amount'], $currency), 'order_ref' => $order['ref']]),
-            'It goes back to the way you paid'.($method !== '' ? ' ('.esc($method).')' : '').'. It can take 5 to 10 business days to show on your statement.',
-        ];
-        if ($credit !== '') $paragraphs[] = 'Your credit note: <a href="'.esc($credit).'">open credit note</a>.';
-        if (notify_send((string)$order['email'], (string)$order['name'], 'account_refund_issued', 'Your Upward refund for order '.$order['ref'],
-            'Your refund is on its way', $paragraphs, $credit !== '' ? ['label' => 'Open credit note', 'url' => $credit] : null, 'refund:'.(int)$row['id'])) $sent++;
+        $m = notify_refund_message($order, (float)$row['amount'], $currency);
+        if (notify_send((string)$order['email'], (string)$order['name'], 'account_refund_issued', $m['subject'],
+            $m['heading'], $m['paragraphs'], $m['cta'], 'refund:'.(int)$row['id'], $m['opts'])) $sent++;
     }
     return $sent;
+}
+
+/* Returns the refund message fields from an order and adjustment amount. */
+function notify_refund_message(array $order, float $amount, string $currency): array
+{
+    $credit = notify_doc_link('credit-note', (string)$order['ref']);
+    $method = notify_payment_label((string)$order['payment_provider']);
+    $amount = money_in($amount, $currency);
+    $paragraphs = [
+        notify_fill('We refunded {amount} for order {order_ref}.', ['amount' => $amount, 'order_ref' => $order['ref']])
+            .' It goes back to the way you paid'.($method !== '' ? ' ('.esc($method).')' : '').' and can take 5 to 10 business days to show on your statement.',
+    ];
+    if ($credit !== '') $paragraphs[] = 'Your credit note is ready.';
+    return ['subject' => 'Your Upward refund for order '.$order['ref'], 'heading' => 'Your refund is on its way',
+        'paragraphs' => $paragraphs, 'cta' => $credit !== '' ? ['label' => 'Open credit note', 'url' => $credit] : null,
+        'opts' => ['preheader' => $amount.' is on its way back to you.']];
 }
 
 /* The partner's country and money rules, for amounts in a partner email. */
@@ -501,45 +558,61 @@ function notify_scan_statements(mysqli $db): int
         JOIN m_compensation_periods p ON p.period_ref=w.period_ref AND p.status='posted' AND p.posted_at>=NOW()-INTERVAL 10 DAY
         WHERE w.gross_points>0 ORDER BY w.id LIMIT 2000");
     if (!$res) return 0;
-    $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
     while ($row = $res->fetch_assoc()) {
         if (!notify_partner_in_program((string)$row['participant_id'])) continue;
         $contact = notify_partner_contact($db, (string)$row['participant_id']);
         if (!$contact) continue;
         $country = notify_partner_country((string)$row['participant_id']);
-        $points = (float)$row['gross_points'];
-        $paragraphs = [
-            notify_fill('Your statement for the week ending {week} is posted.', ['week' => comp_week_day((string)$row['week_ends_at'], true)]),
-            notify_fill('It shows {points} points, which is {amount} at your country rate. Amounts held for the return period are shown on the statement.', ['points' => rtrim(rtrim(number_format($points, 2), '0'), '.'), 'amount' => notify_partner_money($country, $points)]),
-        ];
-        if (notify_send((string)$contact['canonical_email'], (string)$contact['display_name'], 'account_statement_posted', 'Your Upward statement is posted',
-            'Your weekly statement is posted', $paragraphs, ['label' => 'Open your statement', 'url' => $base.'/m/business-statements.php'], 'stmt:'.$row['participant_id'].':'.$row['period_ref'])) $sent++;
+        $m = notify_statement_message((string)$row['week_ends_at'], (float)$row['gross_points'], $country);
+        if (notify_send((string)$contact['canonical_email'], (string)$contact['display_name'], 'account_statement_posted', $m['subject'],
+            $m['heading'], $m['paragraphs'], $m['cta'], 'stmt:'.$row['participant_id'].':'.$row['period_ref'], $m['opts'])) $sent++;
     }
     return $sent;
+}
+
+/* Returns the weekly statement message fields for a partner country. */
+function notify_statement_message(string $weekEndsAt, float $points, array $country): array
+{
+    $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
+    $paragraphs = [
+        notify_fill('Your statement for the week ending {week} is posted.', ['week' => comp_week_day($weekEndsAt, true, 'M j, Y')]),
+        notify_fill('It shows {points} points, which is {amount} at your country rate. Amounts held for the return period are shown on the statement.', ['points' => rtrim(rtrim(number_format($points, 2), '0'), '.'), 'amount' => notify_partner_money($country, $points)]),
+    ];
+    return ['subject' => 'Your weekly Upward statement is ready', 'heading' => 'Your weekly statement is ready',
+        'paragraphs' => $paragraphs, 'cta' => ['label' => 'Open your statement', 'url' => $base.'/m/business-statements.php'], 'opts' => []];
 }
 
 /* Payout requests: requested, approved, paid, rejected. Each status is emailed once. */
 function notify_scan_payouts(mysqli $db): int
 {
     $sent = 0;
-    $words = ['requested' => 'received', 'approved' => 'approved', 'paid' => 'paid', 'rejected' => 'declined'];
     $res = $db->query("SELECT request_ref,participant_id,status,amount,currency,local_amount,local_currency,decision_note FROM m_compensation_payout_requests
         WHERE status IN ('requested','approved','paid','rejected') AND GREATEST(requested_at,COALESCE(approved_at,requested_at),COALESCE(paid_at,requested_at),COALESCE(rejected_at,requested_at))>=NOW()-INTERVAL 30 DAY ORDER BY id LIMIT 500");
     if (!$res) return 0;
-    $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
     while ($row = $res->fetch_assoc()) {
         $contact = notify_partner_contact($db, (string)$row['participant_id']);
         if (!$contact) continue;
-        $local = (float)($row['local_amount'] ?? 0) > 0;
-        $amount = money_in($local ? (float)$row['local_amount'] : (float)$row['amount'], $local ? (string)$row['local_currency'] : (string)$row['currency']);
         $status = (string)$row['status'];
-        $paragraphs = [notify_fill('Your payout request {ref} for {amount} is now {state}.', ['ref' => $row['request_ref'], 'amount' => $amount, 'state' => $words[$status]])];
-        if ($status === 'rejected' && trim((string)$row['decision_note']) !== '') $paragraphs[] = notify_fill('Note from our team: {note}', ['note' => $row['decision_note']]);
-        if ($status === 'paid') $paragraphs[] = 'It was sent to the payout account on your profile. Banks can take a day or two to show it.';
-        if (notify_send((string)$contact['canonical_email'], (string)$contact['display_name'], 'account_payout_status', 'Your Upward payout request is '.$words[$status],
-            'Payout '.$words[$status], $paragraphs, ['label' => 'Open payouts', 'url' => $base.'/m/business-payout.php'], 'payout:'.$row['request_ref'].':'.$status)) $sent++;
+        $m = notify_payout_message($row);
+        if (notify_send((string)$contact['canonical_email'], (string)$contact['display_name'], 'account_payout_status', $m['subject'],
+            $m['heading'], $m['paragraphs'], $m['cta'], 'payout:'.$row['request_ref'].':'.$status, $m['opts'])) $sent++;
     }
     return $sent;
+}
+
+/* Returns the payout status message fields from a request row. */
+function notify_payout_message(array $row): array
+{
+    $words = ['requested' => 'received', 'approved' => 'approved', 'paid' => 'paid', 'rejected' => 'declined'];
+    $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
+    $local = (float)($row['local_amount'] ?? 0) > 0;
+    $amount = money_in($local ? (float)$row['local_amount'] : (float)$row['amount'], $local ? (string)$row['local_currency'] : (string)$row['currency']);
+    $status = (string)$row['status'];
+    $paragraphs = [notify_fill('Your payout request {ref} for {amount} is now {state}.', ['ref' => $row['request_ref'], 'amount' => $amount, 'state' => $words[$status]])];
+    if ($status === 'rejected' && trim((string)$row['decision_note']) !== '') $paragraphs[] = notify_fill('Note from our team: {note}', ['note' => $row['decision_note']]);
+    if ($status === 'paid') $paragraphs[] = 'It was sent to the payout account on your profile. Banks can take a day or two to show it.';
+    return ['subject' => 'Your Upward payout request is '.$words[$status], 'heading' => 'Payout '.$words[$status],
+        'paragraphs' => $paragraphs, 'cta' => ['label' => 'Open payouts', 'url' => $base.'/m/business-payout.php'], 'opts' => []];
 }
 
 /* A partner moved up a rank. */
@@ -548,17 +621,25 @@ function notify_scan_ranks(mysqli $db): int
     $sent = 0;
     $res = $db->query('SELECT rank_event_ref,participant_id,achieved_rank FROM m_rank_events WHERE achieved_rank>previous_rank AND achieved_at>=NOW()-INTERVAL 10 DAY ORDER BY id LIMIT 500');
     if (!$res) return 0;
-    $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
     while ($row = $res->fetch_assoc()) {
         if (!notify_partner_in_program((string)$row['participant_id'])) continue;
         $contact = notify_partner_contact($db, (string)$row['participant_id']);
         if (!$contact) continue;
         $rank = function_exists('backoffice_rank_name') ? backoffice_rank_name((int)$row['achieved_rank']) : 'a new rank';
-        $paragraphs = [notify_fill('You reached the rank {rank}.', ['rank' => $rank]), 'Your rank page shows what the next one asks for.'];
-        if (notify_send((string)$contact['canonical_email'], (string)$contact['display_name'], 'account_rank_achieved', 'You reached '.$rank.' at Upward',
-            'You reached '.$rank, $paragraphs, ['label' => 'See your rank', 'url' => $base.'/m/business-ranks.php'], 'rank:'.$row['rank_event_ref'])) $sent++;
+        $m = notify_rank_message($rank);
+        if (notify_send((string)$contact['canonical_email'], (string)$contact['display_name'], 'account_rank_achieved', $m['subject'],
+            $m['heading'], $m['paragraphs'], $m['cta'], 'rank:'.$row['rank_event_ref'], $m['opts'])) $sent++;
     }
     return $sent;
+}
+
+/* Returns the rank achievement message fields for a rank name. */
+function notify_rank_message(string $rank): array
+{
+    $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
+    return ['subject' => 'You reached '.$rank, 'heading' => 'You reached '.$rank,
+        'paragraphs' => [notify_fill('Congratulations. You reached the rank {rank}.', ['rank' => $rank]), 'Your rank page shows what the next one asks for.'],
+        'cta' => ['label' => 'See your rank', 'url' => $base.'/m/business-ranks.php'], 'opts' => []];
 }
 
 /* A new person joined a partner's team (first name and ID only). */
@@ -569,17 +650,25 @@ function notify_scan_team_joins(mysqli $db): int
         LEFT JOIN m_people p ON p.legacy_distributor_id=r.member_id AND p.account_kind='distributor'
         WHERE r.sponsor_id<>'' AND r.relationship_status='active' AND r.effective_at>=NOW()-INTERVAL 7 DAY ORDER BY r.id LIMIT 500");
     if (!$res) return 0;
-    $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
     while ($row = $res->fetch_assoc()) {
         if (!notify_partner_in_program((string)$row['sponsor_id'])) continue;
         $contact = notify_partner_contact($db, (string)$row['sponsor_id']);
         if (!$contact) continue;
-        $paragraphs = [notify_fill('{name} ({id}) joined your team on {date}.', ['name' => notify_first_name((string)$row['display_name']) ?: 'A new Brand Partner', 'id' => $row['member_id'], 'date' => substr((string)$row['effective_at'], 0, 10)]),
-            'You can see where they sit in your team tree.'];
-        if (notify_send((string)$contact['canonical_email'], (string)$contact['display_name'], 'account_team_enrolled', 'Someone joined your Upward team',
-            'A new Brand Partner joined your team', $paragraphs, ['label' => 'Open your team tree', 'url' => $base.'/m/business-tree.php'], 'teamjoin:'.$row['member_id'])) $sent++;
+        $m = notify_team_join_message((string)$row['display_name'], (string)$row['member_id'], (string)$row['effective_at']);
+        if (notify_send((string)$contact['canonical_email'], (string)$contact['display_name'], 'account_team_enrolled', $m['subject'],
+            $m['heading'], $m['paragraphs'], $m['cta'], 'teamjoin:'.$row['member_id'], $m['opts'])) $sent++;
     }
     return $sent;
+}
+
+/* Returns the new team member message fields from their plain details. */
+function notify_team_join_message(string $displayName, string $memberId, string $effectiveAt): array
+{
+    $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
+    return ['subject' => 'A new Brand Partner joined your team', 'heading' => 'A new Brand Partner joined your team',
+        'paragraphs' => [notify_fill('{name} ({id}) joined your team on {date}.', ['name' => notify_first_name($displayName) ?: 'A new Brand Partner', 'id' => $memberId, 'date' => email_date($effectiveAt)]),
+            'You can see where they sit in your team tree.'],
+        'cta' => ['label' => 'Open your team tree', 'url' => $base.'/m/business-tree.php'], 'opts' => []];
 }
 
 /* A customer paid for an order through a partner's link (buyer's first name only). The PV in the email is the PV on the
@@ -591,18 +680,26 @@ function notify_scan_team_orders(mysqli $db): int
         WHERE payment_status IN ('captured','paid') AND compensation_sponsor_id<>'' AND compensation_sponsor_id<>user_id AND commissionable_bv>0
           AND paid_at>=NOW()-INTERVAL 3 DAY ORDER BY id LIMIT 500");
     if (!$res) return 0;
-    $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
     while ($row = $res->fetch_assoc()) {
         if (!notify_partner_in_program((string)$row['compensation_sponsor_id'])) continue;
         $contact = notify_partner_contact($db, (string)$row['compensation_sponsor_id']);
         if (!$contact) continue;
-        $paragraphs = [notify_fill('{name} paid for order {ref} through your link: {amount}, {pv} PV.', ['name' => notify_first_name((string)$row['name']) ?: 'A customer', 'ref' => $row['ref'],
-            'amount' => money_in((float)$row['total'], (string)$row['currency']), 'pv' => rtrim(rtrim(number_format((float)$row['commissionable_bv'], 2), '0'), '.')]),
-            'Your weekly statement shows what it counts for once the week closes.'];
-        if (notify_send((string)$contact['canonical_email'], (string)$contact['display_name'], 'account_team_order', 'An order came through your Upward link',
-            'An order came through your link', $paragraphs, ['label' => 'Open your orders', 'url' => $base.'/m/business-customers.php'], 'teamorder:'.$row['ref'])) $sent++;
+        $m = notify_team_order_message($row);
+        if (notify_send((string)$contact['canonical_email'], (string)$contact['display_name'], 'account_team_order', $m['subject'],
+            $m['heading'], $m['paragraphs'], $m['cta'], 'teamorder:'.$row['ref'], $m['opts'])) $sent++;
     }
     return $sent;
+}
+
+/* Returns the team order message fields from an order row. */
+function notify_team_order_message(array $row): array
+{
+    $base = function_exists('canonical_base_url') ? rtrim(canonical_base_url(), '/') : '';
+    return ['subject' => 'An order came through your link', 'heading' => 'An order came through your link',
+        'paragraphs' => [notify_fill('{name} paid for order {ref} through your link: {amount}, {pv} PV.', ['name' => notify_first_name((string)$row['name']) ?: 'A customer', 'ref' => $row['ref'],
+            'amount' => money_in((float)$row['total'], (string)$row['currency']), 'pv' => rtrim(rtrim(number_format((float)$row['commissionable_bv'], 2), '0'), '.')]),
+            'Your weekly statement shows what it counts for once the week closes.'],
+        'cta' => ['label' => 'Open your orders', 'url' => $base.'/m/business-customers.php'], 'opts' => []];
 }
 
 /* Everything above, each isolated. Called from m/cron.d/50-notifications.php. */

@@ -45,7 +45,7 @@ admin_pagehead('CRM & lifecycle', 'Aggregate launch controls and delivery health
     <table class="dtable"><tr><th>Gate</th><th>Status</th></tr>
       <?php foreach ($gates as $label=>$enabled): ?><tr><td><?= esc($label) ?></td><td><?= a_pill($enabled ? 'enabled' : 'disabled') ?></td></tr><?php endforeach; ?>
     </table>
-    <p class="adm-muted" style="margin-top:1rem;font-size:.82rem">Approved programs: <?= esc(trim((string)(getenv('APPROVED_MARKETING_PROGRAMS') ?: 'none')) ?: 'none') ?></p>
+    <p class="adm-muted" style="margin-top:1rem;font-size:.82rem">Approved programs: <?= esc(implode(', ', array_keys(approved_marketing_programs())) ?: 'none') ?></p>
   </div>
   <div class="dpanel">
     <h3>Lifecycle enrollments</h3>

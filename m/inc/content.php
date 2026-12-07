@@ -948,16 +948,19 @@ function content_contact_submit(array $post): array
     }
 
     $to = company_setting('support_email');
-    $rows = [['Name', $name], ['Email', $email], ['Topic', $topics[$topicKey]]];
-    if ($order !== '') $rows[] = ['Order reference', $order];
-    $table = '';
-    foreach ($rows as [$label, $value]) $table .= '<tr><td style="padding:4px 12px 4px 0;color:#6e776e">'.esc($label).'</td><td style="padding:4px 0"><b>'.esc($value).'</b></td></tr>';
-    $body = '<p style="margin:0 0 12px">A message was sent from the contact form on the website. Reply to the sender at their email address below.</p>'
-        .'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px;font-size:14px">'.$table.'</table>'
-        .'<div style="white-space:normal;border-left:3px solid #e8e0d0;padding:4px 0 4px 12px">'.nl2br(esc($message), false).'</div>';
-    $subject = 'Website message: '.$topics[$topicKey].' from '.$name;
+    [$subject, $html] = content_contact_message_email($name, $email, (string)$topics[$topicKey], $order, $message);
     $dedupe = 'contact:'.hash('sha256', $email."\0".$message);
-    $queued = function_exists('mail_enqueue') && mail_enqueue($to, company_setting('legal_name').' support', 'account_contact_message', $subject, email_layout('New message from the website', $body), $dedupe);
+    /* reply_to: support answers the sender by replying to this email */
+    $queued = function_exists('mail_enqueue') && mail_enqueue($to, company_setting('legal_name').' support', 'account_contact_message', $subject, $html, $dedupe, 0, ['reply_to' => $email]);
+    /* a question about the Brand Partner program from a country that runs it is kept, and its sender may ask for the
+       program emails (content_partner_interest()) */
+    $partnerCountry = '';
+    if ($topicKey === 'partner' && function_exists('country_current') && function_exists('country_mlm')) {
+        $here = strtoupper((string)(country_current()['country_code'] ?? ''));
+        if (country_mlm($here)) $partnerCountry = $here;
+    }
+    if ($queued) content_contact_receipt($email, $name, (string)$topics[$topicKey], $message, $partnerCountry);
+    if ($queued && $partnerCountry !== '') content_partner_interest($email, $name, $partnerCountry, !empty($post['partner_info']), $message);
     if (!$queued) {
         $db = db();
         $existing = $db ? content_row($db, 'SELECT id FROM m_email_queue WHERE dedupe_key=? LIMIT 1', 's', [$dedupe]) : null;
@@ -965,6 +968,82 @@ function content_contact_submit(array $post): array
         return ['ok' => false, 'message' => 'Your message could not be sent just now. Please email '.$to.' directly.', 'errors' => []];
     }
     return ['ok' => true, 'message' => 'Thank you, '.$name.'. We have received your message and replies will go to '.$email.'.', 'errors' => []];
+}
+
+/* Returns the support contact email subject and HTML from submitted fields. */
+function content_contact_message_email(string $name, string $email, string $topic, string $order, string $message): array
+{
+    $rows = [['Name', $name], ['Email', $email], ['Topic', $topic]];
+    if ($order !== '') $rows[] = ['Order reference', $order];
+    /* to support: the fields, the message, and replies go straight to the sender; no greeting or sign-off */
+    $html = email_render([
+        'heading' => 'New message from the website',
+        'blocks' => [
+            eui_p('A message was sent from the contact form on the website.'),
+            eui_rows($rows),
+            eui_quote($message),
+            eui_p('Reply to this email to answer '.esc($name).' directly.'),
+        ],
+    ]);
+    return ['Website message from '.$name.': '.$topic, $html];
+}
+
+/* A question about the Brand Partner program from a country that runs it ($country): kept in m_partner_interest with a
+   fingerprint of the message (never the message, which goes to the support mailbox). When the sender ticked "Send me
+   information about the Brand Partner program by email" ($consent) the two applicant emails start (partner_applicant
+   in m/inc/journeys.php). That box asks for this program information only: no marketing consent is recorded. Never
+   throws. */
+function content_partner_interest(string $email, string $name, string $country, bool $consent, string $message): bool
+{
+    try {
+        $db = db();
+        $email = strtolower(trim($email));
+        if (!$db || $email === '' || $country === '') return false;
+        $flag = $consent ? 1 : 0;
+        $sha = hash('sha256', $message);
+        $name = mb_substr($name, 0, 190);
+        $stmt = $db->prepare("INSERT INTO m_partner_interest (email,name,country_code,consent,status,message_sha256) VALUES (?,?,?,?,'new',?)");
+        if (!$stmt) return false;
+        $stmt->bind_param('sssis', $email, $name, $country, $flag, $sha);
+        if (!$stmt->execute()) return false;
+        $id = (int)$db->insert_id;
+        if ($consent && function_exists('journey_enroll')) journey_enroll($email, 'partner_applicant', (string)$id, '', ['name' => $name, 'country' => $country]);
+        return true;
+    } catch (Throwable $error) {
+        return false;
+    }
+}
+
+/* The sender's copy (account_contact_received, transactional): we got the message and a person will reply. One per
+   message, and none when this address already got one in the last 10 minutes, so the form cannot be used to send
+   strangers a stream of email. Nothing proves the sender owns the address, so the copy carries none of their words:
+   no name and no message, only fixed sentences and the topic they picked from our list. A question about the Brand
+   Partner program from a country that runs it ($partnerCountry) says the next steps for that country will follow.
+   Never throws. */
+function content_contact_receipt(string $email, string $name, string $topic, string $message, string $partnerCountry = ''): bool
+{
+    try {
+        $db = db();
+        if (!$db || !function_exists('mail_enqueue') || !function_exists('email_render')) return false;
+        $recent = content_row($db, "SELECT id FROM m_email_queue WHERE to_email=? AND flow='account_contact_received' AND created_at>=NOW()-INTERVAL 10 MINUTE LIMIT 1", 's', [$email]);
+        if ($recent) return false;
+        $place = '';
+        if ($partnerCountry !== '' && function_exists('country_get')) $place = trim((string)(country_get($partnerCountry)['name'] ?? ''));
+        $html = email_render([
+            'heading' => 'We got your message',
+            'preheader' => 'A person on our team will reply to this address.',
+            'blocks' => [
+                eui_p('Thanks for writing to us. A person on our team will reply to this address.'),
+                $place !== '' ? eui_p('You asked about becoming a Brand Partner. We will reply with the next steps for '.esc($place).'.') : '',
+                eui_rows([['Topic', $topic]]),
+                eui_p('To add anything, reply to this email.'),
+            ],
+            'signoff' => true,
+        ]);
+        return (bool)mail_enqueue($email, '', 'account_contact_received', 'We got your message', $html, 'contact-received:'.hash('sha256', $email.'|'.$message));
+    } catch (Throwable $error) {
+        return false;
+    }
 }
 
 /* ---------------------------------------------------------------- income disclosure */

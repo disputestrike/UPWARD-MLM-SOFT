@@ -652,33 +652,40 @@ function order_currency_for($ref, $t=[]){
 
 function queue_order_confirmation($email,$name,$ref,$items,$t,$paid=true,$dedupe=null){
   $currency=order_currency_for($ref,$t);
-  $m=function($amount)use($currency){ return esc(money_in((float)$amount,$currency)); };
-  $li='';
-  foreach($items as $it){ $li.='<tr><td style="padding:7px 0;border-bottom:1px solid #e8e1d4;font-family:Arial;font-size:14px;color:#39413c">'.esc($it['name']).' &times; '.(int)$it['qty'].(!empty($it['sub'])?' <span style="color:#8a6420">&middot; Smartship</span>':'').'</td><td align="right" style="padding:7px 0;border-bottom:1px solid #e8e1d4;font-family:Arial;font-size:14px;color:#1c1a16">'.$m($it['line']).'</td></tr>'; }
-  $lead = $paid
-    ? 'Thanks'.($name?(', '.esc($name)):'').'! Your Upward order <b>'.esc($ref).'</b> is confirmed and paid.'
-    : 'Thanks'.($name?(', '.esc($name)):'').'! Your Upward order <b>'.esc($ref).'</b> is <b>reserved</b> at this price &mdash; you have not been charged yet. We&rsquo;ll send a secure link to complete payment, then it ships.';
-  $body='<p style="margin:0 0 14px">'.$lead.'</p>'
-    .'<table role="presentation" width="100%" style="margin:6px 0 14px">'.$li.'</table>'
-    .'<p style="margin:0 0 5px;font-size:14px">Subtotal: '.$m($t['subtotal']).'</p>'
-    .(($t['savings']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#8a6420">Smartship saving: &minus;'.$m($t['savings']).'</p>':'')
-    .(($t['qty_savings']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#8a6420">Mix &amp; save: &minus;'.$m($t['qty_savings']).'</p>':'')
-    .(($t['discount']??0)>0?'<p style="margin:0 0 5px;font-size:14px;color:#8c1d2b">Discount: &minus;'.$m($t['discount']).'</p>':'')
-    .'<p style="margin:0 0 5px;font-size:14px">Shipping: '.($t['shipping']==0?'FREE':$m($t['shipping'])).'</p>'
-    .(($t['tax']??0)>0?'<p style="margin:0 0 5px;font-size:14px">'.((($t['tax_state']??'')==='VAT')?'VAT':'Sales tax'.(!empty($t['tax_state'])?' ('.esc($t['tax_state']).')':'')).': '.$m($t['tax']).'</p>':'')
-    .'<p style="margin:0 0 16px;font-weight:bold;font-size:16px;color:#1c1a16">Total: '.$m($t['total']).'</p>'
-    .($paid
-      ? '<p style="margin:0 0 14px">We&rsquo;ll email tracking as soon as the order ships.</p>'
-      : '<p style="margin:0 0 14px">No payment has been taken. We&rsquo;ll be in touch shortly with a secure way to complete your order at this reserved price.</p>');
-  $receipt = function_exists('notify_doc_link') ? notify_doc_link('receipt', (string)$ref) : '';
-  if ($receipt !== '') $body .= '<p style="margin:0 0 14px">Keep this for your records: <a href="'.esc($receipt).'" style="color:#8a6420">open your receipt</a> (you can print it or save it as a PDF).</p>';
-  $subj = $paid ? ('Your Upward order '.$ref.' is confirmed') : ('We reserved your Upward order '.$ref);
-  $head = $paid ? 'Order confirmed &mdash; feel the lift.' : 'Order reserved &mdash; not yet charged.';
+  $m=function($amount)use($currency){ return money_in((float)$amount,$currency); };
+  $minus="\u{2212}";
+  $lines=[];
+  foreach($items as $it){ $lines[]=['name'=>(string)$it['name'],'qty'=>(int)$it['qty'],'amount'=>(float)$it['line'],'smartship'=>!empty($it['sub'])]; }
+  $code=strtoupper(trim((string)($t['code']??'')));
+  $rows=[['label'=>'Subtotal','value'=>$m($t['subtotal'])]];
+  if(($t['savings']??0)>0) $rows[]=['label'=>'Smartship saving','value'=>$minus.$m($t['savings'])];
+  if(($t['qty_savings']??0)>0) $rows[]=['label'=>'Mix & save','value'=>$minus.$m($t['qty_savings'])];
+  if(($t['discount']??0)>0) $rows[]=['label'=>'Discount'.($code!==''?' ('.$code.')':''),'value'=>$minus.$m($t['discount'])];
+  $rows[]=['label'=>'Shipping','value'=>((float)$t['shipping']==0.0?'Free':$m($t['shipping']))];
+  if(($t['tax']??0)>0) $rows[]=['label'=>((($t['tax_state']??'')==='VAT')?'VAT':'Sales tax'.(!empty($t['tax_state'])?' ('.$t['tax_state'].')':'')),'value'=>$m($t['tax'])];
+  $rows[]=['label'=>'Total','value'=>$m($t['total']),'total'=>true];
+  $eta=function_exists('email_order_eta')?email_order_eta((string)$ref,is_array($t)?$t:[]):'';
   /* Checkout creates no account, so "view your order" opens the signed order-status page (m/inc/order_mail.php), not the sign-in page. */
   $statusUrl = function_exists('order_status_url') ? order_status_url((string)$ref) : app_url().'/m/account.php';
-  if ($paid && $receipt !== '' && function_exists('order_status_email_line')) $body .= order_status_email_line((string)$ref);
-  $cta  = ($paid && $receipt !== '') ? ['label'=>'Open your receipt', 'url'=>$receipt] : ['label'=>'View your order', 'url'=>$statusUrl];
-  $html=email_layout($head, $body, $cta);
+  $receipt = ($paid && function_exists('notify_doc_link')) ? notify_doc_link('receipt', (string)$ref) : '';
+  if($paid){
+    $blocks=[eui_p('Thanks for your order. It is paid and in line to be packed. We pack orders within 2 business days and email you the tracking number when it ships.'),
+      eui_lines($lines,$currency), eui_rows($rows)];
+    if($eta!=='') $blocks[]=eui_p('Most orders arrive in '.esc($eta).'.');
+    $blocks[]=eui_p('When it arrives, the directions are on every label. We will email them to you too.');
+    $html=email_render(['heading'=>'Order confirmed','preheader'=>'Thanks for your order. We pack it within 2 business days and email tracking when it ships.',
+      'eyebrow'=>'Order '.$ref,'greeting'=>email_first_name((string)$name),'blocks'=>$blocks,
+      'cta'=>['label'=>'View your order','url'=>$statusUrl],'cta2'=>($receipt!==''?['label'=>'Open your receipt','url'=>$receipt]:null),'signoff'=>true]);
+    $subj='Your Upward order '.$ref.' is confirmed';
+  } else {
+    $blocks=[eui_p('We reserved your order at the prices below. Nothing has been charged.'),
+      eui_lines($lines,$currency), eui_rows($rows),
+      eui_p('We will email you a secure link to complete payment. Once it is paid, we pack it within 2 business days.')];
+    $html=email_render(['heading'=>'Your order is reserved','preheader'=>'Nothing has been charged. Your price is held while you complete payment.',
+      'eyebrow'=>'Order '.$ref,'greeting'=>email_first_name((string)$name),'blocks'=>$blocks,
+      'cta'=>['label'=>'View your order','url'=>$statusUrl],'signoff'=>true]);
+    $subj='We reserved your Upward order '.$ref;
+  }
   return mail_enqueue($email, $name, $paid?'order_confirmation':'order_reserved', $subj, $html, $dedupe!==null ? (string)$dedupe : 'oc:'.$ref);
 }
 

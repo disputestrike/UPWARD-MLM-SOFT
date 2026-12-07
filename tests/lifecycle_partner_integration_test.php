@@ -55,22 +55,27 @@ foreach ([
 $email = 'consented@example.test';
 integration_check('affirmative consent is durably recorded', consent_record($email, true, 'integration_test'));
 integration_check('latest affirmative consent is marketable', consent_ok($email));
-integration_check('welcome enrollment queues all three approved steps', queue_welcome($email, 'Test Person', 'integration_test'));
-integration_check('welcome sequence contains exactly three messages', (int)scalar($db, "SELECT COUNT(*) FROM m_email_queue WHERE to_email='consented@example.test'") === 3);
+/* group 2: the day-0 welcome is queued at once and the rest of the series is an enrollment (m/inc/journeys.php) */
+integration_check('welcome enrollment queues the day-0 welcome', queue_welcome($email, 'Test Person', 'integration_test'));
+integration_check('welcome queues one message and an active series enrollment', (int)scalar($db, "SELECT COUNT(*) FROM m_email_queue WHERE to_email='consented@example.test'") === 1
+    && (int)scalar($db, "SELECT COUNT(*) FROM m_lifecycle_enrollments WHERE email='consented@example.test' AND program_key='brand_welcome' AND status='active' AND current_step='welcome'") === 1);
 integration_check('welcome sequence is idempotent', !queue_welcome($email, 'Test Person', 'integration_test')
-    && (int)scalar($db, "SELECT COUNT(*) FROM m_email_queue WHERE to_email='consented@example.test'") === 3);
-integration_check('welcome schedule uses day 0, 3, and 10', (int)scalar($db, "SELECT COUNT(DISTINCT DATE(scheduled_at)) FROM m_email_queue WHERE to_email='consented@example.test'") === 3);
+    && (int)scalar($db, "SELECT COUNT(*) FROM m_email_queue WHERE to_email='consented@example.test'") === 1
+    && (int)scalar($db, "SELECT COUNT(*) FROM m_lifecycle_enrollments WHERE email='consented@example.test' AND program_key='brand_welcome'") === 1);
+$welcomeEnrollment = mysqli_fetch_assoc(mysqli_query($db, "SELECT * FROM m_lifecycle_enrollments WHERE email='consented@example.test' AND program_key='brand_welcome' LIMIT 1")) ?: [];
+integration_check('welcome schedule: day 0 now, the next step on day 2', $welcomeEnrollment !== []
+    && (string)$welcomeEnrollment['next_action_at'] === journey_db_time(journey_due_at(['email' => $email, 'enrolled_at' => $welcomeEnrollment['enrolled_at'], 'context' => []], 2)));
 
 $log = [];
 putenv('EMAIL_SENDING_ENABLED=0');   /* the master switch is on by default now; this check is about it being off */
 [$sent,$failed,$held] = mail_process_queue(10, $log);
 putenv('EMAIL_SENDING_ENABLED');
 integration_check('external email master switch holds the queue', $sent === 0 && $failed === 0 && $held === 0
-    && (int)scalar($db, "SELECT COUNT(*) FROM m_email_queue WHERE status='queued'") === 3);
+    && (int)scalar($db, "SELECT COUNT(*) FROM m_email_queue WHERE status='queued'") === 1);
 
 integration_check('withdrawal records consent and suppresses queued marketing', consent_record($email, false, 'integration_unsubscribe'));
 integration_check('withdrawn contact is no longer marketable', !consent_ok($email));
-integration_check('all queued marketing is suppressed after withdrawal', (int)scalar($db, "SELECT COUNT(*) FROM m_email_queue WHERE status='suppressed'") === 3);
+integration_check('all queued marketing is suppressed after withdrawal', (int)scalar($db, "SELECT COUNT(*) FROM m_email_queue WHERE status='suppressed'") === 1);
 integration_check('CRM projection reflects withdrawal', scalar($db, "SELECT consent_status FROM m_crm_contacts WHERE email='consented@example.test'") === 'withdrawn');
 
 $transactionalEmail = 'account@example.test';

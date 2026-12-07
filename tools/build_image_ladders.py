@@ -22,7 +22,7 @@ bytes. Kinds of copy, per source:
   thumb  a square 160 and 320 px thumbnail (160 and 240 for ingredient icons) of what matters in the picture: the bottle, the bottle and box, the top of
          the Supplement Facts panel, the top of the flyer, the middle of an ingredient photo, the three Trio bottles
   square the Christmas Trio scene cropped square around the three bottles (its product page's main picture)
-  band   the line photo cropped to a short band round its six bottles (the top of the 15%-off box)
+  band   the line photo cropped to a band round its six bottles, with wall above them (the top of the 15%-off box)
 """
 import hashlib, io, json, os, subprocess, sys, tempfile
 
@@ -128,7 +128,9 @@ def build_bottles(manifest):
         tight = img.crop((left, top, left + tw, top + th))
         base = os.path.join(OUT, 'products', slug)
         v = {'full': ladder(img, base, [400, 800], 82),
-             'tight': ladder(tight, base + '-tight', [160, 240, 320, None], 82, jpg=True),
+             # 384: a tablet's shop card draws the bottle 172 px wide (22.4vw at 768), 344 px at 2x; between 320 and
+             # 464 Chrome takes the smaller copy, so the bottle was drawn 7% larger than its file
+             'tight': ladder(tight, base + '-tight', [160, 240, 320, 384, None], 82, jpg=True),
              'thumb': thumbs(square_on_white(img, boxes[slug], th), base, 82)}
         v['tight']['fill'] = round((y1 - y0) / th, 3)        # share of the crop's height that is bottle
         manifest[rel(src)] = {'w': img.width, 'h': img.height, 'md5': md5_file(src), 'v': v}
@@ -175,20 +177,23 @@ def build_ingredients(manifest):
         base = os.path.join(OUT, 'ingredients', name[:-4])
         side = min(img.size)
         x0, y0 = (img.width - side) // 2, (img.height - side) // 2
-        # thumbnails are 40-120 css px round icons (240 px covers 80 px at 3x and 120 px at 2x)
-        v = {'full': ladder(img, base, [360, 720], 75), 'thumb': thumbs(img.crop((x0, y0, x0 + side, y0 + side)), base, 75, (160, 240))}
+        # thumbnails are 40-120 css px round icons (240 px covers 80 px at 3x and 120 px at 2x); 400: a computer's
+        # ingredient card is 338-382 px wide, past the 360 px copy, and the 720 px one is three times the bytes
+        v = {'full': ladder(img, base, [360, 400, 720], 75), 'thumb': thumbs(img.crop((x0, y0, x0 + side, y0 + side)), base, 75, (160, 240))}
         manifest[rel(src)] = {'w': img.width, 'h': img.height, 'md5': md5_file(src), 'v': v}
         n += 1
     print('ingredients', n)
 
 
 def build_scenes(manifest):
-    """The line photo (hero-group.webp: the six bottles on the table, on the right of a wide picture) as a short band round
-    the bottles, 2.4:1: the top of the 15%-off box (m/inc/footer.php). Only this crop has copies; the home page prints the
-    whole picture itself."""
+    """The line photo (hero-group.webp: the six bottles on the table, on the right of a wide picture) as a band round
+    the bottles, 1.83:1: the top of the 15%-off box (m/inc/footer.php). Only this crop has copies; the home page prints the
+    whole picture itself. The band keeps 246 px of the plain wall above the tallest caps: the box's 44 px close button
+    sits in its top right corner, and with 60 px of wall it lay on UroBalance's cap and name (at 390 px the cap is now
+    62 px down, the button ends at 50)."""
     src = os.path.join(ASSETS, 'products', 'hero-group.webp')
     img = Image.open(src).convert('RGB')
-    band = img.crop((1020, 560, 2400, 1135))   # the bottles stand from x 1075 to 2340, y 620 to 1085
+    band = img.crop((1020, 380, 2400, 1135))   # the bottles stand from x 1075 to 2340, y 626 to 1085
     base = os.path.join(OUT, 'products', 'hero-group-band')
     manifest[rel(src)] = {'w': img.width, 'h': img.height, 'md5': md5_file(src),
                           'v': {'band': ladder(band, base, [480, 720, 1080], 80, jpg=True, jpg_q=80)}}

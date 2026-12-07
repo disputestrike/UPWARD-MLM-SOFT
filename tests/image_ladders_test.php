@@ -64,8 +64,14 @@ il2('a known picture is a <picture> with WebP sizes, sizes, the JPEG for old bro
 il2('it loads lazily and decodes off the main thread', strpos($h, 'loading="lazy"') !== false && strpos($h, 'decoding="async"') !== false);
 $lead = img_html('/m/assets/products/pressbalance.jpg', ['kind' => 'tight', 'priority' => true]);
 il2('the main picture of a page loads first and never lazily', strpos($lead, 'fetchpriority="high"') !== false && strpos($lead, 'loading="lazy"') === false);
-$plain = img_html('/m/pack-art.php?id=9201&v=abc', ['alt' => 'Pack', 'width' => 1000, 'height' => 1000]);
-il2('an address the manifest does not know (pack-art.php, an upload) is a plain <img> as before', strpos($plain, '<img src="/m/pack-art.php?id=9201&amp;v=abc"') === 0 && strpos($plain, 'srcset') === false && strpos($plain, 'width="1000"') !== false);
+$plain = img_html('/m/uploads/upw_test.jpg', ['alt' => 'Upload', 'width' => 1000, 'height' => 1000]);
+il2('an address the manifest does not know (an upload) is a plain <img> as before', strpos($plain, '<img src="/m/uploads/upw_test.jpg"') === 0 && strpos($plain, 'srcset') === false && strpos($plain, 'width="1000"') !== false);
+$packPic = img_html('/m/pack-art.php?id=9201&v=abc', ['alt' => 'Pack', 'width' => 1000, 'height' => 1000, 'sizes' => '39vw']);
+il2('a pack picture offers the smaller JPEG copies pack-art.php draws (&w=), the 1000 px picture last, and keeps the 1000 px <img>',
+    strpos($packPic, '<picture class="upw-pic"><source srcset="/m/pack-art.php?id=9201&amp;v=abc&amp;w=160 160w, ') === 0
+    && strpos($packPic, '&amp;w=720 720w, /m/pack-art.php?id=9201&amp;v=abc 1000w" sizes="39vw">') !== false && strpos($packPic, 'type="image/webp"') === false
+    && strpos($packPic, '<img src="/m/pack-art.php?id=9201&amp;v=abc" alt="Pack" width="1000" height="1000"') !== false && substr_count($packPic, '<picture') === 1, $packPic);
+il2('a pack copy asked for by width is not offered copies of its own', strpos(img_html('/m/pack-art.php?id=9201&v=abc&w=320', ['width' => 320, 'height' => 320]), '<img ') === 0);
 il2('no srcset offers a copy larger than the largest one on disk', strpos(img_srcset(img_variant('/m/assets/products/pressbalance.jpg', 'full') ?? ['webp' => []]), ' 800w') !== false
     && strpos(img_srcset(img_variant('/m/assets/products/pressbalance.jpg', 'full') ?? ['webp' => []]), ' 1200w') === false);
 

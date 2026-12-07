@@ -15,6 +15,9 @@
  * bottle should fill), thumb (a square 160/320 px thumbnail), square (the Trio scene cropped round its bottles).
  */
 
+/* The smaller copies m/pack-art.php draws of a pack's 1000 px picture (?w=) */
+if (!defined('PACK_ART_WIDTHS')) define('PACK_ART_WIDTHS', [160, 320, 480, 720]);
+
 /* The manifest's pictures, keyed by their path under m/assets/ ('products/pressbalance.jpg'). Read once a request. */
 function img_manifest(): array
 {
@@ -81,6 +84,13 @@ function img_largest(array $variant): string
 function img_html(string $url, array $o = []): string
 {
     $e = static fn($s): string => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    /* a pack's picture is drawn by m/pack-art.php from the pack's contents, so it has no copies on disk: pack-art.php
+       draws the smaller JPEG copies itself (&w=), offered here as a srcset (a 171 px shop card took the 1000 px file) */
+    if (empty($o['_plain']) && preg_match('~^/m/pack-art\.php\?[^#]*$~', $url) && strpos($url, '&w=') === false) {
+        $plain = img_html($url, ['_plain' => true] + $o);
+        $set = implode(', ', array_merge(array_map(static fn(int $w): string => $url.'&w='.$w.' '.$w.'w', PACK_ART_WIDTHS), [$url.' 1000w']));
+        return '<picture class="upw-pic"><source srcset="'.$e($set).'" sizes="'.$e((string)($o['sizes'] ?? '100vw')).'">'.$plain.'</picture>';
+    }
     $variant = $url !== '' ? img_variant($url, (string)($o['kind'] ?? 'full')) : null;
     $priority = !empty($o['priority']);
     $attrs = ['src' => $url, 'alt' => (string)($o['alt'] ?? '')];

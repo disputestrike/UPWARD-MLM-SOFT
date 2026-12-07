@@ -741,8 +741,11 @@ function pcard($p,array $opt=[]){ $id=(int)$p['product_id']; $nm=esc($p['product
   /* the picture: the bottle cropped to the bottle, sized for the card (m/inc/images.php); the first card of a page that
      asks for it ($PCARD_LCP, the shop) loads first, every other card lazily */
   static $cardN=0; $lead=($cardN++===0)&&!empty($GLOBALS['PCARD_LCP']); $ph=pphoto($p);
+  /* a pack's picture is a square drawn by m/pack-art.php and fills more of the card than a bottle: drawn 39% of a phone or
+     tablet, 26% of a laptop, 316 px from 1240 px (the shop, measured), so its own sizes pick its smaller copies */
+  $isPackArt=strncmp($ph,'/m/pack-art.php?',16)===0;
   $pic=img_html($ph,['kind'=>'tight','alt'=>(string)$p['product_name'],'class'=>strncmp($ph,'data:',5)!==0?'ph':'','priority'=>$lead,'width'=>800,'height'=>800,
-    'sizes'=>(string)($opt['sizes']??'(min-width: 1100px) 200px, (min-width: 700px) 28vw, calc((100vw - 34px) * .6)')]);
+    'sizes'=>$isPackArt?(string)($opt['pack_sizes']??'(min-width: 1240px) 320px, (min-width: 981px) 26vw, 39vw'):(string)($opt['sizes']??'(min-width: 1100px) 200px, (min-width: 700px) 28vw, calc((100vw - 34px) * .6)')]);
   echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'">'.$pic.($pack?'<span class="pbadge">'.($bundle?'Bundle':'Pack').'</span>':'').'</a>'.$pov
      .'<div class="pb"><a class="pname" href="/m/product.php?id='.$id.'"><h3>'.$title.'</h3></a>'
      .($out['outcome']!==''?'<div class="pout">'.esc($out['outcome']).($pack?'':'<sup>&dagger;</sup>').'</div>':'')

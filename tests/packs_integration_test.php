@@ -106,6 +106,16 @@ $jpeg = (string)shell_exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($artRun
 $drawn = $jpeg !== '' ? @imagecreatefromstring($jpeg) : false;
 $ink = static function ($im, int $x, int $y): bool { $c = imagecolorat($im, $x, $y); return ((($c >> 16) & 255) + (($c >> 8) & 255) + ($c & 255)) < 600; };
 pk_check('m/pack-art.php answers with a square JPEG that holds both bottles side by side', $drawn !== false && imagesx($drawn) === 1000 && imagesy($drawn) === 1000 && $ink($drawn, 270, 500) && $ink($drawn, 730, 500) && !$ink($drawn, 500, 500));
+/* the smaller copies for a shop card or the bag (&w=, PACK_ART_WIDTHS); any other width is the full picture */
+$artAt = static function (string $w): array {
+    $runner = sys_get_temp_dir().'/packs_art_w_'.getmypid().'.php';
+    file_put_contents($runner, '<?php $_GET = ["id" => 900110, "w" => '.var_export($w, true).']; $_SERVER["REQUEST_METHOD"] = "GET"; $_SERVER["REMOTE_ADDR"] = "198.51.100.10"; require (string)getenv("PK_SCRIPT");');
+    $bytes = (string)shell_exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($runner).' 2>/dev/null'); @unlink($runner);
+    $im = $bytes !== '' ? @imagecreatefromstring($bytes) : false;
+    return $im ? [imagesx($im), imagesy($im)] : [0, 0];
+};
+pk_check('m/pack-art.php draws a 320 px copy for &w=320 and a 160 px copy for &w=160', $artAt('320') === [320, 320] && $artAt('160') === [160, 160]);
+pk_check('m/pack-art.php answers an unknown width with the full 1000 px picture (never a size it was not asked to keep)', $artAt('999') === [1000, 1000] && $artAt('4000') === [1000, 1000]);
 
 /* ---- clean up */
 pk_sql($db, 'DELETE FROM m_pack_items WHERE pack_product_id IN (900110,900111)');

@@ -86,15 +86,17 @@ with sync_playwright() as p:
     if not a.no_full:
         # Chrome cannot paint one image taller than ~16k device pixels, so the page is taken in segments of
         # about three screens: <out>-01.png, <out>-02.png ... (a fixed header or bar repeats in each; ignore it)
+        # (the height is read again for each segment: a page can get shorter while it is taken, when a bar folds away)
         seg = a.height * 3
-        h = pg.evaluate('document.documentElement.scrollHeight')
-        n = 0
-        for y0 in range(0, h, seg):
+        n = 0; y0 = 0
+        while y0 < pg.evaluate('document.documentElement.scrollHeight'):
             n += 1
             pg.evaluate(f'window.scrollTo(0,{y0})'); time.sleep(0.4)
+            h = pg.evaluate('document.documentElement.scrollHeight')
+            if y0 >= h: break
             path = f'{a.out}-{n:02d}.png'
             pg.screenshot(path=path, full_page=True, clip={'x': 0, 'y': y0, 'width': a.width, 'height': min(seg, h - y0)})
-            shots.append(path)
+            shots.append(path); y0 += seg
     data['screenshots'] = shots
     print(json.dumps(data, indent=1))
     b.close()

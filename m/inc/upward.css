@@ -1334,3 +1334,20 @@ dialog.zoomx::backdrop{background:rgba(28,26,22,.84)}
   .relay-row>li:not(:last-child)::after{content:"\2193";right:auto;left:50%;top:auto;bottom:-22px;transform:translateX(-50%)}
   .relay-feeds{grid-template-columns:1fr}
 }
+
+/* 33. Pictures at the size they are drawn, and the product gallery on a phone (mobile build, 2026-12-06).
+   img_html() (m/inc/images.php) wraps a picture in <picture class="upw-pic"> for its WebP sizes; the wrapper takes no
+   box, so every rule written for the <img> still lays it out. A bottle photo comes cropped to the bottle (only white
+   is cut away, never any of the bottle, rule 25), so the padding below sets how much of its box the bottle fills. */
+.upw-pic{display:contents}
+/* Chrome gives <source> a box of its own (display:block, 0x0): inside a grid it would take the first cell and push the picture along */
+.upw-pic>source{display:none}
+/* cards: a bottle cropped to the bottle (its file name ends -tight) sits in its square with the same room round it as
+   the 800 px photo had; a pack picture keeps its own padding */
+.pcard .pic img.ph[src*="-tight."]:not(#_),.pcard .pic.cover img.ph[src*="-tight."]:not(#_){padding:9.5%;height:auto;aspect-ratio:1/1}
+/* the bag: a picture large enough to tell the bottles apart (a 56 px box with 6 px padding left a bottle 15 px wide) */
+/* (the picture is square like its box: a cropped bottle's own shape would otherwise set the height of the grid row the
+   box gives it and run past the box, the way the flyer did in the gallery) */
+.citem .ci{padding:4px}.citem .ci img{height:auto;aspect-ratio:1/1}
+@media(max-width:560px){.citem{grid-template-columns:80px minmax(0,1fr) auto}.citem .ci{width:80px;height:80px}}
+.bag-pic img{padding:3px}

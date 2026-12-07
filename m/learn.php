@@ -67,7 +67,7 @@ if ($faq) $ldFaq = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'm
   <h1><?= esc($art['title']) ?></h1>
   <p class="pagehead-lead"><?= esc($art['summary']) ?></p>
   <p class="learn-meta">By the Upward team &middot; Updated <?= esc(date('F Y', $updated)) ?><?= $reviewed !== '' ? ' &middot; Reviewed by '.esc($reviewed) : '' ?></p>
-</div><?php if ($ing): ?><div class="learn-mark"><?= ingredient_icon_html((string)$art['ingredient'], $art['title'], 120) ?></div><?php elseif ($goalEntry): ?><div class="learn-bottle"><img src="<?= esc(product_lineup_art($goalEntry, 'pack') ?: product_lineup_art($goalEntry)) ?>" alt="<?= esc($goalEntry['name']) ?>" width="600" height="600"></div><?php endif; ?></div></div>
+</div><?php if ($ing): ?><div class="learn-mark"><?= ingredient_icon_html((string)$art['ingredient'], $art['title'], 120) ?></div><?php elseif ($goalEntry): ?><div class="learn-bottle"><?php $__lb = product_lineup_art($goalEntry, 'pack'); ?><?= img_html($__lb !== '' ? $__lb : product_lineup_art($goalEntry), ['kind' => $__lb !== '' ? 'full' : 'tight', 'alt' => $goalEntry['name'], 'sizes' => $__lb !== '' ? '220px' : '134px', 'width' => 600, 'height' => 600]) ?></div><?php endif; ?></div></div>
 
 <section class="learn-body"><div class="wrap learn-cols">
   <article class="learn-main">
@@ -83,7 +83,7 @@ if ($faq) $ldFaq = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'm
       <div class="learn-bottles">
         <?php foreach ($bottles as $b): $f = $b['facts']; $row = $b['row']; ?>
         <div class="learn-bottle-card">
-          <img src="<?= esc(product_lineup_art($b['entry']) ?: '') ?>" alt="<?= esc($f['name']) ?>" width="300" height="300" loading="lazy">
+          <?= img_html(product_lineup_art($b['entry']) ?: '', ['kind' => 'tight', 'alt' => $f['name'], 'sizes' => '52px', 'width' => 300, 'height' => 300]) ?>
           <div><b><?= esc($f['name']) ?></b><span><?= esc($f['line']) ?></span><em><?= esc($b['amount']) ?> per serving</em>
             <?php if ($row): $__lu = function_exists('price_unit') ? price_unit($row, 'retail', country_current()) : null; ?><a class="btn" href="/m/product.php?id=<?= (int)$row['product_id'] ?>">Shop <?= esc($f['name']) ?><?= $__lu ? ' &middot; '.esc(money_in($__lu['local'], $__lu['currency'])) : '' ?></a><?php endif; ?></div>
         </div>
@@ -117,7 +117,7 @@ if ($faq) $ldFaq = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'm
     <?php if ($kind === 'ingredient' && $bottles): $b = $bottles[0]; $row = $b['row']; ?>
     <div class="learn-side-card">
       <p class="eyebrow">Carried by</p>
-      <?php foreach ($bottles as $bb): $rr = $bb['row']; ?><a class="learn-side-prod" href="<?= $rr ? '/m/product.php?id='.(int)$rr['product_id'] : '/m/shop.php' ?>"><img src="<?= esc(product_lineup_art($bb['entry'])) ?>" alt="" width="80" height="80" loading="lazy"><span><b><?= esc($bb['facts']['name']) ?></b><small><?= esc($bb['amount']) ?></small></span></a><?php endforeach; ?>
+      <?php foreach ($bottles as $bb): $rr = $bb['row']; ?><a class="learn-side-prod" href="<?= $rr ? '/m/product.php?id='.(int)$rr['product_id'] : '/m/shop.php' ?>"><?= img_html(product_lineup_art($bb['entry']), ['kind' => 'tight', 'sizes' => '36px', 'width' => 80, 'height' => 80]) ?><span><b><?= esc($bb['facts']['name']) ?></b><small><?= esc($bb['amount']) ?></small></span></a><?php endforeach; ?>
     </div>
     <?php endif; ?>
     <div class="learn-side-card">

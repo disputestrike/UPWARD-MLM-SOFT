@@ -182,7 +182,7 @@ if ($__sum) {
       <?php if ($isPack && $packC && $packC['items']): $__sep = pack_loose_price($p, $shopCountry);   /* the same bottles loose in one bag, after Mix & save: what the bag would charge */ ?>
       <div class="pd-pack"><p class="eyebrow">What is in the <?= $isBundle ? 'bundle' : 'pack' ?></p><ul>
         <?php foreach ($packC['items'] as $__it): $__o = function_exists('product_outcome') ? product_outcome(facts_sku($__it['row'])) : ['outcome' => '']; ?>
-        <li><a href="/m/product.php?id=<?= (int)$__it['product_id'] ?>"><img src="<?= esc(pphoto($__it['row'])) ?>" alt="" width="56" height="56" loading="lazy"><span><b><?= $__it['qty'] > 1 ? (int)$__it['qty'].' &times; ' : '' ?><?= esc($__it['row']['product_name']) ?></b><?= $__o['outcome'] !== '' ? '<small>'.esc($__o['outcome']).'<sup>&dagger;</sup></small>' : '' ?></span></a></li>
+        <li><a href="/m/product.php?id=<?= (int)$__it['product_id'] ?>"><?= img_html(pphoto($__it['row']), ['kind' => 'tight', 'sizes' => '36px', 'width' => 56, 'height' => 56]) ?><span><b><?= $__it['qty'] > 1 ? (int)$__it['qty'].' &times; ' : '' ?><?= esc($__it['row']['product_name']) ?></b><?= $__o['outcome'] !== '' ? '<small>'.esc($__o['outcome']).'<sup>&dagger;</sup></small>' : '' ?></span></a></li>
         <?php endforeach; ?>
       </ul><?php if (!$memberPricing && $__sep > (float)$unit['local'] + 0.009): ?><p class="pd-pack-save">The same bottles bought one by one in one bag: <s><?= esc(money_in($__sep, (string)$unit['currency'])) ?></s>. In the <?= $isBundle ? 'bundle' : 'pack' ?>: <b><?= esc($priceText) ?></b>, so you keep <?= esc(money_in($__sep - (float)$unit['local'], (string)$unit['currency'])) ?>.</p><?php endif; ?>
       <?php if ($bundleOffer && $bundleOffer['live'] && !$memberPricing): ?><p class="pd-pack-note"><b>Bundle price until <?= esc(bundle_ends_text($bundleOffer)) ?>.</b> Promo codes do not apply to a bundle.</p><?php endif; ?>
@@ -447,7 +447,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
 <?php if ($related) { ?>
 <section class="stars-band"><div class="wrap">
   <div class="sec-head"><?php if ($program): /* nothing is taken with a short program, or built into a routine around it */ ?><p class="sub">The Upward line</p><h2 class="h2">Other bottles in the line</h2><?php else: ?><p class="sub">Build a routine</p><h2 class="h2">Bottles that go with this one</h2><?php endif; ?></div>
-  <div class="row"><?php foreach ($related as $rp) pcard($rp); ?></div>
+  <div class="row"><?php foreach ($related as $rp) pcard($rp, ['sizes' => '(min-width: 1100px) 150px, (min-width: 700px) 28vw, calc((100vw - 44px) * .3)']); ?></div>
 </div></section>
 <?php } ?>
 <script>(function(){function open(){var d=document.getElementById('labelFold');if(d)d.open=true;}if(location.hash==='#facts')open();document.querySelectorAll('a[href="#facts"]').forEach(function(a){a.addEventListener('click',open);});})();</script>

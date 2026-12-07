@@ -708,7 +708,7 @@ function ptint_hex($hex,$amt=0.12){ $hex=ltrim((string)$hex,'#'); if(strlen($hex
    there are any, the live promo code, the price (a partner also sees retail struck through and
    the PV), then Add to bag. Nothing on the card is invented: no counts, badges or ratings
    that the catalogue and approved reviews do not hold. */
-function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=pcolor($p); $pt=ptint_hex($pc);
+function pcard($p,array $opt=[]){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=pcolor($p); $pt=ptint_hex($pc);
   static $promo=false; if($promo===false) $promo=(function_exists('active_promo')&&storefront_enabled())?active_promo():null;
   $unit=price_unit($p,price_channel_current()); $member=pricing_is_member_channel($unit['channel']);
   $retail=$member?price_unit($p,'retail'):null;
@@ -738,7 +738,12 @@ function pcard($p){ $id=(int)$p['product_id']; $nm=esc($p['product_name']); $pc=
   $ppd=(!$pack&&function_exists('price_per_day'))?price_per_day((float)$unit['local'],supplement_facts(facts_sku($p)),(string)$unit['currency']):'';
   /* a pack (not a bundle) at the retail price: Mix & save is already in its price, so the card says so (inc/packs.php) */
   $pmix=($pack&&function_exists('pack_mix_included'))?pack_mix_included($p,$unit):null;
-  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'"><img'.(strncmp(pphoto($p),'data:',5)!==0?' class="ph"':'').' src="'.pphoto($p).'" alt="'.$nm.'">'.($pack?'<span class="pbadge">'.($bundle?'Bundle':'Pack').'</span>':'').'</a>'.$pov
+  /* the picture: the bottle cropped to the bottle, sized for the card (m/inc/images.php); the first card of a page that
+     asks for it ($PCARD_LCP, the shop) loads first, every other card lazily */
+  static $cardN=0; $lead=($cardN++===0)&&!empty($GLOBALS['PCARD_LCP']); $ph=pphoto($p);
+  $pic=img_html($ph,['kind'=>'tight','alt'=>(string)$p['product_name'],'class'=>strncmp($ph,'data:',5)!==0?'ph':'','priority'=>$lead,'width'=>800,'height'=>800,
+    'sizes'=>(string)($opt['sizes']??'(min-width: 1100px) 200px, (min-width: 700px) 28vw, calc((100vw - 34px) * .6)')]);
+  echo '<div class="pcard" style="--pc:'.$pc.';--pct:'.$pt.'"><a class="pic cover" href="/m/product.php?id='.$id.'">'.$pic.($pack?'<span class="pbadge">'.($bundle?'Bundle':'Pack').'</span>':'').'</a>'.$pov
      .'<div class="pb"><a class="pname" href="/m/product.php?id='.$id.'"><h3>'.$title.'</h3></a>'
      .($out['outcome']!==''?'<div class="pout">'.esc($out['outcome']).($pack?'':'<sup>&dagger;</sup>').'</div>':'')
      .($out['outcome']!==''&&$count!==''?'<div class="pcount">'.esc($count).'</div>':'').$touch
@@ -785,6 +790,7 @@ require_once __DIR__.'/share.php';
 require_once __DIR__.'/notify.php';
 require_once __DIR__.'/member_ids.php';
 require_once __DIR__.'/ops.php';
+require_once __DIR__.'/images.php';
 /* People photos: m/assets/people/<slug>.webp. '' until the photo has been added, so every slot is optional. */
 function people_photo(string $slug): string {
   $f = __DIR__.'/../assets/people/'.$slug.'.webp';

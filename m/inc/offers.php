@@ -357,7 +357,7 @@ function render_cart_upsell($cartItemIds){
   foreach ($rows as $p) {
     $id = (int)$p['product_id']; $nm = esc($p['product_name']);
     $cards .= '<div class="upsell-item">'
-            . '<a class="upsell-pic cover" href="/m/product.php?id='.$id.'"><img src="'.esc(pphoto($p)).'" alt="'.$nm.'" loading="lazy"></a>'
+            . '<a class="upsell-pic cover" href="/m/product.php?id='.$id.'">'.img_html(pphoto($p), ['kind' => 'thumb', 'alt' => (string)$p['product_name'], 'sizes' => '80px', 'width' => 56, 'height' => 56]).'</a>'   /* a 56 px square: the 160 or 320 px square thumbnail round the bottle, not the 800 px photo (m/inc/images.php) */
             . '<div class="upsell-info"><a href="/m/product.php?id='.$id.'"><div class="upsell-nm">'.$nm.'</div></a>'
             . '<div class="upsell-price">'.money($p['price']).'</div></div>'
             . '<a class="btn btn-out upsell-add" href="/m/add.php?id='.$id.'">Add</a>'

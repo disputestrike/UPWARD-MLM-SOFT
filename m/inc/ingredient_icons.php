@@ -77,6 +77,8 @@ function ingredient_photo(string $key): string
 function ingredient_card_picture_html(string $key, string $alt, string $cls = 'ic-photo'): string
 {
     $u = ingredient_photo($key);
+    /* sized copies (m/inc/images.php): a 356 px card on a phone gets the 720 px WebP, a desktop card at 1x the 360 px one */
+    if ($u !== '' && function_exists('img_html')) return '<div class="'.$cls.'">'.img_html($u, ['alt' => $alt, 'sizes' => '(min-width: 1100px) 360px, (min-width: 700px) 45vw, calc(100vw - 34px)', 'width' => 720, 'height' => 540]).'</div>';
     if ($u !== '') return '<div class="'.$cls.'"><img src="'.htmlspecialchars($u, ENT_QUOTES, 'UTF-8').'" alt="'.htmlspecialchars($alt, ENT_QUOTES, 'UTF-8').'" width="720" height="540" loading="lazy"></div>';
     return '<div class="'.$cls.' is-mark is-'.ingredient_motif($key).'">'.ingredient_icon_html($key, $alt, 72).'</div>';
 }
@@ -85,6 +87,9 @@ function ingredient_card_picture_html(string $key, string $alt, string $cls = 'i
 function ingredient_icon_html(string $key, string $alt = '', int $size = 64): string
 {
     $photo = ingredient_photo($key);
+    if ($photo !== '' && function_exists('img_html')) {   /* a 160 or 240 px square thumbnail, not the 720 px photo (Learn showed 38 of them at 44 px) */
+        return '<span class="ing-ic is-photo">'.img_html($photo, ['kind' => 'thumb', 'alt' => $alt, 'sizes' => $size.'px', 'width' => $size, 'height' => $size]).'</span>';
+    }
     if ($photo !== '') {
         return '<span class="ing-ic is-photo"><img src="'.htmlspecialchars($photo, ENT_QUOTES, 'UTF-8').'" alt="'.htmlspecialchars($alt, ENT_QUOTES, 'UTF-8').'" width="'.$size.'" height="'.$size.'" loading="lazy"></span>';
     }

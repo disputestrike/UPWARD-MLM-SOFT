@@ -79,7 +79,7 @@ require_once __DIR__.'/inc/header.php';
         <?php @include_once __DIR__.'/inc/offers.php'; if (storefront_enabled() && !pricing_partner_person() && function_exists('routine_line') && routine_line() !== ''): ?><p class="cart-save"><?= esc(routine_line()) ?></p><?php endif; ?>
         <?php if ($items || $previewItems): ?>
         <div class="mk-grid">
-          <?php foreach ($items as $product) pcard($product); ?>
+          <?php $PCARD_LCP = true;   /* the first card is the page's main picture on a computer: loaded first */ foreach ($items as $product) pcard($product); ?>
           <?php if (storefront_enabled() && $items): ?><a class="pcard pcard-quiz" href="/m/quiz.php"><span class="pcard-quiz-in"><span class="eyebrow">Not sure which?</span><b>Sixty seconds, one answer.</b><span>Tell us what is bothering you and the quiz names the bottle built for it, with the printed dose.</span><em>Take the quiz &rarr;</em></span></a><?php endif; ?>
           <?php foreach ($previewItems as $item): ?>
           <div class="pcard is-soon">

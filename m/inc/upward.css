@@ -1775,7 +1775,8 @@ html.modal-lock,html.modal-lock body{overflow:hidden}
 
 /* d. The home "Our story" card on a phone (P08): the photo whole at the top of the card and the words under it on the
       dark brown, where they ran across the three faces. The card's padding-top is the photo's height (2:3 of its width:
-      a percentage padding is a share of the width), and the shade only meets the photo's lowest strip. */
+      a percentage padding is a share of the width); the shade darkens only the photo's lowest strip and runs 2 px past
+      its last row, so no raw edge of the photo shows above the words. */
 @media(max-width:760px){
   .sd-big-photo:not(#_){background:var(--bg) center top/100% auto no-repeat,#2a1d06;padding-top:calc(66.667% + 6px);min-height:0}
   .sd-big-photo::before{bottom:auto;height:0;padding-top:calc(66.667% + 2px);background:linear-gradient(rgba(42,29,6,0) 72%,#2a1d06 100%)}

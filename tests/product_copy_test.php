@@ -290,6 +290,10 @@ pc('UroBalance: pumpkin seed is credited with prostate wellness only, never blad
 pc('UroBalance: cranberry is the berry "cranberry research centers on", with no link to a page about urinary tract infections, and the claim headline ends in its dagger',
     !isset($ingUro['cranberry']['ref']) && !str_contains($uroAll, 'urinary-tract research') && !str_contains($uroAll, 'urinary research centers on') && str_contains($ingUro['cranberry']['what'], 'the compounds cranberry research centers on')
     && str_ends_with((string)product_outcome('UPW-UROBALANCE-60')['story']['h'], '†') && str_contains($page, 'str_ends_with($__sh, \'†\')'));
+pc('UroBalance and the Story page: no night that keeps interrupting itself beside "the one bottle for it", and dandelion leaf credited with its EU monograph, never called a diuretic',
+    !preg_match('/night that keeps|interrupting itself|diuretic/i', $uroAll)
+    && $ingUro['dandelion']['what'] === "The common dandelion, eaten as a bitter green. A European Union herbal monograph recognizes the leaf's traditional use in increasing the amount of urine.",
+    (string)(preg_match('/.{0,40}(night that keeps|interrupting itself|diuretic).{0,40}/i', $uroAll, $mm) ? $mm[0] : ''));
 $onfire = product_outcome('UPW-ONFIRE-60');
 $ino = $studies['inositol-26051494'] ?? [];
 $homa = array_keys(array_filter($studies, static fn($s) => study_shown($s) && preg_match('/HOMA/i', (string)($s['found'] ?? '').' '.(string)($s['measured'] ?? ''))));

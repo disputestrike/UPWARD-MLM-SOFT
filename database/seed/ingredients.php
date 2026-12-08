@@ -159,7 +159,7 @@ return [
     'why' => 'Supports antioxidant defense.† In UroBalance it supports urinary tract health and bladder comfort.†'],
   'cats-whiskers' => ['name' => 'Cat\'s whiskers (Orthosiphon)', 'match' => ['orthosiphon', 'cat\'s whiskers'],
     'what' => 'Orthosiphon, the leaf brewed as java tea across Southeast Asia. A European Union herbal monograph recognizes its traditional use in increasing the amount of urine.', 'why' => 'Traditionally used to support normal urinary flow and fluid balance.†'],
-  'dandelion' => ['name' => 'Dandelion leaf', 'match' => ['dandelion'], 'what' => 'The common dandelion, eaten as a bitter green and used traditionally as a gentle diuretic.', 'why' => 'Supports healthy fluid balance.†'],
+  'dandelion' => ['name' => 'Dandelion leaf', 'match' => ['dandelion'], 'what' => "The common dandelion, eaten as a bitter green. A European Union herbal monograph recognizes the leaf's traditional use in increasing the amount of urine.", 'why' => 'Supports healthy fluid balance.†'],
   'corn-silk' => ['name' => 'Corn silk', 'match' => ['corn silk'], 'what' => 'The silky threads of the maize cob, a traditional soothing herb for the urinary tract.', 'why' => 'Supports urinary comfort.†'],
   'pumpkin-seed' => ['name' => 'Pumpkin seed extract', 'buzz' => true, 'match' => ['pumpkin'],
     'what' => 'Extract of pumpkin seeds, a traditional men\'s botanical.', 'why' => 'Supports prostate wellness.†'],

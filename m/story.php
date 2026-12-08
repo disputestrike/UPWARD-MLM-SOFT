@@ -47,7 +47,7 @@ if ($story): ?>
   <p class="eyebrow">Why we exist</p>
   <h2 class="h2">One bottle for the thing you're actually worried about.</h2>
   <p class="story-kicker">Most people have one thing on their mind.</p>
-  <p class="lead">A number the doctor watches. A night that keeps interrupting itself. An afternoon that falls apart at three. They want the one bottle for it and a straight answer on why, without a shelf of bottles and a paragraph of hedging. That is the whole company.</p>
+  <p class="lead">A number the doctor watches. An afternoon that falls apart at three. They want the one bottle for it and a straight answer on why, without a shelf of bottles and a paragraph of hedging. That is the whole company.</p>
   <p class="lead">So every Upward bottle does one job. PressBalance helps keep your numbers in the healthy range, UroBalance is for comfortable days, GlucoseMax for steadier afternoons.<sup>&dagger;</sup> Each one is built around ingredients studied in people.</p>
 </div></section>
 

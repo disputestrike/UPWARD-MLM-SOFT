@@ -65,7 +65,7 @@ HTML
 </ul>
 <p>The bottle holds thirty capsules: fifteen servings at two a day.</p>
 <h2>What each one is doing there</h2>
-<p>Dihydroberberine supports healthy blood sugar levels already within the normal range and healthy insulin function.† Gymnema has been used for centuries against sweet cravings and supports healthy sugar metabolism.† Alpha lipoic acid and benfotiamine, a well-absorbed form of vitamin B1, support the cells that use sugar for energy.† White mulberry leaf supports a steadier response to a carbohydrate meal.† Chromium is the mineral insulin works with. Every one of them sits on the panel at its own amount.</p>
+<p>Dihydroberberine supports healthy blood sugar levels already within the normal range and healthy insulin function.† Gymnema, an Ayurvedic vine called gurmar, was studied for the sweet tooth.† Alpha lipoic acid and benfotiamine, a well-absorbed form of vitamin B1, support the cells that use sugar for energy.† White mulberry leaf supports a steadier response to a carbohydrate meal.† Chromium contributes to the maintenance of normal blood glucose levels.† Every one of them sits on the panel at its own amount.</p>
 <h2>What the research found</h2>
 <p>In a randomized crossover trial, 100 mg of dihydroberberine put far more berberine into the blood than 500 mg of regular berberine. Taken before a full meal, 200 to 250 mg of white mulberry leaf extract supported a 30 to 33% smaller rise in blood sugar in healthy adults.† And in adults with a sweet tooth, gymnema taken as a mint for 14 days cut sugar cravings by 28% versus placebo.</p>
 <h2>How to take it</h2>
@@ -115,7 +115,7 @@ HTML
  'body_html' => <<<'HTML'
 <p>Six ingredients with a human research record stand out for healthy blood pressure: aged garlic, hibiscus, olive leaf, beetroot, L-theanine and CoQ10. PressBalance carries all six in two capsules a day, working alongside the daily habits that keep your numbers in the healthy range.</p>
 <h2>The six, and what the research found</h2>
-<p><strong>Aged garlic extract.</strong> Aging garlic turns its sulfur compounds into stable S-allyl-cysteine, or SAC. In a 12-week randomized, placebo-controlled trial in 75 middle-aged recreational endurance athletes, aged garlic extract raised VO2max and lactate threshold and improved arterial flexibility versus placebo.†</p>
+<p><strong>Aged garlic extract.</strong> Aging garlic turns its sulfur compounds into stable S-allyl-cysteine, or SAC. In a 12-week randomized, placebo-controlled trial in 75 middle-aged recreational endurance athletes, those on aged garlic extract held 11.8 more watts at their lactate threshold than the placebo group, and recovered from exercise 0.6 days sooner.†</p>
 <p><strong>Hibiscus.</strong> The deep red calyx behind hibiscus tea. In a six-month randomized crossover trial in 39 healthy adults, a roselle (hibiscus) drink supported healthy blood pressure and raised antioxidant markers in the blood.†</p>
 <p><strong>Olive leaf extract.</strong> The leaf of the olive tree, home of oleuropein, the polyphenol behind the peppery bite of good olive oil. Its polyphenols support healthy vascular function.†</p>
 <p><strong>Beetroot, standardized for nitrate.</strong> Dietary nitrate is what the body turns into nitric oxide, the molecule that tells blood vessels to relax.†</p>
@@ -143,13 +143,13 @@ HTML
 
 ['slug' => 'urinary-comfort-after-40', 'category' => 'urinary', 'product_sku' => 'UPW-UROBALANCE-60', 'published_at' => '2026-09-14 09:00:00', 'author' => 'The Upward team',
  'title' => 'Urinary comfort after 40: the ingredients, the research and the routine',
- 'summary' => 'Night trips and the feeling of not quite finishing are common after forty. UroBalance pairs high-PAC cranberry with cat\'s whiskers and pumpkin seed in two capsules a day.',
+ 'summary' => 'Comfortable days, healthy flow and kidney support, for women and men. UroBalance pairs high-PAC cranberry with cat\'s whiskers and pumpkin seed in two capsules a day.',
  'body_html' => <<<'HTML'
-<p>Somewhere after forty the bathroom starts to run the schedule. One trip at night becomes two. A long drive needs planning. You go, and you are not sure you finished. Most men never mention it, and most of them could do something about it.</p>
+<p>For women, urinary comfort means a urinary tract that stays comfortable through the day. For men past fifty, it also means looking after the prostate. Both are common, both are worth talking about, and both respond to good habits.</p>
 <h2>The ingredients that keep showing up</h2>
 <p><strong>Cranberry, standardized for PACs.</strong> Proanthocyanidins are the compounds cranberry is known for, and a standardized extract delivers them without the sugar of juice. Cranberry supports urinary tract health and everyday urinary comfort.†</p>
 <p><strong>Cat's whiskers.</strong> Orthosiphon stamineus, a leaf used across Southeast Asia for urinary comfort and healthy kidney function.†</p>
-<p><strong>Pumpkin seed.</strong> A traditional men's botanical, it supports prostate wellness and normal urinary flow.†</p>
+<p><strong>Pumpkin seed.</strong> A traditional men's botanical, it supports prostate wellness.†</p>
 <p><strong>Nettle leaf, corn silk, dandelion leaf and horsetail.</strong> Traditional herbs for urinary flow and comfort, each at its own measured amount.</p>
 <h2>What the label says</h2>
 <p>One serving of UroBalance is two capsules. The Supplement Facts panel prints, per serving:</p>
@@ -165,12 +165,12 @@ HTML
 </ul>
 <p>Eleven botanicals, each at its own amount, thirty servings to a bottle. The whole panel is on the product page.</p>
 <h2>A daily routine</h2>
-<p>UroBalance supports urinary comfort with daily use.† Take it every day and keep a simple tally on your phone of nights interrupted per week, so you are tracking a number.</p>
+<p>UroBalance supports urinary comfort with daily use.† Take your two capsules with breakfast or lunch, every day.</p>
 <p>Drink water through the day, not all at night. Ease off coffee and alcohol after dinner. UroBalance and your evening habits work together.</p>
 <h2>How to take it</h2>
 <p>Two capsules a day with a meal. If you take a medicine, including one for blood pressure, ask your doctor first.</p>
 <h2>Where to start</h2>
-<p>Start with UroBalance, two capsules a day, and the tally. A new change in how you urinate is worth one visit to your doctor.</p>
+<p>Start with UroBalance, two capsules a day with breakfast or lunch. A new change in how you urinate is worth one visit to your doctor.</p>
 HTML
 ],
 
@@ -261,7 +261,7 @@ HTML
 </ul>
 <p>Sixty tablets to a bottle, thirty servings. The full panel, forty-plus lines, is on the product page.</p>
 <h2>What to notice on that panel</h2>
-<p>The B vitamins are generous, which is normal for a daily multivitamin and the reason the label notes that a few people feel a brief niacin flush. Vitamin D3 gives 33% of the Daily Value, a steady daily amount alongside the sun you get. The minerals come in everyday amounts. There is no iron, which is right for most adults who are not told otherwise by a doctor. The enzyme complex pairs four plant enzymes with LactoSpore® Bacillus coagulans, a spore-form probiotic built to reach the gut alive.</p>
+<p>The B vitamins are generous, which is normal for a daily multivitamin and the reason the label notes that a few people feel a brief niacin flush. Vitamin D3 gives 33% of the Daily Value, a steady daily amount alongside the sun you get. The minerals come in everyday amounts. There is no iron, which is right for most adults who are not told otherwise by a doctor. The enzyme complex pairs four plant enzymes with LactoSpore® Bacillus coagulans, a spore-form probiotic. In lab tests its spores held up to heat and simulated stomach acid better than common Lactobacillus strains.</p>
 <h2>How to take it</h2>
 <p>Two tablets a day with a meal and a full glass of water. Not on an empty stomach; the label is clear about that, and your stomach will agree. If you are pregnant, nursing, or have a medical condition, ask your doctor first.</p>
 <h2>Where to start</h2>
@@ -275,7 +275,7 @@ HTML
  'body_html' => <<<'HTML'
 <p>Metabolism formulas carry the loudest marketing on the shelf and the shortest Supplement Facts panels. So here is the panel for OnFire, line by line, and what each ingredient is doing.</p>
 <h2>The nutrients the body burns energy with</h2>
-<p><strong>Chromium.</strong> The mineral insulin works with. It supports healthy sugar metabolism, which is the first thing a slow afternoon is about.†</p>
+<p><strong>Chromium.</strong> Niacin-bound chromium supports normal macronutrient metabolism and healthy blood sugar levels.†</p>
 <p><strong>Vitamin B6 and choline.</strong> B6 is a cofactor in the breakdown of protein and carbohydrate. Choline supports normal fat metabolism in the liver.†</p>
 <p><strong>Inositol.</strong> A sugar-like molecule the body uses in insulin signaling and in moving fat.</p>
 <p><strong>MCT oil.</strong> Medium-chain triglycerides are fats the body uses for energy quickly rather than storing.</p>
@@ -370,13 +370,13 @@ HTML
  'body_html' => <<<'HTML'
 <p>Open most people's kitchen cupboards and you will find the evidence: four bottles, each a third used, each bought with good intentions. The capsules did not fail. The routine did. Here is the one we recommend, and it fits on an index card.</p>
 <h2>One bottle, one job</h2>
-<p>Start with the one thing on your mind, not the five things you have read about. A number your doctor watches, an afternoon that falls apart, a night that keeps interrupting itself. Pick the bottle built for that job and only that one. Two bottles is a routine; five is a shelf.</p>
+<p>Start with the one thing on your mind, not the five things you have read about. A number your doctor watches, or an afternoon that falls apart. Pick the bottle built for that job and only that one. Two bottles is a routine; five is a shelf.</p>
 <h2>One time of day</h2>
 <p>Tie it to something you already do without thinking. Beside the kettle. Next to the toothbrush. With the lunch you eat at your desk. The directions on most of our labels say "with a meal", and the meal you never skip is the one to use. Put the bottle where that happens, not in a cupboard across the room.</p>
 <h2>Thirty days, counted</h2>
 <p>Most of our bottles hold thirty servings at the printed serving of two capsules, so one bottle is one month. Two of them, GlucoseMax and CellifeIQ, hold fifteen servings, and their product pages say so beside the price. Either way, decide the number of days before you start and mark them off. A routine you can see is a routine you keep.</p>
 <h2>One way to judge it</h2>
-<p>Choose the measure before day one. Nights interrupted per week. The reading on the cuff at the same time each morning. Whether three o'clock passed without the snack drawer. Write the number down on day one and again on day thirty. Judge the number, not the mood on the day you happen to remember.</p>
+<p>Choose the measure before day one. The reading on the cuff at the same time each morning. Whether three o'clock passed without the snack drawer. Write the number down on day one and again on day thirty. Judge the number, not the mood on the day you happen to remember.</p>
 <h2>The next bottle before this one runs out</h2>
 <p>The routine breaks on day thirty-one, when the bottle is empty and the reorder is a chore. Smartship sends the next bottle a few days before, with a reminder email first and one tap to skip, pause or cancel. It is a reminder service that happens to ship. If you would rather reorder by hand, set the calendar on day twenty-five.</p>
 <h2>What if it is not for you</h2>

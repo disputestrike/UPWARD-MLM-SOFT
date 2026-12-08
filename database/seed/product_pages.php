@@ -84,7 +84,7 @@ return [
             ['Fat-for-fuel pair', 'L-carnitine with MCT oil', 'Varies'],
             ['When you take it', 'One capsule before breakfast, one before dinner', 'Varies'],
         ],
-        'science' => ['l-carnitine', 'mct', 'chromium-18715218', 'inositol-26051494', 'cla'],
+        'science' => ['l-carnitine', 'mct', 'chromium-18715218', 'cla'],
     ],
     'UPW-CARDIOFLOW-60' => [
         'band' => 'Four jobs for a heart that never takes a day off',
@@ -150,8 +150,8 @@ return [
         'pd_head' => 'Healthy blood sugar support that follows your meal, from the gut to the cell',
         'pd_points' => [
             'Supports healthy blood sugar already within the normal range, with 200 mg of dihydroberberine, the better-absorbed form of berberine',
-            'Supports healthy insulin function, with 300 mg of alpha lipoic acid and 200 mcg of chromium',
-            'Supports healthy sugar metabolism after meals, with white mulberry leaf (1% DNJ) and 400 mg of gymnema (25% gymnemic acids)',
+            'Supports healthy insulin function and antioxidant defense, with 300 mg of alpha lipoic acid',
+            'Supports a healthy blood sugar response after meals, with 200 mg of white mulberry leaf (1% DNJ), taken with the meal',
         ],
         'expect' => ['week' => ['Take it with a meal.', 'Two capsules a day, preferably with a meal. If you take medication for blood sugar, ask your doctor before you start.'],
                      'month' => ['Blood sugar support, every day', 'Dihydroberberine, gymnema, white mulberry, alpha lipoic acid and benfotiamine, in the same two capsules each day.']],
@@ -161,8 +161,8 @@ return [
             'p' => 'Plain berberine is hard for the body to absorb. Your gut bacteria help by turning some of it into dihydroberberine, which crosses the gut wall more easily and becomes berberine again once inside. GlucoseMax starts with that form. Then it follows your meal from the gut to the cell to the mitochondria with white mulberry, gymnema, alpha lipoic acid, chromium and benfotiamine.',
             'parts' => [
                 ['Dihydroberberine, the better-absorbed form', 'Gut bacteria make this form before berberine is absorbed. In a randomized, double-blind crossover trial, it put more berberine into the blood than a plain berberine dose up to five times larger.'],
-                ['In the gut: white mulberry and gymnema', 'White mulberry leaf, standardized to 1% DNJ, slows the gut enzymes that turn starches into glucose. Gymnema comes standardized to 25% gymnemic acids. Both support healthy sugar metabolism after meals.'],
-                ['In the cell: alpha lipoic acid and chromium', 'Lipoic acid works on the pathway that moves glucose transporters to the cell surface, where they let sugar in. Chromium supports the normal action of insulin. Together they support healthy insulin function.'],
+                ['White mulberry for the meal, gymnema for the sweet tooth', 'White mulberry leaf, standardized to 1% DNJ, slows the gut enzymes that turn starches into glucose, and supports healthy blood sugar after meals. Gymnema, standardized to 25% gymnemic acids, is the Ayurvedic vine called gurmar, studied for the sweet tooth.'],
+                ['In the cell: alpha lipoic acid and chromium', 'Lipoic acid works on the pathway that moves glucose transporters to the cell surface, where they let sugar in, and supports healthy insulin function. Chromium contributes to the maintenance of normal blood glucose levels.'],
                 ['In the mitochondria: benfotiamine', 'Vitamin B1 runs the enzymes that feed glucose into the energy cycle. In healthy volunteers, benfotiamine was about eleven times as bioavailable as ordinary thiamine, measured as thiamine in plasma.'],
             ],
         ],
@@ -204,7 +204,7 @@ return [
         'science' => ['tongkat-ali', 'tongkat-ali-23705671', 'ashwagandha', 'ashwagandha-26609282', 'maca', 'korean-red-ginseng-40453352', 'saffron', 'zinc'],
     ],
     'UPW-UROBALANCE-60' => [
-        'band' => 'Two jobs, one routine: the lining and the flow',
+        'band' => 'Four jobs, two capsules: comfort, flow, kidney support and prostate wellness',
         'pd_head' => 'Urinary comfort and healthy flow, supported from two directions',
         'pd_points' => [
             'Supports urinary tract health and bladder comfort, with 250 mg of high-PAC cranberry',
@@ -215,19 +215,19 @@ return [
                      'month' => ['Urinary comfort support, every day', 'Cranberry, cat\'s whiskers, pumpkin seed and eight more botanicals, in the same two capsules each day.']],
         'story' => [
             'eyebrow' => 'The UroBalance difference',
-            'h' => 'Unlike cranberry on its own, UroBalance supports both the bladder lining and the flow.',
-            'p' => 'Urinary comfort takes two kinds of support. High-PAC cranberry works at the lining of the bladder, carrying proanthocyanidins (PACs) with an A-type structure that grape, apple and cocoa PACs lack. Keeping water moving is the traditional way to flush the urinary tract, and that is the job of cat\'s whiskers, dandelion leaf, corn silk, horsetail and nettle leaf. Pumpkin seed adds support for men.',
+            'h' => 'Unlike cranberry on its own, UroBalance covers comfort, flow, kidney support and prostate wellness.†',
+            'p' => 'Urinary comfort takes more than one kind of support. High-PAC cranberry brings proanthocyanidins (PACs) with an A-type structure that grape, apple and green tea PACs lack. Cat\'s whiskers, dandelion leaf, corn silk, horsetail and nettle leaf keep water moving. Pumpkin seed adds prostate wellness for men.',
             'parts' => [
-                ['High-PAC cranberry, for the lining', 'Cranberry concentrated for its A-type PACs. A-type PACs are the compounds behind cranberry\'s urinary-tract research.'],
-                ['Cat\'s whiskers, for the flow', 'The leaf sold as java tea across Southeast Asia. A European Union herbal monograph recognizes its traditional use in increasing urine flow to flush the urinary tract.'],
-                ['Four more botanicals for the flow', 'Dandelion leaf, corn silk, horsetail and nettle leaf. Horsetail and nettle leaf carry their own European Union monographs for flushing the urinary tract, and all four support kidney and urinary-system wellness.'],
-                ['Pumpkin seed, for men', 'Pumpkin seed is a traditional men\'s botanical. Here it supports prostate wellness and bladder comfort.'],
+                ['High-PAC cranberry, for comfort', 'Cranberry concentrated for its A-type PACs, the compounds cranberry research centers on. In healthy men, its compounds reached the urine on day one.'],
+                ['Cat\'s whiskers, for the flow', 'The leaf brewed as java tea across Southeast Asia. A European Union herbal monograph recognizes its traditional use in increasing the amount of urine.'],
+                ['Four more botanicals for the flow', 'Dandelion leaf, corn silk, horsetail and nettle leaf. Dandelion leaf, horsetail and nettle leaf carry their own European Union herbal monographs for increasing the amount of urine.'],
+                ['Pumpkin seed, for men', 'A traditional men\'s botanical. Here it supports prostate wellness.'],
             ],
         ],
         'compare' => [
             ['Cranberry', 'High-PAC extract, concentrated for proanthocyanidins', 'Usually no mention of PACs'],
             ['Urinary flow botanicals', 'Five: cat\'s whiskers, dandelion leaf, corn silk, horsetail and nettle leaf', 'Usually none'],
-            ['Men\'s urinary comfort', 'Pumpkin seed', 'Usually none'],
+            ['Men\'s support', 'Pumpkin seed, for prostate wellness', 'Rarely included'],
         ],
         'science' => ['horsetail', 'dandelion'],
     ],

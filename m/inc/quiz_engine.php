@@ -11,7 +11,8 @@ require_once __DIR__.'/learn.php';
 @include_once __DIR__.'/offers.php';
 @include_once __DIR__.'/trust.php';
 
-/* Question 1: the problem, in the words a customer uses. Keyed by goal (one bottle each). */
+/* Question 1: the problem, in the words a customer uses. Keyed by goal (one bottle each). The urinary answer speaks of
+   comfortable days and healthy flow, never night trips or urgency (owner, 2026-12-08: that pairing reads as a disease claim). */
 function quiz_problems(){
   return [
     'sugar'      => ['t' => 'Energy crashes and sugar cravings', 'd' => 'The afternoon slump, the snack drawer.', 'echo' => 'energy crashes and sugar cravings'],
@@ -20,7 +21,7 @@ function quiz_problems(){
     'cellular'   => ['t' => 'Feeling run down and aging faster',  'd' => 'Immune and cellular support.',            'echo' => 'feeling run down'],
     'metabolism' => ['t' => 'Weight and a slow metabolism',       'd' => 'Back the work you\'re putting in.',       'echo' => 'weight and a slow metabolism'],
     'cleanse'    => ['t' => 'Bloating and sluggish digestion',    'd' => 'A short reset.',                          'echo' => 'bloating and sluggish digestion'],
-    'urinary'    => ['t' => 'Bladder and urinary comfort',        'd' => 'Night trips, urgency.',                   'echo' => 'bladder and urinary comfort'],
+    'urinary'    => ['t' => 'Bladder and urinary comfort',        'd' => 'Comfortable days, healthy flow.',         'echo' => 'bladder and urinary comfort'],
     'men'        => ['t' => 'Drive, stamina and vitality',        'd' => 'Men\'s daily performance.',               'echo' => 'drive, stamina and vitality'],
     'daily'      => ['t' => 'Just the daily basics',              'd' => 'Vitamins and minerals, covered.',         'echo' => 'covering the daily basics'],
   ];
@@ -35,7 +36,7 @@ function quiz_details(){
     'cellular'   => ['week' => 'After a long week', 'around' => 'When I am short on sleep', 'mirror' => 'In the mirror', 'proactive' => 'I am being proactive'],
     'metabolism' => ['afternoon' => 'Afternoon energy', 'workouts' => 'Workouts feel heavy', 'scale' => 'The scale will not move', 'proactive' => 'I am being proactive'],
     'cleanse'    => ['bigmeals' => 'After big meals', 'morning' => 'Every morning', 'allday' => 'Most of the day', 'fresh' => 'I want a fresh start'],
-    'urinary'    => ['night' => 'At night', 'coffee' => 'After coffee', 'allday' => 'Most of the day', 'proactive' => 'I am being proactive'],
+    'urinary'    => ['busy' => 'During a busy day', 'coffee' => 'After coffee', 'allday' => 'Most of the day', 'proactive' => 'I am being proactive'],
     'men'        => ['gym' => 'In the gym', 'evening' => 'In the evening', 'work' => 'At work', 'proactive' => 'I am being proactive'],
     'daily'      => ['skip' => 'I skip meals', 'veg' => 'I do not eat many vegetables', 'insurance' => 'I just want insurance', 'good' => 'I am already pretty good'],
   ];
@@ -104,7 +105,7 @@ function quiz_detail_clause($goal, $key){
     'cellular'   => ['week' => 'after a long week', 'around' => 'when you are short on sleep', 'mirror' => 'in the mirror'],
     'metabolism' => ['afternoon' => 'in the afternoon', 'workouts' => 'when workouts feel heavy', 'scale' => 'when the scale will not move'],
     'cleanse'    => ['bigmeals' => 'after big meals', 'morning' => 'every morning', 'allday' => 'most of the day'],
-    'urinary'    => ['night' => 'at night', 'coffee' => 'after coffee', 'allday' => 'most of the day'],
+    'urinary'    => ['busy' => 'during a busy day', 'coffee' => 'after coffee', 'allday' => 'most of the day'],
     'men'        => ['gym' => 'in the gym', 'evening' => 'in the evening', 'work' => 'at work'],
     'daily'      => ['skip' => 'when you skip meals', 'veg' => 'when vegetables are scarce'],
   ];

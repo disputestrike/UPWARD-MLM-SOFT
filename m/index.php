@@ -3,7 +3,7 @@ require_once __DIR__.'/inc/lib.php';   /* money_back_days() for the share text b
 $ACTIVE = 'home';
 /* the homepage share card (WhatsApp, Facebook, search): the flagship and the line, in the owner's words (2026-12-04) */
 $PTITLE = 'Daily Supplements Built on Clinically Studied Ingredients';
-$PDESC = 'CellifeIQ, our flagship, and eight focused formulas for heart, circulation, blood sugar, energy, drive and more. Clinically studied ingredients, third-party lab tested'.(money_back_days() > 0 ? ', with a '.money_back_days().'-day money-back guarantee.' : '.');
+$PDESC = 'CellifeIQ, our flagship, and eight focused formulas for heart, circulation, blood sugar, energy, drive and more. Clinically studied ingredients'.(lab_tested_claim_ok() ? ', third-party lab tested' : '').(money_back_days() > 0 ? ', with a '.money_back_days().'-day money-back guarantee.' : '.');   /* the lab line only with a published report (owner, 2026-12-08) */
 require_once __DIR__.'/inc/header.php';
 require_once __DIR__.'/inc/reviews.php';
 require_once __DIR__.'/inc/content.php';
@@ -407,7 +407,7 @@ $quizPhoto = people_photo('quality') ?: (people_photo('story-hero') ?: '');
           <?php if ($mbDays > 0): ?><span class="promise-card"><b><?= (int)$mbDays ?></b><span>days to decide. Not right for you? Tell us and we refund the product.</span></span><?php endif; ?>
           <ul class="promise-ticks">
             <?php if ($__freeShip): ?><li><?= esc(free_shipping_line($__shopCountry)) ?></li><?php endif; ?>
-            <li>Third-party lab tested</li>
+            <?php if (lab_tested_claim_ok()): ?><li>Third-party lab tested</li><?php endif; ?>
             <?php if (smartship_offered()): ?><li>Cancel a subscription any time</li><?php endif; ?>
             <li>Every label on the site, before you buy</li>
             <?php if (lab_report_count() > 0): ?><li><a href="/m/quality.php">Lab reports published by batch</a></li><?php endif; ?>

@@ -22,6 +22,8 @@ $posts = (array)require $root.'/database/seed/blog_posts.php';
 $learn = (array)require $root.'/database/seed/learn.php';
 $m065 = require $root.'/database/migrations/20261204_065_undiminished_posts.php';
 $leak = array_key_exists('earlier', $GLOBALS);
+$m096 = require $root.'/database/migrations/20261208_096_live_copy_posts.php';
+$leak096 = array_key_exists('earlier', $GLOBALS);
 
 /* ---- migration 065 */
 up('065 loads as a migration: version, a description that fits the 190-character column, and an up() step',
@@ -39,14 +41,26 @@ $slugs = array_map(static fn($p) => (string)$p['slug'], $posts);
 sort($slugs); $known = array_map(static fn($k) => $k === 'why-we-print-every-amount' ? 'inside-our-formulas' : $k, array_keys($earlier)); sort($known);
 up('065 knows every seeded post, and only those', $slugs === $known, implode(',', array_diff($slugs, $known)).' / '.implode(',', array_diff($known, $slugs)));
 $unchanged = []; $sameAsBefore = [];
+$e096 = (array)($m096['earlier'] ?? []);
 foreach ($posts as $p) {
-    $h = hash('sha256', $p['title']."\n".($p['summary'] ?? '')."\n".content_body_from_input((string)$p['body_html']));
+    /* the seed as 065 wrote it: for a post 096 has since moved on, the first text 096 lists (the seed before 096) */
+    $h = isset($e096[$p['slug']]) ? (string)$e096[$p['slug']][0] : hash('sha256', $p['title']."\n".($p['summary'] ?? '')."\n".content_body_from_input((string)$p['body_html']));
     if (in_array($h, (array)($earlier[$p['slug'] === 'inside-our-formulas' ? 'why-we-print-every-amount' : $p['slug']] ?? []), true)) $unchanged[] = $p['slug'];
 }
 up('eleven posts are rewritten; only the thirty-day routine keeps its text (its byline changes)', $unchanged === ['thirty-day-routine'], implode(',', $unchanged));
 $src065 = (string)file_get_contents($root.'/database/migrations/20261204_065_undiminished_posts.php');
 up('065 leaves an operator\'s own words alone and is safe to run twice', str_contains($src065, 'if (!$isSeed && !$isEarlier) continue;') && str_contains($src065, 'if ($isEarlier && !$isSeed)') && str_contains($src065, 'updated_at=updated_at'));
 up('065 republishes the blend post only if it is still the draft 052 left', str_contains($src065, "\$status === 'draft' && (string)\$row['updated_by'] === 'migration:052'"));
+
+/* ---- migration 096: the live-copy fixes of 2026-12-08, carried into six posts */
+up('096 loads as a migration: version, a description that fits the 190-character column, and an up() step; it defines no global variable',
+    is_array($m096) && ($m096['version'] ?? '') === '20261208_096' && strlen((string)($m096['description'] ?? '')) <= 190 && is_callable($m096['up'] ?? null) && !$leak096);
+$miss096 = []; $own096 = [];
+foreach ($e096 as $slug => $list) foreach ((array)($earlier[$slug] ?? []) as $h) if (!in_array($h, (array)$list, true)) $miss096[] = $slug;
+foreach ($posts as $p) if (isset($e096[$p['slug']]) && in_array(hash('sha256', $p['title']."\n".($p['summary'] ?? '')."\n".content_body_from_input((string)$p['body_html'])), (array)$e096[$p['slug']], true)) $own096[] = $p['slug'];
+up('096 knows every text 065 knew for its six posts, and never lists a post\'s new seed text (a second run changes nothing)', count($e096) === 6 && !$miss096 && !$own096, implode(',', $miss096).' / '.implode(',', $own096));
+$src096 = (string)file_get_contents($root.'/database/migrations/20261208_096_live_copy_posts.php');
+up('096 leaves an operator\'s own words, bylines and status alone', str_contains($src096, 'if (!in_array($now, $earlier[$slug], true)) continue;') && !preg_match('/SET [^"]*\b(author|status)=/', $src096));
 
 /* ---- the blog seed */
 $disease = '/\b(cure|cures|treat|treats|treatment|prevent|prevents|disease|diabetes|hypertension|cancer|stroke|lowers? blood pressure|lowers? blood sugar|clinically proven|guaranteed)\b/i';
@@ -58,6 +72,10 @@ foreach ($posts as $p) {
     if (preg_match($disease, strip_tags($p['title'].' '.$p['summary'].' '.$p['body_html']), $dm)) $bad[] = $p['slug'].': '.$dm[0];
 }
 up('every post fits its columns, carries the byline "The Upward team" and uses structure/function words only', !$bad, implode(' | ', $bad));
+/* the live-copy fixes of 2026-12-08: what the product pages and the Learn guide lost, the posts lose too */
+$lost = [];
+foreach ($posts as $p) if (preg_match('/VO2 ?max|arterial flexibility|insulin works with|healthy sugar metabolism|night trips|trip at night|night that keeps|nights interrupted|not quite finishing|not sure you finished|gut alive|prostate wellness and normal urinary flow/i', strip_tags($p['title'].' '.$p['summary'].' '.$p['body_html']), $lm)) $lost[] = $p['slug'].': '.$lm[0];
+up('no post says what the 2026-12-08 fixes removed: VO2max or arterial flexibility, chromium as "the mineral insulin works with", gymnema for sugar metabolism, night trips, "not finishing", LactoSpore® "built to reach the gut alive"', !$lost, implode(' | ', $lost));
 $natto = array_values(array_filter($posts, static fn($p) => $p['slug'] === 'how-much-nattokinase-per-day'))[0] ?? [];
 up('the nattokinase post still gives CardioFlow\'s printed 2,000 FU', str_contains((string)($natto['body_html'] ?? ''), '2,000 FU'));
 $blend = array_values(array_filter($posts, static fn($p) => $p['slug'] === 'inside-our-formulas'))[0] ?? [];

@@ -7,7 +7,7 @@ $L = $LINES[$key];
 $ACTIVE = $key; $PTITLE = $L['brand'].' '.$L['name'];
 $items = (!$L['soon'] && !empty($L['where'])) ? products($L['where']." order by rand() limit 8") : [];
 
-$__core = [['Clinically studied ingredients','Every formula is built on ingredients tested in published human trials.'],['Built for your goal','A focused formula for each goal, from healthy circulation to cellular energy.<sup>&dagger;</sup>'],['Third-party lab tested','Made in cGMP facilities and tested by independent labs.']];
+$__core = [['Clinically studied ingredients','Every formula is built on ingredients tested in published human trials.'],['Built for your goal','A focused formula for each goal, from healthy circulation to cellular energy.<sup>&dagger;</sup>'],lab_tested_claim_ok() ? ['Third-party lab tested','Made in cGMP facilities and tested by independent labs.'] : ['The full label, up front','Every ingredient, dose and warning beside the price.']];   /* the lab line only with a published report (owner, 2026-12-08) */
 $BEN = [
   'capsules' => $__core,
   'gummies'  => [['A new format','A chewable way to build a daily ritual, for anyone who prefers it to capsules.'],['The Upward standard','Every Upward formula starts from clinically studied ingredients.'],['Built for real life','A focused collection designed around simplicity and consistency.']],
@@ -28,7 +28,7 @@ require_once __DIR__.'/inc/header.php';
         <p class="lh-fine">This line is not currently for sale.</p>
       <?php else: ?>
         <div class="cta2"><a class="btn" href="#shop-<?= esc($key) ?>">Explore <?= esc($L['name']) ?></a><a class="btn btn-out" href="/m/story.php">Why Upward</a></div>
-        <ul class="lh-icons"><li>Clinically studied ingredients</li><li>Third-party lab tested</li><?php if (money_back_days() > 0): ?><li><?= (int)money_back_days() ?>-day money-back guarantee</li><?php endif; ?></ul>
+        <ul class="lh-icons"><li>Clinically studied ingredients</li><?php if (lab_tested_claim_ok()): ?><li>Third-party lab tested</li><?php endif; ?><?php if (money_back_days() > 0): ?><li><?= (int)money_back_days() ?>-day money-back guarantee</li><?php endif; ?></ul>
       <?php endif; ?>
     </div>
     <div class="lh-art">

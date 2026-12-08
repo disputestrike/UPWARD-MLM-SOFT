@@ -84,7 +84,7 @@ function product_ingredient_guide(string $sku): array {
     };
     foreach ($f['rows'] as $r) {
         if (!empty($r['hr'])) continue;
-        if (!empty($r['parts'])) { foreach (preg_split('/,\s*(?![^()]*\))/', rtrim((string)$r['parts'], '.')) as $part) { $part = preg_replace('/^and\s+/i', '', trim($part)); if ($part !== '') $add($part, ''); } }
+        if (!empty($r['parts'])) { foreach (blend_parts($r) as $part) $add($part, ''); }
         else $add((string)$r['n'], (string)$r['a']);
     }
     return $out;
@@ -98,7 +98,7 @@ function product_label_ingredient_count(string $sku): int {
     $n = 0;
     foreach ($f['rows'] as $r) {
         if (!empty($r['hr'])) continue;
-        if (!empty($r['parts'])) { foreach (preg_split('/,\s*(?![^()]*\))/', rtrim((string)$r['parts'], '.')) as $part) { if (preg_replace('/^and\s+/i', '', trim($part)) !== '') $n++; } }
+        if (!empty($r['parts'])) $n += count(blend_parts($r));
         elseif (trim((string)$r['n']) !== '') $n++;
     }
     return $n;
@@ -133,10 +133,12 @@ function ingredient_amount_in(string $sku, string $key): string {
     return '';
 }
 
-/* The ingredients one blend line consists of, one by one, as printed. */
+/* The ingredients one blend line consists of, one by one, as printed. A blend splits on its commas and on a last "and"
+   before a capitalized name, never inside parentheses: "Prune Fruit Powder and Lactobacillus acidophilus" and
+   "Papaya Fruit and Asian Pear" are two ingredients each. */
 function blend_parts(array $row): array {
     $out = [];
-    foreach (preg_split('/,\s*(?![^()]*\))/', rtrim((string)($row['parts'] ?? ''), '.')) ?: [] as $part) { $part = (string)preg_replace('/^and\s+/i', '', trim($part)); if ($part !== '') $out[] = $part; }
+    foreach (preg_split('/,\s*(?![^()]*\))|\s+and\s+(?=[A-Z])(?![^()]*\))/', rtrim((string)($row['parts'] ?? ''), '.')) ?: [] as $part) { $part = (string)preg_replace('/^and\s+/i', '', trim($part)); if ($part !== '') $out[] = $part; }
     return $out;
 }
 /* Whether a blend line lists an ingredient (by its guide key) among what it consists of. */

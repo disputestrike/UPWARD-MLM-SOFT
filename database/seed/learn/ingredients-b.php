@@ -27,12 +27,12 @@ return [
   'summary' => 'The Ayurvedic "sugar destroyer" vine, standardized to 25% gymnemic acids. GlucoseMax carries 400 mg per serving.',
   'sections' => [
     ['h' => 'What it is', 'p' => "Gymnema is a woody climber from the forests of central and southern India. Its Hindi name, gurmar, means sugar destroyer, for a party trick that is real: chew a leaf and for an hour sugar tastes of nothing. The compounds responsible, gymnemic acids, sit on the tongue's sweet receptors and block them."],
-    ['h' => 'How the body uses it', 'p' => "Gymnemic acids block sweet taste on the tongue and act in the gut, supporting healthy glucose metabolism and the body's normal handling of carbohydrate.† The taste effect is also why people use it against sugar cravings: dessert simply loses its appeal for a while."],
+    ['h' => 'How the body uses it', 'p' => "Gymnemic acids block sweet taste on the tongue. The taste effect is why gymnema is studied for the sweet tooth: dessert simply loses its appeal for a while.†"],
     ['h' => 'What the research found', 'p' => "In adults with a sweet tooth, gymnema mints taken as wanted, up to six a day for 14 days, cut sugar cravings by 28% and sugary drinks by 42% versus placebo, and in another trial one gymnema mint cut the chocolate people went on to eat by 21%."],
     ['h' => 'The forms, and the one we use', 'p' => "Leaf powder, tea, and extracts standardized to 25% or 75% gymnemic acids. GlucoseMax uses 400 mg of 25% extract per serving, giving about 100 mg of gymnemic acids."],
     ['h' => 'Who should ask a doctor first', 'p' => "Anyone on blood sugar medicines, so the doctor can watch for additive effects. Not recommended in pregnancy or nursing."],
   ],
-  'studied' => 'Gymnemic acids block sweet taste on the tongue, and in the gut they support healthy glucose metabolism and the body\'s normal handling of carbohydrate.† GlucoseMax gives 400 mg of 25% extract a serving, about 100 mg of gymnemic acids.',
+  'studied' => 'Gymnemic acids block sweet taste on the tongue, which is why gymnema is studied for the sweet tooth.† GlucoseMax gives 400 mg of 25% extract a serving, about 100 mg of gymnemic acids.',
   'faq' => [
     ['q' => 'Will food stop tasting sweet?', 'a' => 'Only if the leaf touches your tongue. The capsule bypasses the mouth, so your morning coffee is safe.'],
     ['q' => 'How quickly does it work?', 'a' => 'GlucoseMax works with daily use. Take it with the same meal every day.'],
@@ -63,7 +63,7 @@ return [
   'summary' => 'An antioxidant the body makes in tiny amounts that works in both water and fat. GlucoseMax carries 300 mg; CellifeIQ includes it in its Tri-Glutathione Antioxidant Blend.',
   'sections' => [
     ['h' => 'What it is', 'p' => "Alpha lipoic acid is a small sulfur compound that every cell makes to help its mitochondria burn fuel. It is unusual among antioxidants in dissolving in both water and fat, so it reaches every part of a cell, and it helps recycle other antioxidants, including glutathione and vitamins C and E, after they have done their job."],
-    ['h' => 'How the body uses it', 'p' => "Taken as a supplement it is absorbed quickly. It supports healthy glucose metabolism, insulin sensitivity already within the normal range and the body's antioxidant defenses.†"],
+    ['h' => 'How the body uses it', 'p' => "Taken as a supplement it is absorbed quickly. It supports healthy glucose metabolism, healthy insulin function and the body's antioxidant defenses.†"],
     ['h' => 'What the research found', 'p' => "In healthy adults, 600 mg a day for two months lowered markers of oxidative stress and slowed the oxidation of LDL. In trained men, eight days at 600 mg a day raised post-exercise glutathione by 40% and cut oxidative-damage markers by more than 30%. It is well tolerated at these amounts."],
     ['h' => 'The forms, and the one we use', 'p' => "Racemic (R/S) alpha lipoic acid, the standard, and R-lipoic acid, the natural isomer, which costs more. GlucoseMax uses 300 mg of alpha lipoic acid per serving; CellifeIQ includes it in the Tri-Glutathione Antioxidant Blend as a glutathione recycler."],
     ['h' => 'Who should ask a doctor first', 'p' => "Anyone on blood sugar medicines or thyroid medicines. Take it apart from mineral supplements, which it can bind."],
@@ -96,10 +96,10 @@ return [
 ],
 
 'chromium' => ['kind' => 'ingredient', 'ingredient' => 'chromium', 'title' => 'Chromium', 'kicker' => 'Blood sugar & metabolism',
-  'summary' => 'A trace mineral tied to the normal action of insulin. GlucoseMax gives 200 mcg as picolinate; OnFire and Thrive carry it as polynicotinate.',
+  'summary' => 'A trace mineral that contributes to the maintenance of normal blood glucose levels. GlucoseMax gives 200 mcg as picolinate; OnFire and Thrive carry it as polynicotinate.',
   'sections' => [
     ['h' => 'What it is', 'p' => "Chromium is a metal we need in microgram amounts, found in broccoli, grape juice, whole grains and meat. Because the body absorbs it poorly, supplements pair it with a carrier: picolinate and polynicotinate are the two forms the research mostly used."],
-    ['h' => 'How the body uses it', 'p' => "Chromium is part of a small molecule that helps insulin do its job at the cell surface. It supports the normal action of insulin and healthy carbohydrate and fat metabolism.†"],
+    ['h' => 'How the body uses it', 'p' => "Chromium contributes to normal macronutrient metabolism and to the maintenance of normal blood glucose levels.†"],
     ['h' => 'What the research found', 'p' => "In an eight-week trial in healthy overweight women with carbohydrate cravings, 1,000 mcg of chromium a day, as chromium picolinate, reduced food intake, hunger and fat cravings versus placebo. The NIH fact sheet summarizes the wider research."],
     ['h' => 'The forms, and the one we use', 'p' => "Picolinate, polynicotinate, chloride and yeast-bound. GlucoseMax uses 200 mcg of chromium picolinate; OnFire gives 100 mcg and Thrive 33 mcg as polynicotinate."],
     ['h' => 'Who should ask a doctor first', 'p' => "Anyone on blood sugar medicines or with kidney or liver conditions. Avoid taking several chromium products at once; OnFire's label says so."],

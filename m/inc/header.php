@@ -49,7 +49,7 @@ $__canonKey = $__canonKeys[basename($__canonPath)] ?? '';
 if ($__canonKey !== '' && is_string($_GET[$__canonKey] ?? null) && $_GET[$__canonKey] !== '') $__canonQuery = '?'.http_build_query([$__canonKey => $_GET[$__canonKey]]);
 $__canonical = ($__base !== '' ? $__base : 'https://upward.invalid').$__canonPath.$__canonQuery;
 $__mbDays = function_exists('money_back_days') ? money_back_days() : 30;
-$__desc = isset($PDESC) ? $PDESC : 'Daily supplements built on clinically studied ingredients, for heart, circulation, blood sugar, energy, drive and more. Third-party lab tested'.($__mbDays > 0 ? ', with a '.$__mbDays.'-day money-back guarantee.' : '.');
+$__desc = isset($PDESC) ? $PDESC : 'Daily supplements built on clinically studied ingredients, for heart, circulation, blood sugar, energy, drive and more.'.(function_exists('lab_tested_claim_ok') && lab_tested_claim_ok() ? ' Third-party lab tested'.($__mbDays > 0 ? ', with a '.$__mbDays.'-day money-back guarantee.' : '.') : ($__mbDays > 0 ? ' '.$__mbDays.'-day money-back guarantee.' : ''));   /* the lab line only with a published report (owner, 2026-12-08) */
 ?>
 <meta name="description" content="<?= esc($__desc) ?>">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">

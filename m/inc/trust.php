@@ -84,6 +84,23 @@ function lab_report_count(): int
     return $n;
 }
 
+/* May the site say "Third-party lab tested" (or any line like it)? Only on a published report (owner, 2026-12-08: every
+   page said it while the Quality page had none). For one bottle: a published report for that bottle, or one marked
+   for every product. For a line about the whole range ($sku null, the "every Upward bottle" lines):
+   a published report for every bottle in the lineup, or one marked for every product; one bottle's report never
+   speaks for the other eight. The claim comes back by itself once the reports are published in Admin > Lab reports. */
+function lab_tested_claim_ok(?string $sku = null): bool
+{
+    if ($sku !== null) return trim($sku) !== '' && lab_reports_published($sku) !== [];
+    if (!function_exists('product_lineup')) return false;
+    $covered = [];
+    foreach (lab_reports_published() as $r) $covered[trim((string)($r['product_sku'] ?? ''))] = true;
+    if (!$covered) return false;
+    if (isset($covered[''])) return true;   /* a report marked for every product */
+    foreach (product_lineup() as $e) if (empty($covered[(string)$e['sku']])) return false;
+    return true;
+}
+
 /* Where uploaded reports are kept: outside the web root, beside the product photos on the volume. */
 function lab_report_dir(): string
 {

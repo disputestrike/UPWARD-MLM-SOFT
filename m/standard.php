@@ -220,7 +220,9 @@ $lineup = array_intersect_key($lineup, $bottle);
 $sealBottles = []; $sealSet = [];
 foreach ($order as $sku) { $seals = (array)($facts[$sku]['seals'] ?? []); if (in_array('HACCP certified', $seals, true)) { $sealBottles[] = $bottle[$sku]['name']; if (!$sealSet) $sealSet = $seals; } }
 $listOf = static fn(array $xs): string => count($xs) > 1 ? implode(', ', array_slice($xs, 0, -1)).' and '.end($xs) : (string)($xs[0] ?? '');
-$badges = ['Clinically studied ingredients', 'Third-party lab tested', 'cGMP · HACCP · ISO 22000:2018', 'FDA-registered facility', 'Non-GMO', 'Formulated in the USA'];
+/* "Third-party lab tested" stands only on a published report (owner, 2026-12-08): every line below that says it waits for one */
+$labOk = lab_tested_claim_ok();
+$badges = array_values(array_filter(['Clinically studied ingredients', $labOk ? 'Third-party lab tested' : '', 'cGMP · HACCP · ISO 22000:2018', 'FDA-registered facility', 'Non-GMO', 'Formulated in the USA']));
 if ($nums['orders'] >= 100) $badges[] = number_format((int)$nums['orders']).'+ orders';
 if ($guarantee > 0) $badges[] = (int)$guarantee.'-day money-back guarantee';
 
@@ -230,9 +232,9 @@ $compare = [
     ['Standardized extracts', 'SAC, 1% eurycomanone, 25% gymnemic acids, 12% ginsenosides and 1% DNJ, printed on the label', 'Often unstandardized'],
     ['Published human research', 'Named on this page, with what each study found, linked to PubMed', 'Rarely cited'],
     ['Facility certifications', 'GMP on every label, with HACCP and ISO 22000:2018 on six', 'Varies'],
-    ['Third-party lab testing', 'Every formula', 'Varies'],
     ['Full Supplement Facts before you buy', 'On every product page', 'Not always'],
 ];
+if ($labOk) array_splice($compare, 4, 0, [['Third-party lab testing', 'Every formula', 'Varies']]);
 if ($guarantee > 0) $compare[] = ['Money-back guarantee', (int)$guarantee.' days', 'Varies'];
 
 /* 11. every label, as printed: the Supplement Facts panels, drawn from the label file */
@@ -264,7 +266,7 @@ require_once __DIR__.'/inc/header.php';
     <li><span class="sci-step-n">02</span><h3>Choose the studied form.</h3><p>Form decides what the body can absorb and use, so we name it. Opitac® supplies reduced glutathione, Emothion® supplies S-acetyl-L-glutathione and TetraSOD® supplies superoxide dismutase. Dihydroberberine is the form of berberine the body takes up far better.</p></li>
     <li><span class="sci-step-n">03</span><h3>Build for synergy.</h3><p>Ingredients that work the same pathway from different sides go in together, so each supplies what the next one needs. In CellifeIQ, the SOD enzyme, glutathione delivered two ways and NAC cover each step of the cell's antioxidant relay.<sup>&dagger;</sup></p></li>
     <li><span class="sci-step-n">04</span><h3>Standardize what matters.</h3><p>We standardize key extracts to the compound the research measures: aged garlic to S-allyl-L-cysteine, tongkat ali to 1% eurycomanone, gymnema to 25% gymnemic acids, Korean red ginseng to 12% ginsenosides and white mulberry to 1% DNJ.</p></li>
-    <li><span class="sci-step-n">05</span><h3>Make it right. Show the research.</h3><p>Every formula is third-party lab tested and made to GMP standards. The studies behind our ingredients are on this page, each linked to PubMed.</p></li>
+    <li><span class="sci-step-n">05</span><h3>Make it right. Show the research.</h3><p>Every formula is <?= $labOk ? 'third-party lab tested and ' : '' ?>made to GMP standards. The studies behind our ingredients are on this page, each linked to PubMed.</p></li>
   </ol>
 </div></section>
 
@@ -402,7 +404,7 @@ require_once __DIR__.'/inc/header.php';
     <h2 id="sci-q-h">Made to a standard you can read on the label.</h2>
   </div>
   <div>
-    <p>Every Upward formula is third-party lab tested, made to GMP standards, Non-GMO and formulated in the USA.<?php if ($sealBottles && $sealSet): ?> <?= esc($listOf($sealBottles)) ?> carry the full set of seals on the label: <?= esc($listOf($sealSet)) ?>.<?php endif; ?></p>
+    <p>Every Upward formula is <?= $labOk ? 'third-party lab tested, ' : '' ?>made to GMP standards, Non-GMO and formulated in the USA.<?php if ($sealBottles && $sealSet): ?> <?= esc($listOf($sealBottles)) ?> carry the full set of seals on the label: <?= esc($listOf($sealSet)) ?>.<?php endif; ?></p>
     <p>Branded ingredients, from the companies behind them: Opitac® from Mitsubishi Corporation Life Sciences, Emothion® from Gnosis by Lesaffre, TetraSOD® from Fitoplancton Marino and LactoSpore® from Sabinsa.</p>
     <?php if ($reports): ?><a class="sd-link" href="/m/quality.php">Independent batch reports <span aria-hidden="true">&rarr;</span></a><?php endif; ?>
   </div>
@@ -485,7 +487,7 @@ require_once __DIR__.'/inc/header.php';
     <details><summary>How do CellifeIQ's ingredients work together?</summary><p>TetraSOD® SOD meets superoxide first and turns it into hydrogen peroxide. Glutathione from Opitac® and Emothion® helps clear that peroxide. NAC supplies the cysteine cells need to make more glutathione, and NMN feeds NAD+, the parent of the NADPH that keeps glutathione active. Each ingredient supports the next step.<sup>&dagger;</sup></p></details>
     <details><summary>When will I feel something?</summary><p>The studies on our ingredients measured changes from the first hours with nattokinase, through the first week with NAC, to six months with glutathione. Take your formula as the label directs, and give a daily formula a month.<?= $guarantee > 0 ? ' Every bottle carries our '.(int)$guarantee.'-day money-back guarantee.' : '' ?></p></details>
     <details><summary>Can I take these with my medication?</summary><p>Ask your doctor first, above all if you take blood-pressure medicine, a blood thinner, an antiplatelet medicine or aspirin, or have surgery planned. Each bottle's cautions are printed on the label and shown on its product page.</p></details>
-    <details><summary>How is every bottle made?</summary><p>To GMP standards and third-party lab tested, with every ingredient named on the Supplement Facts panel, which is on each product page before you buy. <a href="/m/story.php#made">How a bottle gets made</a> walks through each step, and independent batch reports go on the <a href="/m/quality.php">Quality page</a> as each is released.</p></details>
+    <details><summary>How is every bottle made?</summary><p>To GMP standards<?= $labOk ? ' and third-party lab tested' : '' ?>, with every ingredient named on the Supplement Facts panel, which is on each product page before you buy. <a href="/m/story.php#made">How a bottle gets made</a> walks through each step, and independent batch reports go on the <a href="/m/quality.php">Quality page</a> as each is released.</p></details>
   </div>
 </div></section>
 

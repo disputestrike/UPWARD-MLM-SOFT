@@ -96,7 +96,7 @@ if ($faq) $ldFaq = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'm
       <h2><?= $kind === 'flagship' ? 'Every ingredient and its job' : 'The bottle for this goal, ingredient by ingredient' ?></h2>
       <div class="learn-roles">
         <?php foreach (product_ingredient_guide($goalEntry['sku']) as $r): $e = $r['entry']; if (!$e) continue;   /* a row that only says "as printed on the label" adds nothing */ ?>
-        <div class="learn-role"><?= $e ? ingredient_icon_html($e['key'], $e['name'], 40) : '' ?><div><b><?= esc($e ? $e['name'] : $r['printed']) ?><?= $r['amount'] !== '' ? ' <small>'.esc($r['amount']).'</small>' : '' ?></b><span><?= esc($e ? $e['why'] : 'As printed on the label.') ?></span><?php if ($e && learn_for_ingredient($e['key'])): ?> <a href="<?= esc(learn_url(learn_for_ingredient($e['key'])['slug'])) ?>">Read more</a><?php endif; ?></div></div>
+        <div class="learn-role"><?= $e ? ingredient_icon_html($e['key'], $e['name'], 40) : '' ?><div><b><?= esc($e ? $e['name'] : $r['printed']) ?><?= $r['amount'] !== '' ? ' <small>'.esc($r['amount']).'</small>' : '' ?></b><span><?= esc($e ? ((string)$e['why'] !== '' ? $e['why'] : $e['what']) : 'As printed on the label.') ?></span><?php if ($e && learn_for_ingredient($e['key'])): ?> <a href="<?= esc(learn_url(learn_for_ingredient($e['key'])['slug'])) ?>">Read more</a><?php endif; ?></div></div>
         <?php endforeach; ?>
       </div>
       <?php if ($goalRow): ?><p class="mk-acts"><a class="btn" href="/m/product.php?id=<?= (int)$goalRow['product_id'] ?>"><?= esc($goalFacts['name']) ?>: the whole label</a> <a class="btn btn-out" href="/m/add.php?id=<?= (int)$goalRow['product_id'] ?>">Add to bag</a></p><?php endif; ?>

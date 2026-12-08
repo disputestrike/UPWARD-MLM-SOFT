@@ -40,8 +40,10 @@ $clean = quiz_clean(['goal' => 'sugar', 'detail' => 'afternoon', 'outcome' => 's
 qz_check('answers are reduced to known option keys', $clean === ['goal' => 'sugar', 'detail' => 'afternoon', 'outcome' => 'steadier', 'tried' => 'store', 'objection' => 'price', 'start' => 'routine', 'who' => 'me']);
 $dirty = quiz_clean(['goal' => 'sugar<script>', 'detail' => 'night', 'outcome' => 'x', 'objection' => "price'"]);
 qz_check('an unknown or off-branch answer becomes blank, never stored raw', $dirty['goal'] === '' && $dirty['detail'] === '' && $dirty['outcome'] === '' && $dirty['objection'] === 'price');
-$sameBranch = quiz_clean(['goal' => 'urinary', 'detail' => 'night']);
-qz_check('a branch answer counts only for its own problem', $sameBranch['detail'] === 'night');
+$sameBranch = quiz_clean(['goal' => 'urinary', 'detail' => 'busy']);
+qz_check('a branch answer counts only for its own problem', $sameBranch['detail'] === 'busy');
+$urinary = json_encode([quiz_problems()['urinary'], quiz_details()['urinary']]);
+qz_check('the urinary answers never pair UroBalance with night trips or urgency (owner, 2026-12-08)', !preg_match('/night|urgen/i', $urinary) && quiz_clean(['goal' => 'urinary', 'detail' => 'night'])['detail'] === '', $urinary);
 
 /* ---------- the match, for every problem ---------- */
 $allMatch = true; $allDoses = true; $allLearn = true; $allClaims = true;

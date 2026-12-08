@@ -48,7 +48,7 @@ if ($story): ?>
   <h2 class="h2">One bottle for the thing you're actually worried about.</h2>
   <p class="story-kicker">Most people have one thing on their mind.</p>
   <p class="lead">A number the doctor watches. A night that keeps interrupting itself. An afternoon that falls apart at three. They want the one bottle for it and a straight answer on why, without a shelf of bottles and a paragraph of hedging. That is the whole company.</p>
-  <p class="lead">So every Upward bottle does one job. PressBalance helps keep your numbers in the healthy range, UroBalance is for settled nights, GlucoseMax for steadier afternoons.<sup>&dagger;</sup> Each one is built around ingredients studied in people.</p>
+  <p class="lead">So every Upward bottle does one job. PressBalance helps keep your numbers in the healthy range, UroBalance is for comfortable days, GlucoseMax for steadier afternoons.<sup>&dagger;</sup> Each one is built around ingredients studied in people.</p>
 </div></section>
 
 <?php /* the people behind Upward, spoken of as a group: our founders, our scientists, our team (owner, 2026-12-03: no
@@ -78,7 +78,7 @@ if ($story): ?>
   <h2 class="h2">Make the right bottle easy to find, easy to trust and easy to keep taking.</h2>
   <div class="story-cols">
     <div class="story-col"><h3>Easy to find</h3><p>Tell us what is bothering you. Sixty seconds later you have the one bottle built for it and the guide to read.</p></div>
-    <div class="story-col"><h3>Easy to trust</h3><p>Clinically studied ingredients. Made in cGMP facilities and third-party lab tested. The full label sits one click from every price.</p></div>
+    <div class="story-col"><h3>Easy to trust</h3><p>Clinically studied ingredients. Made in cGMP facilities<?= lab_tested_claim_ok() ? ' and third-party lab tested' : '' ?>. The full label sits one click from every price.</p></div>
     <div class="story-col"><h3>Easy to keep taking</h3><p>Simple directions on every label, and <?= money_back_days() > 0 ? (int)money_back_days().' days to feel it or your money back' : 'your money back if it is not for you' ?>.</p></div>
   </div>
 </div></section>

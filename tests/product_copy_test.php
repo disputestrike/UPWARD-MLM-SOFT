@@ -21,7 +21,12 @@ $fails = 0;
 function pc(string $name, bool $ok, string $detail = ''): void { global $fails; echo ($ok ? 'PASS' : 'FAIL').' - '.$name.($ok || $detail === '' ? '' : ' ['.$detail.']')."\n"; if (!$ok) $fails++; }
 
 $copy = require $root.'/database/seed/product_copy_064.php';
-$skus = ['UPW-CARDIOFLOW-60', 'UPW-PRESSBALANCE-60', 'UPW-GLUCOSEMAX-60', 'UPW-CELLIFEIQ-60', 'UPW-UROBALANCE-60', 'UPW-PRIMEMAX-60', 'UPW-MAXDETOX-60', 'UPW-ONFIRE-60', 'UPW-THRIVE-60'];
+/* migration 20261208_095 corrects three of the nine (the live-copy fixes the owner approved on 2026-12-08); every check
+   below reads the text a shopper now sees */
+$copy095 = require $root.'/database/seed/product_copy_095.php';
+foreach ($copy095['text'] as $sku => $t) $copy['text'][$sku] = $t;
+foreach ($copy095['was'] as $sku => $list) foreach ($list as $h) if (!preg_match('/^[0-9a-f]{64}$/', $h)) pc("a 095 digest for {$sku} is a sha256", false, $h);
+$skus =['UPW-CARDIOFLOW-60', 'UPW-PRESSBALANCE-60', 'UPW-GLUCOSEMAX-60', 'UPW-CELLIFEIQ-60', 'UPW-UROBALANCE-60', 'UPW-PRIMEMAX-60', 'UPW-MAXDETOX-60', 'UPW-ONFIRE-60', 'UPW-THRIVE-60'];
 pc('the migration has a text and the digests it may replace for each of the nine bottles, and nothing else',
     array_keys($copy['text']) == $skus || (count($copy['text']) === 9 && !array_diff($skus, array_keys($copy['text'])) && !array_diff($skus, array_keys($copy['was']))));
 foreach ($copy['was'] as $sku => $list) foreach ($list as $h) if (!preg_match('/^[0-9a-f]{64}$/', $h)) pc("a digest for {$sku} is a sha256", false, $h);
@@ -263,6 +268,61 @@ pc('home guard: CellifeIQ\'s promise is still "Feel like yourself again."', prod
 $outcomesSeed = require $root.'/database/seed/outcomes.php';
 pc('home guard: the first-screen lines live with the product page blocks only, never in outcomes.php products or goals',
     !array_filter((array)$outcomesSeed['products'], static fn($b) => isset($b['pd_head']) || isset($b['pd_points'])) && !str_contains(json_encode($outcomesSeed['goals']), 'pd_'));
+
+/* the live-copy fixes the owner approved on 2026-12-08: what was live and wrong stays gone */
+$learn = require $root.'/database/seed/learn.php';
+$learnText = static function (string $slug) use ($learn): string { return json_encode($learn[$slug] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); };
+$guideText = static function (string $sku) use ($names): string {
+    $t = []; foreach (product_ingredient_guide($sku) as $row) if ($row['entry']) $t[] = $row['entry']['name'].' '.ingredient_text_for((string)$row['entry']['what'], $names[$sku]).' '.ingredient_text_for((string)$row['entry']['why'], $names[$sku]);
+    return implode("\n", $t);
+};
+$guideKey = static function (string $sku, string $printed): string { foreach (product_ingredient_guide($sku) as $row) if (strcasecmp($row['printed'], $printed) === 0) return (string)($row['entry']['key'] ?? ''); return '(no row)'; };
+$uroAll = $copy['text']['UPW-UROBALANCE-60'].json_encode(product_outcome('UPW-UROBALANCE-60'), JSON_UNESCAPED_UNICODE).$guideText('UPW-UROBALANCE-60').$learnText('urinary-comfort').(string)file_get_contents($root.'/m/story.php');
+pc('UroBalance (fixes 1-3): no bladder lining, no flush, no settled nights, no night trips or "not finishing", no nettle-root answer, no "richest" resveratrol',
+    !preg_match('/lining|flush|settled|night trips|trips at night|not finishing|nettle side|richest natural source of resveratrol/i', $uroAll), (string)(preg_match('/.{0,60}(lining|flush|settled|night trips|trips at night|not finishing|nettle side|richest natural source of resveratrol).{0,60}/i', $uroAll, $mm) ? $mm[0] : ''));
+pc('UroBalance: the flow botanicals are "traditionally used to increase the amount of urine", and men get prostate wellness only',
+    str_contains($copy['text']['UPW-UROBALANCE-60'], 'increasing the amount of urine') && str_contains($learnText('urinary-comfort'), 'Pumpkin seed adds prostate wellness for men'));
+$onfire = product_outcome('UPW-ONFIRE-60');
+$ino = $studies['inositol-26051494'] ?? [];
+$homa = array_keys(array_filter($studies, static fn($s) => study_shown($s) && preg_match('/HOMA/i', (string)($s['found'] ?? '').' '.(string)($s['measured'] ?? ''))));
+pc('OnFire (fix 4): the inositol card is off its page, and no shown study, on any page, names insulin from it or HOMA-IR',
+    !in_array('inositol-26051494', (array)$onfire['science'], true) && !preg_match('/insulin|HOMA/i', (string)($ino['found'] ?? '').' '.(string)($ino['measured'] ?? '')) && !$homa, implode(', ', $homa));
+$ing = require $root.'/database/seed/ingredients.php';
+pc('kelp and bladderwrack (fix 5): a plain "what" line, no iodine or thyroid claim (no iodine amount is printed)',
+    !preg_match('/iodine|thyroid/i', json_encode([$ing['kelp'], $ing['bladderwrack']])) && $ing['kelp']['why'] === '' && $ing['bladderwrack']['why'] === '');
+$gluAll = $copy['text']['UPW-GLUCOSEMAX-60'].json_encode(product_outcome('UPW-GLUCOSEMAX-60'), JSON_UNESCAPED_UNICODE).$guideText('UPW-GLUCOSEMAX-60').$learnText('healthy-blood-sugar').$learnText('chromium').$learnText('gymnema');
+pc('GlucoseMax (fix 6): chromium in the EU register\'s words, never "the normal action of insulin"; no "sensitivity"; gymnema for the sweet tooth, never for sugar after meals or "in the gut"; the meal FAQ names mulberry only',
+    !preg_match('/action of insulin|sensitivity|food in your stomach|gymnema[^."\n]*(after meals|sugar metabolism)|act in the gut|in the gut they|in the gut: white mulberry and gymnema/i', $gluAll)
+    && str_contains($gluAll, 'contributes to the maintenance of normal blood glucose levels') && str_contains($ing['gymnema']['why'], 'sweet tooth'),
+    (string)(preg_match('/.{0,60}(action of insulin|sensitivity|food in your stomach|gymnema[^."\n]*(after meals|sugar metabolism)|act in the gut|in the gut they|in the gut: white mulberry and gymnema).{0,30}/i', $gluAll, $mm) ? $mm[0] : ''));
+$garlic = (string)($studies['aged-garlic-40084199']['found'] ?? '').$learnText('aged-garlic');
+pc('aged garlic (fix 7): the athletes trial shows what its tables show, 11.8 watts at the lactate threshold and recovery 0.6 days sooner, never "raised VO2max" or arterial flexibility',
+    !preg_match('/VO2 ?max|arterial flexibility/i', $garlic) && str_contains($garlic, '11.8 more watts') && str_contains($garlic, '0.6 days sooner'));
+pc('CardioFlow (fix 8): bergamot is named as the label prints it, the polyphenolic fraction', $ing['citrus-bergamot']['name'] === 'Citrus bergamot polyphenolic fraction');
+$detox = $copy['text']['UPW-MAXDETOX-60'];
+pc('MaxDetox (fix 9): the Warnings print the label caution word for word, and nothing the label does not print',
+    str_contains($detox, "## Warnings\n".supplement_facts('UPW-MAXDETOX-60')['caution'].' Keep out of the reach of children.') && !str_contains($detox, 'Stop use and consult'));
+pc('MaxDetox (fix 9): prune is its own row, never under the probiotic, and the aloe line is MaxDetox\'s 200:1 leaf extract, not CellifeIQ\'s gel',
+    $guideKey('UPW-MAXDETOX-60', 'Lactobacillus acidophilus') === 'acidophilus' && $guideKey('UPW-MAXDETOX-60', 'Prune Fruit Powder') === '' && $guideKey('UPW-MAXDETOX-60', 'Aloe Vera Leaf (200:1 Extract)') === 'aloe-vera-leaf'
+    && !preg_match('/inner leaf gel|polymannose/i', $guideText('UPW-MAXDETOX-60')) && product_label_ingredient_count('UPW-MAXDETOX-60') === 16 && $guideKey('UPW-CELLIFEIQ-60', 'Aloe Vera Extract') === 'aloe-vera');
+pc('Thrive (fix 10): broccoli, dandelion root, blueberry, pomegranate and grape seed read as its label prints them; CellifeIQ keeps its own entries',
+    $guideKey('UPW-THRIVE-60', 'Broccoli (floret & stalk)') === 'broccoli' && $guideKey('UPW-THRIVE-60', 'Dandelion Root') === 'dandelion-root' && $guideKey('UPW-THRIVE-60', 'Blueberry Fruit') === 'blueberry-fruit'
+    && $guideKey('UPW-THRIVE-60', 'Pomegranate Fruit') === 'pomegranate-fruit' && $guideKey('UPW-THRIVE-60', 'Grape Seed') === 'grape-seed-whole' && !preg_match('/diuretic|sprout|extract/i', implode(' ', array_map(static fn($k) => json_encode($ing[$k]), ['broccoli', 'dandelion-root', 'blueberry-fruit', 'pomegranate-fruit', 'grape-seed-whole'])))
+    && $guideKey('UPW-CELLIFEIQ-60', 'Sulforaphane (Broccoli Sprout Extract)') === 'sulforaphane' && $guideKey('UPW-CELLIFEIQ-60', 'Grape Seed Extract') === 'grape-seed' && $guideKey('UPW-CELLIFEIQ-60', 'Blueberry Extract') === 'blueberry');
+pc('Thrive (fix 10): the overlap answer names more than zinc, D3 and chromium; LactoSpore® is credited with what its trial showed, not "reaches the gut alive" or named gut bacteria',
+    str_contains(json_encode($learn, JSON_UNESCAPED_UNICODE), 'including zinc, vitamin D3, vitamin B6, vitamin C and chromium') && !str_contains(json_encode($learn, JSON_UNESCAPED_UNICODE), 'The overlaps are zinc, vitamin D3 and chromium')
+    && !preg_match('/gut alive|Faecalibacterium|Ruminococcus|fullness and comfort after meals/i', $learnText('enzymes-probiotic')) && str_contains($learnText('enzymes-probiotic'), "main bacterial groups in balance"));
+/* fix 11: "Third-party lab tested" and every line like it stand only on a published report; each place the site can say it
+   asks lab_tested_claim_ok() (or the product page's own published reports, $__labs) on the same line */
+$ungated = [];
+foreach (glob($root.'/m/*.php') ?: [] as $f) foreach (file($f) ?: [] as $i => $line) {
+    if (!preg_match('/third-party(\s|<[^>]+>)*lab test|lab tested by|tested by an independent/i', $line)) continue;
+    if (!preg_match('/lab_tested_claim_ok\(|\$__labs|\$labOk|\/\*/', $line)) $ungated[] = basename($f).':'.($i + 1);
+}
+pc('fix 11: every "Third-party lab tested" line on the site waits for a published lab report', !$ungated, implode(', ', $ungated));
+$trustSrc = (string)file_get_contents($root.'/m/inc/trust.php');
+pc('fix 11: the helper reads only published reports, per bottle and for the range', str_contains($trustSrc, 'function lab_tested_claim_ok(?string $sku = null): bool')
+    && str_contains($trustSrc, 'return trim($sku) !== \'\' && lab_reports_published($sku) !== [];') && str_contains($trustSrc, 'return lab_report_count() > 0;'));
 
 echo $fails === 0 ? "\nPRODUCT COPY PASS\n" : "\n{$fails} PRODUCT COPY FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

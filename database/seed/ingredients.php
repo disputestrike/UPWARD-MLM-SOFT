@@ -4,7 +4,8 @@ declare(strict_types=1);
 /*
  * The ingredient guide: what each ingredient is and why it is in the bottle, in plain words.
  * 'what' is a fact about the ingredient. 'why' is the structure/function reason it is in the formula and
- * always ends in the † that points to the FDA statement. 'buzz' marks the ingredients people search for
+ * always ends in the † that points to the FDA statement; it is empty where the label backs no claim for that
+ * ingredient (kelp and bladderwrack print no iodine amount), and the page then shows the 'what' line only. 'buzz' marks the ingredients people search for
  * right now and get a call-out on the product page. 'ref' is a public, non-commercial page about the
  * ingredient (NIH Office of Dietary Supplements or NCCIH); none is cited where none exists.
  * Nothing here says "treats", "cures", "clinically proven" or names a disease.
@@ -23,7 +24,7 @@ return [
   'garlic-powder' => ['name' => 'High-allicin-yield garlic powder', 'match' => ['allicin'],
     'what' => 'Dried garlic made to keep alliin and the enzyme alliinase apart until water reaches them, so allicin forms after the capsule is swallowed. Red blood cells turn allicin\'s sulfur compounds into hydrogen sulfide, one of the signals blood vessels use to relax.',
     'why' => 'Supports healthy blood vessels and heart health.†', 'ref' => $NCCIH('garlic')],
-  'citrus-bergamot' => ['name' => 'Citrus bergamot polyphenols', 'buzz' => true, 'match' => ['bergamot'],
+  'citrus-bergamot' => ['name' => 'Citrus bergamot polyphenolic fraction', 'buzz' => true, 'match' => ['bergamot'],
     'what' => 'The polyphenol fraction of bergamot, a citrus fruit grown mostly on the coast of Calabria, Italy: the part of the fruit that carries its flavonoids, including naringin, neohesperidin, brutieridin and melitidin.',
     'why' => 'Supports antioxidant defense and healthy cholesterol levels.†'],
   'coq10' => ['name' => 'Coenzyme Q10', 'buzz' => true, 'match' => ['coenzyme q10', 'coq10'],
@@ -48,7 +49,7 @@ return [
     'why' => 'Supports healthy blood sugar and healthy carbohydrate metabolism.†'],
   'gymnema' => ['name' => 'Gymnema sylvestre', 'buzz' => true, 'match' => ['gymnema'],
     'what' => 'A climbing vine from the tropical forests of India, used in Ayurvedic practice for centuries. Its Hindi name, gurmar, means "sugar destroyer" because chewing the leaf briefly mutes the taste of sweetness. GlucoseMax is standardized to 25% gymnemic acids, the plant\'s active compounds.',
-    'why' => 'Supports healthy sugar metabolism.†'],
+    'why' => 'Studied for the sweet tooth.†'],
   'alpha-lipoic-acid' => ['name' => 'Alpha lipoic acid', 'match' => ['alpha lipoic', 'lipoic'],
     'what' => 'An antioxidant the body makes in small amounts that works in both water and fat, so it reaches every part of a cell. In mitochondria it is a working part of the enzymes that turn glucose into energy, and in its reduced form it helps regenerate vitamin C and glutathione. GlucoseMax carries it because lipoic acid works on the pathway that moves glucose transporters to the cell surface.',
     'why' => 'Supports healthy glucose metabolism and antioxidant defense.†'],
@@ -60,7 +61,7 @@ return [
     'why' => 'Supports healthy blood sugar after meals.†'],
   'chromium' => ['name' => 'Chromium', 'match' => ['chromium'],
     'what' => 'A trace mineral the body uses in the metabolism of carbohydrates, fats and protein. In GlucoseMax it comes as chromium picolinate. In OnFire it comes as chromium polynicotinate, chromium bound to niacin. In Thrive it comes as chromium polynicotinate, bound to niacin.',
-    'why' => 'Supports normal macronutrient metabolism.† In GlucoseMax it also supports the normal action of insulin.†', 'ref' => $ODS('Chromium')],
+    'why' => 'Supports normal macronutrient metabolism.† In GlucoseMax, chromium contributes to the maintenance of normal blood glucose levels.†', 'ref' => $ODS('Chromium')],
   'vitamin-d3' => ['name' => 'Vitamin D3', 'buzz' => true, 'match' => ['vitamin d3', 'vitamin d (', 'cholecalciferol'],
     'what' => 'Cholecalciferol, the form of vitamin D the skin makes in sunlight. Most adults who work indoors run low, especially in winter.',
     'why' => 'Supports bone, muscle and immune health; low levels are common.†', 'ref' => $ODS('VitaminD')],
@@ -79,7 +80,7 @@ return [
   'gla' => ['name' => 'GLA', 'match' => ['gamma-linolenic'],
     'what' => 'Gamma-linolenic acid, an omega-6 fatty acid from evening primrose and borage oils.', 'why' => 'Supports a healthy inflammatory response.†'],
   'bladderwrack' => ['name' => 'Bladderwrack', 'match' => ['bladderwrack'],
-    'what' => 'A brown seaweed from North Atlantic shores, a natural source of iodine and sea minerals.', 'why' => 'Supports daily mineral intake, with iodine from the sea.†'],
+    'what' => 'A brown seaweed from North Atlantic shores.', 'why' => ''],
   'inositol' => ['name' => 'Inositol', 'match' => ['inositol'],
     'what' => 'A sugar-like compound found in beans, grains and citrus. Cells build it into the signaling molecules that carry messages across the cell membrane.', 'why' => 'Supports normal cell signaling and a healthy metabolism.†'],
   'turmeric' => ['name' => 'Turmeric (curcumin)', 'buzz' => true, 'match' => ['turmeric', 'curcumin'],
@@ -117,12 +118,13 @@ return [
     'what' => 'The seed of a purple thistle, the source of silymarin.', 'why' => 'Supports healthy liver function.†', 'ref' => $NCCIH('milk-thistle')],
   'moringa' => ['name' => 'Moringa leaf', 'match' => ['moringa'],
     'what' => 'The leaf of the "drumstick tree", eaten as a vegetable across Africa and South Asia and dense in vitamins and minerals.', 'why' => 'Supports antioxidant defense and daily nutrition.†'],
-  'grape-seed' => ['name' => 'Grape seed extract', 'match' => ['grape seed'],
+  'grape-seed' => ['name' => 'Grape seed extract', 'match' => ['grape seed extract'],
     'what' => 'Extract of wine-grape seeds, rich in oligomeric proanthocyanidins (OPCs).', 'why' => 'Supports antioxidant defense and healthy blood vessels.†'],
   'pomegranate' => ['name' => 'Pomegranate', 'match' => ['pomegranate'], 'what' => 'Extract of the fruit, rich in punicalagins.', 'why' => 'Supports antioxidant defense.†'],
   'blueberry' => ['name' => 'Blueberry', 'match' => ['blueberry'], 'what' => 'Extract of the whole berry, rich in anthocyanins.', 'why' => 'Supports antioxidant defense.†'],
   'schisandra' => ['name' => 'Schisandra berry', 'match' => ['schisandra'], 'what' => 'The "five-flavor berry" of Chinese practice.', 'why' => 'Supports liver health and resilience to stress.†'],
   'aloe-vera' => ['name' => 'Aloe vera', 'match' => ['aloe vera', 'aloe polymannose'], 'what' => 'The inner leaf gel of the aloe plant; aloe polymannose is its purified long-chain sugar.', 'why' => 'Supports digestive comfort and immune function.†', 'ref' => $NCCIH('aloe-vera')],
+  'aloe-vera-leaf' => ['name' => 'Aloe vera leaf', 'match' => ['aloe vera leaf'], 'what' => 'The leaf of the aloe vera plant, here as a 200:1 concentrated extract.', 'why' => ''],
   'beta-glucan' => ['name' => 'Yeast beta glucan', 'buzz' => true, 'match' => ['beta glucan'],
     'what' => 'A fiber from the cell wall of baker\'s yeast. Immune cells recognize it through Dectin-1, a receptor on their surface built to detect beta glucans.', 'why' => 'Supports a healthy immune response.†'],
   'astragalus' => ['name' => 'Astragalus root', 'match' => ['astragalus'], 'what' => 'A root used in Chinese practice for immune support.', 'why' => 'Supports immune health and healthy aging.†'],
@@ -156,17 +158,17 @@ return [
     'what' => 'The tart red berry of North American bogs. Its proanthocyanidins (PACs) carry A-type links that the PACs of grape, apple, cocoa and tea lack. UroBalance uses a high-PAC extract because A-type PACs are the compounds behind cranberry\'s urinary-tract research.',
     'why' => 'Supports antioxidant defense.† In UroBalance it supports urinary tract health and bladder comfort.†', 'ref' => $NCCIH('cranberry')],
   'cats-whiskers' => ['name' => 'Cat\'s whiskers (Orthosiphon)', 'match' => ['orthosiphon', 'cat\'s whiskers'],
-    'what' => 'Orthosiphon, the leaf sold as java tea across Southeast Asia. A European Union herbal monograph recognizes its long-standing use in increasing urine flow to flush the urinary tract.', 'why' => 'Traditionally used to support normal urinary flow and fluid balance.†'],
+    'what' => 'Orthosiphon, the leaf brewed as java tea across Southeast Asia. A European Union herbal monograph recognizes its traditional use in increasing the amount of urine.', 'why' => 'Traditionally used to support normal urinary flow and fluid balance.†'],
   'dandelion' => ['name' => 'Dandelion leaf', 'match' => ['dandelion'], 'what' => 'The common dandelion, eaten as a bitter green and used traditionally as a gentle diuretic.', 'why' => 'Supports healthy fluid balance.†'],
   'corn-silk' => ['name' => 'Corn silk', 'match' => ['corn silk'], 'what' => 'The silky threads of the maize cob, a traditional soothing herb for the urinary tract.', 'why' => 'Supports urinary comfort.†'],
   'pumpkin-seed' => ['name' => 'Pumpkin seed extract', 'buzz' => true, 'match' => ['pumpkin'],
     'what' => 'Extract of pumpkin seeds, a traditional men\'s botanical.', 'why' => 'Supports prostate wellness and bladder comfort.†'],
-  'nettle' => ['name' => 'Nettle leaf', 'match' => ['nettle'], 'what' => 'The leaf of the stinging nettle, cooked as a spring green across Europe. A European Union herbal monograph recognizes the leaf\'s traditional use in increasing urine flow to flush the urinary tract.', 'why' => 'Supports normal urinary flow.†'],
-  'horsetail' => ['name' => 'Horsetail', 'match' => ['horsetail'], 'what' => 'An ancient plant rich in silica. A European Union herbal monograph recognizes horsetail\'s traditional use in flushing the urinary tract, and in a randomized, double-blind trial in healthy men a dried horsetail extract increased urine output over placebo.', 'why' => 'Supports normal urinary flow and fluid balance.†'],
+  'nettle' => ['name' => 'Nettle leaf', 'match' => ['nettle'], 'what' => 'The leaf of the stinging nettle, cooked as a spring green across Europe. A European Union herbal monograph recognizes the leaf\'s traditional use in increasing the amount of urine.', 'why' => 'Supports normal urinary flow.†'],
+  'horsetail' => ['name' => 'Horsetail', 'match' => ['horsetail'], 'what' => 'An ancient plant rich in minerals, mainly silicon and potassium salts. A European Union herbal monograph recognizes its traditional use in increasing the amount of urine. In a randomized, double-blind trial in healthy men, horsetail extract shifted fluid balance toward urine against placebo.', 'why' => 'Supports normal urinary flow and fluid balance.†'],
   'japanese-grape' => ['name' => 'Japanese grape extract', 'match' => ['japanese grape'], 'what' => 'A traditional East Asian botanical extract, included as a supporting antioxidant.', 'why' => 'Supports antioxidant defense.†'],
   'pine-seed' => ['name' => 'Pine seed extract', 'match' => ['pine-seed', 'pine seed'], 'what' => 'Extract of pine nuts, the edible seeds of the pine cone.', 'why' => 'Supports antioxidant defense.†'],
   'yam' => ['name' => 'Yam extract', 'match' => ['yam extract'], 'what' => 'Extract of wild yam root.', 'why' => 'Traditional support for comfort and balance.†'],
-  'knotweed' => ['name' => 'Knotweed root', 'match' => ['knotweed'], 'what' => 'Japanese knotweed root, the richest natural source of resveratrol.', 'why' => 'Antioxidant support.†'],
+  'knotweed' => ['name' => 'Knotweed root', 'match' => ['knotweed'], 'what' => 'Japanese knotweed root, a natural source of resveratrol.', 'why' => 'Antioxidant support.†'],
 
   /* ---- cleansing ---- */
   'cascara-sagrada' => ['name' => 'Cascara sagrada', 'buzz' => true, 'match' => ['cascara'],
@@ -207,10 +209,16 @@ return [
   'fruit-veg-blend' => ['name' => '42-fruit & vegetable blend', 'buzz' => true, 'match' => ['42 fruit'],
     'what' => 'Forty-two whole fruits, berries, vegetables, greens and roots, from blueberry and pomegranate to broccoli, beet, spinach and goji.',
     'why' => 'Supports antioxidant defense with plant polyphenols from a wide range of produce.†'],
+  /* Thrive's 42 Fruit & Vegetable Blend prints the whole fruit, root and seed, so its rows read as printed */
+  'blueberry-fruit' => ['name' => 'Blueberry fruit', 'match' => ['blueberry fruit'], 'what' => 'Blueberry fruit, rich in anthocyanins. First on the blend\'s list.', 'why' => 'Supports antioxidant defense.†'],
+  'grape-seed-whole' => ['name' => 'Grape seed', 'match' => ['grape seed'], 'what' => 'Grape seed, rich in oligomeric proanthocyanidins (OPCs).', 'why' => 'Supports antioxidant defense and healthy blood vessels.†'],
+  'pomegranate-fruit' => ['name' => 'Pomegranate fruit', 'match' => ['pomegranate fruit'], 'what' => 'Pomegranate fruit, rich in punicalagins.', 'why' => 'Supports antioxidant defense.†'],
+  'broccoli' => ['name' => 'Broccoli (floret & stalk)', 'match' => ['broccoli (floret'], 'what' => 'Broccoli florets and stalks. Broccoli carries glucoraphanin, the plant compound behind sulforaphane.', 'why' => 'Supports antioxidant defense.†'],
+  'dandelion-root' => ['name' => 'Dandelion root', 'match' => ['dandelion root'], 'what' => 'The root of the common dandelion, a traditional bitter.', 'why' => 'Supports healthy digestion.†'],
   'green-tea' => ['name' => 'Green tea extract', 'match' => ['green tea'], 'what' => 'Standardized leaf extract.', 'why' => 'Antioxidant support.†', 'ref' => $NCCIH('green-tea')],
   'echinacea' => ['name' => 'Echinacea', 'match' => ['echinacea'], 'what' => 'Purple coneflower root.', 'why' => 'Supports immune health.†', 'ref' => $NCCIH('echinacea')],
   'gotu-kola' => ['name' => 'Gotu kola', 'match' => ['gotu kola'], 'what' => 'An Asian creeping herb.', 'why' => 'Supports circulation and mental clarity.†'],
-  'kelp' => ['name' => 'Kelp', 'match' => ['kelp'], 'what' => 'Brown seaweed, a natural source of iodine.', 'why' => 'Supports normal thyroid function.†', 'ref' => $ODS('Iodine')],
+  'kelp' => ['name' => 'Kelp', 'match' => ['kelp'], 'what' => 'A brown seaweed from the sea.', 'why' => ''],
   'lecithin' => ['name' => 'Lecithin', 'match' => ['lecithin'], 'what' => 'A natural fat from soy or sunflower.', 'why' => 'A source of choline for liver and brain.†'],
   'citrus-bioflavonoids' => ['name' => 'Citrus bioflavonoids', 'match' => ['bioflavonoid'], 'what' => 'Flavonoids from citrus peel.', 'why' => 'Support vitamin C activity and capillary health.†'],
   'chlorophyll' => ['name' => 'Chlorophyll', 'match' => ['chlorophyll'], 'what' => 'The green pigment of plants, in a water-soluble form.', 'why' => 'Supports freshness and antioxidant defense.†'],

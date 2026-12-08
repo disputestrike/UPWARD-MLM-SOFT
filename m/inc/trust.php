@@ -84,6 +84,16 @@ function lab_report_count(): int
     return $n;
 }
 
+/* May the site say "Third-party lab tested" (or any line like it)? Only on a published report (owner, 2026-12-08: every
+   page said it while the Quality page had none). For one bottle: a published report for that bottle, or one marked
+   for every product. For a line about the whole range ($sku null): at least one published report. The claim comes
+   back by itself once a report is published in Admin > Lab reports. */
+function lab_tested_claim_ok(?string $sku = null): bool
+{
+    if ($sku !== null) return trim($sku) !== '' && lab_reports_published($sku) !== [];
+    return lab_report_count() > 0;
+}
+
 /* Where uploaded reports are kept: outside the web root, beside the product photos on the volume. */
 function lab_report_dir(): string
 {

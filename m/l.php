@@ -86,7 +86,7 @@ require_once __DIR__.'/inc/header.php';
       </div>
       <ul class="lh-icons">
         <li>Clinically studied ingredients</li>
-        <li>Third-party lab tested</li>
+        <?php if (lab_tested_claim_ok()): ?><li>Third-party lab tested</li><?php endif; ?>
         <?php if (money_back_days() > 0): ?><li><?= (int)money_back_days() ?>-day money-back</li><?php endif; ?>
       </ul>
     </div>
@@ -104,7 +104,7 @@ require_once __DIR__.'/inc/header.php';
 <section class="lp-trust"><div class="wrap">
   <div class="lp-trustrow">
     <div class="lp-trust-i"><b>Clinically studied</b><span>ingredients in every formula</span></div>
-    <div class="lp-trust-i"><b>Third-party</b><span>lab tested</span></div>
+    <?php if (lab_tested_claim_ok()): ?><div class="lp-trust-i"><b>Third-party</b><span>lab tested</span></div><?php endif; ?>
     <?php if (money_back_days() > 0): ?><div class="lp-trust-i"><b><?= (int)money_back_days() ?>-day</b><span>money-back guarantee</span></div><?php endif; ?>
     <div class="lp-trust-i"><b>Direct</b><span>customer support</span></div>
   </div>
@@ -131,7 +131,7 @@ require_once __DIR__.'/inc/header.php';
               if ($__lout !== '' && stripos($__lout, 'weight') !== false && stripos($__lout, 'diet and exercise') === false) $__lout .= ' as part of a diet and exercise program';
               if ($d !== '') echo esc($d).($__dag ? '<sup>&dagger;</sup>' : '');
               elseif ($__lout !== '') echo esc(trim(trim((string)$__lo['promise']).' '.$__lout)).'.<sup>&dagger;</sup>';
-              else echo 'Clinically studied ingredients, third-party lab tested.'; ?>
+              else echo lab_tested_claim_ok((string)($prod['sku'] ?? '')) ? 'Clinically studied ingredients, third-party lab tested.' : 'Clinically studied ingredients.'; ?>
       </p>
       <div class="cta2"><a class="btn" href="<?= esc($ctaHref) ?>" data-lp-cta><?= esc($ctaText) ?></a></div>
     </div>
@@ -147,7 +147,7 @@ require_once __DIR__.'/inc/header.php';
       <div class="band-card"><h3>Clinically studied ingredients</h3><p>Every formula is built on ingredients tested in published human trials.</p></div>
       <div class="band-card"><h3>Built for your goal</h3><p>A focused formula for the goal you care about, from healthy circulation to cellular energy.<sup>&dagger;</sup></p></div>
       <?php if (money_back_days() > 0): ?><div class="band-card"><h3><?= (int)money_back_days() ?>-day money-back guarantee</h3><p>Not right for you? Our money-back guarantee has you covered for <?= (int)money_back_days() ?> days.</p></div>
-      <?php else: ?><div class="band-card"><h3>Third-party lab tested</h3><p>Every Upward bottle is tested by an independent laboratory.</p></div><?php endif; ?>
+      <?php elseif (lab_tested_claim_ok()): ?><div class="band-card"><h3>Third-party lab tested</h3><p>Every Upward bottle is tested by an independent laboratory.</p></div><?php endif; ?>
     </div>
   </div>
 </section>

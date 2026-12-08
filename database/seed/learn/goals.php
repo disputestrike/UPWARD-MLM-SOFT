@@ -45,7 +45,7 @@ return [
     ['h' => 'Where a supplement fits', 'p' => "GlucoseMax gathers dihydroberberine, gymnema, alpha lipoic acid, benfotiamine, white mulberry leaf, vitamin D3 and chromium. In a randomized crossover trial, 100 mg of dihydroberberine put far more berberine into the blood than 500 mg of regular berberine. Taken with your largest starchy meal, GlucoseMax works alongside the plate-and-walk habits to support healthy blood sugar already within the normal range.† If you take medication for blood sugar, talk to your doctor before you start."],
   ],
   'faq' => [
-    ['q' => 'Why take it with a meal?', 'a' => 'Mulberry leaf and gymnema work on the food in your stomach, so the meal is when they do their job.'],
+    ['q' => 'Why take it with a meal?', 'a' => 'White mulberry leaf works on the starch and sugar in your meal, so the meal is when it does its job.'],
     ['q' => 'Which meal?', 'a' => 'Your largest starchy meal of the day.'],
     ['q' => 'Is fruit a problem?', 'a' => 'Whole fruit, no. Fruit juice, yes; it is sugar without the fiber.'],
   ],
@@ -82,12 +82,12 @@ return [
 'urinary-comfort' => ['kind' => 'goal', 'goal' => 'urinary', 'title' => 'Urinary comfort', 'kicker' => 'Guide',
   'summary' => 'Why urinary comfort changes with age for both men and women, the habits that help, and how UroBalance supports them.',
   'sections' => [
-    ['h' => 'The goal, in plain words', 'p' => "For women, urinary comfort usually means fewer bouts of irritation and a bladder that behaves. For men past fifty it also means the prostate, which grows with age and presses on the flow: more trips at night, a weaker stream, a sense of not finishing. Both are common, both are worth talking about, and both respond to good habits."],
+    ['h' => 'The goal, in plain words', 'p' => "For women, urinary comfort means a urinary tract that stays comfortable through the day. For men past fifty, it also means looking after the prostate. Both are common, both are worth talking about, and both respond to good habits."],
     ['h' => 'The basics that matter most', 'p' => "Water through the day, less in the last two hours before bed. Caffeine and alcohol irritate the bladder; cut back and notice. Do not hold it for hours. For women, front-to-back hygiene and emptying after intimacy. For men, a brisk walk most days and keeping weight off the middle both help the flow. Pelvic floor exercises help men too."],
-    ['h' => 'Where a supplement fits', 'p' => "UroBalance combines high-PAC cranberry with cat's whiskers, dandelion, corn silk, pumpkin seed, nettle and five more botanicals, for urinary tract health, normal flow and prostate wellness.†"],
+    ['h' => 'Where a supplement fits', 'p' => "UroBalance combines high-PAC cranberry with cat's whiskers, dandelion, corn silk, pumpkin seed, nettle and five more botanicals, for urinary tract health, healthy flow and prostate wellness.†"],
   ],
   'faq' => [
-    ['q' => 'Is it for men or women?', 'a' => 'Both. The cranberry and dandelion side serves everyone; the pumpkin seed and nettle side is there for men.'],
+    ['q' => 'Is it for men or women?', 'a' => 'Both. Cranberry, corn silk and the five flow botanicals support the urinary tract and kidneys in everyone. Pumpkin seed adds prostate wellness for men.†'],
     ['q' => 'Will it make me go more often?', 'a' => 'Dandelion and cat\'s whiskers support normal fluid balance.† Taking UroBalance with breakfast or lunch keeps that support in your daytime routine.'],
     ['q' => 'How long before I notice?', 'a' => 'UroBalance works with daily use. Take it every day and let it build.'],
   ],
@@ -130,7 +130,7 @@ return [
   ],
   'faq' => [
     ['q' => 'Why is the B-vitamin percentage so high?', 'a' => 'B vitamins are water-soluble and the excess leaves in urine. The high percentages reflect that, and are common in multivitamins.'],
-    ['q' => 'Can I take Thrive with the other Upward bottles?', 'a' => 'Yes. The overlaps are zinc, vitamin D3 and chromium. Thrive with any one other bottle keeps zinc and vitamin D3 within the adult upper limits.'],
+    ['q' => 'Can I take Thrive with the other Upward bottles?', 'a' => 'Yes. Thrive shares some nutrients with other Upward bottles, including zinc, vitamin D3, vitamin B6, vitamin C and chromium. Thrive with any one other bottle stays within the adult upper limit for every nutrient that has one.'],
     ['q' => 'Why tablets, not capsules?', 'a' => 'Thrive carries more material than a capsule can hold. The tablets have a smooth coating to make them easy to swallow.'],
   ],
 ],

@@ -27,8 +27,8 @@ foreach (facts_all() as $sku => $f) {
         $e = ingredient_find((string)$r['n']);
         if ($e && !empty($r['parts']) && blend_lists($r, $e['key'])) $e = null;   /* an ingredient listed inside a blend never takes the blend's total as its amount; it is shown below as "in the ... blend" */
         if ($e) { $amounts[$e['key']][$sku] = [(string)$r['a'], (string)($r['dv'] ?? '')]; $printed[$e['key']] = $printed[$e['key']] ?? (string)$r['n']; }
-        if (!empty($r['parts'])) foreach (preg_split('/,\s*(?![^()]*\))/', rtrim((string)$r['parts'], '.')) as $part) {
-            $part = preg_replace('/^and\s+/i', '', trim($part)); $pe = ingredient_find($part);
+        if (!empty($r['parts'])) foreach (blend_parts($r) as $part) {
+            $pe = ingredient_find($part);
             if ($pe && !isset($amounts[$pe['key']][$sku])) { $amounts[$pe['key']][$sku] = ['in the '.$r['a'].' '.$r['n'], '']; $printed[$pe['key']] = $printed[$pe['key']] ?? $part; }
         }
     }
@@ -54,7 +54,7 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
     $h .= '<button type="button" class="ic-open" aria-expanded="false" aria-controls="ingf-'.esc($k).'" aria-label="'.esc($e['name']).'"></button>';
     $h .= '<div class="ic-fold" id="ingf-'.esc($k).'">';
     if (isset($printed[$k]) && strcasecmp($printed[$k], $e['name']) !== 0) $h .= '<p class="ic-form">'.esc($printed[$k]).'</p>';
-    $h .= '<p class="ic-why">'.esc($e['why']).'</p>';
+    if ((string)$e['why'] !== '') $h .= '<p class="ic-why">'.esc($e['why']).'</p>';   /* kelp and bladderwrack carry a 'what' line only */
     $h .= '<dl class="ic-amt">';
     foreach ($skus as $s) { [$a, $dv] = $amounts[$k][$s]; $f = supplement_facts($s); $p = $live[$s] ?? null;
         $h .= '<div><dt>'.($p ? '<a href="/m/product.php?id='.(int)$p['product_id'].'#facts">'.esc($f['name']).'</a>' : esc($f['name'])).'</dt><dd>'.esc($a).($dv !== '' ? ' <small>Daily Value '.esc($dv).'</small>' : '').'</dd></div>'; }
@@ -106,7 +106,7 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
     <details class="ig-item"><summary><span>What does 2,000 FU of nattokinase mean?</span></summary><div class="ig-body"><p>FU stands for fibrinolytic units, the measure of nattokinase activity. CardioFlow delivers 2,000 FU in every two-capsule serving to support healthy circulation and normal blood flow.<sup>&dagger;</sup> If you take a blood thinner, aspirin or an antiplatelet medicine, ask your doctor before you start.</p></div></details>
     <details class="ig-item"><summary><span>Are the capsules vegetarian?</span></summary><div class="ig-body"><p>PressBalance, CardioFlow, GlucoseMax, CellifeIQ, PrimeMax and UroBalance use hypromellose (plant) capsules. MaxDetox and OnFire use gelatin (bovine) capsules. Thrive is a tablet with a vegetable coating.</p></div></details>
     <details class="ig-item"><summary><span>Can I take two Upward products together?</span></summary><div class="ig-body"><p>Yes. Upward bottles are built to work together as a routine. MaxDetox is a seven-day program, taken on its own schedule. If you take a prescription medication, show your doctor the Supplement Facts of each product first; every panel is on this site.</p></div></details>
-    <details class="ig-item"><summary><span>Where are the lab reports?</span></summary><div class="ig-body"><p>On the <a href="/m/quality.php">Quality page</a>, published batch by batch. Every Upward bottle is third-party lab tested.</p></div></details>
+    <details class="ig-item"><summary><span>Where are the lab reports?</span></summary><div class="ig-body"><p>On the <a href="/m/quality.php">Quality page</a>, published batch by batch as each is released.<?= lab_tested_claim_ok() ? ' Every Upward bottle is third-party lab tested.' : '' ?></p></div></details>
     <?= function_exists('ingredient_photo_credits_html') ? ingredient_photo_credits_html() : '' ?>
   </div>
 </div></section>
@@ -123,7 +123,7 @@ $card = static function (array $e) use ($amounts, $catOf, $skuOrder, $live, $pri
   <ul class="ic-check-list">
     <li><b>The research, shown</b><span>Published human studies on our ingredients, each one linked.</span></li>
     <li><b>The full label up front</b><span>Every ingredient, dose and warning beside the price.</span></li>
-    <?php if (money_back_days() > 0): ?><li><b><?= (int)money_back_days() ?>-day money-back</b><span>Not right for you? We refund the product.</span></li><?php else: ?><li><b>Third-party lab tested</b><span>Every Upward bottle, tested by an independent laboratory.</span></li><?php endif; ?>
+    <?php if (money_back_days() > 0): ?><li><b><?= (int)money_back_days() ?>-day money-back</b><span>Not right for you? We refund the product.</span></li><?php elseif (lab_tested_claim_ok()): ?><li><b>Third-party lab tested</b><span>Every Upward bottle, tested by an independent laboratory.</span></li><?php endif; ?>
     <li><b>Built for your goal</b><span>A focused formula for each goal, with CellifeIQ as the synergistic flagship.</span></li>
   </ul>
 </div></section>

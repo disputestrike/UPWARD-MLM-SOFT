@@ -22,7 +22,7 @@ require_once __DIR__.'/inc/header.php';
 
   <?php if (!$reports): ?>
   <div class="mk-none" style="margin:28px 0">
-    <h2 style="margin:0">Every Upward bottle is third-party lab tested</h2>
+    <?php /* no "third-party lab tested" headline until a report is published here (owner, 2026-12-08) */ ?>
     <p style="margin:0">Batch reports post here and on each bottle's page as they are released.</p>
   </div>
   <?php else: ?>

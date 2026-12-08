@@ -188,7 +188,7 @@ if ($__sum) {
       <?php /* a pack's price already has Mix & save taken off (pack_mix_included()): it says so, with no struck price */
       $__packMix = ($isPack && function_exists('pack_mix_included')) ? pack_mix_included($p, $unit) : null;
       if ($__packMix): ?><p class="pd-perday"><b>Mix &amp; save <?= (int)$__packMix['pct'] ?>% is already in this price</b><?= $__packMix['each'] !== '' ? ' &middot; '.(int)$__packMix['bottles'].' bottles at '.esc($__packMix['each']).' each' : '' ?></p><?php endif; ?>
-      <?php /* next to the price: what the owner confirms of every bottle (third-party lab tested, 2026-11-26), and free delivery where every zone is free */
+      <?php /* next to the price: free delivery where every zone is free; "Third-party lab tested" shows only with a published report for this bottle (owner, 2026-12-08) */
       $__shipFree = function_exists('shipping_always_free') && shipping_always_free((string)($shopCountry['country_code'] ?? '')); ?>
       <?php $__sku0 = facts_sku($p); $__ppd = (!$isPack && $__sku0 !== '') ? price_per_day((float)$unit['local'], supplement_facts($__sku0), (string)$unit['currency']) : '';
       if ($__ppd !== ''): ?><p class="pd-perday"><b><?= esc($__ppd) ?></b><?php $__c0 = (string)(supplement_facts($__sku0)['count'] ?? ''); ?><?= $__c0 !== '' ? ' &middot; '.esc($__c0) : '' ?>, <?= esc(strtolower((string)supplement_facts($__sku0)['serving'])) ?> a day</p><?php endif; ?>
@@ -306,7 +306,8 @@ if ($__sum) {
          product lasts 15 days, and a short-program bottle is taken for 7. */
       $__guarCard = !$isPack && $__mbl !== '' && function_exists('money_back_days') && (int)money_back_days() > 0;
       if ($__guarCard): ?><div class="pd-guar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><b><?= esc(ucfirst($__mbl)) ?>.</b> Not right for you? Email us and we refund the product. <a href="/m/legal.php?doc=returns">Details</a></span></div><?php endif; ?>
-      <p class="pd-reassure"><?php $__re = array_filter([(!$__guarCard && $__mbl !== '') ? ucfirst($__mbl) : '', !empty($__shipFree) ? 'Free shipping' : (free_shipping_line($__shopCountry) ?: ''), 'Third-party lab tested']); echo esc(implode(' · ', $__re)); ?><?php if (!$__guarCard && $__mbl !== ''): ?> <a href="/m/legal.php?doc=returns">Details</a><?php endif; ?></p>
+      <?php $__re = array_filter([(!$__guarCard && $__mbl !== '') ? ucfirst($__mbl) : '', !empty($__shipFree) ? 'Free shipping' : (free_shipping_line($__shopCountry) ?: ''), $__labs ? 'Third-party lab tested' : '']);
+      if ($__re): ?><p class="pd-reassure"><?= esc(implode(' · ', $__re)) ?><?php if (!$__guarCard && $__mbl !== ''): ?> <a href="/m/legal.php?doc=returns">Details</a><?php endif; ?></p><?php endif; ?>
       <?php if ($__facts): ?><p class="pd-seelabel"><a href="#facts" data-open-label>Full Supplement Facts and every ingredient <span aria-hidden="true">&rsaquo;</span></a><?php if ($__labs): ?> &middot; <a href="/m/quality.php">Lab report<?= count($__labs) > 1 ? 's' : '' ?></a><?php endif; ?></p><?php endif; ?>
       <?php if (!empty($__copy['supports'])): ?><div class="pd-benefits"><?php if ($__pitchBelow): ?><p class="pd-pitch"><?= esc($__pitch) ?><sup>&dagger;</sup></p><?php endif; ?><h2>Benefits</h2><ul><?php foreach (array_slice($__copy['supports'], 0, 5) as $__b): ?><li><?= esc($__b) ?><sup>&dagger;</sup></li><?php endforeach; ?></ul><?php $__nStudies = ($__sku !== '' && function_exists('product_research')) ? count(product_research($__sku, 6)) : 0;
         /* Seed puts "View Clinical Trials" right under its benefits: the studies further down, one tap away */
@@ -387,7 +388,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
       <?php else: ?>
       <tr><td>Every ingredient with its amount</td><td class="y">Printed, line by line</td><td>Varies</td></tr>
       <?php endif; ?>
-      <tr><td>Third-party lab tested</td><td class="y">Yes</td><td>Varies</td></tr>
+      <?php if ($__labs): ?><tr><td>Third-party lab tested</td><td class="y">Yes</td><td>Varies</td></tr><?php endif; ?>
       <?php if (!empty($__shipFree)): ?><tr><td>Delivery</td><td class="y">Free on every order</td><td>Often added at checkout</td></tr><?php endif; ?>
       <?php if (money_back_days() > 0): ?><tr><td>Money-back guarantee</td><td class="y"><?= (int)money_back_days() ?> days, no return needed unless we ask</td><td>Varies</td></tr><?php endif; ?>
       <?php if (smartship_offered($shopCountry) && smartship_eligible($p)): ?><tr><td>Subscription</td><td class="y">Smartship: skip, pause or cancel in one tap</td><td>Varies</td></tr><?php endif; ?>

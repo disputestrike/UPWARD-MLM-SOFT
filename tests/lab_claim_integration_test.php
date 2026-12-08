@@ -37,12 +37,15 @@ $cleanup = static function () use ($db, $ids): void {
 };
 
 lab_check('(fixture) the lab reports table exists after migration', lab_reports_table_ready());
+/* the legacy catalogue table is not made by a migration: create it when this test runs on its own (as the other
+   catalogue tests do), then add any column the pages read */
+lab_sql($db, "CREATE TABLE IF NOT EXISTS eshop_products (product_id BIGINT NOT NULL PRIMARY KEY, product_name VARCHAR(190) NOT NULL DEFAULT '', qty INT NOT NULL DEFAULT 0)");
 $cleanup();
 $others = (int)$db->query("SELECT COUNT(*) FROM m_lab_reports WHERE status='published'")->fetch_row()[0];
 lab_check('(fixture) the database starts with no published lab report', $others === 0, (string)$others);
 
 $cols = []; $r = $db->query('SHOW COLUMNS FROM eshop_products'); while ($r && ($c = $r->fetch_assoc())) $cols[$c['Field']] = true;
-foreach (['dp' => 'DECIMAL(10,2) NOT NULL DEFAULT 0', 'is_pack' => 'TINYINT NOT NULL DEFAULT 0', 'pack_pv' => 'DECIMAL(12,4) NOT NULL DEFAULT 0', 'product_type' => 'TINYINT NOT NULL DEFAULT 0', 'sku' => "VARCHAR(80) NOT NULL DEFAULT ''"] as $col => $def) if (!isset($cols[$col])) lab_sql($db, "ALTER TABLE eshop_products ADD COLUMN `{$col}` {$def}");
+foreach (['price' => 'DECIMAL(14,2) NOT NULL DEFAULT 0', 'points' => 'DECIMAL(14,4) NOT NULL DEFAULT 0', 'bv' => 'DECIMAL(14,4) NOT NULL DEFAULT 0', 'image' => "VARCHAR(190) NOT NULL DEFAULT ''", 'description' => 'TEXT NULL', 'category' => "VARCHAR(80) NOT NULL DEFAULT ''", 'status' => "VARCHAR(24) NOT NULL DEFAULT '0'", 'dp' => 'DECIMAL(10,2) NOT NULL DEFAULT 0', 'is_pack' => 'TINYINT NOT NULL DEFAULT 0', 'pack_pv' => 'DECIMAL(12,4) NOT NULL DEFAULT 0', 'product_type' => 'TINYINT NOT NULL DEFAULT 0', 'sku' => "VARCHAR(80) NOT NULL DEFAULT ''"] as $col => $def) if (!isset($cols[$col])) lab_sql($db, "ALTER TABLE eshop_products ADD COLUMN `{$col}` {$def}");
 lab_sql($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,image,description,category,status,sku,is_pack,pack_pv,product_type) VALUES
  (".LAB_WITH.",'LABCLAIM PressBalance',30.00,25.00,25,25,60,'','A daily bottle.','Blood Pressure Support','1','UPW-PRESSBALANCE-60',0,0,0),
  (".LAB_WITHOUT.",'LABCLAIM GlucoseMax',30.00,25.00,25,25,60,'','A daily bottle.','Blood Sugar Support','1','UPW-GLUCOSEMAX-60',0,0,0),

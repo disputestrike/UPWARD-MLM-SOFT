@@ -5,7 +5,7 @@ declare(strict_types=1);
  * The ingredient guide: what each ingredient is and why it is in the bottle, in plain words.
  * 'what' is a fact about the ingredient. 'why' is the structure/function reason it is in the formula and
  * always ends in the † that points to the FDA statement; it is empty where the label backs no claim for that
- * ingredient (kelp and bladderwrack print no iodine amount), and the page then shows the 'what' line only. 'buzz' marks the ingredients people search for
+ * ingredient (kelp, bladderwrack and nori print no iodine amount), and the page then shows the 'what' line only. 'buzz' marks the ingredients people search for
  * right now and get a call-out on the product page. 'ref' is a public, non-commercial page about the
  * ingredient (NIH Office of Dietary Supplements or NCCIH); none is cited where none exists.
  * Nothing here says "treats", "cures", "clinically proven" or names a disease.
@@ -132,7 +132,7 @@ return [
   'l-glutamine' => ['name' => 'L-Glutamine', 'match' => ['glutamine'], 'what' => 'The most abundant amino acid in the blood, and the main fuel of the cells that line the gut.', 'why' => 'Supports gut-lining and immune health.†'],
   'black-pepper' => ['name' => 'Black pepper extract (piperine)', 'match' => ['black pepper', 'piperine'],
     'what' => 'Piperine, the compound that gives black pepper its heat. PrimeMax uses an extract standardized to 95% piperine. In CellifeIQ it travels with curcumin: piperine slows how fast the gut wall and liver break curcumin down, and in people, curcumin taken with it reached far higher blood levels.', 'why' => 'Supports nutrient absorption: piperine slows one of the pathways the gut and liver use to clear plant compounds.†'],
-  'nori' => ['name' => 'Nori', 'match' => ['nori'], 'what' => 'The red seaweed used to wrap sushi.', 'why' => 'A natural source of iodine and minerals.†'],
+  'nori' => ['name' => 'Nori', 'match' => ['nori'], 'what' => 'The red seaweed used to wrap sushi.', 'why' => ''],
   'vitamin-e' => ['name' => 'Vitamin E', 'match' => ['vitamin e'], 'what' => 'The fat-soluble antioxidant that guards cell membranes, here in its natural d-alpha form. Vitamin C turns used vitamin E back into its active form. In a study that tagged both forms, the body held on to natural vitamin E about twice as well as the synthetic kind. CellifeIQ uses d-alpha tocopherol. Thrive gives it as d-alpha tocopheryl succinate.', 'why' => 'Supports antioxidant protection of cell membranes.†', 'ref' => $ODS('VitaminE')],
   'selenium' => ['name' => 'Selenium', 'match' => ['selenium'], 'what' => 'A trace mineral the body builds into its antioxidant enzymes. Most glutathione peroxidases, the enzymes that use glutathione to turn hydrogen peroxide into water, are built around selenium.', 'why' => 'Supports antioxidant defense and thyroid function.†', 'ref' => $ODS('Selenium')],
   'zinc' => ['name' => 'Zinc', 'match' => ['zinc'], 'what' => 'An essential mineral the body has no store of, so it needs a steady daily supply. It comes here as a chelate, zinc bound to amino acids. PrimeMax uses zinc bisglycinate, which was absorbed better than zinc gluconate in a head-to-head study.', 'why' => 'Supports immune function, antioxidant defense and healthy skin.† In PrimeMax it also helps maintain normal testosterone levels.†', 'ref' => $ODS('Zinc')],
@@ -155,14 +155,14 @@ return [
 
   /* ---- urinary ---- */
   'cranberry' => ['name' => 'Cranberry', 'buzz' => true, 'match' => ['cranberry'],
-    'what' => 'The tart red berry of North American bogs. Its proanthocyanidins (PACs) carry A-type links that the PACs of grape, apple, cocoa and tea lack. UroBalance uses a high-PAC extract because A-type PACs are the compounds behind cranberry\'s urinary-tract research.',
-    'why' => 'Supports antioxidant defense.† In UroBalance it supports urinary tract health and bladder comfort.†', 'ref' => $NCCIH('cranberry')],
+    'what' => 'The tart red berry of North American bogs. Its proanthocyanidins (PACs) carry A-type links that the PACs of grape, apple, cocoa and tea lack. UroBalance uses a high-PAC extract because A-type PACs are the compounds cranberry research centers on.',
+    'why' => 'Supports antioxidant defense.† In UroBalance it supports urinary tract health and bladder comfort.†'],
   'cats-whiskers' => ['name' => 'Cat\'s whiskers (Orthosiphon)', 'match' => ['orthosiphon', 'cat\'s whiskers'],
     'what' => 'Orthosiphon, the leaf brewed as java tea across Southeast Asia. A European Union herbal monograph recognizes its traditional use in increasing the amount of urine.', 'why' => 'Traditionally used to support normal urinary flow and fluid balance.†'],
   'dandelion' => ['name' => 'Dandelion leaf', 'match' => ['dandelion'], 'what' => 'The common dandelion, eaten as a bitter green and used traditionally as a gentle diuretic.', 'why' => 'Supports healthy fluid balance.†'],
   'corn-silk' => ['name' => 'Corn silk', 'match' => ['corn silk'], 'what' => 'The silky threads of the maize cob, a traditional soothing herb for the urinary tract.', 'why' => 'Supports urinary comfort.†'],
   'pumpkin-seed' => ['name' => 'Pumpkin seed extract', 'buzz' => true, 'match' => ['pumpkin'],
-    'what' => 'Extract of pumpkin seeds, a traditional men\'s botanical.', 'why' => 'Supports prostate wellness and bladder comfort.†'],
+    'what' => 'Extract of pumpkin seeds, a traditional men\'s botanical.', 'why' => 'Supports prostate wellness.†'],
   'nettle' => ['name' => 'Nettle leaf', 'match' => ['nettle'], 'what' => 'The leaf of the stinging nettle, cooked as a spring green across Europe. A European Union herbal monograph recognizes the leaf\'s traditional use in increasing the amount of urine.', 'why' => 'Supports normal urinary flow.†'],
   'horsetail' => ['name' => 'Horsetail', 'match' => ['horsetail'], 'what' => 'An ancient plant rich in minerals, mainly silicon and potassium salts. A European Union herbal monograph recognizes its traditional use in increasing the amount of urine. In a randomized, double-blind trial in healthy men, horsetail extract shifted fluid balance toward urine against placebo.', 'why' => 'Supports normal urinary flow and fluid balance.†'],
   'japanese-grape' => ['name' => 'Japanese grape extract', 'match' => ['japanese grape'], 'what' => 'A traditional East Asian botanical extract, included as a supporting antioxidant.', 'why' => 'Supports antioxidant defense.†'],

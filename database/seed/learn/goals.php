@@ -83,12 +83,12 @@ return [
   'summary' => 'Why urinary comfort changes with age for both men and women, the habits that help, and how UroBalance supports them.',
   'sections' => [
     ['h' => 'The goal, in plain words', 'p' => "For women, urinary comfort means a urinary tract that stays comfortable through the day. For men past fifty, it also means looking after the prostate. Both are common, both are worth talking about, and both respond to good habits."],
-    ['h' => 'The basics that matter most', 'p' => "Water through the day, less in the last two hours before bed. Caffeine and alcohol irritate the bladder; cut back and notice. Do not hold it for hours. For women, front-to-back hygiene and emptying after intimacy. For men, a brisk walk most days and keeping weight off the middle both help the flow. Pelvic floor exercises help men too."],
+    ['h' => 'The basics that matter most', 'p' => "Water through the day, less in the last two hours before bed. Caffeine and alcohol irritate the bladder; cut back and notice. Do not hold it for hours. Pelvic floor exercises help women and men alike."],
     ['h' => 'Where a supplement fits', 'p' => "UroBalance combines high-PAC cranberry with cat's whiskers, dandelion, corn silk, pumpkin seed, nettle and five more botanicals, for urinary tract health, healthy flow and prostate wellness.†"],
   ],
   'faq' => [
     ['q' => 'Is it for men or women?', 'a' => 'Both. Cranberry, corn silk and the five flow botanicals support the urinary tract and kidneys in everyone. Pumpkin seed adds prostate wellness for men.†'],
-    ['q' => 'Will it make me go more often?', 'a' => 'Dandelion and cat\'s whiskers support normal fluid balance.† Taking UroBalance with breakfast or lunch keeps that support in your daytime routine.'],
+    ['q' => 'Will it make me go more often?', 'a' => 'It can, earlier in the day. Four of its botanicals are traditionally used to increase the amount of urine. Take your two capsules with breakfast or lunch, so that happens while you are up. Keep drinking water through the day.†'],
     ['q' => 'How long before I notice?', 'a' => 'UroBalance works with daily use. Take it every day and let it build.'],
   ],
 ],

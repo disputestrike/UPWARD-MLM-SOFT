@@ -4,9 +4,10 @@ declare(strict_types=1);
 /*
  * "Third-party lab tested" stands only on a published lab report (owner, 2026-12-08: every page said it while the
  * Quality page had no report). Real MySQL and real pages over HTTP (php -S). A bottle with no published report never
- * prints the line; a bottle with one does; a hidden report counts for nothing; the lines about the whole range wait
- * for at least one published report. Fixture: products 931701-931702, reports from "LABCLAIM Test Lab"; both are
- * removed at the end.
+ * prints the line; a bottle with one does; a hidden report counts for nothing; a product row with no SKU never borrows
+ * another bottle's report; the lines about the whole range ("Every Upward bottle is third-party lab tested") wait for a
+ * report for every bottle in the lineup, or one marked for every product, and one bottle's report never brings them
+ * back. Fixture: products 931701-931703, reports from "LABCLAIM Test Lab"; both are removed at the end.
  */
 putenv('APP_ENV=test');
 if ((string)getenv('APP_URL') === '') putenv('APP_URL=http://upward.test');
@@ -27,8 +28,8 @@ function lab_get(string $url): array {
    trust tile split over two tags ("<b>Third-party</b><span>lab tested</span>") */
 function lab_claims(string $html): bool { return (bool)preg_match('/third-party(\s|<[^>]+>)*lab test/i', $html); }
 
-const LAB_WITH = 931701; const LAB_WITHOUT = 931702;
-$ids = LAB_WITH.','.LAB_WITHOUT;
+const LAB_WITH = 931701; const LAB_WITHOUT = 931702; const LAB_NOSKU = 931703;
+$ids = LAB_WITH.','.LAB_WITHOUT.','.LAB_NOSKU;
 $cleanup = static function () use ($db, $ids): void {
     lab_sql($db, "DELETE FROM m_lab_reports WHERE lab_name='LABCLAIM Test Lab'");
     lab_sql($db, "DELETE FROM m_catalog_publications WHERE product_id IN ({$ids})");
@@ -44,7 +45,8 @@ $cols = []; $r = $db->query('SHOW COLUMNS FROM eshop_products'); while ($r && ($
 foreach (['dp' => 'DECIMAL(10,2) NOT NULL DEFAULT 0', 'is_pack' => 'TINYINT NOT NULL DEFAULT 0', 'pack_pv' => 'DECIMAL(12,4) NOT NULL DEFAULT 0', 'product_type' => 'TINYINT NOT NULL DEFAULT 0', 'sku' => "VARCHAR(80) NOT NULL DEFAULT ''"] as $col => $def) if (!isset($cols[$col])) lab_sql($db, "ALTER TABLE eshop_products ADD COLUMN `{$col}` {$def}");
 lab_sql($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,image,description,category,status,sku,is_pack,pack_pv,product_type) VALUES
  (".LAB_WITH.",'LABCLAIM PressBalance',30.00,25.00,25,25,60,'','A daily bottle.','Blood Pressure Support','1','UPW-PRESSBALANCE-60',0,0,0),
- (".LAB_WITHOUT.",'LABCLAIM GlucoseMax',30.00,25.00,25,25,60,'','A daily bottle.','Blood Sugar Support','1','UPW-GLUCOSEMAX-60',0,0,0)");
+ (".LAB_WITHOUT.",'LABCLAIM GlucoseMax',30.00,25.00,25,25,60,'','A daily bottle.','Blood Sugar Support','1','UPW-GLUCOSEMAX-60',0,0,0),
+ (".LAB_NOSKU.",'LABCLAIM Unlabelled',30.00,25.00,25,25,60,'','A daily bottle.','Daily Nutrition','1','',0,0,0)");
 $report = static function (string $sku, string $status) use ($db): void {
     $st = $db->prepare("INSERT INTO m_lab_reports (product_sku,batch_code,lab_name,tested_on,result_note,file_name,stored_name,mime,size_bytes,status) VALUES (?,?,'LABCLAIM Test Lab','2026-12-01','Heavy metals and microbes','report.pdf',?,'application/pdf',100,?)");
     $batch = 'LC-'.strtoupper(bin2hex(random_bytes(3))); $stored = bin2hex(random_bytes(16)).'.pdf';
@@ -83,8 +85,26 @@ try {
         && str_contains($with['body'], '<td>Third-party lab tested</td>') && str_contains($with['body'], '<a href="/m/quality.php">Lab report</a>'));
     lab_check('a bottle with no report of its own still never prints it', $without['status'] === 200 && !lab_claims($without['body']));
     lab_check('the helper agrees, bottle by bottle', lab_tested_claim_ok('UPW-PRESSBALANCE-60') && !lab_tested_claim_ok('UPW-GLUCOSEMAX-60') && !lab_tested_claim_ok(''));
-    $home = lab_get($base.'/m/index.php');
-    lab_check('with a report published, the lines about the whole range come back (home page)', $home['status'] === 200 && str_contains($home['body'], '<li>Third-party lab tested</li>'));
+    $nosku = lab_get($base.'/m/product.php?id='.LAB_NOSKU);
+    lab_check('a product row with no SKU never borrows another bottle\'s report', $nosku['status'] === 200 && str_contains($nosku['body'], 'LABCLAIM Unlabelled') && !lab_claims($nosku['body']), (string)$nosku['status']);
+    $said = []; foreach ($sitePages as $page) { $g = lab_get($base.$page); if ($g['status'] !== 200 || lab_claims($g['body']) || stripos($g['body'], 'Every Upward bottle is') !== false) $said[] = $page.':'.$g['status']; }
+    lab_check('one bottle\'s report never brings back the lines about the whole range (home, science, story, quality, ingredients)', !$said, implode(' ', $said));
+    lab_check('the helper agrees: one bottle\'s report is not the range', !lab_tested_claim_ok());
+
+    /* 4. a published report for every bottle in the lineup: the range lines return */
+    foreach (product_lineup() as $e) if ($e['sku'] !== 'UPW-PRESSBALANCE-60') $report($e['sku'], 'published');
+    $home = lab_get($base.'/m/index.php'); $std = lab_get($base.'/m/standard.php'); $without = lab_get($base.'/m/product.php?id='.LAB_WITHOUT);
+    lab_check('with a report for every bottle, the lines about the whole range come back (home page and Science page)',
+        $home['status'] === 200 && str_contains($home['body'], '<li>Third-party lab tested</li>') && $std['status'] === 200 && str_contains($std['body'], '<th scope="row">Third-party lab testing</th>') && lab_tested_claim_ok());
+    lab_check('and GlucoseMax, now with its own report, says it too', $without['status'] === 200 && lab_claims($without['body']));
+
+    /* 5. one report marked for every product (product_sku '') speaks for the whole range on its own */
+    lab_sql($db, "DELETE FROM m_lab_reports WHERE lab_name='LABCLAIM Test Lab'");
+    lab_check('(fixture) with the reports removed, the range claim is gone again', !lab_tested_claim_ok());
+    $report('', 'published');
+    $home = lab_get($base.'/m/index.php'); $without = lab_get($base.'/m/product.php?id='.LAB_WITHOUT);
+    lab_check('a report marked for every product brings back the range lines and each bottle\'s line',
+        lab_tested_claim_ok() && lab_tested_claim_ok('UPW-GLUCOSEMAX-60') && $home['status'] === 200 && str_contains($home['body'], '<li>Third-party lab tested</li>') && lab_claims($without['body']));
 } finally {
     $cleanup();
     if (is_resource($server)) { proc_terminate($server); proc_close($server); }

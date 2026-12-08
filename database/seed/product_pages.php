@@ -215,7 +215,7 @@ return [
                      'month' => ['Urinary comfort support, every day', 'Cranberry, cat\'s whiskers, pumpkin seed and eight more botanicals, in the same two capsules each day.']],
         'story' => [
             'eyebrow' => 'The UroBalance difference',
-            'h' => 'Unlike cranberry on its own, UroBalance covers comfort, flow, kidney support and prostate wellness.',
+            'h' => 'Unlike cranberry on its own, UroBalance covers comfort, flow, kidney support and prostate wellness.†',
             'p' => 'Urinary comfort takes more than one kind of support. High-PAC cranberry brings proanthocyanidins (PACs) with an A-type structure that grape, apple and green tea PACs lack. Cat\'s whiskers, dandelion leaf, corn silk, horsetail and nettle leaf keep water moving. Pumpkin seed adds prostate wellness for men.',
             'parts' => [
                 ['High-PAC cranberry, for comfort', 'Cranberry concentrated for its A-type PACs, the compounds cranberry research centers on. In healthy men, its compounds reached the urine on day one.'],
@@ -227,7 +227,7 @@ return [
         'compare' => [
             ['Cranberry', 'High-PAC extract, concentrated for proanthocyanidins', 'Usually no mention of PACs'],
             ['Urinary flow botanicals', 'Five: cat\'s whiskers, dandelion leaf, corn silk, horsetail and nettle leaf', 'Usually none'],
-            ['Men\'s urinary comfort', 'Pumpkin seed', 'Usually none'],
+            ['Men\'s support', 'Pumpkin seed, for prostate wellness', 'Rarely included'],
         ],
         'science' => ['horsetail', 'dandelion'],
     ],

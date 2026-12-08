@@ -312,10 +312,10 @@ return [
 ],
 
 'enzymes-probiotic' => ['kind' => 'ingredient', 'ingredient' => 'enzymes-probiotic', 'title' => 'Plant enzymes and LactoSpore®', 'kicker' => 'Daily nutrition',
-  'summary' => 'Bromelain, papain, amylase and lipase with LactoSpore®, a spore-form probiotic that survives stomach acid. Thrive carries a 52.7 mg Enzyme Complex.',
+  'summary' => 'Bromelain, papain, amylase and lipase with LactoSpore®, a spore-form probiotic. In lab tests its spores held up to heat and simulated stomach acid better than common Lactobacillus strains. Thrive carries a 52.7 mg Enzyme Complex.',
   'sections' => [
     ['h' => 'What it is', 'p' => "Bromelain comes from pineapple stems, papain from papaya, and both have been used to tenderize meat for as long as those fruits have been eaten. Amylase and lipase are the enzymes that break down starch and fat. LactoSpore® is a branded Bacillus coagulans, a probiotic that travels as a spore."],
-    ['h' => 'How the body uses it', 'p' => "The enzymes work in the stomach and upper gut alongside the body's own, supporting the digestion of a meal; the spores germinate in the gut and support a healthy flora.†"],
+    ['h' => 'How the body uses it', 'p' => "The enzymes work in the stomach and upper gut alongside the body's own, supporting the digestion of a meal, and LactoSpore® supports digestion alongside them.†"],
     ['h' => 'What the research found', 'p' => "In a 28-day randomized, double-blind, placebo-controlled trial in 30 healthy adults, LactoSpore® kept the gut's main bacterial groups in balance, with gut health and blood chemistry normal throughout. In Thrive, the enzymes and LactoSpore® sit alongside the vitamins and minerals to support digestion."],
     ['h' => 'The forms, and the one we use', 'p' => "Thrive pairs four plant enzymes, bromelain, papain, amylase and lipase, with LactoSpore®, the spore-form Bacillus coagulans that holds up to heat, acid and time on the shelf, in every two-tablet serving."],
     ['h' => 'Who should ask a doctor first', 'p' => "Anyone allergic to pineapple or papaya, and anyone on blood thinners, since bromelain can add to their effect."],

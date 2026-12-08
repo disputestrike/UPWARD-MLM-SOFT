@@ -94,7 +94,7 @@ function up_rule_based($message, $catalog) {
   return [
     'understanding'  => "It sounds like you're " . implode(", and ", $parts) . ". Here's an honest routine for exactly that — nothing you don't need.",
     'recommendations'=> array_map(function($p){ return ['name'=>$p['name'],'reason'=>'Matched to what you told us.','price'=>$p['price'],'points'=>$p['points']]; }, $recs),
-    'note'           => "Third-party tested and backed by a 30-day money-back guarantee. If you don't need something yet, we'll tell you.",
+    'note'           => "Backed by a 30-day money-back guarantee. If you don't need something yet, we'll tell you.",
     'engine'         => 'rule-based',
   ];
 }

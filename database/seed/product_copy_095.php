@@ -5,7 +5,8 @@ declare(strict_types=1);
  * The three product descriptions the live-copy fixes of 2026-12-08 correct, frozen with migration 20261208_095. Each is
  * 064's text (database/seed/product_copy_064.php) with only the approved corrections:
  *   - GlucoseMax: chromium in the EU register's words, gymnema credited with the sweet tooth, no "sensitivity";
- *   - UroBalance: no bladder "lining", no "flush", no "settled nights" (the approved pitch, About and why line);
+ *   - UroBalance: no bladder "lining", no "flush", no "settled nights" (the approved pitch, About and why line), and
+ *     pumpkin seed credited with prostate wellness only (the approved card and core-ingredient line);
  *   - MaxDetox: the label caution word for word under Warnings, then the label's own closing lines.
  * Directions and the other bottles' text are unchanged. 'was' holds the sha256 of each text this may replace
  * (trimmed, LF line ends): 064's text for that bottle and every digest 064 accepted for it.
@@ -74,15 +75,15 @@ Cat's whiskers is the leaf brewed as java tea across Southeast Asia. Its Europea
 - Supports prostate wellness*
 
 ## How the formula works
-- **Concentrated for PACs:** High-PAC cranberry brings the A-type proanthocyanidins urinary research centers on, to support urinary tract health and bladder comfort.*
+- **Concentrated for PACs:** High-PAC cranberry brings the A-type proanthocyanidins cranberry is known for, to support urinary tract health and bladder comfort.*
 - **Keeps Water Moving:** Cat's whiskers, the java tea of Southeast Asia, is traditionally used to support normal urinary flow and fluid balance.*
 - **Supports Kidney Wellness:** Dandelion leaf, corn silk, horsetail and nettle leaf support kidney and urinary-system wellness.*
-- **Men's Comfort:** Pumpkin seed, a traditional men's botanical, supports prostate wellness and bladder comfort.*
+- **Prostate Wellness:** Pumpkin seed, a traditional men's botanical, supports prostate wellness.*
 
 ## Core ingredients
 - **High-PAC cranberry extract**, 250 mg: concentrated for A-type proanthocyanidins; supports urinary tract health and bladder comfort.*
 - **Orthosiphon stamineus (cat's whiskers) extract**, 150 mg: traditionally used to support normal urinary flow and fluid balance.*
-- **Pumpkin-seed extract**, 100 mg: supports prostate wellness and bladder comfort.*
+- **Pumpkin-seed extract**, 100 mg: supports prostate wellness.*
 - **Dandelion leaf extract**, 75 mg, and **corn silk extract**, 75 mg: support healthy fluid balance.*
 - **Japanese grape extract**, 50 mg, and **pine-seed extract**, 40 mg: supporting botanicals for antioxidant defense.*
 - **Horsetail, yam, nettle leaf and knotweed root extracts**, 35 mg each: support kidney and urinary-system wellness.*

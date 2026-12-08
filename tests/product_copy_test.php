@@ -282,15 +282,23 @@ pc('UroBalance (fixes 1-3): no bladder lining, no flush, no settled nights, no n
     !preg_match('/lining|flush|settled|night trips|trips at night|not finishing|nettle side|richest natural source of resveratrol/i', $uroAll), (string)(preg_match('/.{0,60}(lining|flush|settled|night trips|trips at night|not finishing|nettle side|richest natural source of resveratrol).{0,60}/i', $uroAll, $mm) ? $mm[0] : ''));
 pc('UroBalance: the flow botanicals are "traditionally used to increase the amount of urine", and men get prostate wellness only',
     str_contains($copy['text']['UPW-UROBALANCE-60'], 'increasing the amount of urine') && str_contains($learnText('urinary-comfort'), 'Pumpkin seed adds prostate wellness for men'));
+$ingUro = require $root.'/database/seed/ingredients.php';
+pc('UroBalance: pumpkin seed is credited with prostate wellness only, never bladder or urinary comfort for men, and flow is never tied to men in the guide',
+    $ingUro['pumpkin-seed']['why'] === 'Supports prostate wellness.†' && !preg_match('/pumpkin seed[^.\n]*bladder comfort|men\\\\?\'s urinary comfort|men\\\\?\'s comfort|for men, a brisk walk|help the flow|front-to-back/i', $uroAll)
+    && in_array(['Men\'s support', 'Pumpkin seed, for prostate wellness', 'Rarely included'], (array)product_outcome('UPW-UROBALANCE-60')['compare'], true),
+    (string)(preg_match('/.{0,40}(pumpkin seed[^.\n]*bladder comfort|men\\\\?\'s urinary comfort|men\\\\?\'s comfort|for men, a brisk walk|help the flow|front-to-back).{0,40}/i', $uroAll, $mm) ? $mm[0] : ''));
+pc('UroBalance: cranberry is the berry "cranberry research centers on", with no link to a page about urinary tract infections, and the claim headline ends in its dagger',
+    !isset($ingUro['cranberry']['ref']) && !str_contains($uroAll, 'urinary-tract research') && !str_contains($uroAll, 'urinary research centers on') && str_contains($ingUro['cranberry']['what'], 'the compounds cranberry research centers on')
+    && str_ends_with((string)product_outcome('UPW-UROBALANCE-60')['story']['h'], '†') && str_contains($page, 'str_ends_with($__sh, \'†\')'));
 $onfire = product_outcome('UPW-ONFIRE-60');
 $ino = $studies['inositol-26051494'] ?? [];
 $homa = array_keys(array_filter($studies, static fn($s) => study_shown($s) && preg_match('/HOMA/i', (string)($s['found'] ?? '').' '.(string)($s['measured'] ?? ''))));
 pc('OnFire (fix 4): the inositol card is off its page, and no shown study, on any page, names insulin from it or HOMA-IR',
     !in_array('inositol-26051494', (array)$onfire['science'], true) && !preg_match('/insulin|HOMA/i', (string)($ino['found'] ?? '').' '.(string)($ino['measured'] ?? '')) && !$homa, implode(', ', $homa));
 $ing = require $root.'/database/seed/ingredients.php';
-pc('kelp and bladderwrack (fix 5): a plain "what" line, no iodine or thyroid claim (no iodine amount is printed)',
-    !preg_match('/iodine|thyroid/i', json_encode([$ing['kelp'], $ing['bladderwrack']])) && $ing['kelp']['why'] === '' && $ing['bladderwrack']['why'] === '');
-$gluAll = $copy['text']['UPW-GLUCOSEMAX-60'].json_encode(product_outcome('UPW-GLUCOSEMAX-60'), JSON_UNESCAPED_UNICODE).$guideText('UPW-GLUCOSEMAX-60').$learnText('healthy-blood-sugar').$learnText('chromium').$learnText('gymnema');
+pc('kelp, bladderwrack and nori (fix 5): a plain "what" line, no iodine or thyroid claim (no iodine amount is printed)',
+    !preg_match('/iodine|thyroid/i', json_encode([$ing['kelp'], $ing['bladderwrack'], $ing['nori']])) && $ing['kelp']['why'] === '' && $ing['bladderwrack']['why'] === '' && $ing['nori']['why'] === '');
+$gluAll = $copy['text']['UPW-GLUCOSEMAX-60'].json_encode(product_outcome('UPW-GLUCOSEMAX-60'), JSON_UNESCAPED_UNICODE).$guideText('UPW-GLUCOSEMAX-60').$learnText('healthy-blood-sugar').$learnText('chromium').$learnText('gymnema').$learnText('alpha-lipoic-acid');
 pc('GlucoseMax (fix 6): chromium in the EU register\'s words, never "the normal action of insulin"; no "sensitivity"; gymnema for the sweet tooth, never for sugar after meals or "in the gut"; the meal FAQ names mulberry only',
     !preg_match('/action of insulin|sensitivity|food in your stomach|gymnema[^."\n]*(after meals|sugar metabolism)|act in the gut|in the gut they|in the gut: white mulberry and gymnema/i', $gluAll)
     && str_contains($gluAll, 'contributes to the maintenance of normal blood glucose levels') && str_contains($ing['gymnema']['why'], 'sweet tooth'),
@@ -311,18 +319,25 @@ pc('Thrive (fix 10): broccoli, dandelion root, blueberry, pomegranate and grape 
     && $guideKey('UPW-CELLIFEIQ-60', 'Sulforaphane (Broccoli Sprout Extract)') === 'sulforaphane' && $guideKey('UPW-CELLIFEIQ-60', 'Grape Seed Extract') === 'grape-seed' && $guideKey('UPW-CELLIFEIQ-60', 'Blueberry Extract') === 'blueberry');
 pc('Thrive (fix 10): the overlap answer names more than zinc, D3 and chromium; LactoSpore® is credited with what its trial showed, not "reaches the gut alive" or named gut bacteria',
     str_contains(json_encode($learn, JSON_UNESCAPED_UNICODE), 'including zinc, vitamin D3, vitamin B6, vitamin C and chromium') && !str_contains(json_encode($learn, JSON_UNESCAPED_UNICODE), 'The overlaps are zinc, vitamin D3 and chromium')
-    && !preg_match('/gut alive|Faecalibacterium|Ruminococcus|fullness and comfort after meals/i', $learnText('enzymes-probiotic')) && str_contains($learnText('enzymes-probiotic'), "main bacterial groups in balance"));
+    && !preg_match('/gut alive|Faecalibacterium|Ruminococcus|fullness and comfort after meals|survives stomach acid|germinate|healthy flora/i', $learnText('enzymes-probiotic')) && str_contains($learnText('enzymes-probiotic'), "main bacterial groups in balance")
+    && str_contains($learnText('enzymes-probiotic'), 'In lab tests its spores held up to heat and simulated stomach acid better than common Lactobacillus strains.'));
 /* fix 11: "Third-party lab tested" and every line like it stand only on a published report; each place the site can say it
    asks lab_tested_claim_ok() (or the product page's own published reports, $__labs) on the same line */
 $ungated = [];
-foreach (glob($root.'/m/*.php') ?: [] as $f) foreach (file($f) ?: [] as $i => $line) {
-    if (!preg_match('/third-party(\s|<[^>]+>)*lab test|lab tested by|tested by an independent/i', $line)) continue;
-    if (!preg_match('/lab_tested_claim_ok\(|\$__labs|\$labOk|\/\*/', $line)) $ungated[] = basename($f).':'.($i + 1);
+/* the comment lines that name the claim without printing it, by file and their opening words; nothing else is exempt */
+$claimComments = ['product.php' => '<?php /* next to the price:', 'quality.php' => '<?php /* no "third-party lab tested" headline', 'standard.php' => '/* "Third-party lab tested" stands only on a published report', 'trust.php' => '/* May the site say "Third-party lab tested"'];
+foreach (array_merge(glob($root.'/m/*.php') ?: [], glob($root.'/m/inc/*.php') ?: []) as $f) foreach (file($f) ?: [] as $i => $line) {
+    if (!preg_match('/third-party(\s|<[^>]+>)*lab test|lab tested by|tested by an independent|third-party tested/i', $line)) continue;
+    if (isset($claimComments[basename($f)]) && str_starts_with(ltrim($line), $claimComments[basename($f)])) continue;
+    if (!preg_match('/lab_tested_claim_ok\(|\$__labs|\$labOk/', $line)) $ungated[] = basename($f).':'.($i + 1);
 }
 pc('fix 11: every "Third-party lab tested" line on the site waits for a published lab report', !$ungated, implode(', ', $ungated));
 $trustSrc = (string)file_get_contents($root.'/m/inc/trust.php');
 pc('fix 11: the helper reads only published reports, per bottle and for the range', str_contains($trustSrc, 'function lab_tested_claim_ok(?string $sku = null): bool')
-    && str_contains($trustSrc, 'return trim($sku) !== \'\' && lab_reports_published($sku) !== [];') && str_contains($trustSrc, 'return lab_report_count() > 0;'));
+    && str_contains($trustSrc, 'return trim($sku) !== \'\' && lab_reports_published($sku) !== [];') && !str_contains($trustSrc, 'return lab_report_count() > 0;')
+    && str_contains($trustSrc, 'foreach (product_lineup() as $e) if (empty($covered[(string)$e[\'sku\']])) return false;'));
+pc('fix 11: a product row with no SKU never borrows another bottle\'s report (lab_reports_published(\'\') is every report)',
+    str_contains($page, '$__labs = $__labSku !== \'\' ? lab_reports_published($__labSku) : [];') && !str_contains($page, '$__labs = lab_reports_published((string)($p[\'sku\'] ?? \'\'));'));
 
 echo $fails === 0 ? "\nPRODUCT COPY PASS\n" : "\n{$fails} PRODUCT COPY FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

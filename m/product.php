@@ -300,7 +300,7 @@ if ($__sum) {
         <?php endif; ?>
       </form>
       <?php if ($stk <= 0): ?><form id="notifyForm" action="/m/notify-me.php" method="post"><input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"></form><?php endif; ?>
-      <?php $__mbl = money_back_line(); $__labs = lab_reports_published((string)($p['sku'] ?? '')); $__ck = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>'; ?>
+      <?php $__mbl = money_back_line(); $__labSku = trim((string)($p['sku'] ?? '')); if ($__labSku === '') $__labSku = (string)$__sku; $__labs = $__labSku !== '' ? lab_reports_published($__labSku) : [];   /* a row with no SKU never borrows another bottle's report */ $__ck = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>'; ?>
       <?php /* The guarantee, as a card right under the button (owner, 1 December 2026; it was a card until 27 November). It is
          the site's one guarantee sentence for every product, never "try it for 30 days": one bottle of a 15-serving
          product lasts 15 days, and a short-program bottle is taken for 7. */
@@ -346,7 +346,8 @@ if (trim((string)($__st['h'] ?? '')) !== ''): ?>
   <div class="pd-story-grid">
     <div class="pd-story-copy">
       <p class="eyebrow"><?= esc(trim((string)($__st['eyebrow'] ?? '')) !== '' ? (string)$__st['eyebrow'] : 'The '.$p['product_name'].' difference') ?></p>
-      <h2 id="story-h"><?= esc((string)$__st['h']) ?></h2>
+      <?php $__sh = rtrim((string)$__st['h']); $__shClaim = str_ends_with($__sh, '†'); if ($__shClaim) $__sh = rtrim(substr($__sh, 0, -strlen('†')));   /* a headline that makes a claim ends in † in the seed and carries the dagger */ ?>
+      <h2 id="story-h"><?= esc($__sh) ?><?php if ($__shClaim): ?><sup>&dagger;</sup><?php endif; ?></h2>
       <?php if (trim((string)($__st['p'] ?? '')) !== ''): ?><p class="pd-story-lead"><?= esc((string)$__st['p']) ?><sup>&dagger;</sup></p><?php endif; ?>
     </div>
     <?php $__parts = array_values(array_filter((array)($__st['parts'] ?? []), static fn($x) => is_array($x) && count($x) >= 2));

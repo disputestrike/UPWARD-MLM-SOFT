@@ -388,9 +388,9 @@ function product_outcome(string $sku): array {
    markup, so new copy is never echoed unescaped. */
 function pd_rich(string $text): string {
     $h = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
-    /* a number and its unit stay on one line ("CoQ10 2.5 mg", "286% DV"): a phone broke "2.5" from "mg". A span, so the
-       text itself keeps its plain space (OnFire's re-check, 2026-12-09) */
-    $h = (string)preg_replace('/(?<![\w.,])(\d[\d,]*(?:\.\d+)?%?) (mg|mcg|g|kg|cm|ml|IU|FU|CFU|DV)\b/u', '<span class="pd-nw">$1 $2</span>', $h);
+    /* a number and its unit stay on one line ("CoQ10 2.5 mg", "286% DV", "22.41 mmHg"): a phone broke "2.5" from "mg". A
+       span, so the text itself keeps its plain space (OnFire's re-check, 2026-12-09; mmHg, PressBalance's re-check) */
+    $h = (string)preg_replace('/(?<![\w.,])(\d[\d,]*(?:\.\d+)?%?) (mg|mcg|g|kg|cm|ml|mmHg|IU|FU|CFU|DV)\b/u', '<span class="pd-nw">$1 $2</span>', $h);
     $h = (string)preg_replace('/\*\*(?=\S)(.+?)(?<=\S)\*\*/u', '<b>$1</b>', $h);
     $h = str_replace("\u{2020}", '<sup>&dagger;</sup>', $h);
     return (string)preg_replace_callback('/\(PMIDs? (\d{4,9}(?:\s*(?:,|;|and)\s*\d{4,9})*)\)/u', static function (array $m): string {

@@ -59,6 +59,8 @@ pp('pd_rich: a number and its unit stay on one line (a span, so the text keeps i
     && pd_rich('Chromium, 1,000 mcg; 286% DV; 1.46 cm; 3.2 g a day') === 'Chromium, <span class="pd-nw">1,000 mcg</span>; <span class="pd-nw">286% DV</span>; <span class="pd-nw">1.46 cm</span>; <span class="pd-nw">3.2 g</span> a day'
     && pd_rich('29 ingredients in 2 capsules, B6 at 4 pm (PMID 18272335)') === '29 ingredients in 2 capsules, B6 at 4 pm ('.$cite(18272335, 'see the study').')'
     && strip_tags(pd_rich('Gymnema, 25% leaf extract (12.5 mg)')) === 'Gymnema, 25% leaf extract (12.5 mg)');
+pp('pd_rich: a pressure reading keeps its unit too ("22.41" broke from "mmHg" at 375 and 390 px, PressBalance)',
+    pd_rich('sat 22.41 mmHg above resting; rose 5 mmHg') === 'sat <span class="pd-nw">22.41 mmHg</span> above resting; rose <span class="pd-nw">5 mmHg</span>');
 
 pp('a study line: a marker inside a sentence cites that sentence; one standing after the full stop cites the two sentences before it, back to the last marker',
     pp_uncited('Story 500 mg. Study 3 g (PMID 1234). Plain 40 mg.') === ['Story 500 mg.', 'Plain 40 mg.'] && pp_uncited('Ate 30% less. Felt full. (PMID 12037659)†') === []
@@ -299,6 +301,13 @@ foreach ($converted as $sku) {
     pp("{$name}: no conditional line, owner question or note from the proposals", !preg_match($conditional, $all));
     $faqQ = array_map(static fn($x) => pd_faq_key(pd_pair($x)[0]), (array)($b['faq'] ?? []));
     pp("{$name}: its own questions are whole pairs and never repeat \"When will I feel something?\"", count(pd_faq_items($b['faq'] ?? [])) === count((array)($b['faq'] ?? [])) && !in_array(pd_faq_key((string)($o['feel'][0] ?? 'When will I feel something?')), $faqQ, true));
+    /* a bottle that answers "Can I take it with my medication?" among its own questions (its approved list places it there)
+       replaces the page's generic answer, so it still opens "Ask your doctor first" and ends with "The label says: " and the
+       label's caution word for word. What comes between is the approved copy's own (PressBalance adds two sentences, so an
+       exact match to the generic answer cannot hold for every bottle; re-verify, 2026-12-09) */
+    $medOwn = array_values(array_filter(pd_faq_items($b['faq'] ?? []), static fn($qa) => pd_faq_key($qa[0]) === pd_faq_key('Can I take it with my medication?')));
+    if ($medOwn) pp("{$name}: its own \"Can I take it with my medication?\" asks for the doctor first and ends with the label caution word for word", count($medOwn) === 1 && trim((string)($f['caution'] ?? '')) !== ''
+        && str_starts_with((string)$medOwn[0][1], 'Ask your doctor first') && str_ends_with((string)$medOwn[0][1], ' The label says: '.(string)$f['caution']), (string)$medOwn[0][1]);
     if (!in_array($sku, ['UPW-ONFIRE-60', 'UPW-MAXDETOX-60'], true)) {
         $claimText = implode("\n", array_merge($fields['eyebrow'], $fields['chips'], $fields['key'], $fields['does'], $fields['timeline'], $fields['pd_head'], $fields['pd_points']));
         pp("{$name}: no weight-loss line in its claims (its label prints none)", !preg_match('/weight[- ]loss|lose weight|weight management/i', $claimText));
@@ -342,8 +351,8 @@ foreach ($converted as $sku) {
 
 /* PressBalance (approved 2026-12-08). Its stat row and chip say "11 human studies": the approved page counts its eleven
    study cards ("Eleven cards on the page, in five groups by outcome"), and three more studies are linked line by line in
-   its copy, so the count is held to the cards, as CellifeIQ's is. Its own medication answer replaces the generic one, so
-   it must still end with the label caution word for word. */
+   its copy, so the count is held to the cards, as CellifeIQ's is. Its own medication answer is the approved one word for
+   word: the generic opening, two added sentences, then the label caution (pressbalance.md, "two sentences added"). */
 if (isset($pages['UPW-PRESSBALANCE-60'])) {
     $pb = $pages['UPW-PRESSBALANCE-60'];
     $pbFlat = static function ($v) use (&$pbFlat): array { if (is_string($v)) return [$v]; $out = []; if (is_array($v)) foreach ($v as $x) $out = array_merge($out, $pbFlat($x)); return $out; };
@@ -352,8 +361,7 @@ if (isset($pages['UPW-PRESSBALANCE-60'])) {
     $pbStated = preg_match_all('/\b(\d+) human studies\b/i', implode("\n", array_merge($pbFlat($pb['key'] ?? []), $pbFlat($pb['chips'] ?? []))), $pbm) ? array_unique(array_map('intval', $pbm[1])) : [];
     pp('PressBalance: its "11 human studies" (stat row and chip) is its eleven study cards', $pbCards === 11 && count(product_research('UPW-PRESSBALANCE-60', 6)) === 11 && $pbStated === [11], $pbCards.' cards, stated '.implode(', ', $pbStated));
     $pbMed = ''; foreach (pd_faq_items($pb['faq'] ?? []) as $qa) if (pd_faq_key($qa[0]) === pd_faq_key('Can I take it with my medication?')) $pbMed = $qa[1];
-    pp('PressBalance: its medication answer says to ask a doctor first and ends with the label caution word for word', str_starts_with($pbMed, 'Ask your doctor first')
-        && str_ends_with($pbMed, ' The label says: '.(string)(supplement_facts('UPW-PRESSBALANCE-60')['caution'] ?? '-')), $pbMed);
+    pp('PressBalance: its medication answer is the approved one, ending with the label caution word for word', $pbMed === 'Ask your doctor first, and never change a prescription on your own. Tell your doctor if you take a blood thinner or aspirin, or have surgery coming up. Garlic supplements can raise bleeding risk, and CoQ10 can interact with warfarin. The label says: '.(string)(supplement_facts('UPW-PRESSBALANCE-60')['caution'] ?? '-'), $pbMed);
 }
 
 echo $fails === 0 ? "\nPRODUCT PAGES PASS\n" : "\n{$fails} PRODUCT PAGES FAILURE(S)\n";

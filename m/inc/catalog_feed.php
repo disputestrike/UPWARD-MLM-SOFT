@@ -63,8 +63,9 @@ function catalog_feed_title(array $p): string
     $facts = $sku !== '' ? supplement_facts($sku) : null;
     if (!$facts) return mb_substr($name, 0, 150);
     $line = function_exists('product_outcome') ? trim((string)(product_outcome($sku)['seo'] ?? '')) : '';
+    $own = $line !== '';   /* an approved title is printed as written, as on the page: the count joins only the label's line */
     if ($line === '') $line = trim((string)($facts['line'] ?? ''));
-    $count = trim((string)($facts['count'] ?? ''));
+    $count = $own ? '' : trim((string)($facts['count'] ?? ''));
     if ($line === '') return mb_substr($name, 0, 150);
     return mb_substr($name.': '.$line.($count !== '' && strlen($line) <= 42 ? ', '.ucwords($count) : ''), 0, 150);
 }

@@ -31,11 +31,13 @@ return [
     ['h' => 'Where a supplement fits', 'p' => "PressBalance brings aged garlic, hibiscus, olive leaf, beetroot, L-theanine and CoQ10 together to support blood pressure already in the healthy range and healthy vascular tone.† If you take blood-pressure medication, talk to your doctor before you start."],
   ],
   /* the first two ask in the words of PressBalance's approved page questions (2026-12-08), so its product page, which
-     answers them in its own words, drops these as repeats (pd_faq_order()); this guide keeps its own answers */
+     answers them in its own words, drops these as repeats (pd_faq_order()); this guide keeps its own answers. The third
+     asks in the words of the page's own "How do I take PressBalance?" (the label's directions), so the page does not
+     print the same answer twice in a row (re-verify, 2026-12-09) */
   'faq' => [
     ['q' => 'Do my habits still matter?', 'a' => 'Yes. Salt and walking can move readings within two to four weeks, and weight takes longer. Take PressBalance every day alongside those habits.'],
     ['q' => 'Why L-theanine in a blood pressure formula?', 'a' => 'L-theanine, the calming amino acid in green tea, supports relaxation and a calm cardiovascular response.†'],
-    ['q' => 'When should I take it?', 'a' => 'Two capsules a day, preferably with a meal, as the label says.'],
+    ['q' => 'How do I take PressBalance?', 'a' => 'Two capsules a day, preferably with a meal, as the label says.'],
   ],
 ],
 

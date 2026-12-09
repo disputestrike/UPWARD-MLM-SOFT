@@ -27,23 +27,26 @@ function pp_read(string $root, string $path): string { $v = @file_get_contents($
    cites the two sentences before it at most (the approved copy's study lines run two), back to the previous marker. A
    sentence about the bottle itself (its name, "each capsule", "per serving", "two capsules", "this bottle") is never a
    study sentence, marker or not: it is held to the label. Only a cited sentence may carry a study's own amount
-   (re-check, 2026-12-09: "OnFire gives 77 mg of CLA." ahead of a trailing marker passed). A study line that runs three
-   sentences (CardioFlow's skiers: "Top Finnish cross-country skiers took CoQ10, 90 mg a day, and placebo ... in a
-   double-blind crossover.") stays cited past the first two only while each earlier sentence names the study itself
-   (placebo, double-blind, crossover, randomized, a trial or a study); the first sentence that does not ends the run. */
+   (re-check, 2026-12-09: "OnFire gives 77 mg of CLA." ahead of a trailing marker passed). A study line may run one
+   sentence more, three in all, only when that third sentence back names the study itself (placebo, double-blind,
+   crossover, randomized, a trial or a study) and no sentence about the bottle comes between: CardioFlow's skiers, "Top
+   Finnish cross-country skiers took CoQ10, 90 mg a day, and placebo ... in a double-blind crossover." Nothing reaches a
+   fourth sentence (CardioFlow repair, 2026-12-09: an open-ended run let any chain of study-word sentences escape). */
 function pp_uncited(string $text, string $bottle = ''): array {
     $pieces = preg_split('/(?<=[.!?])†?\s+/u', $text) ?: [$text];
     $aboutBottle = '/\b(?:each|per|every|one|two) (?:capsule|serving)s?\b|\b(?:this|the) bottle\b|\bthis formula\b'.($bottle !== '' ? '|\b'.preg_quote($bottle, '/').'\b' : '').'/iu';
     $studyWords = '/\b(?:placebo|double-blind|crossover|randomi[sz]ed|trials?|study)\b/i';
-    $out = []; $covers = 0; $run = false;
+    $out = []; $covers = 0; $extra = 0;
     for ($i = count($pieces) - 1; $i >= 0; $i--) {
         $x = $pieces[$i];
-        if (preg_match('/^\(PMIDs? \d[\d,;\s]*\)[†.]*$/u', trim($x))) { $covers = 2; $run = true; continue; }
+        if (preg_match('/^\(PMIDs? \d[\d,;\s]*\)[†.]*$/u', trim($x))) { $covers = 2; $extra = 1; continue; }
         $inline = preg_match('/\(PMIDs? \d/', $x) === 1;
-        $cited = $inline || $covers > 0 || ($run && preg_match($studyWords, $x) === 1);
-        $run = !$inline && $cited;
+        $aboutIt = preg_match($aboutBottle, $x) === 1;
+        $byExtra = !$inline && $covers === 0 && $extra > 0 && preg_match($studyWords, $x) === 1;
+        $cited = $inline || $covers > 0 || $byExtra;
+        if ($byExtra || $inline || !$cited || $aboutIt) $extra = 0;   /* one extra sentence at most, and never past the bottle */
         $covers = $inline ? 0 : max(0, $covers - 1);
-        if (!$cited || preg_match($aboutBottle, $x)) array_unshift($out, $x);
+        if (!$cited || $aboutIt) array_unshift($out, $x);
     }
     return $out;
 }
@@ -75,6 +78,11 @@ pp('a study line of three sentences: an earlier sentence that names the study it
     && pp_uncited('A study at 500 mg. Story 40 mg. Ate less. Felt full. (PMID 12037659)') === ['A study at 500 mg.', 'Story 40 mg.']
     && pp_uncited('CardioFlow gives 90 mg in a double-blind trial. Ate less. Felt full. (PMID 12037659)', 'CardioFlow') === ['CardioFlow gives 90 mg in a double-blind trial.']
     && pp_uncited('A placebo study at 500 mg.') === ['A placebo study at 500 mg.']);
+pp('a study line never reaches a fourth sentence back, and a sentence about the bottle ends the run',
+    pp_uncited('Took 500 mg in a placebo trial. A second study gave 900 mg. A randomized arm took 3 g. Ate less. Felt full. (PMID 1)') === ['Took 500 mg in a placebo trial.', 'A second study gave 900 mg.']
+    && pp_uncited('A double-blind study gave 900 mg. Skiers took 90 mg and placebo. 94% felt it helped. All three improved. (PMID 9266538)') === ['A double-blind study gave 900 mg.']
+    && pp_uncited('A placebo study at 500 mg. CardioFlow gives 2,000 FU. Ate less. (PMID 1)', 'CardioFlow') === ['A placebo study at 500 mg.', 'CardioFlow gives 2,000 FU.']
+    && pp_uncited('A placebo study at 500 mg. Ate less (PMID 2). Felt full. Slept well. (PMID 1)') === ['A placebo study at 500 mg.']);
 pp('a study line: a sentence about the bottle is held to the label even ahead of a marker ("OnFire gives 77 mg of CLA.", "Each capsule has 88 mg")',
     pp_uncited('OnFire gives 77 mg of CLA. CLA, 1 year: 1.8% more lean mass than placebo. (PMID 15159244)', 'OnFire') === ['OnFire gives 77 mg of CLA.']
     && pp_uncited('Each capsule has 88 mg of CLA, with no study. CLA, 18 double-blind trials: 0.09 kg more fat lost each week. (PMID 17490954)', 'OnFire') === ['Each capsule has 88 mg of CLA, with no study.']
@@ -319,6 +327,11 @@ foreach ($converted as $sku) {
     pp("{$name}: no conditional line, owner question or note from the proposals", !preg_match($conditional, $all));
     $faqQ = array_map(static fn($x) => pd_faq_key(pd_pair($x)[0]), (array)($b['faq'] ?? []));
     pp("{$name}: its own questions are whole pairs and never repeat \"When will I feel something?\"", count(pd_faq_items($b['faq'] ?? [])) === count((array)($b['faq'] ?? [])) && !in_array(pd_faq_key((string)($o['feel'][0] ?? 'When will I feel something?')), $faqQ, true));
+    /* a bottle that places "Can I take it with my medication?" among its own questions (CardioFlow, where its approved list
+       puts it) answers exactly as the page's generic one does: "Ask your doctor first. The label says: " and the label's
+       caution word for word */
+    $medOwn = array_values(array_filter(pd_faq_items($b['faq'] ?? []), static fn($qa) => pd_faq_key($qa[0]) === pd_faq_key('Can I take it with my medication?')));
+    if ($medOwn) pp("{$name}: its own \"Can I take it with my medication?\" quotes the label caution word for word", count($medOwn) === 1 && trim((string)($f['caution'] ?? '')) !== '' && $medOwn[0][1] === 'Ask your doctor first. The label says: '.(string)$f['caution'], (string)$medOwn[0][1]);
     if (!in_array($sku, ['UPW-ONFIRE-60', 'UPW-MAXDETOX-60'], true)) {
         $claimText = implode("\n", array_merge($fields['eyebrow'], $fields['chips'], $fields['key'], $fields['does'], $fields['timeline'], $fields['pd_head'], $fields['pd_points']));
         pp("{$name}: no weight-loss line in its claims (its label prints none)", !preg_match('/weight[- ]loss|lose weight|weight management/i', $claimText));

@@ -25,20 +25,19 @@ return [
     'title' => 'The research behind CardioFlow',
     'lead' => 'Five clinically studied ingredients, each chosen for healthy blood flow, vascular health and heart energy.',
     'studies' => [
-      ['ingredient' => 'Nattokinase', 'stat' => '+44.5%', 'stat_label' => 'D-dimer, six hours after one 2,000 FU dose',
+      /* Internal record, never printed (cardioflow.md, approved 2026-12-08: "Never print these two numbers", and the marker's
+         name is on its words-to-avoid list): from the PMC full text (PMC4479826), the first marker rose 44.5% at six hours and
+         fibrin degradation products 21.2% at four hours, against baseline; the abstract confirms the rise at 6 and 8 hours,
+         within normal range. The printed lines below are the approved wording, and this study draws no chart. */
+      ['ingredient' => 'Nattokinase', 'stat' => '4 to 8 hours', 'stat_label' => 'after one 2,000 FU dose, markers of natural fibrinolytic activity rose, all in the normal range',
        'h' => 'One 2,000 FU dose raised markers of the body\'s natural fibrinolytic activity within hours.',
        'design' => 'Double-blind, placebo-controlled crossover study',
        'dose' => 'One 2,000 FU dose',
-       /* 44.5% and 21.2% from the PMC full text (PMC4479826); the abstract confirms the rise at 6 and 8 hours, within normal range */
-       'finding' => 'One 2,000 FU dose raised D-dimer 44.5% at six hours and fibrin degradation products 21.2% at four hours, markers of the body\'s natural fibrinolytic activity, all within normal ranges.',
+       'finding' => 'One 2,000 FU dose raised markers of the body\'s natural fibrinolytic activity 4 to 8 hours later. Every value stayed in the normal range.',
        'cite' => 'Kurosawa Y, et al. Sci Rep. 2015;5:11601.', 'doi' => '10.1038/srep11601', 'pmid' => 26109079,
        'key' => 'nattokinase',
        'page' => ['journal' => 'Scientific Reports', 'year' => 2015, 'participants' => '12 healthy young men', 'duration' => 'One dose, blood drawn over 8 hours',
-         'unit' => 'FU means fibrinolytic units, the standard measure of nattokinase activity.'],
-       'chart' => ['big' => '+44.5%', 'say' => 'in D-dimer, a marker of natural fibrinolytic activity, six hours after one 2,000 FU dose of nattokinase.',
-         'bars' => [['D-dimer, 6 hours', 44.5, '+44.5%'], ['Fibrin degradation products, 4 hours', 21.2, '+21.2%']],
-         'caption' => 'Change from before the dose in two markers of the body\'s natural fibrinolytic activity. Both stayed within normal ranges.',
-         'note' => 'Double-blind, placebo-controlled crossover study, 12 healthy young men. Scientific Reports, 2015.']],
+         'unit' => 'FU means fibrinolytic units, the standard measure of nattokinase activity.']],
       ['ingredient' => 'Aged garlic extract + CoQ10', 'stat' => '1.21 m/s', 'stat_label' => 'better pulse-wave velocity than placebo, 12 months',
        'h' => 'Aged garlic extract with CoQ10 improved arterial flexibility and the function of the vessel lining over 12 months.',
        'design' => 'Double-blind, placebo-controlled randomized trial, the FAITH trial',

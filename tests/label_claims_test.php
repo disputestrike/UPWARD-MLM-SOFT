@@ -101,16 +101,22 @@ lc('the Science page counts guides as guides and does not say every ingredient h
 $storySrc = (string)file_get_contents($root.'/m/story.php');
 lc('the Story page does not tell every customer to take a serving every day for thirty days (MaxDetox is a seven-day program)', !str_contains($storySrc, 'Take any product for up to') && !str_contains($storySrc, 'One serving, every day') && !str_contains($storySrc, 'One serving a day, and'));
 lc('the Science page stays on the science: no per-capsule dose grid, no factory steps (they are on the Story page), no repeated checklist (it is on the Quality page)', !str_contains($sci, 'sci-bottles') && !str_contains($sci, 'std-steps') && !str_contains($sci, 'std-check') && str_contains((string)file_get_contents($root.'/m/story.php'), 'id="made"'));
-$chartsOk = 0; $chartsOff = 0;
+$chartsOk = 0; $chartsOff = 0; $chartsOn = 0; $evPrinted = '';
 foreach (($ev['studies'] ?? []) as $st) {
+    if (empty($st['patients'])) $evPrinted .= json_encode([$st['stat'] ?? '', $st['stat_label'] ?? '', $st['h'] ?? '', $st['finding'] ?? '', $st['chart'] ?? null], JSON_UNESCAPED_UNICODE);
     $c = $st['chart'] ?? null; if (!$c) continue;
     if (!empty($st['patients'])) { $chartsOff++; continue; }
-    $okc = trim((string)($c['big'] ?? '')) !== '' && trim((string)($c['say'] ?? '')) !== '' && trim((string)($c['caption'] ?? '')) !== '' && trim((string)($c['note'] ?? '')) !== '' && (count((array)($c['bars'] ?? [])) >= 2 || count((array)($c['also'] ?? [])) >= 1);
+    $chartsOn++;
+    $okc =trim((string)($c['big'] ?? '')) !== '' && trim((string)($c['say'] ?? '')) !== '' && trim((string)($c['caption'] ?? '')) !== '' && trim((string)($c['note'] ?? '')) !== '' && (count((array)($c['bars'] ?? [])) >= 2 || count((array)($c['also'] ?? [])) >= 1);
     foreach ((array)($c['bars'] ?? []) as $bar) if (!is_array($bar) || count($bar) !== 3 || !is_numeric($bar[1]) || (float)$bar[1] <= 0) $okc = false;
     if ($okc) $chartsOk++;
 }
 $evText = strtolower(json_encode($ev, JSON_UNESCAPED_UNICODE) ?: '');
-lc('the CardioFlow result in healthy adults is drawn (nattokinase +44.5%); the FAITH chart stays in the record and off the page with its trial, and no coronary-calcium chart', $chartsOk === 1 && $chartsOff === 1 && str_contains($sci, "if (!empty(\$dRow['chart']) && empty(\$dRow['patients']))") && !str_contains($evText, '45% less') && !str_contains($evText, 'coronary calcium'), (string)$chartsOk);
+lc('every chart the Science page draws is a CardioFlow result in healthy adults, drawn in full; the FAITH chart stays in the record and off the page with its trial, and no coronary-calcium chart', $chartsOn === $chartsOk && $chartsOff === 1 && str_contains($sci, "if (!empty(\$dRow['chart']) && empty(\$dRow['patients']))") && !str_contains($evText, '45% less') && !str_contains($evText, 'coronary calcium'), $chartsOk.' of '.$chartsOn);
+/* cardioflow.md (approved 2026-12-08): the nattokinase study's two blood-marker percentages are "Internal only ... Never print
+   these two numbers", and the first marker's name is on its words-to-avoid list. The record keeps them in a source comment;
+   the Science page and every deck line it can print (headline, finding, chart) use the approved wording instead. */
+lc('the nattokinase blood-marker figures stay internal: no Science page line and no printable deck line carries them or the marker\'s name', !preg_match('/d-dimer|44\.5|21\.2/i', $sci) && !preg_match('/d-dimer|44\.5|21\.2/i', $evPrinted), (string)(preg_match('/.{0,40}(?:d-dimer|44\.5|21\.2).{0,20}/i', $sci.$evPrinted, $ddm) ? $ddm[0] : ''));
 lc('the dark bands set their own heading colour (the site turns every h1/h2 brand brown with :not(#_))', str_contains($sciCss, '.sci-dark h1:not(#_),.sci-dark h2:not(#_){color:#fff}') && str_contains($sci, "\$EXTRA_CSS = '/m/inc/science.css") && !str_contains($sci, 'band-dark'));
 $evSrc = (string)file_get_contents($root.'/database/seed/evidence.php');
 lc('the evidence file holds no mortality claim and only studies from the owner\'s deck', stripos($evSrc, 'mortality') === false && substr_count($evSrc, "'doi' =>") === 6);

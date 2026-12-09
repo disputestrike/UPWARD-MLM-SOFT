@@ -180,7 +180,10 @@ foreach ((array)($cvEv['studies'] ?? []) as $dRow) if (!empty($dRow['chart']) &&
 $heroStats = [
     ['Up to 35%', 'more glutathione in red cells, immune cells and plasma after six months of oral glutathione, 1,000 mg a day', $studyHref(24791752)],
     ['+31%', 'glutathione after eight days of NAC', $studyHref(20354834)],
-    ['+44.5%', 'in a marker of natural fibrinolytic activity, six hours after one 2,000 FU dose of nattokinase', $charts ? '#chart-nattokinase' : $studyHref(26109079)],
+    /* cardioflow.md (approved 2026-12-08): the study's two blood-marker percentages are internal only, never printed (the
+       record keeps them in database/seed/evidence.php); the approved wording is "raised markers of the body's natural
+       fibrinolytic activity 4 to 8 hours later. Every value stayed in the normal range." */
+    ['4 to 8 hours', 'after one 2,000 FU dose of nattokinase, markers of the body\'s natural fibrinolytic activity rose, every value in the normal range', $studyHref(26109079)],
 ];
 $trust = [];
 if ($nums['orders'] >= 100) $trust[] = number_format((int)$nums['orders']).'+ orders';
@@ -199,7 +202,7 @@ $cfParts = [
 
 /* 4. the research over time: what the studies measured, from the first hours to six months */
 $timeline = [
-    ['6 hours', [['Nattokinase', 'One 2,000 FU dose raised D-dimer, a marker of the body\'s natural fibrinolytic activity, by 44.5%, within normal ranges.', 26109079]]],
+    ['4 to 8 hours', [['Nattokinase', 'One 2,000 FU dose raised markers of the body\'s natural fibrinolytic activity 4 to 8 hours later. Every value stayed in the normal range.', 26109079]]],
     ['8 days', [['NAC', '1,200 mg a day raised glutathione 31% and cut markers of oxidative damage by more than 30%.', 20354834]]],
     ['2 weeks', [
         ['SOD-rich microalga', 'Tetraselmis chuii from TetraSOD®\'s maker raised antioxidant gene expression in muscle compared with placebo, and peak oxygen uptake rose.', 40298824],
@@ -214,7 +217,7 @@ $timeline = [
 /* 5. every bottle: the studied forms inside it (as its label prints them) and its headline study */
 $lineup = [
     'UPW-CELLIFEIQ-60' => [['Opitac® reduced L-glutathione', 'Emothion® S-acetyl-L-glutathione', 'TetraSOD® superoxide dismutase', 'NAC', 'NMN', 'Sulforaphane'], 'Oral reduced glutathione raised glutathione in red cells, immune cells and plasma over six months.', 'European Journal of Nutrition, 2015', 24791752],
-    'UPW-CARDIOFLOW-60' => [['Nattokinase 2,000 FU', 'SAC-standardized aged garlic extract', 'High-allicin-yield garlic', 'Citrus bergamot polyphenolic fraction', 'CoQ10'], 'One dose of nattokinase raised a marker of natural fibrinolytic activity 44.5% within six hours.', 'Scientific Reports, 2015', 26109079],
+    'UPW-CARDIOFLOW-60' => [['Nattokinase 2,000 FU', 'SAC-standardized aged garlic extract', 'High-allicin-yield garlic', 'Citrus bergamot polyphenolic fraction', 'CoQ10'], 'One 2,000 FU dose of nattokinase raised markers of the body\'s natural fibrinolytic activity 4 to 8 hours later.', 'Scientific Reports, 2015', 26109079],
     'UPW-PRESSBALANCE-60' => [['Aged garlic extract, 1% SAC', 'Hibiscus', 'Olive leaf', 'Nitrate-standardized beetroot', 'L-theanine', 'Microencapsulated CoQ10'], 'Six weeks of aged garlic extract helped healthy adults\' arteries keep their ability to widen under strain, versus placebo.', 'The Journal of Nutrition, 2006', 16484556],
     'UPW-GLUCOSEMAX-60' => [['Dihydroberberine', 'Gymnema, 25% gymnemic acids', 'Benfotiamine', 'Alpha lipoic acid', 'White mulberry, 1% DNJ', 'Chromium picolinate'], '100 mg of dihydroberberine put more berberine into the blood than 500 mg of plain berberine.', 'Nutrients, 2021', 35010998],
     'UPW-PRIMEMAX-60' => [['Tongkat ali, 1% eurycomanone', 'Ashwagandha', 'Gelatinized maca 20:1', 'Korean red ginseng, 12% ginsenosides', 'Pine bark, 95% OPC', 'Zinc bisglycinate'], 'Tongkat ali raised testosterone and free testosterone in healthy young men within two weeks.', 'Andrologia, 2021', 33559971],

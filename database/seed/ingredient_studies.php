@@ -269,7 +269,7 @@ return [
     'measured' => 'Aerobic threshold, anaerobic threshold and VO2max, and whether the athletes felt it helped their performance and recovery time',
     'found' => 'Aerobic threshold, anaerobic threshold and VO2max all improved. 94% felt it helped performance and recovery time, against 33% on placebo.'],
   'citrus-bergamot-40218864' => ['ingredient' => 'citrus-bergamot', 'name' => 'Citrus bergamot polyphenolic fraction', 'pmid' => 40218864, 'journal' => 'Nutrients', 'year' => 2025,
-    'design' => 'Randomized, double-blind, placebo-controlled pilot trial', 'participants' => 'Trained male cyclists, 10 per group',
+    'design' => 'Randomized, double-blind, placebo-controlled trial', 'participants' => 'Trained male cyclists, 10 per group',
     'dose' => '500 or 1,000 mg a day of bergamot polyphenolic fraction (BPF Gold®)', 'duration' => '3 months', 'days' => 90,
     'measured' => 'Nitric oxide, reactive vasodilation (RHI) and MDA, at rest and after exercise',
     'found' => 'Both amounts raised nitric oxide and reactive vasodilation against placebo, and MDA came in lower after exercise.'],

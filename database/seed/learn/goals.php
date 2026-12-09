@@ -54,13 +54,14 @@ return [
 'heart-and-circulation' => ['kind' => 'goal', 'goal' => 'heart', 'title' => 'Heart & circulation', 'kicker' => 'Guide',
   'summary' => 'What keeps a heart and its vessels in good working order, and how CardioFlow supports it.',
   'sections' => [
-    ['h' => 'The goal, in plain words', 'p' => "A healthy heart is a strong muscle with clear, supple pipes. Over decades the pipes stiffen, the muscle works harder, and the blood's natural clotting balance shifts. The three things people watch are blood pressure, blood lipids and how easily blood flows, and the habits that help one usually help all three."],
+    ['h' => 'The goal, in plain words', 'p' => "A healthy heart is a strong muscle with clear, supple pipes. Healthy arteries stretch a little with every heartbeat, then spring back. That give keeps blood moving smoothly. The three things people watch are blood pressure, blood lipids and how easily blood flows, and the habits that help one usually help all three."],
     ['h' => 'The basics that matter most', 'p' => "Movement, most days, at a pace where you can talk but not sing. Fish twice a week, olive oil over butter, nuts over chips, and fewer processed meats. Not smoking. Enough sleep. Knowing your numbers: a cholesterol panel and a blood pressure reading, once a year, written down."],
     ['h' => 'Where a supplement fits', 'p' => "CardioFlow brings five ingredients together: 2,000 FU of nattokinase, 250 mg of high-allicin-yield garlic powder, 200 mg of SAC-standardized aged garlic extract, 300 mg of citrus bergamot polyphenolic fraction and 100 mg of CoQ10, to support healthy circulation and blood flow.† If you take a blood thinner, aspirin or an antiplatelet medicine, ask your doctor before you start."],
   ],
   'faq' => [
-    ['q' => 'Can I take CardioFlow with aspirin?', 'a' => 'Ask your doctor first. Nattokinase and garlic both support normal blood flow, and your doctor will want to know you take them alongside aspirin.'],
-    ['q' => 'Why two kinds of garlic?', 'a' => 'Garlic powder brings the allicin fresh garlic is known for, and aged garlic extract brings S-allyl cysteine, the stable compound behind the aged garlic research. CardioFlow carries both.'],
+    /* the approved CardioFlow answers (cardioflow.md, 2026-12-08), word for word as on the product page */
+    ['q' => 'Can I take CardioFlow with aspirin?', 'a' => 'Ask your doctor first. Nattokinase and garlic both support normal blood flow, and CoQ10 can interact with warfarin. Your doctor will want to know you take them together.'],
+    ['q' => 'Why two kinds of garlic?', 'a' => 'Garlic has two chemistries. The powder makes allicin, the compound fresh garlic is known for, after you swallow it. The aged extract brings S-allyl cysteine (SAC), the stable compound behind the aged garlic research. Each has its own human studies, so CardioFlow carries both.'],
   ],
 ],
 

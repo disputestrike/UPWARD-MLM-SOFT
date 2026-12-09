@@ -459,7 +459,9 @@ return [
          - the thiamine trial (PMID 8815395) says "right after cycling", not "right after hard cycling": its abstract says
            only that the athletes "exercised on a bicycle ergometer";
          - the merged meal question ("Why take it with a meal, and which one?") also replaces the guide's two meal
-           questions (database/seed/learn/goals.php), so the page asks it once. */
+           questions (database/seed/learn/goals.php), so the page asks it once;
+         - the third bullet says "200 mcg of chromium (as chromium picolinate)", not "200 mcg of chromium picolinate": the
+           label prints 200 mcg of chromium, supplied as chromium picolinate. */
     'UPW-GLUCOSEMAX-60' => [
         'band' => 'One formula, four jobs, taken with one meal.',   /* the page adds the dagger */
         'seo' => 'Dihydroberberine for Healthy Blood Sugar',
@@ -469,7 +471,7 @@ return [
         'pd_points' => [
             'Healthy, steady blood sugar after meals, with 200 mg of white mulberry leaf (1% DNJ), taken with the meal',
             'Healthy blood sugar already within the normal range, with 200 mg of dihydroberberine, the better-absorbed form of berberine',
-            'Fewer cravings, with 200 mcg of chromium picolinate and 400 mg of gymnema, the herb studied for the sweet tooth',
+            'Fewer cravings, with 200 mcg of chromium (as chromium picolinate) and 400 mg of gymnema, the herb studied for the sweet tooth',
             'Steadier afternoons and daily energy, with 250 mg of benfotiamine, the better-absorbed vitamin B1',
             'Healthy insulin function and antioxidant defense, with 300 mg of alpha lipoic acid',
         ],

@@ -291,9 +291,11 @@ foreach ($converted as $sku) {
         /* APPROVED.md, 2026-12-08: "Ten new study cards take the page from 8 to 18"; the stat "18 published studies" counts
            the eighteen cards under The science, and five more studies are linked line by line in the copy */
         'UPW-CELLIFEIQ-60' => true,
-        /* allprod/build/md/glucosemax.md, 2026-12-08: the stat "12 published human studies" over the twelve numbered study
-           cards of its "The studies we add" table; the nine studies cited line by line include an animal study and two
-           that test no ingredient, so they are not counted as human studies */
+        /* allprod/build/md/glucosemax.md, 2026-12-08: the approved doc defines its stat "12 published human studies" as the
+           twelve numbered study cards of its "The studies we add" table. The nine studies it cites line by line ("Cited in
+           the copy, no card needed") are left out of that count by design: six human studies of its ingredients (28501729,
+           30142838, 1776825, 33727798, 21870106, 36558446), two human studies that test no ingredient (33846643, 30951762)
+           and one animal study (26174047). The page links 21 distinct PMIDs in all. */
         'UPW-GLUCOSEMAX-60' => true,
     ];
     $cardCount = count(array_unique(array_filter(array_map(static fn($k) => (string)($studies[$k]['pmid'] ?? ''), $sciKeys), 'strlen')));

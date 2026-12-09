@@ -16,9 +16,6 @@ declare(strict_types=1);
  * of what was checked and is never shown. 'patients' (the reason, from the abstract) marks a study run in a
  * clinical population: a supplement page that cites one reads as a disease claim, so it is kept here and never
  * shown either. 'days' is the study length in days (0 when it varied).
- * 'context' (the reason) marks a record a page's copy links for one fact and never shows as a card: an animal or
- * laboratory study, a study of people that tests no ingredient, or a safety study. The science page (m/standard.php)
- * skips it, and no bottle lists it under 'science'.
  */
 
 return [
@@ -445,12 +442,14 @@ return [
   'white-mulberry-30142838' => ['ingredient' => 'white-mulberry', 'name' => 'White mulberry leaf', 'pmid' => 30142838, 'journal' => 'Medicine', 'year' => 2018,
     'design' => 'Randomized, open-label, 7-period self-controlled crossover study', 'participants' => '15 healthy volunteers, all of whom completed it',
     'dose' => 'Mulberry leaf extract taken with glucose, sucrose, maltose or maltodextrin', 'duration' => 'Single doses on 7 visits, 3 days apart', 'days' => 1, 'measured' => 'The glycemic index of each carbohydrate (blood glucose over 2 hours)',
-    'found' => 'Taken with them, mulberry leaf extract cut the glycemic index of maltose by 53.11%, sucrose by 33.51%, maltodextrin by 31.00% and glucose by 8.12%, and was well tolerated.'],
+    'found' => 'Taken with four common carbohydrates, mulberry leaf extract cut the glycemic index of maltose by 53.11%, sucrose by 33.51%, maltodextrin by 31.00% and glucose by 8.12%, and was well tolerated.'],
   'benfotiamine-1776825' => ['ingredient' => 'benfotiamine', 'name' => 'Benfotiamine', 'pmid' => 1776825, 'journal' => 'Annals of Nutrition and Metabolism', 'year' => 1991,
     'design' => 'Bioavailability comparison of two forms of thiamin', 'participants' => '10 healthy young men',
     'dose' => 'Thiamin by mouth as benfotiamine or as thiamin mononitrate; the benfotiamine dose was 40% of the mononitrate dose', 'duration' => 'Blood measured after each form was taken', 'days' => 1, 'measured' => 'Thiamin in plasma and in red blood cells (area under the curve and peak), and red-cell transketolase activity',
     'found' => 'Benfotiamine put more thiamin into plasma and red blood cells than thiamin mononitrate, at 40% of the dose.'],
-  /* linked for one fact each: never a card, never on the science page */
+  /* linked for one fact each: never a card, never on the science page. 'context' (the reason) marks a record a page's
+     copy links for one fact and never shows as a card: an animal or laboratory study, a study of people that tests no
+     ingredient, or a safety study. The science page (m/standard.php) skips it, and no bottle lists it under 'science'. */
   'dihydroberberine-26174047' => ['ingredient' => 'dihydroberberine', 'name' => 'Dihydroberberine', 'pmid' => 26174047, 'journal' => 'Scientific Reports', 'year' => 2015,
     'design' => 'Animal and laboratory study', 'participants' => 'Animals, with gut bacteria and intestine tissue in the laboratory (no people)',
     'dose' => 'Berberine by mouth in animals; berberine and dihydroberberine in laboratory samples', 'duration' => 'Varied from experiment to experiment', 'days' => 0, 'measured' => 'How gut bacteria turn berberine into dihydroberberine, and how each form crosses the intestine wall',

@@ -228,7 +228,7 @@ input,select,textarea,button{font-family:var(--sans)}
 .pd .gal{position:sticky;top:88px;background:var(--bone)!important;border-radius:22px;padding:28px}
 .pd .gal img#galMain{background:transparent;mix-blend-mode:multiply}
 .gal-thumbs button{border-radius:10px!important;background:#fff}
-.v2-product-copy .clab{margin-bottom:8px}
+.v2-product-copy .clab{margin-bottom:8px;text-wrap:pretty}   /* an outcome eyebrow never leaves one word alone on its line ("Steady / energy", OnFire at 390 px) */
 .v2-product-copy h1{font-size:clamp(1.9rem,3.4vw,2.5rem);font-weight:400;letter-spacing:-.02em;margin:0 0 8px}
 .pd-outcome{font-size:1.15rem;font-weight:400;color:var(--muted);margin:0 0 10px}
 .v2-product-tags span{font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;background:transparent;border:1px solid var(--line);border-radius:var(--pill);padding:4px 10px;color:var(--muted)}
@@ -1563,6 +1563,7 @@ footer .fg-tog{all:unset;display:inline;font:inherit;color:inherit;letter-spacin
 .pd-chips li::before{content:"\2713";flex:none;color:var(--gold-d);font-weight:600}
 /* a study named in the copy: "(see the study)", "(see studies 1, 2)", each to its PubMed record */
 .pd-cite{color:var(--link);text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.pd-nw{white-space:nowrap}   /* a number and its unit (pd_rich()): "2.5 mg" never breaks after the 2.5 */
 /* the key ingredients: a sand band, two to four white cards, a row of stats */
 .pd-key:not(#_){background:var(--bone)}
 .pd-key-head{max-width:760px;margin:0 0 24px}
@@ -1608,10 +1609,10 @@ footer .fg-tog{all:unset;display:inline;font:inherit;color:inherit;letter-spacin
 .pd-does-item h3:not(#_){margin:0 0 12px;font-weight:400;font-size:clamp(1.4rem,2.6vw,2rem);line-height:1.15;letter-spacing:-.02em}
 .pd-does-story{margin:0 0 16px;font-size:1rem;line-height:1.65;color:var(--muted)}
 .pd-does-with{margin:0;font-size:.92rem;line-height:1.5;color:var(--ink)}
-.pd-does-with span{display:block;margin-bottom:4px;font-family:var(--mono);font-weight:500;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d)}
+.pd-does-with>span:first-child{display:block;margin-bottom:4px;font-family:var(--mono);font-weight:500;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d)}
 .pd-does-big{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .pd-does-big li{padding:18px 20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--canvas)}
-.pd-big-n{margin:0 0 6px;font-size:clamp(1.9rem,6vw,3rem);font-weight:400;line-height:1.08;letter-spacing:-.02em;color:var(--gold-d);overflow-wrap:break-word}
+.pd-big-n{margin:0 0 6px;font-size:clamp(1.9rem,6vw,3rem);font-weight:400;line-height:1.08;letter-spacing:-.02em;color:var(--gold-d);overflow-wrap:break-word;text-wrap:balance}
 .pd-big-t{margin:0;font-size:.92rem;line-height:1.55;color:var(--muted)}
 .pd-does-more{margin-top:12px}
 .pd-does-more summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer;list-style:none;border-bottom:1px solid var(--line);font-weight:500;font-size:.95rem;color:var(--ink)}

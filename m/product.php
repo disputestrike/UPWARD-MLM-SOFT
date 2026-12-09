@@ -320,6 +320,8 @@ if ($__sum) {
       if ($__re): ?><p class="pd-reassure"><?= esc(implode(' · ', $__re)) ?><?php if (!$__guarCard && $__mbl !== ''): ?> <a href="/m/legal.php?doc=returns">Details</a><?php endif; ?></p><?php endif; ?>
       <?php if ($__facts): ?><p class="pd-seelabel"><a href="#facts" data-open-label>Full Supplement Facts and every ingredient <span aria-hidden="true">&rsaquo;</span></a><?php if ($__labs): ?> &middot; <a href="/m/quality.php">Lab report<?= count($__labs) > 1 ? 's' : '' ?></a><?php endif; ?></p><?php endif; ?>
       <?php if (!empty($__copy['supports'])): ?><div class="pd-benefits"><?php if ($__pitchBelow): ?><p class="pd-pitch"><?= esc($__pitch) ?><sup>&dagger;</sup></p><?php endif; ?><h2>Benefits</h2><ul><?php foreach (array_slice($__copy['supports'], 0, 5) as $__b): ?><li><?= esc($__b) ?><sup>&dagger;</sup></li><?php endforeach; ?></ul><?php $__nStudies = ($__sku !== '' && function_exists('product_research')) ? count(product_research($__sku, 6)) : 0;
+        /* the number the bottle's own copy states, where it states one (OnFire's key band: 19 studies, 11 of them as cards) */
+        if ($__nStudies > 0 && function_exists('pd_studies_stated')) $__nStudies = max($__nStudies, pd_studies_stated($__sku));
         /* Seed puts "View Clinical Trials" right under its benefits: the studies further down, one tap away */
         if ($__nStudies > 0): ?><p class="pd-seelabel pd-trials"><a href="#research">See the <?= $__nStudies ?> published stud<?= $__nStudies === 1 ? 'y' : 'ies' ?> behind it <span aria-hidden="true">&rsaquo;</span></a></p><?php endif; ?></div><?php endif; ?>
       <?php $__shareUrl = share_url('/m/product.php?id='.(int)$p['product_id'], share_member_id());

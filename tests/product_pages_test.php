@@ -24,15 +24,21 @@ function pp(string $name, bool $ok, string $detail = ''): void { global $fails; 
 function pp_read(string $root, string $path): string { $v = @file_get_contents($root.'/'.$path); return $v === false ? '' : str_replace("\r\n", "\n", $v); }
 /* The sentences of a study line that no PubMed marker cites. A marker inside a sentence ("... cycling (PMID 25685110).")
    cites that sentence; a marker standing on its own after a full stop ("... They felt just as full. (PMID 12037659)†")
-   cites every sentence before it, back to the previous marker. Only a cited sentence may carry a study's own amount. */
-function pp_uncited(string $text): array {
+   cites the two sentences before it at most (the approved copy's study lines run two), back to the previous marker. A
+   sentence about the bottle itself (its name, "each capsule", "per serving", "two capsules", "this bottle") is never a
+   study sentence, marker or not: it is held to the label. Only a cited sentence may carry a study's own amount
+   (re-check, 2026-12-09: "OnFire gives 77 mg of CLA." ahead of a trailing marker passed). */
+function pp_uncited(string $text, string $bottle = ''): array {
     $pieces = preg_split('/(?<=[.!?])†?\s+/u', $text) ?: [$text];
-    $out = []; $covered = false;
+    $aboutBottle = '/\b(?:each|per|every|one|two) (?:capsule|serving)s?\b|\b(?:this|the) bottle\b|\bthis formula\b'.($bottle !== '' ? '|\b'.preg_quote($bottle, '/').'\b' : '').'/iu';
+    $out = []; $covers = 0;
     for ($i = count($pieces) - 1; $i >= 0; $i--) {
         $x = $pieces[$i];
-        if (preg_match('/^\(PMIDs? \d[\d,;\s]*\)[†.]*$/u', trim($x))) { $covered = true; continue; }
-        if (preg_match('/\(PMIDs? \d/', $x)) { $covered = false; continue; }
-        if (!$covered) array_unshift($out, $x);
+        if (preg_match('/^\(PMIDs? \d[\d,;\s]*\)[†.]*$/u', trim($x))) { $covers = 2; continue; }
+        $inline = preg_match('/\(PMIDs? \d/', $x) === 1;
+        $cited = $inline || $covers > 0;
+        $covers = $inline ? 0 : max(0, $covers - 1);
+        if (!$cited || preg_match($aboutBottle, $x)) array_unshift($out, $x);
     }
     return $out;
 }
@@ -48,10 +54,23 @@ pp('pd_rich: several PMIDs become "(see study 1, study 2)", each its own link wi
     pd_rich('Recovery trials (PMID 11788381, 34684429)') === 'Recovery trials (see '.$cite(11788381, 'study 1').', '.$cite(34684429, 'study 2').')');
 pp('pd_rich: any other reference stays plain text, and a marker that is not a PubMed id is left as written',
     pd_rich('(EU Register, Regulation (EU) 432/2012)†') === '(EU Register, Regulation (EU) 432/2012)<sup>&dagger;</sup>' && pd_rich('(PMID pending)') === '(PMID pending)');
+pp('pd_rich: a number and its unit stay on one line (a span, so the text keeps its plain space); a word, a PubMed id or a bare number is left alone',
+    pd_rich('CoQ10 2.5 mg, inositol 250 mg.') === 'CoQ10 <span class="pd-nw">2.5 mg</span>, inositol <span class="pd-nw">250 mg</span>.'
+    && pd_rich('Chromium, 1,000 mcg; 286% DV; 1.46 cm; 3.2 g a day') === 'Chromium, <span class="pd-nw">1,000 mcg</span>; <span class="pd-nw">286% DV</span>; <span class="pd-nw">1.46 cm</span>; <span class="pd-nw">3.2 g</span> a day'
+    && pd_rich('29 ingredients in 2 capsules, B6 at 4 pm (PMID 18272335)') === '29 ingredients in 2 capsules, B6 at 4 pm ('.$cite(18272335, 'see the study').')'
+    && strip_tags(pd_rich('Gymnema, 25% leaf extract (12.5 mg)')) === 'Gymnema, 25% leaf extract (12.5 mg)');
 
-pp('a study line: a marker inside a sentence cites that sentence; one standing after the full stop cites the sentences before it, back to the last marker',
+pp('a study line: a marker inside a sentence cites that sentence; one standing after the full stop cites the two sentences before it, back to the last marker',
     pp_uncited('Story 500 mg. Study 3 g (PMID 1234). Plain 40 mg.') === ['Story 500 mg.', 'Plain 40 mg.'] && pp_uncited('Ate 30% less. Felt full. (PMID 12037659)†') === []
-    && pp_uncited('Story 500 mg. Study (PMID 1234). Ate 30% less. (PMID 5678)') === ['Story 500 mg.'] && pp_uncited('No study at 500 mg.') === ['No study at 500 mg.']);
+    && pp_uncited('Story 500 mg. Study (PMID 1234). Ate 30% less. (PMID 5678)') === ['Story 500 mg.'] && pp_uncited('No study at 500 mg.') === ['No study at 500 mg.']
+    && pp_uncited('Story 500 mg. Ate 30% less. Felt full. (PMID 12037659)') === ['Story 500 mg.']);
+pp('a study line: a sentence about the bottle is held to the label even ahead of a marker ("OnFire gives 77 mg of CLA.", "Each capsule has 88 mg")',
+    pp_uncited('OnFire gives 77 mg of CLA. CLA, 1 year: 1.8% more lean mass than placebo. (PMID 15159244)', 'OnFire') === ['OnFire gives 77 mg of CLA.']
+    && pp_uncited('Each capsule has 88 mg of CLA, with no study. CLA, 18 double-blind trials: 0.09 kg more fat lost each week. (PMID 17490954)', 'OnFire') === ['Each capsule has 88 mg of CLA, with no study.']
+    && pp_uncited('OnFire gives 77 mg of CLA (PMID 15159244).', 'OnFire') === ['OnFire gives 77 mg of CLA (PMID 15159244).']
+    && pp_uncited('Two capsules hold 90 mg. CoQ10 at 300 mg a day: less tired. (PMID 18272335)') === ['Two capsules hold 90 mg.']
+    && pp_uncited('People taking 3 g of spirulina (also in OnFire) felt less tired (PMID 26888417).', 'OnFire') !== []
+    && pp_uncited('CoQ10 at 300 mg a day: less tired. They kept their speed. (PMID 18272335)', 'OnFire') === []);
 
 /* grouped studies: product_research_rows() reads a flat list or a map of group => keys, adds 'group', caps at eighteen */
 $studies = require $root.'/database/seed/ingredient_studies.php';
@@ -77,11 +96,30 @@ pp('grouped cards are h4 under their group\'s h3, in a grid marked for two colum
     substr_count($html, '<article class="pd-study') === substr_count($html, '<h4>') && !preg_match('/<article class="pd-study[^"]*"><h3>/', $html) && str_contains($html, '<div class="pd-research-grid is-grouped" id="researchGrid">'));
 $flatHtml = research_html('UPW-PRIMEMAX-60', 'PrimeMax');
 pp('a bottle\'s own flat list prints as before, with no group heading, its cards h3', !str_contains($flatHtml, 'pd-research-group') && !str_contains($flatHtml, '<h4>') && str_contains($flatHtml, '<div class="pd-research-grid" id="researchGrid">'));
+/* one study count on a page (re-check, 2026-12-09): OnFire's buy-box link said 11 (its cards), two screens above its key
+   band's "19 published human studies" (the studies its page links). The link gives the number the copy states; where that
+   is more than the cards, the fold opens "N more", never "all" */
+$ofCards = count(product_research('UPW-ONFIRE-60', 6)); $ofHtml = research_html('UPW-ONFIRE-60', 'OnFire');
+$ciCards = count(product_research('UPW-CELLIFEIQ-60', 6)); $ciHtml = research_html('UPW-CELLIFEIQ-60', 'CellifeIQ');
+pp('the stated study count: the number a bottle\'s own key band gives, 0 where it gives none (a bottle not converted, a pack, an unknown SKU)',
+    pd_studies_stated('UPW-ONFIRE-60') === 19 && pd_studies_stated('UPW-CELLIFEIQ-60') === 18 && pd_studies_stated('UPW-PRIMEMAX-60') === 0 && pd_studies_stated('UPW-NOT-A-BOTTLE') === 0,
+    pd_studies_stated('UPW-ONFIRE-60').' / '.pd_studies_stated('UPW-CELLIFEIQ-60'));
+pp('OnFire: 11 cards under 19 stated studies, so its fold says "See 9 more studies"; CellifeIQ\'s 18 cards are its 18, so its fold still says "See all 18 studies"',
+    $ofCards === 11 && str_contains($ofHtml, '>See 9 more studies</button>') && !str_contains($ofHtml, 'See all ') && $ciCards === 18 && str_contains($ciHtml, '>See all 18 studies</button>'), $ofCards.' / '.$ciCards);
+pp('the buy box\'s link to the studies takes the stated number when it is more than the cards, and only where there are cards',
+    str_contains(pp_read($root, 'm/product.php'), "if (\$__nStudies > 0 && function_exists('pd_studies_stated')) \$__nStudies = max(\$__nStudies, pd_studies_stated(\$__sku));"));
+/* related bottles never pair two labels that warn against each other (re-check, 2026-12-09): OnFire's caution says to avoid
+   "other dietary supplements which contain high levels of elemental chromium", and GlucoseMax carries 200 mcg of it */
+pp('related bottles: OnFire and GlucoseMax clash on their printed labels (chromium), both ways; OnFire and PressBalance or CellifeIQ do not',
+    label_caution_clash('UPW-ONFIRE-60', 'UPW-GLUCOSEMAX-60') && label_caution_clash('UPW-GLUCOSEMAX-60', 'UPW-ONFIRE-60') && label_caution_clash('UPW-ONFIRE-60', 'UPW-THRIVE-60')
+    && !label_caution_clash('UPW-ONFIRE-60', 'UPW-PRESSBALANCE-60') && !label_caution_clash('UPW-ONFIRE-60', 'UPW-CELLIFEIQ-60') && !label_caution_clash('UPW-GLUCOSEMAX-60', 'UPW-THRIVE-60') && !label_caution_clash('UPW-NOT-A-BOTTLE', 'UPW-GLUCOSEMAX-60'));
+pp('related bottles: related_products() (the page\'s "Bottles that go with this one" and the quiz\'s pairing) leaves out a clashing bottle before it scores',
+    (bool)preg_match('/function related_products\(.*?if \(\$s !== \'\' && \$s !== \$sku && !label_caution_clash\(\$sku, \$s\)\) \$live\[\$s\] = \$p;/s', pp_read($root, 'm/inc/facts.php')));
 
 /* chips */
 $chips = pd_chips_html(['Caffeine-free', 'Third-party lab tested', 'Niacin-bound chromium, 286% DV', '29 ingredients in 2 capsules', 'A fifth chip'], 'UPW-LABFIXTURE-NO');
 pp('chips: a row of up to four, escaped, with no dagger; one that says tested waits for the bottle\'s published lab report',
-    $chips === '<ul class="pd-chips"><li>Caffeine-free</li><li>Niacin-bound chromium, 286% DV</li><li>29 ingredients in 2 capsules</li><li>A fifth chip</li></ul>', $chips);
+    $chips === '<ul class="pd-chips"><li>Caffeine-free</li><li>Niacin-bound chromium, <span class="pd-nw">286% DV</span></li><li>29 ingredients in 2 capsules</li><li>A fifth chip</li></ul>', $chips);
 $chipsLab = pd_chips_html(['Caffeine-free', 'Third-party lab tested'], 'UPW-LABFIXTURE-YES');
 pp('chips: with the bottle\'s report published, the tested chip shows', str_contains($chipsLab, '<li>Third-party lab tested</li>') && pd_chips_html(['Third-party lab tested'], '') === '' && pd_chips_html([], 'UPW-LABFIXTURE-YES') === '');
 
@@ -119,7 +157,8 @@ pp('what it does: an eyebrow and an h2 with the (escaped) name, one article per 
     && str_contains($does, '<span class="pd-does-n" aria-hidden="true">01</span><span>Weight loss, with your plan</span>') && str_contains($does, '<h3 id="does-03-h">Steady energy.<sup>&dagger;</sup></h3>') && !str_contains($does, 'does-04-h'));
 pp('what it does: the story, "Ingredients behind it", big numbers and "More proof" as a fold after them',
     str_contains($does, '<p class="pd-does-with"><span>Ingredients behind it</span> garcinia (50% HCA), MCT oil.</p>') && str_contains($does, '<p class="pd-big-n">Up to 8.7% less body fat.</p><p class="pd-big-t">In a 1-year trial. ('.$cite(15159244, 'see the study').')</p>')
-    && strpos($does, '<details class="pd-does-more"><summary>More proof</summary><ul><li>CLA, 18 trials.') > strpos($does, '1.67 kg lighter.') && substr_count($does, '<details class="pd-does-more">') === 1);
+    && strpos($does, '<p class="pd-big-n"><span class="pd-nw">1.67 kg</span> lighter.</p>') !== false
+    && strpos($does, '<details class="pd-does-more"><summary>More proof</summary><ul><li>CLA, 18 trials.') > strpos($does, '<span class="pd-nw">1.67 kg</span> lighter.') && substr_count($does, '<details class="pd-does-more">') === 1);
 $chain = (string)substr($does, (int)strpos($does, 'id="does-02-h"'), (int)strpos($does, 'id="does-03-h"') - (int)strpos($does, 'id="does-02-h"'));
 pp('what it does: the approved order inside a section with steps: the story, the steps under their lead-in, the figure and the trademark line, then the big numbers',
     $chain !== '' && strpos($chain, 'pd-does-story') < strpos($chain, '<div class="pd-does-steps"><p class="pd-does-steps-h">All four links:</p><ol')
@@ -264,7 +303,7 @@ foreach ($converted as $sku) {
        a marker standing on its own after the full stop, "... They felt just as full. (PMID 12037659)", cites the sentences before it back to the last marker) */
     $label = strtolower(implode(' | ', array_map(static fn($r) => ($r['n'] ?? '').' '.($r['a'] ?? '').' '.($r['note'] ?? '').' '.($r['dv'] ?? ''), (array)($f['rows'] ?? []))));
     $amountLines = array_merge($fields['pd_points'], $fields['chips'], array_map(static fn($c) => (string)($c['t'] ?? ''), $cards));
-    foreach ($cards as $c) foreach (pd_strings($c['lines'] ?? []) as $l) foreach (pp_uncited($l) as $sentence) $amountLines[] = $sentence;
+    foreach ($cards as $c) foreach (pd_strings($c['lines'] ?? []) as $l) foreach (pp_uncited($l, $name) as $sentence) $amountLines[] = $sentence;
     $amounts = implode("\n", $amountLines);
     preg_match_all('/(\d[\d,]*(?:\.\d+)?)\s?(mg|mcg|iu|fu|cfu)\b/i', $amounts, $m);
     $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($label, strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;
@@ -278,8 +317,8 @@ foreach ($converted as $sku) {
     $doesLines = [];
     foreach ($does as $d) {
         if (!is_array($d)) continue;
-        foreach ((array)($d['big'] ?? []) as $x) if (is_array($x)) { $doesLines[] = (string)($x['n'] ?? ''); foreach (pp_uncited((string)($x['t'] ?? '')) as $sentence) $doesLines[] = $sentence; }
-        foreach (pd_strings($d['more'] ?? []) as $t) foreach (pp_uncited($t) as $sentence) $doesLines[] = $sentence;
+        foreach ((array)($d['big'] ?? []) as $x) if (is_array($x)) { $doesLines[] = (string)($x['n'] ?? ''); foreach (pp_uncited((string)($x['t'] ?? ''), $name) as $sentence) $doesLines[] = $sentence; }
+        foreach (pd_strings($d['more'] ?? []) as $t) foreach (pp_uncited($t, $name) as $sentence) $doesLines[] = $sentence;
         $rest = $d; unset($rest['big'], $rest['more'], $rest['diagram']);
         $doesLines = array_merge($doesLines, $strings($rest));
     }

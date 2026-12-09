@@ -331,9 +331,23 @@ function claims_html(array $f): string {
 
 /* Products that share a headline ingredient with this one (CoQ10 ties PressBalance to CardioFlow, zinc ties
    PrimeMax to CellifeIQ); when nothing is shared, the next bottles in the line. Live rows only. */
+/* Two bottles whose printed labels say not to take them together: one label's caution warns against other supplements
+   "which contain high levels of" an ingredient, and the other label carries it. OnFire's caution names elemental
+   chromium, and GlucoseMax carries 200 mcg of it (OnFire's re-check, 2026-12-09: GlucoseMax led OnFire's "Bottles that
+   go with this one", with Add to bag, and each was the other's quiz pairing). Any amount counts. */
+function label_caution_clash(string $a, string $b): bool {
+    foreach ([[$a, $b], [$b, $a]] as [$warns, $carries]) {
+        if (!preg_match_all('/\bhigh (?:levels|amounts|doses) of (?:elemental )?([a-z]+)/i', (string)(supplement_facts($warns)['caution'] ?? ''), $m)) continue;
+        foreach ((array)(supplement_facts($carries)['rows'] ?? []) as $r)
+            foreach ($m[1] as $ing) if (is_array($r) && preg_match('/\b'.preg_quote($ing, '/').'\b/i', (string)($r['n'] ?? ''))) return true;
+    }
+    return false;
+}
+
 function related_products(string $sku, int $max = 3): array {
     $mine = array_map(static fn($h) => $h['key'], product_highlights($sku, 6));
-    $live = []; foreach (products(" where product_name<>'' and status<>'0' and price>0 ") as $p) { $s = facts_sku($p); if ($s !== '' && $s !== $sku) $live[$s] = $p; }
+    /* never a bottle either printed label warns against taking with this one (label_caution_clash() above) */
+    $live = []; foreach (products(" where product_name<>'' and status<>'0' and price>0 ") as $p) { $s = facts_sku($p); if ($s !== '' && $s !== $sku && !label_caution_clash($sku, $s)) $live[$s] = $p; }
     $scored = [];
     foreach ($live as $s => $p) {
         $theirs = array_map(static fn($h) => $h['key'], product_highlights($s, 6));
@@ -374,6 +388,9 @@ function product_outcome(string $sku): array {
    markup, so new copy is never echoed unescaped. */
 function pd_rich(string $text): string {
     $h = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+    /* a number and its unit stay on one line ("CoQ10 2.5 mg", "286% DV"): a phone broke "2.5" from "mg". A span, so the
+       text itself keeps its plain space (OnFire's re-check, 2026-12-09) */
+    $h = (string)preg_replace('/(?<![\w.,])(\d[\d,]*(?:\.\d+)?%?) (mg|mcg|g|kg|cm|ml|IU|FU|CFU|DV)\b/u', '<span class="pd-nw">$1 $2</span>', $h);
     $h = (string)preg_replace('/\*\*(?=\S)(.+?)(?<=\S)\*\*/u', '<b>$1</b>', $h);
     $h = str_replace("\u{2020}", '<sup>&dagger;</sup>', $h);
     return (string)preg_replace_callback('/\(PMIDs? (\d{4,9}(?:\s*(?:,|;|and)\s*\d{4,9})*)\)/u', static function (array $m): string {
@@ -455,6 +472,17 @@ function product_research_window(string $sku): string {
     return $best;
 }
 
+/* The number of published studies a bottle's own copy says are behind it (its key band: "19 published human studies
+   behind its ingredients"), 0 when it says none. The buy box's link to the studies gives that number, and where it is more
+   than the bottle's study cards (the others are linked line by line in its copy) the cards' fold says "See N more studies"
+   rather than "See all": OnFire's link said 11, two screens above the key band's 19 (re-check, 2026-12-09). */
+function pd_studies_stated(string $sku): int {
+    $key = function_exists('product_outcome') ? product_outcome($sku)['key'] : [];
+    $text = '';
+    if (is_array($key)) array_walk_recursive($key, static function ($v) use (&$text): void { if (is_string($v)) $text .= "\n".$v; });
+    return preg_match_all('/\b(\d+) published (?:human )?studies\b/i', $text, $m) ? max(array_map('intval', $m[1])) : 0;
+}
+
 /* $rows: the rows to print (product_research_rows()), for a test; null reads the bottle's own. */
 function research_html(string $sku, string $productName, ?array $rows = null): string {
     $rows = $rows ?? product_research($sku, 6);
@@ -491,7 +519,13 @@ function research_html(string $sku, string $productName, ?array $rows = null): s
             . '</dl><p class="pd-study-ref">'.(journal_shown((string)$s['journal']) !== '' ? $e($s['journal']).', ' : '').(int)$s['year'].'. <a href="https://pubmed.ncbi.nlm.nih.gov/'.(int)$s['pmid'].'/" rel="noopener nofollow" target="_blank">Read the study on PubMed</a></p></article>';
     }
     $h .= '</div>';
-    if (count($rows) > 2) $h .= '<button type="button" class="btn btn-out pd-research-all" aria-expanded="false" aria-controls="researchGrid">See all '.count($rows).' studies</button>';
+    if (count($rows) > 2) {
+        /* a bottle whose copy states more studies than its cards links the rest in its copy: the fold shows how many more
+           cards it opens, never "all" (pd_studies_stated() above) */
+        $more = count($rows) - 2;
+        $label = pd_studies_stated($sku) > count(product_research($sku, 6)) ? 'See '.$more.' more stud'.($more === 1 ? 'y' : 'ies') : 'See all '.count($rows).' studies';
+        $h .= '<button type="button" class="btn btn-out pd-research-all" aria-expanded="false" aria-controls="researchGrid">'.$label.'</button>';
+    }
     /* the page shows the lead studies; the Science page carries every one, so the counts never read as a contradiction */
     if (is_file(__DIR__.'/../standard.php')) {
         $slug = strtolower((string)preg_replace('/[^a-z0-9]/i', '', (string)(supplement_facts($sku)['name'] ?? $productName)));   /* the Science page's anchor, from the label name */

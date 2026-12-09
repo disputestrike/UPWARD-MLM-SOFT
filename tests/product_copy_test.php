@@ -199,14 +199,19 @@ foreach ($skus as $sku) {
         $doesStrings = $flat($p['does']);
         $storyText = implode(' ', $doesStrings);
         /* a marker inside a sentence cites that sentence; one standing on its own after the full stop ("... They felt
-           just as full. (PMID 12037659)") cites every sentence before it, back to the previous marker */
-        $uncited = static function (string $t): string {
-            $pieces = preg_split('/(?<=[.!?])†?\s+/u', $t) ?: [$t]; $keep = []; $covered = false;
+           just as full. (PMID 12037659)") cites the two sentences before it at most, back to the previous marker; a
+           sentence about the bottle itself (its name, "each capsule", "per serving", "this bottle") is never a study
+           sentence and is held to the label (re-check, 2026-12-09: "OnFire gives 77 mg of CLA." ahead of a marker passed) */
+        $aboutBottle = '/\b(?:each|per|every|one|two) (?:capsule|serving)s?\b|\b(?:this|the) bottle\b|\bthis formula\b|\b'.preg_quote($name, '/').'\b/iu';
+        $uncited = static function (string $t) use ($aboutBottle): string {
+            $pieces = preg_split('/(?<=[.!?])†?\s+/u', $t) ?: [$t]; $keep = []; $covers = 0;
             for ($i = count($pieces) - 1; $i >= 0; $i--) {
                 $x = $pieces[$i];
-                if (preg_match('/^\(PMIDs? \d[\d,;\s]*\)[†.]*$/u', trim($x))) { $covered = true; continue; }
-                if (preg_match('/\(PMIDs? \d/', $x)) { $covered = false; continue; }
-                if (!$covered) array_unshift($keep, $x);
+                if (preg_match('/^\(PMIDs? \d[\d,;\s]*\)[†.]*$/u', trim($x))) { $covers = 2; continue; }
+                $inline = preg_match('/\(PMIDs? \d/', $x) === 1;
+                $cited = $inline || $covers > 0;
+                $covers = $inline ? 0 : max(0, $covers - 1);
+                if (!$cited || preg_match($aboutBottle, $x)) array_unshift($keep, $x);
             }
             return implode(' ', $keep);
         };

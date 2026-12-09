@@ -111,7 +111,8 @@ function pd_who_html($who): string {
    is not listed draws nothing. */
 function pd_diagrams(): array {
     return [
-        'relay' => ['relay_figure.php', 'relay_figure_html'],   /* Fig. 1, the antioxidant relay */
+        'relay' => ['relay_figure.php', 'relay_figure_html'],       /* Fig. 1, the antioxidant relay */
+        'renewal' => ['renewal_figure.php', 'renewal_figure_html'], /* Fig. 2, renewal from your own stem cells */
     ];
 }
 function pd_diagram_html(string $name): string {
@@ -123,8 +124,9 @@ function pd_diagram_html(string $name): string {
 }
 
 /* What <Name> does for you: one article per outcome, numbered 01 to 05. Each: a short label, the headline, the story,
-   "Ingredients behind it", the big numbers, and "More proof" (a fold on a phone, open on a computer); one section may add
-   numbered steps (parts), a figure (diagram) and a trademark line (tm). */
+   "Ingredients behind it", the big numbers, and "More proof" (a fold on a phone, open on a computer); a section may add
+   numbered steps (parts) and a figure (diagram), and one a trademark line (tm): CellifeIQ draws Fig. 2 under its stem
+   cell section and Fig. 1 under its antioxidant chain. */
 function pd_does_html($does, string $productName): string {
     $items = [];
     foreach (is_array($does) ? $does : [] as $d) if (is_array($d) && trim((string)($d['h'] ?? '')) !== '') $items[] = $d;

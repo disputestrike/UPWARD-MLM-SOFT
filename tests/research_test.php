@@ -28,6 +28,10 @@ $check('every study names its PubMed record, journal, year, design, people, amou
 $check('every study belongs to an ingredient in the guide', !$unknown, implode(', ', $unknown));
 $check('no study record is worded as a result or a disease claim', !$worded, implode(', ', $worded));
 $check('what a study found names no disease', !$claims, implode(', ', $claims));
+/* skin wording (owner, 2026-12-08): the site sells radiant, even-looking skin and never skin color, so no study shown
+   anywhere names melanin, skin tone, or lightening, whitening or brightening (the 2012 melanin study came off) */
+$skinColor = array_keys(array_filter($studies, static fn($s) => study_shown($s) && preg_match('/melanin|skin tone|pigment|lighten|whiten|brighten|bleach/i', implode(' ', array_map('strval', array_intersect_key($s, array_flip(['name', 'design', 'participants', 'dose', 'duration', 'measured', 'found'])))))));
+$check('no study shown names melanin, skin tone or skin color: radiant and even-looking skin only', !$skinColor && !isset($studies['glutathione-20524875']), implode(', ', $skinColor));
 $nofound = array_keys(array_filter($studies, static fn($s) => empty($s['null']) && trim((string)($s['found'] ?? '')) === ''));
 $check('every study shown says what it found', !$nofound, implode(', ', $nofound));
 

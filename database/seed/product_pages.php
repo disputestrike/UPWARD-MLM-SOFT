@@ -44,8 +44,9 @@ declare(strict_types=1);
  *             'with' => the "Ingredients behind it" line, 'big' => [['n' => 'the big figure line.', 't' => the
  *             sentence(s) under it], ...] (one or two), 'more' => [string, ...] ("More proof": a fold under the big
  *             numbers on a phone, open from a tablet up), and optionally 'parts' => [[title, text], ...] (numbered
- *             steps), 'diagram' => a figure's name ('relay': m/inc/relay_figure.php; a new one is registered in
- *             pd_diagrams()), 'tm' => the trademark line under the section]
+ *             steps), 'diagram' => a figure's name ('relay': m/inc/relay_figure.php, 'renewal':
+ *             m/inc/renewal_figure.php; a new one is registered in pd_diagrams()), 'tm' => the trademark line under the
+ *             section]. Each figure is drawn once a page, and one section carries the trademark line.
  *   timeline five stages [['when' => 'Day 1' / 'Days 1 to 14' / 'Weeks 3 to 5' ..., 'h' => headline, 'p' => text], ...]
  *            under "What to expect over time", in place of 'expect' (keep 'expect' and 'feel': other code and tests
  *            read them). The page adds the bottle-count and Smartship sentence after stage 1's text and, under the
@@ -66,37 +67,155 @@ declare(strict_types=1);
  */
 
 return [
+    /* The outcome page the owner approved on 2026-12-08 (word for word; study markers added, each number read against its
+       PubMed abstract). Skin leads, and the page sells radiant, even-looking skin, never skin color. */
     'UPW-CELLIFEIQ-60' => [
         'band' => 'One antioxidant chain, supported link by link',
-        'pd_head' => 'Backs your cells\' own antioxidant defenses, link by link',
+        'seo' => 'Glutathione + NAD+ for Skin, Energy & Renewal',
+        'seo_desc' => 'Opitac®, the only FDA GRAS-notified glutathione, plus Emothion®, NMN for NAD+ and a stem cell support blend. For radiant skin, steady energy and renewal.',
+        'eyebrow' => 'Skin · Energy · Cell renewal',
+        'pd_head' => 'Radiant skin, steady energy and cells that keep renewing',
         'pd_points' => [
-            'Glutathione support from two forms, Opitac® and Emothion®, plus NAC so your cells can make their own',
-            'Supports your body\'s own antioxidant enzymes, with TetraSOD® and sulforaphane from broccoli sprouts',
-            'Supports immune health and cellular energy, with vitamin D3 25 mcg (1,000 IU), zinc 10 mg and NMN for NAD+',
+            'Radiant, even-looking skin, with Emothion®, a glutathione with its own 12-week skin trial, plus aloe vera and vitamin C for collagen',
+            'Steady daily energy, with NMN to build NAD+, the molecule every cell uses to turn food into energy',
+            'Cell renewal, with NMN for NAD+ and AFA blue-green algae, the algae studied for stem cell release',
+            'Daily immune support, with vitamin D3 25 mcg (1,000 IU), zinc 10 mg, selenium and yeast beta glucan',
+            'Antioxidant defense at every link, from Opitac® and Emothion® glutathione, TetraSOD® and NAC',
+        ],
+        'chips' => ['Opitac®: the only FDA GRAS-notified glutathione', 'Opitac® glutathione, fermented in Japan', '3 premium branded ingredients', 'Third-party lab tested'],
+        'key' => [
+            'eyebrow' => 'The premium ingredients',
+            'h' => 'The premium forms inside.',
+            'p' => 'Most glutathione is just glutathione. CellifeIQ carries the only one with FDA GRAS-notified status, a second form with its own skin trial, a patented marine SOD and NMN.',
+            'cards' => [
+                ['t' => 'Opitac® reduced L-glutathione', 'lines' => [
+                    'The only glutathione with FDA GRAS-notified status (GRN 293).',
+                    'Fermented in Japan from non-GMO torula yeast at the KOHJIN plant in Saiki, Oita, then crystallized.',
+                    'From KOHJIN Life Sciences, part of Mitsubishi Corporation Life Sciences, with more than 50 years of making and studying glutathione.',
+                    'In a double-blind study funded by its maker, men taking glutathione for two weeks felt less fatigue and more vigor after an hour of cycling (PMID 25685110).†',
+                ]],
+                ['t' => 'Emothion® S-acetyl glutathione', 'lines' => [
+                    'Glutathione with a shield. An acetyl group guards it through digestion, and your cells release active glutathione inside.',
+                    'A patented crystalline form (US 9,834,579), from Gnosis by Lesaffre.',
+                    'Its own skin trial: in 12 weeks, 56% of women taking Emothion® rated their skin\'s evenness "much improved", against 7% on placebo (PMID 43047195).†',
+                    'In 2026 Europe\'s food safety authority (EFSA) issued a positive safety opinion on it.',
+                ]],
+                ['t' => 'TetraSOD® marine microalga', 'lines' => [
+                    'An SOD-rich marine microalga (Tetraselmis chuii) from Fitoplancton Marino in Cádiz, Spain.',
+                    'A patented growing process guarantees more than 30,000 units of SOD in every gram. SOD is the enzyme that catches superoxide, the first free radical your cells meet.',
+                    'Authorized as a food in the European Union.',
+                    'In a 14-day double-blind trial, the maker\'s microalga raised peak oxygen uptake and switched on NRF2, the body\'s own antioxidant switch, 1.62-fold in muscle (PMID 40298824).†',
+                ]],
+                ['t' => 'NMN', 'lines' => [
+                    'The direct building block of NAD+, the molecule every cell uses to turn food into energy.',
+                    'In a 60-day double-blind trial of 80 adults, NMN raised blood NAD and people walked farther in 6 minutes (PMID 36482258).†',
+                    'In a 12-week double-blind trial of 60 older adults, people taking NMN walked faster than the placebo group and slept better (PMID 38789831).†',
+                ]],
+            ],
+            'stats' => ['**the only** FDA GRAS-notified glutathione', '2 forms of glutathione', '3 branded ingredients', '31 ingredients', '18 published studies'],
+        ],
+        'does' => [
+            ['label' => 'Skin', 'h' => 'Skin that looks rested, even and radiant.†',
+             'p' => 'Skin is where daily stress shows first: a duller look, less bounce, finer lines by the eyes. Glutathione is one of your skin\'s own antioxidants, and CellifeIQ carries both forms tested for skin. Around them sit aloe vera, pomegranate, grape seed, resveratrol and turmeric, each studied for how skin looks and feels. Vitamin C contributes to normal collagen formation for the normal function of skin, and zinc to the maintenance of normal skin.†',
+             'with' => 'Emothion® S-acetyl glutathione, Opitac® reduced glutathione, aloe vera extract, pomegranate, grape seed, resveratrol, turmeric and curcumin, vitamin C 20 mg, zinc 10 mg.',
+             'big' => [['n' => '56% vs 7%.', 't' => 'In a 12-week double-blind trial of 90 women, 56% of those taking Emothion® rated their skin\'s evenness "much improved", against 7% on placebo. Women taking reduced glutathione, the form Opitac® supplies, beat placebo too, at 33% (PMID 43047195).']],
+             'more' => [
+                 'Aloe vera: skin moisture, elasticity and the collagen score all beat placebo in 12 weeks, in 64 women (PMID 28088806).',
+                 'Resveratrol, grape and pomegranate together: moisture and elasticity up, wrinkle depth down, against placebo, in 60 days (PMID 23071399).',
+                 'Pomegranate: crow\'s feet and forehead lines softened and radiance rose, against placebo, in 60 days (PMID 39822556).',
+                 'SOD, grape seed, vitamin C and zinc in one formula: skin luminosity up 25.9% in 8 weeks (PMID 27799805).',
+                 'Broccoli sprout and curcumin switched on NQO1, an antioxidant enzyme, up to 3.6-fold inside human skin (PMID 40559384).',
+             ]],
+            ['label' => 'Energy and NAD+', 'h' => 'Steady energy, made where energy is made: inside your cells.†',
+             'p' => 'Every cell runs on NAD+, the molecule your cells use to turn food into energy, and in human skin NAD+ falls with age. CellifeIQ carries NMN, the direct building block of NAD+. Then it adds Opitac® glutathione, cordyceps, schisandra and TetraSOD®, each studied in people for stamina and strength. Vitamin C contributes to the reduction of tiredness and fatigue.†',
+             'with' => 'NMN, Opitac® glutathione, Cordyceps sinensis, schisandra berry, TetraSOD®, vitamin C 20 mg.',
+             'big' => [
+                 ['n' => '+10.5%.', 't' => 'Adults aged 50 to 75 taking Cordyceps sinensis for 12 weeks raised their metabolic threshold 10.5% (PMID 20804368).'],
+                 ['n' => 'Farther in 6 minutes.', 't' => 'In a 60-day double-blind trial of 80 adults, NMN raised blood NAD and people walked farther in the 6-minute walk test (PMID 36482258).'],
+             ],
+             'more' => [
+                 'Glutathione: men felt less fatigue and more vigor after an hour of cycling, in two weeks (PMID 25685110).',
+                 'NMN: older adults walked faster than the placebo group and slept better, in 12 weeks (PMID 38789831).',
+                 'Schisandra: right-knee strength up 10.2 Nm over placebo in adults over 50, in 12 weeks (PMID 33710261).',
+                 'TetraSOD®\'s microalga: peak oxygen uptake up in 14 days (PMID 40298824).',
+             ]],
+            ['label' => 'Cell renewal and your stem cells', 'h' => 'Your body renews itself every day. CellifeIQ supports it.†',
+             'p' => 'Deep in your bone marrow you keep a supply of adult stem cells, and every day some are released into your blood. Your body draws on stem cells to renew itself, and inside every cell NAD+ powers the upkeep. The 455 mg NAD+ StemGen Blend was built around both. CellifeIQ contains no stem cells. It supports your own.†',
+             'with' => 'The 455 mg NAD+ StemGen Blend: yeast beta glucan, astragalus root, NMN, AFA blue-green algae, aloe polymannose and L-glutamine. Then Cordyceps sinensis, vitamin D3 25 mcg and zinc 10 mg.',
+             'big' => [
+                 ['n' => '+18% in one hour.', 't' => 'In a double-blind trial of 12 healthy adults, an AFA blue-green algae extract raised circulating stem cells 18% within one hour (PMID 17765649).'],
+                 ['n' => '3 hours, not 24.', 't' => 'After hard exercise, people taking Cordyceps sinensis (also in CellifeIQ) had stem cells arriving in muscle by 3 hours instead of 24, a 51% rise at the 3-hour mark, and their muscle stem cells grew four-fold (PMID 38501161).'],
+             ],
+             'more' => [
+                 'In a double-blind trial, AFA extract, curcumin and broccoli sprout sulforaphane, all three in CellifeIQ, raised circulating stem cells after 7 and 38 days (PMID 32521810).',
+                 'Vitamin D3 and zinc each have a role in the process of cell division, and zinc contributes to normal DNA synthesis.†',
+             ],
+             /* all six StemGen ingredients, in the label's order */
+             'parts' => [
+                 ['Yeast beta glucan', 'Supports a healthy immune system. Stressed women taking it for 12 weeks reported more vigor (PMID 23378458).†'],
+                 ['Astragalus root', 'The root studied for healthy telomeres, the protective caps on your chromosomes. An astragalus-based supplement lengthened them in 6 months (PMID 39275278).†'],
+                 ['NMN', 'Builds NAD+, the fuel your cells use for energy and daily upkeep.†'],
+                 ['AFA blue-green algae (Aphanizomenon flos-aquae)', 'The algae studied for stem cell release. In a double-blind trial, an AFA extract raised circulating stem cells 18% within one hour (PMID 17765649).†'],
+                 ['Aloe polymannose', 'Aloe\'s long-chain sugar, for immune support.†'],
+                 ['L-glutamine', 'Fuel for the fast-renewing cells of your gut lining and immune system, which burn glutamine as fast as glucose, or faster.†'],
+             ],
+             'diagram' => 'renewal'],   /* Fig. 2, m/inc/renewal_figure.php */
+            ['label' => 'Immune', 'h' => 'Immune support, every single day.†',
+             'p' => 'Your immune system needs steady raw materials. CellifeIQ gives you three of the most important at printed amounts: vitamin D3 25 mcg (1,000 IU, 125% of the Daily Value), zinc 10 mg (91%) and selenium 13.8 mcg (25%). Each contributes to the normal function of the immune system. Then comes yeast beta glucan, studied in people, alongside aloe polymannose, astragalus and L-glutamine.†',
+             'with' => 'Vitamin D3, zinc, selenium, vitamin C, yeast beta glucan, aloe polymannose, astragalus, L-glutamine.',
+             'big' => [
+                 ['n' => '2x.', 't' => 'In a 6-month double-blind trial of 54 adults, those taking reduced glutathione at 1,000 mg a day more than doubled the activity of their natural killer cells, the immune cells that patrol your blood, against placebo at 3 months (PMID 24791752).'],
+                 ['n' => '19.9 vs 15.8.', 't' => 'Moderately stressed women taking yeast beta glucan for 12 weeks scored higher for vigor than women on placebo (PMID 23378458).'],
+             ]],
+            ['label' => 'Antioxidant defense', 'h' => 'Protection at every link of the chain.†',
+             'p' => 'Your cells clear oxidative stress in a chain. SOD catches superoxide first. Glutathione, working with a selenium enzyme, turns what is left into water. Then NAD+ and vitamins C and E recharge the chain so it keeps turning. CellifeIQ supports every link.†',
+             'with' => 'Opitac® and Emothion® glutathione, TetraSOD®, NAC, selenium 13.8 mcg, NMN, vitamins C and E, alpha lipoic acid, sulforaphane from broccoli sprouts.',
+             'big' => [
+                 ['n' => '+31% in 8 days.', 't' => 'NAC raised glutathione 31% within eight days (PMID 20354834).'],
+                 ['n' => '1.62x.', 't' => 'In 14 days, TetraSOD®\'s microalga switched on NRF2 1.62-fold and SIRT1 1.73-fold in muscle (PMID 40298824).'],
+             ],
+             /* today's four steps, each cut to two sentences */
+             'parts' => [
+                 ['Defend: TetraSOD®', 'Your SOD enzymes meet superoxide first. TetraSOD®, an SOD-rich marine microalga, backs them up.'],
+                 ['Supply: Opitac® + Emothion®', 'Opitac® is reduced L-glutathione, the active form, made in Japan by yeast fermentation. Emothion® is S-acetyl glutathione, with an acetyl group designed to guard it through digestion until your cells release it.'],
+                 ['Build and power: NAC + selenium', 'NAC supplies cysteine, the building block that sets how much glutathione your cells can make. Selenium sits at the core of glutathione peroxidase, the enzyme that puts glutathione to work on peroxides.'],
+                 ['Recharge: NMN, vitamins C + E, lipoic acid', 'NMN feeds NAD+, which cells turn into the NADPH that recharges used glutathione. Vitamin C restores used vitamin E, glutathione restores used vitamin C, and alpha lipoic acid helps regenerate vitamin C and glutathione.'],
+             ],
+             'diagram' => 'relay',   /* Fig. 1, m/inc/relay_figure.php */
+             'tm' => 'Opitac® is a registered trademark of Mitsubishi Corporation Life Sciences Limited. Emothion® is a registered trademark of Gnosis S.p.A. TetraSOD® is a registered trademark of Fitoplancton Marino, S.L.'],
         ],
         'expect' => ['week' => ['Make it automatic.', 'Two capsules once a day, with or without food. Tie them to something you already do each day so the habit sticks.'],
                      'month' => ['Your antioxidant defenses, building', 'In published studies, NAC raised glutathione 31% within eight days, and the SOD-rich microalga behind TetraSOD® raised the genes for the body\'s own antioxidant enzymes within 14 days. Opitac®, Emothion®, TetraSOD®, NAC and NMN work together in the same two capsules each day.']],
-        'feel' => ['When will I feel something?', 'Take two capsules every day and give it a full month. Your antioxidant defenses build over weeks: in published studies, NAC raised glutathione within eight days, the SOD-rich microalga behind TetraSOD® raised the genes for the body\'s own antioxidant enzymes within 14 days, and reduced glutathione raised blood glutathione within a month.'],
-        'story' => [
-            'eyebrow' => 'The CellifeIQ difference',
-            'diagram' => 'relay',   /* m/inc/relay_figure.php draws the chain under the story */
-            'h' => 'Unlike most glutathione supplements, CellifeIQ backs the whole antioxidant chain.',
-            'p' => 'Your cells clear oxidative stress in a chain. SOD enzymes catch superoxide first. Glutathione, working through a selenium enzyme, turns the peroxide left behind into water. Then used glutathione is recharged, and vitamins C and E keep the chain turning. CellifeIQ is a synergistic formula built on three branded ingredients, Opitac®, Emothion® and TetraSOD®, with a partner for every link.',
-            'parts' => [
-                ['Defend: TetraSOD®', 'Your SOD enzymes meet superoxide first. TetraSOD®, an SOD-rich marine microalga, backs them up. In a 14-day randomized trial, the maker\'s SOD-rich microalga raised muscle gene expression of NRF2 and of enzymes that use and recycle glutathione.'],
-                ['Supply: Opitac® + Emothion®', 'Opitac® is reduced L-glutathione, the active form. It is made in Japan by yeast fermentation. Emothion® is S-acetyl glutathione, with an acetyl group designed to guard it through digestion until your cells release it.'],
-                ['Build and power: NAC + selenium', 'NAC supplies cysteine, the building block that sets how much glutathione your cells can make. Selenium sits at the core of glutathione peroxidase, the enzyme that puts glutathione to work on peroxides.'],
-                ['Recharge: NMN, vitamins C + E, lipoic acid', 'NMN feeds NAD+, which cells turn into the NADPH that recharges used glutathione. Vitamin C restores used vitamin E, glutathione restores used vitamin C, and alpha lipoic acid helps regenerate vitamin C and glutathione.'],
-            ],
-            'tm' => 'Opitac® is a registered trademark of Mitsubishi Corporation Life Sciences Limited. Emothion® is a registered trademark of Gnosis S.p.A. TetraSOD® is a registered trademark of Fitoplancton Marino, S.L.',
+        'timeline' => [
+            ['when' => 'Days 1 to 7', 'h' => 'Make it automatic.', 'p' => 'Two capsules once a day, with or without food. Tie them to something you already do each day so the habit sticks.'],
+            ['when' => 'Weeks 1 to 2', 'h' => 'Energy first.†', 'p' => 'NAC raised glutathione 31% within eight days (PMID 20354834). Men taking glutathione for two weeks felt less fatigue and more vigor after an hour of cycling (PMID 25685110). TetraSOD®\'s microalga lifted peak oxygen uptake in 14 days (PMID 40298824).'],
+            ['when' => 'Weeks 2 to 8', 'h' => 'Skin starts to show it.†', 'p' => 'Turmeric raised skin hydration from day 15 (PMID 40971325). Pomegranate softened the look of crow\'s feet and lifted radiance in 60 days (PMID 39822556). SOD, grape seed, vitamin C and zinc lifted skin luminosity 25.9% in 8 weeks (PMID 27799805).'],
+            ['when' => 'Weeks 8 to 12', 'h' => 'Smoother, more even-looking skin.†', 'p' => '56% of women taking Emothion® rated their skin\'s evenness much improved, against 7% on placebo (PMID 43047195). Aloe vera lifted elasticity, moisture and the collagen score (PMID 28088806). Older adults taking NMN walked faster than the placebo group and slept better (PMID 38789831).'],
+            ['when' => 'Month 3 and on', 'h' => 'Renewal, day after day.†', 'p' => 'Adults taking reduced glutathione more than doubled their natural killer cell activity by month 3 (PMID 24791752), and an astragalus-based supplement lengthened telomeres in 6 months (PMID 39275278).'],
+        ],
+        'feel' => ['When will I feel something?', 'Energy comes first. In published studies, NAC raised glutathione within eight days (PMID 20354834), and men taking glutathione felt less fatigue within two weeks (PMID 25685110). Skin takes longer: the skin studies ran 8 to 12 weeks. Give it three months.†'],
+        'faq' => [
+            ['Will CellifeIQ help my skin?', 'Yes. Skin is where daily stress shows first, and CellifeIQ is built for it. It carries Emothion®, an S-acetyl glutathione tested in a 12-week double-blind skin trial: 56% of women taking it rated their skin\'s evenness much improved, against 7% on placebo (PMID 43047195). Around it sit aloe vera, pomegranate, grape seed and resveratrol, each studied for elasticity, moisture and the look of fine lines (PMID 28088806, 39822556, 23071399). Vitamin C contributes to normal collagen formation, and zinc to normal skin. The skin studies ran 8 to 12 weeks, so give it three months.†'],
+            ['What is the NAD+ StemGen Blend?', 'The 455 mg renewal half of CellifeIQ, with six ingredients. Yeast beta glucan and aloe polymannose, for immune support. Astragalus root, studied for healthy telomeres (PMID 39275278). NMN, which your cells turn into NAD+ for energy and daily upkeep. AFA blue-green algae, studied for stem cell release: in a double-blind trial an AFA extract raised circulating stem cells 18% within an hour (PMID 17765649). And L-glutamine, fuel for your gut lining and immune cells. It contains no stem cells. It supports your own.†'],
+            ['What makes Opitac® different?', 'It is the only glutathione with FDA GRAS-notified status. Its maker, then called Kohjin, filed GRAS Notice GRN 293, and on December 22, 2009 FDA answered that it had no questions. No other glutathione has a GRAS notice answered by FDA. Opitac® is fermented in Japan from non-GMO torula yeast by KOHJIN Life Sciences, part of Mitsubishi Corporation Life Sciences.'],
+            ['Why glutathione and NMN together?', 'They work as a team. Glutathione is your cells\' main antioxidant, and each time it neutralizes a free radical it has to be recharged. The recharge runs on NADPH, which your cells make from NAD+, and NMN builds NAD+. So NMN keeps glutathione working, both the glutathione you take and the glutathione you make.†'],
         ],
         'compare' => [
-            ['Forms of glutathione', 'Two: Opitac® reduced and Emothion® S-acetyl', 'Usually one'],
+            ['FDA GRAS-notified glutathione', 'Opitac® (GRN 293), the only one', 'Rarely'],
+            ['Forms of glutathione', 'Two: Opitac® reduced and Emothion® S-acetyl, plus NAC to build your own', 'Usually one'],
+            ['S-acetyl glutathione with its own skin trial', 'Emothion®, a 12-week double-blind trial', 'Rarely included'],
+            ['Stem cell support', 'NAD+ StemGen Blend: AFA, astragalus, aloe polymannose', 'Rarely included'],
+            ['NAD+ precursor', 'NMN', 'Rarely included'],
             ['Antioxidant enzyme support', 'TetraSOD®, an SOD-rich marine microalga', 'Rarely included'],
-            ['Glutathione building block', 'NAC, in the same blend', 'Often not included'],
-            ['NAD+ precursor', 'NMN, in the NAD+ StemGen Blend', 'Rarely included'],
         ],
-        'science' => ['glutathione-25685110', 'glutathione', 'superoxide-dismutase-40298824', 'nac', 'nmn', 'selenium', 'sulforaphane', 'resveratrol'],
+        /* eighteen studies by outcome: the eight the page carried, and the ten the approved page adds */
+        'science' => [
+            'Skin' => ['glutathione-43047195', 'aloe-vera-28088806', 'resveratrol-23071399', 'pomegranate-39822556'],
+            'Energy and NAD+' => ['glutathione-25685110', 'nmn', 'nmn-38789831', 'cordyceps-20804368', 'superoxide-dismutase-40298824'],
+            'Cell renewal and stem cells' => ['blue-green-algae-17765649', 'cordyceps-38501161', 'astragalus-39275278'],
+            'Immune' => ['glutathione', 'beta-glucan-23378458'],
+            'Antioxidant defense' => ['nac', 'selenium', 'sulforaphane', 'resveratrol'],
+        ],
     ],
     'UPW-ONFIRE-60' => [
         'band' => 'Built to work with your diet and exercise plan',

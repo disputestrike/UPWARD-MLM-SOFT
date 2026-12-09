@@ -101,7 +101,7 @@ return [
   'use' => 'Take 2 capsules once daily with or without food, or as directed by your healthcare provider.',
   'caution' => 'Not recommended for children under the age of 18 years. If you are pregnant, nursing or taking a prescription medication, or have a medical condition, consult a physician prior to using this product. Do not use if safety seal is broken or missing. Store in a cool, dry place. Not to exceed 30°C (86°F).',
   'seals' => $SIX_SEALS, 'for' => $FOR,
-  'highlights' => ['glutathione', 'nmn', 'nac', 'sulforaphane', 'resveratrol', 'beta-glucan'],
+  'highlights' => ['glutathione', 'nmn', 'blue-green-algae', 'nac'],
 ],
 
 'UPW-PRIMEMAX-60' => [

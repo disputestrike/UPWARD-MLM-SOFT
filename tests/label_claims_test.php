@@ -133,7 +133,8 @@ lc('the home page shows the repeat-purchase percentage, not a raw customer count
 $card = highlights_html('UPW-CELLIFEIQ-60', 4);
 preg_match_all('~<span class="hl-amt">([^<]*)</span>~', $card, $ownSpans);
 lc('no CellifeIQ highlight card gives an ingredient a blend total as its own amount (no "465 mg" beside glutathione)', $card !== '' && $ownSpans[1] === [], implode(',', $ownSpans[1]));
-lc('the CellifeIQ cards name the blend each ingredient sits in, with the blend\'s printed total', substr_count($card, 'In the 465 mg Tri-Glutathione Antioxidant Blend') === 3 && substr_count($card, 'In the 455 mg NAD+ StemGen Blend') === 1);
+/* the outcome page (approved 2026-12-08): glutathione, NMN, AFA blue-green algae and NAC, two from each blend */
+lc('the CellifeIQ cards name the blend each ingredient sits in, with the blend\'s printed total', substr_count($card, 'In the 465 mg Tri-Glutathione Antioxidant Blend') === 2 && substr_count($card, 'In the 455 mg NAD+ StemGen Blend') === 2);
 lc('highlight_amount(): own line, inside a blend, a blend in its own right, not on the label',
     highlight_amount('UPW-CARDIOFLOW-60', 'nattokinase') === ['2,000 FU', '']
     && highlight_amount('UPW-CELLIFEIQ-60', 'glutathione') === ['', 'In the 465 mg Tri-Glutathione Antioxidant Blend']
@@ -210,7 +211,7 @@ lc('the home and shop cards drop the per-day price, the days of supply and the S
 /* ---- second pass (reviewers, 2026-11-12): the surfaces the first pass left */
 $quizEngine = (string)file_get_contents($root.'/m/inc/quiz_engine.php'); $quizPage = (string)file_get_contents($root.'/m/quiz.php');
 lc('the quiz lists a blend label\'s ingredients in their named blends, and a blend call-out with its own total',
-    product_doses('UPW-CELLIFEIQ-60', 3) === [['Glutathione (Opitac® + Emothion®)', 'in the 465 mg Tri-Glutathione Antioxidant Blend'], ['NMN', 'in the 455 mg NAD+ StemGen Blend'], ['N-Acetyl-L-Cysteine (NAC)', 'in the 465 mg Tri-Glutathione Antioxidant Blend']]
+    product_doses('UPW-CELLIFEIQ-60', 3) === [['Glutathione (Opitac® + Emothion®)', 'in the 465 mg Tri-Glutathione Antioxidant Blend'], ['NMN', 'in the 455 mg NAD+ StemGen Blend'], ['AFA blue-green algae', 'in the 455 mg NAD+ StemGen Blend']]
     && product_doses('UPW-THRIVE-60', 3) === [['Vitamin B12 (methylcobalamin)', '67 mcg'], ['Vitamin D3', '6.7 mcg'], ['42-fruit & vegetable blend', '210 mg']]
     && product_doses('UPW-CARDIOFLOW-60', 1) === [['Nattokinase', '2,000 FU']] && product_doses('UPW-NOT-A-LABEL', 3) === []);
 $doseFaults = [];

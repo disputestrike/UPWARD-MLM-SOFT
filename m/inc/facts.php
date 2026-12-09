@@ -398,10 +398,11 @@ function ingredient_study(string $key): ?array { $s = ingredient_studies_all()[$
 
 /* A study a page may show: on file with its PubMed id, a main result that held for the form (not 'null'), and run in
    people without a diagnosis (not 'patients': citing a patient study on a supplement page reads as a disease claim). */
-/* A journal whose name carries a condition ("Journal of Hypertension", "Diabetes, Obesity and Metabolism") is cited by
-   its year alone; the PubMed link carries the rest. '' when the name should not print. */
+/* A journal whose name carries a condition ("Journal of Hypertension", "Diabetes, Obesity and Metabolism") or a heart
+   procedure ("Cardiovascular Revascularization Medicine", where the AFA stem cell trial ran) is cited by its year alone;
+   the PubMed link carries the rest. '' when the name should not print. */
 function journal_shown(string $journal): string {
-    return preg_match('/hypertens|diabet|obes|cancer|oncolog|tumou?r|heart fail|infect|disease|\bdis\b/i', $journal) ? '' : $journal;
+    return preg_match('/hypertens|diabet|obes|cancer|oncolog|tumou?r|heart fail|infect|disease|\bdis\b|revasc/i', $journal) ? '' : $journal;
 }
 
 function study_shown($study): bool {

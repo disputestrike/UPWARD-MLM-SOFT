@@ -12,7 +12,7 @@ declare(strict_types=1);
  */
 return [
     'products' => [
-        'UPW-CELLIFEIQ-60'    => ['promise' => 'Feel like yourself again.',                'outcome' => 'Antioxidant, immune & cellular support',               'lead' => 'Opitac® and Emothion®, two forms of glutathione, with TetraSOD® and NAC, the building block your cells use to make their own, in a 465 mg antioxidant blend.'],
+        'UPW-CELLIFEIQ-60'    => ['promise' => 'Feel like yourself again.',                'outcome' => 'Antioxidant, immune & cellular support',               'lead' => 'Two blends with two jobs. Opitac® and Emothion® glutathione lead the 465 mg antioxidant blend, for skin and defense. The 455 mg NAD+ StemGen Blend brings together yeast beta glucan, astragalus, NMN and AFA blue-green algae, for energy and renewal.'],
         'UPW-CARDIOFLOW-60'   => ['promise' => 'Keep the blood moving.',                   'outcome' => 'Support healthy circulation & blood flow',             'lead' => '2,000 FU of nattokinase a day, with two kinds of garlic, citrus bergamot and CoQ10 for heart and circulation.'],
         'UPW-PRESSBALANCE-60' => ['promise' => 'Keep your numbers in the healthy range.',  'outcome' => 'Blood pressure support, in the healthy range',          'lead' => 'Aged garlic 400 mg, hibiscus 300 mg and beetroot: the three the research keeps coming back to, with the amounts printed.'],
         'UPW-GLUCOSEMAX-60'   => ['promise' => 'Steady sugar, steadier afternoons.',       'outcome' => 'Steady blood sugar, steadier afternoons',              'lead' => '200 mg of dihydroberberine, the better-absorbed form, with gymnema and benfotiamine. Two capsules a day. That\'s it.'],

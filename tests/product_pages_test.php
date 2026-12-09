@@ -181,8 +181,12 @@ foreach ($converted as $sku) {
         count($does) >= 3 && count($does) <= 5 && !array_filter($does, static fn($d) => !is_array($d) || trim((string)($d['label'] ?? '')) === '' || trim((string)($d['h'] ?? '')) === '' || trim((string)($d['p'] ?? '')) === '' || trim((string)($d['with'] ?? '')) === ''
             || !array_filter((array)($d['big'] ?? []), static fn($x) => is_array($x) && trim((string)($x['n'] ?? '')) !== '')));
     $diagrams = array_filter(array_map(static fn($d) => (string)($d['diagram'] ?? ''), $does), 'strlen');
-    pp("{$name}: any figure it names is registered, and at most one section carries parts, a figure or a trademark line",
-        !array_diff($diagrams, array_keys(pd_diagrams())) && count(array_filter($does, static fn($d) => !empty($d['parts']) || !empty($d['diagram']) || !empty($d['tm']))) <= 1);
+    /* the approved CellifeIQ page (2026-12-08) draws two figures, Fig. 2 under its stem cell section and Fig. 1 under its
+       antioxidant chain, each with its numbered parts: so at most two sections carry parts or a figure, a figure is drawn
+       once, and one section at most carries the trademark line */
+    pp("{$name}: any figure it names is registered and drawn once, at most two sections carry parts or a figure, and at most one a trademark line",
+        !array_diff($diagrams, array_keys(pd_diagrams())) && count(array_unique($diagrams)) === count($diagrams)
+        && count(array_filter($does, static fn($d) => !empty($d['parts']) || !empty($d['diagram']))) <= 2 && count(array_filter($does, static fn($d) => !empty($d['tm']))) <= 1);
     $tl = (array)($b['timeline'] ?? []);
     pp("{$name}: five timeline stages, each with its time, headline and text", count($tl) === 5 && !array_filter($tl, static fn($s) => !is_array($s) || trim((string)($s['when'] ?? '')) === '' || trim((string)($s['h'] ?? '')) === '' || trim((string)($s['p'] ?? '')) === ''));
     $tlText = implode(' ', $strings($tl));
@@ -198,7 +202,11 @@ foreach ($converted as $sku) {
     pp("{$name}: every PubMed id the page cites has its record in ingredient_studies.php", !$unknown, implode(', ', $unknown));
     $onPage = $cited; foreach ($sciKeys as $k) if (!empty($studies[$k]['pmid'])) $onPage[(string)$studies[$k]['pmid']] = true;
     $counts = preg_match_all('/\b(\d+) published (?:human )?studies\b/i', $all, $cm) ? array_unique(array_map('intval', $cm[1])) : [];
-    pp("{$name}: a stated \"N published studies\" is the number of studies the page cites (".count($onPage).')', !array_filter($counts, static fn($n) => $n !== count($onPage)), implode(', ', $counts));
+    /* the stated count is either every study the page links, or the study cards under "The science" (CellifeIQ's approved
+       stat, "18 published studies", counts its eighteen cards; five more studies are linked line by line in its copy) */
+    $cardCount = count(array_unique(array_filter(array_map(static fn($k) => (string)($studies[$k]['pmid'] ?? ''), $sciKeys), 'strlen')));
+    pp("{$name}: a stated \"N published studies\" is the number of study cards it shows ({$cardCount}) or of studies the page links (".count($onPage).')',
+        !array_filter($counts, static fn($n) => $n !== count($onPage) && $n !== $cardCount), implode(', ', $counts));
     /* the words */
     pp("{$name}: none of the words the copy rules rule out, and no em or en dash, in any field", !preg_match($banned, $all), (string)(preg_match('/.{0,30}(?:'.trim(substr($banned, 1, strrpos($banned, '/') - 1)).').{0,30}/iu', $all, $mm) ? $mm[0] : ''));
     pp("{$name}: no conditional line, owner question or note from the proposals", !preg_match($conditional, $all));
@@ -223,7 +231,9 @@ foreach ($converted as $sku) {
     foreach (pd_faq_items($b['faq'] ?? []) as $qa) $drawn .= pd_rich($qa[0]).pd_rich($qa[1]);
     $markers = preg_match_all('/\(PMIDs? \d/', implode("\n", array_merge($fields['key'], $fields['who'], $fields['does'], $fields['timeline'], $fields['faq'], $fields['chips'])));
     pp("{$name}: its blocks render with a PubMed link for every study marker and leave no raw marker, ** or † behind",
-        substr_count($drawn, 'class="pd-cite"') >= $markers && !preg_match('/\(PMIDs? \d|\*\*|†/u', strip_tags($drawn)) && substr_count($drawn, '<section class="pd-') >= 3);
+        substr_count($drawn, 'class="pd-cite"') >= $markers && !preg_match('/\(PMIDs? \d|\*\*|†/u', strip_tags($drawn))
+        /* the key band and the outcome sections always draw; Who it is for only where the copy has one (CellifeIQ's has none) */
+        && str_contains($drawn, '<section class="pd-key"') && str_contains($drawn, '<section class="pd-does"') && (empty($b['who']) || str_contains($drawn, '<section class="pd-who"')));
     if (isset($b['pd_head'])) pp("{$name}: its headline is stored without the dagger the page adds", !str_contains((string)$b['pd_head'], '†'));
 }
 

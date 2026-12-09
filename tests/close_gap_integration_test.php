@@ -1343,9 +1343,11 @@ $pdCleanup = static function () use ($db, $pdIds, $pdBuyerEmail, $pdPartnerRef):
 };
 $pdCleanup();
 
-/* ---- fixtures: four bottles on their real labels (PressBalance, CellifeIQ and MaxDetox carry their approved 064 text), a
-   4-bottle and a 2-bottle pack, Mix & save at 2/3/4 bottles = 5/10/15%, WELCOME15 live and first-order only ---- */
+/* ---- fixtures: four bottles on their real labels (PressBalance and MaxDetox carry their approved 064 text, CellifeIQ its
+   outcome-page text from 097), a 4-bottle and a 2-bottle pack, Mix & save at 2/3/4 bottles = 5/10/15%, WELCOME15 live and
+   first-order only ---- */
 $pdCopy = require __DIR__.'/../database/seed/product_copy_064.php';
+foreach ((array)((require __DIR__.'/../database/seed/product_copy_097.php')['text'] ?? []) as $pdSku => $pdText) if ($pdSku === 'UPW-CELLIFEIQ-60') $pdCopy['text'][$pdSku] = $pdText;
 $pdIns = $db->prepare("INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,image,description,category,status,sku,is_pack,pack_pv,product_type) VALUES (?,?,?,?,25,25,?,'',?,?,'1',?,?,0,?)");
 foreach ([[GAP_PD_PRESS, 'GAPPD Press', 39.99, 33.00, 50, (string)$pdCopy['text']['UPW-PRESSBALANCE-60'], 'Healthy Blood Pressure', 'UPW-PRESSBALANCE-60', 0, 0],
           [GAP_PD_CELL, 'GAPPD Cell', 39.99, 33.00, 50, (string)$pdCopy['text']['UPW-CELLIFEIQ-60'], 'Antioxidant Support', 'UPW-CELLIFEIQ-60', 0, 0],
@@ -1410,8 +1412,13 @@ gap_check('(b) the trust strip keeps orders, the guarantee and free shipping, an
 
 /* ---- CellifeIQ, MaxDetox and Thrive: their own first screens ---- */
 $cell = $pdPage(GAP_PD_CELL);
-gap_check('(c) CellifeIQ opens with its own headline and the branded forms, and never a glutathione amount', $pdClean($cell) && str_contains($cell, '<p class="pd-outcome">'.esc((string)product_outcome('UPW-CELLIFEIQ-60')['pd_head']).'<sup>&dagger;</sup></p>')
-    && str_contains(gap_between($cell, '<ul class="pd-points">', '</ul>'), 'Opitac® and Emothion®') && stripos($cell, ' mg of glutathione') === false, gap_rb_snip($cell));
+$cellPts = gap_between($cell, '<ul class="pd-points">', '</ul>');
+gap_check('(c) CellifeIQ opens with its eyebrow, its own headline, five benefits with the branded forms, and never a glutathione amount', $pdClean($cell)
+    && str_contains($cell, '<div class="clab">Skin · Energy · Cell renewal</div>') && str_contains($cell, '<p class="pd-outcome">'.esc((string)product_outcome('UPW-CELLIFEIQ-60')['pd_head']).'<sup>&dagger;</sup></p>')
+    && substr_count($cellPts, '<li>') === 5 && substr_count($cellPts, '<sup>&dagger;</sup></li>') === 5 && str_contains($cellPts, 'Opitac® and Emothion®') && stripos($cell, ' mg of glutathione') === false, gap_rb_snip($cell));
+gap_check('(c) CellifeIQ draws its outcome page: the premium ingredients, five outcome sections with both figures, the five-stage timeline and its pitch from the 097 text',
+    str_contains($cell, '<section class="pd-key"') && substr_count($cell, '<article class="pd-does-item"') === 5 && str_contains($cell, 'id="fig-renewal"') && str_contains($cell, 'id="fig-relay"')
+    && substr_count(gap_between($cell, '<ol class="expect-steps pd-timeline">', '</ol>'), '<li>') === 5 && str_contains($cell, 'the only one with FDA GRAS-notified status') && !str_contains($cell, '<section class="pd-story"'), gap_rb_snip($cell));
 $detox = $pdPage(GAP_PD_DETOX);
 $detoxPts = gap_between($detox, '<ul class="pd-points">', '</ul>');
 gap_check('(c) MaxDetox: its seven-night headline, three benefits, the weight-loss one with its condition, and still no supply ladder',

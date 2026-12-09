@@ -97,7 +97,7 @@ $bottlesFor = static function (string $ing, string $text, string $form = '') use
 $nameFix = [
     24791752 => 'Reduced glutathione, the form Opitac® supplies',
     25685110 => 'Glutathione, with Opitac®\'s maker',
-    43047195 => 'S-acetyl glutathione, the form Emothion® supplies',
+    43047195 => 'Emothion® S-acetyl glutathione',   /* the trial names Emothion® itself */
     40298824 => 'SOD-rich Tetraselmis chuii, from TetraSOD®\'s maker',
     32635494 => 'Tetraselmis chuii marine microalgae',
 ];

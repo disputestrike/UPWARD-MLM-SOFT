@@ -278,10 +278,14 @@ foreach ($converted as $sku) {
     $notShown = array_values(array_filter(array_keys($cited), static fn($id) => !array_filter($studies, static fn($s) => (string)($s['pmid'] ?? '') === (string)$id && study_shown($s))));
     pp("{$name}: every study the copy links is one a page may show (not a patient study, not a null result)", !$notShown, implode(', ', $notShown));
     $onPage = $cited; foreach ($sciKeys as $k) if (!empty($studies[$k]['pmid'])) $onPage[(string)$studies[$k]['pmid']] = true;
-    $counts = preg_match_all('/\b(\d+) published (?:human )?studies\b/i', $all, $cm) ? array_unique(array_map('intval', $cm[1])) : [];
+    $counts = preg_match_all('/\b(\d+) (?:published |human )+studies\b/i', $all, $cm) ? array_unique(array_map('intval', $cm[1])) : [];
     /* the stated count is the number of distinct studies the page links (SPEC). One explicit exception per bottle, where its
        approved copy defines the count as its study cards instead */
     $countsCards = [
+        /* pressbalance.md, 2026-12-08: "Eleven cards on the page, in five groups by outcome"; the stat and chip "11 human
+           studies" count the eleven cards under The science, and three more studies (26051429, 30764582, 16930802) are
+           linked line by line in the copy */
+        'UPW-PRESSBALANCE-60' => true,
         /* APPROVED.md, 2026-12-08: "Ten new study cards take the page from 8 to 18"; the stat "18 published studies" counts
            the eighteen cards under The science, and five more studies are linked line by line in the copy */
         'UPW-CELLIFEIQ-60' => true,

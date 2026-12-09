@@ -425,13 +425,17 @@ return [
        - 'with' ("Ingredients behind it"): the approved sections have none; each lists only the ingredients its own story
          names, with the label's amounts.
        - the second big number of "Calm under pressure" ended "(16 moderately stressed adults, PMID 34562208)", a marker
-         pd_rich() cannot link; it reads "(16 moderately stressed adults) (PMID 34562208)".
+         pd_rich() cannot link; it reads "... at 3 hours, in 16 moderately stressed adults. (PMID 34562208)".
+       - "+5, not +22.": the approved "In the minute after stressful mental tasks, systolic pressure sat 22.41 mmHg above
+         resting" opens "By the end of the minute after". 22.41 and 5.01 are the last 10-second reading of that minute
+         (AMT6, Table 1 of the open full text PMC3518171); across the minute the placebo rise ran from 12.17 to 22.41.
        - the story's L-theanine part said the readings were taken "during" the stressful tasks; the study measured them
          after the tasks (PMID 23107346, as the approved page itself says), so it says "after". The story is otherwise kept.
        - "Can I take it with my medication?" is the approved answer, then the label caution word for word (it replaces the
          page's generic answer to the same question).
        - the approved line under the stat row ("Four plants for your vessels. L-theanine for your stress response. Both
-         sides, in two capsules a day.") is not stored: the key band has no place for it (pd_key_html()). */
+         sides, in two capsules a day.") is the last item of the stat row: the key band has no other place for it
+         (pd_key_html()), as CardioFlow's own line under its stat row is placed. */
     'UPW-PRESSBALANCE-60' => [
         'band' => 'Built for your vessels and your stress response',
         'seo' => 'Healthy Blood Pressure, Calm & Circulation',
@@ -477,7 +481,8 @@ return [
             ],
             /* 11: the study cards under The science, as the approved page counts them ("Eleven cards on the page"); three
                more studies are linked line by line in the copy (26051429, 30764582, 16930802) */
-            'stats' => ['6 ingredients', '6 amounts on the label', '2 sides of healthy pressure', '11 human studies'],
+            'stats' => ['6 ingredients', '6 amounts on the label', '2 sides of healthy pressure', '11 human studies',
+                        'Four plants for your vessels. L-theanine for your stress response. Both sides, in two capsules a day.†'],
         ],
         'does' => [
             ['label' => 'Healthy blood pressure', 'h' => 'Numbers that stay in the healthy range, all day long.†',
@@ -504,8 +509,8 @@ return [
              'p' => 'Traffic, deadlines, a hard conversation. Your body answers each one with a faster pulse and a jump in pressure. That answer is normal. How big it gets is the part you can support. L-theanine is the amino acid that makes a cup of tea feel calm, and PressBalance gives 200 mg in every serving.†',
              'with' => 'L-theanine 200 mg.',
              'big' => [
-                 ['n' => '+5, not +22.', 't' => 'In the minute after stressful mental tasks, systolic pressure sat 22.41 mmHg above resting on placebo. On one 200 mg dose of L-theanine, it sat 5.01 mmHg above. This was in the healthy young adults who reacted most. (PMID 23107346)'],
-                 ['n' => '1 hour.', 't' => 'One 200 mg dose of L-theanine lowered cortisol, the stress hormone, further than placebo by the 1-hour mark. Relaxed alpha brain waves were higher than on placebo at 3 hours. (16 moderately stressed adults) (PMID 34562208)'],
+                 ['n' => '+5, not +22.', 't' => 'By the end of the minute after stressful mental tasks, systolic pressure sat 22.41 mmHg above resting on placebo. On one 200 mg dose of L-theanine, it sat 5.01 mmHg above. This was in the healthy young adults who reacted most. (PMID 23107346)'],
+                 ['n' => '1 hour.', 't' => 'One 200 mg dose of L-theanine lowered cortisol, the stress hormone, further than placebo by the 1-hour mark. Relaxed alpha brain waves were higher than on placebo at 3 hours, in 16 moderately stressed adults. (PMID 34562208)'],
              ],
              'more' => [
                  'Tension scores eased after the stressful tasks, against placebo. (PMID 23107346)',

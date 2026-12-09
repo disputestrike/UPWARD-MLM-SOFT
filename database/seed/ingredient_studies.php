@@ -248,7 +248,7 @@ return [
   'aged-garlic-40084199' => ['ingredient' => 'aged-garlic', 'name' => 'Aged garlic extract (SAC)', 'pmid' => 40084199, 'journal' => 'Experimental and Therapeutic Medicine', 'year' => 2025,
     'design' => 'Randomized, double-blind, placebo-controlled trial', 'participants' => '75 middle-aged recreational endurance athletes with above-ideal arterial stiffness',
     'dose' => '1.2 g or 2.4 g of aged garlic extract powder a day', 'duration' => '12 weeks', 'days' => 84, 'measured' => 'Arterial stiffness (pulse wave velocity), VO2max, lactate threshold, recovery',
-    'found' => 'Over 12 weeks, athletes on aged garlic extract held 11.8 more watts at their lactate threshold than the placebo group, and recovered from exercise 0.6 days sooner.'],
+    'found' => 'Over 12 weeks, athletes on aged garlic extract held 11.8 more watts at their lactate threshold than the placebo group, and recovered from exercise 0.6 days sooner (1.1 days sooner at 1.2 g a day).'],
   'gymnema-39855349' => ['ingredient' => 'gymnema', 'name' => 'Gymnema sylvestre', 'pmid' => 39855349, 'journal' => 'Appetite', 'year' => 2025,
     'design' => 'Randomized crossover trial', 'participants' => '32 healthy adults who described themselves as having a sweet tooth',
     'dose' => 'Gymnema sylvestre mints, used as needed (up to six a day) or three at set times', 'duration' => '14 days per regimen', 'days' => 14, 'measured' => 'Sugar cravings, sugary drink intake, desire for chocolate',
@@ -414,7 +414,9 @@ return [
     'dose' => 'Tyrosine, against a neutral placebo', 'duration' => 'A task-switching test session', 'days' => 1, 'measured' => 'Switching costs in a task-switching test (cognitive flexibility)',
     'found' => 'Against placebo, tyrosine cut switching costs in healthy adults: a sign of more cognitive flexibility.'],
   /* PressBalance's outcome page (2026-12-08): each record read against its PubMed abstract or open full text. The first
-     five are study cards on its page; the last three are cited line by line in its copy. */
+     five are study cards on its page; the last three are cited line by line in its copy. The roselle drink's "a day" is
+     the trial's registered protocol (ClinicalTrials.gov NCT05084443, same team: 200 ml/day, "2 bottles every day"); the
+     abstract gives 200 ml for 6 months. */
   'hibiscus-35758855' => ['ingredient' => 'hibiscus', 'name' => 'Hibiscus sabdariffa (roselle)', 'pmid' => 35758855, 'journal' => 'Journal of Food Biochemistry', 'year' => 2022,
     'design' => 'Randomized, double-blind, placebo-controlled crossover trial', 'participants' => '39 healthy adults',
     'dose' => '200 mL of a roselle (hibiscus) drink a day', 'duration' => '6 months', 'days' => 180, 'measured' => 'Blood pressure, blood antioxidant markers (glutathione, SOD, TEAC and related enzymes) and facial skin condition',
@@ -426,7 +428,7 @@ return [
   'l-theanine-23107346' => ['ingredient' => 'l-theanine', 'name' => 'L-Theanine', 'pmid' => 23107346, 'journal' => 'Journal of Physiological Anthropology', 'year' => 2012,
     'design' => 'Randomized, placebo-controlled crossover trial (L-theanine, caffeine or placebo, 7 days apart)', 'participants' => '14 healthy young adults (university students)',
     'dose' => '200 mg of L-theanine, one dose', 'duration' => 'One dose on each test day', 'days' => 1, 'measured' => 'Blood pressure and mood scores (Profile of Mood States) after a set of stressful mental tasks',
-    'found' => 'In those who reacted most, systolic pressure in the minute after stressful tasks: +5.01 mmHg on L-theanine versus +22.41 on placebo; tension scores eased versus placebo.'],
+    'found' => 'In those who reacted most, systolic pressure at the end of the minute after stressful tasks: +5.01 mmHg on L-theanine versus +22.41 on placebo; tension scores eased versus placebo.'],
   'l-theanine-34562208' => ['ingredient' => 'l-theanine', 'name' => 'L-Theanine', 'pmid' => 34562208, 'journal' => 'Neurology and Therapy', 'year' => 2021,
     'design' => 'Randomized, triple-blind, placebo-controlled crossover trial (7-day washout)', 'participants' => '16 healthy, moderately stressed adults aged 19 to 60',
     'dose' => '200 mg of L-theanine, one dose', 'duration' => 'One dose on each of two test days', 'days' => 1, 'measured' => 'Salivary cortisol and brain-wave activity (EEG alpha power) around a mental arithmetic stress test',
@@ -442,7 +444,7 @@ return [
   'hibiscus-30764582' => ['ingredient' => 'hibiscus', 'name' => 'Hibiscus sabdariffa (calyx extract)', 'pmid' => 30764582, 'journal' => 'Nutrients', 'year' => 2019,
     'design' => 'Randomized, controlled, single-blind two-meal crossover trial (2-week washout)', 'participants' => '25 men with a 1% to 10% ten-year cardiovascular risk score (QRISK2), not on blood pressure medication',
     'dose' => '250 mL of an aqueous hibiscus calyx extract with a high-fat breakfast, against water', 'duration' => 'One test day on each drink, followed for 4 hours', 'days' => 1, 'measured' => 'Blood pressure, arm artery widening (brachial FMD at 2 and 4 hours) and arterial stiffness',
-    'found' => 'Drunk with a high-fat breakfast, hibiscus raised arm artery widening (FMD) within hours, against water; arterial stiffness did not change.'],
+    'found' => 'Drunk with a high-fat breakfast, hibiscus raised arm artery widening (FMD) within hours, against water.'],
   'l-theanine-16930802' => ['ingredient' => 'l-theanine', 'name' => 'L-Theanine', 'pmid' => 16930802, 'journal' => 'Biological Psychology', 'year' => 2007,
     'design' => 'Double-blind, counterbalanced trial (L-theanine at the start, L-theanine midway, placebo, or nothing)', 'participants' => '12 adults',
     'dose' => 'L-theanine by mouth, at the start of the session or midway through it', 'duration' => 'One session for each of four conditions', 'days' => 1, 'measured' => 'Heart rate, heart rate variability and salivary immunoglobulin A (s-IgA) during a mental arithmetic task',

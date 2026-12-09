@@ -103,7 +103,7 @@ return [
   'faq' => [
     ['q' => 'Is PrimeMax a testosterone booster?', 'a' => 'It supports the body\'s own normal testosterone levels with standardized plant extracts and minerals.†'],
     ['q' => 'Can I take it with CellifeIQ?', 'a' => 'Yes. Zinc totals 25 mg across the two, within the 40 mg adult limit.'],
-    ['q' => 'How soon will I notice?', 'a' => 'PrimeMax works with daily use. Take two capsules every day, preferably with a meal.'],
+    ['q' => 'When will I feel something?', 'a' => 'In the published studies, the early movers showed up in two weeks: tongkat ali lifted testosterone against placebo, and maca lifted energy and desire. Korean red ginseng eased fatigue in 3 weeks. Mood and sleep quality rose in 4 to 6 weeks. Strength gains came at 8 to 12 weeks, alongside training. Give it three months, every day.†'],
   ],
 ],
 

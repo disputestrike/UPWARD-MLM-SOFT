@@ -115,6 +115,59 @@ Do not exceed recommended dose. Avoid taking this product in conjunction with ot
 *These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
 TXT;
 
+/* PrimeMax (approved 2026-12-08): 064's story with the approved first line as the pitch, the approved benefits and the
+   four How it works tiles under their approved band ("One formula, five jobs, two capsules a day."), then 064's core
+   ingredients and why, the label's directions word for word, and the label caution word for word with the label's own
+   closing line in Warnings (no "Stop use and consult...": the label does not print it). 095 did not change it. */
+$text['UPW-PRIMEMAX-60'] = <<<'TXT'
+Healthy testosterone, drive, strength, energy and calm, from tongkat ali, ashwagandha, gelatinized maca, Korean red ginseng, saffron, zinc and boron.*
+
+Drive depends on more than testosterone. Testosterone sets the tone, the cortisol a hard week leaves behind pulls against it, and desire runs on a path of its own. PrimeMax is formulated to work on all three. Its tongkat ali root extract is standardized to 1% eurycomanone, the marker compound researchers measure. In a randomized trial, 200 mg a day of a standardized tongkat ali extract lowered cortisol and raised testosterone against placebo in moderately stressed adults. Ashwagandha works the same stress side: a standardized root extract lowered morning cortisol against placebo in stressed adults, and in men aged 40 to 70 an ashwagandha extract raised DHEA-S and testosterone against placebo.*
+
+The forms carry the rest. Zinc comes as bisglycinate, zinc bound to glycine, which was absorbed better than zinc gluconate in a head-to-head study. Zinc helps maintain normal testosterone levels. Gelatinized maca is the form used in a 12-week randomized trial on desire, where it supported desire in healthy men while their testosterone stayed level. Korean red ginseng is standardized to 12% ginsenosides, its active compounds, and in a three-week randomized trial in healthy middle-aged adults, Korean red ginseng extract eased self-rated fatigue against placebo. Pine bark extract brings 95% OPC; a maritime pine bark extract supported nitric oxide-dependent blood flow in healthy young men. Saffron covers mood: in a placebo-controlled trial in healthy adults with low mood, a standardized saffron extract lifted mood scores.*
+
+Nine ingredients, each printed with its own amount. Two capsules a day, with a meal.
+
+## What it supports
+- Supports healthy testosterone levels*
+- Supports drive and desire*
+- Supports strength, stamina and recovery in training*
+- Supports steady daily energy and healthy circulation*
+- Supports calm under pressure, a positive mood and restful sleep*
+
+## How the formula works
+- **Healthy Testosterone:** Tongkat ali, standardized to 1% eurycomanone, with ashwagandha, zinc bisglycinate and boron.*
+- **Drive and Desire:** Gelatinized maca, studied for desire in healthy men, on a path of its own beside testosterone.*
+- **Strength and Energy:** Ashwagandha for strength and stamina in training, Korean red ginseng at 12% ginsenosides for energy, pine bark for circulation.*
+- **Calm and Sleep:** Ashwagandha, tongkat ali and saffron extract for stress, mood and restful sleep.*
+
+## Core ingredients
+- **Gelatinized maca root extract (20:1)**, 300 mg: supports healthy drive and desire.*
+- **Tongkat ali root extract (1% eurycomanone)**, 200 mg: supports male vitality and healthy testosterone levels.*
+- **Ashwagandha extract**, 200 mg: supports a healthy response to stress.*
+- **Korean red ginseng root extract (12% ginsenosides)**, 100 mg: supports energy and stamina.*
+- **Pine bark extract (95% OPC)**, 80 mg: supports healthy circulation and antioxidant defense.*
+- **Saffron extract**, 28 mg: supports a positive mood.*
+- **Zinc (as zinc bisglycinate)**, 15 mg (136% DV): helps maintain normal testosterone levels.*
+- **Black pepper extract (95% piperine)**, 5 mg, and **boron (as boron glycinate)**, 3 mg.
+
+## Why PrimeMax
+- Three sides of drive in one formula: hormones, stress and desire.*
+- Tongkat ali at 200 mg, standardized to 1% eurycomanone. In a randomized trial, a standardized tongkat ali root extract lowered cortisol and raised testosterone against placebo.*
+- Saffron extract at 28 mg for a positive mood, and zinc as bisglycinate, a better-absorbed form.*
+- Nine ingredients, each printed with its own amount; 30 days in a bottle.
+
+## Suggested use
+Adults take two capsules daily, preferably with a meal, or as directed by a qualified healthcare professional.
+
+## Warnings
+Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, particularly medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs. Keep out of the reach of children. Do not use if the safety seal is damaged or missing. Store in a cool, dry place.
+
+60 capsules, 30 servings. Dietary supplement.
+
+*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
+TXT;
+
 return [
     'text' => $text,
     'was' => [
@@ -122,5 +175,7 @@ return [
         'UPW-CELLIFEIQ-60' => ['20106cd63b0bd0f77a139670b645eb656cd8f12ce5a32925d3d3538c11df25bf', '44925fe4c42633c22c21700966e9048d060997750ea7bc6724a23b28781149f7', 'a02aa5e69eff5cd395c33866ffacd6e4ca25ff37bce211a976d0d62e17a7ec1d'],
         /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced); 095 did not touch OnFire */
         'UPW-ONFIRE-60' => ['36d8497b915b13caa00d2481e5a732a34ae8a3ca6446abb2771bd59ffc624e17', '367f9a633dea7e9707729d1badeb643134dae982c2d9dfbec442c96c9fba5558', '71d541a4f11f13c7495c6db056a20f6a1cbe212dfef94b615e571eeb5a499900'],
+        /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced); 095 did not touch PrimeMax */
+        'UPW-PRIMEMAX-60' => ['c76834e6e1820942dd976b25f1bbe74269885c7e46165c8f7e6fb1da2ce0f050', 'c81374fd381036ad3784024c591fb548465d92e96959b7f4d939ce20e2d3e601', 'f7b551f5ac77224b95229aabbc22d6d3910c26354bd36c1517973ca4f6b7ebc8'],
     ],
 ];

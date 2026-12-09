@@ -123,7 +123,7 @@ return [
   'with' => 'With tongkat ali, ashwagandha, maca, Korean red ginseng and zinc',
   'benefits' => ['Male vitality, stamina and energy', 'Healthy performance and drive', 'Healthy stress response and resilience', 'Overall male wellness and vitality support'],
   'use' => $SIX_USE, 'caution' => $SIX_CAUTION, 'seals' => $SIX_SEALS, 'for' => $FOR,
-  'highlights' => ['tongkat-ali', 'ashwagandha', 'maca', 'korean-red-ginseng', 'pine-bark', 'zinc'],
+  'highlights' => ['tongkat-ali', 'ashwagandha', 'maca', 'zinc', 'korean-red-ginseng', 'pine-bark'],
 ],
 
 'UPW-UROBALANCE-60' => [

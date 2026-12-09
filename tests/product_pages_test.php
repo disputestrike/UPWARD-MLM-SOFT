@@ -94,7 +94,7 @@ pp('on a phone the first two cards show and the rest fold behind "See all N stud
     && str_contains($html, '>See all 5 studies</button>'));
 pp('grouped cards are h4 under their group\'s h3, in a grid marked for two columns on a computer',
     substr_count($html, '<article class="pd-study') === substr_count($html, '<h4>') && !preg_match('/<article class="pd-study[^"]*"><h3>/', $html) && str_contains($html, '<div class="pd-research-grid is-grouped" id="researchGrid">'));
-$flatHtml = research_html('UPW-PRIMEMAX-60', 'PrimeMax');
+$flatHtml = research_html('UPW-GLUCOSEMAX-60', 'GlucoseMax');   /* PrimeMax was the example until its outcome page grouped its studies */
 pp('a bottle\'s own flat list prints as before, with no group heading, its cards h3', !str_contains($flatHtml, 'pd-research-group') && !str_contains($flatHtml, '<h4>') && str_contains($flatHtml, '<div class="pd-research-grid" id="researchGrid">'));
 /* one study count on a page (re-check, 2026-12-09): OnFire's buy-box link said 11 (its cards), two screens above its key
    band's "19 published human studies" (the studies its page links). The link gives the number the copy states; where that
@@ -102,8 +102,8 @@ pp('a bottle\'s own flat list prints as before, with no group heading, its cards
 $ofCards = count(product_research('UPW-ONFIRE-60', 6)); $ofHtml = research_html('UPW-ONFIRE-60', 'OnFire');
 $ciCards = count(product_research('UPW-CELLIFEIQ-60', 6)); $ciHtml = research_html('UPW-CELLIFEIQ-60', 'CellifeIQ');
 pp('the stated study count: the number a bottle\'s own key band gives, 0 where it gives none (a bottle not converted, a pack, an unknown SKU)',
-    pd_studies_stated('UPW-ONFIRE-60') === 19 && pd_studies_stated('UPW-CELLIFEIQ-60') === 18 && pd_studies_stated('UPW-PRIMEMAX-60') === 0 && pd_studies_stated('UPW-NOT-A-BOTTLE') === 0,
-    pd_studies_stated('UPW-ONFIRE-60').' / '.pd_studies_stated('UPW-CELLIFEIQ-60'));
+    pd_studies_stated('UPW-ONFIRE-60') === 19 && pd_studies_stated('UPW-CELLIFEIQ-60') === 18 && pd_studies_stated('UPW-PRIMEMAX-60') === 18 && pd_studies_stated('UPW-GLUCOSEMAX-60') === 0 && pd_studies_stated('UPW-NOT-A-BOTTLE') === 0,
+    pd_studies_stated('UPW-ONFIRE-60').' / '.pd_studies_stated('UPW-CELLIFEIQ-60').' / '.pd_studies_stated('UPW-PRIMEMAX-60'));
 pp('OnFire: 11 cards under 19 stated studies, so its fold says "See 9 more studies"; CellifeIQ\'s 18 cards are its 18, so its fold still says "See all 18 studies"',
     $ofCards === 11 && str_contains($ofHtml, '>See 9 more studies</button>') && !str_contains($ofHtml, 'See all ') && $ciCards === 18 && str_contains($ciHtml, '>See all 18 studies</button>'), $ofCards.' / '.$ciCards);
 pp('the buy box\'s link to the studies takes the stated number when it is more than the cards, and only where there are cards',
@@ -247,9 +247,18 @@ foreach ($converted as $sku) {
     pp("{$name}: five bullets under the headline", count((array)($b['pd_points'] ?? [])) === 5);
     pp("{$name}: four chips, with no dagger", count((array)($b['chips'] ?? [])) === 4 && !str_contains(implode(' ', (array)($b['chips'] ?? [])), '†'));
     $key = (array)($b['key'] ?? []); $cards = (array)($key['cards'] ?? []);
-    pp("{$name}: the key band has a headline, a lead, two to four cards with a title and lines, and a stats row",
-        trim((string)($key['h'] ?? '')) !== '' && trim((string)($key['p'] ?? '')) !== '' && count($cards) >= 2 && count($cards) <= 4
-        && !array_filter($cards, static fn($c) => !is_array($c) || trim((string)($c['t'] ?? '')) === '' || !pd_strings($c['lines'] ?? [])) && count(pd_strings($key['stats'] ?? [])) >= 2);
+    /* two to four cards, each with a title. One explicit exception per bottle, where its approved copy has more: PrimeMax's
+       (primemax.md, 2026-12-08) has six ingredient cards and "one line under the cards", drawn as a last card with no title */
+    $keyCards = [
+        'UPW-PRIMEMAX-60' => [6, 1],   /* [titled cards, untitled closing line] */
+    ];
+    [$titled, $untitled] = $keyCards[$sku] ?? [0, 0];
+    $plain = array_values(array_filter($cards, static fn($c) => is_array($c) && trim((string)($c['t'] ?? '')) === ''));
+    $withTitle = array_values(array_filter($cards, static fn($c) => is_array($c) && trim((string)($c['t'] ?? '')) !== ''));
+    pp("{$name}: the key band has a headline, a lead, ".(isset($keyCards[$sku]) ? "{$titled} cards with a title and lines and {$untitled} closing line" : 'two to four cards with a title and lines').", and a stats row",
+        trim((string)($key['h'] ?? '')) !== '' && trim((string)($key['p'] ?? '')) !== ''
+        && (isset($keyCards[$sku]) ? count($withTitle) === $titled && count($plain) === $untitled && trim((string)(array_values($cards)[count($cards) - 1]['t'] ?? '')) === '' : count($cards) >= 2 && count($cards) <= 4 && !$plain)
+        && !array_filter($cards, static fn($c) => !is_array($c) || !pd_strings($c['lines'] ?? [])) && count(pd_strings($key['stats'] ?? [])) >= 2);
     $does = (array)($b['does'] ?? []);
     pp("{$name}: three to five outcome sections, each with a label, headline, story, ingredients and at least one big number",
         count($does) >= 3 && count($does) <= 5 && !array_filter($does, static fn($d) => !is_array($d) || trim((string)($d['label'] ?? '')) === '' || trim((string)($d['h'] ?? '')) === '' || trim((string)($d['p'] ?? '')) === '' || trim((string)($d['with'] ?? '')) === ''
@@ -272,10 +281,15 @@ foreach ($converted as $sku) {
         && !array_filter($sciKeys, static fn($k) => !study_shown($studies[$k] ?? null)) && !array_filter(array_keys($sci), static fn($g) => !is_string($g) || trim($g) === ''));
     preg_match_all('/\(PMIDs? (\d{4,9}(?:\s*(?:,|;|and)\s*\d{4,9})*)\)/', $all, $pm);
     $cited = []; foreach ($pm[1] as $list) foreach (preg_split('/\s*(?:,|;|and)\s*/', $list) ?: [] as $id) $cited[$id] = true;
-    $unknown = array_keys(array_diff_key($cited, $studyPmids));
-    pp("{$name}: every PubMed id the page cites has its record in ingredient_studies.php", !$unknown, implode(', ', $unknown));
+    /* a study the copy cites for background, not a study of an ingredient, has no record there (every record belongs to a
+       guide ingredient: tests/research_test.php). One explicit list: PrimeMax's testosterone section cites the
+       Massachusetts Male Aging Study, a population cohort of 1,156 men (primemax.md, 2026-12-08) */
+    $background = ['UPW-PRIMEMAX-60' => ['11836290']];
+    $bg = array_fill_keys($background[$sku] ?? [], true);
+    $unknown = array_keys(array_diff_key($cited, $studyPmids, $bg));
+    pp("{$name}: every PubMed id the page cites has its record in ingredient_studies.php".($bg ? ' (background: '.implode(', ', array_keys($bg)).')' : ''), !$unknown && !array_intersect_key($bg, $studyPmids) && !array_diff_key($bg, $cited), implode(', ', $unknown));
     /* and a record the page may show: no study in patients and no null result, in the copy as on the cards */
-    $notShown = array_values(array_filter(array_keys($cited), static fn($id) => !array_filter($studies, static fn($s) => (string)($s['pmid'] ?? '') === (string)$id && study_shown($s))));
+    $notShown = array_values(array_filter(array_keys(array_diff_key($cited, $bg)), static fn($id) => !array_filter($studies, static fn($s) => (string)($s['pmid'] ?? '') === (string)$id && study_shown($s))));
     pp("{$name}: every study the copy links is one a page may show (not a patient study, not a null result)", !$notShown, implode(', ', $notShown));
     $onPage = $cited; foreach ($sciKeys as $k) if (!empty($studies[$k]['pmid'])) $onPage[(string)$studies[$k]['pmid']] = true;
     $counts = preg_match_all('/\b(\d+) published (?:human )?studies\b/i', $all, $cm) ? array_unique(array_map('intval', $cm[1])) : [];
@@ -285,6 +299,9 @@ foreach ($converted as $sku) {
         /* APPROVED.md, 2026-12-08: "Ten new study cards take the page from 8 to 18"; the stat "18 published studies" counts
            the eighteen cards under The science, and five more studies are linked line by line in the copy */
         'UPW-CELLIFEIQ-60' => true,
+        /* primemax.md, 2026-12-08: "We add 10, for 18 in all, shown in five groups by outcome plus the zinc form card"; the
+           stat "18 published studies" counts the eighteen cards, and four more studies are linked line by line in the copy */
+        'UPW-PRIMEMAX-60' => true,
     ];
     $cardCount = count(array_unique(array_filter(array_map(static fn($k) => (string)($studies[$k]['pmid'] ?? ''), $sciKeys), 'strlen')));
     $expected = isset($countsCards[$sku]) ? $cardCount : count($onPage);

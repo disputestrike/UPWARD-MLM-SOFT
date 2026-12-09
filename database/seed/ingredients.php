@@ -165,7 +165,7 @@ return [
   'korean-red-ginseng' => ['name' => 'Korean red ginseng', 'match' => ['ginseng'],
     'what' => 'Panax ginseng root that is steamed and dried, which turns it red and changes its mix of ginsenosides, its active compounds. In a three-week randomized trial in healthy middle-aged adults, Korean red ginseng extract eased self-rated fatigue against placebo. PrimeMax is standardized to 12% ginsenosides.', 'why' => 'Supports energy, stamina and healthy performance.†', 'ref' => $NCCIH('asian-ginseng')],
   'pine-bark' => ['name' => 'Pine bark extract (95% OPC)', 'match' => ['pine bark'],
-    'what' => 'Pine bark extract concentrated to 95% oligomeric proanthocyanidins (OPCs), the polyphenols behind the bark\'s antioxidant activity. A maritime pine bark extract supported nitric oxide-dependent blood flow in healthy young men.', 'why' => 'Supports healthy circulation and antioxidant defense.†'],
+    'what' => 'Pine bark extract concentrated to 95% oligomeric proanthocyanidins (OPCs), the polyphenols behind the bark\'s antioxidant activity. A French maritime pine bark extract supported nitric oxide-dependent blood flow in healthy young men.', 'why' => 'Supports healthy circulation and antioxidant defense.†'],
   'saffron' => ['name' => 'Saffron extract', 'match' => ['saffron'], 'what' => 'The red stigma of the saffron crocus, picked by hand and prized as the world\'s costliest spice. A standardized saffron extract lifted mood against placebo in healthy adults with low mood.', 'why' => 'Supports a positive mood.†'],
   'boron' => ['name' => 'Boron', 'match' => ['boron'], 'what' => 'A trace mineral found in fruit, nuts and legumes. PrimeMax gives it as boron glycinate.', 'why' => 'Supports bone health.†', 'ref' => $ODS('Boron')],
 

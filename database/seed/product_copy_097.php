@@ -115,6 +115,57 @@ Do not exceed recommended dose. Avoid taking this product in conjunction with ot
 *These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
 TXT;
 
+/* PressBalance (approved 2026-12-08): the approved first line as the pitch, 064's story, the approved benefits, the live
+   four How it works tiles with the fourth carrying restful sleep, then 064's core ingredients and why, the label's
+   directions word for word, and the label caution word for word with the label's own closing line in Warnings (the lines
+   label_text_html() prints). 095 did not change it. */
+$text['UPW-PRESSBALANCE-60'] = <<<'TXT'
+Four plants for relaxed, flexible vessels and 200 mg of L-theanine for calm days and restful nights: two-sided support for healthy blood pressure.*
+
+Two things move your blood pressure through the day: how relaxed your blood vessels are, and how your body answers a tense moment. Most blood pressure formulas stop at the first. PressBalance is built for both. Four plant ingredients are chosen for vessel tone, L-theanine for the stress side and CoQ10 for cellular energy. Six ingredients, two capsules a day with a meal.*
+
+On the vessel side, each plant brings a different compound. Aged garlic extract is garlic changed by long aging, which trades raw garlic's harsh compounds for S-allyl cysteine (SAC). SAC is stable, and the body absorbs it readily. PressBalance standardizes its 400 mg of aged garlic to 1% SAC, so each serving gives 4 mg. In a six-week placebo-controlled crossover trial in healthy adults, aged garlic extract helped arteries keep their normal ability to widen when a methionine drink put them under strain. Hibiscus, the deep red calyx behind hibiscus tea, carries anthocyanins. Olive leaf carries oleuropein and hydroxytyrosol. Nitrate-standardized beetroot adds nitrate. Bacteria on your tongue and then your body turn it into nitric oxide, the molecule that signals artery walls to relax.*
+
+The stress side belongs to L-theanine, the amino acid that makes a cup of tea feel calm. In a four-week randomized, double-blind trial in healthy adults, 200 mg a day eased stress-related symptoms and improved sleep quality scores. In a separate crossover study, L-theanine held back the rise in blood pressure that stressful mental tasks caused in the people who reacted most. Microencapsulated CoQ10 supports the cellular energy heart muscle runs on. In a two-month randomized trial in healthy men, 100 mg of CoQ10 a day roughly doubled the CoQ10 in their blood.*
+
+## What it supports
+- Supports healthy blood pressure, all day*
+- Supports flexible arteries and healthy circulation*
+- Supports a calm response to everyday stress*
+- Supports relaxation and restful sleep*
+- Supports cellular energy, stamina and recovery after exercise, with CoQ10, aged garlic and beetroot*
+
+## How the formula works
+- **Standardized Aged Garlic:** Aged garlic extract, standardized to S-allyl cysteine, supports healthy blood pressure.*
+- **Two Polyphenol Families:** Hibiscus anthocyanins and olive leaf polyphenols support healthy vascular tone and circulatory balance.*
+- **A Nitric Oxide Route:** Nitrate-standardized beetroot supplies the nitrate your body turns into nitric oxide, to support healthy circulation.*
+- **Calm Under Pressure:** L-theanine from tea supports relaxation, a calm response to everyday stress and restful sleep, with CoQ10 for cellular energy.*
+
+## Core ingredients
+- **Aged garlic extract (standardized to 1% S-allyl-L-cysteine, providing 4 mg SAC)**, 400 mg: supports healthy blood pressure.*
+- **Hibiscus sabdariffa extract**, 300 mg: brings the calyx's anthocyanins; supports healthy blood pressure.*
+- **Olive leaf extract**, 200 mg: brings oleuropein and hydroxytyrosol; supports vascular health and antioxidant defense.*
+- **L-theanine**, 200 mg: supports relaxation and a calm response to stress.*
+- **Nitrate-standardized beetroot extract**, 100 mg: supports healthy circulation and vascular tone.*
+- **Microencapsulated coenzyme Q10**, 100 mg: supports cellular energy production and antioxidant protection.*
+
+## Why PressBalance
+- Built for both sides of healthy pressure: four plant ingredients for your vessels and L-theanine for your stress response.*
+- Aged garlic standardized to 1% SAC, so every serving gives 4 mg.
+- L-theanine at 200 mg.
+- 30 days in a bottle.
+
+## Suggested use
+Adults take two capsules daily, preferably with a meal, or as directed by a qualified healthcare professional.
+
+## Warnings
+Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, particularly medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs. Keep out of the reach of children. Do not use if the safety seal is damaged or missing. Store in a cool, dry place.
+
+60 capsules, 30 servings. Dietary supplement.
+
+*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
+TXT;
+
 return [
     'text' => $text,
     'was' => [
@@ -122,5 +173,7 @@ return [
         'UPW-CELLIFEIQ-60' => ['20106cd63b0bd0f77a139670b645eb656cd8f12ce5a32925d3d3538c11df25bf', '44925fe4c42633c22c21700966e9048d060997750ea7bc6724a23b28781149f7', 'a02aa5e69eff5cd395c33866ffacd6e4ca25ff37bce211a976d0d62e17a7ec1d'],
         /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced); 095 did not touch OnFire */
         'UPW-ONFIRE-60' => ['36d8497b915b13caa00d2481e5a732a34ae8a3ca6446abb2771bd59ffc624e17', '367f9a633dea7e9707729d1badeb643134dae982c2d9dfbec442c96c9fba5558', '71d541a4f11f13c7495c6db056a20f6a1cbe212dfef94b615e571eeb5a499900'],
+        /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced); 095 did not touch PressBalance */
+        'UPW-PRESSBALANCE-60' => ['b394ffd9faed70d43d517a726024cb34221a0a46a3953939ba308fa64203b811', '6dce13a4a38e072d8152b1ebbc71dd5f2e354974f6c5a03d2953561a65c5087a', 'a348e47a80df3ba66a2fac226601fc186c089f3dd8bd17696640ab90be8a455b'],
     ],
 ];

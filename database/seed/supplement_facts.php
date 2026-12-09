@@ -59,7 +59,7 @@ return [
   'with' => 'With aged garlic, hibiscus, olive leaf, beetroot, L-theanine and CoQ10',
   'benefits' => ['Healthy blood pressure support', 'Vascular tone and circulatory balance', 'Relaxation and a calm cardiovascular response', 'Antioxidant and heart-focused cellular support'],
   'use' => $SIX_USE, 'caution' => $SIX_CAUTION, 'seals' => $SIX_SEALS, 'for' => $FOR,
-  'highlights' => ['aged-garlic', 'hibiscus', 'beetroot', 'l-theanine', 'coq10'],
+  'highlights' => ['aged-garlic', 'olive-leaf', 'l-theanine', 'beetroot', 'hibiscus', 'coq10'],   /* the outcome page's four cards first (2026-12-08); hibiscus and CoQ10 in the fold */
 ],
 
 'UPW-GLUCOSEMAX-60' => [

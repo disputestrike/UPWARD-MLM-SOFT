@@ -35,13 +35,13 @@ return [
     'why' => 'Supports healthy blood pressure.†'],
   'olive-leaf' => ['name' => 'Olive leaf extract', 'match' => ['olive-leaf', 'olive leaf'],
     'what' => 'Extract of the leaves of the olive tree, rich in oleuropein and hydroxytyrosol, the bitter polyphenols olives are known for.',
-    'why' => 'Supports vascular health and antioxidant defense.†'],
+    'why' => 'Supports healthy blood pressure and vascular health.†'],
   'beetroot' => ['name' => 'Beetroot extract (nitrate)', 'buzz' => true, 'match' => ['beetroot'],
     'what' => 'Beetroot extract standardized for its natural nitrate. Bacteria on the tongue turn nitrate into nitrite, and the body turns nitrite into nitric oxide, the molecule that signals artery walls to relax.',
-    'why' => 'Supports healthy circulation and vascular tone.†'],
+    'why' => 'Supports healthy circulation, vascular tone and exercise stamina.†'],
   'l-theanine' => ['name' => 'L-Theanine', 'match' => ['theanine'],
     'what' => 'An amino acid found almost only in tea leaves, and the reason a cup of tea feels calm. PressBalance gives 200 mg.',
-    'why' => 'Supports relaxation and a calm response to everyday stress.†'],
+    'why' => 'Supports relaxation, a calm response to everyday stress and restful sleep.†'],
 
   /* ---- blood sugar and metabolism ---- */
   'dihydroberberine' => ['name' => 'Dihydroberberine', 'buzz' => true, 'match' => ['dihydroberberine'],

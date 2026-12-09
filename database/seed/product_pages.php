@@ -417,14 +417,143 @@ return [
         ],
         'science' => ['nattokinase-26109079', 'garlic-powder', 'aged-garlic', 'coq10', 'coq10-18272335', 'coq10-18284711'],
     ],
+    /* The outcome page the owner approved on 2026-12-08 (allprod/build/md/pressbalance.md, word for word; each number read
+       against its PubMed abstract or open full text). Two sides of healthy pressure: four plants for the vessels, 200 mg of
+       L-theanine for the stress response, CoQ10 for energy. Beetroot is named without an amount everywhere new until the
+       owner confirms the printed 100 mg; no branded form (Kyolic®, Suntheanine®) is named, since the label prints none.
+       Where this differs from the approved text, and why:
+       - 'with' ("Ingredients behind it"): the approved sections have none; each lists only the ingredients its own story
+         names, with the label's amounts.
+       - the second big number of "Calm under pressure" ended "(16 moderately stressed adults, PMID 34562208)", a marker
+         pd_rich() cannot link; it reads "(16 moderately stressed adults) (PMID 34562208)".
+       - the story's L-theanine part said the readings were taken "during" the stressful tasks; the study measured them
+         after the tasks (PMID 23107346, as the approved page itself says), so it says "after". The story is otherwise kept.
+       - "Can I take it with my medication?" is the approved answer, then the label caution word for word (it replaces the
+         page's generic answer to the same question).
+       - the approved line under the stat row ("Four plants for your vessels. L-theanine for your stress response. Both
+         sides, in two capsules a day.") is not stored: the key band has no place for it (pd_key_html()). */
     'UPW-PRESSBALANCE-60' => [
         'band' => 'Built for your vessels and your stress response',
+        'seo' => 'Healthy Blood Pressure, Calm & Circulation',
+        'seo_desc' => 'Aged garlic (4 mg SAC), hibiscus, olive leaf and beetroot for your vessels, plus 200 mg L-theanine for calm and restful sleep. 30-day money-back promise.',
+        'eyebrow' => 'Healthy blood pressure · Calm days · Restful nights',
         /* beetroot is named without an amount until the owner confirms the printed 100 mg */
-        'pd_head' => 'Blood pressure support for relaxed vessels and a calmer response to stress',
+        'pd_head' => 'Keep your numbers in the healthy range, with calm days and restful nights.',
         'pd_points' => [
-            'Supports healthy blood pressure, with 400 mg of aged garlic (4 mg SAC) and 300 mg of hibiscus',
-            'Supports healthy vascular tone and circulatory balance, with olive leaf and nitrate-standardized beetroot',
-            'Supports a calm response to everyday stress, with 200 mg of L-theanine',
+            'Healthy blood pressure all day, with 400 mg of aged garlic (4 mg SAC) and 300 mg of hibiscus',
+            'Relaxed, flexible arteries and healthy circulation, with 200 mg of olive leaf and nitrate-standardized beetroot',
+            'A calm response to everyday stress, with 200 mg of L-theanine, the calming amino acid of tea',
+            'Easier evenings and restful sleep, from the same 200 mg of L-theanine',
+            'Cellular energy for heart and muscle, and a faster bounce-back after exercise, with 100 mg of CoQ10 and aged garlic',
+        ],
+        'chips' => ['Aged garlic, 1% SAC: 4 mg per serving', '200 mg L-theanine in every serving', 'All six amounts on the label', '11 human studies of its ingredients'],
+        'key' => [
+            'eyebrow' => 'The key ingredients',   /* no branded form is confirmed on the label */
+            'h' => 'Six ingredients. Two sides. All six amounts on the label.',
+            'p' => 'Many blood pressure formulas work on the vessels alone. PressBalance pairs four vessel plants with 200 mg of L-theanine for the stress side, and adds CoQ10 for energy.†',
+            'cards' => [
+                ['t' => 'Aged garlic extract, 400 mg (4 mg SAC)', 'lines' => [
+                    'Long aging trades raw garlic\'s harsh, short-lived compounds for S-allyl cysteine (SAC), a stable compound the body absorbs readily.',
+                    'Standardized to 1% SAC, so every serving carries 4 mg. The label prints it.',
+                    'In healthy adults, six weeks of aged garlic extract protected the arm artery\'s ability to widen against a methionine challenge, versus placebo. (PMID 16484556)†',
+                    'Endurance athletes aged 40 to 65 took 1.2 g of aged garlic extract a day for 12 weeks. They recovered from exercise 1.1 days sooner than placebo. (PMID 40084199)†',
+                ]],
+                ['t' => 'Olive leaf extract, 200 mg', 'lines' => [
+                    'The leaf of the olive tree, rich in oleuropein and hydroxytyrosol, the bitter polyphenols olives are known for.',
+                    'In a 6-week double-blind crossover trial of 60 men, olive leaf extract supported healthy daytime and 24-hour blood pressure against control. Top and bottom number both. (PMID 26951205)†',
+                    'One dose lowered an arterial stiffness index within hours, in 18 healthy adults, against a matched control. (PMID 26051429)†',
+                ]],
+                ['t' => 'L-theanine, 200 mg', 'lines' => [
+                    'The amino acid that makes a cup of tea feel calm. It is found almost only in tea leaves.',
+                    'After stressful mental tasks, systolic pressure rose 5 mmHg on 200 mg of L-theanine and 22 on placebo. That was in the healthy young adults who reacted most. (PMID 23107346)†',
+                    'In 4 weeks at 200 mg a day, healthy adults fell asleep faster than on placebo. (PMID 31623400)†',
+                    'One 200 mg dose lowered cortisol, the stress hormone, further than placebo, measured 1 hour after the dose. (PMID 34562208)†',
+                ]],
+                ['t' => 'Beetroot extract, nitrate-standardized', 'lines' => [
+                    'Standardized for natural nitrate. Bacteria on your tongue turn nitrate into nitrite, and your body turns nitrite into nitric oxide, the signal that relaxes artery walls.',
+                    'Healthy men around 69 drank one shot of beetroot juice. 2.5 hours later, their thigh artery\'s ability to widen had risen 1.18%, against 0.23% on placebo. (PMID 31035478)†',
+                    'After 6 days of beetroot juice, men lasted 675 seconds at severe effort, against 583 on placebo. (PMID 19661447)†',
+                ]],
+            ],
+            /* 11: the study cards under The science, as the approved page counts them ("Eleven cards on the page"); three
+               more studies are linked line by line in the copy (26051429, 30764582, 16930802) */
+            'stats' => ['6 ingredients', '6 amounts on the label', '2 sides of healthy pressure', '11 human studies'],
+        ],
+        'does' => [
+            ['label' => 'Healthy blood pressure', 'h' => 'Numbers that stay in the healthy range, all day long.†',
+             'p' => 'Your blood pressure moves all day. It climbs on the stairs and before a big meeting. It settles when you rest. Healthy vessels widen and relax on cue, and that keeps your readings in a healthy range. Four plants work the vessel side: aged garlic 400 mg (4 mg SAC), hibiscus 300 mg, olive leaf 200 mg and nitrate-standardized beetroot.†',
+             'with' => 'Aged garlic 400 mg (4 mg SAC), hibiscus 300 mg, olive leaf 200 mg, nitrate-standardized beetroot.',
+             'big' => [['n' => '6 months.', 't' => '39 healthy adults drank 200 mL of a hibiscus (roselle) drink every day for 6 months, in a double-blind, placebo-controlled crossover trial. It supported healthy blood pressure against their own starting readings, and raised glutathione and SOD, two of the body\'s own antioxidants. (PMID 35758855)']],
+             'more' => [
+                 'Olive leaf: in a 6-week double-blind crossover trial, 60 men whose readings sat above the ideal range took a liquid olive leaf extract (136 mg of oleuropein a day). It supported healthy daytime and 24-hour blood pressure, top and bottom number, against control. (PMID 26951205)',
+                 'The stress side counts too: see "Calm under pressure" below for what 200 mg of L-theanine did to pressure under stress. (PMID 23107346)',
+             ]],
+            ['label' => 'Flexible arteries and healthy circulation', 'h' => 'Arteries that stay flexible and widen when you need them.†',
+             'p' => 'Every heartbeat sends a pulse down your arteries. Flexible arteries soften that pulse and widen when your muscles ask for more blood. The lining of each artery does this with nitric oxide, a gas that tells the wall to relax. Beetroot\'s nitrate feeds that route. Aged garlic, olive leaf and hibiscus were each studied in people for how well arteries flex and widen.†',
+             'with' => 'Nitrate-standardized beetroot, aged garlic 400 mg (4 mg SAC), olive leaf 200 mg, hibiscus 300 mg.',
+             'big' => [
+                 ['n' => '6 weeks.', 't' => 'Healthy adults took aged garlic extract for 6 weeks in a blinded crossover trial. It protected the arm artery\'s ability to widen, and skin blood flow, against a methionine challenge, versus placebo. (PMID 16484556)'],
+                 ['n' => '2.5 hours.', 't' => 'Healthy men around 69 drank one shot of concentrated beetroot juice. 2.5 hours later, their main thigh artery\'s ability to widen had risen 1.18%, against 0.23% on placebo. (PMID 31035478)'],
+             ],
+             'more' => [
+                 'Beetroot, same shot: an arterial stiffness index eased 8.7%, against 4.6% on placebo. (PMID 31035478)',
+                 'Olive leaf: one dose lowered an arterial stiffness index within hours, in 18 healthy adults, against a matched control. (PMID 26051429)',
+                 'Hibiscus: drunk with a high-fat breakfast, it improved the arm artery\'s widening within hours, against water, in 25 men. (PMID 30764582)',
+             ]],
+            ['label' => 'Calm under pressure', 'h' => 'A calmer you when the day turns up the pressure.†',
+             'p' => 'Traffic, deadlines, a hard conversation. Your body answers each one with a faster pulse and a jump in pressure. That answer is normal. How big it gets is the part you can support. L-theanine is the amino acid that makes a cup of tea feel calm, and PressBalance gives 200 mg in every serving.†',
+             'with' => 'L-theanine 200 mg.',
+             'big' => [
+                 ['n' => '+5, not +22.', 't' => 'In the minute after stressful mental tasks, systolic pressure sat 22.41 mmHg above resting on placebo. On one 200 mg dose of L-theanine, it sat 5.01 mmHg above. This was in the healthy young adults who reacted most. (PMID 23107346)'],
+                 ['n' => '1 hour.', 't' => 'One 200 mg dose of L-theanine lowered cortisol, the stress hormone, further than placebo by the 1-hour mark. Relaxed alpha brain waves were higher than on placebo at 3 hours. (16 moderately stressed adults) (PMID 34562208)'],
+             ],
+             'more' => [
+                 'Tension scores eased after the stressful tasks, against placebo. (PMID 23107346)',
+                 'L-theanine kept the heart-rate rise smaller during a stressful arithmetic task, against placebo, in a double-blind trial. (PMID 16930802)',
+                 'Four weeks at 200 mg a day improved stress-related scores in healthy adults with an average age of 48. (PMID 31623400)',
+             ]],
+            ['label' => 'Easier evenings, restful nights', 'h' => 'Wind down at night, and wake up ready.†',
+             'p' => 'A racing mind keeps you awake, and a short night makes tomorrow\'s stress land harder. The same 200 mg of L-theanine that steadies your day helps you wind down at night. In the sleep trial, people took it in the evening. If sleep is your goal, take your two capsules with dinner.†',
+             'with' => 'L-theanine 200 mg.',
+             'big' => [['n' => '9.67 to 8.3.', 't' => '30 healthy adults took 200 mg of L-theanine a day for 4 weeks, in a double-blind crossover trial. Their sleep quality score improved from 9.67 to 8.3. On this scale, lower means better sleep. They also fell asleep faster than on placebo. (PMID 31623400)']],
+             'more' => [
+                 'The daytime part of the same sleep score improved too, on L-theanine. (PMID 31623400)',
+                 'Next-day thinking: verbal fluency and executive function scores improved over the same four weeks. (PMID 31623400)',
+             ]],
+            ['label' => 'Energy, stamina and recovery', 'h' => 'Energy for the climb, and a faster bounce-back.†',
+             'p' => 'Your heart never takes a day off. CoQ10 is a working part of the energy chain inside your cells, and heart muscle uses a lot of it. PressBalance gives 100 mg in a microencapsulated form. Aged garlic and beetroot were each studied in active adults for stamina and recovery.†',
+             'with' => 'Microencapsulated CoQ10 100 mg, aged garlic 400 mg (4 mg SAC), nitrate-standardized beetroot.',
+             'big' => [
+                 ['n' => '1.1 days sooner.', 't' => 'Endurance athletes aged 40 to 65 took 1.2 g of aged garlic extract a day for 12 weeks. They recovered from exercise 1.1 days sooner than placebo. (PMID 40084199)'],
+                 ['n' => '675 vs 583 seconds.', 't' => 'Men drank 500 mL of beetroot juice a day for 6 days. They lasted 675 seconds at severe effort, against 583 on placebo. (PMID 19661447)'],
+             ],
+             'more' => [
+                 'Aged garlic: power rose 10.2 W, and power at the lactate threshold 11.8 W, against placebo, in 12 weeks. (PMID 40084199)',
+                 'Beetroot: moderate exercise took 19% less oxygen per watt of work, against placebo. (PMID 19661447)',
+                 'CoQ10: 100 mg a day raised blood CoQ10 by a median 1.36 mg/l in two months, against a 0.23 mg/l fall on placebo. The men\'s median starting level was 1.26 mg/l. (PMID 14695934)',
+                 'CoQ10: at 300 mg a day for 8 days, people felt less fatigue and held their sprint speed better through long cycling sessions. (PMID 18272335)',
+             ]],
+        ],
+        'timeline' => [
+            ['when' => 'Day 1', 'h' => 'Make it part of a meal.', 'p' => 'Two capsules a day, preferably with a meal. If you take medication for blood pressure, ask your doctor before you start. In studies, single doses acted within hours. One 200 mg dose of L-theanine lowered cortisol further than placebo by 1 hour. One shot of beetroot juice helped arteries widen by 2.5 hours. (PMID 34562208, 31035478)'],
+            ['when' => 'Week 1', 'h' => 'Calm and stamina first.†', 'p' => 'In studies, L-theanine acted from the first dose. Six days of beetroot juice stretched men\'s effort to 675 seconds, against 583 on placebo. (PMID 34562208, 23107346, 19661447)'],
+            ['when' => 'Weeks 2 to 4', 'h' => 'Easier nights.†', 'p' => 'In four weeks, people taking 200 mg of L-theanine a day fell asleep faster than on placebo. Their sleep quality score improved from 9.67 to 8.3. (PMID 31623400)'],
+            ['when' => 'Weeks 6 to 12', 'h' => 'Healthy numbers, faster recovery.†', 'p' => 'In 6 weeks, olive leaf supported healthy daytime and 24-hour blood pressure. Aged garlic protected artery widening in 6 weeks. Athletes on aged garlic recovered 1.1 days sooner by week 12. (PMID 26951205, 16484556, 40084199)'],
+            ['when' => 'Month 6 and on', 'h' => 'Keep it going.†', 'p' => 'A daily hibiscus drink supported healthy blood pressure and raised the body\'s own antioxidants over 6 months. Healthy pressure is daily work, so keep going. (PMID 35758855)'],
+        ],
+        'feel' => ['When will I feel something?', 'Calm comes first. In studies, one 200 mg dose of L-theanine lowered cortisol further than placebo within an hour. Sleep improved over four weeks. Vessel support builds with daily use: the olive leaf and aged garlic studies ran 6 weeks, and the athletes\' recovery study 12 weeks. Give it three months, and track your readings at home.† (PMID 34562208, 31623400, 26951205, 16484556, 40084199)'],
+        /* the approved questions after "When will I feel something?". The healthy-blood-pressure guide (learn/goals.php) asks
+           its two near-repeats in the same words, so the page drops them (pd_faq_order()); the guide keeps its own answers.
+           The medication answer ends with the label caution word for word (tests/product_pages_test.php holds it to the
+           label). */
+        'faq' => [
+            ['Why L-theanine in a blood pressure formula?', 'Because stress moves your numbers too. In healthy young adults who reacted most to stress, a stressful task pushed systolic pressure 22 mmHg above resting on placebo. With 200 mg of L-theanine it rose 5. Every PressBalance serving carries 200 mg.† (PMID 23107346)'],
+            ['Will it help me sleep?', 'L-theanine is in PressBalance for calm, and calm carries into the night. In a 4-week double-blind trial, healthy adults taking 200 mg a day fell asleep faster than on placebo. If sleep is your goal, take your two capsules with dinner.† (PMID 31623400)'],
+            ['I exercise. Will it help?', 'Two of its ingredients were studied in active adults. Endurance athletes taking 1.2 g of aged garlic extract a day recovered from exercise 1.1 days sooner than placebo. Men drinking beetroot juice for 6 days lasted 675 seconds at severe effort, against 583 on placebo.† (PMID 40084199, 19661447)'],
+            ['Will I taste garlic?', 'Each serving comes in two vegetable capsules, so you swallow it rather than taste it. Take them with a meal, as the label says.'],
+            ['Can I take it with my medication?', 'Ask your doctor first, and never change a prescription on your own. Tell your doctor if you take a blood thinner or aspirin, or have surgery coming up. Garlic supplements can raise bleeding risk, and CoQ10 can interact with warfarin. The label says: Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, particularly medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs.'],
+            ['Do my habits still matter?', 'Yes. Salt is the big one, and most of it hides in bread, sauces and restaurant food. A brisk walk most days helps. PressBalance works alongside those habits, every day.†'],
+            ['Should I check my readings at home?', 'Yes. Same time each day, seated, after five quiet minutes. Write each one down. A week of home readings shows your trend, and it gives your doctor more to go on.'],
         ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal. If you take medication for blood pressure, ask your doctor before you start.'],
                      'month' => ['Blood pressure support, every day', 'Garlic, hibiscus, olive leaf and beetroot for your vessels, L-theanine for calm and CoQ10 for energy, in the same two capsules each day.']],
@@ -436,16 +565,25 @@ return [
                 ['Aged garlic, standardized to SAC', 'Long aging trades raw garlic\'s harsh compounds for stable S-allyl cysteine (SAC): 1%, or 4 mg per serving. In a six-week placebo-controlled trial, aged garlic helped healthy adults\' arteries keep their ability to widen under strain.'],
                 ['Hibiscus and olive leaf polyphenols', 'Hibiscus calyx, the deep red of hibiscus tea, brings anthocyanins. Olive leaf brings oleuropein and hydroxytyrosol. Two polyphenol families that support healthy vascular tone and circulatory balance.'],
                 ['Beetroot nitrate, a nitric oxide route', 'Bacteria on your tongue turn beetroot\'s nitrate into nitrite, and your body turns nitrite into nitric oxide, the molecule that signals artery walls to relax. Aged garlic has its own nitric oxide research.'],
-                ['L-theanine, for the stress side', 'The amino acid that makes a cup of tea feel calm. In a crossover study, 200 mg held back the rise in blood pressure during stressful mental tasks in the people who reacted most.'],
+                ['L-theanine, for the stress side', 'The amino acid that makes a cup of tea feel calm. In a crossover study, 200 mg held back the rise in blood pressure after stressful mental tasks in the people who reacted most.'],
             ],
         ],
         'compare' => [
+            ['Both sides of healthy pressure', 'Your vessels and your stress response', 'Often the vessels only'],
             ['Garlic', 'Aged garlic extract, standardized to 1% SAC: 4 mg per serving', 'Usually plain garlic, when there is any'],
-            ['Support for the stress side', 'L-theanine, 200 mg', 'Rarely included'],
-            ['CoQ10', 'Microencapsulated, 100 mg', 'Usually none'],
-            ['Plant compounds for vessel tone', 'Four: aged garlic, hibiscus, olive leaf and beetroot', 'Varies'],
+            ['Plants for vessel tone', 'Four: aged garlic, hibiscus, olive leaf and beetroot', 'Varies'],
+            ['Calm and sleep support', 'L-theanine, 200 mg', 'Rarely included'],
+            ['Heart energy', 'Microencapsulated CoQ10, 100 mg', 'Rarely included'],
         ],
-        'science' => ['aged-garlic', 'olive-leaf', 'l-theanine-31623400', 'coq10'],
+        /* eleven studies under the five outcomes: the four cards the page carried and the seven the approved page adds. Three
+           more are cited line by line in the copy (olive leaf 26051429, hibiscus 30764582, L-theanine 16930802). */
+        'science' => [
+            'Healthy blood pressure' => ['olive-leaf', 'hibiscus-35758855'],
+            'Flexible arteries and healthy circulation' => ['aged-garlic', 'beetroot-31035478'],
+            'Calm under pressure' => ['l-theanine-23107346', 'l-theanine-34562208'],
+            'Easier evenings, restful nights' => ['l-theanine-31623400'],
+            'Energy, stamina and recovery' => ['aged-garlic-40084199', 'beetroot-19661447', 'coq10', 'coq10-18272335'],
+        ],
     ],
     'UPW-GLUCOSEMAX-60' => [
         'band' => 'Follow your meal from the gut to the cell',

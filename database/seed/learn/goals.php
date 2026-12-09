@@ -30,9 +30,11 @@ return [
     ['h' => 'The basics that matter most', 'p' => "Salt is the big one: most of it comes from bread, sauces, cheese and restaurant food rather than the shaker. Potassium from vegetables, beans and fruit balances it. A brisk walk most days helps. Weight around the middle, alcohol beyond a drink or two, poor sleep and unmanaged stress all push the numbers up, and each is worth working on.\n\nMeasure at home, same time of day, seated, after five quiet minutes, and write it down. A week of your own readings tells you more than a single one at the doctor's office."],
     ['h' => 'Where a supplement fits', 'p' => "PressBalance brings aged garlic, hibiscus, olive leaf, beetroot, L-theanine and CoQ10 together to support blood pressure already in the healthy range and healthy vascular tone.† If you take blood-pressure medication, talk to your doctor before you start."],
   ],
+  /* the first two ask in the words of PressBalance's approved page questions (2026-12-08), so its product page, which
+     answers them in its own words, drops these as repeats (pd_faq_order()); this guide keeps its own answers */
   'faq' => [
-    ['q' => 'How long before the habits show?', 'a' => 'Salt and walking can move readings within two to four weeks, and weight takes longer. Take PressBalance every day alongside those habits.'],
-    ['q' => 'What does L-theanine do in a blood pressure formula?', 'a' => 'L-theanine, the calming amino acid in green tea, supports relaxation and a calm cardiovascular response.†'],
+    ['q' => 'Do my habits still matter?', 'a' => 'Salt and walking can move readings within two to four weeks, and weight takes longer. Take PressBalance every day alongside those habits.'],
+    ['q' => 'Why L-theanine in a blood pressure formula?', 'a' => 'L-theanine, the calming amino acid in green tea, supports relaxation and a calm cardiovascular response.†'],
     ['q' => 'When should I take it?', 'a' => 'Two capsules a day, preferably with a meal, as the label says.'],
   ],
 ],

@@ -1343,11 +1343,11 @@ $pdCleanup = static function () use ($db, $pdIds, $pdBuyerEmail, $pdPartnerRef):
 };
 $pdCleanup();
 
-/* ---- fixtures: four bottles on their real labels (PressBalance and MaxDetox carry their approved 064 text, CellifeIQ its
+/* ---- fixtures: four bottles on their real labels (MaxDetox carries its approved 064 text, CellifeIQ and PressBalance their
    outcome-page text from 097), a 4-bottle and a 2-bottle pack, Mix & save at 2/3/4 bottles = 5/10/15%, WELCOME15 live and
    first-order only ---- */
 $pdCopy = require __DIR__.'/../database/seed/product_copy_064.php';
-foreach ((array)((require __DIR__.'/../database/seed/product_copy_097.php')['text'] ?? []) as $pdSku => $pdText) if ($pdSku === 'UPW-CELLIFEIQ-60') $pdCopy['text'][$pdSku] = $pdText;
+foreach ((array)((require __DIR__.'/../database/seed/product_copy_097.php')['text'] ?? []) as $pdSku => $pdText) if (in_array($pdSku, ['UPW-CELLIFEIQ-60', 'UPW-PRESSBALANCE-60'], true)) $pdCopy['text'][$pdSku] = $pdText;
 $pdIns = $db->prepare("INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,image,description,category,status,sku,is_pack,pack_pv,product_type) VALUES (?,?,?,?,25,25,?,'',?,?,'1',?,?,0,?)");
 foreach ([[GAP_PD_PRESS, 'GAPPD Press', 39.99, 33.00, 50, (string)$pdCopy['text']['UPW-PRESSBALANCE-60'], 'Healthy Blood Pressure', 'UPW-PRESSBALANCE-60', 0, 0],
           [GAP_PD_CELL, 'GAPPD Cell', 39.99, 33.00, 50, (string)$pdCopy['text']['UPW-CELLIFEIQ-60'], 'Antioxidant Support', 'UPW-CELLIFEIQ-60', 0, 0],
@@ -1383,7 +1383,7 @@ $pdClean = static fn(string $html): bool => $html !== '' && preg_match('/PHP-(ER
 $pdPage = static fn(int $id, array $session = []): string => gap_rb_page('product.php', ['id' => $id], [], $session + ['m_country' => 'US']);
 $pdHero = static fn(string $html): string => gap_between($html, '<body>', '<section class="pd-banner');   /* the strip, the header and the buy column */
 
-/* ---- PressBalance: the outcome headline and three benefits, then the price, the one offer, the button ---- */
+/* ---- PressBalance: the outcome headline and five benefits, then the price, the one offer, the button ---- */
 $press = $pdPage(GAP_PD_PRESS);
 $pressOut = product_outcome('UPW-PRESSBALANCE-60');
 $head = esc((string)$pressOut['pd_head']);
@@ -1391,7 +1391,7 @@ gap_check('(a) the PressBalance page renders cleanly', $pdClean($press) && str_c
 gap_check('(a) its outcome headline shows once, with its dagger', substr_count($press, $head) === 1 && str_contains($press, '<p class="pd-outcome">'.$head.'<sup>&dagger;</sup></p>'));
 $points = gap_between($press, '<ul class="pd-points">', '</ul>');
 preg_match_all('~<li>(.*?)</li>~s', $points, $pli);
-gap_check('(a) three benefits under it, each a label claim ending in its dagger', count($pli[0]) === 3 && !array_filter($pli[0], static fn($li) => !str_ends_with($li, '<sup>&dagger;</sup></li>'))
+gap_check('(a) five benefits under it, each a label claim ending in its dagger', count($pli[0]) === 5 && !array_filter($pli[0], static fn($li) => !str_ends_with($li, '<sup>&dagger;</sup></li>'))
     && str_contains($points, 'with 400 mg of aged garlic (4 mg SAC) and 300 mg of hibiscus<sup>&dagger;</sup>'), $points);
 $pos = []; foreach (['h1' => '<h1>GAPPD Press</h1>', 'outcome' => 'class="pd-outcome"', 'points' => 'class="pd-points"', 'price' => 'class="price"', 'button' => 'id="addBtn"', 'pitch' => 'class="pd-pitch"', 'benefits' => '<h2>Benefits</h2>'] as $k => $needle) $pos[$k] = strpos($press, $needle);
 $ordered = !in_array(false, $pos, true); $prev = -1; foreach ($pos as $at) { if ($at === false || $at <= $prev) { $ordered = false; break; } $prev = $at; }

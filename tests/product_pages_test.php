@@ -336,5 +336,21 @@ foreach ($converted as $sku) {
     if (isset($b['pd_head'])) pp("{$name}: its headline is stored without the dagger the page adds", !str_contains((string)$b['pd_head'], '†'));
 }
 
+/* PressBalance (approved 2026-12-08). Its stat row and chip say "11 human studies": the approved page counts its eleven
+   study cards ("Eleven cards on the page, in five groups by outcome"), and three more studies are linked line by line in
+   its copy, so the count is held to the cards, as CellifeIQ's is. Its own medication answer replaces the generic one, so
+   it must still end with the label caution word for word. */
+if (isset($pages['UPW-PRESSBALANCE-60'])) {
+    $pb = $pages['UPW-PRESSBALANCE-60'];
+    $pbFlat = static function ($v) use (&$pbFlat): array { if (is_string($v)) return [$v]; $out = []; if (is_array($v)) foreach ($v as $x) $out = array_merge($out, $pbFlat($x)); return $out; };
+    $pbSci = (array)($pb['science'] ?? []); $pbKeys = array_is_list($pbSci) ? $pbSci : array_merge(...array_values(array_map(static fn($x) => (array)$x, $pbSci)));
+    $pbCards = count(array_unique(array_filter(array_map(static fn($k) => study_shown($studies[$k] ?? null) ? (string)$studies[$k]['pmid'] : '', $pbKeys), 'strlen')));
+    $pbStated = preg_match_all('/\b(\d+) human studies\b/i', implode("\n", array_merge($pbFlat($pb['key'] ?? []), $pbFlat($pb['chips'] ?? []))), $pbm) ? array_unique(array_map('intval', $pbm[1])) : [];
+    pp('PressBalance: its "11 human studies" (stat row and chip) is its eleven study cards', $pbCards === 11 && count(product_research('UPW-PRESSBALANCE-60', 6)) === 11 && $pbStated === [11], $pbCards.' cards, stated '.implode(', ', $pbStated));
+    $pbMed = ''; foreach (pd_faq_items($pb['faq'] ?? []) as $qa) if (pd_faq_key($qa[0]) === pd_faq_key('Can I take it with my medication?')) $pbMed = $qa[1];
+    pp('PressBalance: its medication answer says to ask a doctor first and ends with the label caution word for word', str_starts_with($pbMed, 'Ask your doctor first')
+        && str_ends_with($pbMed, ' The label says: '.(string)(supplement_facts('UPW-PRESSBALANCE-60')['caution'] ?? '-')), $pbMed);
+}
+
 echo $fails === 0 ? "\nPRODUCT PAGES PASS\n" : "\n{$fails} PRODUCT PAGES FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

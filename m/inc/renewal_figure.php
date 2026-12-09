@@ -1,6 +1,6 @@
 <?php
 /* Fig. 2, renewal from your own stem cells: bone marrow, then blood, then tissue, with NAD+ powering the upkeep inside
-   every cell, and the CellifeIQ ingredient at each step (the approved CellifeIQ page, 2026-12-08). Drawn like Fig. 1
+   every cell (the approved CellifeIQ page, 2026-12-08, describes exactly that and nothing more). Drawn like Fig. 1
    (m/inc/relay_figure.php) and with its styles: plain HTML in reading order, so the words stay editable and a screen reader
    reads the figure as its own text alternative, step by step, then the caption. Every ingredient named is on the
    CellifeIQ label (the NAD+ StemGen Blend, and Cordyceps sinensis in the antioxidant blend). Names only, no amounts: the
@@ -24,10 +24,8 @@ function renewal_figure_html(?callable $study = null): string {
         .'</ol>';
     $h .= '<ul class="relay-feeds">'
         .'<li><b>Power</b><span>Inside every cell, NAD+ powers the upkeep. NMN builds NAD+.</span><span class="relay-ing">'.$link('NMN', 36482258).'</span></li>'
-        .'<li><b>Telomeres</b><span>The protective caps on your chromosomes. Astragalus is the root studied for healthy telomeres.</span><span class="relay-ing">'.$link('Astragalus root', 39275278).'</span></li>'
-        .'<li><b>Fuel</b><span>The fast-renewing cells of your gut lining and immune system burn glutamine.</span><span class="relay-ing">L-glutamine</span></li>'
         .'</ul>';
-    $h .= '<figcaption id="fig-renewal-cap"><b>Fig. 2.</b> Renewal from your own stem cells: bone marrow, then blood, then tissue, with NAD+ powering the upkeep, and the CellifeIQ ingredient at each step.<sup>&dagger;</sup>'
+    $h .= '<figcaption id="fig-renewal-cap"><b>Fig. 2.</b> Renewal from your own stem cells: bone marrow, then blood, then tissue, with NAD+ powering the upkeep.<sup>&dagger;</sup>'
         .(!$study ? ' <a href="#research">See the studies <span aria-hidden="true">&rsaquo;</span></a>' : '').'</figcaption>';
     return $h.'</figure>';
 }

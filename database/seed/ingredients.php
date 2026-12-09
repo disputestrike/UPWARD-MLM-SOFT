@@ -91,7 +91,7 @@ return [
   'vitamin-b6' => ['name' => 'Vitamin B6', 'match' => ['vitamin b-6', 'vitamin b6', 'pyridoxine'],
     'what' => 'Pyridoxine, a B vitamin involved in more than a hundred enzyme reactions, most of them in protein and energy metabolism.', 'why' => 'Supports energy metabolism and normal nerve function.†', 'ref' => $ODS('VitaminB6')],
   'vitamin-c' => ['name' => 'Vitamin C', 'match' => ['vitamin c'],
-    'what' => 'Ascorbic acid. It turns used vitamin E back into its active form, and glutathione does the same for vitamin C. CellifeIQ takes it from acerola cherry, one of the richest natural sources.', 'why' => 'Supports collagen formation for healthy skin, immune function and antioxidant protection, and contributes to the reduction of tiredness and fatigue.†', 'ref' => $ODS('VitaminC')],
+    'what' => 'Ascorbic acid. It turns used vitamin E back into its active form, and glutathione does the same for vitamin C. CellifeIQ takes it from acerola cherry, one of the richest natural sources.', 'why' => 'Supports immune function, collagen formation and antioxidant protection.†', 'ref' => $ODS('VitaminC')],
 
   /* ---- cells and antioxidants ---- */
   'glutathione' => ['name' => 'Glutathione (Opitac® + Emothion®)', 'buzz' => true, 'match' => ['glutathione'],
@@ -123,7 +123,7 @@ return [
   'pomegranate' => ['name' => 'Pomegranate', 'match' => ['pomegranate'], 'what' => 'Extract of the fruit, rich in punicalagins.', 'why' => 'Supports antioxidant defense.†'],
   'blueberry' => ['name' => 'Blueberry', 'match' => ['blueberry'], 'what' => 'Extract of the whole berry, rich in anthocyanins.', 'why' => 'Supports antioxidant defense.†'],
   'schisandra' => ['name' => 'Schisandra berry', 'match' => ['schisandra'], 'what' => 'The "five-flavor berry" of Chinese practice.', 'why' => 'Supports liver health and resilience to stress.†'],
-  'aloe-vera' => ['name' => 'Aloe vera', 'match' => ['aloe vera', 'aloe polymannose'], 'what' => 'The inner leaf gel of the aloe vera plant, here two ways: aloe vera extract, studied for skin moisture and elasticity, and aloe polymannose (acemannan), the long-chain sugar purified from aloe vera.', 'why' => 'Supports skin moisture and elasticity, and a healthy immune system.†', 'ref' => $NCCIH('aloe-vera')],
+  'aloe-vera' => ['name' => 'Aloe vera', 'match' => ['aloe vera', 'aloe polymannose'], 'what' => 'The inner leaf gel of the aloe vera plant. Aloe vera is studied for skin moisture and elasticity. It comes here two ways: aloe vera extract, and aloe polymannose (acemannan), the long-chain sugar purified from aloe vera.', 'why' => 'Supports skin moisture and elasticity, and a healthy immune system.†', 'ref' => $NCCIH('aloe-vera')],
   'aloe-vera-leaf' => ['name' => 'Aloe vera leaf', 'match' => ['aloe vera leaf'], 'what' => 'The leaf of the aloe vera plant, here as a 200:1 concentrated extract.', 'why' => ''],
   'beta-glucan' => ['name' => 'Yeast beta glucan', 'buzz' => true, 'match' => ['beta glucan'],
     'what' => 'A fiber from the cell wall of baker\'s yeast. Immune cells recognize it through Dectin-1, a receptor on their surface built to detect beta glucans.', 'why' => 'Supports a healthy immune response.†'],
@@ -135,7 +135,7 @@ return [
   'nori' => ['name' => 'Nori', 'match' => ['nori'], 'what' => 'The red seaweed used to wrap sushi.', 'why' => ''],
   'vitamin-e' => ['name' => 'Vitamin E', 'match' => ['vitamin e'], 'what' => 'The fat-soluble antioxidant that guards cell membranes, here in its natural d-alpha form. Vitamin C turns used vitamin E back into its active form. In a study that tagged both forms, the body held on to natural vitamin E about twice as well as the synthetic kind. CellifeIQ uses d-alpha tocopherol. Thrive gives it as d-alpha tocopheryl succinate.', 'why' => 'Supports antioxidant protection of cell membranes.†', 'ref' => $ODS('VitaminE')],
   'selenium' => ['name' => 'Selenium', 'match' => ['selenium'], 'what' => 'A trace mineral the body builds into its antioxidant enzymes. Most glutathione peroxidases, the enzymes that use glutathione to turn hydrogen peroxide into water, are built around selenium.', 'why' => 'Supports antioxidant defense and thyroid function.†', 'ref' => $ODS('Selenium')],
-  'zinc' => ['name' => 'Zinc', 'match' => ['zinc'], 'what' => 'An essential mineral the body has no store of, so it needs a steady daily supply. It comes here as a chelate, zinc bound to amino acids. PrimeMax uses zinc bisglycinate, which was absorbed better than zinc gluconate in a head-to-head study.', 'why' => 'Supports immune function, healthy skin, antioxidant defense, and normal cell division and DNA synthesis.† In PrimeMax it also helps maintain normal testosterone levels.†', 'ref' => $ODS('Zinc')],
+  'zinc' => ['name' => 'Zinc', 'match' => ['zinc'], 'what' => 'An essential mineral the body has no store of, so it needs a steady daily supply. It comes here as a chelate, zinc bound to amino acids. PrimeMax uses zinc bisglycinate, which was absorbed better than zinc gluconate in a head-to-head study.', 'why' => 'Supports immune function, antioxidant defense and healthy skin.† In PrimeMax it also helps maintain normal testosterone levels.†', 'ref' => $ODS('Zinc')],
 
   /* ---- men's vitality ---- */
   'tongkat-ali' => ['name' => 'Tongkat ali (Eurycoma longifolia)', 'buzz' => true, 'match' => ['tongkat'],

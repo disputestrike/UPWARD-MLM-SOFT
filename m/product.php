@@ -386,7 +386,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   <?php if ($__steps): $__lifePic = people_photo_html('home-hero', 'A woman holding a glass of water in her kitchen', 'pd-expect-photo'); ?>
   <div class="pd-expect-grid<?= $__lifePic !== '' ? ' has-photo' : '' ?>"><div>
 <?php if ($__tl): /* the five stages, then the guarantee as its own line under them */ ?>
-  <div class="sec-head"><h2 class="h2" id="expect-h">What to expect over time</h2></div>
+  <div class="sec-head"><p class="sub">The timeline</p><h2 class="h2" id="expect-h">What to expect over time</h2></div>
   <?= pd_timeline_html($__tl, $__exNote) ?>
   <?php if ($__mbl2 !== ''): ?><p class="pd-expect-guar"><b>Day 30: Love it, or your money back.</b> Not feeling it? Email us inside the <?= esc($__mbl2) ?> window and we refund the bottle.</p><?php endif; ?>
 <?php else: ?>
@@ -553,7 +553,7 @@ if (!empty($__rungs)) foreach ($__rungs as $__r) if ($__r['n'] === ($__first ?? 
   <?php /* read from the box's place on every scroll frame, so a jump from below the box to above it (or back) is never missed */ ?>
   if(bar){ var sbT=false,sbU=function(){sbT=false;bar.classList.toggle('show',f.getBoundingClientRect().bottom<0);}; window.addEventListener('scroll',function(){if(!sbT){sbT=true;requestAnimationFrame(sbU);}},{passive:true}); window.addEventListener('resize',sbU); sbU(); }
   <?php /* "See all N studies" on a phone shows the studies after the first two (m/inc/facts.php research_html) */ ?>
-  document.querySelectorAll('.pd-research-all').forEach(function(b){b.addEventListener('click',function(){var g=document.getElementById(b.getAttribute('aria-controls'));if(!g)return;g.classList.add('is-all');b.setAttribute('aria-expanded','true');b.hidden=true;var h=g.querySelector('.pd-study-more h3');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true});}});});
+  document.querySelectorAll('.pd-research-all').forEach(function(b){b.addEventListener('click',function(){var g=document.getElementById(b.getAttribute('aria-controls'));if(!g)return;g.classList.add('is-all');b.setAttribute('aria-expanded','true');b.hidden=true;var h=g.querySelector('.pd-study-more h3,.pd-study-more h4');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true});}});});
   if(window.upwEvent) window.upwEvent('ViewContent',<?= json_encode(track_product_payload($p, (float)$unit['local'], (string)$unit['currency']), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
 })();
 </script>

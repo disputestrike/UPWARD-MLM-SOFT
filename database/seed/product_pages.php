@@ -44,9 +44,11 @@ declare(strict_types=1);
  *             'with' => the "Ingredients behind it" line, 'big' => [['n' => 'the big figure line.', 't' => the
  *             sentence(s) under it], ...] (one or two), 'more' => [string, ...] ("More proof": a fold under the big
  *             numbers on a phone, open from a tablet up), and optionally 'parts' => [[title, text], ...] (numbered
- *             steps), 'diagram' => a figure's name ('relay': m/inc/relay_figure.php, 'renewal':
- *             m/inc/renewal_figure.php; a new one is registered in pd_diagrams()), 'tm' => the trademark line under the
- *             section]. Each figure is drawn once a page, and one section carries the trademark line.
+ *             steps, drawn straight after the story and before the big numbers), 'parts_h' => a lead-in line over
+ *             them, 'diagram' => a figure's name ('relay': m/inc/relay_figure.php, 'renewal':
+ *             m/inc/renewal_figure.php; a new one is registered in pd_diagrams()), drawn after the steps, 'tm' => the
+ *             trademark line after the figure]. Each figure is drawn once a page, and one section carries the
+ *             trademark line.
  *   timeline five stages [['when' => 'Day 1' / 'Days 1 to 14' / 'Weeks 3 to 5' ..., 'h' => headline, 'p' => text], ...]
  *            under "What to expect over time", in place of 'expect' (keep 'expect' and 'feel': other code and tests
  *            read them). The page adds the bottle-count and Smartship sentence after stage 1's text and, under the
@@ -58,7 +60,7 @@ declare(strict_types=1);
  *   seo_desc the page's meta description, used exactly as written
  * Text in these blocks (and in a grouped science heading) goes through pd_rich() in m/inc/facts.php, so it is always
  * escaped. It may carry, exactly where the approved copy puts them: "†" (printed as a superscript dagger; add none the
- * copy does not have), "(PMID 12345678)" or "(PMID 123, 456)" (printed as "(see the study)" or "(see studies 1, 2)",
+ * copy does not have), "(PMID 12345678)" or "(PMID 123, 456)" (printed as "(see the study)" or "(see study 1, study 2)",
  * each a link to its PubMed record; any other reference, such as "(EU Register, Regulation (EU) 432/2012)", stays plain
  * text) and "**bold**" for a lead-in phrase. Nothing else is markup. Never stored: the proposals' conditional lines
  * ("[With your yes:]", "If you confirm", "If confirmed"), owner questions, chair or build notes.
@@ -74,7 +76,7 @@ return [
         'seo' => 'Glutathione + NAD+ for Skin, Energy & Renewal',
         'seo_desc' => 'Opitac®, the only FDA GRAS-notified glutathione, plus Emothion®, NMN for NAD+ and a stem cell support blend. For radiant skin, steady energy and renewal.',
         'eyebrow' => 'Skin · Energy · Cell renewal',
-        'pd_head' => 'Radiant skin, steady energy and cells that keep renewing',
+        'pd_head' => 'Radiant skin, steady energy and cells that keep renewing.',
         'pd_points' => [
             'Radiant, even-looking skin, with Emothion®, a glutathione with its own 12-week skin trial, plus aloe vera and vitamin C for collagen',
             'Steady daily energy, with NMN to build NAD+, the molecule every cell uses to turn food into energy',
@@ -150,7 +152,8 @@ return [
                  'In a double-blind trial, AFA extract, curcumin and broccoli sprout sulforaphane, all three in CellifeIQ, raised circulating stem cells after 7 and 38 days (PMID 32521810).',
                  'Vitamin D3 and zinc each have a role in the process of cell division, and zinc contributes to normal DNA synthesis.†',
              ],
-             /* all six StemGen ingredients, in the label's order */
+             /* all six StemGen ingredients, in the label's order, under the approved lead-in */
+             'parts_h' => 'All six StemGen ingredients, in label order:',
              'parts' => [
                  ['Yeast beta glucan', 'Supports a healthy immune system. Stressed women taking it for 12 weeks reported more vigor (PMID 23378458).†'],
                  ['Astragalus root', 'The root studied for healthy telomeres, the protective caps on your chromosomes. An astragalus-based supplement lengthened them in 6 months (PMID 39275278).†'],

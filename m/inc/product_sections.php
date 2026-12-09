@@ -16,6 +16,12 @@ declare(strict_types=1);
 
 require_once __DIR__.'/facts.php';
 
+/* A text field of the seed, trimmed; '' for anything that is not a string (a value typed as a list by mistake prints
+   nothing rather than "Array"). */
+function pd_str($x): string {
+    return is_string($x) ? trim($x) : '';
+}
+
 /* The non-empty strings of a list, trimmed. */
 function pd_strings($list): array {
     $out = [];
@@ -26,7 +32,7 @@ function pd_strings($list): array {
 /* A [title, text] pair (or ['t' => ..., 'p' => ...]) as two trimmed strings; ['', ''] when it is not one. */
 function pd_pair($x): array {
     if (!is_array($x)) return ['', ''];
-    return [trim((string)($x[0] ?? $x['t'] ?? '')), trim((string)($x[1] ?? $x['p'] ?? ''))];
+    return [pd_str($x[0] ?? $x['t'] ?? ''), pd_str($x[1] ?? $x['p'] ?? '')];
 }
 
 /* The chips under the guarantee card: up to four credentials, no dagger (they are not claims). A chip that says it was
@@ -61,12 +67,12 @@ function pd_key_html($key): string {
     $cards = [];
     foreach ((array)($key['cards'] ?? []) as $c) {
         if (!is_array($c)) continue;
-        $t = trim((string)($c['t'] ?? '')); $lines = pd_strings($c['lines'] ?? []);
+        $t = pd_str($c['t'] ?? ''); $lines = pd_strings($c['lines'] ?? []);
         if ($t !== '' || $lines) $cards[] = [$t, $lines];
     }
-    $head = trim((string)($key['h'] ?? '')); $lead = trim((string)($key['p'] ?? '')); $stats = pd_strings($key['stats'] ?? []);
+    $head = pd_str($key['h'] ?? ''); $lead = pd_str($key['p'] ?? ''); $stats = pd_strings($key['stats'] ?? []);
     if (!$cards && $head === '' && !$stats) return '';
-    $eyebrow = trim((string)($key['eyebrow'] ?? '')); if ($eyebrow === '') $eyebrow = 'The key ingredients';
+    $eyebrow = pd_str($key['eyebrow'] ?? ''); if ($eyebrow === '') $eyebrow = 'The key ingredients';
     $h = '<section class="pd-key" aria-labelledby="key-h"><div class="wrap">'
        . '<div class="pd-key-head">'.($head !== '' ? '<p class="eyebrow">'.pd_rich($eyebrow).'</p><h2 id="key-h">'.pd_rich($head).'</h2>' : '<h2 id="key-h">'.pd_rich($eyebrow).'</h2>')
        . ($lead !== '' ? '<p class="pd-key-lead">'.pd_rich($lead).'</p>' : '').'</div>';
@@ -90,8 +96,8 @@ function pd_who_html($who): string {
     foreach ((array)($who['personas'] ?? []) as $x) { [$t, $p] = pd_pair($x); if ($t !== '' || $p !== '') $personas[] = [$t, $p]; }
     $fit = pd_strings($who['fit'] ?? []);
     if (!$personas && !$fit) return '';
-    $head = trim((string)($who['h'] ?? '')); if ($head === '') $head = 'Who it is for';
-    $fitHead = array_key_exists('fit_h', $who) ? trim((string)$who['fit_h']) : 'Best for you if';
+    $head = pd_str($who['h'] ?? ''); if ($head === '') $head = 'Who it is for';
+    $fitHead = array_key_exists('fit_h', $who) ? pd_str($who['fit_h']) : 'Best for you if';
     $h = '<section class="pd-who" aria-labelledby="who-h"><div class="wrap"><h2 class="h2" id="who-h">'.pd_rich($head).'</h2>';
     if ($personas) {
         $h .= '<ul class="pd-who-personas">';
@@ -124,28 +130,42 @@ function pd_diagram_html(string $name): string {
 }
 
 /* What <Name> does for you: one article per outcome, numbered 01 to 05. Each: a short label, the headline, the story,
-   "Ingredients behind it", the big numbers, and "More proof" (a fold on a phone, open on a computer); a section may add
-   numbered steps (parts) and a figure (diagram), and one a trademark line (tm): CellifeIQ draws Fig. 2 under its stem
-   cell section and Fig. 1 under its antioxidant chain. */
+   "Ingredients behind it", then (where the section has them) its numbered steps (parts, under an optional lead-in,
+   parts_h), its figure (diagram) and a trademark line (tm), then the big numbers and "More proof" (a fold on a phone,
+   open on a computer, where the proof sits beside the story). The steps come straight after the story, as the approved
+   CellifeIQ page orders them: all six StemGen ingredients under its stem cell story, the four links of the chain, Fig. 1
+   and the trademark line under its antioxidant story, each before its big numbers. */
 function pd_does_html($does, string $productName): string {
     $items = [];
-    foreach (is_array($does) ? $does : [] as $d) if (is_array($d) && trim((string)($d['h'] ?? '')) !== '') $items[] = $d;
+    foreach (is_array($does) ? $does : [] as $d) if (is_array($d) && pd_str($d['h'] ?? '') !== '') $items[] = $d;
     if (!$items) return '';
     $h = '<section class="pd-does" aria-labelledby="does-h"><div class="wrap">'
-       . '<div class="sec-head"><h2 class="h2" id="does-h">What '.htmlspecialchars($productName, ENT_QUOTES, 'UTF-8').' does for you</h2></div><div class="pd-does-list">';
+       . '<div class="sec-head"><p class="sub">The benefits</p><h2 class="h2" id="does-h">What '.htmlspecialchars($productName, ENT_QUOTES, 'UTF-8').' does for you</h2></div><div class="pd-does-list">';
     foreach (array_slice($items, 0, 5) as $i => $d) {
         $n = sprintf('%02d', $i + 1);
-        $label = trim((string)($d['label'] ?? '')); $story = trim((string)($d['p'] ?? '')); $with = trim((string)($d['with'] ?? ''));
+        $label = pd_str($d['label'] ?? ''); $story = pd_str($d['p'] ?? ''); $with = pd_str($d['with'] ?? '');
         $h .= '<article class="pd-does-item" aria-labelledby="does-'.$n.'-h"><div class="pd-does-copy">'
             . '<p class="pd-does-label"><span class="pd-does-n" aria-hidden="true">'.$n.'</span>'.($label !== '' ? '<span>'.pd_rich($label).'</span>' : '').'</p>'
-            . '<h3 id="does-'.$n.'-h">'.pd_rich(trim((string)$d['h'])).'</h3>'
+            . '<h3 id="does-'.$n.'-h">'.pd_rich(pd_str($d['h'])).'</h3>'
             . ($story !== '' ? '<p class="pd-does-story">'.pd_rich($story).'</p>' : '')
             . ($with !== '' ? '<p class="pd-does-with"><span>Ingredients behind it</span> '.pd_rich($with).'</p>' : '')
             . '</div>';
+        $parts = [];
+        foreach ((array)($d['parts'] ?? []) as $x) { [$pt, $px] = pd_pair($x); if ($pt !== '' || $px !== '') $parts[] = [$pt, $px]; }
+        if ($parts) {
+            $partsHead = pd_str($d['parts_h'] ?? '');
+            $h .= '<div class="pd-does-steps">'.($partsHead !== '' ? '<p class="pd-does-steps-h">'.pd_rich($partsHead).'</p>' : '').'<ol class="pd-story-parts pd-does-parts">';
+            foreach ($parts as $pi => [$pt, $px]) $h .= '<li><span class="pd-story-n" aria-hidden="true">'.sprintf('%02d', $pi + 1).'</span><div>'.($pt !== '' ? '<b>'.pd_rich($pt).'</b>' : '').($px !== '' ? '<p>'.pd_rich($px).'</p>' : '').'</div></li>';
+            $h .= '</ol></div>';
+        }
+        $fig = pd_diagram_html(pd_str($d['diagram'] ?? ''));
+        if ($fig !== '') $h .= '<div class="pd-does-fig">'.$fig.'</div>';
+        $tm = pd_str($d['tm'] ?? '');
+        if ($tm !== '') $h .= '<p class="pd-story-tm">'.pd_rich($tm).'</p>';
         $big = '';
         foreach ((array)($d['big'] ?? []) as $b) {
             if (!is_array($b)) continue;
-            $bn = trim((string)($b['n'] ?? '')); $bt = trim((string)($b['t'] ?? ''));
+            $bn = pd_str($b['n'] ?? ''); $bt = pd_str($b['t'] ?? '');
             if ($bn === '' && $bt === '') continue;
             $big .= '<li>'.($bn !== '' ? '<p class="pd-big-n">'.pd_rich($bn).'</p>' : '').($bt !== '' ? '<p class="pd-big-t">'.pd_rich($bt).'</p>' : '').'</li>';
         }
@@ -155,17 +175,6 @@ function pd_does_html($does, string $productName): string {
             if ($more) { $h .= '<details class="pd-does-more"><summary>More proof</summary><ul>'; foreach ($more as $m) $h .= '<li>'.pd_rich($m).'</li>'; $h .= '</ul></details>'; }
             $h .= '</div>';
         }
-        $parts = [];
-        foreach ((array)($d['parts'] ?? []) as $x) { [$pt, $px] = pd_pair($x); if ($pt !== '' || $px !== '') $parts[] = [$pt, $px]; }
-        if ($parts) {
-            $h .= '<ol class="pd-story-parts pd-does-parts">';
-            foreach ($parts as $pi => [$pt, $px]) $h .= '<li><span class="pd-story-n" aria-hidden="true">'.sprintf('%02d', $pi + 1).'</span><div>'.($pt !== '' ? '<b>'.pd_rich($pt).'</b>' : '').($px !== '' ? '<p>'.pd_rich($px).'</p>' : '').'</div></li>';
-            $h .= '</ol>';
-        }
-        $fig = pd_diagram_html(trim((string)($d['diagram'] ?? '')));
-        if ($fig !== '') $h .= '<div class="pd-does-fig">'.$fig.'</div>';
-        $tm = trim((string)($d['tm'] ?? ''));
-        if ($tm !== '') $h .= '<p class="pd-story-tm">'.pd_rich($tm).'</p>';
         $h .= '</article>';
     }
     /* "More proof" is folded on a phone and open from a tablet up; with no script it stays a plain fold that opens on a tap */
@@ -181,7 +190,7 @@ function pd_timeline_html($timeline, string $stageOneNote = ''): string {
     $i = 0;
     foreach (is_array($timeline) ? $timeline : [] as $s) {
         if (!is_array($s)) continue;
-        $when = trim((string)($s['when'] ?? '')); $head = trim((string)($s['h'] ?? '')); $text = trim((string)($s['p'] ?? ''));
+        $when = pd_str($s['when'] ?? ''); $head = pd_str($s['h'] ?? ''); $text = pd_str($s['p'] ?? '');
         if ($head === '' && $text === '') continue;
         $li .= '<li>'.($when !== '' ? '<em>'.pd_rich($when).'</em>' : '').($head !== '' ? '<b>'.pd_rich($head).'</b>' : '').'<span>'.pd_rich($text).($i === 0 ? $stageOneNote : '').'</span></li>';
         $i++;

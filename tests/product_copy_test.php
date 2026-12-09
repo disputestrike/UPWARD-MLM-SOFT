@@ -31,6 +31,12 @@ foreach ($copy095['was'] as $sku => $list) foreach ($list as $h) if (!preg_match
 $copy097 = require $root.'/database/seed/product_copy_097.php';
 foreach ($copy097['text'] as $sku => $t) $copy['text'][$sku] = $t;
 foreach ($copy097['was'] as $sku => $list) foreach ($list as $h) if (!preg_match('/^[0-9a-f]{64}$/', $h)) pc("a 097 digest for {$sku} is a sha256", false, $h);
+/* 097 is applied once (bin/migrate.php records it after its first run, and the deploy runs it), so it must not reach main
+   before every bottle's text is in its seed: a reminder in every run until then, for the lead's merge checklist */
+$lineup097 = ['UPW-CARDIOFLOW-60', 'UPW-PRESSBALANCE-60', 'UPW-GLUCOSEMAX-60', 'UPW-CELLIFEIQ-60', 'UPW-UROBALANCE-60', 'UPW-PRIMEMAX-60', 'UPW-MAXDETOX-60', 'UPW-ONFIRE-60', 'UPW-THRIVE-60'];
+$missing097 = array_values(array_diff($lineup097, array_keys($copy097['text'])));
+if ($missing097) echo 'NOTE - migration 097 holds '.(9 - count($missing097)).' of the 9 bottle texts; do not merge to main until it holds all nine (missing: '.implode(', ', $missing097).")
+";
 $skus =['UPW-CARDIOFLOW-60', 'UPW-PRESSBALANCE-60', 'UPW-GLUCOSEMAX-60', 'UPW-CELLIFEIQ-60', 'UPW-UROBALANCE-60', 'UPW-PRIMEMAX-60', 'UPW-MAXDETOX-60', 'UPW-ONFIRE-60', 'UPW-THRIVE-60'];
 pc('the migration has a text and the digests it may replace for each of the nine bottles, and nothing else',
     array_keys($copy['text']) == $skus || (count($copy['text']) === 9 && !array_diff($skus, array_keys($copy['text'])) && !array_diff($skus, array_keys($copy['was']))));
@@ -185,12 +191,23 @@ foreach ($skus as $sku) {
     $doesParts = array_values(array_filter((array)($p['does'] ?? []), static fn($d) => is_array($d) && !empty($d['parts'])));
     if (!$st && $doesParts) {
         /* an outcome page tells its story in its outcome sections ('does'): each section with numbered parts names three
-           or more, each a title and a text, and the checks below read every section. A study's own amount may stand in a
-           line that carries its PubMed marker (the studied dose, never the bottle's). */
+           or more, each a title and a text, and the checks below read every section. A study's own amount may stand only
+           in a study line (a big number's sentence, a "More proof" line), and only in the sentence that carries its
+           PubMed marker (the studied dose, never the bottle's); the story, headline, label, "Ingredients behind it", the
+           big figure itself and the parts are held to the label word for word. */
         $flat = static function ($v) use (&$flat): array { if (is_string($v)) return [$v]; $o = []; if (is_array($v)) foreach ($v as $x) $o = array_merge($o, $flat($x)); return $o; };
         $doesStrings = $flat($p['does']);
         $storyText = implode(' ', $doesStrings);
-        $storyAmountText = implode(' ', array_filter($doesStrings, static fn($s) => !preg_match('/\(PMIDs? \d/', $s)));
+        $uncited = static fn(string $t): string => implode(' ', array_filter(preg_split('/(?<=[.!?])†?\s+/u', $t) ?: [$t], static fn($x) => !preg_match('/\(PMIDs? \d/', $x)));
+        $amountParts = [];
+        foreach ((array)$p['does'] as $d) {
+            if (!is_array($d)) continue;
+            $study = array_merge(array_map(static fn($x) => is_array($x) ? (string)($x['t'] ?? '') : '', (array)($d['big'] ?? [])), array_map('strval', array_filter((array)($d['more'] ?? []), 'is_string')));
+            foreach ($study as $t) $amountParts[] = $uncited($t);
+            $rest = $d; unset($rest['more']); $rest['big'] = array_map(static fn($x) => is_array($x) ? (string)($x['n'] ?? '') : '', (array)($d['big'] ?? []));
+            $amountParts = array_merge($amountParts, $flat($rest));
+        }
+        $storyAmountText = implode(' ', $amountParts);
         pc("{$name}: its outcome sections tell the story: each section with parts names three to six, each a title and a text",
             !array_filter($doesParts, static fn($d) => count((array)$d['parts']) < 3 || count((array)$d['parts']) > 6
                 || array_filter((array)$d['parts'], static fn($x) => !is_array($x) || count($x) !== 2 || trim((string)$x[0]) === '' || trim((string)$x[1]) === '')));

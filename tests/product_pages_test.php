@@ -30,8 +30,8 @@ pp('pd_rich: **bold** is the one markup, and what is inside it is escaped too', 
 pp('pd_rich: the dagger becomes a superscript dagger, exactly where the copy puts it', pd_rich('Supports energy.†') === 'Supports energy.<sup>&dagger;</sup>' && pd_rich('No claim here.') === 'No claim here.');
 pp('pd_rich: one PMID becomes "(see the study)", linked to its PubMed record',
     pd_rich('They ate less. (PMID 12037659)†') === 'They ate less. ('.$cite(12037659, 'see the study').')<sup>&dagger;</sup>', pd_rich('They ate less. (PMID 12037659)†'));
-pp('pd_rich: several PMIDs become "(see studies 1, 2)", each number its own link',
-    pd_rich('Recovery trials (PMID 11788381, 34684429)') === 'Recovery trials (see studies '.$cite(11788381, '1').', '.$cite(34684429, '2').')');
+pp('pd_rich: several PMIDs become "(see study 1, study 2)", each its own link with a word to tap (a lone digit was a 5 px target)',
+    pd_rich('Recovery trials (PMID 11788381, 34684429)') === 'Recovery trials (see '.$cite(11788381, 'study 1').', '.$cite(34684429, 'study 2').')');
 pp('pd_rich: any other reference stays plain text, and a marker that is not a PubMed id is left as written',
     pd_rich('(EU Register, Regulation (EU) 432/2012)†') === '(EU Register, Regulation (EU) 432/2012)<sup>&dagger;</sup>' && pd_rich('(PMID pending)') === '(PMID pending)');
 
@@ -55,7 +55,10 @@ pp('research_html prints each group\'s name as a heading before its cards',
 pp('on a phone the first two cards show and the rest fold behind "See all N studies", group headings with them',
     substr_count($html, '<article class="pd-study"') === 2 && substr_count($html, '<article class="pd-study pd-study-more"') === 3 && str_contains($html, '<div class="pd-research-group pd-study-more"><h3>Cellular energy</h3></div>')
     && str_contains($html, '>See all 5 studies</button>'));
-pp('a bottle\'s own flat list prints as before, with no group heading', !str_contains(research_html('UPW-PRIMEMAX-60', 'PrimeMax'), 'pd-research-group'));
+pp('grouped cards are h4 under their group\'s h3, in a grid marked for two columns on a computer',
+    substr_count($html, '<article class="pd-study') === substr_count($html, '<h4>') && !preg_match('/<article class="pd-study[^"]*"><h3>/', $html) && str_contains($html, '<div class="pd-research-grid is-grouped" id="researchGrid">'));
+$flatHtml = research_html('UPW-PRIMEMAX-60', 'PrimeMax');
+pp('a bottle\'s own flat list prints as before, with no group heading, its cards h3', !str_contains($flatHtml, 'pd-research-group') && !str_contains($flatHtml, '<h4>') && str_contains($flatHtml, '<div class="pd-research-grid" id="researchGrid">'));
 
 /* chips */
 $chips = pd_chips_html(['Caffeine-free', 'Third-party lab tested', 'Niacin-bound chromium, 286% DV', '29 ingredients in 2 capsules', 'A fifth chip'], 'UPW-LABFIXTURE-NO');
@@ -89,20 +92,34 @@ $does = pd_does_html([
     ['label' => 'Weight loss, with your plan', 'h' => 'Supports weight loss as part of a diet and exercise program.†', 'p' => 'You bring the meals.†', 'with' => 'garcinia (50% HCA), MCT oil.',
      'big' => [['n' => 'Up to 8.7% less body fat.', 't' => 'In a 1-year trial. (PMID 15159244)'], ['n' => '1.67 kg lighter.', 't' => 'On a 16-week program. (PMID 18326600)']], 'more' => ['CLA, 18 trials. (PMID 17490954)']],
     ['label' => 'Antioxidant chain', 'h' => 'The chain, link by link.†', 'p' => 'Story.', 'with' => 'NAC.', 'big' => [['n' => '31% more glutathione.', 't' => 'In eight days.']],
-     'parts' => [['Defend: TetraSOD®', 'Two sentences.'], ['Supply', 'More.']], 'diagram' => 'relay', 'tm' => 'Opitac® is a registered trademark of Mitsubishi Corporation Life Sciences Limited.'],
+     'parts_h' => 'All four links:', 'parts' => [['Defend: TetraSOD®', 'Two sentences.'], ['Supply', 'More.']], 'diagram' => 'relay', 'tm' => 'Opitac® is a registered trademark of Mitsubishi Corporation Life Sciences Limited.'],
     ['label' => 'Energy', 'h' => 'Steady energy.†', 'p' => 'P.', 'with' => 'B6.', 'big' => [['n' => 'Within 4 hours.', 't' => 'T.']], 'diagram' => 'no-such-figure'],
     ['label' => 'No headline', 'h' => ''],
 ], 'On<Fire>');
-pp('what it does: an h2 with the (escaped) name, one article per outcome with a headline, numbered 01 to 03',
-    str_starts_with($does, '<section class="pd-does" aria-labelledby="does-h">') && str_contains($does, '<h2 class="h2" id="does-h">What On&lt;Fire&gt; does for you</h2>') && substr_count($does, '<article class="pd-does-item"') === 3
+pp('what it does: an eyebrow and an h2 with the (escaped) name, one article per outcome with a headline, numbered 01 to 03',
+    str_starts_with($does, '<section class="pd-does" aria-labelledby="does-h">') && str_contains($does, '<div class="sec-head"><p class="sub">The benefits</p><h2 class="h2" id="does-h">What On&lt;Fire&gt; does for you</h2></div>') && substr_count($does, '<article class="pd-does-item"') === 3
     && str_contains($does, '<span class="pd-does-n" aria-hidden="true">01</span><span>Weight loss, with your plan</span>') && str_contains($does, '<h3 id="does-03-h">Steady energy.<sup>&dagger;</sup></h3>') && !str_contains($does, 'does-04-h'));
 pp('what it does: the story, "Ingredients behind it", big numbers and "More proof" as a fold after them',
     str_contains($does, '<p class="pd-does-with"><span>Ingredients behind it</span> garcinia (50% HCA), MCT oil.</p>') && str_contains($does, '<p class="pd-big-n">Up to 8.7% less body fat.</p><p class="pd-big-t">In a 1-year trial. ('.$cite(15159244, 'see the study').')</p>')
     && strpos($does, '<details class="pd-does-more"><summary>More proof</summary><ul><li>CLA, 18 trials.') > strpos($does, '1.67 kg lighter.') && substr_count($does, '<details class="pd-does-more">') === 1);
+$chain = (string)substr($does, (int)strpos($does, 'id="does-02-h"'), (int)strpos($does, 'id="does-03-h"') - (int)strpos($does, 'id="does-02-h"'));
+pp('what it does: the approved order inside a section with steps: the story, the steps under their lead-in, the figure and the trademark line, then the big numbers',
+    $chain !== '' && strpos($chain, 'pd-does-story') < strpos($chain, '<div class="pd-does-steps"><p class="pd-does-steps-h">All four links:</p><ol')
+    && strpos($chain, 'pd-does-steps') < strpos($chain, 'pd-does-fig') && strpos($chain, 'pd-does-fig') < strpos($chain, 'pd-story-tm') && strpos($chain, 'pd-story-tm') < strpos($chain, 'pd-does-proof')
+    && !str_contains(pd_does_html([['h' => 'H.', 'parts' => [['A', 'a']]]], 'X'), 'pd-does-steps-h'));
 pp('what it does: one section may carry numbered parts, the relay figure and its trademark line; an unknown figure draws nothing',
     str_contains($does, '<ol class="pd-story-parts pd-does-parts"><li><span class="pd-story-n" aria-hidden="true">01</span><div><b>Defend: TetraSOD®</b><p>Two sentences.</p></div></li>') && substr_count($does, '<div class="pd-does-fig"><figure class="relay"') === 1
     && str_contains($does, '<p class="pd-story-tm">Opitac® is a registered trademark of Mitsubishi Corporation Life Sciences Limited.</p>') && pd_diagram_html('no-such-figure') === '' && pd_diagram_html('') === '' && isset(pd_diagrams()['relay']));
 pp('what it does: nothing prints with no section', pd_does_html([], 'X') === '' && pd_does_html([['h' => '']], 'X') === '');
+/* a value typed as a list where the template reads text prints nothing: no PHP warning, no "Array" on the page */
+$warned = [];
+set_error_handler(static function (int $no, string $msg) use (&$warned): bool { $warned[] = $msg; return true; });
+$bad = pd_key_html(['h' => ['x'], 'p' => ['x'], 'eyebrow' => ['x'], 'cards' => [['t' => ['x'], 'lines' => ['L']]], 'stats' => ['1 a']])
+    .pd_who_html(['h' => ['x'], 'personas' => [[['x'], 'text']], 'fit' => ['F']])
+    .pd_does_html([['h' => 'H.', 'label' => ['x'], 'p' => ['x'], 'with' => ['x'], 'big' => [['n' => ['x'], 't' => 'T.']], 'parts_h' => ['x'], 'parts' => [['A', ['x']]], 'diagram' => ['x'], 'tm' => ['x']], ['h' => ['x']]], 'X')
+    .pd_timeline_html([['when' => ['x'], 'h' => 'H.', 'p' => 'P.']]).implode('', array_map(static fn($q) => pd_rich($q[0]).pd_rich($q[1]), pd_faq_items([[['x'], 'A.']])));
+restore_error_handler();
+pp('a value typed as a list where text belongs prints nothing, with no PHP warning and no "Array"', !$warned && !str_contains($bad, 'Array') && str_contains($bad, 'pd-does-item'), implode(' | ', $warned));
 
 /* the timeline */
 $tl = pd_timeline_html([['when' => 'Day 1', 'h' => 'Set the routine.', 'p' => 'One capsule before breakfast.'], ['when' => 'Days 1 to 14', 'h' => 'Appetite settles.†', 'p' => 'Within three days (PMID 27166077).†'],
@@ -200,13 +217,22 @@ foreach ($converted as $sku) {
     $cited = []; foreach ($pm[1] as $list) foreach (preg_split('/\s*(?:,|;|and)\s*/', $list) ?: [] as $id) $cited[$id] = true;
     $unknown = array_keys(array_diff_key($cited, $studyPmids));
     pp("{$name}: every PubMed id the page cites has its record in ingredient_studies.php", !$unknown, implode(', ', $unknown));
+    /* and a record the page may show: no study in patients and no null result, in the copy as on the cards */
+    $notShown = array_values(array_filter(array_keys($cited), static fn($id) => !array_filter($studies, static fn($s) => (string)($s['pmid'] ?? '') === (string)$id && study_shown($s))));
+    pp("{$name}: every study the copy links is one a page may show (not a patient study, not a null result)", !$notShown, implode(', ', $notShown));
     $onPage = $cited; foreach ($sciKeys as $k) if (!empty($studies[$k]['pmid'])) $onPage[(string)$studies[$k]['pmid']] = true;
     $counts = preg_match_all('/\b(\d+) published (?:human )?studies\b/i', $all, $cm) ? array_unique(array_map('intval', $cm[1])) : [];
-    /* the stated count is either every study the page links, or the study cards under "The science" (CellifeIQ's approved
-       stat, "18 published studies", counts its eighteen cards; five more studies are linked line by line in its copy) */
+    /* the stated count is the number of distinct studies the page links (SPEC). One explicit exception per bottle, where its
+       approved copy defines the count as its study cards instead */
+    $countsCards = [
+        /* APPROVED.md, 2026-12-08: "Ten new study cards take the page from 8 to 18"; the stat "18 published studies" counts
+           the eighteen cards under The science, and five more studies are linked line by line in the copy */
+        'UPW-CELLIFEIQ-60' => true,
+    ];
     $cardCount = count(array_unique(array_filter(array_map(static fn($k) => (string)($studies[$k]['pmid'] ?? ''), $sciKeys), 'strlen')));
-    pp("{$name}: a stated \"N published studies\" is the number of study cards it shows ({$cardCount}) or of studies the page links (".count($onPage).')',
-        !array_filter($counts, static fn($n) => $n !== count($onPage) && $n !== $cardCount), implode(', ', $counts));
+    $expected = isset($countsCards[$sku]) ? $cardCount : count($onPage);
+    pp("{$name}: a stated \"N published studies\" is ".(isset($countsCards[$sku]) ? 'its number of study cards' : 'the number of studies the page links')." ({$expected})",
+        !array_filter($counts, static fn($n) => $n !== $expected), implode(', ', $counts));
     /* the words */
     pp("{$name}: none of the words the copy rules rule out, and no em or en dash, in any field", !preg_match($banned, $all), (string)(preg_match('/.{0,30}(?:'.trim(substr($banned, 1, strrpos($banned, '/') - 1)).').{0,30}/iu', $all, $mm) ? $mm[0] : ''));
     pp("{$name}: no conditional line, owner question or note from the proposals", !preg_match($conditional, $all));
@@ -216,10 +242,10 @@ foreach ($converted as $sku) {
         $claimText = implode("\n", array_merge($fields['eyebrow'], $fields['chips'], $fields['key'], $fields['does'], $fields['timeline'], $fields['pd_head'], $fields['pd_points']));
         pp("{$name}: no weight-loss line in its claims (its label prints none)", !preg_match('/weight[- ]loss|lose weight|weight management/i', $claimText));
     }
-    /* every amount with a unit in the bullets, chips and key cards is the label's (a study line, one carrying its PMID, may give the amount studied) */
+    /* every amount with a unit in the bullets, chips and key cards is the label's (a study sentence, the one carrying its PMID, may give the amount studied) */
     $label = strtolower(implode(' | ', array_map(static fn($r) => ($r['n'] ?? '').' '.($r['a'] ?? '').' '.($r['note'] ?? '').' '.($r['dv'] ?? ''), (array)($f['rows'] ?? []))));
     $amountLines = array_merge($fields['pd_points'], $fields['chips'], array_map(static fn($c) => (string)($c['t'] ?? ''), $cards));
-    foreach ($cards as $c) foreach (pd_strings($c['lines'] ?? []) as $l) if (!preg_match('/\(PMIDs? \d/', $l)) $amountLines[] = $l;
+    foreach ($cards as $c) foreach (pd_strings($c['lines'] ?? []) as $l) foreach (preg_split('/(?<=[.!?])†?\s+/u', $l) ?: [$l] as $sentence) if (!preg_match('/\(PMIDs? \d/', $sentence)) $amountLines[] = $sentence;
     $amounts = implode("\n", $amountLines);
     preg_match_all('/(\d[\d,]*(?:\.\d+)?)\s?(mg|mcg|iu|fu|cfu)\b/i', $amounts, $m);
     $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($label, strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;

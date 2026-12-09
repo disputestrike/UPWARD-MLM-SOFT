@@ -369,8 +369,8 @@ function product_outcome(string $sku): array {
 
 /* Approved product-page copy as HTML, for every field of the outcome-page blocks (key, who, does, timeline, faq, chips,
    eyebrow). Everything is escaped first; then "**words**" becomes bold, the dagger † becomes <sup>&dagger;</sup>, and each
-   "(PMID n)" or "(PMID n, m)" marker becomes small PubMed links: "(see the study)" for one study, "(see studies 1, 2)" for
-   several. Any other reference, such as "(EU Register, Regulation (EU) 432/2012)", stays plain text. Nothing else is
+   "(PMID n)" or "(PMID n, m)" marker becomes small PubMed links: "(see the study)" for one study, "(see study 1, study 2)"
+   for several (each link a word and its number, wide enough to tap: a lone digit was a 5 px target). Any other reference, such as "(EU Register, Regulation (EU) 432/2012)", stays plain text. Nothing else is
    markup, so new copy is never echoed unescaped. */
 function pd_rich(string $text): string {
     $h = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
@@ -380,8 +380,8 @@ function pd_rich(string $text): string {
         $ids = array_values(array_filter(preg_split('/\s*(?:,|;|and)\s*/', $m[1]) ?: [], 'strlen'));
         $link = static fn(string $id, string $label): string => '<a class="pd-cite" href="https://pubmed.ncbi.nlm.nih.gov/'.(int)$id.'/" target="_blank" rel="noopener nofollow" title="PubMed '.(int)$id.'">'.$label.'</a>';
         if (count($ids) === 1) return '('.$link($ids[0], 'see the study').')';
-        $links = []; foreach ($ids as $i => $id) $links[] = $link($id, (string)($i + 1));
-        return '(see studies '.implode(', ', $links).')';
+        $links = []; foreach ($ids as $i => $id) $links[] = $link($id, 'study '.($i + 1));
+        return '(see '.implode(', ', $links).')';
     }, $h);
 }
 function goal_line(string $goal): string { return (string)(outcomes_all()['goals'][$goal] ?? ''); }
@@ -460,12 +460,16 @@ function research_html(string $sku, string $productName, ?array $rows = null): s
     $rows = $rows ?? product_research($sku, 6);
     if (!$rows) return '';
     $e = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    /* grouped studies (an outcome page's 'science' map): each group's name is an h3 and its cards' titles h4, so the
+       outline says which group a card belongs to; the grid runs two wide on a computer (upward.css section 34) */
+    $grouped = (bool)array_filter($rows, static fn($r) => trim((string)($r['group'] ?? '')) !== '');
+    $ct = $grouped ? 'h4' : 'h3';
     /* the science behind the formula, the way Seed shows its trials: the ingredient, the study, what it found, and the
        PubMed record (owner, 2026-12-04: lead with the science, any dose, no hedging) */
     $h = '<section class="pd-research" id="research" aria-labelledby="research-h"><div class="wrap">'
        . '<div class="sec-head"><p class="sub">The science</p><h2 class="h2" id="research-h">The research behind '.$e($productName).'</h2></div>'
        . '<p class="pd-research-lead">Clinically studied ingredients, in published human studies. Every study links to its PubMed record.</p>'
-       . '<div class="pd-research-grid" id="researchGrid">';
+       . '<div class="pd-research-grid'.($grouped ? ' is-grouped' : '').'" id="researchGrid">';
     /* a phone shows the first two studies and "See all N studies" for the rest (mobile build, 2026-12-07: the section ran
        to 2,600-5,000 px there); a computer or tablet shows every one, as before (upward.css section 34) */
     $group = '';
@@ -476,7 +480,7 @@ function research_html(string $sku, string $productName, ?array $rows = null): s
         if ($g !== '' && $g !== $group) $h .= '<div class="pd-research-group'.($ri >= 2 ? ' pd-study-more' : '').'"><h3>'.pd_rich($g).'</h3></div>';
         $group = $g;
         $s = $r['study']; $name = trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$r['entry']['name']));
-        $h .= '<article class="pd-study'.($ri >= 2 ? ' pd-study-more' : '').'"><h3>'.$e($name).'</h3>'
+        $h .= '<article class="pd-study'.($ri >= 2 ? ' pd-study-more' : '').'"><'.$ct.'>'.$e($name).'</'.$ct.'>'
             . (trim((string)($s['found'] ?? '')) !== '' ? '<p class="pd-study-found">'.$e($s['found']).'<sup>&dagger;</sup></p>' : '')
             . '<dl>'
             . '<div><dt>Kind of study</dt><dd>'.$e($s['design']).'</dd></div>'

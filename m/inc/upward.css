@@ -1153,7 +1153,7 @@ button.pd-tile img{object-fit:contain;padding:6%}
 .pd-banner.has-photo{background:#1c1a16 var(--pd-banner) center/cover no-repeat}
 .pd-banner.has-photo::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(28,26,22,.62),rgba(28,26,22,.86))}
 .pd-banner .wrap{position:relative}
-.pd-banner .eyebrow{color:#e6c98a}
+.pd-banner .eyebrow:not(#_){color:#e6c98a}   /* :not(#_): the site-wide dark-gold eyebrow rule outranked it, so it read dark gold on the dark photo */
 .pd-banner h2:not(#_){margin:6px 0 26px;max-width:20ch;font-size:clamp(1.8rem,3.4vw,2.8rem);line-height:1.1;color:#fff8f0}
 .pd-banner-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .pd-banner-card{padding:18px;border-radius:14px;background:rgba(255,248,240,.12);border:1px solid rgba(255,248,240,.2);backdrop-filter:blur(6px)}
@@ -1326,6 +1326,7 @@ dialog.zoomx::backdrop{background:rgba(28,26,22,.84)}
 .relay-feeds li>b{font:600 .7rem/1.2 var(--mono,ui-monospace,monospace);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .relay-feeds li>span:not(.relay-ing){font-size:.9rem;line-height:1.45}
 .relay-feeds .relay-ing{margin-top:4px}
+.relay.renewal .relay-feeds{grid-template-columns:minmax(0,1fr)}   /* Fig. 2 has one note under its row, Power */
 .relay figcaption{margin-top:16px;font-size:.84rem;color:var(--muted)}
 .relay figcaption a{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
 @media(max-width:899px){
@@ -1610,7 +1611,7 @@ footer .fg-tog{all:unset;display:inline;font:inherit;color:inherit;letter-spacin
 .pd-does-with span{display:block;margin-bottom:4px;font-family:var(--mono);font-weight:500;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d)}
 .pd-does-big{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .pd-does-big li{padding:18px 20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--canvas)}
-.pd-big-n{margin:0 0 6px;font-size:clamp(1.5rem,3.4vw,2.1rem);font-weight:400;line-height:1.12;letter-spacing:-.02em;color:var(--ink);overflow-wrap:break-word}
+.pd-big-n{margin:0 0 6px;font-size:clamp(1.9rem,6vw,3rem);font-weight:400;line-height:1.08;letter-spacing:-.02em;color:var(--gold-d);overflow-wrap:break-word}
 .pd-big-t{margin:0;font-size:.92rem;line-height:1.55;color:var(--muted)}
 .pd-does-more{margin-top:12px}
 .pd-does-more summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer;list-style:none;border-bottom:1px solid var(--line);font-weight:500;font-size:.95rem;color:var(--ink)}
@@ -1618,10 +1619,16 @@ footer .fg-tog{all:unset;display:inline;font:inherit;color:inherit;letter-spacin
 .pd-does-more summary::after{content:"+";font-weight:300;font-size:1.3rem;line-height:1;color:var(--muted)}
 .pd-does-more[open] summary::after{content:"\2212"}
 .pd-does-more ul{margin:12px 0 0;padding:0 0 0 18px;display:grid;gap:8px;font-size:.9rem;line-height:1.55;color:var(--muted)}
+/* a closed "More proof" that ends its section leaves the line under it to the next section's top rule (two rules 28 px
+   apart read as a slip) */
+.pd-does-item > .pd-does-proof:last-child .pd-does-more:not([open]) summary{border-bottom:0}
+.pd-does-steps-h{margin:0 0 10px;font-family:var(--mono);font-weight:500;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d)}
 .pd-does-fig .relay{margin-top:0}
 @media(min-width:900px){
   .pd-does-item{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);column-gap:48px;row-gap:24px;padding:44px 0;align-items:start}
-  .pd-does-item > .pd-does-parts,.pd-does-item > .pd-does-fig,.pd-does-item > .pd-story-tm{grid-column:1 / -1}
+  /* the proof beside the story; the steps, the figure and the trademark line across the page under them */
+  .pd-does-item > .pd-does-proof{grid-column:2;grid-row:1}
+  .pd-does-item > .pd-does-steps,.pd-does-item > .pd-does-fig,.pd-does-item > .pd-story-tm{grid-column:1 / -1}
   .pd-does-parts{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* the five-stage timeline: one stage a row, its time on the left from a tablet up; the guarantee as its own line under it */
@@ -1637,6 +1644,11 @@ footer .fg-tog{all:unset;display:inline;font:inherit;color:inherit;letter-spacin
 .pd-research-group{grid-column:1 / -1;margin:16px 0 -4px}
 .pd-research-group:first-child{margin-top:0}
 .pd-research-group h3:not(#_){margin:0;font-size:1.2rem;font-weight:500;color:var(--ink)}
+/* a grouped card's title is an h4 under its group's h3, drawn as the h3 of an ungrouped card */
+.pd-study h4{margin:0 0 10px;font-size:1.08rem}
+/* grouped studies run two wide on a computer (four columns of 284 px squeezed each value to 116 px, one to three words a
+   line, and left a lone card on its own row) */
+@media(min-width:900px){.pd-research-grid.is-grouped{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}}
 
 /* 35. The shop, the search, the menu, the bag and checkout on a phone, and the frame above every page (mobile build,
    2026-12-07). Measured at 390 x 844 before: the shop 19,323 px long, one card a row (716 px each), the goal chips on

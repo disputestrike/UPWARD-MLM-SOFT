@@ -224,7 +224,9 @@ return [
        against its PubMed abstract). OnFire is the weight-loss bottle: its label prints "Supports weight loss as part of a
        diet and exercise program", so the page leads with weight, and every weight line on the first screen keeps the
        label's condition. Its approved lines that wait on the owner (ChromeMate®, Carnipure®, the CLA and gymnema
-       standardizations) are not here. The story block stays: the approved page does not replace it. */
+       standardizations) are not here. The story block stays: the approved page does not replace it. One word differs from
+       the approved copy, a fact fix: Volek 2002 (PMID 11788381) used "a squat protocol (5 sets, 15-20 repetitions)" and calls
+       it "high-repetition squat exercise", so its two lines say "high-rep squats" where the draft said "heavy squats". */
     'UPW-ONFIRE-60' => [
         'band' => 'Four jobs. Two capsules. Zero caffeine.',   /* the page adds the dagger */
         'seo' => 'Weight Loss Support, Fewer Cravings & Steady Energy',
@@ -323,7 +325,7 @@ return [
              'p' => 'Every workout you repeat counts. Whether you repeat it depends on how you feel the next day. L-carnitine tartrate, the form in OnFire, is the form tested in the recovery trials. Spirulina and CoQ10 were studied for endurance and fatigue. Turmeric, as a 95% root extract, supports a healthy inflammatory response.†',
              'with' => 'L-carnitine tartrate, spirulina, CoQ10, turmeric (95% extract).',
              'big' => [
-                 ['n' => 'Less than half the muscle disruption.', 't' => 'Men taking L-carnitine L-tartrate for 3 weeks had 41 to 45% of placebo\'s muscle disruption on MRI after heavy squats. (PMID 11788381)'],
+                 ['n' => 'Less than half the muscle disruption.', 't' => 'Men taking L-carnitine L-tartrate for 3 weeks had 41 to 45% of placebo\'s muscle disruption on MRI after high-rep squats. (PMID 11788381)'],
                  ['n' => '+11% work output.', 't' => 'After 24 weeks of L-carnitine tartrate, men did 11% more work in a 30-minute performance trial. The control group did not change. (PMID 21224234)'],
              ],
              'more' => [
@@ -335,7 +337,7 @@ return [
         'timeline' => [
             ['when' => 'Day 1', 'h' => 'Set the routine.', 'p' => 'One capsule with 8 ounces of water before breakfast, one before dinner. Pair it with meals you can keep up and exercise you will repeat.'],
             ['when' => 'Days 1 to 14', 'h' => 'Appetite settles.†', 'p' => 'In published studies, psyllium before meals meant less hunger between meals within three days (PMID 27166077). Adults taking HCA, garcinia\'s active acid, ate 15 to 30% fewer calories over a day by week two (PMID 12037659). Gymnema mints used as needed cut sugar cravings 28% in 14 days (PMID 39855349).†'],
-            ['when' => 'Weeks 3 to 5', 'h' => 'Workouts get easier to repeat.†', 'p' => 'Men taking L-carnitine tartrate for 3 weeks had less than half the muscle disruption after heavy squats (PMID 11788381). Adults taking it for 5 weeks recovered better and felt less sore (PMID 34684429). Spirulina added running time to exhaustion in 4 weeks (PMID 20010119).†'],
+            ['when' => 'Weeks 3 to 5', 'h' => 'Workouts get easier to repeat.†', 'p' => 'Men taking L-carnitine tartrate for 3 weeks had less than half the muscle disruption after high-rep squats (PMID 11788381). Adults taking it for 5 weeks recovered better and felt less sore (PMID 34684429). Spirulina added running time to exhaustion in 4 weeks (PMID 20010119).†'],
             ['when' => 'Weeks 8 to 16', 'h' => 'The scale and the tape measure move, as part of a diet and exercise program.†', 'p' => 'Overweight women taking chromium ate less and felt less hungry over 8 weeks (PMID 18715218). On a 16-week weight-loss program, adults using MCT oil ended 1.67 kg lighter than with olive oil (PMID 18326600).†'],
             ['when' => 'Months 6 to 12', 'h' => 'Play the long game.†', 'p' => 'After 24 weeks of L-carnitine tartrate, work output rose 11% (PMID 21224234). After a year, overweight adults taking CLA carried 6.9 to 8.7% less body fat than placebo (PMID 15159244).†'],
         ],

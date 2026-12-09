@@ -94,11 +94,13 @@ return [
     'what' => 'Ascorbic acid. It turns used vitamin E back into its active form, and glutathione does the same for vitamin C. CellifeIQ takes it from acerola cherry, one of the richest natural sources.', 'why' => 'Supports immune function, collagen formation and antioxidant protection.†', 'ref' => $ODS('VitaminC')],
   /* OnFire's blend, explained (approved 2026-12-08): two amino acids with a structure/function line each, and the spices
      and botanicals as a plain 'what' line, with no weight or water claim. Each match is a name only OnFire's label prints
-     (Thrive's blend prints "Grapefruit (fruit)" and "Bromelain": they are not matched here). */
+     (Thrive's blend prints "Grapefruit (fruit)" and "Bromelain": they are not matched here). The approved lines end in
+     "(PMID 8201963)" and "(PMID 7794222, 25598314)"; the guide prints its text escaped, never as links, so the markers are
+     left off here (they printed as raw text). OnFire's page links the same studies in its Cravings and Energy sections. */
   'l-phenylalanine' => ['name' => 'L-Phenylalanine', 'match' => ['phenylalanine'],
-    'what' => 'An essential amino acid from protein foods. Your gut answers it with CCK, one of the signals that tell you that you are full.', 'why' => 'Supports feelings of fullness.† (PMID 8201963)'],
+    'what' => 'An essential amino acid from protein foods. Your gut answers it with CCK, one of the signals that tell you that you are full.', 'why' => 'Supports feelings of fullness.†'],
   'l-tyrosine' => ['name' => 'L-Tyrosine', 'match' => ['tyrosine'],
-    'what' => 'An amino acid your brain uses to make dopamine and noradrenaline.', 'why' => 'Supports focus under pressure.† (PMID 7794222, 25598314)'],
+    'what' => 'An amino acid your brain uses to make dopamine and noradrenaline.', 'why' => 'Supports focus under pressure.†'],
   'clove' => ['name' => 'Clove bud', 'match' => ['clove bud'], 'what' => 'A warming spice.', 'why' => ''],
   'allspice' => ['name' => 'Allspice', 'match' => ['allspice'], 'what' => 'A warming spice.', 'why' => ''],
   'cinnamon-bark' => ['name' => 'Cinnamon bark (Cinnamomum cassia)', 'match' => ['cinnamon bark'], 'what' => 'A concentrated bark extract.', 'why' => ''],

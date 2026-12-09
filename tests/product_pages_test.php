@@ -271,6 +271,21 @@ foreach ($converted as $sku) {
     preg_match_all('/(\d+(?:\.\d+)?%)/', $amounts, $m);
     foreach (array_unique($m[1]) as $pct) if (!str_contains($label, $pct)) $off[] = $pct;
     pp("{$name}: every amount and percentage in the bullets, chips and key cards is one its label prints", !$off, implode(', ', array_unique($off)));
+    /* and in the outcome sections (carry-over, 2026-12-09): the label, headline, story, "Ingredients behind it", the big
+       figure, the steps and the trademark line are held to the label in full; a big number's sentence and a "More proof"
+       line may give a study's own amount only in a sentence its PubMed marker cites. Amounts with a unit only: a big
+       figure ("15 to 30% fewer calories.") is a study result, not the bottle's percentage. */
+    $doesLines = [];
+    foreach ($does as $d) {
+        if (!is_array($d)) continue;
+        foreach ((array)($d['big'] ?? []) as $x) if (is_array($x)) { $doesLines[] = (string)($x['n'] ?? ''); foreach (pp_uncited((string)($x['t'] ?? '')) as $sentence) $doesLines[] = $sentence; }
+        foreach (pd_strings($d['more'] ?? []) as $t) foreach (pp_uncited($t) as $sentence) $doesLines[] = $sentence;
+        $rest = $d; unset($rest['big'], $rest['more'], $rest['diagram']);
+        $doesLines = array_merge($doesLines, $strings($rest));
+    }
+    preg_match_all('/(\d[\d,]*(?:\.\d+)?)\s?(mg|mcg|iu|fu|cfu)\b/i', implode("\n", $doesLines), $m);
+    $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($label, strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;
+    pp("{$name}: every amount in its outcome sections is one its label prints (a study's own amount only in the sentence its PubMed marker cites)", !$off, implode(', ', array_unique($off)));
     /* the blocks as the page draws them, with their study links */
     $drawn = pd_key_html($b['key'] ?? []).pd_who_html($b['who'] ?? []).pd_does_html($b['does'] ?? [], $name).pd_timeline_html($b['timeline'] ?? []).pd_chips_html($b['chips'] ?? [], '');
     foreach (pd_faq_items($b['faq'] ?? []) as $qa) $drawn .= pd_rich($qa[0]).pd_rich($qa[1]);

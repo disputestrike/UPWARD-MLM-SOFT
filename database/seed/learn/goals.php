@@ -142,9 +142,11 @@ return [
     ['h' => 'The basics that matter most', 'p' => "Muscle: lift twice a week and eat enough protein, about a palm-sized portion at each meal. Steps: add a few thousand to what you take now. Sleep seven hours; short sleep raises hunger hormones the next day. Protein and fiber at breakfast, so the morning does not crash. Water, since thirst reads as hunger."],
     ['h' => 'Where a supplement fits', 'p' => "OnFire pairs garcinia (50% HCA), chromium, inositol, L-carnitine and MCT to support metabolism and energy, and it supports weight loss as part of a diet and exercise program.† The label's routine is one capsule with 8 ounces of water before breakfast and one before dinner. It is for adults, and not for use in pregnancy or while nursing."],
   ],
+  /* the first two ask in the words of OnFire's approved page questions (2026-12-08), so its product page, which answers
+     them in its own words, drops these as repeats (pd_faq_order()); this guide keeps its own answers */
   'faq' => [
-    ['q' => 'How does OnFire support weight loss?', 'a' => 'Garcinia (50% HCA), chromium, inositol, L-carnitine and MCT support metabolism, energy and the body\'s use of fat for fuel, so OnFire supports weight loss as part of a diet and exercise program.†'],
-    ['q' => 'Does it contain caffeine?', 'a' => 'No. OnFire is caffeine-free.'],
+    ['q' => 'Will OnFire help me lose weight?', 'a' => 'Garcinia (50% HCA), chromium, inositol, L-carnitine and MCT support metabolism, energy and the body\'s use of fat for fuel, so OnFire supports weight loss as part of a diet and exercise program.†'],
+    ['q' => 'Does it have caffeine? Will it keep me up?', 'a' => 'No. OnFire is caffeine-free.'],
     ['q' => 'Can I take it with GlucoseMax?', 'a' => 'Both carry chromium, and OnFire\'s label asks you not to combine it with other supplements high in chromium. Ask your doctor before taking the two together.'],
   ],
 ],

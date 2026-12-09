@@ -201,7 +201,11 @@ return [
   'use' => '2 capsules daily, preferably with meals, or as directed by a healthcare professional. For best results, take 1 capsule with 8 ounces of water before breakfast and again before dinner. This product should be used in conjunction with a sensible diet and exercise program.',
   'caution' => 'Do not exceed recommended dose. Avoid taking this product in conjunction with other dietary supplements which contain high levels of elemental chromium. This product is not intended for pregnant or nursing mothers or children under the age of 18. If you are diabetic, or have a known medical condition, consult your physician prior to taking this or any dietary supplement. '.$VITA_FACILITY,
   'seals' => $VITA_SEALS, 'for' => $FOR,
-  'highlights' => ['garcinia', 'chromium', 'gymnema', 'l-carnitine', 'mct', 'psyllium'],   /* OnFire's outcome page (approved 2026-12-08): the first four show */
+  /* OnFire's outcome page (approved 2026-12-08): the first four show. The approved order ends "..., mct, psyllium"; psyllium
+     is left off because related_products() scores the first six highlights, and psyllium (MaxDetox's first) put OnFire
+     first in MaxDetox's "Bottles that go with this one" (CellifeIQ dropped out) and made OnFire MaxDetox's quiz pairing.
+     Another bottle's page must not change for this one (lead, 2026-12-09); the lead adds it back if that is accepted. */
+  'highlights' => ['garcinia', 'chromium', 'gymnema', 'l-carnitine', 'mct'],
 ],
 
 'UPW-THRIVE-60' => [

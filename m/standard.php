@@ -101,6 +101,14 @@ $nameFix = [
     40298824 => 'SOD-rich Tetraselmis chuii, from TetraSOD®\'s maker',
     32635494 => 'Tetraselmis chuii marine microalgae',
 ];
+/* a few studies stay with the bottle whose page they were added for, where the rule above would file them with another
+   bottle that ranks the ingredient higher and so change that bottle's group (OnFire's outcome page, 2026-12-09: Thrive
+   and MaxDetox keep their studies as they were) */
+$homeFix = [
+    26051494 => 'UPW-ONFIRE-60',   /* inositol in a carob drink: in OnFire's group since it was added; inositol is no longer an OnFire call-out */
+    26888417 => 'UPW-ONFIRE-60',   /* spirulina and fatigue: OnFire's energy section (spirulina is in OnFire's blend, a Thrive call-out) */
+    27166077 => 'UPW-ONFIRE-60',   /* psyllium and fullness: OnFire's cravings section (psyllium is in OnFire's blend, MaxDetox's lead) */
+];
 
 /* ---- the studies on this page, one card per study ---- */
 $cards = [];
@@ -113,6 +121,7 @@ foreach (ingredient_studies_all() as $sKey => $s) {
     $ing = (string)($s['ingredient'] ?? $sKey);
     $found = trim((string)($s['found'] ?? ''));
     $in = $bottlesFor($ing, $found.' '.(string)($s['measured'] ?? ''), !empty($s['name']) ? $plainName((string)$s['name']) : '');
+    if (isset($homeFix[$pmid], $bottle[$homeFix[$pmid]], $carry[$ing][$homeFix[$pmid]])) $in = [$homeFix[$pmid] => (int)$carry[$ing][$homeFix[$pmid]]] + $in;   /* its home first; the others print as "Also in" */
     if (!$in) continue;
     $guide = ingredients_all()[$ing] ?? [];
     $name = $nameFix[$pmid] ?? (!empty($s['name']) ? (string)$s['name'] : $plainName((string)($guide['name'] ?? $ing)));

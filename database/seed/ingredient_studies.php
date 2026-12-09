@@ -399,8 +399,8 @@ return [
   /* cited line by line in the copy */
   'l-carnitine-11788381' => ['ingredient' => 'l-carnitine', 'name' => 'L-carnitine L-tartrate', 'pmid' => 11788381, 'journal' => 'American Journal of Physiology. Endocrinology and Metabolism', 'year' => 2002,
     'design' => 'Placebo-controlled, balanced crossover trial (1-week washout)', 'participants' => '10 resistance-trained men',
-    'dose' => 'L-carnitine L-tartrate giving 2 g of L-carnitine a day', 'duration' => '3 weeks on each', 'days' => 21, 'measured' => 'Muscle disruption after heavy squats (MRI of the mid-thigh), and blood markers of muscle stress and free radicals',
-    'found' => 'After heavy squats, the area of muscle disruption on MRI was 41 to 45% of the placebo area, and blood markers of muscle stress rose less.'],
+    'dose' => 'L-carnitine L-tartrate giving 2 g of L-carnitine a day', 'duration' => '3 weeks on each', 'days' => 21, 'measured' => 'Muscle disruption after a high-repetition squat bout, 5 sets of 15 to 20 (MRI of the mid-thigh), and blood markers of muscle stress and free radicals',
+    'found' => 'After a high-repetition squat bout (5 sets of 15 to 20), the area of muscle disruption on MRI was 41 to 45% of the placebo area, and blood markers of muscle stress rose less.'],
   'l-phenylalanine-8201963' => ['ingredient' => 'l-phenylalanine', 'name' => 'L-phenylalanine', 'pmid' => 8201963, 'journal' => 'Metabolism', 'year' => 1994,
     'design' => 'Placebo-controlled study on separate occasions (L-phenylalanine, D-phenylalanine or placebo)', 'participants' => '6 normal-weight adults (4 men, 2 women)',
     'dose' => '10 g of L-phenylalanine, 20 minutes before a standard meal', 'duration' => 'Single doses on separate occasions', 'days' => 1, 'measured' => 'Calories eaten at the meal, hunger, desire to eat and fullness, and blood CCK',

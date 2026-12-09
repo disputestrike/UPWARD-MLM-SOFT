@@ -217,6 +217,11 @@ pp('the timeline replaces the thirty-day steps when set, for a short program too
     && str_contains($page, '<p class="pd-expect-guar"><b>Day 30: Love it, or your money back.</b>') && str_contains($page, 'Your first thirty days, step by step.'));
 pp('the questions: the feel question, then the bottle\'s own, then the generic ones, its own printed through pd_rich',
     str_contains($page, '$__qs = pd_faq_order(array_slice($__qs, 0, $__nFirst), $__own, array_slice($__qs, $__nFirst));') && str_contains($page, "!empty(\$__qa[4]) ? pd_rich(\$__q) : esc(\$__q)"));
+/* the compare rows and the What's inside lead keep a number with its unit on a phone, as the new blocks do: "Benfotiamine,
+   250 / mg" and "alpha lipoic acid 300 / mg" split at 375 and 390 px (GlucoseMax's re-verify, 2026-12-09) */
+pp('the compare rows and the What\'s inside lead print through pd_rich, so "250 mg" never breaks after the 250',
+    str_contains($page, '<tr><td><?= pd_rich((string)$__cr[0]) ?></td><td class="y"><?= pd_rich((string)$__cr[1]) ?></td><td><?= pd_rich((string)$__cr[2]) ?></td></tr>')
+    && str_contains($page, '<?= pd_rich($__inLead) ?><sup>&dagger;</sup>') && !str_contains($page, 'esc((string)$__cr[') && !str_contains($page, 'esc($__inLead)'));
 pp('the outcome blocks are never drawn for a pack (its outcome holds no blocks)', str_contains($page, "\$__po = (!\$isPack && function_exists('product_outcome')) ? product_outcome(facts_sku(\$p)) : ['outcome' => ''];")
     && str_contains($page, "\$__eyebrow = (!\$isPack && function_exists('product_outcome'))"));
 $css = pp_read($root, 'm/inc/upward.css');

@@ -407,8 +407,9 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   <div class="pd-compare-wrap"><table class="pd-compare">
     <thead><tr><th></th><th><?= esc($p['product_name']) ?></th><th>A typical bottle</th></tr></thead>
     <tbody>
-      <?php /* the bottle's own rows (database/seed/outcomes.php 'pages' compare): what its formula carries, next to a typical bottle */
-      foreach ((array)($__po2['compare'] ?? []) as $__cr): if (!is_array($__cr) || count($__cr) < 3) continue; ?><tr><td><?= esc((string)$__cr[0]) ?></td><td class="y"><?= esc((string)$__cr[1]) ?></td><td><?= esc((string)$__cr[2]) ?></td></tr><?php endforeach; ?>
+      <?php /* the bottle's own rows (database/seed/outcomes.php 'pages' compare): what its formula carries, next to a typical bottle.
+         Printed through pd_rich() so a number keeps its unit on a phone ("Benfotiamine, 250 / mg" split at 375 px, GlucoseMax's re-verify, 2026-12-09) */
+      foreach ((array)($__po2['compare'] ?? []) as $__cr): if (!is_array($__cr) || count($__cr) < 3) continue; ?><tr><td><?= pd_rich((string)$__cr[0]) ?></td><td class="y"><?= pd_rich((string)$__cr[1]) ?></td><td><?= pd_rich((string)$__cr[2]) ?></td></tr><?php endforeach; ?>
       <?php if (facts_has_blend($__facts)): ?>
       <tr><td>Every ingredient named</td><td class="y">Printed on the label, each blend with its total</td><td>Varies</td></tr>
       <?php else: ?>
@@ -425,8 +426,8 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
 
 <?php if ($__facts): /* the back of the bottle: highlights, the Supplement Facts panel, the ingredient guide and the label text */ ?>
 <section class="pd-facts" id="facts" aria-labelledby="facts-h"><div class="wrap">
-  <?php $__inLead = trim((string)($__po['lead'] ?? ''));   /* the bottle's lead sentence: the key doses, the form, the directions */ ?>
-  <div class="pd-facts-head"><p class="eyebrow">What&rsquo;s inside</p><h2 id="facts-h">What is in <?= esc($p['product_name']) ?>, and why</h2><p><?php if ($__inLead !== ''): ?><?= esc($__inLead) ?><sup>&dagger;</sup><?php else: ?><?= esc($__facts['with']) ?>. <?= esc($__facts['serving']) ?> a serving, <?= (int)$__facts['servings'] ?> servings a bottle.<?php endif; ?></p></div>
+  <?php $__inLead = trim((string)($__po['lead'] ?? ''));   /* the bottle's lead sentence: the key doses, the form, the directions (pd_rich: "300 mg" stays on one line) */ ?>
+  <div class="pd-facts-head"><p class="eyebrow">What&rsquo;s inside</p><h2 id="facts-h">What is in <?= esc($p['product_name']) ?>, and why</h2><p><?php if ($__inLead !== ''): ?><?= pd_rich($__inLead) ?><sup>&dagger;</sup><?php else: ?><?= esc($__facts['with']) ?>. <?= esc($__facts['serving']) ?> a serving, <?= (int)$__facts['servings'] ?> servings a bottle.<?php endif; ?></p></div>
   <?= highlights_html($__sku, 4) ?>
   <?php $__guide = ingredient_guide_html($__sku); if ($__guide !== ''): /* every ingredient and what it does, one tap away: Seed shows its blends and puts the full list behind "View Strains + Ingredients" */
     $__nIng = substr_count($__guide, 'class="ig-item"'); $__nAll = product_label_ingredient_count($__sku);   /* a count only when the guide shows every name printed on the label */ ?>

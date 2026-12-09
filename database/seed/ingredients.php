@@ -92,6 +92,20 @@ return [
     'what' => 'Pyridoxine, a B vitamin involved in more than a hundred enzyme reactions, most of them in protein and energy metabolism.', 'why' => 'Supports energy metabolism and normal nerve function.†', 'ref' => $ODS('VitaminB6')],
   'vitamin-c' => ['name' => 'Vitamin C', 'match' => ['vitamin c'],
     'what' => 'Ascorbic acid. It turns used vitamin E back into its active form, and glutathione does the same for vitamin C. CellifeIQ takes it from acerola cherry, one of the richest natural sources.', 'why' => 'Supports immune function, collagen formation and antioxidant protection.†', 'ref' => $ODS('VitaminC')],
+  /* OnFire's blend, explained (approved 2026-12-08): two amino acids with a structure/function line each, and the spices
+     and botanicals as a plain 'what' line, with no weight or water claim. Each match is a name only OnFire's label prints
+     (Thrive's blend prints "Grapefruit (fruit)" and "Bromelain": they are not matched here). */
+  'l-phenylalanine' => ['name' => 'L-Phenylalanine', 'match' => ['phenylalanine'],
+    'what' => 'An essential amino acid from protein foods. Your gut answers it with CCK, one of the signals that tell you that you are full.', 'why' => 'Supports feelings of fullness.† (PMID 8201963)'],
+  'l-tyrosine' => ['name' => 'L-Tyrosine', 'match' => ['tyrosine'],
+    'what' => 'An amino acid your brain uses to make dopamine and noradrenaline.', 'why' => 'Supports focus under pressure.† (PMID 7794222, 25598314)'],
+  'clove' => ['name' => 'Clove bud', 'match' => ['clove bud'], 'what' => 'A warming spice.', 'why' => ''],
+  'allspice' => ['name' => 'Allspice', 'match' => ['allspice'], 'what' => 'A warming spice.', 'why' => ''],
+  'cinnamon-bark' => ['name' => 'Cinnamon bark (Cinnamomum cassia)', 'match' => ['cinnamon bark'], 'what' => 'A concentrated bark extract.', 'why' => ''],
+  'juniper-berry' => ['name' => 'Juniper berry', 'match' => ['juniper berry'], 'what' => 'A traditional botanical.', 'why' => ''],
+  'buchu-leaf' => ['name' => 'Buchu leaf', 'match' => ['buchu leaf'], 'what' => 'A traditional botanical.', 'why' => ''],
+  'uva-ursi' => ['name' => 'Uva ursi leaf', 'match' => ['uva ursi'], 'what' => 'A traditional botanical.', 'why' => ''],
+  'grapefruit-extract' => ['name' => 'Grapefruit', 'match' => ['grapefruit fruit 4:1'], 'what' => 'A citrus fruit extract.', 'why' => ''],
 
   /* ---- cells and antioxidants ---- */
   'glutathione' => ['name' => 'Glutathione (Opitac® + Emothion®)', 'buzz' => true, 'match' => ['glutathione'],

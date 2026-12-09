@@ -220,16 +220,138 @@ return [
             'Antioxidant defense' => ['nac', 'selenium', 'sulforaphane', 'resveratrol'],
         ],
     ],
+    /* The outcome page the owner approved on 2026-12-08 (allprod/build/md/onfire.md, word for word; each number read
+       against its PubMed abstract). OnFire is the weight-loss bottle: its label prints "Supports weight loss as part of a
+       diet and exercise program", so the page leads with weight, and every weight line on the first screen keeps the
+       label's condition. Its approved lines that wait on the owner (ChromeMate®, Carnipure®, the CLA and gymnema
+       standardizations) are not here. The story block stays: the approved page does not replace it. */
     'UPW-ONFIRE-60' => [
-        'band' => 'Built to work with your diet and exercise plan',
-        'pd_head' => 'Back the work you\'re putting in, with caffeine-free metabolic support',
+        'band' => 'Four jobs. Two capsules. Zero caffeine.',   /* the page adds the dagger */
+        'seo' => 'Weight Loss Support, Fewer Cravings & Steady Energy',
+        'seo_desc' => 'Fewer cravings, steady caffeine-free energy and weight loss as part of a diet and exercise program, with garcinia (50% HCA), chromium and L-carnitine.',
+        'eyebrow' => 'Fewer cravings · Fat for fuel · Steady energy',
+        'pd_head' => 'Weight loss, fewer cravings and steady energy, as part of a diet and exercise program',
         'pd_points' => [
-            'Supports weight loss as part of a diet and exercise program, with garcinia standardized to 50% HCA',
-            'Supports a healthy metabolism, with niacin-bound chromium (100 mcg, 286% DV) and 250 mg of inositol',
-            'Supports daily energy and the body\'s use of fat for fuel, with L-carnitine and MCT oil',
+            'Weight loss as part of a diet and exercise program, with garcinia (50% HCA), L-carnitine and MCT oil',
+            'Fewer cravings and smaller portions, with chromium (100 mcg, 286% DV), gymnema (25% extract) and psyllium husk',
+            'More fat used for fuel and less body fat, with L-carnitine tartrate, MCT oil and CLA',
+            'Steady, caffeine-free energy, with vitamin B6 (12.5 mg, 735% DV), vitamin C (30 mg) and CoQ10',
+            'More from every workout and a better bounce-back, with L-carnitine tartrate, spirulina and CoQ10',
         ],
-        /* the search and browser-tab title: the label's three claims, weight loss first (the bottle's front line reads "Metabolic & Energy Support") */
-        'seo' => 'Weight Loss, Metabolism & Energy Support',
+        'chips' => ['Caffeine-free', 'Garcinia standardized to 50% HCA', 'Niacin-bound chromium, 286% DV', '29 ingredients in 2 capsules'],
+        'key' => [
+            'eyebrow' => 'The key ingredients',   /* no branded form is confirmed on the label */
+            'h' => 'The four ingredients doing the heavy lifting.',
+            'p' => 'OnFire carries 29 ingredients and zero caffeine. Four of them lead the work on what you came for: eating less, using fat for fuel and feeling steady.†',
+            'cards' => [
+                ['t' => 'Garcinia cambogia, standardized to 50% HCA (100 mg)', 'lines' => [
+                    'From the rind of Malabar tamarind, a small pumpkin-shaped fruit from South and South-East Asia. Its active acid is hydroxycitric acid (HCA).',
+                    'Standardized so half the extract is HCA, as printed on the label.',
+                    'Overweight adults taking HCA ate 15 to 30% fewer calories over 24 hours than on placebo after two weeks. They felt just as full. (PMID 12037659)†',
+                ]],
+                ['t' => 'Niacin-bound chromium (chromium polynicotinate), 100 mcg, 286% DV', 'lines' => [
+                    'A trace mineral bound to niacin. Chromium contributes to normal macronutrient metabolism and to the maintenance of normal blood glucose levels. (EU Register, Regulation (EU) 432/2012)†',
+                    'Chromium was studied for cravings. In an 8-week double-blind trial, overweight women with carb cravings ate less, felt less hungry and had fewer fat cravings than on placebo. (PMID 18715218)†',
+                ]],
+                ['t' => 'L-carnitine tartrate (12.5 mg)', 'lines' => [
+                    'The shuttle that carries long-chain fats into your mitochondria, where your cells make energy.',
+                    'L-carnitine L-tartrate is the form used in the recovery trials below. (PMID 11788381, 34684429)',
+                    'After 24 weeks of L-carnitine tartrate, men\'s muscles used 55% less glycogen at an easy pace than the control group, a sign of more fat used for fuel. (PMID 21224234)†',
+                    'In a 5-week double-blind trial of 80 adults aged 21 to 65, L-carnitine tartrate meant better recovery and less soreness than placebo. (PMID 34684429)†',
+                ]],
+                ['t' => 'Gymnema sylvestre, 25% leaf extract (12.5 mg)', 'lines' => [
+                    'A climbing vine from India\'s tropical forests. Its Hindi name, gurmar, means "sugar destroyer". On the tongue, its gymnemic acids briefly mute the taste of sweetness.',
+                    'A 25% leaf extract, as printed.',
+                    'In a 2025 trial, adults with a sweet tooth used gymnema mints as needed for 14 days. They had 28% fewer sugar cravings and drank 42% fewer sugary drinks than on placebo. (PMID 39855349)†',
+                    'One gymnema mint cut the chocolate people ate next by 21%. (PMID 32290122)†',
+                ]],
+            ],
+            /* 19: the distinct studies the page links (the eleven cards under The science and eight cited line by line) */
+            'stats' => ['29 ingredients', '0 caffeine', '4 jobs', '2 capsules, timed to meals', '19 published human studies behind its ingredients'],
+        ],
+        'does' => [
+            ['label' => 'Weight loss, with your plan', 'h' => 'Supports weight loss as part of a diet and exercise program, from three sides.†',
+             'p' => 'You bring the meals and the movement. OnFire backs you up from three sides, every day. Garcinia\'s HCA, chromium and gymnema work on how much you want to eat. L-carnitine and MCT oil help your body use fat for fuel, and CLA was studied for a full year on body fat. Vitamin B6 and vitamin C contribute to the reduction of tiredness, so the plan feels doable. Each of those six key ingredients was studied in people for weight, body fat, appetite or fat use.†',
+             'with' => 'garcinia (50% HCA), niacin-bound chromium, gymnema, L-carnitine tartrate, MCT oil, CLA.',
+             'big' => [
+                 ['n' => 'Up to 8.7% less body fat.', 't' => 'In a 1-year double-blind trial of 180 healthy overweight adults, people taking CLA had 6.9 to 8.7% less body fat mass than placebo. (PMID 15159244)'],
+                 ['n' => '1.67 kg lighter.', 't' => 'Overweight adults on a 16-week weight-loss program who used MCT oil ended 1.67 kg lighter than those using olive oil. (PMID 18326600)'],
+             ],
+             'more' => [
+                 'CLA, 18 double-blind trials: at 3.2 g a day, 0.09 kg more fat lost each week than placebo. (PMID 17490954)',
+             ]],
+            ['label' => 'Fewer cravings, smaller portions', 'h' => 'Fewer cravings. Smaller portions. Fuller between meals.†',
+             'p' => 'For many people, the hard part of a plan comes between meals. The 4 pm snack. The sweet tooth after dinner. OnFire puts five appetite ingredients on your side, timed before breakfast and dinner. HCA from garcinia and chromium were studied for how much people eat. Gymnema, the "sugar destroyer" leaf, was studied for sugar cravings. Psyllium swells into a soft gel that helps you feel full. L-phenylalanine prompts CCK, a fullness signal your gut sends after you eat.†',
+             'with' => 'garcinia (50% HCA), niacin-bound chromium, gymnema (25% extract), psyllium husk, L-phenylalanine.',
+             'big' => [
+                 ['n' => '15 to 30% fewer calories.', 't' => 'Overweight adults taking HCA, garcinia\'s active acid, ate 15 to 30% fewer calories over 24 hours than on placebo after two weeks. They felt just as full. (PMID 12037659)'],
+                 ['n' => '28% fewer sugar cravings.', 't' => 'Adults with a sweet tooth used gymnema mints as needed for 14 days. They had 28% fewer sugar cravings and drank 42% fewer sugary drinks than on placebo. (PMID 39855349)'],
+             ],
+             'more' => [
+                 'Chromium, 8 weeks, double-blind: overweight women with carb cravings ate less, felt less hungry and had fewer fat cravings than on placebo. (PMID 18715218)',
+                 'Psyllium before breakfast and lunch: less hunger, less desire to eat and more fullness between meals than placebo, in healthy adults. (PMID 27166077)',
+                 'One gymnema mint: 21% less chocolate eaten, and less desire for more. (PMID 32290122)',
+                 'L-phenylalanine 20 minutes before a meal: people ate 1,089 calories against 1,587 on placebo, and felt fuller. (PMID 8201963)',
+             ]],
+            /* the inositol line (live fix 4: no study card, the healthy wording) stands here, under Energy */
+            ['label' => 'Steady energy, zero caffeine', 'h' => 'Steady energy and less tiredness, with zero caffeine.†',
+             'p' => 'Most energy products run on caffeine. OnFire has none. Its energy comes from the nutrients your cells use to make it. Vitamin B6, at 735% of the Daily Value, and vitamin C both contribute to the reduction of tiredness and fatigue. CoQ10 is a working part of your cells\' energy chain. Spirulina was studied for mental and physical fatigue. L-tyrosine, the amino acid your brain uses to make dopamine, was studied for focus under pressure. With no caffeine, the dinner capsule fits your evening.†',
+             'with' => 'vitamin B6 12.5 mg, vitamin C 30 mg, CoQ10 2.5 mg, spirulina, L-tyrosine, chromium, inositol 250 mg.',
+             'big' => [
+                 ['n' => 'Within 4 hours.', 't' => 'Men taking spirulina at 3 g a day felt less mentally and physically tired within 4 hours of their first dose. The double-blind trial found the same at 8 weeks. (PMID 26888417)'],
+                 ['n' => '8 days.', 't' => 'Healthy adults taking CoQ10 at 300 mg a day for 8 days felt less tired after hours of hard cycling than on placebo. They also kept more of their sprint speed. (PMID 18272335)'],
+             ],
+             'more' => [
+                 'L-tyrosine through a night without sleep: performance held up better than placebo, for about 3 hours. (PMID 7794222)',
+                 'L-tyrosine: sharper task-switching in healthy adults, against placebo. (PMID 25598314)',
+                 'Inositol: healthy adults drinking a carob drink rich in inositols for 12 weeks had healthier after-meal glucose at breakfast, lunch and dinner. (PMID 26051494)',
+                 'Vitamin B6 and vitamin C: reduction of tiredness and fatigue. Chromium: maintenance of normal blood glucose levels. (EU Register, Regulation (EU) 432/2012)',
+             ]],
+            ['label' => 'Fat for fuel, and a trimmer waist', 'h' => 'More fat used for fuel, and a trimmer waistline, as part of your plan.†',
+             'p' => 'Your body runs on two fuels, carbs and fat. OnFire is built to tip the balance toward fat. L-carnitine is the shuttle that carries long-chain fats into your mitochondria. MCT oil\'s medium-chain fats go in without the shuttle. CLA was studied for a full year on body fat. Choline contributes to normal lipid metabolism and helps your liver package fat and send it out. Garcinia\'s HCA acts on citrate lyase, an enzyme on the path that turns extra carbs into fat.†',
+             'with' => 'L-carnitine tartrate, MCT oil 35 mg, CLA 50 mg, choline 100 mg, spirulina, garcinia (50% HCA).',
+             'big' => [
+                 ['n' => '1.46 cm off the waist.', 't' => 'Across 13 randomized trials and 749 healthy adults, MCTs in place of long-chain fats trimmed waist size 1.46 cm. Body fat and visceral fat fell too. (PMID 25636220)'],
+                 ['n' => '55% less glycogen used.', 't' => 'After 24 weeks of L-carnitine tartrate, men\'s muscles used 55% less glycogen, their stored carbohydrate, at an easy pace than the control group. That is a sign of more fat use. (PMID 21224234)'],
+             ],
+             'more' => [
+                 'Spirulina, 4 weeks: fat use during a 2-hour run up 10.9% and carb use down 10.3%, against placebo. (PMID 20010119)',
+                 'MCT oil on a 16-week weight-loss program: less trunk fat and less fat inside the belly than with olive oil. (PMID 18326600)',
+                 'CLA, 1 year: one CLA form also added 1.8% more lean mass than placebo. (PMID 15159244)',
+             ]],
+            ['label' => 'More from every workout, better bounce-back', 'h' => 'More from every workout, and ready for the next one.†',
+             'p' => 'Every workout you repeat counts. Whether you repeat it depends on how you feel the next day. L-carnitine tartrate, the form in OnFire, is the form tested in the recovery trials. Spirulina and CoQ10 were studied for endurance and fatigue. Turmeric, as a 95% root extract, supports a healthy inflammatory response.†',
+             'with' => 'L-carnitine tartrate, spirulina, CoQ10, turmeric (95% extract).',
+             'big' => [
+                 ['n' => 'Less than half the muscle disruption.', 't' => 'Men taking L-carnitine L-tartrate for 3 weeks had 41 to 45% of placebo\'s muscle disruption on MRI after heavy squats. (PMID 11788381)'],
+                 ['n' => '+11% work output.', 't' => 'After 24 weeks of L-carnitine tartrate, men did 11% more work in a 30-minute performance trial. The control group did not change. (PMID 21224234)'],
+             ],
+             'more' => [
+                 'L-carnitine tartrate, 5 weeks, 80 adults aged 21 to 65: better recovery and less soreness after a hard workout, against placebo. Strength and power held up better too. (PMID 34684429)',
+                 'Spirulina, 4 weeks: ran 2.70 minutes to exhaustion after a 2-hour run, against 2.05 on placebo. (PMID 20010119)',
+                 'CoQ10 at 300 mg a day: sprint speed held up better late in a long cycling task than on placebo. (PMID 18272335)',
+             ]],
+        ],
+        'timeline' => [
+            ['when' => 'Day 1', 'h' => 'Set the routine.', 'p' => 'One capsule with 8 ounces of water before breakfast, one before dinner. Pair it with meals you can keep up and exercise you will repeat.'],
+            ['when' => 'Days 1 to 14', 'h' => 'Appetite settles.†', 'p' => 'In published studies, psyllium before meals meant less hunger between meals within three days (PMID 27166077). Adults taking HCA, garcinia\'s active acid, ate 15 to 30% fewer calories over a day by week two (PMID 12037659). Gymnema mints used as needed cut sugar cravings 28% in 14 days (PMID 39855349).†'],
+            ['when' => 'Weeks 3 to 5', 'h' => 'Workouts get easier to repeat.†', 'p' => 'Men taking L-carnitine tartrate for 3 weeks had less than half the muscle disruption after heavy squats (PMID 11788381). Adults taking it for 5 weeks recovered better and felt less sore (PMID 34684429). Spirulina added running time to exhaustion in 4 weeks (PMID 20010119).†'],
+            ['when' => 'Weeks 8 to 16', 'h' => 'The scale and the tape measure move, as part of a diet and exercise program.†', 'p' => 'Overweight women taking chromium ate less and felt less hungry over 8 weeks (PMID 18715218). On a 16-week weight-loss program, adults using MCT oil ended 1.67 kg lighter than with olive oil (PMID 18326600).†'],
+            ['when' => 'Months 6 to 12', 'h' => 'Play the long game.†', 'p' => 'After 24 weeks of L-carnitine tartrate, work output rose 11% (PMID 21224234). After a year, overweight adults taking CLA carried 6.9 to 8.7% less body fat than placebo (PMID 15159244).†'],
+        ],
+        'feel' => ['When will I feel something?', 'In published studies, appetite moved first. Psyllium before meals meant less hunger within three days (PMID 27166077). HCA from garcinia cut how much people ate within two weeks (PMID 12037659). Energy came fast too: men taking spirulina felt less tired within 4 hours of their first dose (PMID 26888417). Body fat takes longer, and the longest studies here ran 16 weeks to a year. Give it three months.†'],
+        /* the approved questions after "When will I feel something?"; "Can I take it with my medication?" stays the page's own
+           (Ask your doctor first, then the label caution word for word) */
+        'faq' => [
+            ['Will OnFire help me lose weight?', 'That is the job it was built for: weight loss as part of a diet and exercise program. You bring the meals and the movement. Garcinia (50% HCA), niacin-bound chromium and gymnema work on appetite and cravings. L-carnitine and MCT oil support the body\'s use of fat for fuel. In a year-long trial, overweight adults taking CLA had 6.9 to 8.7% less body fat than placebo (PMID 15159244). On a 16-week weight-loss program, adults using MCT oil ended 1.67 kg lighter than with olive oil (PMID 18326600).†'],
+            ['Will it help with cravings and snacking?', 'That is one of its four jobs. Gymnema is the "sugar destroyer" leaf: adults using gymnema mints for 14 days had 28% fewer sugar cravings (PMID 39855349). Overweight women taking chromium for 8 weeks ate less and had fewer fat cravings than on placebo (PMID 18715218). Psyllium before meals meant more fullness between meals (PMID 27166077). The label\'s routine puts a capsule before breakfast and before dinner, ahead of your two biggest meals.†'],
+            ['Does it have caffeine? Will it keep me up?', 'There is no caffeine in the formula. Its energy comes from vitamin B6 and vitamin C, which contribute to the reduction of tiredness and fatigue, plus CoQ10 and spirulina. That is why the second capsule can go with dinner.†'],
+            ['Do I still need to diet and exercise?', 'Yes. The label says OnFire is for use with a sensible diet and exercise program, and some of the studies behind it ran alongside one. Start simple: protein and fiber at breakfast, a few thousand more steps a day, strength work twice a week and seven hours of sleep. OnFire helps you keep the plan.†'],
+            ['Why before breakfast and dinner?', 'That is the label\'s routine: one capsule with 8 ounces of water before breakfast and again before dinner. It puts the appetite ingredients to work ahead of your two biggest meals. In studies, psyllium taken before meals and L-phenylalanine taken 20 minutes before a meal both led to more fullness (PMID 27166077, 8201963).†'],
+            ['How long should I take it?', 'Plan on three months. The appetite studies ran 3 days to 8 weeks, and the longest body-fat studies ran 16 weeks to a year. One bottle lasts 30 days, and the 3-bottle supply is the lowest price per day.†'],
+            ['What does "standardized to 50% HCA" mean?', 'Half of the garcinia extract is hydroxycitric acid (HCA), the acid researchers study in the fruit\'s rind. HCA acts on citrate lyase, an enzyme on the path your body uses to turn extra carbohydrate into fat.†'],
+            ['What is the capsule made of?', 'Bovine gelatin. The other ingredients are rice flour, vegetable magnesium stearate, silicon dioxide and chlorophyll, as printed on the label. It is made in a facility that may also process milk, soy, wheat, egg, peanuts, tree nuts, fish and crustacean shellfish.'],
+        ],
         'expect' => ['week' => ['Set the routine.', 'One capsule before breakfast and one before dinner, each with 8 ounces of water. Pair it with meals you can keep up and exercise you will repeat.'],
                      'month' => ['Weight-loss support, with your plan', 'OnFire supports weight loss as part of a diet and exercise program: the plan and the capsules go together, every day.']],
         'story' => [
@@ -244,12 +366,22 @@ return [
             ],
         ],
         'compare' => [
-            ['Caffeine', 'None in the formula', 'Varies; many include caffeine'],
-            ['Chromium form', 'Chromium polynicotinate (niacin-bound)', 'Often chromium picolinate'],
-            ['Fat-for-fuel pair', 'L-carnitine with MCT oil', 'Varies'],
+            ['Caffeine', 'None in the formula', 'Many include caffeine'],
+            ['Appetite support', 'Garcinia (50% HCA), niacin-bound chromium, gymnema and psyllium', 'Varies'],
+            ['Fat and body composition', 'L-carnitine tartrate, MCT oil and CLA', 'Varies'],
+            ['Energy support', 'Vitamin B6, vitamin C, CoQ10 and spirulina, with no caffeine', 'Often caffeine or green tea'],
+            ['Chromium form', 'Chromium polynicotinate (niacin-bound), 286% DV', 'Often chromium picolinate'],
             ['When you take it', 'One capsule before breakfast, one before dinner', 'Varies'],
         ],
-        'science' => ['l-carnitine', 'mct', 'chromium-18715218', 'cla'],
+        /* eleven studies under the five outcomes: the three cards the page kept (L-carnitine, MCT, chromium) and the eight
+           the approved page adds. The CLA meta-analysis and the inositol drink are cited line by line instead. */
+        'science' => [
+            'Weight loss, with your plan' => ['cla-15159244', 'mct-18326600'],
+            'Fewer cravings, smaller portions' => ['garcinia-12037659', 'chromium-18715218', 'gymnema-39855349', 'psyllium-27166077'],
+            'Steady energy, zero caffeine' => ['spirulina-26888417', 'coq10-18272335'],
+            'Fat for fuel, and a trimmer waist' => ['mct', 'l-carnitine'],
+            'More from every workout, better bounce-back' => ['l-carnitine-34684429'],
+        ],
     ],
     'UPW-CARDIOFLOW-60' => [
         'band' => 'Four jobs for a heart that never takes a day off',

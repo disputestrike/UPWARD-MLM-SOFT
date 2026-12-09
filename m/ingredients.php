@@ -9,7 +9,7 @@ require_once __DIR__.'/inc/header.php';
 
 $CATS = [
   'heart' => ['Heart & circulation', ['nattokinase','aged-garlic','garlic-powder','citrus-bergamot','coq10','hibiscus','olive-leaf','beetroot','l-theanine','pine-bark']],
-  'sugar' => ['Blood sugar & metabolism', ['dihydroberberine','gymnema','alpha-lipoic-acid','benfotiamine','white-mulberry','chromium','inositol','garcinia','mct','l-carnitine','cla','gla','bladderwrack']],
+  'sugar' => ['Blood sugar & metabolism', ['dihydroberberine','gymnema','alpha-lipoic-acid','benfotiamine','white-mulberry','chromium','inositol','garcinia','mct','l-carnitine','cla','gla','bladderwrack','l-phenylalanine','l-tyrosine']],
   'cells' => ['Cells & antioxidants', ['glutathione','nac','nmn','superoxide-dismutase','sulforaphane','resveratrol','quercetin','cordyceps','milk-thistle','moringa','grape-seed','pomegranate','blueberry','schisandra','aloe-vera','beta-glucan','astragalus','blue-green-algae','l-glutamine','black-pepper','nori','turmeric','selenium']],
   'men' => ["Men's vitality", ['tongkat-ali','ashwagandha','maca','korean-red-ginseng','saffron','boron','zinc']],
   'urinary' => ['Urinary & kidney', ['cranberry','cats-whiskers','dandelion','corn-silk','pumpkin-seed','nettle','horsetail','japanese-grape','pine-seed','yam','knotweed']],

@@ -65,10 +65,62 @@ Not recommended for children under the age of 18 years. If you are pregnant, nur
 *These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
 TXT;
 
+/* OnFire (approved 2026-12-08): 064's story with the approved first line as the pitch, the approved benefits and the four
+   How it works tiles under their approved band ("Four jobs. Two capsules. Zero caffeine."), then 064's core ingredients and
+   why, the label's directions word for word, and the label caution word for word with the label's own closing line in
+   Warnings (no "Stop use and consult...": the label does not print it). 095 did not change it. */
+$text['UPW-ONFIRE-60'] = <<<'TXT'
+Supports weight loss as part of a diet and exercise program, with fewer cravings and caffeine-free energy. Garcinia (50% HCA), niacin-bound chromium, gymnema, L-carnitine and MCT.*
+
+OnFire supports weight loss as part of a diet and exercise program, and it follows the route your body already uses to turn food into fuel. Long-chain fats can only enter the mitochondria, the part of each cell that makes energy, on a carrier called carnitine. OnFire gives L-carnitine as L-carnitine tartrate, the form that raised muscle carnitine in healthy men in a 24-week randomized trial. Vitamin C, vitamin B6 and methionine come with it: the body uses all three to build carnitine of its own. MCT oil brings medium-chain fats that go into the mitochondria without the carrier, and choline helps the liver package fat and send it out.*
+
+Carbohydrates get their own team. Chromium, as niacin-bound polynicotinate at 286% of the Daily Value, contributes to the normal metabolism of what you eat, with inositol, gymnema and cinnamon bark. Garcinia cambogia is standardized to 50% hydroxycitric acid (HCA), the acid that acts on citrate lyase, an enzyme in the pathway that turns extra carbohydrate into fat. CLA joins MCT oil on the fat side, and vitamin B6 supports energy metabolism.*
+
+There is no caffeine in the formula. Take one capsule before breakfast and one before dinner, each with 8 ounces of water, alongside a sensible diet and exercise program. Two capsules a day bring 29 ingredients, and one bottle lasts 30 days.
+
+## What it supports
+- Supports weight loss as part of a diet and exercise program*
+- Supports a satisfied appetite and fewer cravings, with chromium, gymnema and psyllium*
+- Supports the body's use of fat for energy, with L-carnitine and MCT oil*
+- Supports steady daily energy, with vitamin B6 and vitamin C, which contribute to the reduction of tiredness and fatigue*
+- Supports normal macronutrient metabolism and healthy blood sugar levels, with chromium*
+
+## How the formula works
+- **Appetite:** Garcinia's HCA, chromium, gymnema and psyllium, for fewer cravings and fuller days between meals.*
+- **Fat for fuel:** L-carnitine and MCT oil support your body's use of fat for energy, with CLA for body composition.*
+- **Energy:** Vitamin B6 and vitamin C contribute to the reduction of tiredness and fatigue, with zero caffeine.*
+- **Metabolism:** Niacin-bound chromium supports normal macronutrient metabolism and healthy blood sugar levels.*
+
+## Core ingredients
+- **Inositol**, 250 mg, **choline (as choline bitartrate)**, 100 mg, and **chromium (as chromium polynicotinate)**, 100 mcg (286% DV): support normal metabolism.*
+- **Garcinia cambogia fruit extract (50% hydroxycitric acid)**, 100 mg: supports weight loss as part of a diet and exercise program.*
+- **CLA**, 50 mg, **MCT oil**, 35 mg, and **L-carnitine (as L-carnitine tartrate)**, 12.5 mg: support the body's use of fat for energy.*
+- **Vitamin C**, 30 mg, **bladderwrack**, 25 mg, **vitamin B6**, 12.5 mg, **turmeric (95% extract)**, 12.5 mg, **gymnema (25% extract)**, 12.5 mg, **coenzyme Q10**, 2.5 mg, and **GLA**, 2.5 mg.
+- **Proprietary blend**, 315.5 mg: spirulina, L-phenylalanine, L-tyrosine, L-methionine, bromelain, psyllium husk, clove, allspice, kelp, juniper berry, buchu leaf, uva ursi, cinnamon bark, cranberry and grapefruit.
+
+## Why OnFire
+- Caffeine-free, and built on the body's own fuel pathways: L-carnitine and MCT for fat, chromium and inositol for carbohydrates.*
+- L-carnitine as L-carnitine tartrate, with vitamin C, B6 and methionine, the nutrients the body uses to build carnitine of its own.*
+- Garcinia standardized to 50% HCA, niacin-bound chromium at 286% of the Daily Value and 250 mg of inositol, in two capsules a day.
+- Timed to two meals; 30 days in a bottle.
+
+## Suggested use
+2 capsules daily, preferably with meals, or as directed by a healthcare professional. For best results, take 1 capsule with 8 ounces of water before breakfast and again before dinner. This product should be used in conjunction with a sensible diet and exercise program.
+
+Capsule: gelatin (bovine).
+
+## Warnings
+Do not exceed recommended dose. Avoid taking this product in conjunction with other dietary supplements which contain high levels of elemental chromium. This product is not intended for pregnant or nursing mothers or children under the age of 18. If you are diabetic, or have a known medical condition, consult your physician prior to taking this or any dietary supplement. This product is manufactured and packaged in a facility which may also process milk, soy, wheat, egg, peanuts, tree nuts, fish and crustacean shellfish. Keep out of the reach of children. Do not use if the safety seal is damaged or missing. Store in a cool, dry place.
+
+*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
+TXT;
+
 return [
     'text' => $text,
     'was' => [
         /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced) */
         'UPW-CELLIFEIQ-60' => ['20106cd63b0bd0f77a139670b645eb656cd8f12ce5a32925d3d3538c11df25bf', '44925fe4c42633c22c21700966e9048d060997750ea7bc6724a23b28781149f7', 'a02aa5e69eff5cd395c33866ffacd6e4ca25ff37bce211a976d0d62e17a7ec1d'],
+        /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced); 095 did not touch OnFire */
+        'UPW-ONFIRE-60' => ['36d8497b915b13caa00d2481e5a732a34ae8a3ca6446abb2771bd59ffc624e17', '367f9a633dea7e9707729d1badeb643134dae982c2d9dfbec442c96c9fba5558', '71d541a4f11f13c7495c6db056a20f6a1cbe212dfef94b615e571eeb5a499900'],
     ],
 ];

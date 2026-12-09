@@ -22,6 +22,20 @@ require_once $root.'/m/inc/product_sections.php';
 $fails = 0;
 function pp(string $name, bool $ok, string $detail = ''): void { global $fails; echo ($ok ? 'PASS' : 'FAIL').' - '.$name.($ok || $detail === '' ? '' : ' ['.$detail.']')."\n"; if (!$ok) $fails++; }
 function pp_read(string $root, string $path): string { $v = @file_get_contents($root.'/'.$path); return $v === false ? '' : str_replace("\r\n", "\n", $v); }
+/* The sentences of a study line that no PubMed marker cites. A marker inside a sentence ("... cycling (PMID 25685110).")
+   cites that sentence; a marker standing on its own after a full stop ("... They felt just as full. (PMID 12037659)†")
+   cites every sentence before it, back to the previous marker. Only a cited sentence may carry a study's own amount. */
+function pp_uncited(string $text): array {
+    $pieces = preg_split('/(?<=[.!?])†?\s+/u', $text) ?: [$text];
+    $out = []; $covered = false;
+    for ($i = count($pieces) - 1; $i >= 0; $i--) {
+        $x = $pieces[$i];
+        if (preg_match('/^\(PMIDs? \d[\d,;\s]*\)[†.]*$/u', trim($x))) { $covered = true; continue; }
+        if (preg_match('/\(PMIDs? \d/', $x)) { $covered = false; continue; }
+        if (!$covered) array_unshift($out, $x);
+    }
+    return $out;
+}
 $cite = static fn(int $id, string $label): string => '<a class="pd-cite" href="https://pubmed.ncbi.nlm.nih.gov/'.$id.'/" target="_blank" rel="noopener nofollow" title="PubMed '.$id.'">'.$label.'</a>';
 
 /* ------------------------------------------------------------------ 1. the template on fixtures */
@@ -34,6 +48,10 @@ pp('pd_rich: several PMIDs become "(see study 1, study 2)", each its own link wi
     pd_rich('Recovery trials (PMID 11788381, 34684429)') === 'Recovery trials (see '.$cite(11788381, 'study 1').', '.$cite(34684429, 'study 2').')');
 pp('pd_rich: any other reference stays plain text, and a marker that is not a PubMed id is left as written',
     pd_rich('(EU Register, Regulation (EU) 432/2012)†') === '(EU Register, Regulation (EU) 432/2012)<sup>&dagger;</sup>' && pd_rich('(PMID pending)') === '(PMID pending)');
+
+pp('a study line: a marker inside a sentence cites that sentence; one standing after the full stop cites the sentences before it, back to the last marker',
+    pp_uncited('Story 500 mg. Study 3 g (PMID 1234). Plain 40 mg.') === ['Story 500 mg.', 'Plain 40 mg.'] && pp_uncited('Ate 30% less. Felt full. (PMID 12037659)†') === []
+    && pp_uncited('Story 500 mg. Study (PMID 1234). Ate 30% less. (PMID 5678)') === ['Story 500 mg.'] && pp_uncited('No study at 500 mg.') === ['No study at 500 mg.']);
 
 /* grouped studies: product_research_rows() reads a flat list or a map of group => keys, adds 'group', caps at eighteen */
 $studies = require $root.'/database/seed/ingredient_studies.php';
@@ -242,10 +260,11 @@ foreach ($converted as $sku) {
         $claimText = implode("\n", array_merge($fields['eyebrow'], $fields['chips'], $fields['key'], $fields['does'], $fields['timeline'], $fields['pd_head'], $fields['pd_points']));
         pp("{$name}: no weight-loss line in its claims (its label prints none)", !preg_match('/weight[- ]loss|lose weight|weight management/i', $claimText));
     }
-    /* every amount with a unit in the bullets, chips and key cards is the label's (a study sentence, the one carrying its PMID, may give the amount studied) */
+    /* every amount with a unit in the bullets, chips and key cards is the label's (a study sentence, the one carrying its PMID, may give the amount studied;
+       a marker standing on its own after the full stop, "... They felt just as full. (PMID 12037659)", cites the sentences before it back to the last marker) */
     $label = strtolower(implode(' | ', array_map(static fn($r) => ($r['n'] ?? '').' '.($r['a'] ?? '').' '.($r['note'] ?? '').' '.($r['dv'] ?? ''), (array)($f['rows'] ?? []))));
     $amountLines = array_merge($fields['pd_points'], $fields['chips'], array_map(static fn($c) => (string)($c['t'] ?? ''), $cards));
-    foreach ($cards as $c) foreach (pd_strings($c['lines'] ?? []) as $l) foreach (preg_split('/(?<=[.!?])†?\s+/u', $l) ?: [$l] as $sentence) if (!preg_match('/\(PMIDs? \d/', $sentence)) $amountLines[] = $sentence;
+    foreach ($cards as $c) foreach (pd_strings($c['lines'] ?? []) as $l) foreach (pp_uncited($l) as $sentence) $amountLines[] = $sentence;
     $amounts = implode("\n", $amountLines);
     preg_match_all('/(\d[\d,]*(?:\.\d+)?)\s?(mg|mcg|iu|fu|cfu)\b/i', $amounts, $m);
     $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($label, strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;

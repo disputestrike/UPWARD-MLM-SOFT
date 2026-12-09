@@ -154,11 +154,11 @@ $o = product_outcome('UPW-ONFIRE-60');
 pc('OnFire\'s outcome line is the label\'s own claims, weight loss first', $o['outcome'] === 'Supports weight loss, metabolism & energy as part of a diet and exercise program' && in_array('Supports weight loss as part of a diet and exercise program', supplement_facts('UPW-ONFIRE-60')['claims'], true));
 pc('OnFire\'s lead names the diet and exercise program; its goal reads Weight Loss & Metabolism in the menu',
     stripos($o['lead'], 'as part of a diet and exercise program') !== false && str_contains($lib, "'metabolism'=>'Weight Loss & Metabolism'") && !str_contains($lib, "'Metabolism & Energy'"));
-/* the search result and browser tab: the label's three claims, weight loss first; the bottle's printed front line stays in the facts */
+/* the search result and browser tab lead with weight loss (OnFire's approved outcome title, 2026-12-08); the bottle's printed front line stays in the facts */
 $pdp = (string)file_get_contents(__DIR__.'/../m/product.php');
 /* CellifeIQ's outcome page has its own approved title (2026-12-08), "CellifeIQ: Glutathione + NAD+ for Skin, Energy & Renewal" */
 pc('OnFire\'s page title in search and the browser tab leads with weight loss; CellifeIQ has its approved title; a bottle without one keeps its label line',
-    product_outcome('UPW-ONFIRE-60')['seo'] === 'Weight Loss, Metabolism & Energy Support' && (string)(supplement_facts('UPW-ONFIRE-60')['line'] ?? '') === 'Metabolic & Energy Support'
+    product_outcome('UPW-ONFIRE-60')['seo'] === 'Weight Loss Support, Fewer Cravings & Steady Energy' && (string)(supplement_facts('UPW-ONFIRE-60')['line'] ?? '') === 'Metabolic & Energy Support'
     && str_contains($pdp, 'product_outcome($__seoSku)[\'seo\']') && product_outcome('UPW-CELLIFEIQ-60')['seo'] === 'Glutathione + NAD+ for Skin, Energy & Renewal' && product_outcome('UPW-PRIMEMAX-60')['seo'] === '');
 pc('the old OnFire lines are gone from the seeds and the quiz', !str_contains((string)file_get_contents($root.'/database/seed/outcomes.php'), 'Energy for the work ahead') && !str_contains((string)file_get_contents($root.'/m/inc/quiz_engine.php'), 'Energy for the work ahead'));
 
@@ -198,7 +198,18 @@ foreach ($skus as $sku) {
         $flat = static function ($v) use (&$flat): array { if (is_string($v)) return [$v]; $o = []; if (is_array($v)) foreach ($v as $x) $o = array_merge($o, $flat($x)); return $o; };
         $doesStrings = $flat($p['does']);
         $storyText = implode(' ', $doesStrings);
-        $uncited = static fn(string $t): string => implode(' ', array_filter(preg_split('/(?<=[.!?])†?\s+/u', $t) ?: [$t], static fn($x) => !preg_match('/\(PMIDs? \d/', $x)));
+        /* a marker inside a sentence cites that sentence; one standing on its own after the full stop ("... They felt
+           just as full. (PMID 12037659)") cites every sentence before it, back to the previous marker */
+        $uncited = static function (string $t): string {
+            $pieces = preg_split('/(?<=[.!?])†?\s+/u', $t) ?: [$t]; $keep = []; $covered = false;
+            for ($i = count($pieces) - 1; $i >= 0; $i--) {
+                $x = $pieces[$i];
+                if (preg_match('/^\(PMIDs? \d[\d,;\s]*\)[†.]*$/u', trim($x))) { $covered = true; continue; }
+                if (preg_match('/\(PMIDs? \d/', $x)) { $covered = false; continue; }
+                if (!$covered) array_unshift($keep, $x);
+            }
+            return implode(' ', $keep);
+        };
         $amountParts = [];
         foreach ((array)$p['does'] as $d) {
             if (!is_array($d)) continue;

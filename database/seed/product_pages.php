@@ -397,7 +397,9 @@ return [
         'band' => 'One formula, four jobs, for a heart that never takes a day off',   /* the page adds the dagger */
         'seo' => 'Nattokinase, Garlic & CoQ10 for Circulation',
         'seo_desc' => '2,000 FU nattokinase, garlic two ways, citrus bergamot and 100 mg CoQ10, for warm hands, supple arteries and lasting stamina. Free shipping, 30-day guarantee.',
-        'eyebrow' => 'Circulation · Supple arteries · Stamina',
+        /* no-break spaces keep each outcome whole and each dot with the outcome before it: on a phone under 390 px the
+           line breaks after "Supple arteries ·", never before a dot ("· Stamina") or inside "Supple arteries" */
+        'eyebrow' => "Circulation\u{00A0}· Supple\u{00A0}arteries\u{00A0}· Stamina",
         'pd_head' => 'Warm hands, supple arteries and stamina that lasts.',
         'pd_points' => [
             'Warm hands and healthy blood flow, with 2,000 FU of nattokinase, the daily amount the Japan Nattokinase Association recommends',

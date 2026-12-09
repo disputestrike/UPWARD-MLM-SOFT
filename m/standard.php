@@ -116,6 +116,7 @@ $storyFirst = ['glutathione' => 0, 'superoxide-dismutase' => 1, 'nac' => 2, 'nmn
 $n = 0;
 foreach (ingredient_studies_all() as $sKey => $s) {
     if (!study_shown($s)) continue;   /* never a null result, never a study run in patients (study_shown() in m/inc/facts.php) */
+    if (!empty($s['context'])) continue;   /* a record a page's copy links for one fact, never a card: not human research of an ingredient */
     $pmid = (int)$s['pmid'];
     if (isset($cards[$pmid])) continue;
     $ing = (string)($s['ingredient'] ?? $sKey);

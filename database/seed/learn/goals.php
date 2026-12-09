@@ -45,8 +45,7 @@ return [
     ['h' => 'Where a supplement fits', 'p' => "GlucoseMax gathers dihydroberberine, gymnema, alpha lipoic acid, benfotiamine, white mulberry leaf, vitamin D3 and chromium. In a randomized crossover trial, 100 mg of dihydroberberine put far more berberine into the blood than 500 mg of regular berberine. Taken with your largest starchy meal, GlucoseMax works alongside the plate-and-walk habits to support healthy blood sugar already within the normal range.† If you take medication for blood sugar, talk to your doctor before you start."],
   ],
   'faq' => [
-    ['q' => 'Why take it with a meal?', 'a' => 'White mulberry leaf works on the starch and sugar in your meal, so the meal is when it does its job.'],
-    ['q' => 'Which meal?', 'a' => 'Your largest starchy meal of the day.'],
+    ['q' => 'Why take it with a meal, and which one?', 'a' => 'White mulberry leaf works on the starch and sugar in your meal, so the meal is when it does its job. Take it with your largest starchy meal of the day.'],
     ['q' => 'Is fruit a problem?', 'a' => 'Whole fruit, no. Fruit juice, yes; it is sugar without the fiber.'],
   ],
 ],

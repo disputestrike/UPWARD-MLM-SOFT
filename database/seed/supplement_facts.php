@@ -79,7 +79,7 @@ return [
   'with' => 'With dihydroberberine, gymnema, alpha lipoic acid, benfotiamine and white mulberry',
   'benefits' => ['Healthy blood sugar already within the normal range', 'Healthy insulin function and sensitivity', 'Healthy carbohydrate metabolism', 'Metabolic wellness, daily energy and antioxidant support'],
   'use' => $SIX_USE, 'caution' => $SIX_CAUTION, 'seals' => $SIX_SEALS, 'for' => $FOR,
-  'highlights' => ['dihydroberberine', 'gymnema', 'benfotiamine', 'alpha-lipoic-acid', 'white-mulberry', 'chromium'],
+  'highlights' => ['dihydroberberine', 'white-mulberry', 'gymnema', 'benfotiamine', 'alpha-lipoic-acid', 'chromium'],
 ],
 
 'UPW-CELLIFEIQ-60' => [

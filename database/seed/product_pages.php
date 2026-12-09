@@ -447,13 +447,141 @@ return [
         ],
         'science' => ['aged-garlic', 'olive-leaf', 'l-theanine-31623400', 'coq10'],
     ],
+    /* The outcome page the owner approved on 2026-12-08 (allprod/build/md/glucosemax.md, word for word; each number read
+       against its PubMed abstract, and the group sizes and ages against the open full texts). The page leads with steady
+       sugar after meals, fewer cravings and steadier afternoons, and credits each to the ingredient studied for it: white
+       mulberry leaf for the meal, gymnema and chromium for cravings, benfotiamine for energy. Chromium is credited only in
+       the EU register's words and with hunger, never with insulin. The approved lines that wait on the owner (a brand name for
+       the dihydroberberine) are not here. The story block stays: the approved page does not replace it. Where
+       this differs from the approved copy:
+         - Week 1 leaves out "The bottle holds 15 servings, so 30 days takes 2 bottles.": the page prints that sentence
+           itself, after stage 1 (m/product.php), so it would print twice;
+         - the thiamine trial (PMID 8815395) says "right after cycling", not "right after hard cycling": its abstract says
+           only that the athletes "exercised on a bicycle ergometer";
+         - the merged meal question ("Why take it with a meal, and which one?") also replaces the guide's two meal
+           questions (database/seed/learn/goals.php), so the page asks it once. */
     'UPW-GLUCOSEMAX-60' => [
-        'band' => 'Follow your meal from the gut to the cell',
-        'pd_head' => 'Healthy blood sugar support that follows your meal, from the gut to the cell',
+        'band' => 'One formula, four jobs, taken with one meal.',   /* the page adds the dagger */
+        'seo' => 'Dihydroberberine for Healthy Blood Sugar',
+        'seo_desc' => '200 mg dihydroberberine, the better-absorbed berberine, with mulberry leaf, gymnema and benfotiamine. Steady sugar after meals and fewer cravings.',
+        'eyebrow' => 'Steady sugar · Fewer cravings · Steady energy',
+        'pd_head' => 'Steady sugar after meals, fewer cravings, steadier afternoons.',
         'pd_points' => [
-            'Supports healthy blood sugar already within the normal range, with 200 mg of dihydroberberine, the better-absorbed form of berberine',
-            'Supports healthy insulin function and antioxidant defense, with 300 mg of alpha lipoic acid',
-            'Supports a healthy blood sugar response after meals, with 200 mg of white mulberry leaf (1% DNJ), taken with the meal',
+            'Healthy, steady blood sugar after meals, with 200 mg of white mulberry leaf (1% DNJ), taken with the meal',
+            'Healthy blood sugar already within the normal range, with 200 mg of dihydroberberine, the better-absorbed form of berberine',
+            'Fewer cravings, with 200 mcg of chromium picolinate and 400 mg of gymnema, the herb studied for the sweet tooth',
+            'Steadier afternoons and daily energy, with 250 mg of benfotiamine, the better-absorbed vitamin B1',
+            'Healthy insulin function and antioxidant defense, with 300 mg of alpha lipoic acid',
+        ],
+        'chips' => ['Dihydroberberine, 200 mg', 'Benfotiamine: the better-absorbed B1', 'Standardized gymnema and mulberry', 'Third-party lab tested'],
+        'key' => [
+            'eyebrow' => 'The better-absorbed forms',   /* no branded form is confirmed on the label */
+            'h' => 'Two forms built to absorb. Two extracts standardized to their active compounds.',
+            'p' => 'Plain berberine and ordinary vitamin B1 both struggle to get into the blood. GlucoseMax starts with the forms that get in. Then it adds gymnema and mulberry leaf, each standardized to its active compound.',
+            'cards' => [
+                ['t' => 'Dihydroberberine, 200 mg', 'lines' => [
+                    'The form your gut bacteria make before berberine is absorbed. It crosses the gut wall more easily, then turns back into berberine. (PMID 26174047)',
+                    'Inside cells, berberine acts on AMPK, the cell\'s own fuel sensor.',
+                    'Across four doses in about a day, 100 mg of dihydroberberine gave 6.7 times the blood berberine of 500 mg of plain berberine. That is one fifth of the dose. (PMID 35010998)',
+                ]],
+                ['t' => 'Benfotiamine, 250 mg', 'lines' => [
+                    'A fat-soluble form of vitamin B1. The gut trims it into a form that slips through cell membranes.',
+                    'In healthy volunteers, it was about 11 times as bioavailable as thiamine hydrochloride, measured as B1 in plasma. (PMID 24399744)',
+                    'In 10 healthy young men, it put more B1 into plasma and blood cells than thiamine mononitrate, at 40% of the dose. (PMID 1776825)',
+                    'Vitamin B1 contributes to normal energy-yielding metabolism.†',
+                ]],
+                ['t' => 'White mulberry leaf extract, 200 mg, standardized to 1% DNJ', 'lines' => [
+                    'The leaf silkworms live on. Its DNJ slows the gut enzymes that turn starch and sugar into glucose.',
+                    'Taken just before a full meal, a mulberry leaf extract gave 37 healthy adults a 30 to 33% smaller sugar rise than placebo. (PMID 38892603)†',
+                    'Mixed into 75 g of table sugar, a mulberry leaf extract made the blood sugar rise 42% smaller than sugar alone. (PMID 33858439)†',
+                ]],
+                ['t' => 'Gymnema sylvestre, 400 mg, standardized to 25% gymnemic acids', 'lines' => [
+                    'An Ayurvedic vine called gurmar, studied for the sweet tooth. As a mint, its gymnemic acids block the tongue\'s sweet-taste receptors. (PMID 36558446)',
+                    'Sweet-tooth adults using gymnema mints as needed for 14 days had 28% fewer sugar cravings than on a placebo mint. (PMID 39855349)†',
+                    'After one gymnema mint, people ate 21% less chocolate. (PMID 32290122)†',
+                ]],
+            ],
+            /* 12: the approved page's twelve study cards under The science (the human studies it shows); nine more are
+               linked line by line in the copy (tests/product_pages_test.php counts the cards for this bottle) */
+            'stats' => ['7 ingredients', '2 better-absorbed forms', '2 standardized extracts', '12 published human studies', '2 capsules a day, with a meal'],
+        ],
+        'does' => [
+            ['label' => 'Steady blood sugar after meals', 'h' => 'Steady blood sugar after the meal you take it with.†',
+             'p' => 'A starchy meal sends blood sugar up fast. GlucoseMax is taken with your meal so it meets the food. White mulberry leaf slows the gut enzymes that turn starch and sugar into glucose, so sugar reaches your blood more gradually. Dihydroberberine brings berberine in its better-absorbed form. Chromium contributes to the maintenance of normal blood glucose levels.†',
+             'with' => 'white mulberry leaf 200 mg (1% DNJ), dihydroberberine 200 mg, chromium 200 mcg.',
+             'big' => [
+                 ['n' => '30% smaller.', 't' => '37 healthy adults took a mulberry leaf extract 10 minutes before a full meal of white bread and egg mayonnaise. Their blood sugar rise over two hours was 30 to 33% smaller than on placebo. (PMID 38892603)'],
+                 ['n' => '42% smaller.', 't' => '37 healthy adults drank 75 g of table sugar with a mulberry leaf extract mixed in. Their blood sugar rise was 42% smaller than with sugar alone, and its peak rose 40% less. (PMID 33858439)'],
+             ],
+             'more' => [
+                 'On a glucose monitor, a mulberry leaf extract mixed into the meal gave a 34% smaller sugar rise. Drunk 5 minutes before the meal, it gave 26%. 30 healthy adults. (PMID 35807854)',
+                 'After a carbohydrate drink, a mulberry leaf extract gave a 14% smaller rise at 250 mg and 22% at 500 mg. Stomach comfort matched placebo. (PMID 28225835)',
+                 'With a bowl of cornflakes, mulberry leaf extract meant less starch was digested and absorbed, on a breath test. 25 healthy young adults. (PMID 28501729)',
+                 'Mulberry leaf extract cut the glycemic index of table sugar by 33.5% and of maltose by 53.1%, in 15 healthy adults. (PMID 30142838)',
+                 'Chromium contributes to the maintenance of normal blood glucose levels. (EU Register, Reg. 432/2012)',
+             ]],
+            ['label' => 'Fewer cravings', 'h' => 'Fewer cravings, and less pull from the snack drawer.†',
+             'p' => 'Hunger follows the curve. In 1,070 people on glucose monitors, a bigger sugar dip 2 to 3 hours after a meal meant more hunger. It also meant more food eaten over the next 24 hours. That is the afternoon snack drawer. GlucoseMax brings two ingredients studied for it. Chromium picolinate, the form in this bottle, was studied for hunger and cravings over 8 weeks. Gymnema was studied for the sweet tooth.†',
+             'with' => 'chromium 200 mcg (as chromium picolinate), gymnema 400 mg (25% gymnemic acids).',
+             'big' => [
+                 ['n' => '28% fewer cravings.', 't' => '32 healthy adults with a sweet tooth used gymnema mints as needed for 14 days. They had 28% fewer sugar cravings and drank 42% fewer sugary drinks than on a placebo mint. (PMID 39855349)'],
+                 ['n' => '21% less chocolate.', 't' => 'After one gymnema mint, 56 healthy young adults ate 21% less chocolate in the next 15 minutes and wanted less of it. (PMID 32290122)'],
+             ],
+             'more' => [
+                 'Women with carbohydrate cravings taking chromium picolinate for 8 weeks ate less, felt less hungry and had fewer fat cravings than on placebo. (PMID 18715218)',
+                 'In 1,070 people, bigger sugar dips 2 to 3 hours after a meal predicted more hunger and more food eaten over 24 hours. (PMID 33846643)',
+             ]],
+            ['label' => 'Steadier afternoons', 'h' => 'Steadier afternoons, from lunch to dinner.†',
+             'p' => 'Sugar gives no lift. Across 31 studies, a dose of sugar or other carbohydrate left people more tired and less alert within the hour. GlucoseMax is built for that meal, then backs the energy work inside your cells. Your cells need vitamin B1 to turn food into energy. Benfotiamine is the form that gets far more B1 into your plasma. Vitamin D3 adds support for normal muscle function.†',
+             'with' => 'benfotiamine 250 mg, vitamin D3 25 mcg (1,000 IU), white mulberry leaf 200 mg.',
+             'big' => [
+                 ['n' => '11 times as bioavailable.', 't' => 'In healthy volunteers, benfotiamine was about 11 times as bioavailable as thiamine hydrochloride, measured as B1 in plasma. (PMID 24399744)'],
+                 ['n' => '3 days.', 't' => 'Athletes taking 100 mg of vitamin B1 a day for 3 days reported fewer fatigue complaints right after cycling than on placebo. (PMID 8815395)'],
+             ],
+             'more' => [
+                 'Across 31 studies and 1,259 people, sugar or other carbohydrate left people more tired and less alert than placebo within the first hour. (PMID 30951762)',
+                 'In 10 healthy young men, benfotiamine put more B1 into plasma and blood cells than thiamine mononitrate, at 40% of the dose. (PMID 1776825)',
+                 'Vitamin B1 contributes to normal energy-yielding metabolism. Vitamin D contributes to the maintenance of normal muscle function. (EU Register, Reg. 432/2012)',
+             ]],
+            ['label' => 'Healthy insulin function', 'h' => 'Healthy insulin function, meal after meal.†',
+             'p' => 'Insulin is the key that moves sugar from your blood into your cells. When the sugar rise after a meal is gentler, the insulin rise is gentler too. Alpha lipoic acid works on the pathway that brings glucose transporters to the cell surface. Berberine, from dihydroberberine, acts on AMPK, the cell\'s own fuel sensor.†',
+             'with' => 'alpha lipoic acid 300 mg, white mulberry leaf 200 mg, dihydroberberine 200 mg.',
+             'big' => [
+                 ['n' => '31 to 38% smaller.', 't' => 'After a full meal, healthy adults taking a mulberry leaf extract had a 31 to 38% smaller insulin rise than on placebo. (PMID 38892603)'],
+                 ['n' => '40% smaller.', 't' => 'With 75 g of table sugar, the insulin rise was 40% smaller with a mulberry leaf extract than with sugar alone. (PMID 33858439)'],
+             ],
+             'more' => [
+                 'After a carbohydrate drink, the insulin rise was 23.8% smaller at 250 mg of mulberry leaf extract and 24.7% smaller at 500 mg. (PMID 28225835)',
+             ]],
+            /* "double-blind crossover": the trial's full text (J Physiol Pharmacol 2009;60(2):139-43, Methods: "randomised,
+               double-blind, placebo-controlled and cross-over", a three-week washout); its abstract says only "randomly assigned" */
+            ['label' => 'Antioxidant defense for hard days', 'h' => 'Antioxidant defense for hard days.†',
+             'p' => 'Turning food into energy makes free radicals, and hard days make more. Alpha lipoic acid works in both the watery and the fatty parts of a cell. In its reduced form it helps recharge vitamin C and glutathione.†',
+             'with' => 'alpha lipoic acid 300 mg.',
+             'big' => [
+                 ['n' => '+40% glutathione.', 't' => 'In a double-blind crossover trial, trained men took alpha lipoic acid for 8 days. A day after hard exercise they had 40% more glutathione in their blood than on placebo. Their oxidative damage markers were more than 30% lower. (PMID 19617657)'],
+             ],
+             'more' => [
+                 'In a 2-month trial of 31 healthy adults, the 16 taking alpha lipoic acid had slower LDL oxidation. A urine marker of oxidative stress also fell. (PMID 10569644)',
+             ]],
+        ],
+        'timeline' => [
+            ['when' => 'Day 1', 'h' => 'With your first meal.', 'p' => 'Two capsules with your largest starchy meal of the day. White mulberry leaf works on the starch in that same meal. In published studies, one dose of a mulberry leaf extract, taken just before a meal, made that meal\'s sugar rise 30% smaller. If you take medication for blood sugar, ask your doctor before you start. (PMID 38892603)'],
+            ['when' => 'Week 1', 'h' => 'Make it automatic.', 'p' => 'Same meal, same time, every day. In a phase I trial, B1 from benfotiamine peaked in the blood 1 to 2 hours after a dose. A week of repeat dosing built it to about twice the level of a single dose. (PMID 33727798)'],
+            ['when' => 'Weeks 2 to 4', 'h' => 'Fewer cravings.†', 'p' => 'Sweet-tooth adults using gymnema mints as needed for 14 days had 28% fewer sugar cravings. They also drank 42% fewer sugary drinks than on a placebo mint. (PMID 39855349)'],
+            ['when' => 'Weeks 6 to 8', 'h' => 'Less hunger.†', 'p' => 'Women with carbohydrate cravings taking chromium picolinate for 8 weeks ate less and felt less hungry than on placebo. (PMID 18715218)'],
+            ['when' => 'Month 2 and on', 'h' => 'Steady, meal after meal.†', 'p' => 'In healthy adults, 2 months of alpha lipoic acid slowed LDL oxidation and cut a urine marker of oxidative stress. Keep the plate-first, walk-after habits with it. (PMID 10569644)'],
+        ],
+        'feel' => ['When will I feel something?', 'Its work starts with your first meal. In published studies, one dose of a mulberry leaf extract gave a gentler sugar rise at that same meal. In sweet-tooth adults, gymnema mints cut sugar cravings by 28% over 14 days. Women taking chromium picolinate ate less and felt less hungry by week 8. Take it with your largest starchy meal every day, and give it two months.†'],
+        /* the approved questions after "When will I feel something?". "Can I take it with my medication?" takes the place of
+           the page's own: its answer ends with the label caution word for word (database/seed/supplement_facts.php
+           $SIX_CAUTION; tests/product_pages_test.php holds the two together) */
+        'faq' => [
+            ['Will it help me lose weight?', 'GlucoseMax is built for steady sugar after meals, fewer cravings and steadier afternoons. For weight loss, see our Weight Loss & Metabolism range, used as part of a diet and exercise program.'],
+            ['Can I take it with my medication?', 'Ask your doctor first, especially if you take anything for blood sugar. In healthy men, two weeks of berberine slowed three of the liver enzymes that clear many common medicines. (PMID 21870106) The label says: Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, particularly medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs.'],
+            ['Why dihydroberberine and not plain berberine?', 'Plain berberine is hard to absorb, so it is usually taken at 500 mg, two or three times a day. Dihydroberberine is the form your gut bacteria make before berberine is absorbed. Across four doses in about a day, 100 mg of dihydroberberine gave 6.7 times the blood berberine of 500 mg of plain berberine. That is one fifth of the dose.†'],
+            ['Why take it with a meal, and which one?', 'White mulberry leaf works on the starch and sugar in your meal, so the meal is when it does its job. Timing matters. In a glucose-monitor study, a mulberry leaf extract mixed into the meal gave a 34% smaller sugar rise. Drunk 5 minutes before the meal, it gave 26%. Take it with your largest starchy meal of the day.† (PMID 35807854)'],
+            ['Will it upset my stomach?', 'Take it with a meal, as the label suggests. In a double-blind trial, stomach symptoms on a mulberry leaf extract were no more common than on placebo. In the table-sugar trial, the extract was well tolerated with no adverse events. If anything feels wrong, stop and ask your doctor, as the label says. (PMID 28225835, 33858439)'],
         ],
         'expect' => ['week' => ['Take it with a meal.', 'Two capsules a day, preferably with a meal. If you take medication for blood sugar, ask your doctor before you start.'],
                      'month' => ['Blood sugar support, every day', 'Dihydroberberine, gymnema, white mulberry, alpha lipoic acid and benfotiamine, in the same two capsules each day.']],
@@ -469,12 +597,24 @@ return [
             ],
         ],
         'compare' => [
-            ['Berberine form', 'Dihydroberberine, 200 mg', 'Usually plain berberine'],
+            ['Berberine form', 'Dihydroberberine, 200 mg, the better-absorbed form', 'Usually plain berberine'],
             ['Vitamin B1 form', 'Benfotiamine, 250 mg', 'Usually ordinary thiamine, when B1 is included'],
-            ['White mulberry leaf', 'Standardized to 1% DNJ', 'Usually no DNJ standard named'],
+            ['White mulberry leaf, for the meal you take it with', 'Standardized to 1% DNJ', 'Usually no DNJ standard named'],
             ['Gymnema', 'Standardized to 25% gymnemic acids', 'Varies'],
+            ['Alpha lipoic acid and chromium', '300 mg, and 200 mcg as chromium picolinate', 'Varies'],
+            ['Daily routine', 'Two capsules a day, with a meal', 'Plain berberine: often two or three doses a day'],
         ],
-        'science' => ['dihydroberberine', 'white-mulberry-38892603', 'white-mulberry', 'gymnema-39855349', 'alpha-lipoic-acid-10569644', 'benfotiamine'],
+        /* the twelve study cards of the approved page, in its table's order: four after meals, the absorption trial with the
+           forms (never as sugar-curve proof), three for cravings, two for afternoons (benfotiamine's bioavailability, the
+           thiamine fatigue trial) and two for antioxidant defense. The phase I benfotiamine trial (33727798) is in the
+           timeline only; the rest the copy links line by line. */
+        'science' => [
+            'Steady blood sugar after meals' => ['white-mulberry-38892603', 'white-mulberry-33858439', 'white-mulberry', 'white-mulberry-35807854'],
+            'The better-absorbed forms' => ['dihydroberberine'],
+            'Fewer cravings' => ['gymnema-39855349', 'gymnema-32290122', 'chromium-18715218'],
+            'Steadier afternoons' => ['benfotiamine-24399744', 'benfotiamine-8815395'],
+            'Antioxidant defense for hard days' => ['alpha-lipoic-acid-19617657', 'alpha-lipoic-acid-10569644'],
+        ],
     ],
     'UPW-PRIMEMAX-60' => [
         'band' => 'Hormones, stress and desire: drive needs all three',

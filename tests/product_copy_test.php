@@ -378,10 +378,13 @@ $ing = require $root.'/database/seed/ingredients.php';
 pc('kelp, bladderwrack and nori (fix 5): a plain "what" line, no iodine or thyroid claim (no iodine amount is printed)',
     !preg_match('/iodine|thyroid/i', json_encode([$ing['kelp'], $ing['bladderwrack'], $ing['nori']])) && $ing['kelp']['why'] === '' && $ing['bladderwrack']['why'] === '' && $ing['nori']['why'] === '');
 $gluAll = $copy['text']['UPW-GLUCOSEMAX-60'].json_encode(product_outcome('UPW-GLUCOSEMAX-60'), JSON_UNESCAPED_UNICODE).$guideText('UPW-GLUCOSEMAX-60').$learnText('healthy-blood-sugar').$learnText('chromium').$learnText('gymnema').$learnText('alpha-lipoic-acid');
+/* the outcome page's approved pitch (2026-12-08) names the formula's outcomes as one list, "... gymnema and benfotiamine,
+   for steady sugar after meals, fewer cravings and steadier afternoons": a list that pairs after-meal sugar with fewer
+   cravings credits the formula, not gymnema, so it is allowed; gymnema alone with after-meal sugar never is */
 pc('GlucoseMax (fix 6): chromium in the EU register\'s words, never "the normal action of insulin"; no "sensitivity"; gymnema for the sweet tooth, never for sugar after meals or "in the gut"; the meal FAQ names mulberry only',
-    !preg_match('/action of insulin|sensitivity|food in your stomach|gymnema[^."\n]*(after meals|sugar metabolism)|act in the gut|in the gut they|in the gut: white mulberry and gymnema/i', $gluAll)
+    !preg_match('/action of insulin|sensitivity|food in your stomach|gymnema[^."\n]*(after meals(?!, fewer cravings)|sugar metabolism)|act in the gut|in the gut they|in the gut: white mulberry and gymnema/i', $gluAll)
     && str_contains($gluAll, 'contributes to the maintenance of normal blood glucose levels') && str_contains($ing['gymnema']['why'], 'sweet tooth'),
-    (string)(preg_match('/.{0,60}(action of insulin|sensitivity|food in your stomach|gymnema[^."\n]*(after meals|sugar metabolism)|act in the gut|in the gut they|in the gut: white mulberry and gymnema).{0,30}/i', $gluAll, $mm) ? $mm[0] : ''));
+    (string)(preg_match('/.{0,60}(action of insulin|sensitivity|food in your stomach|gymnema[^."\n]*(after meals(?!, fewer cravings)|sugar metabolism)|act in the gut|in the gut they|in the gut: white mulberry and gymnema).{0,30}/i', $gluAll, $mm) ? $mm[0] : ''));
 $garlic = (string)($studies['aged-garlic-40084199']['found'] ?? '').$learnText('aged-garlic');
 pc('aged garlic (fix 7): the athletes trial shows what its tables show, 11.8 watts at the lactate threshold and recovery 0.6 days sooner, never "raised VO2max" or arterial flexibility',
     !preg_match('/VO2 ?max|arterial flexibility/i', $garlic) && str_contains($garlic, '11.8 more watts') && str_contains($garlic, '0.6 days sooner'));

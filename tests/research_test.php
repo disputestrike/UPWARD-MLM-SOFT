@@ -58,6 +58,9 @@ $check('the patient studies are on file', count($patientPmids) >= 7, (string)cou
 $stdSrc = (string)file_get_contents(__DIR__.'/../m/standard.php');
 $onStd = array_values(array_filter($patientPmids, static fn($id) => preg_match('/\b'.$id.'\b/', $stdSrc)));
 $check('the science page cites no patient study by id', !$onStd, implode(', ', $onStd));
+/* a record kept for context (an animal study, a study of no ingredient, a safety study: linked from a page's copy for one
+   fact) is never a card on the science page, which shows human research of the ingredients */
+$check('the science page skips every record kept for context', str_contains($stdSrc, "if (!empty(\$s['context'])) continue;") && array_filter($studies, static fn($s) => !empty($s['context'])) !== []);
 
 echo $fail === 0 ? "RESEARCH PASS\n" : "RESEARCH FAIL\n";
 exit($fail === 0 ? 0 : 1);

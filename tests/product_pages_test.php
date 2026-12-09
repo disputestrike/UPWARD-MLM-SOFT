@@ -270,6 +270,12 @@ foreach ($converted as $sku) {
     $sciKeys = array_is_list($sci) ? $sci : array_merge(...array_values(array_map(static fn($x) => (array)$x, $sci)));
     pp("{$name}: its studies are grouped by outcome, two to eighteen, each shown once", !array_is_list($sci) && count($sciKeys) >= 2 && count($sciKeys) <= 18 && count(array_unique($sciKeys)) === count($sciKeys)
         && !array_filter($sciKeys, static fn($k) => !study_shown($studies[$k] ?? null)) && !array_filter(array_keys($sci), static fn($g) => !is_string($g) || trim($g) === ''));
+    /* a 'context' record (an animal study, a study of no ingredient, a safety study) is linked from the copy, never a card */
+    $ctx = array_values(array_filter($sciKeys, static fn($k) => !empty($studies[$k]['context'])));
+    pp("{$name}: no study card is a record kept for context only", !$ctx, implode(', ', $ctx));
+    /* its own "Can I take it with my medication?" replaces the page's, so it ends with the label caution word for word */
+    foreach (pd_faq_items($b['faq'] ?? []) as $qa) if (pd_faq_key($qa[0]) === pd_faq_key('Can I take it with my medication?'))
+        pp("{$name}: its own medication answer gives the label caution word for word", (string)($f['caution'] ?? '') !== '' && str_ends_with($qa[1], 'The label says: '.(string)$f['caution']), $qa[1]);
     preg_match_all('/\(PMIDs? (\d{4,9}(?:\s*(?:,|;|and)\s*\d{4,9})*)\)/', $all, $pm);
     $cited = []; foreach ($pm[1] as $list) foreach (preg_split('/\s*(?:,|;|and)\s*/', $list) ?: [] as $id) $cited[$id] = true;
     $unknown = array_keys(array_diff_key($cited, $studyPmids));
@@ -285,6 +291,10 @@ foreach ($converted as $sku) {
         /* APPROVED.md, 2026-12-08: "Ten new study cards take the page from 8 to 18"; the stat "18 published studies" counts
            the eighteen cards under The science, and five more studies are linked line by line in the copy */
         'UPW-CELLIFEIQ-60' => true,
+        /* allprod/build/md/glucosemax.md, 2026-12-08: the stat "12 published human studies" over the twelve numbered study
+           cards of its "The studies we add" table; the nine studies cited line by line include an animal study and two
+           that test no ingredient, so they are not counted as human studies */
+        'UPW-GLUCOSEMAX-60' => true,
     ];
     $cardCount = count(array_unique(array_filter(array_map(static fn($k) => (string)($studies[$k]['pmid'] ?? ''), $sciKeys), 'strlen')));
     $expected = isset($countsCards[$sku]) ? $cardCount : count($onPage);

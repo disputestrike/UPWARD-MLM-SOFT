@@ -115,6 +115,59 @@ Do not exceed recommended dose. Avoid taking this product in conjunction with ot
 *These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
 TXT;
 
+/* GlucoseMax (approved 2026-12-08): the approved first line as the pitch, then 095's story (the live fixes: chromium in
+   the EU register's words, gymnema for the sweet tooth), the approved benefits and the four How it works tiles under
+   their approved band ("One formula, four jobs, taken with one meal."), 095's core ingredients and why, the label's
+   directions word for word, and the label caution word for word with the label's own closing line in Warnings. The
+   approved tiles read "**Steady After Meals.**"; here "**Steady After Meals:**", the format product_copy_parts() reads. */
+$text['UPW-GLUCOSEMAX-60'] = <<<'TXT'
+200 mg of dihydroberberine, the better-absorbed berberine, with mulberry leaf, gymnema and benfotiamine, for steady sugar after meals, fewer cravings and steadier afternoons.*
+
+After a meal, sugar makes a trip: from your gut into your blood, then from your blood into your cells, where mitochondria turn it into energy. GlucoseMax is built to follow that whole trip, with an ingredient chosen for each stop and a form chosen for each ingredient. Seven ingredients in two capsules a day, taken with a meal.*
+
+The headline is dihydroberberine. Berberine, the yellow compound in barberry and goldenseal, is hard for the body to absorb. Your gut bacteria help by turning some of it into dihydroberberine, a form that crosses the gut wall more easily and becomes berberine again inside the intestinal wall. GlucoseMax starts with that form, at 200 mg. In a randomized, double-blind crossover trial, dihydroberberine put more berberine into the blood than a plain berberine dose up to five times larger. Inside cells, berberine acts on the cell's own fuel sensor, AMPK.*
+
+Each of the other stops has its own ingredients. In the gut, white mulberry leaf standardized to 1% DNJ slows the enzymes that turn starches into glucose. In a randomized, double-blind crossover trial in healthy adults, a white mulberry leaf extract supported a gentler rise in blood sugar and insulin after a carbohydrate drink. At the cell, alpha lipoic acid works on the pathway that brings glucose transporters to the cell surface, and chromium contributes to the maintenance of normal blood glucose levels. In the mitochondria, alpha lipoic acid and vitamin B1 are both working parts of the enzymes that turn glucose into energy. Benfotiamine is the form of B1 the body absorbs far better: in healthy volunteers it was about eleven times as bioavailable as thiamine hydrochloride. Gymnema, standardized to 25% gymnemic acids, is studied for the sweet tooth, and vitamin D3 adds 1,000 IU.*
+
+## What it supports
+- Supports a healthy blood sugar response after meals*
+- Supports healthy blood sugar already within the normal range*
+- Helps curb cravings and hunger*
+- Supports steady daily energy and healthy carbohydrate metabolism*
+- Supports healthy insulin function and antioxidant defense*
+
+## How the formula works
+- **Steady After Meals:** White mulberry leaf meets the starch in your meal, and dihydroberberine brings berberine in its better-absorbed form.*
+- **Fewer Cravings:** Chromium picolinate and gymnema, two ingredients studied for hunger, cravings and the sweet tooth.*
+- **Steadier Afternoons:** Benfotiamine, the better-absorbed vitamin B1, for the energy your cells make from food.*
+- **Healthy Insulin Function:** Alpha lipoic acid works on the pathway that brings glucose transporters to the cell surface.*
+
+## Core ingredients
+- **Dihydroberberine**, 200 mg: the better-absorbed form of berberine; supports healthy blood sugar.*
+- **Gymnema sylvestre extract (25% gymnemic acids)**, 400 mg: an Ayurvedic vine called gurmar, studied for the sweet tooth.*
+- **Alpha lipoic acid**, 300 mg: supports healthy glucose metabolism and antioxidant defense.*
+- **Benfotiamine**, 250 mg: the better-absorbed form of vitamin B1; supports healthy carbohydrate metabolism.*
+- **White mulberry leaf extract (standardized to 1% DNJ)**, 200 mg: supports healthy blood sugar after meals.*
+- **Chromium (as chromium picolinate)**, 200 mcg: contributes to the maintenance of normal blood glucose levels.*
+- **Vitamin D3 (cholecalciferol)**, 25 mcg (1,000 IU): supports bone, muscle and immune health.*
+
+## Why GlucoseMax
+- Dihydroberberine at 200 mg, the form your gut bacteria make before berberine is absorbed.
+- Benfotiamine, the form of vitamin B1 the body absorbs far better than ordinary thiamine.
+- Built around a meal's path through the gut, the cell and the mitochondria, with an ingredient for each stop.*
+- 15 days in a bottle; two bottles cover a month.
+
+## Suggested use
+Adults take two capsules daily, preferably with a meal, or as directed by a qualified healthcare professional.
+
+## Warnings
+Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, particularly medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs. Keep out of the reach of children. Do not use if the safety seal is damaged or missing. Store in a cool, dry place.
+
+30 capsules, 15 servings. Dietary supplement.
+
+*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
+TXT;
+
 return [
     'text' => $text,
     'was' => [
@@ -122,5 +175,8 @@ return [
         'UPW-CELLIFEIQ-60' => ['20106cd63b0bd0f77a139670b645eb656cd8f12ce5a32925d3d3538c11df25bf', '44925fe4c42633c22c21700966e9048d060997750ea7bc6724a23b28781149f7', 'a02aa5e69eff5cd395c33866ffacd6e4ca25ff37bce211a976d0d62e17a7ec1d'],
         /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced); 095 did not touch OnFire */
         'UPW-ONFIRE-60' => ['36d8497b915b13caa00d2481e5a732a34ae8a3ca6446abb2771bd59ffc624e17', '367f9a633dea7e9707729d1badeb643134dae982c2d9dfbec442c96c9fba5558', '71d541a4f11f13c7495c6db056a20f6a1cbe212dfef94b615e571eeb5a499900'],
+        /* 064's own text and the two 064 accepted (063's text and the live text 063 replaced), which are also every digest
+           095 accepted, and 095's own text (the live fixes, 2026-12-08) */
+        'UPW-GLUCOSEMAX-60' => ['819ece99f99dce4110dc8218b68f320917013c359373ac3569b510638ace598e', '0b9882baa6e43b064ee5a936aa3c16aef61855d9de3e7ca654fbc5dfcc797c0c', 'b34f0bdfd8ade8af5a2b63d066817f2a0c9b70562137c411c00f4a5df4cdf05c', 'a9557e5f177152422d654a9400bfbd7885907f3bd5c8f8feec8f96ee66923c2c'],
     ],
 ];

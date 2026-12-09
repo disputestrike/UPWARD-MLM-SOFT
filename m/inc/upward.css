@@ -1559,8 +1559,11 @@ footer .fg-tog{all:unset;display:inline;font:inherit;color:inherit;letter-spacin
    timeline, study links in the copy and the studies grouped by outcome. Phone first; a bottle without these keys never
    carries the classes, so nothing below touches it. */
 .pd-chips{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.pd-chips li{display:inline-flex;align-items:baseline;gap:6px;max-width:100%;padding:7px 12px;border:1px solid var(--line);border-radius:var(--pill);background:#fff;font-size:.82rem;font-weight:500;line-height:1.35;color:var(--ink);overflow-wrap:break-word}
-.pd-chips li::before{content:"\2713";flex:none;color:var(--gold-d);font-weight:600}
+/* a chip's text is one run: an amount kept on one line (<span class="pd-nw">) must not become a flex item of its own, which
+   split "2,000 FU nattokinase: more than a 50 g serving of natto" into three columns (CardioFlow, 2026-12-09). The check
+   sits in the padding, so a chip that wraps keeps its text clear of it. */
+.pd-chips li{display:block;position:relative;max-width:100%;padding:7px 12px 7px 29px;border:1px solid var(--line);border-radius:var(--pill);background:#fff;font-size:.82rem;font-weight:500;line-height:1.35;color:var(--ink);overflow-wrap:break-word}
+.pd-chips li::before{content:"\2713";position:absolute;left:12px;top:7px;color:var(--gold-d);font-weight:600}
 /* a study named in the copy: "(see the study)", "(see studies 1, 2)", each to its PubMed record */
 .pd-cite{color:var(--link);text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 .pd-nw{white-space:nowrap}   /* a number and its unit (pd_rich()): "2.5 mg" never breaks after the 2.5 */

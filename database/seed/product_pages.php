@@ -388,13 +388,139 @@ return [
             'More from every workout, better bounce-back' => ['l-carnitine-34684429'],
         ],
     ],
+    /* CardioFlow (the outcome page approved 2026-12-08, allprod/build/md/cardioflow.md, checked final): warm hands,
+       supple arteries and stamina lead. No branded form is confirmed on the label, so the band is "The key ingredients",
+       and the NSK-SD® and Kyolic® credential lines that wait on the owner are not here; nor is the bergamot cholesterol
+       number (owner question 6). The story block and the thirty-day steps stay: the approved page replaces neither. The
+       approved line under the stat row is the last item of the stat row (the band has no other slot for it). */
     'UPW-CARDIOFLOW-60' => [
-        'band' => 'Four jobs for a heart that never takes a day off',
-        'pd_head' => 'Heart health and healthy circulation, covered four ways in two capsules',
+        'band' => 'One formula, four jobs, for a heart that never takes a day off',   /* the page adds the dagger */
+        'seo' => 'Nattokinase, Garlic & CoQ10 for Circulation',
+        'seo_desc' => '2,000 FU nattokinase, garlic two ways, citrus bergamot and 100 mg CoQ10, for warm hands, supple arteries and lasting stamina. Free shipping, 30-day guarantee.',
+        'eyebrow' => 'Circulation · Supple arteries · Stamina',
+        'pd_head' => 'Warm hands, supple arteries and stamina that lasts.',
         'pd_points' => [
-            'Supports healthy circulation and normal blood flow, with 2,000 FU of nattokinase',
-            'Supports healthy blood vessels, with garlic two ways: 250 mg allicin-yield powder and 200 mg SAC-standardized aged extract',
-            'Supports heart-cell energy with 100 mg of CoQ10, and antioxidant defense with 300 mg of citrus bergamot polyphenolic fraction',
+            'Warm hands and healthy blood flow, with 2,000 FU of nattokinase, the daily amount the Japan Nattokinase Association recommends',
+            'Supple, healthy blood vessels, with garlic two ways: 250 mg allicin-yield powder and 200 mg SAC-standardized aged extract',
+            'Heart-cell energy and steady stamina, with 100 mg of CoQ10, a working part of every heart cell\'s energy chain',
+            'A faster bounce-back after hard workouts, with 200 mg of aged garlic extract and 100 mg of CoQ10',
+            'Antioxidant defense and healthy cholesterol levels, with 300 mg of citrus bergamot polyphenolic fraction',
+        ],
+        'chips' => ['2,000 FU nattokinase: more than a 50 g serving of natto', 'Garlic two ways: allicin + SAC', '100 mg CoQ10 in every serving', 'cGMP facility, ISO 22000:2018 certified'],
+        'key' => [
+            'eyebrow' => 'The key ingredients',   /* no branded form is confirmed on the label */
+            'h' => 'One formula, four jobs.',
+            'p' => 'Most nattokinase bottles hold the enzyme and nothing else. CardioFlow adds garlic two ways, citrus bergamot and CoQ10. Five ingredients cover four jobs in two capsules.†',
+            'cards' => [
+                ['t' => 'Nattokinase, 2,000 FU. Job: blood flow.', 'lines' => [
+                    'The enzyme made when Bacillus subtilis natto ferments soybeans into natto, a traditional Japanese food.',
+                    'Counted by what it does, in fibrinolytic units (FU). 2,000 FU is the daily amount the Japan Nattokinase Association recommends.',
+                    'More activity than a 50 g serving of natto, which averages 1,500 FU.',
+                    'In a double-blind study, one 2,000 FU dose helped healthy men\'s hands warm back up faster after cold water. (PMID 37483751)†',
+                ]],
+                ['t' => 'Garlic, two ways: 250 mg allicin-yield powder + 200 mg SAC-standardized aged extract. Job: supple vessels.', 'lines' => [
+                    'The powder keeps alliin and the enzyme alliinase apart until water reaches them. Allicin forms after you swallow.',
+                    'Red blood cells turn allicin\'s sulfur compounds into hydrogen sulfide, a signal vessels use to relax.',
+                    'The aged extract carries S-allyl cysteine (SAC), garlic\'s stable compound, studied for nitric oxide.',
+                    'Adults aged 50 to 80 who took garlic powder daily for two years or more had more elastic aortas. (PMID 9355906)†',
+                ]],
+                ['t' => 'Coenzyme Q10, 100 mg. Job: heart-cell energy.', 'lines' => [
+                    'A working part of the energy chain inside every cell\'s mitochondria, and a fat-soluble antioxidant.',
+                    'The heart\'s own CoQ10 peaks around age 20, then keeps falling. (PMID 2779364)',
+                    'Healthy men taking 100 mg a day for two months raised blood CoQ10 by a median 1.36 mg/L. (PMID 14695934)†',
+                    'It dissolves in fat, which is why CardioFlow goes with a meal.',
+                ]],
+                ['t' => 'Citrus bergamot polyphenolic fraction, 300 mg. Job: antioxidant defense.', 'lines' => [
+                    'Bergamot is the citrus whose peel oil flavors Earl Grey tea. Most of Italy\'s crop grows on a short stretch of the Calabrian coast.',
+                    'The polyphenolic fraction holds the fruit\'s flavonoids: naringin, neohesperidin, brutieridin and melitidin.',
+                    'Trained cyclists taking a bergamot polyphenolic fraction for 3 months made more nitric oxide than the placebo group. (PMID 40218864)†',
+                    'Supports antioxidant defense and healthy cholesterol levels.†',
+                ]],
+            ],
+            /* 11: the approved page's own count, its eleven study cards under The science (three more studies are linked
+               line by line in the copy: tests/product_pages_test.php lists CardioFlow with CellifeIQ as a card count) */
+            'stats' => ['2,000 FU nattokinase', '2 forms of garlic', '100 mg CoQ10', '300 mg bergamot fraction', '5 ingredients', '4 jobs', '11 published human studies',
+                        'Five ingredients, each with its own job and its own human research, in two capsules with a meal.†'],
+        ],
+        'does' => [
+            ['label' => 'Circulation, out to your fingers', 'h' => 'Warm hands and blood that keeps moving.†',
+             'p' => 'Cold fingers on a winter morning. Hands that take an age to warm up. Circulation shows up in your hands first. Nattokinase is the enzyme from natto, Japan\'s fermented soybeans. CardioFlow gives 2,000 FU, more than a 50 g serving of natto. Garlic powder joins it, with its own human research on blood flow in the skin.†',
+             'with' => 'nattokinase 2,000 FU, high-allicin-yield garlic powder 250 mg.',
+             'big' => [
+                 ['n' => '2 hours.', 't' => 'Healthy men took one 2,000 FU dose of nattokinase. Two hours later they held both hands in 10°C water for one minute. Their middle finger, palm and back of the hand warmed back up faster than on placebo. (PMID 37483751)'],
+                 ['n' => '+55%.', 't' => 'Five hours after 900 mg of garlic powder, blood flow in the skin\'s smallest vessels rose 55% in healthy volunteers. Placebo changed nothing. (PMID 1930351)'],
+             ],
+             'more' => [
+                 'Nattokinase: one 2,000 FU dose raised markers of the body\'s natural fibrinolytic activity 4 to 8 hours later. Every value stayed in the normal range. (PMID 26109079)',
+                 'Garlic powder, 900 mg a day: after 14 days, healthy adults\' natural fibrinolytic activity was higher than on placebo. (PMID 8457236)',
+                 'Nattokinase is counted in FU, and 2,000 FU is the daily amount the Japan Nattokinase Association recommends.',
+             ]],
+            ['label' => 'Supple arteries', 'h' => 'Supple, healthy arteries, beat after beat.†',
+             'p' => 'Healthy arteries stretch a little with every heartbeat, then spring back. That give keeps blood moving smoothly. Garlic has decades of human research on healthy blood vessels, and CardioFlow carries it two ways. The powder makes allicin, which your red blood cells turn into hydrogen sulfide, a signal vessels use to relax. The aged extract carries stable SAC, studied for nitric oxide, the other relaxing signal.†',
+             'with' => 'high-allicin-yield garlic powder 250 mg, SAC-standardized aged garlic extract 200 mg, citrus bergamot polyphenolic fraction 300 mg, CoQ10 100 mg.',
+             'big' => [
+                 ['n' => '8.3 vs 9.8 m/s.', 't' => 'Adults aged 50 to 80 who had taken garlic powder daily for 2 years or more had more elastic aortas than matched non-users. Their pulse wave traveled along the aorta at 8.3 m/s, against 9.8. Slower means more elastic. (PMID 9355906)'],
+             ],
+             'more' => [
+                 'Aged garlic extract: in healthy adults, six weeks protected vessel function in the arm and the skin against a methionine challenge, versus placebo. (PMID 16484556)',
+                 'Bergamot polyphenolic fraction, 500 or 1,000 mg a day: after 3 months, trained cyclists made more nitric oxide than the placebo group. Their vessels also widened more on demand. (PMID 40218864)',
+                 'CoQ10 as Ubiqsome® phytosome: two hours after a double dose, healthy young adults\' endothelial reactivity rose 4.7%, against -0.1% on placebo. The endothelium is the vessel\'s inner lining. (PMID 35342994)',
+             ]],
+            ['label' => 'Heart-cell energy and stamina', 'h' => 'Stamina for the stairs, the walk and the long day.†',
+             'p' => 'Your heart beats day and night, and every beat runs on energy made inside its cells. CoQ10 is a working part of that energy chain. The heart\'s own supply peaks around age 20, then keeps falling. CardioFlow gives 100 mg a day. Garlic has a stamina story too. It was given to the original Olympic athletes in ancient Greece. Modern trials put it back on the bike.†',
+             'with' => 'CoQ10 100 mg, SAC-standardized aged garlic extract 200 mg, high-allicin-yield garlic powder 250 mg.',
+             'big' => [
+                 ['n' => '94% vs 33%.', 't' => 'Top Finnish cross-country skiers took CoQ10, 90 mg a day, and placebo for six weeks each, in a double-blind crossover. On CoQ10, 94% felt it helped their performance and recovery time, against 33% on placebo. All three performance measures improved, VO2max among them. (PMID 9266538)'],
+                 ['n' => '+1.36 mg/L.', 't' => 'Healthy men taking 100 mg of CoQ10 a day for two months raised blood CoQ10 by a median 1.36 mg/L. That is more than the median level they started with, 1.26 mg/L. On placebo it fell 0.23. (PMID 14695934)'],
+             ],
+             /* Rivlin 2001 is a historical review, not a study: the approved line names it as written, plain text, no link */
+             'more' => [
+                 'CoQ10, 300 mg a day: after 8 days, people felt less fatigue than on placebo. They also held their sprint speed better through a long cycling task. (PMID 18272335)',
+                 'Aged garlic extract (Kyolic®), 1.2 or 2.4 g a day for 12 weeks: middle-aged endurance athletes held 11.8 more watts at their lactate threshold. That beat the placebo group. (PMID 40084199)',
+                 'History: garlic was given to the original Olympic athletes in Greece, and to laborers for strength and work capacity. (J Nutr 2001, PMID 11238795)',
+             ]],
+            ['label' => 'Recovery', 'h' => 'Bounce back faster after a hard workout.†',
+             'p' => 'A long hike. A hard ride. A tough week of training. The day after is where you find out how you recover. Aged garlic and CoQ10 were both studied in people who push hard. Aged garlic shortened their recovery time. CoQ10 kept muscle-damage markers lower on day 3 of a hard training camp.†',
+             'with' => 'SAC-standardized aged garlic extract 200 mg, CoQ10 100 mg.',
+             'big' => [
+                 ['n' => '1.1 days sooner.', 't' => 'Endurance athletes took aged garlic extract (Kyolic®, 1.2 g a day) for 12 weeks in a double-blind trial. They recovered from hard exercise 1.1 days sooner than the placebo group. Across both dose groups, recovery came 0.6 days sooner. (PMID 40084199)'],
+             ],
+             'more' => [
+                 'CoQ10, 300 mg a day: elite kendo athletes training 5.5 hours a day had lower muscle-damage markers than the placebo group on day 3. (PMID 18284711)',
+                 'CoQ10: the skiers\' 94% vs 33% covered performance and recovery time together. (PMID 9266538)',
+             ]],
+            ['label' => 'Antioxidant defense', 'h' => 'Antioxidant defense for your heart and vessels.†',
+             'p' => 'Bergamot is the citrus whose peel oil flavors Earl Grey tea. Its fruit carries brutieridin and melitidin, two of its signature flavonoids. CardioFlow carries 300 mg of the polyphenolic fraction that holds them, for antioxidant defense and healthy cholesterol levels. CoQ10 adds antioxidant protection inside cell membranes.†',
+             'with' => 'citrus bergamot polyphenolic fraction 300 mg, CoQ10 100 mg, SAC-standardized aged garlic extract 200 mg.',
+             'big' => [
+                 ['n' => '+29.6% vs +1.9%.', 't' => 'Healthy young adults took CoQ10 as Ubiqsome® phytosome for four weeks. Their blood\'s total antioxidant capacity rose 29.6%, against 1.9% on placebo. (PMID 35342994)'],
+             ],
+             'more' => [
+                 'Bergamot polyphenolic fraction, 500 or 1,000 mg a day: after 3 months, trained cyclists had lower MDA after exercise than the placebo group. MDA is a marker of oxidative stress. (PMID 40218864)',
+                 'CoQ10, 300 mg a day: during an intense kendo training camp, elite athletes\' lipid peroxides were lower than the placebo group\'s on days 3 and 5. (PMID 18284711)',
+             ]],
+        ],
+        'timeline' => [
+            ['when' => 'Day 1', 'h' => 'Make it part of a meal.', 'p' => 'Two capsules a day, preferably with a meal, which suits the CoQ10. If you take a blood thinner, aspirin or an antiplatelet medicine, ask your doctor before you start.'],
+            ['when' => 'Hours 2 to 8', 'h' => 'Circulation first.†', 'p' => 'In published studies, hands warmed back up faster from cold water 2 hours after one 2,000 FU dose of nattokinase. 900 mg of garlic powder lifted skin blood flow 55% at 5 hours. Natural fibrinolytic markers rose 4 to 8 hours after a nattokinase dose.†'],
+            ['when' => 'Days 8 to 20', 'h' => 'Energy builds.†', 'p' => 'At 300 mg a day, CoQ10 eased fatigue after 8 days. Kendo athletes taking 300 mg for 20 days had lower muscle-damage markers on day 3 of hard training.†'],
+            ['when' => 'Weeks 2 to 6', 'h' => 'Your vessels.†', 'p' => 'After 14 days of 900 mg of garlic powder a day, healthy adults\' natural fibrinolytic activity was higher than on placebo. Six weeks of aged garlic extract protected vessel function in the arm and the skin.†'],
+            ['when' => 'Weeks 8 to 12 and on', 'h' => 'Stamina and recovery.†', 'p' => 'At two months, 100 mg of CoQ10 a day had raised blood CoQ10 by more than its median starting level. At 12 weeks, athletes taking 1.2 or 2.4 g of aged garlic extract a day held more power at their lactate threshold and recovered sooner. Adults who kept taking garlic powder for years had more elastic aortas. Keep going.†'],
+        ],
+        'feel' => ['When will I feel something?', 'Circulation comes first. In published studies, hands warmed back up faster from cold water two hours after one 2,000 FU dose of nattokinase. Energy builds over days: at 300 mg a day, people taking CoQ10 felt less fatigue after 8 days. Stamina and recovery build over weeks. Athletes taking aged garlic extract gained power and recovered sooner by 12 weeks. Take it every day with a meal.†'],
+        /* the approved questions after "When will I feel something?", in the approved order. "Can I take it with my
+           medication?" (Ask your doctor first, then the label caution word for word), "How do I take CardioFlow?" and "What
+           if it is not for me?" are the page's own and follow them. The aspirin and two-garlic questions replace the heart
+           guide's (same words, so the page prints these); the guide's fish oil question came off with this page. */
+        'faq' => [
+            ['Will it help my hands warm up?', 'That is the job nattokinase is here for. In a double-blind study, healthy men took one 2,000 FU dose. Two hours later they held both hands in 10°C water for a minute. Their middle finger, palm and back of the hand warmed back up faster than on placebo. Garlic powder adds its own research on blood flow in the skin.†'],
+            ['Who is CardioFlow for?', 'Adults who want to keep their circulation, blood vessels and heart energy in good shape. People who feel the cold in their hands. Active people who want more stamina and a faster bounce-back. Adults in their forties and beyond, since the heart\'s own CoQ10 peaks around age 20.†'],
+            ['CardioFlow or PressBalance?', 'PressBalance supports healthy blood pressure, with aged garlic, hibiscus, olive leaf, beetroot, L-theanine and CoQ10. CardioFlow is our circulation bottle: nattokinase for blood flow, garlic two ways for supple vessels, CoQ10 for heart energy and bergamot for antioxidant defense. Both carry aged garlic and CoQ10. If you take both, or take medication affecting blood pressure, tell your doctor.'],
+            ['Can I take CardioFlow with aspirin?', 'Ask your doctor first. Nattokinase and garlic both support normal blood flow, and CoQ10 can interact with warfarin. Your doctor will want to know you take them together.'],
+            ['I have surgery coming up. Should I stop?', 'Tell your surgeon you take CardioFlow at your first pre-op visit. Nattokinase and garlic both support normal blood flow, so your surgeon will tell you when to pause it.'],
+            ['Why is nattokinase counted in FU, not milligrams?', 'Enzymes are judged by what they do. FU, fibrinolytic units, count nattokinase\'s activity. Milligrams only give its weight. CardioFlow prints 2,000 FU, the daily amount the Japan Nattokinase Association recommends.'],
+            ['Why two kinds of garlic?', 'Garlic has two chemistries. The powder makes allicin, the compound fresh garlic is known for, after you swallow it. The aged extract brings S-allyl cysteine (SAC), the stable compound behind the aged garlic research. Each has its own human studies, so CardioFlow carries both.'],
+            ['Why take it with a meal?', 'CoQ10 dissolves in fat, so a meal helps your body take it up. The label says two capsules daily, preferably with a meal.'],
         ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal, which suits the CoQ10. If you take a blood thinner, aspirin or an antiplatelet medicine, ask your doctor before you start.'],
                      'month' => ['Heart and circulation support, every day', 'Nattokinase, garlic two ways, bergamot and CoQ10 in the same two capsules each day. Four daily jobs, one daily habit.']],
@@ -410,12 +536,22 @@ return [
             ],
         ],
         'compare' => [
-            ['Beyond the enzyme', 'Garlic in two forms, citrus bergamot and CoQ10', 'Usually nattokinase alone'],
-            ['Garlic', 'Two forms: allicin-yield powder and SAC-standardized aged extract', 'Usually none'],
-            ['CoQ10', '100 mg per serving', 'Usually none'],
-            ['Nattokinase amount', '2,000 FU, the daily amount the Japan Nattokinase Association recommends', 'Varies'],
+            ['Beyond the enzyme', 'Garlic two ways, citrus bergamot and CoQ10', 'Usually nattokinase alone'],
+            ['Nattokinase, counted by activity', '2,000 FU, the daily amount the Japan Nattokinase Association recommends', 'Varies'],
+            ['Garlic', 'Two forms: allicin-yield powder and SAC-standardized aged extract', 'One form, when there is any'],
+            ['CoQ10', '100 mg per serving', 'Rarely included'],
+            ['Citrus bergamot', '300 mg of the polyphenolic fraction', 'Rarely included'],
+            ['Jobs covered', 'Four: blood flow, vessels, heart-cell energy, antioxidant defense', 'Usually one'],
         ],
-        'science' => ['nattokinase-26109079', 'garlic-powder', 'aged-garlic', 'coq10', 'coq10-18272335', 'coq10-18284711'],
+        /* eleven studies in the approved four groups: the six cards the page kept, after the new hands card, and the four
+           the approved page adds. The garlic fibrinolysis study, the CoQ10 phytosome trial and the heart CoQ10 tissue study
+           are cited line by line instead. */
+        'science' => [
+            'Circulation' => ['nattokinase-37483751', 'nattokinase-26109079', 'garlic-powder-1930351'],
+            'Vessels' => ['garlic-powder', 'aged-garlic'],
+            'Stamina and recovery' => ['coq10-9266538', 'coq10', 'coq10-18272335', 'aged-garlic-40084199', 'coq10-18284711'],
+            'Antioxidant' => ['citrus-bergamot-40218864'],
+        ],
     ],
     'UPW-PRESSBALANCE-60' => [
         'band' => 'Built for your vessels and your stress response',

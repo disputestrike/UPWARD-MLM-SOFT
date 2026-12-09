@@ -17,7 +17,7 @@ return [
   /* ---- heart and circulation ---- */
   'nattokinase' => ['name' => 'Nattokinase', 'buzz' => true, 'match' => ['nattokinase'],
     'what' => 'An enzyme made when soybeans ferment into natto, a traditional Japanese food. Enzymes are judged by their activity, so nattokinase is measured in fibrinolytic units (FU). CardioFlow gives 2,000 FU per serving, the daily amount the Japan Nattokinase Association recommends.',
-    'why' => 'Supports healthy circulation and normal blood flow.† If you take a blood thinner, aspirin or an antiplatelet medicine, ask your doctor before using it.'],
+    'why' => 'For warm hands and blood that keeps moving. Supports healthy circulation and normal blood flow.† If you take a blood thinner, aspirin or an antiplatelet medicine, ask your doctor before using it.'],
   'aged-garlic' => ['name' => 'Aged garlic extract (SAC)', 'buzz' => true, 'match' => ['aged garlic'],
     'what' => 'Garlic changed by long aging, which trades raw garlic\'s harsh, short-lived compounds for S-allyl cysteine (SAC), a stable, water-soluble compound the body absorbs readily. PressBalance is standardized to 1% SAC, 4 mg per serving.',
     'why' => 'Supports healthy blood vessels and overall cardiovascular wellness.† In PressBalance it supports healthy blood pressure.†', 'ref' => $NCCIH('garlic')],
@@ -26,7 +26,7 @@ return [
     'why' => 'Supports healthy blood vessels and heart health.†', 'ref' => $NCCIH('garlic')],
   'citrus-bergamot' => ['name' => 'Citrus bergamot polyphenolic fraction', 'buzz' => true, 'match' => ['bergamot'],
     'what' => 'The polyphenol fraction of bergamot, a citrus fruit grown mostly on the coast of Calabria, Italy: the part of the fruit that carries its flavonoids, including naringin, neohesperidin, brutieridin and melitidin.',
-    'why' => 'Supports antioxidant defense and healthy cholesterol levels.†'],
+    'why' => 'For antioxidant defense and healthy cholesterol levels.†'],
   'coq10' => ['name' => 'Coenzyme Q10', 'buzz' => true, 'match' => ['coenzyme q10', 'coq10'],
     'what' => 'A working part of the energy chain in every cell\'s mitochondria, and an antioxidant. The heart\'s own supply peaks around age 20 and falls from there. It dissolves in fat, so it is best taken with a meal. PressBalance uses a microencapsulated form.',
     'why' => 'Supports cellular energy production and antioxidant protection, with the heart a notable user of it.†'],

@@ -27,16 +27,21 @@ function pp_read(string $root, string $path): string { $v = @file_get_contents($
    cites the two sentences before it at most (the approved copy's study lines run two), back to the previous marker. A
    sentence about the bottle itself (its name, "each capsule", "per serving", "two capsules", "this bottle") is never a
    study sentence, marker or not: it is held to the label. Only a cited sentence may carry a study's own amount
-   (re-check, 2026-12-09: "OnFire gives 77 mg of CLA." ahead of a trailing marker passed). */
+   (re-check, 2026-12-09: "OnFire gives 77 mg of CLA." ahead of a trailing marker passed). A study line that runs three
+   sentences (CardioFlow's skiers: "Top Finnish cross-country skiers took CoQ10, 90 mg a day, and placebo ... in a
+   double-blind crossover.") stays cited past the first two only while each earlier sentence names the study itself
+   (placebo, double-blind, crossover, randomized, a trial or a study); the first sentence that does not ends the run. */
 function pp_uncited(string $text, string $bottle = ''): array {
     $pieces = preg_split('/(?<=[.!?])†?\s+/u', $text) ?: [$text];
     $aboutBottle = '/\b(?:each|per|every|one|two) (?:capsule|serving)s?\b|\b(?:this|the) bottle\b|\bthis formula\b'.($bottle !== '' ? '|\b'.preg_quote($bottle, '/').'\b' : '').'/iu';
-    $out = []; $covers = 0;
+    $studyWords = '/\b(?:placebo|double-blind|crossover|randomi[sz]ed|trials?|study)\b/i';
+    $out = []; $covers = 0; $run = false;
     for ($i = count($pieces) - 1; $i >= 0; $i--) {
         $x = $pieces[$i];
-        if (preg_match('/^\(PMIDs? \d[\d,;\s]*\)[†.]*$/u', trim($x))) { $covers = 2; continue; }
+        if (preg_match('/^\(PMIDs? \d[\d,;\s]*\)[†.]*$/u', trim($x))) { $covers = 2; $run = true; continue; }
         $inline = preg_match('/\(PMIDs? \d/', $x) === 1;
-        $cited = $inline || $covers > 0;
+        $cited = $inline || $covers > 0 || ($run && preg_match($studyWords, $x) === 1);
+        $run = !$inline && $cited;
         $covers = $inline ? 0 : max(0, $covers - 1);
         if (!$cited || preg_match($aboutBottle, $x)) array_unshift($out, $x);
     }
@@ -64,6 +69,12 @@ pp('a study line: a marker inside a sentence cites that sentence; one standing a
     pp_uncited('Story 500 mg. Study 3 g (PMID 1234). Plain 40 mg.') === ['Story 500 mg.', 'Plain 40 mg.'] && pp_uncited('Ate 30% less. Felt full. (PMID 12037659)†') === []
     && pp_uncited('Story 500 mg. Study (PMID 1234). Ate 30% less. (PMID 5678)') === ['Story 500 mg.'] && pp_uncited('No study at 500 mg.') === ['No study at 500 mg.']
     && pp_uncited('Story 500 mg. Ate 30% less. Felt full. (PMID 12037659)') === ['Story 500 mg.']);
+pp('a study line of three sentences: an earlier sentence that names the study itself stays cited; one that does not, and every sentence before it, is held to the label',
+    pp_uncited('Skiers took 90 mg a day and placebo, in a double-blind crossover. 94% felt it helped. All three improved. (PMID 9266538)') === []
+    && pp_uncited('Story 500 mg. Skiers took 90 mg and placebo. 94% felt it helped. All three improved. (PMID 9266538)') === ['Story 500 mg.']
+    && pp_uncited('A study at 500 mg. Story 40 mg. Ate less. Felt full. (PMID 12037659)') === ['A study at 500 mg.', 'Story 40 mg.']
+    && pp_uncited('CardioFlow gives 90 mg in a double-blind trial. Ate less. Felt full. (PMID 12037659)', 'CardioFlow') === ['CardioFlow gives 90 mg in a double-blind trial.']
+    && pp_uncited('A placebo study at 500 mg.') === ['A placebo study at 500 mg.']);
 pp('a study line: a sentence about the bottle is held to the label even ahead of a marker ("OnFire gives 77 mg of CLA.", "Each capsule has 88 mg")',
     pp_uncited('OnFire gives 77 mg of CLA. CLA, 1 year: 1.8% more lean mass than placebo. (PMID 15159244)', 'OnFire') === ['OnFire gives 77 mg of CLA.']
     && pp_uncited('Each capsule has 88 mg of CLA, with no study. CLA, 18 double-blind trials: 0.09 kg more fat lost each week. (PMID 17490954)', 'OnFire') === ['Each capsule has 88 mg of CLA, with no study.']
@@ -236,6 +247,16 @@ $studyPmids = []; foreach ($studies as $k => $s) if (!empty($s['pmid'])) $studyP
 $banned = '/\b(treat|treats|treated|treating|treatment|cures?|cured|prevent|prevents|prevented|prevention|heal|heals|healed|healing)\b|clinically proven|fda[- ]approved|\bdetox\b|lighten|whiten|brighten|zero side effects|mg of glutathione|every amount printed|every dose printed'
     .'|\bUTIs?\b|infection|diabet|hypertens|prostate enlargement|enlarged prostate|\bBPH\b|cancer|depression|\bobes(e|ity)\b|disease|may help|trials were small|not tested|fall short|\bunlock|\belevate|game[- ]changer|it\'s not|made in the usa|\x{2014}|\x{2013}/iu';
 $conditional = '/\[With your yes|If you confirm|If confirmed|\(If you confirm|Checked and left out|owner question|chair note|build note/i';
+/* the label checks below read an amount with its unit. A unit per volume ("1.36 mg/L", a blood level) is a concentration a
+   study measured, never an amount in the bottle; and a food set beside the bottle ("more activity than a 50 g serving of
+   natto, which averages 1,500 FU") gives the food's own amount (CardioFlow, 2026-12-09). Nothing else is exempt. */
+$amountRe = '/(\d[\d,]*(?:\.\d+)?)\s?(mg|mcg|iu|fu|cfu)\b(?!\/(?:l|dl|ml)\b)/i';
+$foodAmount = '/\b\d+ ?g serving of [a-z]+, which averages \d[\d,]*(?:\.\d+)? ?(?:mg|mcg|iu|fu|cfu)\b/i';
+$amountsIn = static fn(string $t): array => preg_match_all($amountRe, (string)preg_replace($foodAmount, '', $t), $mx) ? $mx[0] : [];
+pp('the label check skips a blood level ("1.36 mg/L") and a food\'s own average beside the bottle, and reads every other amount',
+    $amountsIn('raised blood CoQ10 by a median 1.36 mg/L.') === [] && $amountsIn('More activity than a 50 g serving of natto, which averages 1,500 FU.') === []
+    && $amountsIn('CardioFlow gives 1,500 FU, more than natto.') === ['1,500 FU'] && $amountsIn('A 50 g serving of natto, which averages 1,500 FU, and 90 mg of CoQ10.') === ['90 mg']
+    && $amountsIn('Take 1.36 mg / L') === ['1.36 mg'] && $amountsIn('90 mg/day') === ['90 mg'] && $amountsIn('5 mg/dL and 2 mcg/mL') === []);
 foreach ($converted as $sku) {
     $b = $pages[$sku]; $o = product_outcome($sku); $f = supplement_facts($sku); $name = (string)($f['name'] ?? $sku);
     /* every string the page prints from the new keys, and its first-screen lines */
@@ -285,6 +306,9 @@ foreach ($converted as $sku) {
         /* APPROVED.md, 2026-12-08: "Ten new study cards take the page from 8 to 18"; the stat "18 published studies" counts
            the eighteen cards under The science, and five more studies are linked line by line in the copy */
         'UPW-CELLIFEIQ-60' => true,
+        /* cardioflow.md, 2026-12-08: "Eleven cards in four groups"; the stat "11 published human studies" counts the eleven
+           cards under The science, and three more studies (8457236, 35342994, 2779364) are linked line by line in the copy */
+        'UPW-CARDIOFLOW-60' => true,
     ];
     $cardCount = count(array_unique(array_filter(array_map(static fn($k) => (string)($studies[$k]['pmid'] ?? ''), $sciKeys), 'strlen')));
     $expected = isset($countsCards[$sku]) ? $cardCount : count($onPage);
@@ -304,8 +328,8 @@ foreach ($converted as $sku) {
     $label = strtolower(implode(' | ', array_map(static fn($r) => ($r['n'] ?? '').' '.($r['a'] ?? '').' '.($r['note'] ?? '').' '.($r['dv'] ?? ''), (array)($f['rows'] ?? []))));
     $amountLines = array_merge($fields['pd_points'], $fields['chips'], array_map(static fn($c) => (string)($c['t'] ?? ''), $cards));
     foreach ($cards as $c) foreach (pd_strings($c['lines'] ?? []) as $l) foreach (pp_uncited($l, $name) as $sentence) $amountLines[] = $sentence;
-    $amounts = implode("\n", $amountLines);
-    preg_match_all('/(\d[\d,]*(?:\.\d+)?)\s?(mg|mcg|iu|fu|cfu)\b/i', $amounts, $m);
+    $amounts = (string)preg_replace($foodAmount, '', implode("\n", $amountLines));
+    preg_match_all($amountRe, $amounts, $m);
     $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($label, strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;
     preg_match_all('/(\d+(?:\.\d+)?%)/', $amounts, $m);
     foreach (array_unique($m[1]) as $pct) if (!str_contains($label, $pct)) $off[] = $pct;
@@ -322,7 +346,7 @@ foreach ($converted as $sku) {
         $rest = $d; unset($rest['big'], $rest['more'], $rest['diagram']);
         $doesLines = array_merge($doesLines, $strings($rest));
     }
-    preg_match_all('/(\d[\d,]*(?:\.\d+)?)\s?(mg|mcg|iu|fu|cfu)\b/i', implode("\n", $doesLines), $m);
+    preg_match_all($amountRe, (string)preg_replace($foodAmount, '', implode("\n", $doesLines)), $m);
     $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($label, strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;
     pp("{$name}: every amount in its outcome sections is one its label prints (a study's own amount only in the sentence its PubMed marker cites)", !$off, implode(', ', array_unique($off)));
     /* the blocks as the page draws them, with their study links */

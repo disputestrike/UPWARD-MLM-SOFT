@@ -115,6 +115,57 @@ Do not exceed recommended dose. Avoid taking this product in conjunction with ot
 *These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
 TXT;
 
+/* CardioFlow (approved 2026-12-08): 064's story with the approved first line as the pitch, the approved benefits and the
+   four How it works tiles under their approved band ("One formula, four jobs, for a heart that never takes a day off."),
+   then 064's core ingredients and why, the label's directions word for word, and the label caution word for word with
+   the label's own closing line in Warnings (no "Stop use and consult...": the label does not print it). 095 did not
+   change it. */
+$text['UPW-CARDIOFLOW-60'] = <<<'TXT'
+Nattokinase at 2,000 FU, garlic two ways, citrus bergamot and 100 mg of CoQ10, for warm hands, supple arteries and lasting stamina.*
+
+Your heart and blood vessels never get a day off, and one ingredient can only do one job. Most nattokinase supplements are the enzyme alone. CardioFlow starts with nattokinase at 2,000 FU and builds around it, so its five ingredients cover four sides of heart and circulation health: blood flow, the vessels themselves, antioxidant defense and the energy heart cells run on.*
+
+Nattokinase is an enzyme made when soybeans ferment into natto, a traditional Japanese food. Enzymes are judged by their activity, so nattokinase is measured in fibrinolytic units (FU) rather than milligrams. CardioFlow gives 2,000 FU, the daily amount the Japan Nattokinase Association recommends. In a double-blind crossover study of healthy young men, a single dose of nattokinase raised blood markers of the body's natural fibrinolytic activity within hours. Garlic comes two ways because garlic has two chemistries. The high-allicin-yield powder keeps alliin and the enzyme alliinase apart until water reaches them, so allicin forms after you swallow the capsule. Red blood cells then turn allicin's sulfur compounds into hydrogen sulfide, one of the signals blood vessels use to relax. In a study of healthy adults aged 50 to 80, people who had taken garlic powder every day for two years or more had more elastic aortas than matched adults who had not. The aged extract goes the other way. Long aging trades raw garlic's harsh, short-lived compounds for S-allyl cysteine (SAC), which is stable and readily absorbed. Aged garlic has been studied for nitric oxide, the other signal vessels use to relax.*
+
+Bergamot and CoQ10 complete the formula. Bergamot is a citrus fruit grown mostly on the coast of Calabria, Italy. CardioFlow uses its polyphenol fraction, the part of the fruit that carries flavonoids such as brutieridin and melitidin, for antioxidant defense. Coenzyme Q10 is a working part of the energy chain inside the mitochondria of every heart cell, and the heart's own supply peaks around age 20. In a two-month randomized, double-blind trial in healthy men, 100 mg a day roughly doubled the CoQ10 in their blood. It dissolves in fat, so taking CardioFlow with a meal suits it. Five ingredients, each with its own job and its own published research, in two capsules a day.*
+
+## What it supports
+- Supports healthy circulation and normal blood flow, out to your fingers*
+- Supports healthy, flexible blood vessels*
+- Supports heart-cell energy and everyday stamina, with CoQ10*
+- Supports healthy recovery after a hard workout*
+- Supports antioxidant defense and healthy cholesterol levels*
+
+## How the formula works
+- **Blood Flow to Your Fingers:** Nattokinase at the daily amount the Japan Nattokinase Association recommends, counted in fibrinolytic units. It supports healthy circulation out to your fingers.*
+- **Supple Vessels:** Garlic two ways, allicin-yield powder and SAC-standardized aged extract, supports healthy, flexible blood vessels.*
+- **Energy for Heart Cells:** CoQ10 works inside the mitochondria, where heart cells make their energy. It dissolves in fat, so take it with a meal.*
+- **Antioxidant Defense:** Bergamot's polyphenol fraction, with brutieridin and melitidin, supports antioxidant defense and healthy cholesterol levels.*
+
+## Core ingredients
+- **Nattokinase**, 2,000 FU: the enzyme from natto, measured by its activity; supports healthy circulation and normal blood flow.*
+- **Citrus bergamot polyphenolic fraction**, 300 mg: the part of the fruit that carries its flavonoids; supports antioxidant defense.*
+- **High-allicin-yield garlic powder**, 250 mg: makes allicin once water reaches it; supports healthy blood vessels.*
+- **SAC-standardized aged garlic extract**, 200 mg: aged for S-allyl cysteine, garlic's stable compound; supports cardiovascular wellness.*
+- **Coenzyme Q10**, 100 mg: supports cellular energy production and antioxidant protection.*
+
+## Why CardioFlow
+- Nattokinase at 2,000 FU, the daily amount the Japan Nattokinase Association recommends.
+- Garlic in two forms, allicin-yield powder and aged extract, for two garlic chemistries in one serving.*
+- Five ingredients covering four jobs: blood flow, blood vessels, antioxidant defense and heart-cell energy.*
+- 30 days in a bottle, two capsules with a meal.
+
+## Suggested use
+Adults take two capsules daily, preferably with a meal, or as directed by a qualified healthcare professional.
+
+## Warnings
+Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, especially anticoagulants, antiplatelet medicines, aspirin, or medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs. Keep out of the reach of children. Do not use if the safety seal is damaged or missing. Store in a cool, dry place.
+
+60 capsules, 30 servings. Dietary supplement.
+
+*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
+TXT;
+
 return [
     'text' => $text,
     'was' => [
@@ -122,5 +173,7 @@ return [
         'UPW-CELLIFEIQ-60' => ['20106cd63b0bd0f77a139670b645eb656cd8f12ce5a32925d3d3538c11df25bf', '44925fe4c42633c22c21700966e9048d060997750ea7bc6724a23b28781149f7', 'a02aa5e69eff5cd395c33866ffacd6e4ca25ff37bce211a976d0d62e17a7ec1d'],
         /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced); 095 did not touch OnFire */
         'UPW-ONFIRE-60' => ['36d8497b915b13caa00d2481e5a732a34ae8a3ca6446abb2771bd59ffc624e17', '367f9a633dea7e9707729d1badeb643134dae982c2d9dfbec442c96c9fba5558', '71d541a4f11f13c7495c6db056a20f6a1cbe212dfef94b615e571eeb5a499900'],
+        /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced); 095 did not touch CardioFlow */
+        'UPW-CARDIOFLOW-60' => ['da8fba0beb419319c9224bae2c7be07aef70b7a70f675ba6d0ce33ede3c99b29', '6f0633182040dd180fecbf2b0262ae3c562c0a058832146df97373509f065c6c', 'a5bc9144b80ee43ffae75c81752de9a4174fc2393b098e2134a79fa9f685cb25'],
     ],
 ];

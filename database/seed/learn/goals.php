@@ -61,7 +61,6 @@ return [
   'faq' => [
     ['q' => 'Can I take CardioFlow with aspirin?', 'a' => 'Ask your doctor first. Nattokinase and garlic both support normal blood flow, and your doctor will want to know you take them alongside aspirin.'],
     ['q' => 'Why two kinds of garlic?', 'a' => 'Garlic powder brings the allicin fresh garlic is known for, and aged garlic extract brings S-allyl cysteine, the stable compound behind the aged garlic research. CardioFlow carries both.'],
-    ['q' => 'What about fish oil?', 'a' => 'Eating fish is well supported. CardioFlow does not contain fish oil, and the two can be taken together.'],
   ],
 ],
 

@@ -124,7 +124,7 @@ Healthy testosterone, drive, strength, energy and calm, from tongkat ali, ashwag
 
 Drive depends on more than testosterone. Testosterone sets the tone, the cortisol a hard week leaves behind pulls against it, and desire runs on a path of its own. PrimeMax is formulated to work on all three. Its tongkat ali root extract is standardized to 1% eurycomanone, the marker compound researchers measure. In a randomized trial, 200 mg a day of a standardized tongkat ali extract lowered cortisol and raised testosterone against placebo in moderately stressed adults. Ashwagandha works the same stress side: a standardized root extract lowered morning cortisol against placebo in stressed adults, and in men aged 40 to 70 an ashwagandha extract raised DHEA-S and testosterone against placebo.*
 
-The forms carry the rest. Zinc comes as bisglycinate, zinc bound to glycine, which was absorbed better than zinc gluconate in a head-to-head study. Zinc helps maintain normal testosterone levels. Gelatinized maca is the form used in a 12-week randomized trial on desire, where it supported desire in healthy men while their testosterone stayed level. Korean red ginseng is standardized to 12% ginsenosides, its active compounds, and in a three-week randomized trial in healthy middle-aged adults, Korean red ginseng extract eased self-rated fatigue against placebo. Pine bark extract brings 95% OPC; a maritime pine bark extract supported nitric oxide-dependent blood flow in healthy young men. Saffron covers mood: in a placebo-controlled trial in healthy adults with low mood, a standardized saffron extract lifted mood scores.*
+The forms carry the rest. Zinc comes as bisglycinate, zinc bound to glycine, which was absorbed better than zinc gluconate in a head-to-head study. Zinc helps maintain normal testosterone levels. Gelatinized maca is the form used in a 12-week randomized trial on desire, where it supported desire in healthy men while their testosterone stayed level. Korean red ginseng is standardized to 12% ginsenosides, its active compounds, and in a three-week randomized trial in healthy middle-aged adults, Korean red ginseng extract eased self-rated fatigue against placebo. Pine bark extract brings 95% OPC; a French maritime pine bark extract supported nitric oxide-dependent blood flow in healthy young men. Saffron covers mood: in a placebo-controlled trial in healthy adults with low mood, a standardized saffron extract lifted mood scores.*
 
 Nine ingredients, each printed with its own amount. Two capsules a day, with a meal.
 
@@ -154,7 +154,7 @@ Nine ingredients, each printed with its own amount. Two capsules a day, with a m
 ## Why PrimeMax
 - Three sides of drive in one formula: hormones, stress and desire.*
 - Tongkat ali at 200 mg, standardized to 1% eurycomanone. In a randomized trial, a standardized tongkat ali root extract lowered cortisol and raised testosterone against placebo.*
-- Saffron extract at 28 mg for a positive mood, and zinc as bisglycinate, a better-absorbed form.*
+- Saffron extract at 28 mg for a positive mood, and zinc as bisglycinate, absorbed better than zinc gluconate in a head-to-head study.*
 - Nine ingredients, each printed with its own amount; 30 days in a bottle.
 
 ## Suggested use

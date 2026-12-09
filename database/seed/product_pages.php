@@ -14,15 +14,58 @@ declare(strict_types=1);
  *            names a figure drawn under it (relay: m/inc/relay_figure.php)
  *   compare  rows for the How it compares table: [what, this bottle, a typical bottle]
  *   pd_head  the outcome headline right under the name on the product page, above the price (Seed, IM8 and Bloom open
- *            with one); the home page, tiles and emails keep the 'outcome' line in outcomes.php
- *   pd_points the three benefits under that headline: each a label claim with the label's own amounts, no trailing
- *            period and no dagger (the page adds it). Not named outcome, promise or lead: product_outcome() merges
- *            outcomes.php 'products' over these blocks, so those names would be silently ignored.
+ *            with one); the home page, tiles and emails keep the 'outcome' line in outcomes.php. Stored without a
+ *            trailing dagger: the page adds it.
+ *   pd_points the three to five benefits under that headline (the page prints the first five): each a label claim
+ *            with the label's own amounts, no trailing period and no dagger (the page adds it). Not named outcome,
+ *            promise or lead: product_outcome() merges outcomes.php 'products' over these blocks, so those names would
+ *            be silently ignored.
+ *   science  the studies the page prints under "The science" (keys of ingredient_studies.php), either a flat list
+ *            ['nac', 'nmn'] or grouped by outcome ['Skin' => ['key', ...], 'Energy' => [...]]: each group's name is
+ *            printed as a heading over its cards. Up to eighteen cards; a phone shows the first two and "See all N".
+ *
+ * The outcome-page blocks (the shared template, lead's spec 2026-12-08; m/inc/product_sections.php draws them). Every
+ * one is optional: a bottle without it renders exactly as before, and packs and products added in Admin never read them.
+ *   eyebrow  string "A · B · C", the bottle's three outcomes: the small label over the name (else its goal's label)
+ *   chips    up to four short credentials ['Caffeine-free', ...] in a row right under the guarantee card. Not claims,
+ *            so no dagger. A chip that says "tested" shows only once this bottle's lab report is published
+ *            (lab_tested_claim_ok(), fix 11); while it shows, the line under the chips leaves the lab out.
+ *   key      the key ingredients band, right after the buy section:
+ *            ['eyebrow' => 'The key ingredients' (or "The premium ingredients", "The forms that matter"; default the
+ *            first), 'h' => headline, 'p' => lead, 'cards' => [['t' => title, 'lines' => [string, ...]], ...] (two to
+ *            four, a grid of one column on a phone and two from a tablet up, three for three cards on a computer),
+ *            'stats' => [string, ...] (a row of short items; a leading figure such as "29" is bold, and a stat that
+ *            opens with words marks its own bold lead-in with **)]
+ *   who      Who it is for, after the key band: ['h' => heading (default "Who it is for"), 'personas' => [[title,
+ *            text], ...], 'fit_h' => heading of the list (default "Best for you if"; '' prints the list without one),
+ *            'fit' => [string, ...]]. Any part may be empty.
+ *   does     What <Name> does for you, after Who it is for: three to five sections, numbered 01 to 05, each
+ *            ['label' => short name ("Weight loss, with your plan"), 'h' => headline, 'p' => story,
+ *             'with' => the "Ingredients behind it" line, 'big' => [['n' => 'the big figure line.', 't' => the
+ *             sentence(s) under it], ...] (one or two), 'more' => [string, ...] ("More proof": a fold under the big
+ *             numbers on a phone, open from a tablet up), and optionally 'parts' => [[title, text], ...] (numbered
+ *             steps), 'diagram' => a figure's name ('relay': m/inc/relay_figure.php; a new one is registered in
+ *             pd_diagrams()), 'tm' => the trademark line under the section]
+ *   timeline five stages [['when' => 'Day 1' / 'Days 1 to 14' / 'Weeks 3 to 5' ..., 'h' => headline, 'p' => text], ...]
+ *            under "What to expect over time", in place of 'expect' (keep 'expect' and 'feel': other code and tests
+ *            read them). The page adds the bottle-count and Smartship sentence after stage 1's text and, under the
+ *            list, its own line "Day 30: Love it, or your money back.". A short-program bottle (product_program())
+ *            shows its timeline too.
+ *   faq      the bottle's own questions [[question, answer], ...], printed right after "When will I feel something?"
+ *            ('feel') and before the generic ones; a generic question with the same words is dropped. Approved copy:
+ *            not filtered like the guide's questions, so tests/product_pages_test.php checks their words.
+ *   seo_desc the page's meta description, used exactly as written
+ * Text in these blocks (and in a grouped science heading) goes through pd_rich() in m/inc/facts.php, so it is always
+ * escaped. It may carry, exactly where the approved copy puts them: "†" (printed as a superscript dagger; add none the
+ * copy does not have), "(PMID 12345678)" or "(PMID 123, 456)" (printed as "(see the study)" or "(see studies 1, 2)",
+ * each a link to its PubMed record; any other reference, such as "(EU Register, Regulation (EU) 432/2012)", stays plain
+ * text) and "**bold**" for a lead-in phrase. Nothing else is markup. Never stored: the proposals' conditional lines
+ * ("[With your yes:]", "If you confirm", "If confirmed"), owner questions, chair or build notes.
  * Every amount and form is the printed label's (supplement_facts.php) or, for CellifeIQ's Emothion® and
  * TetraSOD®, the formulator's (2026-12-04). Structure/function only; the page adds the dagger.
  */
 
-$__tmpPages = [
+return [
     'UPW-CELLIFEIQ-60' => [
         'band' => 'One antioxidant chain, supported link by link',
         'pd_head' => 'Backs your cells\' own antioxidant defenses, link by link',
@@ -289,5 +332,3 @@ $__tmpPages = [
         'science' => ['spirulina', 'magnesium', 'vitamin-e'],
     ],
 ];
-foreach ((is_file(__DIR__.'/tmp_fixture_onfire.php') ? require __DIR__.'/tmp_fixture_onfire.php' : []) as $__k => $__v) $__tmpPages[$__k] = $__v + ($__tmpPages[$__k] ?? []);
-return $__tmpPages;

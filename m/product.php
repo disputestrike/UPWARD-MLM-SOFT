@@ -312,9 +312,11 @@ if ($__sum) {
          product lasts 15 days, and a short-program bottle is taken for 7. */
       $__guarCard = !$isPack && $__mbl !== '' && function_exists('money_back_days') && (int)money_back_days() > 0;
       if ($__guarCard): ?><div class="pd-guar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><b><?= esc(ucfirst($__mbl)) ?>.</b> Not right for you? Email us and we refund the product. <a href="/m/legal.php?doc=returns">Details</a></span></div><?php endif;
-      /* the bottle's four credentials under the card (product_pages.php chips); one that says tested waits for this bottle's published report, $__labs */
-      echo pd_chips_html($__po['chips'] ?? [], (bool)$__labs); ?>
-      <?php $__re = array_filter([(!$__guarCard && $__mbl !== '') ? ucfirst($__mbl) : '', !empty($__shipFree) ? 'Free shipping' : (free_shipping_line($__shopCountry) ?: ''), $__labs ? 'Third-party lab tested' : '']);
+      /* the bottle's four credentials under the card (product_pages.php chips); one that says tested waits for this bottle's
+         published report (pd_chips_html asks lab_tested_claim_ok with the same SKU as $__labs), and the line under them
+         then leaves the lab out rather than say it twice */
+      $__chips = pd_chips_html($__po['chips'] ?? [], $__labSku); $__chipLab = $__chips !== '' && preg_match('/\btested\b/i', strip_tags($__chips)) === 1; echo $__chips; ?>
+      <?php $__re = array_filter([(!$__guarCard && $__mbl !== '') ? ucfirst($__mbl) : '', !empty($__shipFree) ? 'Free shipping' : (free_shipping_line($__shopCountry) ?: ''), ($__labs && !$__chipLab) ? 'Third-party lab tested' : '']);
       if ($__re): ?><p class="pd-reassure"><?= esc(implode(' · ', $__re)) ?><?php if (!$__guarCard && $__mbl !== ''): ?> <a href="/m/legal.php?doc=returns">Details</a><?php endif; ?></p><?php endif; ?>
       <?php if ($__facts): ?><p class="pd-seelabel"><a href="#facts" data-open-label>Full Supplement Facts and every ingredient <span aria-hidden="true">&rsaquo;</span></a><?php if ($__labs): ?> &middot; <a href="/m/quality.php">Lab report<?= count($__labs) > 1 ? 's' : '' ?></a><?php endif; ?></p><?php endif; ?>
       <?php if (!empty($__copy['supports'])): ?><div class="pd-benefits"><?php if ($__pitchBelow): ?><p class="pd-pitch"><?= esc($__pitch) ?><sup>&dagger;</sup></p><?php endif; ?><h2>Benefits</h2><ul><?php foreach (array_slice($__copy['supports'], 0, 5) as $__b): ?><li><?= esc($__b) ?><sup>&dagger;</sup></li><?php endforeach; ?></ul><?php $__nStudies = ($__sku !== '' && function_exists('product_research')) ? count(product_research($__sku, 6)) : 0;
@@ -375,7 +377,7 @@ if (trim((string)($__st['h'] ?? '')) !== ''): ?>
    A bottle with its own five-stage timeline (database/seed/product_pages.php 'timeline') shows that instead, a
    short-program bottle included, under "What to expect over time". */
 if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product_outcome($__sku) : ['outcome' => ''];
-  $__mbl2 = money_back_line(); $__tl = pd_timeline_html($__po2['timeline'] ?? []) !== '' ? (array)$__po2['timeline'] : []; $__steps = !$program || $__tl;
+  $__mbl2 = money_back_line(); $__tl = (array)($__po2['timeline'] ?? []); if (pd_timeline_html($__tl) === '') $__tl = []; $__steps = !$program || $__tl;
   /* a bottle that does not last thirty days says so in its first step, and what Smartship sends: never "the next one before it runs out" unless the delivery covers the days between deliveries (a short program has no days of supply) */
   $__srv = (int)($__facts['servings'] ?? 30); $__need = (int)ceil(30 / max(1, $__srv)); $__ssOn = smartship_offered($shopCountry) && smartship_eligible($p);
   $__exNote = $program ? '' : ($__need > 1 ? ' The bottle holds '.$__srv.' servings, so 30 days takes '.$__need.' bottles.' : '')

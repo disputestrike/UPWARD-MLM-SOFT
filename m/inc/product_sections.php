@@ -29,23 +29,29 @@ function pd_pair($x): array {
     return [trim((string)($x[0] ?? $x['t'] ?? '')), trim((string)($x[1] ?? $x['p'] ?? ''))];
 }
 
-/* The chips under the guarantee card: up to four credentials, no dagger (they are not claims). A chip that says "tested"
-   shows only when this bottle has a published lab report ($labOk: the page's own lab_reports_published(), fix 11). */
-function pd_chips_html($chips, bool $labOk): string {
+/* The chips under the guarantee card: up to four credentials, no dagger (they are not claims). A chip that says it was
+   tested shows only when this bottle's lab report is published: lab_tested_claim_ok($labSku), the gate of fix 11, asked
+   with the same SKU the page reads its reports with ($__labSku: the row's own, never another bottle's). */
+function pd_chips_html($chips, string $labSku): string {
     $li = '';
     $n = 0;
+    $labOk = null;
     foreach (pd_strings($chips) as $c) {
-        if (preg_match('/\btested\b/i', $c) && !$labOk) continue;
+        if (preg_match('/\btested\b/i', $c)) {
+            $labOk ??= trim($labSku) !== '' && function_exists('lab_tested_claim_ok') && lab_tested_claim_ok($labSku);
+            if (!$labOk) continue;
+        }
         $li .= '<li>'.pd_rich($c).'</li>';
         if (++$n >= 4) break;
     }
     return $li !== '' ? '<ul class="pd-chips">'.$li.'</ul>' : '';
 }
 
-/* One stat of the key band: a leading figure ("29", "+18%", "2") is bold, unless the copy marks its own bold. */
+/* One stat of the key band ("29 ingredients", "0 caffeine"): a leading figure, up to the first space, is bold. A stat
+   that opens with words ("the only FDA GRAS-notified glutathione") marks its own bold lead-in with **, or has none. */
 function pd_stat_html(string $s): string {
     if (str_contains($s, '**')) return pd_rich($s);
-    if (preg_match('/^([+\-~<>$]?\d\S*)(\s.*)?$/su', $s, $m)) return '<b>'.pd_rich($m[1]).'</b>'.pd_rich((string)($m[2] ?? ''));
+    if (preg_match('/^([+~<>$]?\d\S*)(\s.*)?$/su', $s, $m)) return '<b>'.pd_rich($m[1]).'</b>'.pd_rich((string)($m[2] ?? ''));
     return pd_rich($s);
 }
 
@@ -100,13 +106,17 @@ function pd_who_html($who): string {
     return $h.'</div></section>';
 }
 
-/* A figure an outcome section may draw, by its name in the seed ('diagram' => 'relay'). Each name is [file in m/inc,
-   function]; a new figure (CellifeIQ's 'renewal') is one more line here. An unknown name draws nothing. */
-function pd_diagram_html(string $name): string {
-    $figures = [
+/* The figures an outcome section may draw, by their name in the seed ('diagram' => 'relay'): [file in m/inc, function
+   that returns the figure's HTML]. A new figure (CellifeIQ's 'renewal') is one more line here and its file; a name that
+   is not listed draws nothing. */
+function pd_diagrams(): array {
+    return [
         'relay' => ['relay_figure.php', 'relay_figure_html'],   /* Fig. 1, the antioxidant relay */
     ];
-    if (!isset($figures[$name])) return '';
+}
+function pd_diagram_html(string $name): string {
+    $figures = pd_diagrams();
+    if ($name === '' || !isset($figures[$name])) return '';
     [$file, $fn] = $figures[$name];
     if (!function_exists($fn)) { if (!is_file(__DIR__.'/'.$file)) return ''; require_once __DIR__.'/'.$file; }
     return function_exists($fn) ? (string)$fn() : '';
@@ -120,7 +130,7 @@ function pd_does_html($does, string $productName): string {
     foreach (is_array($does) ? $does : [] as $d) if (is_array($d) && trim((string)($d['h'] ?? '')) !== '') $items[] = $d;
     if (!$items) return '';
     $h = '<section class="pd-does" aria-labelledby="does-h"><div class="wrap">'
-       . '<div class="sec-head"><h2 class="h2" id="does-h">What '.pd_rich($productName).' does for you</h2></div><div class="pd-does-list">';
+       . '<div class="sec-head"><h2 class="h2" id="does-h">What '.htmlspecialchars($productName, ENT_QUOTES, 'UTF-8').' does for you</h2></div><div class="pd-does-list">';
     foreach (array_slice($items, 0, 5) as $i => $d) {
         $n = sprintf('%02d', $i + 1);
         $label = trim((string)($d['label'] ?? '')); $story = trim((string)($d['p'] ?? '')); $with = trim((string)($d['with'] ?? ''));
@@ -156,14 +166,14 @@ function pd_does_html($does, string $productName): string {
         if ($tm !== '') $h .= '<p class="pd-story-tm">'.pd_rich($tm).'</p>';
         $h .= '</article>';
     }
-    /* "More proof" is folded on a phone and open on a computer; with no script it stays a plain fold that opens on a tap */
+    /* "More proof" is folded on a phone and open from a tablet up; with no script it stays a plain fold that opens on a tap */
     $h .= '</div></div></section>'
         . '<script>(function(){if(window.matchMedia&&window.matchMedia(\'(min-width:601px)\').matches)document.querySelectorAll(\'.pd-does-more\').forEach(function(d){d.open=true;});})();</script>';
     return $h;
 }
 
-/* The five stages of "What to expect over time": [when, headline, text] each, as the existing step list. $stageOneNote is
-   already HTML (the page's own sentence about bottles and Smartship), printed after the first stage's text. */
+/* The five stages of "What to expect over time" ([when, headline, text] each), drawn as the existing step list.
+   $stageOneNote is already HTML (the page's own sentence about bottles and Smartship), printed after the first stage's text. */
 function pd_timeline_html($timeline, string $stageOneNote = ''): string {
     $li = '';
     $i = 0;
@@ -185,13 +195,14 @@ function pd_faq_items($faq): array {
     return $out;
 }
 
-/* A question's words, for matching one question against another. */
+/* A question's words, for matching one question against another ("How do I take OnFire?" = "how do i take onfire"). */
 function pd_faq_key(string $q): string {
     return trim((string)preg_replace('/[^a-z0-9]+/', ' ', strtolower(html_entity_decode($q, ENT_QUOTES, 'UTF-8'))));
 }
 
 /* The page's questions in order: "When will I feel something?" ($first), the bottle's own ($own), then the generic ones;
-   a generic question with the same words as one before it is dropped, and so is the bottle's own copy of the first. */
+   a generic question with the same words as one before it is dropped, and so is the bottle's own copy of the first
+   (tests/product_pages_test.php keeps the seed from repeating it). */
 function pd_faq_order(array $first, array $own, array $generic): array {
     $seen = []; $out = [];
     foreach ([$first, $own, $generic] as $list) foreach ($list as $qa) {

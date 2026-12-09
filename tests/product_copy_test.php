@@ -156,6 +156,17 @@ foreach ($skus as $sku) {
     pc("{$name}: its own first week and first month, from its label routine, naming no other bottle and promising no result",
         $ok && !$others && !preg_match('/\b(you will feel|you\'ll feel|notice|results?|guarantee|cure|treat|diabet|hypertens|clinically)\b/i', $all), $all);
 }
+/* a bottle's five-stage timeline (product_pages.php 'timeline', the outcome pages) takes the place of 'expect' on its page,
+   a short program's included, and keeps the same rules: its own studies' time points, never a result for the bottle */
+foreach ($skus as $sku) {
+    $tl = (array)(product_outcome($sku)['timeline'] ?? []); $name = $names[$sku];
+    if (!$tl) continue;
+    $all = implode(' ', array_map(static fn($s) => is_array($s) ? implode(' ', array_map('strval', $s)) : (string)$s, $tl));
+    $others = array_values(array_filter($names, static fn($n) => $n !== $name && preg_match('/\b'.preg_quote($n, '/').'\b/i', $all)));
+    pc("{$name}: its timeline names no other bottle and promises no result (no notice, results, you'll feel, guarantee, treat or clinically)",
+        count($tl) === 5 && !$others && !preg_match('/\b(you will feel|you\'ll feel|notice|results?|guarantee|cure|treat|diabet|hypertens|clinically)\b/i', $all),
+        (string)(preg_match('/.{0,40}\b(you will feel|you\'ll feel|notice|results?|guarantee|cure|treat|diabet|hypertens|clinically)\b.{0,20}/i', $all, $mm) ? $mm[0] : implode(', ', $others)));
+}
 /* each bottle's story (the way Seed tells DS-01's), its comparison rows and the studies behind it */
 $studies = require $root.'/database/seed/ingredient_studies.php';
 foreach ($skus as $sku) {
@@ -176,8 +187,10 @@ foreach ($skus as $sku) {
     $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($labelText($sku), strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;
     pc("{$name}: every amount in the story and comparison is one the label prints", !$off, implode(', ', array_unique($off)));
     if (!in_array($sku, ['UPW-ONFIRE-60', 'UPW-MAXDETOX-60'], true)) pc("{$name}: the story makes no weight claim", stripos($storyText.' '.$cmpText, 'weight') === false);
-    $sci = (array)($p['science'] ?? []);
-    $bad = [];
+    /* a flat list of study keys, or (the outcome pages) a map of outcome => keys, each outcome a heading over its cards */
+    $sciRaw = (array)($p['science'] ?? []);
+    $sci = array_is_list($sciRaw) ? $sciRaw : array_merge(...array_values(array_map(static fn($x) => (array)$x, $sciRaw ?: [[]])));
+    $bad = array_is_list($sciRaw) ? [] : array_map(static fn($g) => '"'.$g.'" (a group needs a name and studies)', array_keys(array_filter($sciRaw, static fn($x, $g) => !is_string($g) || trim($g) === '' || !is_array($x) || !$x, ARRAY_FILTER_USE_BOTH)));
     foreach ($sci as $key) {
         $s = $studies[$key] ?? null;
         if (!is_array($s) || !empty($s['null']) || !empty($s['patients']) || trim((string)($s['found'] ?? '')) === '') { $bad[] = $key.' (no shown study)'; continue; }
@@ -187,8 +200,10 @@ foreach ($skus as $sku) {
         foreach (supplement_facts($sku)['rows'] as $r) if (!empty($r['n']) && ($fe = ingredient_find((string)$r['n']))) $onLabel[] = (string)$fe['key'];
         if (!in_array($ing, $onLabel, true)) $bad[] = $key.' ('.$ing.' is not on the label)';
     }
-    pc("{$name}: two to eight studies behind the story, each a shown study of an ingredient on this label", count($sci) >= 2 && count($sci) <= 8 && count(array_unique($sci)) === count($sci) && !$bad, implode(', ', $bad));
-    pc("{$name}: the page prints every one of them", count(product_research($sku, 6)) === count($sci));
+    pc("{$name}: two to eighteen studies on the page, flat or grouped by outcome, each a shown study of an ingredient on this label", count($sci) >= 2 && count($sci) <= 18 && count(array_unique($sci)) === count($sci) && !$bad, implode(', ', $bad));
+    $rows = product_research($sku, 6);
+    pc("{$name}: the page prints every one of them, under its group", count($rows) === count($sci) && array_map(static fn($r) => (string)$r['study']['pmid'], $rows) === array_map(static fn($k) => (string)$studies[$k]['pmid'], $sci)
+        && (array_is_list($sciRaw) ? !array_filter(array_column($rows, 'group')) : !array_diff(array_unique(array_column($rows, 'group')), array_map('trim', array_keys($sciRaw)))));
 }
 
 pc('the What to expect steps differ from bottle to bottle', count(array_unique(array_map(static fn($s) => json_encode(product_outcome($s)['expect']), $skus))) === 9);
@@ -206,16 +221,17 @@ pc('no ingredient text on a bottle\'s page names another bottle', !$leak, implod
 $zinc = ingredient_text_for((string)(require $root.'/database/seed/ingredients.php')['zinc']['why'], 'CellifeIQ');
 pc('zinc on CellifeIQ speaks of immune health and skin, not testosterone', stripos($zinc, 'testosterone') === false && stripos($zinc, 'immune') !== false);
 
-/* the product page's first screen (gap plan, pdp_first_screen): an outcome headline and three benefits per bottle, written
-   only from the printed label and the approved 064 copy (database/seed/product_pages.php pd_head and pd_points). The page
-   adds the dagger; the home page, tiles and emails keep the 'outcome' and 'promise' lines of outcomes.php. */
+/* the product page's first screen (gap plan, pdp_first_screen): an outcome headline and three to five benefits per bottle
+   (five on an outcome page), written only from the printed label and the approved copy (database/seed/product_pages.php
+   pd_head and pd_points). The page adds the dagger; the home page, tiles and emails keep the 'outcome' and 'promise' lines
+   of outcomes.php. */
 $pages = require $root.'/database/seed/product_pages.php';
 foreach ($skus as $sku) {
     $p = product_outcome($sku); $name = $names[$sku]; $label = $labelText($sku);
     $head = (string)($p['pd_head'] ?? ''); $pts = $p['pd_points'] ?? null;
     pc("{$name}: a first-screen headline, at most 90 characters", trim($head) !== '' && mb_strlen($head) <= 90 && $head === (string)($pages[$sku]['pd_head'] ?? ''), mb_strlen($head).': '.$head);
-    pc("{$name}: exactly three first-screen benefits, each at most 140 characters, with no trailing period and no dagger",
-        is_array($pts) && count($pts) === 3 && !array_filter($pts, static fn($x) => !is_string($x) || trim($x) === '' || mb_strlen($x) > 140 || str_ends_with(rtrim($x), '.') || str_contains($x, '†') || str_contains($x, '&dagger;') || str_contains($x, '*')),
+    pc("{$name}: three to five first-screen benefits, each at most 140 characters, with no trailing period and no dagger",
+        is_array($pts) && count($pts) >= 3 && count($pts) <= 5 && !array_filter($pts, static fn($x) => !is_string($x) || trim($x) === '' || mb_strlen($x) > 140 || str_ends_with(rtrim($x), '.') || str_contains($x, '†') || str_contains($x, '&dagger;') || str_contains($x, '*')),
         json_encode($pts, JSON_UNESCAPED_UNICODE));
     $lines = array_merge([$head], array_map('strval', (array)$pts));
     $all = implode("\n", $lines);

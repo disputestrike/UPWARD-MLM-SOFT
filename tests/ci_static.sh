@@ -25,6 +25,7 @@ php tests/back_in_stock_test.php
 php tests/research_test.php
 php tests/undiminished_posts_test.php
 php tests/mobile_product_test.php
+php tests/product_pages_test.php
 php tests/mobile_shop_flow_test.php
 php tests/email_copy_test.php
 php tests/email_campaign_drafts_test.php

@@ -22,7 +22,7 @@ declare(strict_types=1);
  * TetraSOD®, the formulator's (2026-12-04). Structure/function only; the page adds the dagger.
  */
 
-return [
+$__tmpPages = [
     'UPW-CELLIFEIQ-60' => [
         'band' => 'One antioxidant chain, supported link by link',
         'pd_head' => 'Backs your cells\' own antioxidant defenses, link by link',
@@ -289,3 +289,5 @@ return [
         'science' => ['spirulina', 'magnesium', 'vitamin-e'],
     ],
 ];
+foreach ((is_file(__DIR__.'/tmp_fixture_onfire.php') ? require __DIR__.'/tmp_fixture_onfire.php' : []) as $__k => $__v) $__tmpPages[$__k] = $__v + ($__tmpPages[$__k] ?? []);
+return $__tmpPages;

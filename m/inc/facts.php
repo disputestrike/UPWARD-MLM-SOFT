@@ -362,7 +362,27 @@ function outcomes_all(): array {
 }
 function product_outcome(string $sku): array {
     $p = (outcomes_all()['products'][$sku] ?? []) + (outcomes_all()['pages'][$sku] ?? []);
-    return $p + ['promise' => '', 'outcome' => '', 'lead' => '', 'band' => '', 'expect' => [], 'feel' => [], 'seo' => '', 'story' => [], 'compare' => [], 'science' => [], 'sku' => $sku];
+    return $p + ['promise' => '', 'outcome' => '', 'lead' => '', 'band' => '', 'expect' => [], 'feel' => [], 'seo' => '', 'story' => [], 'compare' => [], 'science' => [], 'sku' => $sku,
+        /* the outcome-page blocks (database/seed/product_pages.php header; SPEC 2026-12-08): empty on a bottle not yet converted */
+        'eyebrow' => '', 'pd_head' => '', 'pd_points' => [], 'chips' => [], 'key' => [], 'who' => [], 'does' => [], 'timeline' => [], 'faq' => [], 'seo_desc' => ''];
+}
+
+/* Approved product-page copy as HTML, for every field of the outcome-page blocks (key, who, does, timeline, faq, chips,
+   eyebrow). Everything is escaped first; then "**words**" becomes bold, the dagger † becomes <sup>&dagger;</sup>, and each
+   "(PMID n)" or "(PMID n, m)" marker becomes small PubMed links: "(see the study)" for one study, "(see studies 1, 2)" for
+   several. Any other reference, such as "(EU Register, Regulation (EU) 432/2012)", stays plain text. Nothing else is
+   markup, so new copy is never echoed unescaped. */
+function pd_rich(string $text): string {
+    $h = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+    $h = (string)preg_replace('/\*\*(?=\S)(.+?)(?<=\S)\*\*/u', '<b>$1</b>', $h);
+    $h = str_replace("\u{2020}", '<sup>&dagger;</sup>', $h);
+    return (string)preg_replace_callback('/\(PMIDs? (\d{4,9}(?:\s*(?:,|;|and)\s*\d{4,9})*)\)/u', static function (array $m): string {
+        $ids = array_values(array_filter(preg_split('/\s*(?:,|;|and)\s*/', $m[1]) ?: [], 'strlen'));
+        $link = static fn(string $id, string $label): string => '<a class="pd-cite" href="https://pubmed.ncbi.nlm.nih.gov/'.(int)$id.'/" target="_blank" rel="noopener nofollow" title="PubMed '.(int)$id.'">'.$label.'</a>';
+        if (count($ids) === 1) return '('.$link($ids[0], 'see the study').')';
+        $links = []; foreach ($ids as $i => $id) $links[] = $link($id, (string)($i + 1));
+        return '(see studies '.implode(', ', $links).')';
+    }, $h);
 }
 function goal_line(string $goal): string { return (string)(outcomes_all()['goals'][$goal] ?? ''); }
 
@@ -388,29 +408,38 @@ function study_shown($study): bool {
     return is_array($study) && !empty($study['pmid']) && empty($study['null']) && empty($study['patients']);
 }
 
-/* The studies for a product's highlighted ingredients, in label order: [['entry'=>guide entry,'amount'=>in the bottle,'study'=>record], ...] */
+/* The studies for a product's highlighted ingredients, in label order: [['entry'=>guide entry,'amount'=>in the bottle,'study'=>record,'group'=>''], ...] */
 function product_research(string $sku, int $max = 6): array {
-    $out = [];
-    /* a bottle that names the studies behind its story (database/seed/product_pages.php 'science') shows those, in that
+    /* a bottle that names the studies behind its page (database/seed/product_pages.php 'science') shows those, in that
        order; a card shows the amount studied, never the bottle's amount beside it (no dose-match: owner, 2026-12-04) */
-    $science = function_exists('product_outcome') ? array_values(array_filter((array)(product_outcome($sku)['science'] ?? []), 'is_string')) : [];
-    if ($science) {
-        foreach ($science as $key) {
+    $science = function_exists('product_outcome') ? (array)(product_outcome($sku)['science'] ?? []) : [];
+    if ($science) return product_research_rows($sku, $science);
+    $out = [];
+    foreach (product_highlights($sku, 6) as $entry) {
+        $study = ingredient_study((string)$entry['key']);
+        if (!study_shown($study)) continue;   /* any dose (owner, 2026-12-04); never a null result or a patient study */
+        $out[] = ['entry' => $entry, 'amount' => ingredient_amount_in($sku, (string)$entry['key']), 'study' => $study, 'group' => ''];
+        if (count($out) >= $max) break;
+    }
+    return $out;
+}
+
+/* The rows for a bottle's own 'science': a flat list of study keys, or a map of group label => list of keys (the outcome
+   pages group their studies: "Skin" => [...], "Energy" => [...]). Each row carries its 'group' ('' in a flat list). A study
+   that is not shown (a null result, a patient study, no PubMed id) is skipped; the list runs to eighteen cards. */
+function product_research_rows(string $sku, array $science): array {
+    $out = [];
+    foreach (array_is_list($science) ? ['' => $science] : $science as $group => $keys) {
+        foreach (is_array($keys) ? $keys : [$keys] as $key) {
+            if (!is_string($key)) continue;
             $study = ingredient_study($key); if (!study_shown($study)) continue;
             $ing = (string)($study['ingredient'] ?? $key);   /* a branded ingredient's study names the guide entry it belongs to (Opitac®: glutathione) */
             $entry = ['key' => $key] + (ingredients_all()[$ing] ?? []) + ['name' => $ing];
             if (!empty($study['name'])) $entry['name'] = (string)$study['name'];
             $amount = isset(ingredients_all()[$ing]) ? ingredient_amount_in($sku, $ing) : '';
-            $out[] = ['entry' => $entry, 'amount' => $amount, 'study' => $study];
-            if (count($out) >= max($max, 8)) break;   /* a story's science list runs to eight studies */
+            $out[] = ['entry' => $entry, 'amount' => $amount, 'study' => $study, 'group' => is_string($group) ? trim($group) : ''];
+            if (count($out) >= 18) return $out;   /* a page's science list runs to eighteen studies */
         }
-        return $out;
-    }
-    foreach (product_highlights($sku, 6) as $entry) {
-        $study = ingredient_study((string)$entry['key']);
-        if (!study_shown($study)) continue;   /* any dose (owner, 2026-12-04); never a null result or a patient study */
-        $out[] = ['entry' => $entry, 'amount' => ingredient_amount_in($sku, (string)$entry['key']), 'study' => $study];
-        if (count($out) >= $max) break;
     }
     return $out;
 }
@@ -425,8 +454,9 @@ function product_research_window(string $sku): string {
     return $best;
 }
 
-function research_html(string $sku, string $productName): string {
-    $rows = product_research($sku, 6);
+/* $rows: the rows to print (product_research_rows()), for a test; null reads the bottle's own. */
+function research_html(string $sku, string $productName, ?array $rows = null): string {
+    $rows = $rows ?? product_research($sku, 6);
     if (!$rows) return '';
     $e = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
     /* the science behind the formula, the way Seed shows its trials: the ingredient, the study, what it found, and the
@@ -437,7 +467,13 @@ function research_html(string $sku, string $productName): string {
        . '<div class="pd-research-grid" id="researchGrid">';
     /* a phone shows the first two studies and "See all N studies" for the rest (mobile build, 2026-12-07: the section ran
        to 2,600-5,000 px there); a computer or tablet shows every one, as before (upward.css section 34) */
+    $group = '';
     foreach ($rows as $ri => $r) {
+        /* grouped studies: the group's name over its cards, across the grid; a group that starts after the first two
+           cards folds with them on a phone */
+        $g = trim((string)($r['group'] ?? ''));
+        if ($g !== '' && $g !== $group) $h .= '<div class="pd-research-group'.($ri >= 2 ? ' pd-study-more' : '').'"><h3>'.pd_rich($g).'</h3></div>';
+        $group = $g;
         $s = $r['study']; $name = trim((string)preg_replace('/\s*\(.*?\)/', '', (string)$r['entry']['name']));
         $h .= '<article class="pd-study'.($ri >= 2 ? ' pd-study-more' : '').'"><h3>'.$e($name).'</h3>'
             . (trim((string)($s['found'] ?? '')) !== '' ? '<p class="pd-study-found">'.$e($s['found']).'<sup>&dagger;</sup></p>' : '')

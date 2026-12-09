@@ -20,6 +20,9 @@ if ($p) {
       $PDESC = $p['product_name'].': '.$__seoLine.'. '.trim((string)($__seoFacts['with'] ?? '')).'. '.ucfirst(implode(', ', $__seoBits)).'.';
       $PDESC = trim((string)preg_replace('/\s+\.\s*/', '. ', str_replace('. .', '.', $PDESC)));
     }
+    /* a bottle's own search description (database/seed/product_pages.php seo_desc), where set, is the description exactly */
+    $__seoDesc = function_exists('product_outcome') ? trim((string)(product_outcome($__seoSku)['seo_desc'] ?? '')) : '';
+    if ($__seoDesc !== '') $PDESC = $__seoDesc;
   }
   /* A shared link previews the product's own photo once one is uploaded (the drawn bottle is an inline
      image a chat app cannot fetch, so those links use the Upward brand card). */
@@ -43,6 +46,7 @@ if (!$p) { echo '<section><div class="wrap empty"><h3>Product not found</h3><p s
 require_once __DIR__.'/inc/reviews.php';
 require_once __DIR__.'/inc/offers.php';
 require_once __DIR__.'/inc/track_php.php';   /* track_product_payload(): ViewContent with the product's id, price and name */
+require_once __DIR__.'/inc/product_sections.php';   /* the outcome blocks: chips, key ingredients, who it is for, what it does, the timeline, the bottle's own questions */
 $img = pphoto($p); $pts = (int)ppoints($p);
 /* Prices in the shopper's currency on their channel: retail, or the member price for a
    signed-in Brand Partner. Smartship is priced on the Smartship channel. */
@@ -118,7 +122,9 @@ if ($__sum) {
 <script type="application/ld+json"><?= json_encode($__ld, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?= breadcrumb_ld(['Home' => '/m/index.php', 'Shop' => '/m/shop.php'] + (isset($GOAL_LABELS[product_goal($p)]) ? [$GOAL_LABELS[product_goal($p)] => '/m/shop.php?goal='.product_goal($p)] : []) + [(string)$p['product_name'] => '/m/product.php?id='.(int)$p['product_id']]) ?>
 <section class="v2-product-detail"><div class="wrap">
-  <?php $__goal = product_goal($p); ?>
+  <?php $__goal = product_goal($p);
+  /* the small label over the name: the bottle's three outcomes (product_pages.php eyebrow, "Skin · Energy · Cell renewal"), else its goal */
+  $__eyebrow = (!$isPack && function_exists('product_outcome')) ? trim((string)(product_outcome(facts_sku($p))['eyebrow'] ?? '')) : ''; ?>
   <nav class="mk-crumb" aria-label="Breadcrumb"><a href="/m/index.php">Home</a><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php">Shop</a><?php if (isset($GOAL_LABELS[$__goal])): ?><span aria-hidden="true">&rsaquo;</span><a href="/m/shop.php?goal=<?= esc($__goal) ?>"><?= esc($GOAL_LABELS[$__goal]) ?></a><?php endif; ?><span aria-hidden="true">&rsaquo;</span><span><?= esc($p['product_name']) ?></span></nav>
   <div class="pd">
     <?php /* The gallery, as Seed and IM8 lay out a product on a phone (mobile build, 2026-12-06): one large picture and one
@@ -162,17 +168,17 @@ if ($__sum) {
       <?php if (count($__slides) > 1): ?><div class="pd-tiles" role="group" aria-label="<?= esc($__pn) ?> photos"><?php foreach ($__slides as $__si => $__s): ?><button type="button" class="pd-tile<?= $__s['scene'] ? ' is-scene' : '' ?>" aria-pressed="<?= $__si === 0 ? 'true' : 'false' ?>" aria-label="<?= esc($__s['alt']) ?>" data-photo="<?= esc($__s['photo']) ?>" data-srcset="<?= esc($__s['v'] ? img_srcset($__s['v']) : '') ?>" data-sizes="<?= esc($__s['sizes']) ?>" data-zoom="<?= esc($__s['zoom']) ?>" data-scene="<?= $__s['scene'] ? '1' : '' ?>" data-detail="<?= esc($__s['detail']) ?>" data-w="<?= (int)($__s['v']['w'] ?? 800) ?>" data-h="<?= (int)($__s['v']['h'] ?? 800) ?>"><?= img_html($__s['u'], ['kind' => 'thumb', 'alt' => '', 'sizes' => '80px', 'width' => 160, 'height' => 160]) ?></button><?php endforeach; ?></div><?php endif; ?>
     </div>
     <div class="v2-product-copy">
-      <div class="clab"><?= esc($GOAL_LABELS[$__goal] ?? 'Upward') ?></div>
+      <div class="clab"><?= $__eyebrow !== '' ? pd_rich($__eyebrow) : esc($GOAL_LABELS[$__goal] ?? 'Upward') ?></div>
       <?php /* a phone or tablet shows the price beside the name, so both are on the first screen under the gallery (mobile
          build, 2026-12-07); the price itself, read out once, stays under the benefits (upward.css section 34) */ ?>
       <div class="pd-title"><h1><?= esc($p['product_name']) ?></h1><p class="pd-hprice" aria-hidden="true"><?= esc($priceText) ?></p></div>
       <?php $__rvSum = render_summary($p['product_id']); if ($__rvSum !== ''): /* stars under the title, approved customer reviews only; nothing at zero */ ?><a href="#reviews" class="rv-jump"><?= $__rvSum ?></a><?php endif; ?>
       <?php $__po = (!$isPack && function_exists('product_outcome')) ? product_outcome(facts_sku($p)) : ['outcome' => ''];
-      /* the first screen, as Seed, IM8 and Bloom open theirs: an outcome headline and three benefits above the price
-         (database/seed/product_pages.php pd_head and pd_points, from the printed label). A product with none set (one
-         added in Admin) keeps its outcome line. */
+      /* the first screen, as Seed, IM8 and Bloom open theirs: an outcome headline and three to five benefits above the
+         price (database/seed/product_pages.php pd_head and pd_points, from the printed label). A product with none set
+         (one added in Admin) keeps its outcome line. */
       $__head = trim((string)($__po['pd_head'] ?? '')); if ($__head === '') $__head = (string)$__po['outcome'];
-      $__pts = array_slice(array_values(array_filter(array_map(static fn($x) => trim((string)$x), (array)($__po['pd_points'] ?? [])), 'strlen')), 0, 3);
+      $__pts = array_slice(array_values(array_filter(array_map(static fn($x) => trim((string)$x), (array)($__po['pd_points'] ?? [])), 'strlen')), 0, 5);
       if ($__head !== ''): ?><p class="pd-outcome"><?= esc($__head) ?><sup>&dagger;</sup></p><?php endif; ?>
       <?php if ($__pts): ?><ul class="pd-points"><?php foreach ($__pts as $__pt): ?><li><?= esc($__pt) ?><sup>&dagger;</sup></li><?php endforeach; ?></ul><?php endif; ?>
       <?php $__copy = (!$isPack && function_exists('product_copy_parts')) ? product_copy_parts((string)($p['description'] ?? '')) : ['pitch' => '', 'supports' => [], 'cards' => []];
@@ -305,7 +311,9 @@ if ($__sum) {
          the site's one guarantee sentence for every product, never "try it for 30 days": one bottle of a 15-serving
          product lasts 15 days, and a short-program bottle is taken for 7. */
       $__guarCard = !$isPack && $__mbl !== '' && function_exists('money_back_days') && (int)money_back_days() > 0;
-      if ($__guarCard): ?><div class="pd-guar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><b><?= esc(ucfirst($__mbl)) ?>.</b> Not right for you? Email us and we refund the product. <a href="/m/legal.php?doc=returns">Details</a></span></div><?php endif; ?>
+      if ($__guarCard): ?><div class="pd-guar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><b><?= esc(ucfirst($__mbl)) ?>.</b> Not right for you? Email us and we refund the product. <a href="/m/legal.php?doc=returns">Details</a></span></div><?php endif;
+      /* the bottle's four credentials under the card (product_pages.php chips); one that says tested waits for this bottle's published report, $__labs */
+      echo pd_chips_html($__po['chips'] ?? [], (bool)$__labs); ?>
       <?php $__re = array_filter([(!$__guarCard && $__mbl !== '') ? ucfirst($__mbl) : '', !empty($__shipFree) ? 'Free shipping' : (free_shipping_line($__shopCountry) ?: ''), $__labs ? 'Third-party lab tested' : '']);
       if ($__re): ?><p class="pd-reassure"><?= esc(implode(' · ', $__re)) ?><?php if (!$__guarCard && $__mbl !== ''): ?> <a href="/m/legal.php?doc=returns">Details</a><?php endif; ?></p><?php endif; ?>
       <?php if ($__facts): ?><p class="pd-seelabel"><a href="#facts" data-open-label>Full Supplement Facts and every ingredient <span aria-hidden="true">&rsaquo;</span></a><?php if ($__labs): ?> &middot; <a href="/m/quality.php">Lab report<?= count($__labs) > 1 ? 's' : '' ?></a><?php endif; ?></p><?php endif; ?>
@@ -323,6 +331,10 @@ if ($__sum) {
   </div>
 </div></section>
 
+<?php /* The outcome blocks right under the buy box, in the approved order (lead's spec, 2026-12-08): the key ingredients,
+   who it is for, then what the bottle does for you, outcome by outcome. Each comes from database/seed/product_pages.php
+   (key, who, does) and prints nothing for a bottle without it, a pack, or a product added in Admin. */
+echo pd_key_html($__po['key'] ?? []), pd_who_html($__po['who'] ?? []), pd_does_html($__po['does'] ?? [], (string)$p['product_name']); ?>
 <?php if (!$isPack && !empty($__copy['cards']) && count($__copy['cards']) >= 2):
   /* the banner photo: the first highlighted ingredient that is a plant or a fruit (a vitamin is pictured by a food, which says less about the bottle), else the first one */
   $__bphoto = ''; $__bfirst = '';
@@ -359,26 +371,35 @@ if (trim((string)($__st['h'] ?? '')) !== ''): ?>
 <?php endif; ?>
 
 <?php
-/* the thirty-day timeline is for a bottle taken daily; a short-program bottle has its label's steps under "How to take it" */
+/* the thirty-day timeline is for a bottle taken daily; a short-program bottle has its label's steps under "How to take it".
+   A bottle with its own five-stage timeline (database/seed/product_pages.php 'timeline') shows that instead, a
+   short-program bottle included, under "What to expect over time". */
 if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product_outcome($__sku) : ['outcome' => ''];
-  $__mbl2 = money_back_line(); ?>
+  $__mbl2 = money_back_line(); $__tl = pd_timeline_html($__po2['timeline'] ?? []) !== '' ? (array)$__po2['timeline'] : []; $__steps = !$program || $__tl;
+  /* a bottle that does not last thirty days says so in its first step, and what Smartship sends: never "the next one before it runs out" unless the delivery covers the days between deliveries (a short program has no days of supply) */
+  $__srv = (int)($__facts['servings'] ?? 30); $__need = (int)ceil(30 / max(1, $__srv)); $__ssOn = smartship_offered($shopCountry) && smartship_eligible($p);
+  $__exNote = $program ? '' : ($__need > 1 ? ' The bottle holds '.$__srv.' servings, so 30 days takes '.$__need.' bottles.' : '')
+    .($__ssOn ? ' Smartship sends '.(smartship_default_qty($p) > 1 ? (int)smartship_default_qty($p).' bottles' : 'the next one').' every '.(int)smartship_interval_days().' days'.($__srv * smartship_default_qty($p) >= smartship_interval_days() ? ', so you do not run out.' : '.') : ''); ?>
 <section class="pd-expect" aria-labelledby="expect-h"><div class="wrap">
-  <?php if (!$program): $__lifePic = people_photo_html('home-hero', 'A woman holding a glass of water in her kitchen', 'pd-expect-photo'); ?>
+  <?php if ($__steps): $__lifePic = people_photo_html('home-hero', 'A woman holding a glass of water in her kitchen', 'pd-expect-photo'); ?>
   <div class="pd-expect-grid<?= $__lifePic !== '' ? ' has-photo' : '' ?>"><div>
+<?php if ($__tl): /* the five stages, then the guarantee as its own line under them */ ?>
+  <div class="sec-head"><h2 class="h2" id="expect-h">What to expect over time</h2></div>
+  <?= pd_timeline_html($__tl, $__exNote) ?>
+  <?php if ($__mbl2 !== ''): ?><p class="pd-expect-guar"><b>Day 30: Love it, or your money back.</b> Not feeling it? Email us inside the <?= esc($__mbl2) ?> window and we refund the bottle.</p><?php endif; ?>
+<?php else: ?>
   <div class="sec-head"><p class="sub">What to expect</p><h2 class="h2" id="expect-h">Your first thirty days, step by step.</h2></div>
   <ol class="expect-steps">
     <?php /* the bottle's own first week and first month (database/seed/outcomes.php 'expect'), else the routine every daily bottle shares */
     $__ex = (array)($__po2['expect'] ?? []); $__ex1 = (array)($__ex['week'] ?? []); $__ex2 = (array)($__ex['month'] ?? []); ?>
-    <li><em>Days 1 to 7</em><b><?= esc((string)($__ex1[0] ?? 'Build the habit.')) ?></b><span><?= isset($__ex1[1]) ? esc((string)$__ex1[1]) : 'Take '.esc(strtolower((string)$__facts['serving'])).' with the same meal each day.' ?><?php $__srv = (int)($__facts['servings'] ?? 30); $__need = (int)ceil(30 / max(1, $__srv)); $__ssOn = smartship_offered($shopCountry) && smartship_eligible($p);
-      /* a bottle that does not last thirty days says so here, and what Smartship sends: never "the next one before it runs out" unless the delivery covers the days between deliveries */
-      if ($__need > 1) echo ' The bottle holds '.$__srv.' servings, so 30 days takes '.$__need.' bottles.';
-      if ($__ssOn) echo ' Smartship sends '.(smartship_default_qty($p) > 1 ? (int)smartship_default_qty($p).' bottles' : 'the next one').' every '.(int)smartship_interval_days().' days'.($__srv * smartship_default_qty($p) >= smartship_interval_days() ? ', so you do not run out.' : '.'); ?></span></li>
+    <li><em>Days 1 to 7</em><b><?= esc((string)($__ex1[0] ?? 'Build the habit.')) ?></b><span><?= isset($__ex1[1]) ? esc((string)$__ex1[1]) : 'Take '.esc(strtolower((string)$__facts['serving'])).' with the same meal each day.' ?><?= $__exNote ?></span></li>
     <li><em>Weeks 2 to 4</em><b><?= esc(isset($__ex2[0]) ? (string)$__ex2[0] : ($__po2['outcome'] !== '' ? $__po2['outcome'] : (string)$__facts['line'])) ?><sup>&dagger;</sup></b><span><?= isset($__ex2[1]) ? esc((string)$__ex2[1]).'<sup>&dagger;</sup>' : 'Stay consistent: the same serving, every day. Most people judge a routine at 30 days.' ?></span></li>
     <li><em>Day 30</em><b>Love it, or your money back.</b><span><?= $__mbl2 !== '' ? 'Not feeling it? Email us inside the '.esc($__mbl2).' window and we refund the bottle.' : 'Then decide for yourself.' ?></span></li>
   </ol>
+<?php endif; ?>
   </div><?= $__lifePic ?></div>
   <?php endif; ?>
-  <div class="sec-head"<?= $program ? '' : ' style="margin-top:44px"' ?>><p class="sub">How it compares</p><h2 class="h2"<?= $program ? ' id="expect-h"' : '' ?>><?= esc($p['product_name']) ?> next to a typical bottle on the shelf</h2></div>
+  <div class="sec-head"<?= $__steps ? ' style="margin-top:44px"' : '' ?>><p class="sub">How it compares</p><h2 class="h2"<?= $__steps ? '' : ' id="expect-h"' ?>><?= esc($p['product_name']) ?> next to a typical bottle on the shelf</h2></div>
   <div class="pd-compare-wrap"><table class="pd-compare">
     <thead><tr><th></th><th><?= esc($p['product_name']) ?></th><th>A typical bottle</th></tr></thead>
     <tbody>
@@ -446,7 +467,12 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   /* Seed opens DS-01's questions with "When will I feel something?": a bottle whose page answers it from its studies puts it first */
   $__feel = (array)(function_exists('product_outcome') && $__sku !== '' ? (product_outcome($__sku)['feel'] ?? []) : []);
   if (!$isPack && isset($__feel[0], $__feel[1]) && $__feel[0] !== '' && $__feel[1] !== '') array_unshift($__qs, [(string)$__feel[0], (string)$__feel[1], true, money_back_line() !== '' ? ' Not right for you? The '.money_back_line().' covers you.' : '']);
-  if (money_back_line() !== '') $__qs[] = ['What if it is not for me?', 'Email us within the '.money_back_line().' window and we refund the product. You do not need to send it back unless we ask.']; ?>
+  if (money_back_line() !== '') $__qs[] = ['What if it is not for me?', 'Email us within the '.money_back_line().' window and we refund the product. You do not need to send it back unless we ask.'];
+  /* the bottle's own questions (database/seed/product_pages.php faq, approved copy with its own daggers and study links)
+     come right after "When will I feel something?" and before the generic ones; a generic question with the same words is
+     dropped. They are not filtered like the guide's questions: tests/product_pages_test.php checks their words. */
+  $__own = pd_faq_items($__sku !== '' && function_exists('product_outcome') ? (product_outcome($__sku)['faq'] ?? []) : []);
+  if ($__own) { $__nFirst = !empty($__qs[0][2]) ? 1 : 0; $__qs = pd_faq_order(array_slice($__qs, 0, $__nFirst), $__own, array_slice($__qs, $__nFirst)); } ?>
 <section class="pd-howto" aria-labelledby="howto-h"><div class="wrap">
   <?php if ($program): /* the label's own schedule: the dose, the most days in a row, the wait before repeating */ ?>
   <div class="sec-head"><p class="sub">How to take it</p><h2 class="h2" id="howto-h">A short program: no more than <?= (int)$program['max_days'] ?> days at a time.</h2></div>
@@ -458,7 +484,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   <?php endif; ?>
   <?php if ($__qs): ?>
   <div class="sec-head pd-qhead"><p class="sub">Questions</p><h2 class="h2">Before you buy <?= esc($p['product_name']) ?></h2></div>
-  <div class="pd-faq"><?php foreach ($__qs as $__qa): [$__q, $__a] = $__qa; ?><details class="faq-item"><summary><?= esc($__q) ?></summary><div class="faq-answer"><p><?= esc($__a) ?><?= !empty($__qa[2]) ? '<sup>&dagger;</sup>'.esc((string)($__qa[3] ?? '')) : '' ?></p></div></details><?php endforeach; ?></div>
+  <div class="pd-faq"><?php foreach ($__qs as $__qa): [$__q, $__a] = $__qa; ?><details class="faq-item"><summary><?= !empty($__qa[4]) ? pd_rich($__q) : esc($__q) ?></summary><div class="faq-answer"><p><?= !empty($__qa[2]) || !empty($__qa[4]) ? pd_rich($__a) : esc($__a) ?><?= !empty($__qa[2]) ? (str_contains($__a, '†') ? '' : '<sup>&dagger;</sup>').esc((string)($__qa[3] ?? '')) : '' ?></p></div></details><?php endforeach; ?></div>
   <?php if (storefront_enabled()): /* the chat, from the questions (on a phone its floating button is off this page: it sat on the buttons) */ ?><p class="pd-ask">Another question? <button type="button" class="linklike js-chat">Ask us</button>. We reply within one business day.</p><?php endif; ?>
   <?php endif; ?>
 </div></section>

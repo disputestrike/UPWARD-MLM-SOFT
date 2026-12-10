@@ -170,7 +170,7 @@ return [
   'ginger' => ['pmid' => 18403946, 'journal' => 'European Journal of Gastroenterology & Hepatology', 'year' => 2008,
     'design' => 'Randomized, double-blind, placebo-controlled crossover study', 'participants' => '24 healthy volunteers',
     'dose' => '1,200 mg of ginger, single dose', 'duration' => 'Single dose, measured over 90 minutes', 'days' => 1, 'measured' => 'How fast the stomach emptied, and how often it contracted',
-    'found' => 'Against placebo, ginger emptied the stomach in about half the time and made its contractions more frequent.'],
+    'found' => 'Against placebo, the stomach emptied half of a test meal in about half the time (13.1 vs 26.7 minutes), with more frequent contractions.'],
   'psyllium' => ['pmid' => 10966900, 'journal' => 'American Journal of Clinical Nutrition', 'year' => 2000,
     'design' => 'Controlled-diet study, two 7-day periods', 'participants' => '15 healthy adults',
     'dose' => '15 g a day of a psyllium seed husk preparation (8.8 g of fiber)', 'duration' => '7 days', 'days' => 7, 'measured' => 'Stool weight, moisture and gel content',
@@ -475,4 +475,29 @@ return [
     'dose' => 'No supplement: a dose of sugar or other carbohydrate, against placebo', 'duration' => 'Single doses, with mood rated at time points after each', 'days' => 1, 'measured' => 'Mood, fatigue and alertness after carbohydrate',
     'found' => 'Carbohydrate gave no lift to any part of mood at any time point; within the first hour it meant more fatigue and less alertness than placebo.',
     'context' => 'Not a study of an ingredient: cited for how a dose of sugar leaves people more tired within the hour'],
+
+  /* ---- MaxDetox's outcome page (approved 2026-12-08): the studies its copy links, each read against its PubMed abstract
+     (the senna crossover of 2025 also against its open full text, PMC12435802). Every one ran in healthy people. Three
+     are cards on its page (40394972, 29398337, 7825540); the other two senna studies are linked in its copy, since their
+     amount (9301506) and measurement lengths (8234436) are not in their abstracts. */
+  'senna-8234436' => ['ingredient' => 'senna', 'name' => 'Senna', 'pmid' => 8234436, 'journal' => 'Pharmacology', 'year' => 1993,
+    'design' => 'Transit study: each volunteer measured under normal conditions and with each product, by a metal-detector method', 'participants' => '24 healthy volunteers (12 of them also given loperamide to double their transit time)',
+    'dose' => 'Purified sennosides 20 mg; or 10 g of a combination of 5.4 g of Plantago ovata (psyllium) seeds and husks with 1.2 g of senna pod (30 mg of sennosides); or 30 g of a fiber product with 20 g of Plantago ovata seeds and husks', 'duration' => 'One transit measurement with each product', 'days' => 0, 'measured' => 'Gastric emptying, small and large intestinal transit time, and stool weight, frequency and consistency',
+    'found' => 'Senna, alone or with psyllium, cut colon transit time from 39 hours to 17, and raised stool weight.'],
+  'senna-9301506' => ['ingredient' => 'senna', 'name' => 'Senna', 'pmid' => 9301506, 'journal' => 'Gut', 'year' => 1997,
+    'design' => 'Crossover study: wheat bran, senna and loperamide in turn, with a two-week washout between', 'participants' => '13 healthy adults recruited by advertisement',
+    'dose' => 'Senna, taken for nine days with diet unchanged', 'duration' => '9 days on each, with a two-week washout between', 'days' => 9, 'measured' => 'Whole-gut transit time, defecation frequency, stool form, stool pH and short-chain fatty acids, and pH inside the colon (radiotelemetry capsule)',
+    'found' => 'Nine days of senna sped whole-gut transit and raised stool output and frequency.'],
+  'senna-40394972' => ['ingredient' => 'senna', 'name' => 'Senna', 'pmid' => 40394972, 'journal' => 'Neurogastroenterology & Motility', 'year' => 2025,
+    'design' => 'Randomized crossover study against loperamide, at least 16 days between the two', 'participants' => '18 healthy volunteers',
+    'dose' => 'Senna, over a 6-day period', 'duration' => '6 days on each', 'days' => 6, 'measured' => 'Whole-gut transit time, stool form, bowel movement frequency and stool weight, gut flora (shotgun sequencing) and bile acids',
+    'found' => 'Senna sped whole-gut transit. Gut flora and bile acids were back to baseline within 16 days.'],
+  'prune-29398337' => ['ingredient' => 'prune', 'name' => 'Prunes', 'pmid' => 29398337, 'journal' => 'Clinical Nutrition', 'year' => 2019,
+    'design' => 'Parallel-group randomized controlled trial with three arms', 'participants' => '120 healthy adults with low fiber intakes and 3 to 6 stools a week',
+    'dose' => '80 g or 120 g of prunes a day, each with 300 mL of water (control: 300 mL of water a day)', 'duration' => '4 weeks', 'days' => 28, 'measured' => 'Stool weight (7-day collection), stool frequency and consistency, whole-gut transit time, gut symptoms, gut bacteria and short-chain fatty acids',
+    'found' => 'People eating 80 g of prunes a day averaged 6.8 bowel movements a week, against 5.4 on water alone, and stool weight rose.'],
+  'flaxseed-7825540' => ['ingredient' => 'flaxseed', 'name' => 'Flaxseed', 'pmid' => 7825540, 'journal' => 'American Journal of Clinical Nutrition', 'year' => 1995,
+    'design' => 'Dietary trial (indexed in PubMed as a randomized controlled trial)', 'participants' => 'Healthy young adults',
+    'dose' => '50 g of flaxseed a day', 'duration' => '4 weeks', 'days' => 28, 'measured' => 'Alpha-linolenate in fat tissue and plasma lipids, plasma cholesterol, urinary lignans, antioxidant status and bowel movements per week',
+    'found' => 'Bowel movements per week rose 30% while people ate flaxseed.'],
 ];

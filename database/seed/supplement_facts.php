@@ -171,7 +171,7 @@ return [
   'program' => ['max_days' => 7, 'wait' => '6 to 8 weeks', 'take' => '1 to 2 capsules at bedtime with 8 ounces of water'],
   'caution' => 'Do not exceed recommended dose. This product contains cascara sagrada, rhubarb, buckthorn bark, and senna leaves. This product should be consumed with at least a full glass of liquid. Consuming this product without enough liquid may cause choking. Do not consume this product if you have difficulty in swallowing. This product is not intended for pregnant or nursing mothers or children under the age of 18. Do not use this product if you have abdominal pain, diarrhea or loose stools. Rectal bleeding, abdominal cramping, and/or failure to have a bowel movement after the use of a laxative formula may be an indication of a more serious condition. Should this occur, or if you have a known medical condition and are taking medication, consult your physician prior to taking this or any dietary supplement. '.$VITA_FACILITY,
   'seals' => $VITA_SEALS, 'for' => $FOR,
-  'highlights' => ['psyllium', 'cascara-sagrada', 'fennel', 'ginger', 'acidophilus'],
+  'highlights' => ['rhubarb', 'psyllium', 'fennel', 'cascara-sagrada', 'ginger', 'acidophilus'],
 ],
 
 'UPW-ONFIRE-60' => [

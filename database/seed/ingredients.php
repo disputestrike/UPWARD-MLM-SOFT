@@ -197,10 +197,15 @@ return [
   'black-walnut' => ['name' => 'Black walnut hull', 'match' => ['black walnut'], 'what' => 'The green outer hull of the American black walnut (a tree nut).', 'why' => 'Traditional cleansing herb.†'],
   'buckthorn' => ['name' => 'Buckthorn bark', 'match' => ['buckthorn'], 'what' => 'Frangula bark, from the alder buckthorn of Europe, a close relative of cascara with the same kind of glycosides.', 'why' => 'Supports intestinal cleansing during a short program.†'],
   'licorice' => ['name' => 'Licorice root', 'match' => ['licorice'], 'what' => 'The sweet root of the licorice plant.', 'why' => 'Soothes the digestive tract.†', 'ref' => $NCCIH('licorice-root')],
-  'rhubarb' => ['name' => 'Rhubarb root', 'match' => ['rhubarb'], 'what' => 'The root of Chinese rhubarb (Rheum palmatum), not the garden stalk. It carries anthraquinones, including emodin and rhein, with astringent tannins.', 'why' => 'Supports intestinal cleansing during a short program.†'],
+  'rhubarb' => ['name' => 'Rhubarb root', 'match' => ['rhubarb'], 'what' => 'The dried root of Chinese rhubarb, Rheum palmatum. Its anthraquinones, including rhein, are switched on by gut bacteria overnight.', 'why' => 'Supports regularity and intestinal cleansing.†'],
   'senna' => ['name' => 'Senna leaf', 'match' => ['senna'], 'what' => 'The dried leaf of the senna plant, a traditional cleansing herb with the same kind of glycosides as cascara.', 'why' => 'Supports intestinal cleansing during a short program.†'],
   'acidophilus' => ['name' => 'Lactobacillus acidophilus', 'buzz' => true, 'match' => ['acidophilus'],
     'what' => 'One of the best-known probiotic bacteria, native to the human gut.', 'why' => 'Supports a healthy gut flora during and after a cleanse.†', 'ref' => $ODS('Probiotics')],
+  'citrus-pectin' => ['name' => 'Citrus pectin', 'match' => ['citrus pectin'], 'what' => 'The soluble fiber of citrus fruit and peel, the same fiber that sets jam. With water it forms a soft gel.', 'why' => 'Holds water and adds gentle bulk.†'],
+  'flaxseed' => ['name' => 'Flaxseed', 'match' => ['flaxseed'], 'what' => 'The ground seed of the flax plant, a source of both soluble and insoluble fiber.', 'why' => 'Adds fiber and gentle bulk.†'],
+  'cayenne' => ['name' => 'Cayenne pepper fruit', 'match' => ['cayenne'], 'what' => 'The dried fruit of the cayenne pepper, the source of capsaicin.', 'why' => ''],
+  'oat-fiber' => ['name' => 'Oat fiber', 'match' => ['oat fiber'], 'what' => 'Fiber from the outer hull of the oat grain, mostly insoluble.', 'why' => 'Adds gentle bulk.†'],
+  'prune' => ['name' => 'Prune fruit', 'match' => ['prune'], 'what' => 'Dried plums, ground to a powder: a fruit source of fiber and sorbitol.', 'why' => 'Adds fruit fiber for regularity.†'],
 
   /* ---- daily nutrition ---- */
   'methylcobalamin' => ['name' => 'Vitamin B12 (methylcobalamin)', 'buzz' => true, 'match' => ['vitamin b-12', 'methylcobalamin'],

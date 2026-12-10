@@ -394,8 +394,8 @@ pc('CardioFlow (fix 8): bergamot is named as the label prints it, the polyphenol
 $detox = $copy['text']['UPW-MAXDETOX-60'];
 pc('MaxDetox (fix 9): the Warnings print the label caution word for word, and nothing the label does not print',
     str_contains($detox, "## Warnings\n".supplement_facts('UPW-MAXDETOX-60')['caution'].' Keep out of the reach of children.') && !str_contains($detox, 'Stop use and consult'));
-pc('MaxDetox (fix 9): prune is its own row, never under the probiotic, and the aloe line is MaxDetox\'s 200:1 leaf extract, not CellifeIQ\'s gel',
-    $guideKey('UPW-MAXDETOX-60', 'Lactobacillus acidophilus') === 'acidophilus' && $guideKey('UPW-MAXDETOX-60', 'Prune Fruit Powder') === '' && $guideKey('UPW-MAXDETOX-60', 'Aloe Vera Leaf (200:1 Extract)') === 'aloe-vera-leaf'
+pc('MaxDetox (fix 9): prune is its own row with its own guide line, never under the probiotic, and the aloe line is MaxDetox\'s 200:1 leaf extract, not CellifeIQ\'s gel',
+    $guideKey('UPW-MAXDETOX-60', 'Lactobacillus acidophilus') === 'acidophilus' && $guideKey('UPW-MAXDETOX-60', 'Prune Fruit Powder') === 'prune' && $guideKey('UPW-MAXDETOX-60', 'Aloe Vera Leaf (200:1 Extract)') === 'aloe-vera-leaf'
     && !preg_match('/inner leaf gel|polymannose/i', $guideText('UPW-MAXDETOX-60')) && product_label_ingredient_count('UPW-MAXDETOX-60') === 16 && $guideKey('UPW-CELLIFEIQ-60', 'Aloe Vera Extract') === 'aloe-vera');
 pc('Thrive (fix 10): broccoli, dandelion root, blueberry, pomegranate and grape seed read as its label prints them; CellifeIQ keeps its own entries',
     $guideKey('UPW-THRIVE-60', 'Broccoli (floret & stalk)') === 'broccoli' && $guideKey('UPW-THRIVE-60', 'Dandelion Root') === 'dandelion-root' && $guideKey('UPW-THRIVE-60', 'Blueberry Fruit') === 'blueberry-fruit'

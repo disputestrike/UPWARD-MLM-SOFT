@@ -675,13 +675,128 @@ return [
         ],
         'science' => ['horsetail', 'dandelion'],
     ],
+    /* The outcome page the owner approved on 2026-12-08 (allprod/build/md/maxdetox.md, word for word; each number read
+       against its PubMed abstract). The page leads with regular mornings, soft and easy, a lighter and comfortable feel,
+       and a fresh start, and credits each to the ingredients studied for it: senna for the overnight work, psyllium, prune
+       and flaxseed for soft and easy, ginger for comfort. Every study it links ran in healthy people. The 7-night program
+       takes the place of the thirty-day steps; 'expect' stays empty. The story block stays: the approved page keeps it
+       ("kept, trimmed") and gives no trimmed text. Where this differs from the approved copy:
+         - the line under the chips ("For adults 18 and over. Not for pregnant or nursing women. Read the label cautions
+           before your first night") is not here: the buy box has no place for a bottle's own line there (m/product.php).
+           The label caution prints word for word in the medication answer and the Supplement Facts fold, and the
+           "Full Supplement Facts and every ingredient" link sits under the chips;
+         - the approved line under the stat row ("The herbs bring the timing. The fiber brings the ease. Fennel and ginger
+           bring the comfort.") is the last item of the stat row: the key band has no other place for it (pd_key_html());
+         - five study cards, not seven: the approved doc keeps a senna study off the cards when its amount (Lewis 1997,
+           PMID 9301506) or its measurement lengths (Ewe 1993, PMID 8234436) cannot be filled from the paper. Neither is in
+           its abstract and neither paper has open text, so both stay where the copy links them ("More proof", the big
+           number, the timeline and the answers). The page still links seven studies, as its stat row says;
+         - the fourth How it works tile ("A Clean Break") carries the dagger the page puts on every tile. */
     'UPW-MAXDETOX-60' => [
-        'band' => 'Seven nights of cleansing, fiber and comfort, then a break',
-        'pd_head' => 'A seven-night herbal cleanse with a clear start and a clear finish',
+        'band' => 'Three working groups. Seven nights. Easier mornings.',   /* the page adds the dagger */
+        'seo' => '7-Night Herbal Colon Cleanse & Regularity Support',
+        'seo_desc' => 'Seven nights at bedtime: four cleansing herbs, psyllium and 380 mg of fennel, for regular mornings and a lighter, more comfortable feel. Then 6 to 8 weeks off.',
+        'eyebrow' => 'Regular · Comfortable · A fresh start',
+        'pd_head' => 'Regular mornings and a lighter feel: a seven-night herbal cleanse timed to work overnight.',
         'pd_points' => [
-            'Supports intestinal cleansing and the removal of colonic waste, with cascara sagrada, buckthorn and rhubarb at bedtime',
-            'Supports regularity and digestive comfort, with 200 mg of psyllium husk, 380 mg of fennel seed and 120 mg of ginger root',
+            'Regular, easy mornings, with 35 mg of cascara sagrada (10:1 extract), 120 mg of buckthorn bark, 100 mg of rhubarb root and senna leaf',
+            'Soft and easy to pass, with 200 mg of psyllium husk, the gel-forming fiber, plus flaxseed, citrus pectin, oat fiber and prune',
+            'A lighter, more comfortable feel, with 380 mg of fennel seed, the largest ingredient, plus 120 mg each of ginger root and licorice root',
+            'A fresh start for your gut, with Lactobacillus acidophilus to support healthy intestinal flora',
             'Supports weight loss as part of a diet and exercise program',
+        ],
+        'chips' => ['7 nights on, 6 to 8 weeks off', '4 cleansing herbs + 5 fiber sources', 'Four full 7-night programs per bottle', 'Formulated in the USA · GMP'],
+        'key' => [
+            'eyebrow' => 'The key ingredients',   /* no branded form is confirmed on the label */
+            'h' => 'Three working groups, one bedtime formula.',
+            'p' => 'Four cleansing herbs, five fiber sources, three comfort herbs and a probiotic, all in the same two capsules at bedtime.†',
+            'cards' => [
+                ['t' => 'The cleansing herbs: cascara, buckthorn and senna', 'lines' => [
+                    'Cascara sagrada, the bark of a tree native to western North America, as a 10:1 concentrated extract (35 mg). Buckthorn bark (Frangula alnus, 120 mg), from a tree native to Europe. Senna leaf, in the blend.',
+                    'Their plant compounds pass the stomach untouched. Your own gut bacteria switch them on in the large intestine. That takes hours, which is why you take MaxDetox at bedtime.',
+                    'In healthy volunteers, senna, alone or with psyllium, cut colon transit time from 39 hours to 17. (PMID 8234436)†',
+                ]],
+                ['t' => 'Rhubarb root (Rheum palmatum), 100 mg', 'lines' => [
+                    'The dried root of Chinese rhubarb, with a long history in traditional Chinese herbal practice.',
+                    'Its anthraquinones, including rhein, are switched on by gut bacteria in the large intestine, like cascara\'s.',
+                    'Why it is here: it supports regularity and intestinal cleansing, overnight.†',
+                ]],
+                ['t' => 'Psyllium husk, 200 mg, with four more fiber sources', 'lines' => [
+                    'The seed husk of Plantago ovata. It swells into a slick gel that holds water as it moves.',
+                    'Part of that gel passes through the colon unfermented and works as a natural lubricant. In 15 healthy adults, stool came out heavier and moister. (PMID 10966900)†',
+                    'Flaxseed, citrus pectin, oat fiber and prune add more fiber. In a 4-week randomized trial of healthy adults, people eating prunes every day averaged 6.8 bowel movements a week, against 5.4 on water alone. (PMID 29398337)†',
+                ]],
+                ['t' => 'Fennel seed 380 mg, ginger root 120 mg, licorice root 120 mg', 'lines' => [
+                    'Fennel seed is the largest ingredient in MaxDetox. It is chewed after meals in India and used across Europe for occasional bloating and gas.',
+                    'Ginger root keeps the stomach moving after a meal. Licorice root soothes the digestive tract.',
+                    'In a double-blind crossover study of 24 healthy volunteers, ginger sped digestion. The stomach emptied half of a test meal in 13.1 minutes, against 26.7 on placebo. (PMID 18403946)†',
+                ]],
+            ],
+            /* 7: the distinct studies the page links (8234436, 9301506, 40394972, 10966900, 29398337, 7825540, 18403946);
+               five of them are study cards under The science */
+            'stats' => ['7 nights', '4 cleansing herbs', '5 fiber sources', '**380 mg** of fennel, the largest ingredient', '16 ingredients', '7 published human studies on the page',
+                        'The herbs bring the timing. The fiber brings the ease. Fennel and ginger bring the comfort.†'],
+        ],
+        'does' => [
+            ['label' => 'Regular mornings', 'h' => 'Regular, easy mornings. The work happens while you sleep.†',
+             'p' => 'A sluggish gut makes the whole day feel heavy. MaxDetox goes to work at bedtime. Cascara sagrada, buckthorn bark, rhubarb root and senna leaf carry plant compounds that pass the stomach untouched. In the large intestine, your own gut bacteria switch them on. That takes hours, so the work happens overnight, while you sleep.†',
+             'with' => 'cascara sagrada bark (10:1 extract) 35 mg, buckthorn bark 120 mg, rhubarb root 100 mg, senna leaf (in the blend).',
+             'big' => [
+                 ['n' => '39 hours to 17.', 't' => 'In healthy volunteers, senna, alone or with psyllium, cut colon transit time from 39 hours to 17. (PMID 8234436)'],
+             ],
+             'more' => [
+                 'In 13 healthy adults, nine days of senna sped whole-gut transit and raised stool output and frequency. (PMID 9301506)',
+                 'In the same study as the big number, senna, psyllium and the two together each made stool heavier. (PMID 8234436)',
+                 'In 18 healthy volunteers, a 6-day course of senna sped whole-gut transit. (PMID 40394972)',
+             ]],
+            ['label' => 'Soft and easy', 'h' => 'Easy matters as much as regular.†',
+             'p' => 'Going is only half of it. Going easily is the other half. Psyllium husk swells into a slick gel that holds water, so stool stays soft and bulky. Flaxseed, citrus pectin, oat fiber and prune add more fiber. That is why MaxDetox puts fiber and herbs in the same capsule. The herbs bring the timing, and the fiber brings the ease.†',
+             'with' => 'psyllium husk 200 mg; flaxseed, citrus pectin, oat fiber and prune (in the blend).',
+             'big' => [
+                 ['n' => '+30% a week.', 't' => 'Healthy young adults eating flaxseed every day for 4 weeks had 30% more bowel movements a week. (PMID 7825540)'],
+                 ['n' => '6.8 a week, against 5.4.', 't' => 'In a 4-week randomized trial, 120 healthy adults with low fiber intakes ate prunes with water, or drank the water alone. Those eating 80 g of prunes a day averaged 6.8 bowel movements a week. The water group averaged 5.4. (PMID 29398337)'],
+             ],
+             'more' => [
+                 'In 15 healthy adults, psyllium made stool heavier and moister, and part of its gel passed through the colon unfermented as a lubricant. (PMID 10966900)',
+                 'At 120 g of prunes a day, stool weight rose by 32.8 g a day. On water alone it fell by 0.8 g. (PMID 29398337)',
+             ]],
+            ['label' => 'Lighter and comfortable', 'h' => 'A lighter feel, with comfort built in.†',
+             'p' => 'A backed-up gut feels tight and heavy, and clearing it out brings a lighter feel. Comfort comes built in too. Fennel seed is the largest ingredient in MaxDetox, at 380 mg. It is chewed after meals in India and used across Europe for occasional bloating and gas. Ginger root keeps your stomach moving after a meal, and licorice root soothes the digestive tract.†',
+             'with' => 'fennel seed 380 mg, ginger root 120 mg, licorice root 120 mg, plus the cleansing herbs and fibers above.',
+             'big' => [
+                 ['n' => '13 minutes, not 27.', 't' => 'In a double-blind crossover study of 24 healthy volunteers, the stomach emptied half of a test meal in 13.1 minutes with ginger. On placebo it took 26.7. (PMID 18403946)'],
+             ],
+             'more' => [
+                 'Ginger also made the stomach\'s contractions more frequent than placebo did. (PMID 18403946)',
+             ]],
+            ['label' => 'A fresh start', 'h' => 'A fresh start for your gut, then a clean break.†',
+             'p' => 'After travel, a heavy season of eating or a run of late nights, your gut deserves a reset. Seven nights clear the way. Lactobacillus acidophilus, one of the best-known probiotic bacteria, supports healthy intestinal flora. Then the 6 to 8 week break lets your gut settle back into its own rhythm, with fiber and water.†',
+             'with' => 'Lactobacillus acidophilus, the four cleansing herbs, psyllium husk 200 mg, flaxseed and prune.',
+             'big' => [
+                 ['n' => '16 days.', 't' => 'In 18 healthy volunteers, gut flora was back to its usual balance within 16 days of a 6-day senna course. (PMID 40394972)'],
+             ]],
+        ],
+        /* the 7-night program; the page prints "Day 30: Love it, or your money back." under it */
+        'timeline' => [
+            ['when' => 'Night 1', 'h' => 'Start gently.', 'p' => 'Take 1 capsule at bedtime with 8 ounces of water. The label allows 1 to 2, so start with 1 and go to 2 if you need it.'],
+            ['when' => 'Each morning', 'h' => 'The overnight work.†', 'p' => 'The cleansing herbs work in the large intestine while you sleep. In healthy volunteers, senna cut colon transit time from 39 hours to 17. (PMID 8234436)†'],
+            ['when' => 'Nights 2 to 7', 'h' => 'Keep the rhythm.†', 'p' => 'One or two capsules each bedtime, with a full glass of water. Fennel, ginger and licorice support comfort while the herbs work.†'],
+            ['when' => 'Night 7', 'h' => 'Stop.', 'p' => 'The label sets 7 days in a row as the limit.'],
+            ['when' => 'The next 6 to 8 weeks', 'h' => 'The fiber habit.†', 'p' => 'Between programs, fiber and water keep you regular. In 4-week studies of healthy adults, eating flaxseed or prunes every day meant more bowel movements each week. (PMID 7825540, 29398337)†'],
+        ],
+        'feel' => ['When will it work?', 'The cleansing herbs work in the large intestine, where your own gut bacteria switch them on. That takes hours, so you take MaxDetox at bedtime and the work happens overnight. In healthy volunteers, senna cut colon transit time from 39 hours to 17 (PMID 8234436).†'],
+        /* the approved questions after "When will it work?". "Can I take it with my medication?" takes the place of the
+           page's own: its answer ends with the label caution word for word (database/seed/supplement_facts.php). "How do I
+           take MaxDetox?", "Is it vegan?" and "What if it is not for me?" follow as they are. */
+        'faq' => [
+            ['Will it help with bloating?', 'That is fennel\'s job. Fennel seed is the largest ingredient, at 380 mg. It is chewed after meals in India and used across Europe for occasional bloating and gas. Ginger root and licorice root add digestive comfort.†'],
+            ['Will it help me lose weight?', 'MaxDetox supports weight loss as part of a diet and exercise program, as its label states. Seven nights make a clean starting line for a new eating plan.†'],
+            ['Will it cause cramps?', 'Start gently: 1 capsule on your first night, with a full 8-ounce glass of water. The label allows 1 to 2, so go to 2 only if you need it. Do not use MaxDetox if you have abdominal pain, diarrhea or loose stools. Rectal bleeding, abdominal cramping or no bowel movement after use may be a sign of a more serious condition. If that happens, see your doctor, as the label says.'],
+            ['Is it for occasional constipation?', 'Yes. MaxDetox is for relief of occasional constipation, the kind that comes with travel or a change in diet or schedule. Use it for up to 7 days, then take 6 to 8 weeks off. It is not for constipation that lasts. If your bowels are slow most weeks, see your doctor.†'],
+            ['Why only 7 days, and why the break?', 'Cleansing herbs are made for short, focused use. The label sets 7 days in a row, then at least 6 to 8 weeks before the next round. The break lets your gut settle back into its own rhythm. In 18 healthy volunteers, gut flora was back to its usual balance within 16 days of a 6-day senna course (PMID 40394972).'],
+            ['What do I do between programs?', 'Fiber and water. Eat beans, oats, vegetables and fruit every day, drink water, and walk. In 4-week studies of healthy adults, eating prunes or flaxseed every day meant more bowel movements (PMID 29398337, 7825540).†'],
+            ['Can I take it with my medication?', 'Ask your doctor first. The label says: Do not exceed recommended dose. This product contains cascara sagrada, rhubarb, buckthorn bark, and senna leaves. This product should be consumed with at least a full glass of liquid. Consuming this product without enough liquid may cause choking. Do not consume this product if you have difficulty in swallowing. This product is not intended for pregnant or nursing mothers or children under the age of 18. Do not use this product if you have abdominal pain, diarrhea or loose stools. Rectal bleeding, abdominal cramping, and/or failure to have a bowel movement after the use of a laxative formula may be an indication of a more serious condition. Should this occur, or if you have a known medical condition and are taking medication, consult your physician prior to taking this or any dietary supplement. This product is manufactured and packaged in a facility which may also process milk, soy, wheat, egg, peanuts, tree nuts, fish and crustacean shellfish.'],
+            ['Does it contain nuts?', 'Yes. It contains black walnut hull, a tree nut, as the label states.'],
         ],
         'story' => [
             'eyebrow' => 'The MaxDetox difference',
@@ -695,12 +810,20 @@ return [
             ],
         ],
         'compare' => [
-            ['Program length', 'Up to 7 days, then 6 to 8 weeks off', 'Varies'],
-            ['When you take it', 'At bedtime, with 8 ounces of water', 'Varies'],
-            ['Comfort herbs', 'Fennel seed and ginger root in every serving', 'Varies'],
-            ['Fiber', 'Psyllium husk, with flaxseed, citrus pectin and oat fiber', 'Varies'],
+            ['Cleansing herbs', 'Four: cascara sagrada, buckthorn, rhubarb root and senna', 'Varies'],
+            ['Fiber in the same capsule', 'Psyllium husk, with flaxseed, citrus pectin, oat fiber and prune', 'Varies'],
+            ['Comfort herbs', 'Fennel seed, the largest ingredient, with ginger and licorice', 'Varies'],
+            ['A probiotic', 'Lactobacillus acidophilus', 'Sometimes'],
+            ['When you take it', 'At bedtime, so the herbs work overnight', 'Varies'],
+            ['A program with an end date', '7 nights, then 6 to 8 weeks off, printed on the label', 'Varies'],
         ],
-        'science' => ['psyllium', 'ginger'],
+        /* the approved table's study cards, grouped by outcome; the two senna studies whose amount or lengths are not in
+           their abstracts (9301506, 8234436) are linked in the copy and are not cards (see the note above) */
+        'science' => [
+            'Regular mornings' => ['senna-40394972'],
+            'Soft and easy' => ['psyllium', 'prune-29398337', 'flaxseed-7825540'],
+            'Lighter and comfortable' => ['ginger'],
+        ],
     ],
     'UPW-THRIVE-60' => [
         'band' => 'The daily basics, in the forms that matter',

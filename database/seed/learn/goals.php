@@ -114,8 +114,8 @@ return [
     ['h' => 'Where a supplement fits', 'p' => "MaxDetox is a short cleanse: cascara sagrada with fennel, ginger, psyllium, licorice, buckthorn and a probiotic, taken at bedtime for up to seven days and then not again for six to eight weeks. That seven-day rhythm is the design: a focused reset, then a rest. As its label says, it is for adults, and not for use in pregnancy, while nursing, or with abdominal pain, diarrhea or loose stools."],
   ],
   'faq' => [
-    ['q' => 'Can I take MaxDetox every day?', 'a' => 'MaxDetox is a seven-day program: up to seven days, then a break of six to eight weeks. Between programs, fiber and water keep things regular.'],
-    ['q' => 'Does MaxDetox support weight loss?', 'a' => 'Yes, as part of a diet and exercise program, as its label states, alongside intestinal cleansing.†'],
+    ['q' => 'Why only 7 days, and why the break?', 'a' => 'MaxDetox is a seven-day program: up to seven days, then a break of six to eight weeks. Between programs, fiber and water keep things regular.'],
+    ['q' => 'Will it help me lose weight?', 'a' => 'Yes, as part of a diet and exercise program, as its label states, alongside intestinal cleansing.†'],
     ['q' => 'Is it vegan?', 'a' => 'No. The capsule is bovine gelatin, as the label states.'],
   ],
 ],

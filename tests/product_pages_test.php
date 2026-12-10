@@ -253,9 +253,12 @@ foreach ($converted as $sku) {
         trim((string)($key['h'] ?? '')) !== '' && trim((string)($key['p'] ?? '')) !== '' && count($cards) >= 2 && count($cards) <= 4
         && !array_filter($cards, static fn($c) => !is_array($c) || trim((string)($c['t'] ?? '')) === '' || !pd_strings($c['lines'] ?? [])) && count(pd_strings($key['stats'] ?? [])) >= 2);
     $does = (array)($b['does'] ?? []);
+    /* one section a bottle's approved copy prints with no big number, by its label: urobalance.md, 2026-12-08, "For men:
+       prostate wellness", "No big number here" (every human pumpkin seed trial ran in men with a diagnosed condition) */
+    $noBig = ['UPW-UROBALANCE-60' => 'For men: prostate wellness'];
     pp("{$name}: three to five outcome sections, each with a label, headline, story, ingredients and at least one big number",
         count($does) >= 3 && count($does) <= 5 && !array_filter($does, static fn($d) => !is_array($d) || trim((string)($d['label'] ?? '')) === '' || trim((string)($d['h'] ?? '')) === '' || trim((string)($d['p'] ?? '')) === '' || trim((string)($d['with'] ?? '')) === ''
-            || !array_filter((array)($d['big'] ?? []), static fn($x) => is_array($x) && trim((string)($x['n'] ?? '')) !== '')));
+            || (!array_filter((array)($d['big'] ?? []), static fn($x) => is_array($x) && trim((string)($x['n'] ?? '')) !== '') && ($noBig[$sku] ?? null) !== trim((string)($d['label'] ?? '')))));
     $diagrams = array_filter(array_map(static fn($d) => (string)($d['diagram'] ?? ''), $does), 'strlen');
     /* the approved CellifeIQ page (2026-12-08) draws two figures, Fig. 2 under its stem cell section and Fig. 1 under its
        antioxidant chain, each with its numbered parts: so at most two sections carry parts or a figure, a figure is drawn
@@ -362,6 +365,27 @@ if (isset($pages['UPW-PRESSBALANCE-60'])) {
     pp('PressBalance: its "11 human studies" (stat row and chip) is its eleven study cards', $pbCards === 11 && count(product_research('UPW-PRESSBALANCE-60', 6)) === 11 && $pbStated === [11], $pbCards.' cards, stated '.implode(', ', $pbStated));
     $pbMed = ''; foreach (pd_faq_items($pb['faq'] ?? []) as $qa) if (pd_faq_key($qa[0]) === pd_faq_key('Can I take it with my medication?')) $pbMed = $qa[1];
     pp('PressBalance: its medication answer is the approved one, ending with the label caution word for word', $pbMed === 'Ask your doctor first, and never change a prescription on your own. Tell your doctor if you take a blood thinner or aspirin, or have surgery coming up. Garlic supplements can raise bleeding risk, and CoQ10 can interact with warfarin. The label says: '.(string)(supplement_facts('UPW-PRESSBALANCE-60')['caution'] ?? '-'), $pbMed);
+}
+
+/* UroBalance (approved 2026-12-08). "8 published human studies" is the eight study cards, which are every study the page
+   links; the prostate section is the one with no proof (above); its questions are the approved ten in the approved
+   order, "How fast will I feel it?" second, with no "When will I feel something?" before them; and flow stays for women
+   and men, never the night (urobalance.md, the lead's notes). */
+if (isset($pages['UPW-UROBALANCE-60'])) {
+    $ub = $pages['UPW-UROBALANCE-60'];
+    $ubSci = (array)($ub['science'] ?? []); $ubKeys = array_is_list($ubSci) ? $ubSci : array_merge(...array_values(array_map(static fn($x) => (array)$x, $ubSci)));
+    $ubCards = count(array_unique(array_filter(array_map(static fn($k) => study_shown($studies[$k] ?? null) ? (string)$studies[$k]['pmid'] : '', $ubKeys), 'strlen')));
+    pp('UroBalance: its "8 published human studies" is its eight study cards, in four groups', $ubCards === 8 && count($ubSci) === 4 && count(product_research('UPW-UROBALANCE-60', 6)) === 8
+        && in_array('8 published human studies', (array)($ub['key']['stats'] ?? []), true), $ubCards.' cards');
+    $ubMen = array_values(array_filter((array)($ub['does'] ?? []), static fn($d) => ($d['label'] ?? '') === 'For men: prostate wellness'));
+    pp('UroBalance: the men\'s section carries no big number and no More proof, and pumpkin seed is credited with prostate wellness only',
+        count($ubMen) === 1 && empty($ubMen[0]['big']) && empty($ubMen[0]['more']) && str_contains((string)$ubMen[0]['p'], 'for prostate wellness'));
+    $ubAll = json_encode($ub, JSON_UNESCAPED_UNICODE);
+    $ubQ = array_map(static fn($qa) => $qa[0], pd_faq_items($ub['faq'] ?? []));
+    pp('UroBalance: its ten questions in the approved order, "How fast will I feel it?" second, and no line speaks of the night, a settled night or a diuretic',
+        empty($ub['feel']) && count($ubQ) === 10 && array_slice($ubQ, 0, 3) === ['Is it for men or women?', 'How fast will I feel it?', 'Will it make me go more often?']
+        && !preg_match('/settled|night trips|trips at night|diuretic|\bnighttime\b/i', $ubAll)
+        && count((array)($ub['story']['parts'] ?? [])) === 5);
 }
 
 echo $fails === 0 ? "\nPRODUCT PAGES PASS\n" : "\n{$fails} PRODUCT PAGES FAILURE(S)\n";

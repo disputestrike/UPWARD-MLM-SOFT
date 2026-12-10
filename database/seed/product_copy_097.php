@@ -166,6 +166,59 @@ Do not exceed the recommended dose. Consult a qualified healthcare professional 
 *These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
 TXT;
 
+/* UroBalance (approved 2026-12-08): the approved first line as the pitch and the approved About (both as 095 already
+   carries them), the approved five benefits and four How it works cards, the approved core ingredients and why, the
+   label's directions word for word, and the label caution word for word with the label's own closing line in Warnings. */
+$text['UPW-UROBALANCE-60'] = <<<'TXT'
+Eleven botanicals for a comfortable urinary tract, healthy flow and kidney support. It starts with 250 mg of high-PAC cranberry and 150 mg of cat's whiskers, plus pumpkin seed for men.*
+
+UroBalance is built for comfortable days, healthy flow and kidney support, for women and men. Eleven botanicals in two capsules a day share four jobs. High-PAC cranberry supports urinary tract health and bladder comfort. Cat's whiskers and four more botanicals keep water moving. Pumpkin seed adds prostate wellness for men, and three antioxidant botanicals back the rest of your body.*
+
+High-PAC cranberry is cranberry concentrated for its proanthocyanidins, or PACs. Cranberry's PACs are built with A-type links. The PACs of grape, apple, green tea and dark chocolate carry B-type links instead. That is why UroBalance uses an extract concentrated for PACs, at 250 mg. Cranberry reaches you fast: in healthy men, its compounds rose in the blood within 2 hours and in the urine on day one.*
+
+Cat's whiskers is the leaf brewed as java tea across Southeast Asia. Its European Union herbal monograph recognizes its traditional use in increasing the amount of urine. Dandelion leaf, horsetail and nettle leaf carry monographs for the same traditional use. In a randomized, double-blind trial in healthy men, horsetail extract shifted fluid balance toward urine against placebo. Corn silk joins them on the flow side. Pumpkin seed, a traditional men's botanical, supports prostate wellness. Japanese knotweed root, a natural source of resveratrol, joins Japanese grape and pine seed for antioxidant defense.*
+
+## What it supports
+- Supports urinary tract health and bladder comfort*
+- Supports normal urinary flow and healthy fluid balance*
+- Supports kidney and urinary-system wellness*
+- Supports prostate wellness in men*
+- Supports antioxidant defense*
+
+## How the formula works
+- **Concentrated for PACs:** High-PAC cranberry brings the A-type proanthocyanidins cranberry is known for, to support urinary tract health and bladder comfort.*
+- **Keeps water moving:** Cat's whiskers, dandelion leaf, horsetail and nettle leaf keep water moving. Each has a European Union herbal monograph for its traditional use in increasing the amount of urine.*
+- **Kidney support:** Cat's whiskers, dandelion leaf, corn silk, horsetail and nettle leaf support kidney and urinary-system wellness and healthy fluid balance.*
+- **Prostate wellness:** Pumpkin seed, a traditional men's botanical, supports prostate wellness.*
+
+## Core ingredients
+- **High-PAC cranberry extract**, 250 mg: concentrated for A-type proanthocyanidins; supports urinary tract health and bladder comfort.*
+- **Orthosiphon stamineus (cat's whiskers) extract**, 150 mg: traditionally used to increase the amount of urine; supports normal urinary flow and fluid balance.*
+- **Pumpkin-seed extract**, 100 mg: supports prostate wellness.*
+- **Dandelion leaf extract**, 75 mg, and **corn silk extract**, 75 mg: support healthy fluid balance.*
+- **Japanese grape extract**, 50 mg, and **pine-seed extract**, 40 mg: antioxidant botanicals.*
+- **Horsetail extract** and **nettle leaf extract**, 35 mg each: traditionally used to increase the amount of urine.*
+- **Knotweed root extract**, 35 mg: Japanese knotweed, a natural source of resveratrol, for antioxidant defense.*
+- **Yam extract**, 35 mg: traditional support for comfort and balance.*
+
+## Why UroBalance
+- Four jobs in one serving: urinary comfort, healthy flow, kidney support and prostate wellness for men.*
+- Cranberry concentrated for its A-type PACs, at 250 mg.
+- Four botanicals with their own European Union herbal monographs.
+- Eleven botanicals in two capsules a day.
+- 30 days in a bottle.
+
+## Suggested use
+Adults take two capsules daily, preferably with a meal, or as directed by a qualified healthcare professional.
+
+## Warnings
+Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, particularly medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs. Keep out of the reach of children. Do not use if the safety seal is damaged or missing. Store in a cool, dry place.
+
+60 capsules, 30 servings. Dietary supplement.
+
+*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
+TXT;
+
 return [
     'text' => $text,
     'was' => [
@@ -175,5 +228,8 @@ return [
         'UPW-ONFIRE-60' => ['36d8497b915b13caa00d2481e5a732a34ae8a3ca6446abb2771bd59ffc624e17', '367f9a633dea7e9707729d1badeb643134dae982c2d9dfbec442c96c9fba5558', '71d541a4f11f13c7495c6db056a20f6a1cbe212dfef94b615e571eeb5a499900'],
         /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced); 095 did not touch PressBalance */
         'UPW-PRESSBALANCE-60' => ['b394ffd9faed70d43d517a726024cb34221a0a46a3953939ba308fa64203b811', '6dce13a4a38e072d8152b1ebbc71dd5f2e354974f6c5a03d2953561a65c5087a', 'a348e47a80df3ba66a2fac226601fc186c089f3dd8bd17696640ab90be8a455b'],
+        /* 095's text (the live fixes changed UroBalance), 064's own text, and the two both accepted (063's text and the live
+           text 063 replaced) */
+        'UPW-UROBALANCE-60' => ['8245135be5a04f2bee4c496c90d2ec2c40d7240453b910dcf24d036f5c3327e9', 'aef7d149d6633bfb1646d905940235e82e1f175e697e0b64f22b0b2821777f5a', 'b87562a02519d384efb3bec59b8f7d11bd00348c7afc7d467365b3f0d53b3719', '3efa3c009d1a451376db3da20ff910d0e031500d4e32a16d53476abcd6789f72'],
     ],
 ];

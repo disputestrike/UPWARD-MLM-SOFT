@@ -146,7 +146,7 @@ return [
   'with' => 'With high-PAC cranberry, cat\'s whiskers, pumpkin seed and nettle',
   'benefits' => ['Kidney and urinary-system wellness', 'Normal urinary flow and fluid balance', 'Urinary tract defense and bladder comfort', 'Prostate wellness support'],
   'use' => $SIX_USE, 'caution' => $SIX_CAUTION, 'seals' => $SIX_SEALS, 'for' => $FOR,
-  'highlights' => ['cranberry', 'cats-whiskers', 'pumpkin-seed', 'nettle', 'dandelion'],
+  'highlights' => ['cranberry', 'cats-whiskers', 'horsetail', 'pumpkin-seed', 'nettle', 'dandelion'],   /* the outcome page's four cards first (2026-12-08): horsetail carries its strongest flow trial; nettle and dandelion in the fold */
 ],
 
 'UPW-MAXDETOX-60' => [

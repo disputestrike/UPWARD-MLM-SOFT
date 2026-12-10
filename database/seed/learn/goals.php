@@ -93,7 +93,9 @@ return [
   'faq' => [
     ['q' => 'Is it for men or women?', 'a' => 'Both. Cranberry, corn silk and the five flow botanicals support the urinary tract and kidneys in everyone. Pumpkin seed adds prostate wellness for men.†'],
     ['q' => 'Will it make me go more often?', 'a' => 'It can, earlier in the day. Four of its botanicals are traditionally used to increase the amount of urine. Take your two capsules with breakfast or lunch, so that happens while you are up. Keep drinking water through the day.†'],
-    ['q' => 'How long before I notice?', 'a' => 'UroBalance works with daily use. Take it every day and let it build.'],
+    /* the approved answer (urobalance.md, 2026-12-08); its PubMed markers stay on the product page, where they link: this
+       guide prints its answers as plain text */
+    ['q' => 'How fast will I feel it?', 'a' => 'Flow comes first. In studies, dandelion leaf raised how often people went within 5 hours, and horsetail shifted fluid balance within 4 days. Cranberry\'s whole-body support builds over weeks: blood vessels within a month, memory by week 12. Give it 90 days.†'],
   ],
 ],
 

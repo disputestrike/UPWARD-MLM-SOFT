@@ -648,13 +648,139 @@ return [
         ],
         'science' => ['tongkat-ali', 'tongkat-ali-23705671', 'ashwagandha', 'ashwagandha-26609282', 'maca', 'korean-red-ginseng-40453352', 'saffron', 'zinc'],
     ],
+    /* The outcome page the owner approved on 2026-12-08 (allprod/build/md/urobalance.md, word for word; each number read
+       against its PubMed abstract or open full text). Flow is about the amount of urine and water on the move, for women
+       and men, never tied to men, age, the stream, the night or emptying; men get prostate wellness, and only that. No
+       branded form is confirmed, so the band is "The key ingredients" and no PAC amount is printed: the proposal's lines
+       that wait on the owner (the PAC number, a named cranberry extract, Japanese grape's plant, a branded pumpkin seed)
+       are not here. The story block is the approved replacement ("The UroBalance difference", five parts).
+       Where this differs from the approved text, and why:
+       - "(PMID 24723963, full text)" (horsetail's minerals, twice) reads "(PMID 24723963)": pd_rich() links only a bare
+         marker, and the PubMed record carries the free full text (PMC3960516) the line comes from.
+       - "Do I still need to drink water?" ends "... in the last two hours before bed." without "for a more settled night":
+         live fix 3 (tests/product_copy_test.php) keeps "settled" off every UroBalance line, the night being what it implies.
+       - The approved line under the stat row is the last item of the stat row, as PressBalance's and CardioFlow's are
+         (pd_key_html() has no other place for it).
+       - The prostate section carries no big number and no "More proof", as approved ("No big number here": every human
+         pumpkin seed trial ran in men with a diagnosed prostate condition or in overactive bladder). */
     'UPW-UROBALANCE-60' => [
-        'band' => 'Four jobs, two capsules: comfort, flow, kidney support and prostate wellness',
-        'pd_head' => 'Urinary comfort and healthy flow, supported from two directions',
+        'band' => 'Four jobs, two capsules: comfort, flow, kidney support and prostate wellness',   /* the page adds ".†" */
+        'seo' => 'High-PAC Cranberry for Urinary & Kidney Health',
+        'seo_desc' => '250 mg high-PAC cranberry with cat\'s whiskers, horsetail, dandelion and pumpkin seed. 11 botanicals for urinary tract health, healthy flow and kidneys.',
+        'eyebrow' => 'Urinary comfort · Healthy flow · Kidney support',
+        'pd_head' => 'Comfortable days, healthy flow and kidney support, for women and men.',
         'pd_points' => [
-            'Supports urinary tract health and bladder comfort, with 250 mg of high-PAC cranberry',
-            'Supports normal urinary flow and kidney wellness, with 150 mg of cat\'s whiskers and four more flow botanicals',
-            'Supports prostate wellness, with 100 mg of pumpkin seed, a traditional men\'s botanical',
+            'A comfortable, healthy urinary tract, with 250 mg of high-PAC cranberry and 75 mg of corn silk',
+            'Healthy flow and fluid balance, plus kidney support, with 150 mg of cat\'s whiskers, 75 mg of dandelion leaf, horsetail and nettle leaf',
+            'Prostate wellness for men, with 100 mg of pumpkin seed, a traditional men\'s botanical',
+            'Benefits beyond the bladder, from cranberry polyphenols studied in healthy adults for memory and blood vessel function',
+            'Antioxidant defense, with 35 mg of Japanese knotweed root, a natural source of resveratrol, plus Japanese grape and pine seed',
+        ],
+        'chips' => ['11 botanicals in 2 capsules', '250 mg high-PAC cranberry', '4 flow botanicals with EU herbal monographs', 'Non-GMO, ISO 22000:2018 certified'],
+        'key' => [
+            'eyebrow' => 'The key ingredients',   /* no branded form is confirmed on the label */
+            'h' => 'Eleven botanicals. Four with proof you can read.',
+            'p' => 'Many urinary formulas are cranberry and little else. UroBalance pairs 250 mg of high-PAC cranberry with five botanicals that keep water moving, pumpkin seed for men and three antioxidant botanicals.†',
+            'cards' => [
+                ['t' => 'High-PAC cranberry, 250 mg', 'lines' => [
+                    'Cranberry concentrated for its proanthocyanidins, or PACs, the compounds cranberry research centers on.',
+                    'Cranberry\'s PACs carry an A-type link. The PACs of grape, apple, green tea and dark chocolate are B-type.',
+                    'Cranberry reaches you fast. In healthy men, 13 cranberry compounds rose in the blood within 2 hours, and 13 in the urine on day one. (PMID 35322843)†',
+                    'In a 12-week placebo-controlled trial of 60 healthy adults aged 50 to 80, daily cranberry powder lifted visual memory scores. (PMID 35662954)†',
+                ]],
+                ['t' => 'Cat\'s whiskers (java tea), 150 mg', 'lines' => [
+                    'Orthosiphon, the leaf brewed as java tea across Southeast Asia.',
+                    'At 150 mg, the largest botanical in the formula after cranberry.',
+                    'It has its own European Union herbal monograph, revised in 2021, for its traditional use in increasing the amount of urine.†',
+                ]],
+                ['t' => 'Horsetail, 35 mg', 'lines' => [
+                    'Equisetum, an ancient plant rich in minerals, mainly silicon and potassium salts. (PMID 24723963)',
+                    'It has its own European Union herbal monograph for its traditional use in increasing the amount of urine.',
+                    'In a double-blind trial of 36 healthy men, horsetail extract shifted 24-hour fluid balance 322 mL toward urine over 4 days. (PMID 24723963)†',
+                ]],
+                ['t' => 'Japanese knotweed root, 35 mg', 'lines' => [
+                    'The root of Japanese knotweed (Polygonum cuspidatum), a natural source of resveratrol.',
+                    'In a 6-week placebo-controlled trial, healthy adults taking a Japanese knotweed extract made fewer free radicals in their white blood cells. (PMID 20534755)†',
+                    'Professional basketball players taking it for 6 weeks saw two blood markers of inflammation fall. Placebo showed no change. (PMID 23717757)†',
+                ]],
+            ],
+            /* 8: the eight study cards under The science, which are every study the page links */
+            'stats' => ['11 botanicals', '4 EU herbal monographs for urine flow', '8 published human studies', '2 capsules a day',
+                        'A cranberry pill does one job. UroBalance does four: comfort, flow, kidney support and prostate wellness, in the same two capsules.†'],
+        ],
+        'does' => [
+            ['label' => 'A comfortable urinary tract, all day', 'h' => 'Comfort you can forget about, morning to night.†',
+             'p' => 'Comfort is easy to take for granted. UroBalance helps you keep it, every day. That starts with a healthy urinary tract. UroBalance leads with 250 mg of high-PAC cranberry, concentrated for the A-type PACs cranberry is known for. Corn silk, a traditional herb for the urinary tract, sits beside it. It is made for women and men alike.†',
+             'with' => 'high-PAC cranberry 250 mg, corn silk 75 mg.',
+             'big' => [
+                 ['n' => 'Day one.', 't' => 'In a double-blind trial of 45 healthy men, 13 cranberry compounds rose in the blood within 2 hours of cranberry powder. On the first day, 13 rose in the urine. (PMID 35322843)'],
+                 ['n' => '60 compounds.', 't' => 'In a double-blind study of 10 healthy men, 60 cranberry compounds were found in the blood and urine after cranberry drinks. The more cranberry, the higher the blood levels (r² = 0.74). (PMID 28287476)'],
+             ],
+             'more' => [
+                 'Cranberry\'s PACs carry the A-type link. That is why UroBalance uses an extract concentrated for PACs.',
+                 'After a month of daily cranberry, 13 cranberry compounds were higher in the urine than on control. (PMID 35322843)',
+                 'Water through the day does the rest. Four of the botanicals beside cranberry hold European Union herbal monographs for increasing the amount of urine.',
+             ]],
+            ['label' => 'Healthy flow and kidney support', 'h' => 'Kidneys that keep water moving.†',
+             'p' => 'Your kidneys filter your blood all day and send what you do not need out as urine. Keeping that water moving is one of the oldest urinary habits there is. UroBalance carries five botanicals for it. Cat\'s whiskers, the java tea of Southeast Asia, leads at 150 mg. Dandelion leaf, corn silk, horsetail and nettle leaf join it. Four of the five hold European Union herbal monographs for increasing the amount of urine.†',
+             'with' => 'cat\'s whiskers 150 mg, dandelion leaf 75 mg, corn silk 75 mg, horsetail 35 mg, nettle leaf 35 mg.',
+             'big' => [
+                 ['n' => '322 mL in 24 hours.', 't' => 'Over 4 days in a double-blind trial of 36 healthy men, horsetail extract shifted 24-hour fluid balance 322 mL toward urine. On placebo it moved 130 mL the other way. Sodium and potassium output held steady. (PMID 24723963)'],
+                 ['n' => 'Within 5 hours.', 't' => 'Dandelion leaf extract raised how often people urinated in the 5 hours after the first dose. After the second, they passed more urine for what they drank. (PMID 19678785)'],
+             ],
+             'more' => [
+                 'Kidney, liver and blood tests stayed in the normal range throughout the horsetail trial. (PMID 24723963)',
+                 'Four European Union herbal monographs for increasing the amount of urine: cat\'s whiskers, dandelion leaf, horsetail and nettle leaf.',
+                 'Horsetail\'s minerals are mainly silicon and potassium salts. (PMID 24723963)',
+             ]],
+            /* no big number and no More proof, as approved: no human pumpkin seed trial in healthy men can be page proof */
+            ['label' => 'For men: prostate wellness', 'h' => 'Prostate wellness, built in for men.†',
+             'p' => 'Pumpkin seed has been a men\'s botanical for generations. UroBalance carries 100 mg of pumpkin-seed extract for prostate wellness. It sits inside the same two capsules that cover comfort, flow and kidney support, so men get all four jobs from one bottle.†',
+             'with' => 'pumpkin seed 100 mg.'],
+            ['label' => 'Cranberry, beyond the bladder', 'h' => 'The berry that works far past the bladder.†',
+             'p' => 'Cranberry is a polyphenol-rich berry, and its compounds travel well past the urinary tract. In healthy people they have been studied for memory, for how well blood vessels relax and for how well muscles use oxygen. UroBalance gives you 250 mg of high-PAC cranberry in every serving.†',
+             'with' => 'high-PAC cranberry 250 mg.',
+             'big' => [
+                 ['n' => '18.59 to 23.41.', 't' => 'In a 12-week placebo-controlled trial, 60 healthy adults aged 50 to 80 took freeze-dried cranberry powder daily. Their visual memory recall scores rose from 18.59 to 23.41. On placebo they went from 20.53 to 22.25. (PMID 35662954)'],
+                 ['n' => '+1.1%.', 't' => 'In a double-blind trial of 45 healthy men, daily cranberry powder raised flow-mediated dilation by 1.1% over control. That is a measure of how well blood vessels relax. The rise showed at 2 hours and held at 1 month. (PMID 35322843)'],
+             ],
+             'more' => [
+                 'In the memory trial, blood flow rose in the entorhinal cortex, a brain area central to memory, in the cranberry group. (PMID 35662954)',
+                 'Healthy active adults took a polyphenol-rich cranberry extract for 4 weeks. Their muscle oxidative capacity, a measure of how well muscles use oxygen, rose from 2.8 to 3.9. (PMID 38626462)',
+             ]],
+            ['label' => 'Antioxidant defense, every day', 'h' => 'Antioxidant support for the whole of you.†',
+             'p' => 'Every day your cells handle oxidative stress from exercise, sun and simply living. Three of UroBalance\'s botanicals are there for the rest of your body. Japanese knotweed root, a natural source of resveratrol, joins Japanese grape and pine seed, and cranberry adds its own polyphenols.†',
+             'with' => 'Japanese grape 50 mg, pine seed 40 mg, Japanese knotweed root 35 mg, high-PAC cranberry 250 mg.',
+             'big' => [
+                 ['n' => '6 weeks.', 't' => 'Healthy adults took a Japanese knotweed extract with 40 mg of resveratrol a day. Their white blood cells made fewer free radicals, against their own start and against placebo. Three blood markers of inflammation fell too. (PMID 20534755)'],
+             ],
+             'more' => [
+                 'Professional basketball players taking a Japanese knotweed extract with 40 mg of resveratrol a day for 6 weeks saw TNF-alpha and IL-6 fall. Placebo showed no change. (PMID 23717757)',
+                 'Cranberry raised blood vessel function in healthy men within a month. (PMID 35322843)',
+             ]],
+        ],
+        'timeline' => [
+            ['when' => 'Day 1', 'h' => 'Make it part of a meal.', 'p' => 'Two capsules with breakfast or lunch, and water through the day. In studies, cranberry compounds rose in the blood within 2 hours and in the urine on day one (PMID 35322843). Dandelion leaf raised how often people urinated within 5 hours (PMID 19678785).†'],
+            ['when' => 'Days 2 to 4', 'h' => 'Water on the move.†', 'p' => 'Healthy men taking horsetail extract shifted their 24-hour fluid balance 322 mL toward urine over 4 days (PMID 24723963).†'],
+            ['when' => 'Weeks 4 to 6', 'h' => 'Support beyond the bladder.†', 'p' => 'Cranberry raised blood vessel function within a month (PMID 35322843) and muscle oxygen use in 4 weeks (PMID 38626462). Japanese knotweed extract cut free radical output by week 6 (PMID 20534755).†'],
+            ['when' => 'Week 12', 'h' => 'Memory.†', 'p' => 'Healthy adults aged 50 to 80 took cranberry powder every day. By week 12, their visual memory recall had improved more than on placebo (PMID 35662954).†'],
+            ['when' => 'Month 3 and on', 'h' => 'Make it daily.†', 'p' => 'Comfort and flow are daily work, so keep the two capsules going. Three bottles cover your first 90 days.'],
+        ],
+        /* the approved questions in the approved order, "How fast will I feel it?" second (it replaced the guide's "How long
+           before I notice?"; there is no 'feel', so no "When will I feel something?" comes before them). "Can I take it
+           with my medication?" and "What if it is not for me?" stay the page's own (built in, unchanged). The Urinary
+           comfort guide asks some of these in the same words, so the page drops its copies (pd_faq_order()). */
+        'faq' => [
+            ['Is it for men or women?', 'Both. Cranberry, corn silk and the five flow botanicals support the urinary tract and kidneys in everyone. Pumpkin seed adds prostate wellness for men.†'],
+            ['How fast will I feel it?', 'Flow comes first. In studies, dandelion leaf raised how often people went within 5 hours (PMID 19678785), and horsetail shifted fluid balance within 4 days (PMID 24723963). Cranberry\'s whole-body support builds over weeks: blood vessels within a month, memory by week 12 (PMID 35322843, 35662954). Give it 90 days.†'],
+            ['Will it make me go more often?', 'It can, earlier in the day. Four of its botanicals are traditionally used to increase the amount of urine. Take your two capsules with breakfast or lunch, so that happens while you are up. Keep drinking water through the day.†'],
+            ['Do I still need to drink water?', 'Yes. Water is what the flow botanicals move. Drink through the day, and ease off in the last two hours before bed.'],
+            ['How is it different from a cranberry pill?', 'A cranberry pill does one job. UroBalance pairs 250 mg of high-PAC cranberry with five botanicals for healthy flow and kidney support, pumpkin seed for men and three antioxidant botanicals. Eleven botanicals in all, in two capsules.†'],
+            ['What does high-PAC mean?', 'PACs, or proanthocyanidins, are the compounds cranberry research centers on. Cranberry\'s PACs carry an A-type link that grape and apple PACs lack. A high-PAC extract is cranberry concentrated for them.†'],
+            ['What is cat\'s whiskers?', 'Orthosiphon, a leaf brewed as java tea across Southeast Asia. It is the largest botanical in UroBalance after cranberry, at 150 mg. A European Union herbal monograph recognizes its traditional use in increasing the amount of urine.†'],
+            ['Can I take it if I have been told to limit fluids?', 'Ask your doctor first. Several of the botanicals increase the amount of urine, so check before you start.'],
+            ['Will it help me lose weight?', 'UroBalance is built for your urinary tract, healthy flow and kidney support. If weight is your goal, ask us which bottle fits.'],
+            ['Can I take it every day?', 'Yes. Two capsules a day with a meal, every day. The studies behind it ran from a single day to 12 weeks.†'],
         ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal, and water through the day.'],
                      'month' => ['Urinary comfort support, every day', 'Cranberry, cat\'s whiskers, pumpkin seed and eight more botanicals, in the same two capsules each day.']],
@@ -667,14 +793,25 @@ return [
                 ['Cat\'s whiskers, for the flow', 'The leaf brewed as java tea across Southeast Asia. A European Union herbal monograph recognizes its traditional use in increasing the amount of urine.'],
                 ['Four more botanicals for the flow', 'Dandelion leaf, corn silk, horsetail and nettle leaf. Dandelion leaf, horsetail and nettle leaf carry their own European Union herbal monographs for increasing the amount of urine.'],
                 ['Pumpkin seed, for men', 'A traditional men\'s botanical. Here it supports prostate wellness.'],
+                ['Three antioxidant botanicals', 'Japanese knotweed root, a natural source of resveratrol, with Japanese grape and pine seed.'],
             ],
         ],
         'compare' => [
-            ['Cranberry', 'High-PAC extract, concentrated for proanthocyanidins', 'Usually no mention of PACs'],
-            ['Urinary flow botanicals', 'Five: cat\'s whiskers, dandelion leaf, corn silk, horsetail and nettle leaf', 'Usually none'],
+            ['Cranberry', 'High-PAC extract, concentrated for A-type PACs', 'Often plain fruit or juice powder'],
+            ['Botanicals that keep water moving', 'Five: cat\'s whiskers, dandelion leaf, corn silk, horsetail and nettle leaf', 'Rarely more than one'],
+            ['EU herbal monographs for urine flow', 'Four of its botanicals have one', 'Rarely named'],
             ['Men\'s support', 'Pumpkin seed, for prostate wellness', 'Rarely included'],
+            ['Antioxidant botanicals', 'Japanese knotweed, Japanese grape and pine seed', 'Rarely included'],
+            ['Made for', 'Women and men', 'Often one or the other'],
         ],
-        'science' => ['horsetail', 'dandelion'],
+        /* eight studies under four of the five outcomes: the two cards the page carried (horsetail, dandelion) and the six
+           the approved page adds. The prostate section has none, as approved. */
+        'science' => [
+            'A comfortable urinary tract, all day' => ['cranberry-28287476', 'cranberry-35322843'],
+            'Healthy flow and kidney support' => ['horsetail', 'dandelion'],
+            'Cranberry, beyond the bladder' => ['cranberry-35662954', 'cranberry-38626462'],
+            'Antioxidant defense, every day' => ['knotweed-20534755', 'knotweed-23717757'],
+        ],
     ],
     'UPW-MAXDETOX-60' => [
         'band' => 'Seven nights of cleansing, fiber and comfort, then a break',

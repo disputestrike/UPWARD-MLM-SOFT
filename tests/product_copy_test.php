@@ -161,7 +161,9 @@ $pdp = (string)file_get_contents(__DIR__.'/../m/product.php');
 pc('OnFire\'s page title in search and the browser tab leads with weight loss; CellifeIQ and PressBalance have their approved titles; a bottle without one keeps its label line',
     product_outcome('UPW-ONFIRE-60')['seo'] === 'Weight Loss Support, Fewer Cravings & Steady Energy' && (string)(supplement_facts('UPW-ONFIRE-60')['line'] ?? '') === 'Metabolic & Energy Support'
     && str_contains($pdp, 'product_outcome($__seoSku)[\'seo\']') && product_outcome('UPW-CELLIFEIQ-60')['seo'] === 'Glutathione + NAD+ for Skin, Energy & Renewal'
-    && product_outcome('UPW-PRESSBALANCE-60')['seo'] === 'Healthy Blood Pressure, Calm & Circulation' && product_outcome('UPW-PRIMEMAX-60')['seo'] === '');
+    && product_outcome('UPW-PRESSBALANCE-60')['seo'] === 'Healthy Blood Pressure, Calm & Circulation' && product_outcome('UPW-PRIMEMAX-60')['seo'] === ''
+    /* and UroBalance's, "UroBalance: High-PAC Cranberry for Urinary & Kidney Health" (2026-12-08) */
+    && product_outcome('UPW-UROBALANCE-60')['seo'] === 'High-PAC Cranberry for Urinary & Kidney Health');
 /* an approved title is the whole title (each approved page: the title "plus ' · Upward'"). The capsule count joins only the
    label's own short line: PressBalance's approved line is 42 characters and read "..., Calm & Circulation, 60 Capsules"
    (re-verify, 2026-12-09). The page and the catalog feed agree. */
@@ -340,7 +342,7 @@ $outcomeSnapshot = [
     'UPW-PRESSBALANCE-60' => 'Blood pressure support, in the healthy range',
     'UPW-GLUCOSEMAX-60' => 'Steady blood sugar, steadier afternoons',
     'UPW-CELLIFEIQ-60' => 'Antioxidant, immune & cellular support',
-    'UPW-UROBALANCE-60' => 'Urinary & prostate comfort',
+    'UPW-UROBALANCE-60' => 'Urinary comfort & prostate wellness',   /* the approved outcome page's tile (2026-12-08) */
     'UPW-PRIMEMAX-60' => 'Drive, stamina & daily energy',
     'UPW-MAXDETOX-60' => 'A seven-day cleanse for a sluggish gut',
     'UPW-ONFIRE-60' => 'Supports weight loss, metabolism & energy as part of a diet and exercise program',

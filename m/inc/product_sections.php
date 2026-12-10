@@ -71,8 +71,10 @@ function pd_key_html($key): string {
         if ($t !== '' || $lines) $cards[] = [$t, $lines];
     }
     $head = pd_str($key['h'] ?? ''); $lead = pd_str($key['p'] ?? ''); $stats = pd_strings($key['stats'] ?? []);
-    /* 'note': one line under the cards, a plain paragraph between the cards and the stats (PrimeMax's approved page) */
-    $note = pd_str($key['note'] ?? '');
+    /* 'note': one line under the cards, a plain paragraph between the cards and the stats (PrimeMax's approved page);
+       'stats_note': one line under the stat row (PressBalance, CardioFlow, UroBalance and MaxDetox: "One line under the
+       stat row", final pass item 10; it had been drawn as the row's last stat) */
+    $note = pd_str($key['note'] ?? ''); $statsNote = pd_str($key['stats_note'] ?? '');
     if (!$cards && $head === '' && !$stats) return '';
     $eyebrow = pd_str($key['eyebrow'] ?? ''); if ($eyebrow === '') $eyebrow = 'The key ingredients';
     $h = '<section class="pd-key" aria-labelledby="key-h"><div class="wrap">'
@@ -89,6 +91,7 @@ function pd_key_html($key): string {
     }
     if ($note !== '') $h .= '<p class="pd-key-note">'.pd_rich($note).'</p>';
     if ($stats) { $h .= '<ul class="pd-key-stats">'; foreach ($stats as $s) $h .= '<li>'.pd_stat_html($s).'</li>'; $h .= '</ul>'; }
+    if ($statsNote !== '') $h .= '<p class="pd-key-note pd-key-foot">'.pd_rich($statsNote).'</p>';
     return $h.'</div></section>';
 }
 

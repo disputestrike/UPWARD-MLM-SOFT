@@ -1583,6 +1583,7 @@ footer .fg-tog{all:unset;display:inline;font:inherit;color:inherit;letter-spacin
 .pd-key-stats{list-style:none;margin:20px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .pd-key-stats li{padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:.9rem;line-height:1.35;color:var(--ink)}
 .pd-key-stats b{font-weight:500;font-size:1.2rem;letter-spacing:-.01em}
+.pd-key-foot{margin-top:18px;font-size:1rem;color:var(--ink)}   /* one line under the stat row (key 'stats_note') */
 @media(min-width:720px){
   .pd-key-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
   .pd-key-card{padding:22px}

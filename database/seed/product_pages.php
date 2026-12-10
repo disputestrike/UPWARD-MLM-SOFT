@@ -35,7 +35,8 @@ declare(strict_types=1);
  *            first), 'h' => headline, 'p' => lead, 'cards' => [['t' => title, 'lines' => [string, ...]], ...] (two to
  *            four, a grid of one column on a phone and two from a tablet up, three for three cards on a computer),
  *            'stats' => [string, ...] (a row of short items; a leading figure such as "29" is bold, and a stat that
- *            opens with words marks its own bold lead-in with **)]
+ *            opens with words marks its own bold lead-in with **), 'note' => one line under the cards, above the stats,
+ *            'stats_note' => one line under the stat row (each only where the approved copy has it)]
  *   who      Who it is for, after the key band: ['h' => heading (default "Who it is for"), 'personas' => [[title,
  *            text], ...], 'fit_h' => heading of the list (default "Best for you if"; '' prints the list without one),
  *            'fit' => [string, ...]]. Any part may be empty.
@@ -392,7 +393,7 @@ return [
        supple arteries and stamina lead. No branded form is confirmed on the label, so the band is "The key ingredients",
        and the NSK-SD® and Kyolic® credential lines that wait on the owner are not here; nor is the bergamot cholesterol
        number (owner question 6). The story block and the thirty-day steps stay: the approved page replaces neither. The
-       approved line under the stat row is the last item of the stat row (the band has no other slot for it). */
+       approved line under the stat row is the key band's 'stats_note', drawn under the row (final pass item 10). */
     'UPW-CARDIOFLOW-60' => [
         'band' => 'One formula, four jobs, for a heart that never takes a day off',   /* the page adds the dagger */
         'seo' => 'Nattokinase, Garlic & CoQ10 for Circulation',
@@ -441,8 +442,8 @@ return [
             ],
             /* 11: the approved page's own count, its eleven study cards under The science (three more studies are linked
                line by line in the copy: tests/product_pages_test.php lists CardioFlow with CellifeIQ as a card count) */
-            'stats' => ['2,000 FU nattokinase', '2 forms of garlic', '100 mg CoQ10', '300 mg bergamot fraction', '5 ingredients', '4 jobs', '11 published human studies',
-                        'Five ingredients, each with its own job and its own human research, in two capsules with a meal.†'],
+            'stats' => ['2,000 FU nattokinase', '2 forms of garlic', '100 mg CoQ10', '300 mg bergamot fraction', '5 ingredients', '4 jobs', '11 published human studies'],
+            'stats_note' => 'Five ingredients, each with its own job and its own human research, in two capsules with a meal.†',   /* "One line under the stat row" */
         ],
         'does' => [
             ['label' => 'Circulation, out to your fingers', 'h' => 'Warm hands and blood that keeps moving.†',
@@ -575,8 +576,7 @@ return [
        - "Can I take it with my medication?" is the approved answer, then the label caution word for word (it replaces the
          page's generic answer to the same question).
        - the approved line under the stat row ("Four plants for your vessels. L-theanine for your stress response. Both
-         sides, in two capsules a day.") is the last item of the stat row: the key band has no other place for it
-         (pd_key_html()), as CardioFlow's own line under its stat row is placed. */
+         sides, in two capsules a day.") is the key band's 'stats_note', drawn under the row (final pass item 10). */
     'UPW-PRESSBALANCE-60' => [
         'band' => 'Built for your vessels and your stress response',
         'seo' => 'Healthy Blood Pressure, Calm & Circulation',
@@ -622,8 +622,8 @@ return [
             ],
             /* 11: the study cards under The science, as the approved page counts them ("Eleven cards on the page"); three
                more studies are linked line by line in the copy (26051429, 30764582, 16930802) */
-            'stats' => ['6 ingredients', '6 amounts on the label', '2 sides of healthy pressure', '11 human studies',
-                        'Four plants for your vessels. L-theanine for your stress response. Both sides, in two capsules a day.†'],
+            'stats' => ['6 ingredients', '6 amounts on the label', '2 sides of healthy pressure', '11 human studies'],
+            'stats_note' => 'Four plants for your vessels. L-theanine for your stress response. Both sides, in two capsules a day.†',   /* "One line under the stat row" */
         ],
         'does' => [
             ['label' => 'Healthy blood pressure', 'h' => 'Numbers that stay in the healthy range, all day long.†',
@@ -1108,8 +1108,7 @@ return [
          marker, and the PubMed record carries the free full text (PMC3960516) the line comes from.
        - "Do I still need to drink water?" ends "... in the last two hours before bed." without "for a more settled night":
          live fix 3 (tests/product_copy_test.php) keeps "settled" off every UroBalance line, the night being what it implies.
-       - The approved line under the stat row is the last item of the stat row, as PressBalance's and CardioFlow's are
-         (pd_key_html() has no other place for it).
+       - The approved line under the stat row is the key band's 'stats_note', drawn under the row (final pass item 10).
        - The prostate section carries no big number and no "More proof", as approved ("No big number here": every human
          pumpkin seed trial ran in men with a diagnosed prostate condition or in overactive bladder). */
     'UPW-UROBALANCE-60' => [
@@ -1154,8 +1153,8 @@ return [
                 ]],
             ],
             /* 8: the eight study cards under The science, which are every study the page links */
-            'stats' => ['11 botanicals', '4 EU herbal monographs for urine flow', '8 published human studies', '2 capsules a day',
-                        'A cranberry pill does one job. UroBalance does four: comfort, flow, kidney support and prostate wellness, in the same two capsules.†'],
+            'stats' => ['11 botanicals', '4 EU herbal monographs for urine flow', '8 published human studies', '2 capsules a day'],
+            'stats_note' => 'A cranberry pill does one job. UroBalance does four: comfort, flow, kidney support and prostate wellness, in the same two capsules.†',   /* "One line under the stat row" */
         ],
         'does' => [
             ['label' => 'A comfortable urinary tract, all day', 'h' => 'Comfort you can forget about, morning to night.†',
@@ -1269,11 +1268,10 @@ return [
        takes the place of the thirty-day steps; 'expect' stays empty. The story block stays: the approved page keeps it
        ("kept, trimmed") and gives no trimmed text. Where this differs from the approved copy:
          - the line under the chips ("For adults 18 and over. Not for pregnant or nursing women. Read the label cautions
-           before your first night") is not here: the buy box has no place for a bottle's own line there (m/product.php).
-           The label caution prints word for word in the medication answer and the Supplement Facts fold, and the
-           "Full Supplement Facts and every ingredient" link sits under the chips;
+           before your first night") is 'chips_note', which the page draws under the chips with its › and links to the
+           label fold (m/product.php);
          - the approved line under the stat row ("The herbs bring the timing. The fiber brings the ease. Fennel and ginger
-           bring the comfort.") is the last item of the stat row: the key band has no other place for it (pd_key_html());
+           bring the comfort.") is the key band's 'stats_note', drawn under the row (final pass item 10);
          - five study cards, not seven: the approved doc keeps a senna study off the cards when its amount (Lewis 1997,
            PMID 9301506) or its measurement lengths (Ewe 1993, PMID 8234436) cannot be filled from the paper. Neither is in
            its abstract and neither paper has open text, so both stay where the copy links them ("More proof", the big
@@ -1325,8 +1323,8 @@ return [
             ],
             /* 7: the distinct studies the page links (8234436, 9301506, 40394972, 10966900, 29398337, 7825540, 18403946);
                five of them are study cards under The science */
-            'stats' => ['7 nights', '4 cleansing herbs', '5 fiber sources', '**380 mg** of fennel, the largest ingredient', '16 ingredients', '7 published human studies on the page',
-                        'The herbs bring the timing. The fiber brings the ease. Fennel and ginger bring the comfort.†'],
+            'stats' => ['7 nights', '4 cleansing herbs', '5 fiber sources', '**380 mg** of fennel, the largest ingredient', '16 ingredients', '7 published human studies on the page'],
+            'stats_note' => 'The herbs bring the timing. The fiber brings the ease. Fennel and ginger bring the comfort.†',   /* "One line under the stat row" */
         ],
         'does' => [
             ['label' => 'Regular mornings', 'h' => 'Regular, easy mornings. The work happens while you sleep.†',

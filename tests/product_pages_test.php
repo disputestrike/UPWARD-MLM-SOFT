@@ -160,6 +160,13 @@ $keyNote = pd_key_html(['h' => 'H', 'cards' => [['t' => 'T', 'lines' => ['L']]],
 pp('the key band\'s note prints as one paragraph between the cards and the stats, with its study links; none without one',
     str_contains($keyNote, '</article></div><p class="pd-key-note">Pine bark extract, <span class="pd-nw">80 mg</span>. (see <a class="pd-cite"') && str_contains($keyNote, '<sup>&dagger;</sup></p><ul class="pd-key-stats">')
     && substr_count($keyNote, '<article class="pd-key-card">') === 1 && !str_contains($key, 'pd-key-note') && !str_contains(pd_key_html(['h' => 'H', 'note' => ['x']]), 'pd-key-note'), $keyNote);
+/* one line under the stat row (PressBalance, CardioFlow, UroBalance, MaxDetox: "One line under the stat row", final pass
+   item 10): a paragraph after the stats, never a stat of its own, with its dagger; none without one */
+$keyFoot = pd_key_html(['h' => 'H', 'cards' => [['t' => 'T', 'lines' => ['L']]], 'note' => 'Under the cards.', 'stats' => ['6 ingredients', '11 human studies'], 'stats_note' => 'Both sides, in two capsules a day.†']);
+pp('the key band\'s line under the stat row prints as one paragraph after the stats, with its dagger, and the note stays above them',
+    str_contains($keyFoot, '<li><b>11</b> human studies</li></ul><p class="pd-key-note pd-key-foot">Both sides, in two capsules a day.<sup>&dagger;</sup></p></div></section>')
+    && substr_count($keyFoot, '<li>') === 3 && strpos($keyFoot, '<p class="pd-key-note">Under the cards.</p>') < strpos($keyFoot, '<ul class="pd-key-stats">')
+    && !str_contains($key, 'pd-key-foot') && !str_contains(pd_key_html(['h' => 'H', 'stats' => ['1 a'], 'stats_note' => ['x']]), 'pd-key-foot'), $keyFoot);
 
 /* who it is for */
 $who = pd_who_html(['personas' => [['The busy professional.', 'Steady energy through a long workday.†']], 'fit' => ['You eat on the run.', 'You train hard.']]);
@@ -306,6 +313,10 @@ foreach ($converted as $sku) {
         && (isset($keyCards[$sku]) ? count($cards) === $keyCards[$sku] : count($cards) >= 2 && count($cards) <= 4)
         && !array_filter($cards, static fn($c) => !is_array($c) || trim((string)($c['t'] ?? '')) === '' || !pd_strings($c['lines'] ?? [])) && count(pd_strings($key['stats'] ?? [])) >= 2
         && (!isset($key['note']) || pd_str($key['note']) !== ''));
+    /* a stat is a short item; a sentence (one that ends with a full stop or a dagger) is the line under the row,
+       'stats_note' (final pass item 10: four approved lines had been drawn as the row's last stat) */
+    $statSentences = array_values(array_filter(pd_strings($key['stats'] ?? []), static fn($s) => (bool)preg_match('/[.†]$/u', $s)));
+    pp("{$name}: every stat is a short item, and a line under the row is its own paragraph ('stats_note')", !$statSentences && (!isset($key['stats_note']) || pd_str($key['stats_note']) !== ''), implode(' | ', $statSentences));
     $does = (array)($b['does'] ?? []);
     /* one section a bottle's approved copy prints with no big number, by its label: urobalance.md, 2026-12-08, "For men:
        prostate wellness", "No big number here" (every human pumpkin seed trial ran in men with a diagnosed condition) */
@@ -406,6 +417,7 @@ foreach ($converted as $sku) {
     $amountLines = array_merge($fields['pd_points'], $fields['chips'], array_map(static fn($c) => (string)($c['t'] ?? ''), $cards));
     foreach ($cards as $c) foreach (pd_strings($c['lines'] ?? []) as $l) foreach (pp_uncited($l, $name) as $sentence) $amountLines[] = $sentence;
     foreach (pp_uncited(pd_str($key['note'] ?? ''), $name) as $sentence) $amountLines[] = $sentence;   /* the line under the cards */
+    foreach (pp_uncited(pd_str($key['stats_note'] ?? ''), $name) as $sentence) $amountLines[] = $sentence;   /* and the line under the stats */
     $amounts = (string)preg_replace($foodAmount, '', str_replace("\u{00A0}", ' ', implode("\n", $amountLines)));   /* a no-break space between an amount and its unit reads as a space */
     preg_match_all($amountRe, $amounts, $m);
     $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($label, strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;

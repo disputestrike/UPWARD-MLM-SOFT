@@ -218,7 +218,7 @@ lc('the home and shop cards drop the per-day price, the days of supply and the S
 $quizEngine = (string)file_get_contents($root.'/m/inc/quiz_engine.php'); $quizPage = (string)file_get_contents($root.'/m/quiz.php');
 lc('the quiz lists a blend label\'s ingredients in their named blends, and a blend call-out with its own total',
     product_doses('UPW-CELLIFEIQ-60', 3) === [['Glutathione (Opitac® + Emothion®)', 'in the 465 mg Tri-Glutathione Antioxidant Blend'], ['NMN', 'in the 455 mg NAD+ StemGen Blend'], ['AFA blue-green algae', 'in the 455 mg NAD+ StemGen Blend']]
-    && product_doses('UPW-THRIVE-60', 3) === [['Vitamin B12 (methylcobalamin)', '67 mcg'], ['Vitamin D3', '6.7 mcg'], ['42-fruit & vegetable blend', '210 mg']]
+    && product_doses('UPW-THRIVE-60', 3) === [['Vitamin B12 (methylcobalamin)', '67 mcg'], ['Vitamin C', '333 mg'], ['42-fruit & vegetable blend', '210 mg']]
     && product_doses('UPW-CARDIOFLOW-60', 1) === [['Nattokinase', '2,000 FU']] && product_doses('UPW-NOT-A-LABEL', 3) === []);
 $doseFaults = [];
 foreach (array_keys(facts_all()) as $sku) foreach (product_doses($sku, 6) as [$doseName, $doseText]) {

@@ -20,7 +20,9 @@ $banned = '/\b(reduc(?!ed glutathione|ose)|lower|improv|increas|decreas|boost|tr
 $disease = '/\b(treat|cure|prevent|heal(s|ed|ing)?\b|hypertens|diabet|disease|cancer|patients?|proven)/i';
 foreach ($studies as $key => $s) {
     foreach (['pmid', 'journal', 'year', 'design', 'participants', 'dose', 'duration', 'measured'] as $field) if (trim((string)($s[$field] ?? '')) === '') $missing[] = $key.'.'.$field;
-    if (!ingredient_entry((string)($s['ingredient'] ?? $key))) $unknown[] = $key;
+    /* a multivitamin or whole-formula trial is a 'formula' study (SPEC, 2026-12-08): labelled as the multivitamin it
+       studied ('name'), never filed under one ingredient */
+    if (($s['ingredient'] ?? '') === 'formula' ? trim((string)($s['name'] ?? '')) === '' : !ingredient_entry((string)($s['ingredient'] ?? $key))) $unknown[] = $key;
     foreach (['design', 'participants', 'dose', 'duration', 'measured'] as $field) if (preg_match($banned, (string)($s[$field] ?? ''))) $worded[] = $key.'.'.$field;
     if (preg_match($disease, (string)($s['found'] ?? ''))) $claims[] = $key;
 }
@@ -61,6 +63,10 @@ $check('the science page cites no patient study by id', !$onStd, implode(', ', $
 /* a record kept for context (an animal study, a study of no ingredient, a safety study: linked from a page's copy for one
    fact) is never a card on the science page, which shows human research of the ingredients */
 $check('the science page skips every record kept for context', str_contains($stdSrc, "if (!empty(\$s['context'])) continue;") && array_filter($studies, static fn($s) => !empty($s['context'])) !== []);
+/* a 'formula' study (a multivitamin trial) is filed on the Science page with the bottle whose page names it, so a
+   product page's "Every <Name> study, on the Science page" holds (Thrive, 2026-12-10) */
+$check('the science page files a multivitamin trial with the bottle whose page names it', str_contains($stdSrc, "if (\$ing === 'formula') \$in = \$formulaHome[\$sKey] ?? [];")
+    && str_contains($stdSrc, "\$formulaHome[\$fKey] = [\$sku => 100];"));
 
 echo $fail === 0 ? "RESEARCH PASS\n" : "RESEARCH FAIL\n";
 exit($fail === 0 ? 0 : 1);

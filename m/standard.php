@@ -109,6 +109,18 @@ $homeFix = [
     26888417 => 'UPW-ONFIRE-60',   /* spirulina and fatigue: OnFire's energy section (spirulina is in OnFire's blend, a Thrive call-out) */
     27166077 => 'UPW-ONFIRE-60',   /* psyllium and fullness: OnFire's cravings section (psyllium is in OnFire's blend, MaxDetox's lead) */
 ];
+/* a multivitamin or whole-formula trial (a 'formula' study) belongs to no one ingredient: it goes with the bottle whose own
+   page names it, as a study card ('science') or line by line ("(PMID n)"), so that page's "Every <Name> study, on the
+   Science page" holds (Thrive's outcome page, 2026-12-10: its five multivitamin cards were on no group) */
+$formulaHome = [];
+foreach ($order as $sku) {
+    $fPage = product_outcome($sku); $fText = [];
+    array_walk_recursive($fPage, static function ($v) use (&$fText): void { if (is_string($v)) $fText[] = $v; });
+    foreach (ingredient_studies_all() as $fKey => $fs) {
+        if (!is_array($fs) || ($fs['ingredient'] ?? '') !== 'formula' || empty($fs['pmid']) || isset($formulaHome[$fKey])) continue;
+        if (in_array((string)$fKey, $fText, true) || preg_match('/\b'.(int)$fs['pmid'].'\b/', implode("\n", $fText))) $formulaHome[$fKey] = [$sku => 100];
+    }
+}
 
 /* ---- the studies on this page, one card per study ---- */
 $cards = [];
@@ -123,6 +135,7 @@ foreach (ingredient_studies_all() as $sKey => $s) {
     $found = trim((string)($s['found'] ?? ''));
     $in = $bottlesFor($ing, $found.' '.(string)($s['measured'] ?? ''), !empty($s['name']) ? $plainName((string)$s['name']) : '');
     if (isset($homeFix[$pmid], $bottle[$homeFix[$pmid]], $carry[$ing][$homeFix[$pmid]])) $in = [$homeFix[$pmid] => (int)$carry[$ing][$homeFix[$pmid]]] + $in;   /* its home first; the others print as "Also in" */
+    if ($ing === 'formula') $in = $formulaHome[$sKey] ?? [];   /* the bottle whose page names it (above) */
     if (!$in) continue;
     $guide = ingredients_all()[$ing] ?? [];
     $name = $nameFix[$pmid] ?? (!empty($s['name']) ? (string)$s['name'] : $plainName((string)($guide['name'] ?? $ing)));

@@ -374,6 +374,108 @@ Do not exceed recommended dose. This product contains cascara sagrada, rhubarb, 
 *These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
 TXT;
 
+/* PrimeMax (approved 2026-12-08): 064's story with the approved first line as the pitch, the approved benefits and the
+   four How it works tiles under their approved band ("One formula, five jobs, two capsules a day."), then 064's core
+   ingredients and why, the label's directions word for word, and the label caution word for word with the label's own
+   closing line in Warnings (no "Stop use and consult...": the label does not print it). 095 did not change it. */
+$text['UPW-PRIMEMAX-60'] = <<<'TXT'
+Healthy testosterone, drive, strength, energy and calm, from tongkat ali, ashwagandha, gelatinized maca, Korean red ginseng, saffron, zinc and boron.*
+
+Drive depends on more than testosterone. Testosterone sets the tone, the cortisol a hard week leaves behind pulls against it, and desire runs on a path of its own. PrimeMax is formulated to work on all three. Its tongkat ali root extract is standardized to 1% eurycomanone, the marker compound researchers measure. In a randomized trial, 200 mg a day of a standardized tongkat ali extract lowered cortisol and raised testosterone against placebo in moderately stressed adults. Ashwagandha works the same stress side: a standardized root extract lowered morning cortisol against placebo in stressed adults, and in men aged 40 to 70 an ashwagandha extract raised DHEA-S and testosterone against placebo.*
+
+The forms carry the rest. Zinc comes as bisglycinate, zinc bound to glycine, which was absorbed better than zinc gluconate in a head-to-head study. Zinc helps maintain normal testosterone levels. Gelatinized maca is the form used in a 12-week randomized trial on desire, where it supported desire in healthy men while their testosterone stayed level. Korean red ginseng is standardized to 12% ginsenosides, its active compounds, and in a three-week randomized trial in healthy middle-aged adults, Korean red ginseng extract eased self-rated fatigue against placebo. Pine bark extract brings 95% OPC; a French maritime pine bark extract supported nitric oxide-dependent blood flow in healthy young men. Saffron covers mood: in a placebo-controlled trial in healthy adults with low mood, a standardized saffron extract lifted mood scores.*
+
+Nine ingredients, each printed with its own amount. Two capsules a day, with a meal.
+
+## What it supports
+- Supports healthy testosterone levels*
+- Supports drive and desire*
+- Supports strength, stamina and recovery in training*
+- Supports steady daily energy and healthy circulation*
+- Supports calm under pressure, a positive mood and restful sleep*
+
+## How the formula works
+- **Healthy Testosterone:** Tongkat ali, standardized to 1% eurycomanone, with ashwagandha, zinc bisglycinate and boron.*
+- **Drive and Desire:** Gelatinized maca, studied for desire in healthy men, on a path of its own beside testosterone.*
+- **Strength and Energy:** Ashwagandha for strength and stamina in training, Korean red ginseng at 12% ginsenosides for energy, pine bark for circulation.*
+- **Calm and Sleep:** Ashwagandha, tongkat ali and saffron extract for stress, mood and restful sleep.*
+
+## Core ingredients
+- **Gelatinized maca root extract (20:1)**, 300 mg: supports healthy drive and desire.*
+- **Tongkat ali root extract (1% eurycomanone)**, 200 mg: supports male vitality and healthy testosterone levels.*
+- **Ashwagandha extract**, 200 mg: supports a healthy response to stress.*
+- **Korean red ginseng root extract (12% ginsenosides)**, 100 mg: supports energy and stamina.*
+- **Pine bark extract (95% OPC)**, 80 mg: supports healthy circulation and antioxidant defense.*
+- **Saffron extract**, 28 mg: supports a positive mood.*
+- **Zinc (as zinc bisglycinate)**, 15 mg (136% DV): helps maintain normal testosterone levels.*
+- **Black pepper extract (95% piperine)**, 5 mg, and **boron (as boron glycinate)**, 3 mg.
+
+## Why PrimeMax
+- Three sides of drive in one formula: hormones, stress and desire.*
+- Tongkat ali at 200 mg, standardized to 1% eurycomanone. In a randomized trial, a standardized tongkat ali root extract lowered cortisol and raised testosterone against placebo.*
+- Saffron extract at 28 mg for a positive mood, and zinc as bisglycinate, absorbed better than zinc gluconate in a head-to-head study.*
+- Nine ingredients, each printed with its own amount; 30 days in a bottle.
+
+## Suggested use
+Adults take two capsules daily, preferably with a meal, or as directed by a qualified healthcare professional.
+
+## Warnings
+Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, particularly medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs. Keep out of the reach of children. Do not use if the safety seal is damaged or missing. Store in a cool, dry place.
+
+60 capsules, 30 servings. Dietary supplement.
+
+*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
+TXT;
+/* Thrive (approved 2026-12-08): 064's story with the approved first line as the pitch, the approved benefits and the four
+   How it works tiles under their approved band ("One formula. Five jobs. Two tablets a day."), then 064's core
+   ingredients and why, the label's directions word for word, and the label caution word for word with the label's own
+   closing line in Warnings (no "Stop use and consult...": the label does not print it). 095 did not change it. */
+$text['UPW-THRIVE-60'] = <<<'TXT'
+22 essential nutrients in the forms that matter, 42 fruits and vegetables and LactoSpore®, for energy, immune support and the gaps in a busy diet.*
+
+Thrive covers the daily basics, and it starts with the forms. Vitamin E comes as d-alpha tocopheryl succinate, the natural form; in a study that tagged natural and synthetic vitamin E side by side, the body held on to the natural form about twice as well. B12 comes as methylcobalamin, a form found in food and in your body, in place of the synthetic cyanocobalamin many supplements use. Vitamin D comes as D3, the form your skin makes in sunlight, with magnesium, zinc and selenium as amino acid chelates; in a 60-day randomized trial, chelated magnesium was absorbed better than magnesium oxide.*
+
+Then come the pairs. The enzymes that activate vitamin D rely on magnesium, and Thrive carries both. The B vitamins work as a relay in the steps that turn food into energy, so Thrive gives the whole group, from thiamin to biotin. Vitamin C, at 370% of the Daily Value, helps recycle vitamin E, the antioxidant that protects cell membranes.*
+
+And it goes past the basics. Spirulina, 333 mg, is a blue-green microalga rich in protein and phycocyanin, its blue pigment; in a four-week placebo-controlled study in trained men, spirulina raised blood glutathione and extended running time. A 42-fruit-and-vegetable blend runs from blueberry and pomegranate to broccoli and spinach. Bromelain, papain, amylase and lipase come with LactoSpore®, a spore-forming probiotic whose spores held up to heat and simulated stomach acid in lab tests, which suits a pressed tablet. Two tablets a day, with a meal.*
+
+## What it supports
+- Supports steady daily energy and less tiredness*
+- Supports a healthy immune system*
+- Helps fill the nutrient gaps in a busy diet*
+- Supports a calm, focused mind and a sharp memory*
+- Supports healthy digestion and a balanced gut*
+
+## How the formula works
+- **Energy and Focus:** The full B group with B12 as methylcobalamin, vitamin C and chelated magnesium, plus spirulina.*
+- **Immune Support:** Vitamins A, C and D3, with zinc and selenium bound to amino acids, and echinacea root.*
+- **Fills the Gaps:** 22 essential nutrients and a blend of 42 fruits and vegetables, from blueberry to spinach.*
+- **Healthy Digestion:** LactoSpore®, a spore-forming probiotic, with bromelain, papain, amylase and lipase.*
+
+## Core ingredients
+- **Vitamins A, C, D, E and the full B group:** vitamin A 3,000 mcg (67% beta-carotene), vitamin C 333 mg, vitamin D3 6.7 mcg, vitamin E (as d-alpha tocopheryl succinate) 44 mg, B12 (as methylcobalamin) 67 mcg and folate 453 mcg DFE (267 mcg folic acid), with thiamin, riboflavin, niacin, B6, biotin and pantothenic acid.*
+- **Minerals:** calcium 117 mg, magnesium 67 mg, zinc 10 mg and selenium 33 mcg, with magnesium, zinc and selenium as amino acid chelates, plus copper, manganese, chromium (as chromium polynicotinate) and potassium.*
+- **Spirulina**, 333 mg, with **wheat grass**, 133 mg, **safflower**, 67 mg, gotu kola, green tea leaf extract and echinacea.*
+- **42 Fruit & Vegetable Proprietary Blend**, 210 mg: blueberry, cranberry, pomegranate, acai, broccoli, beet, spinach, goji and 34 more.*
+- **Enzyme Complex (from plants)**, 52.7 mg: bromelain, papain, amylase, lipase and LactoSpore® (Bacillus coagulans).*
+
+## Why Thrive
+- Natural-form vitamin E, B12 as methylcobalamin, and magnesium, zinc and selenium as amino acid chelates.
+- Nutrients that work in pairs: vitamin D3 with magnesium, vitamin C with vitamin E, and the full B group.*
+- 22 essential nutrients and 42 fruits and vegetables, with spirulina, plant enzymes and a spore-forming probiotic, in two tablets a day.
+- 30 days in a bottle.
+
+## Suggested use
+2 tablets taken daily, preferably with meals, or as directed by a healthcare professional.
+
+Tablets with a vegetable coating.
+
+## Warnings
+Do not exceed recommended dose. This product should be consumed with at least a full glass of liquid. Consuming this product without enough liquid may cause choking. Do not consume this product if you have difficulty in swallowing. Pregnant or nursing mothers, children under 18, and individuals with a known medical condition should consult a physician before using this or any dietary supplement. This product is manufactured and packaged in a facility which may also process milk, soy, wheat, egg, peanuts, tree nuts, fish and crustacean shellfish. Notice: most people should not experience "niacin skin flush" when using this product; however, a few sensitive individuals may experience some flushing. Do not take on an empty stomach. Keep out of the reach of children. Do not use if the safety seal is damaged or missing. Store in a cool, dry place.
+
+*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
+TXT;
+
 return [
     'text' => $text,
     'was' => [
@@ -394,5 +496,9 @@ return [
         /* 064's own text and the two 064 accepted (063's text and the live text 063 replaced), which are also every digest
            095 accepted, and 095's own text (the live fixes, 2026-12-08) */
         'UPW-MAXDETOX-60' => ['e8b7542070d27fd98b4aa65a55fdd8e7c89698e08942fbd89d55b1681a48cfeb', '4871c2738f02c8cb1624bba054f7c35979a8595138b5368b63d61ba6753171b4', 'd047ca3c6c59937f4b4ca67aa77c67748631d305b00f6323645413c66e18f406', '88a234544d834933bf6c18244618740d6d53e0171ed955800622e6b55b6e00f3'],
+        /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced); 095 did not touch PrimeMax */
+        'UPW-PRIMEMAX-60' => ['c76834e6e1820942dd976b25f1bbe74269885c7e46165c8f7e6fb1da2ce0f050', 'c81374fd381036ad3784024c591fb548465d92e96959b7f4d939ce20e2d3e601', 'f7b551f5ac77224b95229aabbc22d6d3910c26354bd36c1517973ca4f6b7ebc8'],
+        /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced); 095 did not touch Thrive */
+        'UPW-THRIVE-60' => ['844ddcc5de85293bfce056a555ff92c54668e8906b267d7b4a24bbc3252cbf42', '7735047a25c68e0224368f315a7f1865392dd0add4d0e10b362d1c944dee46eb', 'dc2916afe70a12c8564d210b73dc7f084ba13b2ff0a7767bef0900a6fb7c70e9'],
     ],
 ];

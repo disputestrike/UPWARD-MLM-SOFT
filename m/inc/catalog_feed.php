@@ -67,7 +67,8 @@ function catalog_feed_title(array $p): string
     if ($line === '') $line = trim((string)($facts['line'] ?? ''));
     $count = $own ? '' : trim((string)($facts['count'] ?? ''));
     if ($line === '') return mb_substr($name, 0, 150);
-    return mb_substr($name.': '.$line.($count !== '' && strlen($line) <= 42 ? ', '.ucwords($count) : ''), 0, 150);
+    /* a search title that already starts with the name is the whole title (the product page does the same) */
+    return mb_substr((str_starts_with($line, $name.' ') ? '' : $name.': ').$line.($count !== '' && strlen($line) <= 42 ? ', '.ucwords($count) : ''), 0, 150);
 }
 
 /* A sentence that names a disease or promises to treat one: never in a feed, whatever the stored copy says. */

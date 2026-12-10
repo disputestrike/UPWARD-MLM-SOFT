@@ -71,6 +71,8 @@ function pd_key_html($key): string {
         if ($t !== '' || $lines) $cards[] = [$t, $lines];
     }
     $head = pd_str($key['h'] ?? ''); $lead = pd_str($key['p'] ?? ''); $stats = pd_strings($key['stats'] ?? []);
+    /* 'note': one line under the cards, a plain paragraph between the cards and the stats (PrimeMax's approved page) */
+    $note = pd_str($key['note'] ?? '');
     if (!$cards && $head === '' && !$stats) return '';
     $eyebrow = pd_str($key['eyebrow'] ?? ''); if ($eyebrow === '') $eyebrow = 'The key ingredients';
     $h = '<section class="pd-key" aria-labelledby="key-h"><div class="wrap">'
@@ -85,6 +87,7 @@ function pd_key_html($key): string {
         }
         $h .= '</div>';
     }
+    if ($note !== '') $h .= '<p class="pd-key-note">'.pd_rich($note).'</p>';
     if ($stats) { $h .= '<ul class="pd-key-stats">'; foreach ($stats as $s) $h .= '<li>'.pd_stat_html($s).'</li>'; $h .= '</ul>'; }
     return $h.'</div></section>';
 }

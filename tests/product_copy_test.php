@@ -157,20 +157,27 @@ pc('OnFire\'s lead names the diet and exercise program; its goal reads Weight Lo
 /* the search result and browser tab lead with weight loss (OnFire's approved outcome title, 2026-12-08); the bottle's printed front line stays in the facts */
 $pdp = (string)file_get_contents(__DIR__.'/../m/product.php');
 /* CellifeIQ's outcome page has its own approved title (2026-12-08), "CellifeIQ: Glutathione + NAD+ for Skin, Energy & Renewal",
-   and so does PressBalance's, "PressBalance: Healthy Blood Pressure, Calm & Circulation" */
-pc('OnFire\'s page title in search and the browser tab leads with weight loss; CellifeIQ and PressBalance have their approved titles; a bottle without one keeps its label line',
+   and each converted bottle has its own approved title (2026-12-08), as written in its proposal's "Search title" */
+pc('every bottle\'s page title in search and the browser tab is its approved title; OnFire leads with weight loss and keeps its printed front line in the facts',
     product_outcome('UPW-ONFIRE-60')['seo'] === 'Weight Loss Support, Fewer Cravings & Steady Energy' && (string)(supplement_facts('UPW-ONFIRE-60')['line'] ?? '') === 'Metabolic & Energy Support'
-    && str_contains($pdp, 'product_outcome($__seoSku)[\'seo\']') && product_outcome('UPW-CELLIFEIQ-60')['seo'] === 'Glutathione + NAD+ for Skin, Energy & Renewal'
-    && product_outcome('UPW-PRESSBALANCE-60')['seo'] === 'Healthy Blood Pressure, Calm & Circulation' && product_outcome('UPW-PRIMEMAX-60')['seo'] === ''
-    /* and UroBalance's, "UroBalance: High-PAC Cranberry for Urinary & Kidney Health" (2026-12-08) */
-    && product_outcome('UPW-UROBALANCE-60')['seo'] === 'High-PAC Cranberry for Urinary & Kidney Health');
+    && str_contains($pdp, 'product_outcome($__seoSku)[\'seo\']')
+    && product_outcome('UPW-CELLIFEIQ-60')['seo'] === 'Glutathione + NAD+ for Skin, Energy & Renewal'
+    && product_outcome('UPW-CARDIOFLOW-60')['seo'] === 'Nattokinase, Garlic & CoQ10 for Circulation'
+    && product_outcome('UPW-PRESSBALANCE-60')['seo'] === 'Healthy Blood Pressure, Calm & Circulation'
+    && product_outcome('UPW-UROBALANCE-60')['seo'] === 'High-PAC Cranberry for Urinary & Kidney Health'
+    && product_outcome('UPW-GLUCOSEMAX-60')['seo'] === 'Dihydroberberine for Healthy Blood Sugar'
+    && product_outcome('UPW-MAXDETOX-60')['seo'] === '7-Night Herbal Colon Cleanse & Regularity Support'
+    && product_outcome('UPW-PRIMEMAX-60')['seo'] === 'Testosterone, Drive & Stamina Support for Men'
+    && product_outcome('UPW-THRIVE-60')['seo'] === 'Thrive Multivitamin: Daily Energy & Immune Support');
 /* an approved title is the whole title (each approved page: the title "plus ' · Upward'"). The capsule count joins only the
-   label's own short line: PressBalance's approved line is 42 characters and read "..., Calm & Circulation, 60 Capsules"
-   (re-verify, 2026-12-09). The page and the catalog feed agree. */
+   label's own short line (re-verify, 2026-12-09), and a title that already starts with the name (Thrive's) gets no
+   "Thrive: " before it. The page and the catalog feed agree. */
 $feedSrc = (string)file_get_contents($root.'/m/inc/catalog_feed.php');
-pc('an approved search title prints as written, with no capsule count; a label line of 42 characters or fewer keeps its count, on the page and in the feed',
+pc('an approved search title prints as written, with no capsule count and no doubled name; a label line of 42 characters or fewer keeps its count, on the page and in the feed',
     str_contains($pdp, '$__seoOwn = $__seoLine !== \'\';') && str_contains($pdp, '(!$__seoOwn && $__seoCount !== \'\' && strlen($__seoLine) <= 42 ?')
-    && str_contains($feedSrc, '$own = $line !== \'\';') && str_contains($feedSrc, '$count = $own ? \'\' : trim(') && str_contains($feedSrc, '$count !== \'\' && strlen($line) <= 42'));
+    && str_contains($pdp, "(str_starts_with(\$__seoLine, \$p['product_name'].' ') ? '' : \$p['product_name'].': ')")
+    && str_contains($feedSrc, '$own = $line !== \'\';') && str_contains($feedSrc, '$count = $own ? \'\' : trim(') && str_contains($feedSrc, '$count !== \'\' && strlen($line) <= 42')
+    && str_contains($feedSrc, "(str_starts_with(\$line, \$name.' ') ? '' : \$name.': ')"));
 pc('the old OnFire lines are gone from the seeds and the quiz', !str_contains((string)file_get_contents($root.'/database/seed/outcomes.php'), 'Energy for the work ahead') && !str_contains((string)file_get_contents($root.'/m/inc/quiz_engine.php'), 'Energy for the work ahead'));
 
 /* each daily bottle's own What to expect; MaxDetox shows its label program instead */
@@ -246,7 +253,8 @@ foreach ($skus as $sku) {
         && count((array)($st['parts'] ?? [])) >= 3 && count((array)$st['parts']) <= 5 && !array_filter((array)$st['parts'], static fn($x) => !is_array($x) || count($x) !== 2 || trim((string)$x[0]) === '' || trim((string)$x[1]) === ''));
     }
     $rows = (array)($p['compare'] ?? []);
-    $cmpText = implode(' ', array_map(static fn($r) => implode(' ', (array)$r), $rows));
+    /* a no-break space that keeps an amount with its unit ("28 mg", PrimeMax) reads as a space, so the label check still sees the amount */
+    $cmpText = str_replace("\u{00A0}", ' ', implode(' ', array_map(static fn($r) => implode(' ', (array)$r), $rows)));
     pc("{$name}: three to six comparison rows, each [what, this bottle, a typical bottle]", count($rows) >= 3 && count($rows) <= 6 && !array_filter($rows, static fn($r) => !is_array($r) || count($r) !== 3));
     $all = strtolower($storyText.' '.$cmpText);
     $hits = []; foreach ($banned as $b) if (str_contains($all, strtolower($b)) && !($b === 'synergistic' && $sku === 'UPW-CELLIFEIQ-60')) $hits[] = $b;
@@ -268,7 +276,8 @@ foreach ($skus as $sku) {
         /* on the label: a guide row, or a named blend row ("Enzyme Complex", whose parts are listed one by one) */
         $onLabel = array_map(static fn($r) => (string)($r['entry']['key'] ?? ''), product_ingredient_guide($sku));
         foreach (supplement_facts($sku)['rows'] as $r) if (!empty($r['n']) && ($fe = ingredient_find((string)$r['n']))) $onLabel[] = (string)$fe['key'];
-        if (!in_array($ing, $onLabel, true)) $bad[] = $key.' ('.$ing.' is not on the label)';
+        /* a multivitamin trial is a 'formula' card (SPEC), labelled as the multivitamin it studied, never as one ingredient */
+        if ($ing === 'formula' ? trim((string)($s['name'] ?? '')) === '' : !in_array($ing, $onLabel, true)) $bad[] = $key.' ('.$ing.' is not on the label)';
     }
     pc("{$name}: two to eighteen studies on the page, flat or grouped by outcome, each a shown study of an ingredient on this label", count($sci) >= 2 && count($sci) <= 18 && count(array_unique($sci)) === count($sci) && !$bad, implode(', ', $bad));
     $rows = product_research($sku, 6);
@@ -304,7 +313,8 @@ foreach ($skus as $sku) {
         is_array($pts) && count($pts) >= 3 && count($pts) <= 5 && !array_filter($pts, static fn($x) => !is_string($x) || trim($x) === '' || mb_strlen($x) > 140 || str_ends_with(rtrim($x), '.') || str_contains($x, '†') || str_contains($x, '&dagger;') || str_contains($x, '*')),
         json_encode($pts, JSON_UNESCAPED_UNICODE));
     $lines = array_merge([$head], array_map('strval', (array)$pts));
-    $all = implode("\n", $lines);
+    /* a no-break space that keeps an amount with its unit (Thrive's bullets) reads as a space, so the label check still sees it */
+    $all = str_replace("\u{00A0}", ' ', implode("\n", $lines));
     preg_match_all('/(\d[\d,]*(?:\.\d+)?)\s?(mg|mcg|iu|fu)\b/i', $all, $m);
     $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($label, strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;
     pc("{$name}: every amount in the first screen is one its label prints", !$off, implode(', ', array_unique($off)));

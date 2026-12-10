@@ -1426,9 +1426,12 @@ gap_check('(c) MaxDetox: its outcome headline (approved 2026-12-08), five benefi
     && str_ends_with($detoxPts, '<li>Supports weight loss as part of a diet and exercise program<sup>&dagger;</sup></li>') && !str_contains($detox, 'id="ladder"') && str_contains($detox, 'A program of up to 7 days'), gap_rb_snip($detox));
 gap_check('(c) MaxDetox states Mix & save once by its button, since its one-time bottles take it too', substr_count($detox, 'Mix &amp; save: any 2 bottles') === 1 && str_contains($detox, 'class="pd-mix"'));
 $thrive = $pdPage(GAP_PD_THRIVE);
-gap_check('(c) Thrive: its headline and three benefits; a product with no description keeps its pitch where it was', $pdClean($thrive) && str_contains($thrive, '<p class="pd-outcome">The daily basics, in the forms that matter<sup>&dagger;</sup></p>')
-    && substr_count(gap_between($thrive, '<ul class="pd-points">', '</ul>'), '<li>') === 3 && !str_contains($thrive, '<h2>Benefits</h2>') && str_contains($thrive, '<p class="pd-pitch">A daily multivitamin.<sup>&dagger;</sup></p>'), gap_rb_snip($thrive));
-gap_check('(c) with the three benefits up top, the label claim chips are not printed again under them', !str_contains($thrive, 'class="pd-claims"') && !str_contains($press, 'class="pd-claims"'));
+/* Thrive's outcome page (approved 2026-12-08): its eyebrow, its own headline and five benefits */
+$thrivePts = gap_between($thrive, '<ul class="pd-points">', '</ul>');
+gap_check('(c) Thrive: its eyebrow, its headline and five benefits; a product with no description keeps its pitch where it was', $pdClean($thrive)
+    && str_contains($thrive, '<div class="clab">'.pd_rich((string)product_outcome('UPW-THRIVE-60')['eyebrow']).'</div>') && str_contains($thrive, '<p class="pd-outcome">'.esc((string)product_outcome('UPW-THRIVE-60')['pd_head']).'<sup>&dagger;</sup></p>')
+    && substr_count($thrivePts, '<li>') === 5 && substr_count($thrivePts, '<sup>&dagger;</sup></li>') === 5 && !str_contains($thrive, '<h2>Benefits</h2>') && str_contains($thrive, '<p class="pd-pitch">A daily multivitamin.<sup>&dagger;</sup></p>'), gap_rb_snip($thrive));
+gap_check('(c) with the benefits up top, the label claim chips are not printed again under them', !str_contains($thrive, 'class="pd-claims"') && !str_contains($press, 'class="pd-claims"'));
 
 /* ---- packs: Mix & save is already in the price, said so; no offer, no benefits list, no struck price ---- */
 $pack4 = $pdPage(GAP_PD_PACK4);

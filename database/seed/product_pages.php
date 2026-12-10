@@ -902,13 +902,165 @@ return [
             'Antioxidant defense for hard days' => ['alpha-lipoic-acid-19617657', 'alpha-lipoic-acid-10569644'],
         ],
     ],
+    /* The outcome page the owner approved on 2026-12-08 (allprod/build/md/primemax.md, word for word; each number read
+       against its PubMed abstract or full text). The owner's own line leads, "Drive, stamina, energy. Back.", then five
+       jobs: testosterone, drive, strength, energy and calm. The lines that wait on the owner's answers (the branded forms
+       of ashwagandha, tongkat ali, saffron, black pepper and pine bark, the maca colour, the ginsenoside amount) are not
+       here, and no card caption names a brand. The story block stays: the approved page does not replace it. The approved
+       "one line under the cards" (pine bark and black pepper) is the key band's last card, with no title of its own, so
+       its words stand as written. The timeline's source note (its list of PubMed ids) is not printed: each of those
+       studies is linked elsewhere on the page. */
     'UPW-PRIMEMAX-60' => [
-        'band' => 'Hormones, stress and desire: drive needs all three',
-        'pd_head' => 'Drive, stamina and energy, backed from three sides: hormones, stress and desire',
+        'band' => 'One formula, five jobs, two capsules a day.',   /* the page adds the dagger */
+        'seo' => 'Testosterone, Drive & Stamina Support for Men',
+        'seo_desc' => 'Healthy testosterone, drive, strength and calm for men, with tongkat ali (1% eurycomanone), ashwagandha, gelatinized maca, Korean red ginseng and zinc.',
+        /* no-break spaces: the line can break only after the first dot, so under 390 px it reads "Healthy testosterone ·"
+           over "Drive · Stamina" (a phone had put "· Stamina" alone on line 2). The visible text is the approved line */
+        'eyebrow' => "Healthy\u{00A0}testosterone\u{00A0}· Drive\u{00A0}·\u{00A0}Stamina",
+        'pd_head' => 'Drive, stamina, energy. Back. Plus strength in training and calm when weeks get heavy.',
         'pd_points' => [
-            'Supports healthy testosterone levels, with 200 mg of tongkat ali (1% eurycomanone) and 15 mg of zinc bisglycinate',
-            'Supports a healthy response to stress, with 200 mg of ashwagandha',
-            'Supports drive, desire and daily energy, with 300 mg of gelatinized maca (20:1) and Korean red ginseng (12% ginsenosides)',
+            'Supports healthy testosterone levels, with 200 mg of tongkat ali (1% eurycomanone), 15 mg of zinc bisglycinate and 3 mg of boron',
+            'Supports drive and desire, with 300 mg of gelatinized maca (20:1), studied for desire in healthy men',
+            'Supports strength and stamina in training, with 200 mg of ashwagandha',
+            'Supports calm under pressure and restful sleep, with ashwagandha, tongkat ali and 28 mg of saffron extract',
+            'Supports steady daily energy and healthy circulation, with Korean red ginseng (12% ginsenosides) and 80 mg of pine bark (95% OPC)',
+        ],
+        'chips' => ['Tongkat ali, 1% eurycomanone', 'Gelatinized maca, 20:1', 'Zinc bisglycinate, absorbed better than gluconate', 'Third-party lab tested'],
+        'key' => [
+            'eyebrow' => 'What\'s inside, and why',
+            'h' => 'Nine ingredients. Five jobs. Two capsules.',
+            'p' => 'Four extracts are standardized to their marker compounds. Tongkat ali carries 1% eurycomanone and Korean red ginseng 12% ginsenosides. Pine bark carries 95% OPC and black pepper 95% piperine. Maca comes as a 20:1 gelatinized extract. Zinc and boron come bound to glycine.',
+            'cards' => [
+                ['t' => 'Tongkat ali (Eurycoma longifolia), 200 mg, standardized to 1% eurycomanone', 'lines' => [
+                    'The root of a slender rainforest tree from Malaysia and Indonesia, boiled into a tonic for generations. Eurycomanone is its marker compound.',
+                    'Stressed adults took 200 mg a day of a standardized root extract. In 4 weeks, salivary testosterone was 37% higher and cortisol 16% lower than placebo. (PMID 23705671)†',
+                    'Healthy young men taking tongkat ali had higher testosterone and free testosterone than placebo in two weeks. (PMID 33559971)†',
+                    'Active men and women aged 57 to 72 gained grip strength and higher testosterone over 5 weeks. (PMID 23754792)†',
+                ]],
+                ['t' => 'Ashwagandha, 200 mg', 'lines' => [
+                    'Withania somnifera, a classic adaptogen of India\'s Ayurvedic tradition.',
+                    'Strength: young men new to lifting added 46.0 kg to their bench press in 8 weeks, against 26.4 kg on placebo. (PMID 26609282)†',
+                    'Stress: stressed adults cut their stress score 44.0% in 60 days, against 5.5% on placebo. (PMID 23439798)†',
+                    'Sleep: self-rated sleep quality rose 72% in 6 weeks, against 29% on placebo. (PMID 32540634)†',
+                ]],
+                ['t' => 'Gelatinized maca root extract (20:1), 300 mg', 'lines' => [
+                    'Lepidium meyenii, a root grown at about 4,000 m in Peru\'s central Andes and eaten there as food for centuries. (PMID 27548190)',
+                    'Gelatinization cooks the root under heat and pressure to break down its starch. The maca in the 12-week desire trial was gelatinized too. (PMID 12472620)',
+                    'Healthy men aged 21 to 56 reported more desire from week 8, while their testosterone stayed level. Maca works on desire by its own path. (PMID 12472620, 12525260)†',
+                    'Trained cyclists rated their desire higher than on placebo after 14 days. (PMID 19781622)†',
+                ]],
+                ['t' => 'Korean red ginseng, 100 mg, standardized to 12% ginsenosides', 'lines' => [
+                    'Panax ginseng root, steamed and dried. Steaming turns it red and changes its mix of ginsenosides, its active compounds.',
+                    'Listed in Korea\'s official Health Functional Food Code, for immune support and help with fatigue. (MFDS code, section II.2.1.2)',
+                    'Healthy middle-aged adults taking Korean red ginseng felt less fatigue than on placebo in 3 weeks. (PMID 40453352)†',
+                ]],
+                ['t' => 'Saffron extract, 28 mg', 'lines' => [
+                    'The red stigmas of the saffron crocus, picked by hand.',
+                    'Mood: 128 adults with low mood joined a 4-week trial. Those taking 28 mg a day of a standardized saffron extract lifted their mood against placebo. (PMID 28735826)†',
+                    'Sleep: healthy adults with poor sleep took 28 mg a day for 28 days and rated their sleep better than on placebo. (PMID 32056539)†',
+                ]],
+                ['t' => 'Zinc bisglycinate, 15 mg (136% DV), and boron glycinate, 3 mg', 'lines' => [
+                    'Zinc contributes to the maintenance of normal testosterone levels in the blood. (EU Register, Regulation (EU) 432/2012)†',
+                    'Your body has no dedicated zinc store, so it needs a steady daily supply. (NIH Office of Dietary Supplements)',
+                    'Zinc bisglycinate was absorbed 43.4% better than zinc gluconate, head to head. (PMID 18271278)',
+                    'Boron: in 8 healthy men, one week of boron raised free testosterone. (PMID 21129941)†',
+                ]],
+            ],
+            /* the approved "one line under the cards", word for word: a plain paragraph between the cards and the stats */
+            'note' => 'Pine bark extract (95% OPC), 80 mg, for healthy circulation. A French maritime pine bark extract strengthened nitric oxide-driven blood flow in healthy young men in 2 weeks. Black pepper extract (95% piperine), 5 mg. Piperine slows one of the pathways the gut and liver use to clear plant compounds. (PMID 18037769, 9619120)†',
+            /* 18: the study cards under The science (the approved page: "We add 10, for 18 in all"); four more studies are
+               linked line by line in the copy */
+            'stats' => ['9 ingredients', '5 jobs', '4 standardized extracts', '2 minerals bound to glycine', '18 published studies'],
+        ],
+        'who' => ['fit_h' => '', 'fit' => [
+            'Men who feel their drive has dipped.',
+            'Men who train and want more from every session.',
+            'Men whose sleep slips when the week gets heavy.',
+            'Men who want steady energy from the first meeting to the last set.',
+        ]],
+        'does' => [
+            ['label' => 'Healthy testosterone', 'h' => 'Healthy testosterone, the base everything else stands on.†',
+             'p' => 'In men aged 40 to 70, testosterone drifts down about 1.6% a year. The share your body can use falls faster, 2 to 3% a year (PMID 11836290). Stress pulls the same way when cortisol climbs. PrimeMax backs you on both sides. Tongkat ali and ashwagandha each raised testosterone against placebo in men. Zinc contributes to the maintenance of normal testosterone levels in the blood. Boron rounds it out.†',
+             'with' => 'tongkat ali 200 mg (1% eurycomanone), ashwagandha 200 mg, zinc 15 mg as bisglycinate (136% DV), boron 3 mg as glycinate.',
+             'big' => [
+                 ['n' => '+37%.', 't' => 'Moderately stressed adults took 200 mg a day of a standardized tongkat ali root extract. In 4 weeks, their salivary testosterone was 37% higher than placebo. Their cortisol was 16% lower. (PMID 23705671)'],
+                 ['n' => '+14.7%.', 't' => 'Men aged 40 to 70 taking ashwagandha for 8 weeks raised their salivary testosterone 14.7% more than on placebo, and DHEA-S 18% more. (PMID 30854916)'],
+             ],
+             'more' => [
+                 'Tongkat ali: healthy young men had higher testosterone and free testosterone than placebo in two weeks. (PMID 33559971)',
+                 'Ashwagandha with training: testosterone rose 96.2 ng/dL in 8 weeks, against 18.0 ng/dL on placebo. (PMID 26609282)',
+                 'Tongkat ali: active men aged 57 to 72 had higher total and free testosterone after 5 weeks. (PMID 23754792)',
+                 'Boron: one week raised free testosterone in 8 healthy men. (PMID 21129941)',
+             ]],
+            ['label' => 'Drive and desire', 'h' => 'Desire, turned back up.†',
+             'p' => 'Desire runs on more than hormones. Stress, sleep and mood all pull on it. Maca works on desire by its own path: in healthy men it lifted desire while testosterone stayed level. Tongkat ali backs the testosterone side. Ashwagandha and saffron take on the stress and the short nights that drag desire down.†',
+             'with' => 'gelatinized maca 300 mg (20:1), tongkat ali 200 mg, ashwagandha 200 mg, saffron extract 28 mg.',
+             'big' => [
+                 ['n' => 'Week 8.', 't' => 'Healthy men aged 21 to 56 taking gelatinized maca reported more desire from week 8 of a 12-week double-blind trial. Their testosterone stayed level. (PMID 12472620)'],
+                 ['n' => '14 days.', 't' => 'Trained cyclists taking a maca extract rated their desire higher than on placebo after 14 days. (PMID 19781622)'],
+             ],
+             'more' => [
+                 'Red maca extract: in a 12-week double-blind trial in Peru\'s Andes, more adults reported higher desire than on placebo at week 12. (PMID 27548190)',
+                 'Maca left testosterone and other reproductive hormones unchanged over 12 weeks in healthy men. Its effect on desire runs on its own path. (PMID 12525260)',
+                 'Tongkat ali: healthy young men had higher testosterone and free testosterone than placebo in two weeks. (PMID 33559971)',
+             ]],
+            ['label' => 'Strength and recovery', 'h' => 'More from every session in the gym.†',
+             'p' => 'Strength comes from the work you put in. Ashwagandha helps each session give more back. It has been tested in the gym again and again: in young men new to lifting, in active men and in people who train. Tongkat ali sits beside it, studied for strength in active older adults.†',
+             'with' => 'ashwagandha 200 mg, tongkat ali 200 mg.',
+             'big' => [
+                 ['n' => '46.0 kg vs 26.4 kg.', 't' => 'Young men new to lifting took ashwagandha for 8 weeks. They added 46.0 kg to their bench press, against 26.4 kg on placebo. Their arms and chest grew more too. (PMID 26609282)'],
+                 ['n' => '+19.1 kg vs +10.0 kg.', 't' => 'Active men took ashwagandha through 12 weeks of training. They added 19.1 kg to their squat, against 10.0 kg on placebo. (PMID 30463324)'],
+             ],
+             'more' => [
+                 'Ashwagandha: bench press +12.8 kg against +8.0 kg on placebo, in the same 12-week trial. (PMID 30463324)',
+                 'Ashwagandha: leg extension +14.5 kg against +9.8 kg on placebo, in 8 weeks. (PMID 26609282)',
+                 'Tongkat ali: active men and women aged 57 to 72 gained grip strength over 5 weeks. (PMID 23754792)',
+             ]],
+            ['label' => 'Energy and stamina', 'h' => 'Steady energy, from the first meeting to the last set.†',
+             'p' => 'Energy carries everything else, from the work day to the last set. Korean red ginseng is listed in Korea\'s official Health Functional Food Code for help with fatigue. Ashwagandha lifted aerobic stamina in people who train. Maca lifted energy in a 12-week trial. Pine bark extract supports healthy blood flow.†',
+             'with' => 'Korean red ginseng 100 mg (12% ginsenosides), ashwagandha 200 mg, gelatinized maca 300 mg, pine bark extract 80 mg (95% OPC).',
+             'big' => [
+                 ['n' => '+9.5%.', 't' => 'Men taking ashwagandha through 8 weeks of training raised their VO2max, the measure of aerobic stamina, 9.5%. Their gain was more than double the placebo group\'s. (PMID 38988644)'],
+                 ['n' => '3 weeks.', 't' => 'Healthy middle-aged adults taking Korean red ginseng felt less fatigue than on placebo in 3 weeks. (PMID 40453352)'],
+             ],
+             'more' => [
+                 'Maca: in a 12-week double-blind trial, more adults near sea level felt their energy rise on maca extract than on placebo. The gap opened at week 2 and held to week 12. (PMID 27548190)',
+                 'French maritime pine bark extract: in healthy young men, nitric oxide-driven forearm blood flow rose from 13.1 to 18.5 mL/min per 100 mL. That took 2 weeks, and placebo did not change it. (PMID 18037769)',
+                 'Korean red ginseng: listed for help with fatigue in Korea\'s Health Functional Food Code. (MFDS code, section II.2.1.2)',
+             ]],
+            ['label' => 'Calm, mood and sleep', 'h' => 'Calm under pressure, and sleep that restores you.†',
+             'p' => 'A hard week shows up in three places: your sleep, your mood and your drive. Cortisol is the body\'s main stress hormone, and it pulls against testosterone. PrimeMax answers it from three sides. Ashwagandha and tongkat ali each lowered cortisol against placebo. Saffron extract lifted mood and sleep quality.†',
+             'with' => 'ashwagandha 200 mg, tongkat ali 200 mg, saffron extract 28 mg.',
+             'big' => [
+                 ['n' => '72% vs 29%.', 't' => 'Healthy adults who woke up unrefreshed took ashwagandha for 6 weeks. Their sleep quality rose 72%, against 29% on placebo. (PMID 32540634)'],
+                 ['n' => '44.0% vs 5.5%.', 't' => 'Stressed adults taking ashwagandha for 60 days cut their stress score 44.0%, against 5.5% on placebo. Serum cortisol fell 27.9%, against 7.9%. (PMID 23439798)'],
+             ],
+             'more' => [
+                 'Tongkat ali: tension fell 11%, anger 12% and confusion 15% against placebo in 4 weeks. (PMID 23705671)',
+                 'Ashwagandha: lower morning cortisol than placebo over 60 days in stressed, healthy adults. (PMID 31517876)',
+                 'Saffron extract: mood lifted against placebo in 4 weeks, at 28 mg a day. (PMID 28735826)',
+                 'Saffron extract: sleep quality ratings beat placebo in 28 days, at 28 mg a day. (PMID 32056539)',
+             ]],
+        ],
+        'timeline' => [
+            ['when' => 'Days 1 to 7', 'h' => 'Make it part of a meal.', 'p' => 'Two capsules a day, preferably with a meal. Pick the meal you never skip.'],
+            ['when' => 'Weeks 1 to 2', 'h' => 'The early movers.†', 'p' => 'In published studies, healthy young men taking tongkat ali had higher testosterone than placebo in two weeks. Adults taking maca extract felt more energy than on placebo from week 2. Trained cyclists on maca rated desire higher in 14 days.†'],
+            ['when' => 'Weeks 3 to 4', 'h' => 'Lighter days.†', 'p' => 'Korean red ginseng eased fatigue against placebo in 3 weeks. Tongkat ali lifted salivary testosterone 37% and cut cortisol 16% against placebo in 4 weeks. Saffron extract lifted mood and sleep quality within 4 weeks.†'],
+            ['when' => 'Weeks 6 to 8', 'h' => 'Stronger, and sleeping better.†', 'p' => 'Sleep quality on ashwagandha rose 72% by week 6, against 29% on placebo. By week 8, bench press gains reached 46.0 kg against 26.4 kg, and men\'s VO2max gain was more than double placebo\'s. Maca lifted desire from week 8.†'],
+            ['when' => 'Month 3 and on', 'h' => 'Keep building.†', 'p' => 'Squat gains on ashwagandha reached 19.1 kg against 10.0 kg by week 12. Maca\'s lift in desire held at week 12, and its energy gain over placebo held to week 12 too. Two capsules, every day.†'],
+        ],
+        'feel' => ['When will I feel something?', 'In the published studies, the early movers showed up in two weeks: tongkat ali lifted testosterone against placebo, and maca lifted energy and desire. Korean red ginseng eased fatigue in 3 weeks. Mood and sleep quality rose in 4 to 6 weeks. Strength gains came at 8 to 12 weeks, alongside training. Give it three months, every day.†'],
+        /* the approved questions after "When will I feel something?"; "Can I take it with my medication?" (Ask your doctor
+           first, then the label caution word for word), "How do I take PrimeMax?" and "What if it is not for me?" stay the
+           page's own */
+        'faq' => [
+            ['Is PrimeMax a testosterone booster?', 'PrimeMax supports the healthy testosterone your own body makes. Tongkat ali raised testosterone against placebo in healthy young men in two weeks. Ashwagandha did the same in men training for 8 weeks. Zinc contributes to the maintenance of normal testosterone levels in the blood. PrimeMax contains no hormones.†'],
+            ['Will it help me in the gym?', 'That is one of its five jobs. Young men new to lifting who took ashwagandha for 8 weeks added 46.0 kg to their bench press, against 26.4 kg on placebo. Active men added 19.1 kg to their squat in 12 weeks, against 10.0 kg. Train hard, take it daily.†'],
+            ['Will it help my drive and desire?', 'That is the maca\'s job. Healthy men taking gelatinized maca reported more desire from week 8 of a 12-week double-blind trial, while their testosterone stayed level. Trained cyclists on maca rated their desire higher than on placebo in 14 days.†'],
+            ['Will it help me sleep?', 'PrimeMax supports restful sleep. Healthy adults who woke up unrefreshed rated their sleep quality 72% better after 6 weeks of ashwagandha, against 29% on placebo. Adults sleeping poorly who took 28 mg a day of saffron extract rated their sleep better than on placebo in 28 days. Take it with a meal, at the time of day that suits you.†'],
+            ['Does PrimeMax contain hormones or caffeine?', 'No. It contains no hormones and no caffeine. It is seven plant extracts and two minerals, each printed with its own amount.'],
+            ['If I stop taking it, will my body still make its own testosterone?', 'PrimeMax contains no hormones, so it never replaces the testosterone your body makes. It supports your own production with plant extracts and minerals.†'],
+            ['Is PrimeMax for women?', 'PrimeMax is formulated for men. The label asks anyone pregnant or nursing to consult a qualified healthcare professional before use.'],
         ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal. Pick the meal you never skip.'],
                      'month' => ['Vitality support, every day', 'Tongkat ali, ashwagandha, maca, red ginseng and zinc, in the same two capsules each day. One bottle covers 30 days.']],
@@ -924,12 +1076,26 @@ return [
             ],
         ],
         'compare' => [
-            ['Tongkat ali', '200 mg, standardized to 1% eurycomanone', 'Varies'],
-            ['Zinc form', 'Zinc bisglycinate, absorbed better than gluconate head to head', 'Varies; zinc oxide and gluconate are common'],
-            ['Red ginseng', 'Standardized to 12% ginsenosides', 'Varies'],
-            ['Saffron for mood', '28 mg of saffron extract, for a positive mood', 'Varies'],
+            /* a no-break space keeps each amount with its unit: a phone broke "28 / mg" (the table prints plain text) */
+            ['Tongkat ali', "200\u{00A0}mg, standardized to 1% eurycomanone", 'Varies'],
+            ['Maca form', "Gelatinized 20:1 extract, 300\u{00A0}mg", 'Varies'],
+            ['Zinc form', "Zinc bisglycinate, 15\u{00A0}mg (136%\u{00A0}DV)", 'Varies; zinc oxide and gluconate are common'],
+            ['Stress support', "Ashwagandha, 200\u{00A0}mg", 'Varies'],
+            ['Korean red ginseng', 'Standardized to 12% ginsenosides', 'Varies'],
+            ['Mood and sleep', "Saffron extract, 28\u{00A0}mg", 'Varies'],
         ],
-        'science' => ['tongkat-ali', 'tongkat-ali-23705671', 'ashwagandha', 'ashwagandha-26609282', 'maca', 'korean-red-ginseng-40453352', 'saffron', 'zinc'],
+        /* eighteen studies: the eight cards the page had and the ten the approved page adds, in five groups by outcome plus
+           the zinc form card. Four more are cited line by line: tongkat ali in active adults aged 57 to 72 (PMID 23754792),
+           maca and hormones (PMID 12525260), piperine (PMID 9619120), and the Massachusetts Male Aging Study (PMID 11836290),
+           a population study of men, not of an ingredient */
+        'science' => [
+            'Healthy testosterone' => ['tongkat-ali', 'tongkat-ali-23705671', 'ashwagandha-30854916', 'boron-21129941'],
+            'Drive and desire' => ['maca', 'maca-19781622'],
+            'Strength and recovery' => ['ashwagandha-26609282', 'ashwagandha-30463324'],
+            'Energy and stamina' => ['ashwagandha-38988644', 'korean-red-ginseng-40453352', 'maca-27548190', 'pine-bark-18037769'],
+            'Calm, mood and sleep' => ['ashwagandha', 'ashwagandha-23439798', 'ashwagandha-32540634', 'saffron', 'saffron-32056539'],
+            'Zinc form' => ['zinc'],
+        ],
     ],
     /* The outcome page the owner approved on 2026-12-08 (allprod/build/md/urobalance.md, word for word; each number read
        against its PubMed abstract or open full text). Flow is about the amount of urine and water on the move, for women
@@ -1251,15 +1417,169 @@ return [
             'Lighter and comfortable' => ['ginger'],
         ],
     ],
+    /* The outcome page the owner approved on 2026-12-08 (thrive.md, word for word; study markers kept where the copy puts
+       them, each number read against its PubMed abstract or full text). A reference that pairs a source with its PubMed id
+       ("(CDC, 2019 data, PMID 34990439)") is written as two, "(CDC, 2019 data) (PMID 34990439)", so the id links. */
     'UPW-THRIVE-60' => [
-        'band' => 'The daily basics, in the forms that matter',
-        'pd_head' => 'The daily basics, in the forms that matter',
+        'band' => 'One formula. Five jobs. Two tablets a day.',   /* the page adds the dagger */
+        /* the approved title in full: it starts with the name, so the page prints it as it is (no "Thrive: " before it) */
+        'seo' => 'Thrive Multivitamin: Daily Energy & Immune Support',
+        'seo_desc' => '22 essential nutrients, 42 fruits and vegetables and the LactoSpore® probiotic, for steady energy, daily immune support and the gaps in your diet.',
+        /* no-break spaces: the line breaks only between the three outcomes (a phone may break "Immune" from "support")
+           and each dot stays with the outcome before it. The visible text is the approved line */
+        'eyebrow' => "Daily\u{00A0}energy\u{00A0}· Immune\u{00A0}support\u{00A0}· Nutrient\u{00A0}gaps",
+        'pd_head' => 'More energy, steady immune support and the nutrients your plate misses, every day.',
+        /* a no-break space keeps each amount with its unit: a 390 px phone broke "333 / mg" (the bullets print plain text) */
         'pd_points' => [
-            'Essential vitamins and minerals in one daily serving, with B12 as methylcobalamin and natural d-alpha vitamin E',
-            'Supports daily wellness and energy, with the full B-vitamin group',
-            'Supports digestion, with plant enzymes and the LactoSpore® probiotic, plus a 210 mg blend of 42 fruits and vegetables',
+            "Steady daily energy, with the full B group, B12 as methylcobalamin 67\u{00A0}mcg and vitamin C 333\u{00A0}mg",
+            "Daily immune support, with vitamins A, C and D3, zinc 10\u{00A0}mg and selenium 33\u{00A0}mcg",
+            "Fills the gaps in a busy diet: 22 essential nutrients plus a 210\u{00A0}mg blend of 42 fruits and vegetables",
+            "A calm, focused mind, with the B vitamins, vitamin C and magnesium 67\u{00A0}mg as an amino acid chelate",
+            'Healthy digestion, with LactoSpore®, an FDA GRAS-notified probiotic, and four plant enzymes',
         ],
-        'expect' => ['week' => ['Take them with food.', 'Two tablets a day with a meal and a full glass of water, never on an empty stomach.'],
+        'chips' => ['LactoSpore®: an FDA GRAS-notified probiotic', 'Natural vitamin E and B12 as methylcobalamin', 'Minerals bound to amino acids', 'Formulated in the USA'],
+        'key' => [
+            'eyebrow' => 'What\'s inside, and why',
+            'h' => '22 nutrients. 42 fruits and vegetables. One GRAS-notified probiotic.',
+            'p' => 'Thrive names the form of every key nutrient. B12 comes as methylcobalamin. Vitamin E comes in its natural d-alpha form. Magnesium, zinc, selenium and boron come bound to amino acids. The probiotic is LactoSpore®, from Sabinsa.',
+            'cards' => [
+                ['t' => 'LactoSpore® (Bacillus coagulans MTCC 5856), in the 52.7 mg Enzyme Complex', 'lines' => [
+                    'A probiotic that lives as a hardy spore. In lab tests its spores held up to heat and simulated stomach acid better than common Lactobacillus strains. That suits a pressed tablet.',
+                    'FDA GRAS-notified: Sabinsa filed GRAS Notice GRN 601, and on April 28, 2016 FDA answered that it had no questions.',
+                    'From Sabinsa Corporation, which owns the LactoSpore® trademark.',
+                    'In a 28-day double-blind trial of 30 healthy adults, LactoSpore® kept the gut\'s main bacterial groups in balance. Digestion and general health stayed normal throughout. (PMID 37335737)†',
+                ]],
+                ['t' => 'The full B group, with B12 as methylcobalamin, 67 mcg (2,778% DV)', 'lines' => [
+                    'Thiamin, riboflavin and B6 at 33 mg each, niacin 6.7 mg, pantothenic acid 13 mg, biotin 67 mcg and folate 453 mcg DFE.',
+                    'Methylcobalamin is a form of B12 found in food and in your body.',
+                    'Riboflavin, niacin, B6, folate, B12 and pantothenic acid each contribute to the reduction of tiredness and fatigue. (EU Register, Regulation (EU) 432/2012)†',
+                    'Working men taking a B-vitamin complex with vitamin C and minerals scored higher for vigor and lower for stress than placebo, in 33 days. (PMID 20454891)†',
+                ]],
+                ['t' => 'Vitamin C 333 mg (370% DV) and natural vitamin E 44 mg (296% DV)', 'lines' => [
+                    'Vitamin C as ascorbic acid. Vitamin E as d-alpha tocopheryl succinate, the natural form.',
+                    'The body held about twice as much natural vitamin E as synthetic, taken in equal amounts. (PMID 9537614)',
+                    'From food alone, 46% of US adults run short on vitamin C and 84% on vitamin E. (PMID 32531972)',
+                    'Young adults low in vitamin C took 1,000 mg a day. In 4 weeks they focused better and felt more absorbed in their work. (PMID 34476568)†',
+                ]],
+                ['t' => 'Magnesium 67 mg, zinc 10 mg and selenium 33 mcg, bound to amino acids', 'lines' => [
+                    'Minerals bound to amino acids, with boron 18 mcg made the same way.',
+                    'Over 60 days, the amino acid chelate and citrate forms of magnesium were absorbed better than magnesium oxide. (PMID 14596323)',
+                    'Zinc and selenium each contribute to the normal function of the immune system. Magnesium contributes to a reduction of tiredness and fatigue. (EU Register)†',
+                    'Selenium contributes to the protection of cells from oxidative stress. Adults low in selenium raised the activity of glutathione peroxidase, a selenium enzyme, over 20 weeks. (PMID 10539752)†',
+                ]],
+                ['t' => 'The 42-fruit and vegetable blend, 210 mg, with spirulina 333 mg', 'lines' => [
+                    'Blueberry leads the list, then cranberry and grape seed. Further down come pomegranate, acai and maqui berry, then elderberry, goji and tart cherry skin.',
+                    'Spirulina, a protein-rich blue-green microalga, has its own line at 333 mg, with wheat grass at 133 mg.',
+                    'Blueberry: adults aged 60 to 75 ate freeze-dried blueberry, equal to 1 cup of fresh a day. Over 90 days they made fewer repeat errors on a word-learning test. (PMID 28283823)†',
+                    'Spirulina: men taking 3 g a day felt less mental and physical fatigue within 4 hours of the first dose, and at 8 weeks. (PMID 26888417)†',
+                ]],
+            ],
+            'stats' => ['22 essential nutrients', '42 fruits and vegetables', '4 plant enzymes', '1 FDA GRAS-notified probiotic', '8 nutrients for less tiredness', '2 tablets a day'],
+        ],
+        'who' => [
+            'personas' => [
+                ['The busy professional.', 'Steady energy through a long workday.†'],
+                ['The active ager.', 'Daily nutrients for energy, immune support and a sharp memory.†'],
+                ['The hard trainer.', 'The full B group and spirulina, for stamina.†'],
+            ],
+            'fit' => [
+                'You eat on the run or skip meals.',
+                'You feel flat by mid-afternoon.',
+                'The same few foods fill your week.',
+                'You eat plant-forward and want your basics covered.',
+                'You train hard most weeks.',
+                'You are over 60, the age group in the largest multivitamin memory trials.',
+            ],
+        ],
+        'does' => [
+            ['label' => 'Fills the gaps', 'h' => 'The nutrients a busy plate leaves out.†',
+             'p' => 'Most of us mean to eat well. Then the week happens. Lunch at the desk, dinner on the run, the same few foods on repeat. In the US, only 1 in 10 adults eats enough vegetables. Thrive covers the basics in two tablets: 22 essential nutrients. Vitamin C comes at 370% of the Daily Value and natural vitamin E at 296%. Then it adds 42 fruits and vegetables, spirulina and wheat grass.†',
+             'with' => 'vitamin A 3,000 mcg, vitamin C 333 mg, vitamin D3 6.7 mcg, vitamin E 44 mg, the full B group, magnesium 67 mg, zinc 10 mg, selenium 33 mcg, the 42 Fruit & Vegetable Blend 210 mg, spirulina 333 mg, wheat grass 133 mg.',
+             'big' => [
+                 ['n' => '1 in 10.', 't' => 'Only 10.0% of US adults eat the vegetables the Dietary Guidelines advise. Only 12.3% eat enough fruit. (CDC, 2019 data) (PMID 34990439)'],
+                 ['n' => '95%.', 't' => 'From food alone, 95% of US adults get less vitamin D than the average daily requirement, and 84% less vitamin E. (26,282 adults, NHANES 2005 to 2016) (PMID 32531972)'],
+             ],
+             /* the approved intake line is three pairs ("9 mg ... 44 mg. 83 mg ... 333 mg. 4.7 mcg ... 6.7 mcg.") under one
+                marker; a marker cites the two sentences before it, so each pair is its own line with the same marker */
+             'more' => [
+                 'From food alone, 46% of US adults run short on vitamin C and 45% on vitamin A. (PMID 32531972)',
+                 'The average US adult gets 9 mg of vitamin E a day from food. Thrive gives 44 mg. (PMID 32531972)',
+                 'Vitamin C from food averages 83 mg. Thrive gives 333 mg. (PMID 32531972)',
+                 'Vitamin D from food averages 4.7 mcg. Thrive gives 6.7 mcg. (PMID 32531972)',
+                 'Adults who took a multivitamin at least 21 days a month had shortfalls in vitamins A, C and E of 4% or less. (10,698 adults, NHANES 2009 to 2012) (PMID 28792457)',
+                 /* the marker sits in the sentence with the studied amount (1,000 mg of vitamin C is not Thrive's) */
+                 'Healthy adults aged 55 to 75 took a daily multivitamin with 1,000 mg of vitamin C for 12 weeks (PMID 32823974). Their blood vitamin C rose 126% and their zinc 43%. On placebo, neither moved.',
+             ]],
+            ['label' => 'Daily energy', 'h' => 'Energy that holds up all day.†',
+             'p' => 'Your cells turn food into energy through a chain of steps, and B vitamins run that chain. Thrive gives the whole group, from thiamin to biotin, with B12 as methylcobalamin. Vitamin C, riboflavin, niacin, B6, folate, B12, pantothenic acid and magnesium each contribute to the reduction of tiredness and fatigue. Spirulina adds its own push. It was studied in people for fatigue and stamina.†',
+             'with' => 'B12 (methylcobalamin) 67 mcg, thiamin 33 mg, riboflavin 33 mg, B6 33 mg, niacin 6.7 mg, pantothenic acid 13 mg, biotin 67 mcg, folate 453 mcg DFE, vitamin C 333 mg, magnesium 67 mg, spirulina 333 mg.',
+             'big' => [
+                 ['n' => '+2.3 vs +0.5.', 't' => 'Working men aged 30 to 55 took a B-vitamin complex with vitamin C and minerals for 33 days. Their vigor score rose 2.3 points, against 0.5 on placebo. They also felt less mentally tired before and after an hour of hard mental tasks. (PMID 20454891)'],
+                 ['n' => 'Day 14.', 't' => 'In the same double-blind trial, 198 of the men also rated their day by phone for 4 weeks. By day 14 they felt more alert after work than the placebo group. They rated their physical stamina higher across all four weeks. (PMID 21751253)'],
+             ],
+             'more' => [
+                 'Across 8 placebo-controlled trials in healthy people, a month or more of multivitamins eased fatigue, perceived stress and confusion. (Psychosom Med 2013) (PMID 23362497)',
+                 'Vitamin C: young adults low in vitamin C took 1,000 mg a day. In 4 weeks they focused better and felt more absorbed in their work than on placebo. (PMID 34476568)',
+                 'Spirulina: men taking 3 g a day felt less mental and physical fatigue within 4 hours of the first dose, and at 8 weeks. Their exercise output rose within a week. (PMID 26888417)',
+                 'Spirulina: trained men took 6 g a day for 4 weeks. After a 2-hour run they lasted longer before fatigue, and their rate of fat use during the run rose 10.9%. (PMID 20010119)',
+             ]],
+            ['label' => 'Immune support', 'h' => 'Immune support, every single day.†',
+             'p' => 'Your immune system works every hour of every day, and it runs on vitamins and minerals. Many adults run short on the key ones. Eight nutrients in Thrive each contribute to the normal function of the immune system. They are vitamins A, C, D, B6, B12 and folate, plus zinc and selenium. Zinc and selenium come bound to amino acids. Echinacea root rounds it out.†',
+             'with' => 'vitamin C 333 mg (370% DV), vitamin A 3,000 mcg (333% DV), vitamin D3 6.7 mcg (33% DV), B6 33 mg, B12 67 mcg, folate 453 mcg DFE, zinc 10 mg (91% DV), selenium 33 mcg (61% DV), echinacea purpurea root 17 mg.',
+             'big' => [
+                 ['n' => '8 nutrients.', 't' => 'Vitamins A, C, D, B6, B12 and folate, with zinc and selenium, each contribute to the normal function of the immune system. Thrive carries all eight. (EU Register, Regulation (EU) 432/2012)'],
+                 ['n' => '46%.', 't' => 'Nearly half of US adults run short on vitamin C from food alone. 45% run short on vitamin A, and 15% on zinc. (26,282 adults, NHANES 2005 to 2016) (PMID 32531972)'],
+             ],
+             'more' => [
+                 'In two tablets: vitamin C at 370% of the Daily Value, vitamin A at 333% and zinc at 91%.',
+             ]],
+            ['label' => 'Calm, focus and memory', 'h' => 'A calmer head, a sharper memory.†',
+             'p' => 'Your brain runs on the same B vitamins, vitamin C and magnesium as the rest of you. In placebo-controlled trials, healthy adults on a daily multivitamin felt less stressed, stayed more alert and remembered more. Thrive gives the full B group, vitamin C, magnesium and zinc. Then it adds blueberry, the first fruit in its blend, studied for thinking skills in older adults.†',
+             'with' => 'thiamin, riboflavin, niacin, B6, B12, folate, biotin and pantothenic acid; vitamin C 333 mg; magnesium 67 mg; zinc 10 mg; the 42 Fruit & Vegetable Blend, led by blueberry.',
+             'big' => [
+                 ['n' => '3.1 years.', 't' => 'In a 3-year trial of 3,562 older adults, those taking a daily multivitamin remembered more words than those on placebo. The gain matched 3.1 years of age-related memory change. (Am J Clin Nutr 2023) (PMID 37244291)'],
+                 ['n' => '2 years.', 't' => 'Three studies within the COSMOS trial, 5,203 older adults in all, were pooled. A daily multivitamin lifted overall thinking skills by the equal of 2 years of cognitive aging. (Am J Clin Nutr 2024) (PMID 38244989)'],
+             ],
+             'more' => [
+                 'Stress: in 33 days, working men on a B-vitamin complex with vitamin C and minerals cut their stress score from 14.2 to 12.4. On placebo it went from 13.0 to 12.9. (PMID 20454891)',
+                 'Men aged 50 to 69 took a multivitamin with minerals and herbal extracts for 8 weeks. They felt more alert, functioned better day to day and scored better on a mood and stress scale. (PMID 22095836)',
+                 'Vitamin C: sharper attention and a better score on a focus test, in 4 weeks, at 1,000 mg a day. (PMID 34476568)',
+                 'Blueberry: adults aged 60 to 75 ate freeze-dried blueberry, equal to 1 cup of fresh a day, for 90 days. They made fewer repeat errors on a word-learning test and lost less time switching between tasks. (PMID 28283823)',
+                 'Blueberry: adults aged 65 to 89 ate the same amount for 3 months. Blood flow rose in the anterior cingulate cortex, a brain region for focus and self-control, against placebo. (PMID 42951114)',
+                 'Eight of Thrive\'s nutrients each contribute to normal psychological function, and zinc to normal cognitive function. (EU Register)',
+             ]],
+            ['label' => 'Healthy digestion', 'h' => 'Healthy digestion, from a probiotic built to survive.†',
+             'p' => 'Many probiotics are fragile. Heat and stomach acid wear them down. LactoSpore® is Bacillus coagulans MTCC 5856, a probiotic that lives as a hardy spore. In lab tests its spores held up to heat and simulated stomach acid better than common Lactobacillus strains. Thrive pairs it with four plant enzymes: bromelain from pineapple and papain from papaya for protein, amylase for starch and lipase for fat.†',
+             'with' => 'Enzyme Complex (from plants) 52.7 mg: bromelain, papain, amylase, lipase and LactoSpore® (Bacillus coagulans); apple pectin 10 mg; psyllium husk 10 mg.',
+             'big' => [
+                 ['n' => 'GRN 601.', 't' => 'LactoSpore®\'s strain has FDA GRAS-notified status. Sabinsa filed the notice, and on April 28, 2016 FDA answered that it had no questions. (FDA GRN 601)'],
+                 ['n' => '28 days.', 't' => 'In a double-blind trial of 30 healthy adults, LactoSpore® kept the gut\'s main bacterial groups in balance. Digestion and general health stayed normal throughout. (PMID 37335737)'],
+             ]],
+        ],
+        'timeline' => [
+            ['when' => 'Days 1 to 7', 'h' => 'Make it part of a meal.', 'p' => 'Two tablets a day with a meal and a full glass of water, never on an empty stomach. Pick the meal you never skip.'],
+            ['when' => 'Weeks 2 to 4', 'h' => 'Energy first.†', 'p' => 'In one trial, working men on a daily B-vitamin complex with vitamin C and minerals felt more alert after work by day 14. Their vigor scores were up by day 33. Young adults low in vitamin C, taking 1,000 mg a day, focused better within 4 weeks.†'],
+            ['when' => 'Weeks 6 to 8', 'h' => 'A steadier week.†', 'p' => 'Men aged 50 to 69 on a daily multivitamin with herbal extracts felt more alert at 8 weeks. They scored better on a mood and stress scale. Men taking spirulina, 3 g a day, still felt less fatigue at week 8.†'],
+            ['when' => 'Month 3', 'h' => 'Levels that build up.†', 'p' => 'Adults aged 55 to 75 took a daily multivitamin with 1,000 mg of vitamin C. In 12 weeks, their blood vitamin C rose 126% and zinc 43%. Older adults eating freeze-dried blueberry, a cup\'s worth a day, made fewer repeat errors on a word-learning test over 90 days.†'],
+            ['when' => 'Year 1 and on', 'h' => 'Memory that holds.†', 'p' => 'In a 3-year trial of 3,562 older adults, the memory gain on a daily multivitamin showed at year 1. It held, on average, across 3 years. This one is a daily habit, so keep going.†'],
+        ],
+        'feel' => ['When will I feel something?', 'Energy comes first. In one trial, working men on a daily B-vitamin complex with vitamin C and minerals felt more alert by day 14. Their vigor scores were up by day 33. Young adults low in vitamin C focused better within 4 weeks on 1,000 mg a day. On a daily multivitamin, blood vitamin C and zinc climbed over 12 weeks. Memory gains in older adults showed at one year. Take it every day.†'],
+        /* the approved questions after "When will I feel something?"; "How do I take Thrive?", "Can I take it with my
+           medication?" (ask your doctor first, then the label caution), "Why tablets, not capsules?" and "What if it is not
+           for me?" stay the page's own */
+        'faq' => [
+            ['Who is Thrive for?', 'Anyone whose plate falls short some days: busy professionals, people who train hard, plant-forward eaters and adults over 60. It covers 22 essential nutrients and adds 42 fruits and vegetables, plant enzymes and LactoSpore®.†'],
+            ['Will Thrive give me more energy?', 'That is its first job. Vitamin C, riboflavin, niacin, B6, folate, B12, pantothenic acid and magnesium each contribute to the reduction of tiredness and fatigue. Thrive carries all eight. In a 33-day trial, working men on a B-vitamin complex with vitamin C and minerals scored higher for vigor than on placebo.†'],
+            ['Does Thrive support my immune system?', 'Yes, every day. Thrive gives vitamins A, C, D, B6, B12 and folate, with zinc and selenium. Each contributes to the normal function of the immune system. Vitamin C comes at 370% of the Daily Value and zinc at 91%.†'],
+            ['I eat well. Do I still need it?', 'Most diets leave gaps. In the US, 95% of adults run short on vitamin D from food alone, and 84% on vitamin E. Only 1 in 10 eats enough vegetables. Thrive covers the basics on the days your plate does not.†'],
+            ['Does Thrive replace fruits and vegetables?', 'Thrive works alongside your plate, on the days it falls short. It adds 22 essential nutrients, some well past what food gives. Vitamin E comes at 44 mg, where the average US adult gets 9 mg from food. Then come a 42-fruit and vegetable blend, spirulina and wheat grass.†'],
+            ['Will it help my hair, skin and nails?', 'Thrive carries the nutrients your hair, skin and nails rely on. Biotin and zinc contribute to the maintenance of normal hair and skin. Selenium and zinc contribute to the maintenance of normal hair and nails. Vitamin C contributes to normal collagen formation for the normal function of skin.†'],
+            ['Will it help my memory and focus?', 'In a 3-year trial of 3,562 older adults, those taking a daily multivitamin remembered more words than those on placebo. The gain equaled 3.1 years of age-related memory change. Eight of Thrive\'s nutrients each contribute to normal psychological function, and zinc to normal cognitive function.†'],
+            ['What is LactoSpore®, and why a spore?', 'LactoSpore® is Sabinsa\'s probiotic, Bacillus coagulans MTCC 5856. It lives as a hardy spore. In lab tests it held up to heat and stomach acid better than common Lactobacillus strains, which suits a pressed tablet. Its strain has FDA GRAS-notified status, GRN 601.'],
+            ['Can I take Thrive with the other Upward bottles?', 'Yes. Thrive shares some nutrients with other Upward bottles, including zinc, vitamin D3, vitamin B6, vitamin C and chromium. Thrive with any one other bottle stays within the adult upper limit for every nutrient that has one.'],
+            ['Why is the B-vitamin percentage so high?', 'B vitamins dissolve in water, and the body uses them every day to turn food into energy. Thrive gives generous amounts. Vitamin B6, at 33 mg, sits well under the US adult upper limit of 100 mg a day.'],
+        ],
+        'expect' => ['week' => ['Make it part of a meal.', 'Two tablets a day with a meal and a full glass of water, never on an empty stomach. Pick the meal you never skip.'],
                      'month' => ['Daily nutrition, covered', '22 essential nutrients, 42 fruits and vegetables and LactoSpore®, in the same two tablets each day. One bottle is 30 days.']],
         'story' => [
             'eyebrow' => 'The Thrive difference',
@@ -1274,11 +1594,24 @@ return [
             'tm' => 'LactoSpore® is a registered trademark of Sabinsa Corporation.',
         ],
         'compare' => [
-            ['Vitamin B12 form', 'Methylcobalamin', 'Often cyanocobalamin'],
-            ['Vitamin E form', 'Natural d-alpha tocopheryl succinate', 'Often synthetic dl-alpha tocopheryl acetate'],
-            ['Magnesium, zinc and selenium', 'Amino acid chelates', 'Often magnesium oxide and zinc oxide'],
-            ['Probiotic', 'Spore-forming LactoSpore®', 'Usually not included'],
+            ['Vitamin B12', 'Methylcobalamin, a form found in food and in your body', 'Often cyanocobalamin'],
+            ['Vitamin E', 'Natural d-alpha tocopheryl succinate', 'Often synthetic dl-alpha tocopheryl acetate'],
+            ['Magnesium, zinc and selenium', 'Bound to amino acids', 'Often magnesium oxide and zinc oxide'],
+            ['Probiotic', 'LactoSpore®, an FDA GRAS-notified spore-forming strain', 'Usually not included'],
+            ['Fruits and vegetables', 'A blend of 42, from blueberry to spinach', 'Usually not included'],
+            ['Digestive enzymes', 'Bromelain, papain, amylase and lipase', 'Usually not included'],
         ],
-        'science' => ['spirulina', 'magnesium', 'vitamin-e'],
+        /* twelve study cards from eleven trials (the two reports of one B-vitamin trial share a 'trial' key), in five groups
+           by outcome: the three the page had and the nine the approved page adds. A multivitamin trial is a 'formula' card,
+           never filed under one ingredient. Cited line by line with no card: the COSMOS pooled analysis (38244989), blueberry
+           and brain blood flow (42951114), the selenium trial (10539752), and the population and intake data in
+           tests/product_pages_test.php's background list */
+        'science' => [
+            'Daily energy' => ['formula-20454891', 'formula-21751253', 'formula-23362497', 'vitamin-c-34476568', 'spirulina-26888417', 'spirulina'],
+            'Memory' => ['formula-37244291', 'blueberry-fruit-28283823'],
+            'Mood' => ['formula-22095836'],
+            'Healthy digestion' => ['enzymes-probiotic-37335737'],
+            'The forms that matter' => ['magnesium', 'vitamin-e'],
+        ],
     ],
 ];

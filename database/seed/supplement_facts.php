@@ -123,7 +123,7 @@ return [
   'with' => 'With tongkat ali, ashwagandha, maca, Korean red ginseng and zinc',
   'benefits' => ['Male vitality, stamina and energy', 'Healthy performance and drive', 'Healthy stress response and resilience', 'Overall male wellness and vitality support'],
   'use' => $SIX_USE, 'caution' => $SIX_CAUTION, 'seals' => $SIX_SEALS, 'for' => $FOR,
-  'highlights' => ['tongkat-ali', 'ashwagandha', 'maca', 'korean-red-ginseng', 'pine-bark', 'zinc'],
+  'highlights' => ['tongkat-ali', 'ashwagandha', 'maca', 'zinc', 'korean-red-ginseng', 'pine-bark'],
 ],
 
 'UPW-UROBALANCE-60' => [
@@ -262,7 +262,7 @@ return [
   'use' => '2 tablets taken daily, preferably with meals, or as directed by a healthcare professional.',
   'caution' => 'Do not exceed recommended dose. This product should be consumed with at least a full glass of liquid. Consuming this product without enough liquid may cause choking. Do not consume this product if you have difficulty in swallowing. Pregnant or nursing mothers, children under 18, and individuals with a known medical condition should consult a physician before using this or any dietary supplement. '.$VITA_FACILITY.' Notice: most people should not experience "niacin skin flush" when using this product; however, a few sensitive individuals may experience some flushing. Do not take on an empty stomach.',
   'seals' => $VITA_SEALS, 'for' => $FOR,
-  'highlights' => ['methylcobalamin', 'vitamin-d3', 'fruit-veg-blend', 'enzymes-probiotic', 'spirulina', 'zinc'],
+  'highlights' => ['methylcobalamin', 'vitamin-c', 'fruit-veg-blend', 'enzymes-probiotic', 'spirulina', 'zinc'],
 ],
 
 ];

@@ -108,7 +108,7 @@ return [
   'faq' => [
     ['q' => 'Is PrimeMax a testosterone booster?', 'a' => 'It supports the body\'s own normal testosterone levels with standardized plant extracts and minerals.†'],
     ['q' => 'Can I take it with CellifeIQ?', 'a' => 'Yes. Zinc totals 25 mg across the two, within the 40 mg adult limit.'],
-    ['q' => 'How soon will I notice?', 'a' => 'PrimeMax works with daily use. Take two capsules every day, preferably with a meal.'],
+    ['q' => 'When will I feel something?', 'a' => 'In the published studies, the early movers showed up in two weeks: tongkat ali lifted testosterone against placebo, and maca lifted energy and desire. Korean red ginseng eased fatigue in 3 weeks. Mood and sleep quality rose in 4 to 6 weeks. Strength gains came at 8 to 12 weeks, alongside training. Give it three months, every day.†'],
   ],
 ],
 
@@ -134,7 +134,7 @@ return [
     ['h' => 'Where a supplement fits', 'p' => "Thrive is a complete multivitamin and mineral complex, with B12 as methylcobalamin, folate, D3, zinc, selenium and the rest, plus a 42-plant blend, four plant enzymes and the spore-form probiotic LactoSpore® Bacillus coagulans. Two tablets with a meal. It is the one bottle meant for everyone; the other eight are each for a goal."],
   ],
   'faq' => [
-    ['q' => 'Why is the B-vitamin percentage so high?', 'a' => 'B vitamins are water-soluble and the excess leaves in urine. The high percentages reflect that, and are common in multivitamins.'],
+    ['q' => 'Why is the B-vitamin percentage so high?', 'a' => 'B vitamins dissolve in water, and the body uses them every day to turn food into energy. Thrive gives generous amounts. Vitamin B6, at 33 mg, sits well under the US adult upper limit of 100 mg a day.'],
     ['q' => 'Can I take Thrive with the other Upward bottles?', 'a' => 'Yes. Thrive shares some nutrients with other Upward bottles, including zinc, vitamin D3, vitamin B6, vitamin C and chromium. Thrive with any one other bottle stays within the adult upper limit for every nutrient that has one.'],
     ['q' => 'Why tablets, not capsules?', 'a' => 'Thrive carries more material than a capsule can hold. The tablets have a smooth coating to make them easy to swallow.'],
   ],

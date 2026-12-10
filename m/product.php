@@ -13,7 +13,9 @@ if ($p) {
     $__seoOwn = $__seoLine !== '';   /* an approved title is printed as written: the count joins only the label's short line (PressBalance's is 42 characters) */
     if ($__seoLine === '') $__seoLine = trim((string)($__seoFacts['line'] ?? '')); $__seoCount = trim((string)($__seoFacts['count'] ?? ''));
     if ($__seoLine !== '') {
-      $PTITLE = $p['product_name'].': '.$__seoLine.(!$__seoOwn && $__seoCount !== '' && strlen($__seoLine) <= 42 ? ', '.ucwords($__seoCount) : '');
+      /* a search title that already starts with the name prints as it is (Thrive's approved "Thrive Multivitamin: ..."); an
+         approved title takes no capsule count, which joins only the label's own short line */
+      $PTITLE = (str_starts_with($__seoLine, $p['product_name'].' ') ? '' : $p['product_name'].': ').$__seoLine.(!$__seoOwn && $__seoCount !== '' && strlen($__seoLine) <= 42 ? ', '.ucwords($__seoCount) : '');
       $__seoUnit = function_exists('price_unit') ? price_unit($p, 'retail', country_current()) : null;
       $__seoBits = array_filter([$__seoCount, $__seoUnit ? money_in($__seoUnit['local'], $__seoUnit['currency']) : '',
         (function_exists('shipping_always_free') && shipping_always_free((string)(country_current()['country_code'] ?? ''))) ? 'free shipping' : '',

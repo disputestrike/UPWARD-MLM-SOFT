@@ -293,8 +293,11 @@ foreach ($converted as $sku) {
     $background = ['UPW-PRIMEMAX-60' => ['11836290'],
         /* thrive.md (2026-12-08), "Cited inline in the copy (no card)": the CDC's fruit and vegetable intake (34990439), the
            NHANES shortfalls and intakes (32531972) and multivitamin users (28792457), population data, not studies of an
-           ingredient; and the multivitamin blood-level trial (32823974), cited only for blood vitamin C and zinc because its
-           main immune outcome was null, so it has no card */
+           ingredient. 32823974 is NOT population data: it is a multivitamin trial (healthy adults 55 to 75, 12 weeks) whose
+           main immune outcome was null. thrive.md:355 approves it "inline only" for its blood vitamin C (+126%) and zinc (+43%),
+           with no record and no card. That is an approved exception to the SPEC carry-over "every PMID linked inline has a
+           record that passes study_shown() (no 'patients', no 'null')", reported to the lead (Thrive last repair, 2026-12-10).
+           If the lead holds the rule, the "Fills the gaps" More proof line and the Month 3 timeline numbers come off */
         'UPW-THRIVE-60' => ['34990439', '32531972', '28792457', '32823974']];
     $bg = array_fill_keys($background[$sku] ?? [], true);
     $unknown = array_keys(array_diff_key($cited, $studyPmids, $bg));

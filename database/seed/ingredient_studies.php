@@ -479,18 +479,21 @@ return [
   /* ---- MaxDetox's outcome page (approved 2026-12-08): the studies its copy links, each read against its PubMed abstract
      (the senna crossover of 2025 also against its open full text, PMC12435802). Every one ran in healthy people. Three
      are cards on its page (40394972, 29398337, 7825540); the other two senna studies are linked in its copy, since their
-     amount (9301506) and measurement lengths (8234436) are not in their abstracts. */
+     amount (9301506) and measurement lengths (8234436) are not in their abstracts. The approved page keeps such a study
+     off the cards, so those two carry 'context' and stay off the science page too (m/standard.php). */
   'senna-8234436' => ['ingredient' => 'senna', 'name' => 'Senna', 'pmid' => 8234436, 'journal' => 'Pharmacology', 'year' => 1993,
     'design' => 'Transit study: each volunteer measured under normal conditions and with each product, by a metal-detector method', 'participants' => '24 healthy volunteers (12 of them also given loperamide to double their transit time)',
     'dose' => 'Purified sennosides 20 mg; or 10 g of a combination of 5.4 g of Plantago ovata (psyllium) seeds and husks with 1.2 g of senna pod (30 mg of sennosides); or 30 g of a fiber product with 20 g of Plantago ovata seeds and husks', 'duration' => 'One transit measurement with each product', 'days' => 0, 'measured' => 'Gastric emptying, small and large intestinal transit time, and stool weight, frequency and consistency',
-    'found' => 'Senna, alone or with psyllium, cut colon transit time from 39 hours to 17, and raised stool weight.'],
+    'found' => 'Senna, alone or with psyllium, cut colon transit time from 39 hours to 17, and raised stool weight.',
+    'context' => 'Linked from the MaxDetox copy, never a card: the length of each transit measurement is not in its abstract'],
   'senna-9301506' => ['ingredient' => 'senna', 'name' => 'Senna', 'pmid' => 9301506, 'journal' => 'Gut', 'year' => 1997,
     'design' => 'Crossover study: wheat bran, senna and loperamide in turn, with a two-week washout between', 'participants' => '13 healthy adults recruited by advertisement',
     'dose' => 'Senna, taken for nine days with diet unchanged', 'duration' => '9 days on each, with a two-week washout between', 'days' => 9, 'measured' => 'Whole-gut transit time, defecation frequency, stool form, stool pH and short-chain fatty acids, and pH inside the colon (radiotelemetry capsule)',
-    'found' => 'Nine days of senna sped whole-gut transit and raised stool output and frequency.'],
+    'found' => 'Nine days of senna sped whole-gut transit and raised stool output and frequency.',
+    'context' => 'Linked from the MaxDetox copy, never a card: its senna amount is not in its abstract'],
   'senna-40394972' => ['ingredient' => 'senna', 'name' => 'Senna', 'pmid' => 40394972, 'journal' => 'Neurogastroenterology & Motility', 'year' => 2025,
     'design' => 'Randomized crossover study against loperamide, at least 16 days between the two', 'participants' => '18 healthy volunteers',
-    'dose' => 'Senna, over a 6-day period', 'duration' => '6 days on each', 'days' => 6, 'measured' => 'Whole-gut transit time, stool form, bowel movement frequency and stool weight, gut flora (shotgun sequencing) and bile acids',
+    'dose' => 'Senna, at the highest dose each person tolerated, over a 6-day period', 'duration' => '6 days on each', 'days' => 6, 'measured' => 'Whole-gut transit time, stool form, bowel movement frequency and stool weight, gut flora (shotgun sequencing) and bile acids',
     'found' => 'Senna sped whole-gut transit. Gut flora and bile acids were back to baseline within 16 days.'],
   'prune-29398337' => ['ingredient' => 'prune', 'name' => 'Prunes', 'pmid' => 29398337, 'journal' => 'Clinical Nutrition', 'year' => 2019,
     'design' => 'Parallel-group randomized controlled trial with three arms', 'participants' => '120 healthy adults with low fiber intakes and 3 to 6 stools a week',

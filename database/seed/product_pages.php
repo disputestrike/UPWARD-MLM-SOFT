@@ -690,7 +690,10 @@ return [
          - five study cards, not seven: the approved doc keeps a senna study off the cards when its amount (Lewis 1997,
            PMID 9301506) or its measurement lengths (Ewe 1993, PMID 8234436) cannot be filled from the paper. Neither is in
            its abstract and neither paper has open text, so both stay where the copy links them ("More proof", the big
-           number, the timeline and the answers). The page still links seven studies, as its stat row says;
+           number, the timeline and the answers), and off the science page ('context' in ingredient_studies.php). The
+           page still links seven studies, as its stat row says;
+         - key card 3 says "people eating 80 g of prunes a day" where the approved copy says "people eating prunes every
+           day": in the abstract (PMID 29398337) only the 80 g group averaged 6.8 a week (the 120 g group averaged 5.6);
          - the fourth How it works tile ("A Clean Break") carries the dagger the page puts on every tile. */
     'UPW-MAXDETOX-60' => [
         'band' => 'Three working groups. Seven nights. Easier mornings.',   /* the page adds the dagger */
@@ -724,7 +727,7 @@ return [
                 ['t' => 'Psyllium husk, 200 mg, with four more fiber sources', 'lines' => [
                     'The seed husk of Plantago ovata. It swells into a slick gel that holds water as it moves.',
                     'Part of that gel passes through the colon unfermented and works as a natural lubricant. In 15 healthy adults, stool came out heavier and moister. (PMID 10966900)†',
-                    'Flaxseed, citrus pectin, oat fiber and prune add more fiber. In a 4-week randomized trial of healthy adults, people eating prunes every day averaged 6.8 bowel movements a week, against 5.4 on water alone. (PMID 29398337)†',
+                    'Flaxseed, citrus pectin, oat fiber and prune add more fiber. In a 4-week randomized trial of healthy adults, people eating 80 g of prunes a day averaged 6.8 bowel movements a week, against 5.4 on water alone. (PMID 29398337)†',
                 ]],
                 ['t' => 'Fennel seed 380 mg, ginger root 120 mg, licorice root 120 mg', 'lines' => [
                     'Fennel seed is the largest ingredient in MaxDetox. It is chewed after meals in India and used across Europe for occasional bloating and gas.',
@@ -817,11 +820,12 @@ return [
             ['When you take it', 'At bedtime, so the herbs work overnight', 'Varies'],
             ['A program with an end date', '7 nights, then 6 to 8 weeks off, printed on the label', 'Varies'],
         ],
-        /* the approved table's study cards, grouped by outcome; the two senna studies whose amount or lengths are not in
-           their abstracts (9301506, 8234436) are linked in the copy and are not cards (see the note above) */
+        /* the approved table's study cards, grouped by the outcome its table gives each (flaxseed: Regular); the two senna
+           studies whose amount or lengths are not in their abstracts (9301506, 8234436) are linked in the copy and are
+           not cards (see the note above) */
         'science' => [
-            'Regular mornings' => ['senna-40394972'],
-            'Soft and easy' => ['psyllium', 'prune-29398337', 'flaxseed-7825540'],
+            'Regular mornings' => ['senna-40394972', 'flaxseed-7825540'],
+            'Soft and easy' => ['psyllium', 'prune-29398337'],
             'Lighter and comfortable' => ['ginger'],
         ],
     ],

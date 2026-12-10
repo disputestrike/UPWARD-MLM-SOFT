@@ -731,13 +731,143 @@ return [
             'Energy, stamina and recovery' => ['aged-garlic-40084199', 'beetroot-19661447', 'coq10', 'coq10-18272335'],
         ],
     ],
+    /* The outcome page the owner approved on 2026-12-08 (allprod/build/md/glucosemax.md, word for word; each number read
+       against its PubMed abstract, and the group sizes and ages against the open full texts). The page leads with steady
+       sugar after meals, fewer cravings and steadier afternoons, and credits each to the ingredient studied for it: white
+       mulberry leaf for the meal, gymnema and chromium for cravings, benfotiamine for energy. Chromium is credited only in
+       the EU register's words and with hunger, never with insulin. The approved lines that wait on the owner (a brand name for
+       the dihydroberberine) are not here. The story block stays: the approved page does not replace it. Where
+       this differs from the approved copy:
+         - Week 1 leaves out "The bottle holds 15 servings, so 30 days takes 2 bottles.": the page prints that sentence
+           itself, after stage 1 (m/product.php), so it would print twice;
+         - the thiamine trial (PMID 8815395) says "right after cycling", not "right after hard cycling": its abstract says
+           only that the athletes "exercised on a bicycle ergometer";
+         - the merged meal question ("Why take it with a meal, and which one?") also replaces the guide's two meal
+           questions (database/seed/learn/goals.php), so the page asks it once;
+         - the third bullet says "200 mcg of chromium (as chromium picolinate)", not "200 mcg of chromium picolinate": the
+           label prints 200 mcg of chromium, supplied as chromium picolinate. */
     'UPW-GLUCOSEMAX-60' => [
-        'band' => 'Follow your meal from the gut to the cell',
-        'pd_head' => 'Healthy blood sugar support that follows your meal, from the gut to the cell',
+        'band' => 'One formula, four jobs, taken with one meal.',   /* the page adds the dagger */
+        'seo' => 'Dihydroberberine for Healthy Blood Sugar',
+        'seo_desc' => '200 mg dihydroberberine, the better-absorbed berberine, with mulberry leaf, gymnema and benfotiamine. Steady sugar after meals and fewer cravings.',
+        'eyebrow' => 'Steady sugar · Fewer cravings · Steady energy',
+        'pd_head' => 'Steady sugar after meals, fewer cravings, steadier afternoons.',
         'pd_points' => [
-            'Supports healthy blood sugar already within the normal range, with 200 mg of dihydroberberine, the better-absorbed form of berberine',
-            'Supports healthy insulin function and antioxidant defense, with 300 mg of alpha lipoic acid',
-            'Supports a healthy blood sugar response after meals, with 200 mg of white mulberry leaf (1% DNJ), taken with the meal',
+            'Healthy, steady blood sugar after meals, with 200 mg of white mulberry leaf (1% DNJ), taken with the meal',
+            'Healthy blood sugar already within the normal range, with 200 mg of dihydroberberine, the better-absorbed form of berberine',
+            'Fewer cravings, with 200 mcg of chromium (as chromium picolinate) and 400 mg of gymnema, the herb studied for the sweet tooth',
+            'Steadier afternoons and daily energy, with 250 mg of benfotiamine, the better-absorbed vitamin B1',
+            'Healthy insulin function and antioxidant defense, with 300 mg of alpha lipoic acid',
+        ],
+        'chips' => ['Dihydroberberine, 200 mg', 'Benfotiamine: the better-absorbed B1', 'Standardized gymnema and mulberry', 'Third-party lab tested'],
+        'key' => [
+            'eyebrow' => 'The better-absorbed forms',   /* no branded form is confirmed on the label */
+            'h' => 'Two forms built to absorb. Two extracts standardized to their active compounds.',
+            'p' => 'Plain berberine and ordinary vitamin B1 both struggle to get into the blood. GlucoseMax starts with the forms that get in. Then it adds gymnema and mulberry leaf, each standardized to its active compound.',
+            'cards' => [
+                ['t' => 'Dihydroberberine, 200 mg', 'lines' => [
+                    'The form your gut bacteria make before berberine is absorbed. It crosses the gut wall more easily, then turns back into berberine. (PMID 26174047)',
+                    'Inside cells, berberine acts on AMPK, the cell\'s own fuel sensor.',
+                    'Across four doses in about a day, 100 mg of dihydroberberine gave 6.7 times the blood berberine of 500 mg of plain berberine. That is one fifth of the dose. (PMID 35010998)',
+                ]],
+                ['t' => 'Benfotiamine, 250 mg', 'lines' => [
+                    'A fat-soluble form of vitamin B1. The gut trims it into a form that slips through cell membranes.',
+                    'In healthy volunteers, it was about 11 times as bioavailable as thiamine hydrochloride, measured as B1 in plasma. (PMID 24399744)',
+                    'In 10 healthy young men, it put more B1 into plasma and blood cells than thiamine mononitrate, at 40% of the dose. (PMID 1776825)',
+                    'Vitamin B1 contributes to normal energy-yielding metabolism.†',
+                ]],
+                ['t' => 'White mulberry leaf extract, 200 mg, standardized to 1% DNJ', 'lines' => [
+                    'The leaf silkworms live on. Its DNJ slows the gut enzymes that turn starch and sugar into glucose.',
+                    'Taken just before a full meal, a mulberry leaf extract gave 37 healthy adults a 30 to 33% smaller sugar rise than placebo. (PMID 38892603)†',
+                    'Mixed into 75 g of table sugar, a mulberry leaf extract made the blood sugar rise 42% smaller than sugar alone. (PMID 33858439)†',
+                ]],
+                ['t' => 'Gymnema sylvestre, 400 mg, standardized to 25% gymnemic acids', 'lines' => [
+                    'An Ayurvedic vine called gurmar, studied for the sweet tooth. As a mint, its gymnemic acids block the tongue\'s sweet-taste receptors. (PMID 36558446)',
+                    'Sweet-tooth adults using gymnema mints as needed for 14 days had 28% fewer sugar cravings than on a placebo mint. (PMID 39855349)†',
+                    'After one gymnema mint, people ate 21% less chocolate. (PMID 32290122)†',
+                ]],
+            ],
+            /* 12: the approved page's twelve study cards under The science (the human studies it shows); nine more are
+               linked line by line in the copy (tests/product_pages_test.php counts the cards for this bottle) */
+            'stats' => ['7 ingredients', '2 better-absorbed forms', '2 standardized extracts', '12 published human studies', '2 capsules a day, with a meal'],
+        ],
+        'does' => [
+            ['label' => 'Steady blood sugar after meals', 'h' => 'Steady blood sugar after the meal you take it with.†',
+             'p' => 'A starchy meal sends blood sugar up fast. GlucoseMax is taken with your meal so it meets the food. White mulberry leaf slows the gut enzymes that turn starch and sugar into glucose, so sugar reaches your blood more gradually. Dihydroberberine brings berberine in its better-absorbed form. Chromium contributes to the maintenance of normal blood glucose levels.†',
+             'with' => 'white mulberry leaf 200 mg (1% DNJ), dihydroberberine 200 mg, chromium 200 mcg.',
+             'big' => [
+                 ['n' => '30% smaller.', 't' => '37 healthy adults took a mulberry leaf extract 10 minutes before a full meal of white bread and egg mayonnaise. Their blood sugar rise over two hours was 30 to 33% smaller than on placebo. (PMID 38892603)'],
+                 ['n' => '42% smaller.', 't' => '37 healthy adults drank 75 g of table sugar with a mulberry leaf extract mixed in. Their blood sugar rise was 42% smaller than with sugar alone, and its peak rose 40% less. (PMID 33858439)'],
+             ],
+             'more' => [
+                 'On a glucose monitor, a mulberry leaf extract mixed into the meal gave a 34% smaller sugar rise. Drunk 5 minutes before the meal, it gave 26%. 30 healthy adults. (PMID 35807854)',
+                 'After a carbohydrate drink, a mulberry leaf extract gave a 14% smaller rise at 250 mg and 22% at 500 mg. Stomach comfort matched placebo. (PMID 28225835)',
+                 'With a bowl of cornflakes, mulberry leaf extract meant less starch was digested and absorbed, on a breath test. 25 healthy young adults. (PMID 28501729)',
+                 'Mulberry leaf extract cut the glycemic index of table sugar by 33.5% and of maltose by 53.1%, in 15 healthy adults. (PMID 30142838)',
+                 'Chromium contributes to the maintenance of normal blood glucose levels. (EU Register, Reg. 432/2012)',
+             ]],
+            ['label' => 'Fewer cravings', 'h' => 'Fewer cravings, and less pull from the snack drawer.†',
+             'p' => 'Hunger follows the curve. In 1,070 people on glucose monitors, a bigger sugar dip 2 to 3 hours after a meal meant more hunger. It also meant more food eaten over the next 24 hours. That is the afternoon snack drawer. GlucoseMax brings two ingredients studied for it. Chromium picolinate, the form in this bottle, was studied for hunger and cravings over 8 weeks. Gymnema was studied for the sweet tooth.†',
+             'with' => 'chromium 200 mcg (as chromium picolinate), gymnema 400 mg (25% gymnemic acids).',
+             'big' => [
+                 ['n' => '28% fewer cravings.', 't' => '32 healthy adults with a sweet tooth used gymnema mints as needed for 14 days. They had 28% fewer sugar cravings and drank 42% fewer sugary drinks than on a placebo mint. (PMID 39855349)'],
+                 ['n' => '21% less chocolate.', 't' => 'After one gymnema mint, 56 healthy young adults ate 21% less chocolate in the next 15 minutes and wanted less of it. (PMID 32290122)'],
+             ],
+             'more' => [
+                 'Women with carbohydrate cravings taking chromium picolinate for 8 weeks ate less, felt less hungry and had fewer fat cravings than on placebo. (PMID 18715218)',
+                 'In 1,070 people, bigger sugar dips 2 to 3 hours after a meal predicted more hunger and more food eaten over 24 hours. (PMID 33846643)',
+             ]],
+            ['label' => 'Steadier afternoons', 'h' => 'Steadier afternoons, from lunch to dinner.†',
+             'p' => 'Sugar gives no lift. Across 31 studies, a dose of sugar or other carbohydrate left people more tired and less alert within the hour. GlucoseMax is built for that meal, then backs the energy work inside your cells. Your cells need vitamin B1 to turn food into energy. Benfotiamine is the form that gets far more B1 into your plasma. Vitamin D3 adds support for normal muscle function.†',
+             'with' => 'benfotiamine 250 mg, vitamin D3 25 mcg (1,000 IU), white mulberry leaf 200 mg.',
+             'big' => [
+                 ['n' => '11 times as bioavailable.', 't' => 'In healthy volunteers, benfotiamine was about 11 times as bioavailable as thiamine hydrochloride, measured as B1 in plasma. (PMID 24399744)'],
+                 ['n' => '3 days.', 't' => 'Athletes taking 100 mg of vitamin B1 a day for 3 days reported fewer fatigue complaints right after cycling than on placebo. (PMID 8815395)'],
+             ],
+             'more' => [
+                 'Across 31 studies and 1,259 people, sugar or other carbohydrate left people more tired and less alert than placebo within the first hour. (PMID 30951762)',
+                 'In 10 healthy young men, benfotiamine put more B1 into plasma and blood cells than thiamine mononitrate, at 40% of the dose. (PMID 1776825)',
+                 'Vitamin B1 contributes to normal energy-yielding metabolism. Vitamin D contributes to the maintenance of normal muscle function. (EU Register, Reg. 432/2012)',
+             ]],
+            ['label' => 'Healthy insulin function', 'h' => 'Healthy insulin function, meal after meal.†',
+             'p' => 'Insulin is the key that moves sugar from your blood into your cells. When the sugar rise after a meal is gentler, the insulin rise is gentler too. Alpha lipoic acid works on the pathway that brings glucose transporters to the cell surface. Berberine, from dihydroberberine, acts on AMPK, the cell\'s own fuel sensor.†',
+             'with' => 'alpha lipoic acid 300 mg, white mulberry leaf 200 mg, dihydroberberine 200 mg.',
+             'big' => [
+                 ['n' => '31 to 38% smaller.', 't' => 'After a full meal, healthy adults taking a mulberry leaf extract had a 31 to 38% smaller insulin rise than on placebo. (PMID 38892603)'],
+                 ['n' => '40% smaller.', 't' => 'With 75 g of table sugar, the insulin rise was 40% smaller with a mulberry leaf extract than with sugar alone. (PMID 33858439)'],
+             ],
+             'more' => [
+                 'After a carbohydrate drink, the insulin rise was 23.8% smaller at 250 mg of mulberry leaf extract and 24.7% smaller at 500 mg. (PMID 28225835)',
+             ]],
+            /* "double-blind crossover": the trial's full text (J Physiol Pharmacol 2009;60(2):139-43, Methods: "randomised,
+               double-blind, placebo-controlled and cross-over", a three-week washout); its abstract says only "randomly assigned" */
+            ['label' => 'Antioxidant defense for hard days', 'h' => 'Antioxidant defense for hard days.†',
+             'p' => 'Turning food into energy makes free radicals, and hard days make more. Alpha lipoic acid works in both the watery and the fatty parts of a cell. In its reduced form it helps recharge vitamin C and glutathione.†',
+             'with' => 'alpha lipoic acid 300 mg.',
+             'big' => [
+                 ['n' => '+40% glutathione.', 't' => 'In a double-blind crossover trial, trained men took alpha lipoic acid for 8 days. A day after hard exercise they had 40% more glutathione in their blood than on placebo. Their oxidative damage markers were more than 30% lower. (PMID 19617657)'],
+             ],
+             'more' => [
+                 'In a 2-month trial of 31 healthy adults, the 16 taking alpha lipoic acid had slower LDL oxidation. A urine marker of oxidative stress also fell. (PMID 10569644)',
+             ]],
+        ],
+        'timeline' => [
+            ['when' => 'Day 1', 'h' => 'With your first meal.', 'p' => 'Two capsules with your largest starchy meal of the day. White mulberry leaf works on the starch in that same meal. In published studies, one dose of a mulberry leaf extract, taken just before a meal, made that meal\'s sugar rise 30% smaller. If you take medication for blood sugar, ask your doctor before you start. (PMID 38892603)'],
+            ['when' => 'Week 1', 'h' => 'Make it automatic.', 'p' => 'Same meal, same time, every day. In a phase I trial, B1 from benfotiamine peaked in the blood 1 to 2 hours after a dose. A week of repeat dosing built it to about twice the level of a single dose. (PMID 33727798)'],
+            ['when' => 'Weeks 2 to 4', 'h' => 'Fewer cravings.†', 'p' => 'Sweet-tooth adults using gymnema mints as needed for 14 days had 28% fewer sugar cravings. They also drank 42% fewer sugary drinks than on a placebo mint. (PMID 39855349)'],
+            ['when' => 'Weeks 6 to 8', 'h' => 'Less hunger.†', 'p' => 'Women with carbohydrate cravings taking chromium picolinate for 8 weeks ate less and felt less hungry than on placebo. (PMID 18715218)'],
+            ['when' => 'Month 2 and on', 'h' => 'Steady, meal after meal.†', 'p' => 'In healthy adults, 2 months of alpha lipoic acid slowed LDL oxidation and cut a urine marker of oxidative stress. Keep the plate-first, walk-after habits with it. (PMID 10569644)'],
+        ],
+        'feel' => ['When will I feel something?', 'Its work starts with your first meal. In published studies, one dose of a mulberry leaf extract gave a gentler sugar rise at that same meal. In sweet-tooth adults, gymnema mints cut sugar cravings by 28% over 14 days. Women taking chromium picolinate ate less and felt less hungry by week 8. Take it with your largest starchy meal every day, and give it two months.†'],
+        /* the approved questions after "When will I feel something?". "Can I take it with my medication?" takes the place of
+           the page's own: its answer ends with the label caution word for word (database/seed/supplement_facts.php
+           $SIX_CAUTION; tests/product_pages_test.php holds the two together) */
+        'faq' => [
+            ['Will it help me lose weight?', 'GlucoseMax is built for steady sugar after meals, fewer cravings and steadier afternoons. For weight loss, see our Weight Loss & Metabolism range, used as part of a diet and exercise program.'],
+            ['Can I take it with my medication?', 'Ask your doctor first, especially if you take anything for blood sugar. In healthy men, two weeks of berberine slowed three of the liver enzymes that clear many common medicines. (PMID 21870106) The label says: Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, particularly medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs.'],
+            ['Why dihydroberberine and not plain berberine?', 'Plain berberine is hard to absorb, so it is usually taken at 500 mg, two or three times a day. Dihydroberberine is the form your gut bacteria make before berberine is absorbed. Across four doses in about a day, 100 mg of dihydroberberine gave 6.7 times the blood berberine of 500 mg of plain berberine. That is one fifth of the dose.†'],
+            ['Why take it with a meal, and which one?', 'White mulberry leaf works on the starch and sugar in your meal, so the meal is when it does its job. Timing matters. In a glucose-monitor study, a mulberry leaf extract mixed into the meal gave a 34% smaller sugar rise. Drunk 5 minutes before the meal, it gave 26%. Take it with your largest starchy meal of the day.† (PMID 35807854)'],
+            ['Will it upset my stomach?', 'Take it with a meal, as the label suggests. In a double-blind trial, stomach symptoms on a mulberry leaf extract were no more common than on placebo. In the table-sugar trial, the extract was well tolerated with no adverse events. If anything feels wrong, stop and ask your doctor, as the label says. (PMID 28225835, 33858439)'],
         ],
         'expect' => ['week' => ['Take it with a meal.', 'Two capsules a day, preferably with a meal. If you take medication for blood sugar, ask your doctor before you start.'],
                      'month' => ['Blood sugar support, every day', 'Dihydroberberine, gymnema, white mulberry, alpha lipoic acid and benfotiamine, in the same two capsules each day.']],
@@ -753,12 +883,24 @@ return [
             ],
         ],
         'compare' => [
-            ['Berberine form', 'Dihydroberberine, 200 mg', 'Usually plain berberine'],
+            ['Berberine form', 'Dihydroberberine, 200 mg, the better-absorbed form', 'Usually plain berberine'],
             ['Vitamin B1 form', 'Benfotiamine, 250 mg', 'Usually ordinary thiamine, when B1 is included'],
-            ['White mulberry leaf', 'Standardized to 1% DNJ', 'Usually no DNJ standard named'],
+            ['White mulberry leaf, for the meal you take it with', 'Standardized to 1% DNJ', 'Usually no DNJ standard named'],
             ['Gymnema', 'Standardized to 25% gymnemic acids', 'Varies'],
+            ['Alpha lipoic acid and chromium', '300 mg, and 200 mcg as chromium picolinate', 'Varies'],
+            ['Daily routine', 'Two capsules a day, with a meal', 'Plain berberine: often two or three doses a day'],
         ],
-        'science' => ['dihydroberberine', 'white-mulberry-38892603', 'white-mulberry', 'gymnema-39855349', 'alpha-lipoic-acid-10569644', 'benfotiamine'],
+        /* the twelve study cards of the approved page, in its table's order: four after meals, the absorption trial with the
+           forms (never as sugar-curve proof), three for cravings, two for afternoons (benfotiamine's bioavailability, the
+           thiamine fatigue trial) and two for antioxidant defense. The phase I benfotiamine trial (33727798) is in the
+           timeline only; the rest the copy links line by line. */
+        'science' => [
+            'Steady blood sugar after meals' => ['white-mulberry-38892603', 'white-mulberry-33858439', 'white-mulberry', 'white-mulberry-35807854'],
+            'The better-absorbed forms' => ['dihydroberberine'],
+            'Fewer cravings' => ['gymnema-39855349', 'gymnema-32290122', 'chromium-18715218'],
+            'Steadier afternoons' => ['benfotiamine-24399744', 'benfotiamine-8815395'],
+            'Antioxidant defense for hard days' => ['alpha-lipoic-acid-19617657', 'alpha-lipoic-acid-10569644'],
+        ],
     ],
     'UPW-PRIMEMAX-60' => [
         'band' => 'Hormones, stress and desire: drive needs all three',
@@ -954,13 +1096,132 @@ return [
             'Antioxidant defense, every day' => ['knotweed-20534755', 'knotweed-23717757'],
         ],
     ],
+    /* The outcome page the owner approved on 2026-12-08 (allprod/build/md/maxdetox.md, word for word; each number read
+       against its PubMed abstract). The page leads with regular mornings, soft and easy, a lighter and comfortable feel,
+       and a fresh start, and credits each to the ingredients studied for it: senna for the overnight work, psyllium, prune
+       and flaxseed for soft and easy, ginger for comfort. Every study it links ran in healthy people. The 7-night program
+       takes the place of the thirty-day steps; 'expect' stays empty. The story block stays: the approved page keeps it
+       ("kept, trimmed") and gives no trimmed text. Where this differs from the approved copy:
+         - the line under the chips ("For adults 18 and over. Not for pregnant or nursing women. Read the label cautions
+           before your first night") is not here: the buy box has no place for a bottle's own line there (m/product.php).
+           The label caution prints word for word in the medication answer and the Supplement Facts fold, and the
+           "Full Supplement Facts and every ingredient" link sits under the chips;
+         - the approved line under the stat row ("The herbs bring the timing. The fiber brings the ease. Fennel and ginger
+           bring the comfort.") is the last item of the stat row: the key band has no other place for it (pd_key_html());
+         - five study cards, not seven: the approved doc keeps a senna study off the cards when its amount (Lewis 1997,
+           PMID 9301506) or its measurement lengths (Ewe 1993, PMID 8234436) cannot be filled from the paper. Neither is in
+           its abstract and neither paper has open text, so both stay where the copy links them ("More proof", the big
+           number, the timeline and the answers), and off the science page ('context' in ingredient_studies.php). The
+           page still links seven studies, as its stat row says;
+         - key card 3 says "people eating 80 g of prunes a day" where the approved copy says "people eating prunes every
+           day": in the abstract (PMID 29398337) only the 80 g group averaged 6.8 a week (the 120 g group averaged 5.6);
+         - the fourth How it works tile ("A Clean Break") carries the dagger the page puts on every tile. */
     'UPW-MAXDETOX-60' => [
-        'band' => 'Seven nights of cleansing, fiber and comfort, then a break',
-        'pd_head' => 'A seven-night herbal cleanse with a clear start and a clear finish',
+        'band' => 'Three working groups. Seven nights. Easier mornings.',   /* the page adds the dagger */
+        'seo' => '7-Night Herbal Colon Cleanse & Regularity Support',
+        'seo_desc' => 'Seven nights at bedtime: four cleansing herbs, psyllium and 380 mg of fennel, for regular mornings and a lighter, more comfortable feel. Then 6 to 8 weeks off.',
+        'eyebrow' => 'Regular · Comfortable · A fresh start',
+        'pd_head' => 'Regular mornings and a lighter feel: a seven-night herbal cleanse timed to work overnight.',
         'pd_points' => [
-            'Supports intestinal cleansing and the removal of colonic waste, with cascara sagrada, buckthorn and rhubarb at bedtime',
-            'Supports regularity and digestive comfort, with 200 mg of psyllium husk, 380 mg of fennel seed and 120 mg of ginger root',
+            'Regular, easy mornings, with 35 mg of cascara sagrada (10:1 extract), 120 mg of buckthorn bark, 100 mg of rhubarb root and senna leaf',
+            'Soft and easy to pass, with 200 mg of psyllium husk, the gel-forming fiber, plus flaxseed, citrus pectin, oat fiber and prune',
+            'A lighter, more comfortable feel, with 380 mg of fennel seed, the largest ingredient, plus 120 mg each of ginger root and licorice root',
+            'A fresh start for your gut, with Lactobacillus acidophilus to support healthy intestinal flora',
             'Supports weight loss as part of a diet and exercise program',
+        ],
+        'chips' => ['7 nights on, 6 to 8 weeks off', '4 cleansing herbs + 5 fiber sources', 'Four full 7-night programs per bottle', 'Formulated in the USA · GMP'],
+        'chips_note' => 'For adults 18 and over. Not for pregnant or nursing women. Read the label cautions before your first night',   /* the page adds the › and links it to the label fold */
+        'key' => [
+            'eyebrow' => 'The key ingredients',   /* no branded form is confirmed on the label */
+            'h' => 'Three working groups, one bedtime formula.',
+            'p' => 'Four cleansing herbs, five fiber sources, three comfort herbs and a probiotic, all in the same two capsules at bedtime.†',
+            'cards' => [
+                ['t' => 'The cleansing herbs: cascara, buckthorn and senna', 'lines' => [
+                    'Cascara sagrada, the bark of a tree native to western North America, as a 10:1 concentrated extract (35 mg). Buckthorn bark (Frangula alnus, 120 mg), from a tree native to Europe. Senna leaf, in the blend.',
+                    'Their plant compounds pass the stomach untouched. Your own gut bacteria switch them on in the large intestine. That takes hours, which is why you take MaxDetox at bedtime.',
+                    'In healthy volunteers, senna, alone or with psyllium, cut colon transit time from 39 hours to 17. (PMID 8234436)†',
+                ]],
+                ['t' => 'Rhubarb root (Rheum palmatum), 100 mg', 'lines' => [
+                    'The dried root of Chinese rhubarb, with a long history in traditional Chinese herbal practice.',
+                    'Its anthraquinones, including rhein, are switched on by gut bacteria in the large intestine, like cascara\'s.',
+                    'Why it is here: it supports regularity and intestinal cleansing, overnight.†',
+                ]],
+                ['t' => 'Psyllium husk, 200 mg, with four more fiber sources', 'lines' => [
+                    'The seed husk of Plantago ovata. It swells into a slick gel that holds water as it moves.',
+                    'Part of that gel passes through the colon unfermented and works as a natural lubricant. In 15 healthy adults, stool came out heavier and moister. (PMID 10966900)†',
+                    'Flaxseed, citrus pectin, oat fiber and prune add more fiber. In a 4-week randomized trial of healthy adults, people eating 80 g of prunes a day averaged 6.8 bowel movements a week, against 5.4 on water alone. (PMID 29398337)†',
+                ]],
+                ['t' => 'Fennel seed 380 mg, ginger root 120 mg, licorice root 120 mg', 'lines' => [
+                    'Fennel seed is the largest ingredient in MaxDetox. It is chewed after meals in India and used across Europe for occasional bloating and gas.',
+                    'Ginger root keeps the stomach moving after a meal. Licorice root soothes the digestive tract.†',
+                    'In a double-blind crossover study of 24 healthy volunteers, ginger sped digestion. The stomach emptied half of a test meal in 13.1 minutes, against 26.7 on placebo. (PMID 18403946)†',
+                ]],
+            ],
+            /* 7: the distinct studies the page links (8234436, 9301506, 40394972, 10966900, 29398337, 7825540, 18403946);
+               five of them are study cards under The science */
+            'stats' => ['7 nights', '4 cleansing herbs', '5 fiber sources', '**380 mg** of fennel, the largest ingredient', '16 ingredients', '7 published human studies on the page',
+                        'The herbs bring the timing. The fiber brings the ease. Fennel and ginger bring the comfort.†'],
+        ],
+        'does' => [
+            ['label' => 'Regular mornings', 'h' => 'Regular, easy mornings. The work happens while you sleep.†',
+             'p' => 'A sluggish gut makes the whole day feel heavy. MaxDetox goes to work at bedtime. Cascara sagrada, buckthorn bark, rhubarb root and senna leaf carry plant compounds that pass the stomach untouched. In the large intestine, your own gut bacteria switch them on. That takes hours, so the work happens overnight, while you sleep.†',
+             'with' => 'cascara sagrada bark (10:1 extract) 35 mg, buckthorn bark 120 mg, rhubarb root 100 mg, senna leaf (in the blend).',
+             'big' => [
+                 ['n' => '39 hours to 17.', 't' => 'In healthy volunteers, senna, alone or with psyllium, cut colon transit time from 39 hours to 17. (PMID 8234436)'],
+             ],
+             'more' => [
+                 'In 13 healthy adults, nine days of senna sped whole-gut transit and raised stool output and frequency. (PMID 9301506)',
+                 'In the same study as the big number, senna, psyllium and the two together each made stool heavier. (PMID 8234436)',
+                 'In 18 healthy volunteers, a 6-day course of senna sped whole-gut transit. (PMID 40394972)',
+             ]],
+            ['label' => 'Soft and easy', 'h' => 'Easy matters as much as regular.†',
+             'p' => 'Going is only half of it. Going easily is the other half. Psyllium husk swells into a slick gel that holds water, so stool stays soft and bulky. Flaxseed, citrus pectin, oat fiber and prune add more fiber. That is why MaxDetox puts fiber and herbs in the same capsule. The herbs bring the timing, and the fiber brings the ease.†',
+             'with' => 'psyllium husk 200 mg; flaxseed, citrus pectin, oat fiber and prune (in the blend).',
+             'big' => [
+                 ['n' => '+30% a week.', 't' => 'Healthy young adults eating flaxseed every day for 4 weeks had 30% more bowel movements a week. (PMID 7825540)'],
+                 ['n' => '6.8 a week, against 5.4.', 't' => 'In a 4-week randomized trial, 120 healthy adults with low fiber intakes ate prunes with water, or drank the water alone. Those eating 80 g of prunes a day averaged 6.8 bowel movements a week. The water group averaged 5.4. (PMID 29398337)'],
+             ],
+             'more' => [
+                 'In 15 healthy adults, psyllium made stool heavier and moister, and part of its gel passed through the colon unfermented as a lubricant. (PMID 10966900)',
+                 'At 120 g of prunes a day, stool weight rose by 32.8 g a day. On water alone it fell by 0.8 g. (PMID 29398337)',
+             ]],
+            ['label' => 'Lighter and comfortable', 'h' => 'A lighter feel, with comfort built in.†',
+             'p' => 'A backed-up gut feels tight and heavy, and clearing it out brings a lighter feel. Comfort comes built in too. Fennel seed is the largest ingredient in MaxDetox, at 380 mg. It is chewed after meals in India and used across Europe for occasional bloating and gas. Ginger root keeps your stomach moving after a meal, and licorice root soothes the digestive tract.†',
+             'with' => 'fennel seed 380 mg, ginger root 120 mg, licorice root 120 mg, plus the cleansing herbs and fibers above.',
+             'big' => [
+                 ['n' => '13 minutes, not 27.', 't' => 'In a double-blind crossover study of 24 healthy volunteers, the stomach emptied half of a test meal in 13.1 minutes with ginger. On placebo it took 26.7. (PMID 18403946)'],
+             ],
+             'more' => [
+                 'Ginger also made the stomach\'s contractions more frequent than placebo did. (PMID 18403946)',
+             ]],
+            ['label' => 'A fresh start', 'h' => 'A fresh start for your gut, then a clean break.†',
+             'p' => 'After travel, a heavy season of eating or a run of late nights, your gut deserves a reset. Seven nights clear the way. Lactobacillus acidophilus, one of the best-known probiotic bacteria, supports healthy intestinal flora. Then the 6 to 8 week break lets your gut settle back into its own rhythm, with fiber and water.†',
+             'with' => 'Lactobacillus acidophilus, the four cleansing herbs, psyllium husk 200 mg, flaxseed and prune.',
+             'big' => [
+                 ['n' => '16 days.', 't' => 'In 18 healthy volunteers, gut flora was back to its usual balance within 16 days of a 6-day senna course. (PMID 40394972)'],
+             ]],
+        ],
+        /* the 7-night program; the page prints "Day 30: Love it, or your money back." under it */
+        'timeline' => [
+            ['when' => 'Night 1', 'h' => 'Start gently.', 'p' => 'Take 1 capsule at bedtime with 8 ounces of water. The label allows 1 to 2, so start with 1 and go to 2 if you need it.'],
+            ['when' => 'Each morning', 'h' => 'The overnight work.†', 'p' => 'The cleansing herbs work in the large intestine while you sleep. In healthy volunteers, senna cut colon transit time from 39 hours to 17. (PMID 8234436)†'],
+            ['when' => 'Nights 2 to 7', 'h' => 'Keep the rhythm.†', 'p' => 'One or two capsules each bedtime, with a full glass of water. Fennel, ginger and licorice support comfort while the herbs work.†'],
+            ['when' => 'Night 7', 'h' => 'Stop.', 'p' => 'The label sets 7 days in a row as the limit.'],
+            ['when' => 'The next 6 to 8 weeks', 'h' => 'The fiber habit.†', 'p' => 'Between programs, fiber and water keep you regular. In 4-week studies of healthy adults, eating flaxseed or prunes every day meant more bowel movements each week. (PMID 7825540, 29398337)†'],
+        ],
+        'feel' => ['When will it work?', 'The cleansing herbs work in the large intestine, where your own gut bacteria switch them on. That takes hours, so you take MaxDetox at bedtime and the work happens overnight. In healthy volunteers, senna cut colon transit time from 39 hours to 17 (PMID 8234436).†'],
+        /* the approved questions after "When will it work?". "Can I take it with my medication?" takes the place of the
+           page's own: its answer ends with the label caution word for word (database/seed/supplement_facts.php). "How do I
+           take MaxDetox?", "Is it vegan?" and "What if it is not for me?" follow as they are. */
+        'faq' => [
+            ['Will it help with bloating?', 'That is fennel\'s job. Fennel seed is the largest ingredient, at 380 mg. It is chewed after meals in India and used across Europe for occasional bloating and gas. Ginger root and licorice root add digestive comfort.†'],
+            ['Will it help me lose weight?', 'MaxDetox supports weight loss as part of a diet and exercise program, as its label states. Seven nights make a clean starting line for a new eating plan.†'],
+            ['Will it cause cramps?', 'Start gently: 1 capsule on your first night, with a full 8-ounce glass of water. The label allows 1 to 2, so go to 2 only if you need it. Do not use MaxDetox if you have abdominal pain, diarrhea or loose stools. Rectal bleeding, abdominal cramping or no bowel movement after use may be a sign of a more serious condition. If that happens, see your doctor, as the label says.'],
+            ['Is it for occasional constipation?', 'Yes. MaxDetox is for relief of occasional constipation, the kind that comes with travel or a change in diet or schedule. Use it for up to 7 days, then take 6 to 8 weeks off. It is not for constipation that lasts. If your bowels are slow most weeks, see your doctor.†'],
+            ['Why only 7 days, and why the break?', 'Cleansing herbs are made for short, focused use. The label sets 7 days in a row, then at least 6 to 8 weeks before the next round. The break lets your gut settle back into its own rhythm. In 18 healthy volunteers, gut flora was back to its usual balance within 16 days of a 6-day senna course (PMID 40394972).'],
+            ['What do I do between programs?', 'Fiber and water. Eat beans, oats, vegetables and fruit every day, drink water, and walk. In 4-week studies of healthy adults, eating prunes or flaxseed every day meant more bowel movements (PMID 29398337, 7825540).†'],
+            ['Can I take it with my medication?', 'Ask your doctor first. The label says: Do not exceed recommended dose. This product contains cascara sagrada, rhubarb, buckthorn bark, and senna leaves. This product should be consumed with at least a full glass of liquid. Consuming this product without enough liquid may cause choking. Do not consume this product if you have difficulty in swallowing. This product is not intended for pregnant or nursing mothers or children under the age of 18. Do not use this product if you have abdominal pain, diarrhea or loose stools. Rectal bleeding, abdominal cramping, and/or failure to have a bowel movement after the use of a laxative formula may be an indication of a more serious condition. Should this occur, or if you have a known medical condition and are taking medication, consult your physician prior to taking this or any dietary supplement. This product is manufactured and packaged in a facility which may also process milk, soy, wheat, egg, peanuts, tree nuts, fish and crustacean shellfish.'],
+            ['Does it contain nuts?', 'Yes. It contains black walnut hull, a tree nut, as the label states.'],
         ],
         'story' => [
             'eyebrow' => 'The MaxDetox difference',
@@ -974,12 +1235,21 @@ return [
             ],
         ],
         'compare' => [
-            ['Program length', 'Up to 7 days, then 6 to 8 weeks off', 'Varies'],
-            ['When you take it', 'At bedtime, with 8 ounces of water', 'Varies'],
-            ['Comfort herbs', 'Fennel seed and ginger root in every serving', 'Varies'],
-            ['Fiber', 'Psyllium husk, with flaxseed, citrus pectin and oat fiber', 'Varies'],
+            ['Cleansing herbs', 'Four: cascara sagrada, buckthorn, rhubarb root and senna', 'Varies'],
+            ['Fiber in the same capsule', 'Psyllium husk, with flaxseed, citrus pectin, oat fiber and prune', 'Varies'],
+            ['Comfort herbs', 'Fennel seed, the largest ingredient, with ginger and licorice', 'Varies'],
+            ['A probiotic', 'Lactobacillus acidophilus', 'Sometimes'],
+            ['When you take it', 'At bedtime, so the herbs work overnight', 'Varies'],
+            ['A program with an end date', '7 nights, then 6 to 8 weeks off, printed on the label', 'Varies'],
         ],
-        'science' => ['psyllium', 'ginger'],
+        /* the approved table's study cards, grouped by the outcome its table gives each (flaxseed: Regular); the two senna
+           studies whose amount or lengths are not in their abstracts (9301506, 8234436) are linked in the copy and are
+           not cards (see the note above) */
+        'science' => [
+            'Regular mornings' => ['senna-40394972', 'flaxseed-7825540'],
+            'Soft and easy' => ['psyllium', 'prune-29398337'],
+            'Lighter and comfortable' => ['ginger'],
+        ],
     ],
     'UPW-THRIVE-60' => [
         'band' => 'The daily basics, in the forms that matter',

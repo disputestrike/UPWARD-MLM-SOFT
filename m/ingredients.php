@@ -13,7 +13,7 @@ $CATS = [
   'cells' => ['Cells & antioxidants', ['glutathione','nac','nmn','superoxide-dismutase','sulforaphane','resveratrol','quercetin','cordyceps','milk-thistle','moringa','grape-seed','pomegranate','blueberry','schisandra','aloe-vera','beta-glucan','astragalus','blue-green-algae','l-glutamine','black-pepper','nori','turmeric','selenium']],
   'men' => ["Men's vitality", ['tongkat-ali','ashwagandha','maca','korean-red-ginseng','saffron','boron','zinc']],
   'urinary' => ['Urinary & kidney', ['cranberry','cats-whiskers','dandelion','corn-silk','pumpkin-seed','nettle','horsetail','japanese-grape','pine-seed','yam','knotweed']],
-  'cleanse' => ['Cleansing & digestion', ['cascara-sagrada','psyllium','fennel','ginger','black-walnut','buckthorn','licorice','rhubarb','acidophilus']],
+  'cleanse' => ['Cleansing & digestion', ['cascara-sagrada','psyllium','fennel','ginger','black-walnut','buckthorn','licorice','rhubarb','acidophilus','citrus-pectin','flaxseed','cayenne','oat-fiber','prune']],
   'vitamins' => ['Vitamins & minerals', ['vitamin-a','vitamin-c','vitamin-d3','vitamin-e','vitamin-b6','methylcobalamin','folate','thiamin','riboflavin','niacin','biotin','pantothenic-acid','choline','calcium','magnesium','potassium','copper','manganese','phosphorus']],
   'greens' => ['Greens, enzymes & botanicals', ['enzymes-probiotic','spirulina','fruit-veg-blend','green-tea','echinacea','gotu-kola','kelp','lecithin','citrus-bioflavonoids','chlorophyll','wheat-grass','safflower','paba','oat','apple-pectin','octacosanol','peat']],
 ];

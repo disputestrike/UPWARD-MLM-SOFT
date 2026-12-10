@@ -49,8 +49,7 @@ return [
     ['h' => 'Where a supplement fits', 'p' => "GlucoseMax gathers dihydroberberine, gymnema, alpha lipoic acid, benfotiamine, white mulberry leaf, vitamin D3 and chromium. In a randomized crossover trial, 100 mg of dihydroberberine put far more berberine into the blood than 500 mg of regular berberine. Taken with your largest starchy meal, GlucoseMax works alongside the plate-and-walk habits to support healthy blood sugar already within the normal range.† If you take medication for blood sugar, talk to your doctor before you start."],
   ],
   'faq' => [
-    ['q' => 'Why take it with a meal?', 'a' => 'White mulberry leaf works on the starch and sugar in your meal, so the meal is when it does its job.'],
-    ['q' => 'Which meal?', 'a' => 'Your largest starchy meal of the day.'],
+    ['q' => 'Why take it with a meal, and which one?', 'a' => 'White mulberry leaf works on the starch and sugar in your meal, so the meal is when it does its job. Take it with your largest starchy meal of the day.'],
     ['q' => 'Is fruit a problem?', 'a' => 'Whole fruit, no. Fruit juice, yes; it is sugar without the fiber.'],
   ],
 ],
@@ -121,8 +120,8 @@ return [
     ['h' => 'Where a supplement fits', 'p' => "MaxDetox is a short cleanse: cascara sagrada with fennel, ginger, psyllium, licorice, buckthorn and a probiotic, taken at bedtime for up to seven days and then not again for six to eight weeks. That seven-day rhythm is the design: a focused reset, then a rest. As its label says, it is for adults, and not for use in pregnancy, while nursing, or with abdominal pain, diarrhea or loose stools."],
   ],
   'faq' => [
-    ['q' => 'Can I take MaxDetox every day?', 'a' => 'MaxDetox is a seven-day program: up to seven days, then a break of six to eight weeks. Between programs, fiber and water keep things regular.'],
-    ['q' => 'Does MaxDetox support weight loss?', 'a' => 'Yes, as part of a diet and exercise program, as its label states, alongside intestinal cleansing.†'],
+    ['q' => 'Why only 7 days, and why the break?', 'a' => 'Cleansing herbs are made for short, focused use. The label sets 7 days in a row, then at least 6 to 8 weeks before the next round. The break lets your gut settle back into its own rhythm.'],
+    ['q' => 'Will it help me lose weight?', 'a' => 'MaxDetox supports weight loss as part of a diet and exercise program, as its label states. Seven nights make a clean starting line for a new eating plan.†'],
     ['q' => 'Is it vegan?', 'a' => 'No. The capsule is bovine gelatin, as the label states.'],
   ],
 ],

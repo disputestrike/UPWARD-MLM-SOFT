@@ -1421,9 +1421,9 @@ gap_check('(c) CellifeIQ draws its outcome page: the premium ingredients, five o
     && substr_count(gap_between($cell, '<ol class="expect-steps pd-timeline">', '</ol>'), '<li>') === 5 && str_contains($cell, 'the only one with FDA GRAS-notified status') && !str_contains($cell, '<section class="pd-story"'), gap_rb_snip($cell));
 $detox = $pdPage(GAP_PD_DETOX);
 $detoxPts = gap_between($detox, '<ul class="pd-points">', '</ul>');
-gap_check('(c) MaxDetox: its seven-night headline, three benefits, the weight-loss one with its condition, and still no supply ladder',
-    $pdClean($detox) && str_contains($detox, 'A seven-night herbal cleanse with a clear start and a clear finish<sup>&dagger;</sup>') && substr_count($detoxPts, '<li>') === 3
-    && str_contains($detoxPts, '<li>Supports weight loss as part of a diet and exercise program<sup>&dagger;</sup></li>') && !str_contains($detox, 'id="ladder"') && str_contains($detox, 'A program of up to 7 days'), gap_rb_snip($detox));
+gap_check('(c) MaxDetox: its outcome headline (approved 2026-12-08), five benefits, the weight-loss one last with its condition, and still no supply ladder',
+    $pdClean($detox) && str_contains($detox, '<p class="pd-outcome">Regular mornings and a lighter feel: a seven-night herbal cleanse timed to work overnight.<sup>&dagger;</sup></p>') && substr_count($detoxPts, '<li>') === 5
+    && str_ends_with($detoxPts, '<li>Supports weight loss as part of a diet and exercise program<sup>&dagger;</sup></li>') && !str_contains($detox, 'id="ladder"') && str_contains($detox, 'A program of up to 7 days'), gap_rb_snip($detox));
 gap_check('(c) MaxDetox states Mix & save once by its button, since its one-time bottles take it too', substr_count($detox, 'Mix &amp; save: any 2 bottles') === 1 && str_contains($detox, 'class="pd-mix"'));
 $thrive = $pdPage(GAP_PD_THRIVE);
 gap_check('(c) Thrive: its headline and three benefits; a product with no description keeps its pitch where it was', $pdClean($thrive) && str_contains($thrive, '<p class="pd-outcome">The daily basics, in the forms that matter<sup>&dagger;</sup></p>')

@@ -269,6 +269,111 @@ Do not exceed the recommended dose. Consult a qualified healthcare professional 
 *These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
 TXT;
 
+/* GlucoseMax (approved 2026-12-08): the approved first line as the pitch, then 095's story (the live fixes: chromium in
+   the EU register's words, gymnema for the sweet tooth), the approved benefits and the four How it works tiles under
+   their approved band ("One formula, four jobs, taken with one meal."), 095's core ingredients and why, the label's
+   directions word for word, and the label caution word for word with the label's own closing line in Warnings. The
+   approved tiles read "**Steady After Meals.**"; here "**Steady After Meals:**", the format product_copy_parts() reads. */
+$text['UPW-GLUCOSEMAX-60'] = <<<'TXT'
+200 mg of dihydroberberine, the better-absorbed berberine, with mulberry leaf, gymnema and benfotiamine, for steady sugar after meals, fewer cravings and steadier afternoons.*
+
+After a meal, sugar makes a trip: from your gut into your blood, then from your blood into your cells, where mitochondria turn it into energy. GlucoseMax is built to follow that whole trip, with an ingredient chosen for each stop and a form chosen for each ingredient. Seven ingredients in two capsules a day, taken with a meal.*
+
+The headline is dihydroberberine. Berberine, the yellow compound in barberry and goldenseal, is hard for the body to absorb. Your gut bacteria help by turning some of it into dihydroberberine, a form that crosses the gut wall more easily and becomes berberine again inside the intestinal wall. GlucoseMax starts with that form, at 200 mg. In a randomized, double-blind crossover trial, dihydroberberine put more berberine into the blood than a plain berberine dose up to five times larger. Inside cells, berberine acts on the cell's own fuel sensor, AMPK.*
+
+Each of the other stops has its own ingredients. In the gut, white mulberry leaf standardized to 1% DNJ slows the enzymes that turn starches into glucose. In a randomized, double-blind crossover trial in healthy adults, a white mulberry leaf extract supported a gentler rise in blood sugar and insulin after a carbohydrate drink. At the cell, alpha lipoic acid works on the pathway that brings glucose transporters to the cell surface, and chromium contributes to the maintenance of normal blood glucose levels. In the mitochondria, alpha lipoic acid and vitamin B1 are both working parts of the enzymes that turn glucose into energy. Benfotiamine is the form of B1 the body absorbs far better: in healthy volunteers it was about eleven times as bioavailable as thiamine hydrochloride. Gymnema, standardized to 25% gymnemic acids, is studied for the sweet tooth, and vitamin D3 adds 1,000 IU.*
+
+## What it supports
+- Supports a healthy blood sugar response after meals*
+- Supports healthy blood sugar already within the normal range*
+- Helps curb cravings and hunger*
+- Supports steady daily energy and healthy carbohydrate metabolism*
+- Supports healthy insulin function and antioxidant defense*
+
+## How the formula works
+- **Steady After Meals:** White mulberry leaf meets the starch in your meal, and dihydroberberine brings berberine in its better-absorbed form.*
+- **Fewer Cravings:** Chromium picolinate and gymnema, two ingredients studied for hunger, cravings and the sweet tooth.*
+- **Steadier Afternoons:** Benfotiamine, the better-absorbed vitamin B1, for the energy your cells make from food.*
+- **Healthy Insulin Function:** Alpha lipoic acid works on the pathway that brings glucose transporters to the cell surface.*
+
+## Core ingredients
+- **Dihydroberberine**, 200 mg: the better-absorbed form of berberine; supports healthy blood sugar.*
+- **Gymnema sylvestre extract (25% gymnemic acids)**, 400 mg: an Ayurvedic vine called gurmar, studied for the sweet tooth.*
+- **Alpha lipoic acid**, 300 mg: supports healthy glucose metabolism and antioxidant defense.*
+- **Benfotiamine**, 250 mg: the better-absorbed form of vitamin B1; supports healthy carbohydrate metabolism.*
+- **White mulberry leaf extract (standardized to 1% DNJ)**, 200 mg: supports healthy blood sugar after meals.*
+- **Chromium (as chromium picolinate)**, 200 mcg: contributes to the maintenance of normal blood glucose levels.*
+- **Vitamin D3 (cholecalciferol)**, 25 mcg (1,000 IU): supports bone, muscle and immune health.*
+
+## Why GlucoseMax
+- Dihydroberberine at 200 mg, the form your gut bacteria make before berberine is absorbed.
+- Benfotiamine, the form of vitamin B1 the body absorbs far better than ordinary thiamine.
+- Built around a meal's path through the gut, the cell and the mitochondria, with an ingredient for each stop.*
+- 15 days in a bottle; two bottles cover a month.
+
+## Suggested use
+Adults take two capsules daily, preferably with a meal, or as directed by a qualified healthcare professional.
+
+## Warnings
+Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, particularly medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs. Keep out of the reach of children. Do not use if the safety seal is damaged or missing. Store in a cool, dry place.
+
+30 capsules, 15 servings. Dietary supplement.
+
+*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
+TXT;
+/* MaxDetox (approved 2026-12-08): the approved first line as the pitch, then 095's story (the live fixes), the approved
+   benefits and the four How it works tiles under their approved band ("Three working groups. Seven nights. Easier
+   mornings."), 095's core ingredients and why, the label's directions, and the label caution word for word with the
+   label's own closing line in Warnings. The approved fourth tile ("A Clean Break") has no dagger, so it has no "*" here;
+   the page puts one on every tile. */
+$text['UPW-MAXDETOX-60'] = <<<'TXT'
+A 7-day bedtime herbal cleanse for regular mornings and a lighter, more comfortable feel: four cleansing herbs, psyllium fiber and 380 mg of fennel. Then 6 to 8 weeks off.*
+
+MaxDetox is a short herbal cleansing program for occasional use, built in three working groups. The cleansing herbs come first: cascara sagrada, buckthorn bark, rhubarb root and senna leaf. They carry anthranoid glycosides, plant compounds that pass through the stomach and small intestine untouched. In the large intestine, resident bacteria turn them into their active form, which supports intestinal cleansing and the removal of colonic waste. That takes hours, which is why you take MaxDetox at bedtime, with a full glass of water.*
+
+Fiber travels with them. Psyllium husk forms a gel that holds on to water, and in a controlled-diet study part of that gel passed through the colon unfermented, leaving stool heavier and moister. Flaxseed, citrus pectin, oat fiber and prune add more. Comfort comes built in. Fennel seed, the largest ingredient on the label at 380 mg, has a long traditional use for occasional bloating and gas, and ginger root sped the emptying of the stomach against placebo in healthy volunteers. Licorice root, black walnut hull, cayenne, aloe vera and Lactobacillus acidophilus complete the formula.*
+
+The program has a clear end. Take 1 to 2 capsules at bedtime for up to 7 days, then wait at least 6 to 8 weeks before the next round. MaxDetox supports weight loss as part of a diet and exercise program.*
+
+## What it supports
+- Supports regularity and intestinal cleansing, overnight*
+- Supports the removal of colonic waste*
+- Supports digestive comfort with ginger, and eases occasional bloating with fennel*
+- Supports healthy intestinal flora, with Lactobacillus acidophilus*
+- Supports weight loss as part of a diet and exercise program*
+
+## How the formula works
+- **Overnight Regularity:** Cascara sagrada, buckthorn, rhubarb and senna work in the large intestine while you sleep.*
+- **Soft and Easy:** Psyllium husk, flaxseed, citrus pectin, oat fiber and prune hold water and add gentle bulk.*
+- **Comfort Built In:** Fennel seed, ginger root and licorice support digestive comfort while the herbs work.*
+- **A Clean Break:** Up to 7 nights, then 6 to 8 weeks off, as the label directs.
+
+## Core ingredients
+- **Fennel seed powder**, 380 mg: supports digestive comfort.*
+- **Psyllium husk powder**, 200 mg: gel-forming fiber that supports regularity.*
+- **Buckthorn bark powder (Frangula alnus)**, 120 mg, **rhubarb root powder (Rheum palmatum)**, 100 mg, and **cascara sagrada bark (10:1 extract)**, 35 mg: the cleansing herbs.*
+- **Ginger root powder**, 120 mg, and **licorice root powder**, 120 mg: support digestive comfort.*
+- **Black walnut hull powder**, 100 mg: a traditional cleansing herb (a tree nut).*
+- **Proprietary blend**, 100.2 mg: citrus pectin, flaxseed, aloe vera leaf, cayenne, senna leaf, oat fiber, prune and Lactobacillus acidophilus.*
+
+## Why MaxDetox
+- A program with a beginning and an end: up to 7 days at bedtime, then a 6 to 8 week break.
+- Cleansing herbs, gel-forming fiber and comfort herbs, together in every serving.*
+- Fennel seed is the largest single ingredient, at 380 mg.
+- Sixteen ingredients, taken at bedtime.
+
+## Suggested use
+- **For occasional use only:** Take 1 to 2 capsules at bedtime with 8 ounces of water, or as directed by a healthcare professional. Take for no more than 7 days continuously.
+- **Short-term cleansing program:** Take 1 to 2 capsules at bedtime with 8 ounces of water for up to 7 days, or as directed by a healthcare professional. Do not repeat the cleansing program for at least 6 to 8 weeks.
+
+Capsule: gelatin (bovine). Contains tree nuts (black walnut).
+
+## Warnings
+Do not exceed recommended dose. This product contains cascara sagrada, rhubarb, buckthorn bark, and senna leaves. This product should be consumed with at least a full glass of liquid. Consuming this product without enough liquid may cause choking. Do not consume this product if you have difficulty in swallowing. This product is not intended for pregnant or nursing mothers or children under the age of 18. Do not use this product if you have abdominal pain, diarrhea or loose stools. Rectal bleeding, abdominal cramping, and/or failure to have a bowel movement after the use of a laxative formula may be an indication of a more serious condition. Should this occur, or if you have a known medical condition and are taking medication, consult your physician prior to taking this or any dietary supplement. This product is manufactured and packaged in a facility which may also process milk, soy, wheat, egg, peanuts, tree nuts, fish and crustacean shellfish. Keep out of the reach of children. Do not use if the safety seal is damaged or missing. Store in a cool, dry place.
+
+*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
+TXT;
+
 return [
     'text' => $text,
     'was' => [
@@ -283,5 +388,11 @@ return [
         /* 095's text (the live fixes changed UroBalance), 064's own text, and the two both accepted (063's text and the live
            text 063 replaced) */
         'UPW-UROBALANCE-60' => ['8245135be5a04f2bee4c496c90d2ec2c40d7240453b910dcf24d036f5c3327e9', 'aef7d149d6633bfb1646d905940235e82e1f175e697e0b64f22b0b2821777f5a', 'b87562a02519d384efb3bec59b8f7d11bd00348c7afc7d467365b3f0d53b3719', '3efa3c009d1a451376db3da20ff910d0e031500d4e32a16d53476abcd6789f72'],
+        /* 064's own text and the two 064 accepted (063's text and the live text 063 replaced), which are also every digest
+           095 accepted, and 095's own text (the live fixes, 2026-12-08) */
+        'UPW-GLUCOSEMAX-60' => ['819ece99f99dce4110dc8218b68f320917013c359373ac3569b510638ace598e', '0b9882baa6e43b064ee5a936aa3c16aef61855d9de3e7ca654fbc5dfcc797c0c', 'b34f0bdfd8ade8af5a2b63d066817f2a0c9b70562137c411c00f4a5df4cdf05c', 'a9557e5f177152422d654a9400bfbd7885907f3bd5c8f8feec8f96ee66923c2c'],
+        /* 064's own text and the two 064 accepted (063's text and the live text 063 replaced), which are also every digest
+           095 accepted, and 095's own text (the live fixes, 2026-12-08) */
+        'UPW-MAXDETOX-60' => ['e8b7542070d27fd98b4aa65a55fdd8e7c89698e08942fbd89d55b1681a48cfeb', '4871c2738f02c8cb1624bba054f7c35979a8595138b5368b63d61ba6753171b4', 'd047ca3c6c59937f4b4ca67aa77c67748631d305b00f6323645413c66e18f406', '88a234544d834933bf6c18244618740d6d53e0171ed955800622e6b55b6e00f3'],
     ],
 ];

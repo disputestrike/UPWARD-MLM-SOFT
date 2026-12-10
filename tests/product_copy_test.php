@@ -389,10 +389,15 @@ $ing = require $root.'/database/seed/ingredients.php';
 pc('kelp, bladderwrack and nori (fix 5): a plain "what" line, no iodine or thyroid claim (no iodine amount is printed)',
     !preg_match('/iodine|thyroid/i', json_encode([$ing['kelp'], $ing['bladderwrack'], $ing['nori']])) && $ing['kelp']['why'] === '' && $ing['bladderwrack']['why'] === '' && $ing['nori']['why'] === '');
 $gluAll = $copy['text']['UPW-GLUCOSEMAX-60'].json_encode(product_outcome('UPW-GLUCOSEMAX-60'), JSON_UNESCAPED_UNICODE).$guideText('UPW-GLUCOSEMAX-60').$learnText('healthy-blood-sugar').$learnText('chromium').$learnText('gymnema').$learnText('alpha-lipoic-acid');
+/* the outcome page's approved pitch (2026-12-08) lists the formula's outcomes after its ingredients, "with mulberry leaf,
+   gymnema and benfotiamine, for steady sugar after meals, fewer cravings and steadier afternoons": that exact clause
+   credits the formula, not gymnema, so it alone is set aside before the gymnema check; any other line that puts gymnema
+   with sugar after meals still fails */
+$gluFix6 = str_replace('with mulberry leaf, gymnema and benfotiamine, for steady sugar after meals, fewer cravings and steadier afternoons', '', $gluAll);
 pc('GlucoseMax (fix 6): chromium in the EU register\'s words, never "the normal action of insulin"; no "sensitivity"; gymnema for the sweet tooth, never for sugar after meals or "in the gut"; the meal FAQ names mulberry only',
-    !preg_match('/action of insulin|sensitivity|food in your stomach|gymnema[^."\n]*(after meals|sugar metabolism)|act in the gut|in the gut they|in the gut: white mulberry and gymnema/i', $gluAll)
+    !preg_match('/action of insulin|sensitivity|food in your stomach|gymnema[^."\n]*(after meals|sugar metabolism)|act in the gut|in the gut they|in the gut: white mulberry and gymnema/i', $gluFix6)
     && str_contains($gluAll, 'contributes to the maintenance of normal blood glucose levels') && str_contains($ing['gymnema']['why'], 'sweet tooth'),
-    (string)(preg_match('/.{0,60}(action of insulin|sensitivity|food in your stomach|gymnema[^."\n]*(after meals|sugar metabolism)|act in the gut|in the gut they|in the gut: white mulberry and gymnema).{0,30}/i', $gluAll, $mm) ? $mm[0] : ''));
+    (string)(preg_match('/.{0,60}(action of insulin|sensitivity|food in your stomach|gymnema[^."\n]*(after meals|sugar metabolism)|act in the gut|in the gut they|in the gut: white mulberry and gymnema).{0,30}/i', $gluFix6, $mm) ? $mm[0] : ''));
 $garlic = (string)($studies['aged-garlic-40084199']['found'] ?? '').$learnText('aged-garlic');
 pc('aged garlic (fix 7): the athletes trial shows what its tables show, 11.8 watts at the lactate threshold and recovery 0.6 days sooner, never "raised VO2max" or arterial flexibility',
     !preg_match('/VO2 ?max|arterial flexibility/i', $garlic) && str_contains($garlic, '11.8 more watts') && str_contains($garlic, '0.6 days sooner'));
@@ -400,8 +405,8 @@ pc('CardioFlow (fix 8): bergamot is named as the label prints it, the polyphenol
 $detox = $copy['text']['UPW-MAXDETOX-60'];
 pc('MaxDetox (fix 9): the Warnings print the label caution word for word, and nothing the label does not print',
     str_contains($detox, "## Warnings\n".supplement_facts('UPW-MAXDETOX-60')['caution'].' Keep out of the reach of children.') && !str_contains($detox, 'Stop use and consult'));
-pc('MaxDetox (fix 9): prune is its own row, never under the probiotic, and the aloe line is MaxDetox\'s 200:1 leaf extract, not CellifeIQ\'s gel',
-    $guideKey('UPW-MAXDETOX-60', 'Lactobacillus acidophilus') === 'acidophilus' && $guideKey('UPW-MAXDETOX-60', 'Prune Fruit Powder') === '' && $guideKey('UPW-MAXDETOX-60', 'Aloe Vera Leaf (200:1 Extract)') === 'aloe-vera-leaf'
+pc('MaxDetox (fix 9): prune is its own row with its own guide line, never under the probiotic, and the aloe line is MaxDetox\'s 200:1 leaf extract, not CellifeIQ\'s gel',
+    $guideKey('UPW-MAXDETOX-60', 'Lactobacillus acidophilus') === 'acidophilus' && $guideKey('UPW-MAXDETOX-60', 'Prune Fruit Powder') === 'prune' && $guideKey('UPW-MAXDETOX-60', 'Aloe Vera Leaf (200:1 Extract)') === 'aloe-vera-leaf'
     && !preg_match('/inner leaf gel|polymannose/i', $guideText('UPW-MAXDETOX-60')) && product_label_ingredient_count('UPW-MAXDETOX-60') === 16 && $guideKey('UPW-CELLIFEIQ-60', 'Aloe Vera Extract') === 'aloe-vera');
 pc('Thrive (fix 10): broccoli, dandelion root, blueberry, pomegranate and grape seed read as its label prints them; CellifeIQ keeps its own entries',
     $guideKey('UPW-THRIVE-60', 'Broccoli (floret & stalk)') === 'broccoli' && $guideKey('UPW-THRIVE-60', 'Dandelion Root') === 'dandelion-root' && $guideKey('UPW-THRIVE-60', 'Blueberry Fruit') === 'blueberry-fruit'

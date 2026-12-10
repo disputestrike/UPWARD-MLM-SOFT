@@ -233,11 +233,21 @@ pp('the first screen: the eyebrow falls back to the goal, up to five bullets, an
     && str_contains($page, "if (\$__seoDesc !== '') \$PDESC = \$__seoDesc;") && str_contains($page, "product_outcome(\$__seoSku)['seo_desc']"));
 pp('the chips ask the lab gate with the page\'s own SKU, and the line under them does not repeat a tested chip',
     str_contains($page, "pd_chips_html(\$__po['chips'] ?? [], \$__labSku)") && str_contains($page, "(\$__labs && !\$__chipLab) ? 'Third-party lab tested' : ''"));
+/* a bottle's own line under the chips (MaxDetox's approved safety line): only where its copy has one, right after the chips, through pd_rich, opening the label fold */
+$__cnAt = strpos($page, "\$__chipNote = pd_str(\$__po['chips_note'] ?? '');");
+pp('the line a bottle\'s copy puts under its chips prints right after them, through pd_rich, links to the label fold, and prints nothing where unset',
+    $__cnAt !== false && strpos($page, 'echo $__chips;') < $__cnAt && $__cnAt < strpos($page, 'class="pd-reassure"')
+    && str_contains($page, "if (\$__chipNote !== '') echo '<p class=\"pd-seelabel pd-chipnote\">', \$__facts ? '<a href=\"#facts\" data-open-label><span>'.pd_rich(\$__chipNote).' <span aria-hidden=\"true\">&rsaquo;</span></span></a>' : pd_rich(\$__chipNote), '</p>'; ?>"));
 pp('the timeline replaces the thirty-day steps when set, for a short program too, with the bottle sentence after stage 1 and the guarantee as its own line',
     str_contains($page, '$__steps = !$program || $__tl;') && str_contains($page, '<h2 class="h2" id="expect-h">What to expect over time</h2>') && str_contains($page, 'pd_timeline_html($__tl, $__exNote)')
     && str_contains($page, '<p class="pd-expect-guar"><b>Day 30: Love it, or your money back.</b>') && str_contains($page, 'Your first thirty days, step by step.'));
 pp('the questions: the feel question, then the bottle\'s own, then the generic ones, its own printed through pd_rich',
     str_contains($page, '$__qs = pd_faq_order(array_slice($__qs, 0, $__nFirst), $__own, array_slice($__qs, $__nFirst));') && str_contains($page, "!empty(\$__qa[4]) ? pd_rich(\$__q) : esc(\$__q)"));
+/* the compare rows and the What's inside lead keep a number with its unit on a phone, as the new blocks do: "Benfotiamine,
+   250 / mg" and "alpha lipoic acid 300 / mg" split at 375 and 390 px (GlucoseMax's re-verify, 2026-12-09) */
+pp('the compare rows and the What\'s inside lead print through pd_rich, so "250 mg" never breaks after the 250',
+    str_contains($page, '<tr><td><?= pd_rich((string)$__cr[0]) ?></td><td class="y"><?= pd_rich((string)$__cr[1]) ?></td><td><?= pd_rich((string)$__cr[2]) ?></td></tr>')
+    && str_contains($page, '<?= pd_rich($__inLead) ?><sup>&dagger;</sup>') && !str_contains($page, 'esc((string)$__cr[') && !str_contains($page, 'esc($__inLead)'));
 pp('the outcome blocks are never drawn for a pack (its outcome holds no blocks)', str_contains($page, "\$__po = (!\$isPack && function_exists('product_outcome')) ? product_outcome(facts_sku(\$p)) : ['outcome' => ''];")
     && str_contains($page, "\$__eyebrow = (!\$isPack && function_exists('product_outcome'))"));
 $css = pp_read($root, 'm/inc/upward.css');
@@ -271,7 +281,7 @@ foreach ($converted as $sku) {
     $b = $pages[$sku]; $o = product_outcome($sku); $f = supplement_facts($sku); $name = (string)($f['name'] ?? $sku);
     /* every string the page prints from the new keys, and its first-screen lines */
     $strings = static function ($v) use (&$strings): array { if (is_string($v)) return [$v]; $out = []; if (is_array($v)) foreach ($v as $x) $out = array_merge($out, $strings($x)); return $out; };
-    $fields = []; foreach (array_merge($newKeys, ['pd_head', 'pd_points']) as $k) $fields[$k] = $strings($b[$k] ?? []);
+    $fields = []; foreach (array_merge($newKeys, ['pd_head', 'pd_points', 'chips_note']) as $k) $fields[$k] = $strings($b[$k] ?? []);
     $all = implode("\n", array_merge(...array_values($fields)));
     $eyebrow = array_map('trim', explode('·', (string)($b['eyebrow'] ?? '')));
     pp("{$name}: the eyebrow names three outcomes (\"A · B · C\")", count($eyebrow) === 3 && !in_array('', $eyebrow, true), (string)($b['eyebrow'] ?? ''));
@@ -304,6 +314,12 @@ foreach ($converted as $sku) {
     $sciKeys = array_is_list($sci) ? $sci : array_merge(...array_values(array_map(static fn($x) => (array)$x, $sci)));
     pp("{$name}: its studies are grouped by outcome, two to eighteen, each shown once", !array_is_list($sci) && count($sciKeys) >= 2 && count($sciKeys) <= 18 && count(array_unique($sciKeys)) === count($sciKeys)
         && !array_filter($sciKeys, static fn($k) => !study_shown($studies[$k] ?? null)) && !array_filter(array_keys($sci), static fn($g) => !is_string($g) || trim($g) === ''));
+    /* a 'context' record (an animal study, a study of no ingredient, a safety study) is linked from the copy, never a card */
+    $ctx = array_values(array_filter($sciKeys, static fn($k) => !empty($studies[$k]['context'])));
+    pp("{$name}: no study card is a record kept for context only", !$ctx, implode(', ', $ctx));
+    /* its own "Can I take it with my medication?" replaces the page's, so it ends with the label caution word for word */
+    foreach (pd_faq_items($b['faq'] ?? []) as $qa) if (pd_faq_key($qa[0]) === pd_faq_key('Can I take it with my medication?'))
+        pp("{$name}: its own medication answer gives the label caution word for word", (string)($f['caution'] ?? '') !== '' && str_ends_with($qa[1], 'The label says: '.(string)$f['caution']), $qa[1]);
     preg_match_all('/\(PMIDs? (\d{4,9}(?:\s*(?:,|;|and)\s*\d{4,9})*)\)/', $all, $pm);
     $cited = []; foreach ($pm[1] as $list) foreach (preg_split('/\s*(?:,|;|and)\s*/', $list) ?: [] as $id) $cited[$id] = true;
     $unknown = array_keys(array_diff_key($cited, $studyPmids));
@@ -326,6 +342,12 @@ foreach ($converted as $sku) {
         /* cardioflow.md, 2026-12-08: "Eleven cards in four groups"; the stat "11 published human studies" counts the eleven
            cards under The science, and three more studies (8457236, 35342994, 2779364) are linked line by line in the copy */
         'UPW-CARDIOFLOW-60' => true,
+        /* allprod/build/md/glucosemax.md, 2026-12-08: the approved doc defines its stat "12 published human studies" as the
+           twelve numbered study cards of its "The studies we add" table. The nine studies it cites line by line ("Cited in
+           the copy, no card needed") are left out of that count by design: six human studies of its ingredients (28501729,
+           30142838, 1776825, 33727798, 21870106, 36558446), two human studies that test no ingredient (33846643, 30951762)
+           and one animal study (26174047). The page links 21 distinct PMIDs in all. */
+        'UPW-GLUCOSEMAX-60' => true,
     ];
     $cardCount = count(array_unique(array_filter(array_map(static fn($k) => (string)($studies[$k]['pmid'] ?? ''), $sciKeys), 'strlen')));
     $expected = isset($countsCards[$sku]) ? $cardCount : count($onPage);
@@ -382,6 +404,12 @@ foreach ($converted as $sku) {
         /* the key band and the outcome sections always draw; Who it is for only where the copy has one (CellifeIQ's has none) */
         && str_contains($drawn, '<section class="pd-key"') && str_contains($drawn, '<section class="pd-does"') && (empty($b['who']) || str_contains($drawn, '<section class="pd-who"')));
     if (isset($b['pd_head'])) pp("{$name}: its headline is stored without the dagger the page adds", !str_contains((string)$b['pd_head'], '†'));
+    /* the line under the chips is a safety or credential line, not a claim: one line, no dagger, no study marker, no › (the page adds it), and any number in it is the label's */
+    if (isset($b['chips_note'])) {
+        $note = $b['chips_note']; preg_match_all('/\d+/', is_string($note) ? $note : '', $nm);
+        $noteOff = array_values(array_filter($nm[0], static fn($n) => !preg_match('/\b'.$n.'\b/', (string)($f['caution'] ?? '').' '.$label)));
+        pp("{$name}: the line under its chips is one plain line, with no dagger, study marker or ›, and only the label's numbers", is_string($note) && trim($note) !== '' && !preg_match('/†|\(PMID|›|\n/u', $note) && !$noteOff, implode(', ', $noteOff));
+    }
 }
 
 /* PressBalance (approved 2026-12-08). Its stat row and chip say "11 human studies": the approved page counts its eleven

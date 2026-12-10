@@ -166,6 +166,109 @@ Do not exceed the recommended dose. Consult a qualified healthcare professional 
 *These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
 TXT;
 
+/* PressBalance (approved 2026-12-08): the approved first line as the pitch, 064's story, the approved benefits, the live
+   four How it works tiles with the fourth carrying restful sleep, then 064's core ingredients and why, the label's
+   directions word for word, and the label caution word for word with the label's own closing line in Warnings (the lines
+   label_text_html() prints). 095 did not change it. */
+$text['UPW-PRESSBALANCE-60'] = <<<'TXT'
+Four plants for relaxed, flexible vessels and 200 mg of L-theanine for calm days and restful nights: two-sided support for healthy blood pressure.*
+
+Two things move your blood pressure through the day: how relaxed your blood vessels are, and how your body answers a tense moment. Most blood pressure formulas stop at the first. PressBalance is built for both. Four plant ingredients are chosen for vessel tone, L-theanine for the stress side and CoQ10 for cellular energy. Six ingredients, two capsules a day with a meal.*
+
+On the vessel side, each plant brings a different compound. Aged garlic extract is garlic changed by long aging, which trades raw garlic's harsh compounds for S-allyl cysteine (SAC). SAC is stable, and the body absorbs it readily. PressBalance standardizes its 400 mg of aged garlic to 1% SAC, so each serving gives 4 mg. In a six-week placebo-controlled crossover trial in healthy adults, aged garlic extract helped arteries keep their normal ability to widen when a methionine drink put them under strain. Hibiscus, the deep red calyx behind hibiscus tea, carries anthocyanins. Olive leaf carries oleuropein and hydroxytyrosol. Nitrate-standardized beetroot adds nitrate. Bacteria on your tongue and then your body turn it into nitric oxide, the molecule that signals artery walls to relax.*
+
+The stress side belongs to L-theanine, the amino acid that makes a cup of tea feel calm. In a four-week randomized, double-blind trial in healthy adults, 200 mg a day eased stress-related symptoms and improved sleep quality scores. In a separate crossover study, L-theanine held back the rise in blood pressure that stressful mental tasks caused in the people who reacted most. Microencapsulated CoQ10 supports the cellular energy heart muscle runs on. In a two-month randomized trial in healthy men, 100 mg of CoQ10 a day roughly doubled the CoQ10 in their blood.*
+
+## What it supports
+- Supports healthy blood pressure, all day*
+- Supports flexible arteries and healthy circulation*
+- Supports a calm response to everyday stress*
+- Supports relaxation and restful sleep*
+- Supports cellular energy, stamina and recovery after exercise, with CoQ10, aged garlic and beetroot*
+
+## How the formula works
+- **Standardized Aged Garlic:** Aged garlic extract, standardized to S-allyl cysteine, supports healthy blood pressure.*
+- **Two Polyphenol Families:** Hibiscus anthocyanins and olive leaf polyphenols support healthy vascular tone and circulatory balance.*
+- **A Nitric Oxide Route:** Nitrate-standardized beetroot supplies the nitrate your body turns into nitric oxide, to support healthy circulation.*
+- **Calm Under Pressure:** L-theanine from tea supports relaxation, a calm response to everyday stress and restful sleep, with CoQ10 for cellular energy.*
+
+## Core ingredients
+- **Aged garlic extract (standardized to 1% S-allyl-L-cysteine, providing 4 mg SAC)**, 400 mg: supports healthy blood pressure.*
+- **Hibiscus sabdariffa extract**, 300 mg: brings the calyx's anthocyanins; supports healthy blood pressure.*
+- **Olive leaf extract**, 200 mg: brings oleuropein and hydroxytyrosol; supports vascular health and antioxidant defense.*
+- **L-theanine**, 200 mg: supports relaxation and a calm response to stress.*
+- **Nitrate-standardized beetroot extract**, 100 mg: supports healthy circulation and vascular tone.*
+- **Microencapsulated coenzyme Q10**, 100 mg: supports cellular energy production and antioxidant protection.*
+
+## Why PressBalance
+- Built for both sides of healthy pressure: four plant ingredients for your vessels and L-theanine for your stress response.*
+- Aged garlic standardized to 1% SAC, so every serving gives 4 mg.
+- L-theanine at 200 mg.
+- 30 days in a bottle.
+
+## Suggested use
+Adults take two capsules daily, preferably with a meal, or as directed by a qualified healthcare professional.
+
+## Warnings
+Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, particularly medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs. Keep out of the reach of children. Do not use if the safety seal is damaged or missing. Store in a cool, dry place.
+
+60 capsules, 30 servings. Dietary supplement.
+
+*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
+TXT;
+/* UroBalance (approved 2026-12-08): the approved first line as the pitch and the approved About (both as 095 already
+   carries them), the approved five benefits and four How it works cards, the approved core ingredients and why, the
+   label's directions word for word, and the label caution word for word with the label's own closing line in Warnings. */
+$text['UPW-UROBALANCE-60'] = <<<'TXT'
+Eleven botanicals for a comfortable urinary tract, healthy flow and kidney support. It starts with 250 mg of high-PAC cranberry and 150 mg of cat's whiskers, plus pumpkin seed for men.*
+
+UroBalance is built for comfortable days, healthy flow and kidney support, for women and men. Eleven botanicals in two capsules a day share four jobs. High-PAC cranberry supports urinary tract health and bladder comfort. Cat's whiskers and four more botanicals keep water moving. Pumpkin seed adds prostate wellness for men, and three antioxidant botanicals back the rest of your body.*
+
+High-PAC cranberry is cranberry concentrated for its proanthocyanidins, or PACs. Cranberry's PACs are built with A-type links. The PACs of grape, apple, green tea and dark chocolate carry B-type links instead. That is why UroBalance uses an extract concentrated for PACs, at 250 mg. Cranberry reaches you fast: in healthy men, its compounds rose in the blood within 2 hours and in the urine on day one.*
+
+Cat's whiskers is the leaf brewed as java tea across Southeast Asia. Its European Union herbal monograph recognizes its traditional use in increasing the amount of urine. Dandelion leaf, horsetail and nettle leaf carry monographs for the same traditional use. In a randomized, double-blind trial in healthy men, horsetail extract shifted fluid balance toward urine against placebo. Corn silk joins them on the flow side. Pumpkin seed, a traditional men's botanical, supports prostate wellness. Japanese knotweed root, a natural source of resveratrol, joins Japanese grape and pine seed for antioxidant defense.*
+
+## What it supports
+- Supports urinary tract health and bladder comfort*
+- Supports normal urinary flow and healthy fluid balance*
+- Supports kidney and urinary-system wellness*
+- Supports prostate wellness in men*
+- Supports antioxidant defense*
+
+## How the formula works
+- **Concentrated for PACs:** High-PAC cranberry brings the A-type proanthocyanidins cranberry is known for, to support urinary tract health and bladder comfort.*
+- **Keeps water moving:** Cat's whiskers, dandelion leaf, horsetail and nettle leaf keep water moving. Each has a European Union herbal monograph for its traditional use in increasing the amount of urine.*
+- **Kidney support:** Cat's whiskers, dandelion leaf, corn silk, horsetail and nettle leaf support kidney and urinary-system wellness and healthy fluid balance.*
+- **Prostate wellness:** Pumpkin seed, a traditional men's botanical, supports prostate wellness.*
+
+## Core ingredients
+- **High-PAC cranberry extract**, 250 mg: concentrated for A-type proanthocyanidins; supports urinary tract health and bladder comfort.*
+- **Orthosiphon stamineus (cat's whiskers) extract**, 150 mg: traditionally used to increase the amount of urine; supports normal urinary flow and fluid balance.*
+- **Pumpkin-seed extract**, 100 mg: supports prostate wellness.*
+- **Dandelion leaf extract**, 75 mg, and **corn silk extract**, 75 mg: support healthy fluid balance.*
+- **Japanese grape extract**, 50 mg, and **pine-seed extract**, 40 mg: antioxidant botanicals.*
+- **Horsetail extract** and **nettle leaf extract**, 35 mg each: traditionally used to increase the amount of urine.*
+- **Knotweed root extract**, 35 mg: Japanese knotweed, a natural source of resveratrol, for antioxidant defense.*
+- **Yam extract**, 35 mg: traditional support for comfort and balance.*
+
+## Why UroBalance
+- Four jobs in one serving: urinary comfort, healthy flow, kidney support and prostate wellness for men.*
+- Cranberry concentrated for its A-type PACs, at 250 mg.
+- Four botanicals with their own European Union herbal monographs.
+- Eleven botanicals in two capsules a day.
+- 30 days in a bottle.
+
+## Suggested use
+Adults take two capsules daily, preferably with a meal, or as directed by a qualified healthcare professional.
+
+## Warnings
+Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, particularly medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs. Keep out of the reach of children. Do not use if the safety seal is damaged or missing. Store in a cool, dry place.
+
+60 capsules, 30 servings. Dietary supplement.
+
+*These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.
+TXT;
+
 return [
     'text' => $text,
     'was' => [
@@ -175,5 +278,10 @@ return [
         'UPW-ONFIRE-60' => ['36d8497b915b13caa00d2481e5a732a34ae8a3ca6446abb2771bd59ffc624e17', '367f9a633dea7e9707729d1badeb643134dae982c2d9dfbec442c96c9fba5558', '71d541a4f11f13c7495c6db056a20f6a1cbe212dfef94b615e571eeb5a499900'],
         /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced); 095 did not touch CardioFlow */
         'UPW-CARDIOFLOW-60' => ['da8fba0beb419319c9224bae2c7be07aef70b7a70f675ba6d0ce33ede3c99b29', '6f0633182040dd180fecbf2b0262ae3c562c0a058832146df97373509f065c6c', 'a5bc9144b80ee43ffae75c81752de9a4174fc2393b098e2134a79fa9f685cb25'],
+        /* 064's own text, and the two 064 accepted (063's text and the live text 063 replaced); 095 did not touch PressBalance */
+        'UPW-PRESSBALANCE-60' => ['b394ffd9faed70d43d517a726024cb34221a0a46a3953939ba308fa64203b811', '6dce13a4a38e072d8152b1ebbc71dd5f2e354974f6c5a03d2953561a65c5087a', 'a348e47a80df3ba66a2fac226601fc186c089f3dd8bd17696640ab90be8a455b'],
+        /* 095's text (the live fixes changed UroBalance), 064's own text, and the two both accepted (063's text and the live
+           text 063 replaced) */
+        'UPW-UROBALANCE-60' => ['8245135be5a04f2bee4c496c90d2ec2c40d7240453b910dcf24d036f5c3327e9', 'aef7d149d6633bfb1646d905940235e82e1f175e697e0b64f22b0b2821777f5a', 'b87562a02519d384efb3bec59b8f7d11bd00348c7afc7d467365b3f0d53b3719', '3efa3c009d1a451376db3da20ff910d0e031500d4e32a16d53476abcd6789f72'],
     ],
 ];

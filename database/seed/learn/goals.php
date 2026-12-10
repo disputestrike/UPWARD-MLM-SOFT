@@ -30,10 +30,14 @@ return [
     ['h' => 'The basics that matter most', 'p' => "Salt is the big one: most of it comes from bread, sauces, cheese and restaurant food rather than the shaker. Potassium from vegetables, beans and fruit balances it. A brisk walk most days helps. Weight around the middle, alcohol beyond a drink or two, poor sleep and unmanaged stress all push the numbers up, and each is worth working on.\n\nMeasure at home, same time of day, seated, after five quiet minutes, and write it down. A week of your own readings tells you more than a single one at the doctor's office."],
     ['h' => 'Where a supplement fits', 'p' => "PressBalance brings aged garlic, hibiscus, olive leaf, beetroot, L-theanine and CoQ10 together to support blood pressure already in the healthy range and healthy vascular tone.† If you take blood-pressure medication, talk to your doctor before you start."],
   ],
+  /* the first two ask in the words of PressBalance's approved page questions (2026-12-08), so its product page, which
+     answers them in its own words, drops these as repeats (pd_faq_order()); this guide keeps its own answers. The third
+     asks in the words of the page's own "How do I take PressBalance?" (the label's directions), so the page does not
+     print the same answer twice in a row (re-verify, 2026-12-09) */
   'faq' => [
-    ['q' => 'How long before the habits show?', 'a' => 'Salt and walking can move readings within two to four weeks, and weight takes longer. Take PressBalance every day alongside those habits.'],
-    ['q' => 'What does L-theanine do in a blood pressure formula?', 'a' => 'L-theanine, the calming amino acid in green tea, supports relaxation and a calm cardiovascular response.†'],
-    ['q' => 'When should I take it?', 'a' => 'Two capsules a day, preferably with a meal, as the label says.'],
+    ['q' => 'Do my habits still matter?', 'a' => 'Yes. Salt and walking can move readings within two to four weeks, and weight takes longer. Take PressBalance every day alongside those habits.'],
+    ['q' => 'Why L-theanine in a blood pressure formula?', 'a' => 'L-theanine, the calming amino acid in green tea, supports relaxation and a calm cardiovascular response.†'],
+    ['q' => 'How do I take PressBalance?', 'a' => 'Two capsules a day, preferably with a meal, as the label says.'],
   ],
 ],
 
@@ -88,8 +92,10 @@ return [
   ],
   'faq' => [
     ['q' => 'Is it for men or women?', 'a' => 'Both. Cranberry, corn silk and the five flow botanicals support the urinary tract and kidneys in everyone. Pumpkin seed adds prostate wellness for men.†'],
+    /* the approved answer (urobalance.md, 2026-12-08); its PubMed markers stay on the product page, where they link: this
+       guide prints its answers as plain text */
+    ['q' => 'How fast will I feel it?', 'a' => 'Flow comes first. In studies, dandelion leaf raised how often people went within 5 hours, and horsetail shifted fluid balance within 4 days. Cranberry\'s whole-body support builds over weeks: blood vessels within a month, memory by week 12. Give it 90 days.†'],
     ['q' => 'Will it make me go more often?', 'a' => 'It can, earlier in the day. Four of its botanicals are traditionally used to increase the amount of urine. Take your two capsules with breakfast or lunch, so that happens while you are up. Keep drinking water through the day.†'],
-    ['q' => 'How long before I notice?', 'a' => 'UroBalance works with daily use. Take it every day and let it build.'],
   ],
 ],
 

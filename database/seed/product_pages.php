@@ -558,14 +558,148 @@ return [
             'Antioxidant' => ['citrus-bergamot-40218864'],
         ],
     ],
+    /* The outcome page the owner approved on 2026-12-08 (allprod/build/md/pressbalance.md, word for word; each number read
+       against its PubMed abstract or open full text). Two sides of healthy pressure: four plants for the vessels, 200 mg of
+       L-theanine for the stress response, CoQ10 for energy. Beetroot is named without an amount everywhere new until the
+       owner confirms the printed 100 mg; no branded form (Kyolic®, Suntheanine®) is named, since the label prints none.
+       Where this differs from the approved text, and why:
+       - 'with' ("Ingredients behind it"): the approved sections have none; each lists only the ingredients its own story
+         names, with the label's amounts.
+       - the second big number of "Calm under pressure" ended "(16 moderately stressed adults, PMID 34562208)", a marker
+         pd_rich() cannot link; it reads "... at 3 hours, in 16 moderately stressed adults. (PMID 34562208)".
+       - "+5, not +22.": the approved "In the minute after stressful mental tasks, systolic pressure sat 22.41 mmHg above
+         resting" opens "By the end of the minute after". 22.41 and 5.01 are the last 10-second reading of that minute
+         (AMT6, Table 1 of the open full text PMC3518171); across the minute the placebo rise ran from 12.17 to 22.41.
+       - the story's L-theanine part said the readings were taken "during" the stressful tasks; the study measured them
+         after the tasks (PMID 23107346, as the approved page itself says), so it says "after". The story is otherwise kept.
+       - "Can I take it with my medication?" is the approved answer, then the label caution word for word (it replaces the
+         page's generic answer to the same question).
+       - the approved line under the stat row ("Four plants for your vessels. L-theanine for your stress response. Both
+         sides, in two capsules a day.") is the last item of the stat row: the key band has no other place for it
+         (pd_key_html()), as CardioFlow's own line under its stat row is placed. */
     'UPW-PRESSBALANCE-60' => [
         'band' => 'Built for your vessels and your stress response',
+        'seo' => 'Healthy Blood Pressure, Calm & Circulation',
+        'seo_desc' => 'Aged garlic (4 mg SAC), hibiscus, olive leaf and beetroot for your vessels, plus 200 mg L-theanine for calm and restful sleep. 30-day money-back promise.',
+        'eyebrow' => 'Healthy blood pressure · Calm days · Restful nights',
         /* beetroot is named without an amount until the owner confirms the printed 100 mg */
-        'pd_head' => 'Blood pressure support for relaxed vessels and a calmer response to stress',
+        'pd_head' => 'Keep your numbers in the healthy range, with calm days and restful nights.',
         'pd_points' => [
-            'Supports healthy blood pressure, with 400 mg of aged garlic (4 mg SAC) and 300 mg of hibiscus',
-            'Supports healthy vascular tone and circulatory balance, with olive leaf and nitrate-standardized beetroot',
-            'Supports a calm response to everyday stress, with 200 mg of L-theanine',
+            'Healthy blood pressure all day, with 400 mg of aged garlic (4 mg SAC) and 300 mg of hibiscus',
+            'Relaxed, flexible arteries and healthy circulation, with 200 mg of olive leaf and nitrate-standardized beetroot',
+            'A calm response to everyday stress, with 200 mg of L-theanine, the calming amino acid of tea',
+            'Easier evenings and restful sleep, from the same 200 mg of L-theanine',
+            'Cellular energy for heart and muscle, and a faster bounce-back after exercise, with 100 mg of CoQ10 and aged garlic',
+        ],
+        'chips' => ['Aged garlic, 1% SAC: 4 mg per serving', '200 mg L-theanine in every serving', 'All six amounts on the label', '11 human studies of its ingredients'],
+        'key' => [
+            'eyebrow' => 'The key ingredients',   /* no branded form is confirmed on the label */
+            'h' => 'Six ingredients. Two sides. All six amounts on the label.',
+            'p' => 'Many blood pressure formulas work on the vessels alone. PressBalance pairs four vessel plants with 200 mg of L-theanine for the stress side, and adds CoQ10 for energy.†',
+            'cards' => [
+                ['t' => 'Aged garlic extract, 400 mg (4 mg SAC)', 'lines' => [
+                    'Long aging trades raw garlic\'s harsh, short-lived compounds for S-allyl cysteine (SAC), a stable compound the body absorbs readily.',
+                    'Standardized to 1% SAC, so every serving carries 4 mg. The label prints it.',
+                    'In healthy adults, six weeks of aged garlic extract protected the arm artery\'s ability to widen against a methionine challenge, versus placebo. (PMID 16484556)†',
+                    'Endurance athletes aged 40 to 65 took 1.2 g of aged garlic extract a day for 12 weeks. They recovered from exercise 1.1 days sooner than placebo. (PMID 40084199)†',
+                ]],
+                ['t' => 'Olive leaf extract, 200 mg', 'lines' => [
+                    'The leaf of the olive tree, rich in oleuropein and hydroxytyrosol, the bitter polyphenols olives are known for.',
+                    'In a 6-week double-blind crossover trial of 60 men, olive leaf extract supported healthy daytime and 24-hour blood pressure against control. Top and bottom number both. (PMID 26951205)†',
+                    'One dose lowered an arterial stiffness index within hours, in 18 healthy adults, against a matched control. (PMID 26051429)†',
+                ]],
+                ['t' => 'L-theanine, 200 mg', 'lines' => [
+                    'The amino acid that makes a cup of tea feel calm. It is found almost only in tea leaves.',
+                    'After stressful mental tasks, systolic pressure rose 5 mmHg on 200 mg of L-theanine and 22 on placebo. That was in the healthy young adults who reacted most. (PMID 23107346)†',
+                    'In 4 weeks at 200 mg a day, healthy adults fell asleep faster than on placebo. (PMID 31623400)†',
+                    'One 200 mg dose lowered cortisol, the stress hormone, further than placebo, measured 1 hour after the dose. (PMID 34562208)†',
+                ]],
+                ['t' => 'Beetroot extract, nitrate-standardized', 'lines' => [
+                    'Standardized for natural nitrate. Bacteria on your tongue turn nitrate into nitrite, and your body turns nitrite into nitric oxide, the signal that relaxes artery walls.',
+                    'Healthy men around 69 drank one shot of beetroot juice. 2.5 hours later, their thigh artery\'s ability to widen had risen 1.18%, against 0.23% on placebo. (PMID 31035478)†',
+                    'After 6 days of beetroot juice, men lasted 675 seconds at severe effort, against 583 on placebo. (PMID 19661447)†',
+                ]],
+            ],
+            /* 11: the study cards under The science, as the approved page counts them ("Eleven cards on the page"); three
+               more studies are linked line by line in the copy (26051429, 30764582, 16930802) */
+            'stats' => ['6 ingredients', '6 amounts on the label', '2 sides of healthy pressure', '11 human studies',
+                        'Four plants for your vessels. L-theanine for your stress response. Both sides, in two capsules a day.†'],
+        ],
+        'does' => [
+            ['label' => 'Healthy blood pressure', 'h' => 'Numbers that stay in the healthy range, all day long.†',
+             'p' => 'Your blood pressure moves all day. It climbs on the stairs and before a big meeting. It settles when you rest. Healthy vessels widen and relax on cue, and that keeps your readings in a healthy range. Four plants work the vessel side: aged garlic 400 mg (4 mg SAC), hibiscus 300 mg, olive leaf 200 mg and nitrate-standardized beetroot.†',
+             'with' => 'Aged garlic 400 mg (4 mg SAC), hibiscus 300 mg, olive leaf 200 mg, nitrate-standardized beetroot.',
+             'big' => [['n' => '6 months.', 't' => '39 healthy adults drank 200 mL of a hibiscus (roselle) drink every day for 6 months, in a double-blind, placebo-controlled crossover trial. It supported healthy blood pressure against their own starting readings, and raised glutathione and SOD, two of the body\'s own antioxidants. (PMID 35758855)']],
+             'more' => [
+                 'Olive leaf: in a 6-week double-blind crossover trial, 60 men whose readings sat above the ideal range took a liquid olive leaf extract (136 mg of oleuropein a day). It supported healthy daytime and 24-hour blood pressure, top and bottom number, against control. (PMID 26951205)',
+                 'The stress side counts too: see "Calm under pressure" below for what 200 mg of L-theanine did to pressure under stress. (PMID 23107346)',
+             ]],
+            ['label' => 'Flexible arteries and healthy circulation', 'h' => 'Arteries that stay flexible and widen when you need them.†',
+             'p' => 'Every heartbeat sends a pulse down your arteries. Flexible arteries soften that pulse and widen when your muscles ask for more blood. The lining of each artery does this with nitric oxide, a gas that tells the wall to relax. Beetroot\'s nitrate feeds that route. Aged garlic, olive leaf and hibiscus were each studied in people for how well arteries flex and widen.†',
+             'with' => 'Nitrate-standardized beetroot, aged garlic 400 mg (4 mg SAC), olive leaf 200 mg, hibiscus 300 mg.',
+             'big' => [
+                 ['n' => '6 weeks.', 't' => 'Healthy adults took aged garlic extract for 6 weeks in a blinded crossover trial. It protected the arm artery\'s ability to widen, and skin blood flow, against a methionine challenge, versus placebo. (PMID 16484556)'],
+                 ['n' => '2.5 hours.', 't' => 'Healthy men around 69 drank one shot of concentrated beetroot juice. 2.5 hours later, their main thigh artery\'s ability to widen had risen 1.18%, against 0.23% on placebo. (PMID 31035478)'],
+             ],
+             'more' => [
+                 'Beetroot, same shot: an arterial stiffness index eased 8.7%, against 4.6% on placebo. (PMID 31035478)',
+                 'Olive leaf: one dose lowered an arterial stiffness index within hours, in 18 healthy adults, against a matched control. (PMID 26051429)',
+                 'Hibiscus: drunk with a high-fat breakfast, it improved the arm artery\'s widening within hours, against water, in 25 men. (PMID 30764582)',
+             ]],
+            ['label' => 'Calm under pressure', 'h' => 'A calmer you when the day turns up the pressure.†',
+             'p' => 'Traffic, deadlines, a hard conversation. Your body answers each one with a faster pulse and a jump in pressure. That answer is normal. How big it gets is the part you can support. L-theanine is the amino acid that makes a cup of tea feel calm, and PressBalance gives 200 mg in every serving.†',
+             'with' => 'L-theanine 200 mg.',
+             'big' => [
+                 ['n' => '+5, not +22.', 't' => 'By the end of the minute after stressful mental tasks, systolic pressure sat 22.41 mmHg above resting on placebo. On one 200 mg dose of L-theanine, it sat 5.01 mmHg above. This was in the healthy young adults who reacted most. (PMID 23107346)'],
+                 ['n' => '1 hour.', 't' => 'One 200 mg dose of L-theanine lowered cortisol, the stress hormone, further than placebo by the 1-hour mark. Relaxed alpha brain waves were higher than on placebo at 3 hours, in 16 moderately stressed adults. (PMID 34562208)'],
+             ],
+             'more' => [
+                 'Tension scores eased after the stressful tasks, against placebo. (PMID 23107346)',
+                 'L-theanine kept the heart-rate rise smaller during a stressful arithmetic task, against placebo, in a double-blind trial. (PMID 16930802)',
+                 'Four weeks at 200 mg a day improved stress-related scores in healthy adults with an average age of 48. (PMID 31623400)',
+             ]],
+            ['label' => 'Easier evenings, restful nights', 'h' => 'Wind down at night, and wake up ready.†',
+             'p' => 'A racing mind keeps you awake, and a short night makes tomorrow\'s stress land harder. The same 200 mg of L-theanine that steadies your day helps you wind down at night. In the sleep trial, people took it in the evening. If sleep is your goal, take your two capsules with dinner.†',
+             'with' => 'L-theanine 200 mg.',
+             'big' => [['n' => '9.67 to 8.3.', 't' => '30 healthy adults took 200 mg of L-theanine a day for 4 weeks, in a double-blind crossover trial. Their sleep quality score improved from 9.67 to 8.3. On this scale, lower means better sleep. They also fell asleep faster than on placebo. (PMID 31623400)']],
+             'more' => [
+                 'The daytime part of the same sleep score improved too, on L-theanine. (PMID 31623400)',
+                 'Next-day thinking: verbal fluency and executive function scores improved over the same four weeks. (PMID 31623400)',
+             ]],
+            ['label' => 'Energy, stamina and recovery', 'h' => 'Energy for the climb, and a faster bounce-back.†',
+             'p' => 'Your heart never takes a day off. CoQ10 is a working part of the energy chain inside your cells, and heart muscle uses a lot of it. PressBalance gives 100 mg in a microencapsulated form. Aged garlic and beetroot were each studied in active adults for stamina and recovery.†',
+             'with' => 'Microencapsulated CoQ10 100 mg, aged garlic 400 mg (4 mg SAC), nitrate-standardized beetroot.',
+             'big' => [
+                 ['n' => '1.1 days sooner.', 't' => 'Endurance athletes aged 40 to 65 took 1.2 g of aged garlic extract a day for 12 weeks. They recovered from exercise 1.1 days sooner than placebo. (PMID 40084199)'],
+                 ['n' => '675 vs 583 seconds.', 't' => 'Men drank 500 mL of beetroot juice a day for 6 days. They lasted 675 seconds at severe effort, against 583 on placebo. (PMID 19661447)'],
+             ],
+             'more' => [
+                 'Aged garlic: power rose 10.2 W, and power at the lactate threshold 11.8 W, against placebo, in 12 weeks. (PMID 40084199)',
+                 'Beetroot: moderate exercise took 19% less oxygen per watt of work, against placebo. (PMID 19661447)',
+                 'CoQ10: 100 mg a day raised blood CoQ10 by a median 1.36 mg/l in two months, against a 0.23 mg/l fall on placebo. The men\'s median starting level was 1.26 mg/l. (PMID 14695934)',
+                 'CoQ10: at 300 mg a day for 8 days, people felt less fatigue and held their sprint speed better through long cycling sessions. (PMID 18272335)',
+             ]],
+        ],
+        'timeline' => [
+            ['when' => 'Day 1', 'h' => 'Make it part of a meal.', 'p' => 'Two capsules a day, preferably with a meal. If you take medication for blood pressure, ask your doctor before you start. In studies, single doses acted within hours. One 200 mg dose of L-theanine lowered cortisol further than placebo by 1 hour. One shot of beetroot juice helped arteries widen by 2.5 hours. (PMID 34562208, 31035478)'],
+            ['when' => 'Week 1', 'h' => 'Calm and stamina first.†', 'p' => 'In studies, L-theanine acted from the first dose. Six days of beetroot juice stretched men\'s effort to 675 seconds, against 583 on placebo. (PMID 34562208, 23107346, 19661447)'],
+            ['when' => 'Weeks 2 to 4', 'h' => 'Easier nights.†', 'p' => 'In four weeks, people taking 200 mg of L-theanine a day fell asleep faster than on placebo. Their sleep quality score improved from 9.67 to 8.3. (PMID 31623400)'],
+            ['when' => 'Weeks 6 to 12', 'h' => 'Healthy numbers, faster recovery.†', 'p' => 'In 6 weeks, olive leaf supported healthy daytime and 24-hour blood pressure. Aged garlic protected artery widening in 6 weeks. Athletes on aged garlic recovered 1.1 days sooner by week 12. (PMID 26951205, 16484556, 40084199)'],
+            ['when' => 'Month 6 and on', 'h' => 'Keep it going.†', 'p' => 'A daily hibiscus drink supported healthy blood pressure and raised the body\'s own antioxidants over 6 months. Healthy pressure is daily work, so keep going. (PMID 35758855)'],
+        ],
+        'feel' => ['When will I feel something?', 'Calm comes first. In studies, one 200 mg dose of L-theanine lowered cortisol further than placebo within an hour. Sleep improved over four weeks. Vessel support builds with daily use: the olive leaf and aged garlic studies ran 6 weeks, and the athletes\' recovery study 12 weeks. Give it three months, and track your readings at home.† (PMID 34562208, 31623400, 26951205, 16484556, 40084199)'],
+        /* the approved questions after "When will I feel something?". The healthy-blood-pressure guide (learn/goals.php) asks
+           its two near-repeats in the same words, so the page drops them (pd_faq_order()); the guide keeps its own answers.
+           The medication answer ends with the label caution word for word (tests/product_pages_test.php holds it to the
+           label). */
+        'faq' => [
+            ['Why L-theanine in a blood pressure formula?', 'Because stress moves your numbers too. In healthy young adults who reacted most to stress, a stressful task pushed systolic pressure 22 mmHg above resting on placebo. With 200 mg of L-theanine it rose 5. Every PressBalance serving carries 200 mg.† (PMID 23107346)'],
+            ['Will it help me sleep?', 'L-theanine is in PressBalance for calm, and calm carries into the night. In a 4-week double-blind trial, healthy adults taking 200 mg a day fell asleep faster than on placebo. If sleep is your goal, take your two capsules with dinner.† (PMID 31623400)'],
+            ['I exercise. Will it help?', 'Two of its ingredients were studied in active adults. Endurance athletes taking 1.2 g of aged garlic extract a day recovered from exercise 1.1 days sooner than placebo. Men drinking beetroot juice for 6 days lasted 675 seconds at severe effort, against 583 on placebo.† (PMID 40084199, 19661447)'],
+            ['Will I taste garlic?', 'Each serving comes in two vegetable capsules, so you swallow it rather than taste it. Take them with a meal, as the label says.'],
+            ['Can I take it with my medication?', 'Ask your doctor first, and never change a prescription on your own. Tell your doctor if you take a blood thinner or aspirin, or have surgery coming up. Garlic supplements can raise bleeding risk, and CoQ10 can interact with warfarin. The label says: Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, particularly medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs.'],
+            ['Do my habits still matter?', 'Yes. Salt is the big one, and most of it hides in bread, sauces and restaurant food. A brisk walk most days helps. PressBalance works alongside those habits, every day.†'],
+            ['Should I check my readings at home?', 'Yes. Same time each day, seated, after five quiet minutes. Write each one down. A week of home readings shows your trend, and it gives your doctor more to go on.'],
         ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal. If you take medication for blood pressure, ask your doctor before you start.'],
                      'month' => ['Blood pressure support, every day', 'Garlic, hibiscus, olive leaf and beetroot for your vessels, L-theanine for calm and CoQ10 for energy, in the same two capsules each day.']],
@@ -577,16 +711,25 @@ return [
                 ['Aged garlic, standardized to SAC', 'Long aging trades raw garlic\'s harsh compounds for stable S-allyl cysteine (SAC): 1%, or 4 mg per serving. In a six-week placebo-controlled trial, aged garlic helped healthy adults\' arteries keep their ability to widen under strain.'],
                 ['Hibiscus and olive leaf polyphenols', 'Hibiscus calyx, the deep red of hibiscus tea, brings anthocyanins. Olive leaf brings oleuropein and hydroxytyrosol. Two polyphenol families that support healthy vascular tone and circulatory balance.'],
                 ['Beetroot nitrate, a nitric oxide route', 'Bacteria on your tongue turn beetroot\'s nitrate into nitrite, and your body turns nitrite into nitric oxide, the molecule that signals artery walls to relax. Aged garlic has its own nitric oxide research.'],
-                ['L-theanine, for the stress side', 'The amino acid that makes a cup of tea feel calm. In a crossover study, 200 mg held back the rise in blood pressure during stressful mental tasks in the people who reacted most.'],
+                ['L-theanine, for the stress side', 'The amino acid that makes a cup of tea feel calm. In a crossover study, 200 mg held back the rise in blood pressure after stressful mental tasks in the people who reacted most.'],
             ],
         ],
         'compare' => [
+            ['Both sides of healthy pressure', 'Your vessels and your stress response', 'Often the vessels only'],
             ['Garlic', 'Aged garlic extract, standardized to 1% SAC: 4 mg per serving', 'Usually plain garlic, when there is any'],
-            ['Support for the stress side', 'L-theanine, 200 mg', 'Rarely included'],
-            ['CoQ10', 'Microencapsulated, 100 mg', 'Usually none'],
-            ['Plant compounds for vessel tone', 'Four: aged garlic, hibiscus, olive leaf and beetroot', 'Varies'],
+            ['Plants for vessel tone', 'Four: aged garlic, hibiscus, olive leaf and beetroot', 'Varies'],
+            ['Calm and sleep support', 'L-theanine, 200 mg', 'Rarely included'],
+            ['Heart energy', 'Microencapsulated CoQ10, 100 mg', 'Rarely included'],
         ],
-        'science' => ['aged-garlic', 'olive-leaf', 'l-theanine-31623400', 'coq10'],
+        /* eleven studies under the five outcomes: the four cards the page carried and the seven the approved page adds. Three
+           more are cited line by line in the copy (olive leaf 26051429, hibiscus 30764582, L-theanine 16930802). */
+        'science' => [
+            'Healthy blood pressure' => ['olive-leaf', 'hibiscus-35758855'],
+            'Flexible arteries and healthy circulation' => ['aged-garlic', 'beetroot-31035478'],
+            'Calm under pressure' => ['l-theanine-23107346', 'l-theanine-34562208'],
+            'Easier evenings, restful nights' => ['l-theanine-31623400'],
+            'Energy, stamina and recovery' => ['aged-garlic-40084199', 'beetroot-19661447', 'coq10', 'coq10-18272335'],
+        ],
     ],
     'UPW-GLUCOSEMAX-60' => [
         'band' => 'Follow your meal from the gut to the cell',
@@ -646,13 +789,139 @@ return [
         ],
         'science' => ['tongkat-ali', 'tongkat-ali-23705671', 'ashwagandha', 'ashwagandha-26609282', 'maca', 'korean-red-ginseng-40453352', 'saffron', 'zinc'],
     ],
+    /* The outcome page the owner approved on 2026-12-08 (allprod/build/md/urobalance.md, word for word; each number read
+       against its PubMed abstract or open full text). Flow is about the amount of urine and water on the move, for women
+       and men, never tied to men, age, the stream, the night or emptying; men get prostate wellness, and only that. No
+       branded form is confirmed, so the band is "The key ingredients" and no PAC amount is printed: the proposal's lines
+       that wait on the owner (the PAC number, a named cranberry extract, Japanese grape's plant, a branded pumpkin seed)
+       are not here. The story block is the approved replacement ("The UroBalance difference", five parts).
+       Where this differs from the approved text, and why:
+       - "(PMID 24723963, full text)" (horsetail's minerals, twice) reads "(PMID 24723963)": pd_rich() links only a bare
+         marker, and the PubMed record carries the free full text (PMC3960516) the line comes from.
+       - "Do I still need to drink water?" ends "... in the last two hours before bed." without "for a more settled night":
+         live fix 3 (tests/product_copy_test.php) keeps "settled" off every UroBalance line, the night being what it implies.
+       - The approved line under the stat row is the last item of the stat row, as PressBalance's and CardioFlow's are
+         (pd_key_html() has no other place for it).
+       - The prostate section carries no big number and no "More proof", as approved ("No big number here": every human
+         pumpkin seed trial ran in men with a diagnosed prostate condition or in overactive bladder). */
     'UPW-UROBALANCE-60' => [
-        'band' => 'Four jobs, two capsules: comfort, flow, kidney support and prostate wellness',
-        'pd_head' => 'Urinary comfort and healthy flow, supported from two directions',
+        'band' => 'Four jobs, two capsules: comfort, flow, kidney support and prostate wellness',   /* the page adds ".†" */
+        'seo' => 'High-PAC Cranberry for Urinary & Kidney Health',
+        'seo_desc' => '250 mg high-PAC cranberry with cat\'s whiskers, horsetail, dandelion and pumpkin seed. 11 botanicals for urinary tract health, healthy flow and kidneys.',
+        'eyebrow' => 'Urinary comfort · Healthy flow · Kidney support',
+        'pd_head' => 'Comfortable days, healthy flow and kidney support, for women and men.',
         'pd_points' => [
-            'Supports urinary tract health and bladder comfort, with 250 mg of high-PAC cranberry',
-            'Supports normal urinary flow and kidney wellness, with 150 mg of cat\'s whiskers and four more flow botanicals',
-            'Supports prostate wellness, with 100 mg of pumpkin seed, a traditional men\'s botanical',
+            'A comfortable, healthy urinary tract, with 250 mg of high-PAC cranberry and 75 mg of corn silk',
+            'Healthy flow and fluid balance, plus kidney support, with 150 mg of cat\'s whiskers, 75 mg of dandelion leaf, horsetail and nettle leaf',
+            'Prostate wellness for men, with 100 mg of pumpkin seed, a traditional men\'s botanical',
+            'Benefits beyond the bladder, from cranberry polyphenols studied in healthy adults for memory and blood vessel function',
+            'Antioxidant defense, with 35 mg of Japanese knotweed root, a natural source of resveratrol, plus Japanese grape and pine seed',
+        ],
+        'chips' => ['11 botanicals in 2 capsules', '250 mg high-PAC cranberry', '4 flow botanicals with EU herbal monographs', 'Non-GMO, ISO 22000:2018 certified'],
+        'key' => [
+            'eyebrow' => 'The key ingredients',   /* no branded form is confirmed on the label */
+            'h' => 'Eleven botanicals. Four with proof you can read.',
+            'p' => 'Many urinary formulas are cranberry and little else. UroBalance pairs 250 mg of high-PAC cranberry with five botanicals that keep water moving, pumpkin seed for men and three antioxidant botanicals.†',
+            'cards' => [
+                ['t' => 'High-PAC cranberry, 250 mg', 'lines' => [
+                    'Cranberry concentrated for its proanthocyanidins, or PACs, the compounds cranberry research centers on.',
+                    'Cranberry\'s PACs carry an A-type link. The PACs of grape, apple, green tea and dark chocolate are B-type.',
+                    'Cranberry reaches you fast. In healthy men, 13 cranberry compounds rose in the blood within 2 hours, and 13 in the urine on day one. (PMID 35322843)†',
+                    'In a 12-week placebo-controlled trial of 60 healthy adults aged 50 to 80, daily cranberry powder lifted visual memory scores. (PMID 35662954)†',
+                ]],
+                ['t' => 'Cat\'s whiskers (java tea), 150 mg', 'lines' => [
+                    'Orthosiphon, the leaf brewed as java tea across Southeast Asia.',
+                    'At 150 mg, the largest botanical in the formula after cranberry.',
+                    'It has its own European Union herbal monograph, revised in 2021, for its traditional use in increasing the amount of urine.†',
+                ]],
+                ['t' => 'Horsetail, 35 mg', 'lines' => [
+                    'Equisetum, an ancient plant rich in minerals, mainly silicon and potassium salts. (PMID 24723963)',
+                    'It has its own European Union herbal monograph for its traditional use in increasing the amount of urine.',
+                    'In a double-blind trial of 36 healthy men, horsetail extract shifted 24-hour fluid balance 322 mL toward urine over 4 days. (PMID 24723963)†',
+                ]],
+                ['t' => 'Japanese knotweed root, 35 mg', 'lines' => [
+                    'The root of Japanese knotweed (Polygonum cuspidatum), a natural source of resveratrol.',
+                    'In a 6-week placebo-controlled trial, healthy adults taking a Japanese knotweed extract made fewer free radicals in their white blood cells. (PMID 20534755)†',
+                    'Professional basketball players taking it for 6 weeks saw two blood markers of inflammation fall. Placebo showed no change. (PMID 23717757)†',
+                ]],
+            ],
+            /* 8: the eight study cards under The science, which are every study the page links */
+            'stats' => ['11 botanicals', '4 EU herbal monographs for urine flow', '8 published human studies', '2 capsules a day',
+                        'A cranberry pill does one job. UroBalance does four: comfort, flow, kidney support and prostate wellness, in the same two capsules.†'],
+        ],
+        'does' => [
+            ['label' => 'A comfortable urinary tract, all day', 'h' => 'Comfort you can forget about, morning to night.†',
+             'p' => 'Comfort is easy to take for granted. UroBalance helps you keep it, every day. That starts with a healthy urinary tract. UroBalance leads with 250 mg of high-PAC cranberry, concentrated for the A-type PACs cranberry is known for. Corn silk, a traditional herb for the urinary tract, sits beside it. It is made for women and men alike.†',
+             'with' => 'high-PAC cranberry 250 mg, corn silk 75 mg.',
+             'big' => [
+                 ['n' => 'Day one.', 't' => 'In a double-blind trial of 45 healthy men, 13 cranberry compounds rose in the blood within 2 hours of cranberry powder. On the first day, 13 rose in the urine. (PMID 35322843)'],
+                 ['n' => '60 compounds.', 't' => 'In a double-blind study of 10 healthy men, 60 cranberry compounds were found in the blood and urine after cranberry drinks. The more cranberry, the higher the blood levels (r² = 0.74). (PMID 28287476)'],
+             ],
+             'more' => [
+                 'Cranberry\'s PACs carry the A-type link. That is why UroBalance uses an extract concentrated for PACs.',
+                 'After a month of daily cranberry, 13 cranberry compounds were higher in the urine than on control. (PMID 35322843)',
+                 'Water through the day does the rest. Four of the botanicals beside cranberry hold European Union herbal monographs for increasing the amount of urine.',
+             ]],
+            ['label' => 'Healthy flow and kidney support', 'h' => 'Kidneys that keep water moving.†',
+             'p' => 'Your kidneys filter your blood all day and send what you do not need out as urine. Keeping that water moving is one of the oldest urinary habits there is. UroBalance carries five botanicals for it. Cat\'s whiskers, the java tea of Southeast Asia, leads at 150 mg. Dandelion leaf, corn silk, horsetail and nettle leaf join it. Four of the five hold European Union herbal monographs for increasing the amount of urine.†',
+             'with' => 'cat\'s whiskers 150 mg, dandelion leaf 75 mg, corn silk 75 mg, horsetail 35 mg, nettle leaf 35 mg.',
+             'big' => [
+                 ['n' => '322 mL in 24 hours.', 't' => 'Over 4 days in a double-blind trial of 36 healthy men, horsetail extract shifted 24-hour fluid balance 322 mL toward urine. On placebo it moved 130 mL the other way. Sodium and potassium output held steady. (PMID 24723963)'],
+                 ['n' => 'Within 5 hours.', 't' => 'Dandelion leaf extract raised how often people urinated in the 5 hours after the first dose. After the second, they passed more urine for what they drank. (PMID 19678785)'],
+             ],
+             'more' => [
+                 'Kidney, liver and blood tests stayed in the normal range throughout the horsetail trial. (PMID 24723963)',
+                 'Four European Union herbal monographs for increasing the amount of urine: cat\'s whiskers, dandelion leaf, horsetail and nettle leaf.',
+                 'Horsetail\'s minerals are mainly silicon and potassium salts. (PMID 24723963)',
+             ]],
+            /* no big number and no More proof, as approved: no human pumpkin seed trial in healthy men can be page proof */
+            ['label' => 'For men: prostate wellness', 'h' => 'Prostate wellness, built in for men.†',
+             'p' => 'Pumpkin seed has been a men\'s botanical for generations. UroBalance carries 100 mg of pumpkin-seed extract for prostate wellness. It sits inside the same two capsules that cover comfort, flow and kidney support, so men get all four jobs from one bottle.†',
+             'with' => 'pumpkin seed 100 mg.'],
+            ['label' => 'Cranberry, beyond the bladder', 'h' => 'The berry that works far past the bladder.†',
+             'p' => 'Cranberry is a polyphenol-rich berry, and its compounds travel well past the urinary tract. In healthy people they have been studied for memory, for how well blood vessels relax and for how well muscles use oxygen. UroBalance gives you 250 mg of high-PAC cranberry in every serving.†',
+             'with' => 'high-PAC cranberry 250 mg.',
+             'big' => [
+                 ['n' => '18.59 to 23.41.', 't' => 'In a 12-week placebo-controlled trial, 60 healthy adults aged 50 to 80 took freeze-dried cranberry powder daily. Their visual memory recall scores rose from 18.59 to 23.41. On placebo they went from 20.53 to 22.25. (PMID 35662954)'],
+                 ['n' => '+1.1%.', 't' => 'In a double-blind trial of 45 healthy men, daily cranberry powder raised flow-mediated dilation by 1.1% over control. That is a measure of how well blood vessels relax. The rise showed at 2 hours and held at 1 month. (PMID 35322843)'],
+             ],
+             'more' => [
+                 'In the memory trial, blood flow rose in the entorhinal cortex, a brain area central to memory, in the cranberry group. (PMID 35662954)',
+                 'Healthy active adults took a polyphenol-rich cranberry extract for 4 weeks. Their muscle oxidative capacity, a measure of how well muscles use oxygen, rose from 2.8 to 3.9. (PMID 38626462)',
+             ]],
+            ['label' => 'Antioxidant defense, every day', 'h' => 'Antioxidant support for the whole of you.†',
+             'p' => 'Every day your cells handle oxidative stress from exercise, sun and simply living. Three of UroBalance\'s botanicals are there for the rest of your body. Japanese knotweed root, a natural source of resveratrol, joins Japanese grape and pine seed, and cranberry adds its own polyphenols.†',
+             'with' => 'Japanese grape 50 mg, pine seed 40 mg, Japanese knotweed root 35 mg, high-PAC cranberry 250 mg.',
+             'big' => [
+                 ['n' => '6 weeks.', 't' => 'Healthy adults took a Japanese knotweed extract with 40 mg of resveratrol a day. Their white blood cells made fewer free radicals, against their own start and against placebo. Three blood markers of inflammation fell too. (PMID 20534755)'],
+             ],
+             'more' => [
+                 'Professional basketball players taking a Japanese knotweed extract with 40 mg of resveratrol a day for 6 weeks saw TNF-alpha and IL-6 fall. Placebo showed no change. (PMID 23717757)',
+                 'Cranberry raised blood vessel function in healthy men within a month. (PMID 35322843)',
+             ]],
+        ],
+        'timeline' => [
+            ['when' => 'Day 1', 'h' => 'Make it part of a meal.', 'p' => 'Two capsules with breakfast or lunch, and water through the day. In studies, cranberry compounds rose in the blood within 2 hours and in the urine on day one (PMID 35322843). Dandelion leaf raised how often people urinated within 5 hours (PMID 19678785).†'],
+            ['when' => 'Days 2 to 4', 'h' => 'Water on the move.†', 'p' => 'Healthy men taking horsetail extract shifted their 24-hour fluid balance 322 mL toward urine over 4 days (PMID 24723963).†'],
+            ['when' => 'Weeks 4 to 6', 'h' => 'Support beyond the bladder.†', 'p' => 'Cranberry raised blood vessel function within a month (PMID 35322843) and muscle oxygen use in 4 weeks (PMID 38626462). Japanese knotweed extract cut free radical output by week 6 (PMID 20534755).†'],
+            ['when' => 'Week 12', 'h' => 'Memory.†', 'p' => 'Healthy adults aged 50 to 80 took cranberry powder every day. By week 12, their visual memory recall had improved more than on placebo (PMID 35662954).†'],
+            ['when' => 'Month 3 and on', 'h' => 'Make it daily.†', 'p' => 'Comfort and flow are daily work, so keep the two capsules going. Three bottles cover your first 90 days.'],
+        ],
+        /* the approved questions in the approved order, "How fast will I feel it?" second (it replaced the guide's "How long
+           before I notice?"; there is no 'feel', so no "When will I feel something?" comes before them). "Can I take it
+           with my medication?" and "What if it is not for me?" stay the page's own (built in, unchanged). The Urinary
+           comfort guide asks some of these in the same words, so the page drops its copies (pd_faq_order()). */
+        'faq' => [
+            ['Is it for men or women?', 'Both. Cranberry, corn silk and the five flow botanicals support the urinary tract and kidneys in everyone. Pumpkin seed adds prostate wellness for men.†'],
+            ['How fast will I feel it?', 'Flow comes first. In studies, dandelion leaf raised how often people went within 5 hours (PMID 19678785), and horsetail shifted fluid balance within 4 days (PMID 24723963). Cranberry\'s whole-body support builds over weeks: blood vessels within a month, memory by week 12 (PMID 35322843, 35662954). Give it 90 days.†'],
+            ['Will it make me go more often?', 'It can, earlier in the day. Four of its botanicals are traditionally used to increase the amount of urine. Take your two capsules with breakfast or lunch, so that happens while you are up. Keep drinking water through the day.†'],
+            ['Do I still need to drink water?', 'Yes. Water is what the flow botanicals move. Drink through the day, and ease off in the last two hours before bed.'],
+            ['How is it different from a cranberry pill?', 'A cranberry pill does one job. UroBalance pairs 250 mg of high-PAC cranberry with five botanicals for healthy flow and kidney support, pumpkin seed for men and three antioxidant botanicals. Eleven botanicals in all, in two capsules.†'],
+            ['What does high-PAC mean?', 'PACs, or proanthocyanidins, are the compounds cranberry research centers on. Cranberry\'s PACs carry an A-type link that grape and apple PACs lack. A high-PAC extract is cranberry concentrated for them.†'],
+            ['What is cat\'s whiskers?', 'Orthosiphon, a leaf brewed as java tea across Southeast Asia. It is the largest botanical in UroBalance after cranberry, at 150 mg. A European Union herbal monograph recognizes its traditional use in increasing the amount of urine.†'],
+            ['Can I take it if I have been told to limit fluids?', 'Ask your doctor first. Several of the botanicals increase the amount of urine, so check before you start.'],
+            ['Will it help me lose weight?', 'UroBalance is built for your urinary tract, healthy flow and kidney support. If weight is your goal, ask us which bottle fits.'],
+            ['Can I take it every day?', 'Yes. Two capsules a day with a meal, every day. The studies behind it ran from a single day to 12 weeks.†'],
         ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal, and water through the day.'],
                      'month' => ['Urinary comfort support, every day', 'Cranberry, cat\'s whiskers, pumpkin seed and eight more botanicals, in the same two capsules each day.']],
@@ -665,14 +934,25 @@ return [
                 ['Cat\'s whiskers, for the flow', 'The leaf brewed as java tea across Southeast Asia. A European Union herbal monograph recognizes its traditional use in increasing the amount of urine.'],
                 ['Four more botanicals for the flow', 'Dandelion leaf, corn silk, horsetail and nettle leaf. Dandelion leaf, horsetail and nettle leaf carry their own European Union herbal monographs for increasing the amount of urine.'],
                 ['Pumpkin seed, for men', 'A traditional men\'s botanical. Here it supports prostate wellness.'],
+                ['Three antioxidant botanicals', 'Japanese knotweed root, a natural source of resveratrol, with Japanese grape and pine seed.'],
             ],
         ],
         'compare' => [
-            ['Cranberry', 'High-PAC extract, concentrated for proanthocyanidins', 'Usually no mention of PACs'],
-            ['Urinary flow botanicals', 'Five: cat\'s whiskers, dandelion leaf, corn silk, horsetail and nettle leaf', 'Usually none'],
+            ['Cranberry', 'High-PAC extract, concentrated for A-type PACs', 'Often plain fruit or juice powder'],
+            ['Botanicals that keep water moving', 'Five: cat\'s whiskers, dandelion leaf, corn silk, horsetail and nettle leaf', 'Rarely more than one'],
+            ['EU herbal monographs for urine flow', 'Four of its botanicals have one', 'Rarely named'],
             ['Men\'s support', 'Pumpkin seed, for prostate wellness', 'Rarely included'],
+            ['Antioxidant botanicals', 'Japanese knotweed, Japanese grape and pine seed', 'Rarely included'],
+            ['Made for', 'Women and men', 'Often one or the other'],
         ],
-        'science' => ['horsetail', 'dandelion'],
+        /* eight studies under four of the five outcomes: the two cards the page carried (horsetail, dandelion) and the six
+           the approved page adds. The prostate section has none, as approved. */
+        'science' => [
+            'A comfortable urinary tract, all day' => ['cranberry-28287476', 'cranberry-35322843'],
+            'Healthy flow and kidney support' => ['horsetail', 'dandelion'],
+            'Cranberry, beyond the bladder' => ['cranberry-35662954', 'cranberry-38626462'],
+            'Antioxidant defense, every day' => ['knotweed-20534755', 'knotweed-23717757'],
+        ],
     ],
     'UPW-MAXDETOX-60' => [
         'band' => 'Seven nights of cleansing, fiber and comfort, then a break',

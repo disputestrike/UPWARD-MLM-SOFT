@@ -156,10 +156,21 @@ pc('OnFire\'s lead names the diet and exercise program; its goal reads Weight Lo
     stripos($o['lead'], 'as part of a diet and exercise program') !== false && str_contains($lib, "'metabolism'=>'Weight Loss & Metabolism'") && !str_contains($lib, "'Metabolism & Energy'"));
 /* the search result and browser tab lead with weight loss (OnFire's approved outcome title, 2026-12-08); the bottle's printed front line stays in the facts */
 $pdp = (string)file_get_contents(__DIR__.'/../m/product.php');
-/* CellifeIQ's outcome page has its own approved title (2026-12-08), "CellifeIQ: Glutathione + NAD+ for Skin, Energy & Renewal" */
-pc('OnFire\'s page title in search and the browser tab leads with weight loss; CellifeIQ has its approved title; a bottle without one keeps its label line',
+/* CellifeIQ's outcome page has its own approved title (2026-12-08), "CellifeIQ: Glutathione + NAD+ for Skin, Energy & Renewal",
+   and so does PressBalance's, "PressBalance: Healthy Blood Pressure, Calm & Circulation" */
+pc('OnFire\'s page title in search and the browser tab leads with weight loss; CellifeIQ and PressBalance have their approved titles; a bottle without one keeps its label line',
     product_outcome('UPW-ONFIRE-60')['seo'] === 'Weight Loss Support, Fewer Cravings & Steady Energy' && (string)(supplement_facts('UPW-ONFIRE-60')['line'] ?? '') === 'Metabolic & Energy Support'
-    && str_contains($pdp, 'product_outcome($__seoSku)[\'seo\']') && product_outcome('UPW-CELLIFEIQ-60')['seo'] === 'Glutathione + NAD+ for Skin, Energy & Renewal' && product_outcome('UPW-PRIMEMAX-60')['seo'] === '');
+    && str_contains($pdp, 'product_outcome($__seoSku)[\'seo\']') && product_outcome('UPW-CELLIFEIQ-60')['seo'] === 'Glutathione + NAD+ for Skin, Energy & Renewal'
+    && product_outcome('UPW-PRESSBALANCE-60')['seo'] === 'Healthy Blood Pressure, Calm & Circulation' && product_outcome('UPW-PRIMEMAX-60')['seo'] === ''
+    /* and UroBalance's, "UroBalance: High-PAC Cranberry for Urinary & Kidney Health" (2026-12-08) */
+    && product_outcome('UPW-UROBALANCE-60')['seo'] === 'High-PAC Cranberry for Urinary & Kidney Health');
+/* an approved title is the whole title (each approved page: the title "plus ' · Upward'"). The capsule count joins only the
+   label's own short line: PressBalance's approved line is 42 characters and read "..., Calm & Circulation, 60 Capsules"
+   (re-verify, 2026-12-09). The page and the catalog feed agree. */
+$feedSrc = (string)file_get_contents($root.'/m/inc/catalog_feed.php');
+pc('an approved search title prints as written, with no capsule count; a label line of 42 characters or fewer keeps its count, on the page and in the feed',
+    str_contains($pdp, '$__seoOwn = $__seoLine !== \'\';') && str_contains($pdp, '(!$__seoOwn && $__seoCount !== \'\' && strlen($__seoLine) <= 42 ?')
+    && str_contains($feedSrc, '$own = $line !== \'\';') && str_contains($feedSrc, '$count = $own ? \'\' : trim(') && str_contains($feedSrc, '$count !== \'\' && strlen($line) <= 42'));
 pc('the old OnFire lines are gone from the seeds and the quiz', !str_contains((string)file_get_contents($root.'/database/seed/outcomes.php'), 'Energy for the work ahead') && !str_contains((string)file_get_contents($root.'/m/inc/quiz_engine.php'), 'Energy for the work ahead'));
 
 /* each daily bottle's own What to expect; MaxDetox shows its label program instead */
@@ -331,7 +342,7 @@ $outcomeSnapshot = [
     'UPW-PRESSBALANCE-60' => 'Blood pressure support, in the healthy range',
     'UPW-GLUCOSEMAX-60' => 'Steady blood sugar, steadier afternoons',
     'UPW-CELLIFEIQ-60' => 'Antioxidant, immune & cellular support',
-    'UPW-UROBALANCE-60' => 'Urinary & prostate comfort',
+    'UPW-UROBALANCE-60' => 'Urinary comfort & prostate wellness',   /* the approved outcome page's tile (2026-12-08) */
     'UPW-PRIMEMAX-60' => 'Drive, stamina & daily energy',
     'UPW-MAXDETOX-60' => 'A seven-day cleanse for a sluggish gut',
     'UPW-ONFIRE-60' => 'Supports weight loss, metabolism & energy as part of a diet and exercise program',

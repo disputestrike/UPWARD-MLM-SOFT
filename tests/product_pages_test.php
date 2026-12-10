@@ -67,6 +67,8 @@ pp('pd_rich: a number and its unit stay on one line (a span, so the text keeps i
     && pd_rich('Chromium, 1,000 mcg; 286% DV; 1.46 cm; 3.2 g a day') === 'Chromium, <span class="pd-nw">1,000 mcg</span>; <span class="pd-nw">286% DV</span>; <span class="pd-nw">1.46 cm</span>; <span class="pd-nw">3.2 g</span> a day'
     && pd_rich('29 ingredients in 2 capsules, B6 at 4 pm (PMID 18272335)') === '29 ingredients in 2 capsules, B6 at 4 pm ('.$cite(18272335, 'see the study').')'
     && strip_tags(pd_rich('Gymnema, 25% leaf extract (12.5 mg)')) === 'Gymnema, 25% leaf extract (12.5 mg)');
+pp('pd_rich: a pressure reading keeps its unit too ("22.41" broke from "mmHg" at 375 and 390 px, PressBalance)',
+    pd_rich('sat 22.41 mmHg above resting; rose 5 mmHg') === 'sat <span class="pd-nw">22.41 mmHg</span> above resting; rose <span class="pd-nw">5 mmHg</span>');
 
 pp('a study line: a marker inside a sentence cites that sentence; one standing after the full stop cites the two sentences before it, back to the last marker',
     pp_uncited('Story 500 mg. Study 3 g (PMID 1234). Plain 40 mg.') === ['Story 500 mg.', 'Plain 40 mg.'] && pp_uncited('Ate 30% less. Felt full. (PMID 12037659)†') === []
@@ -280,9 +282,12 @@ foreach ($converted as $sku) {
         trim((string)($key['h'] ?? '')) !== '' && trim((string)($key['p'] ?? '')) !== '' && count($cards) >= 2 && count($cards) <= 4
         && !array_filter($cards, static fn($c) => !is_array($c) || trim((string)($c['t'] ?? '')) === '' || !pd_strings($c['lines'] ?? [])) && count(pd_strings($key['stats'] ?? [])) >= 2);
     $does = (array)($b['does'] ?? []);
+    /* one section a bottle's approved copy prints with no big number, by its label: urobalance.md, 2026-12-08, "For men:
+       prostate wellness", "No big number here" (every human pumpkin seed trial ran in men with a diagnosed condition) */
+    $noBig = ['UPW-UROBALANCE-60' => 'For men: prostate wellness'];
     pp("{$name}: three to five outcome sections, each with a label, headline, story, ingredients and at least one big number",
         count($does) >= 3 && count($does) <= 5 && !array_filter($does, static fn($d) => !is_array($d) || trim((string)($d['label'] ?? '')) === '' || trim((string)($d['h'] ?? '')) === '' || trim((string)($d['p'] ?? '')) === '' || trim((string)($d['with'] ?? '')) === ''
-            || !array_filter((array)($d['big'] ?? []), static fn($x) => is_array($x) && trim((string)($x['n'] ?? '')) !== '')));
+            || (!array_filter((array)($d['big'] ?? []), static fn($x) => is_array($x) && trim((string)($x['n'] ?? '')) !== '') && ($noBig[$sku] ?? null) !== trim((string)($d['label'] ?? '')))));
     $diagrams = array_filter(array_map(static fn($d) => (string)($d['diagram'] ?? ''), $does), 'strlen');
     /* the approved CellifeIQ page (2026-12-08) draws two figures, Fig. 2 under its stem cell section and Fig. 1 under its
        antioxidant chain, each with its numbered parts: so at most two sections carry parts or a figure, a figure is drawn
@@ -307,10 +312,14 @@ foreach ($converted as $sku) {
     $notShown = array_values(array_filter(array_keys($cited), static fn($id) => !array_filter($studies, static fn($s) => (string)($s['pmid'] ?? '') === (string)$id && study_shown($s))));
     pp("{$name}: every study the copy links is one a page may show (not a patient study, not a null result)", !$notShown, implode(', ', $notShown));
     $onPage = $cited; foreach ($sciKeys as $k) if (!empty($studies[$k]['pmid'])) $onPage[(string)$studies[$k]['pmid']] = true;
-    $counts = preg_match_all('/\b(\d+) published (?:human )?studies\b/i', $all, $cm) ? array_unique(array_map('intval', $cm[1])) : [];
+    $counts = preg_match_all('/\b(\d+) (?:published |human )+studies\b/i', $all, $cm) ? array_unique(array_map('intval', $cm[1])) : [];
     /* the stated count is the number of distinct studies the page links (SPEC). One explicit exception per bottle, where its
        approved copy defines the count as its study cards instead */
     $countsCards = [
+        /* pressbalance.md, 2026-12-08: "Eleven cards on the page, in five groups by outcome"; the stat and chip "11 human
+           studies" count the eleven cards under The science, and three more studies (26051429, 30764582, 16930802) are
+           linked line by line in the copy */
+        'UPW-PRESSBALANCE-60' => true,
         /* APPROVED.md, 2026-12-08: "Ten new study cards take the page from 8 to 18"; the stat "18 published studies" counts
            the eighteen cards under The science, and five more studies are linked line by line in the copy */
         'UPW-CELLIFEIQ-60' => true,
@@ -327,11 +336,13 @@ foreach ($converted as $sku) {
     pp("{$name}: no conditional line, owner question or note from the proposals", !preg_match($conditional, $all));
     $faqQ = array_map(static fn($x) => pd_faq_key(pd_pair($x)[0]), (array)($b['faq'] ?? []));
     pp("{$name}: its own questions are whole pairs and never repeat \"When will I feel something?\"", count(pd_faq_items($b['faq'] ?? [])) === count((array)($b['faq'] ?? [])) && !in_array(pd_faq_key((string)($o['feel'][0] ?? 'When will I feel something?')), $faqQ, true));
-    /* a bottle that places "Can I take it with my medication?" among its own questions (CardioFlow, where its approved list
-       puts it) answers exactly as the page's generic one does: "Ask your doctor first. The label says: " and the label's
-       caution word for word */
+    /* a bottle that answers "Can I take it with my medication?" among its own questions (its approved list places it there)
+       replaces the page's generic answer, so it still opens "Ask your doctor first" and ends with "The label says: " and the
+       label's caution word for word. What comes between is the approved copy's own (PressBalance adds two sentences, so an
+       exact match to the generic answer cannot hold for every bottle; re-verify, 2026-12-09) */
     $medOwn = array_values(array_filter(pd_faq_items($b['faq'] ?? []), static fn($qa) => pd_faq_key($qa[0]) === pd_faq_key('Can I take it with my medication?')));
-    if ($medOwn) pp("{$name}: its own \"Can I take it with my medication?\" quotes the label caution word for word", count($medOwn) === 1 && trim((string)($f['caution'] ?? '')) !== '' && $medOwn[0][1] === 'Ask your doctor first. The label says: '.(string)$f['caution'], (string)$medOwn[0][1]);
+    if ($medOwn) pp("{$name}: its own \"Can I take it with my medication?\" asks for the doctor first and ends with the label caution word for word", count($medOwn) === 1 && trim((string)($f['caution'] ?? '')) !== ''
+        && str_starts_with((string)$medOwn[0][1], 'Ask your doctor first') && str_ends_with((string)$medOwn[0][1], ' The label says: '.(string)$f['caution']), (string)$medOwn[0][1]);
     if (!in_array($sku, ['UPW-ONFIRE-60', 'UPW-MAXDETOX-60'], true)) {
         $claimText = implode("\n", array_merge($fields['eyebrow'], $fields['chips'], $fields['key'], $fields['does'], $fields['timeline'], $fields['pd_head'], $fields['pd_points']));
         pp("{$name}: no weight-loss line in its claims (its label prints none)", !preg_match('/weight[- ]loss|lose weight|weight management/i', $claimText));
@@ -371,6 +382,42 @@ foreach ($converted as $sku) {
         /* the key band and the outcome sections always draw; Who it is for only where the copy has one (CellifeIQ's has none) */
         && str_contains($drawn, '<section class="pd-key"') && str_contains($drawn, '<section class="pd-does"') && (empty($b['who']) || str_contains($drawn, '<section class="pd-who"')));
     if (isset($b['pd_head'])) pp("{$name}: its headline is stored without the dagger the page adds", !str_contains((string)$b['pd_head'], '†'));
+}
+
+/* PressBalance (approved 2026-12-08). Its stat row and chip say "11 human studies": the approved page counts its eleven
+   study cards ("Eleven cards on the page, in five groups by outcome"), and three more studies are linked line by line in
+   its copy, so the count is held to the cards, as CellifeIQ's is. Its own medication answer is the approved one word for
+   word: the generic opening, two added sentences, then the label caution (pressbalance.md, "two sentences added"). */
+if (isset($pages['UPW-PRESSBALANCE-60'])) {
+    $pb = $pages['UPW-PRESSBALANCE-60'];
+    $pbFlat = static function ($v) use (&$pbFlat): array { if (is_string($v)) return [$v]; $out = []; if (is_array($v)) foreach ($v as $x) $out = array_merge($out, $pbFlat($x)); return $out; };
+    $pbSci = (array)($pb['science'] ?? []); $pbKeys = array_is_list($pbSci) ? $pbSci : array_merge(...array_values(array_map(static fn($x) => (array)$x, $pbSci)));
+    $pbCards = count(array_unique(array_filter(array_map(static fn($k) => study_shown($studies[$k] ?? null) ? (string)$studies[$k]['pmid'] : '', $pbKeys), 'strlen')));
+    $pbStated = preg_match_all('/\b(\d+) human studies\b/i', implode("\n", array_merge($pbFlat($pb['key'] ?? []), $pbFlat($pb['chips'] ?? []))), $pbm) ? array_unique(array_map('intval', $pbm[1])) : [];
+    pp('PressBalance: its "11 human studies" (stat row and chip) is its eleven study cards', $pbCards === 11 && count(product_research('UPW-PRESSBALANCE-60', 6)) === 11 && $pbStated === [11], $pbCards.' cards, stated '.implode(', ', $pbStated));
+    $pbMed = ''; foreach (pd_faq_items($pb['faq'] ?? []) as $qa) if (pd_faq_key($qa[0]) === pd_faq_key('Can I take it with my medication?')) $pbMed = $qa[1];
+    pp('PressBalance: its medication answer is the approved one, ending with the label caution word for word', $pbMed === 'Ask your doctor first, and never change a prescription on your own. Tell your doctor if you take a blood thinner or aspirin, or have surgery coming up. Garlic supplements can raise bleeding risk, and CoQ10 can interact with warfarin. The label says: '.(string)(supplement_facts('UPW-PRESSBALANCE-60')['caution'] ?? '-'), $pbMed);
+}
+
+/* UroBalance (approved 2026-12-08). "8 published human studies" is the eight study cards, which are every study the page
+   links; the prostate section is the one with no proof (above); its questions are the approved ten in the approved
+   order, "How fast will I feel it?" second, with no "When will I feel something?" before them; and flow stays for women
+   and men, never the night (urobalance.md, the lead's notes). */
+if (isset($pages['UPW-UROBALANCE-60'])) {
+    $ub = $pages['UPW-UROBALANCE-60'];
+    $ubSci = (array)($ub['science'] ?? []); $ubKeys = array_is_list($ubSci) ? $ubSci : array_merge(...array_values(array_map(static fn($x) => (array)$x, $ubSci)));
+    $ubCards = count(array_unique(array_filter(array_map(static fn($k) => study_shown($studies[$k] ?? null) ? (string)$studies[$k]['pmid'] : '', $ubKeys), 'strlen')));
+    pp('UroBalance: its "8 published human studies" is its eight study cards, in four groups', $ubCards === 8 && count($ubSci) === 4 && count(product_research('UPW-UROBALANCE-60', 6)) === 8
+        && in_array('8 published human studies', (array)($ub['key']['stats'] ?? []), true), $ubCards.' cards');
+    $ubMen = array_values(array_filter((array)($ub['does'] ?? []), static fn($d) => ($d['label'] ?? '') === 'For men: prostate wellness'));
+    pp('UroBalance: the men\'s section carries no big number and no More proof, and pumpkin seed is credited with prostate wellness only',
+        count($ubMen) === 1 && empty($ubMen[0]['big']) && empty($ubMen[0]['more']) && str_contains((string)$ubMen[0]['p'], 'for prostate wellness'));
+    $ubAll = json_encode($ub, JSON_UNESCAPED_UNICODE);
+    $ubQ = array_map(static fn($qa) => $qa[0], pd_faq_items($ub['faq'] ?? []));
+    pp('UroBalance: its ten questions in the approved order, "How fast will I feel it?" second, and no line speaks of the night, a settled night or a diuretic',
+        empty($ub['feel']) && count($ubQ) === 10 && array_slice($ubQ, 0, 3) === ['Is it for men or women?', 'How fast will I feel it?', 'Will it make me go more often?']
+        && !preg_match('/settled|night trips|trips at night|diuretic|\bnighttime\b/i', $ubAll)
+        && count((array)($ub['story']['parts'] ?? [])) === 5);
 }
 
 echo $fails === 0 ? "\nPRODUCT PAGES PASS\n" : "\n{$fails} PRODUCT PAGES FAILURE(S)\n";

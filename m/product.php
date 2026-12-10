@@ -10,9 +10,10 @@ if ($p) {
   $__seoSku = function_exists('facts_sku') ? facts_sku($p) : ''; $__seoFacts = $__seoSku !== '' ? supplement_facts($__seoSku) : null;
   if ($__seoFacts && !(function_exists('product_is_pack') && product_is_pack($p))) {
     $__seoLine = function_exists('product_outcome') ? trim((string)(product_outcome($__seoSku)['seo'] ?? '')) : '';   /* a bottle's own search title, where set (OnFire: weight loss first) */
+    $__seoOwn = $__seoLine !== '';   /* an approved title is printed as written: the count joins only the label's short line (PressBalance's is 42 characters) */
     if ($__seoLine === '') $__seoLine = trim((string)($__seoFacts['line'] ?? '')); $__seoCount = trim((string)($__seoFacts['count'] ?? ''));
     if ($__seoLine !== '') {
-      $PTITLE = $p['product_name'].': '.$__seoLine.($__seoCount !== '' && strlen($__seoLine) <= 42 ? ', '.ucwords($__seoCount) : '');
+      $PTITLE = $p['product_name'].': '.$__seoLine.(!$__seoOwn && $__seoCount !== '' && strlen($__seoLine) <= 42 ? ', '.ucwords($__seoCount) : '');
       $__seoUnit = function_exists('price_unit') ? price_unit($p, 'retail', country_current()) : null;
       $__seoBits = array_filter([$__seoCount, $__seoUnit ? money_in($__seoUnit['local'], $__seoUnit['currency']) : '',
         (function_exists('shipping_always_free') && shipping_always_free((string)(country_current()['country_code'] ?? ''))) ? 'free shipping' : '',

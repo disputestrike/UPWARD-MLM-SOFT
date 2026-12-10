@@ -1607,8 +1607,8 @@ footer .fg-tog{all:unset;display:inline;font:inherit;color:inherit;letter-spacin
 .pd-does .sec-head:not(#_){text-align:left;max-width:none;margin:0 0 8px}
 .pd-does-item{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:28px 0;border-top:1px solid var(--line)}
 .pd-does-item:first-child{border-top:0}
-.pd-does-label{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 8px;font-family:var(--mono);font-weight:500;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d)}
-.pd-does-n{color:var(--muted)}
+.pd-does-label{display:flex;flex-wrap:nowrap;align-items:baseline;gap:4px 10px;margin:0 0 8px;font-family:var(--mono);font-weight:500;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-d)}
+.pd-does-n{flex:none;color:var(--muted)}   /* the number stays beside a label that wraps: "02" sat alone above "Flexible arteries and healthy circulation" at 375 px */
 .pd-does-item h3:not(#_){margin:0 0 12px;font-weight:400;font-size:clamp(1.4rem,2.6vw,2rem);line-height:1.15;letter-spacing:-.02em}
 .pd-does-story{margin:0 0 16px;font-size:1rem;line-height:1.65;color:var(--muted)}
 .pd-does-with{margin:0;font-size:.92rem;line-height:1.5;color:var(--ink)}

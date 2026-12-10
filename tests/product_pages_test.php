@@ -256,6 +256,9 @@ foreach ($converted as $sku) {
        (primemax.md, 2026-12-08) has six ingredient cards; its "one line under the cards" is the band's note, not a card */
     $keyCards = [
         'UPW-PRIMEMAX-60' => 6,
+        /* thrive.md (2026-12-08), "The forms that matter": five cards, LactoSpore®, the B group, vitamins C and E, the
+           chelated minerals, and the blend with spirulina */
+        'UPW-THRIVE-60' => 5,
     ];
     pp("{$name}: the key band has a headline, a lead, ".(isset($keyCards[$sku]) ? "{$keyCards[$sku]} cards" : 'two to four cards').' with a title and lines, and a stats row'.(isset($key['note']) ? ', and its note is text' : ''),
         trim((string)($key['h'] ?? '')) !== '' && trim((string)($key['p'] ?? '')) !== ''
@@ -287,7 +290,12 @@ foreach ($converted as $sku) {
     /* a study the copy cites for background, not a study of an ingredient, has no record there (every record belongs to a
        guide ingredient: tests/research_test.php). One explicit list: PrimeMax's testosterone section cites the
        Massachusetts Male Aging Study, a population cohort of 1,156 men (primemax.md, 2026-12-08) */
-    $background = ['UPW-PRIMEMAX-60' => ['11836290']];
+    $background = ['UPW-PRIMEMAX-60' => ['11836290'],
+        /* thrive.md (2026-12-08), "Cited inline in the copy (no card)": the CDC's fruit and vegetable intake (34990439), the
+           NHANES shortfalls and intakes (32531972) and multivitamin users (28792457), population data, not studies of an
+           ingredient; and the multivitamin blood-level trial (32823974), cited only for blood vitamin C and zinc because its
+           main immune outcome was null, so it has no card */
+        'UPW-THRIVE-60' => ['34990439', '32531972', '28792457', '32823974']];
     $bg = array_fill_keys($background[$sku] ?? [], true);
     $unknown = array_keys(array_diff_key($cited, $studyPmids, $bg));
     pp("{$name}: every PubMed id the page cites has its record in ingredient_studies.php".($bg ? ' (background: '.implode(', ', array_keys($bg)).')' : ''), !$unknown && !array_intersect_key($bg, $studyPmids) && !array_diff_key($bg, $cited), implode(', ', $unknown));
@@ -325,7 +333,7 @@ foreach ($converted as $sku) {
     $amountLines = array_merge($fields['pd_points'], $fields['chips'], array_map(static fn($c) => (string)($c['t'] ?? ''), $cards));
     foreach ($cards as $c) foreach (pd_strings($c['lines'] ?? []) as $l) foreach (pp_uncited($l, $name) as $sentence) $amountLines[] = $sentence;
     foreach (pp_uncited(pd_str($key['note'] ?? ''), $name) as $sentence) $amountLines[] = $sentence;   /* the line under the cards */
-    $amounts = implode("\n", $amountLines);
+    $amounts = str_replace("\u{00A0}", ' ', implode("\n", $amountLines));   /* a no-break space between an amount and its unit reads as a space */
     preg_match_all('/(\d[\d,]*(?:\.\d+)?)\s?(mg|mcg|iu|fu|cfu)\b/i', $amounts, $m);
     $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($label, strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;
     preg_match_all('/(\d+(?:\.\d+)?%)/', $amounts, $m);

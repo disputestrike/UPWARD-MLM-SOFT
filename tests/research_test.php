@@ -20,7 +20,9 @@ $banned = '/\b(reduc(?!ed glutathione|ose)|lower|improv|increas|decreas|boost|tr
 $disease = '/\b(treat|cure|prevent|heal(s|ed|ing)?\b|hypertens|diabet|disease|cancer|patients?|proven)/i';
 foreach ($studies as $key => $s) {
     foreach (['pmid', 'journal', 'year', 'design', 'participants', 'dose', 'duration', 'measured'] as $field) if (trim((string)($s[$field] ?? '')) === '') $missing[] = $key.'.'.$field;
-    if (!ingredient_entry((string)($s['ingredient'] ?? $key))) $unknown[] = $key;
+    /* a multivitamin or whole-formula trial is a 'formula' study (SPEC, 2026-12-08): labelled as the multivitamin it
+       studied ('name'), never filed under one ingredient */
+    if (($s['ingredient'] ?? '') === 'formula' ? trim((string)($s['name'] ?? '')) === '' : !ingredient_entry((string)($s['ingredient'] ?? $key))) $unknown[] = $key;
     foreach (['design', 'participants', 'dose', 'duration', 'measured'] as $field) if (preg_match($banned, (string)($s[$field] ?? ''))) $worded[] = $key.'.'.$field;
     if (preg_match($disease, (string)($s['found'] ?? ''))) $claims[] = $key;
 }

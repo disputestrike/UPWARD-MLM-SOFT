@@ -158,10 +158,12 @@ pc('OnFire\'s lead names the diet and exercise program; its goal reads Weight Lo
 $pdp = (string)file_get_contents(__DIR__.'/../m/product.php');
 /* CellifeIQ's outcome page has its own approved title (2026-12-08), "CellifeIQ: Glutathione + NAD+ for Skin, Energy & Renewal",
    and PrimeMax's too, "PrimeMax: Testosterone, Drive & Stamina Support for Men" */
-pc('OnFire\'s page title in search and the browser tab leads with weight loss; CellifeIQ and PrimeMax have their approved titles; a bottle without one keeps its label line',
+pc('OnFire\'s page title in search and the browser tab leads with weight loss; CellifeIQ, PrimeMax and Thrive have their approved titles; a bottle without one keeps its label line',
     product_outcome('UPW-ONFIRE-60')['seo'] === 'Weight Loss Support, Fewer Cravings & Steady Energy' && (string)(supplement_facts('UPW-ONFIRE-60')['line'] ?? '') === 'Metabolic & Energy Support'
     && str_contains($pdp, 'product_outcome($__seoSku)[\'seo\']') && product_outcome('UPW-CELLIFEIQ-60')['seo'] === 'Glutathione + NAD+ for Skin, Energy & Renewal'
-    && product_outcome('UPW-PRIMEMAX-60')['seo'] === 'Testosterone, Drive & Stamina Support for Men' && product_outcome('UPW-GLUCOSEMAX-60')['seo'] === '');
+    && product_outcome('UPW-PRIMEMAX-60')['seo'] === 'Testosterone, Drive & Stamina Support for Men' && product_outcome('UPW-GLUCOSEMAX-60')['seo'] === ''
+    /* Thrive's (2026-12-08): the page prints "Thrive: " before it */
+    && product_outcome('UPW-THRIVE-60')['seo'] === 'Multivitamin for Daily Energy & Immune Support');
 pc('the old OnFire lines are gone from the seeds and the quiz', !str_contains((string)file_get_contents($root.'/database/seed/outcomes.php'), 'Energy for the work ahead') && !str_contains((string)file_get_contents($root.'/m/inc/quiz_engine.php'), 'Energy for the work ahead'));
 
 /* each daily bottle's own What to expect; MaxDetox shows its label program instead */
@@ -260,7 +262,8 @@ foreach ($skus as $sku) {
         /* on the label: a guide row, or a named blend row ("Enzyme Complex", whose parts are listed one by one) */
         $onLabel = array_map(static fn($r) => (string)($r['entry']['key'] ?? ''), product_ingredient_guide($sku));
         foreach (supplement_facts($sku)['rows'] as $r) if (!empty($r['n']) && ($fe = ingredient_find((string)$r['n']))) $onLabel[] = (string)$fe['key'];
-        if (!in_array($ing, $onLabel, true)) $bad[] = $key.' ('.$ing.' is not on the label)';
+        /* a multivitamin trial is a 'formula' card (SPEC), labelled as the multivitamin it studied, never as one ingredient */
+        if ($ing === 'formula' ? trim((string)($s['name'] ?? '')) === '' : !in_array($ing, $onLabel, true)) $bad[] = $key.' ('.$ing.' is not on the label)';
     }
     pc("{$name}: two to eighteen studies on the page, flat or grouped by outcome, each a shown study of an ingredient on this label", count($sci) >= 2 && count($sci) <= 18 && count(array_unique($sci)) === count($sci) && !$bad, implode(', ', $bad));
     $rows = product_research($sku, 6);
@@ -296,7 +299,8 @@ foreach ($skus as $sku) {
         is_array($pts) && count($pts) >= 3 && count($pts) <= 5 && !array_filter($pts, static fn($x) => !is_string($x) || trim($x) === '' || mb_strlen($x) > 140 || str_ends_with(rtrim($x), '.') || str_contains($x, '†') || str_contains($x, '&dagger;') || str_contains($x, '*')),
         json_encode($pts, JSON_UNESCAPED_UNICODE));
     $lines = array_merge([$head], array_map('strval', (array)$pts));
-    $all = implode("\n", $lines);
+    /* a no-break space that keeps an amount with its unit (Thrive's bullets) reads as a space, so the label check still sees it */
+    $all = str_replace("\u{00A0}", ' ', implode("\n", $lines));
     preg_match_all('/(\d[\d,]*(?:\.\d+)?)\s?(mg|mcg|iu|fu)\b/i', $all, $m);
     $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($label, strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;
     pc("{$name}: every amount in the first screen is one its label prints", !$off, implode(', ', array_unique($off)));

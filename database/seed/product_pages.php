@@ -726,15 +726,169 @@ return [
         ],
         'science' => ['psyllium', 'ginger'],
     ],
+    /* The outcome page the owner approved on 2026-12-08 (thrive.md, word for word; study markers kept where the copy puts
+       them, each number read against its PubMed abstract or full text). A reference that pairs a source with its PubMed id
+       ("(CDC, 2019 data, PMID 34990439)") is written as two, "(CDC, 2019 data) (PMID 34990439)", so the id links. */
     'UPW-THRIVE-60' => [
-        'band' => 'The daily basics, in the forms that matter',
-        'pd_head' => 'The daily basics, in the forms that matter',
+        'band' => 'One formula. Five jobs. Two tablets a day.',   /* the page adds the dagger */
+        /* the page prints "Thrive: " before it; the approved title is "Thrive Multivitamin: Daily Energy & Immune Support" */
+        'seo' => 'Multivitamin for Daily Energy & Immune Support',
+        'seo_desc' => '22 essential nutrients, 42 fruits and vegetables and the LactoSpore® probiotic, for steady energy, daily immune support and the gaps in your diet.',
+        /* no-break spaces: the line breaks only between the three outcomes (a phone may break "Immune" from "support")
+           and each dot stays with the outcome before it. The visible text is the approved line */
+        'eyebrow' => "Daily\u{00A0}energy\u{00A0}· Immune\u{00A0}support\u{00A0}· Nutrient\u{00A0}gaps",
+        'pd_head' => 'More energy, steady immune support and the nutrients your plate misses, every day.',
+        /* a no-break space keeps each amount with its unit: a 390 px phone broke "333 / mg" (the bullets print plain text) */
         'pd_points' => [
-            'Essential vitamins and minerals in one daily serving, with B12 as methylcobalamin and natural d-alpha vitamin E',
-            'Supports daily wellness and energy, with the full B-vitamin group',
-            'Supports digestion, with plant enzymes and the LactoSpore® probiotic, plus a 210 mg blend of 42 fruits and vegetables',
+            "Steady daily energy, with the full B group, B12 as methylcobalamin 67\u{00A0}mcg and vitamin C 333\u{00A0}mg",
+            "Daily immune support, with vitamins A, C and D3, zinc 10\u{00A0}mg and selenium 33\u{00A0}mcg",
+            "Fills the gaps in a busy diet: 22 essential nutrients plus a 210\u{00A0}mg blend of 42 fruits and vegetables",
+            "A calm, focused mind, with the B vitamins, vitamin C and magnesium 67\u{00A0}mg as an amino acid chelate",
+            'Healthy digestion, with LactoSpore®, an FDA GRAS-notified probiotic, and four plant enzymes',
         ],
-        'expect' => ['week' => ['Take them with food.', 'Two tablets a day with a meal and a full glass of water, never on an empty stomach.'],
+        'chips' => ['LactoSpore®: an FDA GRAS-notified probiotic', 'Natural vitamin E and B12 as methylcobalamin', 'Minerals bound to amino acids', 'Formulated in the USA'],
+        'key' => [
+            'eyebrow' => 'What\'s inside, and why',
+            'h' => '22 nutrients. 42 fruits and vegetables. One GRAS-notified probiotic.',
+            'p' => 'Thrive names the form of every key nutrient. B12 comes as methylcobalamin. Vitamin E comes in its natural d-alpha form. Magnesium, zinc, selenium and boron come bound to amino acids. The probiotic is LactoSpore®, from Sabinsa.',
+            'cards' => [
+                ['t' => 'LactoSpore® (Bacillus coagulans MTCC 5856), in the 52.7 mg Enzyme Complex', 'lines' => [
+                    'A probiotic that lives as a hardy spore. In lab tests its spores held up to heat and simulated stomach acid better than common Lactobacillus strains. That suits a pressed tablet.',
+                    'FDA GRAS-notified: Sabinsa filed GRAS Notice GRN 601, and on April 28, 2016 FDA answered that it had no questions.',
+                    'From Sabinsa Corporation, which owns the LactoSpore® trademark.',
+                    'In a 28-day double-blind trial of 30 healthy adults, LactoSpore® kept the gut\'s main bacterial groups in balance. Digestion and general health stayed normal throughout. (PMID 37335737)†',
+                ]],
+                ['t' => 'The full B group, with B12 as methylcobalamin, 67 mcg (2,778% DV)', 'lines' => [
+                    'Thiamin, riboflavin and B6 at 33 mg each, niacin 6.7 mg, pantothenic acid 13 mg, biotin 67 mcg and folate 453 mcg DFE.',
+                    'Methylcobalamin is a form of B12 found in food and in your body.',
+                    'Riboflavin, niacin, B6, folate, B12 and pantothenic acid each contribute to the reduction of tiredness and fatigue. (EU Register, Regulation (EU) 432/2012)†',
+                    'Working men taking a B-vitamin complex with vitamin C and minerals scored higher for vigor and lower for stress than placebo, in 33 days. (PMID 20454891)†',
+                ]],
+                ['t' => 'Vitamin C 333 mg (370% DV) and natural vitamin E 44 mg (296% DV)', 'lines' => [
+                    'Vitamin C as ascorbic acid. Vitamin E as d-alpha tocopheryl succinate, the natural form.',
+                    'The body held about twice as much natural vitamin E as synthetic, taken in equal amounts. (PMID 9537614)',
+                    'From food alone, 46% of US adults run short on vitamin C and 84% on vitamin E. (PMID 32531972)',
+                    'Young adults low in vitamin C took 1,000 mg a day. In 4 weeks they focused better and felt more absorbed in their work. (PMID 34476568)†',
+                ]],
+                ['t' => 'Magnesium 67 mg, zinc 10 mg and selenium 33 mcg, bound to amino acids', 'lines' => [
+                    'Minerals bound to amino acids, with boron 18 mcg made the same way.',
+                    'Over 60 days, the amino acid chelate and citrate forms of magnesium were absorbed better than magnesium oxide. (PMID 14596323)',
+                    'Zinc and selenium each contribute to the normal function of the immune system. Magnesium contributes to a reduction of tiredness and fatigue. (EU Register)†',
+                    'Selenium contributes to the protection of cells from oxidative stress. Adults low in selenium raised the activity of glutathione peroxidase, a selenium enzyme, over 20 weeks. (PMID 10539752)†',
+                ]],
+                ['t' => 'The 42-fruit and vegetable blend, 210 mg, with spirulina 333 mg', 'lines' => [
+                    'Blueberry leads the list, then cranberry and grape seed. Further down come pomegranate, acai and maqui berry, then elderberry, goji and tart cherry skin.',
+                    'Spirulina, a protein-rich blue-green microalga, has its own line at 333 mg, with wheat grass at 133 mg.',
+                    'Blueberry: adults aged 60 to 75 ate freeze-dried blueberry, equal to 1 cup of fresh a day. Over 90 days they made fewer repeat errors on a word-learning test. (PMID 28283823)†',
+                    'Spirulina: men taking 3 g a day felt less mental and physical fatigue within 4 hours of the first dose, and at 8 weeks. (PMID 26888417)†',
+                ]],
+            ],
+            'stats' => ['22 essential nutrients', '42 fruits and vegetables', '4 plant enzymes', '1 FDA GRAS-notified probiotic', '8 nutrients for less tiredness', '2 tablets a day'],
+        ],
+        'who' => [
+            'personas' => [
+                ['The busy professional.', 'Steady energy through a long workday.†'],
+                ['The active ager.', 'Daily nutrients for energy, immune support and a sharp memory.†'],
+                ['The hard trainer.', 'The full B group and spirulina, for stamina.†'],
+            ],
+            'fit' => [
+                'You eat on the run or skip meals.',
+                'You feel flat by mid-afternoon.',
+                'The same few foods fill your week.',
+                'You eat plant-forward and want your basics covered.',
+                'You train hard most weeks.',
+                'You are over 60, the age group in the largest multivitamin memory trials.',
+            ],
+        ],
+        'does' => [
+            ['label' => 'Fills the gaps', 'h' => 'The nutrients a busy plate leaves out.†',
+             'p' => 'Most of us mean to eat well. Then the week happens. Lunch at the desk, dinner on the run, the same few foods on repeat. In the US, only 1 in 10 adults eats enough vegetables. Thrive covers the basics in two tablets: 22 essential nutrients. Vitamin C comes at 370% of the Daily Value and natural vitamin E at 296%. Then it adds 42 fruits and vegetables, spirulina and wheat grass.†',
+             'with' => 'vitamin A 3,000 mcg, vitamin C 333 mg, vitamin D3 6.7 mcg, vitamin E 44 mg, the full B group, magnesium 67 mg, zinc 10 mg, selenium 33 mcg, the 42 Fruit & Vegetable Blend 210 mg, spirulina 333 mg, wheat grass 133 mg.',
+             'big' => [
+                 ['n' => '1 in 10.', 't' => 'Only 10.0% of US adults eat the vegetables the Dietary Guidelines advise. Only 12.3% eat enough fruit. (CDC, 2019 data) (PMID 34990439)'],
+                 ['n' => '95%.', 't' => 'From food alone, 95% of US adults get less vitamin D than the average daily requirement, and 84% less vitamin E. (26,282 adults, NHANES 2005 to 2016) (PMID 32531972)'],
+             ],
+             /* the approved intake line is three pairs ("9 mg ... 44 mg. 83 mg ... 333 mg. 4.7 mcg ... 6.7 mcg.") under one
+                marker; a marker cites the two sentences before it, so each pair is its own line with the same marker */
+             'more' => [
+                 'From food alone, 46% of US adults run short on vitamin C and 45% on vitamin A. (PMID 32531972)',
+                 'The average US adult gets 9 mg of vitamin E a day from food. Thrive gives 44 mg. (PMID 32531972)',
+                 'Vitamin C from food averages 83 mg. Thrive gives 333 mg. (PMID 32531972)',
+                 'Vitamin D from food averages 4.7 mcg. Thrive gives 6.7 mcg. (PMID 32531972)',
+                 'Adults who took a multivitamin at least 21 days a month had shortfalls in vitamins A, C and E of 4% or less. (10,698 adults, NHANES 2009 to 2012) (PMID 28792457)',
+                 /* the marker sits in the sentence with the studied amount (1,000 mg of vitamin C is not Thrive's) */
+                 'Healthy adults aged 55 to 75 took a daily multivitamin with 1,000 mg of vitamin C for 12 weeks (PMID 32823974). Their blood vitamin C rose 126% and their zinc 43%. On placebo, neither moved.',
+             ]],
+            ['label' => 'Daily energy', 'h' => 'Energy that holds up all day.†',
+             'p' => 'Your cells turn food into energy through a chain of steps, and B vitamins run that chain. Thrive gives the whole group, from thiamin to biotin, with B12 as methylcobalamin. Vitamin C, riboflavin, niacin, B6, folate, B12, pantothenic acid and magnesium each contribute to the reduction of tiredness and fatigue. Spirulina adds its own push. It was studied in people for fatigue and stamina.†',
+             'with' => 'B12 (methylcobalamin) 67 mcg, thiamin 33 mg, riboflavin 33 mg, B6 33 mg, niacin 6.7 mg, pantothenic acid 13 mg, biotin 67 mcg, folate 453 mcg DFE, vitamin C 333 mg, magnesium 67 mg, spirulina 333 mg.',
+             'big' => [
+                 ['n' => '+2.3 vs +0.5.', 't' => 'Working men aged 30 to 55 took a B-vitamin complex with vitamin C and minerals for 33 days. Their vigor score rose 2.3 points, against 0.5 on placebo. They also felt less mentally tired before and after an hour of hard mental tasks. (PMID 20454891)'],
+                 ['n' => 'Day 14.', 't' => 'In the same double-blind trial, 198 of the men also rated their day by phone for 4 weeks. By day 14 they felt more alert after work than the placebo group. They rated their physical stamina higher across all four weeks. (PMID 21751253)'],
+             ],
+             'more' => [
+                 'Across 8 placebo-controlled trials in healthy people, a month or more of multivitamins eased fatigue, perceived stress and confusion. (Psychosom Med 2013) (PMID 23362497)',
+                 'Vitamin C: young adults low in vitamin C took 1,000 mg a day. In 4 weeks they focused better and felt more absorbed in their work than on placebo. (PMID 34476568)',
+                 'Spirulina: men taking 3 g a day felt less mental and physical fatigue within 4 hours of the first dose, and at 8 weeks. Their exercise output rose within a week. (PMID 26888417)',
+                 'Spirulina: trained men took 6 g a day for 4 weeks. After a 2-hour run they lasted longer before fatigue, and their rate of fat use during the run rose 10.9%. (PMID 20010119)',
+             ]],
+            ['label' => 'Immune support', 'h' => 'Immune support, every single day.†',
+             'p' => 'Your immune system works every hour of every day, and it runs on vitamins and minerals. Many adults run short on the key ones. Eight nutrients in Thrive each contribute to the normal function of the immune system. They are vitamins A, C, D, B6, B12 and folate, plus zinc and selenium. Zinc and selenium come bound to amino acids. Echinacea root rounds it out.†',
+             'with' => 'vitamin C 333 mg (370% DV), vitamin A 3,000 mcg (333% DV), vitamin D3 6.7 mcg (33% DV), B6 33 mg, B12 67 mcg, folate 453 mcg DFE, zinc 10 mg (91% DV), selenium 33 mcg (61% DV), echinacea purpurea root 17 mg.',
+             'big' => [
+                 ['n' => '8 nutrients.', 't' => 'Vitamins A, C, D, B6, B12 and folate, with zinc and selenium, each contribute to the normal function of the immune system. Thrive carries all eight. (EU Register, Regulation (EU) 432/2012)'],
+                 ['n' => '46%.', 't' => 'Nearly half of US adults run short on vitamin C from food alone. 45% run short on vitamin A, and 15% on zinc. (26,282 adults, NHANES 2005 to 2016) (PMID 32531972)'],
+             ],
+             'more' => [
+                 'In two tablets: vitamin C at 370% of the Daily Value, vitamin A at 333% and zinc at 91%.',
+             ]],
+            ['label' => 'Calm, focus and memory', 'h' => 'A calmer head, a sharper memory.†',
+             'p' => 'Your brain runs on the same B vitamins, vitamin C and magnesium as the rest of you. In placebo-controlled trials, healthy adults on a daily multivitamin felt less stressed, stayed more alert and remembered more. Thrive gives the full B group, vitamin C, magnesium and zinc. Then it adds blueberry, the first fruit in its blend, studied for thinking skills in older adults.†',
+             'with' => 'thiamin, riboflavin, niacin, B6, B12, folate, biotin and pantothenic acid; vitamin C 333 mg; magnesium 67 mg; zinc 10 mg; the 42 Fruit & Vegetable Blend, led by blueberry.',
+             'big' => [
+                 ['n' => '3.1 years.', 't' => 'In a 3-year trial of 3,562 older adults, those taking a daily multivitamin remembered more words than those on placebo. The gain matched 3.1 years of age-related memory change. (Am J Clin Nutr 2023) (PMID 37244291)'],
+                 ['n' => '2 years.', 't' => 'Three studies within the COSMOS trial, 5,203 older adults in all, were pooled. A daily multivitamin lifted overall thinking skills by the equal of 2 years of cognitive aging. (Am J Clin Nutr 2024) (PMID 38244989)'],
+             ],
+             'more' => [
+                 'Stress: in 33 days, working men on a B-vitamin complex with vitamin C and minerals cut their stress score from 14.2 to 12.4. On placebo it went from 13.0 to 12.9. (PMID 20454891)',
+                 'Men aged 50 to 69 took a multivitamin with minerals and herbal extracts for 8 weeks. They felt more alert, functioned better day to day and scored better on a mood and stress scale. (PMID 22095836)',
+                 'Vitamin C: sharper attention and a better score on a focus test, in 4 weeks, at 1,000 mg a day. (PMID 34476568)',
+                 'Blueberry: adults aged 60 to 75 ate freeze-dried blueberry, equal to 1 cup of fresh a day, for 90 days. They made fewer repeat errors on a word-learning test and lost less time switching between tasks. (PMID 28283823)',
+                 'Blueberry: adults aged 65 to 89 ate the same amount for 3 months. Blood flow rose in the anterior cingulate cortex, a brain region for focus and self-control, against placebo. (PMID 42951114)',
+                 'Eight of Thrive\'s nutrients each contribute to normal psychological function, and zinc to normal cognitive function. (EU Register)',
+             ]],
+            ['label' => 'Healthy digestion', 'h' => 'Healthy digestion, from a probiotic built to survive.†',
+             'p' => 'Many probiotics are fragile. Heat and stomach acid wear them down. LactoSpore® is Bacillus coagulans MTCC 5856, a probiotic that lives as a hardy spore. In lab tests its spores held up to heat and simulated stomach acid better than common Lactobacillus strains. Thrive pairs it with four plant enzymes: bromelain from pineapple and papain from papaya for protein, amylase for starch and lipase for fat.†',
+             'with' => 'Enzyme Complex (from plants) 52.7 mg: bromelain, papain, amylase, lipase and LactoSpore® (Bacillus coagulans); apple pectin 10 mg; psyllium husk 10 mg.',
+             'big' => [
+                 ['n' => 'GRN 601.', 't' => 'LactoSpore®\'s strain has FDA GRAS-notified status. Sabinsa filed the notice, and on April 28, 2016 FDA answered that it had no questions. (FDA GRN 601)'],
+                 ['n' => '28 days.', 't' => 'In a double-blind trial of 30 healthy adults, LactoSpore® kept the gut\'s main bacterial groups in balance. Digestion and general health stayed normal throughout. (PMID 37335737)'],
+             ]],
+        ],
+        'timeline' => [
+            ['when' => 'Days 1 to 7', 'h' => 'Make it part of a meal.', 'p' => 'Two tablets a day with a meal and a full glass of water, never on an empty stomach. Pick the meal you never skip.'],
+            ['when' => 'Weeks 2 to 4', 'h' => 'Energy first.†', 'p' => 'In one trial, working men on a daily B-vitamin complex with vitamin C and minerals felt more alert after work by day 14. Their vigor scores were up by day 33. Young adults low in vitamin C, taking 1,000 mg a day, focused better within 4 weeks.†'],
+            ['when' => 'Weeks 6 to 8', 'h' => 'A steadier week.†', 'p' => 'Men aged 50 to 69 on a daily multivitamin with herbal extracts felt more alert at 8 weeks. They scored better on a mood and stress scale. Men taking spirulina, 3 g a day, still felt less fatigue at week 8.†'],
+            ['when' => 'Month 3', 'h' => 'Levels that build up.†', 'p' => 'Adults aged 55 to 75 took a daily multivitamin with 1,000 mg of vitamin C. In 12 weeks, their blood vitamin C rose 126% and zinc 43%. Older adults eating freeze-dried blueberry, a cup\'s worth a day, made fewer repeat errors on a word-learning test over 90 days.†'],
+            ['when' => 'Year 1 and on', 'h' => 'Memory that holds.†', 'p' => 'In a 3-year trial of 3,562 older adults, the memory gain on a daily multivitamin showed at year 1. It held, on average, across 3 years. This one is a daily habit, so keep going.†'],
+        ],
+        'feel' => ['When will I feel something?', 'Energy comes first. In one trial, working men on a daily B-vitamin complex with vitamin C and minerals felt more alert by day 14. Their vigor scores were up by day 33. Young adults low in vitamin C focused better within 4 weeks on 1,000 mg a day. On a daily multivitamin, blood vitamin C and zinc climbed over 12 weeks. Memory gains in older adults showed at one year. Take it every day.†'],
+        /* the approved questions after "When will I feel something?"; "How do I take Thrive?", "Can I take it with my
+           medication?" (ask your doctor first, then the label caution), "Why tablets, not capsules?" and "What if it is not
+           for me?" stay the page's own */
+        'faq' => [
+            ['Who is Thrive for?', 'Anyone whose plate falls short some days: busy professionals, people who train hard, plant-forward eaters and adults over 60. It covers 22 essential nutrients and adds 42 fruits and vegetables, plant enzymes and LactoSpore®.†'],
+            ['Will Thrive give me more energy?', 'That is its first job. Vitamin C, riboflavin, niacin, B6, folate, B12, pantothenic acid and magnesium each contribute to the reduction of tiredness and fatigue. Thrive carries all eight. In a 33-day trial, working men on a B-vitamin complex with vitamin C and minerals scored higher for vigor than on placebo.†'],
+            ['Does Thrive support my immune system?', 'Yes, every day. Thrive gives vitamins A, C, D, B6, B12 and folate, with zinc and selenium. Each contributes to the normal function of the immune system. Vitamin C comes at 370% of the Daily Value and zinc at 91%.†'],
+            ['I eat well. Do I still need it?', 'Most diets leave gaps. In the US, 95% of adults run short on vitamin D from food alone, and 84% on vitamin E. Only 1 in 10 eats enough vegetables. Thrive covers the basics on the days your plate does not.†'],
+            ['Does Thrive replace fruits and vegetables?', 'Thrive works alongside your plate, on the days it falls short. It adds 22 essential nutrients, some well past what food gives. Vitamin E comes at 44 mg, where the average US adult gets 9 mg from food. Then come a 42-fruit and vegetable blend, spirulina and wheat grass.†'],
+            ['Will it help my hair, skin and nails?', 'Thrive carries the nutrients your hair, skin and nails rely on. Biotin and zinc contribute to the maintenance of normal hair and skin. Selenium and zinc contribute to the maintenance of normal hair and nails. Vitamin C contributes to normal collagen formation for the normal function of skin.†'],
+            ['Will it help my memory and focus?', 'In a 3-year trial of 3,562 older adults, those taking a daily multivitamin remembered more words than those on placebo. The gain equalled 3.1 years of age-related memory change. Eight of Thrive\'s nutrients each contribute to normal psychological function, and zinc to normal cognitive function.†'],
+            ['What is LactoSpore®, and why a spore?', 'LactoSpore® is Sabinsa\'s probiotic, Bacillus coagulans MTCC 5856. It lives as a hardy spore. In lab tests it held up to heat and stomach acid better than common Lactobacillus strains, which suits a pressed tablet. Its strain has FDA GRAS-notified status, GRN 601.'],
+            ['Can I take Thrive with the other Upward bottles?', 'Yes. Thrive shares some nutrients with other Upward bottles, including zinc, vitamin D3, vitamin B6, vitamin C and chromium. Thrive with any one other bottle stays within the adult upper limit for every nutrient that has one.'],
+            ['Why is the B-vitamin percentage so high?', 'B vitamins dissolve in water, and the body uses them every day to turn food into energy. Thrive gives generous amounts. Its highest, vitamin B6 at 33 mg, sits well under the US adult upper limit of 100 mg a day.'],
+        ],
+        'expect' => ['week' => ['Make it part of a meal.', 'Two tablets a day with a meal and a full glass of water, never on an empty stomach. Pick the meal you never skip.'],
                      'month' => ['Daily nutrition, covered', '22 essential nutrients, 42 fruits and vegetables and LactoSpore®, in the same two tablets each day. One bottle is 30 days.']],
         'story' => [
             'eyebrow' => 'The Thrive difference',
@@ -749,11 +903,24 @@ return [
             'tm' => 'LactoSpore® is a registered trademark of Sabinsa Corporation.',
         ],
         'compare' => [
-            ['Vitamin B12 form', 'Methylcobalamin', 'Often cyanocobalamin'],
-            ['Vitamin E form', 'Natural d-alpha tocopheryl succinate', 'Often synthetic dl-alpha tocopheryl acetate'],
-            ['Magnesium, zinc and selenium', 'Amino acid chelates', 'Often magnesium oxide and zinc oxide'],
-            ['Probiotic', 'Spore-forming LactoSpore®', 'Usually not included'],
+            ['Vitamin B12', 'Methylcobalamin, a form found in food and in your body', 'Often cyanocobalamin'],
+            ['Vitamin E', 'Natural d-alpha tocopheryl succinate', 'Often synthetic dl-alpha tocopheryl acetate'],
+            ['Magnesium, zinc and selenium', 'Bound to amino acids', 'Often magnesium oxide and zinc oxide'],
+            ['Probiotic', 'LactoSpore®, an FDA GRAS-notified spore-forming strain', 'Usually not included'],
+            ['Fruits and vegetables', 'A blend of 42, from blueberry to spinach', 'Usually not included'],
+            ['Digestive enzymes', 'Bromelain, papain, amylase and lipase', 'Usually not included'],
         ],
-        'science' => ['spirulina', 'magnesium', 'vitamin-e'],
+        /* twelve study cards from eleven trials (the two reports of one B-vitamin trial share a 'trial' key), in five groups
+           by outcome: the three the page had and the nine the approved page adds. A multivitamin trial is a 'formula' card,
+           never filed under one ingredient. Cited line by line with no card: the COSMOS pooled analysis (38244989), blueberry
+           and brain blood flow (42951114), the selenium trial (10539752), and the population and intake data in
+           tests/product_pages_test.php's background list */
+        'science' => [
+            'Daily energy' => ['formula-20454891', 'formula-21751253', 'formula-23362497', 'vitamin-c-34476568', 'spirulina-26888417', 'spirulina'],
+            'Memory' => ['formula-37244291', 'blueberry-fruit-28283823'],
+            'Mood' => ['formula-22095836'],
+            'Healthy digestion' => ['enzymes-probiotic-37335737'],
+            'The forms that matter' => ['magnesium', 'vitamin-e'],
+        ],
     ],
 ];

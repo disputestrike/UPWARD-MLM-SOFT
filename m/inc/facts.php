@@ -242,9 +242,8 @@ function highlights_html(string $sku, int $max = 4): string {
     $list = product_highlights($sku, $max); if (!$list) return '';
     $e = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
     /* a bottle's own "why" line for a card, where its approved page words one ingredient its own way (product_pages.php
-       hl_why: CardioFlow's aged garlic and CoQ10, PressBalance's aged garlic, MaxDetox's psyllium). The guide entry is
-       shared by every bottle that carries the ingredient and by its Learn page, so the bottle's wording lives with the
-       bottle and prints on its own page only (final pass item 2) */
+       hl_why, by ingredient key). The guide entry is shared by every bottle that carries the ingredient and by its Learn
+       page, so the bottle's wording lives with the bottle and prints on its own page only (final pass item 2) */
     $ownWhy = (array)(product_outcome($sku)['hl_why'] ?? []);
     $h = '<div class="hl" aria-label="Ingredient highlights">';
     foreach ($list as $entry) {

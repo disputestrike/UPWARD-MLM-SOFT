@@ -488,7 +488,9 @@ return [
         'band' => 'One formula, five jobs, two capsules a day.',   /* the page adds the dagger */
         'seo' => 'Testosterone, Drive & Stamina Support for Men',
         'seo_desc' => 'Healthy testosterone, drive, strength and calm for men, with tongkat ali (1% eurycomanone), ashwagandha, gelatinized maca, Korean red ginseng and zinc.',
-        'eyebrow' => 'Healthy testosterone · Drive · Stamina',
+        /* no-break spaces: the line can break only after the first dot, so under 390 px it reads "Healthy testosterone ·"
+           over "Drive · Stamina" (a phone had put "· Stamina" alone on line 2). The visible text is the approved line */
+        'eyebrow' => "Healthy\u{00A0}testosterone\u{00A0}· Drive\u{00A0}·\u{00A0}Stamina",
         'pd_head' => 'Drive, stamina, energy. Back. Plus strength in training and calm when weeks get heavy.',
         'pd_points' => [
             'Supports healthy testosterone levels, with 200 mg of tongkat ali (1% eurycomanone), 15 mg of zinc bisglycinate and 3 mg of boron',
@@ -537,11 +539,9 @@ return [
                     'Zinc bisglycinate was absorbed 43.4% better than zinc gluconate, head to head. (PMID 18271278)',
                     'Boron: in 8 healthy men, one week of boron raised free testosterone. (PMID 21129941)†',
                 ]],
-                /* the approved "one line under the cards", word for word: a last card with no title */
-                ['t' => '', 'lines' => [
-                    'Pine bark extract (95% OPC), 80 mg, for healthy circulation. A French maritime pine bark extract strengthened nitric oxide-driven blood flow in healthy young men in 2 weeks. Black pepper extract (95% piperine), 5 mg. Piperine slows one of the pathways the gut and liver use to clear plant compounds. (PMID 18037769, 9619120)†',
-                ]],
             ],
+            /* the approved "one line under the cards", word for word: a plain paragraph between the cards and the stats */
+            'note' => 'Pine bark extract (95% OPC), 80 mg, for healthy circulation. A French maritime pine bark extract strengthened nitric oxide-driven blood flow in healthy young men in 2 weeks. Black pepper extract (95% piperine), 5 mg. Piperine slows one of the pathways the gut and liver use to clear plant compounds. (PMID 18037769, 9619120)†',
             /* 18: the study cards under The science (the approved page: "We add 10, for 18 in all"); four more studies are
                linked line by line in the copy */
             'stats' => ['9 ingredients', '5 jobs', '4 standardized extracts', '2 minerals bound to glycine', '18 published studies'],
@@ -650,12 +650,13 @@ return [
             ],
         ],
         'compare' => [
-            ['Tongkat ali', '200 mg, standardized to 1% eurycomanone', 'Varies'],
-            ['Maca form', 'Gelatinized 20:1 extract, 300 mg', 'Varies'],
-            ['Zinc form', 'Zinc bisglycinate, 15 mg (136% DV)', 'Varies; zinc oxide and gluconate are common'],
-            ['Stress support', 'Ashwagandha, 200 mg', 'Varies'],
+            /* a no-break space keeps each amount with its unit: a phone broke "28 / mg" (the table prints plain text) */
+            ['Tongkat ali', "200\u{00A0}mg, standardized to 1% eurycomanone", 'Varies'],
+            ['Maca form', "Gelatinized 20:1 extract, 300\u{00A0}mg", 'Varies'],
+            ['Zinc form', "Zinc bisglycinate, 15\u{00A0}mg (136%\u{00A0}DV)", 'Varies; zinc oxide and gluconate are common'],
+            ['Stress support', "Ashwagandha, 200\u{00A0}mg", 'Varies'],
             ['Korean red ginseng', 'Standardized to 12% ginsenosides', 'Varies'],
-            ['Mood and sleep', 'Saffron extract, 28 mg', 'Varies'],
+            ['Mood and sleep', "Saffron extract, 28\u{00A0}mg", 'Varies'],
         ],
         /* eighteen studies: the eight cards the page had and the ten the approved page adds, in five groups by outcome plus
            the zinc form card. Four more are cited line by line: tongkat ali in active adults aged 57 to 72 (PMID 23754792),

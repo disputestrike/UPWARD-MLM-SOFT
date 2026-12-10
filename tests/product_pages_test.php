@@ -134,6 +134,11 @@ pp('the key band: a section with its eyebrow, h2, lead, cards as h3 with real li
     && str_contains($key, '<li><b>The only</b> GRAS-notified form</li>') && str_contains($key, '<li>plain words</li>'), $key);
 pp('the key band takes the bottle\'s own name for itself, and prints nothing with nothing to show',
     str_contains(pd_key_html(['eyebrow' => 'The forms that matter', 'h' => 'H', 'cards' => [['t' => 'T', 'lines' => ['L']]]]), '<p class="eyebrow">The forms that matter</p>') && pd_key_html([]) === '' && pd_key_html('x') === '');
+/* one line under the cards (PrimeMax's approved page): a plain paragraph after the cards and before the stats, never a card */
+$keyNote = pd_key_html(['h' => 'H', 'cards' => [['t' => 'T', 'lines' => ['L']]], 'note' => 'Pine bark extract, 80 mg. (PMID 18037769, 9619120)†', 'stats' => ['9 ingredients']]);
+pp('the key band\'s note prints as one paragraph between the cards and the stats, with its study links; none without one',
+    str_contains($keyNote, '</article></div><p class="pd-key-note">Pine bark extract, <span class="pd-nw">80 mg</span>. (see <a class="pd-cite"') && str_contains($keyNote, '<sup>&dagger;</sup></p><ul class="pd-key-stats">')
+    && substr_count($keyNote, '<article class="pd-key-card">') === 1 && !str_contains($key, 'pd-key-note') && !str_contains(pd_key_html(['h' => 'H', 'note' => ['x']]), 'pd-key-note'), $keyNote);
 
 /* who it is for */
 $who = pd_who_html(['personas' => [['The busy professional.', 'Steady energy through a long workday.†']], 'fit' => ['You eat on the run.', 'You train hard.']]);
@@ -248,17 +253,15 @@ foreach ($converted as $sku) {
     pp("{$name}: four chips, with no dagger", count((array)($b['chips'] ?? [])) === 4 && !str_contains(implode(' ', (array)($b['chips'] ?? [])), '†'));
     $key = (array)($b['key'] ?? []); $cards = (array)($key['cards'] ?? []);
     /* two to four cards, each with a title. One explicit exception per bottle, where its approved copy has more: PrimeMax's
-       (primemax.md, 2026-12-08) has six ingredient cards and "one line under the cards", drawn as a last card with no title */
+       (primemax.md, 2026-12-08) has six ingredient cards; its "one line under the cards" is the band's note, not a card */
     $keyCards = [
-        'UPW-PRIMEMAX-60' => [6, 1],   /* [titled cards, untitled closing line] */
+        'UPW-PRIMEMAX-60' => 6,
     ];
-    [$titled, $untitled] = $keyCards[$sku] ?? [0, 0];
-    $plain = array_values(array_filter($cards, static fn($c) => is_array($c) && trim((string)($c['t'] ?? '')) === ''));
-    $withTitle = array_values(array_filter($cards, static fn($c) => is_array($c) && trim((string)($c['t'] ?? '')) !== ''));
-    pp("{$name}: the key band has a headline, a lead, ".(isset($keyCards[$sku]) ? "{$titled} cards with a title and lines and {$untitled} closing line" : 'two to four cards with a title and lines').", and a stats row",
+    pp("{$name}: the key band has a headline, a lead, ".(isset($keyCards[$sku]) ? "{$keyCards[$sku]} cards" : 'two to four cards').' with a title and lines, and a stats row'.(isset($key['note']) ? ', and its note is text' : ''),
         trim((string)($key['h'] ?? '')) !== '' && trim((string)($key['p'] ?? '')) !== ''
-        && (isset($keyCards[$sku]) ? count($withTitle) === $titled && count($plain) === $untitled && trim((string)(array_values($cards)[count($cards) - 1]['t'] ?? '')) === '' : count($cards) >= 2 && count($cards) <= 4 && !$plain)
-        && !array_filter($cards, static fn($c) => !is_array($c) || !pd_strings($c['lines'] ?? [])) && count(pd_strings($key['stats'] ?? [])) >= 2);
+        && (isset($keyCards[$sku]) ? count($cards) === $keyCards[$sku] : count($cards) >= 2 && count($cards) <= 4)
+        && !array_filter($cards, static fn($c) => !is_array($c) || trim((string)($c['t'] ?? '')) === '' || !pd_strings($c['lines'] ?? [])) && count(pd_strings($key['stats'] ?? [])) >= 2
+        && (!isset($key['note']) || pd_str($key['note']) !== ''));
     $does = (array)($b['does'] ?? []);
     pp("{$name}: three to five outcome sections, each with a label, headline, story, ingredients and at least one big number",
         count($does) >= 3 && count($does) <= 5 && !array_filter($does, static fn($d) => !is_array($d) || trim((string)($d['label'] ?? '')) === '' || trim((string)($d['h'] ?? '')) === '' || trim((string)($d['p'] ?? '')) === '' || trim((string)($d['with'] ?? '')) === ''
@@ -321,6 +324,7 @@ foreach ($converted as $sku) {
     $label = strtolower(implode(' | ', array_map(static fn($r) => ($r['n'] ?? '').' '.($r['a'] ?? '').' '.($r['note'] ?? '').' '.($r['dv'] ?? ''), (array)($f['rows'] ?? []))));
     $amountLines = array_merge($fields['pd_points'], $fields['chips'], array_map(static fn($c) => (string)($c['t'] ?? ''), $cards));
     foreach ($cards as $c) foreach (pd_strings($c['lines'] ?? []) as $l) foreach (pp_uncited($l, $name) as $sentence) $amountLines[] = $sentence;
+    foreach (pp_uncited(pd_str($key['note'] ?? ''), $name) as $sentence) $amountLines[] = $sentence;   /* the line under the cards */
     $amounts = implode("\n", $amountLines);
     preg_match_all('/(\d[\d,]*(?:\.\d+)?)\s?(mg|mcg|iu|fu|cfu)\b/i', $amounts, $m);
     $off = []; foreach ($m[0] as $i => $whole) if (!str_contains($label, strtolower($m[1][$i].' '.$m[2][$i]))) $off[] = $whole;

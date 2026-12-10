@@ -121,11 +121,11 @@ return [
   'sections' => [
     ['h' => 'What it is', 'p' => "Eurycoma longifolia is a slender tree of the Malaysian and Indonesian rainforest whose bitter root has been boiled into a tonic for generations. Malaysia takes it seriously enough that its government funded standardized extracts and the research on them. Eurycomanone is the marker compound those extracts are measured by."],
     ['h' => 'How the body uses it', 'p' => "Tongkat ali supports healthy testosterone already within the normal range, stamina and a balanced stress response.† Its stress research is among its strongest: in moderately stressed adults it lowered cortisol and raised testosterone within four weeks."],
-    ['h' => 'What the research found', 'p' => "In a two-week randomized, double-blind trial in healthy young men, 600 mg a day raised total and free testosterone more than placebo. In a four-week trial in 63 moderately stressed men and women, a standardized root extract cut cortisol exposure by 16%, raised testosterone by 37% and eased tension and anger."],
+    ['h' => 'What the research found', 'p' => "In a two-week double-blind, placebo-controlled trial in healthy young men, 600 mg a day raised total and free testosterone more than placebo. In a four-week trial in 63 moderately stressed men and women, a standardized root extract cut cortisol exposure by 16%, raised testosterone by 37% and eased tension and anger."],
     ['h' => 'The forms, and the one we use', 'p' => "Root powder, water extracts, and extracts standardized to 1 to 2% eurycomanone or a ratio such as 100:1. PrimeMax uses 200 mg of root extract standardized to 1% eurycomanone per serving, with ashwagandha, maca, Korean red ginseng, pine bark, saffron, zinc and boron."],
     ['h' => 'Who should ask a doctor first', 'p' => "Ask your doctor first if you have a hormone-sensitive condition or take hormone therapy, blood pressure or blood sugar medicines. Not for women who are pregnant or nursing."],
   ],
-  'studied' => 'In a two-week randomized trial in healthy young men, tongkat ali raised testosterone and free testosterone more than placebo. PrimeMax gives 200 mg a serving, standardized to 1% eurycomanone.',
+  'studied' => 'In a two-week double-blind, placebo-controlled trial in healthy young men, tongkat ali raised testosterone and free testosterone more than placebo. PrimeMax gives 200 mg a serving, standardized to 1% eurycomanone.',
   'faq' => [
     ['q' => 'Is it a steroid?', 'a' => 'No. It is a plant extract that supports the body\'s own normal hormone balance, and it contains no hormones.†'],
     ['q' => 'Will I feel it quickly?', 'a' => 'In the trials, testosterone rose within two weeks and cortisol fell within four. Take PrimeMax daily and give it the whole bottle.'],

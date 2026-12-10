@@ -237,7 +237,8 @@ foreach ($skus as $sku) {
         && count((array)($st['parts'] ?? [])) >= 3 && count((array)$st['parts']) <= 5 && !array_filter((array)$st['parts'], static fn($x) => !is_array($x) || count($x) !== 2 || trim((string)$x[0]) === '' || trim((string)$x[1]) === ''));
     }
     $rows = (array)($p['compare'] ?? []);
-    $cmpText = implode(' ', array_map(static fn($r) => implode(' ', (array)$r), $rows));
+    /* a no-break space that keeps an amount with its unit ("28 mg", PrimeMax) reads as a space, so the label check still sees the amount */
+    $cmpText = str_replace("\u{00A0}", ' ', implode(' ', array_map(static fn($r) => implode(' ', (array)$r), $rows)));
     pc("{$name}: three to six comparison rows, each [what, this bottle, a typical bottle]", count($rows) >= 3 && count($rows) <= 6 && !array_filter($rows, static fn($r) => !is_array($r) || count($r) !== 3));
     $all = strtolower($storyText.' '.$cmpText);
     $hits = []; foreach ($banned as $b) if (str_contains($all, strtolower($b)) && !($b === 'synergistic' && $sku === 'UPW-CELLIFEIQ-60')) $hits[] = $b;

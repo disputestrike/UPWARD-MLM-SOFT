@@ -212,6 +212,11 @@ pp('the first screen: the eyebrow falls back to the goal, up to five bullets, an
     && str_contains($page, "if (\$__seoDesc !== '') \$PDESC = \$__seoDesc;") && str_contains($page, "product_outcome(\$__seoSku)['seo_desc']"));
 pp('the chips ask the lab gate with the page\'s own SKU, and the line under them does not repeat a tested chip',
     str_contains($page, "pd_chips_html(\$__po['chips'] ?? [], \$__labSku)") && str_contains($page, "(\$__labs && !\$__chipLab) ? 'Third-party lab tested' : ''"));
+/* a bottle's own line under the chips (MaxDetox's approved safety line): only where its copy has one, right after the chips, through pd_rich, opening the label fold */
+$__cnAt = strpos($page, "\$__chipNote = pd_str(\$__po['chips_note'] ?? '');");
+pp('the line a bottle\'s copy puts under its chips prints right after them, through pd_rich, links to the label fold, and prints nothing where unset',
+    $__cnAt !== false && strpos($page, 'echo $__chips;') < $__cnAt && $__cnAt < strpos($page, 'class="pd-reassure"')
+    && str_contains($page, "if (\$__chipNote !== '') echo '<p class=\"pd-seelabel pd-chipnote\">', \$__facts ? '<a href=\"#facts\" data-open-label><span>'.pd_rich(\$__chipNote).' <span aria-hidden=\"true\">&rsaquo;</span></span></a>' : pd_rich(\$__chipNote), '</p>'; ?>"));
 pp('the timeline replaces the thirty-day steps when set, for a short program too, with the bottle sentence after stage 1 and the guarantee as its own line',
     str_contains($page, '$__steps = !$program || $__tl;') && str_contains($page, '<h2 class="h2" id="expect-h">What to expect over time</h2>') && str_contains($page, 'pd_timeline_html($__tl, $__exNote)')
     && str_contains($page, '<p class="pd-expect-guar"><b>Day 30: Love it, or your money back.</b>') && str_contains($page, 'Your first thirty days, step by step.'));
@@ -245,7 +250,7 @@ foreach ($converted as $sku) {
     $b = $pages[$sku]; $o = product_outcome($sku); $f = supplement_facts($sku); $name = (string)($f['name'] ?? $sku);
     /* every string the page prints from the new keys, and its first-screen lines */
     $strings = static function ($v) use (&$strings): array { if (is_string($v)) return [$v]; $out = []; if (is_array($v)) foreach ($v as $x) $out = array_merge($out, $strings($x)); return $out; };
-    $fields = []; foreach (array_merge($newKeys, ['pd_head', 'pd_points']) as $k) $fields[$k] = $strings($b[$k] ?? []);
+    $fields = []; foreach (array_merge($newKeys, ['pd_head', 'pd_points', 'chips_note']) as $k) $fields[$k] = $strings($b[$k] ?? []);
     $all = implode("\n", array_merge(...array_values($fields)));
     $eyebrow = array_map('trim', explode('·', (string)($b['eyebrow'] ?? '')));
     pp("{$name}: the eyebrow names three outcomes (\"A · B · C\")", count($eyebrow) === 3 && !in_array('', $eyebrow, true), (string)($b['eyebrow'] ?? ''));
@@ -351,6 +356,12 @@ foreach ($converted as $sku) {
         /* the key band and the outcome sections always draw; Who it is for only where the copy has one (CellifeIQ's has none) */
         && str_contains($drawn, '<section class="pd-key"') && str_contains($drawn, '<section class="pd-does"') && (empty($b['who']) || str_contains($drawn, '<section class="pd-who"')));
     if (isset($b['pd_head'])) pp("{$name}: its headline is stored without the dagger the page adds", !str_contains((string)$b['pd_head'], '†'));
+    /* the line under the chips is a safety or credential line, not a claim: one line, no dagger, no study marker, no › (the page adds it), and any number in it is the label's */
+    if (isset($b['chips_note'])) {
+        $note = $b['chips_note']; preg_match_all('/\d+/', is_string($note) ? $note : '', $nm);
+        $noteOff = array_values(array_filter($nm[0], static fn($n) => !preg_match('/\b'.$n.'\b/', (string)($f['caution'] ?? '').' '.$label)));
+        pp("{$name}: the line under its chips is one plain line, with no dagger, study marker or ›, and only the label's numbers", is_string($note) && trim($note) !== '' && !preg_match('/†|\(PMID|›|\n/u', $note) && !$noteOff, implode(', ', $noteOff));
+    }
 }
 
 echo $fails === 0 ? "\nPRODUCT PAGES PASS\n" : "\n{$fails} PRODUCT PAGES FAILURE(S)\n";

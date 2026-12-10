@@ -709,6 +709,7 @@ return [
             'Supports weight loss as part of a diet and exercise program',
         ],
         'chips' => ['7 nights on, 6 to 8 weeks off', '4 cleansing herbs + 5 fiber sources', 'Four full 7-night programs per bottle', 'Formulated in the USA · GMP'],
+        'chips_note' => 'For adults 18 and over. Not for pregnant or nursing women. Read the label cautions before your first night',   /* the page adds the › and links it to the label fold */
         'key' => [
             'eyebrow' => 'The key ingredients',   /* no branded form is confirmed on the label */
             'h' => 'Three working groups, one bedtime formula.',
@@ -731,7 +732,7 @@ return [
                 ]],
                 ['t' => 'Fennel seed 380 mg, ginger root 120 mg, licorice root 120 mg', 'lines' => [
                     'Fennel seed is the largest ingredient in MaxDetox. It is chewed after meals in India and used across Europe for occasional bloating and gas.',
-                    'Ginger root keeps the stomach moving after a meal. Licorice root soothes the digestive tract.',
+                    'Ginger root keeps the stomach moving after a meal. Licorice root soothes the digestive tract.†',
                     'In a double-blind crossover study of 24 healthy volunteers, ginger sped digestion. The stomach emptied half of a test meal in 13.1 minutes, against 26.7 on placebo. (PMID 18403946)†',
                 ]],
             ],

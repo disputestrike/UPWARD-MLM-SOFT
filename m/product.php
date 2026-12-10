@@ -315,7 +315,12 @@ if ($__sum) {
       /* the bottle's four credentials under the card (product_pages.php chips); one that says tested waits for this bottle's
          published report (pd_chips_html asks lab_tested_claim_ok with the same SKU as $__labs), and the line under them
          then leaves the lab out rather than say it twice */
-      $__chips = pd_chips_html($__po['chips'] ?? [], $__labSku); $__chipLab = $__chips !== '' && preg_match('/\btested\b/i', strip_tags($__chips)) === 1; echo $__chips; ?>
+      $__chips = pd_chips_html($__po['chips'] ?? [], $__labSku); $__chipLab = $__chips !== '' && preg_match('/\btested\b/i', strip_tags($__chips)) === 1; echo $__chips;
+      /* the bottle's own line under the chips, only where its approved copy has one (product_pages.php chips_note: the
+         short program's safety line, who it is for, with the label cautions one tap away in the label fold, where they print
+         word for word). In PHP, so a page without one prints exactly the bytes it printed before */
+      $__chipNote = pd_str($__po['chips_note'] ?? '');
+      if ($__chipNote !== '') echo '<p class="pd-seelabel pd-chipnote">', $__facts ? '<a href="#facts" data-open-label><span>'.pd_rich($__chipNote).' <span aria-hidden="true">&rsaquo;</span></span></a>' : pd_rich($__chipNote), '</p>'; ?>
       <?php $__re = array_filter([(!$__guarCard && $__mbl !== '') ? ucfirst($__mbl) : '', !empty($__shipFree) ? 'Free shipping' : (free_shipping_line($__shopCountry) ?: ''), ($__labs && !$__chipLab) ? 'Third-party lab tested' : '']);
       if ($__re): ?><p class="pd-reassure"><?= esc(implode(' · ', $__re)) ?><?php if (!$__guarCard && $__mbl !== ''): ?> <a href="/m/legal.php?doc=returns">Details</a><?php endif; ?></p><?php endif; ?>
       <?php if ($__facts): ?><p class="pd-seelabel"><a href="#facts" data-open-label>Full Supplement Facts and every ingredient <span aria-hidden="true">&rsaquo;</span></a><?php if ($__labs): ?> &middot; <a href="/m/quality.php">Lab report<?= count($__labs) > 1 ? 's' : '' ?></a><?php endif; ?></p><?php endif; ?>

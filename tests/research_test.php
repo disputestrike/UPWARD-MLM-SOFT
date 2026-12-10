@@ -60,6 +60,10 @@ $check('the patient studies are on file', count($patientPmids) >= 7, (string)cou
 $stdSrc = (string)file_get_contents(__DIR__.'/../m/standard.php');
 $onStd = array_values(array_filter($patientPmids, static fn($id) => preg_match('/\b'.$id.'\b/', $stdSrc)));
 $check('the science page cites no patient study by id', !$onStd, implode(', ', $onStd));
+/* a 'formula' study (a multivitamin trial) is filed on the Science page with the bottle whose page names it, so a
+   product page's "Every <Name> study, on the Science page" holds (Thrive, 2026-12-10) */
+$check('the science page files a multivitamin trial with the bottle whose page names it', str_contains($stdSrc, "if (\$ing === 'formula') \$in = \$formulaHome[\$sKey] ?? [];")
+    && str_contains($stdSrc, "\$formulaHome[\$fKey] = [\$sku => 100];"));
 
 echo $fail === 0 ? "RESEARCH PASS\n" : "RESEARCH FAIL\n";
 exit($fail === 0 ? 0 : 1);

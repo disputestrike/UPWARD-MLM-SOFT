@@ -12,7 +12,8 @@ if ($p) {
     $__seoLine = function_exists('product_outcome') ? trim((string)(product_outcome($__seoSku)['seo'] ?? '')) : '';   /* a bottle's own search title, where set (OnFire: weight loss first) */
     if ($__seoLine === '') $__seoLine = trim((string)($__seoFacts['line'] ?? '')); $__seoCount = trim((string)($__seoFacts['count'] ?? ''));
     if ($__seoLine !== '') {
-      $PTITLE = $p['product_name'].': '.$__seoLine.($__seoCount !== '' && strlen($__seoLine) <= 42 ? ', '.ucwords($__seoCount) : '');
+      /* a search title that already starts with the name prints as it is (Thrive's approved "Thrive Multivitamin: ...") */
+      $PTITLE = (str_starts_with($__seoLine, $p['product_name'].' ') ? '' : $p['product_name'].': ').$__seoLine.($__seoCount !== '' && strlen($__seoLine) <= 42 ? ', '.ucwords($__seoCount) : '');
       $__seoUnit = function_exists('price_unit') ? price_unit($p, 'retail', country_current()) : null;
       $__seoBits = array_filter([$__seoCount, $__seoUnit ? money_in($__seoUnit['local'], $__seoUnit['currency']) : '',
         (function_exists('shipping_always_free') && shipping_always_free((string)(country_current()['country_code'] ?? ''))) ? 'free shipping' : '',

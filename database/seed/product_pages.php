@@ -731,8 +731,8 @@ return [
        ("(CDC, 2019 data, PMID 34990439)") is written as two, "(CDC, 2019 data) (PMID 34990439)", so the id links. */
     'UPW-THRIVE-60' => [
         'band' => 'One formula. Five jobs. Two tablets a day.',   /* the page adds the dagger */
-        /* the page prints "Thrive: " before it; the approved title is "Thrive Multivitamin: Daily Energy & Immune Support" */
-        'seo' => 'Multivitamin for Daily Energy & Immune Support',
+        /* the approved title in full: it starts with the name, so the page prints it as it is (no "Thrive: " before it) */
+        'seo' => 'Thrive Multivitamin: Daily Energy & Immune Support',
         'seo_desc' => '22 essential nutrients, 42 fruits and vegetables and the LactoSpore® probiotic, for steady energy, daily immune support and the gaps in your diet.',
         /* no-break spaces: the line breaks only between the three outcomes (a phone may break "Immune" from "support")
            and each dot stays with the outcome before it. The visible text is the approved line */
@@ -883,10 +883,10 @@ return [
             ['I eat well. Do I still need it?', 'Most diets leave gaps. In the US, 95% of adults run short on vitamin D from food alone, and 84% on vitamin E. Only 1 in 10 eats enough vegetables. Thrive covers the basics on the days your plate does not.†'],
             ['Does Thrive replace fruits and vegetables?', 'Thrive works alongside your plate, on the days it falls short. It adds 22 essential nutrients, some well past what food gives. Vitamin E comes at 44 mg, where the average US adult gets 9 mg from food. Then come a 42-fruit and vegetable blend, spirulina and wheat grass.†'],
             ['Will it help my hair, skin and nails?', 'Thrive carries the nutrients your hair, skin and nails rely on. Biotin and zinc contribute to the maintenance of normal hair and skin. Selenium and zinc contribute to the maintenance of normal hair and nails. Vitamin C contributes to normal collagen formation for the normal function of skin.†'],
-            ['Will it help my memory and focus?', 'In a 3-year trial of 3,562 older adults, those taking a daily multivitamin remembered more words than those on placebo. The gain equalled 3.1 years of age-related memory change. Eight of Thrive\'s nutrients each contribute to normal psychological function, and zinc to normal cognitive function.†'],
+            ['Will it help my memory and focus?', 'In a 3-year trial of 3,562 older adults, those taking a daily multivitamin remembered more words than those on placebo. The gain equaled 3.1 years of age-related memory change. Eight of Thrive\'s nutrients each contribute to normal psychological function, and zinc to normal cognitive function.†'],
             ['What is LactoSpore®, and why a spore?', 'LactoSpore® is Sabinsa\'s probiotic, Bacillus coagulans MTCC 5856. It lives as a hardy spore. In lab tests it held up to heat and stomach acid better than common Lactobacillus strains, which suits a pressed tablet. Its strain has FDA GRAS-notified status, GRN 601.'],
             ['Can I take Thrive with the other Upward bottles?', 'Yes. Thrive shares some nutrients with other Upward bottles, including zinc, vitamin D3, vitamin B6, vitamin C and chromium. Thrive with any one other bottle stays within the adult upper limit for every nutrient that has one.'],
-            ['Why is the B-vitamin percentage so high?', 'B vitamins dissolve in water, and the body uses them every day to turn food into energy. Thrive gives generous amounts. Its highest, vitamin B6 at 33 mg, sits well under the US adult upper limit of 100 mg a day.'],
+            ['Why is the B-vitamin percentage so high?', 'B vitamins dissolve in water, and the body uses them every day to turn food into energy. Thrive gives generous amounts. Vitamin B6, at 33 mg, sits well under the US adult upper limit of 100 mg a day.'],
         ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two tablets a day with a meal and a full glass of water, never on an empty stomach. Pick the meal you never skip.'],
                      'month' => ['Daily nutrition, covered', '22 essential nutrients, 42 fruits and vegetables and LactoSpore®, in the same two tablets each day. One bottle is 30 days.']],

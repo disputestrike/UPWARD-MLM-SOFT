@@ -162,8 +162,10 @@ pc('OnFire\'s page title in search and the browser tab leads with weight loss; C
     product_outcome('UPW-ONFIRE-60')['seo'] === 'Weight Loss Support, Fewer Cravings & Steady Energy' && (string)(supplement_facts('UPW-ONFIRE-60')['line'] ?? '') === 'Metabolic & Energy Support'
     && str_contains($pdp, 'product_outcome($__seoSku)[\'seo\']') && product_outcome('UPW-CELLIFEIQ-60')['seo'] === 'Glutathione + NAD+ for Skin, Energy & Renewal'
     && product_outcome('UPW-PRIMEMAX-60')['seo'] === 'Testosterone, Drive & Stamina Support for Men' && product_outcome('UPW-GLUCOSEMAX-60')['seo'] === ''
-    /* Thrive's (2026-12-08): the page prints "Thrive: " before it */
-    && product_outcome('UPW-THRIVE-60')['seo'] === 'Multivitamin for Daily Energy & Immune Support');
+    /* Thrive's (2026-12-08) starts with its name, so the page and the catalog feed print it whole, with no "Thrive: " before it */
+    && product_outcome('UPW-THRIVE-60')['seo'] === 'Thrive Multivitamin: Daily Energy & Immune Support'
+    && str_contains($pdp, "(str_starts_with(\$__seoLine, \$p['product_name'].' ') ? '' : \$p['product_name'].': ')")
+    && str_contains((string)file_get_contents(__DIR__.'/../m/inc/catalog_feed.php'), "(str_starts_with(\$line, \$name.' ') ? '' : \$name.': ')"));
 pc('the old OnFire lines are gone from the seeds and the quiz', !str_contains((string)file_get_contents($root.'/database/seed/outcomes.php'), 'Energy for the work ahead') && !str_contains((string)file_get_contents($root.'/m/inc/quiz_engine.php'), 'Energy for the work ahead'));
 
 /* each daily bottle's own What to expect; MaxDetox shows its label program instead */

@@ -305,7 +305,7 @@ foreach ($converted as $sku) {
     $b = $pages[$sku]; $o = product_outcome($sku); $f = supplement_facts($sku); $name = (string)($f['name'] ?? $sku);
     /* every string the page prints from the new keys, and its first-screen lines */
     $strings = static function ($v) use (&$strings): array { if (is_string($v)) return [$v]; $out = []; if (is_array($v)) foreach ($v as $x) $out = array_merge($out, $strings($x)); return $out; };
-    $fields = []; foreach (array_merge($newKeys, ['pd_head', 'pd_points', 'chips_note']) as $k) $fields[$k] = $strings($b[$k] ?? []);
+    $fields = []; foreach (array_merge($newKeys, ['pd_head', 'pd_points', 'chips_note', 'hl_why']) as $k) $fields[$k] = $strings($b[$k] ?? []);
     $all = implode("\n", array_merge(...array_values($fields)));
     $eyebrow = array_map('trim', explode('·', (string)($b['eyebrow'] ?? '')));
     pp("{$name}: the eyebrow names three outcomes (\"A · B · C\")", count($eyebrow) === 3 && !in_array('', $eyebrow, true), (string)($b['eyebrow'] ?? ''));
@@ -472,6 +472,19 @@ foreach ($converted as $sku) {
         $noteOff = array_values(array_filter($nm[0], static fn($n) => !preg_match('/\b'.$n.'\b/', (string)($f['caution'] ?? '').' '.$label)));
         pp("{$name}: the line under its chips is one plain line, with no dagger, study marker or ›, and only the label's numbers", is_string($note) && trim($note) !== '' && !preg_match('/†|\(PMID|›|\n/u', $note) && !$noteOff, implode(', ', $noteOff));
     }
+    /* its own "why" lines for its highlight cards (final pass item 2): each for one of the four cards the page draws, a
+       claim with its dagger, printed on its own card in place of the shared guide line, and on no other page */
+    if (isset($b['hl_why'])) {
+        $hlKeys = array_map(static fn($h) => (string)$h['key'], product_highlights($sku, 4));
+        $hlHtml = html_entity_decode(highlights_html($sku, 4), ENT_QUOTES, 'UTF-8');
+        $hlBad = [];
+        foreach ((array)$b['hl_why'] as $ing => $line) {
+            if (!in_array($ing, $hlKeys, true) || !is_string($line) || !str_ends_with(trim($line), '†') || !str_contains($hlHtml, '<p class="hl-why">'.trim($line).'</p>')) { $hlBad[] = (string)$ing; continue; }
+            foreach (facts_all() as $other => $of) if ($other !== $sku && str_contains(html_entity_decode(highlights_html($other, 6), ENT_QUOTES, 'UTF-8'), trim($line))) $hlBad[] = $ing.' on '.$of['name'];
+            if (str_contains(json_encode(ingredients_all(), JSON_UNESCAPED_UNICODE), json_encode(trim($line), JSON_UNESCAPED_UNICODE))) $hlBad[] = $ing.' in the shared guide';
+        }
+        pp("{$name}: its own highlight lines are for cards it draws, end with the dagger, print on its own cards only and never in the shared guide", (bool)$b['hl_why'] && !$hlBad, implode(', ', $hlBad));
+    }
 }
 
 /* PressBalance (approved 2026-12-08). Its stat row and chip say "11 human studies": the approved page counts its eleven
@@ -509,6 +522,22 @@ if (isset($pages['UPW-UROBALANCE-60'])) {
         && !preg_match('/settled|night trips|trips at night|diuretic|\bnighttime\b/i', $ubAll)
         && count((array)($ub['story']['parts'] ?? [])) === 5);
 }
+
+/* the approved card lines the shared guide cannot carry (final pass item 2): CardioFlow's aged garlic and CoQ10 (both also
+   PressBalance's), PressBalance's aged garlic, MaxDetox's psyllium (shared with OnFire). Each shows on its own bottle's
+   card; the other bottle keeps the guide's line, and so does the Learn page that prints it */
+$hlWhy = static fn(string $sku): array => (preg_match_all('~<p class="hl-why">([^<]*)</p>~', highlights_html($sku, 4), $hm) ? array_map(static fn($x) => html_entity_decode($x, ENT_QUOTES, 'UTF-8'), $hm[1]) : []);
+$cfWhy = $hlWhy('UPW-CARDIOFLOW-60'); $pbWhy = $hlWhy('UPW-PRESSBALANCE-60'); $mdWhy = $hlWhy('UPW-MAXDETOX-60');
+$garlicGuide = (string)(ingredients_all()['aged-garlic']['why'] ?? '');
+pp('highlight cards: CardioFlow, PressBalance and MaxDetox print their approved card lines, and the shared guide entry keeps its own',
+    in_array('For supple blood vessels and a faster bounce-back. Supports healthy blood vessels and cardiovascular wellness.†', $cfWhy, true)
+    && in_array('For heart-cell energy and everyday stamina. Supports cellular energy production and antioxidant protection.†', $cfWhy, true)
+    && in_array('Supports healthy blood pressure, flexible arteries and recovery from exercise.†', $pbWhy, true)
+    && in_array('Supports regularity and soft, easy stools.†', $mdWhy, true)
+    && !array_intersect($cfWhy, $pbWhy) && $garlicGuide !== '' && !in_array($garlicGuide, $cfWhy, true) && str_starts_with($garlicGuide, 'Supports healthy blood vessels and overall cardiovascular wellness.'),
+    json_encode([$cfWhy, $pbWhy, $mdWhy], JSON_UNESCAPED_UNICODE));
+pp('highlight cards: a bottle with no own line keeps the guide\'s, filtered as before', product_outcome('UPW-ONFIRE-60')['hl_why'] === [] && product_outcome('UPW-NOT-A-BOTTLE')['hl_why'] === []
+    && in_array(ingredient_text_for((string)(ingredients_all()['garcinia']['why'] ?? ''), 'OnFire'), $hlWhy('UPW-ONFIRE-60'), true));
 
 echo $fails === 0 ? "\nPRODUCT PAGES PASS\n" : "\n{$fails} PRODUCT PAGES FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

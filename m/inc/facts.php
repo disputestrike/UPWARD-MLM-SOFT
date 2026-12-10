@@ -241,6 +241,11 @@ function facts_panel_html(array $f, string $id = ''): string {
 function highlights_html(string $sku, int $max = 4): string {
     $list = product_highlights($sku, $max); if (!$list) return '';
     $e = static fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    /* a bottle's own "why" line for a card, where its approved page words one ingredient its own way (product_pages.php
+       hl_why: CardioFlow's aged garlic and CoQ10, PressBalance's aged garlic, MaxDetox's psyllium). The guide entry is
+       shared by every bottle that carries the ingredient and by its Learn page, so the bottle's wording lives with the
+       bottle and prints on its own page only (final pass item 2) */
+    $ownWhy = (array)(product_outcome($sku)['hl_why'] ?? []);
     $h = '<div class="hl" aria-label="Ingredient highlights">';
     foreach ($list as $entry) {
         /* the amount beside the name is the ingredient's own printed amount; an ingredient listed inside a blend is shown
@@ -250,7 +255,8 @@ function highlights_html(string $sku, int $max = 4): string {
         if ($in !== '') $h .= '<span class="hl-amt hl-in" style="white-space:normal">'.$e($in).'</span>';
         if (!empty($entry['buzz'])) $h .= '<span class="hl-tag">Popular</span>';
         $la = function_exists('learn_for_ingredient') ? learn_for_ingredient($entry['key']) : null;
-        $__pn = (string)(supplement_facts($sku)['name'] ?? ''); $h .= '<p class="hl-what">'.$e(ingredient_text_for((string)$entry['what'], $__pn)).'</p><p class="hl-why">'.$e(ingredient_text_for((string)$entry['why'], $__pn)).'</p>'.($la ? '<a class="hl-more" href="'.$e(learn_url($la['slug'])).'">Read the full story <span aria-hidden="true">&rsaquo;</span></a>' : '').'</div>';
+        $__pn = (string)(supplement_facts($sku)['name'] ?? ''); $__why = is_string($ownWhy[$entry['key']] ?? null) && trim($ownWhy[$entry['key']]) !== '' ? trim($ownWhy[$entry['key']]) : ingredient_text_for((string)$entry['why'], $__pn);
+        $h .= '<p class="hl-what">'.$e(ingredient_text_for((string)$entry['what'], $__pn)).'</p><p class="hl-why">'.$e($__why).'</p>'.($la ? '<a class="hl-more" href="'.$e(learn_url($la['slug'])).'">Read the full story <span aria-hidden="true">&rsaquo;</span></a>' : '').'</div>';
     }
     return $h.'</div>';
 }
@@ -378,7 +384,7 @@ function product_outcome(string $sku): array {
     $p = (outcomes_all()['products'][$sku] ?? []) + (outcomes_all()['pages'][$sku] ?? []);
     return $p + ['promise' => '', 'outcome' => '', 'lead' => '', 'band' => '', 'expect' => [], 'feel' => [], 'seo' => '', 'story' => [], 'compare' => [], 'science' => [], 'sku' => $sku,
         /* the outcome-page blocks (database/seed/product_pages.php header; SPEC 2026-12-08): empty on a bottle not yet converted */
-        'eyebrow' => '', 'pd_head' => '', 'pd_points' => [], 'chips' => [], 'key' => [], 'who' => [], 'does' => [], 'timeline' => [], 'faq' => [], 'seo_desc' => ''];
+        'eyebrow' => '', 'pd_head' => '', 'pd_points' => [], 'chips' => [], 'key' => [], 'who' => [], 'does' => [], 'timeline' => [], 'faq' => [], 'seo_desc' => '', 'hl_why' => []];
 }
 
 /* Approved product-page copy as HTML, for every field of the outcome-page blocks (key, who, does, timeline, faq, chips,

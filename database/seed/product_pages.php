@@ -59,6 +59,9 @@ declare(strict_types=1);
  *            ('feel') and before the generic ones; a generic question with the same words is dropped. Approved copy:
  *            not filtered like the guide's questions, so tests/product_pages_test.php checks their words.
  *   seo_desc the page's meta description, used exactly as written
+ *   hl_why   the bottle's own "why" line for a highlight card under What's inside, by ingredient key ['aged-garlic' =>
+ *            '... .†'], where its approved page words the card its own way. The guide entry stays shared (other bottles
+ *            and the Learn pages print it); this line prints on this bottle's card only, as written (with its dagger)
  * Text in these blocks (and in a grouped science heading) goes through pd_rich() in m/inc/facts.php, so it is always
  * escaped. It may carry, exactly where the approved copy puts them: "†" (printed as a superscript dagger; add none the
  * copy does not have), "(PMID 12345678)" or "(PMID 123, 456)" (printed as "(see the study)" or "(see study 1, study 2)",
@@ -410,6 +413,12 @@ return [
             'Antioxidant defense and healthy cholesterol levels, with 300 mg of citrus bergamot polyphenolic fraction',
         ],
         'chips' => ['2,000 FU nattokinase: more than a 50 g serving of natto', 'Garlic two ways: allicin + SAC', '100 mg CoQ10 in every serving', 'cGMP facility, ISO 22000:2018 certified'],
+        /* cardioflow.md "What's inside", the cards' new "why" lines where the shared guide entry reads otherwise (aged
+           garlic and CoQ10 are PressBalance's too, and their Learn pages print the guide's line: final pass item 2) */
+        'hl_why' => [
+            'aged-garlic' => 'For supple blood vessels and a faster bounce-back. Supports healthy blood vessels and cardiovascular wellness.†',
+            'coq10' => 'For heart-cell energy and everyday stamina. Supports cellular energy production and antioxidant protection.†',
+        ],
         'key' => [
             'eyebrow' => 'The key ingredients',   /* no branded form is confirmed on the label */
             'h' => 'One formula, four jobs.',
@@ -590,6 +599,9 @@ return [
             'Cellular energy for heart and muscle, and a faster bounce-back after exercise, with 100 mg of CoQ10 and aged garlic',
         ],
         'chips' => ['Aged garlic, 1% SAC: 4 mg per serving', '200 mg L-theanine in every serving', 'All six amounts on the label', '11 human studies of its ingredients'],
+        /* pressbalance.md "What's inside", new "why" line for the aged garlic card (the guide entry is shared with
+           CardioFlow and the Learn page, so it prints on this card only: final pass item 2) */
+        'hl_why' => ['aged-garlic' => 'Supports healthy blood pressure, flexible arteries and recovery from exercise.†'],
         'key' => [
             'eyebrow' => 'The key ingredients',   /* no branded form is confirmed on the label */
             'h' => 'Six ingredients. Two sides. All six amounts on the label.',
@@ -1291,6 +1303,9 @@ return [
         ],
         'chips' => ['7 nights on, 6 to 8 weeks off', '4 cleansing herbs + 5 fiber sources', 'Four full 7-night programs per bottle', 'Formulated in the USA · GMP'],
         'chips_note' => 'For adults 18 and over. Not for pregnant or nursing women. Read the label cautions before your first night',   /* the page adds the › and links it to the label fold */
+        /* the card lines the approved page words its own way ("What's inside", four highlight cards): the psyllium guide
+           entry is shared with OnFire, so MaxDetox's line prints on its own card only (final pass items 2 and 18) */
+        'hl_why' => ['psyllium' => 'Supports regularity and soft, easy stools.†'],
         'key' => [
             'eyebrow' => 'The key ingredients',   /* no branded form is confirmed on the label */
             'h' => 'Three working groups, one bedtime formula.',

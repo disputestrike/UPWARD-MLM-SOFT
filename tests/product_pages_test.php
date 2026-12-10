@@ -39,8 +39,8 @@ function pp_uncited(string $text, string $bottle = ''): array {
     $out = []; $covers = 0; $extra = 0;
     for ($i = count($pieces) - 1; $i >= 0; $i--) {
         $x = $pieces[$i];
-        if (preg_match('/^\(PMIDs? \d[\d,;\s]*\)[†.]*$/u', trim($x))) { $covers = 2; $extra = 1; continue; }
-        $inline = preg_match('/\(PMIDs? \d/', $x) === 1;
+        if (preg_match('/^\((?:[^()]*?,\s*)?PMIDs? \d[\d,;\s]*(?:,[^()]*)?\)[†.]*$/u', trim($x))) { $covers = 2; $extra = 1; continue; }   /* a marker on its own, "(PMID 1)" or "(J Nutr 2001, PMID 1)" */
+        $inline = preg_match('/\((?:[^()]*?,\s*)?PMIDs? \d/', $x) === 1;
         $aboutIt = preg_match($aboutBottle, $x) === 1;
         $byExtra = !$inline && $covers === 0 && $extra > 0 && preg_match($studyWords, $x) === 1;
         $cited = $inline || $covers > 0 || $byExtra;
@@ -60,6 +60,18 @@ pp('pd_rich: one PMID becomes "(see the study)", linked to its PubMed record',
     pd_rich('They ate less. (PMID 12037659)†') === 'They ate less. ('.$cite(12037659, 'see the study').')<sup>&dagger;</sup>', pd_rich('They ate less. (PMID 12037659)†'));
 pp('pd_rich: several PMIDs become "(see study 1, study 2)", each its own link with a word to tap (a lone digit was a 5 px target)',
     pd_rich('Recovery trials (PMID 11788381, 34684429)') === 'Recovery trials (see '.$cite(11788381, 'study 1').', '.$cite(34684429, 'study 2').')');
+/* final pass item 3: CardioFlow's "(J Nutr 2001, PMID 11238795)" printed as plain text; a marker that shares its
+   parenthesis with a source links the same way and keeps the source */
+pp('pd_rich: a PubMed id beside a source in one parenthesis links too, the source kept before or after it',
+    pd_rich('Work capacity. (J Nutr 2001, PMID 11238795)') === 'Work capacity. (J Nutr 2001, '.$cite(11238795, 'see the study').')'
+    && pd_rich('Potassium salts. (PMID 24723963, full text)') === 'Potassium salts. ('.$cite(24723963, 'see the study').', full text)'
+    && pd_rich('(CDC, 2019 data, PMID 34990439)†') === '(CDC, 2019 data, '.$cite(34990439, 'see the study').')<sup>&dagger;</sup>'
+    && pd_rich('(16 moderately stressed adults, PMID 34562208)') === '(16 moderately stressed adults, '.$cite(34562208, 'see the study').')'
+    && pd_rich('(COSMOS, PMID 37244291, 38244989)') === '(COSMOS, see '.$cite(37244291, 'study 1').', '.$cite(38244989, 'study 2').')',
+    pd_rich('Work capacity. (J Nutr 2001, PMID 11238795)'));
+pp('a study line: a marker beside a source cites like a bare one, standing on its own or inside the sentence',
+    pp_uncited('Ate 30% less at 900 mg. Felt full. (J Nutr 2001, PMID 12037659)') === [] && pp_uncited('Ate less at 900 mg (16 adults, PMID 12037659). Plain 40 mg.') === ['Plain 40 mg.']
+    && pp_uncited('Ate less at 900 mg. (PMID 12037659, full text)') === []);
 pp('pd_rich: any other reference stays plain text, and a marker that is not a PubMed id is left as written',
     pd_rich('(EU Register, Regulation (EU) 432/2012)†') === '(EU Register, Regulation (EU) 432/2012)<sup>&dagger;</sup>' && pd_rich('(PMID pending)') === '(PMID pending)');
 pp('pd_rich: a number and its unit stay on one line (a span, so the text keeps its plain space); a word, a PubMed id or a bare number is left alone',
@@ -346,7 +358,9 @@ foreach ($converted as $sku) {
     /* its own "Can I take it with my medication?" replaces the page's, so it ends with the label caution word for word */
     foreach (pd_faq_items($b['faq'] ?? []) as $qa) if (pd_faq_key($qa[0]) === pd_faq_key('Can I take it with my medication?'))
         pp("{$name}: its own medication answer gives the label caution word for word", (string)($f['caution'] ?? '') !== '' && str_ends_with($qa[1], 'The label says: '.(string)$f['caution']), $qa[1]);
-    preg_match_all('/\(PMIDs? (\d{4,9}(?:\s*(?:,|;|and)\s*\d{4,9})*)\)/', $all, $pm);
+    /* a marker, alone in its parenthesis or beside a source ("(J Nutr 2001, PMID 11238795)", "(PMID 24723963, full text)"):
+       pd_rich() links both, so both are held to the rules below (final pass item 3) */
+    preg_match_all('/\((?:[^()]*?,\s*)?PMIDs? (\d{4,9}(?:\s*(?:,|;|and)\s*\d{4,9})*)(?:\s*,[^()]*)?\)/', $all, $pm);
     $cited = []; foreach ($pm[1] as $list) foreach (preg_split('/\s*(?:,|;|and)\s*/', $list) ?: [] as $id) $cited[$id] = true;
     /* a study the copy cites for background, not a study of an ingredient, has no record there (every record belongs to a
        guide ingredient: tests/research_test.php). One explicit list: PrimeMax's testosterone section cites the
@@ -359,7 +373,11 @@ foreach ($converted as $sku) {
            with no record and no card. That is an approved exception to the SPEC carry-over "every PMID linked inline has a
            record that passes study_shown() (no 'patients', no 'null')", reported to the lead (Thrive last repair, 2026-12-10).
            If the lead holds the rule, the "Fills the gaps" More proof line and the Month 3 timeline numbers come off */
-        'UPW-THRIVE-60' => ['34990439', '32531972', '28792457', '32823974']];
+        'UPW-THRIVE-60' => ['34990439', '32531972', '28792457', '32823974'],
+        /* cardioflow.md (2026-12-08), Stamina > More proof: "History: garlic was given to the original Olympic athletes ...
+           (J Nutr 2001, PMID 11238795)". Rivlin's historical review of garlic, not a study of people taking it, so it has no
+           record and is no study card; pd_rich() links it now that a source may share the parenthesis (final pass item 3) */
+        'UPW-CARDIOFLOW-60' => ['11238795']];
     $bg = array_fill_keys($background[$sku] ?? [], true);
     $unknown = array_keys(array_diff_key($cited, $studyPmids, $bg));
     pp("{$name}: every PubMed id the page cites has its record in ingredient_studies.php".($bg ? ' (background: '.implode(', ', array_keys($bg)).')' : ''), !$unknown && !array_intersect_key($bg, $studyPmids) && !array_diff_key($bg, $cited), implode(', ', $unknown));
@@ -442,9 +460,9 @@ foreach ($converted as $sku) {
     /* the blocks as the page draws them, with their study links */
     $drawn = pd_key_html($b['key'] ?? []).pd_who_html($b['who'] ?? []).pd_does_html($b['does'] ?? [], $name).pd_timeline_html($b['timeline'] ?? []).pd_chips_html($b['chips'] ?? [], '');
     foreach (pd_faq_items($b['faq'] ?? []) as $qa) $drawn .= pd_rich($qa[0]).pd_rich($qa[1]);
-    $markers = preg_match_all('/\(PMIDs? \d/', implode("\n", array_merge($fields['key'], $fields['who'], $fields['does'], $fields['timeline'], $fields['faq'], $fields['chips'])));
+    $markers = preg_match_all('/PMIDs? \d/', implode("\n", array_merge($fields['key'], $fields['who'], $fields['does'], $fields['timeline'], $fields['faq'], $fields['chips'])));
     pp("{$name}: its blocks render with a PubMed link for every study marker and leave no raw marker, ** or † behind",
-        substr_count($drawn, 'class="pd-cite"') >= $markers && !preg_match('/\(PMIDs? \d|\*\*|†/u', strip_tags($drawn))
+        substr_count($drawn, 'class="pd-cite"') >= $markers && !preg_match('/PMIDs? \d|\*\*|†/u', strip_tags($drawn))
         /* the key band and the outcome sections always draw; Who it is for only where the copy has one (CellifeIQ's has none) */
         && str_contains($drawn, '<section class="pd-key"') && str_contains($drawn, '<section class="pd-does"') && (empty($b['who']) || str_contains($drawn, '<section class="pd-who"')));
     if (isset($b['pd_head'])) pp("{$name}: its headline is stored without the dagger the page adds", !str_contains((string)$b['pd_head'], '†'));

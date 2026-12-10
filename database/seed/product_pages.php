@@ -566,8 +566,6 @@ return [
        Where this differs from the approved text, and why:
        - 'with' ("Ingredients behind it"): the approved sections have none; each lists only the ingredients its own story
          names, with the label's amounts.
-       - the second big number of "Calm under pressure" ended "(16 moderately stressed adults, PMID 34562208)", a marker
-         pd_rich() cannot link; it reads "... at 3 hours, in 16 moderately stressed adults. (PMID 34562208)".
        - "+5, not +22.": the approved "In the minute after stressful mental tasks, systolic pressure sat 22.41 mmHg above
          resting" opens "By the end of the minute after". 22.41 and 5.01 are the last 10-second reading of that minute
          (AMT6, Table 1 of the open full text PMC3518171); across the minute the placebo rise ran from 12.17 to 22.41.
@@ -651,7 +649,7 @@ return [
              'with' => 'L-theanine 200 mg.',
              'big' => [
                  ['n' => '+5, not +22.', 't' => 'By the end of the minute after stressful mental tasks, systolic pressure sat 22.41 mmHg above resting on placebo. On one 200 mg dose of L-theanine, it sat 5.01 mmHg above. This was in the healthy young adults who reacted most. (PMID 23107346)'],
-                 ['n' => '1 hour.', 't' => 'One 200 mg dose of L-theanine lowered cortisol, the stress hormone, further than placebo by the 1-hour mark. Relaxed alpha brain waves were higher than on placebo at 3 hours, in 16 moderately stressed adults. (PMID 34562208)'],
+                 ['n' => '1 hour.', 't' => 'One 200 mg dose of L-theanine lowered cortisol, the stress hormone, further than placebo by the 1-hour mark. Relaxed alpha brain waves were higher than on placebo at 3 hours. (16 moderately stressed adults, PMID 34562208)'],
              ],
              'more' => [
                  'Tension scores eased after the stressful tasks, against placebo. (PMID 23107346)',
@@ -1104,8 +1102,6 @@ return [
        that wait on the owner (the PAC number, a named cranberry extract, Japanese grape's plant, a branded pumpkin seed)
        are not here. The story block is the approved replacement ("The UroBalance difference", five parts).
        Where this differs from the approved text, and why:
-       - "(PMID 24723963, full text)" (horsetail's minerals, twice) reads "(PMID 24723963)": pd_rich() links only a bare
-         marker, and the PubMed record carries the free full text (PMC3960516) the line comes from.
        - "Do I still need to drink water?" ends "... in the last two hours before bed." without "for a more settled night":
          live fix 3 (tests/product_copy_test.php) keeps "settled" off every UroBalance line, the night being what it implies.
        - The approved line under the stat row is the key band's 'stats_note', drawn under the row (final pass item 10).
@@ -1142,7 +1138,7 @@ return [
                     'It has its own European Union herbal monograph, revised in 2021, for its traditional use in increasing the amount of urine.†',
                 ]],
                 ['t' => 'Horsetail, 35 mg', 'lines' => [
-                    'Equisetum, an ancient plant rich in minerals, mainly silicon and potassium salts. (PMID 24723963)',
+                    'Equisetum, an ancient plant rich in minerals, mainly silicon and potassium salts. (PMID 24723963, full text)',
                     'It has its own European Union herbal monograph for its traditional use in increasing the amount of urine.',
                     'In a double-blind trial of 36 healthy men, horsetail extract shifted 24-hour fluid balance 322 mL toward urine over 4 days. (PMID 24723963)†',
                 ]],
@@ -1179,7 +1175,7 @@ return [
              'more' => [
                  'Kidney, liver and blood tests stayed in the normal range throughout the horsetail trial. (PMID 24723963)',
                  'Four European Union herbal monographs for increasing the amount of urine: cat\'s whiskers, dandelion leaf, horsetail and nettle leaf.',
-                 'Horsetail\'s minerals are mainly silicon and potassium salts. (PMID 24723963)',
+                 'Horsetail\'s minerals are mainly silicon and potassium salts. (PMID 24723963, full text)',
              ]],
             /* no big number and no More proof, as approved: no human pumpkin seed trial in healthy men can be page proof */
             ['label' => 'For men: prostate wellness', 'h' => 'Prostate wellness, built in for men.†',
@@ -1416,8 +1412,8 @@ return [
         ],
     ],
     /* The outcome page the owner approved on 2026-12-08 (thrive.md, word for word; study markers kept where the copy puts
-       them, each number read against its PubMed abstract or full text). A reference that pairs a source with its PubMed id
-       ("(CDC, 2019 data, PMID 34990439)") is written as two, "(CDC, 2019 data) (PMID 34990439)", so the id links. */
+       them, each number read against its PubMed abstract or full text). A reference that pairs a source with its PubMed id,
+       "(CDC, 2019 data, PMID 34990439)", is kept as written: pd_rich() links the id inside it (final pass item 3). */
     'UPW-THRIVE-60' => [
         'band' => 'One formula. Five jobs. Two tablets a day.',   /* the page adds the dagger */
         /* the approved title in full: it starts with the name, so the page prints it as it is (no "Thrive: " before it) */
@@ -1494,8 +1490,8 @@ return [
              'p' => 'Most of us mean to eat well. Then the week happens. Lunch at the desk, dinner on the run, the same few foods on repeat. In the US, only 1 in 10 adults eats enough vegetables. Thrive covers the basics in two tablets: 22 essential nutrients. Vitamin C comes at 370% of the Daily Value and natural vitamin E at 296%. Then it adds 42 fruits and vegetables, spirulina and wheat grass.†',
              'with' => 'vitamin A 3,000 mcg, vitamin C 333 mg, vitamin D3 6.7 mcg, vitamin E 44 mg, the full B group, magnesium 67 mg, zinc 10 mg, selenium 33 mcg, the 42 Fruit & Vegetable Blend 210 mg, spirulina 333 mg, wheat grass 133 mg.',
              'big' => [
-                 ['n' => '1 in 10.', 't' => 'Only 10.0% of US adults eat the vegetables the Dietary Guidelines advise. Only 12.3% eat enough fruit. (CDC, 2019 data) (PMID 34990439)'],
-                 ['n' => '95%.', 't' => 'From food alone, 95% of US adults get less vitamin D than the average daily requirement, and 84% less vitamin E. (26,282 adults, NHANES 2005 to 2016) (PMID 32531972)'],
+                 ['n' => '1 in 10.', 't' => 'Only 10.0% of US adults eat the vegetables the Dietary Guidelines advise. Only 12.3% eat enough fruit. (CDC, 2019 data, PMID 34990439)'],
+                 ['n' => '95%.', 't' => 'From food alone, 95% of US adults get less vitamin D than the average daily requirement, and 84% less vitamin E. (26,282 adults, NHANES 2005 to 2016, PMID 32531972)'],
              ],
              /* the approved intake line is three pairs ("9 mg ... 44 mg. 83 mg ... 333 mg. 4.7 mcg ... 6.7 mcg.") under one
                 marker; a marker cites the two sentences before it, so each pair is its own line with the same marker */
@@ -1504,7 +1500,7 @@ return [
                  'The average US adult gets 9 mg of vitamin E a day from food. Thrive gives 44 mg. (PMID 32531972)',
                  'Vitamin C from food averages 83 mg. Thrive gives 333 mg. (PMID 32531972)',
                  'Vitamin D from food averages 4.7 mcg. Thrive gives 6.7 mcg. (PMID 32531972)',
-                 'Adults who took a multivitamin at least 21 days a month had shortfalls in vitamins A, C and E of 4% or less. (10,698 adults, NHANES 2009 to 2012) (PMID 28792457)',
+                 'Adults who took a multivitamin at least 21 days a month had shortfalls in vitamins A, C and E of 4% or less. (10,698 adults, NHANES 2009 to 2012, PMID 28792457)',
                  /* the marker sits in the sentence with the studied amount (1,000 mg of vitamin C is not Thrive's) */
                  'Healthy adults aged 55 to 75 took a daily multivitamin with 1,000 mg of vitamin C for 12 weeks (PMID 32823974). Their blood vitamin C rose 126% and their zinc 43%. On placebo, neither moved.',
              ]],
@@ -1516,7 +1512,7 @@ return [
                  ['n' => 'Day 14.', 't' => 'In the same double-blind trial, 198 of the men also rated their day by phone for 4 weeks. By day 14 they felt more alert after work than the placebo group. They rated their physical stamina higher across all four weeks. (PMID 21751253)'],
              ],
              'more' => [
-                 'Across 8 placebo-controlled trials in healthy people, a month or more of multivitamins eased fatigue, perceived stress and confusion. (Psychosom Med 2013) (PMID 23362497)',
+                 'Across 8 placebo-controlled trials in healthy people, a month or more of multivitamins eased fatigue, perceived stress and confusion. (Psychosom Med 2013, PMID 23362497)',
                  'Vitamin C: young adults low in vitamin C took 1,000 mg a day. In 4 weeks they focused better and felt more absorbed in their work than on placebo. (PMID 34476568)',
                  'Spirulina: men taking 3 g a day felt less mental and physical fatigue within 4 hours of the first dose, and at 8 weeks. Their exercise output rose within a week. (PMID 26888417)',
                  'Spirulina: trained men took 6 g a day for 4 weeks. After a 2-hour run they lasted longer before fatigue, and their rate of fat use during the run rose 10.9%. (PMID 20010119)',
@@ -1526,7 +1522,7 @@ return [
              'with' => 'vitamin C 333 mg (370% DV), vitamin A 3,000 mcg (333% DV), vitamin D3 6.7 mcg (33% DV), B6 33 mg, B12 67 mcg, folate 453 mcg DFE, zinc 10 mg (91% DV), selenium 33 mcg (61% DV), echinacea purpurea root 17 mg.',
              'big' => [
                  ['n' => '8 nutrients.', 't' => 'Vitamins A, C, D, B6, B12 and folate, with zinc and selenium, each contribute to the normal function of the immune system. Thrive carries all eight. (EU Register, Regulation (EU) 432/2012)'],
-                 ['n' => '46%.', 't' => 'Nearly half of US adults run short on vitamin C from food alone. 45% run short on vitamin A, and 15% on zinc. (26,282 adults, NHANES 2005 to 2016) (PMID 32531972)'],
+                 ['n' => '46%.', 't' => 'Nearly half of US adults run short on vitamin C from food alone. 45% run short on vitamin A, and 15% on zinc. (26,282 adults, NHANES 2005 to 2016, PMID 32531972)'],
              ],
              'more' => [
                  'In two tablets: vitamin C at 370% of the Daily Value, vitamin A at 333% and zinc at 91%.',
@@ -1535,8 +1531,8 @@ return [
              'p' => 'Your brain runs on the same B vitamins, vitamin C and magnesium as the rest of you. In placebo-controlled trials, healthy adults on a daily multivitamin felt less stressed, stayed more alert and remembered more. Thrive gives the full B group, vitamin C, magnesium and zinc. Then it adds blueberry, the first fruit in its blend, studied for thinking skills in older adults.†',
              'with' => 'thiamin, riboflavin, niacin, B6, B12, folate, biotin and pantothenic acid; vitamin C 333 mg; magnesium 67 mg; zinc 10 mg; the 42 Fruit & Vegetable Blend, led by blueberry.',
              'big' => [
-                 ['n' => '3.1 years.', 't' => 'In a 3-year trial of 3,562 older adults, those taking a daily multivitamin remembered more words than those on placebo. The gain matched 3.1 years of age-related memory change. (Am J Clin Nutr 2023) (PMID 37244291)'],
-                 ['n' => '2 years.', 't' => 'Three studies within the COSMOS trial, 5,203 older adults in all, were pooled. A daily multivitamin lifted overall thinking skills by the equal of 2 years of cognitive aging. (Am J Clin Nutr 2024) (PMID 38244989)'],
+                 ['n' => '3.1 years.', 't' => 'In a 3-year trial of 3,562 older adults, those taking a daily multivitamin remembered more words than those on placebo. The gain matched 3.1 years of age-related memory change. (Am J Clin Nutr 2023, PMID 37244291)'],
+                 ['n' => '2 years.', 't' => 'Three studies within the COSMOS trial, 5,203 older adults in all, were pooled. A daily multivitamin lifted overall thinking skills by the equal of 2 years of cognitive aging. (Am J Clin Nutr 2024, PMID 38244989)'],
              ],
              'more' => [
                  'Stress: in 33 days, working men on a B-vitamin complex with vitamin C and minerals cut their stress score from 14.2 to 12.4. On placebo it went from 13.0 to 12.9. (PMID 20454891)',

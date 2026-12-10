@@ -384,7 +384,10 @@ function product_outcome(string $sku): array {
 /* Approved product-page copy as HTML, for every field of the outcome-page blocks (key, who, does, timeline, faq, chips,
    eyebrow). Everything is escaped first; then "**words**" becomes bold, the dagger † becomes <sup>&dagger;</sup>, and each
    "(PMID n)" or "(PMID n, m)" marker becomes small PubMed links: "(see the study)" for one study, "(see study 1, study 2)"
-   for several (each link a word and its number, wide enough to tap: a lone digit was a 5 px target). Any other reference, such as "(EU Register, Regulation (EU) 432/2012)", stays plain text. Nothing else is
+   for several (each link a word and its number, wide enough to tap: a lone digit was a 5 px target). A marker that shares
+   its parenthesis with a source, set off by a comma, links the same way and keeps the rest: "(J Nutr 2001, PMID 11238795)"
+   prints "(J Nutr 2001, see the study)", "(PMID 24723963, full text)" prints "(see the study, full text)" (final pass
+   item 3). Any other reference, such as "(EU Register, Regulation (EU) 432/2012)", stays plain text. Nothing else is
    markup, so new copy is never echoed unescaped. */
 function pd_rich(string $text): string {
     $h = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
@@ -393,12 +396,13 @@ function pd_rich(string $text): string {
     $h = (string)preg_replace('/(?<![\w.,])(\d[\d,]*(?:\.\d+)?%?) (mg|mcg|g|kg|cm|ml|mmHg|IU|FU|CFU|DV)\b/u', '<span class="pd-nw">$1 $2</span>', $h);
     $h = (string)preg_replace('/\*\*(?=\S)(.+?)(?<=\S)\*\*/u', '<b>$1</b>', $h);
     $h = str_replace("\u{2020}", '<sup>&dagger;</sup>', $h);
-    return (string)preg_replace_callback('/\(PMIDs? (\d{4,9}(?:\s*(?:,|;|and)\s*\d{4,9})*)\)/u', static function (array $m): string {
-        $ids = array_values(array_filter(preg_split('/\s*(?:,|;|and)\s*/', $m[1]) ?: [], 'strlen'));
+    /* the parenthesis: a source before the marker ending in a comma ($m[1]), the ids ($m[2]), a comma and words after them ($m[3]) */
+    return (string)preg_replace_callback('/\(((?:[^()]*?,\s*)?)PMIDs? (\d{4,9}(?:\s*(?:,|;|and)\s*\d{4,9})*)((?:\s*,[^()]*)?)\)/u', static function (array $m): string {
+        $ids = array_values(array_filter(preg_split('/\s*(?:,|;|and)\s*/', $m[2]) ?: [], 'strlen'));
         $link = static fn(string $id, string $label): string => '<a class="pd-cite" href="https://pubmed.ncbi.nlm.nih.gov/'.(int)$id.'/" target="_blank" rel="noopener nofollow" title="PubMed '.(int)$id.'">'.$label.'</a>';
-        if (count($ids) === 1) return '('.$link($ids[0], 'see the study').')';
+        if (count($ids) === 1) return '('.$m[1].$link($ids[0], 'see the study').$m[3].')';
         $links = []; foreach ($ids as $i => $id) $links[] = $link($id, 'study '.($i + 1));
-        return '(see '.implode(', ', $links).')';
+        return '('.$m[1].'see '.implode(', ', $links).$m[3].')';
     }, $h);
 }
 function goal_line(string $goal): string { return (string)(outcomes_all()['goals'][$goal] ?? ''); }

@@ -225,8 +225,8 @@ foreach ($skus as $sku) {
             $pieces = preg_split('/(?<=[.!?])†?\s+/u', $t) ?: [$t]; $keep = []; $covers = 0;
             for ($i = count($pieces) - 1; $i >= 0; $i--) {
                 $x = $pieces[$i];
-                if (preg_match('/^\(PMIDs? \d[\d,;\s]*\)[†.]*$/u', trim($x))) { $covers = 2; continue; }
-                $inline = preg_match('/\(PMIDs? \d/', $x) === 1;
+                if (preg_match('/^\((?:[^()]*?,\s*)?PMIDs? \d[\d,;\s]*(?:,[^()]*)?\)[†.]*$/u', trim($x))) { $covers = 2; continue; }   /* "(PMID 1)" or "(J Nutr 2001, PMID 1)" on its own */
+                $inline = preg_match('/\((?:[^()]*?,\s*)?PMIDs? \d/', $x) === 1;
                 $cited = $inline || $covers > 0;
                 $covers = $inline ? 0 : max(0, $covers - 1);
                 if (!$cited || preg_match($aboutBottle, $x)) array_unshift($keep, $x);

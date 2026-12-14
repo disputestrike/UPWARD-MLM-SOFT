@@ -333,7 +333,7 @@ $withSmartship = (string)(email_tpl_replenishment('Ada', 'US', $line(EMC_CARDIO)
 /* the welcome how-to states the Smartship saving checkout charges (Admin > Pricing), not the SUBSCRIPTION_DISCOUNT_PERCENT
    value, even when the two differ */
 putenv('SUBSCRIPTION_DISCOUNT_PERCENT=17');
-$chargedPct = rtrim(rtrim(number_format((float)smartship_display_percent(), 1), '0'), '.');
+$chargedPct = rtrim(rtrim(number_format((float)smartship_display_percent(country_get('US')), 1), '0'), '.');   /* the US reader's saving (the customer Smartship saving applies in the United States) */
 $howtoHtml = (string)(email_tpl_welcome_howto('Ada', '', 'US')[1] ?? '');
 putenv('SUBSCRIPTION_DISCOUNT_PERCENT=10');
 $howtoPctOk = $chargedPct !== '17' && (float)$chargedPct > 0 && strpos($howtoHtml, $chargedPct.'% off every delivery') !== false && strpos($howtoHtml, '17% off every delivery') === false;

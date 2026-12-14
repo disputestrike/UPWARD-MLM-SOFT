@@ -22,22 +22,29 @@ function env_decimal($name, $minimum=0.0, $maximum=null){
   if ($value < (float)$minimum || ($maximum !== null && $value > (float)$maximum)) return null;
   return $value;
 }
-/* The customer Smartship saving: the percent the owner saved in Admin > Pricing (pricing.customer_smartship_discount_percent),
-   or null while it has not been saved or is 0. It is the one figure for Smartship: the price charged (price_unit on the
-   customer_smartship channel), every page and email that prints the saving, and the release gate in
-   subscriptions_enabled() all follow it, so they cannot disagree. The SUBSCRIPTION_DISCOUNT_PERCENT value is no longer read. */
+/* The customer Smartship percent the owner saved in Admin > Pricing (pricing.customer_smartship_discount_percent), or null
+   while it has not been saved or is 0, in every country. It is the Smartship release gate's figure (subscriptions_enabled()
+   below), which never depends on a visitor's country, so a Nigerian visitor, the renewal job and partners' Smartship are
+   never switched off by where the saving applies. What a shopper is charged and shown is country by country:
+   smartship_display_percent($country) and price_unit() on the customer_smartship channel, which take the percent off only
+   where customer_smartship_saving_applies() (pricing.php: the United States unless the owner saves other countries).
+   The SUBSCRIPTION_DISCOUNT_PERCENT value is no longer read. */
 function subscription_discount_percent(){
   if (!function_exists('pricing_discount_saved') || !function_exists('pricing_discount_percent')) return null;
   if (!pricing_discount_saved('customer_smartship')) return null;
   $percent = pricing_discount_percent('customer_smartship');
   return $percent > 0 ? (float)$percent : null;
 }
-/* The customer Smartship saving shown to shoppers: the same figure. */
-function smartship_display_percent(){
+/* The customer Smartship saving shown to a shopper or reader in $country (the visitor's country when null): the saved
+   percent where the saving applies there, else null, so a page or email prints no saving (no "save 10%", no struck-through
+   price) where none is charged. Pass the order's country: the Smartship's own country for its emails, the reader's for
+   other emails. */
+function smartship_display_percent(?array $country = null){
+  if (!function_exists('customer_smartship_saving_applies') || !customer_smartship_saving_applies($country)) return null;
   return subscription_discount_percent();
 }
-function subscription_discount_rate(){
-  $percent = subscription_discount_percent();
+function subscription_discount_rate(?array $country = null){
+  $percent = smartship_display_percent($country);
   return $percent === null ? 0.0 : $percent / 100;
 }
 function shipping_flat_rate(){ return env_decimal('SHIPPING_FLAT_RATE', 0, 500); }

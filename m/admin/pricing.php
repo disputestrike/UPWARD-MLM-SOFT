@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
-/* Admin Pricing: the channel discount percentages and whether retail customers may buy at
-   the member price. Every change is saved through setting_save() with the operator and reason. */
+/* Admin Pricing: the channel discount percentages, the countries where the customer Smartship saving applies, and whether
+   retail customers may buy at the member price. Every change is saved through setting_save() with the operator and reason. */
 require_once __DIR__.'/inc.php';
 admin_guard();
 
@@ -15,6 +15,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $input = [];
     foreach (array_keys(pricing_percent_settings()) as $key) $input[$key] = (string)($_POST[str_replace('.', '_', $key)] ?? '');
     $input['pricing.retail_member_price_allowed'] = (string)($_POST['pricing_retail_member_price_allowed'] ?? '') === '1';
+    /* the countries where the customer Smartship saving applies: the form always sends the list (no box ticked = none) */
+    if ((string)($_POST['customer_smartship_countries_sent'] ?? '') === '1') {
+      $__cc = $_POST['pricing_customer_smartship_countries'] ?? [];
+      $input['pricing.customer_smartship_countries'] = is_array($__cc) ? array_values(array_map('strval', $__cc)) : [(string)$__cc];
+    }
     $result = pricing_settings_save($db, $input, admin_operator_id() ?: 'legacy-admin', (string)($_POST['reason'] ?? ''));
     if ($result['ok']) $message = $result['message']; else $error = $result['message'];
   }
@@ -46,6 +51,20 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
         <?php else: ?>
         <input type="number" name="<?= esc(str_replace('.', '_', $key)) ?>" min="0" max="50" step="0.01" value="<?= esc((string)pricing_discount_percent($meta['channel'])) ?>" required<?= $canEdit ? '' : ' disabled' ?>></label>
         <?php endif; ?>
+        <?php if ($meta['channel'] === 'customer_smartship'):
+          /* where the customer Smartship saving applies (owner, 14 December 2026: the United States only); Smartship stays
+             offered everywhere it can renew, at the retail price outside these countries */
+          $__ssCountries = pricing_customer_smartship_countries(); $__ssNames = [];
+          foreach (countries_all(true) as $__c) if (in_array(strtoupper((string)$__c['country_code']), $__ssCountries, true)) $__ssNames[] = (string)$__c['name']; ?>
+        <fieldset class="field" data-smartship-countries style="border:0;padding:0;margin:0 0 14px">
+          <legend><span>Countries that get the Customer Smartship discount <span class="adm-muted">Customers in other countries can still choose Smartship, at the retail price, with no saving shown. Brand Partner Smartship is not affected.</span></span></legend>
+          <input type="hidden" name="customer_smartship_countries_sent" value="1">
+          <?php foreach (countries_all(true) as $__c): $__code = strtoupper((string)$__c['country_code']); ?>
+          <label style="display:inline-flex;gap:.4rem;align-items:center;margin-right:1.2rem"><input type="checkbox" name="pricing_customer_smartship_countries[]" value="<?= esc($__code) ?>" style="width:auto"<?= in_array($__code, $__ssCountries, true) ? ' checked' : '' ?><?= $canEdit ? '' : ' disabled' ?>> <span><?= esc((string)$__c['name']) ?></span></label>
+          <?php endforeach; ?>
+          <p class="adm-muted" data-smartship-countries-now><?= $__ssNames ? 'The saving now applies in: '.esc(implode(', ', $__ssNames)).'.' : 'The saving now applies in no country.' ?><?= setting('pricing.customer_smartship_countries', null) === null ? ' (Not saved yet: the United States until you save a list.)' : '' ?><?= subscription_discount_percent() === null ? ' No percent is saved yet, so no customer gets a Smartship saving anywhere.' : '' ?></p>
+        </fieldset>
+        <?php endif; ?>
     <?php endforeach; ?>
     <label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="pricing_retail_member_price_allowed" value="1" style="width:auto"<?= pricing_retail_member_price_allowed() ? ' checked' : '' ?><?= $canEdit ? '' : ' disabled' ?>> <span>Retail customers buy at the member price (off by default)</span></label>
     <label class="field"><span>Reason for the change (kept in the audit log)</span><input name="reason" maxlength="255" required<?= $canEdit ? '' : ' disabled' ?>></label>
@@ -62,6 +81,7 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
     <?php foreach (countries_all(true) as $c): if (strtoupper((string)$c['currency']) === 'USD' && abs((float)$c['sales_rate'] - 1) < 0.00001) continue; $local = price_unit($example, $channel, $c); ?><td class="r"><?= esc(money_in($local['local'], $local['currency'])) ?></td><?php endforeach; ?></tr>
   <?php endforeach; ?>
   </tbody></table>
+  <p class="adm-muted">Customer Smartship takes the discount off only in the countries ticked above; everywhere else its price is the retail price.</p>
 </div>
 
 <div class="adm-panel">

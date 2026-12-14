@@ -216,7 +216,7 @@ function email_tpl_welcome_howto(string $name, string $email = '', string $count
     if ($routine !== '') { $steps[] = ['title' => 'Save when you mix', 'text' => $routine.'.']; $parts[] = 'Mix & save'; }
     $countryRow = ($country !== '' && function_exists('country_get')) ? country_get($country) : null;
     /* the saving checkout charges (Admin > Pricing), as email_smartship_line() shows it */
-    $pct = ($countryRow && function_exists('smartship_offered') && smartship_offered($countryRow) && function_exists('smartship_display_percent')) ? (float)smartship_display_percent() : 0.0;
+    $pct = ($countryRow && function_exists('smartship_offered') && smartship_offered($countryRow) && function_exists('smartship_display_percent')) ? (float)(smartship_display_percent($countryRow) ?? 0) : 0.0;
     if ($pct > 0) {
         $steps[] = ['title' => 'Smartship', 'text' => rtrim(rtrim(number_format($pct, 1), '0'), '.').'% off every delivery, a reminder before each one, and you can pause or cancel online any time.'];
         $parts[] = 'Smartship';

@@ -168,7 +168,8 @@ gap_env('PAYSTACK_PUBLIC_KEY', 'pk_test_close_gap_0001');
 gap_setting($db, 'pricing.customer_smartship_discount_percent', null);
 gap_check('(i) with the switch, the approval refs and SUBSCRIPTION_DISCOUNT_PERCENT=10 but no saved Pricing percent, Smartship is off', !pricing_discount_saved('customer_smartship') && subscription_discount_percent() === null && smartship_display_percent() === null && !subscriptions_enabled());
 gap_setting($db, 'pricing.customer_smartship_discount_percent', 15);
-gap_check('(i) once 15 is saved in Admin > Pricing, Smartship is on at 15%', pricing_discount_saved('customer_smartship') && subscriptions_enabled() && subscription_discount_percent() === 15.0 && smartship_display_percent() === 15.0, var_export(subscription_discount_percent(), true));
+gap_check('(i) once 15 is saved in Admin > Pricing, Smartship is on at 15%', pricing_discount_saved('customer_smartship') && subscriptions_enabled() && subscription_discount_percent() === 15.0 && smartship_display_percent(country_get('US')) === 15.0
+    && smartship_display_percent(country_get('NG')) === null, var_export(subscription_discount_percent(), true));
 gap_setting($db, 'pricing.customer_smartship_discount_percent', null);
 gap_setting($db, 'pricing.online_discount_percent', 5);
 gap_setting($db, 'pricing.smartship_discount_percent', 10);
@@ -262,8 +263,10 @@ $login = static function (array $user) use ($base): array {
 $visitor = [];
 $dailyPage = gap_request('GET', $base.'/m/product.php?id='.GAP_SS_DAILY.'&shop_country=NG', [], $visitor);
 $dailyBuy = gap_between($dailyPage['body'], 'id="buyForm"', '</form>');
-gap_check('(j) in Nigeria the daily bottle offers Subscribe & save 15%, chosen first, with its price a day and the renewal line', $dailyPage['status'] === 200 && str_contains($dailyBuy, 'Subscribe &amp; save 15%') && str_contains($dailyBuy, 'name="sub" value="1" checked')
-    && str_contains($dailyBuy, 'class="popt-day"') && str_contains($dailyBuy, ' a day') && str_contains($dailyBuy, 'Renews every 30 days until you cancel. Cancel online any time.') && str_contains($dailyBuy, 'Smartship, delivered every 30 days'), 'status '.$dailyPage['status'].' '.substr(strip_tags($dailyBuy), 0, 300));
+/* the customer Smartship saving applies in the United States only (owner, 14 December 2026): in Nigeria the option is plain
+   Smartship at the retail price, with no saving named */
+gap_check('(j) in Nigeria the daily bottle offers Smartship with no saving named, chosen first, with its price a day and the renewal line', $dailyPage['status'] === 200 && str_contains($dailyBuy, '<b>Smartship</b>') && !str_contains($dailyBuy, 'Subscribe &amp; save') && !str_contains(gap_between($dailyBuy, '<div class="popt">', 'One-time purchase'), '%') && !str_contains($dailyBuy, 'data-sub="save') && str_contains($dailyBuy, 'name="sub" value="1" checked')
+    && str_contains($dailyBuy, 'class="popt-day"') && str_contains($dailyBuy, ' a day') && str_contains($dailyBuy, 'Renews every 30 days until you cancel. Cancel online any time.') && str_contains($dailyBuy, 'Delivered every 30 days'), 'status '.$dailyPage['status'].' '.substr(strip_tags($dailyBuy), 0, 300));
 $detoxPage = gap_request('GET', $base.'/m/product.php?id='.GAP_SS_DETOX.'&shop_country=NG', [], $visitor);
 $detoxBuy = gap_between($detoxPage['body'], 'id="buyForm"', '</form>');
 gap_check('(j) the short-program bottle has no Subscribe option, only one-time', $detoxPage['status'] === 200 && $detoxBuy !== '' && !str_contains($detoxBuy, 'name="sub" value="1"') && !str_contains($detoxBuy, 'Subscribe &amp; save') && str_contains($detoxBuy, '<input type="hidden" name="sub" value="0">'));
@@ -347,7 +350,7 @@ gap_request('GET', $base.'/m/add.php?subset='.GAP_SS_DAILY.'&sub=1', [], $bag);
 $noToken = $lineIs();
 gap_request('GET', $base.'/m/add.php?subset='.GAP_SS_DAILY.'&sub=1&t='.rawurlencode($bagToken), [], $bag);
 $backOn = $lineIs();
-gap_check('(l) without the session token the switch is refused; with it, Subscribe & save puts the line back on Smartship', $noToken === 'one-time x2' && $backOn === 'smartship x2', $noToken.' / '.$backOn);
+gap_check('(l) without the session token the switch is refused; with it, the switch (Switch to Smartship in Nigeria, where no saving applies) puts the line back on Smartship', $noToken === 'one-time x2' && $backOn === 'smartship x2', $noToken.' / '.$backOn);
 gap_request('GET', $base.'/m/add.php?subset=all&sub=0&t='.rawurlencode($bagToken), [], $bag);
 $allOff = $lineIs();
 gap_check('(l) "Buy one-time instead" makes every line one-time', $allOff === 'one-time x2', $allOff);

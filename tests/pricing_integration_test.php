@@ -105,12 +105,14 @@ if (!$us || !$ng || !$bottle || !$pack) { echo "\n{$failures} PRICING FAILURE(S)
 /* ---------- channel prices ---------- */
 prt_check('default discounts are 5% online, 10% Smartship, 10% customer Smartship',
   pricing_discount_percent('member_online') === 5.0 && pricing_discount_percent('member_smartship') === 10.0 && pricing_discount_percent('customer_smartship') === 10.0 && pricing_discount_percent('retail') === 0.0);
-$expectUsd = ['retail'=>30.0,'customer_smartship'=>27.0,'member_placed'=>25.0,'member_online'=>23.75,'member_smartship'=>22.5];
+/* the customer Smartship saving applies only once the owner has saved a percent, and only in the countries of
+   pricing.customer_smartship_countries (the United States while never saved): until then customer Smartship is retail */
+$expectUsd = ['retail'=>30.0,'customer_smartship'=>30.0,'member_placed'=>25.0,'member_online'=>23.75,'member_smartship'=>22.5];
 $okUsd = true; foreach ($expectUsd as $channel => $usd) { $u = price_unit($bottle, $channel, $us); $okUsd = $okUsd && abs($u['usd'] - $usd) < 0.001 && abs($u['local'] - $usd) < 0.001 && $u['currency'] === 'USD' && abs($u['bv'] - 25) < 0.001; }
-prt_check('price_unit in the US: $30 retail, $27 customer Smartship, $25 member, $23.75 online, $22.50 Smartship, 25 PV on every channel', $okUsd);
-$expectNg = ['retail'=>45000.0,'customer_smartship'=>40500.0,'member_placed'=>37500.0,'member_online'=>35625.0,'member_smartship'=>33750.0];
+prt_check('price_unit in the US: $30 retail, $30 customer Smartship (no percent saved yet), $25 member, $23.75 online, $22.50 Smartship, 25 PV on every channel', $okUsd);
+$expectNg = ['retail'=>45000.0,'customer_smartship'=>45000.0,'member_placed'=>37500.0,'member_online'=>35625.0,'member_smartship'=>33750.0];
 $okNg = true; foreach ($expectNg as $channel => $local) { $u = price_unit($bottle, $channel, $ng); $okNg = $okNg && abs($u['local'] - $local) < 0.001 && $u['currency'] === 'NGN'; }
-prt_check('price_unit in Nigeria at NGN1,500: 45,000 / 40,500 / 37,500 / 35,625 / 33,750', $okNg);
+prt_check('price_unit in Nigeria at NGN1,500: 45,000 / 45,000 / 37,500 / 35,625 / 33,750', $okNg);
 prt_check('money_local shows the Nigerian online member price as NGN35,625', money_local(23.75, $ng) === '₦35,625');
 prt_check('an unknown channel is priced at retail (never undercharges)', abs(price_unit($bottle, 'staff_special', $us)['usd'] - 30) < 0.001);
 prt_check('a pack carries its pack PV and is a pack', product_is_pack($pack) && !product_is_pack($bottle) && abs(price_unit($pack, 'member_online', $us)['bv'] - 100) < 0.001 && abs(price_unit($pack, 'member_online', $us)['usd'] - 95) < 0.001);
@@ -134,6 +136,10 @@ $allow = pricing_settings_save($db, ['pricing.online_discount_percent'=>'5','pri
 prt_check('retail customers can be switched to the member price', $allow['ok'] && pricing_retail_member_price_allowed() && abs(price_unit($bottle, 'retail', $us)['usd'] - 25) < 0.001);
 $restore = pricing_settings_save($db, ['pricing.online_discount_percent'=>'5','pricing.smartship_discount_percent'=>'10','pricing.customer_smartship_discount_percent'=>'10'], 'pricing-test', 'back to defaults');
 prt_check('switching it off restores retail pricing', $restore['ok'] && !pricing_retail_member_price_allowed() && abs(price_unit($bottle, 'retail', $us)['usd'] - 30) < 0.001);
+/* owner, 14 December 2026: the customer Smartship saving is for the United States only; Nigeria sees none */
+prt_check('with the customer percent saved at 10 and the country list never saved: US customer Smartship $27, Nigeria customer Smartship NGN 45,000 (retail), Nigeria member Smartship NGN 33,750',
+  setting('pricing.customer_smartship_countries', null) === null && abs(price_unit($bottle, 'customer_smartship', $us)['usd'] - 27) < 0.001
+  && abs(price_unit($bottle, 'customer_smartship', $ng)['local'] - 45000) < 0.001 && abs(price_unit($bottle, 'member_smartship', $ng)['local'] - 33750) < 0.001);
 
 /* ---------- admin Countries & rates ---------- */
 $xt = ['country_code'=>'XT','name'=>'Testland','currency'=>'TST','currency_symbol'=>'T$','sales_rate'=>'2','commission_rate'=>'1.5','payout_minimum_local'=>'100','shipping_flat_local'=>'10','free_shipping_threshold_local'=>'200','vat_rate'=>'5','enabled'=>'1','sort_order'=>'90'];

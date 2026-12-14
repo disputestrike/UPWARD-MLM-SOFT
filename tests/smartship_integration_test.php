@@ -103,16 +103,18 @@ $due = smartship_due($db, ss_d(0, '09:00:00'));
 ss_check('due selection returns active subscriptions at or before now', in_array($sid, array_map(static fn($s) => (int)$s['id'], $due), true));
 
 $totals = smartship_build_totals($db, ss_sub($db, $sid));
-ss_check('customer pricing uses NGN at the frozen country rate', $totals['currency'] === 'NGN' && $totals['price_channel'] === 'customer_smartship' && (float)$totals['items'][0]['price'] === 40500.0 && (float)$totals['shipping'] === 3000.0 && (float)$totals['tax'] === 6075.0);
+/* the customer Smartship saving applies in the United States only (pricing.customer_smartship_countries unsaved = ['US']),
+   so a Nigerian customer's Smartship renews at the Nigerian retail price: 2 x NGN 45,000 */
+ss_check('customer pricing uses NGN at the frozen country rate, at retail in Nigeria (no customer Smartship saving there)', $totals['currency'] === 'NGN' && $totals['price_channel'] === 'customer_smartship' && (float)$totals['items'][0]['price'] === 45000.0 && (float)$totals['shipping'] === 3000.0 && (float)$totals['tax'] === 6750.0, json_encode([$totals['items'][0]['price'] ?? null, $totals['tax'] ?? null]));
 
 $buyerSubsBefore = (int)ss_scalar($db, "SELECT COUNT(*) FROM m_subscriptions WHERE user_id='SS-BUYER'");
 $run = smartship_run_one($db, $sid, ss_d(0, '09:00:00'));
 $paid = ss_order($db, (string)($run['order_ref'] ?? ''));
 $after = ss_sub($db, $sid);
 $charge = end($GLOBALS['ss_paystack_log']);
-ss_check('successful Paystack renewal creates a paid order', !empty($run['ok']) && $paid && $paid['payment_provider'] === 'paystack' && $paid['payment_status'] === 'captured' && (float)$paid['amount_captured'] === 90075.0);
+ss_check('successful Paystack renewal creates a paid order', !empty($run['ok']) && $paid && $paid['payment_provider'] === 'paystack' && $paid['payment_status'] === 'captured' && (float)$paid['amount_captured'] === 99750.0);
 ss_check('successful renewal advances by the interval and resets failures', (int)$after['failure_count'] === 0 && substr((string)$after['next_run_at'], 0, 10) === ss_d(30));
-ss_check('Paystack saved authorization was charged for the renewal total', ($charge['payload']['authorization_code'] ?? '') === 'AUTH_smartship01' && ($charge['payload']['amount'] ?? 0) === 9007500);
+ss_check('Paystack saved authorization was charged for the renewal total', ($charge['payload']['authorization_code'] ?? '') === 'AUTH_smartship01' && ($charge['payload']['amount'] ?? 0) === 9975000);
 /* (a) the renewal settles through the real path (intent, order, after-settle) and is a delivery of this Smartship */
 $buyerStarted = (int)ss_scalar($db, "SELECT COUNT(*) FROM m_email_queue WHERE flow='account_smartship_started' AND to_email='smartship-buyer@example.test'");
 ss_check('a renewal starts no second Smartship: the buyer still has one, the renewal order is marked smartship, one started email', (int)ss_scalar($db, "SELECT COUNT(*) FROM m_subscriptions WHERE user_id='SS-BUYER'") === $buyerSubsBefore && $buyerSubsBefore === 1 && ($paid['source'] ?? '') === 'smartship' && $buyerStarted === 1, 'subs '.$buyerSubsBefore.' / source '.($paid['source'] ?? '').' / started '.$buyerStarted);

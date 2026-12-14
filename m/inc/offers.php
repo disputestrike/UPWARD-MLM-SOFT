@@ -430,7 +430,9 @@ function render_post_purchase($order){
   $cols = count($rows);
   /* The saving on the next order, in one line: the routine tiers, and Smartship when it is switched on. */
   $save = routine_line();
-  if (function_exists('smartship_offered') && smartship_offered()) { $pct = subscription_discount_percent(); if ($pct) $save .= ' Or put a bottle on Smartship: '.rtrim(rtrim(number_format((float)$pct, 1), '0'), '.').'% off every delivery, pause or cancel any time.'; }
+  /* the order's country (the visitor's when the order has none): the Smartship saving only where it applies there */
+  $orderCountry = (is_array($order) && !empty($order['country_code']) && function_exists('country_get')) ? country_get((string)$order['country_code']) : null;
+  if (function_exists('smartship_offered') && smartship_offered($orderCountry)) { $pct = smartship_display_percent($orderCountry); if ($pct) $save .= ' Or put a bottle on Smartship: '.rtrim(rtrim(number_format((float)$pct, 1), '0'), '.').'% off every delivery, pause or cancel any time.'; }
   return '<div class="ty-card offer-postpurchase">'
        . '<h3>Complete your routine</h3>'
        . ($save !== '' ? '<p class="offer-save">'.esc($save).'</p>' : '')

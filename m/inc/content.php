@@ -57,7 +57,25 @@ function content_placeholders(): array
         '{{welcome_offer_line}}' => esc(content_offer_text('welcome')),
         '{{mix_save_line}}' => esc(content_offer_text('mix')),
         '{{smartship_interval_days}}' => (string)(function_exists('smartship_interval_days') ? smartship_interval_days() : 30),
+        '{{smartship_saving_line}}' => esc(content_smartship_saving_line()),
     ];
+}
+
+/* "Smartship orders in the United States save 10% on every delivery, for as long as the Smartship stays active. " from the
+   customer Smartship percent and the countries it applies in (Admin > Pricing), with a space after it; '' while no percent
+   is saved or no country gets it, so the policy never names a saving the bag does not give. */
+function content_smartship_saving_line(): string
+{
+    $pct = function_exists('subscription_discount_percent') ? subscription_discount_percent() : null;
+    if ($pct === null || !function_exists('pricing_customer_smartship_countries') || !function_exists('country_get')) return '';
+    $names = [];
+    foreach (pricing_customer_smartship_countries() as $code) {
+        $country = country_get($code);
+        if ($country && (int)($country['enabled'] ?? 0) === 1) $names[] = $code === 'US' ? 'the United States' : (string)$country['name'];
+    }
+    if (!$names) return '';
+    $where = count($names) < 2 ? $names[0] : implode(', ', array_slice($names, 0, -1)).' and '.end($names);
+    return 'Smartship orders in '.$where.' save '.rtrim(rtrim(number_format((float)$pct, 1), '0'), '.').'% on every delivery, for as long as the Smartship stays active. ';
 }
 
 /* The welcome offer and the Mix & save tiers in the words every page uses (m/inc/offers.php), with a plain fallback
@@ -1343,7 +1361,7 @@ HTML],
 <h2>Mix &amp; save</h2>
 <p>{{mix_save_line}}. The saving is automatic; no code is needed. It comes off every single bottle bought one-time in the order. The bottles inside a pack count toward the number of bottles, so a pack raises the saving on the single bottles beside it. The pack itself keeps its own price, and so does a Smartship delivery.</p>
 <h2>Smartship</h2>
-<p>Where Smartship is offered, it delivers every {{smartship_interval_days}} days. The Smartship saving applies to every delivery for as long as the Smartship stays active, and a Smartship can be paused, skipped or canceled from your account at any time, with no reason asked.</p>
+<p>Where Smartship is offered, it delivers every {{smartship_interval_days}} days. {{smartship_saving_line}}A Smartship can be paused, skipped or canceled from your account at any time, with no reason asked.</p>
 <h2>In general</h2>
 <p>A promotion may be changed or ended at any time; an order already placed keeps the price it was placed at. Where a promotion has its own dates or conditions, they are shown with it. Questions go to <a href="mailto:{{support_email}}">{{support_email}}</a>.</p>
 HTML],

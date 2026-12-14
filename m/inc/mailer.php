@@ -727,12 +727,15 @@ function tpl_welcome2($name){
   return ['Not sure which bottle? Sixty seconds.', email_layout('Stop guessing. Get the one bottle built for you.', $body, ['label'=>'Find my bottle','url'=>app_url().'/m/quiz.php'])];
 }
 
-function tpl_welcome3($name){
+function tpl_welcome3($name, $email=''){
   @include_once __DIR__.'/offers.php';
   $hello = $name ? ' '.esc($name) : '';
   $line = function_exists('routine_line') ? routine_line() : '';
-  /* Smartship is named only where it is offered (smartship_offered() in inc/smartship.php) */
-  $pct = (function_exists('smartship_offered') && smartship_offered() && function_exists('subscription_discount_percent')) ? subscription_discount_percent() : null;
+  /* Smartship's saving is named only where it is offered and applies, in the reader's country (none when it is unknown) */
+  $email = email_normalize((string)$email);
+  $cc = ($email !== '' && function_exists('email_contact_country')) ? email_contact_country($email) : '';
+  $country = ($cc !== '' && function_exists('country_get')) ? country_get($cc) : null;
+  $pct = ($country && function_exists('smartship_offered') && smartship_offered($country) && function_exists('smartship_display_percent')) ? smartship_display_percent($country) : null;
   $body = '<p style="margin:0 0 14px">Hi'.$hello.'. '.($pct ? 'Two ways the price comes down.' : 'Here is how the price comes down.').'</p>'
     .($line !== '' ? '<p style="margin:0 0 14px"><b>Build a routine.</b> '.esc($line).'</p>' : '')
     .($pct ? '<p style="margin:0 0 14px"><b>Smartship.</b> '.esc(rtrim(rtrim(number_format((float)$pct, 1), '0'), '.')).'% off every delivery, a reminder before each one, pause or cancel online any time.</p>' : '')

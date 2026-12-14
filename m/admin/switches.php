@@ -130,7 +130,10 @@ if (!$canEdit) echo '<div class="auth-alert">You can read this page. To change a
   <?php foreach (ops_values() as [$name, $label, $help]):
     if ($name === 'SUBSCRIPTION_DISCOUNT_PERCENT') {   /* the Smartship saving is one figure, kept in Admin > Pricing (subscription_discount_percent()) */
       $__ssPct = subscription_discount_percent();
-      echo '<p class="field" style="margin:0 0 14px"><b>Smartship saving</b>: set in <a href="/m/admin/pricing.php">Admin &gt; Pricing</a> (now '.esc($__ssPct !== null ? rtrim(rtrim(number_format((float)$__ssPct, 2), '0'), '.').'%' : 'not set').')</p>';
+      $__ssWhere = [];   /* the countries the customer saving applies in (Admin > Pricing) */
+      foreach (countries_all(true) as $__c) if (in_array(strtoupper((string)$__c['country_code']), pricing_customer_smartship_countries(), true)) $__ssWhere[] = (string)$__c['name'];
+      echo '<p class="field" style="margin:0 0 14px"><b>Smartship saving</b>: set in <a href="/m/admin/pricing.php">Admin &gt; Pricing</a> (now '.esc($__ssPct !== null ? rtrim(rtrim(number_format((float)$__ssPct, 2), '0'), '.').'%' : 'not set')
+        .', for customers in '.esc($__ssWhere ? implode(', ', $__ssWhere) : 'no country').'; elsewhere Smartship is at the retail price)</p>';
       continue;
     } ?>
   <form method="post" action="/m/admin/switches.php" style="margin-bottom:14px">

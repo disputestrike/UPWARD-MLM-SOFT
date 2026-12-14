@@ -62,7 +62,7 @@ if ($isPack && $packC && $packC['items']) $p['qty'] = pack_available($p) ? max(1
 $program = $isPack ? null : product_program($p);
 $memberPricing = pricing_is_member_channel($unit['channel']);
 $priceText = money_in($unit['local'], $unit['currency']);
-$subscriptionPercent = pricing_discount_percent($subUnit['channel']);
+$subscriptionPercent = pricing_channel_percent($subUnit['channel'], $shopCountry);   /* 0 for a customer where the Smartship saving does not apply: no saving is printed */
 $subscriptionPriceText = money_in($subUnit['local'], $subUnit['currency']);
 /* Up to four photos: image, image_2, image_3, image_4 (the drawn label when none is uploaded). */
 $gallery = [$img];
@@ -246,7 +246,7 @@ if ($__sum) {
             <?php if ($__r['n'] === 3): ?><span class="tag">Best value</span><?php endif; ?>
             <b><?= (int)$__r['n'] ?> bottle<?= $__r['n'] > 1 ? 's' : '' ?></b><span class="days"><?= $__days * (int)$__r['n'] ?> days</span>
             <span class="rp" data-one="<?= esc($__r['one']) ?>" data-sub="<?= esc($__r['sub']) ?>"><?= esc($__sub ? $__r['sub'] : $__r['one']) ?></span>
-            <span class="save" data-one="<?= $__r['pct'] > 0 ? 'save '.(int)$__r['pct'].'%' : '' ?>" data-sub="<?= $__sub ? 'save '.(int)$subscriptionPercent.'%' : '' ?>"></span>
+            <span class="save" data-one="<?= $__r['pct'] > 0 ? 'save '.(int)$__r['pct'].'%' : '' ?>" data-sub="<?= $__sub && $subscriptionPercent > 0 ? 'save '.(int)$subscriptionPercent.'%' : '' ?>"></span>
             <?php if ($__r['dayOne'] !== ''): ?><span class="rday" data-one="<?= esc($__r['dayOne']) ?>" data-sub="<?= esc($__r['daySub']) ?>"><?= esc($__sub ? $__r['daySub'] : $__r['dayOne']) ?></span><?php endif; ?>
           </label>
           <?php endforeach; ?>
@@ -259,12 +259,13 @@ if ($__sum) {
         <div class="popt">
           <?php if ($__sub): ?>
           <?php /* Subscribe & save, chosen first as Seed, Bloom and IM8 do; the binding agreement is the unticked terms box at
-             checkout. The saving is the one Smartship percent (Admin > Pricing). */
+             checkout. The saving is the one Smartship percent (Admin > Pricing), shown only in a country where it applies
+             (pricing_channel_percent()); elsewhere the option is plain "Smartship" at the retail price. */
           $__subDay = price_per_day((float)$subUnit['local'], $__facts, (string)$unit['currency']);
           $__subShip = (function_exists('shipping_always_free') && shipping_always_free((string)($shopCountry['country_code'] ?? ''))) ? 'Free shipping' : free_shipping_line($shopCountry); ?>
           <label class="popt-row popt-best">
             <input type="radio" name="sub" value="1" checked>
-            <span class="popt-main"><b>Subscribe &amp; save <?= esc(number_format($subscriptionPercent, 0)) ?>%</b><span class="popt-note" style="display:block">Smartship, delivered every <?= $__every ?> days</span><ul class="popt-why"><li>Save <?= esc(number_format($subscriptionPercent, 0)) ?>% on every delivery</li><?php if ($__subShip !== ''): ?><li><?= esc($__subShip) ?></li><?php endif; ?><li>Swap bottles, skip, pause or cancel online</li><li>A reminder before each delivery</li><?php $__mbl0 = money_back_line(); if ($__mbl0 !== ''): ?><li><?= esc(ucfirst($__mbl0)) ?></li><?php endif; ?><?php if ($__subQty > 1): ?><li>This bottle holds <?= (int)$__days ?> servings, so Smartship sends <?= (int)$__subQty ?> bottles per delivery to last the <?= $__every ?> days.</li><?php endif; ?></ul><span class="popt-note popt-renew" style="display:block;margin-top:.35rem">Renews every <?= $__every ?> days until you cancel. Cancel online any time.</span></span>
+            <span class="popt-main"><?php if ($subscriptionPercent > 0): ?><b>Subscribe &amp; save <?= esc(number_format($subscriptionPercent, 0)) ?>%</b><span class="popt-note" style="display:block">Smartship, delivered every <?= $__every ?> days</span><ul class="popt-why"><li>Save <?= esc(number_format($subscriptionPercent, 0)) ?>% on every delivery</li><?php else: /* no Smartship saving in this country: only what Smartship does */ ?><b>Smartship</b><span class="popt-note" style="display:block">Delivered every <?= $__every ?> days</span><ul class="popt-why"><?php endif; ?><?php if ($__subShip !== ''): ?><li><?= esc($__subShip) ?></li><?php endif; ?><li>Swap bottles, skip, pause or cancel online</li><li>A reminder before each delivery</li><?php $__mbl0 = money_back_line(); if ($__mbl0 !== ''): ?><li><?= esc(ucfirst($__mbl0)) ?></li><?php endif; ?><?php if ($__subQty > 1): ?><li>This bottle holds <?= (int)$__days ?> servings, so Smartship sends <?= (int)$__subQty ?> bottles per delivery to last the <?= $__every ?> days.</li><?php endif; ?></ul><span class="popt-note popt-renew" style="display:block;margin-top:.35rem">Renews every <?= $__every ?> days until you cancel. Cancel online any time.</span></span>
             <span class="popt-price"><span class="was"><?= $subUnit['local'] < $unit['local'] ? esc($priceText) : '' ?></span><?= esc($subscriptionPriceText) ?><?php if ($__subDay !== ''): ?><small class="popt-day" style="display:block;font-size:.78rem;color:var(--muted);font-weight:500"><?= esc($__subDay) ?></small><?php endif; ?></span>
           </label>
           <label class="popt-row">

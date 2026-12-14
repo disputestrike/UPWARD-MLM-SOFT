@@ -481,11 +481,13 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   $__feel = (array)(function_exists('product_outcome') && $__sku !== '' ? (product_outcome($__sku)['feel'] ?? []) : []);
   if (!$isPack && isset($__feel[0], $__feel[1]) && $__feel[0] !== '' && $__feel[1] !== '') array_unshift($__qs, [(string)$__feel[0], (string)$__feel[1], true, money_back_line() !== '' ? ' Not right for you? The '.money_back_line().' covers you.' : '']);
   if (money_back_line() !== '') $__qs[] = ['What if it is not for me?', 'Email us within the '.money_back_line().' window and we refund the product. You do not need to send it back unless we ask.'];
-  /* the bottle's own questions (database/seed/product_pages.php faq, approved copy with its own daggers and study links)
-     come right after "When will I feel something?" and before the generic ones; a generic question with the same words is
-     dropped. They are not filtered like the guide's questions: tests/product_pages_test.php checks their words. */
-  $__own = pd_faq_items($__sku !== '' && function_exists('product_outcome') ? (product_outcome($__sku)['faq'] ?? []) : []);
-  if ($__own) { $__nFirst = !empty($__qs[0][2]) ? 1 : 0; $__qs = pd_faq_order(array_slice($__qs, 0, $__nFirst), $__own, array_slice($__qs, $__nFirst)); } ?>
+  /* a bottle with its own questions (database/seed/product_pages.php faq, approved copy with its own daggers and study
+     links) shows its approved list and nothing else (final pass item 4): "When will I feel something?", then its
+     questions in the approved order, where a question listed alone keeps the page's own answer above in that place;
+     a generic question it does not list is left off. Its own answers are not filtered like the guide's questions:
+     tests/product_pages_test.php checks their words. */
+  $__ownFaq = $__sku !== '' && function_exists('product_outcome') ? (product_outcome($__sku)['faq'] ?? []) : [];
+  if (pd_faq_items($__ownFaq)) { $__nFirst = !empty($__qs[0][2]) ? 1 : 0; $__qs = pd_faq_list(array_slice($__qs, 0, $__nFirst), $__ownFaq, array_slice($__qs, $__nFirst)); } ?>
 <section class="pd-howto" aria-labelledby="howto-h"><div class="wrap">
   <?php if ($program): /* the label's own schedule: the dose, the most days in a row, the wait before repeating */ ?>
   <div class="sec-head"><p class="sub">How to take it</p><h2 class="h2" id="howto-h">A short program: no more than <?= (int)$program['max_days'] ?> days at a time.</h2></div>

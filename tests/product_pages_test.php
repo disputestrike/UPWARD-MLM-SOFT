@@ -239,6 +239,13 @@ pp('questions: "When will I feel something?" first, then the bottle\'s own, then
     $order === ['When will I feel something?', 'Will OnFire help me lose weight?', 'How do I take OnFire?', 'Can I take it with my medication?', 'What if it is not for me?']
     && pd_faq_order($feel, $own, $generic)[2][1] === 'One before breakfast.' && count($own) === 3 && $own[0][4] === true, json_encode($order));
 pp('questions: words are matched however they are cased or punctuated', pd_faq_key('How do I take OnFire?') === pd_faq_key('how do i take onfire') && pd_faq_key('Can I take it with my medication?') !== pd_faq_key('How do I take OnFire?'));
+/* a bottle's own list is the whole list (final pass item 4: "How do I take CardioFlow?" was appended to its approved
+   questions): a question listed alone keeps the page's own answer in that place, any other generic question is left off */
+$ownList = pd_faq_list($feel, [['Will OnFire help me lose weight?', 'That is the job.†'], ['Can I take it with my medication?'], ['Why before breakfast?', 'The label\'s routine.'], ['What if it is not for me?'], ['A question the page never answers'], ['', 'no question'], ['When will I feel something?', 'Repeat.']],
+    [['How do I take OnFire?', 'Label.'], ['Can I take it with my medication?', 'Ask.'], ['Is it vegan?', 'Yes.'], ['What if it is not for me?', 'Refund.']]);
+pp('questions: a bottle\'s own list is the whole list, in its order; a question listed alone takes the page\'s own answer there, and no other generic question is appended',
+    array_column($ownList, 0) === ['When will I feel something?', 'Will OnFire help me lose weight?', 'Can I take it with my medication?', 'Why before breakfast?', 'What if it is not for me?']
+    && $ownList[2][1] === 'Ask.' && empty($ownList[2][4]) && $ownList[1][4] === true && $ownList[4][1] === 'Refund.' && pd_faq_list([], 'x', [['Q?', 'A.']]) === [], json_encode(array_column($ownList, 0)));
 $blank = product_outcome('UPW-NOT-A-BOTTLE');
 pp('a bottle with none of the new keys reads empty values for every one of them',
     $blank['eyebrow'] === '' && $blank['chips'] === [] && $blank['key'] === [] && $blank['who'] === [] && $blank['does'] === [] && $blank['timeline'] === [] && $blank['faq'] === [] && $blank['seo_desc'] === '' && $blank['pd_points'] === []);
@@ -265,8 +272,9 @@ pp('the line a bottle\'s copy puts under its chips prints right after them, thro
 pp('the timeline replaces the thirty-day steps when set, for a short program too, with the bottle sentence after stage 1 and the guarantee as its own line',
     str_contains($page, '$__steps = !$program || $__tl;') && str_contains($page, '<h2 class="h2" id="expect-h">What to expect over time</h2>') && str_contains($page, 'pd_timeline_html($__tl, $__exNote)')
     && str_contains($page, '<p class="pd-expect-guar"><b>Day 30: Love it, or your money back.</b>') && str_contains($page, 'Your first thirty days, step by step.'));
-pp('the questions: the feel question, then the bottle\'s own, then the generic ones, its own printed through pd_rich',
-    str_contains($page, '$__qs = pd_faq_order(array_slice($__qs, 0, $__nFirst), $__own, array_slice($__qs, $__nFirst));') && str_contains($page, "!empty(\$__qa[4]) ? pd_rich(\$__q) : esc(\$__q)"));
+pp('the questions: a bottle with its own list shows that list only (the feel question, then its approved order, nothing appended), its own printed through pd_rich',
+    str_contains($page, '$__qs = pd_faq_list(array_slice($__qs, 0, $__nFirst), $__ownFaq, array_slice($__qs, $__nFirst));') && str_contains($page, "!empty(\$__qa[4]) ? pd_rich(\$__q) : esc(\$__q)")
+    && !str_contains($page, 'pd_faq_order(array_slice($__qs, 0, $__nFirst), $__own, array_slice($__qs, $__nFirst))'));
 /* the compare rows and the What's inside lead keep a number with its unit on a phone, as the new blocks do: "Benfotiamine,
    250 / mg" and "alpha lipoic acid 300 / mg" split at 375 and 390 px (GlucoseMax's re-verify, 2026-12-09) */
 pp('the compare rows and the What\'s inside lead print through pd_rich, so "250 mg" never breaks after the 250',
@@ -301,6 +309,10 @@ pp('the label check skips a blood level ("1.36 mg/L") and a food\'s own average 
     $amountsIn('raised blood CoQ10 by a median 1.36 mg/L.') === [] && $amountsIn('More activity than a 50 g serving of natto, which averages 1,500 FU.') === []
     && $amountsIn('CardioFlow gives 1,500 FU, more than natto.') === ['1,500 FU'] && $amountsIn('A 50 g serving of natto, which averages 1,500 FU, and 90 mg of CoQ10.') === ['90 mg']
     && $amountsIn('Take 1.36 mg / L') === ['1.36 mg'] && $amountsIn('90 mg/day') === ['90 mg'] && $amountsIn('5 mg/dL and 2 mcg/mL') === []);
+require_once $root.'/m/inc/learn.php';
+preg_match_all("/'sku'=>'(UPW-[A-Z0-9-]+)'[^\n]*?'goal'=>'([a-z]+)'/", pp_read($root, 'm/inc/lib.php'), $lineupGoals, PREG_SET_ORDER);
+$goalOf = []; foreach ($lineupGoals as $g) $goalOf[$g[1]] = $g[2];
+$guideQ = []; foreach ($goalOf as $gs => $goal) foreach ((array)(learn_for_goal($goal)['faq'] ?? []) as $fq) $guideQ[$gs][] = (string)($fq['q'] ?? '');
 foreach ($converted as $sku) {
     $b = $pages[$sku]; $o = product_outcome($sku); $f = supplement_facts($sku); $name = (string)($f['name'] ?? $sku);
     /* every string the page prints from the new keys, and its first-screen lines */
@@ -417,7 +429,11 @@ foreach ($converted as $sku) {
     pp("{$name}: none of the words the copy rules rule out, and no em or en dash, in any field", !preg_match($banned, $all), (string)(preg_match('/.{0,30}(?:'.trim(substr($banned, 1, strrpos($banned, '/') - 1)).').{0,30}/iu', $all, $mm) ? $mm[0] : ''));
     pp("{$name}: no conditional line, owner question or note from the proposals", !preg_match($conditional, $all));
     $faqQ = array_map(static fn($x) => pd_faq_key(pd_pair($x)[0]), (array)($b['faq'] ?? []));
-    pp("{$name}: its own questions are whole pairs and never repeat \"When will I feel something?\"", count(pd_faq_items($b['faq'] ?? [])) === count((array)($b['faq'] ?? [])) && !in_array(pd_faq_key((string)($o['feel'][0] ?? 'When will I feel something?')), $faqQ, true));
+    /* an entry is a whole pair, or a question alone that the page answers itself (final pass item 4: its approved list
+       keeps the page's own answer there): how to take it, the label caution, the guarantee or its goal guide's question */
+    $pageQ = array_map('pd_faq_key', array_merge(['How do I take '.$name.'?', 'Can I take it with my medication?', 'What if it is not for me?'], $guideQ[$sku] ?? []));
+    $faqBad = array_values(array_filter((array)($b['faq'] ?? []), static fn($x) => !is_array($x) || count($x) > 2 || (pd_pair($x)[1] === '' && (count($x) !== 1 || !in_array(pd_faq_key(pd_pair($x)[0]), $pageQ, true)))));
+    pp("{$name}: its own questions are whole pairs or questions the page answers itself, and never repeat \"When will I feel something?\"", pd_faq_items($b['faq'] ?? []) && !$faqBad && !in_array(pd_faq_key((string)($o['feel'][0] ?? 'When will I feel something?')), $faqQ, true), json_encode($faqBad));
     /* a bottle that answers "Can I take it with my medication?" among its own questions (its approved list places it there)
        replaces the page's generic answer, so it still opens "Ask your doctor first" and ends with "The label says: " and the
        label's caution word for word. What comes between is the approved copy's own (PressBalance adds two sentences, so an
@@ -538,6 +554,35 @@ pp('highlight cards: CardioFlow, PressBalance and MaxDetox print their approved 
     json_encode([$cfWhy, $pbWhy, $mdWhy], JSON_UNESCAPED_UNICODE));
 pp('highlight cards: a bottle with no own line keeps the guide\'s, filtered as before', product_outcome('UPW-ONFIRE-60')['hl_why'] === [] && product_outcome('UPW-NOT-A-BOTTLE')['hl_why'] === []
     && in_array(ingredient_text_for((string)(ingredients_all()['garcinia']['why'] ?? ''), 'OnFire'), $hlWhy('UPW-ONFIRE-60'), true));
+
+/* each converted bottle's questions as its page lists them: its approved FAQ (allprod/build/md/<slug>.md "FAQ",
+   cellifeiq/APPROVED.md), in that order, with "When will I feel something?" first where the bottle has one (SPEC; OnFire's
+   doc lists it second, after "Will OnFire help me lose weight?"). The questions its doc keeps as the page has them ("keep",
+   "keep as now", "built in, unchanged") are the page's own rows; nothing else is appended (final pass item 4). The page's
+   generic rows are built here as m/product.php builds them. */
+$approvedFaq = [
+    'UPW-PRESSBALANCE-60' => ['When will I feel something?', 'Why L-theanine in a blood pressure formula?', 'Will it help me sleep?', 'I exercise. Will it help?', 'Will I taste garlic?', 'Can I take it with my medication?', 'Do my habits still matter?', 'Should I check my readings at home?', 'What if it is not for me?'],
+    'UPW-GLUCOSEMAX-60' => ['When will I feel something?', 'Will it help me lose weight?', 'Can I take it with my medication?', 'Why dihydroberberine and not plain berberine?', 'Why take it with a meal, and which one?', 'Will it upset my stomach?', 'Is fruit a problem?', 'What if it is not for me?'],
+    'UPW-CARDIOFLOW-60' => ['When will I feel something?', 'Will it help my hands warm up?', 'Who is CardioFlow for?', 'CardioFlow or PressBalance?', 'Can I take CardioFlow with aspirin?', 'Can I take it with my medication?', 'I have surgery coming up. Should I stop?', 'Why is nattokinase counted in FU, not milligrams?', 'Why two kinds of garlic?', 'Why take it with a meal?', 'What if it is not for me?'],
+    /* APPROVED.md gives its new and rewritten questions only; the page's others stay */
+    'UPW-CELLIFEIQ-60' => ['When will I feel something?', 'Will CellifeIQ help my skin?', 'What is the NAD+ StemGen Blend?', 'What makes Opitac® different?', 'Why glutathione and NMN together?', 'How do I take CellifeIQ?', 'Can I take it with my medication?', 'Why a synergistic formula instead of one big antioxidant?', 'What if it is not for me?'],
+    'UPW-UROBALANCE-60' => ['Is it for men or women?', 'How fast will I feel it?', 'Will it make me go more often?', 'Do I still need to drink water?', 'How is it different from a cranberry pill?', 'What does high-PAC mean?', 'What is cat\'s whiskers?', 'Can I take it if I have been told to limit fluids?', 'Will it help me lose weight?', 'Can I take it every day?', 'Can I take it with my medication?', 'What if it is not for me?'],
+    'UPW-PRIMEMAX-60' => ['When will I feel something?', 'Is PrimeMax a testosterone booster?', 'Will it help me in the gym?', 'Will it help my drive and desire?', 'Will it help me sleep?', 'Does PrimeMax contain hormones or caffeine?', 'If I stop taking it, will my body still make its own testosterone?', 'Is PrimeMax for women?', 'Can I take it with my medication?', 'How do I take PrimeMax?', 'What if it is not for me?'],
+    'UPW-MAXDETOX-60' => ['When will it work?', 'Will it help with bloating?', 'Will it help me lose weight?', 'Will it cause cramps?', 'Is it for occasional constipation?', 'Why only 7 days, and why the break?', 'What do I do between programs?', 'Can I take it with my medication?', 'Does it contain nuts?', 'How do I take MaxDetox?', 'Is it vegan?', 'What if it is not for me?'],
+    'UPW-THRIVE-60' => ['When will I feel something?', 'Who is Thrive for?', 'Will Thrive give me more energy?', 'Does Thrive support my immune system?', 'I eat well. Do I still need it?', 'Does Thrive replace fruits and vegetables?', 'Will it help my hair, skin and nails?', 'Will it help my memory and focus?', 'What is LactoSpore®, and why a spore?', 'Can I take Thrive with the other Upward bottles?', 'Why is the B-vitamin percentage so high?', 'How do I take Thrive?', 'Can I take it with my medication?', 'Why tablets, not capsules?', 'What if it is not for me?'],
+    'UPW-ONFIRE-60' => ['When will I feel something?', 'Will OnFire help me lose weight?', 'Will it help with cravings and snacking?', 'Does it have caffeine? Will it keep me up?', 'Do I still need to diet and exercise?', 'Can I take it with my medication?', 'Why before breakfast and dinner?', 'How long should I take it?', 'What does "standardized to 50% HCA" mean?', 'What is the capsule made of?'],
+];
+$faqOff = [];
+foreach ($approvedFaq as $sku => $want) {
+    $f = supplement_facts($sku); $name = (string)($f['name'] ?? $sku); $o = product_outcome($sku);
+    $gen = [['How do I take '.$name.'?', (string)$f['use']], ['Can I take it with my medication?', 'Ask your doctor first. The label says: '.(string)$f['caution']]];
+    foreach ((array)(learn_for_goal($goalOf[$sku] ?? '')['faq'] ?? []) as $fq) if (!empty($fq['q']) && !empty($fq['a']) && faq_shopper_ok((string)$fq['q'], (string)$fq['a']) && !names_other_bottle($fq['q'].' '.$fq['a'], $name)) $gen[] = [(string)$fq['q'], (string)$fq['a']];
+    $gen[] = ['What if it is not for me?', 'Refund.'];
+    $first = isset($o['feel'][0], $o['feel'][1]) && $o['feel'][0] !== '' ? [[(string)$o['feel'][0], (string)$o['feel'][1], true, '']] : [];
+    $got = array_column(pd_faq_list($first, $o['faq'], $gen), 0);
+    if ($got !== $want) $faqOff[] = $name.': '.json_encode($got, JSON_UNESCAPED_UNICODE);
+}
+pp('every converted bottle lists exactly its approved questions, in the approved order, with nothing appended', count($approvedFaq) === 9 && !$faqOff, implode(' | ', $faqOff));
 
 echo $fails === 0 ? "\nPRODUCT PAGES PASS\n" : "\n{$fails} PRODUCT PAGES FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

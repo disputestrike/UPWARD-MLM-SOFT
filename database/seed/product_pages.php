@@ -55,9 +55,11 @@ declare(strict_types=1);
  *            read them). The page adds the bottle-count and Smartship sentence after stage 1's text and, under the
  *            list, its own line "Day 30: Love it, or your money back.". A short-program bottle (product_program())
  *            shows its timeline too.
- *   faq      the bottle's own questions [[question, answer], ...], printed right after "When will I feel something?"
- *            ('feel') and before the generic ones; a generic question with the same words is dropped. Approved copy:
- *            not filtered like the guide's questions, so tests/product_pages_test.php checks their words.
+ *   faq      the bottle's approved questions [[question, answer], ...], printed right after "When will I feel
+ *            something?" ('feel') in this order, and nothing after them: no generic question is appended. A question
+ *            listed alone (['What if it is not for me?']) is one the approved list keeps as the page answers it (how to
+ *            take it, the label caution, the guarantee, its goal guide's question): the page's own row goes there.
+ *            Approved copy: not filtered like the guide's questions, so tests/product_pages_test.php checks their words.
  *   seo_desc the page's meta description, used exactly as written
  *   hl_why   the bottle's own "why" line for a highlight card under What's inside, by ingredient key ['aged-garlic' =>
  *            '... .†'], where its approved page words the card its own way. The guide entry stays shared (other bottles
@@ -206,6 +208,11 @@ return [
             ['What is the NAD+ StemGen Blend?', 'The 455 mg renewal half of CellifeIQ, with six ingredients. Yeast beta glucan and aloe polymannose, for immune support. Astragalus root, studied for healthy telomeres (PMID 39275278). NMN, which your cells turn into NAD+ for energy and daily upkeep. AFA blue-green algae, studied for stem cell release: in a double-blind trial an AFA extract raised circulating stem cells 18% within an hour (PMID 17765649). And L-glutamine, fuel for your gut lining and immune cells. It contains no stem cells. It supports your own.†'],
             ['What makes Opitac® different?', 'It is the only glutathione with FDA GRAS-notified status. Its maker, then called Kohjin, filed GRAS Notice GRN 293, and on December 22, 2009 FDA answered that it had no questions. No other glutathione has a GRAS notice answered by FDA. Opitac® is fermented in Japan from non-GMO torula yeast by KOHJIN Life Sciences, part of Mitsubishi Corporation Life Sciences.'],
             ['Why glutathione and NMN together?', 'They work as a team. Glutathione is your cells\' main antioxidant, and each time it neutralizes a free radical it has to be recharged. The recharge runs on NADPH, which your cells make from NAD+, and NMN builds NAD+. So NMN keeps glutathione working, both the glutathione you take and the glutathione you make.†'],
+            /* listed alone: kept as the page answers it (pd_faq_list(); the approved list's "keep") */
+            ['How do I take CellifeIQ?'],
+            ['Can I take it with my medication?'],
+            ['Why a synergistic formula instead of one big antioxidant?'],
+            ['What if it is not for me?'],
         ],
         'compare' => [
             ['FDA GRAS-notified glutathione', 'Opitac® (GRN 293), the only one', 'Rarely'],
@@ -353,6 +360,8 @@ return [
             ['Will it help with cravings and snacking?', 'That is one of its four jobs. Gymnema is the "sugar destroyer" leaf: adults using gymnema mints for 14 days had 28% fewer sugar cravings (PMID 39855349). Overweight women taking chromium for 8 weeks ate less and had fewer fat cravings than on placebo (PMID 18715218). Psyllium before meals meant more fullness between meals (PMID 27166077). The label\'s routine puts a capsule before breakfast and before dinner, ahead of your two biggest meals.†'],
             ['Does it have caffeine? Will it keep me up?', 'There is no caffeine in the formula. Its energy comes from vitamin B6 and vitamin C, which contribute to the reduction of tiredness and fatigue, plus CoQ10 and spirulina. That is why the second capsule can go with dinner.†'],
             ['Do I still need to diet and exercise?', 'Yes. The label says OnFire is for use with a sensible diet and exercise program, and some of the studies behind it ran alongside one. Start simple: protein and fiber at breakfast, a few thousand more steps a day, strength work twice a week and seven hours of sleep. OnFire helps you keep the plan.†'],
+            /* listed alone: kept as the page answers it (pd_faq_list(); the approved list's "keep") */
+            ['Can I take it with my medication?'],
             ['Why before breakfast and dinner?', 'That is the label\'s routine: one capsule with 8 ounces of water before breakfast and again before dinner. It puts the appetite ingredients to work ahead of your two biggest meals. In studies, psyllium taken before meals and L-phenylalanine taken 20 minutes before a meal both led to more fullness (PMID 27166077, 8201963).†'],
             /* the approved answer ended "..., and the 3-bottle supply is the lowest price per day": not so. Mix & save takes
                15% off four or more bottles (m/inc/offers.php routine_tiers(), editable in Admin), so four cost less a day
@@ -536,6 +545,8 @@ return [
             ['Why is nattokinase counted in FU, not milligrams?', 'Enzymes are judged by what they do. FU, fibrinolytic units, count nattokinase\'s activity. Milligrams only give its weight. CardioFlow prints 2,000 FU, the daily amount the Japan Nattokinase Association recommends.'],
             ['Why two kinds of garlic?', 'Garlic has two chemistries. The powder makes allicin, the compound fresh garlic is known for, after you swallow it. The aged extract brings S-allyl cysteine (SAC), the stable compound behind the aged garlic research. Each has its own human studies, so CardioFlow carries both.'],
             ['Why take it with a meal?', 'CoQ10 dissolves in fat, so a meal helps your body take it up. The label says two capsules daily, preferably with a meal.'],
+            /* listed alone: kept as the page answers it (pd_faq_list(); the approved list's "keep") */
+            ['What if it is not for me?'],
         ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal, which suits the CoQ10. If you take a blood thinner, aspirin or an antiplatelet medicine, ask your doctor before you start.'],
                      'month' => ['Heart and circulation support, every day', 'Nattokinase, garlic two ways, bergamot and CoQ10 in the same two capsules each day. Four daily jobs, one daily habit.']],
@@ -710,6 +721,8 @@ return [
             ['Can I take it with my medication?', 'Ask your doctor first, and never change a prescription on your own. Tell your doctor if you take a blood thinner or aspirin, or have surgery coming up. Garlic supplements can raise bleeding risk, and CoQ10 can interact with warfarin. The label says: Do not exceed the recommended dose. Consult a qualified healthcare professional before use if you are pregnant or nursing, under 18 years of age, have a medical condition, or are taking prescription or over-the-counter medication, particularly medication affecting blood pressure. Discontinue use and seek medical advice if an adverse reaction occurs.'],
             ['Do my habits still matter?', 'Yes. Salt is the big one, and most of it hides in bread, sauces and restaurant food. A brisk walk most days helps. PressBalance works alongside those habits, every day.†'],
             ['Should I check my readings at home?', 'Yes. Same time each day, seated, after five quiet minutes. Write each one down. A week of home readings shows your trend, and it gives your doctor more to go on.'],
+            /* listed alone: kept as the page answers it (pd_faq_list(); the approved list's "keep") */
+            ['What if it is not for me?'],
         ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal. If you take medication for blood pressure, ask your doctor before you start.'],
                      'month' => ['Blood pressure support, every day', 'Garlic, hibiscus, olive leaf and beetroot for your vessels, L-theanine for calm and CoQ10 for energy, in the same two capsules each day.']],
@@ -878,6 +891,9 @@ return [
             ['Why dihydroberberine and not plain berberine?', 'Plain berberine is hard to absorb, so it is usually taken at 500 mg, two or three times a day. Dihydroberberine is the form your gut bacteria make before berberine is absorbed. Across four doses in about a day, 100 mg of dihydroberberine gave 6.7 times the blood berberine of 500 mg of plain berberine. That is one fifth of the dose.†'],
             ['Why take it with a meal, and which one?', 'White mulberry leaf works on the starch and sugar in your meal, so the meal is when it does its job. Timing matters. In a glucose-monitor study, a mulberry leaf extract mixed into the meal gave a 34% smaller sugar rise. Drunk 5 minutes before the meal, it gave 26%. Take it with your largest starchy meal of the day.† (PMID 35807854)'],
             ['Will it upset my stomach?', 'Take it with a meal, as the label suggests. In a double-blind trial, stomach symptoms on a mulberry leaf extract were no more common than on placebo. In the table-sugar trial, the extract was well tolerated with no adverse events. If anything feels wrong, stop and ask your doctor, as the label says. (PMID 28225835, 33858439)'],
+            /* listed alone: kept as the page answers it (pd_faq_list(); the approved list's "keep") */
+            ['Is fruit a problem?'],
+            ['What if it is not for me?'],
         ],
         'expect' => ['week' => ['Take it with a meal.', 'Two capsules a day, preferably with a meal. If you take medication for blood sugar, ask your doctor before you start.'],
                      'month' => ['Blood sugar support, every day', 'Dihydroberberine, gymnema, white mulberry, alpha lipoic acid and benfotiamine, in the same two capsules each day.']],
@@ -1071,6 +1087,10 @@ return [
             ['Does PrimeMax contain hormones or caffeine?', 'No. It contains no hormones and no caffeine. It is seven plant extracts and two minerals, each printed with its own amount.'],
             ['If I stop taking it, will my body still make its own testosterone?', 'PrimeMax contains no hormones, so it never replaces the testosterone your body makes. It supports your own production with plant extracts and minerals.†'],
             ['Is PrimeMax for women?', 'PrimeMax is formulated for men. The label asks anyone pregnant or nursing to consult a qualified healthcare professional before use.'],
+            /* listed alone: kept as the page answers it (pd_faq_list(); the approved list's "keep") */
+            ['Can I take it with my medication?'],
+            ['How do I take PrimeMax?'],
+            ['What if it is not for me?'],
         ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal. Pick the meal you never skip.'],
                      'month' => ['Vitality support, every day', 'Tongkat ali, ashwagandha, maca, red ginseng and zinc, in the same two capsules each day. One bottle covers 30 days.']],
@@ -1237,6 +1257,9 @@ return [
             ['Can I take it if I have been told to limit fluids?', 'Ask your doctor first. Several of the botanicals increase the amount of urine, so check before you start.'],
             ['Will it help me lose weight?', 'UroBalance is built for your urinary tract, healthy flow and kidney support. If weight is your goal, ask us which bottle fits.'],
             ['Can I take it every day?', 'Yes. Two capsules a day with a meal, every day. The studies behind it ran from a single day to 12 weeks.†'],
+            /* listed alone: kept as the page answers it (pd_faq_list(); the approved list's "keep") */
+            ['Can I take it with my medication?'],
+            ['What if it is not for me?'],
         ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two capsules a day, preferably with a meal, and water through the day.'],
                      'month' => ['Urinary comfort support, every day', 'Cranberry, cat\'s whiskers, pumpkin seed and eight more botanicals, in the same two capsules each day.']],
@@ -1397,6 +1420,10 @@ return [
             ['What do I do between programs?', 'Fiber and water. Eat beans, oats, vegetables and fruit every day, drink water, and walk. In 4-week studies of healthy adults, eating prunes or flaxseed every day meant more bowel movements (PMID 29398337, 7825540).†'],
             ['Can I take it with my medication?', 'Ask your doctor first. The label says: Do not exceed recommended dose. This product contains cascara sagrada, rhubarb, buckthorn bark, and senna leaves. This product should be consumed with at least a full glass of liquid. Consuming this product without enough liquid may cause choking. Do not consume this product if you have difficulty in swallowing. This product is not intended for pregnant or nursing mothers or children under the age of 18. Do not use this product if you have abdominal pain, diarrhea or loose stools. Rectal bleeding, abdominal cramping, and/or failure to have a bowel movement after the use of a laxative formula may be an indication of a more serious condition. Should this occur, or if you have a known medical condition and are taking medication, consult your physician prior to taking this or any dietary supplement. This product is manufactured and packaged in a facility which may also process milk, soy, wheat, egg, peanuts, tree nuts, fish and crustacean shellfish.'],
             ['Does it contain nuts?', 'Yes. It contains black walnut hull, a tree nut, as the label states.'],
+            /* listed alone: kept as the page answers it (pd_faq_list(); the approved list's "keep") */
+            ['How do I take MaxDetox?'],
+            ['Is it vegan?'],
+            ['What if it is not for me?'],
         ],
         'story' => [
             'eyebrow' => 'The MaxDetox difference',
@@ -1587,6 +1614,11 @@ return [
             ['What is LactoSpore®, and why a spore?', 'LactoSpore® is Sabinsa\'s probiotic, Bacillus coagulans MTCC 5856. It lives as a hardy spore. In lab tests it held up to heat and stomach acid better than common Lactobacillus strains, which suits a pressed tablet. Its strain has FDA GRAS-notified status, GRN 601.'],
             ['Can I take Thrive with the other Upward bottles?', 'Yes. Thrive shares some nutrients with other Upward bottles, including zinc, vitamin D3, vitamin B6, vitamin C and chromium. Thrive with any one other bottle stays within the adult upper limit for every nutrient that has one.'],
             ['Why is the B-vitamin percentage so high?', 'B vitamins dissolve in water, and the body uses them every day to turn food into energy. Thrive gives generous amounts. Vitamin B6, at 33 mg, sits well under the US adult upper limit of 100 mg a day.'],
+            /* listed alone: kept as the page answers it (pd_faq_list(); the approved list's "keep") */
+            ['How do I take Thrive?'],
+            ['Can I take it with my medication?'],
+            ['Why tablets, not capsules?'],
+            ['What if it is not for me?'],
         ],
         'expect' => ['week' => ['Make it part of a meal.', 'Two tablets a day with a meal and a full glass of water, never on an empty stomach. Pick the meal you never skip.'],
                      'month' => ['Daily nutrition, covered', '22 essential nutrients, 42 fruits and vegetables and LactoSpore®, in the same two tablets each day. One bottle is 30 days.']],

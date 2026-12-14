@@ -11,7 +11,7 @@ declare(strict_types=1);
  *   who       Who it is for: personas and a "Best for you if" list
  *   does      What <Name> does for you: three to five outcome sections, each with its big numbers and more proof
  *   timeline  What to expect over time: the five stages (m/product.php adds the guarantee line under them)
- *   faq       the bottle's own questions, after "When will I feel something?" and before the generic ones
+ *   faq       the bottle's own questions, after "When will I feel something?": its approved list, nothing appended
  */
 
 require_once __DIR__.'/facts.php';
@@ -228,4 +228,23 @@ function pd_faq_order(array $first, array $own, array $generic): array {
         $seen[$k] = true; $out[] = $qa;
     }
     return $out;
+}
+
+/* The questions of a bottle with its own list ($faq, the seed's 'faq'): its approved FAQ is the whole list (final pass
+   item 4), so nothing is appended. "When will I feel something?" ($first) opens it, then the seed's entries in their
+   approved order. An entry that is a question alone (['What if it is not for me?']) is one the approved list keeps as
+   the page answers it: the page's own row with those words ($generic: how to take it, the label caution, the guide's
+   questions, the guarantee) takes that place, and prints nothing when the page has none. A generic question the list
+   does not name is left off. */
+function pd_faq_list(array $first, $faq, array $generic): array {
+    $byKey = [];
+    foreach ($generic as $qa) { $k = pd_faq_key((string)($qa[0] ?? '')); if ($k !== '' && !isset($byKey[$k])) $byKey[$k] = $qa; }
+    $own = [];
+    foreach (is_array($faq) ? $faq : [] as $x) {
+        [$q, $a] = pd_pair($x);
+        if ($q === '') continue;
+        if ($a !== '') { $own[] = [$q, $a, false, '', true]; continue; }
+        if (isset($byKey[pd_faq_key($q)])) $own[] = $byKey[pd_faq_key($q)];
+    }
+    return pd_faq_order($first, $own, []);
 }

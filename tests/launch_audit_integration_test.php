@@ -42,6 +42,29 @@ la_check('behind Cloudflare (the connecting hop is a Cloudflare edge address) th
 $_SERVER['HTTP_X_FORWARDED_FOR'] = 'not-an-ip';
 putenv('TRUST_PROXY_HEADERS=1');
 la_check('a forwarded value that is not an address falls back to the socket', client_ip() === '10.0.0.9');
+/* Railway (2026-12-14): a shopper in Lagos saw dollars on the live site because the address read was an internal hop,
+   never the visitor. Railway names the visitor in X-Real-IP; internal hops after the visitor in X-Forwarded-For are
+   stepped over; a private X-Real-IP is ignored; behind Cloudflare, Cloudflare's header still wins. */
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '203.0.113.7, 10.1.2.3';
+la_check('behind Railway an internal hop appended after the visitor is stepped over', client_ip() === '203.0.113.7');
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '1.2.3.4, 100.64.0.5';
+la_check('a carrier-grade NAT hop (100.64.0.0/10, platform-internal) is stepped over too', client_ip() === '1.2.3.4');
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '100.64.0.5';
+$_SERVER['HTTP_X_REAL_IP'] = '198.51.100.20';
+la_check('behind Railway its X-Real-IP header names the visitor', client_ip() === '198.51.100.20');
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '1.2.3.4, 203.0.113.7';
+la_check('X-Real-IP is preferred over the forwarded list', client_ip() === '198.51.100.20');
+$_SERVER['HTTP_X_REAL_IP'] = '10.9.8.7';
+la_check('a private X-Real-IP is ignored', client_ip() === '203.0.113.7');
+$_SERVER['HTTP_X_REAL_IP'] = '198.51.100.20';
+putenv('TRUST_PROXY_HEADERS');
+la_check('with no proxy setting X-Real-IP is ignored', client_ip() === '10.0.0.9');
+putenv('TRUST_PROXY_HEADERS=cloudflare');
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '1.2.3.4, 104.16.5.5';
+la_check('behind Cloudflare its CF-Connecting-IP wins over X-Real-IP (which names a Cloudflare edge there)', client_ip() === '198.51.100.3');
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '203.0.113.7';
+la_check('in Cloudflare mode a request that did not come through Cloudflare uses X-Real-IP', client_ip() === '198.51.100.20');
+unset($_SERVER['HTTP_X_REAL_IP']);
 putenv('TRUST_PROXY_HEADERS');
 unset($_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_CF_CONNECTING_IP']);
 

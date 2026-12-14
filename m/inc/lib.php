@@ -189,18 +189,46 @@ function cloudflare_edge_ip(string $ip): bool {
   foreach ($ranges as $cidr) if (ip_in_cidr($ip, $cidr)) return true;
   return false;
 }
+/* A public internet address: not private, loopback, link-local or reserved, and not the carrier-grade NAT block
+   (100.64.0.0/10) hosting platforms use for their own internal hops. */
+function client_ip_public($ip): bool {
+  $ip = trim((string)$ip);
+  if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return false;
+  return !ip_in_cidr($ip, '100.64.0.0/10');
+}
+/* The visitor's address. Behind Railway the edge names the visitor in X-Real-IP (docs.railway.com, Specs & Limits:
+   "X-Real-IP for identifying client's remote IP"), while the last X-Forwarded-For entry and the socket can be an
+   internal hop. Reading only those made every visitor one address on the live site: a shopper in Nigeria saw dollars
+   because the country lookup never found Nigeria, and every visitor shared one sign-in rate limit (2026-12-14). */
 function client_ip(){
   $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
   $trust = strtolower(trim((string)(getenv('TRUST_PROXY_HEADERS') ?: '')));
   if ($trust !== '' && $trust !== '0') {
-    /* the hop that connected to us: the last address the platform's proxy appended, or the socket itself */
+    /* the hop that connected to us: the last address the platform's proxy appended, or the socket itself; internal
+       hops appended after it (private or platform addresses) are stepped over */
     $hop = $ip;
     $xff = (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
-    if ($xff !== '') { $parts = array_map('trim', explode(',', $xff)); $hop = (string)end($parts); }
+    if ($xff !== '') {
+      $parts = array_values(array_filter(array_map('trim', explode(',', $xff)), 'strlen'));
+      if ($parts) {
+        $hop = (string)end($parts);
+        for ($i = count($parts) - 1; $i >= 0; $i--) {
+          if (client_ip_public($parts[$i])) { $hop = $parts[$i]; break; }
+          if (!filter_var($parts[$i], FILTER_VALIDATE_IP)) break;   /* a value that is not an address ends the walk */
+        }
+      }
+    }
     $forwarded = $hop;
+    $viaCloudflare = false;
     if ($trust === 'cloudflare') {
       $cf = trim((string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
-      if ($cf !== '' && filter_var($hop, FILTER_VALIDATE_IP) && cloudflare_edge_ip($hop)) $forwarded = $cf;
+      if ($cf !== '' && filter_var($hop, FILTER_VALIDATE_IP) && cloudflare_edge_ip($hop)) { $forwarded = $cf; $viaCloudflare = true; }
+    }
+    /* Railway's own header for the visitor, when the request did not come through Cloudflare (behind Cloudflare it
+       names a Cloudflare edge) */
+    if (!$viaCloudflare) {
+      $real = trim((string)($_SERVER['HTTP_X_REAL_IP'] ?? ''));
+      if (client_ip_public($real)) $forwarded = $real;
     }
     if (filter_var($forwarded, FILTER_VALIDATE_IP)) $ip = $forwarded;
   }

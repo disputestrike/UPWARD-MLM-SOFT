@@ -93,6 +93,7 @@ $cleanup = static function () use ($db): void {
     $db->query("DELETE FROM m_comp_week_members WHERE period_ref='PG-PERIOD'");
     $db->query("DELETE FROM m_compensation_periods WHERE period_ref='PG-PERIOD'");
     $db->query("DELETE FROM m_legacy_balances WHERE participant_id LIKE 'PG-%'");
+    $db->query("DELETE FROM m_legacy_financial_entries WHERE participant_id LIKE 'PG-%'");
     $db->query("DELETE FROM m_bp_agreements WHERE member_id LIKE 'PG-%'");
     $db->query("DELETE FROM m_account_claim_tokens WHERE person_ref LIKE 'PGREF-%'");
     $db->query("DELETE FROM m_account_credentials WHERE person_ref LIKE 'PGREF-%'");
@@ -284,6 +285,25 @@ $balance('PG-US1', 'payout', 0.0); $balance('PG-US1', 'registration', 150.25);
 pg('#81 a partner whose old wallets are all at zero has nothing held', backoffice_legacy_held($db, 'PG-NG1') === []);
 pg('#81 a partner with money left in an old wallet has it listed as held', backoffice_legacy_held($db, 'PG-US1') === ['Registration wallet' => 150.25], json_encode(backoffice_legacy_held($db, 'PG-US1')));
 
+/* Lapsed bonuses: the original software wrote a Fast Start it did not pay (the earner had never bought a pack) and the
+   $0.00 unilevel lines of an unmet rank to credit_debit_leps, and never paid or showed them. The statement lists only
+   what was paid; the lapsed rows stay in the preserved record. */
+$entry = static function (string $id, string $source, string $type, float $credit, string $date) use ($db): void {
+    $ref = 'PGLEF-'.strtoupper(bin2hex(random_bytes(6)));
+    $db->query("INSERT INTO m_legacy_financial_entries (event_ref,source_table,source_row_id,participant_id,transaction_no,entry_type,credit_amount,debit_amount,legacy_status,occurred_at,source_record_sha256)
+        VALUES ('{$ref}','{$source}','{$source}:{$ref}','{$id}','','{$type}',{$credit},0,'1','{$date}','".hash('sha256', $ref)."')");
+};
+$entry('PG-US1', 'credit_debit', 'Fast Start Income', 12.34, '2024-03-04 10:00:00');
+$entry('PG-US1', 'credit_debit_leps', 'Fast Start Income', 56.78, '2024-03-05 10:00:00');
+$entry('PG-US1', 'credit_debit_leps', 'Unilevel Bonus', 0.0, '2024-03-06 10:00:00');
+$legacyUs = backoffice_legacy_record($db, 'PG-US1');
+pg('lapsed: the statement record lists the paid Fast Start and leaves out the two lapsed rows', $legacyUs['total'] === 1 && count($legacyUs['entries']) === 1
+    && $legacyUs['entries'][0]['entry_type'] === 'Fast Start Income' && abs((float)$legacyUs['entries'][0]['credit_amount'] - 12.34) < 0.001, json_encode($legacyUs['entries']));
+pg('lapsed: the lapsed rows are still in the preserved record', (int)pg_scalar($db, "SELECT COUNT(*) FROM m_legacy_financial_entries WHERE participant_id='PG-US1' AND source_table='credit_debit_leps'") === 2);
+$entry('PG-NG1', 'credit_debit_leps', 'Fast Start Income', 9.87, '2024-03-07 10:00:00');
+$legacyNg = backoffice_legacy_record($db, 'PG-NG1');
+pg('lapsed: a partner whose only old entries lapsed has no entries listed', $legacyNg['total'] === 0 && $legacyNg['entries'] === [], json_encode($legacyNg));
+
 /* =====================================================================================================
  * F. The delivery notice: #101
  * ===================================================================================================== */
@@ -391,10 +411,12 @@ pg('#82 the enroll page sends them back to the dashboard', $enroll['status'] ===
 $statement = pg_http($off, 'GET', '/m/business-statements.php', $jarUs, 'US');
 $statementText = pg_text($statement['body']);
 pg('#81 with money left in an old wallet the statement shows it as held for review and does not say everything has been paid', $statement['status'] === 200 && strpos($statementText, 'A balance from the original software is held for review.') !== false && strpos($statementText, 'Registration wallet 150.25') !== false && strpos($statementText, 'has been paid') === false, pg_log($off));
+pg('lapsed: the statement page shows the paid Fast Start and not the lapsed one or the $0.00 unilevel line', strpos($statementText, '12.34') !== false && strpos($statementText, '56.78') === false && strpos($statementText, 'Unilevel Bonus') === false, $statementText);
 $jarNg = [];
 pg_post($off, '/m/business-login.php', $jarNg, 'NG', ['login' => 'PG-NG1', 'password' => 'pg-partner-password-1'], '198.51.100.30');
 $statementNg = pg_text(pg_http($off, 'GET', '/m/business-statements.php', $jarNg, 'NG')['body']);
 pg('#81 with every old wallet at zero the statement says earlier earnings have been paid', strpos($statementNg, 'Everything you earned under the original plan has been paid.') !== false && strpos($statementNg, 'held for review') === false, pg_log($off));
+pg('lapsed: a partner whose only old entry lapsed does not see it on the statement page', strpos($statementNg, '9.87') === false, $statementNg);
 $dashNg = pg_http($off, 'GET', '/m/distributor.php', $jarNg, 'NG');
 pg('#82 a partner in a program country keeps the enroll link', strpos($dashNg['body'], '/m/business-enroll.php') !== false && strpos($dashNg['body'], 'is not open in') === false, pg_log($off));
 

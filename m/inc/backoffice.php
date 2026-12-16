@@ -408,16 +408,27 @@ function backoffice_stream_label(string $type): string
     return ucwords(str_replace('_', ' ', $type));
 }
 
+/* Old table whose rows the partner never sees in "Your history from the original software". credit_debit_leps is where
+   the original software wrote a bonus it did NOT pay: a Fast Start or mentorship whose earner had never bought a pack
+   (dashboard/lifejacket_buy_code.php:75, 85, 113-116; the same in lifejacket_buy_online.php, shopping-payment.php and
+   royalty_club.php), and the $0.00 unilevel and match lines of a rank that was not met (binary-commission-cron-file.php:50,
+   99). Nothing in the original software ever read that table back or paid it, and its own member pages never showed it,
+   so listing those rows as credits told partners they had been paid money they never received. The rows stay in
+   m_legacy_financial_entries untouched. The admin "view as" page (m/admin/view-as.php) uses this same function, so it
+   shows the partner exactly what the partner sees; the lapsed rows remain in the table for the office. */
+const BACKOFFICE_LEGACY_HIDDEN_SOURCE = 'credit_debit_leps';
+
 /* The preserved record from the original software: wallet value and entries, newest first. */
 function backoffice_legacy_record(mysqli $db, string $me, int $page = 1, int $perPage = 25): array
 {
+    $hidden = BACKOFFICE_LEGACY_HIDDEN_SOURCE;
     $balance = bo_row($db, "SELECT amount,legacy_status FROM m_legacy_balances WHERE participant_id=? AND balance_type='payout' ORDER BY id DESC LIMIT 1", 's', [$me]);
-    $total = (int)(bo_value($db, 'SELECT COUNT(*) FROM m_legacy_financial_entries WHERE participant_id=?', 's', [$me]) ?? 0);
+    $total = (int)(bo_value($db, 'SELECT COUNT(*) FROM m_legacy_financial_entries WHERE participant_id=? AND source_table<>?', 'ss', [$me, $hidden]) ?? 0);
     $pages = max(1, (int)ceil($total / max(1, $perPage)));
     $page = max(1, min($page, $pages));
     $offset = ($page - 1) * $perPage;
     $entries = bo_rows($db, "SELECT entry_type,transaction_no,credit_amount,debit_amount,legacy_status,occurred_at FROM m_legacy_financial_entries
-        WHERE participant_id=? ORDER BY occurred_at DESC,id DESC LIMIT {$perPage} OFFSET {$offset}", 's', [$me]);
+        WHERE participant_id=? AND source_table<>? ORDER BY occurred_at DESC,id DESC LIMIT {$perPage} OFFSET {$offset}", 'ss', [$me, $hidden]);
     return ['balance' => $balance, 'entries' => $entries, 'total' => $total, 'page' => $page, 'pages' => $pages, 'held' => backoffice_legacy_held($db, $me)];
 }
 

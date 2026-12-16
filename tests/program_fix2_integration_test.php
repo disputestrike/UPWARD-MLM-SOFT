@@ -326,6 +326,13 @@ pg('unclosed: a partner whose wallets are all zero and whose only unpaid row is 
 $entry('PG-US1', 'credit_debit', 'Fast Start Income', 20.01, '2025-12-20 09:00:00', '1');
 pg('unclosed: an unclosed bonus is listed after the wallets already held', backoffice_legacy_held($db, 'PG-US1') === ['Registration wallet' => 150.25, 'Bonuses not yet paid out' => 20.01], json_encode(backoffice_legacy_held($db, 'PG-US1')));
 
+/* Weekly payout totals: closing_credit_debit holds one row per partner per weekly close, the total of that week's bonuses
+   already listed one by one. It is labelled "Weekly payout total" in its own column, never shown as a credit, and does
+   not change what is held. */
+$entry('PG-US1', 'closing_credit_debit', 'weekly_close', 32.35, '2024-03-11 23:00:00', '');
+pg('weekly: a weekly payout row is recognised by its source table', backoffice_legacy_is_weekly_total(['source_table' => 'closing_credit_debit']) && !backoffice_legacy_is_weekly_total(['source_table' => 'credit_debit']));
+pg('weekly: a weekly payout total does not change what is held', backoffice_legacy_held($db, 'PG-US1') === ['Registration wallet' => 150.25, 'Bonuses not yet paid out' => 20.01], json_encode(backoffice_legacy_held($db, 'PG-US1')));
+
 /* =====================================================================================================
  * F. The delivery notice: #101
  * ===================================================================================================== */
@@ -435,11 +442,15 @@ $statementText = pg_text($statement['body']);
 pg('#81 with money left in an old wallet the statement shows it as held for review and does not say everything has been paid', $statement['status'] === 200 && strpos($statementText, 'A balance from the original software is held for review.') !== false && strpos($statementText, 'Registration wallet 150.25') !== false && strpos($statementText, 'has been paid') === false, pg_log($off));
 pg('lapsed: the statement page shows the paid Fast Start and not the lapsed one or the $0.00 unilevel line', strpos($statementText, '12.34') !== false && strpos($statementText, '56.78') === false && strpos($statementText, 'Unilevel Bonus') === false, $statementText);
 pg('unclosed: the statement page lists the unpaid bonus in the held notice', strpos($statementText, 'Registration wallet 150.25, Bonuses not yet paid out 20.01') !== false && strpos($statementText, 'has been paid') === false, $statementText);
+pg('weekly: the statement page labels the weekly payout total in its own column and not as a credit', strpos($statement['body'], 'Weekly payout total') !== false
+    && strpos($statement['body'], 'data-label="Weekly payout" class="bo-r">$32.35</td>') !== false && strpos($statement['body'], 'data-label="Credit" class="bo-r">$32.35') === false
+    && strpos($statement['body'], 'weekly_close') === false && strpos($statementText, 'It is not extra money.') !== false, $statementText);
 $jarNg = [];
 pg_post($off, '/m/business-login.php', $jarNg, 'NG', ['login' => 'PG-NG1', 'password' => 'pg-partner-password-1'], '198.51.100.30');
 $statementNg = pg_text(pg_http($off, 'GET', '/m/business-statements.php', $jarNg, 'NG')['body']);
 pg('#81 with every old wallet at zero the statement says earlier earnings have been paid', strpos($statementNg, 'Everything you earned under the original plan has been paid.') !== false && strpos($statementNg, 'held for review') === false, pg_log($off));
 pg('lapsed: a partner whose only old entry lapsed does not see it on the statement page', strpos($statementNg, '9.87') === false, $statementNg);
+pg('weekly: the note is shown only where a weekly payout total is listed', strpos($statementNg, 'It is not extra money.') === false, $statementNg);
 $dashNg = pg_http($off, 'GET', '/m/distributor.php', $jarNg, 'NG');
 pg('#82 a partner in a program country keeps the enroll link', strpos($dashNg['body'], '/m/business-enroll.php') !== false && strpos($dashNg['body'], 'is not open in') === false, pg_log($off));
 

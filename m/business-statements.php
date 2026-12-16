@@ -96,11 +96,14 @@ echo backoffice_styles();
       <?php endif; ?>
       <p class="bo-muted bo-small"><?= $held ? '' : 'Everything you earned under the original plan has been paid. ' ?>Your history is kept here as the original software recorded it, so you can see what you earned. Your team, your member ID and your title carried over; new earnings start once you are active on the new plan (the plan page shows how).<?php $homeCountry = function_exists('backoffice_partner_country') ? backoffice_partner_country($db, $memberId) : []; if (isset($homeCountry['enabled']) && (int)$homeCountry['enabled'] !== 1): ?> Ordering has not opened in <?= esc((string)($homeCountry['name'] ?? 'your country')) ?> yet; we will tell you as soon as it does, and your team and history stay as they are.<?php endif; ?></p>
       <?php if ($legacy['entries']): ?>
-        <table class="bo-table"><thead><tr><th>Entry</th><th class="bo-r">Credit</th><th class="bo-r">Debit</th><th class="bo-r">Date</th></tr></thead><tbody>
-        <?php foreach ($legacy['entries'] as $entry): ?><tr><td data-label="Entry"><?= esc((string)$entry['entry_type']) ?><?= (string)$entry['transaction_no'] !== '' ? '<br><small>'.esc((string)$entry['transaction_no']).'</small>' : '' ?></td>
-          <td data-label="Credit" class="bo-r"><?= esc(money((float)$entry['credit_amount'])) ?></td>
-          <td data-label="Debit" class="bo-r"><?= esc(money((float)$entry['debit_amount'])) ?></td><td data-label="Date" class="bo-r"><?= esc(backoffice_date((string)$entry['occurred_at'])) ?></td></tr><?php endforeach; ?>
+        <?php $weeklyShown = false; ?>
+        <table class="bo-table"><thead><tr><th>Entry</th><th class="bo-r">Credit</th><th class="bo-r">Debit</th><th class="bo-r">Weekly payout</th><th class="bo-r">Date</th></tr></thead><tbody>
+        <?php foreach ($legacy['entries'] as $entry): $weekly = backoffice_legacy_is_weekly_total($entry); $weeklyShown = $weeklyShown || $weekly; ?><tr><td data-label="Entry"><?= $weekly ? 'Weekly payout total' : esc((string)$entry['entry_type']) ?><?= (string)$entry['transaction_no'] !== '' ? '<br><small>'.esc((string)$entry['transaction_no']).'</small>' : '' ?></td>
+          <td data-label="Credit" class="bo-r"><?= $weekly ? '' : esc(money((float)$entry['credit_amount'])) ?></td>
+          <td data-label="Debit" class="bo-r"><?= $weekly ? '' : esc(money((float)$entry['debit_amount'])) ?></td>
+          <td data-label="Weekly payout" class="bo-r"><?= $weekly ? esc(money((float)$entry['credit_amount'])) : '' ?></td><td data-label="Date" class="bo-r"><?= esc(backoffice_date((string)$entry['occurred_at'])) ?></td></tr><?php endforeach; ?>
         </tbody></table>
+        <?php if ($weeklyShown): ?><p class="bo-muted bo-small">A weekly payout total adds up that week's bonuses listed above, as the original software totalled them for its weekly payout. It is not extra money.</p><?php endif; ?>
         <?= backoffice_pager($weekRef !== '' ? ['week' => $weekRef] : [], (int)$legacy['page'], (int)$legacy['pages'], '/m/business-statements.php', 'lpage') ?>
       <?php endif; ?>
     <?php endif; ?>

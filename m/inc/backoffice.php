@@ -427,9 +427,17 @@ function backoffice_legacy_record(mysqli $db, string $me, int $page = 1, int $pe
     $pages = max(1, (int)ceil($total / max(1, $perPage)));
     $page = max(1, min($page, $pages));
     $offset = ($page - 1) * $perPage;
-    $entries = bo_rows($db, "SELECT entry_type,transaction_no,credit_amount,debit_amount,legacy_status,occurred_at FROM m_legacy_financial_entries
+    $entries = bo_rows($db, "SELECT source_table,entry_type,transaction_no,credit_amount,debit_amount,legacy_status,occurred_at FROM m_legacy_financial_entries
         WHERE participant_id=? AND source_table<>? ORDER BY occurred_at DESC,id DESC LIMIT {$perPage} OFFSET {$offset}", 'ss', [$me, $hidden]);
     return ['balance' => $balance, 'entries' => $entries, 'total' => $total, 'page' => $page, 'pages' => $pages, 'held' => backoffice_legacy_held($db, $me)];
+}
+
+/* The original software's weekly payout batches (closing_credit_debit): one row per partner per weekly close, holding
+   the total of that week's bonuses, which are already listed one by one. Shown as "Weekly payout total" in a column of
+   its own, never as a credit, so the same money never reads as earned twice (owner decision 2026-12-16). */
+function backoffice_legacy_is_weekly_total(array $entry): bool
+{
+    return (string)($entry['source_table'] ?? '') === 'closing_credit_debit';
 }
 
 /* Bonus types the original software paid through its weekly close. Each was written to credit_debit with status 1 and

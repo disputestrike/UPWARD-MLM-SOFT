@@ -432,10 +432,25 @@ function backoffice_legacy_record(mysqli $db, string $me, int $page = 1, int $pe
     return ['balance' => $balance, 'entries' => $entries, 'total' => $total, 'page' => $page, 'pages' => $pages, 'held' => backoffice_legacy_held($db, $me)];
 }
 
-/* Money the original software still shows on this partner's wallets: [label => amount], the latest figure of each
-   wallet, only those above zero. The statements page says earlier earnings "have been paid" only when this is empty;
-   otherwise it shows these amounts as held for review (go-live audit 2026-11-12, #81). Amounts are in the original
-   software's own units, so they are printed as it recorded them, without a currency sign. */
+/* Bonus types the original software paid through its weekly close. Each was written to credit_debit with status 1 and
+   paid when the close summed the status-1 rows into that week's payout and set them to 0
+   (cmsadmin/open-weekly-excel-reports.php:190-192; the payout list in cmsadmin/open-weekly-closing.php sums the same
+   status-1 rows; Binary Income is written at binary-commission-cron-file.php:665). None of these was ever credited to a
+   wallet when earned, so a row still at status 1 was earned and never paid out. Retail Bonus belongs here too: the shop
+   and checkout paths that write it (shopping-payment2.php:209 and :703, shopping-payment3.php:442, stripe-success2.php:338)
+   also try to credit final_e_wallet, but that UPDATE is missing the closing quote after the member ID, so it always failed
+   and only the status-1 row was written. (customer/create-smartship-payment.php:135 and stripe-success1.php:360 did credit
+   the wallet; the imported data has no status-1 Retail Bonus row from either.) Unilevel and leadership match are left out
+   on purpose: every path that writes them added them to the payout wallet when earned (binary-commission-cron-file.php:44,
+   94; shopping-payment.php:41, 89; royalty_club.php:43, 93), so they are already inside the wallet figure and counting the
+   row as well would show the same money twice. Fund Transfer rows use status 1 for something else and are not bonuses. */
+const BACKOFFICE_LEGACY_CLOSE_ONLY_BONUSES = ['Fast Start Income', 'Fast Mentorship Bonus', 'Binary Income', 'Rank Achievement Bonus', 'Global Leadership Bonus', 'Retail Bonus'];
+
+/* Money the original software still owed this partner: [label => amount]. First the latest figure of each wallet, only
+   those above zero; then the close-only bonuses above that were earned but never closed into a payout. The statements
+   page says earlier earnings "have been paid" only when this is empty; otherwise it shows these amounts as held for review
+   (go-live audit 2026-11-12, #81). Amounts are in the original software's own units, so they are printed as it recorded
+   them, without a currency sign. */
 function backoffice_legacy_held(mysqli $db, string $me): array
 {
     $labels = ['payout' => 'Payout wallet', 'registration' => 'Registration wallet', 'guest' => 'Guest wallet', 'shopping' => 'Shopping wallet'];
@@ -446,6 +461,12 @@ function backoffice_legacy_held(mysqli $db, string $me): array
         $seen[$type] = true;
         if ((float)$row['amount'] > 0.004) $held[$labels[$type] ?? ucfirst(str_replace('_', ' ', $type)).' wallet'] = (float)$row['amount'];
     }
+    $types = BACKOFFICE_LEGACY_CLOSE_ONLY_BONUSES;
+    $marks = implode(',', array_fill(0, count($types), '?'));
+    $unclosed = (float)(bo_value($db, "SELECT COALESCE(SUM(credit_amount),0) FROM m_legacy_financial_entries
+        WHERE participant_id=? AND source_table='credit_debit' AND legacy_status='1' AND entry_type IN ({$marks})",
+        's'.str_repeat('s', count($types)), array_merge([$me], $types)) ?? 0);
+    if ($unclosed > 0.004) $held['Bonuses not yet paid out'] = round($unclosed, 2);
     return $held;
 }
 

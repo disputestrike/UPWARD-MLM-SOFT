@@ -288,14 +288,14 @@ pg('#81 a partner with money left in an old wallet has it listed as held', backo
 /* Lapsed bonuses: the original software wrote a Fast Start it did not pay (the earner had never bought a pack) and the
    $0.00 unilevel lines of an unmet rank to credit_debit_leps, and never paid or showed them. The statement lists only
    what was paid; the lapsed rows stay in the preserved record. */
-$entry = static function (string $id, string $source, string $type, float $credit, string $date) use ($db): void {
+$entry = static function (string $id, string $source, string $type, float $credit, string $date, string $status = '0') use ($db): void {
     $ref = 'PGLEF-'.strtoupper(bin2hex(random_bytes(6)));
     $db->query("INSERT INTO m_legacy_financial_entries (event_ref,source_table,source_row_id,participant_id,transaction_no,entry_type,credit_amount,debit_amount,legacy_status,occurred_at,source_record_sha256)
-        VALUES ('{$ref}','{$source}','{$source}:{$ref}','{$id}','','{$type}',{$credit},0,'1','{$date}','".hash('sha256', $ref)."')");
+        VALUES ('{$ref}','{$source}','{$source}:{$ref}','{$id}','','{$type}',{$credit},0,'{$status}','{$date}','".hash('sha256', $ref)."')");
 };
 $entry('PG-US1', 'credit_debit', 'Fast Start Income', 12.34, '2024-03-04 10:00:00');
-$entry('PG-US1', 'credit_debit_leps', 'Fast Start Income', 56.78, '2024-03-05 10:00:00');
-$entry('PG-US1', 'credit_debit_leps', 'Unilevel Bonus', 0.0, '2024-03-06 10:00:00');
+$entry('PG-US1', 'credit_debit_leps', 'Fast Start Income', 56.78, '2024-03-05 10:00:00', '1');
+$entry('PG-US1', 'credit_debit_leps', 'Unilevel Bonus', 0.0, '2024-03-06 10:00:00', '1');
 $legacyUs = backoffice_legacy_record($db, 'PG-US1');
 pg('lapsed: the statement record lists the paid Fast Start and leaves out the two lapsed rows', $legacyUs['total'] === 1 && count($legacyUs['entries']) === 1
     && $legacyUs['entries'][0]['entry_type'] === 'Fast Start Income' && abs((float)$legacyUs['entries'][0]['credit_amount'] - 12.34) < 0.001, json_encode($legacyUs['entries']));
@@ -303,6 +303,28 @@ pg('lapsed: the lapsed rows are still in the preserved record', (int)pg_scalar($
 $entry('PG-NG1', 'credit_debit_leps', 'Fast Start Income', 9.87, '2024-03-07 10:00:00');
 $legacyNg = backoffice_legacy_record($db, 'PG-NG1');
 pg('lapsed: a partner whose only old entries lapsed has no entries listed', $legacyNg['total'] === 0 && $legacyNg['entries'] === [], json_encode($legacyNg));
+
+/* Unclosed bonuses: Fast Start, mentorship, binary, rank, Global Leadership and Retail bonuses reached a partner only
+   through the original software's weekly close, which paid the status-1 rows and set them to 0. A row still at status 1
+   was earned and never paid out, so it is held for review even when every old wallet is at zero. Unilevel and match were
+   already added to the payout wallet when earned, so their rows never count again; Fund Transfer rows, closed rows and
+   lapsed rows never count. */
+$balance('PG-UNC1', 'payout', 0.0);
+pg('unclosed: a partner with every wallet at zero and no unclosed bonus has nothing held', backoffice_legacy_held($db, 'PG-UNC1') === []);
+$entry('PG-UNC1', 'credit_debit', 'Fast Start Income', 20.01, '2025-12-20 09:00:00', '1');
+$entry('PG-UNC1', 'credit_debit', 'Fast Mentorship Bonus', 3.50, '2025-12-20 09:00:00', '1');
+$entry('PG-UNC1', 'credit_debit', 'Fast Start Income', 99.00, '2025-11-03 09:00:00', '0');
+$entry('PG-UNC1', 'credit_debit', 'Unilevel Bonus', 40.00, '2025-12-20 09:00:00', '1');
+$entry('PG-UNC1', 'credit_debit', 'Retail Bonus', 3.00, '2025-12-20 09:00:00', '1');
+$entry('PG-UNC1', 'credit_debit', 'Fund Transfer', 500.00, '2025-12-20 09:00:00', '1');
+$entry('PG-UNC1', 'credit_debit_leps', 'Fast Start Income', 7.77, '2025-12-20 09:00:00', '1');
+$heldUnc = backoffice_legacy_held($db, 'PG-UNC1');
+pg('unclosed: the Fast Start, mentorship and Retail Bonus still at status 1 are held (20.01 + 3.50 + 3.00), not the closed, unilevel, transfer or lapsed rows', $heldUnc === ['Bonuses not yet paid out' => 26.51], json_encode($heldUnc));
+$balance('PG-UNC2', 'payout', 0.0);
+$entry('PG-UNC2', 'credit_debit', 'Retail Bonus', 3.00, '2024-05-30 09:00:00', '1');
+pg('unclosed: a partner whose wallets are all zero and whose only unpaid row is a Retail Bonus has it held', backoffice_legacy_held($db, 'PG-UNC2') === ['Bonuses not yet paid out' => 3.0], json_encode(backoffice_legacy_held($db, 'PG-UNC2')));
+$entry('PG-US1', 'credit_debit', 'Fast Start Income', 20.01, '2025-12-20 09:00:00', '1');
+pg('unclosed: an unclosed bonus is listed after the wallets already held', backoffice_legacy_held($db, 'PG-US1') === ['Registration wallet' => 150.25, 'Bonuses not yet paid out' => 20.01], json_encode(backoffice_legacy_held($db, 'PG-US1')));
 
 /* =====================================================================================================
  * F. The delivery notice: #101
@@ -412,6 +434,7 @@ $statement = pg_http($off, 'GET', '/m/business-statements.php', $jarUs, 'US');
 $statementText = pg_text($statement['body']);
 pg('#81 with money left in an old wallet the statement shows it as held for review and does not say everything has been paid', $statement['status'] === 200 && strpos($statementText, 'A balance from the original software is held for review.') !== false && strpos($statementText, 'Registration wallet 150.25') !== false && strpos($statementText, 'has been paid') === false, pg_log($off));
 pg('lapsed: the statement page shows the paid Fast Start and not the lapsed one or the $0.00 unilevel line', strpos($statementText, '12.34') !== false && strpos($statementText, '56.78') === false && strpos($statementText, 'Unilevel Bonus') === false, $statementText);
+pg('unclosed: the statement page lists the unpaid bonus in the held notice', strpos($statementText, 'Registration wallet 150.25, Bonuses not yet paid out 20.01') !== false && strpos($statementText, 'has been paid') === false, $statementText);
 $jarNg = [];
 pg_post($off, '/m/business-login.php', $jarNg, 'NG', ['login' => 'PG-NG1', 'password' => 'pg-partner-password-1'], '198.51.100.30');
 $statementNg = pg_text(pg_http($off, 'GET', '/m/business-statements.php', $jarNg, 'NG')['body']);

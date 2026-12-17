@@ -979,16 +979,20 @@ function smartship_needs_review_ref(mysqli $db, int $subscriptionId): string
 }
 
 /* The scheduled date a renewal belongs to, before any retry moved it (no drift after a retry). With $db, a retry reads the
-   day its first try ran, so the answer does not depend on the retry days in force now (the program switch sets them). */
+   day its first try ran, so the answer does not depend on the retry days in force now (the program switch sets them). That
+   first try counts only when it is this renewal's: no more than SMARTSHIP_RETRY_SPAN days before the day the retry is set
+   for. A renewal that waited days for a payment's result (its date moves a day at a time) is measured as before. */
+const SMARTSHIP_RETRY_SPAN = 4;   /* the last retry is at most 4 days after the first try (day 0, 2, 4; day 0, 1, 2 where the program runs) */
 function smartship_scheduled_base(array $subscription, string $nowSql, ?mysqli $db = null): string
 {
     $at = smartship_date_sql((string)($subscription['next_run_at'] ?: $subscription['next_ship'] ?: $nowSql));
     $failures = (int)($subscription['failure_count'] ?? 0);
     if ($failures <= 0) return $at;
+    $earliest = date('Y-m-d', strtotime($at.' -'.SMARTSHIP_RETRY_SPAN.' days'));
     if ($db && ($first = $db->prepare('SELECT run_date FROM m_smartship_runs WHERE subscription_id=? AND attempt_no=1 ORDER BY id DESC LIMIT 1'))) {
         $id = (int)($subscription['id'] ?? 0);
         $first->bind_param('i', $id);
-        if ($first->execute() && ($row = $first->get_result()->fetch_row()) && (string)$row[0] !== '' && (string)$row[0] <= $at) return smartship_date_sql((string)$row[0]);
+        if ($first->execute() && ($row = $first->get_result()->fetch_row()) && (string)$row[0] !== '' && (string)$row[0] <= $at && (string)$row[0] >= $earliest) return smartship_date_sql((string)$row[0]);
     }
     $retries = smartship_retry_days(smartship_country_for($subscription));
     $offset = (int)($retries[min($failures, count($retries) - 1)] ?? 0);
@@ -998,9 +1002,17 @@ function smartship_scheduled_base(array $subscription, string $nowSql, ?mysqli $
 /* Advance a subscription after a paid renewal, from its scheduled date. */
 function smartship_advance(mysqli $db, array $subscription, string $nowSql): string
 {
-    $nextRun = date('Y-m-d H:i:s', strtotime(smartship_scheduled_base($subscription, $nowSql, $db).' +'.smartship_interval_of($subscription).' days'));
+    $interval = smartship_interval_of($subscription);
     $country = smartship_country_for($subscription);
-    if (plan_shop($country)) $nextRun = plan_smartship_day($nextRun, $country).' 00:00:00';
+    $base = smartship_scheduled_base($subscription, $nowSql, $db);
+    $today = smartship_date_sql($nowSql);
+    /* never a day already gone or today (a renewal confirmed paid long after it ran): one rhythm on until it is ahead, so
+       nothing is charged twice in a row and no run day is reused */
+    for ($step = 1; $step <= 60; $step++) {
+        $nextRun = date('Y-m-d H:i:s', strtotime($base.' +'.($interval * $step).' days'));
+        if (plan_shop($country)) $nextRun = plan_smartship_day($nextRun, $country).' 00:00:00';
+        if (smartship_date_sql($nextRun) > $today) break;
+    }
     $legacyNext = date('Y-m-d', strtotime($nextRun));
     $id = (int)$subscription['id'];
     /* a paid renewal: the next one is measured against its own reminder (quoted_total, plan_smartship_quoted()) */

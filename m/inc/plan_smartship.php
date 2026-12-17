@@ -64,19 +64,30 @@ function plan_smartship_gap_text(array $subscription, string $was, string $now):
 }
 
 /* The day the renewal that now runs was first due: the plan gives a late payment 7 days from it. A retry, a renewal that
-   waited for a new reminder (however many times), or one whose date was moved after a failed try keeps the day of the
-   first try ($dueDate is the day this one is set for, $runId its own row). The chain ends at a paid, paused or duplicate
-   run, and at one whole delivery rhythm ($intervalDays): a date a full rhythm later is the next renewal (a skip), not this one. */
+   waited for a new reminder or for a payment's result (however many times, however long), or one whose date the customer
+   moved after a failed try keeps the day of the first try ($dueDate is the day this one is set for, $runId its own row).
+   The chain ends at a paid, paused or duplicate run, and at the customer's own move to the next renewal since the last
+   try: a skip, or a new date a whole delivery rhythm ($intervalDays) or more after the first due day. Only the customer
+   ends it: the system's own moves (retries, holds, waits) never do. */
 function plan_smartship_due_date(mysqli $db, int $subscriptionId, int $runId, string $dueDate, int $intervalDays = PLAN_SMARTSHIP_DAYS): string
 {
-    $stmt = $db->prepare("SELECT due_date,outcome FROM m_smartship_runs WHERE subscription_id=? AND id<? ORDER BY id DESC LIMIT 1");
+    $stmt = $db->prepare("SELECT due_date,outcome,created_at FROM m_smartship_runs WHERE subscription_id=? AND id<? ORDER BY id DESC LIMIT 1");
     if (!$stmt) return $dueDate;
     $stmt->bind_param('ii', $subscriptionId, $runId);
     if (!$stmt->execute()) return $dueDate;
     $last = $stmt->get_result()->fetch_assoc();
     if (!$last || (string)$last['due_date'] === '' || in_array((string)$last['outcome'], ['success', 'duplicate', 'paused'], true)) return $dueDate;
     $first = (string)$last['due_date'];
-    return $first < $dueDate && $first > date('Y-m-d', strtotime($dueDate.' -'.max(1, $intervalDays).' days')) ? $first : $dueDate;
+    if ($first >= $dueDate) return $dueDate;
+    $moves = $db->prepare("SELECT action FROM m_smartship_audit WHERE subscription_id=? AND created_at>=? AND action IN ('skip_next','change_date')");
+    if (!$moves) return $first;
+    $since = (string)$last['created_at'];
+    $moves->bind_param('is', $subscriptionId, $since);
+    if (!$moves->execute()) return $first;
+    $actions = array_column($moves->get_result()->fetch_all(MYSQLI_ASSOC), 'action');
+    if (in_array('skip_next', $actions, true)) return $dueDate;
+    if (in_array('change_date', $actions, true) && $first <= date('Y-m-d', strtotime($dueDate.' -'.max(1, $intervalDays).' days'))) return $dueDate;
+    return $first;
 }
 
 /* ---------- the reminder and its price ---------- */
@@ -264,7 +275,8 @@ function plan_smartship_card(mysqli $db, array $person): string
             break;
         case 'missed':
             $big = 'Last delivery not paid';
-            $under = 'Its order ran out before a payment came in, so nothing was sent and no points came from it. Order bottles now to stay active; the next Smartship is on '.$date.'.';
+            $under = 'Its order ran out before a payment came in, so nothing was sent and no points came from it. Order bottles now to stay active; '
+                .(subscriptions_enabled() ? 'the next Smartship is on '.$date.'.' : 'Smartship renewals are on hold for now.');
             $button = '<a class="btn btn-teal bo-sm" href="/m/shop.php">Order bottles</a>'.$button;
             break;
         case 'confirming':
@@ -276,7 +288,9 @@ function plan_smartship_card(mysqli $db, array $person): string
             $under = 'Nothing is sent or charged until you resume it, and no points come from it.';
             $button = '<a class="btn btn-teal bo-sm" href="'.esc($manage).'">Resume Smartship</a>';
     }
-    if ($c['state'] !== 'paused' && !subscriptions_enabled()) {
+    /* renewals switched off: nothing is charged, so no date or charge is promised. An order already reserved stays payable,
+       a missed one stays missed, and a payment being confirmed is still confirmed, so those keep their own words. */
+    if (in_array($c['state'], ['active', 'retry'], true) && !subscriptions_enabled()) {
         $big = 'On hold';
         $under = 'Smartship renewals are on hold for now. Nothing is sent or charged until they start again.';
     }

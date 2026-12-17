@@ -45,7 +45,7 @@ function golden_weeks(array $fx): array
     foreach ($fx['partners'] as [$id, $e, $par, $side, $joinWeek]) {
         $weeks[1]['partners'][] = ['id' => (string)$id, 'enroller' => $e === null ? null : (string)$e,
             'parent' => $par === null ? null : (string)$par, 'side' => $side,
-            'signup_at' => plan_engine_utc($closeOf((int)$joinWeek) - 7 * 86400 + 12 * 3600)];
+            'signup_at' => plan_engine_utc($closeOf((int)$joinWeek) - 7 * 86400 + 12 * 3600), 'country_on' => true];
     }
     $n = 0;
     foreach ($fx['orders'] as [$wk, $kind, $who, $cust, $price, $pts]) {
@@ -55,20 +55,47 @@ function golden_weeks(array $fx): array
     return array_values($weeks);
 }
 
-function golden_run(array $weeks, array $rules): array
+/*
+ * Pay per (week, partner, way). Award money paid back from a capped week keeps its way in the engine (Rank, Superstar
+ * or Lifestyle); the simulator and the reference engine label all of it Rank, so it is compared under Rank here.
+ * $json: save the state as JSON and read it back before every close, as the loader does.
+ */
+function golden_run(array $weeks, array $rules, bool $json = false): array
 {
     $state = plan_engine_state_new();
     $cells = [];
     $wk = 0;
     foreach ($weeks as $week) {
         $wk++;
+        if ($json) $state = json_decode((string)json_encode($state), true);
         $r = plan_engine_close($state, $week, $rules);
         $state = $r['state'];
-        foreach ($r['lines'] as [$who, $way, $cents]) {
+        foreach ($r['lines'] as [$who, $way, $cents, , $note]) {
+            if ($note === 'owed from a capped week') $way = 'Rank';
             if ($cents !== 0) $cells[$wk."\t".$who."\t".$way] = ($cells[$wk."\t".$who."\t".$way] ?? 0) + $cents;
         }
     }
     return array_filter($cells);
+}
+
+/* The same business with numeric ids, as the site has them: '1', '2', ... and every third one written '0'-first. */
+function golden_numeric(array $fx): array
+{
+    $map = [];
+    $id = static function ($x) use (&$map) {
+        if ($x === null) return null;
+        if (!isset($map[$x])) { $n = count($map) + 1; $map[$x] = ($n % 3 === 0 ? '0' : '').$n; }
+        return $map[$x];
+    };
+    foreach ($fx['partners'] as &$p) { $p[0] = $id($p[0]); $p[1] = $id($p[1]); $p[2] = $id($p[2]); }
+    unset($p);
+    foreach ($fx['orders'] as &$o) { $o[2] = $id($o[2]); if ($o[3] !== null) $o[3] = $id('c:'.$o[3]); }
+    unset($o);
+    foreach (['expected_final', 'expected_sim'] as $k) {
+        foreach ($fx[$k] as &$c) $c[1] = $id($c[1]);
+        unset($c);
+    }
+    return $fx;
 }
 
 function golden_expected(array $rows): array
@@ -87,10 +114,17 @@ function golden_compare(array $mine, array $want): array
     return $diff;
 }
 
-$dir = getenv('PLAN_ENGINE_GOLDEN_DIR') ?: __DIR__.'/fixtures/plan_engine';
+$own = getenv('PLAN_ENGINE_GOLDEN_DIR');
+$dir = $own ?: __DIR__.'/fixtures/plan_engine';
 $files = glob(rtrim($dir, '/\\').'/*.json.gz') ?: [];
 sort($files);
-golden_check('golden fixtures found', count($files) > 0, $dir);
+$names = array_map(static fn ($f) => basename($f, '.json.gz'), $files);
+if ($own) {
+    golden_check('golden fixtures found', count($files) > 0, $dir);
+} else {
+    $want = ['B1', 'R2p4', 'RNp4', 'RWp4', 'S1', 'S2', 'S3aT', 'W1', 'W3n_Director', 'random_teams'];
+    golden_check('the repo holds exactly the 9 simulated businesses and the random bundle', $names === $want, implode(',', $names));
+}
 
 $rules = plan_engine_rules_default();
 $simRules = $rules;
@@ -98,6 +132,9 @@ $simRules['hold_mentorship'] = false;
 $teams = 0;
 foreach ($files as $file) {
   $data = json_decode((string)gzdecode((string)file_get_contents($file)), true);
+  if (!$own && basename($file) === 'random_teams.json.gz') {
+      golden_check('the random bundle holds its 60 businesses', count($data['teams'] ?? []) === 60, (string)count($data['teams'] ?? []));
+  }
   foreach (isset($data['teams']) ? $data['teams'] : [$data] as $fx) {
     $teams++;
     $name = (string)($fx['scenario'] ?? basename($file));
@@ -122,7 +159,17 @@ foreach ($files as $file) {
     echo sprintf("      (%.1f s, %.0f MB at most so far)\n", microtime(true) - $t0, memory_get_peak_usage() / 1e6);
   }
 }
-golden_check("{$teams} businesses checked", $teams > 0);
+golden_check("{$teams} businesses checked", $own ? $teams > 0 : $teams === 69, (string)$teams);
+
+/* Numeric ids (some written with a leading 0) and the state read back from JSON before every close. */
+if (!$own) {
+    foreach (['RNp4', 'W3n_Director'] as $name) {
+        $fx = golden_numeric(json_decode((string)gzdecode((string)file_get_contents($dir.'/'.$name.'.json.gz')), true));
+        $d = golden_compare(golden_run(golden_weeks($fx), $rules, true), golden_expected($fx['expected_final']));
+        golden_check("{$name} with numeric ids and the state saved as JSON between closes: equal in every cell", !$d,
+            count($d).' cells differ, e.g. '.json_encode(array_slice($d, 0, 4, true)));
+    }
+}
 
 echo $failures === 0 ? "All plan engine golden checks passed.\n" : "{$failures} plan engine golden check(s) failed.\n";
 exit($failures === 0 ? 0 : 1);

@@ -60,6 +60,9 @@ function plan_engine_rules_default(): array
         'mentorship_share' => [1, 5],
         'retail_per_point' => [6, 25],
         'sales_floor_per_point' => [30, 25],
+        /* The Starter (1 bottle) and the Personal (2 bottles) are first packs only; a Standard or Premium can be bought
+           again and pays Fast Start again. */
+        'first_pack_only_points' => [25, 50],
         /* The 28-day hold for a free sign-up: day 28 counts (Lagos date). Mentorship is held the same way. */
         'hold_days' => 28,
         'hold_mentorship' => true,
@@ -100,9 +103,17 @@ function plan_engine_rules_default(): array
     ];
 }
 
+/* The same rules give the same fingerprint whatever order their keys come back in (a MySQL JSON column sorts them). */
+function plan_engine_rules_canonical(mixed $v): mixed
+{
+    if (!is_array($v)) return $v;
+    if (!array_is_list($v)) ksort($v, SORT_STRING);
+    return array_map('plan_engine_rules_canonical', $v);
+}
+
 function plan_engine_rules_fingerprint(array $rules): string
 {
-    return hash('sha256', (string)json_encode($rules, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    return hash('sha256', (string)json_encode(plan_engine_rules_canonical($rules), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 }
 
 /*

@@ -14,9 +14,10 @@ declare(strict_types=1);
  * (v4 / shadow / live, default v4) and COMMISSIONS_ENABLED decide later whether anything it works out is ever posted.
  *
  * Units inside: points in thousandths of a point, money in cents, the week's sales in hundredths of a cent, all
- * whole numbers. The one place that needs more is the weekly cap's cut, which is worked to 28 significant digits
- * (bcmath), rounding half to even, exactly as the plan's simulator does (Python's decimal module). Every payment is
- * rounded to the cent on its own, half up; pool shares and cut lines round down.
+ * whole numbers. The weekly cap's cut is floor(before x room / cuttable), worked out exactly (bcmath when a product
+ * passes 64 bits): the document's "same exact factor ... rounded down to the cent". The simulator works the factor to
+ * 28 significant digits, which can pay 1 cent less when the exact figure is a whole cent; the golden teams never hit
+ * that. Every payment is rounded to the cent on its own, half up; pool shares and cut lines round down.
  *
  * Proven against the simulator (upward-plans/reward-plan-v5/calib/K/plan8_sim.py, config kBEST) on the golden teams
  * in tests/fixtures/plan_engine: every partner, every week, every way of earning, to the cent
@@ -60,18 +61,37 @@ function plan_engine_state_new(): array
 
 /* ------------------------------------------------------------------ whole-number helpers */
 
+/* Points as the plan keeps them (2 decimals at most, under a billion) in thousandths of a point. */
 function plan_engine_points(string|int|float $v): int
 {
     $s = trim((string)$v);
-    if (!preg_match('/^(\d+)(?:\.(\d{1,3}))?$/', $s, $m)) throw new PlanEngineInputError("bad points: {$s}");
+    if (!preg_match('/^(\d{1,9})(?:\.(\d{1,2}))?$/', $s, $m)) throw new PlanEngineInputError("bad points: {$s}");
     return (int)$m[1] * 1000 + (int)str_pad($m[2] ?? '', 3, '0');
 }
 
+/* Dollars and cents (under ten billion dollars) in cents. */
 function plan_engine_cents(string|int|float $v): int
 {
     $s = trim((string)$v);
-    if (!preg_match('/^(\d+)(?:\.(\d{1,2}))?$/', $s, $m)) throw new PlanEngineInputError("bad amount: {$s}");
+    if (!preg_match('/^(\d{1,10})(?:\.(\d{1,2}))?$/', $s, $m)) throw new PlanEngineInputError("bad amount: {$s}");
     return (int)$m[1] * 100 + (int)str_pad($m[2] ?? '', 2, '0');
+}
+
+/* A flag from the loader: true or false (or 1 or 0); anything else is refused, so 'false' is never read as yes. */
+function plan_engine_flag(mixed $v, string $what): bool
+{
+    if ($v === true || $v === 1 || $v === '1') return true;
+    if ($v === false || $v === 0 || $v === '0') return false;
+    throw new PlanEngineInputError("{$what} must be true or false");
+}
+
+/* A partner id: a non-empty string or whole number without '|' (it joins keys inside the state). */
+function plan_engine_id(mixed $v, string $what): string
+{
+    if (!is_string($v) && !is_int($v)) throw new PlanEngineInputError("{$what} must be a string or a whole number");
+    $id = (string)$v;
+    if ($id === '' || str_contains($id, '|')) throw new PlanEngineInputError("{$what} is empty or contains '|': {$id}");
+    return $id;
 }
 
 function plan_engine_money(int $cents): string
@@ -101,50 +121,31 @@ function plan_engine_exact(int $num, int $a, int $b): int
     return intdiv($x, $b);
 }
 
-/*
- * A positive whole number (decimal string) rounded to $prec significant digits, half to even. $sticky = digits
- * beyond the string were not all zero. Returns [mantissa, extra power of ten].
- */
-function plan_engine_round_sig(string $digits, bool $sticky, int $prec = 28): array
+/* a * b / c rounded down, exactly, for whole numbers a, b >= 0 and c > 0 (bcmath once the product passes 64 bits). */
+function plan_engine_muldiv_floor(int $a, int $b, int $c): int
 {
-    $digits = ltrim($digits, '0');
-    if ($digits === '') return ['0', 0];
-    $n = strlen($digits);
-    if ($n <= $prec) {
-        if ($sticky) throw new LogicException('sticky digits need a longer quotient');
-        return [$digits, 0];
-    }
-    $head = substr($digits, 0, $prec);
-    $tail = substr($digits, $prec);
-    $first = (int)$tail[0];
-    $restZero = trim(substr($tail, 1), '0') === '' && !$sticky;
-    $up = $first > 5 || ($first === 5 && (!$restZero || ((int)substr($head, -1)) % 2 === 1));
-    if ($up) $head = bcadd($head, '1', 0);
-    return [$head, $n - $prec];
+    if ($a < 0 || $b < 0 || $c <= 0) throw new LogicException('plan_engine_muldiv_floor needs a, b >= 0 and c > 0');
+    if ($a === 0 || $b === 0) return 0;
+    if ($a <= intdiv(PHP_INT_MAX, $b)) return intdiv($a * $b, $c);
+    return (int)bcdiv(bcmul((string)$a, (string)$b, 0), (string)$c, 0);
 }
 
-/* a / b to 28 significant digits, half to even, as [mantissa, power of ten]; a >= 0, b > 0 whole numbers. */
-function plan_engine_ratio28(string $a, string $b): array
+/* a * b / c that must come out whole (the full points left in a carry entry after part of it is matched). */
+function plan_engine_muldiv_exact(int $a, int $b, int $c): int
 {
-    if (bccomp($a, '0', 0) === 0) return ['0', 0];
-    $k = 40 + strlen($b);
-    $scaled = $a.str_repeat('0', $k);
-    $q = bcdiv($scaled, $b, 0);
-    $sticky = bccomp(bcmul($q, $b, 0), $scaled, 0) !== 0;
-    [$m, $e] = plan_engine_round_sig($q, $sticky);
-    return [$m, $e - $k];
+    $q = plan_engine_muldiv_floor($a, $b, $c);
+    $whole = $b === 0 || $a <= intdiv(PHP_INT_MAX, $b)
+        ? $q * $c === $a * $b
+        : bccomp(bcmul((string)$q, (string)$c, 0), bcmul((string)$a, (string)$b, 0), 0) === 0;
+    if (!$whole) throw new LogicException('carry points do not divide exactly');
+    return $q;
 }
 
-/* cents x times a factor [mantissa, power], the product rounded to 28 significant digits, then down to the cent. */
-function plan_engine_cut(int $cents, array $factor): int
+/* a / b === c / d for whole numbers a, c >= 0 and b, d > 0, without 64-bit overflow. */
+function plan_engine_same_ratio(int $a, int $b, int $c, int $d): bool
 {
-    if ($cents <= 0 || $factor[0] === '0') return 0;
-    [$m, $e] = plan_engine_round_sig(bcmul((string)$cents, $factor[0], 0), false);
-    $e += $factor[1];                 // value in cents = m * 10^e
-    if ($e >= 0) return (int)($m.str_repeat('0', $e));
-    $cut = -$e;
-    if (strlen($m) <= $cut) return 0;
-    return (int)substr($m, 0, strlen($m) - $cut);
+    if ($a <= intdiv(PHP_INT_MAX, $d) && $c <= intdiv(PHP_INT_MAX, $b)) return $a * $d === $c * $b;
+    return bccomp(bcmul((string)$a, (string)$d, 0), bcmul((string)$c, (string)$b, 0), 0) === 0;
 }
 
 /* ------------------------------------------------------------------ dates */
@@ -192,11 +193,21 @@ function plan_engine_hold_deadline(string $fromUtc, array $rules): string
 
 function plan_engine_join(array &$st, array $p, array $rules): void
 {
-    $id = (string)($p['id'] ?? '');
-    if ($id === '' || isset($st['p'][$id])) throw new PlanEngineInputError("partner id missing or joined twice: {$id}");
-    $e = isset($p['enroller']) ? (string)$p['enroller'] : null;
-    $par = isset($p['parent']) ? (string)$p['parent'] : null;
+    $id = plan_engine_id($p['id'] ?? '', 'partner id');
+    if (isset($st['p'][$id])) throw new PlanEngineInputError("partner joined twice: {$id}");
+    $e = isset($p['enroller']) ? plan_engine_id($p['enroller'], "{$id}: enroller") : null;
+    $par = isset($p['parent']) ? plan_engine_id($p['parent'], "{$id}: parent") : null;
     $side = $p['side'] ?? null;
+    if (!array_key_exists('country_on', $p)) throw new PlanEngineInputError("{$id}: country_on is required");
+    $on = plan_engine_flag($p['country_on'], "{$id}: country_on");
+    $boughtBefore = isset($p['bought_before']) && plan_engine_flag($p['bought_before'], "{$id}: bought_before");
+    $title = $p['title'] ?? 0;
+    if (is_string($title) && preg_match('/^\d$/', $title)) $title = (int)$title;
+    if (!is_int($title) || $title < 0 || $title > 8) throw new PlanEngineInputError("{$id}: title must be a whole number 0 to 8");
+    $holdFrom = $p['hold_from'] ?? $p['signup_at'] ?? null;
+    if ($holdFrom === null && !$boughtBefore) {
+        throw new PlanEngineInputError("{$id}: signup_at (or hold_from) is required for a partner who has not bought");
+    }
     if ($e !== null && !isset($st['p'][$e])) throw new PlanEngineInputError("{$id}: enroller {$e} unknown");
     if ($par !== null) {
         if (!isset($st['p'][$par])) throw new PlanEngineInputError("{$id}: parent {$par} unknown");
@@ -216,16 +227,13 @@ function plan_engine_join(array &$st, array $p, array $rules): void
             $curSide = $st['p'][$cur]['s'];
         }
     }
-    $holdFrom = $p['hold_from'] ?? $p['signup_at'] ?? null;
     $st['p'][$id] = [
         'e' => $e, 'par' => $par, 's' => $side, 'ks' => $ks,
         'dl' => $holdFrom !== null ? plan_engine_hold_deadline((string)$holdFrom, $rules) : null,
-        'on' => (bool)($p['country_on'] ?? true),
+        'on' => $on,
     ];
-    $title = (int)($p['title'] ?? 0);
-    if ($title < 0 || $title > 8) throw new PlanEngineInputError("{$id}: title must be 0 to 8");
     if ($title > 0) { $st['reached'][$id] = $title; $st['title'][$id] = $title; }
-    if (!empty($p['bought_before'])) plan_engine_mark_bought($st, $id, null);
+    if ($boughtBefore) plan_engine_mark_bought($st, $id, null);
 }
 
 function plan_engine_mark_bought(array &$st, string $id, ?int $week): void
@@ -248,7 +256,7 @@ function plan_engine_carry_add(?array &$side, int $week, int $pay, int $full): v
 {
     if ($side) {
         $i = count($side) - 1;
-        if ($side[$i][0] === $week && $side[$i][2] * $pay === $full * $side[$i][1]) {
+        if ($side[$i][0] === $week && plan_engine_same_ratio($side[$i][2], $side[$i][1], $full, $pay)) {
             $side[$i][1] += $pay;
             $side[$i][2] += $full;
             return;
@@ -262,19 +270,40 @@ function plan_engine_carry_add(?array &$side, int $week, int $pay, int $full): v
 /*
  * $week = [
  *   'close_at' => 'Y-m-d 22:00:00' (UTC, a Monday; one week after the last close),
- *   'partners' => [[id, enroller, parent, side, signup_at, hold_from?, bought_before?, title?, country_on?], ...]
- *                 (keyed arrays; new partners, an enroller and parent must already be in),
+ *   'partners' => [[id, enroller, parent, side, signup_at, country_on, hold_from?, bought_before?, title?], ...]
+ *                 (keyed arrays; new partners, an enroller and parent must already be in). country_on is required
+ *                 (true or false); signup_at, or hold_from, is required unless bought_before is true. Ids are strings
+ *                 or whole numbers without '|'; title is 0 to 8.
  *   'country' => [id => bool, ...] (changes to a partner's country switch),
- *   'orders' => [[ref, kind pack|reorder|customer, buyer, customer?, price, points, paid_at], ...] in time order;
- *               a customer order's buyer is the partner whose customer ordered.
+ *   'orders' => [[ref, kind pack|reorder|customer, buyer, customer?, price, points, paid_at, activated_at?], ...];
+ *               a customer order's buyer is the partner whose customer ordered. They are worked out in paid_at order
+ *               (orders paid in the same second keep their list order, so a Starter and a reorder bottle in one
+ *               order can be sent as two lines with one ref). Every order carries points (2 decimals at most) and a
+ *               price of at least $30 for every 25 points; the week's sales are the prices paid. A pack of 25 or 50
+ *               points (the Starter and the Personal) is a first pack only. activated_at, on a pack only, is when the
+ *               buyer's bank-transfer proof was uploaded: the 28-day hold is judged on it ("a proof uploaded before
+ *               the deadline counts"), while paid_at (when staff applied the transfer) decides the week.
+ *   'pending' => [id => proof uploaded at, ...] partners whose pack is waiting for a bank transfer to be applied,
+ *               with a proof uploaded before the close. Their held Fast Start and mentorship are kept past the
+ *               28 days while the proof was uploaded in time; sent every week until the order is paid or refused.
  * ]
  * Returns ['lines' => [[who, way, cents, before_cut_cents, note], ...], 'state' => ..., 'summary' => ...,
  *          'partners' => [id => figures for the statement]].
+ *
+ * A partner whose own country is off (and pay_partners_in_off_countries is false) is paid nothing, and the points
+ * under them still pass up. What they would have earned that week is lost: Fast Start, mentorship, retail, customer
+ * bonus, binary, unilevel, pool, Lifestyle, a second award half, and the mentorship and match on their unpaid Fast
+ * Start and unilevel. What can be paid only once or a few times is not used up while off: a rank hit while off is
+ * not "reached" (its award and Superstar wait for a hit while on), the Lifestyle count counts only payments made, and
+ * they take no pool shares. Award money owed from a capped week waits until their country is on again.
  */
 function plan_engine_close(array $state, array $week, array $rules): array
 {
     if (($state['family'] ?? '') !== PLAN_ENGINE_FAMILY || ($rules['plan_family'] ?? '') !== PLAN_ENGINE_FAMILY) {
         throw new PlanEngineInputError('state or rules are not this plan family');
+    }
+    foreach (plan_engine_state_new() as $key => $_) {
+        if (!array_key_exists($key, $state)) throw new PlanEngineInputError("the saved state has no {$key}");
     }
     $st = $state;
     $closeAt = (string)($week['close_at'] ?? '');
@@ -289,12 +318,34 @@ function plan_engine_close(array $state, array $week, array $rules): array
     $openTs = $closeTs - 7 * 86400;
 
     foreach ($week['partners'] ?? [] as $p) plan_engine_join($st, $p, $rules);
-    foreach ($week['country'] ?? [] as $id => $on) {
+    foreach ($week['country'] ?? [] as $id => $flag) {
         if (!isset($st['p'][(string)$id])) throw new PlanEngineInputError("country switch for unknown partner {$id}");
-        $st['p'][(string)$id]['on'] = (bool)$on;
+        $st['p'][(string)$id]['on'] = plan_engine_flag($flag, "country switch for {$id}");
     }
+    $pendingTs = [];
+    foreach ($week['pending'] ?? [] as $id => $at) {
+        $id = (string)$id;
+        if (!isset($st['p'][$id])) throw new PlanEngineInputError("pending proof for unknown partner {$id}");
+        $ts = plan_engine_ts((string)$at);
+        if ($ts >= $closeTs) throw new PlanEngineInputError("pending proof for {$id} was uploaded after the close");
+        $pendingTs[$id] = $ts;
+    }
+    $orders = [];
+    foreach (array_values($week['orders'] ?? []) as $i => $o) {
+        if (!is_array($o)) throw new PlanEngineInputError('an order must be a keyed array');
+        $orders[] = [plan_engine_ts((string)($o['paid_at'] ?? '')), $i, $o];
+    }
+    usort($orders, static fn (array $x, array $y): int => [$x[0], $x[1]] <=> [$y[0], $y[1]]);
 
+    $payOff = !empty($rules['pay_partners_in_off_countries']);
     $P = &$st['p'];
+    $isOn = static function (string $w) use (&$P, $payOff): bool { return $payOff || $P[$w]['on']; };
+    /* A free sign-up's 28 days are still open at $t, or a proof uploaded inside them is waiting to be applied. */
+    $holdOpen = static function (string $w, int $t) use (&$P, $pendingTs): bool {
+        if ($P[$w]['dl'] === null) return false;
+        $d = plan_engine_ts($P[$w]['dl']);
+        return $t < $d || (isset($pendingTs[$w]) && $pendingTs[$w] < $d);
+    };
     $ups = [];      // placement ancestors with the side, nearest first (worked out once per close)
     $upsOf = static function (string $w) use (&$P, &$ups): array {
         if (isset($ups[$w])) return $ups[$w];
@@ -326,31 +377,46 @@ function plan_engine_close(array $state, array $week, array $rules): array
     $pay = [];                        // [who, way, cents, note]
     $new = []; $gens = []; $stv = []; $legs = []; $retail = [];
 
-    $fastStart = static function (string $e, int $amt, int $t, string $note) use (&$pay, &$st, $mN, $mD, $holdM): void {
+    /* Fast Start to $e; mentorship to $e's enroller only on Fast Start that is actually paid ($e's country is on). */
+    $fastStart = static function (string $e, int $amt, int $t, string $note) use (&$pay, &$st, $mN, $mD, $holdM, $isOn, $holdOpen): void {
         $pay[] = [$e, 'FS', $amt, $note];
         $g = $st['p'][$e]['e'];
-        if ($g === null) return;
+        if ($g === null || !$isOn($e)) return;
         $m = plan_engine_div_up($amt * $mN, $mD);
         if (isset($st['bought'][$g])) {
             $pay[] = [$g, 'Mentorship', $m, $note];
-        } elseif ($holdM && $st['p'][$g]['dl'] !== null && $t < plan_engine_ts($st['p'][$g]['dl'])) {
+        } elseif ($holdM && $holdOpen($g, $t)) {
             $st['heldm'][$g][] = [$m, $note];
         }
     };
+    $firstOnly = array_map(static fn ($x): int => plan_engine_points((string)$x), $rules['first_pack_only_points'] ?? []);
 
-    foreach ($week['orders'] ?? [] as $o) {
+    foreach ($orders as [$t, , $o]) {
         $ref = (string)($o['ref'] ?? '');
         $kind = (string)($o['kind'] ?? '');
         $who = (string)($o['buyer'] ?? '');
         if (!isset($P[$who])) throw new PlanEngineInputError("order {$ref}: unknown partner {$who}");
-        $t = plan_engine_ts((string)($o['paid_at'] ?? ''));
         if ($t < $openTs || $t >= $closeTs) throw new PlanEngineInputError("order {$ref} was paid outside this week");
+        if ($kind !== 'pack' && $kind !== 'reorder' && $kind !== 'customer') {
+            throw new PlanEngineInputError("order {$ref}: unknown kind {$kind}");
+        }
         $price = plan_engine_cents($o['price'] ?? '');
         $pts = plan_engine_points($o['points'] ?? '');
+        if ($pts <= 0) throw new PlanEngineInputError("order {$ref}: an order needs points");
+        if ($price * 1000 * $sfD < $pts * 100 * $sfN) {
+            throw new PlanEngineInputError("order {$ref}: \$".plan_engine_money($price).' is under the plan floor for '
+                .plan_engine_points_text($pts).' points');
+        }
+        $actTs = $t;                  // the time the 28-day hold is judged on
+        if (isset($o['activated_at'])) {
+            if ($kind !== 'pack') throw new PlanEngineInputError("order {$ref}: activated_at is for a pack only");
+            $actTs = plan_engine_ts((string)$o['activated_at']);
+            if ($actTs > $t) throw new PlanEngineInputError("order {$ref}: activated_at is after paid_at");
+        }
+        $sales += $price * 100;
         if ($kind === 'customer') {
             $cust = (string)($o['customer'] ?? '');
             if ($cust === '') throw new PlanEngineInputError("order {$ref}: a customer order needs the customer");
-            $sales += $price * 100;
             $points += $pts;
             $cpoints += $pts;
             $st['own'][$who][$wk] = ($st['own'][$who][$wk] ?? 0) + plan_engine_exact($pts, $coN, $coD);
@@ -364,20 +430,22 @@ function plan_engine_close(array $state, array $week, array $rules): array
             $st['seen'][$cust] = true;
             continue;
         }
-        if ($kind !== 'pack' && $kind !== 'reorder') throw new PlanEngineInputError("order {$ref}: unknown kind {$kind}");
-        $sales += max($price * 100, plan_engine_exact($pts, $sfN * 10, $sfD));
+        if ($kind === 'pack' && isset($st['bought'][$who]) && in_array($pts, $firstOnly, true)) {
+            throw new PlanEngineInputError("order {$ref}: a pack of ".plan_engine_points_text($pts)
+                ." points is a first pack only, and {$who} has bought one");
+        }
         $points += $pts;
         $st['own'][$who][$wk] = ($st['own'][$who][$wk] ?? 0) + $pts;
         if ($kind === 'pack') {
             if (!isset($st['bought'][$who])) {
                 plan_engine_mark_bought($st, $who, $wk);
                 $dl = $P[$who]['dl'];
-                $inTime = $dl !== null && $t < plan_engine_ts($dl);
+                $inTime = $dl !== null && $actTs < plan_engine_ts($dl);
                 $held = $st['held'][$who] ?? [];
                 $heldM = $st['heldm'][$who] ?? [];
                 unset($st['held'][$who], $st['heldm'][$who]);
                 if ($inTime) {
-                    foreach ($held as [$amt, $note]) $fastStart($who, $amt, $t, $note);
+                    foreach ($held as [$amt, $note]) $fastStart($who, $amt, $actTs, $note);
                     foreach ($heldM as [$amt, $note]) $pay[] = [$who, 'Mentorship', $amt, $note];
                 }
             }
@@ -386,8 +454,8 @@ function plan_engine_close(array $state, array $week, array $rules): array
             if ($e !== null) {
                 $amt = plan_engine_div_up($pts * 100 * $fsN, 1000 * $fsD);
                 if (isset($st['bought'][$e])) {
-                    $fastStart($e, $amt, $t, $ref);
-                } elseif ($P[$e]['dl'] !== null && $t < plan_engine_ts($P[$e]['dl'])) {
+                    $fastStart($e, $amt, $actTs, $ref);
+                } elseif ($holdOpen($e, $actTs)) {
                     $st['held'][$e][] = [$amt, $ref];
                 }
             }
@@ -422,10 +490,10 @@ function plan_engine_close(array $state, array $week, array $rules): array
     foreach ($retail as [$w, $pts, $ref]) {
         if (isset($st['bought'][$w])) $pay[] = [$w, 'Retail', plan_engine_div_up($pts * 100 * $rtN, 1000 * $rtD), $ref];
     }
+    /* Held money whose 28 days are over is cancelled, unless a proof uploaded inside them is waiting to be applied. */
     foreach (['held', 'heldm'] as $k) {
         foreach (array_keys($st[$k]) as $w) {
-            $dl = $P[$w]['dl'];
-            if ($dl === null || plan_engine_ts($dl) <= $closeTs) unset($st[$k][$w]);
+            if (!$holdOpen((string)$w, $closeTs)) unset($st[$k][$w]);
         }
     }
     $oldest = $wk - (int)$rules['carry_closes'];
@@ -468,6 +536,7 @@ function plan_engine_close(array $state, array $week, array $rules): array
             $v = $gens[$w][$g] ?? 0;
             if ($h < $need || !$v) continue;
             $pay[] = [$w, 'Unilevel', plan_engine_div_up($v * $pct, 1000), 'gen '.$g];
+            if (!$isOn($w)) continue;     // no match on unilevel that is not paid
             foreach (array_slice($lineOf($w), 0, count($rules['match'])) as $i => $a) {
                 [$mNeed, $mPct] = $rules['match'][$i + 1];
                 if ($hitOf($a) >= $mNeed && $full($a)) {
@@ -490,7 +559,7 @@ function plan_engine_close(array $state, array $week, array $rules): array
         $act = $full($w);
         $lvl = min($h, $reachedBefore[$w] ?? 0);
         if ($act && $lvl >= 3) $st['mlevels'][$w][] = $lvl;
-        if ($h >= 2 && $act && $h > ($st['reached'][$w] ?? 0)) {
+        if ($h >= 2 && $act && $isOn($w) && $h > ($st['reached'][$w] ?? 0)) {
             $st['reached'][$w] = $h;
             if (isset($rules['award_halves'][$h])) {
                 $pay[] = [$w, 'Rank', $rules['award_halves'][$h] * 100, 'rank '.$h.' first half'];
@@ -510,13 +579,13 @@ function plan_engine_close(array $state, array $week, array $rules): array
             [$w, $r] = explode('|', (string)$key);
             $r = (int)$r;
             $n = count(array_filter($st['mlevels'][$w] ?? [], static fn ($x) => $x >= $r));
-            if ($n >= 2 && $full($w)) $pay[] = [$w, 'Rank', $rules['award_halves'][$r] * 100, 'rank '.$r.' second half'];
+            if ($n >= 2 && $full($w) && $isOn($w)) $pay[] = [$w, 'Rank', $rules['award_halves'][$r] * 100, 'rank '.$r.' second half'];
             unset($st['halves'][$key]);
         }
         $year = substr($month, 0, 4);
         foreach ($st['mlevels'] as $w => $lv) {
             $w = (string)$w;
-            if (count($lv) < 2 || !$full($w)) continue;
+            if (count($lv) < 2 || !$full($w) || !$isOn($w)) continue;
             rsort($lv);
             $r = 0;
             foreach ($rules['lifestyle'] as $rank => $_) if ($rank <= $lv[1]) $r = max($r, $rank);
@@ -536,7 +605,7 @@ function plan_engine_close(array $state, array $week, array $rules): array
     foreach ($hit as $w => $h) {
         $w = (string)$w;
         $lvl = min($h, $reachedBefore[$w] ?? 0);
-        if (isset($rules['pool_shares'][$lvl]) && $full($w)) $q[$w] = $rules['pool_shares'][$lvl];
+        if (isset($rules['pool_shares'][$lvl]) && $full($w) && $isOn($w)) $q[$w] = $rules['pool_shares'][$lvl];
     }
     if ($q) {
         $base = $points - $cpoints;
@@ -570,7 +639,7 @@ function plan_engine_close(array $state, array $week, array $rules): array
             foreach ($st['carry'][$w][$s] ?? [] as $b) {
                 $t = min($use, $b[1]);
                 $use -= $t;
-                if ($b[1] > $t) $keep[] = [$b[0], $b[1] - $t, plan_engine_exact($b[2], $b[1] - $t, $b[1])];
+                if ($b[1] > $t) $keep[] = [$b[0], $b[1] - $t, plan_engine_muldiv_exact($b[2], $b[1] - $t, $b[1])];
             }
             if ($keep) $st['carry'][$w][$s] = $keep; else unset($st['carry'][$w][$s]);
         }
@@ -585,19 +654,24 @@ function plan_engine_close(array $state, array $week, array $rules): array
             if ($from > 0 ? $pts >= $from * 1000 : $pts > 0) { $rate = $pct; break; }
         }
         $due = plan_engine_div_up($pts * $rate, 1000) - ($st['cbpaid'][$w] ?? 0);
-        if ($due > 0 && $full($w) && ($P[$w]['on'] || !empty($rules['pay_partners_in_off_countries']))) {
-            $pay[] = [$w, 'CustBonus', $due, plan_engine_points_text($pts).' points'];
+        if ($due > 0 && $full($w)) {
+            /* While the country is off the week's bonus is lost, not saved up for the week it is switched on. */
+            if ($isOn($w)) $pay[] = [$w, 'CustBonus', $due, plan_engine_points_text($pts).' points'];
             $st['cbpaid'][$w] = ($st['cbpaid'][$w] ?? 0) + $due;
         }
     }
     if ($last) { $st['mcust'] = []; $st['cbpaid'] = []; }
 
     /* A partner whose country is off is not paid. */
-    if (empty($rules['pay_partners_in_off_countries'])) {
+    if (!$payOff) {
         $pay = array_values(array_filter($pay, static fn ($x) => $P[$x[0]]['on']));
     }
 
-    /* The weekly cap: 45% of the week's sales. */
+    /*
+     * The weekly cap: 45% of the week's sales. In a cut week every payment that can be cut is multiplied by the same
+     * exact factor, room / cuttable, and rounded down to the cent: floor(before x room / cuttable), worked out
+     * exactly. Award money cut is owed, by way of earning, and paid back in a later week with room.
+     */
     $safe = array_flip($rules['never_cut']);
     $owedWays = array_flip($rules['owed_when_cut']);
     $a = 0; $b = 0;
@@ -607,25 +681,36 @@ function plan_engine_close(array $state, array $week, array $rules): array
     $out = [];
     foreach ($pay as $x) $out[] = [$x[0], $x[1], $x[2], $x[2], $x[3]];
     if ($b * 10000 > $roomMicro) {
-        $factor = plan_engine_ratio28((string)$roomMicro, (string)($b * 10000));
+        $factor = $roomMicro.'/'.($b * 10000);
         foreach ($out as &$x) {
             if (isset($safe[$x[1]])) continue;
-            $x[2] = plan_engine_cut($x[3], $factor);
-            if (isset($owedWays[$x[1]]) && $x[3] > $x[2]) $st['owed'][$x[0]] = ($st['owed'][$x[0]] ?? 0) + $x[3] - $x[2];
+            $x[2] = plan_engine_muldiv_floor($x[3], $roomMicro, $b * 10000);
+            if (isset($owedWays[$x[1]]) && $x[3] > $x[2]) {
+                $st['owed'][$x[0]][$x[1]] = ($st['owed'][$x[0]][$x[1]] ?? 0) + $x[3] - $x[2];
+            }
         }
         unset($x);
     } elseif ($st['owed']) {
+        /* Only partners whose country is on are paid back; the others keep what they are owed until it is on. Each
+           partner's share of the room is worked out on their whole balance, then taken from their ways in the order
+           they were owed, so every line keeps the way it was earned. */
         $freeMicro = $roomMicro - $b * 10000;
-        $tot = array_sum($st['owed']);
-        $f = $freeMicro >= $tot * 10000 ? null : plan_engine_ratio28((string)$freeMicro, (string)($tot * 10000));
+        $tot = 0;
+        foreach ($st['owed'] as $w => $ways) if ($isOn((string)$w)) $tot += array_sum($ways);
         foreach (array_keys($st['owed']) as $w) {
             $w = (string)$w;
-            $amt = $f === null ? $st['owed'][$w] : plan_engine_cut($st['owed'][$w], $f);
-            if ($amt > 0) {
-                $out[] = [$w, 'Rank', $amt, $amt, 'owed from a capped week'];
-                $st['owed'][$w] -= $amt;
+            if (!$isOn($w)) continue;
+            $owe = array_sum($st['owed'][$w]);
+            $amt = $freeMicro >= $tot * 10000 ? $owe : plan_engine_muldiv_floor($owe, $freeMicro, $tot * 10000);
+            foreach ($st['owed'][$w] as $way => $c) {
+                if ($amt <= 0) break;
+                $take = min($amt, $c);
+                $out[] = [$w, (string)$way, $take, $take, 'owed from a capped week'];
+                $amt -= $take;
+                $st['owed'][$w][$way] -= $take;
+                if ($st['owed'][$w][$way] === 0) unset($st['owed'][$w][$way]);
             }
-            if ($st['owed'][$w] === 0) unset($st['owed'][$w]);
+            if (!$st['owed'][$w]) unset($st['owed'][$w]);
         }
     }
     $out = array_values(array_filter($out, static fn ($x) => $x[2] !== 0 || $x[3] !== 0));
@@ -659,19 +744,22 @@ function plan_engine_close(array $state, array $week, array $rules): array
             'sales_hundredth_cents' => $sales, 'sales' => plan_engine_money(intdiv($sales, 100)),
             'points' => $points, 'customer_points' => $cpoints,
             'never_cut_cents' => $a, 'cuttable_cents' => $b, 'before_cut_cents' => $before, 'paid_cents' => $paid,
-            'cut' => $factor !== null, 'factor' => $factor === null ? null : $factor[0].'e'.$factor[1],
+            'cut' => $factor !== null, 'factor' => $factor,       // room / cuttable, both in millionths of a dollar
             'rules' => plan_engine_rules_fingerprint($rules),
         ],
     ];
 }
 
-/* Work several weeks out in a row from a saved state (a refund or a late Smartship changes one of them). */
+/*
+ * Work several weeks out in a row from a saved state (a refund or a late Smartship changes one of them). Each week
+ * comes back with its lines, summary and the state after it, so the saved weeks can be replaced.
+ */
 function plan_engine_rerun(array $state, array $weeks, array $rules): array
 {
     $out = [];
     foreach ($weeks as $week) {
         $r = plan_engine_close($state, $week, $rules);
-        $out[] = ['close_at' => $r['summary']['close_at'], 'lines' => $r['lines']];
+        $out[] = ['close_at' => $r['summary']['close_at'], 'lines' => $r['lines'], 'summary' => $r['summary'], 'state' => $r['state']];
         $state = $r['state'];
     }
     return ['weeks' => $out, 'state' => $state];
@@ -692,10 +780,15 @@ function plan_engine_cells(array $weeks): array
 /*
  * What to pay or take back after weeks were worked out again: for every week, partner and way, the new figure less
  * what was paid. Positive lines are paid at the next close, negative lines are taken back from the next pay, both
- * after the cap (the cap runs before clawbacks).
+ * after the cap (the cap runs before clawbacks). Both lists must hold the same weeks: what was paid for a week is its
+ * lines plus any earlier settle lines for it, which the caller keeps.
  */
 function plan_engine_settle(array $paidWeeks, array $newWeeks): array
 {
+    $closes = static fn (array $weeks): array => array_map(static fn ($w) => (string)($w['close_at'] ?? ''), array_values($weeks));
+    if ($closes($paidWeeks) !== $closes($newWeeks)) {
+        throw new PlanEngineInputError('settle compares the same weeks, in the same order, on both sides');
+    }
     $old = plan_engine_cells($paidWeeks);
     $new = plan_engine_cells($newWeeks);
     $out = [];

@@ -1,0 +1,477 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * THE REWARD PLAN'S LOADER (build step 5, 18 December 2026). Reads one week of the shop's records and turns it into the
+ * input of the pay engine (plan_engine_close() in m/inc/plan_engine.php): the partners who join at this close, the
+ * country switches, the week's orders and the bank-transfer proofs still waiting at the close. It writes nothing;
+ * m/inc/plan_weeks.php stores what the engine works out.
+ *
+ * Who is a partner: every Brand Partner in m_partner_facts (step 3), under the member ID written there. IDs in the other
+ * tables are matched to it as the database matches them (case and outer spaces do not count).
+ *   - Enroller: the active row in m_sponsor_relationships, when the sponsor is a partner too.
+ *   - Binary parent and side: the active row in m_binary_positions (leg L or R), when the parent is a partner too. A
+ *     second partner on a slot already taken joins with no parent and the run says so.
+ *   - Country: the partner's own country (m_member_profiles.country_code) runs the Brand Partner program
+ *     (country_mlm()). No country on the profile means off, as everywhere else in the shop.
+ *   - Joins at the first close after they signed up, or earlier when an order of theirs, or someone under them, needs
+ *     them in the tree. Old members (origin 'old') join at the plan's first close.
+ *   - Has bought a pack before the plan: the old system said so ('old' or 'old_mark'), or their first pack on this site
+ *     was paid before the plan's first week opened. Everyone else who has not bought gets 28 days from the later of
+ *     their sign-up and the plan's start ("the 797 who never did get a fresh 28 days from the switch date").
+ *   - Title: the old system's title (m_rank_status.legacy_title_rank). Titles earned under the v4 engine paid nothing
+ *     (commissions are off) and do not stop an award.
+ *
+ * Which orders count, line by line (m_orders + m_order_items):
+ *   - Paid (payment_status captured, partially_refunded or refunded) with points on the line (line_bv above 0: an
+ *     order in a country without the program stores 0, orders.php). Lines with no points are not orders of the plan.
+ *   - The week is the one paid_at falls in (Monday 22:00:00 UTC to the next). A Smartship renewal paid after its due
+ *     day, within 7 days of it, counts from the start of its due day (Lagos) instead, so a late payment is worked out
+ *     into the week it was due in (doc: "Paid within 7 days of its due date, it counts from that date"). Never earlier
+ *     than the plan's first week.
+ *   - Refunds: a refund made within 30 days of delivery (else of shipping, else of payment), the 30 days the site
+ *     promises, takes the order out of its week, or a part refund the same share of every line's points and price
+ *     (as the current engine reverses a part refund). A refund made later leaves the order in.
+ *   - The buyer: the member ID on the order when it is a partner's; else, for an order with no member ID or an ID that
+ *     is nobody's, the one partner whose email it is (the shop's pack_bought_as_shopper()). Otherwise the buyer is a
+ *     customer, and the order is a customer order of the partner behind it: the owner frozen on the order
+ *     (compensation_sponsor_id), else the customer's sponsor. A customer order with no partner behind it earns nobody
+ *     anything and is not part of the week's sales (CODE-MAP 2.11 #8).
+ *   - Kind: a pack line from a partner is a pack; a Starter or Personal from a partner who has already bought one is
+ *     a reorder (first pack only); everything else from a partner is a reorder.
+ *   - Points to 2 decimals (rounded down); price in dollars: the line's net sales divided by the order's sales rate,
+ *     to the cent. A line under $30 for 25 points is left out and listed, so a person sees it (no bottle is sold under
+ *     $30 where the program runs).
+ *   - One customer is one email address, as everywhere in the shop.
+ *   - A pack paid by bank transfer carries activated_at: when its last accepted proof was uploaded, if before payment
+ *     (doc: "a bank-transfer proof uploaded before the deadline counts").
+ *   - Waiting at the close: a pack ordered by bank transfer, not paid and not closed at the close, whose last proof
+ *     uploaded before the close was not rejected before it.
+ *
+ * Times in the database are UTC (the server and MySQL run in UTC).
+ */
+
+require_once __DIR__.'/plan_engine.php';
+
+const PLAN_LOADER_PAID = ['captured', 'partially_refunded', 'refunded'];
+const PLAN_LOADER_REFUND_DAYS = 30;
+const PLAN_LOADER_LATE_SMARTSHIP_DAYS = 7;
+
+function plan_loader_rows(mysqli $db, string $sql, string $types = '', array $args = []): array
+{
+    if ($types === '') {
+        $result = $db->query($sql);
+        if (!$result) throw new RuntimeException('plan_loader_query_failed: '.$db->error);
+        return $result->fetch_all(MYSQLI_ASSOC);
+    }
+    $stmt = $db->prepare($sql);
+    if (!$stmt) throw new RuntimeException('plan_loader_prepare_failed: '.$db->error);
+    $stmt->bind_param($types, ...$args);
+    if (!$stmt->execute()) throw new RuntimeException('plan_loader_query_failed: '.$stmt->error);
+    return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}
+
+/* IN (...) over string values, in chunks, through one callback per chunk. */
+function plan_loader_in(mysqli $db, string $sqlWithIn, array $values, int $chunk = 500): array
+{
+    $out = [];
+    foreach (array_chunk(array_values(array_unique($values)), $chunk) as $part) {
+        $marks = implode(',', array_fill(0, count($part), '?'));
+        foreach (plan_loader_rows($db, str_replace('(?)', "({$marks})", $sqlWithIn), str_repeat('s', count($part)), $part) as $row) $out[] = $row;
+    }
+    return $out;
+}
+
+function plan_loader_key(string $id): string
+{
+    return strtoupper(trim($id));
+}
+
+/* A Lagos calendar date at 00:00 in Lagos, as a UTC time. */
+function plan_loader_lagos_midnight(string $date, array $rules): string
+{
+    return plan_engine_utc(plan_engine_ts($date.' 00:00:00') - 3600 * (int)$rules['lagos_utc_offset_hours']);
+}
+
+/* The first close the plan works out: the setting plan.first_close, when it is a weekly close time; else null. */
+function plan_loader_first_close(array $rules): ?string
+{
+    $value = function_exists('setting') ? setting('plan.first_close', null) : null;
+    if (!is_string($value) || !preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $value)) return null;
+    try {
+        $ts = plan_engine_ts($value);
+    } catch (Throwable $e) {
+        return null;
+    }
+    return plan_engine_close_of(plan_engine_utc($ts - 1), $rules) === $value ? $value : null;
+}
+
+/*
+ * Everything about the partners the loader needs, read once per run:
+ *   partners  [member id => [join_at, signup_at, origin, bought_before, title, country_on, email]]
+ *   canon     [KEY => member id] for every partner
+ *   enroller  [member id => member id], parent [member id => [member id, left|right]], slots taken twice in 'notes'
+ *   members   [KEY => true] every member ID of any kind (a partner or a customer account)
+ *   sponsorOf [KEY => sponsor member id] every active sponsor row (customers too)
+ *   byEmail   [email => [member id, ...]] partners by their email
+ */
+function plan_loader_world(mysqli $db, string $firstClose, array $rules): array
+{
+    $firstOpen = plan_engine_utc(plan_engine_ts($firstClose) - 7 * 86400);
+    $w = ['partners' => [], 'canon' => [], 'enroller' => [], 'parent' => [], 'members' => [], 'sponsorOf' => [], 'byEmail' => [], 'notes' => []];
+    $titles = [];
+    if (plan_loader_rows($db, "SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='m_rank_status'")[0]['n'] > 0) {
+        foreach (plan_loader_rows($db, 'SELECT participant_id, legacy_title_rank FROM m_rank_status WHERE legacy_title_rank>0') as $r) {
+            $titles[plan_loader_key((string)$r['participant_id'])] = max(0, min(8, (int)$r['legacy_title_rank']));
+        }
+    }
+    $rows = plan_loader_rows($db, "SELECT f.member_id, f.origin, f.signed_up_on, f.signed_up_at, f.first_pack_where, f.first_pack_at,
+            LOWER(TRIM(p.canonical_email)) email, COALESCE(mp.country_code,'') country
+        FROM m_partner_facts f
+        LEFT JOIN m_people p ON p.id=f.person_id
+        LEFT JOIN m_member_profiles mp ON mp.member_id=f.member_id
+        ORDER BY f.member_id");
+    $countryOn = [];
+    foreach ($rows as $r) {
+        $id = trim((string)$r['member_id']);
+        $key = plan_loader_key($id);
+        if ($id === '' || isset($w['canon'][$key]) || str_contains($id, '|')) continue;
+        $w['canon'][$key] = $id;
+        $signup = trim((string)$r['signed_up_at']) !== '' ? (string)$r['signed_up_at'] : plan_loader_lagos_midnight((string)$r['signed_up_on'], $rules);
+        $where = (string)($r['first_pack_where'] ?? '');
+        $bought = $where === 'old' || $where === 'old_mark'
+            || ($where === 'new' && trim((string)$r['first_pack_at']) !== '' && plan_engine_ts((string)$r['first_pack_at']) < plan_engine_ts($firstOpen));
+        $code = strtoupper(trim((string)$r['country']));
+        if (!array_key_exists($code, $countryOn)) $countryOn[$code] = $code !== '' && function_exists('country_mlm') && country_mlm($code);
+        $w['partners'][$id] = [
+            'join_at' => (string)$r['origin'] === 'old' ? $firstOpen : $signup,
+            'signup_at' => $signup,
+            'bought_before' => $bought,
+            'title' => $titles[$key] ?? 0,
+            'country_on' => $countryOn[$code],
+            'email' => (string)$r['email'],
+        ];
+        if ((string)$r['email'] !== '') $w['byEmail'][(string)$r['email']][] = $id;
+    }
+    foreach (plan_loader_rows($db, "SELECT DISTINCT legacy_distributor_id id FROM m_people WHERE legacy_distributor_id<>''") as $r) {
+        $w['members'][plan_loader_key((string)$r['id'])] = true;
+    }
+    foreach (plan_loader_rows($db, "SELECT member_id, sponsor_id FROM m_sponsor_relationships WHERE relationship_status='active' ORDER BY id") as $r) {
+        $m = plan_loader_key((string)$r['member_id']);
+        $s = plan_loader_key((string)$r['sponsor_id']);
+        if ($m === '' || $s === '' || $m === $s) continue;
+        $w['sponsorOf'][$m] = $s;
+        if (isset($w['canon'][$m], $w['canon'][$s])) $w['enroller'][$w['canon'][$m]] = $w['canon'][$s];
+    }
+    $taken = [];
+    foreach (plan_loader_rows($db, "SELECT member_id, parent_id, leg FROM m_binary_positions WHERE position_status='active' ORDER BY id") as $r) {
+        $m = plan_loader_key((string)$r['member_id']);
+        $par = plan_loader_key((string)$r['parent_id']);
+        $side = ['L' => 'left', 'R' => 'right'][strtoupper(trim((string)$r['leg']))] ?? null;
+        if (!isset($w['canon'][$m], $w['canon'][$par]) || $side === null || $m === $par) continue;
+        $id = $w['canon'][$m];
+        if (isset($w['parent'][$id])) continue;
+        $slot = $w['canon'][$par].'|'.$side;
+        if (isset($taken[$slot])) { $w['notes'][] = "{$id} is placed on {$w['canon'][$par]}'s {$side} side, which {$taken[$slot]} already holds: joined with no parent"; continue; }
+        $taken[$slot] = $id;
+        $w['parent'][$id] = [$w['canon'][$par], $side];
+    }
+    return $w;
+}
+
+/* The partner a buyer ID and email belong to, or null when the buyer is a customer. */
+function plan_loader_partner_of(array $w, string $userId, string $email): ?string
+{
+    $key = plan_loader_key($userId);
+    if ($key !== '' && isset($w['canon'][$key])) return $w['canon'][$key];
+    if ($key !== '' && isset($w['members'][$key])) return null;          // a customer's own account
+    $on = $w['byEmail'][$email] ?? [];
+    return count($on) === 1 ? $on[0] : null;
+}
+
+/*
+ * The partners who join at this close (keyed arrays for plan_engine_close(), enroller and parent first) and the country
+ * switches of those already in. $need: partner IDs that must be in by this close (buyers of the week's orders, partners
+ * with a proof waiting).
+ */
+function plan_loader_partners(array $w, array $state, string $closeAt, array $need, string $firstClose): array
+{
+    $closeTs = plan_engine_ts($closeAt);
+    $firstOpen = plan_engine_utc(plan_engine_ts($firstClose) - 7 * 86400);
+    $want = [];
+    foreach ($w['partners'] as $id => $p) {
+        if (!isset($state['p'][$id]) && plan_engine_ts($p['join_at']) < $closeTs) $want[$id] = true;
+    }
+    foreach ($need as $id) if (!isset($state['p'][(string)$id])) $want[(string)$id] = true;
+    /* anyone above a joining partner joins with them */
+    $queue = array_map('strval', array_keys($want));
+    while ($queue) {
+        $id = array_pop($queue);
+        foreach ([$w['enroller'][$id] ?? null, $w['parent'][$id][0] ?? null] as $up) {
+            if ($up !== null && !isset($state['p'][$up]) && !isset($want[$up])) { $want[$up] = true; $queue[] = $up; }
+        }
+    }
+    $out = [];
+    $done = [];
+    $visiting = [];
+    $add = static function (string $id) use (&$add, &$out, &$done, &$visiting, $w, $state, $firstOpen): void {
+        if (isset($done[$id]) || isset($state['p'][$id])) return;
+        if (isset($visiting[$id])) throw new RuntimeException("the team tree loops back on itself at {$id}");
+        $visiting[$id] = true;
+        foreach ([$w['enroller'][$id] ?? null, $w['parent'][$id][0] ?? null] as $up) if ($up !== null) $add($up);
+        unset($visiting[$id]);
+        $p = $w['partners'][$id];
+        $row = ['id' => $id, 'enroller' => $w['enroller'][$id] ?? null, 'parent' => $w['parent'][$id][0] ?? null,
+            'side' => $w['parent'][$id][1] ?? null, 'country_on' => $p['country_on'], 'signup_at' => $p['signup_at']];
+        if ($p['bought_before']) {
+            $row['bought_before'] = true;
+        } elseif (plan_engine_ts($p['signup_at']) < plan_engine_ts($firstOpen)) {
+            $row['hold_from'] = $firstOpen;
+        }
+        if ($p['title'] > 0) $row['title'] = $p['title'];
+        $out[] = $row;
+        $done[$id] = true;
+    };
+    $ids = array_map('strval', array_keys($want));
+    sort($ids, SORT_STRING);
+    foreach ($ids as $id) $add($id);
+    $country = [];
+    foreach ($state['p'] as $id => $p) {
+        $id = (string)$id;
+        if (isset($w['partners'][$id]) && (bool)$p['on'] !== $w['partners'][$id]['country_on']) $country[$id] = $w['partners'][$id]['country_on'];
+    }
+    return ['partners' => $out, 'country' => $country];
+}
+
+/* Points kept to 2 decimals, rounded down, as the text the engine reads ('' for none). */
+function plan_loader_points_text(string $bv, int $keepNum = 1, int $keepDen = 1): string
+{
+    if (!preg_match('/^(\d+)(?:\.(\d+))?$/', trim($bv), $m)) return '';
+    $hundredths = (int)$m[1] * 100 + (int)substr(str_pad($m[2] ?? '', 2, '0'), 0, 2);
+    $hundredths = intdiv($hundredths * $keepNum, $keepDen);
+    if ($hundredths <= 0) return '';
+    return intdiv($hundredths, 100).'.'.str_pad((string)($hundredths % 100), 2, '0', STR_PAD_LEFT);
+}
+
+/* A decimal amount as whole hundredths (cents), exactly ('12.345' keeps 12.34; amounts are stored with 2 decimals). */
+function plan_loader_hundredths(string $amount): int
+{
+    if (!preg_match('/^(-?)(\d+)(?:\.(\d+))?$/', trim($amount), $m)) return 0;
+    $v = (int)$m[2] * 100 + (int)substr(str_pad($m[3] ?? '', 2, '0'), 0, 2);
+    return $m[1] === '-' ? -$v : $v;
+}
+
+/*
+ * The orders whose time falls in the week [open, close), and the lines left out with the reason, as the records stood
+ * at $asOf (the time of the run: a payment or a refund recorded later is not seen yet).
+ * $state: the engine state before this close (who has bought). Returns ['orders' => [...], 'skipped' => [...],
+ * 'buyers' => [partner ids]].
+ */
+function plan_loader_orders(mysqli $db, array $w, array $state, string $closeAt, string $firstClose, array $rules, string $asOf): array
+{
+    $closeTs = plan_engine_ts($closeAt);
+    $openTs = $closeTs - 7 * 86400;
+    $firstOpenTs = plan_engine_ts($firstClose) - 7 * 86400;
+    $open = plan_engine_utc($openTs);
+    $until = plan_engine_utc($closeTs + (PLAN_LOADER_LATE_SMARTSHIP_DAYS + 1) * 86400);
+    $lines = plan_loader_rows($db, "SELECT o.id order_id, o.ref, o.user_id, LOWER(TRIM(o.email)) email, o.compensation_sponsor_id,
+            o.paid_at, o.delivered_at, o.shipped_at, o.commissionable_subtotal, o.sales_rate,
+            i.id line_id, i.is_pack, i.line_bv, i.net_line_sales
+        FROM m_orders o JOIN m_order_items i ON i.order_id=o.id
+        WHERE o.paid_at>=? AND o.paid_at<? AND o.paid_at<=? AND o.payment_status IN ('captured','partially_refunded','refunded') AND i.line_bv>0
+        ORDER BY o.paid_at, o.ref, i.id", 'sss', [$open, $until, $asOf]);
+    $refs = array_values(array_unique(array_map(static fn ($l) => (string)$l['ref'], $lines)));
+    $due = [];
+    if ($refs && plan_loader_rows($db, "SELECT COUNT(*) n FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='m_smartship_runs' AND column_name='due_date'")[0]['n'] > 0) {
+        foreach (plan_loader_in($db, "SELECT order_ref, MIN(due_date) due FROM m_smartship_runs WHERE due_date IS NOT NULL AND order_ref IN (?) GROUP BY order_ref", $refs) as $r) {
+            $due[(string)$r['order_ref']] = (string)$r['due'];
+        }
+    }
+    $refunds = [];
+    foreach ($refs ? plan_loader_in($db, "SELECT order_ref, kind, amount, created_at FROM m_payment_adjustments WHERE kind IN ('refund_full','refund_partial') AND order_ref IN (?) ORDER BY created_at, id", $refs) : [] as $r) {
+        if (plan_engine_ts((string)$r['created_at']) <= plan_engine_ts($asOf)) $refunds[(string)$r['order_ref']][] = $r;
+    }
+    $proofs = plan_loader_proofs($db, $refs);
+
+    /* the time each order counts at */
+    $orders = [];
+    foreach ($lines as $l) {
+        $ref = (string)$l['ref'];
+        if (!isset($orders[$ref])) {
+            $paidTs = plan_engine_ts((string)$l['paid_at']);
+            $at = $paidTs;
+            if (isset($due[$ref])) {
+                $dueTs = plan_engine_ts(plan_loader_lagos_midnight($due[$ref], $rules));
+                $lastTs = $dueTs + (PLAN_LOADER_LATE_SMARTSHIP_DAYS + 1) * 86400;
+                if ($paidTs > $dueTs && $paidTs < $lastTs && $dueTs >= $firstOpenTs) $at = $dueTs;
+            }
+            $orders[$ref] = ['at' => $at, 'paid' => $paidTs, 'row' => $l, 'lines' => []];
+        }
+        $orders[$ref]['lines'][] = $l;
+    }
+    $orders = array_filter($orders, static fn ($o) => $o['at'] >= $openTs && $o['at'] < $closeTs);
+    uasort($orders, static fn ($a, $b) => [$a['at'], (string)$a['row']['ref']] <=> [$b['at'], (string)$b['row']['ref']]);
+
+    [$sfN, $sfD] = $rules['sales_floor_per_point'];
+    $firstOnly = array_map(static fn ($x): string => plan_loader_points_text((string)$x), $rules['first_pack_only_points'] ?? []);
+    $bought = $state['bought'];
+    $out = [];
+    $skipped = [];
+    $notes = [];
+    $buyers = [];
+    foreach ($orders as $ref => $o) {
+        $row = $o['row'];
+        $ref = (string)$ref;
+        /* refunds within the promise */
+        $baseAt = trim((string)($row['delivered_at'] ?: ($row['shipped_at'] ?: $row['paid_at'])));
+        $deadline = plan_engine_ts($baseAt) + PLAN_LOADER_REFUND_DAYS * 86400;
+        $refunded = 0;
+        $full = false;
+        foreach ($refunds[$ref] ?? [] as $r) {
+            if (plan_engine_ts((string)$r['created_at']) > $deadline) continue;
+            $refunded += plan_loader_hundredths((string)$r['amount']);
+            if ((string)$r['kind'] === 'refund_full') $full = true;
+        }
+        $base = plan_loader_hundredths((string)$row['commissionable_subtotal']);
+        if ($full || ($refunded > 0 && $refunded >= $base)) {
+            $skipped[] = ['ref' => $ref, 'why' => 'refunded within '.PLAN_LOADER_REFUND_DAYS.' days'];
+            continue;
+        }
+        $keepNum = $base > 0 ? $base - $refunded : 1;
+        $keepDen = $base > 0 ? $base : 1;
+
+        $email = (string)$row['email'];
+        $partner = plan_loader_partner_of($w, (string)$row['user_id'], $email);
+        $behind = null;
+        $customer = null;
+        if ($partner === null) {
+            $owner = plan_loader_key((string)$row['compensation_sponsor_id']);
+            $participant = trim((string)$row['user_id']) !== '' ? plan_loader_key((string)$row['user_id'])
+                : ($email !== '' ? 'EMAIL-'.strtoupper(substr(hash('sha256', $email), 0, 32)) : '');
+            if ($owner === '' || !isset($w['canon'][$owner])) $owner = $w['sponsorOf'][$participant] ?? '';
+            if ($owner === '' || !isset($w['canon'][$owner])) {
+                $skipped[] = ['ref' => $ref, 'why' => 'a customer order with no partner behind it'];
+                continue;
+            }
+            $behind = $w['canon'][$owner];
+            $customer = $email !== '' ? 'C'.substr(hash('sha256', $email), 0, 32) : 'U'.$participant;
+        }
+        $activated = null;
+        if (isset($proofs[$ref])) {
+            $p = plan_loader_proof_before($proofs[$ref], $o['paid']);
+            if ($p !== null && $p < $o['paid']) $activated = plan_engine_utc($p);
+        }
+        foreach ($o['lines'] as $l) {
+            $pts = plan_loader_points_text((string)$l['line_bv'], $keepNum, $keepDen);
+            if ($pts === '') continue;
+            $rate = (float)$l['sales_rate'] > 0 ? (string)$l['sales_rate'] : '1';
+            $netCents = plan_loader_hundredths((string)$l['net_line_sales']);
+            $usdCents = (int)round(($netCents * $keepNum / $keepDen) / (float)$rate);
+            $ptsMilli = plan_engine_points($pts);
+            $floor = plan_engine_div_up($ptsMilli * 100 * $sfN, 1000 * $sfD);
+            if ($usdCents < $floor && $usdCents >= $floor - 1 && $keepNum !== $keepDen) $usdCents = $floor;   // a part refund's rounding, never a real price
+            if ($usdCents < $floor) {
+                $skipped[] = ['ref' => $ref, 'why' => '$'.plan_engine_money($usdCents).' for '.$pts.' points is under $30 a bottle'];
+                continue;
+            }
+            $order = ['ref' => $ref, 'price' => plan_engine_money($usdCents), 'points' => $pts, 'paid_at' => plan_engine_utc($o['at'])];
+            if ($partner !== null) {
+                $kind = (int)$l['is_pack'] === 1 ? 'pack' : 'reorder';
+                if ($kind === 'pack' && (isset($bought[$partner]) || !empty($w['partners'][$partner]['bought_before'])) && in_array($pts, $firstOnly, true)) {
+                    $kind = 'reorder';
+                    $notes[] = "order {$ref}: a Starter or Personal from {$partner}, who has bought a pack, counted as a reorder";
+                }
+                if ($kind === 'pack') {
+                    $bought[$partner] = true;
+                    if ($activated !== null) $order['activated_at'] = $activated;
+                }
+                $order += ['kind' => $kind, 'buyer' => $partner];
+                $buyers[$partner] = true;
+            } else {
+                $order += ['kind' => 'customer', 'buyer' => $behind, 'customer' => $customer];
+                $buyers[$behind] = true;
+            }
+            $out[] = $order;
+        }
+    }
+    return ['orders' => $out, 'skipped' => $skipped, 'notes' => $notes, 'buyers' => array_map('strval', array_keys($buyers))];
+}
+
+/* Proof uploads and rejections of bank-transfer orders: [ref => [[ts, 'proof_submitted'|'proof_rejected'], ...]] in time order. */
+function plan_loader_proofs(mysqli $db, array $refs): array
+{
+    $out = [];
+    if (!$refs) return $out;
+    foreach (plan_loader_in($db, "SELECT order_ref, event_type, created_at FROM m_bank_transfer_events
+        WHERE event_type IN ('proof_submitted','proof_rejected') AND order_ref IN (?) ORDER BY created_at, id", $refs) as $r) {
+        $out[(string)$r['order_ref']][] = [plan_engine_ts((string)$r['created_at']), (string)$r['event_type']];
+    }
+    return $out;
+}
+
+/* The upload time of the last proof sent before $ts that was not rejected before $ts, or null. */
+function plan_loader_proof_before(array $events, int $ts): ?int
+{
+    $last = null;
+    foreach ($events as [$at, $type]) {
+        if ($at >= $ts) break;
+        $last = $type === 'proof_submitted' ? $at : null;
+    }
+    return $last;
+}
+
+/* Partners with a pack ordered by bank transfer, not paid and not closed at the close, whose proof was in before it:
+   [member id => earliest such proof upload time (UTC)]. */
+function plan_loader_pending(mysqli $db, array $w, string $closeAt): array
+{
+    $closeTs = plan_engine_ts($closeAt);
+    $rows = plan_loader_rows($db, "SELECT b.order_ref, o.user_id, LOWER(TRIM(o.email)) email
+        FROM m_bank_transfer_orders b JOIN m_orders o ON o.ref=b.order_ref
+        WHERE b.created_at<? AND (o.paid_at IS NULL OR o.paid_at>=?) AND (b.closed_at IS NULL OR b.closed_at>=?)
+          AND EXISTS (SELECT 1 FROM m_order_items i WHERE i.order_id=o.id AND i.is_pack=1)", 'sss', [$closeAt, $closeAt, $closeAt]);
+    if (!$rows) return [];
+    $proofs = plan_loader_proofs($db, array_map(static fn ($r) => (string)$r['order_ref'], $rows));
+    $out = [];
+    foreach ($rows as $r) {
+        $partner = plan_loader_partner_of($w, (string)$r['user_id'], (string)$r['email']);
+        $p = $partner !== null ? plan_loader_proof_before($proofs[(string)$r['order_ref']] ?? [], $closeTs) : null;
+        if ($p === null) continue;
+        if (!isset($out[$partner]) || $p < $out[$partner]) $out[$partner] = $p;
+    }
+    ksort($out, SORT_STRING);
+    return array_map('plan_engine_utc', $out);
+}
+
+/*
+ * The whole input of one close, as the records stood at $asOf. $state is the engine state before it. Returns ['week' => input for plan_engine_close(),
+ * 'skipped' => lines left out, 'notes' => anything a person should read].
+ */
+function plan_loader_week(mysqli $db, array $w, array $state, string $closeAt, string $firstClose, array $rules, string $asOf): array
+{
+    $o = plan_loader_orders($db, $w, $state, $closeAt, $firstClose, $rules, $asOf);
+    $pending = plan_loader_pending($db, $w, $closeAt);
+    $people = plan_loader_partners($w, $state, $closeAt, array_merge($o['buyers'], array_map('strval', array_keys($pending))), $firstClose);
+    return [
+        'week' => ['close_at' => $closeAt, 'partners' => $people['partners'], 'country' => $people['country'],
+            'orders' => $o['orders'], 'pending' => $pending],
+        'skipped' => $o['skipped'],
+        'notes' => array_merge($w['notes'], $o['notes']),
+    ];
+}
+
+/* The customers who bought before the plan's first week (their next order is a reorder): [customer key => true]. */
+function plan_loader_customers_before(mysqli $db, array $w, string $firstClose): array
+{
+    $firstOpen = plan_engine_utc(plan_engine_ts($firstClose) - 7 * 86400);
+    $seen = [];
+    foreach (plan_loader_rows($db, "SELECT DISTINCT o.user_id, LOWER(TRIM(o.email)) email FROM m_orders o
+        WHERE o.paid_at<? AND o.payment_status IN ('captured','partially_refunded')", 's', [$firstOpen]) as $r) {
+        if (plan_loader_partner_of($w, (string)$r['user_id'], (string)$r['email']) !== null) continue;
+        $email = (string)$r['email'];
+        $participant = trim((string)$r['user_id']) !== '' ? plan_loader_key((string)$r['user_id'])
+            : ($email !== '' ? 'EMAIL-'.strtoupper(substr(hash('sha256', $email), 0, 32)) : '');
+        $seen[$email !== '' ? 'C'.substr(hash('sha256', $email), 0, 32) : 'U'.$participant] = true;
+    }
+    ksort($seen, SORT_STRING);
+    return $seen;
+}

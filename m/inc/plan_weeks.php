@@ -217,6 +217,14 @@ function plan_weeks_again_input(mysqli $db, array $world, array $before, array $
     ];
 }
 
+/* The job's lock, one per database (MySQL's named locks are server-wide; a server may hold more than one shop's database). */
+function plan_weeks_lock_name(mysqli $db): string
+{
+    $q = $db->query('SELECT DATABASE()');
+    $name = $q ? (string)($q->fetch_row()[0] ?? '') : '';
+    return 'upward_plan_weeks.'.substr(hash('sha256', $name), 0, 32);
+}
+
 /*
  * The weekly job. $nowUtc: the time to run as ('Y-m-d H:i:s' UTC). Returns ['status' => off|waiting|skipped|ok|failed,
  * 'line' => one line for the scheduler's log, 'new' => closes worked out, 'again' => closes worked out again].
@@ -233,7 +241,8 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
     $latest = plan_engine_utc(plan_engine_ts(plan_engine_close_of($nowUtc, $rules)) - 7 * 86400);
     if (plan_engine_ts($latest) < plan_engine_ts($first)) return ['status' => 'waiting', 'line' => "Reward Plan weeks: the first close is {$first}"] + $out;
 
-    $lock = $db->query("SELECT GET_LOCK('upward_plan_weeks', 0) got");
+    $lockName = $db->real_escape_string(plan_weeks_lock_name($db));
+    $lock = $db->query("SELECT GET_LOCK('{$lockName}', 0) got");
     if (!$lock || (int)($lock->fetch_assoc()['got'] ?? 0) !== 1) return ['status' => 'skipped', 'line' => 'Reward Plan weeks: another run is working; skipped'] + $out;
     try {
         $fingerprint = plan_engine_rules_fingerprint($rules);
@@ -323,7 +332,7 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
         $out['status'] = 'failed';
         $out['line'] = 'Reward Plan weeks: not worked out ('.$e->getMessage().')';
     } finally {
-        $db->query("DO RELEASE_LOCK('upward_plan_weeks')");
+        $db->query("DO RELEASE_LOCK('{$lockName}')");
     }
     return $out;
 }

@@ -415,6 +415,20 @@ $after = pw_cells($db, $family, '');
 pw_ok('the weeks worked out again (after three refunds, a late Smartship and a stopped run) equal the same weeks worked out fresh in one run, cell for cell', $fresh['status'] === 'ok' && count($fresh['new']) === 9 && $before && !pw_diff($after, $before) && $revs > 9,
     json_encode(array_slice(pw_diff($after, $before), 0, 4, true)));
 
+/* one run at a time per database; another database's run on the same server does not block this one */
+$other = mysqli_init();
+$cfg = db_config();
+$other->real_connect((string)$cfg['host'], (string)$cfg['user'], (string)$cfg['pass'], (string)$cfg['name'], (int)($cfg['port'] ?? 3306));
+$other->query("SELECT GET_LOCK('".$other->real_escape_string(plan_weeks_lock_name($other))."', 0)");
+$busy = plan_weeks_run($db, $late);
+$other->query('SELECT RELEASE_ALL_LOCKS()');
+$other->query("SELECT GET_LOCK('upward_plan_weeks.".substr(hash('sha256', 'another_shop_db'), 0, 32)."', 0)");
+$free = plan_weeks_run($db, $late);
+$other->query('SELECT RELEASE_ALL_LOCKS()');
+$other->close();
+pw_ok('while a run holds this database\'s lock another run is skipped; a run for another database on the same server does not block it',
+    $busy['status'] === 'skipped' && $free['status'] === 'ok' && str_contains($free['line'], 'nothing new'), $busy['line'].' / '.$free['line']);
+
 /* the settings and the rules cannot change under stored weeks */
 pw_setting($db, 'plan.first_close', '2027-01-11 22:00:00');
 $r = plan_weeks_run($db, plan_engine_utc(plan_engine_ts($late) + 60));

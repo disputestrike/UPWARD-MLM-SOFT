@@ -309,8 +309,8 @@ $waited = static function (int $id, string $from, int $days, string $pendingRef 
 foreach ([30, 27] as $wait) {
     $lp = $start('FAIL', $wed); $waited($lp, $wed, $wait); $paidOn = $plus($wed, $wait);
     $r = smartship_run_one($db, $lp, $paidOn.' 08:00:00'); $after = $next($lp); $r2 = smartship_run_one($db, $lp, $plus($paidOn, 1).' 08:00:00');
-    ps_ok('closed unpaid after '.$wait.' days and paid again: the next renewal is a whole rhythm ahead, not a day gone or the next day, and the payment is recorded as late',
-        ($r['code'] ?? '') === 'renewed' && $after >= $plus($paidOn, 25) && $after <= $plus($paidOn, 28) && in_array($weekday($after), ['Tue', 'Wed', 'Thu', 'Fri', 'Sat'], true) && ($r2['code'] ?? '') === 'not_due' && $dueOf($lp) === $wed,
+    ps_ok('closed unpaid after '.$wait.' days and paid again: the next renewal stays on its own day, the first one more than 7 days after the payment (not a day gone, not days later with no reminder), and the payment is recorded as late',
+        ($r['code'] ?? '') === 'renewed' && $after === $plus($wed, 56) && $after > $plus($paidOn, 7) && ($r2['code'] ?? '') === 'not_due' && $dueOf($lp) === $wed,
         json_encode([$r, $r2]).' next '.$after.' due '.$dueOf($lp));
     $cancel($lp);
 }
@@ -319,6 +319,47 @@ $lr = $start('FAIL', $wed); $ngSet('brand_partner_program=0'); $waited($lr, $wed
 $r = smartship_run_one($db, $lr, $plus($wed, 30).' 08:00:00'); $ngSet('brand_partner_program=1');
 ps_ok('where the program does not run, a renewal paid after a long wait is set as it always was: its date less the retry\'s days, plus the rhythm', ($r['code'] ?? '') === 'renewed' && $next($lr) === $plus($wed, 30 - 2 + 28), json_encode($r).' '.$next($lr));
 $cancel($lr);
+$lr = $start('FAIL', $wed); $ngSet('brand_partner_program=0'); $waited($lr, $wed, 3);
+$r = smartship_run_one($db, $lr, $plus($wed, 3).' 08:00:00'); $ngSet('brand_partner_program=1');
+ps_ok('... and after a wait of 3 days too (the US keeps the dates it had before the plan)', ($r['code'] ?? '') === 'renewed' && $next($lr) === $plus($wed, 3 - 2 + 28), json_encode($r).' '.$next($lr));
+$cancel($lr);
+
+/* the job was down for days: the first try ran late and failed, the retry the next day was paid */
+foreach ([4, 8] as $down) {
+    $jd = $start('FAIL', $wed); $GLOBALS['psh_mode'] = 'fail';
+    $r1 = smartship_run_one($db, $jd, $plus($wed, $down).' 08:00:00'); $GLOBALS['psh_mode'] = 'ok'; $retryOn = $next($jd);
+    $r2 = smartship_run_one($db, $jd, $retryOn.' 08:00:00');
+    ps_ok('the job down '.$down.' days, then a failed try and a paid retry: the next renewal keeps its day, 28 days after the day it was due',
+        ($r1['code'] ?? '') === 'retry_scheduled' && $retryOn > $plus($wed, $down) && ($r2['code'] ?? '') === 'renewed' && $next($jd) === $plus($wed, 28) && $dueOf($jd) === $wed,
+        json_encode([$r1, $r2]).' retry '.$retryOn.' next '.$next($jd).' due '.$dueOf($jd));
+    $cancel($jd);
+}
+/* the job was down for weeks: the renewal charged when it came back is followed by the next one only after a reminder */
+foreach ([20 => 28, 25 => 56, 27 => 56] as $down => $want) {
+    $jw = $start('FAIL', $wed); $r = smartship_run_one($db, $jw, $plus($wed, $down).' 08:00:00');
+    ps_ok('the job down '.$down.' days: the renewal is charged when it comes back and the next is '.$want.' days after the day it was due, more than 7 days on, so its reminder goes out first',
+        ($r['code'] ?? '') === 'renewed' && $next($jw) === $plus($wed, $want) && $next($jw) > $plus($wed, $down + 7), json_encode($r).' next '.$next($jw));
+    $cancel($jw);
+}
+
+/* a renewal that failed, then the Smartship was paused and resumed: a resume is a new date like any other */
+$pastDay = static function (int $daysAgo): string {   /* the nearest Tuesday to Saturday at least that many days ago */
+    $ts = strtotime('today -'.$daysAgo.' days'); while (in_array((int)date('N', $ts), [7, 1], true)) $ts = strtotime('-1 day', $ts);
+    return date('Y-m-d', $ts);
+};
+foreach (['partner' => 40, 'admin' => 40, 'partner soon after' => 3] as $who => $ago) {
+    $due = $pastDay($ago); $pr = $start('FAIL', $wed);
+    ps_run($db, "UPDATE m_subscriptions SET next_run_at='{$due} 00:00:00',next_ship='{$due}',created_at='".$plus($due, -28)." 10:00:00' WHERE id={$pr}");
+    $GLOBALS['psh_mode'] = 'fail'; $r1 = smartship_run_one($db, $pr, $due.' 08:00:00'); $GLOBALS['psh_mode'] = 'ok';
+    if ($who === 'admin') { smartship_admin_status($db, $pr, 'pause', 'asked by phone', 'planship'); $res = smartship_admin_status($db, $pr, 'resume', 'asked by phone', 'planship'); }
+    else { smartship_pause($db, $pr, $owner('FAIL')); $res = smartship_resume($db, $pr, $owner('FAIL')); }
+    $resumedOn = $next($pr); $r2 = smartship_run_one($db, $pr, $resumedOn.' 08:00:00');
+    $wantDue = $due <= $plus($resumedOn, -28) ? $resumedOn : $due;
+    ps_ok('a failed renewal, paused and resumed by the '.$who.' ('.$ago.' days later): paid on the resumed day, it is recorded as due '.($wantDue === $due ? 'on its first day (under a rhythm, the 7 days still count from it)' : 'that day, not weeks late'),
+        ($r1['code'] ?? '') === 'retry_scheduled' && !empty($res['ok']) && ($r2['code'] ?? '') === 'renewed' && $dueOf($pr) === $wantDue && ($ago < 28 ? $wantDue === $due : $wantDue === $resumedOn),
+        json_encode([$r1, $res, $r2]).' resumed '.$resumedOn.' due '.$dueOf($pr));
+    $cancel($pr);
+}
 /* a payment confirmed weeks after it was taken */
 $pl = $start('FAIL', $wed); $lateRef = 'PSH-LATEPAID-'.$pl;
 ps_run($db, "INSERT INTO m_orders (ref,email,user_id,status,payment_status,total,created_at) VALUES ('{$lateRef}','fail@planship.test','PSH-FAIL','paid','captured',51375,NOW())");

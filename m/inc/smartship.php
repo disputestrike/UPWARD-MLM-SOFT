@@ -246,9 +246,10 @@ function smartship_lines_text(mysqli $db, array $subscription): array
 }
 
 /* The days, counted from the renewal date, a payment is tried: 0, 2 and 4, or 0, 1 and 2 where the Reward Plan runs. */
+const SMARTSHIP_PLAN_RETRY_DAYS = [0, 1, 2];   /* the last try is in before the week closes (plan_smartship.php) */
 function smartship_retry_days(?array $country = null): array
 {
-    if ($country !== null && plan_shop($country)) return [0, 1, 2];   /* the last try is in before the week closes (plan_smartship.php) */
+    if ($country !== null && plan_shop($country)) return SMARTSHIP_PLAN_RETRY_DAYS;
     $raw = setting('smartship.retry_days', '0,2,4');
     $parts = is_array($raw) ? $raw : preg_split('/[,\s]+/', (string)$raw, -1, PREG_SPLIT_NO_EMPTY);
     $days = [];
@@ -978,23 +979,28 @@ function smartship_needs_review_ref(mysqli $db, int $subscriptionId): string
     return (string)(($st->get_result()->fetch_row() ?: [''])[0] ?? '');
 }
 
-/* The scheduled date a renewal belongs to, before any retry moved it (no drift after a retry). With $db, a retry reads the
-   day its first try ran, so the answer does not depend on the retry days in force now (the program switch sets them). That
-   first try counts only when it is this renewal's: no more than SMARTSHIP_RETRY_SPAN days before the day the retry is set
-   for. A renewal that waited days for a payment's result (its date moves a day at a time) is measured as before. */
-const SMARTSHIP_RETRY_SPAN = 4;   /* the last retry is at most 4 days after the first try (day 0, 2, 4; day 0, 1, 2 where the program runs) */
+/* The scheduled date a renewal belongs to, before any retry moved it (no drift after a retry). Where the program runs, a
+   retry reads the day its first try was set for, so the answer does not depend on the retry days in force now (the program
+   switch sets them) nor on how late the try ran (the job was down, or the renewal waited for a payment's result). That
+   first try is always this renewal's: failure_count is above 0 only after a failed try, and every move by the customer, an
+   admin or a price hold, and every paid renewal, sets it back to 0, so the next try is a first try again. Where the program
+   does not run, dates are worked out exactly as before the plan (back from the retry day by the retry days), except a retry
+   that sits exactly where the program's own retry days put it: the program was switched off between two tries. */
 function smartship_scheduled_base(array $subscription, string $nowSql, ?mysqli $db = null): string
 {
     $at = smartship_date_sql((string)($subscription['next_run_at'] ?: $subscription['next_ship'] ?: $nowSql));
     $failures = (int)($subscription['failure_count'] ?? 0);
     if ($failures <= 0) return $at;
-    $earliest = date('Y-m-d', strtotime($at.' -'.SMARTSHIP_RETRY_SPAN.' days'));
+    $country = smartship_country_for($subscription);
     if ($db && ($first = $db->prepare('SELECT run_date FROM m_smartship_runs WHERE subscription_id=? AND attempt_no=1 ORDER BY id DESC LIMIT 1'))) {
         $id = (int)($subscription['id'] ?? 0);
         $first->bind_param('i', $id);
-        if ($first->execute() && ($row = $first->get_result()->fetch_row()) && (string)$row[0] !== '' && (string)$row[0] <= $at && (string)$row[0] >= $earliest) return smartship_date_sql((string)$row[0]);
+        if ($first->execute() && ($row = $first->get_result()->fetch_row()) && (string)$row[0] !== '' && ($firstDay = smartship_date_sql((string)$row[0])) <= $at) {
+            $planDay = date('Y-m-d', strtotime($firstDay.' +'.SMARTSHIP_PLAN_RETRY_DAYS[min($failures, count(SMARTSHIP_PLAN_RETRY_DAYS) - 1)].' days'));
+            if (plan_shop($country) || $at === $planDay) return $firstDay;
+        }
     }
-    $retries = smartship_retry_days(smartship_country_for($subscription));
+    $retries = smartship_retry_days($country);
     $offset = (int)($retries[min($failures, count($retries) - 1)] ?? 0);
     return date('Y-m-d', strtotime($at.' -'.$offset.' days'));
 }
@@ -1005,13 +1011,17 @@ function smartship_advance(mysqli $db, array $subscription, string $nowSql): str
     $interval = smartship_interval_of($subscription);
     $country = smartship_country_for($subscription);
     $base = smartship_scheduled_base($subscription, $nowSql, $db);
-    $today = smartship_date_sql($nowSql);
-    /* never a day already gone or today (a renewal confirmed paid long after it ran): one rhythm on until it is ahead, so
-       nothing is charged twice in a row and no run day is reused */
-    for ($step = 1; $step <= 60; $step++) {
-        $nextRun = date('Y-m-d H:i:s', strtotime($base.' +'.($interval * $step).' days'));
-        if (plan_shop($country)) $nextRun = plan_smartship_day($nextRun, $country).' 00:00:00';
-        if (smartship_date_sql($nextRun) > $today) break;
+    $nextRun = date('Y-m-d H:i:s', strtotime($base.' +'.$interval.' days'));
+    if (plan_shop($country)) {
+        /* Where the program runs, the next renewal is always more than the notice period away, so its reminder goes out
+           first (smartship_send_notices() reminds a renewal exactly that many days ahead). A renewal charged late (the job
+           was down, or a payment's result came weeks later) moves on one rhythm at a time until it is: never a day gone,
+           never today, never a charge days after the last one with no reminder. Elsewhere the date is as before. */
+        $remindBy = date('Y-m-d', strtotime(smartship_date_sql($nowSql).' +'.smartship_notice_days().' days'));
+        for ($step = 1; $step <= 60; $step++) {
+            $nextRun = plan_smartship_day(date('Y-m-d H:i:s', strtotime($base.' +'.($interval * $step).' days')), $country).' 00:00:00';
+            if (smartship_date_sql($nextRun) > $remindBy) break;
+        }
     }
     $legacyNext = date('Y-m-d', strtotime($nextRun));
     $id = (int)$subscription['id'];

@@ -66,9 +66,9 @@ function plan_smartship_gap_text(array $subscription, string $was, string $now):
 /* The day the renewal that now runs was first due: the plan gives a late payment 7 days from it. A retry, a renewal that
    waited for a new reminder or for a payment's result (however many times, however long), or one whose date the customer
    moved after a failed try keeps the day of the first try ($dueDate is the day this one is set for, $runId its own row).
-   The chain ends at a paid, paused or duplicate run, and at the customer's own move to the next renewal since the last
-   try: a skip, or a new date a whole delivery rhythm ($intervalDays) or more after the first due day. Only the customer
-   ends it: the system's own moves (retries, holds, waits) never do. */
+   The chain ends at a paid, paused or duplicate run, and at a move to the next renewal by the customer or an admin since
+   the last try: a skip, or a new date (Change date, or a resume after a pause) a whole delivery rhythm ($intervalDays) or
+   more after the first due day. The system's own moves (retries, holds, waits) never end it. */
 function plan_smartship_due_date(mysqli $db, int $subscriptionId, int $runId, string $dueDate, int $intervalDays = PLAN_SMARTSHIP_DAYS): string
 {
     $stmt = $db->prepare("SELECT due_date,outcome,created_at FROM m_smartship_runs WHERE subscription_id=? AND id<? ORDER BY id DESC LIMIT 1");
@@ -79,14 +79,14 @@ function plan_smartship_due_date(mysqli $db, int $subscriptionId, int $runId, st
     if (!$last || (string)$last['due_date'] === '' || in_array((string)$last['outcome'], ['success', 'duplicate', 'paused'], true)) return $dueDate;
     $first = (string)$last['due_date'];
     if ($first >= $dueDate) return $dueDate;
-    $moves = $db->prepare("SELECT action FROM m_smartship_audit WHERE subscription_id=? AND created_at>=? AND action IN ('skip_next','change_date')");
+    $moves = $db->prepare("SELECT action FROM m_smartship_audit WHERE subscription_id=? AND created_at>=? AND action IN ('skip_next','change_date','active','admin_resume')");
     if (!$moves) return $first;
     $since = (string)$last['created_at'];
     $moves->bind_param('is', $subscriptionId, $since);
     if (!$moves->execute()) return $first;
     $actions = array_column($moves->get_result()->fetch_all(MYSQLI_ASSOC), 'action');
     if (in_array('skip_next', $actions, true)) return $dueDate;
-    if (in_array('change_date', $actions, true) && $first <= date('Y-m-d', strtotime($dueDate.' -'.max(1, $intervalDays).' days'))) return $dueDate;
+    if (array_intersect(['change_date', 'active', 'admin_resume'], $actions) && $first <= date('Y-m-d', strtotime($dueDate.' -'.max(1, $intervalDays).' days'))) return $dueDate;
     return $first;
 }
 

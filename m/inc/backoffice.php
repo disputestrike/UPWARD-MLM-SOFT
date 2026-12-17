@@ -257,7 +257,8 @@ function backoffice_home(mysqli $db, array $person): array
     $pack = backoffice_enrollment_for_member($db, $me);
     if ($pack) {
         try { $pack = backoffice_pack_reconcile($db, $pack); } catch (Throwable $error) { /* show what is stored */ }
-        if ((string)$pack['status'] !== 'paid') $out['pack'] = $pack;
+        /* a partner who has since bought a pack in the shop has their first pack: nothing is waiting for them here */
+        if ((string)$pack['status'] !== 'paid' && !pack_bought_before((string)($person['canonical_email'] ?? ''), $me)) $out['pack'] = $pack;
     }
     $out['legacy'] = bo_row($db, "SELECT amount,legacy_status FROM m_legacy_balances WHERE participant_id=? AND balance_type='payout' ORDER BY id DESC LIMIT 1", 's', [$me]);
     return $out;
@@ -1079,7 +1080,14 @@ function backoffice_pack_reserve(mysqli $db, ?array $enrollment, string $actor, 
         $country = country_get((string)$enrollment['country_code']);
         if (!$country || (int)$country['enabled'] !== 1) return ['ok' => false, 'message' => 'That country is not open for orders.'];
         $product = pack_for_country((int)$enrollment['product_id'], $country);
+        if (!$product && ($product = pack_replacement((int)$enrollment['product_id'], $country))) {
+            /* the pack chosen at sign-up is no longer sold here: the pack with the same points takes its place */
+            bo_exec($db, 'UPDATE m_backoffice_enrollments SET product_id=? WHERE id=?', 'ii', [(int)$product['product_id'], (int)$enrollment['id']]);
+            backoffice_enrollment_event($db, $ref, 'pack_changed', '', 'The pack chosen at sign-up is no longer sold here; now '.(string)$product['product_name'], $actor);
+        }
         if (!$product) return ['ok' => false, 'message' => 'That pack is no longer available. Ask the office to change it.'];
+        $refused = pack_order_refusal([['product_id' => (int)$product['product_id'], 'is_pack' => 1, 'name' => (string)$product['product_name']]], $country, (string)$person['canonical_email'], $memberId);
+        if ($refused !== '') return ['ok' => false, 'message' => $refused];
         $state = (string)$enrollment['ship_state'];
         $quote = backoffice_pack_quote($product, $country, $state);
         if ((float)$quote['total'] <= 0) return ['ok' => false, 'message' => 'That pack has no member price in this country yet.'];
@@ -1284,6 +1292,8 @@ function backoffice_pack_paystack_start(mysqli $db, array $enrollment, string $a
         }
         $items = backoffice_order_items($db, (int)$order['id']);
         if (!$items) return ['ok' => false, 'message' => 'The reserved order has no items.'];
+        $refused = pack_reserved_refusal($items, country_get((string)$order['country_code']), (string)$order['email'], (string)$order['user_id']);
+        if ($refused !== '') return ['ok' => false, 'message' => $refused];
         $context = ['currency' => $currency, 'country_code' => (string)$order['country_code'], 'sales_rate' => (float)$order['sales_rate'], 'commission_rate' => (float)$order['commission_rate']];
         $lines = [];
         foreach ($items as $item) {

@@ -97,8 +97,8 @@ try {
 }
 lp_check('nothing the test made is left behind', (int)lp_scalar($db, "SELECT COUNT(*) FROM eshop_products WHERE product_id BETWEEN 9700100 AND 9700199") === 0);
 
-$prepare = (string)file_get_contents(__DIR__.'/../bin/launch-prepare.php');
-lp_check('the deploy step publishes the launch packs once their bottles are on sale, and only once', strpos($prepare, "sku LIKE 'UPW-PACK-%'") !== false && strpos($prepare, 'catalog_product_row_available($it[\'row\'])') !== false && strpos($prepare, "'launch.published.'.strtolower(str_replace('-', '_', (string)\$row['sku']))") !== false);
+$prepare = (string)file_get_contents(__DIR__.'/../bin/launch-prepare.php').(string)file_get_contents(__DIR__.'/../m/inc/packs.php');   /* packs_publish_once() */
+lp_check('the deploy step publishes the launch packs once their bottles are on sale, and only once', strpos($prepare, 'packs_publish_once($db, static fn') !== false && strpos($prepare, "sku LIKE 'UPW-PACK-%'") !== false && strpos($prepare, 'catalog_product_row_available($it[\'row\'])') !== false && strpos($prepare, "'launch.published.'.strtolower(str_replace('-', '_', (string)\$row['sku']))") !== false);
 
 echo $failures === 0 ? "\nLAUNCH PACKS PASS\n" : "\nLAUNCH PACKS FAIL ({$failures})\n";
 exit($failures === 0 ? 0 : 1);

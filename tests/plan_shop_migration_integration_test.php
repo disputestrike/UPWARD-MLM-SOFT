@@ -36,7 +36,7 @@ $migration = require __DIR__.'/../database/migrations/20261217_098_reward_plan_s
 /* sku => [retail, member, points, bv, Nigerian retail, Nigerian member] as they are today; null = not set */
 $line = [
     'UPW-CELLIFEIQ-60' => [39.99, 25.00, 25, 25, 30.00, null], 'UPW-CARDIOFLOW-60' => [39.99, 25.00, 25, 25, 30.00, null], 'UPW-PRESSBALANCE-60' => [39.99, 25.00, 25, 25, 30.00, null],
-    'UPW-GLUCOSEMAX-60' => [39.99, 25.00, 25, 25, 30.00, null], 'UPW-PRIMEMAX-60' => [39.99, 25.00, 25, 25, 30.00, null], 'UPW-UROBALANCE-60' => [39.99, 25.00, 25, 25, null, null],
+    'UPW-GLUCOSEMAX-60' => [39.99, 25.00, 25, 25, 'NULL', 31.00], 'UPW-PRIMEMAX-60' => [39.99, 25.00, 25, 25, 30.00, null], 'UPW-UROBALANCE-60' => [39.99, 25.00, 25, 25, null, null],
     'UPW-MAXDETOX-60' => [34.99, 25.19, 0, 15, 35.78, null], 'UPW-ONFIRE-60' => [49.99, 40.00, 0, 30, 69.90, 45.25], 'UPW-THRIVE-60' => [49.99, 40.00, 0, 40, 79.90, 55.23],
 ];
 $db->begin_transaction();
@@ -78,6 +78,7 @@ try {
     pm_check('every bottle of the line carries 25 points', $off === [], implode(',', $off));
     pm_check('no US price, member price, name, status or stock changed on any bottle or pack', pm_rows($db, "SELECT product_id,product_name,price,dp,status,is_pack,pack_pv,qty FROM eshop_products WHERE product_id IN ({$idList}) ORDER BY product_id") === $usBefore);
     pm_check('Nigeria: the six launch bottles and MaxDetox are $36 and $30, one with no Nigerian price before included', $ng('UPW-CELLIFEIQ-60') === [36.0, 30.0] && $ng('UPW-PRIMEMAX-60') === [36.0, 30.0] && $ng('UPW-UROBALANCE-60') === [36.0, 30.0] && $ng('UPW-MAXDETOX-60') === [36.0, 30.0], (string)json_encode([$ng('UPW-CELLIFEIQ-60'), $ng('UPW-UROBALANCE-60'), $ng('UPW-MAXDETOX-60')]));
+    pm_check('Nigeria: a launch bottle with a partner price but no customer price gets $36, not the US price, and keeps its partner price', $ng('UPW-GLUCOSEMAX-60') === [36.0, 31.0], (string)json_encode($ng('UPW-GLUCOSEMAX-60')));
     pm_check('Nigeria: OnFire and Thrive keep their higher prices', $ng('UPW-ONFIRE-60') === [69.9, 45.25] && $ng('UPW-THRIVE-60') === [79.9, 55.23]);
     $still = []; foreach (['UPW-CELLIFEIQ-60', 'UPW-MAXDETOX-60', 'UPW-PACK-STARTER', 'UPW-PACK-PREMIUM'] as $sku) if ((string)($pub($sku)['publication_status'] ?? '') !== 'published' || !hash_equals((string)$pub($sku)['product_sha256'], catalog_product_digest($row($sku)))) $still[] = $sku;
     pm_check('what was on sale is still on sale, MaxDetox with its new points included', $still === [], implode(',', $still));
@@ -101,6 +102,18 @@ try {
     $before = $count();
     $migration['up']($db); settings_all(true);
     pm_check('a second run adds nothing, writes no history and keeps what the owner has changed since', $count() === $before && pack_rule($personal)['where'] === 'all' && $ng('UPW-CELLIFEIQ-60') === [40.0, 33.0], (string)json_encode([$before, $count()]));
+
+    /* a catalogue without PressBalance: the Personal Pack takes the next launch bottle; with one bottle left it is not made, and says so */
+    $fresh = static function () use ($db): void {
+        pm_sql($db, "DELETE i FROM m_pack_items i JOIN eshop_products p ON p.product_id=i.pack_product_id WHERE p.sku IN ('UPW-PACK-STARTER-1','UPW-PACK-PERSONAL-2')");
+        pm_sql($db, "DELETE FROM eshop_products WHERE sku IN ('UPW-PACK-STARTER-1','UPW-PACK-PERSONAL-2')"); pm_sql($db, "DELETE FROM m_settings WHERE setting_key LIKE 'pack.%'");
+    };
+    $fresh(); pm_sql($db, "UPDATE eshop_products SET sku='PMT-GONE-1' WHERE sku='UPW-PRESSBALANCE-60'");
+    $migration['up']($db); settings_all(true); $personal = $row('UPW-PACK-PERSONAL-2');
+    pm_check('without PressBalance the Personal Pack holds CardioFlow and the next launch bottle', $personal && (float)$personal['pack_pv'] === 50.0 && $holds($personal) === [$ids['UPW-CARDIOFLOW-60'].'x1', $ids['UPW-GLUCOSEMAX-60'].'x1'], implode(',', $holds($personal)));
+    $fresh(); pm_sql($db, "UPDATE eshop_products SET sku=CONCAT('PMT-GONE-',product_id) WHERE sku IN ('UPW-CARDIOFLOW-60','UPW-GLUCOSEMAX-60','UPW-CELLIFEIQ-60','UPW-UROBALANCE-60')");
+    ob_start(); $migration['up']($db); $said = (string)ob_get_clean(); settings_all(true);
+    pm_check('with one launch bottle left only the Starter is made, the deploy log says why, and the 2-bottle Starter still leaves Nigeria', (bool)$row('UPW-PACK-STARTER-1') && !$row('UPW-PACK-PERSONAL-2') && str_contains($said, 'WARNING: the Personal Pack was not made') && pack_rule($row('UPW-PACK-STARTER'))['where'] === 'retail', $said);
 } finally {
     $db->rollback();
     settings_all(true);

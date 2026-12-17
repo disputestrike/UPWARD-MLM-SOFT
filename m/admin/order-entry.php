@@ -6,6 +6,16 @@ require_once __DIR__.'/../inc/orders.php';
 admin_head('Enter order','order-entry');
 $db=db(); $message=''; $error='';
 $catalog=products();
+/* "$39.99, or in Nigeria ₦54,000 (partner ₦45,000)": the prices an order is entered at, for the list of products. A pack of
+   program countries shows only those. */
+function order_entry_prices(array $product):string{
+  static $program=null;if($program===null)$program=array_filter(countries_all(true),static fn($c)=>plan_shop($c));
+  $where=product_is_enrollment_pack($product)?pack_rule($product)['where']:'all';
+  $text=$where==='program'?'':money($product['price']);
+  if($where!=='retail')foreach($program as$c){$r=price_unit($product,'retail',$c);$m=price_unit($product,'member_placed',$c);
+    $text.=($text!==''?', or in ':'in ').(string)$c['name'].' '.(product_is_enrollment_pack($product)?'':money_in((float)$r['local'],(string)$r['currency']).' (partner ').money_in((float)$m['local'],(string)$m['currency']).(product_is_enrollment_pack($product)?'':')');}
+  return$text;
+}
 if($_SERVER['REQUEST_METHOD']==='POST'){
   if(!(admin_role_allows(['fulfilment','admin'])||!admin_operator_auth_requested()))$error='Your role cannot enter orders.';
   elseif(!csrf_ok($_POST['csrf']??''))$error='Your session expired. Please retry.';
@@ -48,7 +58,7 @@ admin_pagehead('Enter a reserved order','Server-priced product entry for phone/s
   <div class="adm-cols"><div><label>Existing member/customer ID (optional)</label><input name="member_id" style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"></div><div><label>Email</label><input name="email" type="email" required style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"></div></div>
   <?php if(function_exists('countries_all')):?><div style="margin-top:12px"><label>Country (sets currency, price and VAT)</label><select name="country_code" style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"><?php $defCountry=(string)country_default()['country_code'];foreach(countries_all(true) as $c):if(!admin_country_allowed((string)$c['country_code']))continue;?><option value="<?= esc($c['country_code']) ?>" <?= $c['country_code']===$defCountry?'selected':'' ?>><?= esc($c['name'].' ('.$c['currency'].')') ?></option><?php endforeach;?></select></div><?php endif;?>
   <div style="margin-top:12px"><label>Customer name</label><input name="name" required style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"></div>
-  <div class="adm-cols" style="margin-top:12px"><div><label>Approved product</label><select name="product_id" required style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"><?php foreach($catalog as $product)if(catalog_product_row_available($product)): ?><option value="<?= (int)$product['product_id'] ?>"><?= esc($product['product_name'].(product_is_enrollment_pack($product)?['all'=>'','program'=>' (Brand Partner countries only)','retail'=>' (retail countries only)'][pack_rule($product)['where']]:'')) ?> &mdash; <?= money($product['price']) ?> &middot; <?= number_format((float)($product['bv']??0),2) ?> BV</option><?php endif; ?></select></div><div><label>Quantity</label><input name="qty" type="number" min="1" max="20" value="1" required style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"></div></div>
+  <div class="adm-cols" style="margin-top:12px"><div><label>Approved product</label><select name="product_id" required style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"><?php foreach($catalog as $product)if(catalog_product_row_available($product)): ?><option value="<?= (int)$product['product_id'] ?>"><?= esc($product['product_name'].(product_is_enrollment_pack($product)?['all'=>'','program'=>' (Brand Partner countries only)','retail'=>' (retail countries only)'][pack_rule($product)['where']]:'')) ?> &mdash; <?= esc(order_entry_prices($product)) ?> &middot; <?= number_format((float)($product['bv']??0),2) ?> BV</option><?php endif; ?></select></div><div><label>Quantity</label><input name="qty" type="number" min="1" max="20" value="1" required style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"></div></div>
   <p class="adm-muted" style="margin:14px 0">Prices and BV are read from the approved catalog; staff cannot override them. A Brand Partner's member ID gets the member price; anyone else pays retail. The customer receives a reserved-order notice, not a receipt.</p><button class="btn btn-teal" type="submit">Enter reserved order</button>
 </form></div>
 <?php admin_foot(); ?>

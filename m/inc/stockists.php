@@ -299,10 +299,19 @@ function stockist_unit_price(array $product, array $country, string $channel = '
     return ['usd' => $usd, 'local' => $local, 'currency' => $currency];
 }
 
-/* Products a stockist can order: the published, sellable catalogue. */
-function stockist_purchasable_products(): array
+/* Products a stockist in $country can order: the published, sellable catalogue of that country, whatever the stockist would
+   see there as a shopper (plan_shop.php). */
+function stockist_purchasable_products(?array $country = null): array
 {
-    return function_exists('products') ? catalog_everything(static fn() => products(" where status<>'0' order by product_name")) : [];   /* stock for a country's partners: not what the stockist would see as a shopper (plan_shop.php) */
+    if (!function_exists('products')) return [];
+    return array_values(array_filter(catalog_everything(static fn() => products(" where status<>'0' order by product_name")), static fn($row) => stockist_may_hold($row, $country)));
+}
+
+/* Whether a stockist in $country may buy and sell this product from stock. Where the Brand Partner program runs a pack is
+   bought in the shop or through a sponsor, so the pack rules are asked and its points are counted: never over the counter. */
+function stockist_may_hold(array $product, ?array $country): bool
+{
+    return !product_is_enrollment_pack($product) || (!plan_shop($country) && pack_sold_in($product, $country));
 }
 
 /* ---- Stock ------------------------------------------------------------------------------- */
@@ -466,7 +475,7 @@ function stockist_purchase_create(mysqli $db, string $stockistId, array $quantit
     $totalLocal = 0.0;
     foreach ($lines as $productId => $qty) {
         $product = stockist_product($db, $productId);
-        if (!$product || !catalog_everything(static fn() => catalog_product_row_available($product)) || !pack_sold_in($product, $country)) return [false, 'Product #'.$productId.' is not available to order.'];
+        if (!$product || !catalog_everything(static fn() => catalog_product_row_available($product)) || !stockist_may_hold($product, $country)) return [false, 'Product #'.$productId.' is not available to order.'];
         $price = stockist_unit_price($product, $country, 'member_placed');
         if (!$price) return [false, trim((string)$product['product_name']).' has no member price yet.'];
         $items[] = [$productId, substr((string)$product['product_name'], 0, 190), $qty, $price['usd'], $price['local']];
@@ -597,6 +606,14 @@ function stockist_purchase_paystack_start(mysqli $db, string $requestRef, string
         return [false, 'This request is not waiting for a Paystack payment.'];
     }
     if (!stockist_paystack_available((string)$request['currency'])) return [false, 'Paystack is not available right now. Pay by bank transfer instead.'];
+    $country = country_get((string)($request['country_code'] ?? ''));
+    $lines = $db->prepare('SELECT product_id,qty,unit_local FROM m_stockist_purchase_items WHERE request_ref=?');
+    if (!$lines) return [false, 'Purchases are unavailable right now.'];
+    $lines->bind_param('s', $requestRef); $lines->execute();
+    foreach ($lines->get_result()->fetch_all(MYSQLI_ASSOC) as $line) {   /* a request from before a price rise is not paid at the old price (plan_shop.php) */
+        $product = stockist_product($db, (int)$line['product_id']);
+        if ($product && (float)$line['unit_local'] < plan_line_floor_local($product, 1, $country) - 0.005) return [false, 'Prices have changed since this request. Cancel it and make a new one.'];
+    }
     $reference = $requestRef.'-'.strtoupper(bin2hex(random_bytes(3)));
     $stmt = $db->prepare("UPDATE m_stockist_purchases SET paystack_reference=? WHERE request_ref=? AND status='requested'");
     if (!$stmt) return [false, 'Purchases are unavailable right now.'];
@@ -962,6 +979,7 @@ function stockist_counter_sale(mysqli $db, string $stockistId, array $buyer, arr
     foreach ($lines as $productId => $qty) {
         $product = stockist_product($db, $productId);
         if (!$product) return [false, 'Product #'.$productId.' is not in the catalog.'];
+        if (!stockist_may_hold($product, $country)) return [false, trim((string)$product['product_name']).' is not sold at the counter. A Brand Partner buys a pack in the shop or through their sponsor.'];
         $price = stockist_unit_price($product, $country, $channel);
         if (!$price) return [false, trim((string)$product['product_name']).' has no price set.'];
         $items[] = [$productId, substr((string)$product['product_name'], 0, 190), $qty, $price['local']];

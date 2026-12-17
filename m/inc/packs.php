@@ -398,3 +398,50 @@ function pack_expand_map(array $map): array {
   foreach ($map as $pid => $qty) $lines[] = ['product_id' => (int)$pid, 'qty' => (int)$qty];
   return pack_sale_lines($lines);
 }
+
+/* Publish the packs the migrations add, once each: every bottle in the pack is on sale and the pack has the approvals a
+   bottle needs. A pack someone has already decided about in the admin is left alone. $which picks the packs: the deploy
+   (bin/launch-prepare.php) publishes the packs of every country; the packs of program countries wait for the scheduler
+   (m/cron.d/48-program-packs.php), because the deploy runs while the code before it is still serving, and code from before
+   the Reward Plan would sell them everywhere. Returns [how many were published, the packs that wait and why]. */
+function packs_publish_once(mysqli $db, callable $which): array {
+    $evidence = ['PRODUCT_APPROVAL_REF', 'CLAIMS_APPROVAL_REF', 'PRICING_APPROVAL_REF', 'FULFILLMENT_APPROVAL_REF'];
+    $published = 0; $waiting = [];
+    catalog_publications(true);   /* the bottles published a moment ago count */
+    $packRows = $db->query("SELECT * FROM eshop_products WHERE is_pack=1 AND (sku LIKE 'UPW-PACK-%' OR sku='UPW-BUNDLE-CHRISTMAS') ORDER BY product_id");   /* the Christmas Trio of migration 067 only: a bundle added in the admin is published there, by a person (review 2026-12-04) */
+    while ($packRows && ($row = $packRows->fetch_assoc())) {
+        if (!$which($row)) continue;
+        $pid = (int)$row['product_id'];
+        $pubKey = 'launch.published.'.strtolower(str_replace('-', '_', (string)$row['sku']));
+        if (setting($pubKey, '') === '1') continue;
+        $pq = $db->prepare("SELECT publication_status FROM m_catalog_publications WHERE product_id=? LIMIT 1");
+        $pq->bind_param('i', $pid); $pq->execute();
+        $current = (string)($pq->get_result()->fetch_assoc()['publication_status'] ?? '');
+        if ($current === 'published') { setting_save($db, $pubKey, '1', 'launch-setup', 'Already published'); continue; }
+        if ($current !== '') continue;   /* someone has already decided about this pack in the admin (retired, draft): leave it */
+        $missing = [];
+        foreach ($evidence as $ref) if (ops_ref($ref) === '') $missing[] = $ref;
+        if ((float)$row['price'] <= 0) $missing[] = 'price';
+        if ((float)$row['dp'] <= 0) $missing[] = 'member price';
+        if ((float)$row['bv'] <= 0) $missing[] = 'BV';
+        if (trim((string)($row['description'] ?? '')) === '') $missing[] = 'label text';
+        $items = pack_items($pid, true);
+        if (!$items) $missing[] = 'its bottles';
+        foreach ($items as $it) if (!catalog_product_row_available($it['row'])) $missing[] = (string)$it['row']['product_name'].' on sale';
+        if ($missing) { $waiting[] = (string)$row['product_name'].' (needs '.implode(', ', $missing).')'; continue; }
+
+        $row['status'] = '1';
+        $digest = catalog_product_digest($row);
+        $price = (float)$row['price']; $points = (float)$row['points']; $bv = (float)$row['bv']; $stock = (int)$row['qty']; $op = 'launch-setup';
+        $db->begin_transaction();
+        try {
+            $on = $db->prepare("UPDATE eshop_products SET status='1' WHERE product_id=?"); $on->bind_param('i', $pid); $on->execute();
+            $pub = $db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256,published_by,published_at) VALUES (?,'published',?,?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE publication_status='published',approved_price=VALUES(approved_price),approved_points=VALUES(approved_points),approved_bv=VALUES(approved_bv),approved_stock=VALUES(approved_stock),product_sha256=VALUES(product_sha256),published_by=VALUES(published_by),published_at=NOW(),retired_by='',retired_at=NULL");
+            $pub->bind_param('idddiss', $pid, $price, $points, $bv, $stock, $digest, $op); $pub->execute();
+            setting_save($db, $pubKey, '1', 'launch-setup', 'Published at launch');
+            $db->commit();
+        } catch (Throwable $e) { $db->rollback(); throw $e; }
+        $published++;
+    }
+    return [$published, $waiting];
+}

@@ -24,9 +24,14 @@ if ($own) {
   while ($r = mysqli_fetch_assoc($q)) {
     $pid = (int)$r['product_id']; if ($pid <= 0) continue;
     $row = product($pid);
-    if (!$row) continue;                                /* skip retired products */
-    if (product_is_enrollment_pack($row)) {             /* a pack goes back in by the pack rules (inc/plan_shop.php) */
-      if (pack_bag_refusal($row) === '') $_SESSION['mcart'] = pack_into_bag((array)($_SESSION['mcart'] ?? []), $row, max(1, (int)$r['qty']));
+    if (!$row) {                                        /* skip retired products; a pack this person may not have says why */
+      if (($hidden = pack_hidden_note($pid)) !== '') $_SESSION['pack_refused'] = $hidden;
+      continue;
+    }
+    if (plan_shop() && product_is_enrollment_pack($row)) {   /* a pack goes back in by the pack rules (inc/plan_shop.php) */
+      $refused = pack_bag_refusal($row);
+      if ($refused === '') $_SESSION['mcart'] = pack_into_bag((array)($_SESSION['mcart'] ?? []), $row, max(1, (int)$r['qty']));
+      else $_SESSION['pack_refused'] = $refused;
       continue;
     }
     $_SESSION['mcart'][$pid] = ($_SESSION['mcart'][$pid] ?? 0) + max(1, (int)$r['qty']);

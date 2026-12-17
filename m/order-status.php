@@ -92,7 +92,9 @@ function order_status_bag_add(array $cart, array $lines): array
         $row = $qty > 0 ? product($pid) : null;
         if (!$row) continue;
         if (product_is_enrollment_pack($row)) {   /* a retail bundle goes back in like a bottle */
-            if (pack_bag_refusal($row) === '') $cart = pack_into_bag($cart, $row, $qty);
+            $refused = pack_bag_refusal($row);
+            if ($refused === '') $cart = pack_into_bag($cart, $row, $qty);
+            else $_SESSION['pack_refused'] = $refused;   /* the bag page says why */
             continue;
         }
         $cart[$pid] = min(20, (int)($cart[$pid] ?? 0) + $qty);

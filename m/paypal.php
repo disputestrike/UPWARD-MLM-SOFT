@@ -96,6 +96,8 @@ if ($action === 'create' && trim((string)($_POST['pay_order'] ?? '')) !== '') {
   if (!payment_method_allowed_in('paypal', (string)($order['country_code'] ?? ''))) payment_json(['ok'=>false,'error'=>'PayPal is not offered for orders in this country. Choose the payment method shown on the order page.'], 422);
   $snapshot = payment_reserved_order_snapshot($db, $order);
   if (!$snapshot) payment_json(['ok'=>false,'error'=>'We could not read this order. Please contact us.'], 500);
+  $packRefused = pack_reserved_refusal($snapshot[0]['items'], country_get((string)($order['country_code'] ?? '')), (string)$order['email'], (string)$order['user_id']);
+  if ($packRefused !== '') payment_json(['ok'=>false,'error'=>$packRefused], 422);
   paypal_start_attempt($snapshot[0], $snapshot[1], (string)$order['ref']);
 }
 

@@ -198,7 +198,7 @@ bd_check('a Brand Partner sees a struck retail price and the "Brand Partner pric
 bd_check('the hero slides pause on hover and on keyboard focus apart, so leaving with the pointer never moves a focused slide', strpos($src('m/index.php'), 'if(!hov&&!foc&&!document.hidden)') !== false);
 bd_check('the product page says the bundle price ends and codes do not apply', strpos($src('m/product.php'), 'Promo codes do not apply to a bundle.') !== false);
 bd_check('Admin > Products keeps the percent between 1 and 60 and asks for an end date', strpos($src('m/admin/products.php'), 'function product_bundle_validate') !== false && strpos($src('m/admin/products.php'), "3=>'Retail bundle") !== false);
-bd_check('bin/launch-prepare.php publishes the Christmas Trio with the packs, and never a bundle an admin added', strpos($src('bin/launch-prepare.php'), "sku='UPW-BUNDLE-CHRISTMAS'") !== false && strpos($src('bin/launch-prepare.php'), "UPW-BUNDLE-%") === false);
+bd_check('bin/launch-prepare.php publishes the Christmas Trio with the packs, and never a bundle an admin added', strpos($src('bin/launch-prepare.php'), 'packs_publish_once(') !== false && strpos($src('m/inc/packs.php'), "sku='UPW-BUNDLE-CHRISTMAS'") !== false && strpos($src('m/inc/packs.php'), "UPW-BUNDLE-%") === false);
 pack_items_save($db, 900911, [900904 => 1, 900905 => 1]);
 bd_sql($db, 'UPDATE eshop_products SET status=0 WHERE product_id=900905');
 pack_items_save($db, 900911, [900904 => 1, 900905 => 1]);

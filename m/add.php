@@ -34,7 +34,8 @@ if (isset($_GET['clearcode'])) { unset($_SESSION['mcode'], $_SESSION['mcode_err'
    different pack replaces the one already in the bag. Where the Brand Partner program runs, a first pack stands alone and
    is refused to someone who has had a pack; Standard and Premium add up like bottles (inc/plan_shop.php). */
 $addToCart = function(array &$cart, int $id, int $qty) {
-  $p = product($id); if (!$p) return false;
+  $p = product($id);
+  if (!$p) { if (($hidden = pack_hidden_note($id)) !== '') $_SESSION['pack_refused'] = $hidden; return false; }
   if (product_is_enrollment_pack($p)) {   /* a retail bundle is not a Brand Partner pack: it adds like a bottle */
     $refused = pack_bag_refusal($p);
     if ($refused !== '') { $_SESSION['pack_refused'] = $refused; return false; }

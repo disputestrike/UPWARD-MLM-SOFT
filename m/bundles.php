@@ -47,7 +47,7 @@ $joinUrl=challenge_enrollment_enabled()
     <?php if($items): ?>
       <div class="mk-grid"><?php foreach($items as $product)pcard($product); ?></div>
     <?php elseif($packsForPartners): ?>
-      <div class="v2-catalog-empty"><div><h2>Join with a pack.</h2><p>See the packs, what they cost and how to join. Already a partner? Sign in and the packs show here.</p></div><a class="btn v2-btn-primary" href="/m/brand-partners.php#join">How to join</a></div>
+      <div class="v2-catalog-empty"><div><h2>Join with a pack.</h2><p>See the packs, what they cost and how to join. Already a partner? Sign in and the packs show here.</p></div><div class="mk-acts"><a class="btn v2-btn-primary" href="/m/brand-partners.php#join">How to join</a><a class="btn btn-out" href="/m/business-login.php">Sign in</a></div></div>
     <?php else: ?>
       <div class="v2-catalog-empty"><div><h2>No packs are on sale yet.</h2><p>Every bottle is sold on its own today.</p></div><a class="btn v2-btn-primary" href="/m/shop.php">Shop the line</a></div>
     <?php endif; ?>

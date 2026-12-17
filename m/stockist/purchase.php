@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $products = [];
 if ($country) {
-    foreach (stockist_purchasable_products() as $listed) {
+    foreach (stockist_purchasable_products($country) as $listed) {
         $product = stockist_product($db, (int)$listed['product_id']);
         $price = $product ? stockist_unit_price($product, $country, 'member_placed') : null;
         if ($price) $products[] = ['product_id' => (int)$listed['product_id'], 'name' => (string)$listed['product_name'], 'price' => $price];

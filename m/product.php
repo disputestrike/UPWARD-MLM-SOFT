@@ -33,6 +33,9 @@ if ($p) {
     'product:retailer_item_id' => catalog_feed_id($p), 'product:brand' => 'Upward', 'product:availability' => catalog_feed_in_stock($p) ? 'in stock' : 'out of stock',
     'product:condition' => 'new'];
 }
+/* a pack opened by someone who is not signed in as a Brand Partner, where packs are for partners: the packs page says so and
+   how to join or sign in (inc/plan_shop.php) */
+if (!$p && pack_hidden_note((int)($_GET['id'] ?? 0)) !== '') { header('Location: /m/bundles.php'); exit; }
 if (!$p) http_response_code(404);
 /* A product page states its offers once, next to the price: the welcome offer under the price and Mix & save under the
    supply ladder. The header leaves its welcome pill and the trust strip's Mix & save statement off here (home and shop
@@ -79,7 +82,7 @@ if ($__life !== '' && !in_array($__life, $gallery, true)) $gallery[] = $__life;
 /* the printed product flyer, a tap away in the gallery (it used to fill the page between the buy box and the studies) */
 $__info = product_lineup_art(product_lineup_entry($p), 'info');
 if ($__info !== '' && !in_array($__info, $gallery, true)) $gallery[] = $__info;
-$related = ($__rs = facts_sku($p)) !== '' ? related_products($__rs, 4) : products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id limit 4 ");
+$related = ($__rs = facts_sku($p)) !== '' ? related_products($__rs, 4) : array_slice(products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id "), 0, 4);
 if ($isPack) {   /* a pack or bundle suggests the bottles that are not already in it (Seed's bundle page suggests none of its own) */
   $__inPack = array_map(static fn($it) => (int)$it['product_id'], $packC['items'] ?? []);
   $related = array_values(array_filter(products(" where product_id<>".(int)$p['product_id']." and is_pack=0 and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id "),

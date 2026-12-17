@@ -7,7 +7,7 @@
  *
  *   1. No bottle is sold for less than $30, whatever the price list, the channel or the offer (plan_bottle_floor_usd()).
  *      price_unit(), the packs, cart_compute() and the price forms in Admin all ask here.
- *   2. A discount never lowers a bottle's points.
+ *   2. Every bottle carries 25 points (checked when a product is published), and a discount never lowers them.
  *   3. Mix & save, quantity breaks, percent-off codes, the friend discount and dated bundles are off, unless the owner
  *      switches them on in Admin > Pricing. With them on, rule 1 still stops a bottle at $30 and rule 2 still holds.
  *   4. A pack can be sold in the program countries only, outside them only, or everywhere, and can be a first pack only
@@ -18,6 +18,8 @@
    ("The lowest cost we can sell a bottle is $30, no matter what"). */
 const PLAN_BOTTLE_FLOOR_USD = 30.0;
 const PLAN_BOTTLE_FLOOR_MAX_USD = 500.0;
+/* The points every bottle carries. */
+const PLAN_BOTTLE_POINTS = 25.0;
 
 /* Whether the Reward Plan's shop rules apply in $country (the visitor's country when null). */
 function plan_shop(?array $country = null): bool
@@ -160,8 +162,31 @@ function pack_for_country(int $productId, ?array $country): ?array
 function pack_bought_before(string $email, string $memberId = ''): bool
 {
     /* by member ID when there is one: in the old records several partners can share one email address */
-    $here = $memberId !== '' ? pricing_buyer_has_paid_pack('', $memberId) : pricing_buyer_has_paid_pack($email);
+    $here = $memberId !== '' ? pricing_buyer_has_paid_pack('', $memberId) || pack_bought_as_shopper($email, $memberId) : pricing_buyer_has_paid_pack($email);
     return $here || pack_bought_in_old_system($memberId);
+}
+
+/* A paid pack on this partner's email from before they had a member ID (a guest order, or an account that is not a Brand
+   Partner's). An order that carries another partner's ID is that partner's, even on a shared email address. */
+function pack_bought_as_shopper(string $email, string $memberId): bool
+{
+    $db = function_exists('db') ? db() : null;
+    $email = strtolower(trim($email));
+    if (!$db || $email === '') return false;
+    $stmt = $db->prepare("SELECT DISTINCT o.user_id FROM m_orders o JOIN m_order_items i ON i.order_id=o.id
+        WHERE i.is_pack=1 AND o.payment_status IN ('captured','partially_refunded') AND LOWER(o.email)=?");
+    if (!$stmt) return false;
+    $stmt->bind_param('s', $email);
+    if (!$stmt->execute()) return false;
+    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+        $buyer = trim((string)$row['user_id']);
+        if ($buyer === '' || $buyer === $memberId) return true;
+        $partner = $db->prepare('SELECT 1 FROM m_people WHERE legacy_distributor_id=? LIMIT 1');
+        if (!$partner) continue;
+        $partner->bind_param('s', $buyer);
+        if ($partner->execute() && !$partner->get_result()->fetch_row()) return true;
+    }
+    return false;
 }
 
 function pack_bought_in_old_system(string $memberId): bool
@@ -180,7 +205,9 @@ function pack_bought_in_old_system(string $memberId): bool
     return $cache[$memberId] = (bool)$stmt->get_result()->fetch_row();
 }
 
-/* An unpaid order of this person that already holds a pack: two first packs must not both be reserved and then paid. */
+/* A pack this person has already asked for and may still pay: an unpaid reserved order, or a card payment open on another
+   phone or computer (the attempt of this visit is closed when a new one starts, payment_attempt_replace_previous()). Two
+   first packs must not both be paid. */
 function pack_waiting_for_payment(string $email, string $memberId = ''): bool
 {
     $db = function_exists('db') ? db() : null;
@@ -191,7 +218,15 @@ function pack_waiting_for_payment(string $email, string $memberId = ''): bool
     if (!$stmt) return false;
     $stmt->bind_param('ssss', $memberId, $memberId, $memberId, $email);
     if (!$stmt->execute()) return false;
-    return (bool)$stmt->get_result()->fetch_row();
+    if ($stmt->get_result()->fetch_row()) return true;
+    $mine = (string)($_SESSION['m_open_intent'] ?? '');
+    $open = $db->prepare("SELECT 1 FROM m_payment_intents WHERE status IN ('initiating','awaiting_capture') AND expires_at>NOW() AND intent_ref<>?
+        AND JSON_CONTAINS(JSON_EXTRACT(cart_snapshot,'$.items[*].is_pack'),'1')
+        AND ((?<>'' AND JSON_UNQUOTE(JSON_EXTRACT(customer_snapshot,'$.user_id'))=?) OR (?='' AND LOWER(JSON_UNQUOTE(JSON_EXTRACT(customer_snapshot,'$.email')))=?)) LIMIT 1");
+    if (!$open) return false;
+    $open->bind_param('sssss', $mine, $memberId, $memberId, $memberId, $email);
+    if (!$open->execute()) return false;
+    return (bool)$open->get_result()->fetch_row();
 }
 
 /* Why this person may not buy this pack in $country, in plain words; '' when they may.
@@ -258,10 +293,37 @@ function pack_order_refusal(array $items, ?array $country, string $email, string
         $refused = pack_refusal($pack, $country, $email, $memberId);
         if ($refused !== '') return $refused;
         if (pack_rule($pack)['first_only'] && pack_waiting_for_payment($email, $memberId)) {
-            return 'You already have an order with a pack waiting for payment. Pay for that one, or let it lapse, before you order '.(string)$pack['product_name'].'.';
+            return 'You already have a pack waiting for payment. Finish that payment, or let it lapse, before you order '.(string)$pack['product_name'].'.';
         }
     }
     return '';
+}
+
+/* Why a reserved order may no longer be paid: a first pack, when the person has bought a pack since they reserved it. ''
+   when it may. Asked as the payment starts, never once the money has arrived. */
+function pack_reserved_refusal(array $items, ?array $country, string $email, string $memberId = ''): string
+{
+    if (!plan_shop($country)) return '';
+    foreach ($items as $item) {
+        if (empty($item['is_pack'])) continue;
+        $pack = pack_for_country((int)$item['product_id'], $country);
+        if ($pack && pack_rule($pack)['first_only'] && pack_bought_before($email, $memberId)) {
+            return 'You have bought a pack since this order was reserved, and '.(string)$pack['product_name'].' is a first pack only. Nothing is due on this order. Buy Standard, Premium or single bottles instead.';
+        }
+    }
+    return '';
+}
+
+/* The pack that takes the place of one no longer sold in $country: the pack there with the same points (the 2-bottle
+   Starter of before the Reward Plan is today's Personal Pack). null when there is none. */
+function pack_replacement(int $productId, ?array $country): ?array
+{
+    $was = catalog_everything(static fn() => product($productId));
+    if (!$was || !product_is_enrollment_pack($was)) return null;
+    foreach (catalog_everything(static fn() => products()) as $row) {
+        if (product_is_enrollment_pack($row) && pack_sold_in($row, $country) && abs((float)$row['pack_pv'] - (float)$was['pack_pv']) < 0.0001) return $row;
+    }
+    return null;
 }
 
 /* Who is buying, for the pack rules: [email, member ID] of the signed-in partner, else of the signed-in account. */
@@ -286,11 +348,44 @@ function pack_bag_note(array $cart): string
 {
     $note = (string)($_SESSION['pack_refused'] ?? '');
     unset($_SESSION['pack_refused']);
-    if ($note === '' && plan_shop()) foreach (array_keys($cart) as $id) {
-        $pack = product((int)$id);
-        if ($pack && product_is_enrollment_pack($pack) && ($note = pack_bag_refusal($pack)) !== '') break;
-    }
+    if ($note === '') foreach (array_keys($cart) as $id) if (($note = pack_hidden_note((int)$id)) !== '') break;
     return $note;
+}
+
+/* Why this pack is not in the bag or on the page of the person asking, in plain words: it is sold elsewhere, they are not
+   signed in as a Brand Partner, or it is a first pack they can no longer buy. '' for anything else, and everywhere the
+   program does not run. */
+function pack_hidden_note(int $productId): string
+{
+    if (!plan_shop()) return '';
+    $pack = catalog_everything(static fn() => product($productId));
+    if (!$pack || !product_is_enrollment_pack($pack)) return '';
+    if (pack_sold_in($pack, country_current()) && !pricing_member_prices()) {
+        return (string)$pack['product_name'].' is for Brand Partners. Sign in to your Business Center to buy it.';
+    }
+    return pack_bag_refusal($pack);
+}
+
+/* ---------- 25 points a bottle ---------- */
+
+/* What is wrong with a product's points under the Reward Plan, '' when nothing is: every bottle carries 25, and a pack 25
+   for each bottle in it. Asked before a product is published, while the program runs in any open country. A pack sold only
+   in retail countries keeps its own figure. */
+function plan_points_problem(array $row): string
+{
+    $runs = false;
+    foreach (countries_all(true) as $country) $runs = $runs || plan_shop($country);
+    if (!$runs || (product_is_pack($row) && !product_is_enrollment_pack($row))) return '';
+    $points = rtrim(rtrim(number_format(PLAN_BOTTLE_POINTS, 2), '0'), '.');
+    if (!product_is_pack($row)) {
+        return abs((float)($row['bv'] ?? 0) - PLAN_BOTTLE_POINTS) < 0.0001 && abs((float)($row['points'] ?? 0) - PLAN_BOTTLE_POINTS) < 0.0001
+            ? '' : 'Every bottle carries '.$points.' points in the Reward Plan: set PV and BV to '.$points.', save, then publish.';
+    }
+    if (pack_rule($row)['where'] === 'retail') return '';
+    $bottles = (int)pack_contents($row)['bottles'];
+    $due = PLAN_BOTTLE_POINTS * $bottles;
+    return $bottles < 1 || abs((float)($row['pack_pv'] ?? 0) - $due) < 0.0001
+        ? '' : 'A pack of '.$bottles.' bottle'.($bottles === 1 ? '' : 's').' carries '.number_format($due, 0).' points in the Reward Plan ('.$points.' a bottle): set its pack PV to '.number_format($due, 0).', save, then publish.';
 }
 
 /* Put a pack in a bag (product id => quantity): the packs that cannot stay beside it are taken out, and it goes in at the

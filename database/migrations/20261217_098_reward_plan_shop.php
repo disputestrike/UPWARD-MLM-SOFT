@@ -19,8 +19,9 @@ declare(strict_types=1);
  *                       price is the price. The customer Smartship saving is not touched.
  *
  * Where a pack is sold, and whether it is a first pack only, is the setting pack.<id> (pack_rule() in
- * m/inc/plan_shop.php), editable on the pack in Admin > Products. The new packs are added as drafts;
- * bin/launch-prepare.php publishes them on the next deploy, as it did the first three.
+ * m/inc/plan_shop.php), editable on the pack in Admin > Products. The new packs are added as drafts; the scheduler
+ * (m/cron.d/48-program-packs.php) puts them on sale once the new code is running, because the code it replaces knows
+ * nothing of pack.<id> and would sell them in every country. Going back to that code: retire the two packs first.
  *
  * A published product whose record matched its row before this change keeps its place on sale (the record is moved with
  * it, as migration 050 did); drafts and retired products stay as they are. Safe to run again.
@@ -98,8 +99,9 @@ return [
                 $memberNow = $own && $own['member_usd'] !== null ? (float)$own['member_usd'] : (float)$row['dp'];
                 /* a bottle that already sells above both figures by its own price (OnFire, Thrive) is the owner's choice */
                 $retail = max(36.0, $retailNow); $member = max(30.0, $memberNow);
-                if (!$own && in_array((string)$row['sku'], ['UPW-ONFIRE-60', 'UPW-THRIVE-60'], true)) continue;   /* no Nigerian price: the catalogue price stands */
-                if (!$own) $retail = 36.0;   /* a launch bottle with no Nigerian price would otherwise sell at the US price there */
+                $dearer = in_array((string)$row['sku'], ['UPW-ONFIRE-60', 'UPW-THRIVE-60'], true);
+                if (!$own && $dearer) continue;   /* no Nigerian price: the catalogue price stands */
+                if (!$dearer && (!$own || $own['retail_usd'] === null)) $retail = 36.0;   /* a launch bottle with no Nigerian customer price would otherwise sell at the US price there */
                 if ($own && abs($retail - $retailNow) < 0.000001 && $own['member_usd'] !== null && abs($member - $memberNow) < 0.000001) continue;
                 $save->bind_param('idds', $id, $retail, $member, $by);
                 if (!$save->execute()) throw new RuntimeException('Nigerian price could not be saved: '.$save->error);
@@ -120,8 +122,7 @@ return [
         }
 
         /* ---------- the packs ---------- */
-        foreach (['is_pack', 'pack_pv', 'qty', 'status', 'description', 'product_type'] as $column) if (!migration_column_exists($db, 'eshop_products', $column)) return;
-        if (!migration_table_exists($db, 'm_pack_items')) return;
+        if (!migration_column_exists($db, 'eshop_products', 'is_pack')) return;
         $rule = static function (int $packId, string $where, bool $firstOnly) use ($db, $by, $audit): void {
             $key = 'pack.'.$packId;
             $value = ['where' => $where, 'first_only' => $firstOnly];
@@ -138,13 +139,22 @@ return [
             $stmt->execute();
             return (int)($stmt->get_result()->fetch_row()[0] ?? 0);
         };
+        /* the 2-bottle Starter sold until today: retail countries only, because the Reward Plan has its own Starter and
+           Personal. First, so it holds even where the new packs cannot be made below. */
+        if (($old = $packId('UPW-PACK-STARTER')) > 0) $rule($old, 'retail', false);
+
+        foreach (['pack_pv', 'qty', 'status', 'description', 'product_type'] as $column) if (!migration_column_exists($db, 'eshop_products', $column)) { echo "WARNING: the Starter and Personal packs were not made: eshop_products has no {$column} column. Add them in Admin > Products.\n"; return; }
+        if (!migration_table_exists($db, 'm_pack_items')) { echo "WARNING: the Starter and Personal packs were not made: there is no pack contents table. Add them in Admin > Products.\n"; return; }
         $bySku = [];
         foreach ($bottles as $row) if (!isset($bySku[(string)$row['sku']])) $bySku[(string)$row['sku']] = $row;
         $packs = [
-            'UPW-PACK-STARTER-1' => ['Starter Pack', 25.0, ['UPW-CARDIOFLOW-60'], 'One bottle to start with: %s.'],
-            'UPW-PACK-PERSONAL-2' => ['Personal Pack', 50.0, ['UPW-CARDIOFLOW-60', 'UPW-PRESSBALANCE-60'], 'Two bottles in one order: %s.'],
+            'UPW-PACK-STARTER-1' => ['Starter Pack', 25.0, 1, 'One bottle to start with: %s.'],
+            'UPW-PACK-PERSONAL-2' => ['Personal Pack', 50.0, 2, 'Two bottles in one order: %s.'],
         ];
-        foreach ($packs as [, , $skus]) foreach ($skus as $sku) if (!isset($bySku[$sku]) || (float)$bySku[$sku]['price'] <= 0 || (float)$bySku[$sku]['dp'] <= 0) return;   /* the line is not there yet: no pack is created */
+        /* what goes in them: CardioFlow, then PressBalance; where one of the two is not in the catalogue with its prices,
+           the next launch bottle that is */
+        $fill = array_values(array_filter(['UPW-CARDIOFLOW-60', 'UPW-PRESSBALANCE-60', 'UPW-GLUCOSEMAX-60', 'UPW-CELLIFEIQ-60', 'UPW-UROBALANCE-60', 'UPW-PRIMEMAX-60'],
+            static fn(string $sku): bool => isset($bySku[$sku]) && (float)$bySku[$sku]['price'] > 0 && (float)$bySku[$sku]['dp'] > 0));
 
         $columns = [];
         $res = $db->query('SHOW COLUMNS FROM eshop_products');
@@ -153,14 +163,16 @@ return [
         /* a product table whose id the database does not number itself (a hand-built one) is given the next free id */
         $selfNumbered = isset($columns['product_id']) && stripos($columns['product_id'], 'auto_increment') !== false;
         $now = date('Y-m-d H:i:s');
-        foreach ($packs as $packSku => [$name, $packPv, $skus, $sentence]) {
+        foreach ($packs as $packSku => [$name, $packPv, $bottlesIn, $sentence]) {
             $id = $packId($packSku);
             if ($id === 0) {
+                $skus = array_slice($fill, 0, $bottlesIn);
+                if (count($skus) < $bottlesIn) { echo "WARNING: the {$name} was not made: the catalogue has ".count($skus)." of its {$bottlesIn} bottle(s) with prices. Add it in Admin > Products.\n"; continue; }
                 $price = 0.0; $member = 0.0; $names = [];
                 foreach ($skus as $sku) { $price += (float)$bySku[$sku]['price']; $member += (float)$bySku[$sku]['dp']; $names[] = (string)$bySku[$sku]['product_name']; }
                 /* the product table carries many columns from the old system that must hold a value: the row starts as a copy
                    of a bottle's, then every field that describes the product is replaced (migration 059) */
-                $row = $bySku['UPW-CARDIOFLOW-60'];
+                $row = $bySku[$skus[0]];
                 foreach ($row as $column => $value) if (stripos((string)$column, 'image') !== false) $row[$column] = '';   /* a pack's picture is drawn from its bottles */
                 $set = [
                     'product_name' => $name, 'price' => (string)round($price, 2), 'rp' => (string)round($price, 2), 'dp' => (string)round($member, 2),
@@ -194,7 +206,5 @@ return [
             }
             $rule($id, 'program', true);
         }
-        /* the 2-bottle Starter sold until today: retail countries only, because the Reward Plan has its own Starter and Personal */
-        if (($old = $packId('UPW-PACK-STARTER')) > 0) $rule($old, 'retail', false);
     },
 ];

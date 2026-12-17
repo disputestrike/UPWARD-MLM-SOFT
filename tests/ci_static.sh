@@ -28,6 +28,8 @@ php tests/mobile_product_test.php
 php tests/mobile_shop_flow_test.php
 php tests/email_copy_test.php
 php tests/email_campaign_drafts_test.php
+php tests/plan_engine_test.php
+php -d memory_limit=1G tests/plan_engine_golden_test.php
 
 if git grep -I -n \
   -e 'root@max05' \

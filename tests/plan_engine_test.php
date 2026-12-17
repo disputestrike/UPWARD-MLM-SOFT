@@ -923,5 +923,43 @@ pe_check('a week whose sales (1,000 orders of $9,999,999,999.99) could not be wo
 pe_check('a * b / c past 64 bits is refused, not cut to the largest number', throws(fn () => plan_engine_muldiv_floor(PHP_INT_MAX, 4, 2))
     && plan_engine_muldiv_floor(PHP_INT_MAX, 3, 4) === intdiv(PHP_INT_MAX, 4) * 3 + intdiv((PHP_INT_MAX % 4) * 3, 4));
 
+/* ---------------------------------------------------------------- 38. a part refund keeps a repeat Standard a pack; Superstar for partners who bought before */
+$rep = fn (array $o2) => run([['partners' => [P('Z', null, null, null, ['bought_before' => true]), P('A', 'Z', 'Z', 'left')], 'orders' => [O('z1', 'reorder', 'Z', 25, 1), O('a1', 'pack', 'A', 100, 1, '120')]],
+    ['orders' => [O('z2', 'reorder', 'Z', 25, 2), $o2]]]);   // Z buys a bottle each week, so Z is active and keeps binary points
+$r = $rep(O('a2', 'pack', 'A', 50, 2, '60') + ['sold_points' => '100']);
+pe_check('a repeat Standard cut to 50 points by a part refund (sold_points 100) is still a pack: $10 Fast Start, and 25 binary pay points (half)',
+    cents($r[1], 'Z', 'FS') === 1000 && ($r[1]['partners']['Z']['carry_left'] ?? 0) - ($r[0]['partners']['Z']['carry_left'] ?? 0) === 25000,
+    json_encode([$r[1]['lines'], $r[0]['partners']['Z']['carry_left'] ?? null, $r[1]['partners']['Z']['carry_left'] ?? null]));
+pe_check('... without sold_points the same 50-point pack is refused (a Personal is a first pack only); sold_points on a reorder or under the points is refused',
+    throws(fn () => $rep(O('a2', 'pack', 'A', 50, 2, '60')))
+    && throws(fn () => $rep(O('a2', 'reorder', 'A', 50, 2, '60') + ['sold_points' => '100']))
+    && throws(fn () => $rep(O('a2', 'pack', 'A', 100, 2, '120') + ['sold_points' => '50'])));
+$starB = function (array $x, int $hitWeek, bool $packInWeek2 = false): array {
+    $specs = [];
+    for ($k = 1; $k <= 5; $k++) $specs[] = ['orders' => []];
+    $specs[0]['partners'] = [P('S', null, null, null, ['bought_before' => true] + $x), P('L', 'S', 'S', 'left'), P('R', 'S', 'S', 'right')];
+    $specs[0]['orders'][] = O('s', 'reorder', 'S', 50, 1, '60');
+    if ($packInWeek2) $specs[1]['orders'][] = O('s2', 'pack', 'S', 100, 2, '120');
+    $specs[$hitWeek - 1]['orders'][] = O('l', 'pack', 'L', 500, $hitWeek);
+    $specs[$hitWeek - 1]['orders'][] = O('r', 'pack', 'R', 500, $hitWeek);
+    return run($specs);
+};
+$r = $starB(['first_site_pack_at' => at(0)], 3);
+pe_check('bought before, first pack on this site in the week before the plan (first_site_pack_at): Star at the 3rd close pays the award and Superstar',
+    cents($r[2], 'S', 'Rank') === 2500 && cents($r[2], 'S', 'Superstar') === 2500, json_encode($r[2]['lines']));
+$r = $starB(['first_site_pack_at' => at(0)], 4);
+pe_check('... Star at the 4th close (the 5th counting the week of that pack): the award, no Superstar',
+    cents($r[3], 'S', 'Rank') === 2500 && cents($r[3], 'S', 'Superstar') === 0);
+$r = $starB(['first_site_pack_next' => true], 5, true);
+pe_check('bought in the old system, first pack on this site in week 2 (first_site_pack_next): Star at the 5th close pays Superstar',
+    cents($r[4], 'S', 'Rank') === 2500 && cents($r[4], 'S', 'Superstar') === 2500, json_encode($r[4]['lines']));
+$r = $starB([], 3, true);
+pe_check('... a partner who bought before and is sent neither field gets no Superstar from a pack in the plan (as before)',
+    cents($r[2], 'S', 'Rank') === 2500 && cents($r[2], 'S', 'Superstar') === 0);
+pe_check('first_site_pack_at or first_site_pack_next only for a partner who bought before, not both, and the pack before the close',
+    throws(fn () => run([['partners' => [P('S', null, null, null, ['first_site_pack_next' => true])]]]))
+    && throws(fn () => run([['partners' => [P('S', null, null, null, ['bought_before' => true, 'first_site_pack_at' => at(0), 'first_site_pack_next' => true])]]]))
+    && throws(fn () => run([['partners' => [P('S', null, null, null, ['bought_before' => true, 'first_site_pack_at' => cl(1)])]]])));
+
 echo $failures === 0 ? "All plan engine checks passed.\n" : "{$failures} plan engine check(s) failed.\n";
 exit($failures === 0 ? 0 : 1);

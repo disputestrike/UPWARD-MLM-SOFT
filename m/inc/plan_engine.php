@@ -41,7 +41,8 @@ function plan_engine_state_new(): array
         'p' => [],                // id => [e enroller, par parent, s side, ks side under the enroller, dl hold deadline, on]
         'slot' => [],             // "parent|side" => id
         'bought' => [],           // id => true once a pack is bought (old buyers from the start)
-        'fpw' => [],              // id => week of the first pack bought on the new site (Superstar)
+        'fpw' => [],              // id => week of the first pack bought on the new site (Superstar); null: bought before
+                                  // the plan in the old system, and their first pack on this site will set it
         'kb' => [],               // id => [left => n, right => n] personal enrollees who bought, by side
         'own' => [],              // id => [week => own points]
         'carry' => [],            // id => [left => [[week, pay points, full points], ...], right => [...]]
@@ -193,7 +194,7 @@ function plan_engine_hold_deadline(string $fromUtc, array $rules): string
 
 /* ------------------------------------------------------------------ the tree */
 
-function plan_engine_join(array &$st, array $p, array $rules): void
+function plan_engine_join(array &$st, array $p, array $rules, int $wk, int $closeTs): void
 {
     $id = plan_engine_id($p['id'] ?? '', 'partner id');
     if (isset($st['p'][$id])) throw new PlanEngineInputError("partner joined twice: {$id}");
@@ -236,6 +237,19 @@ function plan_engine_join(array &$st, array $p, array $rules): void
     ];
     if ($title > 0) { $st['reached'][$id] = $title; $st['title'][$id] = $title; }
     if ($boughtBefore) plan_engine_mark_bought($st, $id, null);
+    /* Superstar counts from the first pack bought on this site. For a partner who bought before the plan: when it came
+       before they join (first_site_pack_at), or their first pack in the plan when they have not bought one here yet. */
+    if (isset($p['first_site_pack_at']) || !empty($p['first_site_pack_next'])) {
+        if (!$boughtBefore) throw new PlanEngineInputError("{$id}: first_site_pack_at and first_site_pack_next are for a partner who bought before");
+        if (isset($p['first_site_pack_at'])) {
+            if (!empty($p['first_site_pack_next'])) throw new PlanEngineInputError("{$id}: first_site_pack_at or first_site_pack_next, not both");
+            $at = plan_engine_ts((string)$p['first_site_pack_at']);
+            if ($at >= $closeTs) throw new PlanEngineInputError("{$id}: first_site_pack_at is not before this close");
+            $st['fpw'][$id] = $wk - intdiv($closeTs - plan_engine_ts(plan_engine_close_of(plan_engine_utc($at), $rules)), 7 * 86400);
+        } else {
+            $st['fpw'][$id] = null;
+        }
+    }
 }
 
 function plan_engine_mark_bought(array &$st, string $id, ?int $week): void
@@ -275,7 +289,9 @@ function plan_engine_carry_add(?array &$side, int $week, int $pay, int $full): v
  *   'partners' => [[id, enroller, parent, side, signup_at, country_on, hold_from?, bought_before?, title?], ...]
  *                 (keyed arrays; new partners, an enroller and parent must already be in). country_on is required
  *                 (true or false); signup_at, or hold_from, is required unless bought_before is true. Ids are strings
- *                 or whole numbers without '|'; title is 0 to 8.
+ *                 or whole numbers without '|'; title is 0 to 8. For a partner who bought before, Superstar counts
+ *                 from their first pack on this site: first_site_pack_at when it came before this close, or
+ *                 first_site_pack_next => true when they have not bought one here yet (their first pack sets it).
  *   'country' => [id => bool, ...] (changes to a partner's country switch),
  *   'orders' => [[ref, kind pack|reorder|customer, buyer, customer?, price, points, paid_at, activated_at?], ...];
  *               a customer order's buyer is the partner whose customer ordered. They are worked out in paid_at order
@@ -285,6 +301,8 @@ function plan_engine_carry_add(?array &$side, int $week, int $pay, int $full): v
  *               points (the Starter and the Personal) is a first pack only. activated_at, on a pack only, is when the
  *               buyer's bank-transfer proof was uploaded: the 28-day hold is judged on it ("a proof uploaded before
  *               the deadline counts"), while paid_at (when staff applied the transfer) decides the week.
+ *               sold_points, on a pack only, is its points as sold when a part refund took some off: a Standard or
+ *               Premium cut to 25 or 50 points is still bought again freely (the first-pack-only check reads it).
  *   'pending' => [id => proof uploaded at, ...] partners whose pack is waiting for a bank transfer to be applied,
  *               with a proof uploaded before the close. Their held Fast Start and mentorship are kept past the
  *               28 days while the proof was uploaded in time; sent every week until the order is paid or refused.
@@ -324,7 +342,7 @@ function plan_engine_close(array $state, array $week, array $rules): array
     $wk = $st['week'] + 1;
     $openTs = $closeTs - 7 * 86400;
 
-    foreach ($week['partners'] ?? [] as $p) plan_engine_join($st, $p, $rules);
+    foreach ($week['partners'] ?? [] as $p) plan_engine_join($st, $p, $rules, $wk, $closeTs);
     foreach ($week['country'] ?? [] as $id => $flag) {
         if (!isset($st['p'][(string)$id])) throw new PlanEngineInputError("country switch for unknown partner {$id}");
         $st['p'][(string)$id]['on'] = plan_engine_flag($flag, "country switch for {$id}");
@@ -446,13 +464,20 @@ function plan_engine_close(array $state, array $week, array $rules): array
             $st['seen'][$cust] = true;
             continue;
         }
-        if ($kind === 'pack' && isset($st['bought'][$who]) && in_array($pts, $firstOnly, true)) {
-            throw new PlanEngineInputError("order {$ref}: a pack of ".plan_engine_points_text($pts)
+        $sold = $pts;                 // a pack's points as sold: a part refund keeps a Standard or Premium what it was
+        if (isset($o['sold_points'])) {
+            if ($kind !== 'pack') throw new PlanEngineInputError("order {$ref}: sold_points is for a pack only");
+            $sold = plan_engine_points($o['sold_points']);
+            if ($sold < $pts) throw new PlanEngineInputError("order {$ref}: sold_points is less than points");
+        }
+        if ($kind === 'pack' && isset($st['bought'][$who]) && in_array($sold, $firstOnly, true)) {
+            throw new PlanEngineInputError("order {$ref}: a pack of ".plan_engine_points_text($sold)
                 ." points is a first pack only, and {$who} has bought one");
         }
         $points += $pts;
         $st['own'][$who][$wk] = ($st['own'][$who][$wk] ?? 0) + $pts;
         if ($kind === 'pack') {
+            if (array_key_exists($who, $st['fpw']) && $st['fpw'][$who] === null) $st['fpw'][$who] = $wk;
             if (!isset($st['bought'][$who])) {
                 plan_engine_mark_bought($st, $who, $wk);
                 $dl = $P[$who]['dl'];

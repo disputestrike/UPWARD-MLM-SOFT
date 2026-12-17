@@ -9,24 +9,30 @@ declare(strict_types=1);
  * stored as shadow until the switch is built (step 10).
  *
  * plan_weeks_run() does, in one run:
- *   1. Looks again at the stored weeks of the last 12 closes: when a week's orders are no longer what was worked out (a
- *      refund inside the 30 days, a Smartship paid within 7 days of its due day that now counts in an earlier week), or
- *      it was worked out from a week before it that no longer stands (a run that stopped half way through step 1),
- *      that week and every week after it are worked out again from the state before it, stored as new revisions, and
- *      the difference for each partner and way is stored as a correction, to be paid or taken back at the latest close
- *      (plan_engine_settle()). The partners, the tree and the country switches of a week worked out again stay as
- *      they were: only its orders change.
- *   2. Works out every close since the last one stored, oldest first, up to the latest close that has passed.
+ *   1. Looks again at the stored weeks of the last 12 closes, and at any older week a refund recorded since it was last
+ *      read could change (a refund counts within 30 days of delivery, however late the delivery). When a week's order
+ *      facts are no longer what was worked out (a refund inside the 30 days, a Smartship paid within 7 days of its due
+ *      day that now counts in an earlier week, a payment recorded late), or it was worked out from a week before it
+ *      that no longer stands (a run that stopped half way through step 1), that week and every week after it are
+ *      worked out again from the state before it, stored as new revisions, and the difference for each partner and way
+ *      is stored as a correction, paid or taken back with the pay of the next close (plan_engine_settle()). A week
+ *      worked out again keeps everything else it had: the partners who joined in it, as they joined (sponsor,
+ *      placement, sign-up, old purchases, title), the switches, the proofs waiting at its close, and who each of its
+ *      orders was matched to. Office moves, new sign-ups on a customer's email and email fixes made later never reach
+ *      back into a closed week; only the order facts do.
+ *   2. Works out every close since the last one stored, oldest first, up to the latest close that has passed, once the
+ *      partner facts (job 47) include everyone who signed up before it.
  * Run twice with nothing new, it stores nothing. Each week is stored in its own transaction, so a stop half way leaves
  * every stored week whole, and the next run carries on from the last one.
  *
  * The plan starts at the setting plan.first_close (a Monday 22:00:00 UTC). Changing it, or the rules, after weeks are
- * stored stops the run with a message: plan_weeks_discard() empties the shadow weeks to start again.
+ * stored stops the run with a message: plan_weeks_discard() (bin/plan_weeks_discard.php) empties the shadow weeks to
+ * start again.
  */
 
 require_once __DIR__.'/plan_loader.php';
 
-const PLAN_WEEKS_RECHECK = 12;      // closes looked at again each run (refunds within 30 days of delivery, late Smartships)
+const PLAN_WEEKS_RECHECK = 12;      // closes always looked at again (late Smartships, refunds of orders delivered on time)
 const PLAN_WEEKS_MAX_NEW = 60;      // most new closes worked out in one run (a long stop is caught up over a few runs)
 
 function plan_weeks_ready(mysqli $db): bool
@@ -37,7 +43,7 @@ function plan_weeks_ready(mysqli $db): bool
 
 function plan_weeks_pack(array $value): string
 {
-    $out = gzcompress(json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 6);
+    $out = gzcompress(json_encode($value, PLAN_LOADER_JSON), 6);
     if ($out === false) throw new RuntimeException('plan_weeks_pack_failed');
     return $out;
 }
@@ -55,7 +61,7 @@ function plan_weeks_unpack(?string $blob): array
 /* The standing revision of every stored close, oldest first (no blobs). */
 function plan_weeks_current(mysqli $db, string $family): array
 {
-    return plan_loader_rows($db, 'SELECT id, close_at, revision, rules_fingerprint, orders_digest, paid_cents, line_count
+    return plan_loader_rows($db, 'SELECT id, close_at, revision, rules_fingerprint, orders_digest, as_of, state_sha256, prev_state_sha256, paid_cents, line_count
         FROM m_plan_weeks WHERE plan_family=? AND is_current=1 ORDER BY close_at', 's', [$family]);
 }
 
@@ -79,12 +85,7 @@ function plan_weeks_lines(mysqli $db, int $weekId): array
 /* The engine state as stored (state_gz holds this JSON) and its fingerprint. */
 function plan_weeks_state_json(array $state): string
 {
-    return json_encode($state, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-}
-
-function plan_weeks_digest(array $orders): string
-{
-    return hash('sha256', json_encode($orders, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    return json_encode($state, PLAN_LOADER_JSON);
 }
 
 /* The state the plan starts from: nobody yet, and the customers who bought before the plan (their next order counts). */
@@ -96,10 +97,11 @@ function plan_weeks_start_state(mysqli $db, array $world, string $firstClose): a
 }
 
 /*
- * Store one worked-out close as a new revision; the revision before it (if any) stops standing, and $corrections are
- * written with it. $prevSha: the fingerprint of the state the close was worked out from. All or nothing.
+ * Store one worked-out close as a new revision; the revision before it (if any) stops standing and lets its state go,
+ * and $corrections are written with it. $prevSha: the fingerprint of the state the close was worked out from; $asOf:
+ * the time the shop's records were read up to; $payClose: the close whose pay carries the corrections. All or nothing.
  */
-function plan_weeks_store(mysqli $db, string $family, array $input, array $result, array $loaded, string $fingerprint, string $reason, ?array $startState, array $corrections, string $foundClose, string $prevSha): int
+function plan_weeks_store(mysqli $db, string $family, array $input, array $result, array $loaded, string $fingerprint, string $reason, ?array $startState, array $corrections, string $payClose, string $prevSha, string $asOf): int
 {
     $close = (string)$input['close_at'];
     $prev = plan_loader_rows($db, 'SELECT id, revision FROM m_plan_weeks WHERE plan_family=? AND close_at=? ORDER BY revision DESC LIMIT 1', 'ss', [$family, $close]);
@@ -110,33 +112,35 @@ function plan_weeks_store(mysqli $db, string $family, array $input, array $resul
     $db->begin_transaction();
     try {
         if ($prev) {
-            $off = $db->prepare('UPDATE m_plan_weeks SET is_current=0 WHERE plan_family=? AND close_at=? AND is_current=1');
+            $off = $db->prepare('UPDATE m_plan_weeks SET is_current=0, state_gz=NULL, start_state_gz=NULL WHERE plan_family=? AND close_at=? AND is_current=1');
+            if (!$off) throw new RuntimeException('plan_weeks_retire_prepare_failed: '.$db->error);
             $off->bind_param('ss', $family, $close);
             if (!$off->execute()) throw new RuntimeException('plan_weeks_retire_failed: '.$off->error);
         }
-        $insert = $db->prepare('INSERT INTO m_plan_weeks (plan_family,close_at,revision,is_current,status,reason,rules_fingerprint,orders_digest,
+        $insert = $db->prepare('INSERT INTO m_plan_weeks (plan_family,close_at,revision,is_current,status,reason,rules_fingerprint,orders_digest,as_of,
             input_gz,state_gz,state_sha256,prev_state_sha256,start_state_gz,summary_json,skipped_json,notes_json,paid_cents,line_count,calculated_at)
-            VALUES (?,?,?,1,\'shadow\',?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())');
+            VALUES (?,?,?,1,\'shadow\',?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())');
         if (!$insert) throw new RuntimeException('plan_weeks_insert_prepare_failed: '.$db->error);
-        $digest = plan_weeks_digest($input['orders'] ?? []);
+        $digest = (string)$loaded['digest'];
         $inputGz = plan_weeks_pack($input);
         $stateGz = gzcompress($stateJson, 6);
         $stateSha = hash('sha256', $stateJson);
         $startGz = $startState !== null ? plan_weeks_pack($startState) : null;
-        $summary = json_encode($result['summary'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-        $skipped = json_encode($loaded['skipped'] ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-        $notes = json_encode($loaded['notes'] ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $summary = json_encode($result['summary'], PLAN_LOADER_JSON);
+        $skipped = json_encode($loaded['skipped'] ?? [], PLAN_LOADER_JSON);
+        $notes = json_encode($loaded['notes'] ?? [], PLAN_LOADER_JSON);
         $count = count($result['lines']);
         $reason = substr($reason, 0, 190);
         $null = null;
-        $insert->bind_param('ssisssbbssbsssii', $family, $close, $revision, $reason, $fingerprint, $digest, $null, $null, $stateSha, $prevSha, $null, $summary, $skipped, $notes, $paid, $count);
-        $insert->send_long_data(6, $inputGz);
-        $insert->send_long_data(7, $stateGz);
-        if ($startGz !== null) $insert->send_long_data(10, $startGz);
+        $insert->bind_param('ssissssbbssbsssii', $family, $close, $revision, $reason, $fingerprint, $digest, $asOf, $null, $null, $stateSha, $prevSha, $null, $summary, $skipped, $notes, $paid, $count);
+        $insert->send_long_data(7, $inputGz);
+        $insert->send_long_data(8, $stateGz);
+        if ($startGz !== null) $insert->send_long_data(11, $startGz);
         if (!$insert->execute()) throw new RuntimeException('plan_weeks_insert_failed: '.$insert->error);
         $weekId = (int)$db->insert_id;
         if ($startGz === null) {
             $clear = $db->prepare('UPDATE m_plan_weeks SET start_state_gz=NULL WHERE id=?');
+            if (!$clear) throw new RuntimeException('plan_weeks_start_state_prepare_failed: '.$db->error);
             $clear->bind_param('i', $weekId);
             if (!$clear->execute()) throw new RuntimeException('plan_weeks_start_state_failed: '.$clear->error);
         }
@@ -152,12 +156,12 @@ function plan_weeks_store(mysqli $db, string $family, array $input, array $resul
             if (!$lines->execute()) throw new RuntimeException('plan_weeks_lines_failed: '.$lines->error);
         }
         if ($corrections) {
-            $fix = $db->prepare('INSERT INTO m_plan_corrections (plan_family,for_close,found_close,from_revision,to_revision,participant_id,way,cents) VALUES (?,?,?,?,?,?,?,?)');
+            $fix = $db->prepare('INSERT INTO m_plan_corrections (plan_family,for_close,pay_close,found_at,from_revision,to_revision,participant_id,way,cents) VALUES (?,?,?,?,?,?,?,?,?)');
             if (!$fix) throw new RuntimeException('plan_weeks_corrections_prepare_failed: '.$db->error);
             $from = $revision - 1;
             foreach ($corrections as $c) {
                 $who = (string)$c['who']; $way = (string)$c['way']; $cents = (int)$c['cents'];
-                $fix->bind_param('sssiissi', $family, $close, $foundClose, $from, $revision, $who, $way, $cents);
+                $fix->bind_param('ssssiissi', $family, $close, $payClose, $asOf, $from, $revision, $who, $way, $cents);
                 if (!$fix->execute()) throw new RuntimeException('plan_weeks_correction_failed: '.$fix->error);
             }
         }
@@ -169,60 +173,139 @@ function plan_weeks_store(mysqli $db, string $family, array $input, array $resul
     }
 }
 
-/* Empty the shadow weeks of a plan family (to start again after plan.first_close or the rules changed). */
-function plan_weeks_discard(mysqli $db, string $family): int
-{
-    $ids = array_map(static fn ($r) => (int)$r['id'], plan_loader_rows($db, 'SELECT id FROM m_plan_weeks WHERE plan_family=? AND status=\'shadow\'', 's', [$family]));
-    $db->begin_transaction();
-    try {
-        foreach (array_chunk($ids, 500) as $chunk) $db->query('DELETE FROM m_plan_week_lines WHERE week_id IN ('.implode(',', $chunk).')');
-        $del = $db->prepare("DELETE FROM m_plan_weeks WHERE plan_family=? AND status='shadow'");
-        $del->bind_param('s', $family);
-        $del->execute();
-        $fix = $db->prepare('DELETE FROM m_plan_corrections WHERE plan_family=?');
-        $fix->bind_param('s', $family);
-        $fix->execute();
-        $db->commit();
-    } catch (Throwable $e) {
-        $db->rollback();
-        throw $e;
-    }
-    return count($ids);
-}
-
-/*
- * The input to work a stored week out again: its orders loaded afresh (state $before decides who has bought), its
- * partners worked out again from $before (someone an order now needs may join earlier), each with the country switch
- * the stored week had, and the stored week's country switches and waiting proofs.
- */
-function plan_weeks_again_input(mysqli $db, array $world, array $before, array $stored, string $firstClose, array $rules, string $asOf): array
-{
-    $close = (string)$stored['close_at'];
-    $o = plan_loader_orders($db, $world, $before, $close, $firstClose, $rules, $asOf);
-    $pending = [];
-    foreach ($stored['pending'] ?? [] as $id => $at) $pending[(string)$id] = (string)$at;
-    $people = plan_loader_partners($world, $before, $close, array_merge($o['buyers'], array_keys($pending)), $firstClose);
-    $wasOn = [];
-    foreach ($stored['partners'] ?? [] as $p) $wasOn[(string)$p['id']] = $p['country_on'];
-    foreach ($people['partners'] as $i => $p) {
-        if (array_key_exists((string)$p['id'], $wasOn)) $people['partners'][$i]['country_on'] = $wasOn[(string)$p['id']];
-    }
-    $country = [];
-    foreach ($stored['country'] ?? [] as $id => $flag) if (isset($before['p'][(string)$id])) $country[(string)$id] = $flag;
-    $pending = array_filter($pending, static fn ($id) => isset($before['p'][(string)$id]) || in_array((string)$id, array_map(static fn ($p) => (string)$p['id'], $people['partners']), true), ARRAY_FILTER_USE_KEY);
-    return [
-        'week' => ['close_at' => $close, 'partners' => $people['partners'], 'country' => $country, 'orders' => $o['orders'], 'pending' => $pending],
-        'skipped' => $o['skipped'],
-        'notes' => array_merge($world['notes'], $o['notes']),
-    ];
-}
-
 /* The job's lock, one per database (MySQL's named locks are server-wide; a server may hold more than one shop's database). */
 function plan_weeks_lock_name(mysqli $db): string
 {
     $q = $db->query('SELECT DATABASE()');
     $name = $q ? (string)($q->fetch_row()[0] ?? '') : '';
     return 'upward_plan_weeks.'.substr(hash('sha256', $name), 0, 32);
+}
+
+function plan_weeks_lock(mysqli $db, int $waitSeconds): bool
+{
+    $name = $db->real_escape_string(plan_weeks_lock_name($db));
+    $q = $db->query("SELECT GET_LOCK('{$name}', ".max(0, $waitSeconds).') got');
+    return $q && (int)($q->fetch_assoc()['got'] ?? 0) === 1;
+}
+
+function plan_weeks_unlock(mysqli $db): void
+{
+    $name = $db->real_escape_string(plan_weeks_lock_name($db));
+    $db->query("DO RELEASE_LOCK('{$name}')");
+}
+
+/* Empty the shadow weeks of a plan family (to start again after plan.first_close or the rules changed): all of it or
+   nothing, while no run is working. Returns the number of week revisions removed. */
+function plan_weeks_discard(mysqli $db, string $family): int
+{
+    if (!plan_weeks_lock($db, 30)) throw new RuntimeException('a Reward Plan weeks run is working; try again in a minute');
+    try {
+        $ids = array_map(static fn ($r) => (int)$r['id'], plan_loader_rows($db, 'SELECT id FROM m_plan_weeks WHERE plan_family=? AND status=\'shadow\'', 's', [$family]));
+        $db->begin_transaction();
+        try {
+            foreach (array_chunk($ids, 500) as $chunk) {
+                if (!$db->query('DELETE FROM m_plan_week_lines WHERE week_id IN ('.implode(',', $chunk).')')) throw new RuntimeException('plan_weeks_discard_lines_failed: '.$db->error);
+            }
+            /* the corrections of the shadow weeks only, then the weeks */
+            foreach (["DELETE FROM m_plan_corrections WHERE plan_family=? AND for_close IN (SELECT close_at FROM m_plan_weeks WHERE plan_family=? AND status='shadow')" => 2,
+                "DELETE FROM m_plan_weeks WHERE plan_family=? AND status='shadow'" => 1] as $sql => $n) {
+                $del = $db->prepare($sql);
+                if (!$del) throw new RuntimeException('plan_weeks_discard_prepare_failed: '.$db->error);
+                $del->bind_param(str_repeat('s', $n), ...array_fill(0, $n, $family));
+                if (!$del->execute()) throw new RuntimeException('plan_weeks_discard_failed: '.$del->error);
+            }
+            $db->commit();
+        } catch (Throwable $e) {
+            $db->rollback();
+            throw $e;
+        }
+        return count($ids);
+    } finally {
+        plan_weeks_unlock($db);
+    }
+}
+
+/* Who each order of a stored week was matched to: [ref => ['partner' => id] | ['behind' => id, 'customer' => key] | ['skip' => why]]. */
+function plan_weeks_frozen_matches(array $storedInput, array $storedSkipped): array
+{
+    $out = [];
+    foreach ($storedInput['orders'] ?? [] as $o) {
+        $ref = (string)$o['ref'];
+        if (isset($out[$ref])) continue;
+        $out[$ref] = (string)$o['kind'] === 'customer' ? ['behind' => (string)$o['buyer'], 'customer' => (string)$o['customer']] : ['partner' => (string)$o['buyer']];
+    }
+    foreach ($storedSkipped as $s) {
+        $ref = (string)($s['ref'] ?? '');
+        $why = (string)($s['why'] ?? '');
+        if ($ref !== '' && !isset($out[$ref]) && ($why === 'a customer order with no partner behind it' || str_starts_with($why, 'the email belongs to'))) $out[$ref] = ['skip' => $why];
+    }
+    return $out;
+}
+
+/*
+ * The input to work a stored week out again from $before: its order facts read afresh ($facts when already read), each
+ * order matched as it was (an order new to the week is matched from today's records), the partners who joined in it
+ * joined again as they were (plus anyone an order now needs), and the stored week's switches and waiting proofs.
+ */
+function plan_weeks_again_input(mysqli $db, array $world, array $before, array $storedInput, array $storedSkipped, string $firstClose, array $rules, string $asOf, ?array $facts = null, array $storedNotes = []): array
+{
+    $close = (string)$storedInput['close_at'];
+    $facts ??= plan_loader_order_facts($db, $close, $firstClose, $rules, $asOf);
+    $rows = array_values($storedInput['partners'] ?? []);
+    $byId = [];
+    foreach ($rows as $p) $byId[(string)$p['id']] = $p;
+    $c = plan_loader_classify($facts, $world, $before, $rules, plan_weeks_frozen_matches($storedInput, $storedSkipped), $byId);
+    $pending = [];
+    foreach ($storedInput['pending'] ?? [] as $id => $at) $pending[(string)$id] = (string)$at;
+    $people = plan_loader_partners($world, $before, $close, array_merge($c['buyers'], array_map('strval', array_keys($pending))), $firstClose, $rows);
+    $joined = [];
+    foreach ($people['partners'] as $p) $joined[(string)$p['id']] = true;
+    $country = [];
+    foreach ($storedInput['country'] ?? [] as $id => $flag) if (isset($before['p'][(string)$id])) $country[(string)$id] = $flag;
+    $pending = array_filter($pending, static fn ($id) => isset($before['p'][(string)$id]) || isset($joined[(string)$id]), ARRAY_FILTER_USE_KEY);
+    /* why a partner of the week joined without a link: said when they joined, and still true, since they join as they did */
+    $kept = array_filter(array_map('strval', $storedNotes), static function (string $n) use ($byId): bool {
+        $id = strstr($n, ' ', true) ?: '';
+        if (str_ends_with($id, "'s")) $id = substr($id, 0, -2);
+        return isset($byId[$id]) && (bool)preg_match('/: joined with no (parent|enroller)$/', $n);
+    });
+    return [
+        'week' => ['close_at' => $close, 'partners' => $people['partners'], 'country' => $country, 'orders' => $c['orders'], 'pending' => $pending],
+        'skipped' => array_merge($facts['skipped'], $c['skipped']),
+        'notes' => array_values(array_unique(array_merge($world['notes'], $kept, $people['notes'], $c['notes']))),
+        'digest' => $facts['digest'],
+    ];
+}
+
+/*
+ * Where the re-check starts: the usual window ($from, the last 12 closes), or an older stored week that a refund
+ * recorded since that week was last read could change. A refund counts within 30 days of delivery, so it can come long
+ * after its week; the order's week is the one it was paid in, or the week before for a late Smartship.
+ */
+function plan_weeks_recheck_from(mysqli $db, array $stored, int $from, string $nowUtc, array $rules): int
+{
+    if ($from <= 0) return 0;
+    $older = array_slice($stored, 0, $from);
+    $since = min(array_map(static fn ($r) => (string)$r['as_of'], $older));
+    $index = [];
+    foreach ($stored as $i => $r) $index[(string)$r['close_at']] = $i;
+    $before = plan_engine_utc(plan_engine_ts((string)$stored[$from]['close_at']) - 7 * 86400 + (PLAN_LOADER_LATE_SMARTSHIP_DAYS + 1) * 86400);
+    $best = $from;
+    foreach (plan_loader_rows($db, "SELECT o.paid_at, a.created_at FROM m_payment_adjustments a JOIN m_orders o ON o.ref=a.order_ref
+        WHERE a.kind IN ('refund_full','refund_partial') AND a.created_at>? AND a.created_at<=? AND o.paid_at IS NOT NULL AND o.paid_at<?",
+        'sss', [$since, $nowUtc, $before]) as $r) {
+        $i = $index[plan_engine_close_of((string)$r['paid_at'], $rules)] ?? null;
+        if ($i === null) continue;
+        foreach ([$i - 1, $i] as $j) {
+            if ($j >= 0 && $j < $best && (string)$r['created_at'] > (string)$older[$j]['as_of']) $best = $j;
+        }
+    }
+    return $best;
+}
+
+function plan_weeks_money_signed(int $cents): string
+{
+    return ($cents < 0 ? '-$' : '+$').plan_engine_money(abs($cents));
 }
 
 /*
@@ -236,14 +319,17 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
     $out = ['status' => 'ok', 'line' => '', 'new' => [], 'again' => []];
     if (plan_engine_mode() === 'v4') return ['status' => 'off', 'line' => 'Reward Plan weeks: off (comp.engine is v4)'] + $out;
     $first = plan_loader_first_close($rules);
-    if ($first === null) return ['status' => 'waiting', 'line' => 'Reward Plan weeks: waiting for the setting plan.first_close (a Monday 22:00:00 UTC)'] + $out;
+    if ($first === null) {
+        $raw = plan_loader_first_close_raw();
+        if (trim($raw) !== '') return ['status' => 'failed', 'line' => 'Reward Plan weeks: not worked out (plan.first_close "'.substr($raw, 0, 40).'" is not a Monday 22:00:00 UTC, 11 pm in Lagos)'] + $out;
+        return ['status' => 'waiting', 'line' => 'Reward Plan weeks: waiting for the setting plan.first_close (a Monday 22:00:00 UTC)'] + $out;
+    }
     if (!plan_weeks_ready($db)) return ['status' => 'waiting', 'line' => 'Reward Plan weeks: waiting for migration 20261218_101'] + $out;
     $latest = plan_engine_utc(plan_engine_ts(plan_engine_close_of($nowUtc, $rules)) - 7 * 86400);
     if (plan_engine_ts($latest) < plan_engine_ts($first)) return ['status' => 'waiting', 'line' => "Reward Plan weeks: the first close is {$first}"] + $out;
+    $payClose = plan_engine_close_of($nowUtc, $rules);
 
-    $lockName = $db->real_escape_string(plan_weeks_lock_name($db));
-    $lock = $db->query("SELECT GET_LOCK('{$lockName}', 0) got");
-    if (!$lock || (int)($lock->fetch_assoc()['got'] ?? 0) !== 1) return ['status' => 'skipped', 'line' => 'Reward Plan weeks: another run is working; skipped'] + $out;
+    if (!plan_weeks_lock($db, 0)) return ['status' => 'skipped', 'line' => 'Reward Plan weeks: another run is working; skipped'] + $out;
     try {
         $fingerprint = plan_engine_rules_fingerprint($rules);
         $stored = plan_weeks_current($db, $family);
@@ -255,51 +341,69 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
             $want = plan_engine_utc(plan_engine_ts($first) + $i * 7 * 86400);
             if ((string)$row['close_at'] !== $want) throw new RuntimeException("the stored weeks skip the close of {$want}");
         }
+        $missing = plan_loader_facts_missing($db, $latest);
+        if ($missing > 0) throw new RuntimeException("partner facts are behind: {$missing} Brand Partner(s) who signed up before the close of {$latest} are not in them yet (job 47)");
         $world = plan_loader_world($db, $first, $rules);
 
-        /* 1. the last closes, looked at again */
+        /* 1. the stored weeks that can still change, looked at again */
+        $n = count($stored);
+        $from = plan_weeks_recheck_from($db, $stored, max(0, $n - PLAN_WEEKS_RECHECK), $nowUtc, $rules);
         $state = null;
         $stateSha = '';
-        $from = max(0, count($stored) - PLAN_WEEKS_RECHECK);
         $again = false;
-        $why = '';
-        $corrected = 0;
-        for ($i = $from; $i < count($stored); $i++) {
-            $row = plan_weeks_row($db, (int)$stored[$i]['id']);
-            if ($state === null) {
-                if ($i === 0) {
-                    $blob = (string)$row['start_state_gz'];
-                    $state = plan_weeks_unpack($blob);
-                    $stateSha = hash('sha256', (string)gzuncompress($blob));
-                } else {
-                    $before = plan_weeks_row($db, (int)$stored[$i - 1]['id']);
-                    $state = plan_weeks_unpack($before['state_gz']);
-                    $stateSha = (string)$before['state_sha256'];
-                }
+        $plus = 0;
+        $minus = 0;
+        $looked = [];
+        $start0 = null;
+        for ($i = $from; $i < $n; $i++) {
+            $row = $stored[$i];
+            if ($i === 0) {
+                $start0 = plan_weeks_row($db, (int)$row['id']);
+                $prevSha = hash('sha256', (string)gzuncompress((string)$start0['start_state_gz']));
+            } else {
+                $prevSha = (string)$stored[$i - 1]['state_sha256'];
             }
-            $storedInput = plan_weeks_unpack($row['input_gz']);
+            $facts = plan_loader_order_facts($db, (string)$row['close_at'], $first, $rules, $nowUtc);
+            $sameOrders = hash_equals((string)$row['orders_digest'], $facts['digest']);
             if (!$again) {
-                $o = plan_loader_orders($db, $world, $state, (string)$row['close_at'], $first, $rules, $nowUtc);
-                $sameOrders = plan_weeks_digest($o['orders']) === (string)$row['orders_digest'];
-                $sameStart = hash_equals((string)$row['prev_state_sha256'], $stateSha);
-                if ($sameOrders && $sameStart) {
-                    $state = plan_weeks_unpack($row['state_gz']);
-                    $stateSha = (string)$row['state_sha256'];
+                if ($sameOrders && hash_equals((string)$row['prev_state_sha256'], $prevSha)) {
+                    $looked[] = (int)$row['id'];
                     continue;
                 }
                 $again = true;
-                $why = $sameOrders ? 'worked out again: the week before it no longer stands' : 'worked out again: the orders changed (a refund or a late Smartship)';
+                if ($i === 0) {
+                    $state = plan_weeks_unpack((string)$start0['start_state_gz']);
+                } else {
+                    $state = plan_weeks_unpack(plan_weeks_row($db, (int)$stored[$i - 1]['id'])['state_gz']);
+                }
+                $stateSha = $prevSha;
+                $why = $sameOrders ? 'worked out again: the week before it no longer stands' : 'worked out again: its orders changed (a refund, a late Smartship or a payment recorded late)';
+            } else {
+                $why = $sameOrders ? 'worked out again: the week before it changed' : 'worked out again: its orders changed (a refund, a late Smartship or a payment recorded late)';
             }
-            $loaded = plan_weeks_again_input($db, $world, $state, $storedInput, $first, $rules, $nowUtc);
+            $full = plan_weeks_row($db, (int)$row['id']);
+            $skippedBefore = json_decode((string)$full['skipped_json'], true);
+            $notesBefore = json_decode((string)$full['notes_json'], true);
+            $loaded = plan_weeks_again_input($db, $world, $state, plan_weeks_unpack($full['input_gz']), is_array($skippedBefore) ? $skippedBefore : [], $first, $rules, $nowUtc, $facts,
+                is_array($notesBefore) ? $notesBefore : []);
             $result = plan_engine_close($state, $loaded['week'], $rules);
             $fix = plan_engine_settle([['close_at' => $row['close_at'], 'lines' => plan_weeks_lines($db, (int)$row['id'])]],
                 [['close_at' => $row['close_at'], 'lines' => $result['lines']]]);
-            foreach ($fix as $c) $corrected += (int)$c['cents'];
-            $start = $i === 0 ? plan_weeks_unpack($row['start_state_gz']) : null;
-            plan_weeks_store($db, $family, $loaded['week'], $result, $loaded, $fingerprint, $why, $start, $fix, $latest, $stateSha);
+            foreach ($fix as $c) {
+                if ((int)$c['cents'] > 0) $plus += (int)$c['cents']; else $minus += (int)$c['cents'];
+            }
+            $start = $i === 0 ? plan_weeks_unpack((string)$full['start_state_gz']) : null;
+            plan_weeks_store($db, $family, $loaded['week'], $result, $loaded, $fingerprint, $why, $start, $fix, $payClose, $stateSha, $nowUtc);
             $out['again'][] = (string)$row['close_at'];
             $state = $result['state'];
             $stateSha = hash('sha256', plan_weeks_state_json($state));
+        }
+        if ($looked) {
+            /* read up to now and unchanged: a refund already seen does not send the run back to these weeks again */
+            $mark = $db->prepare('UPDATE m_plan_weeks SET as_of=? WHERE id IN ('.implode(',', $looked).') AND as_of<?');
+            if (!$mark) throw new RuntimeException('plan_weeks_as_of_prepare_failed: '.$db->error);
+            $mark->bind_param('ss', $nowUtc, $nowUtc);
+            if (!$mark->execute()) throw new RuntimeException('plan_weeks_as_of_failed: '.$mark->error);
         }
 
         /* 2. the closes not worked out yet */
@@ -309,14 +413,18 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
             $startState = plan_weeks_start_state($db, $world, $first);
             $state = $startState;
             $stateSha = hash('sha256', plan_weeks_state_json($state));
+        } elseif ($state === null && $next <= plan_engine_ts($latest)) {
+            $last = plan_weeks_row($db, (int)end($stored)['id']);
+            $state = plan_weeks_unpack($last['state_gz']);
+            $stateSha = (string)$last['state_sha256'];
         }
         $skippedCount = 0;
         $paid = 0;
-        for ($n = 0; $next <= plan_engine_ts($latest) && $n < PLAN_WEEKS_MAX_NEW; $next += 7 * 86400, $n++) {
+        for ($k = 0; $next <= plan_engine_ts($latest) && $k < PLAN_WEEKS_MAX_NEW; $next += 7 * 86400, $k++) {
             $close = plan_engine_utc($next);
             $loaded = plan_loader_week($db, $world, $state, $close, $first, $rules, $nowUtc);
             $result = plan_engine_close($state, $loaded['week'], $rules);
-            plan_weeks_store($db, $family, $loaded['week'], $result, $loaded, $fingerprint, 'worked out at the close', $close === $first ? $startState : null, [], $latest, $stateSha);
+            plan_weeks_store($db, $family, $loaded['week'], $result, $loaded, $fingerprint, 'worked out at the close', $close === $first ? $startState : null, [], $payClose, $stateSha, $nowUtc);
             foreach ($result['lines'] as $line) $paid += (int)$line[2];
             $skippedCount += count($loaded['skipped']);
             $out['new'][] = $close;
@@ -326,13 +434,14 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
         $parts = [];
         if ($out['new']) $parts[] = count($out['new']).' close(s) worked out ('.$out['new'][0].(count($out['new']) > 1 ? ' to '.end($out['new']) : '').'): $'.plan_engine_money(max(0, $paid)).' of pay'
             .($skippedCount ? ", {$skippedCount} order line(s) left out" : '');
-        if ($out['again']) $parts[] = count($out['again']).' close(s) worked out again, corrections '.($corrected < 0 ? '-$'.plan_engine_money(-$corrected) : '$'.plan_engine_money($corrected));
+        if ($out['again']) $parts[] = count($out['again']).' close(s) worked out again, corrections +$'.plan_engine_money($plus).' and -$'.plan_engine_money(-$minus)
+            .' (net '.plan_weeks_money_signed($plus + $minus).', paid with the close of '.$payClose.')';
         $out['line'] = 'Reward Plan weeks (shadow, paid to nobody): '.($parts ? implode('; ', $parts) : 'nothing new');
     } catch (Throwable $e) {
         $out['status'] = 'failed';
         $out['line'] = 'Reward Plan weeks: not worked out ('.$e->getMessage().')';
     } finally {
-        $db->query("DO RELEASE_LOCK('{$lockName}')");
+        plan_weeks_unlock($db);
     }
     return $out;
 }

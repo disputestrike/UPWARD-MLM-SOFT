@@ -16,6 +16,11 @@ declare(strict_types=1);
  *      floor, an order with no points, customers (one email is one customer, no partner behind), a guest order on a
  *      partner's email, naira prices, a country switched on, old members (title, a fresh 28 days), and a week worked
  *      out again equal to working everything out fresh.
+ *   6. The step 5 audit's cases: refund clocks to the hour (delivery, shipping), a refund 13 closes late, part refunds
+ *      (a repeat pack, a naira bottle at the floor), disputes, proofs from the shop's proof records, a terminated
+ *      partner, old buyers and Superstar, shared emails, a sign-up and an office move after a week is stored (the week
+ *      keeps its buyers and tree), slots freed and taken again, a sponsor-placement loop, same-second orders, discard,
+ *      and the partner-facts gate.
  *
  * Everything the test writes carries the prefix PW and is removed at the end (the job commits as it goes, so the test
  * cannot run inside one transaction). It refuses to run over shadow weeks it did not make.
@@ -51,8 +56,12 @@ $migration = require __DIR__.'/../database/migrations/20261218_101_plan_weeks.ph
 $again = ''; try { $migration['up']($db); $shape = json_encode([$db->query('SHOW COLUMNS FROM m_plan_weeks')->fetch_all(), $db->query('SHOW COLUMNS FROM m_plan_week_lines')->fetch_all()]); $migration['up']($db); } catch (Throwable $error) { $again = $error->getMessage(); }
 pw_ok('migration 101 makes the three tables and is safe to run again', plan_weeks_ready($db) && $again === ''
     && $shape === json_encode([$db->query('SHOW COLUMNS FROM m_plan_weeks')->fetch_all(), $db->query('SHOW COLUMNS FROM m_plan_week_lines')->fetch_all()]), $again);
+$uniq = [];
+foreach ($db->query('SHOW INDEX FROM m_plan_weeks WHERE Non_unique=0')->fetch_all(MYSQLI_ASSOC) as $ix) $uniq[$ix['Key_name']][(int)$ix['Seq_in_index']] = $ix['Column_name'];
+pw_ok('one standing revision per close and one row per revision: the unique keys are there',
+    ($uniq['uq_plan_week_current'] ?? []) === [1 => 'plan_family', 2 => 'current_close'] && ($uniq['uq_plan_week_revision'] ?? []) === [1 => 'plan_family', 2 => 'close_at', 3 => 'revision'], json_encode($uniq));
 if ((int)pw_one($db, 'SELECT COUNT(*) FROM m_plan_weeks') > 0 || (int)pw_one($db, 'SELECT COUNT(*) FROM m_plan_corrections') > 0) {
-    fwrite(STDERR, "FAIL - this database already holds Reward Plan weeks; the test will not touch them\n"); exit(1);
+    fwrite(STDERR, "FAIL - this database already holds Reward Plan weeks; the test will not touch them (if a stopped run of this test left them, php bin/plan-weeks-discard.php --yes empties them)\n"); exit(1);
 }
 
 /* settings and countries as they were, and every PW row gone, whatever happens below */
@@ -67,6 +76,7 @@ function pw_clean(mysqli $db, string $family): void
         "DELETE FROM m_partner_facts WHERE member_id LIKE 'PW-%'", "DELETE FROM m_customer_first_orders WHERE order_ref LIKE 'PW%'",
         "DELETE FROM m_payment_adjustments WHERE order_ref LIKE 'PW%'", "DELETE FROM m_smartship_runs WHERE run_key LIKE 'pw-%'",
         "DELETE FROM m_bank_transfer_events WHERE order_ref LIKE 'PW%'", "DELETE FROM m_bank_transfer_orders WHERE order_ref LIKE 'PW%'",
+        "DELETE FROM m_manual_payment_submissions WHERE order_ref LIKE 'PW%'",
         "DELETE FROM m_rank_status WHERE participant_id LIKE 'PW-%'", "DELETE FROM m_legacy_record_versions WHERE run_ref='pw-run'"] as $sql) @$db->query($sql);
 }
 register_shutdown_function(static function () use ($db, $family, $savedSettings, $savedCountries): void {
@@ -75,6 +85,16 @@ register_shutdown_function(static function () use ($db, $family, $savedSettings,
     foreach ($savedSettings as $s) @$db->query('INSERT INTO m_settings (setting_key,value_json,updated_by) VALUES ('.pw_e($db, $s['setting_key']).','.pw_e($db, $s['value_json']).",'test')");
     foreach ($savedCountries as $c) @$db->query('UPDATE m_countries SET enabled='.(int)$c['enabled'].',brand_partner_program='.(int)$c['brand_partner_program'].' WHERE country_code='.pw_e($db, $c['country_code']));
 });
+/* A payment proof as the shop keeps it (payment_proof_record(), then verified and applied or rejected by staff). */
+function pw_proof(mysqli $db, string $ref, string $submittedAt, string $status = 'submitted', ?string $appliedAt = null, ?string $rejectedAt = null, string $provider = 'bank_transfer'): void
+{
+    static $n = 0;
+    $n++;
+    pw_q($db, 'INSERT INTO m_manual_payment_submissions (submission_ref,order_ref,submitted_by,provider,transaction_ref,transaction_ref_normalized,amount,currency,payer_name,
+        proof_file,proof_sha256,proof_mime,proof_size,status,submitted_at,applied_at,rejected_at) VALUES ('
+        .pw_e($db, 'PWMP-'.$ref.'-'.$n).','.pw_e($db, $ref).",'pw',".pw_e($db, $provider).','.pw_e($db, 'PWTX'.$n.$ref).','.pw_e($db, 'PWTX'.$n.$ref).",120.00,'USD','PW Payer',"
+        .pw_e($db, 'pw-proof-'.$n).",'".hash('sha256', 'pw-proof-'.$n.$ref)."','image/png',10,".pw_e($db, $status).','.pw_e($db, $submittedAt).','.pw_e($db, $appliedAt).','.pw_e($db, $rejectedAt).')');
+}
 function pw_setting(mysqli $db, string $key, $value): void
 {
     pw_q($db, 'DELETE FROM m_settings WHERE setting_key='.pw_e($db, $key));
@@ -91,9 +111,6 @@ pw_ok('points are kept to 2 decimals, rounded down; a share of them too; nothing
     plan_loader_points_text('25.0000') === '25.00' && plan_loader_points_text('12.3456') === '12.34' && plan_loader_points_text('25', 1, 2) === '12.50'
     && plan_loader_points_text('100', 2, 3) === '66.66' && plan_loader_points_text('0.004') === '' && plan_loader_points_text('abc') === '');
 pw_ok('amounts are read as whole cents, exactly', plan_loader_hundredths('45000.00') === 4500000 && plan_loader_hundredths('29.99') === 2999 && plan_loader_hundredths('-6.5') === -650);
-$ev = [[100, 'proof_submitted'], [200, 'proof_rejected'], [300, 'proof_submitted']];
-pw_ok('the proof that counts is the last one sent before the time and not rejected before it',
-    plan_loader_proof_before($ev, 150) === 100 && plan_loader_proof_before($ev, 250) === null && plan_loader_proof_before($ev, 350) === 300 && plan_loader_proof_before($ev, 100) === null);
 pw_setting($db, 'plan.first_close', null);
 $firstUnset = plan_loader_first_close($rules);
 pw_setting($db, 'plan.first_close', '2427-01-05 22:00:00');
@@ -109,6 +126,10 @@ pw_setting($db, 'comp.engine', 'shadow');
 pw_setting($db, 'plan.first_close', null);
 $r = plan_weeks_run($db, '2427-03-01 00:00:00');
 pw_ok('in shadow, without plan.first_close it waits', $r['status'] === 'waiting' && str_contains($r['line'], 'plan.first_close'), $r['line']);
+pw_setting($db, 'plan.first_close', '2427-01-05 22:00:00');
+$r = plan_weeks_run($db, '2427-03-01 00:00:00');
+pw_ok('a mistyped plan.first_close (a Tuesday) is a failure the owner is told about, not a silent wait',
+    $r['status'] === 'failed' && str_contains($r['line'], 'not a Monday 22:00:00 UTC') && cron_failure_lines([$r['line']]) === [$r['line']], $r['line']);
 pw_setting($db, 'plan.first_close', '2427-01-04 22:00:00');
 $r = plan_weeks_run($db, '2427-01-04 21:59:59');
 pw_ok('before the first close has passed it waits', $r['status'] === 'waiting' && str_contains($r['line'], 'first close'), $r['line']);
@@ -124,17 +145,19 @@ function pw_partners(mysqli $db, array $partners): void
     $people = []; $profiles = []; $sponsors = []; $positions = [];
     foreach ($partners as [$id, $e, $par, $side, $at, $country]) {
         $sha = hash('sha256', 'pw'.$id);
-        $people[] = '('.pw_e($db, 'PWREF-'.$id).",'distributor',".pw_e($db, $id).','.pw_e($db, strtolower($id).'@weeks.test').','.pw_e($db, hash('sha256', strtolower($id).'@weeks.test')).",'Weeks','active','{$sha}',".pw_e($db, $at).')';
+        $people[] = '('.pw_e($db, 'PWREF-'.$id).",'distributor',".pw_e($db, $id).','.pw_e($db, strtolower($id).'@weeks.test').','.pw_e($db, hash('sha256', strtolower($id).'@weeks.test')).",'Weeks','active',1,'{$sha}',".pw_e($db, $at).')';
         $profiles[] = '('.pw_e($db, $id).','.pw_e($db, $country).')';
         if ($e !== null) $sponsors[] = '('.pw_e($db, $id).','.pw_e($db, $e).','.pw_e($db, 'pw-s-'.$id).",'{$sha}','active')";
         if ($par !== null) $positions[] = '('.pw_e($db, $id).','.pw_e($db, $par).','.pw_e($db, $side === 'left' ? 'L' : 'R').','.pw_e($db, 'pw-b-'.$id).",'{$sha}','active')";
     }
-    pw_insert($db, 'm_people', 'person_ref,account_kind,legacy_distributor_id,canonical_email,email_sha256,display_name,status,source_record_sha256,created_at', $people);
+    /* a Brand Partner as the shop writes one at sign-up (network.php) and at import: active and allowed to earn */
+    pw_insert($db, 'm_people', 'person_ref,account_kind,legacy_distributor_id,canonical_email,email_sha256,display_name,status,commission_eligible,source_record_sha256,created_at', $people);
     pw_insert($db, 'm_member_profiles', 'member_id,country_code', $profiles);
     if ($sponsors) pw_insert($db, 'm_sponsor_relationships', 'member_id,sponsor_id,source_row_id,source_record_sha256,relationship_status', $sponsors);
     if ($positions) pw_insert($db, 'm_binary_positions', 'member_id,parent_id,leg,source_row_id,source_record_sha256,position_status', $positions);
 }
-/* orders: [[ref, user_id, email, paid_at, [[is_pack, points, net], ...], options], ...] */
+/* orders: [[ref, user_id, email, paid_at, [[is_pack, points, net], ...], options], ...]; options: sponsor, currency, rate, country,
+   status (payment_status), state (the order's status), shipped, delivered, created (a reserved order has paid_at null) */
 function pw_orders(mysqli $db, array $orders): void
 {
     $rows = [];
@@ -142,9 +165,10 @@ function pw_orders(mysqli $db, array $orders): void
         $sum = 0; foreach ($lines as $l) $sum += plan_loader_hundredths((string)$l[2]);
         $sub = intdiv($sum, 100).'.'.str_pad((string)($sum % 100), 2, '0', STR_PAD_LEFT);
         $rows[] = '('.pw_e($db, $ref).','.pw_e($db, $user).','.pw_e($db, $email).','.pw_e($db, $opt['sponsor'] ?? '').",{$sub},{$sub},{$sub},".pw_e($db, $opt['currency'] ?? 'USD').','
-            .pw_e($db, (string)($opt['rate'] ?? '1')).','.pw_e($db, $opt['country'] ?? 'NG').','.pw_e($db, $opt['status'] ?? 'captured').",'paid',".pw_e($db, $paid).','.pw_e($db, $opt['delivered'] ?? null).','.pw_e($db, $paid).')';
+            .pw_e($db, (string)($opt['rate'] ?? '1')).','.pw_e($db, $opt['country'] ?? 'NG').','.pw_e($db, $opt['status'] ?? 'captured').','.pw_e($db, $opt['state'] ?? 'paid').','
+            .pw_e($db, $paid).','.pw_e($db, $opt['shipped'] ?? null).','.pw_e($db, $opt['delivered'] ?? null).','.pw_e($db, $opt['created'] ?? $paid).')';
     }
-    pw_insert($db, 'm_orders', 'ref,user_id,email,compensation_sponsor_id,subtotal,commissionable_subtotal,total,currency,sales_rate,country_code,payment_status,status,paid_at,delivered_at,created_at', $rows);
+    pw_insert($db, 'm_orders', 'ref,user_id,email,compensation_sponsor_id,subtotal,commissionable_subtotal,total,currency,sales_rate,country_code,payment_status,status,paid_at,shipped_at,delivered_at,created_at', $rows);
     $ids = [];
     foreach (array_chunk(array_column($orders, 0), 800) as $chunk) {
         foreach ($db->query('SELECT id, ref FROM m_orders WHERE ref IN ('.implode(',', array_map(static fn ($r) => pw_e($db, $r), $chunk)).')')->fetch_all() as [$id, $ref]) $ids[$ref] = (int)$id;
@@ -326,6 +350,8 @@ pw_q($db, "INSERT INTO m_bank_transfer_orders (order_ref,payment_reference,bank_
     ('PWH-H7','PWREF-H7',1,'{}',120.00,'USD','paid','2427-02-12 10:00:00','2427-02-01 10:00:00')");
 pw_q($db, "INSERT INTO m_bank_transfer_events (order_ref,event_type,detail,actor_id,created_at) VALUES
     ('PWH-F5','proof_submitted','pw','pw','2427-01-26 12:00:00'),('PWH-H7','proof_submitted','pw','pw','2427-02-02 12:00:00')");
+pw_proof($db, 'PWH-F5', '2427-01-26 12:00:00', 'applied', '2427-01-28 10:00:00');
+pw_proof($db, 'PWH-H7', '2427-02-02 12:00:00', 'applied', '2427-02-09 10:00:00');
 partner_facts_refresh($db);
 pw_setting($db, 'plan.first_close', $F);
 $runs = [];
@@ -350,7 +376,8 @@ $w1 = $week(1); $w2 = $week(2); $w3 = $week(3); $w4 = $week(4); $w5 = $week(5); 
 $join = []; foreach ($w1['input']['partners'] ?? [] as $p) $join[$p['id']] = $p;
 pw_ok('Z, whose first pack was paid before the plan, joins as having bought; A, B, C, D, F, K and L join at the first close, G and H the week they sign up',
     !empty($join['PW-HZ']['bought_before']) && empty($join['PW-HA']['bought_before']) && isset($join['PW-HA'], $join['PW-HB'], $join['PW-HC'], $join['PW-HD'], $join['PW-HF'], $join['PW-HK'], $join['PW-HL'])
-    && !isset($join['PW-HG'], $join['PW-HH']) && in_array('PW-HG', array_column($w2['input']['partners'] ?? [], 'id'), true));
+    && !isset($join['PW-HG']) && !isset($join['PW-HH']) && in_array('PW-HG', array_column($w2['input']['partners'] ?? [], 'id'), true)
+    && in_array('PW-HH', array_column($w2['input']['partners'] ?? [], 'id'), true));
 pw_ok('the enroller, parent and side come from the tree: F is enrolled by A and placed on B\'s left', ($join['PW-HF']['enroller'] ?? '') === 'PW-HA' && ($join['PW-HF']['parent'] ?? '') === 'PW-HB' && ($join['PW-HF']['side'] ?? '') === 'left');
 pw_ok('L, an old member who never bought, keeps the old Manager title and gets 28 days from the plan\'s start; A signed up inside week 1 and keeps their own date',
     ($join['PW-HL']['title'] ?? 0) === 3 && ($join['PW-HL']['hold_from'] ?? '') === '2426-12-28 22:00:00' && !isset($join['PW-HA']['hold_from']) && ($join['PW-HA']['signup_at'] ?? '') === '2426-12-29 10:00:00');
@@ -373,11 +400,11 @@ pw_ok('a guest order on A\'s email is A\'s reorder', ($order($w3, 'PWH-GUEST')['
 pw_ok('B\'s pack, refunded inside the 30 days, takes week 2 out again: A\'s Fast Start and Z\'s mentorship on it are gone from the standing week 2',
     $w2['revision'] === 2 && $order($w2, 'PWH-B2') === null && $cents($w2, 'PW-HA', 'FS', 'PWH-B2') === 0 && $cents($w2, 'PW-HZ', 'Mentorship', 'PWH-B2') === 0
     && str_contains($runs[3]['line'], 'worked out again'));
-$fix = plan_loader_rows($db, "SELECT participant_id, way, cents, from_revision, to_revision, found_close FROM m_plan_corrections WHERE for_close=? ORDER BY participant_id, way", 's', [pw_close($F, 2)]);
+$fix = plan_loader_rows($db, "SELECT participant_id, way, cents, from_revision, to_revision, pay_close FROM m_plan_corrections WHERE for_close=? ORDER BY participant_id, way", 's', [pw_close($F, 2)]);
 $fixBy = []; foreach ($fix as $f) $fixBy[$f['participant_id'].'|'.$f['way']] = (int)$f['cents'];
-pw_ok('... and the difference is stored as corrections at the week 3 close: A Fast Start -$20.00, Z mentorship -$4.00',
-    ($fixBy['PW-HA|FS'] ?? 0) === -2000 && ($fixBy['PW-HZ|Mentorship'] ?? 0) === -400 && (string)($fix[0]['found_close'] ?? '') === pw_close($F, 3)
-    && (int)($fix[0]['from_revision'] ?? 0) === 1 && (int)($fix[0]['to_revision'] ?? 0) === 2, json_encode($fix));
+pw_ok('... and the difference is stored as corrections, found at the week 3 run and paid with the next close (week 4): A Fast Start -$20.00, Z mentorship -$4.00',
+    ($fixBy['PW-HA|FS'] ?? 0) === -2000 && ($fixBy['PW-HZ|Mentorship'] ?? 0) === -400 && $fix
+    && !array_filter($fix, static fn ($f) => (string)$f['pay_close'] !== pw_close($F, 4) || (int)$f['from_revision'] !== 1 || (int)$f['to_revision'] !== 2), json_encode($fix));
 pw_ok('C\'s pack, refunded 31 days after delivery, stays in week 3 and is still paid', $w3['revision'] === 1 && $order($w3, 'PWH-C3') !== null && $cents($w3, 'PW-HA', 'FS', 'PWH-C3') === 2000);
 $p4 = $order($w4, 'PWH-P4');
 pw_ok('half of P\'s pack refunded inside the 30 days: 50 points at $60.00, and A\'s Fast Start is $10.00', ($p4['points'] ?? '') === '50.00' && ($p4['price'] ?? '') === '60.00' && $cents($w4, 'PW-HA', 'FS', 'PWH-P4') === 1000);
@@ -450,8 +477,282 @@ $changed = $rules; $changed['cap_percent'] = 50;
 $r = plan_weeks_run($db, plan_engine_utc(plan_engine_ts($late) + 60), $changed);
 pw_ok('the rules changed after weeks are stored: the run stops and says so', $r['status'] === 'failed' && str_contains($r['line'], 'rules changed'), $r['line']);
 pw_ok('a failed run is a failure line for the scheduler (the owner is told)', cron_failure_lines([$r['line']]) === [$r['line']] && cron_failure_lines(['Reward Plan weeks (shadow, paid to nobody): nothing new']) === []);
-pw_ok('the job file runs the weeks and logs one line', str_contains((string)file_get_contents(__DIR__.'/../m/cron.d/49-plan-weeks.php'), 'plan_weeks_run($db, gmdate(')
-    && (bool)array_filter(cron_job_list(), static fn ($j) => $j['file'] === '49-plan-weeks.php' && str_contains($j['about'], 'Paid to nobody')));
+$job = require __DIR__.'/../m/cron.d/49-plan-weeks.php';
+$jobLog = [];
+$job($jobLog);
+pw_ok('the job file runs the weeks and logs one line (today is before the test\'s first close, so it waits)', count($jobLog) === 1 && str_starts_with((string)$jobLog[0], 'Reward Plan weeks: the first close is '.$F)
+    && (bool)array_filter(cron_job_list(), static fn ($j) => $j['file'] === '49-plan-weeks.php' && str_contains($j['about'], 'Paid to nobody')), json_encode($jobLog));
+
+/* ---------- 6. the audit's cases (step 5 audit, 18 December 2026): each check names what it pins ---------- */
+pw_clean($db, $family);
+pw_setting($db, 'comp.engine', 'shadow');
+$at = static fn (int $wk, string $dayTime): string => plan_engine_utc(plan_engine_ts(pw_close($F, $wk)) - 7 * 86400 + (int)strtotime('1970-01-01 '.$dayTime.' UTC'));
+$plus = static fn (string $t, int $sec): string => plan_engine_utc(plan_engine_ts($t) + $sec);
+pw_partners($db, [
+    ['PW-XO', null, null, null, '2419-03-01 08:00:00', 'NG'],
+    ['PW-XA', 'PW-XO', 'PW-XO', 'left', '2426-12-29 10:00:00', 'NG'],
+    ['PW-XK', 'PW-XO', 'PW-XO', 'right', '2426-12-01 10:00:00', 'US'],
+    ['PW-XB', 'PW-XA', 'PW-XA', 'left', '2426-12-29 11:00:00', 'NG'],
+    ['PW-XC', 'PW-XA', 'PW-XA', 'right', '2426-12-29 11:00:00', 'NG'],
+    ['PW-XD', 'PW-XA', 'PW-XB', 'left', '2426-12-29 12:00:00', 'NG'],
+    ['PW-XE', 'PW-XA', 'PW-XB', 'right', '2426-12-29 12:00:00', 'NG'],
+    ['PW-XR', 'PW-XA', 'PW-XC', 'left', '2426-12-29 12:00:00', 'NG'],
+    ['PW-XS1', 'PW-XA', 'PW-XC', 'right', '2426-12-30 10:00:00', 'NG'],
+    ['PW-XS2', 'PW-XA', 'PW-XD', 'right', '2426-12-30 10:00:00', 'NG'],
+    ['PW-XT1', 'PW-XA', 'PW-XD', 'left', '2426-12-30 10:00:00', 'NG'],
+    ['PW-XT2', 'PW-XA', 'PW-XD', 'left', '2426-12-30 11:00:00', 'NG'],
+    ['PW-XM', 'PW-XK', 'PW-XK', 'left', '2426-12-29 10:00:00', 'NG'],
+    ['PW-XN', 'PW-XK', 'PW-XK', 'right', '2427-01-05 10:00:00', 'NG'],
+    ['PW-XL1', 'PW-XL2', 'PW-XE', 'left', '2426-12-30 12:00:00', 'NG'],      // enrolled by L2, who is placed under L1: a loop
+    ['PW-XL2', 'PW-XA', 'PW-XL1', 'left', '2426-12-30 12:00:00', 'NG'],
+    ['PW-XTM', 'PW-XA', null, null, '2426-12-30 13:00:00', 'NG'],             // terminated
+    ['PW-XTR', 'PW-XTM', null, null, '2426-12-30 13:00:00', 'NG'],
+    ['PW-XE2', 'PW-XA', null, null, '2426-12-30 14:00:00', 'NG'],
+    ['PW-XQ', 'PW-XA', null, null, '2427-01-12 10:00:00', 'NG'],             // signs up in week 3, an order of theirs in week 2
+    ['PW-XP1', 'PW-XA', null, null, '2426-12-30 15:00:00', 'NG'],
+    ['PW-XP2', 'PW-XA', null, null, '2426-12-30 15:00:00', 'NG'],
+    ['PW-XP4', 'PW-XA', null, null, '2426-12-30 15:00:00', 'NG'],
+]);
+pw_q($db, "UPDATE m_people SET canonical_email='pw-shared@weeks.test' WHERE person_ref IN ('PWREF-PW-XS1','PWREF-PW-XS2')");
+pw_q($db, "UPDATE m_people SET status='terminated', commission_eligible=0 WHERE person_ref='PWREF-PW-XTM'");
+pw_q($db, "INSERT INTO m_legacy_record_versions (run_ref,source_table,source_pk,subject_id,record_sha256,payload_json) VALUES ('pw-run','user_registration','PW-XO','PW-XO','".hash('sha256', 'pwxo')."','{\"user_plan\":\"1\",\"registration_date\":\"2419-03-01\"}')");
+pw_q($db, "INSERT INTO m_rank_status (participant_id,legacy_title_rank,title_rank,override_rank,trail_json) VALUES ('PW-XT1',3,5,8,'[]')");
+pw_q($db, "INSERT INTO m_people (person_ref,account_kind,legacy_distributor_id,canonical_email,email_sha256,display_name,status,source_record_sha256,created_at)
+    VALUES ('PWREF-PW-XCUST','customer','PW-XCUST','pw-xcust@weeks.test','".hash('sha256', 'pw-xcust@weeks.test')."','X customer','active','".hash('sha256', 'pwxcust')."','2426-12-01 00:00:00')");
+pw_q($db, "INSERT INTO m_sponsor_relationships (member_id,sponsor_id,source_row_id,source_record_sha256,relationship_status) VALUES ('PW-XCUST','PW-XA','pw-s-PW-XCUST','".hash('sha256', 'pwxcust')."','active')");
+$pack = [[true, '100', '120.00']];
+$bottle = [[false, '25', '30.00']];
+$cbottle = [[false, '25', '36.00']];
+$B2 = $at(2, '10:00:00'); $E2d = $at(2, '20:00:00'); $C3d = $at(3, '20:00:00'); $D4d = $at(4, '20:00:00'); $SHP = $at(3, '09:00:00');
+pw_orders($db, [
+    ['PWX-KPACK', 'PW-XK', 'pw-xk@weeks.test', '2426-12-20 10:00:00', $pack, []],
+    ['PWX-A1', 'PW-XA', 'pw-xa@weeks.test', $at(1, '10:00:00'), $pack, []],
+    ['PWX-M1', 'PW-XM', 'pw-xm@weeks.test', $at(1, '11:00:00'), $pack, []],
+    ['PWX-R1', 'PW-XR', 'pw-xr@weeks.test', $at(1, '12:00:00'), $pack, ['status' => 'refunded']],
+    ['PWX-OSS', 'PW-XO', 'pw-xo@weeks.test', '2426-12-30 10:00:00', $bottle, []],
+    ['PWX-WK1C', '', 'pw-wk1cust@weeks.test', $at(1, '13:00:00'), $cbottle, ['sponsor' => 'PW-XA']],
+    ['PWX-B2', 'PW-XB', 'pw-xb@weeks.test', $B2, $pack, ['status' => 'refunded', 'delivered' => $plus($B2, 10 * 86400)]],
+    ['PWX-E2', 'PW-XE', 'pw-xe@weeks.test', $at(2, '12:00:00'), $pack, ['delivered' => $E2d]],
+    ['PWX-E2B', 'PW-XE', 'pw-xe@weeks.test', $at(2, '12:30:00'), $pack, ['status' => 'refunded', 'delivered' => $E2d]],
+    ['PWX-SHARED', '', 'pw-shared@weeks.test', $at(2, '13:00:00'), $cbottle, ['sponsor' => 'PW-XA']],
+    ['PWX-XCUST', 'PW-XCUST', 'pw-xcust@weeks.test', $at(2, '14:00:00'), $cbottle, []],
+    ['PWX-GUESTG', '', 'pw-xg@weeks.test', $at(2, '15:00:00'), $cbottle, ['sponsor' => 'PW-XA']],
+    ['PWX-LOWER', 'pw-xa', 'someone-else@weeks.test', $at(2, '16:00:00'), $bottle, []],
+    ['PWX-Q2', 'PW-XQ', 'pw-xq@weeks.test', $at(2, '17:00:00'), $bottle, []],
+    ['PWX-MG', '', 'pw-xm@weeks.test', $at(2, '17:30:00'), $bottle, ['sponsor' => 'PW-XK']],   // a guest order on M's email: M's reorder
+    ['PWX-LATE', 'PW-XB', 'pw-xb@weeks.test', $at(2, '18:00:00'), $bottle, ['status' => 'refunded', 'delivered' => $at(11, '10:00:00')]],
+    ['PWX-TR2', 'PW-XTR', 'pw-xtr@weeks.test', $at(2, '19:00:00'), $pack, []],
+    ['PWX-C3', 'PW-XC', 'pw-xc@weeks.test', $at(3, '10:00:00'), $pack, ['status' => 'refunded', 'delivered' => $C3d]],
+    ['PWX-ASTART', 'PW-XA', 'pw-xa@weeks.test', $at(3, '11:00:00'), [[true, '25', '30.00']], []],
+    ['PWX-N3', 'PW-XN', 'pw-xn@weeks.test', $at(3, '12:00:00'), $pack, []],
+    ['PWX-SHP', 'PW-XM', 'pw-xm@weeks.test', $SHP, $bottle, ['status' => 'refunded', 'shipped' => $plus($SHP, 10 * 86400)]],
+    ['PWX-DSP', 'PW-XS2', 'pw-xs2@weeks.test', $at(3, '13:00:00'), $pack, ['status' => 'disputed']],
+    ['PWX-NGP', 'PW-XD', 'pw-xd@weeks.test', $at(3, '14:00:00'), [[false, '25', '45000.00']], ['status' => 'partially_refunded', 'currency' => 'NGN', 'rate' => '1500']],
+    ['PWX-LOWP', 'PW-XD', 'pw-xd@weeks.test', $at(3, '14:30:00'), [[false, '25', '29.99']], ['status' => 'partially_refunded']],
+    ['PWX-SS-B', 'PW-XE2', 'pw-xe2@weeks.test', $at(3, '15:00:00'), $pack, []],                     // inserted first: the lower row id
+    ['PWX-SS-A', 'PW-XE2', 'pw-xe2@weeks.test', $at(3, '15:00:00'), [[true, '25', '30.00']], []],  // same second, the earlier ref
+    ['PWX-P2', 'PW-XP2', 'pw-xp2@weeks.test', '2427-01-14 10:00:00', $pack, []],
+    ['PWX-P1', 'PW-XP1', 'pw-xp1@weeks.test', null, $pack, ['status' => 'unpaid', 'state' => 'reserved', 'created' => '2427-01-07 10:00:00']],
+    ['PWX-P4', 'PW-XP4', 'pw-xp4@weeks.test', null, $pack, ['status' => 'unpaid', 'state' => 'reserved', 'created' => '2427-01-05 10:00:00']],
+    ['PWX-D4', 'PW-XD', 'pw-xd@weeks.test', $at(4, '10:00:00'), $pack, ['status' => 'partially_refunded', 'delivered' => $D4d]],
+    ['PWX-A4', 'PW-XA', 'pw-xa@weeks.test', $at(4, '11:00:00'), $pack, ['status' => 'partially_refunded', 'delivered' => $D4d]],
+    ['PWX-ASS', 'PW-XA', 'pw-xa@weeks.test', '2427-02-09 09:00:00', $bottle, []],
+    ['PWX-ASS7', 'PW-XA', 'pw-xa@weeks.test', '2427-02-08 21:00:00', $bottle, []],
+]);
+pw_q($db, "INSERT INTO m_payment_adjustments (order_ref,provider,provider_event_id,provider_adjustment_id,kind,amount,currency,created_at) VALUES
+    ('PWX-R1','test','pw-x1','pw-x1','refund_full',120.00,'USD','".$at(2, '10:00:00')."'),
+    ('PWX-B2','test','pw-x2','pw-x2','refund_full',120.00,'USD','".$plus($B2, 35 * 86400)."'),
+    ('PWX-E2B','test','pw-x2b','pw-x2b','refund_full',120.00,'USD','".$plus($E2d, 30 * 86400 - 3600)."'),
+    ('PWX-E2','test','pw-x3','pw-x3','refund_full',120.00,'USD','".$plus($E2d, 30 * 86400 + 3600)."'),
+    ('PWX-C3','test','pw-x4','pw-x4','refund_full',120.00,'USD','".$plus($C3d, 40 * 86400)."'),
+    ('PWX-SHP','test','pw-x6','pw-x6','refund_full',30.00,'USD','".$plus($SHP, 35 * 86400)."'),
+    ('PWX-NGP','test','pw-x7','pw-x7','refund_partial',2500.00,'NGN','".$at(3, '15:00:00')."'),
+    ('PWX-LOWP','test','pw-x7b','pw-x7b','refund_partial',0.30,'USD','".$at(3, '15:00:00')."'),
+    ('PWX-A4','test','pw-x8','pw-x8','refund_partial',60.00,'USD','".$at(4, '12:00:00')."'),
+    ('PWX-D4','test','pw-x5','pw-x5','refund_partial',60.00,'USD','".$at(6, '10:00:00')."'),
+    ('PWX-LATE','test','pw-x9','pw-x9','refund_full',30.00,'USD','".$at(15, '10:00:00')."')");
+pw_q($db, "UPDATE m_orders SET payment_status='refunded' WHERE ref='PWX-E2'");   // the shop marks it refunded, made 30 days and an hour after delivery
+pw_q($db, "INSERT INTO m_smartship_runs (subscription_id,run_date,due_date,run_key,outcome,order_ref) VALUES
+    (990101,'2426-12-30','2426-12-28','pw-x-ss1','success','PWX-OSS'),(990102,'2427-02-09','2427-02-01','pw-x-ss2','success','PWX-ASS'),
+    (990103,'2427-02-08','2427-02-01','pw-x-ss3','success','PWX-ASS7')");
+/* proofs: P1 a mobile-money proof on a reserved pack (no bank transfer); P2 a first upload rejected, the second applied;
+   P4 a proof on a transfer that expired before the close */
+pw_proof($db, 'PWX-P1', '2427-01-07 12:00:00', 'submitted', null, null, 'opay');
+pw_proof($db, 'PWX-P2', '2427-01-06 09:00:00', 'rejected', null, '2427-01-07 09:00:00');
+pw_proof($db, 'PWX-P2', '2427-01-13 09:00:00', 'applied', '2427-01-14 10:00:00');
+pw_proof($db, 'PWX-P4', '2427-01-06 12:00:00');
+pw_q($db, "INSERT INTO m_bank_transfer_orders (order_ref,payment_reference,bank_account_id,bank_snapshot_json,amount,currency,status,hold_expires_at,closed_reason,closed_at,created_at) VALUES
+    ('PWX-P4','PWREF-P4',1,'{}',120.00,'USD','expired','2427-01-09 10:00:00','expired','2427-01-09 10:00:00','2427-01-05 10:00:00')");
+partner_facts_refresh($db);
+pw_setting($db, 'plan.first_close', $F);
+$xweek = static function (int $wk) use ($db, $family, $F): array {
+    $row = plan_loader_rows($db, 'SELECT * FROM m_plan_weeks WHERE plan_family=? AND close_at=? AND is_current=1', 'ss', [$family, pw_close($F, $wk)])[0] ?? null;
+    if (!$row) return ['input' => [], 'lines' => [], 'revision' => 0, 'skipped' => [], 'notes' => [], 'start' => null, 'reason' => ''];
+    return ['input' => plan_weeks_unpack($row['input_gz']), 'lines' => plan_weeks_lines($db, (int)$row['id']), 'revision' => (int)$row['revision'],
+        'skipped' => json_decode((string)$row['skipped_json'], true), 'notes' => json_decode((string)$row['notes_json'], true), 'start' => $row['start_state_gz'], 'reason' => (string)$row['reason']];
+};
+$xc = static fn (array $w, string $who, string $way, ?string $note = null): int => array_sum(array_map(static fn ($l) => $l[0] === $who && $l[1] === $way && ($note === null || $l[4] === $note) ? $l[2] : 0, $w['lines']));
+$xo = static function (array $w, string $ref): ?array { foreach ($w['input']['orders'] ?? [] as $o) if ($o['ref'] === $ref) return $o; return null; };
+$xj = static function (array $w): array { $j = []; foreach ($w['input']['partners'] ?? [] as $p) $j[$p['id']] = $p; return $j; };
+$xown = static fn (array $byId): array => array_filter($byId, static fn ($id) => str_starts_with((string)$id, 'PW-X'), ARRAY_FILTER_USE_KEY);
+$xruns = []; $snap = [];
+for ($wk = 1; $wk <= 15; $wk++) {
+    if ($wk === 2) pw_q($db, "UPDATE m_member_profiles SET country_code='NG' WHERE member_id='PW-XK'");
+    if ($wk === 3) pw_q($db, "UPDATE m_binary_positions SET parent_id='PW-XM', leg='L' WHERE member_id='PW-XN'");   // an office move after N joined
+    if ($wk === 4) {                                                                                                  // K back in the US; M's email changed by the office
+        pw_q($db, "UPDATE m_member_profiles SET country_code='US' WHERE member_id='PW-XK'");
+        pw_q($db, "UPDATE m_people SET canonical_email='pw-xm-new@weeks.test' WHERE person_ref='PWREF-PW-XM'");
+        partner_facts_refresh($db);
+    }
+    if ($wk === 5) {                                                                                                  // G signs up on the guest's email; W takes the slot N left
+        pw_partners($db, [['PW-XG', 'PW-XA', 'PW-XS1', 'left', '2427-01-27 10:00:00', 'NG'], ['PW-XW', 'PW-XK', 'PW-XK', 'right', '2427-01-27 11:00:00', 'NG']]);
+        partner_facts_refresh($db);
+    }
+    $xruns[$wk] = plan_weeks_run($db, plan_engine_utc(plan_engine_ts(pw_close($F, $wk)) + 60));
+    if ($wk === 2) $snap['w2_after2'] = $xweek(2);
+    if ($wk === 3) $snap['w3_after3'] = $xweek(3);
+    if ($wk === 6) $snap['w4_after6'] = $xweek(4);
+}
+$failedX = array_filter($xruns, static fn ($r) => $r['status'] !== 'ok');
+pw_ok('X0 every weekly run is ok: a Starter after a pack in the plan, a second partner on a taken slot, a slot freed by an office move and taken again, a sponsor and a placement that loop, week 1 worked out again',
+    !$failedX, implode(' | ', array_map(static fn ($r) => $r['line'], $failedX)));
+$x = []; for ($wk = 1; $wk <= 15; $wk++) $x[$wk] = $xweek($wk);
+$j1 = $xj($x[1]);
+pw_ok('X1 an old member the old system marked as bought joins as bought, with Superstar counting from their first pack on this site, and gets the $20 Fast Start on A\'s week 1 pack',
+    !empty($j1['PW-XO']['bought_before']) && !empty($j1['PW-XO']['first_site_pack_next']) && !isset($j1['PW-XO']['first_site_pack_at']) && $xc($x[1], 'PW-XO', 'FS', 'PWX-A1') === 2000,
+    json_encode([$j1['PW-XO'] ?? null, $xc($x[1], 'PW-XO', 'FS', 'PWX-A1')]));
+pw_ok('X1b K, whose first pack on this site was paid before the plan, joins with that time for Superstar',
+    !empty($j1['PW-XK']['bought_before']) && ($j1['PW-XK']['first_site_pack_at'] ?? '') === '2426-12-20 10:00:00', json_encode($j1['PW-XK'] ?? null));
+pw_ok('X2 B\'s pack refunded 35 days after payment but 25 days after delivery, found 5 closes later: week 2 loses it and A\'s $20 Fast Start',
+    $xo($x[2], 'PWX-B2') === null && $xc($x[2], 'PW-XA', 'FS', 'PWX-B2') === 0
+    && (int)pw_one($db, "SELECT COALESCE(SUM(cents),0) FROM m_plan_corrections WHERE for_close='".pw_close($F, 2)."' AND participant_id='PW-XA' AND way='FS' AND pay_close='".pw_close($F, 8)."'") === -2000
+    && in_array(pw_close($F, 2), $xruns[7]['again'], true),
+    json_encode([$xo($x[2], 'PWX-B2'), $xc($x[2], 'PW-XA', 'FS', 'PWX-B2')]));
+pw_ok('X2b a refund timed from shipping when there is no delivery: 35 days after payment, 25 after shipping, takes the bottle out of week 3',
+    $xo($x[3], 'PWX-SHP') === null && $xo($snap['w3_after3'], 'PWX-SHP') !== null && ($xruns[8]['again'][0] ?? '') === pw_close($F, 3), $xruns[8]['line']);
+pw_ok('X3 the 30 days to the hour: E\'s pack refunded 30 days and 1 hour after delivery stays in week 2 (the shop marks it refunded), the other refunded an hour inside them goes',
+    $xo($x[2], 'PWX-E2') !== null && $xc($x[2], 'PW-XA', 'FS', 'PWX-E2') === 2000 && $xo($x[2], 'PWX-E2B') === null && $xo($snap['w2_after2'], 'PWX-E2B') !== null);
+pw_ok('X4 C\'s pack, marked refunded by the shop 40 days after delivery, stays in week 3 and A keeps $20',
+    $xo($x[3], 'PWX-C3') !== null && $xc($x[3], 'PW-XA', 'FS', 'PWX-C3') === 2000);
+$d4 = $xo($snap['w4_after6'], 'PWX-D4');
+pw_ok('X5 half of D\'s pack refunded in week 6 (partially_refunded): the week 6 run works week 4 out again at 50 points, $60, A\'s Fast Start $10, and the -$10 correction is paid with the next close (week 7)',
+    ($d4['points'] ?? '') === '50.00' && ($d4['price'] ?? '') === '60.00' && $xc($snap['w4_after6'], 'PW-XA', 'FS', 'PWX-D4') === 1000
+    && (int)pw_one($db, "SELECT COALESCE(SUM(cents),0) FROM m_plan_corrections WHERE for_close='".pw_close($F, 4)."' AND participant_id='PW-XA' AND way='FS' AND pay_close='".pw_close($F, 7)."'") === -1000,
+    json_encode([$d4, $snap['w4_after6']['revision']]));
+pw_ok('X6 Smartships due Monday 1 Feb: paid on day 7 (8 Feb, 22:00 Lagos) it counts from 1 Feb in week 5; paid on day 8 (9 Feb) it counts when paid, in week 7',
+    ($xo($x[5], 'PWX-ASS7')['paid_at'] ?? '') === '2427-01-31 23:00:00' && ($xo($x[7], 'PWX-ASS')['paid_at'] ?? '') === '2427-02-09 09:00:00' && $xo($x[5], 'PWX-ASS') === null);
+pw_ok('X7 a Smartship due 28 Dec (before the plan) paid 30 Dec counts in week 1 at its paid time, not lost', ($xo($x[1], 'PWX-OSS')['paid_at'] ?? '') === '2426-12-30 10:00:00');
+pw_ok('X8 a Starter from A, who bought a pack in week 1, is a reorder in week 3', ($xo($x[3], 'PWX-ASTART')['kind'] ?? '') === 'reorder');
+$skip2 = array_column($x[2]['skipped'], 'why', 'ref');
+pw_ok('X9 a guest order on an email two active partners share is nobody\'s: left out and listed',
+    $xo($x[2], 'PWX-SHARED') === null && str_contains($skip2['PWX-SHARED'] ?? '', 'the email belongs to 2 partners'), json_encode([$skip2['PWX-SHARED'] ?? null]));
+pw_ok('X10 a second partner on a slot already taken joins with no parent and the week says so',
+    array_key_exists('PW-XT2', $j1) && ($j1['PW-XT2']['parent'] ?? null) === null && (bool)array_filter($x[1]['notes'], static fn ($n) => str_contains((string)$n, 'PW-XT2 is placed on PW-XD')));
+$startX = plan_weeks_unpack((string)$x[1]['start']);
+pw_ok('X11 a customer whose first order is in week 1 is not "seen" before the plan', !isset($startX['seen']['C'.substr(hash('sha256', 'pw-wk1cust@weeks.test'), 0, 32)]));
+pw_ok('X12 a customer account with a sponsor and no owner frozen on the order is a customer order of that sponsor',
+    ($xo($x[2], 'PWX-XCUST')['kind'] ?? '') === 'customer' && ($xo($x[2], 'PWX-XCUST')['buyer'] ?? '') === 'PW-XA', json_encode($xo($x[2], 'PWX-XCUST')));
+pw_ok('X13 week 1 worked out again (R\'s refund) keeps its start state, and the later runs read it', $x[1]['revision'] >= 2 && $x[1]['start'] !== null && $xruns[3]['status'] === 'ok');
+pw_ok('X14 K, in the US when week 1 was worked out, stays off in week 1 when it is worked out again after K moved to Nigeria: no Fast Start on M\'s pack',
+    $x[1]['revision'] >= 2 && $xc($x[1], 'PW-XK', 'FS', 'PWX-M1') === 0, (string)$xc($x[1], 'PW-XK', 'FS', 'PWX-M1'));
+pw_ok('X15 K was on in weeks 2 and 3 (Nigeria) and back in the US from week 4: weeks 2 and 3 worked out again keep K on, $20 Fast Start on N\'s pack',
+    $x[3]['revision'] >= 2 && $xc($x[3], 'PW-XK', 'FS', 'PWX-N3') === 2000, (string)$xc($x[3], 'PW-XK', 'FS', 'PWX-N3'));
+pw_ok('X16 a member ID on an order in other letter case is that partner\'s', ($xo($x[2], 'PWX-LOWER')['buyer'] ?? '') === 'PW-XA', json_encode($xo($x[2], 'PWX-LOWER')));
+$jn2 = $xj($x[2]);
+pw_ok('X17 a guest order paid before its email\'s owner signed up stays a customer order of the partner frozen on it, and the sign-up works no stored week out again',
+    $xruns[5]['again'] === [] && ($xo($x[2], 'PWX-GUESTG')['kind'] ?? '') === 'customer' && ($xo($x[2], 'PWX-GUESTG')['buyer'] ?? '') === 'PW-XA'
+    && $x[2]['revision'] >= 2 && !isset($jn2['PW-XG']), $xruns[5]['line'].' '.json_encode($xo($x[2], 'PWX-GUESTG')));
+pw_ok('X17b a guest order matched to a partner by email stays theirs when the week is worked out again after the office changed that partner\'s email',
+    $x[2]['revision'] >= 2 && ($xo($x[2], 'PWX-MG')['kind'] ?? '') === 'reorder' && ($xo($x[2], 'PWX-MG')['buyer'] ?? '') === 'PW-XM', json_encode($xo($x[2], 'PWX-MG')));
+pw_ok('X18 the tree of a week worked out again stays as it was: N, placed under K on the right in week 2, is still there after an office move',
+    $x[2]['revision'] >= 2 && ($jn2['PW-XN']['parent'] ?? '') === 'PW-XK' && ($jn2['PW-XN']['side'] ?? '') === 'right', json_encode($jn2['PW-XN'] ?? null));
+$j5 = $xj($x[5]);
+pw_ok('X18b W, placed in the slot the office move freed, which N still holds in the plan\'s tree, joins with no parent and the week says so',
+    array_key_exists('PW-XW', $j5) && array_key_exists('parent', $j5['PW-XW']) && $j5['PW-XW']['parent'] === null && (bool)array_filter($x[5]['notes'], static fn ($n) => str_contains((string)$n, 'PW-XW is placed on PW-XK\'s right side, which PW-XN holds')));
+pw_ok('X18c a sponsor and a placement that loop through each other: one link is dropped with a note, nothing stops',
+    array_key_exists('PW-XL1', $j1) && array_key_exists('PW-XL2', $j1) && array_key_exists('parent', $j1['PW-XL2']) && $j1['PW-XL2']['parent'] === null && ($j1['PW-XL1']['enroller'] ?? '') === 'PW-XL2'
+    && (bool)array_filter($x[1]['notes'], static fn ($n) => str_contains((string)$n, 'PW-XL2\'s parent PW-XL1 sits under PW-XL2')), json_encode([$j1['PW-XL1'] ?? null, $j1['PW-XL2'] ?? null]));
+pw_ok('X19 a partner an order of theirs needs joins the week of the order, before their sign-up', array_key_exists('PW-XQ', $jn2) && !array_key_exists('PW-XQ', $xj($x[3])) && $xo($x[2], 'PWX-Q2') !== null);
+$a4 = $xo($x[4], 'PWX-A4');
+pw_ok('X21 A\'s second Standard, half refunded inside the 30 days, stays a pack (50 points of the 100 sold): A\'s enroller gets $10 Fast Start',
+    ($a4['kind'] ?? '') === 'pack' && ($a4['points'] ?? '') === '50.00' && ($a4['sold_points'] ?? '') === '100.00' && $xc($x[4], 'PW-XO', 'FS', 'PWX-A4') === 1000, json_encode($a4));
+pw_ok('X22 an order under a payment dispute, with no refund, counts: S2\'s pack pays A $20 Fast Start', ($xo($x[3], 'PWX-DSP')['kind'] ?? '') === 'pack' && $xc($x[3], 'PW-XA', 'FS', 'PWX-DSP') === 2000);
+pw_ok('X23 a terminated partner joins off and is paid nothing, not even on a recruit\'s pack',
+    ($j1['PW-XTM']['country_on'] ?? null) === false && !array_filter($x[2]['lines'], static fn ($l) => $l[0] === 'PW-XTM') && $xo($x[2], 'PWX-TR2') !== null, json_encode($j1['PW-XTM'] ?? null));
+$ngp = $xo($x[3], 'PWX-NGP');
+pw_ok('X24 2,500 naira refunded on a 45,000 naira bottle: 23.61 points at $28.34, the floor rounded up, and the run goes on',
+    ($ngp['points'] ?? '') === '23.61' && ($ngp['price'] ?? '') === '28.34', json_encode($ngp));
+$skip3 = array_column($x[3]['skipped'], 'why', 'ref');
+pw_ok('X24b a bottle sold at $29.99 stays out after 30 cents of it is refunded, though its share would sit on the floor', $xo($x[3], 'PWX-LOWP') === null
+    && ($skip3['PWX-LOWP'] ?? '') === '$29.99 for 25.00 points is under $30 a bottle', json_encode($skip3['PWX-LOWP'] ?? null));
+pw_ok('X25 old titles come from the old system only: T1 joins with 3, not v4\'s 5 or the office\'s 8', ($j1['PW-XT1']['title'] ?? 0) === 3, json_encode($j1['PW-XT1'] ?? null));
+$ssA = $xo($x[3], 'PWX-SS-A'); $ssB = $xo($x[3], 'PWX-SS-B');
+pw_ok('X26 two orders in the same second are taken by ref: E2\'s Starter (the earlier ref, the later row) is the first pack, the Standard a pack too',
+    ($ssA['kind'] ?? '') === 'pack' && ($ssB['kind'] ?? '') === 'pack', json_encode([$ssA, $ssB]));
+$p2 = $xo($x[3], 'PWX-P2');
+pw_ok('X27 proofs from the shop\'s proof records: a mobile-money proof on a reserved pack waits at the week 2 close; a first upload rejected before it does not; a proof on a transfer that expired before it does not',
+    $xown($x[2]['input']['pending'] ?? []) === ['PW-XP1' => '2427-01-07 12:00:00'], json_encode($xown($x[2]['input']['pending'] ?? [])));
+pw_ok('X28 the pack paid on the second upload carries that upload\'s time, not the rejected one\'s', ($p2['activated_at'] ?? '') === '2427-01-13 09:00:00', json_encode($p2));
+pw_ok('X29 a refund 13 closes after its week, outside the 12 always looked at (delivered late, refunded inside 30 days of delivery): the week 15 run goes back to week 2 for it',
+    $xo($x[2], 'PWX-LATE') === null && ($xruns[15]['again'][0] ?? '') === pw_close($F, 2) && $xo($snap['w2_after2'], 'PWX-LATE') !== null
+    && ($xruns[14]['again'] ?? null) === [], $xruns[15]['line']);
+pw_ok('X30 each week worked out again says why: week 2 for its orders, week 3 for the week before it',
+    str_contains($x[2]['reason'], 'its orders changed') && str_contains($x[3]['reason'], 'the week before it changed'), $x[2]['reason'].' / '.$x[3]['reason']);
+pw_ok('X31 the run line shows the corrections both ways', (bool)preg_match('/corrections \+\$[\d.,]+ and -\$[\d.,]+ \(net [+-]\$[\d.,]+, paid with the close of '.preg_quote(pw_close($F, 16), '/').'\)/', $xruns[15]['line']), $xruns[15]['line']);
+pw_ok('X32 a revision that stops standing keeps its input, lines and notes and lets its state go',
+    (int)pw_one($db, 'SELECT COUNT(*) FROM m_plan_weeks WHERE is_current=0') > 0
+    && (int)pw_one($db, 'SELECT COUNT(*) FROM m_plan_weeks WHERE is_current=0 AND (state_gz IS NOT NULL OR start_state_gz IS NOT NULL OR input_gz IS NULL)') === 0
+    && (int)pw_one($db, 'SELECT COUNT(*) FROM m_plan_weeks WHERE is_current=1 AND state_gz IS NULL') === 0);
+$dupe = '';
+try { $db->query("INSERT INTO m_plan_weeks (plan_family,close_at,revision,is_current,status,reason,rules_fingerprint,orders_digest,as_of,input_gz,state_gz,state_sha256,prev_state_sha256,summary_json,skipped_json,notes_json,paid_cents,line_count,calculated_at)
+    SELECT plan_family,close_at,revision+100,1,status,'dupe',rules_fingerprint,orders_digest,as_of,input_gz,state_gz,state_sha256,prev_state_sha256,summary_json,skipped_json,notes_json,paid_cents,line_count,calculated_at FROM m_plan_weeks WHERE is_current=1 AND close_at='".pw_close($F, 3)."'") ?: $dupe = $db->error; }
+catch (Throwable $e) { $dupe = $e->getMessage(); }
+pw_ok('X33 the database refuses a second standing revision of a close', str_contains($dupe, 'uq_plan_week_current'), $dupe);
+
+/* discard: not while a run holds the lock; then all of it, from the command line */
+$other = mysqli_init();
+$other->real_connect((string)$cfg['host'], (string)$cfg['user'], (string)$cfg['pass'], (string)$cfg['name'], (int)($cfg['port'] ?? 3306));
+$other->query("SELECT GET_LOCK('".$other->real_escape_string(plan_weeks_lock_name($other))."', 0)");
+$held = '';
+$t1 = microtime(true);
+try { plan_weeks_discard($db, $family); } catch (Throwable $e) { $held = $e->getMessage(); }
+$other->query('SELECT RELEASE_ALL_LOCKS()');
+$other->close();
+pw_ok('X34 discard waits for a running job and gives up with a message, removing nothing', str_contains($held, 'a Reward Plan weeks run is working') && (int)pw_one($db, 'SELECT COUNT(*) FROM m_plan_weeks') > 0, $held);
+$cli = static function (string $args): array {
+    $out = []; $code = -1;
+    exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg(__DIR__.'/../bin/plan-weeks-discard.php').($args !== '' ? ' '.$args : '').' 2>&1', $out, $code);
+    return [implode("\n", $out), $code];
+};
+[$noYes, $noYesCode] = $cli('');
+[$yes, $yesCode] = $cli('--yes');
+pw_ok('X35 bin/plan-weeks-discard.php needs --yes, then empties the shadow weeks and their corrections',
+    $noYesCode === 2 && str_contains($noYes, 'add --yes') && $yesCode === 0 && str_contains($yes, 'removed')
+    && (int)pw_one($db, 'SELECT COUNT(*) FROM m_plan_weeks') === 0 && (int)pw_one($db, 'SELECT COUNT(*) FROM m_plan_corrections') === 0, $noYes.' / '.$yes);
+
+/* a fresh start over the same records, then comp.engine live */
+$freshX = plan_weeks_run($db, plan_engine_utc(plan_engine_ts(pw_close($F, 15)) + 60));
+$fresh2 = $xweek(2);
+pw_ok('X36 a fresh run over the same records works out all 15 weeks; the guest order paid before G signed up is still a customer order, not G\'s',
+    $freshX['status'] === 'ok' && count($freshX['new']) === 15 && ($xo($fresh2, 'PWX-GUESTG')['kind'] ?? '') === 'customer' && !isset($xj($fresh2)['PW-XG']), $freshX['line']);
+pw_setting($db, 'comp.engine', 'live');
+$liveX = plan_weeks_run($db, plan_engine_utc(plan_engine_ts(pw_close($F, 16)) + 60));
+pw_ok('X37 comp.engine live still works the week out and stores it as shadow', $liveX['status'] === 'ok' && $liveX['new'] === [pw_close($F, 16)]
+    && (int)pw_one($db, "SELECT COUNT(*) FROM m_plan_weeks WHERE status<>'shadow'") === 0, $liveX['line']);
+pw_setting($db, 'comp.engine', 'shadow');
+
+/* the partner facts must include everyone who signed up before the close */
+pw_q($db, "INSERT INTO m_people (person_ref,account_kind,legacy_distributor_id,canonical_email,email_sha256,display_name,status,commission_eligible,source_record_sha256,created_at)
+    VALUES ('PWREF-PW-XFG','distributor','PW-XFG','pw-xfg@weeks.test','".hash('sha256', 'pw-xfg@weeks.test')."','Weeks','active',1,'".hash('sha256', 'pwxfg')."','2427-02-17 10:00:00')");
+$gate = plan_weeks_run($db, plan_engine_utc(plan_engine_ts(pw_close($F, 17)) + 60));
+partner_facts_refresh($db);
+$gateOk = plan_weeks_run($db, plan_engine_utc(plan_engine_ts(pw_close($F, 17)) + 60));
+pw_ok('X38 a Brand Partner not yet in the partner facts stops the run with a message the owner is told about; once job 47 has them, it goes on',
+    $gate['status'] === 'failed' && str_contains($gate['line'], 'partner facts are behind: 1 Brand Partner') && cron_failure_lines([$gate['line']]) === [$gate['line']]
+    && $gateOk['status'] === 'ok' && $gateOk['new'] === [pw_close($F, 17)], $gate['line'].' / '.$gateOk['line']);
+$off = (int)pw_one($db, 'SELECT COUNT(*) FROM m_plan_weeks w LEFT JOIN (SELECT week_id, SUM(cents) c, COUNT(*) n FROM m_plan_week_lines GROUP BY week_id) l ON l.week_id=w.id
+    WHERE w.paid_cents<>COALESCE(l.c,0) OR w.line_count<>COALESCE(l.n,0)');
+pw_ok('X39 every stored revision\'s paid total and line count are its own lines, week by week', $off === 0 && (int)pw_one($db, 'SELECT COUNT(*) FROM m_plan_weeks') > 0, (string)$off);
 
 echo $failures === 0 ? "All plan weeks checks passed ({$passes}).\n" : "{$failures} plan weeks check(s) failed.\n";
 exit($failures === 0 ? 0 : 1);

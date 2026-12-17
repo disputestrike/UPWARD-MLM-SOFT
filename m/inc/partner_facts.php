@@ -75,6 +75,23 @@ function partner_facts_rows(mysqli $db, string $sql): array
     return $result->fetch_all(MYSQLI_ASSOC);
 }
 
+/*
+ * Stops the refresh before PHP runs out of memory. Running out is a fatal error no try/catch can stop: it would end the
+ * whole scheduler run inside this job, so the jobs after it and the email queue would not run. Past 80% of memory_limit
+ * this throws instead, the job rolls back, logs "Partner facts: not updated" and the owner is alerted.
+ */
+function partner_facts_memory_check(?int $limitBytes = null): void
+{
+    if ($limitBytes === null) {
+        $raw = trim((string)ini_get('memory_limit'));
+        if ($raw === '' || $raw === '-1') return;
+        $limitBytes = (int)$raw * (['k' => 1024, 'm' => 1048576, 'g' => 1073741824][strtolower(substr($raw, -1))] ?? 1);
+    }
+    if ($limitBytes > 0 && memory_get_usage() > intdiv($limitBytes * 4, 5)) {
+        throw new RuntimeException('partner_facts_memory: '.round(memory_get_usage() / 1048576).' MB of '.round($limitBytes / 1048576).' MB in use');
+    }
+}
+
 function partner_facts_has_columns(mysqli $db, string $table, array $columns): bool
 {
     $stmt = $db->prepare('SELECT COUNT(DISTINCT LOWER(column_name)) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=? AND LOWER(column_name) IN ('.implode(',', array_fill(0, count($columns), '?')).')');
@@ -215,30 +232,48 @@ function partner_facts_refresh(mysqli $db): array
        Center customer list, both LOWER(email)): ids that share an order email are joined, and every id of the person gets the person's first
        order. An order refunded in full (the order itself says so, or a full-refund record exists) is no one's first order.
        A person who is a Brand Partner (a partner's member ID or email among theirs) is not a customer. */
-    $sales = partner_facts_rows($db, "SELECT e.purchaser_id, e.order_ref, e.occurred_at, e.sponsor_id, LOWER(COALESCE(o.email,'')) email
+    /* The sales are read one row at a time (every paid order in the shop's history has one) and joined as they come, so
+       memory grows with the number of people, not of sales. A group keeps its earliest sale (the sales come earliest
+       first), the ids in it, and whether a Brand Partner is in it; two groups joined keep the earlier first sale. */
+    $result = $db->query("SELECT e.purchaser_id, e.order_ref, e.occurred_at, e.sponsor_id, LOWER(COALESCE(o.email,'')) email
         FROM m_compensation_events e LEFT JOIN m_orders o ON o.ref=e.order_ref
         WHERE e.event_type='product_sale' AND e.purchaser_id<>'' AND COALESCE(o.payment_status,'')<>'refunded'
           AND NOT EXISTS (SELECT 1 FROM m_compensation_events r WHERE r.order_ref=e.order_ref AND r.event_type='refund_full')
-        ORDER BY e.occurred_at, e.id");
-    $parent = [];
-    $find = static function (string $node) use (&$parent, &$find): string {
-        if (!isset($parent[$node])) $parent[$node] = $node;
-        if ($parent[$node] !== $node) $parent[$node] = $find($parent[$node]);
-        return $parent[$node];
+        ORDER BY e.occurred_at, e.id", MYSQLI_USE_RESULT);
+    if (!$result) throw new RuntimeException('partner_facts_query_failed: '.$db->error);
+    $parent = []; $firstOf = []; $idsOf = []; $partnerGroup = [];
+    $find = static function (string $node) use (&$parent): string {
+        if (!isset($parent[$node])) { $parent[$node] = $node; return $node; }
+        $root = $node;
+        while ($parent[$root] !== $root) $root = $parent[$root];
+        while ($parent[$node] !== $root) { $next = $parent[$node]; $parent[$node] = $root; $node = $next; }
+        return $root;
     };
-    foreach ($sales as $sale) {
-        $id = 'id:'.partner_facts_key((string)$sale['purchaser_id']);
-        $root = $find($id);
-        if ((string)$sale['email'] !== '') { $other = $find('email:'.$sale['email']); if ($other !== $root) $parent[$other] = $root; }
+    try {
+        $seq = 0;
+        while ($sale = $result->fetch_assoc()) {
+            if (++$seq % 5000 === 0) partner_facts_memory_check();
+            $idKey = partner_facts_key((string)$sale['purchaser_id']);
+            $email = (string)$sale['email'];
+            $group = $find('id:'.$idKey);
+            if (!isset($firstOf[$group])) $firstOf[$group] = [$seq, (string)$sale['order_ref'], (string)$sale['occurred_at'], (string)$sale['sponsor_id']];
+            $idsOf[$group][$idKey] = (string)$sale['purchaser_id'];
+            if (isset($facts[$idKey]) || ($email !== '' && isset($partnerEmails[$email]))) $partnerGroup[$group] = true;
+            if ($email === '') continue;
+            $other = $find('email:'.$email);
+            if ($other === $group) continue;
+            /* join the smaller group into the larger */
+            if (count($idsOf[$other] ?? []) > count($idsOf[$group])) [$group, $other] = [$other, $group];
+            $parent[$other] = $group;
+            if (isset($firstOf[$other]) && (!isset($firstOf[$group]) || $firstOf[$other][0] < $firstOf[$group][0])) $firstOf[$group] = $firstOf[$other];
+            if (isset($idsOf[$other])) $idsOf[$group] = ($idsOf[$group] ?? []) + $idsOf[$other];
+            if (isset($partnerGroup[$other])) $partnerGroup[$group] = true;
+            unset($firstOf[$other], $idsOf[$other], $partnerGroup[$other]);
+        }
+    } finally {
+        $result->free();
     }
-    $firstOf = []; $idsOf = []; $partnerGroup = [];
-    foreach ($sales as $sale) {
-        $idKey = partner_facts_key((string)$sale['purchaser_id']);
-        $group = $find('id:'.$idKey);
-        if (!isset($firstOf[$group])) $firstOf[$group] = $sale;   /* the sales come earliest first */
-        $idsOf[$group][$idKey] = (string)$sale['purchaser_id'];
-        if (isset($facts[$idKey]) || ((string)$sale['email'] !== '' && isset($partnerEmails[(string)$sale['email']]))) $partnerGroup[$group] = true;
-    }
+    partner_facts_memory_check();
     $customers = [];
     $writeCustomer = $db->prepare('INSERT INTO m_customer_first_orders (customer_id,order_ref,ordered_at,sponsor_id) VALUES (?,?,?,?)
         ON DUPLICATE KEY UPDATE order_ref=VALUES(order_ref),ordered_at=VALUES(ordered_at),sponsor_id=VALUES(sponsor_id)');
@@ -246,7 +281,7 @@ function partner_facts_refresh(mysqli $db): array
     foreach ($firstOf as $group => $first) {
         if (isset($partnerGroup[$group])) continue;   /* a Brand Partner's own orders are not a customer's */
         $stats['customers']++;
-        $orderRef = (string)$first['order_ref']; $at = (string)$first['occurred_at']; $sponsor = (string)$first['sponsor_id'];
+        [, $orderRef, $at, $sponsor] = $first;
         foreach ($idsOf[$group] as $customerId) {
             $writeCustomer->bind_param('ssss', $customerId, $orderRef, $at, $sponsor);
             if (!$writeCustomer->execute()) throw new RuntimeException('partner_facts_customer_write_failed: '.$writeCustomer->error);

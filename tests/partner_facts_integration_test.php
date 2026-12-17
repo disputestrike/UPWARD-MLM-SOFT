@@ -215,6 +215,33 @@ pf_ok('an order refunded in full is not the first even when no full-refund recor
 pf_ok('a partner\'s own guest order on their email makes no customer', $first('EMAIL-PFNEWGUEST') === []);
 pf_ok('the counts: 14 partners more, 2 customers more on 3 IDs', $s6['partners'] - $before6['partners'] === 14 && $s6['customers'] - $before6['customers'] === 2 && $s6['customer_ids'] - $before6['customer_ids'] === 3,
     json_encode([$s6['partners'] - $before6['partners'], $s6['customers'] - $before6['customers'], $s6['customer_ids'] - $before6['customer_ids']]));
+
+/* the shop's whole history of sales is read one row at a time: 30,000 sales by 300 customers (each 100 orders; every
+   second one shares an order email with the next) must not cost memory sale by sale */
+$cust = static fn(int $c): string => sprintf('PF-BULK%03d', $c);
+for ($c = 0; $c < 300; $c += 2) {
+    foreach ([$c, $c + 1] as $k) $orderAs('PF-BULKO-'.$k, $cust($k), 'pfbulk'.$c.'@facts.test', 'captured', '2026-11-01 09:00:00', '2026-11-01 09:00:00', false);
+}
+for ($n = 0; $n < 30000; $n += 1000) {
+    $rows = [];
+    for ($i = $n; $i < $n + 1000; $i++) {
+        $c = $i % 300; $ref = 'PFBULK-'.$i; $at = date('Y-m-d H:i:s', strtotime('2026-11-01 10:00:00') + $i * 60);
+        $rows[] = "('{$ref}','".($i < 300 ? 'PF-BULKO-'.$c : 'PF-BULKR-'.$i)."','".$cust($c)."','PF-SPONSOR','product_sale',36,25,'".hash('sha256', $ref)."','{$at}')";
+    }
+    pf_run($db, 'INSERT INTO m_compensation_events (event_ref,order_ref,purchaser_id,sponsor_id,event_type,commissionable_sales,commissionable_bv,source_digest,occurred_at) VALUES '.implode(',', $rows));
+}
+gc_collect_cycles(); memory_reset_peak_usage(); $memBefore = memory_get_usage();
+$sBulk = partner_facts_refresh($db);
+$memUsed = memory_get_peak_usage() - $memBefore;
+pf_ok('30,000 sales by 300 customers: 150 people (the shared emails join them), each first order their first sale, in '.round($memUsed / 1048576, 1).' MB (under 6 MB)',
+    $sBulk['customers'] - $s6['customers'] === 150 && $sBulk['customer_ids'] - $s6['customer_ids'] === 300 && $memUsed < 6 * 1048576
+    && $first($cust(7)) === ['order_ref' => 'PF-BULKO-6', 'ordered_at' => '2026-11-01 10:06:00', 'sponsor_id' => 'PF-SPONSOR'] && $first($cust(6)) === $first($cust(7)),
+    json_encode([$sBulk['customers'] - $s6['customers'], $sBulk['customer_ids'] - $s6['customer_ids'], $memUsed, $first($cust(7)), $first($cust(6))]));
+$caught = '';
+try { partner_facts_memory_check(1); } catch (RuntimeException $e) { $caught = $e->getMessage(); }
+$quiet = true;
+try { partner_facts_memory_check(1 << 40); } catch (RuntimeException $e) { $quiet = false; }
+pf_ok('past 80% of the memory limit the refresh stops with an error the job can catch, not a fatal one', str_starts_with($caught, 'partner_facts_memory: ') && $quiet, $caught);
 $db->rollback();
 pf_ok('rolled back, nothing of this test is left', (int)pf_one($db, "SELECT COUNT(*) FROM m_people WHERE person_ref LIKE 'PFREF-%'") === 0 && (int)pf_one($db, "SELECT COUNT(*) FROM m_partner_facts WHERE member_id LIKE 'PF-%'") === 0
     && (int)pf_one($db, 'SELECT COUNT(*) FROM m_partner_facts') === $facts0 && (int)pf_one($db, 'SELECT COUNT(*) FROM m_customer_first_orders') === $firsts0);

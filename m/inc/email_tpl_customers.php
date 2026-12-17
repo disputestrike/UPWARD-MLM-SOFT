@@ -29,7 +29,11 @@ function email_cust_cross_view(int $pid, string $country): ?array
 {
     @include_once __DIR__.'/offers.php';
     if ($pid <= 0 || !function_exists('cross_sell_for')) return null;
-    foreach (cross_sell_for($pid) as $row) {
+    $reader = country_get($country) ?: country_default();
+    $sold = array_map('intval', array_column(products_for_shopper_in($reader), 'product_id'));   /* a job sees every country's packs (plan_shop.php); the reader must be able to buy what is shown */
+    $rows = array_merge(cross_sell_for($pid), _offer_pool([$pid], 100));
+    foreach ($rows as $row) {
+        if (is_array($row) && !in_array((int)($row['product_id'] ?? 0), $sold, true)) continue;
         if (!is_array($row) || (int)($row['product_id'] ?? 0) === $pid) continue;
         if (function_exists('product_program') && product_program($row)) continue;
         $view = email_cust_view((int)$row['product_id'], $country, (string)($row['product_name'] ?? ''));

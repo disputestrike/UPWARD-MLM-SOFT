@@ -217,7 +217,7 @@ ps_check('and Standard goes in beside it, adding up', pack_into_bag(pack_into_ba
 /* ---------- 6. the offers are off ---------- */
 ps_sql($db, "INSERT INTO m_offers (type,trigger_product,min_qty,discount_pct,active) VALUES ('routine',0,2,41,1),('routine',0,4,42,1),('qty_break',0,3,43,1)");
 ps_sql($db, "INSERT INTO m_promos (code,kind,value,label,min_subtotal,active,first_order_only) VALUES ('PSTFIRST','percent',15,'',0,1,1),('PSTBIG','percent',60,'',0,1,0),('PSTSHIP','freeship',0,'',0,1,0)");
-ps_sql($db, "INSERT INTO m_partner_profiles (partner_ref,user_id,status,terms_version,disclosure_version,terms_accepted_at,disclosure_accepted_at) VALUES ('PSTFRIEND','PSTFRIEND','approved','pst-1','pst-1',NOW(),NOW())");
+ps_sql($db, "INSERT INTO m_partner_profiles (partner_ref,user_id,status,terms_version,disclosure_version,terms_accepted_at,disclosure_accepted_at,approved_at) VALUES ('PSTFRIEND','PSTFRIEND','approved','pst-1','pst-1',NOW(),NOW(),NOW())");
 routine_tiers(true, $us);
 ps_visit('NG'); $_SESSION += ['mcart' => [908001 => 4, 908003 => 1], 'mcode' => 'PSTBIG', 'mref' => 'PSTFRIEND'];
 $t = cart_compute();

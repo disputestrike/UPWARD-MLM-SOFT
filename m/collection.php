@@ -5,7 +5,7 @@ $key = $_GET['line'] ?? '';
 if (!isset($LINES[$key])) { header('Location: /m/shop.php'); exit; }
 $L = $LINES[$key];
 $ACTIVE = $key; $PTITLE = $L['brand'].' '.$L['name'];
-$items = (!$L['soon'] && !empty($L['where'])) ? products($L['where']." order by rand() limit 8") : [];
+$items = (!$L['soon'] && !empty($L['where'])) ? array_slice(products($L['where']." order by rand() "), 0, 8) : [];
 
 $__core = [['Clinically studied ingredients','Every formula is built on ingredients tested in published human trials.'],['Built for your goal','A focused formula for each goal, from healthy circulation to cellular energy.<sup>&dagger;</sup>'],lab_tested_claim_ok() ? ['Third-party lab tested','Made in cGMP facilities and tested by independent labs.'] : ['The full label, up front','Every ingredient, dose and warning beside the price.']];   /* the lab line only with a published report (owner, 2026-12-08) */
 $BEN = [

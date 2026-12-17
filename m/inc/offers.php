@@ -65,8 +65,7 @@ function _offer_pool($exclude = [], $limit = 3, $notCategory = null){
     // numeric category column — keep it parameter-free but integer-safe
     $where .= " and category <> '".intval($notCategory)."' ";
   }
-  $where .= " order by rand() limit ".max(1, (int)$limit);
-  return products($where);
+  return array_slice(products($where." order by rand() "), 0, max(1, (int)$limit));   /* cut after products() has left out what this shopper cannot buy, so a hidden pack never takes a place */
 }
 
 /* ---- CROSS-SELL (product page): products that pair with $pid ---------------- */

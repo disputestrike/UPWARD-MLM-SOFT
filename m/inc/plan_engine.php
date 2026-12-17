@@ -55,7 +55,7 @@ function plan_engine_state_new(): array
         'halves' => [],           // "id|rank" => 'YYYY-MM' the month whose last close decides the second half
         'mlevels' => [],          // id => [level, ...] this month's active closes at a rank already reached
         'lived' => [],            // "id|rank|year" => Lifestyle payments made
-        'owed' => [],             // id => award cents cut by the cap and still owed
+        'owed' => [],             // id => [way => award cents cut by the cap and still owed]
     ];
 }
 
@@ -127,7 +127,9 @@ function plan_engine_muldiv_floor(int $a, int $b, int $c): int
     if ($a < 0 || $b < 0 || $c <= 0) throw new LogicException('plan_engine_muldiv_floor needs a, b >= 0 and c > 0');
     if ($a === 0 || $b === 0) return 0;
     if ($a <= intdiv(PHP_INT_MAX, $b)) return intdiv($a * $b, $c);
-    return (int)bcdiv(bcmul((string)$a, (string)$b, 0), (string)$c, 0);
+    $q = bcdiv(bcmul((string)$a, (string)$b, 0), (string)$c, 0);
+    if (bccomp($q, (string)PHP_INT_MAX, 0) > 0) throw new PlanEngineInputError('an amount is too large to work out');
+    return (int)$q;
 }
 
 /* a * b / c that must come out whole (the full points left in a carry entry after part of it is matched). */
@@ -305,6 +307,11 @@ function plan_engine_close(array $state, array $week, array $rules): array
     foreach (plan_engine_state_new() as $key => $_) {
         if (!array_key_exists($key, $state)) throw new PlanEngineInputError("the saved state has no {$key}");
     }
+    /* Rules read in order (first or last match wins, owed money paid back way by way) must be lists, so the
+       fingerprint, which sorts keyed arrays, can never be the same for two rules that pay differently. */
+    foreach (['ranks', 'binary_rates', 'customer_bonus', 'owed_when_cut', 'never_cut'] as $key) {
+        if (!is_array($rules[$key] ?? null) || !array_is_list($rules[$key])) throw new PlanEngineInputError("rules: {$key} must be a list");
+    }
     $st = $state;
     $closeAt = (string)($week['close_at'] ?? '');
     $closeTs = plan_engine_ts($closeAt);
@@ -336,6 +343,14 @@ function plan_engine_close(array $state, array $week, array $rules): array
         $orders[] = [plan_engine_ts((string)($o['paid_at'] ?? '')), $i, $o];
     }
     usort($orders, static fn (array $x, array $y): int => [$x[0], $x[1]] <=> [$y[0], $y[1]]);
+    /* A pack applied this week whose proof was uploaded earlier counts as a waiting proof from the upload, so a recruit's
+       pack paid between the upload and the apply keeps its held money until the buyer's own pack releases it. */
+    foreach ($orders as [$t, , $o]) {
+        if (($o['kind'] ?? '') !== 'pack' || !isset($o['activated_at'])) continue;
+        $who = (string)($o['buyer'] ?? '');
+        $act = plan_engine_ts((string)$o['activated_at']);
+        if (isset($st['p'][$who]) && $act <= $t && (!isset($pendingTs[$who]) || $act < $pendingTs[$who])) $pendingTs[$who] = $act;
+    }
 
     $payOff = !empty($rules['pay_partners_in_off_countries']);
     $P = &$st['p'];
@@ -385,7 +400,7 @@ function plan_engine_close(array $state, array $week, array $rules): array
         $m = plan_engine_div_up($amt * $mN, $mD);
         if (isset($st['bought'][$g])) {
             $pay[] = [$g, 'Mentorship', $m, $note];
-        } elseif ($holdM && $holdOpen($g, $t)) {
+        } elseif ($holdM && $isOn($g) && $holdOpen($g, $t)) {
             $st['heldm'][$g][] = [$m, $note];
         }
     };
@@ -413,6 +428,7 @@ function plan_engine_close(array $state, array $week, array $rules): array
             $actTs = plan_engine_ts((string)$o['activated_at']);
             if ($actTs > $t) throw new PlanEngineInputError("order {$ref}: activated_at is after paid_at");
         }
+        if ($sales > intdiv(PHP_INT_MAX, 100) - $price * 100) throw new PlanEngineInputError('the week\'s sales are too large to work out');
         $sales += $price * 100;
         if ($kind === 'customer') {
             $cust = (string)($o['customer'] ?? '');
@@ -455,7 +471,7 @@ function plan_engine_close(array $state, array $week, array $rules): array
                 $amt = plan_engine_div_up($pts * 100 * $fsN, 1000 * $fsD);
                 if (isset($st['bought'][$e])) {
                     $fastStart($e, $amt, $actTs, $ref);
-                } elseif ($holdOpen($e, $actTs)) {
+                } elseif ($isOn($e) && $holdOpen($e, $actTs)) {
                     $st['held'][$e][] = [$amt, $ref];
                 }
             }
@@ -676,6 +692,9 @@ function plan_engine_close(array $state, array $week, array $rules): array
     $owedWays = array_flip($rules['owed_when_cut']);
     $a = 0; $b = 0;
     foreach ($pay as $x) { if (isset($safe[$x[1]])) $a += $x[2]; else $b += $x[2]; }
+    if ($sales > intdiv(PHP_INT_MAX, max((int)$rules['cap_percent'], 1)) || $a > intdiv(PHP_INT_MAX, 10000) || $b > intdiv(PHP_INT_MAX, 10000)) {
+        throw new PlanEngineInputError('the week\'s sales or pay are too large to work out');
+    }
     $roomMicro = max($sales * (int)$rules['cap_percent'] - $a * 10000, 0);   // millionths of a dollar
     $factor = null;
     $out = [];
@@ -692,8 +711,9 @@ function plan_engine_close(array $state, array $week, array $rules): array
         unset($x);
     } elseif ($st['owed']) {
         /* Only partners whose country is on are paid back; the others keep what they are owed until it is on. Each
-           partner's share of the room is worked out on their whole balance, then taken from their ways in the order
-           they were owed, so every line keeps the way it was earned. */
+           partner's share of the room is worked out on their whole balance, then taken from their ways in the order of
+           owed_when_cut (Rank, Superstar, Lifestyle), so every line keeps the way it was earned and the split does not
+           depend on how the state was stored. */
         $freeMicro = $roomMicro - $b * 10000;
         $tot = 0;
         foreach ($st['owed'] as $w => $ways) if ($isOn((string)$w)) $tot += array_sum($ways);
@@ -702,7 +722,9 @@ function plan_engine_close(array $state, array $week, array $rules): array
             if (!$isOn($w)) continue;
             $owe = array_sum($st['owed'][$w]);
             $amt = $freeMicro >= $tot * 10000 ? $owe : plan_engine_muldiv_floor($owe, $freeMicro, $tot * 10000);
-            foreach ($st['owed'][$w] as $way => $c) {
+            foreach ($rules['owed_when_cut'] as $way) {
+                $c = $st['owed'][$w][$way] ?? 0;
+                if ($c <= 0) continue;
                 if ($amt <= 0) break;
                 $take = min($amt, $c);
                 $out[] = [$w, (string)$way, $take, $take, 'owed from a capped week'];

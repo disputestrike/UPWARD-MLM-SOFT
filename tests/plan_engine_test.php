@@ -606,7 +606,7 @@ foreach ([1 => [200, 25000], 2 => [600, 100000], 3 => [2500, 200000], 4 => [6000
         P('BL', 'Q', 'L0', 'left', $bb), P('BR', 'Q', 'R0', 'left', $bb)];
     $r = run([['partners' => $tree, 'orders' => [O('a', 'reorder', 'A', 100, 1), O('l0', 'reorder', 'L0', $leg, 1), O('r0', 'reorder', 'R0', $leg, 1),
         O('bl', 'reorder', 'BL', 600000, 1), O('br', 'reorder', 'BR', 600000, 1)]]])[0];
-    pe_check("binary weekly maximum at rank {$rank}: $".plan_engine_money($max).' (10% of 600,000 points would be $60,000)',
+    pe_check("binary weekly maximum at rank {$rank}: $".plan_engine_money($max).' (10% of a smaller side of 600,000 points or more would be $60,000 or more)',
         ($r['partners']['A']['rank'] ?? -1) === $rank && cents($r, 'A', 'Binary') === $max,
         json_encode([$r['partners']['A']['rank'] ?? null, cents($r, 'A', 'Binary')]));
 }
@@ -757,7 +757,7 @@ $specs[2]['orders'][] = O('e', 'pack', 'E', 25, 3, '30');
 $specs[5]['orders'][] = O('g', 'pack', 'G', 25, 6, '30', null, '2027-02-02 23:00:00');
 $r = run(filler($specs));
 pe_check('a free sign-up with $4 of mentorship held buys at 00:00 on day 29 in Lagos, before the next close: the mentorship is cancelled with the hold',
-    ($r[4]['state']['heldm']['G'][0][0] ?? 0) === 400 && cents($r[5], 'G', 'Mentorship') === 0 && !isset($r[5]['state']['heldm']['G']));
+    ($r[4]['state']['heldm']['G'][0][0] ?? 0) === 400 && cents($r[5], 'G', 'Mentorship') === 0 && cents($r[5], 'G', 'FS') === 0 && !isset($r[5]['state']['heldm']['G']));
 
 /* ---------------------------------------------------------------- 31. refunds of the other ways of earning */
 $tree = [P('G', null, null, null, ['bought_before' => true]), P('A', 'G', 'G', 'left', ['bought_before' => true]),
@@ -815,6 +815,113 @@ $r = run($specs);
 $livedD = array_filter(array_keys($r[7]['state']['lived']), static fn ($k) => str_starts_with((string)$k, 'D|'));
 pe_check('switched off before the last close of February: no Diamond second half, no Lifestyle, and none of the year\'s Lifestyle months used',
     cents($r[7], 'D', 'Rank') === 0 && cents($r[7], 'D', 'Lifestyle') === 0 && !$livedD);
+
+/* ---------------------------------------------------------------- 32. held money and the off-country rule */
+$r = run([
+    ['partners' => [P('Z', null, null, null, ['bought_before' => true]), P('E', 'Z', null, null, ['signup_at' => at(1, 1), 'country_on' => false]), P('X', 'E')],
+        'orders' => [O('x', 'pack', 'X', 100, 1)]],
+    ['country' => ['E' => true], 'orders' => [O('e', 'pack', 'E', 25, 2, '30')]],
+]);
+pe_check('a free sign-up whose country is off has no Fast Start held on a recruit\'s pack: switched on and buying inside the 28 days, nothing is paid for it (a partner who has bought loses it that week too)',
+    !isset($r[0]['state']['held']['E']) && cents($r[1], 'E', 'FS') === 0 && cents($r[1], 'Z', 'Mentorship') === 0, json_encode($r[1]['lines']));
+$r = run([
+    ['partners' => [P('Z', null, null, null, ['bought_before' => true]), P('G', 'Z', null, null, ['signup_at' => at(1, 1), 'country_on' => false]),
+        P('E', 'G', null, null, ['bought_before' => true]), P('X', 'E')], 'orders' => [O('x', 'pack', 'X', 100, 1)]],
+    ['country' => ['G' => true], 'orders' => [O('g', 'pack', 'G', 25, 2, '30')]],
+]);
+pe_check('... and no mentorship is held for a free sign-up whose country is off: E is paid the $20 Fast Start, G nothing then or after',
+    cents($r[0], 'E', 'FS') === 2000 && !isset($r[0]['state']['heldm']['G']) && cents($r[1], 'G', 'Mentorship') === 0);
+
+/* ---------------------------------------------------------------- 33. a recruit buys between a proof and its apply */
+$specs = array_fill(0, 6, ['orders' => []]);
+$specs[0] = ['partners' => [P('Z', null, null, null, ['bought_before' => true]), P('E', 'Z', null, null, ['signup_at' => '2027-01-05 10:00:00']), P('X', 'E'), P('F', 'E')],
+    'orders' => [O('x', 'pack', 'X', 100, 1)]];
+$specs[5]['orders'][] = O('f', 'pack', 'F', 100, 6, null, null, '2027-02-03 10:00:00');
+$o = O('e', 'pack', 'E', 25, 6, '30', null, '2027-02-04 09:00:00');
+$o['activated_at'] = '2027-02-02 18:00:00';
+$specs[5]['orders'][] = $o;
+$r = run(filler($specs));
+pe_check('E\'s recruit buys on day 29, between E\'s proof (day 28) and staff applying it (day 30) in the same week: E is paid Fast Start on both packs ($40) and Z the mentorship on them ($8)',
+    cents($r[5], 'E', 'FS') === 4000 && cents($r[5], 'Z', 'Mentorship') === 800, json_encode($r[5]['lines']));
+unset($specs[5]['orders'][1]['activated_at']);
+$r = run(filler($specs));
+pe_check('... with no proof before the deadline, neither is paid', cents($r[5], 'E', 'FS') === 0 && cents($r[5], 'Z', 'Mentorship') === 0);
+
+/* ---------------------------------------------------------------- 34. a proof waiting at the close keeps held mentorship */
+$specs = array_fill(0, 7, ['orders' => []]);
+$specs[0] = ['partners' => [P('Z', null, null, null, ['bought_before' => true]), P('G', 'Z', null, null, ['signup_at' => '2027-01-05 10:00:00']),
+    P('E', 'G', null, null, ['bought_before' => true]), P('X', 'E')], 'orders' => [O('x', 'pack', 'X', 100, 1)]];
+$specs[5]['pending'] = ['G' => '2027-02-01 12:00:00'];
+$o = O('g', 'pack', 'G', 25, 7, '30', null, '2027-02-09 10:00:00');
+$o['activated_at'] = '2027-02-01 12:00:00';
+$specs[6]['orders'][] = $o;
+$r = run(filler($specs));
+pe_check('G\'s $4 of held mentorship is kept at the 8 February close while G\'s proof (day 27) waits, and paid when it is applied',
+    ($r[5]['state']['heldm']['G'][0][0] ?? 0) === 400 && cents($r[6], 'G', 'Mentorship') === 400);
+unset($specs[5]['pending']);
+$r = run(filler($specs));
+pe_check('... without the waiting proof sent to that close it is cancelled there', !isset($r[5]['state']['heldm']['G']) && cents($r[6], 'G', 'Mentorship') === 0);
+
+/* ---------------------------------------------------------------- 35. paying back owed money */
+$two = run([['partners' => [P('Q', null, null, null, ['bought_before' => true]), P('E', null, null, null, ['bought_before' => true]),
+    P('F', null, null, null, ['bought_before' => true, 'country_on' => false])], 'orders' => []]])[0]['state'];
+$st = $two;
+$st['owed'] = ['E' => ['Superstar' => 1350, 'Lifestyle' => 500, 'Rank' => 1350]];
+$r = run([['orders' => [O('q', 'reorder', 'Q', 25, 2, '30')]]], null, $st)[0];
+$sorted = $st;
+ksort($sorted['owed']['E']);
+$r2 = run([['orders' => [O('q', 'reorder', 'Q', 25, 2, '30')]]], null, $sorted)[0];
+pe_check('owed money paid back in part is taken Rank first, then Superstar, then Lifestyle, whatever order the saved state lists it in: $13.50 of room pays $13.50 of Rank',
+    cents($r, 'E', 'Rank') === 1350 && cents($r, 'E', 'Superstar') === 0 && $r['lines'] === $r2['lines']
+    && ($r['state']['owed']['E'] ?? null) === ['Superstar' => 1350, 'Lifestyle' => 500], json_encode($r['lines']));
+$st = $two;
+$st['owed'] = ['F' => ['Rank' => 1350], 'E' => ['Rank' => 1350]];
+$r = run([['orders' => [O('q', 'reorder', 'Q', 25, 2, '30')]]], null, $st)[0];
+pe_check('only partners whose country is on share the room: E is paid the whole $13.50, and F (off) keeps $13.50 owed',
+    cents($r, 'E', 'Rank') === 1350 && cents($r, 'F', 'Rank') === 0 && ($r['state']['owed']['F'] ?? null) === ['Rank' => 1350]);
+
+/* ---------------------------------------------------------------- 36. the rank table, cell by cell, as the plan document prints it */
+/* rank => [smaller side, enrollment line, most the biggest leg adds, binary maximum $, last unilevel generation, match %,
+            award $, Superstar $, award half $, Lifestyle a month $, pool shares] */
+$doc = [
+    0 => [0, 0, 0, 250, 0, [], 0, 0, 0, 0, 0],
+    1 => [250, 250, 250, 250, 0, [], 0, 0, 0, 0, 0],
+    2 => [500, 1000, 500, 1000, 1, [], 25, 25, 0, 0, 0],
+    3 => [3000, 4000, 3000, 2000, 2, [], 100, 100, 0, 100, 0],
+    4 => [7500, 10500, 7000, 4000, 4, [10], 1000, 0, 0, 250, 0],
+    5 => [15000, 20000, 13000, 8000, 4, [10], 2000, 0, 0, 500, 0],
+    6 => [30000, 50000, 20000, 25000, 6, [10, 5], 0, 0, 3000, 1000, 1],
+    7 => [50000, 300000, 50000, 30000, 7, [10, 5], 0, 0, 15000, 2500, 6],
+    8 => [50000, 500000, 125000, 50000, 7, [10, 5], 0, 0, 30000, 5000, 10],
+];
+$mine = [];
+foreach ($rules['ranks'] as [$rk, , $sm, $en, $leg, $max]) {
+    $gen = 0;
+    foreach ($rules['unilevel'] as $g => [$need]) if ($rk >= $need) $gen = max($gen, $g);
+    $mt = [];
+    foreach ($rules['match'] as [$need, $pct]) if ($rk >= $need) $mt[] = $pct;
+    $mine[$rk] = [$sm, $en, $leg, $max, $gen, $mt, $rules['awards'][$rk] ?? 0, in_array($rk, $rules['superstar_ranks'], true) ? ($rules['awards'][$rk] ?? 0) : 0,
+        $rules['award_halves'][$rk] ?? 0, $rules['lifestyle'][$rk][0] ?? 0, $rules['pool_shares'][$rk] ?? 0];
+}
+pe_check('the rules hold the plan document\'s rank table cell for cell (thresholds, binary maximum, generations, match, awards, halves, Lifestyle, pool shares)',
+    $mine === $doc, json_encode(array_diff_assoc(array_map('json_encode', $mine), array_map('json_encode', $doc))));
+pe_check('Lifestyle is paid at most 6 times a year at Manager and 12 at every rank above',
+    array_map(static fn ($x) => $x[1], $rules['lifestyle']) === [3 => 6, 4 => 12, 5 => 12, 6 => 12, 7 => 12, 8 => 12]);
+
+/* ---------------------------------------------------------------- 37. rules read in order must be lists; amounts too large to work out */
+$keyed = $rules;
+$keyed['binary_rates'] = [2 => $rules['binary_rates'][2], 0 => $rules['binary_rates'][0], 1 => $rules['binary_rates'][1]];
+$keyedOwed = $rules;
+$keyedOwed['owed_when_cut'] = ['b' => 'Superstar', 'a' => 'Rank', 'c' => 'Lifestyle'];
+pe_check('rules whose order decides pay (binary rates, owed ways, ...) are refused unless they are lists, so a sorted copy can never share a fingerprint with them',
+    throws(fn () => plan_engine_close(plan_engine_state_new(), ['close_at' => cl(1)], $keyed))
+    && throws(fn () => plan_engine_close(plan_engine_state_new(), ['close_at' => cl(1)], $keyedOwed)));
+$big = [];
+for ($i = 1; $i <= 1000; $i++) $big[] = O('big'.$i, 'reorder', 'Q', 25, 1, '9999999999.99');   // each under the $10 billion an order may be
+pe_check('a week whose sales (1,000 orders of $9,999,999,999.99) could not be worked out in whole numbers is refused, not paid',
+    throws(fn () => run([['partners' => [P('Q', null, null, null, ['bought_before' => true])], 'orders' => $big]])));
+pe_check('a * b / c past 64 bits is refused, not cut to the largest number', throws(fn () => plan_engine_muldiv_floor(PHP_INT_MAX, 4, 2))
+    && plan_engine_muldiv_floor(PHP_INT_MAX, 3, 4) === intdiv(PHP_INT_MAX, 4) * 3 + intdiv((PHP_INT_MAX % 4) * 3, 4));
 
 echo $failures === 0 ? "All plan engine checks passed.\n" : "{$failures} plan engine check(s) failed.\n";
 exit($failures === 0 ? 0 : 1);

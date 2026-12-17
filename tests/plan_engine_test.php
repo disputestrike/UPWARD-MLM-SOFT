@@ -102,15 +102,16 @@ pe_check('an unknown partner or a taken leg is refused',
 foreach ([['24.99', 0, false, 0], ['25', 4, false, 600], ['49.99', 4, false, 600], ['50', 6, true, 900], ['100', 10, true, 1500]] as [$own, $rate, $active, $binary]) {
     $r = run([[
         'partners' => [P('A', null, null, null, ['bought_before' => true]), P('L', 'A', 'A', 'left'), P('R', 'A', 'A', 'right')],
-        'orders' => [O('a', 'reorder', 'A', $own, 1), O('l', 'pack', 'L', 300, 1), O('r', 'pack', 'R', 300, 1)],
+        'orders' => [O('a', 'reorder', 'A', $own, 1), O('l', 'pack', 'L', 400, 1), O('r', 'pack', 'R', 300, 1)],
     ]])[0];
     $f = $r['partners']['A'] ?? [];
     pe_check("{$own} own points: binary at {$rate}% pays $".plan_engine_money($binary).', '.($active ? 'active' : 'not active')
-        .', carry '.($rate ? 'kept' : 'cleared'),
+        .', the 50 unpaid points on the left '.($rate ? 'kept' : 'cleared'),
         cents($r, 'A', 'Binary') === $binary && ($f['rate'] ?? -1) === $rate && ($f['active'] ?? null) === $active
-        && ($rate ? !isset($r['state']['carry']['A']) || true : !isset($r['state']['carry']['A'])),
+        && ($f['cleared'] ?? null) === ($rate === 0) && ($f['carry_left'] ?? -1) === ($rate === 0 ? 0 : 50000)
+        && ($rate === 0 ? !isset($r['state']['carry']['A']) : array_sum(array_column($r['state']['carry']['A']['left'], 1)) === 50000),
         json_encode($f).' binary '.cents($r, 'A', 'Binary'));
-    pe_check("{$own} own points: Fast Start is paid whatever the points ($60 + $60)", cents($r, 'A', 'FS') === 12000);
+    pe_check("{$own} own points: Fast Start is paid whatever the points ($80 + $60)", cents($r, 'A', 'FS') === 14000);
 }
 
 /* ---------------------------------------------------------------- 3. a Starter and a reorder bottle in one order */

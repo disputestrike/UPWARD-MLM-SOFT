@@ -20,20 +20,21 @@ $cardRenews = function_exists('smartship_renews_by_saved_card') && function_exis
 $paypalRenews = function_exists('smartship_renewal_method') && function_exists('country_current') && smartship_renewal_method(country_current()) === 'paypal';   /* the United States: the saved PayPal account */
 $cardRenews = $cardRenews && !$paypalRenews;
 $ACTIVE = '';
+$mixOn = retail_offers_on();   /* Mix & save is named only where it runs (inc/plan_shop.php) */
 /* the browser title and the search description make the offer only to a visitor who can take it */
 $PTITLE = $on ? ($pctText !== '' ? 'Smartship: save on every delivery' : 'Smartship: never run out') : 'Smartship';
 $PDESC = $on ? 'Smartship delivers your bottle every '.$every.' days'.($pctText !== '' ? ' at '.$pctText.'% off' : '').', with a reminder before each delivery and the freedom to pause, skip or cancel online any time.'
-  : 'Every Upward bottle is available as a one-time purchase, and Mix & save applies in your bag.';
+  : 'Every Upward bottle is available as a one-time purchase'.($mixOn ? ', and Mix & save applies in your bag.' : '.');
 require_once __DIR__.'/inc/header.php';
 ?>
 <section class="pagehead"><div class="wrap"><div class="crumb"><a href="/m/index.php">Home</a> / Smartship</div><h1><?= $on ? ($pctText !== '' ? 'Never run out. Never pay full price.' : 'Never run out.') : 'Smartship' ?></h1>
 <?php if ($on): ?><p class="pagehead-lead">Smartship delivers your bottle every <?= $every ?> days<?= $pctText !== '' ? ' at '.esc($pctText).'% off' : '' ?>, reminds you before each delivery, and lets you pause, skip or cancel online any time.</p><?php endif; ?></div></section>
 <section><div class="wrap" style="max-width:900px">
-  <?php if (!$on): ?><p class="lead" style="background:var(--t-gold);border:1px solid var(--line);border-radius:12px;padding:14px 16px"><?= esc(function_exists('smartship_unoffered_text') ? smartship_unoffered_text() : 'Smartship is not available yet.') ?> Every bottle is available as a one-time purchase, and Mix &amp; save still applies in your bag.</p>
+  <?php if (!$on): ?><p class="lead" style="background:var(--t-gold);border:1px solid var(--line);border-radius:12px;padding:14px 16px"><?= esc(function_exists('smartship_unoffered_text') ? smartship_unoffered_text() : 'Smartship is not available yet.') ?> Every bottle is available as a one-time purchase<?= $mixOn ? ', and Mix &amp; save still applies in your bag' : '' ?>.</p>
   <div class="mk-acts" style="margin-top:22px"><a class="btn" href="/m/shop.php">Shop the line</a></div>
   <?php else: /* everything below describes starting a Smartship, so it shows only where one can be started */ ?>
   <div class="ss-grid">
-    <?php if ($pctText !== ''): ?><div class="ss-card"><h3>Save on every order</h3><p><?= esc($pctText) ?>% off today and on every delivery, for as long as you stay. Mix &amp; save on one-time orders is separate; Smartship carries its own saving.</p></div>
+    <?php if ($pctText !== ''): ?><div class="ss-card"><h3>Save on every order</h3><p><?= esc($pctText) ?>% off today and on every delivery, for as long as you stay.<?= $mixOn ? ' Mix &amp; save on one-time orders is separate; Smartship carries its own saving.' : '' ?></p></div>
     <?php else: ?><div class="ss-card"><h3>Delivered on schedule</h3><p>Your bottle arrives every <?= $every ?> days, so you never have to remember to reorder. Change the bottle or the date from your account.</p></div><?php endif; ?>
     <div class="ss-card"><h3>A reminder first</h3><p>You get an email before each delivery ships. Skip it, move it, or change the bottle in one tap.</p></div>
     <div class="ss-card"><h3>Pause or cancel online</h3><p>No calls, no forms. Your account shows every delivery; pause, skip or cancel from there, any time.</p></div>

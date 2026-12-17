@@ -11,7 +11,8 @@ require_once __DIR__.'/offers.php';
 function bag_qty_control(array $item, string $name): string
 {
     $id = (int)$item['product_id']; $qty = (int)$item['qty'];
-    if (!empty($item['is_pack'])) return '<span class="bag-qty-fixed">Qty 1</span>';
+    $pack = !empty($item['is_pack']) ? product($id) : null;
+    if (!empty($item['is_pack']) && (!$pack || pack_max_quantity($pack) === 1)) return '<span class="bag-qty-fixed">Qty 1</span>';
     $link = static fn(int $to): string => '/m/add.php?set='.$id.'&amp;qty='.$to.'&amp;t='.esc(csrf_token());
     $less = $qty > 1 ? '<a class="bag-step" href="'.$link($qty - 1).'" aria-label="One fewer '.esc($name).'">&minus;</a>' : '<span class="bag-step is-off" aria-hidden="true">&minus;</span>';
     $more = $qty < 20 ? '<a class="bag-step" href="'.$link($qty + 1).'" aria-label="One more '.esc($name).'">+</a>' : '<span class="bag-step is-off" aria-hidden="true">+</span>';
@@ -28,6 +29,8 @@ function cart_drawer_html(): string
     $items = array_values(array_filter($t['items'], static fn($it) => isset($products[(int)$it['product_id']])));
     $count = 0; foreach ($items as $it) $count += (int)$it['qty'];
     $h = '<div class="bag-head"><b>Your bag</b><span>'.$count.' item'.($count === 1 ? '' : 's').'</span><button type="button" class="bag-x" id="bagX" aria-label="Close">&times;</button></div>';
+    $packNote = pack_bag_note((array)($_SESSION['mcart'] ?? []));   /* a pack this buyer may not have says why */
+    if ($packNote !== '') $h .= '<p class="bag-save" role="status">'.esc($packNote).'</p>';
     if (!$items) {
         return $h.'<div class="bag-empty"><p>Your bag is empty.</p><a class="btn" href="/m/quiz.php">Find your bottle in 60 seconds</a><a class="textlink" href="/m/shop.php">Shop the line &rarr;</a></div>';
     }

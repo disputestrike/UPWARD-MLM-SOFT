@@ -24,6 +24,15 @@ function product_bundle_input():array{
   $zone=trim((string)($_POST['bundle_zone']??''))?:'America/Chicago';
   return['percent'=>(int)($_POST['bundle_percent']??0),'starts_at'=>$at((string)($_POST['bundle_start_date']??''),(string)($_POST['bundle_start_time']??'')),'ends_at'=>$at((string)($_POST['bundle_end_date']??''),(string)($_POST['bundle_end_time']??'')),'zone'=>$zone];
 }
+/* Where an enrollment pack is sold and whether it is a first pack only, as typed. Saved to the setting pack.<id>
+   (pack_rule() in m/inc/plan_shop.php). */
+function product_pack_rule_input():array{
+  $where=(string)($_POST['pack_where']??'all');
+  return['where'=>isset(pack_rule_places()[$where])?$where:'all','first_only'=>(string)($_POST['pack_first_only']??'')==='1'];
+}
+function product_pack_rule_save(mysqli $db,int $productId,array $input,string $operator):void{
+  if($input['is_pack']===1&&$input['product_type']!==3&&isset($_POST['pack_where']))setting_save($db,'pack.'.$productId,product_pack_rule_input(),$operator,'Pack rule saved: '.$input['name']);
+}
 function product_bundle_validate(array $offer):string{
   if($offer['percent']<1||$offer['percent']>60)return'A bundle needs its percent off each bottle (1 to 60).';
   if($offer['starts_at']==='!'||$offer['ends_at']==='!')return'Bundle dates are a date and an optional time (hours:minutes).';
@@ -119,6 +128,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
       $newId=(int)$stmt->insert_id;
       if($input['is_pack']&&function_exists('pack_items_save'))pack_items_save($db,$newId,$input['pack_items']);
       if($input['product_type']===3)setting_save($db,'bundle.'.$newId,product_bundle_input(),$operator,'Bundle offer saved: '.$input['name']);
+      product_pack_rule_save($db,$newId,$input,$operator);
       if($input['stock']>0)product_stock_set($db,$newId,$input['stock'],$input['stock_reason']!==''?$input['stock_reason']:'Opening stock',$operator,'product:'.$newId);
       product_price_audit($db,$newId,null,$values,$operator,'Product added as a draft: '.$input['name']);
       if(!$db->commit())throw new RuntimeException('Product could not be added.');
@@ -141,6 +151,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
        if(!$stmt->execute())throw new RuntimeException('Product could not be saved.');
        if(function_exists('pack_items_save'))pack_items_save($db,$productId,$input['is_pack']?$input['pack_items']:[]);
        if($input['product_type']===3)setting_save($db,'bundle.'.$productId,product_bundle_input(),$operator,'Bundle offer saved: '.$input['name']);   /* takes effect once the bundle is published */
+       product_pack_rule_save($db,$productId,$input,$operator);   /* takes effect straight away */
        /* the number typed is the on-hand count; what is held for unpaid orders is taken off it, never counted twice */
        $moved=product_stock_set($db,$productId,stock_available_for_on_hand($db,$productId,(int)$input['stock']),$input['stock_reason'],$operator,'product:'.$productId);
        $saved=product_admin_find($db,$productId);if(!$saved)throw new RuntimeException('Product not found.');
@@ -204,8 +215,13 @@ function product_form_fields(mysqli $db,array $p,bool $isNew):void{
   foreach(product_types()as$key=>$label)echo '<option value="'.(int)$key.'"'.($type===$key?' selected':'').'>'.esc($label).'</option>';
   echo '</select></label>';
   if(product_has($db,'is_pack')){
-    echo '<label class="field"><span>Pack PV <span class="adm-muted">packs only: Starter 50, Standard 100, Premium 150</span></span><input type="number" name="pack_pv" step="0.0001" min="0" value="'.$val('pack_pv','0').'"></label></div>';
-    echo '<label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="is_pack" value="1" style="width:auto"'.($isPack?' checked':'').'> <span style="margin:0">This product is a pack or a retail bundle (never on Smartship; an activation or upgrade pack is one per Brand Partner)</span></label>';
+    echo '<label class="field"><span>Pack PV <span class="adm-muted">packs only: Starter 25, Personal 50, Standard 100, Premium 150</span></span><input type="number" name="pack_pv" step="0.0001" min="0" value="'.$val('pack_pv','0').'"></label></div>';
+    echo '<label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="is_pack" value="1" style="width:auto"'.($isPack?' checked':'').'> <span style="margin:0">This product is a pack or a retail bundle (never on Smartship)</span></label>';
+    $rule=pack_rule(['product_id'=>(int)($p['product_id']??0)]);if(isset($_POST['pack_where']))$rule=product_pack_rule_input();
+    echo '<fieldset class="field" style="border:1px solid var(--line);border-radius:10px;padding:12px 14px"><legend style="padding:0 6px">Where this pack is sold <span class="adm-muted">Activation and upgrade packs only. A change applies straight away.</span></legend>'
+       .'<label class="field"><span>Countries</span><select name="pack_where">';
+    foreach(pack_rule_places()as$place=>$label)echo '<option value="'.esc($place).'"'.($rule['where']===$place?' selected':'').'>'.esc($label).'</option>';
+    echo '</select></label><label style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="pack_first_only" value="1" style="width:auto"'.($rule['first_only']?' checked':'').'> <span style="margin:0">First pack only: a Brand Partner can buy one, once, as the pack they join with. Not ticked, they can buy it again at any time (where the program runs; elsewhere it is one pack per person).</span></label></fieldset>';
     /* a retail bundle's offer: shown for every pack, used only when the type is Retail bundle */
     $offer=(array)setting('bundle.'.(int)($p['product_id']??0),[]);
     $bv=static function(string $post,string $key,int $part)use($offer):string{if(isset($_POST[$post]))return esc((string)$_POST[$post]);$v=trim((string)($offer[$key]??''));if($v==='')return'';$bits=explode(' ',$v);return esc($part===0?$bits[0]:substr((string)($bits[1]??''),0,5));};
@@ -265,8 +281,8 @@ if($cpCountries&&!product_is_pack($product)): ?>
   $r=$own&&$own['retail_usd']!==null?(string)price_usd_to_local($own['retail_usd'],$c):'';$m=$own&&$own['member_usd']!==null?(string)price_usd_to_local($own['member_usd'],$c):'';
   $nowR=price_unit($product,'retail',$c);$nowM=price_unit($product,'member_placed',$c); ?>
 <tr><td><b><?= esc((string)$c['name']) ?></b><br><span class="adm-muted"><?= esc($cur) ?> &middot; <?= esc(rtrim(rtrim(number_format((float)$c['sales_rate'],4),'0'),'.')) ?> per $1</span></td>
-<td><input name="cp[<?= esc($code) ?>][retail]" inputmode="decimal" value="<?= esc($r) ?>" placeholder="<?= esc(money_in(price_usd_to_local(pricing_product_retail_usd($product),$c),$cur)) ?>"<?= $cpCanEdit?'':' disabled' ?> style="max-width:11rem"></td>
-<td><input name="cp[<?= esc($code) ?>][member]" inputmode="decimal" value="<?= esc($m) ?>" placeholder="<?= esc(money_in(price_usd_to_local(pricing_product_member_usd($product),$c),$cur)) ?>"<?= $cpCanEdit?'':' disabled' ?> style="max-width:11rem"></td>
+<td><input name="cp[<?= esc($code) ?>][retail]" inputmode="decimal" value="<?= esc($r) ?>" placeholder="<?= esc(money_in(max(plan_bottle_floor_local($c),price_usd_to_local(pricing_product_retail_usd($product),$c)),$cur)) ?>"<?= $cpCanEdit?'':' disabled' ?> style="max-width:11rem"></td>
+<td><input name="cp[<?= esc($code) ?>][member]" inputmode="decimal" value="<?= esc($m) ?>" placeholder="<?= esc(money_in(max(plan_bottle_floor_local($c),price_usd_to_local(pricing_product_member_usd($product),$c)),$cur)) ?>"<?= $cpCanEdit?'':' disabled' ?> style="max-width:11rem"></td>
 <td><?= esc(money_in((float)$nowR['local'],$cur)) ?> retail<br><?= esc(money_in((float)$nowM['local'],$cur)) ?> member</td></tr>
 <?php endforeach; ?></tbody></table>
 <?php if($cpCanEdit): ?><button class="btn" style="margin-top:12px">Save country prices</button><?php endif; ?></form></div>

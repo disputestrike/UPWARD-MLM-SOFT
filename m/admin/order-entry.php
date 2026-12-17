@@ -20,6 +20,11 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     if(admin_country_limited()&&(!$country||!admin_country_allowed((string)$country['country_code'])))$error='Choose one of your countries: '.implode(', ',admin_country_scope()).'.';   /* a country-limited operator enters orders in their own countries only */
     elseif(!$product||!catalog_product_row_available($product))$error='Choose an approved active product.';
     elseif(!filter_var($email,FILTER_VALIDATE_EMAIL))$error='A valid customer email is required.';
+    /* the pack and offer rules of that country, the same as the shop's (inc/plan_shop.php) */
+    elseif($country&&product_is_enrollment_pack($product)&&!pack_sold_in($product,$country))$error=$product['product_name'].' is not sold in '.$country['name'].'.';
+    elseif($country&&product_is_enrollment_pack($product)&&plan_shop($country)&&!$isPartner)$error='In '.$country['name'].' a pack is sold to a Brand Partner. Enter their member ID.';
+    elseif($country&&plan_shop($country)&&($packRefused=pack_refusal($product,$country,$email,$memberId))!=='')$error=$packRefused;
+    elseif($country&&product_is_bundle($product)&&!retail_offers_on($country))$error='Retail bundles are switched off in '.$country['name'].' (Admin > Pricing).';
     else{
       if($country&&function_exists('price_unit')){
         $unit=price_unit($product,$channel,$country);$price=(float)$unit['local'];$unitBv=max(0,(float)$unit['bv']);$currency=(string)$unit['currency'];
@@ -29,7 +34,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
       if($shipping===null)$shipping=$currency==='USD'?shipping_for_subtotal($subtotal):0.0;
       $tax=($country&&function_exists('pricing_vat_rate'))?round($subtotal*pricing_vat_rate($country)/100,2):0.0;
       $isPack=function_exists('product_is_enrollment_pack')&&product_is_enrollment_pack($product)?1:0;   /* a retail bundle is entered like a bottle */
-      if($isPack&&$qty>1){$qty=1;$subtotal=round($price,2);$bv=round($unitBv,4);$shipping=($country&&function_exists('pricing_shipping_for'))?(pricing_shipping_for($country,$subtotal)??($currency==='USD'?shipping_for_subtotal($subtotal):0.0)):shipping_for_subtotal($subtotal);$tax=($country&&function_exists('pricing_vat_rate'))?round($subtotal*pricing_vat_rate($country)/100,2):0.0;}
+      if($isPack&&$qty>pack_max_quantity($product,$country)){$qty=1;$subtotal=round($price,2);$bv=round($unitBv,4);$shipping=($country&&function_exists('pricing_shipping_for'))?(pricing_shipping_for($country,$subtotal)??($currency==='USD'?shipping_for_subtotal($subtotal):0.0)):shipping_for_subtotal($subtotal);$tax=($country&&function_exists('pricing_vat_rate'))?round($subtotal*pricing_vat_rate($country)/100,2):0.0;}
       $input=['email'=>$email,'name'=>$name,'phone'=>'','address'=>'','user_id'=>$memberId,'purchaser_person_ref'=>$personRef,'items'=>[['product_id'=>$productId,'name'=>$product['product_name'],'qty'=>$qty,'price'=>$price,'sub'=>0,'line'=>$subtotal,'unit_bv'=>$unitBv,'line_bv'=>$bv,'net_line_sales'=>$subtotal,'is_pack'=>$isPack,'price_channel'=>$channel]],'subtotal'=>$subtotal,'commissionable_subtotal'=>$subtotal,'commissionable_bv'=>$bv,'discount'=>0,'shipping'=>$shipping,'tax'=>$tax,'tax_state'=>'','total'=>$subtotal+$shipping+$tax,'code'=>'','is_subscription'=>0,'source'=>'admin_reserved','status'=>'reserved','price_channel'=>$channel];
       if($country)$input+=['currency'=>$currency,'country_code'=>(string)$country['country_code'],'sales_rate'=>(float)$country['sales_rate'],'commission_rate'=>(float)$country['commission_rate']];
       $order=create_order($input);if($order){queue_order_confirmation($email,$name,$order['ref'],$input['items'],$input,false);$message='Reserved order '.$order['ref'].' entered at the '.($isPartner?'member':'retail').' price, '.(function_exists('money_in')?money_in((float)$input['total'],$currency):money($input['total'])).'. No payment was captured and no commission was created.';}else $error='The order could not be entered.';

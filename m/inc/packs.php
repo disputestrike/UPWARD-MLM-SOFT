@@ -67,13 +67,22 @@ function pack_loose_price(array $pack, ?array $country = null): float {
   if (!$c['items'] || !function_exists('price_unit')) return 0.0;
   $country = $country ?: country_current();
   @include_once __DIR__.'/offers.php';
-  $pct = function_exists('routine_pct') ? (int)routine_pct((int)$c['bottles']) : 0;
+  $pct = function_exists('routine_pct') ? (int)routine_pct((int)$c['bottles'], $country) : 0;
   $total = 0.0;
   foreach ($c['items'] as $it) {
     $line = pricing_round((float)price_unit($it['row'], 'retail', $country)['local'] * (int)$it['qty']);
-    $total += $line - ($pct > 0 ? round($line * $pct / 100, 2) : 0.0);
+    $total += pack_line_after($line, $pct, (int)$it['qty'], $country);
   }
   return round($total, strtoupper((string)($country['currency'] ?? 'USD')) === 'USD' ? 2 : 0);
+}
+
+/* One bottle line after a percent off, in the country's currency. Where the Reward Plan's shop rules hold, the percent
+   stops at the lowest price a bottle may be sold for (plan_bottle_floor_local() in plan_shop.php). */
+function pack_line_after(float $line, float $pct, int $qty, ?array $country): float {
+  if ($pct <= 0) return $line;
+  $after = $line - round($line * $pct / 100, 2);
+  $floor = function_exists('plan_bottle_floor_local') ? plan_bottle_floor_local($country) * max(1, $qty) : 0.0;
+  return $floor > 0 ? max($after, min($line, $floor)) : $after;
 }
 
 /* What the bottles in a pack cost at one Mix & save level (a percent), in the shopper's currency: each bottle line at
@@ -86,7 +95,7 @@ function pack_price_at_tier(array $pack, ?array $country, int $pct): float {
   $total = 0.0;
   foreach ($items as $it) {
     $line = pricing_round((float)price_unit($it['row'], 'retail', $country)['local'] * (int)$it['qty']);
-    $total += $line - ($pct > 0 ? round($line * $pct / 100, 2) : 0.0);
+    $total += pack_line_after($line, $pct, (int)$it['qty'], $country);
   }
   return round($total, strtoupper((string)($country['currency'] ?? 'USD')) === 'USD' ? 2 : 0);
 }
@@ -109,18 +118,19 @@ function pack_derived_unit(array $pack, string $channel, ?array $country = null)
   if (!$memberChannel) {
     @include_once __DIR__.'/offers.php';
     $bottles = 0; foreach ($items as $it) $bottles += (int)$it['qty'];
-    $pct = function_exists('routine_pct') ? (int)routine_pct($bottles) : 0;
+    $pct = function_exists('routine_pct') ? (int)routine_pct($bottles, $country) : 0;
   }
   /* a retail bundle inside its dates: its own percent off each bottle's retail price, or Mix & save if that is more */
   $bundle = function_exists('product_is_bundle') && product_is_bundle($pack);
-  if ($bundle && !$memberChannel) { $offer = bundle_offer($pack); if ($offer['live']) $pct = max($pct, (int)$offer['percent']); }
+  if ($bundle && !$memberChannel && retail_offers_on($country)) { $offer = bundle_offer($pack); if ($offer['live']) $pct = max($pct, (int)$offer['percent']); }
   $usd = 0.0; $local = 0.0; $listLocal = 0.0; $bv = 0.0;
   foreach ($items as $it) {
     $unit = price_unit($it['row'], $memberChannel ? $channel : 'retail', $country);   /* contents are bottles, never a pack */
     $qty = (int)$it['qty'];
     $lineLocal = pricing_round((float)$unit['local'] * $qty); $lineUsd = round((float)$unit['usd'] * $qty, 2);
-    $local += $lineLocal - ($pct > 0 ? round($lineLocal * $pct / 100, 2) : 0.0);
-    $usd += $lineUsd - ($pct > 0 ? round($lineUsd * $pct / 100, 2) : 0.0);
+    $local += pack_line_after($lineLocal, $pct, $qty, $country);
+    $floorUsd = ($pct > 0 && function_exists('plan_bottle_floor_usd')) ? plan_bottle_floor_usd($country) * $qty : 0.0;   /* the dollar figure stops at the same floor */
+    $usd += max($lineUsd - ($pct > 0 ? round($lineUsd * $pct / 100, 2) : 0.0), min($lineUsd, $floorUsd));
     $listLocal += $lineLocal; $bv += (float)$unit['bv'] * $qty;
   }
   $currency = strtoupper((string)($country['currency'] ?? 'USD'));
@@ -132,8 +142,9 @@ function pack_derived_unit(array $pack, string $channel, ?array $country = null)
     if ($deal !== null && (float)$deal['local'] < $local) { $local = (float)$deal['local']; $usd = (float)$deal['usd']; }
   }
   /* a bundle carries no pack PV: its volume is its bottles' BV, cut in step with its price, as Mix & save cuts the BV of
-     loose bottles (cart_compute()) */
-  $unitBv = $bundle ? ($listLocal > 0 ? round($bv * min(1.0, $local / $listLocal), 4) : 0.0) : pricing_product_bv($pack);
+     loose bottles (cart_compute()). Under the Reward Plan a discount never lowers points, so there it keeps them all. */
+  $cut = ($listLocal > 0 && !(function_exists('plan_shop') && plan_shop($country))) ? min(1.0, $local / $listLocal) : 1.0;
+  $unitBv = $bundle ? ($listLocal > 0 ? round($bv * $cut, 4) : 0.0) : pricing_product_bv($pack);
   return ['usd' => round($usd, 2), 'local' => $local, 'currency' => $currency, 'bv' => $unitBv, 'channel' => $channel];
 }
 

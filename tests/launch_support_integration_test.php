@@ -39,13 +39,15 @@ ls_check('the country price columns keep six decimal places (migration 060)', (i
 $ng = country_get('NG');
 $bottle = $db->query('SELECT * FROM eshop_products WHERE product_id=9800001')->fetch_assoc(); $pack = $db->query('SELECT * FROM eshop_products WHERE product_id=9800002')->fetch_assoc();
 if ($ng && (float)$ng['sales_rate'] > 0 && $bottle) {
-    [$ok, $msg] = pricing_country_price_save($db, $bottle, $ng, 47500.0, 38000.0, 'ls-test');
+    [$ok, $msg] = pricing_country_price_save($db, $bottle, $ng, 57500.0, 48000.0, 'ls-test');
     $unitR = price_unit($bottle, 'retail', $ng); $unitM = price_unit($bottle, 'member_placed', $ng);
-    ls_check('a price typed in naira is the price Nigerian shoppers see, to the naira', $ok && abs((float)$unitR['local'] - 47500) < 0.5 && abs((float)$unitM['local'] - 38000) < 0.5, $msg.' '.json_encode([$unitR['local'], $unitM['local']]));
+    ls_check('a price typed in naira is the price Nigerian shoppers see, to the naira', $ok && abs((float)$unitR['local'] - 57500) < 0.5 && abs((float)$unitM['local'] - 48000) < 0.5, $msg.' '.json_encode([$unitR['local'], $unitM['local']]));
     ls_check('the change is in the price history with who made it', (int)ls_scalar($db, "SELECT COUNT(*) FROM m_settings_audit WHERE setting_key='product.9800001.country.ng' AND changed_by='ls-test'") === 1);
     ls_check('the United States price is not touched', abs((float)price_unit($bottle, 'retail', country_get('US') ?: country_default())['usd'] - 39.99) < 0.001);
-    [$ok, $msg] = pricing_country_price_save($db, $bottle, $ng, 30000.0, 38000.0, 'ls-test');
-    ls_check('a member price above the retail price is refused and nothing changes', !$ok && abs((float)price_unit($bottle, 'retail', $ng)['local'] - 47500) < 0.5, $msg);
+    [$ok, $msg] = pricing_country_price_save($db, $bottle, $ng, 46000.0, 48000.0, 'ls-test');
+    ls_check('a member price above the retail price is refused and nothing changes', !$ok && abs((float)price_unit($bottle, 'retail', $ng)['local'] - 57500) < 0.5 && strpos($msg, 'higher than the retail price') !== false, $msg);
+    [$ok, $msg] = pricing_country_price_save($db, $bottle, $ng, 57500.0, 38000.0, 'ls-test');
+    ls_check('a price under the lowest bottle price ($30, 45,000 naira) is refused and nothing changes', !$ok && abs((float)price_unit($bottle, 'member_placed', $ng)['local'] - 48000) < 0.5, $msg);
     [$ok, $msg] = pricing_country_price_save($db, $bottle, $ng, null, null, 'ls-test');
     ls_check('clearing both boxes goes back to the catalogue price at the sales rate', $ok && (int)ls_scalar($db, 'SELECT COUNT(*) FROM m_product_country_prices WHERE product_id=9800001') === 0
         && abs((float)price_unit($bottle, 'retail', $ng)['local'] - price_usd_to_local(39.99, $ng)) < 0.5);

@@ -351,6 +351,8 @@ function email_welcome_code_for(string $email): ?array
     if (!function_exists('welcome_offer') || !function_exists('promotions_enabled') || !promotions_enabled()) return null;
     $promo = welcome_offer();
     if (!$promo) return null;
+    $cc = email_contact_country($email);
+    if ($cc !== '' && !promo_works_in($promo, country_get($cc))) return null;   /* the reader's country does not take the code (plan_shop.php) */
     if (promo_first_order_blocked($promo, $email, '')) return null;
     if (email_is_partner($email)) return null;
     return $promo;
@@ -591,6 +593,8 @@ function email_check_promo(array $message, string $code): string
     if ($code === '' || !function_exists('promo_lookup')) return 'no code';
     $promo = promo_lookup($code);
     if (!$promo) return 'code '.strtoupper($code).' has ended';
+    $cc = email_contact_country((string)($message['to_email'] ?? ''));
+    if ($cc !== '' && !promo_works_in($promo, country_get($cc))) return 'code '.strtoupper($code).' does not apply in '.$cc;
     if (promo_first_order_blocked($promo, (string)($message['to_email'] ?? ''), '')) return 'code '.strtoupper($code).' is for a first order';
     return '';
 }

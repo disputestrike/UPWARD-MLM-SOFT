@@ -25,7 +25,7 @@ if ($bdayEmail !== '' && $bdayPost) {
     $bdaySaved = $bdayMonths[$bdayMonth].' '.$bdayDay;
   }
 }
-$bdayGift = journey_birthday_gift() !== null;
+$bdayGift = journey_birthday_gift($bdayEmail !== '' ? email_contact_country($bdayEmail) : '') !== null;
 if ($bdayEmail === '') http_response_code(400);
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');

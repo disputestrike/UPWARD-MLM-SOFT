@@ -53,11 +53,11 @@ function email_cust_date(?DateTimeImmutable $moment, string $zone): string
     try { return $moment->setTimezone(new DateTimeZone($zone))->format('M j, Y'); } catch (Throwable $e) { return $moment->format('M j, Y'); }
 }
 
-/* The Mix & save statement as a paragraph ('' when no tier is set). */
-function email_cust_routine(): string
+/* The Mix & save statement as a paragraph ('' when no tier is set, or where the offer does not run for this reader). */
+function email_cust_routine(string $country): string
 {
     @include_once __DIR__.'/offers.php';
-    $routine = function_exists('routine_statement') ? routine_statement() : '';
+    $routine = function_exists('routine_statement_in') ? routine_statement_in($country) : '';
     return $routine !== '' ? eui_p(esc($routine).'.') : '';
 }
 
@@ -190,7 +190,7 @@ function email_tpl_pp_month1(string $name, string $country, array $line, ?DateTi
             .($end < $now ? 'so by our count it ran out around ' : 'so it runs out around ').esc(email_cust_date($end, $zone)).'.');
     }
     $cross = email_cust_cross_view($pid, $country);
-    $routine = email_cust_routine();
+    $routine = email_cust_routine($country);
     if ($cross) {
         $blocks[] = eui_p('Pairs well with '.esc($cross['name']).':');
         $blocks[] = eui_product($cross);
@@ -264,7 +264,7 @@ function email_tpl_replenishment(string $name, string $country, array $line, ?Da
     $blocks[] = eui_product($view);
     $smartship = email_smartship_line($country);
     if ($smartship !== '') $blocks[] = eui_p(esc($smartship));
-    $routine = email_cust_routine();
+    $routine = email_cust_routine($country);
     if ($routine !== '') $blocks[] = $routine;
     $local = null;
     if ($supplyEnd) {
@@ -310,7 +310,7 @@ function email_tpl_milestone_second(string $name, string $country): array
 {
     $first = email_first_name($name);
     $blocks = [eui_p('Your second order is on its way, and we noticed. Thank you.')];
-    $routine = email_cust_routine();
+    $routine = email_cust_routine($country);
     if ($routine !== '') $blocks[] = $routine;
     $smartship = email_smartship_line($country);
     if ($smartship !== '') $blocks[] = eui_p(esc($smartship));

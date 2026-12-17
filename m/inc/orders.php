@@ -108,9 +108,13 @@ function cart_compute($state='',$zip='',$city=''){
   $cart=$_SESSION['mcart']??[]; $subs=subscriptions_enabled() ? smartship_bag_lines() : [];   /* a short-program bottle is never a Smartship line (inc/smartship.php) */
   $items=[]; $sub=0; $sav=0; $qsav=0; $allSub=true;
   /* One pack per person (Fast Start is paid on the first pack): at most one pack line, quantity one,
-     and none when this buyer already has a paid pack order. A pack is never Smartship. */
+     and none when this buyer already has a paid pack order. A pack is never Smartship. Where the Brand Partner program
+     runs, the Reward Plan's rules hold instead (bag_packs() in plan_shop.php): a first pack once, Standard and Premium
+     as often as the partner likes, no bottle under the lowest price, and a discount never lowers points. */
+  $planShop=plan_shop($country); $lineFloor=[]; $lineNet=[]; $lineCut=[];
   $packSeen=false; $packBuyer=function_exists('pricing_partner_person') ? pricing_partner_person() : null; $packUser=function_exists('current_user') ? current_user() : null;
   $packBlocked=function_exists('pricing_buyer_has_paid_pack') && pricing_buyer_has_paid_pack((string)($packBuyer['canonical_email']??($packUser['email']??'')),(string)($packBuyer['legacy_distributor_id']??($packUser['user_id']??'')));
+  $bagPacks=bag_packs($cart,$country,$packBlocked,...pack_buyer());
   /* Mix & save: every retail-priced single bottle that is not a Smartship line counts, and so does each bottle inside the
      pack in the bag, so a pack never leaves the bottles beside it on a lower tier than the same bottles bought loose
      (go-live audit 2026-11-12, #21). A pack's own price already holds the saving its own bottles reach; when the bag reaches
@@ -118,17 +122,17 @@ function cart_compute($state='',$zip='',$city=''){
      same bottles cost loose. */
   $routinePct=0; $mixUnits=0; $mixLoose=0;
   if($baseChannel==='retail' && function_exists('routine_pct')){
-    $packCounted=false; $multi=0;   /* lines that each hold several bottles: the pack once, every bundle in the bag */
+    $multi=0;   /* lines that each hold several bottles: the pack once, every bundle in the bag */
     foreach($cart as $rid=>$rq){ $rp=product($rid); $rq=(int)$rq; if(!$rp || $rq<=0) continue;
       if(function_exists('product_is_bundle') && product_is_bundle($rp)){ $mixUnits+=(function_exists('pack_contents') ? (int)pack_contents($rp)['bottles'] : 0)*min($rq,20); $multi+=min($rq,20); continue; }   /* a bundle's bottles count too, every bundle in the bag */
-      if(product_is_pack($rp)){ if($packCounted || $packBlocked) continue; $packCounted=true; $multi++; $mixUnits+=function_exists('pack_contents') ? (int)pack_contents($rp)['bottles'] : 0; continue; }
+      if(product_is_pack($rp)){ $held=(int)($bagPacks[(int)$rid]??0); $multi+=$held; $mixUnits+=(function_exists('pack_contents') ? (int)pack_contents($rp)['bottles'] : 0)*$held; continue; }
       if(isset($subs[$rid])) continue;
       $mixLoose+=min($rq,20); }
     $mixUnits+=$mixLoose;
     /* one pack or one bundle alone already holds the level its own bottles reach; a loose bottle, or a second pack or
        bundle beside it, opens the level of every bottle in the bag (review 2026-12-04: a Starter Pack beside the
        Christmas Trio otherwise cost more than the same two bottles loose in that bag) */
-    $routinePct=($mixLoose>0 || $multi>=2) ? routine_pct($mixUnits) : 0;
+    $routinePct=($mixLoose>0 || $multi>=2) ? routine_pct($mixUnits,$country) : 0;
   }
   $packNet=0.0; $packOwn=0.0;   /* what the pack line costs after its own saving, and that saving (the Mix & save level of the bag) */
   $bundleNet=0.0; $bundleOwn=0.0;   /* the same for retail bundles, which no code or friend discount reduces */
@@ -136,7 +140,7 @@ function cart_compute($state='',$zip='',$city=''){
     /* a retail bundle is a pack for its price, picture and stock, but none of the Brand Partner pack rules apply: any
        number of them, beside a pack or not, stored as is_pack=0 so no pack PV, Fast Start or one-pack rule reads it */
     $isBundle=function_exists('product_is_bundle') && product_is_bundle($p); $isPack=product_is_pack($p) && !$isBundle;
-    if($isPack){ if($packSeen || $packBlocked) continue; $packSeen=true; $qty=1; unset($subs[$id]); }
+    if($isPack){ if(!isset($bagPacks[(int)$id])) continue; $packSeen=true; $qty=$bagPacks[(int)$id]; unset($subs[$id]); }
     if($isBundle) unset($subs[$id]);
     $qty=min($qty,20);
     $isSub=isset($subs[$id]);
@@ -146,6 +150,15 @@ function cart_compute($state='',$zip='',$city=''){
     /* a pack or bundle beside single bottles: its bottles get the bag's Mix & save level, not only the level they reach
        alone (for every bundle of that kind in the bag; a bundle's own price is usually below it already) */
     if(($isPack || $isBundle) && $routinePct>0 && function_exists('pack_price_at_tier')){ $atTier=round(pack_price_at_tier($p,$country,(int)$routinePct)*$qty,2); if($atTier>0 && $atTier<$line-$own-0.004){ $extra=round($line-$own-$atTier,2); $own+=$extra; $qsav+=$extra; if($isPack) $packOwn+=$extra; else $bundleOwn+=$extra; } }
+    /* under the Reward Plan the saving on a line stops at the lowest bottle price, and each line keeps its own figures so
+       a code below can stop there too */
+    if($planShop){
+      $lineFloor[]=min($line,plan_line_floor_local($p,$qty,$country));
+      $allowed=min(round($own,$currency==='USD' ? 2 : 0),max(0.0,$line-end($lineFloor)));
+      $change=round($allowed-$own,2); $own=$allowed;
+      if($isSub) $sav+=$change; else $qsav+=$change;
+      $lineNet[]=round($line-$own,2);
+    }
     if(!$isSub) $allSub=false;
     if($isPack) $packNet+=$line-$own;
     if($isBundle) $bundleNet+=$line-$own;
@@ -177,8 +190,10 @@ function cart_compute($state='',$zip='',$city=''){
         else {
           $firstOrder=!empty($pr['first_order_only']);
           $disc=round(max(0,$net-$bundleNet-($firstOrder ? $packNet : 0))*max(0,(int)$pr['value'])/100,$dp); $discOnPacks=!$firstOrder;
+          if($planShop){ $lineCut=plan_line_cuts($items,$lineNet,$lineFloor,(int)$pr['value'],!$firstOrder,$dp); $disc=round(array_sum($lineCut),$dp); }
           if($firstOrder && $disc<=0 && $packNet>0) $codeNote='Code '.strtoupper((string)$code).' takes '.(int)$pr['value'].'% off single bottles. It does not apply to packs.';
           elseif($disc<=0 && $bundleNet>0) $codeNote='Code '.strtoupper((string)$code).' does not apply to a bundle: its price is already the offer.';
+          elseif($planShop && $disc<=0 && $items) $codeNote='Code '.strtoupper((string)$code).' is not applied: these bottles are already at their lowest price.';
         }
       }
     }
@@ -187,7 +202,8 @@ function cart_compute($state='',$zip='',$city=''){
   /* Approved partner discount: explicit, capped, and separately promotion-gated. */
   $ambPct=function_exists('partner_friend_discount_percent') ? partner_friend_discount_percent() : 0;
   if($retailBag && !empty($_SESSION['mref']) && $ambPct>0 && function_exists('partner_profile_for_candidate') && partner_profile_for_candidate($_SESSION['mref'])){ $ambDisc=round(max(0,$net-$bundleNet)*$ambPct/100,$dp);
-    if($ambDisc>$disc){ $disc=$ambDisc; $code='FRIEND'.$ambPct; $discOnPacks=true; $codeNote=''; } }
+    $ambCut=$planShop ? plan_line_cuts($items,$lineNet,$lineFloor,(float)$ambPct,true,$dp) : []; if($planShop) $ambDisc=round(array_sum($ambCut),$dp);
+    if($ambDisc>$disc){ $disc=$ambDisc; $lineCut=$ambCut; $code='FRIEND'.$ambPct; $discOnPacks=true; $codeNote=''; } }
   /* What the shopper pays for the products: after every saving and code, before delivery and tax. Free shipping is
      measured on this one figure, and the bag, the drawer and checkout read it from here (audit 2026-11-12, #100). */
   $paid=max(0,$net-$disc);
@@ -232,9 +248,11 @@ function cart_compute($state='',$zip='',$city=''){
       : round($gross[$g]>0 ? $paidBy[$g]*((float)$item['line']/$gross[$g]) : 0,2);
     $item['net_line_sales']=max(0,$itemNet); $given[$g]+=max(0,$itemNet);
     $bvScale=$bvBase[$g]>0 ? min(1.0,$paidBy[$g]/$bvBase[$g]) : 1.0;
-    if($bvScale<1.0) $item['line_bv']=round((float)$item['line_bv']*$bvScale,4);
+    if($bvScale<1.0 && !$planShop) $item['line_bv']=round((float)$item['line_bv']*$bvScale,4);
   }
   unset($item);
+  /* under the Reward Plan every line carries exactly what was paid for it, and its points are never cut */
+  if($planShop) foreach($items as $i=>$item) $items[$i]['net_line_sales']=max(0,round($lineNet[$i]-($lineCut[$i]??0),2));
   $commissionableBv=round(array_sum(array_column($items,'line_bv')),4);
   $orderChannel=($items && $allSub) ? $subChannel : $baseChannel;
   return ['items'=>$items,'subtotal'=>$sub,'commissionable_subtotal'=>$commissionable,'commissionable_bv'=>$commissionableBv,'savings'=>$sav,'qty_savings'=>$qsav,'discount'=>$disc,'shipping'=>$ship,'shipping_zone'=>(string)($shipInfo['zone']??''),'shipping_estimated'=>(bool)($shipInfo['estimated']??false),'shipping_unmatched'=>(bool)($shipInfo['unmatched']??false),'shipping_eta'=>(string)($shipInfo['eta']??''),'tax'=>$tax,'tax_state'=>($tax>0?$taxState:''),'tax_label'=>$taxLabel,'vat_rate'=>$vatRate,'total'=>$grand,'is_subscription'=>!empty($subs)?1:0,'code'=>$code,

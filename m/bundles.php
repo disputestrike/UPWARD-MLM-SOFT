@@ -3,6 +3,9 @@ $ACTIVE='bundles';
 $PTITLE='Packs';
 $PDESC='Upward packs: several bottles of the line in one order, at one price.';
 require_once __DIR__.'/inc/header.php';
+/* where the Brand Partner program runs a pack is how a person joins, so a shopper who is not a partner is told so and the
+   packs show to a signed-in partner (inc/plan_shop.php) */
+$planPacks=plan_shop(); $packsForPartners=$planPacks && !pricing_member_prices();
 $all=products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by price desc ");
 $keywords=['bundle','reset','master','recharge','pack','hydrate','starter','club'];
 $items=array_values(array_filter($all,function($product)use($keywords){
@@ -12,6 +15,9 @@ $items=array_values(array_filter($all,function($product)use($keywords){
   return false;
 }));
 usort($items,function($a,$b){ $ab=function_exists('product_is_bundle')&&product_is_bundle($a); $bb=function_exists('product_is_bundle')&&product_is_bundle($b); return $ab===$bb ? 0 : ($ab ? -1 : 1); });   /* a dated bundle first */
+$__pn=pack_names_by_rule($items);
+$packRuleLine=($__pn['first_count']?' '.$__pn['first'].($__pn['first_count']>1?' are first packs: you join with one of them, once.':' is a first pack: you join with it, once.'):'')
+  .($__pn['repeat_count']?' '.$__pn['repeat'].' can be bought again at any time.':'');
 $joinUrl=challenge_enrollment_enabled()
   ? (logged_in()?'/m/challenge-enroll.php?challenge=reset-transformation-30':'/m/challenge-access.php?next='.urlencode('/m/challenge-enroll.php?challenge=reset-transformation-30'))
   : '/m/challenges.php';
@@ -27,17 +33,21 @@ $joinUrl=challenge_enrollment_enabled()
 
   <section class="v2-catalog"><div class="wrap">
     <div class="v2-section-head">
-      <div><p class="v2-kicker"><span></span> Upward packs</p><h2><?= $items?'The packs.':'Packs are coming.' ?></h2></div>
+      <div><p class="v2-kicker"><span></span> Upward packs</p><h2><?= $items?'The packs.':($packsForPartners?'Packs are for Brand Partners.':'Packs are coming.') ?></h2></div>
       <?php /* a pack costs its bottles less the Mix & save level they reach together (pack_derived_unit()): said once here, at
          the retail price only (a Brand Partner pays member prices, which carry no Mix & save) */
       $__packMixNote = $items && function_exists('routine_tiers') && routine_tiers() && !pricing_member_prices(); ?>
-      <p><?= !$items ? 'Until then, every bottle is sold on its own.' : esc($__packMixNote
+      <p><?= !$items ? ($packsForPartners ? 'A pack is how a Brand Partner joins, at the partner price. Every bottle is also sold on its own.' : 'Until then, every bottle is sold on its own.') : esc($planPacks && !$__packMixNote
+        ? 'Each pack lists the bottles in it, at the partner price.'.$packRuleLine
+        : ($__packMixNote
         ? 'A pack costs what its bottles cost together in one bag, with Mix & save already taken off. Its bottles also count toward Mix & save on any single bottles you add.'
-        : 'Each pack lists the bottles in it. The bottles inside count toward Mix & save for any single bottles in the same bag.') ?></p>
+        : 'Each pack lists the bottles in it. The bottles inside count toward Mix & save for any single bottles in the same bag.')) ?></p>
     </div>
 
     <?php if($items): ?>
       <div class="mk-grid"><?php foreach($items as $product)pcard($product); ?></div>
+    <?php elseif($packsForPartners): ?>
+      <div class="v2-catalog-empty"><div><h2>Join with a pack.</h2><p>See the packs, what they cost and how to join. Already a partner? Sign in and the packs show here.</p></div><a class="btn v2-btn-primary" href="/m/brand-partners.php#join">How to join</a></div>
     <?php else: ?>
       <div class="v2-catalog-empty"><div><h2>No packs are on sale yet.</h2><p>Every bottle is sold on its own today.</p></div><a class="btn v2-btn-primary" href="/m/shop.php">Shop the line</a></div>
     <?php endif; ?>

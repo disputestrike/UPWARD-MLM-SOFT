@@ -730,10 +730,11 @@ function tpl_welcome2($name){
 function tpl_welcome3($name, $email=''){
   @include_once __DIR__.'/offers.php';
   $hello = $name ? ' '.esc($name) : '';
-  $line = function_exists('routine_line') ? routine_line() : '';
   /* Smartship's saving is named only where it is offered and applies, in the reader's country (none when it is unknown) */
   $email = email_normalize((string)$email);
   $cc = ($email !== '' && function_exists('email_contact_country')) ? email_contact_country($email) : '';
+  $line = function_exists('routine_statement_in') ? routine_statement_in($cc) : '';   /* and Mix & save only where it runs */
+  if ($line !== '') $line .= '. Applied in your bag.';
   $country = ($cc !== '' && function_exists('country_get')) ? country_get($cc) : null;
   $pct = ($country && function_exists('smartship_offered') && smartship_offered($country) && function_exists('smartship_display_percent')) ? smartship_display_percent($country) : null;
   $body = '<p style="margin:0 0 14px">Hi'.$hello.'. '.($pct ? 'Two ways the price comes down.' : 'Here is how the price comes down.').'</p>'
@@ -1077,6 +1078,8 @@ function abandoned_cart_remind(mysqli $l, array $cart){
     $bottle = false; foreach ($items as $it) if (empty($it['bundle']) && empty($it['pack'])) $bottle = true;
     $welcome = ($retail && $bottle && function_exists('welcome_offer')) ? welcome_offer() : null;
     /* the welcome code only for a first order, never to a Brand Partner (email_welcome_code_for()) */
+    $cartCountry = country_get((string)($cart['country_code'] ?? ''));
+    if ($welcome && $cartCountry && !promo_works_in($welcome, $cartCountry)) $welcome = null;   /* the bag's country does not take the code (plan_shop.php) */
     if ($welcome && function_exists('promo_first_order_blocked') && !promo_first_order_blocked($welcome, $email, '') && welcome_offer_line($welcome) !== ''
         && email_welcome_code_for($email) !== null) {
       $code = strtoupper((string)$welcome['code']);

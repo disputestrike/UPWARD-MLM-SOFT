@@ -140,6 +140,7 @@ function catalog_product_row_available($row){
   $name = strtolower(trim((string)($row['product_name']??'')));
   $publication=catalog_publication((int)($row['product_id']??0));
   $publishedValid=!$publication||$publication['publication_status']!=='published'||catalog_publication_digest_matches($publication,$row);
+  if($publishedValid&&function_exists('catalog_row_for_visitor')&&!catalog_row_for_visitor($row)) return false;   /* a pack of another country's shop, or one for Brand Partners only (plan_shop.php) */
   if($publishedValid&&function_exists('product_is_pack')&&product_is_pack($row)&&function_exists('pack_available')&&!pack_available($row)) return false;   /* a pack sells only while every bottle in it is in stock */
   if($publishedValid&&function_exists('product_is_bundle')&&product_is_bundle($row)&&function_exists('bundle_offer')&&!bundle_offer($row)['live']) return false;   /* a bundle sells only inside its dates */
   return $publishedValid&&(string)($row['status']??'0') !== '0' && (float)($row['price']??0) > 0 && $name !== '' && $name !== 'aa';
@@ -824,6 +825,7 @@ require_once __DIR__.'/kyc.php';
 require_once __DIR__.'/ranks.php';
 require_once __DIR__.'/activity.php';
 require_once __DIR__.'/pricing.php';
+require_once __DIR__.'/plan_shop.php';   /* the Reward Plan's shop rules: the lowest bottle price, which packs are sold where and to whom */
 require_once __DIR__.'/paystack.php';
 require_once __DIR__.'/bank_transfer.php';
 require_once __DIR__.'/members.php';

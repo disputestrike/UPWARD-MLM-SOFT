@@ -30,6 +30,7 @@ $smartshipSwitch = static function (array $it, array $p) use ($smartshipCan): bo
 ?>
 <div class="pagehead"><div class="wrap"><h1>Your Bag</h1></div></div>
 <section><div class="wrap">
+<?php if (($__packNote = pack_bag_note($cart)) !== ''): /* a pack this buyer may not have says why */ ?><div class="ship-bar" style="background:var(--paper)" role="status"><?= esc($__packNote) ?></div><?php endif; ?>
 <?php if (!$items) { ?>
   <div class="empty"><h3>Your bag is empty</h3>
     <p style="margin:.6rem 0 1.4rem">Not sure where to start? <a href="/m/quiz.php">Take the 60-second quiz.</a></p>

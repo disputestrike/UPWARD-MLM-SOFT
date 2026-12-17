@@ -147,6 +147,9 @@ if ($action === 'create') {
   if (function_exists('promo_first_order_refusal') && ($codeRefused = promo_first_order_refusal($email)) !== '') payment_json(['ok'=>false,'error'=>$codeRefused.' Check the total, then press the PayPal button again.','total_changed'=>true], 409);
   $totals = checkout_quote(['state'=>$state, 'zip'=>$zip, 'city'=>$city], $fulfillment !== 'ship');
   if (empty($totals['items'])) payment_json(['ok'=>false,'error'=>'Your bag is empty.'], 422);
+  /* the pack rules of a program country, the same check as checkout.php (inc/plan_shop.php) */
+  $packRefused = pack_order_refusal($totals['items'], country_current(), $email, $businessPerson ? (string)$businessPerson['legacy_distributor_id'] : (string)($current['user_id'] ?? ''));
+  if ($packRefused !== '') payment_json(['ok'=>false,'error'=>$packRefused], 422);
   if ($fulfillment !== 'ship') {
     $pickupOptions = function_exists('stockist_pickup_options') ? (array)stockist_pickup_options($shopCountryCode) : [];
     $pickupIds = array_map(static function ($o) { return 'stockist:'.(string)($o['stockist_id'] ?? ''); }, $pickupOptions);

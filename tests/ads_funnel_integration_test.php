@@ -1276,9 +1276,14 @@ af_check('13.2 the bundle is listed up to its last minute and not after its end 
 
 /* 13.3 the Nigerian feed */
 $n5 = $ft5Feed($ng5, '2026-12-10 12:00:00');
-af_check('13.3 ?country=NG: naira prices (30 dollars at 1,500 is 45000.00 NGN), the bundle in naira, links that open the page in Nigeria',
+af_check('13.3 ?country=NG: the bundle is a retail offer, so it is not listed while the offers are off there (Reward Plan, m/inc/plan_shop.php)', !isset($n5['items']['FT5-GIFT']) && $n5['valid']);
+af_sql($db, "REPLACE INTO m_settings (setting_key,value_json,updated_by) VALUES ('plan.retail_offers','true','ft5')"); settings_all(true);
+$n5 = $ft5Feed($ng5, '2026-12-10 12:00:00');
+$giftNg5 = catalog_feed_price((float)price_unit($bRow5, 'retail', $ng5)['local'], 'NGN');
+af_sql($db, "DELETE FROM m_settings WHERE setting_key='plan.retail_offers'"); settings_all(true);
+af_check('13.3 ?country=NG: naira prices (30 dollars at 1,500 is 45000.00 NGN), with the offers on the bundle in naira and never under 45,000 a bottle, links that open the page in Nigeria',
     ($n5['items']['FT5-ENERGY']['g:price'] ?? '') === '45000.00 NGN' && ($n5['items']['FT5-ENERGY']['link'] ?? '') === 'http://upward.test/m/product.php?id=900501&shop_country=NG'
-    && ($n5['items']['FT5-GIFT']['g:sale_price'] ?? '') === catalog_feed_price((float)price_unit($bRow5, 'retail', $ng5)['local'], 'NGN') && ($n5['items']['FT5-GIFT']['g:sale_price'] ?? '') === '78750.00 NGN' && $n5['valid'],
+    && (($n5['items']['FT5-GIFT']['g:sale_price'] ?? '') ?: ($n5['items']['FT5-GIFT']['g:price'] ?? '')) === $giftNg5 && (float)$giftNg5 >= 90000.0 && $n5['valid'],
     json_encode($n5['items']['FT5-GIFT'] ?? []));
 unset($GLOBALS['upward_bundle_now']);
 

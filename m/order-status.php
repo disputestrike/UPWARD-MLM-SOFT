@@ -82,7 +82,8 @@ function order_status_buy_again_lines(mysqli $db, int $orderId): array
 }
 
 /* Adds those lines to a bag the way m/add.php adds a product: up to 20 of one product, and one pack per bag, so a pack
-   goes in at quantity one and takes the place of any other pack. The Smartship choices ($_SESSION['msub']) are not read
+   goes in at quantity one and takes the place of any other pack (pack_into_bag(); where the Brand Partner program runs,
+   Standard and Premium add up and a first pack already used is left out). The Smartship choices ($_SESSION['msub']) are not read
    or written. */
 function order_status_bag_add(array $cart, array $lines): array
 {
@@ -91,8 +92,7 @@ function order_status_bag_add(array $cart, array $lines): array
         $row = $qty > 0 ? product($pid) : null;
         if (!$row) continue;
         if (product_is_enrollment_pack($row)) {   /* a retail bundle goes back in like a bottle */
-            foreach (array_keys($cart) as $other) { $otherRow = (int)$other !== $pid ? product($other) : null; if ($otherRow && product_is_enrollment_pack($otherRow)) unset($cart[$other]); }
-            $cart[$pid] = 1;
+            if (pack_bag_refusal($row) === '') $cart = pack_into_bag($cart, $row, $qty);
             continue;
         }
         $cart[$pid] = min(20, (int)($cart[$pid] ?? 0) + $qty);

@@ -302,7 +302,7 @@ function stockist_unit_price(array $product, array $country, string $channel = '
 /* Products a stockist can order: the published, sellable catalogue. */
 function stockist_purchasable_products(): array
 {
-    return function_exists('products') ? products(" where status<>'0' order by product_name") : [];
+    return function_exists('products') ? catalog_everything(static fn() => products(" where status<>'0' order by product_name")) : [];   /* stock for a country's partners: not what the stockist would see as a shopper (plan_shop.php) */
 }
 
 /* ---- Stock ------------------------------------------------------------------------------- */
@@ -466,7 +466,7 @@ function stockist_purchase_create(mysqli $db, string $stockistId, array $quantit
     $totalLocal = 0.0;
     foreach ($lines as $productId => $qty) {
         $product = stockist_product($db, $productId);
-        if (!$product || !catalog_product_row_available($product)) return [false, 'Product #'.$productId.' is not available to order.'];
+        if (!$product || !catalog_everything(static fn() => catalog_product_row_available($product)) || !pack_sold_in($product, $country)) return [false, 'Product #'.$productId.' is not available to order.'];
         $price = stockist_unit_price($product, $country, 'member_placed');
         if (!$price) return [false, trim((string)$product['product_name']).' has no member price yet.'];
         $items[] = [$productId, substr((string)$product['product_name'], 0, 190), $qty, $price['usd'], $price['local']];

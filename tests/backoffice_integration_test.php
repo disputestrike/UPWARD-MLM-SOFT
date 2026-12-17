@@ -610,7 +610,7 @@ try {
         catalog_publications(true);
         pack_items(900403, true);
         $bottlesBefore = (int)bot_v($db, 'SELECT qty FROM eshop_products WHERE product_id=900402');
-        $packRow = product(900403);
+        $packRow = catalog_everything(static fn() => product(900403));   /* enrollment's view: where the program runs a visitor who is not a partner sees no pack (plan_shop.php) */
         bot_check('pack stock: the shop counts a pack of bottles as in stock though its own stock number is 0', $packRow !== null && (int)$packRow['qty'] === 0 && pack_available($packRow) && $bottlesBefore >= 2, json_encode([$packRow['qty'] ?? null, $bottlesBefore]));
         /* its own phone number: a phone holds at most two unpaid bank-transfer reservations, and the enrollments above used theirs */
         $packBase = ['product_id' => '900403', 'phone' => '0803 555 0176'] + $base;
@@ -622,7 +622,7 @@ try {
         pack_items(900403, true);
         $peopleBefore = (int)bot_v($db, 'SELECT COUNT(*) FROM m_people');
         $short = backoffice_enroll($db, $rootPerson, $packBase + ['name' => 'Short Stock', 'email' => 'bot-new10'.BOT_DOMAIN, 'placement' => 'auto']);
-        bot_check('enroll: the same pack is refused once its bottles run short, and nobody is created', product(900403) === null && !$short['ok'] && (int)bot_v($db, 'SELECT COUNT(*) FROM m_people') === $peopleBefore
+        bot_check('enroll: the same pack is refused once its bottles run short, and nobody is created', catalog_everything(static fn() => product(900403)) === null && !$short['ok'] && (int)bot_v($db, 'SELECT COUNT(*) FROM m_people') === $peopleBefore
             && (int)bot_v($db, "SELECT COUNT(*) FROM m_people WHERE canonical_email='bot-new10".BOT_DOMAIN."'") === 0, (string)($short['message'] ?? ''));
     }
 

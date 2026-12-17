@@ -20,6 +20,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $__cc = $_POST['pricing_customer_smartship_countries'] ?? [];
       $input['pricing.customer_smartship_countries'] = is_array($__cc) ? array_values(array_map('strval', $__cc)) : [(string)$__cc];
     }
+    /* the Reward Plan's shop rules: the lowest bottle price and the offers switch (inc/plan_shop.php) */
+    if (isset($_POST['plan_bottle_floor_usd'])) {
+      $input['plan.bottle_floor_usd'] = (string)$_POST['plan_bottle_floor_usd'];
+      $input['plan.retail_offers'] = (string)($_POST['plan_retail_offers'] ?? '') === '1';
+    }
     $result = pricing_settings_save($db, $input, admin_operator_id() ?: 'legacy-admin', (string)($_POST['reason'] ?? ''));
     if ($result['ok']) $message = $result['message']; else $error = $result['message'];
   }
@@ -30,7 +35,8 @@ $defaultCountry = country_default();
 /* A worked example on the launch price ($30 retail, $25 member) or the first live product. */
 $live = products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by product_id limit 1 ");
 $example = $live[0] ?? ['product_id'=>0,'product_name'=>'Example bottle','price'=>30,'dp'=>25,'bv'=>25,'points'=>25];
-$audit = settings_audit_recent(30, 'pricing.');
+$audit = array_merge(settings_audit_recent(30, 'pricing.'), settings_audit_recent(10, 'plan.'));
+usort($audit, static fn($a, $b) => strcmp((string)$b['changed_at'], (string)$a['changed_at']));
 
 admin_head('Pricing', 'pricing');
 admin_pagehead('Pricing', 'Channel discounts on the US-dollar catalog price. Local prices follow each country\'s sales rate (Countries & rates).');
@@ -67,6 +73,15 @@ if ($error) echo '<div class="auth-alert">'.esc($error).'</div>';
         <?php endif; ?>
     <?php endforeach; ?>
     <label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="pricing_retail_member_price_allowed" value="1" style="width:auto"<?= pricing_retail_member_price_allowed() ? ' checked' : '' ?><?= $canEdit ? '' : ' disabled' ?>> <span>Retail customers buy at the member price (off by default)</span></label>
+    <?php $__planNames = []; foreach (countries_all(true) as $__c) if (plan_shop($__c)) $__planNames[] = (string)$__c['name'];
+      $__planFloor = round(setting_float('plan.bottle_floor_usd', PLAN_BOTTLE_FLOOR_USD, PLAN_BOTTLE_FLOOR_USD, PLAN_BOTTLE_FLOOR_MAX_USD), 2); ?>
+    <fieldset class="field" data-plan-shop style="border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 14px">
+      <legend style="padding:0 6px">Where the Brand Partner program runs<?= $__planNames ? ': '.esc(implode(', ', $__planNames)) : ' (no country today)' ?></legend>
+      <label class="field"><span>Lowest price of one bottle (US dollars) <span class="adm-muted">No bottle is sold for less there, whatever its price, pack, code or offer. It can be raised, never set below $<?= esc(number_format(PLAN_BOTTLE_FLOOR_USD, 0)) ?>.</span></span>
+        <input type="number" name="plan_bottle_floor_usd" min="<?= esc((string)PLAN_BOTTLE_FLOOR_USD) ?>" max="<?= esc((string)PLAN_BOTTLE_FLOOR_MAX_USD) ?>" step="0.01" value="<?= esc((string)$__planFloor) ?>" required<?= $canEdit ? '' : ' disabled' ?>></label>
+      <label style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="plan_retail_offers" value="1" style="width:auto"<?= setting('plan.retail_offers', false) === true ? ' checked' : '' ?><?= $canEdit ? '' : ' disabled' ?>>
+        <span style="margin:0">Run the retail offers there too: Mix &amp; save, percent-off codes, the friend discount and dated bundles. <span class="adm-muted">Off in the approved plan: a customer pays the retail price, and the partner keeps the whole difference. With this on, a bottle still never goes under the lowest price and points are never cut.</span></span></label>
+    </fieldset>
     <label class="field"><span>Reason for the change (kept in the audit log)</span><input name="reason" maxlength="255" required<?= $canEdit ? '' : ' disabled' ?>></label>
     <?php if ($canEdit): ?><button class="btn btn-teal" type="submit">Save pricing</button><?php else: ?><p class="adm-muted">Your role can view prices but not change them.</p><?php endif; ?>
   </form>

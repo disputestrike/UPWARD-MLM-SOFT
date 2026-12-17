@@ -41,6 +41,7 @@ function partner_commission_rate(){
 
 function partner_friend_discount_percent(){
   if (!partner_program_enabled() || !promotions_enabled()) return 0;
+  if (function_exists('retail_offers_on') && !retail_offers_on()) return 0;   /* an offer, so off where the Reward Plan's shop rules hold (plan_shop.php) */
   $raw = trim((string)(getenv('AMBASSADOR_WELCOME') ?: ''));
   if ($raw === '' || !ctype_digit($raw)) return 0;
   $percent = (int)$raw;

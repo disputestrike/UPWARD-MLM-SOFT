@@ -201,7 +201,7 @@ if ($__sum) {
       if ($__pdWo && promo_first_order_blocked($__pdWo, (string)(current_user()['email'] ?? ''))) $__pdWo = null;
       $__pdWoLine = $__pdWo ? welcome_offer_line($__pdWo) : '';
       if ($__pdWoLine !== ''): ?><p class="pd-offer">New here? Take <b><?= esc($__pdWoLine) ?></b>. <a href="#footLead" class="js-join">Get the code</a></p><?php endif; ?>
-      <?php if ($isPack && $memberPricing && product_pack_pv($p) > 0): /* points and the one-per-partner rule are a Brand Partner's business, not a shopper's */ ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; one pack per Brand Partner</p><?php endif; ?>
+      <?php if ($isPack && $memberPricing && product_pack_pv($p) > 0): /* points and the one-per-partner rule are a Brand Partner's business, not a shopper's */ ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; <?= !plan_shop($shopCountry) ? 'one pack per Brand Partner' : (pack_rule($p)['first_only'] ? 'first pack only: the pack you join with, bought once' : 'buy it again at any time') ?></p><?php endif; ?>
       <?php if ($isPack && $packC && $packC['items']): $__sep = pack_loose_price($p, $shopCountry);   /* the same bottles loose in one bag, after Mix & save: what the bag would charge */ ?>
       <div class="pd-pack"><p class="eyebrow">What is in the <?= $isBundle ? 'bundle' : 'pack' ?></p><ul>
         <?php foreach ($packC['items'] as $__it): $__o = function_exists('product_outcome') ? product_outcome(facts_sku($__it['row'])) : ['outcome' => '']; ?>
@@ -231,10 +231,11 @@ if ($__sum) {
            bag save together); Smartship carries its own saving on every rung. A short-program bottle has no ladder: it is
            not a supply to stock up on, so it gets the plain quantity field with no "Best value" rung. */
         $__rungs = [];
-        if (!$isPack && !$program && !$memberPricing && $stk > 0 && function_exists('routine_pct') && routine_tiers()) foreach ([1, 2, 3] as $__n) { if ($__n > $stk) break; $__pct = routine_pct($__n);
-          $__rungs[] = ['n' => $__n, 'pct' => $__pct, 'one' => money_in(pricing_round($unit['local'] * $__n * (1 - $__pct / 100)), (string)$unit['currency']), 'sub' => $__sub ? money_in(pricing_round($subUnit['local'] * $__n), (string)$unit['currency']) : '',
+        if (!$isPack && !$program && !$memberPricing && $stk > 0 && function_exists('routine_pct') && (routine_tiers() || plan_shop($shopCountry))) foreach ([1, 2, 3] as $__n) { if ($__n > $stk) break; $__pct = routine_pct($__n);   /* where the offers are off the ladder is still there, as a supply to choose, with no saving on it */
+          $__rungPrice = max(pricing_round($unit['local'] * $__n * (1 - $__pct / 100)), plan_line_floor_local($p, $__n, $shopCountry));   /* never under the lowest bottle price, as the bag charges it */
+          $__rungs[] = ['n' => $__n, 'pct' => $__pct, 'one' => money_in($__rungPrice, (string)$unit['currency']), 'sub' => $__sub ? money_in(pricing_round($subUnit['local'] * $__n), (string)$unit['currency']) : '',
             /* the price a day at this rung, from the label's servings (Seed and IM8 sell a supply; the day price shows what it costs) */
-            'dayOne' => price_per_day(pricing_round($unit['local'] * $__n * (1 - $__pct / 100)) / $__n, $__facts, (string)$unit['currency']),
+            'dayOne' => price_per_day($__rungPrice / $__n, $__facts, (string)$unit['currency']),
             'daySub' => $__sub ? price_per_day(pricing_round($subUnit['local'] * $__n) / $__n, $__facts, (string)$unit['currency']) : '']; }
         $__days = (int)(($__facts['servings'] ?? 0) ?: 30); ?>
         <?php if ($__rungs): ?>
@@ -243,7 +244,7 @@ if ($__sum) {
           <?php $__want = $__sub ? $__subQty : (int)ceil(30 / max(1, $__days));   /* a thirty-day supply first, as Seed sells one: the guarantee and the timeline both run 30 days */
           $__first = in_array($__want, array_column($__rungs, 'n'), true) ? $__want : 1; foreach ($__rungs as $__i => $__r): ?>
           <label class="rung<?= $__r['n'] === $__first ? ' on' : '' ?>"><input type="radio" name="qty" value="<?= (int)$__r['n'] ?>"<?= $__r['n'] === $__first ? ' checked' : '' ?>>
-            <?php if ($__r['n'] === 3): ?><span class="tag">Best value</span><?php endif; ?>
+            <?php if ($__r['n'] === 3 && ($__r['pct'] > 0 || !plan_shop($shopCountry))): ?><span class="tag">Best value</span><?php endif; ?>
             <b><?= (int)$__r['n'] ?> bottle<?= $__r['n'] > 1 ? 's' : '' ?></b><span class="days"><?= $__days * (int)$__r['n'] ?> days</span>
             <span class="rp" data-one="<?= esc($__r['one']) ?>" data-sub="<?= esc($__r['sub']) ?>"><?= esc($__sub ? $__r['sub'] : $__r['one']) ?></span>
             <span class="save" data-one="<?= $__r['pct'] > 0 ? 'save '.(int)$__r['pct'].'%' : '' ?>" data-sub="<?= $__sub && $subscriptionPercent > 0 ? 'save '.(int)$subscriptionPercent.'%' : '' ?>"></span>
@@ -297,7 +298,7 @@ if ($__sum) {
         </div>
         <?php else: ?>
         <?php if($stk<10): ?><p style="margin:.1rem 0 .5rem;font-size:.84rem;color:var(--clay-d);font-weight:600">Only <?= $stk ?> left in stock</p><?php endif; ?>
-        <div class="qty<?= $__rungs ? ' qty-one' : '' ?>"><?php if (!$__rungs): ?><label for="qty" style="font-weight:700">Qty</label><input id="qty" type="number" name="qty" value="<?= (int)$__subQty ?>" min="1" max="<?= min(20,$stk) ?>"><?php endif; ?><button class="btn btn-teal" type="submit" id="addBtn" data-one="Add to bag"<?= $__sub ? ' data-sub="Start my Smartship"' : '' ?>><?= $__sub ? 'Start my Smartship' : 'Add to bag' ?></button></div>
+        <div class="qty<?= $__rungs ? ' qty-one' : '' ?>"><?php if (!$__rungs): ?><label for="qty" style="font-weight:700">Qty</label><input id="qty" type="number" name="qty" value="<?= (int)$__subQty ?>" min="1" max="<?= min($isPack && !$isBundle && plan_shop($shopCountry) ? pack_max_quantity($p, $shopCountry) : 20,$stk) ?>"><?php endif; ?><button class="btn btn-teal" type="submit" id="addBtn" data-one="Add to bag"<?= $__sub ? ' data-sub="Start my Smartship"' : '' ?>><?= $__sub ? 'Start my Smartship' : 'Add to bag' ?></button></div>
         <?php endif; ?>
       </form>
       <?php if ($stk <= 0): ?><form id="notifyForm" action="/m/notify-me.php" method="post"><input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"></form><?php endif; ?>

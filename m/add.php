@@ -31,12 +31,16 @@ if (isset($_GET['code'])) {
 if (isset($_GET['clearcode'])) { unset($_SESSION['mcode'], $_SESSION['mcode_err']); header('Location: /m/cart.php'); exit; }
 
 /* Packs: one pack per person, so a bag holds at most one pack, quantity one. Adding a
-   different pack replaces the one already in the bag. */
+   different pack replaces the one already in the bag. Where the Brand Partner program runs, a first pack stands alone and
+   is refused to someone who has had a pack; Standard and Premium add up like bottles (inc/plan_shop.php). */
 $addToCart = function(array &$cart, int $id, int $qty) {
   $p = product($id); if (!$p) return false;
   if (product_is_enrollment_pack($p)) {   /* a retail bundle is not a Brand Partner pack: it adds like a bottle */
-    foreach (array_keys($cart) as $other) { $op = product($other); if ((int)$other !== $id && $op && product_is_enrollment_pack($op)) { unset($cart[$other], $_SESSION['msub'][$other]); } }
-    $cart[$id] = 1;
+    $refused = pack_bag_refusal($p);
+    if ($refused !== '') { $_SESSION['pack_refused'] = $refused; return false; }
+    $before = $cart;
+    $cart = pack_into_bag($cart, $p, $qty);
+    foreach (array_diff_key($before, $cart) as $gone => $was) unset($_SESSION['msub'][$gone]);
     return true;
   }
   $cart[$id] = min(20, ($cart[$id] ?? 0) + $qty);   /* up to 20 of one product, the same limit the bag applies */
@@ -74,9 +78,9 @@ if (isset($_GET['subset'])) {
 } elseif (isset($_GET['set'])) {
   /* The bag's and the drawer's quantity control (go-live audit 2026-11-12, #75): set a line that is already in the bag to
      1 to 20, the same limit an add applies. It carries the session token like a remove. A pack stays at one (one pack
-     per person), a product that is not in the bag is not added, and taking a line out is the Remove control's job. */
+     per person; Standard and Premium can be more than one where the program runs), a product that is not in the bag is not added, and taking a line out is the Remove control's job. */
   $sid = (int)$_GET['set']; $srow = $sid > 0 ? product($sid) : null;
-  if ($tokenOk && $srow && isset($cart[$sid]) && !product_is_enrollment_pack($srow)) $cart[$sid] = max(1, min(20, (int)($_GET['qty'] ?? 1)));
+  if ($tokenOk && $srow && isset($cart[$sid]) && (!product_is_enrollment_pack($srow) || pack_max_quantity($srow) > 1)) $cart[$sid] = max(1, min(20, (int)($_GET['qty'] ?? 1)));
 } elseif (isset($_GET['restore'])) {
   /* The button in an abandoned-bag email (inc/mailer.php, bag_restore_url()): a signed link that puts the saved bag back
      in whatever browser opens it. Only what is still on sale comes back, a line already in this bag is left as it is,

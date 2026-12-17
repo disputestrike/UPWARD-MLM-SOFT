@@ -169,7 +169,7 @@ function quiz_recommend($answers, $GOAL_KW = null, $GOAL_LABELS = null){
     /* no bottle is "taken beside" a short program, and the saving is on the order the two are in, not on "every order" */
     $apart = $program || product_program($out['pair']);
     $out['why_pair'] = ($po['promise'] !== '' ? $po['promise'].'† ' : '').$out['pair']['product_name'].($apart ? ' is a separate bottle with its own label and directions.' : ' is the bottle people most often take beside '.$out['entry']['name'].'.')
-      .' Two bottles together save'.($next ? ' '.(int)$next['discount_pct'].'%' : '').($apart ? ' on the order.' : ' on every order.');
+      .($next || retail_offers_on() ? ' Two bottles together save'.($next ? ' '.(int)$next['discount_pct'].'%' : '').($apart ? ' on the order.' : ' on every order.') : '');   /* no saving is named where none runs (plan_shop.php) */
   }
   $out['saving'] = function_exists('routine_line') ? routine_line() : '';
   $out['money_back'] = function_exists('money_back_line') ? (string)money_back_line() : '';

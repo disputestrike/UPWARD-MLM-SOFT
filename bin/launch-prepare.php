@@ -22,6 +22,7 @@ putenv('LAUNCH_PREPARE=1');
 try {
     require_once $root.'/m/inc/lib.php';
     require_once $root.'/m/inc/stock.php';
+    $GLOBALS['upward_catalog_everything'] = true;   /* every country's packs (inc/plan_shop.php) */
     $db = db();
     if (!$db) { echo "launch-prepare: no database, skipped\n"; exit(0); }
     $has = $db->query("SHOW TABLES LIKE 'eshop_products'");

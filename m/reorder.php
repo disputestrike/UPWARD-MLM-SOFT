@@ -23,7 +23,12 @@ if ($own) {
   $q = mysqli_query($l, "select product_id,qty,is_sub from m_order_items where order_id=".(int)$order['id']);
   while ($r = mysqli_fetch_assoc($q)) {
     $pid = (int)$r['product_id']; if ($pid <= 0) continue;
-    if (!product($pid)) continue;                       /* skip retired products */
+    $row = product($pid);
+    if (!$row) continue;                                /* skip retired products */
+    if (product_is_enrollment_pack($row)) {             /* a pack goes back in by the pack rules (inc/plan_shop.php) */
+      if (pack_bag_refusal($row) === '') $_SESSION['mcart'] = pack_into_bag((array)($_SESSION['mcart'] ?? []), $row, max(1, (int)$r['qty']));
+      continue;
+    }
     $_SESSION['mcart'][$pid] = ($_SESSION['mcart'][$pid] ?? 0) + max(1, (int)$r['qty']);
     if ((int)$r['is_sub']) $_SESSION['msub'][$pid] = 1;
   }

@@ -152,6 +152,8 @@ if ($post) {
     elseif (strlen((string)$phoneDigits) < 7 || strlen((string)$phoneDigits) > 15) $err = 'Enter a phone number we can reach you on for delivery.';
     elseif ($fulfillment !== 'ship' && !in_array($fulfillment, $pickupIds, true)) $err = 'Choose a pickup location from the list.';
     elseif (!empty($_POST['apply_earnings']) && !$earningsUsable) $err = 'There is no earnings balance available to use on this order.';
+    /* a first pack once, checked against the account and the email on this order (inc/plan_shop.php) */
+    elseif (($__packs = pack_order_refusal($t['items'], $orderCountry, $email, $buyerId)) !== '') $err = $__packs;
     /* The order must cost what the page showed. If the total worked out now is different (the address changed the
        delivery price, the bag changed in another tab), nothing is ordered and no payment starts: the page comes back
        with the new total and says why. */

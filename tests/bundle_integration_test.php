@@ -53,12 +53,14 @@ if ($complete === 3) {
 }
 
 /* ---------- fixtures: put back at the end ---------- */
-$keepCountries = []; $r = $db->query("SELECT country_code,sales_rate,commission_rate,shipping_flat_local,free_shipping_threshold_local,vat_rate,enabled FROM m_countries WHERE country_code IN ('US','NG')");
+$keepCountries = []; $r = $db->query("SELECT country_code,sales_rate,commission_rate,shipping_flat_local,free_shipping_threshold_local,vat_rate,enabled,brand_partner_program FROM m_countries WHERE country_code IN ('US','NG')");
 while ($r && ($row = $r->fetch_assoc())) $keepCountries[$row['country_code']] = $row;
 $keepOffers = []; $r = $db->query("SELECT id,active FROM m_offers"); while ($r && ($row = $r->fetch_assoc())) $keepOffers[(int)$row['id']] = (int)$row['active'];
 $keepPromo = $db->query("SELECT value,active,first_order_only,kind FROM m_promos WHERE code='WELCOME15'")->fetch_assoc();
 bd_sql($db, "UPDATE m_countries SET sales_rate=1,commission_rate=1,vat_rate=0,enabled=1 WHERE country_code='US'");
-bd_sql($db, "UPDATE m_countries SET sales_rate=1500,commission_rate=1000,vat_rate=7.5,enabled=1 WHERE country_code='NG'");
+/* bundles are a retail offer: off where the Brand Partner program runs (m/inc/plan_shop.php, tested in
+   plan_shop_integration_test.php). The naira sums here are a retail country's, so the program is off for this test. */
+bd_sql($db, "UPDATE m_countries SET sales_rate=1500,commission_rate=1000,vat_rate=7.5,enabled=1,brand_partner_program=0 WHERE country_code='NG'");
 bd_sql($db, "UPDATE m_offers SET active=0 WHERE type<>'routine'");
 bd_sql($db, "UPDATE m_offers SET active=1 WHERE type='routine'");
 bd_sql($db, "UPDATE m_promos SET value=15,active=1,first_order_only=1,kind='percent' WHERE code='WELCOME15'");
@@ -232,7 +234,7 @@ bd_sql($db, "DELETE FROM m_pack_items WHERE pack_product_id IN ({$idList})");
 bd_sql($db, "DELETE FROM m_catalog_publications WHERE product_id IN ({$idList})");
 bd_sql($db, "DELETE FROM eshop_products WHERE product_id IN ({$idList})");
 bd_sql($db, "DELETE FROM m_settings WHERE setting_key IN ('bundle.900910','bundle.900911')");
-foreach ($keepCountries as $code => $c) bd_sql($db, "UPDATE m_countries SET sales_rate=".(float)$c['sales_rate'].",commission_rate=".(float)$c['commission_rate'].",vat_rate=".(float)$c['vat_rate'].",enabled=".(int)$c['enabled']." WHERE country_code='".$db->real_escape_string((string)$code)."'");
+foreach ($keepCountries as $code => $c) bd_sql($db, "UPDATE m_countries SET sales_rate=".(float)$c['sales_rate'].",commission_rate=".(float)$c['commission_rate'].",vat_rate=".(float)$c['vat_rate'].",enabled=".(int)$c['enabled'].",brand_partner_program=".(int)$c['brand_partner_program']." WHERE country_code='".$db->real_escape_string((string)$code)."'");
 foreach ($keepOffers as $id => $active) bd_sql($db, "UPDATE m_offers SET active={$active} WHERE id={$id}");
 if ($keepPromo) bd_sql($db, "UPDATE m_promos SET value=".(int)$keepPromo['value'].",active=".(int)$keepPromo['active'].",first_order_only=".(int)$keepPromo['first_order_only'].",kind='".$db->real_escape_string((string)$keepPromo['kind'])."' WHERE code='WELCOME15'");
 

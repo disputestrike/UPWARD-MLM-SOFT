@@ -696,12 +696,14 @@ function journey_save_birthday(string $email, int $month, int $day): bool
 }
 
 /* The birthday gift the owner chose in Admin > Emails > Settings, as ['kind' => 'percent' or 'freeship', 'value' (the
-   percent), 'days' (how long the code works after the birthday)], or null for no gift or while promotions are off. */
-function journey_birthday_gift(): ?array
+   percent), 'days' (how long the code works after the birthday)], or null for no gift, while promotions are off, or for a
+   reader in a country ($cc) where percent-off codes do not run (plan_shop.php). */
+function journey_birthday_gift(string $cc = ''): ?array
 {
     @include_once __DIR__.'/offers.php';
     $kind = (string)email_setting_value('birthday_gift_kind');
     if ($kind === 'none' || !function_exists('promotions_enabled') || !promotions_enabled() || !promos_table_ready()) return null;
+    if (!promo_works_in(['kind' => $kind], $cc !== '' ? country_get($cc) : null)) return null;
     return ['kind' => $kind, 'value' => $kind === 'percent' ? (int)email_setting_value('birthday_gift_value') : 0, 'days' => (int)email_setting_value('birthday_gift_days')];
 }
 
@@ -712,7 +714,7 @@ function journey_birthday_ask(array $c): array
     $email = (string)($c['email'] ?? '');
     $contact = is_array($c['contact'] ?? null) ? $c['contact'] : journey_contact($email);
     if ($email === '' || !empty($contact['birth_month']) || !marketing_program_approved('birthday', 'v1')) return ['url' => '', 'gift' => false];
-    return ['url' => email_signed_url('birthday', $email, 'birthday.php'), 'gift' => journey_birthday_gift() !== null];
+    return ['url' => email_signed_url('birthday', $email, 'birthday.php'), 'gift' => journey_birthday_gift(email_contact_country($email)) !== null];
 }
 
 /* A personal birthday code: BDAY and eight letters or digits (the cart keeps letters and digits only), for this address
@@ -792,8 +794,9 @@ function journey_scan_birthday(mysqli $db, array &$log, ?DateTimeImmutable $toda
         $zone = email_country_zone($country);
         try { $morning = new DateTimeImmutable($today->format('Y-m-d').sprintf(' %02d:00:00', $hour), new DateTimeZone($zone)); } catch (Throwable $e) { continue; }
         $at = email_next_send_at($country, $morning < $now ? $now : $morning);
-        $code = $gift ? journey_birthday_code($db, $email, $gift, $today, $zone) : '';
-        if ($gift && $code === '') continue;
+        $theirs = $gift ? journey_birthday_gift($country) : null;   /* no percent-off code where they do not run; the note still goes */
+        $code = $theirs ? journey_birthday_code($db, $email, $theirs, $today, $zone) : '';
+        if ($theirs && $code === '') continue;
         if (queue_birthday($email, $who['name'], $code, $year, ['scheduled_at' => $at, 'country' => $country, 'expires_at' => $at->modify('+1 day')])) { $queued++; continue; }
         if ($code !== '') {
             $drop = $db->prepare("DELETE FROM m_promos WHERE code=? AND source='birthday'");

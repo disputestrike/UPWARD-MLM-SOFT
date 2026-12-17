@@ -124,7 +124,7 @@ ss_check('the stored price is one delivery\'s total, after the Smartship is crea
 $partner = ['owner_kind'=>'partner','person_ref'=>'UPP-SMARTSHIP-1','member_id'=>'SS-PARTNER','email'=>'smartship-owner@example.test','name'=>'Brand Partner Owner','user_id'=>'SS-PARTNER'];
 $memberCreated = smartship_create($db, $partner, [['product_id'=>925001,'qty'=>1]], 'paystack', ss_d(0), ['name'=>'Brand Partner Owner','country_code'=>'NG']);
 $memberTotals = smartship_build_totals($db, ss_sub($db, (int)$memberCreated['id']));
-ss_check('Brand Partner Smartship uses the member_smartship channel', $memberTotals['price_channel'] === 'member_smartship' && (float)$memberTotals['items'][0]['price'] === 33750.0);
+ss_check('Brand Partner Smartship uses the member_smartship channel, at the $30 lowest bottle price of a program country (45,000 naira; m/inc/plan_shop.php)', $memberTotals['price_channel'] === 'member_smartship' && (float)$memberTotals['items'][0]['price'] === 45000.0);
 
 $GLOBALS['ss_paystack_mode'] = 'fail';
 $failed = smartship_create($db, ['owner_kind'=>'customer','user_id'=>'SS-FAIL','email'=>'smartship-fail@example.test','name'=>'Failure Buyer'], [['product_id'=>925001,'qty'=>1]], 'paystack', ss_d(0), ['name'=>'Failure Buyer','country_code'=>'NG']);

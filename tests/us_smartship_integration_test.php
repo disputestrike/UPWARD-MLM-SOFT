@@ -115,7 +115,7 @@ us_check('the list is the United States while it was never saved', setting('pric
 us_check('US customer Smartship is $27.00 ($30 less 10%)', abs($u('customer_smartship', $us)['usd'] - 27.0) < 0.001 && abs($u('customer_smartship', $us)['local'] - 27.0) < 0.001, json_encode($u('customer_smartship', $us)));
 us_check('Nigeria customer Smartship is the Nigerian retail price, NGN 45,000 (no saving there), still on the customer_smartship channel',
     abs($u('customer_smartship', $ng)['local'] - 45000.0) < 0.001 && abs($u('retail', $ng)['local'] - 45000.0) < 0.001 && $u('customer_smartship', $ng)['channel'] === 'customer_smartship', json_encode($u('customer_smartship', $ng)));
-us_check('Nigeria Brand Partner Smartship is unchanged: NGN 33,750 (member price less the partner Smartship 10%)', abs($u('member_smartship', $ng)['local'] - 33750.0) < 0.001 && abs($u('member_online', $ng)['local'] - 35625.0) < 0.001);
+us_check('Nigeria Brand Partner Smartship stops at the $30 lowest bottle price, NGN 45,000, whatever percent is saved (Reward Plan, m/inc/plan_shop.php)', abs($u('member_smartship', $ng)['local'] - 45000.0) < 0.001 && abs($u('member_online', $ng)['local'] - 45000.0) < 0.001);
 us_check('one function decides: the saving applies in the United States and not in Nigeria', customer_smartship_saving_applies($us) && !customer_smartship_saving_applies($ng)
     && pricing_channel_percent('customer_smartship', $us) === 10.0 && pricing_channel_percent('customer_smartship', $ng) === 0.0 && pricing_channel_percent('member_smartship', $ng) === 10.0);
 us_check('the saving shown follows the same rule: 10 for the United States, none for Nigeria', smartship_display_percent($us) === 10.0 && smartship_display_percent($ng) === null && subscription_discount_rate($ng) === 0.0 && abs(subscription_discount_rate($us) - 0.1) < 0.0001);
@@ -143,7 +143,7 @@ $ngCustomer = smartship_build_totals($db, $sub('customer', 'NG', 'NGCUST'));
 $ngPartner = smartship_build_totals($db, $sub('partner', 'NG', 'NGPART'));
 $usCustomer = smartship_build_totals($db, $sub('customer', 'US', 'USCUST'));
 us_check('a Nigerian customer renewal prices at retail: NGN 45,000 on customer_smartship', $ngCustomer['price_channel'] === 'customer_smartship' && abs((float)$ngCustomer['items'][0]['price'] - 45000.0) < 0.001, json_encode($ngCustomer['items'][0] ?? null));
-us_check('a Nigerian Brand Partner renewal prices at the member Smartship price: NGN 33,750', $ngPartner['price_channel'] === 'member_smartship' && abs((float)$ngPartner['items'][0]['price'] - 33750.0) < 0.001, json_encode($ngPartner['items'][0] ?? null));
+us_check('a Nigerian Brand Partner renewal prices at the member Smartship price: NGN 45,000', $ngPartner['price_channel'] === 'member_smartship' && abs((float)$ngPartner['items'][0]['price'] - 45000.0) < 0.001, json_encode($ngPartner['items'][0] ?? null));
 us_check('a US customer renewal prices at the discounted price: $27.00', $usCustomer['price_channel'] === 'customer_smartship' && abs((float)$usCustomer['items'][0]['price'] - 27.0) < 0.001, json_encode($usCustomer['items'][0] ?? null));
 /* a renewal is worked out again each time (smartship_build_totals()); a price that moved since the last delivery is named
    in the reminder before the charge: a Nigerian customer Smartship stored at the old discounted delivery total is told */
@@ -201,8 +201,11 @@ us_reload();
 us_check('saving the list in Admin > Pricing is audited with the operator and the reason', !empty($both['ok']) && $both['changed'] === ['pricing.customer_smartship_countries'] && setting('pricing.customer_smartship_countries') === ['NG', 'US']
     && (int)us_scalar($db, "SELECT COUNT(*) FROM m_settings_audit WHERE setting_key='pricing.customer_smartship_countries' AND changed_by='ussm-test' AND reason='owner trial: both countries' AND new_value_json='[\"NG\",\"US\"]'") === 1,
     json_encode([$both, setting('pricing.customer_smartship_countries')]));
-us_check('with Nigeria on the list, a Nigerian customer gets the saving everywhere at once: NGN 40,500 page, renewal and display',
-    abs($u('customer_smartship', $ng)['local'] - 40500.0) < 0.001 && abs((float)smartship_build_totals($db, $sub('customer', 'NG', 'NGCUST'))['items'][0]['price'] - 40500.0) < 0.001 && smartship_display_percent($ng) === 10.0);
+us_check('with Nigeria on the list, the saving still stops at the lowest bottle price there: $30 less 10% is sold at NGN 45,000', abs($u('customer_smartship', $ng)['local'] - 45000.0) < 0.001);
+us_sql($db, "INSERT INTO m_product_country_prices (product_id,country_code,retail_usd,member_usd,updated_by) VALUES (".USSM_BOTTLE.",'NG',36.00,30.00,'ussm-test')"); pricing_country_price(0, '', true);
+us_check('with Nigeria on the list, a Nigerian customer gets the saving everywhere at once: $36 less 10% is NGN 48,600 on the page, the renewal and the display',
+    abs($u('customer_smartship', $ng)['local'] - 48600.0) < 0.001 && abs((float)smartship_build_totals($db, $sub('customer', 'NG', 'NGCUST'))['items'][0]['price'] - 48600.0) < 0.001 && smartship_display_percent($ng) === 10.0);
+us_sql($db, 'DELETE FROM m_product_country_prices WHERE product_id='.USSM_BOTTLE); pricing_country_price(0, '', true);
 $again = pricing_settings_save($db, $base + ['pricing.customer_smartship_countries' => ['US', 'NG']], 'ussm-test', 'same list');
 us_check('saving the same list again writes nothing', !empty($again['ok']) && $again['changed'] === []);
 $untouched = pricing_settings_save($db, $base, 'ussm-test', 'percent only');
@@ -214,7 +217,7 @@ us_check('an empty list is allowed and gives no customer Smartship saving anywhe
     && abs($u('customer_smartship', $us)['usd'] - 30.0) < 0.001 && abs($u('customer_smartship', $ng)['local'] - 45000.0) < 0.001 && smartship_display_percent($us) === null && smartship_display_percent($ng) === null
     && content_smartship_saving_line() === '' && strpos(email_smartship_line('US'), '%') === false);
 us_check('with the empty list the gate, Smartship in both countries and the partner price stay as they were', subscriptions_enabled() && smartship_offered($ng) && smartship_offered($us)
-    && abs($u('member_smartship', $ng)['local'] - 33750.0) < 0.001);
+    && abs($u('member_smartship', $ng)['local'] - 45000.0) < 0.001);
 $src = (string)file_get_contents(dirname(__DIR__).'/m/admin/pricing.php');
 us_check('the Pricing page sends the list on every save (none ticked = none) and says plainly which countries get the saving', strpos($src, 'name="customer_smartship_countries_sent" value="1"') !== false
     && strpos($src, 'name="pricing_customer_smartship_countries[]"') !== false && strpos($src, "'The saving now applies in: '") !== false && strpos($src, "'The saving now applies in no country.'") !== false);

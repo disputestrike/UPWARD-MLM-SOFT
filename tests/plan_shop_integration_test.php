@@ -225,7 +225,8 @@ ps_check('in Nigeria a customer pays the retail price: no Mix & save, no code, n
 ps_check('no page is told of a tier or a percent code there; a free-shipping code still works', routine_tiers(false, $ng) === [] && routine_statement_in('NG') === '' && promo_lookup('PSTFIRST') === null && promo_lookup('PSTSHIP') !== null);
 ps_visit('US'); $_SESSION += ['mcart' => [908001 => 4], 'mref' => 'PSTFRIEND'];
 $t = cart_compute();
-ps_check('the same offers still run in the US', (float)$t['qty_savings'] > 0 && (float)$t['discount'] > 0 && routine_statement_in('US') !== '' && promo_lookup('PSTFIRST') !== null);
+$usMix = (float)$t['qty_savings']; $_SESSION['mcart'] = [908001 => 1]; $usFriend = (float)cart_compute()['discount'];   /* Mix & save and the friend discount never add up, so each is shown on its own bag */
+ps_check('the same offers still run in the US', $usMix > 0 && $usFriend > 0 && routine_statement_in('US') !== '' && promo_lookup('PSTFIRST') !== null, (string)json_encode([$usMix, $usFriend, routine_statement_in('US')]));
 
 /* ---------- 7. every mix: never under $30 a bottle, always 25 points ---------- */
 $bottlesIn = [$bundle => 2]; foreach ($bottles as $id) $bottlesIn[$id] = 1; foreach ($packSpec as $key => [, , $holds]) $bottlesIn[$packs[$key]] = count($holds);
@@ -290,7 +291,7 @@ ps_check('the promotional details open with a line for Nigeria that the offers d
 ps_setting($db, 'pack.'.$packs['premium'], ['where' => 'nowhere', 'first_only' => 1]);
 ps_check('a pack rule with a place that does not exist means every country', pack_rule(['product_id' => $packs['premium']]) === ['where' => 'all', 'first_only' => true]);
 $orderEntry = (string)file_get_contents(__DIR__.'/../m/admin/order-entry.php'); $productsAdmin = (string)file_get_contents(__DIR__.'/../m/admin/products.php'); $pricingAdmin = (string)file_get_contents(__DIR__.'/../m/admin/pricing.php');
-ps_check('office order entry asks the same pack rules', str_contains($orderEntry, 'pack_sold_in($product,$country)') && str_contains($orderEntry, 'pack_refusal($product,$country,$email,$memberId)'));
+ps_check('office order entry asks the same pack rules', str_contains($orderEntry, 'pack_sold_in($product,$country)') && str_contains($orderEntry, "pack_order_refusal([['product_id'=>\$productId"));
 ps_check('the pack rule, the lowest price and the offers switch are edited in the admin', str_contains($productsAdmin, 'name="pack_where"') && str_contains($pricingAdmin, 'name="plan_bottle_floor_usd"') && str_contains($pricingAdmin, 'name="plan_retail_offers"'));
 
 echo $failures === 0 ? "\nPLAN SHOP PASS ({$passes})\n" : "\nPLAN SHOP FAIL ({$failures})\n";

@@ -266,7 +266,7 @@ $dailyBuy = gap_between($dailyPage['body'], 'id="buyForm"', '</form>');
 /* the customer Smartship saving applies in the United States only (owner, 14 December 2026): in Nigeria the option is plain
    Smartship at the retail price, with no saving named */
 gap_check('(j) in Nigeria the daily bottle offers Smartship with no saving named, chosen first, with its price a day and the renewal line', $dailyPage['status'] === 200 && str_contains($dailyBuy, '<b>Smartship</b>') && !str_contains($dailyBuy, 'Subscribe &amp; save') && !str_contains(gap_between($dailyBuy, '<div class="popt">', 'One-time purchase'), '%') && !str_contains($dailyBuy, 'data-sub="save') && str_contains($dailyBuy, 'name="sub" value="1" checked')
-    && str_contains($dailyBuy, 'class="popt-day"') && str_contains($dailyBuy, ' a day') && str_contains($dailyBuy, 'Renews every 30 days until you cancel. Cancel online any time.') && str_contains($dailyBuy, 'Delivered every 30 days'), 'status '.$dailyPage['status'].' '.substr(strip_tags($dailyBuy), 0, 300));
+    && str_contains($dailyBuy, 'class="popt-day"') && str_contains($dailyBuy, ' a day') && str_contains($dailyBuy, 'Renews every 28 days until you cancel. Cancel online any time.') && str_contains($dailyBuy, 'Delivered every 28 days'), 'status '.$dailyPage['status'].' '.substr(strip_tags($dailyBuy), 0, 300));
 $detoxPage = gap_request('GET', $base.'/m/product.php?id='.GAP_SS_DETOX.'&shop_country=NG', [], $visitor);
 $detoxBuy = gap_between($detoxPage['body'], 'id="buyForm"', '</form>');
 gap_check('(j) the short-program bottle has no Subscribe option, only one-time', $detoxPage['status'] === 200 && $detoxBuy !== '' && !str_contains($detoxBuy, 'name="sub" value="1"') && !str_contains($detoxBuy, 'Subscribe &amp; save') && str_contains($detoxBuy, '<input type="hidden" name="sub" value="0">'));
@@ -299,10 +299,12 @@ gap_request('GET', $base.'/m/add.php?id='.GAP_SS_DAILY.'&sub=1&t='.rawurlencode(
 $first = gap_page(gap_request('GET', $base.'/m/checkout.php', [], $owner)['body']);
 $quoted = gap_request('POST', $base.'/m/checkout.php', ['csrf'=>$first['csrf'], 'act'=>'country', 'country'=>'NG', 'state'=>'Lagos', 'city'=>'Ikeja', 'zip'=>''], $owner);
 $quote = gap_page($quoted['body']);
-$termsText = 'Smartship renews automatically every 30 days at '.$termsAmount.' for these bottles, plus any delivery charge and tax, charged to the card you pay with today, until you cancel.';
+/* where the Reward Plan runs, every 28 days, first charged 26 to 28 days on, Tuesday to Saturday (plan_smartship.php) */
+$termsText = 'Smartship renews automatically every 28 days at '.$termsAmount.' for these bottles, plus any delivery charge and tax, charged to the card you pay with today, until you cancel.';
 $termsAt = strpos($quoted['body'], esc($termsText));
 $buttonAt = strpos($quoted['body'], '<span data-q="place-label">Place order');
-gap_check('(k) the terms, with the amount and the 30 days, sit beside the order button, above it', $termsAt !== false && $buttonAt !== false && $termsAt < $buttonAt && str_contains($quoted['body'], 'Skip, pause or cancel online any time from your account; cancel before '.date('F j, Y', strtotime('today +30 days')).' to stop the next delivery.'), substr(strip_tags(gap_between($quoted['body'], 'co-smartship-terms', '</div>')), 0, 400));
+gap_check('(k) the terms, with the amount, the 28 days and the Saturday rule, sit beside the order button, above it', $termsAt !== false && $buttonAt !== false && $termsAt < $buttonAt && str_contains($quoted['body'], 'A renewal that falls on a Sunday or a Monday is charged on the Saturday before.')
+    && str_contains($quoted['body'], 'Skip, pause or cancel online any time from your account; cancel before '.date('F j, Y', strtotime(smartship_first_renewal($ng))).' to stop the next delivery.'), substr(strip_tags(gap_between($quoted['body'], 'co-smartship-terms', '</div>')), 0, 400));
 gap_check('(k) the consent box is unticked', (bool)preg_match('/<input type="checkbox" name="smartship_consent" value="1" required[^>]*>/', $quoted['body'], $box) && !str_contains($box[0] ?? '', 'checked') && str_contains($quoted['body'], 'I agree to the Smartship terms above.'));
 $intentsBefore = $intents();
 $noConsent = gap_request('POST', $base.'/m/checkout.php', $orderFields($quote, $users['owner']['email']), $owner);

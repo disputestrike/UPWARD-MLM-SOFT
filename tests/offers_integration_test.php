@@ -222,9 +222,10 @@ of_check('a US visitor is offered no Smartship on the product page: no option, n
 of_check('the 15-serving bottle is a 15-day supply on the ladder and is never "tried for 30 days" on one bottle', preg_match('~<b>1 bottle</b><span class="days">15 days</span>~', $usProduct) === 1 && preg_match('~<b>2 bottles</b><span class="days">30 days</span>~', $usProduct) === 1 && strpos($usProduct, 'Try Offers Fifteen for 30 days') === false && strpos($usProduct, 'The bottle holds 15 servings, so 30 days takes 2 bottles.') !== false && stripos($usProduct, 'before it runs out') === false);
 /* the customer Smartship saving applies in the United States only (owner, 14 December 2026): Nigeria is offered Smartship
    with no saving named */
-of_check('a Nigerian visitor is offered Smartship every 30 days, with no saving named, and it is still the pre-selected option (owner decision, #149)', strpos($ngProduct, 'name="sub" value="1" checked') !== false && strpos($ngProduct, '<b>Smartship</b>') !== false && strpos($ngProduct, 'Delivered every 30 days') !== false && strpos($ngProduct, 'Subscribe &amp; save') === false && strpos($ngProduct, 'Renews every 30 days until you cancel. Cancel online any time.') !== false && strpos($ngProduct, 'data-sub="Start my Smartship"') !== false);
+/* where the Reward Plan runs (Nigeria), Smartship comes every 28 days (owner, 2026-12-17; plan_smartship.php) */
+of_check('a Nigerian visitor is offered Smartship every 28 days, with no saving named, and it is still the pre-selected option (owner decision, #149)', strpos($ngProduct, 'name="sub" value="1" checked') !== false && strpos($ngProduct, '<b>Smartship</b>') !== false && strpos($ngProduct, 'Delivered every 28 days') !== false && strpos($ngProduct, 'Subscribe &amp; save') === false && strpos($ngProduct, 'Renews every 28 days until you cancel. Cancel online any time.') !== false && strpos($ngProduct, 'data-sub="Start my Smartship"') !== false);
 of_check('for the 15-serving bottle Smartship starts at 2 bottles per delivery, selected by default, and the page says so in plain words', strpos($ngProduct, 'data-subqty="2"') !== false && strpos($ngProduct, 'name="qty" value="2" checked') !== false && strpos($ngProduct, 'name="qty" value="1" checked') === false
-    && strpos($ngProduct, 'This bottle holds 15 servings, so Smartship sends 2 bottles per delivery to last the 30 days.') !== false && strpos($ngProduct, 'Smartship sends 2 bottles every 30 days, so you do not run out.') !== false && stripos($ngProduct, 'before it runs out') === false);
+    && strpos($ngProduct, 'This bottle holds 15 servings, so Smartship sends 2 bottles per delivery to last the 28 days.') !== false && strpos($ngProduct, 'Smartship sends 2 bottles every 28 days, so you do not run out.') !== false && stripos($ngProduct, 'before it runs out') === false);
 if (is_resource($server)) { proc_terminate($server); proc_close($server); }
 foreach ((array)glob($stubDir.'/*') as $f) @unlink((string)$f);
 @rmdir($stubDir);
@@ -286,7 +287,7 @@ $refused = smartship_create($db, $actor, [['product_id' => 900801, 'qty' => 1]],
 of_check('the account page cannot start a Smartship for the United States, and says why', empty($refused['ok']) && strpos((string)$refused['message'], 'Smartship is not available in United States yet.') !== false && (int)$db->query("SELECT COUNT(*) FROM m_subscriptions WHERE email='offers-ss@example.test'")->fetch_row()[0] === 0);
 $created = smartship_create($db, $actor, [['product_id' => 900801, 'qty' => 1]], 'bank_transfer', date('Y-m-d', strtotime('+30 days')), ['name' => 'Offers Smartship', 'country_code' => 'NG']);
 $sid = (int)($created['id'] ?? 0);
-of_check('it can start one for Nigeria, on the 30-day interval', !empty($created['ok']) && $sid > 0 && (int)$db->query("SELECT interval_days FROM m_subscriptions WHERE id={$sid}")->fetch_row()[0] === 30);
+of_check('it can start one for Nigeria, on the 28-day interval', !empty($created['ok']) && $sid > 0 && (int)$db->query("SELECT interval_days FROM m_subscriptions WHERE id={$sid}")->fetch_row()[0] === 28);
 $surfaces = ''; foreach (['m/product.php', 'm/index.php', 'm/add.php', 'm/inc/offers.php', 'm/smartship.php', 'm/account.php', 'm/login.php', 'm/inc/quiz_engine.php', 'm/subscription.php', 'm/inc/mailer.php'] as $f) if (strpos($src($f), 'smartship_offered(') === false) $surfaces .= $f.' ';
 of_check('every page and server path that shows or starts Smartship asks the one helper', $surfaces === '' && strpos($src('m/inc/smartship.php'), 'function smartship_offered(') !== false);
 
@@ -304,7 +305,9 @@ of_check('a 15-serving bottle starts Smartship at 2 bottles per delivery; a 30-s
 of_check('the product page selects that many when Smartship is chosen and says so; it no longer promises "the next one before it runs out" for every bottle', strpos($src('m/product.php'), 'data-subqty="<?= (int)$__subQty ?>"') !== false && strpos($src('m/product.php'), 'so Smartship sends <?= (int)$__subQty ?> bottles per delivery to last the <?= $__every ?> days.') !== false && strpos($src('m/product.php'), 'servings; Smartship sends the next one before it runs out.') === false);
 
 /* ---------- #30: resume keeps the date the customer chose ---------- */
-$chosen = date('Y-m-d', strtotime('+45 days'));
+/* Nigeria charges Tuesday to Saturday: a Sunday or Monday becomes the Saturday before (plan_smartship_day()) */
+$satBefore = static function (string $day): string { $n = (int)date('N', strtotime($day)); return $n === 7 ? date('Y-m-d', strtotime($day.' -1 day')) : ($n === 1 ? date('Y-m-d', strtotime($day.' -2 days')) : $day); };
+$chosen = date('Y-m-d', strtotime('+45 days')); while (in_array((int)date('N', strtotime($chosen)), [7, 1], true)) $chosen = date('Y-m-d', strtotime($chosen.' +1 day'));
 smartship_change_date($db, $sid, $actor, $chosen); smartship_pause($db, $sid, $actor, 'test pause');
 $resumed = smartship_resume($db, $sid, $actor);
 $after = $db->query("SELECT status,next_run_at FROM m_subscriptions WHERE id={$sid}")->fetch_assoc();
@@ -313,13 +316,13 @@ of_sql($db, "UPDATE m_subscriptions SET status='paused',next_run_at=DATE_SUB(CUR
 of_sql($db, "DELETE FROM m_smartship_runs WHERE subscription_id={$sid}");
 of_sql($db, "INSERT INTO m_smartship_runs (subscription_id,run_date,run_key,attempt_no,outcome) VALUES ({$sid},DATE_SUB(CURDATE(), INTERVAL 10 DAY),'{$sid}:oft-recent',1,'success')");
 $sub = $db->query("SELECT * FROM m_subscriptions WHERE id={$sid}")->fetch_assoc();
-of_check('a passed date: the next renewal is 30 days after the last paid one (20 days from today), not tomorrow', smartship_resume_date($db, $sub) === date('Y-m-d', strtotime('+20 days')));
+of_check('a passed date: the next renewal is 28 days after the last paid one (18 days from today, or the Saturday before), not tomorrow', smartship_resume_date($db, $sub) === $satBefore(date('Y-m-d', strtotime('+18 days'))), smartship_resume_date($db, $sub));
 of_sql($db, "UPDATE m_smartship_runs SET run_date=DATE_SUB(CURDATE(), INTERVAL 40 DAY) WHERE subscription_id={$sid}");
-of_check('a last paid renewal more than 30 days back: tomorrow', smartship_resume_date($db, $sub) === date('Y-m-d', strtotime('+1 day')));
+of_check('a last paid renewal more than 28 days back: tomorrow', smartship_resume_date($db, $sub) === date('Y-m-d', strtotime('+1 day')));
 of_sql($db, "DELETE FROM m_smartship_runs WHERE subscription_id={$sid}");
 of_sql($db, "UPDATE m_subscriptions SET created_at=DATE_SUB(NOW(), INTERVAL 3 DAY) WHERE id={$sid}");
 $sub = $db->query("SELECT * FROM m_subscriptions WHERE id={$sid}")->fetch_assoc();
-of_check('no paid renewal yet: 30 days from the start of the Smartship', smartship_resume_date($db, $sub) === date('Y-m-d', strtotime('+27 days')));
+of_check('no paid renewal yet: 28 days from the start of the Smartship (or the Saturday before)', smartship_resume_date($db, $sub) === $satBefore(date('Y-m-d', strtotime('+25 days'))), smartship_resume_date($db, $sub));
 
 /* ---------- #102: cancelling asks for no reason ---------- */
 $cancel = smartship_cancel($db, $sid, $actor, '');

@@ -299,7 +299,11 @@ function backoffice_nav(string $active, ?array $person = null): string
     /* no enrolling outside a Brand Partner program country */
     $navHome = function_exists('country_for_member') ? country_for_member((string)($person['legacy_distributor_id'] ?? '')) : '';
     if ($navHome !== '' && function_exists('country_mlm') && !country_mlm($navHome)) unset($groups['Team']['enroll']);
-    if ($navHome === '' || !country_mlm($navHome)) unset($groups['Business']['smartship']);   /* where the program runs, Smartship is what keeps a partner active (plan_smartship.php) */
+    /* where the program runs, Smartship is what keeps a partner active (plan_smartship.php); the link shows where a new one
+       can be started, or to a partner who has one to manage */
+    $navShip = $navHome !== '' && country_mlm($navHome) && function_exists('smartship_offered')
+        && (smartship_offered(country_get($navHome)) || ($db && $person && smartship_actor_has($db, ['owner_kind' => 'partner', 'person_ref' => (string)($person['person_ref'] ?? '')])));
+    if (!$navShip) unset($groups['Business']['smartship']);
     $current = 'Menu';
     $links = '';
     foreach ($groups as $title => $items) {

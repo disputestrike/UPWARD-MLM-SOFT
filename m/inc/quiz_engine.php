@@ -178,7 +178,8 @@ function quiz_recommend($answers, $GOAL_KW = null, $GOAL_LABELS = null){
 
 /* The answer to what stopped the person before, built from the match. Returns [heading, paragraph]. $currency is the
    reader's (an email to someone in Nigeria quotes naira); the quiz page keeps the default, dollars. */
-function quiz_objection_answer($objection, array $rec, string $currency = 'USD'){
+/* $readerCountry: the reader's country when the answer is built away from their visit (an email the scheduler sends); else the visitor's. */
+function quiz_objection_answer($objection, array $rec, string $currency = 'USD', ?array $readerCountry = null){
   $name = $rec['entry']['name'] ?? 'this bottle';
   $price = $rec['primary'] ? (float)$rec['primary']['price'] : 0.0;
   $currency = strtoupper(trim($currency)) ?: 'USD';
@@ -227,7 +228,7 @@ function quiz_objection_answer($objection, array $rec, string $currency = 'USD')
     case 'pills':
       return ['You said too many pills.', 'One bottle, one job. '.($serving !== '' ? 'The serving is '.strtolower($serving).'. ' : '').'That is the whole routine for this goal.'];
     case 'forget':
-      return ['You said you forget to take them.', 'Keep it beside the kettle or the toothbrush, same time every day. '.(function_exists('smartship_offered') && smartship_offered() ? 'Smartship delivers every '.(int)smartship_interval_days().' days, so there is nothing to remember to reorder, and you can pause or cancel any time.' : 'We will email a reminder when the bottle is close to running out.')];
+      return ['You said you forget to take them.', 'Keep it beside the kettle or the toothbrush, same time every day. '.(function_exists('smartship_offered') && smartship_offered($readerCountry) ? 'Smartship delivers every '.(int)smartship_interval_days($readerCountry).' days, so there is nothing to remember to reorder, and you can pause or cancel any time.' : 'We will email a reminder when the bottle is close to running out.')];
     default:
       return ['New to this? Start with one bottle.', ($doses !== '' ? 'Built on clinically studied ingredients: '.$doses.'. ' : 'Built on clinically studied ingredients. ').'Take it daily for 30 days'.($rec['money_back'] !== '' ? ', backed by the '.$rec['money_back'].'.' : '.')];
   }

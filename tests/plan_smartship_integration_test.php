@@ -29,11 +29,19 @@ $settings0 = $db->query("SELECT setting_key,value_json,updated_by FROM m_setting
 $zones0 = $db->query('SELECT id,active FROM m_shipping_zones')->fetch_all(MYSQLI_ASSOC);
 $tidy = static function () use ($db): void {
     $subs = "(SELECT id FROM m_subscriptions WHERE email LIKE '%@planship.test')";
-    foreach (["DELETE FROM m_subscription_items WHERE subscription_id IN {$subs}", "DELETE FROM m_smartship_runs WHERE subscription_id IN {$subs}",
+    $orders = "(SELECT ref FROM m_orders WHERE email LIKE '%@planship.test')";
+    $intents = "(SELECT id FROM (SELECT id FROM m_payment_intents WHERE order_ref IN {$orders} OR customer_snapshot LIKE '%@planship.test%') x)";
+    $intentRefs = "(SELECT intent_ref FROM (SELECT intent_ref FROM m_payment_intents WHERE order_ref IN {$orders} OR customer_snapshot LIKE '%@planship.test%') x)";
+    $events = "(SELECT event_ref FROM (SELECT event_ref FROM m_compensation_events WHERE order_ref IN {$orders} OR purchaser_id LIKE 'PSH-%') x)";
+    /* everything a renewal writes, children before parents (a reservation holds its payment intent by a foreign key) */
+    foreach (["DELETE FROM m_volume_events WHERE participant_id LIKE 'PSH-%' OR source_participant_id LIKE 'PSH-%' OR source_event_ref IN {$events}",
+        "DELETE FROM m_compensation_events WHERE order_ref IN {$orders} OR purchaser_id LIKE 'PSH-%'", "DELETE FROM m_payment_events WHERE provider_order_id IN {$intentRefs}",
+        "DELETE FROM m_order_state_events WHERE order_ref IN {$orders}", "DELETE q FROM m_email_queue q JOIN m_orders o ON q.flow='account_ops_alert' AND q.subject LIKE CONCAT('%', o.ref, ':%') WHERE o.email LIKE '%@planship.test'", "DELETE FROM m_events WHERE email LIKE '%@planship.test'", 'DELETE FROM m_stock_movements WHERE product_id IN (926001,926002)',
+        "DELETE FROM m_inventory_reservations WHERE product_id IN (926001,926002) OR payment_intent_id IN {$intents}", "DELETE FROM m_payment_intents WHERE id IN {$intents}",
+        "DELETE FROM m_subscription_items WHERE subscription_id IN {$subs}", "DELETE FROM m_smartship_runs WHERE subscription_id IN {$subs}",
         "DELETE FROM m_smartship_notices WHERE email LIKE '%@planship.test'", "DELETE FROM m_smartship_audit WHERE subscription_id IN {$subs}",
         "DELETE FROM m_subscriptions WHERE email LIKE '%@planship.test'", "DELETE i FROM m_order_items i JOIN m_orders o ON o.id=i.order_id WHERE o.email LIKE '%@planship.test'",
-        "DELETE FROM m_payment_intents WHERE order_ref IN (SELECT ref FROM m_orders WHERE email LIKE '%@planship.test')", "DELETE FROM m_bank_transfer_orders WHERE email LIKE '%@planship.test'",
-        'DELETE FROM m_inventory_reservations WHERE product_id IN (926001,926002)', "DELETE FROM m_orders WHERE email LIKE '%@planship.test'", "DELETE FROM m_payment_authorizations WHERE email LIKE '%@planship.test'",
+        "DELETE FROM m_bank_transfer_orders WHERE email LIKE '%@planship.test'", "DELETE FROM m_orders WHERE email LIKE '%@planship.test'", "DELETE FROM m_payment_authorizations WHERE email LIKE '%@planship.test'",
         "DELETE FROM m_email_queue WHERE to_email LIKE '%@planship.test'", "DELETE FROM m_member_profiles WHERE member_id LIKE 'PSH-%'",
         "DELETE FROM m_people WHERE person_ref LIKE 'PSHREF-%'", "DELETE FROM m_bank_accounts WHERE created_by='planship'",
         'DELETE FROM m_catalog_publications WHERE product_id IN (926001,926002)', 'DELETE FROM eshop_products WHERE product_id IN (926001,926002)'] as $sql) @$db->query($sql);
@@ -61,7 +69,7 @@ foreach ([926001 => 'Ship One', 926002 => 'Ship Two'] as $id => $name) {
 ps_run($db, "DELETE FROM m_settings WHERE {$mine}");
 foreach (['pricing.customer_smartship_discount_percent' => 10, 'payments.paystack_enabled' => true, 'payments.paystack_currencies' => ['NGN'], 'payments.bank_transfer_enabled' => true] as $k => $v) setting_save($db, $k, $v, 'planship', 'plan smartship fixture');
 ps_run($db, "INSERT INTO m_bank_accounts (country_code,currency,bank_name,account_name,account_number,bank_code,instructions,status,sort_order,created_by,approved_by,approved_at) VALUES ('NG','NGN','Ship Bank','Upward International LLC','0123456789','058','','active',1,'planship','planship-2',NOW())");
-foreach (['CARD', 'FAIL', 'HOLD', 'OLD', 'BANK', 'CUST', 'SKIP'] as $tag) {
+foreach (['CARD', 'FAIL', 'HOLD', 'OLD', 'BANK', 'CUST', 'SKIP', 'TWIN', 'COPY'] as $tag) {
     $email = strtolower($tag).'@planship.test';
     if ($tag !== 'CUST') {
         ps_run($db, "INSERT INTO m_people (person_ref,account_kind,legacy_distributor_id,canonical_email,email_sha256,display_name,status,source_record_sha256) VALUES ('PSHREF-{$tag}','distributor','PSH-{$tag}','{$email}','".hash('sha256', $email)."','Ship {$tag}','active','".hash('sha256', 'psh'.$tag)."')");
@@ -99,6 +107,7 @@ $on = static function (int $weekday, int $weeks = 1): string {   /* 1 = Monday .
     $ts = strtotime('today +'.$weeks.' weeks'); while ((int)date('N', $ts) !== $weekday) $ts = strtotime('+1 day', $ts);
     return date('Y-m-d', $ts);
 };
+$remindOne = static fn(int $id, string $date = ''): bool => smartship_notify($db, $sub($id), $date !== '' ? $date : $next($id));   /* this test's own Smartship only */
 $lastMail = static fn(string $tag): string => (string)ps_one($db, "SELECT html FROM m_email_queue WHERE flow='account_smartship_notice' AND to_email='".strtolower($tag)."@planship.test' ORDER BY id DESC LIMIT 1");
 
 /* ---------- 1. the rhythm ---------- */
@@ -138,8 +147,9 @@ $mon = $on(1, 2); $said = smartship_change_date($db, $card, $owner('CARD'), $mon
 ps_ok('a partner who picks a Monday gets the Saturday before, and is told', $next($card) === $plus($mon, -2) && str_contains((string)$said['message'], 'charged on the Saturday before'), $said['message'].' '.$next($card));
 smartship_change_date($db, $card, $owner('CARD'), date('Y-m-d'));
 ps_ok('today stays today, whatever the weekday', $next($card) === date('Y-m-d'));
-smartship_change_date($db, $card, $owner('CARD'), $wed); $skipped = smartship_skip_next($db, $card, $owner('CARD'));
-ps_ok('a skip moves one delivery, 28 days, and tells a partner that points count for 28 days', $next($card) === $plus($wed, 28) && str_contains((string)$skipped['message'], 'Your points count for 28 days'), (string)$skipped['message']);
+$wed2 = $plus($wed, 7);   /* not $wed: that day was charged, and a renewal is never moved back onto a day it was paid */
+smartship_change_date($db, $card, $owner('CARD'), $wed2); $skipped = smartship_skip_next($db, $card, $owner('CARD'));
+ps_ok('a skip moves one delivery, 28 days, and tells a partner that points count for 28 days', $next($card) === $plus($wed2, 28) && str_contains((string)$skipped['message'], 'Your points count for 28 days'), (string)$skipped['message']);
 $said = smartship_change_interval($db, $card, $owner('CARD'), 56);
 ps_ok('a partner cannot stretch it to 56 days', empty($said['ok']) && (int)$sub($card)['interval_days'] === 28);
 $cust = $start('CUST', $wed); $said = smartship_change_interval($db, $cust, $owner('CUST'), 56); $skipped = smartship_skip_next($db, $cust, $owner('CUST'));
@@ -164,22 +174,22 @@ ps_ok('the reminder goes out 7 days ahead and keeps the total it named', $sent >
 $ngSet('sales_rate=1600');
 $charges = count($GLOBALS['psh_charged']); $run = smartship_run_one($db, $hold, $wed.' 08:00:00'); $week = $plus($wed, 7);
 ps_ok('the naira price went up since: nothing is charged, a new reminder names the old and the new price, and it waits 7 days', ($run['code'] ?? '') === 'held_for_notice' && count($GLOBALS['psh_charged']) === $charges && $next($hold) === $week && str_contains($lastMail('HOLD'), 'changes from') && $quoted($hold) > $total, json_encode($run).' '.$next($hold).' '.$quoted($hold));
-smartship_send_notices($db, $wed.' 10:00:00');
+$third = $remindOne($hold, $week);
 $run = smartship_run_one($db, $hold, $week.' 08:00:00');
-ps_ok('then it is charged the total of the second reminder, and there is no third', ($run['code'] ?? '') === 'renewed' && end($GLOBALS['psh_charged']) === (int)round($quoted($hold) * 100) && (int)ps_one($db, "SELECT COUNT(*) FROM m_smartship_notices WHERE subscription_id={$hold}") === 2, json_encode($run));
+ps_ok('then it is charged the total of the second reminder, and there is no third', ($run['code'] ?? '') === 'renewed' && end($GLOBALS['psh_charged']) === (int)round($quoted($hold) * 100) && !$third && (int)ps_one($db, "SELECT COUNT(*) FROM m_smartship_notices WHERE subscription_id={$hold}") === 2, json_encode($run));
 ps_ok('its due day is still the first one: the plan\'s 7 days for a late payment count from there', (string)ps_one($db, "SELECT due_date FROM m_smartship_runs WHERE subscription_id={$hold} ORDER BY id DESC LIMIT 1") === $wed && $next($hold) === $plus($week, 28));
 $ngSet('sales_rate=1500');
-$cheaper = $start('HOLD', $wed); smartship_send_notices($db, $remind); $ngSet('vat_rate=5');
+$cheaper = $start('HOLD', $wed); $remindOne($cheaper); $ngSet('vat_rate=5');
 $run = smartship_run_one($db, $cheaper, $wed.' 08:00:00');
 ps_ok('a lower total is charged at once', ($run['code'] ?? '') === 'renewed' && (int)end($GLOBALS['psh_charged']) === 5025000, json_encode($run).' '.end($GLOBALS['psh_charged']));
 $ngSet('vat_rate=7.5');
-$more = $start('HOLD', $wed); smartship_send_notices($db, $remind); smartship_change_items($db, $more, $owner('HOLD'), [['product_id' => 926001, 'qty' => 2]]);
+$more = $start('HOLD', $wed); $remindOne($more); smartship_change_items($db, $more, $owner('HOLD'), [['product_id' => 926001, 'qty' => 2]]);
 $run = smartship_run_one($db, $more, $wed.' 08:00:00');
 ps_ok('a bottle the partner adds after the reminder does not hold the renewal', ($run['code'] ?? '') === 'renewed', json_encode($run));
 
 /* ---------- 5. a Smartship from before the plan ---------- */
 $old = $start('OLD', $wed); ps_run($db, "UPDATE m_subscriptions SET interval_days=30 WHERE id={$old}");
-smartship_send_notices($db, $remind);
+$remindOne($old);
 ps_ok('a 30-day Smartship moves to 28 days with its next reminder, which says so; that renewal keeps its date', (int)$sub($old)['interval_days'] === 28 && $next($old) === $wed && str_contains($lastMail('OLD'), 'every 28 days instead of every 30'), $sub($old)['interval_days'].' '.$next($old));
 ps_ok('the reminder for one already on 28 days does not say that', $lastMail('HOLD') !== '' && !str_contains($lastMail('HOLD'), 'instead of every'));
 
@@ -214,7 +224,113 @@ $text = smartship_terms_text(45000, 'NGN', 28, 'paystack', $wed, plan_smartship_
 ps_ok('the terms name 28 days and the Saturday rule in Nigeria; a retail country\'s have no such line', str_contains($text, '28 days') && str_contains($text, 'charged on the Saturday before') && plan_smartship_day_text($us) === '' && !str_contains(smartship_terms_text(30, 'USD', 30, 'paypal', $wed), 'Saturday'), $text);
 $firstNg = smartship_first_renewal($ng);
 ps_ok('the first renewal of a Smartship that starts today is 26 to 28 days on, Tuesday to Saturday; 30 in a retail country', $firstNg <= $plus(date('Y-m-d'), 28) && $firstNg >= $plus(date('Y-m-d'), 26) && in_array($weekday($firstNg), ['Tue', 'Wed', 'Thu', 'Fri', 'Sat'], true) && smartship_first_renewal($us) === $plus(date('Y-m-d'), 30));
-paystack_http_set(null);
+/* ---------- 9. what the audit of 17 December found, each case once ---------- */
+ps_run($db, "UPDATE m_subscriptions SET status='cancelled' WHERE email LIKE '%@planship.test'");
+$today = date('Y-m-d');
+$dueOf = static fn(int $id): string => (string)ps_one($db, "SELECT due_date FROM m_smartship_runs WHERE subscription_id={$id} ORDER BY id DESC LIMIT 1");
+$setNext = static function (int $id, string $date) use ($db): void { ps_run($db, "UPDATE m_subscriptions SET next_run_at='{$date} 00:00:00',next_ship='{$date}',failure_count=0 WHERE id={$id}"); };
+$notices = static fn(int $id): int => (int)ps_one($db, "SELECT COUNT(*) FROM m_smartship_notices WHERE subscription_id={$id}");
+$cancel = static function (int $id) use ($db): void { ps_run($db, "UPDATE m_subscriptions SET status='cancelled' WHERE id={$id}"); };
+
+/* a renewal set back onto a day whose try failed */
+$back = $start('FAIL', $wed); $setNext($back, $today);
+$GLOBALS['psh_mode'] = 'fail'; $r1 = smartship_run_one($db, $back, $today.' 01:05:00');
+$GLOBALS['psh_mode'] = 'ok'; $moved = smartship_change_date($db, $back, $owner('FAIL'), $today);
+$charges = count($GLOBALS['psh_charged']); $r2 = smartship_run_one($db, $back, $today.' 09:00:00');
+ps_ok('a renewal moved back onto a day whose try failed is charged that day, not left due for ever', ($r1['code'] ?? '') === 'retry_scheduled' && !empty($moved['ok']) && ($r2['code'] ?? '') === 'renewed' && count($GLOBALS['psh_charged']) === $charges + 1, json_encode([$r1, $moved, $r2]));
+$again = smartship_change_date($db, $back, $owner('FAIL'), $today);
+ps_ok('moving it onto the day it was charged is refused', empty($again['ok']) && str_contains((string)$again['message'], 'already charged') && $next($back) !== $today, json_encode($again));
+$setNext($back, $today); $r3 = smartship_run_one($db, $back, $today.' 10:00:00');
+ps_ok('and a run on a day that was paid charges nothing', ($r3['code'] ?? '') === 'duplicate_run' && count($GLOBALS['psh_charged']) === $charges + 1, json_encode($r3));
+$cancel($back);
+
+/* a retry after the price went up */
+$rh = $start('HOLD', $wed); $remindOne($rh);
+$GLOBALS['psh_mode'] = 'fail'; $r1 = smartship_run_one($db, $rh, $wed.' 08:00:00'); $GLOBALS['psh_mode'] = 'ok';
+$ngSet('sales_rate=1600'); $charges = count($GLOBALS['psh_charged']);
+$r2 = smartship_run_one($db, $rh, $plus($wed, 1).' 08:00:00'); $ngSet('sales_rate=1500');
+ps_ok('a retry that would cost more than the reminder said waits for a new one too, and starts its tries again', ($r1['code'] ?? '') === 'retry_scheduled' && ($r2['code'] ?? '') === 'held_for_notice' && count($GLOBALS['psh_charged']) === $charges
+    && (int)$sub($rh)['failure_count'] === 0 && $next($rh) === plan_smartship_day_after($plus($wed, 1), 7) && $notices($rh) === 2, json_encode([$r1, $r2]).' '.$next($rh));
+$cancel($rh);
+
+/* a renewal no reminder reached */
+$nr = $start('HOLD', $wed); $r1 = smartship_run_one($db, $nr, $wed.' 08:00:00'); $cleared = $sub($nr)['quoted_total'] === null;
+$ngSet('sales_rate=1600'); $charges = count($GLOBALS['psh_charged']);
+$r2 = smartship_run_one($db, $nr, $plus($wed, 28).' 08:00:00'); $ngSet('sales_rate=1500');
+ps_ok('a renewal no reminder reached is held when it costs more than the last delivery, and the missing reminder goes out', ($r1['code'] ?? '') === 'renewed' && $cleared && ($r2['code'] ?? '') === 'held_for_notice' && count($GLOBALS['psh_charged']) === $charges && $notices($nr) === 1, json_encode([$r1, $r2]));
+$cancel($nr);
+
+/* the date moved after the reminder, inside its 7 days */
+$mv = $start('HOLD', $wed); $remindOne($mv); $moved = smartship_change_date($db, $mv, $owner('HOLD'), $plus($wed, 1));
+$ngSet('sales_rate=1600'); $charges = count($GLOBALS['psh_charged']);
+$r = smartship_run_one($db, $mv, $plus($wed, 1).' 08:00:00'); $ngSet('sales_rate=1500');
+ps_ok('a date moved after the reminder keeps what the reminder said: a higher total waits for a new reminder', !empty($moved['ok']) && ($r['code'] ?? '') === 'held_for_notice' && count($GLOBALS['psh_charged']) === $charges, json_encode([$moved, $r]));
+
+/* held three weeks running */
+$h3 = $start('HOLD', $wed); $remindOne($h3); $at = $wed; $codes = [];
+foreach ([1600, 1700, 1800] as $rate) { $ngSet('sales_rate='.$rate); $r = smartship_run_one($db, $h3, $at.' 08:00:00'); $codes[] = (string)($r['code'] ?? ''); $at = $next($h3); }
+$r = smartship_run_one($db, $h3, $at.' 08:00:00'); $codes[] = (string)($r['code'] ?? ''); $ngSet('sales_rate=1500');
+ps_ok('held three weeks running, the renewal finally charged still records the day it was first due', $codes === ['held_for_notice', 'held_for_notice', 'held_for_notice', 'renewed'] && $dueOf($h3) === $wed, implode(',', $codes).' '.$dueOf($h3));
+$cancel($h3);
+
+/* the job was down over the weekend */
+$dn = $start('FAIL', $sat); $tue = $plus($sat, 3); $GLOBALS['psh_mode'] = 'fail';
+$r = smartship_run_one($db, $dn, $tue.' 00:00:00'); $GLOBALS['psh_mode'] = 'ok';
+$retryMail = (string)ps_one($db, "SELECT html FROM m_email_queue WHERE flow='account_smartship_retry' AND to_email='fail@planship.test' ORDER BY id DESC LIMIT 1");
+ps_ok('after the job was down, the next try is the next day and its email names it, not a day already gone', ($r['code'] ?? '') === 'retry_scheduled' && $next($dn) === $plus($tue, 1) && str_contains($retryMail, email_date($plus($tue, 1))), $next($dn).' '.json_encode($r));
+$cancel($dn);
+
+/* the program switch turned off between two tries */
+$sw = $start('FAIL', $sat); $GLOBALS['psh_mode'] = 'fail'; smartship_run_one($db, $sw, $sat.' 08:00:00'); $GLOBALS['psh_mode'] = 'ok';
+$ngSet('brand_partner_program=0'); $r = smartship_run_one($db, $sw, $plus($sat, 1).' 08:00:00'); $ngSet('brand_partner_program=1');
+ps_ok('the program switched off during a retry moves neither the day it was due nor the next renewal', ($r['code'] ?? '') === 'renewed' && $dueOf($sw) === $sat && $next($sw) === $plus($sat, 28), json_encode($r).' '.$dueOf($sw).' '.$next($sw));
+$cancel($sw);
+
+/* a reminder that could not be sent */
+$bad = $start('OLD', $wed); ps_run($db, "UPDATE m_subscriptions SET interval_days=30,email='not-an-address',quoted_total=NULL WHERE id={$bad}");
+$sentOk = smartship_notify($db, $sub($bad), $wed);
+ps_ok('a reminder that could not be sent records no price and moves no rhythm', $sentOk === false && $sub($bad)['quoted_total'] === null && (int)$sub($bad)['interval_days'] === 30);
+ps_run($db, "UPDATE m_subscriptions SET email='old@planship.test',status='cancelled' WHERE id={$bad}");
+
+/* the counter: a customer Smartship on the partner's email, the switch, and what each state says */
+ps_run($db, "INSERT INTO m_payment_authorizations (provider,email,user_id,authorization_code,signature,last4,exp_month,exp_year,currency,reusable,status,last_used_at) VALUES ('paystack','twin@planship.test','PSH-TWINCUST','AUTH_planship_twin','SIG_planship_twin','4082','12','2030','NGN',1,'active',NOW())");
+$made = smartship_create($db, ['owner_kind' => 'customer', 'user_id' => 'PSH-TWINCUST', 'email' => 'twin@planship.test', 'name' => 'Ship TWIN'], [['product_id' => 926001, 'qty' => 1]], 'paystack', $wed,
+    ['name' => 'Ship TWIN', 'phone' => '08030000000', 'address' => '1 Marina', 'country_code' => 'NG']);
+$twin = (int)($made['id'] ?? 0);
+ps_ok('a customer Smartship on the partner\'s email is not the partner\'s: the counter shows none', $twin > 0 && $state('TWIN') === 'none' && str_contains($cardOf('TWIN'), 'Set up Smartship'), json_encode($made).' '.$state('TWIN'));
+putenv('SUBSCRIPTIONS_ENABLED=0');
+$offNone = $cardOf('TWIN'); $offNav = backoffice_nav('home', $person('TWIN')); $offHas = $cardOf('HOLD'); $offHasNav = backoffice_nav('home', $person('HOLD'));
+putenv('SUBSCRIPTIONS_ENABLED=1');
+ps_ok('Smartship switched off: no set-up card or menu link for a partner without one; one who has one keeps the link and is told renewals are on hold',
+    $offNone === '' && !str_contains($offNav, '/m/subscription.php') && str_contains($offHasNav, '/m/subscription.php') && str_contains($offHas, 'renewals are on hold') && !str_contains($offHas, 'charged today'), substr(strip_tags($offHas), 0, 200));
+$cancel($mv);
+$copy = $start('COPY', $wed);
+ps_run($db, "UPDATE m_subscriptions SET failure_count=1 WHERE id={$copy}");
+ps_run($db, "INSERT INTO m_smartship_runs (subscription_id,run_date,due_date,run_key,attempt_no,outcome,error) VALUES ({$copy},'{$wed}','{$wed}','psh-copy-stock',1,'failed','inventory_unavailable')");
+ps_ok('a renewal held for a bottle out of stock says so, not that a card failed', str_contains($cardOf('COPY'), 'out of stock') && !str_contains($cardOf('COPY'), 'Check that your card'), strip_tags($cardOf('COPY')));
+ps_run($db, "UPDATE m_smartship_runs SET outcome='pending',error='' WHERE run_key='psh-copy-stock'"); ps_run($db, "UPDATE m_subscriptions SET failure_count=0 WHERE id={$copy}");
+ps_ok('a payment still being confirmed promises no new date', $state('COPY') === 'confirming' && str_contains($cardOf('COPY'), 'Confirming your payment') && !str_contains($cardOf('COPY'), 'We try again'), strip_tags($cardOf('COPY')));
+$cancel($copy);
+$copyBank = $start('COPY', $wed, 'bank_transfer'); ps_run($db, "UPDATE m_subscriptions SET failure_count=1 WHERE id={$copyBank}");
+ps_ok('a bank-transfer renewal that could not be set up says so, not that a card failed', str_contains($cardOf('COPY'), 'could not set up') && !str_contains($cardOf('COPY'), 'card has'), strip_tags($cardOf('COPY')));
+$setNext($copyBank, $today);
+ps_ok('and on its day it is set up for a transfer, not charged', str_contains($cardOf('COPY'), 'pay by bank transfer') && !str_contains($cardOf('COPY'), 'is charged today'), strip_tags($cardOf('COPY')));
+$cancel($copyBank);
+
+/* the emails and the quiz in Nigeria */
+require_once __DIR__.'/../m/inc/mailer.php'; require_once __DIR__.'/../m/inc/email_samples.php';
+$started = email_sample('account_smartship_started', 'NG'); $retrySample = email_sample('account_smartship_retry', 'NG');
+$tomorrow = email_date(email_now()->modify('+1 day')->format('Y-m-d')); $dayAfter = email_date(email_now()->modify('+2 days')->format('Y-m-d'));
+ps_ok('the Nigerian email previews say 28 days, the Saturday rule and a next-day retry', str_contains($started['html'], 'every 28 days') && !str_contains($started['html'], 'every 30 days') && str_contains($started['html'], 'Saturday before')
+    && str_contains($retrySample['html'], $tomorrow) && !str_contains($retrySample['html'], $dayAfter), $started['error'].$retrySample['error']);
+$termsSub = $sub($start('CUST', $wed));
+ps_ok('the started and yearly emails repeat the Saturday rule the buyer agreed to', str_contains(smartship_subscription_terms($db, $termsSub), 'charged on the Saturday before') && str_contains(smartship_terms_text(1, 'USD', 30, 'paypal', $wed, plan_smartship_day_text($us)), 'every 30 days'));
+if (function_exists('quiz_objection_answer') || is_file(__DIR__.'/../m/inc/quiz_engine.php')) {
+    require_once __DIR__.'/../m/inc/quiz_engine.php';
+    $rec = ['entry' => ['name' => 'Ship One'], 'primary' => null, 'facts' => [], 'doses' => [], 'money_back' => '', 'saving' => ''];
+    [, $forget] = quiz_objection_answer('forget', $rec, 'NGN', $ng);
+    ps_ok('the quiz email built by the scheduler tells a Nigerian reader 28 days', str_contains($forget, 'every 28 days'), $forget);
+}
 
 /* ---------- 8. the migration, the job and a counter that cannot load ---------- */
 if (!function_exists('migration_table_exists')) {
@@ -231,12 +347,13 @@ $shape = static fn(): string => json_encode([$db->query('SHOW COLUMNS FROM m_sma
 $before = $shape(); $again = ''; try { $migration['up']($db); } catch (Throwable $error) { $again = $error->getMessage(); }
 ps_ok('migration 099 is safe to run again', $again === '' && $shape() === $before && str_contains($before, 'due_date') && str_contains($before, 'quoted_total'), $again);
 ps_run($db, "UPDATE m_subscriptions SET status='cancelled' WHERE email LIKE '%@planship.test'");
-$held = $start('HOLD', $wed); smartship_send_notices($db, $remind); $ngSet('sales_rate=1600');
+$held = $start('HOLD', $wed); $remindOne($held); $ngSet('sales_rate=1600');
 $ran = smartship_run_due($db, $wed.' 08:00:00'); $ngSet('sales_rate=1500');   /* other tests may leave due Smartships of their own */
 ps_ok('the job counts a renewal that waits for a new reminder as held, not as failed', $ran['held'] === 1 && $next($held) === $week && (string)ps_one($db, "SELECT outcome FROM m_smartship_runs WHERE subscription_id={$held} ORDER BY id DESC LIMIT 1") === 'held', json_encode($ran).' '.$next($held).' '.json_encode(ps_one($db, "SELECT outcome FROM m_smartship_runs WHERE subscription_id={$held} ORDER BY id DESC LIMIT 1")));
 ps_run($db, 'ALTER TABLE m_subscriptions RENAME TO m_subscriptions_psh');
 $broken = $cardOf('HOLD'); ps_run($db, 'ALTER TABLE m_subscriptions_psh RENAME TO m_subscriptions');
 ps_ok('a counter that cannot load says so and the home page stands', str_contains($broken, 'cannot be shown right now'), substr($broken, 0, 200));
 
+paystack_http_set(null);
 echo $failures === 0 ? "\nPLAN SMARTSHIP PASS ({$passes})\n" : "\nPLAN SMARTSHIP FAIL ({$failures})\n";
 exit($failures === 0 ? 0 : 1);

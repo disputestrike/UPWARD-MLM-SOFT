@@ -268,8 +268,9 @@ function email_sample_account_smartship_retry(array $f): ?array
     @include_once __DIR__.'/smartship.php';
     if (!function_exists('smartship_retry_message')) return null;
     $order = email_sample_smartship_order($f);
-    return email_sample_smartship_message('account_smartship_retry', $f, smartship_retry_message(email_sample_smartship($f), $f['now']->modify('+2 days')->format('Y-m-d H:i:s'),
-        'card_declined', (float)$order['total'], $f['now']->format('Y-m-d')));
+    $sub = email_sample_smartship($f);
+    $next = smartship_failure_next_date($f['now']->format('Y-m-d H:i:s'), 1, smartship_country_for($sub)) ?? $f['now']->modify('+2 days')->format('Y-m-d H:i:s');
+    return email_sample_smartship_message('account_smartship_retry', $f, smartship_retry_message($sub, $next, 'card_declined', (float)$order['total'], $f['now']->format('Y-m-d')));
 }
 
 function email_sample_account_smartship_started(array $f): ?array
@@ -278,7 +279,7 @@ function email_sample_account_smartship_started(array $f): ?array
     if (!function_exists('smartship_started_message')) return null;
     $sub = email_sample_smartship($f);
     $order = email_sample_smartship_order($f);
-    $terms = smartship_terms_text((float)$order['total'], $f['currency'], 30, (string)$sub['payment_method'], (string)$sub['next_ship']);
+    $terms = smartship_terms_text((float)$order['total'], $f['currency'], smartship_interval_of($sub), (string)$sub['payment_method'], (string)$sub['next_ship'], plan_smartship_day_text(smartship_country_for($sub)));
     return email_sample_smartship_message('account_smartship_started', $f, smartship_started_message($sub, $order, $terms, $f['cc'] === 'NG' ? 'Card ending 4081' : 'PayPal'));
 }
 

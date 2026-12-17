@@ -5,7 +5,8 @@ $PDESC='Upward packs: several bottles of the line in one order, at one price.';
 require_once __DIR__.'/inc/header.php';
 /* where the Brand Partner program runs a pack is how a person joins, so a shopper who is not a partner is told so and the
    packs show to a signed-in partner (inc/plan_shop.php) */
-$planPacks=plan_shop(); $packsForPartners=$planPacks && !pricing_member_prices();
+$planPacks=plan_shop(); $packsForPartners=$planPacks && !pricing_member_prices(); $partnerElsewhere=pack_partner_elsewhere();
+$packNote=$planPacks?pack_bag_note([]):'';   /* why the pack they asked for is not here */
 $all=products(" where product_name<>'' and product_name<>'aa' and status<>'0' and price>0 order by price desc ");
 $keywords=['bundle','reset','master','recharge','pack','hydrate','starter','club'];
 $items=array_values(array_filter($all,function($product)use($keywords){
@@ -32,6 +33,7 @@ $joinUrl=challenge_enrollment_enabled()
   </section>
 
   <section class="v2-catalog"><div class="wrap">
+    <?php if($packNote!==''): ?><div class="ship-bar" style="background:var(--paper);margin-bottom:18px" role="status"><?= esc($packNote) ?></div><?php endif; ?>
     <div class="v2-section-head">
       <div><p class="v2-kicker"><span></span> Upward packs</p><h2><?= $items?'The packs.':($packsForPartners?'Packs are for Brand Partners.':'Packs are coming.') ?></h2></div>
       <?php /* a pack costs its bottles less the Mix & save level they reach together (pack_derived_unit()): said once here, at
@@ -46,6 +48,8 @@ $joinUrl=challenge_enrollment_enabled()
 
     <?php if($items): ?>
       <div class="mk-grid"><?php foreach($items as $product)pcard($product); ?></div>
+    <?php elseif($partnerElsewhere): ?>
+      <div class="v2-catalog-empty"><div><h2>Your country does not run the program yet.</h2><p>Packs are sold to Brand Partners whose own country runs the Brand Partner program. You can buy every bottle on its own.</p></div><a class="btn v2-btn-primary" href="/m/shop.php">Shop the line</a></div>
     <?php elseif($packsForPartners): ?>
       <div class="v2-catalog-empty"><div><h2>Join with a pack.</h2><p>See the packs, what they cost and how to join. Already a partner? Sign in and the packs show here.</p></div><div class="mk-acts"><a class="btn v2-btn-primary" href="/m/brand-partners.php#join">How to join</a><a class="btn btn-out" href="/m/business-login.php">Sign in</a></div></div>
     <?php else: ?>

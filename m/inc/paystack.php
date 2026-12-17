@@ -404,6 +404,7 @@ function payment_finalize_paystack_run(string $reference, array $data, string $e
                shopper has not paid again since; otherwise it is parked for a person, never dropped (#63). */
             if ($intent['status'] !== 'failed' || !$valid) return $quarantine($valid ? 'paid_after_intent_closed' : $code);
             if (payment_attempt_successor_paid($db, $intent)) return $quarantine('paid_twice_after_retry');
+            if (pack_payment_not_first($intent)) return $quarantine('paid_after_another_pack');
             if (earnings_payment_for($db, (string)$intent['order_ref'], true)) return $quarantine('paid_after_intent_closed');   /* its earnings part was given back */
             if (!inventory_rehold_intent($db, $intentId)) return $quarantine('paid_after_intent_closed');
             $reopen = mysqli_prepare($db, "UPDATE m_payment_intents SET status='awaiting_capture',failure_code='' WHERE id=? AND status='failed'");
@@ -413,6 +414,7 @@ function payment_finalize_paystack_run(string $reference, array $data, string $e
             $stateReason = 'verified_paystack_late';
         }
         if (!$valid) return $quarantine($code);
+        if (pack_payment_not_first($intent)) return $quarantine('paid_after_another_pack');   /* Starter and Personal are a first pack, once (plan_shop.php) */
         /* "Pay now" on a reserved order: the order must still be open, or the money waits for a person */
         $snapshot = json_decode((string)$intent['cart_snapshot'], true);
         $paysRef = is_array($snapshot) ? (string)($snapshot['pays_order_ref'] ?? '') : '';

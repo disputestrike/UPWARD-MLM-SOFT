@@ -333,6 +333,7 @@ function owner_alert_payment_review(string $orderRef, string $provider, string $
 {
     $why = [
         'paid_after_intent_closed' => 'the payment arrived after its checkout had closed and the products were no longer in stock',
+        'paid_after_another_pack' => 'it is for a first pack, which a person buys once, and this person already has a pack paid or waiting; it needs refunding',
         'paid_twice_after_retry' => 'the shopper paid, tried again and paid a second time; one of the two payments needs refunding',
         'captured_after_expiry' => 'the payment arrived after its checkout had expired',
         'amount_mismatch' => 'the amount paid is not the order total',

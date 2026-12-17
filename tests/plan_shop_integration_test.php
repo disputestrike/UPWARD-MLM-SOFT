@@ -194,11 +194,11 @@ ps_check('at payment, a pack of another country is refused', pack_order_refusal(
 ps_check('a retail country\'s checkout is not changed by this check', pack_order_refusal($orderLine('starter'), $us, 'paid@planshop.test', 'PST-PAID') === '');
 
 /* a card payment open on another phone holds a pack too; this visit's own attempt does not stand in its own way */
-$openIntent = static function (string $ref, string $tag, int $packId, string $expires = '+30 minutes', string $status = 'awaiting_capture') use ($db): void {
-    $cart = json_encode(['items' => [['product_id' => 908001, 'qty' => 1, 'is_pack' => 0], ['product_id' => $packId, 'qty' => 1, 'is_pack' => $packId > 908010 ? 1 : 0]]]);
+$openIntent = static function (string $ref, string $tag, int $packId, string $expires = '+30 minutes', string $status = 'awaiting_capture', array $more = []) use ($db): void {
+    $cart = json_encode(['items' => [['product_id' => 908001, 'qty' => 1, 'is_pack' => 0], ['product_id' => $packId, 'qty' => 1, 'is_pack' => $packId > 908010 ? 1 : 0]], 'country_code' => 'NG']);
     $customer = json_encode(['user_id' => 'PST-'.$tag, 'email' => strtolower($tag).'@planshop.test']);
     $cols = []; $r = $db->query('SHOW COLUMNS FROM m_payment_intents'); while ($c = $r->fetch_assoc()) $cols[$c['Field']] = $c;
-    $set = ['intent_ref' => $ref, 'order_ref' => 'PSTI-'.substr($ref, -6), 'provider' => 'paystack', 'status' => $status, 'cart_snapshot' => $cart, 'customer_snapshot' => $customer, 'expires_at' => date('Y-m-d H:i:s', (int)strtotime($db->query('SELECT NOW()')->fetch_row()[0].' '.$expires))];
+    $set = ['intent_ref' => $ref, 'order_ref' => 'PSTI-'.substr($ref, -6), 'provider' => 'paystack', 'status' => $status, 'cart_snapshot' => $cart, 'customer_snapshot' => $customer, 'expires_at' => date('Y-m-d H:i:s', (int)strtotime($db->query('SELECT NOW()')->fetch_row()[0].' '.$expires))] + $more;
     foreach ($cols as $name => $c) {   /* whatever else the table must hold */
         if (isset($set[$name]) || $c['Null'] === 'YES' || $c['Default'] !== null || $c['Extra'] !== '') continue;
         $set[$name] = preg_match('/int|decimal|double|float/i', $c['Type']) ? '0' : (preg_match('/date|time/i', $c['Type']) ? '2026-12-17 00:00:00' : (stripos($c['Type'], 'json') !== false ? '{}' : (preg_match('/char\((\d+)\)/i', $c['Type'], $m) && (int)$m[1] === 64 ? hash('sha256', $ref) : 'PST')));
@@ -211,10 +211,52 @@ ps_check('a card payment for bottles alone does not block a first pack', pack_or
 $openIntent('PI-908000000000000000000002', 'NEW', $packs['starter']);
 ps_check('a first pack being paid on another phone blocks a second one, not Standard, and not another person', pack_order_refusal($orderLine('personal'), $ng, 'new@planshop.test', 'PST-NEW') !== '' && pack_order_refusal($orderLine('standard'), $ng, 'new@planshop.test', 'PST-NEW') === '' && pack_order_refusal($orderLine('personal'), $ng, 'oldfree@planshop.test', 'PST-OLDFREE') === '');
 $_SESSION['m_open_intent'] = 'PI-908000000000000000000002';
-ps_check('trying again in the same visit is not blocked by its own attempt', pack_order_refusal($orderLine('personal'), $ng, 'new@planshop.test', 'PST-NEW') === '');
+ps_check('the attempt of this same browser counts too while it is open, so a second way of paying cannot start beside it', pack_order_refusal($orderLine('personal'), $ng, 'new@planshop.test', 'PST-NEW') !== '');
+ps_check('the check made before the form is claimed leaves the waiting part out, so a form sent twice is not refused by its first copy', pack_order_refusal($orderLine('personal'), $ng, 'new@planshop.test', 'PST-NEW', false) === '' && pack_order_refusal($orderLine('personal'), $ng, 'paid@planshop.test', 'PST-PAID', false) !== '');
 ps_sql($db, "UPDATE m_payment_intents SET expires_at=NOW() - INTERVAL 1 MINUTE WHERE intent_ref='PI-908000000000000000000002'"); unset($_SESSION['m_open_intent']);
 ps_check('nor by one that has expired', pack_order_refusal($orderLine('personal'), $ng, 'new@planshop.test', 'PST-NEW') === '');
 ps_sql($db, "DELETE FROM m_payment_intents WHERE intent_ref LIKE 'PI-9080%'");
+$checkoutSource = (string)file_get_contents(__DIR__.'/../m/checkout.php');
+ps_check('checkout closes the card attempt this browser left open, then asks whether a pack is waiting, after the form is claimed and before any way of paying starts', (static function () use ($checkoutSource): bool {
+    $at = array_map(static fn(string $needle) => strpos($checkoutSource, $needle), ['checkout_submission_claim($db, $submissionKey)', '$__earlier = payment_attempt_replace_previous()', '$err = pack_order_refusal($t[\'items\'], $orderCountry, $email, $buyerId);', 'earnings_pay_order_in_full(', 'paystack_checkout_start(', 'bank_transfer_reserve(']);
+    $sorted = $at; sort($sorted);
+    return !in_array(false, $at, true) && $at === $sorted;
+})());
+/* money for a first pack that arrives when the person already has a pack: kept for a person to refund, no order */
+require_once __DIR__.'/../m/inc/paystack.php'; paystack_order_pipeline();
+$arrives = static function (string $ref, string $tag) use ($db): array {
+    static $tx = 908000100; $tx++;
+    $data = ['id' => $tx, 'domain' => '', 'status' => 'success', 'reference' => $ref, 'amount' => 4500000, 'currency' => 'NGN', 'paid_at' => gmdate('Y-m-d\TH:i:s.000\Z'), 'channel' => 'card', 'gateway_response' => 'Successful', 'customer' => ['email' => strtolower($tag).'@planshop.test'], 'authorization' => ['reusable' => false]];
+    $result = payment_finalize_paystack($ref, $data, 'charge.success:'.$tx, 'PAYSTACK.CHARGE.SUCCESS', hash('sha256', (string)json_encode($data)));
+    return [$result['code'] ?? 'ok', (string)($db->query("SELECT CONCAT(status,' ',failure_code) FROM m_payment_intents WHERE intent_ref='{$ref}'")->fetch_row()[0] ?? '')];
+};
+$money = ['expected_amount' => '45000.00', 'currency' => 'NGN'];
+$ordersWere = (int)$db->query('SELECT COUNT(*) FROM m_orders')->fetch_row()[0];
+$openIntent('PI-908000000000000000000003', 'PAID', $packs['starter'], '+30 minutes', 'awaiting_capture', $money + ['provider_order_id' => 'PI-908000000000000000000003']);
+$openIntent('PI-908000000000000000000004', 'WAIT', $packs['personal'], '-5 minutes', 'failed', $money + ['failure_code' => 'replaced_by_new_attempt', 'provider_order_id' => 'PI-908000000000000000000004']);
+$one = $arrives('PI-908000000000000000000003', 'PAID'); $two = $arrives('PI-908000000000000000000004', 'WAIT');
+ps_check('a card payment for a first pack from someone who has bought a pack meanwhile waits for a person, with no order', $one === ['paid_after_another_pack', 'manual_review paid_after_another_pack'], implode(' / ', $one));
+ps_check('so does a late one whose checkout was closed while another pack waits for its transfer', $two === ['paid_after_another_pack', 'manual_review paid_after_another_pack'] && (int)$db->query('SELECT COUNT(*) FROM m_orders')->fetch_row()[0] === $ordersWere, implode(' / ', $two));
+$judge = static fn(string $tag, int $packId, array $cart = [], string $status = 'awaiting_capture'): bool => pack_payment_not_first(['status' => $status, 'cart_snapshot' => json_encode($cart + ['country_code' => 'NG', 'items' => [['product_id' => $packId, 'is_pack' => 1]]]), 'customer_snapshot' => json_encode(['email' => strtolower($tag).'@planshop.test', 'user_id' => 'PST-'.$tag])]);
+ps_check('a real first pack, a Standard, a pay-now on the waiting order itself and a retail country are not held back', !$judge('NEW', $packs['starter']) && !$judge('PAID', $packs['standard']) && !$judge('WAIT', $packs['starter'], ['pays_order_ref' => 'PST-WAIT-1'], 'failed') && !$judge('PAID', $packs['us'], ['country_code' => 'US']));
+$transfer = static fn(string $tag): bool => pack_payment_not_first(['status' => 'awaiting_transfer', 'provider' => 'bank_transfer', 'cart_snapshot' => json_encode(['country_code' => 'NG', 'items' => [['product_id' => $packs['starter'], 'is_pack' => 1]]]), 'customer_snapshot' => json_encode(['email' => strtolower($tag).'@planshop.test', 'user_id' => 'PST-'.$tag])]);
+ps_check('the office is stopped from applying a transfer for a first pack when the person has paid for a pack since, and not otherwise', $transfer('PAID') && !$transfer('WAIT') && str_contains((string)file_get_contents(__DIR__.'/../m/inc/bank_transfer.php'), 'if (pack_payment_not_first($intent)) throw'));
+ps_sql($db, "DELETE FROM m_payment_intents WHERE intent_ref LIKE 'PI-9080%'"); ps_sql($db, "DELETE FROM m_payment_events WHERE provider_order_id LIKE 'PI-9080%'");
+/* the lists a partner is shown: a first pack is not offered to one who has had a pack */
+$listed = static fn(): array => array_keys(array_intersect($packs, array_map(static fn($row) => (int)$row['product_id'], products(" where price>0 and status<>'0' "))));
+ps_visit('NG', 'PAID'); $paidSees = $listed(); $paidNote = pack_hidden_note($packs['starter']); $paidStill = product($packs['starter']) !== null;
+ps_visit('NG', 'NEW'); $newSees = $listed();
+ps_check('no list or suggestion offers Starter or Personal to a partner who has had a pack; a new partner sees all four', $paidSees === ['standard', 'premium'] && $newSees === ['starter', 'personal', 'standard', 'premium'], implode(',', $paidSees).' / '.implode(',', $newSees));
+ps_check('opening one by its link says why', $paidStill && str_contains($paidNote, 'first pack only'));
+ps_check('one bottle is "1 bottle"', bottles_text(1) === '1 bottle' && bottles_text(4) === '4 bottles');
+/* a partner whose own country does not run the program, shopping in Nigeria */
+$profileWas = $db->query("SELECT COUNT(*) FROM m_member_profiles WHERE member_id='PST-OLDFREE'")->fetch_row()[0];
+ps_sql($db, "INSERT INTO m_member_profiles (member_id,country_code) VALUES ('PST-OLDFREE','US') ON DUPLICATE KEY UPDATE country_code='US'");
+ps_visit('NG', 'OLDFREE'); $elsewhere = [pack_partner_elsewhere(), pack_hidden_note($packs['standard'])];
+ps_visit('NG', 'NEW'); $here = pack_partner_elsewhere(); ps_visit('NG'); $guest = pack_partner_elsewhere();
+ps_check('a partner whose own country has no program is told that, not to sign in', $elsewhere[0] === true && str_contains($elsewhere[1], 'Yours does not run it yet') && !$here && !$guest, (string)json_encode($elsewhere));
+if (!$profileWas) ps_sql($db, "DELETE FROM m_member_profiles WHERE member_id='PST-OLDFREE'");
+ps_visit('NG', 'NEW');
 ps_check('a reserved first pack can no longer be paid once the person has bought another pack; before that, and for Standard, it can', pack_reserved_refusal($orderLine('starter'), $ng, 'paid@planshop.test', 'PST-PAID') !== '' && pack_reserved_refusal($orderLine('starter'), $ng, 'wait@planshop.test', 'PST-WAIT') === '' && pack_reserved_refusal($orderLine('standard'), $ng, 'paid@planshop.test', 'PST-PAID') === '' && pack_reserved_refusal($orderLine('starter'), $us, 'paid@planshop.test', 'PST-PAID') === '');
 /* bought as a guest on the same email, before there was a member ID; and another partner's order on a shared address */
 ps_sql($db, "INSERT INTO m_orders (ref,email,user_id,status,payment_status,total) VALUES ('PST-GUEST-1','oldfree@planshop.test','','paid','captured',30)");
@@ -338,6 +380,10 @@ ps_check('the packs page shows a partner the four packs and says which are a fir
     return preg_match('/([^.]*) are first packs: you join with one of them, once\. ([^.]*) can be bought again/', $text, $m) === 1 && str_contains($m[1], 'PST Starter Pack') && str_contains($m[1], 'PST Personal Pack') && !str_contains($m[1], 'PST Standard')
         && str_contains($m[2], 'PST Standard Pack') && str_contains($m[2], 'PST Premium Pack');
 })() && !str_contains($page, 'PST US Starter'));
+$page = $render('bundles.php', [], 'NG', 'PAID');
+ps_check('the packs page shows a partner who has had a pack only Standard and Premium', $clear($page) && str_contains($page, 'PST Standard Pack') && str_contains($page, 'PST Premium Pack') && !str_contains($page, 'PST Starter Pack') && !str_contains($page, 'PST Personal Pack') && !str_contains($page, '1 bottles'));
+$page = $render('product.php', ['id' => $packs['starter']], 'NG', 'PAID');
+ps_check('the page of a first pack sends that partner to the packs page', trim($page) === '', substr(trim($page), 0, 160));
 $page = $render('bundles.php', [], 'US');
 ps_check('the US packs page is the retail one', $clear($page) && str_contains($page, 'PST US Starter Pack') && !str_contains($page, 'PST Personal Pack') && !str_contains($page, 'are first packs'));
 $page = $render('product.php', ['id' => $packs['starter']], 'NG', 'NEW');

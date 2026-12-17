@@ -134,6 +134,10 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
       if($input['is_pack']&&function_exists('pack_items_save'))pack_items_save($db,$newId,$input['pack_items']);
       if($input['product_type']===3)setting_save($db,'bundle.'.$newId,product_bundle_input(),$operator,'Bundle offer saved: '.$input['name']);
       product_pack_rule_save($db,$newId,$input,$operator);
+      /* on record as a draft from the start, so the job that puts the launch packs on sale (packs_publish_once()) never takes it: only Publish does */
+      $draft=$db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256) SELECT product_id,'draft',price,points,bv,0,SHA2(CONCAT('draft|',product_id),256) FROM eshop_products WHERE product_id=?");
+      if(!$draft)throw new RuntimeException('Product could not be added.');
+      $draft->bind_param('i',$newId);if(!$draft->execute())throw new RuntimeException('Product could not be added.');
       if($input['stock']>0)product_stock_set($db,$newId,$input['stock'],$input['stock_reason']!==''?$input['stock_reason']:'Opening stock',$operator,'product:'.$newId);
       product_price_audit($db,$newId,null,$values,$operator,'Product added as a draft: '.$input['name']);
       if(!$db->commit())throw new RuntimeException('Product could not be added.');
@@ -183,6 +187,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     $row=product_admin_find($db,$productId);if(!$row)throw new RuntimeException('Product not found.');
     if(!product_is_enrollment_pack($row))throw new RuntimeException('Only an activation or upgrade pack has this rule.');
     $rule=product_pack_rule_input();$was=pack_rule($row);
+    if((string)(catalog_publication($productId)['publication_status']??'')==='published'&&($problem=plan_points_problem($row,$rule['where']))!=='')throw new RuntimeException($problem);   /* it would be on sale there at once */
     if($rule!==$was)setting_save($db,'pack.'.$productId,$rule,$operator,'Pack rule: '.pack_rule_places()[$rule['where']].($rule['first_only']?', first pack only':', can be bought again'));   /* throws when it cannot be saved */
     $message=$rule===$was?'Nothing changed.':'Saved. It applies now.';$id=$productId;
    }elseif($action==='country_prices'){

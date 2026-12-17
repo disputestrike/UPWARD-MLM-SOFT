@@ -33,9 +33,9 @@ if ($p) {
     'product:retailer_item_id' => catalog_feed_id($p), 'product:brand' => 'Upward', 'product:availability' => catalog_feed_in_stock($p) ? 'in stock' : 'out of stock',
     'product:condition' => 'new'];
 }
-/* a pack opened by someone who is not signed in as a Brand Partner, where packs are for partners: the packs page says so and
-   how to join or sign in (inc/plan_shop.php) */
-if (!$p && pack_hidden_note((int)($_GET['id'] ?? 0)) !== '') { header('Location: /m/bundles.php'); exit; }
+/* a pack this visitor cannot buy where the program runs (packs are for partners; a first pack is bought once): the packs
+   page says why, and how to join or sign in (inc/plan_shop.php) */
+if (($__hidden = pack_hidden_note((int)($_GET['id'] ?? 0))) !== '') { $_SESSION['pack_refused'] = $__hidden; header('Location: /m/bundles.php'); exit; }
 if (!$p) http_response_code(404);
 /* A product page states its offers once, next to the price: the welcome offer under the price and Mix & save under the
    supply ladder. The header leaves its welcome pill and the trust strip's Mix & save statement off here (home and shop
@@ -90,7 +90,7 @@ if ($isPack) {   /* a pack or bundle suggests the bottles that are not already i
   $related = array_slice($related, 0, 4);
 }
 $productNameLower = strtolower((string)$p['product_name']);
-$productFormat = $isPack ? (($packC['bottles'] ?? 0) > 0 ? $packC['bottles'].' bottles' : 'Pack') : ((strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : ((function_exists('facts_sku') && ($__ff = supplement_facts(facts_sku($p))) && stripos((string)($__ff['count'] ?? ''), 'tablet') !== false) ? 'Tablet format' : 'Capsule format'));
+$productFormat = $isPack ? (($packC['bottles'] ?? 0) > 0 ? bottles_text((int)$packC['bottles']) : 'Pack') : ((strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : ((function_exists('facts_sku') && ($__ff = supplement_facts(facts_sku($p))) && stripos((string)($__ff['count'] ?? ''), 'tablet') !== false) ? 'Tablet format' : 'Capsule format'));
 $productCategory = trim((string)($p['category'] ?? ''));
 
 /* Product structured data (Google rich results): price + availability, and an aggregateRating
@@ -437,7 +437,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   <div class="sec-head"><p class="sub">About</p><h2 class="h2" id="about-h">About <?= esc($p['product_name']) ?></h2></div>
   <details class="pd-more"<?= $__dHas ? '' : ' hidden' ?>><summary>Full description, directions and warnings</summary>
       <div class="desc" id="details"<?= $__dHas ? ' style="margin-top:1.6rem;padding-top:1.4rem;border-top:1px solid var(--line)"' : ' hidden' ?>><?php
-        echo $d !== '' ? $d : ($isPack ? '<p>'.esc(($packC && $packC['bottles'] > 0) ? 'This pack ships as '.$packC['bottles'].' bottles: '.implode(', ', $packC['names']).'. Each bottle is the same bottle sold on its own, with the same label.' : 'This pack is sold as one order.').'</p>' : ''); ?></div>
+        echo $d !== '' ? $d : ($isPack ? '<p>'.esc(($packC && $packC['bottles'] > 0) ? 'This pack ships as '.bottles_text((int)$packC['bottles']).': '.implode(', ', $packC['names']).'. Each bottle is the same bottle sold on its own, with the same label.' : 'This pack is sold as one order.').'</p>' : ''); ?></div>
       </details>
 </div></section>
 <?php endif; ?>

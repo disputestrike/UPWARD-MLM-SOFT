@@ -171,7 +171,7 @@ if ($ACTIVE !== 'home' && !$CHECKOUT_MODE && storefront_enabled() && $__liveRows
     $__isPack = function_exists('product_is_pack') && product_is_pack($__sp);
     $__su = price_unit($__sp, price_channel_current());
     $__so = (!$__isPack && function_exists('product_outcome') && function_exists('facts_sku')) ? (string)(product_outcome(facts_sku($__sp))['outcome'] ?? '') : '';
-    if ($__isPack && function_exists('pack_contents') && ($__pb = (int)pack_contents($__sp)['bottles']) > 0) $__so = $__pb.' bottles, one order';
+    if ($__isPack && function_exists('pack_contents') && ($__pb = (int)pack_contents($__sp)['bottles']) > 0) $__so = bottles_text($__pb).', one order';
     $__href = '/m/product.php?id='.(int)$__sp['product_id'];
     $__sgHtml .= '<a class="mk-sg" href="'.$__href.'" data-k="'.esc(mb_strtolower(product_search_text($__sp))).'"><span class="mk-sg-pic">'.product_small_pic_html($__sp, '40px').'</span>'
       .'<span class="mk-sg-t"><b>'.esc((string)$__sp['product_name']).'</b>'.($__so !== '' ? '<small>'.esc($__so).'</small>' : '').'</span><span class="mk-sg-p">'.esc(money_in((float)$__su['local'], (string)$__su['currency'])).'</span></a>';

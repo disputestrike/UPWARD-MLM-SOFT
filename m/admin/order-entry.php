@@ -22,6 +22,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   else{
     $memberId=trim((string)($_POST['member_id']??''));$email=strtolower(trim((string)($_POST['email']??'')));$name=trim((string)($_POST['name']??''));$personRef='';
     if($memberId!==''){$lookup=$db->prepare("SELECT person_ref,canonical_email,display_name,account_kind,legacy_distributor_id FROM m_people WHERE legacy_distributor_id=? OR legacy_customer_id=? LIMIT 1");$lookup->bind_param('ss',$memberId,$memberId);$lookup->execute();$person=$lookup->get_result()->fetch_assoc();if($person){$personRef=(string)$person['person_ref'];$email=$person['canonical_email']?:$email;$name=$person['display_name']?:$name;}}
+    if(!empty($person)&&strcasecmp((string)($person['legacy_distributor_id']??''),$memberId)===0)$memberId=(string)$person['legacy_distributor_id'];   /* the ID as it is on file, whatever case it was typed in */
     /* Orders placed for a Brand Partner (stockist, phone, office) are at the member price; others at retail. In the chosen country's currency. */
     $isPartner=!empty($person)&&(string)($person['account_kind']??'')==='distributor'&&hash_equals((string)$person['legacy_distributor_id'],$memberId);
     $channel=$isPartner?'member_placed':'retail';

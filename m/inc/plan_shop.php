@@ -137,6 +137,32 @@ function products_for_shopper_in(array $country, string $where = ''): array
     }));
 }
 
+/* A product list without the first packs the signed-in partner can no longer buy (they have had a pack), so no page, search
+   or suggestion offers one. product() still finds it, to say why. Only where the program runs. */
+function pack_rows_offered(array $rows): array
+{
+    if (catalog_sees_everything() || !plan_shop()) return $rows;
+    $bought = null;
+    return array_values(array_filter($rows, static function (array $row) use (&$bought): bool {
+        if (!product_is_enrollment_pack($row) || !pack_rule($row)['first_only']) return true;
+        if ($bought === null) { [$email, $memberId] = pack_buyer(); $bought = pack_bought_before($email, $memberId); }
+        return !$bought;
+    }));
+}
+
+/* "1 bottle", "4 bottles". */
+function bottles_text(int $count): string
+{
+    return $count.' bottle'.($count === 1 ? '' : 's');
+}
+
+/* A signed-in Brand Partner shopping where the program runs, whose own country does not run it: no packs, and signing in
+   or joining again is not the answer. */
+function pack_partner_elsewhere(): bool
+{
+    return plan_shop() && !pricing_member_prices() && pricing_partner_person() !== null;
+}
+
 /* The packs of a list that are a first pack only, and the others, by name, smallest first: "Starter Pack and Personal Pack". */
 function pack_names_by_rule(array $rows): array
 {
@@ -205,9 +231,9 @@ function pack_bought_in_old_system(string $memberId): bool
     return $cache[$memberId] = (bool)$stmt->get_result()->fetch_row();
 }
 
-/* A pack this person has already asked for and may still pay: an unpaid reserved order, or a card payment open on another
-   phone or computer (the attempt of this visit is closed when a new one starts, payment_attempt_replace_previous()). Two
-   first packs must not both be paid. */
+/* A pack this person has already asked for and may still pay: an unpaid reserved order, or an open card payment. The one
+   this browser left open counts too: checkout closes it first (payment_attempt_replace_previous()), and it is still here
+   only when Paystack has it in hand. Two first packs must not both be paid. */
 function pack_waiting_for_payment(string $email, string $memberId = ''): bool
 {
     $db = function_exists('db') ? db() : null;
@@ -219,12 +245,11 @@ function pack_waiting_for_payment(string $email, string $memberId = ''): bool
     $stmt->bind_param('ssss', $memberId, $memberId, $memberId, $email);
     if (!$stmt->execute()) return false;
     if ($stmt->get_result()->fetch_row()) return true;
-    $mine = (string)($_SESSION['m_open_intent'] ?? '');
-    $open = $db->prepare("SELECT 1 FROM m_payment_intents WHERE status IN ('initiating','awaiting_capture') AND expires_at>NOW() AND intent_ref<>?
+    $open = $db->prepare("SELECT 1 FROM m_payment_intents WHERE status IN ('initiating','awaiting_capture') AND expires_at>NOW()
         AND JSON_CONTAINS(JSON_EXTRACT(cart_snapshot,'$.items[*].is_pack'),'1')
         AND ((?<>'' AND JSON_UNQUOTE(JSON_EXTRACT(customer_snapshot,'$.user_id'))=?) OR (?='' AND LOWER(JSON_UNQUOTE(JSON_EXTRACT(customer_snapshot,'$.email')))=?)) LIMIT 1");
     if (!$open) return false;
-    $open->bind_param('sssss', $mine, $memberId, $memberId, $memberId, $email);
+    $open->bind_param('ssss', $memberId, $memberId, $memberId, $email);
     if (!$open->execute()) return false;
     return (bool)$open->get_result()->fetch_row();
 }
@@ -282,8 +307,9 @@ function bag_packs(array $cart, ?array $country, bool $blocked, string $email, s
 
 /* Why this order may not be placed, by its packs, checked again when the shopper pays: '' when it may. The email and the
    account are the ones on the order. A first pack is also refused while another order with a pack waits for payment, so
-   one person cannot pay for two first packs. */
-function pack_order_refusal(array $items, ?array $country, string $email, string $memberId = ''): string
+   one person cannot pay for two first packs; checkout asks that part ($waiting) once the form is known not to be a
+   second copy of itself. */
+function pack_order_refusal(array $items, ?array $country, string $email, string $memberId = '', bool $waiting = true): string
 {
     if (!plan_shop($country)) return '';
     foreach ($items as $item) {
@@ -292,7 +318,7 @@ function pack_order_refusal(array $items, ?array $country, string $email, string
         if (!$pack) return (string)($item['name'] ?? 'That pack').' is not on sale here today. Take it out of your bag to go on.';
         $refused = pack_refusal($pack, $country, $email, $memberId);
         if ($refused !== '') return $refused;
-        if (pack_rule($pack)['first_only'] && pack_waiting_for_payment($email, $memberId)) {
+        if ($waiting && pack_rule($pack)['first_only'] && pack_waiting_for_payment($email, $memberId)) {
             return 'You already have a pack waiting for payment. Finish that payment, or let it lapse, before you order '.(string)$pack['product_name'].'.';
         }
     }
@@ -312,6 +338,36 @@ function pack_reserved_refusal(array $items, ?array $country, string $email, str
         }
     }
     return '';
+}
+
+/* Whether these order lines hold a first pack, where the program runs. */
+function pack_lines_hold_first(array $items, ?array $country): bool
+{
+    if (!$country || !plan_shop($country)) return false;
+    foreach ($items as $item) if (!empty($item['is_pack']) && pack_rule(['product_id' => (int)($item['product_id'] ?? 0)])['first_only']) return true;
+    return false;
+}
+
+/* Whether a card payment that has just arrived ($intent, a row of m_payment_intents) would give one person a second first
+   pack: they have paid for a pack since they opened it, or, when its checkout was closed or had run out, they have another
+   one waiting. The money is then kept for a person to refund, and no order is made. A bank transfer asks the same before
+   the office applies it. */
+function pack_payment_not_first(array $intent): bool
+{
+    $cart = json_decode((string)($intent['cart_snapshot'] ?? ''), true);
+    $customer = json_decode((string)($intent['customer_snapshot'] ?? ''), true);
+    if (!is_array($cart) || !is_array($customer)) return false;
+    if (!pack_lines_hold_first((array)($cart['items'] ?? []), country_get((string)($cart['country_code'] ?? '')))) return false;
+    $email = (string)($customer['email'] ?? ''); $memberId = (string)($customer['user_id'] ?? '');
+    if (pack_bought_before($email, $memberId)) return true;
+    if ((string)($cart['pays_order_ref'] ?? '') !== '' || (string)($intent['provider'] ?? '') === 'bank_transfer') return false;   /* the waiting order is this one */
+    $over = (string)($intent['status'] ?? '') === 'failed';
+    if (!$over && ($db = db()) && ($stmt = $db->prepare('SELECT 1 FROM m_payment_intents WHERE intent_ref=? AND expires_at<=NOW()'))) {
+        $ref = (string)($intent['intent_ref'] ?? '');
+        $stmt->bind_param('s', $ref);
+        $over = $stmt->execute() && (bool)$stmt->get_result()->fetch_row();
+    }
+    return $over && pack_waiting_for_payment($email, $memberId);
 }
 
 /* The pack that takes the place of one no longer sold in $country: the pack there with the same points (the 2-bottle
@@ -361,6 +417,7 @@ function pack_hidden_note(int $productId): string
     $pack = catalog_everything(static fn() => product($productId));
     if (!$pack || !product_is_enrollment_pack($pack)) return '';
     if (pack_sold_in($pack, country_current()) && !pricing_member_prices()) {
+        if (pack_partner_elsewhere()) return (string)$pack['product_name'].' is for Brand Partners whose own country runs the program. Yours does not run it yet.';
         return (string)$pack['product_name'].' is for Brand Partners. Sign in to your Business Center to buy it.';
     }
     return pack_bag_refusal($pack);
@@ -370,8 +427,8 @@ function pack_hidden_note(int $productId): string
 
 /* What is wrong with a product's points under the Reward Plan, '' when nothing is: every bottle carries 25, and a pack 25
    for each bottle in it. Asked before a product is published, while the program runs in any open country. A pack sold only
-   in retail countries keeps its own figure. */
-function plan_points_problem(array $row): string
+   in retail countries keeps its own figure. $where = the place a pack is about to be given, before it is saved. */
+function plan_points_problem(array $row, ?string $where = null): string
 {
     $runs = false;
     foreach (countries_all(true) as $country) $runs = $runs || plan_shop($country);
@@ -381,11 +438,11 @@ function plan_points_problem(array $row): string
         return abs((float)($row['bv'] ?? 0) - PLAN_BOTTLE_POINTS) < 0.0001 && abs((float)($row['points'] ?? 0) - PLAN_BOTTLE_POINTS) < 0.0001
             ? '' : 'Every bottle carries '.$points.' points in the Reward Plan: set PV and BV to '.$points.', save, then publish.';
     }
-    if (pack_rule($row)['where'] === 'retail') return '';
+    if (($where ?? pack_rule($row)['where']) === 'retail') return '';
     $bottles = (int)pack_contents($row)['bottles'];
     $due = PLAN_BOTTLE_POINTS * $bottles;
     return $bottles < 1 || abs((float)($row['pack_pv'] ?? 0) - $due) < 0.0001
-        ? '' : 'A pack of '.$bottles.' bottle'.($bottles === 1 ? '' : 's').' carries '.number_format($due, 0).' points in the Reward Plan ('.$points.' a bottle): set its pack PV to '.number_format($due, 0).', save, then publish.';
+        ? '' : 'A pack of '.$bottles.' bottle'.($bottles === 1 ? '' : 's').' carries '.number_format($due, 0).' points in the Reward Plan ('.$points.' a bottle): set its pack PV to '.number_format($due, 0).' first.';
 }
 
 /* Put a pack in a bag (product id => quantity): the packs that cannot stay beside it are taken out, and it goes in at the

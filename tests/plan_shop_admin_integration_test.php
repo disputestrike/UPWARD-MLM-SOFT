@@ -53,10 +53,15 @@ $clean = static fn(string $html): bool => $html !== '' && !preg_match('/Fatal er
 
 /* ---------- the stage ---------- */
 pa_sql($db, "CREATE TABLE IF NOT EXISTS eshop_products (product_id BIGINT NOT NULL PRIMARY KEY, product_name VARCHAR(190) NOT NULL DEFAULT '', price DECIMAL(10,2) NOT NULL DEFAULT 0, dp DECIMAL(10,2) NOT NULL DEFAULT 0, points DECIMAL(12,4) NOT NULL DEFAULT 0, bv DECIMAL(12,4) NOT NULL DEFAULT 0, qty INT NOT NULL DEFAULT 0, image VARCHAR(190) NOT NULL DEFAULT '', description TEXT, category VARCHAR(120) NOT NULL DEFAULT '', status VARCHAR(10) NOT NULL DEFAULT '1', sku VARCHAR(80) NOT NULL DEFAULT '', is_pack TINYINT NOT NULL DEFAULT 0, pack_pv DECIMAL(12,4) NOT NULL DEFAULT 0, product_type TINYINT NOT NULL DEFAULT 0)");
+if (stripos((string)($db->query("SHOW COLUMNS FROM eshop_products LIKE 'product_id'")->fetch_assoc()['Extra'] ?? ''), 'auto_increment') === false) pa_sql($db, 'ALTER TABLE eshop_products MODIFY product_id BIGINT NOT NULL AUTO_INCREMENT');   /* as the live table is: the admin form adds without an id */
 $cols = []; $r = $db->query('SHOW COLUMNS FROM eshop_products'); while ($r && ($c = $r->fetch_assoc())) $cols[$c['Field']] = true;
 foreach (['dp' => 'DECIMAL(10,2) NOT NULL DEFAULT 0', 'is_pack' => 'TINYINT NOT NULL DEFAULT 0', 'pack_pv' => 'DECIMAL(12,4) NOT NULL DEFAULT 0', 'product_type' => 'TINYINT NOT NULL DEFAULT 0', 'sku' => "VARCHAR(80) NOT NULL DEFAULT ''"] as $col => $def) if (!isset($cols[$col])) pa_sql($db, "ALTER TABLE eshop_products ADD COLUMN {$col} {$def}");
 $ids = '909001,909002,909011,909012,909013';
 $tidy = static function () use ($db, $ids): void {
+    foreach ($db->query("SELECT product_id FROM eshop_products WHERE sku='UPW-PACK-PSA-NEW'")->fetch_all(MYSQLI_ASSOC) as $__new) {   /* the pack this test adds through the admin form */
+        $__id = (int)$__new['product_id'];
+        foreach (["DELETE FROM m_pack_items WHERE pack_product_id={$__id}", "DELETE FROM m_catalog_publications WHERE product_id={$__id}", "DELETE FROM m_settings WHERE setting_key='pack.{$__id}'", "DELETE FROM m_settings_audit WHERE setting_key IN ('pack.{$__id}','product.{$__id}')", "DELETE FROM eshop_products WHERE product_id={$__id}"] as $sql) $db->query($sql);
+    }
     foreach (["DELETE i FROM m_order_items i JOIN m_orders o ON o.id=i.order_id WHERE o.email LIKE '%@planadmin.test'", "DELETE FROM m_orders WHERE email LIKE '%@planadmin.test'", "DELETE FROM m_email_queue WHERE to_email LIKE '%@planadmin.test'",
         "DELETE FROM m_people WHERE person_ref LIKE 'PSAREF-%'", "DELETE FROM m_product_country_prices WHERE product_id IN ({$ids})", "DELETE FROM m_pack_items WHERE pack_product_id IN ({$ids})", "DELETE FROM m_catalog_publications WHERE product_id IN ({$ids})",
         "DELETE FROM m_stock_movements WHERE product_id IN ({$ids})", "DELETE FROM eshop_products WHERE product_id IN ({$ids})", "DELETE FROM m_settings WHERE setting_key LIKE 'pack.9090%' OR setting_key LIKE 'launch.published.upw_pack_psa%'",
@@ -119,6 +124,13 @@ $page('m/admin/products.php', ['id' => 909002], ['act' => 'publish', 'product_id
 pa('with 25 it is', $status(909002) === 'published');
 $row = $db->query('SELECT * FROM eshop_products WHERE product_id=909011')->fetch_assoc(); catalog_publications(true); pack_items(909011, true);
 pa('a two-bottle pack must carry 50 points; one sold only in retail countries is left alone', plan_points_problem($row) === '' && str_contains(plan_points_problem(['pack_pv' => 60] + $row), 'carries 50 points'), plan_points_problem(['pack_pv' => 60] + $row));
+/* a pack on sale in retail countries with its own points cannot be moved to Nigeria by its rule alone */
+pa_sql($db, "UPDATE eshop_products SET pack_pv=60 WHERE product_id=909011");
+$page('m/admin/products.php', ['id' => 909011], ['act' => 'pack_rule', 'product_id' => 909011, 'pack_where' => 'retail']);
+$html = $page('m/admin/products.php', ['id' => 909011], ['act' => 'pack_rule', 'product_id' => 909011, 'pack_where' => 'program']);
+pa('a pack on sale with the wrong points is not moved to a program country by its rule', $rule(909011)['where'] === 'retail' && str_contains(pa_words($html), 'carries 50 points'), pa_words($html));
+pa_sql($db, "UPDATE eshop_products SET pack_pv=50 WHERE product_id=909011");
+$page('m/admin/products.php', ['id' => 909011], ['act' => 'pack_rule', 'product_id' => 909011, 'pack_where' => 'all']);
 $html = $page('m/admin/products.php', ['id' => 909001], ['act' => 'country_prices', 'product_id' => 909001, 'cp' => ['NG' => ['retail' => '54000', 'member' => '44000']]]);
 pa('a Nigerian partner price under 45,000 naira is refused on the page, and nothing is saved', (int)pa_one($db, 'SELECT COUNT(*) FROM m_product_country_prices WHERE product_id=909001') === 0 && $clean($html), pa_words($html));
 $page('m/admin/products.php', ['id' => 909001], ['act' => 'country_prices', 'product_id' => 909001, 'cp' => ['NG' => ['retail' => '54000', 'member' => '45000']]]);
@@ -137,8 +149,8 @@ $orders = static fn(): int => (int)pa_one($db, "SELECT COUNT(*) FROM m_orders WH
 $was = $orders();
 $said = [$enter(['product_id' => 909011]), $enter(['product_id' => 909011, 'member_id' => 'PSA-OLD']), $enter(['product_id' => 909011, 'member_id' => 'PSA-NEW', 'country_code' => 'US'])];
 pa('office entry refuses a pack to someone who is not a partner, a second first pack, and a program pack in the US', str_contains($said[0], 'Enter their member ID') && str_contains($said[1], 'first pack only') && str_contains($said[2], 'is not sold in') && $orders() === $was, (string)json_encode($said));
-$said = $enter(['product_id' => 909011, 'member_id' => 'PSA-NEW']);
-$made = $db->query("SELECT o.subtotal,i.line_bv,i.is_pack FROM m_orders o JOIN m_order_items i ON i.order_id=o.id WHERE o.user_id='PSA-NEW'")->fetch_assoc() ?: [];
+$said = $enter(['product_id' => 909011, 'member_id' => 'psa-new']);   /* typed in lower case: the ID on file is the one used */
+$made = $db->query("SELECT o.subtotal,i.line_bv,i.is_pack FROM m_orders o JOIN m_order_items i ON i.order_id=o.id WHERE BINARY o.user_id='PSA-NEW'")->fetch_assoc() ?: [];
 pa('and enters a new partner\'s first pack at 90,000 naira and 50 points', $orders() === $was + 1 && (float)($made['subtotal'] ?? 0) === 90000.0 && (float)($made['line_bv'] ?? 0) === 50.0 && (int)($made['is_pack'] ?? 0) === 1, $said.' '.json_encode($made));
 $said = $enter(['product_id' => 909011, 'member_id' => 'PSA-NEW']);
 pa('a second one is refused while the first waits to be paid', str_contains($said, 'waiting for payment') && $orders() === $was + 1, $said);
@@ -147,8 +159,12 @@ pa('a second one is refused while the first waits to be paid', str_contains($sai
 $deploy = static function () use ($refs): string { foreach ($refs as $k => $v) putenv($k.'='.$v); return (string)shell_exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg(dirname(__DIR__).'/bin/launch-prepare.php').' 2>&1'); };
 $out = $deploy();
 pa('the deploy step publishes a pack of every country, and leaves a program pack for the scheduler', $status(909013) === 'published' && $status(909012) === 'none' && !str_contains($out, 'stopped without finishing'), $out.' '.$status(909013).' '.$status(909012));
+/* a pack the owner has just added, with the same kind of SKU, for the program countries: a draft until Publish is pressed */
+$addHtml = $page('m/admin/products.php', [], ['act' => 'add', 'product_name' => 'PSA Family Pack', 'price' => '79.98', 'dp' => '50', 'points' => '50', 'bv' => '50', 'sku' => 'UPW-PACK-PSA-NEW', 'category' => 'capsules', 'description' => 'Two bottles', 'is_pack' => '1', 'pack_pv' => '60', 'product_type' => '1', 'pack_qty' => ['909001' => '1', '909002' => '1'], 'pack_where' => 'program']);
+$added = (int)pa_one($db, "SELECT product_id FROM eshop_products WHERE sku='UPW-PACK-PSA-NEW'");
 settings_all(true); $log = []; $job = require dirname(__DIR__).'/m/cron.d/48-program-packs.php'; $job($log);
 pa('the job puts the program pack on sale', $status(909012) === 'published' && (string)pa_one($db, 'SELECT status FROM eshop_products WHERE product_id=909012') === '1', implode(' ', $log));
+pa('a pack the owner has only added stays a draft through the job: Publish puts it on sale, and checks its points', $added > 0 && $rule($added)['where'] === 'program' && $status($added) === 'draft' && (string)pa_one($db, "SELECT status FROM eshop_products WHERE product_id={$added}") === '0', $added.' '.$status($added).' '.pa_words($addHtml));
 pa_sql($db, "UPDATE m_catalog_publications SET publication_status='retired' WHERE product_id=909012"); settings_all(true); $job($log);
 pa('once only: a program pack the owner takes off sale stays off', $status(909012) === 'retired');
 

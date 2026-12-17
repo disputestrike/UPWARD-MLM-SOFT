@@ -585,7 +585,8 @@ function rate_limit($key, $max=10, $window=900){
 function products($where=''){ $r=[]; $l=db(); if(!$l) return $r;
   /* Every column: member price, pack and photo columns exist only where the catalogue has them. */
   $q=@mysqli_query($l, "select * from eshop_products ".$where);
-  if($q) while($x=mysqli_fetch_assoc($q)) if(catalog_product_row_available($x)) $r[]=$x; return $r; }
+  if($q) while($x=mysqli_fetch_assoc($q)) if(catalog_product_row_available($x)) $r[]=$x;
+  return function_exists('pack_rows_offered')?pack_rows_offered($r):$r; }   /* never a first pack to a partner who has had one (plan_shop.php) */
 function product($id){ $l=db(); if(!$l) return null; $id=(int)$id;
   if(!catalog_product_allowed($id)) return null;
   $q=@mysqli_query($l, "select * from eshop_products where product_id=$id limit 1");
@@ -754,7 +755,7 @@ function pcard($p,array $opt=[]){ $id=(int)$p['product_id']; $nm=esc($p['product
   $out=(!$pack&&function_exists('product_outcome'))?product_outcome(facts_sku($p)):['outcome'=>''];
   /* a pack: how many bottles, which ones, and what they cost one by one */
   $pk=($pack&&function_exists('pack_contents'))?pack_contents($p):null; $sepLocal=0.0;
-  if($pk&&$pk['bottles']>0){ $out=['outcome'=>$pk['bottles'].' bottles, one order','promise'=>$pk['bottles'].' bottles. One order.']; $sepLocal=function_exists('pack_loose_price')?pack_loose_price($p):0.0;   /* the same bottles loose in one bag, after Mix & save (inc/packs.php): no struck-through price the bag does not give */ }
+  if($pk&&$pk['bottles']>0){ $out=['outcome'=>bottles_text((int)$pk['bottles']).', one order','promise'=>bottles_text((int)$pk['bottles']).'. One order.']; $sepLocal=function_exists('pack_loose_price')?pack_loose_price($p):0.0;   /* the same bottles loose in one bag, after Mix & save (inc/packs.php): no struck-through price the bag does not give */ }
   /* what the hover shows: the promise, three label claims, the button (UMZU-style reveal on the tile) */
   $pov=''; $touch='';
   if($pk&&$pk['bottles']>0){

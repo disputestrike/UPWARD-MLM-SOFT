@@ -69,12 +69,18 @@ if (!$db) { fwrite(STDERR, "FAIL - integration database unavailable\n"); exit(1)
 $zonesBefore = []; $__z = @$db->query('SELECT id,active FROM m_shipping_zones'); while ($__z && ($__row = $__z->fetch_assoc())) $zonesBefore[(int)$__row['id']] = (int)$__row['active'];
 @$db->query("UPDATE m_shipping_zones SET active=0");
 
+/* The Smartship of a retail country (30 days, any weekday, tries on day 0, 2 and 4) is what this test walks through, in naira
+   for Paystack: Nigeria's program is off while it runs and put back at the end. With the program on, the Reward Plan's
+   28-day Smartship holds: plan_smartship_integration_test.php. */
+$programBefore = (int)ss_scalar($db, "SELECT brand_partner_program FROM m_countries WHERE country_code='NG'");
+$program = static function (int $on) use ($db): void { ss_exec($db, "UPDATE m_countries SET brand_partner_program={$on} WHERE country_code='NG'"); countries_all(false, true); };
 ss_exec($db, "CREATE TABLE IF NOT EXISTS eshop_products (product_id INT NOT NULL PRIMARY KEY,product_name VARCHAR(190) NOT NULL DEFAULT '',price DECIMAL(14,2) NOT NULL DEFAULT 0,dp DECIMAL(14,2) NOT NULL DEFAULT 0,points DECIMAL(14,4) NOT NULL DEFAULT 0,bv DECIMAL(14,4) NOT NULL DEFAULT 0,qty INT NOT NULL DEFAULT 0,status VARCHAR(8) NOT NULL DEFAULT '1',sku VARCHAR(80) NOT NULL DEFAULT '',category VARCHAR(80) NOT NULL DEFAULT '',description TEXT NOT NULL,image VARCHAR(255) NOT NULL DEFAULT '',is_pack TINYINT(1) NOT NULL DEFAULT 0,pack_pv DECIMAL(14,4) NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 ss_exec($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,status,sku,category,description,image,is_pack,pack_pv) VALUES
   (925001,'Smartship Bottle',30,25,25,25,200,'1','SS-925001','test','Smartship fixture','',0,0),
   (925002,'Smartship Second',40,30,30,30,200,'1','SS-925002','test','Smartship fixture two','',0,0)
   ON DUPLICATE KEY UPDATE price=VALUES(price),dp=VALUES(dp),bv=VALUES(bv),qty=200,status='1',is_pack=0");
 ss_exec($db, "UPDATE m_countries SET sales_rate=1500,commission_rate=1000,shipping_flat_local=3000,free_shipping_threshold_local=0,vat_rate=7.5,enabled=1 WHERE country_code='NG'");
+$program(0);
 foreach ([
     'pricing.customer_smartship_discount_percent'=>10,
     'pricing.smartship_discount_percent'=>10,
@@ -123,7 +129,7 @@ ss_check('the stored price is one delivery\'s total, after the Smartship is crea
 
 $partner = ['owner_kind'=>'partner','person_ref'=>'UPP-SMARTSHIP-1','member_id'=>'SS-PARTNER','email'=>'smartship-owner@example.test','name'=>'Brand Partner Owner','user_id'=>'SS-PARTNER'];
 $memberCreated = smartship_create($db, $partner, [['product_id'=>925001,'qty'=>1]], 'paystack', ss_d(0), ['name'=>'Brand Partner Owner','country_code'=>'NG']);
-$memberTotals = smartship_build_totals($db, ss_sub($db, (int)$memberCreated['id']));
+$program(1); $memberTotals = smartship_build_totals($db, ss_sub($db, (int)$memberCreated['id'])); $program(0);
 ss_check('Brand Partner Smartship uses the member_smartship channel, at the $30 lowest bottle price of a program country (45,000 naira; m/inc/plan_shop.php)', $memberTotals['price_channel'] === 'member_smartship' && (float)$memberTotals['items'][0]['price'] === 45000.0);
 
 $GLOBALS['ss_paystack_mode'] = 'fail';
@@ -310,8 +316,10 @@ finally { restore_error_handler(); }
 ss_check('a saved-card renewal under a handler that throws on every warning renews and raises nothing', $strictError === '' && ($strictRun['code'] ?? '') === 'renewed', $strictError !== '' ? $strictError : (string)($strictRun['code'] ?? '').' '.(string)($strictRun['error'] ?? ''));
 
 /* ---------- (d) a Brand Partner pays the member Smartship price only where the program runs ---------- */
+$program(1);
 ss_check('a Brand Partner in the United States renews at the customer Smartship price; in Nigeria at the member price', !country_mlm('US') && smartship_channel_for(['owner_kind'=>'partner','person_ref'=>'UPP-SMARTSHIP-US','country_code'=>'US']) === 'customer_smartship'
     && smartship_channel_for(['owner_kind'=>'customer','person_ref'=>'UPP-SMARTSHIP-1','country_code'=>'NG']) === 'member_smartship');
+$program(0);
 
 /* ---------- (e) US sales tax on a renewal, the same rule as the bag ---------- */
 require_once __DIR__.'/../m/inc/addresses.php';
@@ -388,6 +396,7 @@ ss_check('a reminder after a price change names the old and the new price, and l
 ss_check('the reminder is sent 7 days ahead even though 3 is stored', (int)setting('smartship.notice_days', 0) === 3 && smartship_notice_days() === 7);
 
 /* put back what this test changed for the tests after it: the delivery zones, and no fixture bottles left on sale */
+$program($programBefore);
 foreach ($zonesBefore as $zoneId => $active) @$db->query('UPDATE m_shipping_zones SET active='.(int)$active.' WHERE id='.(int)$zoneId);
 @$db->query('DELETE FROM m_catalog_publications WHERE product_id IN (925001,925002,925003)');
 @$db->query('DELETE FROM eshop_products WHERE product_id IN (925001,925002,925003)');

@@ -478,7 +478,7 @@ function email_smartship_line(string $cc): string
     $country = ($cc !== '' && function_exists('country_get')) ? country_get($cc) : null;
     if (!$country || !function_exists('smartship_offered') || !smartship_offered($country)) return '';
     $pct = function_exists('smartship_display_percent') ? (float)(smartship_display_percent($country) ?? 0) : 0.0;   /* the saving only where it applies in the reader's country */
-    $days = function_exists('smartship_interval_days') ? smartship_interval_days() : 30;
+    $days = function_exists('smartship_interval_days') ? smartship_interval_days($country) : 30;
     if ($pct <= 0) return 'Never run out: Smartship sends it every '.$days.' days, with a reminder before each one. Pause or cancel online any time.';
     return 'Never run out: Smartship sends it every '.$days.' days at '.rtrim(rtrim(number_format($pct, 1), '0'), '.').'% off, with a reminder before each one. Pause or cancel online any time.';
 }

@@ -285,7 +285,8 @@ function backoffice_nav(string $active, ?array $person = null): string
     }
     $groups = [
         'Business' => ['home' => ['/m/distributor.php', 'Home'], 'statements' => ['/m/business-statements.php', 'Statements'],
-            'payout' => ['/m/business-payout.php', 'Payouts'], 'orders' => ['/m/business-orders.php', 'My orders'], 'shop' => ['/m/shop.php', 'Order products']],
+            'payout' => ['/m/business-payout.php', 'Payouts'], 'orders' => ['/m/business-orders.php', 'My orders'], 'shop' => ['/m/shop.php', 'Order products'],
+            'smartship' => ['/m/subscription.php', 'Smartship']],
         'Team' => ['tree' => ['/m/business-tree.php', 'Team tree'], 'team' => ['/m/business-team.php', 'Team list'], 'customers' => ['/m/business-customers.php', 'My customers'],
             'enroll' => ['/m/business-enroll.php', 'Enroll a Brand Partner'], 'ranks' => ['/m/business-ranks.php', 'Rank achievers']],
         'Tools' => ['plan' => ['/m/business-plan.php', 'Compensation plan'], 'calendar' => ['/m/business-calendar.php', 'Calendar'],
@@ -298,6 +299,7 @@ function backoffice_nav(string $active, ?array $person = null): string
     /* no enrolling outside a Brand Partner program country */
     $navHome = function_exists('country_for_member') ? country_for_member((string)($person['legacy_distributor_id'] ?? '')) : '';
     if ($navHome !== '' && function_exists('country_mlm') && !country_mlm($navHome)) unset($groups['Team']['enroll']);
+    if ($navHome === '' || !country_mlm($navHome)) unset($groups['Business']['smartship']);   /* where the program runs, Smartship is what keeps a partner active (plan_smartship.php) */
     $current = 'Menu';
     $links = '';
     foreach ($groups as $title => $items) {
@@ -340,6 +342,7 @@ function backoffice_styles(): string
         .'.bo-card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0;margin:0 0 14px}.bo-grid>.bo-card{margin:0}'
         .'.bo-card h2{font-family:var(--font);font-size:1.15rem;margin:0 0 10px}.bo-card h3{font-size:.95rem;margin:.8rem 0 .3rem}'
         .'.bo-big{font-family:var(--font);font-size:1.65rem;line-height:1.15;margin:.1rem 0;overflow-wrap:anywhere}'
+        .'.bo-ship{border-color:var(--gold)}.bo-ship-in{display:grid;gap:12px 28px;align-items:center}.bo-big.bo-ship-n{font-size:clamp(2.6rem,11vw,4rem);line-height:1}@media(min-width:760px){.bo-ship-in{grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) auto}}'
         .'.bo-muted{color:var(--muted);font-size:.86rem}.bo-small{font-size:.8rem}'
         .'.bo-kv{display:flex;justify-content:space-between;gap:10px;padding:.42rem 0;border-bottom:1px solid var(--line);font-size:.9rem}.bo-kv:last-child{border-bottom:0}'
         .'.bo-kv>span:first-child{color:var(--muted)}.bo-kv>b,.bo-kv>span:last-child{text-align:right;overflow-wrap:anywhere}'

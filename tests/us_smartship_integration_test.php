@@ -155,7 +155,7 @@ us_check('the reminder before a renewal names the change from the old discounted
 
 /* ---------- 4. emails: the saving only where it applies, in the reader's or the Smartship's country ---------- */
 $ngLine = email_smartship_line('NG'); $usLine = email_smartship_line('US');
-us_check('the Smartship sentence in a Nigerian email names no saving and says what Smartship does', $ngLine !== '' && strpos($ngLine, '%') === false && strpos($ngLine, 'every 30 days') !== false && stripos($ngLine, 'off') === false, $ngLine);
+us_check('the Smartship sentence in a Nigerian email names no saving and says what Smartship does', $ngLine !== '' && strpos($ngLine, '%') === false && strpos($ngLine, 'every 28 days') !== false && stripos($ngLine, 'off') === false, $ngLine);
 us_check('the same sentence in a US email names 10% off', strpos($usLine, 'every 30 days at 10% off') !== false, $usLine);
 $ngStarted = smartship_started_message($sub('customer', 'NG', 'NGCUST'), $noticeOrder, '', 'Card ending 4081');
 $usStarted = smartship_started_message($sub('customer', 'US', 'USCUST'), smartship_email_order($db, $sub('customer', 'US', 'USCUST')), '', 'PayPal');
@@ -176,7 +176,7 @@ $ngBuy = $between($ngProduct, '<h1>USSM Bottle</h1>', '</div></section>'); $usBu
 us_check('both product pages render', $ngBuy !== '' && $usBuy !== '' && strpos($ngProduct.$usProduct, 'Fatal error') === false && strpos($ngProduct.$usProduct, 'Warning:') === false, substr($ngProduct, 0, 300));
 $ngPopt = $between($ngBuy, '<div class="popt">', 'One-time purchase');
 us_check('the Nigerian product page offers Smartship with no saving: no "Subscribe & save", no "save 10%" on a Smartship rung, no struck-through price, NGN 45,000',
-    strpos($ngBuy, 'name="sub" value="1"') !== false && strpos($ngPopt, '<b>Smartship</b>') !== false && strpos($ngPopt, 'Delivered every 30 days') !== false
+    strpos($ngBuy, 'name="sub" value="1"') !== false && strpos($ngPopt, '<b>Smartship</b>') !== false && strpos($ngPopt, 'Delivered every 28 days') !== false
     && stripos($ngBuy, 'Subscribe &amp; save') === false && strpos($ngBuy, 'data-sub="save') === false && strpos($ngPopt, '%') === false && strpos($ngPopt, '<span class="was"></span>') !== false && strpos($ngPopt, '₦45,000') !== false,
     substr(strip_tags($ngPopt), 0, 400));
 us_check('the US product page offers Subscribe & save 10% at $27.00, with $30.00 struck through', strpos($usBuy, '<b>Subscribe &amp; save 10%</b>') !== false && strpos($usBuy, 'Save 10% on every delivery') !== false

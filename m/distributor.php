@@ -51,6 +51,8 @@ echo backoffice_styles();
     <div class="bo-alert"><span><?= (int)$home['unread'] ?> new announcement<?= $home['unread'] === 1 ? '' : 's' ?> from Upward.</span><a class="btn btn-out bo-sm" href="/m/business-announcements.php">Read</a></div>
   <?php endif; ?>
 
+  <?= plan_smartship_card($db, $person) /* the Smartship counter, where the program runs */ ?>
+
   <div class="bo-grid">
     <section class="bo-card" aria-labelledby="rank-h"><h2 id="rank-h">Rank</h2>
       <?php if (!$rank): ?><p class="bo-empty">Your rank cannot be shown right now. Please try again shortly.</p>

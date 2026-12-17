@@ -111,10 +111,12 @@ function smartship_bag_note(): string
     return implode(' ', $notes);
 }
 
-/* Days between Smartship deliveries: 30 (Admin setting smartship.interval_days). Every page prints this number, and the
+/* Days between Smartship deliveries in $country (the visitor's when null): 28 where the Reward Plan runs
+   (plan_smartship.php), elsewhere 30 (Admin setting smartship.interval_days). Every page prints this number, and the
    renewal job uses it, so the offer and the engine cannot disagree (go-live audit 2026-11-12, #4). */
-function smartship_interval_days(): int
+function smartship_interval_days(?array $country = null): int
 {
+    if (plan_shop($country)) return PLAN_SMARTSHIP_DAYS;
     $value = setting('smartship.interval_days', 30);
     return is_numeric($value) ? max(1, min(365, (int)$value)) : 30;
 }
@@ -139,10 +141,20 @@ function smartship_notice_days(): int
     return is_numeric($value) ? max(7, min(30, (int)$value)) : 7;
 }
 
-/* The delivery intervals a subscriber may choose on their Smartship page (Admin setting smartship.interval_choices,
-   '30,60,90' by default; each 7 to 180 days). */
-function smartship_interval_choices(): array
+/* The days between deliveries of one Smartship: its own, else its country's. */
+function smartship_interval_of(array $subscription): int
 {
+    return max(1, (int)(($subscription['interval_days'] ?? 0) ?: smartship_interval_days(smartship_country_for($subscription))));
+}
+
+/* The delivery intervals a subscriber may choose on their Smartship page (Admin setting smartship.interval_choices,
+   '30,60,90' by default; each 7 to 180 days). Where the Reward Plan runs: every 28 days for a Brand Partner, whose points
+   are counted over 28 days, and 28, 56 or 84 for a customer. */
+function smartship_interval_choices(?array $subscription = null): array
+{
+    if ($subscription !== null && plan_shop(smartship_country_for($subscription))) {
+        return smartship_channel_for($subscription) === 'member_smartship' ? [PLAN_SMARTSHIP_DAYS] : [PLAN_SMARTSHIP_DAYS, 2 * PLAN_SMARTSHIP_DAYS, 3 * PLAN_SMARTSHIP_DAYS];
+    }
     $raw = setting('smartship.interval_choices', '30,60,90');
     $parts = is_array($raw) ? $raw : preg_split('/[,\s]+/', (string)$raw, -1, PREG_SPLIT_NO_EMPTY);
     $days = [];
@@ -163,11 +175,11 @@ function smartship_terms_payment(string $method): string
 /* The Smartship terms, one sentence the buyer agrees to beside the order button. The same string is shown at checkout,
    kept as the consent record and repeated in the started email. $amount is what the bottles cost each delivery (before
    delivery and tax), $firstDate the first renewal date. */
-function smartship_terms_text(float $amount, string $currency, int $days, string $method, string $firstDate): string
+function smartship_terms_text(float $amount, string $currency, int $days, string $method, string $firstDate, string $dayText = ''): string
 {
     $ts = strtotime($firstDate) ?: strtotime('today +'.max(1, $days).' days');
     return 'Smartship renews automatically every '.max(1, $days).' days at '.money_in($amount, $currency).' for these bottles, plus any delivery charge and tax, '
-        .smartship_terms_payment($method).', until you cancel. Skip, pause or cancel online any time from your account; cancel before '.date('F j, Y', $ts).' to stop the next delivery.';
+        .smartship_terms_payment($method).', until you cancel. '.($dayText !== '' ? $dayText.' ' : '').'Skip, pause or cancel online any time from your account; cancel before '.date('F j, Y', $ts).' to stop the next delivery.';
 }
 
 /* What the Smartship lines of a bag (cart_compute() or checkout_quote()) cost each delivery at the Smartship price,
@@ -191,8 +203,15 @@ function smartship_bag_amount(array $totals): float
 function smartship_bag_terms(array $totals, string $method): string
 {
     $method = in_array($method, ['paystack', 'paypal'], true) ? $method : 'bank_transfer';
-    $days = smartship_interval_days();
-    return smartship_terms_text(smartship_bag_amount($totals), (string)($totals['currency'] ?? 'USD'), $days, $method, date('Y-m-d', strtotime('today +'.$days.' days')));
+    $country = country_current();
+    $days = smartship_interval_days($country);
+    return smartship_terms_text(smartship_bag_amount($totals), (string)($totals['currency'] ?? 'USD'), $days, $method, smartship_first_renewal($country), plan_smartship_day_text($country));
+}
+
+/* The first renewal of a Smartship that starts today in $country (Y-m-d): one interval on, on a day renewals run there. */
+function smartship_first_renewal(?array $country): string
+{
+    return plan_smartship_day(date('Y-m-d', strtotime('today +'.smartship_interval_days($country).' days')), $country);
 }
 
 /* The consent record kept with the order: when, the exact terms, their hash and a keyed hash of the network address
@@ -226,8 +245,10 @@ function smartship_lines_text(mysqli $db, array $subscription): array
     return $out;
 }
 
-function smartship_retry_days(): array
+/* The days, counted from the renewal date, a payment is tried: 0, 2 and 4, or 0, 1 and 2 where the Reward Plan runs. */
+function smartship_retry_days(?array $country = null): array
 {
+    if ($country !== null && plan_shop($country)) return [0, 1, 2];   /* the last try is in before the week closes (plan_smartship.php) */
     $raw = setting('smartship.retry_days', '0,2,4');
     $parts = is_array($raw) ? $raw : preg_split('/[,\s]+/', (string)$raw, -1, PREG_SPLIT_NO_EMPTY);
     $days = [];
@@ -571,7 +592,7 @@ function smartship_email_facts(mysqli $db, array $subscription, ?float $total = 
         try { $total = (float)smartship_build_totals($db, $subscription)['total']; } catch (Throwable $error) { $total = null; }
     }
     $currency = (string)($subscription['currency'] ?? '') ?: (string)(smartship_country_for($subscription)['currency'] ?? 'USD');
-    $days = max(1, (int)(($subscription['interval_days'] ?? 0) ?: smartship_interval_days()));
+    $days = smartship_interval_of($subscription);
     if ($total !== null && $total > 0) $paragraphs[] = notify_fill('Each delivery: {amount}, delivery and tax included, every {days} days.', ['amount' => money_in($total, $currency), 'days' => $days]);
     else $paragraphs[] = notify_fill('A delivery every {days} days.', ['days' => $days]);
     $next = (string)(($subscription['next_run_at'] ?? '') ?: ($subscription['next_ship'] ?? ''));
@@ -588,7 +609,7 @@ function smartship_subscription_terms(mysqli $db, array $subscription): string
     $subtotal = 0.0;
     try { $subtotal = (float)smartship_build_totals($db, $subscription)['subtotal']; } catch (Throwable $error) { $subtotal = 0.0; }
     $currency = (string)($subscription['currency'] ?? '') ?: (string)(smartship_country_for($subscription)['currency'] ?? 'USD');
-    $days = max(1, (int)(($subscription['interval_days'] ?? 0) ?: smartship_interval_days()));
+    $days = smartship_interval_of($subscription);
     $next = (string)(($subscription['next_run_at'] ?? '') ?: ($subscription['next_ship'] ?? '') ?: date('Y-m-d', strtotime('today +'.$days.' days')));
     return smartship_terms_text($subtotal, $currency, $days, (string)($subscription['payment_method'] ?? 'paystack'), $next);
 }
@@ -633,7 +654,7 @@ function smartship_email_items_phrase(array $lines): string
 function smartship_started_message(array $subscription, ?array $order, string $terms, string $payment): array
 {
     $manage = (function_exists('app_url') ? app_url() : '').'/m/subscription.php';
-    $days = max(1, (int)(($subscription['interval_days'] ?? 0) ?: smartship_interval_days()));
+    $days = smartship_interval_of($subscription);
     /* the saving in the Smartship's own country (none outside the countries where the customer saving applies) */
     $pct = smartship_channel_for($subscription) === 'customer_smartship' && function_exists('smartship_display_percent') ? (float)(smartship_display_percent(smartship_country_for($subscription)) ?? 0) : 0.0;
     $items = $order ? smartship_email_items_phrase((array)$order['lines']) : 'your bottles';
@@ -728,9 +749,9 @@ function smartship_queue_not_started_email(string $email, string $name, string $
         ['label' => 'Go to my account', 'url' => $base.'/m/account.php'], 'smartship-not-started:'.$orderRef);
 }
 
-function smartship_failure_next_date(string $scheduled, int $failureCount): ?string
+function smartship_failure_next_date(string $scheduled, int $failureCount, ?array $country = null): ?string
 {
-    $retries = smartship_retry_days();
+    $retries = smartship_retry_days($country);
     if ($failureCount >= count($retries)) return null;
     $previousOffset = $retries[$failureCount - 1] ?? 0;
     $nextOffset = $retries[$failureCount];
@@ -808,8 +829,8 @@ function smartship_start_from_order(mysqli $db, string $orderRef): ?int
         smartship_queue_not_started_email(strtolower((string)$order['email']), (string)$order['name'], $provider, $orderRef);
         return null;
     }
-    $interval = smartship_interval_days();
-    $nextRun = date('Y-m-d 00:00:00', strtotime('today +'.$interval.' days'));
+    $interval = smartship_interval_days($orderCountry);
+    $nextRun = smartship_first_renewal($orderCountry).' 00:00:00';
     $nextShip = substr($nextRun, 0, 10);
     $firstProduct = (int)array_key_first($lines);
     $firstQty = (int)$lines[$firstProduct];
@@ -932,7 +953,7 @@ function smartship_scheduled_base(array $subscription, string $nowSql): string
     $at = smartship_date_sql((string)($subscription['next_run_at'] ?: $subscription['next_ship'] ?: $nowSql));
     $failures = (int)($subscription['failure_count'] ?? 0);
     if ($failures <= 0) return $at;
-    $retries = smartship_retry_days();
+    $retries = smartship_retry_days(smartship_country_for($subscription));
     $offset = (int)($retries[min($failures, count($retries) - 1)] ?? 0);
     return date('Y-m-d', strtotime($at.' -'.$offset.' days'));
 }
@@ -940,8 +961,9 @@ function smartship_scheduled_base(array $subscription, string $nowSql): string
 /* Advance a subscription after a paid renewal, from its scheduled date. */
 function smartship_advance(mysqli $db, array $subscription, string $nowSql): string
 {
-    $interval = max(1, (int)($subscription['interval_days'] ?: smartship_interval_days()));
-    $nextRun = date('Y-m-d H:i:s', strtotime(smartship_scheduled_base($subscription, $nowSql).' +'.$interval.' days'));
+    $nextRun = date('Y-m-d H:i:s', strtotime(smartship_scheduled_base($subscription, $nowSql).' +'.smartship_interval_of($subscription).' days'));
+    $country = smartship_country_for($subscription);
+    if (plan_shop($country)) $nextRun = plan_smartship_day($nextRun, $country).' 00:00:00';
     $legacyNext = date('Y-m-d', strtotime($nextRun));
     $id = (int)$subscription['id'];
     $update = $db->prepare("UPDATE m_subscriptions SET next_run_at=?,next_ship=?,failure_count=0,paused_reason='',updated_at=NOW() WHERE id=?");
@@ -971,15 +993,19 @@ function smartship_run_one(mysqli $db, int $subscriptionId, ?string $now = null)
         $runDate = smartship_date_sql($scheduledAt);
         $runKey = $subscriptionId.':'.$runDate;
         $attemptNo = (int)$subscription['failure_count'] + 1;
-        $insert = $db->prepare("INSERT IGNORE INTO m_smartship_runs (subscription_id,run_date,run_key,attempt_no,outcome) VALUES (?,?,?,?,'started')");
+        /* the day this renewal was due, whichever try this is: the Reward Plan measures a late payment from it */
+        $dueDate = smartship_date_sql(smartship_scheduled_base($subscription, $nowSql));
+        $insert = $db->prepare("INSERT IGNORE INTO m_smartship_runs (subscription_id,run_date,run_key,attempt_no,outcome,due_date) VALUES (?,?,?,?,'started',?)");
         if (!$insert) throw new RuntimeException('smartship_run_insert_prepare');
-        $insert->bind_param('issi', $subscriptionId, $runDate, $runKey, $attemptNo);
+        $insert->bind_param('issis', $subscriptionId, $runDate, $runKey, $attemptNo, $dueDate);
         if (!$insert->execute()) throw new RuntimeException('smartship_run_insert_failed');
         if ($insert->affected_rows !== 1) {
             $db->commit();
             return ['ok' => true, 'code' => 'duplicate_run'];
         }
         $runId = (int)$db->insert_id;
+        $firstDue = plan_smartship_due_date($db, $subscriptionId, $runId, $dueDate);
+        if ($firstDue !== $dueDate && ($keep = $db->prepare('UPDATE m_smartship_runs SET due_date=? WHERE id=?'))) { $keep->bind_param('si', $firstDue, $runId); $keep->execute(); }
         if (!$db->commit()) throw new RuntimeException('smartship_run_commit_failed');
     } catch (Throwable $error) {
         @$db->rollback();
@@ -1022,6 +1048,10 @@ function smartship_run_one(mysqli $db, int $subscriptionId, ?string $now = null)
         $customer = smartship_customer_from_subscription($subscription);
         $country = smartship_country_for($subscription);
         $method = (string)($subscription['payment_method'] ?? 'paystack');
+        if (($heldTo = plan_smartship_hold($db, $subscription, (float)$totals['total'], $nowSql)) !== '') {   /* it costs more than the reminder said (plan_smartship.php) */
+            smartship_run_mark($db, $runId, 'held', '', 'the price is higher than the reminder said; new reminder sent, renewal moved to '.$heldTo);
+            return ['ok' => true, 'code' => 'held_for_notice', 'run_id' => $runId, 'next_run_at' => $heldTo.' 00:00:00'];
+        }
         if ($method === 'bank_transfer') $result = bank_transfer_reserve($totals, $customer, $country, (string)$totals['currency']);
         elseif ($method === 'paypal') $result = paypal_pay_with_saved_vault($totals, $customer, (string)$totals['currency']);
         else $result = paystack_pay_with_saved_authorization($totals, $customer, (string)$totals['currency']);
@@ -1050,7 +1080,7 @@ function smartship_run_one(mysqli $db, int $subscriptionId, ?string $now = null)
     } catch (Throwable $error) {
         $errorCode = substr($error->getMessage(), 0, 500);
         $failureCount = (int)($subscription['failure_count'] ?? 0) + 1;
-        $nextRetry = smartship_failure_next_date((string)($subscription['next_run_at'] ?: $nowSql), $failureCount);
+        $nextRetry = smartship_failure_next_date((string)($subscription['next_run_at'] ?: $nowSql), $failureCount, smartship_country_for($subscription));
         if ($nextRetry === null) {
             $paused = 'Renewal failed after retry attempts: '.$errorCode;
             $status = 'paused';
@@ -1080,12 +1110,13 @@ function smartship_run_one(mysqli $db, int $subscriptionId, ?string $now = null)
 
 function smartship_run_due(mysqli $db, ?string $now = null, int $limit = 100): array
 {
-    $stats = ['due' => 0, 'renewed' => 0, 'failed' => 0, 'duplicate' => 0];
+    $stats = ['due' => 0, 'renewed' => 0, 'failed' => 0, 'duplicate' => 0, 'held' => 0];   /* held: waits for a new reminder (plan_smartship_hold()) */
     foreach (smartship_due($db, $now, $limit) as $subscription) {
         $stats['due']++;
         $result = smartship_run_one($db, (int)$subscription['id'], $now);
         if (($result['code'] ?? '') === 'duplicate_run') $stats['duplicate']++;
         elseif (!empty($result['ok']) && ($result['code'] ?? '') === 'renewed') $stats['renewed']++;
+        elseif (($result['code'] ?? '') === 'held_for_notice') $stats['held']++;
         elseif (empty($result['ok'])) $stats['failed']++;
     }
     return $stats;
@@ -1106,7 +1137,7 @@ function smartship_notice_links(int $subscriptionId): array
    total, a line when the price differs from the last delivery's ($oldPrice, m_subscriptions.price), how it is paid, and
    links to skip, change, pause or cancel before it runs. The renewal runs on the scheduled date, so a change is in time
    any time before it. */
-function smartship_notice_message(array $subscription, string $scheduledDate, ?array $order, string $payment, float $oldPrice, array $links): array
+function smartship_notice_message(array $subscription, string $scheduledDate, ?array $order, string $payment, float $oldPrice, array $links, string $rhythm = ''): array
 {
     $date = email_date($scheduledDate);
     $blocks = [eui_p('Your next Smartship order is scheduled for <b>'.esc($date).'</b>:')];
@@ -1117,9 +1148,9 @@ function smartship_notice_message(array $subscription, string $scheduledDate, ?a
             $blocks[] = eui_p('<b>'.notify_fill('Your price for this delivery changes from {old} to {new}.', ['old' => money_in($oldPrice, (string)$order['currency']), 'new' => money_in($next, (string)$order['currency'])]).'</b>');
         }
     } else {
-        $days = max(1, (int)(($subscription['interval_days'] ?? 0) ?: smartship_interval_days()));
-        $blocks[] = eui_p(notify_fill('A delivery every {days} days.', ['days' => $days]));
+        $blocks[] = eui_p(notify_fill('A delivery every {days} days.', ['days' => smartship_interval_of($subscription)]));
     }
+    if ($rhythm !== '') $blocks[] = eui_p('<b>'.esc($rhythm).'</b>');   /* the days between deliveries change (plan_smartship_move_rhythm()) */
     if ($payment !== '') $blocks[] = eui_p(notify_fill('Payment: {payment}.', ['payment' => $payment]));
     $blocks[] = eui_p(notify_fill('Want a change? Swap products, change the date, skip one or pause any time before {cutoff}.', ['cutoff' => $date]));
     $blocks[] = eui_p(eui_link('Skip next', $links['skip']).' &nbsp;|&nbsp; '.eui_link('Change items or date', $links['change']).' &nbsp;|&nbsp; '.eui_link('Pause', $links['pause']).' &nbsp;|&nbsp; '.eui_link('Cancel', $links['cancel']));
@@ -1127,13 +1158,15 @@ function smartship_notice_message(array $subscription, string $scheduledDate, ?a
         'blocks' => $blocks, 'cta' => ['label' => 'Manage my Smartship', 'url' => $links['change']]];
 }
 
-function smartship_queue_notice(mysqli $db, array $subscription, string $scheduledDate): bool
+function smartship_queue_notice(mysqli $db, array $subscription, string $scheduledDate, string $rhythm = ''): bool
 {
     if (!function_exists('notify_send')) return false;
     $email = strtolower((string)$subscription['email']);
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
-    $m = smartship_notice_message($subscription, $scheduledDate, smartship_email_order($db, $subscription), smartship_payment_text($db, $subscription),
-        (float)($subscription['price'] ?? 0), smartship_notice_links((int)$subscription['id']));
+    $order = smartship_email_order($db, $subscription);
+    if ($order) plan_smartship_quote_save($db, (int)$subscription['id'], $scheduledDate, (float)$order['total']);   /* what this reminder says it costs */
+    $m = smartship_notice_message($subscription, $scheduledDate, $order, smartship_payment_text($db, $subscription),
+        (float)($subscription['price'] ?? 0), smartship_notice_links((int)$subscription['id']), $rhythm);
     return notify_send($email, (string)($subscription['name'] ?? ''), 'account_smartship_notice', $m['subject'], $m['heading'], [], $m['cta'],
         'smartship-notice:'.(int)$subscription['id'].':'.$scheduledDate, ['preheader' => $m['preheader'], 'blocks' => $m['blocks']]);
 }
@@ -1148,17 +1181,22 @@ function smartship_send_notices(mysqli $db, ?string $now = null, int $limit = 20
     if (!$stmt->execute()) return 0;
     $sent = 0;
     $result = $stmt->get_result();
-    while ($subscription = $result->fetch_assoc()) {
-        $id = (int)$subscription['id'];
-        $key = $id.':'.$noticeDate;
-        $email = strtolower((string)$subscription['email']);
-        $insert = $db->prepare('INSERT IGNORE INTO m_smartship_notices (subscription_id,scheduled_date,notice_key,email) VALUES (?,?,?,?)');
-        if (!$insert) continue;
-        $insert->bind_param('isss', $id, $noticeDate, $key, $email);
-        if (!$insert->execute() || $insert->affected_rows !== 1) continue;
-        if (smartship_queue_notice($db, $subscription, $noticeDate)) $sent++;
-    }
+    while ($subscription = $result->fetch_assoc()) if (smartship_notify($db, $subscription, $noticeDate)) $sent++;
     return $sent;
+}
+
+/* Send the reminder for one renewal, once per Smartship and date. */
+function smartship_notify(mysqli $db, array $subscription, string $scheduledDate): bool
+{
+    $id = (int)$subscription['id'];
+    $key = $id.':'.$scheduledDate;
+    $email = strtolower((string)$subscription['email']);
+    $insert = $db->prepare('INSERT IGNORE INTO m_smartship_notices (subscription_id,scheduled_date,notice_key,email) VALUES (?,?,?,?)');
+    if (!$insert) return false;
+    $insert->bind_param('isss', $id, $scheduledDate, $key, $email);
+    if (!$insert->execute() || $insert->affected_rows !== 1) return false;
+    $rhythm = plan_smartship_move_rhythm($db, $subscription);
+    return smartship_queue_notice($db, $subscription, $scheduledDate, $rhythm);
 }
 
 /* Does this customer account have a Smartship that is not cancelled? The account page keeps its Smartship card for such a
@@ -1222,9 +1260,9 @@ function smartship_create(mysqli $db, array $actor, array $lines, string $paymen
     if (!smartship_offered($country)) return ['ok' => false, 'message' => smartship_unoffered_text($country).' Every bottle can be ordered one-time from the shop.'];
     /* one payment route per country: a United States Smartship renews through PayPal, a Nigerian one never does */
     if (!payment_method_allowed_in($paymentMethod, (string)$country['country_code'])) return ['ok' => false, 'message' => 'That way of paying is not offered for Smartship in '.(string)($country['name'] ?? 'this country').'.'];
-    $nextRun = date('Y-m-d 00:00:00', max(strtotime('today'), strtotime($nextDate) ?: time()));
+    $nextRun = plan_smartship_day_from(date('Y-m-d', max(strtotime('today'), strtotime($nextDate) ?: time())), $country, date('Y-m-d')).' 00:00:00';
     $nextShip = date('Y-m-d', strtotime($nextRun));
-    $interval = smartship_interval_days();
+    $interval = smartship_interval_days($country);
     $memberId = (string)($actor['member_id'] ?? '');
     $personRef = (string)($actor['person_ref'] ?? '');
     $name = substr(trim((string)($profile['name'] ?? $actor['name'] ?? '')), 0, 190);
@@ -1268,16 +1306,15 @@ function smartship_skip_next(mysqli $db, int $subscriptionId, array $actor): arr
     try {
         $sub = smartship_owned($db, $subscriptionId, $actor, true);
         if (!$sub) throw new RuntimeException('Smartship not found.');
-        $interval = max(1, (int)($sub['interval_days'] ?: smartship_interval_days()));
         $base = smartship_date_sql((string)($sub['next_run_at'] ?: $sub['next_ship'] ?: 'today'));
-        $next = date('Y-m-d H:i:s', strtotime($base.' +'.$interval.' days'));
+        $next = plan_smartship_day($base.' +'.smartship_interval_of($sub).' days', smartship_country_for($sub)).' 00:00:00';
         $nextShip = date('Y-m-d', strtotime($next));
         $stmt = $db->prepare('UPDATE m_subscriptions SET next_run_at=?,next_ship=?,failure_count=0,updated_at=NOW() WHERE id=?');
         $stmt->bind_param('ssi', $next, $nextShip, $subscriptionId);
         $stmt->execute();
         smartship_audit($db, $subscriptionId, 'skip_next', (string)$actor['owner_kind'], (string)($actor['user_id'] ?? $actor['person_ref'] ?? ''), 'Skipped next renewal', $sub, ['next_run_at' => $next]);
         $db->commit();
-        return ['ok' => true, 'message' => 'Next Smartship skipped.'];
+        return ['ok' => true, 'message' => 'Next Smartship skipped.'.plan_smartship_gap_text($sub, $base, $nextShip)];
     } catch (Throwable $error) {
         @$db->rollback();
         return ['ok' => false, 'message' => $error->getMessage()];
@@ -1314,6 +1351,7 @@ function smartship_change_items(mysqli $db, int $subscriptionId, array $actor, a
         $update->execute();
         smartship_audit($db, $subscriptionId, 'change_items', (string)$actor['owner_kind'], (string)($actor['user_id'] ?? $actor['person_ref'] ?? ''), 'Changed Smartship items', $sub, ['lines' => $clean]);
         $db->commit();
+        plan_smartship_requote($db, $subscriptionId);   /* a reminder already sent no longer holds the renewal at the old cost */
         return ['ok' => true, 'message' => 'Smartship items updated.'];
     } catch (Throwable $error) {
         @$db->rollback();
@@ -1325,10 +1363,14 @@ function smartship_change_date(mysqli $db, int $subscriptionId, array $actor, st
 {
     $ts = strtotime($date);
     if (!$ts || $ts < strtotime('today')) return ['ok' => false, 'message' => 'Choose today or a future date.'];
-    $next = date('Y-m-d 00:00:00', $ts);
-    $nextShip = date('Y-m-d', $ts);
+    $sub = smartship_owned($db, $subscriptionId, $actor);
+    $country = $sub ? smartship_country_for($sub) : null;
+    $nextShip = $sub ? plan_smartship_day_from(date('Y-m-d', $ts), $country, date('Y-m-d')) : date('Y-m-d', $ts);
+    $next = $nextShip.' 00:00:00';
     [$ok, $message] = smartship_update_status_or_date($db, $subscriptionId, $actor, '', '', ['next_run_at' => $next, 'next_ship' => $nextShip]);
-    return ['ok' => $ok, 'message' => $ok ? 'Smartship date updated.' : $message];
+    $gap = $ok ? plan_smartship_gap_text($sub, smartship_date_sql((string)($sub['next_run_at'] ?: $sub['next_ship'] ?: 'today')), $nextShip) : '';
+    if ($ok && $nextShip !== date('Y-m-d', $ts)) return ['ok' => true, 'message' => 'Smartship date updated to '.date('l, M j', strtotime($nextShip)).'. '.plan_smartship_day_text($country).$gap];
+    return ['ok' => $ok, 'message' => $ok ? 'Smartship date updated.'.$gap : $message];
 }
 
 function smartship_update_status_or_date(mysqli $db, int $subscriptionId, array $actor, string $status, string $reason, array $fields = []): array
@@ -1406,9 +1448,8 @@ function smartship_resume_date(mysqli $db, array $subscription, ?string $now = n
     $stmt = $db->prepare("SELECT MAX(run_date) FROM m_smartship_runs WHERE subscription_id=? AND outcome='success'");
     if ($stmt) { $stmt->bind_param('i', $id); if ($stmt->execute()) $last = (string)($stmt->get_result()->fetch_row()[0] ?? ''); }
     if ($last === '') $last = (string)($subscription['created_at'] ?? '');
-    $interval = max(1, (int)(($subscription['interval_days'] ?? 0) ?: smartship_interval_days()));
-    $due = $last !== '' ? date('Y-m-d', strtotime(smartship_date_sql($last).' +'.$interval.' days')) : $tomorrow;
-    return max($due, $tomorrow);
+    $due = $last !== '' ? date('Y-m-d', strtotime(smartship_date_sql($last).' +'.smartship_interval_of($subscription).' days')) : $tomorrow;
+    return plan_smartship_day_from(max($due, $tomorrow), smartship_country_for($subscription), $tomorrow);
 }
 
 function smartship_resume(mysqli $db, int $subscriptionId, array $actor): array
@@ -1435,7 +1476,8 @@ function smartship_cancel(mysqli $db, int $subscriptionId, array $actor, string 
    after it follows the new interval (smartship_advance and skip read interval_days). */
 function smartship_change_interval(mysqli $db, int $subscriptionId, array $actor, int $days): array
 {
-    if (!in_array($days, smartship_interval_choices(), true)) return ['ok' => false, 'message' => 'Choose one of the delivery intervals offered.'];
+    $now = smartship_owned($db, $subscriptionId, $actor);
+    if ($now && !in_array($days, smartship_interval_choices($now), true)) return ['ok' => false, 'message' => 'Choose one of the delivery intervals offered.'];
     if (!$db->begin_transaction()) return ['ok' => false, 'message' => 'Could not change the delivery interval.'];
     try {
         $sub = smartship_owned($db, $subscriptionId, $actor, true);

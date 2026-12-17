@@ -216,14 +216,15 @@ function email_sample_account_handover_code(array $f): ?array
     return stockist_handover_email($f['order'], ['id' => 1, 'name' => 'Upward pickup point, Lekki', 'display_name' => 'Upward pickup point, Lekki', 'address' => '12 Admiralty Way, Lekki, Lagos', 'city' => 'Lagos', 'phone' => ''], '482913', 30);
 }
 
-/* The fixture Smartship: GlucoseMax x2 from the fixture order, every 30 days (id 0, so nothing on file is read for it). */
+/* The fixture Smartship: GlucoseMax x2 from the fixture order, at the interval of the fixture's country (id 0, so nothing on file is read for it). */
 function email_sample_smartship(array $f): array
 {
     $first = $f['items'][0] ?? ['product_id' => 0, 'qty' => 1];
+    $days = function_exists('smartship_interval_days') ? smartship_interval_days(country_get((string)$f['cc'])) : 30;
     return ['id' => 0, 'email' => $f['email'], 'name' => $f['name'], 'payment_method' => $f['cc'] === 'NG' ? 'paystack' : 'paypal', 'currency' => $f['currency'],
         'country_code' => $f['cc'], 'owner_kind' => 'customer', 'user_id' => '', 'person_ref' => '', 'product_id' => (int)$first['product_id'], 'qty' => (int)$first['qty'],
-        'interval_days' => 30, 'price' => 0, 'source_order_ref' => '',
-        'next_run_at' => $f['now']->modify('+30 days')->format('Y-m-d 00:00:00'), 'next_ship' => $f['now']->modify('+30 days')->format('Y-m-d')];
+        'interval_days' => $days, 'price' => 0, 'source_order_ref' => '',
+        'next_run_at' => $f['now']->modify('+'.$days.' days')->format('Y-m-d 00:00:00'), 'next_ship' => $f['now']->modify('+'.$days.' days')->format('Y-m-d')];
 }
 
 /* One fixture delivery: the fixture order's lines at the Smartship saving of the fixture's country (none where it does not

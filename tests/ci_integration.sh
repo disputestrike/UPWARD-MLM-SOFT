@@ -26,6 +26,11 @@ web_db='upward_ci_web'
 public_url='https://upward.example.test'
 base="http://127.0.0.1:${web_port}"
 out="$(mktemp -d)"
+# The plan weeks test writes every business it works out to here (build step 6); the recount reads them after the tests.
+plan_exports="${out}/plan-exports"
+mkdir -p "${plan_exports}" && chmod 777 "${plan_exports}"
+plan_exports_host="$(cygpath -w "${plan_exports}" 2>/dev/null || printf '%s' "${plan_exports}")"
+app_extra=()
 
 # Git Bash on Windows rewrites arguments that look like Unix paths; container paths must arrive as written.
 docker() { MSYS_NO_PATHCONV=1 command docker "$@"; }
@@ -64,6 +69,7 @@ run_app() {
     -e DB_PASS=upward-ci-only \
     -e DB_NAME=upward_ci \
     -v "${workspace}:/workspace:ro" \
+    ${app_extra[@]+"${app_extra[@]}"} \
     "${image}" "$@"
 }
 
@@ -246,8 +252,50 @@ if [ "${CI_IMAGE_ONLY:-0}" = '1' ]; then
 else
   echo '== every tests/*_integration_test.php, in name order, against the migrated empty database'
   for test_path in tests/*_integration_test.php; do
+    app_extra=()
+    if [ "${test_path}" = 'tests/plan_weeks_integration_test.php' ]; then app_extra=(-v "${plan_exports_host}:/plan-exports" -e PLAN_EXPORT_DIR=/plan-exports); fi
     if run_app php "/workspace/${test_path}"; then pass "${test_path}"; else fail "${test_path}"; fi
   done
+  app_extra=()
+
+  # Build step 6, the parallel run: a second pay engine written apart from the PHP one, from the plan text, works every
+  # revision of every week the plan weeks test stored out again and compares every partner, line and carried balance to
+  # the cent, and judges every order from the shop's records. The test lists each file it wrote in manifest.txt (name,
+  # weeks, revisions, sha256): every listed file must be there and recounted, week for week and revision for revision.
+  echo '== the independent recount of the plan weeks test (tools/plan_recount/recount.py)'
+  python=''
+  for candidate in python3 python; do   # a Windows store stub answers to the name but is no Python: probe it
+    if command -v "${candidate}" > /dev/null 2>&1 && "${candidate}" -c 'import sys; sys.exit(sys.version_info < (3, 8))' > /dev/null 2>&1; then python="${candidate}"; break; fi
+  done
+  manifest="${plan_exports}/manifest.txt"
+  listed=0; want_weeks=0; want_revisions=0; missing_files=''
+  if [ -f "${manifest}" ]; then
+    while IFS="$(printf '\t')" read -r name weeks revisions sha; do
+      listed=$((listed + 1)); want_weeks=$((want_weeks + weeks)); want_revisions=$((want_revisions + revisions))
+      [ -f "${plan_exports}/${name}" ] || missing_files="${missing_files} ${name}"
+    done < "${manifest}"
+  fi
+  exports_written="$(find "${plan_exports}" -maxdepth 1 -name '*.json.gz' | wc -l | tr -d ' ')"
+  if [ -z "${python}" ]; then
+    fail 'the recount needs python3 on the machine running this script'
+  elif [ "${listed}" -lt 66 ] || [ -n "${missing_files}" ] || [ "${exports_written}" -ne "${listed}" ] || ! grep -q '^pw-01-business\.json\.gz' "${manifest}"; then
+    fail "the plan weeks test wrote every business it lists for the recount (${listed} listed, ${exports_written} files${missing_files:+, missing:${missing_files}})"
+  else
+    recount_files=()
+    while IFS="$(printf '\t')" read -r name _rest; do recount_files+=("${plan_exports}/${name}"); done < "${manifest}"
+    if "${python}" -I tools/plan_recount/recount.py "${recount_files[@]}" > "${out}/recount.txt" 2>&1; then
+      total="$(grep -E '^TOTAL ' "${out}/recount.txt" | tail -n 1 || true)"
+      if [ "${total}" = "TOTAL files=${listed} weeks=${want_weeks} revisions=${want_revisions} differences=0" ]; then
+        pass "the independent recount agrees with every revision of every week of the plan weeks test to the cent (${total})"
+      else
+        fail "the independent recount covered every file, week and revision the test wrote (${total:-no TOTAL line}; expected files=${listed} weeks=${want_weeks} revisions=${want_revisions} differences=0)"
+        grep -E '^(GATE|TOTAL) ' "${out}/recount.txt" | sed 's/^/   /' || true
+      fi
+    else
+      fail 'the independent recount agrees with every revision of every week of the plan weeks test to the cent'
+      grep -v ' OK' "${out}/recount.txt" | head -n 200 | sed 's/^/   /' || true
+    fi
+  fi
 fi
 
 echo '== the schema'

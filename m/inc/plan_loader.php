@@ -661,8 +661,11 @@ function plan_loader_order_facts(mysqli $db, string $closeAt, string $firstClose
         $keepNum = $base > 0 ? $base - $refunded : 1;
         $keepDen = $base > 0 ? $base : 1;
         $kept = [];
+        $listed = count($skipped);
+        $hadPoints = false;
         foreach ($o['lines'] as $l) {
             $sold = plan_loader_points_text((string)$l['line_bv']);
+            if ($sold !== '') $hadPoints = true;
             $pts = plan_loader_points_text((string)$l['line_bv'], $keepNum, $keepDen);
             if ($pts === '') continue;
             $rate = (float)$l['sales_rate'] > 0 ? (string)$l['sales_rate'] : '1';
@@ -682,7 +685,13 @@ function plan_loader_order_facts(mysqli $db, string $closeAt, string $firstClose
             }
             $kept[] = ['line' => (int)$l['line_id'], 'pack' => (int)$l['is_pack'] === 1, 'sold' => $sold, 'points' => $pts, 'usd' => $usdCents];
         }
-        if (!$kept) continue;
+        if (!$kept) {
+            /* less than a hundredth of a point on every line, by a refund within the 30 days or as sold: listed, never lost */
+            if (count($skipped) === $listed) {
+                $skipped[] = ['ref' => $ref, 'why' => $hadPoints ? 'refunded within '.PLAN_LOADER_REFUND_DAYS.' days down to no points' : 'under a hundredth of a point on every line'];
+            }
+            continue;
+        }
         $out[] = ['ref' => $ref, 'at' => $o['at'], 'paid' => $o['paid'], 'user_id' => trim((string)$row['user_id']), 'email' => (string)$row['email'],
             'owner' => trim((string)$row['compensation_sponsor_id']),
             'activated' => isset($proofs[$ref]) && $proofs[$ref] < $o['paid'] ? plan_engine_utc($proofs[$ref]) : null,

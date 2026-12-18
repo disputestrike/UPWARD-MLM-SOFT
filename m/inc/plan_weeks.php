@@ -127,7 +127,8 @@ function plan_weeks_seen_after(string $seen, string $asOf): bool
 }
 
 /*
- * Store one worked-out close as a new revision; the revision before it (if any) stops standing and lets its state go,
+ * Store one worked-out close as a new revision; the revision before it (if any) stops standing and lets its state go
+ * (it keeps its input, its lines and, for the first week, its start, so the recount can work every revision out again),
  * and $corrections are written with it. $prevSha: the fingerprint of the state the close was worked out from; $asOf:
  * the time the shop's records were read up to; $payClose: the close whose pay carries the corrections. All or nothing.
  */
@@ -142,7 +143,7 @@ function plan_weeks_store(mysqli $db, string $family, array $input, array $resul
     $db->begin_transaction();
     try {
         if ($prev) {
-            $off = $db->prepare('UPDATE m_plan_weeks SET is_current=0, state_gz=NULL, start_state_gz=NULL WHERE plan_family=? AND close_at=? AND is_current=1');
+            $off = $db->prepare('UPDATE m_plan_weeks SET is_current=0, state_gz=NULL WHERE plan_family=? AND close_at=? AND is_current=1');
             if (!$off) throw new RuntimeException('plan_weeks_retire_prepare_failed: '.$db->error);
             $off->bind_param('ss', $family, $close);
             if (!$off->execute()) throw new RuntimeException('plan_weeks_retire_failed: '.$off->error);

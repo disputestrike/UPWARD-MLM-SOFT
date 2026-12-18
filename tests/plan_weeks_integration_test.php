@@ -27,8 +27,8 @@ declare(strict_types=1);
  *      and a partner the shop places later on their slot, a placement with no side, a customer's first order of two
  *      products, an email an active and an inactive partner share, a rework stopped half way past the 12 closes (its
  *      line to the cent), a delivery stamped late on a part-refunded order, packs bought before the plan refunded after
- *      week 1 is stored (inside and outside their 30 days) and before a partner joins on one, and plan.first_close saved
- *      as a number.
+ *      week 1 is stored (inside and outside their 30 days, in full and in part) and before a partner joins on one, and
+ *      plan.first_close saved as a number.
  *
  * Everything the test writes carries the prefix PW and is removed at the end (the job commits as it goes, so the test
  * cannot run inside one transaction). It refuses to run over shadow weeks it did not make.
@@ -791,6 +791,7 @@ pw_partners($db, [
     ['PW-YV2', 'PW-YZ', null, null, '2426-12-29 08:30:00', 'NG'],
     ['PW-YP', 'PW-YZ', null, null, '2426-12-15 08:00:00', 'NG'],            // a pack before the plan, refunded inside its 30 days after week 1
     ['PW-YQ', 'PW-YZ', null, null, '2426-11-15 08:00:00', 'NG'],            // a pack before the plan, refunded after its 30 days
+    ['PW-YM', 'PW-YZ', null, null, '2426-12-15 09:00:00', 'NG'],            // a pack before the plan, half refunded inside its 30 days
     ['PW-YO', null, null, null, '2419-03-07 08:00:00', 'NG'],               // an old member whose first site pack (before the plan) is refunded
 ]);
 foreach (['PW-YU', 'PW-YI', 'PW-YI2', 'PW-YL', 'PW-YL2', 'PW-YL3', 'PW-YO'] as $old) {
@@ -824,6 +825,7 @@ $yorders = [
     ['PWY-P0', 'PW-YP', 'pw-yp@weeks.test', '2426-12-20 10:00:00', $pack, ['delivered' => '2426-12-24 10:00:00']],
     ['PWY-O0', 'PW-YO', 'pw-yo@weeks.test', '2426-12-21 10:00:00', $pack, ['delivered' => '2426-12-24 10:00:00']],
     ['PWY-Q0', 'PW-YQ', 'pw-yq@weeks.test', '2426-11-20 10:00:00', $pack, ['delivered' => '2426-11-25 10:00:00']],
+    ['PWY-M0', 'PW-YM', 'pw-ym@weeks.test', '2426-12-20 11:00:00', $pack, ['delivered' => '2426-12-24 10:00:00']],
     ['PWY-G0', '', 'pw-yg@weeks.test', '2426-12-22 10:00:00', $pack, ['delivered' => '2426-12-24 10:00:00']],   // a guest pack before the plan, on the email G signs up with in week 2
     ['PWY-P3', 'PW-YP', 'pw-yp@weeks.test', $at(3, '11:00:00'), [[true, '50', '60.00']], []],   // P's Personal
     ['PWY-O3', 'PW-YO', 'pw-yo@weeks.test', $at(3, '11:30:00'), [[true, '150', '180.00']], []], // O's Premium
@@ -839,7 +841,8 @@ pw_q($db, "INSERT INTO m_payment_adjustments (order_ref,provider,provider_event_
     ('PWY-H1','test','pw-y2','pw-y2','refund_partial',60.00,'USD','2427-02-07 10:00:00'),
     ('PWY-L2','test','pw-y3','pw-y3','refund_full',120.00,'USD','".$at(3, '10:00:00')."'),
     ('PWY-Z3','test','pw-y4','pw-y4','refund_full',30.00,'USD','".$at(5, '10:00:00')."'),
-    ('PWY-SS','test','pw-y5','pw-y5','refund_full',36.00,'USD','2427-05-01 10:00:00')");
+    ('PWY-SS','test','pw-y5','pw-y5','refund_full',36.00,'USD','2427-05-01 10:00:00'),
+    ('PWY-P0','test','pw-y6','pw-y6','refund_full',120.00,'USD','2427-01-10 10:00:00')");   // recorded for a time after the week 1 run
 pw_q($db, "INSERT INTO m_smartship_runs (subscription_id,run_date,due_date,run_key,outcome,order_ref) VALUES (990201,'2427-01-18','2427-01-11','pw-y-ss1','success','PWY-SS')");
 partner_facts_refresh($db);
 pw_setting($db, 'plan.first_close', $F);
@@ -850,9 +853,10 @@ for ($wk = 1; $wk <= 18; $wk++) {
     if ($wk === 2) {                       // after week 1 is stored: three packs bought before the plan refunded in full (P's and O's inside their 30 days, Q's after); W signs up on inactive I's slot
         pw_q($db, "UPDATE m_orders SET payment_status='refunded' WHERE ref IN ('PWY-P0','PWY-O0','PWY-Q0')");
         pw_q($db, "INSERT INTO m_payment_adjustments (order_ref,provider,provider_event_id,provider_adjustment_id,kind,amount,currency,created_at) VALUES
-            ('PWY-P0','test','pw-y6','pw-y6','refund_full',120.00,'USD','2427-01-10 10:00:00'),
             ('PWY-O0','test','pw-y7','pw-y7','refund_full',120.00,'USD','2427-01-10 10:00:00'),
-            ('PWY-Q0','test','pw-y8','pw-y8','refund_full',120.00,'USD','2427-01-10 10:00:00')");
+            ('PWY-Q0','test','pw-y8','pw-y8','refund_full',120.00,'USD','2427-01-10 10:00:00'),
+            ('PWY-M0','test','pw-y10','pw-y10','refund_partial',60.00,'USD','2427-01-10 10:00:00')");
+        pw_q($db, "UPDATE m_orders SET payment_status='partially_refunded' WHERE ref='PWY-M0'");
         pw_partners($db, [['PW-YW', 'PW-YU', 'PW-YU', 'left', $at(2, '09:00:00'), 'NG'], ['PW-YG', 'PW-YZ', null, null, $at(2, '09:30:00'), 'NG']]);
         partner_facts_refresh($db);
         /* G's guest pack refunded in full after the partner facts were last worked out: they still count it */
@@ -902,6 +906,7 @@ pw_ok('Y3 old members whose first site pack was bought in the plan join with Sup
     json_encode([$yj1['PW-YL'] ?? null, $yj1['PW-YL2'] ?? null, array_intersect_key($fpw, ['PW-YL' => 1, 'PW-YL2' => 1, 'PW-YL3' => 1])]));
 $hasNote = static fn (array $w, string $text): bool => (bool)array_filter($w['notes'], static fn ($n) => str_contains((string)$n, $text));
 /* a week's notes as it was first worked out (later runs worked every week out again) */
+$rev1Input = static fn (int $wk): array => ['input' => plan_weeks_unpack((string)pw_one($db, "SELECT input_gz FROM m_plan_weeks WHERE plan_family='{$family}' AND close_at='".pw_close($F, $wk)."' AND revision=1"))];
 $rev1Notes = static fn (int $wk): array => json_decode((string)pw_one($db, "SELECT notes_json FROM m_plan_weeks WHERE plan_family='{$family}' AND close_at='".pw_close($F, $wk)."' AND revision=1"), true) ?: [];
 pw_ok('Y4 an old member the import marked inactive is no link, as the shop pays (comp2_network) and places: no enroller, no parent, said in their week; the 300 points of D under them do not reach U, who is paid no binary',
     array_key_exists('PW-YI', $yj1) && $yj1['PW-YI']['enroller'] === null && $yj1['PW-YI']['parent'] === null && ($yj1['PW-YI']['country_on'] ?? null) === false
@@ -936,14 +941,17 @@ $w1 = $ysnap['w1_after17'];
 pw_ok('Y9 half of H\'s pack refunded 40 days after payment while unshipped does not count; staff mark it delivered when week 1 is outside the 12, and the week 17 run takes the half out: Z\'s Fast Start $10',
     ($yruns[17]['again'][0] ?? '') === pw_close($F, 1) && ($xo($w1, 'PWY-H1')['points'] ?? '') === '50.00' && $xc($w1, 'PW-YZ', 'FS', 'PWY-H1') === 1000,
     json_encode([$yruns[17]['line'], $xo($w1, 'PWY-H1')]));
-pw_ok('Y10 packs bought before the plan, refunded in full inside their 30 days after week 1 is stored: the week 2 run goes back to week 1; P joins as not bought and their first Personal is a pack (Z: $10 Fast Start); old member O\'s Superstar starts from their Premium in the plan; Q\'s pack, refunded after its 30 days, still counts (their Personal is a reorder)',
-    ($yruns[2]['again'][0] ?? '') === pw_close($F, 1) && array_key_exists('PW-YP', $yj1) && empty($yj1['PW-YP']['bought_before']) && !isset($yj1['PW-YP']['first_site_pack_at'])
+$r1j1 = $xj($rev1Input(1));
+pw_ok('Y10 packs bought before the plan, refunded in full inside their 30 days after week 1 is stored: week 1 as first worked out still counts P\'s pack (its refund is recorded for a later time), the week 2 run goes back to week 1; P joins as not bought and their first Personal is a pack (Z: $10 Fast Start); old member O\'s Superstar starts from their Premium in the plan; Q\'s pack, refunded after its 30 days, and M\'s, half refunded inside them, still count (Q\'s Personal is a reorder)',
+    ($yruns[2]['again'][0] ?? '') === pw_close($F, 1) && ($r1j1['PW-YP']['bought_before_ref'] ?? '') === 'PWY-P0' && !empty($r1j1['PW-YP']['bought_before'])
+    && ($r1j1['PW-YO']['first_site_pack_ref'] ?? '') === 'PWY-O0' && array_key_exists('PW-YP', $yj1) && empty($yj1['PW-YP']['bought_before']) && !isset($yj1['PW-YP']['first_site_pack_at'])
     && ($yj1['PW-YP']['hold_from'] ?? '') !== '' && $hasNote($y[1], "PW-YP's pack PWY-P0, bought before the plan, was refunded within 30 days: joined as not bought")
     && $hasNote($y[1], "PW-YO's first site pack PWY-O0, bought before the plan, was refunded within 30 days: joined with Superstar from their first pack in the plan")
     && ($xo($y[3], 'PWY-P3')['kind'] ?? '') === 'pack' && $xc($y[3], 'PW-YZ', 'FS', 'PWY-P3') === 1000
     && !empty($yj1['PW-YO']['bought_before']) && !empty($yj1['PW-YO']['first_site_pack_next']) && !isset($yj1['PW-YO']['first_site_pack_at'])
     && is_int($fpw['PW-YO'] ?? null) && is_int($fpw['PW-YL3'] ?? null) && $fpw['PW-YO'] === $fpw['PW-YL3'] + 2
-    && !empty($yj1['PW-YQ']['bought_before']) && ($xo($y[3], 'PWY-Q3')['kind'] ?? '') === 'reorder',
+    && !empty($yj1['PW-YQ']['bought_before']) && ($xo($y[3], 'PWY-Q3')['kind'] ?? '') === 'reorder'
+    && !empty($yj1['PW-YM']['bought_before']) && ($yj1['PW-YM']['bought_before_ref'] ?? '') === 'PWY-M0',
     json_encode([$yruns[2]['line'], $yj1['PW-YP'] ?? null, $yj1['PW-YO'] ?? null, $yj1['PW-YQ'] ?? null, $xo($y[3], 'PWY-P3'), $xc($y[3], 'PW-YZ', 'FS', 'PWY-P3'), $xo($y[3], 'PWY-Q3'),
         array_intersect_key($fpw, ['PW-YO' => 1, 'PW-YL3' => 1]), array_values(array_filter($y[1]['notes'], static fn ($n) => str_contains((string)$n, 'before the plan')))]));
 $yj2 = $xj($y[2]);

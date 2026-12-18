@@ -17,5 +17,5 @@ return static function (array &$log): void {
     $notices = smartship_send_notices($db);
     $annual = smartship_send_annual_reminders($db);   /* once a year, on the day each Smartship started */
     $runs = smartship_run_due($db);
-    $log[] = 'Smartship: notices='.$notices.' annual='.$annual.' due='.(int)$runs['due'].' renewed='.(int)$runs['renewed'].' failed='.(int)$runs['failed'].' duplicate='.(int)$runs['duplicate'];
+    $log[] = 'Smartship: notices='.$notices.' annual='.$annual.' due='.(int)$runs['due'].' renewed='.(int)$runs['renewed'].' failed='.(int)$runs['failed'].' duplicate='.(int)$runs['duplicate'].' held='.(int)$runs['held'];
 };

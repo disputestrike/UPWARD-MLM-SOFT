@@ -374,7 +374,7 @@ function email_tpl_quiz_objection(array $row, array $rec, string $country = '', 
     $phrases = ['notsure' => 'not being sure it works', 'price' => 'the price', 'pills' => 'too many pills', 'forget' => 'forgetting to take them'];
     if ($objection === '' || !function_exists('quiz_objection_answer') || ($objection !== 'new' && !isset($phrases[$objection]))) return null;
     $p = email_lead_quiz_product($rec, $country);
-    [, $answer] = quiz_objection_answer($objection, $rec, $currency);
+    [, $answer] = quiz_objection_answer($objection, $rec, $currency, $country !== '' && function_exists('country_get') ? country_get($country) : null);   /* built by the scheduler: the reader's country, not the job's */
     $opening = $objection === 'new' ? 'When you took the quiz, you told us you are new to this.' : 'When you took the quiz, you told us what held you back before: '.$phrases[$objection].'.';
     $blocks = [eui_p(esc($opening)), eui_p(esc((string)$answer))];
     $money = function_exists('money_back_line') ? money_back_line() : '';

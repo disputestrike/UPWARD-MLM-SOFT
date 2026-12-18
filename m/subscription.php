@@ -99,7 +99,7 @@ require_once __DIR__.'/inc/header.php';
 ?>
 <div class="wrap acct-head">
   <h1>Smartship</h1>
-  <p>A delivery every <?= (int)smartship_interval_days() ?> days at the Smartship price<?= $discount > 0 ? ', '.esc(number_format($discount, 0)).'% off' : '' ?>. Skip, change, pause or cancel before a renewal runs.</p>
+  <p>A delivery every <?= (int)smartship_interval_days($country) ?> days at the Smartship price<?= $discount > 0 ? ', '.esc(number_format($discount, 0)).'% off' : '' ?>. <?= plan_shop($country) ? esc(plan_smartship_day_text($country)).' ' : '' ?>Skip, change, pause or cancel before a renewal runs.</p>
   <p style="margin-top:.3rem;font-size:.9rem"><a href="<?= $bp ? '/m/distributor.php' : '/m/account.php' ?>" style="color:var(--muted)">&larr; Back to <?= $bp ? 'Business Center' : 'My Account' ?></a></p>
 </div>
 
@@ -125,7 +125,7 @@ require_once __DIR__.'/inc/header.php';
         <label>Qty <input type="number" name="qty[]" min="1" max="20" value="1" required style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"></label>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.6rem">
-        <label>Next renewal <input type="date" name="next_run_at" min="<?= esc(date('Y-m-d')) ?>" value="<?= esc(date('Y-m-d', strtotime('+'.smartship_interval_days().' days'))) ?>" required style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"></label>
+        <label>Next renewal <input type="date" name="next_run_at" min="<?= esc(date('Y-m-d')) ?>" value="<?= esc(date('Y-m-d', strtotime(smartship_first_renewal($country)))) ?>" required style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px"></label>
         <label>Payment method
           <select name="payment_method" style="width:100%;padding:.65rem;border:1px solid var(--line);border-radius:8px">
             <?php if ($renewalRoute === 'paypal'): ?><option value="paypal" selected>Saved PayPal</option><?php else: ?>
@@ -165,7 +165,7 @@ require_once __DIR__.'/inc/header.php';
         <?php endforeach; ?>
         <?php $perDelivery = null; try { $__t = smartship_build_totals($db, $s); $perDelivery = money_in((float)$__t['total'], (string)$__t['currency']); } catch (Throwable $e) { $perDelivery = null; } ?>
         <?php if ($perDelivery !== null): ?><div class="acct-row"><span>Each delivery</span><b><?= esc($perDelivery) ?> <small style="font-weight:400;color:var(--muted)">delivery and tax included</small></b></div><?php endif; ?>
-        <div class="acct-row"><span>How often</span><b>Every <?= (int)(((int)$s['interval_days']) ?: smartship_interval_days()) ?> days</b></div>
+        <div class="acct-row"><span>How often</span><b>Every <?= smartship_interval_of($s) ?> days</b></div>
         <div class="acct-row"><span>Payment</span><b><?= esc(smartship_payment_text($db, $s)) ?></b></div>
         <div class="acct-row"><span>Next renewal</span><b><?= $status === 'active' && $next ? esc(date('M j, Y', strtotime($next))) : esc(us_label(ucfirst($status))) ?></b></div>
 
@@ -199,15 +199,17 @@ require_once __DIR__.'/inc/header.php';
           </div>
           <button class="btn btn-out" type="submit">Save items</button>
         </form>
+        <?php if (smartship_interval_choices($s) !== [smartship_interval_of($s)]): /* a Brand Partner's Smartship where the Reward Plan runs has one rhythm */ ?>
         <form method="post" style="margin-top:.7rem">
           <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $sid ?>"><input type="hidden" name="action" value="interval">
-          <?php $__curInterval = (int)(((int)$s['interval_days']) ?: smartship_interval_days()); $__choices = smartship_interval_choices(); ?>
+          <?php $__curInterval = smartship_interval_of($s); $__choices = smartship_interval_choices($s); ?>
           <label>Deliver every <select name="interval_days" style="width:100%;padding:.55rem;border:1px solid var(--line);border-radius:8px">
             <?php if (!in_array($__curInterval, $__choices, true)): ?><option value="<?= $__curInterval ?>" selected disabled><?= $__curInterval ?> days (now)</option><?php endif; ?>
             <?php foreach ($__choices as $__d): ?><option value="<?= (int)$__d ?>"<?= $__d === $__curInterval ? ' selected' : '' ?>><?= (int)$__d ?> days</option><?php endforeach; ?>
           </select></label>
           <button class="btn btn-out" type="submit" style="margin-top:.45rem">Save how often</button>
         </form>
+        <?php endif; ?>
         <?php if (smartship_payment_choice_offered($s)): $__hasCard = (bool)paystack_authorization_for($db, '', (string)$s['user_id']); ?>
         <form method="post" style="margin-top:.7rem">
           <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $sid ?>"><input type="hidden" name="action" value="payment">

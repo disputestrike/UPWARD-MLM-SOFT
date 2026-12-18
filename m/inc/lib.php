@@ -827,6 +827,7 @@ require_once __DIR__.'/ranks.php';
 require_once __DIR__.'/activity.php';
 require_once __DIR__.'/pricing.php';
 require_once __DIR__.'/plan_shop.php';   /* the Reward Plan's shop rules: the lowest bottle price, which packs are sold where and to whom */
+require_once __DIR__.'/plan_smartship.php';   /* and its Smartship: every 28 days, charged Tuesday to Saturday */
 require_once __DIR__.'/paystack.php';
 require_once __DIR__.'/bank_transfer.php';
 require_once __DIR__.'/members.php';

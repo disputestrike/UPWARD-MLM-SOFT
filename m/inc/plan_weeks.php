@@ -12,8 +12,11 @@ declare(strict_types=1);
  *   1. Looks again at the stored weeks of the last 12 closes, at any older week a refund, or a shipping or delivery
  *      stamp on a refunded order, recorded since it was last read could change (a refund counts within 30 days of
  *      delivery, however late the delivery; a pack bought before the plan and refunded in full within its 30 days
- *      sends the run back to the week a partner joined in on it), and at any older week worked out from a week before
- *      it that no longer stands (a run that stopped half way). When a week's order facts are no longer what was worked out (a refund
+ *      sends the run back to the week a partner joined in on it, and an order of a customer's before the plan refunded
+ *      so to the first week, whose start names the customers who bought before the plan), and at any older week worked
+ *      out from a week before it that no longer stands (a run that stopped half way). A refund recorded in the last
+ *      PLAN_WEEKS_SEEN_MARGIN seconds before a run read the records counts as recorded after it, so one recorded while
+ *      a run reads, or under a clock a little off, is not missed. When a week's order facts are no longer what was worked out (a refund
  *      inside the 30 days, a Smartship paid within 7 days of its due day that now counts in an earlier week, a payment
  *      recorded late), or it was worked out from a week before it that no longer stands, that week and every week after it are
  *      worked out again from the state before it, stored as new revisions, and the difference for each partner and way
@@ -21,8 +24,10 @@ declare(strict_types=1);
  *      worked out again keeps everything else it had: the partners who joined in it, as they joined (sponsor,
  *      placement, sign-up, old purchases, title), the switches, the proofs waiting at its close, and who each of its
  *      orders was matched to. Office moves, new sign-ups on a customer's email and email fixes made later never reach
- *      back into a closed week; only the order facts do, and a refund within the 30 days of the pack bought before the
- *      plan that a partner's join rests on (plan_loader_frozen_bought()).
+ *      back into a closed week; only the order facts do, a refund within the 30 days of the pack bought before the
+ *      plan that a partner's join rests on (plan_loader_frozen_bought()), and of a customer's orders before the plan
+ *      (the first week starts from the customers who bought before the plan as they stand). The weeks older than the
+ *      first one looked at again were read up to now too (nothing recorded since changes them), and say so (as_of).
  *   2. Works out every close since the last one stored, oldest first, up to the latest close that has passed, once the
  *      partner facts (job 47) include everyone who signed up before it.
  * Run twice with nothing new, it stores nothing. Each week is stored in its own transaction, so a stop half way leaves
@@ -37,6 +42,7 @@ require_once __DIR__.'/plan_loader.php';
 
 const PLAN_WEEKS_RECHECK = 12;      // closes always looked at again (late Smartships, refunds of orders delivered on time)
 const PLAN_WEEKS_MAX_NEW = 60;      // most new closes worked out in one run (a long stop is caught up over a few runs)
+const PLAN_WEEKS_SEEN_MARGIN = 120; // seconds before a run's read in which a refund still counts as recorded after it
 
 function plan_weeks_ready(mysqli $db): bool
 {
@@ -91,12 +97,33 @@ function plan_weeks_state_json(array $state): string
     return json_encode($state, PLAN_LOADER_JSON);
 }
 
-/* The state the plan starts from: nobody yet, and the customers who bought before the plan (their next order counts). */
-function plan_weeks_start_state(mysqli $db, array $world, string $firstClose): array
+/* The state the plan starts from: nobody yet, and the customers who bought before the plan, as the shop's records stand
+   at $asOf (their next order counts as a reorder). */
+function plan_weeks_start_state(mysqli $db, array $world, string $firstClose, string $asOf): array
 {
     $state = plan_engine_state_new();
-    $state['seen'] = plan_loader_customers_before($db, $world, $firstClose);
+    $state['seen'] = plan_loader_customers_before($db, $world, $firstClose, $asOf);
     return $state;
+}
+
+/* The first week's start as stored, less the customers whose every order before the plan is now refunded in full within
+   its 30 days (plan_loader_customers_standing): [state, its fingerprint]. Only ever takes away, so a sign-up on a
+   customer's email or an email fixed later never reaches back into it. */
+function plan_weeks_start_again(mysqli $db, int $weekId, string $firstClose, string $asOf): array
+{
+    $blob = plan_weeks_row($db, $weekId)['start_state_gz'];
+    $state = plan_weeks_unpack($blob);
+    $raw = (string)gzuncompress((string)$blob);
+    $left = array_intersect_key($state['seen'], plan_loader_customers_standing($db, $firstClose, $asOf));
+    if (count($left) === count($state['seen'])) return [$state, hash('sha256', $raw)];
+    $state['seen'] = $left;
+    return [$state, hash('sha256', plan_weeks_state_json($state))];
+}
+
+/* A refund recorded at $seen was recorded after a read up to $asOf, or so near it that the read may have missed it. */
+function plan_weeks_seen_after(string $seen, string $asOf): bool
+{
+    return plan_engine_ts($seen) > plan_engine_ts($asOf) - PLAN_WEEKS_SEEN_MARGIN;
 }
 
 /*
@@ -303,7 +330,7 @@ function plan_weeks_recheck_from(mysqli $db, array $stored, int $from, string $n
     for ($i = 1; $i < $from; $i++) {
         if (!hash_equals((string)$older[$i - 1]['state_sha256'], (string)$older[$i]['prev_state_sha256'])) { $best = $i; break; }
     }
-    $since = min(array_map(static fn ($r) => (string)$r['as_of'], $older));
+    $since = plan_engine_utc(plan_engine_ts(min(array_map(static fn ($r) => (string)$r['as_of'], $older))) - PLAN_WEEKS_SEEN_MARGIN);
     $index = [];
     foreach ($stored as $i => $r) $index[(string)$r['close_at']] = $i;
     $before = plan_engine_utc(plan_engine_ts((string)$stored[$from]['close_at']) - 7 * 86400 + (PLAN_LOADER_LATE_SMARTSHIP_DAYS + 1) * 86400);
@@ -315,7 +342,7 @@ function plan_weeks_recheck_from(mysqli $db, array $stored, int $from, string $n
         $i = $index[plan_engine_close_of((string)$r['paid_at'], $rules)] ?? null;
         if ($i === null) continue;
         foreach ([$i - 2, $i - 1, $i] as $j) {
-            if ($j >= 0 && $j < $best && (string)$r['seen'] > (string)$older[$j]['as_of']) $best = $j;
+            if ($j >= 0 && $j < $best && plan_weeks_seen_after((string)$r['seen'], (string)$older[$j]['as_of'])) $best = $j;
         }
     }
     return $best;
@@ -324,13 +351,15 @@ function plan_weeks_recheck_from(mysqli $db, array $stored, int $from, string $n
 /*
  * The first stored week a partner joined in on a pack bought before the plan (bought_before_ref), or with Superstar from
  * one (first_site_pack_ref), that has since been refunded in full within its 30 days, recorded after that week was last
- * read: that week is worked out again whatever its own orders (plan_loader_frozen_bought()). null when there is none.
+ * read: that week is worked out again whatever its own orders (plan_loader_frozen_bought()). Else the first week, when
+ * such a refund of an order before the plan, recorded after it was last read, changes the customers it starts from.
+ * null when there is none.
  */
-function plan_weeks_bought_gone_from(mysqli $db, array $stored, string $nowUtc): ?int
+function plan_weeks_bought_gone_from(mysqli $db, array $stored, string $first, string $nowUtc): ?int
 {
     if (!$stored) return null;
     $firstOpen = plan_engine_utc(plan_engine_ts((string)$stored[0]['close_at']) - 7 * 86400);
-    $since = min(array_map(static fn ($r) => (string)$r['as_of'], $stored));
+    $since = plan_engine_utc(plan_engine_ts(min(array_map(static fn ($r) => (string)$r['as_of'], $stored))) - PLAN_WEEKS_SEEN_MARGIN);
     $seen = [];
     foreach (plan_loader_rows($db, "SELECT o.ref, MAX(GREATEST(a.created_at, COALESCE(o.shipped_at, a.created_at), COALESCE(o.delivered_at, a.created_at))) seen
         FROM m_payment_adjustments a JOIN m_orders o ON o.ref=a.order_ref
@@ -341,9 +370,16 @@ function plan_weeks_bought_gone_from(mysqli $db, array $stored, string $nowUtc):
     if (!$seen) return null;
     $gone = plan_loader_refunded_in_full($db, array_map('strval', array_keys($seen)), $nowUtc);
     if (!$gone) return null;
+    /* the first week, when its start loses a customer */
+    foreach ($gone as $ref => $yes) {
+        if (!plan_weeks_seen_after($seen[(string)$ref], (string)$stored[0]['as_of'])) continue;
+        [, $sha] = plan_weeks_start_again($db, (int)$stored[0]['id'], $first, $nowUtc);
+        if (!hash_equals((string)$stored[0]['prev_state_sha256'], $sha)) return 0;
+        break;
+    }
     foreach ($stored as $i => $row) {
         $fresh = [];
-        foreach ($gone as $ref => $yes) if ($seen[(string)$ref] > (string)$row['as_of']) $fresh[(string)$ref] = true;
+        foreach ($gone as $ref => $yes) if (plan_weeks_seen_after($seen[(string)$ref], (string)$row['as_of'])) $fresh[(string)$ref] = true;
         if (!$fresh) continue;
         $input = plan_weeks_unpack((string)plan_weeks_row($db, (int)$row['id'])['input_gz']);
         foreach ($input['partners'] ?? [] as $p) {
@@ -411,7 +447,7 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
         /* 1. the stored weeks that can still change, looked at again */
         $n = count($stored);
         $from = plan_weeks_recheck_from($db, $stored, max(0, $n - PLAN_WEEKS_RECHECK), $nowUtc, $rules);
-        $gone = plan_weeks_bought_gone_from($db, $stored, $nowUtc);
+        $gone = plan_weeks_bought_gone_from($db, $stored, $first, $nowUtc);
         if ($gone !== null && $gone < $from) $from = $gone;
         $state = null;
         $stateSha = '';
@@ -421,8 +457,7 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
         for ($i = $from; $i < $n; $i++) {
             $row = $stored[$i];
             if ($i === 0) {
-                $start0 = plan_weeks_row($db, (int)$row['id']);
-                $prevSha = hash('sha256', (string)gzuncompress((string)$start0['start_state_gz']));
+                [$start0, $prevSha] = plan_weeks_start_again($db, (int)$row['id'], $first, $nowUtc);
             } else {
                 $prevSha = (string)$stored[$i - 1]['state_sha256'];
             }
@@ -435,12 +470,15 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
                 }
                 $again = true;
                 if ($i === 0) {
-                    $state = plan_weeks_unpack((string)$start0['start_state_gz']);
+                    $state = $start0;
                 } else {
                     $state = plan_weeks_unpack(plan_weeks_row($db, (int)$stored[$i - 1]['id'])['state_gz']);
                 }
                 $stateSha = $prevSha;
-                $why = $sameOrders ? 'worked out again: the week before it no longer stands' : 'worked out again: its orders changed (a refund, a late Smartship or a payment recorded late)';
+                $why = !$sameOrders ? 'worked out again: its orders changed (a refund, a late Smartship or a payment recorded late)'
+                    : ($i === 0 && !hash_equals((string)$row['prev_state_sha256'], $prevSha) ? 'worked out again: a customer\'s orders before the plan were refunded within 30 days'
+                    : ($i === $gone ? 'worked out again: a pack bought before the plan that a partner joined on was refunded within 30 days'
+                    : 'worked out again: the week before it no longer stands'));
             } else {
                 $why = $sameOrders ? 'worked out again: the week before it changed' : 'worked out again: its orders changed (a refund, a late Smartship or a payment recorded late)';
             }
@@ -452,7 +490,7 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
             $result = plan_engine_close($state, $loaded['week'], $rules);
             $fix = plan_engine_settle([['close_at' => $row['close_at'], 'lines' => plan_weeks_lines($db, (int)$row['id'])]],
                 [['close_at' => $row['close_at'], 'lines' => $result['lines']]]);
-            $start = $i === 0 ? plan_weeks_unpack((string)$full['start_state_gz']) : null;
+            $start = $i === 0 ? $start0 : null;
             plan_weeks_store($db, $family, $loaded['week'], $result, $loaded, $fingerprint, $why, $start, $fix, $payClose, $stateSha, $nowUtc);
             foreach ($fix as $c) {
                 if ((int)$c['cents'] > 0) $plus += (int)$c['cents']; else $minus += (int)$c['cents'];
@@ -461,6 +499,7 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
             $state = $result['state'];
             $stateSha = hash('sha256', plan_weeks_state_json($state));
         }
+        for ($i = 0; $i < $from; $i++) $looked[] = (int)$stored[$i]['id'];   // older than the re-check: nothing recorded since changes them
         if ($looked) {
             /* read up to now and unchanged: a refund already seen does not send the run back to these weeks again */
             $mark = $db->prepare('UPDATE m_plan_weeks SET as_of=? WHERE id IN ('.implode(',', $looked).') AND as_of<?');
@@ -473,7 +512,7 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
         $next = $stored ? plan_engine_ts((string)end($stored)['close_at']) + 7 * 86400 : plan_engine_ts($first);
         $startState = null;
         if (!$stored) {
-            $startState = plan_weeks_start_state($db, $world, $first);
+            $startState = plan_weeks_start_state($db, $world, $first, $nowUtc);
             $state = $startState;
             $stateSha = hash('sha256', plan_weeks_state_json($state));
         } elseif ($state === null && $next <= plan_engine_ts($latest)) {

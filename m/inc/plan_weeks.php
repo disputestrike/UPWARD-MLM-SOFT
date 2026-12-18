@@ -11,8 +11,9 @@ declare(strict_types=1);
  * plan_weeks_run() does, in one run:
  *   1. Looks again at the stored weeks of the last 12 closes, at any older week a refund, or a shipping or delivery
  *      stamp on a refunded order, recorded since it was last read could change (a refund counts within 30 days of
- *      delivery, however late the delivery), and at any older week worked out from a week before it that no longer
- *      stands (a run that stopped half way). When a week's order facts are no longer what was worked out (a refund
+ *      delivery, however late the delivery; a pack bought before the plan and refunded in full within its 30 days
+ *      sends the run back to the week a partner joined in on it), and at any older week worked out from a week before
+ *      it that no longer stands (a run that stopped half way). When a week's order facts are no longer what was worked out (a refund
  *      inside the 30 days, a Smartship paid within 7 days of its due day that now counts in an earlier week, a payment
  *      recorded late), or it was worked out from a week before it that no longer stands, that week and every week after it are
  *      worked out again from the state before it, stored as new revisions, and the difference for each partner and way
@@ -20,7 +21,8 @@ declare(strict_types=1);
  *      worked out again keeps everything else it had: the partners who joined in it, as they joined (sponsor,
  *      placement, sign-up, old purchases, title), the switches, the proofs waiting at its close, and who each of its
  *      orders was matched to. Office moves, new sign-ups on a customer's email and email fixes made later never reach
- *      back into a closed week; only the order facts do.
+ *      back into a closed week; only the order facts do, and a refund within the 30 days of the pack bought before the
+ *      plan that a partner's join rests on (plan_loader_frozen_bought()).
  *   2. Works out every close since the last one stored, oldest first, up to the latest close that has passed, once the
  *      partner facts (job 47) include everyone who signed up before it.
  * Run twice with nothing new, it stores nothing. Each week is stored in its own transaction, so a stop half way leaves
@@ -253,6 +255,10 @@ function plan_weeks_again_input(mysqli $db, array $world, array $before, array $
     $close = (string)$storedInput['close_at'];
     $facts ??= plan_loader_order_facts($db, $close, $firstClose, $rules, $asOf);
     $rows = array_values($storedInput['partners'] ?? []);
+    $refs = [];
+    foreach ($rows as $p) foreach (['bought_before_ref', 'first_site_pack_ref'] as $k) if (isset($p[$k])) $refs[] = (string)$p[$k];
+    $frozen = plan_loader_frozen_bought($world, $rows, plan_loader_refunded_in_full($db, $refs, $asOf), $firstClose);
+    $rows = $frozen['rows'];
     $byId = [];
     foreach ($rows as $p) $byId[(string)$p['id']] = $p;
     $c = plan_loader_classify($facts, $world, $before, $rules, plan_weeks_frozen_matches($storedInput, $storedSkipped), $byId);
@@ -264,16 +270,17 @@ function plan_weeks_again_input(mysqli $db, array $world, array $before, array $
     $country = [];
     foreach ($storedInput['country'] ?? [] as $id => $flag) if (isset($before['p'][(string)$id])) $country[(string)$id] = $flag;
     $pending = array_filter($pending, static fn ($id) => isset($before['p'][(string)$id]) || isset($joined[(string)$id]), ARRAY_FILTER_USE_KEY);
-    /* why a partner of the week joined without a link: said when they joined, and still true, since they join as they did */
+    /* why a partner of the week joined as they did (without a link, or not on a pack bought before the plan): said when
+       they joined, and still true, since they join as they did */
     $kept = array_filter(array_map('strval', $storedNotes), static function (string $n) use ($byId): bool {
         $id = strstr($n, ' ', true) ?: '';
         if (str_ends_with($id, "'s")) $id = substr($id, 0, -2);
-        return isset($byId[$id]) && (bool)preg_match('/: joined with no (parent|enroller)$/', $n);
+        return isset($byId[$id]) && (bool)preg_match('/: joined (with no (parent|enroller)|as not bought|as bought on another pack|with Superstar from (their first pack in the plan|another site pack))$/', $n);
     });
     return [
         'week' => ['close_at' => $close, 'partners' => $people['partners'], 'country' => $country, 'orders' => $c['orders'], 'pending' => $pending],
         'skipped' => array_merge($facts['skipped'], $c['skipped']),
-        'notes' => array_values(array_unique(array_merge($kept, $people['notes'], $c['notes']))),
+        'notes' => array_values(array_unique(array_merge($kept, $frozen['notes'], $people['notes'], $c['notes']))),
         'digest' => $facts['digest'],
     ];
 }
@@ -312,6 +319,38 @@ function plan_weeks_recheck_from(mysqli $db, array $stored, int $from, string $n
         }
     }
     return $best;
+}
+
+/*
+ * The first stored week a partner joined in on a pack bought before the plan (bought_before_ref), or with Superstar from
+ * one (first_site_pack_ref), that has since been refunded in full within its 30 days, recorded after that week was last
+ * read: that week is worked out again whatever its own orders (plan_loader_frozen_bought()). null when there is none.
+ */
+function plan_weeks_bought_gone_from(mysqli $db, array $stored, string $nowUtc): ?int
+{
+    if (!$stored) return null;
+    $firstOpen = plan_engine_utc(plan_engine_ts((string)$stored[0]['close_at']) - 7 * 86400);
+    $since = min(array_map(static fn ($r) => (string)$r['as_of'], $stored));
+    $seen = [];
+    foreach (plan_loader_rows($db, "SELECT o.ref, MAX(GREATEST(a.created_at, COALESCE(o.shipped_at, a.created_at), COALESCE(o.delivered_at, a.created_at))) seen
+        FROM m_payment_adjustments a JOIN m_orders o ON o.ref=a.order_ref
+        WHERE a.kind IN ('refund_full','refund_partial') AND a.created_at<=? AND o.paid_at IS NOT NULL AND o.paid_at<?
+        GROUP BY o.ref HAVING seen>?", 'sss', [$nowUtc, $firstOpen, $since]) as $r) {
+        $seen[(string)$r['ref']] = (string)$r['seen'];
+    }
+    if (!$seen) return null;
+    $gone = plan_loader_refunded_in_full($db, array_map('strval', array_keys($seen)), $nowUtc);
+    if (!$gone) return null;
+    foreach ($stored as $i => $row) {
+        $fresh = [];
+        foreach ($gone as $ref => $yes) if ($seen[(string)$ref] > (string)$row['as_of']) $fresh[(string)$ref] = true;
+        if (!$fresh) continue;
+        $input = plan_weeks_unpack((string)plan_weeks_row($db, (int)$row['id'])['input_gz']);
+        foreach ($input['partners'] ?? [] as $p) {
+            foreach (['bought_before_ref', 'first_site_pack_ref'] as $k) if (isset($p[$k]) && isset($fresh[(string)$p[$k]])) return $i;
+        }
+    }
+    return null;
 }
 
 function plan_weeks_money_signed(int $cents): string
@@ -367,11 +406,13 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
         }
         $missing = plan_loader_facts_missing($db, $latest);
         if ($missing > 0) throw new RuntimeException("partner facts are behind: {$missing} Brand Partner(s) who signed up before the close of {$latest} are not in them yet (job 47)");
-        $world = plan_loader_world($db, $first, $rules);
+        $world = plan_loader_world($db, $first, $rules, $nowUtc);
 
         /* 1. the stored weeks that can still change, looked at again */
         $n = count($stored);
         $from = plan_weeks_recheck_from($db, $stored, max(0, $n - PLAN_WEEKS_RECHECK), $nowUtc, $rules);
+        $gone = plan_weeks_bought_gone_from($db, $stored, $nowUtc);
+        if ($gone !== null && $gone < $from) $from = $gone;
         $state = null;
         $stateSha = '';
         $again = false;
@@ -388,7 +429,7 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
             $facts = plan_loader_order_facts($db, (string)$row['close_at'], $first, $rules, $nowUtc);
             $sameOrders = hash_equals((string)$row['orders_digest'], $facts['digest']);
             if (!$again) {
-                if ($sameOrders && hash_equals((string)$row['prev_state_sha256'], $prevSha)) {
+                if ($i !== $gone && $sameOrders && hash_equals((string)$row['prev_state_sha256'], $prevSha)) {
                     $looked[] = (int)$row['id'];
                     continue;
                 }
@@ -411,11 +452,11 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
             $result = plan_engine_close($state, $loaded['week'], $rules);
             $fix = plan_engine_settle([['close_at' => $row['close_at'], 'lines' => plan_weeks_lines($db, (int)$row['id'])]],
                 [['close_at' => $row['close_at'], 'lines' => $result['lines']]]);
+            $start = $i === 0 ? plan_weeks_unpack((string)$full['start_state_gz']) : null;
+            plan_weeks_store($db, $family, $loaded['week'], $result, $loaded, $fingerprint, $why, $start, $fix, $payClose, $stateSha, $nowUtc);
             foreach ($fix as $c) {
                 if ((int)$c['cents'] > 0) $plus += (int)$c['cents']; else $minus += (int)$c['cents'];
             }
-            $start = $i === 0 ? plan_weeks_unpack((string)$full['start_state_gz']) : null;
-            plan_weeks_store($db, $family, $loaded['week'], $result, $loaded, $fingerprint, $why, $start, $fix, $payClose, $stateSha, $nowUtc);
             $out['again'][] = (string)$row['close_at'];
             $state = $result['state'];
             $stateSha = hash('sha256', plan_weeks_state_json($state));

@@ -23,10 +23,12 @@ declare(strict_types=1);
  *      and the partner-facts gate.
  *   7. The re-verify's cases, in a second business run for 18 weeks: an email fixed after a week is stored (an earlier
  *      joiner's first pack stays a pack), a Smartship counted two closes back and refunded long after, old members'
- *      Superstar from a site pack in the plan, an inactive old member's team passing its points up, a slot an inactive
- *      and an active member both hold, a placement with no side, a customer's first order of two products, an email an
- *      active and an inactive partner share, a rework stopped half way past the 12 closes, a delivery stamped late on a
- *      part-refunded order, and plan.first_close saved as a number.
+ *      Superstar from a site pack in the plan, an inactive old member's links (no link, as the shop pays and places)
+ *      and a partner the shop places later on their slot, a placement with no side, a customer's first order of two
+ *      products, an email an active and an inactive partner share, a rework stopped half way past the 12 closes (its
+ *      line to the cent), a delivery stamped late on a part-refunded order, packs bought before the plan refunded after
+ *      week 1 is stored (inside and outside their 30 days) and before a partner joins on one, and plan.first_close saved
+ *      as a number.
  *
  * Everything the test writes carries the prefix PW and is removed at the end (the job commits as it goes, so the test
  * cannot run inside one transaction). It refuses to run over shadow weeks it did not make.
@@ -787,8 +789,11 @@ pw_partners($db, [
     ['PW-YS', 'PW-YZ', 'PW-YX', 'right', '2426-12-29 05:00:00', 'NG'],
     ['PW-YV1', 'PW-YZ', null, null, '2426-12-29 08:00:00', 'NG'],            // two partners on one email, one of them inactive
     ['PW-YV2', 'PW-YZ', null, null, '2426-12-29 08:30:00', 'NG'],
+    ['PW-YP', 'PW-YZ', null, null, '2426-12-15 08:00:00', 'NG'],            // a pack before the plan, refunded inside its 30 days after week 1
+    ['PW-YQ', 'PW-YZ', null, null, '2426-11-15 08:00:00', 'NG'],            // a pack before the plan, refunded after its 30 days
+    ['PW-YO', null, null, null, '2419-03-07 08:00:00', 'NG'],               // an old member whose first site pack (before the plan) is refunded
 ]);
-foreach (['PW-YU', 'PW-YI', 'PW-YI2', 'PW-YL', 'PW-YL2', 'PW-YL3'] as $old) {
+foreach (['PW-YU', 'PW-YI', 'PW-YI2', 'PW-YL', 'PW-YL2', 'PW-YL3', 'PW-YO'] as $old) {
     pw_q($db, "INSERT INTO m_legacy_record_versions (run_ref,source_table,source_pk,subject_id,record_sha256,payload_json) VALUES ('pw-run','user_registration','{$old}','{$old}','"
         .hash('sha256', 'pw'.$old)."','{\"user_plan\":\"1\",\"registration_date\":\"2419-03-01\"}')");
 }
@@ -816,6 +821,14 @@ $yorders = [
     ['PWY-SS', '', 'pw-ysc@weeks.test', '2427-01-18 22:30:00', [[false, '25', '36.00']], ['sponsor' => 'PW-YS', 'delivered' => '2427-04-12 10:00:00']],
     ['PWY-A3', 'PW-YA', 'pw-ya@weeks.test', $at(3, '08:00:00'), [[true, '50', '60.00']], []],   // A's Personal: their first pack
     ['PWY-Z3', 'PW-YZ', 'pw-yz@weeks.test', $at(3, '09:00:00'), $bottle, ['delivered' => $at(3, '20:00:00')]],
+    ['PWY-P0', 'PW-YP', 'pw-yp@weeks.test', '2426-12-20 10:00:00', $pack, ['delivered' => '2426-12-24 10:00:00']],
+    ['PWY-O0', 'PW-YO', 'pw-yo@weeks.test', '2426-12-21 10:00:00', $pack, ['delivered' => '2426-12-24 10:00:00']],
+    ['PWY-Q0', 'PW-YQ', 'pw-yq@weeks.test', '2426-11-20 10:00:00', $pack, ['delivered' => '2426-11-25 10:00:00']],
+    ['PWY-G0', '', 'pw-yg@weeks.test', '2426-12-22 10:00:00', $pack, ['delivered' => '2426-12-24 10:00:00']],   // a guest pack before the plan, on the email G signs up with in week 2
+    ['PWY-P3', 'PW-YP', 'pw-yp@weeks.test', $at(3, '11:00:00'), [[true, '50', '60.00']], []],   // P's Personal
+    ['PWY-O3', 'PW-YO', 'pw-yo@weeks.test', $at(3, '11:30:00'), [[true, '150', '180.00']], []], // O's Premium
+    ['PWY-Q3', 'PW-YQ', 'pw-yq@weeks.test', $at(3, '12:00:00'), [[true, '50', '60.00']], []],   // Q's Personal
+    ['PWY-G3', 'PW-YG', 'pw-yg@weeks.test', $at(3, '12:30:00'), [[true, '50', '60.00']], []],   // G's Personal
 ];
 foreach (['D' => ['09:00:00', '09:10:00', '09:20:00'], 'R' => ['09:30:00', '09:40:00', '09:50:00']] as $who => $times) {
     foreach ($times as $k => $t) $yorders[] = ['PWY-'.$who.($k + 1), 'PW-Y'.$who, 'pw-y'.strtolower($who).'@weeks.test', $at(1, $t), $pack, []];
@@ -831,9 +844,23 @@ pw_q($db, "INSERT INTO m_smartship_runs (subscription_id,run_date,due_date,run_k
 partner_facts_refresh($db);
 pw_setting($db, 'plan.first_close', $F);
 register_shutdown_function(static function () use ($db): void { @$db->query('DROP TRIGGER IF EXISTS pw_weeks_stop'); });
-$yruns = []; $ysnap = []; $trigger = false;
+$yruns = []; $ysnap = []; $trigger = false; $gFacts = '';
 for ($wk = 1; $wk <= 18; $wk++) {
     $runAt = plan_engine_utc(plan_engine_ts(pw_close($F, $wk)) + 60);
+    if ($wk === 2) {                       // after week 1 is stored: three packs bought before the plan refunded in full (P's and O's inside their 30 days, Q's after); W signs up on inactive I's slot
+        pw_q($db, "UPDATE m_orders SET payment_status='refunded' WHERE ref IN ('PWY-P0','PWY-O0','PWY-Q0')");
+        pw_q($db, "INSERT INTO m_payment_adjustments (order_ref,provider,provider_event_id,provider_adjustment_id,kind,amount,currency,created_at) VALUES
+            ('PWY-P0','test','pw-y6','pw-y6','refund_full',120.00,'USD','2427-01-10 10:00:00'),
+            ('PWY-O0','test','pw-y7','pw-y7','refund_full',120.00,'USD','2427-01-10 10:00:00'),
+            ('PWY-Q0','test','pw-y8','pw-y8','refund_full',120.00,'USD','2427-01-10 10:00:00')");
+        pw_partners($db, [['PW-YW', 'PW-YU', 'PW-YU', 'left', $at(2, '09:00:00'), 'NG'], ['PW-YG', 'PW-YZ', null, null, $at(2, '09:30:00'), 'NG']]);
+        partner_facts_refresh($db);
+        /* G's guest pack refunded in full after the partner facts were last worked out: they still count it */
+        pw_q($db, "INSERT INTO m_payment_adjustments (order_ref,provider,provider_event_id,provider_adjustment_id,kind,amount,currency,created_at) VALUES
+            ('PWY-G0','test','pw-y9','pw-y9','refund_full',120.00,'USD','2427-01-11 10:00:00')");
+        pw_q($db, "UPDATE m_orders SET payment_status='refunded' WHERE ref='PWY-G0'");
+        $gFacts = (string)pw_one($db, "SELECT first_pack_ref FROM m_partner_facts WHERE member_id='PW-YG'");
+    }
     if ($wk === 4) {                       // after week 3 is stored: the office gives A the email a guest pack was bought on before the plan
         pw_q($db, "UPDATE m_people SET canonical_email='pw-ya-old@weeks.test' WHERE person_ref='PWREF-PW-YA'");
         partner_facts_refresh($db);
@@ -841,6 +868,8 @@ for ($wk = 1; $wk <= 18; $wk++) {
     if ($wk === 16) {                      // the rework X's late refund starts stops at week 2
         $trigger = (bool)@$db->query("CREATE TRIGGER pw_weeks_stop BEFORE INSERT ON m_plan_weeks FOR EACH ROW BEGIN IF NEW.close_at='".pw_close($F, 2)."' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='pw: stopped half way'; END IF; END");
         $yruns['16a'] = plan_weeks_run($db, $runAt);
+        $c16a = plan_loader_rows($db, 'SELECT COALESCE(SUM(CASE WHEN cents>0 THEN cents END),0) plus, COALESCE(SUM(CASE WHEN cents<0 THEN cents END),0) minus FROM m_plan_corrections WHERE plan_family=? AND found_at=?',
+            'ss', [$family, $runAt])[0];
         @$db->query('DROP TRIGGER IF EXISTS pw_weeks_stop');
         $runAt = plan_engine_utc(plan_engine_ts(pw_close($F, $wk)) + 960);
     }
@@ -871,17 +900,22 @@ pw_ok('Y3 old members whose first site pack was bought in the plan join with Sup
     && array_key_exists('PW-YL', $fpw) && $fpw['PW-YL'] === null && array_key_exists('PW-YL2', $fpw) && $fpw['PW-YL2'] === null && is_int($fpw['PW-YL3'] ?? null)
     && $xo($y[1], 'PWY-L2') === null,
     json_encode([$yj1['PW-YL'] ?? null, $yj1['PW-YL2'] ?? null, array_intersect_key($fpw, ['PW-YL' => 1, 'PW-YL2' => 1, 'PW-YL3' => 1])]));
-pw_ok('Y4 an old member the import marked inactive keeps both links and is off: the 300 points of D under them reach U, who is paid binary',
-    ($yj1['PW-YI']['enroller'] ?? '') === 'PW-YU' && ($yj1['PW-YI']['parent'] ?? '') === 'PW-YU' && ($yj1['PW-YI']['side'] ?? '') === 'left' && ($yj1['PW-YI']['country_on'] ?? null) === false
-    && ($yj1['PW-YD']['parent'] ?? '') === 'PW-YI' && $xc($y[1], 'PW-YU', 'Binary') > 0 && !array_filter($y[1]['lines'], static fn ($l) => $l[0] === 'PW-YI'),
-    json_encode([$yj1['PW-YI'] ?? null, $xc($y[1], 'PW-YU', 'Binary')]));
 $hasNote = static fn (array $w, string $text): bool => (bool)array_filter($w['notes'], static fn ($n) => str_contains((string)$n, $text));
-pw_ok('Y5 a slot an inactive member and an active one both hold in the shop goes to the active one; a placement with no side joins with no parent; each is said in the week they join, not again',
+/* a week's notes as it was first worked out (later runs worked every week out again) */
+$rev1Notes = static fn (int $wk): array => json_decode((string)pw_one($db, "SELECT notes_json FROM m_plan_weeks WHERE plan_family='{$family}' AND close_at='".pw_close($F, $wk)."' AND revision=1"), true) ?: [];
+pw_ok('Y4 an old member the import marked inactive is no link, as the shop pays (comp2_network) and places: no enroller, no parent, said in their week; the 300 points of D under them do not reach U, who is paid no binary',
+    array_key_exists('PW-YI', $yj1) && $yj1['PW-YI']['enroller'] === null && $yj1['PW-YI']['parent'] === null && ($yj1['PW-YI']['country_on'] ?? null) === false
+    && ($yj1['PW-YD']['parent'] ?? '') === 'PW-YI' && $xc($y[1], 'PW-YU', 'Binary') === 0 && !array_filter($y[1]['lines'], static fn ($l) => $l[0] === 'PW-YI')
+    && $hasNote($y[1], "PW-YI's placement under PW-YU is inactive in the shop: joined with no parent")
+    && $hasNote($y[1], "PW-YI's link to their sponsor PW-YU is inactive in the shop: joined with no enroller"),
+    json_encode([$yj1['PW-YI'] ?? null, $xc($y[1], 'PW-YU', 'Binary'), $y[1]['notes']]));
+pw_ok('Y5 a slot an inactive member holds in the shop is free, as the shop\'s placement treats it: the active member the shop put there holds it; a placement with no side joins with no parent; each is said in the week they join, not again',
     ($yj1['PW-YN']['parent'] ?? '') === 'PW-YR' && array_key_exists('PW-YI2', $yj1) && $yj1['PW-YI2']['parent'] === null && array_key_exists('PW-YC', $yj1) && $yj1['PW-YC']['parent'] === null
-    && $hasNote($y[1], "PW-YI2 is placed on PW-YR's left side, which PW-YN already holds: joined with no parent")
-    && $hasNote($y[1], 'PW-YC is placed under PW-YU on no left or right side: joined with no parent')
-    && !$hasNote($y[2], 'PW-YI2 is placed') && !$hasNote($y[2], 'PW-YC is placed') && !$hasNote($y[5], 'PW-YI2 is placed'),
-    json_encode([$y[1]['notes'], $y[2]['notes']]));
+    && $hasNote($y[1], "PW-YI2's placement under PW-YR is inactive in the shop: joined with no parent")
+    && $hasNote($y[1], 'PW-YC is placed under PW-YU on no left or right side: joined with no parent') && !$hasNote($y[1], 'already holds')
+    && !$hasNote($y[2], "PW-YI2's placement") && !$hasNote($y[2], 'PW-YC is placed') && !$hasNote($y[5], "PW-YI2's placement")
+    && !array_filter(array_merge($rev1Notes(2), $rev1Notes(5)), static fn ($n) => (bool)preg_match("/^PW-Y(I|I2|C)('s| )/", (string)$n)),
+    json_encode([$y[1]['notes'], $y[2]['notes'], $rev1Notes(2), $rev1Notes(5)]));
 $c5 = array_values(array_filter($y[1]['input']['orders'] ?? [], static fn ($o) => $o['ref'] === 'PWY-C5'));
 pw_ok('Y6 a customer\'s first order of two products is one customer order: one $12 Retail, no customer bonus',
     count($c5) === 1 && ($c5[0]['points'] ?? '') === '50.00' && ($c5[0]['price'] ?? '') === '72.00' && $xc($y[1], 'PW-YS', 'Retail', 'PWY-C5') === 1200
@@ -893,14 +927,35 @@ $broken = 0;
 for ($i = 1; $i < count($chain); $i++) if ((string)$chain[$i]['prev_state_sha256'] !== (string)$chain[$i - 1]['state_sha256']) $broken++;
 pw_ok('Y8 a rework that reached back past the 12 closes and stopped half way: the failed run\'s line says what it stored, the next run finishes it from week 2, and every week stands on the one before',
     $trigger && $yruns['16a']['status'] === 'failed' && str_contains($yruns['16a']['line'], 'pw: stopped half way')
-    && str_contains($yruns['16a']['line'], 'stored before it stopped: 1 close(s) worked out again, corrections +$0.00 and -$')
+    && (int)$c16a['minus'] < 0 && str_contains($yruns['16a']['line'], 'stored before it stopped: 1 close(s) worked out again, corrections +$'.plan_engine_money((int)$c16a['plus'])
+        .' and -$'.plan_engine_money(-(int)$c16a['minus']).' (')
     && ($yruns[16]['again'][0] ?? '') === pw_close($F, 2) && $yruns[16]['new'] === [pw_close($F, 16)] && $broken === 0
     && $xo($y[1], 'PWY-X1') === null && $xc($y[2], 'PW-YX', 'FS', 'PWY-Y2') === 0,
-    json_encode([$trigger, $yruns['16a']['line'], $yruns[16]['line'], $broken]));
+    json_encode([$trigger, $yruns['16a']['line'], $c16a, $yruns[16]['line'], $broken]));
 $w1 = $ysnap['w1_after17'];
 pw_ok('Y9 half of H\'s pack refunded 40 days after payment while unshipped does not count; staff mark it delivered when week 1 is outside the 12, and the week 17 run takes the half out: Z\'s Fast Start $10',
     ($yruns[17]['again'][0] ?? '') === pw_close($F, 1) && ($xo($w1, 'PWY-H1')['points'] ?? '') === '50.00' && $xc($w1, 'PW-YZ', 'FS', 'PWY-H1') === 1000,
     json_encode([$yruns[17]['line'], $xo($w1, 'PWY-H1')]));
+pw_ok('Y10 packs bought before the plan, refunded in full inside their 30 days after week 1 is stored: the week 2 run goes back to week 1; P joins as not bought and their first Personal is a pack (Z: $10 Fast Start); old member O\'s Superstar starts from their Premium in the plan; Q\'s pack, refunded after its 30 days, still counts (their Personal is a reorder)',
+    ($yruns[2]['again'][0] ?? '') === pw_close($F, 1) && array_key_exists('PW-YP', $yj1) && empty($yj1['PW-YP']['bought_before']) && !isset($yj1['PW-YP']['first_site_pack_at'])
+    && ($yj1['PW-YP']['hold_from'] ?? '') !== '' && $hasNote($y[1], "PW-YP's pack PWY-P0, bought before the plan, was refunded within 30 days: joined as not bought")
+    && $hasNote($y[1], "PW-YO's first site pack PWY-O0, bought before the plan, was refunded within 30 days: joined with Superstar from their first pack in the plan")
+    && ($xo($y[3], 'PWY-P3')['kind'] ?? '') === 'pack' && $xc($y[3], 'PW-YZ', 'FS', 'PWY-P3') === 1000
+    && !empty($yj1['PW-YO']['bought_before']) && !empty($yj1['PW-YO']['first_site_pack_next']) && !isset($yj1['PW-YO']['first_site_pack_at'])
+    && is_int($fpw['PW-YO'] ?? null) && is_int($fpw['PW-YL3'] ?? null) && $fpw['PW-YO'] === $fpw['PW-YL3'] + 2
+    && !empty($yj1['PW-YQ']['bought_before']) && ($xo($y[3], 'PWY-Q3')['kind'] ?? '') === 'reorder',
+    json_encode([$yruns[2]['line'], $yj1['PW-YP'] ?? null, $yj1['PW-YO'] ?? null, $yj1['PW-YQ'] ?? null, $xo($y[3], 'PWY-P3'), $xc($y[3], 'PW-YZ', 'FS', 'PWY-P3'), $xo($y[3], 'PWY-Q3'),
+        array_intersect_key($fpw, ['PW-YO' => 1, 'PW-YL3' => 1]), array_values(array_filter($y[1]['notes'], static fn ($n) => str_contains((string)$n, 'before the plan')))]));
+$yj2 = $xj($y[2]);
+pw_ok('Y11 a partner who signs up after the pack bought before the plan on their email is refunded in full inside its 30 days, while the partner facts still count it, joins as not bought: their first Personal is a pack (Z: $10 Fast Start)',
+    $gFacts === 'PWY-G0' && array_key_exists('PW-YG', $yj2) && empty($yj2['PW-YG']['bought_before']) && !isset($yj2['PW-YG']['bought_before_ref'])
+    && $hasNote($y[2], "PW-YG's pack PWY-G0, bought before the plan, was refunded within 30 days: joined as not bought")
+    && in_array("PW-YG's pack PWY-G0, bought before the plan, was refunded within 30 days: joined as not bought", $rev1Notes(2), true)
+    && ($xo($y[3], 'PWY-G3')['kind'] ?? '') === 'pack' && $xc($y[3], 'PW-YZ', 'FS', 'PWY-G3') === 1000,
+    json_encode([$gFacts, $yj2['PW-YG'] ?? null, $xo($y[3], 'PWY-G3'), $xc($y[3], 'PW-YZ', 'FS', 'PWY-G3'), $rev1Notes(2)]));
+pw_ok('Y12 a partner the shop places after week 1 on the slot an inactive old member had joins under that slot\'s parent: the shop treats the slot as free, and the plan\'s tree is the shop\'s',
+    ($yj2['PW-YW']['parent'] ?? '') === 'PW-YU' && ($yj2['PW-YW']['side'] ?? '') === 'left' && ($yj2['PW-YW']['enroller'] ?? '') === 'PW-YU',
+    json_encode([$yj2['PW-YW'] ?? null, $y[2]['notes']]));
 
 echo $failures === 0 ? "All plan weeks checks passed ({$passes}).\n" : "{$failures} plan weeks check(s) failed.\n";
 exit($failures === 0 ? 0 : 1);

@@ -11,12 +11,12 @@ declare(strict_types=1);
  * tables are matched to it as the database matches them (case and outer spaces do not count).
  *   - Enroller: their row in m_sponsor_relationships (one per member), when the sponsor is a partner too.
  *   - Binary parent and side: their row in m_binary_positions (one per member, leg L or R), when the parent is a partner
- *     too. Both are read whatever their status: the old system's import marks an inactive member's rows 'inactive', and
- *     the team under them still passes its points up through them (an inactive partner is off, below). A partner
- *     placed on a slot that another partner already holds, in the shop's tree (an active row holds it before an inactive
- *     one, as the shop's own tree shows it) or in the plan's (the plan's tree is fixed when a partner joins, so a slot
- *     freed later by an office move stays taken there), joins with no parent, and the week they join says so; so does
- *     a placement with no left or right side. A sponsor and a placement that loop through each other drop one link,
+ *     too. Only active rows count, as the shop's own pay (comp2_network) and placement (network.php) read the trees: an
+ *     inactive row (the old system's import marks an inactive member's rows so) is no link, its slot is free to the
+ *     next placement, and the team under that member does not pass its points up through them, as v4 pays today; the
+ *     week they join says so. A partner placed on a slot that another partner already holds, in the shop's tree or in
+ *     the plan's (the plan's tree is fixed when a partner joins, so a slot freed later by an office move stays taken
+ *     there), joins with no parent, and the week they join says so; so does a placement with no left or right side. A sponsor and a placement that loop through each other drop one link,
  *     the one that closes the loop as the partners are joined in member ID order, and the week says so: nothing in the
  *     shop's data can stop the job.
  *   - On: their own country (m_member_profiles.country_code) runs the Brand Partner program (country_mlm()), and their
@@ -30,7 +30,10 @@ declare(strict_types=1);
  *     dispute does not count, and the shop lets that partner buy a first pack again). Superstar then counts from their
  *     first pack on this site (m_partner_facts.site_first_pack_at; CODE-MAP 2.1): sent as first_site_pack_at when it
  *     was paid before the plan's first week opened, else their first pack in the plan sets it (a pack the plan counts:
- *     not a Starter counted as a reorder, not one refunded inside the 30 days). Everyone else who has not bought gets
+ *     not a Starter counted as a reorder, not one refunded inside the 30 days). A pack bought before the plan that is
+ *     refunded in full within its 30 days (below) gives neither, also when the refund comes after the partner joined:
+ *     the join keeps the order each rests on (bought_before_ref, first_site_pack_ref), and a week worked out again
+ *     reads that partner's facts afresh once the order is refunded so. Everyone else who has not bought gets
  *     28 days from the later of their sign-up and the plan's start ("the 797 who never did get a fresh 28 days from
  *     the switch date").
  *   - Title: the old system's title (m_rank_status.legacy_title_rank). Titles earned under the v4 engine paid nothing
@@ -168,7 +171,7 @@ function plan_loader_facts_missing(mysqli $db, string $beforeUtc): int
  *   sponsorOf [KEY => sponsor member id] every sponsor row (customers too)
  *   byEmail   [email => [member id, ...]] partners by their email
  */
-function plan_loader_world(mysqli $db, string $firstClose, array $rules): array
+function plan_loader_world(mysqli $db, string $firstClose, array $rules, ?string $asOf = null): array
 {
     $firstOpen = plan_engine_utc(plan_engine_ts($firstClose) - 7 * 86400);
     $w = ['partners' => [], 'canon' => [], 'enroller' => [], 'parent' => [], 'members' => [], 'sponsorOf' => [], 'byEmail' => [], 'joinNotes' => []];
@@ -178,7 +181,8 @@ function plan_loader_world(mysqli $db, string $firstClose, array $rules): array
             $titles[plan_loader_key((string)$r['participant_id'])] = max(0, min(8, (int)$r['legacy_title_rank']));
         }
     }
-    $rows = plan_loader_rows($db, "SELECT f.member_id, f.origin, f.signed_up_on, f.signed_up_at, f.first_pack_where, f.first_pack_at, f.site_first_pack_at,
+    $rows = plan_loader_rows($db, "SELECT f.member_id, f.origin, f.signed_up_on, f.signed_up_at, f.first_pack_where, f.first_pack_at, f.first_pack_ref,
+            f.site_first_pack_at, f.site_first_pack_ref,
             LOWER(TRIM(p.canonical_email)) email, p.status, p.commission_eligible, COALESCE(mp.country_code,'') country
         FROM m_partner_facts f
         LEFT JOIN m_people p ON p.id=f.person_id
@@ -199,6 +203,7 @@ function plan_loader_world(mysqli $db, string $firstClose, array $rules): array
         $status = $r['status'] === null ? 'active' : strtolower(trim((string)$r['status']));
         $active = $status === 'active' && ($r['commission_eligible'] === null || (int)$r['commission_eligible'] === 1);
         $site = trim((string)($r['site_first_pack_at'] ?? ''));
+        $boughtRef = $bought && $where === 'new' ? trim((string)($r['first_pack_ref'] ?? '')) : '';
         $w['partners'][$id] = [
             'join_at' => (string)$r['origin'] === 'old' ? $firstOpen : $signup,
             'signup_at' => $signup,
@@ -208,29 +213,55 @@ function plan_loader_world(mysqli $db, string $firstClose, array $rules): array
             'active' => $active,
             'site_first_pack_at' => $site !== '' ? $site : null,
             'email' => (string)$r['email'],
+            'bought_ref' => $boughtRef,
+            'site_ref' => $site !== '' ? trim((string)($r['site_first_pack_ref'] ?? '')) : '',
         ];
         if ((string)$r['email'] !== '') $w['byEmail'][(string)$r['email']][] = $id;
+    }
+    /* the partner facts count a refunded pack until they are next worked out (job 47): a pack refunded in full within its
+       30 days by now gives nothing */
+    $basis = [];
+    foreach ($w['partners'] as $p) {
+        if ($p['bought_ref'] !== '') $basis[] = $p['bought_ref'];
+        if ($p['site_ref'] !== '') $basis[] = $p['site_ref'];
+    }
+    $gone = plan_loader_refunded_in_full($db, $basis, $asOf ?? gmdate('Y-m-d H:i:s'));
+    foreach ($w['partners'] as $id => $p) {
+        if ($p['bought_ref'] !== '' && isset($gone[$p['bought_ref']])) {
+            $w['joinNotes'][$id][] = "{$id}'s pack {$p['bought_ref']}, bought before the plan, was refunded within ".PLAN_LOADER_REFUND_DAYS." days: joined as not bought";
+            $w['partners'][$id] = ['bought_before' => false, 'bought_ref' => '', 'site_first_pack_at' => null, 'site_ref' => ''] + $p;
+        } elseif ($p['site_ref'] !== '' && isset($gone[$p['site_ref']])) {
+            $w['joinNotes'][$id][] = "{$id}'s first site pack {$p['site_ref']}, bought before the plan, was refunded within ".PLAN_LOADER_REFUND_DAYS." days: joined with Superstar from their first pack in the plan";
+            $w['partners'][$id] = ['site_first_pack_at' => null, 'site_ref' => ''] + $p;
+        }
     }
     foreach (plan_loader_rows($db, "SELECT DISTINCT legacy_distributor_id id FROM m_people WHERE legacy_distributor_id<>''") as $r) {
         $w['members'][plan_loader_key((string)$r['id'])] = true;
     }
-    /* one row per member in each tree (unique keys), read whatever its status: the team under an inactive member passes
-       its points up through them */
-    foreach (plan_loader_rows($db, 'SELECT member_id, sponsor_id FROM m_sponsor_relationships ORDER BY id') as $r) {
+    /* one row per member in each tree (unique keys), and only an active one is a link: the shop's pay (comp2_network) and
+       placement (network.php) read no other, so an inactive member's slot is free to the next placement there */
+    foreach (plan_loader_rows($db, 'SELECT member_id, sponsor_id, relationship_status FROM m_sponsor_relationships ORDER BY id') as $r) {
         $m = plan_loader_key((string)$r['member_id']);
         $s = plan_loader_key((string)$r['sponsor_id']);
         if ($m === '' || $s === '' || $m === $s) continue;
+        if (strtolower(trim((string)$r['relationship_status'])) !== 'active') {
+            if (isset($w['canon'][$m], $w['canon'][$s])) $w['joinNotes'][$w['canon'][$m]][] = "{$w['canon'][$m]}'s link to their sponsor {$w['canon'][$s]} is inactive in the shop: joined with no enroller";
+            continue;
+        }
         $w['sponsorOf'][$m] = $s;
         if (isset($w['canon'][$m], $w['canon'][$s])) $w['enroller'][$w['canon'][$m]] = $w['canon'][$s];
     }
     $taken = [];
-    /* the shop treats an inactive member's slot as free (network.php), so an active row holds a slot before an inactive one */
-    foreach (plan_loader_rows($db, "SELECT member_id, parent_id, leg FROM m_binary_positions ORDER BY LOWER(TRIM(position_status))<>'active', id") as $r) {
+    foreach (plan_loader_rows($db, 'SELECT member_id, parent_id, leg, position_status FROM m_binary_positions ORDER BY id') as $r) {
         $m = plan_loader_key((string)$r['member_id']);
         $par = plan_loader_key((string)$r['parent_id']);
         if (!isset($w['canon'][$m], $w['canon'][$par]) || $m === $par) continue;
         $id = $w['canon'][$m];
         if (isset($w['parent'][$id])) continue;
+        if (strtolower(trim((string)$r['position_status'])) !== 'active') {
+            $w['joinNotes'][$id][] = "{$id}'s placement under {$w['canon'][$par]} is inactive in the shop: joined with no parent";
+            continue;
+        }
         $side = ['L' => 'left', 'R' => 'right'][strtoupper(trim((string)$r['leg']))] ?? null;
         if ($side === null) {
             $w['joinNotes'][$id][] = "{$id} is placed under {$w['canon'][$par]} on no left or right side: joined with no parent";
@@ -242,6 +273,88 @@ function plan_loader_world(mysqli $db, string $firstClose, array $rules): array
         $w['parent'][$id] = [$w['canon'][$par], $side];
     }
     return $w;
+}
+
+/* Of these orders, the ones refunded in full within the 30 days (from delivery, else shipping, else payment, as the
+   stamps stand) by $asOf: [ref => true]. The rule an order of a week is taken out by (plan_loader_order_facts). */
+function plan_loader_refunded_in_full(mysqli $db, array $refs, string $asOf): array
+{
+    $refs = array_values(array_unique(array_filter(array_map('strval', $refs), static fn ($r) => $r !== '')));
+    if (!$refs) return [];
+    $asOfTs = plan_engine_ts($asOf);
+    $sum = [];
+    $full = [];
+    $base = [];
+    foreach (plan_loader_in($db, "SELECT o.ref, o.paid_at, o.shipped_at, o.delivered_at, o.commissionable_subtotal, a.kind, a.amount, a.created_at
+        FROM m_orders o JOIN m_payment_adjustments a ON a.order_ref=o.ref
+        WHERE a.kind IN ('refund_full','refund_partial') AND o.paid_at IS NOT NULL AND o.ref IN (?) ORDER BY a.created_at, a.id", $refs) as $r) {
+        $ref = (string)$r['ref'];
+        $at = plan_engine_ts((string)$r['created_at']);
+        $baseAt = trim((string)($r['delivered_at'] ?: ($r['shipped_at'] ?: $r['paid_at'])));
+        if ($at > $asOfTs || $at > plan_engine_ts($baseAt) + PLAN_LOADER_REFUND_DAYS * 86400) continue;
+        $sum[$ref] = ($sum[$ref] ?? 0) + plan_loader_hundredths((string)$r['amount']);
+        if ((string)$r['kind'] === 'refund_full') $full[$ref] = true;
+        $base[$ref] = plan_loader_hundredths((string)$r['commissionable_subtotal']);
+    }
+    $out = [];
+    foreach ($sum as $ref => $cents) if (isset($full[$ref]) || ($cents > 0 && $cents >= $base[$ref])) $out[(string)$ref] = true;
+    return $out;
+}
+
+/* What a partner's purchases before the plan give their join: bought_before (with the order it rests on), and when
+   Superstar starts (first_site_pack_at with its order, or first_site_pack_next); or, for one who has not bought and
+   signed up before the plan, 28 days from the start. $p: the partner in plan_loader_world (null: not in it). */
+function plan_loader_bought_fields(?array $p, string $firstOpen, string $signupAt): array
+{
+    $row = [];
+    if ($p !== null && $p['bought_before']) {
+        $row['bought_before'] = true;
+        if ($p['bought_ref'] !== '') $row['bought_before_ref'] = $p['bought_ref'];
+        /* a site pack inside the plan is one of the plan's own orders: the first one it counts as a pack sets Superstar */
+        if ($p['site_first_pack_at'] !== null && plan_engine_ts($p['site_first_pack_at']) < plan_engine_ts($firstOpen)) {
+            $row['first_site_pack_at'] = $p['site_first_pack_at'];
+            if ($p['site_ref'] !== '') $row['first_site_pack_ref'] = $p['site_ref'];
+        } else {
+            $row['first_site_pack_next'] = true;
+        }
+    } elseif (plan_engine_ts($signupAt) < plan_engine_ts($firstOpen)) {
+        $row['hold_from'] = $firstOpen;
+    }
+    return $row;
+}
+
+/* The partners who joined in a stored week, joined again as they joined, but for what a pack bought before the plan gave
+   them once that pack is refunded in full within its 30 days ($gone): read afresh from today's partner facts, so their
+   first pack in the plan counts as a pack and Superstar starts from a pack that stands. Returns [rows, notes]. */
+function plan_loader_frozen_bought(array $w, array $rows, array $gone, string $firstClose): array
+{
+    $firstOpen = plan_engine_utc(plan_engine_ts($firstClose) - 7 * 86400);
+    $notes = [];
+    foreach ($rows as $k => $row) {
+        $id = (string)$row['id'];
+        $b = (string)($row['bought_before_ref'] ?? '');
+        $s = (string)($row['first_site_pack_ref'] ?? '');
+        $lostBought = $b !== '' && isset($gone[$b]);
+        if (!$lostBought && !($s !== '' && isset($gone[$s]))) continue;
+        $fresh = plan_loader_bought_fields($w['partners'][$id] ?? null, $firstOpen, (string)$row['signup_at']);
+        if ($lostBought) {
+            $title = $row['title'] ?? null;
+            unset($row['bought_before'], $row['bought_before_ref'], $row['first_site_pack_at'], $row['first_site_pack_ref'], $row['first_site_pack_next'], $row['hold_from'], $row['title']);
+            $row += $fresh;
+            if ($title !== null) $row['title'] = $title;
+            $notes[] = "{$id}'s pack {$b}, bought before the plan, was refunded within ".PLAN_LOADER_REFUND_DAYS.' days: '.(empty($row['bought_before']) ? 'joined as not bought' : 'joined as bought on another pack');
+        } else {
+            unset($row['first_site_pack_at'], $row['first_site_pack_ref'], $row['first_site_pack_next']);
+            $site = isset($fresh['first_site_pack_at']) ? ['first_site_pack_at' => $fresh['first_site_pack_at']] + (isset($fresh['first_site_pack_ref']) ? ['first_site_pack_ref' => $fresh['first_site_pack_ref']] : []) : ['first_site_pack_next' => true];
+            $title = $row['title'] ?? null;
+            unset($row['title']);
+            $row += $site;
+            if ($title !== null) $row['title'] = $title;
+            $notes[] = "{$id}'s first site pack {$s}, bought before the plan, was refunded within ".PLAN_LOADER_REFUND_DAYS.' days: '.(isset($site['first_site_pack_at']) ? 'joined with Superstar from another site pack' : 'joined with Superstar from their first pack in the plan');
+        }
+        $rows[$k] = $row;
+    }
+    return ['rows' => array_values($rows), 'notes' => $notes];
 }
 
 /* The partners an email belongs to who had signed up by $atTs (any time when null). One active partner is chosen over
@@ -360,17 +473,7 @@ function plan_loader_partners(array $w, array $state, string $closeAt, array $ne
         }
         $row = ['id' => $id, 'enroller' => $e, 'parent' => $par, 'side' => $side, 'country_on' => $p['country_on'], 'signup_at' => $p['signup_at']];
         foreach ($w['joinNotes'][$id] ?? [] as $n) $notes[] = $n;
-        if ($p['bought_before']) {
-            $row['bought_before'] = true;
-            /* a site pack inside the plan is one of the plan's own orders: the first one it counts as a pack sets Superstar */
-            if ($p['site_first_pack_at'] !== null && plan_engine_ts($p['site_first_pack_at']) < plan_engine_ts($firstOpen)) {
-                $row['first_site_pack_at'] = $p['site_first_pack_at'];
-            } else {
-                $row['first_site_pack_next'] = true;
-            }
-        } elseif (plan_engine_ts($p['signup_at']) < plan_engine_ts($firstOpen)) {
-            $row['hold_from'] = $firstOpen;
-        }
+        $row += plan_loader_bought_fields($p, $firstOpen, (string)$p['signup_at']);
         if ($p['title'] > 0) $row['title'] = $p['title'];
         $out[] = $row;
         $done[$id] = true;

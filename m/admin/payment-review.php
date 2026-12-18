@@ -65,6 +65,7 @@ $explain = [
     'amount_mismatch' => 'The provider took a different amount or currency than the checkout expected.',
     'captured_after_expiry' => 'The customer paid after the checkout had expired and its stock was released.',
     'paid_after_intent_closed' => 'The customer paid after the checkout had been closed.',
+    'paid_after_another_pack' => 'The payment is for a first pack (one per person, once) and this person already has a pack paid or waiting. Refund it.',
     'provider_capture_reused' => 'The provider transaction was already used for another order.',
     'provider_event_conflict' => 'The provider reported something that contradicts what was recorded.',
     'unexpected_capture_state' => 'The checkout was in a state that cannot be settled automatically.',

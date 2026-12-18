@@ -27,6 +27,7 @@ function cron_lock_name(mysqli $db): string
 
 function cron_run_all(string $trigger = 'scheduler'): array
 {
+    $GLOBALS['upward_catalog_everything'] = true;   /* a job has no visitor: it sees every country's packs (inc/plan_shop.php) */
     $db = function_exists('db') ? db() : null;
     /* The jobs need the schema the migrations build. On a database the migrations have not reached (production on
        2026-12-03: connected, no tables), every run used to stop on "Call to a member function bind_param() on false".

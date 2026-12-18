@@ -527,6 +527,8 @@ foreach (['US' => [emj_addr('render-us'), 'Ada Okafor', 'America/Chicago'], 'NG'
     ];
     foreach ($templates as $key => $tpl) {
         $flow = explode(':', $key)[0];
+        /* the last call for the welcome code is not written for a reader in Nigeria, where percent-off codes do not run (Reward Plan) */
+        if ($cc === 'NG' && $key === 'welcome_lastcall') { if ($tpl !== null) $problems[] = 'NG welcome_lastcall: written for a code that does not work there'; continue; }
         if (!is_array($tpl)) { $problems[] = "{$cc} {$key}: no template"; continue; }
         [$subject, $html, $check] = array_pad($tpl, 3, '');
         if (!mail_enqueue($who, $name, $flow, (string)$subject, (string)$html, 'emj-render:'.$key.':'.$who, 0, ['check_ref' => (string)$check, 'country' => $cc])) { $problems[] = "{$cc} {$key}: not queued"; continue; }
@@ -544,7 +546,7 @@ foreach (['US' => [emj_addr('render-us'), 'Ada Okafor', 'America/Chicago'], 'NG'
     }
 }
 emj_check('15: every template of the group, for a US and a Nigerian reader: no dash, local currency, the footnote with any dagger, unsubscribe and postal address, utm on shop links',
-    $problems === [] && $rendered === 30, implode('; ', array_slice($problems, 0, 12)).' (rendered '.$rendered.')');
+    $problems === [] && $rendered === 29, implode('; ', array_slice($problems, 0, 12)).' (rendered '.$rendered.')');
 
 /* ---------- 16. copy that must say what is true ---------- */
 /* the free guide page signs the reader up for the welcome series: it must not promise one email */

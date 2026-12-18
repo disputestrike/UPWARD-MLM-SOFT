@@ -212,11 +212,11 @@ function email_tpl_welcome_howto(string $name, string $email = '', string $count
     $code = email_lead_code($email);
     $steps = [['title' => 'Follow the label', 'text' => 'Most of our formulas are two capsules a day, preferably with a meal. The exact directions are on every bottle and every product page.']];
     $parts = ['Label directions'];
-    $routine = function_exists('routine_statement') ? routine_statement() : '';
+    $routine = function_exists('routine_statement_in') ? routine_statement_in($country) : '';   /* only where the offer runs for this reader */
     if ($routine !== '') { $steps[] = ['title' => 'Save when you mix', 'text' => $routine.'.']; $parts[] = 'Mix & save'; }
     $countryRow = ($country !== '' && function_exists('country_get')) ? country_get($country) : null;
     /* the saving checkout charges (Admin > Pricing), as email_smartship_line() shows it */
-    $pct = ($countryRow && function_exists('smartship_offered') && smartship_offered($countryRow) && function_exists('smartship_display_percent')) ? (float)smartship_display_percent() : 0.0;
+    $pct = ($countryRow && function_exists('smartship_offered') && smartship_offered($countryRow) && function_exists('smartship_display_percent')) ? (float)(smartship_display_percent($countryRow) ?? 0) : 0.0;
     if ($pct > 0) {
         $steps[] = ['title' => 'Smartship', 'text' => rtrim(rtrim(number_format($pct, 1), '0'), '.').'% off every delivery, a reminder before each one, and you can pause or cancel online any time.'];
         $parts[] = 'Smartship';
@@ -343,7 +343,7 @@ function email_tpl_quiz_followup(array $row, array $rec, string $country = '', s
     $result = trim((string)$outcome['outcome']);
     if ($lead !== '' || $result !== '') $blocks[] = eui_p(trim(($lead !== '' ? esc($lead) : '').($result !== '' ? ' '.esc(rtrim($result, '.')).'.&dagger;' : '')));
     if ($p['use'] !== '') $blocks[] = eui_p('<b>How to take it:</b> '.esc($p['use']));
-    $routine = function_exists('routine_statement') ? routine_statement() : '';
+    $routine = function_exists('routine_statement_in') ? routine_statement_in($country) : '';   /* only where the offer runs for this reader */
     if ($routine !== '') $blocks[] = eui_p(esc($routine).'.');
     $blocks[] = email_lead_code_reminder($code);
     if (!empty($rec['learn']) && function_exists('learn_url')) $blocks[] = eui_p('Read how it works first: '.eui_link((string)$rec['learn']['title'], learn_url((string)$rec['learn']['slug'])).'.');
@@ -467,6 +467,7 @@ function email_winback_offer(string $email, string $country, string $zone): ?arr
     $code = (string)email_setting_value('winback_offer_code');
     if ($code === '') return null;
     $promo = promo_lookup($code);
+    if ($country !== '' && !promo_works_in($promo, country_get($country))) return null;   /* never a code the reader's country does not take */
     if (!$promo || !empty($promo['first_order_only']) || trim((string)($promo['assigned_email'] ?? '')) !== '' || !empty($promo['single_use'])) return null;
     if ($email !== '' && function_exists('promo_first_order_blocked') && promo_first_order_blocked($promo, $email, '')) return null;
     if ((string)($promo['kind'] ?? '') === 'freeship') $what = 'free shipping';
@@ -524,7 +525,7 @@ function email_tpl_winback(string $name, string $email, string $country, array $
         $blocks[] = eui_p($months >= 2 ? 'It has been '.$months.' months since your last order.' : 'It has been a while since your last order.');
     }
     if ($view) $blocks[] = eui_product($view);
-    $routine = function_exists('routine_statement') ? routine_statement() : '';
+    $routine = function_exists('routine_statement_in') ? routine_statement_in($country) : '';   /* only where the offer runs for this reader */
     if ($routine !== '') $blocks[] = eui_p(esc($routine).'.');
     $offer = email_winback_offer($email, $country, $zone);
     if ($offer) $blocks[] = eui_code($offer['code'], $offer['line']);

@@ -121,7 +121,7 @@ $mlmChecks = [
 $subscriptionChecks = [
   readiness_check('Recurring-billing approval', readiness_present('SUBSCRIPTION_APPROVAL_REF'), 'cancellation, notices, provider, and support evidence'),
   readiness_check('Approved recurring price', readiness_present('SUBSCRIPTION_PRICING_APPROVAL_REF'), 'SUBSCRIPTION_PRICING_APPROVAL_REF'),
-  readiness_check('Customer Smartship discount saved in Admin > Pricing', function_exists('pricing_discount_saved') && pricing_discount_saved('customer_smartship'), 'Admin > Pricing'),
+  readiness_check('Customer Smartship discount saved in Admin > Pricing', function_exists('pricing_discount_saved') && pricing_discount_saved('customer_smartship'), 'Admin > Pricing; the saving applies to customers in '.(implode(', ', array_map(static function ($code) { $c = country_get($code); return $c ? (string)$c['name'] : $code; }, pricing_customer_smartship_countries())) ?: 'no country').', elsewhere Smartship is at the retail price'),
   readiness_check('Renewal route for each enabled country', !array_filter(countries_all(true), static function($country){ return smartship_renewal_method($country) === ''; }), smartship_routes_text()),
   readiness_check('Scheduler ran in the last hour', (int)a_scalar("SELECT COUNT(*) FROM m_cron_runs WHERE started_at > NOW() - INTERVAL 1 HOUR") > 0, 'Renewals and reminders are placed by the scheduler (m_cron_runs)'),
   readiness_check('Commerce prerequisite', readiness_all($commerceChecks), 'DTC commerce ready first'),

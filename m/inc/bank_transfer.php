@@ -596,6 +596,7 @@ function bank_transfer_apply_verified_payment(mysqli $db, int $submissionId, str
     mysqli_stmt_execute($intentStmt);
     $intent = mysqli_fetch_assoc(mysqli_stmt_get_result($intentStmt));
     if (!$intent || $intent['status'] !== 'awaiting_transfer') throw new RuntimeException('The stock hold for this order is no longer in place; payment requires manual review.');
+    if (pack_payment_not_first($intent)) throw new RuntimeException('This order is for a first pack, which a person buys once, and they have paid for a pack since. Refund this transfer; do not apply it.');
     $dueMinor = payment_minor_units((string)$bt['amount']);
     $receivedMinor = payment_minor_units((string)$submission['amount']);
     if ($dueMinor === null || $receivedMinor === null || $dueMinor !== $receivedMinor || !hash_equals((string)$bt['currency'], (string)$submission['currency'])) {

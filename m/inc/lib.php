@@ -22,22 +22,29 @@ function env_decimal($name, $minimum=0.0, $maximum=null){
   if ($value < (float)$minimum || ($maximum !== null && $value > (float)$maximum)) return null;
   return $value;
 }
-/* The customer Smartship saving: the percent the owner saved in Admin > Pricing (pricing.customer_smartship_discount_percent),
-   or null while it has not been saved or is 0. It is the one figure for Smartship: the price charged (price_unit on the
-   customer_smartship channel), every page and email that prints the saving, and the release gate in
-   subscriptions_enabled() all follow it, so they cannot disagree. The SUBSCRIPTION_DISCOUNT_PERCENT value is no longer read. */
+/* The customer Smartship percent the owner saved in Admin > Pricing (pricing.customer_smartship_discount_percent), or null
+   while it has not been saved or is 0, in every country. It is the Smartship release gate's figure (subscriptions_enabled()
+   below), which never depends on a visitor's country, so a Nigerian visitor, the renewal job and partners' Smartship are
+   never switched off by where the saving applies. What a shopper is charged and shown is country by country:
+   smartship_display_percent($country) and price_unit() on the customer_smartship channel, which take the percent off only
+   where customer_smartship_saving_applies() (pricing.php: the United States unless the owner saves other countries).
+   The SUBSCRIPTION_DISCOUNT_PERCENT value is no longer read. */
 function subscription_discount_percent(){
   if (!function_exists('pricing_discount_saved') || !function_exists('pricing_discount_percent')) return null;
   if (!pricing_discount_saved('customer_smartship')) return null;
   $percent = pricing_discount_percent('customer_smartship');
   return $percent > 0 ? (float)$percent : null;
 }
-/* The customer Smartship saving shown to shoppers: the same figure. */
-function smartship_display_percent(){
+/* The customer Smartship saving shown to a shopper or reader in $country (the visitor's country when null): the saved
+   percent where the saving applies there, else null, so a page or email prints no saving (no "save 10%", no struck-through
+   price) where none is charged. Pass the order's country: the Smartship's own country for its emails, the reader's for
+   other emails. */
+function smartship_display_percent(?array $country = null){
+  if (!function_exists('customer_smartship_saving_applies') || !customer_smartship_saving_applies($country)) return null;
   return subscription_discount_percent();
 }
-function subscription_discount_rate(){
-  $percent = subscription_discount_percent();
+function subscription_discount_rate(?array $country = null){
+  $percent = smartship_display_percent($country);
   return $percent === null ? 0.0 : $percent / 100;
 }
 function shipping_flat_rate(){ return env_decimal('SHIPPING_FLAT_RATE', 0, 500); }
@@ -133,6 +140,7 @@ function catalog_product_row_available($row){
   $name = strtolower(trim((string)($row['product_name']??'')));
   $publication=catalog_publication((int)($row['product_id']??0));
   $publishedValid=!$publication||$publication['publication_status']!=='published'||catalog_publication_digest_matches($publication,$row);
+  if($publishedValid&&function_exists('catalog_row_for_visitor')&&!catalog_row_for_visitor($row)) return false;   /* a pack of another country's shop, or one for Brand Partners only (plan_shop.php) */
   if($publishedValid&&function_exists('product_is_pack')&&product_is_pack($row)&&function_exists('pack_available')&&!pack_available($row)) return false;   /* a pack sells only while every bottle in it is in stock */
   if($publishedValid&&function_exists('product_is_bundle')&&product_is_bundle($row)&&function_exists('bundle_offer')&&!bundle_offer($row)['live']) return false;   /* a bundle sells only inside its dates */
   return $publishedValid&&(string)($row['status']??'0') !== '0' && (float)($row['price']??0) > 0 && $name !== '' && $name !== 'aa';
@@ -577,7 +585,8 @@ function rate_limit($key, $max=10, $window=900){
 function products($where=''){ $r=[]; $l=db(); if(!$l) return $r;
   /* Every column: member price, pack and photo columns exist only where the catalogue has them. */
   $q=@mysqli_query($l, "select * from eshop_products ".$where);
-  if($q) while($x=mysqli_fetch_assoc($q)) if(catalog_product_row_available($x)) $r[]=$x; return $r; }
+  if($q) while($x=mysqli_fetch_assoc($q)) if(catalog_product_row_available($x)) $r[]=$x;
+  return function_exists('pack_rows_offered')?pack_rows_offered($r):$r; }   /* never a first pack to a partner who has had one (plan_shop.php) */
 function product($id){ $l=db(); if(!$l) return null; $id=(int)$id;
   if(!catalog_product_allowed($id)) return null;
   $q=@mysqli_query($l, "select * from eshop_products where product_id=$id limit 1");
@@ -746,7 +755,7 @@ function pcard($p,array $opt=[]){ $id=(int)$p['product_id']; $nm=esc($p['product
   $out=(!$pack&&function_exists('product_outcome'))?product_outcome(facts_sku($p)):['outcome'=>''];
   /* a pack: how many bottles, which ones, and what they cost one by one */
   $pk=($pack&&function_exists('pack_contents'))?pack_contents($p):null; $sepLocal=0.0;
-  if($pk&&$pk['bottles']>0){ $out=['outcome'=>$pk['bottles'].' bottles, one order','promise'=>$pk['bottles'].' bottles. One order.']; $sepLocal=function_exists('pack_loose_price')?pack_loose_price($p):0.0;   /* the same bottles loose in one bag, after Mix & save (inc/packs.php): no struck-through price the bag does not give */ }
+  if($pk&&$pk['bottles']>0){ $out=['outcome'=>bottles_text((int)$pk['bottles']).', one order','promise'=>bottles_text((int)$pk['bottles']).'. One order.']; $sepLocal=function_exists('pack_loose_price')?pack_loose_price($p):0.0;   /* the same bottles loose in one bag, after Mix & save (inc/packs.php): no struck-through price the bag does not give */ }
   /* what the hover shows: the promise, three label claims, the button (UMZU-style reveal on the tile) */
   $pov=''; $touch='';
   if($pk&&$pk['bottles']>0){
@@ -817,6 +826,7 @@ require_once __DIR__.'/kyc.php';
 require_once __DIR__.'/ranks.php';
 require_once __DIR__.'/activity.php';
 require_once __DIR__.'/pricing.php';
+require_once __DIR__.'/plan_shop.php';   /* the Reward Plan's shop rules: the lowest bottle price, which packs are sold where and to whom */
 require_once __DIR__.'/paystack.php';
 require_once __DIR__.'/bank_transfer.php';
 require_once __DIR__.'/members.php';

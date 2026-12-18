@@ -19,7 +19,7 @@ require_once __DIR__.'/inc/lib.php';
 require_once __DIR__.'/inc/packs.php';
 
 $id = (int)($_GET['id'] ?? 0);
-$pack = $id > 0 ? product($id) : null;
+$pack = $id > 0 ? catalog_everything(static fn() => product($id)) : null;   /* an email opens its pictures from anywhere, so a pack of any country is drawn */
 $files = ($pack && product_is_pack($pack)) ? pack_art_files($pack) : [];
 if (!$files || !function_exists('imagecreatetruecolor') || !function_exists('imagecreatefromstring')) { http_response_code(404); exit; }
 

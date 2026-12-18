@@ -57,7 +57,34 @@ function content_placeholders(): array
         '{{welcome_offer_line}}' => esc(content_offer_text('welcome')),
         '{{mix_save_line}}' => esc(content_offer_text('mix')),
         '{{smartship_interval_days}}' => (string)(function_exists('smartship_interval_days') ? smartship_interval_days() : 30),
+        '{{smartship_saving_line}}' => esc(content_smartship_saving_line()),
     ];
+}
+
+/* "Smartship orders in the United States save 10% on every delivery, for as long as the Smartship stays active. " from the
+   customer Smartship percent and the countries it applies in (Admin > Pricing), with a space after it; '' while no percent
+   is saved or no country gets it, so the policy never names a saving the bag does not give. */
+function content_smartship_saving_line(): string
+{
+    $pct = function_exists('subscription_discount_percent') ? subscription_discount_percent() : null;
+    if ($pct === null || !function_exists('pricing_customer_smartship_countries') || !function_exists('country_get')) return '';
+    $names = [];
+    foreach (pricing_customer_smartship_countries() as $code) {
+        $country = country_get($code);
+        if ($country && (int)($country['enabled'] ?? 0) === 1) $names[] = $code === 'US' ? 'the United States' : (string)$country['name'];
+    }
+    if (!$names) return '';
+    $where = count($names) < 2 ? $names[0] : implode(', ', array_slice($names, 0, -1)).' and '.end($names);
+    return 'Smartship orders in '.$where.' save '.rtrim(rtrim(number_format((float)$pct, 1), '0'), '.').'% on every delivery, for as long as the Smartship stays active. ';
+}
+
+/* The line that opens the Promotional details for a visitor in a country where those offers do not run (plan_shop.php):
+   the page describes the offers as they are set, so it must not read as if they applied there. '' everywhere else. */
+function content_offer_note(string $slug): string
+{
+    if ($slug !== 'promotions' || !function_exists('retail_offers_on') || retail_offers_on()) return '';
+    $name = trim((string)(country_current()['name'] ?? '')) ?: 'your country';
+    return '<p><b>In '.esc($name).', the price shown on each bottle is the price you pay.</b> The welcome code and Mix &amp; save below run in our retail countries only, so they do not apply to your order.</p>';
 }
 
 /* The welcome offer and the Mix & save tiers in the words every page uses (m/inc/offers.php), with a plain fallback
@@ -65,11 +92,12 @@ function content_placeholders(): array
 function content_offer_text(string $which): string
 {
     @include_once __DIR__.'/offers.php';
+    /* the terms describe the offers as they are set; where they do not run, the page says so first (content_offer_note()) */
     if ($which === 'welcome') {
-        $line = function_exists('welcome_offer_line') ? welcome_offer_line() : '';
+        $line = function_exists('welcome_offer_line') ? (string)catalog_everything(static fn() => welcome_offer_line()) : '';
         return $line !== '' ? $line : 'a saving on your first order';
     }
-    $line = function_exists('routine_statement') ? routine_statement() : '';
+    $line = function_exists('routine_statement') ? (string)catalog_everything(static fn() => routine_statement()) : '';
     return $line !== '' ? $line : 'Mixing two or more bottles in one order lowers the price of each';
 }
 
@@ -387,7 +415,7 @@ function content_page(string $slug): ?array
     if (!$db || $slug === '') return null;
     $row = content_row($db, "SELECT slug,title,body_html,updated_at FROM m_content_pages WHERE slug=? AND status='published' LIMIT 1", 's', [$slug]);
     if (!$row) return null;
-    return ['slug' => $row['slug'], 'title' => (string)$row['title'], 'body_html' => content_render((string)$row['body_html']), 'updated_at' => (string)$row['updated_at']];
+    return ['slug' => $row['slug'], 'title' => (string)$row['title'], 'body_html' => content_offer_note((string)$row['slug']).content_render((string)$row['body_html']), 'updated_at' => (string)$row['updated_at']];
 }
 
 /* The published page, or the built-in policy text for the legal slugs when the page is
@@ -398,7 +426,7 @@ function content_page_or_builtin(string $slug): ?array
     if ($page) return $page + ['builtin' => false];
     $builtin = content_builtin_pages()[content_slug($slug)] ?? null;
     if (!$builtin) return null;
-    return ['slug' => content_slug($slug), 'title' => $builtin['title'], 'body_html' => content_render($builtin['body_html']), 'updated_at' => '2026-07-24 00:00:00', 'builtin' => true];
+    return ['slug' => content_slug($slug), 'title' => $builtin['title'], 'body_html' => content_offer_note(content_slug($slug)).content_render($builtin['body_html']), 'updated_at' => '2026-07-24 00:00:00', 'builtin' => true];
 }
 
 function content_pages_list(mysqli $db): array
@@ -1343,7 +1371,7 @@ HTML],
 <h2>Mix &amp; save</h2>
 <p>{{mix_save_line}}. The saving is automatic; no code is needed. It comes off every single bottle bought one-time in the order. The bottles inside a pack count toward the number of bottles, so a pack raises the saving on the single bottles beside it. The pack itself keeps its own price, and so does a Smartship delivery.</p>
 <h2>Smartship</h2>
-<p>Where Smartship is offered, it delivers every {{smartship_interval_days}} days. The Smartship saving applies to every delivery for as long as the Smartship stays active, and a Smartship can be paused, skipped or canceled from your account at any time, with no reason asked.</p>
+<p>Where Smartship is offered, it delivers every {{smartship_interval_days}} days. {{smartship_saving_line}}A Smartship can be paused, skipped or canceled from your account at any time, with no reason asked.</p>
 <h2>In general</h2>
 <p>A promotion may be changed or ended at any time; an order already placed keeps the price it was placed at. Where a promotion has its own dates or conditions, they are shown with it. Questions go to <a href="mailto:{{support_email}}">{{support_email}}</a>.</p>
 HTML],

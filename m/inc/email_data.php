@@ -351,6 +351,8 @@ function email_welcome_code_for(string $email): ?array
     if (!function_exists('welcome_offer') || !function_exists('promotions_enabled') || !promotions_enabled()) return null;
     $promo = welcome_offer();
     if (!$promo) return null;
+    $cc = email_contact_country($email);
+    if ($cc !== '' && !promo_works_in($promo, country_get($cc))) return null;   /* the reader's country does not take the code (plan_shop.php) */
     if (promo_first_order_blocked($promo, $email, '')) return null;
     if (email_is_partner($email)) return null;
     return $promo;
@@ -468,13 +470,14 @@ function email_reordered_since(string $email, int $pid, string $ref): bool
 }
 
 /* The Smartship sentence for a reader's country, or '' where Smartship is not offered (smartship_offered()): the
-   interval and the saving come from the Smartship and Pricing settings. */
+   interval and the saving come from the Smartship and Pricing settings; the saving is named only where it applies in that
+   country (smartship_display_percent()), elsewhere the sentence says only what Smartship does. */
 function email_smartship_line(string $cc): string
 {
     @include_once __DIR__.'/smartship.php';
     $country = ($cc !== '' && function_exists('country_get')) ? country_get($cc) : null;
     if (!$country || !function_exists('smartship_offered') || !smartship_offered($country)) return '';
-    $pct = function_exists('smartship_display_percent') ? (float)smartship_display_percent() : (float)(function_exists('subscription_discount_percent') ? subscription_discount_percent() : 0);
+    $pct = function_exists('smartship_display_percent') ? (float)(smartship_display_percent($country) ?? 0) : 0.0;   /* the saving only where it applies in the reader's country */
     $days = function_exists('smartship_interval_days') ? smartship_interval_days() : 30;
     if ($pct <= 0) return 'Never run out: Smartship sends it every '.$days.' days, with a reminder before each one. Pause or cancel online any time.';
     return 'Never run out: Smartship sends it every '.$days.' days at '.rtrim(rtrim(number_format($pct, 1), '0'), '.').'% off, with a reminder before each one. Pause or cancel online any time.';
@@ -590,6 +593,8 @@ function email_check_promo(array $message, string $code): string
     if ($code === '' || !function_exists('promo_lookup')) return 'no code';
     $promo = promo_lookup($code);
     if (!$promo) return 'code '.strtoupper($code).' has ended';
+    $cc = email_contact_country((string)($message['to_email'] ?? ''));
+    if ($cc !== '' && !promo_works_in($promo, country_get($cc))) return 'code '.strtoupper($code).' does not apply in '.$cc;
     if (promo_first_order_blocked($promo, (string)($message['to_email'] ?? ''), '')) return 'code '.strtoupper($code).' is for a first order';
     return '';
 }

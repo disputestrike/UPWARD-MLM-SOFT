@@ -634,7 +634,8 @@ function smartship_started_message(array $subscription, ?array $order, string $t
 {
     $manage = (function_exists('app_url') ? app_url() : '').'/m/subscription.php';
     $days = max(1, (int)(($subscription['interval_days'] ?? 0) ?: smartship_interval_days()));
-    $pct = smartship_channel_for($subscription) === 'customer_smartship' && function_exists('smartship_display_percent') ? (float)(smartship_display_percent() ?? 0) : 0.0;
+    /* the saving in the Smartship's own country (none outside the countries where the customer saving applies) */
+    $pct = smartship_channel_for($subscription) === 'customer_smartship' && function_exists('smartship_display_percent') ? (float)(smartship_display_percent(smartship_country_for($subscription)) ?? 0) : 0.0;
     $items = $order ? smartship_email_items_phrase((array)$order['lines']) : 'your bottles';
     $blocks = [eui_p(esc('Your Smartship is set up. Every '.$days.' days we send '.$items.($pct > 0 ? ' at '.rtrim(rtrim(number_format($pct, 1), '0'), '.').'% off' : '')
         .', and we email you '.smartship_notice_days().' days before each one.'))];

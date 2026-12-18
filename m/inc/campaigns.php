@@ -186,6 +186,8 @@ function campaign_audience_page(mysqli $db, array $campaign, string $after, int 
 function campaign_checks(mysqli $db, array $campaign): array
 {
     $seg = campaign_segment($campaign);
+    $noOffer = [];
+    if (function_exists('countries_all')) foreach (countries_all(false) as $c) if (campaign_offer_off($campaign, (string)$c['country_code'])) $noOffer[strtoupper((string)$c['country_code'])] = true;
     $suppressed = [];
     $q = @$db->query('SELECT email FROM m_suppress');
     if ($q) while ($r = $q->fetch_row()) $suppressed[strtolower(trim((string)$r[0]))] = true;
@@ -205,7 +207,20 @@ function campaign_checks(mysqli $db, array $campaign): array
             if ($q) while ($r = $q->fetch_row()) $buyers[strtolower(trim((string)$r[0]))] = true;
         }
     }
-    return ['segment' => $seg['segment'], 'suppressed' => $suppressed, 'consented' => $consented, 'buyers' => $buyers];
+    return ['segment' => $seg['segment'], 'suppressed' => $suppressed, 'consented' => $consented, 'buyers' => $buyers, 'no_offer' => $noOffer];
+}
+
+/* Whether this campaign is built on an offer that does not run in the reader's country (a percent-off code, a dated
+   bundle, or the Mix & save line where the Reward Plan's shop rules hold): those readers are left out of the count and
+   of the send, so nobody is promised a price the bag will not give. */
+function campaign_offer_off(array $campaign, string $cc): bool
+{
+    $country = $cc !== '' && function_exists('country_get') ? country_get($cc) : null;
+    if (!$country || !function_exists('retail_offers_on') || retail_offers_on($country)) return false;
+    if ((int)($campaign['bundle_product_id'] ?? 0) > 0) return true;
+    $promo = campaign_promo($campaign);
+    if ($promo && (string)($promo['kind'] ?? '') === 'percent') return true;
+    return strpos(implode(' ', campaign_text_fields($campaign)), '{routine_line}') !== false;
 }
 
 function campaign_row_ok(array $row, array $checks): bool
@@ -214,6 +229,7 @@ function campaign_row_ok(array $row, array $checks): bool
     if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || isset($checks['suppressed'][$email])) return false;
     if ($checks['segment'] !== 'partners' && !isset($checks['consented'][$email])) return false;
     if (is_array($checks['buyers']) && !isset($checks['buyers'][$email])) return false;
+    if (isset($checks['no_offer'][strtoupper((string)($row['country'] ?? ''))])) return false;
     return true;
 }
 
@@ -578,7 +594,9 @@ function campaign_validate(mysqli $db, array $c, ?DateTimeImmutable $at, bool $c
     /* every tag fills, for each country it goes to */
     $countries = $seg['countries'] ?: ($partners ? (campaign_program_countries() ?: ['NG']) : ['US', 'NG']);
     $seen = [];
-    foreach ($countries as $cc) {
+    $reached = array_values(array_filter($countries, static fn($cc) => !campaign_offer_off($c, (string)$cc)));
+    if (!$reached) $errors[] = 'The offer in this email does not run in '.implode(', ', $countries).', so nobody would get it. Take the offer out, or pick other countries.';
+    foreach ($reached as $cc) {
         [, , $error] = campaign_render_base($c, $cc, $at);
         if ($error !== '' && !isset($seen[$error])) { $seen[$error] = true; $errors[] = 'In an email to '.$cc.': '.$error; }
     }

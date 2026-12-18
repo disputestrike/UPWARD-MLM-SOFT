@@ -24,6 +24,20 @@ function product_bundle_input():array{
   $zone=trim((string)($_POST['bundle_zone']??''))?:'America/Chicago';
   return['percent'=>(int)($_POST['bundle_percent']??0),'starts_at'=>$at((string)($_POST['bundle_start_date']??''),(string)($_POST['bundle_start_time']??'')),'ends_at'=>$at((string)($_POST['bundle_end_date']??''),(string)($_POST['bundle_end_time']??'')),'zone'=>$zone];
 }
+/* Where an enrollment pack is sold and whether it is a first pack only, as typed. Saved to the setting pack.<id>
+   (pack_rule() in m/inc/plan_shop.php). */
+function product_pack_rule_input():array{
+  $where=(string)($_POST['pack_where']??'all');
+  return['where'=>isset(pack_rule_places()[$where])?$where:'all','first_only'=>(string)($_POST['pack_first_only']??'')==='1'];
+}
+function product_pack_rule_save(mysqli $db,int $productId,array $input,string $operator):void{
+  if($input['is_pack']===1&&$input['product_type']!==3&&isset($_POST['pack_where']))setting_save($db,'pack.'.$productId,product_pack_rule_input(),$operator,'Pack rule saved: '.$input['name']);
+}
+function product_pack_rule_fields(array $p):string{
+  $rule=pack_rule(['product_id'=>(int)($p['product_id']??0)]);if(isset($_POST['pack_where']))$rule=product_pack_rule_input();$html='<label class="field"><span>Countries</span><select name="pack_where">';
+  foreach(pack_rule_places()as$place=>$label)$html.='<option value="'.esc($place).'"'.($rule['where']===$place?' selected':'').'>'.esc($label).'</option>';
+  return $html.'</select></label><label style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="pack_first_only" value="1" style="width:auto"'.($rule['first_only']?' checked':'').'> <span style="margin:0">First pack only: a Brand Partner can buy one, once, as the pack they join with. Not ticked, they can buy it again at any time (where the program runs; elsewhere it is one pack per person).</span></label>';
+}
 function product_bundle_validate(array $offer):string{
   if($offer['percent']<1||$offer['percent']>60)return'A bundle needs its percent off each bottle (1 to 60).';
   if($offer['starts_at']==='!'||$offer['ends_at']==='!')return'Bundle dates are a date and an optional time (hours:minutes).';
@@ -119,6 +133,11 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
       $newId=(int)$stmt->insert_id;
       if($input['is_pack']&&function_exists('pack_items_save'))pack_items_save($db,$newId,$input['pack_items']);
       if($input['product_type']===3)setting_save($db,'bundle.'.$newId,product_bundle_input(),$operator,'Bundle offer saved: '.$input['name']);
+      product_pack_rule_save($db,$newId,$input,$operator);
+      /* on record as a draft from the start, so the job that puts the launch packs on sale (packs_publish_once()) never takes it: only Publish does */
+      $draft=$db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256) SELECT product_id,'draft',price,points,bv,0,SHA2(CONCAT('draft|',product_id),256) FROM eshop_products WHERE product_id=?");
+      if(!$draft)throw new RuntimeException('Product could not be added.');
+      $draft->bind_param('i',$newId);if(!$draft->execute())throw new RuntimeException('Product could not be added.');
       if($input['stock']>0)product_stock_set($db,$newId,$input['stock'],$input['stock_reason']!==''?$input['stock_reason']:'Opening stock',$operator,'product:'.$newId);
       product_price_audit($db,$newId,null,$values,$operator,'Product added as a draft: '.$input['name']);
       if(!$db->commit())throw new RuntimeException('Product could not be added.');
@@ -157,10 +176,20 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     if($packWithItems&&function_exists('pack_stock')&&pack_stock($row)<=0)throw new RuntimeException('Every bottle in this pack needs stock before it is published.');
     if(product_is_bundle($row)&&($problem=product_bundle_validate((array)setting('bundle.'.$productId,[])+['percent'=>0,'starts_at'=>'','ends_at'=>'','zone'=>'America/Chicago'])))throw new RuntimeException($problem.' Save it on the bundle first.');
     if(array_key_exists('dp',$row)&&(float)$row['dp']<=0)throw new RuntimeException('Publishing requires a member price.');
+    if(($problem=plan_points_problem($row))!=='')throw new RuntimeException($problem);
     if(product_is_enrollment_pack($row)&&product_pack_pv($row)<=0)throw new RuntimeException('Publishing a pack requires its pack PV.');
     if(product_is_pack($row)&&function_exists('pack_items')&&!pack_items($productId,true))throw new RuntimeException('A pack needs its contents (which bottles, how many) before it is published.');
     $previous=catalog_publication($productId);$wasPublished=($previous&&(string)$previous['publication_status']==='published')?['price'=>round((float)$previous['approved_price'],2),'pv'=>round((float)$previous['approved_points'],4),'bv'=>round((float)$previous['approved_bv'],4)]:null;
     $row['status']='1';$digest=catalog_product_digest($row);$operator=admin_operator_id()?:'legacy-admin';$price=(float)$row['price'];$points=(float)$row['points'];$bv=(float)$row['bv'];$stock=(int)$row['qty'];if(!$db->begin_transaction())throw new RuntimeException('Could not start publication.');try{$active=$db->prepare("UPDATE eshop_products SET status='1' WHERE product_id=?");$active->bind_param('i',$productId);if(!$active->execute())throw new RuntimeException('Activation failed.');$pub=$db->prepare("INSERT INTO m_catalog_publications (product_id,publication_status,approved_price,approved_points,approved_bv,approved_stock,product_sha256,published_by,published_at) VALUES (?,'published',?,?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE publication_status='published',approved_price=VALUES(approved_price),approved_points=VALUES(approved_points),approved_bv=VALUES(approved_bv),approved_stock=VALUES(approved_stock),product_sha256=VALUES(product_sha256),published_by=VALUES(published_by),published_at=NOW(),retired_by='',retired_at=NULL");$pub->bind_param('idddiss',$productId,$price,$points,$bv,$stock,$digest,$operator);if(!$pub->execute())throw new RuntimeException('Publication failed.');if(!settings_audit_record($db,'product.'.$productId.'.published',$wasPublished,product_price_fields($row),$operator,'Published to the website: '.(string)$row['product_name']))throw new RuntimeException('The publication could not be recorded, so nothing was published.');$db->commit();catalog_publications(true);header('Location: /m/admin/products.php?id='.$productId.'&published=1');exit;}catch(Throwable $failure){$db->rollback();throw$failure;}
+   }elseif($action==='pack_rule'){
+    /* where a pack is sold and whether it is a first pack only (pack_rule() in m/inc/plan_shop.php): its own form, so the
+       pack stays on sale; applies at once, logged */
+    $row=product_admin_find($db,$productId);if(!$row)throw new RuntimeException('Product not found.');
+    if(!product_is_enrollment_pack($row))throw new RuntimeException('Only an activation or upgrade pack has this rule.');
+    $rule=product_pack_rule_input();$was=pack_rule($row);
+    if((string)(catalog_publication($productId)['publication_status']??'')==='published'&&($problem=plan_points_problem($row,$rule['where']))!=='')throw new RuntimeException($problem);   /* it would be on sale there at once */
+    if($rule!==$was)setting_save($db,'pack.'.$productId,$rule,$operator,'Pack rule: '.pack_rule_places()[$rule['where']].($rule['first_only']?', first pack only':', can be bought again'));   /* throws when it cannot be saved */
+    $message=$rule===$was?'Nothing changed.':'Saved. It applies now.';$id=$productId;
    }elseif($action==='country_prices'){
     /* a country's own price (pricing_country_price_save() in m/inc/pricing.php): finance or admin, applies at once, logged */
     if(!(admin_role_allows(['finance','admin'])||!admin_operator_auth_requested()))throw new RuntimeException('Changing a price needs the finance or admin role.');
@@ -204,8 +233,9 @@ function product_form_fields(mysqli $db,array $p,bool $isNew):void{
   foreach(product_types()as$key=>$label)echo '<option value="'.(int)$key.'"'.($type===$key?' selected':'').'>'.esc($label).'</option>';
   echo '</select></label>';
   if(product_has($db,'is_pack')){
-    echo '<label class="field"><span>Pack PV <span class="adm-muted">packs only: Starter 50, Standard 100, Premium 150</span></span><input type="number" name="pack_pv" step="0.0001" min="0" value="'.$val('pack_pv','0').'"></label></div>';
-    echo '<label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="is_pack" value="1" style="width:auto"'.($isPack?' checked':'').'> <span style="margin:0">This product is a pack or a retail bundle (never on Smartship; an activation or upgrade pack is one per Brand Partner)</span></label>';
+    echo '<label class="field"><span>Pack PV <span class="adm-muted">packs only: Starter 25, Personal 50, Standard 100, Premium 150</span></span><input type="number" name="pack_pv" step="0.0001" min="0" value="'.$val('pack_pv','0').'"></label></div>';
+    echo '<label class="field" style="display:flex;gap:.6rem;align-items:center"><input type="checkbox" name="is_pack" value="1" style="width:auto"'.($isPack?' checked':'').'> <span style="margin:0">This product is a pack or a retail bundle (never on Smartship)</span></label>';
+    if($isNew)echo '<fieldset class="field" style="border:1px solid var(--line);border-radius:10px;padding:12px 14px"><legend style="padding:0 6px">Where this pack is sold <span class="adm-muted">Activation and upgrade packs only. Change it later on the pack\'s own page.</span></legend>'.product_pack_rule_fields([]).'</fieldset>';
     /* a retail bundle's offer: shown for every pack, used only when the type is Retail bundle */
     $offer=(array)setting('bundle.'.(int)($p['product_id']??0),[]);
     $bv=static function(string $post,string $key,int $part)use($offer):string{if(isset($_POST[$post]))return esc((string)$_POST[$post]);$v=trim((string)($offer[$key]??''));if($v==='')return'';$bits=explode(' ',$v);return esc($part===0?$bits[0]:substr((string)($bits[1]??''),0,5));};
@@ -263,15 +293,21 @@ if($cpCountries&&!product_is_pack($product)): ?>
 <table class="adm-table"><thead><tr><th>Country</th><th>Retail price</th><th>Member price</th><th>Shoppers see now</th></tr></thead><tbody>
 <?php foreach($cpCountries as$c): $code=(string)$c['country_code'];$cur=strtoupper((string)$c['currency']);$own=pricing_country_price($id,$code);
   $r=$own&&$own['retail_usd']!==null?(string)price_usd_to_local($own['retail_usd'],$c):'';$m=$own&&$own['member_usd']!==null?(string)price_usd_to_local($own['member_usd'],$c):'';
-  $nowR=price_unit($product,'retail',$c);$nowM=price_unit($product,'member_placed',$c); ?>
+  $nowR=price_unit($product,'retail',$c);$nowM=price_unit($product,'member_placed',$c);
+  $low=plan_bottle_floor_local($c);if($r!==''&&(float)$r<$low)$r=(string)$low;if($m!==''&&(float)$m<$low)$m=(string)$low;   /* the lowest bottle price was raised above what is stored: the box holds the price in force, so the other box can be saved */ ?>
 <tr><td><b><?= esc((string)$c['name']) ?></b><br><span class="adm-muted"><?= esc($cur) ?> &middot; <?= esc(rtrim(rtrim(number_format((float)$c['sales_rate'],4),'0'),'.')) ?> per $1</span></td>
-<td><input name="cp[<?= esc($code) ?>][retail]" inputmode="decimal" value="<?= esc($r) ?>" placeholder="<?= esc(money_in(price_usd_to_local(pricing_product_retail_usd($product),$c),$cur)) ?>"<?= $cpCanEdit?'':' disabled' ?> style="max-width:11rem"></td>
-<td><input name="cp[<?= esc($code) ?>][member]" inputmode="decimal" value="<?= esc($m) ?>" placeholder="<?= esc(money_in(price_usd_to_local(pricing_product_member_usd($product),$c),$cur)) ?>"<?= $cpCanEdit?'':' disabled' ?> style="max-width:11rem"></td>
+<td><input name="cp[<?= esc($code) ?>][retail]" inputmode="decimal" value="<?= esc($r) ?>" placeholder="<?= esc(money_in(max(plan_bottle_floor_local($c),price_usd_to_local(pricing_product_retail_usd($product),$c)),$cur)) ?>"<?= $cpCanEdit?'':' disabled' ?> style="max-width:11rem"></td>
+<td><input name="cp[<?= esc($code) ?>][member]" inputmode="decimal" value="<?= esc($m) ?>" placeholder="<?= esc(money_in(max(plan_bottle_floor_local($c),price_usd_to_local(pricing_product_member_usd($product),$c)),$cur)) ?>"<?= $cpCanEdit?'':' disabled' ?> style="max-width:11rem"></td>
 <td><?= esc(money_in((float)$nowR['local'],$cur)) ?> retail<br><?= esc(money_in((float)$nowM['local'],$cur)) ?> member</td></tr>
 <?php endforeach; ?></tbody></table>
 <?php if($cpCanEdit): ?><button class="btn" style="margin-top:12px">Save country prices</button><?php endif; ?></form></div>
 <?php endif; ?>
-<?php $priceHistory=settings_audit_recent(20,'product.'.$id.'.'); ?>
+<?php if(product_is_enrollment_pack($product)): ?>
+<div class="adm-panel adm-form"><h2 class="adm-panel-h">Where this pack is sold</h2><p class="adm-muted">A change applies straight away and the pack stays on sale. It is listed under Price history.</p>
+<form method="post"><input type="hidden" name="csrf" value="<?= esc($csrf) ?>"><input type="hidden" name="act" value="pack_rule"><input type="hidden" name="product_id" value="<?= $id ?>"><?= product_pack_rule_fields($product) ?><button class="btn" style="margin-top:12px">Save pack rule</button></form></div>
+<?php endif; ?>
+<?php $priceHistory=array_merge(settings_audit_recent(20,'product.'.$id.'.'),array_filter(settings_audit_recent(20,'pack.'.$id),static fn($h)=>(string)$h['setting_key']==='pack.'.$id));
+usort($priceHistory,static fn($a,$b)=>strcmp((string)$b['changed_at'],(string)$a['changed_at'])); ?>
 <div class="adm-panel"><h2 class="adm-panel-h">Price history</h2><table class="adm-table"><thead><tr><th>When</th><th>What</th><th>From</th><th>To</th><th>By</th></tr></thead><tbody>
 <?php if(!$priceHistory): ?><tr><td colspan="5" class="adm-empty">No price change recorded yet. Every change to the price, member price, PV or BV, and every publication, is listed here with who made it.</td></tr><?php else: foreach($priceHistory as$h): ?>
 <tr><td><?= esc((string)$h['changed_at']) ?></td><td><?= esc((string)$h['reason']) ?></td><td><?= esc(settings_audit_text($h['old_value_json'])?:'—') ?></td><td><?= esc(settings_audit_text($h['new_value_json'])) ?></td><td><?= esc((string)$h['changed_by']) ?></td></tr>

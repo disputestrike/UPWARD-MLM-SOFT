@@ -70,9 +70,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int)$p['product_id']; $sku = facts_sku($p); $f = $sku !== '' ? supplement_facts($sku) : null;
     $doses = $f ? product_doses($sku, 3) : [];
     $entry = product_lineup_entry($p); $slug = (string)($entry['slug'] ?? '');
+    $unit = price_unit($p, 'retail');   /* the visitor's own country and currency */
     $facts = $slug !== '' && is_file(__DIR__.'/assets/products/'.$slug.'-facts.jpg') ? '/m/assets/products/'.$slug.'-facts.jpg' : '';
-    return ['id'=>$id, 'name'=>$p['product_name'], 'price'=>money($p['price']),
-            'per_day'=>($f && function_exists('price_per_day')) ? price_per_day((float)$p['price'], $f, 'USD') : '',
+    return ['id'=>$id, 'name'=>$p['product_name'], 'price'=>money_in((float)$unit['local'], (string)$unit['currency']),
+            'per_day'=>($f && function_exists('price_per_day')) ? price_per_day((float)$unit['local'], $f, (string)$unit['currency']) : '',
             'img'=>pphoto($p), 'facts_img'=>$facts, 'doses'=>$doses, 'claims'=>$f ? array_values(array_filter((array)($f['claims'] ?? []))) : [],
             'why'=>$why, 'url'=>'/m/product.php?id='.$id, 'add'=>'/m/add.php?id='.$id];
   };

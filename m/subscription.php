@@ -89,8 +89,8 @@ if ($db) {
 }
 $products = array_values(array_filter(products(" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_name"), static function($p) { return !product_is_pack($p) && smartship_eligible($p); }));   /* packs and short-program bottles are one-time only */
 $country = country_current();
-$channel = $actor['owner_kind'] === 'partner' ? 'member_smartship' : 'customer_smartship';
-$discount = pricing_discount_percent($channel);
+$channel = smartship_channel_for(['owner_kind' => (string)$actor['owner_kind'], 'country_code' => (string)$country['country_code']]);   /* what a renewal here is charged */
+$discount = pricing_channel_percent($channel, $country);   /* 0 for a customer where the Smartship saving does not apply */
 $hasSavedCard = $db ? (bool)paystack_authorization_for($db, (string)$actor['email'], (string)($actor['user_id'] ?? '')) : false;
 $renewalRoute = smartship_renewal_method($country);   /* 'paystack' (Nigeria), 'paypal' (the United States) or '' */
 $hasSavedPaypal = $db && $renewalRoute === 'paypal' ? (bool)paypal_vault_for($db, (string)($actor['user_id'] ?? '')) : false;

@@ -65,8 +65,7 @@ function _offer_pool($exclude = [], $limit = 3, $notCategory = null){
     // numeric category column — keep it parameter-free but integer-safe
     $where .= " and category <> '".intval($notCategory)."' ";
   }
-  $where .= " order by rand() limit ".max(1, (int)$limit);
-  return products($where);
+  return array_slice(products($where." order by rand() "), 0, max(1, (int)$limit));   /* cut after products() has left out what this shopper cannot buy, so a hidden pack never takes a place */
 }
 
 /* ---- CROSS-SELL (product page): products that pair with $pid ---------------- */
@@ -142,7 +141,7 @@ function cart_upsells($cartItemIds){
    A rule with trigger_product=0 is a global break (applies to any product);
    a rule with trigger_product=$pid is product-specific (takes precedence). */
 function qty_break($pid, $qty){
-  if (!offers_table_ready()) return null;
+  if (!offers_table_ready() || !retail_offers_on()) return null;   /* no offers where the Reward Plan's shop rules hold (plan_shop.php) */
   $pid = (int)$pid; $qty = (int)$qty;
   if ($qty < 1) return null;
   $best = null;
@@ -169,7 +168,7 @@ function qty_break($pid, $qty){
    rule that applies to it), regardless of current qty. Used to nudge: "Buy N, save D%".
    Returns ['min_qty'=>M,'discount_pct'=>D] or null. */
 function qty_break_next($pid){
-  if (!offers_table_ready()) return null;
+  if (!offers_table_ready() || !retail_offers_on()) return null;
   $pid = (int)$pid;
   $best = null;
   foreach (_offers_rows('qty_break') as $row) {
@@ -189,10 +188,13 @@ function qty_break_next($pid){
    units are counted across every product in the bag, so two different formulas count the same as
    two of one. Applied in the bag totals (orders.php) on retail-priced, non-Smartship lines only;
    Brand Partner prices already carry their own discount. Where a product also has a quantity break
-   the larger saving applies, never both. */
-function routine_tiers($refresh = false){
+   the larger saving applies, never both. No tiers for a visitor in a country where the Reward Plan's shop rules hold,
+   unless the owner switches the offers on there (retail_offers_on() in plan_shop.php); an email asks for its reader's
+   country instead (routine_statement_in()). */
+function routine_tiers($refresh = false, ?array $country = null){
   static $tiers = null;
   if ($refresh) $tiers = null;
+  if (!retail_offers_on($country)) return [];
   if ($tiers !== null) return $tiers;
   $tiers = [];
   foreach (_offers_rows('routine') as $row) {
@@ -202,10 +204,10 @@ function routine_tiers($refresh = false){
   ksort($tiers);
   return $tiers;
 }
-/* Percent off for this many units (0 when no tier is reached). */
-function routine_pct($units){
+/* Percent off for this many units (0 when no tier is reached), in $country (the visitor's when null). */
+function routine_pct($units, ?array $country = null){
   $best = 0;
-  foreach (routine_tiers() as $min => $disc) if ((int)$units >= $min) $best = max($best, $disc);
+  foreach (routine_tiers(false, $country) as $min => $disc) if ((int)$units >= $min) $best = max($best, $disc);
   return $best;
 }
 /* The next tier above this many units: ['need'=>units still to add, 'min_qty'=>.., 'discount_pct'=>..], or null. */
@@ -222,6 +224,12 @@ function routine_statement(){
   $parts = []; $first = array_key_first($t); $last = array_key_last($t);
   foreach ($t as $min => $disc) $parts[] = ($min === $first ? 'any '.$min.' bottles' : ($min === $last ? $min.' or more' : (string)$min)).' save '.$disc.'%';
   return 'Mix & save: '.implode(', ', $parts);
+}
+/* The statement for a reader in country $cc (an email, whoever's request or job is writing it): '' where the offers are
+   off. A reader whose country is not known gets the statement, as before. */
+function routine_statement_in(string $cc): string {
+  $country = $cc !== '' ? country_get($cc) : null;
+  return ($country && !retail_offers_on($country)) ? '' : routine_statement();
 }
 /* The same statement as a sentence, where there is room to say where it happens. */
 function routine_line(){
@@ -258,19 +266,26 @@ function promos_table_ready(){
     WHERE table_schema=DATABASE() AND table_name='m_promos' LIMIT 1");
   return $ok = (bool)($query && mysqli_fetch_row($query));
 }
-/* A valid promo by code (active + within any window), or null. Case-insensitive. */
+/* Whether a code gives anything to a shopper in $country (the visitor's when null). A percent-off code is an offer, so it
+   is off where the Reward Plan's shop rules hold (retail_offers_on() in plan_shop.php); a free-delivery code lowers no
+   bottle's price and works everywhere. */
+function promo_works_in(?array $promo, ?array $country = null): bool {
+  return $promo !== null && ((string)($promo['kind'] ?? '') === 'freeship' || retail_offers_on($country));
+}
+/* A valid promo by code (active + within any window) for this visitor, or null. Case-insensitive. */
 function promo_lookup($code){
   if (!promos_table_ready()) return null; $l = db(); if (!$l) return null;
   $code = strtoupper(trim((string)$code)); if ($code === '') return null;
   $st = mysqli_prepare($l, "select * from m_promos where code=? and active=1
         and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>=now()) limit 1");
   if (!$st) return null; mysqli_stmt_bind_param($st, 's', $code); mysqli_stmt_execute($st);
-  return mysqli_fetch_assoc(mysqli_stmt_get_result($st)) ?: null;
+  $promo = mysqli_fetch_assoc(mysqli_stmt_get_result($st)) ?: null;
+  return promo_works_in($promo) ? $promo : null;
 }
 /* The promo to advertise in the sitewide banner (newest active, in-window, with a label). */
 function active_promo(){
   if (!promos_table_ready()) return null; $l = db(); if (!$l) return null;
-  $q = @mysqli_query($l, "select * from m_promos where active=1 and label<>''
+  $q = @mysqli_query($l, "select * from m_promos where active=1 and label<>''".(retail_offers_on() ? '' : " and kind='freeship'")."
         and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>=now()) order by id desc limit 1");
   return ($q && ($r = mysqli_fetch_assoc($q))) ? $r : null;
 }
@@ -379,10 +394,11 @@ function render_cart_upsell($cartItemIds){
   $cards = '';
   foreach ($rows as $p) {
     $id = (int)$p['product_id']; $nm = esc($p['product_name']);
+    $unit = price_unit($p, price_channel_current());   /* the price the bag will charge this shopper, in their currency */
     $cards .= '<div class="upsell-item">'
             . '<a class="upsell-pic cover" href="/m/product.php?id='.$id.'">'.img_html(pphoto($p), ['kind' => 'thumb', 'alt' => (string)$p['product_name'], 'sizes' => '80px', 'width' => 56, 'height' => 56]).'</a>'   /* a 56 px square: the 160 or 320 px square thumbnail round the bottle, not the 800 px photo (m/inc/images.php) */
             . '<div class="upsell-info"><a href="/m/product.php?id='.$id.'"><div class="upsell-nm">'.$nm.'</div></a>'
-            . '<div class="upsell-price">'.money($p['price']).'</div></div>'
+            . '<div class="upsell-price">'.esc(money_in((float)$unit['local'], (string)$unit['currency'])).'</div></div>'
             . '<a class="btn btn-out upsell-add" href="/m/add.php?id='.$id.'">Add</a>'
             . '</div>';
   }
@@ -430,7 +446,9 @@ function render_post_purchase($order){
   $cols = count($rows);
   /* The saving on the next order, in one line: the routine tiers, and Smartship when it is switched on. */
   $save = routine_line();
-  if (function_exists('smartship_offered') && smartship_offered()) { $pct = subscription_discount_percent(); if ($pct) $save .= ' Or put a bottle on Smartship: '.rtrim(rtrim(number_format((float)$pct, 1), '0'), '.').'% off every delivery, pause or cancel any time.'; }
+  /* the order's country (the visitor's when the order has none): the Smartship saving only where it applies there */
+  $orderCountry = (is_array($order) && !empty($order['country_code']) && function_exists('country_get')) ? country_get((string)$order['country_code']) : null;
+  if (function_exists('smartship_offered') && smartship_offered($orderCountry)) { $pct = smartship_display_percent($orderCountry); if ($pct) $save .= ' Or put a bottle on Smartship: '.rtrim(rtrim(number_format((float)$pct, 1), '0'), '.').'% off every delivery, pause or cancel any time.'; }
   return '<div class="ty-card offer-postpurchase">'
        . '<h3>Complete your routine</h3>'
        . ($save !== '' ? '<p class="offer-save">'.esc($save).'</p>' : '')

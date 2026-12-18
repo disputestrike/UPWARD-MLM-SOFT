@@ -39,14 +39,15 @@ if (!empty($_REQUEST['pay'])) {
     elseif (!rate_limit(rate_key('order-pay'), 20, 3600)) $payErr = 'Too many payment attempts from this connection in the last hour. '.payment_rate_wait_text(rate_key('order-pay')).' Nothing was charged.';
     else {
       $snapshot = payment_reserved_order_snapshot($payDb, $payOrder);
-      $started = $snapshot ? paystack_checkout_start($snapshot[0], $snapshot[1], $payCur) : ['ok'=>false, 'code'=>'order_unreadable'];
+      $packRefused = $snapshot ? pack_reserved_refusal($snapshot[0]['items'], $payCountry, (string)$payOrder['email'], (string)$payOrder['user_id']) : '';
+      $started = $packRefused !== '' ? ['ok'=>false, 'code'=>'pack_refused'] : ($snapshot ? paystack_checkout_start($snapshot[0], $snapshot[1], $payCur) : ['ok'=>false, 'code'=>'order_unreadable']);
       if (!empty($started['ok'])) {
         $_SESSION['m_paystack_ref'] = (string)$started['reference'];
         header('Location: '.$started['authorization_url'], true, 303);
         exit;
       }
       if (($started['code'] ?? '') === 'previous_attempt_paid') { header('Location: '.$paySelf, true, 303); exit; }   /* it is paid now: the page says so */
-      $payErr = (($started['code'] ?? '') === 'intent_create_failed' ? payment_start_failure_message((string)($started['reason'] ?? ''), $snapshot[0]) : '')
+      $payErr = $packRefused ?: (($started['code'] ?? '') === 'intent_create_failed' ? payment_start_failure_message((string)($started['reason'] ?? ''), $snapshot[0]) : '')
         ?: 'We could not start the payment. Nothing was charged. Please try again in a moment.';
     }
   }

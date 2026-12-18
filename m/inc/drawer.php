@@ -11,7 +11,8 @@ require_once __DIR__.'/offers.php';
 function bag_qty_control(array $item, string $name): string
 {
     $id = (int)$item['product_id']; $qty = (int)$item['qty'];
-    if (!empty($item['is_pack'])) return '<span class="bag-qty-fixed">Qty 1</span>';
+    $pack = !empty($item['is_pack']) ? product($id) : null;
+    if (!empty($item['is_pack']) && (!$pack || pack_max_quantity($pack) === 1)) return '<span class="bag-qty-fixed">Qty 1</span>';
     $link = static fn(int $to): string => '/m/add.php?set='.$id.'&amp;qty='.$to.'&amp;t='.esc(csrf_token());
     $less = $qty > 1 ? '<a class="bag-step" href="'.$link($qty - 1).'" aria-label="One fewer '.esc($name).'">&minus;</a>' : '<span class="bag-step is-off" aria-hidden="true">&minus;</span>';
     $more = $qty < 20 ? '<a class="bag-step" href="'.$link($qty + 1).'" aria-label="One more '.esc($name).'">+</a>' : '<span class="bag-step is-off" aria-hidden="true">+</span>';
@@ -28,6 +29,8 @@ function cart_drawer_html(): string
     $items = array_values(array_filter($t['items'], static fn($it) => isset($products[(int)$it['product_id']])));
     $count = 0; foreach ($items as $it) $count += (int)$it['qty'];
     $h = '<div class="bag-head"><b>Your bag</b><span>'.$count.' item'.($count === 1 ? '' : 's').'</span><button type="button" class="bag-x" id="bagX" aria-label="Close">&times;</button></div>';
+    $packNote = pack_bag_note((array)($_SESSION['mcart'] ?? []));   /* a pack this buyer may not have says why */
+    if ($packNote !== '') $h .= '<p class="bag-save" role="status">'.esc($packNote).'</p>';
     if (!$items) {
         return $h.'<div class="bag-empty"><p>Your bag is empty.</p><a class="btn" href="/m/quiz.php">Find your bottle in 60 seconds</a><a class="textlink" href="/m/shop.php">Shop the line &rarr;</a></div>';
     }
@@ -41,14 +44,14 @@ function cart_drawer_html(): string
     }
     $h .= '<div class="bag-lines">';
     /* each line can switch between Smartship and one-time (add.php?subset=), with the quantity kept */
-    $ssPercent = pricing_discount_percent(price_channel_current(true));
-    $ssCan = function_exists('smartship_offered') && smartship_offered() && $ssPercent > 0;
+    $ssPercent = pricing_channel_percent(price_channel_current(true), country_current());   /* 0 for a customer where the Smartship saving does not apply */
+    $ssCan = function_exists('smartship_offered') && smartship_offered();   /* the switch names the saving only where it applies */
     foreach ($items as $it) {
         $p = $products[(int)$it['product_id']]; $img = pphoto($p); /* the same picture as the shop and the product page (pimg alone is blank, or the old label, for the nine bottles) */ $name = (string)$p['product_name'];
         $h .= '<div class="bag-line"><a class="bag-pic" href="/m/product.php?id='.(int)$p['product_id'].'">'.($img !== '' ? img_html($img, ['kind' => 'tight', 'sizes' => '36px', 'width' => 64, 'height' => 64]) : '').'</a>'
             .'<div class="bag-main"><a href="/m/product.php?id='.(int)$p['product_id'].'"><b>'.esc($name).'</b></a><span>'.$m($it['price']).' each'.(!empty($it['sub']) ? ' &middot; Smartship' : '').(!empty($it['is_pack']) ? ' &middot; Pack' : (!empty($it['is_bundle']) ? ' &middot; Bundle' : '')).'</span>'.bag_qty_control($it, $name).(function_exists('bag_stock_note') ? bag_stock_note($p, (int)$it['qty']) : '')
             .(!empty($it['sub']) ? '<a class="textlink bag-subswitch" href="/m/add.php?subset='.(int)$p['product_id'].'&amp;sub=0&amp;t='.esc(csrf_token()).'">Switch to one-time</a>'
-              : (($ssCan && empty($it['is_pack']) && empty($it['is_bundle']) && !product_is_pack($p) && smartship_eligible($p)) ? '<a class="textlink bag-subswitch" href="/m/add.php?subset='.(int)$p['product_id'].'&amp;sub=1&amp;t='.esc(csrf_token()).'">Subscribe &amp; save '.esc(number_format($ssPercent, 0)).'%</a>' : '')).'</div>'
+              : (($ssCan && empty($it['is_pack']) && empty($it['is_bundle']) && !product_is_pack($p) && smartship_eligible($p)) ? '<a class="textlink bag-subswitch" href="/m/add.php?subset='.(int)$p['product_id'].'&amp;sub=1&amp;t='.esc(csrf_token()).'">'.($ssPercent > 0 ? 'Subscribe &amp; save '.esc(number_format($ssPercent, 0)).'%' : 'Switch to Smartship').'</a>' : '')).'</div>'
             .'<div class="bag-right"><b>'.$m($it['line']).'</b><a href="/m/add.php?remove='.(int)$p['product_id'].'&amp;t='.esc(csrf_token()).'" class="bag-rm" data-bag-remove="'.(int)$p['product_id'].'" aria-label="Remove '.esc($name).'">Remove</a></div></div>';
     }
     $h .= '</div>';

@@ -226,10 +226,12 @@ function email_sample_smartship(array $f): array
         'next_run_at' => $f['now']->modify('+30 days')->format('Y-m-d 00:00:00'), 'next_ship' => $f['now']->modify('+30 days')->format('Y-m-d')];
 }
 
-/* One fixture delivery: the fixture order's lines at the Smartship saving, free delivery. */
+/* One fixture delivery: the fixture order's lines at the Smartship saving of the fixture's country (none where it does not
+   apply), free delivery. */
 function email_sample_smartship_order(array $f): array
 {
-    $pct = function_exists('smartship_display_percent') ? (float)(smartship_display_percent() ?? 0) : 0.0;
+    $country = function_exists('country_get') ? country_get((string)($f['cc'] ?? '')) : null;
+    $pct = ($country && function_exists('smartship_display_percent')) ? (float)(smartship_display_percent($country) ?? 0) : 0.0;
     $lines = [];
     foreach ($f['items'] as $item) $lines[] = ['name' => $item['name'], 'qty' => $item['qty'], 'amount' => round((float)$item['line'] * (100 - $pct) / 100, $f['currency'] === 'USD' ? 2 : 0)];
     $total = array_sum(array_column($lines, 'amount'));

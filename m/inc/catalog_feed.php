@@ -135,7 +135,7 @@ function catalog_feed_items(array $country, string $base): array
 {
     $code = strtoupper((string)($country['country_code'] ?? 'US'));
     $items = [];
-    foreach (products(" where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id ") as $p) {
+    foreach (products_for_shopper_in($country, " where price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id ") as $p) {   /* this country's shop, not the country of whoever fetches the feed */
         $isPack = product_is_pack($p);
         $isBundle = $isPack && product_is_bundle($p);
         $offer = $isBundle ? bundle_offer($p) : null;

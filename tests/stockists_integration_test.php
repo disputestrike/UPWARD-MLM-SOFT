@@ -155,9 +155,9 @@ foreach ($columns as $name => $definition) {
 }
 stockist_exec($db, "DELETE FROM eshop_products WHERE product_id IN ({$productList})");
 stockist_exec($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,status,sku,image,description,category) VALUES
-    (917001,'Stockist Test Capsules',30,25,25,25,20,'1','STKT-917001','','Stockist fixture','test'),
-    (917002,'Stockist Test Scarce',30,25,25,25,1,'1','STKT-917002','','Stockist fixture','test'),
-    (917003,'Stockist Test No Member Price',30,0,25,25,10,'1','STKT-917003','','Stockist fixture','test')");
+    (917001,'Stockist Test Capsules',60,50,25,25,20,'1','STKT-917001','','Stockist fixture','test'),
+    (917002,'Stockist Test Scarce',60,50,25,25,1,'1','STKT-917002','','Stockist fixture','test'),
+    (917003,'Stockist Test No Member Price',60,0,25,25,10,'1','STKT-917003','','Stockist fixture','test')");
 catalog_publications(true);
 
 stockist_exec($db, "INSERT IGNORE INTO m_countries (country_code,name,currency,currency_symbol,sales_rate,commission_rate,enabled,sort_order,updated_by) VALUES
@@ -250,11 +250,11 @@ stockist_decide($db, $stockistB, 'reactivate', 'OP-FULFIL');
 
 [$ok, $purchase1] = stockist_purchase_create($db, $stockistA, [917001 => 2, 917002 => '0'], 'bank_transfer', 'First order', 'partner:STKT-M1');
 $request = stockist_purchase_get($db, (string)$purchase1) ?? [];
-$unitMember = price_usd_to_local(25.0, $ng);
+$unitMember = price_usd_to_local(50.0, $ng);
 stockist_check('a purchase request is priced at the member price in the stockist\'s currency', $ok && $request['currency'] === 'NGN'
-    && (float)$request['total_local'] === round($unitMember * 2, 2) && (float)$request['total_usd'] === 50.0 && (float)$request['sales_rate'] === $ngRate
-    && (float)$request['total_local'] !== round(price_usd_to_local(30.0, $ng) * 2, 2));
-stockist_check('at the owner\'s Nigeria rate that is NGN 75,000 for two bottles', $ngRate !== 1500.0 || (float)$request['total_local'] === 75000.0);
+    && (float)$request['total_local'] === round($unitMember * 2, 2) && (float)$request['total_usd'] === 100.0 && (float)$request['sales_rate'] === $ngRate
+    && (float)$request['total_local'] !== round(price_usd_to_local(60.0, $ng) * 2, 2));
+stockist_check('at the owner\'s Nigeria rate that is NGN 150,000 for two bottles', $ngRate !== 1500.0 || (float)$request['total_local'] === 150000.0);
 [$noPriceOk, $noPriceMessage] = stockist_purchase_create($db, $stockistA, [917003 => 1], 'bank_transfer', '', 'partner:STKT-M1');
 stockist_check('a product without a member price cannot be ordered', !$noPriceOk && str_contains($noPriceMessage, 'no member price'));
 [$paystackOk, $paystackMessage] = stockist_purchase_create($db, $stockistA, [917001 => 1], 'paystack', '', 'partner:STKT-M1');
@@ -380,10 +380,10 @@ stockist_check('codes per order are capped', !$capOk && str_contains($capMessage
 $salesBefore = (int)stockist_value($db, 'SELECT COUNT(*) FROM m_stockist_counter_sales WHERE stockist_id='.stockist_q($db, $stockistA));
 [$retailOk, $retailRef] = stockist_counter_sale($db, $stockistA, ['name' => 'Walk In', 'phone' => '0802'], [917001 => 1], 'partner:STKT-M1');
 $retailTotal = (float)stockist_value($db, 'SELECT total_local FROM m_stockist_counter_sales WHERE sale_ref='.stockist_q($db, (string)$retailRef));
-stockist_check('a walk-in counter sale is priced at retail and takes the stock', $retailOk && $retailTotal === price_usd_to_local(30.0, $ng) && stockist_qty($db, $stockistA, 917001) === 5);
+stockist_check('a walk-in counter sale is priced at retail and takes the stock', $retailOk && $retailTotal === price_usd_to_local(60.0, $ng) && stockist_qty($db, $stockistA, 917001) === 5);
 [$memberOk, $memberRef] = stockist_counter_sale($db, $stockistA, ['name' => 'Chidi Partner', 'member_id' => 'STKT-M3'], [917001 => 1], 'partner:STKT-M1');
 stockist_check('a Brand Partner at the counter pays the member price', $memberOk
-    && stockist_value($db, 'SELECT CONCAT(price_channel,\'|\',total_local) FROM m_stockist_counter_sales WHERE sale_ref='.stockist_q($db, (string)$memberRef)) === 'member_placed|'.number_format(price_usd_to_local(25.0, $ng), 2, '.', '')
+    && stockist_value($db, 'SELECT CONCAT(price_channel,\'|\',total_local) FROM m_stockist_counter_sales WHERE sale_ref='.stockist_q($db, (string)$memberRef)) === 'member_placed|'.number_format(price_usd_to_local(50.0, $ng), 2, '.', '')
     && stockist_qty($db, $stockistA, 917001) === 4);
 [$unknownOk] = stockist_counter_sale($db, $stockistA, ['name' => 'Someone', 'member_id' => 'NO-SUCH-ID'], [917001 => 1], 'partner:STKT-M1');
 [$overOk, $overMessage] = stockist_counter_sale($db, $stockistA, ['name' => 'Big Buyer'], [917001 => 99], 'partner:STKT-M1');

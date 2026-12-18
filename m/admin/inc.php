@@ -4,6 +4,7 @@
    Every NON-LOGIN admin page must call admin_guard() as its first statement. */
 require_once __DIR__.'/../inc/auth.php';
 require_once __DIR__.'/../inc/totp.php';
+$GLOBALS['upward_catalog_everything'] = true;   /* the office sees every country's packs and offers, not the operator's own country's (inc/plan_shop.php) */
 
 /* Gate: only a logged-in admin (separate session flag, NOT a customer login) may proceed. */
 function admin_guard(){

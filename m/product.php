@@ -33,6 +33,9 @@ if ($p) {
     'product:retailer_item_id' => catalog_feed_id($p), 'product:brand' => 'Upward', 'product:availability' => catalog_feed_in_stock($p) ? 'in stock' : 'out of stock',
     'product:condition' => 'new'];
 }
+/* a pack this visitor cannot buy where the program runs (packs are for partners; a first pack is bought once): the packs
+   page says why, and how to join or sign in (inc/plan_shop.php) */
+if (($__hidden = pack_hidden_note((int)($_GET['id'] ?? 0))) !== '') { $_SESSION['pack_refused'] = $__hidden; header('Location: /m/bundles.php'); exit; }
 if (!$p) http_response_code(404);
 /* A product page states its offers once, next to the price: the welcome offer under the price and Mix & save under the
    supply ladder. The header leaves its welcome pill and the trust strip's Mix & save statement off here (home and shop
@@ -62,7 +65,7 @@ if ($isPack && $packC && $packC['items']) $p['qty'] = pack_available($p) ? max(1
 $program = $isPack ? null : product_program($p);
 $memberPricing = pricing_is_member_channel($unit['channel']);
 $priceText = money_in($unit['local'], $unit['currency']);
-$subscriptionPercent = pricing_discount_percent($subUnit['channel']);
+$subscriptionPercent = pricing_channel_percent($subUnit['channel'], $shopCountry);   /* 0 for a customer where the Smartship saving does not apply: no saving is printed */
 $subscriptionPriceText = money_in($subUnit['local'], $subUnit['currency']);
 /* Up to four photos: image, image_2, image_3, image_4 (the drawn label when none is uploaded). */
 $gallery = [$img];
@@ -79,7 +82,7 @@ if ($__life !== '' && !in_array($__life, $gallery, true)) $gallery[] = $__life;
 /* the printed product flyer, a tap away in the gallery (it used to fill the page between the buy box and the studies) */
 $__info = product_lineup_art(product_lineup_entry($p), 'info');
 if ($__info !== '' && !in_array($__info, $gallery, true)) $gallery[] = $__info;
-$related = ($__rs = facts_sku($p)) !== '' ? related_products($__rs, 4) : products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id limit 4 ");
+$related = ($__rs = facts_sku($p)) !== '' ? related_products($__rs, 4) : array_slice(products(" where product_id<>".(int)$p['product_id']." and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id "), 0, 4);
 if ($isPack) {   /* a pack or bundle suggests the bottles that are not already in it (Seed's bundle page suggests none of its own) */
   $__inPack = array_map(static fn($it) => (int)$it['product_id'], $packC['items'] ?? []);
   $related = array_values(array_filter(products(" where product_id<>".(int)$p['product_id']." and is_pack=0 and price>0 and status<>'0' and product_name<>'' and product_name<>'aa' order by product_id "),
@@ -87,7 +90,7 @@ if ($isPack) {   /* a pack or bundle suggests the bottles that are not already i
   $related = array_slice($related, 0, 4);
 }
 $productNameLower = strtolower((string)$p['product_name']);
-$productFormat = $isPack ? (($packC['bottles'] ?? 0) > 0 ? $packC['bottles'].' bottles' : 'Pack') : ((strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : ((function_exists('facts_sku') && ($__ff = supplement_facts(facts_sku($p))) && stripos((string)($__ff['count'] ?? ''), 'tablet') !== false) ? 'Tablet format' : 'Capsule format'));
+$productFormat = $isPack ? (($packC['bottles'] ?? 0) > 0 ? bottles_text((int)$packC['bottles']) : 'Pack') : ((strpos($productNameLower,'gumm')!==false || strpos($productNameLower,'vinegar')!==false) ? 'Gummy format' : ((function_exists('facts_sku') && ($__ff = supplement_facts(facts_sku($p))) && stripos((string)($__ff['count'] ?? ''), 'tablet') !== false) ? 'Tablet format' : 'Capsule format'));
 $productCategory = trim((string)($p['category'] ?? ''));
 
 /* Product structured data (Google rich results): price + availability, and an aggregateRating
@@ -201,7 +204,7 @@ if ($__sum) {
       if ($__pdWo && promo_first_order_blocked($__pdWo, (string)(current_user()['email'] ?? ''))) $__pdWo = null;
       $__pdWoLine = $__pdWo ? welcome_offer_line($__pdWo) : '';
       if ($__pdWoLine !== ''): ?><p class="pd-offer">New here? Take <b><?= esc($__pdWoLine) ?></b>. <a href="#footLead" class="js-join">Get the code</a></p><?php endif; ?>
-      <?php if ($isPack && $memberPricing && product_pack_pv($p) > 0): /* points and the one-per-partner rule are a Brand Partner's business, not a shopper's */ ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; one pack per Brand Partner</p><?php endif; ?>
+      <?php if ($isPack && $memberPricing && product_pack_pv($p) > 0): /* points and the one-per-partner rule are a Brand Partner's business, not a shopper's */ ?><p style="margin:-.3rem 0 .8rem;font-size:.86rem;color:var(--gray)">Pack &middot; <?= esc(rtrim(rtrim(number_format(product_pack_pv($p),2),'0'),'.')) ?> PV &middot; <?= !plan_shop($shopCountry) ? 'one pack per Brand Partner' : (pack_rule($p)['first_only'] ? 'first pack only: the pack you join with, bought once' : 'buy it again at any time') ?></p><?php endif; ?>
       <?php if ($isPack && $packC && $packC['items']): $__sep = pack_loose_price($p, $shopCountry);   /* the same bottles loose in one bag, after Mix & save: what the bag would charge */ ?>
       <div class="pd-pack"><p class="eyebrow">What is in the <?= $isBundle ? 'bundle' : 'pack' ?></p><ul>
         <?php foreach ($packC['items'] as $__it): $__o = function_exists('product_outcome') ? product_outcome(facts_sku($__it['row'])) : ['outcome' => '']; ?>
@@ -231,10 +234,11 @@ if ($__sum) {
            bag save together); Smartship carries its own saving on every rung. A short-program bottle has no ladder: it is
            not a supply to stock up on, so it gets the plain quantity field with no "Best value" rung. */
         $__rungs = [];
-        if (!$isPack && !$program && !$memberPricing && $stk > 0 && function_exists('routine_pct') && routine_tiers()) foreach ([1, 2, 3] as $__n) { if ($__n > $stk) break; $__pct = routine_pct($__n);
-          $__rungs[] = ['n' => $__n, 'pct' => $__pct, 'one' => money_in(pricing_round($unit['local'] * $__n * (1 - $__pct / 100)), (string)$unit['currency']), 'sub' => $__sub ? money_in(pricing_round($subUnit['local'] * $__n), (string)$unit['currency']) : '',
+        if (!$isPack && !$program && !$memberPricing && $stk > 0 && function_exists('routine_pct') && (routine_tiers() || plan_shop($shopCountry))) foreach ([1, 2, 3] as $__n) { if ($__n > $stk) break; $__pct = routine_pct($__n);   /* where the offers are off the ladder is still there, as a supply to choose, with no saving on it */
+          $__rungPrice = max(pricing_round($unit['local'] * $__n * (1 - $__pct / 100)), plan_line_floor_local($p, $__n, $shopCountry));   /* never under the lowest bottle price, as the bag charges it */
+          $__rungs[] = ['n' => $__n, 'pct' => $__pct, 'one' => money_in($__rungPrice, (string)$unit['currency']), 'sub' => $__sub ? money_in(pricing_round($subUnit['local'] * $__n), (string)$unit['currency']) : '',
             /* the price a day at this rung, from the label's servings (Seed and IM8 sell a supply; the day price shows what it costs) */
-            'dayOne' => price_per_day(pricing_round($unit['local'] * $__n * (1 - $__pct / 100)) / $__n, $__facts, (string)$unit['currency']),
+            'dayOne' => price_per_day($__rungPrice / $__n, $__facts, (string)$unit['currency']),
             'daySub' => $__sub ? price_per_day(pricing_round($subUnit['local'] * $__n) / $__n, $__facts, (string)$unit['currency']) : '']; }
         $__days = (int)(($__facts['servings'] ?? 0) ?: 30); ?>
         <?php if ($__rungs): ?>
@@ -243,10 +247,10 @@ if ($__sum) {
           <?php $__want = $__sub ? $__subQty : (int)ceil(30 / max(1, $__days));   /* a thirty-day supply first, as Seed sells one: the guarantee and the timeline both run 30 days */
           $__first = in_array($__want, array_column($__rungs, 'n'), true) ? $__want : 1; foreach ($__rungs as $__i => $__r): ?>
           <label class="rung<?= $__r['n'] === $__first ? ' on' : '' ?>"><input type="radio" name="qty" value="<?= (int)$__r['n'] ?>"<?= $__r['n'] === $__first ? ' checked' : '' ?>>
-            <?php if ($__r['n'] === 3): ?><span class="tag">Best value</span><?php endif; ?>
+            <?php if ($__r['n'] === 3 && ($__r['pct'] > 0 || !plan_shop($shopCountry))): ?><span class="tag">Best value</span><?php endif; ?>
             <b><?= (int)$__r['n'] ?> bottle<?= $__r['n'] > 1 ? 's' : '' ?></b><span class="days"><?= $__days * (int)$__r['n'] ?> days</span>
             <span class="rp" data-one="<?= esc($__r['one']) ?>" data-sub="<?= esc($__r['sub']) ?>"><?= esc($__sub ? $__r['sub'] : $__r['one']) ?></span>
-            <span class="save" data-one="<?= $__r['pct'] > 0 ? 'save '.(int)$__r['pct'].'%' : '' ?>" data-sub="<?= $__sub ? 'save '.(int)$subscriptionPercent.'%' : '' ?>"></span>
+            <span class="save" data-one="<?= $__r['pct'] > 0 ? 'save '.(int)$__r['pct'].'%' : '' ?>" data-sub="<?= $__sub && $subscriptionPercent > 0 ? 'save '.(int)$subscriptionPercent.'%' : '' ?>"></span>
             <?php if ($__r['dayOne'] !== ''): ?><span class="rday" data-one="<?= esc($__r['dayOne']) ?>" data-sub="<?= esc($__r['daySub']) ?>"><?= esc($__sub ? $__r['daySub'] : $__r['dayOne']) ?></span><?php endif; ?>
           </label>
           <?php endforeach; ?>
@@ -259,12 +263,13 @@ if ($__sum) {
         <div class="popt">
           <?php if ($__sub): ?>
           <?php /* Subscribe & save, chosen first as Seed, Bloom and IM8 do; the binding agreement is the unticked terms box at
-             checkout. The saving is the one Smartship percent (Admin > Pricing). */
+             checkout. The saving is the one Smartship percent (Admin > Pricing), shown only in a country where it applies
+             (pricing_channel_percent()); elsewhere the option is plain "Smartship" at the retail price. */
           $__subDay = price_per_day((float)$subUnit['local'], $__facts, (string)$unit['currency']);
           $__subShip = (function_exists('shipping_always_free') && shipping_always_free((string)($shopCountry['country_code'] ?? ''))) ? 'Free shipping' : free_shipping_line($shopCountry); ?>
           <label class="popt-row popt-best">
             <input type="radio" name="sub" value="1" checked>
-            <span class="popt-main"><b>Subscribe &amp; save <?= esc(number_format($subscriptionPercent, 0)) ?>%</b><span class="popt-note" style="display:block">Smartship, delivered every <?= $__every ?> days</span><ul class="popt-why"><li>Save <?= esc(number_format($subscriptionPercent, 0)) ?>% on every delivery</li><?php if ($__subShip !== ''): ?><li><?= esc($__subShip) ?></li><?php endif; ?><li>Swap bottles, skip, pause or cancel online</li><li>A reminder before each delivery</li><?php $__mbl0 = money_back_line(); if ($__mbl0 !== ''): ?><li><?= esc(ucfirst($__mbl0)) ?></li><?php endif; ?><?php if ($__subQty > 1): ?><li>This bottle holds <?= (int)$__days ?> servings, so Smartship sends <?= (int)$__subQty ?> bottles per delivery to last the <?= $__every ?> days.</li><?php endif; ?></ul><span class="popt-note popt-renew" style="display:block;margin-top:.35rem">Renews every <?= $__every ?> days until you cancel. Cancel online any time.</span></span>
+            <span class="popt-main"><?php if ($subscriptionPercent > 0): ?><b>Subscribe &amp; save <?= esc(number_format($subscriptionPercent, 0)) ?>%</b><span class="popt-note" style="display:block">Smartship, delivered every <?= $__every ?> days</span><ul class="popt-why"><li>Save <?= esc(number_format($subscriptionPercent, 0)) ?>% on every delivery</li><?php else: /* no Smartship saving in this country: only what Smartship does */ ?><b>Smartship</b><span class="popt-note" style="display:block">Delivered every <?= $__every ?> days</span><ul class="popt-why"><?php endif; ?><?php if ($__subShip !== ''): ?><li><?= esc($__subShip) ?></li><?php endif; ?><li>Swap bottles, skip, pause or cancel online</li><li>A reminder before each delivery</li><?php $__mbl0 = money_back_line(); if ($__mbl0 !== ''): ?><li><?= esc(ucfirst($__mbl0)) ?></li><?php endif; ?><?php if ($__subQty > 1): ?><li>This bottle holds <?= (int)$__days ?> servings, so Smartship sends <?= (int)$__subQty ?> bottles per delivery to last the <?= $__every ?> days.</li><?php endif; ?></ul><span class="popt-note popt-renew" style="display:block;margin-top:.35rem">Renews every <?= $__every ?> days until you cancel. Cancel online any time.</span></span>
             <span class="popt-price"><span class="was"><?= $subUnit['local'] < $unit['local'] ? esc($priceText) : '' ?></span><?= esc($subscriptionPriceText) ?><?php if ($__subDay !== ''): ?><small class="popt-day" style="display:block;font-size:.78rem;color:var(--muted);font-weight:500"><?= esc($__subDay) ?></small><?php endif; ?></span>
           </label>
           <label class="popt-row">
@@ -296,7 +301,7 @@ if ($__sum) {
         </div>
         <?php else: ?>
         <?php if($stk<10): ?><p style="margin:.1rem 0 .5rem;font-size:.84rem;color:var(--clay-d);font-weight:600">Only <?= $stk ?> left in stock</p><?php endif; ?>
-        <div class="qty<?= $__rungs ? ' qty-one' : '' ?>"><?php if (!$__rungs): ?><label for="qty" style="font-weight:700">Qty</label><input id="qty" type="number" name="qty" value="<?= (int)$__subQty ?>" min="1" max="<?= min(20,$stk) ?>"><?php endif; ?><button class="btn btn-teal" type="submit" id="addBtn" data-one="Add to bag"<?= $__sub ? ' data-sub="Start my Smartship"' : '' ?>><?= $__sub ? 'Start my Smartship' : 'Add to bag' ?></button></div>
+        <div class="qty<?= $__rungs ? ' qty-one' : '' ?>"><?php if (!$__rungs): ?><label for="qty" style="font-weight:700">Qty</label><input id="qty" type="number" name="qty" value="<?= (int)$__subQty ?>" min="1" max="<?= min($isPack && !$isBundle && plan_shop($shopCountry) ? pack_max_quantity($p, $shopCountry) : 20,$stk) ?>"><?php endif; ?><button class="btn btn-teal" type="submit" id="addBtn" data-one="Add to bag"<?= $__sub ? ' data-sub="Start my Smartship"' : '' ?>><?= $__sub ? 'Start my Smartship' : 'Add to bag' ?></button></div>
         <?php endif; ?>
       </form>
       <?php if ($stk <= 0): ?><form id="notifyForm" action="/m/notify-me.php" method="post"><input type="hidden" name="id" value="<?= (int)$p['product_id'] ?>"><input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"></form><?php endif; ?>
@@ -432,7 +437,7 @@ if (!$isPack && $__facts): $__po2 = function_exists('product_outcome') ? product
   <div class="sec-head"><p class="sub">About</p><h2 class="h2" id="about-h">About <?= esc($p['product_name']) ?></h2></div>
   <details class="pd-more"<?= $__dHas ? '' : ' hidden' ?>><summary>Full description, directions and warnings</summary>
       <div class="desc" id="details"<?= $__dHas ? ' style="margin-top:1.6rem;padding-top:1.4rem;border-top:1px solid var(--line)"' : ' hidden' ?>><?php
-        echo $d !== '' ? $d : ($isPack ? '<p>'.esc(($packC && $packC['bottles'] > 0) ? 'This pack ships as '.$packC['bottles'].' bottles: '.implode(', ', $packC['names']).'. Each bottle is the same bottle sold on its own, with the same label.' : 'This pack is sold as one order.').'</p>' : ''); ?></div>
+        echo $d !== '' ? $d : ($isPack ? '<p>'.esc(($packC && $packC['bottles'] > 0) ? 'This pack ships as '.bottles_text((int)$packC['bottles']).': '.implode(', ', $packC['names']).'. Each bottle is the same bottle sold on its own, with the same label.' : 'This pack is sold as one order.').'</p>' : ''); ?></div>
       </details>
 </div></section>
 <?php endif; ?>

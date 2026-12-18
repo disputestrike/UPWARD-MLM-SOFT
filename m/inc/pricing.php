@@ -5,10 +5,13 @@
  * Catalogue prices are US dollars (eshop_products.price = retail, dp = member price).
  * A line's dollar price depends on the channel:
  *   retail              retail price (or the member price when the owner allows it)
- *   customer_smartship  the retail-customer price less pricing.customer_smartship_discount_percent
+ *   customer_smartship  the retail-customer price less pricing.customer_smartship_discount_percent, in the countries of
+ *                       pricing.customer_smartship_countries only (the United States unless the owner saves others);
+ *                       elsewhere the retail-customer price
  *   member_placed       dp, placed for a Brand Partner by the office, a stockist or by phone
- *   member_online       dp less pricing.online_discount_percent (a partner ordering online)
- *   member_smartship    dp less pricing.smartship_discount_percent
+ *   member_online       dp less pricing.online_discount_percent (a partner ordering online; 0 under the Reward Plan)
+ *   member_smartship    dp less pricing.smartship_discount_percent (0 under the Reward Plan)
+ * Where the Brand Partner program runs, no bottle is priced under the plan's lowest price ($30, plan_shop.php).
  * The local amount is that dollar price times the country's sales rate (countries.php).
  * Packs (is_pack=1) carry their own PV in pack_pv.
  *
@@ -46,12 +49,12 @@ function pricing_is_member_channel(string $channel): bool
 function pricing_percent_settings(): array
 {
     return [
-        'pricing.online_discount_percent' => ['label' => 'Brand Partner online discount', 'default' => 5.0, 'channel' => 'member_online',
-            'help' => 'Taken off the member price when a signed-in Brand Partner orders online.'],
-        'pricing.smartship_discount_percent' => ['label' => 'Brand Partner Smartship discount', 'default' => 10.0, 'channel' => 'member_smartship',
-            'help' => 'Taken off the member price on a Brand Partner\'s Smartship order.'],
+        'pricing.online_discount_percent' => ['label' => 'Brand Partner online discount', 'default' => 0.0, 'channel' => 'member_online',
+            'help' => 'Taken off the member price when a signed-in Brand Partner orders online. The approved plan has none: the partner price is the price. No bottle goes under the lowest price below.'],
+        'pricing.smartship_discount_percent' => ['label' => 'Brand Partner Smartship discount', 'default' => 0.0, 'channel' => 'member_smartship',
+            'help' => 'Taken off the member price on a Brand Partner\'s Smartship order. The approved plan has none. No bottle goes under the lowest price below.'],
         'pricing.customer_smartship_discount_percent' => ['label' => 'Customer Smartship discount', 'default' => 10.0, 'channel' => 'customer_smartship',
-            'help' => 'Taken off the retail price on a retail customer\'s Smartship order.'],
+            'help' => 'Taken off the retail price on a retail customer\'s Smartship order, in the countries ticked below.'],
     ];
 }
 
@@ -74,6 +77,44 @@ function pricing_discount_percent(string $channel): float
         if ($meta['channel'] === $channel) return round(setting_float($key, (float)$meta['default'], 0.0, 50.0), 2);
     }
     return 0.0;
+}
+
+/* The countries where the customer Smartship saving applies (owner, 14 December 2026: "the 10% off Smart Ship is on the US
+   side only ... Nigerian side don't see that"): the ISO codes saved in Admin > Pricing (pricing.customer_smartship_countries),
+   ['US'] while never saved. An empty list is allowed: the saving then applies nowhere. Smartship itself is not limited by
+   this list; a Smartship outside it is priced at retail. */
+function pricing_customer_smartship_countries(): array
+{
+    $value = function_exists('setting') ? setting('pricing.customer_smartship_countries', null) : null;
+    if (!is_array($value)) return ['US'];
+    $codes = [];
+    foreach ($value as $code) {
+        $code = strtoupper(trim((string)$code));
+        if (preg_match('/^[A-Z]{2}$/', $code)) $codes[$code] = true;
+    }
+    return array_keys($codes);
+}
+
+/* Whether the customer Smartship saving applies to an order in $country (the visitor's country when null): the owner has
+   saved a customer Smartship percent above 0 and the country is in the list above. The country is the order's: the
+   visitor's for pages, the bag and checkout, the Smartship's own country for renewals and Smartship emails, the reader's
+   for other emails. The price charged (price_unit), every page and email that prints the saving
+   (smartship_display_percent() in lib.php) and the renewals all ask here, so they cannot disagree. The Smartship release
+   gate (subscriptions_enabled()) does not: it reads the saved percent alone and never depends on a country. */
+function customer_smartship_saving_applies(?array $country = null): bool
+{
+    if (!function_exists('subscription_discount_percent') || subscription_discount_percent() === null) return false;
+    $country = $country ?: (function_exists('country_current') ? country_current() : null);
+    $code = strtoupper(trim((string)($country['country_code'] ?? '')));
+    return $code !== '' && in_array($code, pricing_customer_smartship_countries(), true);
+}
+
+/* The percent a channel takes off in $country: the customer Smartship percent only where its saving applies (0 elsewhere,
+   so the customer Smartship price is the retail price there), every other channel its saved or default percent. */
+function pricing_channel_percent(string $channel, ?array $country = null): float
+{
+    if ($channel === 'customer_smartship') return customer_smartship_saving_applies($country) ? pricing_discount_percent('customer_smartship') : 0.0;
+    return pricing_discount_percent($channel);
 }
 
 /* Whether retail customers buy at the member price. Off unless the owner switches it on. */
@@ -185,6 +226,13 @@ function pricing_country_price_save(mysqli $db, array $product, array $country, 
     foreach ([$retailLocal, $memberLocal] as $value) if ($value !== null && $value <= 0) return [false, 'Enter a price above zero for '.$name.', or leave the box blank.'];
     $retailUsd = $retailLocal === null ? null : round($retailLocal / $rate, 6);
     $memberUsd = $memberLocal === null ? null : round($memberLocal / $rate, 6);
+    /* where the Reward Plan's shop rules hold, a price under the lowest bottle price is refused, not quietly raised */
+    $floorLocal = plan_bottle_floor_local($country);
+    foreach (['retail' => $retailLocal, 'member' => $memberLocal] as $kind => $value) {
+        if ($floorLocal > 0 && $value !== null && $value < $floorLocal - 0.000001) {
+            return [false, 'In '.$name.' no bottle is sold for less than '.money_in($floorLocal, (string)$country['currency']).' ($'.number_format(plan_bottle_floor_usd($country), 2).'). The '.$kind.' price was not saved.'];
+        }
+    }
     $effectiveRetail = $retailUsd ?? pricing_product_retail_usd($product);
     $effectiveMember = $memberUsd ?? pricing_product_member_usd($product);
     if ($effectiveMember > $effectiveRetail + 0.000001) return [false, 'In '.$name.' the member price would be higher than the retail price. Nothing was saved.'];
@@ -223,7 +271,7 @@ function price_unit(array $product, string $channel, ?array $country = null): ar
     $retail = ($own && $own['retail_usd'] !== null) ? (float)$own['retail_usd'] : pricing_product_retail_usd($product);
     $retailBase = pricing_retail_member_price_allowed() ? $member : $retail;
     switch ($channel) {
-        case 'customer_smartship': $usd = $retailBase * (1 - pricing_discount_percent('customer_smartship') / 100); break;
+        case 'customer_smartship': $usd = $retailBase * (1 - pricing_channel_percent('customer_smartship', $country) / 100); break;   /* off only where the saving applies */
         case 'member_placed':      $usd = $member; break;
         case 'member_online':      $usd = $member * (1 - pricing_discount_percent('member_online') / 100); break;
         case 'member_smartship':   $usd = $member * (1 - pricing_discount_percent('member_smartship') / 100); break;
@@ -233,10 +281,16 @@ function price_unit(array $product, string $channel, ?array $country = null): ar
        out before the dollar figure is rounded to cents, so ₦47,500 typed is ₦47,500 shown. Everywhere else the amount
        is worked out from the rounded dollar figure, as always. */
     $exact = max(0.0, $usd);
+    /* where the Reward Plan's shop rules hold, no bottle costs less than the plan's lowest price, whatever its price list
+       says and whatever the channel takes off (plan_shop.php); a product with no price stays off sale */
+    $floor = $exact > 0 ? plan_bottle_floor_usd($country) : 0.0;
+    $exact = max($exact, $floor);
     $usd = round($exact, 2);
+    $local = price_usd_to_local($own ? $exact : $usd, $country);
+    if ($floor > 0) $local = max($local, plan_bottle_floor_local($country));
     return [
         'usd' => $usd,
-        'local' => price_usd_to_local($own ? $exact : $usd, $country),
+        'local' => $local,
         'currency' => strtoupper((string)$country['currency']),
         'bv' => pricing_product_bv($product),
         'channel' => $channel,
@@ -576,6 +630,27 @@ function pricing_settings_save(mysqli $db, array $input, string $operator, strin
         $values[$key] = $value;
     }
     $values['pricing.retail_member_price_allowed'] = !empty($input['pricing.retail_member_price_allowed']);
+    /* the Reward Plan's lowest bottle price and the retail-offers switch (plan_shop.php), when the caller sends them */
+    [$planValues, $planProblem] = plan_shop_settings_input($input);
+    if ($planProblem !== '') return ['ok' => false, 'message' => $planProblem.' Nothing was saved.'];
+    $values += $planValues;
+    /* The countries where the customer Smartship saving applies: changed only when the caller sends the list (the Pricing
+       page always does, an empty list included). Every code must be an enabled country. */
+    if (array_key_exists('pricing.customer_smartship_countries', $input)) {
+        $raw = $input['pricing.customer_smartship_countries'];
+        if (!is_array($raw)) return ['ok' => false, 'message' => 'Choose the countries for the customer Smartship saving from the list.'];
+        $enabled = function_exists('countries_all') ? countries_all(true) : [];
+        $codes = [];
+        foreach ($raw as $code) {
+            $code = strtoupper(trim((string)$code));
+            if ($code === '') continue;
+            if (!preg_match('/^[A-Z]{2}$/', $code) || !isset($enabled[$code])) return ['ok' => false, 'message' => 'The customer Smartship saving can only apply in an enabled country. '.$code.' is not one. Nothing was saved.'];
+            $codes[$code] = true;
+        }
+        $codes = array_keys($codes);
+        sort($codes, SORT_STRING);
+        $values['pricing.customer_smartship_countries'] = $codes;
+    }
     /* A value is a change when it differs from what is stored; a default never saved before
        is written the first time the owner confirms it, so the audit shows who set it. */
     $stored = settings_all(true);

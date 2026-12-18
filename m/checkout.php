@@ -152,6 +152,8 @@ if ($post) {
     elseif (strlen((string)$phoneDigits) < 7 || strlen((string)$phoneDigits) > 15) $err = 'Enter a phone number we can reach you on for delivery.';
     elseif ($fulfillment !== 'ship' && !in_array($fulfillment, $pickupIds, true)) $err = 'Choose a pickup location from the list.';
     elseif (!empty($_POST['apply_earnings']) && !$earningsUsable) $err = 'There is no earnings balance available to use on this order.';
+    /* a first pack once, checked against the account and the email on this order (inc/plan_shop.php) */
+    elseif (($__packs = pack_order_refusal($t['items'], $orderCountry, $email, $buyerId, false)) !== '') $err = $__packs;
     /* The order must cost what the page showed. If the total worked out now is different (the address changed the
        delivery price, the bag changed in another tab), nothing is ordered and no payment starts: the page comes back
        with the new total and says why. */
@@ -202,6 +204,7 @@ if ($post) {
         elseif ($claim === 'claimed') $claimedKey = $submissionKey;
         else error_log('checkout: m_checkout_submissions is unavailable, so this order has no double-submit guard (run the database migrations)');
       }
+      $closedAttempt = '';
       /* The order (or the Paystack payment) exists: save the session first, then record where the shopper goes, so
          a waiting duplicate is only released once the bag is emptied and the order is remembered. */
       $placed = static function (string $kind, string $ref, string $url = '') use ($db, &$claimedKey): void {
@@ -240,6 +243,15 @@ if ($post) {
       ];
       /* a stock failure names the item that ran out; a bag over the per-product limit names the product */
       $failureMessage = static function (string $code) use ($failures, $t): string { return $failures[$code] ?? payment_start_failure_message($code, $t); };
+      /* One first pack, paid once (inc/plan_shop.php). Whatever the way of paying, the card attempt this browser left open is
+         closed first; if Paystack still has it in hand, or a pack is waiting anywhere else, this one does not start. Asked
+         here and not with the checks above, so a form sent twice follows its first copy instead of being refused by it. */
+      if ($err === '' && pack_lines_hold_first($t['items'], $orderCountry)) {
+        $closedAttempt = (string)($_SESSION['m_open_intent'] ?? '');
+        $__earlier = payment_attempt_replace_previous();
+        if (preg_match('/^UP-[A-F0-9]{8}$/', (string)($__earlier['paid'] ?? ''))) $finish((string)$__earlier['paid']);   /* it was paid after all: that payment is the order */
+        $err = pack_order_refusal($t['items'], $orderCountry, $email, $buyerId);
+      }
       if ($err === '' && $quote && !empty($quote['covers_total'])) {
         $result = earnings_pay_order_in_full($t, $customer, $quote, $currency);
         if (!empty($result['ok'])) $finish((string)$result['ref']);
@@ -248,6 +260,7 @@ if ($post) {
         $started = paystack_checkout_start($t, $customer, $currency, $quote);
         if (!empty($started['ok'])) {
           $_SESSION['m_paystack_ref'] = (string)$started['reference'];
+          if ($closedAttempt !== '') payment_attempt_link_successor($closedAttempt, (string)$started['reference']);
           if ($cu && function_exists('address_save')) @address_save($cu['user_id'] ?? '', $email, ['name'=>$customer['name'],'line1'=>$customer['line1'],'city'=>$customer['city'],'state'=>$customer['state'],'zip'=>$customer['zip'],'phone'=>$customer['phone'],'is_default'=>$addr ? 0 : 1]);
           $placed('paystack', (string)$started['reference'], (string)$started['authorization_url']);
           header('Location: '.$started['authorization_url'], true, 303);

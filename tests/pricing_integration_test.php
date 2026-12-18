@@ -76,8 +76,8 @@ prt_sql($db, "UPDATE m_countries SET brand_partner_program=1 WHERE country_code 
 settings_all(true); countries_all(false, true);
 
 prt_sql($db, "INSERT INTO eshop_products (product_id,product_name,price,dp,points,bv,qty,image,description,category,status,sku,is_pack,pack_pv,product_type) VALUES
-  (900301,'Pricing Bottle',30,25,25,25,50,'','Test product','capsules','1','TEST-900301',0,0,0),
-  (900302,'Pricing Standard Pack',120,100,100,100,20,'','Test pack','capsules','1','TEST-900302',1,100,1)");
+  (900301,'Pricing Bottle',60,50,25,25,50,'','Test product','capsules','1','TEST-900301',0,0,0),
+  (900302,'Pricing Standard Pack',240,200,100,100,20,'','Test pack','capsules','1','TEST-900302',1,100,1)");
 foreach ([900301, 900302] as $productId) {
   $row = $db->query("SELECT * FROM eshop_products WHERE product_id={$productId}")->fetch_assoc();
   $digest = catalog_product_digest($row);
@@ -103,23 +103,29 @@ prt_check('fixtures: US and NG countries and both published products are availab
 if (!$us || !$ng || !$bottle || !$pack) { echo "\n{$failures} PRICING FAILURE(S)\n"; exit(1); }
 
 /* ---------- channel prices ---------- */
-prt_check('default discounts are 5% online, 10% Smartship, 10% customer Smartship',
-  pricing_discount_percent('member_online') === 5.0 && pricing_discount_percent('member_smartship') === 10.0 && pricing_discount_percent('customer_smartship') === 10.0 && pricing_discount_percent('retail') === 0.0);
-$expectUsd = ['retail'=>30.0,'customer_smartship'=>27.0,'member_placed'=>25.0,'member_online'=>23.75,'member_smartship'=>22.5];
+prt_check('default discounts: none for a partner online or on Smartship (Reward Plan, 17 December 2026), 10% customer Smartship',
+  pricing_discount_percent('member_online') === 0.0 && pricing_discount_percent('member_smartship') === 0.0 && pricing_discount_percent('customer_smartship') === 10.0 && pricing_discount_percent('retail') === 0.0);
+/* the sums below still prove the percentages: the owner can save one again. The bottle is $60 and $50 so that no figure
+   here reaches the $30 lowest price of a program country, which tests/plan_shop_integration_test.php proves. */
+prt_sql($db, "INSERT INTO m_settings (setting_key,value_json,updated_by) VALUES ('pricing.online_discount_percent','5','pricing-test'),('pricing.smartship_discount_percent','10','pricing-test')");
+settings_all(true);
+/* the customer Smartship saving applies only once the owner has saved a percent, and only in the countries of
+   pricing.customer_smartship_countries (the United States while never saved): until then customer Smartship is retail */
+$expectUsd = ['retail'=>60.0,'customer_smartship'=>60.0,'member_placed'=>50.0,'member_online'=>47.5,'member_smartship'=>45.0];
 $okUsd = true; foreach ($expectUsd as $channel => $usd) { $u = price_unit($bottle, $channel, $us); $okUsd = $okUsd && abs($u['usd'] - $usd) < 0.001 && abs($u['local'] - $usd) < 0.001 && $u['currency'] === 'USD' && abs($u['bv'] - 25) < 0.001; }
-prt_check('price_unit in the US: $30 retail, $27 customer Smartship, $25 member, $23.75 online, $22.50 Smartship, 25 PV on every channel', $okUsd);
-$expectNg = ['retail'=>45000.0,'customer_smartship'=>40500.0,'member_placed'=>37500.0,'member_online'=>35625.0,'member_smartship'=>33750.0];
+prt_check('price_unit in the US: $60 retail, $60 customer Smartship (no percent saved yet), $50 member, $47.50 online, $45 Smartship, 25 PV on every channel', $okUsd);
+$expectNg = ['retail'=>90000.0,'customer_smartship'=>90000.0,'member_placed'=>75000.0,'member_online'=>71250.0,'member_smartship'=>67500.0];
 $okNg = true; foreach ($expectNg as $channel => $local) { $u = price_unit($bottle, $channel, $ng); $okNg = $okNg && abs($u['local'] - $local) < 0.001 && $u['currency'] === 'NGN'; }
-prt_check('price_unit in Nigeria at NGN1,500: 45,000 / 40,500 / 37,500 / 35,625 / 33,750', $okNg);
+prt_check('price_unit in Nigeria at NGN1,500: 90,000 / 90,000 / 75,000 / 71,250 / 67,500', $okNg);
 prt_check('money_local shows the Nigerian online member price as NGN35,625', money_local(23.75, $ng) === '₦35,625');
-prt_check('an unknown channel is priced at retail (never undercharges)', abs(price_unit($bottle, 'staff_special', $us)['usd'] - 30) < 0.001);
-prt_check('a pack carries its pack PV and is a pack', product_is_pack($pack) && !product_is_pack($bottle) && abs(price_unit($pack, 'member_online', $us)['bv'] - 100) < 0.001 && abs(price_unit($pack, 'member_online', $us)['usd'] - 95) < 0.001);
+prt_check('an unknown channel is priced at retail (never undercharges)', abs(price_unit($bottle, 'staff_special', $us)['usd'] - 60) < 0.001);
+prt_check('a pack carries its pack PV and is a pack', product_is_pack($pack) && !product_is_pack($bottle) && abs(price_unit($pack, 'member_online', $us)['bv'] - 100) < 0.001 && abs(price_unit($pack, 'member_online', $us)['usd'] - 190) < 0.001);
 $noDp = $bottle; $noDp['dp'] = 0;
-prt_check('a product without a member price falls back to retail for member channels', abs(price_unit($noDp, 'member_placed', $us)['usd'] - 30) < 0.001);
+prt_check('a product without a member price falls back to retail for member channels', abs(price_unit($noDp, 'member_placed', $us)['usd'] - 60) < 0.001);
 
 /* ---------- admin Pricing page ---------- */
 $bad = pricing_settings_save($db, ['pricing.online_discount_percent'=>'60','pricing.smartship_discount_percent'=>'10','pricing.customer_smartship_discount_percent'=>'10'], 'pricing-test', 'test change');
-prt_check('pricing save rejects a discount above 50%', !$bad['ok'] && (int)prt_scalar($db, "SELECT COUNT(*) FROM m_settings WHERE setting_key LIKE 'pricing.%'") === 0);
+prt_check('pricing save rejects a discount above 50%', !$bad['ok'] && pricing_discount_percent('member_online') === 5.0 && (int)prt_scalar($db, "SELECT COUNT(*) FROM m_settings WHERE setting_key LIKE 'pricing.%'") === 2);
 $noReason = pricing_settings_save($db, ['pricing.online_discount_percent'=>'6','pricing.smartship_discount_percent'=>'12','pricing.customer_smartship_discount_percent'=>'8'], 'pricing-test', '');
 prt_check('pricing save requires a reason', !$noReason['ok'] && pricing_discount_percent('member_online') === 5.0);
 $noOperator = pricing_settings_save($db, ['pricing.online_discount_percent'=>'6','pricing.smartship_discount_percent'=>'12','pricing.customer_smartship_discount_percent'=>'8'], '', 'owner decision');
@@ -127,13 +133,17 @@ prt_check('pricing save requires a named operator', !$noOperator['ok']);
 $good = pricing_settings_save($db, ['pricing.online_discount_percent'=>'6','pricing.smartship_discount_percent'=>'12','pricing.customer_smartship_discount_percent'=>'8'], 'pricing-test', 'owner decision 2026-10');
 prt_check('pricing save stores the new percentages', $good['ok'] && pricing_discount_percent('member_online') === 6.0 && pricing_discount_percent('member_smartship') === 12.0 && pricing_discount_percent('customer_smartship') === 8.0);
 prt_check('every pricing change is audited with operator and reason', (int)prt_scalar($db, "SELECT COUNT(*) FROM m_settings_audit WHERE setting_key LIKE 'pricing.%' AND changed_by='pricing-test' AND reason='owner decision 2026-10'") === 4);
-prt_check('prices follow the saved percentages ($25 less 6% = $23.50)', abs(price_unit($bottle, 'member_online', $us)['usd'] - 23.5) < 0.001 && abs(price_unit($bottle, 'customer_smartship', $us)['usd'] - 27.6) < 0.001);
+prt_check('prices follow the saved percentages ($50 less 6% = $47)', abs(price_unit($bottle, 'member_online', $us)['usd'] - 47) < 0.001 && abs(price_unit($bottle, 'customer_smartship', $us)['usd'] - 55.2) < 0.001);
 $again = pricing_settings_save($db, ['pricing.online_discount_percent'=>'6','pricing.smartship_discount_percent'=>'12','pricing.customer_smartship_discount_percent'=>'8'], 'pricing-test', 'no change');
 prt_check('saving the same values writes no audit rows', $again['ok'] && $again['changed'] === [] && (int)prt_scalar($db, "SELECT COUNT(*) FROM m_settings_audit WHERE changed_by='pricing-test' AND reason='no change'") === 0);
 $allow = pricing_settings_save($db, ['pricing.online_discount_percent'=>'5','pricing.smartship_discount_percent'=>'10','pricing.customer_smartship_discount_percent'=>'10','pricing.retail_member_price_allowed'=>true], 'pricing-test', 'member price trial');
-prt_check('retail customers can be switched to the member price', $allow['ok'] && pricing_retail_member_price_allowed() && abs(price_unit($bottle, 'retail', $us)['usd'] - 25) < 0.001);
-$restore = pricing_settings_save($db, ['pricing.online_discount_percent'=>'5','pricing.smartship_discount_percent'=>'10','pricing.customer_smartship_discount_percent'=>'10'], 'pricing-test', 'back to defaults');
-prt_check('switching it off restores retail pricing', $restore['ok'] && !pricing_retail_member_price_allowed() && abs(price_unit($bottle, 'retail', $us)['usd'] - 30) < 0.001);
+prt_check('retail customers can be switched to the member price', $allow['ok'] && pricing_retail_member_price_allowed() && abs(price_unit($bottle, 'retail', $us)['usd'] - 50) < 0.001);
+$restore = pricing_settings_save($db, ['pricing.online_discount_percent'=>'5','pricing.smartship_discount_percent'=>'10','pricing.customer_smartship_discount_percent'=>'10'], 'pricing-test', 'back to 5 and 10');
+prt_check('switching it off restores retail pricing', $restore['ok'] && !pricing_retail_member_price_allowed() && abs(price_unit($bottle, 'retail', $us)['usd'] - 60) < 0.001);
+/* owner, 14 December 2026: the customer Smartship saving is for the United States only; Nigeria sees none */
+prt_check('with the customer percent saved at 10 and the country list never saved: US customer Smartship $54, Nigeria customer Smartship NGN 90,000 (retail), Nigeria member Smartship NGN 67,500',
+  setting('pricing.customer_smartship_countries', null) === null && abs(price_unit($bottle, 'customer_smartship', $us)['usd'] - 54) < 0.001
+  && abs(price_unit($bottle, 'customer_smartship', $ng)['local'] - 90000) < 0.001 && abs(price_unit($bottle, 'member_smartship', $ng)['local'] - 67500) < 0.001);
 
 /* ---------- admin Countries & rates ---------- */
 $xt = ['country_code'=>'XT','name'=>'Testland','currency'=>'TST','currency_symbol'=>'T$','sales_rate'=>'2','commission_rate'=>'1.5','payout_minimum_local'=>'100','shipping_flat_local'=>'10','free_shipping_threshold_local'=>'200','vat_rate'=>'5','enabled'=>'1','sort_order'=>'90'];
@@ -153,7 +163,7 @@ $changes = json_decode((string)($hist['changes_json'] ?? ''), true);
 prt_check('a rate change writes history with the old and new rates, the operator and the reason',
   $rate['ok'] && (float)$hist['sales_rate'] === 3.0 && (float)$hist['old_sales_rate'] === 2.0 && (float)$hist['commission_rate'] === 2.0 && (float)$hist['old_commission_rate'] === 1.5
   && $hist['changed_by'] === 'pricing-test' && $hist['reason'] === 'new policy rates' && isset($changes['sales_rate'], $changes['commission_rate']) && !isset($changes['vat_rate']));
-prt_check('orders priced after the change use the new sales rate', abs(price_unit($bottle, 'retail', country_get('XT'))['local'] - 90) < 0.001);
+prt_check('orders priced after the change use the new sales rate', abs(price_unit($bottle, 'retail', country_get('XT'))['local'] - 180) < 0.001);
 $disabledDefault = pricing_country_save($db, array_merge($xt, ['sales_rate'=>'3','commission_rate'=>'2','enabled'=>'','is_default'=>'1']), 'pricing-test', 'default test', false);
 prt_check('a disabled country cannot be the default', !$disabledDefault['ok'] && setting('default_country') === 'US');
 $makeDefault = pricing_country_save($db, array_merge($xt, ['sales_rate'=>'3','commission_rate'=>'2','is_default'=>'1']), 'pricing-test', 'Testland launch', false);
@@ -169,46 +179,51 @@ prt_reset_session();
 prt_check('a visitor shops on retail and customer Smartship', price_channel_current() === 'retail' && price_channel_current(true) === 'customer_smartship');
 $_SESSION['m_person_ref'] = 'PRCPERSON-PARTNER'; $_SESSION['m_business_login_at'] = time(); $_SESSION['m_last_seen'] = time();
 prt_check('a signed-in Business Center partner shops on member online and member Smartship', price_channel_current() === 'member_online' && price_channel_current(true) === 'member_smartship');
-prt_check('a partner sees the online member price on product cards', pricing_display_price($bottle, false, $us) === '$23.75');
+prt_check('a partner sees the online member price on product cards', pricing_display_price($bottle, false, $us) === '$47.50');
 
 /* ---------- cart and orders: Nigeria, retail, VAT ---------- */
 prt_reset_session();
 $_SESSION['m_country'] = 'NG'; $_SESSION['mcart'] = [900301 => 2];
 $t = cart_compute();
 prt_check('the cart prices a Nigerian retail bag in naira with 7.5% VAT and no shipping set',
-  $t['currency'] === 'NGN' && $t['country_code'] === 'NG' && abs($t['subtotal'] - 90000) < 0.01 && abs($t['tax'] - 6750) < 0.01 && $t['tax_state'] === 'VAT' && abs($t['shipping']) < 0.01 && abs($t['total'] - 96750) < 0.01 && $t['price_channel'] === 'retail' && abs($t['commissionable_bv'] - 50) < 0.001);
+  $t['currency'] === 'NGN' && $t['country_code'] === 'NG' && abs($t['subtotal'] - 180000) < 0.01 && abs($t['tax'] - 13500) < 0.01 && $t['tax_state'] === 'VAT' && abs($t['shipping']) < 0.01 && abs($t['total'] - 193500) < 0.01 && $t['price_channel'] === 'retail' && abs($t['commissionable_bv'] - 50) < 0.001);
 $order = prt_checkout_order($t, 'shopper@pricing.test');
 $row = $order ? prt_order($db, $order['ref']) : [];
 prt_check('the order freezes currency, country, both rates and the channel (checkout passes none of them)',
-  $row && $row['currency'] === 'NGN' && $row['country_code'] === 'NG' && (float)$row['sales_rate'] === 1500.0 && (float)$row['commission_rate'] === 1000.0 && $row['price_channel'] === 'retail' && abs((float)$row['total'] - 96750) < 0.01 && abs((float)$row['tax'] - 6750) < 0.01);
+  $row && $row['currency'] === 'NGN' && $row['country_code'] === 'NG' && (float)$row['sales_rate'] === 1500.0 && (float)$row['commission_rate'] === 1000.0 && $row['price_channel'] === 'retail' && abs((float)$row['total'] - 193500) < 0.01 && abs((float)$row['tax'] - 13500) < 0.01);
 $items = $order ? prt_items($db, $order['ref']) : [];
-prt_check('order lines keep the naira unit price, PV, is_pack and channel', count($items) === 1 && abs((float)$items[0]['price'] - 45000) < 0.01 && (int)$items[0]['is_pack'] === 0 && $items[0]['price_channel'] === 'retail' && abs((float)$items[0]['line_bv'] - 50) < 0.001);
+prt_check('order lines keep the naira unit price, PV, is_pack and channel', count($items) === 1 && abs((float)$items[0]['price'] - 90000) < 0.01 && (int)$items[0]['is_pack'] === 0 && $items[0]['price_channel'] === 'retail' && abs((float)$items[0]['line_bv'] - 50) < 0.001);
 prt_sql($db, "UPDATE m_countries SET sales_rate=1600 WHERE country_code='NG'"); countries_all(false, true);
 prt_check('a later rate change never rewrites a placed order', (float)prt_order($db, $order['ref'])['sales_rate'] === 1500.0);
 prt_sql($db, "UPDATE m_countries SET sales_rate=1500 WHERE country_code='NG'"); countries_all(false, true);
 prt_check('the confirmation email currency comes from the frozen order', order_currency_for($order['ref']) === 'NGN');
 
-$ship = pricing_country_save($db, ['country_code'=>'NG','name'=>$ng['name'],'currency'=>'NGN','currency_symbol'=>$ng['currency_symbol'],'sales_rate'=>'1500','commission_rate'=>'1000','payout_minimum_local'=>$ng['payout_minimum_local'],'shipping_flat_local'=>'2500','free_shipping_threshold_local'=>'100000','vat_rate'=>'7.5','enabled'=>'1','brand_partner_program'=>'1','sort_order'=>$ng['sort_order']], 'pricing-test', 'Lagos courier rate', false);
+$ship = pricing_country_save($db, ['country_code'=>'NG','name'=>$ng['name'],'currency'=>'NGN','currency_symbol'=>$ng['currency_symbol'],'sales_rate'=>'1500','commission_rate'=>'1000','payout_minimum_local'=>$ng['payout_minimum_local'],'shipping_flat_local'=>'2500','free_shipping_threshold_local'=>'200000','vat_rate'=>'7.5','enabled'=>'1','brand_partner_program'=>'1','sort_order'=>$ng['sort_order']], 'pricing-test', 'Lagos courier rate', false);
 $t = cart_compute();
-prt_check('country flat shipping applies below the free-shipping threshold', $ship['ok'] && abs($t['shipping'] - 2500) < 0.01 && abs($t['total'] - 99250) < 0.01);
+prt_check('country flat shipping applies below the free-shipping threshold', $ship['ok'] && abs($t['shipping'] - 2500) < 0.01 && abs($t['total'] - 196000) < 0.01);
 $_SESSION['mcart'] = [900301 => 4];
 $t = cart_compute();
-prt_check('shipping is free from the country threshold', abs($t['subtotal'] - 180000) < 0.01 && abs($t['shipping']) < 0.01);
+prt_check('shipping is free from the country threshold', abs($t['subtotal'] - 360000) < 0.01 && abs($t['shipping']) < 0.01);
 
-/* ---------- packs ---------- */
+/* ---------- packs: in a program country a pack is for a signed-in Brand Partner (m/inc/plan_shop.php) ---------- */
 $_SESSION['mcart'] = [900302 => 1];
+$officeView = $GLOBALS['upward_catalog_everything'] ?? false; $GLOBALS['upward_catalog_everything'] = false;   /* admin/inc.php is loaded above and the office sees every pack; a shopper does not */
 $t = cart_compute();
+prt_check('a pack is not sold to a visitor who is not a partner', $t['items'] === []);
+$_SESSION['m_person_ref'] = 'PRCPERSON-PARTNER'; $_SESSION['m_business_login_at'] = time(); $_SESSION['m_last_seen'] = time();
+$t = cart_compute();
+$GLOBALS['upward_catalog_everything'] = $officeView;
 $packOrder = prt_checkout_order($t, 'pack@pricing.test');
 $packItems = $packOrder ? prt_items($db, $packOrder['ref']) : [];
-prt_check('a pack line is stored with is_pack=1 and its pack PV', count($packItems) === 1 && (int)$packItems[0]['is_pack'] === 1 && abs((float)$packItems[0]['line_bv'] - 100) < 0.001 && abs((float)$packItems[0]['price'] - 180000) < 0.01);
+prt_check('a pack line is stored with is_pack=1 and its pack PV', count($packItems) === 1 && (int)$packItems[0]['is_pack'] === 1 && abs((float)$packItems[0]['line_bv'] - 100) < 0.001 && abs((float)$packItems[0]['price'] - 285000) < 0.01);
 
 /* ---------- partner in the US pays member online ---------- */
 prt_reset_session();
 $_SESSION['m_person_ref'] = 'PRCPERSON-PARTNER'; $_SESSION['m_business_login_at'] = time(); $_SESSION['m_last_seen'] = time();
 $_SESSION['m_country'] = 'US'; $_SESSION['mcart'] = [900301 => 2];
-putenv('SHIPPING_FLAT_RATE=6.50'); putenv('FREE_SHIPPING_THRESHOLD=75');
+putenv('SHIPPING_FLAT_RATE=6.50'); putenv('FREE_SHIPPING_THRESHOLD=150');
 $t = cart_compute();
-prt_check('a partner pays the online member price ($23.75 x 2)', $t['price_channel'] === 'member_online' && abs($t['subtotal'] - 47.5) < 0.001 && $t['currency'] === 'USD');
+prt_check('a partner pays the online member price ($47.50 x 2)', $t['price_channel'] === 'member_online' && abs($t['subtotal'] - 95) < 0.001 && $t['currency'] === 'USD');
 prt_check('a US-dollar country with no shipping set keeps the environment shipping rate', abs($t['shipping'] - 6.5) < 0.001);
 putenv('SHIPPING_FLAT_RATE'); putenv('FREE_SHIPPING_THRESHOLD');
 $partnerOrder = prt_checkout_order($t, 'partner@pricing.test', 'reserved', ['user_id'=>'PRC-PARTNER','purchaser_person_ref'=>'PRCPERSON-PARTNER']);
@@ -273,7 +288,7 @@ $current = catalog_product_digest($legacyRow);
 $stmt = $db->prepare("UPDATE m_catalog_publications SET product_sha256=? WHERE product_id=900301"); $stmt->bind_param('s', $current); $stmt->execute(); catalog_publications(true);
 prt_sql($db, 'UPDATE eshop_products SET dp=20 WHERE product_id=900301');
 prt_check('editing the member price outside admin takes the product off sale until republished', product(900301) === null);
-prt_sql($db, 'UPDATE eshop_products SET dp=25 WHERE product_id=900301');
+prt_sql($db, 'UPDATE eshop_products SET dp=50 WHERE product_id=900301');
 prt_check('restoring the approved member price puts it back', product(900301) !== null);
 
 /* ---------- admin role routes ---------- */

@@ -9,11 +9,12 @@ declare(strict_types=1);
  * stored as shadow until the switch is built (step 10).
  *
  * plan_weeks_run() does, in one run:
- *   1. Looks again at the stored weeks of the last 12 closes, and at any older week a refund recorded since it was last
- *      read could change (a refund counts within 30 days of delivery, however late the delivery). When a week's order
- *      facts are no longer what was worked out (a refund inside the 30 days, a Smartship paid within 7 days of its due
- *      day that now counts in an earlier week, a payment recorded late), or it was worked out from a week before it
- *      that no longer stands (a run that stopped half way through step 1), that week and every week after it are
+ *   1. Looks again at the stored weeks of the last 12 closes, at any older week a refund, or a shipping or delivery
+ *      stamp on a refunded order, recorded since it was last read could change (a refund counts within 30 days of
+ *      delivery, however late the delivery), and at any older week worked out from a week before it that no longer
+ *      stands (a run that stopped half way). When a week's order facts are no longer what was worked out (a refund
+ *      inside the 30 days, a Smartship paid within 7 days of its due day that now counts in an earlier week, a payment
+ *      recorded late), or it was worked out from a week before it that no longer stands, that week and every week after it are
  *      worked out again from the state before it, stored as new revisions, and the difference for each partner and way
  *      is stored as a correction, paid or taken back with the pay of the next close (plan_engine_settle()). A week
  *      worked out again keeps everything else it had: the partners who joined in it, as they joined (sponsor,
@@ -26,8 +27,8 @@ declare(strict_types=1);
  * every stored week whole, and the next run carries on from the last one.
  *
  * The plan starts at the setting plan.first_close (a Monday 22:00:00 UTC). Changing it, or the rules, after weeks are
- * stored stops the run with a message: plan_weeks_discard() (bin/plan_weeks_discard.php) empties the shadow weeks to
- * start again.
+ * stored stops the run with a message: plan_weeks_discard() (php bin/plan-weeks-discard.php --yes) empties the shadow
+ * weeks to start again.
  */
 
 require_once __DIR__.'/plan_loader.php';
@@ -272,32 +273,42 @@ function plan_weeks_again_input(mysqli $db, array $world, array $before, array $
     return [
         'week' => ['close_at' => $close, 'partners' => $people['partners'], 'country' => $country, 'orders' => $c['orders'], 'pending' => $pending],
         'skipped' => array_merge($facts['skipped'], $c['skipped']),
-        'notes' => array_values(array_unique(array_merge($world['notes'], $kept, $people['notes'], $c['notes']))),
+        'notes' => array_values(array_unique(array_merge($kept, $people['notes'], $c['notes']))),
         'digest' => $facts['digest'],
     ];
 }
 
 /*
- * Where the re-check starts: the usual window ($from, the last 12 closes), or an older stored week that a refund
- * recorded since that week was last read could change. A refund counts within 30 days of delivery, so it can come long
- * after its week; the order's week is the one it was paid in, or the week before for a late Smartship.
+ * Where the re-check starts: the usual window ($from, the last 12 closes), or an older stored week that
+ *   - a refund recorded since that week was last read could change, or a shipping or delivery stamp recorded since on
+ *     an order with a refund (the 30 days run from delivery, else shipping, else payment, as the stamps stand; the shop
+ *     stamps them when staff act). A refund can come long after its week. The order's week is the one it was paid in,
+ *     or up to two before it for a Smartship paid late (within 7 days of its due day, which starts the evening before
+ *     in UTC, so a payment in the last hour can be two closes on);
+ *   - or was worked out from a week before it that no longer stands (a run that stopped half way through a rework that
+ *     reached back past the window: the reworked weeks were read up to now, so nothing else would send the run back).
  */
 function plan_weeks_recheck_from(mysqli $db, array $stored, int $from, string $nowUtc, array $rules): int
 {
     if ($from <= 0) return 0;
     $older = array_slice($stored, 0, $from);
+    $best = $from;
+    for ($i = 1; $i < $from; $i++) {
+        if (!hash_equals((string)$older[$i - 1]['state_sha256'], (string)$older[$i]['prev_state_sha256'])) { $best = $i; break; }
+    }
     $since = min(array_map(static fn ($r) => (string)$r['as_of'], $older));
     $index = [];
     foreach ($stored as $i => $r) $index[(string)$r['close_at']] = $i;
     $before = plan_engine_utc(plan_engine_ts((string)$stored[$from]['close_at']) - 7 * 86400 + (PLAN_LOADER_LATE_SMARTSHIP_DAYS + 1) * 86400);
-    $best = $from;
-    foreach (plan_loader_rows($db, "SELECT o.paid_at, a.created_at FROM m_payment_adjustments a JOIN m_orders o ON o.ref=a.order_ref
-        WHERE a.kind IN ('refund_full','refund_partial') AND a.created_at>? AND a.created_at<=? AND o.paid_at IS NOT NULL AND o.paid_at<?",
-        'sss', [$since, $nowUtc, $before]) as $r) {
+    foreach (plan_loader_rows($db, "SELECT o.paid_at, GREATEST(a.created_at, COALESCE(o.shipped_at, a.created_at), COALESCE(o.delivered_at, a.created_at)) seen
+        FROM m_payment_adjustments a JOIN m_orders o ON o.ref=a.order_ref
+        WHERE a.kind IN ('refund_full','refund_partial') AND a.created_at<=? AND o.paid_at IS NOT NULL AND o.paid_at<?
+          AND GREATEST(a.created_at, COALESCE(o.shipped_at, a.created_at), COALESCE(o.delivered_at, a.created_at))>?",
+        'sss', [$nowUtc, $before, $since]) as $r) {
         $i = $index[plan_engine_close_of((string)$r['paid_at'], $rules)] ?? null;
         if ($i === null) continue;
-        foreach ([$i - 1, $i] as $j) {
-            if ($j >= 0 && $j < $best && (string)$r['created_at'] > (string)$older[$j]['as_of']) $best = $j;
+        foreach ([$i - 2, $i - 1, $i] as $j) {
+            if ($j >= 0 && $j < $best && (string)$r['seen'] > (string)$older[$j]['as_of']) $best = $j;
         }
     }
     return $best;
@@ -330,14 +341,27 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
     $payClose = plan_engine_close_of($nowUtc, $rules);
 
     if (!plan_weeks_lock($db, 0)) return ['status' => 'skipped', 'line' => 'Reward Plan weeks: another run is working; skipped'] + $out;
+    $plus = 0;
+    $minus = 0;
+    $paid = 0;
+    $skippedCount = 0;
+    /* what this run stored, for its line (also when it stops half way: each stored week is whole) */
+    $storedParts = static function () use (&$out, &$plus, &$minus, &$paid, &$skippedCount, $payClose): array {
+        $parts = [];
+        if ($out['new']) $parts[] = count($out['new']).' close(s) worked out ('.$out['new'][0].(count($out['new']) > 1 ? ' to '.end($out['new']) : '').'): $'.plan_engine_money(max(0, $paid)).' of pay'
+            .($skippedCount ? ", {$skippedCount} order line(s) left out" : '');
+        if ($out['again']) $parts[] = count($out['again']).' close(s) worked out again, corrections +$'.plan_engine_money($plus).' and -$'.plan_engine_money(-$minus)
+            .' (net '.plan_weeks_money_signed($plus + $minus).', paid with the close of '.$payClose.')';
+        return $parts;
+    };
     try {
         $fingerprint = plan_engine_rules_fingerprint($rules);
         $stored = plan_weeks_current($db, $family);
         if ($stored && (string)$stored[0]['close_at'] !== $first) {
-            throw new RuntimeException("plan.first_close is {$first} but the stored weeks start at {$stored[0]['close_at']}; discard the shadow weeks to start again");
+            throw new RuntimeException("plan.first_close is {$first} but the stored weeks start at {$stored[0]['close_at']}; discard the shadow weeks to start again (php bin/plan-weeks-discard.php --yes)");
         }
         foreach ($stored as $i => $row) {
-            if ((string)$row['rules_fingerprint'] !== $fingerprint) throw new RuntimeException("the plan's rules changed after the close of {$row['close_at']} was worked out; discard the shadow weeks to start again");
+            if ((string)$row['rules_fingerprint'] !== $fingerprint) throw new RuntimeException("the plan's rules changed after the close of {$row['close_at']} was worked out; discard the shadow weeks to start again (php bin/plan-weeks-discard.php --yes)");
             $want = plan_engine_utc(plan_engine_ts($first) + $i * 7 * 86400);
             if ((string)$row['close_at'] !== $want) throw new RuntimeException("the stored weeks skip the close of {$want}");
         }
@@ -351,8 +375,6 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
         $state = null;
         $stateSha = '';
         $again = false;
-        $plus = 0;
-        $minus = 0;
         $looked = [];
         $start0 = null;
         for ($i = $from; $i < $n; $i++) {
@@ -418,8 +440,6 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
             $state = plan_weeks_unpack($last['state_gz']);
             $stateSha = (string)$last['state_sha256'];
         }
-        $skippedCount = 0;
-        $paid = 0;
         for ($k = 0; $next <= plan_engine_ts($latest) && $k < PLAN_WEEKS_MAX_NEW; $next += 7 * 86400, $k++) {
             $close = plan_engine_utc($next);
             $loaded = plan_loader_week($db, $world, $state, $close, $first, $rules, $nowUtc);
@@ -431,15 +451,12 @@ function plan_weeks_run(mysqli $db, string $nowUtc, ?array $rules = null): array
             $state = $result['state'];
             $stateSha = hash('sha256', plan_weeks_state_json($state));
         }
-        $parts = [];
-        if ($out['new']) $parts[] = count($out['new']).' close(s) worked out ('.$out['new'][0].(count($out['new']) > 1 ? ' to '.end($out['new']) : '').'): $'.plan_engine_money(max(0, $paid)).' of pay'
-            .($skippedCount ? ", {$skippedCount} order line(s) left out" : '');
-        if ($out['again']) $parts[] = count($out['again']).' close(s) worked out again, corrections +$'.plan_engine_money($plus).' and -$'.plan_engine_money(-$minus)
-            .' (net '.plan_weeks_money_signed($plus + $minus).', paid with the close of '.$payClose.')';
+        $parts = $storedParts();
         $out['line'] = 'Reward Plan weeks (shadow, paid to nobody): '.($parts ? implode('; ', $parts) : 'nothing new');
     } catch (Throwable $e) {
         $out['status'] = 'failed';
-        $out['line'] = 'Reward Plan weeks: not worked out ('.$e->getMessage().')';
+        $parts = $storedParts();
+        $out['line'] = 'Reward Plan weeks: not worked out ('.$e->getMessage().')'.($parts ? '; stored before it stopped: '.implode('; ', $parts) : '');
     } finally {
         plan_weeks_unlock($db);
     }

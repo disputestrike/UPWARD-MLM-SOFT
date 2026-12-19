@@ -82,6 +82,7 @@ if ($bl = db()) {
 /* Recent orders for this member: match on user_id, fall back to email. Prepared statements. */
 $recentOrders = [];
 $legacyOrders = [];
+$legacyWallet = 0.0;
 $ol = orders_db();
 if ($ol) {
   $uid = (string)($cu['user_id'] ?? '');
@@ -97,6 +98,10 @@ if ($ol) {
     $st = mysqli_prepare($ol, "SELECT legacy_invoice_no,total_amount,total_bv,payment_status,fulfillment_status,tracking_number,purchased_at
       FROM m_legacy_orders WHERE purchaser_id=? ORDER BY purchased_at DESC,id DESC LIMIT 8");
     if ($st) { mysqli_stmt_bind_param($st, 's', $uid); mysqli_stmt_execute($st); $res=mysqli_stmt_get_result($st); while($r=mysqli_fetch_assoc($res))$legacyOrders[]=$r; }
+    /* A customer-wallet balance from the original software (its newest record), held for review the way the Business
+       Center shows a partner's (backoffice_legacy_held in m/inc/backoffice.php): shown, never spent here. */
+    $st = mysqli_prepare($ol, "SELECT amount FROM m_legacy_balances WHERE participant_id=? AND balance_type='guest' ORDER BY id DESC LIMIT 1");
+    if ($st) { mysqli_stmt_bind_param($st, 's', $uid); mysqli_stmt_execute($st); $r = mysqli_fetch_assoc(mysqli_stmt_get_result($st)); $legacyWallet = $r ? (float)$r['amount'] : 0.0; }
   }
 }
 
@@ -263,6 +268,9 @@ require_once __DIR__.'/inc/header.php';
       <?php endif; ?>
       <?php if($legacyOrders): ?><h4 style="margin:1rem 0 .45rem;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">Preserved order history</h4>
         <?php foreach($legacyOrders as $o): ?><div class="acct-row"><span><b style="color:var(--forest)"><?= esc($o['legacy_invoice_no']) ?></b><?php if($o['purchased_at']): ?> &middot; <span style="color:var(--muted)"><?= esc(date('M j, Y',strtotime($o['purchased_at']))) ?></span><?php endif; ?><br><small><?= esc(us_label(ucwords(str_replace('_',' ',$o['fulfillment_status'])))) ?><?= $o['tracking_number']?' &middot; Tracking '.esc($o['tracking_number']):'' ?> &middot; <?= number_format((float)$o['total_bv'],2) ?> BV</small></span><b><?= money($o['total_amount']) ?></b></div><?php endforeach; ?>
+      <?php endif; ?>
+      <?php if ($legacyWallet > 0.004): $heldSupport = function_exists('company_setting') ? company_setting('support_email') : ''; ?>
+        <p class="acct-held" style="margin-top:.9rem;padding:.75rem .9rem;border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;font-size:.88rem;line-height:1.45"><b>A balance from the original software is held for review.</b> The original software shows Customer wallet <b><?= esc(number_format($legacyWallet, 2)) ?></b> on your account, in its own units. Nothing has been removed from your record and there is nothing you need to do.<?= $heldSupport !== '' ? ' Questions go to <a href="mailto:'.esc($heldSupport).'">'.esc($heldSupport).'</a>.' : '' ?></p>
       <?php endif; ?>
     </div>
 

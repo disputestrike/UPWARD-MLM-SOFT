@@ -436,6 +436,64 @@ function checkout_address_line(string $line1, string $city, string $state, strin
   return trim($line1.', '.$tail,', ');
 }
 
+/* Admin > Orders can correct an order's delivery address (the old admin's edit address, owner 2026-12-18) until the
+   parcel ships or a stockist hands it over, and never on a closed order. '' while it can, else the line staff see.
+   An order keeps one address (m_orders.address); there is no separate billing address to correct. */
+function order_address_blocker(array $order): string {
+  $status=(string)($order['status']??'');
+  if(trim((string)($order['fulfillment_stockist_id']??''))!=='') return 'A stockist has handed this order over, so its address can no longer be changed.';
+  if(in_array((string)($order['fulfillment_stage']??''),['shipped','out_for_delivery','delivered','returned'],true)) return 'This order has left the warehouse, so its address can no longer be changed.';
+  if((string)($order['payment_status']??'')==='refunded') return 'This order was refunded, so its address can no longer be changed.';
+  if(!in_array($status,['reserved','paid','processing'],true)) return 'This order is '.strtolower(order_status_label($status)).', so its address can no longer be changed.';
+  return '';
+}
+
+/* Save a corrected delivery address: street, city, state and postal code, checked the way checkout checks them, in the
+   order's own country, refused (as checkout refuses it) when no delivery zone covers a courier order's new address.
+   The price is not worked out again. The old and new address go to the audit trail with the
+   reason, in the same transaction. Returns ['ok'=>bool,'message'=>string]. */
+function order_address_correct(mysqli $db, int $orderId, array $in, string $operator, string $reason): array {
+  $operator=substr(trim($operator),0,110); $reason=trim($reason);
+  if($orderId<=0 || $operator==='') return ['ok'=>false,'message'=>'Order not found.'];
+  if(strlen($reason)<3) return ['ok'=>false,'message'=>'Give a reason for the change.'];
+  $fields=[];
+  foreach(['address','city','state','zip'] as $field) $fields[$field]=is_string($in[$field]??'') ? (string)($in[$field]??'') : null;
+  if(($fieldError=checkout_fields_error($fields))!=='') return ['ok'=>false,'message'=>$fieldError];
+  $line1=trim((string)$fields['address']); $city=trim((string)$fields['city']); $state=trim((string)$fields['state']); $zip=trim((string)$fields['zip']);
+  if($line1==='' || $city==='' || $state==='') return ['ok'=>false,'message'=>'Enter the street address, city and state.'];
+  if(!function_exists('checkout_states_for')) require_once __DIR__.'/payments.php';
+  if(!$db->begin_transaction()) return ['ok'=>false,'message'=>'Could not start the change.'];
+  try{
+    $lock=$db->prepare('SELECT id,status,payment_status,fulfillment_location,fulfillment_stage,fulfillment_stockist_id,country_code,ship_country,ship_state,address FROM m_orders WHERE id=? LIMIT 1 FOR UPDATE');
+    if(!$lock) throw new RuntimeException('Order not found.');
+    $lock->bind_param('i',$orderId); $lock->execute();
+    $order=$lock->get_result()->fetch_assoc();
+    if(!$order) throw new RuntimeException('Order not found.');
+    if(($blocker=order_address_blocker($order))!=='') throw new RuntimeException($blocker);
+    $countryCode=strtoupper((string)($order['country_code']?:$order['ship_country']));
+    if($countryCode==='US' && ($code=shipping_us_state_code($state))!=='') $state=$code;
+    $states=checkout_states_for($countryCode);
+    if($states && !in_array($state,$states,true)) throw new RuntimeException('Choose the state from the list.');
+    if($countryCode==='US' && $zip==='') throw new RuntimeException('Enter the ZIP code.');
+    if(!str_starts_with((string)$order['fulfillment_location'],'stockist:') && function_exists('shipping_zone_for') && shipping_zones_for($countryCode) && !shipping_zone_for($countryCode,['state'=>$state,'zip'=>$zip,'city'=>$city])) throw new RuntimeException('We do not deliver to that address yet. Check the state and ZIP code.');
+    $country=function_exists('country_get') ? country_get($countryCode) : null;
+    $address=checkout_address_line($line1,$city,$state,$zip,(string)($country['name']??''));
+    $old=['address'=>(string)$order['address'],'state'=>(string)$order['ship_state']];
+    $new=['address'=>$address,'state'=>text_cut($state,80)];
+    if($old===$new) throw new RuntimeException('Nothing was changed. That is the address already on the order.');
+    $update=$db->prepare('UPDATE m_orders SET address=?,ship_state=?,row_version=row_version+1 WHERE id=?');
+    if(!$update) throw new RuntimeException('The address could not be saved. Nothing was changed.');
+    $update->bind_param('ssi',$new['address'],$new['state'],$orderId);
+    if(!$update->execute() || $update->affected_rows!==1) throw new RuntimeException('The address could not be saved. Nothing was changed.');
+    if(!settings_audit_record($db,'order.'.$orderId.'.address',$old,$new,$operator,$reason)) throw new RuntimeException('The change could not be recorded, so it was not saved.');
+    if(!$db->commit()) throw new RuntimeException('The address could not be saved. Nothing was changed.');
+  }catch(Throwable $e){
+    @$db->rollback();
+    return ['ok'=>false,'message'=>$e instanceof mysqli_sql_exception ? 'The address could not be saved. Nothing was changed.' : $e->getMessage()];
+  }
+  return ['ok'=>true,'message'=>'Address saved. If a shipping label was printed, print it again.'];
+}
+
 /* The Brand Partner credited with a retail customer's order (m_orders.compensation_sponsor_id).
    Partner purchases are credited through the sponsor tree instead, so they carry none here. */
 function order_compensation_sponsor(array $o, string $email, string $userId, string $personRef, string $channel): string {

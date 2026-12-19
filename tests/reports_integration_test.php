@@ -41,7 +41,8 @@ $db->query("DELETE FROM m_orders WHERE ref LIKE '{$prefix}%'");
 $db->query("DELETE FROM m_stock_movements WHERE product_id IN (990020,990021)");
 $db->query("DELETE FROM m_stock_receipts WHERE receipt_ref LIKE '{$prefix}%'");
 $db->query("DELETE FROM eshop_products WHERE product_id IN (990020,990021)");
-$db->query("DELETE FROM m_people WHERE legacy_distributor_id IN ('RSTBP1','RSTBP2')");
+$db->query("DELETE FROM m_people WHERE legacy_distributor_id IN ('RSTBP1','RSTBP2','RSTBP3')");
+$db->query("DELETE FROM m_legacy_record_versions WHERE run_ref='rst-test'");
 $db->query("DELETE FROM m_volume_events WHERE volume_ref LIKE '{$prefix}%'");
 $db->query("DELETE FROM m_compensation_awards WHERE award_ref LIKE '{$prefix}%'");
 $db->query("DELETE FROM m_compensation_periods WHERE period_ref LIKE '{$prefix}%'");
@@ -66,6 +67,14 @@ $stmt = $db->prepare("INSERT INTO m_people (person_ref,account_kind,legacy_distr
 $stmt->bind_param('s', $sourceHash); $stmt->execute();
 $stmt = $db->prepare("INSERT INTO m_people (person_ref,account_kind,legacy_distributor_id,canonical_email,email_sha256,display_name,commission_eligible,status,link_status,source_record_sha256,created_at) VALUES ('RSTP2','distributor','RSTBP2','bp2@example.test',SHA2('bp2@example.test',256),'Report BP Two',1,'active','source_verified',?,NOW())");
 $stmt->bind_param('s', $sourceHash); $stmt->execute();
+/* a second member ID on BP One's email (IDs by owner), and the original software naming RSTBP1 as RSTBP2's master account */
+$stmt = $db->prepare("INSERT INTO m_people (person_ref,account_kind,legacy_distributor_id,canonical_email,email_sha256,display_name,commission_eligible,status,link_status,source_record_sha256,created_at) VALUES ('RSTP3','distributor','RSTBP3','bp1@example.test',SHA2('bp1@example.test',256),'Report BP Three',1,'active','source_verified',?,NOW())");
+$stmt->bind_param('s', $sourceHash); $stmt->execute();
+foreach ([['rst-1', 'RSTBP1', ''], ['rst-2', 'RSTBP2', 'RSTBP1']] as [$pk, $member, $master]) {
+  $payload = json_encode(['user_id' => $member, 'master_account' => $master]); $sha = hash('sha256', (string)$payload);
+  $stmt = $db->prepare("INSERT INTO m_legacy_record_versions (run_ref,source_table,source_pk,subject_id,record_sha256,payload_json) VALUES ('rst-test','user_registration',?,?,?,?)");
+  $stmt->bind_param('ssss', $pk, $member, $sha, $payload); $stmt->execute();
+}
 $oid1 = reports_order($db, 'RST-USD', 990020, 'RSTBP1', 'owner@example.test', 'Owner Customer', 'USD', 'US', 1, 100, 'retail');
 $oid2 = reports_order($db, 'RST-NGN', 990020, 'RSTBP1', 'buyer@example.test', 'Naira Buyer', 'NGN', 'NG', 1500, 150000, 'member_online');
 $oid3 = reports_order($db, 'RST-REF', 990021, '', 'refund@example.test', 'Refund Buyer', 'USD', 'US', 1, 50, 'retail', 'refunded');

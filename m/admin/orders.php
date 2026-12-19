@@ -61,6 +61,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['act'] ?? '') === 'status')
     }
   } else { $msg = 'Session expired - please retry.'; $msgOk = false; }
 }
+/* Correcting the delivery address, or the stockist a pickup order goes to, before it ships or is handed over (the old
+   admin's edit address and change delivering stockist, owner 2026-12-18). The people who move orders may do it, in
+   their own countries, with a reason; the audit trail keeps the old and new values. */
+$act = (string)($_POST['act'] ?? '');
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($act, ['address', 'stockist'], true)) {
+  $canFulfil = admin_role_allows(['fulfilment','admin']) || !admin_operator_auth_requested();
+  $oid = (int)($_POST['oid'] ?? 0); $db = db();
+  if (!$canFulfil) { http_response_code(403); $msg = 'Your operator role is read-only for fulfillment.'; $msgOk = false; }
+  elseif (!csrf_ok($_POST['csrf'] ?? '')) { $msg = 'Session expired - please retry.'; $msgOk = false; }
+  elseif (!$db || $oid <= 0 || !admin_order_in_scope($db, '', $oid)) { http_response_code(404); $msg = 'Order not found.'; $msgOk = false; }
+  elseif ($act === 'address') {
+    $result = order_address_correct($db, $oid, $_POST, admin_operator_id() ?: 'legacy-admin', (string)($_POST['reason'] ?? ''));
+    $msg = (string)$result['message']; $msgOk = !empty($result['ok']);
+  } else {
+    [$msgOk, $msg] = stockist_order_reroute($db, $oid, (string)($_POST['stockist_id'] ?? ''), admin_operator_id() ?: 'legacy-admin', (string)($_POST['reason'] ?? ''));
+  }
+}
 
 admin_head('Orders', 'orders');
 
@@ -90,7 +107,46 @@ if ($id !== '') {
       <tr><td>Phone</td><td class="r"><?= esc($order['phone'] ?: '-') ?></td></tr>
       <tr><td>User ID</td><td class="r"><?= esc($order['user_id'] ?: 'guest') ?></td></tr>
       <tr><td>Address</td><td class="r"><?= nl2br(esc($order['address'] ?: '-')) ?></td></tr>
-    </table></div>
+      <?php
+      /* the stockist the buyer collects from (chosen at checkout), and the one that handed the order over */
+      $pickupStockist = str_starts_with((string)($order['fulfillment_location'] ?? ''), 'stockist:') ? stockist_get($db, substr((string)$order['fulfillment_location'], strlen('stockist:'))) : null;
+      $handedBy = (string)($order['fulfillment_stockist_id'] ?? '') !== '' ? stockist_for_member($db, (string)$order['fulfillment_stockist_id']) : null;
+      if ($pickupStockist): ?><tr><td>Collect from</td><td class="r"><?= esc(trim((string)$pickupStockist['name'].', '.(string)$pickupStockist['city'], ', ')) ?></td></tr><?php endif; ?>
+      <?php if ((string)($order['fulfillment_stockist_id'] ?? '') !== ''): ?><tr><td>Handed over by</td><td class="r"><?= esc($handedBy ? (string)$handedBy['name'] : 'Stockist') ?> <span class="adm-muted"><?= esc((string)$order['fulfillment_stockist_id']) ?></span></td></tr><?php endif; ?>
+    </table>
+    <?php if ($msg && in_array($act, ['address', 'stockist'], true)) echo '<div class="auth-alert'.($msgOk?' adm-ok':'').'" style="margin-top:.8rem">'.esc($msg).'</div>'; ?>
+    <?php $canFulfil = admin_role_allows(['fulfilment','admin']) || !admin_operator_auth_requested(); $addressBlocker = order_address_blocker($order); ?>
+    <?php if ($canFulfil && $addressBlocker === ''): ?>
+    <details style="margin-top:.8rem"><summary style="cursor:pointer;font-weight:600">Correct the delivery address</summary>
+      <form method="post" action="/m/admin/orders.php?id=<?= esc($order['ref']) ?>" style="display:grid;gap:.5rem;margin-top:.6rem">
+        <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="act" value="address"><input type="hidden" name="oid" value="<?= (int)$order['id'] ?>">
+        <input type="text" name="address" maxlength="190" placeholder="Street address" required style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit">
+        <input type="text" name="city" maxlength="120" placeholder="City" required style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit">
+        <?php if (!function_exists('checkout_states_for')) require_once __DIR__.'/../inc/payments.php'; $orderCc = strtoupper((string)$order['country_code']); $states = checkout_states_for($orderCc); $stateNames = $orderCc === 'US' ? shipping_us_states() : []; ?>
+        <?php if ($states): /* the same list checkout offers */ ?><select name="state" required style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit"><option value="">Choose a state</option><?php foreach ($states as $s): ?><option value="<?= esc($s) ?>"<?= $s === (string)($order['ship_state'] ?? '') ? ' selected' : '' ?>><?= esc($stateNames[$s] ?? $s) ?></option><?php endforeach; ?></select>
+        <?php else: ?><input type="text" name="state" maxlength="80" value="<?= esc($order['ship_state'] ?? '') ?>" placeholder="State" required style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit"><?php endif; ?>
+        <input type="text" name="zip" maxlength="20" placeholder="ZIP or postal code" style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit">
+        <input type="text" name="reason" maxlength="255" placeholder="Reason (required)" required style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit">
+        <p class="adm-muted" style="margin:0">The country stays <?= esc((string)(country_get((string)$order['country_code'])['name'] ?? ($order['country_code'] ?: '-'))) ?>. The price does not change.</p>
+        <button class="btn btn-teal" type="submit">Save address</button>
+      </form>
+    </details>
+    <?php elseif ($canFulfil): ?><p class="adm-muted" style="margin-top:.8rem"><?= esc($addressBlocker) ?></p><?php endif; ?>
+    <?php if ($canFulfil && $pickupStockist && stockist_reroute_blocker($order) === ''): $otherStockists = array_filter(stockist_list($db, 'active', (string)$order['country_code']), static fn($s) => (string)$s['stockist_id'] !== (string)$pickupStockist['stockist_id']); ?>
+    <details style="margin-top:.8rem"><summary style="cursor:pointer;font-weight:600">Change the pickup stockist</summary>
+      <?php if (!$otherStockists): ?><p class="adm-muted" style="margin-top:.6rem">There is no other active stockist in this country.</p>
+      <?php else: ?>
+      <form method="post" action="/m/admin/orders.php?id=<?= esc($order['ref']) ?>" style="display:grid;gap:.5rem;margin-top:.6rem">
+        <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>"><input type="hidden" name="act" value="stockist"><input type="hidden" name="oid" value="<?= (int)$order['id'] ?>">
+        <select name="stockist_id" required style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit"><option value="">Choose a stockist</option><?php foreach ($otherStockists as $s): ?><option value="<?= esc((string)$s['stockist_id']) ?>"><?= esc(trim((string)$s['name'].', '.(string)$s['city'], ', ')) ?></option><?php endforeach; ?></select>
+        <input type="text" name="reason" maxlength="255" placeholder="Reason (required)" required style="padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;font-family:inherit">
+        <p class="adm-muted" style="margin:0">Tell the buyer where to collect it now. The new stockist sends a pickup code at handover.</p>
+        <button class="btn btn-teal" type="submit">Change stockist</button>
+      </form>
+      <?php endif; ?>
+    </details>
+    <?php endif; ?>
+    </div>
     <div class="adm-panel"><h2 class="adm-panel-h">Summary</h2><table class="adm-table kv">
       <tr><td>Status</td><td class="r"><?= a_pill($order['status']) ?></td></tr>
       <tr><td>Payment</td><td class="r"><?= a_pill($order['payment_status']) ?></td></tr>
@@ -109,7 +165,7 @@ if ($id !== '') {
   </div>
   <div class="adm-panel">
     <h2 class="adm-panel-h">Fulfillment</h2>
-    <?php if ($msg) echo '<div class="auth-alert'.($msgOk?' adm-ok':'').'" style="margin-bottom:.8rem">'.esc($msg).'</div>'; ?>
+    <?php if ($msg && !in_array($act, ['address', 'stockist'], true)) echo '<div class="auth-alert'.($msgOk?' adm-ok':'').'" style="margin-bottom:.8rem">'.esc($msg).'</div>'; ?>
     <?php $canFulfil = admin_role_allows(['fulfilment','admin']) || !admin_operator_auth_requested(); ?>
     <?php if ($canFulfil): ?>
     <form method="post" action="/m/admin/orders.php?id=<?= esc($order['ref']) ?>" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">

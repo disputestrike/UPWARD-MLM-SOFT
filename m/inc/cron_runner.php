@@ -100,7 +100,7 @@ function cron_failure_lines(array $log): array
     foreach ($log as $line) {
         $line = (string)$line;
         if (str_starts_with($line, 'Job ')) continue;
-        if (preg_match('/could not calculate|database unavailable|lookup failed|module not loaded|^Daily reconciliation: failed|^Partner facts: not updated|^Reward Plan weeks: not worked out/i', $line)) $out[] = $line;
+        if (preg_match('/could not calculate|database unavailable|lookup failed|module not loaded|^Daily reconciliation: failed|^Partner facts: not updated|^Reward Plan weeks: not worked out|^Reward Plan pay: (not built|comp\.engine is live)/i', $line)) $out[] = $line;
     }
     return $out;
 }
@@ -129,6 +129,7 @@ function cron_job_list(): array
         '45-backoffice.php' => 'Keeps pack orders reserved at sign-up in step with their payment.',
         '47-partner-facts.php' => 'Keeps the Reward Plan\'s facts about each Brand Partner current: when they joined, whether and when they bought their first pack, and each customer\'s first order. Nothing pays from them yet.',
         '49-plan-weeks.php' => 'Works out each week of the Reward Plan with the new pay engine, beside the current one, and works a week out again after a refund, a late Smartship or a payment recorded late. Paid to nobody; only while comp.engine is shadow and plan.first_close is set.',
+        '49.5-plan-pay.php' => 'Builds the Reward Plan\'s Friday pay for each stored week as a dry run: who would be paid, who waits (under $5, no verified bank account) and what is owed. Nothing is paid or sent; finance checks and approves each batch and can download the bank file to review.',
         '50-notifications.php' => 'Queues account emails: refunds, weekly statements, payouts, rank-ups, new team members.',
         '55-back-in-stock.php' => 'Emails shoppers who asked to hear when a sold-out product came back, once it can be bought again.',
         '60-reserved-orders.php' => 'Reminds, then cancels and emails, reserved orders left unpaid for 7 days. Bank-transfer orders and orders with a proof waiting are left alone.',

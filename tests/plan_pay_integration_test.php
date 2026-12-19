@@ -215,7 +215,11 @@ $sheet = (string)$zip->getFromName('xl/worksheets/sheet1.xml');
 $book = (string)$zip->getFromName('xl/workbook.xml');
 $zip->close();
 @unlink($tmp);
-pp_ok('14. the workbook sheet is "DRY RUN - NOT SENT" and the account number is text with its leading zero', str_contains($book, 'name="DRY RUN - NOT SENT"') && str_contains($sheet, '<t xml:space="preserve">0123456789</t>'));
+pp_ok('14. the workbook sheet is "DRY RUN - NOT SENT" and the account number is text, masked to its last 4 digits', str_contains($book, 'name="DRY RUN - NOT SENT"') && str_contains($sheet, '<t xml:space="preserve">****6789</t>')
+    && !str_contains($sheet, '0123456789'));
+$cRow = array_values(array_filter($file['rows'], static fn ($row) => $row['member_id'] === 'PP-C'))[0] ?? [];
+pp_ok('14. a dry-run file carries no full account number and no bank code, only **** and the last 4 digits', ($cRow['account_number'] ?? '') === '****6789' && ($cRow['bank_code'] ?? 'x') === ''
+    && !str_contains($flat, '0123456789') && !str_contains($flat, '1000000004') && !str_contains($flat, '"058"'), json_encode([$cRow['account_number'] ?? null, $cRow['bank_code'] ?? null]));
 pp_ok('14. the totals per currency are exact (C 1,000,000 + D 2,000,000 + G 900,000 gross)', ($file['totals']['NGN'] ?? null) === ['count' => 3, 'gross_minor' => 3900000, 'tax_minor' => 195000, 'net_minor' => 3705000], json_encode($file['totals']));
 pp_q($db, "UPDATE m_payout_profiles SET status='withdrawn' WHERE id=".$profile['PP-C']);
 $file = plan_pay_file($db, (int)$b1['id']);

@@ -101,5 +101,49 @@ $_SESSION['m_admin_last_seen']=time();$_SESSION['m_admin_authenticated_at']=time
 reports_check('a live admin session unlocks invoices', invoice_admin_session_ok());
 unset($_SESSION['m_admin'],$_SESSION['m_admin_last_seen'],$_SESSION['m_admin_authenticated_at']);
 
+
+/* Country limits on the Joining report. A partner with no profile country is placed by their own verified payout
+   account. The scope column was unqualified, so inside the payout subquery it bound to m_people's own column and
+   took the newest verified payout account of ANY partner. */
+$db->query("DELETE pp FROM m_payout_profiles pp JOIN m_people p ON p.person_ref=pp.person_ref WHERE p.legacy_distributor_id LIKE 'RSTJ%'");
+$db->query("DELETE FROM m_member_profiles WHERE member_id LIKE 'RSTJ%'");
+$db->query("DELETE FROM m_people WHERE legacy_distributor_id LIKE 'RSTJ%'");
+$db->query("DELETE FROM m_admin_operators WHERE operator_id IN ('rstj-ng','rstj-us')");
+$jPerson = static function (string $id) use ($db): string {
+  $ref = 'PRSTJ-'.$id; $sha = hash('sha256', $id); $name = 'Joining '.$id;
+  $st = $db->prepare("INSERT INTO m_people (person_ref,account_kind,legacy_distributor_id,display_name,status,source_record_sha256) VALUES (?,'distributor',?,?,'active',?)");
+  $st->bind_param('ssss', $ref, $id, $name, $sha); $st->execute();
+  return $ref;
+};
+$jPay = static function (string $personRef, string $country, string $tag) use ($db): void {
+  $pref = 'PP-RSTJ'.$tag;
+  $st = $db->prepare("INSERT INTO m_payout_profiles (profile_ref,person_ref,country_code,bank_name,account_name,account_number,status) VALUES (?,?,?,'Test Bank','Joining Test','0123456789','verified')");
+  $st->bind_param('sss', $pref, $personRef, $country); $st->execute();
+};
+$jPay($jPerson('RSTJA'), 'US', 'A');   // A: no profile country, their own verified payout account in the US
+$jPerson('RSTJC');                     // C: no country anywhere
+$jPay($jPerson('RSTJB'), 'NG', 'B');   // B: the newest verified payout account of anyone, in Nigeria
+foreach ([['rstj-ng', 'NG'], ['rstj-us', 'US']] as [$jOp, $jCc]) {
+  $jEmail = $jOp.'@example.test';
+  $st = $db->prepare("INSERT INTO m_admin_operators (operator_id,email,password_hash,role,warehouse_scope,status,mfa_secret_encrypted,session_version,invited_by,country_scope) VALUES (?,?,'set','finance','','active','',1,'test-reports',?)");
+  $st->bind_param('sss', $jOp, $jEmail, $jCc); $st->execute();
+}
+$jSeen = static function (string $op) use ($db, $filters): array {
+  if ($op === '') unset($_SESSION['m_admin_operator_id'], $_SESSION['m_admin_role']);
+  else { $_SESSION['m_admin_operator_id'] = $op; $_SESSION['m_admin_role'] = 'finance'; members_operator_row($db, $op, true); }
+  $ids = array_values(array_filter(array_column(report_rows($db, 'joining', $filters), 'member_id'), static fn ($m) => str_starts_with((string)$m, 'RSTJ')));
+  sort($ids, SORT_STRING);
+  return $ids;
+};
+$jNg = $jSeen('rstj-ng'); $jUs = $jSeen('rstj-us'); $jAll = $jSeen('');
+reports_check('Joining report, country limits: a partner with no profile country is in the country of their own verified payout account, never another partner\'s (Nigeria sees B only, the US sees A only, nobody limited sees C, no limit sees all three) '.json_encode([$jNg, $jUs, $jAll]),
+  $jNg === ['RSTJB'] && $jUs === ['RSTJA'] && $jAll === ['RSTJA', 'RSTJB', 'RSTJC']);
+$jThrows = static function (string $col): bool { try { admin_member_country_sql($col); return false; } catch (InvalidArgumentException $e) { return true; } };
+reports_check('the member country filter refuses a column without its table (it would bind inside its own subqueries) and takes alias.column or a ? placeholder',
+  $jThrows('legacy_distributor_id') && $jThrows('participant_id') && $jThrows('member_id') && !$jThrows('jp.legacy_distributor_id') && !$jThrows('?'));
+$db->query("DELETE pp FROM m_payout_profiles pp JOIN m_people p ON p.person_ref=pp.person_ref WHERE p.legacy_distributor_id LIKE 'RSTJ%'");
+$db->query("DELETE FROM m_people WHERE legacy_distributor_id LIKE 'RSTJ%'");
+$db->query("DELETE FROM m_admin_operators WHERE operator_id IN ('rstj-ng','rstj-us')");
+
 echo $failures === 0 ? "\nREPORTS INTEGRATION PASS\n" : "\n{$failures} REPORTS INTEGRATION FAILURE(S)\n";
 exit($failures === 0 ? 0 : 1);

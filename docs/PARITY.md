@@ -19,6 +19,7 @@ purpose; **Excluded** = deliberately not carried over (reason given).
 | Sub-admins, password change | Admin users: invite, roles, per-page permissions, country scope, re-invite, last-admin protection | Done |
 | Password tracker (viewing members' passwords) | Not carried over: passwords are hashed and never viewable | Excluded (security) |
 | Rank management, rank-wise users, rank achievers | Ranks (`ranks.php`): achievers list, counts by rank, two-person rank override with reason | Done |
+| Master accounts report (one person, several IDs) | Reports > IDs by owner: each email holding more than one member ID, with the IDs linked to their records; Reports > Old master accounts: the original software's own grouping, read from the preserved import (a group shows only when its master is a preserved ID the operator may see). If the import holds no master links (a reviewer found none in the rehearsal imports), Old master accounts is empty and IDs by owner is the working list. CSV, operator roles and country limits as the other reports | Done |
 
 ## Admin: orders, products, stock
 | Old | New | Status |
@@ -36,6 +37,7 @@ purpose; **Excluded** = deliberately not carried over (reason given).
 | Payment modes, PayPal manage | Payment settings (`payment-settings.php`): Paystack, PayPal, bank transfer, earnings; bank accounts per country with two-person approval | Done |
 | Approve payment / payment proofs | Manual payments and bank-transfer proofs, two-person verify then apply | Done |
 | Phone/office order entry | Enter order (`order-entry.php`): member price for a Brand Partner's ID, retail otherwise, in the chosen country's currency | Done |
+| Edit order address (shipping / billing) | Order detail: correct the delivery address until the order ships or a stockist hands it over, checked as checkout checks it, in the order's country, with a reason; old and new go to the audit log. An order keeps one address, so there is no separate billing address. The delivery price and tax are not worked out again: a new state in a dearer zone keeps the price paid, and `tax_state` stays as charged | Done (open point for the owner: reprice on a state change?) |
 
 ## Admin: commissions and payouts
 | Old | New | Status |
@@ -70,6 +72,7 @@ purpose; **Excluded** = deliberately not carried over (reason given).
 | Franchise requests, approval | Stockists (`stockists.php`): apply, approve, suspend, close | Done |
 | Franchise stock, requested products, stock orders | Stock purchase requests at member price in local currency, paid by bank transfer or Paystack, admin fulfils from company stock | Done |
 | Franchise orders, deliveries | Orders routed to a stockist for pickup; handover confirmed by a code sent to the buyer; delivery fee paid to the stockist weekly | Done |
+| Change delivering stockist | Order detail: move a pickup order to another active stockist in the order's country before handover, with a reason, audited. The stockist is chosen at checkout (`fulfillment_location`) and stock leaves its shelf only at handover (`stockist_handover_confirm`), so nothing but the routing moves. A pickup code already sent is deleted, so the new stockist can send their own. The order shows who it is collected from and who handed it over. Nothing tells the buyer of the new stockist; staff are asked to | Done (open point for the owner: email the buyer?) |
 | Counter sales, damage products, transfers | Counter sales, damage write-off, admin-approved transfers between stockists | Done |
 | Franchise wallet, fund requests | Not carried over | Excluded (plan) |
 | Franchise reports | Per-stockist reports with CSV | Done |
@@ -88,4 +91,19 @@ purpose; **Excluded** = deliberately not carried over (reason given).
 | Withdrawal | Payout request in local currency | Done |
 | Smartship billing, create/edit smartship | Smartship: 28-day renewals, skip/change/pause, saved card (own account only) or bank transfer, retries then pause, notices 3 days before, admin queue | Done |
 | E-pins, fund transfers, shares, coins | Not in the new plan | Excluded (plan) |
-| Prospects (franchise panel) | Not built; admin CRM exists | Open question for the owner |
+| Prospects (franchise panel) | Admin CRM (`crm.php`) covers it; no separate stockist prospects list | Replaced (owner decision 2026-12-18) |
+
+## Customer account (old customer panel)
+| Old | New | Status |
+|---|---|---|
+| Customer wallet | My account shows an old customer-wallet balance as the original software recorded it, held for review, nothing to do; nothing is shown when there is none | Done (owner decision 2026-12-18) |
+
+## Owner decisions, 2026-12-18
+| Old | New | Status |
+|---|---|---|
+| Autoship Deduction (a % taken from weekly payouts) | No deduction: weekly payouts are paid in full | Excluded (owner decision 2026-12-18) |
+| Hand-editing volume (add BV to a leg, power leg, add or delete carry) and its carry-change log | Not offered. Corrections go through point adjustments (`adjustments.php`), approved by a second admin, because hand-edited volume cannot be recounted independently. With no hand edits there is no carry-change log | Excluded (owner decision 2026-12-18) |
+| Master franchise / stock point tier for stockists | One stockist level | Excluded (owner decision 2026-12-18) |
+| Enrolment fee | No fee: people join by buying a pack | Excluded (owner decision 2026-12-18) |
+| Stockist prospects list | Admin CRM covers it | Replaced (owner decision 2026-12-18) |
+| Old wallet balances | Preserved and held for review: partners see them in Statements, customers on My account | Done (owner decision 2026-12-18) |

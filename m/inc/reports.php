@@ -61,6 +61,10 @@ function reports_catalog(): array
         'vat' => ['label'=>'VAT / tax','columns'=>['country_code','currency','orders','tax_total','gross_total']],
         'stock-movements' => ['label'=>'Stock movements','columns'=>['created_at','product_id','product_name','delta','qty_after','reason','reference','supplier','batch','expiry','operator']],
         'low-stock' => ['label'=>'Low stock','columns'=>['product_id','product_name','sku','qty','threshold']],
+        /* the old master-accounts report: one email (one person, m/inc/person_auth.php) holding several member IDs, and
+           the grouping the original software kept in user_registration.master_account. Not dated: they list who holds what now. */
+        'ids-by-owner' => ['label'=>'IDs by owner','columns'=>['email','ids','member_ids'],'undated'=>true],
+        'old-master-accounts' => ['label'=>'Old master accounts','columns'=>['master_id','ids','member_ids'],'undated'=>true],
     ];
 }
 
@@ -73,7 +77,7 @@ function report_label(string $type): string
 /* A report that lists people: it has a name or an email column. */
 function report_lists_people(string $type): bool
 {
-    return (bool)array_intersect(report_columns($type), ['email', 'name', 'display_name']);
+    return (bool)array_intersect(report_columns($type), ['email', 'name', 'display_name', 'member_ids']);
 }
 
 /* Which reports an operator role may open. Finance and admin see everything. The read-only viewer sees every report of
@@ -116,8 +120,46 @@ function report_rows(mysqli $db, string $type, array $filters = []): array
         'vat' => reports_rows($db, "SELECT o.country_code,o.currency,COUNT(*) orders,COALESCE(SUM(o.tax),0) tax_total,COALESCE(SUM(o.total),0) gross_total FROM m_orders o WHERE {$paid} AND COALESCE(o.paid_at,o.created_at)>=? AND COALESCE(o.paid_at,o.created_at)<? GROUP BY o.country_code,o.currency ORDER BY tax_total DESC", 'ss', [$fromTs, $toTs]),
         'stock-movements' => reports_rows($db, "SELECT m.created_at,m.product_id,p.product_name,m.delta,m.qty_after,m.reason,m.reference,m.supplier,m.batch,m.expiry,m.operator FROM m_stock_movements m LEFT JOIN eshop_products p ON p.product_id=m.product_id WHERE m.created_at>=? AND m.created_at<? ORDER BY m.id DESC", 'ss', [$fromTs, $toTs]),
         'low-stock' => reports_low_stock($db),
+        'ids-by-owner' => reports_ids_by_owner($db),
+        'old-master-accounts' => reports_old_master_accounts($db),
         default => [],
     };
+}
+
+/* Each email (one person, m/inc/person_auth.php) holding more than one member ID, with the IDs. MySQL cuts a
+   GROUP_CONCAT list at 1024 bytes unless told otherwise, and one email can hold dozens of IDs. */
+function reports_ids_by_owner(mysqli $db): array
+{
+    $db->query('SET SESSION group_concat_max_len=1048576');
+    return reports_rows($db, "SELECT p.canonical_email email,COUNT(*) ids,GROUP_CONCAT(p.legacy_distributor_id ORDER BY p.legacy_distributor_id SEPARATOR ', ') member_ids FROM m_people p WHERE p.account_kind='distributor' AND COALESCE(p.canonical_email,'')<>'' AND COALESCE(p.legacy_distributor_id,'')<>'' AND ".reports_member_scope_sql('p.legacy_distributor_id')." GROUP BY p.canonical_email HAVING COUNT(*)>1 ORDER BY ids DESC,email LIMIT 2000");
+}
+
+/* The original software's master accounts, from the preserved copy of its user_registration rows (the newest version of
+   each, m_legacy_record_versions): each master ID with the member IDs that named it, the master itself counted when it
+   is one of them. A country-limited operator sees only the IDs in their countries, and a group only when two or more are.
+   The master must itself be a preserved ID the operator may see, as the old report listed only real users: a master
+   outside their countries, or one that names no ID, forms no group. */
+function reports_old_master_accounts(mysqli $db): array
+{
+    $rows = reports_rows($db, "SELECT v.subject_id member_id,JSON_UNQUOTE(JSON_EXTRACT(v.payload_json,'$.master_account')) master_id FROM m_legacy_record_versions v
+        WHERE v.source_table='user_registration' AND v.subject_id<>'' AND v.id=(SELECT MAX(x.id) FROM m_legacy_record_versions x WHERE x.source_table='user_registration' AND x.source_pk=v.source_pk)
+        AND ".reports_member_scope_sql('v.subject_id'));
+    $seen = []; $groups = [];
+    foreach ($rows as $row) {
+        $member = trim((string)$row['member_id']); $master = trim((string)($row['master_id'] ?? ''));
+        $seen[$member] = true;
+        if ($master !== '' && strtolower($master) !== 'null') $groups[$master][$member] = $member;
+    }
+    $out = [];
+    foreach ($groups as $master => $members) {
+        if (!isset($seen[$master])) continue;
+        $members[$master] = $master;
+        if (count($members) < 2) continue;
+        sort($members, SORT_STRING);
+        $out[] = ['master_id' => (string)$master, 'ids' => count($members), 'member_ids' => implode(', ', $members)];
+    }
+    usort($out, static fn(array $a, array $b): int => [$b['ids'], $a['master_id']] <=> [$a['ids'], $b['master_id']]);
+    return $out;
 }
 
 /* Report rows as a person reads them: US-dollar values to the cent, never '470.875000' (go-live audit 2026-11-12, #111).
@@ -143,6 +185,9 @@ function report_column_label(string $type, string $column): string
         'threshold' => 'Alert at or under',
         'sku' => 'SKU',
         'ref' => 'Order',
+        'ids' => 'Member IDs held',
+        'member_ids' => 'Member IDs',
+        'master_id' => 'Master ID',
     ];
     return $labels[$column] ?? str_replace('_', ' ', ucfirst($column));
 }

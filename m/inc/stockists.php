@@ -775,6 +775,62 @@ function stockist_handover_blocker(array $order, string $stockistId): string
     return '';
 }
 
+/* Admin > Orders can send a pickup order to another stockist (the old admin's "change delivering stockist", owner
+   2026-12-18). The stockist is chosen at checkout (fulfillment_location 'stockist:<id>') and stock leaves its shelf only
+   at handover, so until then nothing moves but the routing. '' while it can change, else the reason it cannot. */
+function stockist_reroute_blocker(array $order): string
+{
+    if (!str_starts_with((string)$order['fulfillment_location'], 'stockist:')) return 'This order is not collected from a stockist.';
+    if ((string)$order['fulfillment_stockist_id'] !== '') return 'This order has already been handed over.';
+    if (in_array((string)$order['status'], ['cancelled', 'refunded', 'returned', 'shipped', 'out_for_delivery', 'delivered'], true)) return 'This order is '.us_label(str_replace('_', ' ', (string)$order['status'])).'.';
+    if (!in_array((string)$order['fulfillment_stage'], ['', 'unassigned', 'assigned'], true)) return 'This order is already being packed at its stockist.';
+    return '';
+}
+
+/* Route a pickup order to another active stockist in the order's country, before handover, with a reason. The old and
+   new stockist go to the audit trail in the same transaction. A code the buyer already has is deleted with its send
+   count, so the new stockist starts afresh (stockist_handover_issue allows STOCKIST_HANDOVER_MAX_ISSUES per order). */
+function stockist_order_reroute(mysqli $db, int $orderId, string $stockistId, string $operator, string $reason): array
+{
+    $operator = substr(trim($operator), 0, 110);
+    $stockistId = trim($stockistId);
+    $reason = trim($reason);
+    if ($orderId <= 0 || $operator === '') return [false, 'Order not found.'];
+    if ($stockistId === '') return [false, 'Choose a stockist.'];
+    if (strlen($reason) < 3) return [false, 'Give a reason for the change.'];
+    if (!$db->begin_transaction()) return [false, 'Could not start the change.'];
+    try {
+        $stmt = $db->prepare('SELECT id,ref,status,payment_status,country_code,fulfillment_location,fulfillment_stage,fulfillment_stockist_id FROM m_orders WHERE id=? LIMIT 1 FOR UPDATE');
+        if (!$stmt) throw new RuntimeException('stockist_orders_unavailable');
+        $stmt->bind_param('i', $orderId);
+        $stmt->execute();
+        $order = $stmt->get_result()->fetch_assoc();
+        if (!$order) throw new RuntimeException('Order not found.');
+        $blocker = stockist_reroute_blocker($order);
+        if ($blocker !== '') throw new RuntimeException($blocker);
+        $from = substr((string)$order['fulfillment_location'], strlen('stockist:'));
+        if (hash_equals($from, $stockistId)) throw new RuntimeException('This order already goes to that stockist.');
+        $stockist = stockist_get($db, $stockistId);
+        if (!$stockist || (string)$stockist['status'] !== 'active') throw new RuntimeException('Choose an active stockist.');
+        if (strtoupper((string)$stockist['country_code']) !== strtoupper((string)$order['country_code'])) throw new RuntimeException('That stockist is in another country. Choose one in the order\'s country.');
+        $location = 'stockist:'.$stockistId;
+        $update = $db->prepare("UPDATE m_orders SET fulfillment_location=?,row_version=row_version+1 WHERE id=? AND fulfillment_location=? AND fulfillment_stockist_id=''");
+        if (!$update) throw new RuntimeException('stockist_orders_unavailable');
+        $current = (string)$order['fulfillment_location'];
+        $update->bind_param('sis', $location, $orderId, $current);
+        if (!$update->execute() || $update->affected_rows !== 1) throw new RuntimeException('stockist_order_update_failed');
+        $codes = $db->prepare('DELETE FROM m_stockist_handover_codes WHERE order_ref=? AND used_at IS NULL');
+        $ref = (string)$order['ref'];
+        if (!$codes || !$codes->bind_param('s', $ref) || !$codes->execute()) throw new RuntimeException('stockist_order_update_failed');
+        if (!settings_audit_record($db, 'order.'.$orderId.'.stockist', ['stockist' => $from], ['stockist' => $stockistId], $operator, $reason)) throw new RuntimeException('stockist_audit_failed');
+        if (!$db->commit()) throw new RuntimeException('stockist_commit_failed');
+    } catch (Throwable $error) {
+        @$db->rollback();
+        return [false, stockist_error_message($error)];
+    }
+    return [true, 'This order now goes to '.(string)$stockist['name'].'. Tell the buyer to collect it there.'];
+}
+
 /* Send the buyer a new one-time code. The stockist never sees it. */
 function stockist_handover_issue(mysqli $db, string $orderRef, string $stockistId, string $operator): array
 {

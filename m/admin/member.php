@@ -102,6 +102,7 @@ if ($flash) echo '<div class="auth-alert'.($flash[0] ? ' adm-ok' : '').'">'.esc(
   <a class="btn btn-out" href="/m/admin/genealogy.php?view=sponsor&amp;root=<?= rawurlencode($memberId) ?>">Sponsor tree</a>
   <?php if (admin_operator_route_allowed('view-as.php', admin_operator_role()) || !admin_operator_auth_requested()): ?><a class="btn btn-out" href="/m/admin/view-as.php?id=<?= rawurlencode($memberId) ?>">View as (read-only)</a><?php endif; ?>
   <?php if (admin_operator_route_allowed('id-card.php', admin_operator_role()) || !admin_operator_auth_requested()): ?><a class="btn btn-out" href="/m/admin/id-card.php?id=<?= rawurlencode($memberId) ?>">Print ID card</a><?php endif; ?>
+  <?php if (admin_role_allows(['finance', 'admin', 'viewer']) && admin_operator_route_allowed('plan-weeks.php', admin_operator_role())): ?><a class="btn btn-out" href="/m/admin/plan-weeks.php?member=<?= rawurlencode($memberId) ?>">Reward Plan weeks</a><?php endif; ?>
 </p>
 
 <div class="adm-stats">

@@ -6,9 +6,10 @@ return [
         ['section' => 'Money', 'label' => 'Ranks', 'href' => '/m/admin/ranks.php', 'key' => 'ranks'],
         ['section' => 'Money', 'label' => 'Point adjustments', 'href' => '/m/admin/adjustments.php', 'key' => 'adjustments'],
         ['section' => 'Reports', 'label' => 'Commission reports', 'href' => '/m/admin/commission-reports.php', 'key' => 'commission-reports'],
+        ['section' => 'Reports', 'label' => 'Reward Plan weeks', 'href' => '/m/admin/plan-weeks.php', 'key' => 'plan-weeks'],
     ],
     'routes' => [
-        'finance' => ['plan-editor.php', 'ranks.php', 'adjustments.php', 'commission-reports.php'],
-        'viewer' => ['commission-reports.php'],
+        'finance' => ['plan-editor.php', 'ranks.php', 'adjustments.php', 'commission-reports.php', 'plan-weeks.php'],
+        'viewer' => ['commission-reports.php', 'plan-weeks.php'],
     ],
 ];

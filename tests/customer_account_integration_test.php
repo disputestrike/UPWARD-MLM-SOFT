@@ -5,6 +5,8 @@ putenv('APP_ENV=test');
 putenv('APP_URL=http://upward.test');
 putenv('APP_SECRET=customer-account-ci-secret-at-least-32-characters');
 
+/* hold the output until the end, so a login's session_regenerate_id() is not refused because PASS lines went out first */
+ob_start();
 require_once __DIR__.'/../m/inc/auth.php';
 
 $failures = 0;

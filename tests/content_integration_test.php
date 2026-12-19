@@ -237,7 +237,7 @@ content_check('news shows posts whose publish date has passed, not future or dra
 content_check('a scheduled post cannot be opened before its date', content_news_published_one('content-test-future') === null && content_news_published_one('content-test-past') !== null);
 $newsPage = content_render_page('blog.php', ['post'=>'content-test-past']);
 content_check('blog.php shows a published post', strpos($newsPage, 'CONTENT TEST past') !== false && strpos($newsPage, 'Body of the past post.') !== false);
-content_check('news.php sends old links to the blog', strpos((string)file_get_contents(dirname(__DIR__).'/m/news.php'), "Location: '.$to") !== false && strpos((string)file_get_contents(dirname(__DIR__).'/m/news.php'), '/m/blog.php') !== false);
+content_check('news.php sends old links to the blog', strpos((string)file_get_contents(dirname(__DIR__).'/m/news.php'), 'Location: \'.$to') !== false && strpos((string)file_get_contents(dirname(__DIR__).'/m/news.php'), '/m/blog.php') !== false);
 content_check('posts carry a category, an author, a picture, a bottle and a reading time (migration 039)', content_news_blog_columns($db));
 content_news_save($db, ['title'=>'CONTENT TEST heart', 'slug'=>'content-test-heart', 'summary'=>'Heart post', 'body'=>str_repeat('Word ', 450), 'status'=>'published', 'published_at'=>$yesterday, 'category'=>'heart', 'author'=>'Test author', 'product_sku'=>'UPW-CARDIOFLOW-60'], 'content:test');
 $heart = content_news_published_one('content-test-heart');

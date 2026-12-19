@@ -96,6 +96,7 @@ $cleanup = static function () use ($db): void {
               "DELETE FROM m_rate WHERE rkey LIKE '%ppk%'"] as $sql) @$db->query($sql);
 };
 $cleanup();
+register_shutdown_function($cleanup);   // a fixture that stops the run must not leave its operators behind: they switch the single admin login off for later test files
 pp_check('(fixture) Nigeria and the United States are in Countries & rates', country_get('NG') !== null && country_get('US') !== null);
 
 foreach ([['admin', 'admin', ''], ['fulng', 'fulfilment', 'NG'], ['support', 'support', ''], ['finng', 'finance', 'NG'], ['viewer', 'viewer', '']] as [$key, $role, $scope]) {
@@ -310,10 +311,34 @@ pp_sql($db, "CREATE TABLE IF NOT EXISTS guest_registration (id BIGINT UNSIGNED N
   admin_status VARCHAR(8) NOT NULL DEFAULT '0', user_status VARCHAR(8) NOT NULL DEFAULT '0', registration_date DATETIME NULL, reg_from VARCHAR(40) NOT NULL DEFAULT 'storefront', dob DATE NULL,
   phone VARCHAR(32) NOT NULL DEFAULT '', phone_verified_at DATETIME NULL, UNIQUE KEY uq_guest_user_id (user_id), UNIQUE KEY uq_guest_email (email)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $customers = ['held' => 'PPK-CU1-'.$tag, 'zero' => 'PPK-CU2-'.$tag, 'other' => 'PPK-CU3-'.$tag];
+/* Earlier test files in the same database may have made guest_registration with fewer columns. The account page signs a
+   customer in by their password (auth_session_password_current), so add what this section needs for its run only and
+   take it away again afterwards. */
+$guestColumns = static fn (): array => array_flip(array_map(static fn ($r) => (string)$r[0], $db->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='guest_registration'")->fetch_all()));
+$guestCols = $guestColumns(); $guestAdded = [];
+foreach (['username' => "VARCHAR(190) NOT NULL DEFAULT ''", 'password' => "VARCHAR(255) NOT NULL DEFAULT ''", 'first_name' => "VARCHAR(80) NOT NULL DEFAULT ''",
+          'last_name' => "VARCHAR(80) NOT NULL DEFAULT ''", 'user_status' => "VARCHAR(8) NOT NULL DEFAULT '0'", 'registration_date' => 'DATETIME NULL'] as $col => $ddl) {
+    if (isset($guestCols[$col])) continue;
+    pp_sql($db, "ALTER TABLE guest_registration ADD COLUMN `{$col}` {$ddl}");
+    $guestAdded[] = $col;
+}
+$guestCols = $guestColumns();
+$guestIdManual = isset($guestCols['id']) && !str_contains((string)pp_scalar($db, "SELECT EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='guest_registration' AND COLUMN_NAME='id'"), 'auto_increment');
+$guestTidy = static function () use ($db, $customers, $madeGuestTable, &$guestAdded): void {   // also when a fixture stops the run
+    foreach ($customers as $uid) @$db->query('DELETE FROM guest_registration WHERE user_id='.pp_q($db, $uid));
+    if ($madeGuestTable) { @$db->query('DROP TABLE IF EXISTS guest_registration'); $guestAdded = []; return; }
+    foreach ($guestAdded as $col) @$db->query("ALTER TABLE guest_registration DROP COLUMN `{$col}`");
+    $guestAdded = [];
+};
+register_shutdown_function($guestTidy);
 $hash = password_hash('ppk-customer-password-1', PASSWORD_BCRYPT, ['cost' => 4]);
 foreach ($customers as $key => $uid) {
     @$db->query('DELETE FROM guest_registration WHERE user_id='.pp_q($db, $uid));
-    pp_sql($db, 'INSERT INTO guest_registration (user_id,username,password,first_name,last_name,email,registration_date) VALUES ('.pp_q($db, $uid).','.pp_q($db, strtolower($uid)).','.pp_q($db, $hash).",'Ppk','Customer',".pp_q($db, strtolower($uid).'@example.test').',NOW())');
+    /* Earlier test files in the same database may have made guest_registration with other columns: fill only those it has. */
+    $guestRow = ['user_id' => $uid, 'username' => strtolower($uid), 'password' => $hash, 'first_name' => 'Ppk', 'last_name' => 'Customer', 'email' => strtolower($uid).'@example.test', 'registration_date' => date('Y-m-d H:i:s')];
+    $guestRow = array_intersect_key($guestRow, $guestCols);
+    if ($guestIdManual) $guestRow = ['id' => (int)pp_scalar($db, 'SELECT COALESCE(MAX(id),0)+1 FROM guest_registration')] + $guestRow;   // some copies have no AUTO_INCREMENT id
+    pp_sql($db, 'INSERT INTO guest_registration ('.implode(',', array_keys($guestRow)).') VALUES ('.implode(',', array_map(static fn ($v) => pp_q($db, (string)$v), $guestRow)).')');
 }
 $balance = static function (string $uid, string $type, string $amount, string $row) use ($db): void {
     pp_sql($db, 'INSERT INTO m_legacy_balances (balance_ref,source_table,source_row_id,participant_id,balance_type,amount,legacy_status,source_record_sha256) VALUES ('
@@ -336,8 +361,7 @@ pp_check('(D) the notice shows only for a non-zero customer-wallet balance: not 
     && pp_clean($oOther) && str_contains(pp_text($oOther), 'Hi, Ppk') && !str_contains($oOther, 'held for review'), pp_snip($o));
 
 /* ---------- tidy up ---------- */
-foreach ($customers as $uid) @$db->query('DELETE FROM guest_registration WHERE user_id='.pp_q($db, $uid));
-if ($madeGuestTable) @$db->query('DROP TABLE guest_registration');
+$guestTidy();
 $cleanup();
 echo $failures === 0 ? "ALL PASS\n" : "{$failures} FAILED\n";
 exit($failures === 0 ? 0 : 1);

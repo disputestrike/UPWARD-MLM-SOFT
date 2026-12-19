@@ -28,7 +28,7 @@ function commission_report_weeks(mysqli $db, int $limit): array
        figures (sales, the 40% limit, trimmed, deferred), which cover every country */
     $limited = admin_country_limited();
     if ($limited) foreach ($periods as $ref => $row) { $periods[$ref]['gross_awards'] = 0.0; foreach (['sales_points', 'cap_points', 'trimmed_points', 'deferred_points'] as $k) $periods[$ref][$k] = null; }
-    $st = $db->prepare("SELECT period_ref,bonus_type,SUM(gross_amount) gross,SUM(reversed_amount) reversed FROM m_compensation_awards WHERE period_ref IN ({$marks}) AND ".admin_member_scope_sql('participant_id')." GROUP BY period_ref,bonus_type");
+    $st = $db->prepare("SELECT period_ref,bonus_type,SUM(gross_amount) gross,SUM(reversed_amount) reversed FROM m_compensation_awards ca WHERE period_ref IN ({$marks}) AND ".admin_member_scope_sql('ca.participant_id')." GROUP BY period_ref,bonus_type");
     $st->bind_param(str_repeat('s', count($refs)), ...$refs); $st->execute();
     $res = $st->get_result();
     while ($row = $res->fetch_assoc()) {

@@ -286,7 +286,10 @@ function admin_order_scope_sql(string $orderRefColumn): string {
 }
 /* A Brand Partner's country: the member profile country, else the country of their newest verified payout account
    (the rule support_person_visible() in m/inc/support.php uses). */
+/* $memberIdColumn must name its table (alias.column) or be '?': inside these subqueries an unqualified name that is
+   also a column of m_member_profiles, m_people or m_payout_profiles would bind to that inner table and match every row. */
 function admin_member_country_sql(string $memberIdColumn): string {
+  if ($memberIdColumn !== '?' && preg_match('/^[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*$/', $memberIdColumn) !== 1) throw new InvalidArgumentException('admin_member_country_sql needs alias.column, not '.$memberIdColumn);
   return "COALESCE(NULLIF((SELECT scope_p.country_code FROM m_member_profiles scope_p WHERE scope_p.member_id={$memberIdColumn} LIMIT 1),''),"
     ."(SELECT scope_v.country_code FROM m_people scope_pp JOIN m_payout_profiles scope_v ON scope_v.person_ref=scope_pp.person_ref AND scope_v.status='verified' "
     ."WHERE scope_pp.legacy_distributor_id={$memberIdColumn} ORDER BY scope_v.id DESC LIMIT 1))";

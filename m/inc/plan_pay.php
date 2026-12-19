@@ -712,6 +712,8 @@ function plan_pay_approve(mysqli $db, int $batchId, string $operator): array
 /* The paid lines of a batch in the payout-file layout: ['ref', 'status', 'rows' (strings), 'totals' per currency in
    minor units]. Account details are read from m_payout_profiles now; a row whose account changed is marked, has no
    account details and is left out of the totals. No line notes. A superseded batch paid nothing and has no file.
+   A dry-run file never carries a full account number or a bank code: the number is **** and its last 4 digits, so a
+   dry-run file uploaded to a bank by mistake cannot pay anyone (step 10 design, PR 0).
    Step 11 (the live file): approved batches only. */
 function plan_pay_file(mysqli $db, int $batchId): array
 {
@@ -719,6 +721,7 @@ function plan_pay_file(mysqli $db, int $batchId): array
     if (!$batch) throw new RuntimeException('plan_pay_batch_missing');
     if ((string)$batch['status'] === 'superseded') throw new DomainException('A superseded batch has no bank file. Its money is in the next Friday.');
     $changed = array_flip(plan_pay_changed_accounts($db, $batchId));
+    $dry = (string)$batch['mode'] !== 'live';
     $rows = [];
     $totals = [];
     foreach (plan_loader_rows($db, "SELECT l.*, pr.bank_name, pr.bank_code, pr.account_name, pr.account_number, pe.display_name
@@ -730,8 +733,8 @@ function plan_pay_file(mysqli $db, int $batchId): array
             'country' => (string)$l['country_code'], 'points' => plan_pay_minor_text((int)$l['pay_cents']), 'commission_rate' => rtrim(rtrim((string)$l['commission_rate'], '0'), '.'),
             'gross_local' => plan_pay_minor_text((int)$l['local_gross_minor']), 'tax_rate' => plan_pay_minor_text((int)$l['tax_bp']),
             'tax_local' => plan_pay_minor_text((int)$l['local_tax_minor']), 'local_amount' => plan_pay_minor_text((int)$l['local_net_minor']), 'local_currency' => $cur,
-            'bank_name' => $bad ? '' : (string)$l['bank_name'], 'bank_code' => $bad ? '' : (string)$l['bank_code'], 'account_name' => $bad ? '' : (string)$l['account_name'],
-            'account_number' => $bad ? '' : (string)$l['account_number'],
+            'bank_name' => $bad ? '' : (string)$l['bank_name'], 'bank_code' => ($bad || $dry) ? '' : (string)$l['bank_code'], 'account_name' => $bad ? '' : (string)$l['account_name'],
+            'account_number' => $bad ? '' : ($dry ? '****'.(string)$l['account_last4'] : (string)$l['account_number']),
             'checked_by' => (string)$batch['checked_by'], 'approved_by' => (string)$batch['approved_by'],
             'status' => $bad ? 'ACCOUNT CHANGED - DO NOT PAY' : 'DRY RUN - '.strtoupper((string)$batch['status'])];
         if ($bad) continue;
